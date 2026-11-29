@@ -6,129 +6,74 @@ export type WallpaperMood = 'default' | 'hero' | 'ai' | 'flow' | 'everyday' | 'c
 
 type MoodPalette = {
   base: string;
-  ribbon1: string;
-  ribbon2: string;
-  bloom1: string;
-  bloom2: string;
-  bloom3: string;
+  keyLight: string;
+  fillLight: string;
 };
 
-// Vibrant Apple macOS Sequoia / M4 Pro studio silk-wave palettes — luminous color depth so the pure-black Dynamic Island pops.
+// Clean, restrained Apple studio gradients — calm and cohesive behind UI so it never looks busy or distracting,
+// while keeping enough luminous depth for the pure-black Dynamic Island to stand out crisply.
 const MOOD_PALETTES: Record<WallpaperMood, MoodPalette> = {
   default: {
-    base: 'linear-gradient(145deg, #0d1b3e 0%, #141236 48%, #0a1428 100%)',
-    ribbon1: 'rgba(56,162,255,0.52)',
-    ribbon2: 'rgba(176,92,255,0.44)',
-    bloom1: 'rgba(64,196,255,0.42)',
-    bloom2: 'rgba(255,134,92,0.30)',
-    bloom3: 'rgba(116,96,255,0.38)',
+    base: 'linear-gradient(160deg, #0b1224 0%, #0d111e 55%, #080b14 100%)',
+    keyLight: 'rgba(64,132,238,0.24)',
+    fillLight: 'rgba(118,96,214,0.14)',
   },
   hero: {
-    base: 'linear-gradient(140deg, #0c1f4a 0%, #1d1548 46%, #13112a 100%)',
-    ribbon1: 'rgba(54,178,255,0.62)',
-    ribbon2: 'rgba(255,122,162,0.46)',
-    bloom1: 'rgba(84,214,255,0.48)',
-    bloom2: 'rgba(255,152,96,0.38)',
-    bloom3: 'rgba(148,88,255,0.44)',
+    base: 'linear-gradient(150deg, #0d1834 0%, #12132a 52%, #0a0c16 100%)',
+    keyLight: 'rgba(62,152,255,0.34)',
+    fillLight: 'rgba(156,92,232,0.20)',
   },
   ai: {
-    base: 'linear-gradient(140deg, #241422 0%, #131b36 52%, #0c1e26 100%)',
-    ribbon1: 'rgba(255,126,86,0.56)',
-    ribbon2: 'rgba(56,220,136,0.44)',
-    bloom1: 'rgba(255,168,92,0.46)',
-    bloom2: 'rgba(72,216,255,0.36)',
-    bloom3: 'rgba(196,94,255,0.34)',
+    base: 'linear-gradient(160deg, #10131e 0%, #0c101b 55%, #080a12 100%)',
+    keyLight: 'rgba(228,122,92,0.18)',
+    fillLight: 'rgba(54,136,212,0.14)',
   },
   flow: {
-    base: 'linear-gradient(142deg, #28142e 0%, #181a44 50%, #101d38 100%)',
-    ribbon1: 'rgba(255,132,88,0.60)',
-    ribbon2: 'rgba(182,84,244,0.50)',
-    bloom1: 'rgba(255,186,104,0.44)',
-    bloom2: 'rgba(82,172,255,0.42)',
-    bloom3: 'rgba(255,96,154,0.36)',
+    base: 'linear-gradient(158deg, #121322 0%, #0e1120 55%, #090b15 100%)',
+    keyLight: 'rgba(224,130,96,0.20)',
+    fillLight: 'rgba(104,112,216,0.15)',
   },
   everyday: {
-    base: 'linear-gradient(142deg, #0b243e 0%, #141c46 50%, #0d2236 100%)',
-    ribbon1: 'rgba(64,210,255,0.58)',
-    ribbon2: 'rgba(120,104,255,0.48)',
-    bloom1: 'rgba(56,232,196,0.42)',
-    bloom2: 'rgba(92,164,255,0.44)',
-    bloom3: 'rgba(192,126,255,0.34)',
+    base: 'linear-gradient(160deg, #0b1524 0%, #0d1220 55%, #080b14 100%)',
+    keyLight: 'rgba(66,164,228,0.20)',
+    fillLight: 'rgba(92,108,204,0.13)',
   },
   creative: {
-    base: 'linear-gradient(140deg, #22103c 0%, #1a1444 48%, #0e1e3e 100%)',
-    ribbon1: 'rgba(206,86,255,0.58)',
-    ribbon2: 'rgba(64,174,255,0.52)',
-    bloom1: 'rgba(255,92,168,0.44)',
-    bloom2: 'rgba(92,226,255,0.42)',
-    bloom3: 'rgba(156,112,255,0.40)',
+    base: 'linear-gradient(160deg, #121022 0%, #0d101e 55%, #080a14 100%)',
+    keyLight: 'rgba(156,96,226,0.20)',
+    fillLight: 'rgba(64,138,224,0.14)',
   },
   desktop: {
-    base: 'linear-gradient(142deg, #0a252e 0%, #101f42 50%, #141a34 100%)',
-    ribbon1: 'rgba(52,222,158,0.52)',
-    ribbon2: 'rgba(64,158,255,0.52)',
-    bloom1: 'rgba(104,226,255,0.42)',
-    bloom2: 'rgba(255,178,76,0.32)',
-    bloom3: 'rgba(84,132,255,0.38)',
+    base: 'linear-gradient(160deg, #0b161e 0%, #0c121e 55%, #080b13 100%)',
+    keyLight: 'rgba(56,172,142,0.18)',
+    fillLight: 'rgba(64,126,212,0.14)',
   },
   settings: {
-    base: 'linear-gradient(142deg, #0d1e48 0%, #181a4a 48%, #101a38 100%)',
-    ribbon1: 'rgba(72,156,255,0.58)',
-    ribbon2: 'rgba(146,112,255,0.50)',
-    bloom1: 'rgba(116,214,255,0.44)',
-    bloom2: 'rgba(218,136,255,0.34)',
-    bloom3: 'rgba(64,126,255,0.42)',
+    base: 'linear-gradient(160deg, #0c1426 0%, #0d1220 55%, #080b14 100%)',
+    keyLight: 'rgba(72,134,236,0.22)',
+    fillLight: 'rgba(116,104,210,0.14)',
   },
 };
 
 export const Wallpaper: FC<{dim?: number; mood?: WallpaperMood; frame?: number}> = ({dim = 0, mood = 'default', frame = 0}) => {
   const palette = MOOD_PALETTES[mood];
-  const driftX = Math.sin(frame * 0.018) * 5;
-  const driftY = Math.cos(frame * 0.014) * 4;
-  const waveShift = Math.sin(frame * 0.012) * 32;
-  // Soften dim so scenes keep Apple's luminous studio richness instead of turning pitch black.
-  const effectiveDim = Math.min(0.24, dim * 0.45);
+  const driftX = Math.sin(frame * 0.012) * 3;
+  const driftY = Math.cos(frame * 0.01) * 2;
+  const effectiveDim = Math.min(0.28, dim * 0.55);
   return (
     <div className="absolute inset-0 overflow-hidden" style={{background: palette.base}}>
-      {/* Flowing luminous silk ribbons inspired by macOS Sequoia / M4 Pro studio wallpapers */}
-      <div
-        className="absolute"
-        style={{
-          left: -160 + waveShift,
-          top: -120,
-          width: STAGE.width + 320,
-          height: 520,
-          transform: 'rotate(-11deg)',
-          background: `radial-gradient(64% 48% at ${32 + driftX}% ${54 + driftY}%, ${palette.ribbon1} 0%, transparent 72%)`,
-          filter: 'blur(26px)',
-        }}
-      />
-      <div
-        className="absolute"
-        style={{
-          left: -140 - waveShift,
-          top: 220,
-          width: STAGE.width + 280,
-          height: 520,
-          transform: 'rotate(9deg)',
-          background: `radial-gradient(62% 52% at ${72 - driftX}% ${48 - driftY}%, ${palette.ribbon2} 0%, transparent 72%)`,
-          filter: 'blur(30px)',
-        }}
-      />
       <div
         className="absolute inset-0"
         style={{
           background: [
-            `radial-gradient(62% 50% at ${16 + driftX}% ${92 + driftY}%, ${palette.bloom1} 0%, transparent 68%)`,
-            `radial-gradient(54% 46% at ${84 - driftX}% ${18 - driftY}%, ${palette.bloom2} 0%, transparent 66%)`,
-            `radial-gradient(48% 40% at ${52 + driftX * 0.6}% ${34 + driftY * 0.5}%, ${palette.bloom3} 0%, transparent 70%)`,
+            `radial-gradient(64% 52% at ${50 + driftX}% ${18 + driftY}%, ${palette.keyLight} 0%, transparent 72%)`,
+            `radial-gradient(56% 48% at ${76 - driftX}% ${86 - driftY}%, ${palette.fillLight} 0%, transparent 72%)`,
           ].join(', '),
         }}
       />
-      {/* Subtle studio vignette to keep edges refined without crushing the vibrant center */}
       <div
         className="absolute inset-0"
-        style={{background: 'radial-gradient(125% 95% at 50% 42%, rgba(0,0,0,0) 46%, rgba(4,6,14,0.48) 100%)'}}
+        style={{background: 'radial-gradient(125% 95% at 50% 42%, rgba(0,0,0,0) 48%, rgba(4,6,12,0.46) 100%)'}}
       />
       <div className="absolute inset-0" style={{backgroundColor: black(effectiveDim)}} />
     </div>
