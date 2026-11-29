@@ -453,8 +453,8 @@ export const en: SiteContent = {
         "entry": "Settings → Features → Window → Desktop Pins",
         "steps": [
           "Right-click an item in Shelf, Clipboard history, Quick Notes, or Calendar Events and choose Pin to Desktop.",
-          "Drag the card by its body or header. Click a card to highlight it. Click an empty area of the desktop to highlight all cards. The cards dim when you return to an app window. Long previews show the beginning and end. Choose Edit to edit the full content.",
-          "Choose Unpin to remove a card. Turn off Desktop Pins to hide all cards. Turning it on again restores them."
+          "Drag the card by its body or header. Click a card to highlight it. Click an empty area of the desktop to highlight all cards. With transparency enabled, cards use Liquid Glass on macOS 26 or later and frosted glass on earlier versions when you return to an app window. Compact previews show the beginning and end of long text. Click the card and scroll inside it to read the full text. Choose Edit to edit the full content.",
+          "Choose Close to remove a card. Turn off Desktop Pins to hide all cards. Turning it on again restores them."
         ],
         "shortcuts": "When editing text on a card, press Command+Return to save or Esc to cancel.",
         "permissions": "Uses the existing Notes, Calendar, and Reminders permissions.",

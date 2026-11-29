@@ -440,8 +440,8 @@ export const nl = createCatalog({
         "entry": "Instellingen → Functies → Venster → Vastgemaakt op het bureaublad",
         "steps": [
           "Klik met de rechtermuisknop op een item in ‘Legplank’, ‘Klembordgeschiedenis’, ‘Snelle notities’ of ‘Agenda-evenementen’ en kies ‘Vastmaken op het bureaublad’.",
-          "Sleep de kaart aan de inhoud of bovenkant. Klik op een kaart om deze te benadrukken. Klik op een lege plek op het bureaublad om alle kaarten te benadrukken. De kaarten worden gedimd wanneer je terugkeert naar een appvenster. Lange voorbeelden tonen het begin en het einde. Kies ‘Bewerk’ om de volledige inhoud te bewerken.",
-          "Kies ‘Niet meer vastmaken’ om een kaart te verwijderen. Zet ‘Vastgemaakt op het bureaublad’ uit om alle kaarten te verbergen en weer aan om ze terug te zetten."
+          "Sleep de kaart aan de inhoud of bovenkant. Klik op een kaart om deze te benadrukken. Klik op een lege plek op het bureaublad om alle kaarten te benadrukken. Als transparantie actief is, gebruiken de kaarten bij terugkeer naar een appvenster Liquid Glass op macOS 26 of nieuwer en matglas op eerdere versies. Verkorte voorbeelden tonen het begin en het einde van de tekst. Klik op de kaart en scrol binnen de kaart om de hele tekst te lezen. Kies ‘Bewerk’ om de volledige inhoud te bewerken.",
+          "Kies ‘Sluit’ om een kaart te verwijderen. Zet ‘Vastgemaakt op het bureaublad’ uit om alle kaarten te verbergen en weer aan om ze terug te zetten."
         ],
         "shortcuts": "Druk bij het bewerken van kaarttekst op Command+Return om te bewaren of op Esc om te annuleren.",
         "permissions": "Gebruikt de bestaande machtigingen voor Notities, Agenda en Herinneringen.",

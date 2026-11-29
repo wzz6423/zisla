@@ -196,7 +196,7 @@ struct DesktopPinTests {
             id: id, sourceTitle: "剪贴板历史", sourceSymbol: "clipboard",
             languageStore: AppLanguageStore(defaults: defaults),
             initialFrame: CGRect(origin: CGPoint(x: 100, y: 100), size: DesktopPinWindow.size),
-            focus: { clickedWindow?.setEmphasized(DesktopPinFocus.pin(id).emphasizes(id)) },
+            focus: { clickedWindow?.setFocus(.pin(id)) },
             edit: {}, save: {}, unpin: {}
         )
         clickedWindow = window
@@ -232,10 +232,66 @@ struct DesktopPinTests {
 
         withTransaction(transaction) {
             let focus = DesktopPinFocus.outsideClick(windowNumber: 12, level: NSWindow.Level.normal.rawValue)
-            window.setEmphasized(focus.emphasizes(id))
+            window.setFocus(focus)
         }
         let (returned, _) = try await previewColors(in: host)
         #expect(abs(returned.redComponent - returned.greenComponent) < 0.08)
+    }
+
+    @Test(arguments: [false, true])
+    func pinUsesGlassOnlyWhenTheDesktopLosesFocus(reduceTransparency: Bool) async throws {
+        _ = NSApplication.shared
+        let id = UUID()
+        let language = AppLanguageStore(defaults: try #require(UserDefaults(suiteName: "DesktopPinTests.\(id)")))
+        let window = DesktopPinWindow(
+            id: id, sourceTitle: "剪贴板历史", sourceSymbol: "clipboard", languageStore: language,
+            initialFrame: CGRect(origin: CGPoint(x: 100, y: 100), size: DesktopPinWindow.size),
+            focus: {}, edit: {}, save: {}, unpin: {}
+        )
+        defer {
+            window.close()
+            DesktopPinWindow.removeSavedFrame(for: id)
+        }
+        let host = NSHostingView(rootView: DesktopPinCard(
+            window: window, sourceTitle: "剪贴板历史", sourceSymbol: "clipboard", edit: {}, save: {}, unpin: {}
+        )
+        .environment(\._accessibilityReduceTransparency, reduceTransparency)
+        .environment(\._accessibilityReduceMotion, true))
+        window.panel.contentView = host
+        await layout(host)
+
+        func verifyBackdrop(expected: Bool) throws {
+            let views = descendants(of: host)
+            if #available(macOS 26.0, *) {
+                let glass = views.compactMap { $0 as? NSGlassEffectView }.first
+                if expected {
+                    let effect = try #require(glass)
+                    #expect(effect.style == .clear)
+                    #expect(effect.contentView?.window === window.panel)
+                } else {
+                    #expect(glass == nil)
+                }
+            } else {
+                let frosted = views.compactMap { $0 as? NSVisualEffectView }.first { $0.blendingMode == .behindWindow }
+                #expect((frosted != nil) == expected)
+                if expected { #expect(frosted?.state == .active) }
+            }
+        }
+
+        try verifyBackdrop(expected: !reduceTransparency)
+        #expect(!window.panel.canBecomeKey && !window.panel.isVisible)
+
+        window.setFocus(.pin(UUID()))
+        await layout(host)
+        try verifyBackdrop(expected: false)
+
+        window.setFocus(.desktop)
+        await layout(host)
+        try verifyBackdrop(expected: false)
+
+        window.setFocus(.application)
+        await layout(host)
+        try verifyBackdrop(expected: !reduceTransparency)
     }
 
     @Test
@@ -260,16 +316,24 @@ struct DesktopPinTests {
     }
 
     private func previewColors(in host: NSView) async throws -> (NSColor, NSColor) {
-        for _ in 0..<3 {
-            host.layoutSubtreeIfNeeded()
-            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
-        }
+        await layout(host)
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
         func pixel(at x: Int) throws -> NSColor {
             try #require(bitmap.colorAt(x: x, y: bitmap.pixelsHigh / 2)?.usingColorSpace(.sRGB))
         }
         return try (pixel(at: bitmap.pixelsWide * 5 / 12), pixel(at: bitmap.pixelsWide * 7 / 12))
+    }
+
+    private func layout(_ host: NSView) async {
+        for _ in 0..<3 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+    }
+
+    private func descendants(of view: NSView) -> [NSView] {
+        view.subviews.flatMap { [$0] + descendants(of: $0) }
     }
 
     private func makePanel() -> DesktopPinPanel {

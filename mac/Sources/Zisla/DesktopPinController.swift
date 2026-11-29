@@ -9,6 +9,8 @@ enum DesktopPinFocus: Equatable {
     case desktop
     case pin(UUID)
 
+    var isOnDesktop: Bool { self != .application }
+
     func emphasizes(_ id: UUID) -> Bool {
         self == .desktop || self == .pin(id)
     }
@@ -63,7 +65,7 @@ final class DesktopPinController {
     private var focus: DesktopPinFocus = .application {
         didSet {
             guard oldValue != focus else { return }
-            for (id, window) in windows { window.setEmphasized(focus.emphasizes(id)) }
+            windows.values.forEach { $0.setFocus(focus) }
         }
     }
     private var isScreenLocked = false
@@ -160,7 +162,7 @@ final class DesktopPinController {
         guard !isScreenLocked, windows[pin.id]?.isVisible != true,
               let window = windows[pin.id] ?? makeWindow(for: pin) else { return }
         windows[pin.id] = window
-        window.setEmphasized(focus.emphasizes(pin.id))
+        window.setFocus(focus)
         switch pin.source {
         case .shelf(let id):
             window.preview = shelfPreview(model.shelf.items.first { $0.id == id })

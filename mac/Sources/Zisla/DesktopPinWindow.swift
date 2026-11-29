@@ -28,15 +28,17 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
     @Published var preview: DesktopPinPreview = .loading
     @Published var draft: String?
     @Published var errorMessage: String?
-    @Published private(set) var isEmphasized = false
+    @Published private(set) var focus: DesktopPinFocus = .application
     @Published private(set) var interaction: DesktopPinPanel.Interaction = .idle
     private(set) var originalText: String?
     var previewTask: Task<Void, Never>?
 
     let panel: DesktopPinPanel
+    private let id: UUID
     private let frameName: String
     var isVisible: Bool { panel.isVisible }
     var frame: CGRect { panel.frame }
+    var isEmphasized: Bool { focus.emphasizes(id) }
 
     init(
         id: UUID,
@@ -49,6 +51,7 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
         save: @escaping () -> Void,
         unpin: @escaping () -> Void
     ) {
+        self.id = id
         frameName = "DesktopPin-\(id.uuidString)"
         panel = DesktopPinPanel(contentRect: initialFrame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init()
@@ -82,8 +85,8 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
         if !panel.isVisible { panel.orderFrontRegardless() }
     }
 
-    func setEmphasized(_ emphasized: Bool) {
-        if isEmphasized != emphasized { isEmphasized = emphasized }
+    func setFocus(_ focus: DesktopPinFocus) {
+        if self.focus != focus { self.focus = focus }
     }
 
     func hide() {
@@ -177,10 +180,11 @@ struct DesktopPinExcerpt {
     }
 }
 
-private struct DesktopPinCard: View {
+struct DesktopPinCard: View {
     @ObservedObject var window: DesktopPinWindow
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @FocusState private var isEditingFocused: Bool
     let sourceTitle: String
@@ -190,7 +194,9 @@ private struct DesktopPinCard: View {
     let unpin: () -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let cornerRadius: CGFloat = 22
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let showsBackdrop = !window.focus.isOnDesktop && !reduceTransparency
         let emphasized = window.isEmphasized || window.draft != nil
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 4) {
@@ -205,7 +211,7 @@ private struct DesktopPinCard: View {
                         if window.preview.canEdit {
                             action("编辑", symbol: "pencil", perform: edit)
                         }
-                        action("取消固定", symbol: "pin.slash", perform: unpin)
+                        action("关闭", symbol: "xmark", perform: unpin)
                     }
                     .background { DesktopPinHitRegion(.actions) }
                 }
@@ -240,25 +246,33 @@ private struct DesktopPinCard: View {
                 }
             }
         }
+        .environment(\.colorScheme, showsBackdrop ? .dark : colorScheme)
         .opacity(emphasized ? 1 : 0.62)
         .padding(12)
         .background {
-            if reduceTransparency {
-                shape.fill(Color(nsColor: .windowBackgroundColor))
-            } else {
-                shape.fill(.regularMaterial)
-                    .overlay {
-                        shape.fill(Color(nsColor: .windowBackgroundColor).opacity(emphasized ? 0.82 : 0.14))
+            if showsBackdrop {
+                Group {
+                    if #available(macOS 26.0, *) {
+                        LiquidGlassPaneBackground(cornerRadius: cornerRadius)
+                    } else {
+                        VisualEffectBackground().clipShape(shape)
                     }
+                }
+                .overlay { shape.fill(.black.opacity(0.30)) }
+                .allowsHitTesting(false)
+            } else {
+                shape.fill(Color(nsColor: .windowBackgroundColor))
             }
         }
         .overlay {
-            shape.strokeBorder(.primary.opacity(window.interaction != .idle || emphasized ? 0.28 : 0.12))
-                .allowsHitTesting(false)
+            if !showsBackdrop {
+                shape.strokeBorder(.primary.opacity(window.interaction != .idle || emphasized ? 0.28 : 0.12))
+                    .allowsHitTesting(false)
+            }
         }
         .scaleEffect(reduceMotion ? 1 : window.interaction.scale)
         .animation(reduceMotion ? nil : ZislaMotion.press, value: window.interaction)
-        .animation(reduceMotion ? nil : ZislaMotion.hover, value: emphasized)
+        .animation(reduceMotion ? nil : ZislaMotion.hover, value: window.focus)
     }
 
     private func action(_ title: String, symbol: String, perform: @escaping () -> Void) -> some View {
@@ -275,7 +289,7 @@ private struct DesktopPinCard: View {
         case .unavailable:
             AppLocalizedText("原内容已不可用").foregroundStyle(.secondary)
         case .text(let text, _):
-            DesktopPinText(text: text)
+            DesktopPinText(text: text, isEmphasized: window.isEmphasized)
         case .file(let name, let image):
             VStack(alignment: .leading, spacing: 6) {
                 if let name {
@@ -299,7 +313,7 @@ private struct DesktopPinCard: View {
                 if note.isPasswordProtected {
                     Image(systemName: "lock").foregroundStyle(.secondary)
                 } else if let text {
-                    DesktopPinText(text: text)
+                    DesktopPinText(text: text, isEmphasized: window.isEmphasized)
                 }
             }
         case .agenda(let item):
@@ -309,7 +323,7 @@ private struct DesktopPinCard: View {
                     .font(.caption).foregroundStyle(.secondary)
                 let details = [item.location, item.notes].compactMap { $0 }.joined(separator: "\n")
                 if !details.isEmpty {
-                    DesktopPinText(text: details)
+                    DesktopPinText(text: details, isEmphasized: window.isEmphasized)
                 }
             }
         }
@@ -318,20 +332,32 @@ private struct DesktopPinCard: View {
 
 private struct DesktopPinText: View {
     let text: String
+    let isEmphasized: Bool
 
     var body: some View {
-        let excerpt = DesktopPinExcerpt(text)
         ViewThatFits(in: .vertical) {
             if text.utf16.count <= 256 {
-                Text(verbatim: text).fixedSize(horizontal: false, vertical: true)
+                fullText
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: excerpt.head).lineLimit(2)
-                Text(verbatim: "...").foregroundStyle(.secondary)
-                Text(verbatim: excerpt.tail).lineLimit(1).truncationMode(.head)
+            if isEmphasized {
+                ScrollView(.vertical) {
+                    fullText.frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            } else {
+                let excerpt = DesktopPinExcerpt(text)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: excerpt.head).lineLimit(2)
+                    Text(verbatim: "...").foregroundStyle(.secondary)
+                    Text(verbatim: excerpt.tail).lineLimit(1).truncationMode(.head)
+                }
             }
         }
         .font(.callout)
+    }
+
+    private var fullText: some View {
+        Text(verbatim: text).fixedSize(horizontal: false, vertical: true)
     }
 }
 

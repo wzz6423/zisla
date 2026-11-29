@@ -342,8 +342,8 @@ export const vi = createCatalog({
         "entry": "Cài đặt → Tính năng → Cửa sổ → Ghim trên màn hình nền",
         "steps": [
           "Bấm chuột phải vào một mục trong “Kệ tạm”, “Lịch sử clipboard”, “Ghi chú nhanh” hoặc “Sự kiện Lịch”, rồi chọn “Ghim lên màn hình nền”.",
-          "Kéo thẻ từ phần nội dung hoặc phần đầu. Bấm vào một thẻ để làm nổi bật thẻ đó. Bấm vào chỗ trống trên màn hình nền để làm nổi bật mọi thẻ. Các thẻ mờ đi khi bạn quay lại cửa sổ ứng dụng. Bản xem trước dài hiển thị phần đầu và phần cuối. Chọn “Chỉnh sửa” để sửa toàn bộ nội dung.",
-          "Chọn “Bỏ ghim” để gỡ thẻ. Tắt “Ghim trên màn hình nền” để ẩn tất cả thẻ. Bật lại để hiện các thẻ đã lưu."
+          "Kéo thẻ từ phần nội dung hoặc phần đầu. Bấm vào một thẻ để làm nổi bật thẻ đó. Bấm vào chỗ trống trên màn hình nền để làm nổi bật mọi thẻ. Khi độ trong suốt được bật, các thẻ dùng Liquid Glass trên macOS 26 trở lên và kính mờ trên các phiên bản cũ hơn khi bạn quay lại cửa sổ ứng dụng. Bản xem trước rút gọn hiển thị phần đầu và cuối văn bản. Bấm vào thẻ rồi cuộn bên trong thẻ để đọc toàn bộ văn bản dài. Chọn “Chỉnh sửa” để sửa toàn bộ nội dung.",
+          "Chọn “Đóng” để gỡ thẻ. Tắt “Ghim trên màn hình nền” để ẩn tất cả thẻ. Bật lại để hiện các thẻ đã lưu."
         ],
         "shortcuts": "Khi sửa văn bản trên thẻ, nhấn Command+Return để lưu hoặc Esc để hủy.",
         "permissions": "Dùng quyền hiện có của Ghi chú, Lịch và Lời nhắc.",

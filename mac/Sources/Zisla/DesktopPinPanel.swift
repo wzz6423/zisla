@@ -33,6 +33,10 @@ final class DesktopPinPanel: NSPanel {
     override var canBecomeKey: Bool { isEditing }
     override var canBecomeMain: Bool { false }
 
+    // Keep native glass refractive on the non-key panel, as IslandPanel does.
+    @objc(_hasActiveAppearance)
+    private func desktopPinHasActiveAppearance() -> Bool { true }
+
     override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown || event.type == .rightMouseDown { onFocus?() }
         if !handlePointerEvent(event) { super.sendEvent(event) }
@@ -75,6 +79,7 @@ final class DesktopPinPanel: NSPanel {
             return headerRegion.bounds.contains(headerRegion.convert(point, from: nil))
         }
         guard let contentView, contentView.bounds.contains(contentView.convert(point, from: nil)),
+              !(contentView.hitTest(point) is NSScroller),
               let actionRegion, actionRegion.window === self else { return false }
         return !actionRegion.bounds.contains(actionRegion.convert(point, from: nil))
     }
