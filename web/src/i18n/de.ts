@@ -349,7 +349,8 @@ export const de: SiteContent = {
           "Öffne die Zwischenablage, filtere oder suche und kopiere einen Eintrag.",
           "Kopiere ein Beispielbild mit lesbarem Text, warte auf die lokale Erkennung im Hintergrund und suche dann nach einem Wort, um das Originalbild zu finden.",
           "Klicke mit der rechten Maustaste auf das Bild, um Text zu erkennen oder zu kopieren; laufende Erkennung kannst du abbrechen. Die Hintergrund-Erkennung kopiert den Text nicht automatisch.",
-          "Füge ihn in der Ziel-App ein. Bei einer neuen Kopie kannst du im Aktionsfenster den nächsten Schritt wählen."
+          "Füge ihn in der Ziel-App ein. Bei einer neuen Kopie kannst du im Aktionsfenster den nächsten Schritt wählen.",
+          "Wähle die Suchmaschine unter Einstellungen → Schnellaktionen → Suchmaschine. Wenn macOS auf die Region Festlandchina eingestellt ist, ist die Yuanbao-Suche der Standard. In anderen Regionen ist es Google. Ein Upgrade übernimmt die gespeicherte Auswahl."
         ],
         "shortcuts": "Command+1…9 und Command+0 folgen der Aktionsreihenfolge. Neue Konfigurationen nutzen zusätzlich Command+N für die erste Aktion; Command+Delete schließt das Fenster. Gespeicherte oder gelöschte Belegungen bleiben erhalten.",
         "permissions": "Verlauf und Erkennung sind lokal. Sondertasten/Maustasten benötigen Eingabeüberwachung, die optionale Kopiergeste Bedienungshilfen. Übersetzung nutzt den gewählten Dienst.",

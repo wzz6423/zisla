@@ -1076,7 +1076,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         clipboardAssistantEnabledKinds: Set<ClipboardAssistantKind> = Set(ClipboardAssistantKind.allCases),
         clipboardAssistantKindSetVersion: Int = FeatureSettings.clipboardAssistantKindSetVersionCurrent,
         clipboardAssistantActionOrders: [ClipboardAssistantKind: [ClipboardAssistantActionKind]] = [:],
-        clipboardAssistantSearchEngine: ClipboardAssistantSearchEngine = .google,
+        clipboardAssistantSearchEngine: ClipboardAssistantSearchEngine = .regionalDefault(),
         clipboardAssistantCustomSearchURL: String = "",
         clipboardAssistantLightweightMode: Bool = false,
         clipboardAssistantDisplayDuration: ClipboardAssistantDisplayDuration = .fiveSeconds,

@@ -221,7 +221,8 @@ export const id = createCatalog({
           "Buka papan klip, saring atau cari, lalu salin item.",
           "Salin gambar contoh dengan teks yang jelas, tunggu pengenalan lokal di latar belakang, lalu cari kata dari gambar untuk menemukan gambar asli.",
           "Klik kanan gambar untuk mengenali atau menyalin teksnya; batalkan saat pengenalan berlangsung jika perlu. Pengenalan di latar belakang tidak menyalin teks otomatis.",
-          "Tempel di aplikasi tujuan; untuk salinan baru, pilih langkah berikutnya di jendela tindakan cepat."
+          "Tempel di aplikasi tujuan; untuk salinan baru, pilih langkah berikutnya di jendela tindakan cepat.",
+          "Pilih mesin pencari di Pengaturan → Tindakan Cepat → Mesin pencari. Jika wilayah macOS adalah Tiongkok daratan, mesin pencari bawaan adalah Pencarian Yuanbao. Wilayah lain menggunakan Google. Pembaruan mempertahankan pilihan yang tersimpan."
         ],
         "shortcuts": "Command+1…9 lalu Command+0 mengikuti urutan tindakan. Konfigurasi baru juga memakai Command+N untuk tindakan pertama; Command+Delete menutup. Pintasan yang disimpan atau dikosongkan tetap dipertahankan.",
         "permissions": "Riwayat dan pengenalan lokal. Pemicu tombol pengubah/mouse perlu Pemantauan Input; gestur salin opsional perlu Aksesibilitas. Terjemahan memakai layanan pilihan.",

@@ -222,7 +222,8 @@ export const tr = createCatalog({
           "Panoyu açın, süzün veya arayın ve bir öğeyi kopyalayın.",
           "Okunaklı metin içeren örnek bir resmi kopyalayın, cihazda arka plan tanımasını bekleyin ve asıl resmi bulmak için içindeki bir sözcüğü arayın.",
           "Metni tanımak veya kopyalamak için resme sağ tıklayın; tanıma sürerken iptal edebilirsiniz. Arka plan tanıması metni otomatik kopyalamaz.",
-          "Hedef uygulamaya yapıştırın; yeni kopyada hızlı işlem penceresinden sonraki adımı seçin."
+          "Hedef uygulamaya yapıştırın; yeni kopyada hızlı işlem penceresinden sonraki adımı seçin.",
+          "Ayarlar → Hızlı Eylemler → Arama motoru bölümünden arama motorunu seçin. macOS bölgesi Çin anakarası olduğunda varsayılan motor Yuanbao Arama’dır. Diğer bölgelerde Google kullanılır. Güncellemeler kayıtlı seçimi korur."
         ],
         "shortcuts": "Command+1…9 ve Command+0 işlem sırasını izler. Yeni ayarlarda Command+N ayrıca ilk işlemi çalıştırır; Command+Delete kapatır. Kayıtlı veya temizlenmiş kısayollar korunur.",
         "permissions": "Geçmiş ve tanıma yereldir. Değiştirici/fare tetikleyicileri Giriş İzleme, isteğe bağlı kopyalama hareketi Erişilebilirlik ister. Çeviri seçilen hizmeti kullanır.",

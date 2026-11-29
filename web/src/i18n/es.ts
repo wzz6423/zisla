@@ -332,7 +332,8 @@ export const es = createCatalog({
           "Abre el portapapeles, filtra o busca y pulsa Copiar en un elemento.",
           "Copia una imagen de ejemplo con texto legible, espera el reconocimiento local en segundo plano y busca una palabra de la imagen para encontrar el original.",
           "Haz clic derecho en la imagen para reconocer o copiar su texto; puedes cancelar mientras se reconoce. El reconocimiento en segundo plano no copia el texto automáticamente.",
-          "Pega en la aplicación de destino; con una copia nueva, elige la siguiente acción en la ventana rápida."
+          "Pega en la aplicación de destino; con una copia nueva, elige la siguiente acción en la ventana rápida.",
+          "Elige el motor en Ajustes → Acciones rápidas → Motor de búsqueda. Si la región de macOS es China continental, el motor predeterminado es Búsqueda de Yuanbao. En las demás regiones se usa Google. Las actualizaciones conservan el motor guardado."
         ],
         "shortcuts": "Command+1…9 y Command+0 siguen el orden de acciones. Las configuraciones nuevas añaden Command+N para la primera; Command+Delete cierra. Se conservan los atajos guardados y borrados.",
         "permissions": "Historial y reconocimiento son locales. Los disparadores de modificador/ratón necesitan Monitorización de entrada; el gesto opcional de copia necesita Accesibilidad. Traducir usa el servicio elegido.",
