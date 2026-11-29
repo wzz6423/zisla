@@ -622,7 +622,7 @@ const markdownAnchors = (markdown) => {
   const anchors = new Set();
   const repeats = new Map();
   for (const match of proseOnly(markdown).matchAll(/^#{1,6} (.+)$/gm)) {
-    const slug = match[1].replace(/<[^>]*>/g, '').replace(/[^\p{L}\p{N}\p{M}_\-\s]/gu, '')
+    const slug = match[1].replace(/[^\p{L}\p{N}\p{M}_\-\s]/gu, '')
       .trim().toLowerCase().replace(/\s/g, '-');
     const count = repeats.get(slug) ?? 0;
     repeats.set(slug, count + 1);
@@ -630,6 +630,10 @@ const markdownAnchors = (markdown) => {
   }
   return anchors;
 };
+
+test('documentation anchors retain literal code parameters in headings', () => {
+  assert.deepEqual([...markdownAnchors('## `zislactl <command>`')], ['zislactl-command']);
+});
 
 test('all 17 documentation sets retain executable examples and local navigation', () => {
   const index = new URL('../../docs/locales/README.md', import.meta.url);
