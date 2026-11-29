@@ -59,17 +59,10 @@ public final class QwenSessionActivityDetector: AIActivityDetecting {
         isProcessAlive: @escaping (Int32) -> Bool = QwenSessionActivityDetector.defaultIsProcessAlive,
         fileManager: FileManager = .default
     ) {
-        if let projectsDirectory {
-            self.projectsDirectory = projectsDirectory
-        } else if let runtimeRoot = Self.runtimeRootPath(
+        self.projectsDirectory = projectsDirectory ?? Self.defaultProjectsDirectory(
+            home: fileManager.homeDirectoryForCurrentUser,
             environment: ProcessInfo.processInfo.environment
-        ) {
-            self.projectsDirectory = URL(fileURLWithPath: runtimeRoot, isDirectory: true)
-                .appendingPathComponent("projects", isDirectory: true)
-        } else {
-            self.projectsDirectory = FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent(".qwen/projects", isDirectory: true)
-        }
+        )
         self.maxRuntimeFiles = max(1, maxRuntimeFiles)
         jsonlReader = IncrementalJSONLReader(initialTailBytes: initialTailBytes)
         self.isProcessAlive = isProcessAlive
@@ -140,6 +133,12 @@ public final class QwenSessionActivityDetector: AIActivityDetecting {
             }
         }
         return nil
+    }
+
+    static func defaultProjectsDirectory(home: URL, environment: [String: String]) -> URL {
+        let root = runtimeRootPath(environment: environment).map { URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? home.appendingPathComponent(".qwen", isDirectory: true)
+        return root.appendingPathComponent("projects", isDirectory: true)
     }
 
     private func recentRuntimes() -> [Candidate] {

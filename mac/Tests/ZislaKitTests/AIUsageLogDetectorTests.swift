@@ -193,6 +193,171 @@ struct AIUsageLogDetectorTests {
         #expect(samples.map(\.totalTokens).reduce(0, +) == 59)
     }
 
+    @Test(arguments: [false, true])
+    func usesConfiguredSessionDirectoriesAndKeepsExplicitOverrides(useQwenRuntimeDirectory: Bool) throws {
+        let root = temporaryDirectory(named: "usage-configured-roots")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let codex = root.appendingPathComponent("codex", isDirectory: true)
+        let claude = root.appendingPathComponent("claude", isDirectory: true)
+        let gemini = root.appendingPathComponent("gemini-home", isDirectory: true)
+        let qwenHome = root.appendingPathComponent("qwen-home", isDirectory: true)
+        let qwenRuntime = root.appendingPathComponent("qwen-runtime", isDirectory: true)
+        try writeJSONL([codexTokenLine(timestamp: "2026-11-10T00:00:00Z", input: 10, output: 2)],
+                       to: codex.appendingPathComponent("sessions/2026/11/10/rollout.jsonl"))
+        try writeJSONL([
+            #"{"type":"assistant","timestamp":"2026-11-10T00:00:00Z","message":{"id":"fixture","model":"claude-model","usage":{"input_tokens":20,"output_tokens":3}}}"#,
+        ], to: claude.appendingPathComponent("projects/project/session.jsonl"))
+        try writeJSON(#"{"messages":[{"id":"fixture","timestamp":"2026-11-10T00:00:00Z","model":"gemini-model","usageMetadata":{"promptTokenCount":30,"candidatesTokenCount":4}}]}"#,
+                      to: gemini.appendingPathComponent(".gemini/tmp/project/chats/session-fixture.json"))
+        try writeJSONL([
+            #"{"type":"assistant","uuid":"fixture","timestamp":"2026-11-10T00:00:00Z","model":"qwen-model","usageMetadata":{"promptTokenCount":40,"candidatesTokenCount":5}}"#,
+        ], to: qwenHome.appendingPathComponent("projects/project/chats/session.jsonl"))
+        try writeJSONL([
+            #"{"type":"assistant","uuid":"fixture","timestamp":"2026-11-10T00:00:00Z","model":"qwen-model","usageMetadata":{"promptTokenCount":50,"candidatesTokenCount":6}}"#,
+        ], to: qwenRuntime.appendingPathComponent("projects/project/chats/session.jsonl"))
+
+        let environment = [
+            "CODEX_HOME": codex.path,
+            "CLAUDE_CONFIG_DIR": claude.path,
+            "GEMINI_CLI_HOME": gemini.path,
+            "QWEN_HOME": qwenHome.path,
+            "QWEN_RUNTIME_DIR": useQwenRuntimeDirectory ? qwenRuntime.path : "",
+        ]
+        let providers: Set<AIProvider> = [.codex, .claude, .gemini, .qwen]
+        let isolatedHome = root.appendingPathComponent("home", isDirectory: true)
+        let fileManager = UsageFixtureFileManager(home: isolatedHome)
+        let detector = AIUsageLogDetector(enabledProviders: providers, environment: environment, fileManager: fileManager)
+        let samples = try detector.usageSamples()
+        #expect(samples.count == providers.count)
+        let totals = Dictionary(grouping: samples, by: \.provider).mapValues { $0.reduce(0) { $0 + $1.totalTokens } }
+        #expect(totals == [.codex: 12, .claude: 23, .gemini: 34, .qwen: useQwenRuntimeDirectory ? 56 : 45])
+
+        let empty = root.appendingPathComponent("empty", isDirectory: true)
+        let explicit = AIUsageLogDetector(codexSessionsDirectory: empty, claudeProjectsDirectory: empty,
+                                          geminiSessionsDirectory: empty, qwenProjectsDirectory: empty,
+                                          enabledProviders: providers, environment: environment, fileManager: fileManager)
+        #expect(try explicit.usageSamples().isEmpty)
+
+        let defaults = AIUsageLogDetector(enabledProviders: providers, environment: [
+            "CODEX_HOME": "relative-codex",
+            "CLAUDE_CONFIG_DIR": "",
+            "GEMINI_CLI_HOME": "relative-gemini",
+        ], fileManager: fileManager)
+        #expect(defaults.codexSessionsDirectory == isolatedHome.appendingPathComponent(".codex/sessions", isDirectory: true))
+        #expect(defaults.claudeProjectsDirectory == isolatedHome.appendingPathComponent(".claude/projects", isDirectory: true))
+        #expect(defaults.geminiSessionsDirectory == isolatedHome.appendingPathComponent(".gemini/tmp", isDirectory: true))
+        #expect(defaults.qwenProjectsDirectory == isolatedHome.appendingPathComponent(".qwen/projects", isDirectory: true))
+    }
+
+    @Test(arguments: [false, true])
+    func importsArchivedCodexUsageWithoutReplayingAnActiveRollout(compressed: Bool) throws {
+        let root = temporaryDirectory(named: "usage-codex-archive")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sessions = root.appendingPathComponent("sessions", isDirectory: true)
+        let archives = root.appendingPathComponent("archived_sessions", isDirectory: true)
+        let firstName = "rollout-2026-11-10T12-00-00-5bc99e19-fa61-4dd7-8584-0c8e95d26c3e.jsonl"
+        let secondName = "rollout-2026-11-12T12-00-00-d9832f27-db1e-4ec2-8e7a-7260be4a960d_a1c5376a-e295-4d78-b4d1-5ba3bfdd1403.jsonl"
+        let source = sessions.appendingPathComponent("2026/11/10/\(firstName)")
+        let moved = archives.appendingPathComponent(firstName + (compressed ? ".zst" : ""))
+        let unseen = archives.appendingPathComponent(secondName + (compressed ? ".zst" : ""))
+        let first = codexTokenLine(timestamp: "2026-11-10T12:00:00Z", input: 10, output: 2)
+        let second = codexTokenLine(timestamp: "2026-11-12T12:00:00Z", input: 20, output: 4)
+
+        func writeArchive(_ line: String, to url: URL) throws {
+            if compressed { try writeCompressedJSONL([line], to: url) }
+            else { try writeJSONL([line], to: url) }
+        }
+        func scan(limit: Int = .max) throws -> [AIUsageSample] {
+            try AIUsageLogDetector(codexSessionsDirectory: sessions, maxFilesPerProvider: limit,
+                                   enabledProviders: [.codex]).usageSamples()
+        }
+
+        try writeJSONL([first], to: source)
+        let active = try scan()
+        #expect(active.map(\.totalTokens) == [12])
+        let repository = AIStateRepository(directoryURL: root.appendingPathComponent("state"))
+        #expect(try repository.recordDetectedUsage(active) == 1)
+
+        let stale = codexTokenLine(timestamp: "2026-11-10T12:00:00Z", input: 6, output: 1)
+        try writeArchive(stale, to: moved)
+        try writeArchive(second, to: unseen)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 200)],
+                                              ofItemAtPath: source.path)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 300)],
+                                              ofItemAtPath: unseen.path)
+        #expect(try scan().map(\.totalTokens) == [12, 24])
+        #expect(try scan(limit: 1).map(\.totalTokens) == [24])
+
+        if compressed {
+            try writeArchive(first, to: moved)
+            try FileManager.default.removeItem(at: source)
+        } else {
+            try FileManager.default.removeItem(at: moved)
+            try FileManager.default.moveItem(at: source, to: moved)
+        }
+        let unrelated = codexTokenLine(timestamp: "2026-11-14T12:00:00Z", input: 500, output: 50)
+        try writeJSONL([unrelated], to: archives.appendingPathComponent("rollout-2026-11-14T12-00-00-fake.jsonl"))
+        try writeJSONL([unrelated], to: archives.appendingPathComponent("other/\(firstName)"))
+
+        let archived = try scan()
+        #expect(archived.map(\.totalTokens) == [12, 24])
+        #expect(archived.first?.sourceID == active.first?.sourceID)
+        #expect(try repository.recordDetectedUsage(archived) == 1)
+        let explicit = AIUsageLogDetector(codexSessionsDirectory: root.appendingPathComponent("empty"),
+                                          enabledProviders: [.codex], additionalLogFiles: [.codex: [moved, unseen]])
+        #expect(try explicit.usageSamples() == archived)
+        #expect(try repository.recordDetectedUsage(scan()) == 0)
+        #expect(try repository.loadUsageHistory().usageSamples.map(\.totalTokens) == [12, 24])
+    }
+
+    @Test
+    func geminiCLITokenUsageSurvivesJSONToJSONLConversionWithoutReplay() throws {
+        let root = temporaryDirectory(named: "usage-gemini-cli-native")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let chats = root.appendingPathComponent("project/chats")
+        let legacy = chats.appendingPathComponent("session-fixture.json")
+        let modern = chats.appendingPathComponent("session-fixture.jsonl")
+        let first = #"{"type":"gemini","id":"b542a8e4-341c-41f1-85e9-f59c407ae220","timestamp":"2026-11-10T12:00:00Z","model":"gemini-pro","tokens":{"input":100,"output":11,"cached":80,"tool":7,"thoughts":5,"total":123}}"#
+        let second = #"{"type":"gemini","id":"d9832f27-db1e-4ec2-8e7a-7260be4a960d","timestamp":"2026-11-12T12:00:00Z","model":"gemini-flash","tokens":{"input":60,"output":13,"cached":20,"total":73}}"#
+        let subagent = #"{"type":"gemini","id":"5bc99e19-fa61-4dd7-8584-0c8e95d26c3e","timestamp":"2026-11-14T12:00:00Z","model":"gemini-flash","tokens":{"input":12,"output":3}}"#
+        let user = #"{"type":"user","id":"user-message","tokens":{"input":5000,"output":5000}}"#
+        try writeJSON("""
+        {"sessionId":"fixture","messages":[\(user),\(first)]}
+        """, to: legacy)
+        func scan() throws -> [AIUsageSample] {
+            try AIUsageLogDetector(geminiSessionsDirectory: root, enabledProviders: [.gemini]).usageSamples()
+        }
+        let original = try scan()
+        #expect(original.map(\.provider) == [.gemini])
+        #expect(original.map(\.inputTokens) == [107])
+        #expect(original.map(\.outputTokens) == [16])
+        #expect(original.map(\.model) == ["gemini-pro"])
+        let repository = AIStateRepository(directoryURL: root.appendingPathComponent("state"))
+        #expect(try repository.recordDetectedUsage(original) == 1)
+
+        try writeJSONL([first, first, #"{"$set":{"messages":["# + first + "," + second + "]}}", user], to: modern)
+        let agentID = "28a262bf-aeb9-4e74-88df-5e9d3e71f225"
+        let parent = chats.appendingPathComponent("parent-session")
+        try writeJSONL([#"{"kind":"subagent","sessionId":"28a262bf-aeb9-4e74-88df-5e9d3e71f225"}"#, subagent],
+                       to: parent.appendingPathComponent("\(agentID).jsonl"))
+
+        let unrelated = #"{"type":"gemini","id":"1242d4eb-2064-4627-8ec8-34170a48e72f","tokens":{"input":5000,"output":5000}}"#
+        try writeJSONL([unrelated], to: parent.appendingPathComponent("unrelated.jsonl"))
+        try writeJSONL([unrelated], to: root.appendingPathComponent("project/exports/parent-session/\(agentID).jsonl"))
+        try writeJSON(unrelated, to: parent.appendingPathComponent("\(agentID).json"))
+
+        let converted = try scan()
+        #expect(converted.map(\.totalTokens) == [123, 73, 15])
+        #expect(converted.first?.sourceID == original.first?.sourceID)
+        #expect(try repository.recordDetectedUsage(converted) == 2)
+
+        try FileManager.default.removeItem(at: legacy)
+        #expect(try repository.recordDetectedUsage(scan()) == 0)
+        let stored = try repository.loadUsageHistory()
+        #expect(stored.usageSamples.map(\.totalTokens) == [123, 73, 15])
+        #expect(stored.modelUsageSamples.map(\.model) == ["gemini-pro", "gemini-flash", "gemini-flash"])
+    }
+
     @Test
     func legacyGenericIndexSourcesKeepTotalsWithoutClaimingTheirOldModelAttribution() throws {
         let root = temporaryDirectory(named: "usage-generic-legacy-index")
@@ -1707,38 +1872,92 @@ struct AIUsageLogDetectorTests {
         ))
     }
 
-    @Test @MainActor
-    func monitorKeepsDailyTotalWhenAUsageDetectorFails() throws {
+    @Test(arguments: [false, true]) @MainActor
+    func monitorPersistsHealthyUsageAcrossFailedAndRecoveredScans(legacyDatabase: Bool) throws {
         let directory = temporaryDirectory(named: "usage-incomplete-scan")
         defer { try? FileManager.default.removeItem(at: directory) }
         let repository = AIStateRepository(directoryURL: directory)
-        let original = AIUsageSample(
+        _ = try repository.load()
+        let cutoff = Date(timeIntervalSince1970: 2_000_000_000)
+        let historical = cutoff.addingTimeInterval(-2 * 86_400)
+        if legacyDatabase {
+            try seedLegacyUsageFixture(
+                repository, cutoff: cutoff,
+                alreadyCounted: AIUsageSample(provider: .zcode, timestamp: historical, inputTokens: 100, outputTokens: 20)
+            )
+        }
+
+        let databaseURL = directory.appendingPathComponent("zcode.sqlite")
+        try executeUsageFixtureSQL(databaseURL, "CREATE TABLE sessions (id TEXT PRIMARY KEY)")
+        let healthy = AIUsageSample(
+            sourceID: "codex-healthy-event",
             provider: .codex,
-            timestamp: Date(timeIntervalSince1970: 100),
-            inputTokens: 100,
-            outputTokens: 20
+            timestamp: cutoff.addingTimeInterval(2 * 86_400),
+            inputTokens: 80,
+            outputTokens: 20,
+            model: "codex-model"
         )
-        try repository.recordDetectedUsage([original])
         let monitor = AIStateMonitor(
             directoryURL: directory,
             activityDetectors: [],
-            usageDetectors: [
-                StaticUsageDetector(samples: [AIUsageSample(
-                    provider: .codex,
-                    timestamp: original.timestamp,
-                    inputTokens: 80,
-                    outputTokens: 20
-                )]),
-                FailingUsageDetector(),
-            ]
+            usageDetectors: [ZCodeUsageDetector(databaseURL: databaseURL), StaticUsageDetector(samples: [healthy])],
+            environment: [:]
         )
 
         monitor.reload()
 
-        #expect(try repository.load().usageSamples == AIUsageAnalytics.dailyUsageSamples(
-            samples: [original],
-            calendar: .current
-        ))
+        #expect(try repository.loadUsageHistory().usageSamples.map(\.totalTokens) == (legacyDatabase ? [120, 100] : [100]))
+        #expect(monitor.state.modelUsageSamples.map(\.model) == ["codex-model"])
+
+        try executeUsageFixtureSQL(databaseURL, """
+        CREATE TABLE model_usage (
+            id TEXT PRIMARY KEY, model_id TEXT, started_at INTEGER, input_tokens INTEGER, output_tokens INTEGER
+        );
+        INSERT INTO model_usage VALUES (
+            'zcode-historical-request', 'zcode-model', \(Int64(historical.timeIntervalSince1970 * 1_000)), 100, 20
+        );
+        """)
+        monitor.reload()
+        let recovered = try repository.loadUsageHistory()
+        monitor.reload()
+
+        let calendar = Calendar.current
+        #expect(recovered.usageSamples.count == 2)
+        #expect(recovered.usageSamples.first { calendar.isDate($0.timestamp, inSameDayAs: healthy.timestamp) }?.totalTokens == 100)
+        #expect(recovered.usageSamples.first { calendar.isDate($0.timestamp, inSameDayAs: historical) }?.totalTokens == 120)
+        #expect(recovered.modelUsageSamples.map(\.provider) == [.zcode, .codex])
+        #expect(recovered.modelUsageSamples.map(\.totalTokens) == [120, 100])
+        #expect(try repository.loadUsageHistory() == recovered)
+    }
+
+    @Test(arguments: ["NaN", "Infinity"]) @MainActor
+    func nonfiniteLogTimestampDoesNotBlockOtherProviders(invalidTimestamp: String) throws {
+        let directory = temporaryDirectory(named: "usage-invalid-timestamp")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let codex = directory.appendingPathComponent("codex")
+        let claude = directory.appendingPathComponent("claude")
+        let invalid = claude.appendingPathComponent("session.jsonl")
+        let fallback = Date(timeIntervalSince1970: 1_800_000_000)
+        try writeJSONL([
+            """
+            {"type":"assistant","timestamp":"\(invalidTimestamp)","message":{"id":"claude-one","model":"claude-model","usage":{"input_tokens":80,"output_tokens":20}}}
+            """,
+        ], to: invalid)
+        try FileManager.default.setAttributes([.modificationDate: fallback], ofItemAtPath: invalid.path)
+        try writeJSONL([
+            codexTokenLine(timestamp: "2026-11-10T00:00:00Z", input: 200, output: 50),
+        ], to: codex.appendingPathComponent("rollout.jsonl"))
+
+        let detector = AIUsageLogDetector(codexSessionsDirectory: codex, claudeProjectsDirectory: claude,
+                                          enabledProviders: [.codex, .claude])
+        let monitor = AIStateMonitor(directoryURL: directory.appendingPathComponent("zisla"),
+                                     activityDetectors: [], usageDetectors: [detector], environment: [:])
+        monitor.reload()
+
+        let stored = try AIStateRepository(directoryURL: directory.appendingPathComponent("zisla")).loadUsageHistory()
+        #expect(stored.usageSamples.map(\.totalTokens) == [250, 100])
+        let claudeUsage = try #require(stored.modelUsageSamples.first { $0.provider == .claude })
+        #expect(claudeUsage.timestamp == Calendar.current.startOfDay(for: fallback))
     }
 
     /// Background detection must persist attribution without retaining either history outside the AI panel.
@@ -1915,6 +2134,15 @@ private struct StaticUsageDetector: AIUsageDetecting {
     func usageSamples() throws -> [AIUsageSample] { samples }
 }
 
+private final class UsageFixtureFileManager: FileManager, @unchecked Sendable {
+    override var homeDirectoryForCurrentUser: URL { home }
+    private let home: URL
+
+    init(home: URL) {
+        self.home = home
+    }
+}
+
 private final class MutableUsageDetector: AIUsageDetecting {
     var samples: [AIUsageSample]
 
@@ -1923,14 +2151,6 @@ private final class MutableUsageDetector: AIUsageDetecting {
     }
 
     func usageSamples() throws -> [AIUsageSample] { samples }
-}
-
-private struct FailingUsageDetector: AIUsageDetecting {
-    func usageSamples() throws -> [AIUsageSample] { throw UsageDetectorTestError.failed }
-}
-
-private enum UsageDetectorTestError: Error {
-    case failed
 }
 
 private final class CountingActivityDetector: AIActivityDetecting {
@@ -2005,6 +2225,17 @@ private func appendJSONL(_ line: String, to url: URL) throws {
 private func temporaryDirectory(named name: String) -> URL {
     FileManager.default.temporaryDirectory
         .appendingPathComponent("Zisla-\(name)-\(UUID().uuidString)", isDirectory: true)
+}
+
+func seedLegacyUsageFixture(_ repository: AIStateRepository, cutoff: Date, alreadyCounted: AIUsageSample) throws {
+    _ = try repository.load()
+    let day = Calendar.current.startOfDay(for: alreadyCounted.timestamp).timeIntervalSinceReferenceDate
+    try executeUsageFixtureSQL(repository.databaseURL, """
+    INSERT INTO usage_samples(source_id, provider, timestamp, input_tokens, output_tokens)
+    VALUES('zisla-daily-total:\(day)', '\(alreadyCounted.provider.rawValue)', \(day), \(alreadyCounted.inputTokens), \(alreadyCounted.outputTokens));
+    INSERT INTO detected_usage_cursor VALUES(1, \(cutoff.timeIntervalSinceReferenceDate));
+    PRAGMA user_version = 5;
+    """)
 }
 
 /// Injects failures only into disposable fixture databases and reports setup errors before recovery assertions run.

@@ -241,6 +241,7 @@ public final class AIStateMonitor: ObservableObject {
     static func defaultUsageDetectors() -> [any AIUsageDetecting] {
         [
             AIUsageLogDetector(),
+            AntigravityUsageDetector(),
             ZedUsageLogDetector(),
             DeltaSessionActivityDetector(),
             OrcaSessionActivityDetector(),
@@ -660,7 +661,7 @@ public final class AIStateMonitor: ObservableObject {
                 do {
                     let changed = try await Task.detached(priority: .utility) {
                         let previous = repository.storageChangeToken()
-                        let count = try repository.recordDetectedUsage(result.usageSamples)
+                        let count = try repository.recordDetectedUsage(result.usageSamples, scanIsComplete: false)
                         return count > 0 || previous != repository.storageChangeToken()
                     }.value
                     guard self.refreshGeneration == generation else { return }
@@ -1093,9 +1094,9 @@ public final class AIStateMonitor: ObservableObject {
                                                       fileURLs: detector.activityFileURLs)
             }
             var usageChanged = false
-            if detectsUsage, usageScanComplete {
+            if !automaticUsage.isEmpty {
                 let previous = dependencies.repository.storageChangeToken()
-                let count = try dependencies.repository.recordDetectedUsage(automaticUsage)
+                let count = try dependencies.repository.recordDetectedUsage(automaticUsage, scanIsComplete: usageScanComplete)
                 usageChanged = count > 0 || previous != dependencies.repository.storageChangeToken()
                 if loadsUsageHistory {
                     if usageChanged {
