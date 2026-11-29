@@ -64,20 +64,58 @@ final class AntigravityUsageDetector: AIUsageDetecting {
         defer { sqlite3_finalize(steps) }
 
         var result: [AIUsageSample] = []
+        var responses: Set<String> = []
+        var models: [UInt64: Set<String>] = [:]
+        var hasUnidentifiedGeneration = false
         while sqlite3_step(generations) == SQLITE_ROW {
-            guard let generation = decodeBlob(generations, column: 1, using: Generation.init),
-                  let timestamp = generation.timestamp ?? stepTimestamp(steps, index: generation.firstStep)
-            else { continue }
-            let generationID = generation.responseID.map { "response:\($0)" }
-                ?? "row:\(sqlite3_column_int64(generations, 0))"
-            result.append(AIUsageSample(
-                sourceID: "antigravity-generation-" + DesktopAIStorage.identity([conversationID, generationID]),
-                provider: .antigravity,
-                timestamp: timestamp,
-                inputTokens: generation.inputTokens,
-                outputTokens: generation.outputTokens,
-                model: generation.model
-            ))
+            guard let generation = decodeBlob(generations, column: 1, using: Generation.init) else { continue }
+            let usage = generation.usage
+            if let modelEnum = usage.modelEnum, let model = generation.model {
+                models[modelEnum, default: []].insert(model)
+            }
+            guard let timestamp = generation.timestamp ?? stepTimestamp(steps, index: generation.firstStep) else { continue }
+            let generationID: String
+            if let response = usage.responseID {
+                responses.insert(response)
+                generationID = "response:\(response)"
+            } else {
+                hasUnidentifiedGeneration = true
+                generationID = "row:\(sqlite3_column_int64(generations, 0))"
+            }
+            result.append(usage.sample(conversationID: conversationID, generationID: generationID,
+                                       timestamp: timestamp, model: generation.model))
+        }
+        // Without response IDs, an older generation cannot be distinguished from its step copy.
+        guard !hasUnidentifiedGeneration else { return result }
+        return result + stepUsageSamples(connection, conversationID: conversationID, excluding: responses, models: models)
+    }
+
+    private static func stepUsageSamples(
+        _ connection: OpaquePointer, conversationID: String, excluding responses: Set<String>, models: [UInt64: Set<String>]
+    ) -> [AIUsageSample] {
+        // Completed steps can retain usage that never made it into gen_metadata.
+        // CORTEX_STEP_STATUS_DONE is 3.
+        guard let steps = prepare(connection, sql: """
+        SELECT metadata FROM steps WHERE status = 3 AND length(metadata) BETWEEN 1 AND \(maximumBlobBytes)
+        ORDER BY idx
+        """) else { return [] }
+        defer { sqlite3_finalize(steps) }
+
+        var seen = responses
+        var result: [AIUsageSample] = []
+        while sqlite3_step(steps) == SQLITE_ROW {
+            let record: (RecordedUsage, Date)? = decodeBlob(steps, column: 0) { bytes in
+                guard let metadata = AntigravityProtoMessage(bytes, keeping: [1, 9]),
+                      let usage = metadata.message(9, keeping: RecordedUsage.fields).flatMap(RecordedUsage.init),
+                      let timestamp = metadata.timestamp(1) else { return nil }
+                return (usage, timestamp)
+            }
+            guard let (usage, timestamp) = record, let response = usage.responseID,
+                  seen.insert(response).inserted else { continue }
+            let names = usage.modelEnum.flatMap { models[$0] }
+            let model = names?.count == 1 ? names?.first : nil
+            result.append(usage.sample(conversationID: conversationID, generationID: "response:\(response)",
+                                       timestamp: timestamp, model: model))
         }
         return result
     }
@@ -140,18 +178,32 @@ final class AntigravityUsageDetector: AIUsageDetecting {
     }
 
     private struct Generation {
-        let inputTokens: Int
-        let outputTokens: Int
+        let usage: RecordedUsage
         let model: String?
         let timestamp: Date?
         let firstStep: Int64?
-        let responseID: String?
 
         init?(_ bytes: UnsafeRawBufferPointer) {
             // CortexStepGeneratorMetadata.chat_model -> ChatModelMetadata.usage -> ModelUsageStats.
             guard let generation = AntigravityProtoMessage(bytes, keeping: [1, 2]),
                   let chat = generation.message(1, keeping: [4, 9, 19, 21]),
-                  let usage = chat.message(4, keeping: [2, 3, 4, 5, 9, 10, 11]) else { return nil }
+                  let usage = chat.message(4, keeping: RecordedUsage.fields).flatMap(RecordedUsage.init) else { return nil }
+            self.usage = usage
+            model = chat.string(19) ?? chat.string(21)
+            timestamp = chat.message(9, keeping: [4])?.timestamp(4)
+            firstStep = generation.firstPackedInteger(2).flatMap(Int64.init(exactly:))
+        }
+    }
+
+    private struct RecordedUsage {
+        static let fields: Set<UInt64> = [1, 2, 3, 4, 5, 9, 10, 11]
+
+        let inputTokens: Int
+        let outputTokens: Int
+        let modelEnum: UInt64?
+        let responseID: String?
+
+        init?(_ usage: AntigravityProtoMessage) {
             // ModelUsageStats.input_tokens excludes both cache counters.
             inputTokens = AIUsageTokenMath.adding(
                 AIUsageTokenMath.adding(usage.tokenCount(2), usage.tokenCount(4)), usage.tokenCount(5)
@@ -160,11 +212,19 @@ final class AntigravityUsageDetector: AIUsageDetecting {
             outputTokens = usage.integer(3).map { Int(clamping: $0) }
                 ?? AIUsageTokenMath.adding(usage.tokenCount(9), usage.tokenCount(10))
             guard inputTokens > 0 || outputTokens > 0 else { return nil }
-
-            model = chat.string(19) ?? chat.string(21)
-            timestamp = chat.message(9, keeping: [4])?.timestamp(4)
-            firstStep = generation.firstPackedInteger(2).flatMap(Int64.init(exactly:))
+            modelEnum = usage.integer(1)
             responseID = usage.string(11)
+        }
+
+        func sample(conversationID: String, generationID: String, timestamp: Date, model: String?) -> AIUsageSample {
+            AIUsageSample(
+                sourceID: "antigravity-generation-" + DesktopAIStorage.identity([conversationID, generationID]),
+                provider: .antigravity,
+                timestamp: timestamp,
+                inputTokens: inputTokens,
+                outputTokens: outputTokens,
+                model: model
+            )
         }
     }
 }

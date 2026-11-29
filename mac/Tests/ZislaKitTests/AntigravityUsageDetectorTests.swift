@@ -25,7 +25,7 @@ struct AntigravityUsageDetectorTests {
             + integer(9, 12) + integer(10, 20) + field(11, Array("desktop-response".utf8))
         let original = generation(usage: desktopUsage, step: 0, model: "gemini-pro")
         try withDatabase(at: desktop) { db in
-            try execute("INSERT INTO steps VALUES (0, \(blob(timestamp(1, firstDay))))", in: db)
+            try execute("INSERT INTO steps (idx, metadata) VALUES (0, \(blob(timestamp(1, firstDay))))", in: db)
             try execute("INSERT INTO gen_metadata VALUES (4, \(blob(original))), (8, \(blob(original)))", in: db)
         }
         let ideUsage = integer(2, 22) + integer(9, 2) + integer(10, 6)
@@ -68,6 +68,60 @@ struct AntigravityUsageDetectorTests {
         try repository.clearUsageHistory()
         reload()
         #expect(try repository.loadUsageHistory() == AIUsageHistory())
+    }
+
+    @Test
+    func importsCompletedStepUsageOnceAcrossBothTables() throws {
+        let home = temporaryHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let file = try conversation(home: home, client: "antigravity")
+        let detector = AntigravityUsageDetector(home: home)
+        let firstUsage = integer(1, 42) + integer(2, 40) + field(11, Array("first-response".utf8))
+        let stepUsage = integer(1, 42) + integer(2, 50) + integer(5, 15) + integer(3, 6)
+            + field(11, Array("step-only-response".utf8))
+        try withDatabase(at: file) { db in
+            let datedGeneration = generation(usage: firstUsage, seconds: firstDay, model: "fixture-model")
+            let duplicate = timestamp(1, firstDay) + field(9, firstUsage + integer(5, 99))
+            let step = timestamp(1, secondDay) + field(9, stepUsage)
+            let unfinished = timestamp(1, secondDay) + field(9, integer(2, 900) + field(11, Array("running".utf8)))
+            let unidentified = timestamp(1, secondDay) + field(9, integer(2, 800))
+            try execute("""
+            INSERT INTO gen_metadata VALUES (0, \(blob(datedGeneration)));
+            INSERT INTO steps (idx, status, metadata) VALUES
+                (0, 3, \(blob(duplicate))), (1, 3, \(blob(step))), (2, 3, \(blob(step))),
+                (3, 2, \(blob(unfinished))), (4, 3, \(blob(unidentified)));
+            """, in: db)
+        }
+
+        let samples = try detector.usageSamples()
+        #expect(samples.map(\.totalTokens) == [40, 71])
+        let imported = try #require(samples.last)
+        #expect(imported.model == "fixture-model")
+        #expect(imported.timestamp == Date(timeIntervalSince1970: Double(secondDay)))
+
+        try withDatabase(at: file) { db in
+            let generationCopy = generation(usage: stepUsage, seconds: secondDay, model: "fixture-model")
+            try execute("INSERT INTO gen_metadata VALUES (1, \(blob(generationCopy)));", in: db)
+        }
+        #expect(try detector.usageSamples() == samples)
+    }
+
+    @Test
+    func keepsUnidentifiedGenerationFromReplayingAStepCopy() throws {
+        let home = temporaryHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let file = try conversation(home: home, client: "antigravity")
+        let usage = integer(2, 35)
+        let oldGeneration = generation(usage: usage, seconds: firstDay)
+        let stepCopy = timestamp(1, firstDay) + field(9, usage + field(11, Array("step-response".utf8)))
+        try withDatabase(at: file) { db in
+            try execute("""
+            INSERT INTO gen_metadata VALUES (0, \(blob(oldGeneration)));
+            INSERT INTO steps (idx, status, metadata) VALUES (0, 3, \(blob(stepCopy)));
+            """, in: db)
+        }
+
+        #expect(try AntigravityUsageDetector(home: home).usageSamples().map(\.totalTokens) == [35])
     }
 
     @Test
@@ -238,7 +292,7 @@ struct AntigravityUsageDetectorTests {
         try withDatabase(at: file) { db in
             try execute("""
             CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB);
-            CREATE TABLE steps (idx INTEGER PRIMARY KEY, metadata BLOB);
+            CREATE TABLE steps (idx INTEGER PRIMARY KEY, metadata BLOB, status INTEGER NOT NULL DEFAULT 3);
             """, in: db)
         }
         return file
