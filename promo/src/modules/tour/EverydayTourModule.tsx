@@ -92,12 +92,18 @@ const NoteDetail = ({text, location, saved, reminder = false, scroll = 0}: {text
 export const MeetingTourModule = ({frame, title = 'Ten minutes before every call.', caption = 'Top-edge countdown · One-click join · Linked meeting notes'}: {frame: number; title?: string; caption?: string}) => {
   const state = meetingTourAt(frame);
   const note = '1. Review the island layout.\n2. Confirm the launch date.';
-  const pointer = <TourPointerTrack frame={frame} actions={[{at: 48, x: 786, y: 17}, {at: 64, x: 993.5, y: 210}, {at: 92, x: 845, y: 235}, {at: 142, x: 969, y: 253}, {at: 184, x: 993.5, y: 210}, {at: 210, x: 835, y: 259}]} />;
+  const pointer = <TourPointerTrack frame={frame} actions={[{at: 48, x: 765, y: 17}, {at: 64, x: 993.5, y: 210}, {at: 92, x: 845, y: 235}, {at: 142, x: 969, y: 253}, {at: 184, x: 993.5, y: 210}, {at: 210, x: 835, y: 259}]} />;
   if (state.compact) {
     const enter = easeOutAt(frame, [0, 12], [0, 1]);
     return <>
       <Wallpaper dim={.22} /><MenuBar />
-      <Island reveal={0} height={34} wing={112} left={<Video size={13} />} right={<span data-feature="meetingCountdown" className="font-rounded tabular" style={{fontSize: 12}}>00:{String(state.remaining).padStart(2, '0')}</span>} />
+      <Island
+        reveal={0}
+        height={34}
+        wing={60}
+        left={<div className="flex items-center gap-[5px]"><span className="rounded-full" style={{width: 5, height: 5, background: color.green, boxShadow: `0 0 6px ${color.green}`}} /><Video size={13} /></div>}
+        right={<span data-feature="meetingCountdown" className="font-rounded tabular font-medium" style={{fontSize: 12}}>00:{String(state.remaining).padStart(2, '0')}</span>}
+      />
       <Notch />
       <Headline lines={[title]} top={260} size={34} opacity={enter} />
       <div className="absolute inset-x-0 text-center" style={{top: 319, fontSize: 16, color: color.secondary, opacity: enter}}>Design review · {state.joined ? 'Meeting link opened' : 'Starts in 00:02'}</div>

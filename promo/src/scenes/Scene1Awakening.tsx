@@ -1,7 +1,7 @@
 import {useCurrentFrame, useVideoConfig} from 'remotion';
 import {Blackout} from '../components/Caption';
 import {Cursor} from '../components/Cursor';
-import {MenuBar, Notch, Wallpaper} from '../components/Desktop';
+import {MenuBar, Notch} from '../components/Desktop';
 import {GLASS_BLUR, Waveform, waveLevels} from '../components/Glass';
 import {Island, modulePhase} from '../components/Island';
 import {AlbumArt, IslandBody, NowPlayingHeader, TABS, lyricAt} from '../components/IslandChrome';
@@ -9,7 +9,7 @@ import {Camera} from '../components/Stage';
 import {HomeModule} from '../modules/HomeModule';
 import {aiTasks, copy, track} from '../content';
 import {FilmMotion, ZislaMotion, ease, easeOutAt, linear, springAt} from '../motion';
-import {BAR_HEIGHT, MODULE_HEIGHT, STAGE, alpha, black, clamp01, color, islandHeightFor, lerp, white} from '../theme';
+import {BAR_HEIGHT, MODULE_HEIGHT, STAGE, black, clamp01, color, islandHeightFor, lerp, white} from '../theme';
 
 const CENTER = STAGE.width / 2;
 
@@ -32,7 +32,7 @@ export const Scene1Awakening = ({duration = 360}: {duration?: number}) => {
 
   // Apple-style macro camera push-in on the Dynamic Island as it awakens, then smooth pull-out on collapse.
   const camZoom = 1 + ease(frame, [REVEAL_START - 24, REVEAL_START + 60], [0, 0.11]) - ease(frame, [COLLAPSE_START - 12, COLLAPSE_START + 44], [0, 0.11]);
-  const auraGlow = clamp01(Math.min(linear(frame, [REVEAL_START - 18, REVEAL_START + 22], [0, 1]), linear(frame, [COLLAPSE_START + 8, COLLAPSE_START + 40], [1, 0.35])));
+  const rimGlow = clamp01(Math.min(linear(frame, [REVEAL_START - 18, REVEAL_START + 22], [0, 1]), linear(frame, [COLLAPSE_START + 8, COLLAPSE_START + 40], [1, 0.3])));
 
   const approach = easeOutAt(frame, [34, 150], [0, 1]);
   const leave = ease(frame, [384, 452], [0, 1]);
@@ -53,27 +53,28 @@ export const Scene1Awakening = ({duration = 360}: {duration?: number}) => {
   return (
     <>
       <Camera scale={camZoom} x={CENTER} y={40}>
-        <Wallpaper dim={0.08} mood="hero" frame={frame} />
-        {/* Luminous studio spotlight bloom radiating beneath the awakening Dynamic Island */}
+        {/* Pure monochrome obsidian Apple-style studio backdrop (no colored background in the opening) */}
+        <div className="absolute inset-0" style={{background: 'linear-gradient(180deg, #0b0c10 0%, #060709 52%, #000000 100%)'}} />
+        {/* Subtle monochrome silver-white studio key light behind the awakening island */}
         <div
           className="pointer-events-none absolute"
           style={{
-            left: CENTER - 460,
-            top: -120,
-            width: 920,
-            height: 460,
-            opacity: auraGlow * 0.55,
-            background: `radial-gradient(ellipse at 50% 28%, ${alpha(color.cyan, 0.42)} 0%, ${alpha(color.coverTint, 0.24)} 40%, transparent 72%)`,
+            left: CENTER - 440,
+            top: -110,
+            width: 880,
+            height: 420,
+            opacity: rimGlow * 0.24,
+            background: `radial-gradient(ellipse at 50% 24%, ${white(0.55)} 0%, ${white(0.14)} 42%, transparent 72%)`,
           }}
         />
         <MenuBar />
 
         {/* Highlight the 6 pt trigger before entry; the expanded island covers it. */}
         <div className="absolute" style={{left: CENTER - 110, top: BAR_HEIGHT, width: 220, height: 6, opacity: hint}}>
-          <div className="absolute inset-0" style={{background: `linear-gradient(to bottom, ${white(0.75)}, ${white(0)})`}} />
+          <div className="absolute inset-0" style={{background: `linear-gradient(to bottom, ${white(0.65)}, ${white(0)})`}} />
           <div
             className="absolute inset-x-0 top-0"
-            style={{height: 2, background: white(0.95), boxShadow: `0 0 24px ${alpha(color.cyan, 0.98)}, 0 0 42px ${alpha(color.blue, 0.7)}`}}
+            style={{height: 1.5, background: white(0.95), boxShadow: `0 0 20px ${white(0.85)}`}}
           />
         </div>
         <div className="absolute inset-x-0 flex justify-center" style={{top: 58, opacity: hintLabel}}>
@@ -123,10 +124,10 @@ export const Scene1Awakening = ({duration = 360}: {duration?: number}) => {
             letterSpacing: '-0.04em',
             opacity: clamp01(wordmark),
             transform: `translateY(${(1 - wordmark) * 18}px) scale(${0.92 + 0.08 * clamp01(wordmark)})`,
-            background: 'linear-gradient(180deg, #ffffff 15%, rgba(190,222,255,0.88) 100%)',
+            background: 'linear-gradient(180deg, #ffffff 15%, rgba(218,222,230,0.88) 100%)',
             WebkitBackgroundClip: 'text',
             WebkitTextFillColor: 'transparent',
-            filter: `drop-shadow(0 8px 40px ${alpha(color.cyan, 0.34)})`,
+            filter: `drop-shadow(0 8px 34px ${white(0.18)})`,
           }}
         >
           zisla
