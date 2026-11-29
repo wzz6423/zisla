@@ -71,6 +71,62 @@ struct AntigravityUsageDetectorTests {
     }
 
     @Test
+    func readsCheckpointedWALConversationWithoutSidecars() throws {
+        let home = temporaryHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let file = try conversation(home: home, client: "antigravity")
+        try withDatabase(at: file) { writer in
+            let data = generation(usage: integer(2, 31), seconds: firstDay, model: "historical-model")
+            try execute("""
+            PRAGMA journal_mode=WAL;
+            INSERT INTO gen_metadata VALUES (0, \(blob(data)));
+            PRAGMA wal_checkpoint(TRUNCATE);
+            """, in: writer)
+        }
+        let directory = file.deletingLastPathComponent()
+        let sidecars = ["-wal", "-shm"].map { file.path + $0 }
+        for sidecar in sidecars where FileManager.default.fileExists(atPath: sidecar) {
+            try FileManager.default.removeItem(atPath: sidecar)
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path) }
+
+        let samples = try AntigravityUsageDetector(home: home).usageSamples()
+        #expect(samples.map(\.model) == ["historical-model"])
+        #expect(samples.map(\.inputTokens) == [31])
+        #expect(sidecars.allSatisfy { !FileManager.default.fileExists(atPath: $0) })
+    }
+
+    @Test
+    func doesNotReadCheckpointWhileAnUnusableWALHasCommittedRows() throws {
+        let root = temporaryHome()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = try conversation(home: root.appendingPathComponent("source"), client: "antigravity")
+        let home = root.appendingPathComponent("reader")
+        let directory = home.appendingPathComponent(".gemini/antigravity/conversations")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let copy = directory.appendingPathComponent(file.lastPathComponent)
+
+        try withDatabase(at: file) { writer in
+            let checkpointed = generation(usage: integer(2, 31), seconds: firstDay)
+            let committed = generation(usage: integer(2, 42), seconds: secondDay)
+            try execute("""
+            INSERT INTO gen_metadata VALUES (0, \(blob(checkpointed)));
+            PRAGMA journal_mode=WAL;
+            PRAGMA wal_autocheckpoint=0;
+            INSERT INTO gen_metadata VALUES (1, \(blob(committed)));
+            """, in: writer)
+            try FileManager.default.copyItem(at: file, to: copy)
+            try FileManager.default.copyItem(atPath: file.path + "-wal", toPath: copy.path + "-wal")
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path) }
+
+        #expect(try AntigravityUsageDetector(home: home).usageSamples().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: copy.path + "-shm"))
+    }
+
+    @Test
     func readsCommittedWALRowsAndRetriesBusyConversations() throws {
         let home = temporaryHome()
         defer { try? FileManager.default.removeItem(at: home) }

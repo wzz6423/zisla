@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import SQLite3
 import ZislaCore
@@ -30,18 +31,30 @@ final class AntigravityUsageDetector: AIUsageDetecting {
     }
 
     private static func samples(at url: URL, conversationID: String) -> [AIUsageSample] {
+        if let samples = readSamples(path: url.path, conversationID: conversationID) { return samples }
+
+        // SQLite on macOS may reject a checkpointed WAL database whose sidecars are gone.
+        // Immutable reads bypass locking, so accept them only while the checkpoint stays unchanged.
+        guard let version = checkpointedVersion(at: url),
+              let samples = readSamples(path: url.absoluteString + "?immutable=1", conversationID: conversationID),
+              checkpointedVersion(at: url) == version else { return [] }
+        return samples
+    }
+
+    private static func readSamples(path: String, conversationID: String) -> [AIUsageSample]? {
         var connection: OpaquePointer?
-        guard sqlite3_open_v2(url.path, &connection, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX | SQLITE_OPEN_NOFOLLOW, nil) == SQLITE_OK,
-              let connection else {
+        let flags = SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX | SQLITE_OPEN_NOFOLLOW | SQLITE_OPEN_URI
+        let openResult = sqlite3_open_v2(path, &connection, flags, nil)
+        guard openResult == SQLITE_OK, let connection else {
             sqlite3_close(connection)
-            return []
+            return couldNotOpenSidecars(openResult) ? nil : []
         }
         defer { sqlite3_close(connection) }
 
         guard let generations = prepare(connection, sql: """
         SELECT idx, data FROM gen_metadata WHERE length(data) BETWEEN 1 AND \(maximumBlobBytes)
         ORDER BY idx
-        """) else { return [] }
+        """) else { return couldNotOpenSidecars(sqlite3_errcode(connection)) ? nil : [] }
         defer { sqlite3_finalize(generations) }
 
         // Recent desktop rows may omit the generation timestamp. The referenced step still has its creation time.
@@ -67,6 +80,35 @@ final class AntigravityUsageDetector: AIUsageDetecting {
             ))
         }
         return result
+    }
+
+    private static func couldNotOpenSidecars(_ status: Int32) -> Bool {
+        status == SQLITE_CANTOPEN || status == SQLITE_READONLY
+    }
+
+    private struct FileVersion: Equatable {
+        let info: stat
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.info.st_dev == rhs.info.st_dev && lhs.info.st_ino == rhs.info.st_ino
+                && lhs.info.st_size == rhs.info.st_size
+                && lhs.info.st_mtimespec.tv_sec == rhs.info.st_mtimespec.tv_sec
+                && lhs.info.st_mtimespec.tv_nsec == rhs.info.st_mtimespec.tv_nsec
+                && lhs.info.st_ctimespec.tv_sec == rhs.info.st_ctimespec.tv_sec
+                && lhs.info.st_ctimespec.tv_nsec == rhs.info.st_ctimespec.tv_nsec
+        }
+    }
+
+    private static func checkpointedVersion(at url: URL) -> FileVersion? {
+        var info = stat()
+        if lstat(url.path + "-wal", &info) == 0 {
+            guard info.st_size == 0 else { return nil }
+        } else if errno != ENOENT {
+            return nil
+        }
+        guard lstat(url.path + "-journal", &info) != 0, errno == ENOENT,
+              lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { return nil }
+        return FileVersion(info: info)
     }
 
     private static func prepare(_ connection: OpaquePointer, sql: String) -> OpaquePointer? {
