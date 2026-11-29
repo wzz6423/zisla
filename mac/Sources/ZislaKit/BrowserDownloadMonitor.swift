@@ -373,7 +373,7 @@ struct BrowserDownloadTracker: Sendable {
     }
 
     mutating func updateIdentity(token: UUID, identity: BrowserDownloadFileIdentity?) {
-        if let identity { entries[token]?.fileIdentity = identity }
+        entries[token]?.fileIdentity = identity
     }
 
     mutating func finish(token: UUID, succeeded: Bool) -> Bool {
@@ -562,6 +562,7 @@ public final class BrowserDownloadMonitor: ObservableObject {
     /// How long the green checkmark stays visible after a successful download.
     public static let finishedHoldDuration: Double = 3
     private static let missingProgressHoldDuration: TimeInterval = 0.5
+    private static let fileNameRetryInterval: TimeInterval = 1
 
     @Published public private(set) var snapshot: BrowserDownloadSnapshot?
     @Published public private(set) var snapshots: [BrowserDownloadSnapshot] = []
@@ -576,6 +577,17 @@ public final class BrowserDownloadMonitor: ObservableObject {
         var missingSince: Date? = nil
     }
 
+    private struct FileNameRequest: Hashable {
+        let token: UUID
+        let url: URL
+        let agent: BrowserDownloadAgent
+        let identity: BrowserDownloadFileIdentity?
+
+        var matchesCurrentFile: Bool {
+            identity == nil || BrowserDownloadFileIdentity(url: url) == identity
+        }
+    }
+
     private var subscriberTokens: [URL: Any] = [:]
     private var progressBoxes: [UUID: ProgressBox] = [:]
     private var progressDirectories: [UUID: URL] = [:]
@@ -585,7 +597,8 @@ public final class BrowserDownloadMonitor: ObservableObject {
     private var airDropEventStream: AirDropTransferEventStream?
     private var timer: AnyCancellable?
     private var finishedClearTask: Task<Void, Never>?
-    private var isResolvingFileNames = false
+    private var fileNameResolutionTask: Task<Void, Never>?
+    private var nextFileNameAttempts: [FileNameRequest: Date] = [:]
     private var lifecycle = BrowserDownloadMonitorLifecycle()
     private var isRunning = false
     private let directories: [URL]
@@ -616,12 +629,9 @@ public final class BrowserDownloadMonitor: ObservableObject {
         holdSleeper: @escaping @Sendable (Duration) async throws -> Void = {
             try await Task.sleep(for: $0)
         },
-        fileNameResolver: @escaping @Sendable ([URL: BrowserDownloadAgent]) async -> [URL: String] = { downloads in
-            await withCheckedContinuation { continuation in
-                DispatchQueue.global(qos: .utility).async {
-                    continuation.resume(returning: BrowserDownloadFileNameResolver().fileNames(for: downloads))
-                }
-            }
+        fileNameResolver: @escaping @Sendable ([URL: BrowserDownloadAgent]) async -> [URL: String] = {
+            [resolver = BrowserDownloadFileNameResolver()] downloads in
+            await resolver.fileNamesInBackground(for: downloads)
         }
     ) {
         self.directories = directories
@@ -632,6 +642,8 @@ public final class BrowserDownloadMonitor: ObservableObject {
         self.holdSleeper = holdSleeper
         self.fileNameResolver = fileNameResolver
     }
+
+    isolated deinit { stopObserving() }
 
     private static var defaultDownloadsDirectory: URL? {
         FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
@@ -684,6 +696,19 @@ public final class BrowserDownloadMonitor: ObservableObject {
     }
 
     public func stop() {
+        stopObserving()
+        nextFileNameAttempts.removeAll()
+        progressBoxes.removeAll()
+        progressDirectories.removeAll()
+        observedDownloads.removeAll()
+        recentCompletions.removeAll()
+        tracker.removeAll()
+        completionTracker.removeAll()
+        snapshot = nil
+        snapshots = []
+    }
+
+    private func stopObserving() {
         isRunning = false
         lifecycle.stop()
         fileEventStream?.stop()
@@ -696,15 +721,8 @@ public final class BrowserDownloadMonitor: ObservableObject {
         timer = nil
         finishedClearTask?.cancel()
         finishedClearTask = nil
-        isResolvingFileNames = false
-        progressBoxes.removeAll()
-        progressDirectories.removeAll()
-        observedDownloads.removeAll()
-        recentCompletions.removeAll()
-        tracker.removeAll()
-        completionTracker.removeAll()
-        snapshot = nil
-        snapshots = []
+        fileNameResolutionTask?.cancel()
+        fileNameResolutionTask = nil
     }
     private func register(token: UUID, box: ProgressBox, directory: URL) {
         let progress = box.progress
@@ -976,11 +994,12 @@ public final class BrowserDownloadMonitor: ObservableObject {
                     fileURL: currentFileURL,
                     fileName: BrowserDownloadAgentResolver.displayFileName(for: currentFileURL)
                 )
-                for (identity, observed) in observedDownloads
-                    where observed.temporaryURL == currentFileURL && progressBoxes[observed.token] == nil {
+                let identity = BrowserDownloadFileIdentity(url: currentFileURL)
+                tracker.updateIdentity(token: token, identity: identity)
+                if let identity, let observed = observedDownloads[identity],
+                   observed.temporaryURL == currentFileURL, progressBoxes[observed.token] == nil {
                     _ = tracker.finish(token: observed.token, succeeded: false)
                     observedDownloads[identity]?.token = token
-                    tracker.updateIdentity(token: token, identity: identity)
                 }
             }
             if tracker.entries[token]?.fileIdentity == nil,
@@ -1004,7 +1023,7 @@ public final class BrowserDownloadMonitor: ObservableObject {
             tracker.update(token: token, fraction: publishedFraction)
         }
         refresh()
-        resolveFileNames()
+        resolveFileNames(at: now)
         resolveCompletedTransfers()
         if progressBoxes.isEmpty && !completionTracker.hasPending && observedDownloads.isEmpty {
             timer?.cancel()
@@ -1021,30 +1040,38 @@ public final class BrowserDownloadMonitor: ObservableObject {
         return agent != .airDrop || existingURL == nil
     }
 
-    private func resolveFileNames() {
-        guard !isResolvingFileNames else { return }
-        let pending = tracker.entries.compactMap { token, entry -> (UUID, URL, BrowserDownloadAgent)? in
+    private func resolveFileNames(at now: Date) {
+        guard fileNameResolutionTask == nil else { return }
+        let pending = tracker.entries.compactMap { token, entry -> FileNameRequest? in
             guard let url = entry.fileURL, let agent = entry.agent,
+                  BrowserDownloadFileNameResolver.supports(url, agent: agent),
                   url.deletingPathExtension().pathExtension.isEmpty,
                   entry.fileName == BrowserDownloadAgentResolver.displayFileName(for: url)
             else { return nil }
-            return (token, url, agent)
+            return FileNameRequest(token: token, url: url, agent: agent, identity: entry.fileIdentity)
         }
-        guard !pending.isEmpty else { return }
-        let downloads = pending.reduce(into: [URL: BrowserDownloadAgent]()) {
-            $0[$1.1] = $1.2
+        let pendingRequests = Set(pending)
+        nextFileNameAttempts = nextFileNameAttempts.filter { pendingRequests.contains($0.key) }
+        let requests = pending.filter {
+            now >= nextFileNameAttempts[$0, default: .distantPast] && $0.matchesCurrentFile
         }
+        guard !requests.isEmpty else { return }
+
+        let downloads = requests.reduce(into: [URL: BrowserDownloadAgent]()) { $0[$1.url] = $1.agent }
+        for request in requests { nextFileNameAttempts[request] = now.addingTimeInterval(Self.fileNameRetryInterval) }
         let resolver = fileNameResolver
         let callbackGeneration = lifecycle.generation
-        isResolvingFileNames = true
-        Task { [weak self] in
+        fileNameResolutionTask = Task { [weak self] in
+            guard !Task.isCancelled else { return }
             let names = await resolver(downloads)
             guard let self, self.lifecycle.accepts(callbackGeneration) else { return }
-            self.isResolvingFileNames = false
-            for (token, url, _) in pending {
-                guard let name = names[url],
-                      self.tracker.entries[token]?.fileURL == url else { continue }
-                self.tracker.update(token: token, fileURL: nil, fileName: name)
+            self.fileNameResolutionTask = nil
+            for request in requests {
+                guard downloads[request.url] == request.agent,
+                      let name = names[request.url], let entry = self.tracker.entries[request.token],
+                      entry.fileURL == request.url, entry.agent == request.agent,
+                      entry.fileIdentity == request.identity, request.matchesCurrentFile else { continue }
+                self.tracker.update(token: request.token, fileURL: nil, fileName: name)
             }
             self.refresh()
         }

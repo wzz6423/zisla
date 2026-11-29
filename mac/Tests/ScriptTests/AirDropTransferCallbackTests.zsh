@@ -69,6 +69,15 @@ private final class FakeRemote: NSObject, AirDropInvocationRPC, AirDropSequenceR
         signal(SIGTRAP, isolationTrap)
         alarm(10)
         let mode = CommandLine.arguments[1]
+        if mode == "deinit" {
+            var leaked: AirDropTransferEventStream? = AirDropTransferEventStream(onEvent: { _ in }, onUnavailable: {})
+            require(leaked?.start() == true, "the fake transport must start")
+            let deinitConnection = required(FakeXPCConnection.latest, "connection was not created")
+            leaked = nil
+            require(deinitConnection.invalidations == 1, "deinit must invalidate the active connection once")
+            print("PASS: AirDrop callback deinit")
+            return
+        }
         let error = NSError(domain: "AirDropCallbackFixture", code: 1)
         let identifier = Data("{\"uuid\":\"00000000-0000-0000-0000-000000000001\"}".utf8)
         var events: [Data] = []
@@ -184,7 +193,7 @@ xcrun swiftc -swift-version 6 -parse-as-library -Xfrontend -enable-actor-data-ra
   -module-cache-path "$TEST_ROOT/ModuleCache" \
   "$TEST_ROOT/AirDropCallbackProbe.swift" -o "$TEST_ROOT/AirDropCallbackProbe"
 
-for mode in stream interruption invalidation proxy-error invocation-error malformed-invocation missing-sequence missing-iterator next-error missing-event stale; do
+for mode in deinit stream interruption invalidation proxy-error invocation-error malformed-invocation missing-sequence missing-iterator next-error missing-event stale; do
   result=0
   "$TEST_ROOT/AirDropCallbackProbe" "$mode" || result=$?
   if (( result != 0 )); then
