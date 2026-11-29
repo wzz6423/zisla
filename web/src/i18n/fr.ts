@@ -475,7 +475,7 @@ export const fr: SiteContent = {
         "entry": "Réglages → Fonctions → Fenêtre → Épingles du bureau",
         "steps": [
           "Faites un clic droit sur un élément dans « Étagère », « Historique du presse-papiers », « Notes rapides » ou « Événements du calendrier », puis choisissez « Épingler au bureau ».",
-          "Faites glisser la carte par son contenu ou son en-tête. Elle rétrécit légèrement quand vous appuyez et reprend sa taille quand vous relâchez. Les aperçus longs montrent le début et la fin. Choisissez « Modifier » pour modifier le contenu complet.",
+          "Faites glisser la carte par son contenu ou son en-tête. Cliquez sur une carte pour la mettre en évidence. Cliquez sur une zone vide du bureau pour mettre toutes les cartes en évidence. Les cartes s’estompent quand vous revenez à une fenêtre d’application. Les aperçus longs montrent le début et la fin. Choisissez « Modifier » pour modifier le contenu complet.",
           "Choisissez « Ne plus épingler » pour retirer une carte. Désactivez « Épingles du bureau » pour masquer toutes les cartes. Réactivez l’option pour les restaurer."
         ],
         "shortcuts": "Dans l’éditeur de texte d’une carte, appuyez sur Commande+Retour pour enregistrer ou Échap pour annuler.",

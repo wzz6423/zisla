@@ -453,7 +453,7 @@ export const en: SiteContent = {
         "entry": "Settings → Features → Window → Desktop Pins",
         "steps": [
           "Right-click an item in Shelf, Clipboard history, Quick Notes, or Calendar Events and choose Pin to Desktop.",
-          "Drag the card by its body or header. It shrinks slightly when pressed and returns to its normal size when released. Long previews show the beginning and end. Choose Edit to edit the full content.",
+          "Drag the card by its body or header. Click a card to highlight it. Click an empty area of the desktop to highlight all cards. The cards dim when you return to an app window. Long previews show the beginning and end. Choose Edit to edit the full content.",
           "Choose Unpin to remove a card. Turn off Desktop Pins to hide all cards. Turning it on again restores them."
         ],
         "shortcuts": "When editing text on a card, press Command+Return to save or Esc to cancel.",

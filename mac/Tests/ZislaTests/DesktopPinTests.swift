@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import SwiftUI
 import Testing
 import ZislaCore
 import ZislaKit
@@ -184,6 +185,93 @@ struct DesktopPinTests {
         #expect(panel.frame.origin == original)
     }
 
+    @Test
+    func clickingAnImagePinKeepsItsColorsUntilReturningToAnApp() async throws {
+        _ = NSApplication.shared
+        let id = UUID()
+        let suite = "DesktopPinTests.\(id)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        weak var clickedWindow: DesktopPinWindow?
+        let window = DesktopPinWindow(
+            id: id, sourceTitle: "剪贴板历史", sourceSymbol: "clipboard",
+            languageStore: AppLanguageStore(defaults: defaults),
+            initialFrame: CGRect(origin: CGPoint(x: 100, y: 100), size: DesktopPinWindow.size),
+            focus: { clickedWindow?.setEmphasized(DesktopPinFocus.pin(id).emphasizes(id)) },
+            edit: {}, save: {}, unpin: {}
+        )
+        clickedWindow = window
+        defer {
+            window.close()
+            DesktopPinWindow.removeSavedFrame(for: id)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let image = NSImage(size: CGSize(width: 32, height: 32), flipped: false) { rect in
+            NSColor.white.setFill()
+            rect.fill()
+            NSColor.red.setFill()
+            CGRect(x: rect.minX, y: rect.minY, width: rect.width / 2, height: rect.height).fill()
+            return true
+        }
+        window.preview = .file(nil, image: image)
+        let host = try #require(window.panel.contentView)
+        let (mutedRed, mutedWhite) = try await previewColors(in: host)
+        #expect(abs(mutedRed.redComponent - mutedRed.greenComponent) < 0.08)
+        #expect(mutedWhite.redComponent - mutedRed.redComponent > 0.1)
+
+        let down = try mouseEvent(.leftMouseDown, x: 144, y: 80, in: window.panel)
+        let up = try mouseEvent(.leftMouseUp, x: 144, y: 80, in: window.panel)
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            window.panel.sendEvent(down)
+            window.panel.sendEvent(up)
+        }
+        #expect(window.interaction == .idle)
+        let (selected, _) = try await previewColors(in: host)
+        #expect(selected.redComponent - selected.greenComponent > 0.4)
+
+        withTransaction(transaction) {
+            let focus = DesktopPinFocus.outsideClick(windowNumber: 12, level: NSWindow.Level.normal.rawValue)
+            window.setEmphasized(focus.emphasizes(id))
+        }
+        let (returned, _) = try await previewColors(in: host)
+        #expect(abs(returned.redComponent - returned.greenComponent) < 0.08)
+    }
+
+    @Test
+    func desktopClicksRestoreEveryPinWhileAnAppWindowDimsThem() {
+        let first = UUID()
+        let other = UUID()
+        let selected = DesktopPinFocus.pin(first)
+        #expect(selected.emphasizes(first))
+        #expect(!selected.emphasizes(other))
+        #expect(!selected.followingActivation(of: "com.apple.Safari").emphasizes(first))
+
+        let desktop = DesktopPinFocus.outsideClick(windowNumber: 0, level: nil)
+        #expect(desktop.emphasizes(first) && desktop.emphasizes(other))
+        #expect(desktop.followingActivation(of: "com.apple.finder") == desktop)
+        #expect(desktop.followingActivation(of: "com.apple.WindowManager") == desktop)
+        #expect(!desktop.followingActivation(of: "com.apple.Safari").emphasizes(first))
+
+        let icons = Int(CGWindowLevelForKey(.desktopIconWindow))
+        #expect(DesktopPinFocus.outsideClick(windowNumber: 12, level: icons + 1) == desktop)
+        #expect(!DesktopPinFocus.outsideClick(windowNumber: 12, level: 0).emphasizes(first))
+        #expect(!DesktopPinFocus.outsideClick(windowNumber: 12, level: nil).emphasizes(first))
+    }
+
+    private func previewColors(in host: NSView) async throws -> (NSColor, NSColor) {
+        for _ in 0..<3 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        func pixel(at x: Int) throws -> NSColor {
+            try #require(bitmap.colorAt(x: x, y: bitmap.pixelsHigh / 2)?.usingColorSpace(.sRGB))
+        }
+        return try (pixel(at: bitmap.pixelsWide * 5 / 12), pixel(at: bitmap.pixelsWide * 7 / 12))
+    }
+
     private func makePanel() -> DesktopPinPanel {
         _ = NSApplication.shared
         let panel = DesktopPinPanel(contentRect: CGRect(x: 100, y: 100, width: 296, height: 188),
@@ -201,10 +289,14 @@ struct DesktopPinTests {
     }
 
     private func pointer(_ type: NSEvent.EventType, x: CGFloat, y: CGFloat, in panel: DesktopPinPanel, screenPoint: CGPoint? = nil) throws -> Bool {
-        let event = try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: y), modifierFlags: [],
-                                                    timestamp: 0, windowNumber: panel.windowNumber, context: nil,
-                                                    eventNumber: 0, clickCount: 1, pressure: 1))
+        let event = try mouseEvent(type, x: x, y: y, in: panel)
         return panel.handlePointerEvent(event) { screenPoint ?? panel.convertPoint(toScreen: event.locationInWindow) }
+    }
+
+    private func mouseEvent(_ type: NSEvent.EventType, x: CGFloat, y: CGFloat, in panel: DesktopPinPanel) throws -> NSEvent {
+        try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: y), modifierFlags: [],
+                                        timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+                                        eventNumber: 0, clickCount: 1, pressure: 1))
     }
 }
 

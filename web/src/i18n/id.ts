@@ -342,7 +342,7 @@ export const id = createCatalog({
         "entry": "Pengaturan → Fitur → Jendela → Sematan Desktop",
         "steps": [
           "Klik kanan item di “Rak”, “Riwayat clipboard”, “Catatan Cepat”, atau “Acara Kalender”, lalu pilih “Sematkan ke Desktop”.",
-          "Seret kartu dari isi atau bagian atasnya. Kartu sedikit mengecil saat ditekan dan kembali ke ukuran semula saat dilepas. Pratinjau panjang menampilkan awal dan akhir. Pilih “Edit” untuk mengubah isi lengkap.",
+          "Seret kartu dari isi atau bagian atasnya. Klik kartu untuk menyorotnya. Klik area kosong di desktop untuk menyorot semua kartu. Kartu meredup saat kembali ke jendela aplikasi. Pratinjau panjang menampilkan awal dan akhir. Pilih “Edit” untuk mengubah isi lengkap.",
           "Pilih “Lepas sematan” untuk melepas kartu. Nonaktifkan “Sematan Desktop” untuk menyembunyikan semua kartu. Aktifkan kembali untuk menampilkannya."
         ],
         "shortcuts": "Saat mengedit teks pada kartu, tekan Command+Return untuk menyimpan atau Esc untuk membatalkan.",

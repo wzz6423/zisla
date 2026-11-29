@@ -21,6 +21,7 @@ final class DesktopPinPanel: NSPanel {
     weak var headerRegion: NSView?
     weak var actionRegion: NSView?
     var isEditing = false
+    var onFocus: (() -> Void)?
     var onInteractionChanged: ((Interaction) -> Void)?
     private(set) var interaction: Interaction = .idle {
         didSet {
@@ -33,6 +34,7 @@ final class DesktopPinPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown || event.type == .rightMouseDown { onFocus?() }
         if !handlePointerEvent(event) { super.sendEvent(event) }
     }
 

@@ -440,7 +440,7 @@ export const nl = createCatalog({
         "entry": "Instellingen → Functies → Venster → Vastgemaakt op het bureaublad",
         "steps": [
           "Klik met de rechtermuisknop op een item in ‘Legplank’, ‘Klembordgeschiedenis’, ‘Snelle notities’ of ‘Agenda-evenementen’ en kies ‘Vastmaken op het bureaublad’.",
-          "Sleep de kaart aan de inhoud of bovenkant. De kaart krimpt iets wanneer je erop drukt en krijgt zijn normale grootte terug zodra je loslaat. Lange voorbeelden tonen het begin en het einde. Kies ‘Bewerk’ om de volledige inhoud te bewerken.",
+          "Sleep de kaart aan de inhoud of bovenkant. Klik op een kaart om deze te benadrukken. Klik op een lege plek op het bureaublad om alle kaarten te benadrukken. De kaarten worden gedimd wanneer je terugkeert naar een appvenster. Lange voorbeelden tonen het begin en het einde. Kies ‘Bewerk’ om de volledige inhoud te bewerken.",
           "Kies ‘Niet meer vastmaken’ om een kaart te verwijderen. Zet ‘Vastgemaakt op het bureaublad’ uit om alle kaarten te verbergen en weer aan om ze terug te zetten."
         ],
         "shortcuts": "Druk bij het bewerken van kaarttekst op Command+Return om te bewaren of op Esc om te annuleren.",

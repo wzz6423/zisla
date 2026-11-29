@@ -453,7 +453,7 @@ export const it = createCatalog({
         "entry": "Impostazioni → Funzioni → Finestra → Elementi fissati sulla Scrivania",
         "steps": [
           "Fai clic con il tasto destro su un elemento in «Ripiano», «Cronologia degli appunti», «Note Rapide» o «Eventi Calendario» e scegli «Fissa sulla Scrivania».",
-          "Trascina la scheda dal contenuto o dall’intestazione. Si riduce leggermente quando la premi e torna alle dimensioni normali quando la rilasci. Le anteprime lunghe mostrano l’inizio e la fine. Scegli «Modifica» per modificare il contenuto completo.",
+          "Trascina la scheda dal contenuto o dall’intestazione. Fai clic su una scheda per metterla in evidenza. Fai clic su un punto vuoto della scrivania per mettere in evidenza tutte le schede. Le schede si attenuano quando torni alla finestra di un’app. Le anteprime lunghe mostrano l’inizio e la fine. Scegli «Modifica» per modificare il contenuto completo.",
           "Scegli «Rimuovi dal blocco» per rimuovere una scheda. Disattiva «Elementi fissati sulla Scrivania» per nasconderle tutte e riattiva l’opzione per ripristinarle."
         ],
         "shortcuts": "Durante la modifica del testo in una scheda, premi Comando+Invio per salvare o Esc per annullare.",

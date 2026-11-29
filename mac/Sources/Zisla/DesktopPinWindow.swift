@@ -28,11 +28,12 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
     @Published var preview: DesktopPinPreview = .loading
     @Published var draft: String?
     @Published var errorMessage: String?
+    @Published private(set) var isEmphasized = false
     @Published private(set) var interaction: DesktopPinPanel.Interaction = .idle
     private(set) var originalText: String?
     var previewTask: Task<Void, Never>?
 
-    private let panel: DesktopPinPanel
+    let panel: DesktopPinPanel
     private let frameName: String
     var isVisible: Bool { panel.isVisible }
     var frame: CGRect { panel.frame }
@@ -43,6 +44,7 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
         sourceSymbol: String,
         languageStore: AppLanguageStore,
         initialFrame: CGRect,
+        focus: @escaping () -> Void,
         edit: @escaping () -> Void,
         save: @escaping () -> Void,
         unpin: @escaping () -> Void
@@ -61,6 +63,7 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
         panel.setContentSize(Self.size)
         panel.setFrameAutosaveName(frameName)
         fitOnScreen()
+        panel.onFocus = focus
         panel.onInteractionChanged = { [weak self] interaction in
             guard let self else { return }
             let dropped = self.interaction == .dragging && interaction == .idle
@@ -77,6 +80,10 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
 
     func show() {
         if !panel.isVisible { panel.orderFrontRegardless() }
+    }
+
+    func setEmphasized(_ emphasized: Bool) {
+        if isEmphasized != emphasized { isEmphasized = emphasized }
     }
 
     func hide() {
@@ -184,6 +191,7 @@ private struct DesktopPinCard: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let emphasized = window.isEmphasized || window.draft != nil
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 4) {
                 Label(AppLocalization.string(sourceTitle, locale: locale), systemImage: sourceSymbol)
@@ -232,20 +240,25 @@ private struct DesktopPinCard: View {
                 }
             }
         }
+        .opacity(emphasized ? 1 : 0.62)
         .padding(12)
         .background {
             if reduceTransparency {
                 shape.fill(Color(nsColor: .windowBackgroundColor))
             } else {
                 shape.fill(.regularMaterial)
+                    .overlay {
+                        shape.fill(Color(nsColor: .windowBackgroundColor).opacity(emphasized ? 0.82 : 0.14))
+                    }
             }
         }
         .overlay {
-            shape.strokeBorder(.primary.opacity(window.interaction == .idle ? 0.12 : 0.28))
+            shape.strokeBorder(.primary.opacity(window.interaction != .idle || emphasized ? 0.28 : 0.12))
                 .allowsHitTesting(false)
         }
         .scaleEffect(reduceMotion ? 1 : window.interaction.scale)
         .animation(reduceMotion ? nil : ZislaMotion.press, value: window.interaction)
+        .animation(reduceMotion ? nil : ZislaMotion.hover, value: emphasized)
     }
 
     private func action(_ title: String, symbol: String, perform: @escaping () -> Void) -> some View {
@@ -270,6 +283,8 @@ private struct DesktopPinCard: View {
                 }
                 if let image {
                     Image(nsImage: image).resizable().scaledToFit()
+                        .saturation(window.isEmphasized ? 1 : 0)
+                        .drawingGroup()
                         .accessibilityLabel(AppLocalization.string("图片", locale: locale))
                         .accessibilityHidden(name != nil)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)

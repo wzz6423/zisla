@@ -1,7 +1,32 @@
 import AppKit
 import Combine
+import CoreGraphics
 import ZislaCore
 import ZislaKit
+
+enum DesktopPinFocus: Equatable {
+    case application
+    case desktop
+    case pin(UUID)
+
+    func emphasizes(_ id: UUID) -> Bool {
+        self == .desktop || self == .pin(id)
+    }
+
+    func followingActivation(of bundleIdentifier: String?) -> Self {
+        // Finder activation can follow the mouse event that just revealed the desktop.
+        if self == .desktop, bundleIdentifier == "com.apple.finder" || bundleIdentifier == "com.apple.WindowManager" {
+            return self
+        }
+        return .application
+    }
+
+    static func outsideClick(windowNumber: Int, level: Int?) -> Self {
+        if windowNumber == 0 { return .desktop }
+        if let level, level <= Int(CGWindowLevelForKey(.desktopIconWindow)) + 1 { return .desktop }
+        return .application
+    }
+}
 
 @MainActor
 final class DesktopPinController {
@@ -34,6 +59,13 @@ final class DesktopPinController {
     private var enabledSources: EnabledSources?
     private var windows: [UUID: DesktopPinWindow] = [:]
     private var observations = Set<AnyCancellable>()
+    private var focusMonitors: [Any] = []
+    private var focus: DesktopPinFocus = .application {
+        didSet {
+            guard oldValue != focus else { return }
+            for (id, window) in windows { window.setEmphasized(focus.emphasizes(id)) }
+        }
+    }
     private var isScreenLocked = false
 
     init(model: AppModel) {
@@ -56,6 +88,17 @@ final class DesktopPinController {
             .sink { [weak self] _ in
                 Task { @MainActor [weak self] in await self?.refreshNoteList() }
             }.store(in: &observations)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] notification in
+                guard let self, !focusMonitors.isEmpty else { return }
+                let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                focus = focus.followingActivation(of: app?.bundleIdentifier)
+            }.store(in: &observations)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.focus = .application }
+            .store(in: &observations)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification).sink { [weak self] _ in
             self?.windows.values.forEach { $0.fitOnScreen() }
             self?.reconcileWindows()
@@ -78,6 +121,7 @@ final class DesktopPinController {
         isScreenLocked = locked
         if locked {
             windows.values.forEach { $0.hide() }
+            synchronizeFocusMonitoring()
         } else {
             reconcileWindows()
             Task { [weak self] in await self?.refreshNoteList() }
@@ -87,6 +131,7 @@ final class DesktopPinController {
     func stop() {
         windows.values.forEach { $0.close() }
         windows.removeAll()
+        synchronizeFocusMonitoring()
     }
 
     func pin(_ source: DesktopPinSource) {
@@ -94,6 +139,7 @@ final class DesktopPinController {
         do {
             let pin = try store.pin(source)
             show(pin)
+            synchronizeFocusMonitoring()
         } catch {
             model.transientMessage = error.localizedDescription
         }
@@ -107,12 +153,14 @@ final class DesktopPinController {
                 windows[pin.id]?.hide()
             }
         }
+        synchronizeFocusMonitoring()
     }
 
     private func show(_ pin: DesktopPin) {
         guard !isScreenLocked, windows[pin.id]?.isVisible != true,
               let window = windows[pin.id] ?? makeWindow(for: pin) else { return }
         windows[pin.id] = window
+        window.setEmphasized(focus.emphasizes(pin.id))
         switch pin.source {
         case .shelf(let id):
             window.preview = shelfPreview(model.shelf.items.first { $0.id == id })
@@ -139,6 +187,7 @@ final class DesktopPinController {
         return DesktopPinWindow(
             id: id, sourceTitle: title, sourceSymbol: symbol, languageStore: model.languageStore,
             initialFrame: frame,
+            focus: { [weak self] in self?.focus = .pin(id) },
             edit: { [weak self] in self?.edit(id) },
             save: { [weak self] in self?.saveText(id) },
             unpin: { [weak self] in self?.unpin(id) }
@@ -150,9 +199,44 @@ final class DesktopPinController {
             try store.remove(id)
             windows.removeValue(forKey: id)?.close()
             DesktopPinWindow.removeSavedFrame(for: id)
+            if focus == .pin(id) { focus = .application }
+            synchronizeFocusMonitoring()
         } catch {
             windows[id]?.errorMessage = error.localizedDescription
         }
+    }
+
+    private func synchronizeFocusMonitoring() {
+        guard windows.values.contains(where: \.isVisible) else {
+            focusMonitors.forEach(NSEvent.removeMonitor)
+            focusMonitors.removeAll()
+            focus = .application
+            return
+        }
+        guard focusMonitors.isEmpty else { return }
+        let events: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { [weak self] event in
+            MainActor.assumeIsolated {
+                let point = event.cgEvent.map {
+                    WindowPreviewLayout.quartzPoint(for: $0.location, mainScreenTop: NSScreen.screens.first?.frame.maxY ?? 0)
+                } ?? NSEvent.mouseLocation
+                self?.updateFocus(at: point)
+            }
+        }) { focusMonitors.append(global) }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: events, handler: { [weak self] event in
+            if !(event.window is DesktopPinPanel) { self?.focus = .application }
+            return event
+        }) { focusMonitors.append(local) }
+    }
+
+    private func updateFocus(at point: CGPoint) {
+        guard !focusMonitors.isEmpty else { return }
+        let number = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+        let id = number == 0 ? nil : CGWindowID(exactly: number)
+        let description = id.flatMap { id in
+            CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]]
+        }
+        focus = .outsideClick(windowNumber: number, level: description?.first?[kCGWindowLayer as String] as? Int)
     }
 
     private func edit(_ id: UUID) {

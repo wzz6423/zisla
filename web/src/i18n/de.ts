@@ -470,7 +470,7 @@ export const de: SiteContent = {
         "entry": "Einstellungen → Funktionen → Fenster → Desktop-Anheftungen",
         "steps": [
           "Klicke mit der rechten Maustaste auf ein Element in „Ablage“, „Verlauf der Zwischenablage“, „Schnellnotizen“ oder „Kalenderereignisse“ und wähle „An den Desktop anheften“.",
-          "Ziehe die Karte am Inhalt oder an der Kopfzeile. Beim Drücken wird sie etwas kleiner und beim Loslassen kehrt sie zur normalen Größe zurück. Lange Vorschauen zeigen den Anfang und das Ende. Wähle „Bearbeiten“, um den vollständigen Inhalt zu bearbeiten.",
+          "Ziehe die Karte am Inhalt oder an der Kopfzeile. Klicke auf eine Karte, um sie hervorzuheben. Klicke auf eine freie Stelle auf dem Schreibtisch, um alle Karten hervorzuheben. Wenn du zu einem App-Fenster zurückkehrst, werden die Karten abgeblendet. Lange Vorschauen zeigen den Anfang und das Ende. Wähle „Bearbeiten“, um den vollständigen Inhalt zu bearbeiten.",
           "Wähle „Nicht mehr anheften“, um eine Karte zu entfernen. Schalte „Desktop-Anheftungen“ aus, um alle Karten auszublenden. Schalte die Funktion wieder ein, um die Karten wiederherzustellen."
         ],
         "shortcuts": "Drücke beim Bearbeiten von Kartentext Befehlstaste+Return zum Speichern oder Esc zum Abbrechen.",

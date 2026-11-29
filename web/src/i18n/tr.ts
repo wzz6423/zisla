@@ -343,7 +343,7 @@ export const tr = createCatalog({
         "entry": "Ayarlar → Özellikler → Pencere → Masaüstü sabitlemeleri",
         "steps": [
           "“Raf”, “Pano geçmişi”, “Hızlı Notlar” veya “Takvim Etkinlikleri” bölümündeki bir öğeye sağ tıklayıp “Masaüstüne sabitle” seçeneğini belirleyin.",
-          "Kartı içeriğinden veya başlığından sürükleyin. Basınca kart biraz küçülür ve bırakınca normal boyutuna döner. Uzun önizlemelerde metnin başı ve sonu görünür. İçeriğin tamamını değiştirmek için “Düzenle” seçeneğini belirleyin.",
+          "Kartı içeriğinden veya başlığından sürükleyin. Bir kartı vurgulamak için karta tıklayın. Tüm kartları vurgulamak için masaüstünde boş bir yere tıklayın. Bir uygulama penceresine döndüğünüzde kartlar soluklaşır. Uzun önizlemelerde metnin başı ve sonu görünür. İçeriğin tamamını değiştirmek için “Düzenle” seçeneğini belirleyin.",
           "Kartı kaldırmak için “Sabitlemeyi kaldır” seçeneğini belirleyin. Tüm kartları gizlemek için “Masaüstü sabitlemeleri” ayarını kapatın. Kartları geri getirmek için ayarı yeniden açın."
         ],
         "shortcuts": "Karttaki metni düzenlerken kaydetmek için Command+Return, iptal etmek için Esc tuşlarına basın.",
