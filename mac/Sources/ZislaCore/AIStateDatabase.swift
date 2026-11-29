@@ -227,13 +227,13 @@ final class AIStateDatabase {
 
     /// Rejects invalid timestamps before migration or deduplication can mutate the ledger.
     @discardableResult
-    func recordDetectedUsage(_ samples: [AIUsageSample]) throws -> Int {
+    func recordDetectedUsage(_ samples: [AIUsageSample], scanIsComplete: Bool) throws -> Int {
         guard !samples.isEmpty else { return 0 }
         guard samples.allSatisfy({ $0.timestamp.timeIntervalSinceReferenceDate.isFinite }) else {
             throw AIStateRepositoryError.corruptedState
         }
         return try transaction {
-            try recordDetectedUsageInCurrentTransaction(samples)
+            try recordDetectedUsageInCurrentTransaction(samples, scanIsComplete: scanIsComplete)
         }
     }
 
@@ -579,7 +579,7 @@ final class AIStateDatabase {
     }
 
     /// Advances cumulative high-water marks and emits only new daily deltas, including metadata-only updates.
-    private func recordDetectedUsageInCurrentTransaction(_ samples: [AIUsageSample]) throws -> Int {
+    private func recordDetectedUsageInCurrentTransaction(_ samples: [AIUsageSample], scanIsComplete: Bool) throws -> Int {
         let legacyCursor = try detectedUsageCursor()
         let lookup = try prepare("""
         SELECT provider, timestamp, input_tokens, output_tokens, cost_usd, model
@@ -708,7 +708,8 @@ final class AIStateDatabase {
             dailyDeltas = try visibleDetectedUsageDeltas(from: rawDeltasByDay)
         }
         let changed = try recordUsageDeltasInCurrentTransaction(dailyDeltas)
-        if legacyCursor != nil {
+        // An unread source can still replay events included in the pre-upgrade totals.
+        if legacyCursor != nil, scanIsComplete {
             try execute("DELETE FROM detected_usage_cursor")
         }
         for day in modelDays.sorted() { try refreshDetectedModelUsage(at: day) }

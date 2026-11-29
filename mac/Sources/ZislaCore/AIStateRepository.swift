@@ -105,7 +105,12 @@ public struct AIStateRepository: Sendable {
     /// Deduplicates detected events by source and keeps the visible history aggregated by day.
     @discardableResult
     public func recordDetectedUsage(_ samples: [AIUsageSample]) throws -> Int {
-        try openDatabase().recordDetectedUsage(samples)
+        try recordDetectedUsage(samples, scanIsComplete: true)
+    }
+
+    @discardableResult
+    package func recordDetectedUsage(_ samples: [AIUsageSample], scanIsComplete: Bool) throws -> Int {
+        try openDatabase().recordDetectedUsage(samples, scanIsComplete: scanIsComplete)
     }
 
     /// Clears only AI reporting history; tasks, notices, and cumulative replay protection remain intact.

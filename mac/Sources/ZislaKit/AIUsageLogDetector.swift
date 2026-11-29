@@ -25,6 +25,7 @@ public final class AIUsageLogDetector: AIUsageDetecting {
         var modificationDate: Date
         var changeDate: Date?
         var size: UInt64
+        var originalCodexPath: String? = nil
     }
 
     private struct CachedSamples {
@@ -104,19 +105,27 @@ public final class AIUsageLogDetector: AIUsageDetecting {
         scanInterval: TimeInterval = 60,
         enabledProviders: Set<AIProvider> = Set(AIProvider.allCases),
         additionalLogFiles: [AIProvider: [URL]] = [:],
+        environment: [String: String] = ProcessInfo.processInfo.environment,
         fileManager: FileManager = .default
     ) {
+        func configuredHome(_ key: String, fallback: URL) -> URL {
+            guard let path = environment[key], path.hasPrefix("/") else { return fallback }
+            return URL(fileURLWithPath: path, isDirectory: true)
+        }
+
         let home = fileManager.homeDirectoryForCurrentUser
         self.codexSessionsDirectory = codexSessionsDirectory
-            ?? home.appendingPathComponent(".codex/sessions", isDirectory: true)
+            ?? configuredHome("CODEX_HOME", fallback: home.appendingPathComponent(".codex", isDirectory: true))
+            .appendingPathComponent("sessions", isDirectory: true)
         self.claudeProjectsDirectory = claudeProjectsDirectory
-            ?? home.appendingPathComponent(".claude/projects", isDirectory: true)
+            ?? configuredHome("CLAUDE_CONFIG_DIR", fallback: home.appendingPathComponent(".claude", isDirectory: true))
+            .appendingPathComponent("projects", isDirectory: true)
         self.geminiSessionsDirectory = geminiSessionsDirectory
-            ?? home.appendingPathComponent(".gemini/tmp", isDirectory: true)
+            ?? configuredHome("GEMINI_CLI_HOME", fallback: home).appendingPathComponent(".gemini/tmp", isDirectory: true)
         self.grokSessionsDirectory = grokSessionsDirectory
             ?? home.appendingPathComponent(".grok/sessions", isDirectory: true)
         self.qwenProjectsDirectory = qwenProjectsDirectory
-            ?? home.appendingPathComponent(".qwen/projects", isDirectory: true)
+            ?? QwenSessionActivityDetector.defaultProjectsDirectory(home: home, environment: environment)
         self.piSessionsDirectory = piSessionsDirectory
             ?? home.appendingPathComponent(".pi/agent/sessions", isDirectory: true)
         self.museSessionsDirectory = museSessionsDirectory ?? MuseUsageParser.defaultSessionsDirectory(home: home)
@@ -204,10 +213,7 @@ public final class AIUsageLogDetector: AIUsageDetecting {
 
     private func allCandidates() -> [Candidate] {
         var result: [Candidate] = []
-        result.append(contentsOf: candidates(
-            provider: .codex,
-            root: codexSessionsDirectory
-        ))
+        result.append(contentsOf: codexCandidates())
         result.append(contentsOf: candidates(
             provider: .claude,
             root: claudeProjectsDirectory
@@ -243,7 +249,8 @@ public final class AIUsageLogDetector: AIUsageDetecting {
                 result.append(Candidate(
                     provider: provider, url: url.standardizedFileURL,
                     modificationDate: values.contentModificationDate ?? .distantPast,
-                    changeDate: Self.fileChangeDate(for: url), size: UInt64(max(0, values.fileSize ?? 0))
+                    changeDate: Self.fileChangeDate(for: url), size: UInt64(max(0, values.fileSize ?? 0)),
+                    originalCodexPath: provider == .codex ? originalCodexPath(for: url) : nil
                 ))
             }
         }
@@ -251,7 +258,18 @@ public final class AIUsageLogDetector: AIUsageDetecting {
         return result.filter { seen.insert(cacheKey(for: $0)).inserted }
     }
 
-    private func candidates(provider: AIProvider, root: URL) -> [Candidate] {
+    private func codexCandidates() -> [Candidate] {
+        let active = candidates(provider: .codex, root: codexSessionsDirectory)
+        guard codexSessionsDirectory.lastPathComponent == "sessions" else { return newestCandidates(active) }
+        let archiveDirectory = codexSessionsDirectory.deletingLastPathComponent()
+            .appendingPathComponent("archived_sessions", isDirectory: true)
+        let archived = candidates(provider: .codex, root: archiveDirectory, isCodexArchive: true)
+        guard !archived.isEmpty else { return newestCandidates(active) }
+        let activePaths = Set(active.map(identityPath(for:)))
+        return newestCandidates(active + archived.filter { !activePaths.contains(identityPath(for: $0)) })
+    }
+
+    private func candidates(provider: AIProvider, root: URL, isCodexArchive: Bool = false) -> [Candidate] {
         guard enabledProviders.contains(provider),
               fileManager.fileExists(atPath: root.path),
               let enumerator = fileManager.enumerator(
@@ -261,14 +279,19 @@ public final class AIUsageLogDetector: AIUsageDetecting {
                       .contentModificationDateKey,
                       .fileSizeKey,
                   ],
-                  options: [.skipsHiddenFiles]
+                  options: isCodexArchive ? [.skipsHiddenFiles, .skipsSubdirectoryDescendants] : [.skipsHiddenFiles]
               ) else {
             return []
         }
 
         var result: [Candidate] = []
         for case let url as URL in enumerator {
+            // Shallow enumeration can resolve aliases that the active scan kept in its source IDs.
+            let originalCodexPath = isCodexArchive
+                ? originalCodexPath(for: root.appendingPathComponent(url.lastPathComponent))
+                : nil
             guard accepts(url, for: provider),
+                  !isCodexArchive || originalCodexPath != nil,
                   let values = try? url.resourceValues(forKeys: [
                       .isRegularFileKey,
                       .contentModificationDateKey,
@@ -282,11 +305,16 @@ public final class AIUsageLogDetector: AIUsageDetecting {
                 url: url,
                 modificationDate: values.contentModificationDate ?? .distantPast,
                 changeDate: Self.fileChangeDate(for: url),
-                size: UInt64(max(0, values.fileSize ?? 0))
+                size: UInt64(max(0, values.fileSize ?? 0)),
+                originalCodexPath: originalCodexPath
             ))
         }
 
-        return Array(result.sorted {
+        return provider == .codex ? result : newestCandidates(result)
+    }
+
+    private func newestCandidates(_ candidates: [Candidate]) -> [Candidate] {
+        Array(candidates.sorted {
             if $0.modificationDate != $1.modificationDate {
                 return $0.modificationDate > $1.modificationDate
             }
@@ -315,6 +343,9 @@ public final class AIUsageLogDetector: AIUsageDetecting {
             return url.lastPathComponent == "updates.jsonl"
         case .gemini:
             return url.lastPathComponent.hasPrefix("session-")
+                || (url.pathExtension == "jsonl"
+                    && UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil
+                    && url.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent == "chats")
         case .coder:
             // A host-provided transcript is authoritative even outside Qoder's default tree.
             return explicitFile || url.path.contains("/logs/sessions/")
@@ -544,7 +575,8 @@ public final class AIUsageLogDetector: AIUsageDetecting {
         case .gemini, .qwen, .coder, .gpt:
             let ordinal = parserState.genericRootOrdinal
             parserState.genericRootOrdinal += 1
-            return parseGeneric(root, candidate: candidate, ordinal: ordinal)
+            let samples = parseGeneric(root, candidate: candidate, ordinal: ordinal)
+            return candidate.provider == .gemini ? samples + parseGeminiUsage(root, candidate: candidate) : samples
         case .copilot:
             return parseCopilot(root, candidate: candidate, parserState: &parserState)
         case .pi:
@@ -790,6 +822,26 @@ public final class AIUsageLogDetector: AIUsageDetecting {
         )
     }
 
+    private func parseGeminiUsage(_ root: [String: Any], candidate: Candidate) -> [AIUsageSample] {
+        let messages = root["messages"] as? [[String: Any]]
+            ?? (root["$set"] as? [String: Any])?["messages"] as? [[String: Any]]
+            ?? [root]
+        let fallback = timestamp(in: root, fallback: candidate.modificationDate)
+        return messages.compactMap { message in
+            guard message["type"] as? String == "gemini",
+                  let id = message["id"] as? String, !id.isEmpty,
+                  let tokens = message["tokens"] as? [String: Any] else { return nil }
+            // Gemini's prompt count already includes cached input. Tool prompts and thoughts are separate.
+            let input = AIUsageTokenMath.adding(integer(tokens["input"]), integer(tokens["tool"]))
+            let output = AIUsageTokenMath.adding(integer(tokens["output"]), integer(tokens["thoughts"]))
+            // Gemini preserves the response ID when its session is rewritten as JSONL.
+            return usageSample(provider: .gemini, sourceID: "gemini-message-\(stableDigest(id))",
+                               timestamp: timestamp(in: message, fallback: fallback),
+                               inputTokens: input, outputTokens: output, costUSD: nil,
+                               model: AIUsageAnalytics.normalizedModel(message["model"] as? String))
+        }
+    }
+
     /// Uses stable message paths for new identities while retaining the old digest solely for migration.
     /// Only roots that emit numeric usage spend evidence, so metadata and invalid counters cannot starve later files.
     private func parseGeneric(_ root: [String: Any], candidate: Candidate, ordinal: Int) -> [AIUsageSample] {
@@ -960,7 +1012,7 @@ public final class AIUsageLogDetector: AIUsageDetecting {
             return date
         }
         if let date = try? Date.ISO8601FormatStyle().parse(string) { return date }
-        if let seconds = Double(string) { return Date(timeIntervalSince1970: seconds) }
+        if let seconds = Double(string), seconds.isFinite { return Date(timeIntervalSince1970: seconds) }
         return nil
     }
 
@@ -976,12 +1028,26 @@ public final class AIUsageLogDetector: AIUsageDetecting {
         "\(candidate.provider.rawValue)-\(stableDigest(identityPath(for: candidate)))-\(component)"
     }
 
-    /// Codex replaces `rollout-*.jsonl` with `rollout-*.jsonl.zst` in place. Identity stays on the
-    /// plain path so the same events are not recorded again after compression.
+    /// Codex moves the same rollout between active, archived and compressed paths.
+    /// Use its original uncompressed path to match usage that an earlier scan already recorded.
     private func identityPath(for candidate: Candidate) -> String {
+        if let path = candidate.originalCodexPath { return path }
         let url = candidate.url.standardizedFileURL
         guard Self.isCompressedJSONL(url) else { return url.path }
         return url.deletingPathExtension().path
+    }
+
+    private func originalCodexPath(for archivedURL: URL) -> String? {
+        let plainURL = Self.isCompressedJSONL(archivedURL) ? archivedURL.deletingPathExtension() : archivedURL
+        let archiveDirectory = plainURL.deletingLastPathComponent()
+        let name = plainURL.lastPathComponent
+        guard archiveDirectory.lastPathComponent == "archived_sessions",
+              let match = name.wholeMatch(of: #/rollout-([0-9]{4})-([0-9]{2})-([0-9]{2})T[0-9]{2}-[0-9]{2}-[0-9]{2}-([0-9a-fA-F-]+)(?:_([0-9a-fA-F-]+))?\.jsonl/#),
+              UUID(uuidString: String(match.4)) != nil,
+              match.5.map({ UUID(uuidString: String($0)) != nil }) ?? true else { return nil }
+        return archiveDirectory.deletingLastPathComponent()
+            .appendingPathComponent("sessions/\(match.1)/\(match.2)/\(match.3)/\(name)", isDirectory: false)
+            .standardizedFileURL.path
     }
 
     private func codexEventSourceID(candidate: Candidate, root: [String: Any]) -> String {

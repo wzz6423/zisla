@@ -45,11 +45,13 @@ struct AIStateMonitorSubscriptionTests {
         #expect(try repository.load().usageSamples.reduce(0) { $0 + $1.totalTokens } == 15)
     }
 
-    @Test @MainActor func backgroundCursorAndMuseUsageJoinsOtherProvidersInOneDailyTotal() async throws {
+    @Test(arguments: [false, true]) @MainActor
+    func backgroundCursorAndMuseUsageJoinsOtherProvidersInOneDailyTotal(legacyDatabase: Bool) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-daily-background-usage-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
-        let now = Date(timeIntervalSince1970: 1_910_000_000)
         let calendar = Calendar.current
+        let now = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_910_000_000)).addingTimeInterval(3_600)
+        let cursorTime = now.addingTimeInterval(1)
         let sessions = root.appendingPathComponent("muse")
         try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
         let event: [String: Any] = [
@@ -61,21 +63,27 @@ struct AIStateMonitorSubscriptionTests {
         try (JSONSerialization.data(withJSONObject: event) + Data([10]))
             .write(to: sessions.appendingPathComponent("session.jsonl"))
         let repository = AIStateRepository(directoryURL: root.appendingPathComponent("zisla"))
-        try repository.recordUsage(AIUsageSample(provider: .claude, timestamp: now, inputTokens: 3, outputTokens: 2))
+        if legacyDatabase {
+            try seedLegacyUsageFixture(repository, cutoff: now, alreadyCounted: AIUsageSample(
+                provider: .muse, timestamp: now, inputTokens: 103, outputTokens: 22
+            ))
+        } else {
+            try repository.recordUsage(AIUsageSample(provider: .claude, timestamp: now, inputTokens: 3, outputTokens: 2))
+        }
         let localUsage = AIUsageLogDetector(museSessionsDirectory: sessions, scanInterval: 0, enabledProviders: [.muse])
         let subscription = SubscriptionGate(result: .init(usageSamples: [
-            AIUsageSample(sourceID: "fixture-cursor", provider: .cursor, timestamp: now, inputTokens: 10, outputTokens: 5),
+            AIUsageSample(sourceID: "fixture-cursor", provider: .cursor, timestamp: cursorTime, inputTokens: 10, outputTokens: 5),
         ]))
         let monitor = AIStateMonitor(directoryURL: repository.directoryURL, activityDetectors: [],
                                      usageDetectors: [localUsage], subscriptionUsageDetector: subscription, now: { now })
         defer { monitor.stop() }
 
-        monitor.reload(includeUsageSamples: false)
-        #expect(try repository.load().usageSamples.map(\.totalTokens) == [125])
         monitor.refresh()
         #expect(await subscription.waitForCalls(1))
         await subscription.release()
-        #expect(await waitFor { (try? repository.load().usageSamples.map(\.totalTokens)) == [140] })
+        let totalAfterSubscription = legacyDatabase ? 140 : 20
+        #expect(await waitFor { (try? repository.load().usageSamples.map(\.totalTokens)) == [totalAfterSubscription] })
+        monitor.reload(includeUsageSamples: false)
         #expect(monitor.usageHistoryState == .idle && monitor.state.usageSamples.isEmpty,
                 "Background collection must persist consumption without loading panel history")
         let stored = try repository.load().usageSamples

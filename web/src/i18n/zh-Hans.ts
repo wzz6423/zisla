@@ -93,7 +93,7 @@ export const zhHans: SiteContent = {
       aiMonitor: {
         name: 'AI 监控',
         caption:
-          '汇总 AI CLI、桌面端与 IDE 的任务和状态。可靠数值用量生成 Token 趋势与贡献热力图，选择日期可查看按供应商和模型拆分的输入、输出及总 Token。可在设置查看、导出全部历史为 .xlsx 或清空历史。显示真实账户剩余额度、重置时间和低额度提醒，按可用数据展示 5h/7d 窗口与 Cursor 美元预算；不读取提示词和回答正文。各类紧凑灵动岛布局也会显示剩余额度环。可独立选择账号地区；每日用量记录与剩余额度颜色在各布局中保持一致。 Antigravity 的 Gemini 与 Claude/GPT 额度分别监控、展示和提醒。Gemini App 普通对话额度使用同一 Google 账号的网站 Cookie 查询；Gemini CLI 单独监控。',
+          '汇总 AI CLI、桌面端与 IDE 的任务和状态。可靠数值用量生成 Token 趋势与贡献热力图，选择日期可查看按供应商和模型拆分的输入、输出及总 Token。可在设置查看、导出全部历史为 .xlsx 或清空历史。显示真实账户剩余额度、重置时间和低额度提醒，按可用数据展示 5h/7d 窗口与 Cursor 美元预算；不读取提示词和回答正文。各类紧凑灵动岛布局也会显示剩余额度环。可独立选择账号地区；每日用量记录与剩余额度颜色在各布局中保持一致。 Antigravity 的 Gemini 与 Claude/GPT 额度分别监控、展示和提醒。Gemini App 普通对话额度使用同一 Google 账号的网站 Cookie 查询；Gemini CLI 单独监控。 Token 历史会收录 Antigravity 本机会话数据库中保存的用量。',
         points: ['跨工具查看 AI 任务', '模型历史与 .xlsx 导出', '账户额度与重置时间'],
       },
       keyboardSound: {
