@@ -448,6 +448,19 @@ export const it = createCatalog({
         "permissions": "Anteprime: Accessibilità e Registrazione schermo. Rilevare finestre usa Accessibilità; catture allegate Registrazione schermo.",
         "output": "Note e catture nei dati locali del vassoio sotto ~/Library/Application Support/zisla."
       },
+      "desktop-pins": {
+        "title": "Elementi fissati sulla Scrivania",
+        "summary": "Tieni sulla Scrivania gli elementi del ripiano, degli appunti, delle note rapide e del calendario.",
+        "entry": "Impostazioni → Funzioni → Finestra → Elementi fissati sulla Scrivania",
+        "steps": [
+          "Fai clic con il tasto destro su un elemento in «Ripiano», «Cronologia degli appunti», «Note Rapide» o «Eventi Calendario» e scegli «Fissa sulla Scrivania».",
+          "Trascina la scheda dall’intestazione. Trascina la maniglia nell’angolo in basso a destra o un bordo della scheda per ridimensionarla. Le immagini mantengono le proporzioni originali. Trascina l’anteprima di un file fissato nel Finder o in un’altra app. Seleziona il testo nella scheda e premi Command+C per copiarlo. Fai clic su una scheda per metterla in evidenza. Fai clic su un punto vuoto della scrivania per mettere in evidenza tutte le schede. Se la trasparenza è attiva, tornando alla finestra di un’app le schede usano Liquid Glass su macOS 26 o versioni successive e vetro satinato sulle versioni precedenti. Le anteprime compatte mostrano l’inizio e la fine del testo. Fai clic sulla scheda e scorri al suo interno per leggere tutto il testo. Scegli «Modifica» per modificare il contenuto completo.",
+          "Scegli «Sempre in primo piano» per tenere la scheda davanti alle finestre delle app. Scegli «Non tenere più in alto» per riportarla sulla Scrivania. Scegli «Chiudi» per rimuovere una scheda. Disattiva «Elementi fissati sulla Scrivania» per nasconderle tutte e riattiva l’opzione per ripristinarle."
+        ],
+        "shortcuts": "Durante la modifica del testo in una scheda, premi Comando+S o Comando+Invio per salvare o Esc per annullare. Copia con Command+C e incolla con Command+V. Annulla con Command+Z e ripristina con Command+Shift+Z. Premi Command+W per chiudere la scheda.",
+        "permissions": "Usa le autorizzazioni già concesse a Note, Calendario e Promemoria.",
+        "output": "Salvare le modifiche a una scheda degli appunti aggiorna la scheda e aggiunge una nuova voce alla cronologia. Il testo del ripiano, le note e gli elementi del calendario vengono salvati nell’originale. Immagini, video e altri file sono di sola lettura."
+      },
       "playback": {
         "title": "Scegli la riproduzione e i volumi delle app",
         "summary": "Seleziona uscita e regola le app in riproduzione.",

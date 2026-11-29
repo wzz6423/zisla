@@ -3812,3 +3812,10 @@
 "Gemini App 网站额度" = "Cuota web de Gemini App";
 "显示器模式" = "Modos de pantalla";
 "在该屏幕不显示" = "Ocultar en esta pantalla";
+
+"桌面固定" = "Elementos fijados al escritorio";
+"固定到桌面" = "Fijar al escritorio";
+"原内容已不可用" = "El elemento original no está disponible";
+"原内容已修改，请重新编辑" = "El elemento original ha cambiado. Vuelve a abrir el editor.";
+"请输入文本" = "Escribe un texto";
+"编辑日程" = "Editar elemento del calendario";

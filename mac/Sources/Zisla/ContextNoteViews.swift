@@ -122,7 +122,7 @@ final class ContextNoteShelfEditor: ObservableObject {
     let screenshotPreview: ContextNoteScreenshotWindowController
     private(set) var itemID: UUID?
     private var newDraft: ContextNoteDraft?
-    private var edits: [UUID: ContextNoteDraft] = [:]
+    private var edits: [UUID: (draft: ContextNoteDraft, originalText: String)] = [:]
 
     init(screenshotPreview: ContextNoteScreenshotWindowController = ContextNoteScreenshotWindowController()) {
         self.screenshotPreview = screenshotPreview
@@ -150,9 +150,9 @@ final class ContextNoteShelfEditor: ObservableObject {
             draft.text = item.text ?? ""
             draft.reminderInterval = item.noteReminderInterval
             if let url = item.noteScreenshotURL { draft.loadScreenshot(at: url) }
-            edits[item.id] = draft
+            edits[item.id] = (draft, draft.text)
         }
-        draft = edits[item.id]
+        draft = edits[item.id]?.draft
         itemID = item.id
         isPresented = true
     }
@@ -199,7 +199,8 @@ final class ContextNoteShelfEditor: ObservableObject {
               !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         let item: FileShelfItem?
         if let itemID {
-            item = shelf.updateContextNote(id: itemID, text: draft.text, reminderInterval: draft.reminderInterval, at: date)
+            item = shelf.updateContextNote(id: itemID, text: draft.text, reminderInterval: draft.reminderInterval,
+                                           at: date, expectedText: edits[itemID]?.originalText)
         } else {
             item = shelf.addContextNote(draft.text, location: draft.location, addedAt: draft.createdAt, screenshot: draft.screenshot?.png, meetingID: draft.meetingID)
         }

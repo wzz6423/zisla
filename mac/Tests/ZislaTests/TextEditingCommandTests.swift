@@ -86,6 +86,22 @@ struct TextEditingCommandTests {
     func copyCutAndPastePreserveTheSelectedRangeAndUseNativeTextSerialization() throws {
         let window = makeWindow()
         defer { window.close() }
+        let stop = startMonitor()
+        defer { stop() }
+        try verifyCopyCutAndPaste(in: window) { try send($0, to: window) }
+    }
+
+    @Test
+    func desktopPinRoutesCopyCutAndPasteToTheFocusedEditor() throws {
+        let window = makeWindow(.desktopPin)
+        defer { window.close() }
+        try verifyCopyCutAndPaste(in: window) { value in
+            let event = try key(value, in: window)
+            #expect(window.performKeyEquivalent(with: event))
+        }
+    }
+
+    private func verifyCopyCutAndPaste(in window: NSWindow, send: (String) throws -> Void) throws {
         let editor = IsolatedPasteboardTextView(frame: window.contentLayoutRect)
         editor.isRichText = false
         editor.allowsUndo = true
@@ -93,24 +109,22 @@ struct TextEditingCommandTests {
         window.contentView = editor
         #expect(window.makeFirstResponder(editor))
         defer { editor.pasteboard.releaseGlobally() }
-        let stop = startMonitor()
-        defer { stop() }
         let selected = (editor.string as NSString).range(of: "选中\n111")
         editor.setSelectedRange(selected)
         let plainTextType = try #require(editor.writablePasteboardTypes.first)
 
-        try send("c", to: window)
+        try send("c")
         #expect(editor.pasteboard.string(forType: plainTextType) == "选中\n111")
         #expect(editor.string == "前缀|选中\n111|后缀")
-        try send("x", to: window)
+        try send("x")
         #expect(editor.string == "前缀||后缀")
         #expect(editor.pasteboard.string(forType: plainTextType) == "选中\n111")
         editor.pasteboard.clearContents()
         #expect(editor.pasteboard.setString("替换😀\n222", forType: plainTextType))
-        try send("v", to: window)
+        try send("v")
         #expect(editor.string == "前缀|替换😀\n222|后缀")
         editor.pasteboard.clearContents()
-        try send("v", to: window)
+        try send("v")
         #expect(editor.string == "前缀|替换😀\n222|后缀", "Empty clipboard data must not erase an input")
     }
 
@@ -300,7 +314,7 @@ struct TextEditingCommandTests {
         #expect(editor.selectedRange() == NSRange(location: 3, length: 0), "Terminated monitors must stop consuming events")
     }
 
-    enum WindowKind { case ordinary, settings, notes, island }
+    enum WindowKind { case ordinary, settings, notes, island, desktopPin }
 
     private func makeWindow(_ kind: WindowKind = .ordinary) -> NSWindow {
         _ = NSApplication.shared
@@ -310,6 +324,7 @@ struct TextEditingCommandTests {
         case .settings: SettingsWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
         case .notes: QuickNotesEditorWindow(contentRect: frame, styleMask: [.titled], backing: .buffered, defer: false)
         case .island: IslandPanel(contentView: NSView(frame: frame), frame: frame)
+        case .desktopPin: DesktopPinPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         }
         window.isReleasedWhenClosed = false
         return window

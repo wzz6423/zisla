@@ -435,6 +435,19 @@ export const nl = createCatalog({
         "permissions": "Voorbeelden vereisen Toegankelijkheid en Schermopname. Vensterdetectie gebruikt Toegankelijkheid; beeldbijlagen Schermopname.",
         "output": "Notities en beelden in lokale plankdata onder ~/Library/Application Support/zisla."
       },
+      "desktop-pins": {
+        "title": "Vastgemaakt op het bureaublad",
+        "summary": "Houd items van de plank, het klembord, snelle notities en de agenda zichtbaar op het bureaublad.",
+        "entry": "Instellingen → Functies → Venster → Vastgemaakt op het bureaublad",
+        "steps": [
+          "Klik met de rechtermuisknop op een item in ‘Legplank’, ‘Klembordgeschiedenis’, ‘Snelle notities’ of ‘Agenda-evenementen’ en kies ‘Vastmaken op het bureaublad’.",
+          "Sleep de kaart aan de bovenkant. Sleep de greep rechtsonder of een rand van de kaart om het formaat te wijzigen. Afbeeldingen behouden hun oorspronkelijke verhoudingen. Sleep de voorvertoning van een vastgemaakt bestand naar de Finder of een andere app. Selecteer tekst in de kaart en druk op Command+C om die te kopiëren. Klik op een kaart om deze te benadrukken. Klik op een lege plek op het bureaublad om alle kaarten te benadrukken. Als transparantie actief is, gebruiken de kaarten bij terugkeer naar een appvenster Liquid Glass op macOS 26 of nieuwer en matglas op eerdere versies. Verkorte voorbeelden tonen het begin en het einde van de tekst. Klik op de kaart en scrol binnen de kaart om de hele tekst te lezen. Kies ‘Bewerk’ om de volledige inhoud te bewerken.",
+          "Kies ‘Altijd op voorgrond’ om de kaart voor appvensters te houden. Kies ‘Niet meer bovenaan houden’ om de kaart terug te zetten op het bureaublad. Kies ‘Sluit’ om een kaart te verwijderen. Zet ‘Vastgemaakt op het bureaublad’ uit om alle kaarten te verbergen en weer aan om ze terug te zetten."
+        ],
+        "shortcuts": "Druk bij het bewerken van kaarttekst op Command+S of Command+Return om te bewaren of op Esc om te annuleren. Kopieer met Command+C en plak met Command+V. Maak ongedaan met Command+Z en voer opnieuw uit met Command+Shift+Z. Druk op Command+W om de kaart te sluiten.",
+        "permissions": "Gebruikt de bestaande machtigingen voor Notities, Agenda en Herinneringen.",
+        "output": "Als je wijzigingen in een klembordkaart opslaat, wordt de kaart bijgewerkt en verschijnt er een nieuw item in de geschiedenis. Wijzigingen aan planktekst, notities en agenda-items komen in het oorspronkelijke item. Afbeeldingen, video’s en andere bestanden zijn alleen-lezen."
+      },
       "playback": {
         "title": "Kies weergave en meng appvolume",
         "summary": "Selecteer uitvoer en regel spelende apps.",

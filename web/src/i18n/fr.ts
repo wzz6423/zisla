@@ -470,6 +470,19 @@ export const fr: SiteContent = {
         "permissions": "Aperçus : Accessibilité et Enregistrement de l’écran. Détection de fenêtre : Accessibilité ; captures jointes : Enregistrement de l’écran.",
         "output": "Notes et captures dans les données locales du relais sous ~/Library/Application Support/zisla."
       },
+      "desktop-pins": {
+        "title": "Épingles du bureau",
+        "summary": "Gardez des éléments de l’étagère, du presse-papiers, des notes rapides et du calendrier sur le bureau.",
+        "entry": "Réglages → Fonctions → Fenêtre → Épingles du bureau",
+        "steps": [
+          "Faites un clic droit sur un élément dans « Étagère », « Historique du presse-papiers », « Notes rapides » ou « Événements du calendrier », puis choisissez « Épingler au bureau ».",
+          "Faites glisser la carte par son en-tête. Faites glisser la poignée en bas à droite ou un bord de la carte pour la redimensionner. Les images gardent leurs proportions d’origine. Faites glisser l’aperçu d’un fichier épinglé vers le Finder ou une autre app. Sélectionnez le texte dans la carte et appuyez sur Command+C pour le copier. Cliquez sur une carte pour la mettre en évidence. Cliquez sur une zone vide du bureau pour mettre toutes les cartes en évidence. Si la transparence est activée, lorsque vous revenez à une fenêtre d’application, les cartes utilisent Liquid Glass sous macOS 26 ou ultérieur et du verre dépoli sous les versions antérieures. Les aperçus abrégés montrent le début et la fin du texte. Cliquez sur la carte et faites défiler son contenu pour lire le texte complet. Choisissez « Modifier » pour modifier le contenu complet.",
+          "Choisissez « Toujours au premier plan » pour garder la carte devant les fenêtres des apps. Choisissez « Ne plus garder en haut » pour la ramener sur le bureau. Choisissez « Fermer » pour retirer une carte. Désactivez « Épingles du bureau » pour masquer toutes les cartes. Réactivez l’option pour les restaurer."
+        ],
+        "shortcuts": "Dans l’éditeur de texte d’une carte, appuyez sur Commande+S ou Commande+Retour pour enregistrer ou Échap pour annuler. Copiez avec Command+C et collez avec Command+V. Annulez avec Command+Z et rétablissez avec Command+Shift+Z. Appuyez sur Command+W pour fermer la carte.",
+        "permissions": "Utilise les autorisations existantes pour Notes, Calendrier et Rappels.",
+        "output": "Lorsque vous enregistrez les modifications d’une carte du presse-papiers, la carte est mise à jour et une entrée est ajoutée à l’historique. Celles du texte de l’étagère, des notes et du calendrier sont enregistrées dans l’élément d’origine. Les images, vidéos et autres fichiers sont en lecture seule."
+      },
       "playback": {
         "title": "Choisir la lecture et mixer les applications",
         "summary": "Sélectionnez la sortie et réglez les apps en lecture.",

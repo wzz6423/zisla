@@ -1203,6 +1203,8 @@ struct SettingsView: View {
                         symbol: "macwindow.on.rectangle",
                         keyPath: \.windowPreviewsEnabled
                     )
+                    rowDivider
+                    featureToggle("桌面固定", detail: "", symbol: "pin", keyPath: \.desktopPinsEnabled)
                 }
 
                 settingsGroup("工具与监控") {

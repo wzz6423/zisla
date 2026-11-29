@@ -468,6 +468,12 @@ struct AgendaModuleView: View {
             }
         }
         .frame(height: 34)
+        .contentShape(Rectangle())
+        .contextMenu {
+            if model.settingsStore.settings.desktopPinsEnabled, let reference = CalendarItemReference(event) {
+                Button(AppLocalization.text("固定到桌面")) { model.desktopPins.pin(.agenda(reference)) }
+            }
+        }
     }
 
     static func isJoinableMeeting(_ event: CalendarEventSnapshot, at date: Date) -> Bool {

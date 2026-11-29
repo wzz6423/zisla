@@ -21,6 +21,8 @@ L'îlot principal conserve un seul `.borderless + .nonactivatingPanel` :
 
 Les panneaux de notification gauche et droit sont créés à la demande et masqués dès que leurs files sont vides.
 
+Les cartes utilisent des panneaux sans activation. Par défaut, elles se placent au-dessus des icônes du bureau et sous les fenêtres ordinaires. Zisla enregistre les épingles dans desktop-pins, dans son dossier de données. Les cartes de l’étagère, des notes et du calendrier référencent les originaux. Celles du presse-papiers conservent une copie locale.
+
 ## État et concurrence
 
 - AppKit, l'état SwiftUI et le contrôle des fenêtres restent sur `MainActor`.

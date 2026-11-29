@@ -579,6 +579,7 @@ final class AppModel: ObservableObject {
     private lazy var meetingCountdown = MeetingCountdownController(calendar: calendar, queue: notices,
                                                                    settings: settingsStore, language: languageStore)
     let shelf = FileShelfStore()
+    lazy var desktopPins = DesktopPinController(model: self)
     lazy var shelfContextActions = ShelfContextActions(shelf: shelf)
     @Published var selectedShelfCategory: FileShelfCategory = .all
     let contextNoteEditor = ContextNoteShelfEditor()
@@ -1327,6 +1328,7 @@ final class AppModel: ObservableObject {
         userCare.stop()
         aiResultSweep.cancel()
         windowPreview.stop()
+        desktopPins.stop()
         settingsStore.flushPendingChanges()
         islandClipboardHandoff.cancel()
         managedTools.setAutomaticUpdatesEnabled(recommendedTools: false, dependencyTools: false)
@@ -3622,6 +3624,7 @@ final class AppModel: ObservableObject {
         } else {
             calendar.stop()
         }
+        desktopPins.configure(settings)
         meetingCountdown.configure()
         if settings.observesBrowserDownloads {
             browserDownloads.start()

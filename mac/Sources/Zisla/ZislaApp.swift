@@ -324,6 +324,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var settingsInput: SettingsInput?
     private var settingsWindowScreen: NSScreen?
     private var quickNotesEditorController: NSWindowController?
+    private var quickNotesEditorTargetID: String?
     private var screenshotSelectionController: ScreenshotSelectionController?
     private var screenshotEditorController: ScreenshotEditorWindowController?
     private var additionalScreenshotEditors: [ScreenshotEditorWindowController] = []
@@ -640,6 +641,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.onContextNoteSaved = { [weak self] item in self?.contextNoteController?.didSaveNote(item) }
         lockScreenOverlayController.onScreenLockedChanged = { [weak self, weak coordinator] locked in
             model.dailyBriefing.setScreenLocked(locked)
+            model.desktopPins.setScreenLocked(locked)
             coordinator?.setScreenLocked(locked)
             self?.fileShelfShakeController?.setScreenLocked(locked)
             self?.contextNoteController?.setScreenLocked(locked)
@@ -2142,6 +2144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         } else if let window = notification.object as? QuickNotesEditorWindow {
             window.contentView = nil
             quickNotesEditorController = nil
+            quickNotesEditorTargetID = nil
         }
     }
 
@@ -2149,13 +2152,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         AppModel.shared.checkForUpdates(manual: true)
     }
 
-    /// Opens the Quick Notes full editor: Markdown editing on the left, rich preview (images/tables)
-    /// on the right — far more space than the inline island panel. Reuses `AppModel.shared.quickNotes`
-    /// and edits the currently selected note.
-    func openQuickNotesEditor() {
+    func openQuickNotesEditor(pinnedNoteID: String? = nil) {
         let targetScreen = WindowPlacement.screenUnderMouse()
+        if quickNotesEditorTargetID != pinnedNoteID { quickNotesEditorController?.close() }
         if quickNotesEditorController == nil {
-            let rootView = QuickNoteExpandedView(model: AppModel.shared)
+            let rootView = QuickNoteExpandedView(model: AppModel.shared, pinnedNoteID: pinnedNoteID)
             let window = QuickNotesEditorWindow(
                 contentRect: CGRect(x: 0, y: 0, width: 860, height: 580),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -2179,6 +2180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.contentView = hostingView
             window.delegate = self
             quickNotesEditorController = NSWindowController(window: window)
+            quickNotesEditorTargetID = pinnedNoteID
         }
         if let window = quickNotesEditorController?.window {
             WindowPlacement.center(window, on: targetScreen)

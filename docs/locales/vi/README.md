@@ -29,6 +29,7 @@ Nhạc: “Funkorama” của Kevin MacLeod · [CC BY 4.0](https://creativecommo
 | Chuyển và chia sẻ | Thả tệp, nội dung đa phương tiện hoặc liên kết vào vùng kích hoạt trên cùng để giữ trong khay, hiện trong Finder hoặc mở menu chia sẻ macOS. Nén tệp và thư mục đã chọn thành ZIP, đổi kích thước hoặc định dạng ảnh bằng Công cụ Ảnh rồi đưa kết quả thành công về khay, hoặc nhập ảnh, video và âm thanh vào thư viện ghi hình mà giữ nguyên dự án và dòng thời gian hiện tại. |
 | Bảng nhớ tạm và thông báo | Tùy chọn lưu lịch sử cục bộ, nhận diện liên kết mới trên máy, và hiện nội dung đa phương tiện, AI, tải trình duyệt, bộ hẹn giờ, thư, cập nhật ở trạng thái thu gọn. Thao tác Nhanh tùy chọn hiện thông báo đảo nhỏ sau mỗi lần sao chép với bản xem trước phong phú và hành động phù hợp: mở, hiện trong Finder, tìm, dịch, tính, lưu. Khi trình duyệt tải xong hoặc nhận tệp AirDrop, cùng phím tắt có thể mở thư mục. Ảnh mới trong lịch sử được xếp hàng nhận diện chữ trên thiết bị; tìm chữ để tìm ảnh gốc, hoặc nhấp phải ảnh để nhận diện hay sao chép chữ. |
 | Không gian hằng ngày | Thời tiết, lịch, lời nhắc, Mail.app, ghi chú Markdown lưu trong Apple Notes, thông tin màn hình khóa và thú cưng máy tính tùy chọn. Xem trước thú cưng rồi giữ cố định một con, hoặc cho zisla chọn ngẫu nhiên từ danh sách của bạn vào nửa đêm theo giờ địa phương hay theo khoảng thời gian tùy chỉnh. Khi thông tin thời tiết chưa đầy đủ, các nguồn khác bổ sung cho kết quả đầy đủ nhất; dữ liệu hiện có được giữ lại nếu không lấy được phần còn thiếu. |
+| Ghim trên màn hình nền | Giữ các mục từ kệ tạm, lịch sử clipboard, ghi chú nhanh và lịch trên màn hình nền. |
 
 ### Hiển thị công việc AI
 
@@ -56,7 +57,7 @@ Với công cụ không có nguồn hoạt động cục bộ ổn định, `zis
 - **Tài khoản AI:** Xem hạn mức hỗ trợ, giờ đặt lại, cảnh báo sắp hết và giờ lấy mẫu; xuất lịch sử token tại máy sang `.xlsx`. Hạn mức Gemini và Claude/GPT của Antigravity có theo dõi, hiển thị và cảnh báo riêng. Hạn mức trò chuyện Gemini App dùng Cookie web của cùng tài khoản Google; Gemini CLI được theo dõi riêng.
 - **Thao tác Nhanh:** Hành động trong cửa sổ dùng `Command+1` đến `Command+0` theo thứ tự. Phím kích hoạt mặc định bổ sung cho cấu hình mới là `Command+N` để thực hiện hành động đầu tiên. Nâng cấp giữ phím đã lưu và trạng thái xóa phím kích hoạt. Nếu vùng của macOS là Trung Quốc đại lục, công cụ mặc định là Tìm kiếm Yuanbao. Các vùng khác dùng Google.
 
-[Trợ giúp người dùng](https://wzz6423.github.io/zisla/help.html?lang=vi#help) có chín hướng dẫn từng bước: bảng nhớ tạm, chụp/ghi, kệ, họp, AI, công cụ đa phương tiện, bản tin hằng ngày, ghi chú máy tính/xem trước cửa sổ và phát/trộn âm. [Hướng dẫn macOS](mac/README.md) liệt kê thư mục lưu và phụ thuộc công cụ.
+[Trợ giúp người dùng](https://wzz6423.github.io/zisla/help.html?lang=vi#help) có hướng dẫn từng bước: bảng nhớ tạm, chụp/ghi, kệ, họp, AI, công cụ đa phương tiện, bản tin hằng ngày, ghi chú máy tính/xem trước cửa sổ, ghim trên màn hình nền và phát/trộn âm. [Hướng dẫn macOS](mac/README.md) liệt kê thư mục lưu và phụ thuộc công cụ.
 
 ## Bắt đầu
 

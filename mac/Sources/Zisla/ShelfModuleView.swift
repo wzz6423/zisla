@@ -309,6 +309,10 @@ struct ShelfModuleView: View {
             } catch { model.transientMessage = error.localizedDescription }
         }))
         actions.append(ShelfMenuAction(title: "复制", isEnabled: canAct, action: { model.copyShelfItems(items) }))
+        if model.settingsStore.settings.desktopPinsEnabled, items.count == 1, let item = items.first {
+            actions.append(ShelfMenuAction(title: "固定到桌面", isEnabled: canAct,
+                                           action: { model.desktopPins.pin(.shelf(item.id)) }))
+        }
         if items.contains(where: { $0.screenshotMetadata != nil }) {
             actions.append(ShelfMenuAction(title: "保存", isEnabled: canAct && items.count == 1,
                                            action: { if let item = items.first { model.saveShelfScreenshot(item) } }))

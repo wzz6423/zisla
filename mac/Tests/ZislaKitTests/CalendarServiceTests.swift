@@ -2,6 +2,7 @@ import EventKit
 import Foundation
 import Testing
 import os
+import ZislaCore
 
 @testable import ZislaKit
 
@@ -742,6 +743,104 @@ struct CalendarServiceTests {
         #expect(store.removalCommitted == true)
     }
 
+    @Test @MainActor
+    func pinnedRecurringEventUpdatesOnlyItsSelectedOccurrence() throws {
+        let store = EventStoreDeletionSpy()
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let first = try store.makeEvent(startDate: start.addingTimeInterval(-86_400))
+        let selected = try store.makeEvent(startDate: start)
+        let calendar = EKCalendar(for: .event, eventStore: store)
+        calendar.title = "Fixture calendar"
+        store.fixtureCalendar = calendar
+        first.calendar = calendar
+        selected.calendar = calendar
+        first.fixtureIsDetached = true
+        selected.fixtureIsDetached = true
+        selected.fixtureOccurrenceDate = start
+        selected.title = "Original"
+        selected.url = URL(string: "https://example.com/meeting")
+        first.title = "Different occurrence"
+        store.identifierEvent = first
+        store.matchingEvents = [first, selected]
+        let commands = CalendarMutationCommands.live(store: store)
+        let snapshot = CalendarService.makeEventSnapshot(selected)
+        let reference = try #require(CalendarItemReference(snapshot))
+        #expect(reference.read(in: store)?.title == "Original")
+        let draft = ClipboardCalendarDraft(title: "Updated", startDate: start.addingTimeInterval(600),
+                                           endDate: selected.endDate, location: "Room", notes: "New notes")
+
+        let updated = try commands.updateItem(reference, snapshot, draft)
+
+        #expect(store.savedEvent === selected)
+        #expect(store.savedSpan == .thisEvent)
+        #expect(updated.title == "Updated")
+        #expect(updated.startDate == draft.startDate)
+        #expect(updated.location == draft.location)
+        #expect(updated.notes == draft.notes)
+        #expect(updated.eventURL == snapshot.eventURL)
+        #expect(first.title == "Different occurrence")
+        #expect(reference.read(in: store)?.startDate == updated.startDate)
+        store.identifierEvent = selected
+        #expect(throws: CalendarMutationError.itemChanged) {
+            try commands.updateItem(reference, snapshot, draft)
+        }
+    }
+
+    @Test @MainActor
+    func pinnedReminderRenamePreservesOriginalDueDateAndTimeZone() throws {
+        let store = EventStoreDeletionSpy()
+        let reminder = EKReminder(eventStore: store)
+        reminder.calendar = EKCalendar(for: .reminder, eventStore: store)
+        reminder.title = "Original reminder"
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = try #require(TimeZone(identifier: "Pacific/Auckland"))
+        reminder.dueDateComponents = DateComponents(calendar: gregorian, timeZone: gregorian.timeZone,
+                                                    year: 2026, month: 11, day: 30, hour: 10, minute: 15, second: 35)
+        let before = reminder.dueDateComponents
+        let snapshot = try #require(CalendarService.snapshot(reminder))
+        let reference = try #require(CalendarItemReference(snapshot))
+        store.identifierCalendarItem = reminder
+        let draft = ClipboardCalendarDraft(title: "Renamed", startDate: snapshot.startDate, endDate: snapshot.endDate)
+
+        let updated = try CalendarMutationCommands.live(store: store).updateItem(reference, snapshot, draft)
+
+        #expect(store.savedReminder === reminder)
+        #expect(updated.title == "Renamed")
+        #expect(reminder.dueDateComponents == before)
+        #expect(updated.startDate == snapshot.startDate)
+    }
+
+    @Test @MainActor
+    func pinnedItemReadAndUpdateRequireSourceAccessAndValidDates() async throws {
+        var authorized = true
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let event = CalendarEventSnapshot(id: "event", title: "Original", startDate: start,
+                                          endDate: start.addingTimeInterval(3_600), isAllDay: false,
+                                          calendarTitle: "Fixture", sourceIdentifier: "event")
+        let reference = try #require(CalendarItemReference(event))
+        let recorder = CalendarMutationRecorder()
+        var queries = CalendarQueryOperations.live()
+        queries.item = { $0 == reference ? event : nil }
+        let calendar = CalendarService(
+            store: EKEventStore(), mutations: recorder.commands,
+            environment: .init(authorizationStatus: { _ in authorized ? .fullAccess : .denied }, now: Date.init,
+                               notificationCenter: NotificationCenter(), workspaceNotificationCenter: NotificationCenter()),
+            queries: queries
+        )
+        #expect(await calendar.item(for: reference) == event)
+        let invalid = ClipboardCalendarDraft(title: "Updated", startDate: start, endDate: start)
+        #expect(throws: CalendarMutationError.invalidDateRange) { try calendar.update(event, with: invalid) }
+        authorized = false
+        #expect(await calendar.item(for: reference) == nil)
+        #expect(throws: CalendarMutationError.actionNotSupported) { try calendar.update(event, with: invalid) }
+        var projected = event
+        projected.kind = .reminder
+        projected.isProjectedOccurrence = true
+        authorized = true
+        #expect(CalendarItemReference(projected) != nil)
+        #expect(throws: CalendarMutationError.actionNotSupported) { try calendar.update(projected, with: invalid) }
+    }
+
     @Test(arguments: [nil, ""]) @MainActor
     func deletingItemWithoutSourceIdentifierRejectsMutation(identifier: String?) {
         let recorder = CalendarMutationRecorder()
@@ -863,6 +962,10 @@ private final class EventStoreDeletionSpy: EKEventStore {
     var removedEventSpan: EKSpan?
     var removedReminder: EKReminder?
     var removalCommitted: Bool?
+    var savedEvent: EKEvent?
+    var savedSpan: EKSpan?
+    var savedReminder: EKReminder?
+    var fixtureCalendar: EKCalendar?
 
     func makeEvent(startDate: Date, identifier: String = "event-source") throws -> DeletionEvent {
         // Swift does not inherit EventKit's factory initializer for subclasses.
@@ -881,6 +984,17 @@ private final class EventStoreDeletionSpy: EKEventStore {
         requestedEventIdentifier = identifier
         return identifierEvent
     }
+
+    override func calendarItems(withExternalIdentifier externalIdentifier: String) -> [EKCalendarItem] { [] }
+
+    override func calendar(withIdentifier identifier: String) -> EKCalendar? { fixtureCalendar }
+
+    override func save(_ event: EKEvent, span: EKSpan, commit: Bool) throws {
+        savedEvent = event
+        savedSpan = span
+    }
+
+    override func save(_ reminder: EKReminder, commit: Bool) throws { savedReminder = reminder }
 
     override func calendarItem(withIdentifier identifier: String) -> EKCalendarItem? {
         requestedCalendarItemIdentifier = identifier
@@ -917,6 +1031,7 @@ private final class DeletionEvent: EKEvent {
     var fixtureIsDetached = false
 
     override var eventIdentifier: String! { fixtureIdentifier }
+    override var calendarItemExternalIdentifier: String! { fixtureIdentifier }
     override var occurrenceDate: Date! { fixtureOccurrenceDate ?? startDate }
     override var isDetached: Bool { fixtureIsDetached }
 }

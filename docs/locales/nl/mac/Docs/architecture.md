@@ -21,6 +21,8 @@ Het hoofdeiland heeft één `.borderless + .nonactivatingPanel`:
 
 Linker- en rechtermeldingspanelen worden op aanvraag gemaakt en verdwijnen zodra hun wachtrijen leeg zijn.
 
+De kaarten gebruiken panelen die de app niet activeren. Ze staan standaard boven bureaubladpictogrammen en onder gewone vensters. Zisla bewaart vastgemaakte items in desktop-pins in de eigen gegevensmap. De plank, notities en agenda verwijzen naar de oorspronkelijke items. Het klembord bewaart een lokale kopie.
+
 ## Toestand en gelijktijdigheid
 
 - AppKit, SwiftUI-toestand en vensterbediening blijven op `MainActor`.

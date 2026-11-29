@@ -265,6 +265,31 @@ struct FileShelfStoreTests {
         }
     }
 
+    @Test
+    func editingTextUpdatesTheSameShelfItemAndKeepsExternalFilesReadOnly() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storage = directory.appendingPathComponent("shelf.json")
+        let store = FileShelfStore(storageURL: storage)
+        let external = directory.appendingPathComponent("external.txt")
+        try Data("external".utf8).write(to: external)
+        #expect(store.add(payloads: [.text("original"), .file(external)]) == 2)
+        let text = try #require(store.items.first(where: { $0.text != nil }))
+        let file = try #require(store.items.first(where: { $0.text == nil }))
+        let url = "https://example.com/updated"
+        let edited = try store.updateText(id: text.id, text: url, expectedText: "original")
+        #expect(edited.id == text.id)
+        #expect(edited.category == .url)
+        let plist = try PropertyListSerialization.propertyList(from: Data(contentsOf: edited.url), format: nil) as? [String: String]
+        #expect(plist == ["URL": url])
+        #expect(!FileManager.default.fileExists(atPath: text.url.path))
+        #expect(throws: FileShelfTextEditError.self) { try store.updateText(id: text.id, text: "stale", expectedText: "original") }
+        #expect(throws: FileShelfTextEditError.self) { try store.updateText(id: text.id, text: " \n", expectedText: url) }
+        #expect(throws: (any Error).self) { try store.updateText(id: file.id, text: "overwrite", expectedText: "external") }
+        #expect(try String(contentsOf: external, encoding: .utf8) == "external")
+        #expect(FileShelfStore(storageURL: storage).items == store.items)
+    }
+
     private func temporaryDirectory() throws -> URL {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("zisla-file-shelf-test-\(UUID().uuidString)", isDirectory: true)
