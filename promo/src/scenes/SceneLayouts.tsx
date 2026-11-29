@@ -114,15 +114,23 @@ const SettingsWindow = ({state, frame, fps}: {state: LayoutState; frame: number;
   return (
     <GlassPanel
       radius={14}
-      tint="rgba(22,23,28,0.92)"
+      tint="rgba(24,26,34,0.94)"
       opacity={returnIn}
-      style={{left: LAYOUT_SETTINGS.x, top: LAYOUT_SETTINGS.y, width: LAYOUT_SETTINGS.width, padding: 20, overflow: 'visible', transform: `scale(${0.98 + 0.02 * returnIn})`}}
+      style={{left: LAYOUT_SETTINGS.x, top: LAYOUT_SETTINGS.y - 34, width: LAYOUT_SETTINGS.width, padding: 0, overflow: 'visible', boxShadow: '0 34px 86px rgba(0,0,0,0.62)', transform: `scale(${0.98 + 0.02 * returnIn})`}}
     >
-      <div style={{opacity: pageIn, transform: `translateY(${(1 - pageIn) * 6}px)`}}>
+      {/* Authentic macOS Settings window titlebar with traffic lights */}
+      <div className="flex h-[34px] items-center px-[14px]" style={{borderBottom: `1px solid ${white(0.08)}`, background: white(0.03), borderRadius: '14px 14px 0 0'}}>
+        <div className="flex items-center gap-[7px]">
+          {['#ff5f57', '#febc2e', '#28c840'].map((dot) => <span key={dot} style={{width: 11, height: 11, borderRadius: 6, background: dot}} />)}
+        </div>
+        <div className="flex-1 text-center text-[12px] font-semibold" style={{color: white(0.84)}}>zisla Settings</div>
+        <div style={{width: 47}} />
+      </div>
+      <div style={{padding: 20, opacity: pageIn, transform: `translateY(${(1 - pageIn) * 6}px)`}}>
         <div className="mb-3 flex h-[24px] items-center gap-[9px] text-[16px] font-semibold">
-          {state.pets ? <PawPrint size={18} /> : <Grip size={18} />}
+          {state.pets ? <PawPrint size={18} color={color.cyan} /> : <Grip size={18} color={color.blue} />}
           <span>{state.pets ? 'Pets' : 'Island style'}</span>
-          <span className="ml-auto text-[10px] font-medium text-label-2">zisla Settings</span>
+          <span className="ml-auto rounded-full px-2 py-[2px] text-[10px] font-medium" style={{background: white(0.07), color: color.secondary}}>{state.pets ? 'Appearance' : 'Layout'}</span>
         </div>
         {state.pets ? (
           <>
@@ -318,7 +326,7 @@ export const SceneLayouts = ({duration = LAYOUTS_DURATION}: {duration?: number; 
       <ClickRipple x={PLACEMENT_CONFIRM.x} y={PLACEMENT_CONFIRM.y} progress={state.confirmation} />
       <Caption text={state.pets ? 'Built-in companions, or import your own image, GIF, or video.' : 'Snaps to the camera or docks along any screen border.'} opacity={fadeWindow(state.local, 24, LAYOUTS_DURATION - 8, 14)} bottom={60} size={16} />
       {state.pets ? <div className="absolute inset-x-0 text-center text-[9px] text-label-2" style={{bottom: 6, opacity: petIn}}>Pet art: Kenney Animal Pack Redux · CC0 1.0</div> : null}
-      <ChapterBeat frame={frame} kicker="ADAPTIVE" title="Any edge." accent={color.blue} />
+      <ChapterBeat frame={frame} kicker="ADAPTIVE" title="Any edge." accent={color.blue} duration={44} />
     </>
   );
 };

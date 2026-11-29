@@ -68,7 +68,7 @@ export const SceneDesktopTools = ({duration = DESKTOP_TOUR_DURATION, globalFrom 
         <NativeModuleSurface title={state.step.title} caption={state.frame >= 72 ? 'Safari at 30% · Music muted' : state.step.caption} module="mixer" height={152} frame={state.frame} fps={fps} mood="desktop">
           <MixerTourModule frame={state.frame} />
         </NativeModuleSurface>
-        <ChapterBeat frame={frame} kicker="MAC CONTROL" title="Total control." accent={color.green} />
+        <ChapterBeat frame={frame} kicker="MAC CONTROL" title="Total control." accent={color.green} duration={46} />
       </>
     );
   }

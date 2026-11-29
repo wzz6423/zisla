@@ -13,9 +13,10 @@ import {SceneDesktopTools} from './scenes/SceneDesktopTools';
 import {SceneSettings} from './scenes/SceneSettings';
 import {Scene5Outro} from './scenes/Scene5Outro';
 import {CROSSFADE, SCENES} from './timeline';
-import {ease, easeOutAt} from './motion';
+import {ease, easeOutAt, linear} from './motion';
 import {soundtracks} from './soundtrack';
 import type {SoundtrackVariant} from './soundtrack';
+import {STAGE, white} from './theme';
 
 type Entry = {
   id: string;
@@ -41,8 +42,10 @@ export const ENTRIES: readonly Entry[] = [
 export const SceneLayer: FC<{entry: Entry; lead: number; music: SoundtrackVariant}> = ({entry, lead, music}) => {
   const frame = useCurrentFrame();
   const opacity = lead > 0 ? ease(frame + 1, [0, lead + 1], [0, 1]) : 1;
-  // Subtle Apple-style forward-momentum punch-zoom on incoming scene transitions (skip outro to keep static lockup crisp).
-  const zoom = lead > 0 && entry.id !== 'outro' ? easeOutAt(frame, [0, lead + 6], [1.045, 1]) : 1;
+  // Apple-style forward-momentum punch-zoom + diagonal optical light-sweep on incoming scene transitions.
+  const zoom = lead > 0 && entry.id !== 'outro' ? easeOutAt(frame, [0, lead + 8], [1.05, 1]) : 1;
+  const sweepProgress = lead > 0 && entry.id !== 'outro' && frame <= lead + 10 ? linear(frame, [0, lead + 10], [0, 1]) : -1;
+  const sweepAlpha = sweepProgress > 0 && sweepProgress < 1 ? Math.sin(sweepProgress * Math.PI) * 0.24 : 0;
   return (
     <CursorOpacityContext.Provider value={frame < lead ? 0 : 1}>
       <Stage opacity={opacity}>
@@ -52,6 +55,16 @@ export const SceneLayer: FC<{entry: Entry; lead: number; music: SoundtrackVarian
         >
           <entry.Scene duration={lead + entry.duration} globalFrom={entry.from - lead} music={music} />
         </div>
+        {sweepAlpha > 0.002 ? (
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background: `linear-gradient(108deg, transparent ${-30 + sweepProgress * 160 - 16}%, ${white(sweepAlpha)} ${-30 + sweepProgress * 160}%, transparent ${-30 + sweepProgress * 160 + 16}%)`,
+              width: STAGE.width,
+              height: STAGE.height,
+            }}
+          />
+        ) : null}
       </Stage>
     </CursorOpacityContext.Provider>
   );

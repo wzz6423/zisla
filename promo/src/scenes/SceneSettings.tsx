@@ -28,7 +28,7 @@ export const SceneSettings = ({duration = SETTINGS_TOUR_DURATION, globalFrom = 0
     return (
       <>
         <WindowsTourModule frame={state.frame} />
-        <ChapterBeat frame={frame} kicker="TAILORED" title="Make it yours." accent={color.blue} />
+        <ChapterBeat frame={frame} kicker="TAILORED" title="Make it yours." accent={color.blue} duration={36} />
       </>
     );
   }

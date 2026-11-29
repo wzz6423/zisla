@@ -21,7 +21,7 @@ export const SceneEveryday = ({duration = EVERYDAY_TOUR_DURATION, globalFrom = 0
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const state = everydayTourAt(frame, duration);
-  const beat = <ChapterBeat frame={frame} kicker="DAILY FLOW" title="Every minute." accent={color.cyan} />;
+  const beat = <ChapterBeat frame={frame} kicker="DAILY FLOW" title="Every minute." accent={color.cyan} duration={44} />;
   if (state.step.id === 'meeting') return <MeetingTourModule frame={state.frame} title={state.step.title} caption={state.step.caption} />;
   if (state.step.id === 'briefing') return <BriefingTourModule frame={state.frame} />;
   if (state.step.id === 'context') {
