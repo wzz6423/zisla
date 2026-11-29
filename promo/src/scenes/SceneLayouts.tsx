@@ -1,6 +1,6 @@
 import {Check, ChevronDown, Grip, Image as ImageIcon, PawPrint} from 'lucide-react';
 import {Img, useCurrentFrame, useVideoConfig} from 'remotion';
-import {Caption, Headline} from '../components/Caption';
+import {Caption, ChapterBeat, Headline} from '../components/Caption';
 import {ClickRipple, Cursor} from '../components/Cursor';
 import {MenuBar, Notch, Wallpaper} from '../components/Desktop';
 import {GLASS_BLUR, GlassPanel, Hairline} from '../components/Glass';
@@ -295,7 +295,7 @@ export const SceneLayouts = ({duration = LAYOUTS_DURATION}: {duration?: number; 
 
   return (
     <>
-      <Wallpaper dim={0.1} />
+      <Wallpaper dim={0.1} mood="hero" frame={frame} />
       <MenuBar appName="zisla" menus={['File', 'Edit', 'View', 'Window', 'Help']} />
       <Headline lines={[state.pets ? 'Companions right beside the island.' : 'Notch, pill, or any screen edge.']} top={108} size={38} opacity={headingOpacity} />
       <div className="absolute inset-x-0 text-center text-[18px] font-medium" style={{top: 173, color: white(0.82), opacity: headingOpacity}}>{label}</div>
@@ -318,6 +318,7 @@ export const SceneLayouts = ({duration = LAYOUTS_DURATION}: {duration?: number; 
       <ClickRipple x={PLACEMENT_CONFIRM.x} y={PLACEMENT_CONFIRM.y} progress={state.confirmation} />
       <Caption text={state.pets ? 'Built-in companions, or import your own image, GIF, or video.' : 'Snaps to the camera or docks along any screen border.'} opacity={fadeWindow(state.local, 24, LAYOUTS_DURATION - 8, 14)} bottom={60} size={16} />
       {state.pets ? <div className="absolute inset-x-0 text-center text-[9px] text-label-2" style={{bottom: 6, opacity: petIn}}>Pet art: Kenney Animal Pack Redux · CC0 1.0</div> : null}
+      <ChapterBeat frame={frame} kicker="ADAPTIVE" title="Any edge." accent={color.blue} />
     </>
   );
 };

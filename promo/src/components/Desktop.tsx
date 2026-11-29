@@ -2,26 +2,44 @@ import type {FC} from 'react';
 import {BatteryFull, Search, SlidersHorizontal, Wifi} from 'lucide-react';
 import {BAR_HEIGHT, NOTCH_WIDTH, STAGE, black, white} from '../theme';
 
-export const Wallpaper: FC<{dim?: number}> = ({dim = 0}) => (
-  <div className="absolute inset-0" style={{backgroundColor: '#06070b'}}>
-    <div
-      className="absolute inset-0"
-      style={{
-        background: [
-          'radial-gradient(70% 55% at 18% 108%, rgba(46,84,158,0.62) 0%, rgba(46,84,158,0) 70%)',
-          'radial-gradient(60% 50% at 86% 104%, rgba(124,58,150,0.5) 0%, rgba(124,58,150,0) 68%)',
-          'radial-gradient(46% 38% at 52% 34%, rgba(24,74,108,0.5) 0%, rgba(24,74,108,0) 72%)',
-          'radial-gradient(30% 24% at 74% 22%, rgba(214,112,72,0.2) 0%, rgba(214,112,72,0) 74%)',
-        ].join(', '),
-      }}
-    />
-    <div
-      className="absolute inset-0"
-      style={{background: 'radial-gradient(120% 90% at 50% 40%, rgba(0,0,0,0) 40%, rgba(0,0,0,0.55) 100%)'}}
-    />
-    <div className="absolute inset-0" style={{backgroundColor: black(dim)}} />
-  </div>
-);
+export type WallpaperMood = 'default' | 'hero' | 'ai' | 'flow' | 'everyday' | 'creative' | 'desktop' | 'settings';
+
+const MOOD_PALETTES: Record<WallpaperMood, readonly [string, string, string, string]> = {
+  default: ['rgba(46,84,158,0.62)', 'rgba(124,58,150,0.50)', 'rgba(24,74,108,0.50)', 'rgba(214,112,72,0.20)'],
+  hero: ['rgba(42,102,218,0.68)', 'rgba(148,70,210,0.54)', 'rgba(24,116,158,0.52)', 'rgba(255,138,92,0.28)'],
+  ai: ['rgba(242,122,87,0.56)', 'rgba(48,209,88,0.38)', 'rgba(32,78,136,0.50)', 'rgba(255,180,100,0.24)'],
+  flow: ['rgba(255,126,78,0.58)', 'rgba(154,68,186,0.52)', 'rgba(34,92,164,0.48)', 'rgba(255,204,112,0.24)'],
+  everyday: ['rgba(36,128,196,0.58)', 'rgba(96,76,204,0.50)', 'rgba(24,148,144,0.42)', 'rgba(100,210,255,0.24)'],
+  creative: ['rgba(164,62,214,0.60)', 'rgba(42,124,228,0.52)', 'rgba(218,74,132,0.42)', 'rgba(100,210,255,0.26)'],
+  desktop: ['rgba(34,158,112,0.52)', 'rgba(38,108,198,0.54)', 'rgba(186,124,42,0.34)', 'rgba(100,210,255,0.22)'],
+  settings: ['rgba(38,104,228,0.60)', 'rgba(98,84,214,0.50)', 'rgba(44,132,172,0.44)', 'rgba(168,196,255,0.22)'],
+};
+
+export const Wallpaper: FC<{dim?: number; mood?: WallpaperMood; frame?: number}> = ({dim = 0, mood = 'default', frame = 0}) => {
+  const [c1, c2, c3, c4] = MOOD_PALETTES[mood];
+  const driftX = Math.sin(frame * 0.015) * 4;
+  const driftY = Math.cos(frame * 0.012) * 3;
+  return (
+    <div className="absolute inset-0" style={{backgroundColor: '#040509'}}>
+      <div
+        className="absolute inset-0"
+        style={{
+          background: [
+            `radial-gradient(72% 58% at ${18 + driftX}% ${106 + driftY}%, ${c1} 0%, transparent 70%)`,
+            `radial-gradient(62% 52% at ${86 - driftX}% ${102 - driftY}%, ${c2} 0%, transparent 68%)`,
+            `radial-gradient(50% 42% at ${52 + driftX * 0.5}% ${30 + driftY * 0.5}%, ${c3} 0%, transparent 72%)`,
+            `radial-gradient(34% 28% at ${72 - driftX * 0.5}% ${20 + driftY * 0.5}%, ${c4} 0%, transparent 74%)`,
+          ].join(', '),
+        }}
+      />
+      <div
+        className="absolute inset-0"
+        style={{background: 'radial-gradient(115% 88% at 50% 38%, rgba(0,0,0,0) 34%, rgba(0,0,0,0.68) 100%)'}}
+      />
+      <div className="absolute inset-0" style={{backgroundColor: black(dim)}} />
+    </div>
+  );
+};
 
 const DEFAULT_MENUS = ['File', 'Edit', 'View', 'Go', 'Window', 'Help'];
 

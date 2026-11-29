@@ -1,5 +1,5 @@
 import {useCurrentFrame, useVideoConfig} from 'remotion';
-import {Caption, Headline} from '../components/Caption';
+import {Caption, ChapterBeat, Headline} from '../components/Caption';
 import {ClickRipple, Cursor} from '../components/Cursor';
 import {MenuBar, Notch, Wallpaper} from '../components/Desktop';
 import {GlassPanel, Waveform, waveLevels} from '../components/Glass';
@@ -162,9 +162,9 @@ export const Scene3Flow = ({duration = FLOW_DURATION}: {duration?: number}) => {
     const dlIn = clamp01(springAt(dlFrame, fps, 0, FilmMotion.pop, 18));
     return (
       <>
-        <Wallpaper dim={0.25} /><MenuBar /><Notch />
+        <Wallpaper dim={0.24} mood="flow" frame={sourceFrame} /><MenuBar /><Notch />
         <Headline lines={['Video & audio downloads, built in.']} top={98} size={36} align="left" opacity={easeOutAt(dlFrame, [0, 12], [0, 1])} />
-        <GlassPanel opacity={dlIn} style={{left: 120, top: 185, width: 1040, height: 452, transform: `translateY(${(1 - dlIn) * 8}px)`}}>
+        <GlassPanel tint="rgba(18,19,26,0.8)" sheen={linear(dlFrame, [4, 34], [0, 1])} opacity={dlIn} style={{left: 120, top: 185, width: 1040, height: 452, transform: `perspective(1600px) rotateX(${lerp(2.6, 0.4, dlIn)}deg) translateY(${(1 - dlIn) * 8}px)`}}>
           <DownloadTourModule frame={dlFrame} />
         </GlassPanel>
         <Caption text="Paste a URL, pick video or audio quality, track live progress" size={16} bottom={24} opacity={easeOutAt(dlFrame, [0, 12], [0, 1])} />
@@ -175,7 +175,7 @@ export const Scene3Flow = ({duration = FLOW_DURATION}: {duration?: number}) => {
 
   return (
     <>
-      <Wallpaper dim={0.14} />
+      <Wallpaper dim={0.12} mood="flow" frame={sourceFrame} />
       <MenuBar appName={inDownload ? 'Browser' : 'Finder'} menus={['File', 'Edit', 'View', 'Go', 'Window', 'Help']} />
 
       {!inMedia && !inDownload ? (
@@ -332,6 +332,7 @@ export const Scene3Flow = ({duration = FLOW_DURATION}: {duration?: number}) => {
       <Caption text={copy.flow.media} opacity={fadeWindow(frame, MEDIA.open + 28, MEDIA.close + 4)} bottom={86} />
       <Caption text={copy.flow.handoff} opacity={fadeWindow(frame, HANDOFF.grab + 16, HANDOFF.close + 2)} bottom={40} />
       <Caption text={copy.flow.download} opacity={fadeWindow(frame, DOWNLOAD.start + 30, 772)} bottom={40} />
+      <ChapterBeat frame={sourceFrame} kicker="SEAMLESS FLOW" title="Play. Drop. Go." accent={color.coverTint} />
     </>
   );
 };

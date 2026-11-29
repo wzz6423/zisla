@@ -1,5 +1,6 @@
 import {ChevronLeft, ChevronRight, RotateCw, ShieldCheck} from 'lucide-react';
 import {useCurrentFrame, useVideoConfig} from 'remotion';
+import {ChapterBeat} from '../components/Caption';
 import {ClickRipple, Cursor} from '../components/Cursor';
 import {MenuBar, Notch, Wallpaper} from '../components/Desktop';
 import {GlassPanel} from '../components/Glass';
@@ -194,7 +195,7 @@ export const Scene2AICenter = ({duration = AI_DURATION}: {duration?: number; glo
   return (
     <>
       <Camera scale={zoom} x={STAGE.width / 2} y={0}>
-        <Wallpaper dim={0.16} />
+        <Wallpaper dim={0.14} mood="ai" frame={sourceFrame} />
         <MenuBar appName="Terminal" menus={['Shell', 'Edit', 'View', 'Window', 'Help']} />
 
         <TerminalWindow
@@ -278,6 +279,7 @@ export const Scene2AICenter = ({duration = AI_DURATION}: {duration?: number; glo
         </div>
       </GlassPanel>
       </div>
+      <ChapterBeat frame={sourceFrame} kicker="AI COMMAND" title="AI. Live." accent={color.claude} />
     </>
   );
 };

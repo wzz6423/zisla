@@ -5,6 +5,7 @@ import {MenuBar, Notch, Wallpaper} from '../components/Desktop';
 import {GLASS_BLUR, Waveform, waveLevels} from '../components/Glass';
 import {Island, modulePhase} from '../components/Island';
 import {AlbumArt, IslandBody, NowPlayingHeader, TABS, lyricAt} from '../components/IslandChrome';
+import {Camera} from '../components/Stage';
 import {HomeModule} from '../modules/HomeModule';
 import {aiTasks, copy, track} from '../content';
 import {FilmMotion, ZislaMotion, ease, easeOutAt, linear, springAt} from '../motion';
@@ -29,6 +30,10 @@ export const Scene1Awakening = ({duration = 360}: {duration?: number}) => {
   const wing = easeOutAt(frame, [410, 438], [0, 74]);
   const levels = waveLevels(frame, 1, 0);
 
+  // Apple-style macro camera push-in on the Dynamic Island as it awakens, then smooth pull-out on collapse.
+  const camZoom = 1 + ease(frame, [REVEAL_START - 24, REVEAL_START + 60], [0, 0.11]) - ease(frame, [COLLAPSE_START - 12, COLLAPSE_START + 44], [0, 0.11]);
+  const auraGlow = clamp01(Math.min(linear(frame, [REVEAL_START - 18, REVEAL_START + 22], [0, 1]), linear(frame, [COLLAPSE_START + 8, COLLAPSE_START + 40], [1, 0.35])));
+
   const approach = easeOutAt(frame, [34, 150], [0, 1]);
   const leave = ease(frame, [384, 452], [0, 1]);
   const cursorX = lerp(lerp(548, CENTER, approach), 792, leave);
@@ -38,7 +43,7 @@ export const Scene1Awakening = ({duration = 360}: {duration?: number}) => {
   const hint = clamp01(Math.min(linear(frame, [58, 80], [0, 1]), linear(frame, [172, 196], [1, 0]))) * (0.82 + 0.18 * Math.sin(frame * 0.14));
   const hintLabel = Math.min(linear(frame, [96, 116], [0, 1]), linear(frame, [160, 180], [1, 0]));
 
-  const wordmark = springAt(frame, fps, 206, FilmMotion.gentle, 38);
+  const wordmark = springAt(frame, fps, 206, FilmMotion.pop, 32);
   const slogan = springAt(frame, fps, 236, FilmMotion.gentle, 34);
   const sloganSecond = springAt(frame, fps, 416, FilmMotion.gentle, 32);
 
@@ -47,63 +52,81 @@ export const Scene1Awakening = ({duration = 360}: {duration?: number}) => {
 
   return (
     <>
-      <Wallpaper dim={0.1} />
-      <MenuBar />
-
-      {/* Highlight the 6 pt trigger before entry; the expanded island covers it. */}
-      <div className="absolute" style={{left: CENTER - 110, top: BAR_HEIGHT, width: 220, height: 6, opacity: hint}}>
-        <div className="absolute inset-0" style={{background: `linear-gradient(to bottom, ${white(0.6)}, ${white(0)})`}} />
+      <Camera scale={camZoom} x={CENTER} y={40}>
+        <Wallpaper dim={0.08} mood="hero" frame={frame} />
+        {/* Luminous studio spotlight bloom radiating beneath the awakening Dynamic Island */}
         <div
-          className="absolute inset-x-0 top-0"
-          style={{height: 1.5, background: white(0.88), boxShadow: `0 0 18px ${alpha(color.cyan, 0.9)}`}}
+          className="pointer-events-none absolute"
+          style={{
+            left: CENTER - 460,
+            top: -120,
+            width: 920,
+            height: 460,
+            opacity: auraGlow * 0.55,
+            background: `radial-gradient(ellipse at 50% 28%, ${alpha(color.cyan, 0.42)} 0%, ${alpha(color.coverTint, 0.24)} 40%, transparent 72%)`,
+          }}
         />
-      </div>
-      <div className="absolute inset-x-0 flex justify-center" style={{top: 58, opacity: hintLabel}}>
-        <div
-          className="rounded-full px-[11px] py-[5px] text-[12px] font-medium"
-          style={{background: black(0.5), border: `1px solid ${white(0.12)}`, color: white(0.9), backdropFilter: GLASS_BLUR, WebkitBackdropFilter: GLASS_BLUR}}
-        >
-          {copy.trigger}
+        <MenuBar />
+
+        {/* Highlight the 6 pt trigger before entry; the expanded island covers it. */}
+        <div className="absolute" style={{left: CENTER - 110, top: BAR_HEIGHT, width: 220, height: 6, opacity: hint}}>
+          <div className="absolute inset-0" style={{background: `linear-gradient(to bottom, ${white(0.75)}, ${white(0)})`}} />
+          <div
+            className="absolute inset-x-0 top-0"
+            style={{height: 2, background: white(0.95), boxShadow: `0 0 24px ${alpha(color.cyan, 0.98)}, 0 0 42px ${alpha(color.blue, 0.7)}`}}
+          />
         </div>
-      </div>
-
-      <Island
-        reveal={reveal}
-        height={islandHeightFor(MODULE_HEIGHT.home + 72 * clamp01(springAt(frame, fps, 252, ZislaMotion.surfaceResize, 24)))}
-        wing={wing}
-        left={<AlbumArt size={26} radius={5} />}
-        right={<Waveform width={34} height={18} levels={levels} />}
-        progress={playing ? {value: clamp01((track.elapsed + frame / fps) / track.duration), tint: color.coverTint} : undefined}
-      >
-        <IslandBody
-          header={<NowPlayingHeader elapsed={track.elapsed + frame / fps} levels={levels} lyric={lyricAt(frame)} />}
-          active={TABS.home}
-        >
-          <div style={modulePhase(moduleIn, 1, true)}>
-            <HomeModule
-              cards={['media', 'ai']}
-              downloadProgress={downloadProgress}
-              tasks={aiTasks.slice(0, frame >= 252 ? 3 : 1)}
-              aiProgress={0.74}
-              extraCardEnter={clamp01(springAt(frame, fps, 252, ZislaMotion.surfaceResize, 24))}
-            />
+        <div className="absolute inset-x-0 flex justify-center" style={{top: 58, opacity: hintLabel}}>
+          <div
+            className="rounded-full px-[13px] py-[5px] text-[12px] font-medium"
+            style={{background: black(0.56), border: `1px solid ${white(0.16)}`, color: white(0.94), backdropFilter: GLASS_BLUR, WebkitBackdropFilter: GLASS_BLUR, boxShadow: '0 8px 24px rgba(0,0,0,0.45)'}}
+          >
+            {copy.trigger}
           </div>
-        </IslandBody>
-      </Island>
+        </div>
 
-      <Notch />
+        <Island
+          reveal={reveal}
+          height={islandHeightFor(MODULE_HEIGHT.home + 72 * clamp01(springAt(frame, fps, 252, ZislaMotion.surfaceResize, 24)))}
+          wing={wing}
+          left={<AlbumArt size={26} radius={5} />}
+          right={<Waveform width={34} height={18} levels={levels} />}
+          progress={playing ? {value: clamp01((track.elapsed + frame / fps) / track.duration), tint: color.coverTint} : undefined}
+        >
+          <IslandBody
+            header={<NowPlayingHeader elapsed={track.elapsed + frame / fps} levels={levels} lyric={lyricAt(frame)} />}
+            active={TABS.home}
+          >
+            <div style={modulePhase(moduleIn, 1, true)}>
+              <HomeModule
+                cards={['media', 'ai']}
+                downloadProgress={downloadProgress}
+                tasks={aiTasks.slice(0, frame >= 252 ? 3 : 1)}
+                aiProgress={0.74}
+                extraCardEnter={clamp01(springAt(frame, fps, 252, ZislaMotion.surfaceResize, 24))}
+              />
+            </div>
+          </IslandBody>
+        </Island>
 
-      <div className="absolute inset-x-0 flex flex-col items-center" style={{top: 402}}>
+        <Notch />
+        <Cursor x={cursorX} y={cursorY} opacity={cursorOpacity} />
+      </Camera>
+
+      <div className="absolute inset-x-0 flex flex-col items-center" style={{top: 416}}>
         <div
           className="font-rounded"
           style={{
-            fontSize: 46,
-            lineHeight: '50px',
+            fontSize: 64,
+            lineHeight: '68px',
             fontWeight: 700,
-            letterSpacing: '-0.03em',
+            letterSpacing: '-0.04em',
             opacity: clamp01(wordmark),
-            transform: `translateY(${(1 - wordmark) * 14}px)`,
-            textShadow: '0 4px 34px rgba(0,0,0,0.65)',
+            transform: `translateY(${(1 - wordmark) * 18}px) scale(${0.92 + 0.08 * clamp01(wordmark)})`,
+            background: 'linear-gradient(180deg, #ffffff 15%, rgba(190,222,255,0.88) 100%)',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+            filter: `drop-shadow(0 8px 40px ${alpha(color.cyan, 0.34)})`,
           }}
         >
           zisla
@@ -112,10 +135,11 @@ export const Scene1Awakening = ({duration = 360}: {duration?: number}) => {
           className="text-center"
           style={{
             marginTop: 14,
-            fontSize: 21,
-            lineHeight: '27px',
+            fontSize: 23,
+            lineHeight: '29px',
             fontWeight: 500,
-            color: white(0.74),
+            letterSpacing: '-0.015em',
+            color: white(0.84),
             opacity: clamp01(slogan),
             transform: `translateY(${(1 - slogan) * 12}px)`,
           }}
@@ -125,11 +149,12 @@ export const Scene1Awakening = ({duration = 360}: {duration?: number}) => {
         <div
           className="text-center"
           style={{
-            marginTop: 7,
-            fontSize: 21,
-            lineHeight: '27px',
+            marginTop: 6,
+            fontSize: 23,
+            lineHeight: '29px',
             fontWeight: 500,
-            color: white(0.74),
+            letterSpacing: '-0.015em',
+            color: white(0.66),
             opacity: clamp01(sloganSecond),
             transform: `translateY(${(1 - sloganSecond) * 12}px)`,
           }}
@@ -138,8 +163,7 @@ export const Scene1Awakening = ({duration = 360}: {duration?: number}) => {
         </div>
       </div>
 
-      <Cursor x={cursorX} y={cursorY} opacity={cursorOpacity} />
-      <Blackout opacity={linear(frame, [0, 44], [1, 0])} />
+      <Blackout opacity={linear(frame, [0, 32], [1, 0])} />
     </>
   );
 };

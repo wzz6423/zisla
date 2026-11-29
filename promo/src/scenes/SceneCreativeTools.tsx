@@ -1,10 +1,11 @@
 import {useCurrentFrame} from 'remotion';
-import {Caption, Headline} from '../components/Caption';
+import {Caption, ChapterBeat, Headline} from '../components/Caption';
 import {MenuBar, Notch, Wallpaper} from '../components/Desktop';
 import {GlassPanel} from '../components/Glass';
 import {RecordingStudioTour, ScreenshotsModule} from '../modules/ToolsModule';
 import {CreativeToolsModule} from '../modules/CreativeToolsModule';
 import {easeOutAt, linear} from '../motion';
+import {color, lerp} from '../theme';
 
 export const CREATIVE_TOUR_DURATION = 2160;
 export const creativeGroups = [
@@ -22,15 +23,32 @@ export const creativeTourAt = (frame: number, duration = CREATIVE_TOUR_DURATION)
 };
 
 export const SceneCreativeTools = ({duration = CREATIVE_TOUR_DURATION}: {duration?: number}) => {
-  const {group, frame} = creativeTourAt(useCurrentFrame(), duration);
+  const rawFrame = useCurrentFrame();
+  const {group, frame} = creativeTourAt(rawFrame, duration);
   const contentIn = easeOutAt(frame, [0, 12], [0, 1]);
   const contentOut = group.id === 'pdf' ? 1 : linear(frame, [group.duration - 10, group.duration - 1], [1, 0]);
   const contentOpacity = Math.min(contentIn, contentOut);
+  const drift = linear(frame, [0, group.duration], [0, 1]);
+  const sheen = linear(frame, [4, 34], [0, 1]);
+  const tiltX = lerp(2.8, 0.5, contentIn);
+  const studioScale = lerp(0.975, 1, contentIn) * lerp(1, 1.022, drift);
+
   return <>
-    <Wallpaper dim={.36} /><MenuBar /><Notch />
+    <Wallpaper dim={.32} mood="creative" frame={rawFrame} /><MenuBar /><Notch />
     <Headline lines={[group.title]} top={102} size={36} align="left" opacity={contentOpacity} />
-    {/* Keep the workspace glass panel steady across tools and crossfade inner content to avoid dark flashes. */}
-    <GlassPanel tint="rgba(20,21,26,0.74)" style={{left: 96, top: 170, width: 1088, height: 466}} opacity={1}>
+    {/* Keep the workspace glass panel steady across tools with subtle Apple 3D depth & specular light sweep. */}
+    <GlassPanel
+      tint="rgba(18,19,26,0.78)"
+      sheen={sheen}
+      style={{
+        left: 96,
+        top: 170,
+        width: 1088,
+        height: 466,
+        transform: `perspective(1600px) rotateX(${tiltX}deg) scale(${studioScale})`,
+      }}
+      opacity={1}
+    >
       <div
         data-feature={group.features.join(' ')}
         style={{position: 'absolute', inset: 0, opacity: contentOpacity, transform: `translateY(${(1 - contentIn) * 6}px)`}}
@@ -39,5 +57,6 @@ export const SceneCreativeTools = ({duration = CREATIVE_TOUR_DURATION}: {duratio
       </div>
     </GlassPanel>
     <Caption text={group.caption} size={16} bottom={34} opacity={contentOpacity} />
+    <ChapterBeat frame={rawFrame} kicker="LOCAL STUDIO" title="Create. Locally." accent={color.purple} />
   </>;
 };

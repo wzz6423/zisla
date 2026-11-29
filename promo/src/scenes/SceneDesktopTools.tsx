@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react';
 import {Clock} from 'lucide-react';
 import {useCurrentFrame, useVideoConfig} from 'remotion';
-import {Caption, Headline} from '../components/Caption';
+import {Caption, ChapterBeat, Headline} from '../components/Caption';
 import {MenuBar, Notch, Wallpaper} from '../components/Desktop';
 import {GlassPanel} from '../components/Glass';
 import {Island} from '../components/Island';
@@ -29,7 +29,7 @@ export const desktopTourAt = (frame: number, duration = DESKTOP_TOUR_DURATION) =
 const DesktopWindowSurface = ({title, caption, width, height, scale = 1, frame = 30, children}: {title: string; caption: string; width: number; height: number; scale?: number; frame?: number; children: ReactNode}) => {
   const labelIn = easeOutAt(frame, [0, 10], [0, 1]);
   return <>
-    <Wallpaper dim={0.28} />
+    <Wallpaper dim={0.24} mood="desktop" frame={frame} />
     <MenuBar appName="zisla" />
     <Notch />
     <Headline lines={[title]} top={51} size={32} opacity={labelIn} />
@@ -64,9 +64,12 @@ export const SceneDesktopTools = ({duration = DESKTOP_TOUR_DURATION, globalFrom 
   const state = desktopTourAt(frame, duration);
   if (state.step.id === 'mixer') {
     return (
-      <NativeModuleSurface title={state.step.title} caption={state.frame >= 72 ? 'Safari at 30% · Music muted' : state.step.caption} module="mixer" height={152} frame={state.frame} fps={fps}>
-        <MixerTourModule frame={state.frame} />
-      </NativeModuleSurface>
+      <>
+        <NativeModuleSurface title={state.step.title} caption={state.frame >= 72 ? 'Safari at 30% · Music muted' : state.step.caption} module="mixer" height={152} frame={state.frame} fps={fps} mood="desktop">
+          <MixerTourModule frame={state.frame} />
+        </NativeModuleSurface>
+        <ChapterBeat frame={frame} kicker="MAC CONTROL" title="Total control." accent={color.green} />
+      </>
     );
   }
   if (state.step.id === 'keyboard') {
@@ -95,7 +98,7 @@ export const SceneDesktopTools = ({duration = DESKTOP_TOUR_DURATION, globalFrom 
   }
   if (state.step.id === 'cleanup') return <DesktopWindowSurface title={state.step.title} caption={state.step.caption} width={560} height={430} scale={1.15} frame={state.frame}><CleanupTourModule frame={state.frame} /></DesktopWindowSurface>;
   return (
-    <TourSurface title={state.step.title} caption={state.step.caption} frame={state.frame} fps={fps}>
+    <TourSurface title={state.step.title} caption={state.step.caption} frame={state.frame} fps={fps} mood="desktop">
       {state.step.id === 'sounds' ? <BackgroundSoundsTourModule frame={state.frame} /> : null}
       {state.step.id === 'presenter' ? <PresenterTourModule frame={state.frame} /> : null}
     </TourSurface>
