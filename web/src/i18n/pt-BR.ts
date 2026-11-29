@@ -449,12 +449,12 @@ export const ptBR = createCatalog({
       },
       "desktop-pins": {
         "title": "Itens fixados na mesa",
-        "summary": "Mantenha itens da prateleira, da área de transferência, das notas rápidas e do calendário na mesa, abaixo das janelas dos apps.",
+        "summary": "Mantenha itens da prateleira, da área de transferência, das notas rápidas e do calendário na mesa.",
         "entry": "Ajustes → Recursos → Janela → Itens fixados na mesa",
         "steps": [
           "Clique com o botão direito em um item em “Prateleira”, “Histórico da área de transferência”, “Notas Rápidas” ou “Eventos do Calendário” e escolha “Fixar na mesa”.",
           "Arraste o cartão pelo conteúdo ou pelo cabeçalho. Clique em um cartão para destacá-lo. Clique em uma área vazia da mesa para destacar todos os cartões. Se a transparência estiver ativada, ao voltar para a janela de um app, os cartões usam Liquid Glass no macOS 26 ou posterior e vidro fosco nas versões anteriores. As prévias resumidas mostram o início e o fim do texto. Clique no cartão e role dentro dele para ler o texto longo por completo. Escolha “Editar” para alterar o conteúdo completo.",
-          "Escolha “Fechar” para remover um cartão. Desative “Itens fixados na mesa” para ocultar todos os cartões. Reative a opção para restaurá-los."
+          "Escolha “Sempre em primeiro plano” para manter o cartão na frente das janelas dos apps. Escolha “Deixar de manter no topo” para devolvê-lo à mesa. Escolha “Fechar” para remover um cartão. Desative “Itens fixados na mesa” para ocultar todos os cartões. Reative a opção para restaurá-los."
         ],
         "shortcuts": "Ao editar texto em um cartão, pressione Command+Return para salvar ou Esc para cancelar.",
         "permissions": "Usa as permissões existentes dos apps Notas, Calendário e Lembretes.",

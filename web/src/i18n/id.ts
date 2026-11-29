@@ -338,12 +338,12 @@ export const id = createCatalog({
       },
       "desktop-pins": {
         "title": "Sematan Desktop",
-        "summary": "Tampilkan item dari rak, riwayat clipboard, catatan cepat, dan kalender di desktop, di bawah jendela app.",
+        "summary": "Tampilkan item dari rak, riwayat clipboard, catatan cepat, dan kalender di desktop.",
         "entry": "Pengaturan → Fitur → Jendela → Sematan Desktop",
         "steps": [
           "Klik kanan item di “Rak”, “Riwayat clipboard”, “Catatan Cepat”, atau “Acara Kalender”, lalu pilih “Sematkan ke Desktop”.",
           "Seret kartu dari isi atau bagian atasnya. Klik kartu untuk menyorotnya. Klik area kosong di desktop untuk menyorot semua kartu. Saat kembali ke jendela aplikasi dengan transparansi aktif, kartu memakai Liquid Glass di macOS 26 atau lebih baru dan efek kaca buram di versi terdahulu. Pratinjau ringkas menampilkan awal dan akhir teks. Klik kartu lalu gulir di dalamnya untuk membaca teks panjang secara utuh. Pilih “Edit” untuk mengubah isi lengkap.",
-          "Pilih “Tutup” untuk menghapus kartu dari desktop. Nonaktifkan “Sematan Desktop” untuk menyembunyikan semua kartu. Aktifkan kembali untuk menampilkannya."
+          "Pilih “Selalu di atas” agar kartu tetap di depan jendela aplikasi. Pilih “Jangan tampilkan di atas” untuk mengembalikannya ke desktop. Pilih “Tutup” untuk menghapus kartu dari desktop. Nonaktifkan “Sematan Desktop” untuk menyembunyikan semua kartu. Aktifkan kembali untuk menampilkannya."
         ],
         "shortcuts": "Saat mengedit teks pada kartu, tekan Command+Return untuk menyimpan atau Esc untuk membatalkan.",
         "permissions": "Menggunakan izin yang sudah tersedia untuk Catatan, Kalender, dan Pengingat.",

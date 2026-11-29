@@ -17,7 +17,10 @@ struct DesktopPinTests {
         let store = DesktopPinStore(directory: directory)
         let item = ClipboardHistoryItem(content: .text("copied text"))
         var pin = try store.pin(.clipboard(item.id, item.content))
+        #expect(!pin.isAlwaysOnTop)
 
+        pin.isAlwaysOnTop = true
+        try store.update(pin)
         pin.source = .clipboard(item.id, .text("edited desktop copy"))
         try store.update(pin)
         let reopened = DesktopPinStore(directory: directory)
@@ -29,6 +32,18 @@ struct DesktopPinTests {
         try empty.load()
         #expect(empty.pins.isEmpty)
         #expect(item.content == .text("copied text"))
+    }
+
+    @Test
+    func aSavedPinWithoutAnAlwaysOnTopSettingStaysOnTheDesktop() throws {
+        let id = UUID()
+        let oldRecord = Data("""
+        {"id":"\(id.uuidString)","source":{"quickNote":{"_0":"note-id"}}}
+        """.utf8)
+        let pin = try JSONDecoder().decode(DesktopPin.self, from: oldRecord)
+        #expect(pin.id == id)
+        #expect(pin.source == .quickNote("note-id"))
+        #expect(!pin.isAlwaysOnTop)
     }
 
     @Test
@@ -120,6 +135,41 @@ struct DesktopPinTests {
     }
 
     @Test
+    func alwaysOnTopSwitchesWindowLayersAndSurvivesLosingEditorFocus() throws {
+        _ = NSApplication.shared
+        let id = UUID()
+        let language = AppLanguageStore(defaults: try #require(UserDefaults(suiteName: "DesktopPinTests.\(id)")))
+        let window = DesktopPinWindow(
+            id: id, sourceTitle: "中转站", sourceSymbol: "tray.full", languageStore: language,
+            initialFrame: CGRect(origin: CGPoint(x: 100, y: 100), size: DesktopPinWindow.size),
+            focus: {}, edit: {}, save: {}, toggleAlwaysOnTop: {}, unpin: {}
+        )
+        defer {
+            window.close()
+            DesktopPinWindow.removeSavedFrame(for: id)
+        }
+        let panel = window.panel
+        let desktopSpaces = panel.collectionBehavior
+        #expect(panel.level == DesktopPinPanel.desktopLevel)
+        window.setAlwaysOnTop(true)
+        #expect(window.isAlwaysOnTop)
+        #expect(panel.level.rawValue > NSWindow.Level.floating.rawValue)
+        #expect(panel.collectionBehavior.contains([.canJoinAllSpaces, .fullScreenAuxiliary, .canJoinAllApplications]))
+        #expect(!panel.canBecomeKey && !panel.isVisible)
+
+        panel.isEditing = true
+        window.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification, object: panel))
+        #expect(panel.level == WindowPlacement.modalWindowLevel)
+        window.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification, object: panel))
+        #expect(panel.level == IslandPanel.onTopLevel)
+
+        window.setAlwaysOnTop(false)
+        #expect(!window.isAlwaysOnTop)
+        #expect(panel.level == DesktopPinPanel.desktopLevel)
+        #expect(panel.collectionBehavior == desktopSpaces)
+    }
+
+    @Test
     func newPinsUseSeparateSlotsOnTheRightSideOfTheDisplay() {
         let screen = CGRect(x: -1_200, y: -100, width: 1_200, height: 750)
         let size = DesktopPinWindow.size
@@ -197,7 +247,7 @@ struct DesktopPinTests {
             languageStore: AppLanguageStore(defaults: defaults),
             initialFrame: CGRect(origin: CGPoint(x: 100, y: 100), size: DesktopPinWindow.size),
             focus: { clickedWindow?.setFocus(.pin(id)) },
-            edit: {}, save: {}, unpin: {}
+            edit: {}, save: {}, toggleAlwaysOnTop: {}, unpin: {}
         )
         clickedWindow = window
         defer {
@@ -246,14 +296,15 @@ struct DesktopPinTests {
         let window = DesktopPinWindow(
             id: id, sourceTitle: "剪贴板历史", sourceSymbol: "clipboard", languageStore: language,
             initialFrame: CGRect(origin: CGPoint(x: 100, y: 100), size: DesktopPinWindow.size),
-            focus: {}, edit: {}, save: {}, unpin: {}
+            focus: {}, edit: {}, save: {}, toggleAlwaysOnTop: {}, unpin: {}
         )
         defer {
             window.close()
             DesktopPinWindow.removeSavedFrame(for: id)
         }
         let host = NSHostingView(rootView: DesktopPinCard(
-            window: window, sourceTitle: "剪贴板历史", sourceSymbol: "clipboard", edit: {}, save: {}, unpin: {}
+            window: window, sourceTitle: "剪贴板历史", sourceSymbol: "clipboard",
+            edit: {}, save: {}, toggleAlwaysOnTop: {}, unpin: {}
         )
         .environment(\._accessibilityReduceTransparency, reduceTransparency)
         .environment(\._accessibilityReduceMotion, true))
@@ -367,7 +418,7 @@ struct DesktopPinTests {
 struct DesktopPinLocalizationTests {
     @Test(arguments: AppLanguage.allCases)
     func translatesAllDesktopPinLabels(language: AppLanguage) throws {
-        let keys = ["桌面固定", "固定到桌面", "原内容已不可用", "原内容已修改，请重新编辑", "请输入文本", "编辑日程"]
+        let keys = ["桌面固定", "固定到桌面", "原内容已不可用", "原内容已修改，请重新编辑", "请输入文本", "编辑日程", "始终置顶", "取消置顶"]
         let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let file = directory.appendingPathComponent("Resources/Localization/\(language.rawValue).lproj/Localizable.strings")
         let table = try #require(NSDictionary(contentsOf: file) as? [String: String])

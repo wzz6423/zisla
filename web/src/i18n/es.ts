@@ -449,12 +449,12 @@ export const es = createCatalog({
       },
       "desktop-pins": {
         "title": "Elementos fijados al escritorio",
-        "summary": "Mantén en el escritorio elementos del estante, del portapapeles, de las notas rápidas y del calendario, debajo de las ventanas de las apps.",
+        "summary": "Mantén en el escritorio elementos del estante, del portapapeles, de las notas rápidas y del calendario.",
         "entry": "Ajustes → Funciones → Ventana → Elementos fijados al escritorio",
         "steps": [
           "Haz clic derecho en un elemento de «Estante», «Historial del portapapeles», «Notas Rápidas» o «Eventos de Calendario» y elige «Fijar al escritorio».",
           "Arrastra la tarjeta desde el contenido o el encabezado. Haz clic en una tarjeta para resaltarla. Haz clic en una zona vacía del escritorio para resaltar todas las tarjetas. Si la transparencia está activada, al volver a la ventana de una app las tarjetas usan Liquid Glass en macOS 26 o posterior y cristal esmerilado en versiones anteriores. Las vistas previas abreviadas muestran el principio y el final del texto. Haz clic en la tarjeta y desplázate por ella para leer todo el texto. Elige «Editar» para editar el contenido completo.",
-          "Elige «Cerrar» para quitar una tarjeta. Desactiva «Elementos fijados al escritorio» para ocultarlas todas y vuelve a activarlo para recuperarlas."
+          "Elige «Siempre delante» para mantener la tarjeta delante de las ventanas de las apps. Elige «Dejar de mantener arriba» para devolverla al escritorio. Elige «Cerrar» para quitar una tarjeta. Desactiva «Elementos fijados al escritorio» para ocultarlas todas y vuelve a activarlo para recuperarlas."
         ],
         "shortcuts": "Al editar texto en una tarjeta, pulsa Comando+Retorno para guardar o Esc para cancelar.",
         "permissions": "Usa los permisos existentes de Notas, Calendario y Recordatorios.",

@@ -466,12 +466,12 @@ export const de: SiteContent = {
       },
       "desktop-pins": {
         "title": "Desktop-Anheftungen",
-        "summary": "Elemente aus der Ablage, dem Verlauf der Zwischenablage, den Schnellnotizen und dem Kalender bleiben auf dem Desktop unter den App-Fenstern sichtbar.",
+        "summary": "Elemente aus der Ablage, dem Verlauf der Zwischenablage, den Schnellnotizen und dem Kalender bleiben auf dem Desktop sichtbar.",
         "entry": "Einstellungen → Funktionen → Fenster → Desktop-Anheftungen",
         "steps": [
           "Klicke mit der rechten Maustaste auf ein Element in „Ablage“, „Verlauf der Zwischenablage“, „Schnellnotizen“ oder „Kalenderereignisse“ und wähle „An den Desktop anheften“.",
           "Ziehe die Karte am Inhalt oder an der Kopfzeile. Klicke auf eine Karte, um sie hervorzuheben. Klicke auf eine freie Stelle auf dem Schreibtisch, um alle Karten hervorzuheben. Wenn du zu einem App-Fenster zurückkehrst, zeigen die Karten bei aktivierter Transparenz ab macOS 26 Liquid Glass und unter älteren Versionen einen Milchglaseffekt. Verkürzte Vorschauen zeigen den Anfang und das Ende des Textes. Klicke auf die Karte und scrolle darin, um den langen Text vollständig zu lesen. Wähle „Bearbeiten“, um den vollständigen Inhalt zu bearbeiten.",
-          "Wähle „Schließen“, um eine Karte zu entfernen. Schalte „Desktop-Anheftungen“ aus, um alle Karten auszublenden. Schalte die Funktion wieder ein, um die Karten wiederherzustellen."
+          "Wähle „Immer im Vordergrund“, um die Karte vor den App-Fenstern zu halten. Wähle „Nicht mehr oben halten“, um sie auf den Desktop zurückzubringen. Wähle „Schließen“, um eine Karte zu entfernen. Schalte „Desktop-Anheftungen“ aus, um alle Karten auszublenden. Schalte die Funktion wieder ein, um die Karten wiederherzustellen."
         ],
         "shortcuts": "Drücke beim Bearbeiten von Kartentext Befehlstaste+Return zum Speichern oder Esc zum Abbrechen.",
         "permissions": "Verwendet die vorhandenen Berechtigungen für Notizen, Kalender und Erinnerungen.",

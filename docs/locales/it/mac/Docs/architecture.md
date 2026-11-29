@@ -21,7 +21,7 @@ L'isola principale mantiene un solo pannello `.borderless + .nonactivatingPanel`
 
 I pannelli di notifica sinistro e destro vengono creati quando servono e nascosti appena le code sono vuote.
 
-Le schede usano pannelli senza attivazione sopra le icone della Scrivania e sotto le finestre normali. Zisla salva i fissaggi in desktop-pins nella propria cartella dati. Le schede del ripiano, delle note e del calendario fanno riferimento agli originali. Quelle degli appunti conservano una copia locale.
+Le schede usano pannelli senza attivazione. Per impostazione predefinita, si trovano sopra le icone della Scrivania e sotto le finestre normali. Zisla salva i fissaggi in desktop-pins nella propria cartella dati. Le schede del ripiano, delle note e del calendario fanno riferimento agli originali. Quelle degli appunti conservano una copia locale.
 
 ## Stato e concorrenza
 

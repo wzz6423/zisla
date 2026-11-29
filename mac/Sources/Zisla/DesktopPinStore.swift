@@ -22,6 +22,24 @@ enum DesktopPinSource: Codable, Equatable {
 struct DesktopPin: Codable, Equatable, Identifiable {
     let id: UUID
     var source: DesktopPinSource
+    var isAlwaysOnTop: Bool
+
+    init(id: UUID, source: DesktopPinSource) {
+        self.id = id
+        self.source = source
+        isAlwaysOnTop = false
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, source, isAlwaysOnTop
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        source = try container.decode(DesktopPinSource.self, forKey: .source)
+        isAlwaysOnTop = try container.decodeIfPresent(Bool.self, forKey: .isAlwaysOnTop) ?? false
+    }
 }
 
 @MainActor

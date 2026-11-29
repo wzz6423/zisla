@@ -21,7 +21,7 @@ The main island keeps one `.borderless + .nonactivatingPanel`:
 
 Left and right notification panels are created on demand and are hidden as soon as their queues are empty.
 
-Desktop pins use nonactivating panels above desktop icons and below ordinary windows. Pins are stored in desktop-pins under Zisla’s application support folder. Shelf, Notes, and Calendar pins retain a reference to the original item. Clipboard pins retain a local copy of the entry.
+Desktop pins use nonactivating panels. By default, they sit above desktop icons and below ordinary windows. Pins are stored in desktop-pins under Zisla’s application support folder. Shelf, Notes, and Calendar pins retain a reference to the original item. Clipboard pins retain a local copy of the entry.
 
 ## State and concurrency
 

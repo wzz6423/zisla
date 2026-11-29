@@ -21,7 +21,7 @@ Ana ada tek bir `.borderless + .nonactivatingPanel` kullanır:
 
 Sol ve sağ bildirim panelleri gerektiğinde oluşturulur ve kuyrukları boşalır boşalmaz gizlenir.
 
-Kartlar, uygulamayı etkinleştirmeyen paneller kullanır ve masaüstü simgelerinin üstünde, normal pencerelerin altında görünür. Zisla, kayıtları uygulama destek klasöründeki desktop-pins dizininde tutar. Raf, not ve takvim kartları özgün öğeye başvurur. Pano kartları yerel kopyayı saklar.
+Kartlar, uygulamayı etkinleştirmeyen paneller kullanır. Varsayılan olarak masaüstü simgelerinin üstünde, normal pencerelerin altında görünür. Zisla, kayıtları uygulama destek klasöründeki desktop-pins dizininde tutar. Raf, not ve takvim kartları özgün öğeye başvurur. Pano kartları yerel kopyayı saklar.
 
 ## Durum ve eşzamanlılık
 

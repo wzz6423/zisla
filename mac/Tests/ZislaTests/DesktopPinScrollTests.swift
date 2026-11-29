@@ -20,7 +20,7 @@ struct DesktopPinScrollTests {
             languageStore: AppLanguageStore(defaults: defaults),
             initialFrame: CGRect(origin: CGPoint(x: 100, y: 100), size: DesktopPinWindow.size),
             focus: { clickedWindow?.setFocus(.pin(id)) },
-            edit: {}, save: {}, unpin: {}
+            edit: {}, save: {}, toggleAlwaysOnTop: {}, unpin: {}
         )
         clickedWindow = window
         defer {

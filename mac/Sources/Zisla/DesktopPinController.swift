@@ -163,6 +163,7 @@ final class DesktopPinController {
               let window = windows[pin.id] ?? makeWindow(for: pin) else { return }
         windows[pin.id] = window
         window.setFocus(focus)
+        window.setAlwaysOnTop(pin.isAlwaysOnTop)
         switch pin.source {
         case .shelf(let id):
             window.preview = shelfPreview(model.shelf.items.first { $0.id == id })
@@ -171,7 +172,7 @@ final class DesktopPinController {
         case .quickNote(let id):
             updateNote(window, summary: model.quickNotes.notes.first { $0.id == id })
         case .agenda(let reference):
-            refreshAgendaPin(pin, window: window, reference: reference)
+            refreshAgendaPin(pin.id, window: window, reference: reference)
         }
         window.show()
     }
@@ -192,8 +193,21 @@ final class DesktopPinController {
             focus: { [weak self] in self?.focus = .pin(id) },
             edit: { [weak self] in self?.edit(id) },
             save: { [weak self] in self?.saveText(id) },
+            toggleAlwaysOnTop: { [weak self] in self?.toggleAlwaysOnTop(id) },
             unpin: { [weak self] in self?.unpin(id) }
         )
+    }
+
+    private func toggleAlwaysOnTop(_ id: UUID) {
+        guard let window = windows[id], var pin = store.pins.first(where: { $0.id == id }) else { return }
+        pin.isAlwaysOnTop.toggle()
+        do {
+            try store.update(pin)
+            window.errorMessage = nil
+            window.setAlwaysOnTop(pin.isAlwaysOnTop)
+        } catch {
+            window.errorMessage = error.localizedDescription
+        }
     }
 
     private func unpin(_ id: UUID) {
@@ -243,7 +257,7 @@ final class DesktopPinController {
 
     private func edit(_ id: UUID) {
         guard let window = windows[id], window.preview.canEdit,
-              let pin = store.pins.first(where: { $0.id == id }) else { return }
+              store.pins.contains(where: { $0.id == id }) else { return }
 
         switch window.preview {
         case .text(let text, _):
@@ -253,7 +267,7 @@ final class DesktopPinController {
         case .agenda(let item):
             if let updated = CalendarItemEditor.presentEdit(calendar: model.calendar, item: item) {
                 window.previewTask?.cancel()
-                updateAgendaPin(pin, with: updated)
+                updateAgendaPin(id, with: updated)
             }
         case .loading, .unavailable, .file: break
         }
@@ -281,13 +295,14 @@ final class DesktopPinController {
         }
     }
 
-    private func updateAgendaPin(_ pin: DesktopPin, with item: CalendarEventSnapshot) {
-        guard let window = windows[pin.id], let reference = CalendarItemReference(item) else { return }
+    private func updateAgendaPin(_ id: UUID, with item: CalendarEventSnapshot) {
+        guard let window = windows[id], let reference = CalendarItemReference(item),
+              var pin = store.pins.first(where: { $0.id == id }) else { return }
         window.preview = .agenda(item)
-        var updated = pin
-        updated.source = .agenda(reference)
-        if pin.source == updated.source { return }
-        do { try store.update(updated) }
+        let source = DesktopPinSource.agenda(reference)
+        guard pin.source != source else { return }
+        pin.source = source
+        do { try store.update(pin) }
         catch { window.errorMessage = error.localizedDescription }
     }
 
@@ -353,16 +368,16 @@ final class DesktopPinController {
     private func refreshAgenda() {
         for pin in store.pins {
             guard case .agenda(let reference) = pin.source, let window = windows[pin.id], window.isVisible else { continue }
-            refreshAgendaPin(pin, window: window, reference: reference)
+            refreshAgendaPin(pin.id, window: window, reference: reference)
         }
     }
 
-    private func refreshAgendaPin(_ pin: DesktopPin, window: DesktopPinWindow, reference: CalendarItemReference) {
+    private func refreshAgendaPin(_ id: UUID, window: DesktopPinWindow, reference: CalendarItemReference) {
         window.previewTask?.cancel()
         window.previewTask = Task { [calendar = model.calendar, weak self, weak window] in
             let item = await calendar.item(for: reference)
             guard !Task.isCancelled, let window else { return }
-            if let item { self?.updateAgendaPin(pin, with: item) }
+            if let item { self?.updateAgendaPin(id, with: item) }
             else { window.preview = .unavailable }
         }
     }

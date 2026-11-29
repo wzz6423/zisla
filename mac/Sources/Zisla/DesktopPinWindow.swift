@@ -24,11 +24,13 @@ enum DesktopPinPreview {
 @MainActor
 final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
     static let size = CGSize(width: 296, height: 188)
+    private static let desktopSpaces: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
 
     @Published var preview: DesktopPinPreview = .loading
     @Published var draft: String?
     @Published var errorMessage: String?
     @Published private(set) var focus: DesktopPinFocus = .application
+    @Published private(set) var isAlwaysOnTop = false
     @Published private(set) var interaction: DesktopPinPanel.Interaction = .idle
     private(set) var originalText: String?
     var previewTask: Task<Void, Never>?
@@ -39,6 +41,7 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
     var isVisible: Bool { panel.isVisible }
     var frame: CGRect { panel.frame }
     var isEmphasized: Bool { focus.emphasizes(id) }
+    private var restingLevel: NSWindow.Level { isAlwaysOnTop ? IslandPanel.onTopLevel : DesktopPinPanel.desktopLevel }
 
     init(
         id: UUID,
@@ -49,6 +52,7 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
         focus: @escaping () -> Void,
         edit: @escaping () -> Void,
         save: @escaping () -> Void,
+        toggleAlwaysOnTop: @escaping () -> Void,
         unpin: @escaping () -> Void
     ) {
         self.id = id
@@ -60,7 +64,7 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
         panel.backgroundColor = .clear
         panel.hidesOnDeactivate = false
         panel.level = DesktopPinPanel.desktopLevel
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        panel.collectionBehavior = Self.desktopSpaces
         panel.delegate = self
         panel.setFrameUsingName(frameName)
         panel.setContentSize(Self.size)
@@ -75,7 +79,7 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
         }
 
         let view = DesktopPinCard(window: self, sourceTitle: sourceTitle, sourceSymbol: sourceSymbol,
-                                  edit: edit, save: save, unpin: unpin)
+                                  edit: edit, save: save, toggleAlwaysOnTop: toggleAlwaysOnTop, unpin: unpin)
         let hosting = NSHostingView(rootView: AppLanguageEnvironment(languageStore: languageStore, content: view))
         hosting.sizingOptions = []
         panel.contentView = hosting
@@ -87,6 +91,16 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
 
     func setFocus(_ focus: DesktopPinFocus) {
         if self.focus != focus { self.focus = focus }
+    }
+
+    func setAlwaysOnTop(_ enabled: Bool) {
+        guard isAlwaysOnTop != enabled else { return }
+        isAlwaysOnTop = enabled
+        panel.collectionBehavior = enabled
+            ? Self.desktopSpaces.union([.fullScreenAuxiliary, .canJoinAllApplications])
+            : Self.desktopSpaces
+        if !panel.isEditing || !panel.isKeyWindow { panel.level = restingLevel }
+        if panel.isVisible { panel.orderFrontRegardless() }
     }
 
     func hide() {
@@ -155,7 +169,7 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
         errorMessage = nil
         panel.isEditing = false
         if panel.isKeyWindow { panel.orderOut(nil) }
-        panel.level = DesktopPinPanel.desktopLevel
+        panel.level = restingLevel
         panel.orderFrontRegardless()
     }
 
@@ -164,7 +178,7 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        panel.level = DesktopPinPanel.desktopLevel
+        panel.level = restingLevel
     }
 }
 
@@ -191,6 +205,7 @@ struct DesktopPinCard: View {
     let sourceSymbol: String
     let edit: () -> Void
     let save: () -> Void
+    let toggleAlwaysOnTop: () -> Void
     let unpin: () -> Void
 
     var body: some View {
@@ -206,15 +221,17 @@ struct DesktopPinCard: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     .background { DesktopPinHitRegion(.header) }
 
-                if window.draft == nil {
-                    HStack(spacing: 4) {
-                        if window.preview.canEdit {
-                            action("编辑", symbol: "pencil", perform: edit)
-                        }
+                HStack(spacing: 4) {
+                    if window.draft == nil, window.preview.canEdit {
+                        action("编辑", symbol: "pencil", perform: edit)
+                    }
+                    action(window.isAlwaysOnTop ? "取消置顶" : "始终置顶", symbol: window.isAlwaysOnTop ? "pin.fill" : "pin",
+                           isActive: window.isAlwaysOnTop, perform: toggleAlwaysOnTop)
+                    if window.draft == nil {
                         action("关闭", symbol: "xmark", perform: unpin)
                     }
-                    .background { DesktopPinHitRegion(.actions) }
                 }
+                .background { DesktopPinHitRegion(.actions) }
             }
             .frame(height: 24)
 
@@ -222,7 +239,6 @@ struct DesktopPinCard: View {
                 TextEditor(text: Binding(get: { window.draft ?? draft }, set: { window.draft = $0 }))
                     .font(.body)
                     .scrollContentBackground(.hidden)
-                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
                     .accessibilityLabel(AppLocalization.string("编辑", locale: locale))
                     .focused($isEditingFocused)
                     .onAppear { isEditingFocused = true }
@@ -275,9 +291,9 @@ struct DesktopPinCard: View {
         .animation(reduceMotion ? nil : ZislaMotion.hover, value: window.focus)
     }
 
-    private func action(_ title: String, symbol: String, perform: @escaping () -> Void) -> some View {
+    private func action(_ title: String, symbol: String, isActive: Bool = false, perform: @escaping () -> Void) -> some View {
         let title = AppLocalization.string(title, locale: locale)
-        return IconButton(symbol: symbol, help: title, size: .compact, action: perform)
+        return IconButton(symbol: symbol, help: title, isActive: isActive, size: .compact, action: perform)
             .accessibilityLabel(title)
     }
 

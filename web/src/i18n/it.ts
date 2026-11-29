@@ -449,12 +449,12 @@ export const it = createCatalog({
       },
       "desktop-pins": {
         "title": "Elementi fissati sulla Scrivania",
-        "summary": "Tieni sulla Scrivania gli elementi del ripiano, degli appunti, delle note rapide e del calendario, sotto le finestre delle app.",
+        "summary": "Tieni sulla Scrivania gli elementi del ripiano, degli appunti, delle note rapide e del calendario.",
         "entry": "Impostazioni → Funzioni → Finestra → Elementi fissati sulla Scrivania",
         "steps": [
           "Fai clic con il tasto destro su un elemento in «Ripiano», «Cronologia degli appunti», «Note Rapide» o «Eventi Calendario» e scegli «Fissa sulla Scrivania».",
           "Trascina la scheda dal contenuto o dall’intestazione. Fai clic su una scheda per metterla in evidenza. Fai clic su un punto vuoto della scrivania per mettere in evidenza tutte le schede. Se la trasparenza è attiva, tornando alla finestra di un’app le schede usano Liquid Glass su macOS 26 o versioni successive e vetro satinato sulle versioni precedenti. Le anteprime compatte mostrano l’inizio e la fine del testo. Fai clic sulla scheda e scorri al suo interno per leggere tutto il testo. Scegli «Modifica» per modificare il contenuto completo.",
-          "Scegli «Chiudi» per rimuovere una scheda. Disattiva «Elementi fissati sulla Scrivania» per nasconderle tutte e riattiva l’opzione per ripristinarle."
+          "Scegli «Sempre in primo piano» per tenere la scheda davanti alle finestre delle app. Scegli «Non tenere più in alto» per riportarla sulla Scrivania. Scegli «Chiudi» per rimuovere una scheda. Disattiva «Elementi fissati sulla Scrivania» per nasconderle tutte e riattiva l’opzione per ripristinarle."
         ],
         "shortcuts": "Durante la modifica del testo in una scheda, premi Comando+Invio per salvare o Esc per annullare.",
         "permissions": "Usa le autorizzazioni già concesse a Note, Calendario e Promemoria.",

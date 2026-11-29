@@ -339,12 +339,12 @@ export const tr = createCatalog({
       },
       "desktop-pins": {
         "title": "Masaüstü sabitlemeleri",
-        "summary": "Raf, pano geçmişi, hızlı notlar ve takvim öğelerini masaüstünde, uygulama pencerelerinin altında tutun.",
+        "summary": "Raf, pano geçmişi, hızlı notlar ve takvim öğelerini masaüstünde tutun.",
         "entry": "Ayarlar → Özellikler → Pencere → Masaüstü sabitlemeleri",
         "steps": [
           "“Raf”, “Pano geçmişi”, “Hızlı Notlar” veya “Takvim Etkinlikleri” bölümündeki bir öğeye sağ tıklayıp “Masaüstüne sabitle” seçeneğini belirleyin.",
           "Kartı içeriğinden veya başlığından sürükleyin. Bir kartı vurgulamak için karta tıklayın. Tüm kartları vurgulamak için masaüstünde boş bir yere tıklayın. Saydamlık açıkken bir uygulama penceresine döndüğünüzde kartlar macOS 26 ve sonraki sürümlerde Liquid Glass, önceki sürümlerde buzlu cam görünümünü kullanır. Kısa önizlemede metnin başı ve sonu görünür. Uzun metnin tamamını okumak için kartı tıklayıp kartın içinde kaydırın. İçeriğin tamamını değiştirmek için “Düzenle” seçeneğini belirleyin.",
-          "Kartı kaldırmak için “Kapat” seçeneğini belirleyin. Tüm kartları gizlemek için “Masaüstü sabitlemeleri” ayarını kapatın. Kartları geri getirmek için ayarı yeniden açın."
+          "Kartı uygulama pencerelerinin önünde tutmak için “Her zaman üstte” seçeneğini belirleyin. Masaüstüne döndürmek için “Üstte tutmayı kaldır” seçeneğini belirleyin. Kartı kaldırmak için “Kapat” seçeneğini belirleyin. Tüm kartları gizlemek için “Masaüstü sabitlemeleri” ayarını kapatın. Kartları geri getirmek için ayarı yeniden açın."
         ],
         "shortcuts": "Karttaki metni düzenlerken kaydetmek için Command+Return, iptal etmek için Esc tuşlarına basın.",
         "permissions": "Notlar, Takvim ve Anımsatıcılar için mevcut izinleri kullanır.",

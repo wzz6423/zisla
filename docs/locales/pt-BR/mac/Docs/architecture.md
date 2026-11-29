@@ -21,7 +21,7 @@ A ilha principal mantém um `.borderless + .nonactivatingPanel`:
 
 Os painéis esquerdo e direito de notificação são criados sob demanda e ocultados assim que suas filas ficam vazias.
 
-Os cartões usam painéis sem ativação acima dos ícones da mesa e abaixo das janelas normais. Zisla guarda os itens em desktop-pins na sua pasta de dados. Prateleira, notas e calendário mantêm referências aos itens originais. A área de transferência mantém uma cópia local.
+Os cartões usam painéis sem ativação. Por padrão, ficam acima dos ícones da mesa e abaixo das janelas normais. Zisla guarda os itens em desktop-pins na sua pasta de dados. Prateleira, notas e calendário mantêm referências aos itens originais. A área de transferência mantém uma cópia local.
 
 ## Estado e concorrência
 
