@@ -84,7 +84,7 @@ export const it = createCatalog({
       shelf: {
         name: 'Scaffale',
         caption:
-          "Tieni i file sullo scaffale per cercare, selezionare e condividere. Crea ZIP o PDF, ridimensiona o converti immagini e invia media alle note o allo studio.",
+          "Tieni i file sullo scaffale per cercare, selezionare e condividere. Crea ZIP o PDF, ridimensiona o converti immagini e invia media alle note o allo studio. Fai clic con il tasto destro su un elemento dello scaffale per fissarlo alla scrivania.",
         points: ['Ricerca e azioni in gruppo', 'Immagini in PDF e Note rapide', 'Modifica video nello studio'],
       },
       clipboard: {
@@ -137,7 +137,7 @@ export const it = createCatalog({
       toolbox: {
         name: 'Utility',
         caption:
-          'Timer di concentrazione, schermo sempre attivo, pulizia dello schermo e della tastiera con blocco anche di F1-F12, teleprompter, specchio e Cestino su una pagina. Metti in pausa, riprendi o reimposta il Pomodoro e segui i progressi nelle viste compatte orizzontale e verticale. Avvia la pulizia dei file inutili dalle utilità con le impostazioni di pulizia del sistema e segui avanzamento e risultati nell’isola. Il nome del timer vale solo per la sessione corrente e torna a quello predefinito quando termina o viene annullata. Quando l’isola è compressa, il sole indica che lo schermo resta acceso e il portatile indica che la sospensione per inattività è bloccata.',
+          'Timer di concentrazione, schermo sempre attivo, pulizia dello schermo e della tastiera con blocco anche di F1-F12, teleprompter, specchio e Cestino su una pagina. Metti in pausa, riprendi o reimposta il Pomodoro e segui i progressi nelle viste compatte orizzontale e verticale. Avvia la pulizia dei file inutili dalle utilità con le impostazioni di pulizia del sistema e segui avanzamento e risultati nell’isola. Il nome del timer vale solo per la sessione corrente e torna a quello predefinito quando termina o viene annullata. Quando l’isola è compressa, il sole indica che lo schermo resta acceso e il portatile indica che la sospensione per inattività è bloccata. Avvia più conti alla rovescia con nome insieme a Pomodoro. Puoi mettere in pausa, riprendere o annullare ciascuno. La tacca mostra quello in scadenza per primo e l’isola fluttuante fino a due righe.',
         points: ['Timer di concentrazione', 'Blocca F1-F12 durante la pulizia', 'Teleprompter e specchio'],
       },
       system: {
@@ -161,7 +161,7 @@ export const it = createCatalog({
     features: {
       floatingIsland: {
         title: 'Un’isola fluttuante che si adatta',
-        description: 'Usa la posizione della fotocamera o scegli un punto sul bordo dello schermo. La posizione personalizzata viene ricordata tra le modalità. I layout compatti orizzontali e verticali adattano la lunghezza a icone, attività IA, download e contenuti multimediali, con un’opzione per mostrare più informazioni. Riordina i moduli trascinandoli in Impostazioni → Layout di Dynamic Island o ripristina l’ordine predefinito. Nella stessa pagina puoi impostare la priorità delle informazioni di stato compatte. Con più schermi collegati, Impostazioni → Generali → Modalità degli schermi permette di scegliere per ciascuno la modalità Dynamic Island (posizione della fotocamera o personalizzata), la modalità notch o di nasconderla. Con un solo schermo questa impostazione è nascosta e si usa l’aspetto globale; ricollegando gli schermi si ripristinano le configurazioni salvate. Tutti gli schermi visibili mantengono l’isola chiusa contemporaneamente. L’espansione, le azioni rapide, la registrazione e i messaggi temporanei sostituiscono solo l’isola del proprio schermo; la selezione degli schermi per le notifiche filtra il contenuto senza nascondere l’isola inattiva.',
+        description: 'Usa la posizione della fotocamera o scegli un punto sul bordo dello schermo. La posizione personalizzata viene ricordata tra le modalità. I layout compatti orizzontali e verticali adattano la lunghezza a icone, attività IA, download e contenuti multimediali, con un’opzione per mostrare più informazioni. Riordina i moduli trascinandoli in Impostazioni → Layout di Dynamic Island o ripristina l’ordine predefinito. Nella stessa pagina puoi impostare la priorità delle informazioni di stato compatte. Con più schermi collegati, Impostazioni → Generali → Modalità degli schermi permette di scegliere per ciascuno la modalità Dynamic Island (posizione della fotocamera o personalizzata), la modalità notch o di nasconderla. Con un solo schermo questa impostazione è nascosta e si usa l’aspetto globale; ricollegando gli schermi si ripristinano le configurazioni salvate. Tutti gli schermi visibili mantengono l’isola chiusa contemporaneamente. L’espansione, le azioni rapide, la registrazione e i messaggi temporanei sostituiscono solo l’isola del proprio schermo; la selezione degli schermi per le notifiche filtra il contenuto senza nascondere l’isola inattiva. Con l’isola aperta, premi Comando+Freccia sinistra o Comando+Freccia destra per passare in sequenza tra i moduli visibili.',
         detail: 'Posizione personalizzata · Icone persistenti · Informazioni adattive',
       },
       dailyBriefing: {
@@ -238,7 +238,7 @@ export const it = createCatalog({
       copyAssistant: {
         title: 'Azioni rapide e passi successivi',
         description:
-          'Quando è attivo, mostra l’anteprima di testo, link, file o immagini copiati in una barra separata e propone apertura, Finder, ricerca, traduzione, calcolo o salvataggio solo dopo la tua conferma. Apri la cartella del file con le azioni rapide dopo un download del browser o un trasferimento AirDrop. Supporta le cartelle predefinite e scelte in Chrome, con un interruttore indipendente dall’avanzamento dei download. Gli IP hanno azioni separate per la ricerca e l’apertura dei link. Le conversioni riconoscono le unità monetarie minori e il catalogo include Emoji 18.0. Testo e immagini salvati usano la cartella indipendente delle azioni rapide in Impostazioni → Posizione di salvataggio. Se un’app non si apre, le Azioni rapide verificano integrità, firma e criteri di sicurezza di macOS. Superati i controlli, possono rimuovere gli attributi di quarantena e aprirla. Riordina le azioni di ogni tipo riconosciuto in Impostazioni → Azioni rapide. Gli importi supportano simboli regionali e codici valuta con prefisso. Il riconoscimento dei comandi supporta gli here-document.',
+          'Quando è attivo, mostra l’anteprima di testo, link, file o immagini copiati in una barra separata e propone apertura, Finder, ricerca, traduzione, calcolo o salvataggio solo dopo la tua conferma. Apri la cartella del file con le azioni rapide dopo un download del browser o un trasferimento AirDrop. Supporta le cartelle predefinite e scelte in Chrome, con un interruttore indipendente dall’avanzamento dei download. Gli IP hanno azioni separate per la ricerca e l’apertura dei link. Le conversioni riconoscono le unità monetarie minori e il catalogo include Emoji 18.0. Testo e immagini salvati usano la cartella indipendente delle azioni rapide in Impostazioni → Posizione di salvataggio. Se un’app non si apre, le Azioni rapide verificano integrità, firma e criteri di sicurezza di macOS. Superati i controlli, possono rimuovere gli attributi di quarantena e aprirla. Riordina le azioni di ogni tipo riconosciuto in Impostazioni → Azioni rapide. Gli importi supportano simboli regionali e codici valuta con prefisso. Il riconoscimento dei comandi supporta gli here-document. Scegli Ricerca Yuanbao o un altro motore in Impostazioni → Azioni rapide → Motore di ricerca.',
         detail: 'Attivazione opzionale · Riconoscimento locale · Command+N predefinito',
       },
       aiManagement: {
@@ -536,6 +536,18 @@ export const it = createCatalog({
   },
   changelog: {
     releaseNotes: {
+      'v0.1.26': [
+        'Fissa sulla scrivania gli elementi dello scaffale, della cronologia degli appunti, delle note rapide o del calendario. Sposta le schede, ridimensionale, modifica il testo supportato o tieni una scheda sopra le finestre.',
+        'Cerca le immagini degli appunti usando il testo riconosciuto sul Mac. Comprimi gli elementi selezionati sullo scaffale in un file ZIP, ridimensiona o converti le immagini, oppure invia i contenuti multimediali allo studio di registrazione.',
+        'Scegli modalità e posizione dell’isola per ogni schermo oppure nascondila su uno schermo. Usa Comando+Freccia sinistra o Comando+Freccia destra per scorrere i moduli visibili. Se Riduci movimento è disattivato, il cambio usa una dissolvenza. Nelle note rapide, Comando+Freccia su passa dalla prima nota all’ultima, mentre Comando+Freccia giù passa dall’ultima alla prima.',
+        'Usa più conti alla rovescia con nome insieme a Pomodoro. Sospendi, riprendi o annulla ognuno separatamente. Nell’isola ridotta il sole indica lo schermo sempre acceso e il portatile indica il blocco dello stop per inattività.',
+        'Guarda l’anteprima dei compagni e scegline uno fisso o un gruppo da cui estrarre a caso a mezzanotte locale o a intervalli personalizzati.',
+        'Controlla separatamente le quote Gemini e Claude/GPT di Antigravity. I limiti della chat di Gemini App sono distinti da quelli di Gemini CLI. La cronologia dei token recupera l’uso da Antigravity, dai log locali di Gemini CLI e dalle sessioni Codex archiviate.',
+        'Le azioni rapide aggiungono Ricerca Yuanbao. Le nuove configurazioni usano Ricerca Yuanbao se la regione di macOS è la Cina continentale e Google altrove. Gli aggiornamenti mantengono il motore di ricerca salvato.',
+        'Il meteo completa i dati mancanti da altre fonti e mostra l’ora accanto al pulsante di aggiornamento. Mail resta utilizzabile durante gli aggiornamenti in background. L’isola resta reattiva quando metti in pausa QQ Music.',
+        'Le schede dei download ignorano gli eventi scaduti e i file temporanei di sistema. L’isola si apre nello spazio attivo a schermo intero. La pulizia del disco trova altri backup di attività degli agenti e duplicati nascosti. Le statistiche di digitazione eseguono meno operazioni per ogni pressione.',
+        'Il sito aggiunge guide passo passo in tutte e 17 le lingue e un video di presentazione aggiornato di due minuti.',
+      ],
       'v0.1.25': [
         'Avvia la pulizia dei file inutili dalle utilità con le impostazioni esistenti. Avanzamento e risultati appaiono nell’isola; i messaggi dei risultati IA restano leggibili prima del ritorno delle informazioni sulla pulizia.',
         'Il contenuto delle schermate fissate si ridimensiona insieme alla cornice usando la barra degli strumenti, il trackpad o gli angoli, anche per le immagini HDR.',

@@ -84,7 +84,7 @@ export const ptBR = createCatalog({
       shelf: {
         name: 'Prateleira',
         caption:
-          "Guarde arquivos na prateleira para pesquisar, selecionar e compartilhar. Crie ZIP ou PDF, redimensione ou converta imagens e envie mídia para notas ou estúdio.",
+          "Guarde arquivos na prateleira para pesquisar, selecionar e compartilhar. Crie ZIP ou PDF, redimensione ou converta imagens e envie mídia para notas ou estúdio. Clique com o botão direito em um item da prateleira para fixá-lo na mesa.",
         points: ['Busca e ações em lote', 'Imagens para PDF e Notas rápidas', 'Editar vídeos no estúdio'],
       },
       clipboard: {
@@ -137,7 +137,7 @@ export const ptBR = createCatalog({
       toolbox: {
         name: 'Utilitários',
         caption:
-          'Temporizador de foco, manter a tela ligada, limpeza de tela e de teclado que também bloqueia F1-F12, teleprompter, espelho e Lixo na mesma página. Pause, continue ou reinicie o Pomodoro e acompanhe o progresso nas visualizações compactas horizontal e vertical. Inicie a limpeza de arquivos desnecessários nos utilitários com suas configurações de limpeza do sistema e acompanhe o progresso e os resultados na ilha. O nome do temporizador vale apenas para a sessão atual e volta ao padrão quando ela termina ou é cancelada. Na ilha recolhida, o sol indica que a tela continua ligada e o notebook indica que o repouso por inatividade está bloqueado.',
+          'Temporizador de foco, manter a tela ligada, limpeza de tela e de teclado que também bloqueia F1-F12, teleprompter, espelho e Lixo na mesma página. Pause, continue ou reinicie o Pomodoro e acompanhe o progresso nas visualizações compactas horizontal e vertical. Inicie a limpeza de arquivos desnecessários nos utilitários com suas configurações de limpeza do sistema e acompanhe o progresso e os resultados na ilha. O nome do temporizador vale apenas para a sessão atual e volta ao padrão quando ela termina ou é cancelada. Na ilha recolhida, o sol indica que a tela continua ligada e o notebook indica que o repouso por inatividade está bloqueado. Use várias contagens regressivas com nome junto com o Pomodoro. Pause, retome ou cancele cada uma. O recorte da tela mostra a próxima a terminar, e a ilha flutuante mostra até duas linhas.',
         points: ['Temporizador de foco', 'Bloqueia F1-F12 durante a limpeza', 'Teleprompter e espelho'],
       },
       system: {
@@ -161,7 +161,7 @@ export const ptBR = createCatalog({
     features: {
       floatingIsland: {
         title: 'Uma ilha flutuante que se adapta',
-        description: 'Use a posição da câmera ou escolha uma posição na borda da tela. A posição personalizada é lembrada ao trocar de modo. Layouts compactos horizontais e verticais ajustam o comprimento a ícones, tarefas de IA, downloads e mídia, com uma opção para exibir mais informações. Reordene os módulos arrastando em Ajustes → Layout da Dynamic Island ou restaure a ordem padrão. Na mesma página, você pode definir a prioridade das informações de status compactas. Com várias telas conectadas, Ajustes → Geral → Modos de tela permite escolher para cada tela o modo Dynamic Island (posição da câmera ou personalizada), o modo notch ou ocultar. Com uma tela, esse ajuste fica oculto e vale a aparência global; ao reconectar, as configurações salvas de cada tela são restauradas. Todas as telas visíveis mantêm a ilha recolhida ao mesmo tempo. Expandir a ilha, usar ações rápidas, gravar e exibir mensagens temporárias substitui apenas a ilha da própria tela; selecionar telas para notificações filtra o conteúdo sem ocultar a ilha inativa.',
+        description: 'Use a posição da câmera ou escolha uma posição na borda da tela. A posição personalizada é lembrada ao trocar de modo. Layouts compactos horizontais e verticais ajustam o comprimento a ícones, tarefas de IA, downloads e mídia, com uma opção para exibir mais informações. Reordene os módulos arrastando em Ajustes → Layout da Dynamic Island ou restaure a ordem padrão. Na mesma página, você pode definir a prioridade das informações de status compactas. Com várias telas conectadas, Ajustes → Geral → Modos de tela permite escolher para cada tela o modo Dynamic Island (posição da câmera ou personalizada), o modo notch ou ocultar. Com uma tela, esse ajuste fica oculto e vale a aparência global; ao reconectar, as configurações salvas de cada tela são restauradas. Todas as telas visíveis mantêm a ilha recolhida ao mesmo tempo. Expandir a ilha, usar ações rápidas, gravar e exibir mensagens temporárias substitui apenas a ilha da própria tela; selecionar telas para notificações filtra o conteúdo sem ocultar a ilha inativa. Com a ilha expandida, pressione Command+Seta para a esquerda ou Command+Seta para a direita para percorrer os módulos visíveis em ciclo.',
         detail: 'Posição personalizada · Ícones persistentes · Informações adaptáveis',
       },
       dailyBriefing: {
@@ -238,7 +238,7 @@ export const ptBR = createCatalog({
       copyAssistant: {
         title: 'Ações rápidas e próximos passos',
         description:
-          'Quando ativado, mostra uma prévia de textos, links, arquivos ou imagens copiados em uma barra separada e sugere abrir, mostrar no Finder, buscar, traduzir, calcular ou salvar, somente após sua confirmação. Abra a pasta do arquivo pelas ações rápidas após um download do navegador ou uma transferência AirDrop. Aceita pastas padrão e escolhidas no Chrome, com ativação independente do progresso dos downloads. IPs têm ações separadas para consulta e abertura do link. A conversão reconhece subunidades monetárias e o catálogo inclui Emoji 18.0. Textos e imagens salvos usam a pasta independente de Ações rápidas em Ajustes → Local de salvamento. Se um app não abrir, as Ações rápidas verificam sua integridade, assinatura e a política de segurança do macOS. Após passar nas verificações, podem remover os atributos de quarentena e abrir o app. Reordene as ações de cada tipo reconhecido em Ajustes → Ações rápidas. Valores aceitam símbolos regionais e códigos de moeda com prefixo. A detecção de comandos aceita here-documents.',
+          'Quando ativado, mostra uma prévia de textos, links, arquivos ou imagens copiados em uma barra separada e sugere abrir, mostrar no Finder, buscar, traduzir, calcular ou salvar, somente após sua confirmação. Abra a pasta do arquivo pelas ações rápidas após um download do navegador ou uma transferência AirDrop. Aceita pastas padrão e escolhidas no Chrome, com ativação independente do progresso dos downloads. IPs têm ações separadas para consulta e abertura do link. A conversão reconhece subunidades monetárias e o catálogo inclui Emoji 18.0. Textos e imagens salvos usam a pasta independente de Ações rápidas em Ajustes → Local de salvamento. Se um app não abrir, as Ações rápidas verificam sua integridade, assinatura e a política de segurança do macOS. Após passar nas verificações, podem remover os atributos de quarentena e abrir o app. Reordene as ações de cada tipo reconhecido em Ajustes → Ações rápidas. Valores aceitam símbolos regionais e códigos de moeda com prefixo. A detecção de comandos aceita here-documents. Escolha Busca Yuanbao ou outro buscador em Ajustes → Ações rápidas → Buscador.',
         detail: 'Ativação opcional · Reconhecimento local · Command+N por padrão',
       },
       aiManagement: {
@@ -536,6 +536,18 @@ export const ptBR = createCatalog({
   },
   changelog: {
     releaseNotes: {
+      'v0.1.26': [
+        'Fixe na mesa itens da prateleira, do histórico da área de transferência, das notas rápidas ou do calendário. Mova os cartões, ajuste seu tamanho, edite textos compatíveis ou deixe um cartão acima das janelas dos apps.',
+        'Encontre imagens da área de transferência pelo texto reconhecido no Mac. Crie um ZIP com os itens selecionados da prateleira, redimensione ou converta imagens ou envie mídias ao estúdio de gravação.',
+        'Escolha o modo e a posição da ilha em cada monitor ou oculte-a em uma tela. Command+Seta para a esquerda e Command+Seta para a direita percorrem os módulos visíveis. A transição gradual aparece quando Reduzir Movimento está desativado. Nas notas rápidas, Command+Seta para cima leva da primeira nota à última, e Command+Seta para baixo leva da última de volta à primeira.',
+        'Use várias contagens regressivas com nome junto com o Pomodoro. Pause, retome ou cancele cada uma separadamente. Na ilha recolhida, o sol indica tela sempre ativa, e o notebook indica bloqueio do repouso por inatividade.',
+        'Veja uma prévia dos bichinhos e mantenha um fixo ou escolha um grupo para alternar aleatoriamente à meia-noite no horário local ou em um intervalo personalizado.',
+        'Acompanhe separadamente as cotas Gemini e Claude/GPT do Antigravity. As cotas de chat do Gemini App são independentes do Gemini CLI. O histórico de tokens recupera o uso do Antigravity, dos logs locais do Gemini CLI e das sessões arquivadas do Codex.',
+        'As ações rápidas passam a oferecer Busca Yuanbao. Em uma configuração nova, Busca Yuanbao é o padrão quando a região do macOS é a China continental. Nas demais regiões, o padrão é Google. As atualizações mantêm o buscador escolhido.',
+        'A previsão preenche dados ausentes com outras fontes e mostra a hora ao lado do botão de atualizar. O Mail continua disponível durante atualizações em segundo plano, e a ilha responde ao pausar o QQ Music.',
+        'Os cartões de download ignoram eventos antigos e arquivos temporários do sistema. A ilha abre no espaço ativo em tela cheia. A limpeza de disco encontra mais backups de tarefas de agentes e duplicatas ocultas. As estatísticas de digitação fazem menos cálculos a cada tecla.',
+        'O site oferece ajuda passo a passo nos 17 idiomas e um vídeo de apresentação atualizado de dois minutos.',
+      ],
       'v0.1.25': [
         'Inicie a limpeza de arquivos desnecessários nos utilitários com suas configurações atuais. O progresso e os resultados aparecem na ilha; as mensagens de resultado da IA continuam legíveis antes de voltar à limpeza.',
         'O conteúdo das capturas fixadas acompanha o tamanho da moldura ao usar a barra de ferramentas, o trackpad ou os cantos, inclusive em imagens HDR.',

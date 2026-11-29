@@ -84,7 +84,7 @@ export const es = createCatalog({
       shelf: {
         name: 'Bandeja',
         caption:
-          "Guarda archivos en la bandeja para buscar, seleccionar y compartir. Crea ZIP o PDF, cambia tamaño o formato de imágenes y envía medios a notas o al estudio.",
+          "Guarda archivos en la bandeja para buscar, seleccionar y compartir. Crea ZIP o PDF, cambia tamaño o formato de imágenes y envía medios a notas o al estudio. Haz clic con el botón derecho en un elemento de la bandeja para fijarlo en el escritorio.",
         points: ['Búsqueda y acciones por lotes', 'Imágenes a PDF y Notas rápidas', 'Edición de vídeo en el estudio'],
       },
       clipboard: {
@@ -137,7 +137,7 @@ export const es = createCatalog({
       toolbox: {
         name: 'Utilidades',
         caption:
-          'Temporizador de concentración, mantener la pantalla activa, limpieza de pantalla y teclado que bloquea también F1-F12, teleprónter, espejo y Papelera en una página. Pausa, reanuda o reinicia el Pomodoro y sigue su progreso en las vistas compactas horizontal y vertical. Inicia la limpieza de archivos innecesarios desde las utilidades con tus ajustes de limpieza del sistema y sigue el progreso y los resultados en la isla. El nombre del temporizador solo se aplica a la sesión actual y vuelve al predeterminado cuando termina o se cancela. En la isla contraída, el sol indica que la pantalla se mantiene encendida y el portátil que se impide el reposo por inactividad.',
+          'Temporizador de concentración, mantener la pantalla activa, limpieza de pantalla y teclado que bloquea también F1-F12, teleprónter, espejo y Papelera en una página. Pausa, reanuda o reinicia el Pomodoro y sigue su progreso en las vistas compactas horizontal y vertical. Inicia la limpieza de archivos innecesarios desde las utilidades con tus ajustes de limpieza del sistema y sigue el progreso y los resultados en la isla. El nombre del temporizador solo se aplica a la sesión actual y vuelve al predeterminado cuando termina o se cancela. En la isla contraída, el sol indica que la pantalla se mantiene encendida y el portátil que se impide el reposo por inactividad. Usa varias cuentas atrás con nombre junto al temporizador Pomodoro. Puedes pausar, reanudar o cancelar cada una. La muesca muestra la que acaba primero y la isla flotante, hasta dos filas.',
         points: ['Temporizador de concentración', 'Bloquea F1-F12 durante la limpieza', 'Teleprompter y espejo'],
       },
       system: {
@@ -161,7 +161,7 @@ export const es = createCatalog({
     features: {
       floatingIsland: {
         title: 'Una isla flotante que se adapta',
-        description: 'Usa la posición de la cámara o elige una posición en el borde de la pantalla. La posición propia se conserva al cambiar de modo. Los diseños compactos horizontales y verticales ajustan su longitud a iconos, tareas de IA, descargas y medios, con una opción para mostrar más información. Reordena los módulos arrastrándolos en Ajustes → Diseño de Dynamic Island o restaura el orden predeterminado. En la misma página puedes cambiar la prioridad de la información de estado compacta. Con varias pantallas conectadas, Ajustes → General → Modos de pantalla permite elegir para cada una el modo Dynamic Island (posición de cámara o personalizada), el modo muesca u ocultarla. Con una sola pantalla, este ajuste se oculta y se usa la apariencia global; al volver a conectarlas se recupera la configuración guardada de cada pantalla. Todas las pantallas visibles mantienen su isla contraída al mismo tiempo. La expansión, las acciones rápidas, la grabación y los mensajes temporales sustituyen solo la isla de su propia pantalla; la selección de pantallas para notificaciones filtra el contenido sin ocultar la isla inactiva.',
+        description: 'Usa la posición de la cámara o elige una posición en el borde de la pantalla. La posición propia se conserva al cambiar de modo. Los diseños compactos horizontales y verticales ajustan su longitud a iconos, tareas de IA, descargas y medios, con una opción para mostrar más información. Reordena los módulos arrastrándolos en Ajustes → Diseño de Dynamic Island o restaura el orden predeterminado. En la misma página puedes cambiar la prioridad de la información de estado compacta. Con varias pantallas conectadas, Ajustes → General → Modos de pantalla permite elegir para cada una el modo Dynamic Island (posición de cámara o personalizada), el modo muesca u ocultarla. Con una sola pantalla, este ajuste se oculta y se usa la apariencia global; al volver a conectarlas se recupera la configuración guardada de cada pantalla. Todas las pantallas visibles mantienen su isla contraída al mismo tiempo. La expansión, las acciones rápidas, la grabación y los mensajes temporales sustituyen solo la isla de su propia pantalla; la selección de pantallas para notificaciones filtra el contenido sin ocultar la isla inactiva. Con la isla desplegada, pulsa Comando+Flecha izquierda o Comando+Flecha derecha para recorrer los módulos visibles en bucle.',
         detail: 'Posición propia · Iconos persistentes · Información adaptable',
       },
       dailyBriefing: {
@@ -238,7 +238,7 @@ export const es = createCatalog({
       copyAssistant: {
         title: 'Acciones rápidas y siguientes pasos',
         description:
-          'Al activarlo, previsualiza texto, enlaces, archivos o imágenes copiados en una barra independiente y propone abrir, mostrar en Finder, buscar, traducir, calcular o guardar, solo después de tu confirmación. Abre la carpeta del archivo mediante acciones rápidas tras una descarga del navegador o una transferencia AirDrop. Admite las carpetas de Chrome predeterminadas y elegidas, con un interruptor independiente del progreso de descarga. Las IP tienen acciones separadas para consultar y abrir el enlace. La conversión reconoce unidades monetarias menores y el catálogo incluye Emoji 18.0. El texto y las imágenes guardados usan la carpeta independiente de Acciones rápidas en Ajustes → Ubicación de guardado. Si una app no se abre, las acciones rápidas comprueban su integridad, firma y la política de seguridad de macOS. Tras superar las comprobaciones, pueden quitar los atributos de cuarentena y abrirla. Reordena las acciones de cada tipo reconocido en Ajustes → Acciones rápidas. Los importes admiten símbolos regionales y códigos de moneda con prefijo. La detección de comandos admite here-documents.',
+          'Al activarlo, previsualiza texto, enlaces, archivos o imágenes copiados en una barra independiente y propone abrir, mostrar en Finder, buscar, traducir, calcular o guardar, solo después de tu confirmación. Abre la carpeta del archivo mediante acciones rápidas tras una descarga del navegador o una transferencia AirDrop. Admite las carpetas de Chrome predeterminadas y elegidas, con un interruptor independiente del progreso de descarga. Las IP tienen acciones separadas para consultar y abrir el enlace. La conversión reconoce unidades monetarias menores y el catálogo incluye Emoji 18.0. El texto y las imágenes guardados usan la carpeta independiente de Acciones rápidas en Ajustes → Ubicación de guardado. Si una app no se abre, las acciones rápidas comprueban su integridad, firma y la política de seguridad de macOS. Tras superar las comprobaciones, pueden quitar los atributos de cuarentena y abrirla. Reordena las acciones de cada tipo reconocido en Ajustes → Acciones rápidas. Los importes admiten símbolos regionales y códigos de moneda con prefijo. La detección de comandos admite here-documents. Elige Búsqueda de Yuanbao u otro buscador en Ajustes → Acciones rápidas → Motor de búsqueda.',
         detail: 'Activación opcional · Reconocimiento local · Command+N por defecto',
       },
       aiManagement: {
@@ -536,6 +536,18 @@ export const es = createCatalog({
   },
   changelog: {
     releaseNotes: {
+      'v0.1.26': [
+        'Fija en el escritorio elementos de la bandeja, del historial del portapapeles, de las notas rápidas o del calendario. Mueve o redimensiona las tarjetas, edita el texto compatible o mantén una tarjeta por encima de las ventanas.',
+        'Encuentra imágenes del portapapeles por el texto que reconoce tu Mac. Comprime los elementos seleccionados de la bandeja en un ZIP, cambia el tamaño o formato de las imágenes o envía archivos multimedia al estudio de grabación.',
+        'Elige el modo y la posición de la isla para cada pantalla, u ocúltala en una pantalla. Comando+Flecha izquierda y Comando+Flecha derecha recorren los módulos visibles. Las transiciones usan un fundido si Reducir movimiento está desactivado. En las notas rápidas, Comando+Flecha arriba salta de la primera nota a la última, y Comando+Flecha abajo salta de la última a la primera.',
+        'Usa varias cuentas atrás con nombre junto a Pomodoro y pausa, reanuda o cancela cada una por separado. Con la isla plegada, el sol indica que la pantalla sigue encendida y el portátil indica que se evita el reposo por inactividad.',
+        'Previsualiza las mascotas, conserva una fija o elige un grupo para alternar al azar a medianoche, hora local, o con un intervalo personalizado.',
+        'Consulta por separado las cuotas de Gemini y Claude/GPT en Antigravity. Los límites del chat de Gemini App son independientes de Gemini CLI. El historial de tokens recupera el uso de Antigravity, los registros locales de Gemini CLI y las sesiones archivadas de Codex.',
+        'Las acciones rápidas incorporan Búsqueda de Yuanbao. Una configuración nueva usa Búsqueda de Yuanbao por defecto si la región de macOS es China continental y Google en el resto. Las actualizaciones conservan el buscador guardado.',
+        'El tiempo completa los datos que faltan con otras fuentes y muestra la hora junto al botón de actualización. Mail sigue disponible mientras se actualiza en segundo plano y la isla responde al poner QQ Music en pausa.',
+        'Las tarjetas de descarga ignoran los eventos caducados y los archivos temporales del sistema. La isla se abre en el espacio activo a pantalla completa. La limpieza del disco detecta más copias de tareas de agentes y duplicados ocultos. Las estadísticas de escritura hacen menos trabajo con cada pulsación.',
+        'La web añade ayuda paso a paso en los 17 idiomas y un vídeo de presentación actualizado de dos minutos.',
+      ],
       'v0.1.25': [
         'Inicia la limpieza de archivos innecesarios desde las utilidades con tus ajustes actuales. El progreso y los resultados aparecen en la isla; los mensajes de resultados de IA se mantienen legibles antes de volver a mostrar la limpieza.',
         'El contenido de las capturas fijadas cambia de tamaño junto con el marco al usar la barra de herramientas, el trackpad o las esquinas, también con imágenes HDR.',

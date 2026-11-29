@@ -83,7 +83,7 @@ export const en: SiteContent = {
       shelf: {
         name: 'Shelf',
         caption:
-          "Keep files and media on the shelf. Search, select and share items, create ZIP or PDF, resize or convert images, and send media to Quick Notes or the recording studio.",
+          "Keep files and media on the shelf. Search, select and share items, create ZIP or PDF, resize or convert images, and send media to Quick Notes or the recording studio. Right-click a shelf item to pin it to the desktop.",
         points: ['Search and batch actions', 'Images to PDF and Quick Notes', 'Edit videos in the studio'],
       },
       clipboard: {
@@ -136,7 +136,7 @@ export const en: SiteContent = {
       toolbox: {
         name: 'Utilities',
         caption:
-          'Focus countdown, keep the display awake, screen cleaning, keyboard cleaning that blocks keys including F1-F12, a teleprompter, a mirror and the Trash, all on one page. Pause, resume or reset the Pomodoro timer and follow its progress in compact horizontal and vertical layouts. Start junk cleanup from Utilities using your system cleanup settings, and follow progress and results in the island. Timer names apply only to the current session and return to the default when it ends or is canceled. In the collapsed island, a sun means the display stays on and a laptop means idle sleep is blocked.',
+          'Focus countdown, keep the display awake, screen cleaning, keyboard cleaning that blocks keys including F1-F12, a teleprompter, a mirror and the Trash, all on one page. Pause, resume or reset the Pomodoro timer and follow its progress in compact horizontal and vertical layouts. Start junk cleanup from Utilities using your system cleanup settings, and follow progress and results in the island. Timer names apply only to the current session and return to the default when it ends or is canceled. In the collapsed island, a sun means the display stays on and a laptop means idle sleep is blocked. Run several named countdowns alongside Pomodoro. Pause, resume or cancel each one, and see the countdown due soonest in the notch or up to two rows in a floating layout.',
         points: ['Focus countdown', 'Blocks F1-F12 while cleaning', 'Teleprompter and mirror'],
       },
       system: {
@@ -159,7 +159,7 @@ export const en: SiteContent = {
     features: {
       floatingIsland: {
         title: 'A floating island that follows your layout',
-        description: 'Use the camera position or choose a custom position along a screen edge. Your custom placement is remembered when switching modes. Compact horizontal and vertical layouts adapt their length to status icons, AI tasks, downloads and media, with an option to show more information. Reorder island modules or restore the default order in Settings → Dynamic Island Layout. Set the priority of compact status information on the same page. When multiple displays are connected, Settings → General → Display Modes lets you choose Dynamic Island Mode (camera or custom position), Notch Mode, or Hide on This Display for each screen. With one screen, this setting is hidden and the global appearance applies; reconnecting restores each display’s saved configuration. All enabled displays show their collapsed islands on startup. Expanding the island, opening Quick Actions, recording, or showing a temporary message affects only that display. Choosing where to show notifications leaves the other islands visible.',
+        description: 'Use the camera position or choose a custom position along a screen edge. Your custom placement is remembered when switching modes. Compact horizontal and vertical layouts adapt their length to status icons, AI tasks, downloads and media, with an option to show more information. Reorder island modules or restore the default order in Settings → Dynamic Island Layout. Set the priority of compact status information on the same page. When multiple displays are connected, Settings → General → Display Modes lets you choose Dynamic Island Mode (camera or custom position), Notch Mode, or Hide on This Display for each screen. With one screen, this setting is hidden and the global appearance applies; reconnecting restores each display’s saved configuration. All enabled displays show their collapsed islands on startup. Expanding the island, opening Quick Actions, recording, or showing a temporary message affects only that display. Choosing where to show notifications leaves the other islands visible. With the island expanded, press Command+Left or Command+Right to cycle through visible modules.',
         detail: 'Custom placement · Persistent status icons · Adaptive information',
       },
       dailyBriefing: {
@@ -236,7 +236,7 @@ export const en: SiteContent = {
       copyAssistant: {
         title: 'Quick Actions and smart next steps',
         description:
-          'Once enabled, copied text, links, files or images are previewed in a separate bar at the top of the screen. It recognises links, locally installed app names and emoji names, and can convert copied currency amounts at current exchange rates; every next step is carried out only after you confirm. Open the containing folder through Quick Actions after a browser download or AirDrop transfer. Supports default and chosen Chrome download folders, with a separate switch from download progress. IP addresses have separate lookup and open-link actions. Currency conversion recognises local minor units, and the emoji catalogue includes Emoji 18.0. Saved text and images use the separate Quick Actions folder in Settings → Save Location. When an app will not open, Quick Actions can check its integrity, signature and macOS security policy, then remove quarantine flags and open it after the checks pass. Reorder actions for each recognised type in Settings → Quick Actions. Currency amounts support regional symbols and prefixed currency codes. Command detection supports here-documents.',
+          'Once enabled, copied text, links, files or images are previewed in a separate bar at the top of the screen. It recognises links, locally installed app names and emoji names, and can convert copied currency amounts at current exchange rates; every next step is carried out only after you confirm. Open the containing folder through Quick Actions after a browser download or AirDrop transfer. Supports default and chosen Chrome download folders, with a separate switch from download progress. IP addresses have separate lookup and open-link actions. Currency conversion recognises local minor units, and the emoji catalogue includes Emoji 18.0. Saved text and images use the separate Quick Actions folder in Settings → Save Location. When an app will not open, Quick Actions can check its integrity, signature and macOS security policy, then remove quarantine flags and open it after the checks pass. Reorder actions for each recognised type in Settings → Quick Actions. Currency amounts support regional symbols and prefixed currency codes. Command detection supports here-documents. Choose Yuanbao Search or another search engine in Settings → Quick Actions → Search Engine.',
         detail: 'On-device recognition · Live currency conversion · Command+N by default',
       },
       aiManagement: {
@@ -538,6 +538,18 @@ export const en: SiteContent = {
   },
   changelog: {
     releaseNotes: {
+      'v0.1.26': [
+        'Pin Shelf items, Clipboard history, Quick Notes, and Calendar Events to the desktop. Move and resize cards, edit supported text, or keep a card above app windows.',
+        'Search clipboard images by text recognised on-device. Create a ZIP from selected Shelf items, resize or convert images, or send media to Recording Studio.',
+        'Choose an island mode and position for each display, or hide it on a display. Use Command+Left or Command+Right to cycle through visible modules, with a crossfade when Reduce Motion is off. In Quick Notes, Command+Up from the first note jumps to the last, and Command+Down from the last jumps to the first.',
+        'Run multiple named countdowns alongside Pomodoro. Pause, resume or cancel each timer. The collapsed island uses a sun for Keep Display Awake and a laptop for Prevent Idle Sleep.',
+        'Preview pets, then keep one or choose a pool for random rotation at local midnight or at a custom interval.',
+        'Track separate Gemini and Claude/GPT allowances for Antigravity, and Gemini App chat allowances separately from Gemini CLI. Token history recovers usage from Antigravity, native Gemini CLI logs, and archived Codex sessions.',
+        'Quick Actions adds Yuanbao Search. New setups default to Yuanbao Search when the macOS region is mainland China and Google elsewhere. Upgrades keep your saved search engine.',
+        'Weather fills gaps using other sources and shows the update time beside Refresh. Mail stays interactive during background refresh, and the island stays responsive while pausing QQ Music.',
+        'Browser download cards ignore stale events and temporary system files. The island expands in the active full-screen Space. Disk cleanup finds additional agent task backups and hidden duplicates. Typing statistics do less work per keystroke.',
+        'The website adds step-by-step Help in all 17 languages and an updated two-minute launch film.',
+      ],
       'v0.1.25': [
         'Start junk cleanup from Utilities using your existing cleanup settings. Progress and results appear in the island; AI result messages remain readable before cleanup feedback returns.',
         'Pinned screenshot content scales with its frame when using toolbar zoom, trackpad magnification or corner resizing, including HDR images.',

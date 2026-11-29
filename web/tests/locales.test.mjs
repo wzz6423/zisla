@@ -140,6 +140,7 @@ const updatedStrings = (content) => [
   ...strings(content.changelog.releaseNotes['v0.1.23'], 'changelog.releaseNotes.v0.1.23'),
   ...strings(content.changelog.releaseNotes['v0.1.24'], 'changelog.releaseNotes.v0.1.24'),
   ...strings(content.changelog.releaseNotes['v0.1.25'], 'changelog.releaseNotes.v0.1.25'),
+  ...strings(content.changelog.releaseNotes['v0.1.26'], 'changelog.releaseNotes.v0.1.26'),
   ...strings(content.film, 'film'),
   ...strings(content.help, 'help'),
   ['header.navItems.help', content.header.navItems.help],
@@ -477,6 +478,7 @@ for (const locale of siteLocales) {
     assert.equal(content.changelog.releaseNotes['v0.1.22'].length, 9);
     assert.equal(content.changelog.releaseNotes['v0.1.23'].length, 13);
     assert.equal(content.changelog.releaseNotes['v0.1.24'].length, 9);
+    assert.equal(content.changelog.releaseNotes['v0.1.26'].length, 10);
     const rendered = renderInMemory(locale);
     const help = renderHelpInMemory(locale);
     for (const [path, value] of updatedStrings(content)) {

@@ -84,7 +84,7 @@ export const nl = createCatalog({
       shelf: {
         name: 'Plank',
         caption:
-          "Bewaar bestanden op de plank om te zoeken, selecteren en delen. Maak ZIP of PDF, wijzig of converteer afbeeldingen en stuur media naar notities of studio.",
+          "Bewaar bestanden op de plank om te zoeken, selecteren en delen. Maak ZIP of PDF, wijzig of converteer afbeeldingen en stuur media naar notities of studio. Klik met de rechtermuisknop op een item op de plank om het op het bureaublad vast te zetten.",
         points: ['Zoeken en batchacties', 'Afbeeldingen naar PDF en Snelle notities', 'Video’s bewerken in de studio'],
       },
       clipboard: {
@@ -137,7 +137,7 @@ export const nl = createCatalog({
       toolbox: {
         name: 'Hulpprogramma’s',
         caption:
-          'Focustimer, scherm wakker houden, schermreiniging, toetsenbordreiniging die ook F1-F12 blokkeert, teleprompter, spiegel en prullenmand op één pagina. Pauzeer, hervat of reset de Pomodoro en volg de voortgang in compacte horizontale en verticale weergaven. Start het opruimen van onnodige bestanden vanuit de hulpprogramma’s met je instellingen voor systeemopruiming en volg de voortgang en resultaten in het eiland. De timernaam geldt alleen voor de huidige sessie en keert terug naar de standaardnaam na afloop of annulering. Op het ingeklapte eiland geeft een zon aan dat het scherm aan blijft. Een laptop geeft aan dat de Mac bij inactiviteit niet in de sluimerstand gaat.',
+          'Focustimer, scherm wakker houden, schermreiniging, toetsenbordreiniging die ook F1-F12 blokkeert, teleprompter, spiegel en prullenmand op één pagina. Pauzeer, hervat of reset de Pomodoro en volg de voortgang in compacte horizontale en verticale weergaven. Start het opruimen van onnodige bestanden vanuit de hulpprogramma’s met je instellingen voor systeemopruiming en volg de voortgang en resultaten in het eiland. De timernaam geldt alleen voor de huidige sessie en keert terug naar de standaardnaam na afloop of annulering. Op het ingeklapte eiland geeft een zon aan dat het scherm aan blijft. Een laptop geeft aan dat de Mac bij inactiviteit niet in de sluimerstand gaat. Gebruik meerdere afteltimers met een naam naast Pomodoro en pauzeer, hervat of annuleer ze afzonderlijk. De inkeping toont de eerstvolgende timer en het zwevende eiland toont er maximaal twee.',
         points: ['Focusafteller', 'Blokkeert F1-F12 tijdens reinigen', 'Teleprompter en spiegel'],
       },
       system: {
@@ -161,7 +161,7 @@ export const nl = createCatalog({
     features: {
       floatingIsland: {
         title: 'Een zwevend eiland dat zich aanpast',
-        description: 'Gebruik de camerapositie of kies een plek aan een schermrand. De eigen positie blijft bewaard bij het wisselen van modus. Horizontale en verticale compacte weergaven passen hun lengte aan pictogrammen, AI-taken, downloads en media aan en kunnen meer informatie tonen. Sleep modules in Instellingen → Dynamic Island-indeling naar een andere plek of herstel de standaardvolgorde. Op dezelfde pagina kun je de prioriteit van compacte statusinformatie wijzigen. Als meerdere schermen zijn aangesloten, kun je onder Instellingen → Algemeen → Schermmodi per scherm de Dynamic Island-modus (camerapositie of eigen positie), notch-modus of verbergen kiezen. Met één scherm is deze instelling verborgen en geldt de algemene weergave; na opnieuw aansluiten worden de opgeslagen scherminstellingen hersteld. Op alle zichtbare schermen blijft het ingeklapte eiland tegelijk zichtbaar. Uitklappen, snelle acties, opnemen en tijdelijke berichten vervangen alleen het eiland op hun eigen scherm; de selectie van meldingsschermen filtert de inhoud zonder het inactieve eiland te verbergen.',
+        description: 'Gebruik de camerapositie of kies een plek aan een schermrand. De eigen positie blijft bewaard bij het wisselen van modus. Horizontale en verticale compacte weergaven passen hun lengte aan pictogrammen, AI-taken, downloads en media aan en kunnen meer informatie tonen. Sleep modules in Instellingen → Dynamic Island-indeling naar een andere plek of herstel de standaardvolgorde. Op dezelfde pagina kun je de prioriteit van compacte statusinformatie wijzigen. Als meerdere schermen zijn aangesloten, kun je onder Instellingen → Algemeen → Schermmodi per scherm de Dynamic Island-modus (camerapositie of eigen positie), notch-modus of verbergen kiezen. Met één scherm is deze instelling verborgen en geldt de algemene weergave; na opnieuw aansluiten worden de opgeslagen scherminstellingen hersteld. Op alle zichtbare schermen blijft het ingeklapte eiland tegelijk zichtbaar. Uitklappen, snelle acties, opnemen en tijdelijke berichten vervangen alleen het eiland op hun eigen scherm; de selectie van meldingsschermen filtert de inhoud zonder het inactieve eiland te verbergen. Druk in het uitgeklapte eiland op Command+Pijl-links of Command+Pijl-rechts om de zichtbare modules achtereenvolgens te doorlopen.',
         detail: 'Eigen positie · Blijvende statuspictogrammen · Aanpasbare informatie',
       },
       dailyBriefing: {
@@ -238,7 +238,7 @@ export const nl = createCatalog({
       copyAssistant: {
         title: 'Snelle acties en volgende stappen',
         description:
-          'Na inschakelen worden gekopieerde tekst, links, bestanden of afbeeldingen in een aparte balk getoond, met opties om te openen, in Finder te tonen, te zoeken, vertalen, berekenen of opslaan — alleen na jouw bevestiging. Open de bestandsmap via snelle acties na een browserdownload of AirDrop-overdracht. Ondersteunt standaard en zelfgekozen Chrome-downloadmappen, met een aparte schakelaar naast de downloadvoortgang. IP-adressen hebben aparte acties voor opzoeken en links openen. Conversies herkennen kleine munteenheden; de catalogus bevat Emoji 18.0. Opgeslagen tekst en afbeeldingen gebruiken de aparte map voor snelle acties onder Instellingen → Opslaglocatie. Als een app niet opent, kunnen Snelle acties de integriteit, handtekening en het macOS-beveiligingsbeleid controleren. Na geslaagde controles kunnen ze quarantainekenmerken verwijderen en de app openen. Wijzig de actievolgorde per herkend type in Instellingen → Snelle acties. Bedragen ondersteunen regionale valutasymbolen en valutacodes met een voorvoegsel. Commandodetectie ondersteunt here-documenten.',
+          'Na inschakelen worden gekopieerde tekst, links, bestanden of afbeeldingen in een aparte balk getoond, met opties om te openen, in Finder te tonen, te zoeken, vertalen, berekenen of opslaan — alleen na jouw bevestiging. Open de bestandsmap via snelle acties na een browserdownload of AirDrop-overdracht. Ondersteunt standaard en zelfgekozen Chrome-downloadmappen, met een aparte schakelaar naast de downloadvoortgang. IP-adressen hebben aparte acties voor opzoeken en links openen. Conversies herkennen kleine munteenheden; de catalogus bevat Emoji 18.0. Opgeslagen tekst en afbeeldingen gebruiken de aparte map voor snelle acties onder Instellingen → Opslaglocatie. Als een app niet opent, kunnen Snelle acties de integriteit, handtekening en het macOS-beveiligingsbeleid controleren. Na geslaagde controles kunnen ze quarantainekenmerken verwijderen en de app openen. Wijzig de actievolgorde per herkend type in Instellingen → Snelle acties. Bedragen ondersteunen regionale valutasymbolen en valutacodes met een voorvoegsel. Commandodetectie ondersteunt here-documenten. Kies Yuanbao Zoeken of een andere zoekmachine in Instellingen → Snelle acties → Zoekmachine.',
         detail: 'Optionele schakelaar · Lokale herkenning · Command+N standaard',
       },
       aiManagement: {
@@ -523,6 +523,18 @@ export const nl = createCatalog({
   },
   changelog: {
     releaseNotes: {
+      'v0.1.26': [
+        'Zet items van de plank, klembordgeschiedenis, snelle notities of agenda vast op het bureaublad. Verplaats of vergroot de kaarten, bewerk ondersteunde tekst of houd een kaart boven toepassingsvensters.',
+        'Zoek klembordafbeeldingen op tekst die je Mac lokaal herkent. Comprimeer geselecteerde items van de plank tot een ZIP, wijzig het formaat of de afmetingen van afbeeldingen of stuur media naar de opnamestudio.',
+        'Kies per scherm de modus en positie van het eiland, of verberg het op een scherm. Met Command+Pijl-links en Command+Pijl-rechts doorloop je de zichtbare modules. Een zachte overgang is zichtbaar als Beperk beweging uitstaat. In snelle notities spring je met Command+Pijl-omhoog van de eerste notitie naar de laatste, en met Command+Pijl-omlaag van de laatste naar de eerste.',
+        'Gebruik naast Pomodoro meerdere afteltimers met een naam. Pauzeer, hervat of annuleer elke timer apart. Op het ingeklapte eiland staat de zon voor een ingeschakeld scherm en de laptop voor het voorkomen van sluimerstand bij inactiviteit.',
+        'Bekijk huisdieren vooraf en kies er één of stel een groep samen waaruit om lokale middernacht of met een eigen interval willekeurig wordt gekozen.',
+        'Volg de Antigravity-limieten voor Gemini en Claude/GPT afzonderlijk. De chatlimieten van Gemini App staan los van Gemini CLI. De tokengeschiedenis vult gebruik aan uit Antigravity, lokale logboeken van Gemini CLI en gearchiveerde Codex-sessies.',
+        'Snelle acties ondersteunen Yuanbao Zoeken. Een nieuwe configuratie gebruikt standaard Yuanbao Zoeken als de macOS-regio het Chinese vasteland is, en anders Google. Bij een update blijft je opgeslagen zoekmachine behouden.',
+        'Het weer vult ontbrekende gegevens aan uit andere bronnen en toont de tijd naast de vernieuwingsknop. Mail blijft bruikbaar tijdens verversen op de achtergrond. Het eiland blijft reageren als je QQ Music pauzeert.',
+        'Downloadkaarten negeren verouderde gebeurtenissen en tijdelijke systeembestanden. Het eiland opent in de actieve schermvullende Space. Schijfopruiming vindt meer back-ups van agenttaken en verborgen duplicaten. Typstatistieken doen minder werk per toetsaanslag.',
+        'De website biedt stapsgewijze hulp in alle 17 talen en een bijgewerkte productvideo van twee minuten.',
+      ],
       'v0.1.25': [
         'Start het opruimen van onnodige bestanden vanuit de hulpprogramma’s met je bestaande instellingen. Voortgang en resultaten verschijnen in het eiland; AI-resultaten blijven leesbaar voordat de opruiminformatie terugkeert.',
         'De inhoud van vastgezette schermafbeeldingen schaalt mee met het kader bij gebruik van de werkbalk, het trackpad of de hoeken, ook bij HDR-afbeeldingen.',

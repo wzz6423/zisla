@@ -1,9 +1,9 @@
 cask "zisla" do
   arch arm: "arm64", intel: "x86_64"
 
-  version "0.1.25"
-  sha256 arm:   "1a9ece47bc450033439decda7e668e83491c5fcca90b8c7493b1155989a00b63",
-         intel: "e55ddf97efaec485d88cf09d547d562fd48427bc694c94fcdfa77c9447b3b8f3"
+  version "0.1.26"
+  sha256 arm:   "fb48d40918c05e16f38132d94f253817707f96601fda33bb4a0ed884902d0d88",
+         intel: "7eb6882ed36ca8f2c7a48625c97e55366073d871e40e2e2fc5f3632a77f23eac"
 
   url "https://github.com/wzz6423/zisla/releases/download/v#{version}/zisla-v#{version}-macOS-#{arch}.zip"
   name "zisla"
