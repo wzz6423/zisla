@@ -332,7 +332,8 @@ export const ptBR = createCatalog({
           "Abra a área de transferência, filtre ou pesquise e copie um item.",
           "Copie uma imagem de exemplo com texto legível, aguarde o reconhecimento local em segundo plano e pesquise uma palavra da imagem para encontrar o original.",
           "Clique com o botão direito na imagem para reconhecer ou copiar seu texto; cancele durante o reconhecimento se necessário. O reconhecimento em segundo plano não copia o texto automaticamente.",
-          "Cole no aplicativo de destino; para uma nova cópia, escolha a próxima ação na janela rápida."
+          "Cole no aplicativo de destino; para uma nova cópia, escolha a próxima ação na janela rápida.",
+          "Escolha o buscador em Ajustes → Ações rápidas → Buscador. Quando a região do macOS é China continental, o buscador padrão é Busca Yuanbao. Nas outras regiões, é o Google. As atualizações mantêm a escolha salva."
         ],
         "shortcuts": "Command+1…9 e Command+0 seguem a ordem das ações. Novas configurações também usam Command+N para a primeira; Command+Delete fecha. Atalhos salvos ou apagados são mantidos.",
         "permissions": "Histórico e reconhecimento são locais. Modificadores/botões do mouse usam Monitoramento de Entrada; o gesto opcional de cópia usa Acessibilidade. Tradução usa o serviço escolhido.",

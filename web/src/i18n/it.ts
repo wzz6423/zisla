@@ -332,7 +332,8 @@ export const it = createCatalog({
           "Apri gli appunti, filtra o cerca e copia un elemento.",
           "Copia un’immagine di esempio con testo leggibile, attendi il riconoscimento locale in background e cerca una parola dell’immagine per ritrovare l’originale.",
           "Fai clic destro sull’immagine per riconoscere o copiare il testo; puoi annullare durante il riconoscimento. Il riconoscimento in background non copia automaticamente il testo.",
-          "Incolla nell’app di destinazione; per una nuova copia, scegli l’azione successiva nella finestra rapida."
+          "Incolla nell’app di destinazione; per una nuova copia, scegli l’azione successiva nella finestra rapida.",
+          "Scegli il motore in Impostazioni → Azioni rapide → Motore di ricerca. Se la regione di macOS è la Cina continentale, il motore predefinito è Ricerca Yuanbao. Nelle altre regioni è Google. Gli aggiornamenti mantengono la scelta salvata."
         ],
         "shortcuts": "Command+1…9 e Command+0 seguono l’ordine delle azioni. Le nuove configurazioni aggiungono Command+N per la prima; Command+Delete chiude. Le combinazioni salvate o rimosse restano tali.",
         "permissions": "Cronologia e riconoscimento sono locali. Tasti modificatori/mouse richiedono Monitoraggio input; il gesto facoltativo di copia richiede Accessibilità. Traduzione usa il servizio scelto.",

@@ -185,6 +185,17 @@ test('clipboard image text search is authored and rendered in every locale', () 
   assert.match(instructions, /Right-click.*recognize or copy its text/);
 });
 
+test('clipboard search engine instructions are authored and rendered in every locale', () => {
+  const englishStep = english.help.guides.clipboard.steps.find((step) => step.includes('Google'));
+  assert.match(englishStep ?? '', /Search Engine.*Yuanbao Search.*mainland China.*Google/);
+  for (const locale of siteLocales) {
+    const step = authoredCatalogs.get(locale)?.help?.guides?.clipboard?.steps.find((step) => step.includes('Google'));
+    assert.ok(step, locale + ' must author its clipboard search instructions');
+    if (locale !== 'en') assert.notEqual(step, englishStep);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)));
+  }
+});
+
 test('weather fusion is authored and reachable in every locale', () => {
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale)?.showcase?.modules?.agenda?.caption;

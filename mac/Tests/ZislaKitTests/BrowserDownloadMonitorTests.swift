@@ -959,6 +959,55 @@ struct BrowserDownloadMonitorLifecycleTests {
         #expect(!lifecycle.accepts(firstGeneration))
         #expect(lifecycle.accepts(secondGeneration))
     }
+
+    @Test
+    @MainActor
+    func deallocatingStartedMonitorCancelsFinishedHold() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let downloads = root.appendingPathComponent("Downloads", isDirectory: true)
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let holdStarted = XCTestExpectation(description: "Finished hold sleeper started")
+        let holdCancelled = XCTestExpectation(description: "Finished hold task was cancelled on deinit")
+        var transfers: [BrowserCompletedTransfer] = []
+        weak var released: BrowserDownloadMonitor?
+
+        do {
+            let monitor = BrowserDownloadMonitor(
+                directories: [downloads],
+                eventPaths: [root],
+                holdSleeper: { _ in
+                    holdStarted.fulfill()
+                    await withTaskCancellationHandler {
+                        try? await Task.sleep(for: .seconds(60))
+                    } onCancel: {
+                        holdCancelled.fulfill()
+                    }
+                },
+                fileNameResolver: { _ in [:] }
+            )
+            released = monitor
+            monitor.onCompletedTransfer = { transfers.append($0) }
+            monitor.start()
+
+            let temporary = downloads.appendingPathComponent("report.pdf.crdownload")
+            let completed = downloads.appendingPathComponent("report.pdf")
+            try Data("download".utf8).write(to: temporary)
+            let identity = try #require(BrowserDownloadFileIdentity(url: temporary))
+            monitor.handleFileEvent(
+                at: temporary, fileID: identity.inode, renamed: false,
+                runningBundleIdentifiers: ["com.google.Chrome"]
+            )
+            try FileManager.default.moveItem(at: temporary, to: completed)
+            monitor.handleFileEvent(at: completed, fileID: identity.inode, renamed: true)
+            #expect(await XCTWaiter.fulfillment(of: [holdStarted], timeout: 3) == .completed)
+            #expect(transfers.count == 1)
+        }
+
+        #expect(released == nil)
+        #expect(await XCTWaiter.fulfillment(of: [holdCancelled], timeout: 3) == .completed)
+    }
 }
 
 struct BrowserDownloadFileNameMonitorTests {
@@ -1175,6 +1224,52 @@ struct BrowserDownloadFileNameMonitorTests {
         #expect(await resolutions.count == 0, "A usable filename must not trigger browser metadata reads")
     }
 
+    @Test(arguments: [false, true])
+    @MainActor
+    func changedPublishedURLCanResolveMetadata(replacementExists: Bool) async throws {
+        let fixture = try BrowserDownloadHistoryFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let temporary = fixture.temporaryURL
+        let directory = temporary.deletingLastPathComponent()
+        let original = directory.appendingPathComponent("original.dmg.crdownload")
+        try Data("original".utf8).write(to: original)
+        let monitor = BrowserDownloadMonitor(
+            directories: [directory], eventPaths: [],
+            fileNameResolver: { downloads in downloads[temporary] != nil ? [temporary: "resolved.dmg"] : [:] }
+        )
+        monitor.start()
+        defer { monitor.stop() }
+
+        let progress = Progress(totalUnitCount: 100)
+        progress.kind = .file
+        progress.fileOperationKind = .downloading
+        progress.fileURL = original
+        progress.completedUnitCount = 40
+        defer { progress.unpublish() }
+        await expectSnapshots(monitor, matching: { $0.first?.fileName == "original.dmg" }, perform: { progress.publish() })
+        let token = try #require(monitor.snapshot?.id)
+        if replacementExists {
+            try Data("previous download".utf8).write(to: temporary)
+            let previous = try #require(BrowserDownloadFileIdentity(url: temporary))
+            monitor.handleFileEvent(
+                at: temporary, fileID: previous.inode, renamed: false,
+                runningBundleIdentifiers: ["com.google.Chrome"]
+            )
+            let retired = directory.appendingPathComponent("Retired", isDirectory: true)
+            try FileManager.default.createDirectory(at: retired, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: temporary, to: retired.appendingPathComponent(temporary.lastPathComponent))
+            try Data("replacement".utf8).write(to: temporary)
+            let replacement = try #require(BrowserDownloadFileIdentity(url: temporary))
+            #expect(replacement != previous)
+        }
+        await expectSnapshots(
+            monitor,
+            matching: { $0.contains { $0.id == token && $0.fileName == "resolved.dmg" } },
+            perform: { progress.fileURL = temporary }
+        )
+        #expect(monitor.snapshots.first { $0.id == token }?.progressText == "40%")
+    }
+
     @Test
     @MainActor
     func lateMetadataCannotOverwriteANewTemporaryPathForTheSameDownload() async throws {
@@ -1210,6 +1305,141 @@ struct BrowserDownloadFileNameMonitorTests {
         #expect(monitor.snapshot?.isFinished == false)
     }
 
+    @Test
+    @MainActor
+    func lateMetadataCannotNameAReusedTemporaryPath() async throws {
+        let fixture = try BrowserDownloadHistoryFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let temporary = fixture.temporaryURL
+        let replacement = temporary.deletingLastPathComponent().appendingPathComponent("replacement")
+        try Data("old".utf8).write(to: temporary)
+        try Data("new".utf8).write(to: replacement)
+        let oldIdentity = try #require(BrowserDownloadFileIdentity(url: temporary))
+        let newIdentity = try #require(BrowserDownloadFileIdentity(url: replacement))
+        let gate = FileNameResolutionGate()
+        let monitor = BrowserDownloadMonitor(
+            directories: [], eventPaths: [],
+            fileNameResolver: { downloads in await gate.resolve(downloads) }
+        )
+        monitor.start()
+        defer { monitor.stop() }
+        monitor.handleFileEvent(
+            at: temporary, fileID: oldIdentity.inode, renamed: false,
+            runningBundleIdentifiers: ["com.google.Chrome"]
+        )
+        try #require(await XCTWaiter.fulfillment(of: [gate.requested], timeout: 3) == .completed)
+
+        try FileManager.default.removeItem(at: temporary)
+        try FileManager.default.moveItem(at: replacement, to: temporary)
+        monitor.handleFileEvent(
+            at: temporary, fileID: newIdentity.inode, renamed: false,
+            runningBundleIdentifiers: ["com.microsoft.edgemac"]
+        )
+        var displayedStaleName = false
+        let observation = monitor.$snapshots.sink { snapshots in
+            displayedStaleName = displayedStaleName || snapshots.contains { $0.fileName == "stale.dmg" }
+        }
+        await gate.finish(with: [temporary: "stale.dmg"])
+        try #require(await XCTWaiter.fulfillment(of: [gate.secondRequested], timeout: 3) == .completed)
+        await gate.finish(with: [temporary: "current.dmg"])
+        await expectSnapshots(monitor, matching: { snapshots in
+            snapshots.contains { $0.agent == .edge && $0.fileName == "current.dmg" }
+        }, perform: {})
+        #expect(!displayedStaleName)
+        withExtendedLifetime(observation) {}
+    }
+
+    @Test
+    @MainActor
+    func unresolvedMetadataThrottlesRepeatedPollsInsteadOfRunningEveryTick() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let unresolved = root.appendingPathComponent("Unconfirmed 1.crdownload")
+        let first = root.appendingPathComponent("Unconfirmed 2.crdownload")
+        let second = root.appendingPathComponent("Unconfirmed 3.crdownload")
+        let gate = FileNameResolutionGate()
+        let monitor = BrowserDownloadMonitor(
+            directories: [],
+            eventPaths: [],
+            pollInterval: 60,
+            fileNameResolver: { downloads in await gate.resolve(downloads) }
+        )
+        monitor.start()
+        defer { monitor.stop() }
+
+        func observe(_ url: URL) throws {
+            try Data("partial".utf8).write(to: url)
+            let identity = try #require(BrowserDownloadFileIdentity(url: url))
+            monitor.handleFileEvent(
+                at: url, fileID: identity.inode, renamed: false,
+                runningBundleIdentifiers: ["com.google.Chrome"]
+            )
+        }
+
+        let start = Date()
+        try observe(unresolved)
+        try observe(first)
+        monitor.poll(at: start)
+        try #require(await XCTWaiter.fulfillment(of: [gate.requested], timeout: 3) == .completed)
+        #expect(await gate.requests.last == [unresolved: .chrome, first: .chrome])
+        await gate.finish(with: [first: "first.dmg"])
+        await expectSnapshots(monitor, matching: { $0.contains { $0.fileName == "first.dmg" } }, perform: {})
+
+        try observe(second)
+        monitor.poll(at: start.addingTimeInterval(0.25))
+        try #require(await XCTWaiter.fulfillment(of: [gate.secondRequested], timeout: 3) == .completed)
+        #expect(await gate.requests.last == [second: .chrome])
+        await gate.finish(with: [second: "second.dmg"])
+        await expectSnapshots(monitor, matching: { $0.contains { $0.fileName == "second.dmg" } }, perform: {})
+
+        monitor.poll(at: start.addingTimeInterval(1))
+        try #require(await XCTWaiter.fulfillment(of: [gate.thirdRequested], timeout: 3) == .completed)
+        #expect(await gate.requests.last == [unresolved: .chrome])
+        await gate.finish(with: [unresolved: "resolved.dmg"])
+        await expectSnapshots(monitor, matching: { $0.contains { $0.fileName == "resolved.dmg" } }, perform: {})
+    }
+
+    @Test(arguments: [false, true])
+    @MainActor
+    func stoppingOrDeallocatingMonitorCancelsInFlightLookup(stop: Bool) async throws {
+        let fixture = try BrowserDownloadHistoryFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        try Data("partial".utf8).write(to: fixture.temporaryURL)
+        let identity = try #require(BrowserDownloadFileIdentity(url: fixture.temporaryURL))
+        let started = XCTestExpectation(description: "Metadata lookup started")
+        let cancelled = XCTestExpectation(description: "Metadata lookup task was cancelled")
+        var monitor: BrowserDownloadMonitor? = BrowserDownloadMonitor(
+            directories: [], eventPaths: [],
+            fileNameResolver: { _ in
+                await withTaskCancellationHandler {
+                    started.fulfill()
+                    try? await Task.sleep(for: .seconds(10))
+                } onCancel: {
+                    cancelled.fulfill()
+                }
+                return [:]
+            }
+        )
+        weak var released: BrowserDownloadMonitor?
+        released = monitor
+        monitor?.start()
+        monitor?.handleFileEvent(
+            at: fixture.temporaryURL, fileID: identity.inode, renamed: false,
+            runningBundleIdentifiers: ["com.google.Chrome"]
+        )
+        #expect(await XCTWaiter.fulfillment(of: [started], timeout: 3) == .completed)
+
+        if stop {
+            monitor?.stop()
+        } else {
+            monitor = nil
+            #expect(released == nil)
+        }
+        #expect(await XCTWaiter.fulfillment(of: [cancelled], timeout: 3) == .completed)
+    }
+
     @MainActor
     private func expectSnapshots(
         _ monitor: BrowserDownloadMonitor,
@@ -1227,20 +1457,23 @@ struct BrowserDownloadFileNameMonitorTests {
 private actor FileNameResolutionGate {
     nonisolated let requested = XCTestExpectation(description: "Metadata lookup is suspended")
     nonisolated let secondRequested = XCTestExpectation(description: "Restarted metadata lookup is suspended")
+    nonisolated let thirdRequested = XCTestExpectation(description: "Third metadata lookup is suspended")
     nonisolated let unexpectedRequest: XCTestExpectation = {
         let expectation = XCTestExpectation(description: "No third lookup may run while the second is suspended")
         expectation.isInverted = true
         return expectation
     }()
     private var continuations: [CheckedContinuation<[URL: String], Never>] = []
-    private(set) var requestCount = 0
+    private(set) var requests: [[URL: BrowserDownloadAgent]] = []
+    var requestCount: Int { requests.count }
 
     func resolve(_ downloads: [URL: BrowserDownloadAgent]) async -> [URL: String] {
         await withCheckedContinuation { continuation in
             continuations.append(continuation)
-            requestCount += 1
+            requests.append(downloads)
             requested.fulfill()
             if requestCount == 2 { secondRequested.fulfill() }
+            if requestCount == 3 { thirdRequested.fulfill() }
             if requestCount > 2 { unexpectedRequest.fulfill() }
         }
     }

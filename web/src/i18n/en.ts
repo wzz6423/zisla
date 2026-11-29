@@ -332,7 +332,8 @@ export const en: SiteContent = {
           "Open Clipboard, filter or search, and click Copy on an item.",
           "Copy a sample image with visible text, wait for background on-device recognition, then search a word from it to find the original image.",
           "Right-click the image to recognize or copy its text; cancel while recognition is running if needed. Background recognition does not copy text automatically.",
-          "Paste into the destination app; for a new copy, choose an action in the Quick Actions popup."
+          "Paste into the destination app; for a new copy, choose an action in the Quick Actions popup.",
+          "Choose a search engine in Settings → Quick Actions → Search Engine. The default search engine is Yuanbao Search when the macOS region is mainland China and Google elsewhere. Upgrades keep the saved search engine."
         ],
         "shortcuts": "Command+1…9, then Command+0 follow popup action order. New configurations also use Command+N for the first action; Command+Delete closes it. Saved custom or cleared triggers are retained.",
         "permissions": "History and recognition run locally. Modifier-only/mouse triggers need Input Monitoring; the optional copy gesture needs Accessibility. Translation uses the selected service.",

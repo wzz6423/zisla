@@ -27,6 +27,34 @@ struct AIAgentArtifactCleanupTests {
     }
 
     @Test
+    func configuredHomeAliasKeepsScanAndTrashConsistent() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let alias = fixture.home.deletingLastPathComponent().appendingPathComponent(fixture.home.lastPathComponent + "-alias", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: fixture.home)
+        defer { try? FileManager.default.removeItem(at: alias) }
+        let files = SandboxFileManager(home: fixture.home, configuredHome: alias)
+        files.missingAttributes.insert(fixture.home.deletingLastPathComponent().path)
+        let task = try fixture.directory(".gemini/tasks/empty")
+        try fixture.file(".gemini/tasks/empty/.DS_Store", contents: "finder metadata")
+        let retained = try fixture.file(".gemini/tasks/retained/source.txt", contents: "keep source")
+        let link = task.deletingLastPathComponent().appendingPathComponent("linked-task", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: retained.deletingLastPathComponent())
+
+        let candidates = SystemDiskCleanup.scanCandidates(fileManager: files, kinds: [.temporaryFiles])
+        #expect(candidates.map(\.url) == [task])
+        #expect(candidates.first?.displayName == ".gemini/tasks/empty")
+        #expect(SystemDiskCleanup.trashSelected(candidates: candidates, fileManager: files).successCount == 1)
+
+        let aliasedTask = alias.appendingPathComponent(".gemini/tasks/empty", isDirectory: true)
+        let aliasedLink = alias.appendingPathComponent(".gemini/tasks/linked-task", isDirectory: true)
+        let result = SystemDiskCleanup.trashSelected(urls: [aliasedTask, aliasedLink, alias], fileManager: files, allowedRoots: [alias])
+        #expect(result.successCount == 1)
+        #expect(files.trashedURLs == [task, aliasedTask])
+        #expect(try String(contentsOf: retained, encoding: .utf8) == "keep source")
+    }
+
+    @Test
     func geminiTaskBackupIsOfferedWithoutOfferingItsWorkspaceOrMetadata() throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
@@ -680,6 +708,7 @@ struct AIAgentArtifactCleanupTests {
 
     private final class SandboxFileManager: SystemMonitorFileManaging, @unchecked Sendable {
         let home: URL
+        private let configuredHome: URL
         var deniedPaths = Set<String>()
         var extraChildren: [String: [URL]] = [:]
         var unreadableDigests = Set<String>()
@@ -693,11 +722,18 @@ struct AIAgentArtifactCleanupTests {
         var trashedURLs: [URL] = []
         private let base = DefaultSystemMonitorFileManager()
 
-        init(home: URL) { self.home = home }
-        func homeDirectoryForCurrentUser() -> URL { home }
+        init(home: URL, configuredHome: URL? = nil) {
+            self.home = home
+            self.configuredHome = configuredHome ?? home
+        }
+
+        func homeDirectoryForCurrentUser() -> URL { configuredHome }
         func temporaryDirectoryForCurrentUser() -> URL { home.appendingPathComponent("tmp") }
         func applicationExecutablePaths() -> Set<String>? { [] }
-        func fileExists(atPath path: String) -> Bool { URL(fileURLWithPath: path).standardizedFileURL.path.hasPrefix(home.path + "/") && base.fileExists(atPath: path) }
+        func fileExists(atPath path: String) -> Bool {
+            isFixturePath(URL(fileURLWithPath: path).standardizedFileURL.path) && base.fileExists(atPath: path)
+        }
+
         func urls(for directory: FileManager.SearchPathDirectory, in domainMask: FileManager.SearchPathDomainMask) -> [URL] {
             let name: String
             switch directory {
@@ -711,7 +747,7 @@ struct AIAgentArtifactCleanupTests {
         }
         func contentsOfDirectory(at url: URL, includingPropertiesForKeys keys: [URLResourceKey]?, options: FileManager.DirectoryEnumerationOptions) throws -> [URL] {
             let path = url.standardizedFileURL.path
-            guard path == home.path || path.hasPrefix(home.path + "/") else { throw CocoaError(.fileReadNoSuchFile) }
+            guard isFixturePath(path) else { throw CocoaError(.fileReadNoSuchFile) }
             if deniedPaths.contains(path) { throw CocoaError(.fileReadNoPermission) }
             if path == cancelAtPath { withUnsafeCurrentTask { $0?.cancel() } }
             if let children = extraChildren[path] { return children }
@@ -739,6 +775,10 @@ struct AIAgentArtifactCleanupTests {
         func readPrefix(at url: URL, maximumBytes: Int) -> Data? { base.readPrefix(at: url, maximumBytes: maximumBytes) }
         func sha256Digest(at url: URL) -> Data? {
             unreadableDigests.contains(url.standardizedFileURL.path) ? nil : base.sha256Digest(at: url)
+        }
+
+        private func isFixturePath(_ path: String) -> Bool {
+            [home.path, configuredHome.path].contains { path == $0 || path.hasPrefix($0 + "/") }
         }
     }
 }

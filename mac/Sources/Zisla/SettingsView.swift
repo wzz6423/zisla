@@ -4627,11 +4627,11 @@ struct ActivityNoticeDisplay: Identifiable {
 
 /// Search engine options for the clipboard assistant's text search action.
 extension ClipboardAssistantSearchEngine {
-    /// Display name; language-neutral brand names except Baidu, which is localized as a key.
     var displayName: String {
         switch self {
         case .google: "Google"
         case .bing: "Bing"
+        case .yuanbao: "元宝搜索"
         case .baidu: "百度"
         case .sogou: "搜狗"
         case .quark: "夸克"

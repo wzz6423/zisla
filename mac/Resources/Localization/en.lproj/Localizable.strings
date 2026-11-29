@@ -568,6 +568,7 @@
 "去授权" = "Grant Access";
 "搜索引擎" = "Search Engine";
 "文本搜索使用的搜索引擎" = "Engine used for text search";
+"元宝搜索" = "Yuanbao Search";
 "百度" = "Baidu";
 "轻量提醒模式" = "Lightweight Reminder Mode";
 "提示更简洁，点击整条执行主动作" = "Compact toast; tap anywhere on it to run the primary action";

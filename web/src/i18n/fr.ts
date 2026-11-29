@@ -354,7 +354,8 @@ export const fr: SiteContent = {
           "Ouvrez le presse-papiers, filtrez ou cherchez, puis copiez un élément.",
           "Copiez une image d’exemple avec du texte lisible, attendez la reconnaissance locale en arrière-plan, puis cherchez un mot de l’image pour retrouver l’original.",
           "Faites un clic droit sur l’image pour reconnaître ou copier son texte ; annulez si nécessaire pendant la reconnaissance. Celle en arrière-plan ne copie pas le texte automatiquement.",
-          "Collez dans l’application cible ; pour une nouvelle copie, choisissez une action dans la fenêtre rapide."
+          "Collez dans l’application cible ; pour une nouvelle copie, choisissez une action dans la fenêtre rapide.",
+          "Choisissez le moteur dans Réglages → Actions rapides → Moteur de recherche. Si la région de macOS est la Chine continentale, le moteur par défaut est Recherche Yuanbao. Dans les autres régions, c’est Google. Les mises à jour conservent le choix enregistré."
         ],
         "shortcuts": "Command+1…9 puis Command+0 suivent l’ordre des actions. Pour une nouvelle configuration, Command+N déclenche aussi la première action et Command+Delete ferme la fenêtre. Les choix enregistrés ou effacés sont conservés.",
         "permissions": "Historique et reconnaissance restent locaux. Les déclencheurs souris/touche modificatrice nécessitent Surveillance de l’entrée ; le geste de copie utilise Accessibilité. La traduction utilise le service choisi.",

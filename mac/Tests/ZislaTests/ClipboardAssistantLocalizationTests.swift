@@ -60,6 +60,23 @@ struct ClipboardAssistantLocalizationTests {
     }
 
     @Test
+    func yuanbaoSearchMenuLabelTranslatesEveryLanguage() throws {
+        let key = ClipboardAssistantSearchEngine.yuanbao.displayName
+        #expect(key == "元宝搜索")
+        for language in AppLanguage.allCases {
+            let table = try #require(Self.stringsTable(for: language))
+            let value = try #require(table[key], "\(language.rawValue) is missing \(key)")
+            #expect(!value.isEmpty)
+            #expect(AppLocalization.string(key, language: language) == value)
+            if language != .simplifiedChinese {
+                #expect(value != key)
+            }
+        }
+        #expect(AppLocalization.string(key, language: .english) == "Yuanbao Search")
+        #expect(AppLocalization.string(key, language: .traditionalChinese) == "元寶搜尋")
+    }
+
+    @Test
     func saveFileLocationSettingTranslatesEveryLanguage() throws {
         let key = "每次保存文件时选择位置"
         #expect(AppLanguage.allCases.count == 17)

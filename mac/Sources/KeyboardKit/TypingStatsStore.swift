@@ -509,9 +509,17 @@ actor TypingStatsStore: TypingStatsPersistence {
             throw TypingStatsStoreError.incompatibleSchema
         }
 
-        if version == 0 {
-            try execute("BEGIN IMMEDIATE;", in: database)
-            do {
+        if version == Self.schemaVersion {
+            try validateSchema(in: database)
+            if try hasCurrentAggregateInsertTrigger(in: database) { return }
+        }
+
+        try execute("BEGIN IMMEDIATE;", in: database)
+        do {
+            // A concurrent opener can finish migrating while this connection waits for the lock.
+            let version = try userVersion(in: database)
+            switch version {
+            case 0:
                 try execute(
                     """
                     CREATE TABLE IF NOT EXISTS AppProfile (
@@ -551,17 +559,7 @@ actor TypingStatsStore: TypingStatsPersistence {
                     in: database
                 )
                 try createPermanentAggregateSchema(in: database)
-                try execute("PRAGMA user_version = 2;", in: database)
-                try execute("COMMIT;", in: database)
-            } catch {
-                try? execute("ROLLBACK;", in: database)
-                throw error
-            }
-        }
-
-        if version == 1 {
-            try execute("BEGIN IMMEDIATE;", in: database)
-            do {
+            case 1:
                 let secondColumns = try columnNames(
                     in: "CharacterSecondStat",
                     database: database
@@ -581,15 +579,44 @@ actor TypingStatsStore: TypingStatsPersistence {
                 }
                 try createPermanentAggregateSchema(in: database)
                 try backfillPermanentAggregates(in: database)
-                try execute("PRAGMA user_version = 2;", in: database)
-                try execute("COMMIT;", in: database)
-            } catch {
-                try? execute("ROLLBACK;", in: database)
-                throw error
+            case Self.schemaVersion:
+                break
+            default:
+                throw TypingStatsStoreError.incompatibleSchema
             }
-        }
 
-        try validateSchema(in: database)
+            try validateSchema(in: database)
+            if try !hasCurrentAggregateInsertTrigger(in: database) {
+                try execute(
+                    """
+                    DROP TRIGGER IF EXISTS \(Self.aggregateInsertTriggerName);
+                    \(Self.aggregateInsertTriggerSQL);
+                    """,
+                    in: database
+                )
+            }
+            if version != Self.schemaVersion {
+                try execute("PRAGMA user_version = \(Self.schemaVersion);", in: database)
+            }
+            try execute("COMMIT;", in: database)
+        } catch {
+            try? execute("ROLLBACK;", in: database)
+            throw error
+        }
+    }
+
+    private func hasCurrentAggregateInsertTrigger(in database: OpaquePointer) throws -> Bool {
+        // Compare the installed definition because this trigger upgrade keeps user_version at 2.
+        let statement = try prepare(
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?1;",
+            in: database
+        )
+        defer { sqlite3_finalize(statement) }
+        try bind(Self.aggregateInsertTriggerName, at: 1, to: statement, in: database)
+        let result = sqlite3_step(statement)
+        if result == SQLITE_DONE { return false }
+        guard result == SQLITE_ROW else { throw queryError(database, code: result) }
+        return text(at: 0, in: statement) == Self.aggregateInsertTriggerSQL
     }
 
     private func createPermanentAggregateSchema(in database: OpaquePointer) throws {
@@ -626,96 +653,6 @@ actor TypingStatsStore: TypingStatsPersistence {
                 UpdatedAtUtc INTEGER NOT NULL,
                 PRIMARY KEY (LocalDate, LocalHour)
             ) WITHOUT ROWID;
-
-            CREATE TRIGGER IF NOT EXISTS TR_CharacterSecondStat_AggregateInsert
-            AFTER INSERT ON CharacterSecondStat
-            BEGIN
-                INSERT INTO DayStat (
-                    LocalDate, CharacterCount, ActiveMinuteBuckets, ActiveSeconds,
-                    PeakCPS, LastInputUtc, UpdatedAtUtc
-                ) VALUES (
-                    NEW.LocalDate,
-                    NEW.CharacterCount,
-                    CASE WHEN (
-                        SELECT COUNT(*) FROM CharacterSecondStat
-                        WHERE LocalDate = NEW.LocalDate
-                          AND SecondStartUtc / 60 = NEW.SecondStartUtc / 60
-                    ) = 1 THEN 1 ELSE 0 END,
-                    CASE WHEN (
-                        SELECT COUNT(*) FROM CharacterSecondStat
-                        WHERE LocalDate = NEW.LocalDate
-                          AND SecondStartUtc = NEW.SecondStartUtc
-                    ) = 1 THEN 1 ELSE 0 END,
-                    (SELECT COALESCE(SUM(CharacterCount), 0) FROM CharacterSecondStat
-                     WHERE LocalDate = NEW.LocalDate
-                       AND SecondStartUtc = NEW.SecondStartUtc),
-                    NEW.SecondStartUtc,
-                    NEW.UpdatedAtUtc
-                ) ON CONFLICT(LocalDate) DO UPDATE SET
-                    CharacterCount = DayStat.CharacterCount + excluded.CharacterCount,
-                    ActiveMinuteBuckets = DayStat.ActiveMinuteBuckets
-                        + excluded.ActiveMinuteBuckets,
-                    ActiveSeconds = DayStat.ActiveSeconds + excluded.ActiveSeconds,
-                    PeakCPS = MAX(DayStat.PeakCPS, excluded.PeakCPS),
-                    LastInputUtc = MAX(DayStat.LastInputUtc, excluded.LastInputUtc),
-                    UpdatedAtUtc = MAX(DayStat.UpdatedAtUtc, excluded.UpdatedAtUtc);
-
-                INSERT INTO AppDayStat (
-                    LocalDate, AppId, CharacterCount, ActiveMinuteBuckets,
-                    ActiveSeconds, PeakCPS, UpdatedAtUtc
-                ) VALUES (
-                    NEW.LocalDate,
-                    NEW.AppId,
-                    NEW.CharacterCount,
-                    CASE WHEN (
-                        SELECT COUNT(*) FROM CharacterSecondStat
-                        WHERE LocalDate = NEW.LocalDate
-                          AND AppId = NEW.AppId
-                          AND SecondStartUtc / 60 = NEW.SecondStartUtc / 60
-                    ) = 1 THEN 1 ELSE 0 END,
-                    1,
-                    NEW.CharacterCount,
-                    NEW.UpdatedAtUtc
-                ) ON CONFLICT(LocalDate, AppId) DO UPDATE SET
-                    CharacterCount = AppDayStat.CharacterCount + excluded.CharacterCount,
-                    ActiveMinuteBuckets = AppDayStat.ActiveMinuteBuckets
-                        + excluded.ActiveMinuteBuckets,
-                    ActiveSeconds = AppDayStat.ActiveSeconds + excluded.ActiveSeconds,
-                    PeakCPS = MAX(AppDayStat.PeakCPS, excluded.PeakCPS),
-                    UpdatedAtUtc = MAX(AppDayStat.UpdatedAtUtc, excluded.UpdatedAtUtc);
-
-                INSERT INTO HourDayStat (
-                    LocalDate, LocalHour, CharacterCount, ActiveMinuteBuckets,
-                    ActiveSeconds, PeakCPS, UpdatedAtUtc
-                ) VALUES (
-                    NEW.LocalDate,
-                    NEW.LocalHour,
-                    NEW.CharacterCount,
-                    CASE WHEN (
-                        SELECT COUNT(*) FROM CharacterSecondStat
-                        WHERE LocalDate = NEW.LocalDate
-                          AND LocalHour = NEW.LocalHour
-                          AND SecondStartUtc / 60 = NEW.SecondStartUtc / 60
-                    ) = 1 THEN 1 ELSE 0 END,
-                    CASE WHEN (
-                        SELECT COUNT(*) FROM CharacterSecondStat
-                        WHERE LocalDate = NEW.LocalDate
-                          AND LocalHour = NEW.LocalHour
-                          AND SecondStartUtc = NEW.SecondStartUtc
-                    ) = 1 THEN 1 ELSE 0 END,
-                    (SELECT COALESCE(SUM(CharacterCount), 0) FROM CharacterSecondStat
-                     WHERE LocalDate = NEW.LocalDate
-                       AND LocalHour = NEW.LocalHour
-                       AND SecondStartUtc = NEW.SecondStartUtc),
-                    NEW.UpdatedAtUtc
-                ) ON CONFLICT(LocalDate, LocalHour) DO UPDATE SET
-                    CharacterCount = HourDayStat.CharacterCount + excluded.CharacterCount,
-                    ActiveMinuteBuckets = HourDayStat.ActiveMinuteBuckets
-                        + excluded.ActiveMinuteBuckets,
-                    ActiveSeconds = HourDayStat.ActiveSeconds + excluded.ActiveSeconds,
-                    PeakCPS = MAX(HourDayStat.PeakCPS, excluded.PeakCPS),
-                    UpdatedAtUtc = MAX(HourDayStat.UpdatedAtUtc, excluded.UpdatedAtUtc);
-            END;
 
             CREATE TRIGGER IF NOT EXISTS TR_CharacterSecondStat_AggregateUpdate
             AFTER UPDATE OF CharacterCount ON CharacterSecondStat
@@ -756,6 +693,110 @@ actor TypingStatsStore: TypingStatsPersistence {
             in: database
         )
     }
+
+    private static let aggregateInsertTriggerName = "TR_CharacterSecondStat_AggregateInsert"
+    private static let aggregateInsertTriggerSQL: String = {
+        // SQLite truncates integer division toward zero, so the zero minute spans -59...59.
+        let minute = "(NEW.SecondStartUtc / 60) * 60"
+        let minuteStart = "\(minute) - CASE WHEN NEW.SecondStartUtc < 60 THEN 59 ELSE 0 END"
+        let minuteEnd = "\(minute) + CASE WHEN NEW.SecondStartUtc > -60 THEN 59 ELSE 0 END"
+
+        // An AFTER INSERT trigger sees the new row; a second match means the minute was already active.
+        return """
+        CREATE TRIGGER \(aggregateInsertTriggerName)
+        AFTER INSERT ON CharacterSecondStat
+        BEGIN
+            INSERT INTO DayStat (
+                LocalDate, CharacterCount, ActiveMinuteBuckets, ActiveSeconds,
+                PeakCPS, LastInputUtc, UpdatedAtUtc
+            ) VALUES (
+                NEW.LocalDate,
+                NEW.CharacterCount,
+                NOT EXISTS (
+                    SELECT 1 FROM CharacterSecondStat
+                    WHERE LocalDate = NEW.LocalDate
+                      AND SecondStartUtc BETWEEN \(minuteStart) AND \(minuteEnd)
+                    LIMIT 1 OFFSET 1
+                ),
+                CASE WHEN (
+                    SELECT COUNT(*) FROM CharacterSecondStat
+                    WHERE LocalDate = NEW.LocalDate
+                      AND SecondStartUtc = NEW.SecondStartUtc
+                ) = 1 THEN 1 ELSE 0 END,
+                (SELECT COALESCE(SUM(CharacterCount), 0) FROM CharacterSecondStat
+                 WHERE LocalDate = NEW.LocalDate
+                   AND SecondStartUtc = NEW.SecondStartUtc),
+                NEW.SecondStartUtc,
+                NEW.UpdatedAtUtc
+            ) ON CONFLICT(LocalDate) DO UPDATE SET
+                CharacterCount = DayStat.CharacterCount + excluded.CharacterCount,
+                ActiveMinuteBuckets = DayStat.ActiveMinuteBuckets
+                    + excluded.ActiveMinuteBuckets,
+                ActiveSeconds = DayStat.ActiveSeconds + excluded.ActiveSeconds,
+                PeakCPS = MAX(DayStat.PeakCPS, excluded.PeakCPS),
+                LastInputUtc = MAX(DayStat.LastInputUtc, excluded.LastInputUtc),
+                UpdatedAtUtc = MAX(DayStat.UpdatedAtUtc, excluded.UpdatedAtUtc);
+
+            INSERT INTO AppDayStat (
+                LocalDate, AppId, CharacterCount, ActiveMinuteBuckets,
+                ActiveSeconds, PeakCPS, UpdatedAtUtc
+            ) VALUES (
+                NEW.LocalDate,
+                NEW.AppId,
+                NEW.CharacterCount,
+                NOT EXISTS (
+                    SELECT 1 FROM CharacterSecondStat
+                    WHERE LocalDate = NEW.LocalDate
+                      AND AppId = NEW.AppId
+                      AND SecondStartUtc BETWEEN \(minuteStart) AND \(minuteEnd)
+                    LIMIT 1 OFFSET 1
+                ),
+                1,
+                NEW.CharacterCount,
+                NEW.UpdatedAtUtc
+            ) ON CONFLICT(LocalDate, AppId) DO UPDATE SET
+                CharacterCount = AppDayStat.CharacterCount + excluded.CharacterCount,
+                ActiveMinuteBuckets = AppDayStat.ActiveMinuteBuckets
+                    + excluded.ActiveMinuteBuckets,
+                ActiveSeconds = AppDayStat.ActiveSeconds + excluded.ActiveSeconds,
+                PeakCPS = MAX(AppDayStat.PeakCPS, excluded.PeakCPS),
+                UpdatedAtUtc = MAX(AppDayStat.UpdatedAtUtc, excluded.UpdatedAtUtc);
+
+            INSERT INTO HourDayStat (
+                LocalDate, LocalHour, CharacterCount, ActiveMinuteBuckets,
+                ActiveSeconds, PeakCPS, UpdatedAtUtc
+            ) VALUES (
+                NEW.LocalDate,
+                NEW.LocalHour,
+                NEW.CharacterCount,
+                NOT EXISTS (
+                    SELECT 1 FROM CharacterSecondStat
+                    WHERE LocalDate = NEW.LocalDate
+                      AND LocalHour = NEW.LocalHour
+                      AND SecondStartUtc BETWEEN \(minuteStart) AND \(minuteEnd)
+                    LIMIT 1 OFFSET 1
+                ),
+                CASE WHEN (
+                    SELECT COUNT(*) FROM CharacterSecondStat
+                    WHERE LocalDate = NEW.LocalDate
+                      AND LocalHour = NEW.LocalHour
+                      AND SecondStartUtc = NEW.SecondStartUtc
+                ) = 1 THEN 1 ELSE 0 END,
+                (SELECT COALESCE(SUM(CharacterCount), 0) FROM CharacterSecondStat
+                 WHERE LocalDate = NEW.LocalDate
+                   AND LocalHour = NEW.LocalHour
+                   AND SecondStartUtc = NEW.SecondStartUtc),
+                NEW.UpdatedAtUtc
+            ) ON CONFLICT(LocalDate, LocalHour) DO UPDATE SET
+                CharacterCount = HourDayStat.CharacterCount + excluded.CharacterCount,
+                ActiveMinuteBuckets = HourDayStat.ActiveMinuteBuckets
+                    + excluded.ActiveMinuteBuckets,
+                ActiveSeconds = HourDayStat.ActiveSeconds + excluded.ActiveSeconds,
+                PeakCPS = MAX(HourDayStat.PeakCPS, excluded.PeakCPS),
+                UpdatedAtUtc = MAX(HourDayStat.UpdatedAtUtc, excluded.UpdatedAtUtc);
+        END
+        """
+    }()
 
     private func backfillPermanentAggregates(in database: OpaquePointer) throws {
         try execute(
