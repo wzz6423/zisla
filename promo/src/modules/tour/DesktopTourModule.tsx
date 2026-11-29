@@ -199,7 +199,7 @@ export const ScreenCleaningCover = ({frame}: {frame: number}) => {
   const opacity = Math.min(easeOutAt(frame, [24, 30], [0, 1]), linear(frame, [50, 54], [1, 0]));
   return (
     <div data-screen-cleaning-cover className="absolute inset-0 flex items-center justify-center" style={{background: '#000', opacity}}>
-      <div data-screen-cleaning-exit className="flex items-center justify-center" style={{width: 184, height: 52, borderRadius: 12, background: '#474747', fontSize: 16, fontWeight: 600}}>Exit screen cleaning</div>
+      <div data-screen-cleaning-exit className="flex items-center justify-center" style={{width: 184, height: 52, borderRadius: 9999, background: 'rgba(28,30,36,0.88)', border: `1px solid ${white(0.18)}`, boxShadow: '0 14px 34px rgba(0,0,0,0.65)', fontSize: 15, fontWeight: 600}}>Exit screen cleaning</div>
       <TourPointer frame={frame} at={48} x={640} y={360} />
     </div>
   );

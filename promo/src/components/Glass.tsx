@@ -9,6 +9,8 @@ type GlassPanelProps = {
   radius?: number;
   tint?: string;
   opacity?: number;
+  // 0–1 diagonal Apple glass specular light sweep progress on entrance
+  sheen?: number;
   className?: string;
   style?: CSSProperties;
 };
@@ -20,27 +22,40 @@ export const GlassPanel = ({
   radius = 18,
   tint = 'rgba(28,28,32,0.52)',
   opacity = 1,
+  sheen,
   className,
   style,
-}: GlassPanelProps) => (
-  <div
-    className={className}
-    style={{
-      position: 'absolute',
-      borderRadius: radius,
-      background: tint,
-      backdropFilter: GLASS_BLUR,
-      WebkitBackdropFilter: GLASS_BLUR,
-      border: `1px solid ${color.strokeCard}`,
-      boxShadow: `inset 0 1px 0 ${white(0.12)}, inset 0 0 28px ${white(0.035)}, 0 26px 70px rgba(0,0,0,0.5)`,
-      overflow: 'hidden',
-      opacity,
-      ...style,
-    }}
-  >
-    {children}
-  </div>
-);
+}: GlassPanelProps) => {
+  const sheenPos = sheen !== undefined ? -45 + clamp01(sheen) * 190 : -100;
+  const sheenAlpha = sheen !== undefined && sheen > 0 && sheen < 1 ? Math.sin(clamp01(sheen) * Math.PI) * 0.14 : 0;
+  return (
+    <div
+      className={className}
+      style={{
+        position: 'absolute',
+        borderRadius: radius,
+        background: tint,
+        backdropFilter: GLASS_BLUR,
+        WebkitBackdropFilter: GLASS_BLUR,
+        border: `1px solid ${color.strokeCard}`,
+        boxShadow: `inset 0 1px 0 ${white(0.14)}, inset 0 0 28px ${white(0.04)}, 0 28px 74px rgba(0,0,0,0.56)`,
+        overflow: 'hidden',
+        opacity,
+        ...style,
+      }}
+    >
+      {children}
+      {sheenAlpha > 0.002 ? (
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: `linear-gradient(112deg, transparent ${sheenPos - 18}%, ${white(sheenAlpha)} ${sheenPos}%, transparent ${sheenPos + 18}%)`,
+          }}
+        />
+      ) : null}
+    </div>
+  );
+};
 
 export const Hairline = ({vertical = false, style}: {vertical?: boolean; style?: CSSProperties}) => (
   <div

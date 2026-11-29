@@ -1,9 +1,10 @@
 import {ChevronLeft, ChevronRight, RotateCw, ShieldCheck} from 'lucide-react';
 import {useCurrentFrame, useVideoConfig} from 'remotion';
+import {ChapterBeat} from '../components/Caption';
 import {ClickRipple, Cursor} from '../components/Cursor';
 import {MenuBar, Notch, Wallpaper} from '../components/Desktop';
 import {GlassPanel} from '../components/Glass';
-import {Island, modulePhase} from '../components/Island';
+import {Island, IslandShoulders, modulePhase} from '../components/Island';
 import {IslandBody, ProviderLogo, StatusHeader, TABS} from '../components/IslandChrome';
 import {Camera} from '../components/Stage';
 import {TerminalWindow} from '../components/Terminal';
@@ -12,7 +13,7 @@ import type {AiTask} from '../content';
 import {AI_HEATMAP_TARGET, AIModule, TrendChart} from '../modules/AIModule';
 import {AIAnalyticsModule, AccountQuotaRing, DailyModelUsageList, aiBalancesAt, aiModelTokenTotal, quotaValue} from '../modules/AIAnalyticsModule';
 import {FilmMotion, ZislaMotion, ease, easeOutAt, linear, springAt, track} from '../motion';
-import {MODULE_HEIGHT, NOTCH_WIDTH, STAGE, alpha, clamp01, color, islandHeightFor, lerp} from '../theme';
+import {MODULE_HEIGHT, NOTCH_WIDTH, STAGE, alpha, clamp01, color, islandHeightFor, lerp, white} from '../theme';
 
 const COMMAND = 'zislactl update --id build-01 --provider claude --title "Refactoring core" --progress 74';
 export const AI_DURATION = 960;
@@ -140,20 +141,25 @@ const CompactQuota = ({local}: {local: number}) => {
   const weekly = balance.windows[1]!;
   const sideWidth = 64;
   const enter = easeOutAt(local, [AI_ACTIONS.collapse + 36, AI_ACTIONS.collapse + 48], [0, 1]);
+  const width = NOTCH_WIDTH + sideWidth * 2;
+  const left = (STAGE.width - width) / 2;
   return (
-    <div
-      className="absolute top-0 flex items-center justify-between"
-      data-feature="ai.quota.compact"
-      data-severity="critical"
-      data-notice-id="ai-balance-low-claude"
-      style={{left: (STAGE.width - NOTCH_WIDTH) / 2 - sideWidth, width: NOTCH_WIDTH + sideWidth * 2, height: 34, borderRadius: '0 0 14px 14px', background: '#000', opacity: enter}}
-    >
-      <div className="flex items-center justify-center" style={{width: sideWidth}}><AccountQuotaRing balance={balance} outer={weekly} inner={fiveHour} diameter={26} /></div>
-      <div className="flex flex-col gap-[1px] pl-3 text-[9px] leading-[13px] font-semibold" style={{width: sideWidth}}>
-        <span data-feature="ai.quota.warning" style={{color: color.red}}>5h {quotaValue(fiveHour)}</span>
-        <span style={{color: color.green}}>7d {quotaValue(weekly)}</span>
+    <>
+      <IslandShoulders left={left} width={width} size={10} opacity={enter} />
+      <div
+        className="absolute top-0 flex items-center justify-between"
+        data-feature="ai.quota.compact"
+        data-severity="critical"
+        data-notice-id="ai-balance-low-claude"
+        style={{left, width, height: 36, borderRadius: '0 0 18px 18px', background: '#000', border: `1px solid ${white(0.13)}`, borderTop: 'none', boxShadow: '0 12px 28px rgba(0,0,0,0.62)', opacity: enter}}
+      >
+        <div className="flex items-center justify-center" style={{width: sideWidth}}><AccountQuotaRing balance={balance} outer={weekly} inner={fiveHour} diameter={26} /></div>
+        <div className="flex flex-col gap-[1px] pl-3 text-[9px] leading-[13px] font-semibold" style={{width: sideWidth}}>
+          <span data-feature="ai.quota.warning" style={{color: color.red}}>5h {quotaValue(fiveHour)}</span>
+          <span style={{color: color.green}}>7d {quotaValue(weekly)}</span>
+        </div>
       </div>
-    </div>
+    </>
   );
 };
 
@@ -183,13 +189,13 @@ export const Scene2AICenter = ({duration = AI_DURATION}: {duration?: number; glo
     - ease(frame, [AI_ACTIONS.settings, AI_ACTIONS.settings + 12], [0, 0.1])
     + ease(frame, [AI_ACTIONS.balance, AI_ACTIONS.balance + 42], [0, 0.1])
     - ease(frame, [AI_ACTIONS.collapse - 12, AI_ACTIONS.collapse + 24], [0, 0.1]);
-  const privacy = springAt(frame, fps, 276, FilmMotion.gentle, 36) * (1 - linear(frame, [AI_ACTIONS.settings, AI_ACTIONS.settings + 12], [0, 1]) + linear(frame, [AI_ACTIONS.balance, AI_ACTIONS.balance + 24], [0, 1]));
+  const privacy = springAt(frame, fps, 276, FilmMotion.gentle, 36) * (1 - linear(frame, [AI_ACTIONS.settings, AI_ACTIONS.settings + 12], [0, 1]) + linear(frame, [AI_ACTIONS.balance, AI_ACTIONS.balance + 24], [0, 1])) * linear(frame, [AI_ACTIONS.collapse + 8, AI_ACTIONS.collapse + 28], [1, 0]);
   const pressed = [AI_ACTIONS.selectDay, AI_ACTIONS.settings, AI_ACTIONS.viewHistory, AI_ACTIONS.historyDay, AI_ACTIONS.export, AI_ACTIONS.save, AI_ACTIONS.balance - 6].some((at) => frame >= at && frame < at + 6);
 
   return (
     <>
       <Camera scale={zoom} x={STAGE.width / 2} y={0}>
-        <Wallpaper dim={0.16} />
+        <Wallpaper dim={0.14} mood="ai" frame={sourceFrame} />
         <MenuBar appName="Terminal" menus={['Shell', 'Edit', 'View', 'Window', 'Help']} />
 
         <TerminalWindow
@@ -273,6 +279,7 @@ export const Scene2AICenter = ({duration = AI_DURATION}: {duration?: number; glo
         </div>
       </GlassPanel>
       </div>
+      <ChapterBeat frame={sourceFrame} kicker="AI COMMAND" title="AI. Live." accent={color.claude} />
     </>
   );
 };

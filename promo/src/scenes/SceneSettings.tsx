@@ -1,8 +1,10 @@
 import {useCurrentFrame, useVideoConfig} from 'remotion';
+import {ChapterBeat} from '../components/Caption';
 import {InformationTourModule, LockScreenTourModule, ManagementTourModule, PermissionsTourModule, QuickActionsTourModule, WindowsTourModule} from '../modules/tour/SettingsTourModule';
 import {TourSurface, tourAt} from '../modules/tour/TourSurface';
 import {RecommendedDesktopTour} from '../modules/tour/RecommendedDesktopTour';
 import {LidCloseDesktopPreview, LID_PREVIEW_TIMING} from '../modules/tour/LidCloseDesktopPreview';
+import {color} from '../theme';
 
 export const SETTINGS_TOUR_DURATION = 940;
 export const SETTINGS_TOUR_STEPS = [
@@ -22,11 +24,18 @@ export const SceneSettings = ({duration = SETTINGS_TOUR_DURATION, globalFrom = 0
   const {fps} = useVideoConfig();
   const state = settingsTourAt(frame, duration);
   if (state.step.id === 'lockScreen') return <LockScreenTourModule frame={state.frame} globalFrame={globalFrom + frame} clockAnchor={globalFrom + state.step.from * (duration - 1) / (SETTINGS_TOUR_DURATION - 1)} />;
-  if (state.step.id === 'windows') return <WindowsTourModule frame={state.frame} />;
+  if (state.step.id === 'windows') {
+    return (
+      <>
+        <WindowsTourModule frame={state.frame} />
+        <ChapterBeat frame={frame} kicker="TAILORED" title="Make it yours." accent={color.blue} duration={36} />
+      </>
+    );
+  }
   if (state.step.id === 'quickActions') return <QuickActionsTourModule frame={state.frame} />;
   if (state.step.id === 'recommended') return state.frame < LID_PREVIEW_TIMING.start ? <RecommendedDesktopTour frame={state.frame} /> : <LidCloseDesktopPreview frame={state.frame} />;
   return (
-    <TourSurface title={state.step.title} caption={state.step.caption} frame={state.frame} fps={fps}>
+    <TourSurface title={state.step.title} caption={state.step.caption} frame={state.frame} fps={fps} mood="settings">
       {state.step.id === 'information' ? <InformationTourModule frame={state.frame} /> : null}
       {state.step.id === 'permissions' ? <PermissionsTourModule frame={state.frame} /> : null}
       {state.step.id === 'management' ? <ManagementTourModule frame={state.frame} /> : null}

@@ -1,17 +1,24 @@
 import {
   AppWindow,
+  Archive,
   Clipboard as ClipboardIcon,
   Code,
+  CornerDownRight,
+  File,
+  FileQuestion,
   FileText,
+  Folder,
   Image as ImageIcon,
   LayoutGrid,
   Link,
+  Music,
   ScanText,
   Search,
   Star,
   StarOff,
   StickyNote,
   Trash2,
+  Video,
 } from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
 import {clipboard} from '../content';
@@ -20,12 +27,20 @@ import {clamp01, color, lerp, white} from '../theme';
 type ClipItem = (typeof clipboard.items)[number];
 type ClipKind = ClipItem['kind'];
 
-const TYPES: readonly {name: string; icon: LucideIcon; kind?: ClipKind}[] = [
+// All 12 native FileShelfCategory.clipboardCases (keeping All, Image, URL, Text, Code at indices 0–4 for tour filter timing).
+const TYPES: readonly {name: string; icon: LucideIcon; kind?: ClipKind | 'folder' | 'path' | 'video' | 'audio' | 'document' | 'archive' | 'other'}[] = [
   {name: 'All', icon: LayoutGrid},
   {name: 'Image', icon: ImageIcon, kind: 'image'},
   {name: 'URL', icon: Link, kind: 'link'},
   {name: 'Text', icon: FileText, kind: 'text'},
   {name: 'Code', icon: Code, kind: 'code'},
+  {name: 'Folder', icon: Folder, kind: 'folder'},
+  {name: 'Path', icon: CornerDownRight, kind: 'path'},
+  {name: 'Video', icon: Video, kind: 'video'},
+  {name: 'Audio', icon: Music, kind: 'audio'},
+  {name: 'Document', icon: File, kind: 'document'},
+  {name: 'Archive', icon: Archive, kind: 'archive'},
+  {name: 'Other', icon: FileQuestion, kind: 'other'},
 ];
 
 const SCOPES: readonly {name: string; icon: LucideIcon}[] = [
@@ -34,7 +49,8 @@ const SCOPES: readonly {name: string; icon: LucideIcon}[] = [
   {name: 'Non-favorites', icon: StarOff},
 ];
 
-const countOf = (kind?: ClipKind): number => (kind ? clipboard.items.filter((item) => item.kind === kind).length : clipboard.items.length);
+const countOf = (kind?: (typeof TYPES)[number]['kind']): number =>
+  kind ? clipboard.items.filter((item) => item.kind === kind).length : clipboard.items.length;
 
 const copiedAt = (index: number): string => {
   const seconds = 9 * 3600 + 40 * 60 + 52 - index * 137;
@@ -98,20 +114,25 @@ export const ClipboardModule = ({filter = 0, query = '', groupByApp = true}: Cli
           </div>
         ))}
       </div>
-      <div className="flex h-[28px] shrink-0 items-center gap-[6px] px-[10px]" style={{marginTop: 4}}>
+      <div className="flex h-[28px] shrink-0 items-center gap-[6px] overflow-hidden px-[10px]" style={{marginTop: 4}}>
         {TYPES.map(({name, icon: Icon, kind}, index) => {
           const selected = clamp01(1 - Math.abs(filter - index));
+          const count = countOf(kind);
+          const empty = index > 0 && count === 0;
           return (
             <div
               key={name}
               data-clipboard-kind={name}
-              className="flex items-center gap-[4px] rounded-full px-[8px] py-[4px]"
-              style={{background: white(0.12 * selected), color: white(lerp(0.6, 1, selected))}}
+              className="flex shrink-0 items-center gap-[4px] rounded-full px-[8px] py-[4px]"
+              style={{
+                background: white(0.12 * selected),
+                color: white(empty ? 0.36 : lerp(0.62, 1, selected)),
+              }}
             >
               <Icon size={10} strokeWidth={2.2} />
               <span className="text-[10px] leading-[12px] font-medium">{name}</span>
               <span className="tabular font-mono text-[9px] leading-[12px]" style={{opacity: 0.7}}>
-                {countOf(kind)}
+                {count}
               </span>
             </div>
           );

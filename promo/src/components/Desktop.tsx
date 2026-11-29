@@ -2,26 +2,83 @@ import type {FC} from 'react';
 import {BatteryFull, Search, SlidersHorizontal, Wifi} from 'lucide-react';
 import {BAR_HEIGHT, NOTCH_WIDTH, STAGE, black, white} from '../theme';
 
-export const Wallpaper: FC<{dim?: number}> = ({dim = 0}) => (
-  <div className="absolute inset-0" style={{backgroundColor: '#06070b'}}>
-    <div
-      className="absolute inset-0"
-      style={{
-        background: [
-          'radial-gradient(70% 55% at 18% 108%, rgba(46,84,158,0.62) 0%, rgba(46,84,158,0) 70%)',
-          'radial-gradient(60% 50% at 86% 104%, rgba(124,58,150,0.5) 0%, rgba(124,58,150,0) 68%)',
-          'radial-gradient(46% 38% at 52% 34%, rgba(24,74,108,0.5) 0%, rgba(24,74,108,0) 72%)',
-          'radial-gradient(30% 24% at 74% 22%, rgba(214,112,72,0.2) 0%, rgba(214,112,72,0) 74%)',
-        ].join(', '),
-      }}
-    />
-    <div
-      className="absolute inset-0"
-      style={{background: 'radial-gradient(120% 90% at 50% 40%, rgba(0,0,0,0) 40%, rgba(0,0,0,0.55) 100%)'}}
-    />
-    <div className="absolute inset-0" style={{backgroundColor: black(dim)}} />
-  </div>
-);
+export type WallpaperMood = 'default' | 'hero' | 'ai' | 'flow' | 'everyday' | 'creative' | 'desktop' | 'settings';
+
+type MoodPalette = {
+  base: string;
+  keyLight: string;
+  fillLight: string;
+};
+
+// Clean, restrained Apple studio gradients — calm and cohesive behind UI so it never looks busy or distracting,
+// while keeping enough luminous depth for the pure-black Dynamic Island to stand out crisply.
+const MOOD_PALETTES: Record<WallpaperMood, MoodPalette> = {
+  default: {
+    base: 'linear-gradient(160deg, #0b1224 0%, #0d111e 55%, #080b14 100%)',
+    keyLight: 'rgba(64,132,238,0.24)',
+    fillLight: 'rgba(118,96,214,0.14)',
+  },
+  hero: {
+    base: 'linear-gradient(150deg, #0d1834 0%, #12132a 52%, #0a0c16 100%)',
+    keyLight: 'rgba(62,152,255,0.34)',
+    fillLight: 'rgba(156,92,232,0.20)',
+  },
+  ai: {
+    base: 'linear-gradient(160deg, #10131e 0%, #0c101b 55%, #080a12 100%)',
+    keyLight: 'rgba(228,122,92,0.18)',
+    fillLight: 'rgba(54,136,212,0.14)',
+  },
+  flow: {
+    base: 'linear-gradient(158deg, #121322 0%, #0e1120 55%, #090b15 100%)',
+    keyLight: 'rgba(224,130,96,0.20)',
+    fillLight: 'rgba(104,112,216,0.15)',
+  },
+  everyday: {
+    base: 'linear-gradient(160deg, #0b1524 0%, #0d1220 55%, #080b14 100%)',
+    keyLight: 'rgba(66,164,228,0.20)',
+    fillLight: 'rgba(92,108,204,0.13)',
+  },
+  creative: {
+    base: 'linear-gradient(160deg, #121022 0%, #0d101e 55%, #080a14 100%)',
+    keyLight: 'rgba(156,96,226,0.20)',
+    fillLight: 'rgba(64,138,224,0.14)',
+  },
+  desktop: {
+    base: 'linear-gradient(160deg, #0b161e 0%, #0c121e 55%, #080b13 100%)',
+    keyLight: 'rgba(56,172,142,0.18)',
+    fillLight: 'rgba(64,126,212,0.14)',
+  },
+  settings: {
+    base: 'linear-gradient(160deg, #0c1426 0%, #0d1220 55%, #080b14 100%)',
+    keyLight: 'rgba(72,134,236,0.22)',
+    fillLight: 'rgba(116,104,210,0.14)',
+  },
+};
+
+export const Wallpaper: FC<{dim?: number; mood?: WallpaperMood; frame?: number}> = ({dim = 0, mood = 'default', frame = 0}) => {
+  const palette = MOOD_PALETTES[mood];
+  const driftX = Math.sin(frame * 0.012) * 3;
+  const driftY = Math.cos(frame * 0.01) * 2;
+  const effectiveDim = Math.min(0.28, dim * 0.55);
+  return (
+    <div className="absolute inset-0 overflow-hidden" style={{background: palette.base}}>
+      <div
+        className="absolute inset-0"
+        style={{
+          background: [
+            `radial-gradient(64% 52% at ${50 + driftX}% ${18 + driftY}%, ${palette.keyLight} 0%, transparent 72%)`,
+            `radial-gradient(56% 48% at ${76 - driftX}% ${86 - driftY}%, ${palette.fillLight} 0%, transparent 72%)`,
+          ].join(', '),
+        }}
+      />
+      <div
+        className="absolute inset-0"
+        style={{background: 'radial-gradient(125% 95% at 50% 42%, rgba(0,0,0,0) 48%, rgba(4,6,12,0.46) 100%)'}}
+      />
+      <div className="absolute inset-0" style={{backgroundColor: black(effectiveDim)}} />
+    </div>
+  );
+};
 
 const DEFAULT_MENUS = ['File', 'Edit', 'View', 'Go', 'Window', 'Help'];
 
@@ -36,9 +93,9 @@ export const MenuBar: FC<{appName?: string; menus?: readonly string[]; opacity?:
       width: STAGE.width,
       height: BAR_HEIGHT,
       opacity,
-      backgroundColor: black(0.16),
+      backgroundColor: black(0.22),
       backdropFilter: 'blur(24px) saturate(160%)',
-      color: white(0.92),
+      color: white(0.95),
     }}
   >
     <div className="flex items-center gap-[18px]">
@@ -59,16 +116,28 @@ export const MenuBar: FC<{appName?: string; menus?: readonly string[]; opacity?:
   </div>
 );
 
-// 屏幕上的物理刘海：始终是黑色，盖在岛体之上
-export const Notch: FC<{opacity?: number}> = ({opacity = 1}) => (
-  <div
-    className="absolute top-0 bg-black"
-    style={{
-      left: (STAGE.width - NOTCH_WIDTH) / 2,
-      width: NOTCH_WIDTH,
-      height: BAR_HEIGHT - 2,
-      borderRadius: '0 0 9px 9px',
-      opacity,
-    }}
-  />
-);
+// 屏幕上的物理刘海：始终是黑色，盖在岛体之上，带细腻的顶边凹弧过渡
+export const Notch: FC<{opacity?: number}> = ({opacity = 1}) => {
+  const left = (STAGE.width - NOTCH_WIDTH) / 2;
+  const shoulder = 8;
+  return (
+    <>
+      <svg width={shoulder} height={shoulder} viewBox={`0 0 ${shoulder} ${shoulder}`} style={{position: 'absolute', top: 0, left: left - shoulder + 0.5, opacity, pointerEvents: 'none'}}>
+        <path d={`M0 0 H${shoulder} V${shoulder} A${shoulder} ${shoulder} 0 0 0 0 0 Z`} fill="#000" />
+      </svg>
+      <svg width={shoulder} height={shoulder} viewBox={`0 0 ${shoulder} ${shoulder}`} style={{position: 'absolute', top: 0, left: left + NOTCH_WIDTH - 0.5, opacity, pointerEvents: 'none'}}>
+        <path d={`M0 0 H${shoulder} A${shoulder} ${shoulder} 0 0 0 0 ${shoulder} Z`} fill="#000" />
+      </svg>
+      <div
+        className="absolute top-0 bg-black"
+        style={{
+          left,
+          width: NOTCH_WIDTH,
+          height: BAR_HEIGHT - 2,
+          borderRadius: '0 0 11px 11px',
+          opacity,
+        }}
+      />
+    </>
+  );
+};

@@ -4,6 +4,7 @@ import {GlassPanel} from '../../components/Glass';
 import {Cursor, ClickRipple} from '../../components/Cursor';
 import {Caption, Headline} from '../../components/Caption';
 import {MenuBar, Notch, Wallpaper} from '../../components/Desktop';
+import type {WallpaperMood} from '../../components/Desktop';
 import {Island, modulePhase} from '../../components/Island';
 import {IslandBody, StatusHeader, TABS} from '../../components/IslandChrome';
 import {ease, easeOutAt, FilmMotion, linear, springAt, ZislaMotion} from '../../motion';
@@ -17,16 +18,46 @@ export const tourAt = <T extends TourStep>(steps: readonly T[], frame: number, d
   return {step, frame: position - step.from};
 };
 
-export const TourSurface = ({title, caption, frame, fps, children}: {title: string; caption: string; frame: number; fps: number; children: ReactNode}) => {
+export const TourSurface = ({
+  title,
+  caption,
+  frame,
+  fps,
+  mood = 'default',
+  children,
+}: {
+  title: string;
+  caption: string;
+  frame: number;
+  fps: number;
+  mood?: WallpaperMood;
+  children: ReactNode;
+}) => {
   const titleIn = clamp01(springAt(frame, fps, 0, FilmMotion.title, 22));
   const panelIn = clamp01(springAt(frame, fps, 0, FilmMotion.pop, 22));
+  const drift = linear(frame, [0, 140], [0, 1]);
+  const sheen = linear(frame, [6, 36], [0, 1]);
+  const tiltX = lerp(3.2, 0.4, panelIn);
+  const scale = lerp(0.96, 1, panelIn) * lerp(1, 1.018, drift);
   return (
     <>
-      <Wallpaper dim={0.32} />
+      <Wallpaper dim={0.28} mood={mood} frame={frame} />
       <MenuBar />
       <Notch />
       <Headline lines={[title]} top={100} size={36} align="left" opacity={titleIn} />
-      <GlassPanel radius={22} opacity={panelIn} style={{left: 120, top: 174, width: 1040, height: 446, transform: `translateY(${(1 - panelIn) * 8}px)`}}>
+      <GlassPanel
+        radius={22}
+        tint="rgba(18,19,25,0.78)"
+        opacity={panelIn}
+        sheen={sheen}
+        style={{
+          left: 120,
+          top: 174,
+          width: 1040,
+          height: 446,
+          transform: `perspective(1600px) rotateX(${tiltX}deg) translateY(${(1 - panelIn) * 10}px) scale(${scale})`,
+        }}
+      >
         {children}
       </GlassPanel>
       <Caption text={caption} size={17} bottom={35} opacity={easeOutAt(frame, [0, 12], [0, 1])} />
@@ -45,6 +76,7 @@ type NativeModuleSurfaceProps = {
   frame?: number;
   fps?: number;
   reveal?: number;
+  mood?: WallpaperMood;
   children: ReactNode;
 };
 
@@ -58,22 +90,23 @@ export const NativeModuleSurface = ({
   frame,
   fps = 60,
   reveal = 1,
+  mood = 'default',
   children,
 }: NativeModuleSurfaceProps) => {
   const morph = frame !== undefined && (fromHeight !== undefined || fromModule !== undefined);
-  const resizeProgress = morph ? clamp01(springAt(frame, fps, 0, ZislaMotion.surfaceResize, 20)) : 1;
+  const resizeProgress = morph ? clamp01(springAt(frame, fps, 0, ZislaMotion.surfaceResize, 22)) : 1;
   const tabProgress = morph ? clamp01(springAt(frame, fps, 0, ZislaMotion.moduleSwitch, 18)) : 1;
-  const contentProgress = morph ? clamp01(frame / 12) : 1;
+  const contentProgress = morph ? easeOutAt(frame, [0, 14], [0, 1]) : 1;
   const currentHeight = islandHeightFor(fromHeight !== undefined ? lerp(fromHeight, height, resizeProgress) : height);
   const targetTab = TABS[module];
   const sourceTab = fromModule !== undefined ? TABS[fromModule] : targetTab;
   const activeTab = lerp(sourceTab, targetTab, tabProgress);
   const direction: 1 | -1 = targetTab >= sourceTab ? 1 : -1;
-  const labelOpacity = frame !== undefined ? easeOutAt(frame, [0, 10], [0, 1]) : 1;
+  const labelOpacity = frame !== undefined ? easeOutAt(frame, [0, 12], [0, 1]) : 1;
 
   return (
     <>
-      <Wallpaper dim={0.22} />
+      <Wallpaper dim={0.20} mood={mood} frame={frame ?? 0} />
       <MenuBar />
       <Island reveal={reveal} height={currentHeight}>
         <IslandBody header={<StatusHeader />} active={activeTab}>
@@ -85,7 +118,7 @@ export const NativeModuleSurface = ({
         </IslandBody>
       </Island>
       <Notch />
-      <Headline lines={[title]} top={Math.max(400, currentHeight + 40)} size={34} opacity={labelOpacity} />
+      <Headline lines={[title]} top={Math.max(400, currentHeight + 40) + (1 - labelOpacity) * 6} size={34} opacity={labelOpacity} />
       <Caption text={caption} size={17} bottom={35} opacity={labelOpacity} />
     </>
   );

@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react';
 import {Clock} from 'lucide-react';
 import {useCurrentFrame, useVideoConfig} from 'remotion';
-import {Caption, Headline} from '../components/Caption';
+import {Caption, ChapterBeat, Headline} from '../components/Caption';
 import {MenuBar, Notch, Wallpaper} from '../components/Desktop';
 import {GlassPanel} from '../components/Glass';
 import {Island} from '../components/Island';
@@ -9,7 +9,7 @@ import {IslandBody, StatusHeader, TABS, formatTime} from '../components/IslandCh
 import {BackgroundSoundsTourModule, BatteryTourModule, CleanupTourModule, CompactFocusControls, FocusTourModule, KeyboardTourModule, MixerTourModule, PresenterTourModule, ScreenCleaningCover, SystemHistoryTourModule, batteryTourAt, focusTourAt, keyboardTourAt, systemHistoryTourAt} from '../modules/tour/DesktopTourModule';
 import {NativeModuleSurface, TourPointer, TourSurface, TourPointerTrack, tourAt} from '../modules/tour/TourSurface';
 import {ZislaMotion, easeOutAt, springAt} from '../motion';
-import {clamp01, color, islandHeightFor} from '../theme';
+import {clamp01, color, islandHeightFor, lerp} from '../theme';
 
 export const DESKTOP_TOUR_DURATION = 1140;
 export const DESKTOP_TOUR_STEPS = [
@@ -29,7 +29,7 @@ export const desktopTourAt = (frame: number, duration = DESKTOP_TOUR_DURATION) =
 const DesktopWindowSurface = ({title, caption, width, height, scale = 1, frame = 30, children}: {title: string; caption: string; width: number; height: number; scale?: number; frame?: number; children: ReactNode}) => {
   const labelIn = easeOutAt(frame, [0, 10], [0, 1]);
   return <>
-    <Wallpaper dim={0.28} />
+    <Wallpaper dim={0.24} mood="desktop" frame={frame} />
     <MenuBar appName="zisla" />
     <Notch />
     <Headline lines={[title]} top={51} size={32} opacity={labelIn} />
@@ -52,7 +52,7 @@ const FocusSurface = ({frame, fps, title, caption}: {frame: number; fps: number;
     </Island>
     <Notch />
     {state.compact ? <TourPointerTrack frame={frame} actions={[{at: 66, x: 761, y: 17}, {at: 90, x: 761, y: 17}]} /> : null}
-    <div data-focus-status className="absolute inset-x-0" style={{top: state.compact ? 97 : 324, textAlign: 'center', color: state.completed ? color.green : color.secondary, fontSize: 13}}>{status}</div>
+    <div data-focus-status className="absolute inset-x-0" style={{top: lerp(97, 324, clamp01(reveal)), textAlign: 'center', color: state.completed ? color.green : color.secondary, fontSize: 13}}>{status}</div>
     <Headline lines={[title]} top={400} size={34} opacity={easeOutAt(frame, [0, 10], [0, 1])} />
     <Caption text={caption} size={17} bottom={35} opacity={easeOutAt(frame, [0, 10], [0, 1])} />
   </>;
@@ -64,9 +64,12 @@ export const SceneDesktopTools = ({duration = DESKTOP_TOUR_DURATION, globalFrom 
   const state = desktopTourAt(frame, duration);
   if (state.step.id === 'mixer') {
     return (
-      <NativeModuleSurface title={state.step.title} caption={state.frame >= 72 ? 'Safari at 30% · Music muted' : state.step.caption} module="mixer" height={152} frame={state.frame} fps={fps}>
-        <MixerTourModule frame={state.frame} />
-      </NativeModuleSurface>
+      <>
+        <NativeModuleSurface title={state.step.title} caption={state.frame >= 72 ? 'Safari at 30% · Music muted' : state.step.caption} module="mixer" height={152} frame={state.frame} fps={fps} mood="desktop">
+          <MixerTourModule frame={state.frame} />
+        </NativeModuleSurface>
+        <ChapterBeat frame={frame} kicker="MAC CONTROL" title="Total control." accent={color.green} duration={46} />
+      </>
     );
   }
   if (state.step.id === 'keyboard') {
@@ -95,7 +98,7 @@ export const SceneDesktopTools = ({duration = DESKTOP_TOUR_DURATION, globalFrom 
   }
   if (state.step.id === 'cleanup') return <DesktopWindowSurface title={state.step.title} caption={state.step.caption} width={560} height={430} scale={1.15} frame={state.frame}><CleanupTourModule frame={state.frame} /></DesktopWindowSurface>;
   return (
-    <TourSurface title={state.step.title} caption={state.step.caption} frame={state.frame} fps={fps}>
+    <TourSurface title={state.step.title} caption={state.step.caption} frame={state.frame} fps={fps} mood="desktop">
       {state.step.id === 'sounds' ? <BackgroundSoundsTourModule frame={state.frame} /> : null}
       {state.step.id === 'presenter' ? <PresenterTourModule frame={state.frame} /> : null}
     </TourSurface>

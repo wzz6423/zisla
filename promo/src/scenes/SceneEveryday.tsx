@@ -1,6 +1,8 @@
 import {useCurrentFrame, useVideoConfig} from 'remotion';
+import {ChapterBeat} from '../components/Caption';
 import {AgendaTourModule, BriefingTourModule, ClipboardTourModule, ContextNotesTourModule, MeetingTourModule, NotesTourModule, VoiceTourModule} from '../modules/tour/EverydayTourModule';
 import {NativeModuleSurface, tourAt} from '../modules/tour/TourSurface';
+import {color} from '../theme';
 
 export const EVERYDAY_TOUR_DURATION = 1080;
 export const EVERYDAY_TOUR_STEPS = [
@@ -19,32 +21,36 @@ export const SceneEveryday = ({duration = EVERYDAY_TOUR_DURATION, globalFrom = 0
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   const state = everydayTourAt(frame, duration);
+  const beat = <ChapterBeat frame={frame} kicker="DAILY FLOW" title="Every minute." accent={color.cyan} duration={44} />;
   if (state.step.id === 'meeting') return <MeetingTourModule frame={state.frame} title={state.step.title} caption={state.step.caption} />;
   if (state.step.id === 'briefing') return <BriefingTourModule frame={state.frame} />;
   if (state.step.id === 'context') {
     return (
-      <NativeModuleSurface title={state.step.title} caption={state.step.caption} module="shelf" height={355} fromModule="agenda" fromHeight={160} frame={state.frame} fps={fps}>
+      <NativeModuleSurface title={state.step.title} caption={state.step.caption} module="shelf" height={355} fromModule="agenda" fromHeight={160} frame={state.frame} fps={fps} mood="everyday">
         <ContextNotesTourModule frame={state.frame} />
       </NativeModuleSurface>
     );
   }
   if (state.step.id === 'notes') {
     return (
-      <NativeModuleSurface title={state.step.title} caption={state.step.caption} module="notes" height={401} frame={state.frame} fps={fps}>
-        <NotesTourModule frame={state.frame} />
-      </NativeModuleSurface>
+      <>
+        <NativeModuleSurface title={state.step.title} caption={state.step.caption} module="notes" height={401} frame={state.frame} fps={fps} mood="everyday">
+          <NotesTourModule frame={state.frame} />
+        </NativeModuleSurface>
+        {beat}
+      </>
     );
   }
   if (state.step.id === 'clipboard') {
     return (
-      <NativeModuleSurface title={state.step.title} caption={state.step.caption} module="clipboard" height={355} fromModule="notes" fromHeight={401} frame={state.frame} fps={fps}>
+      <NativeModuleSurface title={state.step.title} caption={state.step.caption} module="clipboard" height={355} fromModule="notes" fromHeight={401} frame={state.frame} fps={fps} mood="everyday">
         <ClipboardTourModule frame={state.frame} />
       </NativeModuleSurface>
     );
   }
   if (state.step.id === 'agenda') {
     return (
-      <NativeModuleSurface title={state.step.title} caption={state.step.caption} module="agenda" height={160} fromModule="clipboard" fromHeight={355} frame={state.frame} fps={fps}>
+      <NativeModuleSurface title={state.step.title} caption={state.step.caption} module="agenda" height={160} fromModule="clipboard" fromHeight={355} frame={state.frame} fps={fps} mood="everyday">
         <AgendaTourModule frame={state.frame} />
       </NativeModuleSurface>
     );
