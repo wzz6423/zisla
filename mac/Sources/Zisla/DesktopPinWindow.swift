@@ -1,5 +1,4 @@
 import AppKit
-import CoreGraphics
 import SwiftUI
 import ZislaCore
 import ZislaKit
@@ -24,24 +23,19 @@ enum DesktopPinPreview {
 
 @MainActor
 final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
-    private final class Panel: NSPanel {
-        var isEditing = false
-        override var canBecomeKey: Bool { isEditing }
-        override var canBecomeMain: Bool { false }
-    }
-
-    private static let desktopLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
     static let size = CGSize(width: 296, height: 188)
 
     @Published var preview: DesktopPinPreview = .loading
     @Published var draft: String?
     @Published var errorMessage: String?
+    @Published private(set) var interaction: DesktopPinPanel.Interaction = .idle
     private(set) var originalText: String?
     var previewTask: Task<Void, Never>?
 
-    private let panel: Panel
+    private let panel: DesktopPinPanel
     private let frameName: String
     var isVisible: Bool { panel.isVisible }
+    var frame: CGRect { panel.frame }
 
     init(
         id: UUID,
@@ -54,19 +48,25 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
         unpin: @escaping () -> Void
     ) {
         frameName = "DesktopPin-\(id.uuidString)"
-        panel = Panel(contentRect: initialFrame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel = DesktopPinPanel(contentRect: initialFrame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init()
         panel.isReleasedWhenClosed = false
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hidesOnDeactivate = false
-        panel.level = Self.desktopLevel
+        panel.level = DesktopPinPanel.desktopLevel
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         panel.delegate = self
         panel.setFrameUsingName(frameName)
         panel.setContentSize(Self.size)
         panel.setFrameAutosaveName(frameName)
         fitOnScreen()
+        panel.onInteractionChanged = { [weak self] interaction in
+            guard let self else { return }
+            let dropped = self.interaction == .dragging && interaction == .idle
+            self.interaction = interaction
+            if dropped, self.panel.isVisible { self.fitOnScreen() }
+        }
 
         let view = DesktopPinCard(window: self, sourceTitle: sourceTitle, sourceSymbol: sourceSymbol,
                                   edit: edit, save: save, unpin: unpin)
@@ -82,11 +82,13 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
     func hide() {
         previewTask?.cancel()
         panel.orderOut(nil)
+        panel.cancelInteraction()
     }
 
     func close() {
         previewTask?.cancel()
         panel.close()
+        panel.cancelInteraction()
         // Release the hosting view's reference to its observable window.
         panel.contentView = nil
         panel.setFrameAutosaveName("")
@@ -108,7 +110,26 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
                width: frame.width, height: frame.height)
     }
 
+    static func initialFrame(in bounds: CGRect, occupied: [CGRect]) -> CGRect {
+        let margin: CGFloat = 24
+        let gap: CGFloat = 12
+        let first = clampedFrame(
+            CGRect(origin: CGPoint(x: bounds.maxX - size.width - margin, y: bounds.maxY - size.height - margin), size: size),
+            in: bounds
+        )
+        let occupied = occupied.filter { bounds.intersects($0) }
+        for x in stride(from: first.minX, through: bounds.minX, by: -(size.width + gap)) {
+            for y in stride(from: first.minY, through: bounds.minY, by: -(size.height + gap)) {
+                let candidate = CGRect(origin: CGPoint(x: x, y: y), size: size)
+                if !occupied.contains(where: { !$0.insetBy(dx: -gap, dy: -gap).intersection(candidate).isEmpty }) { return candidate }
+            }
+        }
+        let offset = CGFloat(occupied.count % 6) * 20
+        return clampedFrame(first.offsetBy(dx: -offset, dy: -offset), in: bounds)
+    }
+
     func beginTextEdit(_ text: String) {
+        panel.cancelInteraction()
         originalText = text
         draft = text
         errorMessage = nil
@@ -118,12 +139,13 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func endTextEdit() {
+        panel.cancelInteraction()
         originalText = nil
         draft = nil
         errorMessage = nil
         panel.isEditing = false
         if panel.isKeyWindow { panel.orderOut(nil) }
-        panel.level = Self.desktopLevel
+        panel.level = DesktopPinPanel.desktopLevel
         panel.orderFrontRegardless()
     }
 
@@ -132,7 +154,7 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        panel.level = Self.desktopLevel
+        panel.level = DesktopPinPanel.desktopLevel
     }
 }
 
@@ -150,6 +172,7 @@ struct DesktopPinExcerpt {
 
 private struct DesktopPinCard: View {
     @ObservedObject var window: DesktopPinWindow
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.locale) private var locale
     @FocusState private var isEditingFocused: Bool
@@ -160,19 +183,23 @@ private struct DesktopPinCard: View {
     let unpin: () -> Void
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 4) {
                 Label(AppLocalization.string(sourceTitle, locale: locale), systemImage: sourceSymbol)
                     .font(.caption.weight(.semibold))
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    .overlay { DesktopPinDragArea() }
+                    .background { DesktopPinHitRegion(.header) }
 
                 if window.draft == nil {
-                    if window.preview.canEdit {
-                        action("编辑", symbol: "pencil", perform: edit)
+                    HStack(spacing: 4) {
+                        if window.preview.canEdit {
+                            action("编辑", symbol: "pencil", perform: edit)
+                        }
+                        action("取消固定", symbol: "pin.slash", perform: unpin)
                     }
-                    action("取消固定", symbol: "pin.slash", perform: unpin)
+                    .background { DesktopPinHitRegion(.actions) }
                 }
             }
             .frame(height: 24)
@@ -207,14 +234,18 @@ private struct DesktopPinCard: View {
         }
         .padding(12)
         .background {
-            let shape = RoundedRectangle(cornerRadius: 14)
             if reduceTransparency {
                 shape.fill(Color(nsColor: .windowBackgroundColor))
             } else {
                 shape.fill(.regularMaterial)
             }
         }
-        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.primary.opacity(0.12)) }
+        .overlay {
+            shape.strokeBorder(.primary.opacity(window.interaction == .idle ? 0.12 : 0.28))
+                .allowsHitTesting(false)
+        }
+        .scaleEffect(reduceMotion ? 1 : window.interaction.scale)
+        .animation(reduceMotion ? nil : ZislaMotion.press, value: window.interaction)
     }
 
     private func action(_ title: String, symbol: String, perform: @escaping () -> Void) -> some View {
@@ -289,15 +320,33 @@ private struct DesktopPinText: View {
     }
 }
 
-private struct DesktopPinDragArea: NSViewRepresentable {
-    final class DragView: NSView {
-        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+private struct DesktopPinHitRegion: NSViewRepresentable {
+    enum Kind { case header, actions }
 
-        override func mouseDown(with event: NSEvent) {
-            window?.performDrag(with: event)
+    let kind: Kind
+
+    init(_ kind: Kind) { self.kind = kind }
+
+    final class RegionView: NSView {
+        var kind: Kind = .header
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let panel = window as? DesktopPinPanel else { return }
+            switch kind {
+            case .header: panel.headerRegion = self
+            case .actions: panel.actionRegion = self
+            }
         }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 
-    func makeNSView(context: Context) -> DragView { DragView() }
-    func updateNSView(_ view: DragView, context: Context) {}
+    func makeNSView(context: Context) -> RegionView {
+        let view = RegionView()
+        view.kind = kind
+        return view
+    }
+
+    func updateNSView(_ view: RegionView, context: Context) {}
 }

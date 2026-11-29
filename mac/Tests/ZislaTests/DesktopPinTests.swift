@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 import Foundation
 import Testing
 import ZislaCore
@@ -109,6 +110,101 @@ struct DesktopPinTests {
         let bounds = CGRect(x: -1_200, y: -100, width: 1_000, height: 800)
         let offscreen = CGRect(x: -10, y: -200, width: 296, height: 188)
         #expect(DesktopPinWindow.clampedFrame(offscreen, in: bounds) == CGRect(x: -496, y: -100, width: 296, height: 188))
+    }
+
+    @Test
+    func previewUsesTheDesktopLayerBelowRegularWindows() {
+        #expect(DesktopPinPanel.desktopLevel.rawValue > Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+        #expect(DesktopPinPanel.desktopLevel.rawValue < NSWindow.Level.normal.rawValue)
+    }
+
+    @Test
+    func newPinsUseSeparateSlotsOnTheRightSideOfTheDisplay() {
+        let screen = CGRect(x: -1_200, y: -100, width: 1_200, height: 750)
+        let size = DesktopPinWindow.size
+        let first = DesktopPinWindow.initialFrame(in: screen, occupied: [])
+        #expect(first.maxX == screen.maxX - 24)
+        #expect(first.maxY == screen.maxY - 24)
+        let second = DesktopPinWindow.initialFrame(in: screen, occupied: [first])
+        #expect(second.minX == first.minX)
+        #expect(second.minY == first.minY - size.height - 12)
+        #expect(!first.intersects(second))
+
+        let third = DesktopPinWindow.initialFrame(in: screen, occupied: [first, second])
+        let fourth = DesktopPinWindow.initialFrame(in: screen, occupied: [first, second, third])
+        #expect(screen.contains(fourth))
+        #expect(fourth.minX < first.minX)
+        #expect(![first, second, third].contains { $0.intersects(fourth) })
+    }
+
+    @Test
+    func pressingAndDraggingFromTheBodyKeepsTheOriginalPointerOffset() throws {
+        let panel = makePanel()
+        defer { panel.close() }
+        let original = panel.frame.origin
+        var phases: [DesktopPinPanel.Interaction] = []
+        panel.onInteractionChanged = { phases.append($0) }
+
+        #expect(try pointer(.leftMouseDown, x: 70, y: 80, in: panel))
+        #expect(panel.interaction == .pressed)
+        #expect(try pointer(.leftMouseDragged, x: 72, y: 81, in: panel))
+        #expect(panel.frame.origin == original)
+
+        #expect(try pointer(.leftMouseDragged, x: 110, y: 125, in: panel))
+        #expect(panel.interaction == .dragging)
+        #expect(panel.frame.origin == CGPoint(x: original.x + 40, y: original.y + 45))
+        let nextPointer = CGPoint(x: original.x + 160, y: original.y + 105)
+        #expect(try pointer(.leftMouseDragged, x: 100, y: 40, in: panel, screenPoint: nextPointer))
+        #expect(panel.frame.origin == CGPoint(x: original.x + 90, y: original.y + 25))
+
+        #expect(try pointer(.leftMouseUp, x: 300, y: 200, in: panel))
+        #expect(panel.interaction == .idle)
+        #expect(phases == [.pressed, .dragging, .idle])
+    }
+
+    @Test
+    func clickFeedbackClearsAndButtonsAndTextEditingKeepTheirEvents() throws {
+        let panel = makePanel()
+        defer { panel.close() }
+        let original = panel.frame.origin
+
+        #expect(try pointer(.leftMouseDown, x: 70, y: 80, in: panel))
+        #expect(panel.interaction.scale < 1)
+        #expect(try pointer(.leftMouseUp, x: 70, y: 80, in: panel))
+        #expect(panel.interaction == .idle)
+        #expect(panel.frame.origin == original)
+
+        #expect(!(try pointer(.leftMouseDown, x: 251, y: 155, in: panel)))
+        panel.isEditing = true
+        #expect(!(try pointer(.leftMouseDown, x: 70, y: 80, in: panel)))
+        #expect(try pointer(.leftMouseDown, x: 70, y: 155, in: panel))
+        panel.cancelInteraction()
+        #expect(!(try pointer(.leftMouseDragged, x: 100, y: 125, in: panel)))
+        #expect(panel.interaction == .idle)
+        #expect(panel.frame.origin == original)
+    }
+
+    private func makePanel() -> DesktopPinPanel {
+        _ = NSApplication.shared
+        let panel = DesktopPinPanel(contentRect: CGRect(x: 100, y: 100, width: 296, height: 188),
+                                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        let content = NSView(frame: CGRect(origin: .zero, size: panel.frame.size))
+        let header = NSView(frame: CGRect(x: 12, y: 144, width: 216, height: 24))
+        let actions = NSView(frame: CGRect(x: 232, y: 144, width: 52, height: 24))
+        content.addSubview(header)
+        content.addSubview(actions)
+        panel.contentView = content
+        panel.headerRegion = header
+        panel.actionRegion = actions
+        return panel
+    }
+
+    private func pointer(_ type: NSEvent.EventType, x: CGFloat, y: CGFloat, in panel: DesktopPinPanel, screenPoint: CGPoint? = nil) throws -> Bool {
+        let event = try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: y), modifierFlags: [],
+                                                    timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+                                                    eventNumber: 0, clickCount: 1, pressure: 1))
+        return panel.handlePointerEvent(event) { screenPoint ?? panel.convertPoint(toScreen: event.locationInWindow) }
     }
 }
 

@@ -453,7 +453,7 @@ export const ptBR = createCatalog({
         "entry": "Ajustes → Recursos → Janela → Itens fixados na mesa",
         "steps": [
           "Clique com o botão direito em um item em “Prateleira”, “Histórico da área de transferência”, “Notas Rápidas” ou “Eventos do Calendário” e escolha “Fixar na mesa”.",
-          "Arraste o cartão pelo cabeçalho. As prévias longas mostram o início e o fim. Escolha “Editar” para alterar o conteúdo completo.",
+          "Arraste o cartão pelo conteúdo ou pelo cabeçalho. Ele diminui um pouco ao pressionar e volta ao tamanho normal ao soltar. As prévias longas mostram o início e o fim. Escolha “Editar” para alterar o conteúdo completo.",
           "Escolha “Deixar de fixar” para remover um cartão. Desative “Itens fixados na mesa” para ocultar todos os cartões. Reative a opção para restaurá-los."
         ],
         "shortcuts": "Ao editar texto em um cartão, pressione Command+Return para salvar ou Esc para cancelar.",

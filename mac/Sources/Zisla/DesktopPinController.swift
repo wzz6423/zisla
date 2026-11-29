@@ -128,10 +128,7 @@ final class DesktopPinController {
 
     private func makeWindow(for pin: DesktopPin) -> DesktopPinWindow? {
         guard let screen = WindowPlacement.screenUnderMouse() else { return nil }
-        let size = DesktopPinWindow.size
-        let offset = CGFloat(windows.count % 8) * 22
-        let origin = CGPoint(x: screen.visibleFrame.minX + 24 + offset,
-                             y: screen.visibleFrame.maxY - size.height - 24 - offset)
+        let frame = DesktopPinWindow.initialFrame(in: screen.visibleFrame, occupied: windows.values.map(\.frame))
         let (title, symbol) = switch pin.source {
         case .shelf: ("中转站", "tray.full")
         case .clipboard: ("剪贴板历史", "clipboard")
@@ -141,7 +138,7 @@ final class DesktopPinController {
         let id = pin.id
         return DesktopPinWindow(
             id: id, sourceTitle: title, sourceSymbol: symbol, languageStore: model.languageStore,
-            initialFrame: CGRect(origin: origin, size: size),
+            initialFrame: frame,
             edit: { [weak self] in self?.edit(id) },
             save: { [weak self] in self?.saveText(id) },
             unpin: { [weak self] in self?.unpin(id) }

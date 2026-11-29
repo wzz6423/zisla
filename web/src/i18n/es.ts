@@ -453,7 +453,7 @@ export const es = createCatalog({
         "entry": "Ajustes → Funciones → Ventana → Elementos fijados al escritorio",
         "steps": [
           "Haz clic derecho en un elemento de «Estante», «Historial del portapapeles», «Notas Rápidas» o «Eventos de Calendario» y elige «Fijar al escritorio».",
-          "Arrastra la tarjeta por su encabezado. Las vistas previas largas muestran el principio y el final. Elige «Editar» para editar el contenido completo.",
+          "Arrastra la tarjeta desde el contenido o el encabezado. Se encoge ligeramente al pulsarla y recupera su tamaño al soltarla. Las vistas previas largas muestran el principio y el final. Elige «Editar» para editar el contenido completo.",
           "Elige «Dejar de fijar» para quitar una tarjeta. Desactiva «Elementos fijados al escritorio» para ocultarlas todas y vuelve a activarlo para recuperarlas."
         ],
         "shortcuts": "Al editar texto en una tarjeta, pulsa Comando+Retorno para guardar o Esc para cancelar.",

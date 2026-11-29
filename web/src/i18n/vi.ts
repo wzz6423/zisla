@@ -342,7 +342,7 @@ export const vi = createCatalog({
         "entry": "Cài đặt → Tính năng → Cửa sổ → Ghim trên màn hình nền",
         "steps": [
           "Bấm chuột phải vào một mục trong “Kệ tạm”, “Lịch sử clipboard”, “Ghi chú nhanh” hoặc “Sự kiện Lịch”, rồi chọn “Ghim lên màn hình nền”.",
-          "Kéo phần đầu thẻ để di chuyển. Bản xem trước dài hiển thị phần đầu và phần cuối. Chọn “Chỉnh sửa” để sửa toàn bộ nội dung.",
+          "Kéo thẻ từ phần nội dung hoặc phần đầu. Thẻ thu nhỏ nhẹ khi nhấn và trở về kích thước ban đầu khi thả. Bản xem trước dài hiển thị phần đầu và phần cuối. Chọn “Chỉnh sửa” để sửa toàn bộ nội dung.",
           "Chọn “Bỏ ghim” để gỡ thẻ. Tắt “Ghim trên màn hình nền” để ẩn tất cả thẻ. Bật lại để hiện các thẻ đã lưu."
         ],
         "shortcuts": "Khi sửa văn bản trên thẻ, nhấn Command+Return để lưu hoặc Esc để hủy.",
