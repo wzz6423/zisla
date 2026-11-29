@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import SQLite3
 import Testing
@@ -166,6 +167,27 @@ struct BrowserDownloadFileNameResolverTests {
     }
 
     @Test
+    func concurrentBrowserLookupsKeepTheirOwnResults() throws {
+        let fixture = try BrowserDownloadHistoryFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        var alias = try #require(URLComponents(url: fixture.temporaryURL, resolvingAgainstBaseURL: false))
+        alias.host = "localhost"
+        let edgeURL = try #require(alias.url)
+        try #require(edgeURL != fixture.temporaryURL && edgeURL.path == fixture.temporaryURL.path)
+        let edgeHistory = fixture.home.appendingPathComponent("Library/Application Support/Microsoft Edge/Default/History")
+        try fixture.insertDownload(targetPath: "/Downloads/chrome.dmg")
+        try fixture.insertDownload(targetPath: "/Downloads/edge.dmg", databaseURL: edgeHistory)
+
+        let resolver = BrowserDownloadFileNameResolver(homeDirectory: fixture.home)
+        let unrelated = fixture.temporaryURL.deletingLastPathComponent().appendingPathComponent("unrelated.crdownload")
+        #expect(resolver.fileNames(for: [unrelated: .chrome]).isEmpty)
+        #expect(resolver.fileNames(for: [fixture.temporaryURL: .chrome, edgeURL: .edge]) == [
+            fixture.temporaryURL: "chrome.dmg",
+            edgeURL: "edge.dmg",
+        ])
+    }
+
+    @Test
     func seededQuotedAndUnicodePathsOnlyResolveTheirOwnTargets() throws {
         let fixture = try BrowserDownloadHistoryFixture()
         defer { try? FileManager.default.removeItem(at: fixture.root) }
@@ -231,5 +253,109 @@ struct BrowserDownloadFileNameResolverTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted() == filesBefore)
         #expect(try filesBefore.map { try Data(contentsOf: directory.appendingPathComponent($0)) } == dataBefore)
         #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.root.path).sorted() == temporaryBefore)
+    }
+
+    @Test(arguments: ["DELETE", "WAL"])
+    func unchangedHistorySkipsRecopyWhileDatabaseAndWalUpdatesResolve(journalMode: String) throws {
+        let fixture = try BrowserDownloadHistoryFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let tempDir = fixture.root.appendingPathComponent("ScratchTemp", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+
+        try fixture.insertDownload(currentPath: "/Other/unrelated.crdownload", targetPath: "/Downloads/unrelated.dmg")
+        var database: OpaquePointer?
+        #expect(sqlite3_open(fixture.databaseURL.path, &database) == SQLITE_OK)
+        defer { sqlite3_close(database) }
+        try #require(sqlite3_exec(database, """
+        PRAGMA locking_mode=EXCLUSIVE;
+        PRAGMA journal_mode=\(journalMode);
+        PRAGMA wal_autocheckpoint=0;
+        UPDATE downloads SET target_path='/Downloads/updated-unrelated.dmg';
+        """, nil, nil, nil) == SQLITE_OK)
+
+        let resolver = BrowserDownloadFileNameResolver(homeDirectory: fixture.home, temporaryDirectory: tempDir)
+        let oldDate: [FileAttributeKey: Any] = [.modificationDate: Date(timeIntervalSince1970: 1_000)]
+        try FileManager.default.setAttributes(oldDate, ofItemAtPath: tempDir.path)
+        let beforeFirst = try modifiedTime(at: tempDir)
+        #expect(resolver.fileNames(for: [fixture.temporaryURL: .chrome]).isEmpty)
+        #expect(try modifiedTime(at: tempDir) != beforeFirst, "First unresolved lookup must inspect History")
+
+        let other = URL(fileURLWithPath: "/Other/unrelated.crdownload")
+        #expect(resolver.fileNames(for: [other: .chrome])[other] == "updated-unrelated.dmg")
+        try FileManager.default.setAttributes(oldDate, ofItemAtPath: tempDir.path)
+        #expect(resolver.fileNames(for: [fixture.temporaryURL: .chrome]).isEmpty)
+        #expect(try modifiedTime(at: tempDir) == beforeFirst, "Unchanged History must not be copied again for the same path")
+
+        let escapedPath = fixture.temporaryURL.path.replacingOccurrences(of: "'", with: "''")
+        let historyBefore = try Data(contentsOf: fixture.databaseURL)
+        let wal = URL(fileURLWithPath: fixture.databaseURL.path + "-wal")
+        let walBefore = journalMode == "WAL" ? try Data(contentsOf: wal) : nil
+        try #require(sqlite3_exec(
+            database,
+            "INSERT INTO downloads VALUES ('\(escapedPath)', '/Downloads/Cursor.dmg', 0, 2);",
+            nil, nil, nil
+        ) == SQLITE_OK)
+        if let walBefore {
+            #expect(try Data(contentsOf: fixture.databaseURL) == historyBefore)
+            #expect(try Data(contentsOf: wal) != walBefore)
+        }
+        let names = resolver.fileNames(for: [fixture.temporaryURL: .chrome])
+        #expect(names[fixture.temporaryURL] == "Cursor.dmg")
+    }
+
+    @Test
+    func sharedProtoDBUpdateInvalidatesCachedUnresolvedLookup() throws {
+        let fixture = try BrowserDownloadMetadataFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.history.root) }
+        try fixture.write([.init(
+            key: "21_download,other-guid",
+            sequence: 1,
+            value: BrowserDownloadMetadataFixture.download(
+                current: "/Other/unrelated.crdownload",
+                target: "/Downloads/other.dmg"
+            )
+        )])
+        let resolver = BrowserDownloadFileNameResolver(homeDirectory: fixture.history.home)
+        #expect(resolver.fileNames(for: [fixture.history.temporaryURL: .chrome]).isEmpty)
+
+        let log = fixture.directory.appendingPathComponent("000002.log")
+        let appended = BrowserDownloadMetadataFixture.physical(
+            BrowserDownloadMetadataFixture.batch(.init(
+                key: "21_download,current-guid",
+                sequence: 2,
+                value: BrowserDownloadMetadataFixture.download(
+                    current: fixture.history.temporaryURL.path,
+                    target: "/Downloads/Cursor.dmg"
+                )
+            ))
+        )
+        let existing = try Data(contentsOf: log)
+        try (existing + appended).write(to: log)
+        #expect(
+            resolver.fileNames(for: [fixture.history.temporaryURL: .chrome])[fixture.history.temporaryURL]
+                == "Cursor.dmg"
+        )
+    }
+
+    @Test
+    func failedHistoryQueryIsRetried() throws {
+        let fixture = try BrowserDownloadHistoryFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        try Data("invalid database".utf8).write(to: fixture.databaseURL)
+        let tempDir = fixture.root.appendingPathComponent("ScratchTemp", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        let resolver = BrowserDownloadFileNameResolver(homeDirectory: fixture.home, temporaryDirectory: tempDir)
+        #expect(resolver.fileNames(for: [fixture.temporaryURL: .chrome]).isEmpty)
+
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000)], ofItemAtPath: tempDir.path)
+        let beforeRetry = try modifiedTime(at: tempDir)
+        #expect(resolver.fileNames(for: [fixture.temporaryURL: .chrome]).isEmpty)
+        #expect(try modifiedTime(at: tempDir) != beforeRetry, "A query failure must not be cached as a successful miss")
+    }
+
+    private func modifiedTime(at url: URL) throws -> (Int, Int) {
+        var metadata = stat()
+        try #require(lstat(url.path, &metadata) == 0)
+        return (metadata.st_mtimespec.tv_sec, metadata.st_mtimespec.tv_nsec)
     }
 }

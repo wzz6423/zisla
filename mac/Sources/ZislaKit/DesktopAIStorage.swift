@@ -4,27 +4,33 @@ import SQLite3
 
 /// Best-effort, read-only access to third-party metadata. Never migrates or creates their stores.
 enum DesktopAIStorage {
+    enum QueryError: Error { case unavailable }
+
     static func rows(at url: URL, sql: String, limit: Int = 10_000) -> [[String: Any]] {
-        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+        (try? queryRows(at: url, sql: sql, limit: limit)) ?? []
+    }
+
+    static func queryRows(at url: URL, sql: String, limit: Int = 10_000) throws -> [[String: Any]] {
+        guard FileManager.default.fileExists(atPath: url.path) else { throw QueryError.unavailable }
         var database: OpaquePointer?
         guard sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX, nil) == SQLITE_OK,
               let database else {
             sqlite3_close(database)
-            return []
+            throw QueryError.unavailable
         }
         defer { sqlite3_close(database) }
         sqlite3_busy_timeout(database, 500)
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
             sqlite3_finalize(statement)
-            return []
+            throw QueryError.unavailable
         }
         defer { sqlite3_finalize(statement) }
         var rows: [[String: Any]] = []
         while rows.count < limit {
             let result = sqlite3_step(statement)
             if result == SQLITE_DONE { return rows }
-            guard result == SQLITE_ROW else { return [] }
+            guard result == SQLITE_ROW else { throw QueryError.unavailable }
             var row: [String: Any] = [:]
             for index in 0..<sqlite3_column_count(statement) {
                 let key = String(cString: sqlite3_column_name(statement, index))

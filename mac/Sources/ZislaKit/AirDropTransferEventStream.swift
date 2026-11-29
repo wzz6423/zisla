@@ -51,6 +51,8 @@ final class AirDropTransferEventStream {
         self.onUnavailable = onUnavailable
     }
 
+    isolated deinit { stop() }
+
     func start() -> Bool {
         guard connection == nil else { return true }
         guard Bundle(path: "/System/Library/PrivateFrameworks/Sharing.framework")?.load() == true,
