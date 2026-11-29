@@ -90,6 +90,7 @@ public enum ClipboardAssistantKind: String, Codable, CaseIterable, Sendable, Equ
 public enum ClipboardAssistantSearchEngine: String, Codable, CaseIterable, Sendable, Equatable {
     case google
     case bing
+    case yuanbao
     case baidu
     case sogou
     case quark
@@ -99,6 +100,10 @@ public enum ClipboardAssistantSearchEngine: String, Codable, CaseIterable, Senda
     case yandex
     case custom
 
+    public static func regionalDefault(for locale: Locale = .current) -> Self {
+        locale.region?.identifier == "CN" ? .yuanbao : .google
+    }
+
     /// Builds the search URL for a query; returns `nil` for queries that cannot be encoded.
     public func queryURL(for text: String, customURL: String = "") -> URL? {
         if self == .custom {
@@ -107,6 +112,10 @@ public enum ClipboardAssistantSearchEngine: String, Codable, CaseIterable, Senda
         guard let endpoint else { return nil }
         var components = URLComponents(string: endpoint)
         components?.queryItems = [URLQueryItem(name: queryParameter, value: text)]
+        // Yuanbao decodes literal plus signs as spaces in its search query.
+        if self == .yuanbao, let encodedQuery = components?.percentEncodedQuery {
+            components?.percentEncodedQuery = encodedQuery.replacingOccurrences(of: "+", with: "%2B")
+        }
         return components?.url
     }
 
@@ -114,6 +123,7 @@ public enum ClipboardAssistantSearchEngine: String, Codable, CaseIterable, Senda
         switch self {
         case .google: "https://www.google.com/search"
         case .bing: "https://www.bing.com/search"
+        case .yuanbao: "https://so.qq.com/isearch"
         case .baidu: "https://www.baidu.com/s"
         case .sogou: "https://www.sogou.com/web"
         case .quark: "https://quark.sm.cn/s"
@@ -128,7 +138,7 @@ public enum ClipboardAssistantSearchEngine: String, Codable, CaseIterable, Senda
     private var queryParameter: String {
         switch self {
         case .baidu: "wd"
-        case .sogou: "query"
+        case .yuanbao, .sogou: "query"
         case .yandex: "text"
         default: "q"
         }

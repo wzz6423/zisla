@@ -912,6 +912,18 @@ struct ClipboardAssistantSearchEngineTests {
     }
 
     @Test
+    func yuanbaoPreservesTheSearchTermInItsResultURL() throws {
+        let text = "Swift 语言 C++ & #编程"
+        let url = try #require(ClipboardAssistantSearchEngine.yuanbao.queryURL(for: text))
+        let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        #expect(components.scheme == "https")
+        #expect(components.host == "so.qq.com")
+        #expect(components.path == "/isearch")
+        #expect(components.queryItems == [URLQueryItem(name: "query", value: text)])
+        #expect(components.percentEncodedQuery?.contains("C%2B%2B") == true)
+    }
+
+    @Test
     func encodesQueryParameters() throws {
         let url = try #require(ClipboardAssistantSearchEngine.google.queryURL(for: "a b&c=d"))
         let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))

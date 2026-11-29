@@ -2974,10 +2974,29 @@ struct FeatureSettingsTests {
         #expect(cleared.clipboardAssistantMouseButton == nil)
     }
 
+    @Test(arguments: [
+        ("en_CN", ClipboardAssistantSearchEngine.yuanbao),
+        ("zh_Hans_US", .google),
+        ("zh_Hant_HK", .google),
+        ("zh_Hant_TW", .google),
+        ("en", .google),
+    ])
+    func clipboardAssistantSearchEngineDefaultsByRegion(_ identifier: String, _ expected: ClipboardAssistantSearchEngine) {
+        #expect(ClipboardAssistantSearchEngine.regionalDefault(for: Locale(identifier: identifier)) == expected)
+    }
+
+    @Test(arguments: [ClipboardAssistantSearchEngine.baidu, .google, .yuanbao])
+    func clipboardAssistantSearchEngineSelectionRoundTrips(_ engine: ClipboardAssistantSearchEngine) throws {
+        let settings = FeatureSettings(clipboardAssistantSearchEngine: engine)
+        let decoded = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(settings))
+        #expect(decoded.clipboardAssistantSearchEngine == engine)
+    }
+
     @Test
     func clipboardAssistantPreferenceFieldsRoundTripAndDefaultOnLegacyJSON() throws {
         let defaults = FeatureSettings.default
-        #expect(defaults.clipboardAssistantSearchEngine == .google)
+        let searchEngine: ClipboardAssistantSearchEngine = Locale.current.region?.identifier == "CN" ? .yuanbao : .google
+        #expect(defaults.clipboardAssistantSearchEngine == searchEngine)
         #expect(defaults.clipboardAssistantCustomSearchURL.isEmpty)
         #expect(!defaults.clipboardAssistantLightweightMode)
         #expect(defaults.clipboardAssistantDisplayDuration == .fiveSeconds)
@@ -3022,7 +3041,7 @@ struct FeatureSettingsTests {
             FeatureSettings.self,
             from: JSONSerialization.data(withJSONObject: legacyDictionary)
         )
-        #expect(legacy.clipboardAssistantSearchEngine == .google)
+        #expect(legacy.clipboardAssistantSearchEngine == searchEngine)
         #expect(legacy.clipboardAssistantCustomSearchURL.isEmpty)
         #expect(!legacy.clipboardAssistantLightweightMode)
         #expect(legacy.clipboardAssistantDisplayDuration == .fiveSeconds)

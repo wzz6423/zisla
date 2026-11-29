@@ -221,7 +221,8 @@ export const vi = createCatalog({
           "Mở bảng nhớ tạm, lọc hoặc tìm kiếm rồi sao chép mục.",
           "Sao chép ảnh mẫu có chữ rõ, chờ nhận dạng cục bộ trong nền rồi tìm một từ trong ảnh để tìm lại ảnh gốc.",
           "Nhấp chuột phải vào ảnh để nhận dạng hoặc sao chép chữ; có thể hủy khi đang nhận dạng. Nhận dạng trong nền không tự sao chép chữ.",
-          "Dán vào ứng dụng đích; với nội dung mới sao chép, chọn bước tiếp theo trong cửa sổ nhanh."
+          "Dán vào ứng dụng đích; với nội dung mới sao chép, chọn bước tiếp theo trong cửa sổ nhanh.",
+          "Chọn công cụ tìm kiếm trong Cài đặt → Thao tác nhanh → Công cụ tìm kiếm. Nếu vùng của macOS là Trung Quốc đại lục, công cụ mặc định là Tìm kiếm Yuanbao. Các vùng khác dùng Google. Bản cập nhật giữ nguyên lựa chọn đã lưu."
         ],
         "shortcuts": "Command+1…9 rồi Command+0 theo thứ tự hành động. Cấu hình mới có thêm Command+N cho hành động đầu; Command+Delete đóng cửa sổ. Giữ nguyên phím đã lưu hoặc xóa.",
         "permissions": "Lịch sử và nhận dạng chạy cục bộ. Phím bổ trợ/chuột cần Giám sát đầu vào; cử chỉ sao chép tùy chọn cần Trợ năng. Dịch dùng dịch vụ đã chọn.",
