@@ -247,14 +247,23 @@ public final class ClipboardHistoryStore: ObservableObject {
     }
 
     @discardableResult
-    private func insert(_ content: ClipboardHistoryContent, pinned: Bool, sourceApp: ClipboardSourceApp?) -> Bool {
+    public func recordEditedText(_ text: String) -> Bool {
+        insert(.text(text), pinned: false, sourceApp: nil, deduplicatingContent: false)
+    }
+
+    private func insert(
+        _ content: ClipboardHistoryContent,
+        pinned: Bool,
+        sourceApp: ClipboardSourceApp?,
+        deduplicatingContent: Bool = true
+    ) -> Bool {
         guard isStorable(content) else { return false }
 
         let now = persistenceCompatibleDate()
         let pageBoundary = items.last
         let item: ClipboardHistoryItem
-        let existingContentIsVisible = items.contains { $0.content == content }
-        if let index = items.firstIndex(where: { $0.content == content }) {
+        let existingIndex = deduplicatingContent ? items.firstIndex(where: { $0.content == content }) : nil
+        if let index = existingIndex {
             var existing = items.remove(at: index)
             existing.content = content
             existing.lastCopiedAt = now
@@ -275,9 +284,9 @@ public final class ClipboardHistoryStore: ObservableObject {
                 trimToPageSize()
             }
         }
-        schedulePersistence(.upsert(item, capacity: capacity))
+        schedulePersistence(.upsert(item, capacity: capacity, deduplicatingContent: deduplicatingContent))
         if item.content.isImage, item.recognizedImageText == nil, imageRecognitionEnabled, imageTextRecognizer != nil {
-            if existingContentIsVisible || item.isPinned {
+            if existingIndex != nil || item.isPinned {
                 imageRecognitionPinnedStates[item.id] = item.isPinned
             }
             enqueueImageRecognition(id: item.id)
@@ -303,7 +312,7 @@ public final class ClipboardHistoryStore: ObservableObject {
         } else {
             items.remove(at: index)
         }
-        schedulePersistence(.upsert(item, capacity: capacity))
+        schedulePersistence(.upsert(item, capacity: capacity, deduplicatingContent: false))
     }
 
     public func remove(id: UUID) {

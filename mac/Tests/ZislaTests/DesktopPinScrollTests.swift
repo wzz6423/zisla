@@ -36,7 +36,7 @@ struct DesktopPinScrollTests {
         #expect(scrollView(in: host) == nil)
 
         let events = try [NSEvent.EventType.leftMouseDown, .leftMouseUp].map { type in
-            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: 144, y: 80), modifierFlags: [],
+            try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: 80, y: 155), modifierFlags: [],
                                             timestamp: 0, windowNumber: window.panel.windowNumber, context: nil,
                                             eventNumber: 0, clickCount: 1, pressure: 1))
         }

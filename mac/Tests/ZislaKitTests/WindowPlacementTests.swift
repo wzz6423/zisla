@@ -127,6 +127,24 @@ struct WindowPlacementTests {
         #expect(screenSaverWindow.level == .screenSaver)
     }
 
+    @Test @MainActor
+    func leavesPanelsThatOnlyNeedKeyStatusForTextAtTheirChosenLevel() {
+        let panel = NSPanel(
+            contentRect: CGRect(x: 0, y: 0, width: 320, height: 180),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.becomesKeyOnlyIfNeeded = true
+        let desktopLevel = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 1)
+        panel.level = desktopLevel
+        WindowPlacement.installTransientWindowPromotion()
+
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: panel)
+
+        #expect(panel.level == desktopLevel)
+    }
+
     /// The authorization anchor host should center on the requested screen's visible frame, stay tiny and invisible yet keyable,
     /// so the system permission sheet follows that screen. Tests only verify placement logic—no activate/front system side effects,
     /// and do not mock the system prompt itself.

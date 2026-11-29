@@ -155,7 +155,7 @@ struct DesktopPinTests {
         #expect(window.isAlwaysOnTop)
         #expect(panel.level.rawValue > NSWindow.Level.floating.rawValue)
         #expect(panel.collectionBehavior.contains([.canJoinAllSpaces, .fullScreenAuxiliary, .canJoinAllApplications]))
-        #expect(!panel.canBecomeKey && !panel.isVisible)
+        #expect(!panel.isKeyWindow && !panel.isVisible)
 
         panel.isEditing = true
         window.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification, object: panel))
@@ -189,22 +189,22 @@ struct DesktopPinTests {
     }
 
     @Test
-    func pressingAndDraggingFromTheBodyKeepsTheOriginalPointerOffset() throws {
+    func draggingFromTheHeaderKeepsTheOriginalPointerOffset() throws {
         let panel = makePanel()
         defer { panel.close() }
         let original = panel.frame.origin
         var phases: [DesktopPinPanel.Interaction] = []
         panel.onInteractionChanged = { phases.append($0) }
 
-        #expect(try pointer(.leftMouseDown, x: 70, y: 80, in: panel))
+        #expect(try pointer(.leftMouseDown, x: 70, y: 155, in: panel))
         #expect(panel.interaction == .pressed)
-        #expect(try pointer(.leftMouseDragged, x: 72, y: 81, in: panel))
+        #expect(try pointer(.leftMouseDragged, x: 72, y: 156, in: panel))
         #expect(panel.frame.origin == original)
 
-        #expect(try pointer(.leftMouseDragged, x: 110, y: 125, in: panel))
+        #expect(try pointer(.leftMouseDragged, x: 110, y: 200, in: panel))
         #expect(panel.interaction == .dragging)
         #expect(panel.frame.origin == CGPoint(x: original.x + 40, y: original.y + 45))
-        let nextPointer = CGPoint(x: original.x + 160, y: original.y + 105)
+        let nextPointer = CGPoint(x: original.x + 160, y: original.y + 180)
         #expect(try pointer(.leftMouseDragged, x: 100, y: 40, in: panel, screenPoint: nextPointer))
         #expect(panel.frame.origin == CGPoint(x: original.x + 90, y: original.y + 25))
 
@@ -214,18 +214,21 @@ struct DesktopPinTests {
     }
 
     @Test
-    func clickFeedbackClearsAndButtonsAndTextEditingKeepTheirEvents() throws {
+    func headerFeedbackClearsAndTheContentAndButtonsKeepTheirEvents() throws {
         let panel = makePanel()
         defer { panel.close() }
         let original = panel.frame.origin
 
-        #expect(try pointer(.leftMouseDown, x: 70, y: 80, in: panel))
+        #expect(try pointer(.leftMouseDown, x: 70, y: 155, in: panel))
         #expect(panel.interaction.scale < 1)
-        #expect(try pointer(.leftMouseUp, x: 70, y: 80, in: panel))
+        #expect(try pointer(.leftMouseUp, x: 70, y: 155, in: panel))
         #expect(panel.interaction == .idle)
         #expect(panel.frame.origin == original)
 
         #expect(!(try pointer(.leftMouseDown, x: 251, y: 155, in: panel)))
+        #expect(!(try pointer(.leftMouseDown, x: 70, y: 80, in: panel)))
+        #expect(!(try pointer(.leftMouseDragged, x: 100, y: 80, in: panel)))
+        #expect(panel.frame.origin == original)
         panel.isEditing = true
         #expect(!(try pointer(.leftMouseDown, x: 70, y: 80, in: panel)))
         #expect(try pointer(.leftMouseDown, x: 70, y: 155, in: panel))
@@ -233,6 +236,44 @@ struct DesktopPinTests {
         #expect(!(try pointer(.leftMouseDragged, x: 100, y: 125, in: panel)))
         #expect(panel.interaction == .idle)
         #expect(panel.frame.origin == original)
+    }
+
+    @Test
+    func previewTextCanBecomeTheResponderForSelectionAndCopy() async throws {
+        _ = NSApplication.shared
+        let id = UUID()
+        let defaults = try #require(UserDefaults(suiteName: "DesktopPinTests.\(id)"))
+        let window = DesktopPinWindow(
+            id: id, sourceTitle: "剪贴板历史", sourceSymbol: "clipboard",
+            languageStore: AppLanguageStore(defaults: defaults),
+            initialFrame: CGRect(origin: CGPoint(x: 100, y: 100), size: DesktopPinWindow.size),
+            focus: {}, edit: {}, save: {}, toggleAlwaysOnTop: {}, unpin: {}
+        )
+        defer {
+            window.close()
+            DesktopPinWindow.removeSavedFrame(for: id)
+        }
+        let text = "Selectable desktop pin text"
+        window.preview = .text(text, editable: true)
+        let panel = window.panel
+        let host = try #require(panel.contentView)
+        await layout(host)
+
+        let textView = try #require(descendants(of: host).first {
+            $0.needsPanelToBecomeKey && $0.responds(to: #selector(NSText.copy(_:)))
+        })
+        #expect(panel.becomesKeyOnlyIfNeeded)
+        #expect(panel.canBecomeKey)
+        #expect(panel.makeFirstResponder(textView))
+        let selectAll = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+            windowNumber: panel.windowNumber, context: nil, characters: "a", charactersIgnoringModifiers: "a",
+            isARepeat: false, keyCode: 0
+        ))
+        #expect(panel.performKeyEquivalent(with: selectAll))
+        #expect(textView.accessibilitySelectedText() == text)
+        #expect(panel.level == DesktopPinPanel.desktopLevel)
+        #expect(!panel.isKeyWindow && !panel.isVisible)
     }
 
     @Test
@@ -330,7 +371,7 @@ struct DesktopPinTests {
         }
 
         try verifyBackdrop(expected: !reduceTransparency)
-        #expect(!window.panel.canBecomeKey && !window.panel.isVisible)
+        #expect(!window.panel.isKeyWindow && !window.panel.isVisible)
 
         window.setFocus(.pin(UUID()))
         await layout(host)
@@ -394,12 +435,9 @@ struct DesktopPinTests {
         panel.isReleasedWhenClosed = false
         let content = NSView(frame: CGRect(origin: .zero, size: panel.frame.size))
         let header = NSView(frame: CGRect(x: 12, y: 144, width: 216, height: 24))
-        let actions = NSView(frame: CGRect(x: 232, y: 144, width: 52, height: 24))
         content.addSubview(header)
-        content.addSubview(actions)
         panel.contentView = content
         panel.headerRegion = header
-        panel.actionRegion = actions
         return panel
     }
 

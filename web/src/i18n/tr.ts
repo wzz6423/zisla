@@ -343,12 +343,12 @@ export const tr = createCatalog({
         "entry": "Ayarlar → Özellikler → Pencere → Masaüstü sabitlemeleri",
         "steps": [
           "“Raf”, “Pano geçmişi”, “Hızlı Notlar” veya “Takvim Etkinlikleri” bölümündeki bir öğeye sağ tıklayıp “Masaüstüne sabitle” seçeneğini belirleyin.",
-          "Kartı içeriğinden veya başlığından sürükleyin. Bir kartı vurgulamak için karta tıklayın. Tüm kartları vurgulamak için masaüstünde boş bir yere tıklayın. Saydamlık açıkken bir uygulama penceresine döndüğünüzde kartlar macOS 26 ve sonraki sürümlerde Liquid Glass, önceki sürümlerde buzlu cam görünümünü kullanır. Kısa önizlemede metnin başı ve sonu görünür. Uzun metnin tamamını okumak için kartı tıklayıp kartın içinde kaydırın. İçeriğin tamamını değiştirmek için “Düzenle” seçeneğini belirleyin.",
+          "Kartı başlığından sürükleyin. Kopyalamak için karttaki metni seçip Command+C tuşlarına basın. Bir kartı vurgulamak için karta tıklayın. Tüm kartları vurgulamak için masaüstünde boş bir yere tıklayın. Saydamlık açıkken bir uygulama penceresine döndüğünüzde kartlar macOS 26 ve sonraki sürümlerde Liquid Glass, önceki sürümlerde buzlu cam görünümünü kullanır. Kısa önizlemede metnin başı ve sonu görünür. Uzun metnin tamamını okumak için kartı tıklayıp kartın içinde kaydırın. İçeriğin tamamını değiştirmek için “Düzenle” seçeneğini belirleyin.",
           "Kartı uygulama pencerelerinin önünde tutmak için “Her zaman üstte” seçeneğini belirleyin. Masaüstüne döndürmek için “Üstte tutmayı kaldır” seçeneğini belirleyin. Kartı kaldırmak için “Kapat” seçeneğini belirleyin. Tüm kartları gizlemek için “Masaüstü sabitlemeleri” ayarını kapatın. Kartları geri getirmek için ayarı yeniden açın."
         ],
         "shortcuts": "Karttaki metni düzenlerken kaydetmek için Command+Return, iptal etmek için Esc tuşlarına basın.",
         "permissions": "Notlar, Takvim ve Anımsatıcılar için mevcut izinleri kullanır.",
-        "output": "Pano değişiklikleri masaüstündeki kopyaya kaydedilir. Raf metni, hızlı not ve takvim değişiklikleri özgün öğeye yazılır. Görüntüler, videolar ve diğer dosyalar salt okunurdur."
+        "output": "Bir pano kartındaki değişiklikleri kaydettiğinizde kart güncellenir ve geçmişe yeni bir kayıt eklenir. Raf metni, hızlı not ve takvim değişiklikleri özgün öğeye yazılır. Görüntüler, videolar ve diğer dosyalar salt okunurdur."
       },
       "playback": {
         "title": "Oynatmayı seçip uygulama sesini karıştırın",

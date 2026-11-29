@@ -342,12 +342,12 @@ export const id = createCatalog({
         "entry": "Pengaturan → Fitur → Jendela → Sematan Desktop",
         "steps": [
           "Klik kanan item di “Rak”, “Riwayat clipboard”, “Catatan Cepat”, atau “Acara Kalender”, lalu pilih “Sematkan ke Desktop”.",
-          "Seret kartu dari isi atau bagian atasnya. Klik kartu untuk menyorotnya. Klik area kosong di desktop untuk menyorot semua kartu. Saat kembali ke jendela aplikasi dengan transparansi aktif, kartu memakai Liquid Glass di macOS 26 atau lebih baru dan efek kaca buram di versi terdahulu. Pratinjau ringkas menampilkan awal dan akhir teks. Klik kartu lalu gulir di dalamnya untuk membaca teks panjang secara utuh. Pilih “Edit” untuk mengubah isi lengkap.",
+          "Seret kartu dari bagian atasnya. Pilih teks di kartu dan tekan Command+C untuk menyalinnya. Klik kartu untuk menyorotnya. Klik area kosong di desktop untuk menyorot semua kartu. Saat kembali ke jendela aplikasi dengan transparansi aktif, kartu memakai Liquid Glass di macOS 26 atau lebih baru dan efek kaca buram di versi terdahulu. Pratinjau ringkas menampilkan awal dan akhir teks. Klik kartu lalu gulir di dalamnya untuk membaca teks panjang secara utuh. Pilih “Edit” untuk mengubah isi lengkap.",
           "Pilih “Selalu di atas” agar kartu tetap di depan jendela aplikasi. Pilih “Jangan tampilkan di atas” untuk mengembalikannya ke desktop. Pilih “Tutup” untuk menghapus kartu dari desktop. Nonaktifkan “Sematan Desktop” untuk menyembunyikan semua kartu. Aktifkan kembali untuk menampilkannya."
         ],
         "shortcuts": "Saat mengedit teks pada kartu, tekan Command+Return untuk menyimpan atau Esc untuk membatalkan.",
         "permissions": "Menggunakan izin yang sudah tersedia untuk Catatan, Kalender, dan Pengingat.",
-        "output": "Perubahan clipboard disimpan pada salinan di desktop. Perubahan teks rak, catatan cepat, dan kalender disimpan pada item asli. Gambar, video, dan file lain hanya dapat dilihat."
+        "output": "Menyimpan perubahan pada kartu clipboard memperbarui kartu dan menambahkan entri baru ke riwayat. Perubahan teks rak, catatan cepat, dan kalender disimpan pada item asli. Gambar, video, dan file lain hanya dapat dilihat."
       },
       "playback": {
         "title": "Pilih pemutaran dan campur volume aplikasi",

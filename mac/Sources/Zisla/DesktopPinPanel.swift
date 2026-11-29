@@ -1,4 +1,5 @@
 import AppKit
+import ZislaKit
 
 @MainActor
 final class DesktopPinPanel: NSPanel {
@@ -19,7 +20,6 @@ final class DesktopPinPanel: NSPanel {
     static let desktopLevel = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 1)
 
     weak var headerRegion: NSView?
-    weak var actionRegion: NSView?
     var isEditing = false
     var onFocus: (() -> Void)?
     var onInteractionChanged: ((Interaction) -> Void)?
@@ -30,7 +30,7 @@ final class DesktopPinPanel: NSPanel {
     }
     private var dragStart: (pointer: CGPoint, window: CGPoint)?
 
-    override var canBecomeKey: Bool { isEditing }
+    override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
     // Keep native glass refractive on the non-key panel, as IslandPanel does.
@@ -38,8 +38,18 @@ final class DesktopPinPanel: NSPanel {
     private func desktopPinHasActiveAppearance() -> Bool { true }
 
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .leftMouseDown || event.type == .rightMouseDown { onFocus?() }
+        if event.type == .leftMouseDown || event.type == .rightMouseDown {
+            onFocus?()
+            if isVisible, !isKeyWindow,
+               contentView?.hitTest(event.locationInWindow)?.needsPanelToBecomeKey == true {
+                makeKey()
+            }
+        }
         if !handlePointerEvent(event) { super.sendEvent(event) }
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        TextEditingCommands.performKeyEquivalent(with: event, in: self) || super.performKeyEquivalent(with: event)
     }
 
     func handlePointerEvent(_ event: NSEvent, pointerOnScreen: () -> CGPoint = { NSEvent.mouseLocation }) -> Bool {
@@ -74,13 +84,7 @@ final class DesktopPinPanel: NSPanel {
     }
 
     private func canDrag(at point: CGPoint) -> Bool {
-        if isEditing {
-            guard let headerRegion, headerRegion.window === self else { return false }
-            return headerRegion.bounds.contains(headerRegion.convert(point, from: nil))
-        }
-        guard let contentView, contentView.bounds.contains(contentView.convert(point, from: nil)),
-              !(contentView.hitTest(point) is NSScroller),
-              let actionRegion, actionRegion.window === self else { return false }
-        return !actionRegion.bounds.contains(actionRegion.convert(point, from: nil))
+        guard let headerRegion, headerRegion.window === self else { return false }
+        return headerRegion.bounds.contains(headerRegion.convert(point, from: nil))
     }
 }

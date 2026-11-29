@@ -94,6 +94,15 @@ final class DesktopPinStore {
         pins[index] = pin
     }
 
+    func saveClipboardEdit(_ text: String, for pin: DesktopPin, history: ClipboardHistoryStore) throws {
+        guard case .clipboard(let sourceID, .text(let previousText)) = pin.source, text != previousText else { return }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw FileShelfTextEditError.empty }
+        var edited = pin
+        edited.source = .clipboard(sourceID, .text(text))
+        try update(edited)
+        history.recordEditedText(text)
+    }
+
     func remove(_ id: UUID) throws {
         try FileManager.default.removeItem(at: url(for: id))
         pins.removeAll { $0.id == id }

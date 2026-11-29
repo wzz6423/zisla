@@ -42,11 +42,11 @@ public enum WindowPlacement {
 
     @MainActor
     static func promoteTransientWindowIfNeeded(_ window: NSWindow) {
-        guard window is NSPanel,
-              !(window is IslandPanel),
-              window.level.rawValue < modalWindowLevel.rawValue
+        guard let panel = window as? NSPanel,
+              !panel.becomesKeyOnlyIfNeeded,
+              panel.level.rawValue < modalWindowLevel.rawValue
         else { return }
-        window.level = modalWindowLevel
+        panel.level = modalWindowLevel
     }
 
     /// Returns the screen containing the pointer; falls back to the main screen or first screen

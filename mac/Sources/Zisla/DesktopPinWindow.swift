@@ -63,6 +63,7 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hidesOnDeactivate = false
+        panel.becomesKeyOnlyIfNeeded = true
         panel.level = DesktopPinPanel.desktopLevel
         panel.collectionBehavior = Self.desktopSpaces
         panel.delegate = self
@@ -219,7 +220,7 @@ struct DesktopPinCard: View {
                     .font(.caption.weight(.semibold))
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    .background { DesktopPinHitRegion(.header) }
+                    .background { DesktopPinHeaderRegion() }
 
                 HStack(spacing: 4) {
                     if window.draft == nil, window.preview.canEdit {
@@ -231,7 +232,6 @@ struct DesktopPinCard: View {
                         action("关闭", symbol: "xmark", perform: unpin)
                     }
                 }
-                .background { DesktopPinHitRegion(.actions) }
             }
             .frame(height: 24)
 
@@ -239,6 +239,7 @@ struct DesktopPinCard: View {
                 TextEditor(text: Binding(get: { window.draft ?? draft }, set: { window.draft = $0 }))
                     .font(.body)
                     .scrollContentBackground(.hidden)
+                    .thinScrollChrome()
                     .accessibilityLabel(AppLocalization.string("编辑", locale: locale))
                     .focused($isEditingFocused)
                     .onAppear { isEditingFocused = true }
@@ -256,6 +257,7 @@ struct DesktopPinCard: View {
                 .controlSize(.small)
             } else {
                 preview
+                    .textSelection(.enabled)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 if let error = window.errorMessage {
                     Text(error).font(.caption).foregroundStyle(.orange).lineLimit(2)
@@ -360,6 +362,7 @@ private struct DesktopPinText: View {
                     fullText.frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .thinScrollChrome()
             } else {
                 let excerpt = DesktopPinExcerpt(text)
                 VStack(alignment: .leading, spacing: 4) {
@@ -377,33 +380,17 @@ private struct DesktopPinText: View {
     }
 }
 
-private struct DesktopPinHitRegion: NSViewRepresentable {
-    enum Kind { case header, actions }
-
-    let kind: Kind
-
-    init(_ kind: Kind) { self.kind = kind }
-
+private struct DesktopPinHeaderRegion: NSViewRepresentable {
     final class RegionView: NSView {
-        var kind: Kind = .header
-
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            guard let panel = window as? DesktopPinPanel else { return }
-            switch kind {
-            case .header: panel.headerRegion = self
-            case .actions: panel.actionRegion = self
-            }
+            (window as? DesktopPinPanel)?.headerRegion = self
         }
 
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 
-    func makeNSView(context: Context) -> RegionView {
-        let view = RegionView()
-        view.kind = kind
-        return view
-    }
+    func makeNSView(context: Context) -> RegionView { RegionView() }
 
     func updateNSView(_ view: RegionView, context: Context) {}
 }

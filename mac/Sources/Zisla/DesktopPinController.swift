@@ -275,16 +275,15 @@ final class DesktopPinController {
 
     private func saveText(_ id: UUID) {
         guard let window = windows[id], let text = window.draft, let original = window.originalText,
-              var pin = store.pins.first(where: { $0.id == id }) else { return }
+              let pin = store.pins.first(where: { $0.id == id }) else { return }
         do {
             switch pin.source {
             case .shelf(let shelfID):
                 let item = try model.shelf.updateText(id: shelfID, text: text, expectedText: original)
                 if item.noteLocation != nil { model.onContextNoteSaved?(item) }
                 window.preview = shelfPreview(item)
-            case .clipboard(let sourceID, .text):
-                pin.source = .clipboard(sourceID, .text(text))
-                try store.update(pin)
+            case .clipboard(_, .text):
+                try store.saveClipboardEdit(text, for: pin, history: model.clipboardHistory)
                 window.preview = .text(text, editable: true)
             default:
                 return

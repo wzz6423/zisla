@@ -19,7 +19,7 @@ struct ClipboardHistoryPage: Sendable {
 }
 
 enum ClipboardHistoryMutation: Sendable {
-    case upsert(ClipboardHistoryItem, capacity: Int?)
+    case upsert(ClipboardHistoryItem, capacity: Int?, deduplicatingContent: Bool = true)
     case remove(UUID)
     case removeHistory
     case removeHistoryBefore(Date, generation: Int?)
@@ -841,15 +841,17 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
         do {
             for mutation in mutations {
                 switch mutation {
-                case .upsert(var item, let capacity):
-                    try backfillMissingContentDigests(on: database)
+                case .upsert(var item, let capacity, let deduplicatingContent):
                     let digest = contentDigest(item.content)
-                    let matching = try matchingItemMetadata(item.content, digest: digest, excluding: item.id, in: database)
-                    item.isPinned = item.isPinned || matching.isPinned
-                    if item.content.isImage, item.recognizedImageText == nil {
-                        item.recognizedImageText = matching.imageText
+                    if deduplicatingContent {
+                        try backfillMissingContentDigests(on: database)
+                        let matching = try matchingItemMetadata(item.content, digest: digest, excluding: item.id, in: database)
+                        item.isPinned = item.isPinned || matching.isPinned
+                        if item.content.isImage, item.recognizedImageText == nil {
+                            item.recognizedImageText = matching.imageText
+                        }
+                        try deleteMatching(item.content, digest: digest, excluding: item.id, from: database)
                     }
-                    try deleteMatching(item.content, digest: digest, excluding: item.id, from: database)
                     try upsert(item, digest: digest, into: database)
                     if let capacity {
                         try trimHistory(to: capacity, in: database)
