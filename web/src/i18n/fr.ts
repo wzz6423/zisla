@@ -127,7 +127,7 @@ export const fr: SiteContent = {
       mail: {
         name: 'Mail',
         caption:
-          'Lit les comptes activés dans Mail. Consultez la boîte de réception, marquez un message ou tous les messages reçus comme lus, répondez, rédigez et déplacez des messages dans la Corbeille depuis l’île. Choisissez des pièces jointes pendant la rédaction ; les autorisations manquantes sont clairement indiquées.',
+          'Lit les comptes activés dans Mail. Consultez la boîte de réception, marquez un message ou tous les messages affichés dans la liste comme lus, répondez, rédigez et déplacez des messages dans la Corbeille depuis l’île. Choisissez des pièces jointes pendant la rédaction ; les autorisations manquantes sont clairement indiquées. La boîte de réception s’actualise en arrière-plan toutes les 5 minutes.',
         points: ['Comptes de Mail', 'Répondre et rédiger dans l’île', 'Autorisations expliquées'],
       },
       quickNotes: {

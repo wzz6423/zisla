@@ -10,19 +10,19 @@ import ZislaCore
 @Suite(.serialized)
 struct MailMarkAllReadButtonTests {
     @Test(arguments: AppLanguage.allCases)
-    func bulkReadButtonUsesTheRequestedLanguageAndAllowsUnloadedUnreadMessages(language: AppLanguage) async throws {
-        let mail = makeService { _, _ in .success(.snapshot(snapshot(isRead: true))) }
+    func bulkReadButtonUsesTheRequestedLanguageAndSubmitsTheDisplayedMessages(language: AppLanguage) async throws {
+        let mail = makeService { _, _ in .success(.snapshot(snapshot())) }
         await mail.refresh(checkForNewMail: false)
         var presses = 0
-        let fixture = Fixture(mail: mail, accountName: "work", language: language) { accountName in
-            #expect(accountName == "work")
+        let fixture = Fixture(mail: mail, accountName: "work", language: language) { messages in
+            #expect(messages.map(\.id) == ["work\u{1F}1"])
             presses += 1
         }
         defer { fixture.close() }
         await fixture.layout()
         let button = try fixture.button()
-        #expect(button.value(forKey: "accessibilityLabel") as? String == AppLocalization.string("全部标记为已读", language: language))
-        #expect(try fixture.isEnabled(), "The first loaded page being read must not prevent marking older inbox messages")
+        #expect(button.value(forKey: "accessibilityLabel") as? String == AppLocalization.string("将列表中的邮件标记为已读", language: language))
+        #expect(try fixture.isEnabled())
         #expect(try fixture.press())
         await fixture.layout()
         #expect(presses == 1)
@@ -56,8 +56,8 @@ struct MailMarkAllReadButtonTests {
         #expect(try fixture.isEnabled())
     }
 
-    @Test(arguments: ["loading", "mutating", "missing", "empty"])
-    func unavailableScopeAndBusyMailDisableTheBulkReadButton(state: String) async throws {
+    @Test(arguments: ["loading", "mutating", "missing", "empty", "read"])
+    func bulkReadStaysAvailableDuringRefreshWhenTheListContainsUnreadMail(state: String) async throws {
         let gate = MailMarkAllReadButtonTestGate()
         let started = AsyncStream<Void>.makeStream()
         defer { started.continuation.finish() }
@@ -67,10 +67,13 @@ struct MailMarkAllReadButtonTests {
                 started.continuation.yield()
                 await gate.wait()
             }
-            return expectsSnapshot ? .success(.snapshot(snapshot())) : .success(.succeeded)
+            return expectsSnapshot ? .success(.snapshot(snapshot(isRead: state == "read"))) : .success(.succeeded)
         }
         if state != "empty" { await mail.refresh(checkForNewMail: false) }
-        let fixture = Fixture(mail: mail, accountName: state == "missing" ? "missing" : "work", language: .english) { _ in }
+        var submitted: [String] = []
+        let fixture = Fixture(mail: mail, accountName: state == "missing" ? "missing" : "work", language: .english) { messages in
+            submitted = messages.map(\.id)
+        }
         defer {
             shouldWait = false
             gate.open()
@@ -78,20 +81,25 @@ struct MailMarkAllReadButtonTests {
             mail.stop()
         }
         await fixture.layout()
-        let enabledInk = state == "loading" ? try fixture.renderedInk() : nil
+        let enabledInk = state == "loading" || state == "mutating" ? try fixture.renderedInk() : nil
         var pending: Task<Void, Never>?
         if state == "loading" || state == "mutating" {
             shouldWait = true
             pending = Task {
                 if state == "loading" { await mail.refresh(checkForNewMail: false) }
-                else { _ = await mail.markAllRead(accountName: "work") }
+                else { _ = await mail.markAllRead(mail.messages) }
             }
             for await _ in started.stream { break }
         }
         await fixture.layout()
-        #expect(try !fixture.isEnabled())
+        #expect(try fixture.isEnabled() == (state == "loading"))
         if let enabledInk {
-            #expect(try fixture.renderedInk() < enabledInk * 0.6, "The disabled toolbar action must visibly dim")
+            #expect((try fixture.renderedInk() >= enabledInk * 0.6) == (state == "loading"))
+        }
+        if state == "loading" {
+            #expect(try fixture.press())
+            await fixture.layout()
+            #expect(submitted == ["work\u{1F}1"])
         }
         shouldWait = false
         gate.open()
@@ -121,13 +129,27 @@ struct MailMarkAllReadButtonTests {
         )
     }
 
+    private struct TestHost: View {
+        @ObservedObject var mail: MailService
+        let accountName: String?
+        let action: @MainActor ([MailMessage]) async -> Void
+
+        var body: some View {
+            MailMarkAllReadButton(
+                mail: mail,
+                messages: mail.loadedMessages(for: accountName),
+                action: action
+            )
+        }
+    }
+
     @MainActor
     private final class Fixture {
         let window: NSPanel
         let host: NSView
         let releaseAccessibility: @MainActor () -> Void
 
-        init(mail: MailService, accountName: String?, language: AppLanguage, action: @escaping @MainActor (String?) async -> Void) {
+        init(mail: MailService, accountName: String?, language: AppLanguage, action: @escaping @MainActor ([MailMessage]) async -> Void) {
             releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
             window = NSPanel(
                 contentRect: CGRect(x: -100_000, y: -100_000, width: 32, height: 32),
@@ -135,7 +157,7 @@ struct MailMarkAllReadButtonTests {
             )
             window.isReleasedWhenClosed = false
             let hosting = NSHostingView(rootView:
-                MailMarkAllReadButton(mail: mail, accountName: accountName, action: action)
+                TestHost(mail: mail, accountName: accountName, action: action)
                     .environment(\.locale, language.locale)
                     .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
                     .preferredColorScheme(.dark)

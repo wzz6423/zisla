@@ -120,7 +120,7 @@ export const es = createCatalog({
       mail: {
         name: 'Correo',
         caption:
-          'Lee las cuentas activadas en Mail. Consulta la bandeja de entrada, marca un mensaje o todos los mensajes de entrada como leídos, responde, redacta y mueve mensajes a la Papelera desde la isla. Elige adjuntos al redactar; los permisos que faltan se explican con claridad.',
+          'Lee las cuentas activadas en Mail. Consulta la bandeja de entrada, marca un mensaje o todos los mensajes que muestra la lista como leídos, responde, redacta y mueve mensajes a la Papelera desde la isla. Elige adjuntos al redactar; los permisos que faltan se explican con claridad. La bandeja de entrada se actualiza en segundo plano cada 5 minutos.',
         points: ['Cuentas de Mail', 'Responder y redactar en la isla', 'Permisos explicados'],
       },
       quickNotes: {

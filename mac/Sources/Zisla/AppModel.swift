@@ -437,15 +437,13 @@ final class AppModel: ObservableObject {
     @Published var selectedModule: IslandModule = .dashboard {
         didSet {
             if selectedModule != .shelf { contextNoteEditor.hide() }
-            // Do not put teardown in default: named cases such as agenda and mail would skip it, leaving usage history resident in memory.
+            // Do not put teardown in default: named cases such as agenda would skip it, leaving usage history resident in memory.
             if oldValue == .aiMonitor, selectedModule != .aiMonitor {
                 aiMonitor.unloadUsageHistory()
             }
             switch selectedModule {
             case .agenda:
                 refreshAgendaIfEnabled()
-            case .mail:
-                Task { await mail.refresh(checkForNewMail: false) }
             case .quickNotes:
                 Task { await quickNotes.refresh() }
             case .aiMonitor:
@@ -1530,7 +1528,6 @@ final class AppModel: ObservableObject {
             if settings.lockScreenInfoEnabled || settings.systemMonitorEnabled {
                 self.battery.refresh()
             }
-            if settings.mailEnabled, module == .mail { await self.mail.refresh(checkForNewMail: false) }
             if settings.quickNotesEnabled, module == .quickNotes {
                 await self.quickNotes.refresh()
             }
@@ -1736,19 +1733,19 @@ final class AppModel: ObservableObject {
         weatherLocations.moveSaved(id: id, to: destinationID)
     }
 
-    func refreshMail(checkForNewMail: Bool = true) async {
+    func refreshMail() async {
         guard settingsStore.settings.mailEnabled else { return }
-        await mail.refresh(checkForNewMail: checkForNewMail)
+        await mail.refresh()
     }
 
     func markMailRead(_ message: MailMessage) async {
         _ = reportMailOperation(await mail.markRead(message), successMessage: AppLocalization.text("已标记为已读"))
     }
 
-    func markAllMailRead(accountName: String?) async {
+    func markAllMailRead(_ messages: [MailMessage]) async {
         _ = reportMailOperation(
-            await mail.markAllRead(accountName: accountName),
-            successMessage: AppLocalization.text("已将全部邮件标记为已读")
+            await mail.markAllRead(messages),
+            successMessage: AppLocalization.text("列表中的邮件已标记为已读")
         )
     }
 

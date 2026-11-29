@@ -3747,8 +3747,8 @@
 "高频（dB）" = "Frekuensi tinggi (dB)";
 "OGG（Vorbis）仅支持立体声输出" = "OGG (Vorbis) hanya mendukung keluaran stereo";
 "音频备注" = "Komentar audio";
-"全部标记为已读" = "Tandai semua sudah dibaca";
-"已将全部邮件标记为已读" = "Semua pesan telah ditandai sudah dibaca";
+"将列表中的邮件标记为已读" = "Tandai pesan dalam daftar sebagai sudah dibaca";
+"列表中的邮件已标记为已读" = "Pesan dalam daftar telah ditandai sebagai sudah dibaca";
 
 "自动滚动" = "Gulir otomatis";
 "暂停滚动" = "Jeda pengguliran";

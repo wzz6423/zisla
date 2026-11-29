@@ -126,7 +126,7 @@ export const de: SiteContent = {
       mail: {
         name: 'Mail',
         caption:
-          'Liest die in Mail aktivierten Konten. Prüfen Sie den Posteingang, markieren Sie eine oder alle Posteingangsnachrichten als gelesen, antworten Sie, verfassen Sie Nachrichten oder verschieben Sie sie in den Papierkorb. Anhänge lassen sich beim Schreiben auswählen; fehlende Berechtigungen werden klar erklärt.',
+          'Liest die in Mail aktivierten Konten. Prüfen Sie den Posteingang, markieren Sie eine oder alle in der Liste angezeigten Nachrichten als gelesen, antworten Sie, verfassen Sie Nachrichten oder verschieben Sie sie in den Papierkorb. Anhänge lassen sich beim Schreiben auswählen; fehlende Berechtigungen werden klar erklärt. Der Posteingang wird alle 5 Minuten im Hintergrund aktualisiert.',
         points: ['Accounts aus Mail', 'Antworten und verfassen', 'Nachvollziehbare Hinweise'],
       },
       quickNotes: {

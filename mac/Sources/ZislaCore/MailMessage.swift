@@ -38,6 +38,7 @@ public struct MailMessage: Identifiable, Equatable, Sendable {
     public let htmlBody: String?
     public let receivedAt: Date
     public let isRead: Bool
+    public let isFromLocalIndex: Bool
 
     public init(
         accountName: String,
@@ -47,7 +48,8 @@ public struct MailMessage: Identifiable, Equatable, Sendable {
         body: String,
         receivedAt: Date,
         isRead: Bool,
-        htmlBody: String? = nil
+        htmlBody: String? = nil,
+        isFromLocalIndex: Bool = false
     ) {
         self.id = "\(accountName)\u{1F}\(messageID)"
         self.accountName = accountName
@@ -58,6 +60,7 @@ public struct MailMessage: Identifiable, Equatable, Sendable {
         self.htmlBody = htmlBody
         self.receivedAt = receivedAt
         self.isRead = isRead
+        self.isFromLocalIndex = isFromLocalIndex
     }
 
     public var title: String {

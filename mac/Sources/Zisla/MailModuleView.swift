@@ -25,17 +25,12 @@ struct MailModuleView: View {
     }
 
     private var visibleMessages: [MailMessage] {
-        guard let selectedAccountName else { return mail.messages }
-        return mail.messages.filter { $0.accountName == selectedAccountName }
+        mail.loadedMessages(for: selectedAccountName)
     }
 
     private var selectedMessage: MailMessage? {
         guard let selectedMessageID else { return visibleMessages.first }
         return visibleMessages.first { $0.id == selectedMessageID } ?? visibleMessages.first
-    }
-
-    private var unreadCount: Int {
-        visibleMessages.lazy.filter { !$0.isRead }.count
     }
 
     var body: some View {
@@ -48,7 +43,6 @@ struct MailModuleView: View {
         .onAppear {
             selectFirstMessageIfNeeded()
             consumeMailComposeRequest()
-            Task { await model.refreshMail(checkForNewMail: false) }
         }
         .onChange(of: model.mailComposeRequest) { _, _ in
             consumeMailComposeRequest()
@@ -99,7 +93,10 @@ struct MailModuleView: View {
     // MARK: - Message List
 
     private var messageList: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let visibleMessages = visibleMessages
+        let unreadCount = visibleMessages.lazy.filter { !$0.isRead }.count
+        let selectedID = selectedMessage?.id
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
                 Text(AppLocalization.text("邮件"))
                     .font(.system(size: 12, weight: .semibold))
@@ -110,8 +107,8 @@ struct MailModuleView: View {
                 }
                 accountMenu
                 Spacer(minLength: 2)
-                MailMarkAllReadButton(mail: mail, accountName: selectedAccountName) { accountName in
-                    await model.markAllMailRead(accountName: accountName)
+                MailMarkAllReadButton(mail: mail, messages: visibleMessages) { messages in
+                    await model.markAllMailRead(messages)
                 }
                 IconButton(symbol: "square.and.pencil", help: AppLocalization.text("发邮件"), size: .compact) {
                     beginNewMessage()
@@ -183,7 +180,7 @@ struct MailModuleView: View {
                     } else {
                         LazyVStack(spacing: 0) {
                             ForEach(visibleMessages) { message in
-                                messageRow(message)
+                                messageRow(message, isSelected: message.id == selectedID && !isComposing)
                             }
                             if mail.canLoadMore {
                                 ProgressView()
@@ -242,16 +239,15 @@ struct MailModuleView: View {
 
     // MARK: - Message Row
 
-    private func messageRow(_ message: MailMessage) -> some View {
-        let selected = message.id == selectedMessage?.id && !isComposing
-        return Button {
+    private func messageRow(_ message: MailMessage, isSelected: Bool) -> some View {
+        Button {
             if isComposing {
                 withAnimation(.easeInOut(duration: 0.18)) {
                     finishComposing()
                 }
             }
             selectedMessageID = message.id
-            if !message.isRead {
+            if !message.isRead && !message.isFromLocalIndex {
                 mail.markReadLocally(message)
                 Task { await model.markMailRead(message) }
             }
@@ -280,7 +276,7 @@ struct MailModuleView: View {
             .padding(.vertical, 6)
             .background(
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(selected ? Color.white.opacity(0.16) : Color.clear)
+                    .fill(isSelected ? Color.white.opacity(0.16) : Color.clear)
             )
             .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
@@ -439,27 +435,29 @@ struct MailModuleView: View {
 
 struct MailMarkAllReadButton: View {
     @ObservedObject var mail: MailService
-    let accountName: String?
-    let action: @MainActor (String?) async -> Void
+    let messages: [MailMessage]
+    let action: @MainActor ([MailMessage]) async -> Void
 
     @Environment(\.locale) private var locale
     @State private var isSubmitting = false
 
     private var isDisabled: Bool {
-        isSubmitting || mail.isLoading || mail.isMutating || !mail.activeAccounts.contains { accountName == nil || $0.id == accountName }
+        let unread = messages.lazy.filter { !$0.isRead }
+        return isSubmitting || mail.isMutating || unread.isEmpty || unread.contains(where: \.isFromLocalIndex)
     }
 
     var body: some View {
-        IconButton(symbol: "checkmark.circle", help: AppLocalization.string("全部标记为已读", locale: locale), size: .compact) {
+        let label = AppLocalization.string("将列表中的邮件标记为已读", locale: locale)
+        IconButton(symbol: "checkmark.circle", help: label, size: .compact) {
             isSubmitting = true
             Task {
-                await action(accountName)
+                await action(messages)
                 isSubmitting = false
             }
         }
         .disabled(isDisabled)
         .opacity(isDisabled ? 0.4 : 1)
-        .accessibilityLabel(AppLocalization.string("全部标记为已读", locale: locale))
+        .accessibilityLabel(label)
     }
 }
 

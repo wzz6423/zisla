@@ -3747,8 +3747,8 @@
 "高频（dB）" = "Âm cao (dB)";
 "OGG（Vorbis）仅支持立体声输出" = "OGG (Vorbis) chỉ hỗ trợ đầu ra hai kênh";
 "音频备注" = "Ghi chú âm thanh";
-"全部标记为已读" = "Đánh dấu tất cả là đã đọc";
-"已将全部邮件标记为已读" = "Đã đánh dấu tất cả thư là đã đọc";
+"将列表中的邮件标记为已读" = "Đánh dấu thư trong danh sách là đã đọc";
+"列表中的邮件已标记为已读" = "Đã đánh dấu thư trong danh sách là đã đọc";
 
 "自动滚动" = "Cuộn tự động";
 "暂停滚动" = "Tạm dừng cuộn";

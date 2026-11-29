@@ -3747,8 +3747,8 @@
 "高频（dB）" = "Tiz (dB)";
 "OGG（Vorbis）仅支持立体声输出" = "OGG (Vorbis) yalnızca stereo çıkışı destekler";
 "音频备注" = "Ses açıklaması";
-"全部标记为已读" = "Tümünü okundu olarak işaretle";
-"已将全部邮件标记为已读" = "Tüm iletiler okundu olarak işaretlendi";
+"将列表中的邮件标记为已读" = "Listede gösterilen iletileri okundu olarak işaretle";
+"列表中的邮件已标记为已读" = "Listede gösterilen iletiler okundu olarak işaretlendi";
 
 "自动滚动" = "Otomatik kaydır";
 "暂停滚动" = "Kaydırmayı duraklat";
