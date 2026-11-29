@@ -119,7 +119,7 @@ export const en: SiteContent = {
       mail: {
         name: 'Mail',
         caption:
-          'Reads the accounts enabled in Mail. Check the inbox, mark one message or all inbox messages as read, reply, compose and move messages to Trash inside the island. Choose attachments while composing, with clear guidance when a permission is missing.',
+          'Reads the accounts enabled in Mail. Check the inbox, mark one message or all messages shown in the list as read, reply, compose and move messages to Trash inside the island. Choose attachments while composing, with clear guidance when a permission is missing. The inbox refreshes in the background every 5 minutes.',
         points: ['Mail accounts', 'Reply and compose in the island', 'Transparent permission guidance'],
       },
       quickNotes: {

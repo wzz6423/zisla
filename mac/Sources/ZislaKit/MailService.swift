@@ -104,6 +104,7 @@ public final class MailService: ObservableObject {
     private let indexReader: MailIndexReader
     private let mutationQueue = MailOperationQueue()
     private let mailRunning: () -> Bool
+    private let sleepBetweenPolls: @MainActor (Duration) async throws -> Void
     private var pollingTask: Task<Void, Never>?
     private var selectedAccountNames: Set<String> = []
     private var refreshGeneration: UInt64 = 0
@@ -117,11 +118,13 @@ public final class MailService: ObservableObject {
     init(
         commandRunner: @escaping (String, Bool) async -> Result<MailScriptOutput, MailScriptError>,
         indexReader: MailIndexReader,
-        mailRunning: (() -> Bool)? = nil
+        mailRunning: (() -> Bool)? = nil,
+        sleepBetweenPolls: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.commandRunner = commandRunner
         self.indexReader = indexReader
         self.mailRunning = mailRunning ?? Self.isMailRunning
+        self.sleepBetweenPolls = sleepBetweenPolls
         mutationQueue.onActivityChange = { [weak self] isActive in
             self?.isMutating = isActive
         }
@@ -141,6 +144,13 @@ public final class MailService: ObservableObject {
         return accounts.filter { selectedAccountNames.contains($0.id) }
     }
 
+    public func loadedMessages(for accountName: String?) -> [MailMessage] {
+        let accountNames = Set(activeAccounts.map(\.id))
+        return messages.filter {
+            accountNames.contains($0.accountName) && (accountName == nil || $0.accountName == accountName)
+        }
+    }
+
     public func start(accountNames: Set<String>) {
         let didChangeSelection = selectedAccountNames != accountNames
         selectedAccountNames = accountNames
@@ -150,11 +160,11 @@ public final class MailService: ObservableObject {
             messageOffset = 0
             canLoadMore = false
         }
-        pollingTask = Task { [weak self] in
+        pollingTask = Task { [weak self, sleepBetweenPolls] in
             while !Task.isCancelled {
                 await self?.refresh(checkForNewMail: false)
                 do {
-                    try await Task.sleep(for: .seconds(60))
+                    try await sleepBetweenPolls(.seconds(300))
                 } catch {
                     return
                 }
@@ -208,7 +218,7 @@ public final class MailService: ObservableObject {
             guard generation == refreshGeneration, !Task.isCancelled else { return }
             switch indexResult {
             case let .success(snapshot):
-                apply(snapshot, limit: limit, replacing: replacing)
+                apply(snapshot, limit: limit, replacing: replacing, isFromLocalIndex: true)
             case let .failure(error):
                 needsMailIndexAccess = error == .unavailable || error == .openFailed
                 errorDescription = Self.message(for: error)
@@ -230,6 +240,9 @@ public final class MailService: ObservableObject {
     }
 
     public func markRead(_ message: MailMessage) async -> MailOperationResult {
+        guard !message.isFromLocalIndex else {
+            return .failed(AppLocalization.text("Mail.app 尚未就绪，请稍后再试"))
+        }
         markReadLocally(message)
         let result = await perform(Self.markReadScript(message: message))
         switch result {
@@ -241,17 +254,19 @@ public final class MailService: ObservableObject {
         return result
     }
 
-    /// Mail.app cannot atomically update several inboxes; failures can accompany partial changes.
-    /// Only eligible accounts are targeted, including messages outside the loaded pages.
-    public func markAllRead(accountName: String? = nil) async -> MailOperationResult {
-        let accountNames = Set(activeAccounts.filter { accountName == nil || $0.id == accountName }.map(\.id))
-        guard !accountNames.isEmpty else {
-            return .failed(AppLocalization.text("尚未读取到系统 Mail.app 账户"))
+    /// Mail.app cannot atomically update several messages; failures can accompany partial changes.
+    public func markAllRead(_ displayedMessages: [MailMessage]) async -> MailOperationResult {
+        let accountNames = Set(activeAccounts.map(\.id))
+        let targets = displayedMessages.filter { !$0.isRead && accountNames.contains($0.accountName) }
+        guard !targets.isEmpty else { return .success }
+        // The index and AppleScript expose different message IDs.
+        guard !targets.contains(where: \.isFromLocalIndex) else {
+            return .failed(AppLocalization.text("Mail.app 尚未就绪，请稍后再试"))
         }
         return await perform(
-            Self.markAllReadScript(accountNames: accountNames),
+            Self.markAllReadScript(messages: targets),
             refreshOnFailure: true,
-            markReadAccountNames: accountNames
+            markReadIDs: Set(targets.map(\.id))
         )
     }
 
@@ -261,7 +276,7 @@ public final class MailService: ObservableObject {
 
     private func setReadLocally(_ messageIDs: Set<String>, isRead: Bool) {
         messages = messages.map { current in
-            guard messageIDs.contains(current.id), current.isRead != isRead else { return current }
+            guard !current.isFromLocalIndex, messageIDs.contains(current.id), current.isRead != isRead else { return current }
             return MailMessage(
                 accountName: current.accountName,
                 messageID: current.messageID,
@@ -327,7 +342,7 @@ public final class MailService: ObservableObject {
         .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
     }
 
-    static func messages(from rows: [MailScriptRow]) -> [MailMessage] {
+    static func messages(from rows: [MailScriptRow], isFromLocalIndex: Bool = false) -> [MailMessage] {
         rows.compactMap { row in
             guard
                 !row.accountName.isEmpty,
@@ -341,7 +356,8 @@ public final class MailService: ObservableObject {
                 body: row.body,
                 receivedAt: row.receivedAt,
                 isRead: row.isRead,
-                htmlBody: row.htmlBody
+                htmlBody: row.htmlBody,
+                isFromLocalIndex: isFromLocalIndex
             )
         }
         .sorted { $0.receivedAt > $1.receivedAt }
@@ -458,17 +474,22 @@ public final class MailService: ObservableObject {
         """
     }
 
-    static func markAllReadScript(accountNames: Set<String>) -> String {
-        let names = accountNames.sorted().map(appleScriptString).joined(separator: ", ")
+    static func markAllReadScript(messages: [MailMessage]) -> String {
+        let targets = messages.map {
+            "{\(appleScriptString($0.accountName)), \($0.messageID)}"
+        }.joined(separator: ", ")
         return """
         tell application "Mail"
-            set targetAccountNames to {\(names)}
+            set targetMessages to {\(targets)}
             set failureMessage to ""
             set failureNumber to 0
-            repeat with targetAccountName in targetAccountNames
+            repeat with target in targetMessages
                 try
-                    set targetAccount to first account whose name is (targetAccountName as text)
-                    set read status of (every message of \(accountInbox("targetAccount")) whose read status is false) to true
+                    set targetAccountName to item 1 of target as text
+                    set targetMessageID to item 2 of target as integer
+                    set targetAccount to first account whose name is targetAccountName
+                    set targetMessage to first message of \(accountInbox("targetAccount")) whose id is targetMessageID
+                    set read status of targetMessage to true
                 on error messageText number messageNumber
                     if failureNumber is not in {-1743, -1744, -1745} then
                         set failureMessage to messageText
@@ -558,16 +579,13 @@ public final class MailService: ObservableObject {
     private func perform(
         _ script: String,
         refreshOnFailure: Bool = false,
-        markReadAccountNames: Set<String>? = nil
+        markReadIDs: Set<String> = []
     ) async -> MailOperationResult {
         guard mailRunning() else {
             return .failed(Self.mailUnavailableMessage(isRunning: false) ?? AppLocalization.text("Mail.app 当前未运行"))
         }
         return await mutationQueue.enqueue { [self] in
             let generation = refreshGeneration
-            let unreadIDs = markReadAccountNames.map { names in
-                Set(messages.filter { !$0.isRead && names.contains($0.accountName) }.map(\.id))
-            }
             let result = await self.commandRunner(script, false)
             let shouldRefresh: Bool
             switch result {
@@ -577,7 +595,7 @@ public final class MailService: ObservableObject {
                 shouldRefresh = refreshOnFailure
             }
             if shouldRefresh, generation == refreshGeneration {
-                if case .success = result, let unreadIDs { setReadLocally(unreadIDs, isRead: true) }
+                if case .success = result, !markReadIDs.isEmpty { setReadLocally(markReadIDs, isRead: true) }
                 refreshGeneration &+= 1
                 isLoading = false
                 await self.refresh(checkForNewMail: false)
@@ -611,9 +629,9 @@ public final class MailService: ObservableObject {
         }
     }
 
-    private func apply(_ snapshot: MailSnapshot, limit: Int, replacing: Bool) {
+    private func apply(_ snapshot: MailSnapshot, limit: Int, replacing: Bool, isFromLocalIndex: Bool = false) {
         accounts = Self.accounts(from: snapshot.accounts)
-        let incoming = Self.messages(from: snapshot.messages)
+        let incoming = Self.messages(from: snapshot.messages, isFromLocalIndex: isFromLocalIndex)
         if replacing {
             messages = incoming
             messageOffset = limit

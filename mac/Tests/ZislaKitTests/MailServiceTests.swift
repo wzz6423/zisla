@@ -24,7 +24,7 @@ struct MailServiceTests {
         #expect(message.accountName == "Qq")
         #expect(message.id == "Qq\u{1F}42")
         #expect(MailService.inboxScript(accountNames: [account.id]).contains("set selectedAccountNames to {\"Qq\"}"))
-        #expect(MailService.markAllReadScript(accountNames: [account.id]).contains("set targetAccountNames to {\"Qq\"}"))
+        #expect(MailService.markAllReadScript(messages: [message]).contains("set targetMessages to {{\"Qq\", 42}}"))
         for script in [
             MailService.markReadScript(message: message),
             MailService.markJunkScript(message: message),
@@ -41,12 +41,17 @@ struct MailServiceTests {
     func bulkReadDiscardsAnOlderRefreshOrPageAndReloadsTheLoadedWindow(isPagination: Bool) async {
         let started = MailOperationQueueTestGate()
         let release = MailOperationQueueTestGate()
-        var didWrite = false
+        var readIDs: Set<String> = []
         var snapshotRequests = 0
         let service = MailService(
             commandRunner: { source, expectsSnapshot in
                 if !expectsSnapshot {
-                    didWrite = true
+                    do {
+                        readIDs = try writtenMessageIDs(source)
+                    } catch {
+                        Issue.record(error)
+                        return .failure(.failed("Invalid bulk read script"))
+                    }
                     return .success(.succeeded)
                 }
                 snapshotRequests += 1
@@ -54,15 +59,16 @@ struct MailServiceTests {
                     Issue.record("The inbox script must contain pagination bounds")
                     return .failure(.failed("Missing pagination bounds"))
                 }
-                var rows = (1...35).map { id in
-                    MailScriptRow(
+                var rows = (1...35).map { id -> MailScriptRow in
+                    let isRead = id == 10 || readIDs.contains("work\u{1F}\(id)")
+                    return MailScriptRow(
                         accountName: "work", messageID: String(id), sender: "sender@example.com",
                         subject: "Message \(id)", body: "Body \(id)",
                         receivedAt: Date(timeIntervalSince1970: Double(1_000 - id)),
-                        isRead: didWrite, htmlBody: "<p>Body \(id)</p>"
+                        isRead: isRead, htmlBody: "<p>Body \(id)</p>"
                     )
                 }
-                if didWrite {
+                if !readIDs.isEmpty {
                     rows.insert(MailScriptRow(
                         accountName: "work", messageID: "100", sender: "new@example.com",
                         subject: "New message", body: "New body",
@@ -86,13 +92,15 @@ struct MailServiceTests {
         await service.refresh(checkForNewMail: false)
         await service.loadMore()
         #expect(service.messages.count == 20)
+        let unreadIDs = Set(service.messages.filter { !$0.isRead }.map(\.id))
         let pending = Task {
             if isPagination { await service.loadMore() }
             else { await service.refresh(checkForNewMail: false) }
         }
         await started.wait()
 
-        #expect(await service.markAllRead(accountName: "work") == .success)
+        #expect(await service.markAllRead(service.messages) == .success)
+        #expect(readIDs == unreadIDs)
         await release.signal()
         await pending.value
 
@@ -109,7 +117,7 @@ struct MailServiceTests {
         await service.loadMore()
         await service.loadMore()
         #expect(service.messages.map(\.messageID) == [100] + Array(1...35))
-        #expect(service.messages.dropFirst().allSatisfy { $0.isRead })
+        #expect(service.messages.filter(\.isRead).map(\.messageID) == Array(1...20))
         #expect(!service.canLoadMore)
         #expect(snapshotRequests == 6, "Each page and write recovery must issue at most one fetch")
     }
@@ -142,7 +150,7 @@ struct MailServiceTests {
         await service.refresh(checkForNewMail: false)
         let old = Task { await service.refresh(checkForNewMail: false) }
         await oldStarted.wait()
-        let operation = Task { await service.markAllRead(accountName: "work") }
+        let operation = Task { await service.markAllRead(service.messages.filter { $0.accountName == "work" }) }
         await recoveryStarted.wait()
 
         if outcome == "cancelled" { old.cancel() }
@@ -204,7 +212,7 @@ struct MailServiceTests {
         let old = Task { await service.refresh(checkForNewMail: false) }
         await started.wait()
 
-        #expect(await service.markAllRead(accountName: "work") == (writeFails ? .failed("Partial write failure") : .success))
+        #expect(await service.markAllRead(service.messages.filter { $0.accountName == "work" }) == (writeFails ? .failed("Partial write failure") : .success))
         await release.signal()
         await old.value
 
@@ -261,7 +269,7 @@ struct MailServiceTests {
         let old = Task { await service.refresh(checkForNewMail: false) }
         await started.wait()
 
-        #expect(await service.markAllRead() == .failed("Partial write failure"))
+        #expect(await service.markAllRead(service.messages) == .failed("Partial write failure"))
         await release.signal()
         await old.value
         #expect(service.messages.first { $0.accountName == "work" }?.isRead == true)
@@ -270,7 +278,7 @@ struct MailServiceTests {
         #expect(!service.isLoading)
         #expect(!service.isMutating)
 
-        #expect(await service.markAllRead() == .success)
+        #expect(await service.markAllRead(service.messages) == .success)
         #expect(service.unreadCount == 0)
         #expect(requests == 4)
         #expect(!service.isMutating)
@@ -305,7 +313,7 @@ struct MailServiceTests {
         )
         await service.refresh(checkForNewMail: false)
         let messages = service.messages
-        let operation = Task { await service.markAllRead(accountName: "work") }
+        let operation = Task { await service.markAllRead(service.messages.filter { $0.accountName == "work" }) }
         await writeStarted.wait()
         var current: Task<Void, Never>?
         if changesAccounts {
@@ -386,15 +394,20 @@ struct MailServiceTests {
     }
 
     @Test(arguments: [nil, "work"] as [String?]) @MainActor
-    func markingAllReadIncludesOlderPagesAndRespectsEnabledAccountsAndTheFilter(accountName: String?) async throws {
+    func markingAllReadTargetsOnlyDisplayedMessagesInTheCurrentFilter(accountName: String?) async throws {
         let names = ["work", "personal", "disabled"]
-        var readAccounts: Set<String> = []
+        var readIDs: Set<String> = []
         var mutationSources: [String] = []
         let service = MailService(
             commandRunner: { source, expectsSnapshot in
                 if !expectsSnapshot {
                     mutationSources.append(source)
-                    readAccounts.formUnion(names.filter { source.contains(MailService.appleScriptString($0)) })
+                    do {
+                        readIDs = try writtenMessageIDs(source)
+                    } catch {
+                        Issue.record(error)
+                        return .failure(.failed("Invalid bulk read script"))
+                    }
                     return .success(.succeeded)
                 }
                 guard let bounds = mailServiceRequestBounds(source) else {
@@ -407,7 +420,7 @@ struct MailServiceTests {
                         accountName: name, messageID: String(id), sender: "sender@example.com",
                         subject: "Message \(id)", body: "Body \(id)",
                         receivedAt: Date(timeIntervalSince1970: Double(2_000 - id)),
-                        isRead: readAccounts.contains(name), htmlBody: "<p>Body \(id)</p>"
+                        isRead: readIDs.contains("\(name)\u{1F}\(id)"), htmlBody: "<p>Body \(id)</p>"
                     )
                 }
                 return .success(.snapshot(MailSnapshot(
@@ -425,8 +438,10 @@ struct MailServiceTests {
         #expect(service.messages.count == 10)
         #expect(service.canLoadMore)
 
-        #expect(await service.markAllRead(accountName: accountName) == .success)
-        #expect(readAccounts == (accountName == nil ? ["work", "personal"] : ["work"]))
+        let displayed = service.messages.filter { accountName == nil || $0.accountName == accountName }
+        let displayedIDs = Set(displayed.map(\.id))
+        #expect(await service.markAllRead(displayed) == .success)
+        #expect(readIDs == displayedIDs)
         #expect(mutationSources.count == 1, "Bulk marking must use one queued script rather than one write per loaded message")
         #expect(mutationSources.allSatisfy { !$0.contains("check for new mail") })
         await service.loadMore()
@@ -435,7 +450,7 @@ struct MailServiceTests {
         #expect(service.messages.count == 24)
         #expect(!service.canLoadMore)
         for message in service.messages {
-            #expect(message.isRead == readAccounts.contains(message.accountName), "The filter must also apply beyond the first page")
+            #expect(message.isRead == displayedIDs.contains(message.id), "Only the displayed messages may be marked as read")
             #expect(message.body == "Body \(message.messageID)")
             #expect(message.htmlBody == "<p>Body \(message.messageID)</p>")
         }
@@ -470,7 +485,7 @@ struct MailServiceTests {
         )
         await service.refresh(checkForNewMail: false)
         let original = try #require(service.messages.first)
-        let pending = Task { await service.markAllRead() }
+        let pending = Task { await service.markAllRead(service.messages) }
         await started.wait()
         #expect(service.isMutating)
         #expect(service.messages == [original], "Unread badges must remain until Mail confirms the write")
@@ -499,7 +514,7 @@ struct MailServiceTests {
         )
         await service.refresh(checkForNewMail: false)
 
-        #expect(await service.markAllRead() == .success)
+        #expect(await service.markAllRead(service.messages) == .success)
         #expect(didWrite)
         #expect(service.messages.first?.isRead == false, "A refreshed server state must override the local update if another client marks a message unread again")
         #expect(service.errorDescription == nil)
@@ -531,7 +546,7 @@ struct MailServiceTests {
         )
         await service.refresh(checkForNewMail: false)
 
-        let result = await service.markAllRead()
+        let result = await service.markAllRead(service.messages)
 
         if failure.contains("authorized") {
             #expect(result == .failed(AppLocalization.text("需要授权 zisla 控制 Mail.app\n请打开「系统设置 → 隐私与安全性 → 自动化」，\n在列表中找到并开启 zisla 对 Mail 的访问权限")))
@@ -543,7 +558,7 @@ struct MailServiceTests {
         #expect(!service.isMutating)
         #expect(!service.isLoading)
 
-        #expect(await service.markAllRead() == .success)
+        #expect(await service.markAllRead(service.messages) == .success)
         #expect(service.unreadCount == 0)
         #expect(!service.isMutating)
     }
@@ -564,10 +579,55 @@ struct MailServiceTests {
         let messages = service.messages
         isRunning = false
 
-        #expect(await service.markAllRead() == .failed(MailService.mailUnavailableMessage(isRunning: false)!))
+        #expect(await service.markAllRead(service.messages) == .failed(MailService.mailUnavailableMessage(isRunning: false)!))
         #expect(service.messages == messages)
         #expect(requests == 1)
         #expect(!service.isMutating)
+    }
+
+    @Test @MainActor
+    func bulkReadRejectsLocalIndexIDsAfterMailStarts() async throws {
+        let databaseURL = try makeMailServiceIndex()
+        defer { try? FileManager.default.removeItem(at: databaseURL) }
+        try executeMailServiceSQL("""
+        INSERT INTO mailboxes (ROWID, url) VALUES (1, 'imap://work%40example.com@mail.example.com/INBOX');
+        INSERT INTO messages (ROWID, message_id, subject, mailbox) VALUES (42, 7, 1, 1);
+        """, at: databaseURL)
+        var isRunning = false
+        var writes: Set<String> = []
+        let service = MailService(
+            commandRunner: { source, expectsSnapshot in
+                if expectsSnapshot {
+                    return .success(.snapshot(makeMailServiceSnapshot(account: "work@example.com", messageID: 42)))
+                }
+                do {
+                    writes = try writtenMessageIDs(source)
+                    return .success(.succeeded)
+                } catch {
+                    Issue.record(error)
+                    return .failure(.failed("Invalid bulk read script"))
+                }
+            },
+            indexReader: MailIndexReader(databaseURL: databaseURL),
+            mailRunning: { isRunning }
+        )
+        await service.refresh(checkForNewMail: false)
+        let cached = service.messages
+        let indexedMessage = try #require(cached.first)
+        #expect(indexedMessage.messageID == 7)
+
+        isRunning = true
+        service.markReadLocally(indexedMessage)
+        #expect(service.messages == cached)
+        #expect(await service.markRead(indexedMessage) == .failed(AppLocalization.text("Mail.app 尚未就绪，请稍后再试")))
+        #expect(await service.markAllRead(cached) == .failed(AppLocalization.text("Mail.app 尚未就绪，请稍后再试")))
+        #expect(writes.isEmpty)
+
+        await service.refresh(checkForNewMail: false)
+        #expect(await service.markAllRead(cached) == .failed(AppLocalization.text("Mail.app 尚未就绪，请稍后再试")))
+        #expect(writes.isEmpty)
+        #expect(await service.markAllRead(service.messages) == .success)
+        #expect(writes == ["work@example.com\u{1F}42"])
     }
 
     @Test(arguments: ["disabled", "missing"]) @MainActor
@@ -589,28 +649,34 @@ struct MailServiceTests {
         await service.refresh(checkForNewMail: false)
         let messages = service.messages
 
-        #expect(await service.markAllRead(accountName: accountName) == .failed(AppLocalization.text("尚未读取到系统 Mail.app 账户")))
+        #expect(await service.markAllRead([bulkReadMessage(accountName)]) == .success)
         #expect(service.messages == messages)
         #expect(requests == 1, "An empty eligible scope must never fall back to all accounts")
     }
 
-    @Test @MainActor
-    func bulkReadWithNoAccountsFailsWithoutInvokingMail() async {
+    @Test(arguments: [false, true]) @MainActor
+    func bulkReadWithoutUnreadTargetsSkipsMailAutomation(hasReadMessage: Bool) async {
         let service = MailService(
-            commandRunner: { _, _ in
-                Issue.record("An empty account list must not invoke Mail automation")
+            commandRunner: { _, expectsSnapshot in
+                if expectsSnapshot {
+                    return .success(.snapshot(makeMailServiceSnapshot(account: "work", messageID: 42)))
+                }
+                Issue.record("A list without unread targets must not invoke a write")
                 return .failure(.failed("Unexpected command"))
             },
             indexReader: MailIndexReader(databaseURL: URL(fileURLWithPath: "/does/not/exist")),
             mailRunning: { true }
         )
-        #expect(await service.markAllRead() == .failed(AppLocalization.text("尚未读取到系统 Mail.app 账户")))
-        #expect(service.messages.isEmpty)
+        await service.refresh(checkForNewMail: false)
+        let before = service.messages
+        let displayed = hasReadMessage ? [bulkReadMessage("work", isRead: true)] : []
+        #expect(await service.markAllRead(displayed) == .success)
+        #expect(service.messages == before)
         #expect(!service.isMutating)
     }
 
     @Test @MainActor
-    func bulkReadCapturesMessagesWhenItsQueuedWriteStarts() async throws {
+    func queuedBulkReadKeepsTheSubmittedListWhenAnEarlierWriteLoadsMore() async throws {
         let started = MailOperationQueueTestGate()
         let release = MailOperationQueueTestGate()
         let queued = MailOperationQueueTestGate()
@@ -637,20 +703,22 @@ struct MailServiceTests {
         )
         await service.refresh(checkForNewMail: false)
         let message = try #require(service.messages.first)
-        let first = Task { await service.markRead(message) }
+        let first = Task { await service.markJunk(message) }
         await started.wait()
+        let displayed = service.messages
         let observation = service.$isMutating.dropFirst().first { $0 }.sink { _ in
             Task { await queued.signal() }
         }
         defer { observation.cancel() }
-        let bulk = Task { await service.markAllRead() }
+        let bulk = Task { await service.markAllRead(displayed) }
         await queued.wait()
         await release.signal()
 
         #expect(await first.value == .success)
         #expect(await bulk.value == .success)
         #expect(service.messages.count == 2)
-        #expect(service.unreadCount == 0, "Messages loaded by an earlier queued operation must be included when the bulk write starts")
+        #expect(service.messages.first { $0.messageID == 1 }?.isRead == true)
+        #expect(service.messages.first { $0.messageID == 2 }?.isRead == false, "Messages loaded after submission must stay unread")
     }
 
     @Test @MainActor
@@ -661,9 +729,11 @@ struct MailServiceTests {
         let service = MailService(
             commandRunner: { source, expectsSnapshot in
                 if expectsSnapshot {
-                    return .success(.snapshot(makeMailServiceSnapshot(account: "work", messageID: 1)))
+                    let first = makeMailServiceSnapshot(account: "work", messageID: 1)
+                    let second = makeMailServiceSnapshot(account: "work", messageID: 2)
+                    return .success(.snapshot(MailSnapshot(accounts: first.accounts, messages: first.messages + second.messages)))
                 }
-                if source.contains("set read status of targetMessage") {
+                if !source.contains("set targetMessages to") {
                     events.append("single-start")
                     await started.signal()
                     await release.wait()
@@ -677,10 +747,11 @@ struct MailServiceTests {
             mailRunning: { true }
         )
         await service.refresh(checkForNewMail: false)
-        let message = try #require(service.messages.first)
+        let message = try #require(service.messages.first { $0.messageID == 1 })
+        let other = try #require(service.messages.first { $0.messageID == 2 })
         let first = Task { await service.markRead(message) }
         await started.wait()
-        let second = Task { await service.markAllRead() }
+        let second = Task { await service.markAllRead([other]) }
         await release.signal()
 
         #expect(await first.value == .success)
@@ -692,19 +763,20 @@ struct MailServiceTests {
     @Test(arguments: [Set<String>(), ["personal"], ["personal", "work"], ["missing"]], [false, true]) @MainActor
     func bulkReadScriptContinuesAfterAnUnavailableInboxAndReportsFailure(accountNames: Set<String>, fails: Bool) throws {
         let result = try executeBulkReadScriptFixture(
-            accountNames: accountNames,
+            MailService.markAllReadScript(messages: accountNames.sorted().map { bulkReadMessage($0) }),
             lookup: """
-            set targetAccount to targetAccountName as text
+            set targetAccount to targetAccountName
             if targetAccount is not in {"personal", "work"} then error "Account unavailable"
             """,
             write: """
             if targetAccount is "personal" and \(fails ? "true" : "false") then error "Injected inbox failure" number -1743
-            set end of changedAccounts to targetAccount
+            set end of changedMessages to targetMessage
             """
         )
-        let changed = try #require(result.atIndex(1))
-        let names = (1..<(changed.numberOfItems + 1)).compactMap { changed.atIndex($0)?.stringValue }
-        #expect(names == accountNames.sorted().filter { $0 == "work" || ($0 == "personal" && !fails) })
+        let expectedIDs = accountNames
+            .filter { $0 == "work" || ($0 == "personal" && !fails) }
+            .map { bulkReadMessage($0).id }
+        #expect(try changedMessageIDs(from: result) == Set(expectedIDs))
         let expectedCode = accountNames.contains("missing") ? -2700 : (fails && accountNames.contains("personal") ? -1743 : 0)
         let failureCode = try #require(result.atIndex(2)?.int32Value)
         #expect(Int(failureCode) == expectedCode, "The Mail error code must survive partial success for permission failures")
@@ -713,8 +785,8 @@ struct MailServiceTests {
     @Test(arguments: [-1743, -1744, -1745], [false, true]) @MainActor
     func bulkReadScriptKeepsPermissionGuidanceWhenAnotherAccountAlsoFails(permissionCode: Int, permissionFirst: Bool) throws {
         let result = try executeBulkReadScriptFixture(
-            accountNames: ["a", "b"],
-            lookup: "set targetAccount to targetAccountName as text",
+            MailService.markAllReadScript(messages: [bulkReadMessage("a"), bulkReadMessage("b")]),
+            lookup: "set targetAccount to targetAccountName",
             write: """
             if (targetAccount is "a") is \(permissionFirst ? "true" : "false") then
                 error "Permission failure" number \(permissionCode)
@@ -728,21 +800,22 @@ struct MailServiceTests {
     }
 
     @MainActor
-    private func executeBulkReadScriptFixture(accountNames: Set<String>, lookup: String, write: String) throws -> NSAppleEventDescriptor {
-        let original = MailService.markAllReadScript(accountNames: accountNames)
-        let accountLookup = "set targetAccount to first account whose name is (targetAccountName as text)"
-        let readWrite = "set read status of (every message of mailbox \"INBOX\" of targetAccount whose read status is false) to true"
-        for target in ["tell application \"Mail\"", "end tell", accountLookup, readWrite] {
+    private func executeBulkReadScriptFixture(_ original: String, lookup: String, write: String) throws -> NSAppleEventDescriptor {
+        let accountLookup = "set targetAccount to first account whose name is targetAccountName"
+        let messageLookup = "set targetMessage to first message of mailbox \"INBOX\" of targetAccount whose id is targetMessageID"
+        let readWrite = "set read status of targetMessage to true"
+        for target in ["tell application \"Mail\"", "end tell", accountLookup, messageLookup, readWrite] {
             try #require(original.components(separatedBy: target).count == 2, "Fixture replacement must match exactly once before any script execution: \(target)")
         }
         let source = original
             .replacingOccurrences(of: "tell application \"Mail\"", with: "")
             .replacingOccurrences(of: "end tell", with: "")
             .replacingOccurrences(of: accountLookup, with: lookup)
+            .replacingOccurrences(of: messageLookup, with: "set targetMessage to {targetAccount, targetMessageID}")
             .replacingOccurrences(of: readWrite, with: write)
         let script = try #require(NSAppleScript(source: """
         using terms from application "Mail"
-            set changedAccounts to {}
+            set changedMessages to {}
             set failureCode to 0
             set failureText to ""
             try
@@ -751,7 +824,7 @@ struct MailServiceTests {
                 set failureCode to errorCode
                 set failureText to errorText
             end try
-            return {changedAccounts, failureCode, failureText}
+            return {changedMessages, failureCode, failureText}
         end using terms from
         """))
         var error: NSDictionary?
@@ -760,15 +833,33 @@ struct MailServiceTests {
         return result
     }
 
+    @MainActor
+    private func writtenMessageIDs(_ source: String) throws -> Set<String> {
+        let result = try executeBulkReadScriptFixture(
+            source, lookup: "set targetAccount to targetAccountName",
+            write: "set end of changedMessages to targetMessage"
+        )
+        return try changedMessageIDs(from: result)
+    }
+
+    private func changedMessageIDs(from result: NSAppleEventDescriptor) throws -> Set<String> {
+        let changed = try #require(result.atIndex(1))
+        return Set(try (0..<changed.numberOfItems).map { index in
+            let target = try #require(changed.atIndex(index + 1))
+            let accountName = try #require(target.atIndex(1)?.stringValue)
+            let messageID = try #require(target.atIndex(2)?.int32Value)
+            return "\(accountName)\u{1F}\(messageID)"
+        })
+    }
+
     @Test(arguments: ["work", "工作邮箱 \"A\" \\ Inbox", "Name\n\" & error \"Injected\" & \""]) @MainActor
     func bulkReadScriptCompilesAndKeepsAccountNamesAsData(accountName: String) throws {
-        let source = MailService.markAllReadScript(accountNames: [accountName])
+        let source = MailService.markAllReadScript(messages: [bulkReadMessage(accountName)])
         let script = try #require(NSAppleScript(source: source))
         var error: NSDictionary?
         #expect(script.compileAndReturnError(&error))
         #expect(error == nil)
-        #expect(source.contains("set targetAccountNames to {\(MailService.appleScriptString(accountName))}"))
-        #expect(source.contains("every message of mailbox \"INBOX\" of targetAccount whose read status is false"))
+        #expect(try writtenMessageIDs(source) == [bulkReadMessage(accountName).id])
     }
 
     @Test @MainActor
@@ -793,18 +884,22 @@ struct MailServiceTests {
 
     @Test @MainActor
     func automaticRefreshAndPaginationDoNotRequestNewMail() async {
-        let pollingStarted = MailOperationQueueTestGate()
+        let delays = AsyncStream<Duration>.makeStream()
+        let advance = MailOperationQueueTestGate()
         var scripts: [String] = []
         let service = MailService(
             commandRunner: { script, _ in
                 scripts.append(script)
-                if scripts.count == 3 { await pollingStarted.signal() }
                 return .success(.snapshot(makeMailServiceSnapshot(
                     account: "work", messageID: scripts.count, hasMore: scripts.count == 1
                 )))
             },
             indexReader: MailIndexReader(databaseURL: URL(fileURLWithPath: "/does/not/exist")),
-            mailRunning: { true }
+            mailRunning: { true },
+            sleepBetweenPolls: { duration in
+                delays.continuation.yield(duration)
+                await advance.wait()
+            }
         )
 
         await service.refresh(checkForNewMail: false)
@@ -813,11 +908,19 @@ struct MailServiceTests {
         #expect(service.messages.map(\.messageID).sorted() == [1, 2])
         #expect(!service.canLoadMore)
 
+        var delaysIterator = delays.stream.makeAsyncIterator()
         service.start(accountNames: ["work"])
-        await pollingStarted.wait()
-        service.stop()
+        #expect(await delaysIterator.next() == .seconds(300))
+        #expect(service.messages.map(\.messageID) == [3], "Starting Mail must load the initial snapshot immediately")
 
-        #expect(scripts.count == 3)
+        await advance.signal()
+        #expect(await delaysIterator.next() == .seconds(300))
+        #expect(service.messages.map(\.messageID) == [4], "The next poll must update the inbox without opening the panel")
+        service.stop()
+        await advance.signal()
+        delays.continuation.finish()
+
+        #expect(scripts.count == 4)
         #expect(scripts.allSatisfy { !$0.contains("check for new mail") })
     }
 
@@ -1507,10 +1610,14 @@ struct MailServiceTests {
         service.start(accountNames: ["old"])
         await service.refresh()
         #expect(service.canLoadMore)
+        #expect(service.loadedMessages(for: nil).map(\.accountName) == ["old"])
 
         service.start(accountNames: ["new"])
+        #expect(service.loadedMessages(for: nil).isEmpty)
         await service.refresh()
         #expect(service.errorDescription == "New account unavailable")
+        #expect(service.loadedMessages(for: nil).isEmpty)
+        #expect(service.loadedMessages(for: "old").isEmpty)
         #expect(!service.canLoadMore)
         await service.loadMore()
         #expect(scripts.count == 2)
@@ -1518,7 +1625,7 @@ struct MailServiceTests {
         await service.refresh()
         #expect(scripts.last?.contains("set selectedAccountNames to {\"new\"}") == true)
         #expect(scripts.last?.contains("set remainingOffset to 0") == true)
-        #expect(service.messages.map(\.accountName) == ["new"])
+        #expect(service.loadedMessages(for: nil).map(\.accountName) == ["new"])
         #expect(service.errorDescription == nil)
         #expect(!service.isLoading)
         service.stop()
@@ -2215,6 +2322,13 @@ private actor MailOperationQueueTestGate {
             isSignaled = true
         }
     }
+}
+
+private func bulkReadMessage(_ accountName: String, isRead: Bool = false) -> MailMessage {
+    MailMessage(
+        accountName: accountName, messageID: 42, sender: "sender@example.com",
+        subject: "Message", body: "Body", receivedAt: .distantPast, isRead: isRead
+    )
 }
 
 private func makeMailServiceSnapshot(account: String, messageID: Int, hasMore: Bool = false) -> MailSnapshot {

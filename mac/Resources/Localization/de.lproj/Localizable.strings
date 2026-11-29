@@ -3748,8 +3748,8 @@
 "高频（dB）" = "Höhen (dB)";
 "OGG（Vorbis）仅支持立体声输出" = "OGG (Vorbis) unterstützt nur Stereoausgabe";
 "音频备注" = "Audiokommentar";
-"全部标记为已读" = "Alle als gelesen markieren";
-"已将全部邮件标记为已读" = "Alle Nachrichten wurden als gelesen markiert";
+"将列表中的邮件标记为已读" = "Angezeigte Nachrichten als gelesen markieren";
+"列表中的邮件已标记为已读" = "Angezeigte Nachrichten als gelesen markiert";
 
 "自动滚动" = "Automatisch scrollen";
 "暂停滚动" = "Scrollen pausieren";

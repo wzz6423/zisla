@@ -10,11 +10,11 @@ struct MailMarkAllReadLocalizationTests {
         let source = try ["Zisla/MailModuleView.swift", "Zisla/AppModel.swift"]
             .map { try String(contentsOf: root.appendingPathComponent("Sources/" + $0), encoding: .utf8) }
             .joined(separator: "\n")
-        let regex = try NSRegularExpression(pattern: #"AppLocalization\.(?:text|string)\("([^"\n]*全部[^"\n]*已读)""#)
+        let regex = try NSRegularExpression(pattern: #"AppLocalization\.(?:text|string)\("([^"\n]*列表中的邮件[^"\n]*已读)""#)
         let keys = Set(regex.matches(in: source, range: NSRange(source.startIndex..., in: source)).map {
             String(source[Range($0.range(at: 1), in: source)!])
         })
-        #expect(keys == ["全部标记为已读", "已将全部邮件标记为已读"])
+        #expect(keys == ["将列表中的邮件标记为已读", "列表中的邮件已标记为已读"])
         #expect(AppLanguage.allCases.count == 17)
         for language in AppLanguage.allCases {
             let table = try #require(NSDictionary(contentsOf: root.appendingPathComponent(
@@ -30,7 +30,7 @@ struct MailMarkAllReadLocalizationTests {
                 }
             }
         }
-        #expect(AppLocalization.string("全部标记为已读", language: .english) == "Mark all as read")
-        #expect(AppLocalization.string("全部标记为已读", language: .arabic) == "وضع علامة مقروء على الكل")
+        #expect(AppLocalization.string("将列表中的邮件标记为已读", language: .english) == "Mark listed messages as read")
+        #expect(AppLocalization.string("将列表中的邮件标记为已读", language: .arabic) == "وضع علامة مقروء على الرسائل في القائمة")
     }
 }

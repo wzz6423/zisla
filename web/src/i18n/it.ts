@@ -120,7 +120,7 @@ export const it = createCatalog({
       mail: {
         name: 'Mail',
         caption:
-          'Legge gli account attivati in Mail. Controlla la posta in arrivo, segna un messaggio o tutti i messaggi in arrivo come letti, rispondi, scrivi e sposta messaggi nel Cestino dall’isola. Scegli gli allegati durante la composizione; le autorizzazioni mancanti sono spiegate chiaramente.',
+          'Legge gli account attivati in Mail. Controlla la posta in arrivo, segna un messaggio o tutti i messaggi mostrati nell’elenco come letti, rispondi, scrivi e sposta messaggi nel Cestino dall’isola. Scegli gli allegati durante la composizione; le autorizzazioni mancanti sono spiegate chiaramente. La posta in arrivo si aggiorna in background ogni 5 minuti.',
         points: ['Account Mail', 'Rispondi e componi nell’isola', 'Permessi trasparenti'],
       },
       quickNotes: {

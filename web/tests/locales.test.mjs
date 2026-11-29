@@ -402,7 +402,8 @@ test('current feature descriptions keep meeting, power and application-repair co
   assert.match(content.showcase.modules.agenda.caption, /Create a meeting note.*link and unlink existing context notes/);
   assert.match(content.showcase.modules.shelf.caption, /Search, select and share.*ZIP or PDF.*resize or convert images/);
   assert.match(content.showcase.modules.shelf.caption, /Quick Notes or the recording studio/);
-  assert.match(content.showcase.modules.mail.caption, /one message or all inbox messages as read/);
+  assert.match(content.showcase.modules.mail.caption, /one message or all messages shown in the list as read/);
+  assert.match(content.showcase.modules.mail.caption, /in the background every 5 minutes/);
   assert.match(content.showcase.modules.toolbox.caption, /Pause, resume or reset.*compact horizontal and vertical/);
   assert.match(content.showcase.modules.system.caption, /automatic power modes for plugged-in and battery use.*20% or below/);
   assert.match(content.showcase.modules.system.caption, /100% immediately when macOS offers it/);
