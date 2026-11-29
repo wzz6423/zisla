@@ -41,31 +41,44 @@ private enum DesktopPinCardLayout {
 }
 
 fileprivate struct DesktopPinImageLayout: Equatable {
+    enum Axis { case width, height }
+
+    private static let horizontalChrome = DesktopPinCardLayout.inset * 2
     let aspectRatio: CGFloat
     let showsName: Bool
 
-    func size(for proposed: CGSize, minimum: CGSize, maximum: CGSize, resizingFrom start: CGSize? = nil) -> CGSize {
-        let inset = DesktopPinCardLayout.inset * 2
-        let header = inset + DesktopPinCardLayout.headerHeight + DesktopPinCardLayout.spacing
-        let verticalChrome = header + (showsName ? DesktopPinCardLayout.fileNameHeight + DesktopPinCardLayout.fileSpacing : 0)
-        let width = proposed.width - inset
-        let height = proposed.height - verticalChrome
+    private var verticalChrome: CGFloat {
+        let header = Self.horizontalChrome + DesktopPinCardLayout.headerHeight + DesktopPinCardLayout.spacing
+        return header + (showsName ? DesktopPinCardLayout.fileNameHeight + DesktopPinCardLayout.fileSpacing : 0)
+    }
+
+    func resizeAxis(for proposed: CGSize, from start: CGSize) -> Axis {
+        let widthChange = abs(proposed.width - start.width)
+        let heightChange = abs(proposed.height - start.height) * aspectRatio
+        return widthChange >= heightChange ? .width : .height
+    }
+
+    func size(for proposed: CGSize, minimum: CGSize, maximum: CGSize, resize: (start: CGSize, axis: Axis)? = nil) -> CGSize {
         let desiredImageWidth: CGFloat
-        if let start {
-            let widthChange = abs(proposed.width - start.width) / max(1, start.width - inset)
-            let heightChange = abs(proposed.height - start.height) / max(1, start.height - verticalChrome)
-            desiredImageWidth = widthChange >= heightChange ? width : height * aspectRatio
+        if let resize {
+            let change = switch resize.axis {
+            case .width: proposed.width - resize.start.width
+            case .height: (proposed.height - resize.start.height) * aspectRatio
+            }
+            desiredImageWidth = imageWidth(fitting: resize.start) + change
         } else {
-            desiredImageWidth = min(width, height * aspectRatio)
+            desiredImageWidth = imageWidth(fitting: proposed)
         }
-        let minimumImageWidth = max(0, minimum.width - inset, (minimum.height - verticalChrome) * aspectRatio)
-        let maximumImageWidth = max(0, min(maximum.width - inset, (maximum.height - verticalChrome) * aspectRatio))
-        let imageWidth = min(max(desiredImageWidth, minimumImageWidth), maximumImageWidth)
-        // An extreme aspect ratio may leave space around the image so the card controls still fit.
+        // Padding at the card's minimum size leaves room for the controls while preserving the image ratio.
+        let fittedWidth = min(max(desiredImageWidth, imageWidth(fitting: minimum)), imageWidth(fitting: maximum))
         return CGSize(
-            width: min(maximum.width, max(minimum.width, imageWidth + inset)),
-            height: min(maximum.height, max(minimum.height, imageWidth / aspectRatio + verticalChrome))
+            width: min(maximum.width, max(minimum.width, fittedWidth + Self.horizontalChrome)),
+            height: min(maximum.height, max(minimum.height, fittedWidth / aspectRatio + verticalChrome))
         )
+    }
+
+    private func imageWidth(fitting size: CGSize) -> CGFloat {
+        max(0, min(size.width - Self.horizontalChrome, (size.height - verticalChrome) * aspectRatio))
     }
 }
 
@@ -74,6 +87,11 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
     static let size = CGSize(width: 296, height: 188)
     static let minimumSize = CGSize(width: 216, height: 144)
     private static let desktopSpaces: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+
+    private struct ImageResize {
+        let start: CGSize
+        var axis: DesktopPinImageLayout.Axis?
+    }
 
     @Published var preview: DesktopPinPreview = .loading {
         didSet {
@@ -92,7 +110,7 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
     let resolveDragFileURL: (() -> URL?)?
     private let id: UUID
     private let frameName: String
-    private var liveResizeStartSize: CGSize?
+    private var liveImageResize: ImageResize?
     var isVisible: Bool { panel.isVisible }
     var frame: CGRect { panel.frame }
     var isEmphasized: Bool { focus.emphasizes(id) }
@@ -257,17 +275,27 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func windowWillStartLiveResize(_ notification: Notification) {
-        liveResizeStartSize = panel.frame.size
+        liveImageResize = ImageResize(start: panel.frame.size)
     }
 
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
         guard let layout = preview.imageLayout else { return frameSize }
+        let start = liveImageResize?.start ?? sender.frame.size
+        let axis: DesktopPinImageLayout.Axis
+        if let lockedAxis = liveImageResize?.axis {
+            axis = lockedAxis
+        } else {
+            guard frameSize != start else { return sender.frame.size }
+            axis = layout.resizeAxis(for: frameSize, from: start)
+            // The other dimension can reflect the previous proportional size after the user reverses the drag.
+            liveImageResize?.axis = axis
+        }
         return layout.size(for: frameSize, minimum: panel.contentMinSize, maximum: panel.contentMaxSize,
-                           resizingFrom: liveResizeStartSize ?? sender.frame.size)
+                           resize: (start, axis))
     }
 
     func windowDidEndLiveResize(_ notification: Notification) {
-        liveResizeStartSize = nil
+        liveImageResize = nil
         fitOnScreen()
     }
 }
