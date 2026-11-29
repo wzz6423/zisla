@@ -69,6 +69,18 @@ fileprivate struct DesktopPinImageLayout: Equatable {
         } else {
             desiredImageWidth = imageWidth(fitting: proposed)
         }
+        return size(forImageWidth: desiredImageWidth, minimum: minimum, maximum: maximum)
+    }
+
+    func cornerSize(from start: CGSize, delta: CGSize, minimum: CGSize, maximum: CGSize) -> CGSize {
+        // Project the pointer's movement onto the image diagonal for continuous proportional resizing.
+        let length = hypot(aspectRatio, 1)
+        let x = aspectRatio / length, y = 1 / length
+        let widthChange = (delta.width * x + delta.height * y) * x
+        return size(forImageWidth: imageWidth(fitting: start) + widthChange, minimum: minimum, maximum: maximum)
+    }
+
+    private func size(forImageWidth desiredImageWidth: CGFloat, minimum: CGSize, maximum: CGSize) -> CGSize {
         // Padding at the card's minimum size leaves room for the controls while preserving the image ratio.
         let fittedWidth = min(max(desiredImageWidth, imageWidth(fitting: minimum)), imageWidth(fitting: maximum))
         return CGSize(
@@ -153,6 +165,7 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
             save()
         }
         panel.onSave = saveDraft
+        panel.onResize = { [weak self] start, delta in self?.resizeFromHandle(start: start, delta: delta) }
         panel.onInteractionChanged = { [weak self] interaction in
             guard let self else { return }
             let dropped = self.interaction == .dragging && interaction == .idle
@@ -298,6 +311,18 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
         liveImageResize = nil
         fitOnScreen()
     }
+
+    private func resizeFromHandle(start: CGRect, delta: CGSize) {
+        let minimum = panel.contentMinSize
+        let maximum = panel.contentMaxSize
+        let size = preview.imageLayout?.cornerSize(from: start.size, delta: delta, minimum: minimum, maximum: maximum)
+            ?? CGSize(width: min(maximum.width, max(minimum.width, start.width + delta.width)),
+                      height: min(maximum.height, max(minimum.height, start.height + delta.height)))
+        let frame = CGRect(x: start.minX, y: start.maxY - size.height, width: size.width, height: size.height)
+        let bounds = (panel.screen ?? WindowPlacement.screenUnderMouse())?.visibleFrame
+        let fitted = bounds.map { Self.clampedFrame(frame, in: $0) } ?? frame
+        if fitted != panel.frame { panel.setFrame(fitted, display: panel.isVisible) }
+    }
 }
 
 struct DesktopPinExcerpt {
@@ -317,6 +342,7 @@ struct DesktopPinCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
     @FocusState private var isEditingFocused: Bool
     let sourceTitle: String
@@ -331,6 +357,7 @@ struct DesktopPinCard: View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         let showsBackdrop = !window.focus.isOnDesktop && !reduceTransparency
         let emphasized = window.isEmphasized || window.draft != nil
+        let rightToLeft = layoutDirection == .rightToLeft
         VStack(alignment: .leading, spacing: DesktopPinCardLayout.spacing) {
             HStack(spacing: 4) {
                 Label(AppLocalization.string(sourceTitle, locale: locale), systemImage: sourceSymbol)
@@ -366,6 +393,7 @@ struct DesktopPinCard: View {
                         .disabled(!window.canSaveDraft)
                 }
                 .controlSize(.small)
+                .padding(rightToLeft ? .leading : .trailing, DesktopPinResizeHandle.clearance)
             } else {
                 preview
                     .textSelection(.enabled)
@@ -398,6 +426,12 @@ struct DesktopPinCard: View {
                 shape.strokeBorder(.primary.opacity(window.interaction != .idle || emphasized ? 0.28 : 0.12))
                     .allowsHitTesting(false)
             }
+        }
+        .overlay(alignment: rightToLeft ? .bottomLeading : .bottomTrailing) {
+            DesktopPinResizeHandle()
+                .environment(\.layoutDirection, .leftToRight)
+                .environment(\.colorScheme, showsBackdrop ? .dark : colorScheme)
+                .padding(DesktopPinResizeHandle.inset)
         }
         .scaleEffect(reduceMotion ? 1 : window.interaction.scale)
         .animation(reduceMotion ? nil : ZislaMotion.press, value: window.interaction)
@@ -482,6 +516,81 @@ struct DesktopPinCard: View {
     }
 }
 
+private struct DesktopPinResizeHandle: View {
+    static let inset: CGFloat = 4
+    private static let size: CGFloat = 32
+    static let clearance = size + inset - DesktopPinCardLayout.inset
+    private static let symbol = "arrow.up.left.and.arrow.down.right"
+    @State private var isHovered = false
+
+    var body: some View {
+        Image(systemName: Self.symbol)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.primary.opacity(isHovered ? 1 : 0.65))
+            .frame(width: 20, height: 20)
+            .background(.primary.opacity(isHovered ? 0.16 : 0), in: Circle())
+            .frame(width: Self.size, height: Self.size, alignment: .bottomTrailing)
+            .background { ResizeRegion { isHovered = $0 } }
+            .accessibilityHidden(true)
+    }
+
+    private struct ResizeRegion: NSViewRepresentable {
+        let onHover: (Bool) -> Void
+
+        final class RegionView: NSView {
+            var onHover: ((Bool) -> Void)?
+            private var pointerArea: NSTrackingArea?
+
+            private static let cursor: NSCursor = {
+                if #available(macOS 15.0, *) {
+                    return .frameResize(position: .bottomRight, directions: .all)
+                }
+                let configuration = NSImage.SymbolConfiguration(pointSize: 16, weight: .medium)
+                guard let image = NSImage(systemSymbolName: DesktopPinResizeHandle.symbol, accessibilityDescription: nil)?
+                    .withSymbolConfiguration(configuration)
+                else { return .crosshair }
+                return NSCursor(image: image, hotSpot: CGPoint(x: image.size.width / 2, y: image.size.height / 2))
+            }()
+
+            override func viewDidMoveToWindow() {
+                super.viewDidMoveToWindow()
+                (window as? DesktopPinPanel)?.resizeRegion = self
+            }
+
+            override func resetCursorRects() {
+                super.resetCursorRects()
+                addCursorRect(visibleRect, cursor: Self.cursor)
+            }
+
+            override func updateTrackingAreas() {
+                super.updateTrackingAreas()
+                if let pointerArea { removeTrackingArea(pointerArea) }
+                let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                          owner: self, userInfo: nil)
+                addTrackingArea(area)
+                pointerArea = area
+            }
+
+            override func mouseEntered(with event: NSEvent) {
+                onHover?(true)
+                // AppKit updates cursor rectangles for the key window. Desktop pins can be hovered without becoming key.
+                if window?.isKeyWindow == false { Self.cursor.set() }
+            }
+
+            override func mouseExited(with event: NSEvent) {
+                onHover?(false)
+                if window?.isKeyWindow == false, NSCursor.current == Self.cursor { NSCursor.arrow.set() }
+            }
+
+            override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        }
+
+        func makeNSView(context: Context) -> RegionView { RegionView() }
+
+        func updateNSView(_ view: RegionView, context: Context) { view.onHover = onHover }
+    }
+}
+
 private struct DesktopPinText: View {
     let text: String
     let isEmphasized: Bool
@@ -497,6 +606,7 @@ private struct DesktopPinText: View {
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .thinScrollChrome()
+                .padding(.bottom, DesktopPinResizeHandle.clearance)
             } else {
                 let excerpt = DesktopPinExcerpt(text)
                 VStack(alignment: .leading, spacing: 4) {

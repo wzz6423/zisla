@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+import ZislaCore
 import ZislaKit
 
 @testable import Zisla
@@ -105,6 +106,81 @@ struct DesktopPinResizeTests {
         #expect(compact.width == panel.contentMinSize.width)
     }
 
+    @Test(arguments: [AppLanguage.english, .arabic])
+    func cornerHandleResizesFromInsideTheWindowAndKeepsTheDragAfterLeavingIt(language: AppLanguage) async throws {
+        let id = UUID()
+        let suite = "DesktopPinResizeTests.\(id)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let languageStore = AppLanguageStore(defaults: defaults)
+        languageStore.language = language
+        let window = makeWindow(id: id, languageStore: languageStore)
+        defer {
+            window.close()
+            DesktopPinWindow.removeSavedFrame(for: id)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let panel = window.panel
+        let fit = try #require((panel.screen ?? NSScreen.main)?.visibleFrame)
+        let imageSize = CGSize(width: 100, height: 100)
+        window.preview = .image(nil, image: NSImage(size: imageSize))
+        let start = CGRect(x: fit.minX + 50, y: fit.minY + 100, width: 264, height: 296)
+        panel.setFrame(start, display: false)
+        try await layout(panel)
+
+        let content = CGPoint(x: start.width - 48, y: 18)
+        #expect(try !pointer(.leftMouseDown, at: content, in: panel))
+        let grip = CGPoint(x: start.width - 30, y: 16)
+        let origin = panel.convertPoint(toScreen: grip)
+        let grabbed = try pointer(.leftMouseDown, at: grip, in: panel, screenPoint: origin)
+        try #require(grabbed)
+        #expect(window.frame == start)
+
+        let outside = CGPoint(x: start.width + 10, y: -8)
+        let expandedPointer = CGPoint(x: origin.x + 60, y: origin.y - 36)
+        #expect(try pointer(.leftMouseDragged, at: outside, in: panel, screenPoint: expandedPointer))
+        #expect(window.frame.width == start.width + 48)
+        #expect(window.frame.minX == start.minX && window.frame.maxY == start.maxY)
+        expectImageRatio(window.frame.size, verticalChrome: 56, imageSize: imageSize)
+
+        let shrunkPointer = CGPoint(x: origin.x - 50, y: origin.y + 10)
+        #expect(try pointer(.leftMouseDragged, at: content, in: panel, screenPoint: shrunkPointer))
+        #expect(window.frame.width == start.width - 30)
+        expectImageRatio(window.frame.size, verticalChrome: 56, imageSize: imageSize)
+        #expect(try pointer(.leftMouseUp, at: content, in: panel))
+        let released = window.frame
+        #expect(try !pointer(.leftMouseDragged, at: outside, in: panel, screenPoint: expandedPointer))
+        #expect(window.frame == released)
+    }
+
+    @Test
+    func cornerHandleResizesOtherCardsFreelyWithinTheDisplay() async throws {
+        let id = UUID()
+        let window = makeWindow(id: id)
+        defer {
+            window.close()
+            DesktopPinWindow.removeSavedFrame(for: id)
+        }
+        let panel = window.panel
+        let bounds = try #require((panel.screen ?? NSScreen.main)?.visibleFrame)
+        window.preview = .file("document.pdf", image: nil)
+        let start = CGRect(x: bounds.maxX - 280, y: bounds.minY + 100, width: 264, height: 180)
+        panel.setFrame(start, display: false)
+        try await layout(panel)
+
+        let grip = CGPoint(x: start.width - 25, y: 18)
+        let origin = panel.convertPoint(toScreen: grip)
+        #expect(try pointer(.leftMouseDown, at: grip, in: panel, screenPoint: origin))
+        let expanded = CGPoint(x: origin.x + 42, y: origin.y - 16)
+        #expect(try pointer(.leftMouseDragged, at: grip, in: panel, screenPoint: expanded))
+        #expect(window.frame.size == CGSize(width: 306, height: 196))
+        #expect(window.frame.maxX == bounds.maxX && window.frame.maxY == start.maxY)
+
+        let compact = CGPoint(x: origin.x - 400, y: origin.y + 300)
+        #expect(try pointer(.leftMouseDragged, at: grip, in: panel, screenPoint: compact))
+        #expect(window.frame.size == panel.contentMinSize)
+        #expect(try pointer(.leftMouseUp, at: grip, in: panel))
+    }
+
     @Test
     func standardCardsResizeFreelyAndRestoreTheirSavedSize() {
         let id = UUID()
@@ -132,10 +208,10 @@ struct DesktopPinResizeTests {
         #expect(DesktopPinWindow.clampedFrame(oldFrame, in: display) == display)
     }
 
-    private func makeWindow(id: UUID) -> DesktopPinWindow {
+    private func makeWindow(id: UUID, languageStore: AppLanguageStore = AppLanguageStore()) -> DesktopPinWindow {
         _ = NSApplication.shared
         return DesktopPinWindow(
-            id: id, sourceTitle: "剪贴板历史", sourceSymbol: "clipboard", languageStore: AppLanguageStore(),
+            id: id, sourceTitle: "剪贴板历史", sourceSymbol: "clipboard", languageStore: languageStore,
             initialFrame: CGRect(origin: CGPoint(x: 100, y: 100), size: DesktopPinWindow.size),
             focus: {}, edit: {}, save: {}, toggleAlwaysOnTop: {}, unpin: {}
         )
@@ -151,6 +227,21 @@ struct DesktopPinResizeTests {
 
     private func setSize(_ size: CGSize, on panel: NSPanel) {
         panel.setFrame(CGRect(origin: panel.frame.origin, size: size), display: false)
+    }
+
+    private func layout(_ panel: NSPanel) async throws {
+        let host = try #require(panel.contentView)
+        for _ in 0..<3 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+    }
+
+    private func pointer(_ type: NSEvent.EventType, at point: CGPoint, in panel: DesktopPinPanel, screenPoint: CGPoint = .zero) throws -> Bool {
+        let event = try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                                                    timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+                                                    eventNumber: 0, clickCount: 1, pressure: 1))
+        return panel.handlePointerEvent(event) { screenPoint }
     }
 
     private func name(for id: UUID) -> String { "DesktopPin-\(id.uuidString)" }

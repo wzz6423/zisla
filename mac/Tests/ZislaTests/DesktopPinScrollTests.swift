@@ -65,6 +65,8 @@ struct DesktopPinScrollTests {
         #expect(window.frame == frame)
 
         scroll.scrollerStyle = .legacy
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: document.frame.height - viewportHeight))
+        scroll.reflectScrolledClipView(scroll.contentView)
         await settle(host)
         let scroller = try #require(scroll.verticalScroller)
         let knob = scroller.rect(for: .knob)

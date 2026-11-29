@@ -20,17 +20,19 @@ final class DesktopPinPanel: NSPanel {
     static let desktopLevel = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 1)
 
     weak var headerRegion: NSView?
+    weak var resizeRegion: NSView?
     var isEditing = false
     var onFocus: (() -> Void)?
     var onClose: (() -> Void)?
     var onSave: (() -> Void)?
+    var onResize: ((CGRect, CGSize) -> Void)?
     var onInteractionChanged: ((Interaction) -> Void)?
     private(set) var interaction: Interaction = .idle {
         didSet {
             if interaction != oldValue { onInteractionChanged?(interaction) }
         }
     }
-    private var dragStart: (pointer: CGPoint, window: CGPoint)?
+    private var dragStart: (pointer: CGPoint, frame: CGRect, resizing: Bool)?
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
@@ -43,7 +45,7 @@ final class DesktopPinPanel: NSPanel {
         switch event.type {
         case .leftMouseDown:
             onFocus?()
-            if !canDrag(at: event.locationInWindow) { takeKeyboardFocus() }
+            if !contains(headerRegion, at: event.locationInWindow) { takeKeyboardFocus() }
         case .leftMouseUp where interaction == .pressed:
             takeKeyboardFocus()
         case .rightMouseDown:
@@ -84,18 +86,21 @@ final class DesktopPinPanel: NSPanel {
         switch event.type {
         case .leftMouseDown:
             cancelInteraction()
-            guard canDrag(at: event.locationInWindow) else { return false }
-            dragStart = (pointerOnScreen(), frame.origin)
-            interaction = .pressed
+            let resizing = contains(resizeRegion, at: event.locationInWindow)
+            guard resizing || contains(headerRegion, at: event.locationInWindow) else { return false }
+            dragStart = (pointerOnScreen(), frame, resizing)
+            if !resizing { interaction = .pressed }
             if isVisible { orderFrontRegardless() }
         case .leftMouseDragged:
             guard let dragStart else { return false }
             // A queued window-relative sample can be stale after the window moves.
             let pointer = pointerOnScreen()
             let delta = CGPoint(x: pointer.x - dragStart.pointer.x, y: pointer.y - dragStart.pointer.y)
-            if interaction == .dragging || hypot(delta.x, delta.y) >= 4 {
+            if dragStart.resizing {
+                onResize?(dragStart.frame, CGSize(width: delta.x, height: -delta.y))
+            } else if interaction == .dragging || hypot(delta.x, delta.y) >= 4 {
                 interaction = .dragging
-                setFrameOrigin(CGPoint(x: dragStart.window.x + delta.x, y: dragStart.window.y + delta.y))
+                setFrameOrigin(CGPoint(x: dragStart.frame.minX + delta.x, y: dragStart.frame.minY + delta.y))
             }
         case .leftMouseUp:
             guard dragStart != nil else { return false }
@@ -115,8 +120,8 @@ final class DesktopPinPanel: NSPanel {
         if isVisible, !isKeyWindow { makeKey() }
     }
 
-    private func canDrag(at point: CGPoint) -> Bool {
-        guard let headerRegion, headerRegion.window === self else { return false }
-        return headerRegion.bounds.contains(headerRegion.convert(point, from: nil))
+    private func contains(_ region: NSView?, at point: CGPoint) -> Bool {
+        guard let region, region.window === self else { return false }
+        return region.bounds.contains(region.convert(point, from: nil))
     }
 }
