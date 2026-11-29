@@ -72,6 +72,7 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
         panel.setFrameAutosaveName(frameName)
         fitOnScreen()
         panel.onFocus = focus
+        panel.onClose = unpin
         panel.onInteractionChanged = { [weak self] interaction in
             guard let self else { return }
             let dropped = self.interaction == .dragging && interaction == .idle

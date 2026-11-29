@@ -22,6 +22,7 @@ final class DesktopPinPanel: NSPanel {
     weak var headerRegion: NSView?
     var isEditing = false
     var onFocus: (() -> Void)?
+    var onClose: (() -> Void)?
     var onInteractionChanged: ((Interaction) -> Void)?
     private(set) var interaction: Interaction = .idle {
         didSet {
@@ -38,18 +39,37 @@ final class DesktopPinPanel: NSPanel {
     private func desktopPinHasActiveAppearance() -> Bool { true }
 
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .leftMouseDown || event.type == .rightMouseDown {
+        switch event.type {
+        case .leftMouseDown:
             onFocus?()
-            if isVisible, !isKeyWindow,
-               contentView?.hitTest(event.locationInWindow)?.needsPanelToBecomeKey == true {
-                makeKey()
-            }
+            if !canDrag(at: event.locationInWindow) { takeKeyboardFocus() }
+        case .leftMouseUp where interaction == .pressed:
+            takeKeyboardFocus()
+        case .rightMouseDown:
+            onFocus?()
+            if contentView?.hitTest(event.locationInWindow)?.needsPanelToBecomeKey == true { takeKeyboardFocus() }
+        default: break
         }
         if !handlePointerEvent(event) { super.sendEvent(event) }
     }
 
+    override func performClose(_ sender: Any?) {
+        onClose?()
+    }
+
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        if item.action == #selector(performClose(_:)) { return onClose != nil }
+        return super.validateUserInterfaceItem(item)
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        TextEditingCommands.performKeyEquivalent(with: event, in: self) || super.performKeyEquivalent(with: event)
+        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            .subtracting([.capsLock, .numericPad, .function])
+        if onClose != nil, modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "w" {
+            performClose(nil)
+            return true
+        }
+        return TextEditingCommands.performKeyEquivalent(with: event, in: self) || super.performKeyEquivalent(with: event)
     }
 
     func handlePointerEvent(_ event: NSEvent, pointerOnScreen: () -> CGPoint = { NSEvent.mouseLocation }) -> Bool {
@@ -81,6 +101,10 @@ final class DesktopPinPanel: NSPanel {
     func cancelInteraction() {
         dragStart = nil
         interaction = .idle
+    }
+
+    private func takeKeyboardFocus() {
+        if isVisible, !isKeyWindow { makeKey() }
     }
 
     private func canDrag(at point: CGPoint) -> Bool {

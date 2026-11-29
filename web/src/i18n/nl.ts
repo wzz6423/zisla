@@ -443,7 +443,7 @@ export const nl = createCatalog({
           "Sleep de kaart aan de bovenkant. Selecteer tekst in de kaart en druk op Command+C om die te kopiëren. Klik op een kaart om deze te benadrukken. Klik op een lege plek op het bureaublad om alle kaarten te benadrukken. Als transparantie actief is, gebruiken de kaarten bij terugkeer naar een appvenster Liquid Glass op macOS 26 of nieuwer en matglas op eerdere versies. Verkorte voorbeelden tonen het begin en het einde van de tekst. Klik op de kaart en scrol binnen de kaart om de hele tekst te lezen. Kies ‘Bewerk’ om de volledige inhoud te bewerken.",
           "Kies ‘Altijd op voorgrond’ om de kaart voor appvensters te houden. Kies ‘Niet meer bovenaan houden’ om de kaart terug te zetten op het bureaublad. Kies ‘Sluit’ om een kaart te verwijderen. Zet ‘Vastgemaakt op het bureaublad’ uit om alle kaarten te verbergen en weer aan om ze terug te zetten."
         ],
-        "shortcuts": "Druk bij het bewerken van kaarttekst op Command+Return om te bewaren of op Esc om te annuleren.",
+        "shortcuts": "Druk bij het bewerken van kaarttekst op Command+Return om te bewaren of op Esc om te annuleren. Kopieer met Command+C en plak met Command+V. Maak ongedaan met Command+Z en voer opnieuw uit met Command+Shift+Z. Druk op Command+W om de kaart te sluiten.",
         "permissions": "Gebruikt de bestaande machtigingen voor Notities, Agenda en Herinneringen.",
         "output": "Als je wijzigingen in een klembordkaart opslaat, wordt de kaart bijgewerkt en verschijnt er een nieuw item in de geschiedenis. Wijzigingen aan planktekst, notities en agenda-items komen in het oorspronkelijke item. Afbeeldingen, video’s en andere bestanden zijn alleen-lezen."
       },

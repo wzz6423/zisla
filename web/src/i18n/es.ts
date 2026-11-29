@@ -456,7 +456,7 @@ export const es = createCatalog({
           "Arrastra la tarjeta desde el encabezado. Selecciona texto en la tarjeta y pulsa Command+C para copiarlo. Haz clic en una tarjeta para resaltarla. Haz clic en una zona vacía del escritorio para resaltar todas las tarjetas. Si la transparencia está activada, al volver a la ventana de una app las tarjetas usan Liquid Glass en macOS 26 o posterior y cristal esmerilado en versiones anteriores. Las vistas previas abreviadas muestran el principio y el final del texto. Haz clic en la tarjeta y desplázate por ella para leer todo el texto. Elige «Editar» para editar el contenido completo.",
           "Elige «Siempre delante» para mantener la tarjeta delante de las ventanas de las apps. Elige «Dejar de mantener arriba» para devolverla al escritorio. Elige «Cerrar» para quitar una tarjeta. Desactiva «Elementos fijados al escritorio» para ocultarlas todas y vuelve a activarlo para recuperarlas."
         ],
-        "shortcuts": "Al editar texto en una tarjeta, pulsa Comando+Retorno para guardar o Esc para cancelar.",
+        "shortcuts": "Al editar texto en una tarjeta, pulsa Comando+Retorno para guardar o Esc para cancelar. Copia con Command+C y pega con Command+V. Deshaz con Command+Z y rehace con Command+Shift+Z. Pulsa Command+W para cerrar la tarjeta.",
         "permissions": "Usa los permisos existentes de Notas, Calendario y Recordatorios.",
         "output": "Al guardar los cambios de una tarjeta del portapapeles, se actualiza la tarjeta y se añade una entrada al historial. Los del texto del estante, las notas y la agenda se guardan en el elemento original. Las imágenes, los vídeos y los demás archivos son de solo lectura."
       },

@@ -456,7 +456,7 @@ export const en: SiteContent = {
           "Drag the card by its header. Select text in the card and press Command+C to copy it. Click a card to highlight it. Click an empty area of the desktop to highlight all cards. With transparency enabled, cards use Liquid Glass on macOS 26 or later and frosted glass on earlier versions when you return to an app window. Compact previews show the beginning and end of long text. Click the card and scroll inside it to read the full text. Choose Edit to edit the full content.",
           "Choose Always on top to keep a card in front of app windows. Choose Unpin from top to return it to the desktop. Choose Close to remove a card. Turn off Desktop Pins to hide all cards. Turning it on again restores them."
         ],
-        "shortcuts": "When editing text on a card, press Command+Return to save or Esc to cancel.",
+        "shortcuts": "When editing text on a card, press Command+Return to save or Esc to cancel. Copy with Command+C and paste with Command+V. Undo with Command+Z and redo with Command+Shift+Z. Press Command+W to close the card.",
         "permissions": "Uses the existing Notes, Calendar, and Reminders permissions.",
         "output": "Saving changes to a clipboard card updates the card and adds a new history entry. Shelf text, Quick Notes, and calendar edits save to the original item. Images, videos, and other files are read-only."
       },
