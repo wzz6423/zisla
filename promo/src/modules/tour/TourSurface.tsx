@@ -26,7 +26,12 @@ export const TourSurface = ({title, caption, frame, fps, children}: {title: stri
       <MenuBar />
       <Notch />
       <Headline lines={[title]} top={100} size={36} align="left" opacity={titleIn} />
-      <GlassPanel radius={22} opacity={panelIn} style={{left: 120, top: 174, width: 1040, height: 446, transform: `translateY(${(1 - panelIn) * 8}px)`}}>
+      <GlassPanel
+        radius={22}
+        tint="rgba(20,21,26,0.72)"
+        opacity={panelIn}
+        style={{left: 120, top: 174, width: 1040, height: 446, transform: `translateY(${(1 - panelIn) * 8}px) scale(${0.985 + 0.015 * panelIn})`}}
+      >
         {children}
       </GlassPanel>
       <Caption text={caption} size={17} bottom={35} opacity={easeOutAt(frame, [0, 12], [0, 1])} />
@@ -61,15 +66,15 @@ export const NativeModuleSurface = ({
   children,
 }: NativeModuleSurfaceProps) => {
   const morph = frame !== undefined && (fromHeight !== undefined || fromModule !== undefined);
-  const resizeProgress = morph ? clamp01(springAt(frame, fps, 0, ZislaMotion.surfaceResize, 20)) : 1;
+  const resizeProgress = morph ? clamp01(springAt(frame, fps, 0, ZislaMotion.surfaceResize, 22)) : 1;
   const tabProgress = morph ? clamp01(springAt(frame, fps, 0, ZislaMotion.moduleSwitch, 18)) : 1;
-  const contentProgress = morph ? clamp01(frame / 12) : 1;
+  const contentProgress = morph ? easeOutAt(frame, [0, 14], [0, 1]) : 1;
   const currentHeight = islandHeightFor(fromHeight !== undefined ? lerp(fromHeight, height, resizeProgress) : height);
   const targetTab = TABS[module];
   const sourceTab = fromModule !== undefined ? TABS[fromModule] : targetTab;
   const activeTab = lerp(sourceTab, targetTab, tabProgress);
   const direction: 1 | -1 = targetTab >= sourceTab ? 1 : -1;
-  const labelOpacity = frame !== undefined ? easeOutAt(frame, [0, 10], [0, 1]) : 1;
+  const labelOpacity = frame !== undefined ? easeOutAt(frame, [0, 12], [0, 1]) : 1;
 
   return (
     <>
@@ -85,7 +90,7 @@ export const NativeModuleSurface = ({
         </IslandBody>
       </Island>
       <Notch />
-      <Headline lines={[title]} top={Math.max(400, currentHeight + 40)} size={34} opacity={labelOpacity} />
+      <Headline lines={[title]} top={Math.max(400, currentHeight + 40) + (1 - labelOpacity) * 6} size={34} opacity={labelOpacity} />
       <Caption text={caption} size={17} bottom={35} opacity={labelOpacity} />
     </>
   );

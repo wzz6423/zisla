@@ -9,7 +9,7 @@ import {IslandBody, StatusHeader, TABS, formatTime} from '../components/IslandCh
 import {BackgroundSoundsTourModule, BatteryTourModule, CleanupTourModule, CompactFocusControls, FocusTourModule, KeyboardTourModule, MixerTourModule, PresenterTourModule, ScreenCleaningCover, SystemHistoryTourModule, batteryTourAt, focusTourAt, keyboardTourAt, systemHistoryTourAt} from '../modules/tour/DesktopTourModule';
 import {NativeModuleSurface, TourPointer, TourSurface, TourPointerTrack, tourAt} from '../modules/tour/TourSurface';
 import {ZislaMotion, easeOutAt, springAt} from '../motion';
-import {clamp01, color, islandHeightFor} from '../theme';
+import {clamp01, color, islandHeightFor, lerp} from '../theme';
 
 export const DESKTOP_TOUR_DURATION = 1140;
 export const DESKTOP_TOUR_STEPS = [
@@ -52,7 +52,7 @@ const FocusSurface = ({frame, fps, title, caption}: {frame: number; fps: number;
     </Island>
     <Notch />
     {state.compact ? <TourPointerTrack frame={frame} actions={[{at: 66, x: 761, y: 17}, {at: 90, x: 761, y: 17}]} /> : null}
-    <div data-focus-status className="absolute inset-x-0" style={{top: state.compact ? 97 : 324, textAlign: 'center', color: state.completed ? color.green : color.secondary, fontSize: 13}}>{status}</div>
+    <div data-focus-status className="absolute inset-x-0" style={{top: lerp(97, 324, clamp01(reveal)), textAlign: 'center', color: state.completed ? color.green : color.secondary, fontSize: 13}}>{status}</div>
     <Headline lines={[title]} top={400} size={34} opacity={easeOutAt(frame, [0, 10], [0, 1])} />
     <Caption text={caption} size={17} bottom={35} opacity={easeOutAt(frame, [0, 10], [0, 1])} />
   </>;

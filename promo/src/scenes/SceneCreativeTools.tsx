@@ -4,7 +4,7 @@ import {MenuBar, Notch, Wallpaper} from '../components/Desktop';
 import {GlassPanel} from '../components/Glass';
 import {RecordingStudioTour, ScreenshotsModule} from '../modules/ToolsModule';
 import {CreativeToolsModule} from '../modules/CreativeToolsModule';
-import {easeOutAt} from '../motion';
+import {easeOutAt, linear} from '../motion';
 
 export const CREATIVE_TOUR_DURATION = 2160;
 export const creativeGroups = [
@@ -24,18 +24,20 @@ export const creativeTourAt = (frame: number, duration = CREATIVE_TOUR_DURATION)
 export const SceneCreativeTools = ({duration = CREATIVE_TOUR_DURATION}: {duration?: number}) => {
   const {group, frame} = creativeTourAt(useCurrentFrame(), duration);
   const contentIn = easeOutAt(frame, [0, 12], [0, 1]);
+  const contentOut = group.id === 'pdf' ? 1 : linear(frame, [group.duration - 10, group.duration - 1], [1, 0]);
+  const contentOpacity = Math.min(contentIn, contentOut);
   return <>
     <Wallpaper dim={.36} /><MenuBar /><Notch />
-    <Headline lines={[group.title]} top={102} size={36} align="left" opacity={contentIn} />
+    <Headline lines={[group.title]} top={102} size={36} align="left" opacity={contentOpacity} />
     {/* Keep the workspace glass panel steady across tools and crossfade inner content to avoid dark flashes. */}
-    <GlassPanel style={{left: 96, top: 170, width: 1088, height: 466}} opacity={1}>
+    <GlassPanel tint="rgba(20,21,26,0.74)" style={{left: 96, top: 170, width: 1088, height: 466}} opacity={1}>
       <div
         data-feature={group.features.join(' ')}
-        style={{position: 'absolute', inset: 0, opacity: contentIn, transform: `translateY(${(1 - contentIn) * 6}px)`}}
+        style={{position: 'absolute', inset: 0, opacity: contentOpacity, transform: `translateY(${(1 - contentIn) * 6}px)`}}
       >
         {group.id === 'capture' ? <ScreenshotsModule frame={frame} /> : group.id === 'recording' ? <RecordingStudioTour frame={frame} /> : <CreativeToolsModule kind={group.id} frame={frame} />}
       </div>
     </GlassPanel>
-    <Caption text={group.caption} size={16} bottom={34} opacity={contentIn} />
+    <Caption text={group.caption} size={16} bottom={34} opacity={contentOpacity} />
   </>;
 };

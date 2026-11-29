@@ -7,8 +7,8 @@ import {AlbumArt} from '../../components/IslandChrome';
 import {Caption, Headline} from '../../components/Caption';
 import {MenuBar, Notch, Wallpaper} from '../../components/Desktop';
 import {GlassPanel, waveLevels} from '../../components/Glass';
-import {Island} from '../../components/Island';
-import {clamp01, color} from '../../theme';
+import {Island, IslandShoulders} from '../../components/Island';
+import {NOTCH_WIDTH, STAGE, alpha, clamp01, color, lerp, white} from '../../theme';
 import {FilmMotion, ZislaMotion, ease, easeOutAt, linear, springAt} from '../../motion';
 import {NativeModuleSurface, TourAction, TourField, TourHeading, TourPointer, TourPointerTrack, TourSelect, TourToggle} from './TourSurface';
 
@@ -225,13 +225,18 @@ export const VoiceTourModule = ({frame, globalFrame}: {frame: number; globalFram
   const state = voiceTourAt(frame);
   const settingsIn = clamp01(springAt(frame, 60, 0, FilmMotion.pop, 16));
   const editorIn = !state.settings ? clamp01(springAt(frame, 60, 36, FilmMotion.pop, 16)) : 0;
-  const barIn = (state.recording || state.cleaning)
-    ? clamp01(springAt(frame, 60, 36, ZislaMotion.quickAction, 16)) * linear(frame, [100, 106], [1, 0])
-    : 0;
+  const barEnter = clamp01(springAt(frame, 60, 36, ZislaMotion.islandReveal, 20));
+  const barExit = linear(frame, [100, 106], [1, 0]);
+  const barIn = (state.recording || state.cleaning) ? barEnter * barExit : 0;
+  const voiceWidth = lerp(NOTCH_WIDTH + 40, 336, barEnter);
+  const voiceHeight = lerp(34, 58, barEnter);
+  const voiceLeft = (STAGE.width - voiceWidth) / 2;
+  const wingWidth = (voiceWidth - NOTCH_WIDTH) / 2;
+  const pulse = 0.65 + 0.35 * Math.sin(globalFrame * 0.25);
   return <>
     <Wallpaper dim={.26} /><MenuBar /><Notch />
     <Headline lines={['Voice dictation, cleaned on the fly.']} top={83} size={34} opacity={easeOutAt(frame, [0, 12], [0, 1])} />
-    {state.settings ? <GlassPanel opacity={settingsIn} style={{left: 280, top: 144, width: 720, height: 485, transform: `translateY(${(1 - settingsIn) * 8}px)`}}>
+    {state.settings ? <GlassPanel tint="rgba(20,21,26,0.78)" opacity={settingsIn} style={{left: 280, top: 144, width: 720, height: 485, transform: `translateY(${(1 - settingsIn) * 8}px)`}}>
       <div className="absolute inset-0 flex flex-col gap-[13px]" data-feature="voice.settings" style={{padding: 24}}>
         <TourHeading title="Settings → Voice input" />
         <div className="flex items-center gap-[12px]" style={{fontSize: 14}}><span>Input mode</span><div className="flex-1" /><TourSelect value="Hold to talk" /><TourSelect value="⌥ Space" /></div>
@@ -243,17 +248,72 @@ export const VoiceTourModule = ({frame, globalFrame}: {frame: number; globalFram
       </div>
     </GlassPanel> : <>
       {state.recording || state.cleaning ? (
-        <GlassPanel
-          radius={14}
-          opacity={barIn}
-          style={{left: 370, top: 0, width: 540, height: 54, borderRadius: '0 0 14px 14px', background: '#151518', transform: `translateY(${(1 - barIn) * -36}px)`}}
-        >
-          <div data-feature="voice.recording" className="absolute inset-x-0 top-0 flex items-center justify-between" style={{height: 34, padding: '0 12px'}}><Mic size={13} color={state.recording ? color.red : color.secondary} /><div className="flex items-center gap-[3px]" style={{height: 20}}>{waveLevels(globalFrame, state.recording ? .9 : .14, 0).map((level, index) => <div key={index} style={{width: 3, height: 3 + level * 14, borderRadius: 2, background: color.cyan}} />)}</div></div>
-          <div data-feature="voice.transcript" className="absolute inset-x-0 truncate" style={{top: 34, height: 20, fontSize: 10.5, lineHeight: '20px', padding: '0 12px', color: color.secondary}}>{state.recording ? state.transcript || 'Listening…' : 'Cleaning the transcript…'}</div>
-        </GlassPanel>
+        <>
+          <IslandShoulders left={voiceLeft} width={voiceWidth} size={11} opacity={barIn} />
+          <div
+            className="absolute overflow-hidden"
+            style={{
+              left: voiceLeft,
+              top: 0,
+              width: voiceWidth,
+              height: voiceHeight,
+              borderRadius: '0 0 22px 22px',
+              background: '#000',
+              border: `1px solid ${white(0.14)}`,
+              borderTop: 'none',
+              boxShadow: `0 16px 38px rgba(0,0,0,0.68), inset 0 -1px 0 ${white(0.1)}`,
+              opacity: barIn,
+            }}
+          >
+            <div data-feature="voice.recording" className="absolute inset-x-0 top-0 flex items-center" style={{height: 34}}>
+              <div className="flex shrink-0 items-center justify-center gap-[6px]" style={{width: wingWidth}}>
+                <span
+                  className="rounded-full"
+                  style={{
+                    width: 6,
+                    height: 6,
+                    background: state.recording ? color.red : color.cyan,
+                    boxShadow: `0 0 8px ${state.recording ? alpha(color.red, pulse) : alpha(color.cyan, 0.8)}`,
+                    opacity: state.recording ? pulse : 0.9,
+                  }}
+                />
+                <Mic size={13} strokeWidth={2.3} color={state.recording ? white(0.95) : color.cyan} />
+              </div>
+              <div className="h-full shrink-0" style={{width: NOTCH_WIDTH}} />
+              <div className="flex shrink-0 items-center justify-center gap-[2.5px]" style={{width: wingWidth, height: 18}}>
+                {waveLevels(globalFrame, state.recording ? .92 : .22, 0).map((level, index) => (
+                  <div
+                    key={index}
+                    style={{
+                      width: 2.5,
+                      height: 3 + level * 13,
+                      borderRadius: 2,
+                      background: state.recording ? color.coverTint : color.cyan,
+                      opacity: 0.65 + 0.35 * level,
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+            <div
+              data-feature="voice.transcript"
+              className="absolute inset-x-0 truncate text-center"
+              style={{
+                top: 34,
+                height: 22,
+                fontSize: 10.5,
+                lineHeight: '22px',
+                padding: '0 16px',
+                color: state.recording ? white(0.86) : color.cyan,
+              }}
+            >
+              {state.recording ? state.transcript || 'Listening…' : 'Cleaning the transcript…'}
+            </div>
+          </div>
+        </>
       ) : null}
       <Notch />
-      <GlassPanel opacity={editorIn} style={{left: 298, top: 174, width: 684, height: 348, transform: `scale(${0.97 + 0.03 * editorIn})`}}><div className="flex items-center gap-[7px]" style={{height: 31, padding: '0 12px', background: '#25252a', fontSize: 12}}>{['#ff5f57', '#febc2e', '#28c840'].map((tint) => <span key={tint} style={{width: 9, height: 9, borderRadius: 5, background: tint}} />)}<span style={{marginLeft: 18}}>Notes · Review tasks</span></div><div className="whitespace-pre-line" data-feature="voice.insertion" style={{padding: 25, fontSize: 21, lineHeight: '32px'}}>{state.done ? everydayDemo.voice.cleaned : 'Review tasks\n\n'}{!state.done ? <span style={{color: color.blue}}>│</span> : null}</div></GlassPanel>
+      <GlassPanel tint="rgba(20,21,26,0.82)" opacity={editorIn} style={{left: 298, top: 174, width: 684, height: 348, transform: `scale(${0.97 + 0.03 * editorIn})`}}><div className="flex items-center gap-[7px]" style={{height: 31, padding: '0 12px', background: '#1e1f26', fontSize: 12}}>{['#ff5f57', '#febc2e', '#28c840'].map((tint) => <span key={tint} style={{width: 9, height: 9, borderRadius: 5, background: tint}} />)}<span style={{marginLeft: 18}}>Notes · Review tasks</span></div><div className="whitespace-pre-line" data-feature="voice.insertion" style={{padding: 25, fontSize: 21, lineHeight: '32px'}}>{state.done ? everydayDemo.voice.cleaned : 'Review tasks\n\n'}{!state.done ? <span style={{color: color.blue}}>│</span> : null}</div></GlassPanel>
       <div className="absolute inset-x-0 text-center" style={{top: 551, fontSize: 15, color: state.done ? color.green : state.recording ? color.red : color.secondary}}>{state.done ? 'Cleaned transcript inserted' : state.cleaning ? 'Cleaning the transcript…' : 'Recording · Release to finish'}</div>
     </>}
     <Caption text="Hold to talk · Custom hotwords · Local Ollama or remote polish" size={17} bottom={35} opacity={easeOutAt(frame, [0, 12], [0, 1])} />

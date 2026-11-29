@@ -59,16 +59,28 @@ export const MenuBar: FC<{appName?: string; menus?: readonly string[]; opacity?:
   </div>
 );
 
-// 屏幕上的物理刘海：始终是黑色，盖在岛体之上
-export const Notch: FC<{opacity?: number}> = ({opacity = 1}) => (
-  <div
-    className="absolute top-0 bg-black"
-    style={{
-      left: (STAGE.width - NOTCH_WIDTH) / 2,
-      width: NOTCH_WIDTH,
-      height: BAR_HEIGHT - 2,
-      borderRadius: '0 0 9px 9px',
-      opacity,
-    }}
-  />
-);
+// 屏幕上的物理刘海：始终是黑色，盖在岛体之上，带细腻的顶边凹弧过渡
+export const Notch: FC<{opacity?: number}> = ({opacity = 1}) => {
+  const left = (STAGE.width - NOTCH_WIDTH) / 2;
+  const shoulder = 8;
+  return (
+    <>
+      <svg width={shoulder} height={shoulder} viewBox={`0 0 ${shoulder} ${shoulder}`} style={{position: 'absolute', top: 0, left: left - shoulder + 0.5, opacity, pointerEvents: 'none'}}>
+        <path d={`M0 0 H${shoulder} V${shoulder} A${shoulder} ${shoulder} 0 0 0 0 0 Z`} fill="#000" />
+      </svg>
+      <svg width={shoulder} height={shoulder} viewBox={`0 0 ${shoulder} ${shoulder}`} style={{position: 'absolute', top: 0, left: left + NOTCH_WIDTH - 0.5, opacity, pointerEvents: 'none'}}>
+        <path d={`M0 0 H${shoulder} A${shoulder} ${shoulder} 0 0 0 0 ${shoulder} Z`} fill="#000" />
+      </svg>
+      <div
+        className="absolute top-0 bg-black"
+        style={{
+          left,
+          width: NOTCH_WIDTH,
+          height: BAR_HEIGHT - 2,
+          borderRadius: '0 0 11px 11px',
+          opacity,
+        }}
+      />
+    </>
+  );
+};

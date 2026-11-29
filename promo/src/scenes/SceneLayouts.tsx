@@ -3,11 +3,11 @@ import {Img, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Caption, Headline} from '../components/Caption';
 import {ClickRipple, Cursor} from '../components/Cursor';
 import {MenuBar, Notch, Wallpaper} from '../components/Desktop';
-import {GlassPanel, Hairline} from '../components/Glass';
+import {GLASS_BLUR, GlassPanel, Hairline} from '../components/Glass';
 import {Island} from '../components/Island';
 import {ProviderLogo} from '../components/IslandChrome';
 import {FilmMotion, ZislaMotion, easeOutAt, fadeWindow, linear, springAt} from '../motion';
-import {black, clamp01, color, white} from '../theme';
+import {alpha, black, clamp01, color, white} from '../theme';
 import {LAYOUTS_DURATION, LAYOUT_ACTIONS, LAYOUT_SETTINGS, PLACEMENT_CONFIRM, layoutPets, layoutStateAt, petMotionAt} from './layoutsState';
 import type {LayoutState} from './layoutsState';
 
@@ -47,20 +47,30 @@ const FloatingPill = ({state, fps}: {state: LayoutState; fps: number}) => {
       }}
     >
       <GlassPanel
-        radius={state.editing ? 12 : 16}
+        radius={9999}
         tint="#000"
         opacity={enter}
         className="flex items-center"
-        style={{inset: 0, justifyContent: camera ? 'space-between' : 'center', flexDirection: vertical ? 'column' : 'row', gap: state.editing ? 0 : 6, padding: state.editing ? 0 : camera ? '0 12px' : vertical ? '12px 4px' : '4px 12px', border: 'none', boxShadow: `inset 0 0 0 ${state.editing ? 2 : 1}px ${state.editing ? color.blue : color.strokeCard}`}}
+        style={{
+          inset: 0,
+          justifyContent: camera ? 'space-between' : 'center',
+          flexDirection: vertical ? 'column' : 'row',
+          gap: state.editing ? 0 : 6,
+          padding: state.editing ? 0 : camera ? '0 12px' : vertical ? '10px 4px' : '4px 12px',
+          border: 'none',
+          boxShadow: state.editing
+            ? `inset 0 0 0 2px ${color.blue}, 0 0 22px ${alpha(color.blue, 0.52)}, 0 10px 26px rgba(0,0,0,0.68)`
+            : `inset 0 0 0 1px ${white(0.16)}, 0 10px 28px rgba(0,0,0,0.58)`,
+        }}
       >
         {state.editing ? (
-          <div className="flex gap-[2px]">
-            {[0, 1, 2].map((dot) => <span key={dot} className="rounded-full" style={{width: 3, height: 3, background: white(0.8)}} />)}
+          <div className="flex items-center justify-center gap-[3px]">
+            {[0, 1, 2].map((dot) => <span key={dot} className="rounded-full" style={{width: 3, height: 3, background: white(0.88)}} />)}
           </div>
         ) : (
           <>
-            <ProviderLogo provider="claude" size={24} />
-            <span className="font-rounded tabular text-[11px] font-medium" data-active-tasks={3}>3</span>
+            <ProviderLogo provider="claude" size={22} />
+            <span className="font-rounded tabular text-[11px] font-semibold" data-active-tasks={3}>3</span>
           </>
         )}
       </GlassPanel>
@@ -77,13 +87,13 @@ const SelectControl = ({value, choices, open, selected, openProgress = 1}: {valu
     {open ? (
       <GlassPanel
         radius={8}
-        tint="rgba(34,34,38,0.96)"
+        tint="rgba(26,27,32,0.96)"
         opacity={openProgress}
         style={{left: 0, top: 34, width: 188, zIndex: 3, padding: 4, transform: `scale(${0.96 + 0.04 * openProgress})`, transformOrigin: 'top center'}}
       >
         {choices.map((choice, index) => (
-          <div key={choice} className="flex h-[34px] items-center gap-[6px] rounded-[4px] px-[6px] text-[11px] font-medium">
-            <Check size={11} style={{opacity: index === selected ? 1 : 0}} />
+          <div key={choice} className="flex h-[34px] items-center gap-[6px] rounded-[5px] px-[6px] text-[11px] font-medium" style={{background: index === selected ? alpha(color.blue, 0.18) : 'transparent'}}>
+            <Check size={11} style={{opacity: index === selected ? 1 : 0, color: color.blue}} />
             {choice}
           </div>
         ))}
@@ -103,8 +113,8 @@ const SettingsWindow = ({state, frame, fps}: {state: LayoutState; frame: number;
     : 1;
   return (
     <GlassPanel
-      radius={12}
-      tint="rgba(28,28,32,0.92)"
+      radius={14}
+      tint="rgba(22,23,28,0.92)"
       opacity={returnIn}
       style={{left: LAYOUT_SETTINGS.x, top: LAYOUT_SETTINGS.y, width: LAYOUT_SETTINGS.width, padding: 20, overflow: 'visible', transform: `scale(${0.98 + 0.02 * returnIn})`}}
     >
@@ -132,7 +142,7 @@ const SettingsWindow = ({state, frame, fps}: {state: LayoutState; frame: number;
             </div>
             <Hairline />
             <div className="mt-4 flex items-center gap-4">
-              <div className="flex h-[72px] w-[90px] items-center justify-center rounded-[8px]" style={{background: color.fillControl}}>
+              <div className="flex h-[72px] w-[90px] items-center justify-center rounded-[10px]" style={{background: color.fillControl}}>
                 <LayoutPet pet={state.pet} frame={frame} fps={fps} size={56} />
               </div>
               <div className="flex flex-col gap-[4px]">
@@ -172,16 +182,56 @@ const SettingsWindow = ({state, frame, fps}: {state: LayoutState; frame: number;
   );
 };
 
-const PlacementOverlay = ({local}: {local: number}) => {
+const EdgeSnapRail = ({edge, opacity}: {edge: LayoutState['placement']['edge']; opacity: number}) => {
+  const railStyle = edge === 'top'
+    ? {left: 160, right: 160, top: 38, height: 2}
+    : edge === 'bottom'
+      ? {left: 160, right: 160, bottom: 10, height: 2}
+      : edge === 'left'
+        ? {left: 10, top: 96, bottom: 96, width: 2}
+        : {right: 10, top: 96, bottom: 96, width: 2};
+  return (
+    <div
+      className="absolute rounded-full"
+      style={{
+        ...railStyle,
+        opacity: opacity * 0.72,
+        background: `linear-gradient(${edge === 'left' || edge === 'right' ? '180deg' : '90deg'}, transparent, ${color.blue}, transparent)`,
+        boxShadow: `0 0 16px ${alpha(color.blue, 0.75)}`,
+      }}
+    />
+  );
+};
+
+const PlacementOverlay = ({local, edge}: {local: number; edge: LayoutState['placement']['edge']}) => {
   const opacity = easeOutAt(local, [LAYOUT_ACTIONS.chooseCustom, LAYOUT_ACTIONS.chooseCustom + 12], [0, 1]);
   return (
     <div className="absolute inset-0" style={{opacity}}>
-      <div className="absolute inset-0" style={{background: 'rgba(76,76,76,0.65)'}} />
-      <div className="absolute flex flex-col items-center gap-4" style={{left: 360, top: 399, width: 560, transform: `translateY(${(1 - opacity) * 8}px)`}}>
-        <div className="text-center text-[15px] font-medium">Drag the pill to a screen edge. Press Return to finish or Esc to cancel.</div>
+      <div
+        className="absolute inset-0"
+        style={{background: 'radial-gradient(circle at 50% 46%, rgba(10,12,20,0.34) 0%, rgba(4,6,12,0.62) 100%)'}}
+      />
+      <EdgeSnapRail edge={edge} opacity={opacity} />
+      <div
+        className="absolute flex flex-col items-center gap-4"
+        style={{
+          left: 344,
+          top: 383,
+          width: 592,
+          padding: '16px 26px',
+          borderRadius: 18,
+          background: 'rgba(18,19,26,0.78)',
+          backdropFilter: GLASS_BLUR,
+          WebkitBackdropFilter: GLASS_BLUR,
+          border: `1px solid ${white(0.14)}`,
+          boxShadow: '0 22px 54px rgba(0,0,0,0.55)',
+          transform: `translateY(${(1 - opacity) * 8}px)`,
+        }}
+      >
+        <div className="text-center text-[15px] font-medium" style={{color: white(0.94)}}>Drag the pill to a screen edge. Press Return to finish or Esc to cancel.</div>
         <div className="flex gap-3">
-          <div className="rounded-[6px] px-[18px] py-[7px] text-[12px] font-medium" style={{background: white(0.16)}}>Cancel</div>
-          <div className="rounded-[6px] px-[22px] py-[7px] text-[12px] font-medium" style={{background: color.blue}}>Done</div>
+          <div className="rounded-full px-[18px] py-[7px] text-[12px] font-medium" style={{background: white(0.12), border: `1px solid ${white(0.1)}`}}>Cancel</div>
+          <div className="rounded-full px-[22px] py-[7px] text-[12px] font-semibold" style={{background: color.blue, boxShadow: `0 6px 18px ${alpha(color.blue, 0.45)}`}}>Done</div>
         </div>
       </div>
     </div>
@@ -195,8 +245,8 @@ const PetImportSheet = ({state, frame, fps}: {state: LayoutState; frame: number;
     <>
       <div className="absolute inset-0" data-feature="pet.import" data-import-stage={state.importStage} style={{background: black(0.42 * sheetIn)}} />
       <GlassPanel
-        radius={12}
-        tint="rgba(32,32,36,0.96)"
+        radius={14}
+        tint="rgba(26,27,32,0.96)"
         opacity={sheetIn}
         style={{left: 440, top: 272, width: 400, padding: 24, transform: `scale(${0.95 + 0.05 * sheetIn})`}}
       >
@@ -249,7 +299,7 @@ export const SceneLayouts = ({duration = LAYOUTS_DURATION}: {duration?: number; 
       <MenuBar appName="zisla" menus={['File', 'Edit', 'View', 'Window', 'Help']} />
       <Headline lines={[state.pets ? 'Companions right beside the island.' : 'Notch, pill, or any screen edge.']} top={108} size={38} opacity={headingOpacity} />
       <div className="absolute inset-x-0 text-center text-[18px] font-medium" style={{top: 173, color: white(0.82), opacity: headingOpacity}}>{label}</div>
-      {state.editing ? <PlacementOverlay local={state.local} /> : <SettingsWindow state={state} frame={frame} fps={fps} />}
+      {state.editing ? <PlacementOverlay local={state.local} edge={state.placement.edge} /> : <SettingsWindow state={state} frame={frame} fps={fps} />}
       {state.style === 'notch' ? (
         <div data-feature="island.notch" data-layout-style="notch" data-placement="camera" data-edge="top">
           <Island reveal={0} height={34} wing={40} left={<ProviderLogo provider="claude" size={20} />} right={<span className="text-[12px] font-semibold" data-active-tasks={3}>3</span>} />

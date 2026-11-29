@@ -63,12 +63,12 @@ export const FinderWindow = ({
         opacity: clamp01(opacity),
         transform: `scale(${scale})`,
         transformOrigin: 'center',
-        borderRadius: 10,
-        background: 'rgba(30,30,34,0.86)',
+        borderRadius: 12,
+        background: 'rgba(20,21,26,0.90)',
         backdropFilter: GLASS_BLUR,
         WebkitBackdropFilter: GLASS_BLUR,
-        border: `1px solid ${white(0.13)}`,
-        boxShadow: '0 34px 80px rgba(0,0,0,0.62)',
+        border: `1px solid ${white(0.14)}`,
+        boxShadow: '0 34px 80px rgba(0,0,0,0.66)',
       }}
     >
       <div className="flex h-[30px] shrink-0 items-center px-3">
@@ -76,12 +76,12 @@ export const FinderWindow = ({
         <div className="flex-1 text-center text-[11px] font-medium text-label-3">{path}</div>
         <div style={{width: 45}} />
       </div>
-      <div className="flex h-[34px] shrink-0 items-center gap-2 px-3" style={{background: white(0.04)}}>
+      <div className="flex h-[34px] shrink-0 items-center gap-2 px-3" style={{background: white(0.03)}}>
         <ChevronLeft size={15} strokeWidth={2.4} color={color.secondary} />
         <ChevronRight size={15} strokeWidth={2.4} color={color.tertiary} />
         <div className="text-[11px] font-semibold text-label-2">{path}</div>
         <div className="flex-1" />
-        <div className="flex h-[22px] w-[150px] items-center gap-[6px] rounded-full px-[9px]" style={{background: white(0.08)}}>
+        <div className="flex h-[22px] w-[150px] items-center gap-[6px] rounded-full px-[9px]" style={{background: white(0.07)}}>
           <Search size={10} strokeWidth={2.4} color={color.tertiary} />
           <span className="text-[10px] text-label-3">Search</span>
         </div>
@@ -99,12 +99,16 @@ export const FinderWindow = ({
             >
               {isSelected ? (
                 <div
-                  className="absolute inset-0 rounded-[6px]"
-                  style={{background: white(0.14), opacity: selectGlow}}
+                  className="absolute inset-0 rounded-[9px]"
+                  style={{
+                    background: 'rgba(10,132,255,0.16)',
+                    border: '1px solid rgba(10,132,255,0.42)',
+                    opacity: selectGlow,
+                  }}
                 />
               ) : null}
               <div className="relative flex h-[46px] items-center justify-center">
-                <Icon size={42} strokeWidth={1.2} color={item.tint} />
+                <Icon size={40} strokeWidth={1.3} color={item.tint} />
               </div>
               <div
                 className="relative text-center text-[10px] leading-[12px] font-medium"
@@ -113,10 +117,10 @@ export const FinderWindow = ({
                   WebkitLineClamp: 2,
                   WebkitBoxOrient: 'vertical',
                   overflow: 'hidden',
-                  // 选中的文件名垫一层深色底，压在蓝色高亮块上才读得清
-                  background: isSelected ? 'rgba(10,10,12,0.55)' : 'transparent',
-                  borderRadius: 3,
-                  padding: isSelected ? '1px 3px' : 0,
+                  background: isSelected && selectGlow > 0.3 ? color.blue : 'transparent',
+                  color: isSelected && selectGlow > 0.3 ? '#fff' : undefined,
+                  borderRadius: 4,
+                  padding: isSelected && selectGlow > 0.3 ? '1.5px 5px' : 0,
                 }}
               >
                 {item.name}
@@ -156,10 +160,10 @@ export const BrowserWindow = ({x, y, width = 760, height = 470, progress = 0, op
       opacity: clamp01(opacity),
       transform: `scale(${scale})`,
       transformOrigin: 'center',
-      borderRadius: 10,
-      background: '#16161a',
-      border: `1px solid ${white(0.12)}`,
-      boxShadow: '0 34px 80px rgba(0,0,0,0.62)',
+      borderRadius: 12,
+      background: '#13141a',
+      border: `1px solid ${white(0.13)}`,
+      boxShadow: '0 34px 80px rgba(0,0,0,0.66)',
     }}
   >
     <div className="flex h-[34px] shrink-0 items-end gap-[10px] px-3">
@@ -167,16 +171,16 @@ export const BrowserWindow = ({x, y, width = 760, height = 470, progress = 0, op
         <TrafficLights />
       </div>
       <div
-        className="flex h-[26px] items-center gap-[7px] rounded-t-[7px] px-[11px] text-[10.5px] font-medium"
-        style={{background: '#22222a', width: 190}}
+        className="flex h-[26px] items-center gap-[7px] rounded-t-[8px] px-[11px] text-[10.5px] font-medium"
+        style={{background: '#1d1f28', width: 196}}
       >
         <div style={{width: 9, height: 9, borderRadius: 3, background: color.blue}} />
-        <span className="truncate text-label-2">Launch assets — Draft</span>
+        <span className="truncate text-label-2">Launch assets — Release</span>
       </div>
     </div>
-    <div className="flex h-[38px] shrink-0 items-center gap-2 px-3" style={{background: 'rgba(10,10,12,0.6)'}}>
+    <div className="flex h-[38px] shrink-0 items-center gap-2 px-3" style={{background: 'rgba(10,11,15,0.72)'}}>
       <ChevronLeft size={14} strokeWidth={2.4} color={color.tertiary} />
-      <div className="flex h-[24px] flex-1 items-center gap-[7px] rounded-full px-[11px]" style={{background: white(0.08)}}>
+      <div className="flex h-[24px] flex-1 items-center gap-[7px] rounded-full px-[11px]" style={{background: white(0.07)}}>
         <Lock size={10} strokeWidth={2.6} color={color.tertiary} />
         <span className="text-[10.5px] text-label-2">example.com/launch-assets</span>
         <div className="flex-1" />
@@ -192,23 +196,46 @@ export const BrowserWindow = ({x, y, width = 760, height = 470, progress = 0, op
         ) : null}
       </div>
     </div>
-    <div className="relative min-h-0 flex-1" style={{background: 'radial-gradient(120% 90% at 50% 0%, #1e1e26 0%, #121216 70%)'}}>
-      <div className="absolute inset-x-0 top-[38px] flex flex-col items-center gap-[18px]">
-        <div className="flex flex-col items-center gap-[10px]">
-          <div style={{width: 210, height: 16, borderRadius: 8, background: white(0.22)}} />
-          <div style={{width: 320, height: 9, borderRadius: 5, background: white(0.1)}} />
-          <div style={{width: 250, height: 9, borderRadius: 5, background: white(0.1)}} />
+    <div className="relative min-h-0 flex-1" style={{background: 'radial-gradient(110% 85% at 50% 0%, #1c2234 0%, #0e1017 72%)'}}>
+      <div className="absolute inset-x-0 top-[34px] flex flex-col items-center gap-[16px]">
+        <div className="flex flex-col items-center gap-[6px]">
+          <div className="rounded-full px-3 py-[3px] text-[9.5px] font-semibold tracking-wider uppercase" style={{background: 'rgba(10,132,255,0.16)', color: color.cyan, border: '1px solid rgba(100,210,255,0.22)'}}>
+            Release Bundle · v2.4
+          </div>
+          <div className="text-[20px] font-semibold tracking-tight" style={{color: white(0.95)}}>Launch Assets Kit</div>
+          <div className="text-[11.5px]" style={{color: color.secondary}}>Artwork, screenshots, and press notes in one archive</div>
         </div>
         <div
-          className="flex items-center gap-[8px] rounded-full px-[16px] py-[8px] text-[11.5px] font-semibold"
-          style={{background: color.blue, boxShadow: `0 8px 22px ${color.blue}44`}}
+          className="flex items-center gap-[8px] rounded-full px-[18px] py-[8px] text-[11.5px] font-semibold"
+          style={{background: color.blue, boxShadow: `0 10px 26px ${color.blue}55`}}
         >
           <ArrowDownToLine size={13} strokeWidth={2.6} color="#fff" />
-          <span style={{color: '#fff'}}>Download assets</span>
+          <span style={{color: '#fff'}}>Download launch-assets.zip</span>
         </div>
-        <div className="flex gap-[14px]">
-          {[0, 1, 2].map((index) => (
-            <div key={index} style={{width: 178, height: 116, borderRadius: 10, background: white(0.06), border: `1px solid ${white(0.07)}`}} />
+        <div className="flex gap-[14px] pt-1">
+          {[
+            {title: 'Hero Light.png', detail: '4K · Wallpaper', accent: '#ff9f68', bg: 'linear-gradient(145deg, rgba(255,159,104,0.22), rgba(20,24,36,0.75))'},
+            {title: 'App Icons', detail: '1024px · PNG', accent: '#64d2ff', bg: 'linear-gradient(145deg, rgba(100,210,255,0.20), rgba(20,24,36,0.75))'},
+            {title: 'Release Notes', detail: 'Markdown · EN/ZH', accent: '#8fe3c0', bg: 'linear-gradient(145deg, rgba(143,227,192,0.18), rgba(20,24,36,0.75))'},
+          ].map((card) => (
+            <div
+              key={card.title}
+              className="flex flex-col justify-between p-3"
+              style={{
+                width: 178,
+                height: 112,
+                borderRadius: 12,
+                background: card.bg,
+                border: `1px solid ${white(0.11)}`,
+                boxShadow: '0 10px 24px rgba(0,0,0,0.32)',
+              }}
+            >
+              <div className="flex items-center gap-2">
+                <div style={{width: 8, height: 8, borderRadius: 4, background: card.accent}} />
+                <span className="text-[11px] font-semibold" style={{color: white(0.92)}}>{card.title}</span>
+              </div>
+              <div className="text-[10px]" style={{color: color.secondary}}>{card.detail}</div>
+            </div>
           ))}
         </div>
       </div>
@@ -235,11 +262,11 @@ export const DownloadPopover = ({x, y, progress, opacity = 1, done = false}: Dow
         top: y,
         width: 336,
         borderRadius: 12,
-        background: 'rgba(30,30,34,0.9)',
+        background: 'rgba(22,23,28,0.92)',
         backdropFilter: GLASS_BLUR,
         WebkitBackdropFilter: GLASS_BLUR,
-        border: `1px solid ${white(0.13)}`,
-        boxShadow: '0 22px 52px rgba(0,0,0,0.6)',
+        border: `1px solid ${white(0.14)}`,
+        boxShadow: '0 22px 52px rgba(0,0,0,0.62)',
         opacity: clamp01(opacity),
       }}
     >

@@ -5,10 +5,10 @@ import {MenuBar, Notch, Wallpaper} from '../../components/Desktop';
 import {Cursor} from '../../components/Cursor';
 import {QuickActionToast} from '../../components/Overlays';
 import {Caption, Headline} from '../../components/Caption';
-import {ProgressTrack} from '../../components/Glass';
+import {GLASS_BLUR, ProgressTrack} from '../../components/Glass';
 import {track} from '../../content';
 import {ZislaMotion, ease, easeOutAt, linear, springAt} from '../../motion';
-import {clamp01, color, white} from '../../theme';
+import {alpha, clamp01, color, white} from '../../theme';
 import {TourAction, TourCard, TourHeading, TourPointer, TourPointerTrack, TourResult, TourSelect, TourToggle} from './TourSurface';
 export {recommendedDemo, recommendedTourAt} from './RecommendedDesktopTour';
 
@@ -73,15 +73,15 @@ export const WindowsTourModule = ({frame}: {frame: number}) => {
       <Headline lines={['Live window previews.']} top={72} size={34} opacity={easeOutAt(frame, [0, 10], [0, 1])} />
       <div className="absolute" data-window-active={app} style={{left: 296, top: 224, width: 688, transform: `scale(${0.98 + 0.02 * activateIn})`}}><DemoWindow app={app} title={state.activated ? 'Launch checklist' : 'Launch review'} /></div>
       {!state.activated ? <>
-        <div className="absolute" data-window-preview-app={state.app} data-preview-source={state.commandTab ? 'switcher' : 'dock'} style={{left: 425, top: state.commandTab ? 358 : 368, width: 430, padding: 12, borderRadius: 12, background: '#34343ce8', boxShadow: '0 12px 40px rgba(0,0,0,.5)', opacity: previewIn, transform: `translateY(${(1 - previewIn) * 6}px)`}}>
+        <div className="absolute" data-window-preview-app={state.app} data-preview-source={state.commandTab ? 'switcher' : 'dock'} style={{left: 425, top: state.commandTab ? 358 : 368, width: 430, padding: 12, borderRadius: 14, background: 'rgba(22,23,28,0.92)', backdropFilter: GLASS_BLUR, WebkitBackdropFilter: GLASS_BLUR, border: `1px solid ${white(0.14)}`, boxShadow: '0 18px 46px rgba(0,0,0,.6)', opacity: previewIn, transform: `translateY(${(1 - previewIn) * 6}px)`}}>
           {!state.commandTab ? <div className="flex items-center gap-[8px]" style={{height: 27, fontSize: 15, fontWeight: 600}}><BrowserGlyph size={17} />{state.app}</div> : null}
-          <div className="flex gap-[12px]">{previewNames[state.app].map((title) => <div key={title} data-preview-title={title} style={{width: 196, height: 114, borderRadius: 7, overflow: 'hidden', background: '#25252a'}}><div style={{padding: 14, fontSize: 15, fontWeight: 600}}>{title}</div><div style={{margin: '0 14px', height: 31, borderRadius: 4, background: white(0.12)}} /></div>)}</div>
+          <div className="flex gap-[12px]">{previewNames[state.app].map((title, idx) => <div key={title} data-preview-title={title} style={{width: 196, height: 114, borderRadius: 9, overflow: 'hidden', background: idx === 0 ? 'linear-gradient(155deg, #1d2434, #141720)' : 'linear-gradient(155deg, #1b222c, #13161d)', border: `1px solid ${white(0.1)}`}}><div className="flex items-center gap-[4px]" style={{height: 18, padding: '0 8px', background: 'rgba(255,255,255,0.04)'}}>{['#ff5f57', '#febc2e', '#28c840'].map((c) => <span key={c} style={{width: 5, height: 5, borderRadius: 3, background: c}} />)}</div><div style={{padding: '10px 12px 4px', fontSize: 13.5, fontWeight: 600}}>{title}</div><div style={{padding: '0 12px', fontSize: 10.5, lineHeight: '15px', color: color.secondary}}>{state.app === 'Safari' ? (idx === 0 ? 'example.com/review' : 'zisla.app/docs') : (idx === 0 ? '✓ Review the launch' : '• Island spacing notes')}</div></div>)}</div>
         </div>
-        {state.commandTab ? <div className="absolute flex items-center justify-center gap-[22px]" data-command-tab style={{left: 469, top: 511, width: 342, height: 82, borderRadius: 15, background: '#44444be8', opacity: previewIn}}>
-          <BrowserGlyph size={43} /><div style={{padding: 9, borderRadius: 10, background: white(0.2)}}><Folder size={43} color="#f2cf57" /></div><Music size={43} color="#eb6a77" />
+        {state.commandTab ? <div className="absolute flex items-center justify-center gap-[22px]" data-command-tab style={{left: 469, top: 511, width: 342, height: 82, borderRadius: 18, background: 'rgba(24,26,34,0.84)', backdropFilter: GLASS_BLUR, WebkitBackdropFilter: GLASS_BLUR, border: `1px solid ${white(0.16)}`, boxShadow: '0 18px 44px rgba(0,0,0,0.55)', opacity: previewIn}}>
+          <BrowserGlyph size={43} /><div style={{padding: 9, borderRadius: 12, background: alpha(color.blue, 0.24), border: `1px solid ${alpha(color.blue, 0.55)}`}}><Folder size={43} color="#f2cf57" /></div><Music size={43} color="#eb6a77" />
         </div> : null}
       </> : null}
-      {!state.commandTab || state.activated ? <div className="absolute flex items-center justify-center gap-[21px]" data-dock style={{left: 495, top: 570, width: 290, height: 63, borderRadius: 15, background: white(0.16)}}><BrowserGlyph size={35} /><Folder size={35} color="#f2cf57" /><Music size={35} color="#eb6a77" /></div> : null}
+      {!state.commandTab || state.activated ? <div className="absolute flex items-center justify-center gap-[21px]" data-dock style={{left: 495, top: 570, width: 290, height: 63, borderRadius: 18, background: 'rgba(24,26,34,0.72)', backdropFilter: GLASS_BLUR, WebkitBackdropFilter: GLASS_BLUR, border: `1px solid ${white(0.18)}`, boxShadow: '0 14px 36px rgba(0,0,0,0.48)'}}><BrowserGlyph size={35} /><Folder size={35} color="#f2cf57" /><Music size={35} color="#eb6a77" /></div> : null}
       {state.activated ? <div className="absolute" style={{left: 490, top: 174, opacity: activateIn}}><TourResult>Notes window activated</TourResult></div> : null}
       {!state.commandTab ? <Cursor x={544} y={596} opacity={1} /> : null}
       {state.commandTab && !state.activated ? <TourPointer frame={frame} at={38} x={532} y={416} /> : null}
@@ -177,7 +177,7 @@ export const InformationTourModule = ({frame}: {frame: number}) => {
             <div style={{fontSize: 15, lineHeight: '24px', color: color.secondary, marginTop: 16}}>A natural break resets the reminder timer.</div>
           </div>
         </div>
-        {state.dragging ? <div data-information-drag style={{position: 'absolute', left: 0, top: state.dragY - 22, width: '100%', boxSizing: 'border-box', height: 44, display: 'flex', alignItems: 'center', gap: 14, padding: '0 16px', borderRadius: 7, fontSize: 16, background: '#45454b', boxShadow: '0 6px 22px #0005'}}><GripVertical size={16} />AI Info</div> : null}
+        {state.dragging ? <div data-information-drag style={{position: 'absolute', left: 0, top: state.dragY - 22, width: '100%', boxSizing: 'border-box', height: 44, display: 'flex', alignItems: 'center', gap: 14, padding: '0 16px', borderRadius: 10, fontSize: 16, fontWeight: 500, background: 'rgba(24,27,36,0.96)', border: `1px solid ${alpha(color.blue, 0.65)}`, boxShadow: `0 14px 34px rgba(0,0,0,0.62), 0 0 18px ${alpha(color.blue, 0.25)}`, transform: 'scale(1.012)'}}><GripVertical size={16} color={color.blue} />AI Info</div> : null}
         <div style={{position: 'absolute', right: 2, top: 0, width: 3, height: INFORMATION_VIEWPORT_HEIGHT, background: white(0.07)}}><div style={{height: 66, borderRadius: 3, background: white(0.4), transform: `translateY(${state.scroll / (INFORMATION_CARE_TOP + 210 - INFORMATION_VIEWPORT_HEIGHT) * (INFORMATION_VIEWPORT_HEIGHT - 66)}px)`}} /></div>
         {state.dragging ? <Cursor x={80} y={state.dragY} pressed={1} /> : null}
         {frame >= 50 && frame < 94 ? <div style={{position: 'absolute', left: 300, bottom: 6, padding: '6px 12px', borderRadius: 6, background: '#29292d', opacity: easeOutAt(frame, [50, 56], [0, 1]) * linear(frame, [88, 94], [1, 0])}}><TourResult>AI Info moved first · Toolbar updated</TourResult></div> : null}
