@@ -137,6 +137,20 @@ public struct FileShelfItem: Identifiable, Equatable {
     }
 }
 
+public enum FileShelfTextEditError: LocalizedError {
+    case empty
+    case changed
+    case saveFailed(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .empty: AppLocalization.text("请输入文本")
+        case .changed: AppLocalization.text("原内容已修改，请重新编辑")
+        case .saveFailed(let message): message
+        }
+    }
+}
+
 @MainActor
 public final class FileShelfStore: ObservableObject {
     @Published public private(set) var items: [FileShelfItem] = []
@@ -304,11 +318,9 @@ public final class FileShelfStore: ObservableObject {
                 case .text(let text):
                     guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                           !(items + additions).contains(where: { $0.noteLocation == nil && $0.text == text }) else { continue }
-                    let link = TransferPasteboard.webURL(from: text)
-                    let data = try link.map {
-                        try PropertyListSerialization.data(fromPropertyList: ["URL": $0.absoluteString], format: .xml, options: 0)
-                    } ?? Data(text.utf8)
-                    item = try makeManagedItem(name: link == nil ? "text.txt" : "link.webloc", text: text) {
+                    let (fileExtension, data) = try Self.textFile(for: text, isContextNote: false)
+                    let name = fileExtension == "txt" ? "text.txt" : "link.webloc"
+                    item = try makeManagedItem(name: name, text: text) {
                         try data.write(to: $0, options: .atomic)
                     }
                 }
@@ -373,23 +385,56 @@ public final class FileShelfStore: ObservableObject {
         return true
     }
 
-    public func updateContextNote(id: UUID, text: String, reminderInterval: ContextNoteReminderInterval? = nil, at date: Date = Date()) -> FileShelfItem? {
+    public func updateContextNote(id: UUID, text: String, reminderInterval: ContextNoteReminderInterval? = nil, at date: Date = Date(),
+                                  expectedText: String? = nil) -> FileShelfItem? {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         guard let index = items.firstIndex(where: { $0.id == id && $0.noteLocation != nil && $0.isManaged }) else {
             errorDescription = CocoaError(.fileReadNoSuchFile).localizedDescription
             return nil
         }
+        if let expectedText, items[index].text != expectedText {
+            errorDescription = FileShelfTextEditError.changed.localizedDescription
+            return nil
+        }
+        return replaceManagedText(at: index, text: text, reminderInterval: reminderInterval, date: date)
+    }
+
+    public func updateText(id: UUID, text: String, expectedText: String) throws -> FileShelfItem {
+        guard let index = items.firstIndex(where: { $0.id == id && $0.isManaged && $0.text != nil }) else {
+            throw CocoaError(.fileReadNoSuchFile)
+        }
+        guard items[index].text == expectedText else { throw FileShelfTextEditError.changed }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw FileShelfTextEditError.empty }
+        guard let item = replaceManagedText(at: index, text: text, reminderInterval: nil, date: Date()) else {
+            throw FileShelfTextEditError.saveFailed(errorDescription ?? CocoaError(.fileWriteUnknown).localizedDescription)
+        }
+        return item
+    }
+
+    private static func textFile(for text: String, isContextNote: Bool) throws -> (fileExtension: String, data: Data) {
+        if !isContextNote, let link = TransferPasteboard.webURL(from: text) {
+            let data = try PropertyListSerialization.data(fromPropertyList: ["URL": link.absoluteString], format: .xml, options: 0)
+            return ("webloc", data)
+        }
+        return ("txt", Data(text.utf8))
+    }
+
+    private func replaceManagedText(at index: Int, text: String, reminderInterval: ContextNoteReminderInterval?, date: Date) -> FileShelfItem? {
         let original = items[index]
-        let directory = managedDirectory.appendingPathComponent(id.uuidString, isDirectory: true)
+        let directory = managedDirectory.appendingPathComponent(original.id.uuidString, isDirectory: true)
         guard original.url.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL,
               directory.resolvingSymlinksInPath().path.hasPrefix(managedDirectory.resolvingSymlinksInPath().path + "/") else {
             errorDescription = CocoaError(.fileWriteNoPermission).localizedDescription
             return nil
         }
-        let replacementURL = directory.appendingPathComponent("note-\(UUID().uuidString).txt")
+        var createdURL: URL?
         do {
+            let (fileExtension, data) = try Self.textFile(for: text, isContextNote: original.noteLocation != nil)
+            let prefix = original.noteLocation != nil ? "note" : fileExtension == "txt" ? "text" : "link"
+            let replacementURL = directory.appendingPathComponent("\(prefix)-\(UUID().uuidString).\(fileExtension)")
             // Commit a new file reference so a failed index write cannot alter the saved version.
-            try Data(text.utf8).write(to: replacementURL, options: .atomic)
+            try data.write(to: replacementURL, options: .atomic)
+            createdURL = replacementURL
             var updated = original
             updated.url = replacementURL
             updated.bookmarkData = try makeBookmark(for: replacementURL)
@@ -405,7 +450,7 @@ public final class FileShelfStore: ObservableObject {
                 return nil
             }
             items = candidates
-            onDailyBriefingActivity?(.noteSaved, 1, 0, Date())
+            if original.noteLocation != nil { onDailyBriefingActivity?(.noteSaved, 1, 0, Date()) }
             do {
                 try FileManager.default.removeItem(at: original.url)
             } catch {
@@ -414,7 +459,7 @@ public final class FileShelfStore: ObservableObject {
             return updated
         } catch {
             errorDescription = error.localizedDescription
-            if FileManager.default.fileExists(atPath: replacementURL.path) {
+            if let replacementURL = createdURL, FileManager.default.fileExists(atPath: replacementURL.path) {
                 do { try FileManager.default.removeItem(at: replacementURL) }
                 catch { errorDescription = error.localizedDescription }
             }

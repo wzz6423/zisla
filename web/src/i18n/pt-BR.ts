@@ -447,6 +447,19 @@ export const ptBR = createCatalog({
         "permissions": "Prévias precisam de Acessibilidade e Gravação de Tela. Detectar janela usa Acessibilidade; capturas anexas Gravação de Tela.",
         "output": "Notas e capturas nos dados locais da prateleira em ~/Library/Application Support/zisla."
       },
+      "desktop-pins": {
+        "title": "Itens fixados na mesa",
+        "summary": "Mantenha itens da prateleira, da área de transferência, das notas rápidas e do calendário na mesa, abaixo das janelas dos apps.",
+        "entry": "Ajustes → Recursos → Janela → Itens fixados na mesa",
+        "steps": [
+          "Clique com o botão direito em um item em “Prateleira”, “Histórico da área de transferência”, “Notas Rápidas” ou “Eventos do Calendário” e escolha “Fixar na mesa”.",
+          "Arraste o cartão pelo cabeçalho. As prévias longas mostram o início e o fim. Escolha “Editar” para alterar o conteúdo completo.",
+          "Escolha “Deixar de fixar” para remover um cartão. Desative “Itens fixados na mesa” para ocultar todos os cartões. Reative a opção para restaurá-los."
+        ],
+        "shortcuts": "Ao editar texto em um cartão, pressione Command+Return para salvar ou Esc para cancelar.",
+        "permissions": "Usa as permissões existentes dos apps Notas, Calendário e Lembretes.",
+        "output": "As alterações da área de transferência ficam na cópia da mesa. As alterações em textos da prateleira, notas e itens do calendário são salvas no original. Imagens, vídeos e outros arquivos são somente leitura."
+      },
       "playback": {
         "title": "Escolha reprodução e misture volumes",
         "summary": "Selecione saída e ajuste apps reproduzindo áudio.",

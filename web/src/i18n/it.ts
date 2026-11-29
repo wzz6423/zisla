@@ -447,6 +447,19 @@ export const it = createCatalog({
         "permissions": "Anteprime: Accessibilità e Registrazione schermo. Rilevare finestre usa Accessibilità; catture allegate Registrazione schermo.",
         "output": "Note e catture nei dati locali del vassoio sotto ~/Library/Application Support/zisla."
       },
+      "desktop-pins": {
+        "title": "Elementi fissati sulla Scrivania",
+        "summary": "Tieni sulla Scrivania gli elementi del ripiano, degli appunti, delle note rapide e del calendario, sotto le finestre delle app.",
+        "entry": "Impostazioni → Funzioni → Finestra → Elementi fissati sulla Scrivania",
+        "steps": [
+          "Fai clic con il tasto destro su un elemento in «Ripiano», «Cronologia degli appunti», «Note Rapide» o «Eventi Calendario» e scegli «Fissa sulla Scrivania».",
+          "Trascina la scheda dalla sua intestazione. Le anteprime lunghe mostrano l’inizio e la fine. Scegli «Modifica» per modificare il contenuto completo.",
+          "Scegli «Rimuovi dal blocco» per rimuovere una scheda. Disattiva «Elementi fissati sulla Scrivania» per nasconderle tutte e riattiva l’opzione per ripristinarle."
+        ],
+        "shortcuts": "Durante la modifica del testo in una scheda, premi Comando+Invio per salvare o Esc per annullare.",
+        "permissions": "Usa le autorizzazioni già concesse a Note, Calendario e Promemoria.",
+        "output": "Le modifiche agli appunti rimangono nella copia sulla Scrivania. Il testo del ripiano, le note e gli elementi del calendario vengono salvati nell’originale. Immagini, video e altri file sono di sola lettura."
+      },
       "playback": {
         "title": "Scegli la riproduzione e i volumi delle app",
         "summary": "Seleziona uscita e regola le app in riproduzione.",

@@ -21,6 +21,8 @@ Khi kết nối nhiều màn hình, Cài đặt → Chung → Chế độ màn h
 
 Bảng thông báo trái/phải tạo khi cần và ẩn ngay khi hết hàng.
 
+Thẻ dùng bảng điều khiển không kích hoạt ứng dụng, nằm trên biểu tượng màn hình nền và dưới các cửa sổ thông thường. Zisla lưu mục ghim trong desktop-pins thuộc thư mục hỗ trợ ứng dụng. Thẻ kệ tạm, ghi chú và lịch tham chiếu mục gốc. Thẻ clipboard lưu bản sao cục bộ.
+
 ## Trạng thái và đồng thời
 
 - AppKit, trạng thái SwiftUI, điều khiển cửa sổ ở `MainActor`.

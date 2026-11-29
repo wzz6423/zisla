@@ -447,6 +447,19 @@ export const en: SiteContent = {
         "permissions": "Window previews need Accessibility and Screen Recording. Window context detection may need Accessibility; attached screenshots need Screen Recording.",
         "output": "Notes and attached screenshots stay in local shelf data under ~/Library/Application Support/zisla."
       },
+      "desktop-pins": {
+        "title": "Desktop Pins",
+        "summary": "Keep items from Shelf, Clipboard history, Quick Notes, and Calendar Events on the desktop, below app windows.",
+        "entry": "Settings → Features → Window → Desktop Pins",
+        "steps": [
+          "Right-click an item in Shelf, Clipboard history, Quick Notes, or Calendar Events and choose Pin to Desktop.",
+          "Drag the card by its header. Long previews show the beginning and end. Choose Edit to edit the full content.",
+          "Choose Unpin to remove a card. Turn off Desktop Pins to hide all cards. Turning it on again restores them."
+        ],
+        "shortcuts": "When editing text on a card, press Command+Return to save or Esc to cancel.",
+        "permissions": "Uses the existing Notes, Calendar, and Reminders permissions.",
+        "output": "Clipboard edits stay in the desktop copy. Shelf text, Quick Notes, and calendar edits save to the original item. Images, videos, and other files are read-only."
+      },
       "playback": {
         "title": "Choose playback and mix application volume",
         "summary": "Select audio output and adjust currently playing apps.",

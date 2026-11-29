@@ -434,6 +434,19 @@ export const nl = createCatalog({
         "permissions": "Voorbeelden vereisen Toegankelijkheid en Schermopname. Vensterdetectie gebruikt Toegankelijkheid; beeldbijlagen Schermopname.",
         "output": "Notities en beelden in lokale plankdata onder ~/Library/Application Support/zisla."
       },
+      "desktop-pins": {
+        "title": "Vastgemaakt op het bureaublad",
+        "summary": "Houd items van de plank, het klembord, snelle notities en de agenda zichtbaar op het bureaublad, onder appvensters.",
+        "entry": "Instellingen → Functies → Venster → Vastgemaakt op het bureaublad",
+        "steps": [
+          "Klik met de rechtermuisknop op een item in ‘Legplank’, ‘Klembordgeschiedenis’, ‘Snelle notities’ of ‘Agenda-evenementen’ en kies ‘Vastmaken op het bureaublad’.",
+          "Sleep de kaart aan de bovenkant. Lange voorbeelden tonen het begin en het einde. Kies ‘Bewerk’ om de volledige inhoud te bewerken.",
+          "Kies ‘Niet meer vastmaken’ om een kaart te verwijderen. Zet ‘Vastgemaakt op het bureaublad’ uit om alle kaarten te verbergen en weer aan om ze terug te zetten."
+        ],
+        "shortcuts": "Druk bij het bewerken van kaarttekst op Command+Return om te bewaren of op Esc om te annuleren.",
+        "permissions": "Gebruikt de bestaande machtigingen voor Notities, Agenda en Herinneringen.",
+        "output": "Klembordwijzigingen blijven in de kopie op het bureaublad. Wijzigingen aan planktekst, notities en agenda-items komen in het oorspronkelijke item. Afbeeldingen, video’s en andere bestanden zijn alleen-lezen."
+      },
       "playback": {
         "title": "Kies weergave en meng appvolume",
         "summary": "Selecteer uitvoer en regel spelende apps.",

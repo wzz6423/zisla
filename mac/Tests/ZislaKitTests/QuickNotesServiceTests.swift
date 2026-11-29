@@ -9,6 +9,37 @@ import Testing
 @MainActor
 struct QuickNotesServiceTests {
     @Test
+    func previewReadsByIDWithoutSwitchingSelectionAndHidesLockedContent() async throws {
+        let suiteName = "Zisla.QuickNotesServiceTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        var text = "before external edit"
+        var readIDs: [String] = []
+        let service = QuickNotesService(welcomeDismissalDefaults: defaults, operations: .init(
+            listNotes: { .success([]) },
+            readNote: { id in
+                readIDs.append(id)
+                return .success(.init(plainText: text, bodyHTML: text))
+            },
+            writeNote: { _, _ in .success(()) },
+            createNote: { _, _ in .success("created") },
+            deleteNote: { _ in .success(()) }
+        ))
+        let other = NotesAppBridge.NoteSummary(id: "other", title: "Selected", modifiedAt: .distantPast)
+        service.applyFetchedNotes([other, .init(id: "pin", title: "Pinned", modifiedAt: .distantPast)])
+        service.select(id: other.id)
+        #expect(await service.previewText(for: "pin") == "before external edit")
+        #expect(service.selectedID == other.id)
+        text = "after external edit"
+        service.applyFetchedNotes([other, .init(id: "pin", title: "Pinned", modifiedAt: .now)])
+        #expect(await service.previewText(for: "pin") == "after external edit")
+        service.applyFetchedNotes([other, .init(id: "pin", title: "Locked", modifiedAt: .now, isPasswordProtected: true)])
+        #expect(await service.previewText(for: "pin") == nil)
+        #expect(await service.previewText(for: "deleted") == nil)
+        #expect(readIDs == ["pin", "pin"])
+    }
+
+    @Test
     func consecutiveNativeTextSavesUseTheLastSuccessfulTextWithoutWritingHTML() async throws {
         let suiteName = "Zisla.QuickNotesServiceTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
@@ -43,6 +74,7 @@ struct QuickNotesServiceTests {
         #expect(htmlWrites == 0)
         savedText = "\u{FFFC}"
         service.applyFetchedNotes([.init(id: "note", title: "外部还原", modifiedAt: .now)])
+        #expect(await service.previewText(for: "note") == "\u{FFFC}")
         #expect(await service.loadNote()?.plainText == "\u{FFFC}")
         service.scheduleSave(id: "note", nativeText: .init(originalPlainText: "\u{FFFC}", imageSources: ["drawing"], prefix: "重新编辑", suffix: ""))
         for _ in 0..<100 {

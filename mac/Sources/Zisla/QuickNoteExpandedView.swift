@@ -11,6 +11,7 @@ import SwiftUI
 /// debounce before writing back.
 struct QuickNoteExpandedView: View {
     @ObservedObject var model: AppModel
+    let pinnedNoteID: String?
 
     @State private var draftHTML: String = "<div><br></div>"
     @State private var draftPlainText: String = ""
@@ -20,6 +21,18 @@ struct QuickNoteExpandedView: View {
     @State private var editorCommand: RichNoteEditorCommand?
 
     private var service: QuickNotesService { model.quickNotes }
+    private var editorNoteID: String? { Self.editorNoteID(pinned: pinnedNoteID, selected: service.selectedID) }
+    private var missingPinnedNote: Bool { pinnedNoteID != nil && editorNoteID == nil }
+
+    init(model: AppModel, pinnedNoteID: String? = nil) {
+        self.model = model
+        self.pinnedNoteID = pinnedNoteID
+    }
+
+    static func editorNoteID(pinned: String?, selected: String?) -> String? {
+        guard let pinned else { return selected }
+        return pinned == selected ? pinned : nil
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,7 +46,7 @@ struct QuickNoteExpandedView: View {
                 .frame(height: 34)
                 .padding(.horizontal, 12)
 
-            if let noteContent, shouldShowMetadata(noteContent) {
+            if !missingPinnedNote, let noteContent, shouldShowMetadata(noteContent) {
                 ReadOnlyNoteMetadata(
                     content: noteContent,
                     showNote: service.showSelectedNoteInNotes,
@@ -60,15 +73,15 @@ struct QuickNoteExpandedView: View {
         .frame(minWidth: 760, minHeight: 540)
         .task {
             await service.refresh()
-            if service.selectedID != nil {
-                await loadDraft()
-            }
+            if let pinnedNoteID { service.select(id: pinnedNoteID) }
+            await loadDraft()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await service.refreshIfNeeded() }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notification in
             guard notification.object as? QuickNotesEditorWindow != nil else { return }
+            if let pinnedNoteID { service.select(id: pinnedNoteID) }
             Task { await service.refreshIfNeeded() }
         }
         .onChange(of: service.selectedID) { _, _ in
@@ -85,7 +98,8 @@ struct QuickNoteExpandedView: View {
         HStack(spacing: 0) {
             RichNoteToolbar(command: $editorCommand)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .disabled(service.isBuiltInWelcomeNoteSelected || noteContent?.requiresNativeTextEditing == true)
+                .disabled(noteContent == nil || missingPinnedNote || service.isBuiltInWelcomeNoteSelected
+                    || noteContent?.requiresNativeTextEditing == true)
 
             if noteContent != nil {
                 Text(AppLocalization.text("%ld 字", draftPlainText.count))
@@ -108,7 +122,7 @@ struct QuickNoteExpandedView: View {
             Image(systemName: "note.text")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color.accentColor)
-            Text(service.selectedNote?.title ?? AppLocalization.text("随记"))
+            Text((missingPinnedNote ? nil : service.selectedNote?.title) ?? AppLocalization.text("随记"))
                 .font(.system(size: 13, weight: .semibold))
                 .fitsSingleLine()
                 .truncationMode(.tail)
@@ -119,7 +133,7 @@ struct QuickNoteExpandedView: View {
             IconButton(symbol: "square.and.arrow.up", help: AppLocalization.text("系统共享"), size: .compact) {
                 model.share([.text(draftPlainText)])
             }
-            .disabled(draftPlainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(missingPinnedNote || draftPlainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
     }
 
@@ -127,27 +141,31 @@ struct QuickNoteExpandedView: View {
 
     private var editorPane: some View {
         Group {
-            if noteContent?.isPasswordProtected == true {
+            if missingPinnedNote {
+                AppLocalizedText("原内容已不可用")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if noteContent?.isPasswordProtected == true {
                 LockedNotePlaceholder(showNote: service.showSelectedNoteInNotes)
             } else {
                 RichNoteEditor(
                     html: draftHTML,
                     noteID: loadedNoteID,
                     command: service.isBuiltInWelcomeNoteSelected ? nil : editorCommand,
-                    isEditable: !service.isBuiltInWelcomeNoteSelected,
+                    isEditable: noteContent != nil && loadedNoteID == editorNoteID && !service.isBuiltInWelcomeNoteSelected,
                     nativeTextContent: noteContent,
                     onNativeTextChange: { id, edit in
-                        guard let id else { return }
+                        guard let id, pinnedNoteID == nil || id == editorNoteID else { return }
                         service.scheduleSave(id: id, nativeText: edit)
-                        if id == loadedNoteID, id == service.selectedID {
+                        if id == loadedNoteID, id == editorNoteID {
                             draftPlainText = edit.updatedPlainText
                         }
                     }
                 ) { id, html, plainText in
-                    if let id, !service.isBuiltInWelcomeNote(id: id) {
+                    if let id, !service.isBuiltInWelcomeNote(id: id), pinnedNoteID == nil || id == editorNoteID {
                         service.scheduleSave(id: id, html: html)
                     }
-                    guard id == loadedNoteID, id == service.selectedID else { return }
+                    guard id == loadedNoteID, id == editorNoteID else { return }
                     draftHTML = html
                     draftPlainText = plainText
                 }
@@ -180,17 +198,17 @@ struct QuickNoteExpandedView: View {
     private func loadDraft() async {
         draftLoadGeneration &+= 1
         let generation = draftLoadGeneration
-        let selectedID = service.selectedID
-        let content = await service.loadNote()
-        guard generation == draftLoadGeneration, selectedID == service.selectedID else { return }
+        let selectedID = editorNoteID
+        let content = selectedID == nil ? nil : await service.loadNote(forceRead: pinnedNoteID != nil)
+        guard generation == draftLoadGeneration, selectedID == editorNoteID else { return }
         noteContent = content
-        loadedNoteID = selectedID
+        loadedNoteID = content == nil ? nil : selectedID
         draftHTML = RichNoteEditor.editableHTML(for: content)
         draftPlainText = content?.plainText ?? ""
     }
 
     private func refreshHydratedAttachments() {
-        guard let selectedID = service.selectedID, selectedID == loadedNoteID,
+        guard let selectedID = editorNoteID, selectedID == loadedNoteID,
               let content = service.cachedContent(for: selectedID),
               content.attachments != (noteContent?.attachments ?? [])
         else { return }

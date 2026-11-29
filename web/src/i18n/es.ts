@@ -447,6 +447,19 @@ export const es = createCatalog({
         "permissions": "Vistas: Accesibilidad y Grabación de pantalla. Detectar ventanas usa Accesibilidad; capturas adjuntas Grabación de pantalla.",
         "output": "Notas y capturas en datos locales de bandeja bajo ~/Library/Application Support/zisla."
       },
+      "desktop-pins": {
+        "title": "Elementos fijados al escritorio",
+        "summary": "Mantén en el escritorio elementos del estante, del portapapeles, de las notas rápidas y del calendario, debajo de las ventanas de las apps.",
+        "entry": "Ajustes → Funciones → Ventana → Elementos fijados al escritorio",
+        "steps": [
+          "Haz clic derecho en un elemento de «Estante», «Historial del portapapeles», «Notas Rápidas» o «Eventos de Calendario» y elige «Fijar al escritorio».",
+          "Arrastra la tarjeta por su encabezado. Las vistas previas largas muestran el principio y el final. Elige «Editar» para editar el contenido completo.",
+          "Elige «Dejar de fijar» para quitar una tarjeta. Desactiva «Elementos fijados al escritorio» para ocultarlas todas y vuelve a activarlo para recuperarlas."
+        ],
+        "shortcuts": "Al editar texto en una tarjeta, pulsa Comando+Retorno para guardar o Esc para cancelar.",
+        "permissions": "Usa los permisos existentes de Notas, Calendario y Recordatorios.",
+        "output": "Los cambios del portapapeles se guardan en la copia del escritorio. Los del texto del estante, las notas y la agenda se guardan en el elemento original. Las imágenes, los vídeos y los demás archivos son de solo lectura."
+      },
       "playback": {
         "title": "Elige reproducción y mezcla el volumen de apps",
         "summary": "Selecciona salida y ajusta aplicaciones en reproducción.",

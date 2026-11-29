@@ -336,6 +336,19 @@ export const id = createCatalog({
         "permissions": "Pratinjau perlu Aksesibilitas dan Perekaman Layar. Deteksi jendela memakai Aksesibilitas; tangkapan lampiran Perekaman Layar.",
         "output": "Catatan dan gambar dalam data rak lokal di ~/Library/Application Support/zisla."
       },
+      "desktop-pins": {
+        "title": "Sematan Desktop",
+        "summary": "Tampilkan item dari rak, riwayat clipboard, catatan cepat, dan kalender di desktop, di bawah jendela app.",
+        "entry": "Pengaturan → Fitur → Jendela → Sematan Desktop",
+        "steps": [
+          "Klik kanan item di “Rak”, “Riwayat clipboard”, “Catatan Cepat”, atau “Acara Kalender”, lalu pilih “Sematkan ke Desktop”.",
+          "Seret bagian atas kartu untuk memindahkannya. Pratinjau panjang menampilkan awal dan akhir. Pilih “Edit” untuk mengubah isi lengkap.",
+          "Pilih “Lepas sematan” untuk melepas kartu. Nonaktifkan “Sematan Desktop” untuk menyembunyikan semua kartu. Aktifkan kembali untuk menampilkannya."
+        ],
+        "shortcuts": "Saat mengedit teks pada kartu, tekan Command+Return untuk menyimpan atau Esc untuk membatalkan.",
+        "permissions": "Menggunakan izin yang sudah tersedia untuk Catatan, Kalender, dan Pengingat.",
+        "output": "Perubahan clipboard disimpan pada salinan di desktop. Perubahan teks rak, catatan cepat, dan kalender disimpan pada item asli. Gambar, video, dan file lain hanya dapat dilihat."
+      },
       "playback": {
         "title": "Pilih pemutaran dan campur volume aplikasi",
         "summary": "Pilih keluaran dan atur aplikasi yang berbunyi.",

@@ -21,6 +21,8 @@ Die Hauptinsel behält ein einziges `.borderless + .nonactivatingPanel`:
 
 Linke und rechte Mitteilungsfenster werden bei Bedarf erstellt und sofort verborgen, wenn ihre Warteschlangen leer sind.
 
+Desktop-Karten verwenden nicht aktivierende Panels über den Desktop-Symbolen und unter gewöhnlichen Fenstern. Zisla speichert Anheftungen in desktop-pins im Ordner für Anwendungsdaten. Für Ablage, Notizen und Kalender bleiben Verweise auf die Originale erhalten. Einträge der Zwischenablage erhalten eine lokale Kopie.
+
 ## Status und Nebenläufigkeit
 
 - AppKit, SwiftUI-Status und Fenstersteuerung bleiben auf `MainActor`.

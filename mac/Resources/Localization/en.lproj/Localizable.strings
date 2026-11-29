@@ -3810,3 +3810,10 @@
 "Gemini App 网站额度" = "Gemini App website quota";
 "显示器模式" = "Display Modes";
 "在该屏幕不显示" = "Hide on This Display";
+
+"桌面固定" = "Desktop Pins";
+"固定到桌面" = "Pin to Desktop";
+"原内容已不可用" = "The original item is unavailable";
+"原内容已修改，请重新编辑" = "The original item has changed. Reopen the editor.";
+"请输入文本" = "Enter some text";
+"编辑日程" = "Edit Calendar Item";

@@ -469,6 +469,19 @@ export const fr: SiteContent = {
         "permissions": "Aperçus : Accessibilité et Enregistrement de l’écran. Détection de fenêtre : Accessibilité ; captures jointes : Enregistrement de l’écran.",
         "output": "Notes et captures dans les données locales du relais sous ~/Library/Application Support/zisla."
       },
+      "desktop-pins": {
+        "title": "Épingles du bureau",
+        "summary": "Gardez des éléments de l’étagère, du presse-papiers, des notes rapides et du calendrier sur le bureau, sous les fenêtres des apps.",
+        "entry": "Réglages → Fonctions → Fenêtre → Épingles du bureau",
+        "steps": [
+          "Faites un clic droit sur un élément dans « Étagère », « Historique du presse-papiers », « Notes rapides » ou « Événements du calendrier », puis choisissez « Épingler au bureau ».",
+          "Déplacez la carte en faisant glisser son en-tête. Les aperçus longs montrent le début et la fin. Choisissez « Modifier » pour modifier le contenu complet.",
+          "Choisissez « Ne plus épingler » pour retirer une carte. Désactivez « Épingles du bureau » pour masquer toutes les cartes. Réactivez l’option pour les restaurer."
+        ],
+        "shortcuts": "Dans l’éditeur de texte d’une carte, appuyez sur Commande+Retour pour enregistrer ou Échap pour annuler.",
+        "permissions": "Utilise les autorisations existantes pour Notes, Calendrier et Rappels.",
+        "output": "Les modifications du presse-papiers restent dans la copie du bureau. Celles du texte de l’étagère, des notes et du calendrier sont enregistrées dans l’élément d’origine. Les images, vidéos et autres fichiers sont en lecture seule."
+      },
       "playback": {
         "title": "Choisir la lecture et mixer les applications",
         "summary": "Sélectionnez la sortie et réglez les apps en lecture.",

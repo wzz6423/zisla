@@ -337,6 +337,19 @@ export const tr = createCatalog({
         "permissions": "Önizleme Erişilebilirlik ve Ekran Kaydı ister. Pencere algılama Erişilebilirlik, ek resimler Ekran Kaydı kullanır.",
         "output": "Notlar ve resimler ~/Library/Application Support/zisla altındaki yerel raf verisindedir."
       },
+      "desktop-pins": {
+        "title": "Masaüstü sabitlemeleri",
+        "summary": "Raf, pano geçmişi, hızlı notlar ve takvim öğelerini masaüstünde, uygulama pencerelerinin altında tutun.",
+        "entry": "Ayarlar → Özellikler → Pencere → Masaüstü sabitlemeleri",
+        "steps": [
+          "“Raf”, “Pano geçmişi”, “Hızlı Notlar” veya “Takvim Etkinlikleri” bölümündeki bir öğeye sağ tıklayıp “Masaüstüne sabitle” seçeneğini belirleyin.",
+          "Kartı başlığından sürükleyerek taşıyın. Uzun önizlemelerde metnin başı ve sonu görünür. İçeriğin tamamını değiştirmek için “Düzenle” seçeneğini belirleyin.",
+          "Kartı kaldırmak için “Sabitlemeyi kaldır” seçeneğini belirleyin. Tüm kartları gizlemek için “Masaüstü sabitlemeleri” ayarını kapatın. Kartları geri getirmek için ayarı yeniden açın."
+        ],
+        "shortcuts": "Karttaki metni düzenlerken kaydetmek için Command+Return, iptal etmek için Esc tuşlarına basın.",
+        "permissions": "Notlar, Takvim ve Anımsatıcılar için mevcut izinleri kullanır.",
+        "output": "Pano değişiklikleri masaüstündeki kopyaya kaydedilir. Raf metni, hızlı not ve takvim değişiklikleri özgün öğeye yazılır. Görüntüler, videolar ve diğer dosyalar salt okunurdur."
+      },
       "playback": {
         "title": "Oynatmayı seçip uygulama sesini karıştırın",
         "summary": "Çıkışı seçin ve ses çalan uygulamaları ayarlayın.",

@@ -464,6 +464,19 @@ export const de: SiteContent = {
         "permissions": "Vorschauen brauchen Bedienungshilfen und Bildschirmaufnahme. Fenstererkennung nutzt Bedienungshilfen; Bildanhänge Bildschirmaufnahme.",
         "output": "Notizen und Bilder in lokalen Ablagedaten unter ~/Library/Application Support/zisla."
       },
+      "desktop-pins": {
+        "title": "Desktop-Anheftungen",
+        "summary": "Elemente aus der Ablage, dem Verlauf der Zwischenablage, den Schnellnotizen und dem Kalender bleiben auf dem Desktop unter den App-Fenstern sichtbar.",
+        "entry": "Einstellungen → Funktionen → Fenster → Desktop-Anheftungen",
+        "steps": [
+          "Klicke mit der rechten Maustaste auf ein Element in „Ablage“, „Verlauf der Zwischenablage“, „Schnellnotizen“ oder „Kalenderereignisse“ und wähle „An den Desktop anheften“.",
+          "Ziehe die Karte an ihrer Kopfzeile. Lange Vorschauen zeigen den Anfang und das Ende. Wähle „Bearbeiten“, um den vollständigen Inhalt zu bearbeiten.",
+          "Wähle „Nicht mehr anheften“, um eine Karte zu entfernen. Schalte „Desktop-Anheftungen“ aus, um alle Karten auszublenden. Schalte die Funktion wieder ein, um die Karten wiederherzustellen."
+        ],
+        "shortcuts": "Drücke beim Bearbeiten von Kartentext Befehlstaste+Return zum Speichern oder Esc zum Abbrechen.",
+        "permissions": "Verwendet die vorhandenen Berechtigungen für Notizen, Kalender und Erinnerungen.",
+        "output": "Änderungen an der Zwischenablage bleiben in der Desktop-Kopie. Änderungen an Ablagetexten, Schnellnotizen und Kalendereinträgen werden im Original gespeichert. Bilder, Videos und andere Dateien sind schreibgeschützt."
+      },
       "playback": {
         "title": "Wiedergabe wählen und App-Lautstärke mischen",
         "summary": "Wähle Ausgabe und passe spielende Apps an.",

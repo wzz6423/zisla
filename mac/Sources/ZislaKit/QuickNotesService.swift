@@ -207,6 +207,16 @@ public final class QuickNotesService: ObservableObject {
         return cached.content
     }
 
+    public func previewText(for id: String) async -> String? {
+        guard let revision = currentNoteRevision(for: id), !revision.isPasswordProtected else { return nil }
+        if let cached = cachedContent(for: id) { return cached.plainText }
+
+        let result = await noteLoadResult(for: id, revision: revision)
+        guard currentNoteRevision(for: id) == revision,
+              case .success(let content) = result, !content.isPasswordProtected else { return nil }
+        return content.plainText
+    }
+
     static var welcomeNoteText: String {
         welcomeNoteText(language: AppLocalization.currentLanguage)
     }
@@ -366,7 +376,7 @@ public final class QuickNotesService: ObservableObject {
     }
 
     /// Reads the currently selected note for the editor and preview to load.
-    public func loadNote() async -> NotesAppBridge.NoteContent? {
+    public func loadNote(forceRead: Bool = false) async -> NotesAppBridge.NoteContent? {
         guard let id = selectedID else { return nil }
         let generation = beginNoteLoad(id: id)
         defer { finishNoteLoad(id: id, generation: generation) }
@@ -378,7 +388,7 @@ public final class QuickNotesService: ObservableObject {
         }
         guard let summary = notes.first(where: { $0.id == id }) else { return nil }
         let revision = noteRevision(for: summary)
-        if let cached = cachedNoteContents[id], cached.revision == revision {
+        if !forceRead, let cached = cachedNoteContents[id], cached.revision == revision {
             scheduleAttachmentLoad(for: id, revision: revision, content: cached.content)
             return cached.content
         }

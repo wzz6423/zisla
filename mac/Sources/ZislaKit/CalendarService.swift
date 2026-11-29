@@ -4,7 +4,7 @@ import EventKit
 import Foundation
 import ZislaCore
 
-public enum CalendarItemKind: Equatable, Sendable {
+public enum CalendarItemKind: Codable, Equatable, Sendable {
     case event
     case reminder
 }
@@ -16,6 +16,7 @@ public enum CalendarMutationError: Error, LocalizedError, Equatable, Sendable {
     case actionNotSupported
     case calendarUnavailable
     case itemNotFound
+    case itemChanged
 
     public var errorDescription: String? {
         switch self {
@@ -25,6 +26,7 @@ public enum CalendarMutationError: Error, LocalizedError, Equatable, Sendable {
         case .actionNotSupported: "该日程不支持此操作"
         case .calendarUnavailable: "没有可写入的日历"
         case .itemNotFound: "日程已不存在"
+        case .itemChanged: AppLocalization.text("原内容已修改，请重新编辑")
         }
     }
 }
@@ -46,6 +48,7 @@ public struct CalendarEventSnapshot: Equatable, Identifiable, Sendable {
     public var isCancelled: Bool
     public var isDeclined: Bool
     public var eventIdentity: CalendarEventIdentity?
+    public var allowsContentModifications: Bool
 
     public init(
         id: String,
@@ -63,7 +66,8 @@ public struct CalendarEventSnapshot: Equatable, Identifiable, Sendable {
         location: String? = nil,
         isCancelled: Bool = false,
         isDeclined: Bool = false,
-        eventIdentity: CalendarEventIdentity? = nil
+        eventIdentity: CalendarEventIdentity? = nil,
+        allowsContentModifications: Bool = true
     ) {
         self.id = id
         self.title = title
@@ -81,6 +85,7 @@ public struct CalendarEventSnapshot: Equatable, Identifiable, Sendable {
         self.isCancelled = isCancelled
         self.isDeclined = isDeclined
         self.eventIdentity = eventIdentity
+        self.allowsContentModifications = allowsContentModifications
     }
 
     public var meetingURL: URL? {
@@ -94,6 +99,9 @@ struct CalendarMutationCommands {
     var createReminder: (String, Date, Bool) throws -> Void
     var delete: (CalendarItemKind, String, Date) throws -> Void
     var setReminderCompleted: (String, Bool) throws -> Void
+    var updateItem: (CalendarItemReference, CalendarEventSnapshot, ClipboardCalendarDraft) throws -> CalendarEventSnapshot = { _, _, _ in
+        throw CalendarMutationError.itemNotFound
+    }
 
     static func live(store: EKEventStore) -> CalendarMutationCommands {
         CalendarMutationCommands(
@@ -118,16 +126,7 @@ struct CalendarMutationCommands {
                 let reminder = EKReminder(eventStore: store)
                 reminder.title = title
                 reminder.calendar = calendar
-                let systemCalendar = Calendar.current
-                var components = systemCalendar.dateComponents(
-                    isAllDay
-                        ? [.year, .month, .day]
-                        : [.year, .month, .day, .hour, .minute],
-                    from: dueDate
-                )
-                components.calendar = systemCalendar
-                components.timeZone = systemCalendar.timeZone
-                reminder.dueDateComponents = components
+                reminder.dueDateComponents = Self.dueDateComponents(for: dueDate, isAllDay: isAllDay)
                 try store.save(reminder, commit: true)
             },
             delete: { kind, identifier, startDate in
@@ -169,9 +168,49 @@ struct CalendarMutationCommands {
                 reminder.isCompleted = isCompleted
                 reminder.completionDate = isCompleted ? Date() : nil
                 try store.save(reminder, commit: true)
+            },
+            updateItem: { reference, original, draft in
+                guard let item = reference.resolve(in: store), let current = CalendarService.snapshot(item) else {
+                    throw CalendarMutationError.itemNotFound
+                }
+                guard current == original else { throw CalendarMutationError.itemChanged }
+                guard current.allowsContentModifications else { throw CalendarMutationError.actionNotSupported }
+                if draft.title != current.title { item.title = draft.title }
+                do {
+                    if let event = item as? EKEvent {
+                        if draft.startDate != current.startDate { event.startDate = draft.startDate }
+                        if draft.endDate != current.endDate { event.endDate = draft.endDate }
+                        if draft.isAllDay != current.isAllDay { event.isAllDay = draft.isAllDay }
+                        if (draft.location ?? "") != (current.location ?? "") { event.location = draft.location }
+                        if (draft.notes ?? "") != (current.notes ?? "") { event.notes = draft.notes }
+                        try store.save(event, span: .thisEvent, commit: true)
+                    } else if let reminder = item as? EKReminder {
+                        if draft.startDate != current.startDate || draft.isAllDay != current.isAllDay {
+                            reminder.dueDateComponents = Self.dueDateComponents(
+                                for: draft.startDate, isAllDay: draft.isAllDay, replacing: reminder.dueDateComponents
+                            )
+                        }
+                        try store.save(reminder, commit: true)
+                    }
+                } catch {
+                    item.rollback()
+                    throw error
+                }
+                guard let updated = CalendarService.snapshot(item) else { throw CalendarMutationError.itemNotFound }
+                return updated
             }
         )
     }
+
+    private static func dueDateComponents(for date: Date, isAllDay: Bool, replacing original: DateComponents? = nil) -> DateComponents {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = original?.timeZone ?? .current
+        var components = calendar.dateComponents(isAllDay ? [.year, .month, .day] : [.year, .month, .day, .hour, .minute], from: date)
+        components.calendar = calendar
+        components.timeZone = original == nil ? calendar.timeZone : original?.timeZone
+        return components
+    }
+
 }
 
 @MainActor
@@ -198,6 +237,7 @@ struct CalendarServiceEnvironment {
 struct CalendarQueryOperations: Sendable {
     var events: @Sendable (DateInterval, Bool) async -> [CalendarEventSnapshot]
     var reminders: @Sendable (DateInterval, Calendar, @escaping @Sendable ([CalendarEventSnapshot]) -> Void) async -> Void
+    var item: @Sendable (CalendarItemReference) async -> CalendarEventSnapshot? = { _ in nil }
 
     static func live(makeStore: @escaping @Sendable () -> EKEventStore = { EKEventStore() }) -> Self {
         let query = CalendarQuery(makeStore: makeStore)
@@ -205,7 +245,8 @@ struct CalendarQueryOperations: Sendable {
             events: { interval, refreshSources in await query.events(in: interval, refreshSources: refreshSources) },
             reminders: { interval, calendar, completion in
                 await query.reminders(in: interval, calendar: calendar, completion: completion)
-            }
+            },
+            item: { reference in await query.item(for: reference) }
         )
     }
 }
@@ -241,6 +282,11 @@ private actor CalendarQuery {
             // EventKit objects stay in the callback; only value snapshots cross back to the UI.
             completion(CalendarService.makeReminderSnapshots(from: reminders ?? [], calendar: calendar, dueWithin: interval))
         }
+    }
+
+    func item(for reference: CalendarItemReference) -> CalendarEventSnapshot? {
+        guard !Task.isCancelled else { return nil }
+        return reference.read(in: store)
     }
 }
 
@@ -517,6 +563,34 @@ public final class CalendarService: ObservableObject {
         scheduleRefresh()
     }
 
+    public func item(for reference: CalendarItemReference) async -> CalendarEventSnapshot? {
+        guard canRead(reference.kind) else { return nil }
+        let item = await queries.item(reference)
+        return canRead(reference.kind) && !Task.isCancelled ? item : nil
+    }
+
+    @discardableResult
+    public func update(_ original: CalendarEventSnapshot, with draft: ClipboardCalendarDraft) throws -> CalendarEventSnapshot {
+        guard let reference = CalendarItemReference(original), original.allowsContentModifications, !original.isProjectedOccurrence,
+              canRead(original.kind) else {
+            throw CalendarMutationError.actionNotSupported
+        }
+        var draft = draft
+        draft.title = try normalizedTitle(draft.title)
+        let datesChanged = draft.startDate != original.startDate || draft.endDate != original.endDate
+        guard original.kind != .event || !datesChanged || draft.endDate > draft.startDate else {
+            throw CalendarMutationError.invalidDateRange
+        }
+        let updated = try mutations.updateItem(reference, original, draft)
+        if let index = events.firstIndex(where: reference.identifies) {
+            var next = events
+            next[index] = updated
+            events = Self.preparedAgendaItems(next)
+        }
+        scheduleRefresh()
+        return updated
+    }
+
     public func delete(_ item: CalendarEventSnapshot) throws {
         guard !item.isProjectedOccurrence else {
             throw CalendarMutationError.actionNotSupported
@@ -566,6 +640,13 @@ public final class CalendarService: ObservableObject {
     public var hasUndeterminedAccess: Bool {
         authorizationStatus == .notDetermined
             || reminderAuthorizationStatus == .notDetermined
+    }
+
+    private func canRead(_ kind: CalendarItemKind) -> Bool {
+        switch kind {
+        case .event: Self.canReadEvents(environment.authorizationStatus(.event))
+        case .reminder: Self.canReadReminders(environment.authorizationStatus(.reminder))
+        }
     }
 
     private func checkAgendaLifecycle(_ generation: UInt64) throws {
@@ -690,7 +771,8 @@ public final class CalendarService: ObservableObject {
                     kind: .reminder,
                     isCompleted: reminder.isCompleted,
                     sourceIdentifier: reminder.calendarItemIdentifier,
-                    isProjectedOccurrence: occurrenceDate != due.date
+                    isProjectedOccurrence: occurrenceDate != due.date,
+                    allowsContentModifications: reminder.calendar.allowsContentModifications
                 )
             }
         }
@@ -795,14 +877,23 @@ public final class CalendarService: ObservableObject {
         }
     }
 
-    nonisolated static func makeEventSnapshot(_ event: EKEvent) -> CalendarEventSnapshot {
-        let identifier = event.eventIdentifier ?? event.calendarItemIdentifier
+    nonisolated static func snapshot(_ item: EKCalendarItem) -> CalendarEventSnapshot? {
+        if let event = item as? EKEvent { return makeEventSnapshot(event) }
+        guard let reminder = item as? EKReminder else { return nil }
+        return makeReminderSnapshots(from: [reminder], calendar: .current).first
+    }
+
+    nonisolated static func identity(for event: EKEvent) -> CalendarEventIdentity {
         let externalIdentifier = event.calendarItemExternalIdentifier ?? event.calendarItemIdentifier
-        let identity = CalendarEventIdentity(
+        return CalendarEventIdentity(
             calendarIdentifier: event.calendar.calendarIdentifier,
             eventIdentifier: externalIdentifier,
             occurrenceDate: event.hasRecurrenceRules || event.isDetached ? event.occurrenceDate : nil
         )
+    }
+
+    nonisolated static func makeEventSnapshot(_ event: EKEvent) -> CalendarEventSnapshot {
+        let identifier = event.eventIdentifier ?? event.calendarItemIdentifier
         return CalendarEventSnapshot(
             id: "event:\(identifier):\(event.startDate.timeIntervalSince1970)",
             title: event.title?.isEmpty == false ? event.title : AppLocalization.text("未命名日程"),
@@ -816,7 +907,8 @@ public final class CalendarService: ObservableObject {
             location: event.location,
             isCancelled: event.status == .canceled,
             isDeclined: isDeclined(participants: event.attendees?.map { ($0.isCurrentUser, $0.participantStatus) } ?? []),
-            eventIdentity: identity
+            eventIdentity: identity(for: event),
+            allowsContentModifications: event.calendar.allowsContentModifications
         )
     }
 

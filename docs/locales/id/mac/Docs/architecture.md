@@ -21,6 +21,8 @@ Pulau utama mempertahankan satu `.borderless + .nonactivatingPanel`:
 
 Panel notifikasi kiri/kanan dibuat sesuai kebutuhan dan disembunyikan begitu antreannya kosong.
 
+Kartu memakai panel yang tidak mengaktifkan app, di atas ikon desktop dan di bawah jendela biasa. Zisla menyimpan sematan di desktop-pins dalam folder data app. Rak, catatan, dan kalender merujuk ke item asli. Kartu clipboard menyimpan salinan lokal.
+
 ## Status dan konkurensi
 
 - AppKit, status SwiftUI, dan kontrol jendela tetap pada `MainActor`.

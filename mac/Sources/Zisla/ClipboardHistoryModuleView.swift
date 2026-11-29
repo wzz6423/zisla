@@ -71,18 +71,23 @@ struct ClipboardHistoryModuleView: View {
     private let copyImageText: (ClipboardHistoryItem) -> Void
     private let recognizeImageText: (ClipboardHistoryItem) -> Void
     private let sendToQuickNote: (ClipboardHistoryItem) -> Void
+    private let pinToDesktop: (@MainActor @Sendable (ClipboardHistoryItem) -> Void)?
     private static let surfaceShape = IslandSurfaceGeometry.moduleContentShape(
         bottomLeadingRadius: IslandSurfaceGeometry.moduleOuterBottomCornerRadius,
         bottomTrailingRadius: IslandSurfaceGeometry.moduleOuterBottomCornerRadius
     )
 
     init(model: AppModel) {
+        let pin: @MainActor @Sendable (ClipboardHistoryItem) -> Void = {
+            model.desktopPins.pin(.clipboard($0.id, $0.content))
+        }
         self.init(
             store: model.clipboardHistory,
             copyItem: { model.copyClipboardHistoryItem($0) },
             copyImageText: { model.recognizeClipboardHistoryImageText($0, copyText: true) },
             recognizeImageText: { model.recognizeClipboardHistoryImageText($0, copyText: false) },
-            sendToQuickNote: { model.sendClipboardHistoryItemToQuickNote($0) }
+            sendToQuickNote: { model.sendClipboardHistoryItemToQuickNote($0) },
+            pinToDesktop: model.settingsStore.settings.desktopPinsEnabled ? pin : nil
         )
     }
 
@@ -91,7 +96,8 @@ struct ClipboardHistoryModuleView: View {
         copyItem: @escaping (ClipboardHistoryItem) -> Void,
         copyImageText: @escaping (ClipboardHistoryItem) -> Void = { _ in },
         recognizeImageText: @escaping (ClipboardHistoryItem) -> Void = { _ in },
-        sendToQuickNote: @escaping (ClipboardHistoryItem) -> Void
+        sendToQuickNote: @escaping (ClipboardHistoryItem) -> Void,
+        pinToDesktop: (@MainActor @Sendable (ClipboardHistoryItem) -> Void)? = nil
     ) {
         _store = ObservedObject(wrappedValue: store)
         _grouping = State(initialValue: store.currentQuery.grouping)
@@ -99,6 +105,7 @@ struct ClipboardHistoryModuleView: View {
         self.copyImageText = copyImageText
         self.recognizeImageText = recognizeImageText
         self.sendToQuickNote = sendToQuickNote
+        self.pinToDesktop = pinToDesktop
     }
 
     private var visibleItems: [ClipboardHistoryItem] {
@@ -542,6 +549,7 @@ struct ClipboardHistoryModuleView: View {
             onRecognizeImageText: { recognizeImageText(item) },
             onCancelRecognition: { store.cancelImageRecognition(id: item.id) },
             onSendToQuickNote: sendToQuickNote,
+            onPinToDesktop: pinToDesktop,
             onSetPinned: { store.setPinned(id: item.id, isPinned: $0) },
             onRemove: { store.remove(id: item.id) }
         )
@@ -708,11 +716,13 @@ private struct ClipboardHistoryItemRow: View, Equatable {
     let onRecognizeImageText: () -> Void
     let onCancelRecognition: () -> Void
     let onSendToQuickNote: (ClipboardHistoryItem) -> Void
+    let onPinToDesktop: (@MainActor @Sendable (ClipboardHistoryItem) -> Void)?
     let onSetPinned: (Bool) -> Void
     let onRemove: () -> Void
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.item == rhs.item && lhs.recognitionState == rhs.recognitionState && lhs.recognitionError == rhs.recognitionError
+            && (lhs.onPinToDesktop == nil) == (rhs.onPinToDesktop == nil)
     }
 
     var body: some View {
@@ -807,6 +817,9 @@ private struct ClipboardHistoryItemRow: View, Equatable {
                 }
             }
             Button(AppLocalization.text("发送到随记")) { onSendToQuickNote(item) }
+            if let onPinToDesktop {
+                Button(AppLocalization.text("固定到桌面")) { onPinToDesktop(item) }
+            }
             Button(item.isPinned ? AppLocalization.text("移出常用") : AppLocalization.text("设为常用")) {
                 onSetPinned(!item.isPinned)
             }
@@ -878,25 +891,27 @@ private struct ClipboardHistoryItemRow: View, Equatable {
 }
 
 @MainActor
-private final class ClipboardImagePreviewCache {
+final class ClipboardImagePreviewCache {
     static let shared = ClipboardImagePreviewCache()
 
     private let images = NSCache<NSUUID, NSImage>()
+    private let maximumPixelSize: Int
 
-    private init() {
+    init(maximumPixelSize: Int = 84) {
+        self.maximumPixelSize = maximumPixelSize
         images.countLimit = 30
-        images.totalCostLimit = 1_200_000
+        images.totalCostLimit = max(1_200_000, 4 * maximumPixelSize * maximumPixelSize * 8)
     }
 
-    func image(for id: UUID, data: Data) -> NSImage? {
+    func image(for id: UUID, data: @autoclosure () -> Data?) -> NSImage? {
         let key = id as NSUUID
         if let cached = images.object(forKey: key) { return cached }
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        guard let data = data(), let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: 84,
+            kCGImageSourceThumbnailMaxPixelSize: maximumPixelSize,
         ]
         guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
         else { return nil }

@@ -148,6 +148,9 @@ struct QuickNoteModuleView: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
+            if model.settingsStore.settings.desktopPinsEnabled, !service.isBuiltInWelcomeNote(id: note.id) {
+                Button(AppLocalization.text("固定到桌面")) { model.desktopPins.pin(.quickNote(note.id)) }
+            }
             Button(AppLocalization.text("删除"), role: .destructive) {
                 Task { await service.delete(id: note.id) }
             }

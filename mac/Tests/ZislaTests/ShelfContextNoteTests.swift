@@ -64,6 +64,21 @@ struct ShelfContextNoteTests {
     }
 
     @Test
+    func savedDesktopEditPreventsAnOlderIslandDraftFromOverwritingTheNote() throws {
+        try withStore { store, _ in
+            let location = try #require(Self.note.noteLocation)
+            let note = try #require(store.addContextNote("original", location: location))
+            let editor = ContextNoteShelfEditor()
+            editor.open(note)
+            editor.draft?.text = "older island draft"
+            _ = try store.updateText(id: note.id, text: "saved on desktop", expectedText: "original")
+            #expect(editor.save(in: store) == nil)
+            #expect(editor.draft?.text == "older island draft")
+            #expect(store.items.first?.text == "saved on desktop")
+        }
+    }
+
+    @Test
     func notesGroupByApplicationWithoutMixingDesktopOrChangingTheirOrder() {
         let items = Self.groupingItems
         let groups = ShelfNoteApplicationGroup.groups(in: items)

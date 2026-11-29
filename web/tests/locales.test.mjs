@@ -545,6 +545,22 @@ test('help languages mirror the native AppLanguage values', () => {
   assert.deepEqual(values.sort(), [...siteLocales].sort());
 });
 
+test('desktop pin instructions are authored and rendered in all languages', () => {
+  const englishGuide = english.help.guides['desktop-pins'];
+  for (const locale of siteLocales) {
+    const guide = authoredCatalogs.get(locale)?.help?.guides?.['desktop-pins'];
+    assert.ok(guide, locale);
+    assert.equal(guide.steps.length, 3, locale);
+    const html = renderHelpInMemory(locale).html;
+    for (const field of Object.keys(englishGuide)) {
+      const values = [guide[field]].flat();
+      assert.ok(values.every((value) => typeof value === 'string' && value.trim().length > 0), `${locale}: ${field}`);
+      if (locale !== 'en') assert.notDeepEqual(guide[field], englishGuide[field], `${locale}: ${field}`);
+      assert.ok(values.every((value) => html.includes(escapedText(value))), `${locale}: rendered ${field}`);
+    }
+  }
+});
+
 test('the homepage stays concise while linked help retains translated guides and demonstrations', () => {
   for (const locale of siteLocales) {
     const content = site.getSiteContent(locale);

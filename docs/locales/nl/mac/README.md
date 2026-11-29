@@ -29,6 +29,7 @@ macOS 14 en later zijn ondersteund. macOS 26 gebruikt Liquid Glass; macOS 14/15 
 
 ### Functies over modules heen
 
+- **Vastgemaakt op het bureaublad** — Instellingen → Functies → Venster → Vastgemaakt op het bureaublad. Klik met de rechtermuisknop op een item in ‘Legplank’, ‘Klembordgeschiedenis’, ‘Snelle notities’ of ‘Agenda-evenementen’ en kies ‘Vastmaken op het bureaublad’. Sleep de kaart aan de bovenkant. Lange voorbeelden tonen het begin en het einde. Kies ‘Bewerk’ om de volledige inhoud te bewerken. Kies ‘Niet meer vastmaken’ om een kaart te verwijderen. Zet ‘Vastgemaakt op het bureaublad’ uit om alle kaarten te verbergen en weer aan om ze terug te zetten. Klembordwijzigingen blijven in de kopie op het bureaublad. Wijzigingen aan planktekst, notities en agenda-items komen in het oorspronkelijke item. Afbeeldingen, video’s en andere bestanden zijn alleen-lezen.
 - **Nu afgespeeld:** MediaRemote toont hoes, titel, voortgang, scrollende tekst en bediening; Core Audio vindt de werkelijke bronapp als alternatief. Gepauzeerde, gestopte en gedempte bronnen zijn verborgen.
 - **Browserdownloads:** bron en voortgang voor Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera en Arc in Home, ingeklapte toestand en zijmeldingen. Een `.crdownload`-bestand in de tijdelijke systeemmap is op zichzelf geen reden om een downloadkaart te tonen.
 - **Spraakinvoer:** schakelen of ingedrukt praten, eigen globale sneltoetsen, systeemspraakherkenning, lokale/externe tekstverwerking en lokale opnamegeschiedenis.

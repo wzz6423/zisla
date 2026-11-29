@@ -336,6 +336,19 @@ export const vi = createCatalog({
         "permissions": "Xem trước cần Trợ năng và Ghi màn hình. Nhận cửa sổ dùng Trợ năng; ảnh đính kèm Ghi màn hình.",
         "output": "Ghi chú và ảnh trong dữ liệu kệ cục bộ dưới ~/Library/Application Support/zisla."
       },
+      "desktop-pins": {
+        "title": "Ghim trên màn hình nền",
+        "summary": "Giữ các mục từ kệ tạm, lịch sử clipboard, ghi chú nhanh và lịch trên màn hình nền, bên dưới cửa sổ ứng dụng.",
+        "entry": "Cài đặt → Tính năng → Cửa sổ → Ghim trên màn hình nền",
+        "steps": [
+          "Bấm chuột phải vào một mục trong “Kệ tạm”, “Lịch sử clipboard”, “Ghi chú nhanh” hoặc “Sự kiện Lịch”, rồi chọn “Ghim lên màn hình nền”.",
+          "Kéo phần đầu thẻ để di chuyển. Bản xem trước dài hiển thị phần đầu và phần cuối. Chọn “Chỉnh sửa” để sửa toàn bộ nội dung.",
+          "Chọn “Bỏ ghim” để gỡ thẻ. Tắt “Ghim trên màn hình nền” để ẩn tất cả thẻ. Bật lại để hiện các thẻ đã lưu."
+        ],
+        "shortcuts": "Khi sửa văn bản trên thẻ, nhấn Command+Return để lưu hoặc Esc để hủy.",
+        "permissions": "Dùng quyền hiện có của Ghi chú, Lịch và Lời nhắc.",
+        "output": "Nội dung clipboard đã sửa được lưu trong bản sao trên màn hình nền. Thay đổi với văn bản trên kệ tạm, ghi chú nhanh và lịch được lưu vào mục gốc. Hình ảnh, video và tệp khác chỉ đọc."
+      },
       "playback": {
         "title": "Chọn phát và trộn âm lượng app",
         "summary": "Chọn đầu ra và điều chỉnh app đang phát.",

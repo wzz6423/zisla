@@ -1,0 +1,286 @@
+import AppKit
+import Combine
+import ZislaCore
+import ZislaKit
+
+@MainActor
+final class DesktopPinController {
+    struct EnabledSources: Equatable {
+        let shelf: Bool
+        let clipboard: Bool
+        let quickNotes: Bool
+        let agenda: Bool
+
+        init(_ settings: FeatureSettings) {
+            shelf = settings.desktopPinsEnabled && (settings.fileShelfEnabled || settings.contextNotesEnabled)
+            clipboard = settings.desktopPinsEnabled && settings.clipboardHistoryEnabled
+            quickNotes = settings.desktopPinsEnabled && settings.quickNotesEnabled
+            agenda = settings.desktopPinsEnabled && settings.calendarEnabled
+        }
+
+        func contains(_ source: DesktopPinSource) -> Bool {
+            switch source {
+            case .shelf: shelf
+            case .clipboard: clipboard
+            case .quickNote: quickNotes
+            case .agenda: agenda
+            }
+        }
+    }
+
+    private unowned let model: AppModel
+    private let store = DesktopPinStore()
+    private let imageCache = ClipboardImagePreviewCache(maximumPixelSize: 512)
+    private var enabledSources: EnabledSources?
+    private var windows: [UUID: DesktopPinWindow] = [:]
+    private var observations = Set<AnyCancellable>()
+    private var isScreenLocked = false
+
+    init(model: AppModel) {
+        self.model = model
+        model.shelf.$items.dropFirst().sink { [weak self] items in
+            self?.refreshShelf(items)
+        }.store(in: &observations)
+        model.quickNotes.$notes.dropFirst().removeDuplicates().sink { [weak self] notes in
+            self?.refreshNotes(notes)
+        }.store(in: &observations)
+        model.calendar.$events.dropFirst().sink { [weak self] _ in
+            Task { @MainActor [weak self] in self?.refreshAgenda() }
+        }.store(in: &observations)
+        model.calendar.$authorizationStatus.combineLatest(model.calendar.$reminderAuthorizationStatus)
+            .removeDuplicates(by: ==).dropFirst().sink { [weak self] _ in
+                Task { @MainActor [weak self] in self?.refreshAgenda() }
+            }.store(in: &observations)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didDeactivateApplicationNotification)
+            .filter { ($0.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier == "com.apple.Notes" }
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in await self?.refreshNoteList() }
+            }.store(in: &observations)
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification).sink { [weak self] _ in
+            self?.windows.values.forEach { $0.fitOnScreen() }
+            self?.reconcileWindows()
+        }.store(in: &observations)
+    }
+
+    func configure(_ settings: FeatureSettings) {
+        let sources = EnabledSources(settings)
+        guard sources != enabledSources else { return }
+        enabledSources = sources
+        if settings.desktopPinsEnabled {
+            do { try store.load() }
+            catch { model.transientMessage = error.localizedDescription }
+        }
+        reconcileWindows()
+        Task { [weak self] in await self?.refreshNoteList() }
+    }
+
+    func setScreenLocked(_ locked: Bool) {
+        isScreenLocked = locked
+        if locked {
+            windows.values.forEach { $0.hide() }
+        } else {
+            reconcileWindows()
+            Task { [weak self] in await self?.refreshNoteList() }
+        }
+    }
+
+    func stop() {
+        windows.values.forEach { $0.close() }
+        windows.removeAll()
+    }
+
+    func pin(_ source: DesktopPinSource) {
+        guard enabledSources?.contains(source) == true else { return }
+        do {
+            let pin = try store.pin(source)
+            show(pin)
+        } catch {
+            model.transientMessage = error.localizedDescription
+        }
+    }
+
+    private func reconcileWindows() {
+        for pin in store.pins {
+            if enabledSources?.contains(pin.source) == true {
+                show(pin)
+            } else {
+                windows[pin.id]?.hide()
+            }
+        }
+    }
+
+    private func show(_ pin: DesktopPin) {
+        guard !isScreenLocked, windows[pin.id]?.isVisible != true,
+              let window = windows[pin.id] ?? makeWindow(for: pin) else { return }
+        windows[pin.id] = window
+        switch pin.source {
+        case .shelf(let id):
+            window.preview = shelfPreview(model.shelf.items.first { $0.id == id })
+        case .clipboard(_, let content):
+            window.preview = clipboardPreview(content, pinID: pin.id)
+        case .quickNote(let id):
+            updateNote(window, summary: model.quickNotes.notes.first { $0.id == id })
+        case .agenda(let reference):
+            refreshAgendaPin(pin, window: window, reference: reference)
+        }
+        window.show()
+    }
+
+    private func makeWindow(for pin: DesktopPin) -> DesktopPinWindow? {
+        guard let screen = WindowPlacement.screenUnderMouse() else { return nil }
+        let size = DesktopPinWindow.size
+        let offset = CGFloat(windows.count % 8) * 22
+        let origin = CGPoint(x: screen.visibleFrame.minX + 24 + offset,
+                             y: screen.visibleFrame.maxY - size.height - 24 - offset)
+        let (title, symbol) = switch pin.source {
+        case .shelf: ("中转站", "tray.full")
+        case .clipboard: ("剪贴板历史", "clipboard")
+        case .quickNote: ("随记", "note.text")
+        case .agenda: ("日历日程", "calendar")
+        }
+        let id = pin.id
+        return DesktopPinWindow(
+            id: id, sourceTitle: title, sourceSymbol: symbol, languageStore: model.languageStore,
+            initialFrame: CGRect(origin: origin, size: size),
+            edit: { [weak self] in self?.edit(id) },
+            save: { [weak self] in self?.saveText(id) },
+            unpin: { [weak self] in self?.unpin(id) }
+        )
+    }
+
+    private func unpin(_ id: UUID) {
+        do {
+            try store.remove(id)
+            windows.removeValue(forKey: id)?.close()
+            DesktopPinWindow.removeSavedFrame(for: id)
+        } catch {
+            windows[id]?.errorMessage = error.localizedDescription
+        }
+    }
+
+    private func edit(_ id: UUID) {
+        guard let window = windows[id], window.preview.canEdit,
+              let pin = store.pins.first(where: { $0.id == id }) else { return }
+
+        switch window.preview {
+        case .text(let text, _):
+            window.beginTextEdit(text)
+        case .note(let note, _):
+            (NSApp.delegate as? AppDelegate)?.openQuickNotesEditor(pinnedNoteID: note.id)
+        case .agenda(let item):
+            if let updated = CalendarItemEditor.presentEdit(calendar: model.calendar, item: item) {
+                window.previewTask?.cancel()
+                updateAgendaPin(pin, with: updated)
+            }
+        case .loading, .unavailable, .file: break
+        }
+    }
+
+    private func saveText(_ id: UUID) {
+        guard let window = windows[id], let text = window.draft, let original = window.originalText,
+              var pin = store.pins.first(where: { $0.id == id }) else { return }
+        do {
+            switch pin.source {
+            case .shelf(let shelfID):
+                let item = try model.shelf.updateText(id: shelfID, text: text, expectedText: original)
+                if item.noteLocation != nil { model.onContextNoteSaved?(item) }
+                window.preview = shelfPreview(item)
+            case .clipboard(let sourceID, .text):
+                pin.source = .clipboard(sourceID, .text(text))
+                try store.update(pin)
+                window.preview = .text(text, editable: true)
+            default:
+                return
+            }
+            window.endTextEdit()
+        } catch {
+            window.errorMessage = error.localizedDescription
+        }
+    }
+
+    private func updateAgendaPin(_ pin: DesktopPin, with item: CalendarEventSnapshot) {
+        guard let window = windows[pin.id], let reference = CalendarItemReference(item) else { return }
+        window.preview = .agenda(item)
+        var updated = pin
+        updated.source = .agenda(reference)
+        if pin.source == updated.source { return }
+        do { try store.update(updated) }
+        catch { window.errorMessage = error.localizedDescription }
+    }
+
+    private func refreshShelf(_ items: [FileShelfItem]) {
+        for pin in store.pins {
+            guard case .shelf(let id) = pin.source, let window = windows[pin.id], window.isVisible else { continue }
+            window.preview = shelfPreview(items.first { $0.id == id })
+        }
+    }
+
+    private func shelfPreview(_ item: FileShelfItem?) -> DesktopPinPreview {
+        guard let item else { return .unavailable }
+        if let text = item.text { return .text(text, editable: item.isManaged) }
+        if item.screenshotMetadata != nil {
+            let image = imageCache.image(for: item.id, data: try? model.shelf.screenshotData(id: item.id))
+            return .file(item.displayName, image: image)
+        }
+        let url = model.shelf.beginAccessing(item)
+        defer { model.shelf.endAccessing(url) }
+        return .file(item.displayName, image: FileIconCache.shared.icon(for: url.path))
+    }
+
+    private func clipboardPreview(_ content: ClipboardHistoryContent, pinID: UUID) -> DesktopPinPreview {
+        switch content {
+        case .text(let text): .text(text, editable: true)
+        case .image(let data): .file(nil, image: imageCache.image(for: pinID, data: data))
+        case .file(let file): .file(file.displayName, image: NSWorkspace.shared.icon(forFile: file.url.path))
+        }
+    }
+
+    private func refreshNoteList() async {
+        guard store.pins.contains(where: { pin in
+            guard case .quickNote = pin.source else { return false }
+            return windows[pin.id]?.isVisible == true
+        }) else { return }
+        await model.quickNotes.refresh()
+        refreshNotes(model.quickNotes.errorMessage == nil ? model.quickNotes.notes : [])
+    }
+
+    private func refreshNotes(_ summaries: [NotesAppBridge.NoteSummary]) {
+        for pin in store.pins {
+            guard case .quickNote(let id) = pin.source, let window = windows[pin.id], window.isVisible else { continue }
+            updateNote(window, summary: summaries.first { $0.id == id })
+        }
+    }
+
+    private func updateNote(_ window: DesktopPinWindow, summary: NotesAppBridge.NoteSummary?) {
+        if case .note(let current, let text) = window.preview, current == summary, text != nil { return }
+        window.previewTask?.cancel()
+        guard let summary else {
+            window.preview = .unavailable
+            return
+        }
+        window.preview = .note(summary, text: nil)
+        guard !summary.isPasswordProtected else { return }
+        window.previewTask = Task { [notes = model.quickNotes, weak window] in
+            let text = await notes.previewText(for: summary.id)
+            guard !Task.isCancelled else { return }
+            window?.preview = .note(summary, text: text)
+        }
+    }
+
+    private func refreshAgenda() {
+        for pin in store.pins {
+            guard case .agenda(let reference) = pin.source, let window = windows[pin.id], window.isVisible else { continue }
+            refreshAgendaPin(pin, window: window, reference: reference)
+        }
+    }
+
+    private func refreshAgendaPin(_ pin: DesktopPin, window: DesktopPinWindow, reference: CalendarItemReference) {
+        window.previewTask?.cancel()
+        window.previewTask = Task { [calendar = model.calendar, weak self, weak window] in
+            let item = await calendar.item(for: reference)
+            guard !Task.isCancelled, let window else { return }
+            if let item { self?.updateAgendaPin(pin, with: item) }
+            else { window.preview = .unavailable }
+        }
+    }
+}
