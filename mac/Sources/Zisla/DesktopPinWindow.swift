@@ -1,5 +1,7 @@
 import AppKit
+import CoreText
 import SwiftUI
+import UniformTypeIdentifiers
 import ZislaCore
 import ZislaKit
 
@@ -8,6 +10,7 @@ enum DesktopPinPreview {
     case unavailable
     case text(String, editable: Bool)
     case file(String?, image: NSImage?)
+    case image(String?, image: NSImage?)
     case note(NotesAppBridge.NoteSummary, text: String?)
     case agenda(CalendarEventSnapshot)
 
@@ -16,17 +19,67 @@ enum DesktopPinPreview {
         case .text(_, let editable): editable
         case .note: true
         case .agenda(let item): item.allowsContentModifications && !item.isProjectedOccurrence
-        case .loading, .unavailable, .file: false
+        case .loading, .unavailable, .file, .image: false
         }
+    }
+
+    fileprivate var imageLayout: DesktopPinImageLayout? {
+        guard case .image(let name, let image?) = self,
+              image.size.width > 0, image.size.height > 0 else { return nil }
+        let aspectRatio = image.size.width / image.size.height
+        guard aspectRatio.isFinite, aspectRatio > 0 else { return nil }
+        return DesktopPinImageLayout(aspectRatio: aspectRatio, showsName: name != nil)
+    }
+}
+
+private enum DesktopPinCardLayout {
+    static let inset: CGFloat = 12
+    static let spacing: CGFloat = 8
+    static let headerHeight: CGFloat = 24
+    static let fileNameHeight: CGFloat = 18
+    static let fileSpacing: CGFloat = 6
+}
+
+fileprivate struct DesktopPinImageLayout: Equatable {
+    let aspectRatio: CGFloat
+    let showsName: Bool
+
+    func size(for proposed: CGSize, minimum: CGSize, maximum: CGSize, resizingFrom start: CGSize? = nil) -> CGSize {
+        let inset = DesktopPinCardLayout.inset * 2
+        let header = inset + DesktopPinCardLayout.headerHeight + DesktopPinCardLayout.spacing
+        let verticalChrome = header + (showsName ? DesktopPinCardLayout.fileNameHeight + DesktopPinCardLayout.fileSpacing : 0)
+        let width = proposed.width - inset
+        let height = proposed.height - verticalChrome
+        let desiredImageWidth: CGFloat
+        if let start {
+            let widthChange = abs(proposed.width - start.width) / max(1, start.width - inset)
+            let heightChange = abs(proposed.height - start.height) / max(1, start.height - verticalChrome)
+            desiredImageWidth = widthChange >= heightChange ? width : height * aspectRatio
+        } else {
+            desiredImageWidth = min(width, height * aspectRatio)
+        }
+        let minimumImageWidth = max(0, minimum.width - inset, (minimum.height - verticalChrome) * aspectRatio)
+        let maximumImageWidth = max(0, min(maximum.width - inset, (maximum.height - verticalChrome) * aspectRatio))
+        let imageWidth = min(max(desiredImageWidth, minimumImageWidth), maximumImageWidth)
+        // An extreme aspect ratio may leave space around the image so the card controls still fit.
+        return CGSize(
+            width: min(maximum.width, max(minimum.width, imageWidth + inset)),
+            height: min(maximum.height, max(minimum.height, imageWidth / aspectRatio + verticalChrome))
+        )
     }
 }
 
 @MainActor
 final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
     static let size = CGSize(width: 296, height: 188)
+    static let minimumSize = CGSize(width: 216, height: 144)
     private static let desktopSpaces: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
 
-    @Published var preview: DesktopPinPreview = .loading
+    @Published var preview: DesktopPinPreview = .loading {
+        didSet {
+            if preview.imageLayout != oldValue.imageLayout, !panel.inLiveResize { fitOnScreen() }
+        }
+    }
     @Published var draft: String?
     @Published var errorMessage: String?
     @Published private(set) var focus: DesktopPinFocus = .application
@@ -36,11 +89,14 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
     var previewTask: Task<Void, Never>?
 
     let panel: DesktopPinPanel
+    let resolveDragFileURL: (() -> URL?)?
     private let id: UUID
     private let frameName: String
+    private var liveResizeStartSize: CGSize?
     var isVisible: Bool { panel.isVisible }
     var frame: CGRect { panel.frame }
     var isEmphasized: Bool { focus.emphasizes(id) }
+    var canSaveDraft: Bool { draft?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false }
     private var restingLevel: NSWindow.Level { isAlwaysOnTop ? IslandPanel.onTopLevel : DesktopPinPanel.desktopLevel }
 
     init(
@@ -53,11 +109,13 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
         edit: @escaping () -> Void,
         save: @escaping () -> Void,
         toggleAlwaysOnTop: @escaping () -> Void,
-        unpin: @escaping () -> Void
+        unpin: @escaping () -> Void,
+        resolveDragFileURL: (() -> URL?)? = nil
     ) {
         self.id = id
+        self.resolveDragFileURL = resolveDragFileURL
         frameName = "DesktopPin-\(id.uuidString)"
-        panel = DesktopPinPanel(contentRect: initialFrame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel = DesktopPinPanel(contentRect: initialFrame, styleMask: [.borderless, .nonactivatingPanel, .resizable], backing: .buffered, defer: false)
         super.init()
         panel.isReleasedWhenClosed = false
         panel.isOpaque = false
@@ -68,11 +126,15 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
         panel.collectionBehavior = Self.desktopSpaces
         panel.delegate = self
         panel.setFrameUsingName(frameName)
-        panel.setContentSize(Self.size)
         panel.setFrameAutosaveName(frameName)
         fitOnScreen()
         panel.onFocus = focus
         panel.onClose = unpin
+        let saveDraft = { [weak self] in
+            guard self?.canSaveDraft == true else { return }
+            save()
+        }
+        panel.onSave = saveDraft
         panel.onInteractionChanged = { [weak self] interaction in
             guard let self else { return }
             let dropped = self.interaction == .dragging && interaction == .idle
@@ -81,7 +143,7 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
         }
 
         let view = DesktopPinCard(window: self, sourceTitle: sourceTitle, sourceSymbol: sourceSymbol,
-                                  edit: edit, save: save, toggleAlwaysOnTop: toggleAlwaysOnTop, unpin: unpin)
+                                  edit: edit, save: saveDraft, toggleAlwaysOnTop: toggleAlwaysOnTop, unpin: unpin)
         let hosting = NSHostingView(rootView: AppLanguageEnvironment(languageStore: languageStore, content: view))
         hosting.sizingOptions = []
         panel.contentView = hosting
@@ -126,14 +188,25 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
 
     func fitOnScreen() {
         guard let screen = panel.screen ?? WindowPlacement.screenUnderMouse() else { return }
-        let frame = Self.clampedFrame(panel.frame, in: screen.visibleFrame)
-        if frame != panel.frame { panel.setFrameOrigin(frame.origin) }
+        let bounds = screen.visibleFrame
+        panel.contentMinSize = CGSize(width: min(Self.minimumSize.width, bounds.width),
+                                      height: min(Self.minimumSize.height, bounds.height))
+        panel.contentMaxSize = bounds.size
+        let original = panel.frame
+        let size = preview.imageLayout?.size(for: original.size, minimum: panel.contentMinSize, maximum: bounds.size)
+            ?? CGSize(width: max(panel.contentMinSize.width, original.width),
+                      height: max(panel.contentMinSize.height, original.height))
+        let proposed = CGRect(x: original.maxX - size.width, y: original.maxY - size.height, width: size.width, height: size.height)
+        let fitted = Self.clampedFrame(proposed, in: bounds)
+        if fitted != original { panel.setFrame(fitted, display: panel.isVisible) }
     }
 
     static func clampedFrame(_ frame: CGRect, in bounds: CGRect) -> CGRect {
-        CGRect(x: max(bounds.minX, min(frame.minX, bounds.maxX - frame.width)),
-               y: max(bounds.minY, min(frame.minY, bounds.maxY - frame.height)),
-               width: frame.width, height: frame.height)
+        let width = min(frame.width, bounds.width)
+        let height = min(frame.height, bounds.height)
+        return CGRect(x: max(bounds.minX, min(frame.minX, bounds.maxX - width)),
+                      y: max(bounds.minY, min(frame.minY, bounds.maxY - height)),
+                      width: width, height: height)
     }
 
     static func initialFrame(in bounds: CGRect, occupied: [CGRect]) -> CGRect {
@@ -182,6 +255,21 @@ final class DesktopPinWindow: NSObject, ObservableObject, NSWindowDelegate {
     func windowDidResignKey(_ notification: Notification) {
         panel.level = restingLevel
     }
+
+    func windowWillStartLiveResize(_ notification: Notification) {
+        liveResizeStartSize = panel.frame.size
+    }
+
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        guard let layout = preview.imageLayout else { return frameSize }
+        return layout.size(for: frameSize, minimum: panel.contentMinSize, maximum: panel.contentMaxSize,
+                           resizingFrom: liveResizeStartSize ?? sender.frame.size)
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) {
+        liveResizeStartSize = nil
+        fitOnScreen()
+    }
 }
 
 struct DesktopPinExcerpt {
@@ -215,7 +303,7 @@ struct DesktopPinCard: View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         let showsBackdrop = !window.focus.isOnDesktop && !reduceTransparency
         let emphasized = window.isEmphasized || window.draft != nil
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DesktopPinCardLayout.spacing) {
             HStack(spacing: 4) {
                 Label(AppLocalization.string(sourceTitle, locale: locale), systemImage: sourceSymbol)
                     .font(.caption.weight(.semibold))
@@ -234,16 +322,10 @@ struct DesktopPinCard: View {
                     }
                 }
             }
-            .frame(height: 24)
+            .frame(height: DesktopPinCardLayout.headerHeight)
 
             if let draft = window.draft {
-                TextEditor(text: Binding(get: { window.draft ?? draft }, set: { window.draft = $0 }))
-                    .font(.body)
-                    .scrollContentBackground(.hidden)
-                    .thinScrollChrome()
-                    .accessibilityLabel(AppLocalization.string("编辑", locale: locale))
-                    .focused($isEditingFocused)
-                    .onAppear { isEditingFocused = true }
+                textEditor(draft)
                 if let error = window.errorMessage {
                     Text(error).font(.caption).foregroundStyle(.orange).lineLimit(2)
                 }
@@ -253,7 +335,7 @@ struct DesktopPinCard: View {
                         .keyboardShortcut(.cancelAction)
                     Button(AppLocalization.string("保存", locale: locale), action: save)
                         .keyboardShortcut(.return, modifiers: .command)
-                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(!window.canSaveDraft)
                 }
                 .controlSize(.small)
             } else {
@@ -267,7 +349,7 @@ struct DesktopPinCard: View {
         }
         .environment(\.colorScheme, showsBackdrop ? .dark : colorScheme)
         .opacity(emphasized ? 1 : 0.62)
-        .padding(12)
+        .padding(DesktopPinCardLayout.inset)
         .background {
             if showsBackdrop {
                 Group {
@@ -294,6 +376,21 @@ struct DesktopPinCard: View {
         .animation(reduceMotion ? nil : ZislaMotion.hover, value: window.focus)
     }
 
+    @ViewBuilder
+    private func textEditor(_ draft: String) -> some View {
+        let editor = TextEditor(text: Binding(get: { window.draft ?? draft }, set: { window.draft = $0 }))
+            .scrollContentBackground(.hidden)
+            .thinScrollChrome()
+            .accessibilityLabel(AppLocalization.string("编辑", locale: locale))
+            .focused($isEditingFocused)
+            .onAppear { isEditingFocused = true }
+        if #available(macOS 26.0, *) {
+            editor.font(.body).lineHeight(.tight)
+        } else {
+            editor.font(.callout)
+        }
+    }
+
     private func action(_ title: String, symbol: String, isActive: Bool = false, perform: @escaping () -> Void) -> some View {
         let title = AppLocalization.string(title, locale: locale)
         return IconButton(symbol: symbol, help: title, isActive: isActive, size: .compact, action: perform)
@@ -309,20 +406,28 @@ struct DesktopPinCard: View {
             AppLocalizedText("原内容已不可用").foregroundStyle(.secondary)
         case .text(let text, _):
             DesktopPinText(text: text, isEmphasized: window.isEmphasized)
-        case .file(let name, let image):
-            VStack(alignment: .leading, spacing: 6) {
+        case .file(let name, let image), .image(let name, let image):
+            VStack(alignment: .leading, spacing: DesktopPinCardLayout.fileSpacing) {
                 if let name {
                     Text(verbatim: name).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                        .frame(height: DesktopPinCardLayout.fileNameHeight)
                 }
-                if let image {
-                    Image(nsImage: image).resizable().scaledToFit()
-                        .saturation(window.isEmphasized ? 1 : 0)
-                        .drawingGroup()
-                        .accessibilityLabel(AppLocalization.string("图片", locale: locale))
-                        .accessibilityHidden(name != nil)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    Image(systemName: "photo").font(.title).foregroundStyle(.secondary).accessibilityHidden(true)
+                Group {
+                    if let image {
+                        Image(nsImage: image).resizable().scaledToFit()
+                            .saturation(window.isEmphasized ? 1 : 0)
+                            .drawingGroup()
+                            .accessibilityLabel(AppLocalization.string("图片", locale: locale))
+                            .accessibilityHidden(name != nil)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        Image(systemName: "photo").font(.title).foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
+                }
+                .overlay {
+                    if let resolveFileURL = window.resolveDragFileURL {
+                        FileShelfDragSourceView(filePreview: image ?? NSWorkspace.shared.icon(for: .item), resolveFileURL: resolveFileURL)
+                    }
                 }
             }
         case .note(let note, let text):

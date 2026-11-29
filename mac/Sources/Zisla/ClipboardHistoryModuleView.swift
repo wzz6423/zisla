@@ -904,9 +904,22 @@ final class ClipboardImagePreviewCache {
     }
 
     func image(for id: UUID, data: @autoclosure () -> Data?) -> NSImage? {
+        image(for: id) {
+            data().flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }
+        }
+    }
+
+    func image(for id: UUID, fileURL: URL) -> NSImage? {
+        guard UTType(filenameExtension: fileURL.pathExtension)?.conforms(to: .image) == true else { return nil }
+        return image(for: id) {
+            CGImageSourceCreateWithURL(fileURL as CFURL, nil)
+        }
+    }
+
+    private func image(for id: UUID, source: () -> CGImageSource?) -> NSImage? {
         let key = id as NSUUID
         if let cached = images.object(forKey: key) { return cached }
-        guard let data = data(), let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        guard let source = source() else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,

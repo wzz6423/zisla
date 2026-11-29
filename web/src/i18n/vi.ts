@@ -342,10 +342,10 @@ export const vi = createCatalog({
         "entry": "Cài đặt → Tính năng → Cửa sổ → Ghim trên màn hình nền",
         "steps": [
           "Bấm chuột phải vào một mục trong “Kệ tạm”, “Lịch sử clipboard”, “Ghi chú nhanh” hoặc “Sự kiện Lịch”, rồi chọn “Ghim lên màn hình nền”.",
-          "Kéo thẻ từ phần đầu. Chọn văn bản trong thẻ rồi nhấn Command+C để sao chép. Bấm vào một thẻ để làm nổi bật thẻ đó. Bấm vào chỗ trống trên màn hình nền để làm nổi bật mọi thẻ. Khi độ trong suốt được bật, các thẻ dùng Liquid Glass trên macOS 26 trở lên và kính mờ trên các phiên bản cũ hơn khi bạn quay lại cửa sổ ứng dụng. Bản xem trước rút gọn hiển thị phần đầu và cuối văn bản. Bấm vào thẻ rồi cuộn bên trong thẻ để đọc toàn bộ văn bản dài. Chọn “Chỉnh sửa” để sửa toàn bộ nội dung.",
+          "Kéo thẻ từ phần đầu. Kéo cạnh thẻ để đổi kích thước. Hình ảnh giữ nguyên tỷ lệ gốc. Kéo bản xem trước của tệp đã ghim sang Finder hoặc ứng dụng khác. Chọn văn bản trong thẻ rồi nhấn Command+C để sao chép. Bấm vào một thẻ để làm nổi bật thẻ đó. Bấm vào chỗ trống trên màn hình nền để làm nổi bật mọi thẻ. Khi độ trong suốt được bật, các thẻ dùng Liquid Glass trên macOS 26 trở lên và kính mờ trên các phiên bản cũ hơn khi bạn quay lại cửa sổ ứng dụng. Bản xem trước rút gọn hiển thị phần đầu và cuối văn bản. Bấm vào thẻ rồi cuộn bên trong thẻ để đọc toàn bộ văn bản dài. Chọn “Chỉnh sửa” để sửa toàn bộ nội dung.",
           "Chọn “Luôn ở trên cùng” để giữ thẻ trước các cửa sổ ứng dụng. Chọn “Bỏ ghim lên đầu” để đưa thẻ về màn hình nền. Chọn “Đóng” để gỡ thẻ. Tắt “Ghim trên màn hình nền” để ẩn tất cả thẻ. Bật lại để hiện các thẻ đã lưu."
         ],
-        "shortcuts": "Khi sửa văn bản trên thẻ, nhấn Command+Return để lưu hoặc Esc để hủy. Nhấn Command+C để sao chép và Command+V để dán. Nhấn Command+Z để hoàn tác và Command+Shift+Z để làm lại. Nhấn Command+W để đóng thẻ.",
+        "shortcuts": "Khi sửa văn bản trên thẻ, nhấn Command+S hoặc Command+Return để lưu hoặc Esc để hủy. Nhấn Command+C để sao chép và Command+V để dán. Nhấn Command+Z để hoàn tác và Command+Shift+Z để làm lại. Nhấn Command+W để đóng thẻ.",
         "permissions": "Dùng quyền hiện có của Ghi chú, Lịch và Lời nhắc.",
         "output": "Khi lưu thay đổi trên thẻ clipboard, thẻ được cập nhật và một mục mới được thêm vào lịch sử. Thay đổi với văn bản trên kệ tạm, ghi chú nhanh và lịch được lưu vào mục gốc. Hình ảnh, video và tệp khác chỉ đọc."
       },

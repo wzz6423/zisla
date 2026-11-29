@@ -19,6 +19,32 @@ struct DesktopPinEditorTests {
     }
 
     @Test
+    func editorTightensLineHeightWithoutChangingNewlines() async throws {
+        let text = "First line\nSecond line\n\nLast line"
+        try await withOffscreenEditor(text) { window, host in
+            let editor = try #require(textEditor(in: host))
+            let font = try #require(editor.font)
+            if #available(macOS 26.0, *) {
+                let layout = try #require(editor.textLayoutManager)
+                let range = try #require(editor.textContentStorage?.documentRange)
+                layout.ensureLayout(for: range)
+                var rowPositions: [CGFloat] = []
+                _ = layout.enumerateTextLayoutFragments(from: range.location, options: [.ensuresLayout]) { fragment in
+                    rowPositions.append(fragment.layoutFragmentFrame.minY)
+                    return true
+                }
+                _ = try #require(rowPositions.count == 4)
+                #expect(rowPositions[1] - rowPositions[0] <= font.pointSize + 0.25)
+                #expect(rowPositions[3] - rowPositions[1] <= 2 * font.pointSize + 0.5)
+            } else {
+                #expect(font.pointSize < NSFont.systemFontSize)
+            }
+            #expect(editor.string == text)
+            #expect(window.draft == text)
+        }
+    }
+
+    @Test
     func undoAndRedoShortcutsUpdateTheDraft() async throws {
         let text = "Start 111"
         let editedText = "Start Edited 👩🏽‍💻\n222"

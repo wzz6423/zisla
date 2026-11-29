@@ -23,6 +23,7 @@ final class DesktopPinPanel: NSPanel {
     var isEditing = false
     var onFocus: (() -> Void)?
     var onClose: (() -> Void)?
+    var onSave: (() -> Void)?
     var onInteractionChanged: ((Interaction) -> Void)?
     private(set) var interaction: Interaction = .idle {
         didSet {
@@ -65,9 +66,16 @@ final class DesktopPinPanel: NSPanel {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             .subtracting([.capsLock, .numericPad, .function])
-        if onClose != nil, modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "w" {
-            performClose(nil)
-            return true
+        if modifiers == .command {
+            switch event.charactersIgnoringModifiers?.lowercased() {
+            case "s" where isEditing && onSave != nil:
+                onSave?()
+                return true
+            case "w" where onClose != nil:
+                performClose(nil)
+                return true
+            default: break
+            }
         }
         return TextEditingCommands.performKeyEquivalent(with: event, in: self) || super.performKeyEquivalent(with: event)
     }

@@ -57,7 +57,7 @@ final class DesktopPinController {
 
     private unowned let model: AppModel
     private let store = DesktopPinStore()
-    private let imageCache = ClipboardImagePreviewCache(maximumPixelSize: 512)
+    private let imageCache = ClipboardImagePreviewCache(maximumPixelSize: 1536)
     private var enabledSources: EnabledSources?
     private var windows: [UUID: DesktopPinWindow] = [:]
     private var observations = Set<AnyCancellable>()
@@ -194,7 +194,8 @@ final class DesktopPinController {
             edit: { [weak self] in self?.edit(id) },
             save: { [weak self] in self?.saveText(id) },
             toggleAlwaysOnTop: { [weak self] in self?.toggleAlwaysOnTop(id) },
-            unpin: { [weak self] in self?.unpin(id) }
+            unpin: { [weak self] in self?.unpin(id) },
+            resolveDragFileURL: resolveDragFileURL(for: pin.source)
         )
     }
 
@@ -269,7 +270,7 @@ final class DesktopPinController {
                 window.previewTask?.cancel()
                 updateAgendaPin(id, with: updated)
             }
-        case .loading, .unavailable, .file: break
+        case .loading, .unavailable, .file, .image: break
         }
     }
 
@@ -317,19 +318,50 @@ final class DesktopPinController {
         if let text = item.text { return .text(text, editable: item.isManaged) }
         if item.screenshotMetadata != nil {
             let image = imageCache.image(for: item.id, data: try? model.shelf.screenshotData(id: item.id))
-            return .file(item.displayName, image: image)
+            return .image(item.displayName, image: image)
         }
         let url = model.shelf.beginAccessing(item)
         defer { model.shelf.endAccessing(url) }
+        if let image = imageCache.image(for: item.id, fileURL: url) {
+            return .image(item.displayName, image: image)
+        }
         return .file(item.displayName, image: FileIconCache.shared.icon(for: url.path))
     }
 
     private func clipboardPreview(_ content: ClipboardHistoryContent, pinID: UUID) -> DesktopPinPreview {
         switch content {
-        case .text(let text): .text(text, editable: true)
-        case .image(let data): .file(nil, image: imageCache.image(for: pinID, data: data))
-        case .file(let file): .file(file.displayName, image: NSWorkspace.shared.icon(forFile: file.url.path))
+        case .text(let text): return .text(text, editable: true)
+        case .image(let data): return .image(nil, image: imageCache.image(for: pinID, data: data))
+        case .file(let file):
+            let url = Self.resolveFileURL(file.url, bookmark: file.bookmark)
+            let accessing = url.startAccessingSecurityScopedResource()
+            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+            if let image = imageCache.image(for: pinID, fileURL: url) {
+                return .image(file.displayName, image: image)
+            }
+            return .file(file.displayName, image: FileIconCache.shared.icon(for: url.path))
         }
+    }
+
+    private func resolveDragFileURL(for source: DesktopPinSource) -> (() -> URL?)? {
+        switch source {
+        case .shelf(let id):
+            { [weak self] in
+                guard let shelf = self?.model.shelf,
+                      let item = shelf.items.first(where: { $0.id == id }), item.text == nil else { return nil }
+                if item.screenshotMetadata != nil { return try? shelf.screenshotFileURL(id: id) }
+                return Self.resolveFileURL(item.url, bookmark: item.bookmarkData)
+            }
+        case .clipboard(_, .file(let file)):
+            { Self.resolveFileURL(file.url, bookmark: file.bookmark) }
+        default: nil
+        }
+    }
+
+    private static func resolveFileURL(_ fallback: URL, bookmark: Data) -> URL {
+        var stale = false
+        return (try? URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI],
+                         relativeTo: nil, bookmarkDataIsStale: &stale)) ?? fallback
     }
 
     private func refreshNoteList() async {

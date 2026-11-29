@@ -22,15 +22,16 @@ public final class FileShelfContextMenuItem: NSMenuItem {
 public struct FileShelfDragSourceView: NSViewRepresentable {
     public typealias NSViewType = NSView
 
-    private var payload: TransferPasteboardPayload
+    private var payload: TransferPasteboardPayload?
     private var image: NSImage
-    private var onOpen: () -> Void
-    private var onReveal: () -> Void
-    private var onCopy: () -> Void
-    private var onRemove: () -> Void
+    private var onOpen: (() -> Void)?
+    private var onReveal: (() -> Void)?
+    private var onCopy: (() -> Void)?
+    private var onRemove: (() -> Void)?
     private var onSave: (() -> Void)?
     private var preparePayload: (() -> TransferPasteboardPayload?)?
     private var preparePayloads: (() -> [TransferPasteboardPayload])?
+    private var resolveFileURL: (() -> URL?)?
     private var onSelect: (() -> Void)?
     private var makeContextMenu: (() -> NSMenu)?
 
@@ -60,6 +61,11 @@ public struct FileShelfDragSourceView: NSViewRepresentable {
         self.makeContextMenu = makeContextMenu
     }
 
+    public init(filePreview: NSImage, resolveFileURL: @escaping () -> URL?) {
+        image = filePreview
+        self.resolveFileURL = resolveFileURL
+    }
+
     public func makeNSView(context: Context) -> NSView {
         let view = FileShelfDraggingView()
         configure(view)
@@ -77,7 +83,8 @@ public struct FileShelfDragSourceView: NSViewRepresentable {
 
     private func configure(_ view: FileShelfDraggingView) {
         view.payload = payload
-        view.image = image
+        view.image = resolveFileURL == nil ? image : nil
+        view.dragImage = resolveFileURL == nil ? nil : image
         view.onOpen = onOpen
         view.onReveal = onReveal
         view.onCopy = onCopy
@@ -85,6 +92,7 @@ public struct FileShelfDragSourceView: NSViewRepresentable {
         view.onSave = onSave
         view.preparePayload = preparePayload
         view.preparePayloads = preparePayloads
+        view.resolveFileURL = resolveFileURL
         view.onSelect = onSelect
         view.makeContextMenu = makeContextMenu
     }
@@ -100,10 +108,13 @@ final class FileShelfDraggingView: NSImageView, NSDraggingSource {
     var onSave: (() -> Void)?
     var preparePayload: (() -> TransferPasteboardPayload?)?
     var preparePayloads: (() -> [TransferPasteboardPayload])?
+    var resolveFileURL: (() -> URL?)?
+    var dragImage: NSImage?
     var onSelect: (() -> Void)?
     var makeContextMenu: (() -> NSMenu)?
     var onDragEnded: ((NSPoint, NSDragOperation) -> Void)?
     private var didBeginDragging = false
+    private var scopedDragURL: URL?
 
     var ignoresModifierKeys: Bool { true }
 
@@ -116,6 +127,10 @@ final class FileShelfDraggingView: NSImageView, NSDraggingSource {
 
     required init?(coder: NSCoder) {
         super.init(coder: coder)
+    }
+
+    isolated deinit {
+        scopedDragURL?.stopAccessingSecurityScopedResource()
     }
 
     override var mouseDownCanMoveWindow: Bool { false }
@@ -138,14 +153,26 @@ final class FileShelfDraggingView: NSImageView, NSDraggingSource {
 
     func draggingItems() -> [NSDraggingItem] {
         let payloads: [TransferPasteboardPayload]
-        if let preparePayloads { payloads = preparePayloads() }
-        else if let preparePayload {
+        if let resolveFileURL {
+            scopedDragURL?.stopAccessingSecurityScopedResource()
+            scopedDragURL = nil
+            guard let url = resolveFileURL(), url.isFileURL else { return [] }
+            let isScoped = url.startAccessingSecurityScopedResource()
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                if isScoped { url.stopAccessingSecurityScopedResource() }
+                return []
+            }
+            scopedDragURL = isScoped ? url : nil
+            payloads = [.file(url)]
+        } else if let preparePayloads {
+            payloads = preparePayloads()
+        } else if let preparePayload {
             guard let value = preparePayload() else { return [] }
             payloads = [value]
         } else { payloads = payload.map { [$0] } ?? [] }
         return payloads.map { payload in
             let item = NSDraggingItem(pasteboardWriter: FileShelfPasteboard.pasteboardWriter(for: payload))
-            item.setDraggingFrame(bounds, contents: image)
+            item.setDraggingFrame(bounds, contents: dragImage ?? image)
             return item
         }
     }
@@ -189,6 +216,8 @@ final class FileShelfDraggingView: NSImageView, NSDraggingSource {
     }
 
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        scopedDragURL?.stopAccessingSecurityScopedResource()
+        scopedDragURL = nil
         onDragEnded?(screenPoint, operation)
     }
 

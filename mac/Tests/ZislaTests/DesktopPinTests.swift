@@ -303,7 +303,7 @@ struct DesktopPinTests {
             CGRect(x: rect.minX, y: rect.minY, width: rect.width / 2, height: rect.height).fill()
             return true
         }
-        window.preview = .file(nil, image: image)
+        window.preview = .image(nil, image: image)
         let host = try #require(window.panel.contentView)
         let (mutedRed, mutedWhite) = try await previewColors(in: host)
         #expect(abs(mutedRed.redComponent - mutedRed.greenComponent) < 0.08)
