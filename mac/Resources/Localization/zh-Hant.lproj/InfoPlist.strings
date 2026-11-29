@@ -6,5 +6,5 @@
 "NSLocationWhenInUseUsageDescription" = "zisla 需要定位權限來顯示本地天氣、地區名稱和附近的 Wi-Fi 網路。";
 "NSMicrophoneUsageDescription" = "zisla 僅在你主動語音輸入或啟用螢幕錄影的麥克風時錄音。";
 "NSSpeechRecognitionUsageDescription" = "zisla 需要將你主動錄入的語音轉為文字，並在你產生錄影字幕時在本機轉寫。";
-"NSAppleEventsUsageDescription" = "zisla 使用 Mail.app 來讀取和管理郵件，包括收件匣、已讀狀態、刪除和回覆。也可在 Terminal 或 iTerm 中執行你選擇的命令。";
+"NSAppleEventsUsageDescription" = "zisla 使用 Mail.app 來讀取和管理郵件，包括收件匣、已讀狀態、刪除和回覆。也可在 Terminal 或 iTerm 中執行你選擇的命令。 啟用分頁音量後，zisla 也可以調整 Safari 和 Google Chrome 中的網頁音訊與影片。";
 "NSBluetoothAlwaysUsageDescription" = "zisla 僅在您開啟電池頁面時讀取已連線或已配對藍牙裝置公開的電量資訊。";

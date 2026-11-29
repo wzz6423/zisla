@@ -137,7 +137,7 @@ export const de: SiteContent = {
       },
       volumeMixer: {
         name: 'Lautstärkemixer für Apps',
-        caption: 'Regeln Sie Lautstärke und Stummschaltung einzeln für Apps, die Audio abspielen. Erfordert macOS 14.4 oder neuer und die Berechtigung zur Aufnahme von Systemaudio. Lautstärkeeinstellungen bleiben je Anwendung gespeichert; veraltete Audioquellen verschwinden, wenn die Wiedergabe endet.',
+        caption: "Regeln Sie Lautstärke und Stummschaltung einzeln für Apps, die Audio abspielen. Erfordert macOS 14.4 oder neuer und die Berechtigung zur Aufnahme von Systemaudio. Lautstärkeeinstellungen bleiben je Anwendung gespeichert; veraltete Audioquellen verschwinden, wenn die Wiedergabe endet. Klappe Safari oder Google Chrome im Mixer auf, um die Lautstärke unterstützter Tabs einzeln zu regeln.",
         points: ['Lautstärke pro App', 'Einzeln stummschalten', 'macOS 14.4+'],
       },
       toolbox: {
@@ -472,7 +472,8 @@ export const de: SiteContent = {
         "steps": [
           "Spiele Beispielaudio und wähle ein verfügbares Ausgabegerät.",
           "Wähle automatische Quelle oder bevorzugten Player und prüfe die Wiedergabeknöpfe.",
-          "Öffne unter macOS 14.4+ den Mixer, erlaube Systemaudioaufnahme und regle oder mute eine App."
+          "Öffne unter macOS 14.4+ den Mixer, erlaube Systemaudioaufnahme und regle oder mute eine App.",
+          "Aktiviere „JavaScript von Apple-Events erlauben“ in den Entwicklereinstellungen des Browsers. Klappe Safari oder Google Chrome im Mixer auf, klicke auf „Tab-Lautstärke aktivieren“ und erlaube die macOS-Automation. Die Regler steuern HTML-Audio und -Video auf der Seite und in Frames desselben Ursprungs. Beim Neuladen wird die Tab-Lautstärke zurückgesetzt."
         ],
         "shortcuts": "Wiedergabeknöpfe und Regler; kein festes Kürzel.",
         "permissions": "Mixer benötigt macOS 14.4+ und Systemaudioaufnahme. Geräte hängen von Verbindungen ab; Bluetooth kann eine Berechtigung benötigen.",

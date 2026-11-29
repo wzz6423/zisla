@@ -1,3 +1,4 @@
+import Combine
 import CoreAudio
 import Foundation
 import Testing
@@ -98,6 +99,51 @@ struct ApplicationVolumeMixerServiceTests {
         ])
         #expect(service.applications.map(\.volume) == [0.25, 0.75])
         #expect(service.applications.allSatisfy { $0.isControlled })
+    }
+
+    @Test
+    func tabAdjustmentsStaySeparateFromTheBrowserMasterVolume() async throws {
+        let browser = BrowserTabVolumeBrowser.safari.rawValue
+        let monitor = ApplicationVolumeMonitorStub(sources: [Self.source(browser, pids: [101], bundle: browser)])
+        let backend = ApplicationVolumeBackendStub()
+        let a = UUID()
+        let b = UUID()
+        let tabController = BrowserTabVolumeController(scan: { _, _, _, _, _, _ in
+            .success(.init(readings: [
+                .init(position: .init(window: 0, tab: 0), tab: .init(id: a, title: "Radio", volume: 1)),
+                .init(position: .init(window: 0, tab: 1), tab: .init(id: b, title: "Class", volume: 1)),
+            ]))
+        }, runningPID: { _ in 101 })
+        let service = ApplicationVolumeMixerService(
+            monitor: monitor, backend: backend, ownProcessIdentifier: 999, ownBundleIdentifier: "fixture.zisla",
+            defaults: preferenceDefaults.store, browserTabs: tabController
+        )
+        service.start()
+        defer { service.stop() }
+        let ready = AsyncStream.makeStream(of: [BrowserTabVolumeTab].self)
+        let observation = service.$applications.sink { applications in
+            if case let .connected(tabs) = applications.first?.browserTabStatus { ready.continuation.yield(tabs) }
+        }
+        defer { observation.cancel() }
+        service.enableBrowserTabs(for: browser)
+        var snapshots = ready.stream.makeAsyncIterator()
+        #expect(await snapshots.next()?.map(\.id) == [a, b])
+
+        service.setTabVolume(0.2, for: a, in: browser)
+        service.setTabVolume(0.8, for: b, in: browser)
+        #expect(backend.appliedRequests.last?.first?.gain == 1)
+        service.setVolume(0.45, for: browser)
+        let row = try #require(service.applications.first)
+        guard case let .connected(tabs) = row.browserTabStatus else {
+            Issue.record("Expected connected browser tabs")
+            return
+        }
+        #expect(row.volume == 0.45)
+        #expect(tabs.map(\.volume) == [0.2, 0.8])
+        #expect(backend.appliedRequests.last?.first?.gain == 0.45)
+        let saved = preferenceDefaults.store.dictionary(forKey: ApplicationVolumeMixerService.preferencesKey)
+        #expect(saved?.keys.sorted() == [browser])
+        ready.continuation.finish()
     }
 
     @Test

@@ -2832,6 +2832,14 @@
 "仅影响 zisla 的窗口与面板，不会更改 macOS 外观。" = "Chỉ áp dụng cho cửa sổ và bảng của zisla, không thay đổi giao diện macOS.";
 "在设置中合并、拆分、加密与转换 PDF。" = "Gộp, tách, mã hóa và chuyển đổi PDF trong Cài đặt.";
 "应用音量混音器" = "Bộ trộn âm lượng ứng dụng";
+"%@ 的标签页音量" = "Âm lượng thẻ trong %@";
+"启用标签页音量" = "Bật âm lượng theo thẻ";
+"停止标签页音量控制" = "Dừng điều chỉnh âm lượng theo thẻ";
+"浏览器标签页" = "Thẻ trình duyệt";
+"暂无可调节音量的标签页" = "Không có thẻ nào chỉnh được âm lượng";
+"无法读取浏览器标签页" = "Không đọc được thẻ trình duyệt";
+"在浏览器的开发设置中打开“允许来自 Apple 事件的 JavaScript”，并授权 zisla 自动化。" = "Bật “Cho phép JavaScript từ Sự kiện Apple” trong cài đặt nhà phát triển của trình duyệt và cấp quyền Tự động hóa cho zisla.";
+"请在系统设置的“隐私与安全性 → 自动化”中允许 zisla 控制此浏览器。" = "Cho phép zisla điều khiển trình duyệt này trong Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Tự động hóa.";
 "在灵动岛分别调整应用的媒体音量。" = "Điều chỉnh riêng âm lượng nội dung của từng ứng dụng trong Dynamic Island.";
 "分别调整正在播放声音的应用" = "Điều chỉnh riêng âm lượng của từng ứng dụng đang phát âm thanh";
 "应用音量需要 macOS 14.4 或更高版本" = "Âm lượng ứng dụng yêu cầu macOS 14.4 trở lên";

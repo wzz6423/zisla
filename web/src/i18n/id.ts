@@ -84,7 +84,7 @@ export const id = createCatalog({
       quickNotes: { name: 'Catatan cepat', caption: 'Menggunakan aplikasi Catatan sistem untuk melihat, mengedit, membuat, dan menghapus catatan dengan pratinjau Markdown langsung, serta melompat langsung ke sembilan catatan pertama dengan Command+1 hingga 9. Draf ditulis kembali secara otomatis. Pratinjau lampiran tulisan tangan dan edit teks sebelum atau sesudahnya sambil mempertahankan aslinya. Gunakan Command dan tombol panah untuk berpindah antarcatatan. Teks yang ditempel mengikuti tipografi asli teks utama.', points: ['Data berada di Catatan', 'Editor Markdown', 'Draf tersimpan otomatis'] },
       volumeMixer: {
         name: 'Mixer volume per aplikasi',
-        caption: 'Atur volume dan bisukan secara terpisah untuk aplikasi yang memutar audio. Memerlukan macOS 14.4 atau lebih baru dan izin perekaman audio sistem. Pengaturan volume diingat per aplikasi, dan sumber audio lama hilang saat pemutaran berhenti.',
+        caption: "Atur volume dan bisukan secara terpisah untuk aplikasi yang memutar audio. Memerlukan macOS 14.4 atau lebih baru dan izin perekaman audio sistem. Pengaturan volume diingat per aplikasi, dan sumber audio lama hilang saat pemutaran berhenti. Perluas Safari atau Google Chrome di mixer untuk mengatur volume setiap tab yang didukung secara terpisah.",
         points: ['Volume per aplikasi', 'Bisukan terpisah', 'macOS 14.4+'],
       },
       toolbox: { name: 'Utilitas', caption: 'Pengatur waktu fokus, layar tetap menyala, pembersihan layar dan keyboard yang memblokir tombol termasuk F1-F12, teleprompter, cermin, dan Sampah dalam satu halaman. Jeda, lanjutkan, atau reset Pomodoro dan lihat progresnya dalam tata letak ringkas horizontal maupun vertikal. Mulai pembersihan berkas yang tidak diperlukan dari utilitas dengan pengaturan pembersihan sistem, lalu pantau progres dan hasilnya di island. Nama pengatur waktu hanya berlaku untuk sesi saat ini dan kembali ke nama bawaan saat sesi berakhir atau dibatalkan. Saat island diciutkan, ikon matahari berarti layar tetap menyala, sedangkan ikon laptop berarti Mac tidak akan tertidur saat tidak digunakan.', points: ['Penghitung fokus', 'Blokir F1-F12 saat membersihkan', 'Teleprompter dan cermin'] },
@@ -344,7 +344,8 @@ export const id = createCatalog({
         "steps": [
           "Putar audio contoh dan pilih keluaran tersedia.",
           "Pilih sumber otomatis atau pemutar favorit lalu uji kontrol.",
-          "Di macOS 14.4+, buka mixer, izinkan Perekaman Audio Sistem lalu atur atau bisukan aplikasi."
+          "Di macOS 14.4+, buka mixer, izinkan Perekaman Audio Sistem lalu atur atau bisukan aplikasi.",
+          "Aktifkan “Izinkan JavaScript dari Apple Events” di pengaturan pengembang browser. Perluas Safari atau Google Chrome di mixer, klik “Aktifkan Volume Tab”, lalu berikan izin Otomasi macOS. Penggeser mengatur audio dan video HTML di halaman dan bingkai dengan asal yang sama. Memuat ulang halaman akan mereset volume tab."
         ],
         "shortcuts": "Tombol dan penggeser; tanpa pintasan tetap.",
         "permissions": "Mixer perlu macOS 14.4+ dan Perekaman Audio Sistem. Perangkat tergantung koneksi; Bluetooth mungkin perlu izin.",

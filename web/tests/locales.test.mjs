@@ -458,6 +458,9 @@ for (const locale of siteLocales) {
     assert.deepEqual(Object.keys(content.extensions.features).sort(), [...site.crossModuleFeatureIds].sort());
     assert.match(content.extensions.features.recommendedTools.description, /Zshell/);
     assert.doesNotMatch(content.extensions.features.recommendedTools.description, /Quiet\.md/);
+    const tabVolumeStep = content.help.guides.playback.steps[3];
+    assert.match(tabVolumeStep, /Safari.*Chrome/);
+    assert.match(content.showcase.modules.volumeMixer.caption, /Safari.*Chrome/);
     const authored = new Map(strings(authoredCatalogs.get(locale), '').map(([path, value]) => [path.slice(1), value]));
     const baseline = new Map(updatedStrings(english));
     for (const [path, value] of updatedStrings(content)) {

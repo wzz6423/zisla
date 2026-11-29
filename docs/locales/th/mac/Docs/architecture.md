@@ -39,6 +39,8 @@ MediaRemote ให้ชื่อ ปก progress และ controls Core Audio 
 
 แยกจาก metadata บันทึกขอ Screen Recording กับไมค์/กล้องที่เปิด เก็บสื่อในเครื่องและโปรเจกต์ในโฟลเดอร์เลือก มิกซ์ใช้ Core Audio taps macOS 14.4+ ต้อง System Audio Recording
 
+เมื่อเปิดระดับเสียงแยกตามแท็บ มิกเซอร์จะปรับองค์ประกอบสื่อ HTML ใน Safari หรือ Google Chrome ผ่าน Apple Events ชื่อแท็บและระดับเสียงอยู่ในหน่วยความจำระหว่างเซสชัน
+
 ## วัสดุ
 
 macOS 26 SwiftUI `glassEffect` ชั้นเดียว; 14/15 `NSVisualEffectView` ชั้นเดียว Reduce Transparency เปลี่ยนทึบ ไม่ซ้อน blur/material หลายชั้น

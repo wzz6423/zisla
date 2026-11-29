@@ -131,7 +131,7 @@ export const es = createCatalog({
       },
       volumeMixer: {
         name: 'Mezclador de volumen por app',
-        caption: 'Ajusta el volumen y silencia por separado las apps que reproducen audio. Requiere macOS 14.4 o posterior y permiso para grabar audio del sistema. El volumen se recuerda por aplicación y las fuentes de audio obsoletas desaparecen cuando se detiene la reproducción.',
+        caption: "Ajusta el volumen y silencia por separado las apps que reproducen audio. Requiere macOS 14.4 o posterior y permiso para grabar audio del sistema. El volumen se recuerda por aplicación y las fuentes de audio obsoletas desaparecen cuando se detiene la reproducción. Despliega Safari o Google Chrome en el mezclador para ajustar por separado el volumen de las pestañas compatibles.",
         points: ['Volumen por app', 'Silenciar por separado', 'macOS 14.4+'],
       },
       toolbox: {
@@ -455,7 +455,8 @@ export const es = createCatalog({
         "steps": [
           "Reproduce audio de ejemplo y elige una salida disponible.",
           "Selecciona fuente automática o reproductor preferido y prueba los controles.",
-          "En macOS 14.4+, abre el mezclador, concede Grabación de audio del sistema y ajusta o silencia una app."
+          "En macOS 14.4+, abre el mezclador, concede Grabación de audio del sistema y ajusta o silencia una app.",
+          "Activa «Permitir JavaScript de eventos de Apple» en los ajustes para desarrolladores del navegador. Despliega Safari o Google Chrome en el mezclador, pulsa «Activar volumen por pestaña» y autoriza la automatización de macOS. Los controles ajustan el audio y vídeo HTML de la página y de los marcos del mismo origen. Al recargar la página se restablece su volumen."
         ],
         "shortcuts": "Botones y deslizadores; sin atajo fijo.",
         "permissions": "Mezclador: macOS 14.4+ y Grabación de audio del sistema. Los dispositivos dependen de conexiones; Bluetooth puede requerir permiso.",

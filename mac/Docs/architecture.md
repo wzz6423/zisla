@@ -39,6 +39,8 @@ MediaRemote provides the title, artwork, progress, and controls. Process-object 
 
 Screen recording and the application volume mixer are separate from metadata detection. Recording requests Screen Recording and the enabled microphone/camera permissions, stores selected media locally, and manages projects in its selected recording folder. The application mixer uses Core Audio taps on macOS 14.4+ and requires System Audio Recording permission.
 
+When the user enables tab volume, the mixer adjusts HTML media elements in Safari or Google Chrome through Apple Events. Tab titles and volumes stay in memory for the session.
+
 ## Materials
 
 macOS 26 uses a single-layer SwiftUI `glassEffect`; macOS 14/15 use a single-layer `NSVisualEffectView`. Reduce Transparency switches to an opaque background. The island does not stack multiple blur or material layers.

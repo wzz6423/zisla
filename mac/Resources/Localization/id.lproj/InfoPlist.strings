@@ -6,5 +6,5 @@
 "NSLocationWhenInUseUsageDescription" = "zisla memerlukan akses lokasi untuk menampilkan cuaca setempat, nama tempat, dan jaringan Wi-Fi di sekitar.";
 "NSMicrophoneUsageDescription" = "zisla merekam audio hanya saat Anda memulai input suara atau mengaktifkan mikrofon untuk perekaman layar.";
 "NSSpeechRecognitionUsageDescription" = "zisla mengubah ucapan yang Anda rekam secara sengaja menjadi teks dan mentranskripsi secara lokal saat Anda membuat takarir perekaman layar.";
-"NSAppleEventsUsageDescription" = "zisla menggunakan Mail.app untuk membaca dan mengelola email, termasuk kotak masuk, status baca, penghapusan, dan balasan. Zisla juga menjalankan perintah yang Anda pilih di Terminal atau iTerm.";
+"NSAppleEventsUsageDescription" = "zisla menggunakan Mail.app untuk membaca dan mengelola email, termasuk kotak masuk, status baca, penghapusan, dan balasan. Zisla juga menjalankan perintah yang Anda pilih di Terminal atau iTerm. Jika volume tab diaktifkan, zisla juga dapat mengatur audio dan video web di Safari dan Google Chrome.";
 "NSBluetoothAlwaysUsageDescription" = "zisla hanya membaca informasi baterai publik dari perangkat Bluetooth yang terhubung atau dipasangkan saat Anda membuka halaman Baterai.";

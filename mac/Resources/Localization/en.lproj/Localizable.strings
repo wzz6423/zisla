@@ -2831,6 +2831,14 @@
 "仅影响 zisla 的窗口与面板，不会更改 macOS 外观。" = "Only affects zisla windows and panels. macOS appearance stays unchanged.";
 "在设置中合并、拆分、加密与转换 PDF。" = "Merge, split, encrypt, and convert PDFs in Settings.";
 "应用音量混音器" = "App Volume Mixer";
+"%@ 的标签页音量" = "Tab volume in %@";
+"启用标签页音量" = "Enable Tab Volume";
+"停止标签页音量控制" = "Stop Tab Volume Control";
+"浏览器标签页" = "Browser tab";
+"暂无可调节音量的标签页" = "No tabs with adjustable audio";
+"无法读取浏览器标签页" = "Could not read browser tabs";
+"在浏览器的开发设置中打开“允许来自 Apple 事件的 JavaScript”，并授权 zisla 自动化。" = "Turn on “Allow JavaScript from Apple Events” in the browser’s developer settings and grant zisla Automation access.";
+"请在系统设置的“隐私与安全性 → 自动化”中允许 zisla 控制此浏览器。" = "Allow zisla to control this browser in System Settings → Privacy & Security → Automation.";
 "在灵动岛分别调整应用的媒体音量。" = "Adjust each app's media volume in Dynamic Island.";
 "分别调整正在播放声音的应用" = "Adjust volume for each app playing audio";
 "应用音量需要 macOS 14.4 或更高版本" = "App volume requires macOS 14.4 or later";

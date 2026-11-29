@@ -39,6 +39,8 @@ MediaRemote 提供曲名、封面、进度和控制；Core Audio 14.4+ 的进程
 
 录屏和应用混音与媒体元数据检测是独立路径。录屏请求屏幕录制以及启用的麦克风/摄像头权限，在本机保存所选媒体，并在录屏目录管理工程。应用混音在 macOS 14.4+ 使用 Core Audio tap，需要系统音频录制权限。
 
+用户启用标签页音量后，混音器通过 Apple 事件调节 Safari 或 Google Chrome 中的 HTML 音视频元素。标签页标题与音量仅保存在当前会话内存中。
+
 ## 材质
 
 macOS 26 使用单层 SwiftUI `glassEffect`；macOS 14/15 使用单层 `NSVisualEffectView`。系统开启“降低透明度”后改用实体背景。岛面不会叠加多层 blur/material。

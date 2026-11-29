@@ -39,6 +39,8 @@ MediaRemote levert titel, hoes, voortgang en bediening. Procesobjecteigenschappe
 
 Schermopname en de applicatievolumemixer staan los van metadatadetectie. Opnemen vraagt Schermopname en de rechten van ingeschakelde microfoon/camera, bewaart gekozen media lokaal en beheert projecten in de gekozen opnamemap. De mixer gebruikt Core Audio-taps op macOS 14.4+ en vereist Systeemaudio-opname.
 
+Na inschakeling regelt de mixer HTML-media-elementen in Safari of Google Chrome via Apple Events. Tabbladtitels en volumes blijven tijdens de sessie in het geheugen.
+
 ## Materialen
 
 macOS 26 gebruikt één SwiftUI-`glassEffect`-laag; macOS 14/15 gebruiken één `NSVisualEffectView`-laag. Verminder transparantie schakelt een ondoorzichtige achtergrond in. Het eiland stapelt geen meerdere vervagings- of materiaallagen.

@@ -39,6 +39,8 @@ MediaRemote liefert Titel, Cover, Fortschritt und Steuerung. Prozessobjekteigens
 
 Bildschirmaufnahme und Anwendungslautstärkemixer sind von der Metadatenerkennung getrennt. Aufnahmen verlangen Bildschirmaufnahmefreigabe und die Berechtigungen aktivierter Mikrofon-/Kameraquellen, speichern ausgewählte Medien lokal und verwalten Projekte im gewählten Aufnahmeordner. Der App-Mixer nutzt Core-Audio-Taps unter macOS 14.4+ und benötigt Systemaudioaufnahmeberechtigung.
 
+Nach der Aktivierung regelt der Mixer HTML-Medienelemente in Safari oder Google Chrome über Apple-Events. Tab-Titel und Lautstärken bleiben für die Sitzung im Arbeitsspeicher.
+
 ## Materialien
 
 macOS 26 nutzt eine einzelne SwiftUI-`glassEffect`-Ebene; macOS 14/15 nutzen eine einzelne `NSVisualEffectView`. Transparenzreduzierung schaltet auf einen undurchsichtigen Hintergrund um. Die Insel stapelt keine mehreren Unschärfe- oder Materialebenen.

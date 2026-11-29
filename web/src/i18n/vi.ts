@@ -84,7 +84,7 @@ export const vi = createCatalog({
       quickNotes: { name: 'Ghi chú nhanh', caption: 'Dùng ứng dụng Ghi chú của hệ thống để xem, sửa, tạo và xóa ghi chú với bản xem trước Markdown trực tiếp, và nhảy thẳng đến chín ghi chú đầu tiên bằng Command+1 đến 9. Bản nháp tự động được ghi lại. Xem trước tệp đính kèm viết tay và sửa văn bản phía trước hoặc sau, đồng thời giữ nguyên bản gốc. Dùng Command và phím mũi tên để di chuyển giữa các ghi chú. Văn bản được dán theo kiểu chữ gốc của phần nội dung.', points: ['Dữ liệu nằm trong Ghi chú', 'Trình soạn Markdown', 'Tự động lưu bản nháp'] },
       volumeMixer: {
         name: 'Bộ trộn âm lượng theo ứng dụng',
-        caption: 'Điều chỉnh âm lượng và tắt tiếng riêng cho từng ứng dụng đang phát âm thanh. Cần macOS 14.4 trở lên và quyền ghi âm thanh hệ thống. Ghi nhớ âm lượng cho từng ứng dụng và bỏ nguồn âm thanh cũ khi dừng phát.',
+        caption: "Điều chỉnh âm lượng và tắt tiếng riêng cho từng ứng dụng đang phát âm thanh. Cần macOS 14.4 trở lên và quyền ghi âm thanh hệ thống. Ghi nhớ âm lượng cho từng ứng dụng và bỏ nguồn âm thanh cũ khi dừng phát. Mở rộng Safari hoặc Google Chrome trong bộ trộn để chỉnh riêng âm lượng các thẻ được hỗ trợ.",
         points: ['Âm lượng từng ứng dụng', 'Tắt tiếng riêng', 'macOS 14.4+'],
       },
       toolbox: { name: 'Tiện ích', caption: 'Bộ đếm tập trung, giữ màn hình sáng, vệ sinh màn hình và bàn phím có chặn cả F1-F12, máy nhắc chữ, gương và Thùng rác trong một trang. Tạm dừng, tiếp tục hoặc đặt lại Pomodoro và theo dõi tiến độ ở cả bố cục gọn ngang và dọc. Bắt đầu dọn tệp không cần thiết từ tiện ích bằng cài đặt dọn hệ thống và theo dõi tiến độ cùng kết quả trên đảo. Tên bộ hẹn giờ chỉ áp dụng cho phiên hiện tại và trở về tên mặc định khi phiên kết thúc hoặc bị hủy. Khi đảo thu gọn, biểu tượng mặt trời cho biết màn hình được giữ sáng, còn biểu tượng máy tính xách tay cho biết máy được ngăn chuyển sang chế độ ngủ khi không sử dụng.', points: ['Đếm giờ tập trung', 'Chặn F1-F12 khi dọn dẹp', 'Teleprompter và gương'] },
@@ -344,7 +344,8 @@ export const vi = createCatalog({
         "steps": [
           "Phát âm thanh mẫu và chọn đầu ra có sẵn.",
           "Chọn nguồn tự động hoặc trình phát ưu tiên rồi thử điều khiển.",
-          "Trên macOS 14.4+, mở bộ trộn, cho phép Ghi âm thanh hệ thống rồi chỉnh hoặc tắt tiếng một app."
+          "Trên macOS 14.4+, mở bộ trộn, cho phép Ghi âm thanh hệ thống rồi chỉnh hoặc tắt tiếng một app.",
+          "Bật “Cho phép JavaScript từ Sự kiện Apple” trong cài đặt nhà phát triển của trình duyệt. Mở rộng Safari hoặc Google Chrome trong bộ trộn, bấm “Bật âm lượng theo thẻ” và cấp quyền Tự động hóa macOS. Thanh trượt điều chỉnh âm thanh và video HTML trên trang và trong các khung cùng nguồn gốc. Tải lại trang sẽ đặt lại âm lượng thẻ."
         ],
         "shortcuts": "Nút và thanh trượt; không có phím cố định.",
         "permissions": "Bộ trộn cần macOS 14.4+ và Ghi âm thanh hệ thống. Thiết bị tùy kết nối; Bluetooth có thể cần quyền.",

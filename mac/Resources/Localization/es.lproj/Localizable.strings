@@ -2832,6 +2832,14 @@
 "仅影响 zisla 的窗口与面板，不会更改 macOS 外观。" = "Solo afecta a las ventanas y paneles de zisla, sin cambiar la apariencia de macOS.";
 "在设置中合并、拆分、加密与转换 PDF。" = "Combina, divide, cifra y convierte archivos PDF en Ajustes.";
 "应用音量混音器" = "Mezclador de volumen de apps";
+"%@ 的标签页音量" = "Volumen de las pestañas de %@";
+"启用标签页音量" = "Activar volumen por pestaña";
+"停止标签页音量控制" = "Detener el control de volumen por pestaña";
+"浏览器标签页" = "Pestaña del navegador";
+"暂无可调节音量的标签页" = "No hay pestañas con audio ajustable";
+"无法读取浏览器标签页" = "No se pudieron leer las pestañas del navegador";
+"在浏览器的开发设置中打开“允许来自 Apple 事件的 JavaScript”，并授权 zisla 自动化。" = "Activa «Permitir JavaScript de eventos de Apple» en los ajustes para desarrolladores del navegador y concede a zisla permiso de automatización.";
+"请在系统设置的“隐私与安全性 → 自动化”中允许 zisla 控制此浏览器。" = "Permite que zisla controle este navegador en Ajustes del Sistema → Privacidad y seguridad → Automatización.";
 "在灵动岛分别调整应用的媒体音量。" = "Ajusta el volumen multimedia de cada app en Dynamic Island.";
 "分别调整正在播放声音的应用" = "Ajusta por separado el volumen de las apps que reproducen audio";
 "应用音量需要 macOS 14.4 或更高版本" = "El volumen de apps requiere macOS 14.4 o posterior";

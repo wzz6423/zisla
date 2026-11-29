@@ -131,7 +131,7 @@ export const ptBR = createCatalog({
       },
       volumeMixer: {
         name: 'Mixer de volume por aplicativo',
-        caption: 'Ajuste o volume e silencie separadamente os apps que reproduzem áudio. Requer macOS 14.4 ou posterior e permissão de gravação de áudio do sistema. O volume é lembrado por aplicativo, e fontes de áudio desatualizadas desaparecem quando a reprodução para.',
+        caption: "Ajuste o volume e silencie separadamente os apps que reproduzem áudio. Requer macOS 14.4 ou posterior e permissão de gravação de áudio do sistema. O volume é lembrado por aplicativo, e fontes de áudio desatualizadas desaparecem quando a reprodução para. Expanda o Safari ou o Google Chrome no mixer para ajustar separadamente o volume das abas compatíveis.",
         points: ['Volume por app', 'Silenciar separadamente', 'macOS 14.4+'],
       },
       toolbox: {
@@ -455,7 +455,8 @@ export const ptBR = createCatalog({
         "steps": [
           "Reproduza áudio de exemplo e escolha uma saída disponível.",
           "Escolha fonte automática ou player preferido e teste os controles.",
-          "No macOS 14.4+, abra o mixer, permita Gravação de Áudio do Sistema e ajuste ou silencie uma app."
+          "No macOS 14.4+, abra o mixer, permita Gravação de Áudio do Sistema e ajuste ou silencie uma app.",
+          "Ative “Permitir JavaScript de Eventos da Apple” nos ajustes de desenvolvedor do navegador. Expanda Safari ou Google Chrome no mixer, clique em “Ativar volume por aba” e autorize a automação do macOS. Os controles ajustam áudio e vídeo HTML na página e em quadros da mesma origem. Recarregar a página redefine o volume da aba."
         ],
         "shortcuts": "Botões e controles deslizantes; sem atalho fixo.",
         "permissions": "Mixer exige macOS 14.4+ e Gravação de Áudio do Sistema. Dispositivos dependem das conexões; Bluetooth pode precisar de permissão.",

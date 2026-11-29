@@ -50,7 +50,7 @@ Với công cụ không có nguồn hoạt động cục bộ ổn định, `zis
 Đảo có 12 mô-đun: Trang chủ, Chuyển tệp, Bảng nhớ tạm, Theo dõi AI, Âm bàn phím, Tải xuống, Lịch trình, Thư, Ghi chú, Bộ trộn âm lượng ứng dụng, Tiện ích và Hệ thống. Pin ở trong Hệ thống; hiển thị màn hình khóa riêng. Mở PDF, ảnh và âm thanh từ Cài đặt; mở studio ghi hình từ Cài đặt hoặc thanh menu.
 
 - **Ghi và tạo:** Ghi màn hình, cửa sổ hoặc vùng với âm hệ thống, micrô, camera tùy chọn. Sửa phụ đề, thu phóng, hiệu ứng chân dung/giọng nói trên các rãnh, xem trước rồi xuất video, GIF, Live Photo hoặc âm thanh. Công cụ ảnh có 9 thao tác cục bộ; âm thanh có 27.
-- **Trộn và phát:** macOS 14.4+ hỗ trợ âm lượng và tắt tiếng theo ứng dụng. Chọn đầu ra ở vùng đa phương tiện, tùy chọn trình phát trong Cài đặt.
+- **Trộn và phát:** macOS 14.4+ hỗ trợ âm lượng và tắt tiếng theo ứng dụng. Chọn đầu ra ở vùng đa phương tiện, tùy chọn trình phát trong Cài đặt. Mở rộng Safari hoặc Google Chrome trong bộ trộn để chỉnh riêng âm lượng các thẻ được hỗ trợ.
 - **Máy tính và họp:** Xem trước cửa sổ Dock/Command+Tab, ghi chú theo trang/cửa sổ/màn hình, đếm ngược họp 10 phút, tham gia và liên kết ghi chú. Lắc con trỏ khi kéo tệp để hiện đích thả trên kệ.
 - **Bản tin hằng ngày:** 8 mẫu, xem trước, xuất PNG thủ công hoặc theo lịch, chỉ số được chọn và thư mục riêng.
 - **Tài khoản AI:** Xem hạn mức hỗ trợ, giờ đặt lại, cảnh báo sắp hết và giờ lấy mẫu; xuất lịch sử token tại máy sang `.xlsx`. Hạn mức Gemini và Claude/GPT của Antigravity có theo dõi, hiển thị và cảnh báo riêng. Hạn mức trò chuyện Gemini App dùng Cookie web của cùng tài khoản Google; Gemini CLI được theo dõi riêng.

@@ -39,6 +39,8 @@ MediaRemote cho tiêu đề, bìa, tiến độ và điều khiển. Thuộc tí
 
 Ghi màn hình/trộn âm tách khỏi phát hiện metadata. Ghi xin Screen Recording và micrô/camera bật, lưu nguồn tại máy, quản lý dự án trong thư mục ghi chọn. Trộn dùng Core Audio tap macOS 14.4+ và cần System Audio Recording.
 
+Khi bật âm lượng theo thẻ, bộ trộn dùng Sự kiện Apple để điều chỉnh phần tử đa phương tiện HTML trong Safari hoặc Google Chrome. Tiêu đề và âm lượng của thẻ chỉ lưu trong bộ nhớ của phiên.
+
 ## Vật liệu
 
 macOS 26 một lớp SwiftUI `glassEffect`, 14/15 một lớp `NSVisualEffectView`. Reduce Transparency đổi nền đục, không chồng nhiều blur/vật liệu.

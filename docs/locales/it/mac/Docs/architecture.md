@@ -39,6 +39,8 @@ MediaRemote fornisce titolo, copertina, avanzamento e controlli. Le proprietà d
 
 Registrazione schermo e mixer del volume sono percorsi separati dal rilevamento dei metadati. La registrazione richiede Registrazione schermo e le autorizzazioni dei microfoni/fotocamere abilitati, salva localmente i media selezionati e gestisce i progetti nella cartella di registrazione scelta. Il mixer usa tap Core Audio su macOS 14.4+ e richiede Registrazione audio di sistema.
 
+Quando si attiva il volume per scheda, il mixer regola i contenuti multimediali HTML di Safari o Google Chrome tramite eventi Apple. Titoli e volumi restano in memoria per la sessione.
+
 ## Materiali
 
 macOS 26 usa un singolo livello SwiftUI `glassEffect`; macOS 14/15 usano un singolo livello `NSVisualEffectView`. Riduci trasparenza attiva uno sfondo opaco. L'isola non sovrappone più livelli di sfocatura o materiale.

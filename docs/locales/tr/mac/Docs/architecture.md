@@ -39,6 +39,8 @@ MediaRemote başlık, kapak, ilerleme ve oynatma denetimlerini sağlar. Core Aud
 
 Ekran kaydı ve uygulama ses düzeyi karıştırıcısı, meta veri algılamadan ayrıdır. Kayıt, Ekran Kaydı ve açık mikrofon/kamera kaynaklarının izinlerini ister, seçilen medyayı yerel olarak saklar ve projeleri seçilen kayıt klasöründe yönetir. Uygulama karıştırıcısı macOS 14.4+ üzerinde Core Audio taps kullanır ve Sistem Sesi Kaydı izni gerektirir.
 
+Sekme ses düzeyi etkinleştirildiğinde karıştırıcı, Safari veya Google Chrome’daki HTML medya öğelerini Apple Olayları üzerinden ayarlar. Sekme başlıkları ve ses düzeyleri oturum boyunca bellekte tutulur.
+
 ## Malzemeler
 
 macOS 26 tek katmanlı SwiftUI `glassEffect`; macOS 14/15 tek katmanlı `NSVisualEffectView` kullanır. Saydamlığı Azalt, opak arka plana geçer. Ada birden fazla bulanıklık veya malzeme katmanını üst üste koymaz.

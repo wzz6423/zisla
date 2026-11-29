@@ -130,7 +130,7 @@ export const en: SiteContent = {
       },
       volumeMixer: {
         name: 'Application volume mixer',
-        caption: 'Adjust volume and mute separately for apps that are playing audio. Available on macOS 14.4 or later, with System Audio Recording permission. Volume settings are remembered per application, and stale audio sources disappear when playback stops.',
+        caption: "Adjust volume and mute separately for apps that are playing audio. Available on macOS 14.4 or later, with System Audio Recording permission. Volume settings are remembered per application, and stale audio sources disappear when playback stops. Expand Safari or Google Chrome in the mixer to adjust supported tabs independently.",
         points: ['Volume per app', 'Mute separately', 'macOS 14.4+'],
       },
       toolbox: {
@@ -455,7 +455,8 @@ export const en: SiteContent = {
         "steps": [
           "Play sample audio and choose the available output device in the media area.",
           "Choose automatic media source or a preferred player in Settings; test the displayed playback controls.",
-          "On macOS 14.4+, open the application mixer, grant System Audio Recording, then adjust or mute one playing app."
+          "On macOS 14.4+, open the application mixer, grant System Audio Recording, then adjust or mute one playing app.",
+          "Turn on “Allow JavaScript from Apple Events” in Safari Settings → Developer or Chrome View → Developer. Expand the browser in the mixer, click Enable Tab Volume, and grant macOS Automation access. The sliders control HTML audio and video in the page and same-origin frames. Reloading a page resets its tab volume."
         ],
         "shortcuts": "Use playback controls and sliders; no fixed global shortcut.",
         "permissions": "The mixer needs macOS 14.4+ and System Audio Recording. Device choices depend on connected hardware; Bluetooth connections may need Bluetooth permission.",

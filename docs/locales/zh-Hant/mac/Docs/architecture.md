@@ -39,6 +39,8 @@ MediaRemote 提供曲名、封面、進度和控制；Core Audio 14.4+ 的程序
 
 螢幕錄影和應用混音與媒體元資料檢測是獨立路徑。螢幕錄影請求螢幕錄制以及啓用的麥克風/相機權限，在本機儲存所選媒體，並在螢幕錄影目錄管理工程。應用混音在 macOS 14.4+ 使用 Core Audio tap，需要系統音訊錄制權限。
 
+使用者啟用分頁音量後，混音器會透過 Apple 事件調整 Safari 或 Google Chrome 的 HTML 音訊與影片元素。分頁標題和音量僅保留在目前工作階段的記憶體中。
+
 ## 材質
 
 macOS 26 使用單層 SwiftUI `glassEffect`；macOS 14/15 使用單層 `NSVisualEffectView`。系統開啓“降低透明度”後改用實體背景。島面不會疊加多層 blur/material。

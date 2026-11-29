@@ -6,5 +6,5 @@
 "NSLocationWhenInUseUsageDescription" = "يحتاج zisla إلى الوصول إلى الموقع لعرض الطقس المحلي وأسماء الأماكن وشبكات Wi-Fi القريبة.";
 "NSMicrophoneUsageDescription" = "يسجل zisla الصوت فقط عند بدء الإدخال الصوتي أو تفعيل الميكروفون لتسجيل الشاشة.";
 "NSSpeechRecognitionUsageDescription" = "يحوّل zisla الكلام الذي تسجله باختيارك إلى نص، وينسخه محليًا عند إنشاء الترجمات النصية لتسجيل الشاشة.";
-"NSAppleEventsUsageDescription" = "يستخدم zisla تطبيق Mail.app لقراءة وإدارة البريد، بما في ذلك صناديق الوارد وحالة القراءة والحذف والردود. ويشغّل أيضًا الأوامر التي تختارها في Terminal أو iTerm.";
+"NSAppleEventsUsageDescription" = "يستخدم zisla تطبيق Mail.app لقراءة وإدارة البريد، بما في ذلك صناديق الوارد وحالة القراءة والحذف والردود. ويشغّل أيضًا الأوامر التي تختارها في Terminal أو iTerm. عند تفعيل مستوى صوت علامات التبويب، يمكن لـ zisla أيضًا ضبط صوت وفيديو الويب في Safari وGoogle Chrome.";
 "NSBluetoothAlwaysUsageDescription" = "يقرأ zisla معلومات البطارية العامة من أجهزة Bluetooth المتصلة أو المقترنة فقط عند فتح صفحة البطارية.";

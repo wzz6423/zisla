@@ -39,6 +39,8 @@ MediaRemote memberi judul, sampul, progres, dan kontrol. Properti objek proses C
 
 Perekaman layar dan mixer volume terpisah dari deteksi metadata. Rekaman meminta Screen Recording serta izin mikrofon/kamera yang aktif, menyimpan media pilihan lokal, dan mengelola proyek di folder rekaman terpilih. Mixer menggunakan tap Core Audio pada macOS 14.4+ dan memerlukan System Audio Recording.
 
+Setelah volume tab diaktifkan, mixer mengatur elemen media HTML di Safari atau Google Chrome melalui Apple Events. Judul dan volume tab tersimpan di memori selama sesi.
+
 ## Material
 
 macOS 26 memakai SwiftUI `glassEffect` satu lapis; macOS 14/15 memakai `NSVisualEffectView` satu lapis. Reduce Transparency mengubah latar menjadi buram. Pulau tidak menumpuk beberapa lapisan blur/material.

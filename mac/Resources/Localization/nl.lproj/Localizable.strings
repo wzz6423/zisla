@@ -2832,6 +2832,14 @@
 "仅影响 zisla 的窗口与面板，不会更改 macOS 外观。" = "Geldt alleen voor vensters en panelen van zisla. De weergave van macOS blijft ongewijzigd.";
 "在设置中合并、拆分、加密与转换 PDF。" = "Voeg pdf’s samen, splits, versleutel en converteer ze in Instellingen.";
 "应用音量混音器" = "Appvolumemixer";
+"%@ 的标签页音量" = "Tabbladvolume in %@";
+"启用标签页音量" = "Tabbladvolume inschakelen";
+"停止标签页音量控制" = "Volumeregeling per tabblad stoppen";
+"浏览器标签页" = "Browsertabblad";
+"暂无可调节音量的标签页" = "Geen tabbladen met regelbaar geluid";
+"无法读取浏览器标签页" = "Browsertabbladen konden niet worden gelezen";
+"在浏览器的开发设置中打开“允许来自 Apple 事件的 JavaScript”，并授权 zisla 自动化。" = "Schakel ‘JavaScript van Apple Events toestaan’ in de ontwikkelaarsinstellingen van de browser in en geef zisla toestemming voor automatisering.";
+"请在系统设置的“隐私与安全性 → 自动化”中允许 zisla 控制此浏览器。" = "Sta in Systeeminstellingen → Privacy en beveiliging → Automatisering toe dat zisla deze browser bedient.";
 "在灵动岛分别调整应用的媒体音量。" = "Pas het mediavolume van elke app aan in Dynamic Island.";
 "分别调整正在播放声音的应用" = "Pas het volume van apps die audio afspelen afzonderlijk aan";
 "应用音量需要 macOS 14.4 或更高版本" = "Appvolume vereist macOS 14.4 of nieuwer";

@@ -12,10 +12,13 @@ public struct ApplicationVolumeApplication: Identifiable, Equatable, Sendable {
     public var volume: Double
     public var isMuted: Bool
     public var isControlled: Bool
+    public let browserTabStatus: BrowserTabVolumeStatus?
+    public let hasApplicationControl: Bool
 
     public init(
         id: String, name: String, bundleIdentifier: String?, iconData: Data?,
-        volume: Double, isMuted: Bool, isControlled: Bool
+        volume: Double, isMuted: Bool, isControlled: Bool,
+        browserTabStatus: BrowserTabVolumeStatus? = nil, hasApplicationControl: Bool = true
     ) {
         self.id = id
         self.name = name
@@ -24,6 +27,8 @@ public struct ApplicationVolumeApplication: Identifiable, Equatable, Sendable {
         self.volume = volume
         self.isMuted = isMuted
         self.isControlled = isControlled
+        self.browserTabStatus = browserTabStatus
+        self.hasApplicationControl = hasApplicationControl
     }
 }
 
@@ -90,6 +95,7 @@ public final class ApplicationVolumeMixerService: ObservableObject {
 
     private let monitor: any ApplicationVolumeSourceMonitoring
     private let backend: any ApplicationVolumeMixing
+    private let browserTabs: BrowserTabVolumeController?
     private let defaults: UserDefaults
     private let ownProcessIdentifier: pid_t
     private let ownBundleIdentifier: String?
@@ -102,19 +108,22 @@ public final class ApplicationVolumeMixerService: ObservableObject {
         self.init(
             monitor: AudioPlaybackMonitor(), backend: CoreAudioApplicationVolumeBackend(),
             ownProcessIdentifier: ProcessInfo.processInfo.processIdentifier,
-            ownBundleIdentifier: Bundle.main.bundleIdentifier, defaults: defaults
+            ownBundleIdentifier: Bundle.main.bundleIdentifier, defaults: defaults,
+            browserTabs: BrowserTabVolumeController()
         )
     }
 
     init(
         monitor: any ApplicationVolumeSourceMonitoring, backend: any ApplicationVolumeMixing,
-        ownProcessIdentifier: pid_t, ownBundleIdentifier: String?, defaults: UserDefaults
+        ownProcessIdentifier: pid_t, ownBundleIdentifier: String?, defaults: UserDefaults,
+        browserTabs: BrowserTabVolumeController? = nil
     ) {
         self.monitor = monitor
         self.backend = backend
         self.defaults = defaults
         self.ownProcessIdentifier = ownProcessIdentifier
         self.ownBundleIdentifier = ownBundleIdentifier
+        self.browserTabs = browserTabs
         for (id, value) in defaults.dictionary(forKey: Self.preferencesKey) ?? [:] {
             guard !id.hasPrefix("pid:"), let record = value as? [String: Any],
                   let volume = record["volume"] as? Double, (0...1).contains(volume),
@@ -124,6 +133,7 @@ public final class ApplicationVolumeMixerService: ObservableObject {
         monitor.onSourcesChanged = { [weak self] in self?.updateSources($0) }
         backend.onOutputChanged = { [weak self] in self?.reconcile() }
         backend.onPlaybackChanged = { [weak self] _ in self?.reconcile() }
+        browserTabs?.onChange = { [weak self] in self?.refreshApplications() }
         backend.onControlFailure = { [weak self] id, failure in
             guard let self, self.isRunning, self.sources.contains(where: { $0.id == id }) else { return }
             if let index = self.applications.firstIndex(where: { $0.id == id }) {
@@ -147,6 +157,7 @@ public final class ApplicationVolumeMixerService: ObservableObject {
         generation &+= 1
         monitor.stop()
         backend.stop()
+        browserTabs?.stop()
         preferences = preferences.filter { !$0.key.hasPrefix("pid:") }
         sources = []
         applications = []
@@ -154,7 +165,8 @@ public final class ApplicationVolumeMixerService: ObservableObject {
     }
 
     public func setVolume(_ value: Double, for id: String) {
-        guard isRunning, value.isFinite, applications.contains(where: { $0.id == id }) else { return }
+        guard isRunning, value.isFinite,
+              applications.contains(where: { $0.id == id && $0.hasApplicationControl }) else { return }
         var preference = preferences[id] ?? Preference()
         preference.volume = min(1, max(0, value))
         preference.isMuted = false
@@ -164,7 +176,7 @@ public final class ApplicationVolumeMixerService: ObservableObject {
     }
 
     public func toggleMute(for id: String) {
-        guard isRunning, applications.contains(where: { $0.id == id }) else { return }
+        guard isRunning, applications.contains(where: { $0.id == id && $0.hasApplicationControl }) else { return }
         var preference = preferences[id] ?? Preference()
         preference.isMuted.toggle()
         preferences[id] = preference
@@ -175,6 +187,22 @@ public final class ApplicationVolumeMixerService: ObservableObject {
     public func retry() {
         guard errorMessage != nil else { return }
         for source in sources { reconcile(retryingApplication: source.id) }
+    }
+
+    public func enableBrowserTabs(for id: String) {
+        guard isRunning, applications.contains(where: { $0.id == id && $0.browserTabStatus != nil }),
+              let browser = BrowserTabVolumeBrowser(rawValue: id) else { return }
+        browserTabs?.connect(browser)
+    }
+
+    public func disableBrowserTabs(for id: String) {
+        guard let browser = BrowserTabVolumeBrowser(rawValue: id) else { return }
+        browserTabs?.disconnect(browser)
+    }
+
+    public func setTabVolume(_ value: Double, for tab: UUID, in id: String) {
+        guard isRunning, let browser = BrowserTabVolumeBrowser(rawValue: id) else { return }
+        browserTabs?.setVolume(value, for: tab, in: browser)
     }
 
     private func persistPreferences() {
@@ -200,16 +228,7 @@ public final class ApplicationVolumeMixerService: ObservableObject {
         guard isRunning else { return }
         generation &+= 1
         let currentGeneration = generation
-        let playing = backend.playingApplications
-        let controlled = Set(applications.filter(\.isControlled).map(\.id))
-        applications = sources.filter { playing.contains($0.id) }.map { source in
-            let preference = preferences[source.id] ?? Preference()
-            return ApplicationVolumeApplication(
-                id: source.id, name: source.applicationName, bundleIdentifier: source.bundleIdentifier,
-                iconData: source.iconData, volume: preference.volume, isMuted: preference.isMuted,
-                isControlled: controlled.contains(source.id)
-            )
-        }
+        refreshApplications()
         let requests = sources.map { source in
             let preference = preferences[source.id] ?? Preference()
             return ApplicationVolumeRequest(
@@ -228,5 +247,41 @@ public final class ApplicationVolumeMixerService: ObservableObject {
                 AppLocalization.text($0.messageKey)
             }
         }
+    }
+
+    private func refreshApplications() {
+        guard isRunning else { return }
+        let playing = backend.playingApplications
+        let visible = sources.filter { playing.contains($0.id) }
+        let previous = Dictionary(uniqueKeysWithValues: applications.map { ($0.id, $0) })
+        var rows = visible.map { source in
+            let status = BrowserTabVolumeBrowser(rawValue: source.id).flatMap { browserTabs?.status(for: $0) }
+            let preference = preferences[source.id] ?? Preference()
+            return ApplicationVolumeApplication(
+                id: source.id, name: source.applicationName, bundleIdentifier: source.bundleIdentifier,
+                iconData: source.iconData, volume: preference.volume, isMuted: preference.isMuted,
+                isControlled: previous[source.id]?.isControlled == true, browserTabStatus: status
+            )
+        }
+        if let browserTabs {
+            for browser in BrowserTabVolumeBrowser.allCases where !playing.contains(browser.rawValue) {
+                let id = browser.rawValue
+                let status = browserTabs.status(for: browser)
+                let hasTabs = if case let .connected(tabs) = status { !tabs.isEmpty } else { false }
+                // A Safari tab can play through a shared WebKit helper rather than a Safari Core Audio source.
+                let usesWebKitHelper = browser == .safari && visible.contains { $0.id.hasPrefix("com.apple.WebKit.") }
+                guard hasTabs || usesWebKitHelper, let running = browser.runningApplication else { continue }
+                let existing = previous[id]
+                let preference = preferences[id] ?? Preference()
+                rows.append(ApplicationVolumeApplication(
+                    id: id, name: running.localizedName ?? (browser == .safari ? "Safari" : "Google Chrome"),
+                    bundleIdentifier: id, iconData: ApplicationIconDataCache.shared.data(
+                        forApplication: id, bundleIdentifier: id, processIdentifier: running.processIdentifier
+                    ), volume: preference.volume, isMuted: preference.isMuted, isControlled: false,
+                    browserTabStatus: status, hasApplicationControl: existing?.hasApplicationControl == true
+                ))
+            }
+        }
+        if applications != rows { applications = rows }
     }
 }

@@ -131,7 +131,7 @@ export const it = createCatalog({
       },
       volumeMixer: {
         name: 'Mixer del volume per app',
-        caption: 'Regola volume e silenzia separatamente le app che riproducono audio. Richiede macOS 14.4 o successivo e il permesso di registrazione audio del sistema. Il volume viene ricordato per ogni applicazione e le sorgenti audio inattive scompaiono quando la riproduzione si ferma.',
+        caption: "Regola volume e silenzia separatamente le app che riproducono audio. Richiede macOS 14.4 o successivo e il permesso di registrazione audio del sistema. Il volume viene ricordato per ogni applicazione e le sorgenti audio inattive scompaiono quando la riproduzione si ferma. Espandi Safari o Google Chrome nel mixer per regolare separatamente il volume delle schede compatibili.",
         points: ['Volume per ogni applicazione', 'Silenzia separatamente', 'macOS 14.4+'],
       },
       toolbox: {
@@ -455,7 +455,8 @@ export const it = createCatalog({
         "steps": [
           "Riproduci audio di esempio e scegli un’uscita disponibile.",
           "Scegli sorgente automatica o lettore preferito e prova i controlli.",
-          "Su macOS 14.4+, apri il mixer, consenti Registrazione audio di sistema e regola o silenzia un’app."
+          "Su macOS 14.4+, apri il mixer, consenti Registrazione audio di sistema e regola o silenzia un’app.",
+          "Attiva «Consenti JavaScript da eventi Apple» nelle impostazioni sviluppatore del browser. Espandi Safari o Google Chrome nel mixer, fai clic su «Attiva volume per scheda» e concedi il permesso di automazione di macOS. I cursori regolano audio e video HTML della pagina e dei frame con la stessa origine. Ricaricando la pagina, il volume si azzera alle impostazioni iniziali."
         ],
         "shortcuts": "Pulsanti e cursori; nessuna scorciatoia fissa.",
         "permissions": "Mixer: macOS 14.4+ e Registrazione audio di sistema. Dispositivi secondo le connessioni; Bluetooth può richiedere permesso.",

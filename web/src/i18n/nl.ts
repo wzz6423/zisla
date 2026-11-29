@@ -131,7 +131,7 @@ export const nl = createCatalog({
       },
       volumeMixer: {
         name: 'Volumemixer per app',
-        caption: 'Pas het volume en dempen apart aan voor apps die geluid afspelen. Vereist macOS 14.4 of nieuwer en toestemming voor opname van systeemaudio. Volume-instellingen worden per applicatie onthouden en verouderde audiobronnen verdwijnen wanneer het afspelen stopt.',
+        caption: "Pas het volume en dempen apart aan voor apps die geluid afspelen. Vereist macOS 14.4 of nieuwer en toestemming voor opname van systeemaudio. Volume-instellingen worden per applicatie onthouden en verouderde audiobronnen verdwijnen wanneer het afspelen stopt. Klap Safari of Google Chrome uit in de mixer om het volume van ondersteunde tabbladen apart te regelen.",
         points: ['Volume per toepassing', 'Apart dempen', 'macOS 14.4+'],
       },
       toolbox: {
@@ -442,7 +442,8 @@ export const nl = createCatalog({
         "steps": [
           "Speel voorbeeldaudio en kies beschikbare uitvoer.",
           "Kies automatische bron of favoriete speler en test de knoppen.",
-          "Open op macOS 14.4+ de mixer, sta systeemaudio-opname toe en regel of demp een app."
+          "Open op macOS 14.4+ de mixer, sta systeemaudio-opname toe en regel of demp een app.",
+          "Schakel ‘JavaScript van Apple Events toestaan’ in de ontwikkelaarsinstellingen van de browser in. Klap Safari of Google Chrome uit in de mixer, klik op ‘Tabbladvolume inschakelen’ en sta macOS-automatisering toe. De schuifregelaars bedienen HTML-audio en -video op de pagina en in frames met dezelfde herkomst. Bij het herladen van de pagina wordt het volume hersteld."
         ],
         "shortcuts": "Knoppen en schuifregelaars; geen vaste toets.",
         "permissions": "Mixer vereist macOS 14.4+ en systeemaudio-opname. Apparaten hangen af van verbindingen; Bluetooth kan rechten vragen.",

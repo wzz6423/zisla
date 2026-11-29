@@ -20,7 +20,7 @@ struct SettingsMediaLocalizationTests {
             }
         }
         let applicationName = language.isRightToLeft ? "\u{2068}Demo App\u{2069}" : "Demo App"
-        for key in ["%@ 的音量", "取消 %@ 的静音", "将 %@ 静音"] {
+        for key in ["%@ 的音量", "%@ 的标签页音量", "取消 %@ 的静音", "将 %@ 静音"] {
             let value = try #require(table[key])
             #expect(
                 AppLocalization.format(key, locale: language.locale, ["Demo App"])
@@ -161,6 +161,10 @@ struct SettingsMediaLocalizationTests {
         "等待应用音量控制生效", "音量调整未生效", "请允许音频录制以调整应用音量",
         "当前音频输出设备不可用", "无法调整应用音量，已恢复原始输出", "取消静音",
         "当前音频输出格式不支持应用音量调整",
+        "%@ 的标签页音量", "启用标签页音量", "停止标签页音量控制", "浏览器标签页",
+        "暂无可调节音量的标签页", "无法读取浏览器标签页",
+        "在浏览器的开发设置中打开“允许来自 Apple 事件的 JavaScript”，并授权 zisla 自动化。",
+        "请在系统设置的“隐私与安全性 → 自动化”中允许 zisla 控制此浏览器。",
     ]
 
     private static let audioPurposeTerms: [AppLanguage: [String]] = [
@@ -182,6 +186,13 @@ struct SettingsMediaLocalizationTests {
         .vietnamese: ["khi phát nội dung", "âm lượng ứng dụng"],
         .turkish: ["medya oynatılırken", "uygulamanın ses düzeyini"],
     ]
+
+    @Test(arguments: AppLanguage.allCases)
+    func automationPurposeExplainsBrowserVolume(in language: AppLanguage) throws {
+        let purpose = try #require(try Self.table(for: language, name: "InfoPlist")["NSAppleEventsUsageDescription"])
+        #expect(purpose.contains("Safari"))
+        #expect(purpose.contains("Google Chrome"))
+    }
 
     private static func table(for language: AppLanguage, name: String = "Localizable") throws -> [String: String] {
         let url = packageRoot.appendingPathComponent("Resources/Localization/\(language.rawValue).lproj/\(name).strings")

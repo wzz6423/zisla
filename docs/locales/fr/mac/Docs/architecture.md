@@ -39,6 +39,8 @@ MediaRemote fournit le titre, la pochette, la progression et les commandes. Les 
 
 L'enregistrement d'écran et le mixeur de volume des applications sont distincts de la détection des métadonnées. L'enregistrement demande l'autorisation d'enregistrement d'écran et celles des microphone/caméra activés, conserve les médias sélectionnés localement et gère les projets dans le dossier d'enregistrement choisi. Le mixeur utilise des taps Core Audio sur macOS 14.4+ et nécessite l'autorisation d'enregistrement du son système.
 
+Une fois le volume par onglet activé, le mixeur utilise des événements Apple pour régler les éléments multimédias HTML de Safari ou de Google Chrome. Les titres et les volumes restent en mémoire pendant la session.
+
 ## Matériaux
 
 macOS 26 utilise une seule couche SwiftUI `glassEffect` ; macOS 14/15 utilisent une seule couche `NSVisualEffectView`. Réduire la transparence active un fond opaque. L'îlot n'empile pas plusieurs couches de flou ou de matériau.

@@ -142,7 +142,7 @@ export const fr: SiteContent = {
       },
       volumeMixer: {
         name: 'Mixeur de volume par application',
-        caption: 'Réglez séparément le volume et la sourdine des apps qui diffusent du son. Nécessite macOS 14.4 ou ultérieur et l’autorisation d’enregistrement audio du système. Les réglages de volume sont mémorisés par application ; les sources audio périmées disparaissent à l’arrêt de la lecture.',
+        caption: "Réglez séparément le volume et la sourdine des apps qui diffusent du son. Nécessite macOS 14.4 ou ultérieur et l’autorisation d’enregistrement audio du système. Les réglages de volume sont mémorisés par application ; les sources audio périmées disparaissent à l’arrêt de la lecture. Déployez Safari ou Google Chrome dans le mixeur pour régler séparément le volume des onglets compatibles.",
         points: ['Volume par app', 'Sourdine séparée', 'macOS 14.4+'],
       },
       toolbox: {
@@ -477,7 +477,8 @@ export const fr: SiteContent = {
         "steps": [
           "Lancez un audio d’exemple et choisissez une sortie disponible.",
           "Choisissez source automatique ou lecteur préféré dans Réglages, puis vérifiez les contrôles de lecture.",
-          "Sous macOS 14.4+, ouvrez le mélangeur, autorisez l’audio système et réglez ou coupez une app en lecture."
+          "Sous macOS 14.4+, ouvrez le mélangeur, autorisez l’audio système et réglez ou coupez une app en lecture.",
+          "Activez « Autoriser le JavaScript provenant d’événements Apple » dans les réglages développeur du navigateur. Déployez Safari ou Google Chrome dans le mixeur, cliquez sur « Activer le volume par onglet » et autorisez l’automatisation macOS. Les curseurs règlent le son et la vidéo HTML de la page et des cadres de même origine. Recharger la page réinitialise son volume."
         ],
         "shortcuts": "Boutons de lecture et curseurs ; aucun raccourci fixe.",
         "permissions": "Le mélangeur nécessite macOS 14.4+ et Enregistrement audio système. Les appareils dépendent des connexions ; Bluetooth peut demander une autorisation.",

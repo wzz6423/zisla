@@ -2832,6 +2832,14 @@
 "仅影响 zisla 的窗口与面板，不会更改 macOS 外观。" = "Yalnızca zisla pencerelerini ve panellerini etkiler, macOS görünümünü değiştirmez.";
 "在设置中合并、拆分、加密与转换 PDF。" = "Ayarlar’da PDF’leri birleştirin, bölün, şifreleyin ve dönüştürün.";
 "应用音量混音器" = "Uygulama ses düzeyi mikseri";
+"%@ 的标签页音量" = "%@ sekme ses düzeyi";
+"启用标签页音量" = "Sekme ses düzeyini etkinleştir";
+"停止标签页音量控制" = "Sekme ses denetimini durdur";
+"浏览器标签页" = "Tarayıcı sekmesi";
+"暂无可调节音量的标签页" = "Sesi ayarlanabilen sekme yok";
+"无法读取浏览器标签页" = "Tarayıcı sekmeleri okunamadı";
+"在浏览器的开发设置中打开“允许来自 Apple 事件的 JavaScript”，并授权 zisla 自动化。" = "Tarayıcının geliştirici ayarlarında “Apple Olaylarından JavaScript’e İzin Ver” seçeneğini aç ve zisla’ya otomasyon izni ver.";
+"请在系统设置的“隐私与安全性 → 自动化”中允许 zisla 控制此浏览器。" = "Sistem Ayarları → Gizlilik ve Güvenlik → Otomasyon bölümünde zisla’nın bu tarayıcıyı denetlemesine izin ver.";
 "在灵动岛分别调整应用的媒体音量。" = "Dynamic Island’da her uygulamanın medya ses düzeyini ayrı ayrı ayarlayın.";
 "分别调整正在播放声音的应用" = "Ses çalan her uygulamanın ses düzeyini ayrı ayrı ayarlayın";
 "应用音量需要 macOS 14.4 或更高版本" = "Uygulama ses düzeyi için macOS 14.4 veya daha yenisi gerekir";

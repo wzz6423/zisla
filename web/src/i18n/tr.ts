@@ -85,7 +85,7 @@ export const tr = createCatalog({
       quickNotes: { name: 'Hızlı Notlar', caption: 'Sistem Notlar uygulamasını temel alır: notları canlı Markdown önizlemesiyle görüntüleyin, düzenleyin, oluşturun ve silin, Command+1 ila 9 ile ilk dokuz nota doğrudan geçin. Taslaklar otomatik olarak Notlar\'a geri yazılır. El yazısı eklerini önizleyin ve özgün ekleri koruyarak öncesindeki veya sonrasındaki metni düzenleyin. Notlar arasında gezinmek için Command ve ok tuşlarını kullanın. Yapıştırılan metin, gövde metninin yerel tipografisini izler.', points: ['Veriler Notlar\'da', 'Markdown düzenleyici', 'Taslaklar otomatik kaydedilir'] },
       volumeMixer: {
         name: 'Uygulama ses düzeyi mikseri',
-        caption: 'Ses çalan uygulamaların sesini ve sessize alınmasını ayrı ayarlayın. macOS 14.4 veya sonrası ve sistem sesi kaydı izni gerekir. Ses ayarları her uygulama için hatırlanır ve oynatma durduğunda eski ses kaynakları kaybolur.',
+        caption: "Ses çalan uygulamaların sesini ve sessize alınmasını ayrı ayarlayın. macOS 14.4 veya sonrası ve sistem sesi kaydı izni gerekir. Ses ayarları her uygulama için hatırlanır ve oynatma durduğunda eski ses kaynakları kaybolur. Desteklenen sekmelerin ses düzeyini ayrı ayrı ayarlamak için karıştırıcıda Safari veya Google Chrome’u genişlet.",
         points: ['Uygulama başına ses', 'Ayrı sessize alma', 'macOS 14.4+'],
       },
       toolbox: { name: 'Yardımcı araçlar', caption: 'Odak sayacı, ekranı uyanık tutma, ekran temizliği, F1-F12 dahil tuşları engelleyen klavye temizliği, teleprompter, ayna ve Çöp Sepeti tek sayfada. Pomodoro’yu duraklatın, sürdürün veya sıfırlayın; yatay ve dikey kompakt görünümlerde ilerlemeyi izleyin. Yardımcı araçlardan sistem temizleme ayarlarınızla gereksiz dosyaları temizlemeyi başlatın ve ilerlemeyi ve sonuçları adada izleyin. Zamanlayıcı adı yalnızca geçerli oturum için kullanılır ve oturum bittiğinde veya iptal edildiğinde varsayılan ada döner. Ada daraltıldığında güneş simgesi ekranın açık kaldığını, dizüstü bilgisayar simgesi ise Mac’in boşta kaldığında uyumasının engellendiğini gösterir.', points: ['Odak sayacı', 'Temizleme sırasında F1-F12 engellenir', 'Teleprompter ve ayna'] },
@@ -345,7 +345,8 @@ export const tr = createCatalog({
         "steps": [
           "Örnek ses oynatıp mevcut çıkışı seçin.",
           "Otomatik kaynak veya tercih edilen oynatıcı seçip kontrolleri deneyin.",
-          "macOS 14.4+ üzerinde mikseri açın, Sistem Sesi Kaydı izni verip uygulamayı ayarlayın veya susturun."
+          "macOS 14.4+ üzerinde mikseri açın, Sistem Sesi Kaydı izni verip uygulamayı ayarlayın veya susturun.",
+          "Tarayıcının geliştirici ayarlarında “Apple Olaylarından JavaScript’e İzin Ver” seçeneğini aç. Karıştırıcıda Safari veya Google Chrome’u genişlet, “Sekme ses düzeyini etkinleştir” düğmesine tıkla ve macOS otomasyon iznini ver. Sürgüler sayfadaki ve aynı kökenden gelen çerçevelerdeki HTML ses ve videoyu denetler. Sayfayı yeniden yüklemek sekme ses düzeyini sıfırlar."
         ],
         "shortcuts": "Düğmeler ve kaydırıcılar; sabit kısayol yok.",
         "permissions": "Mikser macOS 14.4+ ve Sistem Sesi Kaydı ister. Cihazlar bağlantıya bağlıdır; Bluetooth izin isteyebilir.",
