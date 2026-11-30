@@ -101,7 +101,7 @@ Khi nâng cấp, bố cục cũ chưa chỉnh, gồm bố cục Pin/Stash trư�
 ### Môi trường
 
 - macOS 14 trở lên để chạy ứng dụng
-- Dùng Xcode 27.0 (Swift 6.4 và SDK macOS 27.0) cùng Metal Toolchain trên máy Mac dùng chip Apple để biên dịch và kiểm thử trong cùng môi trường với CI.
+- Dùng Xcode 27.2 (Swift 6.4.2 và SDK macOS 27.2) cùng Metal Toolchain trên máy Mac dùng chip Apple để biên dịch và kiểm thử trong cùng môi trường với CI.
 - Tùy chọn `yt-dlp` và `ffmpeg`; Office sang PDF cần LibreOffice/OpenOffice
 
 Nếu `xcrun --find metal` không tìm thấy trình biên dịch, hãy chạy `xcodebuild -downloadComponent MetalToolchain`.

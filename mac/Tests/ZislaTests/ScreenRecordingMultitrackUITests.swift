@@ -92,7 +92,9 @@ struct ScreenRecordingMultitrackUITests {
         defer { ratioWindow.contentView = nil; ratioWindow.close() }
         await settle(naturalRatio)
         let naturalWidth = try #require(element("fixture.canvasAspectRatio", in: naturalRatio)).accessibilityFrame().width
-        #expect(transportFrames[3].width + 0.5 >= naturalWidth,
+        // The accessibility frames are rounded independently on each window's pixel grid.
+        let roundingTolerance = 1 / window.backingScaleFactor + 1 / ratioWindow.backingScaleFactor
+        #expect(transportFrames[3].width + roundingTolerance >= naturalWidth,
                 "The aspect ratio menu must show its complete selected translation")
         #expect(try #require((export as? NSObject)?.value(forKey: "isAccessibilityEnabled") as? Bool))
         #expect(model.project?.timeline == nil && !model.isDirty && !model.canUndo)

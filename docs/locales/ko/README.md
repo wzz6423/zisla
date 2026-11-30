@@ -89,7 +89,7 @@ tap은 안정판만, Preview는 Releases에서 받습니다. 일반 업그레이
 
 ### 소스 실행
 
-CI와 같은 환경에서 빌드하고 테스트하려면 Apple Silicon Mac에서 Xcode 27.0(Swift 6.4 및 macOS 27.0 SDK)과 Metal Toolchain을 사용하세요.
+CI와 같은 환경에서 빌드하고 테스트하려면 Apple Silicon Mac에서 Xcode 27.2(Swift 6.4.2 및 macOS 27.2 SDK)과 Metal Toolchain을 사용하세요.
 
 ```bash
 cd mac

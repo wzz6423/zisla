@@ -101,7 +101,7 @@ Yükseltmede değiştirilmemiş eski düzenler, önceki Sabitle/Sakla dahil, bir
 ### Ortam
 
 - Uygulamayı çalıştırmak için macOS 14 veya sonrası
-- CI ile aynı ortamda derlemek ve test etmek için Apple çipli bir Mac’te Xcode 27.0 (Swift 6.4 ve macOS 27.0 SDK) ile Metal Toolchain kullanın.
+- CI ile aynı ortamda derlemek ve test etmek için Apple çipli bir Mac’te Xcode 27.2 (Swift 6.4.2 ve macOS 27.2 SDK) ile Metal Toolchain kullanın.
 - İsteğe bağlı: `yt-dlp` ve `ffmpeg`; Office'ten PDF ayrıca LibreOffice/OpenOffice gerektirir
 
 `xcrun --find metal` derleyiciyi bulamazsa `xcodebuild -downloadComponent MetalToolchain` komutunu çalıştırın.

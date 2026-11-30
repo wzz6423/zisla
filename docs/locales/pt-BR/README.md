@@ -91,7 +91,7 @@ O tap só oferece estáveis; Preview fica em Releases e `brew upgrade` nunca mud
 
 ### Executar a partir do código-fonte
 
-Use Xcode 27.0 (Swift 6.4 e SDK do macOS 27.0) com Metal Toolchain em um Mac com chip da Apple para compilar e testar no mesmo ambiente da CI.
+Use Xcode 27.2 (Swift 6.4.2 e SDK do macOS 27.2) com Metal Toolchain em um Mac com chip da Apple para compilar e testar no mesmo ambiente da CI.
 
 ```bash
 cd mac

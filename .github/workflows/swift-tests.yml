@@ -51,21 +51,19 @@ jobs:
         shard: [0, 1, 2]
         include:
           - runner: xcode-27
-            developer_dir: /Applications/Xcode_27.app/Contents/Developer
+            developer_dir: /Applications/Xcode_27.2.app/Contents/Developer
             shard_count: "3"
-            suite_filter: '^(?!ZislaTests\.(AIProgress(ModuleView|TaskListRegression)Tests|ScreenshotRecognitionTests)$)'
           # The macOS 27.0.1 hosted image fails accurate Vision OCR and AppKit layout checks.
           - shard: compatibility
             runner: macos-26
             developer_dir: /Applications/Xcode_26.6.app/Contents/Developer
             shard_count: "1"
-            suite_filter: '^ZislaTests\.(AIProgress(ModuleView|TaskListRegression)Tests|ScreenshotRecognitionTests)$'
     env:
       DEVELOPER_DIR: ${{ matrix.developer_dir }}
       SWIFT_TEST_WORKERS: "3"
       SWIFT_TEST_SHARD_COUNT: ${{ matrix.shard_count }}
       SWIFT_TEST_SHARD_INDEX: ${{ matrix.shard == 'compatibility' && '0' || matrix.shard }}
-      SWIFT_TEST_SUITE_FILTER: ${{ matrix.suite_filter }}
+      SWIFT_TEST_COMPATIBILITY_SUITES: 'ZislaTests\.(AIProgressModuleViewTests|AIProgressTaskListRegressionTests|ImageToolsRecognitionTests|ScreenshotRecognitionTests|WeatherFallbackPresentationTests)'
     defaults:
       run:
         working-directory: mac
@@ -96,6 +94,8 @@ jobs:
         if: matrix.shard == 0
         run: zsh Tests/AudioDecoderTailTests.zsh
       - name: Run isolated Swift suites
+        env:
+          SWIFT_TEST_SUITE_FILTER: ${{ matrix.shard == 'compatibility' && format('^{0}$', env.SWIFT_TEST_COMPATIBILITY_SUITES) || format('^(?!{0}$)', env.SWIFT_TEST_COMPATIBILITY_SUITES) }}
         run: |
           zsh Scripts/swift-test-suites.sh ZislaKitTests,ZislaTests --skip-build
       - name: Remove test artifacts
@@ -132,7 +132,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 30
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     defaults:
       run:
         working-directory: mac

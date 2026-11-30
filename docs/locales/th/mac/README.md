@@ -101,7 +101,7 @@ Swift targets, bundle ID, โฟลเดอร์ข้อมูล และ `
 ### สภาพแวดล้อม
 
 - ใช้ macOS 14 ขึ้นไปเพื่อเรียกใช้แอป
-- ใช้ Xcode 27.0 (Swift 6.4 และ macOS 27.0 SDK) พร้อม Metal Toolchain บน Mac ที่ใช้ชิป Apple เพื่อให้สภาพแวดล้อมการบิลด์และทดสอบตรงกับ CI
+- ใช้ Xcode 27.2 (Swift 6.4.2 และ macOS 27.2 SDK) พร้อม Metal Toolchain บน Mac ที่ใช้ชิป Apple เพื่อให้สภาพแวดล้อมการบิลด์และทดสอบตรงกับ CI
 - เลือก `yt-dlp` `ffmpeg`; Office PDF ต้อง LibreOffice/OpenOffice
 
 หาก `xcrun --find metal` หาโปรแกรมคอมไพล์ไม่พบ ให้รัน `xcodebuild -downloadComponent MetalToolchain`

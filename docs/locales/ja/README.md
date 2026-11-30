@@ -91,7 +91,7 @@ tap は安定版のみです。Preview は Releases にあり、通常の `brew 
 
 ### ソースから実行
 
-CI と同じ環境でビルドとテストを行うには、Apple シリコン搭載 Mac で Xcode 27.0（Swift 6.4 と macOS 27.0 SDK）および Metal Toolchain を使用します。
+CI と同じ環境でビルドとテストを行うには、Apple シリコン搭載 Mac で Xcode 27.2（Swift 6.4.2 と macOS 27.2 SDK）および Metal Toolchain を使用します。
 
 ```bash
 cd mac

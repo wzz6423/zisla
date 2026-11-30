@@ -17,7 +17,7 @@
 
 ## 開發
 
-macOS 應用程式的程式碼位於 `mac/`，應用程式支援 macOS 14 及更新版本。 在配備 Apple 晶片的 Mac 上使用完整的 Xcode 27.0（Swift 6.4 和 macOS 27.0 SDK）與 Metal Toolchain，讓本機建置和測試環境與 CI 一致。 Swift CodeQL 使用 macOS 26、Xcode 26.6 和 Swift 6.3.3 追蹤建置。 螢幕截圖 OCR 和 AI 進度版面測試使用同一套 macOS 26 設定。
+macOS 應用程式的程式碼位於 `mac/`，應用程式支援 macOS 14 及更新版本。 在配備 Apple 晶片的 Mac 上使用完整的 Xcode 27.2（Swift 6.4.2 和 macOS 27.2 SDK）與 Metal Toolchain，讓本機建置和測試環境與 CI 一致。 Swift CodeQL 使用 macOS 26、Xcode 26.6 和 Swift 6.3.3 追蹤建置。 實際呼叫 Vision OCR 的測試和 AI 進度版面測試使用同一套 macOS 26 設定。
 
 ```bash
 cd mac

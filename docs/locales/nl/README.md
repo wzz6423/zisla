@@ -91,7 +91,7 @@ De tap levert alleen stabiele releases; previews staan op Releases. `brew upgrad
 
 ### Vanuit broncode uitvoeren
 
-Gebruik Xcode 27.0 (Swift 6.4 en de macOS 27.0 SDK) en Metal Toolchain op een Mac met Apple silicon om in dezelfde omgeving als CI te bouwen en testen.
+Gebruik Xcode 27.2 (Swift 6.4.2 en de macOS 27.2 SDK) en Metal Toolchain op een Mac met Apple silicon om in dezelfde omgeving als CI te bouwen en testen.
 
 ```bash
 cd mac

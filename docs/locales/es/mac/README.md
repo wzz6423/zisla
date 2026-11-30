@@ -101,7 +101,7 @@ Al actualizar, disposiciones antiguas intactas, incluida Fijar/Guardar en bandej
 ### Entorno
 
 - macOS 14 o posterior para ejecutar la aplicación
-- Usa Xcode 27.0 (Swift 6.4 y SDK de macOS 27.0) con Metal Toolchain en un Mac con chip de Apple para compilar y probar en el mismo entorno que CI.
+- Usa Xcode 27.2 (Swift 6.4.2 y SDK de macOS 27.2) con Metal Toolchain en un Mac con chip de Apple para compilar y probar en el mismo entorno que CI.
 - Opcional: `yt-dlp` y `ffmpeg`; Office a PDF también necesita LibreOffice u OpenOffice
 
 Si `xcrun --find metal` no encuentra el compilador, ejecuta `xcodebuild -downloadComponent MetalToolchain`.

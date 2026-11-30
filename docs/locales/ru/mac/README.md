@@ -101,7 +101,7 @@
 ### Среда
 
 - macOS 14 или новее для запуска приложения
-- Для сборки и тестирования в той же среде, что и CI, используйте Xcode 27.0 (Swift 6.4 и SDK macOS 27.0) и Metal Toolchain на Mac с чипом Apple.
+- Для сборки и тестирования в той же среде, что и CI, используйте Xcode 27.2 (Swift 6.4.2 и SDK macOS 27.2) и Metal Toolchain на Mac с чипом Apple.
 - Необязательно: `yt-dlp` и `ffmpeg`; Office в PDF требует также LibreOffice или OpenOffice
 
 Если `xcrun --find metal` не находит компилятор, выполните `xcodebuild -downloadComponent MetalToolchain`.

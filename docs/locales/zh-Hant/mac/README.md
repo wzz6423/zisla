@@ -102,7 +102,7 @@ Swift target、Bundle ID、本地資料目錄和 `zislactl` 均使用 zisla 標�
 ### 環境
 
 - 應用程式支援 macOS 14 及更新版本
-- 在配備 Apple 晶片的 Mac 上使用完整的 Xcode 27.0（Swift 6.4 和 macOS 27.0 SDK）與 Metal Toolchain，讓本機建置和測試環境與 CI 一致。
+- 在配備 Apple 晶片的 Mac 上使用完整的 Xcode 27.2（Swift 6.4.2 和 macOS 27.2 SDK）與 Metal Toolchain，讓本機建置和測試環境與 CI 一致。
 - 可選：`yt-dlp`、`ffmpeg`；Office 轉 PDF 另需 LibreOffice 或 OpenOffice
 
 如果 `xcrun --find metal` 找不到編譯器，請執行 `xcodebuild -downloadComponent MetalToolchain`。

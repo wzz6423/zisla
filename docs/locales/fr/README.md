@@ -91,7 +91,7 @@ Le tap ne distribue que les versions stables ; les versions Preview restent sur 
 
 ### Exécuter depuis les sources
 
-Sur un Mac à puce Apple, utilisez Xcode 27.0 (Swift 6.4 et SDK macOS 27.0) avec Metal Toolchain pour compiler et tester dans le même environnement que la CI.
+Sur un Mac à puce Apple, utilisez Xcode 27.2 (Swift 6.4.2 et SDK macOS 27.2) avec Metal Toolchain pour compiler et tester dans le même environnement que la CI.
 
 ```bash
 cd mac

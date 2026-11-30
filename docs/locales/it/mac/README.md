@@ -101,7 +101,7 @@ Gli schemi precedenti non modificati, compreso il vecchio Fissa/Conserva, passan
 ### Ambiente
 
 - macOS 14 o versioni successive per eseguire l’app
-- Su un Mac con chip Apple, usa Xcode 27.0 (Swift 6.4 e SDK macOS 27.0) con Metal Toolchain per compilare e testare nello stesso ambiente della CI.
+- Su un Mac con chip Apple, usa Xcode 27.2 (Swift 6.4.2 e SDK macOS 27.2) con Metal Toolchain per compilare e testare nello stesso ambiente della CI.
 - Facoltativi: `yt-dlp`, `ffmpeg`; Office-PDF richiede LibreOffice/OpenOffice
 
 Se `xcrun --find metal` non trova il compilatore, esegui `xcodebuild -downloadComponent MetalToolchain`.

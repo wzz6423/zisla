@@ -101,7 +101,7 @@ On upgrade, untouched legacy layouts, including the previous Pin/Stash layout, m
 ### Environment
 
 - macOS 14+ for running the app
-- Use Xcode 27.0 (Swift 6.4 and the macOS 27.0 SDK) and the Metal Toolchain on an Apple silicon Mac to match CI builds and tests.
+- Use Xcode 27.2 (Swift 6.4.2 and the macOS 27.2 SDK) and the Metal Toolchain on an Apple silicon Mac to match CI builds and tests.
 - Optional: `yt-dlp` and `ffmpeg`; Office-to-PDF conversion also requires LibreOffice or OpenOffice
 
 If `xcrun --find metal` cannot find the compiler, run `xcodebuild -downloadComponent MetalToolchain`.

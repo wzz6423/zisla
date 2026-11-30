@@ -91,7 +91,7 @@ Il tap distribuisce solo rilasci stabili; le anteprime restano su Releases, quin
 
 ### Eseguire dai sorgenti
 
-Su un Mac con chip Apple, usa Xcode 27.0 (Swift 6.4 e SDK macOS 27.0) con Metal Toolchain per compilare e testare nello stesso ambiente della CI.
+Su un Mac con chip Apple, usa Xcode 27.2 (Swift 6.4.2 e SDK macOS 27.2) con Metal Toolchain per compilare e testare nello stesso ambiente della CI.
 
 ```bash
 cd mac

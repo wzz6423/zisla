@@ -101,7 +101,7 @@ Lors d'une mise à niveau, les anciennes dispositions non modifiées, dont celle
 ### Environnement
 
 - macOS 14 ou une version ultérieure pour exécuter l’application
-- Sur un Mac à puce Apple, utilisez Xcode 27.0 (Swift 6.4 et SDK macOS 27.0) avec Metal Toolchain pour compiler et tester dans le même environnement que la CI.
+- Sur un Mac à puce Apple, utilisez Xcode 27.2 (Swift 6.4.2 et SDK macOS 27.2) avec Metal Toolchain pour compiler et tester dans le même environnement que la CI.
 - Facultatif : `yt-dlp` et `ffmpeg` ; la conversion Office vers PDF nécessite aussi LibreOffice ou OpenOffice
 
 Si `xcrun --find metal` ne trouve pas le compilateur, exécutez `xcodebuild -downloadComponent MetalToolchain`.

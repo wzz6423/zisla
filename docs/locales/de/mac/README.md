@@ -101,7 +101,7 @@ Beim Update wechseln unveränderte ältere Belegungen, einschließlich der bishe
 ### Umgebung
 
 - macOS 14 oder neuer zum Ausführen der App
-- Verwende auf einem Mac mit Apple-Chip Xcode 27.0 (Swift 6.4 und macOS 27.0 SDK) mit der Metal Toolchain, um mit derselben Toolchain wie die CI zu bauen und zu testen.
+- Verwende auf einem Mac mit Apple-Chip Xcode 27.2 (Swift 6.4.2 und macOS 27.2 SDK) mit der Metal Toolchain, um mit derselben Toolchain wie die CI zu bauen und zu testen.
 - Optional: `yt-dlp` und `ffmpeg`; Office-zu-PDF benötigt zusätzlich LibreOffice oder OpenOffice
 
 Wenn `xcrun --find metal` den Compiler nicht findet, führe `xcodebuild -downloadComponent MetalToolchain` aus.

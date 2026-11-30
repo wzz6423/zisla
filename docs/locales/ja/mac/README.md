@@ -101,7 +101,7 @@ macOS 14 以降に対応します。macOS 26 では Liquid Glass、macOS 14/15 �
 ### 環境
 
 - アプリの実行には macOS 14 以降
-- CI と同じ環境でビルドとテストを行うには、Apple シリコン搭載 Mac で Xcode 27.0（Swift 6.4 と macOS 27.0 SDK）および Metal Toolchain を使用します。
+- CI と同じ環境でビルドとテストを行うには、Apple シリコン搭載 Mac で Xcode 27.2（Swift 6.4.2 と macOS 27.2 SDK）および Metal Toolchain を使用します。
 - 任意の `yt-dlp` と `ffmpeg`。Office-PDF には LibreOffice または OpenOffice も必要です
 
 `xcrun --find metal` でコンパイラが見つからない場合は、`xcodebuild -downloadComponent MetalToolchain` を実行します。

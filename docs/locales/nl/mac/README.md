@@ -101,7 +101,7 @@ Onaangepaste oude indelingen, ook Vastzetten/Bewaren, gaan eenmaal naar nieuwe s
 ### Omgeving
 
 - macOS 14 of nieuwer om de app uit te voeren
-- Gebruik Xcode 27.0 (Swift 6.4 en de macOS 27.0 SDK) en Metal Toolchain op een Mac met Apple silicon om in dezelfde omgeving als CI te bouwen en testen.
+- Gebruik Xcode 27.2 (Swift 6.4.2 en de macOS 27.2 SDK) en Metal Toolchain op een Mac met Apple silicon om in dezelfde omgeving als CI te bouwen en testen.
 - Optioneel `yt-dlp`/`ffmpeg`; Office-PDF vereist LibreOffice/OpenOffice
 
 Als `xcrun --find metal` de compiler niet vindt, voer dan `xcodebuild -downloadComponent MetalToolchain` uit.

@@ -91,7 +91,7 @@ El tap solo ofrece versiones estables; las Preview permanecen en Releases, por l
 
 ### Ejecutar desde el código fuente
 
-Usa Xcode 27.0 (Swift 6.4 y SDK de macOS 27.0) con Metal Toolchain en un Mac con chip de Apple para compilar y probar en el mismo entorno que CI.
+Usa Xcode 27.2 (Swift 6.4.2 y SDK de macOS 27.2) con Metal Toolchain en un Mac con chip de Apple para compilar y probar en el mismo entorno que CI.
 
 ```bash
 cd mac
