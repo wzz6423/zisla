@@ -91,7 +91,7 @@ The tap serves stable releases only; preview builds stay on Releases so `brew up
 
 ### Run from source
 
-Swift 6 / Xcode 16+ is required; Command Line Tools alone can also build the project.
+Use Xcode 27.0 (Swift 6.4 and the macOS 27.0 SDK) and the Metal Toolchain on an Apple silicon Mac to match CI builds and tests.
 
 ```bash
 cd mac

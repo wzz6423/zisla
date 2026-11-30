@@ -17,7 +17,7 @@ Issue를 열기 전에 기존 Issues와 Discussions를 검색해 중복 보고�
 
 ## 개발
 
-현재 구현은 mac/, macOS 14+, Swift 6/Xcode 16+입니다.
+macOS 앱의 코드는 `mac/`에 있습니다. 앱은 macOS 14 이상에서 실행됩니다. CI와 같은 환경에서 빌드하고 테스트하려면 Apple Silicon Mac에서 Xcode 27.0(Swift 6.4 및 macOS 27.0 SDK)과 Metal Toolchain을 사용하세요. Swift CodeQL은 macOS 26에서 Xcode 26.6과 Swift 6.3.3으로 빌드를 추적합니다.
 
 ```bash
 cd mac

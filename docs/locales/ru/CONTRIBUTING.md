@@ -17,7 +17,7 @@
 
 ## Разработка
 
-Реализация macOS находится в `mac/` и требует macOS 14+ со Swift 6 / Xcode 16+.
+Код приложения для macOS находится в `mac/`. Приложение работает на macOS 14 и новее. Для сборки и тестирования в той же среде, что и CI, используйте Xcode 27.0 (Swift 6.4 и SDK macOS 27.0) и Metal Toolchain на Mac с чипом Apple. Swift CodeQL трассирует сборки на macOS 26 с Xcode 26.6 и Swift 6.3.3.
 
 ```bash
 cd mac

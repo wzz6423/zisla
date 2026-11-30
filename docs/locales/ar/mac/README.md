@@ -100,9 +100,11 @@
 
 ### البيئة
 
-- macOS 14+
-- Swift 6 / Xcode 16+ (Command Line Tools وحدها تكفي)
+- يعمل التطبيق على macOS 14 أو أحدث
+- لمطابقة بيئة البناء والاختبار في CI، استخدم Xcode 27.0 ‏(Swift 6.4 وSDK ‏macOS 27.0) وMetal Toolchain على جهاز Mac مزود بشريحة Apple.
 - اختياري: `yt-dlp` و`ffmpeg`؛ Office إلى PDF يحتاج LibreOffice أو OpenOffice
+
+إذا لم يعثر `xcrun --find metal` على المترجم، فنفّذ `xcodebuild -downloadComponent MetalToolchain`.
 
 باستخدام Homebrew:
 
@@ -241,19 +243,8 @@ Apple Notes مصدر Markdown الوحيد. يمكن إنشاء الموجود �
 
 ## الاختبارات
 
-مع Xcode الكامل:
-
 ```bash
 swift test
-```
-
-مع Command Line Tools وحدها:
-
-```bash
-swift test \
-  -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 ```
 
 ## الوثائق

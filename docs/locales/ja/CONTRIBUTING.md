@@ -17,7 +17,7 @@ zisla への貢献を歓迎します。
 
 ## 開発
 
-実装はルートの `mac/`、macOS 14+、Swift 6 / Xcode 16+ です。
+macOS アプリのコードは `mac/` にあります。アプリは macOS 14 以降で動作します。 CI と同じ環境でビルドとテストを行うには、Apple シリコン搭載 Mac で Xcode 27.0（Swift 6.4 と macOS 27.0 SDK）および Metal Toolchain を使用します。 Swift CodeQL は macOS 26、Xcode 26.6、Swift 6.3.3 でビルドをトレースします。
 
 ```bash
 cd mac

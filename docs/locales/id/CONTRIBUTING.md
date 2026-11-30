@@ -17,7 +17,7 @@ Terima kasih telah membuka issue. Cari Issues dan Discussions yang ada dahulu ag
 
 ## Pengembangan
 
-Implementasi macOS saat ini berada di `mac/` dan memerlukan macOS 14+ dengan Swift 6 / Xcode 16+.
+Kode aplikasi macOS ada di `mac/`. Aplikasi berjalan di macOS 14 atau yang lebih baru. Gunakan Xcode 27.0 (Swift 6.4 dan SDK macOS 27.0) beserta Metal Toolchain di Mac dengan chip Apple agar lingkungan build dan pengujian sama dengan CI. Swift CodeQL menggunakan macOS 26 dengan Xcode 26.6 dan Swift 6.3.3 untuk melacak proses build.
 
 ```bash
 cd mac

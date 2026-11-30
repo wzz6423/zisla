@@ -17,7 +17,7 @@
 
 ## التطوير
 
-تنفيذ macOS في `mac/` ويتطلب macOS 14+ وSwift 6 / Xcode 16+.
+توجد شيفرة تطبيق macOS في `mac/`، ويعمل التطبيق على macOS 14 أو أحدث. لمطابقة بيئة البناء والاختبار في CI، استخدم Xcode 27.0 ‏(Swift 6.4 وSDK ‏macOS 27.0) وMetal Toolchain على جهاز Mac مزود بشريحة Apple. يستخدم Swift CodeQL نظام macOS 26 مع Xcode 26.6 وSwift 6.3.3 لتتبّع عمليات البناء.
 
 ```bash
 cd mac

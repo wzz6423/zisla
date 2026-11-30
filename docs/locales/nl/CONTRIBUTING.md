@@ -17,7 +17,7 @@ Zoek vóór openen bestaande Issues en Discussions om dubbele meldingen te voork
 
 ## Ontwikkeling
 
-macOS-code staat in `mac/`, vereist macOS 14+ en Swift 6 / Xcode 16+.
+De code van de macOS-app staat in `mac/`. De app draait op macOS 14 of nieuwer. Gebruik Xcode 27.0 (Swift 6.4 en de macOS 27.0 SDK) en Metal Toolchain op een Mac met Apple silicon om in dezelfde omgeving als CI te bouwen en testen. Swift CodeQL traceert builds op macOS 26 met Xcode 26.6 en Swift 6.3.3.
 
 ```bash
 cd mac

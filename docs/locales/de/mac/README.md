@@ -100,9 +100,11 @@ Beim Update wechseln unveränderte ältere Belegungen, einschließlich der bishe
 
 ### Umgebung
 
-- macOS 14+
-- Swift 6 / Xcode 16+ (Command Line Tools allein reichen auch zum Bauen)
+- macOS 14 oder neuer zum Ausführen der App
+- Verwende auf einem Mac mit Apple-Chip Xcode 27.0 (Swift 6.4 und macOS 27.0 SDK) mit der Metal Toolchain, um mit derselben Toolchain wie die CI zu bauen und zu testen.
 - Optional: `yt-dlp` und `ffmpeg`; Office-zu-PDF benötigt zusätzlich LibreOffice oder OpenOffice
+
+Wenn `xcrun --find metal` den Compiler nicht findet, führe `xcodebuild -downloadComponent MetalToolchain` aus.
 
 Mit Homebrew:
 
@@ -241,19 +243,8 @@ Das Notizenmodul hält keine zweite lokale Kopie; Apple Notizen ist das Speicher
 
 ## Tests
 
-Mit vollständiger Xcode-Installation:
-
 ```bash
 swift test
-```
-
-Nur mit Command Line Tools:
-
-```bash
-swift test \
-  -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 ```
 
 ## Dokumentation

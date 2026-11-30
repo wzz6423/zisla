@@ -100,9 +100,11 @@ macOS 14 이상을 지원합니다. macOS 26에서는 Liquid Glass를, macOS 14/
 
 ### 환경
 
-- macOS 14+
-- Swift 6 / Xcode 16+. Command Line Tools만으로도 빌드할 수 있습니다
+- 앱 실행에는 macOS 14 이상
+- CI와 같은 환경에서 빌드하고 테스트하려면 Apple Silicon Mac에서 Xcode 27.0(Swift 6.4 및 macOS 27.0 SDK)과 Metal Toolchain을 사용하세요.
 - 선택 사항: `yt-dlp`, `ffmpeg`. Office-PDF 변환에는 LibreOffice 또는 OpenOffice도 필요합니다
+
+`xcrun --find metal`이 컴파일러를 찾지 못하면 `xcodebuild -downloadComponent MetalToolchain`을 실행하세요.
 
 Homebrew를 사용하는 경우:
 
@@ -239,19 +241,8 @@ URL은 셸을 거치지 않고 `Process`의 별도 argv로 전달합니다. 런�
 
 ## 테스트
 
-전체 Xcode가 설치된 경우:
-
 ```bash
 swift test
-```
-
-Command Line Tools만 있는 경우:
-
-```bash
-swift test \
-  -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 ```
 
 ## 문서

@@ -101,9 +101,11 @@ Swift target、Bundle ID、本地数据目录和 `zislactl` 均使用 zisla 标�
 
 ### 环境
 
-- macOS 14+
-- Swift 6 / Xcode 16+（仅 Command Line Tools 也可构建）
+- 应用支持 macOS 14 及更高版本
+- 在配备 Apple 芯片的 Mac 上使用完整的 Xcode 27.0（Swift 6.4 和 macOS 27.0 SDK）与 Metal Toolchain，使本地构建和测试环境与 CI 一致。
 - 可选：`yt-dlp`、`ffmpeg`；Office 转 PDF 另需 LibreOffice 或 OpenOffice
+
+如果 `xcrun --find metal` 找不到编译器，请运行 `xcodebuild -downloadComponent MetalToolchain`。
 
 本机已安装 Homebrew 时：
 
@@ -242,19 +244,8 @@ URL 作为独立 argv 传给 `Process`，不经过 shell。运行时强制忽略
 
 ## 测试
 
-完整 Xcode 环境：
-
 ```bash
 swift test
-```
-
-仅安装 Command Line Tools 时：
-
-```bash
-swift test \
-  -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 ```
 
 ## 文档

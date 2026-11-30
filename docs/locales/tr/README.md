@@ -91,7 +91,7 @@ Tap yalnızca kararlı sürümleri sunar; Preview yapıları Releases'ta kalır 
 
 ### Kaynak koddan çalıştırın
 
-Swift 6 / Xcode 16+ gerekir; yalnızca Command Line Tools ile de proje derlenebilir.
+CI ile aynı ortamda derlemek ve test etmek için Apple çipli bir Mac’te Xcode 27.0 (Swift 6.4 ve macOS 27.0 SDK) ile Metal Toolchain kullanın.
 
 ```bash
 cd mac

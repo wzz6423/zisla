@@ -91,7 +91,7 @@ tap มีรุ่นเสถียรเท่านั้น รุ่น Pr
 
 ### รันจากซอร์ส
 
-ต้องใช้ Swift 6 / Xcode 16+; Command Line Tools อย่างเดียวก็สร้างได้
+ใช้ Xcode 27.0 (Swift 6.4 และ macOS 27.0 SDK) พร้อม Metal Toolchain บน Mac ที่ใช้ชิป Apple เพื่อให้สภาพแวดล้อมการบิลด์และทดสอบตรงกับ CI
 
 ```bash
 cd mac

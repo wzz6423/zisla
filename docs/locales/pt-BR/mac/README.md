@@ -100,9 +100,11 @@ Na atualização, os layouts antigos não modificados, incluindo o antigo layout
 
 ### Ambiente
 
-- macOS 14+
-- Swift 6 / Xcode 16+ (só Command Line Tools também compila)
+- macOS 14 ou posterior para executar o app
+- Use Xcode 27.0 (Swift 6.4 e SDK do macOS 27.0) com Metal Toolchain em um Mac com chip da Apple para compilar e testar no mesmo ambiente da CI.
 - Opcional: `yt-dlp` e `ffmpeg`; Office para PDF também exige LibreOffice ou OpenOffice
+
+Se `xcrun --find metal` não encontrar o compilador, execute `xcodebuild -downloadComponent MetalToolchain`.
 
 Com Homebrew:
 
@@ -241,19 +243,8 @@ O módulo Notas não mantém uma segunda cópia local; Notas da Apple é o armaz
 
 ## Testes
 
-Com Xcode completo:
-
 ```bash
 swift test
-```
-
-Somente Command Line Tools:
-
-```bash
-swift test \
-  -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 ```
 
 ## Documentação

@@ -100,9 +100,11 @@ Swift targets, bundle ID, โฟลเดอร์ข้อมูล และ `
 
 ### สภาพแวดล้อม
 
-- macOS 14+
-- Swift 6 / Xcode 16+ (Command Line Tools เพียงอย่างเดียวสร้างได้)
+- ใช้ macOS 14 ขึ้นไปเพื่อเรียกใช้แอป
+- ใช้ Xcode 27.0 (Swift 6.4 และ macOS 27.0 SDK) พร้อม Metal Toolchain บน Mac ที่ใช้ชิป Apple เพื่อให้สภาพแวดล้อมการบิลด์และทดสอบตรงกับ CI
 - เลือก `yt-dlp` `ffmpeg`; Office PDF ต้อง LibreOffice/OpenOffice
+
+หาก `xcrun --find metal` หาโปรแกรมคอมไพล์ไม่พบ ให้รัน `xcodebuild -downloadComponent MetalToolchain`
 
 Homebrew:
 
@@ -241,19 +243,8 @@ Apple Notes แหล่ง Markdown เดียว สร้าง ดู แ�
 
 ## ทดสอบ
 
-Xcode ครบ:
-
 ```bash
 swift test
-```
-
-Command Line Tools เท่านั้น:
-
-```bash
-swift test \
-  -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 ```
 
 ## เอกสาร

@@ -91,7 +91,7 @@ Tap chỉ có bản ổn định; bản xem trước ở Releases nên `brew upg
 
 ### Chạy từ mã nguồn
 
-Cần Swift 6 / Xcode 16+; chỉ Command Line Tools cũng xây dựng được.
+Dùng Xcode 27.0 (Swift 6.4 và SDK macOS 27.0) cùng Metal Toolchain trên máy Mac dùng chip Apple để biên dịch và kiểm thử trong cùng môi trường với CI.
 
 ```bash
 cd mac

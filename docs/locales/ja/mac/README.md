@@ -100,9 +100,11 @@ macOS 14 以降に対応します。macOS 26 では Liquid Glass、macOS 14/15 �
 
 ### 環境
 
-- macOS 14+
-- Swift 6 / Xcode 16+。Command Line Tools だけでもビルドできます
+- アプリの実行には macOS 14 以降
+- CI と同じ環境でビルドとテストを行うには、Apple シリコン搭載 Mac で Xcode 27.0（Swift 6.4 と macOS 27.0 SDK）および Metal Toolchain を使用します。
 - 任意の `yt-dlp` と `ffmpeg`。Office-PDF には LibreOffice または OpenOffice も必要です
+
+`xcrun --find metal` でコンパイラが見つからない場合は、`xcodebuild -downloadComponent MetalToolchain` を実行します。
 
 Homebrew を使用する場合：
 
@@ -239,19 +241,8 @@ URL は shell を通さず `Process` の独立 argv として渡します。実�
 
 ## テスト
 
-完全な Xcode がある場合：
-
 ```bash
 swift test
-```
-
-Command Line Tools だけの場合：
-
-```bash
-swift test \
-  -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 ```
 
 ## 文書

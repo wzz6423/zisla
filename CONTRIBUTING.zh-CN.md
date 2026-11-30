@@ -17,7 +17,7 @@
 
 ## 开发
 
-当前 macOS 实现在 `mac/` 目录中，依赖 macOS 14+ 与 Swift 6 / Xcode 16+。
+macOS 应用的代码位于 `mac/`，应用支持 macOS 14 及更高版本。 在配备 Apple 芯片的 Mac 上使用完整的 Xcode 27.0（Swift 6.4 和 macOS 27.0 SDK）与 Metal Toolchain，使本地构建和测试环境与 CI 一致。 Swift CodeQL 使用 macOS 26、Xcode 26.6 和 Swift 6.3.3 追踪构建。
 
 ```bash
 cd mac

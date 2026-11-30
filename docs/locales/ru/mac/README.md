@@ -100,9 +100,11 @@
 
 ### Среда
 
-- macOS 14+
-- Swift 6 / Xcode 16+ (сборка возможна с одними Command Line Tools)
+- macOS 14 или новее для запуска приложения
+- Для сборки и тестирования в той же среде, что и CI, используйте Xcode 27.0 (Swift 6.4 и SDK macOS 27.0) и Metal Toolchain на Mac с чипом Apple.
 - Необязательно: `yt-dlp` и `ffmpeg`; Office в PDF требует также LibreOffice или OpenOffice
+
+Если `xcrun --find metal` не находит компилятор, выполните `xcodebuild -downloadComponent MetalToolchain`.
 
 С Homebrew:
 
@@ -241,19 +243,8 @@ Markdown-заметки острова используют Apple Notes как �
 
 ## Тесты
 
-С полным Xcode:
-
 ```bash
 swift test
-```
-
-Только с Command Line Tools:
-
-```bash
-swift test \
-  -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 ```
 
 ## Документация
