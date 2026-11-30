@@ -17,7 +17,7 @@ Terima kasih telah membuka issue. Cari Issues dan Discussions yang ada dahulu ag
 
 ## Pengembangan
 
-Kode aplikasi macOS ada di `mac/`. Aplikasi berjalan di macOS 14 atau yang lebih baru. Gunakan Xcode 27.0 (Swift 6.4 dan SDK macOS 27.0) beserta Metal Toolchain di Mac dengan chip Apple agar lingkungan build dan pengujian sama dengan CI. Swift CodeQL menggunakan macOS 26 dengan Xcode 26.6 dan Swift 6.3.3 untuk melacak proses build.
+Kode aplikasi macOS ada di `mac/`. Aplikasi berjalan di macOS 14 atau yang lebih baru. Gunakan Xcode 27.0 (Swift 6.4 dan SDK macOS 27.0) beserta Metal Toolchain di Mac dengan chip Apple agar lingkungan build dan pengujian sama dengan CI. Swift CodeQL menggunakan macOS 26 dengan Xcode 26.6 dan Swift 6.3.3 untuk melacak proses build. Pengujian OCR tangkapan layar dan tata letak progres AI menggunakan konfigurasi macOS 26 yang sama.
 
 ```bash
 cd mac

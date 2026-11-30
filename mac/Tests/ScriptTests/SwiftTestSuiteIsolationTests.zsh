@@ -241,6 +241,7 @@ environment = dict(os.environ, PATH=str(tools) + ":" + os.environ["PATH"],
 environment.pop("SWIFT_TEST_SHARD_COUNT", None)
 environment.pop("SWIFT_TEST_SHARD_INDEX", None)
 environment.pop("SWIFT_TEST_SUITE_TIMEOUT", None)
+environment.pop("SWIFT_TEST_SUITE_FILTER", None)
 command = ["zsh", str(root / "Scripts/swift-test-suites.sh"), "FixtureTests"]
 checks = 0
 
@@ -257,7 +258,7 @@ def check_cleanup(records):
         raise AssertionError(f"Test worker still running: {record['pid']}")
 
 def run_case(mode, status, selected, workers=None, arguments=(), target="FixtureTests",
-             shard_count=None, shard_index=None, suite_timeout=None):
+             shard_count=None, shard_index=None, suite_timeout=None, suite_filter=None):
     global checks
     capture = test_root / (mode + "-" + str(checks) + ".jsonl")
     case_environment = dict(environment, SWIFT_TEST_MODE=mode, SWIFT_TEST_CAPTURE=str(capture))
@@ -271,6 +272,8 @@ def run_case(mode, status, selected, workers=None, arguments=(), target="Fixture
         case_environment["SWIFT_TEST_SHARD_INDEX"] = shard_index
     if suite_timeout is not None:
         case_environment["SWIFT_TEST_SUITE_TIMEOUT"] = suite_timeout
+    if suite_filter is not None:
+        case_environment["SWIFT_TEST_SUITE_FILTER"] = suite_filter
     result = subprocess.run(command[:-1] + [target] + list(arguments),
         env=case_environment,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=15)
@@ -285,6 +288,10 @@ def run_case(mode, status, selected, workers=None, arguments=(), target="Fixture
     return records
 
 run_case("success", 0, expected)
+run_case("success", 0, expected[:3], suite_filter=r"^FixtureTests\.First$")
+run_case("success", 0, expected[3:], suite_filter=r"^(?!FixtureTests\.First$)")
+run_case("success", 1, [], suite_filter=r"^MissingSuite$")
+run_case("invalid-suite-filter", 1, [], suite_filter="[")
 run_case("host-build-failure", 8, [])
 run_case("success", 0, expected + ["OtherTests.First/test()"], target="FixtureTests,OtherTests")
 run_case("success", 1, [], target="FixtureTests,MissingTests")

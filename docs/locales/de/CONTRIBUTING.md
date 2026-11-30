@@ -17,7 +17,7 @@ Vielen Dank für das Öffnen eines Issues. Durchsuchen Sie zuerst bestehende Iss
 
 ## Entwicklung
 
-Der Quellcode der macOS-App liegt in `mac/`. Die App läuft ab macOS 14. Verwende auf einem Mac mit Apple-Chip Xcode 27.0 (Swift 6.4 und macOS 27.0 SDK) mit der Metal Toolchain, um mit derselben Toolchain wie die CI zu bauen und zu testen. Swift CodeQL zeichnet Builds unter macOS 26 mit Xcode 26.6 und Swift 6.3.3 auf.
+Der Quellcode der macOS-App liegt in `mac/`. Die App läuft ab macOS 14. Verwende auf einem Mac mit Apple-Chip Xcode 27.0 (Swift 6.4 und macOS 27.0 SDK) mit der Metal Toolchain, um mit derselben Toolchain wie die CI zu bauen und zu testen. Swift CodeQL zeichnet Builds unter macOS 26 mit Xcode 26.6 und Swift 6.3.3 auf. Die Tests für Screenshot-OCR und das Layout der KI-Fortschrittsansicht verwenden dieselbe macOS-26-Konfiguration.
 
 ```bash
 cd mac

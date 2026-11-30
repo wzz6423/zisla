@@ -17,7 +17,7 @@ Thank you for opening an issue. Search existing Issues and Discussions first so 
 
 ## Development
 
-The macOS app lives in `mac/` and runs on macOS 14 or later. Use Xcode 27.0 (Swift 6.4 and the macOS 27.0 SDK) and the Metal Toolchain on an Apple silicon Mac to match CI builds and tests. Swift CodeQL traces builds on macOS 26 with Xcode 26.6 and Swift 6.3.3.
+The macOS app lives in `mac/` and runs on macOS 14 or later. Use Xcode 27.0 (Swift 6.4 and the macOS 27.0 SDK) and the Metal Toolchain on an Apple silicon Mac to match CI builds and tests. Swift CodeQL traces builds on macOS 26 with Xcode 26.6 and Swift 6.3.3. Screenshot OCR and AI progress layout tests use the same macOS 26 configuration.
 
 ```bash
 cd mac

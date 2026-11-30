@@ -34,6 +34,10 @@ try:
         raise ValueError()
 except ValueError:
     sys.exit("SWIFT_TEST_SHARD_COUNT must be positive and SWIFT_TEST_SHARD_INDEX must be between zero and count - 1")
+try:
+    suite_filter = re.compile(os.environ.get("SWIFT_TEST_SUITE_FILTER", ""))
+except re.error as error:
+    sys.exit(f"Invalid SWIFT_TEST_SUITE_FILTER: {error}")
 
 def interrupted(signum, _frame):
     sys.exit(128 + signum)
@@ -139,6 +143,8 @@ with tempfile.TemporaryDirectory(prefix="zisla-swift-test-suites.") as temporary
     }
     tasks = {}
     for suite, command in suites.items():
+        if not suite_filter.search(suite):
+            continue
         if suite in ("ZislaTests.LongCaptureRealWorldTests", "ZislaKitTests.ClipboardAssistantSmartActionsTests"):
             # Independent scenarios use separate hosts to spread long suites across workers and shards.
             for test in discovered:

@@ -17,7 +17,7 @@
 
 ## 开发
 
-macOS 应用的代码位于 `mac/`，应用支持 macOS 14 及更高版本。 在配备 Apple 芯片的 Mac 上使用完整的 Xcode 27.0（Swift 6.4 和 macOS 27.0 SDK）与 Metal Toolchain，使本地构建和测试环境与 CI 一致。 Swift CodeQL 使用 macOS 26、Xcode 26.6 和 Swift 6.3.3 追踪构建。
+macOS 应用的代码位于 `mac/`，应用支持 macOS 14 及更高版本。 在配备 Apple 芯片的 Mac 上使用完整的 Xcode 27.0（Swift 6.4 和 macOS 27.0 SDK）与 Metal Toolchain，使本地构建和测试环境与 CI 一致。 Swift CodeQL 使用 macOS 26、Xcode 26.6 和 Swift 6.3.3 追踪构建。 截图 OCR 和 AI 进度布局测试使用同一套 macOS 26 配置。
 
 ```bash
 cd mac

@@ -17,7 +17,7 @@ Issue açtığınız için teşekkür ederiz. Aynı raporu tekrar göndermemek i
 
 ## Geliştirme
 
-macOS uygulamasının kodu `mac/` dizinindedir. Uygulama macOS 14 ve sonraki sürümlerde çalışır. CI ile aynı ortamda derlemek ve test etmek için Apple çipli bir Mac’te Xcode 27.0 (Swift 6.4 ve macOS 27.0 SDK) ile Metal Toolchain kullanın. Swift CodeQL, derlemeleri izlemek için macOS 26 üzerinde Xcode 26.6 ve Swift 6.3.3 kullanır.
+macOS uygulamasının kodu `mac/` dizinindedir. Uygulama macOS 14 ve sonraki sürümlerde çalışır. CI ile aynı ortamda derlemek ve test etmek için Apple çipli bir Mac’te Xcode 27.0 (Swift 6.4 ve macOS 27.0 SDK) ile Metal Toolchain kullanın. Swift CodeQL, derlemeleri izlemek için macOS 26 üzerinde Xcode 26.6 ve Swift 6.3.3 kullanır. Ekran görüntüsü OCR testleri ve yapay zekâ ilerleme paneli yerleşim testleri de aynı macOS 26 yapılandırmasını kullanır.
 
 ```bash
 cd mac

@@ -17,7 +17,7 @@ Obrigado por abrir uma issue. Pesquise primeiro as Issues e Discussions existent
 
 ## Desenvolvimento
 
-O código do app para macOS está em `mac/`. O app funciona no macOS 14 ou posterior. Use Xcode 27.0 (Swift 6.4 e SDK do macOS 27.0) com Metal Toolchain em um Mac com chip da Apple para compilar e testar no mesmo ambiente da CI. Swift CodeQL rastreia compilações no macOS 26 com Xcode 26.6 e Swift 6.3.3.
+O código do app para macOS está em `mac/`. O app funciona no macOS 14 ou posterior. Use Xcode 27.0 (Swift 6.4 e SDK do macOS 27.0) com Metal Toolchain em um Mac com chip da Apple para compilar e testar no mesmo ambiente da CI. Swift CodeQL rastreia compilações no macOS 26 com Xcode 26.6 e Swift 6.3.3. Os testes de OCR de capturas de tela e de layout do painel de progresso de IA usam a mesma configuração do macOS 26.
 
 ```bash
 cd mac
