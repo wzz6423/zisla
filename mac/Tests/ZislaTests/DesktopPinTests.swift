@@ -256,7 +256,7 @@ struct DesktopPinTests {
         let text = "Selectable desktop pin text"
         window.preview = .text(text, editable: true)
         let panel = window.panel
-        let host = try #require(panel.contentView)
+        let host = installCard(in: window, reduceTransparency: true)
         await layout(host)
 
         let textView = try #require(descendants(of: host).first {
@@ -304,7 +304,7 @@ struct DesktopPinTests {
             return true
         }
         window.preview = .image(nil, image: image)
-        let host = try #require(window.panel.contentView)
+        let host = installCard(in: window, reduceTransparency: true)
         let (mutedRed, mutedWhite) = try await previewColors(in: host)
         #expect(abs(mutedRed.redComponent - mutedRed.greenComponent) < 0.08)
         #expect(mutedWhite.redComponent - mutedRed.redComponent > 0.1)
@@ -343,13 +343,7 @@ struct DesktopPinTests {
             window.close()
             DesktopPinWindow.removeSavedFrame(for: id)
         }
-        let host = NSHostingView(rootView: DesktopPinCard(
-            window: window, sourceTitle: "剪贴板历史", sourceSymbol: "clipboard",
-            edit: {}, save: {}, toggleAlwaysOnTop: {}, unpin: {}
-        )
-        .environment(\._accessibilityReduceTransparency, reduceTransparency)
-        .environment(\._accessibilityReduceMotion, true))
-        window.panel.contentView = host
+        let host = installCard(in: window, reduceTransparency: reduceTransparency)
         await layout(host)
 
         func verifyBackdrop(expected: Bool) throws {
@@ -405,6 +399,17 @@ struct DesktopPinTests {
         #expect(DesktopPinFocus.outsideClick(windowNumber: 12, level: icons + 1) == desktop)
         #expect(!DesktopPinFocus.outsideClick(windowNumber: 12, level: 0).emphasizes(first))
         #expect(!DesktopPinFocus.outsideClick(windowNumber: 12, level: nil).emphasizes(first))
+    }
+
+    private func installCard(in window: DesktopPinWindow, reduceTransparency: Bool) -> NSView {
+        let card = DesktopPinCard(window: window, sourceTitle: "剪贴板历史", sourceSymbol: "clipboard",
+                                  edit: {}, save: {}, toggleAlwaysOnTop: {}, unpin: {})
+        let host = NSHostingView(rootView: card
+            .environment(\._accessibilityReduceTransparency, reduceTransparency)
+            .environment(\._accessibilityReduceMotion, true))
+        host.sizingOptions = []
+        window.panel.contentView = host
+        return host
     }
 
     private func previewColors(in host: NSView) async throws -> (NSColor, NSColor) {

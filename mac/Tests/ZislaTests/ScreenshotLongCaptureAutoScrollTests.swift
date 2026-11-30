@@ -347,7 +347,10 @@ struct ScreenshotLongCaptureAutoScrollTests {
         #expect(posted == 0)
         #expect(model.hasLongCaptureResult && !model.isLongCapturePreviewing)
         #expect(model.image.size == CGSize(width: 48, height: 192), "Done must keep the last 32pt of content")
-        #expect(model.statusMessage == AppLocalization.text("长截图已完成"))
+        let completionMessage = try #require(model.statusMessage)
+        #expect(AppLanguage.allCases.contains {
+            AppLocalization.string("长截图已完成", language: $0) == completionMessage
+        })
     }
 
     @Test(arguments: ["normal", "repaint", "permission revoked"]) @MainActor

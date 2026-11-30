@@ -40,14 +40,17 @@ struct ThinScrollChromeTests {
         let host = ThinScrollChromeHost(visibleWhenScrollable: true, scrollerStyle: .overlay)
         document.addSubview(host)
         host.applyIfNeeded()
+        scroll.tile()
+        try #require(scroll.scrollerStyle == .overlay)
         scroll.contentView.scroll(to: CGPoint(x: 0, y: 120))
         let offset = scroll.contentView.bounds.origin
 
         scroll.scrollerStyle = .legacy
-        for _ in 0..<8 {
-            await withCheckedContinuation { continuation in
-                DispatchQueue.main.async { continuation.resume() }
-            }
+        scroll.tile()
+        try #require(scroll.scrollerStyle == .legacy)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while scroll.scrollerStyle != .overlay, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
         }
         scroll.tile()
 
