@@ -100,9 +100,11 @@ Yükseltmede değiştirilmemiş eski düzenler, önceki Sabitle/Sakla dahil, bir
 
 ### Ortam
 
-- macOS 14+
-- Swift 6 / Xcode 16+ (yalnızca Command Line Tools ile de derlenir)
+- Uygulamayı çalıştırmak için macOS 14 veya sonrası
+- CI ile aynı ortamda derlemek ve test etmek için Apple çipli bir Mac’te Xcode 27.2 (Swift 6.4.2 ve macOS 27.2 SDK) ile Metal Toolchain kullanın.
 - İsteğe bağlı: `yt-dlp` ve `ffmpeg`; Office'ten PDF ayrıca LibreOffice/OpenOffice gerektirir
+
+`xcrun --find metal` derleyiciyi bulamazsa `xcodebuild -downloadComponent MetalToolchain` komutunu çalıştırın.
 
 Homebrew ile:
 
@@ -241,19 +243,8 @@ Markdown notlarında tek kaynak Apple Notlar'dır. Mevcut notları oluşturabili
 
 ## Testler
 
-Tam Xcode kurulumunda:
-
 ```bash
 swift test
-```
-
-Yalnızca Command Line Tools ile:
-
-```bash
-swift test \
-  -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 ```
 
 ## Belgeler

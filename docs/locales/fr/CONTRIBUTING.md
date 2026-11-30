@@ -17,7 +17,7 @@ Merci d'ouvrir une issue. Recherchez d'abord parmi les Issues et Discussions exi
 
 ## Développement
 
-L'implémentation macOS actuelle se trouve dans `mac/` et nécessite macOS 14+ avec Swift 6 / Xcode 16+.
+Le code de l’application macOS se trouve dans `mac/`. L’application fonctionne sous macOS 14 ou une version ultérieure. Sur un Mac à puce Apple, utilisez Xcode 27.2 (Swift 6.4.2 et SDK macOS 27.2) avec Metal Toolchain pour compiler et tester dans le même environnement que la CI. Swift CodeQL trace les compilations sous macOS 26 avec Xcode 26.6 et Swift 6.3.3. Les tests d’OCR avec Vision et de disposition du panneau de progression IA utilisent la même configuration macOS 26.
 
 ```bash
 cd mac

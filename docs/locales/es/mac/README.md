@@ -100,9 +100,11 @@ Al actualizar, disposiciones antiguas intactas, incluida Fijar/Guardar en bandej
 
 ### Entorno
 
-- macOS 14+
-- Swift 6 / Xcode 16+ (solo Command Line Tools también puede compilar)
+- macOS 14 o posterior para ejecutar la aplicación
+- Usa Xcode 27.2 (Swift 6.4.2 y SDK de macOS 27.2) con Metal Toolchain en un Mac con chip de Apple para compilar y probar en el mismo entorno que CI.
 - Opcional: `yt-dlp` y `ffmpeg`; Office a PDF también necesita LibreOffice u OpenOffice
+
+Si `xcrun --find metal` no encuentra el compilador, ejecuta `xcodebuild -downloadComponent MetalToolchain`.
 
 Con Homebrew:
 
@@ -241,19 +243,8 @@ Notas no conserva segunda copia local; Notas de Apple es el almacenamiento.
 
 ## Pruebas
 
-Con Xcode completo:
-
 ```bash
 swift test
-```
-
-Solo con Command Line Tools:
-
-```bash
-swift test \
-  -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 ```
 
 ## Documentación

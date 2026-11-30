@@ -17,7 +17,7 @@ Prima di aprire una issue, cerca tra Issue e Discussions esistenti per evitare d
 
 ## Sviluppo
 
-Il codice macOS attuale è in `mac/` e richiede macOS 14+, Swift 6 / Xcode 16+.
+Il codice dell’app macOS si trova in `mac/`. L’app funziona su macOS 14 o versioni successive. Su un Mac con chip Apple, usa Xcode 27.2 (Swift 6.4.2 e SDK macOS 27.2) con Metal Toolchain per compilare e testare nello stesso ambiente della CI. Swift CodeQL traccia le compilazioni su macOS 26 con Xcode 26.6 e Swift 6.3.3. I test di OCR con Vision e del layout del pannello di avanzamento IA usano la stessa configurazione macOS 26.
 
 ```bash
 cd mac

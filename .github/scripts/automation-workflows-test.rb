@@ -291,15 +291,23 @@ class AutomationWorkflowsTest < Minitest::Test
   end
 
   def test_swift_codeql_resolves_metal_before_initializing_the_tracer
-    job = YAML.load_file(File.join(ROOT, '.github/workflows/swift-tests.yml')).fetch('jobs').fetch('codeql')
-    steps = job.fetch('steps')
+    jobs = YAML.load_file(File.join(ROOT, '.github/workflows/swift-tests.yml')).fetch('jobs')
+    steps = jobs.fetch('codeql').fetch('steps')
     install = steps.find { |entry| entry['name'] == 'Install Metal toolchain' }
     build = steps.find { |entry| entry['name'] == 'Build all Swift products for CodeQL' }
     assert_equal 'metal', install.fetch('id')
     assert_operator install.fetch('timeout-minutes'), :<=, 5
     assert_operator steps.index(install), :<, steps.index { |entry| entry.fetch('uses', '').start_with?('github/codeql-action/init@') }
     assert_equal '${{ steps.metal.outputs.compiler }}', build.fetch('env').fetch('ZISLA_METAL_COMPILER')
+    %w[test-suites app-smoke].each do |job|
+      prepare = jobs.fetch(job).fetch('steps').find { |entry| entry['name'] == install.fetch('name') }
+      assert_equal install.fetch('run'), prepare.fetch('run')
+      assert_equal install.fetch('working-directory'), prepare.fetch('working-directory')
+    end
 
+    script = '.github/scripts/install-metal-toolchain.sh'
+    FileUtils.mkdir_p(File.join(@directory, File.dirname(script)))
+    FileUtils.cp(File.join(ROOT, script), File.join(@directory, script))
     compiler = File.join(@directory, 'downloaded toolchain/usr/bin/metal')
     FileUtils.mkdir_p(File.dirname(compiler))
     File.write(compiler, <<~'SCRIPT')

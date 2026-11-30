@@ -91,7 +91,7 @@ tap は安定版のみです。Preview は Releases にあり、通常の `brew 
 
 ### ソースから実行
 
-Swift 6 / Xcode 16+ が必要です。Command Line Tools のみでもビルドできます。
+CI と同じ環境でビルドとテストを行うには、Apple シリコン搭載 Mac で Xcode 27.2（Swift 6.4.2 と macOS 27.2 SDK）および Metal Toolchain を使用します。
 
 ```bash
 cd mac

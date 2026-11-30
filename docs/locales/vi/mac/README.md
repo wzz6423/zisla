@@ -100,9 +100,11 @@ Khi nâng cấp, bố cục cũ chưa chỉnh, gồm bố cục Pin/Stash trư�
 
 ### Môi trường
 
-- macOS 14+
-- Swift 6 / Xcode 16+ (chỉ Command Line Tools cũng xây dựng được)
+- macOS 14 trở lên để chạy ứng dụng
+- Dùng Xcode 27.2 (Swift 6.4.2 và SDK macOS 27.2) cùng Metal Toolchain trên máy Mac dùng chip Apple để biên dịch và kiểm thử trong cùng môi trường với CI.
 - Tùy chọn `yt-dlp` và `ffmpeg`; Office sang PDF cần LibreOffice/OpenOffice
+
+Nếu `xcrun --find metal` không tìm thấy trình biên dịch, hãy chạy `xcodebuild -downloadComponent MetalToolchain`.
 
 Homebrew:
 
@@ -241,19 +243,8 @@ Mô-đun Ghi chú không giữ bản sao cục bộ thứ hai; Apple Notes là h
 
 ## Kiểm thử
 
-Xcode đầy đủ:
-
 ```bash
 swift test
-```
-
-Chỉ Command Line Tools:
-
-```bash
-swift test \
-  -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 ```
 
 ## Tài liệu

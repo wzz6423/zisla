@@ -100,9 +100,11 @@ On upgrade, untouched legacy layouts, including the previous Pin/Stash layout, m
 
 ### Environment
 
-- macOS 14+
-- Swift 6 / Xcode 16+ (Command Line Tools alone can also build)
+- macOS 14+ for running the app
+- Use Xcode 27.2 (Swift 6.4.2 and the macOS 27.2 SDK) and the Metal Toolchain on an Apple silicon Mac to match CI builds and tests.
 - Optional: `yt-dlp` and `ffmpeg`; Office-to-PDF conversion also requires LibreOffice or OpenOffice
+
+If `xcrun --find metal` cannot find the compiler, run `xcodebuild -downloadComponent MetalToolchain`.
 
 With Homebrew:
 
@@ -241,19 +243,8 @@ The Notes module does not keep a second local copy; Apple Notes is the storage b
 
 ## Tests
 
-With a complete Xcode installation:
-
 ```bash
 swift test
-```
-
-With Command Line Tools only:
-
-```bash
-swift test \
-  -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 ```
 
 ## Documentation

@@ -17,7 +17,7 @@ Vielen Dank für das Öffnen eines Issues. Durchsuchen Sie zuerst bestehende Iss
 
 ## Entwicklung
 
-Die aktuelle macOS-Implementierung liegt in `mac/` und benötigt macOS 14+ mit Swift 6 / Xcode 16+.
+Der Quellcode der macOS-App liegt in `mac/`. Die App läuft ab macOS 14. Verwende auf einem Mac mit Apple-Chip Xcode 27.2 (Swift 6.4.2 und macOS 27.2 SDK) mit der Metal Toolchain, um mit derselben Toolchain wie die CI zu bauen und zu testen. Swift CodeQL zeichnet Builds unter macOS 26 mit Xcode 26.6 und Swift 6.3.3 auf. Die Tests für Vision-OCR und das Layout der KI-Fortschrittsansicht verwenden dieselbe macOS-26-Konfiguration.
 
 ```bash
 cd mac

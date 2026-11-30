@@ -17,7 +17,7 @@ Cảm ơn bạn mở issue. Tìm Issues và Discussions có sẵn trước để
 
 ## Phát triển
 
-macOS ở `mac/`, cần macOS 14+ và Swift 6 / Xcode 16+.
+Mã của ứng dụng macOS nằm trong `mac/`. Ứng dụng chạy trên macOS 14 trở lên. Dùng Xcode 27.2 (Swift 6.4.2 và SDK macOS 27.2) cùng Metal Toolchain trên máy Mac dùng chip Apple để biên dịch và kiểm thử trong cùng môi trường với CI. Swift CodeQL theo dõi quá trình biên dịch trên macOS 26 với Xcode 26.6 và Swift 6.3.3. Các bài kiểm thử OCR bằng Vision và bố cục bảng tiến độ AI dùng cùng cấu hình macOS 26.
 
 ```bash
 cd mac

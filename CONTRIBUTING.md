@@ -17,7 +17,7 @@ Thank you for opening an issue. Search existing Issues and Discussions first so 
 
 ## Development
 
-The current macOS implementation is in `mac/` and requires macOS 14+ with Swift 6 / Xcode 16+.
+The macOS app lives in `mac/` and runs on macOS 14 or later. Use Xcode 27.2 (Swift 6.4.2 and the macOS 27.2 SDK) and the Metal Toolchain on an Apple silicon Mac to match CI builds and tests. Swift CodeQL traces builds on macOS 26 with Xcode 26.6 and Swift 6.3.3. Tests that exercise Vision OCR or AI progress layout use the same macOS 26 configuration.
 
 ```bash
 cd mac

@@ -756,15 +756,15 @@ struct CodexSessionActivityDetectorTests {
 
     @Test
     func processLookupDoesNotWaitForAnInheritedOutputHandle() {
-        let startedAt = Date()
+        let startedAt = ContinuousClock.now
         let output = CodexSessionActivityDetector.runProcessOutput(
             executableURL: URL(fileURLWithPath: "/bin/sh"),
-            arguments: ["-c", "printf complete; /bin/sleep 0.2 &"],
-            timeout: 0.1
+            arguments: ["-c", "printf complete; /bin/sleep 5 &"],
+            timeout: 2
         )
 
         #expect(output == Data("complete".utf8))
-        #expect(Date().timeIntervalSince(startedAt) < 0.75)
+        #expect(startedAt.duration(to: .now) < .seconds(5))
     }
 
     @Test

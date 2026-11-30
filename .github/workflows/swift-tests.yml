@@ -43,16 +43,27 @@ jobs:
     name: Swift Suites (${{ matrix.shard }})
     needs: gate
     if: needs.gate.outputs.skip != 'true' && needs.gate.outputs.relevant != 'false'
-    runs-on: macos-26
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         shard: [0, 1, 2]
+        include:
+          - runner: xcode-27
+            developer_dir: /Applications/Xcode_27.2.app/Contents/Developer
+            shard_count: "3"
+          # The macOS 27.0.1 hosted image fails accurate Vision OCR and AppKit layout checks.
+          - shard: compatibility
+            runner: macos-26
+            developer_dir: /Applications/Xcode_26.6.app/Contents/Developer
+            shard_count: "1"
     env:
+      DEVELOPER_DIR: ${{ matrix.developer_dir }}
       SWIFT_TEST_WORKERS: "3"
-      SWIFT_TEST_SHARD_COUNT: "3"
-      SWIFT_TEST_SHARD_INDEX: ${{ matrix.shard }}
+      SWIFT_TEST_SHARD_COUNT: ${{ matrix.shard_count }}
+      SWIFT_TEST_SHARD_INDEX: ${{ matrix.shard == 'compatibility' && '0' || matrix.shard }}
+      SWIFT_TEST_COMPATIBILITY_SUITES: 'ZislaTests\.(AIProgressModuleViewTests|AIProgressTaskListRegressionTests|ImageToolsRecognitionTests|ScreenshotRecognitionTests|WeatherFallbackPresentationTests)'
     defaults:
       run:
         working-directory: mac
@@ -60,7 +71,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: swift --version
+      - name: Show Xcode, Swift, and SDK versions
+        run: |
+          xcodebuild -version
+          swift --version
+          xcrun --sdk macosx --show-sdk-version
+      - name: Install Metal toolchain
+        timeout-minutes: 5
+        working-directory: .
+        run: bash .github/scripts/install-metal-toolchain.sh
       - name: Build Swift tests
         run: |
           swift build --build-tests
@@ -75,6 +94,8 @@ jobs:
         if: matrix.shard == 0
         run: zsh Tests/AudioDecoderTailTests.zsh
       - name: Run isolated Swift suites
+        env:
+          SWIFT_TEST_SUITE_FILTER: ${{ matrix.shard == 'compatibility' && format('^{0}$', env.SWIFT_TEST_COMPATIBILITY_SUITES) || format('^(?!{0}$)', env.SWIFT_TEST_COMPATIBILITY_SUITES) }}
         run: |
           zsh Scripts/swift-test-suites.sh ZislaKitTests,ZislaTests --skip-build
       - name: Remove test artifacts
@@ -108,8 +129,10 @@ jobs:
     name: App Build Smoke Test
     needs: gate
     if: needs.gate.outputs.skip != 'true' && needs.gate.outputs.relevant != 'false'
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     defaults:
       run:
         working-directory: mac
@@ -117,6 +140,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install Metal toolchain
+        timeout-minutes: 5
+        working-directory: .
+        run: bash .github/scripts/install-metal-toolchain.sh
       - name: Check shell script syntax
         run: |
           for script in Scripts/*.sh; do
@@ -171,6 +198,9 @@ jobs:
     if: needs.gate.outputs.skip != 'true' && needs.gate.outputs.relevant != 'false'
     runs-on: macos-26-intel
     timeout-minutes: 120
+    env:
+      # CodeQL traced Swift analysis requires the Xcode 26 toolchain.
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     permissions:
       actions: read
       contents: read
@@ -185,15 +215,9 @@ jobs:
       - name: Install Metal toolchain
         id: metal
         timeout-minutes: 5
-        run: |
-          set -euo pipefail
-          if ! compiler="$(xcrun --find metal)" || ! "$compiler" --version; then
-            xcodebuild -downloadComponent MetalToolchain
-            compiler="$(xcrun --find metal)"
-            "$compiler" --version
-          fi
-          echo "compiler=$compiler" >> "$GITHUB_OUTPUT"
-      - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        working-directory: .
+        run: bash .github/scripts/install-metal-toolchain.sh
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: swift
           build-mode: manual
@@ -204,7 +228,7 @@ jobs:
         env:
           ZISLA_METAL_COMPILER: ${{ steps.metal.outputs.compiler }}
         run: swift build --arch arm64 -Xswiftc -whole-module-optimization -Xswiftc -num-threads -Xswiftc 1 -Xswiftc -no-emit-module-separately-wmo
-      - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:swift
       - name: Remove build artifacts

@@ -100,9 +100,11 @@ Saat peningkatan, tata letak lama yang belum diubah, termasuk Pin/Stash sebelumn
 
 ### Lingkungan
 
-- macOS 14+
-- Swift 6 / Xcode 16+ (Command Line Tools saja dapat membangun)
+- macOS 14 atau yang lebih baru untuk menjalankan aplikasi
+- Gunakan Xcode 27.2 (Swift 6.4.2 dan SDK macOS 27.2) beserta Metal Toolchain di Mac dengan chip Apple agar lingkungan build dan pengujian sama dengan CI.
 - Opsional: `yt-dlp` dan `ffmpeg`; konversi Office ke PDF perlu LibreOffice atau OpenOffice
+
+Jika `xcrun --find metal` tidak menemukan kompiler, jalankan `xcodebuild -downloadComponent MetalToolchain`.
 
 Dengan Homebrew:
 
@@ -241,19 +243,8 @@ Modul tidak menyimpan salinan lokal kedua; Apple Notes adalah backend.
 
 ## Tes
 
-Dengan Xcode lengkap:
-
 ```bash
 swift test
-```
-
-Dengan Command Line Tools saja:
-
-```bash
-swift test \
-  -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 ```
 
 ## Dokumentasi

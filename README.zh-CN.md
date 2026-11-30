@@ -91,7 +91,7 @@ tap 只提供正式版，预览包仅发布在 Releases，`brew upgrade` 不会�
 
 ### 从源码运行
 
-开发环境需要 Swift 6 / Xcode 16+；仅安装 Command Line Tools 也可构建。
+在配备 Apple 芯片的 Mac 上使用完整的 Xcode 27.2（Swift 6.4.2 和 macOS 27.2 SDK）与 Metal Toolchain，使本地构建和测试环境与 CI 一致。
 
 ```bash
 cd mac

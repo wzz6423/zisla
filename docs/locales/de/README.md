@@ -91,7 +91,7 @@ Der Tap enthält nur stabile Veröffentlichungen; Preview-Builds bleiben auf Rel
 
 ### Aus dem Quellcode starten
 
-Swift 6 / Xcode 16+ ist erforderlich; auch die Command Line Tools allein können das Projekt bauen.
+Verwende auf einem Mac mit Apple-Chip Xcode 27.2 (Swift 6.4.2 und macOS 27.2 SDK) mit der Metal Toolchain, um mit derselben Toolchain wie die CI zu bauen und zu testen.
 
 ```bash
 cd mac

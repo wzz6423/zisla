@@ -91,7 +91,7 @@ De tap levert alleen stabiele releases; previews staan op Releases. `brew upgrad
 
 ### Vanuit broncode uitvoeren
 
-Swift 6 / Xcode 16+ zijn vereist; alleen Command Line Tools kunnen het project ook bouwen.
+Gebruik Xcode 27.2 (Swift 6.4.2 en de macOS 27.2 SDK) en Metal Toolchain op een Mac met Apple silicon om in dezelfde omgeving als CI te bouwen en testen.
 
 ```bash
 cd mac

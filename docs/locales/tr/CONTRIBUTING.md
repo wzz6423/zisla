@@ -17,7 +17,7 @@ Issue açtığınız için teşekkür ederiz. Aynı raporu tekrar göndermemek i
 
 ## Geliştirme
 
-Mevcut macOS uygulaması `mac/` içindedir; macOS 14+ ve Swift 6 / Xcode 16+ gerektirir.
+macOS uygulamasının kodu `mac/` dizinindedir. Uygulama macOS 14 ve sonraki sürümlerde çalışır. CI ile aynı ortamda derlemek ve test etmek için Apple çipli bir Mac’te Xcode 27.2 (Swift 6.4.2 ve macOS 27.2 SDK) ile Metal Toolchain kullanın. Swift CodeQL, derlemeleri izlemek için macOS 26 üzerinde Xcode 26.6 ve Swift 6.3.3 kullanır. Vision OCR testleri ve yapay zekâ ilerleme paneli yerleşim testleri de aynı macOS 26 yapılandırmasını kullanır.
 
 ```bash
 cd mac

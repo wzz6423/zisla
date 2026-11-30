@@ -100,9 +100,11 @@ Gli schemi precedenti non modificati, compreso il vecchio Fissa/Conserva, passan
 
 ### Ambiente
 
-- macOS 14+
-- Swift 6 / Xcode 16+; bastano anche i Command Line Tools
+- macOS 14 o versioni successive per eseguire l’app
+- Su un Mac con chip Apple, usa Xcode 27.2 (Swift 6.4.2 e SDK macOS 27.2) con Metal Toolchain per compilare e testare nello stesso ambiente della CI.
 - Facoltativi: `yt-dlp`, `ffmpeg`; Office-PDF richiede LibreOffice/OpenOffice
+
+Se `xcrun --find metal` non trova il compilatore, esegui `xcodebuild -downloadComponent MetalToolchain`.
 
 Con Homebrew:
 
@@ -239,19 +241,8 @@ Nessuna seconda copia locale: Note di Apple è il backend.
 
 ## Test
 
-Con Xcode completo:
-
 ```bash
 swift test
-```
-
-Con soli Command Line Tools:
-
-```bash
-swift test \
-  -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 ```
 
 ## Documentazione

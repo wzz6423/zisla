@@ -91,7 +91,7 @@ Tap hanya menyediakan rilis stabil; build pratinjau tetap di Releases sehingga `
 
 ### Menjalankan dari sumber
 
-Diperlukan Swift 6 / Xcode 16+; Command Line Tools saja juga dapat membangun proyek.
+Gunakan Xcode 27.2 (Swift 6.4.2 dan SDK macOS 27.2) beserta Metal Toolchain di Mac dengan chip Apple agar lingkungan build dan pengujian sama dengan CI.
 
 ```bash
 cd mac

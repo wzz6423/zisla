@@ -91,7 +91,7 @@ Il tap distribuisce solo rilasci stabili; le anteprime restano su Releases, quin
 
 ### Eseguire dai sorgenti
 
-Sono necessari Swift 6 / Xcode 16+; il progetto può essere compilato anche con i soli Command Line Tools.
+Su un Mac con chip Apple, usa Xcode 27.2 (Swift 6.4.2 e SDK macOS 27.2) con Metal Toolchain per compilare e testare nello stesso ambiente della CI.
 
 ```bash
 cd mac

@@ -91,7 +91,7 @@ brew upgrade --cask zisla
 
 ### التشغيل من المصدر
 
-يلزم Swift 6 / Xcode 16+؛ يمكن البناء باستخدام Command Line Tools وحدها.
+لمطابقة بيئة البناء والاختبار في CI، استخدم Xcode 27.2 ‏(Swift 6.4.2 وSDK ‏macOS 27.2) وMetal Toolchain على جهاز Mac مزود بشريحة Apple.
 
 ```bash
 cd mac

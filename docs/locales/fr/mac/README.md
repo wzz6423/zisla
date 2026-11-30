@@ -100,9 +100,11 @@ Lors d'une mise à niveau, les anciennes dispositions non modifiées, dont celle
 
 ### Environnement
 
-- macOS 14+
-- Swift 6 / Xcode 16+ (les outils de ligne de commande seuls peuvent aussi compiler)
+- macOS 14 ou une version ultérieure pour exécuter l’application
+- Sur un Mac à puce Apple, utilisez Xcode 27.2 (Swift 6.4.2 et SDK macOS 27.2) avec Metal Toolchain pour compiler et tester dans le même environnement que la CI.
 - Facultatif : `yt-dlp` et `ffmpeg` ; la conversion Office vers PDF nécessite aussi LibreOffice ou OpenOffice
+
+Si `xcrun --find metal` ne trouve pas le compilateur, exécutez `xcodebuild -downloadComponent MetalToolchain`.
 
 Avec Homebrew :
 
@@ -241,19 +243,8 @@ Le module Notes ne conserve pas de seconde copie locale ; Apple Notes est le mot
 
 ## Tests
 
-Avec une installation complète de Xcode :
-
 ```bash
 swift test
-```
-
-Avec les outils de ligne de commande seuls :
-
-```bash
-swift test \
-  -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/Frameworks \
-  -Xlinker -rpath -Xlinker /Library/Developer/CommandLineTools/Library/Developer/usr/lib
 ```
 
 ## Documentation
