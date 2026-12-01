@@ -697,7 +697,13 @@ public final class BrowserDownloadMonitor: ObservableObject {
     private var progressBoxes: [UUID: ProgressBox] = [:]
     private var progressDirectories: [UUID: URL] = [:]
     private var observedDownloads: [BrowserDownloadFileIdentity: ObservedDownload] = [:]
+    private struct ProgressTempSibling {
+        var url: URL
+        var identity: BrowserDownloadFileIdentity
+    }
+
     private var progressMissingSince: [UUID: Date] = [:]
+    private var progressTempSiblings: [UUID: ProgressTempSibling] = [:]
     private var recentCompletions: [BrowserDownloadFileIdentity: Date] = [:]
     private var fileEventStream: BrowserDownloadFileEventStream?
     private var airDropEventStream: AirDropTransferEventStream?
@@ -807,6 +813,7 @@ public final class BrowserDownloadMonitor: ObservableObject {
         progressBoxes.removeAll()
         progressDirectories.removeAll()
         progressMissingSince.removeAll()
+        progressTempSiblings.removeAll()
         observedDownloads.removeAll()
         recentCompletions.removeAll()
         tracker.removeAll()
@@ -883,6 +890,7 @@ public final class BrowserDownloadMonitor: ObservableObject {
         )
         progressBoxes.removeValue(forKey: token)
         progressMissingSince.removeValue(forKey: token)
+        progressTempSiblings.removeValue(forKey: token)
         let directory = progressDirectories.removeValue(forKey: token)
         if tracker.finish(token: token, succeeded: succeeded) {
             scheduleFinishedClear()
@@ -1091,6 +1099,83 @@ public final class BrowserDownloadMonitor: ObservableObject {
         return agent.bundleIdentifiers.contains(where: bundles.contains)
     }
 
+    /// Progress often publishes the final path while the bytes still live in a temp sibling.
+    /// Remember that sibling so a later rename can finish, and a delete can dismiss, without waiting for unpublish.
+    private func trackPublishedTempFile(token: UUID, at now: Date) {
+        guard let entry = tracker.entries[token], let fileURL = entry.fileURL, entry.agent != .airDrop else {
+            progressMissingSince.removeValue(forKey: token)
+            progressTempSiblings.removeValue(forKey: token)
+            return
+        }
+        if let live = existingTempFile(for: fileURL) {
+            progressTempSiblings[token] = live
+            progressMissingSince.removeValue(forKey: token)
+            return
+        }
+        let sibling = progressTempSiblings[token] ?? rememberedTempFile(token: token, fileURL: fileURL)
+        guard let sibling else {
+            progressMissingSince.removeValue(forKey: token)
+            return
+        }
+        progressTempSiblings[token] = sibling
+        if BrowserDownloadFileIdentity(url: sibling.url) == sibling.identity {
+            progressMissingSince.removeValue(forKey: token)
+            return
+        }
+        if let finalURL = BrowserDownloadCompletionTracker.renamedFinalURL(
+            for: sibling.url, identity: sibling.identity, fileManager: fileManager
+        ) {
+            finishPublishedDownload(token: token, finalURL: finalURL)
+            return
+        }
+        let missingSince = progressMissingSince[token] ?? now
+        if progressMissingSince[token] == nil {
+            progressMissingSince[token] = missingSince
+        }
+        guard now.timeIntervalSince(missingSince) >= Self.missingProgressHoldDuration else { return }
+        _ = tracker.finish(token: token, succeeded: false)
+        progressTempSiblings.removeValue(forKey: token)
+    }
+
+    private func rememberedTempFile(token: UUID, fileURL: URL) -> ProgressTempSibling? {
+        guard BrowserDownloadTempExtension(rawValue: fileURL.pathExtension.lowercased()) != nil,
+              let identity = tracker.entries[token]?.fileIdentity else { return nil }
+        return ProgressTempSibling(url: fileURL, identity: identity)
+    }
+
+    private func existingTempFile(for fileURL: URL) -> ProgressTempSibling? {
+        let candidates: [URL]
+        if BrowserDownloadTempExtension(rawValue: fileURL.pathExtension.lowercased()) != nil {
+            candidates = [fileURL]
+        } else {
+            candidates = BrowserDownloadTempExtension.allCases.map {
+                fileURL.appendingPathExtension($0.rawValue)
+            }
+        }
+        for candidate in candidates {
+            if let identity = BrowserDownloadFileIdentity(url: candidate) {
+                return ProgressTempSibling(url: candidate, identity: identity)
+            }
+        }
+        return nil
+    }
+
+    private func finishPublishedDownload(token: UUID, finalURL: URL) {
+        guard tracker.entries[token] != nil else { return }
+        tracker.update(token: token, fileURL: finalURL, fileName: finalURL.lastPathComponent)
+        tracker.updateIdentity(token: token, identity: BrowserDownloadFileIdentity(url: finalURL))
+        progressTempSiblings.removeValue(forKey: token)
+        progressMissingSince.removeValue(forKey: token)
+        if tracker.finish(token: token, succeeded: true) {
+            scheduleFinishedClear()
+        }
+        emitCompletedTransfer(BrowserCompletedTransfer(
+            id: token,
+            fileName: finalURL.lastPathComponent,
+            directoryURL: finalURL.deletingLastPathComponent()
+        ))
+    }
+
     private func emitCompletedTransfer(_ transfer: BrowserCompletedTransfer) {
         let now = Date()
         recentCompletions = recentCompletions.filter {
@@ -1185,19 +1270,7 @@ public final class BrowserDownloadMonitor: ObservableObject {
                     )
                 )
             }
-            if let fileURL = tracker.entries[token]?.fileURL,
-               BrowserDownloadTempExtension(rawValue: fileURL.pathExtension.lowercased()) != nil,
-               !fileManager.fileExists(atPath: fileURL.path) {
-                let missingSince = progressMissingSince[token] ?? now
-                if progressMissingSince[token] == nil {
-                    progressMissingSince[token] = missingSince
-                }
-                if now.timeIntervalSince(missingSince) >= Self.missingProgressHoldDuration {
-                    _ = tracker.finish(token: token, succeeded: false)
-                }
-            } else {
-                progressMissingSince.removeValue(forKey: token)
-            }
+            trackPublishedTempFile(token: token, at: now)
             tracker.update(token: token, fraction: publishedFraction)
         }
         refresh()
