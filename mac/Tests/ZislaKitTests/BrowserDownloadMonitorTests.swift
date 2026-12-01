@@ -1291,6 +1291,81 @@ struct BrowserDownloadMonitorLifecycleTests {
 
     @Test
     @MainActor
+    func finalPathProgressRemembersItsTemporarySiblingBeforeTheFirstPoll() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let downloads = root.appendingPathComponent("Downloads", isDirectory: true)
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let monitor = BrowserDownloadMonitor(directories: [downloads], eventPaths: [], fileNameResolver: { _ in [:] })
+        var transfers: [BrowserCompletedTransfer] = []
+        monitor.onCompletedTransfer = { transfers.append($0) }
+        monitor.start()
+        defer { monitor.stop() }
+
+        let completed = downloads.appendingPathComponent("report.pdf")
+        let temporary = completed.appendingPathExtension("crdownload")
+        try Data("partial".utf8).write(to: temporary)
+        let progress = Progress(totalUnitCount: 100)
+        progress.kind = .file
+        progress.fileOperationKind = .downloading
+        progress.fileURL = completed
+        progress.completedUnitCount = 40
+        progress.publish()
+        defer { progress.unpublish() }
+
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        #expect(monitor.snapshot?.isFinished == false)
+        try FileManager.default.moveItem(at: temporary, to: completed)
+        monitor.poll(at: Date())
+        #expect(monitor.snapshot?.isFinished == true)
+        #expect(transfers.map(\.fileName) == ["report.pdf"])
+    }
+
+    @Test
+    @MainActor
+    func aReplacementTemporaryFileDoesNotEraseTheRenamedDownload() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let downloads = root.appendingPathComponent("Downloads", isDirectory: true)
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let monitor = BrowserDownloadMonitor(directories: [downloads], eventPaths: [], fileNameResolver: { _ in [:] })
+        var transfers: [BrowserCompletedTransfer] = []
+        monitor.onCompletedTransfer = { transfers.append($0) }
+        monitor.start()
+        defer { monitor.stop() }
+
+        let temporary = downloads.appendingPathComponent("image.jpeg.crdownload")
+        let completed = temporary.deletingPathExtension()
+        try Data("original".utf8).write(to: temporary)
+        let progress = Progress(totalUnitCount: 100)
+        progress.kind = .file
+        progress.fileOperationKind = .downloading
+        progress.fileURL = temporary
+        progress.completedUnitCount = 40
+        progress.publish()
+        defer { progress.unpublish() }
+
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        #expect(monitor.snapshot?.isFinished == false)
+        monitor.poll(at: Date())
+        try FileManager.default.moveItem(at: temporary, to: completed)
+        try Data("replacement".utf8).write(to: temporary)
+        monitor.poll(at: Date())
+        #expect(monitor.snapshot?.isFinished == true)
+        #expect(monitor.snapshot?.fileName == "image.jpeg")
+        #expect(transfers.map(\.fileName) == ["image.jpeg"])
+        let replacement = try Data(contentsOf: temporary)
+        #expect(replacement == Data("replacement".utf8))
+    }
+
+    @Test
+    @MainActor
     func removedTemporaryFileDismissesEvenIfProgressStaysPublished() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let downloads = root.appendingPathComponent("Downloads", isDirectory: true)

@@ -867,6 +867,9 @@ public final class BrowserDownloadMonitor: ObservableObject {
         progressBoxes[token] = box
         progressDirectories[token] = directory
         tracker.insert(token: token, entry: entry)
+        if agent != .airDrop, let fileURL, let sibling = existingTempFile(for: fileURL) {
+            progressTempSiblings[token] = sibling
+        }
         startTimerIfNeeded()
         refresh()
     }
@@ -1107,17 +1110,36 @@ public final class BrowserDownloadMonitor: ObservableObject {
             progressTempSiblings.removeValue(forKey: token)
             return
         }
-        if let live = existingTempFile(for: fileURL) {
+        let live = existingTempFile(for: fileURL)
+        if let remembered = progressTempSiblings[token] {
+            if live?.identity == remembered.identity {
+                if let live { progressTempSiblings[token] = live }
+                progressMissingSince.removeValue(forKey: token)
+                return
+            }
+            // A new file at the temp path must not erase the inode we were following.
+            settleRememberedTempSibling(token: token, sibling: remembered, at: now)
+            return
+        }
+        if let live {
             progressTempSiblings[token] = live
             progressMissingSince.removeValue(forKey: token)
             return
         }
-        let sibling = progressTempSiblings[token] ?? rememberedTempFile(token: token, fileURL: fileURL)
-        guard let sibling else {
+        guard let sibling = rememberedTempFile(token: token, fileURL: fileURL) else {
             progressMissingSince.removeValue(forKey: token)
             return
         }
         progressTempSiblings[token] = sibling
+        settleRememberedTempSibling(token: token, sibling: sibling, at: now)
+    }
+
+    private func settleRememberedTempSibling(token: UUID, sibling: ProgressTempSibling, at now: Date) {
+        guard tracker.entries[token] != nil else {
+            progressMissingSince.removeValue(forKey: token)
+            progressTempSiblings.removeValue(forKey: token)
+            return
+        }
         if BrowserDownloadFileIdentity(url: sibling.url) == sibling.identity {
             progressMissingSince.removeValue(forKey: token)
             return
