@@ -66,6 +66,7 @@ public enum BrowserDownloadAgent: String, CaseIterable, Sendable {
     }
 }
 /// Temp-file extension for browser downloads → possible download sources; same-family browsers share an extension, so quarantine or runtime state is needed to distinguish them.
+/// `.part` is also the temp suffix used by curl and other non-browser tools.
 enum BrowserDownloadTempExtension: String, CaseIterable, Sendable {
     case crdownload
     case download
@@ -140,6 +141,13 @@ public struct BrowserDownloadSnapshot: Equatable, Identifiable, Sendable {
     }
 }
 
+/// Processes that have a download file open. `unknown` means the list could not be read.
+enum BrowserDownloadFileWriters: Equatable, Sendable {
+    /// `hasOtherProcess` is a non-browser opener such as curl. An idle file sets it false.
+    case inspected(browserBundleIdentifiers: Set<String>, hasOtherProcess: Bool)
+    case unknown
+}
+
 /// Pure logic for resolving the download source, decoupled from `NSProgress` for unit testing.
 enum BrowserDownloadAgentResolver {
     static func agent(
@@ -169,12 +177,21 @@ enum BrowserDownloadAgentResolver {
     }
 
     /// When quarantine info is absent, intersects the extension candidate set with currently running browsers.
+    /// `.part` is shared with non-browser tools, so an empty writer set never becomes Firefox.
     static func agent(
         forTempExtension tempExtension: BrowserDownloadTempExtension?,
-        runningBundleIdentifiers: Set<String>
+        runningBundleIdentifiers: Set<String>,
+        writers: BrowserDownloadFileWriters = .unknown
     ) -> BrowserDownloadAgent? {
         if let tempExtension {
             let candidates = tempExtension.candidates
+            if tempExtension == .part {
+                return partAgent(
+                    candidates: candidates,
+                    runningBundleIdentifiers: runningBundleIdentifiers,
+                    writers: writers
+                )
+            }
             if candidates.count == 1 { return candidates[0] }
             if let running = candidates.first(where: {
                 $0.bundleIdentifiers.contains(where: runningBundleIdentifiers.contains)
@@ -188,6 +205,26 @@ enum BrowserDownloadAgentResolver {
                 && $0.bundleIdentifiers.contains(where: runningBundleIdentifiers.contains)
         }
         return running.count == 1 ? running[0] : nil
+    }
+
+    /// A `.part` file is Firefox only when Firefox has it open. If that cannot be
+    /// inspected, require Firefox to be running so other tools are not labeled by default.
+    private static func partAgent(
+        candidates: [BrowserDownloadAgent],
+        runningBundleIdentifiers: Set<String>,
+        writers: BrowserDownloadFileWriters
+    ) -> BrowserDownloadAgent? {
+        switch writers {
+        case let .inspected(bundles, _):
+            // Idle and non-browser openers both fail this match. Do not guess Firefox.
+            return candidates.first {
+                $0.bundleIdentifiers.contains(where: bundles.contains)
+            }
+        case .unknown:
+            return candidates.first {
+                $0.bundleIdentifiers.contains(where: runningBundleIdentifiers.contains)
+            }
+        }
     }
 
     /// Display file name: strips intermediate extensions such as `.crdownload`.
@@ -553,6 +590,74 @@ struct BrowserDownloadMonitorLifecycle: Sendable {
         generation == callbackGeneration
     }
 }
+/// Reads which bundled apps have a file open. curl and other non-app tools do not appear.
+private enum BrowserDownloadFileOpener {
+    static func writers(ofFileAt url: URL) -> BrowserDownloadFileWriters {
+        guard url.isFileURL else { return .unknown }
+        return url.path.withCString { path in
+            let needed = browserDownloadProcListPIDPath(1, 0, path, 0, nil, 0)
+            guard needed > 0, needed < 1_048_576 else {
+                return needed == 0
+                    ? .inspected(browserBundleIdentifiers: [], hasOtherProcess: false)
+                    : .unknown
+            }
+            let count = Int(needed) / MemoryLayout<pid_t>.size
+            guard count > 0 else { return .inspected(browserBundleIdentifiers: [], hasOtherProcess: false) }
+            var pids = [pid_t](repeating: 0, count: count)
+            let written = pids.withUnsafeMutableBytes { buffer -> Int32 in
+                guard let base = buffer.baseAddress else { return -1 }
+                return browserDownloadProcListPIDPath(1, 0, path, 0, base, Int32(buffer.count))
+            }
+            guard written > 0 else {
+                return written == 0
+                    ? .inspected(browserBundleIdentifiers: [], hasOtherProcess: false)
+                    : .unknown
+            }
+            let listed = min(count, Int(written) / MemoryLayout<pid_t>.size)
+            let browserIDs = Set(BrowserDownloadAgent.allCases.flatMap(\.bundleIdentifiers))
+            var bundles = Set<String>()
+            var hasOtherProcess = false
+            for pid in pids.prefix(listed) where pid > 0 {
+                if let bundleID = bundleIdentifier(for: pid), browserIDs.contains(bundleID) {
+                    bundles.insert(bundleID)
+                } else {
+                    hasOtherProcess = true
+                }
+            }
+            return .inspected(browserBundleIdentifiers: bundles, hasOtherProcess: hasOtherProcess)
+        }
+    }
+
+    private static func bundleIdentifier(for pid: pid_t) -> String? {
+        if let identifier = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier,
+           !identifier.isEmpty {
+            return identifier
+        }
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+        guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return nil }
+        let end = buffer.firstIndex(of: 0) ?? buffer.endIndex
+        let path = String(decoding: buffer[..<end].map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        var url = URL(fileURLWithPath: path)
+        while url.path != "/" {
+            if url.pathExtension == "app" {
+                return Bundle(url: url)?.bundleIdentifier
+            }
+            url.deleteLastPathComponent()
+        }
+        return nil
+    }
+}
+
+@_silgen_name("proc_listpidspath")
+private func browserDownloadProcListPIDPath(
+    _ type: UInt32,
+    _ typeinfo: UInt32,
+    _ path: UnsafePointer<CChar>?,
+    _ pathflags: UInt32,
+    _ buffer: UnsafeMutableRawPointer?,
+    _ buffersize: Int32
+) -> Int32
+
 /// Monitors `NSProgress` published by browsers to the downloads directory and shows an icon and percentage in the collapsed Dynamic Island.
 ///
 /// Uses the system's public progress-publishing mechanism (Chrome, Safari, etc. publish progress during downloads).
@@ -592,6 +697,7 @@ public final class BrowserDownloadMonitor: ObservableObject {
     private var progressBoxes: [UUID: ProgressBox] = [:]
     private var progressDirectories: [UUID: URL] = [:]
     private var observedDownloads: [BrowserDownloadFileIdentity: ObservedDownload] = [:]
+    private var progressMissingSince: [UUID: Date] = [:]
     private var recentCompletions: [BrowserDownloadFileIdentity: Date] = [:]
     private var fileEventStream: BrowserDownloadFileEventStream?
     private var airDropEventStream: AirDropTransferEventStream?
@@ -700,6 +806,7 @@ public final class BrowserDownloadMonitor: ObservableObject {
         nextFileNameAttempts.removeAll()
         progressBoxes.removeAll()
         progressDirectories.removeAll()
+        progressMissingSince.removeAll()
         observedDownloads.removeAll()
         recentCompletions.removeAll()
         tracker.removeAll()
@@ -775,6 +882,7 @@ public final class BrowserDownloadMonitor: ObservableObject {
             at: Date()
         )
         progressBoxes.removeValue(forKey: token)
+        progressMissingSince.removeValue(forKey: token)
         let directory = progressDirectories.removeValue(forKey: token)
         if tracker.finish(token: token, succeeded: succeeded) {
             scheduleFinishedClear()
@@ -794,7 +902,8 @@ public final class BrowserDownloadMonitor: ObservableObject {
         fileID: ino_t,
         renamed: Bool,
         removed: Bool = false,
-        runningBundleIdentifiers: Set<String>? = nil
+        runningBundleIdentifiers: Set<String>? = nil,
+        writers: BrowserDownloadFileWriters? = nil
     ) {
         guard isRunning, let identity = fileIdentity(forEventAt: fileURL, fileID: fileID) else { return }
         let directory = fileURL.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath()
@@ -802,10 +911,8 @@ public final class BrowserDownloadMonitor: ObservableObject {
             if removed && !renamed {
                 if let observed = observedDownloads[identity], observed.temporaryURL == fileURL {
                     observedDownloads.removeValue(forKey: identity)
-                    if progressBoxes[observed.token] == nil {
-                        _ = tracker.finish(token: observed.token, succeeded: false)
-                        refresh()
-                    }
+                    _ = tracker.finish(token: observed.token, succeeded: false)
+                    refresh()
                 }
                 releaseUnusedSubscription(for: directory)
                 return
@@ -815,6 +922,17 @@ public final class BrowserDownloadMonitor: ObservableObject {
             }
             if var observed = observedDownloads[identity] {
                 if fileManager.fileExists(atPath: fileURL.path) {
+                    if shouldDropPartDownload(
+                        at: fileURL,
+                        runningBundleIdentifiers: runningBundleIdentifiers,
+                        writers: writers
+                    ) {
+                        observedDownloads.removeValue(forKey: identity)
+                        _ = tracker.finish(token: observed.token, succeeded: false)
+                        releaseUnusedSubscription(for: directory)
+                        refresh()
+                        return
+                    }
                     let previousURL = observed.temporaryURL
                     let previousDirectory = observed.temporaryURL.deletingLastPathComponent()
                     observed.temporaryURL = fileURL
@@ -828,13 +946,24 @@ public final class BrowserDownloadMonitor: ObservableObject {
                     subscribe(to: directory, callbackGeneration: lifecycle.generation)
                     releaseUnusedSubscription(for: previousDirectory)
                     refresh()
+                } else {
+                    // The temp path is already gone (curl `mv`, or a rename event for the old name).
+                    settleMissingDownload(identity: identity, at: Date())
+                    refresh()
                 }
                 return
             }
+            let running = runningBundleIdentifiers ?? Self.runningBundleIdentifiers()
             guard let agent = resolveAgent(
                 forFileAt: fileURL,
-                runningBundleIdentifiers: runningBundleIdentifiers ?? Self.runningBundleIdentifiers()
+                runningBundleIdentifiers: running,
+                writers: writers
             ), agent != .airDrop else { return }
+            if BrowserDownloadTempExtension(rawValue: fileURL.pathExtension.lowercased()) == .part,
+               !fileManager.fileExists(atPath: fileURL.path),
+               !Self.writersInclude(agent, writers) {
+                return
+            }
             subscribe(to: directory, callbackGeneration: lifecycle.generation)
             let matchingProgress = progressDirectories.compactMap { token, progressDirectory -> UUID? in
                 guard progressDirectory == directory,
@@ -861,6 +990,9 @@ public final class BrowserDownloadMonitor: ObservableObject {
             }
             observedDownloads[identity] = ObservedDownload(temporaryURL: fileURL, token: token)
             startTimerIfNeeded()
+            if !fileManager.fileExists(atPath: fileURL.path) {
+                settleMissingDownload(identity: identity, at: Date())
+            }
             refresh()
             return
         }
@@ -901,29 +1033,62 @@ public final class BrowserDownloadMonitor: ObservableObject {
     }
 
     private func pruneMissingDownloads(at now: Date) {
-        for (identity, observed) in observedDownloads {
-            if BrowserDownloadFileIdentity(url: observed.temporaryURL) == identity {
-                observedDownloads[identity]?.missingSince = nil
-            } else if let finalURL = BrowserDownloadCompletionTracker.renamedFinalURL(
-                for: observed.temporaryURL, identity: identity, fileManager: fileManager
-            ) {
-                handleFileEvent(at: finalURL, fileID: identity.inode, renamed: true)
-            } else if let missingSince = observed.missingSince {
-                // Keep the identity for a late rename event after the stale card is hidden.
-                if now.timeIntervalSince(missingSince) >= Self.missingProgressHoldDuration,
-                   progressBoxes[observed.token] == nil {
-                    _ = tracker.finish(token: observed.token, succeeded: false)
-                }
-                guard now.timeIntervalSince(missingSince) >= BrowserDownloadCompletionTracker.resolutionWindow else { continue }
-                observedDownloads.removeValue(forKey: identity)
-                if progressBoxes[observed.token] == nil {
-                    _ = tracker.finish(token: observed.token, succeeded: false)
-                }
-                releaseUnusedSubscription(for: observed.temporaryURL.deletingLastPathComponent())
-            } else {
-                observedDownloads[identity]?.missingSince = now
-            }
+        for identity in Array(observedDownloads.keys) {
+            settleMissingDownload(identity: identity, at: now)
         }
+    }
+
+    /// Hides a card whose temp file is gone. A still-published `NSProgress` must not pin it.
+    private func settleMissingDownload(identity: BrowserDownloadFileIdentity, at now: Date) {
+        guard let observed = observedDownloads[identity] else { return }
+        if BrowserDownloadFileIdentity(url: observed.temporaryURL) == identity {
+            observedDownloads[identity]?.missingSince = nil
+            return
+        }
+        if let finalURL = BrowserDownloadCompletionTracker.renamedFinalURL(
+            for: observed.temporaryURL, identity: identity, fileManager: fileManager
+        ) {
+            handleFileEvent(at: finalURL, fileID: identity.inode, renamed: true)
+            if observedDownloads[identity] == nil { return }
+        }
+        let missingSince = observed.missingSince ?? now
+        if observed.missingSince == nil {
+            observedDownloads[identity]?.missingSince = missingSince
+        }
+        if now.timeIntervalSince(missingSince) >= Self.missingProgressHoldDuration {
+            _ = tracker.finish(token: observed.token, succeeded: false)
+        }
+        // Keep the identity for a late rename event after the stale card is hidden.
+        guard now.timeIntervalSince(missingSince) >= BrowserDownloadCompletionTracker.resolutionWindow else { return }
+        observedDownloads.removeValue(forKey: identity)
+        _ = tracker.finish(token: observed.token, succeeded: false)
+        releaseUnusedSubscription(for: observed.temporaryURL.deletingLastPathComponent())
+    }
+
+    private func shouldDropPartDownload(
+        at url: URL,
+        runningBundleIdentifiers: Set<String>?,
+        writers: BrowserDownloadFileWriters?
+    ) -> Bool {
+        guard BrowserDownloadTempExtension(rawValue: url.pathExtension.lowercased()) == .part else {
+            return false
+        }
+        let resolved = writers ?? BrowserDownloadFileOpener.writers(ofFileAt: url)
+        // A closed handle is not evidence against Firefox. Only a non-browser opener is.
+        guard case let .inspected(bundles, hasOtherProcess) = resolved, hasOtherProcess else { return false }
+        return BrowserDownloadAgentResolver.agent(
+            forTempExtension: .part,
+            runningBundleIdentifiers: runningBundleIdentifiers ?? [],
+            writers: .inspected(browserBundleIdentifiers: bundles, hasOtherProcess: true)
+        ) == nil
+    }
+
+    private static func writersInclude(
+        _ agent: BrowserDownloadAgent,
+        _ writers: BrowserDownloadFileWriters?
+    ) -> Bool {
+        guard case let .inspected(bundles, _) = writers else { return false }
+        return agent.bundleIdentifiers.contains(where: bundles.contains)
     }
 
     private func emitCompletedTransfer(_ transfer: BrowserCompletedTransfer) {
@@ -1019,6 +1184,19 @@ public final class BrowserDownloadMonitor: ObservableObject {
                         runningBundleIdentifiers: runningBundleIdentifiers ?? []
                     )
                 )
+            }
+            if let fileURL = tracker.entries[token]?.fileURL,
+               BrowserDownloadTempExtension(rawValue: fileURL.pathExtension.lowercased()) != nil,
+               !fileManager.fileExists(atPath: fileURL.path) {
+                let missingSince = progressMissingSince[token] ?? now
+                if progressMissingSince[token] == nil {
+                    progressMissingSince[token] = missingSince
+                }
+                if now.timeIntervalSince(missingSince) >= Self.missingProgressHoldDuration {
+                    _ = tracker.finish(token: token, succeeded: false)
+                }
+            } else {
+                progressMissingSince.removeValue(forKey: token)
             }
             tracker.update(token: token, fraction: publishedFraction)
         }
@@ -1135,17 +1313,28 @@ public final class BrowserDownloadMonitor: ObservableObject {
     /// Quarantine gives a precise source; falls back to extension candidates intersected with running browsers when absent.
     private func resolveAgent(
         forFileAt url: URL,
-        runningBundleIdentifiers: Set<String>? = nil
+        runningBundleIdentifiers: Set<String>? = nil,
+        writers: BrowserDownloadFileWriters? = nil
     ) -> BrowserDownloadAgent? {
         let tempURL = temporaryFileURL(for: url)
         if let name = QuarantineAgentReader.agentName(ofFileAt: tempURL ?? url),
            let agent = BrowserDownloadAgentResolver.agent(forQuarantineAgentName: name) {
             return agent
         }
-        let tempExtension = (tempURL ?? url).pathExtension.lowercased()
+        let target = tempURL ?? url
+        let tempExtension = BrowserDownloadTempExtension(rawValue: target.pathExtension.lowercased())
+        let resolvedWriters: BrowserDownloadFileWriters
+        if let writers {
+            resolvedWriters = writers
+        } else if tempExtension == .part {
+            resolvedWriters = BrowserDownloadFileOpener.writers(ofFileAt: target)
+        } else {
+            resolvedWriters = .unknown
+        }
         return BrowserDownloadAgentResolver.agent(
-            forTempExtension: BrowserDownloadTempExtension(rawValue: tempExtension),
-            runningBundleIdentifiers: runningBundleIdentifiers ?? Self.runningBundleIdentifiers()
+            forTempExtension: tempExtension,
+            runningBundleIdentifiers: runningBundleIdentifiers ?? Self.runningBundleIdentifiers(),
+            writers: resolvedWriters
         )
     }
 

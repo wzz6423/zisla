@@ -49,7 +49,51 @@ struct BrowserDownloadAgentResolverTests {
             BrowserDownloadAgentResolver.agent(
                 forTempExtension: .part,
                 runningBundleIdentifiers: []
+            ) == nil
+        )
+    }
+
+    /// `.part` is also curl's temp suffix. An empty writer set is a non-browser tool,
+    /// even when Firefox itself is running. An unreadable writer list still requires Firefox.
+    @Test
+    func partSuffixIsFirefoxOnlyWithABrowserWriterOrARunningFirefox() {
+        let firefox = Set(["org.mozilla.firefox"])
+        let curl = BrowserDownloadFileWriters.inspected(browserBundleIdentifiers: [], hasOtherProcess: true)
+        let idle = BrowserDownloadFileWriters.inspected(browserBundleIdentifiers: [], hasOtherProcess: false)
+        #expect(
+            BrowserDownloadAgentResolver.agent(
+                forTempExtension: .part,
+                runningBundleIdentifiers: firefox,
+                writers: curl
+            ) == nil
+        )
+        #expect(
+            BrowserDownloadAgentResolver.agent(
+                forTempExtension: .part,
+                runningBundleIdentifiers: firefox,
+                writers: idle
+            ) == nil
+        )
+        #expect(
+            BrowserDownloadAgentResolver.agent(
+                forTempExtension: .part,
+                runningBundleIdentifiers: firefox,
+                writers: .unknown
             ) == .firefox
+        )
+        #expect(
+            BrowserDownloadAgentResolver.agent(
+                forTempExtension: .part,
+                runningBundleIdentifiers: [],
+                writers: .inspected(browserBundleIdentifiers: firefox, hasOtherProcess: false)
+            ) == .firefox
+        )
+        #expect(
+            BrowserDownloadAgentResolver.agent(
+                forTempExtension: .download,
+                runningBundleIdentifiers: [],
+                writers: curl
+            ) == .safari
         )
     }
 
@@ -885,6 +929,277 @@ struct BrowserDownloadMonitorLifecycleTests {
             #expect(transfers.count == 1)
             #expect(transfers.first?.directoryURL == chosen)
         }
+    }
+
+    @Test
+    @MainActor
+    func curlPartFilesDoNotAppearAsFirefoxDownloads() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let folder = root.appendingPathComponent("X", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let monitor = BrowserDownloadMonitor(directories: [folder], eventPaths: [], fileNameResolver: { _ in [:] })
+        var transfers: [BrowserCompletedTransfer] = []
+        monitor.onCompletedTransfer = { transfers.append($0) }
+        monitor.start()
+        defer { monitor.stop() }
+
+        let names = [
+            "NbILohcrqU50300_2127352238595244516_1.mp4",
+            "1A7jTZbsQH6xYqR_2127083133363253705_1.mp4",
+        ]
+        for name in names {
+            let temporary = folder.appendingPathComponent(name).appendingPathExtension("part")
+            try Data("partial".utf8).write(to: temporary)
+            let identity = try #require(BrowserDownloadFileIdentity(url: temporary))
+            monitor.handleFileEvent(
+                at: temporary, fileID: identity.inode, renamed: false,
+                runningBundleIdentifiers: ["org.mozilla.firefox"],
+                writers: .inspected(browserBundleIdentifiers: [], hasOtherProcess: true)
+            )
+            let completed = temporary.deletingPathExtension()
+            try FileManager.default.moveItem(at: temporary, to: completed)
+            monitor.handleFileEvent(
+                at: temporary, fileID: identity.inode, renamed: true,
+                runningBundleIdentifiers: ["org.mozilla.firefox"],
+                writers: .inspected(browserBundleIdentifiers: [], hasOtherProcess: true)
+            )
+            monitor.handleFileEvent(
+                at: completed, fileID: identity.inode, renamed: true,
+                runningBundleIdentifiers: ["org.mozilla.firefox"],
+                writers: .inspected(browserBundleIdentifiers: [], hasOtherProcess: true)
+            )
+        }
+        monitor.poll(at: Date())
+        #expect(monitor.snapshots.isEmpty)
+        #expect(transfers.isEmpty)
+    }
+
+    @Test
+    @MainActor
+    func partFileWithoutABrowserWriterIsDroppedWhenTheOpenerBecomesKnown() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let monitor = BrowserDownloadMonitor(directories: [root], eventPaths: [], fileNameResolver: { _ in [:] })
+        monitor.start()
+        defer { monitor.stop() }
+
+        let temporary = root.appendingPathComponent("video.mp4.part")
+        try Data("partial".utf8).write(to: temporary)
+        let identity = try #require(BrowserDownloadFileIdentity(url: temporary))
+        monitor.handleFileEvent(
+            at: temporary, fileID: identity.inode, renamed: false,
+            runningBundleIdentifiers: ["org.mozilla.firefox"],
+            writers: .unknown
+        )
+        #expect(monitor.snapshot?.agent == .firefox)
+        #expect(monitor.snapshot?.isFinished == false)
+
+        monitor.handleFileEvent(
+            at: temporary, fileID: identity.inode, renamed: false,
+            runningBundleIdentifiers: ["org.mozilla.firefox"],
+            writers: .inspected(browserBundleIdentifiers: [], hasOtherProcess: true)
+        )
+        #expect(monitor.snapshots.isEmpty)
+
+        monitor.handleFileEvent(
+            at: temporary, fileID: identity.inode, renamed: false,
+            runningBundleIdentifiers: ["org.mozilla.firefox"],
+            writers: .unknown
+        )
+        #expect(monitor.snapshot?.agent == .firefox)
+        monitor.handleFileEvent(
+            at: temporary, fileID: identity.inode, renamed: false,
+            runningBundleIdentifiers: ["org.mozilla.firefox"],
+            writers: .inspected(browserBundleIdentifiers: [], hasOtherProcess: false)
+        )
+        #expect(monitor.snapshot?.agent == .firefox)
+        #expect(monitor.snapshot?.isFinished == false)
+    }
+
+    @Test
+    @MainActor
+    func missingPartFileDoesNotStartADownloadWhenTheWriterIsUnknown() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let monitor = BrowserDownloadMonitor(directories: [root], eventPaths: [], fileNameResolver: { _ in [:] })
+        monitor.start()
+        defer { monitor.stop() }
+
+        let temporary = root.appendingPathComponent("video.mp4.part")
+        try Data("partial".utf8).write(to: temporary)
+        let identity = try #require(BrowserDownloadFileIdentity(url: temporary))
+        try FileManager.default.removeItem(at: temporary)
+        monitor.handleFileEvent(
+            at: temporary, fileID: identity.inode, renamed: true,
+            runningBundleIdentifiers: ["org.mozilla.firefox"],
+            writers: .unknown
+        )
+        monitor.poll(at: Date().addingTimeInterval(1))
+        #expect(monitor.snapshots.isEmpty)
+    }
+
+    @Test
+    @MainActor
+    func renamedPartFileFinishesFromTheOldPathEvent() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let monitor = BrowserDownloadMonitor(directories: [root], eventPaths: [], fileNameResolver: { _ in [:] })
+        var transfers: [BrowserCompletedTransfer] = []
+        monitor.onCompletedTransfer = { transfers.append($0) }
+        monitor.start()
+        defer { monitor.stop() }
+
+        let temporary = root.appendingPathComponent("video.mp4.part")
+        let completed = temporary.deletingPathExtension()
+        try Data("partial".utf8).write(to: temporary)
+        let identity = try #require(BrowserDownloadFileIdentity(url: temporary))
+        monitor.handleFileEvent(
+            at: temporary, fileID: identity.inode, renamed: false,
+            runningBundleIdentifiers: ["org.mozilla.firefox"],
+            writers: .inspected(browserBundleIdentifiers: ["org.mozilla.firefox"], hasOtherProcess: false)
+        )
+        #expect(monitor.snapshot?.agent == .firefox)
+        #expect(monitor.snapshot?.isFinished == false)
+
+        try FileManager.default.moveItem(at: temporary, to: completed)
+        monitor.handleFileEvent(
+            at: temporary, fileID: identity.inode, renamed: true,
+            runningBundleIdentifiers: ["org.mozilla.firefox"],
+            writers: .inspected(browserBundleIdentifiers: ["org.mozilla.firefox"], hasOtherProcess: false)
+        )
+        #expect(monitor.snapshot?.isFinished == true)
+        #expect(monitor.snapshot?.fileName == "video.mp4")
+        #expect(transfers.map(\.fileName) == ["video.mp4"])
+    }
+
+    @Test
+    @MainActor
+    func publishedProgressDoesNotKeepACardAfterTheTemporaryFileIsGone() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let downloads = root.appendingPathComponent("Downloads", isDirectory: true)
+        let elsewhere = root.appendingPathComponent("Elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let monitor = BrowserDownloadMonitor(directories: [downloads], eventPaths: [], fileNameResolver: { _ in [:] })
+        monitor.start()
+        defer { monitor.stop() }
+
+        let completed = downloads.appendingPathComponent("report.pdf")
+        let temporary = completed.appendingPathExtension("crdownload")
+        try Data("done".utf8).write(to: completed)
+        try Data("partial".utf8).write(to: temporary)
+        let identity = try #require(BrowserDownloadFileIdentity(url: temporary))
+        monitor.handleFileEvent(
+            at: temporary, fileID: identity.inode, renamed: false,
+            runningBundleIdentifiers: ["com.google.Chrome"]
+        )
+        let progress = Progress(totalUnitCount: 100)
+        progress.kind = .file
+        progress.fileOperationKind = .downloading
+        progress.fileURL = completed
+        progress.completedUnitCount = 40
+        progress.publish()
+        defer { progress.unpublish() }
+
+        let deadline = ContinuousClock.now + .seconds(3)
+        while (monitor.snapshot?.fraction ?? 0) < 0.4 && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(monitor.snapshots.count == 1)
+        #expect((monitor.snapshot?.fraction ?? 0) >= 0.4)
+        #expect(monitor.snapshot?.isFinished == false)
+
+        try FileManager.default.moveItem(at: temporary, to: elsewhere.appendingPathComponent(temporary.lastPathComponent))
+        let markedMissing = Date()
+        monitor.poll(at: markedMissing)
+        monitor.poll(at: markedMissing.addingTimeInterval(1))
+        #expect(monitor.snapshots.allSatisfy(\.isFinished))
+        #expect(!progress.isFinished)
+    }
+
+    @Test
+    @MainActor
+    func publishedProgressWithoutAFileEventDismissesAfterItsTemporaryFileDisappears() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let downloads = root.appendingPathComponent("Downloads", isDirectory: true)
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let monitor = BrowserDownloadMonitor(directories: [downloads], eventPaths: [], fileNameResolver: { _ in [:] })
+        monitor.start()
+        defer { monitor.stop() }
+
+        let temporary = downloads.appendingPathComponent("video.mp4.crdownload")
+        try Data("partial".utf8).write(to: temporary)
+        let progress = Progress(totalUnitCount: 100)
+        progress.kind = .file
+        progress.fileOperationKind = .downloading
+        progress.fileURL = temporary
+        progress.completedUnitCount = 40
+        progress.publish()
+        defer { progress.unpublish() }
+
+        let deadline = ContinuousClock.now + .seconds(3)
+        while monitor.snapshot == nil && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(monitor.snapshot?.isFinished == false)
+
+        try FileManager.default.removeItem(at: temporary)
+        let markedMissing = Date()
+        monitor.poll(at: markedMissing)
+        monitor.poll(at: markedMissing.addingTimeInterval(1))
+        #expect(monitor.snapshots.allSatisfy(\.isFinished))
+        #expect(!progress.isFinished)
+    }
+
+    @Test
+    @MainActor
+    func removedTemporaryFileDismissesEvenIfProgressStaysPublished() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let downloads = root.appendingPathComponent("Downloads", isDirectory: true)
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let monitor = BrowserDownloadMonitor(directories: [downloads], eventPaths: [], fileNameResolver: { _ in [:] })
+        monitor.start()
+        defer { monitor.stop() }
+
+        let temporary = downloads.appendingPathComponent("video.mp4.crdownload")
+        try Data("partial".utf8).write(to: temporary)
+        let identity = try #require(BrowserDownloadFileIdentity(url: temporary))
+        monitor.handleFileEvent(
+            at: temporary, fileID: identity.inode, renamed: false,
+            runningBundleIdentifiers: ["com.google.Chrome"]
+        )
+        let progress = Progress(totalUnitCount: 100)
+        progress.kind = .file
+        progress.fileOperationKind = .downloading
+        progress.fileURL = temporary
+        progress.completedUnitCount = 40
+        progress.publish()
+        defer { progress.unpublish() }
+
+        let deadline = ContinuousClock.now + .seconds(3)
+        while (monitor.snapshot?.fraction ?? 0) < 0.4 && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect((monitor.snapshot?.fraction ?? 0) >= 0.4)
+
+        try FileManager.default.removeItem(at: temporary)
+        monitor.handleFileEvent(at: temporary, fileID: identity.inode, renamed: false, removed: true)
+        #expect(monitor.snapshots.allSatisfy(\.isFinished))
+        #expect(!progress.isFinished)
     }
 
     @Test
