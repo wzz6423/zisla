@@ -911,6 +911,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var hoverActivationEnabled: Bool
     public var windowPreviewsEnabled: Bool
     public var activityNoticeDisplayDuration: ActivityNoticeDisplayDuration
+    /// An unset choice preserves the previous visibility for the current display configuration.
+    public var idleIslandVisible: Bool?
     public var focusModeNoticeDisplayDuration: FocusModeNoticeDisplayDuration
     /// An empty set means activity notices appear on all currently connected displays.
     public var activityNoticeDisplayIDs: Set<UInt32>
@@ -952,6 +954,16 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             mode: islandLayoutStyle == .pill ? .pill : .notch,
             placement: islandPlacement, lastCustomPlacement: lastCustomIslandPlacement
         )
+    }
+    public func showsIdleIsland(displayCount: Int) -> Bool {
+        idleIslandVisible ?? (islandLayoutStyle == .pill || displayCount > 1)
+    }
+    public var supportsHidingIdleIsland: Bool {
+        islandLayoutStyle.supportsHidingIdleIsland(at: islandPlacement.mode)
+    }
+    public func supportsHidingIdleIsland(on displayID: String) -> Bool {
+        let display = islandDisplaySettings(for: displayID)
+        return display.mode.layoutStyle?.supportsHidingIdleIsland(at: display.placement.mode) == true
     }
     public private(set) var islandPillWidth: Double
     public private(set) var islandPillHeight: Double
@@ -1107,6 +1119,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         hoverActivationEnabled: Bool = true,
         windowPreviewsEnabled: Bool = true,
         activityNoticeDisplayDuration: ActivityNoticeDisplayDuration = .threeSeconds,
+        idleIslandVisible: Bool? = nil,
         focusModeNoticeDisplayDuration: FocusModeNoticeDisplayDuration = .threeSeconds,
         activityNoticeDisplayIDs: Set<UInt32> = [],
         appearanceMode: AppearanceMode = .system,
@@ -1273,6 +1286,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.hoverActivationEnabled = hoverActivationEnabled
         self.windowPreviewsEnabled = windowPreviewsEnabled
         self.activityNoticeDisplayDuration = activityNoticeDisplayDuration
+        self.idleIslandVisible = idleIslandVisible
         self.focusModeNoticeDisplayDuration = focusModeNoticeDisplayDuration
         self.activityNoticeDisplayIDs = activityNoticeDisplayIDs
         self.appearanceMode = appearanceMode
@@ -1454,6 +1468,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case hoverActivationEnabled
         case windowPreviewsEnabled
         case activityNoticeDisplayDuration
+        case idleIslandVisible
         case focusModeNoticeDisplayDuration
         case activityNoticeDisplayIDs
         case appearanceMode
@@ -1822,6 +1837,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             ActivityNoticeDisplayDuration.self,
             forKey: .activityNoticeDisplayDuration
         ) ?? defaults.activityNoticeDisplayDuration
+        idleIslandVisible = try? container.decode(Bool.self, forKey: .idleIslandVisible)
         focusModeNoticeDisplayDuration = try container.decodeIfPresent(
             FocusModeNoticeDisplayDuration.self,
             forKey: .focusModeNoticeDisplayDuration

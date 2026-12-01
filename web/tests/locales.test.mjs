@@ -165,6 +165,19 @@ test('per-display modes are authored and rendered in every locale', () => {
   assert.match(english.faq.items.multiDisplay.answer, /With one screen.*hidden.*reconnecting restores/);
 });
 
+test('idle island preference is authored and rendered in every locale', () => {
+  const englishPreference = english.help.preferences[0];
+  assert.match(englishPreference, /Notifications and Wellbeing.*Show Island When Idle/);
+  assert.match(englishPreference, /Custom-position islands stay visible/);
+  for (const locale of siteLocales) {
+    const preference = authoredCatalogs.get(locale)?.help?.preferences?.[0];
+    assert.ok(preference, `${locale} must author the idle island instructions`);
+    assert.equal(site.getSiteContent(locale).help.preferences[0], preference);
+    if (locale !== 'en') assert.notEqual(preference, englishPreference, `${locale} copied English instructions`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(preference)));
+  }
+});
+
 test('clipboard image text search is authored and rendered in every locale', () => {
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale)?.showcase?.modules?.clipboard?.caption;

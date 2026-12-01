@@ -4,6 +4,20 @@ import Testing
 
 struct IslandDisplaySettingsTests {
     @Test
+    func idleIslandChoiceDecodesWithoutChangingLegacyDefaults() throws {
+        let empty = try JSONDecoder().decode(FeatureSettings.self, from: Data("{}".utf8))
+        #expect(empty.idleIslandVisible == nil)
+        #expect(!empty.showsIdleIsland(displayCount: 1))
+        #expect(empty.showsIdleIsland(displayCount: 2))
+        var pill = empty
+        pill.islandLayoutStyle = .pill
+        #expect(pill.showsIdleIsland(displayCount: 1))
+        let invalid = try JSONDecoder().decode(FeatureSettings.self, from: Data(#"{"idleIslandVisible":"invalid","mediaEnabled":false}"#.utf8))
+        #expect(invalid.idleIslandVisible == nil)
+        #expect(!invalid.mediaEnabled)
+    }
+
+    @Test
     func customIslandCapabilitiesUseOnlyConnectedVisibleDisplays() {
         var settings = FeatureSettings(islandDisplaySettings: [
             "external": IslandDisplaySettings(mode: .pill, placement: IslandPlacement(mode: .custom, edge: .left)),

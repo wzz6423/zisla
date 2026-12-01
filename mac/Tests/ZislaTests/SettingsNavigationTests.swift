@@ -351,6 +351,35 @@ struct SettingsNavigationTests {
             == [22, 11, 33])
     }
 
+    @Test @MainActor
+    func idleIslandSettingShowsTheNamesOfOnlyTheAffectedDisplays() {
+        let locale = Locale(identifier: "en")
+        let displays = [
+            ActivityNoticeDisplay(id: 1, name: "Built-in Display", persistentID: "internal"),
+            ActivityNoticeDisplay(id: 2, name: "External Display", persistentID: "external"),
+        ]
+        var settings = FeatureSettings(islandLayoutStyle: .pill)
+        settings.islandDisplaySettings["external"] = IslandDisplaySettings(mode: .pill, placement: IslandPlacement(mode: .custom))
+        #expect(SettingsView.idleIslandVisibilityDetail(for: settings, displays: displays, locale: locale) == "Only applies to Built-in Display")
+        let itemTitle = "空闲时显示灵动岛"
+        func search() -> [SettingsSearchItem] {
+            SettingsSearchIndex.results(for: "Show Island When Idle", settings: settings, locale: locale,
+                                        displayCount: displays.count, displayIDs: displays.map(\.persistentID))
+        }
+        #expect(search().first?.anchor == .row(itemTitle))
+        settings.islandDisplaySettings["internal"] = IslandDisplaySettings(mode: .hidden)
+        #expect(SettingsView.idleIslandVisibilityDetail(for: settings, displays: displays, locale: locale) == nil)
+        #expect(search().isEmpty)
+        settings.islandPlacement = IslandPlacement(mode: .custom)
+        #expect(SettingsView.idleIslandVisibilityDetail(for: settings, displays: [], locale: locale) == nil)
+        settings.islandLayoutStyle = .notch
+        #expect(SettingsView.idleIslandVisibilityDetail(for: settings, displays: [], locale: locale)
+            == "For Notch Mode and Camera Position")
+        settings.islandDisplaySettings = [:]
+        #expect(SettingsView.idleIslandVisibilityDetail(for: settings, displays: displays, locale: locale)
+            == "For Notch Mode and Camera Position")
+    }
+
     @Test
     func informationPagesAndMailNavigationAreLocalizedInEveryLanguage() throws {
         let mailSection = try #require(SettingsSection(rawValue: "mail"))

@@ -1661,6 +1661,7 @@ struct SettingsView: View {
                     .disabled(!model.settingsStore.settings.sideNoticesEnabled)
                 }
                 rowDivider
+                idleIslandVisibilityRow
                 settingRow(
                     symbol: "moon.fill",
                     title: "专注模式展示",
@@ -1709,6 +1710,38 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var idleIslandVisibilityRow: some View {
+        let displays = activityNoticeDisplays
+        if let detail = Self.idleIslandVisibilityDetail(for: settingsStore.settings, displays: displays, locale: locale) {
+            settingRow(symbol: "rectangle.topthird.inset.filled", title: "空闲时显示灵动岛", detail: detail) {
+                Toggle(AppLocalization.string("空闲时显示灵动岛", locale: locale), isOn: Binding(
+                    get: { settingsStore.settings.showsIdleIsland(displayCount: displays.count) },
+                    set: { settingsStore.settings.idleIslandVisible = $0 }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+            }
+            rowDivider
+        }
+    }
+
+    static func idleIslandVisibilityDetail(
+        for settings: FeatureSettings, displays: [ActivityNoticeDisplay], locale: Locale
+    ) -> String? {
+        if displays.count > 1 {
+            let affected = displays.filter { settings.supportsHidingIdleIsland(on: $0.persistentID) }
+            guard !affected.isEmpty else { return nil }
+            if affected.count < displays.count {
+                let names = affected.map(\.name).formatted(.list(type: .and).locale(locale))
+                return AppLocalization.format("仅在 %@ 生效", locale: locale, [names])
+            }
+        } else if !settings.supportsHidingIdleIsland {
+            return nil
+        }
+        return AppLocalization.string("仅适用于刘海模式和摄像头位置", locale: locale)
     }
 
     private var mailContent: some View {

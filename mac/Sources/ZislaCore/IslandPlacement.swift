@@ -3,6 +3,10 @@ import Foundation
 public enum IslandLayoutStyle: String, Codable, CaseIterable, Sendable {
     case notch
     case pill
+
+    public func supportsHidingIdleIsland(at placement: IslandPlacementMode) -> Bool {
+        self == .notch || placement == .camera
+    }
 }
 
 public enum IslandEdge: String, Codable, CaseIterable, Sendable {

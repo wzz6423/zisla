@@ -153,6 +153,9 @@
 "在灵动岛肩部显示任务变化" = "Hiển thị thay đổi nhiệm vụ ở vai Dynamic Island";
 "专注时在收起态灵动岛显示剩余时间" = "Hiển thị thời gian còn lại trong Dynamic Island thu gọn khi tập trung";
 "活动展示" = "Hiển thị Hoạt động";
+"空闲时显示灵动岛" = "Hiện đảo khi không có hoạt động";
+"仅适用于刘海模式和摄像头位置" = "Cho chế độ phần khuyết và vị trí camera";
+"仅在 %@ 生效" = "Chỉ áp dụng trên %@";
 "播放与 AI 任务的折叠时长" = "Thời lượng thu gọn cho phát và nhiệm vụ AI";
 "专注模式展示" = "Hiển thị Chế độ Tập trung";
 "开启或切换专注模式时的显示时长" = "Thời lượng hiển thị khi bật hoặc chuyển chế độ tập trung";

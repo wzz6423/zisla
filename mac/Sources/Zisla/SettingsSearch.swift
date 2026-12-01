@@ -142,7 +142,12 @@ enum SettingsSearchIndex {
         entry(.dailyBriefing, "简报内容", anchor: .row("简报内容"), keywords: DailyBriefingContent.allCases.map(\.title))
         rows(.dailyBriefing, ["简报模板", "导出时间"])
         rows(.workflow, ["播放来源", "歌词与歌曲信息", "收起态音乐样式", "音乐动效"])
-        rows(.notifications, ["活动展示", "专注模式展示"])
+        rows(.notifications, ["活动展示"])
+        let multiDisplayIDs = displayCount > 1 ? displayIDs : nil
+        let supportsIdleIslandVisibility = multiDisplayIDs?.contains(where: settings.supportsHidingIdleIsland(on:))
+            ?? settings.supportsHidingIdleIsland
+        if supportsIdleIslandVisibility { rows(.notifications, ["空闲时显示灵动岛"]) }
+        rows(.notifications, ["专注模式展示"])
         if settings.userCareEnabled {
             entry(.notifications, "关怀提醒间隔", anchor: .row("关怀提醒间隔"), keywords: ["用户关怀", "小时", "分钟", "秒"])
         }

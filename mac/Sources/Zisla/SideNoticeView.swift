@@ -15,6 +15,7 @@ final class SideNoticeDisplayState: ObservableObject {
     @Published var compactWingHeight: CGFloat = 34
     @Published var reserveCompactWing = false
     @Published var compactStatusHidden = false
+    @Published var isIdleNotch = false
     var compactStatusIDs: Set<String> = []
     /// Physical notch width; the detailed music layout must leave a gap here in the center. 0 on simulated-island devices.
     @Published var compactBarCenterInset: CGFloat = 0
@@ -262,9 +263,16 @@ struct CompactStatusBarView: View {
                 panelFrame: CGRect(origin: .zero, size: geometry.size), animation: nil
             )
             CompactStatusBarSurface(frame: layout.frame, panelFrame: layout.panelFrame) { size in
-                compactSurfaceContent(size: size, at: date, animatesLogo: animatesLogo)
-                    .environmentObject(pomodoro)
-                    .environment(\.layoutDirection, layoutDirection)
+                if displayState.isIdleNotch {
+                    CompactIslandShape(layoutStyle: settings.islandLayoutStyle)
+                        .fill(.black)
+                        .frame(width: size.width, height: size.height)
+                        .ignoresSafeArea(edges: .top)
+                } else {
+                    compactSurfaceContent(size: size, at: date, animatesLogo: animatesLogo)
+                        .environmentObject(pomodoro)
+                        .environment(\.layoutDirection, layoutDirection)
+                }
             }
             .animation(reduceMotion ? nil : layout.animation, value: layout.frame)
             .environment(\.layoutDirection, .leftToRight)

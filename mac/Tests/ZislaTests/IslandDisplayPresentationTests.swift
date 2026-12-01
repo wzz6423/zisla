@@ -165,6 +165,22 @@ struct IslandDisplayPresentationTests {
         #expect(hosts.allSatisfy { $0.window?.isVisible == false })
         presenter.setPlacementSelectionActive(false)
         #expect(hosts.allSatisfy { $0.window?.isVisible == true })
+
+        store.settings.idleIslandVisible = false
+        presenter.setStatusIcons([])
+        #expect(primaryHost.window?.isVisible == false, "An unselected display has no activity to keep the notch visible")
+        #expect(externalHost.window?.isVisible == true, "The custom island stays visible with the switch off")
+
+        presenter.setDisplayIDs([primary.displayID])
+        #expect(primaryHost.window?.isVisible == true, "A visible activity takes precedence over the switch")
+        queue.removeAll()
+        presenter.setStatusIcons([])
+        #expect(primaryHost.window?.isVisible == false && externalHost.window?.isVisible == true)
+
+        store.settings.islandDisplaySettings["primary"]?.mode = .hidden
+        store.settings.idleIslandVisible = true
+        presenter.setStatusIcons([])
+        #expect(primaryHost.window?.isVisible == false && externalHost.window?.isVisible == true)
     }
 
     @Test

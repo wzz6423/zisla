@@ -103,7 +103,8 @@ Trình tải cần `yt-dlp`; `ffmpeg` tùy chọn. Office sang PDF cần LibreOf
 ## Thiết kế không gây cản trở
 
 - Hỗ trợ nhiều màn hình, Spaces và ứng dụng toàn màn hình thông thường mà không kích hoạt hay lấy tiêu điểm.
-- Khi kết nối nhiều màn hình, Cài đặt → Chung → Chế độ màn hình cho phép chọn chế độ Dynamic Island (vị trí camera hoặc tùy chỉnh), chế độ phần khuyết hoặc ẩn riêng từng màn hình. Với một màn hình, mục này được ẩn và dùng giao diện chung; kết nối lại sẽ khôi phục cấu hình đã lưu của từng màn hình. Tất cả màn hình đang bật hiển thị đảo đều giữ đảo thu gọn cùng lúc. Việc mở rộng, thao tác nhanh, ghi âm và thông báo tạm thời chỉ thay thế đảo trên màn hình tương ứng; chọn màn hình thông báo chỉ lọc nội dung, không ẩn đảo đang chờ.
+- Khi kết nối nhiều màn hình, Cài đặt → Chung → Chế độ màn hình cho phép chọn chế độ Dynamic Island (vị trí camera hoặc tùy chỉnh), chế độ phần khuyết hoặc ẩn riêng từng màn hình. Với một màn hình, mục này được ẩn và dùng giao diện chung; kết nối lại sẽ khôi phục cấu hình đã lưu của từng màn hình. Việc mở rộng, thao tác nhanh, ghi âm và thông báo tạm thời chỉ thay thế đảo trên màn hình tương ứng. Bạn có thể chọn riêng màn hình hiển thị thông báo hoạt động.
+- Trong Cài đặt → Thông báo và chăm sóc, bật «Hiện đảo khi không có hoạt động» để hiện đảo màu đen ở chế độ phần khuyết hoặc vị trí camera khi không có hoạt động. Tắt tùy chọn để ẩn đảo ở trạng thái này. Đảo ở vị trí tùy chỉnh vẫn hiển thị. Khi các màn hình dùng chế độ khác nhau, mục cài đặt sẽ nêu tên màn hình được áp dụng.
 - Khi ẩn không có cửa sổ trong suốt thường trực bắt chuột hoặc vòng khung hình; theo dõi sự kiện toàn cục và kiểm tra hình học kích hoạt mở.
 - Dùng một vật liệu hệ thống; chuyển nền đục khi Reduce Transparency bật.
 - Phát hiện phần khuyết thật từ vùng an toàn hệ thống; màn hình ngoài không có dùng lớp phủ cùng đường viền.

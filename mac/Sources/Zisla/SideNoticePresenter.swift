@@ -269,14 +269,22 @@ final class SideNoticePresenter {
                     ? max(ScreenLayoutConfiguration.cameraPillCenterWidth, screenLayout.centerOcclusionWidth)
                     : screenLayout.centerOcclusionWidth) : screenLayout.topology.hasPhysicalNotch
                 ? screenLayout.collapsedFrame.width : 0)
-            let compactBarFrame = compactFrame(for: snapshot, notices: compactNotices, at: date,
-                                               statusHidden: displayState.compactStatusHidden)
+            let isSweeping = noticesEnabled && resultSweep.current != nil
+            let presentation = compactBarPresentation(
+                for: snapshot, layout: screenLayout, configuration: configuration, settings: settings,
+                notices: displayState.compactStatusHidden && !isSweeping ? [] : compactNotices,
+                isSweeping: isSweeping, displayCount: snapshots.count
+            )
+            let compactBarFrame = presentation?.frame
                 ?? (screenLayout.style == .pill ? screenLayout.collapsedFrame : layoutEngine.compactBarFrame(for: snapshot))
             displayState.update(\.compactWingsEnabled, to: false)
             displayState.update(\.compactWingHeight, to: screenLayout.edge.isVertical ? compactBarFrame.width : compactBarFrame.height)
             displayState.update(\.reserveCompactWing, to: false)
             updateCompactBar(
                 screen: snapshot,
+                settings: settings,
+                presentation: presentation,
+                notices: compactNotices,
                 panels: panels,
                 rejoiningActiveSpace: rejoiningActiveSpace,
                 presentsNewCompactStatus: presentsNewCompactStatus,
@@ -342,6 +350,7 @@ final class SideNoticePresenter {
         let notices = (noticesEnabled ? notices : []).filter {
             $0.id != AIAccountBalanceNoticeController.pinnedID || settings.supportsStatusIconsInIsland
         }
+        let isSweeping = noticesEnabled && resultSweep.current != nil
         var configuration = settings.islandScreenConfiguration
         if configuration.layoutStyle == .pill, configuration.placement.mode == .custom,
            suppression.isTransientNoticePresented, let transientMessage {
@@ -351,15 +360,14 @@ final class SideNoticePresenter {
             return configuration
         }
         if let information = FloatingIslandInformationLayout(
-               notices: statusHidden ? [] : notices, icons: availableStatusIcons,
-               settings: settings, item: media.snapshot, at: date
-           ), !suppression.isVoiceRecording, !suppression.isTransientNoticePresented,
-           !noticesEnabled || resultSweep.current == nil {
+            notices: statusHidden ? [] : notices, icons: availableStatusIcons,
+            settings: settings, item: media.snapshot, at: date
+        ), !suppression.isVoiceRecording, !suppression.isTransientNoticePresented, !isSweeping {
             configuration.statusIconSize = information.size
             return configuration
         }
         let sizing = layoutEngine.compactBarSizing(
-            for: statusHidden && resultSweep.current == nil ? [] : notices, settings: settings,
+            for: statusHidden && !isSweeping ? [] : notices, settings: settings,
             browserDownloadCount: settings.showsBrowserDownloadProgress
                 ? browserDownloads.snapshots.count : 0
         )
@@ -382,8 +390,7 @@ final class SideNoticePresenter {
         )
         if settings.effectiveStatusIconDestination == .island,
            sizing == nil || (selectedPriority == .systemMonitor && sizing?.customPillPresentation?.priority != nil),
-           !suppression.isVoiceRecording, !suppression.isTransientNoticePresented,
-           !noticesEnabled || resultSweep.current == nil {
+           !suppression.isVoiceRecording, !suppression.isTransientNoticePresented, !isSweeping {
             configuration.statusIconSize = IslandStatusIconLayout.size(icons: availableStatusIcons,
                                                                        edge: configuration.placement.edge)
             configuration.expandsForDetailedStatus = false
@@ -406,19 +413,42 @@ final class SideNoticePresenter {
         let configuration = compactConfiguration(for: notices, at: date, statusHidden: statusHidden, settings: settings,
                                                  displayID: snapshot.displayID, noticesEnabled: noticesEnabled)
         let layout = ScreenLayoutEngine(configuration: configuration).layout(for: snapshot)
-        if configuration.layoutStyle == .pill {
-            return layout.collapsedFrame
-        }
-        return Self.resultSweepFrame(
-            statusFrame: layoutEngine.compactBarFrame(
+        let isSweeping = noticesEnabled && resultSweep.current != nil
+        return compactBarPresentation(
+            for: snapshot, layout: layout, configuration: configuration, settings: settings,
+            notices: statusHidden && !isSweeping ? [] : notices, isSweeping: isSweeping, displayCount: snapshots.count
+        )?.frame
+    }
+
+    private struct CompactBarPresentation {
+        let frame: CGRect
+        let isIdleNotch: Bool
+    }
+
+    private func compactBarPresentation(
+        for snapshot: ScreenSnapshot, layout: ScreenOverlayLayout, configuration: ScreenLayoutConfiguration,
+        settings: FeatureSettings, notices: [IslandNotice], isSweeping: Bool, displayCount: Int
+    ) -> CompactBarPresentation? {
+        if layout.style == .pill {
+            if !settings.supportsHidingIdleIsland || isSweeping || configuration.compactStatusLength != nil {
+                return CompactBarPresentation(frame: layout.collapsedFrame, isIdleNotch: false)
+            }
+        } else {
+            let statusFrame = layoutEngine.compactBarFrame(
                 for: snapshot, notices: notices, settings: settings,
-                browserDownloadCount: settings.showsBrowserDownloadProgress
-                    ? browserDownloads.snapshots.count : 0
-            ),
-            idleFrame: layoutEngine.compactBarFrame(for: snapshot),
-            hasPhysicalNotch: ScreenLayoutEngine().layout(for: snapshot).topology.hasPhysicalNotch,
-            isSweeping: noticesEnabled && resultSweep.current != nil
-        ) ?? (snapshots.count > 1 ? layout.collapsedFrame : nil)
+                browserDownloadCount: settings.showsBrowserDownloadProgress ? browserDownloads.snapshots.count : 0
+            )
+            if let frame = Self.resultSweepFrame(
+                statusFrame: statusFrame,
+                idleFrame: layoutEngine.compactBarFrame(for: snapshot),
+                hasPhysicalNotch: layout.topology.hasPhysicalNotch,
+                isSweeping: isSweeping
+            ) {
+                return CompactBarPresentation(frame: frame, isIdleNotch: false)
+            }
+        }
+        guard settings.showsIdleIsland(displayCount: displayCount) else { return nil }
+        return CompactBarPresentation(frame: layout.collapsedFrame, isIdleNotch: true)
     }
 
     static func resultSweepFrame(
@@ -481,36 +511,27 @@ final class SideNoticePresenter {
 
     private func updateCompactBar(
         screen snapshot: ScreenSnapshot,
+        settings: FeatureSettings,
+        presentation: CompactBarPresentation?,
+        notices: [IslandNotice],
         panels: DisplayPanels,
         rejoiningActiveSpace: Bool,
         presentsNewCompactStatus: Bool,
         at date: Date
     ) {
         let displayState = panels.displayState
-        guard let settings = settingsStore.settings.islandSettings(for: snapshot, displayCount: screenSnapshotProvider().count) else { return }
-        var compactNotices = (displayState.noticesEnabled ? resultSweep.presentationNotices(from: queue.left + queue.right) : []).filter {
-            $0.id != AIAccountBalanceNoticeController.pinnedID || settings.supportsStatusIconsInIsland
-        }
-        if displayState.hidesVoiceProcessingIndicator {
-            compactNotices = Self.noticesWithoutVoiceProcessing(compactNotices)
-        }
-        let showsCompactBar = settings.islandLayoutStyle == .pill || screenSnapshotProvider().count > 1
-            || (displayState.noticesEnabled && resultSweep.current != nil) || (
-                !displayState.compactStatusHidden && compactNotices.contains(where: Self.isCompactNotice)
-            )
-        guard showsCompactBar || panels.compactBar?.isVisible == true else {
+        let showsCompactBar = presentation != nil
+        guard showsCompactBar || (panels.compactBar?.isVisible == true && !displayState.isIdleNotch) else {
             panels.hideCompactBar()
             return
         }
+        let isIdleNotch = presentation?.isIdleNotch == true
+        displayState.update(\.isIdleNotch, to: isIdleNotch)
+        let visibilityChanged = panels.showsCompactBar != showsCompactBar
+        panels.showsCompactBar = showsCompactBar
         let configuration = settings.islandScreenConfiguration
         let layout = ScreenLayoutEngine(configuration: configuration).layout(for: snapshot)
-        guard let frame = showsCompactBar
-            ? compactFrame(for: snapshot, notices: compactNotices, at: date,
-                           statusHidden: displayState.compactStatusHidden)
-            : layout.collapsedFrame else {
-            panels.hideCompactBar()
-            return
-        }
+        let frame = presentation?.frame ?? layout.collapsedFrame
         let targetPanelFrame = frame.integral
         if layout.topology.hasPhysicalNotch {
             displayState.update(\.compactBarCenterInset, to: layout.topology.anchorFrame.width)
@@ -526,10 +547,10 @@ final class SideNoticePresenter {
             panels.compactScreenFrame = snapshot.frame
         }
         let information = FloatingIslandInformationLayout(
-            notices: displayState.compactStatusHidden ? [] : compactNotices, icons: displayState.statusIcons,
+            notices: displayState.compactStatusHidden ? [] : notices, icons: displayState.statusIcons,
             settings: settings, item: media.snapshot, at: date
         )
-        panel.ignoresMouseEvents = Self.compactPanelIgnoresMouseEvents(
+        panel.ignoresMouseEvents = isIdleNotch || Self.compactPanelIgnoresMouseEvents(
             statusIcons: displayState.statusIcons, information: information
         )
         panel.level = isScreenshotActive ? IslandPanel.onBottomLevel : IslandPanel.onTopLevel
@@ -538,7 +559,7 @@ final class SideNoticePresenter {
         }
         if displayState.compactLayout?.frame != frame
             || panels.compactConfiguration != configuration || panels.compactScreenFrame != snapshot.frame
-            || presentsNewCompactStatus {
+            || presentsNewCompactStatus || visibilityChanged {
             panels.compactResizeTask?.cancel()
             panels.compactResizeTask = nil
             let animated = !reduceMotion()
@@ -775,11 +796,13 @@ private final class DisplayPanels {
     var compactBar: IslandPanel?
     var compactConfiguration: ScreenLayoutConfiguration?
     var compactScreenFrame: CGRect?
+    var showsCompactBar = false
     var compactResizeTask: Task<Void, Never>?
 
     func hideCompactBar() {
         compactResizeTask?.cancel()
         compactResizeTask = nil
+        showsCompactBar = false
         compactBar?.orderOut(nil)
         displayState.compactLayout = nil
     }
