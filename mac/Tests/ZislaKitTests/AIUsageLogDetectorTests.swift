@@ -1063,6 +1063,159 @@ struct AIUsageLogDetectorTests {
         #expect(samples.map(\.outputTokens) == [20, 30])
     }
 
+    @Test
+    func grokBuildCompletedTurnsBackfillIndependentlyAndDoNotReplayAfterRestart() throws {
+        let root = temporaryDirectory(named: "usage-grok-build-turns")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let log = root.appendingPathComponent("sessions/project/session/updates.jsonl")
+        let first = #"{"timestamp":1796086800000,"method":"_x.ai/session/update","params":{"sessionId":"session","update":{"sessionUpdate":"turn_completed","prompt_id":"one","usage":{"inputTokens":100,"outputTokens":20,"cachedReadTokens":60,"cacheCreationTokens":15,"reasoningTokens":10,"modelUsage":{"grok-4.7-build":{}}}}}}"#
+        let second = #"{"timestamp":1796086860000,"method":"_x.ai/session/update","params":{"sessionId":"session","update":{"sessionUpdate":"turn_completed","prompt_id":"two","usage":{"inputTokens":70,"outputTokens":30,"modelUsage":{"grok-4.7-build":{}}}}}}"#
+        try writeJSONL([first], to: log)
+        func makeDetector() -> AIUsageLogDetector {
+            AIUsageLogDetector(grokSessionsDirectory: root.appendingPathComponent("sessions"),
+                               scanInterval: 0, enabledProviders: [.grok])
+        }
+        let detector = makeDetector()
+        let repository = AIStateRepository(directoryURL: root.appendingPathComponent("state"))
+        _ = try repository.recordDetectedUsage(detector.usageSamples())
+
+        try appendJSONL(second, to: log)
+        try appendJSONL(second, to: log)
+        let samples = try detector.usageSamples()
+        #expect(samples.map(\.inputTokens) == [100, 70])
+        #expect(samples.map(\.outputTokens) == [20, 30])
+        #expect(samples.map(\.model) == ["grok-4.7-build", "grok-4.7-build"])
+        #expect(samples.map(\.timestamp) == [Date(timeIntervalSince1970: 1_796_086_800),
+                                             Date(timeIntervalSince1970: 1_796_086_860)])
+
+        _ = try repository.recordDetectedUsage(samples)
+        _ = try repository.recordDetectedUsage(makeDetector().usageSamples())
+        let history = try repository.loadUsageHistory()
+        #expect(history.usageSamples.map(\.totalTokens) == [220])
+        #expect(history.modelUsageSamples.map(\.totalTokens) == [220])
+    }
+
+    @Test(arguments: [false, true])
+    func grokBuildAndLegacyUsageSharePromptAccounting(completedFirst: Bool) throws {
+        let root = temporaryDirectory(named: "usage-grok-build-mixed")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let log = root.appendingPathComponent("sessions/project/session/updates.jsonl")
+        func line(_ kind: String, _ prompt: String, _ input: Int, _ output: Int, _ time: Int) -> String {
+            """
+            {"timestamp":\(time),"method":"_x.ai/session/update","params":{"sessionId":"session","update":{"sessionUpdate":"\(kind)","prompt_id":"\(prompt)","usage":{"inputTokens":\(input),"outputTokens":\(output)}}}}
+            """
+        }
+        let completed = line("turn_completed", "one", 100, 20, 1_796_086_800_000)
+        let legacy = line("grok_usage", "one", 60, 10, 1_796_086_799_000)
+        try writeJSONL(completedFirst ? [completed, legacy] : [legacy, completed], to: log)
+        let detector = AIUsageLogDetector(grokSessionsDirectory: root.appendingPathComponent("sessions"),
+                                          scanInterval: 0, enabledProviders: [.grok])
+        let repository = AIStateRepository(directoryURL: root.appendingPathComponent("state"))
+        _ = try repository.recordDetectedUsage(detector.usageSamples())
+        #expect(try detector.usageSamples().map(\.totalTokens).reduce(0, +) == 120)
+
+        try appendJSONL(line("session_stats", "one", 100, 20, 1_796_086_801_000), to: log)
+        try appendJSONL(line("turn_completed", "one", 100, 20, 1_796_086_802_000), to: log)
+        try appendJSONL(line("turn_completed", "two", 70, 30, 1_796_086_860_000), to: log)
+        try appendJSONL(line("session_stats", "two", 170, 50, 1_796_086_861_000), to: log)
+        try appendJSONL(line("grok_usage", "three", 190, 60, 1_796_086_920_000), to: log)
+        try appendJSONL(line("turn_completed", "three", 20, 10, 1_796_086_921_000), to: log)
+        let samples = try detector.usageSamples()
+        #expect(samples.map(\.inputTokens).reduce(0, +) == 190)
+        #expect(samples.map(\.outputTokens).reduce(0, +) == 60)
+        _ = try repository.recordDetectedUsage(samples)
+        let restarted = AIUsageLogDetector(grokSessionsDirectory: root.appendingPathComponent("sessions"),
+                                           enabledProviders: [.grok])
+        #expect(try repository.recordDetectedUsage(restarted.usageSamples()) == 0)
+        #expect(try repository.loadUsageHistory().usageSamples.map(\.totalTokens) == [250])
+    }
+
+    @Test
+    func grokBuildRetainsModelsAndDatesAndScopesRepeatedPromptsToTheirSession() throws {
+        let root = temporaryDirectory(named: "usage-grok-build-metadata")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = #"{"timestamp":1796086800000,"method":"_x.ai/session/update","params":{"sessionId":"first-session","update":{"sessionUpdate":"turn_completed","prompt_id":"shared","usage":{"inputTokens":10,"outputTokens":2,"modelUsage":{"grok-build":{}}}}}}"#
+        let duplicate = first.replacingOccurrences(of: "1796086800000", with: "1796086860000")
+        let next = #"{"timestamp":1796173200000,"method":"_x.ai/session/update","params":{"sessionId":"first-session","update":{"sessionUpdate":"turn_completed","prompt_id":"next","usage":{"inputTokens":30,"outputTokens":5,"modelUsage":{"grok-mini":{}}}}}}"#
+        let other = #"{"timestamp":1796173260000,"method":"_x.ai/session/update","params":{"sessionId":"second-session","update":{"sessionUpdate":"turn_completed","prompt_id":"shared","usage":{"inputTokens":20,"outputTokens":3,"modelUsage":{"grok-build":{},"grok-mini":{}}}}}}"#
+        let log = root.appendingPathComponent("sessions/project/updates.jsonl")
+        try writeJSONL([first, duplicate, next, other], to: log)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 2_000_000_000)],
+                                              ofItemAtPath: log.path)
+        let samples = try AIUsageLogDetector(grokSessionsDirectory: root.appendingPathComponent("sessions"),
+                                             enabledProviders: [.grok]).usageSamples()
+        #expect(samples.map(\.totalTokens) == [12, 35, 23])
+        #expect(samples.map(\.model) == ["grok-build", "grok-mini", nil])
+        #expect(samples.map(\.timestamp) == [Date(timeIntervalSince1970: 1_796_086_800),
+                                             Date(timeIntervalSince1970: 1_796_173_200),
+                                             Date(timeIntervalSince1970: 1_796_173_260)])
+        let repository = AIStateRepository(directoryURL: root.appendingPathComponent("state"))
+        _ = try repository.recordDetectedUsage(samples)
+        #expect(try repository.loadUsageHistory().usageSamples.map(\.totalTokens) == [12, 58])
+        #expect(try repository.loadUsageHistory().modelUsageSamples.filter { $0.model != nil }.map(\.totalTokens).sorted() == [12, 35])
+    }
+
+    @Test(arguments: [1, 31, 256])
+    func grokBuildRecoversAfterDamagedAndPartiallyWrittenUsage(chunkSize: Int) throws {
+        let root = temporaryDirectory(named: "usage-grok-build-recovery")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let log = root.appendingPathComponent("sessions/project/updates.jsonl")
+        let valid = #"{"timestamp":1796086800000,"method":"_x.ai/session/update","params":{"sessionId":"session","update":{"sessionUpdate":"turn_completed","prompt_id":"one","usage":{"inputTokens":10,"outputTokens":2}}}}"#
+        try writeJSONL(["{truncated", valid.replacingOccurrences(of: #""usage":{"inputTokens":10,"outputTokens":2}"#, with: #""usage":null"#)], to: log)
+        let detector = AIUsageLogDetector(grokSessionsDirectory: root.appendingPathComponent("sessions"),
+                                          scanInterval: 0, enabledProviders: [.grok])
+        #expect(try detector.usageSamples().isEmpty)
+        let data = Data(valid.utf8)
+        let handle = try FileHandle(forWritingTo: log)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        for offset in stride(from: 0, to: data.count, by: chunkSize) {
+            let end = min(offset + chunkSize, data.count)
+            try handle.write(contentsOf: data[offset..<end])
+            #expect(try detector.usageSamples().count == (end == data.count ? 1 : 0))
+        }
+        #expect(try detector.usageSamples().map(\.totalTokens) == [12])
+        try handle.write(contentsOf: Data(("\n" + valid.replacingOccurrences(of: "1796086800000", with: "1796086860000") + "\n").utf8))
+        #expect(try detector.usageSamples().map(\.totalTokens) == [12])
+    }
+
+    @Test
+    func grokBuildBoundsUsageAndRecoversFromSeededInvalidUpdates() throws {
+        let root = temporaryDirectory(named: "usage-grok-build-boundaries")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let log = root.appendingPathComponent("sessions/project/updates.jsonl")
+        let prefix = #"{"timestamp":1796086800000,"method":"_x.ai/session/update","params":{"sessionId":"session","update":{"sessionUpdate":"turn_completed","prompt_id":"one","usage":{"inputTokens":10,"outputTokens":2}}}}"#
+        let invalid = ["{truncated", "[]", #"{"usage":{"inputTokens":100}}"#,
+                       prefix.replacingOccurrences(of: #""usage":{"inputTokens":10,"outputTokens":2}"#, with: #""usage":true"#),
+                       prefix.replacingOccurrences(of: #""prompt_id":"one""#, with: #""prompt_id":null"#),
+                       prefix.replacingOccurrences(of: #""sessionId":"session""#, with: #""sessionId":123"#),
+                       prefix.replacingOccurrences(of: "_x.ai/session/update", with: "unrelated"),
+                       prefix.replacingOccurrences(of: #""inputTokens":10,"outputTokens":2"#, with: #""inputTokens":-1,"outputTokens":"NaN""#)]
+        var seed: UInt64 = 0x670B
+        var lines = [String]()
+        for _ in 0..<64 {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1
+            lines.append(invalid[Int(seed % UInt64(invalid.count))])
+        }
+        let oversized = prefix.replacingOccurrences(of: #""prompt_id":"one""#, with: #""prompt_id":"oversized","padding":""# + String(repeating: "x", count: 5_000) + #"""#)
+        lines.append(oversized)
+        lines.append(prefix)
+        lines.append(prefix.replacingOccurrences(of: #""prompt_id":"one""#, with: #""prompt_id":"two""#)
+            .replacingOccurrences(of: "1796086800000", with: "1796086860000")
+            .replacingOccurrences(of: #""inputTokens":10,"outputTokens":2"#, with: "\"inputTokens\":\(Int.max),\"outputTokens\":1"))
+        lines.append(prefix.replacingOccurrences(of: #""prompt_id":"one""#, with: #""prompt_id":"three""#)
+            .replacingOccurrences(of: "1796086800000", with: "1796086920000"))
+        try writeJSONL(lines, to: log)
+        let detector = AIUsageLogDetector(grokSessionsDirectory: root.appendingPathComponent("sessions"),
+                                          maxBytesPerFile: 4_096, maxSamplesPerFile: 2,
+                                          enabledProviders: [.grok])
+        let samples = try detector.usageSamples()
+        #expect(samples.map(\.inputTokens) == [Int.max, 10])
+        #expect(samples.map(\.outputTokens) == [1, 2])
+        #expect(samples.map(\.totalTokens) == [Int.max, 12])
+        #expect(try detector.usageSamples() == samples)
+    }
+
     @Test @MainActor
     func monitorKeepsGrokPromptDeltasAcrossRepeatedScansAndRestart() throws {
         let root = temporaryDirectory(named: "usage-monitor-grok-cumulative")

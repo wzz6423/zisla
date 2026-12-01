@@ -402,7 +402,8 @@ export const es = createCatalog({
         "steps": [
           "Activa una herramienta local compatible o informa una tarea con zislactl según la referencia CLI.",
           "Activa la supervisión del proveedor y elige por separado la supervisión y visualización de Gemini y Claude/GPT en Antigravity. Para Gemini App, inicia sesión con la misma cuenta de Google en gemini.google.com/usage y guarda su Cookie en las credenciales de cuota web; selecciona Gemini CLI por separado.",
-          "Consulta muestreo, reinicio y avisos de cuota; revisa el historial o exporta .xlsx."
+          "Consulta muestreo, reinicio y avisos de cuota; revisa el historial o exporta .xlsx.",
+          "Mantén en ejecución los servicios nativos de Rakazo Desktop para importar sus tokens registrados bajo Pi; Grok Build importa turnos completados desde ~/.grok/sessions. Se conservan las fechas y los modelos originales sin duplicar el uso al volver a analizarlo."
         ],
         "shortcuts": "Usa el monitor o Ajustes, sin atajo global fijo. zislactl acepta los argumentos documentados.",
         "permissions": "La detección local lee estados estructurados. Las cuotas consultan al proveedor; la edición IA opcional usa el modelo o CLI elegido.",

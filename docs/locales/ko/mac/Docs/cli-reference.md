@@ -42,6 +42,8 @@
 
 WorkBuddy와 WorkBuddy AI는 국내·해외 시장을 위한 별도 제품이며 같은 앱의 구버전·신버전이 아닙니다. 정식 제공자, 저장소, 아이콘과 딥 링크를 분리해야 합니다. `harness`를 사용한 이전 WorkBuddy 기록은 계속 읽을 수 있지만 해당 제공자를 전체적으로 이름 변경하거나 이전하지 않습니다. 활동 알림 ID는 `ai-active-workbuddy:<id>` 또는 `ai-active-workbuddy-ai:<id>`처럼 제공자와 작업을 명시적으로 나눕니다. 따라서 ID가 `ai-`로 시작하는 수동 WorkBuddy 작업을 WorkBuddy AI로 오인하지 않습니다.
 
+Rakazo Desktop: `~/Library/Application Support/Rakazo/stack`에서 실행 중인 기본 PostgreSQL 서비스의 토큰 메타데이터를 읽습니다. 사용량은 `pi`에 포함되며 캐시 읽기와 쓰기를 합산하고 실측 토큰 집계는 비용 추정 상태의 영향을 받지 않습니다. Grok Build: `~/.grok/sessions/**/updates.jsonl`의 `turn_completed`를 턴별 사용량으로 읽으며 기존 누적 보고도 지원합니다. 원래 날짜와 모델을 유지하고 반복 스캔이나 재시작으로 중복 집계하지 않습니다.
+
 ### Delta, Orca, WorkBuddy와 WorkBuddy AI 자동 감지
 
 - Delta는 `Library/Application Support/Delta/user_*/data.sqlite`와 이전 루트 DB에서 스트리밍 스레드의 색인 메타데이터를 읽습니다. 보관, 유휴 또는 오래된 스레드는 제외합니다. 숫자 사용량은 캐시 읽기·쓰기를 포함한 `app_model_usage_daily` 장부에서 가져옵니다. 이 장부가 없는 릴리스는 자동 사용량을 표시하지 않으며 대화 내용에서 수치를 추정하지 않습니다.

@@ -374,6 +374,31 @@ test('image and audio capabilities describe the native operation counts and expo
   }
 });
 
+test('Rakazo and Grok Build usage instructions are authored and rendered in every locale', () => {
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale)?.help?.guides?.ai?.steps?.[3];
+    assert.equal(typeof authored, 'string', `${locale} must author its usage import instructions`);
+    for (const term of ['Rakazo', 'Pi', 'Grok Build', '~/.grok/sessions']) {
+      assert.ok(authored.includes(term), `${locale}: usage instructions ${term}`);
+    }
+    assert.equal(site.getSiteContent(locale).help.guides.ai.steps[3], authored);
+    if (locale !== 'en') assert.notEqual(authored, english.help.guides.ai.steps[3]);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(authored)), `${locale} must render its usage instructions`);
+    const readme = locale === 'en' ? '../../mac/README.md'
+      : locale === 'zh-Hans' ? '../../mac/README.zh-CN.md' : `../../docs/locales/${locale}/mac/README.md`;
+    const reference = locale === 'en' ? '../../mac/Docs/cli-reference.md'
+      : locale === 'zh-Hans' ? '../../mac/Docs/cli-reference.zh-CN.md' : `../../docs/locales/${locale}/mac/Docs/cli-reference.md`;
+    assert.ok(readFileSync(new URL(readme, import.meta.url), 'utf8').includes(authored), `${locale} README usage instructions`);
+    const overview = locale === 'en' ? '../../README.md'
+      : locale === 'zh-Hans' ? '../../README.zh-CN.md' : `../../docs/locales/${locale}/README.md`;
+    assert.ok(readFileSync(new URL(overview, import.meta.url), 'utf8').includes(authored), `${locale} root README usage instructions`);
+    const documentation = readFileSync(new URL(reference, import.meta.url), 'utf8');
+    for (const term of ['Rakazo', 'Grok Build', '`pi`', '`turn_completed`', '~/.grok/sessions/**/updates.jsonl']) {
+      assert.ok(documentation.includes(term), `${locale}: CLI reference ${term}`);
+    }
+  }
+});
+
 test('independent Antigravity pools and Gemini App credentials are authored and rendered in every locale', () => {
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale);

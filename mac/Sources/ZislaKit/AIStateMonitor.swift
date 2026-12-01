@@ -241,6 +241,7 @@ public final class AIStateMonitor: ObservableObject {
     static func defaultUsageDetectors() -> [any AIUsageDetecting] {
         [
             AIUsageLogDetector(),
+            RakazoUsageDetector(),
             AntigravityUsageDetector(),
             ZedUsageLogDetector(),
             DeltaSessionActivityDetector(),

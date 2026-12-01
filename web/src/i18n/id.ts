@@ -291,7 +291,8 @@ export const id = createCatalog({
         "steps": [
           "Aktifkan alat lokal yang didukung atau laporkan tugas dengan zislactl sesuai referensi CLI.",
           "Aktifkan pemantauan penyedia pilihan dan pilih pemantauan serta tampilan Gemini dan Claude/GPT Antigravity secara terpisah. Untuk Gemini App, masuk ke akun Google yang sama di gemini.google.com/usage dan simpan Cookie di kredensial kuota web; pilih Gemini CLI secara terpisah.",
-          "Lihat waktu sampel/reset dan peringatan; buka riwayat atau ekspor .xlsx."
+          "Lihat waktu sampel/reset dan peringatan; buka riwayat atau ekspor .xlsx.",
+          "Biarkan layanan bawaan Rakazo Desktop berjalan agar token yang tercatat diimpor ke Pi. Grok Build mengimpor giliran yang selesai dari ~/.grok/sessions. Tanggal dan model asli dipertahankan tanpa menghitung penggunaan dua kali saat pemindaian diulang."
         ],
         "shortcuts": "Pakai monitor atau Pengaturan, tanpa pintasan global tetap. zislactl memakai argumen yang terdokumentasi.",
         "permissions": "Deteksi lokal membaca status terstruktur. Kuota menghubungi penyedia; edit AI opsional memakai model atau CLI pilihan.",

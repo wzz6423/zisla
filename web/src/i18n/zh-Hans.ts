@@ -396,7 +396,8 @@ export const zhHans: SiteContent = {
         "steps": [
           "启用受支持的本机工具，或按 CLI 参考通过 zislactl 上报任务。",
           "启用所需供应商的额度监控，分别选择 Antigravity 的 Gemini 与 Claude/GPT 监控和展示。监控 Gemini App 时，在 gemini.google.com/usage 登录同一 Google 账号，并在网站额度凭据中保存 Cookie；Gemini CLI 单独选择。",
-          "查看采样/重置时间和低额度提醒，浏览用量历史或导出 .xlsx。"
+          "查看采样/重置时间和低额度提醒，浏览用量历史或导出 .xlsx。",
+          "保持 Rakazo 桌面版的原生服务运行，其记录的 token 会归入 Pi；Grok Build 从 ~/.grok/sessions 导入已完成轮次。两者保留原日期和模型，重复扫描不重复计数。"
         ],
         "shortcuts": "使用 AI 监控或设置，无固定全局快捷键。zislactl 使用文档中的命令行参数。",
         "permissions": "本机活动检测读取结构化状态。额度检查访问 Provider；可选文字/录屏 AI 编辑使用所选模型或 CLI。",

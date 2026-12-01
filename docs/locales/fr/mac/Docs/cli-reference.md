@@ -47,6 +47,8 @@ ce fournisseur n'est ni renommé ni migré globalement. Les ID de notification d
 une séparation explicite fournisseur/tâche (`ai-active-workbuddy:<id>` ou `ai-active-workbuddy-ai:<id>`),
 afin qu'une tâche WorkBuddy manuelle dont l'ID commence par `ai-` ne soit pas confondue avec WorkBuddy AI.
 
+Rakazo Desktop : lit les métadonnées de tokens des services PostgreSQL natifs en cours d’exécution dans `~/Library/Application Support/Rakazo/stack`. Le coût en tokens est attribué à `pi`, inclut les lectures et écritures de cache et les tokens mesurés restent pris en compte même si leur coût est estimé. Grok Build : lit les compteurs par tour `turn_completed` dans `~/.grok/sessions/**/updates.jsonl`, tout en conservant la prise en charge des anciens rapports cumulés. Les dates et modèles d’origine sont conservés sans doublons après une nouvelle analyse ou un redémarrage.
+
 ### Détection automatique de Delta, Orca, WorkBuddy et WorkBuddy AI
 
 - Delta : lit les métadonnées indexées des fils en diffusion depuis `Library/Application Support/Delta/user_*/data.sqlite`

@@ -47,6 +47,8 @@ bu sağlayıcı genel olarak yeniden adlandırılmaz veya taşınmaz. WorkBuddy 
 sağlayıcı/görev sınırı kullanır: `ai-active-workbuddy:<id>` veya `ai-active-workbuddy-ai:<id>`.
 Böylece kimliği `ai-` ile başlayan elle oluşturulmuş WorkBuddy görevi WorkBuddy AI ile karıştırılmaz.
 
+Rakazo Desktop: `~/Library/Application Support/Rakazo/stack` altında çalışan yerel PostgreSQL hizmetlerinden token meta verilerini okur. Kullanım `pi` altında sayılır, önbellek okuma ve yazmalarını içerir ve maliyet tahmini olsa da ölçülen tokenları sayar. Grok Build: `~/.grok/sessions/**/updates.jsonl` içindeki `turn_completed` kayıtlarını tur başına kullanım olarak okur ve eski birikimli raporları desteklemeye devam eder. Özgün tarihler ve modeller korunur; tekrar tarama veya yeniden başlatma kullanımı iki kez saymaz.
+
 ### Delta, Orca, WorkBuddy ve WorkBuddy AI otomatik algılama
 
 - Delta, dizinlenmiş akış iş parçacığı meta verilerini `Library/Application Support/Delta/user_*/data.sqlite`
