@@ -1123,7 +1123,7 @@ struct BrowserDownloadMonitorLifecycleTests {
         let markedMissing = Date()
         monitor.poll(at: markedMissing)
         monitor.poll(at: markedMissing.addingTimeInterval(1))
-        #expect(monitor.snapshots.allSatisfy(\.isFinished))
+        #expect(monitor.snapshots.first { !$0.isFinished } == nil)
         #expect(!progress.isFinished)
     }
 
@@ -1159,7 +1159,7 @@ struct BrowserDownloadMonitorLifecycleTests {
         let markedMissing = Date()
         monitor.poll(at: markedMissing)
         monitor.poll(at: markedMissing.addingTimeInterval(1))
-        #expect(monitor.snapshots.allSatisfy(\.isFinished))
+        #expect(monitor.snapshots.first { !$0.isFinished } == nil)
         #expect(!progress.isFinished)
     }
 
@@ -1243,7 +1243,7 @@ struct BrowserDownloadMonitorLifecycleTests {
         let markedMissing = Date()
         monitor.poll(at: markedMissing)
         monitor.poll(at: markedMissing.addingTimeInterval(1))
-        #expect(monitor.snapshots.allSatisfy(\.isFinished))
+        #expect(monitor.snapshots.first { !$0.isFinished } == nil)
         #expect(transfers.isEmpty)
         #expect(!progress.isFinished)
     }
@@ -1324,7 +1324,7 @@ struct BrowserDownloadMonitorLifecycleTests {
 
         try FileManager.default.removeItem(at: temporary)
         monitor.handleFileEvent(at: temporary, fileID: identity.inode, renamed: false, removed: true)
-        #expect(monitor.snapshots.allSatisfy(\.isFinished))
+        #expect(monitor.snapshots.first { !$0.isFinished } == nil)
         #expect(!progress.isFinished)
     }
 
