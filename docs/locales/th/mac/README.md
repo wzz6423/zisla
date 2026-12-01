@@ -138,7 +138,7 @@ Scripts/fetch-yt-dlp.sh
 Scripts/build-app.sh
 ```
 
-`fetch-yt-dlp.sh` ดึง standalone macOS เวอร์ชันตรึง ตรวจ `SHA2-256SUMS` ทางการก่อนลง `Tools/yt-dlp`
+`fetch-yt-dlp.sh` ดาวน์โหลด `yt-dlp_macos` แบบทำงานได้ด้วยตัวเองรุ่นทางการที่ตรึงเวอร์ชัน ตรวจสอบ `SHA2-256SUMS` ทางการและทดสอบการจำลองเบราว์เซอร์แบบออฟไลน์ก่อนติดตั้งที่ `Tools/yt-dlp` รุ่นนี้มี `curl_cffi` และ curl-impersonate ในตัว ส่วน Homebrew ติดตั้ง curl-impersonate เป็นส่วนพึ่งพาของสูตร yt-dlp โดยอัตโนมัติ Zisla ตรวจสอบการจำลองก่อนแทนที่ Helper ที่จัดการ และเก็บรุ่นเดิมไว้หากตรวจสอบไม่ผ่าน
 
 ## เชื่อมเครื่องมือ AI
 

@@ -5,6 +5,7 @@ import ZislaCore
 @testable import ZislaKit
 
 @MainActor
+@Suite(.serialized)
 struct ManagedToolServiceTests {
     @Test
     func recommendedCatalogContainsOpenScreen() {
@@ -930,6 +931,65 @@ struct ManagedToolServiceTests {
 
         #expect(try Data(contentsOf: executable) == previousContents)
         #expect(service.states[.ytDLP]?.errorMessage != nil)
+    }
+
+    @Test(arguments: ["available", "missing", "broken"])
+    func downloadedYTDLPValidatesImpersonationBeforeReplacingExistingBinary(provider: String) async throws {
+        let root = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".zisla-ytdlp-validation-\(UUID().uuidString)", isDirectory: true)
+        let tools = root.appendingPathComponent("Tools", isDirectory: true)
+        let executable = tools.appendingPathComponent("yt-dlp")
+        let suite = "ManagedToolServiceTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: tools, withIntermediateDirectories: true)
+        let previous = Data("#!/bin/sh\necho 2026.06.08\n".utf8)
+        try previous.write(to: executable)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+
+        let candidate = Data("""
+        #!/bin/sh
+        if [ "$1" = --version ]; then
+          echo 2026.06.09
+          exit 0
+        fi
+        [ "$*" = '--ignore-config --no-plugin-dirs --impersonate= --list-impersonate-targets' ] || exit 64
+        case '\(provider)' in
+          available) echo 'Chrome-136 Macos-15 curl_cffi' ;;
+          missing)
+            echo 'Impersonate target "" is not available. You may be missing dependencies required to support this target.' >&2
+            exit 1
+            ;;
+          broken) echo 'curl_cffi load failed' >&2; exit 127 ;;
+        esac
+        """.utf8)
+        ManagedToolDownloadURLProtocol.responseData = candidate
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ManagedToolDownloadURLProtocol.self]
+        let service = ManagedToolService(
+            toolsDirectory: tools, bundleURL: root,
+            session: URLSession(configuration: configuration), defaults: defaults,
+            releaseLoader: { [payload = releaseJSON(tag: "2026.06.09", assets: ["yt-dlp_macos"])] _ in payload }
+        )
+        await service.refreshInstalledVersions()
+
+        await service.install(.ytDLP)
+
+        if provider == "available" {
+            #expect(try Data(contentsOf: executable) == candidate)
+            #expect(service.states[.ytDLP]?.installedVersion == "2026.06.09")
+            #expect(service.states[.ytDLP]?.errorMessage == nil)
+        } else {
+            #expect(try Data(contentsOf: executable) == previous)
+            #expect(service.states[.ytDLP]?.installedVersion == "2026.06.08")
+            #expect(service.states[.ytDLP]?.errorMessage?.contains(
+                provider == "missing" ? "Impersonate target" : "curl_cffi load failed"
+            ) == true)
+        }
+        #expect(service.states[.ytDLP]?.location == .managed)
+        #expect(service.states[.ytDLP]?.phase == .idle)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: tools.path) == ["yt-dlp"])
     }
 
     @Test

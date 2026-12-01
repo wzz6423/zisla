@@ -138,7 +138,7 @@ Scripts/fetch-yt-dlp.sh
 Scripts/build-app.sh
 ```
 
-`fetch-yt-dlp.sh`는 고정된 공식 macOS 독립 실행 파일을 다운로드하고 공식 `SHA2-256SUMS`로 검증한 다음 `Tools/yt-dlp`에 설치합니다.
+`fetch-yt-dlp.sh`는 버전이 고정된 공식 `yt-dlp_macos` 독립 실행 파일을 다운로드하고, 공식 `SHA2-256SUMS`와 브라우저 위장 기능을 오프라인으로 검증한 뒤 `Tools/yt-dlp`에 설치합니다. 이 버전에는 `curl_cffi`와 curl-impersonate가 포함되며, Homebrew는 자체 yt-dlp 패키지의 의존성으로 curl-impersonate를 자동 설치합니다. Zisla는 관리하는 Helper를 교체하기 전에 위장 기능을 확인하고, 검증에 실패하면 기존 버전을 유지합니다.
 
 ## AI 도구 연동
 

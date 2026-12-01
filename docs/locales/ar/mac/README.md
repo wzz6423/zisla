@@ -138,7 +138,7 @@ Scripts/fetch-yt-dlp.sh
 Scripts/build-app.sh
 ```
 
-ينزّل `fetch-yt-dlp.sh` ملف macOS مستقلًا رسميًا بإصدار مثبت ويتحقق بـ`SHA2-256SUMS` الرسمي قبل وضعه في `Tools/yt-dlp`.
+ينزّل `fetch-yt-dlp.sh` إصدارًا رسميًا مستقلًا وثابتًا من `yt-dlp_macos`، ويتحقق من `SHA2-256SUMS` الرسمي ومن محاكاة المتصفح دون اتصال قبل تثبيته في `Tools/yt-dlp`. يتضمن هذا الإصدار `curl_cffi` وcurl-impersonate؛ ويثبّت Homebrew مكتبة curl-impersonate تلقائيًا كاعتماد لحزمة yt-dlp الخاصة به. يتحقق Zisla من المحاكاة قبل استبدال Helper الذي يديره، ويحتفظ بالإصدار السابق عند فشل التحقق.
 
 ## تكامل أدوات AI
 

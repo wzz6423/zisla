@@ -107,7 +107,7 @@ export const en: SiteContent = {
       download: {
         name: 'Downloader',
         caption:
-          'Paste a link, or let zisla pick links up from the clipboard once enabled. Choose an available video or audio format, and use Cookies from an installed browser when a Douyin download needs them. Download to the default or a folder of your choice, with a source icon, live progress and a completion state. Set the download folder in Settings → Save Location independently of screenshots and recordings. Bilibili links download the selected part. Manage required components in Settings → Dependency Components, with optional daily updates for installed components.',
+          'Paste a link, or let zisla pick links up from the clipboard once enabled. Choose an available video or audio format, and use Cookies from an installed browser when a Douyin download needs them. Download to the default or a folder of your choice, with a source icon, live progress and a completion state. Set the download folder in Settings → Save Location independently of screenshots and recordings. Bilibili links download the selected part. Manage required components in Settings → Dependency Components, with optional daily updates for installed components. The official yt-dlp component includes browser impersonation. Zisla checks it offline before installation or replacement; curl-impersonate needs no separate installation.',
         points: ['Choose video or audio formats', 'Douyin browser Cookies', 'Source icon and live progress'],
       },
       agenda: {

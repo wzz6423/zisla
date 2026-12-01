@@ -108,7 +108,7 @@ export const it = createCatalog({
       download: {
         name: 'Downloader',
         caption:
-          'Incolla un link o lascia che zisla lo riconosca dagli appunti quando è attivo. Scegli video o audio e scarica nella cartella predefinita o in una tua. I link supportati mostrano origine, progresso in tempo reale e stato finale. Scegli la cartella dei download in Impostazioni → Posizione di salvataggio, separata da schermate e registrazioni. I link Bilibili scaricano la parte scelta. Gestisci i componenti in Impostazioni → Componenti necessari e scegli se aggiornare ogni giorno quelli già installati.',
+          'Incolla un link o lascia che zisla lo riconosca dagli appunti quando è attivo. Scegli video o audio e scarica nella cartella predefinita o in una tua. I link supportati mostrano origine, progresso in tempo reale e stato finale. Scegli la cartella dei download in Impostazioni → Posizione di salvataggio, separata da schermate e registrazioni. I link Bilibili scaricano la parte scelta. Gestisci i componenti in Impostazioni → Componenti necessari e scegli se aggiornare ogni giorno quelli già installati. Il componente ufficiale yt-dlp include l’imitazione del browser. Zisla la verifica offline prima dell’installazione o della sostituzione; non serve installare curl-impersonate separatamente.',
         points: ['Modalità video / audio', 'Cartella predefinita o personalizzata', 'Origine e progresso in tempo reale'],
       },
       agenda: {

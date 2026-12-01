@@ -108,7 +108,7 @@ export const nl = createCatalog({
       download: {
         name: 'Downloader',
         caption:
-          'Plak een link of laat zisla links uit het klembord herkennen zodra de functie is ingeschakeld. Kies video of audio en download naar de standaardmap of een map naar keuze. Ondersteunde links tonen bron, live voortgang en voltooiingsstatus. Kies de downloadmap onder Instellingen → Opslaglocatie, los van schermafbeeldingen en opnamen. Bilibili-links downloaden het gekozen videodeel. Beheer onderdelen via Instellingen → Vereiste componenten en kies desgewenst dagelijkse updates voor al geïnstalleerde onderdelen.',
+          'Plak een link of laat zisla links uit het klembord herkennen zodra de functie is ingeschakeld. Kies video of audio en download naar de standaardmap of een map naar keuze. Ondersteunde links tonen bron, live voortgang en voltooiingsstatus. Kies de downloadmap onder Instellingen → Opslaglocatie, los van schermafbeeldingen en opnamen. Bilibili-links downloaden het gekozen videodeel. Beheer onderdelen via Instellingen → Vereiste componenten en kies desgewenst dagelijkse updates voor al geïnstalleerde onderdelen. De officiële yt-dlp-component bevat browserimitatie. Zisla controleert dit offline vóór installatie of vervanging; curl-impersonate hoeft niet apart te worden geïnstalleerd.',
         points: ['Video- / audiomodi', 'Standaard- of eigen map', 'Bron en live voortgang'],
       },
       agenda: {

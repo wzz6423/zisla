@@ -138,7 +138,7 @@ Scripts/fetch-yt-dlp.sh
 Scripts/build-app.sh
 ```
 
-`fetch-yt-dlp.sh` は固定された公式 macOS 単体版を取得し、公式 `SHA2-256SUMS` で確認してから `Tools/yt-dlp` に配置します。
+`fetch-yt-dlp.sh` はバージョンを固定した公式の `yt-dlp_macos` 単体版を取得し、公式の `SHA2-256SUMS` とブラウザー偽装機能をオフラインで検証してから `Tools/yt-dlp` に配置します。この版には `curl_cffi` と curl-impersonate が含まれ、Homebrew 版では curl-impersonate が依存関係として自動でインストールされます。Zisla は管理する Helper を置き換える前に偽装機能を検証し、失敗した場合は既存の版を保持します。
 
 ## AI ツール接続
 

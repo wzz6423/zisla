@@ -138,7 +138,7 @@ Scripts/fetch-yt-dlp.sh
 Scripts/build-app.sh
 ```
 
-`fetch-yt-dlp.sh` mengambil berkas standalone macOS resmi dengan versi tetap dan memverifikasinya terhadap `SHA2-256SUMS` resmi sebelum memasang di `Tools/yt-dlp`.
+`fetch-yt-dlp.sh` mengunduh versi mandiri resmi `yt-dlp_macos` yang ditetapkan, memverifikasi `SHA2-256SUMS` resmi, dan menguji peniruan browser secara offline sebelum memasangnya di `Tools/yt-dlp`. Versi ini menyertakan `curl_cffi` dan curl-impersonate; Homebrew memasang curl-impersonate sebagai dependensi formula yt-dlp miliknya. Zisla memeriksa peniruan sebelum mengganti Helper yang dikelolanya dan mempertahankan versi lama jika validasi gagal.
 
 ## Integrasi alat AI
 
