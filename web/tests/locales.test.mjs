@@ -197,6 +197,18 @@ test('clipboard search engine instructions are authored and rendered in every lo
   }
 });
 
+test('keep-awake recovery instructions are authored and rendered in every locale', () => {
+  for (const locale of siteLocales) {
+    const caption = authoredCatalogs.get(locale)?.showcase?.modules?.toolbox?.caption;
+    assert.equal(typeof caption, 'string', `${locale} must author its keep-awake instructions`);
+    assert.equal(site.getSiteContent(locale).showcase.modules.toolbox.caption, caption);
+    if (locale !== 'en') assert.notEqual(caption, english.showcase.modules.toolbox.caption);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(caption)), `${locale} must render its keep-awake instructions`);
+  }
+  assert.match(english.showcase.modules.toolbox.caption, /allows normal sleep when turned off, regardless of the previous state/);
+  assert.match(english.showcase.modules.toolbox.caption, /after an app restart, turn it on and off once/);
+});
+
 test('weather fusion is authored and reachable in every locale', () => {
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale)?.showcase?.modules?.agenda?.caption;

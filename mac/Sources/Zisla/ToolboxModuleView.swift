@@ -136,7 +136,7 @@ struct ToolboxModuleView: View {
                 title: AppLocalization.text(model.powerAssertions.isChangingDisplayAwake ? "正在处理…" : "保持亮屏"),
                 symbol: ToolboxReminder.displayAwakeSymbol,
                 isOn: model.powerAssertions.keepDisplayAwake,
-                help: AppLocalization.text("包括合盖时保持亮屏；需要管理员授权，关闭后恢复原有休眠设置。"),
+                help: AppLocalization.text("包括合盖时保持亮屏；需要管理员授权，关闭后允许系统正常休眠。"),
                 isDisabled: model.powerAssertions.isChangingDisplayAwake
             ) {
                 Task {

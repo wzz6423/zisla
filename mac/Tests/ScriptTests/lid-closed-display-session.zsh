@@ -107,7 +107,7 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.process.wait(timeout=5), 0)
         self.assertEqual(self.state.read_text(), "0")
 
-    def test_enable_and_disable_restore_the_original_setting(self):
+    def test_each_toggle_executes_its_requested_command(self):
         self.start()
         self.assertEqual(self.line(), "ready")
         self.assertEqual(self.state.read_text(), "1")
@@ -124,14 +124,45 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.state.read_text(), "0")
         self.assertFalse((self.root / "writes").exists())
 
-    def test_an_existing_disabled_sleep_setting_is_never_overwritten(self):
+    def test_existing_disabled_sleep_can_be_cleared_after_an_app_restart(self):
         self.state.write_text("1")
         self.start()
         self.assertEqual(self.line(), "ready")
         self.assertEqual(self.stop(), "restored")
-        self.assertEqual(self.process.wait(timeout=5), 0)
-        self.assertEqual(self.state.read_text(), "1")
-        self.assertFalse((self.root / "writes").exists())
+        self.assert_restored()
+        self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 1", "-a disablesleep 0"])
+        self.assertEqual((self.root / "sudo-calls").read_text().splitlines(), ["-a disablesleep 1", "-a disablesleep 0"])
+
+    def test_disable_writes_normal_sleep_even_if_the_system_state_already_changed(self):
+        self.start()
+        self.assertEqual(self.line(), "ready")
+        self.state.write_text("0")
+
+        self.assertEqual(self.stop(), "restored")
+
+        self.assert_restored()
+        self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 1", "-a disablesleep 0"])
+
+    def test_disconnect_clears_sleep_disabled_before_this_app_started(self):
+        self.state.write_text("1")
+        self.start()
+        self.assertEqual(self.line(), "ready")
+
+        self.process.stdin.close()
+
+        self.assert_restored()
+
+    def test_failed_disable_command_cannot_report_success_from_an_existing_normal_state(self):
+        self.start()
+        self.assertEqual(self.line(), "ready")
+        self.state.write_text("0")
+        (self.root / "restore-fail").touch()
+
+        self.assertEqual(self.stop(), "failed")
+        self.assertIsNone(self.process.poll())
+        (self.root / "restore-fail").unlink()
+        self.assertEqual(self.stop(), "restored")
+        self.assert_restored()
 
     def test_unset_setting_means_normal_sleep(self):
         self.state.write_text("missing")

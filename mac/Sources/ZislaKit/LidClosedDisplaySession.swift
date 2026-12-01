@@ -64,7 +64,7 @@ final class PMSetLidClosedDisplaySession: LidClosedDisplaySession, @unchecked Se
         throw CocoaError(.fileReadCorruptFile)
     }
 
-    // The lease owns the original setting. Only the two fixed pmset writes run as root.
+    // Each toggle writes its requested setting, even after an earlier app left sleep disabled.
     // EOF restores sleep even if the app crashes; sudo -n never opens another password prompt.
     static let script = #"""
     export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
@@ -80,20 +80,18 @@ final class PMSetLidClosedDisplaySession: LidClosedDisplaySession, @unchecked Se
             END { if (!header || invalid) exit 1; print seen ? value : 0 }
         '
     }
-    original=$(read_state) || exit 1
+    read_state >/dev/null || exit 1
     changed=0
     restore() {
         [ "$changed" = 1 ] || return 0
-        /usr/bin/sudo -n -- /usr/bin/pmset -a disablesleep "$original" >/dev/null
+        /usr/bin/sudo -n -- /usr/bin/pmset -a disablesleep 0 >/dev/null || return 1
         current=$(read_state) || return 1
-        [ "$current" = "$original" ] || return 1
+        [ "$current" = 0 ] || return 1
         changed=0
     }
     trap 'restore' EXIT
-    if [ "$original" = 0 ]; then
-        changed=1
-        /usr/bin/sudo -n -- /usr/bin/pmset -a disablesleep 1 >/dev/null || exit 1
-    fi
+    changed=1
+    /usr/bin/sudo -n -- /usr/bin/pmset -a disablesleep 1 >/dev/null || exit 1
     current=$(read_state) || exit 1
     [ "$current" = 1 ] || exit 1
     printf 'ready\n'
