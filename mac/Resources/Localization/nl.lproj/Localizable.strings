@@ -2713,7 +2713,7 @@
 "搜索设置" = "Instellingen zoeken";
 "搜索结果" = "Zoekresultaten";
 "未找到设置项" = "Geen instellingen gevonden";
-"包括合盖时保持亮屏；需要管理员授权，关闭后允许系统正常休眠。" = "Houdt het scherm aan, ook met het deksel dicht. Vereist toestemming van een beheerder; bij uitschakelen kan het systeem weer normaal sluimeren.";
+"包括合盖时保持亮屏。需要管理员授权。保持亮屏开启时退出 zisla，系统仍禁止休眠。重开 zisla 后，先开启再关闭保持亮屏，即可恢复正常休眠。" = "Houdt het scherm aan, ook met het deksel dicht. Vereist toestemming van een beheerder. Sluit je zisla af terwijl de functie aanstaat, dan blijft de sluimerstand van het systeem uitgeschakeld. Open zisla opnieuw en schakel de functie eerst in en dan uit om sluimeren weer toe te staan.";
 "无法开启合盖亮屏，请检查管理员授权后重试。" = "Het scherm kon niet aan blijven met het deksel dicht. Controleer de beheerderstoestemming en probeer het opnieuw.";
 "无法恢复休眠设置，请重试关闭保持亮屏。" = "De sluimerinstelling kon niet worden hersteld. Probeer Scherm aanhouden opnieuw uit te schakelen.";
 

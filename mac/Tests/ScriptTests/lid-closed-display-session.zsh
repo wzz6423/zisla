@@ -124,14 +124,21 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.state.read_text(), "0")
         self.assertFalse((self.root / "writes").exists())
 
-    def test_existing_disabled_sleep_can_be_cleared_after_an_app_restart(self):
-        self.state.write_text("1")
+    def test_disconnect_preserves_sleep_until_manual_disable_after_restart(self):
+        self.start()
+        with self.process as first_session:
+            self.assertEqual(self.line(), "ready")
+            first_session.stdin.close()
+            self.assertEqual(first_session.wait(timeout=5), 0)
+        self.assertEqual(self.state.read_text(), "1")
+
         self.start()
         self.assertEqual(self.line(), "ready")
         self.assertEqual(self.stop(), "restored")
         self.assert_restored()
-        self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 1", "-a disablesleep 0"])
-        self.assertEqual((self.root / "sudo-calls").read_text().splitlines(), ["-a disablesleep 1", "-a disablesleep 0"])
+        commands = ["-a disablesleep 1", "-a disablesleep 1", "-a disablesleep 0"]
+        self.assertEqual((self.root / "writes").read_text().splitlines(), commands)
+        self.assertEqual((self.root / "sudo-calls").read_text().splitlines(), commands)
 
     def test_disable_writes_normal_sleep_even_if_the_system_state_already_changed(self):
         self.start()
@@ -142,15 +149,6 @@ class SessionTests(unittest.TestCase):
 
         self.assert_restored()
         self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 1", "-a disablesleep 0"])
-
-    def test_disconnect_clears_sleep_disabled_before_this_app_started(self):
-        self.state.write_text("1")
-        self.start()
-        self.assertEqual(self.line(), "ready")
-
-        self.process.stdin.close()
-
-        self.assert_restored()
 
     def test_failed_disable_command_cannot_report_success_from_an_existing_normal_state(self):
         self.start()
@@ -178,18 +176,13 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.stop(), "restored")
         self.assert_restored()
 
-    def test_app_disconnect_restores_sleep_without_another_authorization(self):
-        self.start()
-        self.assertEqual(self.line(), "ready")
-        self.process.stdin.close()
-        self.assert_restored()
-
-    def test_helper_termination_restores_sleep(self):
+    def test_helper_termination_preserves_sleep_disabled(self):
         self.start()
         self.assertEqual(self.line(), "ready")
         self.process.terminate()
         self.process.wait(timeout=5)
-        self.assertEqual(self.state.read_text(), "0")
+        self.assertEqual(self.state.read_text(), "1")
+        self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 1"])
 
     def test_app_crash_before_ready_still_restores_sleep(self):
         gate = self.root / "enable-gate"
@@ -206,7 +199,7 @@ class SessionTests(unittest.TestCase):
             parent.close()
             with gate.open("w") as stream:
                 stream.write("continue\n")
-            process.wait(timeout=5)
+            self.assertNotEqual(process.wait(timeout=5), 0)
             self.assertEqual(self.state.read_text(), "0", f"exit={process.returncode}: {process.stderr.read()}")
         finally:
             parent.close()
@@ -215,14 +208,15 @@ class SessionTests(unittest.TestCase):
                 process.wait(timeout=5)
             process.stderr.close()
 
-    def test_invalid_command_cannot_be_executed_and_restores_sleep(self):
+    def test_invalid_command_cannot_be_executed_or_restore_sleep(self):
         self.start()
         self.assertEqual(self.line(), "ready")
         self.process.stdin.write("touch " + str(self.root / "injected") + "\n")
         self.process.stdin.flush()
         self.assertNotEqual(self.process.wait(timeout=5), 0)
         self.assertFalse((self.root / "injected").exists())
-        self.assertEqual(self.state.read_text(), "0")
+        self.assertEqual(self.state.read_text(), "1")
+        self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 1"])
 
     def test_failed_read_never_changes_power_settings(self):
         for failure in ["read-fail", "read-output-fail"]:
@@ -267,6 +261,15 @@ class SessionTests(unittest.TestCase):
                 flag.unlink()
                 for stream in [self.process.stdin, self.process.stdout, self.process.stderr]:
                     stream.close()
+
+    def test_failed_enable_preserves_sleep_disabled_before_this_app_started(self):
+        self.state.write_text("1")
+        (self.root / "enable-partial-fail").touch()
+        self.start()
+        self.assertEqual(self.line(), "")
+        self.assertNotEqual(self.process.wait(timeout=5), 0)
+        self.assertEqual(self.state.read_text(), "1")
+        self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 1"])
 
     def test_restore_failure_keeps_the_session_available_for_retry(self):
         self.start()

@@ -206,7 +206,8 @@ test('keep-awake recovery instructions are authored and rendered in every locale
     assert.ok(renderInMemory(locale).html.includes(escapedText(caption)), `${locale} must render its keep-awake instructions`);
   }
   assert.match(english.showcase.modules.toolbox.caption, /allows normal sleep when turned off, regardless of the previous state/);
-  assert.match(english.showcase.modules.toolbox.caption, /after an app restart, turn it on and off once/);
+  assert.match(english.showcase.modules.toolbox.caption, /When you quit zisla with this feature on, system sleep remains disabled/);
+  assert.match(english.showcase.modules.toolbox.caption, /after reopening zisla, turn the feature on and then off/);
 });
 
 test('weather fusion is authored and reachable in every locale', () => {

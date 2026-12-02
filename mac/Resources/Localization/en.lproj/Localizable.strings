@@ -2712,7 +2712,7 @@
 "搜索设置" = "Search Settings";
 "搜索结果" = "Search Results";
 "未找到设置项" = "No Settings Found";
-"包括合盖时保持亮屏；需要管理员授权，关闭后允许系统正常休眠。" = "Keep the display on, including with the lid closed. Requires administrator approval; turning it off allows normal system sleep.";
+"包括合盖时保持亮屏。需要管理员授权。保持亮屏开启时退出 zisla，系统仍禁止休眠。重开 zisla 后，先开启再关闭保持亮屏，即可恢复正常休眠。" = "Keeps the display on, including with the lid closed. Requires administrator approval. When you quit zisla with this feature on, system sleep remains disabled. To restore normal sleep after reopening zisla, turn the feature on and then off.";
 "无法开启合盖亮屏，请检查管理员授权后重试。" = "Could not keep the display on with the lid closed. Check administrator approval and try again.";
 "无法恢复休眠设置，请重试关闭保持亮屏。" = "Could not restore the sleep setting. Try turning off Keep Screen On again.";
 
