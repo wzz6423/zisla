@@ -29,9 +29,9 @@ macOS 14 et versions ultérieures sont pris en charge. macOS 26 utilise Liquid G
 
 **Commandes audio et vidéo du système**
 
-Îlot → Mixeur de volume des apps → Réglages audio et vidéo du système
+Réglages → Fonctions → Réglages audio et vidéo du système
 
-Sur la page du mixeur, utilisez « Volume des apps » pour activer ou désactiver séparément le mixage par application. Ouvrez les réglages audio et vidéo du système, puis activez séparément les commandes ou alertes souhaitées. Utilisez les curseurs pour le volume et la luminosité ou le bouton de coupure pour l’entrée actuelle. Activez DDC/CI dans le menu de l’écran externe. Le mixeur affiche les commandes de luminosité et de volume des haut-parleurs que l’écran et sa connexion prennent en charge. Choisissez un indicateur replié ou déployé en mode compact. Activez séparément les indicateurs de rétroéclairage et de verrouillage des majuscules. macOS conserve la gestion des touches si le remplacement est indisponible.
+Activez dans les réglages les commandes et alertes souhaitées, y compris le commutateur indépendant « Volume des apps ». Ouvrez le mixeur de l’îlot pour régler le volume de sortie, la luminosité et le volume de chaque app, ou pour couper le micro actuel. Activez DDC/CI dans le menu de l’écran externe. Le mixeur affiche les commandes de luminosité et de volume des haut-parleurs que l’écran et sa connexion prennent en charge. Choisissez un indicateur replié ou déployé en mode compact. Activez séparément les indicateurs de rétroéclairage et de verrouillage des majuscules. macOS conserve la gestion des touches si le remplacement est indisponible.
 
 Utilisez Control–Option–Command–M pour couper ou réactiver le micro. Vous pouvez saisir un nouveau raccourci au même endroit. Le remplacement de l’indicateur de volume et de luminosité exige Surveillance de l’entrée et Accessibilité. Les indicateurs du clavier exigent Surveillance de l’entrée. Le mixage par app utilise Enregistrement audio du système. Les alertes lisent uniquement l’état d’activité. Un micro rouge barré indique que l’entrée par défaut est bien coupée.
 

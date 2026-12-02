@@ -29,9 +29,9 @@ macOS 14 en later zijn ondersteund. macOS 26 gebruikt Liquid Glass; macOS 14/15 
 
 **Systeembediening voor audio en video**
 
-Eiland → Appvolumemixer → Systeeminstellingen voor audio en video
+Instellingen → Functies → Systeeminstellingen voor audio en video
 
-Gebruik op de mixerpagina ‘Appvolume’ om de volumeregeling per app apart in of uit te schakelen. Open Systeeminstellingen voor audio en video en schakel iedere gewenste functie afzonderlijk in. Regel volume en helderheid met de schuifregelaars of demp de huidige invoer met de knop. Schakel DDC/CI in via het menu van het externe beeldscherm. De mixer toont de helderheids- en volumeregelaars die het scherm en de aansluiting ondersteunen. Kies de ingeklapte of compact uitgeklapte indicator. Zet de indicatoren voor toetsenbordverlichting en Caps Lock afzonderlijk aan. macOS handelt de toetsen af als vervanging niet beschikbaar is.
+Schakel in de instellingen de gewenste bediening en meldingen in, inclusief de aparte schakelaar ‘Appvolume’. Open de mixer in het eiland om het uitvoervolume, de helderheid en het volume per app te regelen, of om de huidige microfoon te dempen. Schakel DDC/CI in via het menu van het externe beeldscherm. De mixer toont de helderheids- en volumeregelaars die het scherm en de aansluiting ondersteunen. Kies de ingeklapte of compact uitgeklapte indicator. Zet de indicatoren voor toetsenbordverlichting en Caps Lock afzonderlijk aan. macOS handelt de toetsen af als vervanging niet beschikbaar is.
 
 Druk op Control–Option–Command–M om de microfoon te dempen of weer aan te zetten. Leg desgewenst in hetzelfde onderdeel een nieuwe sneltoets vast. Voor het vervangen van de volume- en helderheidsindicator zijn Invoermonitoring en Toegankelijkheid vereist. Toetsenbordindicatoren gebruiken Invoermonitoring. Systeemaudio-opname is vereist voor de appmixer. Meldingen lezen alleen of een apparaat actief is. Een rood doorgestreepte microfoon bevestigt dat de standaardinvoer is gedempt.
 

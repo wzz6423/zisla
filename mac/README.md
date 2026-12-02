@@ -29,9 +29,9 @@ macOS 14 and later are supported. macOS 26 uses Liquid Glass; macOS 14/15 fall b
 
 **System audio and video controls**
 
-Island → App Volume Mixer → System Audio and Video Settings
+Settings → Features → System Audio and Video Settings
 
-On the mixer page, use App Volume to turn per-app mixing on or off independently. Open System Audio and Video Settings and turn on each control or alert you want. Use the sliders for output and brightness or the mute button for the current input device. Enable DDC/CI in the external display’s menu. The mixer shows only the brightness and speaker volume controls that the display and its connection report. Choose Collapsed or Compact Expanded for the level indicator. Enable keyboard backlight and Caps Lock feedback separately. Keys pass through to macOS when a replacement is unavailable.
+Enable the controls and alerts you want in Settings, including the separate App Volume switch. Open the mixer in the island to adjust output volume, brightness, and individual app volumes or to mute the current microphone. Enable DDC/CI in the external display’s menu. The mixer shows only the brightness and speaker volume controls that the display and its connection report. Choose Collapsed or Compact Expanded for the level indicator. Enable keyboard backlight and Caps Lock feedback separately. Keys pass through to macOS when a replacement is unavailable.
 
 Press Control–Option–Command–M to toggle microphone mute. Record a new shortcut in the same settings section. Replacing the system volume and brightness HUD requires Input Monitoring and Accessibility. Keyboard feedback requires Input Monitoring. App volume mixing uses System Audio Recording. Device-use alerts read only activity state. A red slashed microphone shows confirmed mute on the default input.
 

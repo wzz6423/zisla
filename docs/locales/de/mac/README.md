@@ -29,9 +29,9 @@ macOS 14 und neuer werden unterstützt. macOS 26 nutzt Liquid Glass; macOS 14/15
 
 **Systemsteuerung für Ton und Bild**
 
-Insel → App-Lautstärkemixer → Systemeinstellungen für Ton und Bild
+Einstellungen → Funktionen → Systemeinstellungen für Ton und Bild
 
-Schalte auf der Mixerseite mit „App-Lautstärke“ das Mischen pro App separat ein oder aus. Öffne die Systemeinstellungen für Ton und Bild und aktiviere die gewünschten Regler und Hinweise einzeln. Verwende die Schieberegler für Ausgabe und Helligkeit oder die Stummtaste für das aktuelle Eingabegerät. Aktiviere DDC/CI im Menü des externen Monitors. Der Mixer zeigt nur die Regler für Helligkeit und Lautsprecherlautstärke an, die Monitor und Verbindung melden. Wähle die eingeklappte oder kompakt ausgeklappte Anzeige. Rückmeldungen für Tastaturbeleuchtung und Feststelltaste lassen sich einzeln aktivieren. Ist die Ersatzanzeige nicht verfügbar, verarbeitet macOS die Tasten.
+Aktiviere in den Einstellungen die gewünschten Regler und Hinweise sowie bei Bedarf den separaten Schalter „App-Lautstärke“. Öffne den Mixer in der Insel, um Ausgabelautstärke, Helligkeit oder einzelne Apps zu regeln oder das aktuelle Mikrofon stummzuschalten. Aktiviere DDC/CI im Menü des externen Monitors. Der Mixer zeigt nur die Regler für Helligkeit und Lautsprecherlautstärke an, die Monitor und Verbindung melden. Wähle die eingeklappte oder kompakt ausgeklappte Anzeige. Rückmeldungen für Tastaturbeleuchtung und Feststelltaste lassen sich einzeln aktivieren. Ist die Ersatzanzeige nicht verfügbar, verarbeitet macOS die Tasten.
 
 Control–Option–Command–M schaltet das Mikrofon stumm oder wieder ein. Einen neuen Kurzbefehl kannst du im selben Bereich aufzeichnen. Die Ersatzanzeige für Lautstärke und Helligkeit benötigt Eingabeüberwachung und Bedienungshilfen. Tastaturrückmeldungen benötigen Eingabeüberwachung. App-Lautstärke benötigt die Systemaudioaufnahme. Die Nutzungshinweise lesen nur den Aktivitätsstatus. Ein rot durchgestrichenes Mikrofon zeigt an, dass der Standardeingang nachweislich stummgeschaltet ist.
 

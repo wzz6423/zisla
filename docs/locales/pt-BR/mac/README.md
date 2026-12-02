@@ -29,9 +29,9 @@ O macOS 14 e versões posteriores são compatíveis. O macOS 26 usa Liquid Glass
 
 **Controles de áudio e vídeo do sistema**
 
-Ilha → Mixer de volume de apps → Ajustes de Áudio e Vídeo do Sistema
+Ajustes → Recursos → Ajustes de Áudio e Vídeo do Sistema
 
-Na página do mixer, use «Volume dos Apps» para ativar ou desativar separadamente a mixagem por aplicativo. Abra os Ajustes de Áudio e Vídeo do Sistema e ative cada controle ou alerta desejado. Use os controles deslizantes para volume e brilho ou o botão para silenciar a entrada atual. Ative DDC/CI no menu do monitor externo. O mixer mostra apenas os controles de brilho e volume dos alto-falantes compatíveis com o monitor e a conexão. Escolha o indicador recolhido ou expandido compacto. Ative separadamente os indicadores da luz do teclado e do Caps Lock. Quando a substituição não está disponível, o macOS processa as teclas.
+Nos ajustes, ative os controles e alertas que desejar, incluindo o botão independente «Volume dos Apps». Abra o mixer na ilha para ajustar o volume de saída, o brilho e o volume de cada app ou silenciar o microfone atual. Ative DDC/CI no menu do monitor externo. O mixer mostra apenas os controles de brilho e volume dos alto-falantes compatíveis com o monitor e a conexão. Escolha o indicador recolhido ou expandido compacto. Ative separadamente os indicadores da luz do teclado e do Caps Lock. Quando a substituição não está disponível, o macOS processa as teclas.
 
 Pressione Control–Option–Command–M para silenciar ou reativar o microfone. Grave um novo atalho na mesma seção. Trocar o indicador de volume e brilho exige Monitoramento de Entrada e Acessibilidade. Os indicadores do teclado usam Monitoramento de Entrada. O mixer por app usa Gravação de Áudio do Sistema. Os alertas leem apenas o estado de atividade. Um microfone vermelho riscado confirma que a entrada padrão está silenciada.
 

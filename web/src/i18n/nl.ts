@@ -465,9 +465,9 @@ export const nl = createCatalog({
       "system-av": {
         "title": "Systeembediening voor audio en video",
         "summary": "Regel het uitvoervolume en de schermhelderheid, demp de standaardmicrofoon en krijg meldingen wanneer de camera of microfoon wordt gebruikt.",
-        "entry": "Eiland → Appvolumemixer → Systeeminstellingen voor audio en video",
+        "entry": "Instellingen → Functies → Systeeminstellingen voor audio en video",
         "steps": [
-          "Gebruik op de mixerpagina ‘Appvolume’ om de volumeregeling per app apart in of uit te schakelen. Open Systeeminstellingen voor audio en video en schakel iedere gewenste functie afzonderlijk in. Regel volume en helderheid met de schuifregelaars of demp de huidige invoer met de knop.",
+          "Schakel in de instellingen de gewenste bediening en meldingen in, inclusief de aparte schakelaar ‘Appvolume’. Open de mixer in het eiland om het uitvoervolume, de helderheid en het volume per app te regelen, of om de huidige microfoon te dempen.",
           "Schakel DDC/CI in via het menu van het externe beeldscherm. De mixer toont de helderheids- en volumeregelaars die het scherm en de aansluiting ondersteunen.",
           "Kies de ingeklapte of compact uitgeklapte indicator. Zet de indicatoren voor toetsenbordverlichting en Caps Lock afzonderlijk aan. macOS handelt de toetsen af als vervanging niet beschikbaar is."
         ],

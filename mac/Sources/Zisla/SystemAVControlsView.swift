@@ -5,12 +5,8 @@ import ZislaKit
 
 struct SystemAVControlsView: View {
     @ObservedObject var service: SystemAVControls
-    @ObservedObject var settingsStore: FeatureSettingsStore
+    let settings: SystemAVControlSettings
     @Environment(\.locale) private var locale
-    @State private var showsSettings = false
-    @State private var invalidShortcut = false
-
-    private var settings: SystemAVControlSettings { settingsStore.settings.systemAVControls }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -27,19 +23,7 @@ struct SystemAVControlsView: View {
                 externalDisplays
             }
             if service.controlFailed { status("调整未生效", warning: true) }
-            DisclosureGroup(isExpanded: $showsSettings) {
-                systemSettings
-                    .padding(.top, 8)
-            } label: {
-                Label {
-                    AppLocalizedText("系统音视频设置")
-                } icon: {
-                    Image(systemName: "slider.horizontal.3")
-                }
-                .font(.system(size: 12, weight: .semibold))
-            }
-            .padding(12)
-            .islandGlassSurface(.card, cornerRadius: 12)
+
         }
         .onAppear { service.setExternalDisplayIDs(Self.externalDisplayIDs()) }
         .onDisappear { service.setExternalDisplayIDs(nil) }
@@ -118,79 +102,6 @@ struct SystemAVControlsView: View {
         }
     }
 
-    private var systemSettings: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            setting("系统输出音量", \.outputVolumeEnabled)
-            setting("屏幕亮度", \.displayBrightnessEnabled)
-            setting("外接显示器 DDC/CI", \.externalDisplayControlsEnabled)
-            setting("麦克风静音", \.microphoneMuteEnabled)
-            if settings.microphoneMuteEnabled {
-                HStack {
-                    AppLocalizedText("快捷键")
-                    Spacer()
-                    HotkeyRecorder(hotkey: Binding(
-                        get: { settings.microphoneMuteShortcut },
-                        set: { hotkey in
-                            guard let hotkey else { return }
-                            invalidShortcut = hotkey.carbonModifiers == 0
-                            if !invalidShortcut { settingsStore.settings.systemAVControls.microphoneMuteShortcut = hotkey }
-                        }
-                    ))
-                }
-                if invalidShortcut {
-                    status("快捷键需包含修饰键", warning: true)
-                }
-                if service.shortcutResult == .inputMonitoringPermissionRequired {
-                    permissionRow(.inputMonitoring)
-                } else if service.shortcutResult == .registrationFailed {
-                    status("无法注册麦克风静音快捷键", warning: true)
-                }
-            }
-            setting("摄像头占用提醒", \.cameraNoticeEnabled)
-            HStack {
-                setting("麦克风占用提醒", \.microphoneNoticeEnabled)
-                    .disabled(!SystemAVHardware.microphoneUsageAvailable)
-                if !SystemAVHardware.microphoneUsageAvailable {
-                    Text(verbatim: "macOS 14.4+").foregroundStyle(.secondary)
-                }
-            }
-            setting("替换系统音量和亮度 HUD", \.replacesSystemHUD)
-            setting("键盘背光反馈", \.keyboardBacklightHUDEnabled)
-            setting("大写锁定反馈", \.capsLockHUDEnabled)
-            switch service.keyAccess {
-            case .inputMonitoringRequired: permissionRow(.inputMonitoring)
-            case .accessibilityRequired: permissionRow(.accessibility)
-            case .unavailable: status("无法接收系统按键", warning: true)
-            case .inactive, .active: EmptyView()
-            }
-            Picker(selection: $settingsStore.settings.systemAVControls.hudStyle) {
-                ForEach(SystemAVHUDStyle.allCases, id: \.self) { style in
-                    AppLocalizedText(style.titleKey).tag(style)
-                }
-            } label: {
-                AppLocalizedText("HUD 样式")
-            }
-            .pickerStyle(.segmented)
-        }
-        .font(.system(size: 12))
-    }
-
-    private func setting(_ title: String, _ keyPath: WritableKeyPath<SystemAVControlSettings, Bool>) -> some View {
-        Toggle(isOn: Binding(get: { settings[keyPath: keyPath] },
-                             set: { settingsStore.settings.systemAVControls[keyPath: keyPath] = $0 })) {
-            AppLocalizedText(title)
-        }
-        .toggleStyle(.switch)
-    }
-
-    private func permissionRow(_ permission: OnboardingPermissionID) -> some View {
-        HStack {
-            status(permission == .accessibility ? "需要辅助功能权限" : "需要输入监控权限", warning: true)
-            Spacer()
-            Button(AppLocalization.text("打开设置")) { NSWorkspace.shared.open(permission.settingsURL) }
-        }
-    }
-
     private func controlRow<Content: View>(
         _ title: String, symbol: String, tint: Color = .primary, @ViewBuilder content: () -> Content
     ) -> some View {
@@ -240,5 +151,134 @@ struct SystemAVControlsView: View {
     private func displayName(_ identifier: CGDirectDisplayID) -> String {
         NSScreen.screens.first { ScreenSnapshot(screen: $0)?.displayID == identifier }?.localizedName
             ?? AppLocalization.string("外接显示器", locale: locale)
+    }
+}
+
+struct SystemAVSettingsView: View {
+    @ObservedObject var service: SystemAVControls
+    @ObservedObject var mixer: ApplicationVolumeMixerService
+    @ObservedObject var settingsStore: FeatureSettingsStore
+    var openPermissionSettings: @MainActor (URL) -> Void = { _ = NSWorkspace.shared.open($0) }
+    @Environment(\.locale) private var locale
+    @State private var invalidShortcut = false
+
+    private var settings: SystemAVControlSettings { settingsStore.settings.systemAVControls }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            setting("应用音量", \.applicationVolumeMixingEnabled)
+                .disabled(!mixer.isSupported)
+            permissionRow(.systemAudio, title: OnboardingPermissionID.systemAudio.titleKey)
+                .disabled(!mixer.isSupported || !settingsStore.settings.applicationVolumeMixingEnabled)
+            if let error = mixer.errorMessage {
+                HStack {
+                    Label(error, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(Color.zislaWarning)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button { mixer.retry() } label: { AppLocalizedText("重试") }
+                }
+            }
+            Divider()
+            setting("系统输出音量", \.systemAVControls.outputVolumeEnabled)
+            setting("屏幕亮度", \.systemAVControls.displayBrightnessEnabled)
+            setting("外接显示器 DDC/CI", \.systemAVControls.externalDisplayControlsEnabled)
+            setting("麦克风静音", \.systemAVControls.microphoneMuteEnabled)
+            if settings.microphoneMuteEnabled {
+                HStack {
+                    AppLocalizedText("快捷键")
+                    Spacer()
+                    HotkeyRecorder(hotkey: Binding(
+                        get: { settings.microphoneMuteShortcut },
+                        set: { hotkey in
+                            guard let hotkey else { return }
+                            invalidShortcut = hotkey.carbonModifiers == 0
+                            if !invalidShortcut { settingsStore.settings.systemAVControls.microphoneMuteShortcut = hotkey }
+                        }
+                    ))
+                }
+                if invalidShortcut {
+                    warning("快捷键需包含修饰键")
+                }
+                if service.shortcutResult == .inputMonitoringPermissionRequired && service.keyAccess != .inputMonitoringRequired {
+                    permissionRow(.inputMonitoring, title: "需要输入监控权限")
+                } else if service.shortcutResult == .registrationFailed {
+                    warning("无法注册麦克风静音快捷键")
+                }
+            }
+            setting("摄像头占用提醒", \.systemAVControls.cameraNoticeEnabled)
+            HStack {
+                setting("麦克风占用提醒", \.systemAVControls.microphoneNoticeEnabled)
+                    .disabled(!SystemAVHardware.microphoneUsageAvailable)
+                if !SystemAVHardware.microphoneUsageAvailable {
+                    Text(verbatim: "macOS 14.4+").foregroundStyle(.secondary)
+                }
+            }
+            Divider()
+            setting("替换系统音量和亮度 HUD", \.systemAVControls.replacesSystemHUD)
+            setting("键盘背光反馈", \.systemAVControls.keyboardBacklightHUDEnabled)
+            setting("大写锁定反馈", \.systemAVControls.capsLockHUDEnabled)
+            switch service.keyAccess {
+            case .inputMonitoringRequired: permissionRow(.inputMonitoring, title: "需要输入监控权限")
+            case .accessibilityRequired: permissionRow(.accessibility, title: "需要辅助功能权限")
+            case .unavailable: warning("无法接收系统按键")
+            case .inactive, .active: EmptyView()
+            }
+            HStack {
+                AppLocalizedText("HUD 样式")
+                Spacer()
+                Picker(selection: $settingsStore.settings.systemAVControls.hudStyle) {
+                    ForEach(SystemAVHUDStyle.allCases, id: \.self) { style in
+                        AppLocalizedText(style.titleKey).tag(style)
+                    }
+                } label: {
+                    AppLocalizedText("HUD 样式")
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .fixedSize()
+            }
+            .settingsSearchAnchor(.row(AppLocalization.string("HUD 样式", locale: locale)))
+        }
+        .font(.system(size: 13))
+        .padding(.horizontal, 4)
+        .padding(.top, 12)
+        .disabled(!settingsStore.settings.volumeMixerEnabled)
+    }
+
+    private func setting(_ title: String, _ keyPath: WritableKeyPath<FeatureSettings, Bool>) -> some View {
+        HStack {
+            AppLocalizedText(title)
+            Spacer()
+            Toggle(isOn: Binding(
+                get: { settingsStore.settings[keyPath: keyPath] },
+                set: { settingsStore.settings[keyPath: keyPath] = $0 }
+            )) {
+                AppLocalizedText(title)
+            }
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .accessibilityIdentifier(title)
+        }
+        .settingsSearchAnchor(.row(AppLocalization.string(title, locale: locale)))
+    }
+
+    private func permissionRow(_ permission: OnboardingPermissionID, title: String) -> some View {
+        HStack {
+            AppLocalizedText(title)
+            Spacer()
+            Button { openPermissionSettings(permission.settingsURL) } label: {
+                AppLocalizedText("打开设置")
+            }
+            .accessibilityHint(AppLocalization.string(title, locale: locale))
+            .accessibilityIdentifier("permission-\(permission.rawValue)")
+        }
+        .settingsSearchAnchor(.row(AppLocalization.string(title, locale: locale)))
+    }
+
+    private func warning(_ title: String) -> some View {
+        AppLocalizedText(title)
+            .foregroundStyle(Color.zislaWarning)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

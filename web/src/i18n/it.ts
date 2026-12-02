@@ -478,9 +478,9 @@ export const it = createCatalog({
       "system-av": {
         "title": "Controlli audio e video di sistema",
         "summary": "Regola volume di uscita e luminosità, disattiva il microfono predefinito e ricevi avvisi di utilizzo di fotocamera e microfono dal mixer.",
-        "entry": "Isola → Mixer del volume delle app → Impostazioni audio e video di sistema",
+        "entry": "Impostazioni → Funzioni → Impostazioni audio e video di sistema",
         "steps": [
-          "Nella pagina del mixer, usa «Volume delle app» per attivare o disattivare separatamente il mixaggio per singola app. Apri le impostazioni audio e video di sistema e attiva singolarmente i controlli o gli avvisi che ti servono. Usa i cursori per volume e luminosità o il pulsante per disattivare il dispositivo di ingresso attuale.",
+          "Nelle impostazioni, attiva i controlli e gli avvisi desiderati, incluso l’interruttore separato «Volume delle app». Apri il mixer nell’isola per regolare il volume di uscita, la luminosità e il volume delle singole app, oppure per disattivare il microfono in uso.",
           "Abilita DDC/CI nel menu dello schermo esterno. Il mixer mostra solo i controlli di luminosità e volume degli altoparlanti supportati dallo schermo e dal collegamento.",
           "Scegli l’indicatore chiuso o con espansione compatta. Attiva separatamente le indicazioni per retroilluminazione e blocco maiuscole. Quando la sostituzione non è disponibile, macOS gestisce i tasti."
         ],

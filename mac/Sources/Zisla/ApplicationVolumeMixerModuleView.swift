@@ -11,14 +11,10 @@ struct ApplicationVolumeMixerModuleView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                SystemAVControlsView(service: controls, settingsStore: settingsStore)
-                Toggle(isOn: $settingsStore.settings.applicationVolumeMixingEnabled) {
+                SystemAVControlsView(service: controls, settings: settingsStore.settings.systemAVControls)
+                if settingsStore.settings.applicationVolumeMixingEnabled {
                     AppLocalizedText("应用音量")
                         .font(.system(size: 12, weight: .semibold))
-                }
-                .toggleStyle(.switch)
-                .disabled(!service.isSupported)
-                if settingsStore.settings.applicationVolumeMixingEnabled {
                     applicationControls
                 }
             }
@@ -44,8 +40,6 @@ struct ApplicationVolumeMixerModuleView: View {
                         .foregroundStyle(Color.zislaWarning)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Button { service.retry() } label: { AppLocalizedText("重试") }
-                        .controlSize(.small)
                 }
                 .padding(10)
                 .islandGlassSurface(.card, cornerRadius: 10)

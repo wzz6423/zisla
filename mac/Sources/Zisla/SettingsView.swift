@@ -1218,8 +1218,6 @@ struct SettingsView: View {
                     rowDivider
                     featureToggle("音频工具", detail: "", symbol: "waveform.circle.fill", keyPath: \.audioToolsEnabled)
                     rowDivider
-                    featureToggle("应用音量混音器", detail: "", symbol: "slider.horizontal.3", keyPath: \.volumeMixerEnabled)
-                    rowDivider
                     featureToggle("系统状态与清理", detail: "监控系统资源与电池，并安全清理缓存和日志", symbol: "gauge.with.dots.needle.67percent", keyPath: \.systemMonitorEnabled)
                     rowDivider
                     featureToggle(
@@ -1236,6 +1234,14 @@ struct SettingsView: View {
                     featureToggle("合盖动画", detail: "合上兼容 MacBook 屏幕时显示景深过渡动画", symbol: "laptopcomputer.and.iphone", keyPath: \.lidCloseAnimationEnabled)
                     rowDivider
                     lidClosePreviewRow()
+                }
+
+                settingsGroup("系统音视频设置") {
+                    featureToggle("应用音量混音器", detail: "", symbol: "slider.horizontal.3", keyPath: \.volumeMixerEnabled)
+                    rowDivider
+                    SystemAVSettingsView(
+                        service: model.systemAVControls, mixer: model.applicationVolumes, settingsStore: settingsStore
+                    )
                 }
             }
 

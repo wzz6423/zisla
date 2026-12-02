@@ -28,7 +28,7 @@ enum IslandModule: String, CaseIterable, Identifiable {
 
     var allowsIslandKeyboardFocus: Bool {
         switch self {
-        case .shelf, .clipboard, .download, .mail, .quickNotes, .toolbox, .volumeMixer:
+        case .shelf, .clipboard, .download, .mail, .quickNotes, .toolbox:
             true
         default:
             false

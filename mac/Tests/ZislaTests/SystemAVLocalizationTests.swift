@@ -12,7 +12,7 @@ struct SystemAVLocalizationTests {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let literal = try NSRegularExpression(pattern: #""([^"\n]*\p{Han}[^"\n]*)""#)
         let existingKeys: Set = ["已开启", "已关闭", "音量", "取消静音", "静音", "快捷键", "打开设置", "重试"]
-        var keys: Set = ["应用音量", "调整未生效"]
+        var keys: Set = ["系统音视频设置", "应用音量", "调整未生效", OnboardingPermissionID.systemAudio.titleKey]
         for name in ["Zisla/SystemAVControlsView.swift", "Zisla/SystemAVControls.swift",
                      "Zisla/SystemAVHUDPresenter.swift", "ZislaCore/SystemAVControlSettings.swift"] {
             let source = try String(contentsOf: macRoot.appendingPathComponent("Sources/\(name)"), encoding: .utf8)
@@ -21,7 +21,7 @@ struct SystemAVLocalizationTests {
             }
         }
         keys.subtract(existingKeys)
-        #expect(keys.count == 29)
+        #expect(keys.count == 30)
         let languages = AppLanguage.allCases
         #expect(languages.count == 17)
         for language in languages {

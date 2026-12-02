@@ -367,9 +367,9 @@ export const vi = createCatalog({
       "system-av": {
         "title": "Điều khiển âm thanh và video hệ thống",
         "summary": "Điều chỉnh âm lượng đầu ra và độ sáng, tắt tiếng micrô mặc định, đồng thời nhận thông báo sử dụng camera và micrô từ bộ trộn.",
-        "entry": "Đảo → Bộ trộn âm lượng ứng dụng → Cài đặt âm thanh và video hệ thống",
+        "entry": "Cài đặt → Tính năng → Cài đặt âm thanh và video hệ thống",
         "steps": [
-          "Trên trang bộ trộn, dùng công tắc «Âm lượng ứng dụng» để bật hoặc tắt riêng việc điều chỉnh âm lượng từng ứng dụng. Mở Cài đặt âm thanh và video hệ thống và bật riêng từng điều khiển hoặc thông báo cần dùng. Dùng thanh trượt cho âm lượng và độ sáng hoặc nút tắt tiếng cho thiết bị đầu vào hiện tại.",
+          "Trong phần cài đặt, bật riêng các điều khiển và thông báo cần dùng, kể cả công tắc «Âm lượng ứng dụng». Mở bộ trộn trên đảo để chỉnh âm lượng đầu ra, độ sáng và âm lượng từng ứng dụng hoặc tắt tiếng micrô hiện tại.",
           "Bật DDC/CI trong menu của màn hình ngoài. Bộ trộn chỉ hiển thị điều khiển độ sáng và âm lượng loa mà màn hình và kết nối hỗ trợ.",
           "Chọn HUD thu gọn hoặc mở rộng nhỏ. Có thể bật riêng chỉ báo đèn nền bàn phím và Caps Lock. macOS xử lý phím nếu không thể dùng HUD thay thế."
         ],

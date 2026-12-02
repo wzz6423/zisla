@@ -75,7 +75,7 @@ public enum SystemAVHardware {
         }
         guard commit(deviceID: deviceID, scope: output, selector: kAudioDevicePropertyVolumeScalar,
                      controls: controls, targets: targets, matches: { abs($0 - $1) <= 0.025 }),
-              outputDevice() == deviceID else { return nil }
+            outputDevice() == deviceID else { return nil }
         return outputLevel(deviceID: deviceID)
     }
 
@@ -167,18 +167,18 @@ public enum SystemAVHardware {
         return writeControls(originals: controls.map(\.value), targets: targets,
                              isSelected: { (scope == input ? inputDevice() : outputDevice()) == deviceID },
                              matches: matches, read: { index in
-            guard case .value(let value) = Levels.audioProperty(
-                object: deviceID, selector: selector, scope: scope, element: controls[index].element,
-                initialValue: controls[index].value
-            ) else { return nil }
-            return value
-        }, write: { index, value in
-            var value = value
-            var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: controls[index].element)
-            return withUnsafePointer(to: &value) {
-                AudioObjectSetPropertyData(deviceID, &address, 0, nil, UInt32(MemoryLayout<Value>.size), $0) == noErr
-            }
-        })
+                                 guard case .value(let value) = Levels.audioProperty(
+                                     object: deviceID, selector: selector, scope: scope, element: controls[index].element,
+                                     initialValue: controls[index].value
+                                 ) else { return nil }
+                                 return value
+                             }, write: { index, value in
+                                 var value = value
+                                 var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: controls[index].element)
+                                 return withUnsafePointer(to: &value) {
+                                     AudioObjectSetPropertyData(deviceID, &address, 0, nil, UInt32(MemoryLayout<Value>.size), $0) == noErr
+                                 }
+                             })
     }
 
     static func writeControls<Value>(

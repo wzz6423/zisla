@@ -197,6 +197,16 @@ test('system audio and video guide and mixer overview are translated and rendere
     const authored = authoredCatalogs.get(locale)?.help?.guides?.['system-av'];
     const rendered = site.getSiteContent(locale).help.guides['system-av'];
     assert.equal(authored?.steps?.length, 3, `${locale} documents controls, DDC/CI and the HUD`);
+    const nativeStrings = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+    const settingsPath = ['设置', '功能', '系统音视频设置'].map(key =>
+      new RegExp(`^"${key}" = "([^"]+)";$`, 'm').exec(nativeStrings)?.[1]);
+    assert.ok(settingsPath.every(Boolean), `${locale} translates every setting path component`);
+    assert.equal(authored.entry, settingsPath.join(' → '));
+    const macReadme = locale === 'en' ? 'mac/README.md'
+      : locale === 'zh-Hans' ? 'mac/README.zh-CN.md' : `docs/locales/${locale}/mac/README.md`;
+    const markdown = readFileSync(new URL(`../../${macReadme}`, import.meta.url), 'utf8');
+    assert.ok(markdown.includes(authored.entry));
+    assert.ok(markdown.includes(authored.steps[0]));
     assert.match(authored.steps[1], /DDC\/CI/);
     assert.match(authored.shortcuts, /Control–Option–Command–M/);
     const help = renderHelpInMemory(locale).html;

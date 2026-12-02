@@ -29,9 +29,9 @@ Sono supportati macOS 14 e successivi. macOS 26 usa Liquid Glass; macOS 14/15 us
 
 **Controlli audio e video di sistema**
 
-Isola → Mixer del volume delle app → Impostazioni audio e video di sistema
+Impostazioni → Funzioni → Impostazioni audio e video di sistema
 
-Nella pagina del mixer, usa «Volume delle app» per attivare o disattivare separatamente il mixaggio per singola app. Apri le impostazioni audio e video di sistema e attiva singolarmente i controlli o gli avvisi che ti servono. Usa i cursori per volume e luminosità o il pulsante per disattivare il dispositivo di ingresso attuale. Abilita DDC/CI nel menu dello schermo esterno. Il mixer mostra solo i controlli di luminosità e volume degli altoparlanti supportati dallo schermo e dal collegamento. Scegli l’indicatore chiuso o con espansione compatta. Attiva separatamente le indicazioni per retroilluminazione e blocco maiuscole. Quando la sostituzione non è disponibile, macOS gestisce i tasti.
+Nelle impostazioni, attiva i controlli e gli avvisi desiderati, incluso l’interruttore separato «Volume delle app». Apri il mixer nell’isola per regolare il volume di uscita, la luminosità e il volume delle singole app, oppure per disattivare il microfono in uso. Abilita DDC/CI nel menu dello schermo esterno. Il mixer mostra solo i controlli di luminosità e volume degli altoparlanti supportati dallo schermo e dal collegamento. Scegli l’indicatore chiuso o con espansione compatta. Attiva separatamente le indicazioni per retroilluminazione e blocco maiuscole. Quando la sostituzione non è disponibile, macOS gestisce i tasti.
 
 Premi Control–Option–Command–M per disattivare o riattivare il microfono. Puoi registrare una nuova scorciatoia nella stessa sezione. Per sostituire l’indicatore di volume e luminosità servono Monitoraggio input e Accessibilità. Gli indicatori della tastiera richiedono Monitoraggio input. Il mixer delle app usa Registrazione audio di sistema. Gli avvisi leggono solo lo stato di attività. Un microfono rosso barrato conferma che l’ingresso predefinito è disattivato.
 

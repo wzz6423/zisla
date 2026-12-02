@@ -36,7 +36,7 @@ struct ApplicationVolumeMixerModuleTests {
     }
 
     @Test(arguments: [false, true], [false, true]) @MainActor
-    func appMixerAvailabilityDoesNotHideSystemSettings(isSupported: Bool, isEnabled: Bool) async throws {
+    func islandShowsOnlyLiveControls(isSupported: Bool, isEnabled: Bool) async throws {
         let suite = "Zisla.ApplicationVolumeLayout.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -44,9 +44,13 @@ struct ApplicationVolumeMixerModuleTests {
             monitor: VolumeLayoutMonitor(), backend: VolumeLayoutBackend(isSupported: isSupported),
             ownProcessIdentifier: -1, ownBundleIdentifier: "fixture.zisla", defaults: defaults
         )
-        let controls = SystemAVControls(pollInterval: nil)
+        let controls = SystemAVControls(hardware: .init(readOutput: {
+            SystemAVOutputLevel(deviceID: 1, level: 0.5, isMuted: false, canSetLevel: true, canSetMute: true)
+        }), pollInterval: nil)
         let store = FeatureSettingsStore(defaults: defaults)
         store.settings.applicationVolumeMixingEnabled = isEnabled
+        store.settings.systemAVControls.outputVolumeEnabled = true
+        controls.configure(store.settings.systemAVControls)
         store.flushPendingChanges()
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }
@@ -64,8 +68,10 @@ struct ApplicationVolumeMixerModuleTests {
         }
         host.layoutSubtreeIfNeeded()
 
-        let title = AppLocalization.string("系统音视频设置", locale: AppLanguage.english.locale)
-        #expect(accessibleElement(in: host) { $0.contains(title) } != nil)
+        let settingsTitle = AppLocalization.string("系统音视频设置", language: .english)
+        let outputTitle = AppLocalization.string("系统输出音量", language: .english)
+        #expect(accessibleElement(in: host) { $0.contains(settingsTitle) || $0 == "应用音量" } == nil)
+        #expect(accessibleElement(in: host) { $0.contains(outputTitle) } != nil)
         let appState = AppLocalization.text(
             isSupported ? "暂无正在播放声音的应用" : "应用音量需要 macOS 14.4 或更高版本"
         )
@@ -103,7 +109,7 @@ struct ApplicationVolumeMixerModuleTests {
             service: service, controls: SystemAVControls(pollInterval: nil),
             settingsStore: FeatureSettingsStore(defaults: defaults)
         )
-            .environment(\.colorScheme, .dark))
+        .environment(\.colorScheme, .dark))
         host.sizingOptions = []
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 752, height: 136),
                               styleMask: .borderless, backing: .buffered, defer: false)
@@ -137,7 +143,7 @@ struct ApplicationVolumeMixerModuleTests {
     }
 
     @Test(.serialized, arguments: [false, true]) @MainActor
-    func failedDetectionOffersRetryWithOrWithoutAPlayingRow(hasPlayingRow: Bool) async throws {
+    func settingsOffersRetryWithOrWithoutAPlayingRow(hasPlayingRow: Bool) async throws {
         let monitor = VolumeLayoutMonitor()
         monitor.sources = [AudioPlaybackSource(
             id: "fixture.retry", processIdentifiers: [101], bundleIdentifier: "fixture.retry",
@@ -161,13 +167,12 @@ struct ApplicationVolumeMixerModuleTests {
         _ = NSApplication.shared
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }
-        let host = NSHostingView(rootView: ApplicationVolumeMixerModuleView(
-            service: service, controls: SystemAVControls(pollInterval: nil),
-            settingsStore: FeatureSettingsStore(defaults: defaults)
-        )
+        let store = FeatureSettingsStore(defaults: defaults)
+        let controls = SystemAVControls(pollInterval: nil)
+        let host = NSHostingView(rootView: SystemAVSettingsView(service: controls, mixer: service, settingsStore: store)
             .environment(\.locale, AppLanguage.english.locale))
         host.sizingOptions = []
-        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 752, height: 136),
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 752, height: 680),
                               styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
@@ -216,6 +221,73 @@ struct ApplicationVolumeMixerModuleTests {
         #expect(!window.isVisible)
     }
 
+    @Test @MainActor
+    func settingsKeepAppMixingAndKeyboardPermissionsIndependent() async throws {
+        let suite = "Zisla.AVSettingsPermissions.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = FeatureSettingsStore(defaults: defaults)
+        let mixer = ApplicationVolumeMixerService(
+            monitor: VolumeLayoutMonitor(), backend: VolumeLayoutBackend(isSupported: true),
+            ownProcessIdentifier: -1, ownBundleIdentifier: "fixture.zisla", defaults: defaults
+        )
+        let controls = SystemAVControls(
+            hardware: .init(readOutput: { nil }),
+            keys: .init(canListen: { false }, canFilter: { false }, setTap: { _, _ in false },
+                        setShortcut: { _, _ in .registered }),
+            pollInterval: nil
+        )
+        store.settings.systemAVControls.outputVolumeEnabled = true
+        store.settings.systemAVControls.replacesSystemHUD = true
+        controls.configure(store.settings.systemAVControls)
+        #expect(controls.keyAccess == .inputMonitoringRequired)
+        var opened: [URL] = []
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let host = NSHostingView(rootView: SystemAVSettingsView(service: controls, mixer: mixer, settingsStore: store) {
+            opened.append($0)
+        }
+        .environment(\.locale, AppLanguage.english.locale))
+        host.sizingOptions = []
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 650, height: 680),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+
+        func settle() async {
+            for _ in 0..<3 {
+                host.layoutSubtreeIfNeeded()
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.main.async { continuation.resume() }
+                }
+            }
+        }
+
+        func press(_ identifier: String) throws {
+            let control = try #require(accessibleElement(in: host) { $0 == identifier })
+            let selector = NSSelectorFromString("accessibilityPerformPress")
+            try #require(control.responds(to: selector))
+            _ = control.perform(selector)
+        }
+
+        await settle()
+        try press("permission-system_audio")
+        try press("应用音量")
+        await settle()
+        #expect(!store.settings.applicationVolumeMixingEnabled)
+        #expect(store.settings.systemAVControls.outputVolumeEnabled)
+        #expect(store.settings.systemAVControls.replacesSystemHUD)
+        try press("permission-input_monitoring")
+        #expect(opened == [
+            OnboardingPermissionID.systemAudio.settingsURL,
+            OnboardingPermissionID.inputMonitoring.settingsURL,
+        ])
+        store.flushPendingChanges()
+        #expect(FeatureSettingsStore(defaults: defaults).settings == store.settings)
+        #expect(!window.isVisible)
+    }
+
     @Test(arguments: [
         (volume: 1.0, muted: false, controlled: false, error: nil as String?, expected: nil as String?),
         (volume: 0.0, muted: false, controlled: false, error: nil, expected: nil),
@@ -246,7 +318,7 @@ struct ApplicationVolumeMixerModuleTests {
         var visited = Set<ObjectIdentifier>()
         func find(in object: NSObject) -> NSObject? {
             guard visited.insert(ObjectIdentifier(object)).inserted else { return nil }
-            for key in ["accessibilityLabel", "accessibilityValue"] where object.responds(to: NSSelectorFromString(key)) {
+            for key in ["accessibilityIdentifier", "accessibilityLabel", "accessibilityValue"] where object.responds(to: NSSelectorFromString(key)) {
                 if let value = object.value(forKey: key) as? String, predicate(value) { return object }
             }
             if object.responds(to: children) {

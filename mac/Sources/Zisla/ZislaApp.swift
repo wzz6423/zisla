@@ -1125,7 +1125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
               !model.isFirstLaunchOnboardingActive else { return nil }
         let layouts = overlayCoordinator?.isRunning == true ? overlayCoordinator?.layouts ?? []
             : ScreenLayoutEngine(configuration: model.settingsStore.settings.islandScreenConfiguration)
-                .layouts(for: NSScreen.screens.compactMap(ScreenSnapshot.init(screen:)))
+            .layouts(for: NSScreen.screens.compactMap(ScreenSnapshot.init(screen:)))
         if let displayID { return layouts.first { $0.displayID == displayID } }
         let point = NSEvent.mouseLocation
         return layouts.first { $0.screenFrame.contains(point) } ?? overlayCoordinator?.activeLayout ?? layouts.first

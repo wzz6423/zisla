@@ -29,9 +29,9 @@ macOS 14 ve sonrası desteklenir. macOS 26 Liquid Glass kullanır; macOS 14/15 y
 
 **Sistem ses ve video denetimleri**
 
-Ada → Uygulama ses düzeyi mikseri → Sistem Ses ve Video Ayarları
+Ayarlar → Özellikler → Sistem Ses ve Video Ayarları
 
-Mikser sayfasında, uygulama başına ses düzeyi ayarını Uygulama Sesi anahtarıyla ayrı olarak açıp kapatın. Sistem Ses ve Video Ayarları’nı açın ve istediğiniz denetimleri veya uyarıları tek tek etkinleştirin. Ses ve parlaklık için sürgüleri, geçerli girişi susturmak için düğmeyi kullanın. Harici ekranın menüsünde DDC/CI’yi açın. Yalnızca ekranın ve bağlantısının desteklediği parlaklık ve hoparlör sesi denetimleri görünür. Daraltılmış veya küçük açılmış göstergeyi seçin. Klavye aydınlatması ve Caps Lock göstergelerini ayrı ayrı açın. Değiştirme kullanılamadığında tuşları macOS işler.
+Ayarlar’da istediğiniz denetimleri ve uyarıları etkinleştirin. Uygulama Sesi için ayrı bir anahtar vardır. Çıkış ses düzeyini, parlaklığı ve uygulamaların ses düzeyini ayarlamak veya geçerli mikrofonu susturmak için adadaki mikseri açın. Harici ekranın menüsünde DDC/CI’yi açın. Yalnızca ekranın ve bağlantısının desteklediği parlaklık ve hoparlör sesi denetimleri görünür. Daraltılmış veya küçük açılmış göstergeyi seçin. Klavye aydınlatması ve Caps Lock göstergelerini ayrı ayrı açın. Değiştirme kullanılamadığında tuşları macOS işler.
 
 Mikrofonu susturmak veya yeniden açmak için Control–Option–Command–M tuşlarına basın. Aynı bölümde yeni kestirme kaydedebilirsiniz. Ses ve parlaklık göstergesini değiştirmek için Giriş İzleme ve Erişilebilirlik gerekir. Klavye göstergeleri Giriş İzleme, uygulama karıştırıcısı ise Sistem Sesi Kaydı iznini kullanır. Uyarılar yalnızca aygıtın kullanım durumunu okur. Üzeri çizili kırmızı mikrofon, varsayılan girişin susturulduğunu doğrular.
 

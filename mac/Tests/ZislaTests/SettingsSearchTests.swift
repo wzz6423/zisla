@@ -6,6 +6,40 @@ import ZislaKit
 @testable import Zisla
 
 struct SettingsSearchTests {
+    @Test(arguments: AppLanguage.allCases, [false, true]) @MainActor
+    func systemAudioAndVideoSearchLocatesMainSettingsRows(language: AppLanguage, mixerEnabled: Bool) throws {
+        let settings = FeatureSettings(volumeMixerEnabled: mixerEnabled)
+        let cases: [(String, SettingsSearchAnchor)] = [
+            ("系统音视频设置", .group("系统音视频设置")),
+            ("应用音量混音器", .row("应用音量混音器")),
+            ("应用音量", .row("应用音量")),
+            ("系统输出音量", .row("系统输出音量")),
+            ("屏幕亮度", .row("屏幕亮度")),
+            ("外接显示器 DDC/CI", .row("外接显示器 DDC/CI")),
+            ("麦克风静音", .row("麦克风静音")),
+            ("摄像头占用提醒", .row("摄像头占用提醒")),
+            ("麦克风占用提醒", .row("麦克风占用提醒")),
+            ("替换系统音量和亮度 HUD", .row("替换系统音量和亮度 HUD")),
+            ("键盘背光反馈", .row("键盘背光反馈")),
+            ("大写锁定反馈", .row("大写锁定反馈")),
+            ("HUD 样式", .row("HUD 样式")),
+            (SystemAVHUDStyle.compactExpanded.titleKey, .row("HUD 样式")),
+            (OnboardingPermissionID.systemAudio.titleKey, .row(OnboardingPermissionID.systemAudio.titleKey)),
+        ]
+        let input = SettingsInput()
+        for (key, anchor) in cases {
+            let query = AppLocalization.string(key, language: language)
+            let matches = results(query, settings: settings, locale: language.locale).filter {
+                $0.section == .features && $0.anchor == anchor
+            }
+            #expect(matches.count == 1, "\(language.rawValue): \(key)")
+            let target = try #require(matches.first)
+            input.settingsQuery = query
+            input.select(target.section, searchTarget: target.anchor)
+            #expect(input.selection == .features && input.searchTarget == anchor && !input.isSearching)
+        }
+    }
+
     @Test(arguments: AppLanguage.allCases) @MainActor
     func quotaPoolAndGeminiSourceNamesFindTheirControlsInEveryLanguage(language: AppLanguage) {
         let settings = FeatureSettings(aiAccountBalanceMonitoredProviders: [.antigravity, .gemini],

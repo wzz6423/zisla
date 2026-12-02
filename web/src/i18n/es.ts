@@ -478,9 +478,9 @@ export const es = createCatalog({
       "system-av": {
         "title": "Controles de audio y vídeo del sistema",
         "summary": "Ajusta el volumen de salida y el brillo, silencia el micrófono predeterminado y recibe avisos de uso de la cámara y el micrófono desde el mezclador.",
-        "entry": "Isla → Mezclador de volumen de apps → Ajustes de audio y vídeo del sistema",
+        "entry": "Ajustes → Funciones → Ajustes de audio y vídeo del sistema",
         "steps": [
-          "En la página del mezclador, usa «Volumen de las aplicaciones» para activar o desactivar por separado la mezcla por aplicación. Abre los ajustes de audio y vídeo del sistema y activa cada control o aviso que quieras utilizar. Usa los reguladores para el volumen y el brillo o el botón de silencio para la entrada actual.",
+          "Activa en Ajustes los controles y avisos que quieras usar, incluido el interruptor independiente «Volumen de las aplicaciones». Abre el mezclador de la isla para ajustar el volumen de salida, el brillo y el volumen de cada aplicación o silenciar el micrófono actual.",
           "Activa DDC/CI en el menú de la pantalla externa. El mezclador solo muestra los controles de brillo y volumen que admiten la pantalla y su conexión.",
           "Elige el indicador plegado o desplegado compacto. Activa por separado los indicadores de retroiluminación y bloqueo de mayúsculas. Cuando no hay un indicador alternativo disponible, macOS procesa las teclas."
         ],
