@@ -2069,6 +2069,9 @@
 "总 Token" = "Total de tokens";
 "无法写入剪贴板" = "Não é possível gravar na área de transferência";
 "显示钉图控制条" = "Mostrar a barra de imagens fixadas";
+"继续编辑" = "Continuar editando";
+"允许继续编辑暂存截图" = "Manter capturas guardadas editáveis";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Quando o ajuste está ativado, a imagem original e as anotações ficam neste Mac. Excluir a captura guardada também exclui esses dados.";
 "朋友，看这里。" = "Olá, veja por aqui.";
 "正在识别..." = "Reconhecendo...";
 "此账户没有邮件" = "Esta conta não tem e-mails";

@@ -367,6 +367,7 @@ export const fr: SiteContent = {
         "entry": "Barre de menus → Capture/Enregistrement ; Réglages → Enregistrement → Studio.",
         "steps": [
           "Capturez une région ou une fenêtre ; modifiez, copiez, sauvegardez ou rangez-la.",
+          "Dans les réglages de capture d’écran, activez « Garder les captures mises de côté modifiables ». Cette option est désactivée par défaut. Après avoir mis une capture de côté, sélectionnez « Poursuivre l’édition » sur sa carte dans l’étagère, puis « Appliquer les modifications » pour la mettre à jour. Si cette option est activée, l’image d’origine et ses annotations restent sur ce Mac. Supprimer la capture mise de côté les supprime aussi. La copie et l’exportation utilisent le PNG final. Une fois l’option désactivée, les nouvelles captures mises de côté sont enregistrées uniquement en PNG. Les images d’origine déjà enregistrées restent disponibles.",
           "Choisissez écran, fenêtre ou région et activez uniquement les sources audio/caméra nécessaires.",
           "Arrêtez, montez et prévisualisez dans le studio, puis exportez au format choisi."
         ],

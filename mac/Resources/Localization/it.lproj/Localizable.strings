@@ -2069,6 +2069,9 @@
 "总 Token" = "Token totali";
 "无法写入剪贴板" = "Impossibile scrivere negli appunti";
 "显示钉图控制条" = "Mostra la barra delle immagini bloccate";
+"继续编辑" = "Continua a modificare";
+"允许继续编辑暂存截图" = "Mantieni modificabili le istantanee conservate";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Quando l’opzione è attiva, l’immagine originale e le annotazioni restano su questo Mac. Eliminando l’istantanea conservata, elimini anche questi dati.";
 "朋友，看这里。" = "Ciao, guarda qui.";
 "正在识别..." = "Riconoscimento in corso...";
 "此账户没有邮件" = "Questo account non contiene email";

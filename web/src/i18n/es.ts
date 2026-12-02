@@ -345,6 +345,7 @@ export const es = createCatalog({
         "entry": "Barra de menús → Captura/Grabación; Ajustes → Grabación → Estudio.",
         "steps": [
           "Captura una región o ventana; edita, copia, guarda o deposita en la bandeja.",
+          "En los ajustes de captura, activa «Conservar capturas editables». La opción está desactivada de forma predeterminada. Tras guardar la captura en el estante, elige «Seguir editando» en su tarjeta y usa «Aplicar cambios» para actualizarla. Al activar la opción, la imagen original y las anotaciones se guardan en este Mac. Al eliminar la captura guardada también se eliminan esos datos. La copia y la exportación usan el PNG final. Si desactivas la opción, las nuevas capturas se guardan solo en PNG y se conservan los originales anteriores.",
           "Elige pantalla, ventana o región y activa solo las fuentes de audio/cámara necesarias.",
           "Detén la grabación, edita y previsualiza en el estudio, y exporta el formato elegido."
         ],

@@ -345,6 +345,7 @@ export const en: SiteContent = {
         "entry": "Menu bar → Screenshot/Recording; Settings → Screenshot/Recording → Recording studio.",
         "steps": [
           "Take a screenshot and select a region or window; edit, copy, save or stash it.",
+          "In screenshot settings, turn on “Keep stashed screenshots editable” (off by default). After stashing a screenshot, choose “Continue editing” on its shelf card, then choose “Apply edits” to update it. When enabled, the original image and annotations stay on this Mac. Deleting the stashed screenshot also deletes them. Copy and export use the rendered PNG. Turning the setting off limits new stashes to PNG and keeps existing originals.",
           "For recording, select display, window or region and enable only the audio/camera sources you need.",
           "Stop recording, edit and preview in the studio, then export the chosen format."
         ],

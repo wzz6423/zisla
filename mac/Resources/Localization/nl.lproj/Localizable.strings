@@ -2069,6 +2069,9 @@
 "总 Token" = "Totaal aantal tokens";
 "无法写入剪贴板" = "Kan niet naar het klembord schrijven";
 "显示钉图控制条" = "Balk voor vastgemaakte afbeeldingen tonen";
+"继续编辑" = "Verder bewerken";
+"允许继续编辑暂存截图" = "Bewaarde schermafbeeldingen bewerkbaar houden";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Wanneer de optie aanstaat, blijven de oorspronkelijke afbeelding en de annotaties op deze Mac. Verwijder je de afbeelding van de legplank, dan worden beide verwijderd.";
 "朋友，看这里。" = "Hallo, kijk hier eens.";
 "正在识别..." = "Herkennen...";
 "此账户没有邮件" = "Deze account bevat geen e-mails";

@@ -168,6 +168,31 @@ test('color copy guidance is authored and rendered in all 17 languages', () => {
   }
 });
 
+test('editable screenshot stashing is documented and rendered in all 17 languages', () => {
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const step = authoredCatalogs.get(locale)?.help?.guides?.capture?.steps?.[1];
+    assert.equal(typeof step, 'string', `${locale} must author its editable stash guidance`);
+    assert.equal(step, site.getSiteContent(locale).help.guides.capture.steps[1], `${locale} avoids fallback`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)), `${locale} renders the editable stash step`);
+    assert.match(step, /PNG/, `${locale} describes the export format`);
+    if (locale !== 'en') assert.notEqual(step, english.help.guides.capture.steps[1], `${locale} translates the guidance`);
+    const strings = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+    const labels = new Map(Array.from(strings.matchAll(/^"([^"\n]+)"\s*=\s*"([^"\n]+)";/gm), ([, key, value]) => [key, value]));
+    for (const key of ['允许继续编辑暂存截图', '继续编辑', '应用编辑', '开启后，原图和标注保存在本机。删除暂存截图会一并删除。']) {
+      const label = labels.get(key);
+      assert.ok(label && step.includes(label), `${locale} uses the same wording as macOS for ${key}`);
+    }
+    const readme = locale === 'en' ? '../../mac/README.md' : locale === 'zh-Hans' ? '../../mac/README.zh-CN.md'
+      : `../../docs/locales/${locale}/mac/README.md`;
+    const overview = locale === 'en' ? '../../README.md' : locale === 'zh-Hans' ? '../../README.zh-CN.md'
+      : `../../docs/locales/${locale}/README.md`;
+    assert.ok(readFileSync(new URL(readme, import.meta.url), 'utf8').includes(step), `${locale} macOS README documents the workflow`);
+    assert.ok(readFileSync(new URL(overview, import.meta.url), 'utf8').includes(labels.get('允许继续编辑暂存截图')),
+      `${locale} root README documents the setting`);
+  }
+});
+
 test('yt-dlp impersonation guidance is authored and rendered in all 17 languages', () => {
   assert.equal(siteLocales.length, 17);
   for (const locale of siteLocales) {

@@ -2069,6 +2069,9 @@
 "总 Token" = "Tổng Token";
 "无法写入剪贴板" = "Không ghi được vào clipboard";
 "显示钉图控制条" = "Hiện thanh điều khiển ảnh ghim";
+"继续编辑" = "Tiếp tục chỉnh sửa";
+"允许继续编辑暂存截图" = "Cho phép chỉnh sửa lại ảnh chụp đã lưu tạm";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Khi bật tùy chọn, ảnh gốc và chú thích được lưu trên máy Mac này. Xóa ảnh chụp đã lưu tạm cũng xóa cả ảnh gốc lẫn chú thích.";
 "朋友，看这里。" = "Bạn ơi, xem đây này.";
 "正在识别..." = "Đang nhận dạng...";
 "此账户没有邮件" = "Tài khoản này không có email";

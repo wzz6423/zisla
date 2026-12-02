@@ -362,6 +362,7 @@ export const de: SiteContent = {
         "entry": "Menüleiste → Bildschirmfoto/Aufnahme; Einstellungen → Aufnahme → Studio.",
         "steps": [
           "Wähle einen Bereich oder ein Fenster für ein Bildschirmfoto und bearbeite, kopiere, speichere oder parke es.",
+          "Aktiviere in den Screenshot-Einstellungen „Zwischengelagerte Screenshots bearbeitbar halten“. Diese Option ist standardmäßig aus. Wähle auf der Karte in der Ablage „Weiter bearbeiten“ und anschließend „Änderungen anwenden“, um den Eintrag zu aktualisieren. Wenn die Option aktiv ist, bleiben das Originalbild und die Anmerkungen auf diesem Mac. Beim Löschen des Screenshots werden beide entfernt. Kopieren und Exportieren verwenden das fertige PNG. Nach dem Ausschalten werden neue Bilder nur als PNG abgelegt. Vorhandene Originale bleiben erhalten.",
           "Wähle Bildschirm, Fenster oder Bereich für die Aufnahme und aktiviere nur benötigte Audio-/Kameraquellen.",
           "Stoppe die Aufnahme, bearbeite und prüfe sie im Studio, dann exportiere das gewünschte Format."
         ],

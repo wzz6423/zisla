@@ -332,6 +332,7 @@ export const nl = createCatalog({
         "entry": "Menubalk → Schermafbeelding/Opname; Instellingen → Opname → Studio.",
         "steps": [
           "Leg een gebied of venster vast; bewerk, kopieer, bewaar of zet het op de plank.",
+          "Schakel ‘Bewaarde schermafbeeldingen bewerkbaar houden’ in bij de instellingen voor schermafbeeldingen. Standaard staat deze optie uit. Kies na het bewaren ‘Verder bewerken’ op de kaart op de legplank en daarna ‘Bewerkingen toepassen’ om de kaart bij te werken. Wanneer de optie aanstaat, blijven de oorspronkelijke afbeelding en de annotaties op deze Mac. Verwijder je de afbeelding van de legplank, dan worden beide verwijderd. Kopiëren en exporteren gebruiken de afgewerkte PNG. Als je de optie uitschakelt, worden nieuwe schermafbeeldingen alleen als PNG bewaard. Eerder bewaarde originelen blijven behouden.",
           "Kies scherm, venster of gebied en schakel alleen benodigde audio-/camerabronnen in.",
           "Stop, bewerk en bekijk in de studio, en exporteer het gekozen formaat."
         ],

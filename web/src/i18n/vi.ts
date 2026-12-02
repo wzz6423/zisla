@@ -234,6 +234,7 @@ export const vi = createCatalog({
         "entry": "Thanh menu → Chụp/Ghi màn hình; Cài đặt → Ghi màn hình → Studio.",
         "steps": [
           "Chụp vùng hoặc cửa sổ; sửa, sao chép, lưu hoặc cất lên kệ.",
+          "Trong cài đặt ảnh chụp màn hình, bật “Cho phép chỉnh sửa lại ảnh chụp đã lưu tạm”. Tùy chọn này mặc định tắt. Sau khi lưu tạm ảnh, chọn “Tiếp tục chỉnh sửa” trên thẻ ở kệ tạm, rồi chọn “Áp dụng chỉnh sửa” để cập nhật mục đó. Khi bật tùy chọn, ảnh gốc và chú thích được lưu trên máy Mac này. Xóa ảnh chụp đã lưu tạm cũng xóa cả ảnh gốc lẫn chú thích. Thao tác sao chép và xuất sử dụng PNG đã chỉnh sửa. Khi tắt tùy chọn, ảnh mới chỉ lưu ở dạng PNG. Ảnh gốc đã lưu vẫn được giữ lại.",
           "Chọn màn hình, cửa sổ hoặc vùng và chỉ bật nguồn âm thanh/camera cần thiết.",
           "Dừng ghi, sửa và xem trước trong studio rồi xuất định dạng đã chọn."
         ],

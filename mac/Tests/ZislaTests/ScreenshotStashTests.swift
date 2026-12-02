@@ -31,7 +31,9 @@ struct ScreenshotStashTests {
         let controller = ScreenshotEditorWindowController(image: image, screenImage: image, screenCGImage: pixels,
                                                           screen: nil, captureRect: CGRect(x: 20, y: 30, width: 160, height: 80),
                                                           capturedApplication: nil, settingsStore: settingsStore, sourceSnapshot: source,
-                                                          onStash: { data, metadata in try store.stashScreenshot(png: data, metadata: metadata) },
+                                                          onStash: { data, metadata, editData in
+                                                              try store.stashScreenshot(png: data, metadata: metadata, editData: editData)
+                                                          },
                                                           writeImageToPasteboard: { _ in copyCount += 1; return true },
                                                           onClose: { closeCount += 1 })
         defer { controller.close() }
@@ -55,6 +57,8 @@ struct ScreenshotStashTests {
         #expect(try store.screenshotData(id: screenshot.id) == expectedData)
         #expect(editor.model.annotations.contains { $0.kind == .text && $0.text == "未完成文字" })
         #expect(screenshot.screenshotMetadata?.source == source)
+        #expect(!screenshot.hasEditableScreenshot)
+        #expect(throws: CocoaError(.fileReadNoSuchFile)) { try store.screenshotEditData(id: screenshot.id) }
         #expect(screenshot.screenshotMetadata?.isLongScreenshot == isLong)
         let dimensions = try FileShelfStore.screenshotDimensions(try store.screenshotData(id: screenshot.id))
         #expect(screenshot.screenshotMetadata?.pixelWidth == dimensions.width)
@@ -83,7 +87,7 @@ struct ScreenshotStashTests {
         let controller = ScreenshotEditorWindowController(image: image, screenImage: image, screenCGImage: pixels,
                                                           screen: nil, captureRect: CGRect(x: 0, y: 0, width: 160, height: 80), capturedApplication: nil,
                                                           settingsStore: settingsStore,
-                                                          onStash: { data, _ in
+                                                          onStash: { data, _, _ in
                                                               if fails { throw TestStashError() }
                                                               stashedData = data
                                                           },
@@ -110,6 +114,165 @@ struct ScreenshotStashTests {
         #expect(stashedData == expected)
         #expect(closeCount == 1)
         #expect(copyCount == 0)
+    }
+
+    @Test(arguments: [false, true])
+    func editableStashRestoresAnnotationsAndUpdatesTheSameItem(isLong: Bool) throws {
+        let defaultsName = "zisla-stash-settings-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: defaultsName))
+        let settings = FeatureSettingsStore(defaults: defaults)
+        defer {
+            settings.flushPendingChanges()
+            defaults.removePersistentDomain(forName: defaultsName)
+        }
+        #expect(!settings.settings.screenshotEditableStashEnabled)
+        let stashHotkey = settings.settings.screenshotStashHotkey
+        settings.settings.screenshotEditableStashEnabled = true
+        settings.flushPendingChanges()
+        let storedSettings = FeatureSettingsStore(defaults: defaults).settings
+        #expect(storedSettings.screenshotEditableStashEnabled)
+        #expect(storedSettings.screenshotStashHotkey == stashHotkey)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-editable-screenshot-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storageURL = directory.appendingPathComponent("shelf.json")
+        let store = FileShelfStore(storageURL: storageURL)
+        let image = try makeImage()
+        let screenImage = NSImage(size: CGSize(width: 320, height: 160), flipped: false) { rect in
+            NSColor.systemPink.setFill()
+            rect.fill()
+            return true
+        }
+        let pixels = try #require(screenImage.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let source = ScreenshotSourceSnapshot(applicationName: "Synthetic Capture", bundleIdentifier: "test.capture",
+                                              processIdentifier: 456, capturedAt: Date(timeIntervalSince1970: 42))
+        let originRect = CGRect(origin: CGPoint(x: 20, y: 30), size: image.size)
+        func makeCapture(in target: FileShelfStore) -> ScreenshotEditorWindowController {
+            ScreenshotEditorWindowController(
+                image: image, screenImage: screenImage, screenCGImage: pixels, screen: nil, captureRect: originRect,
+                capturedApplication: nil, settingsStore: settings, sourceSnapshot: source,
+                onStash: { png, metadata, editData in
+                    try target.stashScreenshot(png: png, metadata: metadata, editData: editData)
+                },
+                onClose: {}
+            )
+        }
+        let capture = makeCapture(in: store)
+        defer { capture.close() }
+        let model = try editorView(for: capture).model
+        if isLong { model.completeLongCapturePreview() }
+        let arrow = ScreenshotAnnotation(kind: .arrow, points: [CGPoint(x: 80, y: 23), CGPoint(x: 125, y: 37)],
+                                         color: .white, arrowStyle: .tapered, rotation: 0.15)
+        let text = ScreenshotAnnotation(kind: .text, rect: CGRect(x: 70, y: 40, width: 82, height: 35), fontSize: 15)
+        let mask = ScreenshotAnnotation(kind: .mosaic, rect: CGRect(x: 5, y: 5, width: 60, height: 45),
+                                        obscureEffect: .pixelate, obscureStrength: 12)
+        model.add(arrow)
+        model.add(text)
+        model.beginTextDraft(id: text.id, text: "Kept editable", isNew: true)
+        model.updatePendingAnnotationDraft(mask)
+        model.setCornerRadius(3)
+        model.addNumber(at: CGPoint(x: 30, y: 65))
+        let number = try #require(model.annotations.first { $0.kind == .number })
+        model.remove(id: number.id)
+        #expect(capture.stashImage())
+        let first = try #require(store.items.first)
+        let metadata = try #require(first.screenshotMetadata)
+        #expect(first.hasEditableScreenshot)
+        #expect(metadata.captureRect == originRect)
+        #expect(metadata.source == source)
+        #expect(metadata.isLongScreenshot == isLong)
+        let before = try store.screenshotData(id: first.id)
+        let original = try #require(ScreenshotEditorModel(image: image).pngData(requireCompleteRendering: true))
+        let base = try #require(NSBitmapImageRep(data: original))
+        let flattened = try #require(NSBitmapImageRep(data: before))
+        #expect(flattened.colorAt(x: 22, y: 20) != base.colorAt(x: 22, y: 20))
+        let beforeEditData = try store.screenshotEditData(id: first.id)
+        let expectedAnnotations = model.annotations
+        #expect(expectedAnnotations.map(\.kind) == [.arrow, .text, .mosaic])
+
+        let reopenedStore = FileShelfStore(storageURL: storageURL)
+        let originalAddedAt = try #require(reopenedStore.items.first?.addedAt)
+        #expect(reopenedStore.add(payloads: [.text("Keep the original order")]) == 1)
+        var copied: [Data] = []
+        var closeCount = 0
+        func reopen() throws -> ScreenshotEditorWindowController {
+            try ScreenshotEditorWindowController(
+                editData: reopenedStore.screenshotEditData(id: first.id), metadata: metadata, settingsStore: settings,
+                onStash: { png, metadata, editData in
+                    try reopenedStore.stashScreenshot(png: png, metadata: metadata, editData: editData, replacing: first.id)
+                },
+                writeImageToPasteboard: { copied.append($0); return true },
+                onClose: { closeCount += 1 }
+            )
+        }
+
+        let cancelled = try reopen()
+        let cancelledModel = try editorView(for: cancelled).model
+        #expect(cancelledModel.annotations == expectedAnnotations)
+        cancelledModel.remove(id: mask.id)
+        let cancelWindow = try #require(cancelled.window as? ScreenshotEditorWindow)
+        cancelWindow.onCancelEditing?()
+        #expect(closeCount == 1)
+        #expect(try reopenedStore.screenshotData(id: first.id) == before)
+        #expect(try reopenedStore.screenshotEditData(id: first.id) == beforeEditData)
+
+        let resumed = try reopen()
+        defer { resumed.close() }
+        let editor = try editorView(for: resumed)
+        #expect(editor.mode == .stashedScreenshot)
+        #expect(editor.overlayConfiguration == nil)
+        #expect(editor.model.image.size == image.size)
+        #expect(editor.model.hasLongCaptureResult == isLong)
+        #expect(editor.model.cornerRadius == 3)
+        #expect(editor.model.numberAnnotation(at: .zero).number == 2)
+        let reopenedOriginal = try #require(ScreenshotEditorModel(image: editor.model.image).pngData(requireCompleteRendering: true))
+        let reopenedBase = try #require(NSBitmapImageRep(data: reopenedOriginal))
+        #expect(reopenedBase.colorAt(x: 22, y: 20) == base.colorAt(x: 22, y: 20))
+        let originalFilter = editor.model.renderingDependencies.makeFilter
+        editor.model.renderingDependencies.makeFilter = { _ in nil }
+        editor.onCopy()
+        editor.onSave()
+        #expect(copied.isEmpty)
+        #expect(closeCount == 1)
+        #expect(try reopenedStore.screenshotData(id: first.id) == before)
+        #expect(try reopenedStore.screenshotEditData(id: first.id) == beforeEditData)
+        editor.model.renderingDependencies.makeFilter = originalFilter
+        var revisedText = try #require(editor.model.annotations.first { $0.id == text.id })
+        revisedText.text = "Revised"
+        editor.model.update(revisedText)
+        editor.onCopy()
+        #expect(closeCount == 1)
+        let revised = try #require(editor.model.pngData(requireCompleteRendering: true))
+        #expect(copied == [revised])
+        let window = try #require(resumed.window as? ScreenshotEditorWindow)
+        window.onSave?()
+        #expect(closeCount == 2)
+        let saved = FileShelfStore(storageURL: storageURL)
+        #expect(saved.items.map(\.id) == reopenedStore.items.map(\.id))
+        #expect(saved.items.first?.id == first.id)
+        #expect(saved.items.first?.addedAt == originalAddedAt)
+        #expect(saved.items.first?.screenshotMetadata == metadata)
+        let after = try saved.screenshotData(id: first.id)
+        #expect(after == revised)
+        #expect(after != before)
+        #expect(try Data(contentsOf: saved.screenshotFileURL(id: first.id)) == after)
+        let afterEditData = try saved.screenshotEditData(id: first.id)
+        let updatedState = try ScreenshotEditorModel(editData: afterEditData, isLongScreenshot: isLong)
+        #expect(updatedState.annotations == [arrow, revisedText, mask])
+        #expect(throws: (any Error).self) { try ScreenshotEditorModel(editData: Data([0]), isLongScreenshot: isLong) }
+
+        let destination = directory.appendingPathComponent("export.png")
+        try ScreenshotImageExport.writePNG(after, to: destination)
+        #expect(try Data(contentsOf: destination) == revised)
+        settings.settings.screenshotEditableStashEnabled = false
+        let pngOnlyCapture = makeCapture(in: saved)
+        defer { pngOnlyCapture.close() }
+        #expect(pngOnlyCapture.stashImage())
+        let pngOnly = try #require(saved.items.last)
+        #expect(!pngOnly.hasEditableScreenshot)
+        #expect(try saved.screenshotData(id: pngOnly.id) == original)
+        #expect(throws: CocoaError(.fileReadNoSuchFile)) { try saved.screenshotEditData(id: pngOnly.id) }
+        #expect(try saved.screenshotEditData(id: first.id) == afterEditData)
     }
 
     @Test
@@ -156,7 +319,8 @@ struct ScreenshotStashTests {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let tableURL = root.appendingPathComponent("Resources/Localization/\(language.rawValue).lproj/Localizable.strings")
         let table = try #require(NSDictionary(contentsOf: tableURL) as? [String: String])
-        for key in ["暂存", "暂存截图", "预览", "无法打开截图数据库"] {
+        for key in ["暂存", "暂存截图", "预览", "无法打开截图数据库", "继续编辑", "允许继续编辑暂存截图",
+                    "开启后，原图和标注保存在本机。删除暂存截图会一并删除。"] {
             let translation = try #require(table[key], "\(language.rawValue) 缺少「\(key)」")
             #expect(!translation.isEmpty)
             #expect(AppLocalization.string(key, language: language) == translation)
@@ -224,6 +388,13 @@ struct ScreenshotStashTests {
         let image = NSImage(size: CGSize(width: 160, height: 80))
         image.addRepresentation(bitmap)
         return image
+    }
+
+    private func editorView(for controller: ScreenshotEditorWindowController) throws -> ScreenshotEditorView {
+        let window = try #require(controller.window)
+        window.alphaValue = 0
+        let host = try #require(window.contentView as? NSHostingView<AppLanguageEnvironment<ScreenshotEditorView>>)
+        return host.rootView.content
     }
 }
 

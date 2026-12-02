@@ -235,6 +235,7 @@ export const tr = createCatalog({
         "entry": "Menü çubuğu → Görüntü/Kayıt; Ayarlar → Kayıt → Stüdyo.",
         "steps": [
           "Bölge veya pencere yakalayın; düzenleyin, kopyalayın, kaydedin veya rafa koyun.",
+          "Ekran görüntüsü ayarlarında “Saklanan ekran görüntüleri düzenlenebilir kalsın” seçeneğini açın. Seçenek varsayılan olarak kapalıdır. Görüntüyü sakladıktan sonra raftaki kartında “Düzenlemeye devam et” ve ardından “Düzenlemeleri uygula” seçeneğini seçerek öğeyi güncelleyin. Bu seçenek açıkken özgün görüntü ve açıklamalar bu Mac’te kalır. Saklanan ekran görüntüsü silinince bu veriler de silinir. Kopyalama ve dışa aktarma, düzenlemeleri içeren PNG’yi kullanır. Seçeneği kapattığınızda yeni görüntüler yalnızca PNG olarak saklanır. Önceden saklanan özgün görüntüler korunur.",
           "Ekran, pencere veya bölge seçin; yalnızca gereken ses/kamera kaynaklarını açın.",
           "Kaydı durdurun, stüdyoda düzenleyip önizleyin ve istediğiniz biçimde dışa aktarın."
         ],

@@ -317,6 +317,7 @@ struct ShelfScreenshotDetailView: View {
     let detail: ShelfScreenshotDetail
     let onCopy: () -> Void
     let onSave: () -> Void
+    var onEdit: (() -> Void)?
     let onClose: () -> Void
 
     var body: some View {
@@ -324,7 +325,7 @@ struct ShelfScreenshotDetailView: View {
                         locationDescription: detail.metadata.source.applicationName
                             ?? detail.metadata.source.bundleIdentifier ?? AppLocalization.text("截图"),
                         createdAt: detail.metadata.source.capturedAt,
-                        onCopy: onCopy, onSave: onSave, onClose: onClose) {
+                        onCopy: onCopy, onSave: onSave, onClose: onClose, onEdit: onEdit) {
             Image(nsImage: detail.image)
                 .resizable()
                 .scaledToFit()
@@ -345,6 +346,7 @@ struct ShelfDetailView<Content: View>: View {
     var onNavigate: (() -> Void)?
     let onSave: () -> Void
     let onClose: () -> Void
+    var onEdit: (() -> Void)?
     var canCopy = true
     var canSave = true
     @ViewBuilder var content: () -> Content
@@ -371,6 +373,11 @@ struct ShelfDetailView<Content: View>: View {
                     .buttonStyle(.plain)
                     .help(AppLocalization.text("关闭"))
                     .accessibilityLabel(AppLocalization.text("关闭"))
+            }
+            if let onEdit {
+                Button(AppLocalization.text("继续编辑"), action: onEdit)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {

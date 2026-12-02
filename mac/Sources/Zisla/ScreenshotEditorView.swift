@@ -62,7 +62,7 @@ enum ScreenshotTool: String, CaseIterable, Identifiable {
     }
 }
 
-enum ScreenshotArrowStyle: String, CaseIterable, Identifiable, Equatable {
+enum ScreenshotArrowStyle: String, CaseIterable, Identifiable, Equatable, Codable {
     case straight
     case tapered
 
@@ -833,7 +833,7 @@ enum ScreenshotLongCaptureMatcher {
     }
 }
 
-enum ScreenshotObscureShape: String, CaseIterable, Identifiable {
+enum ScreenshotObscureShape: String, CaseIterable, Identifiable, Codable {
     case rectangle
     case brush
 
@@ -854,7 +854,7 @@ enum ScreenshotObscureShape: String, CaseIterable, Identifiable {
     }
 }
 
-enum ScreenshotObscureEffect: String, CaseIterable, Identifiable {
+enum ScreenshotObscureEffect: String, CaseIterable, Identifiable, Codable {
     case blur
     case pixelate
 
@@ -875,7 +875,7 @@ enum ScreenshotObscureEffect: String, CaseIterable, Identifiable {
     }
 }
 
-struct ScreenshotRGBA: Equatable {
+struct ScreenshotRGBA: Equatable, Codable {
     var red: CGFloat
     var green: CGFloat
     var blue: CGFloat
@@ -1068,8 +1068,8 @@ enum ScreenshotHighlighterGeometry {
     }
 }
 
-struct ScreenshotAnnotation: Identifiable, Equatable {
-    enum Kind: String, Equatable {
+struct ScreenshotAnnotation: Identifiable, Equatable, Codable {
+    enum Kind: String, Equatable, Codable {
         case rectangle
         case ellipse
         case brush
@@ -1667,6 +1667,17 @@ private extension CGPoint {
 
 @MainActor
 final class ScreenshotEditorModel: ObservableObject {
+    private struct EditableState: Codable {
+        let sourcePNG: Data
+        let sdrPNG: Data?
+        let imageSize: CGSize
+        let annotations: [ScreenshotAnnotation]
+        let nextNumber: Int
+        let hasExtractedImage: Bool
+        let cornerRadius: CGFloat
+        let preservesHDR: Bool
+    }
+
     private struct Snapshot {
         let image: NSImage
         let annotations: [ScreenshotAnnotation]
@@ -1829,14 +1840,55 @@ final class ScreenshotEditorModel: ObservableObject {
 
     var renderingDependencies = RenderingDependencies()
 
-    private enum RenderingError: Error {
+    private enum RenderingError: LocalizedError {
         case unavailable
+
+        var errorDescription: String? { AppLocalization.text("图片生成失败") }
     }
 
     init(image: NSImage, sdrImage: NSImage? = nil) {
         self.image = image
         self.sdrImage = sdrImage
         mosaicPreviewImage = sdrImage ?? image
+    }
+
+    convenience init(editData: Data, isLongScreenshot: Bool) throws {
+        let state = try PropertyListDecoder().decode(EditableState.self, from: editData)
+        guard state.imageSize.width > 0, state.imageSize.width <= CGFloat(Int32.max),
+              state.imageSize.height > 0, state.imageSize.height <= CGFloat(Int32.max),
+              state.nextNumber > 0, state.nextNumber < Int.max else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        func image(from png: Data) throws -> NSImage {
+            guard let source = CGImageSourceCreateWithData(png as CFData, nil),
+                  let pixels = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            return NSImage(cgImage: pixels, size: state.imageSize)
+        }
+        try self.init(image: image(from: state.sourcePNG), sdrImage: state.sdrPNG.map(image(from:)))
+        annotations = state.annotations
+        nextNumber = state.nextNumber
+        hasExtractedImage = state.hasExtractedImage
+        hasLongCaptureResult = isLongScreenshot
+        cornerRadius = ScreenshotRoundedCornerGeometry.clampedRadius(state.cornerRadius, in: state.imageSize)
+        preservesHDR = state.preservesHDR
+    }
+
+    func editableStashData() throws -> Data {
+        guard let sourcePNG = Self.encodePNG(image, preservingHDR: canPreserveHDR) else {
+            throw RenderingError.unavailable
+        }
+        let sdrPNG = try sdrImage.map { image in
+            guard let png = Self.encodePNG(image, preservingHDR: false) else { throw RenderingError.unavailable }
+            return png
+        }
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        return try encoder.encode(EditableState(sourcePNG: sourcePNG, sdrPNG: sdrPNG, imageSize: image.size,
+                                                annotations: annotations, nextNumber: nextNumber,
+                                                hasExtractedImage: hasExtractedImage, cornerRadius: cornerRadius,
+                                                preservesHDR: preservesHDR))
     }
 
     private func sourceImage(preservingHDR: Bool) -> NSImage {
@@ -2638,9 +2690,13 @@ final class ScreenshotEditorModel: ObservableObject {
         } else {
             rendered = renderedImage()
         }
-        if preservesHDR, canPreserveHDR {
-            guard let source = rendered.cgImage(forProposedRect: nil, context: nil, hints: nil),
-                  let encoded = Self.ciContext.createCGImage(
+        return Self.encodePNG(rendered, preservingHDR: hdrEnabled)
+    }
+
+    private static func encodePNG(_ image: NSImage, preservingHDR: Bool) -> Data? {
+        if preservingHDR {
+            guard let source = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+                  let encoded = ciContext.createCGImage(
                       CIImage(cgImage: source),
                       from: CGRect(x: 0, y: 0, width: source.width, height: source.height),
                       format: .RGBA16, colorSpace: CGColorSpace(name: CGColorSpace.itur_2100_PQ)!
@@ -2654,9 +2710,9 @@ final class ScreenshotEditorModel: ObservableObject {
             guard CGImageDestinationFinalize(destination) else { return nil }
             return data as Data
         }
-        guard let representation = rendered.representations
+        guard let representation = image.representations
             .compactMap({ $0 as? NSBitmapImageRep })
-            .first ?? NSBitmapImageRep(data: rendered.tiffRepresentation ?? Data())
+            .first ?? NSBitmapImageRep(data: image.tiffRepresentation ?? Data())
         else { return nil }
         return representation.representation(using: .png, properties: [:])
     }
@@ -5111,6 +5167,7 @@ private struct ScreenshotExtractionModePicker: NSViewRepresentable {
 enum ScreenshotEditorMode {
     case screenshot
     case localImage
+    case stashedScreenshot
 }
 
 struct ScreenshotEditorView: View {
@@ -5164,7 +5221,7 @@ struct ScreenshotEditorView: View {
             + (model.canUndo ? 1 : 0)
             + (model.canRedo ? 1 : 0)
             + (mode == .screenshot && model.isLongCapturePreviewing ? 2 : 0)
-            + (mode == .screenshot && model.hasLongCaptureResult && !model.isLongCapturePreviewing ? 2 : 0)
+            + (model.hasLongCaptureResult && !model.isLongCapturePreviewing ? 2 : 0)
     }
 
     init(
@@ -5458,9 +5515,9 @@ struct ScreenshotEditorView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Image(systemName: mode == .screenshot ? "camera.viewfinder" : "photo")
+            Image(systemName: mode == .localImage ? "photo" : "camera.viewfinder")
                 .foregroundStyle(Color.accentColor)
-            Text(AppLocalization.text(mode == .screenshot ? "截图编辑" : "图片编辑"))
+            Text(AppLocalization.text(mode == .localImage ? "图片编辑" : "截图编辑"))
                 .font(.system(size: 14, weight: .semibold))
             Text("\(Int(model.image.size.width.rounded())) × \(Int(model.image.size.height.rounded())) · r: \(Int(model.cornerRadius.rounded()))")
                 .font(.system(size: 11, design: .monospaced))
@@ -5479,7 +5536,7 @@ struct ScreenshotEditorView: View {
                     .frame(height: 26)
             }
             .buttonStyle(.plain)
-            .help(AppLocalization.text(mode == .screenshot ? "关闭截图编辑器" : "关闭图片编辑器"))
+            .help(AppLocalization.text(mode == .localImage ? "关闭图片编辑器" : "关闭截图编辑器"))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
@@ -6482,14 +6539,16 @@ struct ScreenshotEditorView: View {
                         longCaptureDirectionMenu
                         iconButton("checkmark", title: AppLocalization.text("完成")) { onLongCaptureFinish() }
                     }
-                    if model.hasLongCaptureResult {
-                        iconButton("minus.magnifyingglass", title: AppLocalization.text("缩小")) {
-                            updateCanvasZoom(to: canvasZoom - 0.1)
-                        }
-                        iconButton("plus.magnifyingglass", title: AppLocalization.text("放大")) {
-                            updateCanvasZoom(to: canvasZoom + 0.1)
-                        }
+                }
+                if model.hasLongCaptureResult {
+                    iconButton("minus.magnifyingglass", title: AppLocalization.text("缩小")) {
+                        updateCanvasZoom(to: canvasZoom - 0.1)
                     }
+                    iconButton("plus.magnifyingglass", title: AppLocalization.text("放大")) {
+                        updateCanvasZoom(to: canvasZoom + 0.1)
+                    }
+                }
+                if mode == .screenshot {
                     iconButton(model.isPinned ? "pin.fill" : "pin", title: model.isPinned ? AppLocalization.text("取消置顶") : AppLocalization.text("钉图")) {
                         commitInlineText()
                         model.isPinned.toggle()
@@ -6501,13 +6560,13 @@ struct ScreenshotEditorView: View {
                     }
                 }
                 iconButton("doc.on.doc", title: AppLocalization.text("复制"),
-                           disabled: mode == .localImage && (model.isExtracting || model.isRecognizing)) {
+                           disabled: mode != .screenshot && (model.isExtracting || model.isRecognizing)) {
                     commitInlineText()
                     onCopy()
                 }
                 iconButton(mode == .screenshot ? "square.and.arrow.down" : "checkmark",
                            title: AppLocalization.text(mode == .screenshot ? "保存" : "应用编辑"),
-                           disabled: mode == .localImage && (model.isExtracting || model.isRecognizing)) {
+                           disabled: mode != .screenshot && (model.isExtracting || model.isRecognizing)) {
                     commitInlineText()
                     onSave()
                 }
@@ -7031,11 +7090,12 @@ struct ScreenshotEditorView: View {
 
     private func shortcutHelp(_ title: String, hotkey: VoiceInputHotkeyPreset?) -> String {
         let title = AppLocalization.text(title)
-        guard mode == .screenshot else { return title }
+        guard mode != .localImage else { return title }
         return hotkey.map { "\(title) (\($0.settingsDisplayName))" } ?? title
     }
 
     private func actionShortcutHelp(symbol: String, title: String) -> String {
+        if mode == .stashedScreenshot, symbol == "checkmark" { return "\(title) (⌘S)" }
         guard mode == .screenshot else { return title }
         let settings = shortcutSettings.settings
         switch symbol {
@@ -8041,7 +8101,8 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
     private let initialCaptureRect: CGRect
     private let capturedScreenFrame: CGRect?
     private let capturedDisplayIdentifier: UInt32?
-    private let onStash: (Data, ShelfScreenshotMetadata) throws -> Void
+    private let isEditingStashedScreenshot: Bool
+    private let onStash: (Data, ShelfScreenshotMetadata, Data?) throws -> Void
     private let writeImageToPasteboard: (Data) -> Bool
     private let presentSavePanel: PresentSavePanel
     private let captureScreen: CaptureScreen
@@ -8109,8 +8170,9 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
         capturedApplication: NSRunningApplication?,
         settingsStore: FeatureSettingsStore = AppModel.shared.settingsStore,
         sourceSnapshot: ScreenshotSourceSnapshot? = nil,
-        onStash: @escaping (Data, ShelfScreenshotMetadata) throws -> Void = { data, metadata in
-            try AppModel.shared.stashScreenshot(data, metadata: metadata)
+        restoredScreenshot: (model: ScreenshotEditorModel, metadata: ShelfScreenshotMetadata)? = nil,
+        onStash: @escaping (Data, ShelfScreenshotMetadata, Data?) throws -> Void = { data, metadata, editData in
+            try AppModel.shared.stashScreenshot(data, metadata: metadata, editData: editData)
         },
         writeImageToPasteboard: @escaping (Data) -> Bool = {
             ClipboardHistoryPasteboard.write(.image($0))
@@ -8138,7 +8200,8 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
         let hdrImage = hdrScreenCGImage.flatMap {
             ScreenshotCaptureService.image(from: $0, cropInScreenPoints: captureRect, screenSize: screenImage.size)
         }
-        model = ScreenshotEditorModel(image: hdrImage ?? image, sdrImage: hdrImage == nil ? nil : image)
+        isEditingStashedScreenshot = restoredScreenshot != nil
+        model = restoredScreenshot?.model ?? ScreenshotEditorModel(image: hdrImage ?? image, sdrImage: hdrImage == nil ? nil : image)
         annotationSelectionState = ScreenshotAnnotationSelectionState()
         shortcutSettings = settingsStore
         self.screenImage = screenImage
@@ -8148,14 +8211,14 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
         currentDisplayID = screen.flatMap(ScreenshotCaptureService.displayID(for:))
         self.captureRect = captureRect
         self.capturedApplication = capturedApplication
-        self.sourceSnapshot = sourceSnapshot ?? ScreenshotSourceSnapshot(
+        self.sourceSnapshot = restoredScreenshot?.metadata.source ?? sourceSnapshot ?? ScreenshotSourceSnapshot(
             applicationName: capturedApplication?.localizedName,
             bundleIdentifier: capturedApplication?.bundleIdentifier,
             processIdentifier: capturedApplication?.processIdentifier
         )
-        initialCaptureRect = captureRect
-        capturedScreenFrame = screen?.frame
-        capturedDisplayIdentifier = screen.flatMap(ScreenshotCaptureService.displayID(for:))
+        initialCaptureRect = restoredScreenshot?.metadata.initialCaptureRect ?? captureRect
+        capturedScreenFrame = restoredScreenshot?.metadata.screenFrame ?? screen?.frame
+        capturedDisplayIdentifier = restoredScreenshot?.metadata.displayIdentifier ?? screen.flatMap(ScreenshotCaptureService.displayID(for:))
         self.onStash = onStash
         self.writeImageToPasteboard = writeImageToPasteboard
         self.presentSavePanel = presentSavePanel
@@ -8169,21 +8232,26 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
         let window = ScreenshotEditorWindow(
             // The initializer with screen: treats contentRect as local to that screen. The other three call sites use
             // localContentRect, so keep this consistent or external displays with negative origins will be offset.
-            contentRect: ScreenshotWindowGeometry.localContentRect(
+            contentRect: isEditingStashedScreenshot ? CGRect(x: 0, y: 0, width: 780, height: 540) : ScreenshotWindowGeometry.localContentRect(
                 for: overlayFrame,
                 on: screen?.frame ?? overlayFrame
             ),
-            styleMask: [.borderless],
+            styleMask: isEditingStashedScreenshot ? [.titled, .closable, .resizable] : [.borderless],
             backing: .buffered,
             defer: false,
             screen: screen
         )
-        window.level = .screenSaver
         window.isReleasedWhenClosed = false
-        window.isOpaque = true
-        window.backgroundColor = .black
-        window.hasShadow = false
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        if isEditingStashedScreenshot {
+            window.title = AppLocalization.text("截图编辑")
+            WindowPlacement.center(window)
+        } else {
+            window.level = .screenSaver
+            window.isOpaque = true
+            window.backgroundColor = .black
+            window.hasShadow = false
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        }
         window.hidesOnDeactivate = false
         super.init(window: window)
         window.onConfirm = { [weak self] in
@@ -8192,7 +8260,11 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
                 self.model.commitPendingTextDraft()
                 return
             }
-            self.quickPasteAndClose()
+            if self.isEditingStashedScreenshot {
+                self.stashImage()
+            } else {
+                self.copyFromEditor()
+            }
         }
         window.onCancelEditing = { [weak self] in self?.close() }
         window.onCommitText = { [weak self] in self?.model.commitPendingTextDraft() }
@@ -8215,6 +8287,24 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
         window.delegate = self
     }
 
+    convenience init(
+        editData: Data,
+        metadata: ShelfScreenshotMetadata,
+        settingsStore: FeatureSettingsStore,
+        onStash: @escaping (Data, ShelfScreenshotMetadata, Data?) throws -> Void,
+        writeImageToPasteboard: @escaping (Data) -> Bool = { ClipboardHistoryPasteboard.write(.image($0)) },
+        onClose: @escaping () -> Void
+    ) throws {
+        let model = try ScreenshotEditorModel(editData: editData, isLongScreenshot: metadata.isLongScreenshot)
+        guard let pixels = model.image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        self.init(image: model.image, screenImage: model.image, screenCGImage: pixels, screen: nil,
+                  captureRect: metadata.captureRect, capturedApplication: nil, settingsStore: settingsStore,
+                  restoredScreenshot: (model, metadata), onStash: onStash,
+                  writeImageToPasteboard: writeImageToPasteboard, onClose: onClose)
+    }
+
     func performEditorShortcut(keyCode: UInt32, modifiers: UInt32, modifierSides: Set<VoiceInputModifier>? = nil) -> Bool {
         guard !isClosed else { return false }
         let settings = shortcutSettings.settings
@@ -8229,7 +8319,7 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
            matches(settings.screenshotHotkey) || matches(settings.screenshotLongHotkey) {
             return false
         }
-        if matches(settings.screenshotPinHotkey) {
+        if !isEditingStashedScreenshot, matches(settings.screenshotPinHotkey) {
             model.commitPendingTextDraft()
             togglePinned()
             return true
@@ -8238,7 +8328,7 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
             stashImage()
             return true
         }
-        if !isPinnedImagePresentation, matches(settings.screenshotEditorLongHotkey) {
+        if !isEditingStashedScreenshot, !isPinnedImagePresentation, matches(settings.screenshotEditorLongHotkey) {
             model.commitPendingTextDraft()
             if isLongCaptureInProgress { finishLongCapture() } else { captureNextScreen() }
             return true
@@ -8263,7 +8353,7 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
 
     func present() {
         isClosed = false
-        if let screen = activeScreen {
+        if !isEditingStashedScreenshot, let screen = activeScreen {
             window?.setFrame(screen.frame, display: true)
         }
         showWindow(nil)
@@ -8326,6 +8416,16 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
     }
 
     private func configureOverlayView(in window: NSWindow) {
+        let overlayConfiguration: ScreenshotEditorOverlayConfiguration? = isEditingStashedScreenshot ? nil : ScreenshotEditorOverlayConfiguration(
+            backgroundImage: hdrScreenCGImage.map { NSImage(cgImage: $0, size: screenImage.size) } ?? screenImage,
+            initialSelection: captureRect,
+            cropImage: { [weak self] rect in self?.updateCaptureRect(rect) },
+            cropSDRImage: { [weak self] rect in
+                guard let self else { return nil }
+                return ScreenshotCaptureService.image(from: screenCGImage, cropInScreenPoints: rect,
+                                                      screenSize: screenImage.size)
+            }
+        )
         window.contentView = ScreenshotInteractiveHostingView(
             rootView: AppLanguageEnvironment(
                 languageStore: languageStore,
@@ -8333,18 +8433,10 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
                     model: model,
                     selectionState: annotationSelectionState,
                     settingsStore: shortcutSettings,
-                    overlayConfiguration: ScreenshotEditorOverlayConfiguration(
-                        backgroundImage: hdrScreenCGImage.map { NSImage(cgImage: $0, size: screenImage.size) } ?? screenImage,
-                        initialSelection: captureRect,
-                        cropImage: { [weak self] rect in self?.updateCaptureRect(rect) },
-                        cropSDRImage: { [weak self] rect in
-                            guard let self else { return nil }
-                            return ScreenshotCaptureService.image(from: screenCGImage, cropInScreenPoints: rect,
-                                                                  screenSize: screenImage.size)
-                        }
-                    ),
+                    overlayConfiguration: overlayConfiguration,
+                    mode: isEditingStashedScreenshot ? .stashedScreenshot : .screenshot,
                     onClose: { [weak self] in self?.close() },
-                    onCopy: { [weak self] in self?.quickPasteAndClose() },
+                    onCopy: { [weak self] in self?.copyFromEditor() },
                     onStash: { [weak self] in self?.stashImage() },
                     onSave: { [weak self] in self?.saveImage() },
                     onPinToggle: { [weak self] pinned in self?.setPinned(pinned) },
@@ -8365,7 +8457,7 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
                     settingsStore: shortcutSettings,
                     toolbarOnly: true,
                     onClose: { [weak self] in self?.close() },
-                    onCopy: { [weak self] in self?.quickPasteAndClose() },
+                    onCopy: { [weak self] in self?.copyFromEditor() },
                     onStash: { [weak self] in self?.stashImage() },
                     onSave: { [weak self] in self?.saveImage() },
                     onPinToggle: { [weak self] pinned in self?.setPinned(pinned) },
@@ -8560,9 +8652,13 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
 
     /// Shared by the toolbar's save button and ⌘S in both the editor and the pinned image.
     private func saveImage() {
+        if isEditingStashedScreenshot {
+            stashImage()
+            return
+        }
         model.longCaptureAutoScroll.stop()
         model.commitPendingTextDraft()
-        guard let data = model.pngData() else {
+        guard let data = model.pngData(requireCompleteRendering: true) else {
             model.statusMessage = AppLocalization.text("图片生成失败")
             return
         }
@@ -8585,13 +8681,7 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
     /// ⌘C copies the pinned image and keeps it on screen, unlike the editor's Enter shortcut.
     private func copyPinnedImage() -> Bool {
         guard isPinnedPresentation else { return false }
-        guard let data = model.pngData() else {
-            model.statusMessage = AppLocalization.text("图片生成失败")
-            return true
-        }
-        if !writeImageToPasteboard(data) {
-            model.statusMessage = AppLocalization.text("粘贴板写入失败")
-        }
+        _ = copyImage()
         return true
     }
 
@@ -8599,8 +8689,9 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
     @discardableResult
     func stashImage() -> Bool {
         guard !isClosed else { return false }
+        if isEditingStashedScreenshot, model.isExtracting || model.isRecognizing { return false }
         model.commitPendingTextDraft()
-        guard let data = model.pngData() else {
+        guard let data = model.pngData(requireCompleteRendering: true) else {
             model.statusMessage = AppLocalization.text("图片生成失败")
             return false
         }
@@ -8611,7 +8702,9 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
                                                    initialCaptureRect: initialCaptureRect, captureRect: captureRect,
                                                    screenFrame: capturedScreenFrame, displayIdentifier: capturedDisplayIdentifier,
                                                    pixelWidth: dimensions.width, pixelHeight: dimensions.height)
-            try onStash(data, metadata)
+            let keepsEditData = isEditingStashedScreenshot || shortcutSettings.settings.screenshotEditableStashEnabled
+            let editData = keepsEditData ? try model.editableStashData() : nil
+            try onStash(data, metadata, editData)
             close()
             return true
         } catch {
@@ -8620,18 +8713,26 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
         }
     }
 
-    private func quickPasteAndClose() {
-        invalidateLongCaptureSession()
-        model.commitPendingTextDraft()
-        guard let data = model.pngData() else {
+    private func copyFromEditor() {
+        if isEditingStashedScreenshot {
+            guard !model.isExtracting, !model.isRecognizing else { return }
+            if copyImage() { model.statusMessage = AppLocalization.text("已复制") }
+        } else {
+            invalidateLongCaptureSession()
+            if copyImage() { close() }
+        }
+    }
+
+    private func copyImage() -> Bool {
+        guard let data = model.pngData(requireCompleteRendering: true) else {
             model.statusMessage = AppLocalization.text("图片生成失败")
-            return
+            return false
         }
         guard writeImageToPasteboard(data) else {
             model.statusMessage = AppLocalization.text("粘贴板写入失败")
-            return
+            return false
         }
-        close()
+        return true
     }
 
     private func deleteSelectedAnnotation() -> Bool {

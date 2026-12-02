@@ -345,6 +345,7 @@ export const ptBR = createCatalog({
         "entry": "Barra de menus → Captura/Gravação; Ajustes → Gravação → Estúdio.",
         "steps": [
           "Capture uma região ou janela e edite, copie, salve ou guarde na prateleira.",
+          "Nos ajustes de captura de tela, ative “Manter capturas guardadas editáveis”. O ajuste vem desativado. Depois de guardar a captura, escolha “Continuar editando” no cartão da prateleira e selecione “Aplicar edições” para atualizar o item. Quando o ajuste está ativado, a imagem original e as anotações ficam neste Mac. Excluir a captura guardada também exclui esses dados. A cópia e a exportação usam o PNG final. Ao desativar o ajuste, novas capturas são guardadas apenas em PNG. Os originais já guardados são mantidos.",
           "Escolha tela, janela ou região e ative só as fontes de áudio/câmera necessárias.",
           "Pare, edite e visualize no estúdio, depois exporte o formato escolhido."
         ],

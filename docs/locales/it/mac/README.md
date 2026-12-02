@@ -68,6 +68,8 @@ La [guida utente](https://wzz6423.github.io/zisla/help.html?lang=it#help) copre 
 
 **Conserva** è tra **Fissa** e **Copia** e salva nello scaffale l'immagine modificata finale, con annotazioni e catture scorrevoli completate, senza copiarla negli appunti. PNG e metadati, tra cui app originale e ora, sono in SQLite locale e sopravvivono al riavvio. La categoria **Screenshot conservati** mostra solo queste schede.
 
+Nelle impostazioni delle istantanee, attiva «Mantieni modificabili le istantanee conservate». L’opzione è disattivata per impostazione predefinita. Dopo aver conservato un’istantanea, scegli «Continua a modificare» sulla scheda nel ripiano, poi «Applica modifiche» per aggiornarla. Quando l’opzione è attiva, l’immagine originale e le annotazioni restano su questo Mac. Eliminando l’istantanea conservata, elimini anche questi dati. La copia e l’esportazione usano il PNG finale. Disattivando l’opzione, le nuove istantanee vengono conservate solo in PNG. Le immagini originali già archiviate restano sul Mac.
+
 **Evidenziatore** segue **Pennello**: evidenziazioni traslucide, linee terminali e segni circolari predefiniti disattivabili nel menu. **Estrai** segue **Sfoca**: estrazione soggetto/sfondo di macOS o selezione libera, anche con più aree unite. Seleziona tutto e Cancella gestiscono le aree; i pixel esterni diventano trasparenti e si può annullare. Raggio angoli iniziale 0, modificabile con maniglia o cursore; il badge mostra `r`. PNG conserva trasparenza e 0 ripristina i pixel originali.
 
 Durante la selezione di una schermata, punta un colore e premi `C` per copiarne il valore HEX; l’indicatore del colore mostra la scorciatoia. Dopo la copia, “Copiato” sostituisce brevemente il suggerimento, che poi riappare.

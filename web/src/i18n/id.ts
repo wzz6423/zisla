@@ -234,6 +234,7 @@ export const id = createCatalog({
         "entry": "Bilah menu → Tangkapan/Rekaman; Pengaturan → Rekaman → Studio.",
         "steps": [
           "Tangkap area atau jendela; edit, salin, simpan, atau taruh di rak.",
+          "Di pengaturan tangkapan layar, aktifkan “Simpan tangkapan layar agar bisa diedit lagi”. Opsi ini nonaktif secara default. Setelah menyimpan tangkapan layar di rak, pilih “Lanjutkan edit” pada kartunya, lalu pilih “Terapkan edit” untuk memperbaruinya. Saat opsi aktif, gambar asli dan anotasi disimpan di Mac ini. Menghapus tangkapan layar juga menghapus keduanya. Penyalinan dan ekspor menggunakan PNG hasil edit. Jika opsi dinonaktifkan, tangkapan layar baru hanya disimpan sebagai PNG. Gambar asli yang sudah tersimpan tetap ada.",
           "Pilih layar, jendela, atau area dan aktifkan hanya sumber audio/kamera yang perlu.",
           "Hentikan, edit dan pratinjau di studio, lalu ekspor format pilihan."
         ],

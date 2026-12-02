@@ -579,6 +579,7 @@ final class AppModel: ObservableObject {
     private lazy var meetingCountdown = MeetingCountdownController(calendar: calendar, queue: notices,
                                                                    settings: settingsStore, language: languageStore)
     let shelf = FileShelfStore()
+    private var shelfScreenshotEditors: [UUID: ScreenshotEditorWindowController] = [:]
     lazy var desktopPins = DesktopPinController(model: self)
     lazy var shelfContextActions = ShelfContextActions(shelf: shelf)
     @Published var selectedShelfCategory: FileShelfCategory = .all
@@ -1892,9 +1893,44 @@ final class AppModel: ObservableObject {
         transientMessage = AppLocalization.text("已复制到剪贴板")
     }
 
-    func stashScreenshot(_ data: Data, metadata: ShelfScreenshotMetadata) throws {
-        try shelf.stashScreenshot(png: data, metadata: metadata)
-        transientMessage = AppLocalization.text("已加入 %ld 个项目", 1)
+    func stashScreenshot(_ data: Data, metadata: ShelfScreenshotMetadata, editData: Data?, replacing id: UUID? = nil) throws {
+        let item = try shelf.stashScreenshot(png: data, metadata: metadata, editData: editData, replacing: id)
+        if id == nil {
+            transientMessage = AppLocalization.text("已加入 %ld 个项目", 1)
+        } else if contextNoteEditor.screenshot?.id == item.id {
+            do { try contextNoteEditor.openScreenshot(item, in: shelf) }
+            catch {
+                contextNoteEditor.close()
+                transientMessage = error.localizedDescription
+            }
+        }
+    }
+
+    func canEditShelfScreenshot(_ item: FileShelfItem) -> Bool {
+        item.hasEditableScreenshot && settingsStore.settings.screenshotEditableStashEnabled
+    }
+
+    func editShelfScreenshot(_ item: FileShelfItem) {
+        guard canEditShelfScreenshot(item), let metadata = item.screenshotMetadata else { return }
+        let id = item.id
+        if let editor = shelfScreenshotEditors[id] {
+            editor.present()
+            return
+        }
+        do {
+            let editor = try ScreenshotEditorWindowController(
+                editData: shelf.screenshotEditData(id: id), metadata: metadata, settingsStore: settingsStore,
+                onStash: { [weak self] png, metadata, editData in
+                    guard let self else { throw CocoaError(.fileWriteUnknown) }
+                    try self.stashScreenshot(png, metadata: metadata, editData: editData, replacing: id)
+                },
+                onClose: { [weak self] in self?.shelfScreenshotEditors.removeValue(forKey: id) }
+            )
+            shelfScreenshotEditors[id] = editor
+            editor.present()
+        } catch {
+            transientMessage = error.localizedDescription
+        }
     }
 
     func saveShelfScreenshot(_ item: FileShelfItem) {

@@ -68,6 +68,8 @@ Instellingen → Opslaglocatie biedt afzonderlijke mappen voor downloads, scherm
 
 **Bewaren** staat tussen **Vastzetten** en **Kopiëren**. Het bewaart het eindbeeld met annotaties en voltooide scrollopnames op de plank zonder te kopiëren. PNG en metadata, waaronder bronapp en tijd, staan lokaal in SQLite en overleven herstart. De aparte categorie bevat alleen deze kaarten.
 
+Schakel ‘Bewaarde schermafbeeldingen bewerkbaar houden’ in bij de instellingen voor schermafbeeldingen. Standaard staat deze optie uit. Kies na het bewaren ‘Verder bewerken’ op de kaart op de legplank en daarna ‘Bewerkingen toepassen’ om de kaart bij te werken. Wanneer de optie aanstaat, blijven de oorspronkelijke afbeelding en de annotaties op deze Mac. Verwijder je de afbeelding van de legplank, dan worden beide verwijderd. Kopiëren en exporteren gebruiken de afgewerkte PNG. Als je de optie uitschakelt, worden nieuwe schermafbeeldingen alleen als PNG bewaard. Eerder bewaarde originelen blijven behouden.
+
 **Markeerstift** volgt **Penseel** en tekent transparante markering, met eindlijnen en cirkelmarkeringen standaard aan en uitzetbaar in het menu. **Uitsnijden** volgt **Vervagen** en ondersteunt macOS-onderwerp/achtergrondextractie en vrije selectie. Meerdere lussen worden samengevoegd; Alles selecteren/Wissen, transparantie buiten selectie en ongedaan maken zijn beschikbaar. Hoekradius begint op 0; handgreep of schuifregelaar verandert hem, de badge toont `r`, PNG-hoeken zijn transparant en terug naar 0 herstelt originelen.
 
 Wijs tijdens het selecteren van een schermafbeelding een kleur aan en druk op `C` om de HEX-waarde te kopiëren; de kleuraanduiding toont de sneltoets. Na het kopiëren vervangt ‘Gekopieerd’ de hint kort; daarna verschijnt de hint weer.

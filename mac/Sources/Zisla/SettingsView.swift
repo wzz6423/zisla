@@ -1368,6 +1368,10 @@ struct SettingsView: View {
                         ))
                     }
                     rowDivider
+                    featureToggle("允许继续编辑暂存截图",
+                                  detail: "开启后，原图和标注保存在本机。删除暂存截图会一并删除。",
+                                  symbol: "square.and.pencil", keyPath: \.screenshotEditableStashEnabled)
+                    rowDivider
                     ForEach(ScreenshotTool.allCases) { tool in
                         settingRow(
                             symbol: tool.symbol,

@@ -2065,6 +2065,9 @@
 "总 Token" = "Total de tokens";
 "无法写入剪贴板" = "Impossible d'écrire dans le presse-papiers";
 "显示钉图控制条" = "Afficher la barre des images épinglées";
+"继续编辑" = "Poursuivre l’édition";
+"允许继续编辑暂存截图" = "Garder les captures mises de côté modifiables";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Si cette option est activée, l’image d’origine et ses annotations restent sur ce Mac. Supprimer la capture mise de côté les supprime aussi.";
 "朋友，看这里。" = "Bonjour, c'est par ici.";
 "正在识别..." = "Reconnaissance en cours...";
 "此账户没有邮件" = "Ce compte ne contient aucun e-mail";
