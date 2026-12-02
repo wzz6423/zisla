@@ -25,6 +25,8 @@ I pannelli di notifica sinistro e destro vengono creati quando servono e nascost
 
 Le schede usano pannelli senza attivazione. Per impostazione predefinita, si trovano sopra le icone della Scrivania e sotto le finestre normali. Zisla salva i fissaggi in desktop-pins nella propria cartella dati. Le schede del ripiano, delle note e del calendario fanno riferimento agli originali. Quelle degli appunti conservano una copia locale.
 
+La tavolozza usa un pannello indipendente che non attiva l’app. Riceve il focus della tastiera quando lo apri. Se l’integrazione è attiva, la selezione passa il relativo UUID a `/usr/bin/shortcuts` come argomento separato.
+
 ## Stato e concorrenza
 
 - AppKit, stato SwiftUI e gestione delle finestre restano su `MainActor`.

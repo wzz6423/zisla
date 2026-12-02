@@ -310,6 +310,19 @@ export const nl = createCatalog({
       "output": "Resultaat en opslag"
     },
     "guides": {
+      "command-palette": {
+        "title": "Opdrachtenpalet",
+        "summary": "Zoek met het toetsenbord naar eilandmodules, schakelaars, instellingen en hulpmiddelen.",
+        "entry": "Schakel Opdrachtenpalet in via Instellingen → Functies → Venster.",
+        "steps": [
+          "Open het palet en typ een naam of een deel ervan. Kies een resultaat om de bestemming te openen of de schakelaar om te zetten.",
+          "Schakel Apple Opdrachten in dezelfde groep in om bestaande opdrachten op deze Mac te tonen. Selecteer een opdracht om die uit te voeren.",
+          "Kies een geïmporteerd aanmeldprofiel van een AI-CLI, voer een prompt in en kies Uitvoeren. De CLI moet beschikbaar zijn en de weergave van AI-voortgang en -gebruik moet aanstaan."
+        ],
+        "shortcuts": "Gebruik standaard ⌥⌘K of leg een andere globale toetscombinatie vast, zoals ⌘K. Gebruik ↑ en ↓ om te bladeren, Return om te kiezen en Esc om te sluiten.",
+        "permissions": "Apple Opdrachten en de ingestelde AI-CLI gebruiken hun eigen machtigingen en aanmeldvereisten.",
+        "output": "macOS voert de gekozen opdracht uit. Antwoorden van de CLI verschijnen in het palet."
+      },
       "clipboard": {
         "title": "Gebruik gekopieerde inhoud opnieuw",
         "summary": "Zoek een item of kies een actie na het kopiëren.",

@@ -323,6 +323,19 @@ export const en: SiteContent = {
       "output": "Result and storage"
     },
     "guides": {
+      "command-palette": {
+        "title": "Command Palette",
+        "summary": "Search island modules, feature switches, settings and tools from the keyboard.",
+        "entry": "In Settings → Features → Window, turn on Command Palette.",
+        "steps": [
+          "Open the palette and type a name or part of a name. Choose the result to open its destination or toggle the switch.",
+          "Turn on Apple Shortcuts in the same settings group to list the shortcuts already on this Mac. Select a shortcut to run it.",
+          "Choose an imported AI CLI login profile, enter a prompt, and select Run. The selected CLI must be installed and AI Progress and Usage must be on."
+        ],
+        "shortcuts": "Use ⌥⌘K by default, or record a different global shortcut such as ⌘K. Use ↑ and ↓ to move, Return to select, and Esc to close.",
+        "permissions": "Apple Shortcuts and the configured AI CLI apply their own permissions and sign-in requirements.",
+        "output": "The selected shortcut runs in macOS. CLI replies appear in the palette."
+      },
       "clipboard": {
         "title": "Reuse something you copied",
         "summary": "Find a saved item or choose the next action after copying.",

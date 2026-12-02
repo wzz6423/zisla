@@ -25,6 +25,8 @@ Los paneles izquierdo y derecho se crean a demanda y se ocultan en cuanto sus co
 
 Las tarjetas usan paneles que no activan la app. De forma predeterminada, aparecen sobre los iconos del escritorio y debajo de las ventanas normales. Zisla guarda los elementos fijados en desktop-pins, dentro de su carpeta de datos. Las tarjetas del estante, las notas y el calendario hacen referencia al original. Las del portapapeles guardan una copia local.
 
+La paleta usa un panel independiente que conserva la aplicación activa. Recibe el foco al abrirlo de forma explícita. Si la integración está activa, envía el UUID seleccionado a `/usr/bin/shortcuts` como argumento independiente.
+
 ## Estado y concurrencia
 
 - AppKit, estado SwiftUI y control de ventanas permanecen en `MainActor`.

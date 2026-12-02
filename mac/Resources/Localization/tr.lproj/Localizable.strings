@@ -3824,3 +3824,22 @@
 "编辑日程" = "Takvim öğesini düzenle";
 
 "按下 C 复制颜色" = "Rengi kopyalamak için C tuşuna basın";
+
+"命令面板" = "Komut Paleti";
+"命令面板快捷键" = "Komut Paleti Kestirmesi";
+"请录制包含 ⌘、⌃ 或 ⌥ 的组合键" = "⌘, ⌃ veya ⌥ içeren bir tuş birleşimi kaydedin";
+"搜索命令" = "Komutları ara";
+"没有匹配的命令" = "Eşleşen komut yok";
+"命令正在运行" = "Komut çalışıyor";
+"正在读取 Apple 快捷指令" = "Apple Kestirmeleri yükleniyor";
+"输入 AI 提示词" = "Yapay zekâya bir istem girin";
+"提示词最多 %ld 个字符" = "İstem en fazla %ld karakter içerebilir";
+"运行" = "Çalıştır";
+"返回" = "Geri";
+"Apple 快捷指令" = "Apple Kestirmeleri";
+"无法读取 Apple 快捷指令" = "Apple Kestirmeleri yüklenemedi";
+"无法运行 Apple 快捷指令" = "Apple kestirmesi çalıştırılamadı";
+"快捷指令已完成" = "Kestirme tamamlandı";
+"此 AI CLI 登录档案已不可用" = "Bu yapay zekâ CLI oturum açma profili artık kullanılamıyor";
+"开关" = "Aç veya kapat";
+"随记编辑器" = "Hızlı Not Düzenleyicisi";

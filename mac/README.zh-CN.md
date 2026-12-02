@@ -55,6 +55,8 @@ Swift target、Bundle ID、本地数据目录和 `zislactl` 均使用 zisla 标�
 - **音频输出与播放器偏好：** 从媒体区域选择输出设备；在设置中选择优先播放器或自动来源，调整媒体紧凑布局和环境音停止条件。
 - **AI 额度与重置：** 从 AI 监控和设置查看支持账户的剩余额度、采样时间、重置时间和低额度通知，包括可用的 5h/7d 窗口和 Cursor 美元预算；这与本机 token 用量历史是不同数据。 Antigravity 的 Gemini 与 Claude/GPT 额度分别监控、展示和提醒。Gemini App 普通对话额度使用同一 Google 账号的网站 Cookie 查询；Gemini CLI 单独监控。 Token 历史会收录 Antigravity 本机会话数据库中保存的用量。 AI 监控显示运行中的 Rakazo 桌面版机器人。即使桌面应用已关闭，Zisla 也会从本机原生安装导入已记录的 token 用量，归入 Pi。Grok Build 从 ~/.grok/sessions 导入已完成轮次。两者保留原日期和模型，重复扫描不重复计数。
 
+- 在「设置 → 功能 → 窗口」开启「命令面板」。 默认用 ⌥⌘K 打开。也可以录制 ⌘K 或其他全局快捷键。用 ↑ 和 ↓ 移动，回车选择，Esc 关闭。 [命令面板](https://wzz6423.github.io/zisla/help.html?lang=zh-Hans#guide-command-palette)
+
 ### 快捷操作的键盘顺序
 
 快捷操作弹窗按当前动作顺序分配 `Command+1` 到 `Command+9`，再到 `Command+0`。新配置的额外默认触发键为 `Command+N`，用于首个动作；`Command+Delete` 关闭弹窗。触发键、鼠标侧键与动作顺序可在设置中调整。升级保留所有显式保存的自定义组合、旧 `Command+1` 和清空状态；只有新配置或未保存触发字段时采用 `Command+N`。

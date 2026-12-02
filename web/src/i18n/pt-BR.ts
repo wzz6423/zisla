@@ -323,6 +323,19 @@ export const ptBR = createCatalog({
       "output": "Resultado e armazenamento"
     },
     "guides": {
+      "command-palette": {
+        "title": "Paleta de comandos",
+        "summary": "Pesquise pelo teclado módulos da ilha, opções, ajustes e ferramentas.",
+        "entry": "Ative a Paleta de comandos em Ajustes → Recursos → Janela.",
+        "steps": [
+          "Abra a paleta e digite o nome ou parte dele. Escolha o resultado para abrir o destino ou alterar a opção.",
+          "Ative Atalhos da Apple no mesmo grupo de ajustes para listar os atalhos existentes neste Mac. Escolha o atalho para executá-lo.",
+          "Escolha um perfil de login importado para a CLI de IA, digite uma solicitação e selecione Executar. A CLI precisa estar disponível e o acompanhamento de progresso e uso da IA deve estar ligado."
+        ],
+        "shortcuts": "O atalho padrão é ⌥⌘K. Você pode registrar outro atalho global, como ⌘K. Use ↑ e ↓ para navegar, Return para selecionar e Esc para fechar.",
+        "permissions": "Os Atalhos da Apple e a CLI de IA configurada aplicam suas próprias permissões e exigências de login.",
+        "output": "O macOS executa o atalho selecionado. As respostas da CLI aparecem na paleta."
+      },
       "clipboard": {
         "title": "Reutilize o que copiou",
         "summary": "Encontre um item ou escolha uma ação após copiar.",

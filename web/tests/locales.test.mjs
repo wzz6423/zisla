@@ -168,6 +168,42 @@ test('color copy guidance is authored and rendered in all 17 languages', () => {
   }
 });
 
+test('command palette help and documentation are authored in all 17 languages', () => {
+  const id = 'command-palette';
+  const anchor = '#guide-' + id;
+  const englishGuide = english.help.guides[id];
+  for (const locale of siteLocales) {
+    const guide = authoredCatalogs.get(locale)?.help?.guides?.[id];
+    assert.ok(guide, `${locale} authors the command palette guide`);
+    for (const [field, value] of strings(guide, id)) {
+      assert.equal(typeof value, 'string', `${locale} ${field}`);
+      assert.ok(value.trim().length, `${locale} ${field} is nonempty`);
+    }
+    assert.deepEqual(JSON.parse(JSON.stringify(guide)), site.getSiteContent(locale).help.guides[id],
+      `${locale} avoids a catalog fallback`);
+    assert.match(guide.shortcuts, /⌥⌘K.*⌘K/u);
+    assert.equal(guide.steps.length, 3);
+    if (locale !== 'en') {
+      const englishText = new Map(strings(englishGuide, id));
+      for (const [field, value] of strings(guide, id)) {
+        assert.notEqual(value, englishText.get(field), `${locale} translates ${field}`);
+      }
+    }
+    const { html } = renderHelpInMemory(locale);
+    assert.ok(html.includes(`id="guide-${id}"`));
+    for (const [, value] of strings(guide, id)) assert.ok(html.includes(escapedText(value)));
+
+    const root = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
+    const suffix = locale === 'zh-Hans' ? '.zh-CN.md' : '.md';
+    for (const path of [`${root}README${suffix}`, `${root}mac/README${suffix}`]) {
+      const markdown = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+      assert.ok(markdown.includes(`?lang=${locale}${anchor}`), `${path} links to the localized help`);
+    }
+    const architecture = readFileSync(new URL(`../../${root}mac/Docs/architecture${suffix}`, import.meta.url), 'utf8');
+    assert.match(architecture, /\/usr\/bin\/shortcuts/);
+  }
+});
+
 test('yt-dlp impersonation guidance is authored and rendered in all 17 languages', () => {
   assert.equal(siteLocales.length, 17);
   for (const locale of siteLocales) {

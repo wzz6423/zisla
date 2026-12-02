@@ -212,6 +212,19 @@ export const id = createCatalog({
       "output": "Hasil dan penyimpanan"
     },
     "guides": {
+      "command-palette": {
+        "title": "Palet Perintah",
+        "summary": "Cari modul pulau, sakelar, pengaturan, dan alat dengan papan ketik.",
+        "entry": "Aktifkan Palet Perintah di Pengaturan → Fitur → Jendela.",
+        "steps": [
+          "Buka palet dan ketik nama atau sebagian nama. Pilih hasil untuk membuka tujuannya atau mengubah sakelar.",
+          "Aktifkan Pintasan Apple di kelompok pengaturan yang sama untuk menampilkan pintasan yang sudah ada di Mac ini. Pilih pintasan untuk menjalankannya.",
+          "Pilih profil masuk AI CLI yang telah diimpor, masukkan permintaan, lalu pilih Jalankan. CLI harus tersedia dan fitur pemantauan progres dan penggunaan AI harus aktif."
+        ],
+        "shortcuts": "Pintasan bawaan adalah ⌥⌘K. Anda juga dapat merekam pintasan global lain, seperti ⌘K. Gunakan ↑ dan ↓ untuk berpindah, Return untuk memilih, dan Esc untuk menutup.",
+        "permissions": "Pintasan Apple dan AI CLI yang dikonfigurasi menerapkan izin dan persyaratan masuknya masing-masing.",
+        "output": "macOS menjalankan pintasan yang dipilih. Jawaban CLI muncul di palet."
+      },
       "clipboard": {
         "title": "Gunakan kembali yang disalin",
         "summary": "Cari riwayat atau pilih tindakan setelah menyalin.",

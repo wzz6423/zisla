@@ -212,6 +212,19 @@ export const vi = createCatalog({
       "output": "Kết quả và lưu trữ"
     },
     "guides": {
+      "command-palette": {
+        "title": "Bảng lệnh",
+        "summary": "Tìm mô-đun trên đảo, công tắc, cài đặt và công cụ bằng bàn phím.",
+        "entry": "Bật Bảng lệnh trong Cài đặt → Tính năng → Cửa sổ.",
+        "steps": [
+          "Mở bảng lệnh và nhập tên hoặc một phần tên. Chọn kết quả để mở mục tương ứng hoặc đổi trạng thái công tắc.",
+          "Bật Phím tắt của Apple trong cùng nhóm cài đặt để hiện những phím tắt đã có trên máy Mac này. Chọn một mục để chạy.",
+          "Chọn hồ sơ đăng nhập AI CLI đã nhập, nhập lời nhắc rồi chọn Chạy. CLI phải sẵn sàng và tính năng theo dõi tiến độ và mức sử dụng AI phải được bật."
+        ],
+        "shortcuts": "Phím tắt mặc định là ⌥⌘K. Bạn có thể ghi phím tắt toàn hệ thống khác, chẳng hạn ⌘K. Dùng ↑ và ↓ để di chuyển, Return để chọn, Esc để đóng.",
+        "permissions": "Phím tắt Apple và AI CLI đã cấu hình áp dụng quyền và yêu cầu đăng nhập riêng.",
+        "output": "macOS chạy phím tắt đã chọn. Phản hồi của CLI xuất hiện trong bảng lệnh."
+      },
       "clipboard": {
         "title": "Dùng lại nội dung đã sao chép",
         "summary": "Tìm trong lịch sử hoặc chọn hành động sau khi sao chép.",

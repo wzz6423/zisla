@@ -340,6 +340,19 @@ export const de: SiteContent = {
       "output": "Ergebnis und Speicherort"
     },
     "guides": {
+      "command-palette": {
+        "title": "Befehlspalette",
+        "summary": "Durchsuchen Sie Inselmodule, Funktionsschalter, Einstellungen und Werkzeuge per Tastatur.",
+        "entry": "Aktivieren Sie die Befehlspalette unter Einstellungen → Funktionen → Fenster.",
+        "steps": [
+          "Öffnen Sie die Palette und geben Sie einen Namen oder einen Teil davon ein. Wählen Sie ein Ergebnis, um das Ziel zu öffnen oder den Schalter umzulegen.",
+          "Aktivieren Sie in derselben Einstellungsgruppe Apple-Kurzbefehle, um die vorhandenen Kurzbefehle dieses Macs anzuzeigen. Wählen Sie den gewünschten Kurzbefehl zum Ausführen.",
+          "Wählen Sie ein importiertes Anmeldeprofil für eine KI-CLI, geben Sie eine Anfrage ein und wählen Sie Ausführen. Die CLI muss verfügbar sein und die Anzeige für KI-Fortschritt und -Nutzung muss aktiviert sein."
+        ],
+        "shortcuts": "Die Vorgabe ist ⌥⌘K. Eine andere globale Kombination wie ⌘K lässt sich aufzeichnen. Mit ↑ und ↓ bewegen Sie die Auswahl, mit der Eingabetaste bestätigen Sie und mit Esc schließen Sie die Palette.",
+        "permissions": "Apple-Kurzbefehle und die konfigurierte KI-CLI verwenden ihre jeweiligen Berechtigungen und Anmeldungen.",
+        "output": "macOS führt den gewählten Kurzbefehl aus. Antworten der KI-CLI erscheinen in der Palette."
+      },
       "clipboard": {
         "title": "Kopierte Inhalte wiederverwenden",
         "summary": "Suche im Verlauf oder wähle nach dem Kopieren eine Aktion.",

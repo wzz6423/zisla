@@ -25,6 +25,8 @@ Panel notifikasi kiri/kanan dibuat sesuai kebutuhan dan disembunyikan begitu ant
 
 Kartu memakai panel yang tidak mengaktifkan app. Secara bawaan, kartu berada di atas ikon desktop dan di bawah jendela biasa. Zisla menyimpan sematan di desktop-pins dalam folder data app. Rak, catatan, dan kalender merujuk ke item asli. Kartu clipboard menyimpan salinan lokal.
 
+Palet Perintah memakai panel terpisah yang tidak mengaktifkan aplikasi. Panel menerima fokus papan ketik saat dibuka oleh pengguna. Saat integrasi aktif, UUID pintasan yang dipilih dikirim sebagai argumen terpisah ke `/usr/bin/shortcuts`.
+
 ## Status dan konkurensi
 
 - AppKit, status SwiftUI, dan kontrol jendela tetap pada `MainActor`.

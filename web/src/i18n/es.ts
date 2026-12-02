@@ -323,6 +323,19 @@ export const es = createCatalog({
       "output": "Resultado y almacenamiento"
     },
     "guides": {
+      "command-palette": {
+        "title": "Paleta de comandos",
+        "summary": "Busca con el teclado módulos de la isla, interruptores, ajustes y herramientas.",
+        "entry": "Activa Paleta de comandos en Ajustes → Funciones → Ventana.",
+        "steps": [
+          "Abre la paleta y escribe todo o parte del nombre. Selecciona el resultado para abrir su destino o cambiar el interruptor.",
+          "Activa Atajos de Apple en ese mismo grupo de ajustes para ver los atajos que ya están en este Mac. Selecciona un atajo para ejecutarlo.",
+          "Elige un perfil de inicio de sesión de la CLI de IA que hayas importado, escribe una solicitud y selecciona Ejecutar. La CLI debe estar disponible y el seguimiento de progreso y uso de IA debe estar activado."
+        ],
+        "shortcuts": "Usa ⌥⌘K de forma predeterminada o registra otro atajo global, como ⌘K. Usa ↑ y ↓ para desplazarte, Retorno para seleccionar y Esc para cerrar.",
+        "permissions": "Atajos de Apple y la CLI de IA configurada aplican sus propios permisos y requisitos de inicio de sesión.",
+        "output": "macOS ejecuta el atajo seleccionado. Las respuestas de la CLI se muestran en la paleta."
+      },
       "clipboard": {
         "title": "Reutiliza lo que copiaste",
         "summary": "Busca un elemento o elige una acción después de copiar.",

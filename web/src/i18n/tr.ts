@@ -213,6 +213,19 @@ export const tr = createCatalog({
       "output": "Sonuç ve depolama"
     },
     "guides": {
+      "command-palette": {
+        "title": "Komut Paleti",
+        "summary": "Ada modüllerini, açma kapama seçeneklerini, ayarları ve araçları klavyeyle arayın.",
+        "entry": "Ayarlar → Özellikler → Pencere bölümünde Komut Paleti’ni açın.",
+        "steps": [
+          "Paleti açın ve bir adın tamamını veya bir bölümünü yazın. İlgili yeri açmak veya seçeneği değiştirmek için sonucu seçin.",
+          "Aynı ayar grubunda Apple Kestirmeleri’ni açarak bu Mac’teki mevcut kestirmeleri listeleyin. Çalıştırmak istediğiniz kestirmeyi seçin.",
+          "İçe aktarılan yapay zekâ CLI oturum açma profilini seçin, bir istem girin ve Çalıştır’ı seçin. CLI kullanılabilir olmalı, yapay zekâ ilerleme ve kullanım takibi açık olmalıdır."
+        ],
+        "shortcuts": "Varsayılan kestirme ⌥⌘K’dir. ⌘K gibi başka bir genel kestirme kaydedebilirsiniz. ↑ ve ↓ ile ilerleyin, Return ile seçin, Esc ile kapatın.",
+        "permissions": "Apple Kestirmeleri ve yapılandırılan yapay zekâ CLI kendi izinlerini ve oturum açma gerekliliklerini uygular.",
+        "output": "macOS seçili kestirmeyi çalıştırır. CLI yanıtları palette görünür."
+      },
       "clipboard": {
         "title": "Kopyaladığınızı yeniden kullanın",
         "summary": "Geçmişten bulun veya kopyalama sonrası bir işlem seçin.",

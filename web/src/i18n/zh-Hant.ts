@@ -317,6 +317,19 @@ export const zhHant: SiteContent = {
       "output": "結果與儲存位置"
     },
     "guides": {
+      "command-palette": {
+        "title": "命令面板",
+        "summary": "用鍵盤搜尋島內模組、功能開關、設定項目與工具。",
+        "entry": "在「設定 → 功能 → 視窗」開啟「命令面板」。",
+        "steps": [
+          "開啟面板，輸入完整或部分名稱。選取結果以開啟對應位置，或切換功能開關。",
+          "在同一設定群組開啟「Apple 捷徑」，列出這部 Mac 上已有的捷徑。選取捷徑即可執行。",
+          "選取已匯入的 AI CLI 登入設定檔，輸入提示詞，再按「執行」。對應 CLI 必須可用，且「AI 進度與用量」必須開啟。"
+        ],
+        "shortcuts": "預設按 ⌥⌘K 開啟，也可錄製 ⌘K 或其他全域快速鍵。用 ↑ 和 ↓ 移動，Return 選取，Esc 關閉。",
+        "permissions": "Apple 捷徑和已設定的 AI CLI 分別管理權限與登入。",
+        "output": "macOS 執行選取的捷徑。AI CLI 的回覆會顯示在面板中。"
+      },
       "clipboard": {
         "title": "重用複製的內容",
         "summary": "尋找歷史項目，或在複製後選擇下一步。",

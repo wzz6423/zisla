@@ -3825,3 +3825,22 @@
 "编辑日程" = "Kalendereintrag bearbeiten";
 
 "按下 C 复制颜色" = "C drücken, um Farbe zu kopieren";
+
+"命令面板" = "Befehlspalette";
+"命令面板快捷键" = "Kurzbefehl für die Befehlspalette";
+"请录制包含 ⌘、⌃ 或 ⌥ 的组合键" = "Eine Tastenkombination mit ⌘, ⌃ oder ⌥ eingeben";
+"搜索命令" = "Befehle suchen";
+"没有匹配的命令" = "Keine passenden Befehle";
+"命令正在运行" = "Befehl wird ausgeführt";
+"正在读取 Apple 快捷指令" = "Apple-Kurzbefehle werden geladen";
+"输入 AI 提示词" = "KI-Eingabe eingeben";
+"提示词最多 %ld 个字符" = "Die Eingabe darf höchstens %ld Zeichen enthalten";
+"运行" = "Ausführen";
+"返回" = "Zurück";
+"Apple 快捷指令" = "Apple-Kurzbefehle";
+"无法读取 Apple 快捷指令" = "Apple-Kurzbefehle konnten nicht geladen werden";
+"无法运行 Apple 快捷指令" = "Apple-Kurzbefehl konnte nicht ausgeführt werden";
+"快捷指令已完成" = "Kurzbefehl abgeschlossen";
+"此 AI CLI 登录档案已不可用" = "Dieses Anmeldeprofil für die KI-CLI ist nicht mehr verfügbar";
+"开关" = "Umschalten";
+"随记编辑器" = "Schnellnotizen-Editor";

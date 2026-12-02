@@ -3824,3 +3824,22 @@
 "编辑日程" = "Agenda-item bewerken";
 
 "按下 C 复制颜色" = "Druk op C om de kleur te kopiëren";
+
+"命令面板" = "Opdrachtenpalet";
+"命令面板快捷键" = "Toetscombinatie voor het opdrachtenpalet";
+"请录制包含 ⌘、⌃ 或 ⌥ 的组合键" = "Neem een combinatie op met ⌘, ⌃ of ⌥";
+"搜索命令" = "Opdrachten zoeken";
+"没有匹配的命令" = "Geen overeenkomende opdrachten";
+"命令正在运行" = "Opdracht wordt uitgevoerd";
+"正在读取 Apple 快捷指令" = "Apple Opdrachten laden";
+"输入 AI 提示词" = "Voer een AI-prompt in";
+"提示词最多 %ld 个字符" = "De prompt mag maximaal %ld tekens bevatten";
+"运行" = "Uitvoeren";
+"返回" = "Terug";
+"Apple 快捷指令" = "Apple Opdrachten";
+"无法读取 Apple 快捷指令" = "Apple Opdrachten konden niet worden geladen";
+"无法运行 Apple 快捷指令" = "De Apple opdracht kon niet worden uitgevoerd";
+"快捷指令已完成" = "Opdracht voltooid";
+"此 AI CLI 登录档案已不可用" = "Dit aanmeldprofiel voor de AI-CLI is niet meer beschikbaar";
+"开关" = "In- of uitschakelen";
+"随记编辑器" = "Editor voor snelle notities";

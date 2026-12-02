@@ -345,6 +345,19 @@ export const fr: SiteContent = {
       "output": "Résultat et stockage"
     },
     "guides": {
+      "command-palette": {
+        "title": "Palette de commandes",
+        "summary": "Recherchez au clavier les modules de l’îlot, les interrupteurs et les outils, ou ouvrez un réglage précis.",
+        "entry": "Activez Palette de commandes dans Réglages → Fonctionnalités → Fenêtre.",
+        "steps": [
+          "Ouvrez la palette et saisissez tout ou partie d’un nom. Sélectionnez un résultat pour ouvrir la destination ou basculer l’interrupteur.",
+          "Dans le même groupe de réglages, activez Raccourcis Apple pour afficher les raccourcis déjà présents sur ce Mac. Sélectionnez un raccourci pour l’exécuter.",
+          "Choisissez un profil de connexion importé pour une IA en ligne de commande, saisissez votre demande et choisissez Exécuter. L’outil doit être disponible et le suivi de l’activité et de l’utilisation de l’IA doit être activé."
+        ],
+        "shortcuts": "Utilisez ⌥⌘K par défaut ou enregistrez un autre raccourci global, par exemple ⌘K. Utilisez ↑ et ↓ pour vous déplacer, Retour pour sélectionner et Esc pour fermer.",
+        "permissions": "Les raccourcis Apple et l’outil d’IA configuré appliquent leurs propres autorisations et règles de connexion.",
+        "output": "macOS exécute le raccourci sélectionné. Les réponses de l’outil d’IA s’affichent dans la palette."
+      },
       "clipboard": {
         "title": "Réutiliser un contenu copié",
         "summary": "Retrouvez un élément ou choisissez une action après la copie.",

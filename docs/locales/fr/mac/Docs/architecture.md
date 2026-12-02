@@ -25,6 +25,8 @@ Les panneaux de notification gauche et droit sont créés à la demande et masqu
 
 Les cartes utilisent des panneaux sans activation. Par défaut, elles se placent au-dessus des icônes du bureau et sous les fenêtres ordinaires. Zisla enregistre les épingles dans desktop-pins, dans son dossier de données. Les cartes de l’étagère, des notes et du calendrier référencent les originaux. Celles du presse-papiers conservent une copie locale.
 
+La palette utilise un panneau indépendant qui ne change pas l’application active. L’ouverture volontaire lui donne le focus clavier. Lorsque l’intégration est active, la sélection transmet son UUID à `/usr/bin/shortcuts` comme argument distinct.
+
 ## État et concurrence
 
 - AppKit, l'état SwiftUI et le contrôle des fenêtres restent sur `MainActor`.

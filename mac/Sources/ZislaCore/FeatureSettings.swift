@@ -908,6 +908,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var moduleOrder: [IslandModuleOrder]
     /// Temporarily suppresses system notifications pushed by Zisla itself (Pomodoro, etc.).
     public var notificationsMuted: Bool
+    public var commandPaletteEnabled: Bool
+    public var commandPaletteAppleShortcutsEnabled: Bool
+    public var commandPaletteHotkey: VoiceInputHotkeyPreset
     public var hoverActivationEnabled: Bool
     public var windowPreviewsEnabled: Bool
     public var activityNoticeDisplayDuration: ActivityNoticeDisplayDuration
@@ -1116,6 +1119,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         compactStatusPriority: [CompactStatusPriority] = CompactStatusPriority.defaultOrder,
         moduleOrder: [IslandModuleOrder] = IslandModuleOrder.defaultOrder,
         notificationsMuted: Bool = false,
+        commandPaletteEnabled: Bool = false,
+        commandPaletteAppleShortcutsEnabled: Bool = false,
+        commandPaletteHotkey: VoiceInputHotkeyPreset = .init(keyCode: 40, carbonModifiers: 0x0100 | 0x0800, keyDisplayName: "K"),
         hoverActivationEnabled: Bool = true,
         windowPreviewsEnabled: Bool = true,
         activityNoticeDisplayDuration: ActivityNoticeDisplayDuration = .threeSeconds,
@@ -1283,6 +1289,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.compactStatusPriority = CompactStatusPriority.normalized(compactStatusPriority)
         self.moduleOrder = IslandModuleOrder.normalized(moduleOrder)
         self.notificationsMuted = notificationsMuted
+        self.commandPaletteEnabled = commandPaletteEnabled
+        self.commandPaletteAppleShortcutsEnabled = commandPaletteAppleShortcutsEnabled
+        self.commandPaletteHotkey = commandPaletteHotkey
         self.hoverActivationEnabled = hoverActivationEnabled
         self.windowPreviewsEnabled = windowPreviewsEnabled
         self.activityNoticeDisplayDuration = activityNoticeDisplayDuration
@@ -1465,6 +1474,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case compactStatusPriority
         case moduleOrder
         case notificationsMuted
+        case commandPaletteEnabled
+        case commandPaletteAppleShortcutsEnabled
+        case commandPaletteHotkey
         case hoverActivationEnabled
         case windowPreviewsEnabled
         case activityNoticeDisplayDuration
@@ -1831,6 +1843,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             moduleOrder = defaults.moduleOrder
         }
         notificationsMuted = try container.decodeIfPresent(Bool.self, forKey: .notificationsMuted) ?? defaults.notificationsMuted
+        commandPaletteEnabled = try container.decodeIfPresent(Bool.self, forKey: .commandPaletteEnabled) ?? defaults.commandPaletteEnabled
+        commandPaletteAppleShortcutsEnabled = try container.decodeIfPresent(Bool.self, forKey: .commandPaletteAppleShortcutsEnabled) ?? defaults.commandPaletteAppleShortcutsEnabled
+        commandPaletteHotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .commandPaletteHotkey) ?? defaults.commandPaletteHotkey
         hoverActivationEnabled = try container.decodeIfPresent(Bool.self, forKey: .hoverActivationEnabled) ?? defaults.hoverActivationEnabled
         windowPreviewsEnabled = try container.decodeIfPresent(Bool.self, forKey: .windowPreviewsEnabled) ?? defaults.windowPreviewsEnabled
         activityNoticeDisplayDuration = try container.decodeIfPresent(

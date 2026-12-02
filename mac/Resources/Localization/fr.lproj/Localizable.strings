@@ -3820,3 +3820,22 @@
 "编辑日程" = "Modifier l’élément du calendrier";
 
 "按下 C 复制颜色" = "Appuyez sur C pour copier la couleur";
+
+"命令面板" = "Palette de commandes";
+"命令面板快捷键" = "Raccourci de la palette de commandes";
+"请录制包含 ⌘、⌃ 或 ⌥ 的组合键" = "Saisissez une combinaison comprenant ⌘, ⌃ ou ⌥";
+"搜索命令" = "Rechercher des commandes";
+"没有匹配的命令" = "Aucune commande correspondante";
+"命令正在运行" = "Commande en cours";
+"正在读取 Apple 快捷指令" = "Chargement des raccourcis Apple";
+"输入 AI 提示词" = "Saisir une demande pour l’IA";
+"提示词最多 %ld 个字符" = "La demande peut contenir jusqu’à %ld caractères";
+"运行" = "Exécuter";
+"返回" = "Retour";
+"Apple 快捷指令" = "Raccourcis Apple";
+"无法读取 Apple 快捷指令" = "Impossible de charger les raccourcis Apple";
+"无法运行 Apple 快捷指令" = "Impossible d’exécuter le raccourci Apple";
+"快捷指令已完成" = "Raccourci terminé";
+"此 AI CLI 登录档案已不可用" = "Ce profil de connexion à l’outil d’IA en ligne de commande n’est plus disponible";
+"开关" = "Activer ou désactiver";
+"随记编辑器" = "Éditeur de notes rapides";

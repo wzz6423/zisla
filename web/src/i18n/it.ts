@@ -323,6 +323,19 @@ export const it = createCatalog({
       "output": "Risultato e salvataggio"
     },
     "guides": {
+      "command-palette": {
+        "title": "Tavolozza dei comandi",
+        "summary": "Cerca con la tastiera moduli dell’isola, interruttori, impostazioni e strumenti.",
+        "entry": "Attiva Tavolozza dei comandi in Impostazioni → Funzionalità → Finestra.",
+        "steps": [
+          "Apri la tavolozza e digita il nome o parte del nome. Scegli un risultato per aprire la destinazione o cambiare lo stato dell’interruttore.",
+          "Attiva Comandi rapidi Apple nello stesso gruppo di impostazioni per vedere i comandi rapidi già presenti sul Mac. Scegli un comando rapido per eseguirlo.",
+          "Scegli un profilo di accesso importato per la CLI di IA, digita una richiesta e seleziona Esegui. La CLI deve essere disponibile e il monitoraggio di attività e utilizzo dell’IA deve essere attivo."
+        ],
+        "shortcuts": "La scorciatoia predefinita è ⌥⌘K. Puoi registrare un’altra scorciatoia globale, per esempio ⌘K. Usa ↑ e ↓ per spostarti, Invio per scegliere ed Esc per chiudere.",
+        "permissions": "I comandi rapidi Apple e la CLI di IA configurata rispettano le proprie autorizzazioni e impostazioni di accesso.",
+        "output": "macOS esegue il comando rapido selezionato. Le risposte della CLI si visualizzano nella tavolozza."
+      },
       "clipboard": {
         "title": "Riutilizza ciò che hai copiato",
         "summary": "Trova un elemento o scegli un’azione dopo la copia.",
