@@ -153,6 +153,9 @@
 "在灵动岛肩部显示任务变化" = "Toon taakwijzigingen op de schouders van Dynamic Island";
 "专注时在收起态灵动岛显示剩余时间" = "Toon resterende tijd in ingeklapte Dynamic Island tijdens focussen";
 "活动展示" = "Activiteitenweergave";
+"空闲时显示灵动岛" = "Toon eiland in rust";
+"仅适用于刘海模式和摄像头位置" = "Voor de inkepingsmodus en camerapositie";
+"仅在 %@ 生效" = "Geldt alleen voor %@";
 "播放与 AI 任务的折叠时长" = "Samenvouwduur voor afspelen en AI-taken";
 "专注模式展示" = "Focusmodusweergave";
 "开启或切换专注模式时的显示时长" = "Weergaveduur bij inschakelen of wisselen van focusmodus";

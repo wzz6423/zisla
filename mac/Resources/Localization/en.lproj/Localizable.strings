@@ -157,6 +157,9 @@
 "在灵动岛肩部显示任务变化" = "Show task changes on Dynamic Island shoulders";
 "专注时在收起态灵动岛显示剩余时间" = "Show remaining time in collapsed Dynamic Island when focused";
 "活动展示" = "Activity Display";
+"空闲时显示灵动岛" = "Show Island When Idle";
+"仅适用于刘海模式和摄像头位置" = "For Notch Mode and Camera Position";
+"仅在 %@ 生效" = "Only applies to %@";
 "播放与 AI 任务的折叠时长" = "Collapse duration for playback and AI tasks";
 "专注模式展示" = "Focus Mode Display";
 "开启或切换专注模式时的显示时长" = "Display duration when enabling or switching focus mode";

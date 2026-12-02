@@ -8,7 +8,9 @@ In de verborgen toestand is er geen transparant venster. `PointerEdgeMonitor` in
 
 Elk scherm krijgt een stabiele identiteit door `NSScreenNumber` aan zijn `CGDirectDisplayID` te koppelen. Het ontwerp is verankerd aan `screen.frame.maxY` en ondersteunt negatieve coördinaten, verticaal gestapelde schermen en externe schermen zonder notch.
 
-Als meerdere schermen zijn aangesloten, kun je onder Instellingen → Algemeen → Schermmodi per scherm de Dynamic Island-modus (camerapositie of eigen positie), notch-modus of verbergen kiezen. Met één scherm is deze instelling verborgen en geldt de algemene weergave; na opnieuw aansluiten worden de opgeslagen scherminstellingen hersteld. Op alle zichtbare schermen blijft het ingeklapte eiland tegelijk zichtbaar. Uitklappen, snelle acties, opnemen en tijdelijke berichten vervangen alleen het eiland op hun eigen scherm; de selectie van meldingsschermen filtert de inhoud zonder het inactieve eiland te verbergen.
+Als meerdere schermen zijn aangesloten, kun je onder Instellingen → Algemeen → Schermmodi per scherm de Dynamic Island-modus (camerapositie of eigen positie), notch-modus of verbergen kiezen. Met één scherm is deze instelling verborgen en geldt de algemene weergave; na opnieuw aansluiten worden de opgeslagen scherminstellingen hersteld. Uitklappen, snelle acties, opnemen en tijdelijke berichten vervangen alleen het eiland op hun eigen scherm. Je kunt apart kiezen op welke schermen activiteitsmeldingen verschijnen.
+
+Zet in Instellingen → Meldingen en welzijn ‘Toon eiland in rust’ aan om tussen activiteiten een zwart eiland te zien in de inkepingsmodus of op de camerapositie. Zet de optie uit om het eiland in rust te verbergen. Eilanden op een eigen positie blijven zichtbaar. Bij verschillende indelingen toont de instelling de schermen waarop ze van toepassing is.
 
 ## Venster
 

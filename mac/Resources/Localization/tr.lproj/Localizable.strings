@@ -153,6 +153,9 @@
 "在灵动岛肩部显示任务变化" = "Dynamic Island omuzlarında görev değişikliklerini göster";
 "专注时在收起态灵动岛显示剩余时间" = "Odaklanırken daraltılmış Dynamic Island'da kalan süreyi göster";
 "活动展示" = "Etkinlik Gösterimi";
+"空闲时显示灵动岛" = "Boştayken adayı göster";
+"仅适用于刘海模式和摄像头位置" = "Çentik modu ve kamera konumu için";
+"仅在 %@ 生效" = "Yalnızca %@ için geçerlidir";
 "播放与 AI 任务的折叠时长" = "Oynatma ve AI görevleri için daraltma süresi";
 "专注模式展示" = "Odak Modu Gösterimi";
 "开启或切换专注模式时的显示时长" = "Odak modunu etkinleştirme veya değiştirme sırasında gösterim süresi";

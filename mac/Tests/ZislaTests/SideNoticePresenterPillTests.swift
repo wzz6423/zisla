@@ -1144,6 +1144,90 @@ struct SideNoticePresenterPillTests {
         #expect(!panel.isKeyWindow)
     }
 
+    @Test(arguments: [IslandLayoutStyle.notch, .pill], [true, false])
+    func idleIslandFollowsTheSavedChoiceAndKeepsActivityVisible(style: IslandLayoutStyle, physicalNotch: Bool) async throws {
+        let fixture = try Fixture(edge: .top)
+        defer { fixture.close() }
+        fixture.reducesMotion = true
+        if physicalNotch { fixture.screen = Self.notchedScreen }
+        fixture.settings.settings.islandLayoutStyle = style
+        fixture.settings.settings.islandPlacement = IslandPlacement()
+        fixture.settings.settings.idleIslandVisible = false
+        fixture.settings.settings.islandNotchBackground = .frosted
+        let presenter = fixture.presenter
+        presenter.setScreenLocked(false)
+        func visibleHost() -> NSHostingView<AppLanguageEnvironment<CompactStatusBarView>>? {
+            NSApplication.shared.windows.compactMap { $0.contentView as? NSHostingView<AppLanguageEnvironment<CompactStatusBarView>> }
+                .first { $0.rootView.content.settingsStore === fixture.settings && $0.window?.isVisible == true }
+        }
+        #expect(visibleHost() == nil, "The disabled switch must hide the idle island")
+
+        fixture.queue.enqueue(IslandNotice(id: "ai-active-idle-visibility", title: "Codex"), expiresAfter: nil)
+        presenter.setStatusIcons([])
+        let host = try #require(visibleHost())
+        #expect(host.rootView.content.selectedCompactStatusPriority == .aiActivity)
+        fixture.queue.removeAll()
+        presenter.setStatusIcons([])
+        #expect(visibleHost() == nil, "The island must disappear when the last activity ends")
+
+        let result = AIProgressTask(id: "idle-visibility-result", provider: .codex, title: "Task",
+                                    progress: nil, status: .succeeded, updatedAt: fixture.date)
+        fixture.sweep.receive(previous: .running, task: result, observedSince: .distantPast, settings: fixture.settings.settings)
+        presenter.setStatusIcons([])
+        #expect(visibleHost() != nil, "An AI result sweep is activity even without other notices")
+        fixture.sweep.cancel()
+        presenter.setStatusIcons([])
+        #expect(visibleHost() == nil)
+
+        fixture.settings.settings.idleIslandVisible = true
+        let deadline = ContinuousClock.now + .seconds(2)
+        while visibleHost() == nil, ContinuousClock.now < deadline { await Task.yield() }
+        let anchor = ScreenLayoutEngine(configuration: fixture.settings.settings.islandScreenConfiguration)
+            .layout(for: fixture.screen).collapsedFrame
+        let idleHost = try #require(visibleHost())
+        #expect(idleHost.window?.frame == anchor.integral, "Enabling the switch must show the idle anchor")
+        #expect(idleHost.window?.ignoresMouseEvents == true)
+        let renderer = ImageRenderer(content: idleHost.rootView.content.statusBarContent(at: fixture.date)
+            .environment(\._accessibilityReduceTransparency, false)
+            .frame(width: anchor.width, height: anchor.height))
+        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        let center = try #require(bitmap.colorAt(x: bitmap.pixelsWide / 2, y: bitmap.pixelsHigh / 2)?.usingColorSpace(.deviceRGB))
+        #expect(center.alphaComponent == 1)
+        #expect(center.redComponent == 0 && center.greenComponent == 0 && center.blueComponent == 0)
+        fixture.settings.flushPendingChanges()
+        #expect(FeatureSettingsStore(defaults: fixture.defaults).settings.idleIslandVisible == true)
+
+        fixture.settings.settings.idleIslandVisible = false
+        let hideDeadline = ContinuousClock.now + .seconds(2)
+        while visibleHost() != nil, ContinuousClock.now < hideDeadline { await Task.yield() }
+        #expect(visibleHost() == nil, "Disabling an already visible idle island must order out its window")
+        fixture.settings.flushPendingChanges()
+        #expect(FeatureSettingsStore(defaults: fixture.defaults).settings.idleIslandVisible == false)
+    }
+
+    @Test
+    func enablingIdleCameraIslandCancelsAPendingHideAtTheSameFrame() async throws {
+        let fixture = try Fixture(edge: .top)
+        defer { fixture.close() }
+        fixture.screen = Self.notchedScreen
+        fixture.settings.settings.islandPlacement = IslandPlacement()
+        fixture.settings.settings.idleIslandVisible = false
+        let host = try activeHost(fixture)
+        let panel = try #require(host.window)
+        let activeFrame = panel.frame
+        fixture.presenter.setStatusIcons([])
+        try await fixture.resizeClock.waitForPendingResize()
+        let hidingFrame = host.rootView.content.displayState.compactLayout?.frame
+
+        fixture.settings.settings.idleIslandVisible = true
+        fixture.presenter.setStatusIcons([])
+        #expect(host.rootView.content.displayState.compactLayout?.frame == hidingFrame)
+        #expect(panel.frame == activeFrame, "This transition must not depend on a geometry change")
+        fixture.resizeClock.advance()
+        for _ in 0..<10 { await Task.yield() }
+        #expect(panel.isVisible, "The earlier hide must not remove the now enabled idle island")
+    }
+
     @Test
     func theFirstNotchStatusRevealsFromItsIdleAnchor() throws {
         let fixture = try Fixture(edge: .top)

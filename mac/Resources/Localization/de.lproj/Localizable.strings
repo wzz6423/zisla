@@ -154,6 +154,9 @@
 "在灵动岛肩部显示任务变化" = "Aufgabenänderungen an Dynamic Island-Schultern anzeigen";
 "专注时在收起态灵动岛显示剩余时间" = "Verbleibende Zeit in kompakter Dynamic Island während Fokus anzeigen";
 "活动展示" = "Aktivitätsanzeige";
+"空闲时显示灵动岛" = "Insel im Leerlauf anzeigen";
+"仅适用于刘海模式和摄像头位置" = "Nur im Aussparungsmodus und an der Kameraposition";
+"仅在 %@ 生效" = "Gilt nur für %@";
 "播放与 AI 任务的折叠时长" = "Einklappzeit für Wiedergabe und KI-Aufgaben";
 "专注模式展示" = "Fokusmodus-Anzeige";
 "开启或切换专注模式时的显示时长" = "Anzeigedauer beim Aktivieren oder Wechseln des Fokusmodus";
