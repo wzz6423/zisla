@@ -137,7 +137,7 @@ export const it = createCatalog({
       toolbox: {
         name: 'Utility',
         caption:
-          'Timer di concentrazione, schermo sempre attivo, pulizia dello schermo e della tastiera con blocco anche di F1-F12, teleprompter, specchio e Cestino su una pagina. Metti in pausa, riprendi o reimposta il Pomodoro e segui i progressi nelle viste compatte orizzontale e verticale. Avvia la pulizia dei file inutili dalle utilità con le impostazioni di pulizia del sistema e segui avanzamento e risultati nell’isola. Il nome del timer vale solo per la sessione corrente e torna a quello predefinito quando termina o viene annullata. Quando l’isola è compressa, il sole indica che lo schermo resta acceso e il portatile indica che la sospensione per inattività è bloccata. Avvia più conti alla rovescia con nome insieme a Pomodoro. Puoi mettere in pausa, riprendere o annullare ciascuno. La tacca mostra quello in scadenza per primo e l’isola fluttuante fino a due righe. Il mantenimento dello schermo attivo disabilita lo stop del sistema quando viene attivato e consente lo stop normale quando viene disattivato, indipendentemente dallo stato precedente. Se esci da zisla con la funzione attiva, lo stop del sistema resta disabilitato. Per ripristinarlo, riapri zisla, attiva la funzione e poi disattivala.',
+          'Timer di concentrazione, schermo sempre attivo, pulizia dello schermo e della tastiera con blocco anche di F1-F12, teleprompter, specchio e Cestino su una pagina. Metti in pausa, riprendi o reimposta il Pomodoro e segui i progressi nelle viste compatte orizzontale e verticale. Avvia la pulizia dei file inutili dalle utilità con le impostazioni di pulizia del sistema e segui avanzamento e risultati nell’isola. Il nome del timer vale solo per la sessione corrente e torna a quello predefinito quando termina o viene annullata. Quando l’isola è compressa, il sole indica che lo schermo resta acceso e il portatile indica che la sospensione per inattività è bloccata. Avvia più conti alla rovescia con nome insieme a Pomodoro. Puoi mettere in pausa, riprendere o annullare ciascuno. La tacca mostra quello in scadenza per primo e l’isola fluttuante fino a due righe. Attivare Mantieni Display Attivo disabilita l’impostazione di stop del sistema. Disattivare la funzione riabilita l’impostazione. Se esci da zisla con la funzione attiva, lo stop del sistema resta disabilitato. Per ripristinarlo, riapri zisla, attiva la funzione e poi disattivala.',
         points: ['Timer di concentrazione', 'Blocca F1-F12 durante la pulizia', 'Teleprompter e specchio'],
       },
       system: {
@@ -454,13 +454,13 @@ export const it = createCatalog({
         "summary": "Impedisci al Mac di andare in stop per inattività per il tempo che scegli.",
         "entry": "Impostazioni → Funzioni → Strumenti e monitoraggio",
         "steps": [
-          "Attiva «Impedisci temporaneamente la sospensione per inattività». Questa impostazione è disattivata per impostazione predefinita.",
+          "Attiva prima «Strumenti». Attiva «Impedisci temporaneamente la sospensione per inattività». Questa impostazione è disattivata per impostazione predefinita.",
           "Apri Strumenti e fai clic su «Blocca lo stop a tempo». Imposta la durata e fai clic su «Avvia». La durata predefinita è di 30 minuti.",
-          "Controlla il tempo rimanente in Strumenti. Fai clic su × per terminare prima."
+          "Controlla il tempo rimanente in Strumenti. Il timer continua a impedire lo stop per inattività se disattivi «Mantieni Display Attivo». Fai clic su × per terminare prima oppure attendi la scadenza."
         ],
         "shortcuts": "Premi Invio in un campo della durata per avviare il timer.",
         "permissions": "La funzione non richiede l’autorizzazione di un amministratore. macOS può ancora andare in stop quando chiudi il coperchio o scegli Stop.",
-        "output": "La sessione termina allo scadere del tempo, quando la annulli, quando disattivi la funzione o quando esci da zisla. Le altre richieste di alimentazione attive restano valide."
+        "output": "Il timer termina allo scadere del tempo, quando lo annulli o quando disattivi questa funzione. Le altre richieste di alimentazione attive restano valide. Quando esci da zisla, l’app rilascia le proprie richieste di alimentazione attive. Mantieni Display Attivo può lasciare disabilitata l’impostazione di stop del sistema dopo l’uscita."
       },
       "desktop-pins": {
         "title": "Elementi fissati sulla Scrivania",

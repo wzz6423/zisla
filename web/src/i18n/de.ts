@@ -143,7 +143,7 @@ export const de: SiteContent = {
       toolbox: {
         name: 'Kleine Werkzeuge',
         caption:
-          'Fokustimer, Bildschirm wach halten, Bildschirmreinigung, Tastaturreinigung mit Sperre auch für F1-F12, Teleprompter, Spiegel und Papierkorb auf einer Seite. Den Pomodoro können Sie auch in der horizontalen und vertikalen Kompaktansicht pausieren, fortsetzen oder zurücksetzen und den Fortschritt verfolgen. Starten Sie die Bereinigung unnötiger Dateien in den Dienstprogrammen mit Ihren Systemeinstellungen und verfolgen Sie Fortschritt und Ergebnisse in der Insel. Der Timername gilt nur für die aktuelle Sitzung und wird nach deren Ende oder Abbruch auf den Standardnamen zurückgesetzt. In der eingeklappten Insel zeigt eine Sonne an, dass das Display eingeschaltet bleibt. Ein Laptop zeigt an, dass der Mac bei Inaktivität nicht in den Ruhezustand wechselt. Starten Sie neben dem Pomodoro-Timer mehrere benannte Countdowns. Jeden können Sie pausieren, fortsetzen oder abbrechen. Die Notch zeigt den nächsten Ablauf, die schwebende Insel bis zu zwei Zeilen. Das Wachhalten des Displays deaktiviert beim Einschalten den Systemruhezustand und erlaubt ihn beim Ausschalten wieder, unabhängig vom vorherigen Zustand. Wenn Sie zisla bei eingeschalteter Funktion beenden, bleibt der Systemruhezustand deaktiviert. Um ihn wieder zuzulassen, öffnen Sie zisla erneut und schalten Sie die Funktion erst ein und dann aus.',
+          'Fokustimer, Bildschirm wach halten, Bildschirmreinigung, Tastaturreinigung mit Sperre auch für F1-F12, Teleprompter, Spiegel und Papierkorb auf einer Seite. Den Pomodoro können Sie auch in der horizontalen und vertikalen Kompaktansicht pausieren, fortsetzen oder zurücksetzen und den Fortschritt verfolgen. Starten Sie die Bereinigung unnötiger Dateien in den Dienstprogrammen mit Ihren Systemeinstellungen und verfolgen Sie Fortschritt und Ergebnisse in der Insel. Der Timername gilt nur für die aktuelle Sitzung und wird nach deren Ende oder Abbruch auf den Standardnamen zurückgesetzt. In der eingeklappten Insel zeigt eine Sonne an, dass das Display eingeschaltet bleibt. Ein Laptop zeigt an, dass der Mac bei Inaktivität nicht in den Ruhezustand wechselt. Starten Sie neben dem Pomodoro-Timer mehrere benannte Countdowns. Jeden können Sie pausieren, fortsetzen oder abbrechen. Die Notch zeigt den nächsten Ablauf, die schwebende Insel bis zu zwei Zeilen. Beim Einschalten von „Display aktiv halten“ wird die Einstellung für den Systemruhezustand deaktiviert. Beim Ausschalten wird sie wieder aktiviert. Wenn Sie zisla bei eingeschalteter Funktion beenden, bleibt der Systemruhezustand deaktiviert. Um ihn wieder zuzulassen, öffnen Sie zisla erneut und schalten Sie die Funktion erst ein und dann aus.',
         points: [
           'Fokus-Timer',
           'Blockiert F1-F12 beim Reinigen',
@@ -471,13 +471,13 @@ export const de: SiteContent = {
         "summary": "Verhindere für eine festgelegte Zeit, dass dein Mac bei Inaktivität in den Ruhezustand wechselt.",
         "entry": "Einstellungen → Funktionen → Werkzeuge und Überwachung",
         "steps": [
-          "Aktiviere „Ruhezustand bei Inaktivität vorübergehend verhindern“. Die Einstellung ist standardmäßig deaktiviert.",
+          "Aktiviere zuerst „Toolbox“. Aktiviere „Ruhezustand bei Inaktivität vorübergehend verhindern“. Die Einstellung ist standardmäßig deaktiviert.",
           "Öffne die Toolbox und klicke auf „Ruhezustand aufschieben“. Wähle die Dauer und klicke auf „Start“. Voreingestellt sind 30 Minuten.",
-          "Die verbleibende Zeit steht in der Toolbox. Klicke auf ×, um den Timer vorzeitig zu beenden."
+          "Die verbleibende Zeit steht in der Toolbox. Der Timer schützt weiterhin vor dem Ruhezustand bei Inaktivität, wenn du „Display aktiv halten“ ausschaltest. Klicke auf ×, um den Timer vorzeitig zu beenden, oder warte, bis er abläuft."
         ],
         "shortcuts": "Drücke in einem Feld für die Dauer die Eingabetaste, um zu starten.",
         "permissions": "Für diese Funktion sind keine Administratorrechte nötig. Wenn du das MacBook zuklappst oder den Ruhezustand auswählst, kann macOS weiterhin in den Ruhezustand wechseln.",
-        "output": "Der Timer endet nach Ablauf, beim Abbrechen, beim Deaktivieren der Funktion oder beim Beenden von zisla. Andere aktive Energieanforderungen bleiben bestehen."
+        "output": "Der Timer endet nach Ablauf, beim Abbrechen oder beim Deaktivieren dieser Funktion. Andere aktive Energieanforderungen bleiben bestehen. Beim Beenden von zisla gibt die App ihre aktiven Energieanforderungen frei. „Display aktiv halten“ kann die Einstellung für den Systemruhezustand nach dem Beenden deaktiviert lassen."
       },
       "desktop-pins": {
         "title": "Desktop-Anheftungen",

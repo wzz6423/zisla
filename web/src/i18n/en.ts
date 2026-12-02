@@ -136,7 +136,7 @@ export const en: SiteContent = {
       toolbox: {
         name: 'Utilities',
         caption:
-          'Focus countdown, keep the display awake, screen cleaning, keyboard cleaning that blocks keys including F1-F12, a teleprompter, a mirror and the Trash, all on one page. Pause, resume or reset the Pomodoro timer and follow its progress in compact horizontal and vertical layouts. Start junk cleanup from Utilities using your system cleanup settings, and follow progress and results in the island. Timer names apply only to the current session and return to the default when it ends or is canceled. In the collapsed island, a sun means the display stays on and a laptop means idle sleep is blocked. Run several named countdowns alongside Pomodoro. Pause, resume or cancel each one, and see the countdown due soonest in the notch or up to two rows in a floating layout. Keep Display Awake disables system sleep when turned on and allows normal sleep when turned off, regardless of the previous state. When you quit zisla with this feature on, system sleep remains disabled. To restore normal sleep after reopening zisla, turn the feature on and then off.',
+          'Focus countdown, keep the display awake, screen cleaning, keyboard cleaning that blocks keys including F1-F12, a teleprompter, a mirror and the Trash, all on one page. Pause, resume or reset the Pomodoro timer and follow its progress in compact horizontal and vertical layouts. Start junk cleanup from Utilities using your system cleanup settings, and follow progress and results in the island. Timer names apply only to the current session and return to the default when it ends or is canceled. In the collapsed island, a sun means the display stays on and a laptop means idle sleep is blocked. Run several named countdowns alongside Pomodoro. Pause, resume or cancel each one, and see the countdown due soonest in the notch or up to two rows in a floating layout. Keep Display Awake disables the system sleep setting when turned on and re-enables it when turned off. When you quit zisla with this feature on, system sleep remains disabled. To restore normal sleep after reopening zisla, turn the feature on and then off.',
         points: ['Focus countdown', 'Blocks F1-F12 while cleaning', 'Teleprompter and mirror'],
       },
       system: {
@@ -454,13 +454,13 @@ export const en: SiteContent = {
         "summary": "Keep your Mac from sleeping due to inactivity for a set time.",
         "entry": "Settings → Features → Tools and monitoring",
         "steps": [
-          "Turn on “Timed Idle Sleep Prevention”. This setting is off by default.",
+          "Turn on “Toolbox” first. Turn on “Timed Idle Sleep Prevention”. This setting is off by default.",
           "Open Toolbox and click “Timed Sleep Prevention”. Set the duration and click “Start”. The default is 30 minutes.",
-          "Check the time left in Toolbox. Click × to end the session early."
+          "Check the time left in Toolbox. The timer continues to prevent idle sleep after you turn off “Keep Display Awake”. Click × to end it early, or wait for it to expire."
         ],
         "shortcuts": "Press Return in a duration field to start.",
         "permissions": "This feature requires no administrator authorization. macOS can still sleep when you close the lid or choose Sleep.",
-        "output": "The timed session ends when time runs out, when you cancel, when you turn off the feature, or when you quit zisla. Other active power requests keep running."
+        "output": "Expiry, cancellation, and turning off this feature end the timer and leave other active power assertions in place. When you quit zisla, the app releases its active power assertions. Keep Display Awake can leave the system sleep setting disabled after exit."
       },
       "desktop-pins": {
         "title": "Desktop Pins",

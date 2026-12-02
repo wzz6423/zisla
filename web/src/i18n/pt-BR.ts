@@ -137,7 +137,7 @@ export const ptBR = createCatalog({
       toolbox: {
         name: 'Utilitários',
         caption:
-          'Temporizador de foco, manter a tela ligada, limpeza de tela e de teclado que também bloqueia F1-F12, teleprompter, espelho e Lixo na mesma página. Pause, continue ou reinicie o Pomodoro e acompanhe o progresso nas visualizações compactas horizontal e vertical. Inicie a limpeza de arquivos desnecessários nos utilitários com suas configurações de limpeza do sistema e acompanhe o progresso e os resultados na ilha. O nome do temporizador vale apenas para a sessão atual e volta ao padrão quando ela termina ou é cancelada. Na ilha recolhida, o sol indica que a tela continua ligada e o notebook indica que o repouso por inatividade está bloqueado. Use várias contagens regressivas com nome junto com o Pomodoro. Pause, retome ou cancele cada uma. O recorte da tela mostra a próxima a terminar, e a ilha flutuante mostra até duas linhas. Manter a tela acordada desativa o repouso do sistema ao ligar e permite o repouso normal ao desligar, independentemente do estado anterior. Se você sair do zisla com o recurso ativado, o repouso do sistema continuará desativado. Para restaurá-lo, reabra o zisla, ative o recurso e depois desative-o.',
+          'Temporizador de foco, manter a tela ligada, limpeza de tela e de teclado que também bloqueia F1-F12, teleprompter, espelho e Lixo na mesma página. Pause, continue ou reinicie o Pomodoro e acompanhe o progresso nas visualizações compactas horizontal e vertical. Inicie a limpeza de arquivos desnecessários nos utilitários com suas configurações de limpeza do sistema e acompanhe o progresso e os resultados na ilha. O nome do temporizador vale apenas para a sessão atual e volta ao padrão quando ela termina ou é cancelada. Na ilha recolhida, o sol indica que a tela continua ligada e o notebook indica que o repouso por inatividade está bloqueado. Use várias contagens regressivas com nome junto com o Pomodoro. Pause, retome ou cancele cada uma. O recorte da tela mostra a próxima a terminar, e a ilha flutuante mostra até duas linhas. Ativar Manter Tela Acordada desativa o ajuste de repouso do sistema. Desativar o recurso reativa esse ajuste. Se você sair do zisla com o recurso ativado, o repouso do sistema continuará desativado. Para restaurá-lo, reabra o zisla, ative o recurso e depois desative-o.',
         points: ['Temporizador de foco', 'Bloqueia F1-F12 durante a limpeza', 'Teleprompter e espelho'],
       },
       system: {
@@ -454,13 +454,13 @@ export const ptBR = createCatalog({
         "summary": "Evite que o Mac entre em repouso por inatividade durante o período escolhido.",
         "entry": "Ajustes → Recursos → Ferramentas e monitoramento",
         "steps": [
-          "Ative “Impedir temporariamente a suspensão por inatividade”. Esse ajuste vem desativado por padrão.",
+          "Ative “Ferramentas” primeiro. Ative “Impedir temporariamente a suspensão por inatividade”. Esse ajuste vem desativado por padrão.",
           "Abra Ferramentas e clique em “Bloquear repouso com timer”. Defina a duração e clique em “Iniciar”. A duração padrão é de 30 minutos.",
-          "Consulte o tempo restante em Ferramentas. Clique em × para encerrar antes."
+          "Consulte o tempo restante em Ferramentas. O timer continua impedindo o repouso por inatividade após você desativar “Manter Tela Acordada”. Clique em × para encerrar antes ou espere o timer terminar."
         ],
         "shortcuts": "Pressione Return em um campo de duração para iniciar.",
         "permissions": "O recurso dispensa autorização de administrador. O macOS ainda pode entrar em repouso ao fechar a tampa ou selecionar Repouso.",
-        "output": "A sessão termina quando o tempo acaba, ao cancelá-la, ao desativar o recurso ou ao sair do zisla. As outras solicitações de energia ativas continuam valendo."
+        "output": "O timer termina quando o tempo acaba, ao cancelá-lo ou ao desativar este recurso. As outras solicitações de energia ativas continuam valendo. Ao sair do zisla, o app libera suas solicitações de energia ativas. Manter Tela Acordada pode deixar o ajuste de repouso do sistema desativado após a saída."
       },
       "desktop-pins": {
         "title": "Itens fixados na mesa",

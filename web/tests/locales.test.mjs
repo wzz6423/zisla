@@ -262,7 +262,7 @@ test('keep-awake recovery instructions are authored and rendered in every locale
     if (locale !== 'en') assert.notEqual(caption, english.showcase.modules.toolbox.caption);
     assert.ok(renderInMemory(locale).html.includes(escapedText(caption)), `${locale} must render its keep-awake instructions`);
   }
-  assert.match(english.showcase.modules.toolbox.caption, /allows normal sleep when turned off, regardless of the previous state/);
+  assert.match(english.showcase.modules.toolbox.caption, /disables the system sleep setting when turned on and re-enables it when turned off/);
   assert.match(english.showcase.modules.toolbox.caption, /When you quit zisla with this feature on, system sleep remains disabled/);
   assert.match(english.showcase.modules.toolbox.caption, /after reopening zisla, turn the feature on and then off/);
 });
@@ -680,6 +680,16 @@ test('timed idle sleep instructions are authored, rendered and documented in all
     const guide = authoredCatalogs.get(locale)?.help?.guides?.['timed-idle-sleep'];
     assert.ok(guide, locale);
     assert.equal(guide.steps.length, 3, locale);
+    const strings = readFileSync(new URL(
+      `../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url
+    ), 'utf8');
+    const toolbox = strings.match(/^"小工具" = "([^"]+)";$/m)?.[1] ?? '小工具';
+    const keepDisplayAwake = strings.match(/^"保持亮屏" = "([^"]+)";$/m)?.[1] ?? '保持亮屏';
+    const [enable, , cancel] = guide.steps;
+    assert.ok(enable.includes(toolbox) && enable.indexOf(toolbox) < enable.indexOf(guide.title),
+      `${locale}: explain the Toolbox prerequisite before the timed switch`);
+    assert.ok(cancel.includes(keepDisplayAwake) && cancel.includes('×'),
+      `${locale}: explain how to end a timer that outlives Keep Display Awake`);
     const html = renderHelpInMemory(locale).html;
     for (const field of Object.keys(baseline)) {
       const values = [guide[field]].flat();
@@ -691,9 +701,21 @@ test('timed idle sleep instructions are authored, rendered and documented in all
     const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
     for (const path of [directory + readme, directory + 'mac/' + readme]) {
       const contents = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
-      assert.ok(contents.includes(guide.title), `${locale}: ${path}`);
+      assert.ok(contents.includes(enable), `${locale}: ${path} documents the Toolbox prerequisite`);
+      assert.ok(contents.includes(cancel), `${locale}: ${path} documents the running timer and cancellation`);
     }
   }
+});
+
+test('timed idle sleep guidance distinguishes expiry from app exit', () => {
+  const output = english.help.guides['timed-idle-sleep'].output;
+  assert.match(output, /Expiry, cancellation, and turning off this feature .* leave other active power assertions in place\./);
+  assert.match(output, /When you quit zisla, the app releases its active power assertions\./);
+  assert.match(output, /Keep Display Awake can leave the system sleep setting disabled after exit\./);
+  const arabicOutput = authoredCatalogs.get('ar').help.guides['timed-idle-sleep'].output;
+  assert.match(arabicOutput, /^تنتهي الجلسة بانقضاء المدة أو بإلغاء المؤقت أو بإيقاف الميزة\. تبقى طلبات الطاقة الأخرى النشطة سارية\./);
+  assert.match(arabicOutput, /عند الخروج من zisla، يحرّر التطبيق طلبات الطاقة النشطة التي أنشأها\./);
+  assert.match(arabicOutput, /قد يظل إعداد سكون النظام معطّلًا بسبب «إبقاء الشاشة نشطة» بعد الخروج\./);
 });
 
 test('the homepage stays concise while linked help retains translated guides and demonstrations', () => {

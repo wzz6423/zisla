@@ -148,7 +148,7 @@ export const fr: SiteContent = {
       toolbox: {
         name: 'Utilitaires',
         caption:
-          'Minuteur de concentration, maintien de l’écran éveillé, nettoyage de l’écran ou du clavier avec blocage des touches F1-F12, téléprompteur, miroir et Corbeille sur une même page. Mettez le Pomodoro en pause, reprenez-le, réinitialisez-le et suivez sa progression dans les vues compactes horizontale et verticale. Lancez le nettoyage des fichiers inutiles depuis les utilitaires avec vos réglages de nettoyage système, puis suivez la progression et le résultat dans l’îlot. Le nom du minuteur ne vaut que pour la session en cours et revient au nom par défaut à la fin ou après annulation. Sur l’île repliée, le soleil indique que l’écran reste allumé et l’ordinateur portable que la mise en veille pour inactivité est bloquée. Lancez plusieurs comptes à rebours nommés en parallèle de Pomodoro. Mettez chacun en pause, reprenez-le ou annulez-le. L’encoche affiche le prochain à se terminer et l’îlot flottant jusqu’à deux lignes. Le maintien de l’écran éveillé désactive la veille du système à l’activation et autorise la veille normale à la désactivation, quel que soit l’état précédent. Si vous quittez zisla alors que cette fonction est active, la mise en veille du système reste désactivée. Pour la rétablir, rouvrez zisla, puis activez et désactivez la fonction.',
+          'Minuteur de concentration, maintien de l’écran éveillé, nettoyage de l’écran ou du clavier avec blocage des touches F1-F12, téléprompteur, miroir et Corbeille sur une même page. Mettez le Pomodoro en pause, reprenez-le, réinitialisez-le et suivez sa progression dans les vues compactes horizontale et verticale. Lancez le nettoyage des fichiers inutiles depuis les utilitaires avec vos réglages de nettoyage système, puis suivez la progression et le résultat dans l’îlot. Le nom du minuteur ne vaut que pour la session en cours et revient au nom par défaut à la fin ou après annulation. Sur l’île repliée, le soleil indique que l’écran reste allumé et l’ordinateur portable que la mise en veille pour inactivité est bloquée. Lancez plusieurs comptes à rebours nommés en parallèle de Pomodoro. Mettez chacun en pause, reprenez-le ou annulez-le. L’encoche affiche le prochain à se terminer et l’îlot flottant jusqu’à deux lignes. Activer le maintien de l’écran éveillé désactive le réglage de veille du système. Désactiver la fonction réactive ce réglage. Si vous quittez zisla alors que cette fonction est active, la mise en veille du système reste désactivée. Pour la rétablir, rouvrez zisla, puis activez et désactivez la fonction.',
         points: [
           'Minuteur de concentration',
           'Bloque F1-F12 pendant le nettoyage',
@@ -476,13 +476,13 @@ export const fr: SiteContent = {
         "summary": "Empêchez votre Mac de se mettre en veille par inactivité pendant la durée de votre choix.",
         "entry": "Réglages → Fonctions → Outils et surveillance",
         "steps": [
-          "Activez « Empêcher temporairement la mise en veille par inactivité ». Ce réglage est désactivé par défaut.",
+          "Activez d’abord « Boîte à outils ». Activez « Empêcher temporairement la mise en veille par inactivité ». Ce réglage est désactivé par défaut.",
           "Ouvrez la Boîte à outils et cliquez sur « Bloquer la veille à durée fixe ». Réglez la durée et cliquez sur « Démarrer ». La durée par défaut est de 30 minutes.",
-          "Consultez le temps restant dans la Boîte à outils. Cliquez sur × pour terminer plus tôt."
+          "Consultez le temps restant dans la Boîte à outils. Le minuteur continue d’empêcher la mise en veille par inactivité si vous désactivez « Maintenir l'écran actif ». Cliquez sur × pour terminer plus tôt ou attendez la fin du délai."
         ],
         "shortcuts": "Appuyez sur Retour dans un champ de durée pour démarrer.",
         "permissions": "Cette fonction ne demande aucune autorisation d’administrateur. macOS peut encore se mettre en veille si vous fermez le capot ou choisissez Suspendre l’activité.",
-        "output": "La session se termine à l’expiration du délai, à son annulation, à la désactivation de la fonction ou à la fermeture de zisla. Les autres demandes d’alimentation actives se poursuivent."
+        "output": "La session se termine à l’expiration du délai, à son annulation ou à la désactivation de cette fonction. Les autres demandes d’alimentation actives restent en vigueur. Lorsque vous quittez zisla, l’app libère ses demandes d’alimentation actives. Le maintien de l’écran éveillé peut laisser le réglage de veille du système désactivé après la fermeture."
       },
       "desktop-pins": {
         "title": "Épingles du bureau",

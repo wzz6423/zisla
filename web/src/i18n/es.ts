@@ -137,7 +137,7 @@ export const es = createCatalog({
       toolbox: {
         name: 'Utilidades',
         caption:
-          'Temporizador de concentración, mantener la pantalla activa, limpieza de pantalla y teclado que bloquea también F1-F12, teleprónter, espejo y Papelera en una página. Pausa, reanuda o reinicia el Pomodoro y sigue su progreso en las vistas compactas horizontal y vertical. Inicia la limpieza de archivos innecesarios desde las utilidades con tus ajustes de limpieza del sistema y sigue el progreso y los resultados en la isla. El nombre del temporizador solo se aplica a la sesión actual y vuelve al predeterminado cuando termina o se cancela. En la isla contraída, el sol indica que la pantalla se mantiene encendida y el portátil que se impide el reposo por inactividad. Usa varias cuentas atrás con nombre junto al temporizador Pomodoro. Puedes pausar, reanudar o cancelar cada una. La muesca muestra la que acaba primero y la isla flotante, hasta dos filas. Mantener la pantalla activa desactiva el reposo del sistema al encenderse y permite el reposo normal al apagarse, independientemente del estado anterior. Si sales de zisla con la función activada, el reposo del sistema sigue desactivado. Para restablecerlo, vuelve a abrir zisla, activa la función y desactívala.',
+          'Temporizador de concentración, mantener la pantalla activa, limpieza de pantalla y teclado que bloquea también F1-F12, teleprónter, espejo y Papelera en una página. Pausa, reanuda o reinicia el Pomodoro y sigue su progreso en las vistas compactas horizontal y vertical. Inicia la limpieza de archivos innecesarios desde las utilidades con tus ajustes de limpieza del sistema y sigue el progreso y los resultados en la isla. El nombre del temporizador solo se aplica a la sesión actual y vuelve al predeterminado cuando termina o se cancela. En la isla contraída, el sol indica que la pantalla se mantiene encendida y el portátil que se impide el reposo por inactividad. Usa varias cuentas atrás con nombre junto al temporizador Pomodoro. Puedes pausar, reanudar o cancelar cada una. La muesca muestra la que acaba primero y la isla flotante, hasta dos filas. Al activar Mantener Pantalla Activa se desactiva el ajuste de reposo del sistema. Al apagar la función se vuelve a activar el ajuste. Si sales de zisla con la función activada, el reposo del sistema sigue desactivado. Para restablecerlo, vuelve a abrir zisla, activa la función y desactívala.',
         points: ['Temporizador de concentración', 'Bloquea F1-F12 durante la limpieza', 'Teleprompter y espejo'],
       },
       system: {
@@ -454,13 +454,13 @@ export const es = createCatalog({
         "summary": "Evita que el Mac entre en reposo por inactividad durante el tiempo que elijas.",
         "entry": "Ajustes → Funciones → Herramientas y monitorización",
         "steps": [
-          "Activa «Impedir temporalmente el reposo por inactividad». Esta opción está desactivada por defecto.",
+          "Activa primero «Caja de Herramientas». Activa «Impedir temporalmente el reposo por inactividad». Esta opción está desactivada por defecto.",
           "Abre la Caja de Herramientas y pulsa «Bloquear reposo con temporizador». Elige la duración y pulsa «Iniciar». La duración por defecto es de 30 minutos.",
-          "Consulta el tiempo restante en la Caja de Herramientas. Pulsa × para terminar antes."
+          "Consulta el tiempo restante en la Caja de Herramientas. El temporizador sigue impidiendo el reposo por inactividad si desactivas «Mantener Pantalla Activa». Pulsa × para terminar antes o espera a que se agote el tiempo."
         ],
         "shortcuts": "Pulsa Retorno en un campo de duración para iniciar el temporizador.",
         "permissions": "La función no requiere autorización de administrador. macOS puede entrar en reposo al cerrar la tapa o al seleccionar Reposo.",
-        "output": "La sesión termina cuando se agota el tiempo, al cancelarla, al desactivar la función o al salir de zisla. Las demás solicitudes de energía activas siguen vigentes."
+        "output": "El temporizador termina al agotarse el tiempo, al cancelarlo o al desactivar esta función. Las demás solicitudes de energía activas siguen vigentes. Al salir de zisla, la app libera sus solicitudes de energía activas. Mantener Pantalla Activa puede dejar desactivado el ajuste de reposo del sistema al salir."
       },
       "desktop-pins": {
         "title": "Elementos fijados al escritorio",
