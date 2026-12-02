@@ -232,7 +232,7 @@ export const ptBR = createCatalog({
       browserDownloads: {
         title: 'Progresso de downloads do navegador',
         description:
-          'Detecta downloads do Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera e Arc, mostrando origem e progresso ao vivo no topo. O progresso mostra o nome real do arquivo de destino quando o navegador o fornece. A presença de um arquivo .crdownload na pasta temporária do sistema, por si só, não exibe um cartão de download.',
+          'Detecta downloads do Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera e Arc, mostrando origem e progresso ao vivo no topo. O progresso mostra o nome real do arquivo de destino quando o navegador o fornece. A presença de um arquivo .crdownload na pasta temporária do sistema, por si só, não exibe um cartão de download. Arquivos .part de ferramentas de linha de comando não criam cartões de download do navegador. Quando o arquivo temporário desaparece, o cartão é ocultado após cerca de 0,5 segundo. Uma transferência confirmada depois ainda oferece Abrir pasta.',
         detail: '8 navegadores · Detecção de origem · Aviso de conclusão',
       },
       copyAssistant: {

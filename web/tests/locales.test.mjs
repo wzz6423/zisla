@@ -939,3 +939,21 @@ test('guide content is escaped as text and cannot inject markup or URL attribute
     content.help.guides.clipboard = original;
   }
 });
+
+test('browser download .part handling is authored and rendered in every locale', () => {
+  for (const locale of siteLocales) {
+    const content = site.getSiteContent(locale);
+    const authored = authoredCatalogs.get(locale)?.extensions?.features?.browserDownloads?.description;
+    const recommended = authoredCatalogs.get(locale)?.extensions?.features?.recommendedTools?.description;
+    assert.equal(typeof authored, 'string', `${locale} must author its browserDownloads description`);
+    assert.equal(authored, content.extensions.features.browserDownloads.description, `${locale} browserDownloads fallback`);
+    assert.ok(authored.includes('.part'), `${locale} browserDownloads must mention .part`);
+    assert.match(authored, /0[.,]5/, `${locale} browserDownloads must mention the 0.5-second hold`);
+    assert.equal(typeof recommended, 'string', `${locale} must author its recommendedTools description`);
+    assert.ok(!recommended.includes('.part'), `${locale} recommendedTools must not carry browser download .part copy`);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(authored)), `${locale} must render browserDownloads description`);
+    if (locale !== 'en') {
+      assert.notEqual(authored, english.extensions.features.browserDownloads.description, `${locale} copied English browserDownloads`);
+    }
+  }
+});

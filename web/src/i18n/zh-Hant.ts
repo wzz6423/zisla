@@ -227,7 +227,7 @@ export const zhHant: SiteContent = {
       browserDownloads: {
         title: '瀏覽器下載進度',
         description:
-          '辨識 Safari、Chrome、Edge、Firefox、Brave、Vivaldi、Opera 與 Arc 的下載，在頂端顯示來源與即時進度。瀏覽器提供目標名稱時，進度提示顯示實際檔名。系統暫存資料夾中的 .crdownload 檔案本身不會觸發下載卡片。',
+          '辨識 Safari、Chrome、Edge、Firefox、Brave、Vivaldi、Opera 與 Arc 的下載，在頂端顯示來源與即時進度。瀏覽器提供目標名稱時，進度提示顯示實際檔名。系統暫存資料夾中的 .crdownload 檔案本身不會觸發下載卡片。命令列工具的 .part 檔案不會觸發瀏覽器下載卡片。暫存檔案消失後，卡片約 0.5 秒後隱藏。稍後確認傳輸成功時，仍提供「開啟資料夾」。',
         detail: '8 種瀏覽器 · 來源辨識 · 完成提示',
       },
       copyAssistant: {

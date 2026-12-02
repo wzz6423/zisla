@@ -198,6 +198,8 @@ Protokol için [CLI entegrasyon başvurusuna](Docs/cli-reference.md) bakın.
 
 zisla İndirilenler'de genel macOS dosya ilerlemesini dinler; geçici uzantı, kaynak özniteliği ve çalışan tarayıcı bilgisini birleştirir. Geçmiş veritabanı okumaz veya ilerleme için ağ isteği yapmaz; tamamlanma işareti yaklaşık üç saniye kalır. Hızlı İşlemler aynı kaynaktan başarılı aktarım son konuma varınca Klasörü Aç sunar. Süre Hızlı İşlemler ayarını izler; en yeni kopya/aktarım bildirimi eskisini değiştirir.
 
+Paylaşılan .part uzantısı, yazma erişimi olan dosya tanıtıcıları arka planda incelendikten sonra Firefox’a atanır. Süreçler incelenemiyorsa Firefox çalışıyor olmalıdır. Geçici dosya kaybolduğunda kart yaklaşık 0,5 saniye sonra gizlenir ve sonraki başarı onayı için tamamlanma bilgileri korunur.
+
 ## İndirici
 
 Çalıştırılabilir dosyalar şu sırayla bulunur:
@@ -239,7 +241,7 @@ Markdown notlarında tek kaynak Apple Notlar'dır. Mevcut notları oluşturabili
 - **Bluetooth ve aygıtlar:** Aksesuar ve güvenilen Apple mobil aygıtlarının pili yalnızca Sistem altındaki Pil görünümü açıkken okunur.
 - **Kamera ve Giriş İzleme:** Ayna ve stüdyo önizleme/kayıt kamerayı ister. Klavye sesi, istatistik, temizlik ve değiştirici/yan tuş tetikleyicileri Giriş İzleme kullanır; yerel istatistik ve ayrı anahtarlar vardır.
 - **Ekran ve sistem sesi:** Görüntü, kayıt ve önizleme Ekran Kaydı izniyle içerik okur. Seçilen kaynaklar yerel kaydedilir; mikrofon/kamera ancak açık kaynaklara istenir. Karıştırıcı macOS 14.4+, Sistem Sesi Kaydı ve yerel Core Audio taps kullanır.
-- **Tarayıcı indirmeleri:** Yalnızca genel ilerleme/geçici dosyalar incelenir; geçmiş ve sayfalar okunmaz.
+- **Tarayıcı indirmeleri:** Genel dosya ilerlemesi, geçici indirme dosyaları ve yazma erişimi olan dosya tanıtıcılarına sahip yerel süreç bilgileri incelenir. Sorgular arka planda macOS libproc API’lerini kullanır. Tarayıcı geçmişi ve sayfa içeriği okunmaz.
 - **Medya:** MediaRemote meta verisi ve Core Audio çıkışı oynatmayı doğrular. Özel framework olduğundan mevcut yapı doğrudan Mac App Store gönderimine uygun değildir; eksik metaveri aktif ses uygulamasına döner.
 - **Ağ:** Tahminler bölgeye göre China Weather, Open-Meteo ve MET Norway kaynaklarını sorgular ve eksik veriler için diğer kaynaklara başvurur. Resmî uyarılar China Weather veya WeatherKit üzerinden ayrı olarak alınır. Kanal `ipinfo.io/country` ile çıkış ülkesini bir kez çözer: `CN` Gitee→GitHub, diğerleri GitHub→Gitee, yoksa Gitee ilk. Bilibili salt okunur video bilgisi, URL ve CDN kullanır; bağlantı tanıma bağlanmaz. Kota denetimi sağlayıcılara; isteğe bağlı çeviri, kayıt düzenleme ve transkript temizliği seçili model/CLI'ya gider. Tanıma sistem/dile göre Apple hizmeti kullanabilir. Bağımlılık/CLI kurma-güncelleme, genel IP ve açık ağ eylemleri de istek yapar.
 - **Otomasyon:** Notlar AppleScript/JXA ile Apple Notlar'ı listeler, okur, düzenler, oluşturur, siler. Otomasyon izni ister, ağ kullanmaz, veri Apple Notlar'da kalır.

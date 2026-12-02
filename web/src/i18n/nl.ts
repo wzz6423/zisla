@@ -232,7 +232,7 @@ export const nl = createCatalog({
       browserDownloads: {
         title: 'Voortgang van browserdownloads',
         description:
-          'Herkent downloads in Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera en Arc en toont bron en live voortgang bovenaan. De voortgang toont de echte doelbestandsnaam wanneer de browser die beschikbaar stelt. Een .crdownload-bestand in de tijdelijke systeemmap is op zichzelf geen reden om een downloadkaart te tonen.',
+          'Herkent downloads in Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera en Arc en toont bron en live voortgang bovenaan. De voortgang toont de echte doelbestandsnaam wanneer de browser die beschikbaar stelt. Een .crdownload-bestand in de tijdelijke systeemmap is op zichzelf geen reden om een downloadkaart te tonen. De .part-bestanden van opdrachtregelprogramma’s maken geen browserdownloadkaarten. Als het tijdelijke bestand verdwijnt, wordt de kaart na ongeveer 0,5 seconde verborgen. Een later bevestigde geslaagde overdracht biedt nog steeds Map openen.',
         detail: '8 browsers · Bronherkenning · Melding bij voltooiing',
       },
       copyAssistant: {

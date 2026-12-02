@@ -196,6 +196,8 @@ Elenco AI e stato compatto usano i loghi ufficiali per identificare la fonte. Ve
 
 zisla ascolta l'avanzamento pubblico dei file nella directory Download e combina estensioni temporanee, attributi di origine e browser in esecuzione. Non legge cronologia né fa richieste per rilevare avanzamento. Il completamento resta circa tre secondi. Le azioni rapide usano gli stessi eventi e offrono Apri cartella quando il trasferimento riuscito raggiunge il percorso finale; la durata segue le impostazioni e l'ultima copia o trasferimento sostituisce il messaggio precedente.
 
+L’estensione condivisa .part viene attribuita a Firefox dopo un controllo in background degli handle di file aperti in scrittura. Se i processi non possono essere esaminati, Firefox deve essere in esecuzione. Quando il file temporaneo scompare, la scheda viene nascosta dopo circa 0,5 secondi e conserva i dati per una successiva conferma di completamento.
+
 ## Downloader
 
 Ordine degli eseguibili:
@@ -237,7 +239,7 @@ Nessuna seconda copia locale: Note di Apple è il backend.
 - **Bluetooth e dispositivi:** livelli degli accessori e dispositivi mobili Apple fidati solo con vista Batteria di Sistema aperta.
 - **Fotocamera e input:** specchio e studio richiedono Camera per anteprima/registrazione. Suoni, statistiche, pulizia e modificatori/mouse usano Monitoraggio input; statistiche locali e interruttori indipendenti.
 - **Schermo e audio:** screenshot, registrazioni e anteprime con Registrazione schermo. Registra sorgenti selezionate localmente; microfono/camera solo se abilitati. Mixer su macOS 14.4+ con Registrazione audio di sistema e tap Core Audio locali.
-- **Browser:** solo avanzamento pubblico e file temporanei; non cronologia o contenuto delle pagine.
+- **Browser:** Vengono controllati l’avanzamento pubblico dei file, i file temporanei dei download e le informazioni sui processi locali con handle di file aperti in scrittura. Le richieste usano le API libproc di macOS in background. Non vengono letti la cronologia del browser o il contenuto delle pagine.
 - **Media:** MediaRemote fornisce metadati e Core Audio verifica uscita. MediaRemote è privato, quindi la build non è idonea all'invio diretto al Mac App Store. Se mancano metadati, mostra l'app audio attiva.
 - **Rete:** Le previsioni interrogano China Weather, Open-Meteo e MET Norway secondo la regione e consultano altre fonti se i dati sono incompleti. Le allerte ufficiali vengono recuperate separatamente da China Weather o WeatherKit. `ipinfo.io/country` determina una volta per avvio il paese: `CN` Gitee poi GitHub, altri inverso, errore Gitee primo. Bilibili usa informazioni/playback/CDN di sola lettura; link appunti riconosciuti offline. Quote account attive contattano provider; traduzione, AI registrazioni e pulizia trascrizioni usano modello/CLI scelti. Apple può usare rete per voce secondo sistema/lingua. Installazioni e aggiornamenti dipendenze/CLI, IP pubblico e azioni di rete scelte contattano servizi.
 - **Automazione:** AppleScript/JXA elenca, legge, modifica, crea ed elimina Note di Apple, con autorizzazione, senza rete e con dati in Note.

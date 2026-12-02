@@ -198,6 +198,8 @@ Lihat [referensi integrasi CLI](Docs/cli-reference.md) untuk protokol.
 
 zisla mendengarkan progres berkas publik macOS di Downloads dan menggabungkan ekstensi sementara, atribut tambahan sumber unduhan, serta peramban yang berjalan untuk mengenali sumber. Riwayat peramban tidak dibaca dan jaringan tidak dihubungi untuk mengenali progres; tanda selesai terlihat sekitar tiga detik. Tindakan Cepat memakai sumber yang sama dan menawarkan Open Folder setelah transfer berhasil sampai ke lokasi akhir. Durasi mengikuti pengaturan Tindakan Cepat; pemberitahuan salin/transfer terbaru mengganti sebelumnya.
 
+Ekstensi bersama .part dikaitkan dengan Firefox setelah pemeriksaan handle berkas yang dibuka untuk menulis di latar belakang. Jika proses tidak dapat diperiksa, Firefox harus berjalan. Ketika berkas sementara hilang, kartu disembunyikan setelah sekitar 0,5 detik dan informasi tetap disimpan untuk konfirmasi penyelesaian berikutnya.
+
 ## Pengunduh
 
 Urutan pencarian executable:
@@ -239,7 +241,7 @@ Modul tidak menyimpan salinan lokal kedua; Apple Notes adalah backend.
 - **Bluetooth dan perangkat:** Daya aksesori dan perangkat seluler Apple tepercaya hanya dibaca saat tampilan baterai di Sistem terbuka.
 - **Kamera dan Pemantauan Masukan:** Cermin serta pratinjau/rekaman kamera studio meminta Kamera. Suara, statistik, pembersihan papan ketik, modifier/tombol samping memakai Pemantauan Masukan; statistik lokal dan sakelar terpisah.
 - **Layar dan audio sistem:** Tangkapan, rekaman, pratinjau membaca layar dengan Screen Recording. Rekaman menyimpan sumber lokal; mikrofon/kamera hanya diminta bila aktif. Mixer memerlukan macOS 14.4+ dan System Audio Recording dengan tap Core Audio lokal.
-- **Unduhan peramban:** Hanya progres sistem publik dan berkas sementara; riwayat dan halaman tidak dibaca.
+- **Unduhan peramban:** Progres berkas publik, berkas unduhan sementara, dan informasi proses lokal dengan handle berkas yang dibuka untuk menulis diperiksa. Kueri memakai API libproc macOS di latar belakang. Riwayat peramban dan isi halaman tidak dibaca.
 - **Media:** Metadata MediaRemote dan status keluaran proses Core Audio memastikan pemutaran. MediaRemote adalah framework privat, sehingga build ini tidak cocok untuk pengiriman langsung ke Mac App Store; tanpa metadata tampilkan aplikasi audio aktif.
 - **Jaringan:** Prakiraan memakai China Weather, Open-Meteo, dan MET Norway sesuai wilayah, dengan sumber tambahan jika data belum lengkap. Peringatan resmi diambil secara terpisah dari China Weather atau WeatherKit. Kanal memperiksa negara melalui `ipinfo.io/country` sekali: `CN` Gitee lalu GitHub, negara lain sebaliknya, gagal tetap Gitee. Alternatif Bilibili memakai informasi video, URL, CDN hanya-baca; pengenalan tautan tidak menghubungi jaringan. Kuota aktif menghubungi penyedia; terjemahan, edit rekaman AI, dan pembersihan transkrip memakai model/CLI pilihan. Speech dapat memakai Apple sesuai sistem/bahasa. Pemasangan/pembaruan komponen dan CLI, IP publik, dan tindakan jaringan pilihan pengguna juga membuat permintaan.
 - **Otomasi:** AppleScript/JXA membaca daftar, melihat, menyunting, membuat, menghapus Apple Notes. Memerlukan izin, tanpa jaringan, data di Apple Notes.

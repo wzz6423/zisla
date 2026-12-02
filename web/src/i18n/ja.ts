@@ -229,7 +229,7 @@ export const ja: SiteContent = {
       browserDownloads: {
         title: 'ブラウザのダウンロード進捗',
         description:
-          'Safari、Chrome、Edge、Firefox、Brave、Vivaldi、Opera、Arc のダウンロードを検出し、提供元とリアルタイムの進捗を画面上部に表示します。ブラウザから取得できる場合、進捗には保存先の実際のファイル名を表示します。システムの一時フォルダに .crdownload ファイルがあるだけでは、ダウンロードカードは表示されません。',
+          'Safari、Chrome、Edge、Firefox、Brave、Vivaldi、Opera、Arc のダウンロードを検出し、提供元とリアルタイムの進捗を画面上部に表示します。ブラウザから取得できる場合、進捗には保存先の実際のファイル名を表示します。システムの一時フォルダに .crdownload ファイルがあるだけでは、ダウンロードカードは表示されません。コマンドラインツールの .part ファイルはブラウザーのダウンロードカードを表示しません。一時ファイルが消えると約 0.5 秒後にカードを隠し、後から転送の成功が確認されると「フォルダーを開く」を表示します。',
         detail: '8 ブラウザ · 提供元を判別 · 完了を通知',
       },
       copyAssistant: {

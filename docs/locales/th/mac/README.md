@@ -198,6 +198,8 @@ provider `claude` `codex` `gemini` `grok` `gpt` `copilot` `kimi` `qwen` `coder` 
 
 ฟัง progress macOS ใน Downloads รวม temporary extensions, source attributes และเบราว์เซอร์รัน ไม่อ่าน history/ขอเครือข่ายเพื่อ progress จบแสดงประมาณสามวินาที งานด่วนใช้ event เดียว เปิดโฟลเดอร์เมื่อสำเร็จถึงที่ท้าย ระยะตามตั้งค่า prompt ล่าสุดแทนก่อน
 
+นามสกุล .part ที่ใช้ร่วมกันจะระบุเป็น Firefox หลังจากตรวจสอบแฮนเดิลไฟล์ที่เปิดเพื่อเขียนในเบื้องหลัง หากตรวจสอบกระบวนการไม่ได้ Firefox ต้องกำลังทำงาน เมื่อไฟล์ชั่วคราวหายไป การ์ดจะซ่อนหลังประมาณ 0.5 วินาที และเก็บข้อมูลไว้สำหรับยืนยันการดาวน์โหลดสำเร็จในภายหลัง
+
 ## ตัวดาวน์โหลด
 
 ลำดับ executable:
@@ -239,7 +241,7 @@ Apple Notes แหล่ง Markdown เดียว สร้าง ดู แ�
 - **Bluetooth/อุปกรณ์:** ดูแบตฯอุปกรณ์และ Apple trusted เมื่อมุมมองแบตในระบบเปิดเท่านั้น
 - **กล้อง/อินพุต:** กระจก/สตูดิโอขอกล้อง เสียง/สถิติ/ล้าง/modifier-side ใช้ Input Monitoring สถิติ local สวิตช์แยก
 - **จอ/เสียง:** ภาพ/บันทึก/preview ขอ Screen Recording เก็บ source เลือก ไมค์กล้องเฉพาะเปิด มิกซ์ macOS 14.4+ System Audio Recording Core Audio taps local
-- **เบราว์เซอร์:** progress สาธารณะ/ไฟล์ชั่วคราว ไม่ history/เนื้อหา
+- **เบราว์เซอร์:** ตรวจสอบความคืบหน้าไฟล์สาธารณะ ไฟล์ดาวน์โหลดชั่วคราว และข้อมูลกระบวนการในเครื่องที่มีแฮนเดิลไฟล์เปิดเพื่อเขียน การตรวจสอบทำงานเบื้องหลังผ่าน API libproc ของ macOS ไม่อ่านประวัติเบราว์เซอร์หรือเนื้อหาหน้าเว็บ
 - **สื่อ:** MediaRemote metadata Core Audio process confirm private framework ไม่ส่ง Mac App Store ตรง ไม่มี metadata ใช้แอปเสียง
 - **เครือข่าย:** การพยากรณ์ใช้ China Weather, Open-Meteo และ MET Norway ตามภูมิภาค และสอบถามแหล่งอื่นเมื่อข้อมูลไม่ครบ คำเตือนอย่างเป็นทางการดึงแยกจาก China Weather หรือ WeatherKit อัปเดต `ipinfo.io/country` ครั้งเดียว `CN` Gitee→GitHub อื่นกลับ ไม่มีเริ่ม Gitee Bilibili readonly info/play/CDN ลิงก์ไม่ network โควตาติดต่อ provider แปล/AI edits/transcript โมเดล/CLI speech Apple ตามภาษา ติดตั้ง/อัปเดต dependencies CLI IP และ network ผู้ใช้เลือกมี request
 - **Automation:** AppleScript/JXA list/view/edit/create/delete Notes ต้องสิทธิ์ ไม่ network เก็บ Notes

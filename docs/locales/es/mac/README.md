@@ -198,6 +198,8 @@ Consulta la [referencia de integración CLI](Docs/cli-reference.md) para el prot
 
 zisla escucha progreso público de archivos macOS en Descargas y combina extensiones temporales, atributos extendidos de origen y navegadores activos para identificar la fuente. No lee historial ni solicita red para conocer progreso; el indicador final permanece unos tres segundos. Acciones rápidas usa el mismo origen y ofrece Abrir carpeta cuando una transferencia correcta llega al destino final. La duración sigue sus ajustes y el aviso de copia o transferencia más reciente sustituye al anterior.
 
+La extensión compartida .part se atribuye a Firefox tras comprobar en segundo plano los identificadores de archivo abiertos para escritura. Si no se pueden inspeccionar los procesos, Firefox debe estar abierto. Cuando desaparece el archivo temporal, la tarjeta se oculta tras unos 0,5 segundos y conserva los datos para una confirmación de éxito posterior.
+
 ## Descargador
 
 Los ejecutables se resuelven en este orden:
@@ -239,7 +241,7 @@ Notas no conserva segunda copia local; Notas de Apple es el almacenamiento.
 - **Bluetooth y dispositivos:** La batería de accesorios y dispositivos móviles Apple confiables se lee solo al abrir Batería bajo Sistema.
 - **Cámara y monitorización:** Espejo y vista previa/grabación solicitan cámara. Sonidos, estadísticas, limpieza y activadores modificadores/laterales usan monitorización; estadísticas locales e interruptores independientes.
 - **Pantalla y audio del sistema:** Capturas, grabaciones y vistas previas leen pantalla con permiso de grabación. Graba fuentes seleccionadas localmente; micrófono/cámara se solicita solo si se habilitan. El mezclador necesita macOS 14.4+ y grabación del sistema, con taps Core Audio locales.
-- **Descargas del navegador:** Solo se inspecciona progreso público y temporales; no historial ni contenido de páginas.
+- **Descargas del navegador:** Se consultan el progreso público de archivos, los archivos temporales de descarga y la información de procesos locales con identificadores de archivo abiertos para escritura. Las consultas usan las API libproc de macOS en segundo plano. No se leen el historial del navegador ni el contenido de las páginas.
 - **Multimedia:** MediaRemote da metadatos y salida Core Audio confirma reproducción. Es un framework privado, así que esta compilación no sirve para envío directo al Mac App Store; sin metadatos se usa la aplicación de audio activa.
 - **Red:** Las previsiones consultan China Weather, Open-Meteo y MET Norway según la región, con fuentes adicionales cuando faltan datos. Las alertas oficiales se obtienen por separado de China Weather o WeatherKit. El canal resuelve una vez por ejecución el país vía `ipinfo.io/country`: `CN` Gitee→GitHub, otros GitHub→Gitee y fallo Gitee primero. Bilibili usa información de vídeo de lectura, URL y CDN; reconocer enlaces no conecta. Cuotas contactan proveedores; traducción, edición IA y limpieza opcionales contactan modelo o CLI elegido. Voz puede usar Apple según sistema/idioma. Instalar/actualizar dependencias y CLI, consultar IP y acciones de red explícitas también hacen peticiones.
 - **Automatización:** Notas usa AppleScript/JXA para listar, ver, editar, crear y eliminar. Necesita autorización, no red y guarda en Notas de Apple.
