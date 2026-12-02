@@ -345,6 +345,18 @@ export const fr: SiteContent = {
       "output": "Résultat et stockage"
     },
     "guides": {
+      "text-snippets": {
+        "title": "Extraits de texte",
+        "summary": "Enregistrez et insérez localement les textes que vous utilisez souvent. Les deux options sont désactivées par défaut.",
+        "entry": "Réglages → Fonctions → Extraits de texte",
+        "steps": [
+          "Ajoutez un nom, un code court unique et du texte brut. Vous pouvez enregistrer une adresse e-mail, un message réutilisable ou une consigne d’IA sur plusieurs lignes.",
+          "Placez le curseur dans un champ de texte compatible. Ouvrez la recherche depuis le menu de zisla ou avec le raccourci clavier. Sélectionnez un extrait et choisissez Insérer."
+        ],
+        "shortcuts": "⌃⇧⌘V · Activez Développer automatiquement les codes courts. Tapez ;sig au début d’un champ ou après un caractère d’espacement, puis appuyez sur Espace. L’espace est conservé.",
+        "permissions": "L’insertion requiert l’accès à l’accessibilité. Le développement automatique requiert aussi la surveillance de l’entrée. Les champs de mot de passe et les apps exclues sont ignorés.",
+        "output": "Vos extraits restent sur ce Mac. L’insertion laisse le presse-papiers intact."
+      },
       "clipboard": {
         "title": "Réutiliser un contenu copié",
         "summary": "Retrouvez un élément ou choisissez une action après la copie.",

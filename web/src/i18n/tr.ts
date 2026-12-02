@@ -213,6 +213,18 @@ export const tr = createCatalog({
       "output": "Sonuç ve depolama"
     },
     "guides": {
+      "text-snippets": {
+        "title": "Metin Parçaları",
+        "summary": "Sık kullandığınız metinleri yerel olarak kaydedip ekleyin. İki anahtar da varsayılan olarak kapalıdır.",
+        "entry": "Ayarlar → Özellikler → Metin Parçaları",
+        "steps": [
+          "Bir ad, benzersiz bir kısa kod ve düz metin ekleyin. E-posta adresi, sık kullanılan bir mesaj veya çok satırlı bir yapay zekâ istemi kaydedebilirsiniz.",
+          "İmleci desteklenen bir metin alanına yerleştirin. Aramayı zisla menüsünden veya klavye kestirmesiyle açın. Bir metin parçası seçin ve Ekle’ye tıklayın."
+        ],
+        "shortcuts": "⌃⇧⌘V · Kısa Kodları Otomatik Genişlet’i açın. Alanın başında veya bir boşluk karakterinden sonra ;sig yazın ve Boşluk tuşuna basın. Boşluk korunur.",
+        "permissions": "Ekleme için Erişilebilirlik izni gerekir. Otomatik genişletme için ayrıca Giriş İzleme izni gerekir. Parola alanları ve hariç tutulan uygulamalar atlanır.",
+        "output": "Metin parçaları bu Mac’te kalır. Ekleme panonun içeriğini değiştirmez."
+      },
       "clipboard": {
         "title": "Kopyaladığınızı yeniden kullanın",
         "summary": "Geçmişten bulun veya kopyalama sonrası bir işlem seçin.",

@@ -54,6 +54,14 @@ Se admite macOS 14 y posteriores. macOS 26 usa Liquid Glass; macOS 14/15 recurre
 - **Salida de audio y preferencias:** Elige dispositivo en el área multimedia. Ajustes selecciona fuente automática o reproductor preferido, diseño compacto y condiciones de parada del sonido ambiental.
 - **Cuotas y reinicios de IA:** Supervisión y Ajustes muestran cuotas, horas de muestreo y reinicio y avisos de cuota baja, incluidas ventanas 5h/7d y presupuestos Cursor USD disponibles. Son distintos del historial local de tokens. Las cuotas Gemini y Claude/GPT de Antigravity tienen supervisión, visualización y avisos independientes. Las cuotas de conversación de Gemini App usan un Cookie web de la misma cuenta de Google; Gemini CLI se supervisa por separado. El historial de tokens incluye el uso guardado en las bases de datos locales de conversaciones de Antigravity. La supervisión de IA muestra los bots de Rakazo Desktop en ejecución. Zisla importa el historial de tokens de la instalación nativa en Pi incluso con la aplicación de escritorio cerrada. Grok Build importa turnos completados desde ~/.grok/sessions. Se conservan las fechas y los modelos originales sin duplicar el uso al volver a analizarlo.
 
+### Fragmentos de texto
+
+Ajustes → Funciones → Fragmentos de texto. Los dos interruptores están desactivados por defecto. Añade un nombre, un código corto único y texto sin formato. Puedes guardar una dirección de correo, un mensaje habitual o una instrucción de IA de varias líneas.
+
+Coloca el cursor en un campo compatible. Abre la búsqueda en el menú de zisla o con el atajo de teclado. Selecciona un fragmento y elige Insertar. `⌃⇧⌘V`. Activa Expandir códigos cortos automáticamente. Escribe `;sig` al inicio del campo o después de un carácter de espacio en blanco y pulsa Espacio. El espacio se conserva.
+
+Para insertar se necesita Accesibilidad. Para la expansión automática también se necesita Monitoreo de Entrada. Se omiten los campos de contraseña y las apps excluidas. Los fragmentos se guardan en este Mac. El portapapeles queda intacto al insertar.
+
 ### Orden de teclado de acciones rápidas
 
 El aviso asigna `Command+1` a `Command+9` y después `Command+0` según el orden de las acciones. El activador adicional predeterminado de configuraciones nuevas es `Command+N`, que ejecuta la primera acción; `Command+Delete` cierra el aviso. Configura activador, botón lateral y orden en Ajustes. Las actualizaciones conservan cada combinación guardada explícitamente, incluido el antiguo `Command+1`, atajos propios y activadores borrados; solo configuraciones nuevas o sin campo de activador adoptan `Command+N`.

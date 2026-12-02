@@ -836,6 +836,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var networkProxyEnabled: Bool
     /// Whether to save clipboard text and images locally; users can disable it in Settings if concerned about sensitive content.
     public var clipboardHistoryEnabled: Bool
+    public var textSnippets: TextSnippetSettings
     public var clipboardHistoryCleanupPolicy: VoiceRecordingCleanupPolicy
     /// Whether to detect downloadable links in clipboard; users can disable it in Settings.
     public var clipboardDetectionEnabled: Bool
@@ -1078,6 +1079,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         networkProxyURL: String = "",
         networkProxyEnabled: Bool = false,
         clipboardHistoryEnabled: Bool = true,
+        textSnippets: TextSnippetSettings = .init(),
         clipboardHistoryCleanupPolicy: VoiceRecordingCleanupPolicy = .never,
         clipboardDetectionEnabled: Bool = true,
         clipboardAssistantEnabled: Bool = true,
@@ -1228,6 +1230,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.networkProxyURL = networkProxyURL
         self.networkProxyEnabled = networkProxyEnabled
         self.clipboardHistoryEnabled = clipboardHistoryEnabled
+        self.textSnippets = textSnippets
         self.clipboardHistoryCleanupPolicy = clipboardHistoryCleanupPolicy
         self.clipboardDetectionEnabled = clipboardDetectionEnabled
         self.clipboardAssistantEnabled = clipboardAssistantEnabled
@@ -1428,6 +1431,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case networkProxyURL
         case networkProxyEnabled
         case clipboardHistoryEnabled
+        case textSnippets
         case clipboardHistoryCleanupPolicy
         case clipboardDetectionEnabled
         case clipboardAssistantEnabled
@@ -1664,6 +1668,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         networkProxyEnabled = try container.decodeIfPresent(Bool.self, forKey: .networkProxyEnabled)
             ?? (!networkProxyURL.isEmpty)
         clipboardHistoryEnabled = try container.decodeIfPresent(Bool.self, forKey: .clipboardHistoryEnabled) ?? defaults.clipboardHistoryEnabled
+        textSnippets = (try? container.decode(TextSnippetSettings.self, forKey: .textSnippets)) ?? defaults.textSnippets
         clipboardHistoryCleanupPolicy = try container.decodeIfPresent(
             VoiceRecordingCleanupPolicy.self,
             forKey: .clipboardHistoryCleanupPolicy

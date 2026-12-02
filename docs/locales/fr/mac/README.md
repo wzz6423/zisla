@@ -54,6 +54,14 @@ macOS 14 et versions ultérieures sont pris en charge. macOS 26 utilise Liquid G
 - **Sortie audio et préférences du lecteur :** Choisissez un périphérique de sortie dans la zone multimédia. Les réglages sélectionnent une source automatique ou un lecteur préféré, la disposition multimédia compacte et les conditions d'arrêt des sons d'ambiance.
 - **Quotas d'IA et réinitialisations :** La surveillance et les réglages affichent les quotas des comptes pris en charge, les heures d'échantillonnage et de réinitialisation et les alertes de quota faible, y compris les fenêtres 5h/7d disponibles et les budgets Cursor en USD. Ces données sont distinctes de l'historique local des tokens. Les quotas Gemini et Claude/GPT d’Antigravity ont un suivi, un affichage et des alertes indépendants. Les quotas de conversation de Gemini App utilisent un Cookie web du même compte Google ; Gemini CLI reste distinct. L’historique des jetons inclut l’utilisation enregistrée dans les bases de données locales des conversations d’Antigravity. La surveillance IA affiche les bots de Rakazo Desktop en cours d’exécution. Zisla importe sous Pi l’historique des tokens de l’installation native même si l’application de bureau est fermée. Grok Build importe les tours terminés depuis ~/.grok/sessions. Les dates et modèles d’origine sont conservés, sans doublons lors des analyses suivantes.
 
+### Extraits de texte
+
+Réglages → Fonctions → Extraits de texte. Les deux options sont désactivées par défaut. Ajoutez un nom, un code court unique et du texte brut. Vous pouvez enregistrer une adresse e-mail, un message réutilisable ou une consigne d’IA sur plusieurs lignes.
+
+Placez le curseur dans un champ de texte compatible. Ouvrez la recherche depuis le menu de zisla ou avec le raccourci clavier. Sélectionnez un extrait et choisissez Insérer. `⌃⇧⌘V`. Activez Développer automatiquement les codes courts. Tapez `;sig` au début d’un champ ou après un caractère d’espacement, puis appuyez sur Espace. L’espace est conservé.
+
+L’insertion requiert l’accès à l’accessibilité. Le développement automatique requiert aussi la surveillance de l’entrée. Les champs de mot de passe et les apps exclues sont ignorés. Vos extraits restent sur ce Mac. L’insertion laisse le presse-papiers intact.
+
 ### Ordre des raccourcis des actions rapides
 
 La fenêtre des actions rapides attribue `Command+1` à `Command+9`, puis `Command+0`, selon l'ordre actuel des actions. Le déclencheur supplémentaire par défaut des nouvelles configurations est `Command+N`, qui exécute la première action ; `Command+Delete` ferme la fenêtre. Configurez le déclencheur, le bouton latéral et l'ordre des actions dans les réglages. Les mises à niveau conservent chaque combinaison explicitement enregistrée, y compris l'ancien `Command+1`, les raccourcis personnalisés et les déclencheurs effacés ; seules les nouvelles configurations ou un champ de déclencheur absent adoptent `Command+N`.

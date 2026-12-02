@@ -35,6 +35,8 @@ Desktop-Karten verwenden nicht aktivierende Panels. Standardmäßig liegen sie �
 - Einklappverzögerungen nutzen abbrechbare `Task`s und einen Generations-Token, damit eine alte Aufgabe keine bereits wieder geöffnete Insel verbergen kann.
 - Im verborgenen Zustand gibt es weder `TimelineView` noch 60-Hz-Timer oder dauerhaft eingereichte Animationen.
 
+**Textbausteine** · Zum Einfügen sind die Bedienungshilfen erforderlich. Automatisches Erweitern braucht zusätzlich die Eingabeüberwachung. Passwortfelder und ausgeschlossene Apps bleiben außen vor. Die Textbausteine bleiben auf diesem Mac. Beim Einfügen bleibt die Zwischenablage unverändert.
+
 ## Medienerkennung
 
 MediaRemote liefert Titel, Cover, Fortschritt und Steuerung. Prozessobjekteigenschaften von Core Audio 14.4+ bestätigen aktive Ausgabestreams und liefern bei fehlenden Metadaten eine Ersatzquell-App. Prozesslisten und Ausgabestatus verwenden Eigenschaftsbeobachter und begrenzte regelmäßige Überprüfung; Audioinhalte werden niemals aufgenommen, und Bildschirmaufnahme- oder Bedienungshilfenberechtigung wird nicht angefordert. Pausierte, gestoppte und stumme Quellen bleiben nicht im Medienbereich.

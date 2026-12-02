@@ -54,6 +54,14 @@ Sono supportati macOS 14 e successivi. macOS 26 usa Liquid Glass; macOS 14/15 us
 - **Uscita e lettore:** scegli dispositivo nell'area media. Impostazioni: sorgente automatica o lettore preferito, layout compatto e condizioni di arresto dei suoni ambientali.
 - **Quote AI e ripristini:** mostra quote supportate, tempi di campionamento e ripristino e avvisi bassi, con finestre 5h/7d e budget Cursor USD disponibili. Sono separati dalla cronologia locale dei token. Le quote Gemini e Claude/GPT di Antigravity hanno monitoraggio, visualizzazione e avvisi indipendenti. Le quote di chat di Gemini App usano un Cookie web dello stesso account Google; Gemini CLI resta separato. La cronologia dei token include l’utilizzo registrato nei database locali delle conversazioni di Antigravity. Il monitoraggio dell’IA mostra i bot di Rakazo Desktop in esecuzione. Zisla importa in Pi la cronologia dei token dell’installazione nativa anche quando l’app desktop è chiusa. Grok Build importa i turni completati da ~/.grok/sessions. Date e modelli originali vengono conservati, senza duplicare l’uso nelle scansioni successive.
 
+### Frammenti di testo
+
+Impostazioni → Funzioni → Frammenti di testo. Entrambe le opzioni sono disattivate di default. Aggiungi un nome, un codice breve univoco e testo semplice. Puoi salvare un indirizzo email, un messaggio ricorrente o un prompt per l’IA di più righe.
+
+Posiziona il cursore in un campo di testo compatibile. Apri la ricerca dal menu di zisla o con l’abbreviazione da tastiera. Seleziona un frammento e scegli Inserisci. `⌃⇧⌘V`. Attiva Espandi automaticamente i codici brevi. Digita `;sig` all’inizio del campo o dopo un carattere di spaziatura, quindi premi Spazio. Lo spazio viene mantenuto.
+
+L’inserimento richiede Accessibilità. L’espansione automatica richiede anche Monitoraggio Input. I campi password e le app escluse vengono ignorati. I frammenti rimangono su questo Mac. L’inserimento lascia invariati gli appunti.
+
 ### Ordine dei tasti delle azioni rapide
 
 Il popup assegna `Command+1`…`Command+9`, poi `Command+0`, nell'ordine delle azioni. La scorciatoia aggiuntiva per nuove configurazioni è `Command+N` per la prima azione; `Command+Delete` chiude. Configura tasto, pulsante laterale e ordine nelle impostazioni. L'aggiornamento conserva ogni combinazione esplicitamente salvata, compresi vecchio `Command+1`, personalizzazioni e comandi rimossi; soltanto nuove configurazioni o campo assente adottano `Command+N`.

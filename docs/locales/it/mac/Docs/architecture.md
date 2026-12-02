@@ -35,6 +35,8 @@ Le schede usano pannelli senza attivazione. Per impostazione predefinita, si tro
 - Il ritardo di chiusura usa `Task` annullabili e un token di generazione, così una vecchia operazione non può nascondere un'isola già riaperta.
 - Lo stato nascosto non usa `TimelineView`, timer a 60 Hz o invii continui di animazioni.
 
+**Frammenti di testo** · L’inserimento richiede Accessibilità. L’espansione automatica richiede anche Monitoraggio Input. I campi password e le app escluse vengono ignorati. I frammenti rimangono su questo Mac. L’inserimento lascia invariati gli appunti.
+
 ## Rilevamento dei media
 
 MediaRemote fornisce titolo, copertina, avanzamento e controlli. Le proprietà degli oggetti processo di Core Audio 14.4+ confermano un flusso di uscita attivo e identificano l'app sorgente quando mancano i metadati. Elenco dei processi e stato di uscita usano listener delle proprietà con verifiche periodiche limitate; non acquisiscono contenuti audio e non richiedono Registrazione schermo o Accessibilità. Sorgenti in pausa, ferme o silenziate non restano nell'area media.

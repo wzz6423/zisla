@@ -323,6 +323,18 @@ export const en: SiteContent = {
       "output": "Result and storage"
     },
     "guides": {
+      "text-snippets": {
+        "title": "Text Snippets",
+        "summary": "Save and insert frequently used text locally. Both switches are off by default.",
+        "entry": "Settings → Features → Text Snippets",
+        "steps": [
+          "Add a name, a unique short code, and plain text. Use an email address, a reusable message, or a multi-line AI prompt.",
+          "Place the cursor in a supported text field. Search from the zisla menu or the keyboard shortcut. Select a snippet and choose Insert."
+        ],
+        "shortcuts": "⌃⇧⌘V · For automatic expansion, turn on Expand Short Codes Automatically. At the start of a field or after whitespace, type ;sig and press Space. The space is kept.",
+        "permissions": "Insertion requires Accessibility. Automatic expansion also requires Input Monitoring. Password fields and excluded apps are skipped.",
+        "output": "Your snippets stay on this Mac and insertion leaves the clipboard untouched."
+      },
       "clipboard": {
         "title": "Reuse something you copied",
         "summary": "Find a saved item or choose the next action after copying.",

@@ -35,6 +35,8 @@ Las tarjetas usan paneles que no activan la app. De forma predeterminada, aparec
 - Los retardos de contracción usan `Task` cancelables y un token de generación para que una tarea antigua no oculte una isla ya reabierta.
 - El estado oculto no tiene `TimelineView`, temporizador de 60 Hz ni envío continuo de animación.
 
+**Fragmentos de texto** · Para insertar se necesita Accesibilidad. Para la expansión automática también se necesita Monitoreo de Entrada. Se omiten los campos de contraseña y las apps excluidas. Los fragmentos se guardan en este Mac. El portapapeles queda intacto al insertar.
+
 ## Detección multimedia
 
 MediaRemote aporta título, carátula, progreso y controles. Las propiedades de objetos de proceso de Core Audio 14.4+ confirman flujo activo y dan una aplicación alternativa si faltan metadatos. Las listas de procesos y el estado de salida usan observadores de propiedades más verificación periódica acotada; nunca se captura audio ni se solicita grabación de pantalla o Accesibilidad. Fuentes pausadas, detenidas o silenciadas no permanecen en el área multimedia.

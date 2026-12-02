@@ -54,6 +54,14 @@ macOS 14 en later zijn ondersteund. macOS 26 gebruikt Liquid Glass; macOS 14/15 
 - **Uitvoer en speler:** kies apparaat in het mediagebied, automatische bron/voorkeurspeler, compacte weergave en stopvoorwaarden voor omgevingsgeluiden in Instellingen.
 - **AI-tegoeden en resets:** accounttegoeden, meet- en resetmomenten en waarschuwingen, inclusief beschikbare 5h/7d-vensters en Cursor USD-budgetten. Los van lokale tokengeschiedenis. De Gemini- en Claude/GPT-tegoeden van Antigravity hebben afzonderlijke bewaking, weergave en meldingen. Gemini App gebruikt voor chattegoeden een web-Cookie van hetzelfde Google-account; Gemini CLI blijft apart. De tokengeschiedenis bevat het gebruik dat in de lokale gespreksdatabases van Antigravity is opgeslagen. AI-bewaking toont bots van Rakazo Desktop die actief zijn. Zisla importeert het opgeslagen tokenverbruik van de native installatie onder Pi, ook als de desktopapp is gesloten. Grok Build importeert voltooide beurten uit ~/.grok/sessions. De oorspronkelijke datums en modellen blijven behouden; nieuwe scans tellen het gebruik niet dubbel.
 
+### Tekstfragmenten
+
+Instellingen → Functies → Tekstfragmenten. Beide schakelaars staan standaard uit. Voeg een naam, een unieke korte code en platte tekst toe. Je kunt een e-mailadres, een veelgebruikt bericht of een AI-prompt van meerdere regels bewaren.
+
+Plaats de cursor in een ondersteund tekstveld. Open de zoekfunctie via het zisla-menu of de sneltoets. Selecteer een fragment en kies ‘Voeg in’. `⌃⇧⌘V`. Schakel ‘Vouw korte codes automatisch uit’ in. Typ `;sig` aan het begin van een veld of na een witruimteteken en druk op de spatiebalk. De spatie blijft staan.
+
+Voor invoegen is Toegankelijkheid vereist. Voor automatisch uitvouwen is ook Invoermonitoring vereist. Wachtwoordvelden en uitgesloten apps worden overgeslagen. De fragmenten blijven op deze Mac. Het klembord verandert niet bij invoegen.
+
 ### Toetsvolgorde van Snelle acties
 
 De popup gebruikt `Command+1`…`Command+9` en `Command+0` in actievolgorde. Nieuwe configuraties krijgen aanvullend `Command+N` voor de eerste actie; `Command+Delete` sluit. Stel toets, muiszijtoets en volgorde in. Elke expliciet opgeslagen combinatie blijft bij updates behouden, ook oude `Command+1`, eigen toetsen en gewiste triggers. Alleen nieuw of ontbrekend triggerveld neemt N over.

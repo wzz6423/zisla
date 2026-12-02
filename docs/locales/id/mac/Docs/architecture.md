@@ -35,6 +35,8 @@ Kartu memakai panel yang tidak mengaktifkan app. Secara bawaan, kartu berada di 
 - Penundaan lipat memakai `Task` yang dapat dibatalkan dan token generasi sehingga tugas lama tidak menyembunyikan pulau yang dibuka kembali.
 - Keadaan tersembunyi tidak memiliki `TimelineView`, timer 60 Hz, atau pengiriman animasi terus-menerus.
 
+**Cuplikan Teks** · Penyisipan memerlukan Aksesibilitas. Perluasan otomatis juga memerlukan Monitor Input. Kolom kata sandi dan app yang dikecualikan dilewati. Cuplikan tersimpan di Mac ini. Papan klip tetap utuh saat cuplikan disisipkan.
+
 ## Deteksi media
 
 MediaRemote memberi judul, sampul, progres, dan kontrol. Properti objek proses Core Audio 14.4+ memastikan aliran output aktif dan menyediakan aplikasi sumber alternatif ketika metadata hilang. Daftar proses dan status output memakai listener properti serta verifikasi periodik terbatas. Konten audio tidak pernah ditangkap; izin Screen Recording maupun Accessibility tidak diminta. Sumber dijeda, berhenti, atau bisu tidak dipertahankan di area media.

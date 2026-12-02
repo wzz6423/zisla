@@ -310,6 +310,18 @@ export const nl = createCatalog({
       "output": "Resultaat en opslag"
     },
     "guides": {
+      "text-snippets": {
+        "title": "Tekstfragmenten",
+        "summary": "Bewaar en voeg veelgebruikte tekst lokaal in. Beide schakelaars staan standaard uit.",
+        "entry": "Instellingen → Functies → Tekstfragmenten",
+        "steps": [
+          "Voeg een naam, een unieke korte code en platte tekst toe. Je kunt een e-mailadres, een veelgebruikt bericht of een AI-prompt van meerdere regels bewaren.",
+          "Plaats de cursor in een ondersteund tekstveld. Open de zoekfunctie via het zisla-menu of de sneltoets. Selecteer een fragment en kies ‘Voeg in’."
+        ],
+        "shortcuts": "⌃⇧⌘V · Schakel ‘Vouw korte codes automatisch uit’ in. Typ ;sig aan het begin van een veld of na een witruimteteken en druk op de spatiebalk. De spatie blijft staan.",
+        "permissions": "Voor invoegen is Toegankelijkheid vereist. Voor automatisch uitvouwen is ook Invoermonitoring vereist. Wachtwoordvelden en uitgesloten apps worden overgeslagen.",
+        "output": "De fragmenten blijven op deze Mac. Het klembord verandert niet bij invoegen."
+      },
       "clipboard": {
         "title": "Gebruik gekopieerde inhoud opnieuw",
         "summary": "Zoek een item of kies een actie na het kopiëren.",

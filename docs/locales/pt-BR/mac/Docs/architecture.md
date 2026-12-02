@@ -35,6 +35,8 @@ Os cartões usam painéis sem ativação. Por padrão, ficam acima dos ícones d
 - Os atrasos de recolhimento usam `Task`s canceláveis e um token de geração para que uma tarefa antiga não oculte uma ilha que já foi reaberta.
 - O estado oculto não tem `TimelineView`, temporizador de 60 Hz nem envio contínuo de animações.
 
+**Trechos de texto** · A inserção requer Acessibilidade. A expansão automática também requer Monitoramento de Entrada. Campos de senha e apps excluídos são ignorados. Os trechos ficam neste Mac. Inserir um trecho mantém a área de transferência intacta.
+
 ## Detecção de mídia
 
 MediaRemote fornece título, capa, progresso e controles. As propriedades de objetos de processo do Core Audio 14.4+ confirmam se uma aplicação tem um fluxo de saída ativo e fornecem uma aplicação alternativa quando os metadados estão ausentes. As listas de processos e o estado de saída usam observadores de propriedades junto com verificação periódica limitada; o conteúdo de áudio nunca é capturado, e nenhuma permissão de Gravação de Tela ou Acessibilidade é solicitada. Fontes pausadas, paradas ou silenciadas não permanecem na área de mídia.

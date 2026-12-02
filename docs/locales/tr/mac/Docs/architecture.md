@@ -35,6 +35,8 @@ Kartlar, uygulamayı etkinleştirmeyen paneller kullanır. Varsayılan olarak ma
 - Daraltma gecikmeleri iptal edilebilir `Task` nesneleri ve nesil belirteci kullanır; eski bir görev yeniden açılmış adayı gizleyemez.
 - Gizli durumda `TimelineView`, 60 Hz sayaç veya sürekli animasyon gönderimi bulunmaz.
 
+**Metin Parçaları** · Ekleme için Erişilebilirlik izni gerekir. Otomatik genişletme için ayrıca Giriş İzleme izni gerekir. Parola alanları ve hariç tutulan uygulamalar atlanır. Metin parçaları bu Mac’te kalır. Ekleme panonun içeriğini değiştirmez.
+
 ## Medya algılama
 
 MediaRemote başlık, kapak, ilerleme ve oynatma denetimlerini sağlar. Core Audio 14.4+ süreç nesnesi özellikleri, uygulamanın etkin bir çıkış akışı olduğunu doğrular ve meta veri yoksa alternatif kaynak uygulamayı belirler. Süreç listeleri ve çıkış durumu, özellik dinleyicileri ile sınırlandırılmış periyodik doğrulamayı birlikte kullanır. Ses içeriği hiçbir zaman yakalanmaz; Ekran Kaydı veya Erişilebilirlik izni istenmez. Duraklatılmış, durdurulmuş ve sessize alınmış kaynaklar medya alanında tutulmaz.

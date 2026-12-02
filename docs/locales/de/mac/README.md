@@ -54,6 +54,14 @@ macOS 14 und neuer werden unterstützt. macOS 26 nutzt Liquid Glass; macOS 14/15
 - **Audioausgabe und Player-Präferenzen:** Wählen Sie ein Ausgabegerät im Medienbereich. Die Einstellungen wählen automatische Quelle oder bevorzugten Player, kompakte Medienansicht und Stoppbedingungen für Umgebungsgeräusche.
 - **KI-Kontingente und Rücksetzungen:** KI-Überwachung und Einstellungen zeigen unterstützte Kontingente, Stichproben- und Rücksetzungszeiten sowie Niedrigkontingenthinweise, einschließlich verfügbarer 5h/7d-Fenster und Cursor-USD-Budgets. Diese Daten sind vom lokalen Token-Verlauf getrennt. Die Gemini- und Claude/GPT-Kontingente von Antigravity werden unabhängig überwacht, angezeigt und gemeldet. Gemini App nutzt für Chat-Kontingente ein Web-Cookie desselben Google-Kontos; Gemini CLI bleibt getrennt. Der Token-Verlauf enthält die in den lokalen Antigravity-Unterhaltungsdatenbanken gespeicherte Nutzung. Die KI-Überwachung zeigt laufende Bots von Rakazo Desktop. Zisla importiert den gespeicherten Token-Verlauf der nativen Installation unter Pi, auch wenn die Desktop-App geschlossen ist. Grok Build importiert abgeschlossene Runden aus ~/.grok/sessions. Datum und Modell bleiben erhalten; erneute Scans zählen die Nutzung nicht doppelt.
 
+### Textbausteine
+
+Einstellungen → Funktionen → Textbausteine. Beide Schalter sind standardmäßig aus. Füge einen Namen, einen eindeutigen Kurzcode und Klartext hinzu. Du kannst eine E-Mail-Adresse, eine häufig verwendete Nachricht oder einen mehrzeiligen KI-Prompt speichern.
+
+Setze den Cursor in ein unterstütztes Textfeld. Öffne die Suche über das zisla-Menü oder das Tastenkürzel. Wähle einen Textbaustein und klicke auf „Einfügen“. `⌃⇧⌘V`. Aktiviere „Kurzcodes automatisch erweitern“. Gib am Feldanfang oder nach einem Leerraumzeichen `;sig` ein und drücke die Leertaste. Das Leerzeichen bleibt erhalten.
+
+Zum Einfügen sind die Bedienungshilfen erforderlich. Automatisches Erweitern braucht zusätzlich die Eingabeüberwachung. Passwortfelder und ausgeschlossene Apps bleiben außen vor. Die Textbausteine bleiben auf diesem Mac. Beim Einfügen bleibt die Zwischenablage unverändert.
+
 ### Tastenreihenfolge der Schnellaktionen
 
 Das Schnellaktions-Popup vergibt `Command+1` bis `Command+9`, danach `Command+0`, in der aktuellen Aktionsreihenfolge. Der zusätzliche Standardauslöser für neue Konfigurationen ist `Command+N` für die erste Aktion; `Command+Delete` schließt das Popup. Stellen Sie Auslöser, Maus-Seitentaste und Reihenfolge in den Einstellungen ein. Aktualisierungen behalten jede ausdrücklich gespeicherte Kombination, darunter das alte `Command+1`, eigene Kurzbefehle und gelöschte Auslöser; nur neue Konfigurationen oder ein fehlendes Auslöserfeld übernehmen `Command+N`.

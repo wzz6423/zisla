@@ -3825,3 +3825,23 @@
 "编辑日程" = "Kalendereintrag bearbeiten";
 
 "按下 C 复制颜色" = "C drücken, um Farbe zu kopieren";
+
+"文本片段" = "Textbausteine";
+"搜索文本片段" = "Textbausteine suchen";
+"没有匹配的文本片段" = "Keine passenden Textbausteine";
+"搜索文本片段的快捷键不可用" = "Das Tastenkürzel für die Textbausteinsuche ist nicht verfügbar";
+"无法插入文本片段，请在支持的输入框中放置光标" = "Der Textbaustein konnte nicht eingefügt werden. Setze den Cursor in ein unterstütztes Textfeld.";
+"插入" = "Einfügen";
+"在本机保存和插入常用文本" = "Häufig verwendeten Text lokal speichern und einfügen";
+"搜索文本片段 · %@" = "Textbausteine suchen · %@";
+"授权辅助功能" = "Bedienungshilfen erlauben";
+"自动展开短码" = "Kurzcodes automatisch erweitern";
+"输入分号和短码，再按空格。系统会保留空格。" = "Gib ein Semikolon und einen Kurzcode ein. Drücke danach die Leertaste. Das Leerzeichen bleibt erhalten.";
+"授权输入监控" = "Eingabeüberwachung erlauben";
+"排除的应用" = "Ausgeschlossene Apps";
+"添加应用" = "App hinzufügen";
+"删除文本片段？" = "Textbaustein löschen?";
+"请填写名称和文本" = "Gib einen Namen und Text ein";
+"短码必须为 1 到 32 个英文字母、数字、连字符或下划线" = "Verwende 1 bis 32 Buchstaben A–Z, Ziffern, Bindestriche oder Unterstriche";
+"短码已存在" = "Dieser Kurzcode ist bereits vergeben";
+"短码" = "Kurzcode";

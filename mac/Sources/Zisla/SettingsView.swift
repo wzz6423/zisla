@@ -717,6 +717,24 @@ struct SettingsView: View {
             }
 
             if input.selection == .features {
+                settingsGroup("文本片段") {
+                    settingRow(symbol: "text.insert", title: "文本片段", detail: "在本机保存和插入常用文本") {
+                        Toggle("", isOn: $settingsStore.settings.textSnippets.isEnabled)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                    }
+                    if settingsStore.settings.textSnippets.isEnabled {
+                        rowDivider
+                        TextSnippetSettingsView(
+                            settings: $settingsStore.settings.textSnippets,
+                            hasAccessibility: model.assistantAccessibilityGranted,
+                            hasInputMonitoring: model.voiceInputInputMonitoringAccessGranted,
+                            requestAccessibility: model.openAssistantAccessibilitySettings,
+                            requestInputMonitoring: model.openVoiceInputInputMonitoringSettings
+                        )
+                    }
+                }
+
                 settingsGroup("快捷操作") {
                     featureToggle(
                         "快捷操作",

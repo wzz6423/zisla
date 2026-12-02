@@ -54,6 +54,14 @@ O macOS 14 e versões posteriores são compatíveis. O macOS 26 usa Liquid Glass
 - **Saída de áudio e preferências do player:** Escolha um dispositivo de saída na área de mídia. Ajustes permite selecionar uma fonte automática ou um player preferido, o layout compacto de mídia e as condições de parada dos sons ambientes.
 - **Cotas e redefinições de IA:** Monitoramento de IA e Ajustes mostram as cotas de contas compatíveis, os horários de amostragem e redefinição e os avisos de cota baixa, incluindo janelas 5h/7d disponíveis e orçamentos Cursor em USD. Essas informações são separadas do histórico de tokens registrado localmente. As cotas Gemini e Claude/GPT do Antigravity têm monitoramento, exibição e alertas independentes. As cotas de conversa do Gemini App usam um Cookie da web da mesma conta Google; o Gemini CLI continua separado. O histórico de tokens inclui o uso salvo nos bancos de dados locais de conversas do Antigravity. O monitoramento de IA mostra os bots do Rakazo Desktop em execução. O Zisla importa para Pi o histórico de tokens da instalação nativa mesmo com o aplicativo fechado. O Grok Build importa turnos concluídos de ~/.grok/sessions. As datas e os modelos originais são preservados, sem duplicar o uso em novas varreduras.
 
+### Trechos de texto
+
+Ajustes → Recursos → Trechos de texto. As duas opções ficam desativadas por padrão. Adicione um nome, um código curto exclusivo e texto simples. Você pode salvar um endereço de e-mail, uma mensagem frequente ou um prompt de IA com várias linhas.
+
+Posicione o cursor em um campo de texto compatível. Abra a busca pelo menu do zisla ou pelo atalho de teclado. Selecione um trecho e clique em Inserir. `⌃⇧⌘V`. Ative Expandir códigos curtos automaticamente. Digite `;sig` no início do campo ou depois de um caractere de espaço em branco e pressione Espaço. O espaço é mantido.
+
+A inserção requer Acessibilidade. A expansão automática também requer Monitoramento de Entrada. Campos de senha e apps excluídos são ignorados. Os trechos ficam neste Mac. Inserir um trecho mantém a área de transferência intacta.
+
 ### Ordem de teclado de ações rápidas
 
 O aviso de Ações rápidas atribui `Command+1` até `Command+9`, depois `Command+0`, na ordem atual das ações. O gatilho adicional padrão para novas configurações é `Command+N`, que executa a primeira ação; `Command+Delete` fecha o aviso. Configure o gatilho, o botão lateral do mouse e a ordem das ações em Ajustes. As atualizações mantêm todas as combinações explicitamente salvas, incluindo o antigo `Command+1`, atalhos personalizados e gatilhos apagados; somente configurações novas ou um campo de gatilho ausente adotam `Command+N`.

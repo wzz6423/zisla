@@ -323,6 +323,18 @@ export const ptBR = createCatalog({
       "output": "Resultado e armazenamento"
     },
     "guides": {
+      "text-snippets": {
+        "title": "Trechos de texto",
+        "summary": "Salve e insira localmente textos que você usa com frequência. As duas opções ficam desativadas por padrão.",
+        "entry": "Ajustes → Recursos → Trechos de texto",
+        "steps": [
+          "Adicione um nome, um código curto exclusivo e texto simples. Você pode salvar um endereço de e-mail, uma mensagem frequente ou um prompt de IA com várias linhas.",
+          "Posicione o cursor em um campo de texto compatível. Abra a busca pelo menu do zisla ou pelo atalho de teclado. Selecione um trecho e clique em Inserir."
+        ],
+        "shortcuts": "⌃⇧⌘V · Ative Expandir códigos curtos automaticamente. Digite ;sig no início do campo ou depois de um caractere de espaço em branco e pressione Espaço. O espaço é mantido.",
+        "permissions": "A inserção requer Acessibilidade. A expansão automática também requer Monitoramento de Entrada. Campos de senha e apps excluídos são ignorados.",
+        "output": "Os trechos ficam neste Mac. Inserir um trecho mantém a área de transferência intacta."
+      },
       "clipboard": {
         "title": "Reutilize o que copiou",
         "summary": "Encontre um item ou escolha uma ação após copiar.",

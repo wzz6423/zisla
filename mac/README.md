@@ -54,6 +54,14 @@ macOS 14 and later are supported. macOS 26 uses Liquid Glass; macOS 14/15 fall b
 - **Audio output and player preferences:** Choose an output device in the media area. Settings select an automatic source or preferred player, compact media layout, and ambient-sound stop conditions.
 - **AI allowances and resets:** AI monitoring and Settings show supported account allowances, sampling times, reset times, and low-quota notices, including available 5h/7d windows and Cursor USD budgets. These are separate from locally recorded token history. Antigravity’s Gemini and Claude/GPT pools have independent monitoring, display and alerts. Gemini App chat allowances use a web Cookie for the same Google account; Gemini CLI remains separate. Token history includes usage saved in Antigravity’s local conversation databases. AI monitoring shows running Rakazo Desktop bots. Zisla imports the native installation’s saved token usage under Pi even when the desktop app is closed. Grok Build imports completed turns from ~/.grok/sessions. Both retain original dates and models without counting repeated scans again.
 
+### Text Snippets
+
+Settings → Features → Text Snippets. Both switches are off by default. Add a name, a unique short code, and plain text. Use an email address, a reusable message, or a multi-line AI prompt.
+
+Place the cursor in a supported text field. Search from the zisla menu or the keyboard shortcut. Select a snippet and choose Insert. `⌃⇧⌘V`. For automatic expansion, turn on Expand Short Codes Automatically. At the start of a field or after whitespace, type `;sig` and press Space. The space is kept.
+
+Insertion requires Accessibility. Automatic expansion also requires Input Monitoring. Password fields and excluded apps are skipped. Your snippets stay on this Mac and insertion leaves the clipboard untouched.
+
 ### Quick Actions keyboard order
 
 The Quick Actions popup assigns `Command+1` through `Command+9`, then `Command+0`, in the current action order. The additional default trigger for new configurations is `Command+N`, which runs the first action; `Command+Delete` dismisses the popup. Configure the trigger, mouse side button, and action order in Settings. Upgrades retain every explicitly saved combination, including the old `Command+1`, custom shortcuts, and cleared triggers; only new configurations or an absent trigger field adopt `Command+N`.

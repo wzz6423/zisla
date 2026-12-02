@@ -3824,3 +3824,23 @@
 "编辑日程" = "Agenda-item bewerken";
 
 "按下 C 复制颜色" = "Druk op C om de kleur te kopiëren";
+
+"文本片段" = "Tekstfragmenten";
+"搜索文本片段" = "Zoek tekstfragmenten";
+"没有匹配的文本片段" = "Geen overeenkomende tekstfragmenten";
+"搜索文本片段的快捷键不可用" = "De sneltoets voor het zoeken naar tekstfragmenten is niet beschikbaar";
+"无法插入文本片段，请在支持的输入框中放置光标" = "Kan het fragment niet invoegen. Plaats de cursor in een ondersteund tekstveld.";
+"插入" = "Voeg in";
+"在本机保存和插入常用文本" = "Bewaar en voeg veelgebruikte tekst lokaal in";
+"搜索文本片段 · %@" = "Zoek tekstfragmenten · %@";
+"授权辅助功能" = "Sta toegankelijkheid toe";
+"自动展开短码" = "Vouw korte codes automatisch uit";
+"输入分号和短码，再按空格。系统会保留空格。" = "Typ een puntkomma en een korte code. Druk daarna op de spatiebalk. De spatie blijft staan.";
+"授权输入监控" = "Sta invoermonitoring toe";
+"排除的应用" = "Uitgesloten apps";
+"添加应用" = "Voeg app toe";
+"删除文本片段？" = "Tekstfragment verwijderen?";
+"请填写名称和文本" = "Voer een naam en tekst in";
+"短码必须为 1 到 32 个英文字母、数字、连字符或下划线" = "Gebruik 1 tot 32 letters A–Z, cijfers, koppeltekens of onderstrepingstekens";
+"短码已存在" = "Deze korte code is al in gebruik";
+"短码" = "Korte code";

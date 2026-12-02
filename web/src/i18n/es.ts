@@ -323,6 +323,18 @@ export const es = createCatalog({
       "output": "Resultado y almacenamiento"
     },
     "guides": {
+      "text-snippets": {
+        "title": "Fragmentos de texto",
+        "summary": "Guarda e inserta localmente el texto que usas a menudo. Los dos interruptores están desactivados por defecto.",
+        "entry": "Ajustes → Funciones → Fragmentos de texto",
+        "steps": [
+          "Añade un nombre, un código corto único y texto sin formato. Puedes guardar una dirección de correo, un mensaje habitual o una instrucción de IA de varias líneas.",
+          "Coloca el cursor en un campo compatible. Abre la búsqueda en el menú de zisla o con el atajo de teclado. Selecciona un fragmento y elige Insertar."
+        ],
+        "shortcuts": "⌃⇧⌘V · Activa Expandir códigos cortos automáticamente. Escribe ;sig al inicio del campo o después de un carácter de espacio en blanco y pulsa Espacio. El espacio se conserva.",
+        "permissions": "Para insertar se necesita Accesibilidad. Para la expansión automática también se necesita Monitoreo de Entrada. Se omiten los campos de contraseña y las apps excluidas.",
+        "output": "Los fragmentos se guardan en este Mac. El portapapeles queda intacto al insertar."
+      },
       "clipboard": {
         "title": "Reutiliza lo que copiaste",
         "summary": "Busca un elemento o elige una acción después de copiar.",

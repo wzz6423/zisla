@@ -35,6 +35,8 @@ De kaarten gebruiken panelen die de app niet activeren. Ze staan standaard boven
 - Vertraagd inklappen gebruikt annuleerbare `Task`s en een generatietoken, zodat een oude taak een opnieuw geopend eiland niet verbergt.
 - De verborgen toestand heeft geen `TimelineView`, 60 Hz-timer of voortdurende aanlevering van animaties.
 
+**Tekstfragmenten** · Voor invoegen is Toegankelijkheid vereist. Voor automatisch uitvouwen is ook Invoermonitoring vereist. Wachtwoordvelden en uitgesloten apps worden overgeslagen. De fragmenten blijven op deze Mac. Het klembord verandert niet bij invoegen.
+
 ## Mediadetectie
 
 MediaRemote levert titel, hoes, voortgang en bediening. Procesobjecteigenschappen van Core Audio 14.4+ bevestigen een actieve uitvoerstroom en vinden de bronapp wanneer metadata ontbreken. Proceslijsten en uitvoerstatus gebruiken eigenschapslisteners met begrensde periodieke controle; audio-inhoud wordt niet vastgelegd en Schermopname of Toegankelijkheid wordt niet gevraagd. Gepauzeerde, gestopte en gedempte bronnen blijven niet in het mediagebied staan.

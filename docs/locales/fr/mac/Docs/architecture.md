@@ -35,6 +35,8 @@ Les cartes utilisent des panneaux sans activation. Par défaut, elles se placent
 - Les délais de repli utilisent des `Task` annulables et un jeton de génération afin qu'une ancienne tâche ne puisse pas masquer un îlot déjà rouvert.
 - L'état masqué n'utilise ni `TimelineView`, ni minuteur à 60 Hz, ni soumission continue d'animations.
 
+**Extraits de texte** · L’insertion requiert l’accès à l’accessibilité. Le développement automatique requiert aussi la surveillance de l’entrée. Les champs de mot de passe et les apps exclues sont ignorés. Vos extraits restent sur ce Mac. L’insertion laisse le presse-papiers intact.
+
 ## Détection des médias
 
 MediaRemote fournit le titre, la pochette, la progression et les commandes. Les propriétés d'objets de processus de Core Audio 14.4+ confirment l'existence d'un flux de sortie actif et fournissent une application source de repli si les métadonnées manquent. Les listes de processus et l'état de sortie utilisent des observateurs de propriétés et une vérification périodique bornée ; aucun contenu audio n'est capturé et aucune autorisation d'enregistrement d'écran ou d'accessibilité n'est demandée. Les sources en pause, arrêtées ou muettes ne restent pas dans la zone multimédia.

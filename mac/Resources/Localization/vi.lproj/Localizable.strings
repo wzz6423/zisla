@@ -3824,3 +3824,23 @@
 "编辑日程" = "Chỉnh sửa mục lịch";
 
 "按下 C 复制颜色" = "Nhấn C để sao chép màu";
+
+"文本片段" = "Đoạn văn bản";
+"搜索文本片段" = "Tìm đoạn văn bản";
+"没有匹配的文本片段" = "Không có đoạn văn bản phù hợp";
+"搜索文本片段的快捷键不可用" = "Phím tắt tìm đoạn văn bản không khả dụng";
+"无法插入文本片段，请在支持的输入框中放置光标" = "Không thể chèn đoạn văn bản. Hãy đặt con trỏ vào trường văn bản được hỗ trợ.";
+"插入" = "Chèn";
+"在本机保存和插入常用文本" = "Lưu và chèn văn bản thường dùng trên máy này";
+"搜索文本片段 · %@" = "Tìm đoạn văn bản · %@";
+"授权辅助功能" = "Cho phép Trợ năng";
+"自动展开短码" = "Tự động mở rộng mã ngắn";
+"输入分号和短码，再按空格。系统会保留空格。" = "Nhập dấu chấm phẩy và mã ngắn rồi nhấn phím Cách. Dấu cách được giữ lại.";
+"授权输入监控" = "Cho phép Giám sát Đầu vào";
+"排除的应用" = "Ứng dụng bị loại trừ";
+"添加应用" = "Thêm ứng dụng";
+"删除文本片段？" = "Xóa đoạn văn bản?";
+"请填写名称和文本" = "Nhập tên và văn bản";
+"短码必须为 1 到 32 个英文字母、数字、连字符或下划线" = "Dùng từ 1 đến 32 chữ cái A–Z, chữ số, dấu gạch nối hoặc dấu gạch dưới";
+"短码已存在" = "Mã ngắn này đã được dùng";
+"短码" = "Mã ngắn";

@@ -312,6 +312,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// overlay returns when the session ends.
     private var isLidOverlaySuspendedForScreenshotSession = false
     private var statusItem: NSStatusItem?
+    private weak var textSnippetMenuItem: NSMenuItem?
+    private let textSnippetPicker = TextSnippetPickerController()
     private var monitorStatusItems: [SystemMonitorMenuBarMetric: NSStatusItem] = [:]
     private var monitorStatusItemStyles: [SystemMonitorMenuBarMetric: SystemMonitorMenuBarDisplayStyle] = [:]
     private var monitorStatusTitles: [SystemMonitorMenuBarMetric: String] = [:]
@@ -709,6 +711,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             )
         }
         configureMainMenu()
+        model.settingsStore.$settings
+            .map(\.textSnippets)
+            .removeDuplicates()
+            .sink { [weak self, weak model] settings in
+                guard let self, let model else { return }
+                textSnippetPicker.apply(settings, model: model)
+                textSnippetMenuItem?.isHidden = !settings.isEnabled
+            }
+            .store(in: &cancellables)
         registerScreenshotHotkeys()
         model.onScreenRecordingRequested = { [weak self] in self?.showScreenRecording() }
         model.onShelfVideosRequested = { [weak self] urls, libraryOnly in
@@ -1064,6 +1075,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         systemScreenshotMonitor?.stop()
         systemScreenshotMonitor = nil
         runningModel.stop()
+        textSnippetPicker.apply(.init(), model: runningModel)
         screenshotHotkeyManager.unregister()
         screenshotLongHotkeyManager.unregister()
         recordingHotkeyManagers.values.forEach { $0.unregister() }
@@ -1348,6 +1360,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(withTitle: localized("截图"), action: #selector(startScreenshot), keyEquivalent: "")
         menu.addItem(withTitle: localized("录屏工作室"), action: #selector(showScreenRecording), keyEquivalent: "")
         menu.addItem(withTitle: localized("系统监控"), action: #selector(showSystemMonitor), keyEquivalent: "")
+        let snippets = menu.addItem(withTitle: localized("搜索文本片段"), action: #selector(showTextSnippets), keyEquivalent: "")
+        snippets.isHidden = !AppModel.shared.settingsStore.settings.textSnippets.isEnabled
+        textSnippetMenuItem = snippets
         menu.addItem(withTitle: localized("设置..."), action: #selector(showSettings), keyEquivalent: ",")
         menu.addItem(withTitle: localized("检查更新"), action: #selector(checkUpdates), keyEquivalent: "")
         menu.addItem(.separator())
@@ -1356,6 +1371,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         item.menu = menu
         statusItem = item
         syncStatusItemImage()
+    }
+
+    @objc private func showTextSnippets() {
+        textSnippetPicker.show(model: AppModel.shared)
     }
 
     private func syncMonitorStatusItems(force: Bool = false) {

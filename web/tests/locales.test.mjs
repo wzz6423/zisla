@@ -658,6 +658,34 @@ test('help languages mirror the native AppLanguage values', () => {
   assert.deepEqual(values.sort(), [...siteLocales].sort());
 });
 
+test('text snippets have authored help and current native instructions in all languages', () => {
+  const id = 'text-snippets';
+  const englishGuide = english.help.guides[id];
+  for (const locale of siteLocales) {
+    const guide = authoredCatalogs.get(locale)?.help?.guides?.[id];
+    const resolvedGuide = site.getSiteContent(locale).help.guides[id];
+    assert.ok(guide, locale);
+    const html = renderHelpInMemory(locale).html;
+    assert.ok(html.includes(`id="guide-${id}"`), locale);
+    for (const field of Object.keys(englishGuide)) {
+      const values = [guide[field]].flat();
+      assert.ok(values.every((value) => typeof value === 'string' && value.trim()), `${locale}: ${field}`);
+      if (locale !== 'en') assert.notDeepEqual(values, [englishGuide[field]].flat(), `${locale}: ${field}`);
+      assert.deepEqual(values, [resolvedGuide[field]].flat(), `${locale}: no fallback for ${field}`);
+      assert.ok(values.every((value) => html.includes(escapedText(value))), `${locale}: rendered ${field}`);
+    }
+    assert.match(guide.shortcuts, /⌃⇧⌘V.*;sig/, locale);
+    const prefix = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
+    const suffix = locale === 'zh-Hans' ? '.zh-CN' : '';
+    const read = (name) => readFileSync(new URL(`../../${prefix}${name}${suffix}.md`, import.meta.url), 'utf8');
+    assert.ok(read('README').includes(`?lang=${locale}#guide-${id}`), locale);
+    assert.ok(read('mac/README').includes(guide.entry), locale);
+    assert.ok(read('mac/README').includes('`⌃⇧⌘V`'), locale);
+    assert.ok(read('mac/README').includes('`;sig`'), locale);
+    assert.ok(read('mac/Docs/architecture').includes(guide.permissions), locale);
+  }
+});
+
 test('desktop pin instructions are authored and rendered in all languages', () => {
   const englishGuide = english.help.guides['desktop-pins'];
   for (const locale of siteLocales) {

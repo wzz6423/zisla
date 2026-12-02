@@ -212,6 +212,18 @@ export const vi = createCatalog({
       "output": "Kết quả và lưu trữ"
     },
     "guides": {
+      "text-snippets": {
+        "title": "Đoạn văn bản",
+        "summary": "Lưu và chèn văn bản thường dùng trên máy này. Cả hai công tắc đều tắt theo mặc định.",
+        "entry": "Cài đặt → Tính năng → Đoạn văn bản",
+        "steps": [
+          "Thêm tên, mã ngắn duy nhất và văn bản thuần túy. Bạn có thể lưu địa chỉ email, tin nhắn thường dùng hoặc lời nhắc AI nhiều dòng.",
+          "Đặt con trỏ vào trường văn bản được hỗ trợ. Mở tìm kiếm từ menu zisla hoặc bằng phím tắt. Chọn một đoạn văn bản rồi bấm Chèn."
+        ],
+        "shortcuts": "⌃⇧⌘V · Bật Tự động mở rộng mã ngắn. Nhập ;sig ở đầu trường hoặc sau ký tự khoảng trắng rồi nhấn phím Cách. Dấu cách được giữ lại.",
+        "permissions": "Tính năng chèn cần quyền Trợ năng. Mở rộng tự động còn cần quyền Giám sát Đầu vào. Trường mật khẩu và ứng dụng bị loại trừ được bỏ qua.",
+        "output": "Đoạn văn bản được lưu trên máy Mac này. Thao tác chèn giữ nguyên bảng nhớ tạm."
+      },
       "clipboard": {
         "title": "Dùng lại nội dung đã sao chép",
         "summary": "Tìm trong lịch sử hoặc chọn hành động sau khi sao chép.",

@@ -3824,3 +3824,23 @@
 "编辑日程" = "Modifica elemento del calendario";
 
 "按下 C 复制颜色" = "Premi C per copiare il colore";
+
+"文本片段" = "Frammenti di testo";
+"搜索文本片段" = "Cerca frammenti di testo";
+"没有匹配的文本片段" = "Nessun frammento di testo corrispondente";
+"搜索文本片段的快捷键不可用" = "L’abbreviazione da tastiera per cercare frammenti non è disponibile";
+"无法插入文本片段，请在支持的输入框中放置光标" = "Impossibile inserire il frammento. Posiziona il cursore in un campo di testo compatibile.";
+"插入" = "Inserisci";
+"在本机保存和插入常用文本" = "Salva e inserisci in locale i testi usati spesso";
+"搜索文本片段 · %@" = "Cerca frammenti di testo · %@";
+"授权辅助功能" = "Autorizza Accessibilità";
+"自动展开短码" = "Espandi automaticamente i codici brevi";
+"输入分号和短码，再按空格。系统会保留空格。" = "Digita un punto e virgola e un codice breve, poi premi Spazio. Lo spazio viene mantenuto.";
+"授权输入监控" = "Autorizza monitoraggio input";
+"排除的应用" = "App escluse";
+"添加应用" = "Aggiungi app";
+"删除文本片段？" = "Eliminare il frammento di testo?";
+"请填写名称和文本" = "Inserisci un nome e un testo";
+"短码必须为 1 到 32 个英文字母、数字、连字符或下划线" = "Usa da 1 a 32 lettere dalla A alla Z, cifre, trattini o trattini bassi";
+"短码已存在" = "Questo codice breve è già in uso";
+"短码" = "Codice breve";

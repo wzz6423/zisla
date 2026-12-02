@@ -323,6 +323,18 @@ export const it = createCatalog({
       "output": "Risultato e salvataggio"
     },
     "guides": {
+      "text-snippets": {
+        "title": "Frammenti di testo",
+        "summary": "Salva e inserisci in locale i testi usati spesso. Entrambe le opzioni sono disattivate di default.",
+        "entry": "Impostazioni → Funzioni → Frammenti di testo",
+        "steps": [
+          "Aggiungi un nome, un codice breve univoco e testo semplice. Puoi salvare un indirizzo email, un messaggio ricorrente o un prompt per l’IA di più righe.",
+          "Posiziona il cursore in un campo di testo compatibile. Apri la ricerca dal menu di zisla o con l’abbreviazione da tastiera. Seleziona un frammento e scegli Inserisci."
+        ],
+        "shortcuts": "⌃⇧⌘V · Attiva Espandi automaticamente i codici brevi. Digita ;sig all’inizio del campo o dopo un carattere di spaziatura, quindi premi Spazio. Lo spazio viene mantenuto.",
+        "permissions": "L’inserimento richiede Accessibilità. L’espansione automatica richiede anche Monitoraggio Input. I campi password e le app escluse vengono ignorati.",
+        "output": "I frammenti rimangono su questo Mac. L’inserimento lascia invariati gli appunti."
+      },
       "clipboard": {
         "title": "Riutilizza ciò che hai copiato",
         "summary": "Trova un elemento o scegli un’azione dopo la copia.",

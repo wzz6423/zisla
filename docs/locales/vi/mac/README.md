@@ -54,6 +54,14 @@ Hỗ trợ macOS 14 trở lên. macOS 26 dùng Liquid Glass; 14/15 dùng vật l
 - **Đầu ra âm thanh và tùy chọn trình phát:** Chọn thiết bị đầu ra trong vùng đa phương tiện. Cài đặt cho phép chọn nguồn tự động hoặc trình phát ưu tiên, bố cục gọn và điều kiện dừng âm thanh môi trường.
 - **Hạn mức và đặt lại AI:** Theo dõi AI và Cài đặt hiển thị hạn mức tài khoản được hỗ trợ, thời gian lấy mẫu, thời gian đặt lại và cảnh báo sắp hết, gồm các cửa sổ 5h/7d có sẵn và ngân sách Cursor bằng USD. Dữ liệu này tách biệt với lịch sử token được ghi tại máy. Hạn mức Gemini và Claude/GPT của Antigravity có theo dõi, hiển thị và cảnh báo riêng. Hạn mức trò chuyện Gemini App dùng Cookie web của cùng tài khoản Google; Gemini CLI được theo dõi riêng. Lịch sử token bao gồm mức sử dụng được lưu trong cơ sở dữ liệu cuộc trò chuyện cục bộ của Antigravity. Mục theo dõi AI hiển thị các bot Rakazo Desktop đang chạy. Zisla nhập lịch sử token đã lưu từ bản cài đặt gốc trên máy vào Pi kể cả khi đóng ứng dụng. Grok Build nhập các lượt hoàn tất từ ~/.grok/sessions. Ngày và mô hình gốc được giữ nguyên, không tính trùng khi quét lại.
 
+### Đoạn văn bản
+
+Cài đặt → Tính năng → Đoạn văn bản. Cả hai công tắc đều tắt theo mặc định. Thêm tên, mã ngắn duy nhất và văn bản thuần túy. Bạn có thể lưu địa chỉ email, tin nhắn thường dùng hoặc lời nhắc AI nhiều dòng.
+
+Đặt con trỏ vào trường văn bản được hỗ trợ. Mở tìm kiếm từ menu zisla hoặc bằng phím tắt. Chọn một đoạn văn bản rồi bấm Chèn. `⌃⇧⌘V`. Bật Tự động mở rộng mã ngắn. Nhập `;sig` ở đầu trường hoặc sau ký tự khoảng trắng rồi nhấn phím Cách. Dấu cách được giữ lại.
+
+Tính năng chèn cần quyền Trợ năng. Mở rộng tự động còn cần quyền Giám sát Đầu vào. Trường mật khẩu và ứng dụng bị loại trừ được bỏ qua. Đoạn văn bản được lưu trên máy Mac này. Thao tác chèn giữ nguyên bảng nhớ tạm.
+
 ### Thứ tự phím Thao tác Nhanh
 
 Cửa sổ Thao tác Nhanh gán `Command+1` đến `Command+9`, rồi `Command+0`, theo thứ tự hành động hiện tại. Phím kích hoạt mặc định bổ sung của cấu hình mới là `Command+N`, chạy hành động đầu tiên; `Command+Delete` đóng cửa sổ. Thiết lập phím kích hoạt, nút chuột bên và thứ tự hành động trong Cài đặt. Nâng cấp giữ mọi tổ hợp đã lưu rõ ràng, gồm `Command+1` cũ, phím tự đặt và trạng thái xóa phím kích hoạt; chỉ cấu hình mới hoặc thiếu trường kích hoạt mới dùng `Command+N`.

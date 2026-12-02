@@ -340,6 +340,18 @@ export const de: SiteContent = {
       "output": "Ergebnis und Speicherort"
     },
     "guides": {
+      "text-snippets": {
+        "title": "Textbausteine",
+        "summary": "Häufig verwendeten Text lokal speichern und einfügen. Beide Schalter sind standardmäßig aus.",
+        "entry": "Einstellungen → Funktionen → Textbausteine",
+        "steps": [
+          "Füge einen Namen, einen eindeutigen Kurzcode und Klartext hinzu. Du kannst eine E-Mail-Adresse, eine häufig verwendete Nachricht oder einen mehrzeiligen KI-Prompt speichern.",
+          "Setze den Cursor in ein unterstütztes Textfeld. Öffne die Suche über das zisla-Menü oder das Tastenkürzel. Wähle einen Textbaustein und klicke auf „Einfügen“."
+        ],
+        "shortcuts": "⌃⇧⌘V · Aktiviere „Kurzcodes automatisch erweitern“. Gib am Feldanfang oder nach einem Leerraumzeichen ;sig ein und drücke die Leertaste. Das Leerzeichen bleibt erhalten.",
+        "permissions": "Zum Einfügen sind die Bedienungshilfen erforderlich. Automatisches Erweitern braucht zusätzlich die Eingabeüberwachung. Passwortfelder und ausgeschlossene Apps bleiben außen vor.",
+        "output": "Die Textbausteine bleiben auf diesem Mac. Beim Einfügen bleibt die Zwischenablage unverändert."
+      },
       "clipboard": {
         "title": "Kopierte Inhalte wiederverwenden",
         "summary": "Suche im Verlauf oder wähle nach dem Kopieren eine Aktion.",

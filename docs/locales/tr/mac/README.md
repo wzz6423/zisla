@@ -54,6 +54,14 @@ macOS 14 ve sonrası desteklenir. macOS 26 Liquid Glass kullanır; macOS 14/15 y
 - **Ses çıkışı ve oynatıcı tercihleri:** Medya alanında aygıt seçin. Ayarlar otomatik kaynak/tercih edilen oynatıcı, kompakt düzen ve ortam sesi durma koşullarını seçer.
 - **Yapay zekâ kotası ve yenilenme:** İzleme ve Ayarlar kota, örnekleme ve yenilenme saatleri ile düşük kota uyarılarını gösterir; mevcut 5h/7d pencereleri ve Cursor USD bütçeleri dahildir. Yerel token geçmişinden ayrıdır. Antigravity Gemini ve Claude/GPT kotalarının izleme, gösterim ve uyarıları ayrıdır. Gemini App sohbet kotası aynı Google hesabının web Cookie bilgisiyle sorgulanır; Gemini CLI ayrı izlenir. Token geçmişi, Antigravity’nin yerel konuşma veritabanlarında kayıtlı kullanımı içerir. Yapay zekâ izleme, çalışan Rakazo Desktop botlarını gösterir. Zisla, masaüstü uygulaması kapalıyken de yerel kurulumdaki kayıtlı token kullanımını Pi altında içe aktarır. Grok Build, tamamlanan turları ~/.grok/sessions dizininden içe aktarır. Özgün tarihler ve modeller korunur; tekrar taramalar kullanımı iki kez saymaz.
 
+### Metin Parçaları
+
+Ayarlar → Özellikler → Metin Parçaları. İki anahtar da varsayılan olarak kapalıdır. Bir ad, benzersiz bir kısa kod ve düz metin ekleyin. E-posta adresi, sık kullanılan bir mesaj veya çok satırlı bir yapay zekâ istemi kaydedebilirsiniz.
+
+İmleci desteklenen bir metin alanına yerleştirin. Aramayı zisla menüsünden veya klavye kestirmesiyle açın. Bir metin parçası seçin ve Ekle’ye tıklayın. `⌃⇧⌘V`. Kısa Kodları Otomatik Genişlet’i açın. Alanın başında veya bir boşluk karakterinden sonra `;sig` yazın ve Boşluk tuşuna basın. Boşluk korunur.
+
+Ekleme için Erişilebilirlik izni gerekir. Otomatik genişletme için ayrıca Giriş İzleme izni gerekir. Parola alanları ve hariç tutulan uygulamalar atlanır. Metin parçaları bu Mac’te kalır. Ekleme panonun içeriğini değiştirmez.
+
 ### Hızlı İşlemler klavye sırası
 
 Açılır pencere işlem sırasına göre `Command+1` ile `Command+9`, ardından `Command+0` atar. Yeni yapılandırmanın ek varsayılan tetikleyicisi ilk işlem için `Command+N`; `Command+Delete` pencereyi kapatır. Tetikleyici, fare yan tuşu ve sırayı Ayarlar'dan belirleyin. Yükseltmeler eski `Command+1`, özel kombinasyonlar ve temizlenmiş tetikleyiciler dahil açıkça kaydedilen her ayarı korur; yalnızca yeni yapılandırmalar veya eksik alan `Command+N` kullanır.

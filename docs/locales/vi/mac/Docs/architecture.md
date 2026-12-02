@@ -35,6 +35,8 @@ Thẻ dùng bảng điều khiển không kích hoạt ứng dụng. Theo mặc 
 - Trễ thu gọn dùng `Task` hủy được và token thế hệ, không cho tác vụ cũ ẩn đảo đã mở lại.
 - Ẩn không `TimelineView`, timer 60 Hz hoặc gửi hoạt ảnh liên tục.
 
+**Đoạn văn bản** · Tính năng chèn cần quyền Trợ năng. Mở rộng tự động còn cần quyền Giám sát Đầu vào. Trường mật khẩu và ứng dụng bị loại trừ được bỏ qua. Đoạn văn bản được lưu trên máy Mac này. Thao tác chèn giữ nguyên bảng nhớ tạm.
+
 ## Phát hiện đa phương tiện
 
 MediaRemote cho tiêu đề, bìa, tiến độ và điều khiển. Thuộc tính đối tượng tiến trình Core Audio 14.4+ xác nhận luồng đầu ra đang chạy và ứng dụng nguồn dự phòng khi thiếu metadata. Danh sách/trạng thái dùng lắng nghe thuộc tính cùng xác minh định kỳ có giới hạn; không thu nội dung âm thanh, không xin Screen Recording/Accessibility. Nguồn tạm dừng/dừng/tắt tiếng không giữ ở vùng media.

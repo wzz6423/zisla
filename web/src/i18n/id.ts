@@ -212,6 +212,18 @@ export const id = createCatalog({
       "output": "Hasil dan penyimpanan"
     },
     "guides": {
+      "text-snippets": {
+        "title": "Cuplikan Teks",
+        "summary": "Simpan dan sisipkan teks yang sering dipakai secara lokal. Kedua pengaturan nonaktif secara default.",
+        "entry": "Pengaturan → Fitur → Cuplikan Teks",
+        "steps": [
+          "Tambahkan nama, kode pendek unik, dan teks biasa. Anda dapat menyimpan alamat email, pesan yang sering dipakai, atau prompt AI multibaris.",
+          "Letakkan kursor di kolom teks yang didukung. Buka pencarian dari menu zisla atau dengan pintasan keyboard. Pilih cuplikan lalu klik Sisipkan."
+        ],
+        "shortcuts": "⌃⇧⌘V · Nyalakan Perluas Kode Pendek Secara Otomatis. Ketik ;sig di awal kolom atau setelah karakter spasi, lalu tekan Spasi. Spasi tetap dipertahankan.",
+        "permissions": "Penyisipan memerlukan Aksesibilitas. Perluasan otomatis juga memerlukan Monitor Input. Kolom kata sandi dan app yang dikecualikan dilewati.",
+        "output": "Cuplikan tersimpan di Mac ini. Papan klip tetap utuh saat cuplikan disisipkan."
+      },
       "clipboard": {
         "title": "Gunakan kembali yang disalin",
         "summary": "Cari riwayat atau pilih tindakan setelah menyalin.",

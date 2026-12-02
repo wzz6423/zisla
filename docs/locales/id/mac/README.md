@@ -54,6 +54,14 @@ macOS 14 dan lebih baru didukung. macOS 26 memakai Liquid Glass; macOS 14/15 mem
 - **Keluaran audio dan preferensi pemutar:** Pilih perangkat keluaran di area media. Pengaturan memilih sumber otomatis/pemutar utama, tata letak ringkas, dan kondisi penghentian suara latar.
 - **Kuota dan reset AI:** Pemantauan AI dan Pengaturan menampilkan kuota akun, waktu sampel/reset, dan peringatan kuota rendah, termasuk jendela 5h/7d yang tersedia dan anggaran Cursor USD. Ini terpisah dari riwayat token lokal. Kuota Gemini dan Claude/GPT Antigravity memiliki pemantauan, tampilan, dan peringatan terpisah. Kuota percakapan Gemini App memakai Cookie web dari akun Google yang sama; Gemini CLI tetap terpisah. Riwayat token mencakup penggunaan yang tersimpan dalam basis data percakapan lokal Antigravity. Pemantauan AI menampilkan bot Rakazo Desktop yang sedang berjalan. Zisla mengimpor riwayat token dari instalasi lokal bawaan ke Pi meski aplikasi desktop ditutup. Grok Build mengimpor giliran yang selesai dari ~/.grok/sessions. Tanggal dan model asli dipertahankan tanpa menghitung penggunaan dua kali saat pemindaian diulang.
 
+### Cuplikan Teks
+
+Pengaturan → Fitur → Cuplikan Teks. Kedua pengaturan nonaktif secara default. Tambahkan nama, kode pendek unik, dan teks biasa. Anda dapat menyimpan alamat email, pesan yang sering dipakai, atau prompt AI multibaris.
+
+Letakkan kursor di kolom teks yang didukung. Buka pencarian dari menu zisla atau dengan pintasan keyboard. Pilih cuplikan lalu klik Sisipkan. `⌃⇧⌘V`. Nyalakan Perluas Kode Pendek Secara Otomatis. Ketik `;sig` di awal kolom atau setelah karakter spasi, lalu tekan Spasi. Spasi tetap dipertahankan.
+
+Penyisipan memerlukan Aksesibilitas. Perluasan otomatis juga memerlukan Monitor Input. Kolom kata sandi dan app yang dikecualikan dilewati. Cuplikan tersimpan di Mac ini. Papan klip tetap utuh saat cuplikan disisipkan.
+
 ### Urutan papan ketik Tindakan Cepat
 
 Popup memberikan `Command+1` hingga `Command+9`, lalu `Command+0` sesuai urutan tindakan saat ini. Pemicu tambahan default konfigurasi baru adalah `Command+N` untuk tindakan pertama; `Command+Delete` menutup popup. Atur pemicu, tombol samping, dan urutan di Pengaturan. Peningkatan mempertahankan setiap kombinasi tersimpan, termasuk `Command+1` lama, pintasan khusus, dan pemicu kosong. Hanya konfigurasi baru atau kolom pemicu yang tidak ada memakai `Command+N`.
