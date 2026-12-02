@@ -342,7 +342,7 @@ export const zhHans: SiteContent = {
           "录屏时选择屏幕、窗口或区域，只启用所需音频和摄像头源。",
           "停止录制，在工作室编辑和预览，再导出所选格式。"
         ],
-        "shortcuts": "Control+1 截图，Control+2 长截图。Control+Shift+1/2/3 录制屏幕/窗口/区域，Control+Shift+6 打开工作室。可在设置中修改。",
+        "shortcuts": "Control+1 截图，Control+2 长截图。Control+Shift+1/2/3 录制屏幕/窗口/区域，Control+Shift+6 打开工作室。可在设置中修改。 选择截图区域时，将指针移到颜色上并按 C，即可复制该颜色的 HEX 值；颜色提示条会显示此快捷键。",
         "permissions": "需要屏幕录制权限。启用麦克风/摄像头时需对应权限；工作室摄像头预览也使用摄像头权限。",
         "output": "新默认：截图 ~/Downloads/picture，录屏/工程 ~/Downloads/video。保存位置中可分别修改。暂存截图保留在中转；部分导出需要 FFmpeg。"
       },

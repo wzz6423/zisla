@@ -348,7 +348,7 @@ export const ptBR = createCatalog({
           "Escolha tela, janela ou região e ative só as fontes de áudio/câmera necessárias.",
           "Pare, edite e visualize no estúdio, depois exporte o formato escolhido."
         ],
-        "shortcuts": "Control+1 captura; Control+2 captura longa. Control+Shift+1/2/3 gravam tela/janela/região; Control+Shift+6 abre o estúdio. Ajustáveis nas configurações.",
+        "shortcuts": "Control+1 captura; Control+2 captura longa. Control+Shift+1/2/3 gravam tela/janela/região; Control+Shift+6 abre o estúdio. Ajustáveis nas configurações. Ao selecionar uma captura de tela, aponte para uma cor e pressione C para copiar seu valor HEX; o indicador de cor mostra o atalho.",
         "permissions": "Gravação de Tela necessária. Microfone e câmera precisam de suas permissões, inclusive a prévia da câmera.",
         "output": "Novos padrões: ~/Downloads/picture para capturas e ~/Downloads/video para gravações/projetos. Pastas independentes. Alguns formatos precisam de FFmpeg."
       },

@@ -70,6 +70,8 @@ La acción **Guardar en bandeja** está entre **Fijar** y **Copiar**. Conserva l
 
 **Resaltador** sigue a **Pincel** y dibuja resaltado translúcido; conserva líneas finales y marcadores circulares por defecto, desactivables en su menú. **Extraer** sigue a **Desenfocar** y admite extracción de sujeto o fondo de macOS y selección libre de cualquier zona. Varios contornos conservan su unión, con Seleccionar todo y Borrar; los píxeles no elegidos quedan transparentes y se puede deshacer. Las esquinas tienen radio 0 por defecto. Arrastra el control encima de la selección o usa **Radio de esquina**; la etiqueta muestra `r`. PNG tiene esquinas transparentes y volver a 0 restaura los píxeles originales.
 
+Al seleccionar una captura, sitúa el puntero sobre un color y pulsa `C` para copiar su valor HEX; el indicador de color muestra el atajo.
+
 | Contexto | Acción | Atajo predeterminado |
 | --- | --- | --- |
 | Global | Captura de pantalla | `Control+1` |

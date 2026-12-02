@@ -348,7 +348,7 @@ export const en: SiteContent = {
           "For recording, select display, window or region and enable only the audio/camera sources you need.",
           "Stop recording, edit and preview in the studio, then export the chosen format."
         ],
-        "shortcuts": "Control+1 screenshot; Control+2 scrolling screenshot. Control+Shift+1/2/3 record display/window/region; Control+Shift+6 opens the studio. Settings can change them.",
+        "shortcuts": "Control+1 screenshot; Control+2 scrolling screenshot. Control+Shift+1/2/3 record display/window/region; Control+Shift+6 opens the studio. Settings can change them. When selecting a screenshot, point to a color and press C to copy its HEX value; the color badge shows the shortcut.",
         "permissions": "Screen Recording is needed. Enable microphone/camera access for those sources; the studio camera preview also uses camera access.",
         "output": "New defaults: screenshots ~/Downloads/picture, recordings/projects ~/Downloads/video. Change each in Save Location. Stashed screenshots stay on the shelf; some exports need FFmpeg."
       },

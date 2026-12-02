@@ -70,6 +70,8 @@ Tindakan **Stash** berada antara **Pin** dan **Copy** pada toolbar tangkapan. Ha
 
 **Highlighter** mengikuti **Brush** untuk sorotan transparan; garis ujung dan penanda lingkaran aktif secara default dan dapat dimatikan di menunya. **Extract** mengikuti **Blur** dan mendukung pemisahan subjek/latar macOS serta seleksi bebas. Beberapa lingkaran mempertahankan gabungan area, dengan Select All dan Clear; piksel tak dipilih menjadi transparan dan ekstraksi dapat dibatalkan. Radius sudut default 0. Seret pengatur radius di atas seleksi atau gunakan **Corner radius**; lencana ukuran menampilkan `r`. Ekspor PNG bersudut transparan; reset radius 0 memulihkan piksel sudut asli.
 
+Saat memilih tangkapan layar, arahkan penunjuk ke warna dan tekan `C` untuk menyalin nilai HEX-nya; indikator warna menampilkan pintasan ini.
+
 | Konteks | Tindakan | Pintasan default |
 | --- | --- | --- |
 | Global | Tangkapan layar | `Control+1` |

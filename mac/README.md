@@ -70,6 +70,8 @@ The screenshot toolbar's **Stash** action sits between **Pin** and **Copy**. It 
 
 **Highlighter** follows **Brush** and draws a translucent highlight; end lines and circular markers are kept by default and can be disabled in its menu. **Extract** follows **Blur** and supports macOS subject or background extraction, plus freehand selection of arbitrary areas. Multiple loops retain their combined areas, with Select All and Clear controls; unselected pixels become transparent and extraction can be undone. Screenshot corners default to a radius of 0. Drag the radius handle above the selection or use the **Corner radius** slider; the size badge shows `r`. PNG exports have transparent corners, and resetting the radius to 0 restores the original corner pixels.
 
+When selecting a screenshot, point to a color and press `C` to copy its HEX value; the color badge shows the shortcut.
+
 | Context | Action | Default shortcut |
 | --- | --- | --- |
 | Global | Screenshot | `Control+1` |

@@ -370,7 +370,7 @@ export const fr: SiteContent = {
           "Choisissez écran, fenêtre ou région et activez uniquement les sources audio/caméra nécessaires.",
           "Arrêtez, montez et prévisualisez dans le studio, puis exportez au format choisi."
         ],
-        "shortcuts": "Control+1 capture ; Control+2 capture longue. Control+Shift+1/2/3 enregistrent écran/fenêtre/région ; Control+Shift+6 ouvre le studio. Modifiables dans les réglages.",
+        "shortcuts": "Control+1 capture ; Control+2 capture longue. Control+Shift+1/2/3 enregistrent écran/fenêtre/région ; Control+Shift+6 ouvre le studio. Modifiables dans les réglages. Pendant la sélection d’une capture, placez le pointeur sur une couleur et appuyez sur C pour copier sa valeur HEX ; l’indicateur de couleur affiche ce raccourci.",
         "permissions": "Enregistrement de l’écran requis. Microphone et caméra demandent leurs autorisations, y compris l’aperçu caméra.",
         "output": "Nouveaux dossiers : ~/Downloads/picture pour les captures, ~/Downloads/video pour enregistrements/projets. Réglables séparément. Certains exports nécessitent FFmpeg."
       },

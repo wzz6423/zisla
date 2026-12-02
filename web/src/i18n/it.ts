@@ -348,7 +348,7 @@ export const it = createCatalog({
           "Scegli schermo, finestra o regione e attiva solo le fonti audio/video necessarie.",
           "Ferma la registrazione, modifica e visualizza nello studio, poi esporta il formato scelto."
         ],
-        "shortcuts": "Control+1 cattura; Control+2 cattura lunga. Control+Shift+1/2/3 registrano schermo/finestra/regione; Control+Shift+6 apre lo studio. Modificabili nelle impostazioni.",
+        "shortcuts": "Control+1 cattura; Control+2 cattura lunga. Control+Shift+1/2/3 registrano schermo/finestra/regione; Control+Shift+6 apre lo studio. Modificabili nelle impostazioni. Durante la selezione di una schermata, punta un colore e premi C per copiarne il valore HEX; l’indicatore del colore mostra la scorciatoia.",
         "permissions": "Registrazione schermo necessaria. Microfono e fotocamera richiedono i rispettivi permessi, anche per l’anteprima fotocamera.",
         "output": "Nuovi valori: ~/Downloads/picture per catture, ~/Downloads/video per registrazioni/progetti. Cartelle indipendenti. Alcuni formati richiedono FFmpeg."
       },

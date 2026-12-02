@@ -426,6 +426,51 @@ struct ScreenshotCaptureCoordinateTests {
     }
 
     @Test
+    func colorBadgeFitsWithinScreenEdgesForDifferentLocalizedWidths() {
+        let screen = CGSize(width: 800, height: 600)
+        let points = [CGPoint(x: 0, y: 0), CGPoint(x: 799, y: 0),
+                      CGPoint(x: 0, y: 599), CGPoint(x: 799, y: 599),
+                      CGPoint(x: 399, y: 200), CGPoint(x: 401, y: 200)]
+        for width: CGFloat in [216, 420] {
+            let badge = CGSize(width: width, height: 28)
+            for point in points {
+                let center = ScreenshotHoverColorBadgeLayout.position(near: point, in: screen, badgeSize: badge)
+                #expect(center.x - width / 2 >= 0)
+                #expect(center.x + width / 2 <= screen.width)
+                #expect(center.y - badge.height / 2 >= 0)
+                #expect(center.y + badge.height / 2 <= screen.height)
+            }
+        }
+
+        let badge = CGSize(width: 420, height: 28)
+        #expect(ScreenshotHoverColorBadgeLayout.position(near: CGPoint(x: 100, y: 200), in: screen, badgeSize: badge)
+            == CGPoint(x: 310, y: 166))
+        #expect(ScreenshotHoverColorBadgeLayout.position(near: CGPoint(x: 700, y: 200), in: screen, badgeSize: badge)
+            == CGPoint(x: 490, y: 166))
+        #expect(ScreenshotHoverColorBadgeLayout.position(near: CGPoint(x: 100, y: 10), in: screen, badgeSize: badge)
+            == CGPoint(x: 310, y: 44))
+        let shortScreen = CGSize(width: 800, height: 50)
+        #expect(ScreenshotHoverColorBadgeLayout.position(near: CGPoint(x: 100, y: 49), in: shortScreen, badgeSize: badge).y == 36)
+    }
+
+    @Test
+    func colorBadgeLayoutUsesTheRenderedContentWidth() throws {
+        for (point, filledColumn, emptyColumn) in [(399.0, 799, 300), (401.0, 0, 500)] {
+            let renderer = ImageRenderer(content: ScreenshotHoverColorBadgeLayout(point: CGPoint(x: point, y: 200)) {
+                Rectangle().fill(.red).frame(width: 420, height: 28)
+            }.frame(width: 800, height: 600))
+            renderer.scale = 1
+            let image = try #require(renderer.cgImage)
+            let pixels = try #require(rgbaPixels(in: image))
+            func isFilled(_ column: Int) -> Bool {
+                (0..<image.height).contains { pixels[($0 * image.width + column) * 4 + 3] > 0 }
+            }
+            #expect(isFilled(filledColumn))
+            #expect(!isFilled(emptyColumn))
+        }
+    }
+
+    @Test
     func colorCopyFeedbackClearsAfterThreeSeconds() async throws {
         let feedback = ScreenshotColorCopyFeedback()
         let color = ScreenshotRGBA(red: 1, green: 0, blue: 0)
