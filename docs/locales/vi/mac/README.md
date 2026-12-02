@@ -195,6 +195,8 @@ Xem [tham chiếu CLI](Docs/cli-reference.md).
 
 zisla theo dõi thông tin tiến độ tệp công khai của macOS trong Downloads và kết hợp đuôi tệp tạm, thuộc tính mở rộng của nguồn tải cùng trình duyệt đang chạy để nhận diện nguồn. Không đọc cơ sở dữ liệu lịch sử hoặc gửi yêu cầu mạng để xác định tiến độ; dấu hoàn thành còn khoảng ba giây. Thao tác Nhanh dùng cùng nguồn sự kiện, cung cấp Open Folder khi chuyển thành công đến vị trí cuối. Thời gian thông báo theo cài đặt Thao tác Nhanh; thông báo sao chép hoặc chuyển mới nhất thay thông báo trước.
 
+Phần mở rộng dùng chung .part được gán cho Firefox sau khi kiểm tra các handle tệp mở để ghi ở chế độ nền. Nếu không thể kiểm tra tiến trình, Firefox phải đang chạy. Khi tệp tạm biến mất, thẻ ẩn sau khoảng 0,5 giây và giữ thông tin để xác nhận hoàn tất sau đó.
+
 ## Trình tải
 
 Tệp thực thi được tìm theo thứ tự:
@@ -236,7 +238,7 @@ Mô-đun Ghi chú không giữ bản sao cục bộ thứ hai; Apple Notes là h
 - **Bluetooth và thiết bị:** Chỉ đọc mức pin phụ kiện và thiết bị di động Apple tin cậy khi phần Pin trong Hệ thống đang mở.
 - **Camera/đầu vào:** Gương và studio xin camera; âm/thống kê/vệ sinh/modifier-nút bên dùng theo dõi, thống kê tại máy và công tắc riêng.
 - **Màn hình/âm:** Ảnh/ghi/xem cần Screen Recording; nguồn chọn lưu tại máy, micrô/camera chỉ khi bật. Trộn macOS 14.4+ System Audio Recording và Core Audio tap.
-- **Trình duyệt:** Chỉ tiến độ/tạm công khai, không lịch sử/nội dung.
+- **Trình duyệt:** Ứng dụng kiểm tra tiến độ tệp công khai, tệp tải tạm và thông tin tiến trình cục bộ có handle tệp mở để ghi. Truy vấn chạy nền qua API libproc của macOS. Không đọc lịch sử trình duyệt hoặc nội dung trang.
 - **Đa phương tiện:** MediaRemote cung cấp siêu dữ liệu và trạng thái đầu ra tiến trình Core Audio xác nhận việc phát. MediaRemote là framework riêng, nên bản hiện tại không phù hợp gửi trực tiếp lên Mac App Store; khi thiếu siêu dữ liệu, ứng dụng dùng nguồn âm thanh đang hoạt động.
 - **Mạng:** Dự báo truy vấn China Weather, Open-Meteo và MET Norway theo khu vực và hỏi thêm nguồn khác khi dữ liệu chưa đầy đủ. Cảnh báo chính thức được lấy riêng từ China Weather hoặc WeatherKit. `ipinfo.io/country` một lần: `CN` Gitee→GitHub, khác ngược, lỗi Gitee. Bilibili thông tin/URL/CDN chỉ đọc; nhận liên kết không mạng. Hạn mức bật đến nhà cung cấp; dịch/sửa AI/clean transcript đến mô hình/CLI. Speech Apple theo hệ thống/ngôn ngữ. Cài/cập nhật phụ thuộc/CLI, IP và thao tác mạng chọn cũng yêu cầu.
 - **Tự động hóa:** AppleScript/JXA liệt kê, xem, sửa, tạo và xóa Apple Notes. Cần quyền tự động hóa, không dùng mạng và giữ dữ liệu trong Apple Notes.

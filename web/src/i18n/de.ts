@@ -245,7 +245,7 @@ export const de: SiteContent = {
       browserDownloads: {
         title: 'Fortschritt von Browser-Downloads',
         description:
-          'Erkennt Downloads in Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera und Arc und zeigt Quelle und Fortschritt in Echtzeit am oberen Bildschirmrand. Der Fortschritt zeigt den tatsächlichen Zieldateinamen, wenn der Browser ihn bereitstellt. Eine .crdownload-Datei im temporären Systemordner allein löst keine Downloadanzeige aus.',
+          'Erkennt Downloads in Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera und Arc und zeigt Quelle und Fortschritt in Echtzeit am oberen Bildschirmrand. Der Fortschritt zeigt den tatsächlichen Zieldateinamen, wenn der Browser ihn bereitstellt. Eine .crdownload-Datei im temporären Systemordner allein löst keine Downloadanzeige aus. Die .part-Dateien von Kommandozeilenwerkzeugen erzeugen keine Browserdownloadkarten. Fehlt die temporäre Datei, verschwindet die Karte nach etwa 0,5 Sekunden. Ein später bestätigter erfolgreicher Transfer bietet weiterhin Ordner öffnen an.',
         detail: '8 Browser · Quelle erkannt · Hinweis bei Abschluss',
       },
       copyAssistant: {

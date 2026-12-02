@@ -250,7 +250,7 @@ export const fr: SiteContent = {
       browserDownloads: {
         title: 'Progression des téléchargements',
         description:
-          'Détecte les téléchargements de Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera et Arc, et affiche leur source et leur progression en haut de l’écran. La progression indique le vrai nom du fichier cible lorsque le navigateur le fournit. La seule présence d’un fichier .crdownload dans le dossier temporaire du système ne déclenche pas de carte de téléchargement.',
+          'Détecte les téléchargements de Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera et Arc, et affiche leur source et leur progression en haut de l’écran. La progression indique le vrai nom du fichier cible lorsque le navigateur le fournit. La seule présence d’un fichier .crdownload dans le dossier temporaire du système ne déclenche pas de carte de téléchargement. Les fichiers .part des outils en ligne de commande ne créent pas de carte de téléchargement du navigateur. Si le fichier temporaire disparaît, sa carte est masquée après environ 0,5 seconde. Une réussite confirmée plus tard propose toujours Ouvrir le dossier.',
         detail: '8 navigateurs · Source identifiée · Avis de fin',
       },
       copyAssistant: {

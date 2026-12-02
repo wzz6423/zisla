@@ -193,6 +193,8 @@ AI-lijst en compacte status gebruiken officiële bronlogo's. Zie de [CLI-referen
 
 zisla volgt openbare macOS-bestandsvoortgang in Downloads en combineert tijdelijke extensies, uitgebreide bronattributen en draaiende browsers. Geen browsergeschiedenis of netwerkopvragen om voortgang te bepalen. De afronding blijft ongeveer drie seconden. Snelle acties gebruiken dezelfde bron en bieden Map openen nadat overdracht de eindlocatie bereikt. De meldingduur volgt Instellingen; de laatste kopie of overdracht vervangt de vorige.
 
+De gedeelde extensie .part wordt aan Firefox toegewezen nadat schrijfbare bestandshandles op de achtergrond zijn gecontroleerd. Als procesinspectie niet beschikbaar is, moet Firefox actief zijn. Als het tijdelijke bestand verdwijnt, wordt de kaart na ongeveer 0,5 seconde verborgen. De gegevens voor een latere bevestiging van voltooiing blijven bewaard.
+
 ## Downloader
 
 Volgorde van uitvoerbare bestanden:
@@ -234,7 +236,7 @@ Geen tweede lokale kopie; Apple Notities is opslagbackend.
 - **Bluetooth/apparaten:** openbare accessoire- en vertrouwde Apple-mobiele batterijgegevens alleen bij Systeem-batterijweergave.
 - **Camera/input:** spiegel en studiovoorvertoning/opname vragen Camera. Toetsgeluid, statistiek, reinigen en modificatie/muis gebruiken Invoercontrole; statistieken lokaal, schakelaars apart.
 - **Scherm/audio:** screenshot, opname, venstervoorbeelden met Schermopname. Opname bewaart gekozen bronnen lokaal; microfoon/camera alleen voor aanstaande bronnen. Mixer vereist macOS 14.4+ en Systeemaudio-opname met lokale Core Audio-taps.
-- **Browser:** alleen openbare voortgang en tijdelijke files; geen geschiedenis of pagina-inhoud.
+- **Browser:** Openbare bestandsvoortgang, tijdelijke downloadbestanden en lokale procesinformatie over schrijfbare bestandshandles worden gecontroleerd. Procesvragen gebruiken de libproc-API’s van macOS op de achtergrond. Browsergeschiedenis en pagina-inhoud worden niet gelezen.
 - **Media:** MediaRemote-metadata en Core Audio-uitvoer. MediaRemote is privaat, dus huidige build niet rechtstreeks geschikt voor Mac App Store; ontbrekende metadata vallen terug op actieve bronapp.
 - **Netwerk:** Voorspellingen raadplegen China Weather, Open-Meteo en MET Norway afhankelijk van de regio, met aanvullende bronnen bij onvolledige gegevens. Officiële waarschuwingen worden afzonderlijk opgehaald bij China Weather of WeatherKit. `ipinfo.io/country` eenmaal per start: `CN` Gitee/GitHub, elders omgekeerd, fout Gitee eerst. Bilibili alleen-lezen video/playback/CDN; klembordlinkherkenning offline. Actieve accountcontroles benaderen providers; vertaling, AI-opnamebewerking en transcriptieopschoning gekozen model/CLI. Apple-spraak kan netwerk gebruiken naar systeem/taal. Installatie/update afhankelijkheden/CLI, openbaar IP en gekozen netwerkacties doen verzoeken.
 - **Automatisering:** AppleScript/JXA voor lijst, lezen, bewerken, maken, verwijderen van Apple Notities; vraagt toestemming, geen netwerk, opslag in Notities.

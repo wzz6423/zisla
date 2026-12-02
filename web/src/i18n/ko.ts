@@ -228,7 +228,7 @@ export const ko: SiteContent = {
       browserDownloads: {
         title: '브라우저 다운로드 진행률',
         description:
-          'Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera, Arc의 다운로드를 인식해 출처와 실시간 진행률을 화면 위쪽에 표시합니다. 브라우저에서 대상 이름을 제공하면 진행률에 실제 파일 이름을 표시합니다. 시스템 임시 폴더에 .crdownload 파일이 생겼다는 이유만으로 다운로드 카드가 표시되지는 않습니다.',
+          'Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera, Arc의 다운로드를 인식해 출처와 실시간 진행률을 화면 위쪽에 표시합니다. 브라우저에서 대상 이름을 제공하면 진행률에 실제 파일 이름을 표시합니다. 시스템 임시 폴더에 .crdownload 파일이 생겼다는 이유만으로 다운로드 카드가 표시되지는 않습니다. 명령줄 도구의 .part 파일은 브라우저 다운로드 카드를 표시하지 않습니다. 임시 파일이 사라지면 약 0.5초 후 카드를 숨기며, 나중에 전송 성공이 확인되면 폴더 열기를 제공합니다.',
         detail: '브라우저 8종 · 출처 인식 · 완료 알림',
       },
       copyAssistant: {

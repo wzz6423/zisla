@@ -230,7 +230,7 @@ export const en: SiteContent = {
       browserDownloads: {
         title: 'Browser download progress',
         description:
-          'Detects downloads in Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera and Arc, and shows their source and live progress at the top of the screen. Progress shows the actual target filename when the browser makes it available. A .crdownload file in the system temporary folder alone does not trigger a download card.',
+          'Detects downloads in Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera and Arc, and shows their source and live progress at the top of the screen. Progress shows the actual target filename when the browser makes it available. A .crdownload file in the system temporary folder alone does not trigger a download card. Command-line .part files do not create browser download cards. Missing temporary files dismiss their cards after about 0.5 seconds, and a later confirmed successful transfer still offers Open Folder.',
         detail: '8 browsers · Source detection · Completion notice',
       },
       copyAssistant: {

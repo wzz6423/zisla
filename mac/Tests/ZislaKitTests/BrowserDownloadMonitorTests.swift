@@ -1,7 +1,9 @@
 import Combine
+import Darwin
 import Foundation
 import Testing
 import XCTest
+import os
 
 @testable import ZislaCore
 @testable import ZislaKit
@@ -1405,6 +1407,359 @@ struct BrowserDownloadMonitorLifecycleTests {
 
     @Test
     @MainActor
+    func unrelatedPartSiblingCannotFinishPublishedProgress() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let completed = root.appendingPathComponent("report.pdf")
+        let temporary = completed.appendingPathExtension("part")
+        try Data("curl".utf8).write(to: temporary)
+        let monitor = BrowserDownloadMonitor(
+            directories: [root], eventPaths: [], fileNameResolver: { _ in [:] },
+            fileWriterResolver: { _ in .inspected(browserBundleIdentifiers: [], hasOtherProcess: true) }
+        )
+        var transfers: [BrowserCompletedTransfer] = []
+        monitor.onCompletedTransfer = { transfers.append($0) }
+        monitor.start()
+        defer { monitor.stop() }
+        let progress = Progress(totalUnitCount: 100)
+        progress.kind = .file
+        progress.fileOperationKind = .downloading
+        progress.fileURL = completed
+        progress.completedUnitCount = 40
+        progress.publish()
+        defer { progress.unpublish() }
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        #expect(monitor.snapshots.isEmpty)
+        try FileManager.default.moveItem(at: temporary, to: completed)
+        monitor.poll(at: Date())
+        #expect(monitor.snapshots.isEmpty)
+        #expect(transfers.isEmpty)
+        #expect(!progress.isFinished)
+    }
+
+    @Test(arguments: [false, true])
+    @MainActor
+    func hiddenPublishedDownloadStillCompletesAfterCopyAndDelete(_ removedEvent: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let completed = root.appendingPathComponent("report.pdf")
+        let temporary = completed.appendingPathExtension("crdownload")
+        try Data("download".utf8).write(to: temporary)
+        let identity = try #require(BrowserDownloadFileIdentity(url: temporary))
+        let monitor = BrowserDownloadMonitor(directories: [root], eventPaths: [], fileNameResolver: { _ in [:] })
+        var transfers: [BrowserCompletedTransfer] = []
+        monitor.onCompletedTransfer = { transfers.append($0) }
+        monitor.start()
+        defer { monitor.stop() }
+        let progress = Progress(totalUnitCount: 100)
+        progress.kind = .file
+        progress.fileOperationKind = .downloading
+        progress.fileURL = temporary
+        progress.completedUnitCount = 40
+        progress.publish()
+        var isPublished = true
+        defer { if isPublished { progress.unpublish() } }
+        let deadline = ContinuousClock.now + .seconds(3)
+        while monitor.snapshot == nil && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        monitor.handleFileEvent(at: temporary, fileID: identity.inode, renamed: false)
+        try FileManager.default.copyItem(at: temporary, to: completed)
+        try FileManager.default.removeItem(at: temporary)
+        if removedEvent {
+            monitor.handleFileEvent(at: temporary, fileID: identity.inode, renamed: false, removed: true)
+        }
+        let now = Date()
+        monitor.poll(at: now)
+        monitor.poll(at: now.addingTimeInterval(1))
+        #expect(monitor.snapshot == nil)
+        #expect(transfers.isEmpty)
+        progress.fileURL = completed
+        progress.completedUnitCount = 100
+        progress.unpublish()
+        isPublished = false
+        let completionDeadline = ContinuousClock.now + .seconds(3)
+        while transfers.isEmpty && ContinuousClock.now < completionDeadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(transfers.map(\.fileName) == ["report.pdf"])
+        #expect(monitor.snapshot?.isFinished == true)
+    }
+
+    @Test
+    @MainActor
+    func progressKeepsFollowingAnIntermediateTemporaryRename() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let temporary = root.appendingPathComponent("Unconfirmed 123.crdownload")
+        let renamed = root.appendingPathComponent("report.pdf.crdownload")
+        try Data("partial".utf8).write(to: temporary)
+        let identity = try #require(BrowserDownloadFileIdentity(url: temporary))
+        let monitor = BrowserDownloadMonitor(directories: [root], eventPaths: [], fileNameResolver: { _ in [:] })
+        monitor.start()
+        defer { monitor.stop() }
+        let progress = Progress(totalUnitCount: 100)
+        progress.kind = .file
+        progress.fileOperationKind = .downloading
+        progress.fileURL = temporary
+        progress.completedUnitCount = 40
+        progress.publish()
+        defer { progress.unpublish() }
+        let deadline = ContinuousClock.now + .seconds(3)
+        while monitor.snapshot == nil && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        monitor.handleFileEvent(at: temporary, fileID: identity.inode, renamed: false)
+        try FileManager.default.moveItem(at: temporary, to: renamed)
+        monitor.handleFileEvent(at: renamed, fileID: identity.inode, renamed: true)
+        let now = Date()
+        monitor.poll(at: now)
+        monitor.poll(at: now.addingTimeInterval(1))
+        #expect(monitor.snapshot?.fileName == "report.pdf")
+        #expect(monitor.snapshot?.isFinished == false)
+        #expect(monitor.snapshot?.fraction == 0.4)
+    }
+
+    @Test
+    @MainActor
+    func firefoxQuarantineCannotOverrideANonBrowserPartWriter() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let temporary = root.appendingPathComponent("report.pdf.part")
+        try Data("curl".utf8).write(to: temporary)
+        let marker = Data("0081;00000000;Firefox;".utf8)
+        try #require(marker.withUnsafeBytes {
+            setxattr(temporary.path, "com.apple.quarantine", $0.baseAddress, $0.count, 0, 0)
+        } == 0)
+        let identity = try #require(BrowserDownloadFileIdentity(url: temporary))
+        let monitor = BrowserDownloadMonitor(directories: [root], eventPaths: [], fileNameResolver: { _ in [:] })
+        monitor.start()
+        defer { monitor.stop() }
+        monitor.handleFileEvent(
+            at: temporary, fileID: identity.inode, renamed: false,
+            runningBundleIdentifiers: ["org.mozilla.firefox"],
+            writers: .inspected(browserBundleIdentifiers: [], hasOtherProcess: true)
+        )
+        #expect(monitor.snapshots.isEmpty)
+    }
+
+    @Test
+    @MainActor
+    func registrationUsesTheTemporaryIdentityCapturedByTheCallback() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let temporary = root.appendingPathComponent("report.pdf.crdownload")
+        let completed = temporary.deletingPathExtension()
+        try Data("original".utf8).write(to: temporary)
+        let progress = Progress(totalUnitCount: 100)
+        progress.fileURL = temporary
+        progress.completedUnitCount = 40
+        let box = ProgressBox(progress)
+        try FileManager.default.moveItem(at: temporary, to: completed)
+        try Data("replacement".utf8).write(to: temporary)
+        let monitor = BrowserDownloadMonitor(directories: [], eventPaths: [], fileNameResolver: { _ in [:] })
+        var transfers: [BrowserCompletedTransfer] = []
+        monitor.onCompletedTransfer = { transfers.append($0) }
+        monitor.start()
+        defer { monitor.stop() }
+        monitor.register(token: UUID(), box: box, directory: root)
+        monitor.poll(at: Date())
+        #expect(monitor.snapshot?.isFinished == true)
+        #expect(transfers.map(\.fileName) == ["report.pdf"])
+        #expect(try Data(contentsOf: temporary) == Data("replacement".utf8))
+    }
+
+    @Test(arguments: [false, true])
+    @MainActor
+    func pendingWriterInspectionKeepsTheMainActorResponsiveAndRejectsStaleResults(_ restart: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let temporary = root.appendingPathComponent("report.pdf.part")
+        try Data("download".utf8).write(to: temporary)
+        let identity = try #require(BrowserDownloadFileIdentity(url: temporary))
+        let gate = BrowserDownloadWriterGate()
+        let monitor = BrowserDownloadMonitor(
+            directories: [], eventPaths: [], fileNameResolver: { _ in [:] },
+            fileWriterResolver: { _ in await gate.resolve() }
+        )
+        monitor.start()
+        defer { monitor.stop() }
+        for _ in 0..<3 {
+            monitor.handleFileEvent(at: temporary, fileID: identity.inode, renamed: false)
+        }
+        #expect(await XCTWaiter.fulfillment(of: [gate.requested], timeout: 3) == .completed)
+        #expect(await gate.count == 1)
+        #expect(monitor.snapshots.isEmpty)
+        if restart {
+            monitor.stop()
+            monitor.start()
+        } else {
+            try FileManager.default.moveItem(at: temporary, to: root.appendingPathComponent("retired"))
+            try Data("replacement".utf8).write(to: temporary)
+        }
+        await gate.finish()
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        #expect(monitor.snapshots.isEmpty)
+    }
+
+    @Test(arguments: [O_RDONLY, O_WRONLY, O_EVTONLY])
+    func onlyWritableFileHandlesAreDownloadWriters(_ flags: Int32) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let temporary = root.appendingPathComponent("report.pdf.part")
+        try Data("download".utf8).write(to: temporary)
+        let descriptor = open(temporary.path, flags)
+        try #require(descriptor >= 0)
+        defer { close(descriptor) }
+        let writers = await BrowserDownloadFileOpener.writersInBackground(ofFileAt: temporary)
+        #expect(writers == .inspected(browserBundleIdentifiers: [], hasOtherProcess: flags == O_WRONLY))
+    }
+
+    @Test
+    func closingUnrelatedFileDescriptorsDoesNotMakeWriterInspectionUnknown() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let temporary = root.appendingPathComponent("report.pdf.part")
+        let unrelated = root.appendingPathComponent("unrelated.tmp")
+        try Data("download".utf8).write(to: temporary)
+        try Data("other".utf8).write(to: unrelated)
+        let identity = try #require(BrowserDownloadFileIdentity(url: temporary))
+        let descriptor = open(temporary.path, O_RDONLY)
+        try #require(descriptor >= 0)
+        defer { close(descriptor) }
+        let stopped = OSAllocatedUnfairLock(initialState: false)
+        let group = DispatchGroup()
+        defer {
+            stopped.withLock { $0 = true }
+            group.wait()
+        }
+        for _ in 0..<2 {
+            group.enter()
+            DispatchQueue.global(qos: .userInitiated).async {
+                defer { group.leave() }
+                while !stopped.withLock({ $0 }) {
+                    let fd = open(unrelated.path, O_RDONLY)
+                    if fd >= 0 { close(fd) }
+                }
+            }
+        }
+        for _ in 0..<200 {
+            #expect(BrowserDownloadFileOpener.hasWriteHandle(pid: getpid(), identity: identity) == false)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    @MainActor
+    func firefoxFinishesWhileInitialWriterInspectionIsPending(_ publishedProgress: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let temporary = root.appendingPathComponent("report.pdf.part")
+        let completed = temporary.deletingPathExtension()
+        try Data("download".utf8).write(to: temporary)
+        let identity = try #require(BrowserDownloadFileIdentity(url: temporary))
+        let gate = BrowserDownloadWriterGate()
+        let delivered = XCTestExpectation(description: "Firefox completion delivered")
+        let monitor = BrowserDownloadMonitor(
+            directories: [root], eventPaths: [], fileNameResolver: { _ in [:] },
+            fileWriterResolver: { _ in await gate.resolve() }
+        )
+        var transfers: [BrowserCompletedTransfer] = []
+        monitor.onCompletedTransfer = { transfers.append($0); delivered.fulfill() }
+        monitor.start()
+        defer { monitor.stop() }
+        let progress = Progress(totalUnitCount: 100)
+        progress.kind = .file
+        progress.fileURL = temporary
+        progress.completedUnitCount = 40
+        if publishedProgress { progress.publish() }
+        var isPublished = publishedProgress
+        defer { if isPublished { progress.unpublish() } }
+        monitor.handleFileEvent(at: temporary, fileID: identity.inode, renamed: false)
+        #expect(await XCTWaiter.fulfillment(of: [gate.requested], timeout: 3) == .completed)
+        try FileManager.default.moveItem(at: temporary, to: completed)
+        monitor.handleFileEvent(at: completed, fileID: identity.inode, renamed: true)
+        if publishedProgress {
+            progress.fileURL = completed
+            progress.completedUnitCount = 100
+            progress.unpublish()
+            isPublished = false
+        }
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        #expect(transfers.isEmpty)
+        await gate.finish()
+        #expect(await XCTWaiter.fulfillment(of: [delivered], timeout: 3) == .completed)
+        #expect(transfers.map(\.fileName) == ["report.pdf"])
+        #expect(monitor.snapshot?.isFinished == true)
+    }
+
+    @Test
+    @MainActor
+    func curlReusingTemporaryPathDoesNotDiscardHiddenFirefoxCompletion() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let temporary = root.appendingPathComponent("report.pdf.part")
+        let completed = temporary.deletingPathExtension()
+        try Data("Firefox".utf8).write(to: temporary)
+        let identity = try #require(BrowserDownloadFileIdentity(url: temporary))
+        let delivered = XCTestExpectation(description: "Original Firefox completion delivered")
+        let monitor = BrowserDownloadMonitor(
+            directories: [root], eventPaths: [], fileNameResolver: { _ in [:] },
+            fileWriterResolver: { _ in .inspected(browserBundleIdentifiers: ["org.mozilla.firefox"], hasOtherProcess: false) }
+        )
+        var transfers: [BrowserCompletedTransfer] = []
+        monitor.onCompletedTransfer = { transfers.append($0); delivered.fulfill() }
+        monitor.start()
+        defer { monitor.stop() }
+        monitor.handleFileEvent(at: temporary, fileID: identity.inode, renamed: false,
+                                writers: .inspected(browserBundleIdentifiers: ["org.mozilla.firefox"], hasOtherProcess: false))
+        let progress = Progress(totalUnitCount: 100)
+        progress.kind = .file
+        progress.fileURL = temporary
+        progress.completedUnitCount = 40
+        progress.publish()
+        var isPublished = true
+        defer { if isPublished { progress.unpublish() } }
+        let deadline = ContinuousClock.now + .seconds(3)
+        while monitor.snapshot?.fraction != 0.4 && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try FileManager.default.copyItem(at: temporary, to: completed)
+        try FileManager.default.moveItem(at: temporary, to: root.appendingPathComponent("retired.part"))
+        let now = Date()
+        monitor.poll(at: now)
+        monitor.poll(at: now.addingTimeInterval(1))
+        #expect(monitor.snapshot == nil)
+        try Data("curl".utf8).write(to: temporary)
+        let replacement = try #require(BrowserDownloadFileIdentity(url: temporary))
+        #expect(replacement != identity)
+        monitor.handleFileEvent(at: temporary, fileID: replacement.inode, renamed: false,
+                                writers: .inspected(browserBundleIdentifiers: [], hasOtherProcess: true))
+        progress.fileURL = completed
+        progress.completedUnitCount = 100
+        progress.unpublish()
+        isPublished = false
+        #expect(await XCTWaiter.fulfillment(of: [delivered], timeout: 3) == .completed)
+        #expect(transfers.map(\.fileName) == ["report.pdf"])
+    }
+
+    @Test
+    @MainActor
     func crossFolderRenameOffersDestinationAndReleasesOldFolder() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let downloads = root.appendingPathComponent("Downloads", isDirectory: true)
@@ -2008,6 +2363,25 @@ private actor FileNameResolutionCounter {
     private(set) var count = 0
 
     func record() { count += 1 }
+}
+
+private actor BrowserDownloadWriterGate {
+    nonisolated let requested = XCTestExpectation(description: "writer inspection started")
+    private var continuation: CheckedContinuation<BrowserDownloadFileWriters, Never>?
+    private(set) var count = 0
+
+    func resolve() async -> BrowserDownloadFileWriters {
+        count += 1
+        return await withCheckedContinuation {
+            continuation = $0
+            requested.fulfill()
+        }
+    }
+
+    func finish() {
+        continuation?.resume(returning: .inspected(browserBundleIdentifiers: ["org.mozilla.firefox"], hasOtherProcess: false))
+        continuation = nil
+    }
 }
 
 struct BrowserDownloadSnapshotTests {

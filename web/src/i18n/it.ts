@@ -232,7 +232,7 @@ export const it = createCatalog({
       browserDownloads: {
         title: 'Progresso dei download del browser',
         description:
-          'Rileva i download di Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera e Arc, mostrando origine e progresso in tempo reale in alto. L’avanzamento mostra il vero nome del file di destinazione quando il browser lo fornisce. La sola presenza di un file .crdownload nella cartella temporanea di sistema non fa comparire una scheda di download.',
+          'Rileva i download di Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera e Arc, mostrando origine e progresso in tempo reale in alto. L’avanzamento mostra il vero nome del file di destinazione quando il browser lo fornisce. La sola presenza di un file .crdownload nella cartella temporanea di sistema non fa comparire una scheda di download. I file .part degli strumenti da riga di comando non creano schede di download del browser. Quando il file temporaneo scompare, la scheda viene nascosta dopo circa 0,5 secondi. Un trasferimento confermato in seguito continua a offrire Apri cartella.',
         detail: '8 browser · Rilevamento origine · Avviso di completamento',
       },
       copyAssistant: {
