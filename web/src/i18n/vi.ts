@@ -357,12 +357,12 @@ export const vi = createCatalog({
         "entry": "Cài đặt → Tính năng → Hàng bổ sung của thanh menu",
         "steps": [
           "Bật “Hiện hàng bổ sung”.",
-          "Cấp quyền Trợ năng, sau đó chọn mục từ các ứng dụng đang chạy.",
-          "Bấm biểu tượng mới trên thanh menu để mở hoặc đóng hàng. Bấm một mục để thực hiện thao tác của mục đó hoặc bấm ghim để giữ hàng mở."
+          "Cấp quyền Trợ năng và chọn các mục trên thanh menu. Để hiển thị giao diện gốc, hãy cho phép Ghi màn hình khi mục gốc đang hiển thị.",
+          "Mở hàng bằng biểu tượng riêng rồi ghim để giữ hàng mở. Để bỏ mục gốc, chọn “Ẩn trong Cài đặt hệ thống”, đổi cài đặt rồi quay lại xác nhận. Dùng cùng cài đặt đó để khôi phục."
         ],
         "shortcuts": "Dùng biểu tượng mới trên thanh menu để mở hoặc đóng hàng.",
-        "permissions": "Cần quyền Trợ năng. Mục bị phần khuyết che chỉ dùng được khi ứng dụng cung cấp một mục có thể nhận diện và thao tác. Nếu thiếu biểu tượng Zisla trên macOS 27, hãy kiểm tra Cài đặt hệ thống → Thanh menu.",
-        "output": "Hàng hiển thị biểu tượng ứng dụng. macOS giữ các mục gốc trên thanh menu ở vị trí hiện tại."
+        "permissions": "Quyền Trợ năng dùng để tìm và thao tác với mục. Ghi màn hình dùng để chụp các mục đã chọn. macOS luôn hiển thị đồng hồ. Công tắc hệ thống của ứng dụng áp dụng cho mọi mục thanh menu của ứng dụng đó.",
+        "output": "Hàng hiển thị ảnh chụp của mục hoặc tên mục. Khi mục gốc bị ẩn, ảnh chụp cuối vẫn nằm trong bộ nhớ. Mục không còn khả dụng nếu macOS ngừng cung cấp thao tác."
       },
       "playback": {
         "title": "Chọn phát và trộn âm lượng app",

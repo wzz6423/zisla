@@ -6,6 +6,10 @@ import ZislaCore
 import ZislaKit
 
 enum MenuBarOverflowPlacement {
+    static func rowHeight(on screen: ScreenSnapshot) -> CGFloat {
+        min(32, max(24, screen.menuBarHeightFallback))
+    }
+
     static func anchor(on screen: ScreenSnapshot, rect: CGRect) -> CGFloat? {
         guard !rect.isEmpty,
               rect.midY >= screen.frame.maxY - max(screen.safeAreaInsets.top, screen.menuBarHeightFallback),
@@ -31,11 +35,55 @@ enum MenuBarOverflowPlacement {
     }
 }
 
+struct MenuBarOverflowSystemPlacement {
+    enum Change {
+        case hide
+        case restore
+    }
+
+    private(set) var pending: [MenuBarOverflowItemID: Change] = [:]
+    private(set) var hiddenByUser: Set<MenuBarOverflowItemID> = []
+
+    mutating func request(for id: MenuBarOverflowItemID) {
+        pending[id] = hiddenByUser.contains(id) ? .restore : .hide
+    }
+
+    mutating func cancel(for id: MenuBarOverflowItemID) {
+        pending.removeValue(forKey: id)
+    }
+
+    mutating func confirm(for id: MenuBarOverflowItemID, visible: Bool, trusted: Bool) {
+        guard trusted, let request = pending[id] else { return }
+        switch request {
+        case .hide:
+            guard !visible else { return }
+            hiddenByUser.insert(id)
+        case .restore:
+            guard visible else { return }
+            hiddenByUser.remove(id)
+        }
+        pending.removeValue(forKey: id)
+    }
+
+    mutating func observeVisible(_ visible: Set<MenuBarOverflowItemID>) {
+        hiddenByUser.subtract(visible.filter { pending[$0] != .restore })
+    }
+
+    mutating func keepOnly(_ selected: Set<MenuBarOverflowItemID>) {
+        pending = pending.filter { selected.contains($0.key) }
+        hiddenByUser.formIntersection(selected)
+    }
+}
+
 @MainActor
 final class MenuBarOverflowController: NSObject, ObservableObject {
     @Published private(set) var preferences = MenuBarOverflowSettings()
     @Published private(set) var items: [MenuBarOverflowItem] = []
     @Published private(set) var hasAccessibility = false
+    @Published private(set) var hasScreenRecording = false
+    @Published private(set) var previews: [MenuBarOverflowItemID: MenuBarOverflowPreview] = [:]
+    @Published private(set) var currentPreviewIDs: Set<MenuBarOverflowItemID> = []
+    @Published private(set) var systemPlacement = MenuBarOverflowSystemPlacement()
     @Published private(set) var isRefreshing = false
     @Published private var activatingItemID: MenuBarOverflowItemID?
     @Published private(set) var unconfirmedAction = false
@@ -47,7 +95,7 @@ final class MenuBarOverflowController: NSObject, ObservableObject {
     }
 
     var hasAvailableSelection: Bool {
-        let availableIDs = Set(items.map(\.id))
+        let availableIDs = Set(items.filter { $0.action != nil }.map(\.id))
         return preferences.selections.contains { availableIDs.contains($0.id) }
     }
 
@@ -56,6 +104,8 @@ final class MenuBarOverflowController: NSObject, ObservableObject {
     private var openSettings: (() -> Void)?
     private var inventory: MenuBarOverflowInventory<AXUIElement> = .system()
     private var inventoryTask: Task<Void, Never>?
+    private var previewTask: Task<Void, Never>?
+    private var placementToConfirm: MenuBarOverflowItemID?
     private var isPickerVisible = false
     private var refreshPending = false
     private var activationTask: Task<Void, Never>?
@@ -91,6 +141,7 @@ final class MenuBarOverflowController: NSObject, ObservableObject {
     }
 
     func refresh() {
+        updateScreenRecording()
         guard preferences.enabled, updateAccessibility() else { return }
         guard inventoryTask == nil else {
             refreshPending = true
@@ -98,7 +149,14 @@ final class MenuBarOverflowController: NSObject, ObservableObject {
         }
         let ownPID = ProcessInfo.processInfo.processIdentifier
         let ownBundle = Bundle.main.bundleIdentifier
-        let running = NSWorkspace.shared.runningApplications.compactMap { app -> MenuBarOverflowApplication? in
+        var applications = NSWorkspace.shared.runningApplications
+        if #available(macOS 27.0, *),
+           !applications.contains(where: { $0.bundleIdentifier == MenuBarOverflowApplication.menuBarAgentID }) {
+            applications += NSRunningApplication.runningApplications(
+                withBundleIdentifier: MenuBarOverflowApplication.menuBarAgentID
+            )
+        }
+        let running = applications.compactMap { app -> MenuBarOverflowApplication? in
             guard !app.isTerminated, app.processIdentifier > 0, app.processIdentifier != ownPID,
                   let bundle = app.bundleIdentifier, bundle != ownBundle
             else { return nil }
@@ -107,15 +165,30 @@ final class MenuBarOverflowController: NSObject, ObservableObject {
                 name: app.localizedName ?? bundle, launchDate: app.launchDate
             )
         }
+        let display = inventoryDisplay
+        let scope = display?.scope ?? MenuBarOverflowInventoryScope()
 
         isRefreshing = true
         inventoryTask = Task { [weak self, inventory] in
-            let current = await inventory.refresh(running)
+            let current = await inventory.refresh(running, scope: scope)
             guard let self, !Task.isCancelled else { return }
             inventoryTask = nil
             isRefreshing = false
             guard updateAccessibility() else { return }
             items = current
+            let windows = MenuBarOverflowWindow.onScreen()
+            let visibleOriginals = Set(current.compactMap {
+                let hasVisibleSlot = $0.hasSystemSlot && $0.bounds.map(scope.contains) == true
+                let hasStatusWindow = MenuBarOverflowCapturePlan.make(for: $0, scope: scope, windows: windows) != nil
+                return hasVisibleSlot || hasStatusWindow ? $0.id : nil
+            })
+            systemPlacement.observeVisible(visibleOriginals)
+            if let placementToConfirm {
+                systemPlacement.confirm(for: placementToConfirm, visible: visibleOriginals.contains(placementToConfirm),
+                                        trusted: display != nil && AccessibilityPermission.isTrusted)
+                self.placementToConfirm = nil
+            }
+            capturePreviews(on: display)
             locatePanel()
             if refreshPending {
                 refreshPending = false
@@ -140,13 +213,38 @@ final class MenuBarOverflowController: NSObject, ObservableObject {
         refresh()
     }
 
+    func openScreenRecordingSettings() {
+        if !CGPreflightScreenCaptureAccess(), !CGRequestScreenCaptureAccess() {
+            NSWorkspace.shared.open(OnboardingPermissionID.screenRecording.settingsURL)
+        }
+        refresh()
+    }
+
+    func openSystemMenuSettings(for id: MenuBarOverflowItemID) {
+        guard preferences.enabled, preferences.selections.contains(where: { $0.id == id }),
+              let url = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension"),
+              NSWorkspace.shared.open(url)
+        else { return }
+        systemPlacement.request(for: id)
+    }
+
+    func cancelSystemPlacement(for id: MenuBarOverflowItemID) {
+        systemPlacement.cancel(for: id)
+    }
+
+    func confirmSystemPlacement(for id: MenuBarOverflowItemID) {
+        guard !isRefreshing, updateAccessibility(), systemPlacement.pending[id] != nil else { return }
+        placementToConfirm = id
+        refresh()
+    }
+
     func showItemSettings() {
         if !preferences.pinned { closePanel() }
         openSettings?()
     }
 
     func add(_ item: MenuBarOverflowItem) {
-        guard preferences.enabled, updateAccessibility(), itemsByID[item.id] == item,
+        guard preferences.enabled, updateAccessibility(), item.action != nil, itemsByID[item.id] == item,
               !preferences.selections.contains(where: { $0.id == item.id })
         else { return }
         settingsStore.settings.menuBarOverflow.selections.append(MenuBarOverflowSelection(id: item.id, name: item.name))
@@ -157,7 +255,7 @@ final class MenuBarOverflowController: NSObject, ObservableObject {
     }
 
     func activate(_ item: MenuBarOverflowItem) {
-        guard panel != nil, activationTask == nil, updateAccessibility(),
+        guard panel != nil, activationTask == nil, updateAccessibility(), item.action != nil,
               preferences.selections.contains(where: { $0.id == item.id }), itemsByID[item.id] == item
         else { return }
         unconfirmedAction = false
@@ -170,6 +268,7 @@ final class MenuBarOverflowController: NSObject, ObservableObject {
             switch result {
             case .sent:
                 if !preferences.pinned { closePanel() }
+                else { refresh() }
             case .permissionRequired:
                 _ = updateAccessibility()
             case .unavailable, .unconfirmed:
@@ -205,6 +304,7 @@ final class MenuBarOverflowController: NSObject, ObservableObject {
     }
 
     private func apply(_ preferences: MenuBarOverflowSettings) {
+        let selectionsChanged = preferences.selections != self.preferences.selections
         self.preferences = preferences
         guard preferences.enabled else {
             if statusItem != nil { removeStatusItem() }
@@ -216,6 +316,13 @@ final class MenuBarOverflowController: NSObject, ObservableObject {
         if statusItem == nil {
             installStatusItem()
             if preferences.pinned { showPanel(at: nil) }
+        }
+        if selectionsChanged {
+            let selected = Set(preferences.selections.map(\.id))
+            systemPlacement.keepOnly(selected)
+            previews = previews.filter { selected.contains($0.key) }
+            currentPreviewIDs.formIntersection(selected)
+            capturePreviews(on: inventoryDisplay)
         }
         locatePanel()
     }
@@ -256,6 +363,7 @@ final class MenuBarOverflowController: NSObject, ObservableObject {
                     displayID = nil
                     clickAnchorX = nil
                     locatePanel()
+                    refresh()
                 } else {
                     closePanel()
                 }
@@ -279,7 +387,10 @@ final class MenuBarOverflowController: NSObject, ObservableObject {
         hidePanel()
         enabledSubscriptions.removeAll()
         clearInventory()
+        clearPreviews()
+        systemPlacement = MenuBarOverflowSystemPlacement()
         hasAccessibility = false
+        hasScreenRecording = false
         if let statusItem {
             cancelExpandedSession()
             NSStatusBar.system.removeStatusItem(statusItem)
@@ -310,7 +421,10 @@ final class MenuBarOverflowController: NSObject, ObservableObject {
         let trusted = AccessibilityPermission.isTrusted
         if hasAccessibility != trusted {
             hasAccessibility = trusted
-            if !trusted { clearInventory() }
+            if !trusted {
+                clearInventory()
+                clearPreviews()
+            }
         }
         return trusted
     }
@@ -318,11 +432,58 @@ final class MenuBarOverflowController: NSObject, ObservableObject {
     private func clearInventory() {
         inventoryTask?.cancel()
         inventoryTask = nil
+        previewTask?.cancel()
+        previewTask = nil
+        currentPreviewIDs.removeAll()
+        placementToConfirm = nil
         refreshPending = false
         inventory = .system()
         items = []
         isRefreshing = false
         cancelActivation()
+    }
+
+    private func updateScreenRecording() {
+        let granted = CGPreflightScreenCaptureAccess()
+        if hasScreenRecording != granted {
+            hasScreenRecording = granted
+            if !granted { clearPreviews() }
+        }
+    }
+
+    private func clearPreviews() {
+        previewTask?.cancel()
+        previewTask = nil
+        previews.removeAll()
+        currentPreviewIDs.removeAll()
+    }
+
+    private var inventoryDisplay: MenuBarOverflowDisplay? {
+        let screen = NSScreen.screens.first { ScreenSnapshot(screen: $0)?.displayID == displayID }
+            ?? WindowPlacement.screenUnderMouse()
+        return screen.flatMap { MenuBarOverflowDisplay(screen: $0, excluding: statusButtonRect) }
+    }
+
+    private func capturePreviews(on display: MenuBarOverflowDisplay?) {
+        previewTask?.cancel()
+        previewTask = nil
+        guard hasScreenRecording, let display else { return }
+        let itemsByID = itemsByID
+        let selected = preferences.selections.compactMap { itemsByID[$0.id] }
+        guard !selected.isEmpty else {
+            currentPreviewIDs.removeAll()
+            return
+        }
+        previewTask = Task { [weak self, inventory] in
+            let captured = await MenuBarOverflowPreviewCapture.capture(selected, display: display, inventory: inventory)
+            guard let self, !Task.isCancelled else { return }
+            previewTask = nil
+            updateScreenRecording()
+            guard hasScreenRecording, updateAccessibility() else { return }
+            previews.merge(captured) { _, new in new }
+            currentPreviewIDs = Set(captured.keys)
+            locatePanel()
+        }
     }
 
     private func cancelActivation() {
@@ -373,7 +534,9 @@ final class MenuBarOverflowController: NSObject, ObservableObject {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard let self, !Task.isCancelled else { return }
                 let wasTrusted = hasAccessibility
-                if updateAccessibility(), !wasTrusted { refresh() }
+                let couldCapture = hasScreenRecording
+                updateScreenRecording()
+                if updateAccessibility(), !wasTrusted || (hasScreenRecording && !couldCapture) { refresh() }
                 locatePanel()
             }
         }
@@ -406,9 +569,11 @@ final class MenuBarOverflowController: NSObject, ObservableObject {
         let width: CGFloat = if !hasAccessibility || !hasAvailableSelection || unconfirmedAction {
             344
         } else {
-            min(480, 84 + CGFloat(preferences.selections.count) * 38)
+            min(520, 66 + preferences.selections.reduce(0) {
+                $0 + min(144, max(32, (previews[$1.id]?.width ?? 72) + 8))
+            })
         }
-        let frame = MenuBarOverflowPlacement.frame(size: CGSize(width: width, height: 46),
+        let frame = MenuBarOverflowPlacement.frame(size: CGSize(width: width, height: MenuBarOverflowPlacement.rowHeight(on: screen)),
                                                    screen: screen, anchorX: anchor ?? clickAnchorX)
         if panel.frame != frame { panel.setFrame(frame, display: true) }
     }

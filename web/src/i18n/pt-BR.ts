@@ -468,12 +468,12 @@ export const ptBR = createCatalog({
         "entry": "Ajustes → Recursos → Linha extra da barra de menus",
         "steps": [
           "Ative “Mostrar linha extra”.",
-          "Conceda acesso de Acessibilidade e escolha itens dos apps em execução.",
-          "Clique no novo ícone da barra de menus para abrir ou fechar a linha. Clique em um item para executar sua ação ou no alfinete para manter a linha aberta."
+          "Conceda acesso de Acessibilidade e escolha itens da barra de menus. Para mostrar a aparência original, autorize a gravação de tela enquanto o item original estiver visível.",
+          "Abra a linha pelo ícone dedicado ou fixe-a com o alfinete. Para remover o original, escolha “Ocultar nos Ajustes do Sistema”, altere a configuração e volte para confirmar. Restaure o item pelo mesmo ajuste."
         ],
         "shortcuts": "Use o novo ícone da barra de menus para abrir ou fechar a linha.",
-        "permissions": "O acesso de Acessibilidade é obrigatório. Itens atrás do recorte funcionam quando o app oferece um elemento identificável e acionável. Se o ícone do Zisla não aparecer no macOS 27, verifique Ajustes do Sistema → Barra de Menus.",
-        "output": "A linha usa ícones dos apps. O macOS mantém os itens originais da barra de menus nas posições atuais."
+        "permissions": "A Acessibilidade permite encontrar e acionar itens. A gravação de tela captura os itens escolhidos. O macOS mantém o relógio visível. O botão do sistema de um app se aplica a todos os itens da barra de menus dele.",
+        "output": "A linha mostra o item capturado ou seu nome. Ao ocultar o original, a última captura fica na memória. O item fica indisponível se o macOS deixar de oferecer a ação."
       },
       "playback": {
         "title": "Escolha reprodução e misture volumes",

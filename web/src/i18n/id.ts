@@ -357,12 +357,12 @@ export const id = createCatalog({
         "entry": "Pengaturan → Fitur → Baris tambahan bar menu",
         "steps": [
           "Aktifkan Tampilkan baris tambahan.",
-          "Berikan akses Aksesibilitas, lalu pilih item dari app yang sedang berjalan.",
-          "Klik ikon bar menu baru untuk membuka atau menutup baris. Klik item untuk menjalankan tindakannya, atau klik pin agar baris tetap terbuka."
+          "Berikan akses Aksesibilitas dan pilih item bar menu. Untuk menampilkan rupa aslinya, izinkan Perekaman Layar saat item asli terlihat.",
+          "Klik ikon khusus untuk membuka baris atau klik pin agar baris tetap terbuka. Untuk menghapus item asli, pilih Sembunyikan lewat Pengaturan Sistem, ubah pengaturannya, lalu kembali dan konfirmasi. Pulihkan lewat pengaturan yang sama."
         ],
         "shortcuts": "Gunakan ikon bar menu baru untuk membuka atau menutup baris.",
-        "permissions": "Akses Aksesibilitas diperlukan. Item di balik takik berfungsi jika app menyediakan elemen yang dapat dikenali dan diaktifkan. Jika ikon Zisla tidak terlihat di macOS 27, periksa Pengaturan Sistem → Bar Menu.",
-        "output": "Baris menggunakan ikon app. Item asli tetap berada di lokasi sebelumnya di macOS."
+        "permissions": "Aksesibilitas memungkinkan Zisla menemukan dan mengaktifkan item. Perekaman Layar menangkap item pilihan. macOS tetap menampilkan jam. Sakelar suatu app berlaku untuk semua item bar menunya.",
+        "output": "Baris menampilkan item yang ditangkap atau namanya. Saat item disembunyikan, tangkapan terakhir tetap di memori. Item tidak tersedia jika macOS berhenti menyediakan tindakannya."
       },
       "playback": {
         "title": "Pilih pemutaran dan campur volume aplikasi",

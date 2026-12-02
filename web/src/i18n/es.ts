@@ -468,12 +468,12 @@ export const es = createCatalog({
         "entry": "Ajustes → Funciones → Fila adicional de la barra de menús",
         "steps": [
           "Activa «Mostrar fila adicional».",
-          "Concede acceso de accesibilidad y elige ítems de las apps en ejecución.",
-          "Haz clic en el icono nuevo de la barra de menús para abrir o cerrar la fila. Haz clic en un ítem para ejecutar su acción o en la chincheta para dejar la fila abierta."
+          "Concede permisos de accesibilidad y elige ítems de la barra de menús. Para ver su aspecto original, permite la grabación de pantalla mientras el ítem original esté visible.",
+          "Haz clic en el icono independiente para abrir la fila, o fíjala con la chincheta. Para quitar el original, elige «Ocultar en Ajustes del Sistema», cambia su control y vuelve para confirmar. Usa esos mismos ajustes para restaurarlo."
         ],
         "shortcuts": "Usa el icono nuevo de la barra de menús para abrir o cerrar la fila.",
-        "permissions": "Requiere acceso de accesibilidad. Los ítems detrás de la muesca funcionan si su app ofrece un elemento identificable y accionable. Si el icono de Zisla no aparece en macOS 27, revisa Ajustes del Sistema → Barra de menús.",
-        "output": "La fila usa los iconos de las apps. macOS mantiene los ítems en sus posiciones originales en su lugar."
+        "permissions": "La accesibilidad permite buscar y accionar ítems. La grabación de pantalla captura los ítems elegidos. macOS siempre muestra el reloj. El interruptor de cada app afecta a todos sus ítems de la barra de menús.",
+        "output": "La fila muestra el ítem capturado o su nombre. Al ocultar el ítem, conserva en memoria la última captura. El ítem deja de estar disponible si macOS retira su acción."
       },
       "playback": {
         "title": "Elige reproducción y mezcla el volumen de apps",

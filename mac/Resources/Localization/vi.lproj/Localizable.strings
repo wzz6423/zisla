@@ -3835,3 +3835,13 @@
 "没有可操作的菜单栏项目" = "Không có mục thanh menu nào có thể thao tác";
 "菜单栏项目不可用" = "Mục trên thanh menu không khả dụng";
 "无法确认菜单栏项目的响应" = "Không xác nhận được phản hồi của mục trên thanh menu";
+
+"上次捕捉的菜单栏外观" = "Giao diện thanh menu được chụp lần gần nhất";
+"屏幕录制权限用于显示菜单栏项目的实际外观" = "Quyền Ghi màn hình cho phép hiển thị giao diện thực của các mục trên thanh menu";
+"在系统设置中调整原项目后确认。时钟等固定项目由 macOS 管理。" = "Xác nhận sau khi thay đổi mục gốc trong Cài đặt hệ thống. macOS quản lý các mục cố định như đồng hồ.";
+"确认已从系统栏移出" = "Xác nhận đã bỏ khỏi thanh menu";
+"确认已恢复到系统栏" = "Xác nhận đã khôi phục vào thanh menu";
+"已确认移出系统栏" = "Đã xác nhận bỏ khỏi thanh menu";
+"在系统设置中恢复" = "Khôi phục trong Cài đặt hệ thống";
+"在系统设置中收纳" = "Ẩn trong Cài đặt hệ thống";
+"系统未提供项目操作" = "macOS không cung cấp thao tác";

@@ -468,12 +468,12 @@ export const it = createCatalog({
         "entry": "Impostazioni → Funzioni → Riga aggiuntiva della barra dei menu",
         "steps": [
           "Attiva «Mostra la riga aggiuntiva».",
-          "Consenti l’accesso ad Accessibilità e scegli elementi dalle app in esecuzione.",
-          "Fai clic sulla nuova icona nella barra dei menu per aprire o chiudere la riga. Fai clic su un elemento per eseguirne l’azione o sulla puntina per lasciare aperta la riga."
+          "Consenti l’accesso ad Accessibilità e scegli gli elementi della barra dei menu. Per vedere l’aspetto originale, consenti la registrazione dello schermo mentre l’elemento è visibile.",
+          "Apri la riga con l’icona dedicata e fissala con la puntina, se vuoi. Per rimuovere l’originale, scegli «Nascondi in Impostazioni di Sistema», cambia l’impostazione e torna a confermare. Ripristina l’elemento nelle stesse impostazioni."
         ],
         "shortcuts": "Usa la nuova icona nella barra dei menu per aprire o chiudere la riga.",
-        "permissions": "Richiede l’accesso ad Accessibilità. Gli elementi dietro la tacca funzionano se l’app li rende riconoscibili e utilizzabili. Se in macOS 27 manca l’icona di Zisla, controlla Impostazioni di Sistema → Barra dei menu.",
-        "output": "La riga usa le icone delle app. macOS conserva gli elementi originali nelle loro posizioni."
+        "permissions": "Accessibilità permette di trovare e azionare gli elementi. La registrazione dello schermo acquisisce gli elementi scelti. macOS mantiene visibile l’orologio. L’interruttore di un’app si applica a tutti i suoi elementi della barra dei menu.",
+        "output": "La riga mostra l’elemento acquisito o il suo nome. Quando lo nascondi, l’ultima acquisizione resta in memoria. Gli elementi diventano indisponibili se macOS smette di fornire un’azione."
       },
       "playback": {
         "title": "Scegli la riproduzione e i volumi delle app",

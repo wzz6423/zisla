@@ -3834,3 +3834,13 @@
 "没有可操作的菜单栏项目" = "No actionable menu bar items";
 "菜单栏项目不可用" = "Menu bar item unavailable";
 "无法确认菜单栏项目的响应" = "Could not confirm the menu bar item responded";
+
+"上次捕捉的菜单栏外观" = "Last captured menu bar appearance";
+"屏幕录制权限用于显示菜单栏项目的实际外观" = "Screen Recording access displays the actual appearance of menu bar items";
+"在系统设置中调整原项目后确认。时钟等固定项目由 macOS 管理。" = "Confirm after changing the original item in System Settings. macOS manages fixed items such as the clock.";
+"确认已从系统栏移出" = "Confirm Removal from Menu Bar";
+"确认已恢复到系统栏" = "Confirm Restoration to Menu Bar";
+"已确认移出系统栏" = "Removal from the menu bar confirmed";
+"在系统设置中恢复" = "Restore in System Settings";
+"在系统设置中收纳" = "Hide in System Settings";
+"系统未提供项目操作" = "Actions unavailable from macOS";

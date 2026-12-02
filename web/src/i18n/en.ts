@@ -468,12 +468,12 @@ export const en: SiteContent = {
         "entry": "Settings → Features → Menu Bar Overflow",
         "steps": [
           "Turn on Show Overflow Row.",
-          "Grant Accessibility access, then choose items from running apps.",
-          "Click the new menu bar icon to toggle the row. Click an item to invoke its action, or click the pin to keep the row open."
+          "Grant Accessibility access and choose menu bar items. For the original appearance, allow Screen Recording while the original item is visible.",
+          "Click the separate menu bar icon to open the row or use the pin to keep it open. To remove the original, choose Hide in System Settings, change its system control, then return to confirm. Use the same settings to restore it."
         ],
         "shortcuts": "Use the new menu bar icon to open or close the row.",
-        "permissions": "Accessibility access is required. Items behind the notch work only when their app exposes an identifiable, actionable item. On macOS 27, check System Settings → Menu Bar if the Zisla icon is missing.",
-        "output": "The row uses app icons. macOS keeps the original menu bar items in their current locations."
+        "permissions": "Accessibility enables discovery and actions. Screen Recording is used to capture selected items. macOS keeps the clock visible. An app’s system switch applies to all of that app’s menu bar items.",
+        "output": "The row shows the captured item or its name. It keeps the last capture in memory when the item is hidden. Items become unavailable if macOS stops exposing their action."
       },
       "playback": {
         "title": "Choose playback and mix application volume",

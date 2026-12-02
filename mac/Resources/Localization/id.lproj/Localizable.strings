@@ -3835,3 +3835,13 @@
 "没有可操作的菜单栏项目" = "Tidak ada item bar menu yang dapat diaktifkan";
 "菜单栏项目不可用" = "Item bar menu tidak tersedia";
 "无法确认菜单栏项目的响应" = "Respons item bar menu tidak dapat dikonfirmasi";
+
+"上次捕捉的菜单栏外观" = "Tampilan bar menu dari tangkapan terakhir";
+"屏幕录制权限用于显示菜单栏项目的实际外观" = "Akses Perekaman Layar memperlihatkan tampilan asli item bar menu";
+"在系统设置中调整原项目后确认。时钟等固定项目由 macOS 管理。" = "Konfirmasi setelah mengubah item asli di Pengaturan Sistem. macOS mengelola item tetap seperti jam.";
+"确认已从系统栏移出" = "Konfirmasi penghapusan dari bar menu";
+"确认已恢复到系统栏" = "Konfirmasi pemulihan ke bar menu";
+"已确认移出系统栏" = "Penghapusan dari bar menu dikonfirmasi";
+"在系统设置中恢复" = "Pulihkan lewat Pengaturan Sistem";
+"在系统设置中收纳" = "Sembunyikan lewat Pengaturan Sistem";
+"系统未提供项目操作" = "Tindakan tidak tersedia dari macOS";

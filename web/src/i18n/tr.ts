@@ -358,12 +358,12 @@ export const tr = createCatalog({
         "entry": "Ayarlar → Özellikler → Menü çubuğu ek satırı",
         "steps": [
           "“Ek satırı göster” seçeneğini açın.",
-          "Erişilebilirlik iznini verin ve çalışan uygulamalardan öğeler seçin.",
-          "Satırı açmak veya kapatmak için yeni menü çubuğu simgesine tıklayın. İşlemi çalıştırmak için öğeye, satırı açık tutmak için iğneye tıklayın."
+          "Erişilebilirlik izni verin ve menü çubuğu öğelerini seçin. Özgün görünümü göstermek için özgün öğe görünürken Ekran Kaydı izni verin.",
+          "Özel simgeyle satırı açın veya iğneyle sabitleyin. Özgün öğeyi kaldırmak için “Sistem Ayarları’nda gizle”yi seçin, ayarı değiştirin ve doğrulamak için geri dönün. Aynı ayardan geri yükleyin."
         ],
         "shortcuts": "Satırı yeni menü çubuğu simgesinden açıp kapatın.",
-        "permissions": "Erişilebilirlik izni gerekir. Çentiğin arkasındaki öğeler, uygulama tanınabilir ve kullanılabilir bir öğe sunuyorsa çalışır. macOS 27’de Zisla simgesi görünmüyorsa Sistem Ayarları → Menü Çubuğu’nu kontrol edin.",
-        "output": "Satır, uygulama simgelerini gösterir. macOS özgün menü çubuğu öğelerini yerinde tutar."
+        "permissions": "Erişilebilirlik öğeleri bulmak ve işlemlerini çalıştırmak için kullanılır. Ekran Kaydı, seçilen öğeleri yakalar. macOS saati görünür tutar. Sistem anahtarı uygulamanın tüm menü çubuğu öğelerine uygulanır.",
+        "output": "Satır, yakalanan öğeyi veya adını gösterir. Öğe gizlendiğinde son yakalama bellekte kalır. macOS işlemi sunmayı durdurursa öğe kullanılamaz."
       },
       "playback": {
         "title": "Oynatmayı seçip uygulama sesini karıştırın",

@@ -455,12 +455,12 @@ export const nl = createCatalog({
         "entry": "Instellingen → Functies → Extra rij onder de menubalk",
         "steps": [
           "Schakel ‘Extra rij tonen’ in.",
-          "Geef toegang tot toegankelijkheid en kies onderdelen van actieve apps.",
-          "Klik op het nieuwe menubalksymbool om de rij te openen of te sluiten. Klik op een onderdeel om de actie uit te voeren, of op de punaise om de rij open te houden."
+          "Geef toegang tot toegankelijkheid en kies onderdelen van de menubalk. Sta schermopname toe terwijl het oorspronkelijke onderdeel zichtbaar is om het originele uiterlijk te tonen.",
+          "Open de rij via het aparte menubalksymbool en zet hem vast met de punaise. Kies ‘Verbergen in Systeeminstellingen’, wijzig de instelling en keer terug om het verwijderen te bevestigen. Herstel het onderdeel in dezelfde instellingen."
         ],
         "shortcuts": "Open of sluit de rij met het nieuwe menubalksymbool.",
-        "permissions": "Toegang tot toegankelijkheid is vereist. Onderdelen achter de camera-uitsparing werken als de app een herkenbaar en bedienbaar onderdeel aanbiedt. Ontbreekt het Zisla-symbool op macOS 27, controleer dan Systeeminstellingen → Menubalk.",
-        "output": "De rij toont appsymbolen. macOS laat de oorspronkelijke menubalkonderdelen op hun plek."
+        "permissions": "Toegankelijkheid dient voor het vinden en bedienen van onderdelen. Schermopname legt gekozen onderdelen vast. macOS houdt de klok zichtbaar. De systeemschakelaar van een app geldt voor al zijn menubalkonderdelen.",
+        "output": "De rij toont het vastgelegde onderdeel of zijn naam. Na verbergen blijft de laatste opname in het geheugen. Onderdelen worden onbeschikbaar als macOS de handeling intrekt."
       },
       "playback": {
         "title": "Kies weergave en meng appvolume",

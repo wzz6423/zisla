@@ -490,12 +490,12 @@ export const fr: SiteContent = {
         "entry": "Réglages → Fonctions → Rangée supplémentaire de la barre des menus",
         "steps": [
           "Activez « Afficher la rangée supplémentaire ».",
-          "Autorisez l’accès à l’accessibilité, puis choisissez des éléments d’apps ouvertes.",
-          "Cliquez sur la nouvelle icône de la barre des menus pour ouvrir ou fermer la rangée. Cliquez sur un élément pour lancer son action ou sur la punaise pour garder la rangée ouverte."
+          "Autorisez l’accès à l’accessibilité et choisissez des éléments de la barre des menus. Pour voir leur apparence d’origine, autorisez l’enregistrement de l’écran pendant que l’élément d’origine est visible.",
+          "Ouvrez la rangée avec l’icône dédiée et utilisez la punaise pour la garder ouverte. Pour retirer l’original, choisissez « Masquer dans Réglages Système », modifiez le réglage puis revenez confirmer. Rétablissez l’élément dans les mêmes réglages."
         ],
         "shortcuts": "Ouvrez ou fermez la rangée avec la nouvelle icône de la barre des menus.",
-        "permissions": "L’accès à l’accessibilité est requis. Les éléments cachés par l’encoche fonctionnent si leur app fournit un élément identifiable et activable. Si l’icône Zisla manque sous macOS 27, consultez Réglages Système → Barre des menus.",
-        "output": "La rangée utilise les icônes des apps. macOS conserve les éléments d’origine à leur emplacement."
+        "permissions": "L’accessibilité sert à trouver et activer les éléments. L’enregistrement de l’écran capture les éléments choisis. macOS garde l’horloge visible. L’interrupteur d’une app s’applique à tous ses éléments de la barre des menus.",
+        "output": "La rangée affiche l’élément capturé ou son nom. Elle garde la dernière capture en mémoire si vous masquez l’élément. Si macOS retire l’action d’un élément, celui-ci devient indisponible."
       },
       "playback": {
         "title": "Choisir la lecture et mixer les applications",

@@ -485,12 +485,12 @@ export const de: SiteContent = {
         "entry": "Einstellungen → Funktionen → Zusätzliche Menüleistenzeile",
         "steps": [
           "Aktiviere „Zusatzzeile anzeigen“.",
-          "Erlaube den Zugriff für Bedienungshilfen und wähle Objekte laufender Apps aus.",
-          "Klicke auf das neue Menüleistensymbol, um die Zeile ein- oder auszublenden. Klicke auf ein Objekt, um seine Aktion zu starten, oder hefte die Zeile an."
+          "Erlaube den Zugriff für Bedienungshilfen und wähle Menüleistenobjekte aus. Erlaube für die Originalansicht die Bildschirmaufnahme, solange das ursprüngliche Objekt sichtbar ist.",
+          "Öffne die Zeile mit dem separaten Menüleistensymbol und hefte sie bei Bedarf an. Wähle „In den Systemeinstellungen ausblenden“, ändere dort die Einstellung und kehre zum Bestätigen zurück. Stelle das Objekt in denselben Einstellungen wieder her."
         ],
         "shortcuts": "Öffne oder schließe die Zeile über das neue Menüleistensymbol.",
-        "permissions": "Der Zugriff für Bedienungshilfen ist erforderlich. Objekte hinter der Kameraaussparung funktionieren, wenn die App sie eindeutig und bedienbar bereitstellt. Fehlt das Zisla-Symbol unter macOS 27, prüfe „Systemeinstellungen → Menüleiste“.",
-        "output": "Die Zeile zeigt App-Symbole. macOS belässt die ursprünglichen Menüleistenobjekte an ihren Positionen."
+        "permissions": "Bedienungshilfen dienen zur Erkennung und Bedienung. Die Bildschirmaufnahme erfasst ausgewählte Objekte. macOS zeigt die Uhr dauerhaft an. Der Systemschalter einer App gilt für alle ihre Menüleistenobjekte.",
+        "output": "Die Zeile zeigt das aufgenommene Objekt oder seinen Namen. Beim Ausblenden bleibt die letzte Aufnahme im Arbeitsspeicher. Objekte sind nicht verfügbar, wenn macOS keine Aktion mehr bereitstellt."
       },
       "playback": {
         "title": "Wiedergabe wählen und App-Lautstärke mischen",

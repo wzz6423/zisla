@@ -3835,3 +3835,13 @@
 "没有可操作的菜单栏项目" = "Nessun elemento della barra dei menu utilizzabile";
 "菜单栏项目不可用" = "Elemento della barra dei menu non disponibile";
 "无法确认菜单栏项目的响应" = "Impossibile confermare la risposta dell’elemento";
+
+"上次捕捉的菜单栏外观" = "Ultimo aspetto acquisito nella barra dei menu";
+"屏幕录制权限用于显示菜单栏项目的实际外观" = "L’accesso alla registrazione schermo consente di mostrare l’aspetto effettivo degli elementi della barra dei menu";
+"在系统设置中调整原项目后确认。时钟等固定项目由 macOS 管理。" = "Conferma dopo aver modificato l’elemento originale in Impostazioni di Sistema. macOS gestisce gli elementi fissi come l’orologio.";
+"确认已从系统栏移出" = "Conferma rimozione dalla barra dei menu";
+"确认已恢复到系统栏" = "Conferma ripristino nella barra dei menu";
+"已确认移出系统栏" = "Rimozione dalla barra dei menu confermata";
+"在系统设置中恢复" = "Ripristina in Impostazioni di Sistema";
+"在系统设置中收纳" = "Nascondi in Impostazioni di Sistema";
+"系统未提供项目操作" = "Azioni non disponibili in macOS";
