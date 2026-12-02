@@ -414,10 +414,9 @@
 "保持亮屏" = "Houd scherm wakker";
 "防止用户闲置导致显示器休眠" = "Voorkom schermslaapmodus door gebruikersinactiviteit";
 "防止空闲休眠" = "Voorkom slaapstand bij inactiviteit";
-"限时防止空闲休眠" = "Slaapstand bij inactiviteit tijdelijk voorkomen";
-"限时防休眠" = "Slaapstand tijdelijk blokkeren";
-"取消限时防止空闲休眠" = "Tijdelijke blokkering van slaapstand annuleren";
-"无法防止空闲休眠，请重试。" = "De slaapstand bij inactiviteit kon niet worden voorkomen. Probeer het opnieuw.";
+"限时亮屏防休眠" = "Mac en scherm wakker (timer)";
+"取消限时亮屏防休眠" = "Timer voor Mac en scherm annuleren";
+"无法开启限时亮屏防休眠，请重试。" = "De timer voor Mac en scherm kon niet worden gestart. Probeer het opnieuw.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Voorkom systeemslaapmodus door gebruikersinactiviteit; dekselsluiting, lage batterij of door gebruiker geïnitieerde slaapmodus laat Mac nog steeds slapen";
 "清理屏幕" = "Scherm schoonmaken";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Zwarte overlay over volledig scherm; klik op centrale 'Verlaat schoonmaken'-knop of ergens om te verlaten";

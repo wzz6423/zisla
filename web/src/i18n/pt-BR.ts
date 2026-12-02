@@ -450,13 +450,13 @@ export const ptBR = createCatalog({
         "output": "Notas e capturas nos dados locais da prateleira em ~/Library/Application Support/zisla."
       },
       "timed-idle-sleep": {
-        "title": "Impedir temporariamente a suspensão por inatividade",
-        "summary": "Evite que o Mac entre em repouso por inatividade durante o período escolhido.",
+        "title": "Mac e tela ativos com timer",
+        "summary": "Mantenha a tela ligada e evite que o Mac entre em repouso por inatividade durante o período escolhido.",
         "entry": "Ajustes → Recursos → Ferramentas e monitoramento",
         "steps": [
-          "Ative “Ferramentas” primeiro. Ative “Impedir temporariamente a suspensão por inatividade”. Esse ajuste vem desativado por padrão.",
-          "Abra Ferramentas e clique em “Bloquear repouso com timer”. Defina a duração e clique em “Iniciar”. A duração padrão é de 30 minutos.",
-          "Consulte o tempo restante em Ferramentas. O timer continua impedindo o repouso por inatividade após você desativar “Manter Tela Acordada”. Clique em × para encerrar antes ou espere o timer terminar."
+          "Ative “Ferramentas” se estiver desativado. “Mac e tela ativos com timer” vem ativado por padrão.",
+          "Abra Ferramentas e clique em “Mac e tela ativos com timer”. Defina a duração e clique em “Iniciar”. A duração padrão é de 30 minutos.",
+          "Consulte o tempo restante em Ferramentas. O timer mantém a tela ligada e impede o repouso do Mac por inatividade após você desativar “Manter Tela Acordada”. Clique em × para encerrar antes ou espere o timer terminar."
         ],
         "shortcuts": "Pressione Return em um campo de duração para iniciar.",
         "permissions": "O recurso dispensa autorização de administrador. O macOS ainda pode entrar em repouso ao fechar a tampa ou selecionar Repouso.",

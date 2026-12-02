@@ -13,7 +13,7 @@ public protocol PowerAssertionManaging: AnyObject {
         assertionID: inout IOPMAssertionID
     ) -> IOReturn
 
-    func createTimedIdleSleep(timeout: TimeInterval, assertionID: inout IOPMAssertionID) -> IOReturn
+    func createTimed(type: CFString, name: CFString, timeout: TimeInterval, assertionID: inout IOPMAssertionID) -> IOReturn
     func release(assertionID: IOPMAssertionID) -> IOReturn
 }
 
@@ -30,11 +30,10 @@ public final class IOPMPowerAssertionManager: PowerAssertionManaging {
         IOPMAssertionCreateWithName(type, level, name, &assertionID)
     }
 
-    public func createTimedIdleSleep(timeout: TimeInterval, assertionID: inout IOPMAssertionID) -> IOReturn {
+    public func createTimed(type: CFString, name: CFString, timeout: TimeInterval, assertionID: inout IOPMAssertionID) -> IOReturn {
         // Turn off the assertion in powerd on timeout, even if the app cannot run its cleanup task.
         IOPMAssertionCreateWithDescription(
-            kIOPMAssertPreventUserIdleSystemSleep as CFString,
-            "zisla Timed Prevent Idle Sleep" as CFString,
+            type, name,
             nil, nil, nil, timeout,
             kIOPMAssertionTimeoutActionTurnOff as CFString,
             &assertionID
@@ -57,7 +56,7 @@ public final class PowerAssertionController: ObservableObject {
     ) -> Task<Void, Never>
 
     private struct TimedIdleSleepRequest {
-        let assertionID: IOPMAssertionID
+        let assertionIDs: [IOPMAssertionID]
         let deadline: ContinuousClock.Instant
         let expiryTask: Task<Void, Never>
     }
@@ -128,8 +127,7 @@ public final class PowerAssertionController: ObservableObject {
             _ = manager.release(assertionID: systemAssertionID)
         }
         if let request = timedIdleSleepRequest {
-            request.expiryTask.cancel()
-            _ = manager.release(assertionID: request.assertionID)
+            releaseTimedIdleSleepRequest(request)
         }
     }
 
@@ -214,8 +212,23 @@ public final class PowerAssertionController: ObservableObject {
         guard timedIdleSleepPreventionEnabled, timedIdleSleepRequest == nil,
               (1...UserCareInterval.maximumSeconds).contains(duration) else { return false }
         let deadline = ContinuousClock.now.advanced(by: .seconds(duration))
-        var id: IOPMAssertionID = 0
-        guard manager.createTimedIdleSleep(timeout: duration, assertionID: &id) == kIOReturnSuccess else {
+        var systemID: IOPMAssertionID = 0
+        guard manager.createTimed(
+            type: kIOPMAssertPreventUserIdleSystemSleep as CFString,
+            name: "zisla Timed Prevent Idle Sleep" as CFString,
+            timeout: duration,
+            assertionID: &systemID
+        ) == kIOReturnSuccess else {
+            return false
+        }
+        var displayID: IOPMAssertionID = 0
+        guard manager.createTimed(
+            type: kIOPMAssertPreventUserIdleDisplaySleep as CFString,
+            name: "zisla Timed Keep Screen On" as CFString,
+            timeout: duration,
+            assertionID: &displayID
+        ) == kIOReturnSuccess else {
+            _ = manager.release(assertionID: systemID)
             return false
         }
 
@@ -223,15 +236,23 @@ public final class PowerAssertionController: ObservableObject {
             guard !Task.isCancelled else { return }
             self?.cancelTimedIdleSleepPrevention()
         }
-        timedIdleSleepRequest = TimedIdleSleepRequest(assertionID: id, deadline: deadline, expiryTask: expiryTask)
+        timedIdleSleepRequest = TimedIdleSleepRequest(
+            assertionIDs: [displayID, systemID], deadline: deadline, expiryTask: expiryTask
+        )
         return true
     }
 
     public func cancelTimedIdleSleepPrevention() {
         guard let request = timedIdleSleepRequest else { return }
-        request.expiryTask.cancel()
-        _ = manager.release(assertionID: request.assertionID)
+        releaseTimedIdleSleepRequest(request)
         timedIdleSleepRequest = nil
+    }
+
+    private func releaseTimedIdleSleepRequest(_ request: TimedIdleSleepRequest) {
+        request.expiryTask.cancel()
+        for id in request.assertionIDs {
+            _ = manager.release(assertionID: id)
+        }
     }
 
     /// Keeps the display awake while an AI task is active, but only when the user has

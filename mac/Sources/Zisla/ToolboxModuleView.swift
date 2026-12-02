@@ -167,7 +167,7 @@ struct ToolboxModuleView: View {
 
         var body: some View {
             if let deadline = controller.timedIdleSleepDeadline {
-                let cancel = AppLocalization.text("取消限时防止空闲休眠")
+                let cancel = AppLocalization.text("取消限时亮屏防休眠")
                 HStack(spacing: 6) {
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
                         let remaining = max(.zero, ContinuousClock.now.duration(to: deadline))
@@ -192,12 +192,11 @@ struct ToolboxModuleView: View {
                 .frame(height: Metrics.controlHeight)
                 .background(Color.accentColor.opacity(0.2), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             } else {
-                let title = AppLocalization.text("限时防止空闲休眠")
-                ToolToggleButton(title: AppLocalization.text("限时防休眠"), symbol: "timer", isOn: false, help: title) {
+                let title = AppLocalization.text("限时亮屏防休眠")
+                ToolToggleButton(title: title, symbol: "timer", isOn: false, help: title) {
                     startFailed = false
                     showsDurationPicker.toggle()
                 }
-                .accessibilityLabel(title)
                 .popover(isPresented: $showsDurationPicker, arrowEdge: .top) {
                     VStack(alignment: .leading, spacing: 8) {
                         DurationIntervalControl(
@@ -211,7 +210,7 @@ struct ToolboxModuleView: View {
                             }
                         }
                         if startFailed {
-                            AppLocalizedText("无法防止空闲休眠，请重试。")
+                            AppLocalizedText("无法开启限时亮屏防休眠，请重试。")
                                 .font(.system(size: 11))
                                 .foregroundStyle(.red)
                         }

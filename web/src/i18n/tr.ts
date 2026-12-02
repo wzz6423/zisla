@@ -340,13 +340,13 @@ export const tr = createCatalog({
         "output": "Notlar ve resimler ~/Library/Application Support/zisla altındaki yerel raf verisindedir."
       },
       "timed-idle-sleep": {
-        "title": "Boşta Uykuyu Süreli Olarak Önle",
-        "summary": "Mac’inizin hareketsizlik nedeniyle uykuya geçmesini seçtiğiniz süre boyunca önleyin.",
+        "title": "Mac ve ekran uyanık kalsın (süreli)",
+        "summary": "Seçtiğiniz süre boyunca ekranı açık tutun ve Mac’in boşta uykuya geçmesini önleyin.",
         "entry": "Ayarlar → Özellikler → Araçlar ve izleme",
         "steps": [
-          "Önce “Araç Kutusu” seçeneğini açın. “Boşta Uykuyu Süreli Olarak Önle” seçeneğini açın. Bu ayar varsayılan olarak kapalıdır.",
-          "Araç Kutusu’nu açıp “Süreli Uyku Engelleme” seçeneğine tıklayın. Süreyi seçip “Başlat” düğmesine tıklayın. Varsayılan süre 30 dakikadır.",
-          "Kalan süreyi Araç Kutusu’nda görün. “Uyanık Tut” seçeneğini kapattığınızda sayaç boşta uykuyu engellemeye devam eder. Erken bitirmek için × düğmesine tıklayın veya sürenin dolmasını bekleyin."
+          "Kapalıysa “Araç Kutusu” seçeneğini açın. “Mac ve ekran uyanık kalsın (süreli)” varsayılan olarak açıktır.",
+          "Araç Kutusu’nu açıp “Mac ve ekran uyanık kalsın (süreli)” seçeneğine tıklayın. Süreyi seçip “Başlat” düğmesine tıklayın. Varsayılan süre 30 dakikadır.",
+          "Kalan süreyi Araç Kutusu’nda görün. “Uyanık Tut” seçeneğini kapattığınızda sayaç ekranı açık tutar ve Mac’in boşta uykuya geçmesini önlemeye devam eder. Erken bitirmek için × düğmesine tıklayın veya sürenin dolmasını bekleyin."
         ],
         "shortcuts": "Başlatmak için bir süre alanında Return tuşuna basın.",
         "permissions": "Bu özellik yönetici izni gerektirmez. Kapağı kapattığınızda veya Uyku’yu seçtiğinizde macOS uykuya geçebilir.",

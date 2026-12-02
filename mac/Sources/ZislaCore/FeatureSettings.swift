@@ -1029,7 +1029,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         downloaderEnabled: Bool = true,
         calendarEnabled: Bool = true,
         toolboxEnabled: Bool = true,
-        timedIdleSleepPreventionEnabled: Bool = false,
+        timedIdleSleepPreventionEnabled: Bool = true,
         pdfToolsEnabled: Bool = true,
         imageToolsEnabled: Bool = true,
         audioToolsEnabled: Bool = true,

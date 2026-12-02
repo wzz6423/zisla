@@ -437,13 +437,13 @@ export const nl = createCatalog({
         "output": "Notities en beelden in lokale plankdata onder ~/Library/Application Support/zisla."
       },
       "timed-idle-sleep": {
-        "title": "Slaapstand bij inactiviteit tijdelijk voorkomen",
-        "summary": "Houd je Mac gedurende een gekozen periode uit de slaapstand bij inactiviteit.",
+        "title": "Mac en scherm wakker (timer)",
+        "summary": "Houd je scherm aan en voorkom dat je Mac bij inactiviteit in de slaapstand gaat gedurende de gekozen tijd.",
         "entry": "Instellingen → Functies → Hulpmiddelen en monitoring",
         "steps": [
-          "Schakel eerst ‘Hulpmiddelen’ in. Schakel ‘Slaapstand bij inactiviteit tijdelijk voorkomen’ in. De instelling staat standaard uit.",
-          "Open Hulpmiddelen en klik op ‘Slaapstand tijdelijk blokkeren’. Kies de duur en klik op ‘Start’. De standaardduur is 30 minuten.",
-          "Bekijk de resterende tijd in Hulpmiddelen. De timer blijft de slaapstand bij inactiviteit voorkomen als je ‘Houd scherm wakker’ uitschakelt. Klik op × om eerder te stoppen of laat de timer aflopen."
+          "Schakel ‘Hulpmiddelen’ zo nodig in. ‘Mac en scherm wakker (timer)’ staat standaard aan.",
+          "Open Hulpmiddelen en klik op ‘Mac en scherm wakker (timer)’. Kies de duur en klik op ‘Start’. De standaardduur is 30 minuten.",
+          "Bekijk de resterende tijd in Hulpmiddelen. De timer houdt het scherm aan en voorkomt dat je Mac bij inactiviteit in de slaapstand gaat als je ‘Houd scherm wakker’ uitschakelt. Klik op × om eerder te stoppen of laat de timer aflopen."
         ],
         "shortcuts": "Druk in een veld voor de duur op Return om te beginnen.",
         "permissions": "Voor deze functie is geen beheerdersmachtiging nodig. macOS kan nog in de slaapstand gaan als je het deksel sluit of zelf de slaapstand kiest.",

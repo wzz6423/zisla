@@ -384,7 +384,7 @@ struct PowerAssertionControllerTests {
     private static let idleSystemType = kIOPMAssertPreventUserIdleSystemSleep as String
 
     @Test(arguments: [1.0, 1_800.0, UserCareInterval.maximumSeconds])
-    func timedIdleSleepUsesItsOwnTimedSystemAssertionAndExpires(duration: TimeInterval) async throws {
+    func timedKeepAwakeOwnsDisplayAndSystemAssertionsAndBothExpire(duration: TimeInterval) async throws {
         let manager = FakePowerAssertionManager()
         let clock = ManualTimedIdleSleepScheduler()
         let session = FakeLidClosedDisplaySession()
@@ -398,10 +398,11 @@ struct PowerAssertionControllerTests {
         #expect(deadline >= before.advanced(by: .seconds(duration)))
         #expect(deadline <= ContinuousClock.now.advanced(by: .seconds(duration)))
         #expect(clock.scheduled.first?.deadline == deadline)
-        #expect(manager.createdTypes == [Self.idleSystemType])
-        #expect(manager.timedIdleSleepTimeouts == [duration])
-        #expect(manager.activeIDs.count == 1)
+        #expect(manager.createdTypes == [Self.idleSystemType, Self.displayType])
+        #expect(manager.timedIdleSleepTimeouts == [duration, duration])
+        #expect(manager.activeIDs.count == 2)
         #expect(session.starts == 0)
+        #expect(!controller.keepDisplayAwake)
         #expect(!controller.preventIdleSystemSleep)
 
         await clock.scheduled[0].fire()
@@ -424,21 +425,26 @@ struct PowerAssertionControllerTests {
         #expect(controller.timedIdleSleepDeadline == nil)
     }
 
-    @Test
-    func timedIdleSleepStartFailureLeavesOtherAssertionsAndAllowsRetry() {
+    @Test(arguments: [false, true])
+    func timedKeepAwakeStartRollsBackPartialFailureAndAllowsRetry(failDisplay: Bool) {
         let manager = FakePowerAssertionManager()
-        let controller = PowerAssertionController(manager: manager)
+        let clock = ManualTimedIdleSleepScheduler()
+        let controller = makeController(manager: manager, session: FakeLidClosedDisplaySession(), clock: clock)
         controller.setKeepDisplayAwake(true)
-        let displayIDs = manager.activeIDs
-        manager.failingTypes = [Self.idleSystemType]
+        controller.setPreventIdleSystemSleep(true)
+        controller.setAIActivityActive(true)
+        let otherIDs = manager.activeIDs
+        manager.failingTypes = [failDisplay ? Self.displayType : Self.idleSystemType]
         controller.setTimedIdleSleepPreventionEnabled(true)
 
         #expect(!controller.startTimedIdleSleepPrevention(for: 1_800))
         #expect(controller.timedIdleSleepDeadline == nil)
-        #expect(manager.activeIDs == displayIDs)
-        #expect(manager.releaseCallCount == 0)
+        #expect(manager.activeIDs == otherIDs)
+        #expect(manager.releaseCallCount == (failDisplay ? 1 : 0))
+        #expect(clock.scheduled.isEmpty)
         manager.failingTypes = []
         #expect(controller.startTimedIdleSleepPrevention(for: 1_800))
+        #expect(manager.activeIDs.subtracting(otherIDs).count == 2)
         controller.releaseAll()
     }
 
@@ -452,13 +458,13 @@ struct PowerAssertionControllerTests {
         let firstDeadline = try #require(controller.timedIdleSleepDeadline)
         #expect(!controller.startTimedIdleSleepPrevention(for: 3_600))
         #expect(controller.timedIdleSleepDeadline == firstDeadline)
-        #expect(manager.timedIdleSleepTimeouts == [1_800])
+        #expect(manager.timedIdleSleepTimeouts == [1_800, 1_800])
 
         controller.cancelTimedIdleSleepPrevention()
         controller.cancelTimedIdleSleepPrevention()
         #expect(controller.timedIdleSleepDeadline == nil)
         #expect(manager.activeIDs.isEmpty)
-        #expect(manager.releaseCallCount == 1)
+        #expect(manager.releaseCallCount == 2)
 
         #expect(controller.startTimedIdleSleepPrevention(for: 3_600))
         let nextDeadline = try #require(controller.timedIdleSleepDeadline)
@@ -466,10 +472,10 @@ struct PowerAssertionControllerTests {
         await clock.scheduled[0].fire()
         #expect(controller.timedIdleSleepDeadline == nextDeadline)
         #expect(manager.activeIDs == nextIDs)
-        #expect(manager.releaseCallCount == 1)
+        #expect(manager.releaseCallCount == 2)
         controller.releaseAll()
         await clock.scheduled[1].fire()
-        #expect(manager.releaseCallCount == 2)
+        #expect(manager.releaseCallCount == 4)
     }
 
     @Test(arguments: [false, true])
@@ -502,6 +508,32 @@ struct PowerAssertionControllerTests {
     }
 
     @Test
+    func disablingExistingPowerTogglesLeavesTheTimedPairActive() async throws {
+        let manager = FakePowerAssertionManager()
+        let session = FakeLidClosedDisplaySession()
+        let controller = makeController(manager: manager, session: session)
+        await controller.setKeepDisplayAwakeIncludingLidClose(true)
+        controller.setPreventIdleSystemSleep(true)
+        controller.setAIActivityActive(true)
+        let otherIDs = manager.activeIDs
+        controller.setTimedIdleSleepPreventionEnabled(true)
+        #expect(controller.startTimedIdleSleepPrevention(for: 1_800))
+        let deadline = try #require(controller.timedIdleSleepDeadline)
+        let timedIDs = manager.activeIDs.subtracting(otherIDs)
+        #expect(timedIDs.count == 2)
+
+        await controller.setKeepDisplayAwakeIncludingLidClose(false)
+        controller.setPreventIdleSystemSleep(false)
+
+        #expect(!session.isActive)
+        #expect(!controller.keepDisplayAwake && !controller.preventIdleSystemSleep)
+        #expect(controller.timedIdleSleepDeadline == deadline)
+        #expect(manager.activeIDs == timedIDs)
+        controller.cancelTimedIdleSleepPrevention()
+        #expect(manager.activeIDs.isEmpty)
+    }
+
+    @Test
     func timedIdleSleepIsReleasedOnControllerTeardown() async {
         let manager = FakePowerAssertionManager()
         let clock = ManualTimedIdleSleepScheduler()
@@ -517,7 +549,7 @@ struct PowerAssertionControllerTests {
 
         #expect(releasedController == nil)
         #expect(manager.activeIDs.isEmpty)
-        #expect(manager.releaseCallCount == 1)
+        #expect(manager.releaseCallCount == 2)
     }
 
     @Test
@@ -948,9 +980,8 @@ private final class FakePowerAssertionManager: PowerAssertionManaging {
         return kIOReturnSuccess
     }
 
-    func createTimedIdleSleep(timeout: TimeInterval, assertionID: inout IOPMAssertionID) -> IOReturn {
+    func createTimed(type: CFString, name: CFString, timeout: TimeInterval, assertionID: inout IOPMAssertionID) -> IOReturn {
         timedIdleSleepTimeouts.append(timeout)
-        return create(type: kIOPMAssertPreventUserIdleSystemSleep as CFString, name: "Timed" as CFString,
-                      level: IOPMAssertionLevel(kIOPMAssertionLevelOn), assertionID: &assertionID)
+        return create(type: type, name: name, level: IOPMAssertionLevel(kIOPMAssertionLevelOn), assertionID: &assertionID)
     }
 }

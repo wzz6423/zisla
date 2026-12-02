@@ -450,13 +450,13 @@ export const it = createCatalog({
         "output": "Note e catture nei dati locali del vassoio sotto ~/Library/Application Support/zisla."
       },
       "timed-idle-sleep": {
-        "title": "Impedisci temporaneamente la sospensione per inattività",
-        "summary": "Impedisci al Mac di andare in stop per inattività per il tempo che scegli.",
+        "title": "Mac e schermo attivi a tempo",
+        "summary": "Mantieni acceso lo schermo e impedisci al Mac di andare in stop per inattività per il tempo che scegli.",
         "entry": "Impostazioni → Funzioni → Strumenti e monitoraggio",
         "steps": [
-          "Attiva prima «Strumenti». Attiva «Impedisci temporaneamente la sospensione per inattività». Questa impostazione è disattivata per impostazione predefinita.",
-          "Apri Strumenti e fai clic su «Blocca lo stop a tempo». Imposta la durata e fai clic su «Avvia». La durata predefinita è di 30 minuti.",
-          "Controlla il tempo rimanente in Strumenti. Il timer continua a impedire lo stop per inattività se disattivi «Mantieni Display Attivo». Fai clic su × per terminare prima oppure attendi la scadenza."
+          "Attiva «Strumenti» se è disattivato. «Mac e schermo attivi a tempo» è attivo per impostazione predefinita.",
+          "Apri Strumenti e fai clic su «Mac e schermo attivi a tempo». Imposta la durata e fai clic su «Avvia». La durata predefinita è di 30 minuti.",
+          "Controlla il tempo rimanente in Strumenti. Il timer mantiene acceso lo schermo e impedisce lo stop del Mac per inattività se disattivi «Mantieni Display Attivo». Fai clic su × per terminare prima oppure attendi la scadenza."
         ],
         "shortcuts": "Premi Invio in un campo della durata per avviare il timer.",
         "permissions": "La funzione non richiede l’autorizzazione di un amministratore. macOS può ancora andare in stop quando chiudi il coperchio o scegli Stop.",

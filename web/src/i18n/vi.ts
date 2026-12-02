@@ -339,13 +339,13 @@ export const vi = createCatalog({
         "output": "Ghi chú và ảnh trong dữ liệu kệ cục bộ dưới ~/Library/Application Support/zisla."
       },
       "timed-idle-sleep": {
-        "title": "Ngăn máy ngủ khi không hoạt động trong thời gian đã chọn",
-        "summary": "Giữ máy Mac không chuyển sang chế độ ngủ do không hoạt động trong thời gian bạn chọn.",
+        "title": "Hẹn giờ giữ Mac và màn hình bật",
+        "summary": "Giữ màn hình bật và ngăn máy Mac chuyển sang chế độ ngủ do không hoạt động trong thời gian bạn chọn.",
         "entry": "Cài đặt → Tính năng → Công cụ và theo dõi",
         "steps": [
-          "Bật “Hộp công cụ” trước. Bật “Ngăn máy ngủ khi không hoạt động trong thời gian đã chọn”. Cài đặt này mặc định tắt.",
-          "Mở Hộp công cụ và bấm “Hẹn giờ ngăn máy ngủ”. Đặt thời lượng rồi bấm “Bắt đầu”. Thời lượng mặc định là 30 phút.",
-          "Xem thời gian còn lại trong Hộp công cụ. Bộ hẹn giờ vẫn ngăn máy ngủ khi không hoạt động sau khi bạn tắt “Giữ Sáng”. Bấm × để kết thúc sớm hoặc chờ hết giờ."
+          "Bật “Hộp công cụ” nếu mục này đang tắt. “Hẹn giờ giữ Mac và màn hình bật” mặc định bật.",
+          "Mở Hộp công cụ và bấm “Hẹn giờ giữ Mac và màn hình bật”. Đặt thời lượng rồi bấm “Bắt đầu”. Thời lượng mặc định là 30 phút.",
+          "Xem thời gian còn lại trong Hộp công cụ. Bộ hẹn giờ vẫn giữ màn hình bật và ngăn máy Mac ngủ khi không hoạt động sau khi bạn tắt “Giữ Sáng”. Bấm × để kết thúc sớm hoặc chờ hết giờ."
         ],
         "shortcuts": "Nhấn Return trong một ô thời lượng để bắt đầu.",
         "permissions": "Tính năng này không cần quyền quản trị viên. macOS vẫn có thể chuyển sang chế độ ngủ khi bạn đóng nắp hoặc chọn Ngủ.",

@@ -472,13 +472,13 @@ export const fr: SiteContent = {
         "output": "Notes et captures dans les données locales du relais sous ~/Library/Application Support/zisla."
       },
       "timed-idle-sleep": {
-        "title": "Empêcher temporairement la mise en veille par inactivité",
-        "summary": "Empêchez votre Mac de se mettre en veille par inactivité pendant la durée de votre choix.",
+        "title": "Mac et écran éveillés (minuteur)",
+        "summary": "Gardez l’écran allumé et empêchez votre Mac de se mettre en veille par inactivité pendant la durée de votre choix.",
         "entry": "Réglages → Fonctions → Outils et surveillance",
         "steps": [
-          "Activez d’abord « Boîte à outils ». Activez « Empêcher temporairement la mise en veille par inactivité ». Ce réglage est désactivé par défaut.",
-          "Ouvrez la Boîte à outils et cliquez sur « Bloquer la veille à durée fixe ». Réglez la durée et cliquez sur « Démarrer ». La durée par défaut est de 30 minutes.",
-          "Consultez le temps restant dans la Boîte à outils. Le minuteur continue d’empêcher la mise en veille par inactivité si vous désactivez « Maintenir l'écran actif ». Cliquez sur × pour terminer plus tôt ou attendez la fin du délai."
+          "Activez « Boîte à outils » si elle est désactivée. « Mac et écran éveillés (minuteur) » est activé par défaut.",
+          "Ouvrez la Boîte à outils et cliquez sur « Mac et écran éveillés (minuteur) ». Réglez la durée et cliquez sur « Démarrer ». La durée par défaut est de 30 minutes.",
+          "Consultez le temps restant dans la Boîte à outils. Le minuteur garde l’écran allumé et empêche la mise en veille du Mac par inactivité si vous désactivez « Maintenir l'écran actif ». Cliquez sur × pour terminer plus tôt ou attendez la fin du délai."
         ],
         "shortcuts": "Appuyez sur Retour dans un champ de durée pour démarrer.",
         "permissions": "Cette fonction ne demande aucune autorisation d’administrateur. macOS peut encore se mettre en veille si vous fermez le capot ou choisissez Suspendre l’activité.",

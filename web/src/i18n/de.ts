@@ -467,13 +467,13 @@ export const de: SiteContent = {
         "output": "Notizen und Bilder in lokalen Ablagedaten unter ~/Library/Application Support/zisla."
       },
       "timed-idle-sleep": {
-        "title": "Ruhezustand bei Inaktivität vorübergehend verhindern",
-        "summary": "Verhindere für eine festgelegte Zeit, dass dein Mac bei Inaktivität in den Ruhezustand wechselt.",
+        "title": "Mac und Display wach (Timer)",
+        "summary": "Halte das Display für die gewählte Zeit eingeschaltet und verhindere, dass dein Mac bei Inaktivität in den Ruhezustand wechselt.",
         "entry": "Einstellungen → Funktionen → Werkzeuge und Überwachung",
         "steps": [
-          "Aktiviere zuerst „Toolbox“. Aktiviere „Ruhezustand bei Inaktivität vorübergehend verhindern“. Die Einstellung ist standardmäßig deaktiviert.",
-          "Öffne die Toolbox und klicke auf „Ruhezustand aufschieben“. Wähle die Dauer und klicke auf „Start“. Voreingestellt sind 30 Minuten.",
-          "Die verbleibende Zeit steht in der Toolbox. Der Timer schützt weiterhin vor dem Ruhezustand bei Inaktivität, wenn du „Display aktiv halten“ ausschaltest. Klicke auf ×, um den Timer vorzeitig zu beenden, oder warte, bis er abläuft."
+          "Aktiviere „Toolbox“, falls sie ausgeschaltet ist. „Mac und Display wach (Timer)“ ist standardmäßig aktiviert.",
+          "Öffne die Toolbox und klicke auf „Mac und Display wach (Timer)“. Wähle die Dauer und klicke auf „Start“. Voreingestellt sind 30 Minuten.",
+          "Die verbleibende Zeit steht in der Toolbox. Der Timer hält das Display eingeschaltet und verhindert den Ruhezustand bei Inaktivität, wenn du „Display aktiv halten“ ausschaltest. Klicke auf ×, um ihn vorzeitig zu beenden, oder warte, bis er abläuft."
         ],
         "shortcuts": "Drücke in einem Feld für die Dauer die Eingabetaste, um zu starten.",
         "permissions": "Für diese Funktion sind keine Administratorrechte nötig. Wenn du das MacBook zuklappst oder den Ruhezustand auswählst, kann macOS weiterhin in den Ruhezustand wechseln.",

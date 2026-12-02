@@ -450,13 +450,13 @@ export const en: SiteContent = {
         "output": "Notes and attached screenshots stay in local shelf data under ~/Library/Application Support/zisla."
       },
       "timed-idle-sleep": {
-        "title": "Timed Idle Sleep Prevention",
-        "summary": "Keep your Mac from sleeping due to inactivity for a set time.",
+        "title": "Timed Keep Awake",
+        "summary": "Keep your screen on and prevent idle system sleep for a set time.",
         "entry": "Settings → Features → Tools and monitoring",
         "steps": [
-          "Turn on “Toolbox” first. Turn on “Timed Idle Sleep Prevention”. This setting is off by default.",
-          "Open Toolbox and click “Timed Sleep Prevention”. Set the duration and click “Start”. The default is 30 minutes.",
-          "Check the time left in Toolbox. The timer continues to prevent idle sleep after you turn off “Keep Display Awake”. Click × to end it early, or wait for it to expire."
+          "Turn on “Toolbox” if needed. “Timed Keep Awake” is on by default.",
+          "Open Toolbox and click “Timed Keep Awake”. Set the duration and click “Start”. The default is 30 minutes.",
+          "Check the time left in Toolbox. The timer still keeps the screen on and prevents idle system sleep after you turn off “Keep Display Awake”. Click × to end it early, or wait for it to expire."
         ],
         "shortcuts": "Press Return in a duration field to start.",
         "permissions": "This feature requires no administrator authorization. macOS can still sleep when you close the lid or choose Sleep.",

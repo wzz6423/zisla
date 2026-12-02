@@ -4694,6 +4694,7 @@ final class AppModel: ObservableObject {
             clearToolboxReminderNotices()
             return
         }
+        let timedKeepAwake = powerAssertions.timedIdleSleepDeadline != nil
         guard Self.shouldPresentToolboxReminder(settings: settings, hasMedia: media.snapshot != nil),
               let content = ToolboxReminder.content(
                   isScreenCleaning: screenCleaning.isScreenCleaning,
@@ -4701,8 +4702,8 @@ final class AppModel: ObservableObject {
                   pomodoroMode: pomodoro.mode,
                   pomodoroPhase: pomodoro.phase,
                   pomodoroClock: pomodoro.displayClock,
-                  keepDisplayAwake: powerAssertions.keepDisplayAwake,
-                  preventIdleSystemSleep: powerAssertions.preventIdleSystemSleep || powerAssertions.timedIdleSleepDeadline != nil
+                  keepDisplayAwake: powerAssertions.keepDisplayAwake || timedKeepAwake,
+                  preventIdleSystemSleep: powerAssertions.preventIdleSystemSleep || timedKeepAwake
               )
         else {
             clearToolboxReminderNotices()

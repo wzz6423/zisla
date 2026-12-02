@@ -1210,7 +1210,7 @@ struct SettingsView: View {
                 settingsGroup("工具与监控") {
                     featureToggle("小工具", detail: "番茄钟、亮屏与屏幕清洁", symbol: "wrench.and.screwdriver.fill", keyPath: \.toolboxEnabled)
                     rowDivider
-                    featureToggle("限时防止空闲休眠", detail: "", symbol: "timer", keyPath: \.timedIdleSleepPreventionEnabled, isNested: true)
+                    featureToggle("限时亮屏防休眠", detail: "", symbol: "timer", keyPath: \.timedIdleSleepPreventionEnabled, isNested: true)
                         .disabled(!model.settingsStore.settings.toolboxEnabled)
                     rowDivider
                     featureToggle("随记", detail: "Markdown 随手记，可发送到系统备忘录", symbol: "note.text", keyPath: \.quickNotesEnabled)

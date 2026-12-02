@@ -417,10 +417,9 @@
 "保持亮屏" = "Keep Display Awake";
 "防止用户闲置导致显示器休眠" = "Prevent display sleep due to user inactivity";
 "防止空闲休眠" = "Prevent Idle Sleep";
-"限时防止空闲休眠" = "Timed Idle Sleep Prevention";
-"限时防休眠" = "Timed Sleep Prevention";
-"取消限时防止空闲休眠" = "Cancel Timed Idle Sleep Prevention";
-"无法防止空闲休眠，请重试。" = "Could not prevent idle sleep. Try again.";
+"限时亮屏防休眠" = "Timed Keep Awake";
+"取消限时亮屏防休眠" = "Cancel Timed Keep Awake";
+"无法开启限时亮屏防休眠，请重试。" = "Could not start Timed Keep Awake. Try again.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Prevent system sleep due to user inactivity; lid close, low battery, or user-initiated sleep still works";
 "清理屏幕" = "Clean Screen";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Fullscreen black overlay; click center 'Exit Clean' button or anywhere to exit";

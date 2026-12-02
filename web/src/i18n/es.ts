@@ -450,13 +450,13 @@ export const es = createCatalog({
         "output": "Notas y capturas en datos locales de bandeja bajo ~/Library/Application Support/zisla."
       },
       "timed-idle-sleep": {
-        "title": "Impedir temporalmente el reposo por inactividad",
-        "summary": "Evita que el Mac entre en reposo por inactividad durante el tiempo que elijas.",
+        "title": "Mac y pantalla activos (temporizador)",
+        "summary": "Mantén la pantalla encendida e impide que el Mac entre en reposo por inactividad durante el tiempo que elijas.",
         "entry": "Ajustes → Funciones → Herramientas y monitorización",
         "steps": [
-          "Activa primero «Caja de Herramientas». Activa «Impedir temporalmente el reposo por inactividad». Esta opción está desactivada por defecto.",
-          "Abre la Caja de Herramientas y pulsa «Bloquear reposo con temporizador». Elige la duración y pulsa «Iniciar». La duración por defecto es de 30 minutos.",
-          "Consulta el tiempo restante en la Caja de Herramientas. El temporizador sigue impidiendo el reposo por inactividad si desactivas «Mantener Pantalla Activa». Pulsa × para terminar antes o espera a que se agote el tiempo."
+          "Activa «Caja de Herramientas» si está desactivada. «Mac y pantalla activos (temporizador)» está activado por defecto.",
+          "Abre la Caja de Herramientas y pulsa «Mac y pantalla activos (temporizador)». Elige la duración y pulsa «Iniciar». La duración por defecto es de 30 minutos.",
+          "Consulta el tiempo restante en la Caja de Herramientas. El temporizador mantiene la pantalla encendida e impide el reposo del Mac por inactividad aunque desactives «Mantener Pantalla Activa». Pulsa × para terminar antes o espera a que se agote el tiempo."
         ],
         "shortcuts": "Pulsa Retorno en un campo de duración para iniciar el temporizador.",
         "permissions": "La función no requiere autorización de administrador. macOS puede entrar en reposo al cerrar la tapa o al seleccionar Reposo.",

@@ -339,13 +339,13 @@ export const id = createCatalog({
         "output": "Catatan dan gambar dalam data rak lokal di ~/Library/Application Support/zisla."
       },
       "timed-idle-sleep": {
-        "title": "Cegah Tidur Saat Tidak Aktif untuk Waktu Tertentu",
-        "summary": "Cegah Mac masuk ke mode tidur saat tidak aktif selama waktu yang Anda pilih.",
+        "title": "Timer Mac dan Layar Tetap Aktif",
+        "summary": "Biarkan layar tetap menyala dan cegah Mac masuk ke mode tidur saat tidak aktif selama waktu yang Anda pilih.",
         "entry": "Pengaturan → Fitur → Alat dan pemantauan",
         "steps": [
-          "Aktifkan “Kotak Alat” terlebih dahulu. Aktifkan “Cegah Tidur Saat Tidak Aktif untuk Waktu Tertentu”. Pengaturan ini nonaktif secara bawaan.",
-          "Buka Kotak Alat dan klik “Cegah Tidur Berwaktu”. Atur durasinya dan klik “Mulai”. Durasi bawaan adalah 30 menit.",
-          "Lihat waktu tersisa di Kotak Alat. Timer tetap mencegah Mac tidur saat tidak aktif setelah Anda mematikan “Tetap Nyala”. Klik × untuk mengakhiri lebih awal atau tunggu hingga waktunya habis."
+          "Aktifkan “Kotak Alat” jika sedang nonaktif. “Timer Mac dan Layar Tetap Aktif” aktif secara bawaan.",
+          "Buka Kotak Alat dan klik “Timer Mac dan Layar Tetap Aktif”. Atur durasinya dan klik “Mulai”. Durasi bawaan adalah 30 menit.",
+          "Lihat waktu tersisa di Kotak Alat. Timer menjaga layar tetap menyala dan mencegah Mac tidur saat tidak aktif setelah Anda mematikan “Tetap Nyala”. Klik × untuk mengakhiri lebih awal atau tunggu hingga waktunya habis."
         ],
         "shortcuts": "Tekan Return di kolom durasi untuk memulai.",
         "permissions": "Fitur ini tidak memerlukan izin administrator. macOS tetap dapat tidur saat Anda menutup layar atau memilih Tidur.",

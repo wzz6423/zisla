@@ -674,8 +674,10 @@ test('desktop pin instructions are authored and rendered in all languages', () =
   }
 });
 
-test('timed idle sleep instructions are authored, rendered and documented in all languages', () => {
+test('timed keep awake instructions are authored, rendered and documented in all languages', () => {
   const baseline = english.help.guides['timed-idle-sleep'];
+  assert.match(baseline.summary, /Keep your screen on and prevent idle system sleep/);
+  assert.match(baseline.steps[0], /“Timed Keep Awake” is on by default/);
   for (const locale of siteLocales) {
     const guide = authoredCatalogs.get(locale)?.help?.guides?.['timed-idle-sleep'];
     assert.ok(guide, locale);
@@ -685,9 +687,12 @@ test('timed idle sleep instructions are authored, rendered and documented in all
     ), 'utf8');
     const toolbox = strings.match(/^"小工具" = "([^"]+)";$/m)?.[1] ?? '小工具';
     const keepDisplayAwake = strings.match(/^"保持亮屏" = "([^"]+)";$/m)?.[1] ?? '保持亮屏';
-    const [enable, , cancel] = guide.steps;
+    const timedKeepAwake = strings.match(/^"限时亮屏防休眠" = "([^"]+)";$/m)?.[1];
+    const [enable, start, cancel] = guide.steps;
+    assert.equal(guide.title, timedKeepAwake, `${locale}: guide uses the app's timed keep-awake name`);
     assert.ok(enable.includes(toolbox) && enable.indexOf(toolbox) < enable.indexOf(guide.title),
       `${locale}: explain the Toolbox prerequisite before the timed switch`);
+    assert.ok(start.includes(guide.title), `${locale}: the Toolbox button uses the same name`);
     assert.ok(cancel.includes(keepDisplayAwake) && cancel.includes('×'),
       `${locale}: explain how to end a timer that outlives Keep Display Awake`);
     const html = renderHelpInMemory(locale).html;
@@ -702,6 +707,7 @@ test('timed idle sleep instructions are authored, rendered and documented in all
     for (const path of [directory + readme, directory + 'mac/' + readme]) {
       const contents = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
       assert.ok(contents.includes(enable), `${locale}: ${path} documents the Toolbox prerequisite`);
+      assert.ok(contents.includes(start), `${locale}: ${path} documents starting the timer`);
       assert.ok(contents.includes(cancel), `${locale}: ${path} documents the running timer and cancellation`);
     }
   }
