@@ -194,6 +194,8 @@ KI-Ausführungsliste und eingeklappter Zustand verwenden das offizielle Logo jed
 
 Das Protokoll steht in der [CLI-Integrationsreferenz](Docs/cli-reference.md).
 
+Aktiviere unter Einstellungen → Funktionen die Skriptstatuskarten. Die Einstellung ist standardmäßig aus. Die Karten erscheinen unter „Start“ auf der Insel.
+
 ## Browserdownloadfortschritt
 
 zisla hört auf öffentliche macOS-Dateifortschrittsinformationen im Downloadordner und kombiniert temporäre Endungen, erweiterte Downloadquellenattribute und laufende Browser zur Quellenerkennung. Es liest keine Browser-Verlaufsdatenbanken und sendet keine Netzwerkabfragen für den Fortschritt; die Abschlussmarke bleibt etwa drei Sekunden sichtbar. Schnellaktionen verwenden dieselbe Ereignisquelle und bieten Ordner öffnen, sobald ein erfolgreicher Transfer sein endgültiges Ziel erreicht. Die Anzeigedauer folgt den Schnellaktionseinstellungen; die neueste Kopier- oder Transfermitteilung ersetzt die vorherige.

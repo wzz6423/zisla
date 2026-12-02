@@ -149,6 +149,31 @@ zislactl message \
 - Baris baru dan spasi berlebih digabung; isi dipotong sekitar 48 karakter dengan elipsis.
 - Satu transaksi SQLite menyimpan dua entri `IslandNotice` tanpa mengubah perilaku `notify` yang ada.
 
+## `card-update` / `card-list` / `card-remove`
+
+Aktifkan Kartu Status Skrip di Pengaturan → Fitur. Pengaturan ini nonaktif secara bawaan. Kartu muncul di Beranda pulau.
+
+```text
+zislactl card-update --id <id> --title <title> --value <value>
+  [--status <text>] [--ttl <1-604800 seconds>]
+  [--open-https <URL> | --copy-ssh-target <[user@]host> |
+   --copy-ssh-command <[user@]host> | --stop-tcp-port <1-65535>]
+zislactl card-list
+zislactl card-remove --id <id>
+```
+
+Pembaruan mengganti semua kolom untuk ID yang sama. ID dimulai dengan huruf atau angka ASCII dan dapat berisi `.`, `_`, atau `-`, dengan batas 64 byte. Judul dan nilai adalah teks satu baris, masing-masing hingga 256 byte. Status opsional hingga 128 byte. Batasnya 32 kartu aktif. `--ttl` menetapkan masa berlaku sejak pembaruan dalam detik bulat. Tanpa opsi itu, kartu tetap ada hingga dihapus. `card-list` mencetak satu objek JSON untuk tiap kartu aktif, dengan `expiresAt` dalam detik Unix jika ada. `card-remove` mengembalikan 65 untuk ID yang tidak dikenal.
+
+Setiap kartu mendukung satu tindakan opsional. Klik tombol untuk membuka tautan HTTPS di browser bawaan atau menyalin `[user@]host` atau `ssh [user@]host` ke papan klip. Tindakan TCP menampilkan proses dan meminta konfirmasi. Zisla hanya mengirim `SIGTERM` jika ada tepat satu proses yang mendengarkan, proses itu milik akun Anda, dan identitas proses masih cocok. Jalankan `zislactl` di Mac yang menjalankan Zisla.
+
+Contoh ini menampilkan pemeriksaan PR GitHub yang masih tertunda. Ganti OWNER dan REPO dengan pemilik dan nama repositori.
+
+```bash
+zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
+  --value "2/3" --status "Checks pending" --ttl 600 \
+  --open-https https://github.com/OWNER/REPO/pull/53/checks
+```
+
 ## Kode keluar
 
 | Kode | Arti |

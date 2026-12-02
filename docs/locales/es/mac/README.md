@@ -194,6 +194,8 @@ La lista de tareas y el estado contraído usan el logotipo oficial de cada herra
 
 Consulta la [referencia de integración CLI](Docs/cli-reference.md) para el protocolo.
 
+Activa Tarjetas de estado de scripts en Ajustes → Funciones. La opción está desactivada de forma predeterminada. Las tarjetas aparecen en Inicio de la isla.
+
 ## Progreso de descargas del navegador
 
 zisla escucha progreso público de archivos macOS en Descargas y combina extensiones temporales, atributos extendidos de origen y navegadores activos para identificar la fuente. No lee historial ni solicita red para conocer progreso; el indicador final permanece unos tres segundos. Acciones rápidas usa el mismo origen y ofrece Abrir carpeta cuando una transferencia correcta llega al destino final. La duración sigue sus ajustes y el aviso de copia o transferencia más reciente sustituye al anterior.

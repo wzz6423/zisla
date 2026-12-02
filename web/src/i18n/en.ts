@@ -403,7 +403,8 @@ export const en: SiteContent = {
           "Enable a supported local tool, or send a task with zislactl using the CLI reference.",
           "Enable monitoring for the desired provider. Set Antigravity Gemini and Claude/GPT monitoring and display separately. For Gemini App, sign in to the same Google account at gemini.google.com/usage and save its Cookie under Website quota credentials; select Gemini CLI separately.",
           "Read the sampling/reset time and low-quota notice; view usage history or export it as .xlsx.",
-          "AI monitoring shows running Rakazo Desktop bots. Zisla imports the native installation’s saved token usage under Pi even when the desktop app is closed. Grok Build imports completed turns from ~/.grok/sessions. Both retain original dates and models without counting repeated scans again."
+          "AI monitoring shows running Rakazo Desktop bots. Zisla imports the native installation’s saved token usage under Pi even when the desktop app is closed. Grok Build imports completed turns from ~/.grok/sessions. Both retain original dates and models without counting repeated scans again.",
+          "Enable Script Status Cards under Settings → Features. This setting is off by default. The cards appear on the island’s Home tab. Use card-update to replace the card with the same ID, card-list to list active cards, and card-remove to remove a card. Each card stays visible until its optional expiry or removal."
         ],
         "shortcuts": "Use the AI monitor or Settings; no fixed global shortcut is required. zislactl accepts the documented command-line options.",
         "permissions": "Local activity detection reads structured state. Allowance checks contact the provider; optional AI text/recording edits use the model or CLI you select.",

@@ -37,6 +37,8 @@ zisla 可监控 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Gr
 
 对于没有稳定本地活动源的工具，可通过 `zislactl` 让脚本、CI 和工具 hook 上报进度、用量与通知，协议状态始终保存在这台 Mac 上。设置中还可检测、安装、更新和卸载常用 AI CLI，并管理本机 Skills。Provider 与命令见 [CLI 接入设计](mac/Docs/cli-reference.zh-CN.md)。
 
+在「设置 → 功能」中启用「脚本状态卡片」。此设置默认关闭。卡片显示在灵动岛的「首页」。
+
 ### 处理桌面上的细碎工作
 
 | 范围 | 已包含工具 |

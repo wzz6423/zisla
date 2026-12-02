@@ -293,7 +293,8 @@ export const tr = createCatalog({
           "Desteklenen yerel aracı açın veya CLI başvurusuna göre zislactl ile görev bildirin.",
           "İstenen sağlayıcının izlemesini açın ve Antigravity Gemini ile Claude/GPT için izleme ve gösterimi ayrı seçin. Gemini App için gemini.google.com/usage üzerinde aynı Google hesabıyla oturum açıp Cookie bilgisini Web kota kimlik bilgileri altında kaydedin; Gemini CLI seçimini ayrı yapın.",
           "Örnekleme/sıfırlama zamanı ve uyarıları görün; geçmişi açın veya .xlsx dışa aktarın.",
-          "Yapay zekâ izleme, çalışan Rakazo Desktop botlarını gösterir. Zisla, masaüstü uygulaması kapalıyken de yerel kurulumdaki kayıtlı token kullanımını Pi altında içe aktarır. Grok Build, tamamlanan turları ~/.grok/sessions dizininden içe aktarır. Özgün tarihler ve modeller korunur; tekrar taramalar kullanımı iki kez saymaz."
+          "Yapay zekâ izleme, çalışan Rakazo Desktop botlarını gösterir. Zisla, masaüstü uygulaması kapalıyken de yerel kurulumdaki kayıtlı token kullanımını Pi altında içe aktarır. Grok Build, tamamlanan turları ~/.grok/sessions dizininden içe aktarır. Özgün tarihler ve modeller korunur; tekrar taramalar kullanımı iki kez saymaz.",
+          "Ayarlar → Özellikler altında Betik Durumu Kartları’nı açın. Bu ayar varsayılan olarak kapalıdır. Kartlar adanın Ana sayfa sekmesinde görünür. Aynı kimliğe sahip kartı güncellemek için card-update, etkin kartları listelemek için card-list ve kartı kaldırmak için card-remove kullanın. Kart, süresi dolana veya kaldırılana kadar görünür."
         ],
         "shortcuts": "İzleyici veya Ayarlar’ı kullanın; sabit genel kısayol gerekmez. zislactl belgelenmiş bağımsız değişkenleri kullanır.",
         "permissions": "Yerel algılama yapılandırılmış durum okur. Kota kontrolü sağlayıcıya bağlanır; isteğe bağlı AI düzenlemesi seçilen model veya CLI’ı kullanır.",

@@ -149,6 +149,31 @@ zislactl message \
 - Righe e spazi in eccesso vengono compattati; il testo viene troncato a circa 48 caratteri con puntini di sospensione.
 - Una transazione SQLite salva entrambi gli `IslandNotice`, senza cambiare il comportamento di `notify`.
 
+## `card-update` / `card-list` / `card-remove`
+
+Attiva Schede di stato degli script in Impostazioni → Funzioni. L’opzione è disattivata per impostazione predefinita. Le schede appaiono nella schermata Inizio dell’isola.
+
+```text
+zislactl card-update --id <id> --title <title> --value <value>
+  [--status <text>] [--ttl <1-604800 seconds>]
+  [--open-https <URL> | --copy-ssh-target <[user@]host> |
+   --copy-ssh-command <[user@]host> | --stop-tcp-port <1-65535>]
+zislactl card-list
+zislactl card-remove --id <id>
+```
+
+L’aggiornamento sostituisce tutti i campi dello stesso ID. L’ID inizia con una lettera o cifra ASCII e può contenere `.`, `_` e `-`, fino a 64 byte. Titolo e valore occupano una riga ciascuno e hanno un limite di 256 byte ciascuno. Lo stato facoltativo è limitato a 128 byte. Sono ammesse fino a 32 schede attive. `--ttl` indica la durata dall’aggiornamento in secondi interi. Se lo ometti, la scheda rimane visibile fino alla rimozione. `card-list` stampa un oggetto JSON per ogni scheda attiva, con `expiresAt` in secondi Unix quando è presente. `card-remove` restituisce 65 per un ID sconosciuto.
+
+Ogni scheda supporta un’azione facoltativa. Premendo il pulsante puoi aprire un collegamento HTTPS nel browser predefinito o copiare `[user@]host` o `ssh [user@]host` negli appunti. L’azione TCP mostra il processo e chiede conferma. Zisla invia `SIGTERM` solo se verifica che un singolo processo è in ascolto, appartiene al tuo account e ha ancora la stessa identità. Esegui `zislactl` sul Mac in cui è in esecuzione Zisla.
+
+L’esempio mostra un controllo in sospeso per una PR GitHub. Sostituisci OWNER e REPO con il proprietario e il nome del repository.
+
+```bash
+zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
+  --value "2/3" --status "Checks pending" --ttl 600 \
+  --open-https https://github.com/OWNER/REPO/pull/53/checks
+```
+
 ## Codici di uscita
 
 | Codice | Significato |

@@ -400,7 +400,8 @@ export const ko: SiteContent = {
           "지원하는 로컬 도구를 켜거나 CLI 참조에 따라 zislactl로 작업을 보고합니다.",
           "원하는 제공자의 한도 모니터링을 켜고 Antigravity의 Gemini와 Claude/GPT 모니터링 및 표시를 각각 선택합니다. Gemini App은 gemini.google.com/usage에서 같은 Google 계정으로 로그인한 뒤 웹 한도 인증 정보에 Cookie를 저장합니다. Gemini CLI는 별도로 선택합니다.",
           "샘플링/재설정 시간과 부족 알림을 확인하고 사용 기록을 보거나 .xlsx로 내보냅니다.",
-          "AI 모니터는 실행 중인 Rakazo Desktop 봇을 표시합니다. 데스크톱 앱을 닫아도 로컬 네이티브 설치에 저장된 토큰 사용량을 Pi로 가져옵니다. Grok Build는 ~/.grok/sessions에서 완료된 턴을 가져옵니다. 원래 날짜와 모델을 유지하며 반복 스캔으로 중복 집계하지 않습니다."
+          "AI 모니터는 실행 중인 Rakazo Desktop 봇을 표시합니다. 데스크톱 앱을 닫아도 로컬 네이티브 설치에 저장된 토큰 사용량을 Pi로 가져옵니다. Grok Build는 ~/.grok/sessions에서 완료된 턴을 가져옵니다. 원래 날짜와 모델을 유지하며 반복 스캔으로 중복 집계하지 않습니다.",
+          "설정 → 기능에서 스크립트 상태 카드를 켭니다. 이 설정은 기본적으로 꺼져 있습니다. 카드는 아일랜드의 홈에 표시됩니다. 같은 ID의 카드를 갱신하려면 card-update를, 활성 카드를 확인하려면 card-list를, 카드를 제거하려면 card-remove를 사용합니다. 카드는 만료되거나 제거될 때까지 표시됩니다."
         ],
         "shortcuts": "AI 모니터나 설정을 사용합니다. 고정 전역 단축키는 필요하지 않습니다. zislactl은 문서의 명령행 인수를 사용합니다.",
         "permissions": "로컬 활동은 구조화된 상태를 읽습니다. 한도 확인은 제공자에 접속하고 선택적 AI 편집은 선택한 모델이나 CLI를 사용합니다.",

@@ -37,6 +37,8 @@ zisla surveille l'activité locale de Codex, Claude Code, Pi, Rakazo, GitHub Cop
 
 Pour les outils sans source d'activité locale stable, `zislactl` permet aux scripts, à la CI et aux hooks d'outils de signaler la progression, l'utilisation et les notifications en conservant l'état du protocole sur ce Mac. Les réglages peuvent aussi détecter, installer, mettre à jour et supprimer les CLI d'IA courantes et gérer les Skills locaux. Consultez la [référence d'intégration CLI](mac/Docs/cli-reference.md) pour les fournisseurs et les commandes.
 
+Activez Cartes d’état des scripts dans Réglages → Fonctions. L’option est désactivée par défaut. Les cartes apparaissent dans l’onglet Accueil de l’îlot.
+
 ### Gérer les petites tâches utiles
 
 | Domaine | Outils inclus |

@@ -194,6 +194,8 @@ provider `claude` `codex` `gemini` `grok` `gpt` `copilot` `kimi` `qwen` `coder` 
 
 ดู [อ้างอิง CLI](Docs/cli-reference.md)
 
+เปิดการ์ดสถานะสคริปต์ใน การตั้งค่า → ฟีเจอร์ ค่าเริ่มต้นคือปิด การ์ดจะปรากฏในหน้าแรกของไอแลนด์
+
 ## ดาวน์โหลดเบราว์เซอร์
 
 ฟัง progress macOS ใน Downloads รวม temporary extensions, source attributes และเบราว์เซอร์รัน ไม่อ่าน history/ขอเครือข่ายเพื่อ progress จบแสดงประมาณสามวินาที งานด่วนใช้ event เดียว เปิดโฟลเดอร์เมื่อสำเร็จถึงที่ท้าย ระยะตามตั้งค่า prompt ล่าสุดแทนก่อน

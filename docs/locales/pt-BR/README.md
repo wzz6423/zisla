@@ -37,6 +37,8 @@ zisla monitora atividade local de Codex, Claude Code, Pi, Rakazo, GitHub Copilot
 
 Para ferramentas sem fonte local estável, `zislactl` permite que scripts, CI e hooks informem progresso, uso e notificações, mantendo o protocolo neste Mac. Ajustes também detecta, instala, atualiza e remove CLIs comuns de IA e gerencia Skills locais. Veja fornecedores e comandos na [referência de integração CLI](mac/Docs/cli-reference.md).
 
+Ative Cartões de status de scripts em Ajustes → Recursos. A opção vem desativada. Os cartões aparecem na aba Início da ilha.
+
 ### Resolver as pequenas tarefas úteis
 
 | Área | Ferramentas incluídas |

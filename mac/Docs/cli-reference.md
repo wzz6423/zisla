@@ -172,6 +172,31 @@ zislactl message \
 - Line breaks and excess whitespace are collapsed, and the body is truncated to about 48 characters with an ellipsis.
 - One SQLite transaction persists both `IslandNotice` entries without changing existing `notify` behavior.
 
+## `card-update` / `card-list` / `card-remove`
+
+Enable Script Status Cards under Settings → Features. This setting is off by default. The cards appear on the island’s Home tab.
+
+```text
+zislactl card-update --id <id> --title <title> --value <value>
+  [--status <text>] [--ttl <1-604800 seconds>]
+  [--open-https <URL> | --copy-ssh-target <[user@]host> |
+   --copy-ssh-command <[user@]host> | --stop-tcp-port <1-65535>]
+zislactl card-list
+zislactl card-remove --id <id>
+```
+
+Updates replace all fields for the same ID. The ID starts with an ASCII letter or digit and can also contain `.`, `_`, or `-`, up to 64 bytes. Titles and values are single-line text up to 256 bytes each. The optional status is up to 128 bytes. Up to 32 active cards are supported. `--ttl` sets the lifetime from the update in whole seconds. Omit it to keep the card until removal. `card-list` prints one JSON object per active card with `expiresAt` in Unix seconds when present. `card-remove` returns 65 for an unknown ID.
+
+Each card supports one optional action. Clicking its button can open an HTTPS link in the default browser or copy `[user@]host` or `ssh [user@]host` to the clipboard. A TCP action shows the process and asks for confirmation. Zisla sends `SIGTERM` only if it can verify a single current listener owned by your account and the process identity still matches. Run `zislactl` on the Mac running Zisla.
+
+Example for a pending GitHub PR check. Replace OWNER and REPO with the repository owner and name.
+
+```bash
+zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
+  --value "2/3" --status "Checks pending" --ttl 600 \
+  --open-https https://github.com/OWNER/REPO/pull/53/checks
+```
+
 ## Exit codes
 
 | Code | Meaning |

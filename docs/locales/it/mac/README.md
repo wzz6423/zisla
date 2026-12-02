@@ -192,6 +192,8 @@ Provider canonici: `claude`, `codex`, `gemini`, `grok`, `gpt`, `copilot`, `kimi`
 
 Elenco AI e stato compatto usano i loghi ufficiali per identificare la fonte. Vedi il [riferimento CLI](Docs/cli-reference.md).
 
+Attiva Schede di stato degli script in Impostazioni → Funzioni. L’opzione è disattivata per impostazione predefinita. Le schede appaiono nella schermata Inizio dell’isola.
+
 ## Avanzamento download del browser
 
 zisla ascolta l'avanzamento pubblico dei file nella directory Download e combina estensioni temporanee, attributi di origine e browser in esecuzione. Non legge cronologia né fa richieste per rilevare avanzamento. Il completamento resta circa tre secondi. Le azioni rapide usano gli stessi eventi e offrono Apri cartella quando il trasferimento riuscito raggiunge il percorso finale; la durata segue le impostazioni e l'ultima copia o trasferimento sostituisce il messaggio precedente.

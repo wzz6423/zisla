@@ -194,6 +194,8 @@ Daftar AI dan keadaan terlipat menggunakan logo resmi alat untuk mengenali sumbe
 
 Lihat [referensi integrasi CLI](Docs/cli-reference.md) untuk protokol.
 
+Aktifkan Kartu Status Skrip di Pengaturan → Fitur. Pengaturan ini nonaktif secara bawaan. Kartu muncul di Beranda pulau.
+
 ## Progres unduhan peramban
 
 zisla mendengarkan progres berkas publik macOS di Downloads dan menggabungkan ekstensi sementara, atribut tambahan sumber unduhan, serta peramban yang berjalan untuk mengenali sumber. Riwayat peramban tidak dibaca dan jaringan tidak dihubungi untuk mengenali progres; tanda selesai terlihat sekitar tiga detik. Tindakan Cepat memakai sumber yang sama dan menawarkan Open Folder setelah transfer berhasil sampai ke lokasi akhir. Durasi mengikuti pengaturan Tindakan Cepat; pemberitahuan salin/transfer terbaru mengganti sebelumnya.

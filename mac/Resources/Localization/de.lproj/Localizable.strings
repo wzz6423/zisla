@@ -3825,3 +3825,14 @@
 "编辑日程" = "Kalendereintrag bearbeiten";
 
 "按下 C 复制颜色" = "C drücken, um Farbe zu kopieren";
+
+"脚本状态卡片" = "Skriptstatuskarten";
+"在首页显示 zislactl 推送的状态" = "Von zislactl gesendete Status auf der Startseite anzeigen";
+"复制 SSH 目标" = "SSH-Ziel kopieren";
+"复制 SSH 命令" = "SSH-Befehl kopieren";
+"结束 TCP 端口 %ld 的监听" = "Lauschen an TCP-Port %ld beenden";
+"结束进程" = "Prozess beenden";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) lauscht am lokalen TCP-Port %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "Die Karte oder der Prozess hat sich geändert oder das System hat die Aktion verweigert.";
+"无法读取脚本状态卡片" = "Skriptstatuskarten konnten nicht gelesen werden";
+"脚本状态卡片已达到上限" = "Limit für Skriptstatuskarten erreicht";

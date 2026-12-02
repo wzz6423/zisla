@@ -194,6 +194,8 @@ Kanonik sağlayıcılar `claude`, `codex`, `gemini`, `grok`, `gpt`, `copilot`, `
 
 Protokol için [CLI entegrasyon başvurusuna](Docs/cli-reference.md) bakın.
 
+Ayarlar → Özellikler altında Betik Durumu Kartları’nı açın. Bu ayar varsayılan olarak kapalıdır. Kartlar adanın Ana sayfa sekmesinde görünür.
+
 ## Tarayıcı indirme ilerlemesi
 
 zisla İndirilenler'de genel macOS dosya ilerlemesini dinler; geçici uzantı, kaynak özniteliği ve çalışan tarayıcı bilgisini birleştirir. Geçmiş veritabanı okumaz veya ilerleme için ağ isteği yapmaz; tamamlanma işareti yaklaşık üç saniye kalır. Hızlı İşlemler aynı kaynaktan başarılı aktarım son konuma varınca Klasörü Aç sunar. Süre Hızlı İşlemler ayarını izler; en yeni kopya/aktarım bildirimi eskisini değiştirir.

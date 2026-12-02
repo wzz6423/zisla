@@ -192,6 +192,8 @@ Canonieke providers: `claude`, `codex`, `gemini`, `grok`, `gpt`, `copilot`, `kim
 
 AI-lijst en compacte status gebruiken officiële bronlogo's. Zie de [CLI-referentie](Docs/cli-reference.md).
 
+Schakel Scriptstatuskaarten in via Instellingen → Functies. De instelling staat standaard uit. De kaarten verschijnen onder Start op het eiland.
+
 ## Browserdownloadvoortgang
 
 zisla volgt openbare macOS-bestandsvoortgang in Downloads en combineert tijdelijke extensies, uitgebreide bronattributen en draaiende browsers. Geen browsergeschiedenis of netwerkopvragen om voortgang te bepalen. De afronding blijft ongeveer drie seconden. Snelle acties gebruiken dezelfde bron en bieden Map openen nadat overdracht de eindlocatie bereikt. De meldingduur volgt Instellingen; de laatste kopie of overdracht vervangt de vorige.

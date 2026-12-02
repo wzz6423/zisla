@@ -194,6 +194,8 @@ The AI run list and collapsed state use each tool's official logo to identify it
 
 See the [CLI integration reference](Docs/cli-reference.md) for the protocol.
 
+Enable Script Status Cards under Settings → Features. This setting is off by default. The cards appear on the island’s Home tab.
+
 ## Browser download progress
 
 zisla listens to macOS public file-progress information in the Downloads directory and combines temporary-file extensions, download-source extended attributes, and running browser information to identify the source. It does not read browser history databases or make network requests to identify progress; the progress completion mark remains visible for about three seconds. Quick Actions uses the same event source and offers Open Folder after a successful transfer reaches its final location. Its prompt duration follows the Quick Actions setting, and the latest copy or transfer prompt replaces the previous one.

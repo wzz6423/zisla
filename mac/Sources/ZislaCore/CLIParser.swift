@@ -9,6 +9,9 @@ public enum CLICommand: Sendable {
     case usage(AIUsageSample)
     case notify(IslandNotice)
     case message(MessageNotification)
+    case cardUpdate(ScriptStatusCard)
+    case cardList
+    case cardRemove(id: String)
     case help
 }
 
@@ -24,11 +27,13 @@ public enum CLIParseError: Error, Equatable, Sendable, CustomStringConvertible {
     case unknownProvider(String)
     case unknownNoticeKind(String)
     case unknownNoticeSide(String)
+    case invalidCardField(String)
+    case multipleCardActions
 
     public var description: String {
         switch self {
         case .missingSubcommand:
-            return "缺少子命令。可用：update/finish/remove/clear/list/usage/notify/message/help"
+            return "缺少子命令。可用：update/finish/remove/clear/list/usage/notify/message/card-update/card-list/card-remove/help"
         case let .unknownSubcommand(name):
             return "未知子命令 '\(name)'。运行 `zislactl help` 查看用法。"
         case let .unexpectedArgument(value):
@@ -49,6 +54,10 @@ public enum CLIParseError: Error, Equatable, Sendable, CustomStringConvertible {
             return "未知的 kind '\(value)'。支持：info/success/warning/error。"
         case let .unknownNoticeSide(value):
             return "未知的 side '\(value)'。支持：left/right。"
+        case let .invalidCardField(option):
+            return "参数 \(option) 不符合脚本状态卡片的限制。运行 `zislactl help` 查看用法。"
+        case .multipleCardActions:
+            return "每张脚本状态卡片仅支持一个操作。"
         }
     }
 }
@@ -86,6 +95,16 @@ public enum CLIParser {
                 parseOptions(tokens, allowed: ["--app", "--sender", "--content", "--app-bundle-id"]),
                 now: now
             )
+        case "card-update":
+            return try parseCardUpdate(parseOptions(tokens, allowed: [
+                "--id", "--title", "--value", "--status", "--ttl",
+                "--open-https", "--copy-ssh-target", "--copy-ssh-command", "--stop-tcp-port",
+            ]), now: now)
+        case "card-list":
+            _ = try parseOptions(tokens, allowed: [])
+            return .cardList
+        case "card-remove":
+            return .cardRemove(id: try cardID(parseOptions(tokens, allowed: ["--id"])))
         case "help", "--help", "-h":
             _ = try parseOptions(tokens, allowed: [])
             return .help
@@ -270,6 +289,54 @@ public enum CLIParser {
             appBundleIdentifier: bundleID,
             createdAt: now
         ))
+    }
+
+    private static func parseCardUpdate(_ options: [String: String], now: Date) throws -> CLICommand {
+        let id = try cardID(options)
+        let title = try require(options, "--title")
+        let value = try require(options, "--value")
+        let status = options["--status"]
+        for (option, text, maximumBytes) in [("--title", title, 256), ("--value", value, 256), ("--status", status, 128)] {
+            if let text, !ScriptStatusCard.isValidText(text, maximumBytes: maximumBytes) {
+                throw CLIParseError.invalidCardField(option)
+            }
+        }
+
+        let expiresAt: Date?
+        if let raw = options["--ttl"] {
+            guard let seconds = Int(raw), (1...ScriptStatusCard.maximumTTL).contains(seconds) else {
+                throw CLIParseError.invalidCardField("--ttl")
+            }
+            expiresAt = now.addingTimeInterval(TimeInterval(seconds))
+        } else {
+            expiresAt = nil
+        }
+
+        let actionOptions = ["--open-https", "--copy-ssh-target", "--copy-ssh-command", "--stop-tcp-port"]
+            .filter { options[$0] != nil }
+        guard actionOptions.count <= 1 else { throw CLIParseError.multipleCardActions }
+        let action: ScriptStatusCard.Action?
+        if let option = actionOptions.first {
+            let raw = try require(options, option)
+            switch option {
+            case "--open-https": action = .openHTTPS(raw)
+            case "--copy-ssh-target": action = .copySSHTarget(raw)
+            case "--copy-ssh-command": action = .copySSHCommand(raw)
+            default:
+                guard let port = UInt16(raw), port > 0 else { throw CLIParseError.invalidCardField(option) }
+                action = .stopTCPPort(port)
+            }
+            guard action?.isValid == true else { throw CLIParseError.invalidCardField(option) }
+        } else {
+            action = nil
+        }
+        return .cardUpdate(ScriptStatusCard(id: id, title: title, value: value, status: status, expiresAt: expiresAt, action: action))
+    }
+
+    private static func cardID(_ options: [String: String]) throws -> String {
+        let id = try require(options, "--id")
+        guard ScriptStatusCard.isValidID(id) else { throw CLIParseError.invalidCardField("--id") }
+        return id
     }
 
     // MARK: - Value helpers

@@ -149,6 +149,31 @@ zislactl message \
 - تُدمج الأسطر والفراغات الزائدة ويُختصر النص لنحو 48 حرفًا مع علامة حذف.
 - تحفظ معاملة SQLite واحدة سجلي `IslandNotice` دون تغيير `notify`.
 
+## `card-update` / `card-list` / `card-remove`
+
+فعّل بطاقات حالة البرامج النصية من الإعدادات ← الميزات. هذا الخيار معطّل افتراضيًا. تظهر البطاقات في تبويب الرئيسية للجزيرة.
+
+```text
+zislactl card-update --id <id> --title <title> --value <value>
+  [--status <text>] [--ttl <1-604800 seconds>]
+  [--open-https <URL> | --copy-ssh-target <[user@]host> |
+   --copy-ssh-command <[user@]host> | --stop-tcp-port <1-65535>]
+zislactl card-list
+zislactl card-remove --id <id>
+```
+
+يستبدل التحديث جميع حقول المعرّف نفسه. يبدأ المعرّف بحرف أو رقم ASCII، ويمكن أن يتضمن `.` أو `_` أو `-`، ويبلغ حده 64 بايت. العنوان والقيمة نصان من سطر واحد بحد أقصى 256 بايت لكل منهما. الحالة اختيارية وحدها 128 بايت. يمكن حفظ 32 بطاقة نشطة. يحدد `--ttl` مدة الصلاحية بعد التحديث بعدد صحيح من الثواني. عند حذفه تبقى البطاقة حتى إزالتها. يطبع `card-list` كائن JSON لكل بطاقة نشطة في سطر مستقل. عند وجود `expiresAt` يُعبّر عنه بثواني Unix. يُرجع `card-remove` الرمز 65 للمعرّف المجهول.
+
+يمكن لكل بطاقة تحديد إجراء اختياري واحد. يفتح الضغط على الزر رابط HTTPS في المتصفح الافتراضي أو ينسخ `[user@]host` أو `ssh [user@]host` إلى الحافظة. يعرض إجراء TCP العملية ويطلب تأكيدها. يرسل Zisla الإشارة `SIGTERM` فقط بعد التحقق من أن عملية واحدة تستمع حاليًا، وأنها تتبع حسابك وأن هويتها مطابقة. شغّل `zislactl` على جهاز Mac الذي يشغّل Zisla.
+
+يوضح المثال فحصًا معلقًا لطلب سحب على GitHub. استبدل OWNER وREPO بمالك المستودع واسمه.
+
+```bash
+zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
+  --value "2/3" --status "Checks pending" --ttl 600 \
+  --open-https https://github.com/OWNER/REPO/pull/53/checks
+```
+
 ## رموز الخروج
 
 | الرمز | المعنى |

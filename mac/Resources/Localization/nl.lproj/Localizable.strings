@@ -3824,3 +3824,14 @@
 "编辑日程" = "Agenda-item bewerken";
 
 "按下 C 复制颜色" = "Druk op C om de kleur te kopiëren";
+
+"脚本状态卡片" = "Scriptstatuskaarten";
+"在首页显示 zislactl 推送的状态" = "Toon de door zislactl gestuurde statussen op het beginscherm";
+"复制 SSH 目标" = "SSH-doel kopiëren";
+"复制 SSH 命令" = "SSH-opdracht kopiëren";
+"结束 TCP 端口 %ld 的监听" = "Luisteren op TCP-poort %ld stoppen";
+"结束进程" = "Proces beëindigen";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) luistert op lokale TCP-poort %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "De kaart of het luisterende proces is gewijzigd, of het systeem heeft de actie geweigerd.";
+"无法读取脚本状态卡片" = "Kan scriptstatuskaarten niet lezen";
+"脚本状态卡片已达到上限" = "Limiet voor scriptstatuskaarten bereikt";

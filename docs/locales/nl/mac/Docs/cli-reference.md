@@ -149,6 +149,31 @@ zislactl message \
 - Regeleinden en overtollige witruimte worden samengevoegd; de tekst wordt met ellips op circa 48 tekens afgekapt.
 - Eén SQLite-transactie bewaart beide `IslandNotice`-items zonder bestaand `notify`-gedrag te wijzigen.
 
+## `card-update` / `card-list` / `card-remove`
+
+Schakel Scriptstatuskaarten in via Instellingen → Functies. De instelling staat standaard uit. De kaarten verschijnen onder Start op het eiland.
+
+```text
+zislactl card-update --id <id> --title <title> --value <value>
+  [--status <text>] [--ttl <1-604800 seconds>]
+  [--open-https <URL> | --copy-ssh-target <[user@]host> |
+   --copy-ssh-command <[user@]host> | --stop-tcp-port <1-65535>]
+zislactl card-list
+zislactl card-remove --id <id>
+```
+
+Een update vervangt alle velden voor dezelfde ID. De ID begint met een ASCII-letter of cijfer en mag `.`, `_` en `-` bevatten, tot 64 bytes. Titel en waarde zijn één regel van elk maximaal 256 bytes. De optionele status is maximaal 128 bytes. Er kunnen 32 kaarten tegelijk actief zijn. `--ttl` geeft in hele seconden aan hoe lang de kaart na een update geldig blijft. Zonder deze optie blijft de kaart tot je die verwijdert. `card-list` geeft per actieve kaart een JSON-object, met `expiresAt` in Unix-seconden als dat veld aanwezig is. `card-remove` geeft 65 terug als de ID onbekend is.
+
+Elke kaart ondersteunt één optionele actie. Een klik op de knop kan een HTTPS-link openen in de standaardbrowser of `[user@]host` of `ssh [user@]host` naar het klembord kopiëren. De TCP-actie toont het proces en vraagt om bevestiging. Zisla verstuurt `SIGTERM` alleen als er precies één proces luistert, dat proces bij je account hoort en de procesidentiteit nog klopt. Voer `zislactl` uit op de Mac waarop Zisla draait.
+
+Dit voorbeeld toont een openstaande controle voor een GitHub-PR. Vervang OWNER en REPO door de eigenaar en naam van de repository.
+
+```bash
+zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
+  --value "2/3" --status "Checks pending" --ttl 600 \
+  --open-https https://github.com/OWNER/REPO/pull/53/checks
+```
+
 ## Afsluitcodes
 
 | Code | Betekenis |

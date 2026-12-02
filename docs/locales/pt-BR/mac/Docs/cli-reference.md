@@ -172,6 +172,31 @@ zislactl message \
 - Quebras de linha e espaços excedentes são reduzidos, e o corpo é truncado em cerca de 48 caracteres com reticências.
 - Uma única transação SQLite persiste as duas entradas `IslandNotice` sem alterar o comportamento existente de `notify`.
 
+## `card-update` / `card-list` / `card-remove`
+
+Ative Cartões de status de scripts em Ajustes → Recursos. A opção vem desativada. Os cartões aparecem na aba Início da ilha.
+
+```text
+zislactl card-update --id <id> --title <title> --value <value>
+  [--status <text>] [--ttl <1-604800 seconds>]
+  [--open-https <URL> | --copy-ssh-target <[user@]host> |
+   --copy-ssh-command <[user@]host> | --stop-tcp-port <1-65535>]
+zislactl card-list
+zislactl card-remove --id <id>
+```
+
+Uma atualização substitui todos os campos do mesmo ID. O ID começa com letra ou dígito ASCII e pode conter `.`, `_` e `-`, com até 64 bytes. O título e o valor são textos de uma linha, com até 256 bytes cada. O status opcional tem até 128 bytes. O limite é de 32 cartões ativos. `--ttl` define a duração após a atualização em segundos inteiros. Sem essa opção, o cartão fica visível até ser removido. `card-list` imprime um objeto JSON por cartão ativo, com `expiresAt` em segundos Unix quando presente. `card-remove` retorna 65 para um ID desconhecido.
+
+Cada cartão aceita uma ação opcional. Clique no botão para abrir um link HTTPS no navegador padrão ou copiar `[user@]host` ou `ssh [user@]host` para a área de transferência. A ação TCP mostra o processo e pede confirmação. O Zisla só envia `SIGTERM` se verificar que apenas um processo está escutando, que pertence à sua conta e que sua identidade continua a mesma. Execute `zislactl` no Mac em que o Zisla está em execução.
+
+O exemplo mostra uma verificação pendente de um PR do GitHub. Substitua OWNER e REPO pelo proprietário e pelo nome do repositório.
+
+```bash
+zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
+  --value "2/3" --status "Checks pending" --ttl 600 \
+  --open-https https://github.com/OWNER/REPO/pull/53/checks
+```
+
 ## Códigos de saída
 
 | Código | Significado |

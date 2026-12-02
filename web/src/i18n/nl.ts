@@ -390,7 +390,8 @@ export const nl = createCatalog({
           "Schakel een ondersteund lokaal hulpmiddel in of meld een taak met zislactl volgens de CLI-referentie.",
           "Schakel bewaking voor de gewenste aanbieder in en kies bewaking en weergave van Antigravity Gemini en Claude/GPT afzonderlijk. Meld je voor Gemini App met hetzelfde Google-account aan op gemini.google.com/usage en sla de Cookie op onder Webtegoed-inloggegevens; selecteer Gemini CLI apart.",
           "Bekijk meet-/hersteltijd en waarschuwingen; open de geschiedenis of exporteer .xlsx.",
-          "AI-bewaking toont bots van Rakazo Desktop die actief zijn. Zisla importeert het opgeslagen tokenverbruik van de native installatie onder Pi, ook als de desktopapp is gesloten. Grok Build importeert voltooide beurten uit ~/.grok/sessions. De oorspronkelijke datums en modellen blijven behouden; nieuwe scans tellen het gebruik niet dubbel."
+          "AI-bewaking toont bots van Rakazo Desktop die actief zijn. Zisla importeert het opgeslagen tokenverbruik van de native installatie onder Pi, ook als de desktopapp is gesloten. Grok Build importeert voltooide beurten uit ~/.grok/sessions. De oorspronkelijke datums en modellen blijven behouden; nieuwe scans tellen het gebruik niet dubbel.",
+          "Schakel Scriptstatuskaarten in via Instellingen → Functies. De instelling staat standaard uit. De kaarten verschijnen onder Start op het eiland. Gebruik card-update om de kaart met dezelfde ID bij te werken, card-list om actieve kaarten te tonen en card-remove om een kaart te verwijderen. Een kaart blijft zichtbaar tot deze vervalt of wordt verwijderd."
         ],
         "shortcuts": "Gebruik monitor of Instellingen; geen vaste globale toets nodig. zislactl gebruikt gedocumenteerde argumenten.",
         "permissions": "Lokale detectie leest gestructureerde status. Limietcontrole benadert de aanbieder; optionele AI-bewerking gebruikt het gekozen model of CLI.",

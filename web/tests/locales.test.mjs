@@ -471,6 +471,32 @@ test('Rakazo activity and token imports are documented in every locale', () => {
   }
 });
 
+test('script status cards are documented and rendered in every locale', () => {
+  const commands = ['card-update', 'card-list', 'card-remove'];
+  for (const locale of siteLocales) {
+    const step = authoredCatalogs.get(locale)?.help?.guides?.ai?.steps?.[4];
+    assert.equal(typeof step, 'string', `${locale} must author the script status guide`);
+    for (const command of commands) assert.ok(step.includes(command), `${locale}: ${command}`);
+    if (locale !== 'en') assert.notEqual(step, english.help.guides.ai.steps[4]);
+    assert.equal(site.getSiteContent(locale).help.guides.ai.steps[4], step);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)), `${locale} must render the script status guide`);
+
+    const base = locale === 'en' || locale === 'zh-Hans' ? '../../' : `../../docs/locales/${locale}/`;
+    const suffix = locale === 'zh-Hans' ? '.zh-CN.md' : '.md';
+    const reference = readFileSync(new URL(base + 'mac/Docs/cli-reference' + suffix, import.meta.url), 'utf8');
+    const summary = reference.split('## `card-update` / `card-list` / `card-remove`\n\n')[1]?.split('\n\n')[0];
+    assert.ok(summary && step.startsWith(summary), `${locale}: CLI reference introduction`);
+    for (const file of ['README', 'mac/README']) {
+      const text = readFileSync(new URL(base + file + suffix, import.meta.url), 'utf8');
+      assert.ok(text.includes(summary), `${locale}: ${file} must link the feature to its setting`);
+    }
+    for (const term of [...commands, '--ttl', '--open-https', '--copy-ssh-target', '--copy-ssh-command',
+      '--stop-tcp-port', 'expiresAt', 'SIGTERM', 'https://github.com/OWNER/REPO/pull/53/checks']) {
+      assert.ok(reference.includes(term), `${locale}: CLI reference ${term}`);
+    }
+  }
+});
+
 test('independent Antigravity pools and Gemini App credentials are authored and rendered in every locale', () => {
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale);

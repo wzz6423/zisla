@@ -403,7 +403,8 @@ export const ptBR = createCatalog({
           "Ative uma ferramenta local compatível ou informe a tarefa com zislactl conforme a referência CLI.",
           "Ative o monitoramento do provedor desejado e escolha separadamente o monitoramento e a exibição de Gemini e Claude/GPT no Antigravity. Para o Gemini App, entre com a mesma conta Google em gemini.google.com/usage e salve seu Cookie nas credenciais de cota da web; selecione o Gemini CLI separadamente.",
           "Confira coleta, redefinição e aviso de cota; veja o histórico ou exporte .xlsx.",
-          "O monitoramento de IA mostra os bots do Rakazo Desktop em execução. O Zisla importa para Pi o histórico de tokens da instalação nativa mesmo com o aplicativo fechado. O Grok Build importa turnos concluídos de ~/.grok/sessions. As datas e os modelos originais são preservados, sem duplicar o uso em novas varreduras."
+          "O monitoramento de IA mostra os bots do Rakazo Desktop em execução. O Zisla importa para Pi o histórico de tokens da instalação nativa mesmo com o aplicativo fechado. O Grok Build importa turnos concluídos de ~/.grok/sessions. As datas e os modelos originais são preservados, sem duplicar o uso em novas varreduras.",
+          "Ative Cartões de status de scripts em Ajustes → Recursos. A opção vem desativada. Os cartões aparecem na aba Início da ilha. Use card-update para atualizar o cartão com o mesmo ID, card-list para listar os cartões ativos e card-remove para remover um cartão. O cartão continua visível até expirar ou ser removido."
         ],
         "shortcuts": "Use o monitor ou Ajustes; não há atalho global fixo. zislactl aceita os argumentos documentados.",
         "permissions": "A detecção local lê estado estruturado. Cotas consultam o provedor; edições IA opcionais usam o modelo ou CLI escolhido.",

@@ -292,7 +292,8 @@ export const id = createCatalog({
           "Aktifkan alat lokal yang didukung atau laporkan tugas dengan zislactl sesuai referensi CLI.",
           "Aktifkan pemantauan penyedia pilihan dan pilih pemantauan serta tampilan Gemini dan Claude/GPT Antigravity secara terpisah. Untuk Gemini App, masuk ke akun Google yang sama di gemini.google.com/usage dan simpan Cookie di kredensial kuota web; pilih Gemini CLI secara terpisah.",
           "Lihat waktu sampel/reset dan peringatan; buka riwayat atau ekspor .xlsx.",
-          "Pemantauan AI menampilkan bot Rakazo Desktop yang sedang berjalan. Zisla mengimpor riwayat token dari instalasi lokal bawaan ke Pi meski aplikasi desktop ditutup. Grok Build mengimpor giliran yang selesai dari ~/.grok/sessions. Tanggal dan model asli dipertahankan tanpa menghitung penggunaan dua kali saat pemindaian diulang."
+          "Pemantauan AI menampilkan bot Rakazo Desktop yang sedang berjalan. Zisla mengimpor riwayat token dari instalasi lokal bawaan ke Pi meski aplikasi desktop ditutup. Grok Build mengimpor giliran yang selesai dari ~/.grok/sessions. Tanggal dan model asli dipertahankan tanpa menghitung penggunaan dua kali saat pemindaian diulang.",
+          "Aktifkan Kartu Status Skrip di Pengaturan → Fitur. Pengaturan ini nonaktif secara bawaan. Kartu muncul di Beranda pulau. Gunakan card-update untuk memperbarui kartu dengan ID yang sama, card-list untuk melihat kartu aktif, dan card-remove untuk menghapus kartu. Kartu tetap terlihat sampai kedaluwarsa atau dihapus."
         ],
         "shortcuts": "Pakai monitor atau Pengaturan, tanpa pintasan global tetap. zislactl memakai argumen yang terdokumentasi.",
         "permissions": "Deteksi lokal membaca status terstruktur. Kuota menghubungi penyedia; edit AI opsional memakai model atau CLI pilihan.",

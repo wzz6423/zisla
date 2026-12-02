@@ -3824,3 +3824,14 @@
 "编辑日程" = "Modifica elemento del calendario";
 
 "按下 C 复制颜色" = "Premi C per copiare il colore";
+
+"脚本状态卡片" = "Schede di stato degli script";
+"在首页显示 zislactl 推送的状态" = "Mostra nella schermata Home gli stati inviati da zislactl";
+"复制 SSH 目标" = "Copia destinazione SSH";
+"复制 SSH 命令" = "Copia comando SSH";
+"结束 TCP 端口 %ld 的监听" = "Interrompi l’ascolto sulla porta TCP %ld";
+"结束进程" = "Termina processo";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) è in ascolto sulla porta TCP locale %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "La scheda o il processo in ascolto è cambiato oppure il sistema ha rifiutato l’azione.";
+"无法读取脚本状态卡片" = "Impossibile leggere le schede di stato degli script";
+"脚本状态卡片已达到上限" = "Limite delle schede di stato degli script raggiunto";

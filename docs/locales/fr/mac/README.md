@@ -194,6 +194,8 @@ La liste des exécutions d'IA et l'état replié utilisent le logo officiel de c
 
 Consultez la [référence d'intégration CLI](Docs/cli-reference.md) pour le protocole.
 
+Activez Cartes d’état des scripts dans Réglages → Fonctions. L’option est désactivée par défaut. Les cartes apparaissent dans l’onglet Accueil de l’îlot.
+
 ## Progression des téléchargements des navigateurs
 
 zisla écoute les informations publiques de progression de fichiers de macOS dans le dossier Téléchargements et combine les extensions temporaires, les attributs étendus de source et les navigateurs en cours d'exécution pour identifier la source. Il ne lit pas les bases d'historique et ne fait aucune requête réseau pour déterminer la progression ; le marqueur de fin reste visible environ trois secondes. Les actions rapides utilisent la même source et proposent Ouvrir le dossier après l'arrivée d'un transfert réussi à sa destination finale. Leur durée suit le réglage des actions rapides et la dernière notification de copie ou transfert remplace la précédente.
