@@ -326,6 +326,19 @@ export const nl = createCatalog({
         "permissions": "Geschiedenis en herkenning zijn lokaal. Modificatietoets/muis vereist Invoercontrole; de optionele kopieerbeweging Toegankelijkheid. Vertaling gebruikt de gekozen dienst.",
         "output": "Geschiedenis in lokale appgegevens. Tekst/afbeelding opslaan gebruikt Instellingen → Opslaglocatie → Snelle acties; nieuw standaardpad: ~/Downloads/quick."
       },
+      "clipboard-paste-queue": {
+        "title": "Op volgorde plakken",
+        "summary": "Verzamel tekst, afbeeldingen en bestanden, inclusief duplicaten, en plak ze één voor één in kopieervolgorde. Op volgorde plakken staat standaard uit.",
+        "entry": "Instellingen → Functies → Media en bestanden → Op volgorde plakken. Je kunt de functie ook openen via het zisla-symbool in de menubalk.",
+        "steps": [
+          "Schakel de functie in. Kies ‘Verzamelen starten’ en kopieer de items in de gewenste volgorde.",
+          "Kies ‘Verzamelen afronden’ om te stoppen met verzamelen.",
+          "Focus een bestemming die plakken ondersteunt. Kies per item ‘Volgend item plakken’ of druk eenmaal op de sneltoets. Kies ‘Wachtrij annuleren’ om de rest te wissen."
+        ],
+        "shortcuts": "De standaardsneltoets is ⌃⇧⌘P. Kies voor een andere sneltoets een vrije letter met Control, Shift en Command. Command+V blijft de systeemsneltoets voor plakken.",
+        "permissions": "Plakken vereist macOS-toegang tot Toegankelijkheid. Beveiligde velden, apps die zijn uitgesloten in Snelle acties en als privé of tijdelijk gemarkeerde kopieën worden overgeslagen.",
+        "output": "De wachtrij staat in het geheugen en wordt geleegd als je de functie uitzet. Wijzigt het doel of klembord vóór verzending, of mislukt verzending, dan blijft het item beschikbaar. Een nieuwere kopie krijgt voorrang. Tussen klembordcontroles overschreven kopieën kunnen niet worden hersteld."
+      },
       "capture": {
         "title": "Leg het scherm vast en bewerk het",
         "summary": "Bewerk een schermafbeelding of opname en exporteer het resultaat.",

@@ -3824,3 +3824,24 @@
 "编辑日程" = "Editar item do calendário";
 
 "按下 C 复制颜色" = "Pressione C para copiar a cor";
+
+"剪贴板顺序粘贴" = "Colagem em sequência";
+"依次收集复制的文字、图片和文件" = "Reúna textos, imagens e arquivos copiados na ordem";
+"粘贴下一项" = "Colar Próximo Item";
+"队列状态" = "Estado da Fila";
+"开始收集" = "Iniciar Coleta";
+"完成收集" = "Concluir Coleta";
+"取消队列" = "Cancelar Fila";
+"没有待粘贴的项目" = "Nenhum item para colar";
+"正在收集（%ld 项）" = "Coletando (%ld itens)";
+"待粘贴（%ld 项）" = "Pronto para colar (%ld itens)";
+"正在提交粘贴" = "Enviando solicitação de colagem";
+"顺序粘贴需要辅助功能权限" = "A colagem em sequência exige acesso de Acessibilidade";
+"请聚焦支持粘贴的非敏感目标" = "Coloque o foco em um destino não sensível que aceite colagem";
+"粘贴目标已改变。请重新聚焦后重试" = "O destino mudou. Coloque o foco nele novamente e tente de novo";
+"无法准备剪贴板。项目仍在队列中" = "Não foi possível preparar a área de transferência. O item continua na fila";
+"剪贴板已更新。项目仍在队列中" = "A área de transferência mudou. O item continua na fila";
+"无法提交粘贴。项目仍在队列中" = "Não foi possível enviar a solicitação de colagem. O item continua na fila";
+"无法恢复上一次复制的内容" = "Não foi possível restaurar o conteúdo anterior da área de transferência";
+"已发送粘贴请求" = "Solicitação de colagem enviada";
+"请使用 Control、Shift、Command 和一个可用的字母键" = "Escolha uma letra disponível com Control, Shift e Command";

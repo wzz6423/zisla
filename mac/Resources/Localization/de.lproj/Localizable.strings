@@ -3825,3 +3825,24 @@
 "编辑日程" = "Kalendereintrag bearbeiten";
 
 "按下 C 复制颜色" = "C drücken, um Farbe zu kopieren";
+
+"剪贴板顺序粘贴" = "Einfügen in Kopierreihenfolge";
+"依次收集复制的文字、图片和文件" = "Kopierte Texte, Bilder und Dateien der Reihe nach sammeln";
+"粘贴下一项" = "Nächstes Element einfügen";
+"队列状态" = "Status der Warteschlange";
+"开始收集" = "Sammeln starten";
+"完成收集" = "Sammeln beenden";
+"取消队列" = "Warteschlange verwerfen";
+"没有待粘贴的项目" = "Keine Elemente zum Einfügen";
+"正在收集（%ld 项）" = "Wird gesammelt (%ld Elemente)";
+"待粘贴（%ld 项）" = "Bereit zum Einfügen (%ld Elemente)";
+"正在提交粘贴" = "Einfügeanfrage wird gesendet";
+"顺序粘贴需要辅助功能权限" = "Einfügen in Kopierreihenfolge benötigt Bedienungshilfen-Zugriff";
+"请聚焦支持粘贴的非敏感目标" = "Fokussiere ein nicht sensibles Ziel, das Einfügen unterstützt";
+"粘贴目标已改变。请重新聚焦后重试" = "Das Einfügeziel hat sich geändert. Fokussiere es erneut und versuche es noch einmal";
+"无法准备剪贴板。项目仍在队列中" = "Die Zwischenablage konnte nicht vorbereitet werden. Das Element bleibt in der Warteschlange";
+"剪贴板已更新。项目仍在队列中" = "Die Zwischenablage hat sich geändert. Das Element bleibt in der Warteschlange";
+"无法提交粘贴。项目仍在队列中" = "Die Einfügeanfrage konnte nicht gesendet werden. Das Element bleibt in der Warteschlange";
+"无法恢复上一次复制的内容" = "Der vorherige Inhalt der Zwischenablage konnte nicht wiederhergestellt werden";
+"已发送粘贴请求" = "Einfügeanfrage gesendet";
+"请使用 Control、Shift、Command 和一个可用的字母键" = "Wähle einen freien Buchstaben mit Control, Shift und Command";

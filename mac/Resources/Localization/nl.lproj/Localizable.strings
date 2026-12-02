@@ -3824,3 +3824,24 @@
 "编辑日程" = "Agenda-item bewerken";
 
 "按下 C 复制颜色" = "Druk op C om de kleur te kopiëren";
+
+"剪贴板顺序粘贴" = "Op volgorde plakken";
+"依次收集复制的文字、图片和文件" = "Verzamel gekopieerde tekst, afbeeldingen en bestanden op volgorde";
+"粘贴下一项" = "Volgend item plakken";
+"队列状态" = "Status van wachtrij";
+"开始收集" = "Verzamelen starten";
+"完成收集" = "Verzamelen afronden";
+"取消队列" = "Wachtrij annuleren";
+"没有待粘贴的项目" = "Geen items om te plakken";
+"正在收集（%ld 项）" = "Bezig met verzamelen (%ld items)";
+"待粘贴（%ld 项）" = "Klaar om te plakken (%ld items)";
+"正在提交粘贴" = "Plakverzoek versturen";
+"顺序粘贴需要辅助功能权限" = "Op volgorde plakken vereist toegang tot Toegankelijkheid";
+"请聚焦支持粘贴的非敏感目标" = "Focus een niet-gevoelig doel dat plakken ondersteunt";
+"粘贴目标已改变。请重新聚焦后重试" = "Het plakdoel is gewijzigd. Focus het opnieuw en probeer het nogmaals";
+"无法准备剪贴板。项目仍在队列中" = "Het klembord kon niet worden voorbereid. Het item blijft in de wachtrij";
+"剪贴板已更新。项目仍在队列中" = "Het klembord is gewijzigd. Het item blijft in de wachtrij";
+"无法提交粘贴。项目仍在队列中" = "Het plakverzoek kon niet worden verstuurd. Het item blijft in de wachtrij";
+"无法恢复上一次复制的内容" = "De vorige klembordinhoud kon niet worden hersteld";
+"已发送粘贴请求" = "Plakverzoek verstuurd";
+"请使用 Control、Shift、Command 和一个可用的字母键" = "Kies een vrije letter met Control, Shift en Command";

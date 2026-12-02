@@ -3820,3 +3820,24 @@
 "编辑日程" = "Modifier l’élément du calendrier";
 
 "按下 C 复制颜色" = "Appuyez sur C pour copier la couleur";
+
+"剪贴板顺序粘贴" = "Collage dans l’ordre";
+"依次收集复制的文字、图片和文件" = "Collecter dans l’ordre les textes, images et fichiers copiés";
+"粘贴下一项" = "Coller l’élément suivant";
+"队列状态" = "État de la file";
+"开始收集" = "Démarrer la collecte";
+"完成收集" = "Terminer la collecte";
+"取消队列" = "Annuler la file";
+"没有待粘贴的项目" = "Aucun élément à coller";
+"正在收集（%ld 项）" = "Collecte en cours (%ld éléments)";
+"待粘贴（%ld 项）" = "Prêt à coller (%ld éléments)";
+"正在提交粘贴" = "Envoi de la demande de collage";
+"顺序粘贴需要辅助功能权限" = "Le collage dans l’ordre nécessite l’accès à Accessibilité";
+"请聚焦支持粘贴的非敏感目标" = "Placez le focus sur une cible non sensible qui accepte le collage";
+"粘贴目标已改变。请重新聚焦后重试" = "La cible a changé. Placez-y de nouveau le focus et réessayez";
+"无法准备剪贴板。项目仍在队列中" = "Impossible de préparer le presse-papiers. L’élément reste dans la file";
+"剪贴板已更新。项目仍在队列中" = "Le presse-papiers a changé. L’élément reste dans la file";
+"无法提交粘贴。项目仍在队列中" = "Impossible d’envoyer la demande de collage. L’élément reste dans la file";
+"无法恢复上一次复制的内容" = "Impossible de restaurer le contenu précédent du presse-papiers";
+"已发送粘贴请求" = "Demande de collage envoyée";
+"请使用 Control、Shift、Command 和一个可用的字母键" = "Choisissez une lettre disponible avec Contrôle, Maj et Commande";

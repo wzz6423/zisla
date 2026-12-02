@@ -27,6 +27,20 @@ Hỗ trợ macOS 14 trở lên. macOS 26 dùng Liquid Glass; 14/15 dùng vật l
 | Tiện ích | Pomodoro một âm và thông báo khi hết phiên, giữ thức, ngăn ngủ nhàn rỗi, vệ sinh màn hình/bàn phím, nhắc chữ, gương camera, dọn thùng rác có xác nhận. Tên bộ hẹn giờ chỉ áp dụng cho phiên hiện tại và trở về tên mặc định khi phiên kết thúc hoặc bị hủy. Khi đảo thu gọn, biểu tượng mặt trời cho biết màn hình được giữ sáng, còn biểu tượng máy tính xách tay cho biết máy được ngăn chuyển sang chế độ ngủ khi không sử dụng. Bật tính năng giữ màn hình sáng sẽ ngăn hệ thống ngủ; tắt sẽ cho phép ngủ bình thường, bất kể trạng thái trước đó. Nếu thoát zisla khi tính năng này đang bật, hệ thống vẫn không chuyển sang chế độ ngủ. Để khôi phục chế độ ngủ bình thường, hãy mở lại zisla, bật rồi tắt tính năng này. |
 | Hệ thống | CPU, GPU, bộ nhớ, đĩa, mạng, nhiệt độ, quạt; giải phóng bộ nhớ, quét bộ đệm/nhật ký/tạm an toàn; sức khỏe pin và phụ kiện. |
 
+### Dán theo thứ tự
+
+Thu thập văn bản, ảnh và tệp, kể cả nội dung sao chép lặp lại, rồi dán từng mục theo thứ tự đã sao chép. Tính năng này mặc định tắt.
+
+Cài đặt → Tính năng → Đa phương tiện và tệp → Dán theo thứ tự. Bạn cũng có thể mở từ biểu tượng zisla trên thanh menu.
+
+1. Bật Dán theo thứ tự. Chọn “Bắt đầu thu thập” rồi sao chép các mục theo thứ tự mong muốn.
+2. Chọn “Hoàn tất thu thập” để dừng thu thập.
+3. Đặt tiêu điểm vào đích hỗ trợ dán. Chọn “Dán mục tiếp theo” hoặc nhấn phím tắt một lần cho mỗi mục. Chọn “Hủy hàng đợi” để xóa các mục còn lại.
+
+Phím tắt mặc định là ⌃⇧⌘P. Để đổi, chọn một phím chữ chưa dùng cùng Control, Shift và Command. Command+V vẫn là phím tắt dán của hệ thống. Cần quyền Trợ năng của macOS để dán. Tính năng bỏ qua các trường bảo mật, ứng dụng bị loại trừ trong Thao tác nhanh và các bản sao được đánh dấu riêng tư hoặc tạm thời.
+
+Hàng đợi nằm trong bộ nhớ và bị xóa khi tắt tính năng. Nếu đích hoặc bảng nhớ tạm thay đổi trước khi gửi yêu cầu, hoặc không gửi được, mục vẫn ở đó để thử lại. Bản sao mới hơn được giữ lại. Không thể khôi phục bản sao bị ghi đè giữa hai lần kiểm tra bảng nhớ tạm.
+
 ### Khả năng liên mô-đun
 
 - **Ghim trên màn hình nền** — Cài đặt → Tính năng → Cửa sổ → Ghim trên màn hình nền. Bấm chuột phải vào một mục trong “Kệ tạm”, “Lịch sử clipboard”, “Ghi chú nhanh” hoặc “Sự kiện Lịch”, rồi chọn “Ghim lên màn hình nền”. Kéo thẻ từ phần đầu. Kéo tay nắm ở góc dưới bên phải hoặc cạnh thẻ để đổi kích thước. Hình ảnh giữ nguyên tỷ lệ gốc. Kéo bản xem trước của tệp đã ghim sang Finder hoặc ứng dụng khác. Chọn văn bản trong thẻ rồi nhấn Command+C để sao chép. Bấm vào một thẻ để làm nổi bật thẻ đó. Bấm vào chỗ trống trên màn hình nền để làm nổi bật mọi thẻ. Khi độ trong suốt được bật, các thẻ dùng Liquid Glass trên macOS 26 trở lên và kính mờ trên các phiên bản cũ hơn khi bạn quay lại cửa sổ ứng dụng. Bản xem trước rút gọn hiển thị phần đầu và cuối văn bản. Bấm vào thẻ rồi cuộn bên trong thẻ để đọc toàn bộ văn bản dài. Chọn “Chỉnh sửa” để sửa toàn bộ nội dung. Khi sửa văn bản trên thẻ, nhấn Command+S hoặc Command+Return để lưu hoặc Esc để hủy. Nhấn Command+C để sao chép và Command+V để dán. Nhấn Command+Z để hoàn tác và Command+Shift+Z để làm lại. Chọn “Luôn ở trên cùng” để giữ thẻ trước các cửa sổ ứng dụng. Chọn “Bỏ ghim lên đầu” để đưa thẻ về màn hình nền. Chọn “Đóng” để gỡ thẻ. Tắt “Ghim trên màn hình nền” để ẩn tất cả thẻ. Bật lại để hiện các thẻ đã lưu. Nhấn Command+W để đóng thẻ. Khi lưu thay đổi trên thẻ clipboard, thẻ được cập nhật và một mục mới được thêm vào lịch sử. Thay đổi với văn bản trên kệ tạm, ghi chú nhanh và lịch được lưu vào mục gốc. Hình ảnh, video và tệp khác chỉ đọc.

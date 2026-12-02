@@ -339,6 +339,19 @@ export const ptBR = createCatalog({
         "permissions": "Histórico e reconhecimento são locais. Modificadores/botões do mouse usam Monitoramento de Entrada; o gesto opcional de cópia usa Acessibilidade. Tradução usa o serviço escolhido.",
         "output": "Histórico nos dados locais. Salvar texto/imagem usa Ajustes → Local de salvamento → Ações rápidas; novo padrão: ~/Downloads/quick."
       },
+      "clipboard-paste-queue": {
+        "title": "Colagem em sequência",
+        "summary": "Reúna textos, imagens e arquivos, inclusive cópias repetidas, e cole um item por vez na ordem em que os copiou. A colagem em sequência vem desativada.",
+        "entry": "Ajustes → Recursos → Mídia e arquivos → Colagem em sequência. A função também fica disponível no ícone do zisla na barra de menus.",
+        "steps": [
+          "Ative a colagem em sequência. Selecione “Iniciar Coleta” e copie os itens na ordem desejada.",
+          "Selecione “Concluir Coleta” para parar de coletar.",
+          "Coloque o foco em um destino que aceite colagem. Use “Colar Próximo Item” ou seu atalho uma vez por item. Selecione “Cancelar Fila” para limpar os itens restantes."
+        ],
+        "shortcuts": "O atalho padrão é ⌃⇧⌘P. Para alterá-lo, escolha uma letra disponível com Control, Shift e Command. Command+V continua sendo o atalho do sistema para colar.",
+        "permissions": "Para colar, conceda acesso de Acessibilidade no macOS. Campos protegidos, apps excluídos nas Ações rápidas e cópias marcadas como privadas ou temporárias são ignorados.",
+        "output": "A fila fica na memória e é esvaziada ao desativar a função. Se o destino ou a área de transferência mudar antes do envio, ou se o envio falhar, o item fica disponível para nova tentativa. Uma cópia mais recente é mantida. Cópias sobrescritas entre duas verificações não podem ser recuperadas."
+      },
       "capture": {
         "title": "Capture e edite a tela",
         "summary": "Edite uma captura ou gravação e exporte o resultado.",

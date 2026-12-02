@@ -339,6 +339,19 @@ export const it = createCatalog({
         "permissions": "Cronologia e riconoscimento sono locali. Tasti modificatori/mouse richiedono Monitoraggio input; il gesto facoltativo di copia richiede Accessibilità. Traduzione usa il servizio scelto.",
         "output": "Cronologia nei dati locali. Salva testo/immagine usa Impostazioni → Posizione di salvataggio → Azioni rapide; nuovo valore: ~/Downloads/quick."
       },
+      "clipboard-paste-queue": {
+        "title": "Incolla in sequenza",
+        "summary": "Raccogli testo, immagini e file, anche duplicati, e incollali uno alla volta nell’ordine di copia. Incolla in sequenza è disattivato per impostazione predefinita.",
+        "entry": "Impostazioni → Funzioni → Media e file → Incolla in sequenza. La funzione è disponibile anche dall’icona di zisla nella barra dei menu.",
+        "steps": [
+          "Attiva Incolla in sequenza. Seleziona «Avvia raccolta» e copia gli elementi nell’ordine desiderato.",
+          "Seleziona «Termina raccolta» per interrompere la raccolta.",
+          "Attiva una destinazione che supporti Incolla. Seleziona «Incolla l’elemento successivo» o usa la relativa scorciatoia una volta per elemento. Seleziona «Annulla coda» per svuotarla."
+        ],
+        "shortcuts": "La scorciatoia predefinita è ⌃⇧⌘P. Per cambiarla scegli una lettera libera con Controllo, Maiuscole e Comando. Comando+V resta la scorciatoia di sistema per incollare.",
+        "permissions": "Per incollare serve l’accesso ad Accessibilità su macOS. Sono ignorati i campi protetti, le app escluse in Azioni rapide e le copie contrassegnate come private o temporanee.",
+        "output": "La coda resta in memoria e si svuota disattivando la funzione. Se la destinazione o gli appunti cambiano prima dell’invio, o se l’invio non riesce, l’elemento resta disponibile. Una copia più recente viene conservata. Le copie sovrascritte tra due controlli degli appunti non sono recuperabili."
+      },
       "capture": {
         "title": "Cattura e modifica lo schermo",
         "summary": "Modifica una cattura o registrazione ed esportala.",

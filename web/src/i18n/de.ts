@@ -356,6 +356,19 @@ export const de: SiteContent = {
         "permissions": "Verlauf und Erkennung sind lokal. Sondertasten/Maustasten benötigen Eingabeüberwachung, die optionale Kopiergeste Bedienungshilfen. Übersetzung nutzt den gewählten Dienst.",
         "output": "Verlauf in lokalen App-Daten. Text/Bild speichern nutzt Einstellungen → Speicherort → Schnellaktionen; neuer Standard: ~/Downloads/quick."
       },
+      "clipboard-paste-queue": {
+        "title": "Einfügen in Kopierreihenfolge",
+        "summary": "Sammle Text, Bilder und Dateien samt Duplikaten. Füge dann jedes Element in der Kopierreihenfolge ein. Die Funktion ist standardmäßig aus.",
+        "entry": "Einstellungen → Funktionen → Medien und Dateien → Einfügen in Kopierreihenfolge. Die Funktion steht auch im Menü des zisla-Symbols zur Verfügung.",
+        "steps": [
+          "Aktiviere die Funktion und wähle „Sammeln starten“. Kopiere die Elemente in der gewünschten Reihenfolge.",
+          "Wähle „Sammeln beenden“, um keine weiteren Kopien zu übernehmen.",
+          "Fokussiere ein Ziel, das Einfügen unterstützt. Wähle pro Element einmal „Nächstes Element einfügen“ oder drücke das zugehörige Tastenkürzel. „Warteschlange verwerfen“ löscht die verbleibenden Elemente."
+        ],
+        "shortcuts": "Das Standardkürzel ist ⌃⇧⌘P. Wähle für ein eigenes Kürzel einen freien Buchstaben mit Control, Shift und Command. Command+V bleibt das Systemkürzel zum Einfügen.",
+        "permissions": "Zum Einfügen benötigt zisla die macOS-Bedienungshilfen. Sichere Felder und in den Schnellaktionen ausgeschlossene Apps werden übersprungen. Gleiches gilt für als privat oder vorübergehend markierte Kopien.",
+        "output": "Die Warteschlange bleibt im Arbeitsspeicher. Beim Ausschalten wird sie geleert. Ändern sich Ziel oder Zwischenablage vor dem Senden oder schlägt das Senden fehl, bleibt das Element für einen neuen Versuch erhalten. Eine neuere Kopie hat Vorrang. Zwischen zwei Prüfungen überschriebene Kopien lassen sich nicht wiederherstellen."
+      },
       "capture": {
         "title": "Bildschirm aufnehmen und bearbeiten",
         "summary": "Bearbeite ein Bildschirmfoto oder eine Aufnahme und exportiere es.",

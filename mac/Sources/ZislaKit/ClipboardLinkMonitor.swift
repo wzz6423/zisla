@@ -15,6 +15,7 @@ public final class ClipboardLinkMonitor {
 
     public private(set) var isEnabled = false
     public var onLinkDetected: DetectionHandler?
+    public var shouldIgnoreChange: ((Int) -> Bool)?
 
     private let source: any ClipboardStringReading
     private let pollInterval: TimeInterval
@@ -72,7 +73,8 @@ public final class ClipboardLinkMonitor {
         guard changeCount != lastPasteboardChangeCount else { return }
         lastPasteboardChangeCount = changeCount
 
-        guard let text = source.string(forType: .string),
+        guard shouldIgnoreChange?(changeCount) != true,
+              let text = source.string(forType: .string),
               let url = detector.detect(changeCount: changeCount, string: text) else {
             return
         }

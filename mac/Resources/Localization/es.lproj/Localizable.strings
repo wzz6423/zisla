@@ -3824,3 +3824,24 @@
 "编辑日程" = "Editar elemento del calendario";
 
 "按下 C 复制颜色" = "Pulsa C para copiar el color";
+
+"剪贴板顺序粘贴" = "Pegado secuencial";
+"依次收集复制的文字、图片和文件" = "Recoge en orden el texto, las imágenes y los archivos copiados";
+"粘贴下一项" = "Pegar siguiente elemento";
+"队列状态" = "Estado de la cola";
+"开始收集" = "Empezar a recopilar";
+"完成收集" = "Finalizar recopilación";
+"取消队列" = "Cancelar cola";
+"没有待粘贴的项目" = "No hay elementos para pegar";
+"正在收集（%ld 项）" = "Recopilando (%ld elementos)";
+"待粘贴（%ld 项）" = "Listos para pegar (%ld elementos)";
+"正在提交粘贴" = "Enviando la solicitud de pegado";
+"顺序粘贴需要辅助功能权限" = "El pegado secuencial requiere acceso de Accesibilidad";
+"请聚焦支持粘贴的非敏感目标" = "Enfoca un destino no sensible que admita pegar";
+"粘贴目标已改变。请重新聚焦后重试" = "El destino cambió. Vuelve a enfocarlo e inténtalo de nuevo";
+"无法准备剪贴板。项目仍在队列中" = "No se pudo preparar el portapapeles. El elemento sigue en la cola";
+"剪贴板已更新。项目仍在队列中" = "El portapapeles cambió. El elemento sigue en la cola";
+"无法提交粘贴。项目仍在队列中" = "No se pudo solicitar el pegado. El elemento sigue en la cola";
+"无法恢复上一次复制的内容" = "No se pudo restaurar el contenido anterior del portapapeles";
+"已发送粘贴请求" = "Solicitud de pegado enviada";
+"请使用 Control、Shift、Command 和一个可用的字母键" = "Elige una letra disponible con Control, Mayúsculas y Comando";

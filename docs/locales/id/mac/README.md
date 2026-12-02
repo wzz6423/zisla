@@ -27,6 +27,20 @@ macOS 14 dan lebih baru didukung. macOS 26 memakai Liquid Glass; macOS 14/15 mem
 | Utilitas | Timer Pomodoro dengan satu bunyi dan notifikasi lokal saat sesi selesai, mode tetap terjaga, pencegah tidur saat menganggur, pembersihan layar/papan ketik, teleprompter, cermin kamera, dan pengosongan sampah dengan konfirmasi. Nama pengatur waktu hanya berlaku untuk sesi saat ini dan kembali ke nama bawaan saat sesi berakhir atau dibatalkan. Saat island diciutkan, ikon matahari berarti layar tetap menyala, sedangkan ikon laptop berarti Mac tidak akan tertidur saat tidak digunakan. Menyalakan fitur layar tetap menyala menonaktifkan tidur sistem, dan mematikannya mengizinkan tidur normal, apa pun keadaan sebelumnya. Jika Anda keluar dari zisla saat fitur ini aktif, mode tidur sistem tetap dinonaktifkan. Untuk memulihkannya, buka kembali zisla, lalu aktifkan dan nonaktifkan fitur ini. |
 | Sistem | CPU, GPU, memori, disk, jaringan, suhu, dan kipas; pelepasan memori dan pemindaian cache/log/data sementara yang aman dihapus; kesehatan baterai dan daya aksesori. |
 
+### Tempel Berurutan
+
+Kumpulkan teks, gambar, dan berkas, termasuk salinan berulang, lalu tempel satu per satu sesuai urutan penyalinan. Tempel Berurutan nonaktif secara bawaan.
+
+Pengaturan → Fitur → Media dan file → Tempel Berurutan. Anda juga dapat membukanya dari ikon zisla di bar menu.
+
+1. Aktifkan Tempel Berurutan. Pilih “Mulai Mengumpulkan” lalu salin item dalam urutan yang diinginkan.
+2. Pilih “Selesai Mengumpulkan” untuk berhenti menampung salinan.
+3. Fokuskan tujuan yang mendukung penempelan. Pilih “Tempel Item Berikutnya” atau tekan pintasannya sekali per item. Pilih “Batalkan Antrean” untuk menghapus sisanya.
+
+Pintasan bawaan adalah ⌃⇧⌘P. Untuk mengubahnya, pilih huruf yang tersedia dengan Control, Shift, dan Command. Command+V tetap menjadi pintasan tempel sistem. Penempelan memerlukan izin Aksesibilitas macOS. Bidang aman, aplikasi yang dikecualikan di Tindakan Cepat, dan salinan yang ditandai pribadi atau sementara akan dilewati.
+
+Antrean disimpan di memori dan dikosongkan saat fitur dimatikan. Jika tujuan atau papan klip berubah sebelum pengiriman, atau pengiriman gagal, item tetap dapat dicoba lagi. Salinan lebih baru dipertahankan. Salinan yang sudah tertimpa di antara pemeriksaan papan klip tidak dapat dipulihkan.
+
 ### Kemampuan lintas modul
 
 - **Sematan Desktop** — Pengaturan → Fitur → Jendela → Sematan Desktop. Klik kanan item di “Rak”, “Riwayat clipboard”, “Catatan Cepat”, atau “Acara Kalender”, lalu pilih “Sematkan ke Desktop”. Seret kartu dari bagian atasnya. Seret pegangan di sudut kanan bawah atau tepi kartu untuk mengubah ukurannya. Gambar mempertahankan proporsi aslinya. Seret pratinjau file yang disematkan ke Finder atau aplikasi lain. Pilih teks di kartu dan tekan Command+C untuk menyalinnya. Klik kartu untuk menyorotnya. Klik area kosong di desktop untuk menyorot semua kartu. Saat kembali ke jendela aplikasi dengan transparansi aktif, kartu memakai Liquid Glass di macOS 26 atau lebih baru dan efek kaca buram di versi terdahulu. Pratinjau ringkas menampilkan awal dan akhir teks. Klik kartu lalu gulir di dalamnya untuk membaca teks panjang secara utuh. Pilih “Edit” untuk mengubah isi lengkap. Saat mengedit teks pada kartu, tekan Command+S atau Command+Return untuk menyimpan atau Esc untuk membatalkan. Tekan Command+C untuk menyalin dan Command+V untuk menempel. Urungkan dengan Command+Z dan ulangi dengan Command+Shift+Z. Pilih “Selalu di atas” agar kartu tetap di depan jendela aplikasi. Pilih “Jangan tampilkan di atas” untuk mengembalikannya ke desktop. Pilih “Tutup” untuk menghapus kartu dari desktop. Nonaktifkan “Sematan Desktop” untuk menyembunyikan semua kartu. Aktifkan kembali untuk menampilkannya. Tekan Command+W untuk menutup kartu. Menyimpan perubahan pada kartu clipboard memperbarui kartu dan menambahkan entri baru ke riwayat. Perubahan teks rak, catatan cepat, dan kalender disimpan pada item asli. Gambar, video, dan file lain hanya dapat dilihat.

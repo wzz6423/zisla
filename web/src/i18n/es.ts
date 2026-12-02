@@ -339,6 +339,19 @@ export const es = createCatalog({
         "permissions": "Historial y reconocimiento son locales. Los disparadores de modificador/ratón necesitan Monitorización de entrada; el gesto opcional de copia necesita Accesibilidad. Traducir usa el servicio elegido.",
         "output": "Historial en datos locales. Guardar texto/imagen usa Ajustes → Ubicación de guardado → Acciones rápidas; nuevo valor: ~/Downloads/quick."
       },
+      "clipboard-paste-queue": {
+        "title": "Pegado secuencial",
+        "summary": "Recopila texto, imágenes y archivos, incluidos los duplicados, y pégalos uno a uno en el orden de copia. El pegado secuencial está desactivado de forma predeterminada.",
+        "entry": "Ajustes → Funciones → Medios y archivos → Pegado secuencial. También puedes abrirlo desde el icono de zisla en la barra de menús.",
+        "steps": [
+          "Activa el pegado secuencial. Selecciona «Empezar a recopilar» y copia los elementos en el orden que quieras.",
+          "Selecciona «Finalizar recopilación» para dejar de recopilar copias.",
+          "Enfoca un destino que admita pegar. Selecciona «Pegar siguiente elemento» o pulsa su atajo una vez por elemento. Selecciona «Cancelar cola» para borrar el resto."
+        ],
+        "shortcuts": "El atajo predeterminado es ⌃⇧⌘P. Para cambiarlo, elige una letra disponible con Control, Mayúsculas y Comando. Comando+V sigue siendo el atajo de pegado del sistema.",
+        "permissions": "Pegar requiere permiso de Accesibilidad de macOS. Se omiten los campos seguros, las aplicaciones excluidas en Acciones rápidas y las copias que el origen marca como privadas o temporales.",
+        "output": "La cola se guarda en memoria y se vacía al desactivar la función. Si el destino o el portapapeles cambian antes del envío, o si el envío falla, el elemento sigue en la cola. Se conserva cualquier copia posterior. No se recuperan las copias sobrescritas entre dos comprobaciones del portapapeles."
+      },
       "capture": {
         "title": "Captura y edita la pantalla",
         "summary": "Edita una captura o grabación y exporta el resultado.",

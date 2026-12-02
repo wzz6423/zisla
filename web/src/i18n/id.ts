@@ -228,6 +228,19 @@ export const id = createCatalog({
         "permissions": "Riwayat dan pengenalan lokal. Pemicu tombol pengubah/mouse perlu Pemantauan Input; gestur salin opsional perlu Aksesibilitas. Terjemahan memakai layanan pilihan.",
         "output": "Riwayat dalam data aplikasi lokal. Simpan teks/gambar memakai Pengaturan → Lokasi penyimpanan → Tindakan cepat; default baru ~/Downloads/quick."
       },
+      "clipboard-paste-queue": {
+        "title": "Tempel Berurutan",
+        "summary": "Kumpulkan teks, gambar, dan berkas, termasuk salinan berulang, lalu tempel satu per satu sesuai urutan penyalinan. Tempel Berurutan nonaktif secara bawaan.",
+        "entry": "Pengaturan → Fitur → Media dan file → Tempel Berurutan. Anda juga dapat membukanya dari ikon zisla di bar menu.",
+        "steps": [
+          "Aktifkan Tempel Berurutan. Pilih “Mulai Mengumpulkan” lalu salin item dalam urutan yang diinginkan.",
+          "Pilih “Selesai Mengumpulkan” untuk berhenti menampung salinan.",
+          "Fokuskan tujuan yang mendukung penempelan. Pilih “Tempel Item Berikutnya” atau tekan pintasannya sekali per item. Pilih “Batalkan Antrean” untuk menghapus sisanya."
+        ],
+        "shortcuts": "Pintasan bawaan adalah ⌃⇧⌘P. Untuk mengubahnya, pilih huruf yang tersedia dengan Control, Shift, dan Command. Command+V tetap menjadi pintasan tempel sistem.",
+        "permissions": "Penempelan memerlukan izin Aksesibilitas macOS. Bidang aman, aplikasi yang dikecualikan di Tindakan Cepat, dan salinan yang ditandai pribadi atau sementara akan dilewati.",
+        "output": "Antrean disimpan di memori dan dikosongkan saat fitur dimatikan. Jika tujuan atau papan klip berubah sebelum pengiriman, atau pengiriman gagal, item tetap dapat dicoba lagi. Salinan lebih baru dipertahankan. Salinan yang sudah tertimpa di antara pemeriksaan papan klip tidak dapat dipulihkan."
+      },
       "capture": {
         "title": "Tangkap dan edit layar",
         "summary": "Edit tangkapan atau rekaman lalu ekspor hasilnya.",

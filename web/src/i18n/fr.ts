@@ -361,6 +361,19 @@ export const fr: SiteContent = {
         "permissions": "Historique et reconnaissance restent locaux. Les déclencheurs souris/touche modificatrice nécessitent Surveillance de l’entrée ; le geste de copie utilise Accessibilité. La traduction utilise le service choisi.",
         "output": "Historique dans les données locales. Le dossier Actions rapides se règle dans Emplacement de sauvegarde ; nouveau défaut : ~/Downloads/quick."
       },
+      "clipboard-paste-queue": {
+        "title": "Collage dans l’ordre",
+        "summary": "Collectez dans l’ordre textes, images et fichiers, doublons compris, puis collez-les un par un. Le collage dans l’ordre est désactivé par défaut.",
+        "entry": "Réglages → Fonctions → Médias et fichiers → Collage dans l’ordre. La fonction est aussi accessible depuis l’icône de zisla dans la barre des menus.",
+        "steps": [
+          "Activez le collage dans l’ordre. Sélectionnez « Démarrer la collecte », puis copiez les éléments dans l’ordre souhaité.",
+          "Sélectionnez « Terminer la collecte » pour arrêter la collecte.",
+          "Placez le focus sur une destination qui accepte le collage. Sélectionnez « Coller l’élément suivant » ou utilisez son raccourci une fois par élément. Sélectionnez « Annuler la file » pour effacer les éléments restants."
+        ],
+        "shortcuts": "Le raccourci par défaut est ⌃⇧⌘P. Pour le modifier, choisissez une lettre disponible avec Contrôle, Maj et Commande. Commande+V reste le raccourci système de collage.",
+        "permissions": "Le collage nécessite l’accès à Accessibilité sur macOS. La fonction ignore les champs sécurisés, les apps exclues dans Actions rapides et les copies marquées comme privées ou temporaires.",
+        "output": "La file reste en mémoire. La désactivation la vide. Si la cible ou le presse-papiers change avant l’envoi, ou si l’envoi échoue, l’élément reste disponible pour réessayer. Une copie plus récente est conservée. Une copie écrasée entre deux vérifications du presse-papiers est irrécupérable."
+      },
       "capture": {
         "title": "Capturer et monter l’écran",
         "summary": "Modifiez une capture ou un enregistrement, puis exportez.",

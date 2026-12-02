@@ -837,6 +837,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     /// Whether to save clipboard text and images locally; users can disable it in Settings if concerned about sensitive content.
     public var clipboardHistoryEnabled: Bool
     public var clipboardHistoryCleanupPolicy: VoiceRecordingCleanupPolicy
+    public var clipboardPasteQueueEnabled: Bool
+    public var clipboardPasteQueueHotkey: VoiceInputHotkeyPreset
     /// Whether to detect downloadable links in clipboard; users can disable it in Settings.
     public var clipboardDetectionEnabled: Bool
     /// Whether copying shows the assistant toast with a recognized result and next-step action.
@@ -1079,6 +1081,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         networkProxyEnabled: Bool = false,
         clipboardHistoryEnabled: Bool = true,
         clipboardHistoryCleanupPolicy: VoiceRecordingCleanupPolicy = .never,
+        clipboardPasteQueueEnabled: Bool = false,
+        clipboardPasteQueueHotkey: VoiceInputHotkeyPreset = ClipboardPasteQueueShortcut.defaultHotkey,
         clipboardDetectionEnabled: Bool = true,
         clipboardAssistantEnabled: Bool = true,
         downloadCompletionFolderActionEnabled: Bool = true,
@@ -1229,6 +1233,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.networkProxyEnabled = networkProxyEnabled
         self.clipboardHistoryEnabled = clipboardHistoryEnabled
         self.clipboardHistoryCleanupPolicy = clipboardHistoryCleanupPolicy
+        self.clipboardPasteQueueEnabled = clipboardPasteQueueEnabled
+        self.clipboardPasteQueueHotkey = clipboardPasteQueueHotkey
         self.clipboardDetectionEnabled = clipboardDetectionEnabled
         self.clipboardAssistantEnabled = clipboardAssistantEnabled
         self.downloadCompletionFolderActionEnabled = downloadCompletionFolderActionEnabled
@@ -1429,6 +1435,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case networkProxyEnabled
         case clipboardHistoryEnabled
         case clipboardHistoryCleanupPolicy
+        case clipboardPasteQueueEnabled
+        case clipboardPasteQueueHotkey
         case clipboardDetectionEnabled
         case clipboardAssistantEnabled
         case downloadCompletionFolderActionEnabled
@@ -1668,6 +1676,10 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             VoiceRecordingCleanupPolicy.self,
             forKey: .clipboardHistoryCleanupPolicy
         ) ?? defaults.clipboardHistoryCleanupPolicy
+        clipboardPasteQueueEnabled = try container.decodeIfPresent(Bool.self, forKey: .clipboardPasteQueueEnabled)
+            ?? defaults.clipboardPasteQueueEnabled
+        clipboardPasteQueueHotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .clipboardPasteQueueHotkey)
+            ?? defaults.clipboardPasteQueueHotkey
         clipboardDetectionEnabled = try container.decodeIfPresent(Bool.self, forKey: .clipboardDetectionEnabled) ?? defaults.clipboardDetectionEnabled
         clipboardAssistantEnabled = try container.decodeIfPresent(
             Bool.self,

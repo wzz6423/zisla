@@ -3824,3 +3824,24 @@
 "编辑日程" = "Modifica elemento del calendario";
 
 "按下 C 复制颜色" = "Premi C per copiare il colore";
+
+"剪贴板顺序粘贴" = "Incolla in sequenza";
+"依次收集复制的文字、图片和文件" = "Raccogli in ordine il testo, le immagini e i file copiati";
+"粘贴下一项" = "Incolla l’elemento successivo";
+"队列状态" = "Stato della coda";
+"开始收集" = "Avvia raccolta";
+"完成收集" = "Termina raccolta";
+"取消队列" = "Annulla coda";
+"没有待粘贴的项目" = "Nessun elemento da incollare";
+"正在收集（%ld 项）" = "Raccolta in corso (%ld elementi)";
+"待粘贴（%ld 项）" = "Pronti da incollare (%ld elementi)";
+"正在提交粘贴" = "Invio della richiesta di incolla";
+"顺序粘贴需要辅助功能权限" = "Incolla in sequenza richiede l’accesso ad Accessibilità";
+"请聚焦支持粘贴的非敏感目标" = "Attiva una destinazione non sensibile che supporta Incolla";
+"粘贴目标已改变。请重新聚焦后重试" = "La destinazione è cambiata. Attivala di nuovo e riprova";
+"无法准备剪贴板。项目仍在队列中" = "Impossibile preparare gli appunti. L’elemento resta in coda";
+"剪贴板已更新。项目仍在队列中" = "Gli appunti sono cambiati. L’elemento resta in coda";
+"无法提交粘贴。项目仍在队列中" = "Impossibile inviare la richiesta di incolla. L’elemento resta in coda";
+"无法恢复上一次复制的内容" = "Impossibile ripristinare il contenuto precedente degli appunti";
+"已发送粘贴请求" = "Richiesta di incolla inviata";
+"请使用 Control、Shift、Command 和一个可用的字母键" = "Scegli una lettera libera con Controllo, Maiuscole e Comando";

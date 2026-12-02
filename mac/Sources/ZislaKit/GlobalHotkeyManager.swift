@@ -84,6 +84,23 @@ public final class GlobalHotkeyManager: @unchecked Sendable {
         if !Self.recordingOwners.isEmpty { suspensionReasons.insert("recording") }
     }
 
+    @MainActor
+    public static func isSystemShortcut(_ hotkey: VoiceInputHotkeyPreset) -> Bool {
+        var shortcuts: Unmanaged<CFArray>?
+        guard CopySymbolicHotKeys(&shortcuts) == noErr,
+              let bindings = shortcuts?.takeRetainedValue() as? [[String: NSNumber]] else { return false }
+        return containsSystemShortcut(hotkey, in: bindings)
+    }
+
+    static func containsSystemShortcut(_ hotkey: VoiceInputHotkeyPreset, in bindings: [[String: NSNumber]]) -> Bool {
+        let mask = UInt32(controlKey | optionKey | shiftKey | cmdKey)
+        return bindings.contains {
+            $0[kHISymbolicHotKeyEnabled]?.boolValue == true
+                && $0[kHISymbolicHotKeyCode]?.uint32Value == hotkey.keyCode
+                && $0[kHISymbolicHotKeyModifiers].map { $0.uint32Value & mask } == hotkey.carbonModifiers
+        }
+    }
+
     public static var hasInputMonitoringAccess: Bool {
         CGPreflightListenEventAccess()
     }

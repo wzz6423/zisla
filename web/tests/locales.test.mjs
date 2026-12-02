@@ -674,6 +674,32 @@ test('desktop pin instructions are authored and rendered in all languages', () =
   }
 });
 
+test('sequential paste uses authored guides and matching READMEs in every locale', () => {
+  const id = 'clipboard-paste-queue';
+  const englishGuide = english.help.guides[id];
+  for (const locale of siteLocales) {
+    const guide = authoredCatalogs.get(locale)?.help?.guides?.[id];
+    assert.ok(guide, locale);
+    assert.equal(guide.steps.length, 3, locale);
+    assert.match(guide.shortcuts, /⌃⇧⌘P/);
+    const html = renderHelpInMemory(locale).html;
+    assert.ok(html.includes(`id="guide-${id}"`), locale);
+    for (const field of Object.keys(englishGuide)) {
+      const values = [guide[field]].flat();
+      assert.ok(values.every((value) => typeof value === 'string' && value.trim().length > 0), `${locale}: ${field}`);
+      if (locale !== 'en') {
+        assert.ok(values.every((value, index) => value !== [englishGuide[field]].flat()[index]), `${locale}: ${field}`);
+      }
+      assert.ok(values.every((value) => html.includes(escapedText(value))), `${locale}: rendered ${field}`);
+    }
+    const root = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
+    const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
+    const doc = (path) => readFileSync(new URL('../../' + root + path, import.meta.url), 'utf8');
+    assert.ok(doc(readme).includes(guide.summary), locale);
+    assert.ok(doc('mac/' + readme).includes(guide.shortcuts), locale);
+  }
+});
+
 test('the homepage stays concise while linked help retains translated guides and demonstrations', () => {
   for (const locale of siteLocales) {
     const content = site.getSiteContent(locale);

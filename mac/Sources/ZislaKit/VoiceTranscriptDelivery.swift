@@ -1,5 +1,6 @@
 import AppKit
 @preconcurrency import ApplicationServices
+import Carbon.HIToolbox
 import CoreGraphics
 import os.log
 
@@ -41,7 +42,7 @@ public struct VoiceTranscriptDelivery {
     public init() {
         pasteboard = .general
         pasteIntoTargetInput = Self.pasteIntoTargetTextInput
-        postPaste = Self.postCommandV
+        postPaste = { Self.postCommandV(to: $0) }
     }
 
     init(
@@ -291,7 +292,7 @@ public struct VoiceTranscriptDelivery {
         )
     }
 
-    private static func postCommandV(to processIdentifier: pid_t) -> Bool {
+    private static func postCommandV(to processIdentifier: pid_t, requireProcessTarget: Bool = false) -> Bool {
         guard let events = commandVEvents() else { return false }
         let sequence = [events.commandDown, events.vDown, events.vUp, events.commandUp]
 
@@ -299,6 +300,11 @@ public struct VoiceTranscriptDelivery {
             to: processIdentifier,
             hasPostEventAccess: CGPreflightPostEventAccess()
         ) { pid in
+            if requireProcessTarget {
+                // A process-directed event cannot be routed to an app that gains focus after validation.
+                for event in sequence { event.postToPid(pid) }
+                return true
+            }
             let isFrontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
             for (index, event) in sequence.enumerated() {
                 if isFrontmost {
@@ -312,6 +318,63 @@ public struct VoiceTranscriptDelivery {
             }
             return true
         }
+    }
+
+    static func hasPastePermission() -> Bool {
+        AXIsProcessTrusted() && CGPreflightPostEventAccess()
+    }
+
+    static func capturePasteTarget(excluding bundleIdentifiers: Set<String>) -> ClipboardPasteQueue.Target? {
+        guard let runningApp = NSWorkspace.shared.frontmostApplication,
+              let bundleIdentifier = runningApp.bundleIdentifier,
+              !bundleIdentifiers.contains(bundleIdentifier),
+              isExternalProcess(runningApp.processIdentifier) else { return nil }
+        let pid = runningApp.processIdentifier
+        let app = AXUIElementCreateApplication(pid)
+        guard let focused = safePasteFocus(in: app), pidOf(element: focused) == pid,
+              let pasteItem = standardPasteMenuItem(in: app) else { return nil }
+        return ClipboardPasteQueue.Target(
+            isStillFocused: {
+                guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+                      let current = safePasteFocus(in: app) else { return false }
+                return CFEqual(current, focused)
+            },
+            canPaste: { getAttribute(pasteItem, kAXEnabledAttribute) as? Bool == true },
+            submit: { postCommandV(to: pid, requireProcessTarget: true) }
+        )
+    }
+
+    private static func safePasteFocus(in app: AXUIElement) -> AXUIElement? {
+        guard !IsSecureEventInputEnabled(),
+              let focused = elementAttribute(kAXFocusedUIElementAttribute, of: app),
+              let role = getAttribute(focused, kAXRoleAttribute) as? String,
+              isSafePasteFocus(role: role,
+                               subrole: getAttribute(focused, kAXSubroleAttribute) as? String,
+                               isEnabled: getAttribute(focused, kAXEnabledAttribute) as? Bool,
+                               isReadOnly: getAttribute(focused, "AXIsReadOnly") as? Bool) else { return nil }
+        return focused
+    }
+
+    static func isSafePasteFocus(role: String, subrole: String?, isEnabled: Bool?, isReadOnly: Bool?) -> Bool {
+        isEnabled != false && isReadOnly != true && subrole != kAXSecureTextFieldSubrole as String
+            && ![kAXApplicationRole, kAXMenuBarRole, kAXMenuRole, kAXMenuItemRole].contains(role)
+    }
+
+    private static func standardPasteMenuItem(in app: AXUIElement) -> AXUIElement? {
+        guard let menuBar = elementAttribute(kAXMenuBarAttribute, of: app) else { return nil }
+        func children(_ element: AXUIElement) -> [AXUIElement] {
+            getAttribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+        }
+        // Check the standard Command+V shortcut so this works when the target uses another language.
+        for group in children(menuBar) {
+            for menu in children(group) {
+                if let item = children(menu).first(where: {
+                    (getAttribute($0, kAXMenuItemCmdCharAttribute) as? String)?.uppercased() == "V"
+                        && getAttribute($0, kAXMenuItemCmdModifiersAttribute) as? Int == 0
+                }) { return item }
+            }
+        }
+        return nil
     }
 
     private static func pasteIntoTargetTextInput(
@@ -345,7 +408,7 @@ public struct VoiceTranscriptDelivery {
             processIdentifier: pid,
             isFrontmost: isFrontmost,
             isFocused: getAttribute(candidate, kAXFocusedAttribute) as? Bool == true,
-            postPaste: postCommandV
+            postPaste: { postCommandV(to: $0) }
         ) ? .pasted : .blocked
     }
 

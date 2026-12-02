@@ -228,6 +228,19 @@ export const vi = createCatalog({
         "permissions": "Lịch sử và nhận dạng chạy cục bộ. Phím bổ trợ/chuột cần Giám sát đầu vào; cử chỉ sao chép tùy chọn cần Trợ năng. Dịch dùng dịch vụ đã chọn.",
         "output": "Lịch sử trong dữ liệu ứng dụng cục bộ. Lưu văn bản/ảnh theo Cài đặt → Nơi lưu → Thao tác nhanh; mặc định mới ~/Downloads/quick."
       },
+      "clipboard-paste-queue": {
+        "title": "Dán theo thứ tự",
+        "summary": "Thu thập văn bản, ảnh và tệp, kể cả nội dung sao chép lặp lại, rồi dán từng mục theo thứ tự đã sao chép. Tính năng này mặc định tắt.",
+        "entry": "Cài đặt → Tính năng → Đa phương tiện và tệp → Dán theo thứ tự. Bạn cũng có thể mở từ biểu tượng zisla trên thanh menu.",
+        "steps": [
+          "Bật Dán theo thứ tự. Chọn “Bắt đầu thu thập” rồi sao chép các mục theo thứ tự mong muốn.",
+          "Chọn “Hoàn tất thu thập” để dừng thu thập.",
+          "Đặt tiêu điểm vào đích hỗ trợ dán. Chọn “Dán mục tiếp theo” hoặc nhấn phím tắt một lần cho mỗi mục. Chọn “Hủy hàng đợi” để xóa các mục còn lại."
+        ],
+        "shortcuts": "Phím tắt mặc định là ⌃⇧⌘P. Để đổi, chọn một phím chữ chưa dùng cùng Control, Shift và Command. Command+V vẫn là phím tắt dán của hệ thống.",
+        "permissions": "Cần quyền Trợ năng của macOS để dán. Tính năng bỏ qua các trường bảo mật, ứng dụng bị loại trừ trong Thao tác nhanh và các bản sao được đánh dấu riêng tư hoặc tạm thời.",
+        "output": "Hàng đợi nằm trong bộ nhớ và bị xóa khi tắt tính năng. Nếu đích hoặc bảng nhớ tạm thay đổi trước khi gửi yêu cầu, hoặc không gửi được, mục vẫn ở đó để thử lại. Bản sao mới hơn được giữ lại. Không thể khôi phục bản sao bị ghi đè giữa hai lần kiểm tra bảng nhớ tạm."
+      },
       "capture": {
         "title": "Chụp và chỉnh sửa màn hình",
         "summary": "Chỉnh sửa ảnh chụp hoặc bản ghi rồi xuất kết quả.",

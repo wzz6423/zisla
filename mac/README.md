@@ -27,6 +27,20 @@ macOS 14 and later are supported. macOS 26 uses Liquid Glass; macOS 14/15 fall b
 | Utilities | Provides a Pomodoro timer that plays one audible alert and shows a local notification when a session ends, keep-awake mode, idle-sleep prevention, screen and keyboard cleaning, teleprompter, camera mirror, and confirmed trash emptying. Timer names apply only to the current session and return to the default when it ends or is canceled. In the collapsed island, a sun means the display stays on and a laptop means idle sleep is blocked. Keep Display Awake disables system sleep when turned on and allows normal sleep when turned off, regardless of the previous state. When you quit zisla with this feature on, system sleep remains disabled. To restore normal sleep after reopening zisla, turn the feature on and then off. |
 | System | Shows CPU, GPU, memory, disk, network, temperature, and fan status; releases memory and scans caches, logs, and temporary data that are safe to remove; also includes battery health and accessory levels. |
 
+### Sequential Paste
+
+Collect text, images, and files with duplicates, then paste them one at a time in copy order. Sequential Paste is off by default.
+
+Settings → Features → Media and files → Sequential Paste. You can also open Sequential Paste from the zisla menu bar icon.
+
+1. Turn on Sequential Paste. Choose Start Collecting, then copy each item in the order you want.
+2. Choose Finish Collecting to stop listening for copies.
+3. Focus a destination that supports Paste and choose Paste Next or press its shortcut once per item. Choose Cancel Queue to clear the remaining items.
+
+The default shortcut is ⌃⇧⌘P. To change it, choose an available letter with Control, Shift, and Command. Command+V remains the system paste shortcut. Pasting requires macOS Accessibility access. Secure fields and apps excluded in Quick Actions are skipped. Copies that the source marks private or transient are skipped.
+
+The queue lives in memory. Turning off the feature clears it. If the target or clipboard changes before submission, or submission fails, the item stays queued for retry. A new copy takes precedence over restoring the clipboard. Copies overwritten between clipboard checks cannot be recovered.
+
 ### Cross-module capabilities
 
 - **Desktop Pins** — Settings → Features → Window → Desktop Pins. Right-click an item in Shelf, Clipboard history, Quick Notes, or Calendar Events and choose Pin to Desktop. Drag the card by its header. Drag the bottom-right handle or a card edge to resize the card. Images keep their original proportions. Drag a pinned file from its preview to Finder or another app. Select text in the card and press Command+C to copy it. Click a card to highlight it. Click an empty area of the desktop to highlight all cards. With transparency enabled, cards use Liquid Glass on macOS 26 or later and frosted glass on earlier versions when you return to an app window. Compact previews show the beginning and end of long text. Click the card and scroll inside it to read the full text. Choose Edit to edit the full content. When editing text on a card, press Command+S or Command+Return to save or Esc to cancel. Copy with Command+C and paste with Command+V. Undo with Command+Z and redo with Command+Shift+Z. Choose Always on top to keep a card in front of app windows. Choose Unpin from top to return it to the desktop. Choose Close to remove a card. Turn off Desktop Pins to hide all cards. Turning it on again restores them. Press Command+W to close the card. Saving changes to a clipboard card updates the card and adds a new history entry. Shelf text, Quick Notes, and calendar edits save to the original item. Images, videos, and other files are read-only.

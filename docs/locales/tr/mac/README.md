@@ -27,6 +27,20 @@ macOS 14 ve sonrası desteklenir. macOS 26 Liquid Glass kullanır; macOS 14/15 y
 | Araçlar | Oturum sonunda bir sesli uyarı ve yerel bildirim veren Pomodoro, uyanık tutma, boşta uyku önleme, ekran/klavye temizliği, teleprompter, kamera aynası ve onaylı çöp boşaltma. Zamanlayıcı adı yalnızca geçerli oturum için kullanılır ve oturum bittiğinde veya iptal edildiğinde varsayılan ada döner. Ada daraltıldığında güneş simgesi ekranın açık kaldığını, dizüstü bilgisayar simgesi ise Mac’in boşta kaldığında uyumasının engellendiğini gösterir. Ekranı uyanık tutma açıldığında sistem uykusunu devre dışı bırakır, kapatıldığında önceki durumdan bağımsız olarak normal uykuya izin verir. Bu özellik açıkken zisla’dan çıkarsanız sistem uykusu devre dışı kalır. Normal uykuya dönmek için zisla’yı yeniden açıp özelliği önce açın, sonra kapatın. |
 | Sistem | CPU, GPU, bellek, disk, ağ, sıcaklık ve fan; belleği boşaltma, güvenli önbellek/günlük/geçici veri tarama, pil sağlığı ve aksesuar düzeyleri. |
 
+### Sırayla Yapıştır
+
+Metinleri, görselleri ve dosyaları tekrarlarıyla birlikte toplayıp kopyalandıkları sırada tek tek yapıştırın. Sırayla Yapıştır varsayılan olarak kapalıdır.
+
+Ayarlar → Özellikler → Ortam ve dosyalar → Sırayla Yapıştır. Bu özelliği menü çubuğundaki zisla simgesinden de açabilirsiniz.
+
+1. Sırayla Yapıştır’ı etkinleştirin. “Toplamayı Başlat”ı seçin ve öğeleri istediğiniz sırayla kopyalayın.
+2. Kopyaları toplamayı durdurmak için “Toplamayı Bitir”i seçin.
+3. Yapıştırmayı destekleyen bir hedefe odaklanın. Her öğe için “Sonraki Öğeyi Yapıştır”ı seçin veya kısayoluna bir kez basın. Kalan öğeleri silmek için “Kuyruğu İptal Et”i seçin.
+
+Varsayılan kısayol ⌃⇧⌘P’dir. Değiştirmek için Control, Shift ve Command ile kullanılabilir bir harf seçin. Command+V sistemin yapıştırma kısayolu olarak kalır. Yapıştırma için macOS Erişilebilirlik izni gerekir. Güvenli alanlar, Hızlı Eylemler’de hariç tutulan uygulamalar ve özel veya geçici olarak işaretlenen kopyalar atlanır.
+
+Kuyruk bellekte kalır ve özellik kapatılınca temizlenir. Göndermeden önce hedef veya pano değişirse ya da gönderim başarısız olursa öğe yeniden denemek için kuyrukta kalır. En yeni kopya korunur. Pano denetimleri arasında üzerine yazılmış kopyalar geri getirilemez.
+
 ### Modüller arası işlevler
 
 - **Masaüstü sabitlemeleri** — Ayarlar → Özellikler → Pencere → Masaüstü sabitlemeleri. “Raf”, “Pano geçmişi”, “Hızlı Notlar” veya “Takvim Etkinlikleri” bölümündeki bir öğeye sağ tıklayıp “Masaüstüne sabitle” seçeneğini belirleyin. Kartı başlığından sürükleyin. Kartı yeniden boyutlandırmak için sağ alt köşedeki tutamacı veya kartın kenarını sürükleyin. Görüntüler özgün oranlarını korur. Sabitlenmiş bir dosyanın önizlemesini Finder’a veya başka bir uygulamaya sürükleyin. Kopyalamak için karttaki metni seçip Command+C tuşlarına basın. Bir kartı vurgulamak için karta tıklayın. Tüm kartları vurgulamak için masaüstünde boş bir yere tıklayın. Saydamlık açıkken bir uygulama penceresine döndüğünüzde kartlar macOS 26 ve sonraki sürümlerde Liquid Glass, önceki sürümlerde buzlu cam görünümünü kullanır. Kısa önizlemede metnin başı ve sonu görünür. Uzun metnin tamamını okumak için kartı tıklayıp kartın içinde kaydırın. İçeriğin tamamını değiştirmek için “Düzenle” seçeneğini belirleyin. Karttaki metni düzenlerken kaydetmek için Command+S veya Command+Return, iptal etmek için Esc tuşlarına basın. Command+C ile kopyalayın ve Command+V ile yapıştırın. Command+Z ile geri alın ve Command+Shift+Z ile yineleyin. Kartı uygulama pencerelerinin önünde tutmak için “Her zaman üstte” seçeneğini belirleyin. Masaüstüne döndürmek için “Üstte tutmayı kaldır” seçeneğini belirleyin. Kartı kaldırmak için “Kapat” seçeneğini belirleyin. Tüm kartları gizlemek için “Masaüstü sabitlemeleri” ayarını kapatın. Kartları geri getirmek için ayarı yeniden açın. Kartı kapatmak için Command+W tuşlarına basın. Bir pano kartındaki değişiklikleri kaydettiğinizde kart güncellenir ve geçmişe yeni bir kayıt eklenir. Raf metni, hızlı not ve takvim değişiklikleri özgün öğeye yazılır. Görüntüler, videolar ve diğer dosyalar salt okunurdur.

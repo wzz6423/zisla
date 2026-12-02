@@ -339,6 +339,19 @@ export const en: SiteContent = {
         "permissions": "History and recognition run locally. Modifier-only/mouse triggers need Input Monitoring; the optional copy gesture needs Accessibility. Translation uses the selected service.",
         "output": "History stays in local application data. Save Text/Image uses Settings → Save Location → Quick Actions; new defaults use ~/Downloads/quick."
       },
+      "clipboard-paste-queue": {
+        "title": "Sequential Paste",
+        "summary": "Collect text, images, and files with duplicates, then paste them one at a time in copy order. Sequential Paste is off by default.",
+        "entry": "Settings → Features → Media and files → Sequential Paste. You can also open Sequential Paste from the zisla menu bar icon.",
+        "steps": [
+          "Turn on Sequential Paste. Choose Start Collecting, then copy each item in the order you want.",
+          "Choose Finish Collecting to stop listening for copies.",
+          "Focus a destination that supports Paste and choose Paste Next or press its shortcut once per item. Choose Cancel Queue to clear the remaining items."
+        ],
+        "shortcuts": "The default shortcut is ⌃⇧⌘P. To change it, choose an available letter with Control, Shift, and Command. Command+V remains the system paste shortcut.",
+        "permissions": "Pasting requires macOS Accessibility access. Secure fields and apps excluded in Quick Actions are skipped. Copies that the source marks private or transient are skipped.",
+        "output": "The queue lives in memory. Turning off the feature clears it. If the target or clipboard changes before submission, or submission fails, the item stays queued for retry. A new copy takes precedence over restoring the clipboard. Copies overwritten between clipboard checks cannot be recovered."
+      },
       "capture": {
         "title": "Capture and edit your screen",
         "summary": "Make a screenshot or a recording, then export the result.",

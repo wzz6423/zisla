@@ -229,6 +229,19 @@ export const tr = createCatalog({
         "permissions": "Geçmiş ve tanıma yereldir. Değiştirici/fare tetikleyicileri Giriş İzleme, isteğe bağlı kopyalama hareketi Erişilebilirlik ister. Çeviri seçilen hizmeti kullanır.",
         "output": "Geçmiş yerel uygulama verisindedir. Metin/resim kaydı Ayarlar → Kayıt konumu → Hızlı işlemler kullanır; yeni varsayılan ~/Downloads/quick."
       },
+      "clipboard-paste-queue": {
+        "title": "Sırayla Yapıştır",
+        "summary": "Metinleri, görselleri ve dosyaları tekrarlarıyla birlikte toplayıp kopyalandıkları sırada tek tek yapıştırın. Sırayla Yapıştır varsayılan olarak kapalıdır.",
+        "entry": "Ayarlar → Özellikler → Ortam ve dosyalar → Sırayla Yapıştır. Bu özelliği menü çubuğundaki zisla simgesinden de açabilirsiniz.",
+        "steps": [
+          "Sırayla Yapıştır’ı etkinleştirin. “Toplamayı Başlat”ı seçin ve öğeleri istediğiniz sırayla kopyalayın.",
+          "Kopyaları toplamayı durdurmak için “Toplamayı Bitir”i seçin.",
+          "Yapıştırmayı destekleyen bir hedefe odaklanın. Her öğe için “Sonraki Öğeyi Yapıştır”ı seçin veya kısayoluna bir kez basın. Kalan öğeleri silmek için “Kuyruğu İptal Et”i seçin."
+        ],
+        "shortcuts": "Varsayılan kısayol ⌃⇧⌘P’dir. Değiştirmek için Control, Shift ve Command ile kullanılabilir bir harf seçin. Command+V sistemin yapıştırma kısayolu olarak kalır.",
+        "permissions": "Yapıştırma için macOS Erişilebilirlik izni gerekir. Güvenli alanlar, Hızlı Eylemler’de hariç tutulan uygulamalar ve özel veya geçici olarak işaretlenen kopyalar atlanır.",
+        "output": "Kuyruk bellekte kalır ve özellik kapatılınca temizlenir. Göndermeden önce hedef veya pano değişirse ya da gönderim başarısız olursa öğe yeniden denemek için kuyrukta kalır. En yeni kopya korunur. Pano denetimleri arasında üzerine yazılmış kopyalar geri getirilemez."
+      },
       "capture": {
         "title": "Ekranı yakalayın ve düzenleyin",
         "summary": "Ekran görüntüsü veya kaydı düzenleyip dışa aktarın.",

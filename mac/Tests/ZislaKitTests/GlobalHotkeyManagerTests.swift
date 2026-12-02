@@ -9,6 +9,24 @@ import Testing
 @MainActor
 struct GlobalHotkeyManagerTests {
     @Test
+    func detectsOnlyEnabledMatchingSystemShortcuts() {
+        let hotkey = ClipboardPasteQueueShortcut.defaultHotkey
+        let matching: [String: NSNumber] = [
+            kHISymbolicHotKeyCode: NSNumber(value: hotkey.keyCode),
+            kHISymbolicHotKeyModifiers: NSNumber(value: hotkey.carbonModifiers | UInt32(alphaLock)),
+            kHISymbolicHotKeyEnabled: true,
+        ]
+        #expect(GlobalHotkeyManager.containsSystemShortcut(hotkey, in: [matching]))
+        var disabled = matching
+        disabled[kHISymbolicHotKeyEnabled] = false
+        var differentModifiers = matching
+        differentModifiers[kHISymbolicHotKeyModifiers] = NSNumber(value: cmdKey)
+        var differentKey = matching
+        differentKey[kHISymbolicHotKeyCode] = NSNumber(value: kVK_ANSI_R)
+        #expect(!GlobalHotkeyManager.containsSystemShortcut(hotkey, in: [disabled, differentModifiers, differentKey, [:]]))
+    }
+
+    @Test
     func recordingAndEditorSuspensionComposeAndResumeTheLatestRegistration() throws {
         _ = NSApplication.shared
         let manager = GlobalHotkeyManager()
