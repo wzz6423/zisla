@@ -140,6 +140,15 @@ struct ShelfModuleView: View {
                 .frame(height: 30)
                 .padding(.horizontal, 10)
 
+                let presets = model.settingsStore.settings.activeShelfDropPresets
+                if !presets.isEmpty {
+                    ShelfDropPresetBar(presets: presets, contextActions: contextActions,
+                                       applyToSelection: Self.presetSelectionAction(for: selection, items: model.shelf.items) { id, items in
+                                           model.performShelfDropPreset(id, from: .selection(items))
+                                       },
+                                       onDrop: { id, items in model.performShelfDropPreset(id, from: .drop(items)) })
+                }
+
                 categoryFilterBar
 
                 searchBar
@@ -294,6 +303,15 @@ struct ShelfModuleView: View {
         let ids = selection.actionIDs(availableIDs: model.shelf.items.map(\.id), contextID: contextID)
         let items = Dictionary(uniqueKeysWithValues: model.shelf.items.map { ($0.id, $0) })
         return ids.compactMap { items[$0] }
+    }
+
+    static func presetSelectionAction(for selection: FileShelfSelection, items: [FileShelfItem],
+                                      run: @escaping (ShelfDropPreset.ID, [FileShelfItem]) -> Void) -> ((ShelfDropPreset.ID) -> Void)? {
+        guard !selection.ids.isEmpty else { return nil }
+        let itemsByID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+        let selected = selection.ids.compactMap { itemsByID[$0] }
+        guard selected.contains(where: { $0.text == nil }) else { return nil }
+        return { run($0, selected) }
     }
 
     private func menuActions(for items: [FileShelfItem]) -> [ShelfMenuAction] {

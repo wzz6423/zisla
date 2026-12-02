@@ -3824,3 +3824,16 @@
 "编辑日程" = "Agenda-item bewerken";
 
 "按下 C 复制颜色" = "Druk op C om de kleur te kopiëren";
+
+/* Shelf drop presets */
+"投放预设" = "Sleepvoorinstellingen";
+"把文件拖到预设，或选中中转站的文件后点按预设" = "Sleep bestanden naar een voorinstelling of selecteer ze op de plank en klik op de voorinstelling.";
+"添加投放预设" = "Sleepvoorinstelling toevoegen";
+"编辑投放预设" = "Sleepvoorinstelling bewerken";
+"复制到文件夹" = "Naar map kopiëren";
+"选择目标文件夹" = "Doelmap kiezen";
+"请重新为“%@”选择目标文件夹" = "Kies de doelmap voor ‘%@’ opnieuw.";
+"拖入文件以运行“%@”" = "Sleep bestanden hierheen om ‘%@’ uit te voeren";
+"%@：已保存 %ld 个文件" = "%@: %ld bestanden opgeslagen";
+"%@：已保存 %ld 个文件，%ld 项失败。%@" = "%@: %ld bestanden opgeslagen. %ld onderdelen mislukt. %@";
+"%@：已取消，已保存 %ld 个文件" = "%@: Geannuleerd na het opslaan van %ld bestanden";

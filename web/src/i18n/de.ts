@@ -379,7 +379,8 @@ export const de: SiteContent = {
           "Ziehe zur Ziel-App, zeige in Finder oder teile; geparkte Bildschirmfotos kannst du als PNG speichern.",
           "Wähle Dateien oder Ordner und die ZIP-Komprimierung im Kontextmenü; das Archiv erscheint wieder in der Ablage.",
           "Wähle Bilder in der Ablage und Größenänderung oder Formatkonvertierung; führe die Bildwerkzeuge aus, damit erfolgreiche Ergebnisse in die Ablage zurückkehren.",
-          "Wähle Bilder, Video oder Audio und importiere sie in die Medienbibliothek des Aufnahmestudios; das aktuelle Projekt und die Zeitleiste bleiben erhalten."
+          "Wähle Bilder, Video oder Audio und importiere sie in die Medienbibliothek des Aufnahmestudios; das aktuelle Projekt und die Zeitleiste bleiben erhalten.",
+          "Aktiviere unter Einstellungen → Funktionen → Medien und Dateien die standardmäßig ausgeschalteten Ablagevorgaben. Gib einer Vorgabe einen Namen, wähle Kopieren, ZIP oder Bildkonvertierung und lege einen Zielordner fest. Ziehe Dateien auf die Vorgabe in der Ablage oder im Schüttelfenster. Du kannst auch Dateien in der Ablage auswählen und auf die Vorgabe klicken. Originale und vorhandene Zieldateien bleiben erhalten. Für die Bildkonvertierung ist libvips aus den Abhängigkeitskomponenten erforderlich."
         ],
         "shortcuts": "Mit dem Zeiger ziehen. Die Schüttelgeste ist separat einstellbar; kein festes Tastenkürzel nötig.",
         "permissions": "Dateiauswahl und sichere Lesezeichen erlauben Zugriff auf ausgewählte Dateien. Bildschirmfotos benötigen Bildschirmaufnahme.",

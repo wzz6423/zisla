@@ -362,7 +362,8 @@ export const es = createCatalog({
           "Arrastra al destino, muestra en Finder o comparte; una captura guardada se puede exportar como PNG.",
           "Selecciona archivos o carpetas y elige comprimir a ZIP en el menú contextual; el archivo vuelve a la bandeja.",
           "Selecciona imágenes de la bandeja y elige cambiar su tamaño o convertir su formato; ejecuta las herramientas de imagen y los resultados correctos vuelven a la bandeja.",
-          "Selecciona imágenes, vídeo o audio e impórtalos a la biblioteca del estudio de grabación; se conservan el proyecto y la línea de tiempo actuales."
+          "Selecciona imágenes, vídeo o audio e impórtalos a la biblioteca del estudio de grabación; se conservan el proyecto y la línea de tiempo actuales.",
+          "Activa Preajustes de arrastre en Ajustes → Funciones → Medios y archivos. Están desactivados de forma predeterminada. Ponle un nombre al preajuste, elige copiar a una carpeta, comprimir en ZIP o convertir imágenes y selecciona una carpeta de destino. Suelta archivos en el preajuste de la estantería o de la ventana que aparece al agitar. También puedes seleccionar archivos en la estantería y hacer clic en el preajuste. Se conservan los originales y los archivos que ya están en el destino. La conversión de imágenes requiere libvips de Componentes de dependencias."
         ],
         "shortcuts": "Arrastra con el puntero. El gesto de agitar se configura por separado; no requiere atajo fijo.",
         "permissions": "El selector y los marcadores seguros dan acceso a archivos elegidos. Las capturas requieren Grabación de pantalla.",

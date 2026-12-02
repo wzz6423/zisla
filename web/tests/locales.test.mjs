@@ -168,6 +168,27 @@ test('color copy guidance is authored and rendered in all 17 languages', () => {
   }
 });
 
+test('shelf drop presets are documented and rendered in all 17 languages', () => {
+  assert.equal(siteLocales.length, 17);
+  const baseline = english.help.guides.shelf.steps.at(-1);
+  for (const locale of siteLocales) {
+    const step = authoredCatalogs.get(locale)?.help?.guides?.shelf?.steps?.at(-1);
+    const strings = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+    const title = strings.match(/^"投放预设"\s*=\s*"([^"]+)";/m)?.[1];
+    assert.ok(title && step?.includes(title), `${locale} uses the visible setting name`);
+    assert.match(step, /ZIP.*libvips/, `${locale} explains available operations and the image dependency`);
+    assert.equal(step, site.getSiteContent(locale).help.guides.shelf.steps.at(-1));
+    if (locale !== 'en') assert.notEqual(step, baseline, `${locale} avoids fallback`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)), `${locale} renders the guide`);
+    const prefix = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
+    const suffix = locale === 'zh-Hans' ? '.zh-CN.md' : '.md';
+    for (const directory of ['', 'mac/']) {
+      const readme = readFileSync(new URL(`../../${prefix}${directory}README${suffix}`, import.meta.url), 'utf8');
+      assert.ok(readme.includes(`**${title}**`) && readme.includes(step), `${locale} documents the feature in ${directory}README`);
+    }
+  }
+});
+
 test('yt-dlp impersonation guidance is authored and rendered in all 17 languages', () => {
   assert.equal(siteLocales.length, 17);
   for (const locale of siteLocales) {

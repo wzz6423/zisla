@@ -3824,3 +3824,16 @@
 "编辑日程" = "Takvim öğesini düzenle";
 
 "按下 C 复制颜色" = "Rengi kopyalamak için C tuşuna basın";
+
+/* Shelf drop presets */
+"投放预设" = "Bırakma Ön Ayarları";
+"把文件拖到预设，或选中中转站的文件后点按预设" = "Dosyaları bir ön ayara bırakın veya rafta dosyaları seçip ön ayara tıklayın.";
+"添加投放预设" = "Bırakma Ön Ayarı Ekle";
+"编辑投放预设" = "Bırakma Ön Ayarını Düzenle";
+"复制到文件夹" = "Klasöre Kopyala";
+"选择目标文件夹" = "Hedef Klasörü Seç";
+"请重新为“%@”选择目标文件夹" = "“%@” için hedef klasörü yeniden seçin.";
+"拖入文件以运行“%@”" = "“%@” işlemini çalıştırmak için dosyaları bırakın";
+"%@：已保存 %ld 个文件" = "%@: %ld dosya kaydedildi";
+"%@：已保存 %ld 个文件，%ld 项失败。%@" = "%@: %ld dosya kaydedildi. %ld öğe işlenemedi. %@";
+"%@：已取消，已保存 %ld 个文件" = "%@: %ld dosya kaydedildikten sonra iptal edildi";

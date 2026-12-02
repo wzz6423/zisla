@@ -3824,3 +3824,16 @@
 "编辑日程" = "Edit Item Kalender";
 
 "按下 C 复制颜色" = "Tekan C untuk menyalin warna";
+
+/* Shelf drop presets */
+"投放预设" = "Prasetel Jatuhkan";
+"把文件拖到预设，或选中中转站的文件后点按预设" = "Jatuhkan file pada prasetel, atau pilih file di rak lalu klik prasetel.";
+"添加投放预设" = "Tambah Prasetel Jatuhkan";
+"编辑投放预设" = "Edit Prasetel Jatuhkan";
+"复制到文件夹" = "Salin ke Folder";
+"选择目标文件夹" = "Pilih Folder Tujuan";
+"请重新为“%@”选择目标文件夹" = "Pilih ulang folder tujuan untuk “%@”.";
+"拖入文件以运行“%@”" = "Jatuhkan file untuk menjalankan “%@”";
+"%@：已保存 %ld 个文件" = "%@: %ld file disimpan";
+"%@：已保存 %ld 个文件，%ld 项失败。%@" = "%@: %ld file disimpan. %ld item gagal. %@";
+"%@：已取消，已保存 %ld 个文件" = "%@: Dibatalkan setelah menyimpan %ld file";

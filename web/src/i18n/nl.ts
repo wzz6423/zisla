@@ -349,7 +349,8 @@ export const nl = createCatalog({
           "Sleep naar de bestemming, toon in Finder of deel; bewaarde schermafbeeldingen kun je als PNG opslaan.",
           "Selecteer bestanden of mappen en kies ZIP-compressie in het contextmenu; het archief keert terug naar de plank.",
           "Selecteer afbeeldingen op de plank en kies formaat wijzigen of omzetten; voer de afbeeldingstools uit en geslaagde resultaten keren terug naar de plank.",
-          "Selecteer afbeeldingen, video of audio en importeer ze in de mediabibliotheek van de opnamestudio; het huidige project en de tijdlijn blijven behouden."
+          "Selecteer afbeeldingen, video of audio en importeer ze in de mediabibliotheek van de opnamestudio; het huidige project en de tijdlijn blijven behouden.",
+          "Schakel Sleepvoorinstellingen in via Instellingen → Functies → Media en bestanden. Ze staan standaard uit. Geef de voorinstelling een naam, kies kopiëren naar een map, ZIP-compressie of afbeeldingen converteren en kies een doelmap. Sleep bestanden naar de voorinstelling op de plank of in het venster dat verschijnt bij schudden. Je kunt ook bestanden op de plank selecteren en op de voorinstelling klikken. Bronbestanden en bestaande bestanden in de doelmap blijven behouden. Voor het converteren van afbeeldingen is libvips uit de afhankelijkheidscomponenten nodig."
         ],
         "shortcuts": "Sleep met de aanwijzer. Schudden is apart instelbaar; geen vaste sneltoets nodig.",
         "permissions": "Bestandskiezer en beveiligde bladwijzers geven toegang tot gekozen bestanden. Vastleggen vereist Schermopname.",

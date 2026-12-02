@@ -3823,3 +3823,16 @@
 "编辑日程" = "Edit Calendar Item";
 
 "按下 C 复制颜色" = "Press C to copy color";
+
+/* Shelf drop presets */
+"投放预设" = "Drop Presets";
+"把文件拖到预设，或选中中转站的文件后点按预设" = "Drop files onto a preset, or select files in the shelf and click a preset.";
+"添加投放预设" = "Add Drop Preset";
+"编辑投放预设" = "Edit Drop Preset";
+"复制到文件夹" = "Copy to Folder";
+"选择目标文件夹" = "Choose Destination Folder";
+"请重新为“%@”选择目标文件夹" = "Choose the destination folder for “%@” again.";
+"拖入文件以运行“%@”" = "Drop files to run “%@”";
+"%@：已保存 %ld 个文件" = "%@: Saved %ld files";
+"%@：已保存 %ld 个文件，%ld 项失败。%@" = "%@: Saved %ld files. %ld items failed. %@";
+"%@：已取消，已保存 %ld 个文件" = "%@: Canceled after saving %ld files";

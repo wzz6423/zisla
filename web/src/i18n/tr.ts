@@ -252,7 +252,8 @@ export const tr = createCatalog({
           "Hedefe sürükleyin, Finder’da gösterin veya paylaşın; saklanan ekran görüntüsü PNG olarak kaydedilebilir.",
           "Dosya veya klasör seçip bağlam menüsünden ZIP sıkıştırmasını seçin; arşiv rafa döner.",
           "Raftan resim seçip boyutlandırma veya biçim dönüştürmeyi seçin; resim araçlarını çalıştırın ve başarılı çıktılar rafa dönsün.",
-          "Resim, video veya ses seçip kayıt stüdyosunun medya kitaplığına aktarın; geçerli proje ve zaman çizelgesi korunur."
+          "Resim, video veya ses seçip kayıt stüdyosunun medya kitaplığına aktarın; geçerli proje ve zaman çizelgesi korunur.",
+          "Ayarlar → Özellikler → Ortam ve dosyalar bölümünden varsayılan olarak kapalı olan Bırakma Ön Ayarları’nı açın. Ön ayara bir ad verin, klasöre kopyalama, ZIP sıkıştırması veya görüntü dönüştürme işlemini seçin ve hedef klasörü belirleyin. Dosyaları raftaki veya sallamayla açılan penceredeki ön ayara bırakın. Rafta dosyaları seçip ön ayara da tıklayabilirsiniz. Orijinal dosyalar ve hedef klasörde bulunan dosyalar korunur. Görüntü dönüştürme işlemi, bağımlılık bileşenlerindeki libvips’i gerektirir."
         ],
         "shortcuts": "İşaretçiyle sürükleyin. Sallama hareketi ayrı ayarlanır; sabit kısayol gerekmez.",
         "permissions": "Dosya seçici ve güvenli yer imleri seçili dosyalara erişim sağlar. Yakalama Ekran Kaydı ister.",

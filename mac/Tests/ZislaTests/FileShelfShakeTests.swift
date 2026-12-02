@@ -93,6 +93,54 @@ struct FileShelfShakeLayoutTests {
 }
 
 struct FileShelfShakeViewTests {
+    @Test(arguments: [false, true]) @MainActor
+    func floatingPresetsExposeTheirOwnNativeDropOnlyWhenEnabled(enabled: Bool) async throws {
+        let fixture = try ShelfDropPresetTests.Fixture()
+        defer { fixture.remove() }
+        let name = "zisla-shake-preset-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let store = FeatureSettingsStore(defaults: defaults)
+        defer {
+            store.flushPendingChanges()
+            defaults.removePersistentDomain(forName: name)
+        }
+        let preset = try fixture.preset(.copy)
+        store.settings.shelfDropPresets = [preset]
+        store.settings.shelfDropPresetsEnabled = enabled
+        var receiverCount = 0
+        let host = NSHostingView(rootView: FileShelfShakeView(settingsStore: store, presetActions: fixture.actions, onPresetDrop: { id, payload in
+            fixture.actions.performPreset(id, settings: store.settings, from: .drop(payload), runner: fixture.runner) { _ in }
+        }, onItems: { _ in receiverCount += 1 }, onShare: { _, _ in receiverCount += 1 }))
+        host.sizingOptions = []
+        let panel = FileShelfShakeController.makeWindow(contentView: host, frame: CGRect(origin: .zero, size: FileShelfShakeLayout.size))
+        defer { panel.close() }
+        host.layoutSubtreeIfNeeded()
+        let targets = descendants(of: host).compactMap { $0 as? ShelfDropHostingView }
+        #expect(targets.count == (enabled ? 3 : 2))
+        guard enabled else { return }
+        let target = try #require(targets.first { Set($0.registeredDraggedTypes) == Set(TransferPasteboard.shelfFileDropTypes) })
+        let bounds = target.convert(target.bounds, to: host)
+        #expect(bounds.width > 0 && bounds.height > 0 && host.bounds.contains(bounds))
+        #expect(targets.filter { $0 !== target }.allSatisfy { !$0.convert($0.bounds, to: host).intersects(bounds) })
+
+        let pasteboard = NSPasteboard(name: .init(name))
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.setString("Offering a text payload", forType: .string)
+        let drag = DragInfo(pasteboard: pasteboard)
+        #expect(target.draggingEntered(drag).isEmpty)
+        #expect(!target.performDragOperation(drag))
+        let files = try [fixture.file("one.txt", text: "one"), fixture.file("two.txt", text: "two")]
+        pasteboard.clearContents()
+        #expect(pasteboard.writeObjects(files.map { $0 as NSURL }))
+        #expect(target.draggingEntered(drag) == .copy)
+        #expect(target.performDragOperation(drag))
+        await fixture.actions.task?.value
+        #expect(try fixture.contents() == ["one.txt", "two.txt"])
+        #expect(try fixture.read("one.txt") == "one")
+        #expect(receiverCount == 0)
+        #expect(fixture.shelf.items.isEmpty)
+    }
+
     @Test(arguments: AppLanguage.allCases) @MainActor
     func floatingWindowProvidesTwoSeparateDropTargets(language: AppLanguage) throws {
         let name = "zisla-shake-targets-\(UUID().uuidString)"

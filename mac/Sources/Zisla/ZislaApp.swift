@@ -604,6 +604,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         fileShelfShakeController = FileShelfShakeController(
             settingsStore: model.settingsStore,
             languageStore: model.languageStore,
+            presetActions: model.shelfContextActions,
+            onPresetDrop: { model.performShelfDropPreset($0, from: .drop($1)) },
             onItems: { model.receiveShelfDropItems($0) },
             onShare: { model.share($0, from: $1) }
         )

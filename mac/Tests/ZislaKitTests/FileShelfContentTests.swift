@@ -187,6 +187,33 @@ struct FileShelfContentTests {
     }
 
     @Test
+    func latePromiseDeliveryCannotRemoveSnapshotsAlreadyHandedToTheConsumer() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let first = ControlledFilePromiseReceiver(names: ["ready.txt"])
+        let late = ControlledFilePromiseReceiver(names: ["late.txt"])
+        var results: [FileShelfPromiseSession.Output] = []
+        let session = try FileShelfPromiseSession(items: [.promise(first), .promise(late)], temporaryDirectory: directory) { results.append($0) }
+        session.start()
+        try first.deliver(name: "ready.txt", data: Data("ready".utf8))
+        session.expire()
+        let result = try #require(results.first)
+        let snapshots = result.items.compactMap { item -> URL? in
+            if case let .promisedFile(url) = item { return url }
+            return nil
+        }
+        #expect(result.failures.count == 1)
+        #expect(!result.isCancelled)
+        #expect(snapshots.map(\.lastPathComponent) == ["ready.txt"])
+        #expect(!FileManager.default.fileExists(atPath: session.stagingDirectory.path))
+        try FileManager.default.createDirectory(at: session.stagingDirectory, withIntermediateDirectories: false)
+        try late.deliver(name: "late.txt", data: Data("late".utf8))
+        #expect(results.count == 1)
+        #expect(!FileManager.default.fileExists(atPath: session.stagingDirectory.path))
+        #expect(try Data(contentsOf: #require(snapshots.first)) == Data("ready".utf8))
+    }
+
+    @Test
     func promisedFilesCompleteOutOfOrderWithoutDroppingMixedItems() throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

@@ -3824,3 +3824,16 @@
 "编辑日程" = "Chỉnh sửa mục lịch";
 
 "按下 C 复制颜色" = "Nhấn C để sao chép màu";
+
+/* Shelf drop presets */
+"投放预设" = "Cấu hình thả tệp";
+"把文件拖到预设，或选中中转站的文件后点按预设" = "Thả tệp vào một cấu hình hoặc chọn tệp trên kệ rồi bấm vào cấu hình.";
+"添加投放预设" = "Thêm cấu hình thả tệp";
+"编辑投放预设" = "Sửa cấu hình thả tệp";
+"复制到文件夹" = "Sao chép vào thư mục";
+"选择目标文件夹" = "Chọn thư mục đích";
+"请重新为“%@”选择目标文件夹" = "Chọn lại thư mục đích cho “%@”.";
+"拖入文件以运行“%@”" = "Thả tệp để chạy “%@”";
+"%@：已保存 %ld 个文件" = "%@: Đã lưu %ld tệp";
+"%@：已保存 %ld 个文件，%ld 项失败。%@" = "%@: Đã lưu %ld tệp. Không xử lý được %ld mục. %@";
+"%@：已取消，已保存 %ld 个文件" = "%@: Đã hủy sau khi lưu %ld tệp";

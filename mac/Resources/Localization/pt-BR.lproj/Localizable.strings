@@ -3824,3 +3824,16 @@
 "编辑日程" = "Editar item do calendário";
 
 "按下 C 复制颜色" = "Pressione C para copiar a cor";
+
+/* Shelf drop presets */
+"投放预设" = "Predefinições de soltar arquivos";
+"把文件拖到预设，或选中中转站的文件后点按预设" = "Solte arquivos em uma predefinição ou selecione-os na prateleira e clique na predefinição.";
+"添加投放预设" = "Adicionar predefinição de soltar arquivos";
+"编辑投放预设" = "Editar predefinição de soltar arquivos";
+"复制到文件夹" = "Copiar para pasta";
+"选择目标文件夹" = "Escolher pasta de destino";
+"请重新为“%@”选择目标文件夹" = "Escolha novamente a pasta de destino de “%@”.";
+"拖入文件以运行“%@”" = "Solte arquivos para executar “%@”";
+"%@：已保存 %ld 个文件" = "%@: %ld arquivos salvos";
+"%@：已保存 %ld 个文件，%ld 项失败。%@" = "%@: %ld arquivos salvos. %ld itens falharam. %@";
+"%@：已取消，已保存 %ld 个文件" = "%@: Cancelado após salvar %ld arquivos";

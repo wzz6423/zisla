@@ -251,7 +251,8 @@ export const vi = createCatalog({
           "Kéo tới đích, hiện trong Finder hoặc chia sẻ; ảnh chụp cất trên kệ có thể lưu PNG.",
           "Chọn tệp hoặc thư mục và nén thành ZIP trong menu chuột phải; tệp ZIP trở lại kệ.",
           "Chọn ảnh trên kệ rồi đổi kích thước hoặc định dạng; chạy công cụ ảnh và kết quả thành công trở lại kệ.",
-          "Chọn ảnh, video hoặc âm thanh và nhập vào thư viện studio ghi hình; dự án và dòng thời gian hiện tại được giữ nguyên."
+          "Chọn ảnh, video hoặc âm thanh và nhập vào thư viện studio ghi hình; dự án và dòng thời gian hiện tại được giữ nguyên.",
+          "Bật Cấu hình thả tệp trong Cài đặt → Tính năng → Đa phương tiện và tệp. Tính năng này mặc định tắt. Đặt tên cấu hình, chọn sao chép vào thư mục, nén ZIP hoặc chuyển đổi ảnh rồi chọn thư mục đích. Thả tệp vào cấu hình trên kệ hoặc trong cửa sổ mở khi lắc con trỏ. Bạn cũng có thể chọn tệp trên kệ rồi bấm vào cấu hình. Tệp gốc và các tệp đã có trong thư mục đích được giữ nguyên. Để chuyển đổi ảnh, phải cài libvips trong mục thành phần phụ thuộc."
         ],
         "shortcuts": "Kéo bằng con trỏ. Bật lắc để thả riêng trong cài đặt; không cần phím tắt cố định.",
         "permissions": "Bộ chọn tệp và dấu trang an toàn cho quyền truy cập tệp đã chọn. Chụp cần quyền Ghi màn hình.",

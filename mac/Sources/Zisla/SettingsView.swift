@@ -708,6 +708,18 @@ struct SettingsView: View {
                     )
                     .disabled(!model.settingsStore.settings.fileShelfEnabled)
                     rowDivider
+                    featureToggle(
+                        "投放预设",
+                        detail: "把文件拖到预设，或选中中转站的文件后点按预设",
+                        symbol: "tray.and.arrow.up",
+                        keyPath: \.shelfDropPresetsEnabled,
+                        isNested: true
+                    )
+                    .disabled(!model.settingsStore.settings.fileShelfEnabled)
+                    if model.settingsStore.settings.fileShelfEnabled && model.settingsStore.settings.shelfDropPresetsEnabled {
+                        ShelfDropPresetSettings(presets: $settingsStore.settings.shelfDropPresets)
+                    }
+                    rowDivider
                     featureToggle("链接下载", detail: "", symbol: "arrow.down.circle.fill", keyPath: \.downloaderEnabled)
                     rowDivider
                     featureToggle("剪贴板历史", detail: "仅本机保存文本和图片", symbol: "clipboard", keyPath: \.clipboardHistoryEnabled)

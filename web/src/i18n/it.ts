@@ -362,7 +362,8 @@ export const it = createCatalog({
           "Trascina alla destinazione, mostra in Finder o condividi; una cattura conservata si può salvare in PNG.",
           "Seleziona file o cartelle e scegli la compressione ZIP dal menu contestuale; l’archivio torna sullo scaffale.",
           "Seleziona immagini sullo scaffale e scegli il ridimensionamento o la conversione del formato; esegui gli strumenti immagini e i risultati riusciti tornano sullo scaffale.",
-          "Seleziona immagini, video o audio e importali nella libreria dello studio di registrazione; il progetto e la timeline attuali vengono mantenuti."
+          "Seleziona immagini, video o audio e importali nella libreria dello studio di registrazione; il progetto e la timeline attuali vengono mantenuti.",
+          "Attiva i Preset di rilascio in Impostazioni → Funzioni → Media e file. Sono disattivati per impostazione predefinita. Assegna un nome al preset, scegli la copia in una cartella, la compressione ZIP o la conversione di immagini, quindi seleziona la cartella di destinazione. Rilascia i file sul preset nello scaffale o nella finestra che appare scuotendo il puntatore. Puoi anche selezionare i file nello scaffale e fare clic sul preset. I file originali e quelli già presenti nella destinazione vengono conservati. La conversione delle immagini richiede libvips in Componenti delle dipendenze."
         ],
         "shortcuts": "Trascina con il puntatore. Il gesto di scuotimento si imposta separatamente; nessuna scorciatoia fissa richiesta.",
         "permissions": "Selettore file e segnalibri sicuri permettono l’accesso ai file scelti. Le catture richiedono Registrazione schermo.",

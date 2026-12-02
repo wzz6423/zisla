@@ -362,7 +362,8 @@ export const en: SiteContent = {
           "Drag to the destination, reveal in Finder or choose Share; for stashed screenshots, copy or save the PNG.",
           "Select files or folders and choose Compress to ZIP in the context menu; the archive returns to the shelf.",
           "Select shelf images and choose Resize Images or Convert Image Format; run Image Tools and successful outputs return to the shelf.",
-          "Select images, video or audio and choose Import into Recording Media Library; the current project and timeline stay in place."
+          "Select images, video or audio and choose Import into Recording Media Library; the current project and timeline stay in place.",
+          "In Settings → Features → Media and files, enable Drop Presets (off by default). Name a preset, choose Copy to Folder, ZIP, or image conversion, then pick its destination folder. Drop files onto the preset in the shelf or shake window, or select files in the shelf and click the preset. Originals and existing destination files are kept. Image conversion requires libvips from Dependency Components."
         ],
         "shortcuts": "Drag with the pointer. Configure Shake to Drop in Settings; no fixed keyboard shortcut is required.",
         "permissions": "The file picker and security-scoped bookmarks grant access to selected files. Screen capture needs Screen Recording permission.",

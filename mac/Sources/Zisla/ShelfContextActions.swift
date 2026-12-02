@@ -72,11 +72,17 @@ enum ShelfContextActionError: LocalizedError, Equatable {
 
 @MainActor
 final class ShelfContextActions: ObservableObject {
+    enum PresetSource {
+        case drop([FileShelfDropItem])
+        case selection([FileShelfItem])
+    }
+
     @Published private(set) var isProcessing = false
     @Published private(set) var isCancellable = false
     @Published private(set) var message: String?
     @Published private(set) var generatedItemID: UUID?
     private(set) var task: Task<Void, Never>?
+    private var presetDropSession: FileShelfPromiseSession?
     var removeStagingDirectory: @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
     private let shelf: FileShelfStore
     private let temporaryDirectory: URL
@@ -200,9 +206,115 @@ final class ShelfContextActions: ObservableObject {
         return task
     }
 
+    @discardableResult
+    func performPreset(_ id: ShelfDropPreset.ID, settings: FeatureSettings, from source: PresetSource,
+                       runner: ShelfDropPresetRunner, completion: @escaping (String) -> Void) -> Bool {
+        guard !isProcessing, let preset = settings.activeShelfDropPresets.first(where: { $0.id == id }) else { return false }
+        switch source {
+        case let .selection(items):
+            guard !items.isEmpty else { return false }
+            beginPreset()
+            var seen = Set<UUID>()
+            var sources: [URL] = []
+            var failures: [String] = []
+            for item in items where seen.insert(item.id).inserted {
+                do {
+                    guard item.text == nil else { throw ShelfContextActionError.unsupportedSelection }
+                    sources += try Self.fileURLs([item], in: shelf, requiresRegularFile: false)
+                } catch {
+                    failures.append(error.localizedDescription)
+                }
+            }
+            runPreset(preset, runner: runner, inputs: sources.map(ShelfDropPresetRunner.Input.file), failures: failures,
+                      releasing: sources, completion: completion)
+        case let .drop(items):
+            guard items.contains(where: {
+                if case .content(.text) = $0 { return false }
+                return true
+            }) else { return false }
+            do {
+                let session = try FileShelfPromiseSession(items: items, temporaryDirectory: temporaryDirectory) { [weak self] result in
+                    guard let self else {
+                        try? FileManager.default.removeItem(at: result.snapshotDirectory)
+                        return
+                    }
+                    presetDropSession = nil
+                    if result.isCancelled {
+                        try? removeStagingDirectory(result.snapshotDirectory)
+                        finishPreset(AppLocalization.text("已取消操作"), completion: completion)
+                        return
+                    }
+                    var failures = result.failures
+                    let inputs = result.items.compactMap { item -> ShelfDropPresetRunner.Input? in
+                        switch item {
+                        case let .content(.file(url)), let .promisedFile(url):
+                            return .file(url)
+                        case let .image(data):
+                            return .image(data)
+                        case .content(.text):
+                            failures.append(ShelfContextActionError.unsupportedSelection.localizedDescription)
+                            return nil
+                        }
+                    }
+                    runPreset(preset, runner: runner, inputs: inputs, failures: failures,
+                              snapshotDirectory: result.snapshotDirectory, completion: completion)
+                }
+                beginPreset()
+                presetDropSession = session
+                session.start()
+            } catch {
+                completion(AppLocalization.text("操作失败：%@", error.localizedDescription))
+                return false
+            }
+        }
+        return true
+    }
+
+    private func beginPreset() {
+        isProcessing = true
+        isCancellable = true
+        generatedItemID = nil
+        message = AppLocalization.text("正在处理…")
+    }
+
+    private func runPreset(_ preset: ShelfDropPreset, runner: ShelfDropPresetRunner, inputs: [ShelfDropPresetRunner.Input],
+                           failures: [String], releasing urls: [URL] = [], snapshotDirectory: URL? = nil,
+                           completion: @escaping (String) -> Void) {
+        task = Task { [self] in
+            var result: String
+            do {
+                try Task.checkCancellation()
+                let worker = Task.detached(priority: .userInitiated) {
+                    try await runner.run(preset, inputs: inputs, failures: failures)
+                }
+                let report = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
+                result = report.message(presetName: preset.name)
+            } catch {
+                result = error is CancellationError || Task.isCancelled
+                    ? AppLocalization.text("已取消操作") : AppLocalization.text("操作失败：%@", error.localizedDescription)
+            }
+            urls.forEach(shelf.endAccessing)
+            if let snapshotDirectory {
+                do { try removeStagingDirectory(snapshotDirectory) } catch {
+                    result += " · " + error.localizedDescription
+                }
+            }
+            finishPreset(result, completion: completion)
+        }
+    }
+
+    private func finishPreset(_ result: String, completion: (String) -> Void) {
+        message = result
+        isProcessing = false
+        isCancellable = false
+        task = nil
+        completion(result)
+    }
+
     func cancel() {
         guard isCancellable else { return }
-        task?.cancel()
+        if let presetDropSession { presetDropSession.cancel() }
+        else { task?.cancel() }
     }
 
     static func fileURLs(_ items: [FileShelfItem], in shelf: FileShelfStore, requiresRegularFile: Bool = true) throws -> [URL] {

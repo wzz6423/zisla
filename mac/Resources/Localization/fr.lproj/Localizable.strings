@@ -3820,3 +3820,16 @@
 "编辑日程" = "Modifier l’élément du calendrier";
 
 "按下 C 复制颜色" = "Appuyez sur C pour copier la couleur";
+
+/* Shelf drop presets */
+"投放预设" = "Préréglages de dépôt";
+"把文件拖到预设，或选中中转站的文件后点按预设" = "Déposez des fichiers sur un préréglage, ou sélectionnez-les dans l’étagère et cliquez sur le préréglage.";
+"添加投放预设" = "Ajouter un préréglage de dépôt";
+"编辑投放预设" = "Modifier le préréglage de dépôt";
+"复制到文件夹" = "Copier dans un dossier";
+"选择目标文件夹" = "Choisir le dossier de destination";
+"请重新为“%@”选择目标文件夹" = "Choisissez de nouveau le dossier de destination de « %@ ».";
+"拖入文件以运行“%@”" = "Déposez des fichiers pour lancer « %@ »";
+"%@：已保存 %ld 个文件" = "%@ : %ld fichiers enregistrés";
+"%@：已保存 %ld 个文件，%ld 项失败。%@" = "%@ : %ld fichiers enregistrés. Échec pour %ld éléments. %@";
+"%@：已取消，已保存 %ld 个文件" = "%@ : annulé après l’enregistrement de %ld fichiers";

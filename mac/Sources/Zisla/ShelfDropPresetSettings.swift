@@ -1,0 +1,164 @@
+import AppKit
+import SwiftUI
+import ZislaCore
+import ZislaKit
+
+extension ShelfDropPreset.Action {
+    var title: String {
+        switch self {
+        case .copy: "复制到文件夹"
+        case .zip: ShelfContextAction.compressFiles.title
+        case .convert: ShelfContextAction.convertImages.title
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .copy: "folder"
+        case .zip: "doc.zipper"
+        case .convert: "photo"
+        }
+    }
+}
+
+struct ShelfDropPresetSettings: View {
+    @Binding var presets: [ShelfDropPreset]
+    @State private var draft: ShelfDropPresetDraft?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(presets) { preset in
+                HStack(spacing: 10) {
+                    Image(systemName: preset.action.symbol).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(verbatim: preset.name)
+                            .font(.system(size: 12, weight: .medium))
+                        Text(verbatim: preset.destination.displayPath)
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .help(preset.destination.displayPath)
+                    Spacer()
+                    Button(AppLocalization.text("编辑")) { draft = ShelfDropPresetDraft(preset) }
+                    Button(AppLocalization.text("删除"), role: .destructive) {
+                        presets.removeAll { $0.id == preset.id }
+                    }
+                }
+            }
+            Button {
+                draft = ShelfDropPresetDraft(nil)
+            } label: {
+                Label(AppLocalization.text("添加投放预设"), systemImage: "plus")
+            }
+        }
+        .controlSize(.small)
+        .padding(.leading, 46)
+        .padding(.trailing, 4)
+        .padding(.bottom, 8)
+        .sheet(item: $draft) { draft in
+            ShelfDropPresetEditor(draft: draft) { preset in
+                if let index = presets.firstIndex(where: { $0.id == preset.id }) { presets[index] = preset }
+                else { presets.append(preset) }
+            }
+        }
+    }
+}
+
+private struct ShelfDropPresetDraft: Identifiable {
+    let id: UUID
+    let title: String
+    var name: String
+    var action: ShelfDropPreset.Action
+    var imageFormat: ImageOutputFormat
+    var destination: ShelfDropPreset.Destination?
+
+    init(_ preset: ShelfDropPreset?) {
+        id = preset?.id ?? UUID()
+        title = preset == nil ? "添加投放预设" : "编辑投放预设"
+        name = preset?.name ?? ""
+        action = preset?.action ?? .copy
+        imageFormat = preset?.imageFormat ?? .png
+        destination = preset?.destination
+    }
+
+    var preset: ShelfDropPreset? {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let destination else { return nil }
+        return ShelfDropPreset(id: id, name: name, action: action, destination: destination,
+                               imageFormatIdentifier: action == .convert ? imageFormat.rawValue : nil)
+    }
+}
+
+private struct ShelfDropPresetEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State var draft: ShelfDropPresetDraft
+    @State private var errorMessage: String?
+    let save: (ShelfDropPreset) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            AppLocalizedText(draft.title).font(.headline)
+            TextField(AppLocalization.text("名称"), text: $draft.name)
+            Picker(AppLocalization.text("类型"), selection: $draft.action) {
+                ForEach(ShelfDropPreset.Action.allCases) { action in
+                    AppLocalizedText(action.title).tag(action)
+                }
+            }
+            if draft.action == .convert {
+                Picker(AppLocalization.text("选择格式"), selection: $draft.imageFormat) {
+                    ForEach(ImageOutputFormat.conversionFormats) { format in
+                        Text(verbatim: format.displayName).tag(format)
+                    }
+                }
+            }
+            HStack {
+                Button(AppLocalization.text("选择目标文件夹"), action: chooseDirectory)
+                if let destination = draft.destination {
+                    Text(verbatim: destination.displayPath)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .truncationMode(.middle)
+                        .help(destination.displayPath)
+                }
+            }
+            if let errorMessage {
+                Text(verbatim: errorMessage).foregroundStyle(.red)
+            }
+            HStack {
+                Spacer()
+                Button(AppLocalization.text("取消")) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button(AppLocalization.text("保存")) {
+                    guard let preset = draft.preset else { return }
+                    save(preset)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(draft.preset == nil)
+            }
+        }
+        .padding(20)
+        .frame(width: 440)
+    }
+
+    private func chooseDirectory() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        if let destination = draft.destination {
+            panel.directoryURL = try? destination.resolve(presetName: draft.name)
+        }
+        WindowPlacement.prepareModal(panel, on: WindowPlacement.screenUnderMouse())
+        guard panel.runModal() == .OK, let directory = panel.url else { return }
+        do {
+            draft.destination = try ShelfDropPreset.Destination(directory: directory)
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}

@@ -58,6 +58,8 @@ final class FileShelfShakeController: NSObject {
     private let settingsStore: FeatureSettingsStore
     private let languageStore: AppLanguageStore
     private let dragPasteboard: NSPasteboard
+    private let presetActions: ShelfContextActions?
+    private let onPresetDrop: (ShelfDropPreset.ID, [FileShelfDropItem]) -> Bool
     private let onItems: ([FileShelfDropItem]) -> Void
     private let onShare: ([TransferDropItem], NSView) -> Void
     private let windowPresenter: (FileShelfShakeController, CGPoint) -> Void
@@ -84,6 +86,8 @@ final class FileShelfShakeController: NSObject {
         windowPresenter: @escaping (FileShelfShakeController, CGPoint) -> Void = { $0.presentWindow(at: $1) },
         dismissSleeper: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         pressedMouseButtons: @escaping () -> Int = { NSEvent.pressedMouseButtons },
+        presetActions: ShelfContextActions? = nil,
+        onPresetDrop: @escaping (ShelfDropPreset.ID, [FileShelfDropItem]) -> Bool = { _, _ in false },
         onItems: @escaping ([FileShelfDropItem]) -> Void,
         onShare: @escaping ([TransferDropItem], NSView) -> Void
     ) {
@@ -93,6 +97,8 @@ final class FileShelfShakeController: NSObject {
         self.windowPresenter = windowPresenter
         self.dismissSleeper = dismissSleeper
         self.pressedMouseButtons = pressedMouseButtons
+        self.presetActions = presetActions
+        self.onPresetDrop = onPresetDrop
         self.onItems = onItems
         self.onShare = onShare
         super.init()
@@ -201,6 +207,12 @@ final class FileShelfShakeController: NSObject {
         onItems(items)
     }
 
+    func receivePreset(_ id: ShelfDropPreset.ID, items: [FileShelfDropItem], forChangeCount changeCount: Int) -> Bool {
+        guard isPresented, !isSharing, session.changeCount == changeCount, onPresetDrop(id, items) else { return false }
+        dismiss()
+        return true
+    }
+
     func share(_ items: [TransferDropItem], from anchor: NSView, forChangeCount changeCount: Int) {
         guard isPresented, !isSharing, session.changeCount == changeCount else { return }
         isSharing = true
@@ -244,7 +256,9 @@ final class FileShelfShakeController: NSObject {
     private func presentWindow(at point: CGPoint) {
         guard let screen = WindowPlacement.screenUnderMouse(point: point) else { return }
         let changeCount = dragPasteboard.changeCount
-        let content = FileShelfShakeView(settingsStore: settingsStore, onItems: { [weak self] in
+        let content = FileShelfShakeView(settingsStore: settingsStore, presetActions: presetActions, onPresetDrop: { [weak self] id, items in
+            self?.receivePreset(id, items: items, forChangeCount: changeCount) ?? false
+        }, onItems: { [weak self] in
             self?.receive($0, forChangeCount: changeCount)
         }, onShare: { [weak self] items, anchor in
             self?.share(items, from: anchor, forChangeCount: changeCount)

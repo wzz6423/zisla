@@ -3824,3 +3824,16 @@
 "编辑日程" = "Editar elemento del calendario";
 
 "按下 C 复制颜色" = "Pulsa C para copiar el color";
+
+/* Shelf drop presets */
+"投放预设" = "Preajustes de arrastre";
+"把文件拖到预设，或选中中转站的文件后点按预设" = "Suelta archivos en un preajuste o selecciónalos en la estantería y haz clic en el preajuste.";
+"添加投放预设" = "Añadir preajuste de arrastre";
+"编辑投放预设" = "Editar preajuste de arrastre";
+"复制到文件夹" = "Copiar a una carpeta";
+"选择目标文件夹" = "Elegir carpeta de destino";
+"请重新为“%@”选择目标文件夹" = "Vuelve a elegir la carpeta de destino para «%@».";
+"拖入文件以运行“%@”" = "Suelta archivos para ejecutar «%@»";
+"%@：已保存 %ld 个文件" = "%@: %ld archivos guardados";
+"%@：已保存 %ld 个文件，%ld 项失败。%@" = "%@: %ld archivos guardados. Fallaron %ld elementos. %@";
+"%@：已取消，已保存 %ld 个文件" = "%@: cancelado tras guardar %ld archivos";

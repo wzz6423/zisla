@@ -9,9 +9,10 @@ public enum TransferPasteboardPayload: Hashable, Sendable {
 
 /// Reads shareable items from a pasteboard without writing or clearing it.
 public enum TransferPasteboard {
-    public static let shelfDropTypes: [NSPasteboard.PasteboardType] =
-        [.fileURL, .URL, .string, .png, .tiff]
+    public static let shelfFileDropTypes: [NSPasteboard.PasteboardType] =
+        [.fileURL, .png, .tiff]
             + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) }
+    public static let shelfDropTypes: [NSPasteboard.PasteboardType] = shelfFileDropTypes + [.URL, .string]
 
     /// Local file URLs that currently exist, then plain text if no files are present.
     /// Text HTTP(S) strings stay as text (not coerced into downloads).
@@ -40,13 +41,13 @@ public enum TransferPasteboard {
         }
     }
 
-    public static func readShelfDropItems(from pasteboard: NSPasteboard) -> [FileShelfDropItem] {
+    public static func readShelfDropItems(from pasteboard: NSPasteboard, includeMissingFiles: Bool = false) -> [FileShelfDropItem] {
         var promises = (pasteboard.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver] ?? []).makeIterator()
         return (pasteboard.pasteboardItems ?? []).compactMap { item in
             if item.types.contains(where: { NSFilePromiseReceiver.readableDraggedTypes.contains($0.rawValue) }) {
                 return promises.next().map(FileShelfDropItem.promise)
             }
-            if let payload = shelfPayload(from: item) { return .content(payload) }
+            if let payload = shelfPayload(from: item, includeMissingFiles: includeMissingFiles) { return .content(payload) }
             for type in [NSPasteboard.PasteboardType.png, .tiff] {
                 if let data = item.data(forType: type) { return .image(data) }
             }
@@ -54,13 +55,13 @@ public enum TransferPasteboard {
         }
     }
 
-    private static func shelfPayload(from item: NSPasteboardItem) -> TransferPasteboardPayload? {
+    private static func shelfPayload(from item: NSPasteboardItem, includeMissingFiles: Bool = false) -> TransferPasteboardPayload? {
         if item.types.contains(where: { NSFilePromiseReceiver.readableDraggedTypes.contains($0.rawValue) }) {
             return nil
         }
         if let raw = item.string(forType: .fileURL) {
             guard let url = URL(string: raw), url.isFileURL,
-                  FileManager.default.fileExists(atPath: url.path) else { return nil }
+                  includeMissingFiles || FileManager.default.fileExists(atPath: url.path) else { return nil }
             return .file(url.standardizedFileURL)
         }
         if let raw = item.string(forType: .URL), let url = webURL(from: raw) {

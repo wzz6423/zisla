@@ -362,7 +362,8 @@ export const ptBR = createCatalog({
           "Arraste ao destino, mostre no Finder ou compartilhe; capturas guardadas podem ser salvas como PNG.",
           "Selecione arquivos ou pastas e escolha a compactação ZIP no menu de contexto; o arquivo volta à prateleira.",
           "Selecione imagens da prateleira e escolha redimensionar ou converter o formato; execute as ferramentas de imagem e os resultados concluídos voltam à prateleira.",
-          "Selecione imagens, vídeo ou áudio e importe para a biblioteca do estúdio de gravação; o projeto e a linha do tempo atuais são mantidos."
+          "Selecione imagens, vídeo ou áudio e importe para a biblioteca do estúdio de gravação; o projeto e a linha do tempo atuais são mantidos.",
+          "Ative Predefinições de soltar arquivos em Ajustes → Recursos → Mídia e arquivos. O recurso vem desativado. Dê um nome à predefinição, escolha copiar para pasta, compactar em ZIP ou converter imagens e selecione a pasta de destino. Solte arquivos na predefinição da prateleira ou da janela que aparece ao sacudir o ponteiro. Também é possível selecionar arquivos na prateleira e clicar na predefinição. Os arquivos originais e os arquivos já existentes na pasta de destino são preservados. A conversão de imagens exige libvips em Componentes de dependência."
         ],
         "shortcuts": "Arraste com o ponteiro. Agitar para soltar é configurável separadamente; não exige atalho fixo.",
         "permissions": "O seletor e os marcadores seguros permitem acesso aos arquivos escolhidos. Capturas exigem Gravação de Tela.",

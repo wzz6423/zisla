@@ -251,7 +251,8 @@ export const id = createCatalog({
           "Seret ke tujuan, tampilkan di Finder, atau bagikan; tangkapan yang disimpan dapat diekspor sebagai PNG.",
           "Pilih berkas atau folder dan pilih kompresi ZIP di menu konteks; arsip kembali ke rak.",
           "Pilih gambar di rak lalu ubah ukuran atau format; jalankan alat gambar dan hasil yang berhasil kembali ke rak.",
-          "Pilih gambar, video, atau audio lalu impor ke pustaka media studio rekaman; proyek dan linimasa saat ini tetap dipertahankan."
+          "Pilih gambar, video, atau audio lalu impor ke pustaka media studio rekaman; proyek dan linimasa saat ini tetap dipertahankan.",
+          "Aktifkan Prasetel Jatuhkan di Pengaturan → Fitur → Media dan file. Fitur ini nonaktif secara default. Beri nama prasetel, pilih salin ke folder, kompresi ZIP, atau konversi gambar, lalu pilih folder tujuan. Jatuhkan file pada prasetel di rak atau jendela yang muncul saat penunjuk digoyangkan. Anda juga dapat memilih file di rak lalu mengeklik prasetel. File asli dan file yang sudah ada di folder tujuan tetap utuh. Konversi gambar memerlukan libvips dari Komponen Dependensi."
         ],
         "shortcuts": "Seret dengan penunjuk. Gestur goyang diatur terpisah; tidak perlu pintasan tetap.",
         "permissions": "Pemilih file dan bookmark aman memberi akses ke file pilihan. Tangkapan perlu Perekaman Layar.",

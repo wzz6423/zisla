@@ -3825,3 +3825,16 @@
 "编辑日程" = "Kalendereintrag bearbeiten";
 
 "按下 C 复制颜色" = "C drücken, um Farbe zu kopieren";
+
+/* Shelf drop presets */
+"投放预设" = "Ablagevorgaben";
+"把文件拖到预设，或选中中转站的文件后点按预设" = "Ziehe Dateien auf eine Vorgabe oder wähle Dateien in der Ablage aus und klicke auf die Vorgabe.";
+"添加投放预设" = "Ablagevorgabe hinzufügen";
+"编辑投放预设" = "Ablagevorgabe bearbeiten";
+"复制到文件夹" = "In Ordner kopieren";
+"选择目标文件夹" = "Zielordner auswählen";
+"请重新为“%@”选择目标文件夹" = "Wähle den Zielordner für „%@“ erneut aus.";
+"拖入文件以运行“%@”" = "Dateien ablegen, um „%@“ auszuführen";
+"%@：已保存 %ld 个文件" = "%@: %ld Dateien gespeichert";
+"%@：已保存 %ld 个文件，%ld 项失败。%@" = "%@: %ld Dateien gespeichert. %ld Elemente fehlgeschlagen. %@";
+"%@：已取消，已保存 %ld 个文件" = "%@: Nach dem Speichern von %ld Dateien abgebrochen";

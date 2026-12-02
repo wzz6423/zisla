@@ -384,7 +384,8 @@ export const fr: SiteContent = {
           "Glissez vers la destination, affichez dans Finder ou partagez ; une capture rangée peut être exportée en PNG.",
           "Sélectionnez des fichiers ou dossiers et choisissez la compression ZIP dans le menu contextuel ; l’archive revient sur l’étagère.",
           "Sélectionnez les images de l’étagère et choisissez le redimensionnement ou la conversion de format ; lancez les outils d’image pour renvoyer les résultats réussis sur l’étagère.",
-          "Sélectionnez des images, vidéos ou fichiers audio et importez-les dans la bibliothèque du studio ; le projet et la chronologie actuels sont conservés."
+          "Sélectionnez des images, vidéos ou fichiers audio et importez-les dans la bibliothèque du studio ; le projet et la chronologie actuels sont conservés.",
+          "Activez les Préréglages de dépôt dans Réglages → Fonctions → Médias et fichiers. Ils sont désactivés par défaut. Nommez un préréglage, choisissez la copie dans un dossier, la compression ZIP ou la conversion d’images, puis choisissez le dossier de destination. Déposez les fichiers sur le préréglage dans l’étagère ou dans la fenêtre ouverte en secouant le pointeur. Vous pouvez aussi sélectionner des fichiers dans l’étagère et cliquer sur le préréglage. Les originaux et les fichiers déjà présents dans le dossier de destination sont conservés. La conversion d’images nécessite libvips dans les composants de dépendance."
         ],
         "shortcuts": "Glissement au pointeur. Le geste de secousse se règle séparément ; aucun raccourci fixe requis.",
         "permissions": "Le sélecteur et les signets sécurisés donnent accès aux fichiers choisis. Une capture nécessite Enregistrement de l’écran.",
