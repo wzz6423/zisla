@@ -3593,7 +3593,7 @@ final class AppModel: ObservableObject {
             media.stop()
             clearMediaNotices()
         }
-        if settings.volumeMixerEnabled {
+        if settings.volumeMixerEnabled && settings.applicationVolumeMixingEnabled {
             applicationVolumes.start()
         } else {
             applicationVolumes.stop()

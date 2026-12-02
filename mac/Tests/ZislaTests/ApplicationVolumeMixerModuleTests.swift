@@ -35,8 +35,8 @@ struct ApplicationVolumeMixerModuleTests {
         ))
     }
 
-    @Test(arguments: [false, true]) @MainActor
-    func appMixerAvailabilityDoesNotHideSystemSettings(isSupported: Bool) async throws {
+    @Test(arguments: [false, true], [false, true]) @MainActor
+    func appMixerAvailabilityDoesNotHideSystemSettings(isSupported: Bool, isEnabled: Bool) async throws {
         let suite = "Zisla.ApplicationVolumeLayout.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -46,6 +46,8 @@ struct ApplicationVolumeMixerModuleTests {
         )
         let controls = SystemAVControls(pollInterval: nil)
         let store = FeatureSettingsStore(defaults: defaults)
+        store.settings.applicationVolumeMixingEnabled = isEnabled
+        store.flushPendingChanges()
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }
         let host = NSHostingView(rootView: ApplicationVolumeMixerModuleView(service: service, controls: controls, settingsStore: store)
@@ -64,6 +66,10 @@ struct ApplicationVolumeMixerModuleTests {
 
         let title = AppLocalization.string("系统音视频设置", locale: AppLanguage.english.locale)
         #expect(accessibleElement(in: host) { $0.contains(title) } != nil)
+        let appState = AppLocalization.text(
+            isSupported ? "暂无正在播放声音的应用" : "应用音量需要 macOS 14.4 或更高版本"
+        )
+        #expect((accessibleElement(in: host) { $0.contains(appState) } != nil) == isEnabled)
         #expect(!window.isVisible)
     }
 
@@ -236,13 +242,13 @@ struct ApplicationVolumeMixerModuleTests {
 
     @MainActor
     private func accessibleElement(in root: NSObject, matching predicate: (String) -> Bool) -> NSObject? {
-        let label = NSSelectorFromString("accessibilityLabel")
         let children = NSSelectorFromString("accessibilityChildren")
         var visited = Set<ObjectIdentifier>()
         func find(in object: NSObject) -> NSObject? {
             guard visited.insert(ObjectIdentifier(object)).inserted else { return nil }
-            if object.responds(to: label), let value = object.value(forKey: "accessibilityLabel") as? String,
-               predicate(value) { return object }
+            for key in ["accessibilityLabel", "accessibilityValue"] where object.responds(to: NSSelectorFromString(key)) {
+                if let value = object.value(forKey: key) as? String, predicate(value) { return object }
+            }
             if object.responds(to: children) {
                 for child in object.value(forKey: "accessibilityChildren") as? [NSObject] ?? [] {
                     if let match = find(in: child) { return match }

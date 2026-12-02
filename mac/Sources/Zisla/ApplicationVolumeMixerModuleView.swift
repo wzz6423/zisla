@@ -6,15 +6,21 @@ import ZislaKit
 struct ApplicationVolumeMixerModuleView: View {
     @ObservedObject var service: ApplicationVolumeMixerService
     var controls: SystemAVControls
-    var settingsStore: FeatureSettingsStore
+    @ObservedObject var settingsStore: FeatureSettingsStore
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 SystemAVControlsView(service: controls, settingsStore: settingsStore)
-                AppLocalizedText("应用音量")
-                    .font(.system(size: 12, weight: .semibold))
-                applicationControls
+                Toggle(isOn: $settingsStore.settings.applicationVolumeMixingEnabled) {
+                    AppLocalizedText("应用音量")
+                        .font(.system(size: 12, weight: .semibold))
+                }
+                .toggleStyle(.switch)
+                .disabled(!service.isSupported)
+                if settingsStore.settings.applicationVolumeMixingEnabled {
+                    applicationControls
+                }
             }
             .padding(12)
         }

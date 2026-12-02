@@ -7,8 +7,10 @@ struct ApplicationVolumeMixerSettingsTests {
     @Test(arguments: ["{}", #"{"pdfToolsEnabled":false}"#, #"{"volumeMixerEnabled":null}"#])
     func newAndLegacySettingsEnableVolumeMixerWithoutReusingPDFToggle(json: String) throws {
         #expect(FeatureSettings.default.volumeMixerEnabled)
+        #expect(FeatureSettings.default.applicationVolumeMixingEnabled)
         let settings = try JSONDecoder().decode(FeatureSettings.self, from: Data(json.utf8))
         #expect(settings.volumeMixerEnabled)
+        #expect(settings.applicationVolumeMixingEnabled)
     }
 
     @Test(arguments: [false, true], [false, true])
@@ -70,17 +72,21 @@ extension ApplicationVolumeMixerSettingsTests {
     func systemCapabilitiesAreOptInForExistingSettingsAndPersistSeparately() throws {
         let legacy = try JSONDecoder().decode(FeatureSettings.self, from: Data(#"{"volumeMixerEnabled":true}"#.utf8))
         #expect(legacy.volumeMixerEnabled)
+        #expect(legacy.applicationVolumeMixingEnabled)
         #expect(legacy.systemAVControls == .init())
         var original = legacy
+        original.applicationVolumeMixingEnabled = false
         original.systemAVControls.outputVolumeEnabled = true
+        original.systemAVControls.displayBrightnessEnabled = true
         original.systemAVControls.microphoneMuteEnabled = true
         original.systemAVControls.cameraNoticeEnabled = true
         original.systemAVControls.externalDisplayControlsEnabled = true
         original.systemAVControls.hudStyle = .compactExpanded
         original.systemAVControls.microphoneMuteShortcut = .commandShiftV
         let restored = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(original))
+        #expect(restored.volumeMixerEnabled)
+        #expect(!restored.applicationVolumeMixingEnabled)
         #expect(restored.systemAVControls == original.systemAVControls)
-        #expect(!restored.systemAVControls.displayBrightnessEnabled)
         #expect(!restored.systemAVControls.microphoneNoticeEnabled)
         #expect(!restored.systemAVControls.replacesSystemHUD)
         #expect(!restored.systemAVControls.keyboardBacklightHUDEnabled)

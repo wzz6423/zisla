@@ -480,7 +480,7 @@ export const en: SiteContent = {
         "summary": "Adjust system output volume and screen brightness, mute the default microphone, and get camera and microphone use alerts from the mixer.",
         "entry": "Island → App Volume Mixer → System Audio and Video Settings",
         "steps": [
-          "Open System Audio and Video Settings and turn on each control or alert you want. Use the sliders for output and brightness or the mute button for the current input device.",
+          "On the mixer page, use App Volume to turn per-app mixing on or off independently. Open System Audio and Video Settings and turn on each control or alert you want. Use the sliders for output and brightness or the mute button for the current input device.",
           "Enable DDC/CI in the external display’s menu. The mixer shows only the brightness and speaker volume controls that the display and its connection report.",
           "Choose Collapsed or Compact Expanded for the level indicator. Enable keyboard backlight and Caps Lock feedback separately. Keys pass through to macOS when a replacement is unavailable."
         ],

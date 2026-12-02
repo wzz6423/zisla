@@ -369,7 +369,7 @@ export const id = createCatalog({
         "summary": "Atur volume keluaran dan kecerahan, bisukan mikrofon bawaan sistem, dan terima peringatan penggunaan kamera dan mikrofon dari mixer.",
         "entry": "Pulau → Mixer volume aplikasi → Pengaturan Audio dan Video Sistem",
         "steps": [
-          "Buka Pengaturan Audio dan Video Sistem lalu aktifkan setiap kontrol atau peringatan yang diinginkan. Gunakan penggeser untuk volume dan kecerahan atau tombol bisukan untuk perangkat input saat ini.",
+          "Di halaman mixer, gunakan Volume Aplikasi untuk mengaktifkan atau menonaktifkan pencampuran volume per aplikasi secara terpisah. Buka Pengaturan Audio dan Video Sistem lalu aktifkan setiap kontrol atau peringatan yang diinginkan. Gunakan penggeser untuk volume dan kecerahan atau tombol bisukan untuk perangkat input saat ini.",
           "Aktifkan DDC/CI dari menu layar eksternal. Mixer hanya menampilkan kontrol kecerahan dan volume speaker yang didukung layar serta sambungannya.",
           "Pilih tampilan menciut atau terbuka ringkas. Aktifkan indikator lampu latar papan ketik dan kunci huruf kapital secara terpisah. Jika pengganti tidak tersedia, macOS menangani tombol seperti biasa."
         ],

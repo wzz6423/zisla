@@ -480,7 +480,7 @@ export const ptBR = createCatalog({
         "summary": "Ajuste o volume de saída e o brilho da tela, silencie o microfone padrão e receba alertas de uso da câmera e do microfone no mixer.",
         "entry": "Ilha → Mixer de volume de apps → Ajustes de Áudio e Vídeo do Sistema",
         "steps": [
-          "Abra os Ajustes de Áudio e Vídeo do Sistema e ative cada controle ou alerta desejado. Use os controles deslizantes para volume e brilho ou o botão para silenciar a entrada atual.",
+          "Na página do mixer, use «Volume dos Apps» para ativar ou desativar separadamente a mixagem por aplicativo. Abra os Ajustes de Áudio e Vídeo do Sistema e ative cada controle ou alerta desejado. Use os controles deslizantes para volume e brilho ou o botão para silenciar a entrada atual.",
           "Ative DDC/CI no menu do monitor externo. O mixer mostra apenas os controles de brilho e volume dos alto-falantes compatíveis com o monitor e a conexão.",
           "Escolha o indicador recolhido ou expandido compacto. Ative separadamente os indicadores da luz do teclado e do Caps Lock. Quando a substituição não está disponível, o macOS processa as teclas."
         ],

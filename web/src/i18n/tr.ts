@@ -370,7 +370,7 @@ export const tr = createCatalog({
         "summary": "Çıkış ses düzeyini ve ekran parlaklığını ayarlayın, varsayılan mikrofonu susturun ve karıştırıcıdan kamera ve mikrofon kullanım uyarıları alın.",
         "entry": "Ada → Uygulama ses düzeyi mikseri → Sistem Ses ve Video Ayarları",
         "steps": [
-          "Sistem Ses ve Video Ayarları’nı açın ve istediğiniz denetimleri veya uyarıları tek tek etkinleştirin. Ses ve parlaklık için sürgüleri, geçerli girişi susturmak için düğmeyi kullanın.",
+          "Mikser sayfasında, uygulama başına ses düzeyi ayarını Uygulama Sesi anahtarıyla ayrı olarak açıp kapatın. Sistem Ses ve Video Ayarları’nı açın ve istediğiniz denetimleri veya uyarıları tek tek etkinleştirin. Ses ve parlaklık için sürgüleri, geçerli girişi susturmak için düğmeyi kullanın.",
           "Harici ekranın menüsünde DDC/CI’yi açın. Yalnızca ekranın ve bağlantısının desteklediği parlaklık ve hoparlör sesi denetimleri görünür.",
           "Daraltılmış veya küçük açılmış göstergeyi seçin. Klavye aydınlatması ve Caps Lock göstergelerini ayrı ayrı açın. Değiştirme kullanılamadığında tuşları macOS işler."
         ],

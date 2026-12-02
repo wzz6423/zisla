@@ -502,7 +502,7 @@ export const fr: SiteContent = {
         "summary": "Réglez le volume de sortie et la luminosité, coupez le micro par défaut et recevez les alertes d’utilisation du micro et de la caméra dans le mixeur.",
         "entry": "Îlot → Mixeur de volume des apps → Réglages audio et vidéo du système",
         "steps": [
-          "Ouvrez les réglages audio et vidéo du système, puis activez séparément les commandes ou alertes souhaitées. Utilisez les curseurs pour le volume et la luminosité ou le bouton de coupure pour l’entrée actuelle.",
+          "Sur la page du mixeur, utilisez « Volume des apps » pour activer ou désactiver séparément le mixage par application. Ouvrez les réglages audio et vidéo du système, puis activez séparément les commandes ou alertes souhaitées. Utilisez les curseurs pour le volume et la luminosité ou le bouton de coupure pour l’entrée actuelle.",
           "Activez DDC/CI dans le menu de l’écran externe. Le mixeur affiche les commandes de luminosité et de volume des haut-parleurs que l’écran et sa connexion prennent en charge.",
           "Choisissez un indicateur replié ou déployé en mode compact. Activez séparément les indicateurs de rétroéclairage et de verrouillage des majuscules. macOS conserve la gestion des touches si le remplacement est indisponible."
         ],

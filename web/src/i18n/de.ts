@@ -497,7 +497,7 @@ export const de: SiteContent = {
         "summary": "Passe Systemlautstärke und Bildschirmhelligkeit an, schalte das Standardmikrofon stumm und erhalte im Mixer Hinweise zur Kamera- oder Mikrofonnutzung.",
         "entry": "Insel → App-Lautstärkemixer → Systemeinstellungen für Ton und Bild",
         "steps": [
-          "Öffne die Systemeinstellungen für Ton und Bild und aktiviere die gewünschten Regler und Hinweise einzeln. Verwende die Schieberegler für Ausgabe und Helligkeit oder die Stummtaste für das aktuelle Eingabegerät.",
+          "Schalte auf der Mixerseite mit „App-Lautstärke“ das Mischen pro App separat ein oder aus. Öffne die Systemeinstellungen für Ton und Bild und aktiviere die gewünschten Regler und Hinweise einzeln. Verwende die Schieberegler für Ausgabe und Helligkeit oder die Stummtaste für das aktuelle Eingabegerät.",
           "Aktiviere DDC/CI im Menü des externen Monitors. Der Mixer zeigt nur die Regler für Helligkeit und Lautsprecherlautstärke an, die Monitor und Verbindung melden.",
           "Wähle die eingeklappte oder kompakt ausgeklappte Anzeige. Rückmeldungen für Tastaturbeleuchtung und Feststelltaste lassen sich einzeln aktivieren. Ist die Ersatzanzeige nicht verfügbar, verarbeitet macOS die Tasten."
         ],
