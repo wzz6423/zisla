@@ -146,6 +146,28 @@ const updatedStrings = (content) => [
   ['header.navItems.help', content.header.navItems.help],
 ];
 
+test('color copy guidance is authored and rendered in all 17 languages', () => {
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const shortcuts = authoredCatalogs.get(locale)?.help?.guides?.capture?.shortcuts;
+    assert.equal(typeof shortcuts, 'string', `${locale} capture shortcuts are authored`);
+    assert.match(shortcuts, /HEX/, `${locale} describes the copied color value`);
+    assert.equal(shortcuts, site.getSiteContent(locale).help.guides.capture.shortcuts, `${locale} avoids fallback`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(shortcuts)), `${locale} renders the shortcut`);
+    const strings = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+    const copied = strings.match(/^"已复制"\s*=\s*"([^"]+)";/m)?.[1];
+    assert.ok(copied && shortcuts.includes(copied), `${locale} describes the copied feedback`);
+    if (locale !== 'en') {
+      assert.ok(!shortcuts.includes('When selecting a screenshot, point to a color'), `${locale} translates the new guidance`);
+    }
+    const path = locale === 'en' ? 'mac/README.md' : locale === 'zh-Hans' ? 'mac/README.zh-CN.md'
+      : `docs/locales/${locale}/mac/README.md`;
+    const markdown = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+    assert.match(markdown, /`C`[^\n]*HEX|HEX[^\n]*`C`/, `${locale} documents the color shortcut`);
+    assert.ok(markdown.includes(copied), `${locale} documents the copied feedback`);
+  }
+});
+
 test('yt-dlp impersonation guidance is authored and rendered in all 17 languages', () => {
   assert.equal(siteLocales.length, 17);
   for (const locale of siteLocales) {

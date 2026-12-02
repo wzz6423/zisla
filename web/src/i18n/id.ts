@@ -237,7 +237,7 @@ export const id = createCatalog({
           "Pilih layar, jendela, atau area dan aktifkan hanya sumber audio/kamera yang perlu.",
           "Hentikan, edit dan pratinjau di studio, lalu ekspor format pilihan."
         ],
-        "shortcuts": "Control+1 tangkapan; Control+2 tangkapan panjang. Control+Shift+1/2/3 merekam layar/jendela/area; Control+Shift+6 membuka studio. Dapat diubah di pengaturan.",
+        "shortcuts": "Control+1 tangkapan; Control+2 tangkapan panjang. Control+Shift+1/2/3 merekam layar/jendela/area; Control+Shift+6 membuka studio. Dapat diubah di pengaturan. Saat memilih tangkapan layar, arahkan penunjuk ke warna dan tekan C untuk menyalin nilai HEX-nya; indikator warna menampilkan pintasan ini. Setelah menyalin, “Disalin” menggantikan petunjuk sejenak, lalu petunjuk muncul kembali.",
         "permissions": "Perlu Perekaman Layar. Mikrofon dan kamera perlu izin masing-masing, termasuk pratinjau kamera.",
         "output": "Default baru: ~/Downloads/picture untuk gambar, ~/Downloads/video untuk rekaman/proyek. Folder diatur terpisah. Beberapa ekspor perlu FFmpeg."
       },

@@ -70,6 +70,8 @@ A ação **Guardar na bandeja** da barra de captura fica entre **Fixar** e **Cop
 
 **Marca-texto** fica depois de **Pincel** e desenha um destaque translúcido; as linhas nas extremidades e os marcadores circulares são mantidos por padrão e podem ser desativados em seu menu. **Extrair** fica depois de **Desfocar** e permite extrair o assunto ou o fundo pelo macOS, além de selecionar livremente áreas arbitrárias. Vários contornos mantêm a união das áreas, com controles de Selecionar tudo e Limpar; pixels não selecionados ficam transparentes e a extração pode ser desfeita. O raio padrão dos cantos é 0. Arraste a alça de raio acima da seleção ou use o controle **Raio dos cantos**; o indicador de tamanho mostra `r`. Exportações PNG têm cantos transparentes, e voltar ao raio 0 restaura os pixels originais dos cantos.
 
+Ao selecionar uma captura de tela, aponte para uma cor e pressione `C` para copiar seu valor HEX; o indicador de cor mostra o atalho. Após a cópia, “Copiado” substitui a dica por alguns instantes; depois, ela reaparece.
+
 | Contexto | Ação | Atalho padrão |
 | --- | --- | --- |
 | Global | Captura de tela | `Control+1` |

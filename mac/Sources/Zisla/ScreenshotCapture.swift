@@ -1245,40 +1245,42 @@ struct ScreenshotSelectionView: View {
         .ignoresSafeArea()
     }
 
-    private func hoverColorBadge(
+    func hoverColorBadge(
         _ color: ScreenshotRGBA,
         isCopied: Bool,
         near point: CGPoint,
         in size: CGSize
     ) -> some View {
-        let horizontalOffset: CGFloat = point.x < size.width / 2 ? 108 : -108
-        let verticalOffset: CGFloat = point.y < 70 ? 34 : -34
-        let x = min(max(point.x + horizontalOffset, 108), max(108, size.width - 108))
-        let y = min(max(point.y + verticalOffset, 26), max(26, size.height - 26))
-
-        return HStack(spacing: 6) {
-            Circle()
-                .fill(color.swiftUIColor)
-                .frame(width: 14, height: 14)
-                .overlay(Circle().stroke(.white.opacity(0.8), lineWidth: 1))
-            Text(color.hex)
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .foregroundStyle(.white)
-            Text(color.rgbText)
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.8))
-            if isCopied {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-                Text(AppLocalization.text("已复制"))
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.green)
+        ScreenshotHoverColorBadgeLayout(point: point) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(color.swiftUIColor)
+                    .frame(width: 14, height: 14)
+                    .overlay(Circle().stroke(.white.opacity(0.8), lineWidth: 1))
+                Text(color.hex)
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(.white)
+                Text(color.rgbText)
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.8))
+                if isCopied {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                    Text(AppLocalization.text("已复制"))
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.green)
+                } else {
+                    Text(AppLocalization.text("按下 C 复制颜色"))
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.8))
+                }
             }
+            .lineLimit(1)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(.black.opacity(0.68), in: Capsule())
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .background(.black.opacity(0.68), in: Capsule())
-        .position(x: x, y: y)
+        .frame(width: size.width, height: size.height)
         .allowsHitTesting(false)
     }
 
@@ -1309,6 +1311,34 @@ struct ScreenshotSelectionView: View {
             context.fill(Path(selection), with: .color(.white))
         }
         .frame(width: size.width, height: size.height)
+    }
+}
+
+struct ScreenshotHoverColorBadgeLayout: Layout {
+    let point: CGPoint
+
+    static func position(near point: CGPoint, in size: CGSize, badgeSize: CGSize) -> CGPoint {
+        let halfWidth = badgeSize.width / 2
+        let halfHeight = badgeSize.height / 2
+        let horizontalOffset = point.x < size.width / 2 ? halfWidth : -halfWidth
+        let verticalOffset: CGFloat = point.y < 70 ? 34 : -34
+        return CGPoint(
+            x: min(max(point.x + horizontalOffset, halfWidth), max(halfWidth, size.width - halfWidth)),
+            y: min(max(point.y + verticalOffset, halfHeight), max(halfHeight, size.height - halfHeight))
+        )
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let badge = subviews[0]
+        let badgeProposal = ProposedViewSize(width: bounds.width, height: nil)
+        let badgeSize = badge.sizeThatFits(badgeProposal)
+        let position = Self.position(near: point, in: bounds.size, badgeSize: badgeSize)
+        badge.place(at: CGPoint(x: bounds.minX + position.x, y: bounds.minY + position.y),
+                    anchor: .center, proposal: badgeProposal)
     }
 }
 

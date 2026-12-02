@@ -70,6 +70,8 @@ Araç çubuğundaki **Sakla**, **Sabitle** ile **Kopyala** arasındadır. Açık
 
 **Vurgulayıcı**, **Fırça** sonrasında yarı saydam işaret çizer; uç çizgiler ve daireler varsayılan korunur, menüde kapatılır. **Çıkar**, **Bulanıklaştır** sonrasındadır; macOS konu/arka plan çıkarma ve serbest seçim sunar. Birden çok döngü birleşik alanı korur; Tümünü Seç/Temizle vardır, seçilmeyen pikseller saydamlaşır, işlem geri alınır. Köşe yarıçapı varsayılan 0'dır. Seçim üstündeki tutamacı veya **Köşe yarıçapı** sürgüsünü kullanın; boyut etiketi `r` gösterir. PNG köşeleri saydamdır; 0'a dönmek özgün pikselleri geri getirir.
 
+Ekran görüntüsü alanını seçerken işaretçiyi bir rengin üzerine getirip HEX değerini kopyalamak için `C` tuşuna basın; renk göstergesi bu kısayolu gösterir. Kopyalamadan sonra “Kopyalandı” kısa süreyle ipucunun yerine geçer, ardından ipucu geri gelir.
+
 | Bağlam | İşlem | Varsayılan kısayol |
 | --- | --- | --- |
 | Genel | Ekran görüntüsü | `Control+1` |

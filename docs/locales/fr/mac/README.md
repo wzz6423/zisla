@@ -70,6 +70,8 @@ L'action **Conserver** de la barre d'outils de capture se trouve entre **Épingl
 
 **Surligneur** suit **Pinceau** et trace un surlignage translucide ; les lignes d'extrémité et marqueurs circulaires sont conservés par défaut et peuvent être désactivés dans son menu. **Extraire** suit **Flouter** et permet l'extraction macOS du sujet ou de l'arrière-plan ainsi que la sélection libre de zones arbitraires. Plusieurs contours conservent l'union des zones, avec Tout sélectionner et Effacer ; les pixels non sélectionnés deviennent transparents et l'extraction est annulable. Le rayon des coins de capture est de 0 par défaut. Faites glisser la poignée au-dessus de la sélection ou utilisez le curseur **Rayon des coins** ; le badge de taille affiche `r`. Les exports PNG ont des coins transparents et remettre le rayon à 0 restaure les pixels d'origine.
 
+Pendant la sélection d’une capture, placez le pointeur sur une couleur et appuyez sur `C` pour copier sa valeur HEX ; l’indicateur de couleur affiche ce raccourci. Après la copie, « Copié » remplace brièvement l’indication, puis celle-ci réapparaît.
+
 | Contexte | Action | Raccourci par défaut |
 | --- | --- | --- |
 | Global | Capture d'écran | `Control+1` |

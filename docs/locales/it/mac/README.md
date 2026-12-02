@@ -70,6 +70,8 @@ La [guida utente](https://wzz6423.github.io/zisla/help.html?lang=it#help) copre 
 
 **Evidenziatore** segue **Pennello**: evidenziazioni traslucide, linee terminali e segni circolari predefiniti disattivabili nel menu. **Estrai** segue **Sfoca**: estrazione soggetto/sfondo di macOS o selezione libera, anche con più aree unite. Seleziona tutto e Cancella gestiscono le aree; i pixel esterni diventano trasparenti e si può annullare. Raggio angoli iniziale 0, modificabile con maniglia o cursore; il badge mostra `r`. PNG conserva trasparenza e 0 ripristina i pixel originali.
 
+Durante la selezione di una schermata, punta un colore e premi `C` per copiarne il valore HEX; l’indicatore del colore mostra la scorciatoia. Dopo la copia, “Copiato” sostituisce brevemente il suggerimento, che poi riappare.
+
 | Contesto | Azione | Scorciatoia |
 | --- | --- | --- |
 | Globale | Screenshot | `Control+1` |

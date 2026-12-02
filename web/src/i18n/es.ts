@@ -348,7 +348,7 @@ export const es = createCatalog({
           "Elige pantalla, ventana o región y activa solo las fuentes de audio/cámara necesarias.",
           "Detén la grabación, edita y previsualiza en el estudio, y exporta el formato elegido."
         ],
-        "shortcuts": "Control+1 captura; Control+2 captura larga. Control+Shift+1/2/3 graban pantalla/ventana/región; Control+Shift+6 abre el estudio. Se cambian en Ajustes.",
+        "shortcuts": "Control+1 captura; Control+2 captura larga. Control+Shift+1/2/3 graban pantalla/ventana/región; Control+Shift+6 abre el estudio. Se cambian en Ajustes. Al seleccionar una captura, sitúa el puntero sobre un color y pulsa C para copiar su valor HEX; el indicador de color muestra el atajo. Al copiar, «Copiado» sustituye brevemente el aviso y después este vuelve a aparecer.",
         "permissions": "Grabación de pantalla requerida. Micrófono y cámara necesitan sus permisos; también la vista previa de cámara.",
         "output": "Nuevos destinos: ~/Downloads/picture para capturas y ~/Downloads/video para grabaciones/proyectos. Configúralos por separado. Algunos formatos requieren FFmpeg."
       },

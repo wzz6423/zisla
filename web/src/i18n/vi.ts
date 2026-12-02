@@ -237,7 +237,7 @@ export const vi = createCatalog({
           "Chọn màn hình, cửa sổ hoặc vùng và chỉ bật nguồn âm thanh/camera cần thiết.",
           "Dừng ghi, sửa và xem trước trong studio rồi xuất định dạng đã chọn."
         ],
-        "shortcuts": "Control+1 chụp; Control+2 chụp dài. Control+Shift+1/2/3 ghi màn hình/cửa sổ/vùng; Control+Shift+6 mở studio. Có thể đổi trong cài đặt.",
+        "shortcuts": "Control+1 chụp; Control+2 chụp dài. Control+Shift+1/2/3 ghi màn hình/cửa sổ/vùng; Control+Shift+6 mở studio. Có thể đổi trong cài đặt. Khi chọn vùng chụp màn hình, trỏ vào một màu và nhấn C để sao chép giá trị HEX; bảng màu hiển thị phím tắt này. Sau khi sao chép, “Đã sao chép” tạm thay gợi ý, sau đó gợi ý xuất hiện trở lại.",
         "permissions": "Cần quyền Ghi màn hình. Micro và camera cần quyền riêng, kể cả xem trước camera.",
         "output": "Mặc định mới: ~/Downloads/picture cho ảnh, ~/Downloads/video cho bản ghi/dự án. Đổi thư mục riêng biệt. Một số định dạng cần FFmpeg."
       },

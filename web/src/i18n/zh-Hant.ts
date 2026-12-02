@@ -342,7 +342,7 @@ export const zhHant: SiteContent = {
           "錄影時選擇螢幕、視窗或區域，只啟用需要的音訊與相機來源。",
           "停止錄影，在工作室編輯及預覽，再匯出所選格式。"
         ],
-        "shortcuts": "Control+1 截圖，Control+2 長截圖。Control+Shift+1/2/3 錄製螢幕/視窗/區域，Control+Shift+6 開啟工作室。可在設定修改。",
+        "shortcuts": "Control+1 截圖，Control+2 長截圖。Control+Shift+1/2/3 錄製螢幕/視窗/區域，Control+Shift+6 開啟工作室。可在設定修改。 選擇截圖區域時，將指標移到顏色上並按 C，即可複製該顏色的 HEX 值；顏色提示列會顯示此快捷鍵。 複製後，「已複製」會暫時取代提示，結束後提示恢復。",
         "permissions": "需要螢幕錄製權限。啟用麥克風/相機時需對應權限；工作室相機預覽也使用相機權限。",
         "output": "新預設：截圖 ~/Downloads/picture，錄影/專案 ~/Downloads/video。儲存位置可分別修改。暫存截圖留在中轉；部分匯出需要 FFmpeg。"
       },
