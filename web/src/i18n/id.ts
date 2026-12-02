@@ -84,7 +84,7 @@ export const id = createCatalog({
       quickNotes: { name: 'Catatan cepat', caption: 'Menggunakan aplikasi Catatan sistem untuk melihat, mengedit, membuat, dan menghapus catatan dengan pratinjau Markdown langsung, serta melompat langsung ke sembilan catatan pertama dengan Command+1 hingga 9. Draf ditulis kembali secara otomatis. Pratinjau lampiran tulisan tangan dan edit teks sebelum atau sesudahnya sambil mempertahankan aslinya. Gunakan Command dan tombol panah untuk berpindah antarcatatan. Teks yang ditempel mengikuti tipografi asli teks utama.', points: ['Data berada di Catatan', 'Editor Markdown', 'Draf tersimpan otomatis'] },
       volumeMixer: {
         name: 'Mixer volume per aplikasi',
-        caption: 'Atur volume dan bisukan secara terpisah untuk aplikasi yang memutar audio. Memerlukan macOS 14.4 atau lebih baru dan izin perekaman audio sistem. Pengaturan volume diingat per aplikasi, dan sumber audio lama hilang saat pemutaran berhenti.',
+        caption: 'Atur volume dan bisukan secara terpisah untuk aplikasi yang memutar audio. Memerlukan macOS 14.4 atau lebih baru dan izin perekaman audio sistem. Pengaturan volume diingat per aplikasi, dan sumber audio lama hilang saat pemutaran berhenti. Atur volume keluaran dan kecerahan, bisukan mikrofon bawaan sistem, dan terima peringatan penggunaan kamera dan mikrofon dari mixer.',
         points: ['Volume per aplikasi', 'Bisukan terpisah', 'macOS 14.4+'],
       },
       toolbox: { name: 'Utilitas', caption: 'Pengatur waktu fokus, layar tetap menyala, pembersihan layar dan keyboard yang memblokir tombol termasuk F1-F12, teleprompter, cermin, dan Sampah dalam satu halaman. Jeda, lanjutkan, atau reset Pomodoro dan lihat progresnya dalam tata letak ringkas horizontal maupun vertikal. Mulai pembersihan berkas yang tidak diperlukan dari utilitas dengan pengaturan pembersihan sistem, lalu pantau progres dan hasilnya di island. Nama pengatur waktu hanya berlaku untuk sesi saat ini dan kembali ke nama bawaan saat sesi berakhir atau dibatalkan. Saat island diciutkan, ikon matahari berarti layar tetap menyala, sedangkan ikon laptop berarti Mac tidak akan tertidur saat tidak digunakan. Jalankan beberapa hitung mundur bernama bersama Pomodoro. Jeda, lanjutkan, atau batalkan setiap timer. Takik menampilkan timer yang berakhir paling awal, sedangkan pulau mengambang menampilkan hingga dua baris. Menyalakan fitur layar tetap menyala menonaktifkan tidur sistem, dan mematikannya mengizinkan tidur normal, apa pun keadaan sebelumnya. Jika Anda keluar dari zisla saat fitur ini aktif, mode tidur sistem tetap dinonaktifkan. Untuk memulihkannya, buka kembali zisla, lalu aktifkan dan nonaktifkan fitur ini.', points: ['Penghitung fokus', 'Blokir F1-F12 saat membersihkan', 'Teleprompter dan cermin'] },
@@ -363,6 +363,19 @@ export const id = createCatalog({
         "shortcuts": "Tombol dan penggeser; tanpa pintasan tetap.",
         "permissions": "Mixer perlu macOS 14.4+ dan Perekaman Audio Sistem. Perangkat tergantung koneksi; Bluetooth mungkin perlu izin.",
         "output": "Keluaran adalah pilihan sistem. Volume aplikasi diingat lokal; tidak mengekspor file."
+      },
+      "system-av": {
+        "title": "Kontrol audio dan video sistem",
+        "summary": "Atur volume keluaran dan kecerahan, bisukan mikrofon bawaan sistem, dan terima peringatan penggunaan kamera dan mikrofon dari mixer.",
+        "entry": "Pulau → Mixer volume aplikasi → Pengaturan Audio dan Video Sistem",
+        "steps": [
+          "Buka Pengaturan Audio dan Video Sistem lalu aktifkan setiap kontrol atau peringatan yang diinginkan. Gunakan penggeser untuk volume dan kecerahan atau tombol bisukan untuk perangkat input saat ini.",
+          "Aktifkan DDC/CI dari menu layar eksternal. Mixer hanya menampilkan kontrol kecerahan dan volume speaker yang didukung layar serta sambungannya.",
+          "Pilih tampilan menciut atau terbuka ringkas. Aktifkan indikator lampu latar papan ketik dan kunci huruf kapital secara terpisah. Jika pengganti tidak tersedia, macOS menangani tombol seperti biasa."
+        ],
+        "shortcuts": "Tekan Control–Option–Command–M untuk membisukan atau menyalakan kembali mikrofon. Rekam pintasan baru di bagian yang sama.",
+        "permissions": "Mengganti HUD volume dan kecerahan memerlukan Pemantauan Input dan Aksesibilitas. Indikator papan ketik memerlukan Pemantauan Input. Mixer per aplikasi menggunakan Perekaman Audio Sistem.",
+        "output": "Peringatan hanya membaca status aktivitas. Ikon mikrofon merah bergaris menegaskan bahwa perangkat input default dibisukan."
       }
     },
     "workflowsTitle": "Demo alur singkat",

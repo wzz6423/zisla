@@ -48,7 +48,7 @@ Pour les outils sans source d'activité locale stable, `zislactl` permet aux scr
 
 ### Points d'accès et procédures actuels
 
-L'îlot comporte 12 modules : Accueil, Transfert, Presse-papiers, Surveillance de l'IA, Sons du clavier, Téléchargements, Agenda, Courrier, Notes, Mixeur de volume des applications, Utilitaires et Système. Les détails de la batterie se trouvent dans Système ; l'affichage de l'écran verrouillé est distinct. Ouvrez les outils PDF, image et audio depuis les réglages ; ouvrez le studio d'enregistrement depuis les réglages ou la barre des menus.
+L'îlot comporte 12 modules : Accueil, Transfert, Presse-papiers, Surveillance de l'IA, Sons du clavier, Téléchargements, Agenda, Courrier, Notes, Mixeur de volume des applications, Utilitaires et Système. Les détails de la batterie se trouvent dans Système ; l'affichage de l'écran verrouillé est distinct. Ouvrez les outils PDF, image et audio depuis les réglages ; ouvrez le studio d'enregistrement depuis les réglages ou la barre des menus. Réglez le volume de sortie et la luminosité, coupez le micro par défaut et recevez les alertes d’utilisation du micro et de la caméra dans le mixeur.
 
 - **Enregistrement et création :** Enregistrez un écran, une fenêtre ou une région avec, au choix, le son système, le microphone et la caméra. Modifiez les sous-titres, les zooms, les effets de portrait et de voix sur plusieurs pistes, prévisualisez, puis exportez une vidéo, un GIF, une Live Photo ou du son. Les outils d'image proposent 9 opérations locales ; les outils audio en proposent 27.
 - **Mixage et lecture :** macOS 14.4+ permet le réglage du volume et la mise en sourdine par application. Choisissez la sortie audio dans la zone multimédia et les préférences du lecteur dans les réglages.

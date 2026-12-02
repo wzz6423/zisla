@@ -48,7 +48,7 @@ Untuk alat tanpa sumber aktivitas lokal yang stabil, `zislactl` memungkinkan skr
 
 ### Titik masuk dan alur kerja saat ini
 
-Pulau memiliki 12 modul: Beranda, Serah Terima, Papan Klip, Pemantauan AI, Suara Papan Ketik, Unduhan, Jadwal, Surel, Catatan, Mixer Volume Aplikasi, Utilitas, dan Sistem. Detail baterai berada di Sistem; tampilan layar terkunci terpisah. Buka alat PDF, gambar, dan audio dari Pengaturan; buka studio rekaman dari Pengaturan atau bilah menu.
+Pulau memiliki 12 modul: Beranda, Serah Terima, Papan Klip, Pemantauan AI, Suara Papan Ketik, Unduhan, Jadwal, Surel, Catatan, Mixer Volume Aplikasi, Utilitas, dan Sistem. Detail baterai berada di Sistem; tampilan layar terkunci terpisah. Buka alat PDF, gambar, dan audio dari Pengaturan; buka studio rekaman dari Pengaturan atau bilah menu. Atur volume keluaran dan kecerahan, bisukan mikrofon bawaan sistem, dan terima peringatan penggunaan kamera dan mikrofon dari mixer.
 
 - **Perekaman dan pembuatan:** Rekam layar, jendela, atau area dengan audio sistem, mikrofon, dan kamera opsional. Sunting teks, zoom, efek potret dan suara di berbagai trek, pratinjau, lalu ekspor video, GIF, Live Photo, atau audio. Alat gambar menyediakan 9 operasi lokal; audio menyediakan 27.
 - **Mixing dan pemutaran:** macOS 14.4+ mendukung volume dan bisu per aplikasi. Pilih keluaran audio di area media dan preferensi pemutar di Pengaturan.

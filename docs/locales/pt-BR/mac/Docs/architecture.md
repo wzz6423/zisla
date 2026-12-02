@@ -43,6 +43,8 @@ MediaRemote fornece título, capa, progresso e controles. As propriedades de obj
 
 A gravação de tela e o mixer de volume de aplicações são separados da detecção de metadados. A gravação pede Gravação de Tela e permissões das fontes de microfone/câmera habilitadas, salva a mídia escolhida localmente e gerencia os projetos na pasta de gravação selecionada. O mixer usa taps Core Audio no macOS 14.4+ e exige Gravação de Áudio do Sistema.
 
+Trocar o indicador de volume e brilho exige Monitoramento de Entrada e Acessibilidade. Os indicadores do teclado usam Monitoramento de Entrada. O mixer por app usa Gravação de Áudio do Sistema. Os alertas leem apenas o estado de atividade. Um microfone vermelho riscado confirma que a entrada padrão está silenciada.
+
 ## Materiais
 
 macOS 26 usa uma única camada SwiftUI `glassEffect`; macOS 14/15 usa uma única camada `NSVisualEffectView`. Reduzir Transparência muda para um fundo opaco. A ilha não empilha várias camadas de desfoque ou material.

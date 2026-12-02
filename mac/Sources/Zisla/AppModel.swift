@@ -28,7 +28,7 @@ enum IslandModule: String, CaseIterable, Identifiable {
 
     var allowsIslandKeyboardFocus: Bool {
         switch self {
-        case .shelf, .clipboard, .download, .mail, .quickNotes, .toolbox:
+        case .shelf, .clipboard, .download, .mail, .quickNotes, .toolbox, .volumeMixer:
             true
         default:
             false
@@ -575,6 +575,7 @@ final class AppModel: ObservableObject {
     let media = NowPlayingService()
     let audioOutput = AudioOutputDeviceService()
     let applicationVolumes = ApplicationVolumeMixerService()
+    let systemAVControls = SystemAVControls()
     let calendar = CalendarService()
     private lazy var meetingCountdown = MeetingCountdownController(calendar: calendar, queue: notices,
                                                                    settings: settingsStore, language: languageStore)
@@ -885,6 +886,20 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             let downloadableURL = DownloadURLClassifier.isLikelyDownloadable(url.absoluteString) ? url : nil
             routeCapturedClipboardContent(.text(text), downloadableURL: downloadableURL)
+        }
+        systemAVControls.onUsageChange = { [weak self] usage, active in
+            guard let self else { return }
+            if active {
+                self.notices.enqueue(IslandNotice(
+                    id: usage.id, title: AppLocalization.string(usage.title, locale: self.languageStore.language.locale),
+                    side: usage == .camera ? .right : .left, symbolName: usage.symbol
+                ))
+            } else {
+                self.notices.remove(id: usage.id)
+            }
+        }
+        systemAVControls.onShortcutFailure = { [weak self] in
+            self?.transientMessage = AppLocalization.text("调整未生效")
         }
         voiceInput.onRecordingWillStart = { [weak self] in
             guard let self else { return }
@@ -1379,6 +1394,7 @@ final class AppModel: ObservableObject {
         aiAgent.stop()
         media.stop()
         applicationVolumes.stop()
+        systemAVControls.stop()
         clearHeadphoneTransient()
         audioOutput.stop()
         calendar.stop()
@@ -3754,6 +3770,14 @@ final class AppModel: ObservableObject {
             voiceInput.cancel()
             hotkeyManager.unregister()
         }
+        var systemAVSettings = settings.volumeMixerEnabled ? settings.systemAVControls : .init()
+        if !settings.sideNoticesEnabled {
+            systemAVSettings.cameraNoticeEnabled = false
+            systemAVSettings.microphoneNoticeEnabled = false
+        }
+        systemAVControls.configure(systemAVSettings, allowsMicrophoneShortcut: settings.recordingShortcutConflict(
+            for: systemAVSettings.microphoneMuteShortcut
+        ) == nil)
         refreshToolboxReminderNotice()
 
     }

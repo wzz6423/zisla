@@ -64,3 +64,26 @@ struct ApplicationVolumeMixerSettingsTests {
         #expect(!order.contains(.battery))
     }
 }
+
+extension ApplicationVolumeMixerSettingsTests {
+    @Test
+    func systemCapabilitiesAreOptInForExistingSettingsAndPersistSeparately() throws {
+        let legacy = try JSONDecoder().decode(FeatureSettings.self, from: Data(#"{"volumeMixerEnabled":true}"#.utf8))
+        #expect(legacy.volumeMixerEnabled)
+        #expect(legacy.systemAVControls == .init())
+        var original = legacy
+        original.systemAVControls.outputVolumeEnabled = true
+        original.systemAVControls.microphoneMuteEnabled = true
+        original.systemAVControls.cameraNoticeEnabled = true
+        original.systemAVControls.externalDisplayControlsEnabled = true
+        original.systemAVControls.hudStyle = .compactExpanded
+        original.systemAVControls.microphoneMuteShortcut = .commandShiftV
+        let restored = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(original))
+        #expect(restored.systemAVControls == original.systemAVControls)
+        #expect(!restored.systemAVControls.displayBrightnessEnabled)
+        #expect(!restored.systemAVControls.microphoneNoticeEnabled)
+        #expect(!restored.systemAVControls.replacesSystemHUD)
+        #expect(!restored.systemAVControls.keyboardBacklightHUDEnabled)
+        #expect(!restored.systemAVControls.capsLockHUDEnabled)
+    }
+}

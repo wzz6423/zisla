@@ -131,7 +131,7 @@ export const it = createCatalog({
       },
       volumeMixer: {
         name: 'Mixer del volume per app',
-        caption: 'Regola volume e silenzia separatamente le app che riproducono audio. Richiede macOS 14.4 o successivo e il permesso di registrazione audio del sistema. Il volume viene ricordato per ogni applicazione e le sorgenti audio inattive scompaiono quando la riproduzione si ferma.',
+        caption: 'Regola volume e silenzia separatamente le app che riproducono audio. Richiede macOS 14.4 o successivo e il permesso di registrazione audio del sistema. Il volume viene ricordato per ogni applicazione e le sorgenti audio inattive scompaiono quando la riproduzione si ferma. Regola volume di uscita e luminosità, disattiva il microfono predefinito e ricevi avvisi di utilizzo di fotocamera e microfono dal mixer.',
         points: ['Volume per ogni applicazione', 'Silenzia separatamente', 'macOS 14.4+'],
       },
       toolbox: {
@@ -474,6 +474,19 @@ export const it = createCatalog({
         "shortcuts": "Pulsanti e cursori; nessuna scorciatoia fissa.",
         "permissions": "Mixer: macOS 14.4+ e Registrazione audio di sistema. Dispositivi secondo le connessioni; Bluetooth può richiedere permesso.",
         "output": "L’uscita è la scelta del sistema. Volumi per app salvati localmente; nessun file esportato."
+      },
+      "system-av": {
+        "title": "Controlli audio e video di sistema",
+        "summary": "Regola volume di uscita e luminosità, disattiva il microfono predefinito e ricevi avvisi di utilizzo di fotocamera e microfono dal mixer.",
+        "entry": "Isola → Mixer del volume delle app → Impostazioni audio e video di sistema",
+        "steps": [
+          "Apri le impostazioni audio e video di sistema e attiva singolarmente i controlli o gli avvisi che ti servono. Usa i cursori per volume e luminosità o il pulsante per disattivare il dispositivo di ingresso attuale.",
+          "Abilita DDC/CI nel menu dello schermo esterno. Il mixer mostra solo i controlli di luminosità e volume degli altoparlanti supportati dallo schermo e dal collegamento.",
+          "Scegli l’indicatore chiuso o con espansione compatta. Attiva separatamente le indicazioni per retroilluminazione e blocco maiuscole. Quando la sostituzione non è disponibile, macOS gestisce i tasti."
+        ],
+        "shortcuts": "Premi Control–Option–Command–M per disattivare o riattivare il microfono. Puoi registrare una nuova scorciatoia nella stessa sezione.",
+        "permissions": "Per sostituire l’indicatore di volume e luminosità servono Monitoraggio input e Accessibilità. Gli indicatori della tastiera richiedono Monitoraggio input. Il mixer delle app usa Registrazione audio di sistema.",
+        "output": "Gli avvisi leggono solo lo stato di attività. Un microfono rosso barrato conferma che l’ingresso predefinito è disattivato."
       }
     },
     "workflowsTitle": "Brevi dimostrazioni",

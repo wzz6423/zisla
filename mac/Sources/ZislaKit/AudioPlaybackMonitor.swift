@@ -391,19 +391,27 @@ final class AudioPlaybackMonitor {
     }
 
     @available(macOS 14.4, *)
-    nonisolated private static func processList() -> [AudioObjectID] {
+    nonisolated static func processObjects() -> [AudioObjectID]? {
         let system = AudioObjectID(kAudioObjectSystemObject)
         var address = Self.address(kAudioHardwarePropertyProcessObjectList)
         var size: UInt32 = 0
         guard AudioObjectGetPropertyDataSize(system, &address, 0, nil, &size) == noErr,
-              size > 0 else { return [] }
+              Int(size).isMultiple(of: MemoryLayout<AudioObjectID>.stride) else { return nil }
+        guard size > 0 else { return [] }
 
         let count = Int(size) / MemoryLayout<AudioObjectID>.stride
         var objects = [AudioObjectID](repeating: 0, count: count)
-        guard AudioObjectGetPropertyData(system, &address, 0, nil, &size, &objects) == noErr else {
-            return []
+        let status = objects.withUnsafeMutableBytes { buffer in
+            AudioObjectGetPropertyData(system, &address, 0, nil, &size, buffer.baseAddress!)
         }
-        return objects
+        guard status == noErr, Int(size).isMultiple(of: MemoryLayout<AudioObjectID>.stride),
+              size <= count * MemoryLayout<AudioObjectID>.stride else { return nil }
+        return Array(objects.prefix(Int(size) / MemoryLayout<AudioObjectID>.stride))
+    }
+
+    @available(macOS 14.4, *)
+    nonisolated private static func processList() -> [AudioObjectID] {
+        processObjects() ?? []
     }
 
     nonisolated static func currentProcessObjectIDs() -> [AudioObjectID] {
@@ -434,7 +442,7 @@ final class AudioPlaybackMonitor {
     }
 
     @available(macOS 14.4, *)
-    nonisolated private static func pid(of object: AudioObjectID) -> pid_t? {
+    nonisolated static func pid(of object: AudioObjectID) -> pid_t? {
         var address = Self.address(kAudioProcessPropertyPID)
         var value: pid_t = -1
         var size = UInt32(MemoryLayout<pid_t>.size)

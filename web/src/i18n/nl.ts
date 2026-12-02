@@ -131,7 +131,7 @@ export const nl = createCatalog({
       },
       volumeMixer: {
         name: 'Volumemixer per app',
-        caption: 'Pas het volume en dempen apart aan voor apps die geluid afspelen. Vereist macOS 14.4 of nieuwer en toestemming voor opname van systeemaudio. Volume-instellingen worden per applicatie onthouden en verouderde audiobronnen verdwijnen wanneer het afspelen stopt.',
+        caption: 'Pas het volume en dempen apart aan voor apps die geluid afspelen. Vereist macOS 14.4 of nieuwer en toestemming voor opname van systeemaudio. Volume-instellingen worden per applicatie onthouden en verouderde audiobronnen verdwijnen wanneer het afspelen stopt. Regel het uitvoervolume en de schermhelderheid, demp de standaardmicrofoon en krijg meldingen wanneer de camera of microfoon wordt gebruikt.',
         points: ['Volume per toepassing', 'Apart dempen', 'macOS 14.4+'],
       },
       toolbox: {
@@ -461,6 +461,19 @@ export const nl = createCatalog({
         "shortcuts": "Knoppen en schuifregelaars; geen vaste toets.",
         "permissions": "Mixer vereist macOS 14.4+ en systeemaudio-opname. Apparaten hangen af van verbindingen; Bluetooth kan rechten vragen.",
         "output": "Uitvoer is de systeemkeuze. Appvolumes worden lokaal onthouden; geen bestanden geëxporteerd."
+      },
+      "system-av": {
+        "title": "Systeembediening voor audio en video",
+        "summary": "Regel het uitvoervolume en de schermhelderheid, demp de standaardmicrofoon en krijg meldingen wanneer de camera of microfoon wordt gebruikt.",
+        "entry": "Eiland → Appvolumemixer → Systeeminstellingen voor audio en video",
+        "steps": [
+          "Open Systeeminstellingen voor audio en video en schakel iedere gewenste functie afzonderlijk in. Regel volume en helderheid met de schuifregelaars of demp de huidige invoer met de knop.",
+          "Schakel DDC/CI in via het menu van het externe beeldscherm. De mixer toont de helderheids- en volumeregelaars die het scherm en de aansluiting ondersteunen.",
+          "Kies de ingeklapte of compact uitgeklapte indicator. Zet de indicatoren voor toetsenbordverlichting en Caps Lock afzonderlijk aan. macOS handelt de toetsen af als vervanging niet beschikbaar is."
+        ],
+        "shortcuts": "Druk op Control–Option–Command–M om de microfoon te dempen of weer aan te zetten. Leg desgewenst in hetzelfde onderdeel een nieuwe sneltoets vast.",
+        "permissions": "Voor het vervangen van de volume- en helderheidsindicator zijn Invoermonitoring en Toegankelijkheid vereist. Toetsenbordindicatoren gebruiken Invoermonitoring. Systeemaudio-opname is vereist voor de appmixer.",
+        "output": "Meldingen lezen alleen of een apparaat actief is. Een rood doorgestreepte microfoon bevestigt dat de standaardinvoer is gedempt."
       }
     },
     "workflowsTitle": "Korte demonstraties",

@@ -3825,3 +3825,32 @@
 "编辑日程" = "Kalendereintrag bearbeiten";
 
 "按下 C 复制颜色" = "C drücken, um Farbe zu kopieren";
+
+/* System audio and video controls */
+"系统输出音量" = "Systemausgabelautstärke";
+"麦克风静音" = "Mikrofon-Stummschaltung";
+"摄像头占用提醒" = "Hinweis bei Kameranutzung";
+"麦克风占用提醒" = "Hinweis bei Mikrofonnutzung";
+"替换系统音量和亮度 HUD" = "Systemanzeige für Lautstärke und Helligkeit ersetzen";
+"键盘背光反馈" = "Rückmeldung zur Tastaturbeleuchtung";
+"大写锁定反馈" = "Rückmeldung zur Feststelltaste";
+"外接显示器 DDC/CI" = "DDC/CI für externe Monitore";
+"HUD 样式" = "Anzeigestil";
+"收起态" = "Eingeklappt";
+"小展开" = "Kompakt ausgeklappt";
+"系统音视频设置" = "Systemeinstellungen für Ton und Bild";
+"应用音量" = "App-Lautstärke";
+"需要辅助功能权限" = "Bedienungshilfen erforderlich";
+"无法接收系统按键" = "Systemtasten nicht verfügbar";
+"当前设备不支持" = "Von diesem Gerät nicht unterstützt";
+"未检测到支持 DDC/CI 的显示器" = "Kein DDC/CI-Monitor erkannt";
+"正在检测显示器" = "Monitore werden geprüft";
+"麦克风已静音" = "Mikrofon stummgeschaltet";
+"摄像头正在使用" = "Kamera in Verwendung";
+"麦克风正在使用" = "Mikrofon in Verwendung";
+"调整未生效" = "Änderung fehlgeschlagen";
+"无法注册麦克风静音快捷键" = "Kurzbefehl zur Mikrofon-Stummschaltung konnte nicht registriert werden";
+"快捷键需包含修饰键" = "Eine Sondertaste zum Kurzbefehl hinzufügen";
+"键盘背光" = "Tastaturbeleuchtung";
+"大写锁定" = "Feststelltaste";
+"外接显示器" = "Externer Monitor";

@@ -131,7 +131,7 @@ export const es = createCatalog({
       },
       volumeMixer: {
         name: 'Mezclador de volumen por app',
-        caption: 'Ajusta el volumen y silencia por separado las apps que reproducen audio. Requiere macOS 14.4 o posterior y permiso para grabar audio del sistema. El volumen se recuerda por aplicación y las fuentes de audio obsoletas desaparecen cuando se detiene la reproducción.',
+        caption: 'Ajusta el volumen y silencia por separado las apps que reproducen audio. Requiere macOS 14.4 o posterior y permiso para grabar audio del sistema. El volumen se recuerda por aplicación y las fuentes de audio obsoletas desaparecen cuando se detiene la reproducción. Ajusta el volumen de salida y el brillo, silencia el micrófono predeterminado y recibe avisos de uso de la cámara y el micrófono desde el mezclador.',
         points: ['Volumen por app', 'Silenciar por separado', 'macOS 14.4+'],
       },
       toolbox: {
@@ -474,6 +474,19 @@ export const es = createCatalog({
         "shortcuts": "Botones y deslizadores; sin atajo fijo.",
         "permissions": "Mezclador: macOS 14.4+ y Grabación de audio del sistema. Los dispositivos dependen de conexiones; Bluetooth puede requerir permiso.",
         "output": "La salida es la selección del sistema. El volumen por app se guarda localmente; no se exportan archivos."
+      },
+      "system-av": {
+        "title": "Controles de audio y vídeo del sistema",
+        "summary": "Ajusta el volumen de salida y el brillo, silencia el micrófono predeterminado y recibe avisos de uso de la cámara y el micrófono desde el mezclador.",
+        "entry": "Isla → Mezclador de volumen de apps → Ajustes de audio y vídeo del sistema",
+        "steps": [
+          "Abre los ajustes de audio y vídeo del sistema y activa cada control o aviso que quieras utilizar. Usa los reguladores para el volumen y el brillo o el botón de silencio para la entrada actual.",
+          "Activa DDC/CI en el menú de la pantalla externa. El mezclador solo muestra los controles de brillo y volumen que admiten la pantalla y su conexión.",
+          "Elige el indicador plegado o desplegado compacto. Activa por separado los indicadores de retroiluminación y bloqueo de mayúsculas. Cuando no hay un indicador alternativo disponible, macOS procesa las teclas."
+        ],
+        "shortcuts": "Pulsa Control–Option–Command–M para silenciar o reactivar el micrófono. Puedes grabar otro atajo en la misma sección.",
+        "permissions": "Sustituir el indicador de volumen y brillo requiere Monitorización de entrada y Accesibilidad. Los indicadores del teclado solo requieren Monitorización de entrada. El mezclador por aplicación usa Grabación de audio del sistema.",
+        "output": "Los avisos solo leen el estado de actividad. Un micrófono rojo tachado confirma que la entrada predeterminada está silenciada."
       }
     },
     "workflowsTitle": "Demostraciones breves",

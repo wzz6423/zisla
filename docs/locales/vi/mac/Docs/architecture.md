@@ -43,6 +43,8 @@ MediaRemote cho tiêu đề, bìa, tiến độ và điều khiển. Thuộc tí
 
 Ghi màn hình/trộn âm tách khỏi phát hiện metadata. Ghi xin Screen Recording và micrô/camera bật, lưu nguồn tại máy, quản lý dự án trong thư mục ghi chọn. Trộn dùng Core Audio tap macOS 14.4+ và cần System Audio Recording.
 
+Để thay HUD âm lượng và độ sáng, cần quyền Giám sát đầu vào và Trợ năng. Chỉ báo bàn phím dùng quyền Giám sát đầu vào. Bộ trộn theo ứng dụng dùng quyền Ghi âm thanh hệ thống. Thông báo chỉ đọc trạng thái hoạt động. Micrô đỏ có gạch chéo xác nhận đầu vào mặc định đã tắt tiếng.
+
 ## Vật liệu
 
 macOS 26 một lớp SwiftUI `glassEffect`, 14/15 một lớp `NSVisualEffectView`. Reduce Transparency đổi nền đục, không chồng nhiều blur/vật liệu.

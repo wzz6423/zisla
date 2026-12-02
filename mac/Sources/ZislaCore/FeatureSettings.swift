@@ -756,6 +756,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var imageToolsEnabled: Bool
     public var audioToolsEnabled: Bool
     public var volumeMixerEnabled: Bool
+    public var systemAVControls: SystemAVControlSettings
     public var toolboxReminderEnabled: Bool
     /// Whether to show a countdown in the collapsed Dynamic Island during Focus sessions.
     public var focusCountdownIslandEnabled: Bool
@@ -1032,6 +1033,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         imageToolsEnabled: Bool = true,
         audioToolsEnabled: Bool = true,
         volumeMixerEnabled: Bool = true,
+        systemAVControls: SystemAVControlSettings = .init(),
         toolboxReminderEnabled: Bool = true,
         focusCountdownIslandEnabled: Bool = true,
         browserDownloadIslandEnabled: Bool = true,
@@ -1182,6 +1184,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.imageToolsEnabled = imageToolsEnabled
         self.audioToolsEnabled = audioToolsEnabled
         self.volumeMixerEnabled = volumeMixerEnabled
+        self.systemAVControls = systemAVControls
         self.toolboxReminderEnabled = toolboxReminderEnabled
         self.focusCountdownIslandEnabled = focusCountdownIslandEnabled
         self.browserDownloadIslandEnabled = browserDownloadIslandEnabled
@@ -1382,6 +1385,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case imageToolsEnabled
         case audioToolsEnabled
         case volumeMixerEnabled
+        case systemAVControls
         case toolboxReminderEnabled
         case focusCountdownIslandEnabled
         case browserDownloadIslandEnabled
@@ -1544,6 +1548,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         imageToolsEnabled = try container.decodeIfPresent(Bool.self, forKey: .imageToolsEnabled) ?? defaults.imageToolsEnabled
         audioToolsEnabled = try container.decodeIfPresent(Bool.self, forKey: .audioToolsEnabled) ?? defaults.audioToolsEnabled
         volumeMixerEnabled = try container.decodeIfPresent(Bool.self, forKey: .volumeMixerEnabled) ?? defaults.volumeMixerEnabled
+        systemAVControls = (try? container.decode(SystemAVControlSettings.self, forKey: .systemAVControls)) ?? defaults.systemAVControls
         toolboxReminderEnabled = try container.decodeIfPresent(Bool.self, forKey: .toolboxReminderEnabled) ?? defaults.toolboxReminderEnabled
         focusCountdownIslandEnabled = try container.decodeIfPresent(
             Bool.self,

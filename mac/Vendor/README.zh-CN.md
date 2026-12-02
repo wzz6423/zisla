@@ -40,3 +40,5 @@
 - 本地文档调整：中英文 README 切换入口，以及与内置 API 一致的使用示例。
 
 该包通过本地路径引用，正常构建时 SwiftPM 不会从网络拉取。更新时，将 `zstd.swift` 替换为经过验证的上游快照，保留许可证与二进制架构，并更新上述版本与 commit 记录。内置 Zstandard 库继续使用 `Resources/ThirdPartyLicenses/Zstandard-LICENSE.txt` 中的许可证。
+
+`Sources/ZislaKit/ExternalDisplayDDC.swift` 的 DDC/CI 报文与 macOS 传输实现改编自 [MonitorControl](https://github.com/MonitorControl/MonitorControl/tree/7cfe64500d19cbbcbf82121a91c826f658a403bd) 的 Apple 芯片与 Intel 实现，采用 MIT 许可证，固定修订为 `7cfe64500d19cbbcbf82121a91c826f658a403bd`。Zisla 保留设备能力探测、显示器匹配，以及亮度和扬声器音量的 VCP 读写。[许可证](../Resources/ThirdPartyLicenses/MonitorControl-LICENSE.txt) 随应用分发。DDC/CI 无需下载软件包或可执行文件。

@@ -3824,3 +3824,32 @@
 "编辑日程" = "Edit Item Kalender";
 
 "按下 C 复制颜色" = "Tekan C untuk menyalin warna";
+
+/* System audio and video controls */
+"系统输出音量" = "Volume Keluaran Sistem";
+"麦克风静音" = "Bisukan Mikrofon";
+"摄像头占用提醒" = "Peringatan Penggunaan Kamera";
+"麦克风占用提醒" = "Peringatan Penggunaan Mikrofon";
+"替换系统音量和亮度 HUD" = "Ganti HUD Volume dan Kecerahan Sistem";
+"键盘背光反馈" = "Indikator Lampu Latar Papan Ketik";
+"大写锁定反馈" = "Indikator Kunci Huruf Kapital";
+"外接显示器 DDC/CI" = "DDC/CI untuk Layar Eksternal";
+"HUD 样式" = "Gaya HUD";
+"收起态" = "Menciut";
+"小展开" = "Terbuka Ringkas";
+"系统音视频设置" = "Pengaturan Audio dan Video Sistem";
+"应用音量" = "Volume Aplikasi";
+"需要辅助功能权限" = "Izin Aksesibilitas Diperlukan";
+"无法接收系统按键" = "Tombol Sistem Tidak Tersedia";
+"当前设备不支持" = "Perangkat Ini Tidak Mendukung";
+"未检测到支持 DDC/CI 的显示器" = "Tidak Ada Layar DDC/CI Terdeteksi";
+"正在检测显示器" = "Memeriksa Layar";
+"麦克风已静音" = "Mikrofon Dibisukan";
+"摄像头正在使用" = "Kamera Sedang Digunakan";
+"麦克风正在使用" = "Mikrofon Sedang Digunakan";
+"调整未生效" = "Penyesuaian Gagal";
+"无法注册麦克风静音快捷键" = "Pintasan Bisukan Mikrofon Gagal Didaftarkan";
+"快捷键需包含修饰键" = "Tambahkan Tombol Pengubah pada Pintasan";
+"键盘背光" = "Lampu Latar Papan Ketik";
+"大写锁定" = "Kunci Huruf Kapital";
+"外接显示器" = "Layar Eksternal";

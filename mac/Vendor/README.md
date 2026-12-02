@@ -40,3 +40,5 @@ The package is local so SwiftPM does not fetch it during normal builds. To updat
 - Local documentation: English/Chinese README navigation and usage examples matching the bundled API.
 
 The package is local so SwiftPM does not fetch it during normal builds. To update it, replace `zstd.swift` with a verified upstream snapshot, retain its license and binary slices, and update the version and commit recorded above. The bundled Zstandard library remains covered by `Resources/ThirdPartyLicenses/Zstandard-LICENSE.txt`.
+
+The DDC/CI wire format and macOS transport in `Sources/ZislaKit/ExternalDisplayDDC.swift` adapt the MIT-licensed Apple silicon and Intel implementations from [MonitorControl](https://github.com/MonitorControl/MonitorControl/tree/7cfe64500d19cbbcbf82121a91c826f658a403bd) at revision `7cfe64500d19cbbcbf82121a91c826f658a403bd`. Zisla retains only capability discovery, monitor identity matching, and VCP reads and writes for brightness and speaker volume. The [license](../Resources/ThirdPartyLicenses/MonitorControl-LICENSE.txt) ships with the app. No package or executable is downloaded for DDC/CI.

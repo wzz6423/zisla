@@ -84,7 +84,7 @@ export const vi = createCatalog({
       quickNotes: { name: 'Ghi chú nhanh', caption: 'Dùng ứng dụng Ghi chú của hệ thống để xem, sửa, tạo và xóa ghi chú với bản xem trước Markdown trực tiếp, và nhảy thẳng đến chín ghi chú đầu tiên bằng Command+1 đến 9. Bản nháp tự động được ghi lại. Xem trước tệp đính kèm viết tay và sửa văn bản phía trước hoặc sau, đồng thời giữ nguyên bản gốc. Dùng Command và phím mũi tên để di chuyển giữa các ghi chú. Văn bản được dán theo kiểu chữ gốc của phần nội dung.', points: ['Dữ liệu nằm trong Ghi chú', 'Trình soạn Markdown', 'Tự động lưu bản nháp'] },
       volumeMixer: {
         name: 'Bộ trộn âm lượng theo ứng dụng',
-        caption: 'Điều chỉnh âm lượng và tắt tiếng riêng cho từng ứng dụng đang phát âm thanh. Cần macOS 14.4 trở lên và quyền ghi âm thanh hệ thống. Ghi nhớ âm lượng cho từng ứng dụng và bỏ nguồn âm thanh cũ khi dừng phát.',
+        caption: 'Điều chỉnh âm lượng và tắt tiếng riêng cho từng ứng dụng đang phát âm thanh. Cần macOS 14.4 trở lên và quyền ghi âm thanh hệ thống. Ghi nhớ âm lượng cho từng ứng dụng và bỏ nguồn âm thanh cũ khi dừng phát. Điều chỉnh âm lượng đầu ra và độ sáng, tắt tiếng micrô mặc định, đồng thời nhận thông báo sử dụng camera và micrô từ bộ trộn.',
         points: ['Âm lượng từng ứng dụng', 'Tắt tiếng riêng', 'macOS 14.4+'],
       },
       toolbox: { name: 'Tiện ích', caption: 'Bộ đếm tập trung, giữ màn hình sáng, vệ sinh màn hình và bàn phím có chặn cả F1-F12, máy nhắc chữ, gương và Thùng rác trong một trang. Tạm dừng, tiếp tục hoặc đặt lại Pomodoro và theo dõi tiến độ ở cả bố cục gọn ngang và dọc. Bắt đầu dọn tệp không cần thiết từ tiện ích bằng cài đặt dọn hệ thống và theo dõi tiến độ cùng kết quả trên đảo. Tên bộ hẹn giờ chỉ áp dụng cho phiên hiện tại và trở về tên mặc định khi phiên kết thúc hoặc bị hủy. Khi đảo thu gọn, biểu tượng mặt trời cho biết màn hình được giữ sáng, còn biểu tượng máy tính xách tay cho biết máy được ngăn chuyển sang chế độ ngủ khi không sử dụng. Chạy nhiều bộ đếm ngược có tên cùng với Pomodoro. Bạn có thể tạm dừng, tiếp tục hoặc hủy từng bộ đếm. Phần khuyết hiển thị bộ đếm sắp hết giờ nhất, còn đảo nổi hiển thị tối đa hai hàng. Bật tính năng giữ màn hình sáng sẽ ngăn hệ thống ngủ; tắt sẽ cho phép ngủ bình thường, bất kể trạng thái trước đó. Nếu thoát zisla khi tính năng này đang bật, hệ thống vẫn không chuyển sang chế độ ngủ. Để khôi phục chế độ ngủ bình thường, hãy mở lại zisla, bật rồi tắt tính năng này.', points: ['Đếm giờ tập trung', 'Chặn F1-F12 khi dọn dẹp', 'Teleprompter và gương'] },
@@ -363,6 +363,19 @@ export const vi = createCatalog({
         "shortcuts": "Nút và thanh trượt; không có phím cố định.",
         "permissions": "Bộ trộn cần macOS 14.4+ và Ghi âm thanh hệ thống. Thiết bị tùy kết nối; Bluetooth có thể cần quyền.",
         "output": "Đầu ra là lựa chọn hệ thống. Âm lượng app được nhớ cục bộ; không xuất tệp."
+      },
+      "system-av": {
+        "title": "Điều khiển âm thanh và video hệ thống",
+        "summary": "Điều chỉnh âm lượng đầu ra và độ sáng, tắt tiếng micrô mặc định, đồng thời nhận thông báo sử dụng camera và micrô từ bộ trộn.",
+        "entry": "Đảo → Bộ trộn âm lượng ứng dụng → Cài đặt âm thanh và video hệ thống",
+        "steps": [
+          "Mở Cài đặt âm thanh và video hệ thống và bật riêng từng điều khiển hoặc thông báo cần dùng. Dùng thanh trượt cho âm lượng và độ sáng hoặc nút tắt tiếng cho thiết bị đầu vào hiện tại.",
+          "Bật DDC/CI trong menu của màn hình ngoài. Bộ trộn chỉ hiển thị điều khiển độ sáng và âm lượng loa mà màn hình và kết nối hỗ trợ.",
+          "Chọn HUD thu gọn hoặc mở rộng nhỏ. Có thể bật riêng chỉ báo đèn nền bàn phím và Caps Lock. macOS xử lý phím nếu không thể dùng HUD thay thế."
+        ],
+        "shortcuts": "Nhấn Control–Option–Command–M để bật hoặc tắt tiếng micrô. Bạn có thể ghi phím tắt mới trong cùng mục.",
+        "permissions": "Để thay HUD âm lượng và độ sáng, cần quyền Giám sát đầu vào và Trợ năng. Chỉ báo bàn phím dùng quyền Giám sát đầu vào. Bộ trộn theo ứng dụng dùng quyền Ghi âm thanh hệ thống.",
+        "output": "Thông báo chỉ đọc trạng thái hoạt động. Micrô đỏ có gạch chéo xác nhận đầu vào mặc định đã tắt tiếng."
       }
     },
     "workflowsTitle": "Minh họa quy trình ngắn",

@@ -3824,3 +3824,32 @@
 "编辑日程" = "Agenda-item bewerken";
 
 "按下 C 复制颜色" = "Druk op C om de kleur te kopiëren";
+
+/* System audio and video controls */
+"系统输出音量" = "Systeemuitvoervolume";
+"麦克风静音" = "Microfoon dempen";
+"摄像头占用提醒" = "Melding bij cameragebruik";
+"麦克风占用提醒" = "Melding bij microfoongebruik";
+"替换系统音量和亮度 HUD" = "Systeemindicator voor volume en helderheid vervangen";
+"键盘背光反馈" = "Indicator voor toetsenbordverlichting";
+"大写锁定反馈" = "Indicator voor Caps Lock";
+"外接显示器 DDC/CI" = "DDC/CI voor externe beeldschermen";
+"HUD 样式" = "Indicatorstijl";
+"收起态" = "Ingeklapt";
+"小展开" = "Compact uitgeklapt";
+"系统音视频设置" = "Systeeminstellingen voor audio en video";
+"应用音量" = "Appvolume";
+"需要辅助功能权限" = "Toegankelijkheidstoegang vereist";
+"无法接收系统按键" = "Systeemtoetsen niet beschikbaar";
+"当前设备不支持" = "Dit apparaat wordt niet ondersteund";
+"未检测到支持 DDC/CI 的显示器" = "Geen DDC/CI-beeldscherm gedetecteerd";
+"正在检测显示器" = "Beeldschermen controleren";
+"麦克风已静音" = "Microfoon gedempt";
+"摄像头正在使用" = "Camera in gebruik";
+"麦克风正在使用" = "Microfoon in gebruik";
+"调整未生效" = "Aanpassing niet toegepast";
+"无法注册麦克风静音快捷键" = "De sneltoets voor microfoon dempen kon niet worden geregistreerd";
+"快捷键需包含修饰键" = "Voeg een speciale toets toe aan de sneltoets";
+"键盘背光" = "Toetsenbordverlichting";
+"大写锁定" = "Caps Lock";
+"外接显示器" = "Extern beeldscherm";

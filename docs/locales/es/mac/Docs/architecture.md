@@ -43,6 +43,8 @@ MediaRemote aporta título, carátula, progreso y controles. Las propiedades de 
 
 Grabación y mezclador son independientes de la detección de metadatos. Grabar solicita pantalla y permisos de micrófono/cámara habilitados, conserva medios localmente y gestiona proyectos en la carpeta elegida. El mezclador usa taps Core Audio en macOS 14.4+ y requiere grabación de audio del sistema.
 
+Sustituir el indicador de volumen y brillo requiere Monitorización de entrada y Accesibilidad. Los indicadores del teclado solo requieren Monitorización de entrada. El mezclador por aplicación usa Grabación de audio del sistema. Los avisos solo leen el estado de actividad. Un micrófono rojo tachado confirma que la entrada predeterminada está silenciada.
+
 ## Materiales
 
 macOS 26 usa una capa SwiftUI `glassEffect`; macOS 14/15 una `NSVisualEffectView`. Reducir transparencia cambia a fondo opaco. La isla no apila múltiples capas de desenfoque o material.

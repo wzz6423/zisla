@@ -3823,3 +3823,32 @@
 "编辑日程" = "Edit Calendar Item";
 
 "按下 C 复制颜色" = "Press C to copy color";
+
+/* System audio and video controls */
+"系统输出音量" = "System Output Volume";
+"麦克风静音" = "Microphone Mute";
+"摄像头占用提醒" = "Camera In-Use Alert";
+"麦克风占用提醒" = "Microphone In-Use Alert";
+"替换系统音量和亮度 HUD" = "Replace the System Volume and Brightness HUD";
+"键盘背光反馈" = "Keyboard Backlight Feedback";
+"大写锁定反馈" = "Caps Lock Feedback";
+"外接显示器 DDC/CI" = "External Display DDC/CI";
+"HUD 样式" = "HUD Style";
+"收起态" = "Collapsed";
+"小展开" = "Compact Expanded";
+"系统音视频设置" = "System Audio and Video Settings";
+"应用音量" = "App Volume";
+"需要辅助功能权限" = "Accessibility Required";
+"无法接收系统按键" = "System Keys Unavailable";
+"当前设备不支持" = "Unsupported by This Device";
+"未检测到支持 DDC/CI 的显示器" = "No DDC/CI Display Detected";
+"正在检测显示器" = "Checking Displays";
+"麦克风已静音" = "Microphone Muted";
+"摄像头正在使用" = "Camera in Use";
+"麦克风正在使用" = "Microphone in Use";
+"调整未生效" = "Adjustment Failed";
+"无法注册麦克风静音快捷键" = "Could Not Register the Microphone Mute Shortcut";
+"快捷键需包含修饰键" = "Add a Modifier Key to the Shortcut";
+"键盘背光" = "Keyboard Backlight";
+"大写锁定" = "Caps Lock";
+"外接显示器" = "External Display";

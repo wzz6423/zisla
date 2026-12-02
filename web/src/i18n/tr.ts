@@ -85,7 +85,7 @@ export const tr = createCatalog({
       quickNotes: { name: 'Hızlı Notlar', caption: 'Sistem Notlar uygulamasını temel alır: notları canlı Markdown önizlemesiyle görüntüleyin, düzenleyin, oluşturun ve silin, Command+1 ila 9 ile ilk dokuz nota doğrudan geçin. Taslaklar otomatik olarak Notlar\'a geri yazılır. El yazısı eklerini önizleyin ve özgün ekleri koruyarak öncesindeki veya sonrasındaki metni düzenleyin. Notlar arasında gezinmek için Command ve ok tuşlarını kullanın. Yapıştırılan metin, gövde metninin yerel tipografisini izler.', points: ['Veriler Notlar\'da', 'Markdown düzenleyici', 'Taslaklar otomatik kaydedilir'] },
       volumeMixer: {
         name: 'Uygulama ses düzeyi mikseri',
-        caption: 'Ses çalan uygulamaların sesini ve sessize alınmasını ayrı ayarlayın. macOS 14.4 veya sonrası ve sistem sesi kaydı izni gerekir. Ses ayarları her uygulama için hatırlanır ve oynatma durduğunda eski ses kaynakları kaybolur.',
+        caption: 'Ses çalan uygulamaların sesini ve sessize alınmasını ayrı ayarlayın. macOS 14.4 veya sonrası ve sistem sesi kaydı izni gerekir. Ses ayarları her uygulama için hatırlanır ve oynatma durduğunda eski ses kaynakları kaybolur. Çıkış ses düzeyini ve ekran parlaklığını ayarlayın, varsayılan mikrofonu susturun ve karıştırıcıdan kamera ve mikrofon kullanım uyarıları alın.',
         points: ['Uygulama başına ses', 'Ayrı sessize alma', 'macOS 14.4+'],
       },
       toolbox: { name: 'Yardımcı araçlar', caption: 'Odak sayacı, ekranı uyanık tutma, ekran temizliği, F1-F12 dahil tuşları engelleyen klavye temizliği, teleprompter, ayna ve Çöp Sepeti tek sayfada. Pomodoro’yu duraklatın, sürdürün veya sıfırlayın; yatay ve dikey kompakt görünümlerde ilerlemeyi izleyin. Yardımcı araçlardan sistem temizleme ayarlarınızla gereksiz dosyaları temizlemeyi başlatın ve ilerlemeyi ve sonuçları adada izleyin. Zamanlayıcı adı yalnızca geçerli oturum için kullanılır ve oturum bittiğinde veya iptal edildiğinde varsayılan ada döner. Ada daraltıldığında güneş simgesi ekranın açık kaldığını, dizüstü bilgisayar simgesi ise Mac’in boşta kaldığında uyumasının engellendiğini gösterir. Pomodoro ile birlikte birden fazla adlandırılmış geri sayım başlatın. Her birini duraklatabilir, sürdürebilir veya iptal edebilirsiniz. Çentik, en yakında bitecek sayacı, yüzen ada ise en fazla iki satırı gösterir. Ekranı uyanık tutma açıldığında sistem uykusunu devre dışı bırakır, kapatıldığında önceki durumdan bağımsız olarak normal uykuya izin verir. Bu özellik açıkken zisla’dan çıkarsanız sistem uykusu devre dışı kalır. Normal uykuya dönmek için zisla’yı yeniden açıp özelliği önce açın, sonra kapatın.', points: ['Odak sayacı', 'Temizleme sırasında F1-F12 engellenir', 'Teleprompter ve ayna'] },
@@ -364,6 +364,19 @@ export const tr = createCatalog({
         "shortcuts": "Düğmeler ve kaydırıcılar; sabit kısayol yok.",
         "permissions": "Mikser macOS 14.4+ ve Sistem Sesi Kaydı ister. Cihazlar bağlantıya bağlıdır; Bluetooth izin isteyebilir.",
         "output": "Çıkış sistem seçimidir. Uygulama sesleri yerelde hatırlanır; dosya aktarılmaz."
+      },
+      "system-av": {
+        "title": "Sistem ses ve video denetimleri",
+        "summary": "Çıkış ses düzeyini ve ekran parlaklığını ayarlayın, varsayılan mikrofonu susturun ve karıştırıcıdan kamera ve mikrofon kullanım uyarıları alın.",
+        "entry": "Ada → Uygulama ses düzeyi mikseri → Sistem Ses ve Video Ayarları",
+        "steps": [
+          "Sistem Ses ve Video Ayarları’nı açın ve istediğiniz denetimleri veya uyarıları tek tek etkinleştirin. Ses ve parlaklık için sürgüleri, geçerli girişi susturmak için düğmeyi kullanın.",
+          "Harici ekranın menüsünde DDC/CI’yi açın. Yalnızca ekranın ve bağlantısının desteklediği parlaklık ve hoparlör sesi denetimleri görünür.",
+          "Daraltılmış veya küçük açılmış göstergeyi seçin. Klavye aydınlatması ve Caps Lock göstergelerini ayrı ayrı açın. Değiştirme kullanılamadığında tuşları macOS işler."
+        ],
+        "shortcuts": "Mikrofonu susturmak veya yeniden açmak için Control–Option–Command–M tuşlarına basın. Aynı bölümde yeni kestirme kaydedebilirsiniz.",
+        "permissions": "Ses ve parlaklık göstergesini değiştirmek için Giriş İzleme ve Erişilebilirlik gerekir. Klavye göstergeleri Giriş İzleme, uygulama karıştırıcısı ise Sistem Sesi Kaydı iznini kullanır.",
+        "output": "Uyarılar yalnızca aygıtın kullanım durumunu okur. Üzeri çizili kırmızı mikrofon, varsayılan girişin susturulduğunu doğrular."
       }
     },
     "workflowsTitle": "Kısa iş akışı gösterimleri",

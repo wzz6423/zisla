@@ -3824,3 +3824,32 @@
 "编辑日程" = "Takvim öğesini düzenle";
 
 "按下 C 复制颜色" = "Rengi kopyalamak için C tuşuna basın";
+
+/* System audio and video controls */
+"系统输出音量" = "Sistem Çıkış Sesi";
+"麦克风静音" = "Mikrofonu Sustur";
+"摄像头占用提醒" = "Kamera Kullanım Uyarısı";
+"麦克风占用提醒" = "Mikrofon Kullanım Uyarısı";
+"替换系统音量和亮度 HUD" = "Sistem Ses ve Parlaklık Göstergesini Değiştir";
+"键盘背光反馈" = "Klavye Aydınlatması Göstergesi";
+"大写锁定反馈" = "Caps Lock Göstergesi";
+"外接显示器 DDC/CI" = "Harici Ekranlar için DDC/CI";
+"HUD 样式" = "Gösterge Stili";
+"收起态" = "Daraltılmış";
+"小展开" = "Küçük Açılmış";
+"系统音视频设置" = "Sistem Ses ve Video Ayarları";
+"应用音量" = "Uygulama Sesi";
+"需要辅助功能权限" = "Erişilebilirlik İzni Gerekli";
+"无法接收系统按键" = "Sistem Tuşları Kullanılamıyor";
+"当前设备不支持" = "Bu Aygıt Desteklemiyor";
+"未检测到支持 DDC/CI 的显示器" = "DDC/CI Ekranı Bulunamadı";
+"正在检测显示器" = "Ekranlar Denetleniyor";
+"麦克风已静音" = "Mikrofon Susturuldu";
+"摄像头正在使用" = "Kamera Kullanılıyor";
+"麦克风正在使用" = "Mikrofon Kullanılıyor";
+"调整未生效" = "Ayar Uygulanamadı";
+"无法注册麦克风静音快捷键" = "Mikrofon Susturma Kestirmesi Kaydedilemedi";
+"快捷键需包含修饰键" = "Kestirmeye Bir Niteleyici Tuş Ekleyin";
+"键盘背光" = "Klavye Aydınlatması";
+"大写锁定" = "Caps Lock";
+"外接显示器" = "Harici Ekran";

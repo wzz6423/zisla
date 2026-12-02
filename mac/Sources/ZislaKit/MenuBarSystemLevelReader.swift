@@ -188,16 +188,20 @@ public enum MenuBarSystemLevelReader {
     }
 
     private static func readVolume() -> Double? {
-        let deviceID: AudioDeviceID?
-        switch audioProperty(
+        readVolume(deviceID: defaultAudioDevice(kAudioHardwarePropertyDefaultOutputDevice))
+    }
+
+    static func defaultAudioDevice(_ selector: AudioObjectPropertySelector) -> AudioDeviceID? {
+        guard case .value(let deviceID) = audioProperty(
             object: AudioObjectID(kAudioObjectSystemObject),
-            selector: kAudioHardwarePropertyDefaultOutputDevice,
+            selector: selector,
             scope: kAudioObjectPropertyScopeGlobal,
-            initialValue: AudioDeviceID()
-        ) {
-        case .value(let value): deviceID = value
-        default: deviceID = nil
-        }
+            initialValue: AudioDeviceID(kAudioObjectUnknown)
+        ), deviceID != kAudioObjectUnknown else { return nil }
+        return deviceID
+    }
+
+    static func readVolume(deviceID: AudioDeviceID?) -> Double? {
         return volume(
             deviceID: deviceID,
             mute: { device, channel in
@@ -216,11 +220,11 @@ public enum MenuBarSystemLevelReader {
                     initialValue: Float32.nan
                 )
             },
-            channelCount: readOutputChannelCount
+            channelCount: { readChannelCount($0, scope: kAudioDevicePropertyScopeOutput) }
         )
     }
 
-    private static func audioProperty<Value>(
+    static func audioProperty<Value>(
         object: AudioObjectID,
         selector: AudioObjectPropertySelector,
         scope: AudioObjectPropertyScope = kAudioDevicePropertyScopeOutput,
@@ -239,10 +243,10 @@ public enum MenuBarSystemLevelReader {
         return .value(value)
     }
 
-    private static func readOutputChannelCount(_ deviceID: AudioDeviceID) -> UInt32? {
+    static func readChannelCount(_ deviceID: AudioDeviceID, scope: AudioObjectPropertyScope) -> UInt32? {
         var address = AudioObjectPropertyAddress(
             mSelector: kAudioDevicePropertyStreamConfiguration,
-            mScope: kAudioDevicePropertyScopeOutput,
+            mScope: scope,
             mElement: kAudioObjectPropertyElementMain
         )
         var size: UInt32 = 0
@@ -262,25 +266,34 @@ public enum MenuBarSystemLevelReader {
     }
 
     private static func readBrightness() -> Double? {
-        var count: UInt32 = 0
-        guard CGGetOnlineDisplayList(0, nil, &count) == .success, count > 0 else { return nil }
-        var displays = Array(repeating: CGDirectDisplayID(), count: Int(count))
-        guard CGGetOnlineDisplayList(count, &displays, &count) == .success else { return nil }
-        return brightness(
-            displayIDs: Array(displays.prefix(Int(count))),
+        brightness(
+            displayIDs: onlineDisplays(),
             mainDisplayID: CGMainDisplayID(),
             isBuiltin: { CGDisplayIsBuiltin($0) != 0 },
             readBrightness: readDisplayBrightness
         )
     }
 
-    private static func readDisplayBrightness(_ displayID: CGDirectDisplayID) -> Double? {
-        guard let handle = dlopen(
-            "/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices",
-            RTLD_LAZY | RTLD_LOCAL
-        ) else { return nil }
-        defer { dlclose(handle) }
-        guard let symbol = dlsym(handle, "DisplayServicesGetBrightness") else { return nil }
+    static func onlineDisplays() -> [CGDirectDisplayID] {
+        var count: UInt32 = 0
+        guard CGGetOnlineDisplayList(0, nil, &count) == .success, count > 0 else { return [] }
+        var displays = Array(repeating: CGDirectDisplayID(), count: Int(count))
+        guard CGGetOnlineDisplayList(count, &displays, &count) == .success else { return [] }
+        return Array(displays.prefix(Int(count)))
+    }
+
+    // Keep the runtime handle open so a key repeat can read the level without reloading the framework.
+    private static let displayServices = dlopen(
+        "/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices",
+        RTLD_LAZY | RTLD_LOCAL
+    ).map { UInt(bitPattern: $0) }
+
+    static func displayServicesSymbol(_ name: String) -> UnsafeMutableRawPointer? {
+        displayServices.flatMap { dlsym(UnsafeMutableRawPointer(bitPattern: $0), name) }
+    }
+
+    static func readDisplayBrightness(_ displayID: CGDirectDisplayID) -> Double? {
+        guard let symbol = displayServicesSymbol("DisplayServicesGetBrightness") else { return nil }
         typealias Getter = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float32>) -> Int32
         let getter = unsafeBitCast(symbol, to: Getter.self)
         return displayBrightness(displayID: displayID, getter: getter)

@@ -48,7 +48,7 @@ Bei Werkzeugen ohne stabile lokale Aktivitätsquelle können Skripte, CI und Wer
 
 ### Aktuelle Zugänge und Abläufe
 
-Die Insel hat 12 Module: Startseite, Übergabe, Zwischenablage, KI-Überwachung, Tastaturklänge, Downloads, Terminplan, E-Mail, Notizen, Anwendungslautstärkemixer, Werkzeuge und System. Batteriedetails stehen unter System; die Sperrbildschirmdarstellung ist separat. Öffnen Sie PDF-, Bild- und Audiowerkzeuge in den Einstellungen und das Aufnahmestudio dort oder über die Menüleiste.
+Die Insel hat 12 Module: Startseite, Übergabe, Zwischenablage, KI-Überwachung, Tastaturklänge, Downloads, Terminplan, E-Mail, Notizen, Anwendungslautstärkemixer, Werkzeuge und System. Batteriedetails stehen unter System; die Sperrbildschirmdarstellung ist separat. Öffnen Sie PDF-, Bild- und Audiowerkzeuge in den Einstellungen und das Aufnahmestudio dort oder über die Menüleiste. Passe Systemlautstärke und Bildschirmhelligkeit an, schalte das Standardmikrofon stumm und erhalte im Mixer Hinweise zur Kamera- oder Mikrofonnutzung.
 
 - **Aufnahme und Gestaltung:** Nehmen Sie ein Display, Fenster oder einen Bereich auf, optional mit Systemaudio, Mikrofon und Kamera. Bearbeiten Sie Untertitel, Zooms, Porträt- und Stimmeffekte über mehrere Spuren, sehen Sie eine Vorschau an und exportieren Sie Video, GIF, Live Photo oder Audio. Bildwerkzeuge bieten 9 lokale Vorgänge, Audiowerkzeuge 27.
 - **Mischen und Wiedergabe:** macOS 14.4+ unterstützt Lautstärke und Stummschaltung pro App. Wählen Sie die Audioausgabe im Medienbereich und Player-Präferenzen in den Einstellungen.

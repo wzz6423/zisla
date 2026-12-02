@@ -261,7 +261,11 @@ struct IslandRootView: View {
                                                     case .quickNotes:
                                                         QuickNoteModuleView(model: model)
                                                     case .volumeMixer:
-                                                        ApplicationVolumeMixerModuleView(service: model.applicationVolumes)
+                                                        ApplicationVolumeMixerModuleView(
+                                                            service: model.applicationVolumes,
+                                                            controls: model.systemAVControls,
+                                                            settingsStore: model.settingsStore
+                                                        )
                                                     case .toolbox:
                                                         ToolboxModuleView(model: model)
                                                     case .system, .battery:

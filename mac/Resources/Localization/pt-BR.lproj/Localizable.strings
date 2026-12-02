@@ -3824,3 +3824,32 @@
 "编辑日程" = "Editar item do calendário";
 
 "按下 C 复制颜色" = "Pressione C para copiar a cor";
+
+/* System audio and video controls */
+"系统输出音量" = "Volume de Saída do Sistema";
+"麦克风静音" = "Silenciar Microfone";
+"摄像头占用提醒" = "Alerta de Uso da Câmera";
+"麦克风占用提醒" = "Alerta de Uso do Microfone";
+"替换系统音量和亮度 HUD" = "Substituir o indicador de volume e brilho do sistema";
+"键盘背光反馈" = "Indicador da Luz do Teclado";
+"大写锁定反馈" = "Indicador do Caps Lock";
+"外接显示器 DDC/CI" = "DDC/CI para Monitores Externos";
+"HUD 样式" = "Estilo do Indicador";
+"收起态" = "Recolhido";
+"小展开" = "Expandido Compacto";
+"系统音视频设置" = "Ajustes de Áudio e Vídeo do Sistema";
+"应用音量" = "Volume dos Apps";
+"需要辅助功能权限" = "Acesso de Acessibilidade Necessário";
+"无法接收系统按键" = "Teclas do sistema indisponíveis";
+"当前设备不支持" = "Este dispositivo não é compatível";
+"未检测到支持 DDC/CI 的显示器" = "Nenhum monitor DDC/CI detectado";
+"正在检测显示器" = "Verificando monitores";
+"麦克风已静音" = "Microfone silenciado";
+"摄像头正在使用" = "Câmera em uso";
+"麦克风正在使用" = "Microfone em uso";
+"调整未生效" = "Não foi possível aplicar o ajuste";
+"无法注册麦克风静音快捷键" = "Não foi possível registrar o atalho para silenciar o microfone";
+"快捷键需包含修饰键" = "Adicione uma tecla modificadora ao atalho";
+"键盘背光" = "Luz do teclado";
+"大写锁定" = "Caps Lock";
+"外接显示器" = "Monitor externo";

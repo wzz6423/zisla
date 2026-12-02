@@ -130,7 +130,7 @@ export const en: SiteContent = {
       },
       volumeMixer: {
         name: 'Application volume mixer',
-        caption: 'Adjust volume and mute separately for apps that are playing audio. Available on macOS 14.4 or later, with System Audio Recording permission. Volume settings are remembered per application, and stale audio sources disappear when playback stops.',
+        caption: 'Adjust volume and mute separately for apps that are playing audio. Available on macOS 14.4 or later, with System Audio Recording permission. Volume settings are remembered per application, and stale audio sources disappear when playback stops. Adjust system output volume and screen brightness, mute the default microphone, and get camera and microphone use alerts from the mixer.',
         points: ['Volume per app', 'Mute separately', 'macOS 14.4+'],
       },
       toolbox: {
@@ -474,6 +474,19 @@ export const en: SiteContent = {
         "shortcuts": "Use playback controls and sliders; no fixed global shortcut.",
         "permissions": "The mixer needs macOS 14.4+ and System Audio Recording. Device choices depend on connected hardware; Bluetooth connections may need Bluetooth permission.",
         "output": "Output device is the system choice. Per-app volume is remembered locally. This workflow does not export files."
+      },
+      "system-av": {
+        "title": "System audio and video controls",
+        "summary": "Adjust system output volume and screen brightness, mute the default microphone, and get camera and microphone use alerts from the mixer.",
+        "entry": "Island → App Volume Mixer → System Audio and Video Settings",
+        "steps": [
+          "Open System Audio and Video Settings and turn on each control or alert you want. Use the sliders for output and brightness or the mute button for the current input device.",
+          "Enable DDC/CI in the external display’s menu. The mixer shows only the brightness and speaker volume controls that the display and its connection report.",
+          "Choose Collapsed or Compact Expanded for the level indicator. Enable keyboard backlight and Caps Lock feedback separately. Keys pass through to macOS when a replacement is unavailable."
+        ],
+        "shortcuts": "Press Control–Option–Command–M to toggle microphone mute. Record a new shortcut in the same settings section.",
+        "permissions": "Replacing the system volume and brightness HUD requires Input Monitoring and Accessibility. Keyboard feedback requires Input Monitoring. App volume mixing uses System Audio Recording.",
+        "output": "Device-use alerts read only activity state. A red slashed microphone shows confirmed mute on the default input."
       }
     },
     "workflowsTitle": "Short workflow demonstrations",

@@ -3824,3 +3824,32 @@
 "编辑日程" = "Chỉnh sửa mục lịch";
 
 "按下 C 复制颜色" = "Nhấn C để sao chép màu";
+
+/* System audio and video controls */
+"系统输出音量" = "Âm lượng đầu ra hệ thống";
+"麦克风静音" = "Tắt tiếng micrô";
+"摄像头占用提醒" = "Thông báo khi camera được sử dụng";
+"麦克风占用提醒" = "Thông báo khi micrô được sử dụng";
+"替换系统音量和亮度 HUD" = "Thay HUD âm lượng và độ sáng của hệ thống";
+"键盘背光反馈" = "Chỉ báo đèn nền bàn phím";
+"大写锁定反馈" = "Chỉ báo Caps Lock";
+"外接显示器 DDC/CI" = "DDC/CI cho màn hình ngoài";
+"HUD 样式" = "Kiểu HUD";
+"收起态" = "Thu gọn";
+"小展开" = "Mở rộng nhỏ";
+"系统音视频设置" = "Cài đặt âm thanh và video hệ thống";
+"应用音量" = "Âm lượng ứng dụng";
+"需要辅助功能权限" = "Cần quyền Trợ năng";
+"无法接收系统按键" = "Không thể nhận phím hệ thống";
+"当前设备不支持" = "Thiết bị này không hỗ trợ";
+"未检测到支持 DDC/CI 的显示器" = "Không phát hiện màn hình hỗ trợ DDC/CI";
+"正在检测显示器" = "Đang kiểm tra màn hình";
+"麦克风已静音" = "Đã tắt tiếng micrô";
+"摄像头正在使用" = "Camera đang được sử dụng";
+"麦克风正在使用" = "Micrô đang được sử dụng";
+"调整未生效" = "Không áp dụng được điều chỉnh";
+"无法注册麦克风静音快捷键" = "Không thể đăng ký phím tắt tắt tiếng micrô";
+"快捷键需包含修饰键" = "Thêm phím bổ trợ vào phím tắt";
+"键盘背光" = "Đèn nền bàn phím";
+"大写锁定" = "Caps Lock";
+"外接显示器" = "Màn hình ngoài";

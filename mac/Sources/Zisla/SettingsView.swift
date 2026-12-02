@@ -4729,7 +4729,7 @@ extension VoiceInputHotkeyPreset {
     }
 }
 
-private struct HotkeyRecorder: NSViewRepresentable {
+struct HotkeyRecorder: NSViewRepresentable {
     @Binding var hotkey: VoiceInputHotkeyPreset?
     @Environment(\.locale) private var locale
 

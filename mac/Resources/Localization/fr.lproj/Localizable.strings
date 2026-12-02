@@ -3820,3 +3820,32 @@
 "编辑日程" = "Modifier l’élément du calendrier";
 
 "按下 C 复制颜色" = "Appuyez sur C pour copier la couleur";
+
+/* System audio and video controls */
+"系统输出音量" = "Volume de sortie système";
+"麦克风静音" = "Couper le micro";
+"摄像头占用提醒" = "Alerte d’utilisation de la caméra";
+"麦克风占用提醒" = "Alerte d’utilisation du micro";
+"替换系统音量和亮度 HUD" = "Remplacer l’indicateur de volume et de luminosité du système";
+"键盘背光反馈" = "Indicateur du rétroéclairage du clavier";
+"大写锁定反馈" = "Indicateur du verrouillage des majuscules";
+"外接显示器 DDC/CI" = "DDC/CI pour écrans externes";
+"HUD 样式" = "Style de l’indicateur";
+"收起态" = "Replié";
+"小展开" = "Déployé en mode compact";
+"系统音视频设置" = "Réglages audio et vidéo du système";
+"应用音量" = "Volume des apps";
+"需要辅助功能权限" = "Autorisation d’accessibilité requise";
+"无法接收系统按键" = "Touches système indisponibles";
+"当前设备不支持" = "Appareil non compatible";
+"未检测到支持 DDC/CI 的显示器" = "Aucun écran DDC/CI détecté";
+"正在检测显示器" = "Recherche des écrans";
+"麦克风已静音" = "Micro coupé";
+"摄像头正在使用" = "Caméra en cours d’utilisation";
+"麦克风正在使用" = "Micro en cours d’utilisation";
+"调整未生效" = "Le réglage n’a pas été appliqué";
+"无法注册麦克风静音快捷键" = "Impossible d’enregistrer le raccourci pour couper le micro";
+"快捷键需包含修饰键" = "Ajouter une touche de modification au raccourci";
+"键盘背光" = "Rétroéclairage du clavier";
+"大写锁定" = "Verrouillage des majuscules";
+"外接显示器" = "Écran externe";

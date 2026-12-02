@@ -190,6 +190,28 @@ test('yt-dlp impersonation guidance is authored and rendered in all 17 languages
   }
 });
 
+test('system audio and video guide and mixer overview are translated and rendered', () => {
+  assert.equal(siteLocales.length, 17);
+  const englishGuide = new Map(strings(english.help.guides['system-av'], 'system-av'));
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale)?.help?.guides?.['system-av'];
+    const rendered = site.getSiteContent(locale).help.guides['system-av'];
+    assert.equal(authored?.steps?.length, 3, `${locale} documents controls, DDC/CI and the HUD`);
+    assert.match(authored.steps[1], /DDC\/CI/);
+    assert.match(authored.shortcuts, /Control–Option–Command–M/);
+    const help = renderHelpInMemory(locale).html;
+    assert.ok(help.includes('id="guide-system-av"'));
+    assert.deepEqual(strings(authored, 'system-av'), strings(rendered, 'system-av'));
+    for (const [path, value] of strings(authored, 'system-av')) {
+      assert.ok(value.trim() && help.includes(escapedText(value)), `${locale}: ${path} is rendered`);
+      if (locale !== 'en') assert.notEqual(value, englishGuide.get(path), `${locale}: ${path} is translated`);
+    }
+    const caption = authoredCatalogs.get(locale)?.showcase?.modules?.volumeMixer?.caption;
+    assert.ok(caption?.includes(authored.summary), `${locale} introduces the system controls on the homepage`);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(caption)));
+  }
+});
+
 test('per-display modes are authored and rendered in every locale', () => {
   for (const locale of siteLocales) {
     const content = site.getSiteContent(locale);

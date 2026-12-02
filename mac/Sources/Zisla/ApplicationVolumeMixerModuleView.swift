@@ -5,50 +5,58 @@ import ZislaKit
 
 struct ApplicationVolumeMixerModuleView: View {
     @ObservedObject var service: ApplicationVolumeMixerService
+    var controls: SystemAVControls
+    var settingsStore: FeatureSettingsStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if !service.isSupported {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                SystemAVControlsView(service: controls, settingsStore: settingsStore)
+                AppLocalizedText("应用音量")
+                    .font(.system(size: 12, weight: .semibold))
+                applicationControls
+            }
+            .padding(12)
+        }
+        .thinScrollChrome()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    @ViewBuilder
+    private var applicationControls: some View {
+        if !service.isSupported {
+            EmptyState(
+                symbol: "speaker.slash",
+                title: AppLocalization.text("应用音量混音器"),
+                detail: AppLocalization.text("应用音量需要 macOS 14.4 或更高版本")
+            )
+        } else {
+            if let errorMessage = service.errorMessage {
+                HStack(spacing: 12) {
+                    Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.zislaWarning)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button { service.retry() } label: { AppLocalizedText("重试") }
+                        .controlSize(.small)
+                }
+                .padding(10)
+                .islandGlassSurface(.card, cornerRadius: 10)
+            }
+
+            if service.applications.isEmpty {
                 EmptyState(
-                    symbol: "speaker.slash",
-                    title: AppLocalization.text("应用音量混音器"),
-                    detail: AppLocalization.text("应用音量需要 macOS 14.4 或更高版本")
+                    symbol: "speaker.wave.2",
+                    title: AppLocalization.text("暂无正在播放声音的应用"),
+                    detail: AppLocalization.text("播放音乐或视频后，应用会显示在这里。")
                 )
             } else {
-                if let errorMessage = service.errorMessage {
-                    HStack(spacing: 12) {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .font(.system(size: 11))
-                            .foregroundStyle(Color.zislaWarning)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Button { service.retry() } label: { AppLocalizedText("重试") }
-                            .controlSize(.small)
-                    }
-                    .padding(10)
-                    .islandGlassSurface(.card, cornerRadius: 10)
-                }
-
-                if service.applications.isEmpty {
-                    EmptyState(
-                        symbol: "speaker.wave.2",
-                        title: AppLocalization.text("暂无正在播放声音的应用"),
-                        detail: AppLocalization.text("播放音乐或视频后，应用会显示在这里。")
-                    )
-                } else {
-                    ScrollView {
-                        LazyVStack(spacing: 8) {
-                            ForEach(service.applications) { application in
-                                applicationRow(application)
-                            }
-                        }
-                    }
-                    .thinScrollChrome()
+                ForEach(service.applications) { application in
+                    applicationRow(application)
                 }
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private func applicationRow(_ application: ApplicationVolumeApplication) -> some View {

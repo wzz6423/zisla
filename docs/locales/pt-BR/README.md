@@ -48,7 +48,7 @@ Para ferramentas sem fonte local estável, `zislactl` permite que scripts, CI e 
 
 ### Acessos e fluxos atuais
 
-A ilha tem 12 módulos: Início, Transferência, Área de transferência, Monitoramento de IA, Sons do teclado, Downloads, Agenda, E-mail, Notas, Mixer de volume de aplicações, Utilitários e Sistema. A bateria fica em Sistema; a apresentação na tela bloqueada é separada. Abra ferramentas PDF, de imagem e áudio em Ajustes; o estúdio abre em Ajustes ou na barra de menus.
+A ilha tem 12 módulos: Início, Transferência, Área de transferência, Monitoramento de IA, Sons do teclado, Downloads, Agenda, E-mail, Notas, Mixer de volume de aplicações, Utilitários e Sistema. A bateria fica em Sistema; a apresentação na tela bloqueada é separada. Abra ferramentas PDF, de imagem e áudio em Ajustes; o estúdio abre em Ajustes ou na barra de menus. Ajuste o volume de saída e o brilho da tela, silencie o microfone padrão e receba alertas de uso da câmera e do microfone no mixer.
 
 - **Gravação e criação:** Grave tela, janela ou região com áudio do sistema, microfone e câmera opcionais. Edite legendas, zooms e efeitos de retrato e voz em várias faixas, visualize e exporte vídeo, GIF, Live Photo ou áudio. Imagem oferece 9 operações locais; áudio, 27.
 - **Mixagem e reprodução:** macOS 14.4+ permite volume e silêncio por aplicação. Escolha saída no espaço de mídia e preferências do player em Ajustes.

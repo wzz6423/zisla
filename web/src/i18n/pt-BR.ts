@@ -131,7 +131,7 @@ export const ptBR = createCatalog({
       },
       volumeMixer: {
         name: 'Mixer de volume por aplicativo',
-        caption: 'Ajuste o volume e silencie separadamente os apps que reproduzem áudio. Requer macOS 14.4 ou posterior e permissão de gravação de áudio do sistema. O volume é lembrado por aplicativo, e fontes de áudio desatualizadas desaparecem quando a reprodução para.',
+        caption: 'Ajuste o volume e silencie separadamente os apps que reproduzem áudio. Requer macOS 14.4 ou posterior e permissão de gravação de áudio do sistema. O volume é lembrado por aplicativo, e fontes de áudio desatualizadas desaparecem quando a reprodução para. Ajuste o volume de saída e o brilho da tela, silencie o microfone padrão e receba alertas de uso da câmera e do microfone no mixer.',
         points: ['Volume por app', 'Silenciar separadamente', 'macOS 14.4+'],
       },
       toolbox: {
@@ -474,6 +474,19 @@ export const ptBR = createCatalog({
         "shortcuts": "Botões e controles deslizantes; sem atalho fixo.",
         "permissions": "Mixer exige macOS 14.4+ e Gravação de Áudio do Sistema. Dispositivos dependem das conexões; Bluetooth pode precisar de permissão.",
         "output": "A saída é a escolha do sistema. Volumes por app são lembrados localmente; nenhum arquivo é exportado."
+      },
+      "system-av": {
+        "title": "Controles de áudio e vídeo do sistema",
+        "summary": "Ajuste o volume de saída e o brilho da tela, silencie o microfone padrão e receba alertas de uso da câmera e do microfone no mixer.",
+        "entry": "Ilha → Mixer de volume de apps → Ajustes de Áudio e Vídeo do Sistema",
+        "steps": [
+          "Abra os Ajustes de Áudio e Vídeo do Sistema e ative cada controle ou alerta desejado. Use os controles deslizantes para volume e brilho ou o botão para silenciar a entrada atual.",
+          "Ative DDC/CI no menu do monitor externo. O mixer mostra apenas os controles de brilho e volume dos alto-falantes compatíveis com o monitor e a conexão.",
+          "Escolha o indicador recolhido ou expandido compacto. Ative separadamente os indicadores da luz do teclado e do Caps Lock. Quando a substituição não está disponível, o macOS processa as teclas."
+        ],
+        "shortcuts": "Pressione Control–Option–Command–M para silenciar ou reativar o microfone. Grave um novo atalho na mesma seção.",
+        "permissions": "Trocar o indicador de volume e brilho exige Monitoramento de Entrada e Acessibilidade. Os indicadores do teclado usam Monitoramento de Entrada. O mixer por app usa Gravação de Áudio do Sistema.",
+        "output": "Os alertas leem apenas o estado de atividade. Um microfone vermelho riscado confirma que a entrada padrão está silenciada."
       }
     },
     "workflowsTitle": "Demonstrações curtas",

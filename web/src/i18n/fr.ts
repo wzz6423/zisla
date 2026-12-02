@@ -142,7 +142,7 @@ export const fr: SiteContent = {
       },
       volumeMixer: {
         name: 'Mixeur de volume par application',
-        caption: 'Réglez séparément le volume et la sourdine des apps qui diffusent du son. Nécessite macOS 14.4 ou ultérieur et l’autorisation d’enregistrement audio du système. Les réglages de volume sont mémorisés par application ; les sources audio périmées disparaissent à l’arrêt de la lecture.',
+        caption: 'Réglez séparément le volume et la sourdine des apps qui diffusent du son. Nécessite macOS 14.4 ou ultérieur et l’autorisation d’enregistrement audio du système. Les réglages de volume sont mémorisés par application ; les sources audio périmées disparaissent à l’arrêt de la lecture. Réglez le volume de sortie et la luminosité, coupez le micro par défaut et recevez les alertes d’utilisation du micro et de la caméra dans le mixeur.',
         points: ['Volume par app', 'Sourdine séparée', 'macOS 14.4+'],
       },
       toolbox: {
@@ -496,6 +496,19 @@ export const fr: SiteContent = {
         "shortcuts": "Boutons de lecture et curseurs ; aucun raccourci fixe.",
         "permissions": "Le mélangeur nécessite macOS 14.4+ et Enregistrement audio système. Les appareils dépendent des connexions ; Bluetooth peut demander une autorisation.",
         "output": "La sortie est le choix du système. Les volumes par app sont mémorisés localement ; aucun fichier exporté."
+      },
+      "system-av": {
+        "title": "Commandes audio et vidéo du système",
+        "summary": "Réglez le volume de sortie et la luminosité, coupez le micro par défaut et recevez les alertes d’utilisation du micro et de la caméra dans le mixeur.",
+        "entry": "Îlot → Mixeur de volume des apps → Réglages audio et vidéo du système",
+        "steps": [
+          "Ouvrez les réglages audio et vidéo du système, puis activez séparément les commandes ou alertes souhaitées. Utilisez les curseurs pour le volume et la luminosité ou le bouton de coupure pour l’entrée actuelle.",
+          "Activez DDC/CI dans le menu de l’écran externe. Le mixeur affiche les commandes de luminosité et de volume des haut-parleurs que l’écran et sa connexion prennent en charge.",
+          "Choisissez un indicateur replié ou déployé en mode compact. Activez séparément les indicateurs de rétroéclairage et de verrouillage des majuscules. macOS conserve la gestion des touches si le remplacement est indisponible."
+        ],
+        "shortcuts": "Utilisez Control–Option–Command–M pour couper ou réactiver le micro. Vous pouvez saisir un nouveau raccourci au même endroit.",
+        "permissions": "Le remplacement de l’indicateur de volume et de luminosité exige Surveillance de l’entrée et Accessibilité. Les indicateurs du clavier exigent Surveillance de l’entrée. Le mixage par app utilise Enregistrement audio du système.",
+        "output": "Les alertes lisent uniquement l’état d’activité. Un micro rouge barré indique que l’entrée par défaut est bien coupée."
       }
     },
     "workflowsTitle": "Démonstrations courtes",

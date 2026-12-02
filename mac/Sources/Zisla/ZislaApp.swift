@@ -305,6 +305,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var contextNoteController: ContextNoteController?
     private var lockScreenOverlayController: LockScreenOverlayController?
     private var noticePresenter: SideNoticePresenter?
+    private let systemAVHUDPresenter = SystemAVHUDPresenter()
+    private var isClipboardPresentationActive = false
     private var petController: IslandPetController?
     private var lidCloseController: LidCloseController?
     /// Set once the screenshot session's frame has been captured with the lid
@@ -646,6 +648,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self?.fileShelfShakeController?.setScreenLocked(locked)
             self?.contextNoteController?.setScreenLocked(locked)
             self?.noticePresenter?.setScreenLocked(locked)
+            model.systemAVControls.suspend(locked)
+            self?.updateSystemAVHUD()
             model.clipboardAssistant.setScreenLocked(locked)
             if locked {
                 model.clearUserCareMessage()
@@ -664,6 +668,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let displayID = model.clipboardAssistant.presentationDisplayID
             coordinator?.setHoverActivationSuspended(visible, on: displayID)
             self?.noticePresenter?.setClipboardAssistantVisible(visible, on: displayID)
+            self?.isClipboardPresentationActive = visible
+            if visible { model.systemAVControls.clearHUD() }
+            self?.updateSystemAVHUD()
         }
         coordinator.setPersistentContentVisible(model.settingsStore.settings.petEnabled)
         coordinator.setCollapsedOnTop(model.settingsStore.settings.islandCollapsedOnTop)
@@ -708,6 +715,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 statusIconSize: iconSize
             )
         }
+        observeSystemAVHUD(model)
         configureMainMenu()
         registerScreenshotHotkeys()
         model.onScreenRecordingRequested = { [weak self] in self?.showScreenRecording() }
@@ -1064,6 +1072,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         systemScreenshotMonitor?.stop()
         systemScreenshotMonitor = nil
         runningModel.stop()
+        systemAVHUDPresenter.hide()
         screenshotHotkeyManager.unregister()
         screenshotLongHotkeyManager.unregister()
         recordingHotkeyManagers.values.forEach { $0.unregister() }
@@ -1084,6 +1093,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         petController?.stop()
         overlayCoordinator?.stop()
         islandClipboardHandoffTask?.cancel()
+    }
+
+    private func observeSystemAVHUD(_ model: AppModel) {
+        model.systemAVControls.canPresentHUD = { [weak self] displayID in
+            self?.systemAVHUDLayout(for: displayID) != nil
+        }
+        let updates = [
+            model.systemAVControls.$hud.map { _ in () }.eraseToAnyPublisher(),
+            model.systemAVControls.$input.map { _ in () }.eraseToAnyPublisher(),
+            model.$isIslandVisible.map { _ in () }.eraseToAnyPublisher(),
+            model.$islandScreenLayout.map { _ in () }.eraseToAnyPublisher(),
+            model.$isMirrorPresented.map { _ in () }.eraseToAnyPublisher(),
+            model.$isTeleprompterPresented.map { _ in () }.eraseToAnyPublisher(),
+            model.$isFirstLaunchOnboardingActive.map { _ in () }.eraseToAnyPublisher(),
+            model.voiceInput.isCapturingInputPublisher.map { _ in () }.eraseToAnyPublisher(),
+            NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+                .map { _ in () }.eraseToAnyPublisher()
+        ]
+        Publishers.MergeMany(updates)
+            .sink { [weak self] in
+                Task { @MainActor [weak self] in self?.updateSystemAVHUD() }
+            }
+            .store(in: &cancellables)
+    }
+
+    private func systemAVHUDLayout(for displayID: CGDirectDisplayID?) -> ScreenOverlayLayout? {
+        guard let model = runningModel, !isTerminating, !isScreenshotSessionActive, !isClipboardPresentationActive,
+              lockScreenOverlayController?.isScreenLocked != true, islandPlacementController?.isSelecting != true,
+              !model.voiceInput.isCapturingInput, !model.isMirrorPresented, !model.isTeleprompterPresented,
+              !model.isFirstLaunchOnboardingActive else { return nil }
+        let layouts = overlayCoordinator?.isRunning == true ? overlayCoordinator?.layouts ?? []
+            : ScreenLayoutEngine(configuration: model.settingsStore.settings.islandScreenConfiguration)
+                .layouts(for: NSScreen.screens.compactMap(ScreenSnapshot.init(screen:)))
+        if let displayID { return layouts.first { $0.displayID == displayID } }
+        let point = NSEvent.mouseLocation
+        return layouts.first { $0.screenFrame.contains(point) } ?? overlayCoordinator?.activeLayout ?? layouts.first
+    }
+
+    private func updateSystemAVHUD() {
+        guard let model = runningModel else { return }
+        let hud = model.systemAVControls.hud
+        let showsMuteMarker = !model.isIslandVisible && model.systemAVControls.input?.isMuted == true
+        guard hud != nil || showsMuteMarker,
+              let layout = systemAVHUDLayout(for: hud?.displayID) else {
+            if hud != nil { model.systemAVControls.clearHUD() }
+            systemAVHUDPresenter.hide()
+            return
+        }
+        let notices = model.notices.left + model.notices.right
+        let screen = NSScreen.screens.compactMap(ScreenSnapshot.init(screen:)).first { $0.displayID == layout.displayID }
+        let compact = hud == nil ? screen.flatMap { noticePresenter?.compactFrame(for: $0, notices: notices) } : nil
+        systemAVHUDPresenter.show(
+            hud, microphoneMuted: showsMuteMarker, layout: layout, compactFrame: compact,
+            settings: model.settingsStore.settings.islandSettings(for: layout), languageStore: model.languageStore
+        )
     }
 
     private func updateOverlayRuntime() {
@@ -1947,7 +2011,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         contextNoteController?.setScreenshotActive(active)
         guard isScreenshotSessionActive != active else { return }
         isScreenshotSessionActive = active
-        if active { AppModel.shared.clearUserCareMessage() }
+        if active {
+            AppModel.shared.clearUserCareMessage()
+            AppModel.shared.systemAVControls.clearHUD()
+        }
+        updateSystemAVHUD()
         if !active {
             setScreenshotLiveCaptureActive(false)
             setScreenshotFrozenPresentationActive(false)

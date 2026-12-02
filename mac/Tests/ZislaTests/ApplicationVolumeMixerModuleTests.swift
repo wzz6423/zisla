@@ -35,28 +35,36 @@ struct ApplicationVolumeMixerModuleTests {
         ))
     }
 
-    @Test(arguments: [false, true], [136.0, 300.0]) @MainActor
-    func unavailableMessagesStayCenteredWithoutAPageHeading(isSupported: Bool, height: Double) throws {
-        let backend = VolumeLayoutBackend(isSupported: isSupported)
+    @Test(arguments: [false, true]) @MainActor
+    func appMixerAvailabilityDoesNotHideSystemSettings(isSupported: Bool) async throws {
         let suite = "Zisla.ApplicationVolumeLayout.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let service = ApplicationVolumeMixerService(
-            monitor: VolumeLayoutMonitor(), backend: backend,
+            monitor: VolumeLayoutMonitor(), backend: VolumeLayoutBackend(isSupported: isSupported),
             ownProcessIdentifier: -1, ownBundleIdentifier: "fixture.zisla", defaults: defaults
         )
-        let actual = try renderedContentBounds(ApplicationVolumeMixerModuleView(service: service), height: height)
-        let reference = EmptyState(
-            symbol: isSupported ? "speaker.wave.2" : "speaker.slash",
-            title: AppLocalization.text(isSupported ? "暂无正在播放声音的应用" : "应用音量混音器"),
-            detail: AppLocalization.text(isSupported
-                ? "播放音乐或视频后，应用会显示在这里。"
-                : "应用音量需要 macOS 14.4 或更高版本")
-        )
-        // Glyph ink can be asymmetric; compare against the same content centered by SwiftUI on this OS.
-        let expected = try renderedContentBounds(reference, height: height)
-        #expect(actual == expected,
-                "The module message must match the position and size of a standalone centered empty state")
+        let controls = SystemAVControls(pollInterval: nil)
+        let store = FeatureSettingsStore(defaults: defaults)
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let host = NSHostingView(rootView: ApplicationVolumeMixerModuleView(service: service, controls: controls, settingsStore: store)
+            .environment(\.locale, AppLanguage.english.locale))
+        host.sizingOptions = []
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 752, height: 300),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        host.layoutSubtreeIfNeeded()
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        host.layoutSubtreeIfNeeded()
+
+        let title = AppLocalization.string("系统音视频设置", locale: AppLanguage.english.locale)
+        #expect(accessibleElement(in: host) { $0.contains(title) } != nil)
+        #expect(!window.isVisible)
     }
 
     @Test(arguments: [false, true]) @MainActor
@@ -85,7 +93,10 @@ struct ApplicationVolumeMixerModuleTests {
         #expect((service.errorMessage != nil) == hasFailure)
 
         _ = NSApplication.shared
-        let host = NSHostingView(rootView: ApplicationVolumeMixerModuleView(service: service)
+        let host = NSHostingView(rootView: ApplicationVolumeMixerModuleView(
+            service: service, controls: SystemAVControls(pollInterval: nil),
+            settingsStore: FeatureSettingsStore(defaults: defaults)
+        )
             .environment(\.colorScheme, .dark))
         host.sizingOptions = []
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 752, height: 136),
@@ -106,12 +117,8 @@ struct ApplicationVolumeMixerModuleTests {
         #expect(scrollView.verticalScroller is ThinScroller)
         #expect(scrollView.scrollerStyle == .legacy)
         let document = try #require(scrollView.documentView)
-        #expect(abs(scrollView.frame.width - 728) <= 1)
-        if hasFailure {
-            #expect(scrollView.frame.height > 50 && scrollView.frame.height < 112)
-        } else {
-            #expect(abs(scrollView.frame.height - 112) <= 1)
-        }
+        #expect(abs(scrollView.frame.width - 752) <= 1)
+        #expect(abs(scrollView.frame.height - 136) <= 1)
         #expect(document.bounds.height > scrollView.contentView.bounds.height)
         let initialOffset = scrollView.contentView.bounds.minY
         scrollView.contentView.scroll(to: CGPoint(
@@ -148,7 +155,10 @@ struct ApplicationVolumeMixerModuleTests {
         _ = NSApplication.shared
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }
-        let host = NSHostingView(rootView: ApplicationVolumeMixerModuleView(service: service)
+        let host = NSHostingView(rootView: ApplicationVolumeMixerModuleView(
+            service: service, controls: SystemAVControls(pollInterval: nil),
+            settingsStore: FeatureSettingsStore(defaults: defaults)
+        )
             .environment(\.locale, AppLanguage.english.locale))
         host.sizingOptions = []
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 752, height: 136),
@@ -225,30 +235,22 @@ struct ApplicationVolumeMixerModuleTests {
     }
 
     @MainActor
-    private func renderedContentBounds(_ content: some View, height: Double) throws -> CGRect {
-        let renderer = ImageRenderer(content: content
-            .frame(width: 752, height: height)
-            .background(.black)
-            .environment(\.colorScheme, .dark))
-        renderer.scale = 1
-        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
-        var minX = bitmap.pixelsWide
-        var maxX = 0
-        var minY = bitmap.pixelsHigh
-        var maxY = 0
-        for y in 0..<bitmap.pixelsHigh {
-            for x in 0..<bitmap.pixelsWide {
-                let color = try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB))
-                if max(color.redComponent, color.greenComponent, color.blueComponent) > 0.1 {
-                    minX = min(minX, x)
-                    maxX = max(maxX, x)
-                    minY = min(minY, y)
-                    maxY = max(maxY, y)
+    private func accessibleElement(in root: NSObject, matching predicate: (String) -> Bool) -> NSObject? {
+        let label = NSSelectorFromString("accessibilityLabel")
+        let children = NSSelectorFromString("accessibilityChildren")
+        var visited = Set<ObjectIdentifier>()
+        func find(in object: NSObject) -> NSObject? {
+            guard visited.insert(ObjectIdentifier(object)).inserted else { return nil }
+            if object.responds(to: label), let value = object.value(forKey: "accessibilityLabel") as? String,
+               predicate(value) { return object }
+            if object.responds(to: children) {
+                for child in object.value(forKey: "accessibilityChildren") as? [NSObject] ?? [] {
+                    if let match = find(in: child) { return match }
                 }
             }
+            return nil
         }
-        try #require(maxX > minX && maxY > minY)
-        return CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
+        return find(in: root)
     }
 }
 

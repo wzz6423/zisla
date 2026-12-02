@@ -137,7 +137,7 @@ export const de: SiteContent = {
       },
       volumeMixer: {
         name: 'Lautstärkemixer für Apps',
-        caption: 'Regeln Sie Lautstärke und Stummschaltung einzeln für Apps, die Audio abspielen. Erfordert macOS 14.4 oder neuer und die Berechtigung zur Aufnahme von Systemaudio. Lautstärkeeinstellungen bleiben je Anwendung gespeichert; veraltete Audioquellen verschwinden, wenn die Wiedergabe endet.',
+        caption: 'Regeln Sie Lautstärke und Stummschaltung einzeln für Apps, die Audio abspielen. Erfordert macOS 14.4 oder neuer und die Berechtigung zur Aufnahme von Systemaudio. Lautstärkeeinstellungen bleiben je Anwendung gespeichert; veraltete Audioquellen verschwinden, wenn die Wiedergabe endet. Passe Systemlautstärke und Bildschirmhelligkeit an, schalte das Standardmikrofon stumm und erhalte im Mixer Hinweise zur Kamera- oder Mikrofonnutzung.',
         points: ['Lautstärke pro App', 'Einzeln stummschalten', 'macOS 14.4+'],
       },
       toolbox: {
@@ -491,6 +491,19 @@ export const de: SiteContent = {
         "shortcuts": "Wiedergabeknöpfe und Regler; kein festes Kürzel.",
         "permissions": "Mixer benötigt macOS 14.4+ und Systemaudioaufnahme. Geräte hängen von Verbindungen ab; Bluetooth kann eine Berechtigung benötigen.",
         "output": "Ausgabegerät ist die Systemwahl. App-Lautstärken werden lokal gespeichert; keine Dateiausgabe."
+      },
+      "system-av": {
+        "title": "Systemsteuerung für Ton und Bild",
+        "summary": "Passe Systemlautstärke und Bildschirmhelligkeit an, schalte das Standardmikrofon stumm und erhalte im Mixer Hinweise zur Kamera- oder Mikrofonnutzung.",
+        "entry": "Insel → App-Lautstärkemixer → Systemeinstellungen für Ton und Bild",
+        "steps": [
+          "Öffne die Systemeinstellungen für Ton und Bild und aktiviere die gewünschten Regler und Hinweise einzeln. Verwende die Schieberegler für Ausgabe und Helligkeit oder die Stummtaste für das aktuelle Eingabegerät.",
+          "Aktiviere DDC/CI im Menü des externen Monitors. Der Mixer zeigt nur die Regler für Helligkeit und Lautsprecherlautstärke an, die Monitor und Verbindung melden.",
+          "Wähle die eingeklappte oder kompakt ausgeklappte Anzeige. Rückmeldungen für Tastaturbeleuchtung und Feststelltaste lassen sich einzeln aktivieren. Ist die Ersatzanzeige nicht verfügbar, verarbeitet macOS die Tasten."
+        ],
+        "shortcuts": "Control–Option–Command–M schaltet das Mikrofon stumm oder wieder ein. Einen neuen Kurzbefehl kannst du im selben Bereich aufzeichnen.",
+        "permissions": "Die Ersatzanzeige für Lautstärke und Helligkeit benötigt Eingabeüberwachung und Bedienungshilfen. Tastaturrückmeldungen benötigen Eingabeüberwachung. App-Lautstärke benötigt die Systemaudioaufnahme.",
+        "output": "Die Nutzungshinweise lesen nur den Aktivitätsstatus. Ein rot durchgestrichenes Mikrofon zeigt an, dass der Standardeingang nachweislich stummgeschaltet ist."
       }
     },
     "workflowsTitle": "Kurze Ablaufdemos",

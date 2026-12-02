@@ -48,7 +48,7 @@ Per gli strumenti senza una fonte locale stabile, `zislactl` consente a script, 
 
 ### Accessi e flussi di lavoro attuali
 
-L'isola contiene 12 moduli: Home, Trasferimento, Appunti, Monitoraggio AI, Suoni della tastiera, Download, Agenda, Posta, Note, Mixer del volume delle applicazioni, Utilità e Sistema. I dettagli della batteria sono in Sistema; la visualizzazione nella schermata di blocco è separata. Apri gli strumenti PDF, immagini e audio dalle impostazioni e lo studio di registrazione dalle impostazioni o dalla barra dei menu.
+L'isola contiene 12 moduli: Home, Trasferimento, Appunti, Monitoraggio AI, Suoni della tastiera, Download, Agenda, Posta, Note, Mixer del volume delle applicazioni, Utilità e Sistema. I dettagli della batteria sono in Sistema; la visualizzazione nella schermata di blocco è separata. Apri gli strumenti PDF, immagini e audio dalle impostazioni e lo studio di registrazione dalle impostazioni o dalla barra dei menu. Regola volume di uscita e luminosità, disattiva il microfono predefinito e ricevi avvisi di utilizzo di fotocamera e microfono dal mixer.
 
 - **Registrazione e creazione:** registra uno schermo, una finestra o un'area con audio di sistema, microfono e fotocamera facoltativi. Modifica sottotitoli, zoom ed effetti per ritratto e voce su più tracce, visualizza l'anteprima ed esporta video, GIF, Live Photo o audio. Gli strumenti immagini offrono 9 operazioni locali; quelli audio ne offrono 27.
 - **Mixer e riproduzione:** macOS 14.4+ supporta volume e silenziamento per app. Scegli l'uscita audio nell'area media e le preferenze del lettore nelle impostazioni.
