@@ -46,6 +46,39 @@ struct OverlayCoordinatorTests {
     }
 
     @Test @MainActor
+    func hoverExpansionUsesTheDestinationDisplayAndLeavesExplicitRevealsAlone() throws {
+        let first = ScreenSnapshot(displayID: 201, frame: CGRect(x: -100_000, y: -100_000, width: 1440, height: 900),
+                                   visibleFrame: CGRect(x: -100_000, y: -100_000, width: 1440, height: 875))
+        let second = ScreenSnapshot(displayID: 202, frame: CGRect(x: -102_000, y: -100_000, width: 1440, height: 900),
+                                    visibleFrame: CGRect(x: -102_000, y: -100_000, width: 1440, height: 875))
+        let content = NSView()
+        let coordinator = OverlayCoordinator(contentView: content)
+        coordinator.screenSnapshotProvider = { [first, second] }
+        var hoveredDisplays: [UInt32] = []
+        coordinator.onHoverExpansion = { hoveredDisplays.append($0) }
+        coordinator.start()
+        defer { coordinator.stop() }
+
+        let firstTrigger = try #require(coordinator.layouts.first { $0.displayID == first.displayID }).triggerFrame
+        let point = CGPoint(x: firstTrigger.midX, y: firstTrigger.midY)
+        coordinator.collapsedControlContainsPoint = { $0 == point }
+        coordinator.handlePointer(at: point)
+        #expect(hoveredDisplays.isEmpty)
+
+        coordinator.collapsedControlContainsPoint = nil
+        coordinator.handlePointer(at: point)
+        coordinator.handlePointer(at: point)
+        #expect(hoveredDisplays == [first.displayID])
+        #expect(!(try #require(content.window)).isKeyWindow)
+
+        coordinator.collapseImmediately()
+        let secondTrigger = try #require(coordinator.layouts.first { $0.displayID == second.displayID }).triggerFrame
+        coordinator.showExpanded(at: CGPoint(x: secondTrigger.midX, y: secondTrigger.midY))
+        #expect(coordinator.activeDisplayID == second.displayID)
+        #expect(hoveredDisplays == [first.displayID])
+    }
+
+    @Test @MainActor
     func onboardingLevelOverrideRestoresLatestPreferenceWithoutStartingServices() {
         let coordinator = OverlayCoordinator(contentView: NSView())
         coordinator.setCollapsedOnTop(false)

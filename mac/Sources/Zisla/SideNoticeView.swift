@@ -15,6 +15,7 @@ final class SideNoticeDisplayState: ObservableObject {
     @Published var compactWingHeight: CGFloat = 34
     @Published var reserveCompactWing = false
     @Published var compactStatusHidden = false
+    @Published var aiAttentionBadge: CompactAIAttentionBadge?
     @Published var isIdleNotch = false
     var compactStatusIDs: Set<String> = []
     /// Physical notch width; the detailed music layout must leave a gap here in the center. 0 on simulated-island devices.
@@ -226,6 +227,7 @@ struct CompactStatusBarView: View {
     var onStatusHidden: () -> Void
     var onCompactLengthChanged: (CGFloat) -> Void = { _ in }
     var onJoinMeeting: (String) -> Void = { _ in }
+    var onOpenAIAttention: () -> Void = {}
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -263,7 +265,7 @@ struct CompactStatusBarView: View {
                 panelFrame: CGRect(origin: .zero, size: geometry.size), animation: nil
             )
             CompactStatusBarSurface(frame: layout.frame, panelFrame: layout.panelFrame) { size in
-                if displayState.isIdleNotch {
+                if displayState.isIdleNotch, displayState.aiAttentionBadge == nil {
                     CompactIslandShape(layoutStyle: settings.islandLayoutStyle)
                         .fill(.black)
                         .frame(width: size.width, height: size.height)
@@ -286,7 +288,53 @@ struct CompactStatusBarView: View {
             ? VoiceRecordingIslandGeometry.bottomCornerRadius : nil
         let shape = CompactIslandShape(layoutStyle: settings.islandLayoutStyle,
                                        pillCornerRadius: pillCornerRadius)
-        return ZStack {
+        return Group {
+            if let badge = displayState.aiAttentionBadge {
+                let regions = badge.divide(CGRect(origin: .zero, size: size), flipped: true)
+                ZStack {
+                    if !displayState.isIdleNotch {
+                        compactRegularContent(information: information, progressPriority: progressPriority,
+                                              size: regions.status.size, at: date,
+                                              animatesLogo: animatesLogo, pillCornerRadius: pillCornerRadius)
+                            .position(x: regions.status.midX, y: regions.status.midY)
+                    }
+                    CompactAIAttentionButton(badge: badge, action: onOpenAIAttention)
+                        .frame(width: regions.badge.width, height: regions.badge.height)
+                        .position(x: regions.badge.midX, y: regions.badge.midY)
+                }
+                .frame(width: size.width, height: size.height)
+            } else {
+                compactRegularContent(information: information, progressPriority: progressPriority, size: size,
+                                      at: date, animatesLogo: animatesLogo, pillCornerRadius: pillCornerRadius)
+            }
+        }
+        .background(compactStatusBackground(cornerRadius: pillCornerRadius))
+        .clipShape(shape)
+        .contentShape(shape)
+        // SwiftUI's top safe area would push the bar away from the physical notch.
+        .ignoresSafeArea(edges: .top)
+        .environment(\.colorScheme, .dark)
+        .environment(\.mediaVisualizationStyle, settingsStore.settings.mediaVisualizationStyle)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: CompactStatusBarSwipeRecognizer.minimumDistance)
+                .onEnded { gesture in
+                    let vertical = displayState.islandEdge.isVertical
+                    guard CompactStatusBarSwipeRecognizer.hidesStatusContent(
+                        startLocation: vertical ? CGPoint(x: gesture.startLocation.y, y: gesture.startLocation.x) : gesture.startLocation,
+                        translation: vertical ? CGSize(width: gesture.translation.height, height: gesture.translation.width) : gesture.translation,
+                        containerWidth: vertical ? size.height : size.width
+                    ) else { return }
+                    displayState.compactStatusHidden = true
+                    onStatusHidden()
+                }
+        )
+    }
+
+    private func compactRegularContent(
+        information: FloatingIslandInformationLayout?, progressPriority: CompactStatusPriority?, size: CGSize,
+        at date: Date, animatesLogo: Bool, pillCornerRadius: CGFloat?
+    ) -> some View {
+        ZStack {
             if let information {
                 FloatingIslandInformationView(layout: information,
                                               visualizationStyle: settingsStore.settings.mediaVisualizationStyle, item: media.snapshot, date: date,
@@ -323,7 +371,6 @@ struct CompactStatusBarView: View {
             }
         }
         .frame(width: size.width, height: size.height)
-        .background(compactStatusBackground(cornerRadius: pillCornerRadius))
         .overlay {
             if displayState.noticesEnabled {
                 AIResultSweepOverlay(controller: resultSweep, edge: displayState.islandEdge)
@@ -343,28 +390,6 @@ struct CompactStatusBarView: View {
                 )
             }
         }
-        .clipShape(shape)
-        .contentShape(shape)
-        // NSHostingView's safe area can push the SwiftUI content down by a few
-        // points when the panel sits under the physical notch or the auto-hide
-        // menu bar. Ignoring the top safe area keeps the bar flush with the
-        // panel's top edge (which itself is anchored to screen.frame.maxY).
-        .ignoresSafeArea(edges: .top)
-        .environment(\.colorScheme, .dark)
-        .environment(\.mediaVisualizationStyle, settingsStore.settings.mediaVisualizationStyle)
-        .simultaneousGesture(
-            DragGesture(minimumDistance: CompactStatusBarSwipeRecognizer.minimumDistance)
-                .onEnded { gesture in
-                    let vertical = displayState.islandEdge.isVertical
-                    guard CompactStatusBarSwipeRecognizer.hidesStatusContent(
-                        startLocation: vertical ? CGPoint(x: gesture.startLocation.y, y: gesture.startLocation.x) : gesture.startLocation,
-                        translation: vertical ? CGSize(width: gesture.translation.height, height: gesture.translation.width) : gesture.translation,
-                        containerWidth: vertical ? size.height : size.width
-                    ) else { return }
-                    displayState.compactStatusHidden = true
-                    onStatusHidden()
-                }
-        )
     }
 
     private var isPlaybackProgressActive: Bool {

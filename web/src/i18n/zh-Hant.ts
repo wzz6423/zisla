@@ -397,7 +397,8 @@ export const zhHant: SiteContent = {
           "啟用受支援本機工具，或依 CLI 參考用 zislactl 回報工作。",
           "啟用所需供應商的額度監控，分別選擇 Antigravity 的 Gemini 與 Claude/GPT 監控和展示。監控 Gemini App 時，在 gemini.google.com/usage 登入同一 Google 帳號，並在網站額度憑證中儲存 Cookie；Gemini CLI 單獨選擇。",
           "查看取樣/重設時間和低額度提醒，瀏覽用量歷史或匯出 .xlsx。",
-          "AI 監控顯示執行中的 Rakazo 桌面版機器人。即使桌面應用程式已關閉，Zisla 也會從本機原生安裝匯入已記錄的 token 用量，歸入 Pi。Grok Build 從 ~/.grok/sessions 匯入已完成輪次。兩者保留原日期和模型，重複掃描不重複計數。"
+          "AI 監控顯示執行中的 Rakazo 桌面版機器人。即使桌面應用程式已關閉，Zisla 也會從本機原生安裝匯入已記錄的 token 用量，歸入 Pi。Grok Build 從 ~/.grok/sessions 匯入已完成輪次。兩者保留原日期和模型，重複掃描不重複計數。",
+          "在「設定 → AI」開啟「待我處理」。此選項預設關閉，需要啟用「AI 進度與用量」。靈動島收合時顯示等待你操作的 AI 任務數量。點擊數字或展開靈動島，即可在 AI 監控頂端查看這些任務。點擊有工作階段連結的任務可返回原工作階段。等待操作的任務清零後，數字消失。"
         ],
         "shortcuts": "使用 AI 監控或設定，沒有固定全域快捷鍵。zislactl 使用文件中的命令列參數。",
         "permissions": "本機活動偵測讀取結構化狀態。額度檢查連接供應商；可選文字/錄影 AI 編輯使用所選模型或 CLI。",

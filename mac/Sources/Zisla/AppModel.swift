@@ -466,6 +466,13 @@ final class AppModel: ObservableObject {
         }
     }
 
+    @discardableResult
+    func selectAIAttentionIfPending() -> Bool {
+        guard AIAttentionQueue.count(in: aiMonitor.state.tasks, settings: settingsStore.settings) > 0 else { return false }
+        selectModule(.aiMonitor)
+        return true
+    }
+
     func selectAdjacentModule(in direction: IslandModuleNavigation.Direction, isRightToLeft: Bool) {
         selectModule(
             moduleNavigation.adjacentTarget(

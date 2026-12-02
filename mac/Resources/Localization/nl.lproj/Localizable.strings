@@ -3824,3 +3824,7 @@
 "编辑日程" = "Agenda-item bewerken";
 
 "按下 C 复制颜色" = "Druk op C om de kleur te kopiëren";
+
+"待我处理" = "Wacht op mijn actie";
+"在收起的灵动岛显示等待你操作的 AI 任务数量" = "Toon in het ingeklapte eiland het aantal AI-taken dat op jouw actie wacht";
+"待我处理的 AI 任务：%ld" = "AI-taken die op mijn actie wachten: %ld";

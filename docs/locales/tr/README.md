@@ -35,6 +35,8 @@ Müzik: Kevin MacLeod'dan “Funkorama” · [CC BY 4.0](https://creativecommons
 
 zisla; Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI ve diğer desteklenen kaynakların yerel etkinliğini izler. Görevleri, durumları, token eğilimlerini, katkı ısı haritalarını ve yan bildirimleri gösterir.
 
+Ayarlar → AI bölümünde “İşlemimi bekleyenler” seçeneğini açın. Bu seçenek varsayılan olarak kapalıdır ve yapay zekâ ilerleme ve kullanım izlemesi gerektirir. Daraltılmış ada, işlem yapmanızı bekleyen görevlerin sayısını gösterir. Bu görevleri Yapay Zekâ İzleme bölümünün başında görmek için sayıya tıklayın veya adayı genişletin. Oturum bağlantısı olan bir görevi seçerek oturuma dönebilirsiniz. Bekleyen görev kalmadığında sayı kaybolur.
+
 Kararlı bir yerel etkinlik kaynağı olmayan araçlarda `zislactl`, betiklerin, CI işlemlerinin ve araç kancalarının ilerleme, kullanım ve bildirim göndermesini sağlar; protokol durumu bu Mac'te kalır. Ayarlar yaygın yapay zekâ CLI'larını algılayabilir, kurabilir, güncelleyebilir ve kaldırabilir; yerel Skills öğelerini yönetebilir. Sağlayıcılar ve komutlar için [CLI entegrasyon başvurusuna](mac/Docs/cli-reference.md) bakın.
 
 ### Yararlı küçük işleri halledin

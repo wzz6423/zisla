@@ -35,6 +35,8 @@ Music: “Funkorama” by Kevin MacLeod · [CC BY 4.0](https://creativecommons.o
 
 zisla monitors local activity from Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI, and other supported sources. It shows tasks, status, token trends, contribution heatmaps, and side notices.
 
+In Settings → AI, turn on Needs My Attention. This option is off by default and requires AI Progress and Usage. The collapsed island shows how many AI tasks are waiting for you. Click the count or expand the island to see those tasks first in the AI monitor. Select a task with a session link to return to it. The count disappears when no tasks are waiting.
+
 For tools without a stable local activity source, `zislactl` lets scripts, CI, and tool hooks report progress, usage, and notifications while keeping protocol state on this Mac. Settings can also detect, install, update, and remove common AI CLIs and manage local Skills. See the [CLI integration reference](mac/Docs/cli-reference.md) for providers and commands.
 
 ### Handle the useful small things

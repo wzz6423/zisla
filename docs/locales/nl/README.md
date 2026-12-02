@@ -35,6 +35,8 @@ Muziek: “Funkorama” van Kevin MacLeod · [CC BY 4.0](https://creativecommons
 
 zisla volgt lokale activiteit van Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI en andere ondersteunde bronnen. Het toont taken, status, tokentrends, bijdragekaarten en zijmeldingen.
 
+Schakel ‘Wacht op mijn actie’ in via Instellingen → AI. Deze optie staat standaard uit en vereist bewaking van AI-voortgang en -gebruik. Het ingeklapte eiland toont hoeveel AI-taken op jouw actie wachten. Klik op het aantal of klap het eiland uit om die taken bovenaan de AI-monitor te zien. Selecteer een taak met een sessielink om naar die sessie terug te gaan. Het aantal verdwijnt zodra er geen taken meer wachten.
+
 Voor gereedschap zonder stabiele lokale activiteitsbron kunnen scripts, CI en hooks met `zislactl` voortgang, gebruik en meldingen doorgeven. De protocolstatus blijft op deze Mac. Instellingen kunnen ook veelgebruikte AI-CLI's detecteren, installeren, bijwerken en verwijderen en lokale Skills beheren. De [CLI-integratiereferentie](mac/Docs/cli-reference.md) beschrijft providers en opdrachten.
 
 ### Handige kleine taken uitvoeren

@@ -248,7 +248,8 @@ struct IslandRootView: View {
                                                                              displayedAntigravityGroups: model.settingsStore.settings.aiAccountBalanceDisplayedAntigravityGroups,
                                                                              monitoredGeminiSources: model.settingsStore.settings.aiAccountBalanceMonitoredGeminiSources,
                                                                              displayedGeminiSources: model.settingsStore.settings.aiAccountBalanceDisplayedGeminiSources,
-                                                                             language: model.languageStore.language)
+                                                                             language: model.languageStore.language,
+                                                                             prioritizesAttention: settingsStore.settings.aiAttentionQueueEnabled)
                                                     case .download:
                                                         DownloadModuleView(model: model)
                                                     case .agenda:

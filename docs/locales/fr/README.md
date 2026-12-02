@@ -35,6 +35,8 @@ Musique : « Funkorama » de Kevin MacLeod · [CC BY 4.0](https://creativecommon
 
 zisla surveille l'activité locale de Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI et d'autres sources prises en charge. Il affiche les tâches, leur état, les tendances de tokens, les cartes thermiques de contributions et les notifications latérales.
 
+Dans Réglages → IA, activez « Requiert mon intervention ». Cette option est désactivée par défaut et dépend du suivi de la progression et de l’utilisation de l’IA. L’île réduite affiche le nombre de tâches d’IA qui attendent votre intervention. Cliquez sur le compteur ou déployez l’île pour voir ces tâches en premier dans le suivi de l’IA. Sélectionnez une tâche avec un lien pour revenir à sa session. Le compteur disparaît lorsqu’il ne reste aucune tâche en attente.
+
 Pour les outils sans source d'activité locale stable, `zislactl` permet aux scripts, à la CI et aux hooks d'outils de signaler la progression, l'utilisation et les notifications en conservant l'état du protocole sur ce Mac. Les réglages peuvent aussi détecter, installer, mettre à jour et supprimer les CLI d'IA courantes et gérer les Skills locaux. Consultez la [référence d'intégration CLI](mac/Docs/cli-reference.md) pour les fournisseurs et les commandes.
 
 ### Gérer les petites tâches utiles

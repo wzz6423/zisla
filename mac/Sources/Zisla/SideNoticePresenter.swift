@@ -24,11 +24,13 @@ final class SideNoticePresenter {
     private var isPlacementSelectionActive = false
     private var transientMessage: String?
     private var statusIcons: [IslandStatusIcon] = []
+    private var aiAttentionCount = 0
     private var availableStatusIcons: [IslandStatusIcon] {
         statusIcons.filter { !$0.isSystemMonitor || settingsStore.settings.systemMonitorEnabled }
     }
     var onCompactLayoutChanged: ((CGDirectDisplayID, Bool, CGFloat?, CGFloat?, CGSize?) -> Void)?
     var onJoinMeeting: ((String) -> Void)?
+    var onOpenAIAttention: ((CGPoint) -> Void)?
     private var isStopped = false
     private let now: () -> Date
     private let reduceMotion: () -> Bool
@@ -112,6 +114,12 @@ final class SideNoticePresenter {
     func setDisplayIDs(_ displayIDs: Set<UInt32>) {
         guard configuredDisplayIDs != displayIDs else { return }
         configuredDisplayIDs = displayIDs
+        updatePanels()
+    }
+
+    func setAIAttentionCount(_ count: Int) {
+        guard aiAttentionCount != count else { return }
+        aiAttentionCount = count
         updatePanels()
     }
 
@@ -273,7 +281,7 @@ final class SideNoticePresenter {
             let presentation = compactBarPresentation(
                 for: snapshot, layout: screenLayout, configuration: configuration, settings: settings,
                 notices: displayState.compactStatusHidden && !isSweeping ? [] : compactNotices,
-                isSweeping: isSweeping, displayCount: snapshots.count
+                isSweeping: isSweeping, displayCount: snapshots.count, showsAIAttention: noticesEnabled
             )
             let compactBarFrame = presentation?.frame
                 ?? (screenLayout.style == .pill ? screenLayout.collapsedFrame : layoutEngine.compactBarFrame(for: snapshot))
@@ -416,16 +424,34 @@ final class SideNoticePresenter {
         let isSweeping = noticesEnabled && resultSweep.current != nil
         return compactBarPresentation(
             for: snapshot, layout: layout, configuration: configuration, settings: settings,
-            notices: statusHidden && !isSweeping ? [] : notices, isSweeping: isSweeping, displayCount: snapshots.count
+            notices: statusHidden && !isSweeping ? [] : notices, isSweeping: isSweeping,
+            displayCount: snapshots.count, showsAIAttention: noticesEnabled
         )?.frame
     }
 
     private struct CompactBarPresentation {
         let frame: CGRect
         let isIdleNotch: Bool
+        var aiAttentionBadge: CompactAIAttentionBadge?
     }
 
     private func compactBarPresentation(
+        for snapshot: ScreenSnapshot, layout: ScreenOverlayLayout, configuration: ScreenLayoutConfiguration,
+        settings: FeatureSettings, notices: [IslandNotice], isSweeping: Bool, displayCount: Int,
+        showsAIAttention: Bool
+    ) -> CompactBarPresentation? {
+        let status = regularCompactBarPresentation(for: snapshot, layout: layout, configuration: configuration,
+                                                   settings: settings, notices: notices,
+                                                   isSweeping: isSweeping, displayCount: displayCount)
+        guard showsAIAttention, aiAttentionCount > 0 else { return status }
+        let bounds = layout.placementMode == .custom ? layout.placementBounds : snapshot.frame
+        let placement = CompactAIAttentionBadge.place(count: aiAttentionCount, nextTo: status?.frame ?? layout.collapsedFrame,
+                                                      along: layout.edge, in: bounds)
+        return CompactBarPresentation(frame: placement.frame, isIdleNotch: status?.isIdleNotch ?? true,
+                                      aiAttentionBadge: placement.badge)
+    }
+
+    private func regularCompactBarPresentation(
         for snapshot: ScreenSnapshot, layout: ScreenOverlayLayout, configuration: ScreenLayoutConfiguration,
         settings: FeatureSettings, notices: [IslandNotice], isSweeping: Bool, displayCount: Int
     ) -> CompactBarPresentation? {
@@ -521,6 +547,9 @@ final class SideNoticePresenter {
     ) {
         let displayState = panels.displayState
         let showsCompactBar = presentation != nil
+        let badge = presentation?.aiAttentionBadge
+        let badgeVisibilityChanged = (displayState.aiAttentionBadge != nil) != (badge != nil)
+        displayState.update(\.aiAttentionBadge, to: badge)
         guard showsCompactBar || (panels.compactBar?.isVisible == true && !displayState.isIdleNotch) else {
             panels.hideCompactBar()
             return
@@ -550,9 +579,9 @@ final class SideNoticePresenter {
             notices: displayState.compactStatusHidden ? [] : notices, icons: displayState.statusIcons,
             settings: settings, item: media.snapshot, at: date
         )
-        panel.ignoresMouseEvents = isIdleNotch || Self.compactPanelIgnoresMouseEvents(
+        panel.ignoresMouseEvents = badge == nil && (isIdleNotch || Self.compactPanelIgnoresMouseEvents(
             statusIcons: displayState.statusIcons, information: information
-        )
+        ))
         panel.level = isScreenshotActive ? IslandPanel.onBottomLevel : IslandPanel.onTopLevel
         if settings.islandLayoutStyle == .pill && !settings.islandCollapsedOnTop {
             panel.level = IslandPanel.onBottomLevel
@@ -563,6 +592,7 @@ final class SideNoticePresenter {
             panels.compactResizeTask?.cancel()
             panels.compactResizeTask = nil
             let animated = !reduceMotion()
+                && !badgeVisibilityChanged
                 && panels.compactConfiguration == configuration
                 && panels.compactScreenFrame == snapshot.frame
             if !showsCompactBar && !animated {
@@ -680,7 +710,14 @@ final class SideNoticePresenter {
             pomodoro: pomodoro,
             onStatusHidden: { [weak self] in self?.updatePanels() },
             onCompactLengthChanged: { [weak self] _ in self?.updatePanels() },
-            onJoinMeeting: { [weak self] in self?.onJoinMeeting?($0) }
+            onJoinMeeting: { [weak self] in self?.onJoinMeeting?($0) },
+            onOpenAIAttention: { [weak self, weak panels] in
+                guard let panels, panels.compactBar?.isVisible == true,
+                      let badge = panels.displayState.aiAttentionBadge,
+                      let frame = panels.displayState.compactLayout?.frame else { return }
+                let button = badge.divide(frame, flipped: false).badge
+                self?.onOpenAIAttention?(CGPoint(x: button.midX, y: button.midY))
+            }
         )
         let hostingView = NSHostingView(
             rootView: AppLanguageEnvironment(languageStore: languageStore, content: rootView)
@@ -710,6 +747,20 @@ final class SideNoticePresenter {
             $0.presentation.priority == .focusCountdown || $0.presentation.priority == .meeting
         } == true
         return !statusIcons.isEmpty && !showsControls && information?.countdowns.isEmpty != false
+    }
+
+    func hasVisibleAIAttention(on displayID: CGDirectDisplayID) -> Bool {
+        guard let panels = panelsByDisplayID[displayID] else { return false }
+        return panels.compactBar?.isVisible == true && panels.displayState.aiAttentionBadge != nil
+    }
+
+    func containsCompactAIAttentionControl(at point: CGPoint) -> Bool {
+        panelsByDisplayID.values.contains { panels in
+            guard panels.compactBar?.isVisible == true,
+                  let badge = panels.displayState.aiAttentionBadge,
+                  let frame = panels.displayState.compactLayout?.frame else { return false }
+            return badge.divide(frame, flipped: false).badge.contains(point)
+        }
     }
 
     func containsCompactPomodoroControl(at point: CGPoint) -> Bool {

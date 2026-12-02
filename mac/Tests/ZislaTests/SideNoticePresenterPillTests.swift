@@ -1463,6 +1463,96 @@ struct SideNoticePresenterPillTests {
         }
     }
 
+    @Test(arguments: IslandEdge.allCases, ["media-active-fixture", "browser-download-fixture"])
+    func attentionPreservesTheExistingCompactStatus(edge: IslandEdge, noticeID: String) throws {
+        let fixture = try Fixture(edge: edge)
+        defer { fixture.close() }
+        fixture.reducesMotion = true
+        let notice = IslandNotice(id: noticeID, title: "Fixture")
+        fixture.queue.enqueue(notice, expiresAfter: nil)
+        let presenter = fixture.presenter
+        presenter.setScreenLocked(false)
+        let original = try #require(presenter.compactFrame(for: fixture.screen, notices: [notice], at: fixture.date))
+        let host = try #require(NSApplication.shared.windows.compactMap {
+            $0.contentView as? NSHostingView<AppLanguageEnvironment<CompactStatusBarView>>
+        }.first { $0.rootView.content.settingsStore === fixture.settings && $0.window?.isVisible == true })
+        let selected = try #require(host.rootView.content.selectedCompactStatusPriority)
+
+        presenter.setAIAttentionCount(12)
+        let expanded = try #require(presenter.compactFrame(for: fixture.screen, notices: [notice], at: fixture.date))
+        let badge = try #require(host.rootView.content.displayState.aiAttentionBadge)
+        let regions = badge.divide(expanded, flipped: false)
+        #expect(badge.count == 12)
+        #expect(regions.status == original)
+        #expect(fixture.screen.frame.contains(expanded))
+        #expect(host.rootView.content.selectedCompactStatusPriority == selected)
+        #expect(!presenter.containsCompactAIAttentionControl(at: CGPoint(x: original.midX, y: original.midY)))
+        #expect(presenter.containsCompactAIAttentionControl(at: CGPoint(x: regions.badge.midX, y: regions.badge.midY)))
+
+        presenter.setAIAttentionCount(0)
+        #expect(presenter.compactFrame(for: fixture.screen, notices: [notice], at: fixture.date) == original)
+        #expect(host.rootView.content.displayState.aiAttentionBadge == nil)
+        #expect(host.rootView.content.selectedCompactStatusPriority == selected)
+    }
+
+    @Test
+    func attentionBadgeWakesOnlyTheDesignatedDisplayAndOpensOnThatDisplay() async throws {
+        let fixture = try Fixture(edge: .top)
+        defer { fixture.close() }
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        fixture.reducesMotion = true
+        fixture.screen = Self.notchedScreen
+        let other = ScreenSnapshot(displayID: fixture.screen.displayID + 1,
+                                   frame: CGRect(x: 15_000, y: 0, width: 1800, height: 1100),
+                                   visibleFrame: CGRect(x: 15_000, y: 0, width: 1800, height: 1076))
+        fixture.additionalScreens = [other]
+        fixture.settings.settings.islandLayoutStyle = .notch
+        fixture.settings.settings.idleIslandVisible = false
+        fixture.settings.settings.sideNoticesEnabled = false
+        let presenter = fixture.presenter
+        presenter.setDisplayIDs([fixture.screen.displayID])
+        presenter.setScreenLocked(false)
+        #expect(presenter.compactFrame(for: fixture.screen, notices: []) == nil)
+
+        var openedAt: CGPoint?
+        presenter.onOpenAIAttention = { openedAt = $0 }
+        presenter.setAIAttentionCount(2)
+        #expect(presenter.hasVisibleAIAttention(on: fixture.screen.displayID))
+        #expect(!presenter.hasVisibleAIAttention(on: other.displayID))
+        #expect(presenter.compactFrame(for: other, notices: []) == nil)
+        let host = try #require(NSApplication.shared.windows.compactMap {
+            $0.contentView as? NSHostingView<AppLanguageEnvironment<CompactStatusBarView>>
+        }.first { $0.rootView.content.settingsStore === fixture.settings && $0.window?.isVisible == true })
+        for _ in 0..<4 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+        func findBadge(in object: NSObject) -> NSObject? {
+            if object.responds(to: NSSelectorFromString("accessibilityIdentifier")),
+               object.value(forKey: "accessibilityIdentifier") as? String == "ai-attention.open" { return object }
+            guard object.responds(to: NSSelectorFromString("accessibilityChildren")) else { return nil }
+            return (object.value(forKey: "accessibilityChildren") as? [NSObject] ?? []).lazy.compactMap(findBadge).first
+        }
+        let button = try #require(findBadge(in: host))
+        let press = NSSelectorFromString("accessibilityPerformPress")
+        try #require(button.responds(to: press))
+        _ = button.perform(press)
+        let point = try #require(openedAt)
+        #expect(fixture.screen.frame.contains(point))
+        #expect(presenter.containsCompactAIAttentionControl(at: point))
+        #expect(host.window?.isKeyWindow == false)
+
+        presenter.setExpandedIslandDisplayID(fixture.screen.displayID)
+        #expect(!presenter.hasVisibleAIAttention(on: fixture.screen.displayID))
+        presenter.setExpandedIslandDisplayID(nil)
+        #expect(presenter.hasVisibleAIAttention(on: fixture.screen.displayID))
+        presenter.setAIAttentionCount(0)
+        #expect(!presenter.hasVisibleAIAttention(on: fixture.screen.displayID))
+        #expect(presenter.compactFrame(for: fixture.screen, notices: []) == nil)
+        #expect(host.window?.isVisible == false)
+    }
+
     private static let notchedScreen = ScreenSnapshot(displayID: 7,
                                                       frame: CGRect(x: 20_000, y: 0, width: 1800, height: 1100),
                                                       visibleFrame: CGRect(x: 20_000, y: 0, width: 1800, height: 1056),

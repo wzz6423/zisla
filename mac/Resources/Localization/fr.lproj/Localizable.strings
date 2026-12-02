@@ -3820,3 +3820,7 @@
 "编辑日程" = "Modifier l’élément du calendrier";
 
 "按下 C 复制颜色" = "Appuyez sur C pour copier la couleur";
+
+"待我处理" = "Requiert mon intervention";
+"在收起的灵动岛显示等待你操作的 AI 任务数量" = "Affiche sur l’île réduite le nombre de tâches d’IA qui attendent votre intervention";
+"待我处理的 AI 任务：%ld" = "Tâches d’IA qui attendent mon intervention : %ld";

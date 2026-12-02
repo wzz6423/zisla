@@ -35,6 +35,8 @@
 
 zisla 可監控 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Grok、Kimi Code、Qwen Code、Qoder、ZCode、Zed Agent、Delta、Orca、TRAE、OpenCode、Harnext、WorkBuddy、WorkBuddy AI 等本地活動源，展示任務、狀態、token 趨勢、貢獻熱度圖和側邊通知。
 
+在「設定 → AI」開啟「待我處理」。此選項預設關閉，需要啟用「AI 進度與用量」。靈動島收合時顯示等待你操作的 AI 任務數量。點擊數字或展開靈動島，即可在 AI 監控頂端查看這些任務。點擊有工作階段連結的任務可返回原工作階段。等待操作的任務清零後，數字消失。
+
 對於沒有穩定本地活動源的工具，可通過 `zislactl` 讓腳本、CI 和工具 hook 上報進度、用量與通知，協議狀態始終儲存在這台 Mac 上。設定中還可檢測、安裝、更新和解除安裝常用 AI CLI，並管理本機 Skills。Provider 與命令見 [CLI 接入設計](mac/Docs/cli-reference.md)。
 
 ### 處理桌面上的細碎工作

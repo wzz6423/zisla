@@ -511,6 +511,20 @@ struct FeatureSettingsCompatibilityTests {
     }
 
     @Test
+    func aiAttentionQueueDefaultsOffAndPersistsSeparatelyFromMonitoring() throws {
+        #expect(!FeatureSettings.default.aiAttentionQueueEnabled)
+
+        let legacy = try JSONDecoder().decode(FeatureSettings.self, from: Data(#"{"aiProgressEnabled":true}"#.utf8))
+        #expect(legacy.aiProgressEnabled)
+        #expect(!legacy.aiAttentionQueueEnabled)
+
+        let saved = FeatureSettings(aiProgressEnabled: false, aiAttentionQueueEnabled: true)
+        let decoded = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(saved))
+        #expect(!decoded.aiProgressEnabled)
+        #expect(decoded.aiAttentionQueueEnabled)
+    }
+
+    @Test
     func collapsedProgressGlowDefaultsEnabledForNewAndLegacySettingsAndRoundTrips() throws {
         #expect(FeatureSettings.default.collapsedProgressGlowEnabled)
 

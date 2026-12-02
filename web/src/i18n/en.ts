@@ -403,7 +403,8 @@ export const en: SiteContent = {
           "Enable a supported local tool, or send a task with zislactl using the CLI reference.",
           "Enable monitoring for the desired provider. Set Antigravity Gemini and Claude/GPT monitoring and display separately. For Gemini App, sign in to the same Google account at gemini.google.com/usage and save its Cookie under Website quota credentials; select Gemini CLI separately.",
           "Read the sampling/reset time and low-quota notice; view usage history or export it as .xlsx.",
-          "AI monitoring shows running Rakazo Desktop bots. Zisla imports the native installation’s saved token usage under Pi even when the desktop app is closed. Grok Build imports completed turns from ~/.grok/sessions. Both retain original dates and models without counting repeated scans again."
+          "AI monitoring shows running Rakazo Desktop bots. Zisla imports the native installation’s saved token usage under Pi even when the desktop app is closed. Grok Build imports completed turns from ~/.grok/sessions. Both retain original dates and models without counting repeated scans again.",
+          "In Settings → AI, turn on Needs My Attention. This option is off by default and requires AI Progress and Usage. The collapsed island shows how many AI tasks are waiting for you. Click the count or expand the island to see those tasks first in the AI monitor. Select a task with a session link to return to it. The count disappears when no tasks are waiting."
         ],
         "shortcuts": "Use the AI monitor or Settings; no fixed global shortcut is required. zislactl accepts the documented command-line options.",
         "permissions": "Local activity detection reads structured state. Allowance checks contact the provider; optional AI text/recording edits use the model or CLI you select.",

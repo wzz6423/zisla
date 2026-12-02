@@ -444,6 +444,23 @@ test('image and audio capabilities describe the native operation counts and expo
   }
 });
 
+test('AI attention is explained consistently in every help catalog and README', () => {
+  const englishStep = english.help.guides.ai.steps.at(-1);
+  assert.match(englishStep, /Needs My Attention.*off by default.*Click the count or expand the island.*session link.*disappears/);
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale)?.help?.guides?.ai?.steps?.at(-1);
+    assert.equal(typeof authored, 'string', `${locale}: author the AI attention instructions`);
+    if (locale !== 'en') assert.notEqual(authored, englishStep);
+    assert.equal(site.getSiteContent(locale).help.guides.ai.steps.at(-1), authored);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(authored)), `${locale}: render the AI attention instructions`);
+    const prefix = locale === 'en' || locale === 'zh-Hans' ? '../..' : `../../docs/locales/${locale}`;
+    const name = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
+    for (const path of [`${prefix}/${name}`, `${prefix}/mac/${name}`]) {
+      assert.ok(readFileSync(new URL(path, import.meta.url), 'utf8').includes(authored), `${locale}: document AI attention in ${path}`);
+    }
+  }
+});
+
 test('Rakazo activity and token imports are documented in every locale', () => {
   assert.match(english.help.guides.ai.steps[3], /running Rakazo Desktop bots/);
   assert.match(english.help.guides.ai.steps[3], /saved token usage under Pi even when the desktop app is closed/);

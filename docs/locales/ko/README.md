@@ -35,6 +35,8 @@
 
 Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI와 지원 로컬 소스의 작업, 상태, token 추이, 활동 히트맵과 알림을 표시합니다.
 
+설정 → AI에서 ‘내 조치가 필요한 작업’을 켜세요. 기본적으로 꺼져 있으며 AI 진행 상황 및 사용량 모니터링을 켜야 합니다. 접힌 아일랜드에는 내 조치를 기다리는 AI 작업 수가 표시됩니다. 숫자를 클릭하거나 아일랜드를 펼치면 AI 모니터 상단에서 해당 작업을 볼 수 있습니다. 세션 링크가 있는 작업을 선택하면 원래 세션으로 돌아갑니다. 대기 중인 작업이 없으면 숫자가 사라집니다.
+
 안정적 로컬 소스가 없는 도구는 `zislactl`로 스크립트, CI, hook의 진행·사용량·알림을 보고하며 상태는 이 Mac에 남습니다. 설정에서 AI CLI 감지·설치·업데이트·삭제와 로컬 Skills 관리도 할 수 있습니다. [CLI 참조](mac/Docs/cli-reference.md)를 확인하세요.
 
 ### 작은 작업 처리하기

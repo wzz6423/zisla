@@ -1757,6 +1757,10 @@ struct SettingsView: View {
                                                         qoderRegions: settingsStore.settings.aiAccountBalanceQoderRegions,
                                                         geminiSources: settingsStore.settings.aiAccountBalanceMonitoredGeminiSources)
         return settingsGroup("AI 进度与用量") {
+            featureToggle("待我处理", detail: "在收起的灵动岛显示等待你操作的 AI 任务数量",
+                          symbol: "exclamationmark.circle.fill", keyPath: \.aiAttentionQueueEnabled)
+                .disabled(!settingsStore.settings.aiProgressEnabled)
+            rowDivider
             featureToggle("低额度提醒", detail: "", symbol: "gauge.with.dots.needle.67percent", keyPath: \.aiAccountBalanceNoticeEnabled)
                 .disabled(!model.settingsStore.settings.aiProgressEnabled
                     || !model.settingsStore.settings.sideNoticesEnabled)

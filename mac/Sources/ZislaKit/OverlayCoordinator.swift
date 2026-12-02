@@ -32,6 +32,7 @@ public final class OverlayCoordinator: NSObject {
     public var onActiveDisplayHasPhysicalNotchChanged: (@MainActor (Bool) -> Void)?
     public var onActiveLayoutChanged: (@MainActor (ScreenOverlayLayout?) -> Void)?
     public var onPinnedChanged: (@MainActor (Bool) -> Void)?
+    public var onHoverExpansion: (@MainActor (CGDirectDisplayID) -> Void)?
     public var collapsedControlContainsPoint: (@MainActor (CGPoint) -> Bool)?
     public private(set) var persistentPanelDisplayIDs: Set<CGDirectDisplayID> = []
 
@@ -479,6 +480,7 @@ public final class OverlayCoordinator: NSObject {
                     presentCurrentLayout()
                 }
             } else {
+                if !isExpanded { onHoverExpansion?(triggerLayout.displayID) }
                 setPointerInside(true)
             }
             return

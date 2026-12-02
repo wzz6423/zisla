@@ -35,6 +35,8 @@ Nhạc: “Funkorama” của Kevin MacLeod · [CC BY 4.0](https://creativecommo
 
 zisla theo dõi hoạt động cục bộ của Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI và các nguồn khác được hỗ trợ. Ứng dụng hiện tác vụ, trạng thái, xu hướng token, bản đồ nhiệt đóng góp và thông báo bên.
 
+Mở Cài đặt → AI và bật “Cần tôi xử lý”. Tùy chọn này tắt theo mặc định và yêu cầu bật theo dõi tiến độ và mức sử dụng AI. Khi thu gọn, đảo hiển thị số tác vụ AI đang chờ bạn thao tác. Nhấp vào số đó hoặc mở rộng đảo để xem các tác vụ này ở đầu danh sách Theo dõi AI. Chọn tác vụ có liên kết phiên để quay lại phiên đó. Số này biến mất khi không còn tác vụ nào đang chờ.
+
 Với công cụ không có nguồn hoạt động cục bộ ổn định, `zislactl` cho phép tập lệnh, CI và hook công cụ báo tiến độ, mức sử dụng, thông báo, trong khi trạng thái giao thức vẫn ở Mac này. Cài đặt cũng phát hiện, cài, cập nhật, gỡ CLI AI phổ biến và quản lý Skills cục bộ. Xem nhà cung cấp và lệnh trong [tham chiếu tích hợp CLI](mac/Docs/cli-reference.md).
 
 ### Những công cụ nhỏ hữu ích

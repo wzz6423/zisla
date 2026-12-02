@@ -35,6 +35,8 @@
 
 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Grok、Kimi Code、Qwen Code、Qoder、ZCode、Zed Agent、Delta、Orca、TRAE、OpenCode、Harnext、WorkBuddy、WorkBuddy AI などのローカル活動源を監視します。タスク、状態、token 推移、貢献ヒートマップと側面通知を表示します。
 
+「設定 → AI」で「対応が必要」をオンにします。初期設定ではオフです。この機能を使うには AI の進捗と使用量の監視を有効にしてください。アイランドを折りたたむと、操作待ちの AI タスク数が表示されます。件数をクリックするかアイランドを展開すると、AI 監視の上部に該当するタスクが表示されます。セッションへのリンクがあるタスクを選ぶと、元のセッションに戻れます。待機中のタスクがなくなると件数表示が消えます。
+
 安定したローカル活動源がないツールは、`zislactl` でスクリプト、CI、hook から進行、使用量、通知を報告できます。状態はこの Mac に保存します。設定で一般的な AI CLI の検出、導入、更新、削除とローカル Skills 管理も行えます。Provider とコマンドは [CLI リファレンス](mac/Docs/cli-reference.md) にあります。
 
 ### 小さな作業をまとめる

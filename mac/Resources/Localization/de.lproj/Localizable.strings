@@ -3825,3 +3825,7 @@
 "编辑日程" = "Kalendereintrag bearbeiten";
 
 "按下 C 复制颜色" = "C drücken, um Farbe zu kopieren";
+
+"待我处理" = "Braucht meine Aufmerksamkeit";
+"在收起的灵动岛显示等待你操作的 AI 任务数量" = "Zeigt auf der eingeklappten Insel die Anzahl der KI-Aufgaben, die auf eine Aktion von dir warten";
+"待我处理的 AI 任务：%ld" = "KI-Aufgaben, die auf meine Aktion warten: %ld";

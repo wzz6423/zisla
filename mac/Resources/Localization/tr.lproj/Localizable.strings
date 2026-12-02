@@ -3824,3 +3824,7 @@
 "编辑日程" = "Takvim öğesini düzenle";
 
 "按下 C 复制颜色" = "Rengi kopyalamak için C tuşuna basın";
+
+"待我处理" = "İşlemimi bekleyenler";
+"在收起的灵动岛显示等待你操作的 AI 任务数量" = "Daraltılmış adada işlem yapmanızı bekleyen yapay zekâ görevlerinin sayısını gösterir";
+"待我处理的 AI 任务：%ld" = "İşlemimi bekleyen yapay zekâ görevi sayısı: %ld";

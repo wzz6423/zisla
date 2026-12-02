@@ -3824,3 +3824,7 @@
 "编辑日程" = "Edit Item Kalender";
 
 "按下 C 复制颜色" = "Tekan C untuk menyalin warna";
+
+"待我处理" = "Perlu tindakan saya";
+"在收起的灵动岛显示等待你操作的 AI 任务数量" = "Tampilkan jumlah tugas AI yang menunggu tindakan Anda di pulau yang diciutkan";
+"待我处理的 AI 任务：%ld" = "Tugas AI yang perlu tindakan saya: %ld";

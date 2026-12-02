@@ -35,6 +35,8 @@ Musik: „Funkorama“ von Kevin MacLeod · [CC BY 4.0](https://creativecommons.
 
 zisla überwacht lokale Aktivität von Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI und weiteren unterstützten Quellen. Es zeigt Aufgaben, Status, Token-Trends, Beitrags-Heatmaps und seitliche Mitteilungen.
 
+Aktiviere unter „Einstellungen → KI“ die Option „Braucht meine Aufmerksamkeit“. Sie ist standardmäßig deaktiviert und setzt die Überwachung von KI-Fortschritt und -Nutzung voraus. Die eingeklappte Insel zeigt die Anzahl der KI-Aufgaben, die auf eine Aktion von dir warten. Klicke auf die Anzahl oder klappe die Insel auf, um diese Aufgaben zuerst in der KI-Überwachung zu sehen. Wähle eine Aufgabe mit Sitzungslink aus, um zur Sitzung zurückzukehren. Wenn keine Aufgaben mehr warten, verschwindet die Anzahl.
+
 Bei Werkzeugen ohne stabile lokale Aktivitätsquelle können Skripte, CI und Werkzeug-Hooks über `zislactl` Fortschritt, Nutzung und Mitteilungen melden; der Protokollstatus bleibt auf diesem Mac. Die Einstellungen können außerdem verbreitete KI-CLIs erkennen, installieren, aktualisieren und entfernen sowie lokale Skills verwalten. Anbieter und Befehle stehen in der [CLI-Integrationsreferenz](mac/Docs/cli-reference.md).
 
 ### Nützliche kleine Aufgaben erledigen

@@ -688,9 +688,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         )
         if model.isIslandVisible { noticePresenter?.setExpandedIslandDisplayID(coordinator.activeDisplayID) }
         noticePresenter?.onJoinMeeting = { model.joinMeetingNotice($0) }
-        coordinator.collapsedControlContainsPoint = { [weak self] point in
-            self?.noticePresenter?.containsCompactPomodoroControl(at: point) == true
+        noticePresenter?.onOpenAIAttention = { [weak coordinator] point in
+            guard model.selectAIAttentionIfPending() else { return }
+            coordinator?.showExpanded(at: point)
         }
+        coordinator.onHoverExpansion = { [weak self] displayID in
+            guard self?.noticePresenter?.hasVisibleAIAttention(on: displayID) == true else { return }
+            model.selectAIAttentionIfPending()
+        }
+        coordinator.collapsedControlContainsPoint = { [weak self] point in
+            guard let presenter = self?.noticePresenter else { return false }
+            return presenter.containsCompactAIAttentionControl(at: point)
+                || presenter.containsCompactPomodoroControl(at: point)
+        }
+        model.aiMonitor.$state.combineLatest(model.settingsStore.$settings)
+            .map { state, settings in AIAttentionQueue.count(in: state.tasks, settings: settings) }
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.noticePresenter?.setAIAttentionCount($0) }
+            .store(in: &cancellables)
         model.userCarePresentationAllowed = { [weak self, weak coordinator] in
             guard let self else { return false }
             return coordinator?.isRunning == true

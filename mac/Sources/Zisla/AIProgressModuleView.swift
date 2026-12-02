@@ -13,6 +13,7 @@ struct AIProgressModuleView: View {
     var monitoredGeminiSources: Set<AIAccountBalanceGeminiSource>
     var displayedGeminiSources: Set<AIAccountBalanceGeminiSource>
     var language: AppLanguage
+    var prioritizesAttention: Bool
     @State private var selectedUsageDate: Date?
 
     /// Both columns push their content this far below the header. The trend chart's topmost
@@ -25,7 +26,7 @@ struct AIProgressModuleView: View {
          displayedAntigravityGroups: Set<AIAccountBalanceAntigravityGroup> = Set(AIAccountBalanceAntigravityGroup.allCases),
          monitoredGeminiSources: Set<AIAccountBalanceGeminiSource> = Set(AIAccountBalanceGeminiSource.allCases),
          displayedGeminiSources: Set<AIAccountBalanceGeminiSource> = Set(AIAccountBalanceGeminiSource.allCases),
-         language: AppLanguage = AppLocalization.currentLanguage) {
+         language: AppLanguage = AppLocalization.currentLanguage, prioritizesAttention: Bool = false) {
         _monitor = ObservedObject(wrappedValue: monitor)
         self.displayedBalanceProviders = displayedBalanceProviders
         self.monitoredBalanceProviders = monitoredBalanceProviders
@@ -34,6 +35,7 @@ struct AIProgressModuleView: View {
         self.monitoredGeminiSources = monitoredGeminiSources
         self.displayedGeminiSources = displayedGeminiSources
         self.language = language
+        self.prioritizesAttention = prioritizesAttention
     }
 
     var body: some View {
@@ -57,12 +59,6 @@ struct AIProgressModuleView: View {
         }
         .thinScrollChrome(scrollerStyle: .overlay)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-
-    private var activeTasks: [AIProgressTask] {
-        monitor.state.tasks
-            .filter(\.status.isActive)
-            .sorted { $0.updatedAt > $1.updatedAt }
     }
 
     private func usageTrend(endingAt date: Date) -> [UsageBreakdownPoint] {
@@ -98,26 +94,30 @@ struct AIProgressModuleView: View {
         }
     }
 
-    @ViewBuilder
     private var runningTasks: some View {
-        VStack(alignment: .leading, spacing: Self.sectionSpacing) {
+        let tasks = AIAttentionQueue.tasksForList(monitor.state.tasks, prioritizesAttention: prioritizesAttention)
+        return VStack(alignment: .leading, spacing: Self.sectionSpacing) {
             HStack {
                 Label(AppLocalization.text("运行任务"), systemImage: "cpu")
                     .font(.system(size: 10, weight: .semibold))
                 Spacer()
-                Text("\(activeTasks.count)")
+                Text("\(tasks.attention.count + tasks.other.count)")
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
                     .foregroundStyle(.secondary)
             }
 
-            if activeTasks.isEmpty {
+            if tasks.attention.isEmpty && tasks.other.isEmpty {
                 EmptyState(symbol: "checkmark.circle", title: AppLocalization.text("暂无活动任务"))
             } else {
-                List(activeTasks) { task in
-                    TaskProgressRow(task: task)
-                        .listRowInsets(EdgeInsets())
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
+                List {
+                    if !tasks.attention.isEmpty {
+                        Section {
+                            ForEach(tasks.attention, content: taskRow)
+                        } header: {
+                            AppLocalizedText("待我处理")
+                        }
+                    }
+                    ForEach(tasks.other, content: taskRow)
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
@@ -126,6 +126,13 @@ struct AIProgressModuleView: View {
                 .environment(\.defaultMinListRowHeight, 38)
             }
         }
+    }
+
+    private func taskRow(_ task: AIProgressTask) -> some View {
+        TaskProgressRow(task: task)
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
     }
 
 }
@@ -420,13 +427,14 @@ private extension AIUsageAnalytics.TokenAxisScale {
     }
 }
 
-private struct TaskProgressRow: View {
+struct TaskProgressRow: View {
     var task: AIProgressTask
+    var openSession: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
     var body: some View {
         if let sessionURL = task.sessionURL {
             Button {
-                NSWorkspace.shared.open(sessionURL)
+                openSession(sessionURL)
             } label: {
                 content
             }

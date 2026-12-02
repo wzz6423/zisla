@@ -292,7 +292,8 @@ export const vi = createCatalog({
           "Bật công cụ cục bộ hỗ trợ hoặc báo tác vụ bằng zislactl theo tài liệu CLI.",
           "Bật theo dõi nhà cung cấp cần dùng và chọn riêng theo dõi, hiển thị Gemini và Claude/GPT của Antigravity. Với Gemini App, đăng nhập cùng tài khoản Google tại gemini.google.com/usage rồi lưu Cookie trong thông tin xác thực hạn mức web; chọn Gemini CLI riêng.",
           "Xem thời điểm lấy mẫu/đặt lại và cảnh báo; mở lịch sử hoặc xuất .xlsx.",
-          "Mục theo dõi AI hiển thị các bot Rakazo Desktop đang chạy. Zisla nhập lịch sử token đã lưu từ bản cài đặt gốc trên máy vào Pi kể cả khi đóng ứng dụng. Grok Build nhập các lượt hoàn tất từ ~/.grok/sessions. Ngày và mô hình gốc được giữ nguyên, không tính trùng khi quét lại."
+          "Mục theo dõi AI hiển thị các bot Rakazo Desktop đang chạy. Zisla nhập lịch sử token đã lưu từ bản cài đặt gốc trên máy vào Pi kể cả khi đóng ứng dụng. Grok Build nhập các lượt hoàn tất từ ~/.grok/sessions. Ngày và mô hình gốc được giữ nguyên, không tính trùng khi quét lại.",
+          "Mở Cài đặt → AI và bật “Cần tôi xử lý”. Tùy chọn này tắt theo mặc định và yêu cầu bật theo dõi tiến độ và mức sử dụng AI. Khi thu gọn, đảo hiển thị số tác vụ AI đang chờ bạn thao tác. Nhấp vào số đó hoặc mở rộng đảo để xem các tác vụ này ở đầu danh sách Theo dõi AI. Chọn tác vụ có liên kết phiên để quay lại phiên đó. Số này biến mất khi không còn tác vụ nào đang chờ."
         ],
         "shortcuts": "Dùng bảng theo dõi hoặc Cài đặt, không cần phím toàn cục cố định. zislactl nhận tham số theo tài liệu.",
         "permissions": "Phát hiện cục bộ đọc trạng thái có cấu trúc. Hạn mức truy vấn nhà cung cấp; sửa bằng AI tùy chọn dùng mô hình hoặc CLI đã chọn.",

@@ -3824,3 +3824,7 @@
 "编辑日程" = "Editar item do calendário";
 
 "按下 C 复制颜色" = "Pressione C para copiar a cor";
+
+"待我处理" = "Requer minha atenção";
+"在收起的灵动岛显示等待你操作的 AI 任务数量" = "Mostra na ilha recolhida quantas tarefas de IA aguardam sua ação";
+"待我处理的 AI 任务：%ld" = "Tarefas de IA que requerem minha atenção: %ld";
