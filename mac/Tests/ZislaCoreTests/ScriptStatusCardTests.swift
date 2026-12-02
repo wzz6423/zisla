@@ -129,6 +129,91 @@ struct ScriptStatusCardTests {
         #expect(try restart.load().usageSamples == before.usageSamples)
     }
 
+    @Test(arguments: [true, false])
+    func boundsFirstWriteRetriesWhenAReaderBlocksWAL(shouldRelease: Bool) throws {
+        let repo = repository()
+        let files = FileManager.default
+        defer { try? files.removeItem(at: repo.directoryURL) }
+        try files.createDirectory(at: repo.directoryURL, withIntermediateDirectories: true)
+        try withSQLiteConnection(for: repo, create: true) { reader in
+            try #require(sqlite3_exec(reader, """
+            CREATE TABLE old_data(id);
+            BEGIN;
+            SELECT * FROM old_data;
+            """, nil, nil, nil) == SQLITE_OK)
+            defer { sqlite3_exec(reader, "ROLLBACK", nil, nil, nil) }
+            var retries = 0
+            let waitForRetry = {
+                retries += 1
+                if shouldRelease, retries == 1 {
+                    #expect(sqlite3_exec(reader, "COMMIT", nil, nil, nil) == SQLITE_OK)
+                }
+            }
+            let card = ScriptStatusCard(id: "first", title: "Build", value: "Ready")
+            if shouldRelease {
+                let database = try AIStateDatabase(url: repo.databaseURL, maximumUsageSamples: 10, waitForJournalRetry: waitForRetry)
+                try database.upsertScriptStatusCard(card, at: start)
+                #expect(try database.loadScriptStatusCards(at: start) == [card])
+                #expect(retries == 1)
+            } else {
+                #expect(throws: AIStateRepositoryError.storageFailure("database is locked")) {
+                    try AIStateDatabase(url: repo.databaseURL, maximumUsageSamples: 10, waitForJournalRetry: waitForRetry)
+                }
+                #expect(retries == 40)
+            }
+        }
+    }
+
+    @Test
+    func doesNotRetryAFileThatIsNotSQLite() throws {
+        let repo = repository()
+        let files = FileManager.default
+        defer { try? files.removeItem(at: repo.directoryURL) }
+        try files.createDirectory(at: repo.directoryURL, withIntermediateDirectories: true)
+        let corrupt = Data(repeating: 0x78, count: 512)
+        try corrupt.write(to: repo.databaseURL)
+
+        var retries = 0
+        #expect(throws: AIStateRepositoryError.self) {
+            try AIStateDatabase(url: repo.databaseURL, maximumUsageSamples: 10, waitForJournalRetry: { retries += 1 })
+        }
+        #expect(retries == 0)
+        #expect(try Data(contentsOf: repo.databaseURL) == corrupt)
+    }
+
+    @Test
+    func cardWriteLeavesOldUsageVersionIntactWhenMigrationFails() throws {
+        let repo = repository()
+        defer { try? FileManager.default.removeItem(at: repo.directoryURL) }
+        try repo.recordUsage(AIUsageSample(provider: .coder, timestamp: start, inputTokens: 30, outputTokens: 7))
+        let existingUsage = try repo.loadUsageSamples()
+        try runSQL("""
+        INSERT INTO detected_usage_cursor(id, timestamp) VALUES (1, 1);
+        CREATE TRIGGER block_usage_upgrade BEFORE DELETE ON detected_usage_cursor
+          BEGIN SELECT RAISE(ABORT, 'blocked by fixture'); END;
+        PRAGMA user_version = 2;
+        """, in: repo)
+
+        let card = ScriptStatusCard(id: "pr", title: "GitHub PR", value: "Ready")
+        #expect(throws: AIStateRepositoryError.storageFailure("blocked by fixture")) {
+            try repo.upsertScriptStatusCard(card, at: start)
+        }
+        try withSQLiteConnection(for: repo) { reader in
+            for (query, expected) in [("PRAGMA user_version", 2), ("SELECT COUNT(*) FROM script_status_cards", 0)] {
+                var statement: OpaquePointer?
+                defer { sqlite3_finalize(statement) }
+                try #require(sqlite3_prepare_v2(reader, query, -1, &statement, nil) == SQLITE_OK)
+                try #require(sqlite3_step(statement) == SQLITE_ROW)
+                #expect(sqlite3_column_int(statement, 0) == expected)
+            }
+        }
+
+        try runSQL("DROP TRIGGER block_usage_upgrade", in: repo)
+        try repo.upsertScriptStatusCard(card, at: start)
+        #expect(try repo.loadScriptStatusCards(at: start) == [card])
+        #expect(try repo.loadUsageSamples() == existingUsage)
+    }
+
     @Test
     func enforcesCapacityAndFreesExpiredSlotsWithoutEvictingOtherCards() throws {
         let repo = repository()
@@ -209,10 +294,17 @@ struct ScriptStatusCardTests {
             .appendingPathComponent("zisla-script-status-\(UUID().uuidString)", isDirectory: true))
     }
 
-    private func runSQL(_ sql: String, in repository: AIStateRepository) throws {
+    private func withSQLiteConnection(for repository: AIStateRepository, create: Bool = false, body: (OpaquePointer) throws -> Void) throws {
         var database: OpaquePointer?
         defer { sqlite3_close(database) }
-        try #require(sqlite3_open_v2(repository.databaseURL.path, &database, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK)
-        try #require(sqlite3_exec(database, sql, nil, nil, nil) == SQLITE_OK)
+        let flags = SQLITE_OPEN_READWRITE | (create ? SQLITE_OPEN_CREATE : 0)
+        try #require(sqlite3_open_v2(repository.databaseURL.path, &database, flags, nil) == SQLITE_OK)
+        try body(#require(database))
+    }
+
+    private func runSQL(_ sql: String, in repository: AIStateRepository) throws {
+        try withSQLiteConnection(for: repository) { database in
+            try #require(sqlite3_exec(database, sql, nil, nil, nil) == SQLITE_OK)
+        }
     }
 }

@@ -11,12 +11,13 @@ private struct DetectedUsageTotal {
 }
 
 final class AIStateDatabase {
+    private static let currentUsageSchemaVersion = 7
     let url: URL
     private let maximumUsageSamples: Int
     private var connection: OpaquePointer?
 
     /// Creates the additive ledgers before older migrations can trim history, preserving existing daily totals.
-    init(url: URL, maximumUsageSamples: Int) throws {
+    init(url: URL, maximumUsageSamples: Int, waitForJournalRetry: () -> Void = { _ = sqlite3_sleep(25) }) throws {
         self.url = url
         self.maximumUsageSamples = max(1, maximumUsageSamples)
         let directory = url.deletingLastPathComponent()
@@ -57,12 +58,13 @@ final class AIStateDatabase {
         connection = opened
 
         do {
+            // Switching a fresh database to WAL can return BUSY without invoking SQLite's busy handler.
+            try execute("PRAGMA journal_mode=WAL", retriesWhenBusy: 40, waitOnBusy: waitForJournalRetry)
             guard sqlite3_busy_timeout(opened, 1_000) == SQLITE_OK else {
                 throw AIStateRepositoryError.storageFailure(
                     sqliteMessage(opened, fallback: AppLocalization.text("无法配置 AI 状态数据库"))
                 )
             }
-            try execute("PRAGMA journal_mode=WAL")
             try execute("PRAGMA synchronous=NORMAL")
             try execute("""
             CREATE TABLE IF NOT EXISTS tasks (
@@ -136,10 +138,7 @@ final class AIStateDatabase {
             )
             """)
             try execute("CREATE INDEX IF NOT EXISTS detected_usage_daily_timestamp ON detected_usage_daily(timestamp)")
-            try migrateUsageToDailyTotalsIfNeeded()
-            try migrateDetectedUsageCursorIfNeeded()
-            try migrateDetectedUsageEventsIfNeeded()
-            try migrateModelUsageIfNeeded()
+            try migrateUsageSchema()
             try protectSidecars()
         } catch {
             close()
@@ -370,9 +369,24 @@ final class AIStateDatabase {
         return AIUsageAnalytics.dailyModelUsageSamples(samples: samples)
     }
 
-    private func migrateUsageToDailyTotalsIfNeeded() throws {
-        guard try usageSchemaVersion() < 3 else { return }
+    private func migrateUsageSchema() throws {
+        guard try usageSchemaVersion() < Self.currentUsageSchemaVersion else {
+            try createDetectedUsageEventsIfNeeded()
+            return
+        }
+        try transaction {
+            // Recheck with the write lock so an older schema snapshot cannot repeat a migration.
+            let version = try usageSchemaVersion()
+            guard version < Self.currentUsageSchemaVersion else { return }
+            if version < 3 { try migrateUsageToDailyTotals() }
+            if version < 5 { try migrateDetectedUsageCursor() }
+            try createDetectedUsageEventsIfNeeded()
+            try migrateModelUsage()
+            try setUsageSchemaVersion(Self.currentUsageSchemaVersion)
+        }
+    }
 
+    private func migrateUsageToDailyTotals() throws {
         let samples = try loadUsage()
         let dailyTotals = AIUsageAnalytics.dailyUsageSamples(samples: samples, calendar: .current)
         let detectedTotals = AIUsageAnalytics.dailyUsageSamples(
@@ -380,37 +394,30 @@ final class AIStateDatabase {
             calendar: .current
         )
 
-        try transaction {
-            try execute("DELETE FROM usage_samples")
-            try execute("DELETE FROM detected_usage_baselines")
-            _ = try recordUsageDeltasInCurrentTransaction(dailyTotals)
-            for total in detectedTotals {
-                try replaceDetectedUsageBaseline(DetectedUsageTotal(
-                    timestamp: total.timestamp,
-                    inputTokens: total.inputTokens,
-                    outputTokens: total.outputTokens
-                ))
-            }
-            try setUsageSchemaVersion(3)
+        try execute("DELETE FROM usage_samples")
+        try execute("DELETE FROM detected_usage_baselines")
+        _ = try recordUsageDeltasInCurrentTransaction(dailyTotals)
+        for total in detectedTotals {
+            try replaceDetectedUsageBaseline(DetectedUsageTotal(
+                timestamp: total.timestamp,
+                inputTokens: total.inputTokens,
+                outputTokens: total.outputTokens
+            ))
         }
     }
 
-    private func migrateDetectedUsageCursorIfNeeded() throws {
-        guard try usageSchemaVersion() < 5 else { return }
+    private func migrateDetectedUsageCursor() throws {
         let legacyTotals = try legacyDetectedUsageTotals()
 
-        try transaction {
-            for total in legacyTotals {
-                try replaceDetectedUsageBaseline(total)
-            }
-            try execute("DELETE FROM detected_usage_cursor")
-            try execute("DROP TABLE IF EXISTS detected_usage_totals")
-            try execute("DROP TABLE IF EXISTS detected_usage_events")
-            try setUsageSchemaVersion(5)
+        for total in legacyTotals {
+            try replaceDetectedUsageBaseline(total)
         }
+        try execute("DELETE FROM detected_usage_cursor")
+        try execute("DROP TABLE IF EXISTS detected_usage_totals")
+        try execute("DROP TABLE IF EXISTS detected_usage_events")
     }
 
-    private func migrateDetectedUsageEventsIfNeeded() throws {
+    private func createDetectedUsageEventsIfNeeded() throws {
         try execute("""
         CREATE TABLE IF NOT EXISTS detected_usage_events (
             source_id TEXT PRIMARY KEY,
@@ -426,34 +433,28 @@ final class AIStateDatabase {
         CREATE INDEX IF NOT EXISTS detected_usage_events_timestamp
         ON detected_usage_events(timestamp)
         """)
-        guard try usageSchemaVersion() < 6 else { return }
-        try setUsageSchemaVersion(6)
     }
 
     /// Backfills only surviving event metadata; old generic indices cannot prove their original model.
-    private func migrateModelUsageIfNeeded() throws {
-        guard try usageSchemaVersion() < 7 else { return }
-        try transaction {
-            try execute("DELETE FROM detected_usage_daily")
-            try execute("DELETE FROM model_usage_samples")
-            let statement = try prepare("""
-            SELECT source_id, provider, timestamp, input_tokens, output_tokens, cost_usd, model
-            FROM detected_usage_events ORDER BY timestamp, source_id
-            """)
-            defer { sqlite3_finalize(statement) }
-            var days: Set<Date> = []
-            while try stepHasRow(statement, fallback: AppLocalization.text("无法读取 AI 用量记录")) {
-                var sample = try usageSample(from: statement, sourceID: optionalText(at: 0, in: statement), columnOffset: 1)
-                if let sourceID = sample.sourceID, sourceID.contains("-entry-"), sourceID.contains("-usage-") {
-                    sample.model = nil
-                }
-                try addDetectedModelDelta(sample)
-                days.insert(Calendar.current.startOfDay(for: sample.timestamp))
+    private func migrateModelUsage() throws {
+        try execute("DELETE FROM detected_usage_daily")
+        try execute("DELETE FROM model_usage_samples")
+        let statement = try prepare("""
+        SELECT source_id, provider, timestamp, input_tokens, output_tokens, cost_usd, model
+        FROM detected_usage_events ORDER BY timestamp, source_id
+        """)
+        defer { sqlite3_finalize(statement) }
+        var days: Set<Date> = []
+        while try stepHasRow(statement, fallback: AppLocalization.text("无法读取 AI 用量记录")) {
+            var sample = try usageSample(from: statement, sourceID: optionalText(at: 0, in: statement), columnOffset: 1)
+            if let sourceID = sample.sourceID, sourceID.contains("-entry-"), sourceID.contains("-usage-") {
+                sample.model = nil
             }
-            for day in days.sorted() { try refreshDetectedModelUsage(at: day) }
-            try trimModelUsage()
-            try setUsageSchemaVersion(7)
+            try addDetectedModelDelta(sample)
+            days.insert(Calendar.current.startOfDay(for: sample.timestamp))
         }
+        for day in days.sorted() { try refreshDetectedModelUsage(at: day) }
+        try trimModelUsage()
     }
 
     /// Keeps origins separate and saturates token sums so repeated manual increments cannot overflow.
@@ -1416,11 +1417,18 @@ final class AIStateDatabase {
         }
     }
 
-    private func execute(_ sql: String) throws {
-        var errorMessage: UnsafeMutablePointer<CChar>?
-        let result = sqlite3_exec(connection, sql, nil, nil, &errorMessage)
-        defer { sqlite3_free(errorMessage) }
-        guard result == SQLITE_OK else {
+    private func execute(_ sql: String, retriesWhenBusy: Int = 0, waitOnBusy: () -> Void = {}) throws {
+        var remainingRetries = retriesWhenBusy
+        while true {
+            var errorMessage: UnsafeMutablePointer<CChar>?
+            let result = sqlite3_exec(connection, sql, nil, nil, &errorMessage)
+            defer { sqlite3_free(errorMessage) }
+            if result == SQLITE_OK { return }
+            if result == SQLITE_BUSY, remainingRetries > 0 {
+                remainingRetries -= 1
+                waitOnBusy()
+                continue
+            }
             let message = errorMessage.map { String(cString: $0) }
                 ?? sqliteMessage(connection, fallback: AppLocalization.text("AI 状态数据库操作失败"))
             throw AIStateRepositoryError.storageFailure(message)
