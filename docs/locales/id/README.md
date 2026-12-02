@@ -30,6 +30,7 @@ Musik: “Funkorama” oleh Kevin MacLeod · [CC BY 4.0](https://creativecommons
 | Papan klip dan notifikasi | Secara opsional menyimpan riwayat papan klip lokal, mengenali tautan baru di perangkat, dan menampilkan media, aktivitas AI, unduhan peramban, timer, surel, serta pembaruan dalam keadaan terlipat. Tindakan Cepat opsional menampilkan notifikasi pulau kecil setelah setiap penyalinan, dengan pratinjau kaya dan tindakan sesuai isi: buka, tampilkan di Finder, cari, terjemahkan, hitung, simpan. Setelah unduhan selesai atau berkas AirDrop tiba, pintasan yang sama dapat membuka foldernya. Gambar riwayat baru masuk antrean pengenalan teks di perangkat; cari teksnya untuk menemukan gambar asal, atau klik kanan gambar untuk mengenali atau menyalin teksnya. |
 | Ruang kerja sehari-hari | Cuaca, kalender, pengingat, Mail.app, catatan Markdown dengan Apple Notes sebagai penyimpanan, informasi layar terkunci, dan peliharaan desktop opsional. Lihat pratinjau peliharaan dan pilih satu untuk ditampilkan terus, atau izinkan zisla mengundi dari daftar Anda setiap tengah malam waktu setempat atau pada interval khusus. Jika data cuaca belum lengkap, sumber lain melengkapi hasil terlengkap; data yang tersedia tetap digunakan saat sisanya tidak dapat diambil. |
 | Sematan Desktop | Tampilkan item dari rak, riwayat clipboard, catatan cepat, dan kalender di desktop. |
+| Kunci konten Zisla | Nonaktif secara default. Aktifkan di Pengaturan → Notifikasi dan Kesehatan. Konten terkunci ketika Anda mengunci Zisla atau Mac, atau memulai ulang aplikasi. Buka item Zisla di bar menu dan pilih Touch ID atau kata sandi masuk Mac. Pemeriksaan kamera opsional membandingkan wajah dari berbagai sudut di Mac lalu meminta autentikasi macOS. |
 
 ### Membuat pekerjaan AI terlihat
 
@@ -136,7 +137,7 @@ Izin diminta saat pertama memakai fitur. Jika sebelumnya menolak, buka bagian ya
 | Otomasi | Membaca, menulis, membalas, menandai, atau menghapus Mail.app; membaca dan menulis Apple Notes | Mengizinkan kendali atas aplikasi sistem terkait. Izin Mail dan Notes dapat dicabut terpisah. |
 | Kalender; Pengingat | Modul jadwal | Membaca dan mengelola acara dan pengingat dengan izin terpisah. |
 | Layanan Lokasi | Cuaca lokasi saat ini | Meminta lokasi sekali tanpa pelacakan terus-menerus. Lokasi manual tidak memerlukan izin lokasi. |
-| Kamera | Cermin atau pratinjau/perekaman kamera studio | Menggunakan kamera terpilih selama fitur aktif. |
+| Kamera | Cermin atau pratinjau/perekaman kamera studio, pendaftaran atau pemeriksaan wajah | Menggunakan kamera terpilih selama fitur aktif. |
 | Pemantauan Masukan | Suara, statistik mengetik, pembersihan papan ketik, serta pintasan modifier saja/tombol samping | Mengamati peristiwa fitur aktif; statistik tetap lokal. Pintasan global biasa tidak memerlukan izin ini. |
 | Bluetooth | Baterai aksesori di Sistem → Baterai | Membaca informasi baterai publik dari perangkat terhubung atau berpasangan saja. |
 | Rekaman Layar & Audio Sistem (Screen Recording pada macOS lama) | Tangkapan, pratinjau, rekaman, bentuk gelombang, mixer aplikasi | Membaca gambar layar dan sumber audio terpilih. Rekaman menyimpan sumber aktif secara lokal; mixer memerlukan macOS 14.4+. |

@@ -271,6 +271,11 @@ export const fr: SiteContent = {
           'Choisissez dans le catalogue enrichi d’animaux et de personnages, ou importez une image, une animation ou une vidéo compatible et nommez votre compagnon. Prévisualisez les compagnons et gardez-en un, ou laissez zisla en tirer un au sort parmi ceux de votre choix à minuit, heure locale, ou à intervalles personnalisés. Placez-le d’un côté de l’île et supprimez les compagnons importés dans les réglages. Animations de 30 secondes maximum, fichiers de 100 MB maximum. Quand vous déployez l’îlot sur un écran, les compagnons des autres écrans restent en place.',
         detail: 'Aperçu et rotation aléatoire · Import d’images et vidéos · Suppression des compagnons personnalisés',
       },
+      deviceAuthentication: {
+        title: "Verrouillage du contenu de Zisla",
+        description: "Désactivé par défaut. Activez le verrouillage dans Réglages → Notifications et bien-être. Le contenu se verrouille lorsque vous verrouillez Zisla ou le Mac, ou lorsque vous relancez l’app. Ouvrez l’élément Zisla dans la barre des menus et choisissez Touch ID ou le mot de passe de session du Mac. La vérification facultative par caméra compare le visage sous plusieurs angles sur le Mac, puis demande l’authentification macOS. Masque l’îlot, les épingles du bureau, les actions rapides, les notifications latérales, les notes contextuelles, l’éditeur de notes rapides et les réglages. macOS vérifie l’accès.",
+        detail: "Touch ID · Mot de passe de session du Mac · Vérification par caméra",
+      },
       lockScreen: {
         title: 'Informations sur l’écran verrouillé',
         description:
@@ -531,6 +536,7 @@ export const fr: SiteContent = {
     "preferencesTitle": "Préférences utiles",
     "preferences": [
       "Dans Réglages → Notifications et bien-être, activez « Afficher l’îlot au repos » pour afficher un îlot noir en mode encoche ou à la position de la caméra en l’absence d’activité. Désactivez l’option pour masquer l’îlot au repos. Les îlots en position personnalisée restent visibles. Si les écrans utilisent des modes différents, le réglage indique les écrans concernés.",
+      "Verrouillage du contenu de Zisla. Désactivé par défaut. Activez le verrouillage dans Réglages → Notifications et bien-être. Le contenu se verrouille lorsque vous verrouillez Zisla ou le Mac, ou lorsque vous relancez l’app. Ouvrez l’élément Zisla dans la barre des menus et choisissez Touch ID ou le mot de passe de session du Mac. La vérification facultative par caméra compare le visage sous plusieurs angles sur le Mac, puis demande l’authentification macOS. Masque l’îlot, les épingles du bureau, les actions rapides, les notifications latérales, les notes contextuelles, l’éditeur de notes rapides et les réglages. macOS vérifie l’accès. macOS authentifie le propriétaire avant l’enregistrement ou la suppression du visage. Zisla enregistre uniquement les vecteurs de comparaison dans le trousseau local. Le verrouillage contrôle l’accès aux interfaces citées. macOS gère l’ouverture de session et la protection des fichiers.",
       "Dans Réglages → Compagnon, prévisualisez les compagnons intégrés ou importés. « Compagnon fixe » conserve le même compagnon. La rotation aléatoire inclut tous les compagnons par défaut. Limitez la sélection dans « Compagnons du tirage ». Le tirage a lieu à minuit, heure locale. Pour fixer une durée entre 1 seconde et 99:59:59, choisissez « Personnalisé » sous « Intervalle de rotation ». La durée initiale est de 1 heure.",
       "Activez le dépôt par secousse dans Réglages. Les notes de contexte utilisent leur propre touche maintenue.",
       "Choisissez la sortie audio dans la zone média, puis la source automatique ou le lecteur préféré dans Réglages. Ce choix ne répartit pas les applications entre appareils.",

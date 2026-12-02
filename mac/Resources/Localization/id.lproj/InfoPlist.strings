@@ -1,6 +1,6 @@
 "NSCalendarsFullAccessUsageDescription" = "zisla memerlukan akses ke acara kalender mendatang untuk panel informasi atas.";
 "NSAudioCaptureUsageDescription" = "zisla membaca audio sistem saat media diputar, saat Anda menyesuaikan volume aplikasi, atau saat mengaktifkan audio sistem untuk perekaman layar, guna menampilkan gelombang suara, menyesuaikan volume, atau merekam suara pemutaran.";
-"NSCameraUsageDescription" = "zisla menggunakan kamera hanya saat Anda membuka cermin atau mengaktifkan lapisan kamera untuk perekaman layar.";
+"NSCameraUsageDescription" = "zisla menggunakan kamera ketika Anda membuka cermin, mengaktifkan lapisan kamera untuk perekaman layar, atau memilih pendaftaran atau pemeriksaan wajah.";
 "NSRemindersFullAccessUsageDescription" = "zisla membaca pengingat bertanggal untuk menampilkannya bersama acara kalender.";
 "NSLocationUsageDescription" = "zisla memerlukan akses lokasi untuk menampilkan cuaca setempat, nama tempat, dan jaringan Wi-Fi di sekitar.";
 "NSLocationWhenInUseUsageDescription" = "zisla memerlukan akses lokasi untuk menampilkan cuaca setempat, nama tempat, dan jaringan Wi-Fi di sekitar.";

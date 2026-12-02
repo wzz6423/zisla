@@ -30,6 +30,7 @@ Music: “Funkorama” by Kevin MacLeod · [CC BY 4.0](https://creativecommons.o
 | Clipboard and notifications | Optionally records local clipboard history, recognizes new links locally, and surfaces media, AI activity, browser downloads, timers, mail, and updates in the collapsed state. Optional Quick Actions show a small island toast after every copy with a rich preview and smart next actions (open, reveal in Finder, search, translate, calculate, save). After a browser download completes or an AirDrop file arrives, the same shortcut can open its folder. New history images are queued for on-device text recognition; search their text to find the original image, or right-click an image to recognize or copy its text. |
 | Everyday workspace | Includes weather, calendar, reminders, Mail.app, Markdown notes backed by Apple Notes, lock-screen information, and optional desktop pets. Preview pets and keep one, or let zisla draw from your selection at local midnight or at a custom interval. Incomplete weather is supplemented from other sources using the most complete result; available partial data is retained when the rest cannot be fetched. |
 | Desktop Pins | Keep items from Shelf, Clipboard history, Quick Notes, and Calendar Events on the desktop. |
+| Zisla Content Lock | Off by default. Enable it in Settings → Notifications and Wellbeing. Content stays locked after you lock Zisla, lock your Mac, or restart the app. Open the Zisla menu bar item and choose Touch ID or Mac Login Password. Optional camera verification compares your face from several angles on your Mac, then asks macOS to authenticate. |
 
 ### Make AI work visible
 
@@ -136,7 +137,7 @@ zisla requests the required authorization when a feature is first used. If you p
 | Automation | Reading, composing, replying to, marking, or deleting Mail.app messages; reading and writing Apple Notes | Allows zisla to control the corresponding system apps. Mail and Notes authorization can be revoked separately in System Settings. |
 | Calendars; Reminders | Using the schedule module | Reads and manages calendar events and reminders with separate authorizations. |
 | Location Services | Using current-location weather | Requests the current location once without continuous tracking. Manually added locations do not require location access. |
-| Camera | Opening the mirror or enabling studio camera preview/recording | Uses the selected camera while the corresponding feature is active. |
+| Camera | Opening the mirror or enabling studio camera preview/recording, face enrollment or verification | Uses the selected camera while the corresponding feature is active. |
 | Input Monitoring | Keyboard sounds, typing statistics, keyboard cleaning, and modifier-only or mouse-side shortcuts | Observes events for the enabled feature; typing statistics remain local. Ordinary global shortcuts do not require this authorization. |
 | Bluetooth | Viewing accessory battery levels under System → Battery | Reads only publicly available battery information for connected or paired devices. |
 | Screen & System Audio Recording (shown as Screen Recording on older macOS versions) | Screenshots, window previews, recording, system-audio waveforms, and the application mixer | Reads screen images and selected audio sources. Recording saves enabled sources locally; the mixer needs macOS 14.4+. |

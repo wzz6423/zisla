@@ -142,6 +142,8 @@ enum SettingsSearchIndex {
         entry(.dailyBriefing, "简报内容", anchor: .row("简报内容"), keywords: DailyBriefingContent.allCases.map(\.title))
         rows(.dailyBriefing, ["简报模板", "导出时间"])
         rows(.workflow, ["播放来源", "歌词与歌曲信息", "收起态音乐样式", "音乐动效"])
+        entry(.notifications, "Zisla 内容锁", anchor: .group("Zisla 内容锁"),
+              keywords: ["启用 Zisla 内容锁", "Touch ID", "Mac 登录密码", "摄像头校验"])
         rows(.notifications, ["活动展示"])
         let multiDisplayIDs = displayCount > 1 ? displayIDs : nil
         let supportsIdleIslandVisibility = multiDisplayIDs?.contains(where: settings.supportsHidingIdleIsland(on:))

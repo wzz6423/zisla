@@ -30,6 +30,7 @@ Müzik: Kevin MacLeod'dan “Funkorama” · [CC BY 4.0](https://creativecommons
 | Pano ve bildirimler | İsteğe bağlı olarak yerel pano geçmişini kaydeder, yeni bağlantıları yerel olarak tanır ve daraltılmış durumda medya, yapay zekâ etkinliği, tarayıcı indirmeleri, sayaçlar, postalar ve güncellemeleri gösterir. İsteğe bağlı Hızlı İşlemler her kopyalamadan sonra zengin önizleme ve akıllı devam işlemleriyle küçük bir ada bildirimi gösterir: açma, Finder'da gösterme, arama, çeviri, hesaplama ve kaydetme. Tarayıcı indirmesi tamamlandığında veya AirDrop dosyası geldiğinde aynı kısayol ilgili klasörü açabilir. Geçmişe eklenen yeni görüntüler cihaz üzerinde metin tanıma için sıraya alınır; özgün görüntüyü bulmak için metninde arama yapın veya metni tanımak ya da kopyalamak için görüntüye sağ tıklayın. |
 | Günlük çalışma alanı | Hava durumu, takvim, anımsatıcılar, Mail.app, Apple Notlar'da tutulan Markdown notları, kilit ekranı bilgileri ve isteğe bağlı masaüstü evcil hayvanlarını içerir. Evcil hayvanların önizlemesine bakıp birini sabit tutabilir veya zisla’nın listenizden her gece yerel saatle gece yarısında ya da belirlediğiniz aralıklarla rastgele bir hayvan seçmesini sağlayabilirsiniz. Hava durumu verileri eksikse diğer kaynaklar en kapsamlı sonucu tamamlar; kalan veriler alınamazsa mevcut veriler korunur. |
 | Masaüstü sabitlemeleri | Raf, pano geçmişi, hızlı notlar ve takvim öğelerini masaüstünde tutun. |
+| Zisla içerik kilidi | Varsayılan olarak kapalıdır. Ayarlar → Bildirimler ve Sağlık bölümünden etkinleştirin. Zisla’yı veya Mac’i kilitlediğinizde ya da uygulamayı yeniden başlattığınızda içerik kilitlenir. Menü çubuğundaki Zisla simgesinden Touch ID veya Mac oturum açma parolasını seçin. İsteğe bağlı kamera kontrolü yüzünüzü Mac’te birkaç açıdan karşılaştırır ve ardından macOS doğrulaması ister. |
 
 ### Yapay zekâ çalışmalarını görünür kılın
 
@@ -136,7 +137,7 @@ zisla gerekli yetkiyi ilk kullanımda ister. Önceden erişimi reddettiyseniz **
 | Otomasyon | Mail.app iletilerini okuma, oluşturma, yanıtlama, işaretleme veya silme; Apple Notlar okuma/yazma | İlgili sistem uygulamalarını denetlemeye izin verir. Mail ve Notlar izinleri ayrı kaldırılabilir. |
 | Takvimler; Anımsatıcılar | Ajanda modülünü kullanma | Etkinlikleri ve anımsatıcıları ayrı izinlerle okur ve yönetir. |
 | Konum Servisleri | Geçerli konumun havası | Sürekli izleme yapmadan konumu bir kez ister. Elle eklenen yerler konum erişimi gerektirmez. |
-| Kamera | Ayna veya stüdyo kamera önizlemesi/kaydını açma | İlgili özellik etkinken seçilen kamerayı kullanır. |
+| Kamera | Ayna veya stüdyo kamera önizlemesi/kaydını açma, yüz kaydı veya doğrulama | İlgili özellik etkinken seçilen kamerayı kullanır. |
 | Giriş İzleme | Klavye sesleri, yazma istatistikleri, temizlik, yalnızca değiştirici tuş veya fare yan tuş kısayolları | Etkin özelliğin olaylarını izler; istatistikler yereldir. Normal genel kısayollar bu izni gerektirmez. |
 | Bluetooth | Sistem → Pil altında aksesuar pillerini görme | Bağlı veya eşlenmiş aygıtların yalnızca genel pil bilgilerini okur. |
 | Ekran ve Sistem Sesi Kaydı (eski macOS'ta Ekran Kaydı) | Ekran görüntüleri, pencere önizlemeleri, kayıt, sistem dalga biçimleri ve karıştırıcı | Ekran görüntüleri ve seçilen ses kaynaklarını okur. Kayıt açık kaynakları yerel saklar; karıştırıcı macOS 14.4+ gerektirir. |

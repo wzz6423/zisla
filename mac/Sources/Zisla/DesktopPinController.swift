@@ -120,6 +120,7 @@ final class DesktopPinController {
     }
 
     func setScreenLocked(_ locked: Bool) {
+        guard isScreenLocked != locked else { return }
         isScreenLocked = locked
         if locked {
             windows.values.forEach { $0.hide() }

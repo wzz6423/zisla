@@ -251,6 +251,11 @@ export const en: SiteContent = {
           'Choose from the expanded built-in animal and character catalogue, or import a supported image, animated image or video as a named pet. Preview pets and keep one, or let zisla draw from your selection at local midnight or at a custom interval. Place it on either side of the island and remove imported pets in Settings. Imports support animations up to 30 seconds and files up to 100 MB. When you expand the island on one display, pets on the other displays stay in place.',
         detail: 'Pet previews and random rotation · Image and video import · Remove custom pets',
       },
+      deviceAuthentication: {
+        title: "Zisla Content Lock",
+        description: "Off by default. Enable it in Settings → Notifications and Wellbeing. Content stays locked after you lock Zisla, lock your Mac, or restart the app. Open the Zisla menu bar item and choose Touch ID or Mac Login Password. Optional camera verification compares your face from several angles on your Mac, then asks macOS to authenticate. Hides the island, Desktop Pins, Quick Actions, side notices, context notes, the Quick Notes editor and Settings. macOS verifies access.",
+        detail: "Touch ID · Mac Login Password · Camera Check",
+      },
       lockScreen: {
         title: 'Lock screen information',
         description:
@@ -509,6 +514,7 @@ export const en: SiteContent = {
     "preferencesTitle": "Useful preferences",
     "preferences": [
       "In Settings → Notifications and Wellbeing, turn on “Show Island When Idle” for a plain black island between activities in Notch Mode or at Camera Position. Turn it off to hide the idle island. Custom-position islands stay visible. In a mixed setup, the switch names the displays it affects.",
+      "Zisla Content Lock. Off by default. Enable it in Settings → Notifications and Wellbeing. Content stays locked after you lock Zisla, lock your Mac, or restart the app. Open the Zisla menu bar item and choose Touch ID or Mac Login Password. Optional camera verification compares your face from several angles on your Mac, then asks macOS to authenticate. Hides the island, Desktop Pins, Quick Actions, side notices, context notes, the Quick Notes editor and Settings. macOS verifies access. macOS verifies the device owner before face enrollment or removal. Zisla saves only comparison vectors in the local Keychain. The lock controls access to the listed app interfaces. macOS handles Mac sign-in and file protection.",
       "In Settings → Pet, preview built-in or imported pets. Fixed Pet keeps one pet. Random Rotation draws from all pets unless you narrow the Random Pool. By default it picks at local midnight. Set Rotation Interval to Custom for a timer from 1 second to 99:59:59, initially set to 1 hour.",
       "Enable Shake to Drop in Settings to reveal a shelf target while dragging files. Context-note shaking uses its own configured hold key.",
       "Choose an audio output device from the media area. In Settings, choose automatic media source or a preferred player; this does not route each app to a different device.",

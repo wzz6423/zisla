@@ -252,6 +252,11 @@ export const it = createCatalog({
         description: 'Scegli dal catalogo ampliato di animali e personaggi oppure importa un’immagine, animazione o video compatibile con un nome personalizzato. Guarda l’anteprima degli animali e tienine uno fisso, oppure lascia che zisla ne estragga uno dalla tua lista a mezzanotte, ora locale, o con un intervallo personalizzato. Posiziona il compagno ai lati dell’isola ed elimina quelli importati nelle Impostazioni. Animazioni fino a 30 secondi e file fino a 100 MB. Quando espandi l’isola su uno schermo, gli animali sugli altri schermi restano al loro posto.',
         detail: 'Anteprima e rotazione casuale · Importa immagini e video · Elimina compagni personalizzati',
       },
+      deviceAuthentication: {
+        title: "Blocco dei contenuti di Zisla",
+        description: "Disattivato per impostazione predefinita. Attivalo da Impostazioni → Notifiche e benessere. I contenuti si bloccano quando blocchi Zisla o il Mac o riavvii l’app. Apri il menu Zisla nella barra dei menu e scegli Touch ID oppure la password di accesso al Mac. La fotocamera opzionale confronta il volto da più angolazioni sul Mac, poi chiede l’autenticazione di macOS. Nasconde l’isola, gli elementi fissati alla scrivania, le azioni rapide, gli avvisi laterali, le note contestuali, l’editor delle note rapide e le impostazioni. macOS verifica l’accesso.",
+        detail: "Touch ID · Password di accesso al Mac · Verifica con la fotocamera",
+      },
       lockScreen: {
         title: 'Informazioni della schermata di blocco',
         description:
@@ -509,6 +514,7 @@ export const it = createCatalog({
     "preferencesTitle": "Preferenze utili",
     "preferences": [
       "In Impostazioni → Notifiche e benessere, attiva «Mostra l’isola quando è inattiva» per vedere un’isola nera in modalità tacca o nella posizione della fotocamera quando non ci sono attività. Disattiva l’opzione per nasconderla quando è inattiva. Le isole in posizione personalizzata restano visibili. Se gli schermi usano modalità diverse, l’impostazione indica quelli interessati.",
+      "Blocco dei contenuti di Zisla. Disattivato per impostazione predefinita. Attivalo da Impostazioni → Notifiche e benessere. I contenuti si bloccano quando blocchi Zisla o il Mac o riavvii l’app. Apri il menu Zisla nella barra dei menu e scegli Touch ID oppure la password di accesso al Mac. La fotocamera opzionale confronta il volto da più angolazioni sul Mac, poi chiede l’autenticazione di macOS. Nasconde l’isola, gli elementi fissati alla scrivania, le azioni rapide, gli avvisi laterali, le note contestuali, l’editor delle note rapide e le impostazioni. macOS verifica l’accesso. macOS autentica il proprietario prima di registrare o rimuovere il volto. Zisla conserva solo i vettori di confronto nel portachiavi locale. Il blocco controlla l’accesso alle schermate dell’app elencate. macOS gestisce l’accesso al Mac e la protezione dei file.",
       "In Impostazioni → Pet puoi vedere in anteprima gli animali integrati e importati. «Animale fisso» mantiene lo stesso animale. «Rotazione casuale» include tutti gli animali per impostazione predefinita. Limita la scelta in «Animali per il sorteggio». Il sorteggio avviene a mezzanotte, ora locale. In «Intervallo di cambio», seleziona «Personalizzato» per impostare una durata da 1 secondo a 99:59:59. Il valore iniziale è di 1 ora.",
       "Attiva lo scuotimento durante il trascinamento per mostrare il vassoio. Le note di contesto usano un proprio tasto da tenere premuto.",
       "Scegli l’uscita audio nell’area multimediale e sorgente automatica o lettore preferito nelle impostazioni. Questo non assegna dispositivi distinti alle app.",

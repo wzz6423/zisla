@@ -304,6 +304,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var islandPlacementController: IslandPlacementController?
     private var contextNoteController: ContextNoteController?
     private var lockScreenOverlayController: LockScreenOverlayController?
+    private var deviceAuthenticationWindow: NSWindow?
+    private var pendingProtectedAccess: (() -> Void)?
+    private var deviceAuthenticationMenuItem: NSMenuItem?
     private var noticePresenter: SideNoticePresenter?
     private var petController: IslandPetController?
     private var lidCloseController: LidCloseController?
@@ -392,6 +395,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let model = AppModel.shared
         runningModel = model
         model.setFirstLaunchOnboardingActive(onboardingLifecycle?.isPresenting == true)
+        if model.deviceAuthentication.isLocked {
+            model.desktopPins.setScreenLocked(true)
+            model.clipboardAssistant.setScreenLocked(true)
+        }
         model.start(hasExistingInstallation: hasExistingInstallation)
         configureApplicationIconUpdates(model: model)
         let lockScreenOverlayController = LockScreenOverlayController(model: model)
@@ -639,22 +646,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             model.selectModule(.shelf)
         }
         model.onContextNoteSaved = { [weak self] item in self?.contextNoteController?.didSaveNote(item) }
-        lockScreenOverlayController.onScreenLockedChanged = { [weak self, weak coordinator] locked in
+        lockScreenOverlayController.onScreenLockedChanged = { [weak self] locked in
             model.dailyBriefing.setScreenLocked(locked)
-            model.desktopPins.setScreenLocked(locked)
-            coordinator?.setScreenLocked(locked)
-            self?.fileShelfShakeController?.setScreenLocked(locked)
-            self?.contextNoteController?.setScreenLocked(locked)
-            self?.noticePresenter?.setScreenLocked(locked)
-            model.clipboardAssistant.setScreenLocked(locked)
+            model.deviceAuthentication.setInterruption(.screenLocked, active: locked)
+            self?.syncProtectedContents()
             if locked {
-                model.clearUserCareMessage()
+                self?.closeDeviceAuthenticationWindow()
                 self?.lidCloseController?.stop()
             } else {
                 self?.lidCloseController?.start()
             }
         }
         lockScreenOverlayController.start()
+        model.deviceAuthentication.onVisibilityChange = { [weak self] in self?.syncProtectedContents() }
+        observeDeviceAuthenticationSession()
+        syncProtectedContents()
         model.onVoiceInputWillStart = { [weak coordinator] in
             guard let coordinator, coordinator.isRunning else { return }
             coordinator.setVoiceRecording(true, at: NSEvent.mouseLocation)
@@ -684,7 +690,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             settingsStore: model.settingsStore,
             languageStore: model.languageStore,
             displayIDs: model.settingsStore.settings.activityNoticeDisplayIDs,
-            isScreenLocked: lockScreenOverlayController.isScreenLocked
+            isScreenLocked: lockScreenOverlayController.isScreenLocked || model.deviceAuthentication.isLocked
         )
         if model.isIslandVisible { noticePresenter?.setExpandedIslandDisplayID(coordinator.activeDisplayID) }
         noticePresenter?.onJoinMeeting = { model.joinMeetingNotice($0) }
@@ -696,6 +702,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return coordinator?.isRunning == true
                 && !self.isTerminating && !self.isScreenshotSessionActive
                 && self.lockScreenOverlayController?.isScreenLocked != true
+                && !model.deviceAuthentication.isLocked
                 && self.islandPlacementController?.isSelecting != true
                 && self.onboardingLifecycle?.isPresenting != true
         }
@@ -712,11 +719,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         registerScreenshotHotkeys()
         model.onScreenRecordingRequested = { [weak self] in self?.showScreenRecording() }
         model.onShelfVideosRequested = { [weak self] urls, libraryOnly in
-            guard let self else { throw ShelfContextActionError.studioUnavailable }
+            guard let self, let runningModel, !runningModel.deviceAuthentication.isLocked else {
+                throw ShelfContextActionError.studioUnavailable
+            }
             try await recordingStudio().importShelfVideos(urls, libraryOnly: libraryOnly)
         }
         model.onShelfImagesRequested = { [weak self, weak model] urls, operation in
-            guard let self, let model else { throw ShelfContextActionError.imageToolsUnavailable }
+            guard let self, let model, !model.deviceAuthentication.isLocked else {
+                throw ShelfContextActionError.imageToolsUnavailable
+            }
             let input = settingsInput ?? SettingsInput()
             guard !input.imageRecognition.isProcessing else {
                 throw ShelfContextActionError.imageToolsUnavailable
@@ -1060,6 +1071,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         runningModel.onChooseIslandPlacement = nil
         contextNoteController?.stop()
         lockScreenOverlayController?.stop()
+        closeDeviceAuthenticationWindow()
+        runningModel.deviceAuthentication.cancel()
         lidCloseController?.stop()
         systemScreenshotMonitor?.stop()
         systemScreenshotMonitor = nil
@@ -1084,6 +1097,100 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         petController?.stop()
         overlayCoordinator?.stop()
         islandClipboardHandoffTask?.cancel()
+    }
+
+    func applicationDidResignActive(_ notification: Notification) {
+        runningModel?.deviceAuthentication.deactivate()
+    }
+
+    private func observeDeviceAuthenticationSession() {
+        let center = NSWorkspace.shared.notificationCenter
+        let events: [(Notification.Name, DeviceAuthenticationLock.Interruption, Bool)] = [
+            (NSWorkspace.sessionDidResignActiveNotification, .inactiveSession, true),
+            (NSWorkspace.sessionDidBecomeActiveNotification, .inactiveSession, false),
+            (NSWorkspace.willSleepNotification, .asleep, true),
+            (NSWorkspace.didWakeNotification, .asleep, false),
+        ]
+        for (name, interruption, active) in events {
+            let observer = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.runningModel?.deviceAuthentication.setInterruption(interruption, active: active)
+                    if active { self?.closeDeviceAuthenticationWindow() }
+                }
+            }
+            cancellables.insert(AnyCancellable { center.removeObserver(observer) })
+        }
+    }
+
+    private func syncProtectedContents() {
+        guard !isTerminating, let model = runningModel else { return }
+        let locked = model.deviceAuthentication.isLocked
+        let suppressed = locked || lockScreenOverlayController?.isScreenLocked == true
+        model.desktopPins.setScreenLocked(suppressed)
+        overlayCoordinator?.setScreenLocked(suppressed)
+        fileShelfShakeController?.setScreenLocked(suppressed)
+        contextNoteController?.setScreenLocked(suppressed)
+        noticePresenter?.setScreenLocked(suppressed)
+        model.clipboardAssistant.setScreenLocked(suppressed)
+        if suppressed { model.clearUserCareMessage() }
+        if locked {
+            if pendingProtectedAccess == nil { closeDeviceAuthenticationWindow() }
+            settingsWindowController?.close()
+            quickNotesEditorController?.close()
+        }
+        syncAppStatusItem()
+        if !suppressed, let action = pendingProtectedAccess {
+            closeDeviceAuthenticationWindow()
+            action()
+        }
+    }
+
+    private func requestProtectedAccess(_ action: @escaping () -> Void) {
+        guard let lock = runningModel?.deviceAuthentication else { return }
+        if !lock.isLocked {
+            action()
+        } else if lock.canOfferUnlock {
+            pendingProtectedAccess = action
+            showDeviceAuthenticationWindow(enrollment: false)
+        }
+    }
+
+    private func showDeviceAuthenticationWindow(enrollment: Bool) {
+        guard let model = runningModel else { return }
+        if deviceAuthenticationWindow == nil {
+            let lock = model.deviceAuthentication
+            let window = NSPanel(
+                contentRect: CGRect(x: 0, y: 0, width: 398, height: 290),
+                styleMask: [.titled, .closable],
+                backing: .buffered,
+                defer: false
+            )
+            window.title = localized(enrollment ? "登记本机人脸" : "解锁 Zisla 内容")
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            window.contentView = NSHostingView(rootView: AppLanguageEnvironment(
+                languageStore: model.languageStore,
+                content: DeviceAuthenticationView(lock: lock, enrollment: enrollment, showsTouchID: lock.isTouchIDAvailable)
+            ))
+            WindowPlacement.center(window, on: WindowPlacement.screenUnderMouse())
+            deviceAuthenticationWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        deviceAuthenticationWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func closeDeviceAuthenticationWindow() {
+        deviceAuthenticationWindow?.close()
+    }
+
+    @objc private func toggleDeviceAuthenticationLock() {
+        guard let lock = runningModel?.deviceAuthentication, lock.isEnabled else { return }
+        if lock.isLocked {
+            requestProtectedAccess {}
+        } else {
+            closeDeviceAuthenticationWindow()
+            lock.lock()
+        }
     }
 
     private func updateOverlayRuntime() {
@@ -1333,17 +1440,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func syncAppStatusItem() {
-        guard AppModel.shared.settingsStore.settings.menuBarAppIconEnabled else {
+        guard let model = runningModel else { return }
+        let lock = model.deviceAuthentication
+        guard model.settingsStore.settings.menuBarAppIconEnabled || lock.isLocked else {
             if let statusItem {
                 NSStatusBar.system.removeStatusItem(statusItem)
                 self.statusItem = nil
+                deviceAuthenticationMenuItem = nil
             }
             return
+        }
+        if let deviceAuthenticationMenuItem {
+            deviceAuthenticationMenuItem.title = localized(lock.isLocked ? "解锁 Zisla 内容" : "锁定 Zisla 内容")
+            deviceAuthenticationMenuItem.isHidden = !lock.isEnabled
         }
         guard statusItem == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "capsule.inset.filled", accessibilityDescription: "zisla")
         let menu = NSMenu()
+        let lockItem = menu.addItem(
+            withTitle: localized(lock.isLocked ? "解锁 Zisla 内容" : "锁定 Zisla 内容"),
+            action: #selector(toggleDeviceAuthenticationLock), keyEquivalent: ""
+        )
+        lockItem.isHidden = !lock.isEnabled
+        deviceAuthenticationMenuItem = lockItem
         menu.addItem(withTitle: localized("显示灵动岛"), action: #selector(showIsland), keyEquivalent: "")
         menu.addItem(withTitle: localized("截图"), action: #selector(startScreenshot), keyEquivalent: "")
         menu.addItem(withTitle: localized("录屏工作室"), action: #selector(showScreenRecording), keyEquivalent: "")
@@ -1780,10 +1900,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func showIsland() {
         let model = AppModel.shared
         guard !model.voiceInput.isRecording, !model.voiceInput.isPreparing else { return }
-        overlayCoordinator?.start()
-        model.isPinned = true
-        overlayCoordinator?.setPinned(true)
-        model.refreshForExpansion()
+        requestProtectedAccess { [weak self, weak model] in
+            guard let self, let model else { return }
+            overlayCoordinator?.start()
+            model.isPinned = true
+            overlayCoordinator?.setPinned(true)
+            model.refreshForExpansion()
+        }
     }
 
     @objc private func startScreenshot() {
@@ -2081,9 +2204,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func showSystemMonitor() {
         let model = AppModel.shared
         guard !model.voiceInput.isRecording, !model.voiceInput.isPreparing else { return }
-        model.selectSystemMonitor()
-        overlayCoordinator?.showExpanded(at: NSEvent.mouseLocation)
-        model.refreshForExpansion()
+        requestProtectedAccess { [weak self, weak model] in
+            guard let self, let model else { return }
+            model.selectSystemMonitor()
+            overlayCoordinator?.showExpanded(at: NSEvent.mouseLocation)
+            model.refreshForExpansion()
+        }
     }
 
     @objc private func showSettings() {
@@ -2091,11 +2217,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             onboardingController?.show()
             return
         }
+        if runningModel.deviceAuthentication.isLocked {
+            requestProtectedAccess { [weak self] in self?.showSettings() }
+            return
+        }
         let targetScreen = WindowPlacement.screenUnderMouse()
         if settingsWindowController == nil {
             let input = settingsInput ?? SettingsInput()
             settingsInput = input
-            let rootView = SettingsView(model: runningModel, petController: petController, input: input)
+            let rootView = SettingsView(model: runningModel, petController: petController, input: input) { [weak self] in
+                guard let self, self.runningModel?.deviceAuthentication.isLocked == false else { return }
+                self.showDeviceAuthenticationWindow(enrollment: true)
+            }
             let window = SettingsWindow(
                 contentRect: CGRect(x: 0, y: 0, width: 960, height: 680),
                 styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
@@ -2133,7 +2266,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        if notification.object as? SettingsWindow != nil {
+        if let deviceAuthenticationWindow, notification.object as? NSWindow === deviceAuthenticationWindow {
+            runningModel?.deviceAuthentication.cancel()
+            pendingProtectedAccess = nil
+            self.deviceAuthenticationWindow = nil
+        } else if notification.object as? SettingsWindow != nil {
             let input = settingsInput
             settingsInput = nil
             if let input {
@@ -2153,6 +2290,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func openQuickNotesEditor(pinnedNoteID: String? = nil) {
+        if runningModel?.deviceAuthentication.isLocked == true {
+            requestProtectedAccess { [weak self] in self?.openQuickNotesEditor(pinnedNoteID: pinnedNoteID) }
+            return
+        }
         let targetScreen = WindowPlacement.screenUnderMouse()
         if quickNotesEditorTargetID != pinnedNoteID { quickNotesEditorController?.close() }
         if quickNotesEditorController == nil {

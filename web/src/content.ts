@@ -99,6 +99,7 @@ export const crossModuleFeatureIds = [
   'audioTools',
   'pdf',
   'permissions',
+  'deviceAuthentication',
   'lockScreen',
   'recommendedTools',
 ] as const;
@@ -122,6 +123,7 @@ export const crossModuleFeatureIcons: Record<CrossModuleFeatureId, string> = {
   audioTools: 'waves',
   pdf: 'image',
   permissions: 'shield',
+  deviceAuthentication: 'shield',
   lockScreen: 'lock',
   recommendedTools: 'external-link',
 };

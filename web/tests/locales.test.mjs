@@ -35,7 +35,7 @@ for (const locale of siteLocales) await site.loadSiteContent(locale);
 
 const changedFeatureIds = [
   'floatingIsland', 'dailyBriefing', 'userCare', 'contextNotes', 'recording', 'permissions', 'pdf',
-  'imageTools', 'audioTools', 'lockScreen',
+  'imageTools', 'audioTools', 'deviceAuthentication', 'lockScreen',
 ];
 const english = site.getSiteContent('en');
 // Read authored overrides before createCatalog can silently merge missing fields from English.
@@ -441,6 +441,22 @@ test('image and audio capabilities describe the native operation counts and expo
     assert.ok(features.capture.description.includes('HDR'), `${locale}: conditional HDR capture`);
     const ai = site.getSiteContent(locale).showcase.modules.aiMonitor.caption;
     for (const term of ['5h/7d', 'Cursor', '.xlsx']) assert.ok(ai.includes(term), `${locale}: AI ${term}`);
+  }
+});
+
+test('the content lock has localized help and identifies native verification after the camera check', () => {
+  assert.match(english.extensions.features.deviceAuthentication.description, /Off by default/);
+  assert.match(english.extensions.features.deviceAuthentication.description, /camera verification.*then asks macOS to authenticate/);
+  assert.match(english.extensions.features.deviceAuthentication.description, /Desktop Pins.*Quick Actions.*Settings/);
+  for (const locale of siteLocales) {
+    const { extensions, help } = site.getSiteContent(locale);
+    const authored = authoredCatalogs.get(locale);
+    assert.ok(extensions.features.deviceAuthentication.detail.includes('Touch ID'));
+    const preference = authored.help.preferences.find((entry) => entry.includes(extensions.features.deviceAuthentication.title));
+    assert.ok(preference, locale + ' needs authored device authentication help');
+    assert.ok(help.preferences.includes(preference));
+    assert.ok(preference.includes('macOS') && preference.includes('Touch ID'), locale);
+    if (locale !== 'en') assert.notEqual(preference, english.help.preferences[1]);
   }
 });
 

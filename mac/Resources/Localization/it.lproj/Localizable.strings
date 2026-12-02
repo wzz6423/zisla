@@ -3824,3 +3824,32 @@
 "编辑日程" = "Modifica elemento del calendario";
 
 "按下 C 复制颜色" = "Premi C per copiare il colore";
+
+"Zisla 内容锁" = "Blocco dei contenuti di Zisla";
+"启用 Zisla 内容锁" = "Attiva il blocco dei contenuti di Zisla";
+"锁定 Zisla 内容" = "Blocca i contenuti di Zisla";
+"解锁 Zisla 内容" = "Sblocca i contenuti di Zisla";
+"Zisla 内容已锁定" = "I contenuti di Zisla sono bloccati";
+"更改 Zisla 内容锁设置" = "Modifica il blocco dei contenuti di Zisla";
+"登记本机人脸" = "Registra il volto su questo Mac";
+"删除本机人脸" = "Rimuovi il volto registrato";
+"摄像头校验" = "Verifica con la fotocamera";
+"Mac 登录密码" = "Password di accesso al Mac";
+"可在 macOS 提示中选择输入登录密码。" = "Scegli di inserire la password di accesso nella finestra di macOS.";
+"转动头部以登记多个角度。系统会先验证设备所有者。" = "Gira la testa per registrare più angolazioni. macOS verifica prima il proprietario del dispositivo.";
+"人脸登记完成" = "Volto registrato";
+"立即锁定" = "Blocca ora";
+"隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Nasconde l’isola, gli elementi fissati alla scrivania, le azioni rapide, gli avvisi laterali, le note contestuali, l’editor delle note rapide e le impostazioni. macOS verifica l’accesso.";
+"本机比对不同角度的人脸。通过后仍由 macOS 验证。" = "Confronta il tuo volto da più angolazioni su questo Mac. Quindi macOS verifica l’accesso.";
+"请直视摄像头" = "Guarda direttamente la fotocamera";
+"请慢慢向左转头" = "Gira lentamente la testa verso sinistra";
+"请慢慢向右转头" = "Gira lentamente la testa verso destra";
+"人脸模板不可用，请使用系统验证" = "Modello facciale non disponibile. Usa l’autenticazione di macOS.";
+"验证超时，请重试" = "Tempo di verifica esaurito. Riprova.";
+"系统验证不可用" = "Autenticazione di macOS non disponibile";
+"系统验证未完成" = "Autenticazione di macOS non completata";
+"无法删除人脸模板" = "Impossibile rimuovere il modello facciale";
+"请确保画面中只有一张脸" = "Assicurati che sia visibile un solo volto";
+"人脸不匹配，请重试或使用系统验证" = "Il volto non corrisponde. Riprova o usa l’autenticazione di macOS.";
+"无法保存人脸模板" = "Impossibile salvare il modello facciale";
+"无法完成摄像头校验" = "Impossibile completare la verifica con la fotocamera";

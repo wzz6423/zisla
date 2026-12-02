@@ -79,7 +79,7 @@ struct CameraMirrorView: View {
 // MARK: - AVCaptureVideoPreviewLayer host view
 
 /// Fills the view with the session's live feed via `AVCaptureVideoPreviewLayer`, and sets the connection to mirror horizontally.
-private struct CameraPreview: NSViewRepresentable {
+struct CameraPreview: NSViewRepresentable {
     let session: AVCaptureSession
 
     func makeNSView(context: Context) -> CameraPreviewNSView {
@@ -95,7 +95,7 @@ private struct CameraPreview: NSViewRepresentable {
 
 /// Layer-hosting `NSView`: fill-mode video + mirrored connection. Uses a layer-backed view;
 /// the preview layer resizes with the view automatically.
-private final class CameraPreviewNSView: NSView {
+final class CameraPreviewNSView: NSView {
     private let previewLayer = AVCaptureVideoPreviewLayer()
 
     override init(frame frameRect: NSRect) {
@@ -305,7 +305,7 @@ private final class CameraMirrorController: ObservableObject {
     }
 }
 
-private final class CameraSessionLifecycle: @unchecked Sendable {
+final class CameraSessionLifecycle: @unchecked Sendable {
     private let lock = NSLock()
     private var generation = 0
 

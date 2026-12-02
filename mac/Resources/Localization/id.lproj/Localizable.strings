@@ -3824,3 +3824,32 @@
 "编辑日程" = "Edit Item Kalender";
 
 "按下 C 复制颜色" = "Tekan C untuk menyalin warna";
+
+"Zisla 内容锁" = "Kunci konten Zisla";
+"启用 Zisla 内容锁" = "Aktifkan kunci konten Zisla";
+"锁定 Zisla 内容" = "Kunci konten Zisla sekarang";
+"解锁 Zisla 内容" = "Buka kunci konten Zisla";
+"Zisla 内容已锁定" = "Konten Zisla terkunci";
+"更改 Zisla 内容锁设置" = "Ubah pengaturan kunci konten Zisla";
+"登记本机人脸" = "Daftarkan wajah di Mac ini";
+"删除本机人脸" = "Hapus pendaftaran wajah";
+"摄像头校验" = "Pemeriksaan kamera";
+"Mac 登录密码" = "Kata sandi masuk Mac";
+"可在 macOS 提示中选择输入登录密码。" = "Pilih untuk memasukkan kata sandi masuk pada dialog macOS.";
+"转动头部以登记多个角度。系统会先验证设备所有者。" = "Putar kepala untuk mendaftarkan beberapa sudut. macOS memverifikasi pemilik perangkat terlebih dahulu.";
+"人脸登记完成" = "Wajah terdaftar";
+"立即锁定" = "Kunci sekarang";
+"隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Menyembunyikan island, pin desktop, tindakan cepat, notifikasi samping, catatan konteks, editor catatan cepat, dan pengaturan. macOS memverifikasi akses.";
+"本机比对不同角度的人脸。通过后仍由 macOS 验证。" = "Membandingkan wajah Anda dari beberapa sudut di Mac ini. Lalu macOS memverifikasi akses.";
+"请直视摄像头" = "Lihat lurus ke kamera";
+"请慢慢向左转头" = "Putar kepala perlahan ke kiri";
+"请慢慢向右转头" = "Putar kepala perlahan ke kanan";
+"人脸模板不可用，请使用系统验证" = "Templat wajah tidak tersedia. Gunakan autentikasi macOS.";
+"验证超时，请重试" = "Waktu verifikasi habis. Coba lagi.";
+"系统验证不可用" = "Autentikasi macOS tidak tersedia";
+"系统验证未完成" = "Autentikasi macOS belum selesai";
+"无法删除人脸模板" = "Templat wajah tidak dapat dihapus";
+"请确保画面中只有一张脸" = "Pastikan hanya ada satu wajah di layar";
+"人脸不匹配，请重试或使用系统验证" = "Wajah tidak cocok. Coba lagi atau gunakan autentikasi macOS.";
+"无法保存人脸模板" = "Templat wajah tidak dapat disimpan";
+"无法完成摄像头校验" = "Pemeriksaan kamera tidak dapat diselesaikan";

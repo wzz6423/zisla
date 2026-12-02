@@ -3824,3 +3824,32 @@
 "编辑日程" = "Takvim öğesini düzenle";
 
 "按下 C 复制颜色" = "Rengi kopyalamak için C tuşuna basın";
+
+"Zisla 内容锁" = "Zisla içerik kilidi";
+"启用 Zisla 内容锁" = "Zisla içerik kilidini etkinleştir";
+"锁定 Zisla 内容" = "Zisla içeriğini kilitle";
+"解锁 Zisla 内容" = "Zisla içeriğinin kilidini aç";
+"Zisla 内容已锁定" = "Zisla içeriği kilitli";
+"更改 Zisla 内容锁设置" = "Zisla içerik kilidi ayarlarını değiştir";
+"登记本机人脸" = "Bu Mac’te yüzü kaydet";
+"删除本机人脸" = "Yüz kaydını sil";
+"摄像头校验" = "Kamerayla doğrulama";
+"Mac 登录密码" = "Mac oturum açma parolası";
+"可在 macOS 提示中选择输入登录密码。" = "macOS isteminde oturum açma parolanızı girmeyi seçin.";
+"转动头部以登记多个角度。系统会先验证设备所有者。" = "Birden çok açıdan kayıt için başınızı çevirin. Önce macOS aygıt sahibini doğrular.";
+"人脸登记完成" = "Yüz kaydı tamamlandı";
+"立即锁定" = "Şimdi kilitle";
+"隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Adayı, masaüstü iğnelerini, hızlı işlemleri, yan bildirimleri, bağlam notlarını, hızlı not düzenleyicisini ve ayarları gizler. Erişimi macOS doğrular.";
+"本机比对不同角度的人脸。通过后仍由 macOS 验证。" = "Yüzünüzü bu Mac’te farklı açılardan karşılaştırır. Ardından macOS erişimi doğrular.";
+"请直视摄像头" = "Doğrudan kameraya bakın";
+"请慢慢向左转头" = "Başınızı yavaşça sola çevirin";
+"请慢慢向右转头" = "Başınızı yavaşça sağa çevirin";
+"人脸模板不可用，请使用系统验证" = "Yüz şablonu kullanılamıyor. macOS ile doğrulayın.";
+"验证超时，请重试" = "Doğrulama süresi doldu. Tekrar deneyin.";
+"系统验证不可用" = "macOS doğrulaması kullanılamıyor";
+"系统验证未完成" = "macOS doğrulaması tamamlanmadı";
+"无法删除人脸模板" = "Yüz şablonu silinemedi";
+"请确保画面中只有一张脸" = "Kadrajda sadece bir yüz olduğundan emin olun";
+"人脸不匹配，请重试或使用系统验证" = "Yüz eşleşmedi. Tekrar deneyin veya macOS ile doğrulayın.";
+"无法保存人脸模板" = "Yüz şablonu kaydedilemedi";
+"无法完成摄像头校验" = "Kamerayla doğrulama tamamlanamadı";

@@ -30,6 +30,7 @@ Nhạc: “Funkorama” của Kevin MacLeod · [CC BY 4.0](https://creativecommo
 | Bảng nhớ tạm và thông báo | Tùy chọn lưu lịch sử cục bộ, nhận diện liên kết mới trên máy, và hiện nội dung đa phương tiện, AI, tải trình duyệt, bộ hẹn giờ, thư, cập nhật ở trạng thái thu gọn. Thao tác Nhanh tùy chọn hiện thông báo đảo nhỏ sau mỗi lần sao chép với bản xem trước phong phú và hành động phù hợp: mở, hiện trong Finder, tìm, dịch, tính, lưu. Khi trình duyệt tải xong hoặc nhận tệp AirDrop, cùng phím tắt có thể mở thư mục. Ảnh mới trong lịch sử được xếp hàng nhận diện chữ trên thiết bị; tìm chữ để tìm ảnh gốc, hoặc nhấp phải ảnh để nhận diện hay sao chép chữ. |
 | Không gian hằng ngày | Thời tiết, lịch, lời nhắc, Mail.app, ghi chú Markdown lưu trong Apple Notes, thông tin màn hình khóa và thú cưng máy tính tùy chọn. Xem trước thú cưng rồi giữ cố định một con, hoặc cho zisla chọn ngẫu nhiên từ danh sách của bạn vào nửa đêm theo giờ địa phương hay theo khoảng thời gian tùy chỉnh. Khi thông tin thời tiết chưa đầy đủ, các nguồn khác bổ sung cho kết quả đầy đủ nhất; dữ liệu hiện có được giữ lại nếu không lấy được phần còn thiếu. |
 | Ghim trên màn hình nền | Giữ các mục từ kệ tạm, lịch sử clipboard, ghi chú nhanh và lịch trên màn hình nền. |
+| Khóa nội dung Zisla | Tắt theo mặc định. Bật trong Cài đặt → Thông báo và chăm sóc. Nội dung khóa khi bạn khóa Zisla hoặc máy Mac, hay khởi động lại ứng dụng. Mở mục Zisla trên thanh menu và chọn Touch ID hoặc mật khẩu đăng nhập Mac. Tùy chọn camera so sánh khuôn mặt ở nhiều góc trên máy Mac rồi yêu cầu xác thực của macOS. |
 
 ### Hiển thị công việc AI
 
@@ -136,7 +137,7 @@ Xin quyền lần dùng đầu. Nếu đã từ chối, mở mục tương ứng
 | Tự động hóa | Đọc, soạn, trả lời, đánh dấu, xóa Mail.app; đọc/ghi Apple Notes | Điều khiển ứng dụng tương ứng; có thể thu hồi Mail/Notes riêng. |
 | Lịch; Lời nhắc | Mô-đun lịch trình | Đọc/quản lý sự kiện và lời nhắc với quyền riêng. |
 | Dịch vụ vị trí | Thời tiết nơi hiện tại | Xin vị trí một lần, không theo dõi liên tục; nơi thêm thủ công không cần. |
-| Camera | Gương hoặc xem trước/ghi camera studio | Dùng camera được chọn khi tính năng hoạt động. |
+| Camera | Gương hoặc xem trước/ghi camera studio, đăng ký hoặc xác minh khuôn mặt | Dùng camera được chọn khi tính năng hoạt động. |
 | Theo dõi đầu vào | Âm, thống kê, vệ sinh bàn phím, phím chỉ bổ trợ/nút chuột bên | Quan sát sự kiện tính năng bật, thống kê tại máy; phím tắt toàn cục thông thường không cần. |
 | Bluetooth | Pin phụ kiện trong Hệ thống → Pin | Chỉ thông tin công khai của thiết bị nối/ghép đôi. |
 | Ghi màn hình và âm hệ thống (Screen Recording ở bản cũ) | Ảnh, xem cửa sổ, ghi, dạng sóng, trộn ứng dụng | Đọc hình và nguồn âm đã chọn; lưu nguồn bật tại máy; trộn cần macOS 14.4+. |

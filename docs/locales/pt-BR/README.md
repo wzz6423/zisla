@@ -30,6 +30,7 @@ Música: “Funkorama”, de Kevin MacLeod · [CC BY 4.0](https://creativecommon
 | Área de transferência e notificações | Registra opcionalmente histórico local, reconhece novos links localmente e mostra mídia, atividade de IA, downloads do navegador, temporizadores, e-mail e atualizações no estado recolhido. Ações rápidas opcionais mostram após cada cópia um pequeno aviso da ilha com prévia rica e ações inteligentes: abrir, mostrar no Finder, pesquisar, traduzir, calcular e salvar. Após um download ou arquivo AirDrop recebido, o mesmo atalho abre sua pasta. Novas imagens do histórico entram na fila de reconhecimento de texto no dispositivo; pesquise o texto para encontrar a imagem original ou clique com o botão direito para reconhecer ou copiar o texto. |
 | Espaço de trabalho diário | Inclui clima, calendário, lembretes, Mail.app, notas Markdown armazenadas no Notas da Apple, informações na tela bloqueada e mascotes opcionais. Veja uma prévia dos mascotes e mantenha um fixo ou deixe o zisla sortear um da sua lista à meia-noite no horário local ou em um intervalo personalizado. Quando faltam dados meteorológicos, outras fontes complementam o resultado mais completo; os dados disponíveis são mantidos se o restante não puder ser obtido. |
 | Itens fixados na mesa | Mantenha itens da prateleira, da área de transferência, das notas rápidas e do calendário na mesa. |
+| Bloqueio de conteúdo do Zisla | Desativado por padrão. Ative em Ajustes → Notificações e bem-estar. O conteúdo é bloqueado ao bloquear o Zisla ou o Mac ou reiniciar o app. No menu do Zisla na barra de menus, escolha Touch ID ou a senha de início de sessão do Mac. A verificação opcional pela câmera compara seu rosto de vários ângulos no Mac e depois pede autenticação do macOS. |
 
 ### Tornar o trabalho da IA visível
 
@@ -136,7 +137,7 @@ zisla solicita autorização no primeiro uso. Se já negou, abra o item em **Aju
 | Automação | Ler, escrever, responder, marcar ou excluir Mail.app; ler e escrever Notas | Permite controlar aplicações correspondentes; permissões Mail e Notas são revogadas separadamente. |
 | Calendários; Lembretes | Usar Agenda | Lê e gerencia eventos e lembretes com autorizações separadas. |
 | Serviços de Localização | Clima atual | Solicita posição uma vez, sem rastreamento contínuo. Locais manuais dispensam acesso. |
-| Câmera | Espelho ou prévia/gravação do estúdio | Usa câmera escolhida durante a função ativa. |
+| Câmera | Espelho ou prévia/gravação do estúdio, cadastro ou verificação do rosto | Usa câmera escolhida durante a função ativa. |
 | Monitoramento de Entrada | Sons, estatísticas, limpeza de teclado e atalhos só de modificadores ou botões laterais | Observa eventos da função; estatísticas ficam locais. Atalhos globais comuns não exigem autorização. |
 | Bluetooth | Bateria de acessórios em Sistema → Bateria | Lê só informações públicas de dispositivos conectados ou pareados. |
 | Gravação de Tela e Áudio do Sistema (Gravação de Tela em versões antigas) | Capturas, prévias, gravação, formas de onda e mixer | Lê imagens e fontes escolhidas. Gravação salva fontes ativas localmente; mixer exige macOS 14.4+. |

@@ -266,6 +266,11 @@ export const de: SiteContent = {
           'Wählen Sie aus dem erweiterten Tier- und Figurenkatalog oder importieren Sie ein unterstütztes Bild, eine Animation oder ein Video mit eigenem Namen. Sehen Sie sich die Tiere in der Vorschau an. Behalten Sie eines oder lassen Sie zisla um Mitternacht nach Ortszeit oder in einem eigenen Intervall ein Tier aus Ihrer Auswahl auslosen. Platzieren Sie das Tier auf einer Seite der Insel und entfernen Sie importierte Tiere in den Einstellungen. Animationen dürfen höchstens 30 Sekunden, Dateien höchstens 100 MB umfassen. Wenn Sie die Insel auf einem Bildschirm ausklappen, bleiben die Haustiere auf den anderen Bildschirmen an ihrem Platz.',
         detail: 'Tiervorschau und zufälliger Wechsel · Bilder und Videos importieren · Eigene Tiere entfernen',
       },
+      deviceAuthentication: {
+        title: "Zisla-Inhaltssperre",
+        description: "Standardmäßig aus. Aktiviere die Sperre unter Einstellungen → Mitteilungen und Wohlbefinden. Die Inhalte werden beim Sperren von Zisla oder macOS und nach einem App-Neustart gesperrt. Wähle im Zisla-Menüleistensymbol Touch ID oder das Mac-Anmeldepasswort. Die optionale Kameraprüfung vergleicht dein Gesicht aus mehreren Winkeln auf dem Mac. Danach authentifiziert dich macOS. Blendet die Insel, Desktop-Pins, Schnellaktionen, Seitenhinweise, Kontextnotizen, den Schnellnotiz-Editor und die Einstellungen aus. macOS prüft den Zugriff.",
+        detail: "Touch ID · Mac-Anmeldepasswort · Kameraprüfung",
+      },
       lockScreen: {
         title: 'Informationen im Sperrbildschirm',
         description:
@@ -526,6 +531,7 @@ export const de: SiteContent = {
     "preferencesTitle": "Nützliche Einstellungen",
     "preferences": [
       "Aktiviere unter Einstellungen → Mitteilungen und Wohlbefinden die Option „Insel im Leerlauf anzeigen“. Im Aussparungsmodus und an der Kameraposition erscheint die Insel ohne Aktivität in Schwarz. Schalte die Option aus, um die Insel im Leerlauf auszublenden. Inseln an eigenen Positionen bleiben sichtbar. Bei unterschiedlichen Layouts nennt die Einstellung die betroffenen Bildschirme.",
+      "Zisla-Inhaltssperre. Standardmäßig aus. Aktiviere die Sperre unter Einstellungen → Mitteilungen und Wohlbefinden. Die Inhalte werden beim Sperren von Zisla oder macOS und nach einem App-Neustart gesperrt. Wähle im Zisla-Menüleistensymbol Touch ID oder das Mac-Anmeldepasswort. Die optionale Kameraprüfung vergleicht dein Gesicht aus mehreren Winkeln auf dem Mac. Danach authentifiziert dich macOS. Blendet die Insel, Desktop-Pins, Schnellaktionen, Seitenhinweise, Kontextnotizen, den Schnellnotiz-Editor und die Einstellungen aus. macOS prüft den Zugriff. Vor dem Registrieren oder Entfernen eines Gesichts authentifiziert macOS den Geräteeigentümer. Zisla speichert nur Vergleichsvektoren im lokalen Schlüsselbund. Die Sperre umfasst die genannten App-Oberflächen. macOS verwaltet die Mac-Anmeldung und den Dateischutz.",
       "Unter „Einstellungen → Haustier“ sehen Sie integrierte und importierte Tiere in der Vorschau. „Festes Haustier“ zeigt immer dasselbe Tier. „Zufälliger Wechsel“ lost standardmäßig unter allen Tieren aus. Unter „Haustiere für die Auslosung“ schränken Sie die Auswahl ein. Der Wechsel erfolgt standardmäßig um Mitternacht nach Ortszeit. Wählen Sie beim Wechselintervall „Eigen“, um eine Dauer zwischen 1 Sekunde und 99:59:59 einzustellen. Voreingestellt ist 1 Stunde.",
       "Aktiviere Schütteln beim Ziehen, um die Ablage einzublenden. Kontextnotizen nutzen eine eigene gehaltene Taste.",
       "Wähle die Audioausgabe im Medienbereich und automatische Quelle oder bevorzugten Player in Einstellungen. Diese Wahl weist Apps keine getrennten Geräte zu.",

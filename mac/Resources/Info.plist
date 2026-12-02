@@ -69,7 +69,7 @@
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>zisla 仅在你打开电池页面时读取已连接或已配对蓝牙设备公开的电量信息。</string>
     <key>NSCameraUsageDescription</key>
-	<string>zisla 仅在你打开镜子或启用录屏摄像头叠加时使用摄像头。</string>
+	<string>zisla 在你打开镜子、启用录屏摄像头叠加或主动选择人脸登记及校验时使用摄像头。</string>
   <key>NSRemindersFullAccessUsageDescription</key>
   <string>zisla 需要读取带日期的提醒事项并与日历事件一起展示。</string>
     <key>NSHighResolutionCapable</key>

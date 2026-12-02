@@ -252,6 +252,11 @@ export const nl = createCatalog({
         description: 'Kies uit de uitgebreide dieren- en personagecatalogus of importeer een ondersteunde afbeelding, animatie of video met een eigen naam. Bekijk de huisdieren vooraf en houd er één, of laat zisla om middernacht lokale tijd of met een eigen interval een dier uit je selectie loten. Plaats het dier aan een kant van het eiland en verwijder geïmporteerde dieren in Instellingen. Animaties tot 30 seconden en bestanden tot 100 MB. Als je het eiland op één scherm uitklapt, blijven de huisdieren op de andere schermen op hun plek.',
         detail: 'Voorvertoning en willekeurig wisselen · Afbeeldingen en video importeren · Eigen dieren verwijderen',
       },
+      deviceAuthentication: {
+        title: "Zisla-inhoudsvergrendeling",
+        description: "Staat standaard uit. Zet de vergrendeling aan in Instellingen → Meldingen en welzijn. De inhoud vergrendelt wanneer je Zisla of je Mac vergrendelt of de app opnieuw opent. Kies Touch ID of het Mac-inlogwachtwoord via het Zisla-symbool in de menubalk. De optionele cameracontrole vergelijkt je gezicht op je Mac vanuit meerdere hoeken en vraagt daarna om macOS-authenticatie. Verbergt het eiland, bureaubladpins, snelle acties, zijmeldingen, contextnotities, de snelle-notitie-editor en instellingen. macOS verifieert de toegang.",
+        detail: "Touch ID · Inlogwachtwoord van Mac · Cameracontrole",
+      },
       lockScreen: {
         title: 'Informatie op het vergrendelscherm',
         description:
@@ -496,6 +501,7 @@ export const nl = createCatalog({
     "preferencesTitle": "Handige voorkeuren",
     "preferences": [
       "Zet in Instellingen → Meldingen en welzijn ‘Toon eiland in rust’ aan om tussen activiteiten een zwart eiland te zien in de inkepingsmodus of op de camerapositie. Zet de optie uit om het eiland in rust te verbergen. Eilanden op een eigen positie blijven zichtbaar. Bij verschillende indelingen toont de instelling de schermen waarop ze van toepassing is.",
+      "Zisla-inhoudsvergrendeling. Staat standaard uit. Zet de vergrendeling aan in Instellingen → Meldingen en welzijn. De inhoud vergrendelt wanneer je Zisla of je Mac vergrendelt of de app opnieuw opent. Kies Touch ID of het Mac-inlogwachtwoord via het Zisla-symbool in de menubalk. De optionele cameracontrole vergelijkt je gezicht op je Mac vanuit meerdere hoeken en vraagt daarna om macOS-authenticatie. Verbergt het eiland, bureaubladpins, snelle acties, zijmeldingen, contextnotities, de snelle-notitie-editor en instellingen. macOS verifieert de toegang. macOS verifieert de eigenaar voordat je een gezicht registreert of verwijdert. Zisla bewaart alleen vergelijkingsvectoren in de lokale sleutelhanger. De vergrendeling regelt de toegang tot de genoemde apponderdelen. macOS beheert het inloggen op je Mac en de bestandsbeveiliging.",
       "Bekijk ingebouwde en geïmporteerde dieren via Instellingen → Huisdier. ‘Vast huisdier’ toont steeds hetzelfde dier. ‘Willekeurig wisselen’ loot standaard uit alle dieren. Beperk de selectie via ‘Huisdieren voor de loting’. Standaard wisselt het dier om middernacht lokale tijd. Kies bij ‘Wisselinterval’ voor ‘Aangepast’ om een duur van 1 seconde tot 99:59:59 in te stellen. De beginwaarde is 1 uur.",
       "Schakel schudden tijdens slepen in om de plank te tonen. Contextnotities gebruiken een eigen vastgehouden toets.",
       "Kies audio-uitvoer in het mediagebied en automatische bron of favoriete speler in instellingen. Dit wijst apps geen aparte apparaten toe.",

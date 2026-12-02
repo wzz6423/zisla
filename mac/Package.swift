@@ -121,6 +121,7 @@ let package = Package(
                 .copy("../../Resources/QuickNotes"),
                 .copy("../../Resources/BrandIcons"),
                 .copy("../../Resources/ThirdPartyLicenses"),
+                .copy("../../Resources/Authentication"),
             ],
             linkerSettings: [
                 .linkedFramework("Speech"),

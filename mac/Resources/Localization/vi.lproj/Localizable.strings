@@ -3824,3 +3824,32 @@
 "编辑日程" = "Chỉnh sửa mục lịch";
 
 "按下 C 复制颜色" = "Nhấn C để sao chép màu";
+
+"Zisla 内容锁" = "Khóa nội dung Zisla";
+"启用 Zisla 内容锁" = "Bật khóa nội dung Zisla";
+"锁定 Zisla 内容" = "Khóa nội dung của Zisla";
+"解锁 Zisla 内容" = "Mở khóa nội dung Zisla";
+"Zisla 内容已锁定" = "Nội dung Zisla đã khóa";
+"更改 Zisla 内容锁设置" = "Đổi cài đặt khóa nội dung Zisla";
+"登记本机人脸" = "Đăng ký khuôn mặt trên máy Mac này";
+"删除本机人脸" = "Xóa đăng ký khuôn mặt";
+"摄像头校验" = "Xác minh qua camera";
+"Mac 登录密码" = "Mật khẩu đăng nhập Mac";
+"可在 macOS 提示中选择输入登录密码。" = "Chọn nhập mật khẩu đăng nhập trong hộp thoại macOS.";
+"转动头部以登记多个角度。系统会先验证设备所有者。" = "Xoay đầu để đăng ký ở nhiều góc. macOS xác minh chủ thiết bị trước.";
+"人脸登记完成" = "Đã đăng ký khuôn mặt";
+"立即锁定" = "Khóa ngay";
+"隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Ẩn đảo, mục ghim trên màn hình nền, thao tác nhanh, thông báo bên, ghi chú theo ngữ cảnh, trình sửa ghi chú nhanh và cài đặt. macOS xác minh quyền truy cập.";
+"本机比对不同角度的人脸。通过后仍由 macOS 验证。" = "So sánh khuôn mặt ở nhiều góc trên máy Mac này. Sau đó macOS xác minh quyền truy cập.";
+"请直视摄像头" = "Nhìn thẳng vào camera";
+"请慢慢向左转头" = "Từ từ xoay đầu sang trái";
+"请慢慢向右转头" = "Từ từ xoay đầu sang phải";
+"人脸模板不可用，请使用系统验证" = "Không có mẫu khuôn mặt. Hãy dùng xác thực của macOS.";
+"验证超时，请重试" = "Đã hết thời gian xác minh. Hãy thử lại.";
+"系统验证不可用" = "Không thể xác thực qua macOS";
+"系统验证未完成" = "Xác thực qua macOS chưa hoàn tất";
+"无法删除人脸模板" = "Không thể xóa mẫu khuôn mặt";
+"请确保画面中只有一张脸" = "Đảm bảo chỉ có một khuôn mặt trong khung hình";
+"人脸不匹配，请重试或使用系统验证" = "Khuôn mặt không khớp. Thử lại hoặc dùng xác thực của macOS.";
+"无法保存人脸模板" = "Không thể lưu mẫu khuôn mặt";
+"无法完成摄像头校验" = "Không thể hoàn tất xác minh qua camera";

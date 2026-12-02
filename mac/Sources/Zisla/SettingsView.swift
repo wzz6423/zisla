@@ -8,6 +8,8 @@ struct SettingsView: View {
     @ObservedObject var model: AppModel
     private let petController: IslandPetController
     @ObservedObject private var settingsStore: FeatureSettingsStore
+    @ObservedObject private var deviceAuthentication: DeviceAuthenticationLock
+    private let onFaceEnrollmentRequested: () -> Void
     @ObservedObject private var clipboardAssistant: ClipboardAssistantController
     @ObservedObject private var immediateCleanup: ImmediateCleanupController
     @StateObject private var input: SettingsInput
@@ -45,9 +47,12 @@ struct SettingsView: View {
     @StateObject private var aiUsageHistory: AIUsageHistoryController
     @StateObject private var aiUsageHistoryPresentation = SystemMetricsHistoryPanelPresentationState()
 
-    init(model: AppModel, petController: IslandPetController, input: SettingsInput = SettingsInput()) {
+    init(model: AppModel, petController: IslandPetController, input: SettingsInput = SettingsInput(),
+         onFaceEnrollmentRequested: @escaping () -> Void) {
         self.model = model
         self.petController = petController
+        self.onFaceEnrollmentRequested = onFaceEnrollmentRequested
+        _deviceAuthentication = ObservedObject(wrappedValue: model.deviceAuthentication)
         _input = StateObject(wrappedValue: input)
         _settingsStore = ObservedObject(wrappedValue: model.settingsStore)
         _clipboardAssistant = ObservedObject(wrappedValue: model.clipboardAssistant)
@@ -1587,8 +1592,56 @@ struct SettingsView: View {
         }
     }
 
+    private var deviceAuthenticationSettings: some View {
+        settingsGroup("Zisla 内容锁") {
+            settingRow(
+                symbol: "lock.shield",
+                title: "启用 Zisla 内容锁",
+                detail: "隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。"
+            ) {
+                Toggle(AppLocalization.text("启用 Zisla 内容锁"), isOn: Binding(
+                    get: { deviceAuthentication.isEnabled },
+                    set: deviceAuthentication.setEnabled
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .disabled(deviceAuthentication.isBusy)
+            }
+            if deviceAuthentication.isEnabled || deviceAuthentication.isFaceEnrolled {
+                rowDivider
+                settingRow(
+                    symbol: "person.crop.rectangle",
+                    title: "摄像头校验",
+                    detail: "本机比对不同角度的人脸。通过后仍由 macOS 验证。"
+                ) {
+                    if deviceAuthentication.isFaceEnrolled {
+                        Button(AppLocalization.text("删除本机人脸"), action: deviceAuthentication.deleteFace)
+                            .disabled(deviceAuthentication.isBusy)
+                    } else {
+                        Button(AppLocalization.text("登记本机人脸"), action: onFaceEnrollmentRequested)
+                            .disabled(deviceAuthentication.isBusy)
+                    }
+                }
+            }
+            if deviceAuthentication.isEnabled {
+                rowDivider
+                settingRow(symbol: "lock", title: "锁定 Zisla 内容", detail: "") {
+                    Button(AppLocalization.text("立即锁定"), action: deviceAuthentication.lock)
+                }
+            }
+            if case let .failed(message) = deviceAuthentication.status {
+                AppLocalizedText(message)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+            }
+        }
+    }
+
     private var notificationsContent: some View {
         VStack(alignment: .leading, spacing: 20) {
+            deviceAuthenticationSettings
+
             if model.settingsStore.settings.userCareEnabled {
                 settingsGroup("用户关怀") {
                     settingRow(

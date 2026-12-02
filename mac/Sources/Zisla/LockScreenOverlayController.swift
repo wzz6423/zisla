@@ -48,18 +48,14 @@ final class LockScreenOverlayController {
                 object: nil,
                 queue: .main
             ) { [weak self] _ in
-                Task { @MainActor [weak self] in
-                    self?.setScreenLocked(true)
-                }
+                MainActor.assumeIsolated { self?.setScreenLocked(true) }
             },
             center.addObserver(
                 forName: Notification.Name("com.apple.screenIsUnlocked"),
                 object: nil,
                 queue: .main
             ) { [weak self] _ in
-                Task { @MainActor [weak self] in
-                    self?.setScreenLocked(false)
-                }
+                MainActor.assumeIsolated { self?.setScreenLocked(false) }
             },
             NotificationCenter.default.addObserver(
                 forName: NSApplication.didChangeScreenParametersNotification,
@@ -131,9 +127,12 @@ final class LockScreenOverlayController {
     }
 
     private func refreshSessionLockState() {
-        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any],
-              let locked = session["CGSSessionScreenIsLocked"] as? Bool else { return }
-        setScreenLocked(locked)
+        if let locked = Self.currentSessionScreenLock() { setScreenLocked(locked) }
+    }
+
+    static func currentSessionScreenLock() -> Bool? {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        return session?["CGSSessionScreenIsLocked"] as? Bool
     }
 
     private func setScreenLocked(_ locked: Bool) {
