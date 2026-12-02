@@ -581,6 +581,7 @@ final class AppModel: ObservableObject {
     let shelf = FileShelfStore()
     lazy var desktopPins = DesktopPinController(model: self)
     lazy var shelfContextActions = ShelfContextActions(shelf: shelf)
+    lazy var shelfLANTransfer = ShelfLANTransfer(shelf: shelf, settings: settingsStore)
     @Published var selectedShelfCategory: FileShelfCategory = .all
     let contextNoteEditor = ContextNoteShelfEditor()
     var onBeginContextNote: (() -> Void)?
@@ -1365,6 +1366,7 @@ final class AppModel: ObservableObject {
         voiceInputTargetMouseLocation = nil
         voiceInput.cancel()
         shelfContextActions.cancel()
+        shelfLANTransfer.stop()
         backgroundSounds.cancelAllDownloads()
         backgroundSounds.stopLifecycleMonitoring()
         backgroundSounds.stop()

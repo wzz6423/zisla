@@ -708,6 +708,10 @@ struct SettingsView: View {
                     )
                     .disabled(!model.settingsStore.settings.fileShelfEnabled)
                     rowDivider
+                    featureToggle("局域网快传", detail: "在中转站为所选文件生成一次性下载链接",
+                                  symbol: "qrcode", keyPath: \.shelfLANTransferEnabled, isNested: true)
+                        .disabled(!model.settingsStore.settings.fileShelfEnabled)
+                    rowDivider
                     featureToggle("链接下载", detail: "", symbol: "arrow.down.circle.fill", keyPath: \.downloaderEnabled)
                     rowDivider
                     featureToggle("剪贴板历史", detail: "仅本机保存文本和图片", symbol: "clipboard", keyPath: \.clipboardHistoryEnabled)

@@ -3820,3 +3820,17 @@
 "编辑日程" = "Modifier l’élément du calendrier";
 
 "按下 C 复制颜色" = "Appuyez sur C pour copier la couleur";
+
+"局域网快传" = "Transfert sur le réseau local";
+"在中转站为所选文件生成一次性下载链接" = "Créer un lien de téléchargement à usage unique pour les fichiers sélectionnés dans le plateau";
+"请将 Mac 连接到有 IPv4 地址的 Wi-Fi 或以太网" = "Connectez votre Mac à un réseau Wi-Fi ou Ethernet avec une adresse IPv4";
+"快传失败，请检查局域网连接和防火墙后重试" = "Le transfert a échoué. Vérifiez la connexion au réseau local et le pare-feu, puis réessayez.";
+"请选择文件、文件夹或暂存截图" = "Sélectionnez des fichiers, des dossiers ou des captures mises de côté";
+"请在可信的同一局域网上使用。文件通过未加密的 HTTP 传输。" = "Utilisez le même réseau local de confiance. Les fichiers sont transférés en HTTP non chiffré.";
+"正在准备快传" = "Préparation du transfert";
+"在同一局域网扫码或打开链接。链接使用一次，10 分钟后失效。" = "Scannez le code ou ouvrez le lien sur le même réseau local. Le lien est à usage unique et expire au bout de 10 minutes.";
+"复制链接" = "Copier le lien";
+"快传链接已使用" = "Le lien de transfert a été utilisé";
+"快传链接已过期" = "Le lien de transfert a expiré";
+"开始分享" = "Démarrer le partage";
+"下载文件" = "Télécharger";

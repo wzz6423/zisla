@@ -3824,3 +3824,17 @@
 "编辑日程" = "Modifica elemento del calendario";
 
 "按下 C 复制颜色" = "Premi C per copiare il colore";
+
+"局域网快传" = "Trasferimento sulla rete locale";
+"在中转站为所选文件生成一次性下载链接" = "Crea un link di download monouso per i file selezionati nella vaschetta";
+"请将 Mac 连接到有 IPv4 地址的 Wi-Fi 或以太网" = "Collega il Mac a una rete Wi-Fi o Ethernet con un indirizzo IPv4";
+"快传失败，请检查局域网连接和防火墙后重试" = "Trasferimento non riuscito. Controlla la connessione alla rete locale e il firewall e riprova.";
+"请选择文件、文件夹或暂存截图" = "Seleziona file, cartelle o istantanee conservate";
+"请在可信的同一局域网上使用。文件通过未加密的 HTTP 传输。" = "Usa la stessa rete locale fidata. I file vengono inviati tramite HTTP senza cifratura.";
+"正在准备快传" = "Preparazione del trasferimento";
+"在同一局域网扫码或打开链接。链接使用一次，10 分钟后失效。" = "Scansiona il codice o apri il link sulla stessa rete locale. Il link è monouso e scade dopo 10 minuti.";
+"复制链接" = "Copia link";
+"快传链接已使用" = "Il link di trasferimento è stato usato";
+"快传链接已过期" = "Il link di trasferimento è scaduto";
+"开始分享" = "Avvia condivisione";
+"下载文件" = "Scarica";

@@ -384,7 +384,10 @@ export const fr: SiteContent = {
           "Glissez vers la destination, affichez dans Finder ou partagez ; une capture rangée peut être exportée en PNG.",
           "Sélectionnez des fichiers ou dossiers et choisissez la compression ZIP dans le menu contextuel ; l’archive revient sur l’étagère.",
           "Sélectionnez les images de l’étagère et choisissez le redimensionnement ou la conversion de format ; lancez les outils d’image pour renvoyer les résultats réussis sur l’étagère.",
-          "Sélectionnez des images, vidéos ou fichiers audio et importez-les dans la bibliothèque du studio ; le projet et la chronologie actuels sont conservés."
+          "Sélectionnez des images, vidéos ou fichiers audio et importez-les dans la bibliothèque du studio ; le projet et la chronologie actuels sont conservés.",
+          "Dans Réglages → Fonctions, activez Transfert sur le réseau local. Cette fonction est désactivée par défaut. Dans le plateau de transfert, faites un clic droit sur un fichier, un dossier ou une capture mise de côté, ou ouvrez Actions après une sélection multiple. Choisissez Transfert sur le réseau local et cliquez sur Démarrer le partage.",
+          "Sur un iPhone, un appareil Android ou un PC Windows connecté au même réseau local de confiance, scannez le code QR ou ouvrez le lien copié dans le navigateur, puis cliquez sur Télécharger. Un dossier ou plusieurs éléments sont téléchargés sous forme de ZIP.",
+          "Le lien permet un seul téléchargement et expire au bout de 10 minutes. Fermez la fenêtre ou désactivez la fonction pour le révoquer. Les fichiers sont transférés en HTTP non chiffré."
         ],
         "shortcuts": "Glissement au pointeur. Le geste de secousse se règle séparément ; aucun raccourci fixe requis.",
         "permissions": "Le sélecteur et les signets sécurisés donnent accès aux fichiers choisis. Une capture nécessite Enregistrement de l’écran.",

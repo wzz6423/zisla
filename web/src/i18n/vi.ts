@@ -251,7 +251,10 @@ export const vi = createCatalog({
           "Kéo tới đích, hiện trong Finder hoặc chia sẻ; ảnh chụp cất trên kệ có thể lưu PNG.",
           "Chọn tệp hoặc thư mục và nén thành ZIP trong menu chuột phải; tệp ZIP trở lại kệ.",
           "Chọn ảnh trên kệ rồi đổi kích thước hoặc định dạng; chạy công cụ ảnh và kết quả thành công trở lại kệ.",
-          "Chọn ảnh, video hoặc âm thanh và nhập vào thư viện studio ghi hình; dự án và dòng thời gian hiện tại được giữ nguyên."
+          "Chọn ảnh, video hoặc âm thanh và nhập vào thư viện studio ghi hình; dự án và dòng thời gian hiện tại được giữ nguyên.",
+          "Trong Cài đặt → Tính năng, bật Chuyển qua mạng nội bộ. Tính năng này mặc định tắt. Trên kệ, bấm chuột phải vào tệp, thư mục hoặc ảnh chụp đã lưu, hoặc mở Tác vụ sau khi chọn nhiều mục. Chọn Chuyển qua mạng nội bộ rồi bấm Bắt đầu chia sẻ.",
+          "Trên iPhone, thiết bị Android hoặc PC Windows cùng mạng nội bộ đáng tin cậy, quét mã QR hoặc mở liên kết đã sao chép trong trình duyệt, rồi bấm Tải xuống. Thư mục hoặc nhiều mục được tải dưới dạng ZIP.",
+          "Liên kết chỉ tải được một lần và hết hạn sau 10 phút. Đóng cửa sổ hoặc tắt tính năng để thu hồi liên kết. Tệp được gửi qua HTTP không mã hóa."
         ],
         "shortcuts": "Kéo bằng con trỏ. Bật lắc để thả riêng trong cài đặt; không cần phím tắt cố định.",
         "permissions": "Bộ chọn tệp và dấu trang an toàn cho quyền truy cập tệp đã chọn. Chụp cần quyền Ghi màn hình.",

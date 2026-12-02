@@ -379,7 +379,10 @@ export const de: SiteContent = {
           "Ziehe zur Ziel-App, zeige in Finder oder teile; geparkte Bildschirmfotos kannst du als PNG speichern.",
           "Wähle Dateien oder Ordner und die ZIP-Komprimierung im Kontextmenü; das Archiv erscheint wieder in der Ablage.",
           "Wähle Bilder in der Ablage und Größenänderung oder Formatkonvertierung; führe die Bildwerkzeuge aus, damit erfolgreiche Ergebnisse in die Ablage zurückkehren.",
-          "Wähle Bilder, Video oder Audio und importiere sie in die Medienbibliothek des Aufnahmestudios; das aktuelle Projekt und die Zeitleiste bleiben erhalten."
+          "Wähle Bilder, Video oder Audio und importiere sie in die Medienbibliothek des Aufnahmestudios; das aktuelle Projekt und die Zeitleiste bleiben erhalten.",
+          "Aktiviere in Einstellungen → Funktionen die LAN-Übertragung. Sie ist standardmäßig aus. Klicke in der Übergabeablage mit der rechten Maustaste auf eine Datei, einen Ordner oder ein abgelegtes Bildschirmfoto. Bei einer Mehrfachauswahl öffne das Aktionsmenü. Wähle LAN-Übertragung und klicke auf Teilen starten.",
+          "Scanne auf einem iPhone, Android-Gerät oder Windows-PC im selben vertrauenswürdigen lokalen Netzwerk den QR-Code. Du kannst den kopierten Link auch im Browser öffnen. Klicke auf Herunterladen. Ordner oder mehrere Elemente werden als ZIP geladen.",
+          "Der Link erlaubt einen Download und läuft nach 10 Minuten ab. Schließe das Fenster oder schalte die LAN-Übertragung aus, um ihn zu widerrufen. Die Dateien werden per unverschlüsseltem HTTP übertragen."
         ],
         "shortcuts": "Mit dem Zeiger ziehen. Die Schüttelgeste ist separat einstellbar; kein festes Tastenkürzel nötig.",
         "permissions": "Dateiauswahl und sichere Lesezeichen erlauben Zugriff auf ausgewählte Dateien. Bildschirmfotos benötigen Bildschirmaufnahme.",

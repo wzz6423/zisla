@@ -746,6 +746,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var mediaEnabled: Bool
     public var mediaSource: MediaSourcePreference
     public var fileShelfEnabled: Bool
+    public var shelfLANTransferEnabled: Bool
     public var desktopPinsEnabled: Bool
     public var fileShelfShakeEnabled: Bool
     public var aiProgressEnabled: Bool
@@ -1022,6 +1023,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         mediaEnabled: Bool = true,
         mediaSource: MediaSourcePreference = .automatic,
         fileShelfEnabled: Bool = true,
+        shelfLANTransferEnabled: Bool = false,
         desktopPinsEnabled: Bool = true,
         fileShelfShakeEnabled: Bool = true,
         aiProgressEnabled: Bool = true,
@@ -1172,6 +1174,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.mediaEnabled = mediaEnabled
         self.mediaSource = mediaSource
         self.fileShelfEnabled = fileShelfEnabled
+        self.shelfLANTransferEnabled = shelfLANTransferEnabled
         self.desktopPinsEnabled = desktopPinsEnabled
         self.fileShelfShakeEnabled = fileShelfShakeEnabled
         self.aiProgressEnabled = aiProgressEnabled
@@ -1372,6 +1375,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case mediaEnabled
         case mediaSource
         case fileShelfEnabled
+        case shelfLANTransferEnabled
         case desktopPinsEnabled
         case fileShelfShakeEnabled
         case aiProgressEnabled
@@ -1534,6 +1538,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         mediaEnabled = try container.decodeIfPresent(Bool.self, forKey: .mediaEnabled) ?? defaults.mediaEnabled
         mediaSource = try container.decodeIfPresent(MediaSourcePreference.self, forKey: .mediaSource) ?? defaults.mediaSource
         fileShelfEnabled = try container.decodeIfPresent(Bool.self, forKey: .fileShelfEnabled) ?? defaults.fileShelfEnabled
+        shelfLANTransferEnabled = try container.decodeIfPresent(Bool.self, forKey: .shelfLANTransferEnabled) ?? defaults.shelfLANTransferEnabled
         desktopPinsEnabled = try container.decodeIfPresent(Bool.self, forKey: .desktopPinsEnabled) ?? defaults.desktopPinsEnabled
         fileShelfShakeEnabled = try container.decodeIfPresent(Bool.self, forKey: .fileShelfShakeEnabled) ?? defaults.fileShelfShakeEnabled
         aiProgressEnabled = try container.decodeIfPresent(Bool.self, forKey: .aiProgressEnabled) ?? defaults.aiProgressEnabled

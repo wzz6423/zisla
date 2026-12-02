@@ -25,6 +25,10 @@ Bảng thông báo trái/phải tạo khi cần và ẩn ngay khi hết hàng.
 
 Thẻ dùng bảng điều khiển không kích hoạt ứng dụng. Theo mặc định, thẻ nằm trên biểu tượng màn hình nền và dưới các cửa sổ thông thường. Zisla lưu mục ghim trong desktop-pins thuộc thư mục hỗ trợ ứng dụng. Thẻ kệ tạm, ghi chú và lịch tham chiếu mục gốc. Thẻ clipboard lưu bản sao cục bộ.
 
+## Chuyển qua mạng nội bộ
+
+Kệ mở trình lắng nghe HTTP khi người dùng bắt đầu chia sẻ. Trình lắng nghe gắn với địa chỉ IPv4 Wi-Fi hoặc Ethernet và kiểm tra mạng con của bên nhận. URL ngẫu nhiên cho phép tải một lần các mục đã chọn. Trình lắng nghe và bộ mô tả tệp được giải phóng khi hoàn tất, hết hạn, đóng cửa sổ, tắt tính năng hoặc thoát ứng dụng. Mục ZIP tạm thời bị xóa khỏi thư mục sau khi mở tệp.
+
 ## Trạng thái và đồng thời
 
 - AppKit, trạng thái SwiftUI, điều khiển cửa sổ ở `MainActor`.

@@ -323,6 +323,11 @@ struct ShelfModuleView: View {
         actions.append(ShelfMenuAction(title: "分享", isEnabled: canAct, action: {
             model.share(model.shelfTransferItems(items))
         }))
+        if model.shelfLANTransfer.isEnabled {
+            actions.append(ShelfMenuAction(title: "局域网快传", isEnabled: canAct, action: {
+                model.shelfLANTransfer.present(items, language: model.languageStore.language)
+            }))
+        }
         for action in ShelfContextAction.allCases {
             let featureEnabled: Bool
             switch action {

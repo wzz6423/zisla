@@ -25,6 +25,10 @@ I pannelli di notifica sinistro e destro vengono creati quando servono e nascost
 
 Le schede usano pannelli senza attivazione. Per impostazione predefinita, si trovano sopra le icone della Scrivania e sotto le finestre normali. Zisla salva i fissaggi in desktop-pins nella propria cartella dati. Le schede del ripiano, delle note e del calendario fanno riferimento agli originali. Quelle degli appunti conservano una copia locale.
 
+## Trasferimento sulla rete locale
+
+La vaschetta apre il listener HTTP all'avvio della condivisione. Il listener si associa a un indirizzo IPv4 Wi-Fi o Ethernet e verifica la sottorete del destinatario. L'URL casuale autorizza un download della selezione. Il listener e il descrittore vengono rilasciati al termine o alla scadenza, se si chiude la finestra, si disattiva la funzione o si esce dall'app. Le voci ZIP temporanee vengono rimosse dalla directory dopo l'apertura.
+
 ## Stato e concorrenza
 
 - AppKit, stato SwiftUI e gestione delle finestre restano su `MainActor`.

@@ -25,6 +25,10 @@ Panel notifikasi kiri/kanan dibuat sesuai kebutuhan dan disembunyikan begitu ant
 
 Kartu memakai panel yang tidak mengaktifkan app. Secara bawaan, kartu berada di atas ikon desktop dan di bawah jendela biasa. Zisla menyimpan sematan di desktop-pins dalam folder data app. Rak, catatan, dan kalender merujuk ke item asli. Kartu clipboard menyimpan salinan lokal.
 
+## Transfer Jaringan Lokal
+
+Baki membuka listener HTTP saat pengguna mulai berbagi. Listener terikat ke alamat IPv4 Wi-Fi atau Ethernet dan memeriksa subnet penerima. URL acak mengizinkan satu unduhan dari pilihan saat ini. Listener dan deskriptor berkas dilepas saat transfer selesai, tautan kedaluwarsa, jendela ditutup, fitur dimatikan, atau aplikasi ditutup. Entri ZIP sementara dihapus dari direktori setelah berkas dibuka.
+
 ## Status dan konkurensi
 
 - AppKit, status SwiftUI, dan kontrol jendela tetap pada `MainActor`.

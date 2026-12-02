@@ -362,7 +362,10 @@ export const it = createCatalog({
           "Trascina alla destinazione, mostra in Finder o condividi; una cattura conservata si può salvare in PNG.",
           "Seleziona file o cartelle e scegli la compressione ZIP dal menu contestuale; l’archivio torna sullo scaffale.",
           "Seleziona immagini sullo scaffale e scegli il ridimensionamento o la conversione del formato; esegui gli strumenti immagini e i risultati riusciti tornano sullo scaffale.",
-          "Seleziona immagini, video o audio e importali nella libreria dello studio di registrazione; il progetto e la timeline attuali vengono mantenuti."
+          "Seleziona immagini, video o audio e importali nella libreria dello studio di registrazione; il progetto e la timeline attuali vengono mantenuti.",
+          "In Impostazioni → Funzionalità, attiva Trasferimento sulla rete locale. È disattivato per impostazione predefinita. Nella vaschetta, fai clic destro su un file, una cartella o un'istantanea conservata, oppure apri Azioni dopo una selezione multipla. Seleziona Trasferimento sulla rete locale e premi Avvia condivisione.",
+          "Su un iPhone, un dispositivo Android o un PC Windows collegato alla stessa rete locale fidata, scansiona il codice QR o apri il link copiato nel browser. Premi Scarica. Le cartelle e le selezioni multiple si scaricano in formato ZIP.",
+          "Il link consente un solo download e scade dopo 10 minuti. Chiudi la finestra o disattiva la funzione per revocarlo. I file viaggiano su HTTP senza cifratura."
         ],
         "shortcuts": "Trascina con il puntatore. Il gesto di scuotimento si imposta separatamente; nessuna scorciatoia fissa richiesta.",
         "permissions": "Selettore file e segnalibri sicuri permettono l’accesso ai file scelti. Le catture richiedono Registrazione schermo.",

@@ -362,7 +362,10 @@ export const ptBR = createCatalog({
           "Arraste ao destino, mostre no Finder ou compartilhe; capturas guardadas podem ser salvas como PNG.",
           "Selecione arquivos ou pastas e escolha a compactação ZIP no menu de contexto; o arquivo volta à prateleira.",
           "Selecione imagens da prateleira e escolha redimensionar ou converter o formato; execute as ferramentas de imagem e os resultados concluídos voltam à prateleira.",
-          "Selecione imagens, vídeo ou áudio e importe para a biblioteca do estúdio de gravação; o projeto e a linha do tempo atuais são mantidos."
+          "Selecione imagens, vídeo ou áudio e importe para a biblioteca do estúdio de gravação; o projeto e a linha do tempo atuais são mantidos.",
+          "Em Ajustes → Recursos, ative Transferência pela rede local. O recurso fica desativado por padrão. Na bandeja, clique com o botão direito em um arquivo, pasta ou captura guardada. Após selecionar vários itens, abra Ações. Escolha Transferência pela rede local e clique em Iniciar compartilhamento.",
+          "Em um iPhone, dispositivo Android ou PC Windows na mesma rede local de confiança, escaneie o código QR ou abra o link copiado no navegador e clique em Baixar. Pastas e seleções múltiplas são baixadas como ZIP.",
+          "O link permite apenas um download e expira em 10 minutos. Feche a janela ou desative o recurso para revogá-lo. Os arquivos são enviados por HTTP sem criptografia."
         ],
         "shortcuts": "Arraste com o ponteiro. Agitar para soltar é configurável separadamente; não exige atalho fixo.",
         "permissions": "O seletor e os marcadores seguros permitem acesso aos arquivos escolhidos. Capturas exigem Gravação de Tela.",

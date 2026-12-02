@@ -349,7 +349,10 @@ export const nl = createCatalog({
           "Sleep naar de bestemming, toon in Finder of deel; bewaarde schermafbeeldingen kun je als PNG opslaan.",
           "Selecteer bestanden of mappen en kies ZIP-compressie in het contextmenu; het archief keert terug naar de plank.",
           "Selecteer afbeeldingen op de plank en kies formaat wijzigen of omzetten; voer de afbeeldingstools uit en geslaagde resultaten keren terug naar de plank.",
-          "Selecteer afbeeldingen, video of audio en importeer ze in de mediabibliotheek van de opnamestudio; het huidige project en de tijdlijn blijven behouden."
+          "Selecteer afbeeldingen, video of audio en importeer ze in de mediabibliotheek van de opnamestudio; het huidige project en de tijdlijn blijven behouden.",
+          "Schakel in Instellingen → Functies Overdracht via lokaal netwerk in. De functie staat standaard uit. Klik in de overdrachtsbak met rechts op een bestand, map of bewaarde schermafbeelding, of open Acties na het selecteren van meerdere onderdelen. Kies Overdracht via lokaal netwerk en klik op Delen starten.",
+          "Scan op een iPhone, Android-apparaat of Windows-pc op hetzelfde vertrouwde lokale netwerk de QR-code. Je kunt ook de gekopieerde link in een browser openen. Klik op Downloaden. Een map of meerdere onderdelen worden als ZIP gedownload.",
+          "De link werkt voor één download en verloopt na 10 minuten. Sluit het venster of schakel de functie uit om de link in te trekken. Bestanden gaan via onversleuteld HTTP."
         ],
         "shortcuts": "Sleep met de aanwijzer. Schudden is apart instelbaar; geen vaste sneltoets nodig.",
         "permissions": "Bestandskiezer en beveiligde bladwijzers geven toegang tot gekozen bestanden. Vastleggen vereist Schermopname.",

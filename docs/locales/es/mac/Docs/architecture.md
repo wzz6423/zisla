@@ -25,6 +25,10 @@ Los paneles izquierdo y derecho se crean a demanda y se ocultan en cuanto sus co
 
 Las tarjetas usan paneles que no activan la app. De forma predeterminada, aparecen sobre los iconos del escritorio y debajo de las ventanas normales. Zisla guarda los elementos fijados en desktop-pins, dentro de su carpeta de datos. Las tarjetas del estante, las notas y el calendario hacen referencia al original. Las del portapapeles guardan una copia local.
 
+## Transferencia por red local
+
+La bandeja abre la escucha HTTP al iniciar el uso compartido. Vincula una dirección IPv4 de Wi-Fi o Ethernet y comprueba la subred del receptor. El enlace aleatorio autoriza una descarga de la selección actual. La escucha y el descriptor del archivo se liberan al completar la transferencia, caducar el enlace, cerrar la ventana, desactivar la función o salir de la aplicación. La entrada del ZIP temporal se elimina del directorio después de abrir el archivo.
+
 ## Estado y concurrencia
 
 - AppKit, estado SwiftUI y control de ventanas permanecen en `MainActor`.

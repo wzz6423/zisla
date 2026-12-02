@@ -267,6 +267,25 @@ test('keep-awake recovery instructions are authored and rendered in every locale
   assert.match(english.showcase.modules.toolbox.caption, /after reopening zisla, turn the feature on and then off/);
 });
 
+test('every shelf guide renders its own LAN transfer instructions', () => {
+  const englishSteps = english.help.guides.shelf.steps.slice(-3);
+  assert.match(englishSteps[0], /off by default.*Start Sharing/);
+  assert.match(englishSteps[1], /iPhone.*Android.*Windows.*same trusted local network.*ZIP/);
+  assert.match(englishSteps[2], /10 minutes.*revoke.*unencrypted HTTP/);
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale).help.guides.shelf.steps.slice(-3);
+    assert.equal(authored.length, 3);
+    const resolved = site.getSiteContent(locale).help.guides.shelf.steps.slice(-3);
+    const { html } = renderHelpInMemory(locale);
+    for (const [index, step] of authored.entries()) {
+      assert.equal(resolved[index], step);
+      assert.ok(step.trim());
+      if (locale !== 'en') assert.notEqual(step, englishSteps[index]);
+      assert.ok(html.includes(escapedText(step)), `${locale}: LAN transfer step ${index + 1} is rendered`);
+    }
+  }
+});
+
 test('weather fusion is authored and reachable in every locale', () => {
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale)?.showcase?.modules?.agenda?.caption;

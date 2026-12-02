@@ -251,7 +251,10 @@ export const id = createCatalog({
           "Seret ke tujuan, tampilkan di Finder, atau bagikan; tangkapan yang disimpan dapat diekspor sebagai PNG.",
           "Pilih berkas atau folder dan pilih kompresi ZIP di menu konteks; arsip kembali ke rak.",
           "Pilih gambar di rak lalu ubah ukuran atau format; jalankan alat gambar dan hasil yang berhasil kembali ke rak.",
-          "Pilih gambar, video, atau audio lalu impor ke pustaka media studio rekaman; proyek dan linimasa saat ini tetap dipertahankan."
+          "Pilih gambar, video, atau audio lalu impor ke pustaka media studio rekaman; proyek dan linimasa saat ini tetap dipertahankan.",
+          "Di Pengaturan → Fitur, aktifkan Transfer Jaringan Lokal. Fitur ini dinonaktifkan secara bawaan. Di baki, klik kanan berkas, folder, atau tangkapan layar yang disimpan, atau buka Tindakan setelah memilih beberapa item. Pilih Transfer Jaringan Lokal lalu klik Mulai Berbagi.",
+          "Gunakan iPhone, perangkat Android, atau PC Windows pada jaringan lokal tepercaya yang sama. Pindai kode QR atau buka tautan yang disalin di peramban, lalu klik Unduh. Folder atau beberapa item diunduh sebagai ZIP.",
+          "Tautan ini berlaku untuk satu unduhan dan kedaluwarsa setelah 10 menit. Tutup jendela atau nonaktifkan fitur untuk mencabut tautan. Berkas dikirim melalui HTTP tanpa enkripsi."
         ],
         "shortcuts": "Seret dengan penunjuk. Gestur goyang diatur terpisah; tidak perlu pintasan tetap.",
         "permissions": "Pemilih file dan bookmark aman memberi akses ke file pilihan. Tangkapan perlu Perekaman Layar.",

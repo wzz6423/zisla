@@ -25,6 +25,10 @@ Les panneaux de notification gauche et droit sont créés à la demande et masqu
 
 Les cartes utilisent des panneaux sans activation. Par défaut, elles se placent au-dessus des icônes du bureau et sous les fenêtres ordinaires. Zisla enregistre les épingles dans desktop-pins, dans son dossier de données. Les cartes de l’étagère, des notes et du calendrier référencent les originaux. Celles du presse-papiers conservent une copie locale.
 
+## Transfert sur le réseau local
+
+Le plateau ouvre une écoute HTTP au démarrage du partage. Elle se lie à une adresse IPv4 Wi-Fi ou Ethernet et vérifie le sous-réseau du destinataire. Le lien aléatoire autorise un seul téléchargement de la sélection. L'écoute et le descripteur du fichier sont libérés à la fin du transfert, à l'expiration, à la fermeture de la fenêtre, à la désactivation ou à la fermeture de l'application. Les fichiers ZIP temporaires sont retirés du répertoire après l'ouverture.
+
 ## État et concurrence
 
 - AppKit, l'état SwiftUI et le contrôle des fenêtres restent sur `MainActor`.
