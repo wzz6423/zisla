@@ -30,6 +30,7 @@ actual="$(shasum -a 256 "$WORK_DIRECTORY/yt-dlp_macos" | awk '{ print $1 }')"
 [[ -n "$expected" && "$actual" == "$expected" ]]
 TEMPORARY_DESTINATION="$(mktemp "${DESTINATION:h}/.${DESTINATION:t}.install.XXXXXX")"
 install -m 0755 "$WORK_DIRECTORY/yt-dlp_macos" "$TEMPORARY_DESTINATION"
+"$TEMPORARY_DESTINATION" --ignore-config --no-plugin-dirs --impersonate= --list-impersonate-targets >/dev/null
 mv -f "$TEMPORARY_DESTINATION" "$DESTINATION"
 TEMPORARY_DESTINATION=""
 echo "$DESTINATION"

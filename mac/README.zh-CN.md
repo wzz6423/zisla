@@ -140,7 +140,7 @@ Scripts/fetch-yt-dlp.sh
 Scripts/build-app.sh
 ```
 
-`fetch-yt-dlp.sh` 固定版本下载官方 macOS standalone 文件，并用官方 `SHA2-256SUMS` 校验后安装到 `Tools/yt-dlp`。
+`fetch-yt-dlp.sh` 固定版本下载官方 `yt-dlp_macos` 独立执行文件，校验官方 `SHA2-256SUMS`，并离线检查浏览器模拟能力后安装到 `Tools/yt-dlp`。该版本内置 `curl_cffi` 和 curl-impersonate；Homebrew 会为自己的 yt-dlp 配方自动安装 curl-impersonate 依赖。Zisla 在替换受管 Helper 前检查模拟能力；校验失败时保留旧版。
 
 ## AI 工具接入
 

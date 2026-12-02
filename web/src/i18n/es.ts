@@ -108,7 +108,7 @@ export const es = createCatalog({
       download: {
         name: 'Descargador',
         caption:
-          'Pega un enlace o deja que zisla lo detecte en el portapapeles al activarlo. Elige vídeo o audio y descarga en la carpeta predeterminada o en otra. Los enlaces compatibles muestran icono de origen, progreso en vivo y estado final. Elige la carpeta de descargas en Ajustes → Ubicación de guardado, separada de capturas y grabaciones. Los enlaces Bilibili descargan la parte elegida. Gestiona los componentes en Ajustes → Componentes necesarios y, si quieres, actualiza a diario los ya instalados.',
+          'Pega un enlace o deja que zisla lo detecte en el portapapeles al activarlo. Elige vídeo o audio y descarga en la carpeta predeterminada o en otra. Los enlaces compatibles muestran icono de origen, progreso en vivo y estado final. Elige la carpeta de descargas en Ajustes → Ubicación de guardado, separada de capturas y grabaciones. Los enlaces Bilibili descargan la parte elegida. Gestiona los componentes en Ajustes → Componentes necesarios y, si quieres, actualiza a diario los ya instalados. El componente oficial yt-dlp incluye imitación del navegador. Zisla la comprueba sin conexión antes de instalarlo o sustituirlo; no hace falta instalar curl-impersonate por separado.',
         points: ['Modos vídeo / audio', 'Carpeta predeterminada o propia', 'Origen y progreso en vivo'],
       },
       agenda: {

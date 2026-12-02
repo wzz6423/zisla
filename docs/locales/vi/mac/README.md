@@ -139,7 +139,7 @@ Scripts/fetch-yt-dlp.sh
 Scripts/build-app.sh
 ```
 
-`fetch-yt-dlp.sh` tải tệp macOS độc lập chính thức với phiên bản được cố định, đối chiếu với `SHA2-256SUMS` chính thức rồi mới cài vào `Tools/yt-dlp`.
+`fetch-yt-dlp.sh` tải phiên bản độc lập chính thức được cố định của `yt-dlp_macos`, đối chiếu `SHA2-256SUMS` chính thức và kiểm tra khả năng giả lập trình duyệt ngoại tuyến trước khi cài vào `Tools/yt-dlp`. Bản này tích hợp `curl_cffi` và curl-impersonate; Homebrew tự cài curl-impersonate làm phụ thuộc của công thức yt-dlp. Zisla kiểm tra khả năng giả lập trước khi thay Helper do mình quản lý và giữ bản cũ nếu xác thực thất bại.
 
 ## Tích hợp AI
 

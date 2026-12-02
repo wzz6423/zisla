@@ -139,7 +139,7 @@ Scripts/fetch-yt-dlp.sh
 Scripts/build-app.sh
 ```
 
-`fetch-yt-dlp.sh` haalt een vastgelegde officiële standalone macOS-versie op en controleert de officiële `SHA2-256SUMS` voordat die in `Tools/yt-dlp` komt.
+`fetch-yt-dlp.sh` downloadt een vastgelegde officiële zelfstandige versie van `yt-dlp_macos`, controleert de officiële `SHA2-256SUMS` en test browserimitatie offline voordat die onder `Tools/yt-dlp` wordt geïnstalleerd. Deze versie bevat `curl_cffi` en curl-impersonate; Homebrew installeert curl-impersonate als afhankelijkheid van zijn eigen yt-dlp-formule. Zisla controleert imitatie voordat een beheerde Helper wordt vervangen en behoudt de bestaande versie als de controle mislukt.
 
 ## AI-integratie
 

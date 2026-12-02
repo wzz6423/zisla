@@ -139,7 +139,7 @@ Scripts/fetch-yt-dlp.sh
 Scripts/build-app.sh
 ```
 
-`fetch-yt-dlp.sh`, sabit sürümlü resmî bağımsız macOS dosyasını indirir, resmî `SHA2-256SUMS` ile doğrular ve `Tools/yt-dlp` altına kurar.
+`fetch-yt-dlp.sh`, sabit sürümlü resmî bağımsız `yt-dlp_macos` dosyasını indirir, resmî `SHA2-256SUMS` ile doğrular ve `Tools/yt-dlp` altına kurmadan önce tarayıcı taklidini çevrimdışı denetler. Bu sürüm `curl_cffi` ve curl-impersonate içerir; Homebrew, kendi yt-dlp formülünün bağımlılığı olarak curl-impersonate kurar. Zisla, yönettiği Helper dosyasını değiştirmeden önce taklidi doğrular ve doğrulama başarısız olursa mevcut sürümü korur.
 
 ## Yapay zekâ araç entegrasyonu
 

@@ -146,6 +146,28 @@ const updatedStrings = (content) => [
   ['header.navItems.help', content.header.navItems.help],
 ];
 
+test('yt-dlp impersonation guidance is authored and rendered in all 17 languages', () => {
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const caption = authoredCatalogs.get(locale)?.showcase?.modules?.download?.caption;
+    assert.equal(typeof caption, 'string', `${locale} downloader guidance is authored`);
+    assert.match(caption, /yt-dlp/, `${locale} names the official component`);
+    assert.match(caption, /curl-impersonate/, `${locale} explains the bundled dependency`);
+    assert.equal(caption, site.getSiteContent(locale).showcase.modules.download.caption, `${locale} avoids fallback`);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(caption)), `${locale} renders downloader guidance`);
+    if (locale !== 'en') {
+      assert.notEqual(caption, english.showcase.modules.download.caption, `${locale} is translated`);
+    }
+    const path = locale === 'en' ? 'mac/README.md' : locale === 'zh-Hans' ? 'mac/README.zh-CN.md'
+      : `docs/locales/${locale}/mac/README.md`;
+    const markdown = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+    assert.match(markdown, /`yt-dlp_macos`.*`SHA2-256SUMS`|`SHA2-256SUMS`.*`yt-dlp_macos`/s,
+      `${locale} documents the verified standalone asset`);
+    assert.match(markdown, /curl_cffi/, `${locale} documents the Python binding`);
+    assert.match(markdown, /curl-impersonate/, `${locale} documents dependency management`);
+  }
+});
+
 test('per-display modes are authored and rendered in every locale', () => {
   for (const locale of siteLocales) {
     const content = site.getSiteContent(locale);

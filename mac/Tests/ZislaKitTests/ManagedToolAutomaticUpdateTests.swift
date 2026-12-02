@@ -754,7 +754,16 @@ struct ManagedToolGitHubAutomaticUpdateTests {
             try FileManager.default.createDirectory(at: tools, withIntermediateDirectories: true)
             try Data("#!/bin/sh\necho \(version)\n".utf8).write(to: executable)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
-            AutomaticToolDownloadProtocol.payload = Data("#!/bin/sh\necho 2.0.0\n".utf8)
+            AutomaticToolDownloadProtocol.payload = Data("""
+            #!/bin/sh
+            if [ "$1" = --version ]; then
+              echo 2.0.0
+            elif [ "$*" = '--ignore-config --no-plugin-dirs --impersonate= --list-impersonate-targets' ]; then
+              echo 'Chrome-136 Macos-15 curl_cffi'
+            else
+              exit 64
+            fi
+            """.utf8)
             AutomaticToolDownloadProtocol.requests = 0
         }
 

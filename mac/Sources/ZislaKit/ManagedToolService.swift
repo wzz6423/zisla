@@ -835,6 +835,12 @@ public final class ManagedToolService: ObservableObject {
         guard let version = await Self.readVersion(of: tool, at: staging, environment: processEnvironment) else {
             throw ManagedToolError.notExecutable(tool.displayName)
         }
+        _ = try await Self.runProcess(
+            staging,
+            arguments: ["--ignore-config", "--no-plugin-dirs", "--impersonate=", "--list-impersonate-targets"],
+            environment: processEnvironment,
+            timeout: 30
+        ).get()
 
         if let updatingExisting {
             try Task.checkCancellation()
