@@ -72,6 +72,140 @@ struct RakazoUsageDetectorTests {
     }
 
     @Test
+    func importsOfflineHistoryOncePerVolumeVersionAndRestoresStoppedState() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try fixture.prepareOfflineVolume()
+        fixture.pages = [try jsonLines([row("a", input: 12, output: 3)])]
+        let detector = fixture.detector()
+
+        let original = try detector.usageSamples()
+        #expect(original.map(\.totalTokens) == [15])
+        #expect(fixture.databaseState == "stopped")
+        #expect(fixture.arguments.filter { $0.first == "start" }.count == 1)
+        #expect(try detector.usageSamples() == original)
+        #expect(fixture.arguments.filter { $0.first == "start" }.count == 1)
+
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_795_000_200)],
+                                              ofItemAtPath: fixture.volume.path)
+        #expect(try detector.usageSamples().map(\.totalTokens) == [15])
+        #expect(fixture.arguments.filter { $0.first == "start" }.count == 2)
+        #expect(fixture.databaseState == "stopped")
+    }
+
+    @Test
+    func failedOfflineReadRestoresDatabaseAndCanRetry() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try fixture.prepareOfflineVolume()
+        fixture.pages = [try jsonLines([row("a", input: 9)])]
+        fixture.queryFailureAt = 0
+        let detector = fixture.detector()
+
+        #expect(throws: (any Error).self) { _ = try detector.usageSamples() }
+        #expect(fixture.databaseState == "stopped")
+        fixture.queryFailureAt = nil
+        #expect(try detector.usageSamples().map(\.totalTokens) == [9])
+        #expect(fixture.arguments.filter { $0.first == "start" }.count == 2)
+    }
+
+    @Test(arguments: ["desktop", "wrong-port", "wrong-image", "wrong-volume", "uninitialized"])
+    func refusesToStartAnythingOtherThanTheKnownLocalDatabase(mode: String) throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        if mode != "uninitialized" { try fixture.prepareOfflineVolume() }
+        fixture.containers = ""
+        switch mode {
+        case "desktop": fixture.desktopRunning = true
+        case "wrong-port": fixture.portAddress = "0.0.0.0"
+        case "wrong-image": fixture.image = "example.invalid/postgres:latest"
+        case "wrong-volume": fixture.mountSource = fixture.home.appendingPathComponent("other.img").path
+        default: break
+        }
+        #expect(try fixture.detector().usageSamples().isEmpty)
+        #expect(!fixture.arguments.contains { $0.first == "start" || $0.first == "bootstrap" })
+        #expect(fixture.queries.isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func coldStackCanStartWithoutTakingOverAnotherNamespace(namespaceRace: Bool) throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try fixture.prepareOfflineVolume()
+        fixture.systemState = "unregistered"
+        fixture.systemExit = 1
+        fixture.namespaceRace = namespaceRace
+        fixture.pages = [try jsonLines([row("a", input: 4)])]
+
+        #expect(try fixture.detector().usageSamples().map(\.totalTokens) == (namespaceRace ? [] : [4]))
+        #expect(fixture.bootstrappedPlist != nil)
+        let plist = try #require(fixture.bootstrappedPlist)
+        let apiserver = fixture.runtime.deletingLastPathComponent().appendingPathComponent("container-apiserver")
+        let arguments = try #require(plist["ProgramArguments"] as? [String])
+        #expect(Array(arguments.dropFirst()) == ["start"])
+        let programPath = try #require(arguments.first)
+        let launched = try #require(realpath(programPath, nil))
+        defer { free(launched) }
+        let expected = try #require(realpath(apiserver.path, nil))
+        defer { free(expected) }
+        #expect(String(cString: launched) == String(cString: expected))
+        #expect(plist["Label"] as? String == "com.apple.container.apiserver")
+        #expect(!FileManager.default.fileExists(atPath: try #require(fixture.bootstrapFile).path))
+        #expect(fixture.arguments.contains { $0.first == "start" } == !namespaceRace)
+        #expect(!fixture.arguments.contains { $0.first == "bootout" || $0.contains("pull") })
+    }
+
+    @Test(arguments: [false, true])
+    func leavesAnAdoptedDatabaseRunning(desktopActive: Bool) throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try fixture.prepareOfflineVolume()
+        fixture.pages = [try jsonLines([row("a", input: 6)])]
+        fixture.onRead = {
+            if desktopActive {
+                fixture.desktopRunning = true
+            } else {
+                fixture.databaseGeneration = "replacement"
+            }
+        }
+
+        #expect(try fixture.detector().usageSamples().map(\.totalTokens) == [6])
+        #expect(fixture.databaseState == "running")
+        #expect(!fixture.arguments.contains { $0.first == "stop" })
+        fixture.onRead = nil
+    }
+
+    @Test
+    func failedStartDoesNotStopAConcurrentOwner() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try fixture.prepareOfflineVolume()
+        fixture.startExit = 1
+
+        #expect(throws: (any Error).self) { _ = try fixture.detector().usageSamples() }
+        #expect(fixture.databaseState == "running")
+        #expect(!fixture.arguments.contains { $0.first == "stop" })
+        #expect(fixture.queries.isEmpty)
+    }
+
+    @Test
+    func sharedLockStopsAnotherReaderFromStartingTheSameDatabase() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try fixture.prepareOfflineVolume()
+        let lock = fixture.home.appendingPathComponent("Library/Caches/dev.wzz.zisla/rakazo-usage.lock")
+        try FileManager.default.createDirectory(at: lock.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let owner = open(lock.path, O_RDWR | O_CREAT, 0o600)
+        try #require(owner >= 0)
+        defer { close(owner) }
+        try #require(flock(owner, LOCK_EX | LOCK_NB) == 0)
+
+        #expect(try fixture.detector().usageSamples().isEmpty)
+        #expect(!fixture.arguments.contains { $0.first == "start" })
+        #expect(fixture.queries.isEmpty)
+    }
+
+    @Test
     func escapesUntrustedCursorWithoutExecutingSQLOrShellFragments() throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
@@ -199,11 +333,23 @@ struct RakazoUsageDetectorTests {
     private final class Fixture {
         let home: URL
         let runtime: URL
+        let volume: URL
         var trust = true
         var systemState = "running"
         var systemExit: Int32 = 0
         var appRoot: String
         var containers = "rakazo-postgres\n"
+        var databaseState = "stopped"
+        var databaseGeneration = "previous"
+        var desktopRunning = false
+        var namespaceRace = false
+        var portAddress = "127.0.0.1"
+        var image = "docker.io/library/postgres@sha256:e17e86066e5ef83e0952a9347f5c792b7ece00972e2aa787a6986f471b3dd3d5"
+        var mountSource: String
+        var startExit: Int32 = 0
+        var bootstrappedPlist: [String: Any]?
+        var bootstrapFile: URL?
+        var onRead: (() -> Void)?
         var pages: [Data] = [Data()]
         var queryFailureAt: Int?
         var queryTimeoutAt: Int?
@@ -219,6 +365,8 @@ struct RakazoUsageDetectorTests {
             let stack = home.appendingPathComponent("Library/Application Support/Rakazo/stack")
             appRoot = stack.appendingPathComponent("vm").path + "/"
             runtime = stack.appendingPathComponent("runtime/container-1.7.1/bin/container")
+            volume = stack.appendingPathComponent("vm/volumes/rakazo-postgres/volume.img")
+            mountSource = volume.path
             try FileManager.default.createDirectory(at: runtime.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data("fixture executable\n".utf8).write(to: runtime)
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: runtime.path)
@@ -226,13 +374,42 @@ struct RakazoUsageDetectorTests {
 
         func remove() { try? FileManager.default.removeItem(at: home) }
 
+        func prepareOfflineVolume() throws {
+            let stack = volume.deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: volume.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("fixture disk".utf8).write(to: volume)
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_795_000_100)],
+                                                  ofItemAtPath: volume.path)
+            try Data(#"{"postgres":58876,"database":"ours"}"#.utf8).write(to: stack.appendingPathComponent(".native-ports"))
+            let launchState = stack.appendingPathComponent("vm/apiserver")
+            try FileManager.default.createDirectory(at: launchState, withIntermediateDirectories: true)
+            try Data().write(to: launchState.appendingPathComponent("apiserver.plist"))
+            let sibling = runtime.deletingLastPathComponent().appendingPathComponent("container-apiserver")
+            try Data().write(to: sibling)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: sibling.path)
+            containers = ""
+        }
+
         func detector() -> RakazoUsageDetector {
-            RakazoUsageDetector(home: home, trustedRuntime: { _ in self.trust }, uptime: { self.now }, command: run)
+            RakazoUsageDetector(home: home, trustedRuntime: { _ in self.trust }, uptime: { self.now },
+                                desktopIsRunning: { self.desktopRunning }, command: run)
         }
 
         func run(_ executable: URL, _ args: [String], _ input: Data?) throws -> AIAgentProcessOutput {
-            #expect(executable.resolvingSymlinksInPath() == runtime.resolvingSymlinksInPath())
             arguments.append(args)
+            if args.first == "bootstrap" {
+                #expect(executable.path == "/bin/launchctl")
+                let file = URL(fileURLWithPath: try #require(args.last))
+                bootstrapFile = file
+                bootstrappedPlist = try PropertyListSerialization.propertyList(from: Data(contentsOf: file),
+                                                                               format: nil) as? [String: Any]
+                systemState = "running"
+                systemExit = 0
+                if namespaceRace { appRoot = home.appendingPathComponent("other-vm").path }
+                return .init(status: namespaceRace ? 1 : 0, standardOutput: Data(), standardError: "", didTimeout: false)
+            }
+            #expect(executable.resolvingSymlinksInPath() == runtime.resolvingSymlinksInPath())
             if args.first == "system" {
                 page = 0
                 let data = try JSONSerialization.data(withJSONObject: ["status": systemState, "paths": ["appRoot": appRoot]])
@@ -241,8 +418,42 @@ struct RakazoUsageDetectorTests {
             if args.first == "list" {
                 return .init(status: 0, standardOutput: Data(containers.utf8), standardError: "", didTimeout: false)
             }
+            if args.first == "inspect" {
+                let data = try JSONSerialization.data(withJSONObject: [[
+                    "id": "rakazo-postgres",
+                    "configuration": [
+                        "image": ["reference": image],
+                        "mounts": [["source": mountSource, "destination": "/var/lib/postgresql/data"]],
+                        "initProcess": ["executable": "docker-entrypoint.sh", "arguments": ["postgres"]],
+                        "publishedPorts": [["hostAddress": portAddress, "containerPort": 5432,
+                                            "hostPort": 58876, "count": 1, "proto": "tcp"]],
+                        "publishedSockets": [],
+                    ],
+                    "status": ["state": databaseState, "startedDate": databaseGeneration],
+                ]])
+                return .init(status: 0, standardOutput: data, standardError: "", didTimeout: false)
+            }
+            if args.first == "start" {
+                let disk = open(volume.path, O_RDONLY)
+                try #require(disk >= 0)
+                defer { close(disk) }
+                try #require(flock(disk, LOCK_EX | LOCK_NB) == 0)
+                databaseState = "running"
+                databaseGeneration += "+new"
+                containers = "rakazo-postgres\n"
+                return .init(status: startExit, standardOutput: Data(), standardError: "", didTimeout: false)
+            }
+            if args.first == "stop" {
+                databaseState = "stopped"
+                containers = ""
+                return .init(status: 0, standardOutput: Data(), standardError: "", didTimeout: false)
+            }
+            if args.contains("pg_isready") {
+                return .init(status: 0, standardOutput: Data(), standardError: "", didTimeout: false)
+            }
             let sql = String(decoding: try #require(input), as: UTF8.self)
             queries.append(sql)
+            onRead?()
             let index = page
             page += 1
             now += advanceTimeBy

@@ -227,6 +227,7 @@ public final class AIStateMonitor: ObservableObject {
             TraeSessionActivityDetector(maxLogFiles: 4, tailBytes: 256 * 1_024),
             OpenCodeSessionActivityDetector(maxSessions: 4),
             PiSessionActivityDetector(maxSessionFiles: 4),
+            RakazoActivityDetector(),
             HarnessSessionActivityDetector(maxFiles: 4),
             HarnessSessionActivityDetector(
                 dataRoot: HarnessSessionActivityDetector.deepSeekDataRoot(),

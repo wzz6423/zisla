@@ -374,7 +374,9 @@ test('image and audio capabilities describe the native operation counts and expo
   }
 });
 
-test('Rakazo and Grok Build usage instructions are authored and rendered in every locale', () => {
+test('Rakazo activity and token imports are documented in every locale', () => {
+  assert.match(english.help.guides.ai.steps[3], /running Rakazo Desktop bots/);
+  assert.match(english.help.guides.ai.steps[3], /saved token usage under Pi even when the desktop app is closed/);
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale)?.help?.guides?.ai?.steps?.[3];
     assert.equal(typeof authored, 'string', `${locale} must author its usage import instructions`);
@@ -470,11 +472,13 @@ test('current release describes source grouping, cleanup, HDR and saved preferen
   assert.match(english.faq.items.storage.answer, /Restore all save folders to their defaults/);
 });
 
-test('supported AI tools retain Cursor and Muse Code identities', () => {
+test('supported AI tools render Rakazo and retain Cursor and Muse Code identities', () => {
   const tools = site.supportedAITools();
   assert.ok(tools.includes('Cursor'));
   assert.ok(tools.includes('Muse Code'));
   assert.equal(new Set(tools).size, tools.length);
+  const toolList = renderInMemory(defaultLocale).html.match(/<ul class="tool-list"[^>]*>(.*?)<\/ul>/)?.[1];
+  assert.ok(toolList?.includes('>Rakazo</li>'), 'Rakazo appears in the homepage AI tool list');
 });
 
 for (const locale of siteLocales) {

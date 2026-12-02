@@ -52,7 +52,7 @@ Swift target、Bundle ID、本地資料目錄和 `zislactl` 均使用 zisla 標�
 - **位置便簽與會議：** 按住設定中的便簽快捷鍵並搖動滑鼠，為網頁、視窗或桌面記錄便簽。帶會議連結的日程在開始前 10 分鐘顯示倒計時，可加入會議、新建便簽或關聯已有便簽；便簽在中轉中管理。
 - **中轉搖動投放：** 拖動檔案時搖動滑鼠顯示投放入口；從設定獨立開關該手勢。
 - **音訊輸出與播放器偏好：** 從媒體區域選擇輸出設備；在設定中選擇優先播放器或自動來源，調整媒體緊湊佈局和環境音停止條件。
-- **AI 額度與重置：** 從 AI 監控和設定查看支援賬戶的剩餘額度、採樣時間、重置時間和低額度通知，包括可用的 5h/7d 視窗和 Cursor 美元預算；這與本機 token 用量歷史是不同資料。 Antigravity 的 Gemini 與 Claude/GPT 額度分別監控、展示和提醒。Gemini App 一般對話額度使用同一 Google 帳號的網站 Cookie 查詢；Gemini CLI 單獨監控。 Token 歷史會收錄 Antigravity 本機對話資料庫中儲存的用量。 保持 Rakazo 桌面版的原生服務執行，其記錄的 token 會歸入 Pi；Grok Build 從 ~/.grok/sessions 匯入已完成輪次。兩者保留原日期和模型，重複掃描不重複計數。
+- **AI 額度與重置：** 從 AI 監控和設定查看支援賬戶的剩餘額度、採樣時間、重置時間和低額度通知，包括可用的 5h/7d 視窗和 Cursor 美元預算；這與本機 token 用量歷史是不同資料。 Antigravity 的 Gemini 與 Claude/GPT 額度分別監控、展示和提醒。Gemini App 一般對話額度使用同一 Google 帳號的網站 Cookie 查詢；Gemini CLI 單獨監控。 Token 歷史會收錄 Antigravity 本機對話資料庫中儲存的用量。 AI 監控顯示執行中的 Rakazo 桌面版機器人。即使桌面應用程式已關閉，Zisla 也會從本機原生安裝匯入已記錄的 token 用量，歸入 Pi。Grok Build 從 ~/.grok/sessions 匯入已完成輪次。兩者保留原日期和模型，重複掃描不重複計數。
 
 ### 快捷操作的鍵盤順序
 

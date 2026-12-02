@@ -42,7 +42,7 @@
 
 WorkBuddy と WorkBuddy AI は国内・国外向けの独立製品で、旧版・新版ではありません。Provider、保存先、アイコン、deep link を分離します。過去の WorkBuddy の `harness` レコードは読めますが、Provider 全体を改名・移行しません。活動通知 ID は `ai-active-workbuddy:<id>` と `ai-active-workbuddy-ai:<id>` の境界を使い、`ai-` で始まる手動タスクを別製品と混同しません。
 
-Rakazo Desktop: `~/Library/Application Support/Rakazo/stack` の実行中のネイティブ PostgreSQL サービスからトークンのメタデータを読み取ります。使用量は `pi` に分類され、キャッシュの読み書きを含み、実測トークンの計数は料金の推定状態に影響されません。Grok Build: `~/.grok/sessions/**/updates.jsonl` の `turn_completed` をターンごとの使用量として読み取り、従来の累積レポートにも対応します。元の日付とモデルを保持し、再スキャンや再起動で重複計上しません。
+AI 監視には、実行中の Rakazo Desktop のボットが表示されます。デスクトップアプリを閉じていても、`~/Library/Application Support/Rakazo/stack` のネイティブ PostgreSQL データベースに保存されたトークンのメタデータを読み取ります。使用量は `pi` に分類され、キャッシュの読み書きを含み、実測トークンの計数は料金の推定状態に影響されません。Grok Build: `~/.grok/sessions/**/updates.jsonl` の `turn_completed` をターンごとの使用量として読み取り、従来の累積レポートにも対応します。元の日付とモデルを保持し、再スキャンや再起動で重複計上しません。
 
 ### Delta、Orca、WorkBuddy と WorkBuddy AI の自動検出
 

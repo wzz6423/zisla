@@ -401,7 +401,7 @@ export const ja: SiteContent = {
           "対応するローカルツールを有効にするか、CLI リファレンスに従って zislactl で報告します。",
           "対象プロバイダーの割当監視を有効にし、Antigravity の Gemini と Claude/GPT の監視・表示を個別に選びます。Gemini App は gemini.google.com/usage で同じ Google アカウントにログインし、ウェブ割当の認証情報に Cookie を保存します。Gemini CLI は別に選びます。",
           "取得・リセット時刻や残量警告を確認し、使用履歴を表示または .xlsx に出力します。",
-          "Rakazo Desktop のネイティブサービスを実行したままにすると、記録済みトークンを Pi として取り込みます。Grok Build は ~/.grok/sessions から完了したターンを取り込みます。元の日付とモデルを保持し、再スキャンで重複計上しません。"
+          "AI 監視には、実行中の Rakazo Desktop のボットが表示されます。デスクトップアプリを閉じていても、ネイティブ環境に保存されたトークン使用量を Pi として取り込みます。Grok Build は ~/.grok/sessions から完了したターンを取り込みます。元の日付とモデルを保持し、再スキャンで重複計上しません。"
         ],
         "shortcuts": "AI モニターや設定から操作します。固定のグローバルキーは不要です。zislactl は文書の引数を使います。",
         "permissions": "ローカル検出は構造化状態を読みます。残量確認はプロバイダーへ接続し、任意の AI 編集は選択したモデルや CLI を使います。",

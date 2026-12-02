@@ -397,7 +397,7 @@ export const zhHant: SiteContent = {
           "啟用受支援本機工具，或依 CLI 參考用 zislactl 回報工作。",
           "啟用所需供應商的額度監控，分別選擇 Antigravity 的 Gemini 與 Claude/GPT 監控和展示。監控 Gemini App 時，在 gemini.google.com/usage 登入同一 Google 帳號，並在網站額度憑證中儲存 Cookie；Gemini CLI 單獨選擇。",
           "查看取樣/重設時間和低額度提醒，瀏覽用量歷史或匯出 .xlsx。",
-          "保持 Rakazo 桌面版的原生服務執行，其記錄的 token 會歸入 Pi；Grok Build 從 ~/.grok/sessions 匯入已完成輪次。兩者保留原日期和模型，重複掃描不重複計數。"
+          "AI 監控顯示執行中的 Rakazo 桌面版機器人。即使桌面應用程式已關閉，Zisla 也會從本機原生安裝匯入已記錄的 token 用量，歸入 Pi。Grok Build 從 ~/.grok/sessions 匯入已完成輪次。兩者保留原日期和模型，重複掃描不重複計數。"
         ],
         "shortcuts": "使用 AI 監控或設定，沒有固定全域快捷鍵。zislactl 使用文件中的命令列參數。",
         "permissions": "本機活動偵測讀取結構化狀態。額度檢查連接供應商；可選文字/錄影 AI 編輯使用所選模型或 CLI。",

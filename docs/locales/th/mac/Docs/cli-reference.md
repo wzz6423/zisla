@@ -42,7 +42,7 @@
 
 WorkBuddy และ WorkBuddy AI เป็นผลิตภัณฑ์คนละตัวสำหรับในประเทศ/ต่างประเทศ ไม่ใช่รุ่นเก่าใหม่ ต้องแยก provider ฐานข้อมูล ไอคอน และลิงก์ลึก ประวัติ WorkBuddy ที่ใช้ `harness` ยังอ่านได้ ไม่เปลี่ยนชื่อ/ย้าย provider ทั้งระบบ ID แจ้งแยก provider/task ชัด (`ai-active-workbuddy:<id>` หรือ `ai-active-workbuddy-ai:<id>`) งาน manual ที่ ID ขึ้น `ai-` จึงไม่สับสนกับ WorkBuddy AI
 
-Rakazo Desktop: อ่านข้อมูลเมตาของโทเคนจากบริการ PostgreSQL ภายในที่กำลังทำงานใน `~/Library/Application Support/Rakazo/stack` โดยจัดยอดไว้ใน `pi` รวมการอ่านและเขียนแคช และรวมโทเคนที่วัดได้แม้ว่าค่าใช้จ่ายจะเป็นค่าประมาณ Grok Build: อ่าน `turn_completed` จาก `~/.grok/sessions/**/updates.jsonl` เป็นยอดของแต่ละรอบ และยังรองรับรายงานยอดสะสมแบบเดิม คงวันที่และโมเดลเดิมไว้โดยไม่รวมยอดซ้ำเมื่อสแกนหรือเริ่มใหม่
+การติดตาม AI แสดงบอตของ Rakazo Desktop ที่กำลังทำงาน Zisla อ่านข้อมูลเมตาของโทเคนที่บันทึกในฐานข้อมูล PostgreSQL ภายในเครื่องที่ `~/Library/Application Support/Rakazo/stack` ได้แม้ปิดแอปเดสก์ท็อป โดยจัดยอดไว้ใน `pi` รวมการอ่านและเขียนแคช และรวมโทเคนที่วัดได้แม้ว่าค่าใช้จ่ายจะเป็นค่าประมาณ Grok Build: อ่าน `turn_completed` จาก `~/.grok/sessions/**/updates.jsonl` เป็นยอดของแต่ละรอบ และยังรองรับรายงานยอดสะสมแบบเดิม คงวันที่และโมเดลเดิมไว้โดยไม่รวมยอดซ้ำเมื่อสแกนหรือเริ่มใหม่
 
 ### ตรวจ Delta, Orca, WorkBuddy และ WorkBuddy AI อัตโนมัติ
 

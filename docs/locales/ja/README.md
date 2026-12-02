@@ -33,7 +33,7 @@
 
 ### AI の作業を見えるようにする
 
-Codex、Claude Code、Pi、GitHub Copilot、Gemini、Grok、Kimi Code、Qwen Code、Qoder、ZCode、Zed Agent、Delta、Orca、TRAE、OpenCode、Harnext、WorkBuddy、WorkBuddy AI などのローカル活動源を監視します。タスク、状態、token 推移、貢献ヒートマップと側面通知を表示します。
+Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Grok、Kimi Code、Qwen Code、Qoder、ZCode、Zed Agent、Delta、Orca、TRAE、OpenCode、Harnext、WorkBuddy、WorkBuddy AI などのローカル活動源を監視します。タスク、状態、token 推移、貢献ヒートマップと側面通知を表示します。
 
 安定したローカル活動源がないツールは、`zislactl` でスクリプト、CI、hook から進行、使用量、通知を報告できます。状態はこの Mac に保存します。設定で一般的な AI CLI の検出、導入、更新、削除とローカル Skills 管理も行えます。Provider とコマンドは [CLI リファレンス](mac/Docs/cli-reference.md) にあります。
 
@@ -54,7 +54,7 @@ Codex、Claude Code、Pi、GitHub Copilot、Gemini、Grok、Kimi Code、Qwen Cod
 - **ミックスと再生：** macOS 14.4+ はアプリ別音量・ミュートに対応。メディア領域で出力機器、設定で優先プレーヤーを選べます。
 - **デスクトップと会議：** Dock と Command+Tab のウィンドウプレビュー、ページ・ウィンドウ・デスクトップの場所メモ、開始 10 分前の会議カウントダウン、参加とメモ連携。ファイルをドラッグしながら振ると棚の投下先が現れます。
 - **日次レポート：** 8 テンプレート、プレビュー、手動・定時 PNG 出力、統計の選択、独立保存先。
-- **AI アカウント：** 対応する残量、リセット時刻、低残量通知、取得時刻。ローカル token 履歴は `.xlsx` 出力できます。 Antigravity の Gemini と Claude/GPT の割当は、監視・表示・通知を個別に設定できます。Gemini App の通常チャットの割当は同じ Google アカウントのウェブ Cookie で取得し、Gemini CLI は別に監視します。 Rakazo Desktop のネイティブサービスを実行したままにすると、記録済みトークンを Pi として取り込みます。Grok Build は ~/.grok/sessions から完了したターンを取り込みます。元の日付とモデルを保持し、再スキャンで重複計上しません。
+- **AI アカウント：** 対応する残量、リセット時刻、低残量通知、取得時刻。ローカル token 履歴は `.xlsx` 出力できます。 Antigravity の Gemini と Claude/GPT の割当は、監視・表示・通知を個別に設定できます。Gemini App の通常チャットの割当は同じ Google アカウントのウェブ Cookie で取得し、Gemini CLI は別に監視します。 AI 監視には、実行中の Rakazo Desktop のボットが表示されます。デスクトップアプリを閉じていても、ネイティブ環境に保存されたトークン使用量を Pi として取り込みます。Grok Build は ~/.grok/sessions から完了したターンを取り込みます。元の日付とモデルを保持し、再スキャンで重複計上しません。
 - **クイックアクション：** Command+1 から Command+0 が操作順に対応。新規設定の追加キー Command+N は最初の操作です。更新時も保存済みキーと解除状態を保持します。macOS の地域が中国本土の場合は元宝検索、それ以外の地域では Google が既定です。
 
 [ユーザーヘルプ](https://wzz6423.github.io/zisla/help.html?lang=ja#help) にはクリップボード、撮影、棚、会議、AI、メディアツール、日次レポート、場所メモ・ウィンドウプレビュー、デスクトップのピン留め、再生・ミックスの手順ガイドと短い映像があります。 [macOS ガイド](mac/README.md#保存先) は出力先と依存ツールを記載します。

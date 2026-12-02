@@ -47,7 +47,7 @@ el proveedor no se renombra ni migra globalmente. Los ID de aviso de actividad u
 un límite explícito proveedor/tarea (`ai-active-workbuddy:<id>` o `ai-active-workbuddy-ai:<id>`),
 para no confundir una tarea manual WorkBuddy con ID que empieza `ai-` con WorkBuddy AI.
 
-Rakazo Desktop: lee los metadatos de tokens de los servicios PostgreSQL nativos en ejecución en `~/Library/Application Support/Rakazo/stack`. El uso se atribuye a `pi`, incluye lecturas y escrituras de caché y cuenta los tokens medidos aunque el coste sea estimado. Grok Build: lee `turn_completed` desde `~/.grok/sessions/**/updates.jsonl` como uso por turno y mantiene la compatibilidad con los informes acumulativos antiguos. Conserva las fechas y los modelos originales sin duplicar el uso tras nuevos análisis o reinicios.
+La supervisión de IA muestra los bots de Rakazo Desktop en ejecución. Zisla lee los metadatos de tokens guardados en la base de datos PostgreSQL nativa de `~/Library/Application Support/Rakazo/stack` incluso con la aplicación de escritorio cerrada. El uso se atribuye a `pi`, incluye lecturas y escrituras de caché y cuenta los tokens medidos aunque el coste sea estimado. Grok Build: lee `turn_completed` desde `~/.grok/sessions/**/updates.jsonl` como uso por turno y mantiene la compatibilidad con los informes acumulativos antiguos. Conserva las fechas y los modelos originales sin duplicar el uso tras nuevos análisis o reinicios.
 
 ### Detección automática de Delta, Orca, WorkBuddy y WorkBuddy AI
 
