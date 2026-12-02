@@ -328,7 +328,7 @@ export const it = createCatalog({
         "summary": "Cerca con la tastiera moduli dell’isola, interruttori, impostazioni e strumenti.",
         "entry": "Attiva Tavolozza dei comandi in Impostazioni → Funzionalità → Finestra.",
         "steps": [
-          "Apri la tavolozza e digita il nome o parte del nome. Scegli un risultato per aprire la destinazione o cambiare lo stato dell’interruttore.",
+          "Apri la tavolozza e digita il nome o parte del nome. Scegli un risultato per aprire la destinazione o cambiare lo stato dell’interruttore. Cerca in qualsiasi lingua supportata o usa il pinyin cinese, ad esempio baochiliangping, bao chi liang ping o le iniziali bclp.",
           "Attiva Comandi rapidi Apple nello stesso gruppo di impostazioni per vedere i comandi rapidi già presenti sul Mac. Scegli un comando rapido per eseguirlo.",
           "Scegli un profilo di accesso importato per la CLI di IA, digita una richiesta e seleziona Esegui. La CLI deve essere disponibile e il monitoraggio di attività e utilizzo dell’IA deve essere attivo."
         ],

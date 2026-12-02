@@ -172,6 +172,7 @@ test('command palette help and documentation are authored in all 17 languages', 
   const id = 'command-palette';
   const anchor = '#guide-' + id;
   const englishGuide = english.help.guides[id];
+  const pinyinQueries = ['baochiliangping', 'bao chi liang ping', 'bclp'];
   for (const locale of siteLocales) {
     const guide = authoredCatalogs.get(locale)?.help?.guides?.[id];
     assert.ok(guide, `${locale} authors the command palette guide`);
@@ -183,6 +184,7 @@ test('command palette help and documentation are authored in all 17 languages', 
       `${locale} avoids a catalog fallback`);
     assert.match(guide.shortcuts, /⌥⌘K.*⌘K/u);
     assert.equal(guide.steps.length, 3);
+    for (const query of pinyinQueries) assert.ok(guide.steps[0].includes(query), locale);
     if (locale !== 'en') {
       const englishText = new Map(strings(englishGuide, id));
       for (const [field, value] of strings(guide, id)) {
@@ -198,6 +200,9 @@ test('command palette help and documentation are authored in all 17 languages', 
     for (const path of [`${root}README${suffix}`, `${root}mac/README${suffix}`]) {
       const markdown = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
       assert.ok(markdown.includes(`?lang=${locale}${anchor}`), `${path} links to the localized help`);
+      if (path.includes('mac/')) {
+        for (const query of pinyinQueries) assert.ok(markdown.includes(query), path);
+      }
     }
     const architecture = readFileSync(new URL(`../../${root}mac/Docs/architecture${suffix}`, import.meta.url), 'utf8');
     assert.match(architecture, /\/usr\/bin\/shortcuts/);

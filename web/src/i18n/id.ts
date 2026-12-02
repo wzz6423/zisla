@@ -217,7 +217,7 @@ export const id = createCatalog({
         "summary": "Cari modul pulau, sakelar, pengaturan, dan alat dengan papan ketik.",
         "entry": "Aktifkan Palet Perintah di Pengaturan → Fitur → Jendela.",
         "steps": [
-          "Buka palet dan ketik nama atau sebagian nama. Pilih hasil untuk membuka tujuannya atau mengubah sakelar.",
+          "Buka palet dan ketik nama atau sebagian nama. Pilih hasil untuk membuka tujuannya atau mengubah sakelar. Cari dalam bahasa apa pun yang didukung atau gunakan pinyin Mandarin, seperti baochiliangping, bao chi liang ping, atau inisial bclp.",
           "Aktifkan Pintasan Apple di kelompok pengaturan yang sama untuk menampilkan pintasan yang sudah ada di Mac ini. Pilih pintasan untuk menjalankannya.",
           "Pilih profil masuk AI CLI yang telah diimpor, masukkan permintaan, lalu pilih Jalankan. CLI harus tersedia dan fitur pemantauan progres dan penggunaan AI harus aktif."
         ],

@@ -315,7 +315,7 @@ export const nl = createCatalog({
         "summary": "Zoek met het toetsenbord naar eilandmodules, schakelaars, instellingen en hulpmiddelen.",
         "entry": "Schakel Opdrachtenpalet in via Instellingen → Functies → Venster.",
         "steps": [
-          "Open het palet en typ een naam of een deel ervan. Kies een resultaat om de bestemming te openen of de schakelaar om te zetten.",
+          "Open het palet en typ een naam of een deel ervan. Kies een resultaat om de bestemming te openen of de schakelaar om te zetten. Zoek in elke ondersteunde taal of gebruik Chinees pinyin, zoals baochiliangping, bao chi liang ping of de beginletters bclp.",
           "Schakel Apple Opdrachten in dezelfde groep in om bestaande opdrachten op deze Mac te tonen. Selecteer een opdracht om die uit te voeren.",
           "Kies een geïmporteerd aanmeldprofiel van een AI-CLI, voer een prompt in en kies Uitvoeren. De CLI moet beschikbaar zijn en de weergave van AI-voortgang en -gebruik moet aanstaan."
         ],

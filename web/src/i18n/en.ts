@@ -328,7 +328,7 @@ export const en: SiteContent = {
         "summary": "Search island modules, feature switches, settings and tools from the keyboard.",
         "entry": "In Settings → Features → Window, turn on Command Palette.",
         "steps": [
-          "Open the palette and type a name or part of a name. Choose the result to open its destination or toggle the switch.",
+          "Open the palette and type a name or part of a name. Choose the result to open its destination or toggle the switch. Search in any supported language or use Chinese pinyin, such as baochiliangping, bao chi liang ping, or the initials bclp.",
           "Turn on Apple Shortcuts in the same settings group to list the shortcuts already on this Mac. Select a shortcut to run it.",
           "Choose an imported AI CLI login profile, enter a prompt, and select Run. The selected CLI must be installed and AI Progress and Usage must be on."
         ],

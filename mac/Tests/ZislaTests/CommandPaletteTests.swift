@@ -15,11 +15,53 @@ struct CommandPaletteTests {
         var settings = FeatureSettings.default
         settings.pdfToolsEnabled = true
         let commands = CommandPaletteCatalog.commands(settings: settings, locale: english)
-        #expect(CommandPaletteCatalog.results(commands, matching: "  SÉTTINGS  ", locale: english).first?.action == .settings)
-        #expect(CommandPaletteCatalog.results(commands, matching: "mrg pd", locale: english).first?.action
-                == .section(.pdfTools, .pdfOperation(.merge)))
-        #expect(CommandPaletteCatalog.results(commands, matching: "\n  ", locale: english) == commands)
-        #expect(CommandPaletteCatalog.results(commands, matching: "missing-∅", locale: english).isEmpty)
+        let index = CommandPaletteSearchIndex(commands, locale: english)
+        #expect(index.results(matching: "  SÉTTINGS  ").first?.action == .settings)
+        #expect(index.results(matching: "mrg pd").first?.action == .section(.pdfTools, .pdfOperation(.merge)))
+        #expect(index.results(matching: "\n  ") == commands)
+        #expect(index.results(matching: "missing-∅").isEmpty)
+    }
+
+    @Test
+    func keepDisplayAwakeIsDiscoverableByChineseTextPinyinAndTranslatedAliases() {
+        var settings = FeatureSettings.default
+        settings.toolboxEnabled = true
+        settings.volumeMixerEnabled = true
+        let session = CommandPaletteSession(locale: AppLanguage.simplifiedChinese.locale)
+        session.updateCommands(CommandPaletteCatalog.commands(settings: settings, locale: session.locale))
+
+        let queries = ["亮", "baochiliangping", "bao chi liang ping", "baochi liangping", "bǎo chí liàng píng",
+                       "bclp", "Keep Display Awake", "Écran allumé"]
+        for query in queries {
+            session.query = query
+            #expect(session.selectedCommand?.action == .keepDisplayAwake, "Query: \(query)")
+            #expect(session.selectedCommand?.title == "保持亮屏")
+            #expect(session.results.filter { $0.action == .keepDisplayAwake }.count == 1)
+        }
+
+        settings.toolboxEnabled = false
+        session.updateCommands(CommandPaletteCatalog.commands(settings: settings, locale: session.locale))
+        #expect(!session.results.contains { $0.action == .keepDisplayAwake })
+        #expect(session.selectedCommand?.action != .keepDisplayAwake)
+        for query in ["亮度", "Bildschirmhelligkeit"] {
+            session.query = query
+            #expect(session.selectedCommand?.action == .module(.volumeMixer))
+        }
+    }
+
+    @Test
+    func translatedTitlesAndChinesePinyinFindTheExistingSettingsDestination() {
+        var settings = FeatureSettings.default
+        settings.pdfToolsEnabled = true
+        let session = CommandPaletteSession(locale: AppLanguage.simplifiedChinese.locale)
+        session.updateCommands(CommandPaletteCatalog.commands(settings: settings, locale: session.locale))
+
+        let queries = AppLanguage.allCases.map { AppLocalization.string("合并 PDF", language: $0) } + ["hebingpdf"]
+        for query in queries {
+            session.query = query
+            #expect(session.selectedCommand?.action == .section(.pdfTools, .pdfOperation(.merge)), "Query: \(query)")
+            #expect(session.selectedCommand?.title == "合并 PDF")
+        }
     }
 
     @Test(arguments: ["音量", "亮度", "应用音量", "麦克风", "volume", "brightness", "app volume", "microphone"])
@@ -27,12 +69,12 @@ struct CommandPaletteTests {
         var settings = FeatureSettings.default
         settings.volumeMixerEnabled = true
         let enabled = CommandPaletteCatalog.commands(settings: settings, locale: english)
-        #expect(CommandPaletteCatalog.results(enabled, matching: alias, locale: english)
+        #expect(CommandPaletteSearchIndex(enabled, locale: english).results(matching: alias)
             .contains { $0.action == .module(.volumeMixer) })
 
         settings.volumeMixerEnabled = false
         let disabled = CommandPaletteCatalog.commands(settings: settings, locale: english)
-        #expect(!CommandPaletteCatalog.results(disabled, matching: alias, locale: english)
+        #expect(!CommandPaletteSearchIndex(disabled, locale: english).results(matching: alias)
             .contains { $0.action == .module(.volumeMixer) })
     }
 
@@ -45,15 +87,18 @@ struct CommandPaletteTests {
         settings.clipboardHistoryEnabled = false
         let commands = CommandPaletteCatalog.commands(settings: settings, locale: english)
         for action: CommandPaletteCommand.Action in [
-            .screenshot, .section(.screenshot, nil), .teleprompter, .mirror,
+            .screenshot, .section(.screenshot, nil), .teleprompter, .mirror, .keepDisplayAwake,
             .module(.toolbox), .section(.pdfTools, .pdfOperation(.merge)), .module(.clipboard),
         ] {
             #expect(!commands.contains { $0.action == action })
         }
-        #expect(commands.first { $0.action == .toggle(\.clipboardHistoryEnabled) }?.detail == "Off")
+        let alias = "Historique du presse-papiers"
+        let index = CommandPaletteSearchIndex(commands, locale: english)
+        #expect(index.results(matching: alias).first { $0.action == .toggle(\.clipboardHistoryEnabled) }?.detail == "Off")
         settings.clipboardHistoryEnabled = true
-        #expect(CommandPaletteCatalog.commands(settings: settings, locale: english)
-            .first { $0.action == .toggle(\.clipboardHistoryEnabled) }?.detail == "On")
+        let enabled = CommandPaletteCatalog.commands(settings: settings, locale: english)
+        let enabledIndex = CommandPaletteSearchIndex(enabled, locale: english)
+        #expect(enabledIndex.results(matching: alias).first { $0.action == .toggle(\.clipboardHistoryEnabled) }?.detail == "On")
     }
 
     @Test
@@ -67,7 +112,8 @@ struct CommandPaletteTests {
             let commands = CommandPaletteCatalog.commands(settings: settings, locale: english, shortcuts: [shortcut])
             #expect(commands.contains { $0.action == .shortcut(shortcut) } == enabled)
             #expect(Set(commands.map(\.action)).count == commands.count)
-            let results = CommandPaletteCatalog.results(commands, matching: "command palette shortcut", locale: english)
+            let index = CommandPaletteSearchIndex(commands, locale: english)
+            let results = index.results(matching: "command palette shortcut")
             let result = try #require(results.first {
                 $0.action == .section(.features, .row("命令面板快捷键"))
             })
@@ -101,7 +147,7 @@ struct CommandPaletteTests {
         ) == .invalid)
         let option = VoiceInputModifier.leftOption
         let modifierOnly = VoiceInputHotkeyPreset(keyCode: option.keyCode, carbonModifiers: option.carbonModifier,
-                                                 keyDisplayName: option.displayName, modifierSides: [option])
+                                                  keyDisplayName: option.displayName, modifierSides: [option])
         #expect(CommandPaletteHotkey(settings: settings, candidate: modifierOnly) == .invalid)
         #expect(CommandPaletteHotkey(settings: settings, candidate: settings.screenshotHotkey) == .conflict("截图"))
         let editorShortcut = VoiceInputHotkeyPreset(keyCode: 15, carbonModifiers: UInt32(optionKey), keyDisplayName: "R")
@@ -196,7 +242,8 @@ struct CommandPaletteTests {
         let available = CommandPaletteCatalog.availableCLIProfiles(settings: settings, state: state) { $0.id != notImported.id }
         #expect(available.map(\.id) == [ready.id])
         let commands = CommandPaletteCatalog.commands(settings: settings, locale: english, cliProfiles: available)
-        #expect(CommandPaletteCatalog.results(commands, matching: "work codex", locale: english).first?.action == .cliProfile(ready.id))
+        let index = CommandPaletteSearchIndex(commands, locale: english)
+        #expect(index.results(matching: "work codex").first?.action == .cliProfile(ready.id))
         settings.aiProgressEnabled = false
         #expect(CommandPaletteCatalog.availableCLIProfiles(settings: settings, state: state) { _ in true }.isEmpty)
         #expect(!CommandPaletteCatalog.commands(settings: settings, locale: english, cliProfiles: available)

@@ -345,7 +345,7 @@ export const de: SiteContent = {
         "summary": "Durchsuchen Sie Inselmodule, Funktionsschalter, Einstellungen und Werkzeuge per Tastatur.",
         "entry": "Aktivieren Sie die Befehlspalette unter Einstellungen → Funktionen → Fenster.",
         "steps": [
-          "Öffnen Sie die Palette und geben Sie einen Namen oder einen Teil davon ein. Wählen Sie ein Ergebnis, um das Ziel zu öffnen oder den Schalter umzulegen.",
+          "Öffnen Sie die Palette und geben Sie einen Namen oder einen Teil davon ein. Wählen Sie ein Ergebnis, um das Ziel zu öffnen oder den Schalter umzulegen. Sie können in jeder unterstützten Sprache suchen oder chinesisches Pinyin eingeben: baochiliangping, bao chi liang ping oder die Anfangsbuchstaben bclp.",
           "Aktivieren Sie in derselben Einstellungsgruppe Apple-Kurzbefehle, um die vorhandenen Kurzbefehle dieses Macs anzuzeigen. Wählen Sie den gewünschten Kurzbefehl zum Ausführen.",
           "Wählen Sie ein importiertes Anmeldeprofil für eine KI-CLI, geben Sie eine Anfrage ein und wählen Sie Ausführen. Die CLI muss verfügbar sein und die Anzeige für KI-Fortschritt und -Nutzung muss aktiviert sein."
         ],

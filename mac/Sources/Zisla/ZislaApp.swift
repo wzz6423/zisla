@@ -2138,6 +2138,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case .mirror:
             model.islandExpansionRequested = true
             model.presentMirror()
+        case .keepDisplayAwake:
+            guard model.settingsStore.settings.toolboxEnabled else { return }
+            model.selectModule(.toolbox)
+            model.islandExpansionRequested = true
         case .shortcut, .cliProfile:
             break
         }

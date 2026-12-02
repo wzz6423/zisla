@@ -350,7 +350,7 @@ export const fr: SiteContent = {
         "summary": "Recherchez au clavier les modules de l’îlot, les interrupteurs et les outils, ou ouvrez un réglage précis.",
         "entry": "Activez Palette de commandes dans Réglages → Fonctionnalités → Fenêtre.",
         "steps": [
-          "Ouvrez la palette et saisissez tout ou partie d’un nom. Sélectionnez un résultat pour ouvrir la destination ou basculer l’interrupteur.",
+          "Ouvrez la palette et saisissez tout ou partie d’un nom. Sélectionnez un résultat pour ouvrir la destination ou basculer l’interrupteur. Recherchez dans une langue prise en charge ou utilisez le pinyin chinois, par exemple baochiliangping, bao chi liang ping ou les initiales bclp.",
           "Dans le même groupe de réglages, activez Raccourcis Apple pour afficher les raccourcis déjà présents sur ce Mac. Sélectionnez un raccourci pour l’exécuter.",
           "Choisissez un profil de connexion importé pour une IA en ligne de commande, saisissez votre demande et choisissez Exécuter. L’outil doit être disponible et le suivi de l’activité et de l’utilisation de l’IA doit être activé."
         ],

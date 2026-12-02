@@ -217,7 +217,7 @@ export const vi = createCatalog({
         "summary": "Tìm mô-đun trên đảo, công tắc, cài đặt và công cụ bằng bàn phím.",
         "entry": "Bật Bảng lệnh trong Cài đặt → Tính năng → Cửa sổ.",
         "steps": [
-          "Mở bảng lệnh và nhập tên hoặc một phần tên. Chọn kết quả để mở mục tương ứng hoặc đổi trạng thái công tắc.",
+          "Mở bảng lệnh và nhập tên hoặc một phần tên. Chọn kết quả để mở mục tương ứng hoặc đổi trạng thái công tắc. Tìm kiếm bằng bất kỳ ngôn ngữ nào được hỗ trợ hoặc dùng pinyin tiếng Trung như baochiliangping, bao chi liang ping hay chữ cái đầu bclp.",
           "Bật Phím tắt của Apple trong cùng nhóm cài đặt để hiện những phím tắt đã có trên máy Mac này. Chọn một mục để chạy.",
           "Chọn hồ sơ đăng nhập AI CLI đã nhập, nhập lời nhắc rồi chọn Chạy. CLI phải sẵn sàng và tính năng theo dõi tiến độ và mức sử dụng AI phải được bật."
         ],

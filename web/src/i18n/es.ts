@@ -328,7 +328,7 @@ export const es = createCatalog({
         "summary": "Busca con el teclado módulos de la isla, interruptores, ajustes y herramientas.",
         "entry": "Activa Paleta de comandos en Ajustes → Funciones → Ventana.",
         "steps": [
-          "Abre la paleta y escribe todo o parte del nombre. Selecciona el resultado para abrir su destino o cambiar el interruptor.",
+          "Abre la paleta y escribe todo o parte del nombre. Selecciona el resultado para abrir su destino o cambiar el interruptor. Puedes buscar en cualquier idioma compatible o usar pinyin chino, como baochiliangping, bao chi liang ping o las iniciales bclp.",
           "Activa Atajos de Apple en ese mismo grupo de ajustes para ver los atajos que ya están en este Mac. Selecciona un atajo para ejecutarlo.",
           "Elige un perfil de inicio de sesión de la CLI de IA que hayas importado, escribe una solicitud y selecciona Ejecutar. La CLI debe estar disponible y el seguimiento de progreso y uso de IA debe estar activado."
         ],

@@ -328,7 +328,7 @@ export const ptBR = createCatalog({
         "summary": "Pesquise pelo teclado módulos da ilha, opções, ajustes e ferramentas.",
         "entry": "Ative a Paleta de comandos em Ajustes → Recursos → Janela.",
         "steps": [
-          "Abra a paleta e digite o nome ou parte dele. Escolha o resultado para abrir o destino ou alterar a opção.",
+          "Abra a paleta e digite o nome ou parte dele. Escolha o resultado para abrir o destino ou alterar a opção. Pesquise em qualquer idioma compatível ou use pinyin chinês, como baochiliangping, bao chi liang ping ou as iniciais bclp.",
           "Ative Atalhos da Apple no mesmo grupo de ajustes para listar os atalhos existentes neste Mac. Escolha o atalho para executá-lo.",
           "Escolha um perfil de login importado para a CLI de IA, digite uma solicitação e selecione Executar. A CLI precisa estar disponível e o acompanhamento de progresso e uso da IA deve estar ligado."
         ],

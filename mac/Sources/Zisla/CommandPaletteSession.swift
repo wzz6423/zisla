@@ -20,11 +20,12 @@ final class CommandPaletteSession: ObservableObject {
     @Published var isLoadingShortcuts = false
     @Published var isRunning = false
 
-    private var commands: [CommandPaletteCommand] = []
+    private var searchIndex: CommandPaletteSearchIndex
     let locale: Locale
 
     init(locale: Locale) {
         self.locale = locale
+        searchIndex = CommandPaletteSearchIndex([], locale: locale)
     }
 
     var selectedCommand: CommandPaletteCommand? {
@@ -47,7 +48,7 @@ final class CommandPaletteSession: ObservableObject {
     }
 
     func updateCommands(_ commands: [CommandPaletteCommand]) {
-        self.commands = commands
+        searchIndex = CommandPaletteSearchIndex(commands, locale: locale)
         refreshResults(preserveSelection: true)
     }
 
@@ -59,7 +60,7 @@ final class CommandPaletteSession: ObservableObject {
     }
 
     private func refreshResults(preserveSelection: Bool) {
-        results = CommandPaletteCatalog.results(commands, matching: query, locale: locale)
+        results = searchIndex.results(matching: query)
         if !preserveSelection || selectedCommand == nil {
             selectedID = results.first?.id
         }
