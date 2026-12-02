@@ -1245,7 +1245,7 @@ struct ScreenshotSelectionView: View {
         .ignoresSafeArea()
     }
 
-    private func hoverColorBadge(
+    func hoverColorBadge(
         _ color: ScreenshotRGBA,
         isCopied: Bool,
         near point: CGPoint,
@@ -1269,10 +1269,11 @@ struct ScreenshotSelectionView: View {
                     Text(AppLocalization.text("已复制"))
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.green)
+                } else {
+                    Text(AppLocalization.text("按下 C 复制颜色"))
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.8))
                 }
-                Text(AppLocalization.text("按下 C 复制颜色"))
-                    .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.8))
             }
             .lineLimit(1)
             .padding(.horizontal, 8)

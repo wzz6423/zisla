@@ -70,7 +70,7 @@ Instellingen → Opslaglocatie biedt afzonderlijke mappen voor downloads, scherm
 
 **Markeerstift** volgt **Penseel** en tekent transparante markering, met eindlijnen en cirkelmarkeringen standaard aan en uitzetbaar in het menu. **Uitsnijden** volgt **Vervagen** en ondersteunt macOS-onderwerp/achtergrondextractie en vrije selectie. Meerdere lussen worden samengevoegd; Alles selecteren/Wissen, transparantie buiten selectie en ongedaan maken zijn beschikbaar. Hoekradius begint op 0; handgreep of schuifregelaar verandert hem, de badge toont `r`, PNG-hoeken zijn transparant en terug naar 0 herstelt originelen.
 
-Wijs tijdens het selecteren van een schermafbeelding een kleur aan en druk op `C` om de HEX-waarde te kopiëren; de kleuraanduiding toont de sneltoets.
+Wijs tijdens het selecteren van een schermafbeelding een kleur aan en druk op `C` om de HEX-waarde te kopiëren; de kleuraanduiding toont de sneltoets. Na het kopiëren vervangt ‘Gekopieerd’ de hint kort; daarna verschijnt de hint weer.
 
 | Context | Actie | Standaardtoets |
 | --- | --- | --- |

@@ -70,7 +70,7 @@ Die Aktion **Ablegen** in der Screenshot-Leiste steht zwischen **Anheften** und 
 
 **Textmarker** folgt auf **Pinsel** und zeichnet transparente Markierungen; Endlinien und kreisförmige Marken bleiben standardmäßig erhalten und lassen sich im Menü deaktivieren. **Extrahieren** folgt auf **Weichzeichnen** und bietet macOS-Motiv- oder Hintergrundextraktion sowie freie Auswahl beliebiger Bereiche. Mehrere Schleifen erhalten ihre vereinigten Bereiche; Alles auswählen und Leeren stehen bereit. Nicht gewählte Pixel werden transparent, die Extraktion lässt sich rückgängig machen. Screenshot-Ecken haben standardmäßig Radius 0. Ziehen Sie den Radiusgriff oberhalb der Auswahl oder nutzen Sie **Eckenradius**; die Größenmarke zeigt `r`. PNG-Exporte haben transparente Ecken, und Radius 0 stellt die ursprünglichen Eckpixel wieder her.
 
-Bewege bei der Auswahl eines Bildschirmbereichs den Zeiger über eine Farbe und drücke `C`, um ihren HEX-Wert zu kopieren; die Farbanzeige zeigt das Tastenkürzel.
+Bewege bei der Auswahl eines Bildschirmbereichs den Zeiger über eine Farbe und drücke `C`, um ihren HEX-Wert zu kopieren; die Farbanzeige zeigt das Tastenkürzel. Nach dem Kopieren ersetzt „Kopiert“ den Hinweis kurz; danach erscheint er wieder.
 
 | Kontext | Aktion | Standardkurzbefehl |
 | --- | --- | --- |

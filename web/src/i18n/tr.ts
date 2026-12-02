@@ -238,7 +238,7 @@ export const tr = createCatalog({
           "Ekran, pencere veya bölge seçin; yalnızca gereken ses/kamera kaynaklarını açın.",
           "Kaydı durdurun, stüdyoda düzenleyip önizleyin ve istediğiniz biçimde dışa aktarın."
         ],
-        "shortcuts": "Control+1 görüntü; Control+2 uzun görüntü. Control+Shift+1/2/3 ekran/pencere/bölge kaydı; Control+Shift+6 stüdyo. Ayarlarda değiştirilebilir. Ekran görüntüsü alanını seçerken işaretçiyi bir rengin üzerine getirip HEX değerini kopyalamak için C tuşuna basın; renk göstergesi bu kısayolu gösterir.",
+        "shortcuts": "Control+1 görüntü; Control+2 uzun görüntü. Control+Shift+1/2/3 ekran/pencere/bölge kaydı; Control+Shift+6 stüdyo. Ayarlarda değiştirilebilir. Ekran görüntüsü alanını seçerken işaretçiyi bir rengin üzerine getirip HEX değerini kopyalamak için C tuşuna basın; renk göstergesi bu kısayolu gösterir. Kopyalamadan sonra “Kopyalandı” kısa süreyle ipucunun yerine geçer, ardından ipucu geri gelir.",
         "permissions": "Ekran Kaydı izni gerekir. Mikrofon ve kamera kendi izinlerini ister; kamera önizlemesi de buna dahildir.",
         "output": "Yeni varsayılanlar: görüntüler ~/Downloads/picture, kayıt/projeler ~/Downloads/video. Klasörler ayrı ayarlanır. Bazı biçimler FFmpeg ister."
       },

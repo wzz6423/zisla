@@ -365,7 +365,7 @@ export const de: SiteContent = {
           "Wähle Bildschirm, Fenster oder Bereich für die Aufnahme und aktiviere nur benötigte Audio-/Kameraquellen.",
           "Stoppe die Aufnahme, bearbeite und prüfe sie im Studio, dann exportiere das gewünschte Format."
         ],
-        "shortcuts": "Control+1 Bildschirmfoto; Control+2 langes Bildschirmfoto. Control+Shift+1/2/3 nehmen Bildschirm/Fenster/Bereich auf; Control+Shift+6 öffnet das Studio. In Einstellungen änderbar. Bewege bei der Auswahl eines Bildschirmbereichs den Zeiger über eine Farbe und drücke C, um ihren HEX-Wert zu kopieren; die Farbanzeige zeigt das Tastenkürzel.",
+        "shortcuts": "Control+1 Bildschirmfoto; Control+2 langes Bildschirmfoto. Control+Shift+1/2/3 nehmen Bildschirm/Fenster/Bereich auf; Control+Shift+6 öffnet das Studio. In Einstellungen änderbar. Bewege bei der Auswahl eines Bildschirmbereichs den Zeiger über eine Farbe und drücke C, um ihren HEX-Wert zu kopieren; die Farbanzeige zeigt das Tastenkürzel. Nach dem Kopieren ersetzt „Kopiert“ den Hinweis kurz; danach erscheint er wieder.",
         "permissions": "Bildschirmaufnahme erforderlich. Mikrofon und Kamera benötigen ihre eigenen Rechte; dies gilt auch für die Kameravorschau.",
         "output": "Neue Standards: ~/Downloads/picture für Bilder, ~/Downloads/video für Aufnahmen/Projekte. Ordner separat einstellbar. Manche Exporte brauchen FFmpeg."
       },

@@ -70,7 +70,7 @@ Cài đặt → Nơi lưu cho phép chọn thư mục riêng cho tải xuống, 
 
 **Highlighter** sau **Brush** tô bán trong suốt; đường đầu và dấu tròn mặc định giữ, tắt ở menu. **Extract** sau **Blur** trích chủ thể/nền macOS hoặc vùng vẽ tay. Nhiều vòng gộp vùng, có Select All/Clear; pixel không chọn trong suốt, có hoàn tác. Góc mặc định bán kính 0; kéo nút trên vùng hoặc **Corner radius**, nhãn kích thước `r`. PNG góc trong suốt; về 0 khôi phục pixel gốc.
 
-Khi chọn vùng chụp màn hình, trỏ vào một màu và nhấn `C` để sao chép giá trị HEX; bảng màu hiển thị phím tắt này.
+Khi chọn vùng chụp màn hình, trỏ vào một màu và nhấn `C` để sao chép giá trị HEX; bảng màu hiển thị phím tắt này. Sau khi sao chép, “Đã sao chép” tạm thay gợi ý, sau đó gợi ý xuất hiện trở lại.
 
 | Ngữ cảnh | Thao tác | Phím mặc định |
 | --- | --- | --- |

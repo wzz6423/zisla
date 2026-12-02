@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Testing
 import Vision
+import ZislaCore
 
 @testable import Zisla
 
@@ -471,15 +472,70 @@ struct ScreenshotCaptureCoordinateTests {
     }
 
     @Test
-    func colorCopyFeedbackClearsAfterThreeSeconds() async throws {
+    func colorCopyFeedbackTemporarilyReplacesHint() async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
         let feedback = ScreenshotColorCopyFeedback()
         let color = ScreenshotRGBA(red: 1, green: 0, blue: 0)
+        let selection = ScreenshotSelectionView(image: nil, cgImage: nil, onCancel: {}, onSelection: { _ in },
+                                                copyFeedback: feedback)
+        let host = NSHostingView(rootView: ColorBadgeFeedbackView(selection: selection, color: color, feedback: feedback))
+        host.sizingOptions = []
+        host.frame = CGRect(x: 0, y: 0, width: 800, height: 600)
+        let window = NSWindow(contentRect: host.bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+
+        func settle() async {
+            for _ in 0..<4 {
+                host.layoutSubtreeIfNeeded()
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            }
+        }
+        func visibleText() -> Set<String> {
+            var text = Set<String>()
+            func visit(_ object: NSObject) {
+                if object.responds(to: NSSelectorFromString("accessibilityValue")),
+                   let value = object.value(forKey: "accessibilityValue") as? String {
+                    text.insert(value)
+                }
+                if object.responds(to: NSSelectorFromString("accessibilityChildren")) {
+                    for child in object.value(forKey: "accessibilityChildren") as? [NSObject] ?? [] { visit(child) }
+                }
+            }
+            visit(host)
+            return text
+        }
+        let hint = AppLocalization.text("按下 C 复制颜色")
+        let copied = AppLocalization.text("已复制")
+
+        await settle()
+        #expect(visibleText().contains(hint))
+        #expect(!visibleText().contains(copied))
 
         feedback.show(for: color)
+        await settle()
         #expect(feedback.copiedColor == color)
+        #expect(visibleText().contains(copied))
+        #expect(!visibleText().contains(hint))
 
         try await Task.sleep(for: .seconds(3.1))
+        await settle()
         #expect(feedback.copiedColor == nil)
+        #expect(visibleText().contains(hint))
+        #expect(!visibleText().contains(copied))
+    }
+
+    private struct ColorBadgeFeedbackView: View {
+        let selection: ScreenshotSelectionView
+        let color: ScreenshotRGBA
+        @ObservedObject var feedback: ScreenshotColorCopyFeedback
+
+        var body: some View {
+            selection.hoverColorBadge(color, isCopied: feedback.copiedColor == color,
+                                      near: CGPoint(x: 100, y: 100), in: CGSize(width: 800, height: 600))
+        }
     }
 
     @Test

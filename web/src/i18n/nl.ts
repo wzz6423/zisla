@@ -335,7 +335,7 @@ export const nl = createCatalog({
           "Kies scherm, venster of gebied en schakel alleen benodigde audio-/camerabronnen in.",
           "Stop, bewerk en bekijk in de studio, en exporteer het gekozen formaat."
         ],
-        "shortcuts": "Control+1 schermafbeelding; Control+2 lange afbeelding. Control+Shift+1/2/3 nemen scherm/venster/gebied op; Control+Shift+6 opent de studio. Aanpasbaar in instellingen. Wijs tijdens het selecteren van een schermafbeelding een kleur aan en druk op C om de HEX-waarde te kopiëren; de kleuraanduiding toont de sneltoets.",
+        "shortcuts": "Control+1 schermafbeelding; Control+2 lange afbeelding. Control+Shift+1/2/3 nemen scherm/venster/gebied op; Control+Shift+6 opent de studio. Aanpasbaar in instellingen. Wijs tijdens het selecteren van een schermafbeelding een kleur aan en druk op C om de HEX-waarde te kopiëren; de kleuraanduiding toont de sneltoets. Na het kopiëren vervangt ‘Gekopieerd’ de hint kort; daarna verschijnt de hint weer.",
         "permissions": "Schermopname vereist. Microfoon en camera vereisen hun eigen rechten, ook voor cameravoorbeeld.",
         "output": "Nieuwe paden: ~/Downloads/picture voor beelden, ~/Downloads/video voor opnamen/projecten. Apart instelbaar. Sommige exports vereisen FFmpeg."
       },
