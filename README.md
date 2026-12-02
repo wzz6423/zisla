@@ -33,7 +33,7 @@ Music: “Funkorama” by Kevin MacLeod · [CC BY 4.0](https://creativecommons.o
 
 ### Make AI work visible
 
-zisla monitors local activity from Codex, Claude Code, Pi, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI, and other supported sources. It shows tasks, status, token trends, contribution heatmaps, and side notices.
+zisla monitors local activity from Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI, and other supported sources. It shows tasks, status, token trends, contribution heatmaps, and side notices.
 
 For tools without a stable local activity source, `zislactl` lets scripts, CI, and tool hooks report progress, usage, and notifications while keeping protocol state on this Mac. Settings can also detect, install, update, and remove common AI CLIs and manage local Skills. See the [CLI integration reference](mac/Docs/cli-reference.md) for providers and commands.
 
@@ -54,7 +54,7 @@ The island has 12 modules: Home, Handoff, Clipboard, AI monitoring, Keyboard sou
 - **Mixing and playback:** macOS 14.4+ supports per-app volume and mute. Choose audio output in the media area and player preferences in Settings.
 - **Desktop and meetings:** Dock and Command+Tab window previews, webpage/window/desktop context notes, a 10-minute meeting countdown, joining and linked notes. Shake while dragging files to reveal the shelf drop target.
 - **Daily briefing:** 8 templates, preview, manual or scheduled PNG export, selected metrics, and an independent save folder.
-- **AI accounts:** View supported account allowances, reset times, low-quota notices, and sampling times; export local token history as `.xlsx`. Antigravity’s Gemini and Claude/GPT pools have independent monitoring, display and alerts. Gemini App chat allowances use a web Cookie for the same Google account; Gemini CLI remains separate.
+- **AI accounts:** View supported account allowances, reset times, low-quota notices, and sampling times; export local token history as `.xlsx`. Antigravity’s Gemini and Claude/GPT pools have independent monitoring, display and alerts. Gemini App chat allowances use a web Cookie for the same Google account; Gemini CLI remains separate. AI monitoring shows running Rakazo Desktop bots. Zisla imports the native installation’s saved token usage under Pi even when the desktop app is closed. Grok Build imports completed turns from ~/.grok/sessions. Both retain original dates and models without counting repeated scans again.
 - **Quick Actions:** Popup actions use `Command+1` through `Command+0` in order. The additional default trigger for new configurations is `Command+N` for the first action. Upgrades retain saved shortcuts and cleared triggers. The default search engine is Yuanbao Search when the macOS region is mainland China and Google elsewhere.
 
 [User help](https://wzz6423.github.io/zisla/help.html?lang=en#help) provides step-by-step guides: clipboard, capture, shelf, meetings, AI, media tools, daily briefings, desktop notes/window previews, desktop pins, and playback/mixing. The [macOS guide](mac/README.md#save-locations) lists tool save folders and dependencies.

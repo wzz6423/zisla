@@ -422,6 +422,33 @@ test('image and audio capabilities describe the native operation counts and expo
   }
 });
 
+test('Rakazo activity and token imports are documented in every locale', () => {
+  assert.match(english.help.guides.ai.steps[3], /running Rakazo Desktop bots/);
+  assert.match(english.help.guides.ai.steps[3], /saved token usage under Pi even when the desktop app is closed/);
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale)?.help?.guides?.ai?.steps?.[3];
+    assert.equal(typeof authored, 'string', `${locale} must author its usage import instructions`);
+    for (const term of ['Rakazo', 'Pi', 'Grok Build', '~/.grok/sessions']) {
+      assert.ok(authored.includes(term), `${locale}: usage instructions ${term}`);
+    }
+    assert.equal(site.getSiteContent(locale).help.guides.ai.steps[3], authored);
+    if (locale !== 'en') assert.notEqual(authored, english.help.guides.ai.steps[3]);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(authored)), `${locale} must render its usage instructions`);
+    const readme = locale === 'en' ? '../../mac/README.md'
+      : locale === 'zh-Hans' ? '../../mac/README.zh-CN.md' : `../../docs/locales/${locale}/mac/README.md`;
+    const reference = locale === 'en' ? '../../mac/Docs/cli-reference.md'
+      : locale === 'zh-Hans' ? '../../mac/Docs/cli-reference.zh-CN.md' : `../../docs/locales/${locale}/mac/Docs/cli-reference.md`;
+    assert.ok(readFileSync(new URL(readme, import.meta.url), 'utf8').includes(authored), `${locale} README usage instructions`);
+    const overview = locale === 'en' ? '../../README.md'
+      : locale === 'zh-Hans' ? '../../README.zh-CN.md' : `../../docs/locales/${locale}/README.md`;
+    assert.ok(readFileSync(new URL(overview, import.meta.url), 'utf8').includes(authored), `${locale} root README usage instructions`);
+    const documentation = readFileSync(new URL(reference, import.meta.url), 'utf8');
+    for (const term of ['Rakazo', 'Grok Build', '`pi`', '`turn_completed`', '~/.grok/sessions/**/updates.jsonl']) {
+      assert.ok(documentation.includes(term), `${locale}: CLI reference ${term}`);
+    }
+  }
+});
+
 test('independent Antigravity pools and Gemini App credentials are authored and rendered in every locale', () => {
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale);
@@ -493,11 +520,13 @@ test('current release describes source grouping, cleanup, HDR and saved preferen
   assert.match(english.faq.items.storage.answer, /Restore all save folders to their defaults/);
 });
 
-test('supported AI tools retain Cursor and Muse Code identities', () => {
+test('supported AI tools render Rakazo and retain Cursor and Muse Code identities', () => {
   const tools = site.supportedAITools();
   assert.ok(tools.includes('Cursor'));
   assert.ok(tools.includes('Muse Code'));
   assert.equal(new Set(tools).size, tools.length);
+  const toolList = renderInMemory(defaultLocale).html.match(/<ul class="tool-list"[^>]*>(.*?)<\/ul>/)?.[1];
+  assert.ok(toolList?.includes('>Rakazo</li>'), 'Rakazo appears in the homepage AI tool list');
 });
 
 for (const locale of siteLocales) {

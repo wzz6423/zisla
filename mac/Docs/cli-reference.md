@@ -47,6 +47,8 @@ provider is not globally renamed or migrated. WorkBuddy activity-notice IDs use 
 provider/task boundary (`ai-active-workbuddy:<id>` or `ai-active-workbuddy-ai:<id>`), so a manual
 WorkBuddy task whose ID starts with `ai-` cannot be mistaken for WorkBuddy AI.
 
+AI monitoring shows running Rakazo Desktop bots. Zisla reads saved token metadata from the native PostgreSQL stack at `~/Library/Application Support/Rakazo/stack` even when the desktop app is closed. Usage is attributed to `pi`, includes cache reads and writes, and ignores cost estimates when reading measured token counts. Grok Build: reads `turn_completed` usage from `~/.grok/sessions/**/updates.jsonl` as per-turn counts, while older cumulative reports remain supported. Both preserve original dates and models and deduplicate repeated scans and restarts.
+
 ### Delta, Orca, WorkBuddy and WorkBuddy AI automatic detection
 
 - Delta: reads indexed streaming-thread metadata from `Library/Application Support/Delta/user_*/data.sqlite`

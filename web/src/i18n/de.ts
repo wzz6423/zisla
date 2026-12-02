@@ -419,7 +419,8 @@ export const de: SiteContent = {
         "steps": [
           "Aktiviere ein unterstütztes lokales Werkzeug oder melde eine Aufgabe über zislactl gemäß CLI-Referenz.",
           "Aktiviere die Kontingentüberwachung des gewünschten Anbieters und wähle Überwachung und Anzeige für Antigravity Gemini und Claude/GPT getrennt. Melde dich für Gemini App mit demselben Google-Konto bei gemini.google.com/usage an und speichere dessen Cookie unter Web-Kontingentzugangsdaten; wähle Gemini CLI separat.",
-          "Prüfe Abfrage-/Rücksetzzeit und Warnungen; öffne den Verlauf oder exportiere .xlsx."
+          "Prüfe Abfrage-/Rücksetzzeit und Warnungen; öffne den Verlauf oder exportiere .xlsx.",
+          "Die KI-Überwachung zeigt laufende Bots von Rakazo Desktop. Zisla importiert den gespeicherten Token-Verlauf der nativen Installation unter Pi, auch wenn die Desktop-App geschlossen ist. Grok Build importiert abgeschlossene Runden aus ~/.grok/sessions. Datum und Modell bleiben erhalten; erneute Scans zählen die Nutzung nicht doppelt."
         ],
         "shortcuts": "KI-Monitor oder Einstellungen verwenden; kein festes globales Kürzel nötig. zislactl nutzt dokumentierte Argumente.",
         "permissions": "Lokale Erkennung liest strukturierte Zustände. Kontingente werden beim Anbieter abgefragt; optionale KI-Bearbeitung nutzt das gewählte Modell oder CLI.",

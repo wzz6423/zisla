@@ -47,6 +47,8 @@ esse fornecedor não é renomeado nem migrado globalmente. IDs de avisos de ativ
 uma separação explícita entre fornecedor e tarefa (`ai-active-workbuddy:<id>` ou `ai-active-workbuddy-ai:<id>`),
 para que uma tarefa manual WorkBuddy com ID iniciado em `ai-` não seja confundida com WorkBuddy AI.
 
+O monitoramento de IA mostra os bots do Rakazo Desktop em execução. O Zisla lê os metadados de tokens salvos no banco PostgreSQL nativo em `~/Library/Application Support/Rakazo/stack` mesmo com o aplicativo fechado. O uso é atribuído a `pi`, inclui leituras e gravações de cache e contabiliza os tokens medidos mesmo quando o custo é estimado. Grok Build: lê `turn_completed` de `~/.grok/sessions/**/updates.jsonl` como uso por turno e mantém o suporte a relatórios cumulativos antigos. Datas e modelos originais são preservados, sem duplicar o uso após novas varreduras ou reinicializações.
+
 ### Detecção automática de Delta, Orca, WorkBuddy e WorkBuddy AI
 
 - Delta lê metadados indexados de threads em streaming de `Library/Application Support/Delta/user_*/data.sqlite`

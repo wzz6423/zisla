@@ -424,7 +424,8 @@ export const fr: SiteContent = {
         "steps": [
           "Activez un outil local compatible ou déclarez une tâche avec zislactl selon la référence CLI.",
           "Activez le suivi du fournisseur souhaité et choisissez séparément le suivi et l’affichage de Gemini et Claude/GPT dans Antigravity. Pour Gemini App, connectez le même compte Google sur gemini.google.com/usage et enregistrez son Cookie dans les identifiants de quota web ; sélectionnez Gemini CLI séparément.",
-          "Consultez prélèvement, réinitialisation et alerte de quota ; affichez l’historique ou exportez en .xlsx."
+          "Consultez prélèvement, réinitialisation et alerte de quota ; affichez l’historique ou exportez en .xlsx.",
+          "La surveillance IA affiche les bots de Rakazo Desktop en cours d’exécution. Zisla importe sous Pi l’historique des tokens de l’installation native même si l’application de bureau est fermée. Grok Build importe les tours terminés depuis ~/.grok/sessions. Les dates et modèles d’origine sont conservés, sans doublons lors des analyses suivantes."
         ],
         "shortcuts": "Utilisez le moniteur ou Réglages, sans raccourci global fixe. zislactl prend les arguments documentés.",
         "permissions": "La détection locale lit un état structuré. Les quotas contactent le fournisseur ; les modifications IA facultatives utilisent le modèle ou CLI choisi.",

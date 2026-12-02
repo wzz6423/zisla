@@ -42,6 +42,8 @@ Tugas, penggunaan, dan pemberitahuan berada di `~/Library/Application Support/zi
 
 WorkBuddy dan WorkBuddy AI adalah produk berbeda untuk pasar domestik/internasional, bukan versi lama/baru satu klien. Penyedia kanonis, penyimpanan, ikon, dan deep link harus tetap terpisah. Catatan WorkBuddy historis dengan `harness` tetap terbaca; penyedia itu tidak diganti nama atau dimigrasikan secara global. ID pemberitahuan aktivitas memiliki batas penyedia/tugas eksplisit (`ai-active-workbuddy:<id>` atau `ai-active-workbuddy-ai:<id>`), sehingga tugas manual WorkBuddy dengan ID berawalan `ai-` tidak disalahartikan sebagai WorkBuddy AI.
 
+Pemantauan AI menampilkan bot Rakazo Desktop yang sedang berjalan. Zisla membaca metadata token yang tersimpan di basis data PostgreSQL bawaan di `~/Library/Application Support/Rakazo/stack` meski aplikasi desktop ditutup. Penggunaan masuk ke `pi`, mencakup pembacaan dan penulisan cache, dan menghitung token yang terukur meskipun biayanya berupa perkiraan. Grok Build: membaca `turn_completed` dari `~/.grok/sessions/**/updates.jsonl` sebagai penggunaan per giliran dan tetap mendukung laporan kumulatif lama. Tanggal dan model asli dipertahankan tanpa penghitungan ganda setelah pemindaian ulang atau mulai ulang.
+
 ### Deteksi otomatis Delta, Orca, WorkBuddy, dan WorkBuddy AI
 
 - Delta membaca metadata thread streaming terindeks dari `Library/Application Support/Delta/user_*/data.sqlite` serta basis data root lama. Thread diarsipkan, menganggur, atau usang dikecualikan. Penggunaan angka berasal dari buku besar `app_model_usage_daily` termasuk baca/tulis cache. Rilis tanpa buku besar ini tidak melaporkan penggunaan otomatis dan tidak menebak dari isi percakapan.

@@ -33,7 +33,7 @@ Nhạc: “Funkorama” của Kevin MacLeod · [CC BY 4.0](https://creativecommo
 
 ### Hiển thị công việc AI
 
-zisla theo dõi hoạt động cục bộ của Codex, Claude Code, Pi, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI và các nguồn khác được hỗ trợ. Ứng dụng hiện tác vụ, trạng thái, xu hướng token, bản đồ nhiệt đóng góp và thông báo bên.
+zisla theo dõi hoạt động cục bộ của Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI và các nguồn khác được hỗ trợ. Ứng dụng hiện tác vụ, trạng thái, xu hướng token, bản đồ nhiệt đóng góp và thông báo bên.
 
 Với công cụ không có nguồn hoạt động cục bộ ổn định, `zislactl` cho phép tập lệnh, CI và hook công cụ báo tiến độ, mức sử dụng, thông báo, trong khi trạng thái giao thức vẫn ở Mac này. Cài đặt cũng phát hiện, cài, cập nhật, gỡ CLI AI phổ biến và quản lý Skills cục bộ. Xem nhà cung cấp và lệnh trong [tham chiếu tích hợp CLI](mac/Docs/cli-reference.md).
 
@@ -54,7 +54,7 @@ Với công cụ không có nguồn hoạt động cục bộ ổn định, `zis
 - **Trộn và phát:** macOS 14.4+ hỗ trợ âm lượng và tắt tiếng theo ứng dụng. Chọn đầu ra ở vùng đa phương tiện, tùy chọn trình phát trong Cài đặt.
 - **Máy tính và họp:** Xem trước cửa sổ Dock/Command+Tab, ghi chú theo trang/cửa sổ/màn hình, đếm ngược họp 10 phút, tham gia và liên kết ghi chú. Lắc con trỏ khi kéo tệp để hiện đích thả trên kệ.
 - **Bản tin hằng ngày:** 8 mẫu, xem trước, xuất PNG thủ công hoặc theo lịch, chỉ số được chọn và thư mục riêng.
-- **Tài khoản AI:** Xem hạn mức hỗ trợ, giờ đặt lại, cảnh báo sắp hết và giờ lấy mẫu; xuất lịch sử token tại máy sang `.xlsx`. Hạn mức Gemini và Claude/GPT của Antigravity có theo dõi, hiển thị và cảnh báo riêng. Hạn mức trò chuyện Gemini App dùng Cookie web của cùng tài khoản Google; Gemini CLI được theo dõi riêng.
+- **Tài khoản AI:** Xem hạn mức hỗ trợ, giờ đặt lại, cảnh báo sắp hết và giờ lấy mẫu; xuất lịch sử token tại máy sang `.xlsx`. Hạn mức Gemini và Claude/GPT của Antigravity có theo dõi, hiển thị và cảnh báo riêng. Hạn mức trò chuyện Gemini App dùng Cookie web của cùng tài khoản Google; Gemini CLI được theo dõi riêng. Mục theo dõi AI hiển thị các bot Rakazo Desktop đang chạy. Zisla nhập lịch sử token đã lưu từ bản cài đặt gốc trên máy vào Pi kể cả khi đóng ứng dụng. Grok Build nhập các lượt hoàn tất từ ~/.grok/sessions. Ngày và mô hình gốc được giữ nguyên, không tính trùng khi quét lại.
 - **Thao tác Nhanh:** Hành động trong cửa sổ dùng `Command+1` đến `Command+0` theo thứ tự. Phím kích hoạt mặc định bổ sung cho cấu hình mới là `Command+N` để thực hiện hành động đầu tiên. Nâng cấp giữ phím đã lưu và trạng thái xóa phím kích hoạt. Nếu vùng của macOS là Trung Quốc đại lục, công cụ mặc định là Tìm kiếm Yuanbao. Các vùng khác dùng Google.
 
 [Trợ giúp người dùng](https://wzz6423.github.io/zisla/help.html?lang=vi#help) có hướng dẫn từng bước: bảng nhớ tạm, chụp/ghi, kệ, họp, AI, công cụ đa phương tiện, bản tin hằng ngày, ghi chú máy tính/xem trước cửa sổ, ghim trên màn hình nền và phát/trộn âm. [Hướng dẫn macOS](mac/README.md) liệt kê thư mục lưu và phụ thuộc công cụ.

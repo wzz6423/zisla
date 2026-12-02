@@ -43,6 +43,7 @@ public final class AIUsageLogDetector: AIUsageDetecting {
         var codexModel: String?
         var genericRootOrdinal = 0
         var grokPriorUsageBySession: [String: TokenUsage] = [:]
+        var grokPriorUsageByPrompt: [String: [String: TokenUsage]] = [:]
         var copilotHasDetailedUsage = false
     }
 
@@ -570,7 +571,8 @@ public final class AIUsageLogDetector: AIUsageDetecting {
             return parseGrok(
                 root,
                 candidate: candidate,
-                priorUsageBySession: &parserState.grokPriorUsageBySession
+                priorUsageBySession: &parserState.grokPriorUsageBySession,
+                priorUsageByPrompt: &parserState.grokPriorUsageByPrompt
             ).map { [$0] } ?? []
         case .gemini, .qwen, .coder, .gpt:
             let ordinal = parserState.genericRootOrdinal
@@ -698,11 +700,12 @@ public final class AIUsageLogDetector: AIUsageDetecting {
         )
     }
 
-    /// Attributes a cumulative delta only when the session names exactly one model.
+    /// Grok Build completes turns with per-prompt usage; older updates report session totals.
     private func parseGrok(
         _ root: [String: Any],
         candidate: Candidate,
-        priorUsageBySession: inout [String: TokenUsage]
+        priorUsageBySession: inout [String: TokenUsage],
+        priorUsageByPrompt: inout [String: [String: TokenUsage]]
     ) -> AIUsageSample? {
         guard root["method"] as? String == "_x.ai/session/update",
               let params = root["params"] as? [String: Any],
@@ -717,15 +720,23 @@ public final class AIUsageLogDetector: AIUsageDetecting {
             output: integer(usage["outputTokens"])
         )
         guard AIUsageTokenMath.adding(current.input, current.output) > 0 else { return nil }
-        let prior = priorUsageBySession[sessionID] ?? TokenUsage(input: 0, output: 0)
-        priorUsageBySession[sessionID] = TokenUsage(
-            input: max(prior.input, current.input),
-            output: max(prior.output, current.output)
+        let sessionUsage = priorUsageBySession[sessionID] ?? TokenUsage(input: 0, output: 0)
+        let promptUsage = priorUsageByPrompt[sessionID]?[promptID] ?? TokenUsage(input: 0, output: 0)
+        let completedTurn = update["sessionUpdate"] as? String == "turn_completed"
+        let prior = completedTurn ? promptUsage : sessionUsage
+        let delta = TokenUsage(
+            input: max(0, current.input - prior.input),
+            output: max(0, current.output - prior.output)
         )
-        let delta = [
-            "inputTokens": max(0, current.input - prior.input),
-            "outputTokens": max(0, current.output - prior.output),
-        ]
+        // Advancing both ledgers keeps mirrored legacy totals and completed turns from replaying each other.
+        priorUsageBySession[sessionID] = TokenUsage(
+            input: AIUsageTokenMath.adding(sessionUsage.input, delta.input),
+            output: AIUsageTokenMath.adding(sessionUsage.output, delta.output)
+        )
+        priorUsageByPrompt[sessionID, default: [:]][promptID] = TokenUsage(
+            input: AIUsageTokenMath.adding(promptUsage.input, delta.input),
+            output: AIUsageTokenMath.adding(promptUsage.output, delta.output)
+        )
         let models = (usage["modelUsage"] as? [String: Any])?.keys.sorted() ?? []
         let model = models.count == 1 ? models[0] : nil
         return sample(
@@ -736,7 +747,7 @@ public final class AIUsageLogDetector: AIUsageDetecting {
                 root: root
             ),
             timestamp: timestamp(in: root, fallback: candidate.modificationDate),
-            usage: delta,
+            usage: ["inputTokens": delta.input, "outputTokens": delta.output],
             model: model
         )
     }

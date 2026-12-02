@@ -42,6 +42,8 @@ De CLI accepteert de beschreven opties en `list` schrijft tekst per regel. Integ
 
 WorkBuddy en WorkBuddy AI zijn aparte producten voor binnenlandse/internationale markten, geen oudere/nieuwere versies. Canonieke providers, opslag, iconen en deeplinks blijven gescheiden. Historische WorkBuddy-records met `harness` blijven leesbaar; die provider wordt niet wereldwijd hernoemd of gemigreerd. Activiteitsmeldingen scheiden provider en taak expliciet: `ai-active-workbuddy:<id>` en `ai-active-workbuddy-ai:<id>`. Een handmatige WorkBuddy-taak met `ai-` aan het begin wordt daardoor niet verward met WorkBuddy AI.
 
+AI-bewaking toont bots van Rakazo Desktop die actief zijn. Zisla leest opgeslagen tokenmetadata uit de native PostgreSQL-database in `~/Library/Application Support/Rakazo/stack`, ook als de desktopapp is gesloten. Het gebruik valt onder `pi`, omvat cachelezingen en -schrijfacties en telt gemeten tokens ook wanneer de kosten zijn geschat. Grok Build: leest `turn_completed` uit `~/.grok/sessions/**/updates.jsonl` als gebruik per beurt en ondersteunt ook oudere cumulatieve rapporten. Oorspronkelijke datums en modellen blijven behouden, zonder dubbeltelling na nieuwe scans of herstarts.
+
 ### Automatische detectie van Delta, Orca, WorkBuddy en WorkBuddy AI
 
 - Delta leest geïndexeerde streamingthreadmetadata uit `Library/Application Support/Delta/user_*/data.sqlite` en de oude hoofddatabase. Gearchiveerde, inactieve en verouderde threads vallen weg. Numeriek gebruik komt uit `app_model_usage_daily`, inclusief cachelezingen en -schrijvingen. Versies zonder die registratie tonen geen automatisch gebruik; gesprekstekst wordt niet gebruikt om aantallen te raden.

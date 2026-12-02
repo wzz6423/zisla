@@ -42,6 +42,8 @@ Tác vụ, mức sử dụng và thông báo nằm trong `~/Library/Application 
 
 WorkBuddy và WorkBuddy AI là hai sản phẩm cho thị trường nội địa/quốc tế, không phải bản cũ/mới của một ứng dụng. Nhà cung cấp chuẩn, kho dữ liệu, biểu tượng và liên kết sâu phải riêng biệt. Bản ghi WorkBuddy cũ dùng `harness` vẫn đọc được; nhà cung cấp này không được đổi tên hay chuyển toàn cục. ID thông báo WorkBuddy có ranh giới nhà cung cấp/tác vụ rõ ràng (`ai-active-workbuddy:<id>` hoặc `ai-active-workbuddy-ai:<id>`), nên tác vụ WorkBuddy thủ công có ID bắt đầu `ai-` không bị nhầm thành WorkBuddy AI.
 
+Mục theo dõi AI hiển thị các bot Rakazo Desktop đang chạy. Zisla đọc siêu dữ liệu token đã lưu từ cơ sở dữ liệu PostgreSQL của bản cài đặt gốc tại `~/Library/Application Support/Rakazo/stack` kể cả khi đóng ứng dụng. Mức sử dụng được tính vào `pi`, bao gồm đọc và ghi bộ nhớ đệm, và tính số token đã đo được ngay cả khi chi phí là ước tính. Grok Build: đọc `turn_completed` từ `~/.grok/sessions/**/updates.jsonl` theo từng lượt và vẫn hỗ trợ báo cáo tích lũy cũ. Ngày và mô hình gốc được giữ nguyên, không tính trùng khi quét lại hoặc khởi động lại.
+
 ### Phát hiện tự động Delta, Orca, WorkBuddy và WorkBuddy AI
 
 - Delta đọc siêu dữ liệu luồng hội thoại đã lập chỉ mục từ `Library/Application Support/Delta/user_*/data.sqlite` và cơ sở gốc cũ. Luồng lưu trữ, nhàn rỗi hoặc lỗi thời bị loại. Số sử dụng đến từ sổ `app_model_usage_daily` của Delta, gồm đọc và ghi bộ đệm. Phiên bản không có sổ này không báo sử dụng tự động, không đoán số từ hội thoại.

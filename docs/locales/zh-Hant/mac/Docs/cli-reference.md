@@ -46,6 +46,8 @@ WorkBuddy 與 WorkBuddy AI 是面向國內/國外市場的兩個獨立產品，�
 （`ai-active-workbuddy:<id>` 與 `ai-active-workbuddy-ai:<id>`），避免 ID 以 `ai-` 開頭的
 手動 WorkBuddy 任務被誤判為 WorkBuddy AI。
 
+AI 監控顯示執行中的 Rakazo 桌面版機器人。即使桌面應用程式已關閉，Zisla 也會從 `~/Library/Application Support/Rakazo/stack` 下的原生 PostgreSQL 資料庫讀取已儲存的 token 中繼資料。用量歸入 `pi`，包含快取讀寫，實測 token 計數不受費用估算狀態影響。Grok Build：從 `~/.grok/sessions/**/updates.jsonl` 讀取 `turn_completed` 的逐輪計數，並保留舊累計報告支援。兩者保留原日期和模型，重複掃描與重新啟動不重複計數。
+
 ### Delta、Orca、WorkBuddy 與 WorkBuddy AI 自動檢測
 
 - Delta：只讀 `Library/Application Support/Delta/user_*/data.sqlite` 及舊版根資料庫中的

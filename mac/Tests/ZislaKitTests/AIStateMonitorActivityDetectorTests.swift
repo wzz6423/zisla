@@ -48,6 +48,13 @@ struct AIStateMonitorActivityDetectorTests {
     }
 
     @Test @MainActor
+    func defaultActivityDetectorsIncludeRakazoBots() {
+        #expect(AIStateMonitor.defaultActivityDetectors().contains {
+            $0 is RakazoActivityDetector
+        })
+    }
+
+    @Test @MainActor
     func defaultActivityDetectorsIncludeGeminiDesktopChats() {
         #expect(AIStateMonitor.defaultActivityDetectors().contains {
             $0 is GeminiDesktopSessionActivityDetector

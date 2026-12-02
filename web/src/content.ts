@@ -222,6 +222,7 @@ export const supportedAITools = (): readonly string[] => [
   'Delta',
   'Orca',
   'Pi',
+  'Rakazo',
   'Zed Agent',
   'Cursor',
   'Muse Code',
