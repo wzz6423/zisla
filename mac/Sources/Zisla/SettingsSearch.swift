@@ -95,6 +95,8 @@ enum SettingsSearchIndex {
             "始终置顶", "提示条进度光效", "浏览器下载进度", "原生下载进度", "静音 Zisla 通知",
             "宠物", "自动检查更新", "自动下载更新",
         ])
+        entry(.features, "菜单栏二级栏", anchor: .group("菜单栏二级栏"),
+              keywords: ["选择菜单栏项目", "显示二级栏"])
         entry(.features, "系统状态与清理", anchor: .row("系统状态与清理"),
               keywords: ["电池监控"])
         entry(.features, "自动切换电源模式", anchor: .row("自动切换电源模式"),

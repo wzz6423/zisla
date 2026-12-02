@@ -462,6 +462,19 @@ export const en: SiteContent = {
         "permissions": "Uses the existing Notes, Calendar, and Reminders permissions.",
         "output": "Saving changes to a clipboard card updates the card and adds a new history entry. Shelf text, Quick Notes, and calendar edits save to the original item. Images, videos, and other files are read-only."
       },
+      "menu-bar-overflow": {
+        "title": "Menu Bar Overflow",
+        "summary": "Open a separate row below the menu bar for the items you choose. The row is off by default.",
+        "entry": "Settings → Features → Menu Bar Overflow",
+        "steps": [
+          "Turn on Show Overflow Row.",
+          "Grant Accessibility access, then choose items from running apps.",
+          "Click the new menu bar icon to toggle the row. Click an item to invoke its action, or click the pin to keep the row open."
+        ],
+        "shortcuts": "Use the new menu bar icon to open or close the row.",
+        "permissions": "Accessibility access is required. Items behind the notch work only when their app exposes an identifiable, actionable item. On macOS 27, check System Settings → Menu Bar if the Zisla icon is missing.",
+        "output": "The row uses app icons. macOS keeps the original menu bar items in their current locations."
+      },
       "playback": {
         "title": "Choose playback and mix application volume",
         "summary": "Select audio output and adjust currently playing apps.",

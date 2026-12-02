@@ -3824,3 +3824,14 @@
 "编辑日程" = "Agenda-item bewerken";
 
 "按下 C 复制颜色" = "Druk op C om de kleur te kopiëren";
+
+"菜单栏二级栏" = "Extra rij onder de menubalk";
+"显示二级栏" = "Extra rij tonen";
+"在系统菜单栏下方显示所选项目" = "Toon gekozen onderdelen onder de systeemmenubalk";
+"授权辅助功能" = "Toegang tot toegankelijkheid geven";
+"选择菜单栏项目" = "Menubalkonderdelen kiezen";
+"固定二级栏" = "Extra rij vastzetten";
+"取消固定二级栏" = "Extra rij losmaken";
+"没有可操作的菜单栏项目" = "Geen bedienbare menubalkonderdelen";
+"菜单栏项目不可用" = "Menubalkonderdeel niet beschikbaar";
+"无法确认菜单栏项目的响应" = "De reactie van het menubalkonderdeel kon niet worden bevestigd";

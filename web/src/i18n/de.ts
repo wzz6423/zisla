@@ -479,6 +479,19 @@ export const de: SiteContent = {
         "permissions": "Verwendet die vorhandenen Berechtigungen für Notizen, Kalender und Erinnerungen.",
         "output": "Beim Speichern einer bearbeiteten Zwischenablagekarte wird die Karte aktualisiert und ein neuer Verlaufseintrag hinzugefügt. Änderungen an Ablagetexten, Schnellnotizen und Kalendereinträgen werden im Original gespeichert. Bilder, Videos und andere Dateien sind schreibgeschützt."
       },
+      "menu-bar-overflow": {
+        "title": "Zusätzliche Menüleistenzeile",
+        "summary": "Öffne unter der Menüleiste eine separate Zeile für ausgewählte Objekte. Die Zeile ist standardmäßig ausgeschaltet.",
+        "entry": "Einstellungen → Funktionen → Zusätzliche Menüleistenzeile",
+        "steps": [
+          "Aktiviere „Zusatzzeile anzeigen“.",
+          "Erlaube den Zugriff für Bedienungshilfen und wähle Objekte laufender Apps aus.",
+          "Klicke auf das neue Menüleistensymbol, um die Zeile ein- oder auszublenden. Klicke auf ein Objekt, um seine Aktion zu starten, oder hefte die Zeile an."
+        ],
+        "shortcuts": "Öffne oder schließe die Zeile über das neue Menüleistensymbol.",
+        "permissions": "Der Zugriff für Bedienungshilfen ist erforderlich. Objekte hinter der Kameraaussparung funktionieren, wenn die App sie eindeutig und bedienbar bereitstellt. Fehlt das Zisla-Symbol unter macOS 27, prüfe „Systemeinstellungen → Menüleiste“.",
+        "output": "Die Zeile zeigt App-Symbole. macOS belässt die ursprünglichen Menüleistenobjekte an ihren Positionen."
+      },
       "playback": {
         "title": "Wiedergabe wählen und App-Lautstärke mischen",
         "summary": "Wähle Ausgabe und passe spielende Apps an.",

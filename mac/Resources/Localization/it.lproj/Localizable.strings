@@ -3824,3 +3824,14 @@
 "编辑日程" = "Modifica elemento del calendario";
 
 "按下 C 复制颜色" = "Premi C per copiare il colore";
+
+"菜单栏二级栏" = "Riga aggiuntiva della barra dei menu";
+"显示二级栏" = "Mostra la riga aggiuntiva";
+"在系统菜单栏下方显示所选项目" = "Mostra gli elementi scelti sotto la barra dei menu di sistema";
+"授权辅助功能" = "Consenti l’accesso ad Accessibilità";
+"选择菜单栏项目" = "Scegli elementi della barra dei menu";
+"固定二级栏" = "Fissa la riga aggiuntiva";
+"取消固定二级栏" = "Sblocca la riga aggiuntiva";
+"没有可操作的菜单栏项目" = "Nessun elemento della barra dei menu utilizzabile";
+"菜单栏项目不可用" = "Elemento della barra dei menu non disponibile";
+"无法确认菜单栏项目的响应" = "Impossibile confermare la risposta dell’elemento";

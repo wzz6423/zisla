@@ -3824,3 +3824,14 @@
 "编辑日程" = "Editar item do calendário";
 
 "按下 C 复制颜色" = "Pressione C para copiar a cor";
+
+"菜单栏二级栏" = "Linha extra da barra de menus";
+"显示二级栏" = "Mostrar linha extra";
+"在系统菜单栏下方显示所选项目" = "Mostra os itens escolhidos abaixo da barra de menus do sistema";
+"授权辅助功能" = "Conceder acesso de Acessibilidade";
+"选择菜单栏项目" = "Escolher itens da barra de menus";
+"固定二级栏" = "Fixar linha extra";
+"取消固定二级栏" = "Desafixar linha extra";
+"没有可操作的菜单栏项目" = "Nenhum item da barra de menus pode ser acionado";
+"菜单栏项目不可用" = "Item da barra de menus indisponível";
+"无法确认菜单栏项目的响应" = "Não foi possível confirmar a resposta do item";

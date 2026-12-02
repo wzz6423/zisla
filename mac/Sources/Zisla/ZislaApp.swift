@@ -731,6 +731,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         startSystemScreenshotMonitoring()
         syncAppStatusItem()
         syncMonitorStatusItems(force: true)
+        model.menuBarOverflow.start { [weak self] in
+            self?.showSettings()
+            self?.settingsInput?.select(.features, searchTarget: .group("菜单栏二级栏"))
+        }
 
         model.languageStore.$language
             .removeDuplicates()
@@ -1053,6 +1057,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         onboardingController?.close()
         onboardingController = nil
         guard let runningModel else { return }
+        runningModel.menuBarOverflow.stop()
         combinedIconReadTask?.cancel()
         expandedSizeUpdateTask?.cancel()
         fileShelfShakeController?.stop()

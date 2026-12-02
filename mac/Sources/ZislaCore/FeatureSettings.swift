@@ -793,6 +793,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var systemMonitorMenuBarHeadphoneOptions: SystemMonitorHeadphoneOptions
     /// Whether to show Zisla's menu bar icon separately; does not affect monitor status items.
     public var menuBarAppIconEnabled: Bool
+    public var menuBarOverflow: MenuBarOverflowSettings
     public var islandAppIconEnabled: Bool
     public var statusIconDestination: StatusIconDestination
     public var supportsStatusIconsInIsland: Bool {
@@ -1059,6 +1060,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         systemMonitorMenuBarCombinedIconAppearance: SystemMonitorCombinedIconAppearance = SystemMonitorCombinedIconAppearance(),
         systemMonitorMenuBarHeadphoneOptions: SystemMonitorHeadphoneOptions = SystemMonitorHeadphoneOptions(),
         menuBarAppIconEnabled: Bool = true,
+        menuBarOverflow: MenuBarOverflowSettings = MenuBarOverflowSettings(),
         islandAppIconEnabled: Bool = true,
         statusIconDestination: StatusIconDestination = .island,
         weatherEnabled: Bool = true,
@@ -1209,6 +1211,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.systemMonitorMenuBarCombinedIconAppearance = systemMonitorMenuBarCombinedIconAppearance
         self.systemMonitorMenuBarHeadphoneOptions = systemMonitorMenuBarHeadphoneOptions
         self.menuBarAppIconEnabled = menuBarAppIconEnabled
+        self.menuBarOverflow = menuBarOverflow
         self.islandAppIconEnabled = islandAppIconEnabled
         self.statusIconDestination = statusIconDestination
         self.weatherEnabled = weatherEnabled
@@ -1409,6 +1412,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case systemMonitorMenuBarCombinedIconAppearance
         case systemMonitorMenuBarHeadphoneOptions
         case menuBarAppIconEnabled
+        case menuBarOverflow
         case islandAppIconEnabled
         case statusIconDestination
         case weatherEnabled
@@ -1636,6 +1640,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             Bool.self,
             forKey: .menuBarAppIconEnabled
         ) ?? defaults.menuBarAppIconEnabled
+        menuBarOverflow = (try? container.decode(MenuBarOverflowSettings.self, forKey: .menuBarOverflow))
+            ?? defaults.menuBarOverflow
         islandAppIconEnabled = (try? container.decode(Bool.self, forKey: .islandAppIconEnabled))
             ?? defaults.islandAppIconEnabled
         // A malformed destination must not make the store reset unrelated preferences.

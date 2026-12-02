@@ -462,6 +462,19 @@ export const it = createCatalog({
         "permissions": "Usa le autorizzazioni già concesse a Note, Calendario e Promemoria.",
         "output": "Salvare le modifiche a una scheda degli appunti aggiorna la scheda e aggiunge una nuova voce alla cronologia. Il testo del ripiano, le note e gli elementi del calendario vengono salvati nell’originale. Immagini, video e altri file sono di sola lettura."
       },
+      "menu-bar-overflow": {
+        "title": "Riga aggiuntiva della barra dei menu",
+        "summary": "Apri una riga sotto la barra dei menu per gli elementi che scegli. La riga è disattivata di default.",
+        "entry": "Impostazioni → Funzioni → Riga aggiuntiva della barra dei menu",
+        "steps": [
+          "Attiva «Mostra la riga aggiuntiva».",
+          "Consenti l’accesso ad Accessibilità e scegli elementi dalle app in esecuzione.",
+          "Fai clic sulla nuova icona nella barra dei menu per aprire o chiudere la riga. Fai clic su un elemento per eseguirne l’azione o sulla puntina per lasciare aperta la riga."
+        ],
+        "shortcuts": "Usa la nuova icona nella barra dei menu per aprire o chiudere la riga.",
+        "permissions": "Richiede l’accesso ad Accessibilità. Gli elementi dietro la tacca funzionano se l’app li rende riconoscibili e utilizzabili. Se in macOS 27 manca l’icona di Zisla, controlla Impostazioni di Sistema → Barra dei menu.",
+        "output": "La riga usa le icone delle app. macOS conserva gli elementi originali nelle loro posizioni."
+      },
       "playback": {
         "title": "Scegli la riproduzione e i volumi delle app",
         "summary": "Seleziona uscita e regola le app in riproduzione.",

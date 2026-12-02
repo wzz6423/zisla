@@ -484,6 +484,19 @@ export const fr: SiteContent = {
         "permissions": "Utilise les autorisations existantes pour Notes, Calendrier et Rappels.",
         "output": "Lorsque vous enregistrez les modifications d’une carte du presse-papiers, la carte est mise à jour et une entrée est ajoutée à l’historique. Celles du texte de l’étagère, des notes et du calendrier sont enregistrées dans l’élément d’origine. Les images, vidéos et autres fichiers sont en lecture seule."
       },
+      "menu-bar-overflow": {
+        "title": "Rangée supplémentaire de la barre des menus",
+        "summary": "Ouvrez une rangée sous la barre des menus pour les éléments de votre choix. La rangée est désactivée par défaut.",
+        "entry": "Réglages → Fonctions → Rangée supplémentaire de la barre des menus",
+        "steps": [
+          "Activez « Afficher la rangée supplémentaire ».",
+          "Autorisez l’accès à l’accessibilité, puis choisissez des éléments d’apps ouvertes.",
+          "Cliquez sur la nouvelle icône de la barre des menus pour ouvrir ou fermer la rangée. Cliquez sur un élément pour lancer son action ou sur la punaise pour garder la rangée ouverte."
+        ],
+        "shortcuts": "Ouvrez ou fermez la rangée avec la nouvelle icône de la barre des menus.",
+        "permissions": "L’accès à l’accessibilité est requis. Les éléments cachés par l’encoche fonctionnent si leur app fournit un élément identifiable et activable. Si l’icône Zisla manque sous macOS 27, consultez Réglages Système → Barre des menus.",
+        "output": "La rangée utilise les icônes des apps. macOS conserve les éléments d’origine à leur emplacement."
+      },
       "playback": {
         "title": "Choisir la lecture et mixer les applications",
         "summary": "Sélectionnez la sortie et réglez les apps en lecture.",

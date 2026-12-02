@@ -561,6 +561,7 @@ final class AppModel: ObservableObject {
 
     let settingsStore = FeatureSettingsStore()
     let languageStore = AppLanguageStore()
+    lazy var menuBarOverflow = MenuBarOverflowController(settingsStore: settingsStore, languageStore: languageStore)
     let aiMonitor = AIStateMonitor()
     let aiAccountBalanceCookieInputs = AppModel.makeAccountBalanceCookieInputs()
 

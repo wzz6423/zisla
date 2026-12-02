@@ -352,6 +352,19 @@ export const tr = createCatalog({
         "permissions": "Notlar, Takvim ve Anımsatıcılar için mevcut izinleri kullanır.",
         "output": "Bir pano kartındaki değişiklikleri kaydettiğinizde kart güncellenir ve geçmişe yeni bir kayıt eklenir. Raf metni, hızlı not ve takvim değişiklikleri özgün öğeye yazılır. Görüntüler, videolar ve diğer dosyalar salt okunurdur."
       },
+      "menu-bar-overflow": {
+        "title": "Menü çubuğu ek satırı",
+        "summary": "Seçtiğiniz öğeler için menü çubuğunun altında ayrı bir satır açın. Satır varsayılan olarak kapalıdır.",
+        "entry": "Ayarlar → Özellikler → Menü çubuğu ek satırı",
+        "steps": [
+          "“Ek satırı göster” seçeneğini açın.",
+          "Erişilebilirlik iznini verin ve çalışan uygulamalardan öğeler seçin.",
+          "Satırı açmak veya kapatmak için yeni menü çubuğu simgesine tıklayın. İşlemi çalıştırmak için öğeye, satırı açık tutmak için iğneye tıklayın."
+        ],
+        "shortcuts": "Satırı yeni menü çubuğu simgesinden açıp kapatın.",
+        "permissions": "Erişilebilirlik izni gerekir. Çentiğin arkasındaki öğeler, uygulama tanınabilir ve kullanılabilir bir öğe sunuyorsa çalışır. macOS 27’de Zisla simgesi görünmüyorsa Sistem Ayarları → Menü Çubuğu’nu kontrol edin.",
+        "output": "Satır, uygulama simgelerini gösterir. macOS özgün menü çubuğu öğelerini yerinde tutar."
+      },
       "playback": {
         "title": "Oynatmayı seçip uygulama sesini karıştırın",
         "summary": "Çıkışı seçin ve ses çalan uygulamaları ayarlayın.",

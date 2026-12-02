@@ -1425,6 +1425,15 @@ struct SettingsView: View {
                     featureToggle(AppLocalization.text("静音 Zisla 通知"), detail: "", symbol: "bell.slash.fill", keyPath: \.notificationsMuted)
                 }
 
+                settingsGroup("菜单栏二级栏") {
+                    featureToggle("显示二级栏", detail: "在系统菜单栏下方显示所选项目", symbol: "rectangle.topthird.inset.filled",
+                                  keyPath: \.menuBarOverflow.enabled)
+                    if settingsStore.settings.menuBarOverflow.enabled {
+                        rowDivider
+                        MenuBarOverflowSettingsView(controller: model.menuBarOverflow)
+                    }
+                }
+
                 settingsGroup("宠物与更新") {
                     featureToggle("宠物", detail: "", symbol: "pawprint.fill", keyPath: \.petEnabled)
                     rowDivider

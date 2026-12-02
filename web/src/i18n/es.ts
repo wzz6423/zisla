@@ -462,6 +462,19 @@ export const es = createCatalog({
         "permissions": "Usa los permisos existentes de Notas, Calendario y Recordatorios.",
         "output": "Al guardar los cambios de una tarjeta del portapapeles, se actualiza la tarjeta y se añade una entrada al historial. Los del texto del estante, las notas y la agenda se guardan en el elemento original. Las imágenes, los vídeos y los demás archivos son de solo lectura."
       },
+      "menu-bar-overflow": {
+        "title": "Fila adicional de la barra de menús",
+        "summary": "Abre una fila debajo de la barra de menús para los ítems que elijas. La fila está desactivada de forma predeterminada.",
+        "entry": "Ajustes → Funciones → Fila adicional de la barra de menús",
+        "steps": [
+          "Activa «Mostrar fila adicional».",
+          "Concede acceso de accesibilidad y elige ítems de las apps en ejecución.",
+          "Haz clic en el icono nuevo de la barra de menús para abrir o cerrar la fila. Haz clic en un ítem para ejecutar su acción o en la chincheta para dejar la fila abierta."
+        ],
+        "shortcuts": "Usa el icono nuevo de la barra de menús para abrir o cerrar la fila.",
+        "permissions": "Requiere acceso de accesibilidad. Los ítems detrás de la muesca funcionan si su app ofrece un elemento identificable y accionable. Si el icono de Zisla no aparece en macOS 27, revisa Ajustes del Sistema → Barra de menús.",
+        "output": "La fila usa los iconos de las apps. macOS mantiene los ítems en sus posiciones originales en su lugar."
+      },
       "playback": {
         "title": "Elige reproducción y mezcla el volumen de apps",
         "summary": "Selecciona salida y ajusta aplicaciones en reproducción.",

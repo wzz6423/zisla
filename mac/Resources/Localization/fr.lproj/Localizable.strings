@@ -3820,3 +3820,14 @@
 "编辑日程" = "Modifier l’élément du calendrier";
 
 "按下 C 复制颜色" = "Appuyez sur C pour copier la couleur";
+
+"菜单栏二级栏" = "Rangée supplémentaire de la barre des menus";
+"显示二级栏" = "Afficher la rangée supplémentaire";
+"在系统菜单栏下方显示所选项目" = "Afficher les éléments choisis sous la barre des menus du système";
+"授权辅助功能" = "Autoriser l’accès à l’accessibilité";
+"选择菜单栏项目" = "Choisir des éléments de la barre des menus";
+"固定二级栏" = "Épingler la rangée supplémentaire";
+"取消固定二级栏" = "Désépingler la rangée supplémentaire";
+"没有可操作的菜单栏项目" = "Aucun élément de la barre des menus ne peut être activé";
+"菜单栏项目不可用" = "Élément de la barre des menus indisponible";
+"无法确认菜单栏项目的响应" = "Impossible de confirmer la réponse de l’élément";

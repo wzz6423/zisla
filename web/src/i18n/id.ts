@@ -351,6 +351,19 @@ export const id = createCatalog({
         "permissions": "Menggunakan izin yang sudah tersedia untuk Catatan, Kalender, dan Pengingat.",
         "output": "Menyimpan perubahan pada kartu clipboard memperbarui kartu dan menambahkan entri baru ke riwayat. Perubahan teks rak, catatan cepat, dan kalender disimpan pada item asli. Gambar, video, dan file lain hanya dapat dilihat."
       },
+      "menu-bar-overflow": {
+        "title": "Baris tambahan bar menu",
+        "summary": "Buka baris di bawah bar menu untuk item pilihan Anda. Secara default, baris ini nonaktif.",
+        "entry": "Pengaturan → Fitur → Baris tambahan bar menu",
+        "steps": [
+          "Aktifkan Tampilkan baris tambahan.",
+          "Berikan akses Aksesibilitas, lalu pilih item dari app yang sedang berjalan.",
+          "Klik ikon bar menu baru untuk membuka atau menutup baris. Klik item untuk menjalankan tindakannya, atau klik pin agar baris tetap terbuka."
+        ],
+        "shortcuts": "Gunakan ikon bar menu baru untuk membuka atau menutup baris.",
+        "permissions": "Akses Aksesibilitas diperlukan. Item di balik takik berfungsi jika app menyediakan elemen yang dapat dikenali dan diaktifkan. Jika ikon Zisla tidak terlihat di macOS 27, periksa Pengaturan Sistem → Bar Menu.",
+        "output": "Baris menggunakan ikon app. Item asli tetap berada di lokasi sebelumnya di macOS."
+      },
       "playback": {
         "title": "Pilih pemutaran dan campur volume aplikasi",
         "summary": "Pilih keluaran dan atur aplikasi yang berbunyi.",

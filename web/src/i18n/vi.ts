@@ -351,6 +351,19 @@ export const vi = createCatalog({
         "permissions": "Dùng quyền hiện có của Ghi chú, Lịch và Lời nhắc.",
         "output": "Khi lưu thay đổi trên thẻ clipboard, thẻ được cập nhật và một mục mới được thêm vào lịch sử. Thay đổi với văn bản trên kệ tạm, ghi chú nhanh và lịch được lưu vào mục gốc. Hình ảnh, video và tệp khác chỉ đọc."
       },
+      "menu-bar-overflow": {
+        "title": "Hàng bổ sung của thanh menu",
+        "summary": "Mở một hàng riêng bên dưới thanh menu cho các mục bạn chọn. Hàng này mặc định tắt.",
+        "entry": "Cài đặt → Tính năng → Hàng bổ sung của thanh menu",
+        "steps": [
+          "Bật “Hiện hàng bổ sung”.",
+          "Cấp quyền Trợ năng, sau đó chọn mục từ các ứng dụng đang chạy.",
+          "Bấm biểu tượng mới trên thanh menu để mở hoặc đóng hàng. Bấm một mục để thực hiện thao tác của mục đó hoặc bấm ghim để giữ hàng mở."
+        ],
+        "shortcuts": "Dùng biểu tượng mới trên thanh menu để mở hoặc đóng hàng.",
+        "permissions": "Cần quyền Trợ năng. Mục bị phần khuyết che chỉ dùng được khi ứng dụng cung cấp một mục có thể nhận diện và thao tác. Nếu thiếu biểu tượng Zisla trên macOS 27, hãy kiểm tra Cài đặt hệ thống → Thanh menu.",
+        "output": "Hàng hiển thị biểu tượng ứng dụng. macOS giữ các mục gốc trên thanh menu ở vị trí hiện tại."
+      },
       "playback": {
         "title": "Chọn phát và trộn âm lượng app",
         "summary": "Chọn đầu ra và điều chỉnh app đang phát.",

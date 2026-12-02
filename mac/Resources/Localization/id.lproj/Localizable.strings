@@ -3824,3 +3824,14 @@
 "编辑日程" = "Edit Item Kalender";
 
 "按下 C 复制颜色" = "Tekan C untuk menyalin warna";
+
+"菜单栏二级栏" = "Baris tambahan bar menu";
+"显示二级栏" = "Tampilkan baris tambahan";
+"在系统菜单栏下方显示所选项目" = "Tampilkan item pilihan di bawah bar menu sistem";
+"授权辅助功能" = "Berikan akses Aksesibilitas";
+"选择菜单栏项目" = "Pilih item bar menu";
+"固定二级栏" = "Sematkan baris tambahan";
+"取消固定二级栏" = "Lepas sematan baris tambahan";
+"没有可操作的菜单栏项目" = "Tidak ada item bar menu yang dapat diaktifkan";
+"菜单栏项目不可用" = "Item bar menu tidak tersedia";
+"无法确认菜单栏项目的响应" = "Respons item bar menu tidak dapat dikonfirmasi";

@@ -449,6 +449,19 @@ export const nl = createCatalog({
         "permissions": "Gebruikt de bestaande machtigingen voor Notities, Agenda en Herinneringen.",
         "output": "Als je wijzigingen in een klembordkaart opslaat, wordt de kaart bijgewerkt en verschijnt er een nieuw item in de geschiedenis. Wijzigingen aan planktekst, notities en agenda-items komen in het oorspronkelijke item. Afbeeldingen, video’s en andere bestanden zijn alleen-lezen."
       },
+      "menu-bar-overflow": {
+        "title": "Extra rij onder de menubalk",
+        "summary": "Open een aparte rij onder de menubalk voor gekozen onderdelen. De rij staat standaard uit.",
+        "entry": "Instellingen → Functies → Extra rij onder de menubalk",
+        "steps": [
+          "Schakel ‘Extra rij tonen’ in.",
+          "Geef toegang tot toegankelijkheid en kies onderdelen van actieve apps.",
+          "Klik op het nieuwe menubalksymbool om de rij te openen of te sluiten. Klik op een onderdeel om de actie uit te voeren, of op de punaise om de rij open te houden."
+        ],
+        "shortcuts": "Open of sluit de rij met het nieuwe menubalksymbool.",
+        "permissions": "Toegang tot toegankelijkheid is vereist. Onderdelen achter de camera-uitsparing werken als de app een herkenbaar en bedienbaar onderdeel aanbiedt. Ontbreekt het Zisla-symbool op macOS 27, controleer dan Systeeminstellingen → Menubalk.",
+        "output": "De rij toont appsymbolen. macOS laat de oorspronkelijke menubalkonderdelen op hun plek."
+      },
       "playback": {
         "title": "Kies weergave en meng appvolume",
         "summary": "Selecteer uitvoer en regel spelende apps.",
