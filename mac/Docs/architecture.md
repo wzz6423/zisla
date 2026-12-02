@@ -35,6 +35,8 @@ Desktop pins use nonactivating panels. By default, they sit above desktop icons 
 - Collapse delays use cancellable `Task`s and a generation token so an old task cannot hide an island that has already reopened.
 - The hidden state has no `TimelineView`, 60 Hz timer, or continuous animation submission.
 
+The [plugin system design (Simplified Chinese)](plugin-system-design.zh-CN.md) specifies the planned extension points for expanded pages, collapsed statuses, and settings.
+
 ## Media detection
 
 MediaRemote provides the title, artwork, progress, and controls. Process-object properties from Core Audio 14.4+ confirm whether an app has an active output stream and provide a fallback source app when metadata is missing. Process lists and output state use property listeners plus bounded periodic verification; audio content is never captured, and Screen Recording or Accessibility permission is not requested. Paused, stopped, and muted sources are not kept in the media area.
