@@ -19,7 +19,7 @@ final class PMSetLidClosedDisplaySession: LidClosedDisplaySession, @unchecked Se
         self.pipe = pipe
         let descriptor = fileno(pipe)
         var timeout = timeval(tv_sec: 5, tv_usec: 0)
-        // Children must not inherit the lease and keep sleep disabled after the app exits.
+        // An inherited connection would keep the helper and its lock alive after the app exits.
         guard fcntl(descriptor, F_SETFD, FD_CLOEXEC) == 0,
               setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout.size(ofValue: timeout))) == 0,
               try readLine(from: descriptor) == "ready"
@@ -64,8 +64,7 @@ final class PMSetLidClosedDisplaySession: LidClosedDisplaySession, @unchecked Se
         throw CocoaError(.fileReadCorruptFile)
     }
 
-    // The lease owns the original setting. Only the two fixed pmset writes run as root.
-    // EOF restores sleep even if the app crashes; sudo -n never opens another password prompt.
+    // A successful toggle applies the system setting independently of the app's lifetime.
     static let script = #"""
     export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
     read_state() {
@@ -80,23 +79,26 @@ final class PMSetLidClosedDisplaySession: LidClosedDisplaySession, @unchecked Se
             END { if (!header || invalid) exit 1; print seen ? value : 0 }
         '
     }
-    original=$(read_state) || exit 1
-    changed=0
+    initial=$(read_state) || exit 1
     restore() {
-        [ "$changed" = 1 ] || return 0
-        /usr/bin/sudo -n -- /usr/bin/pmset -a disablesleep "$original" >/dev/null
+        /usr/bin/sudo -n -- /usr/bin/pmset -a disablesleep 0 >/dev/null || return 1
         current=$(read_state) || return 1
-        [ "$current" = "$original" ] || return 1
-        changed=0
+        [ "$current" = 0 ]
     }
-    trap 'restore' EXIT
-    if [ "$original" = 0 ]; then
-        changed=1
-        /usr/bin/sudo -n -- /usr/bin/pmset -a disablesleep 1 >/dev/null || exit 1
-    fi
+    rollback_enable() {
+        [ "$initial" = 1 ] || restore
+    }
+    trap 'rollback_enable' EXIT
+    /usr/bin/sudo -n -- /usr/bin/pmset -a disablesleep 1 >/dev/null || exit 1
     current=$(read_state) || exit 1
     [ "$current" = 1 ] || exit 1
-    printf 'ready\n'
+    # Disarm rollback before acknowledging; a closed socket still fails the enable.
+    trap '' PIPE
+    trap - EXIT
+    if ! printf 'ready\n'; then
+        rollback_enable
+        exit 1
+    fi
     while IFS= read -r request; do
         [ "$request" = stop ] || exit 1
         if restore; then

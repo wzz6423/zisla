@@ -2716,7 +2716,7 @@
 "搜索设置" = "Ayarlarda ara";
 "搜索结果" = "Arama sonuçları";
 "未找到设置项" = "Ayar bulunamadı";
-"包括合盖时保持亮屏；需要管理员授权，关闭后恢复原有休眠设置。" = "Kapak kapalıyken de ekranı açık tutar. Yönetici onayı gerekir; kapatıldığında önceki uyku ayarı geri yüklenir.";
+"包括合盖时保持亮屏。需要管理员授权。保持亮屏开启时退出 zisla，系统仍禁止休眠。重开 zisla 后，先开启再关闭保持亮屏，即可恢复正常休眠。" = "Kapak kapalıyken de ekranı açık tutar. Yönetici onayı gerekir. Bu özellik açıkken zisla’dan çıkarsanız sistem uykusu devre dışı kalır. Normal uykuya dönmek için zisla’yı yeniden açıp özelliği önce açın, sonra kapatın.";
 "无法开启合盖亮屏，请检查管理员授权后重试。" = "Kapak kapalıyken ekran açık tutulamadı. Yönetici onayını kontrol edip tekrar deneyin.";
 "无法恢复休眠设置，请重试关闭保持亮屏。" = "Uyku ayarı geri yüklenemedi. Ekranı açık tutma özelliğini tekrar kapatmayı deneyin.";
 

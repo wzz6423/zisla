@@ -42,7 +42,7 @@ Với công cụ không có nguồn hoạt động cục bộ ổn định, `zis
 | Nhóm | Công cụ có sẵn |
 | --- | --- |
 | Tải xuống và tài liệu | Tải video, âm thanh qua `yt-dlp`; gộp, tách, xoay, cắt, chuyển đổi, kết xuất, xuất chữ, thêm hình mờ/số trang, mã hóa, mở khóa và sửa siêu dữ liệu PDF tại máy. |
-| Tập trung và trình bày | Pomodoro phát một âm báo và thông báo cục bộ khi hết phiên, giữ máy thức, ngăn ngủ khi nhàn rỗi, vệ sinh màn hình/bàn phím, máy nhắc chữ và gương camera. Tên bộ hẹn giờ chỉ áp dụng cho phiên hiện tại và trở về tên mặc định khi phiên kết thúc hoặc bị hủy. Khi đảo thu gọn, biểu tượng mặt trời cho biết màn hình được giữ sáng, còn biểu tượng máy tính xách tay cho biết máy được ngăn chuyển sang chế độ ngủ khi không sử dụng. |
+| Tập trung và trình bày | Pomodoro phát một âm báo và thông báo cục bộ khi hết phiên, giữ máy thức, ngăn ngủ khi nhàn rỗi, vệ sinh màn hình/bàn phím, máy nhắc chữ và gương camera. Tên bộ hẹn giờ chỉ áp dụng cho phiên hiện tại và trở về tên mặc định khi phiên kết thúc hoặc bị hủy. Khi đảo thu gọn, biểu tượng mặt trời cho biết màn hình được giữ sáng, còn biểu tượng máy tính xách tay cho biết máy được ngăn chuyển sang chế độ ngủ khi không sử dụng. Bật tính năng giữ màn hình sáng sẽ ngăn hệ thống ngủ; tắt sẽ cho phép ngủ bình thường, bất kể trạng thái trước đó. Nếu thoát zisla khi tính năng này đang bật, hệ thống vẫn không chuyển sang chế độ ngủ. Để khôi phục chế độ ngủ bình thường, hãy mở lại zisla, bật rồi tắt tính năng này. |
 | Hệ thống và pin | CPU, GPU, bộ nhớ, đĩa, mạng, quạt, pin và dọn bộ đệm/nhật ký có thể xóa an toàn. |
 | Nhập giọng nói | Phím tắt toàn hệ thống để ghi và chuyển giọng nói thành chữ, tùy chọn xử lý bản chép cục bộ/từ xa và lịch sử giọng nói tại máy. |
 

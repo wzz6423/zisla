@@ -2716,7 +2716,7 @@
 "搜索设置" = "Tìm kiếm cài đặt";
 "搜索结果" = "Kết quả tìm kiếm";
 "未找到设置项" = "Không tìm thấy cài đặt";
-"包括合盖时保持亮屏；需要管理员授权，关闭后恢复原有休眠设置。" = "Giữ màn hình sáng ngay cả khi gập máy. Cần quyền quản trị viên; khi tắt sẽ khôi phục cài đặt ngủ trước đó.";
+"包括合盖时保持亮屏。需要管理员授权。保持亮屏开启时退出 zisla，系统仍禁止休眠。重开 zisla 后，先开启再关闭保持亮屏，即可恢复正常休眠。" = "Giữ màn hình sáng ngay cả khi gập máy. Cần quyền quản trị viên. Nếu thoát zisla khi tính năng này đang bật, hệ thống vẫn không chuyển sang chế độ ngủ. Để khôi phục chế độ ngủ bình thường, hãy mở lại zisla, bật rồi tắt tính năng này.";
 "无法开启合盖亮屏，请检查管理员授权后重试。" = "Không thể giữ màn hình sáng khi gập máy. Hãy kiểm tra quyền quản trị viên rồi thử lại.";
 "无法恢复休眠设置，请重试关闭保持亮屏。" = "Không thể khôi phục cài đặt ngủ. Hãy thử tắt lại tính năng giữ màn hình sáng.";
 
