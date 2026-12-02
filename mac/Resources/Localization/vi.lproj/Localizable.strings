@@ -414,6 +414,10 @@
 "保持亮屏" = "Giữ Sáng";
 "防止用户闲置导致显示器休眠" = "Ngăn ngủ màn hình do không hoạt động của người dùng";
 "防止空闲休眠" = "Ngăn Ngủ Rảnh rỗi";
+"限时防止空闲休眠" = "Ngăn máy ngủ khi không hoạt động trong thời gian đã chọn";
+"限时防休眠" = "Hẹn giờ ngăn máy ngủ";
+"取消限时防止空闲休眠" = "Hủy ngăn máy ngủ có hẹn giờ";
+"无法防止空闲休眠，请重试。" = "Không thể ngăn máy ngủ khi không hoạt động. Hãy thử lại.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Ngăn ngủ hệ thống do không hoạt động của người dùng; đóng nắp, pin yếu hoặc ngủ do người dùng khởi xướng vẫn hoạt động";
 "清理屏幕" = "Làm sạch Màn hình";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Lớp phủ đen toàn màn hình; nhấp vào nút 'Thoát Làm sạch' ở giữa hoặc bất kỳ đâu để thoát";

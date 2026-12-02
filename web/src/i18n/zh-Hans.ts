@@ -443,6 +443,19 @@ export const zhHans: SiteContent = {
         "permissions": "窗口预览需辅助功能和屏幕录制。窗口位置识别可能需辅助功能；附加截图需屏幕录制。",
         "output": "便签和附加截图保存在 ~/Library/Application Support/zisla 下的本机中转数据。"
       },
+      "timed-idle-sleep": {
+        "title": "限时防止空闲休眠",
+        "summary": "在指定时间内防止 Mac 因空闲而休眠。",
+        "entry": "设置 → 功能 → 工具与监控",
+        "steps": [
+          "开启「限时防止空闲休眠」。此设置默认关闭。",
+          "打开「小工具」，点击「限时防休眠」。设置时长后点击「开始」。默认时长为 30 分钟。",
+          "在「小工具」查看剩余时间。点击 × 可以提前结束。"
+        ],
+        "shortcuts": "在时长输入框中按 Return 键可以开始。",
+        "permissions": "此功能无需管理员授权。合盖或主动选择休眠时，macOS 仍可休眠。",
+        "output": "计时到期、取消、关闭此功能或退出 zisla 时，限时请求结束。其他生效的电源请求继续运行。"
+      },
       "desktop-pins": {
         "title": "桌面固定",
         "summary": "把中转站、剪贴板历史、随记和日历日程中的条目放在桌面上。",

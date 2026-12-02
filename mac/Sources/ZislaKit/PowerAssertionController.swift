@@ -13,6 +13,7 @@ public protocol PowerAssertionManaging: AnyObject {
         assertionID: inout IOPMAssertionID
     ) -> IOReturn
 
+    func createTimedIdleSleep(timeout: TimeInterval, assertionID: inout IOPMAssertionID) -> IOReturn
     func release(assertionID: IOPMAssertionID) -> IOReturn
 }
 
@@ -29,6 +30,17 @@ public final class IOPMPowerAssertionManager: PowerAssertionManaging {
         IOPMAssertionCreateWithName(type, level, name, &assertionID)
     }
 
+    public func createTimedIdleSleep(timeout: TimeInterval, assertionID: inout IOPMAssertionID) -> IOReturn {
+        // Turn off the assertion in powerd on timeout, even if the app cannot run its cleanup task.
+        IOPMAssertionCreateWithDescription(
+            kIOPMAssertPreventUserIdleSystemSleep as CFString,
+            "zisla Timed Prevent Idle Sleep" as CFString,
+            nil, nil, nil, timeout,
+            kIOPMAssertionTimeoutActionTurnOff as CFString,
+            &assertionID
+        )
+    }
+
     public func release(assertionID: IOPMAssertionID) -> IOReturn {
         IOPMAssertionRelease(assertionID)
     }
@@ -40,16 +52,32 @@ public final class IOPMPowerAssertionManager: PowerAssertionManaging {
 /// Manual keep-awake also owns a reversible system sleep override for lid closure.
 @MainActor
 public final class PowerAssertionController: ObservableObject {
+    typealias TimedIdleSleepExpiryScheduler = @MainActor (
+        ContinuousClock.Instant, @escaping @MainActor () -> Void
+    ) -> Task<Void, Never>
+
+    private struct TimedIdleSleepRequest {
+        let assertionID: IOPMAssertionID
+        let deadline: ContinuousClock.Instant
+        let expiryTask: Task<Void, Never>
+    }
+
     public static let clamshellLimitationHint =
         AppLocalization.text("macOS 仍可能因合盖、低电量、用户主动休眠或硬件策略进入睡眠；外接显示器并接通电源时可获得系统原生 clamshell 支持。")
+    public static let timedIdleSleepDefaultDuration: TimeInterval = 30 * 60
 
     @Published public private(set) var keepDisplayAwake = false
     @Published public private(set) var preventIdleSystemSleep = false
+    @Published public private(set) var timedIdleSleepPreventionEnabled = false
     @Published public private(set) var isChangingDisplayAwake = false
     @Published public var displayAwakeError: String?
+    @Published private var timedIdleSleepRequest: TimedIdleSleepRequest?
+
+    public var timedIdleSleepDeadline: ContinuousClock.Instant? { timedIdleSleepRequest?.deadline }
 
     private let manager: any PowerAssertionManaging
     private let startLidClosedSession: @Sendable () async throws -> any LidClosedDisplaySession
+    private let scheduleTimedIdleSleepExpiry: TimedIdleSleepExpiryScheduler
     private var lidClosedSession: (any LidClosedDisplaySession)?
     private var displayRequestRevision = 0
     private var displayAssertionID: IOPMAssertionID = 0
@@ -74,10 +102,17 @@ public final class PowerAssertionController: ObservableObject {
 
     init(
         manager: any PowerAssertionManaging,
-        startLidClosedSession: @escaping @Sendable () async throws -> any LidClosedDisplaySession
+        startLidClosedSession: @escaping @Sendable () async throws -> any LidClosedDisplaySession,
+        scheduleTimedIdleSleepExpiry: @escaping TimedIdleSleepExpiryScheduler = { deadline, expire in
+            Task {
+                try? await Task.sleep(until: deadline, clock: .continuous)
+                expire()
+            }
+        }
     ) {
         self.manager = manager
         self.startLidClosedSession = startLidClosedSession
+        self.scheduleTimedIdleSleepExpiry = scheduleTimedIdleSleepExpiry
     }
 
     isolated deinit {
@@ -91,6 +126,10 @@ public final class PowerAssertionController: ObservableObject {
         }
         if hasSystemAssertion {
             _ = manager.release(assertionID: systemAssertionID)
+        }
+        if let request = timedIdleSleepRequest {
+            request.expiryTask.cancel()
+            _ = manager.release(assertionID: request.assertionID)
         }
     }
 
@@ -166,6 +205,35 @@ public final class PowerAssertionController: ObservableObject {
         preventIdleSystemSleep = hasSystemAssertion
     }
 
+    public func setTimedIdleSleepPreventionEnabled(_ enabled: Bool) {
+        timedIdleSleepPreventionEnabled = enabled
+        if !enabled { cancelTimedIdleSleepPrevention() }
+    }
+
+    public func startTimedIdleSleepPrevention(for duration: TimeInterval) -> Bool {
+        guard timedIdleSleepPreventionEnabled, timedIdleSleepRequest == nil,
+              (1...UserCareInterval.maximumSeconds).contains(duration) else { return false }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(duration))
+        var id: IOPMAssertionID = 0
+        guard manager.createTimedIdleSleep(timeout: duration, assertionID: &id) == kIOReturnSuccess else {
+            return false
+        }
+
+        let expiryTask = scheduleTimedIdleSleepExpiry(deadline) { [weak self] in
+            guard !Task.isCancelled else { return }
+            self?.cancelTimedIdleSleepPrevention()
+        }
+        timedIdleSleepRequest = TimedIdleSleepRequest(assertionID: id, deadline: deadline, expiryTask: expiryTask)
+        return true
+    }
+
+    public func cancelTimedIdleSleepPrevention() {
+        guard let request = timedIdleSleepRequest else { return }
+        request.expiryTask.cancel()
+        _ = manager.release(assertionID: request.assertionID)
+        timedIdleSleepRequest = nil
+    }
+
     /// Keeps the display awake while an AI task is active, but only when the user has
     /// enabled the separate idle-system-sleep prevention switch.
     public func setAIActivityActive(_ active: Bool) {
@@ -185,6 +253,7 @@ public final class PowerAssertionController: ObservableObject {
         releaseDisplay()
         releaseActivityDisplay()
         releaseSystem()
+        cancelTimedIdleSleepPrevention()
         aiActivityActive = false
         keepDisplayAwake = false
         preventIdleSystemSleep = false

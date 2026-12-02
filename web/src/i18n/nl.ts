@@ -436,6 +436,19 @@ export const nl = createCatalog({
         "permissions": "Voorbeelden vereisen Toegankelijkheid en Schermopname. Vensterdetectie gebruikt Toegankelijkheid; beeldbijlagen Schermopname.",
         "output": "Notities en beelden in lokale plankdata onder ~/Library/Application Support/zisla."
       },
+      "timed-idle-sleep": {
+        "title": "Slaapstand bij inactiviteit tijdelijk voorkomen",
+        "summary": "Houd je Mac gedurende een gekozen periode uit de slaapstand bij inactiviteit.",
+        "entry": "Instellingen → Functies → Hulpmiddelen en monitoring",
+        "steps": [
+          "Schakel ‘Slaapstand bij inactiviteit tijdelijk voorkomen’ in. De instelling staat standaard uit.",
+          "Open Hulpmiddelen en klik op ‘Slaapstand tijdelijk blokkeren’. Kies de duur en klik op ‘Start’. De standaardduur is 30 minuten.",
+          "Bekijk de resterende tijd in Hulpmiddelen. Klik op × om eerder te stoppen."
+        ],
+        "shortcuts": "Druk in een veld voor de duur op Return om te beginnen.",
+        "permissions": "Voor deze functie is geen beheerdersmachtiging nodig. macOS kan nog in de slaapstand gaan als je het deksel sluit of zelf de slaapstand kiest.",
+        "output": "De sessie stopt wanneer de tijd om is, je annuleert, de functie uitschakelt of zisla afsluit. Andere actieve energieverzoeken blijven gelden."
+      },
       "desktop-pins": {
         "title": "Vastgemaakt op het bureaublad",
         "summary": "Houd items van de plank, het klembord, snelle notities en de agenda zichtbaar op het bureaublad.",

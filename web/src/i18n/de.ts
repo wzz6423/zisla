@@ -466,6 +466,19 @@ export const de: SiteContent = {
         "permissions": "Vorschauen brauchen Bedienungshilfen und Bildschirmaufnahme. Fenstererkennung nutzt Bedienungshilfen; Bildanhänge Bildschirmaufnahme.",
         "output": "Notizen und Bilder in lokalen Ablagedaten unter ~/Library/Application Support/zisla."
       },
+      "timed-idle-sleep": {
+        "title": "Ruhezustand bei Inaktivität vorübergehend verhindern",
+        "summary": "Verhindere für eine festgelegte Zeit, dass dein Mac bei Inaktivität in den Ruhezustand wechselt.",
+        "entry": "Einstellungen → Funktionen → Werkzeuge und Überwachung",
+        "steps": [
+          "Aktiviere „Ruhezustand bei Inaktivität vorübergehend verhindern“. Die Einstellung ist standardmäßig deaktiviert.",
+          "Öffne die Toolbox und klicke auf „Ruhezustand aufschieben“. Wähle die Dauer und klicke auf „Start“. Voreingestellt sind 30 Minuten.",
+          "Die verbleibende Zeit steht in der Toolbox. Klicke auf ×, um den Timer vorzeitig zu beenden."
+        ],
+        "shortcuts": "Drücke in einem Feld für die Dauer die Eingabetaste, um zu starten.",
+        "permissions": "Für diese Funktion sind keine Administratorrechte nötig. Wenn du das MacBook zuklappst oder den Ruhezustand auswählst, kann macOS weiterhin in den Ruhezustand wechseln.",
+        "output": "Der Timer endet nach Ablauf, beim Abbrechen, beim Deaktivieren der Funktion oder beim Beenden von zisla. Andere aktive Energieanforderungen bleiben bestehen."
+      },
       "desktop-pins": {
         "title": "Desktop-Anheftungen",
         "summary": "Elemente aus der Ablage, dem Verlauf der Zwischenablage, den Schnellnotizen und dem Kalender bleiben auf dem Desktop sichtbar.",

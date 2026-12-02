@@ -153,6 +153,72 @@ struct ToolboxModuleView: View {
                 model.powerAssertions.setPreventIdleSystemSleep(!model.powerAssertions.preventIdleSystemSleep)
             }
 
+            if model.powerAssertions.timedIdleSleepPreventionEnabled {
+                TimedIdleSleepControl(controller: model.powerAssertions)
+            }
+        }
+    }
+
+    private struct TimedIdleSleepControl: View {
+        @ObservedObject var controller: PowerAssertionController
+        @Environment(\.locale) private var locale
+        @State private var showsDurationPicker = false
+        @State private var startFailed = false
+
+        var body: some View {
+            if let deadline = controller.timedIdleSleepDeadline {
+                let cancel = AppLocalization.text("取消限时防止空闲休眠")
+                HStack(spacing: 6) {
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        let remaining = max(.zero, ContinuousClock.now.duration(to: deadline))
+                        let seconds = remaining.components.seconds + (remaining.components.attoseconds > 0 ? 1 : 0)
+                        let pattern: Duration.TimeFormatStyle.Pattern = seconds >= 3_600 ? .hourMinuteSecond : .minuteSecond
+                        let time = Duration.seconds(seconds).formatted(.time(pattern: pattern).locale(locale))
+                        Text(AppLocalization.text("剩余 %@", time))
+                            .font(.system(size: 10, weight: .semibold))
+                            .monospacedDigit()
+                            .fitsSingleLine()
+                    }
+
+                    IconButton(
+                        symbol: "xmark",
+                        help: cancel,
+                        size: .compact,
+                        action: controller.cancelTimedIdleSleepPrevention
+                    )
+                    .accessibilityLabel(cancel)
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: Metrics.controlHeight)
+                .background(Color.accentColor.opacity(0.2), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            } else {
+                let title = AppLocalization.text("限时防止空闲休眠")
+                ToolToggleButton(title: AppLocalization.text("限时防休眠"), symbol: "timer", isOn: false, help: title) {
+                    startFailed = false
+                    showsDurationPicker.toggle()
+                }
+                .accessibilityLabel(title)
+                .popover(isPresented: $showsDurationPicker, arrowEdge: .top) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        DurationIntervalControl(
+                            interval: .constant(PowerAssertionController.timedIdleSleepDefaultDuration),
+                            identifierPrefix: "toolbox.timedIdleSleep"
+                        ) { duration in
+                            if controller.startTimedIdleSleepPrevention(for: duration) {
+                                showsDurationPicker = false
+                            } else {
+                                startFailed = true
+                            }
+                        }
+                        if startFailed {
+                            AppLocalizedText("无法防止空闲休眠，请重试。")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.red)
+                        }
+                    }
+                    .padding(12)
+                }
+            }
         }
     }
 

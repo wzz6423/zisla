@@ -471,6 +471,19 @@ export const fr: SiteContent = {
         "permissions": "Aperçus : Accessibilité et Enregistrement de l’écran. Détection de fenêtre : Accessibilité ; captures jointes : Enregistrement de l’écran.",
         "output": "Notes et captures dans les données locales du relais sous ~/Library/Application Support/zisla."
       },
+      "timed-idle-sleep": {
+        "title": "Empêcher temporairement la mise en veille par inactivité",
+        "summary": "Empêchez votre Mac de se mettre en veille par inactivité pendant la durée de votre choix.",
+        "entry": "Réglages → Fonctions → Outils et surveillance",
+        "steps": [
+          "Activez « Empêcher temporairement la mise en veille par inactivité ». Ce réglage est désactivé par défaut.",
+          "Ouvrez la Boîte à outils et cliquez sur « Bloquer la veille à durée fixe ». Réglez la durée et cliquez sur « Démarrer ». La durée par défaut est de 30 minutes.",
+          "Consultez le temps restant dans la Boîte à outils. Cliquez sur × pour terminer plus tôt."
+        ],
+        "shortcuts": "Appuyez sur Retour dans un champ de durée pour démarrer.",
+        "permissions": "Cette fonction ne demande aucune autorisation d’administrateur. macOS peut encore se mettre en veille si vous fermez le capot ou choisissez Suspendre l’activité.",
+        "output": "La session se termine à l’expiration du délai, à son annulation, à la désactivation de la fonction ou à la fermeture de zisla. Les autres demandes d’alimentation actives se poursuivent."
+      },
       "desktop-pins": {
         "title": "Épingles du bureau",
         "summary": "Gardez des éléments de l’étagère, du presse-papiers, des notes rapides et du calendrier sur le bureau.",

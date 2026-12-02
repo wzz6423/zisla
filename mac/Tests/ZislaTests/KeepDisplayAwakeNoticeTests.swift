@@ -13,6 +13,34 @@ struct KeepDisplayAwakeNoticeTests {
     private let enableError = "无法开启合盖亮屏，请检查管理员授权后重试。"
     private let restoreError = "无法恢复休眠设置，请重试关闭保持亮屏。"
 
+    @Test(arguments: [false, true])
+    func disablingTimedIdleSleepOrToolboxImmediatelyReleasesTheTimedAssertion(disableToolbox: Bool) throws {
+        let name = "TimedIdleSleepSettings.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let settingsStore = FeatureSettingsStore(defaults: defaults)
+        defer { defaults.removePersistentDomain(forName: name) }
+        let manager = AssertionManager()
+        let controller = PowerAssertionController(manager: manager)
+        let observation = AppModel.observeTimedIdleSleepSettings(settingsStore, powerAssertions: controller)
+        defer { observation.cancel(); controller.releaseAll() }
+        #expect(!controller.startTimedIdleSleepPrevention(for: 1_800))
+        controller.setPreventIdleSystemSleep(true)
+        let manualIDs = manager.activeIDs
+        settingsStore.settings.timedIdleSleepPreventionEnabled = true
+        #expect(controller.startTimedIdleSleepPrevention(for: 1_800))
+        #expect(manager.activeIDs.count == 2)
+        let keyPath = disableToolbox ? \FeatureSettings.toolboxEnabled : \.timedIdleSleepPreventionEnabled
+
+        settingsStore.settings[keyPath: keyPath] = false
+
+        #expect(controller.timedIdleSleepDeadline == nil)
+        #expect(manager.activeIDs == manualIDs)
+        #expect(controller.preventIdleSystemSleep)
+        #expect(!controller.startTimedIdleSleepPrevention(for: 1_800))
+        settingsStore.settings[keyPath: keyPath] = true
+        #expect(controller.timedIdleSleepDeadline == nil, "A settings change must not restart a previous session")
+    }
+
     @Test(arguments: [nil, IslandEdge.top, .left])
     func collapsedPowerIconsDistinguishSingleAndCombinedStates(edge: IslandEdge?) throws {
         func foreground(_ view: some View) throws -> IndexSet {
@@ -195,6 +223,11 @@ private final class AssertionManager: PowerAssertionManaging {
     func release(assertionID: IOPMAssertionID) -> IOReturn {
         activeIDs.remove(assertionID)
         return kIOReturnSuccess
+    }
+
+    func createTimedIdleSleep(timeout: TimeInterval, assertionID: inout IOPMAssertionID) -> IOReturn {
+        create(type: kIOPMAssertPreventUserIdleSystemSleep as CFString, name: "Timed" as CFString,
+               level: IOPMAssertionLevel(kIOPMAssertionLevelOn), assertionID: &assertionID)
     }
 }
 

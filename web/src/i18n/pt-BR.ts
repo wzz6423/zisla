@@ -449,6 +449,19 @@ export const ptBR = createCatalog({
         "permissions": "Prévias precisam de Acessibilidade e Gravação de Tela. Detectar janela usa Acessibilidade; capturas anexas Gravação de Tela.",
         "output": "Notas e capturas nos dados locais da prateleira em ~/Library/Application Support/zisla."
       },
+      "timed-idle-sleep": {
+        "title": "Impedir temporariamente a suspensão por inatividade",
+        "summary": "Evite que o Mac entre em repouso por inatividade durante o período escolhido.",
+        "entry": "Ajustes → Recursos → Ferramentas e monitoramento",
+        "steps": [
+          "Ative “Impedir temporariamente a suspensão por inatividade”. Esse ajuste vem desativado por padrão.",
+          "Abra Ferramentas e clique em “Bloquear repouso com timer”. Defina a duração e clique em “Iniciar”. A duração padrão é de 30 minutos.",
+          "Consulte o tempo restante em Ferramentas. Clique em × para encerrar antes."
+        ],
+        "shortcuts": "Pressione Return em um campo de duração para iniciar.",
+        "permissions": "O recurso dispensa autorização de administrador. O macOS ainda pode entrar em repouso ao fechar a tampa ou selecionar Repouso.",
+        "output": "A sessão termina quando o tempo acaba, ao cancelá-la, ao desativar o recurso ou ao sair do zisla. As outras solicitações de energia ativas continuam valendo."
+      },
       "desktop-pins": {
         "title": "Itens fixados na mesa",
         "summary": "Mantenha itens da prateleira, da área de transferência, das notas rápidas e do calendário na mesa.",

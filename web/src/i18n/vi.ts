@@ -338,6 +338,19 @@ export const vi = createCatalog({
         "permissions": "Xem trước cần Trợ năng và Ghi màn hình. Nhận cửa sổ dùng Trợ năng; ảnh đính kèm Ghi màn hình.",
         "output": "Ghi chú và ảnh trong dữ liệu kệ cục bộ dưới ~/Library/Application Support/zisla."
       },
+      "timed-idle-sleep": {
+        "title": "Ngăn máy ngủ khi không hoạt động trong thời gian đã chọn",
+        "summary": "Giữ máy Mac không chuyển sang chế độ ngủ do không hoạt động trong thời gian bạn chọn.",
+        "entry": "Cài đặt → Tính năng → Công cụ và theo dõi",
+        "steps": [
+          "Bật “Ngăn máy ngủ khi không hoạt động trong thời gian đã chọn”. Cài đặt này mặc định tắt.",
+          "Mở Hộp công cụ và bấm “Hẹn giờ ngăn máy ngủ”. Đặt thời lượng rồi bấm “Bắt đầu”. Thời lượng mặc định là 30 phút.",
+          "Xem thời gian còn lại trong Hộp công cụ. Bấm × để kết thúc sớm."
+        ],
+        "shortcuts": "Nhấn Return trong một ô thời lượng để bắt đầu.",
+        "permissions": "Tính năng này không cần quyền quản trị viên. macOS vẫn có thể chuyển sang chế độ ngủ khi bạn đóng nắp hoặc chọn Ngủ.",
+        "output": "Phiên kết thúc khi hết giờ, khi bạn hủy, tắt tính năng hoặc thoát zisla. Các yêu cầu nguồn điện đang hoạt động khác vẫn có hiệu lực."
+      },
       "desktop-pins": {
         "title": "Ghim trên màn hình nền",
         "summary": "Giữ các mục từ kệ tạm, lịch sử clipboard, ghi chú nhanh và lịch trên màn hình nền.",

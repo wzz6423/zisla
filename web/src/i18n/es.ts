@@ -449,6 +449,19 @@ export const es = createCatalog({
         "permissions": "Vistas: Accesibilidad y Grabación de pantalla. Detectar ventanas usa Accesibilidad; capturas adjuntas Grabación de pantalla.",
         "output": "Notas y capturas en datos locales de bandeja bajo ~/Library/Application Support/zisla."
       },
+      "timed-idle-sleep": {
+        "title": "Impedir temporalmente el reposo por inactividad",
+        "summary": "Evita que el Mac entre en reposo por inactividad durante el tiempo que elijas.",
+        "entry": "Ajustes → Funciones → Herramientas y monitorización",
+        "steps": [
+          "Activa «Impedir temporalmente el reposo por inactividad». Esta opción está desactivada por defecto.",
+          "Abre la Caja de Herramientas y pulsa «Bloquear reposo con temporizador». Elige la duración y pulsa «Iniciar». La duración por defecto es de 30 minutos.",
+          "Consulta el tiempo restante en la Caja de Herramientas. Pulsa × para terminar antes."
+        ],
+        "shortcuts": "Pulsa Retorno en un campo de duración para iniciar el temporizador.",
+        "permissions": "La función no requiere autorización de administrador. macOS puede entrar en reposo al cerrar la tapa o al seleccionar Reposo.",
+        "output": "La sesión termina cuando se agota el tiempo, al cancelarla, al desactivar la función o al salir de zisla. Las demás solicitudes de energía activas siguen vigentes."
+      },
       "desktop-pins": {
         "title": "Elementos fijados al escritorio",
         "summary": "Mantén en el escritorio elementos del estante, del portapapeles, de las notas rápidas y del calendario.",

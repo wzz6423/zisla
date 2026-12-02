@@ -410,6 +410,10 @@
 "保持亮屏" = "Maintenir l'écran actif";
 "防止用户闲置导致显示器休眠" = "Empêcher la mise en veille de l'écran due à l'inactivité de l'utilisateur";
 "防止空闲休眠" = "Empêcher la mise en veille inactive";
+"限时防止空闲休眠" = "Empêcher temporairement la mise en veille par inactivité";
+"限时防休眠" = "Bloquer la veille à durée fixe";
+"取消限时防止空闲休眠" = "Annuler le maintien temporaire en activité";
+"无法防止空闲休眠，请重试。" = "Impossible d’empêcher la mise en veille par inactivité. Réessayez.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Empêcher la mise en veille du système due à l'inactivité ; fermeture du couvercle, batterie faible ou mise en veille initiée par l'utilisateur fonctionnent toujours";
 "清理屏幕" = "Nettoyer l'écran";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Masque noir plein écran ; cliquer sur le bouton central 'Quitter le nettoyage' ou n'importe où pour quitter";

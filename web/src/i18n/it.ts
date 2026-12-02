@@ -449,6 +449,19 @@ export const it = createCatalog({
         "permissions": "Anteprime: Accessibilità e Registrazione schermo. Rilevare finestre usa Accessibilità; catture allegate Registrazione schermo.",
         "output": "Note e catture nei dati locali del vassoio sotto ~/Library/Application Support/zisla."
       },
+      "timed-idle-sleep": {
+        "title": "Impedisci temporaneamente la sospensione per inattività",
+        "summary": "Impedisci al Mac di andare in stop per inattività per il tempo che scegli.",
+        "entry": "Impostazioni → Funzioni → Strumenti e monitoraggio",
+        "steps": [
+          "Attiva «Impedisci temporaneamente la sospensione per inattività». Questa impostazione è disattivata per impostazione predefinita.",
+          "Apri Strumenti e fai clic su «Blocca lo stop a tempo». Imposta la durata e fai clic su «Avvia». La durata predefinita è di 30 minuti.",
+          "Controlla il tempo rimanente in Strumenti. Fai clic su × per terminare prima."
+        ],
+        "shortcuts": "Premi Invio in un campo della durata per avviare il timer.",
+        "permissions": "La funzione non richiede l’autorizzazione di un amministratore. macOS può ancora andare in stop quando chiudi il coperchio o scegli Stop.",
+        "output": "La sessione termina allo scadere del tempo, quando la annulli, quando disattivi la funzione o quando esci da zisla. Le altre richieste di alimentazione attive restano valide."
+      },
       "desktop-pins": {
         "title": "Elementi fissati sulla Scrivania",
         "summary": "Tieni sulla Scrivania gli elementi del ripiano, degli appunti, delle note rapide e del calendario.",

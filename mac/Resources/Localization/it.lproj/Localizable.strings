@@ -414,6 +414,10 @@
 "保持亮屏" = "Mantieni Display Attivo";
 "防止用户闲置导致显示器休眠" = "Impedisci lo spegnimento del display a causa di inattività dell'utente";
 "防止空闲休眠" = "Impedisci Sospensione per Inattività";
+"限时防止空闲休眠" = "Impedisci temporaneamente la sospensione per inattività";
+"限时防休眠" = "Blocca lo stop a tempo";
+"取消限时防止空闲休眠" = "Annulla il blocco temporaneo della sospensione";
+"无法防止空闲休眠，请重试。" = "Impossibile impedire la sospensione per inattività. Riprova.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Impedisci la sospensione del sistema a causa di inattività dell'utente; la chiusura del coperchio, batteria scarica o sospensione avviata dall'utente farà comunque dormire il Mac";
 "清理屏幕" = "Pulisci Schermo";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Overlay nero a schermo intero; fai clic sul pulsante centrale 'Esci da Pulizia' o ovunque per uscire";

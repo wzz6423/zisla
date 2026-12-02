@@ -752,6 +752,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var downloaderEnabled: Bool
     public var calendarEnabled: Bool
     public var toolboxEnabled: Bool
+    public var timedIdleSleepPreventionEnabled: Bool
     public var pdfToolsEnabled: Bool
     public var imageToolsEnabled: Bool
     public var audioToolsEnabled: Bool
@@ -1028,6 +1029,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         downloaderEnabled: Bool = true,
         calendarEnabled: Bool = true,
         toolboxEnabled: Bool = true,
+        timedIdleSleepPreventionEnabled: Bool = false,
         pdfToolsEnabled: Bool = true,
         imageToolsEnabled: Bool = true,
         audioToolsEnabled: Bool = true,
@@ -1178,6 +1180,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.downloaderEnabled = downloaderEnabled
         self.calendarEnabled = calendarEnabled
         self.toolboxEnabled = toolboxEnabled
+        self.timedIdleSleepPreventionEnabled = timedIdleSleepPreventionEnabled
         self.pdfToolsEnabled = pdfToolsEnabled
         self.imageToolsEnabled = imageToolsEnabled
         self.audioToolsEnabled = audioToolsEnabled
@@ -1378,6 +1381,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case downloaderEnabled
         case calendarEnabled
         case toolboxEnabled
+        case timedIdleSleepPreventionEnabled
         case pdfToolsEnabled
         case imageToolsEnabled
         case audioToolsEnabled
@@ -1540,6 +1544,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         downloaderEnabled = try container.decodeIfPresent(Bool.self, forKey: .downloaderEnabled) ?? defaults.downloaderEnabled
         calendarEnabled = try container.decodeIfPresent(Bool.self, forKey: .calendarEnabled) ?? defaults.calendarEnabled
         toolboxEnabled = try container.decodeIfPresent(Bool.self, forKey: .toolboxEnabled) ?? defaults.toolboxEnabled
+        timedIdleSleepPreventionEnabled = try container.decodeIfPresent(Bool.self, forKey: .timedIdleSleepPreventionEnabled)
+            ?? defaults.timedIdleSleepPreventionEnabled
         pdfToolsEnabled = try container.decodeIfPresent(Bool.self, forKey: .pdfToolsEnabled) ?? defaults.pdfToolsEnabled
         imageToolsEnabled = try container.decodeIfPresent(Bool.self, forKey: .imageToolsEnabled) ?? defaults.imageToolsEnabled
         audioToolsEnabled = try container.decodeIfPresent(Bool.self, forKey: .audioToolsEnabled) ?? defaults.audioToolsEnabled

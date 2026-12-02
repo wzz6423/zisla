@@ -338,6 +338,19 @@ export const id = createCatalog({
         "permissions": "Pratinjau perlu Aksesibilitas dan Perekaman Layar. Deteksi jendela memakai Aksesibilitas; tangkapan lampiran Perekaman Layar.",
         "output": "Catatan dan gambar dalam data rak lokal di ~/Library/Application Support/zisla."
       },
+      "timed-idle-sleep": {
+        "title": "Cegah Tidur Saat Tidak Aktif untuk Waktu Tertentu",
+        "summary": "Cegah Mac masuk ke mode tidur saat tidak aktif selama waktu yang Anda pilih.",
+        "entry": "Pengaturan → Fitur → Alat dan pemantauan",
+        "steps": [
+          "Aktifkan “Cegah Tidur Saat Tidak Aktif untuk Waktu Tertentu”. Pengaturan ini nonaktif secara bawaan.",
+          "Buka Kotak Alat dan klik “Cegah Tidur Berwaktu”. Atur durasinya dan klik “Mulai”. Durasi bawaan adalah 30 menit.",
+          "Lihat waktu tersisa di Kotak Alat. Klik × untuk mengakhirinya lebih awal."
+        ],
+        "shortcuts": "Tekan Return di kolom durasi untuk memulai.",
+        "permissions": "Fitur ini tidak memerlukan izin administrator. macOS tetap dapat tidur saat Anda menutup layar atau memilih Tidur.",
+        "output": "Sesi berakhir saat waktu habis, dibatalkan, fitur dinonaktifkan, atau zisla ditutup. Permintaan daya lain yang sedang aktif tetap berlaku."
+      },
       "desktop-pins": {
         "title": "Sematan Desktop",
         "summary": "Tampilkan item dari rak, riwayat clipboard, catatan cepat, dan kalender di desktop.",

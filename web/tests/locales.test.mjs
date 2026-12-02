@@ -674,6 +674,28 @@ test('desktop pin instructions are authored and rendered in all languages', () =
   }
 });
 
+test('timed idle sleep instructions are authored, rendered and documented in all languages', () => {
+  const baseline = english.help.guides['timed-idle-sleep'];
+  for (const locale of siteLocales) {
+    const guide = authoredCatalogs.get(locale)?.help?.guides?.['timed-idle-sleep'];
+    assert.ok(guide, locale);
+    assert.equal(guide.steps.length, 3, locale);
+    const html = renderHelpInMemory(locale).html;
+    for (const field of Object.keys(baseline)) {
+      const values = [guide[field]].flat();
+      assert.ok(values.every((value) => typeof value === 'string' && value.trim().length > 0), `${locale}: ${field}`);
+      if (locale !== 'en') assert.notDeepEqual(guide[field], baseline[field], `${locale}: ${field}`);
+      assert.ok(values.every((value) => html.includes(escapedText(value))), `${locale}: rendered ${field}`);
+    }
+    const directory = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
+    const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
+    for (const path of [directory + readme, directory + 'mac/' + readme]) {
+      const contents = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+      assert.ok(contents.includes(guide.title), `${locale}: ${path}`);
+    }
+  }
+});
+
 test('the homepage stays concise while linked help retains translated guides and demonstrations', () => {
   for (const locale of siteLocales) {
     const content = site.getSiteContent(locale);

@@ -339,6 +339,19 @@ export const tr = createCatalog({
         "permissions": "Önizleme Erişilebilirlik ve Ekran Kaydı ister. Pencere algılama Erişilebilirlik, ek resimler Ekran Kaydı kullanır.",
         "output": "Notlar ve resimler ~/Library/Application Support/zisla altındaki yerel raf verisindedir."
       },
+      "timed-idle-sleep": {
+        "title": "Boşta Uykuyu Süreli Olarak Önle",
+        "summary": "Mac’inizin hareketsizlik nedeniyle uykuya geçmesini seçtiğiniz süre boyunca önleyin.",
+        "entry": "Ayarlar → Özellikler → Araçlar ve izleme",
+        "steps": [
+          "“Boşta Uykuyu Süreli Olarak Önle” seçeneğini açın. Bu ayar varsayılan olarak kapalıdır.",
+          "Araç Kutusu’nu açıp “Süreli Uyku Engelleme” seçeneğine tıklayın. Süreyi seçip “Başlat” düğmesine tıklayın. Varsayılan süre 30 dakikadır.",
+          "Kalan süreyi Araç Kutusu’nda görün. Erken bitirmek için × düğmesine tıklayın."
+        ],
+        "shortcuts": "Başlatmak için bir süre alanında Return tuşuna basın.",
+        "permissions": "Bu özellik yönetici izni gerektirmez. Kapağı kapattığınızda veya Uyku’yu seçtiğinizde macOS uykuya geçebilir.",
+        "output": "Süre dolduğunda, oturumu iptal ettiğinizde, özelliği kapattığınızda veya zisla’dan çıktığınızda oturum sona erer. Diğer etkin güç istekleri geçerliliğini korur."
+      },
       "desktop-pins": {
         "title": "Masaüstü sabitlemeleri",
         "summary": "Raf, pano geçmişi, hızlı notlar ve takvim öğelerini masaüstünde tutun.",

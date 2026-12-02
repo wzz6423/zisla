@@ -914,6 +914,9 @@ final class AppModel: ObservableObject {
         }
         .store(in: &cancellables)
 
+        Self.observeTimedIdleSleepSettings(settingsStore, powerAssertions: powerAssertions)
+            .store(in: &cancellables)
+
         aiResultSweep.$current
             .sink { [weak self] sweep in
                 self?.scheduleTransientMessageDismissal(sweep: sweep)
@@ -1451,6 +1454,18 @@ final class AppModel: ObservableObject {
             .compactMap { $0 }
             .map { AppLocalization.text($0) }
             .sink(receiveValue: onMessage)
+    }
+
+    static func observeTimedIdleSleepSettings(
+        _ settingsStore: FeatureSettingsStore,
+        powerAssertions: PowerAssertionController
+    ) -> AnyCancellable {
+        settingsStore.$settings
+            .map { $0.toolboxEnabled && $0.timedIdleSleepPreventionEnabled }
+            .removeDuplicates()
+            .sink { [weak powerAssertions] enabled in
+                powerAssertions?.setTimedIdleSleepPreventionEnabled(enabled)
+            }
     }
 
     /// The island shows `transientMessage` as a row protruding under the pill, so it has to recycle
@@ -4687,7 +4702,7 @@ final class AppModel: ObservableObject {
                   pomodoroPhase: pomodoro.phase,
                   pomodoroClock: pomodoro.displayClock,
                   keepDisplayAwake: powerAssertions.keepDisplayAwake,
-                  preventIdleSystemSleep: powerAssertions.preventIdleSystemSleep
+                  preventIdleSystemSleep: powerAssertions.preventIdleSystemSleep || powerAssertions.timedIdleSleepDeadline != nil
               )
         else {
             clearToolboxReminderNotices()

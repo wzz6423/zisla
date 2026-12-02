@@ -449,6 +449,19 @@ export const en: SiteContent = {
         "permissions": "Window previews need Accessibility and Screen Recording. Window context detection may need Accessibility; attached screenshots need Screen Recording.",
         "output": "Notes and attached screenshots stay in local shelf data under ~/Library/Application Support/zisla."
       },
+      "timed-idle-sleep": {
+        "title": "Timed Idle Sleep Prevention",
+        "summary": "Keep your Mac from sleeping due to inactivity for a set time.",
+        "entry": "Settings → Features → Tools and monitoring",
+        "steps": [
+          "Turn on “Timed Idle Sleep Prevention”. This setting is off by default.",
+          "Open Toolbox and click “Timed Sleep Prevention”. Set the duration and click “Start”. The default is 30 minutes.",
+          "Check the time left in Toolbox. Click × to end the session early."
+        ],
+        "shortcuts": "Press Return in a duration field to start.",
+        "permissions": "This feature requires no administrator authorization. macOS can still sleep when you close the lid or choose Sleep.",
+        "output": "The timed session ends when time runs out, when you cancel, when you turn off the feature, or when you quit zisla. Other active power requests keep running."
+      },
       "desktop-pins": {
         "title": "Desktop Pins",
         "summary": "Keep items from Shelf, Clipboard history, Quick Notes, and Calendar Events on the desktop.",
