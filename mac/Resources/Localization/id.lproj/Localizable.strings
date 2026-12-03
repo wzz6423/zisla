@@ -3548,7 +3548,7 @@
 
 "系统打不开应用时提醒" = "Beri Tahu Saat macOS Tidak Dapat Membuka App";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Memerlukan akses Aksesibilitas; memakai peristiwa jendela sistem tanpa pemindaian berkala";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Anda dapat mengaktifkan “Beri Tahu Saat macOS Tidak Dapat Membuka App”. Jika jalurnya tidak dapat dikenali, salin atau seret .app ke Rak.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. “Beri Tahu Saat macOS Tidak Dapat Membuka App” aktif secara default. Jika jalurnya tidak dapat dikenali, salin file .app atau seret ke Rak.";
 "保留 HDR" = "Pertahankan HDR";
 "小雨" = "Hujan ringan";
 "中雨" = "Hujan sedang";

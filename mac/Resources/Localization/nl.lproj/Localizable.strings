@@ -3548,7 +3548,7 @@
 
 "系统打不开应用时提醒" = "Melden wanneer macOS een app niet kan openen";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Vereist toegankelijkheidstoegang; gebruikt systeemvenstergebeurtenissen zonder periodieke scans";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Schakel desgewenst “Melden wanneer macOS een app niet kan openen” in. Kan het pad niet worden bepaald, kopieer of sleep de .app naar de Plank.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. “Melden wanneer macOS een app niet kan openen” staat standaard aan. Als het pad niet kan worden bepaald, kopieer het .app-bestand of sleep het naar de Plank.";
 "保留 HDR" = "HDR behouden";
 "小雨" = "Lichte regen";
 "中雨" = "Matige regen";

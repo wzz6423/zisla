@@ -1084,7 +1084,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         clipboardDetectionEnabled: Bool = true,
         clipboardAssistantEnabled: Bool = true,
         downloadCompletionFolderActionEnabled: Bool = true,
-        applicationOpenFailureMonitoringEnabled: Bool = false,
+        applicationOpenFailureMonitoringEnabled: Bool = true,
         clipboardAssistantTriggerConfiguration: ClipboardAssistantTriggerConfiguration = .default,
         clipboardAssistantDismissConfiguration: ClipboardAssistantTriggerConfiguration = .hotkey(ClipboardAssistantDefaults.dismissHotkey),
         clipboardAssistantMouseButton: Int? = nil,

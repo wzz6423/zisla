@@ -22,10 +22,11 @@ struct ApplicationOpenRepairSettingsTests {
     }
 
     @Test
-    func systemFailureMonitoringDefaultsOffAndRoundTripsIndependently() throws {
-        #expect(!FeatureSettings.default.applicationOpenFailureMonitoringEnabled)
+    func systemFailureMonitoringDefaultsOnAndRoundTripsIndependently() throws {
+        #expect(FeatureSettings.default.applicationOpenFailureMonitoringEnabled)
         let legacy = try JSONDecoder().decode(FeatureSettings.self, from: Data("{}".utf8))
-        #expect(!legacy.applicationOpenFailureMonitoringEnabled)
+        #expect(legacy.applicationOpenFailureMonitoringEnabled)
+        #expect(legacy.applicationOpenFailureMonitoringActive)
         for enabled in [false, true] {
             var settings = FeatureSettings.default
             settings.applicationOpenFailureMonitoringEnabled = enabled

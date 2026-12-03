@@ -506,6 +506,7 @@ test('current feature descriptions keep meeting, power and application-repair co
   assert.match(content.showcase.modules.system.caption, /automatic power modes for plugged-in and battery use.*20% or below/);
   assert.match(content.showcase.modules.system.caption, /100% immediately when macOS offers it/);
   assert.match(content.extensions.features.copyAssistant.description, /integrity, signature and macOS security policy.*after the checks pass/);
+  assert.match(content.extensions.features.copyAssistant.description, /Notify When macOS Cannot Open an App.*on by default.*requires Accessibility permission/);
   assert.match(content.extensions.features.capture.description, /slow automatic scrolling.*HDR screenshots on supported devices/);
   assert.match(content.extensions.features.floatingIsland.description, /Reorder.*Settings → Dynamic Island Layout/);
   assert.match(content.extensions.features.dailyBriefing.description, /real account allowances and their sampling times/);
@@ -542,6 +543,23 @@ test('current release describes source grouping, cleanup, HDR and saved preferen
   assert.match(english.extensions.features.copyAssistant.description, /Quick Notes and clipboard history.*Match Priority.*Quick Notes First or Clipboard First/);
   assert.match(english.extensions.features.copyAssistant.detail, /Quick Notes & clipboard match/);
   assert.match(english.faq.items.storage.answer, /Restore all save folders to their defaults/);
+});
+
+test('system app-open alerts are documented in all 17 languages', () => {
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const table = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+    const switchTitle = table.match(/^"系统打不开应用时提醒" = "([^"]+)";$/m)?.[1];
+    const description = authoredCatalogs.get(locale)?.extensions?.features?.copyAssistant?.description;
+    assert.ok(switchTitle && description?.includes(switchTitle), `${locale} names the alert switch`);
+    assert.equal(description, site.getSiteContent(locale).extensions.features.copyAssistant.description, `${locale} avoids fallback`);
+    const base = locale === 'en' || locale === 'zh-Hans' ? '../../' : `../../docs/locales/${locale}/`;
+    const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
+    for (const relative of [readme, `mac/${readme}`]) {
+      const markdown = readFileSync(new URL(base + relative, import.meta.url), 'utf8');
+      assert.ok(markdown.includes(switchTitle), `${locale} ${relative} documents the alert switch`);
+    }
+  }
 });
 
 test('Quick Actions saved-content matching is authored, rendered, and documented across all 17 locales', () => {

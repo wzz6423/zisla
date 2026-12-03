@@ -3548,7 +3548,7 @@
 
 "系统打不开应用时提醒" = "Avvisa quando macOS non può aprire un’app";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Richiede l’accesso ad Accessibilità; usa gli eventi delle finestre di sistema senza scansioni periodiche";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Puoi attivare “Avvisa quando macOS non può aprire un’app”. Se il percorso non viene identificato, copia o trascina la .app nello Scaffale.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. L’opzione “Avvisa quando macOS non può aprire un’app” è attiva per impostazione predefinita. Se non riesci a individuare il percorso, copia il file .app o trascinalo nello Scaffale.";
 "保留 HDR" = "Mantieni HDR";
 "小雨" = "Pioggia debole";
 "中雨" = "Pioggia moderata";
