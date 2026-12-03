@@ -1924,6 +1924,7 @@ final class AppModel: ObservableObject {
                     guard let self else { throw CocoaError(.fileWriteUnknown) }
                     try self.stashScreenshot(png, metadata: metadata, editData: editData, replacing: id)
                 },
+                onCopyFeedback: { [weak self] in self?.transientMessage = AppLocalization.text("已复制到剪贴板") },
                 onClose: { [weak self] in self?.shelfScreenshotEditors.removeValue(forKey: id) }
             )
             shelfScreenshotEditors[id] = editor

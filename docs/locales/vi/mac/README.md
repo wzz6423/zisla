@@ -68,7 +68,7 @@ Cài đặt → Nơi lưu cho phép chọn thư mục riêng cho tải xuống, 
 
 **Stash** giữa **Pin** và **Copy** lưu ảnh cuối đã sửa, gồm chú thích/chụp cuộn hoàn tất, vào khay không sao chép bảng nhớ. PNG và metadata ứng dụng gốc/thời gian lưu SQLite tại máy, còn sau khởi động lại. **Stashed screenshots** chỉ hiện các thẻ đó.
 
-Trong cài đặt ảnh chụp màn hình, bật “Cho phép chỉnh sửa lại ảnh chụp đã lưu tạm”. Tùy chọn này mặc định tắt. Sau khi lưu tạm ảnh, chọn “Tiếp tục chỉnh sửa” trên thẻ ở kệ tạm, rồi chọn “Áp dụng chỉnh sửa” để cập nhật mục đó. Khi bật tùy chọn, ảnh gốc và chú thích được lưu trên máy Mac này. Xóa ảnh chụp đã lưu tạm cũng xóa cả ảnh gốc lẫn chú thích. Thao tác sao chép và xuất sử dụng PNG đã chỉnh sửa. Khi tắt tùy chọn, ảnh mới chỉ lưu ở dạng PNG. Ảnh gốc đã lưu vẫn được giữ lại.
+Tùy chọn “Cho phép chỉnh sửa lại ảnh chụp đã lưu tạm” được bật mặc định. Chọn “Tiếp tục chỉnh sửa” trên thẻ ảnh chụp ở kệ. “Áp dụng chỉnh sửa” cập nhật đúng mục đó và giữ cửa sổ chỉnh sửa mở. Khi bật tùy chọn, ảnh gốc và chú thích được lưu trên máy Mac này. Xóa ảnh chụp đã lưu tạm cũng xóa cả ảnh gốc lẫn chú thích. Thao tác sao chép và xuất sử dụng PNG đã chỉnh sửa. Khi tắt tùy chọn, ảnh mới chỉ lưu ở dạng PNG. Ảnh gốc đã lưu vẫn được giữ lại. Dùng “Chọn màu” để lấy mẫu màu và sao chép mã HEX. Đảo động hiện thông báo “Đã sao chép vào clipboard” sau khi sao chép ảnh hoặc màu.
 
 **Highlighter** sau **Brush** tô bán trong suốt; đường đầu và dấu tròn mặc định giữ, tắt ở menu. **Extract** sau **Blur** trích chủ thể/nền macOS hoặc vùng vẽ tay. Nhiều vòng gộp vùng, có Select All/Clear; pixel không chọn trong suốt, có hoàn tác. Góc mặc định bán kính 0; kéo nút trên vùng hoặc **Corner radius**, nhãn kích thước `r`. PNG góc trong suốt; về 0 khôi phục pixel gốc.
 

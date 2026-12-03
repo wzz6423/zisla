@@ -3771,7 +3771,7 @@ enum ScreenshotToolbarLayout {
         ScreenshotTool.allCases.filter { $0 != .mosaic }.map(\.title)
             + ScreenshotObscureEffect.allCases.map(\.title)
             + ScreenshotLongCaptureDirection.allCases.map(\.title)
-            + ["圆角", "撤销", "重做", "继续", "长截图", "完成", "缩小", "放大", "取消置顶", "钉图", "暂存", "复制", "保存", "关闭"]
+            + ["圆角", "取色", "撤销", "重做", "继续", "长截图", "完成", "缩小", "放大", "取消置顶", "钉图", "暂存", "复制", "保存", "关闭"]
     }
 
     /// `NSCache` is thread-safe; declared with `nonisolated(unsafe)` to satisfy strict concurrency checking.
@@ -5185,6 +5185,7 @@ struct ScreenshotEditorView: View {
     let mode: ScreenshotEditorMode
     let onClose: () -> Void
     let onCopy: () -> Void
+    let onSampledColor: @MainActor (NSColor) -> Void
     let onStash: () -> Void
     let onSave: () -> Void
     let onPinToggle: (Bool) -> Void
@@ -5222,6 +5223,7 @@ struct ScreenshotEditorView: View {
 
     var toolbarControlCount: Int {
         (mode == .screenshot ? 17 : 14)
+            + (mode == .stashedScreenshot ? 1 : 0)
             + (model.canPreserveHDR ? 1 : 0)
             + (model.canUndo ? 1 : 0)
             + (model.canRedo ? 1 : 0)
@@ -5239,6 +5241,7 @@ struct ScreenshotEditorView: View {
         tableDirectory: @escaping () -> URL? = { nil },
         onClose: @escaping () -> Void,
         onCopy: @escaping () -> Void,
+        onSampledColor: @escaping @MainActor (NSColor) -> Void = { _ in },
         onStash: @escaping () -> Void = {},
         onSave: @escaping () -> Void = {},
         onPinToggle: @escaping (Bool) -> Void,
@@ -5254,6 +5257,7 @@ struct ScreenshotEditorView: View {
         self.tableDirectory = tableDirectory
         self.onClose = onClose
         self.onCopy = onCopy
+        self.onSampledColor = onSampledColor
         self.onStash = onStash
         self.onSave = onSave
         self.onPinToggle = onPinToggle
@@ -6517,6 +6521,7 @@ struct ScreenshotEditorView: View {
                 obscureButton(popoverEdge: popoverEdge)
                 extractionButton(popoverEdge: popoverEdge)
                 cornerRadiusButton(popoverEdge: popoverEdge)
+                stashedScreenshotColorSampler
                 if model.canPreserveHDR { hdrButton }
                 if model.canUndo {
                     iconButton("arrow.uturn.backward", title: AppLocalization.text("撤销")) { model.undo() }
@@ -6775,11 +6780,7 @@ struct ScreenshotEditorView: View {
             }
             Divider().frame(height: 22)
             Button {
-                activeToolMenuID = nil
-                NSColorSampler().show { color in
-                    guard let color else { return }
-                    Task { @MainActor in model.color = ScreenshotRGBA(color) }
-                }
+                sampleColor { model.color = ScreenshotRGBA($0) }
             } label: {
                 Label(model.color.hex, systemImage: "eyedropper")
                     .font(.system(size: 11, weight: .medium))
@@ -6787,6 +6788,24 @@ struct ScreenshotEditorView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(AppLocalization.text("取色"))
             .accessibilityValue(model.color.hex)
+        }
+    }
+
+    @ViewBuilder
+    private var stashedScreenshotColorSampler: some View {
+        if mode == .stashedScreenshot {
+            iconButton("eyedropper", title: AppLocalization.text("取色")) {
+                sampleColor(onSampledColor)
+            }
+            .accessibilityLabel(AppLocalization.text("取色"))
+        }
+    }
+
+    private func sampleColor(_ receiveColor: @escaping @MainActor (NSColor) -> Void) {
+        activeToolMenuID = nil
+        NSColorSampler().show { color in
+            guard let color else { return }
+            Task { @MainActor in receiveColor(color) }
         }
     }
 
@@ -8120,6 +8139,8 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
     private let isEditingStashedScreenshot: Bool
     private let onStash: (Data, ShelfScreenshotMetadata, Data?) throws -> Void
     private let writeImageToPasteboard: (Data) -> Bool
+    private let writeColorToPasteboard: (String) -> Bool
+    private let onCopyFeedback: () -> Void
     private let presentSavePanel: PresentSavePanel
     private let captureScreen: CaptureScreen
     private let scheduleLongCaptureWork: @MainActor (TimeInterval, DispatchWorkItem) -> Void
@@ -8193,6 +8214,8 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
         writeImageToPasteboard: @escaping (Data) -> Bool = {
             ClipboardHistoryPasteboard.write(.image($0))
         },
+        writeColorToPasteboard: @escaping (String) -> Bool = { ClipboardHistoryPasteboard.write(.text($0)) },
+        onCopyFeedback: @escaping () -> Void = {},
         presentSavePanel: @escaping PresentSavePanel = { data, status in
             ScreenshotImageExport.presentSavePanel(for: data, status: status)
         },
@@ -8237,6 +8260,8 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
         capturedDisplayIdentifier = restoredScreenshot?.metadata.displayIdentifier ?? screen.flatMap(ScreenshotCaptureService.displayID(for:))
         self.onStash = onStash
         self.writeImageToPasteboard = writeImageToPasteboard
+        self.writeColorToPasteboard = writeColorToPasteboard
+        self.onCopyFeedback = onCopyFeedback
         self.presentSavePanel = presentSavePanel
         self.captureScreen = captureScreen
         self.scheduleLongCaptureWork = scheduleLongCaptureWork
@@ -8309,6 +8334,8 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
         settingsStore: FeatureSettingsStore,
         onStash: @escaping (Data, ShelfScreenshotMetadata, Data?) throws -> Void,
         writeImageToPasteboard: @escaping (Data) -> Bool = { ClipboardHistoryPasteboard.write(.image($0)) },
+        writeColorToPasteboard: @escaping (String) -> Bool = { ClipboardHistoryPasteboard.write(.text($0)) },
+        onCopyFeedback: @escaping () -> Void = {},
         onClose: @escaping () -> Void
     ) throws {
         let model = try ScreenshotEditorModel(editData: editData, isLongScreenshot: metadata.isLongScreenshot)
@@ -8318,7 +8345,8 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
         self.init(image: model.image, screenImage: model.image, screenCGImage: pixels, screen: nil,
                   captureRect: metadata.captureRect, capturedApplication: nil, settingsStore: settingsStore,
                   restoredScreenshot: (model, metadata), onStash: onStash,
-                  writeImageToPasteboard: writeImageToPasteboard, onClose: onClose)
+                  writeImageToPasteboard: writeImageToPasteboard, writeColorToPasteboard: writeColorToPasteboard,
+                  onCopyFeedback: onCopyFeedback, onClose: onClose)
     }
 
     func performEditorShortcut(keyCode: UInt32, modifiers: UInt32, modifierSides: Set<VoiceInputModifier>? = nil) -> Bool {
@@ -8453,6 +8481,7 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
                     mode: isEditingStashedScreenshot ? .stashedScreenshot : .screenshot,
                     onClose: { [weak self] in self?.close() },
                     onCopy: { [weak self] in self?.copyFromEditor() },
+                    onSampledColor: { [weak self] in self?.copySampledColor($0) },
                     onStash: { [weak self] in self?.stashImage() },
                     onSave: { [weak self] in self?.saveImage() },
                     onPinToggle: { [weak self] pinned in self?.setPinned(pinned) },
@@ -8701,7 +8730,6 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
         return true
     }
 
-    /// Keep toolbar and keyboard stashing on the same success-only close path, including pinned images.
     @discardableResult
     func stashImage() -> Bool {
         guard !isClosed else { return false }
@@ -8721,7 +8749,11 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
             let keepsEditData = isEditingStashedScreenshot || shortcutSettings.settings.screenshotEditableStashEnabled
             let editData = keepsEditData ? try model.editableStashData() : nil
             try onStash(data, metadata, editData)
-            close()
+            if isEditingStashedScreenshot {
+                model.statusMessage = AppLocalization.text("已保存到 %@", AppLocalization.text("中转站"))
+            } else {
+                close()
+            }
             return true
         } catch {
             model.statusMessage = error.localizedDescription
@@ -8732,11 +8764,25 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
     private func copyFromEditor() {
         if isEditingStashedScreenshot {
             guard !model.isExtracting, !model.isRecognizing else { return }
-            if copyImage() { model.statusMessage = AppLocalization.text("已复制") }
+            if copyImage() { reportCopySuccess() }
         } else {
             invalidateLongCaptureSession()
             if copyImage() { close() }
         }
+    }
+
+    private func copySampledColor(_ color: NSColor) {
+        guard !isClosed else { return }
+        guard writeColorToPasteboard(ScreenshotRGBA(color).hex) else {
+            model.statusMessage = AppLocalization.text("粘贴板写入失败")
+            return
+        }
+        reportCopySuccess()
+    }
+
+    private func reportCopySuccess() {
+        model.statusMessage = nil
+        onCopyFeedback()
     }
 
     private func copyImage() -> Bool {

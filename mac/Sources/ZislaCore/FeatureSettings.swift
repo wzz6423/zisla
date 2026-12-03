@@ -1157,7 +1157,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         screenshotPinHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.pin,
         screenshotLongHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.longCapture,
         screenshotStashHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.stash,
-        screenshotEditableStashEnabled: Bool = false,
+        screenshotEditableStashEnabled: Bool = true,
         screenshotEditorLongHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.editorLongCapture,
         screenshotToolHotkeys: [String: VoiceInputHotkeyPreset] = ScreenshotHotkeyDefaults.tools,
         screenshotPinnedToolbarVisible: Bool = true,

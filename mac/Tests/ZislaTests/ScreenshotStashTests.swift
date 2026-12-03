@@ -14,6 +14,7 @@ struct ScreenshotStashTests {
         let defaultsName = "zisla-stash-settings-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: defaultsName))
         let settingsStore = FeatureSettingsStore(defaults: defaults)
+        settingsStore.settings.screenshotEditableStashEnabled = false
         defer {
             settingsStore.flushPendingChanges()
             defaults.removePersistentDomain(forName: defaultsName)
@@ -116,6 +117,12 @@ struct ScreenshotStashTests {
         #expect(copyCount == 0)
     }
 
+    @Test
+    func storedSettingsWithoutAnEditableStashPreferenceUseTheDefault() throws {
+        let settings = try JSONDecoder().decode(FeatureSettings.self, from: Data("{}".utf8))
+        #expect(settings.screenshotEditableStashEnabled)
+    }
+
     @Test(arguments: [false, true])
     func editableStashRestoresAnnotationsAndUpdatesTheSameItem(isLong: Bool) throws {
         let defaultsName = "zisla-stash-settings-\(UUID().uuidString)"
@@ -125,13 +132,7 @@ struct ScreenshotStashTests {
             settings.flushPendingChanges()
             defaults.removePersistentDomain(forName: defaultsName)
         }
-        #expect(!settings.settings.screenshotEditableStashEnabled)
-        let stashHotkey = settings.settings.screenshotStashHotkey
-        settings.settings.screenshotEditableStashEnabled = true
-        settings.flushPendingChanges()
-        let storedSettings = FeatureSettingsStore(defaults: defaults).settings
-        #expect(storedSettings.screenshotEditableStashEnabled)
-        #expect(storedSettings.screenshotStashHotkey == stashHotkey)
+        #expect(settings.settings.screenshotEditableStashEnabled)
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-editable-screenshot-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -193,15 +194,30 @@ struct ScreenshotStashTests {
         let reopenedStore = FileShelfStore(storageURL: storageURL)
         let originalAddedAt = try #require(reopenedStore.items.first?.addedAt)
         #expect(reopenedStore.add(payloads: [.text("Keep the original order")]) == 1)
+        let colorPasteboard = NSPasteboard(name: .init(UUID().uuidString))
+        defer { colorPasteboard.releaseGlobally() }
+        #expect(ClipboardHistoryPasteboard.write(.text("previous content"), to: colorPasteboard))
         var copied: [Data] = []
         var closeCount = 0
+        var copyNotifications = 0
+        var pasteboardAvailable = false
+        var shelfAvailable = true
         func reopen() throws -> ScreenshotEditorWindowController {
             try ScreenshotEditorWindowController(
                 editData: reopenedStore.screenshotEditData(id: first.id), metadata: metadata, settingsStore: settings,
                 onStash: { png, metadata, editData in
+                    guard shelfAvailable else { throw TestStashError() }
                     try reopenedStore.stashScreenshot(png: png, metadata: metadata, editData: editData, replacing: first.id)
                 },
-                writeImageToPasteboard: { copied.append($0); return true },
+                writeImageToPasteboard: { data in
+                    guard pasteboardAvailable else { return false }
+                    copied.append(data)
+                    return true
+                },
+                writeColorToPasteboard: { hex in
+                    pasteboardAvailable && ClipboardHistoryPasteboard.write(.text(hex), to: colorPasteboard)
+                },
+                onCopyFeedback: { copyNotifications += 1 },
                 onClose: { closeCount += 1 }
             )
         }
@@ -233,6 +249,7 @@ struct ScreenshotStashTests {
         editor.onCopy()
         editor.onSave()
         #expect(copied.isEmpty)
+        #expect(copyNotifications == 0)
         #expect(closeCount == 1)
         #expect(try reopenedStore.screenshotData(id: first.id) == before)
         #expect(try reopenedStore.screenshotEditData(id: first.id) == beforeEditData)
@@ -240,20 +257,48 @@ struct ScreenshotStashTests {
         var revisedText = try #require(editor.model.annotations.first { $0.id == text.id })
         revisedText.text = "Revised"
         editor.model.update(revisedText)
+        let sampledColor = NSColor(deviceRed: 0.2, green: 0.4, blue: 0.6, alpha: 1)
         editor.onCopy()
+        editor.onSampledColor(sampledColor)
+        #expect(copied.isEmpty)
+        #expect(colorPasteboard.string(forType: .string) == "previous content")
+        #expect(copyNotifications == 0)
+        #expect(editor.model.statusMessage == AppLocalization.text("粘贴板写入失败"))
+
+        pasteboardAvailable = true
+        editor.onCopy()
+        #expect(copyNotifications == 1)
         #expect(closeCount == 1)
         let revised = try #require(editor.model.pngData(requireCompleteRendering: true))
         #expect(copied == [revised])
+        editor.onSampledColor(sampledColor)
+        #expect(colorPasteboard.string(forType: .string) == "#336699")
+        #expect(copyNotifications == 2)
+        #expect(editor.model.statusMessage == nil)
         let window = try #require(resumed.window as? ScreenshotEditorWindow)
+        shelfAvailable = false
         window.onSave?()
-        #expect(closeCount == 2)
+        #expect(editor.model.statusMessage == "真实 SQLite 错误")
+        #expect(try reopenedStore.screenshotData(id: first.id) == before)
+        #expect(closeCount == 1)
+        shelfAvailable = true
+        window.onSave?()
+        #expect(editor.model.statusMessage == AppLocalization.text("已保存到 %@", AppLocalization.text("中转站")))
+        #expect(closeCount == 1)
+        #expect(window.contentView != nil)
+        #expect(try reopenedStore.screenshotData(id: first.id) == revised)
+        revisedText.text = "Revised again"
+        editor.model.update(revisedText)
+        editor.onSave()
+        #expect(closeCount == 1)
+        let revisedAgain = try #require(editor.model.pngData(requireCompleteRendering: true))
         let saved = FileShelfStore(storageURL: storageURL)
         #expect(saved.items.map(\.id) == reopenedStore.items.map(\.id))
         #expect(saved.items.first?.id == first.id)
         #expect(saved.items.first?.addedAt == originalAddedAt)
         #expect(saved.items.first?.screenshotMetadata == metadata)
         let after = try saved.screenshotData(id: first.id)
-        #expect(after == revised)
+        #expect(after == revisedAgain)
         #expect(after != before)
         #expect(try Data(contentsOf: saved.screenshotFileURL(id: first.id)) == after)
         let afterEditData = try saved.screenshotEditData(id: first.id)
@@ -263,8 +308,16 @@ struct ScreenshotStashTests {
 
         let destination = directory.appendingPathComponent("export.png")
         try ScreenshotImageExport.writePNG(after, to: destination)
-        #expect(try Data(contentsOf: destination) == revised)
+        #expect(try Data(contentsOf: destination) == revisedAgain)
+        resumed.close()
+        #expect(closeCount == 2)
+        editor.onSampledColor(.white)
+        #expect(colorPasteboard.string(forType: .string) == "#336699")
+        #expect(copyNotifications == 2)
+
         settings.settings.screenshotEditableStashEnabled = false
+        settings.flushPendingChanges()
+        #expect(!FeatureSettingsStore(defaults: defaults).settings.screenshotEditableStashEnabled)
         let pngOnlyCapture = makeCapture(in: saved)
         defer { pngOnlyCapture.close() }
         #expect(pngOnlyCapture.stashImage())
@@ -432,6 +485,8 @@ struct ScreenshotStashTests {
             return frame.width > 0 && inToolbarBand ? (object, frame) : nil
         }
         #expect(toolbarButtons.count == editor.toolbarControlCount)
+        let hasEyedropper = toolbarButtons.contains { accessibilityText($0.0) == AppLocalization.text("取色") }
+        #expect(hasEyedropper == (mode == .stashedScreenshot))
         let leftmost = try #require(toolbarButtons.min { $0.1.minX < $1.1.minX })
         #expect(abs(leftmost.1.minX - ScreenshotToolbarLayout.horizontalPadding) <= 2)
         let rightmost = try #require(toolbarButtons.max { $0.1.maxX < $1.1.maxX })

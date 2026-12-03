@@ -83,7 +83,7 @@ export const en: SiteContent = {
       shelf: {
         name: 'Shelf',
         caption:
-          "Keep files and media on the shelf. Search, select and share items, create ZIP or PDF, resize or convert images, and send media to Quick Notes or the recording studio. Right-click a shelf item to pin it to the desktop. Turn on “Keep stashed screenshots editable” to keep local originals and resume editing annotations from stashed screenshot cards.",
+          "Keep files and media on the shelf. Search, select and share items, create ZIP or PDF, resize or convert images, and send media to Quick Notes or the recording studio. Right-click a shelf item to pin it to the desktop. “Keep stashed screenshots editable” is on by default. Choose “Continue editing” on the screenshot’s shelf card.",
         points: ['Search and batch actions', 'Images to PDF and Quick Notes', 'Edit videos in the studio'],
       },
       clipboard: {
@@ -212,7 +212,7 @@ export const en: SiteContent = {
       capture: {
         title: 'Screenshots, scrolling captures and pinning',
         description:
-          'Capture, pin or stitch scrolling screenshots with configurable shortcuts. Highlight areas, extract image regions, round corners and preserve annotations on export. Recognise text and copy it, translate recognised text and copy the result, or export recognised tables as .xlsx. Stash screenshots on the shelf. Shortcut settings check conflicts with voice input and Quick Actions. The save dialog opens in the screenshot folder set in Settings → Save Location. Pinned screenshots stay in place when capturing again. Use slow automatic scrolling for long captures, and capture HDR screenshots on supported devices. Window snapping includes the settings window. Pinned images scale with their frame when zooming with the toolbar or trackpad, or dragging a corner. Turn on “Keep stashed screenshots editable” to preserve the local original and annotations on the shelf, then use “Continue editing” and “Apply edits” to update the stashed entry.',
+          'Capture, pin or stitch scrolling screenshots with configurable shortcuts. Highlight areas, extract image regions, round corners and preserve annotations on export. Recognise text and copy it, translate recognised text and copy the result, or export recognised tables as .xlsx. Stash screenshots on the shelf. Shortcut settings check conflicts with voice input and Quick Actions. The save dialog opens in the screenshot folder set in Settings → Save Location. Pinned screenshots stay in place when capturing again. Use slow automatic scrolling for long captures, and capture HDR screenshots on supported devices. Window snapping includes the settings window. Pinned images scale with their frame when zooming with the toolbar or trackpad, or dragging a corner. “Keep stashed screenshots editable” is on by default. Choose “Continue editing” on the screenshot’s shelf card. “Apply edits” updates the same item and keeps the editor open.',
         detail: 'Highlight and extract · OCR, translation and copy · Rounded corners and .xlsx',
       },
       voice: {
@@ -345,7 +345,7 @@ export const en: SiteContent = {
         "entry": "Menu bar → Screenshot/Recording; Settings → Screenshot/Recording → Recording studio.",
         "steps": [
           "Take a screenshot and select a region or window; edit, copy, save or stash it.",
-          "In screenshot settings, turn on “Keep stashed screenshots editable” (off by default). After stashing a screenshot, choose “Continue editing” on its shelf card, then choose “Apply edits” to update it. When enabled, the original image and annotations stay on this Mac. Deleting the stashed screenshot also deletes them. Copy and export use the rendered PNG. Turning the setting off limits new stashes to PNG and keeps existing originals.",
+          "“Keep stashed screenshots editable” is on by default. Choose “Continue editing” on the screenshot’s shelf card. “Apply edits” updates the same item and keeps the editor open. When enabled, the original image and annotations stay on this Mac. Deleting the stashed screenshot also deletes them. Copy and export use the rendered PNG. Turning the setting off limits new stashes to PNG and keeps existing originals. Use “Eyedropper” to sample a color and copy its HEX code. The Dynamic Island shows “Copied to the clipboard” after copying an image or color.",
           "For recording, select display, window or region and enable only the audio/camera sources you need.",
           "Stop recording, edit and preview in the studio, then export the chosen format."
         ],

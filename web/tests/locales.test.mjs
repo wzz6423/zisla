@@ -176,6 +176,7 @@ test('editable screenshot stashing is documented and rendered in all 17 language
     assert.equal(step, site.getSiteContent(locale).help.guides.capture.steps[1], `${locale} avoids fallback`);
     assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)), `${locale} renders the editable stash step`);
     assert.match(step, /PNG/, `${locale} describes the export format`);
+    assert.match(step, /HEX/, `${locale} describes the sampled color format`);
     if (locale !== 'en') assert.notEqual(step, english.help.guides.capture.steps[1], `${locale} translates the guidance`);
     const captureDescription = authoredCatalogs.get(locale)?.extensions?.features?.capture?.description;
     assert.equal(typeof captureDescription, 'string', `${locale} must author its homepage capture description`);
@@ -196,7 +197,8 @@ test('editable screenshot stashing is documented and rendered in all 17 language
     }
     const strings = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
     const labels = new Map(Array.from(strings.matchAll(/^"([^"\n]+)"\s*=\s*"([^"\n]+)";/gm), ([, key, value]) => [key, value]));
-    for (const key of ['允许继续编辑暂存截图', '继续编辑', '应用编辑', '开启后，原图和标注保存在本机。删除暂存截图会一并删除。']) {
+    for (const key of ['允许继续编辑暂存截图', '继续编辑', '应用编辑', '取色', '灵动岛', '已复制到剪贴板',
+      '开启后，原图和标注保存在本机。删除暂存截图会一并删除。']) {
       const label = labels.get(key);
       assert.ok(label && step.includes(label), `${locale} uses the same wording as macOS for ${key}`);
     }
