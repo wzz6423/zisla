@@ -51,6 +51,10 @@ class SessionTests(unittest.TestCase):
                 fi
                 [ ! -f "$root/enable-partial-fail" ] || exit 1
             else
+                if [ -f "$root/restore-fail-once" ]; then
+                    /bin/rm "$root/restore-fail-once"
+                    exit 1
+                fi
                 [ ! -f "$root/restore-fail" ] || exit 1
                 [ ! -f "$root/restore-noop" ] || exit 0
                 printf '%s' "$3" > "$root/state"
@@ -116,6 +120,43 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.state.read_text(), "1")
         self.process.stdin.close()
         self.assert_restored()
+
+    def test_timed_stop_retries_one_restore_failure(self):
+        (self.root / "restore-fail-once").touch()
+        self.start("timed")
+        self.assertEqual(self.line(), "ready")
+        self.assertEqual(self.stop(), "restored")
+        self.assert_restored()
+        self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 1", "-a disablesleep 0", "-a disablesleep 0"])
+
+    def test_timed_disconnect_retries_one_restore_failure(self):
+        (self.root / "restore-fail-once").touch()
+        self.start("timed")
+        self.assertEqual(self.line(), "ready")
+        self.process.stdin.close()
+        self.assert_restored()
+        self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 1", "-a disablesleep 0", "-a disablesleep 0"])
+
+    def test_persistent_timed_restore_failure_stays_unresolved_and_retryable(self):
+        failure = self.root / "restore-fail"
+        failure.touch()
+        self.start("timed")
+        self.assertEqual(self.line(), "ready")
+        self.assertEqual(self.stop(), "failed")
+        self.assertEqual(self.state.read_text(), "1")
+        self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 1", "-a disablesleep 0", "-a disablesleep 0"])
+        failure.unlink()
+        self.assertEqual(self.stop(), "restored")
+        self.assert_restored()
+
+    def test_persistent_disconnect_failure_reports_an_unsuccessful_exit(self):
+        (self.root / "restore-fail").touch()
+        self.start("timed")
+        self.assertEqual(self.line(), "ready")
+        self.process.stdin.close()
+        self.assertNotEqual(self.process.wait(timeout=5), 0)
+        self.assertEqual(self.state.read_text(), "1")
+        self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 1", "-a disablesleep 0", "-a disablesleep 0"])
 
     def test_timed_stop_preserves_the_existing_sleep_override(self):
         self.state.write_text("1")

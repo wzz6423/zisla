@@ -110,7 +110,10 @@ final class PMSetLidClosedDisplaySession: LidClosedDisplaySession, @unchecked Se
     timed_restore=
     if [ "$1" = timed ]; then timed_restore=$initial; fi
     restore_timed() {
-        [ "$timed_restore" != 0 ] || restore
+        [ "$timed_restore" != 0 ] || restore || restore
+    }
+    restore_request() {
+        if [ -z "$timed_restore" ]; then restore; else restore_timed; fi
     }
     trap 'rollback_enable' EXIT
     if [ "$timed_restore" != 1 ]; then
@@ -120,7 +123,7 @@ final class PMSetLidClosedDisplaySession: LidClosedDisplaySession, @unchecked Se
     fi
     trap '' PIPE
     printf 'ready\n' || exit 1
-    trap 'restore_timed' EXIT
+    trap 'restore_timed || exit 1' EXIT
     while IFS= read -r request; do
         case "$request" in
             manual)
@@ -133,7 +136,7 @@ final class PMSetLidClosedDisplaySession: LidClosedDisplaySession, @unchecked Se
                 printf 'updated\n' || exit 1
                 ;;
             stop)
-                if [ "$timed_restore" = 1 ] || restore; then
+                if restore_request; then
                     trap - EXIT
                     printf 'restored\n'
                     exit 0

@@ -3684,7 +3684,7 @@ final class AppModel: ObservableObject {
             pomodoro.stop()
             screenCleaning.stopAll()
             cleaningPowerState = nil
-            powerAssertions.releaseAll()
+            powerAssertions.releaseAll(preservingTimedSleepRestore: true)
         }
         if selectedModule == .agenda { refreshAgendaIfEnabled() }
         clipboardMonitor.setEnabled(

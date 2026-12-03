@@ -13,14 +13,15 @@ struct KeepDisplayAwakeNoticeTests {
     private let enableError = "无法开启合盖亮屏，请检查管理员授权后重试。"
     private let restoreError = "无法恢复休眠设置，请重试关闭保持亮屏。"
 
-    @Test(arguments: [false, true])
-    func timedKeepAwakeStartsInactiveAndDisablingItReleasesBothAssertions(disableToolbox: Bool) async throws {
+    @Test(arguments: [false, true], [false, true])
+    func disabledTimedKeepAwakeCompletesOrKeepsRecoveryAvailable(disableToolbox: Bool, restoreFails: Bool) async throws {
         let name = "TimedIdleSleepSettings.\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: name))
         let settingsStore = FeatureSettingsStore(defaults: defaults)
         defer { defaults.removePersistentDomain(forName: name) }
         let manager = AssertionManager()
-        let controller = PowerAssertionController(manager: manager, startLidClosedSession: { _ in SleepSession() })
+        let session = SleepSession()
+        let controller = PowerAssertionController(manager: manager, startLidClosedSession: { _ in session })
         let observation = AppModel.observeTimedIdleSleepSettings(settingsStore, powerAssertions: controller)
         defer { observation.cancel(); controller.releaseAll() }
         #expect(controller.timedIdleSleepPreventionEnabled)
@@ -29,8 +30,10 @@ struct KeepDisplayAwakeNoticeTests {
         controller.setPreventIdleSystemSleep(true)
         let manualIDs = manager.activeIDs
         #expect(await controller.startTimedIdleSleepPrevention(for: 1_800))
+        let deadline = try #require(controller.timedIdleSleepDeadline)
         #expect(manager.activeIDs.count == 3)
         let keyPath = disableToolbox ? \FeatureSettings.toolboxEnabled : \.timedIdleSleepPreventionEnabled
+        session.failStop = restoreFails
 
         let changes = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let watch = controller.objectWillChange.sink { changes.continuation.yield(()) }
@@ -40,13 +43,23 @@ struct KeepDisplayAwakeNoticeTests {
         }
         defer { watch.cancel(); timeout.cancel() }
         settingsStore.settings[keyPath: keyPath] = false
+        if disableToolbox { controller.releaseAll(preservingTimedSleepRestore: true) }
         for await _ in changes.stream {
-            if controller.timedIdleSleepDeadline == nil { break }
+            if controller.timedIdleSleepDeadline == nil || controller.displayAwakeError != nil { break }
+        }
+
+        if restoreFails {
+            #expect(controller.timedIdleSleepDeadline == deadline)
+            #expect(controller.displayAwakeError == "无法恢复休眠设置，请重试结束计时。")
+            if disableToolbox { #expect(manager.activeIDs.isEmpty) }
+            session.failStop = false
+            await controller.cancelTimedIdleSleepPrevention()
+            #expect(!settingsStore.settings[keyPath: keyPath], "Recovery must not re-enable the setting")
         }
 
         #expect(controller.timedIdleSleepDeadline == nil)
-        #expect(manager.activeIDs == manualIDs)
-        #expect(controller.preventIdleSystemSleep)
+        #expect(manager.activeIDs == (disableToolbox ? [] : manualIDs))
+        #expect(controller.preventIdleSystemSleep == !disableToolbox)
         #expect(await !controller.startTimedIdleSleepPrevention(for: 1_800))
         settingsStore.settings[keyPath: keyPath] = true
         #expect(controller.timedIdleSleepDeadline == nil, "A settings change must not restart a previous session")

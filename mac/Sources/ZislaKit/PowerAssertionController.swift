@@ -56,7 +56,7 @@ public final class PowerAssertionController: ObservableObject {
     ) -> Task<Void, Never>
 
     private struct TimedIdleSleepRequest {
-        let assertionIDs: [IOPMAssertionID]
+        var assertionIDs: [IOPMAssertionID]
         let deadline: ContinuousClock.Instant
         let expiryTask: Task<Void, Never>
     }
@@ -299,7 +299,7 @@ public final class PowerAssertionController: ObservableObject {
             lidClosedSession?.session.cancel()
             lidClosedSession = nil
         }
-        releaseTimedIdleSleepRequest(request)
+        if let currentRequest = timedIdleSleepRequest { releaseTimedIdleSleepRequest(currentRequest) }
         timedIdleSleepRequest = nil
     }
 
@@ -353,17 +353,24 @@ public final class PowerAssertionController: ObservableObject {
         acquireActivityDisplay()
     }
 
-    public func releaseAll() {
+    public func releaseAll(preservingTimedSleepRestore: Bool = false) {
         displayRequestRevision &+= 1
-        lidClosedSession?.session.cancel()
-        lidClosedSession = nil
-        displayAwakeError = nil
+        let pendingRestore = preservingTimedSleepRestore && timedIdleSleepRequest != nil
+        if !pendingRestore {
+            lidClosedSession?.session.cancel()
+            lidClosedSession = nil
+            displayAwakeError = nil
+            timedCancellationPending = isChangingDisplayAwake
+        }
         releaseDisplay()
         releaseActivityDisplay()
         releaseSystem()
         if let request = timedIdleSleepRequest { releaseTimedIdleSleepRequest(request) }
-        timedIdleSleepRequest = nil
-        timedCancellationPending = isChangingDisplayAwake
+        if pendingRestore {
+            timedIdleSleepRequest?.assertionIDs = []
+        } else {
+            timedIdleSleepRequest = nil
+        }
         aiActivityActive = false
         keepDisplayAwake = false
         preventIdleSystemSleep = false
