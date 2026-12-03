@@ -84,7 +84,7 @@ export const it = createCatalog({
       shelf: {
         name: 'Scaffale',
         caption:
-          "Tieni i file sullo scaffale per cercare, selezionare e condividere. Crea ZIP o PDF, ridimensiona o converti immagini e invia media alle note o allo studio. Fai clic con il tasto destro su un elemento dello scaffale per fissarlo alla scrivania.",
+          "Tieni i file sullo scaffale per cercare, selezionare e condividere. Crea ZIP o PDF, ridimensiona o converti immagini e invia media alle note o allo studio. Fai clic con il tasto destro su un elemento dello scaffale per fissarlo alla scrivania. Attiva «Mantieni modificabili le istantanee conservate» per tenere l’originale su questo Mac e riprendere a modificare le annotazioni dalle relative schede.",
         points: ['Ricerca e azioni in gruppo', 'Immagini in PDF e Note rapide', 'Modifica video nello studio'],
       },
       clipboard: {
@@ -214,7 +214,7 @@ export const it = createCatalog({
       capture: {
         title: 'Schermate, catture lunghe e fissaggio',
         description:
-          'Cattura, fissa o unisci schermate a scorrimento con scorciatoie personalizzabili. Evidenzia, estrai aree di immagine, arrotonda gli angoli e conserva le annotazioni all’esportazione. Riconosci e copia il testo, traducilo e copia il risultato oppure esporta tabelle riconosciute in .xlsx. Conserva le catture sullo scaffale. Le impostazioni verificano i conflitti con voce e azioni rapide. La finestra si apre nella cartella delle schermate definita in Impostazioni → Posizione di salvataggio. Le schermate fissate restano al loro posto nelle catture successive. Le acquisizioni lunghe supportano lo scorrimento automatico lento e i dispositivi compatibili possono acquisire in HDR. L’aggancio alle finestre include la finestra delle impostazioni. Le immagini fissate seguono le dimensioni della cornice quando usi lo zoom della barra degli strumenti o del trackpad, oppure trascini un angolo.',
+          'Cattura, fissa o unisci schermate a scorrimento con scorciatoie personalizzabili. Evidenzia, estrai aree di immagine, arrotonda gli angoli e conserva le annotazioni all’esportazione. Riconosci e copia il testo, traducilo e copia il risultato oppure esporta tabelle riconosciute in .xlsx. Conserva le catture sullo scaffale. Le impostazioni verificano i conflitti con voce e azioni rapide. La finestra si apre nella cartella delle schermate definita in Impostazioni → Posizione di salvataggio. Le schermate fissate restano al loro posto nelle catture successive. Le acquisizioni lunghe supportano lo scorrimento automatico lento e i dispositivi compatibili possono acquisire in HDR. L’aggancio alle finestre include la finestra delle impostazioni. Le immagini fissate seguono le dimensioni della cornice quando usi lo zoom della barra degli strumenti o del trackpad, oppure trascini un angolo. Attiva «Mantieni modificabili le istantanee conservate» per salvare l’immagine originale e le annotazioni su questo Mac, quindi usa «Continua a modificare» e «Applica modifiche» per aggiornare la scheda.',
         detail: 'Evidenziazione ed estrazione · Riconosci, traduci e copia · Angoli arrotondati e .xlsx',
       },
       voice: {

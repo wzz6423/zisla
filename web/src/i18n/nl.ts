@@ -84,7 +84,7 @@ export const nl = createCatalog({
       shelf: {
         name: 'Plank',
         caption:
-          "Bewaar bestanden op de plank om te zoeken, selecteren en delen. Maak ZIP of PDF, wijzig of converteer afbeeldingen en stuur media naar notities of studio. Klik met de rechtermuisknop op een item op de plank om het op het bureaublad vast te zetten.",
+          "Bewaar bestanden op de plank om te zoeken, selecteren en delen. Maak ZIP of PDF, wijzig of converteer afbeeldingen en stuur media naar notities of studio. Klik met de rechtermuisknop op een item op de plank om het op het bureaublad vast te zetten. Schakel ‘Bewaarde schermafbeeldingen bewerkbaar houden’ in om originelen lokaal te bewaren en annotaties vanaf hun kaart verder te bewerken.",
         points: ['Zoeken en batchacties', 'Afbeeldingen naar PDF en Snelle notities', 'Video’s bewerken in de studio'],
       },
       clipboard: {
@@ -214,7 +214,7 @@ export const nl = createCatalog({
       capture: {
         title: 'Schermafbeeldingen, scrollcaptures en vastzetten',
         description:
-          'Maak, zet vast of voeg scrollende schermafbeeldingen samen met eigen sneltoetsen. Markeer gebieden, haal afbeeldingsdelen eruit, rond hoeken af en behoud annotaties bij export. Herken en kopieer tekst, vertaal en kopieer het resultaat of exporteer herkende tabellen als .xlsx. Bewaar afbeeldingen op de plank. Instellingen controleren conflicten met spraak en snelle acties. Het opslagvenster opent in de screenshotmap onder Instellingen → Opslaglocatie. Vastgezette afbeeldingen blijven bij nieuwe captures staan. Gebruik langzaam automatisch scrollen voor lange schermafbeeldingen; ondersteunde apparaten kunnen HDR vastleggen. Het uitlijnen op vensters omvat ook het instellingenvenster. Vastgezette afbeeldingen schalen mee met hun kader wanneer je zoomt via de werkbalk of het trackpad, of aan een hoek sleept.',
+          'Maak, zet vast of voeg scrollende schermafbeeldingen samen met eigen sneltoetsen. Markeer gebieden, haal afbeeldingsdelen eruit, rond hoeken af en behoud annotaties bij export. Herken en kopieer tekst, vertaal en kopieer het resultaat of exporteer herkende tabellen als .xlsx. Bewaar afbeeldingen op de plank. Instellingen controleren conflicten met spraak en snelle acties. Het opslagvenster opent in de screenshotmap onder Instellingen → Opslaglocatie. Vastgezette afbeeldingen blijven bij nieuwe captures staan. Gebruik langzaam automatisch scrollen voor lange schermafbeeldingen; ondersteunde apparaten kunnen HDR vastleggen. Het uitlijnen op vensters omvat ook het instellingenvenster. Vastgezette afbeeldingen schalen mee met hun kader wanneer je zoomt via de werkbalk of het trackpad, of aan een hoek sleept. Schakel ‘Bewaarde schermafbeeldingen bewerkbaar houden’ in om het origineel en de annotaties lokaal op de plank te bewaren, en gebruik ‘Verder bewerken’ en ‘Bewerkingen toepassen’ om het item bij te werken.',
         detail: 'Markeren en extraheren · Herkennen, vertalen en kopiëren · Ronde hoeken en .xlsx',
       },
       voice: {

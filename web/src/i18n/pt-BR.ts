@@ -84,7 +84,7 @@ export const ptBR = createCatalog({
       shelf: {
         name: 'Prateleira',
         caption:
-          "Guarde arquivos na prateleira para pesquisar, selecionar e compartilhar. Crie ZIP ou PDF, redimensione ou converta imagens e envie mídia para notas ou estúdio. Clique com o botão direito em um item da prateleira para fixá-lo na mesa.",
+          "Guarde arquivos na prateleira para pesquisar, selecionar e compartilhar. Crie ZIP ou PDF, redimensione ou converta imagens e envie mídia para notas ou estúdio. Clique com o botão direito em um item da prateleira para fixá-lo na mesa. Ative “Manter capturas guardadas editáveis” para preservar o original neste Mac e retomar a edição das anotações a partir do cartão.",
         points: ['Busca e ações em lote', 'Imagens para PDF e Notas rápidas', 'Editar vídeos no estúdio'],
       },
       clipboard: {
@@ -214,7 +214,7 @@ export const ptBR = createCatalog({
       capture: {
         title: 'Capturas, rolagem e fixação',
         description:
-          'Capture, fixe ou una capturas com rolagem usando atalhos personalizáveis. Destaque áreas, extraia partes da imagem, arredonde cantos e preserve anotações ao exportar. Reconheça e copie texto, traduza e copie o resultado ou exporte tabelas reconhecidas como .xlsx. Guarde capturas na prateleira. Os ajustes verificam conflitos com voz e Ações Rápidas. A caixa de diálogo abre na pasta de capturas definida em Ajustes → Local de salvamento. Capturas fixadas permanecem ao capturar novamente. Capturas longas podem usar rolagem automática lenta; dispositivos compatíveis podem capturar HDR. A seleção automática de janelas inclui a janela de ajustes do zisla. As imagens fixadas acompanham o tamanho da moldura ao usar o zoom da barra de ferramentas ou do trackpad, ou ao arrastar um canto.',
+          'Capture, fixe ou una capturas com rolagem usando atalhos personalizáveis. Destaque áreas, extraia partes da imagem, arredonde cantos e preserve anotações ao exportar. Reconheça e copie texto, traduza e copie o resultado ou exporte tabelas reconhecidas como .xlsx. Guarde capturas na prateleira. Os ajustes verificam conflitos com voz e Ações Rápidas. A caixa de diálogo abre na pasta de capturas definida em Ajustes → Local de salvamento. Capturas fixadas permanecem ao capturar novamente. Capturas longas podem usar rolagem automática lenta; dispositivos compatíveis podem capturar HDR. A seleção automática de janelas inclui a janela de ajustes do zisla. As imagens fixadas acompanham o tamanho da moldura ao usar o zoom da barra de ferramentas ou do trackpad, ou ao arrastar um canto. Ative “Manter capturas guardadas editáveis” para manter o original e as anotações neste Mac, depois escolha “Continuar editando” e “Aplicar edições” para atualizar o item guardado.',
         detail: 'Destaque e extração · Reconhecimento, tradução e cópia · Cantos arredondados e .xlsx',
       },
       voice: {

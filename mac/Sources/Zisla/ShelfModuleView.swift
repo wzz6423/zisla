@@ -745,16 +745,34 @@ struct ShelfItemView: View {
                     onSelect: onSelect,
                     makeContextMenu: menuActions.map { actions in { Self.contextMenu(actions) } }
                 )
-                .frame(width: 124, height: onEdit == nil ? 48 : 32)
-                Text(item.screenshotMetadata?.source.applicationName ?? AppLocalization.text("截图"))
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                if let onEdit {
-                    Button(AppLocalization.text("继续编辑"), action: onEdit)
-                        .buttonStyle(.bordered)
-                        .controlSize(.mini)
+                .frame(width: 124, height: 48)
+                HStack(spacing: 4) {
+                    Text(item.screenshotMetadata?.source.applicationName ?? AppLocalization.text("截图"))
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let onEdit {
+                        Button(action: onEdit) {
+                            Text(AppLocalization.text("继续编辑"))
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                        .strokeBorder(Color.strokeCard, lineWidth: 0.5)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .layoutPriority(1)
+                        .help(AppLocalization.text("继续编辑"))
+                    }
                 }
+                .frame(width: 124, height: 16)
             }
             .padding(8)
             .frame(width: 140, height: 84, alignment: .topLeading)

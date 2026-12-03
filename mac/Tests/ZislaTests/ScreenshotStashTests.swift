@@ -294,6 +294,157 @@ struct ScreenshotStashTests {
     }
 
     @Test
+    func editableScreenshotCardPlacesContinueEditingRightAlignedOnTitleRow() async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let metadata = ShelfScreenshotMetadata(
+            source: ScreenshotSourceSnapshot(applicationName: nil, bundleIdentifier: nil, processIdentifier: nil),
+            isLongScreenshot: false,
+            initialCaptureRect: .zero,
+            captureRect: .zero,
+            screenFrame: nil,
+            displayIdentifier: nil,
+            pixelWidth: 320,
+            pixelHeight: 160
+        )
+        let item = FileShelfItem(
+            id: UUID(),
+            url: URL(fileURLWithPath: "/nonexistent.png"),
+            addedAt: Date(),
+            bookmarkData: Data(),
+            screenshotMetadata: metadata,
+            hasEditableScreenshot: true
+        )
+        var editCount = 0
+        let host = NSHostingView(rootView: ShelfItemView(
+            item: item,
+            onOpen: {},
+            onCopy: {},
+            onSave: {},
+            onEdit: { editCount += 1 },
+            onSendToQuickNote: {},
+            onRemove: { _ in }
+        ))
+        let size = CGSize(width: 140, height: 84)
+        #expect(host.fittingSize == size)
+        let window = NSWindow(
+            contentRect: CGRect(origin: .zero, size: size),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0
+        window.contentView = host
+        defer { window.close() }
+        for _ in 0..<3 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+        let thumbnail = try #require(findSubview(FileShelfDraggingView.self, in: host))
+        let thumbnailFrame = thumbnail.convert(thumbnail.bounds, to: host)
+        #expect(abs(thumbnailFrame.height - 48) <= 0.5)
+
+        let objects = accessibilityObjects(in: host)
+        let titleLabel = AppLocalization.text("截图")
+        let editLabel = AppLocalization.text("继续编辑")
+        let titleElement = try #require(objects.first { accessibilityText($0) == titleLabel } as? any NSAccessibilityElementProtocol)
+        let editElement = try #require(objects.first {
+            (accessibilityValue($0, "accessibilityRole") as? String) == NSAccessibility.Role.button.rawValue
+                && accessibilityText($0) == editLabel
+        })
+        let editFrameElement = try #require(editElement as? any NSAccessibilityElementProtocol)
+        let titleFrame = window.convertFromScreen(titleElement.accessibilityFrame())
+        let editFrame = window.convertFromScreen(editFrameElement.accessibilityFrame())
+        #expect(abs(editFrame.midY - titleFrame.midY) <= 2)
+        #expect(editFrame.minX >= titleFrame.maxX - 0.5)
+        #expect(abs((size.width - 8) - editFrame.maxX) <= 2)
+        #expect(editFrame.minY >= 6 && editFrame.maxY <= size.height - 6)
+        #expect(editElement.perform(NSSelectorFromString("accessibilityPerformPress")) != nil)
+        #expect(editCount == 1)
+    }
+
+    @Test(arguments: [ScreenshotEditorMode.stashedScreenshot, .localImage], [CGFloat(780), 1_200])
+    func standaloneToolbarOmitsDragHandleAndSpansFullWidth(mode: ScreenshotEditorMode, width: CGFloat) async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let defaultsName = "zisla-standalone-toolbar-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: defaultsName))
+        let settings = FeatureSettingsStore(defaults: defaults)
+        defer {
+            settings.flushPendingChanges()
+            defaults.removePersistentDomain(forName: defaultsName)
+        }
+
+        let withHandle = ScreenshotToolbarLayout.contentWidth(forControlCount: 14, includesDragHandle: true)
+        let withoutHandle = ScreenshotToolbarLayout.contentWidth(forControlCount: 14, includesDragHandle: false)
+        #expect(withHandle - withoutHandle == ScreenshotToolbarLayout.dragHandleWidth + ScreenshotToolbarLayout.spacing)
+        let withStatus = ScreenshotToolbarLayout.contentWidth(
+            forControlCount: 14,
+            statusMessage: "Saved",
+            includesDragHandle: false
+        )
+        #expect(withStatus == withoutHandle + ScreenshotToolbarLayout.statusWidth(for: "Saved") + ScreenshotToolbarLayout.spacing)
+
+        let size = CGSize(width: width, height: 540)
+        let model = ScreenshotEditorModel(image: try makeImage())
+        let editor = ScreenshotEditorView(
+            model: model,
+            selectionState: ScreenshotAnnotationSelectionState(),
+            settingsStore: settings,
+            mode: mode,
+            onClose: {},
+            onCopy: {},
+            onPinToggle: { _ in },
+            onLongCapture: {}
+        )
+        let host = NSHostingView(rootView: editor.frame(width: size.width, height: size.height))
+        let window = NSWindow(
+            contentRect: CGRect(origin: .zero, size: size),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0
+        window.contentView = host
+        defer { window.close() }
+        for _ in 0..<3 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+
+        #expect(findSubview(ScreenshotToolbarDragHandleView.self, in: host) == nil)
+        let scrollView = try #require(findSubview(NSScrollView.self, in: host))
+        let scrollFrame = scrollView.convert(scrollView.bounds, to: nil)
+        #expect(abs(scrollFrame.minX) <= 0.5)
+        #expect(abs(scrollFrame.width - width) <= 0.5)
+        #expect(abs(scrollFrame.minY) <= 0.5)
+        #expect(abs(scrollFrame.height - ScreenshotToolbarLayout.height) <= 0.5)
+
+        let toolbarRoles: Set<String> = ["AXButton", "AXMenuButton", "AXPopUpButton"]
+        let toolbarButtons = accessibilityObjects(in: host).compactMap { object -> (NSObject, CGRect)? in
+            guard let role = accessibilityValue(object, "accessibilityRole") as? String,
+                  toolbarRoles.contains(role),
+                  let element = object as? any NSAccessibilityElementProtocol else { return nil }
+            let frame = window.convertFromScreen(element.accessibilityFrame())
+            let inToolbarBand = frame.minY >= scrollFrame.minY - 1 && frame.maxY <= scrollFrame.maxY + 1
+            return frame.width > 0 && inToolbarBand ? (object, frame) : nil
+        }
+        #expect(toolbarButtons.count == editor.toolbarControlCount)
+        let leftmost = try #require(toolbarButtons.min { $0.1.minX < $1.1.minX })
+        #expect(abs(leftmost.1.minX - ScreenshotToolbarLayout.horizontalPadding) <= 2)
+        let rightmost = try #require(toolbarButtons.max { $0.1.maxX < $1.1.maxX })
+        let expectedWidth = ScreenshotToolbarLayout.contentWidth(
+            forControlCount: editor.toolbarControlCount,
+            includesDragHandle: false
+        )
+        let expectedRightEdge = (width >= expectedWidth + ScreenshotToolbarLayout.spacing ? width : expectedWidth)
+            - ScreenshotToolbarLayout.horizontalPadding
+        #expect(abs(expectedRightEdge - rightmost.1.maxX) <= 2)
+    }
+
+    @Test
     func screenshotNativeContextMenuPreviewsCopiesSavesAndDeletesOnlyThisObject() throws {
         var actions: [String] = []
         let view = FileShelfDraggingView(frame: CGRect(x: 0, y: 0, width: 124, height: 48))
@@ -395,6 +546,31 @@ struct ScreenshotStashTests {
         window.alphaValue = 0
         let host = try #require(window.contentView as? NSHostingView<AppLanguageEnvironment<ScreenshotEditorView>>)
         return host.rootView.content
+    }
+
+    private func findSubview<T: NSView>(_ type: T.Type, in view: NSView) -> T? {
+        if let match = view as? T { return match }
+        for subview in view.subviews {
+            if let match = findSubview(type, in: subview) { return match }
+        }
+        return nil
+    }
+
+    private func accessibilityObjects(in root: NSObject) -> [NSObject] {
+        [root] + (accessibilityValue(root, "accessibilityChildren") as? [NSObject] ?? []).flatMap(accessibilityObjects(in:))
+    }
+
+    private func accessibilityValue(_ object: NSObject, _ selectorName: String) -> Any? {
+        let selector = NSSelectorFromString(selectorName)
+        guard object.responds(to: selector) else { return nil }
+        return object.value(forKey: selectorName)
+    }
+
+    private func accessibilityText(_ object: NSObject) -> String? {
+        for key in ["accessibilityTitle", "accessibilityLabel", "accessibilityValue"] {
+            if let text = accessibilityValue(object, key) as? String, !text.isEmpty { return text }
+        }
+        return nil
     }
 }
 

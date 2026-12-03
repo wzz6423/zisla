@@ -82,7 +82,7 @@ export const de: SiteContent = {
       shelf: {
         name: 'Ablage',
         caption:
-          "Dateien auf der Ablage suchen, auswählen und teilen. ZIP oder PDF erstellen, Bilder skalieren oder konvertieren und an Notizen oder das Studio senden. Klicken Sie mit der rechten Maustaste auf einen Eintrag in der Ablage, um ihn auf dem Schreibtisch anzuheften.",
+          "Dateien auf der Ablage suchen, auswählen und teilen. ZIP oder PDF erstellen, Bilder skalieren oder konvertieren und an Notizen oder das Studio senden. Klicken Sie mit der rechten Maustaste auf einen Eintrag in der Ablage, um ihn auf dem Schreibtisch anzuheften. Aktiviere „Zwischengelagerte Screenshots bearbeitbar halten“, um Originale lokal zu behalten und Anmerkungen direkt über die Karten weiterzubearbeiten.",
         points: ['Suche und Sammelaktionen', 'Bilder als PDF und Schnellnotizen', 'Videos im Studio bearbeiten'],
       },
       clipboard: {
@@ -227,7 +227,7 @@ export const de: SiteContent = {
       capture: {
         title: 'Bildschirmfotos, Scroll-Aufnahmen und Anheften',
         description:
-          'Erstellen, anheften oder verbinden Sie scrollende Screenshots mit eigenen Kurzbefehlen. Markieren Sie Bereiche, extrahieren Sie Bildteile, runden Sie Ecken ab und behalten Sie Anmerkungen beim Export. Erkennen und kopieren Sie Text, übersetzen und kopieren Sie ihn oder exportieren Sie erkannte Tabellen als .xlsx. Legen Sie Screenshots in der Ablage ab. Kurzbefehle werden auf Konflikte mit Spracheingabe und Schnellaktionen geprüft. Der Speicherdialog öffnet sich im Screenshotordner unter Einstellungen → Speicherort. Angeheftete Screenshots bleiben bei weiteren Aufnahmen erhalten. Lange Aufnahmen unterstützen langsames automatisches Scrollen; auf kompatiblen Geräten sind HDR-Bildschirmfotos möglich. Das Einrasten an Fenstern berücksichtigt auch das Einstellungsfenster von zisla. Angeheftete Bilder passen sich ihrem Rahmen an, wenn Sie über die Werkzeugleiste oder das Trackpad zoomen oder eine Ecke ziehen.',
+          'Erstellen, anheften oder verbinden Sie scrollende Screenshots mit eigenen Kurzbefehlen. Markieren Sie Bereiche, extrahieren Sie Bildteile, runden Sie Ecken ab und behalten Sie Anmerkungen beim Export. Erkennen und kopieren Sie Text, übersetzen und kopieren Sie ihn oder exportieren Sie erkannte Tabellen als .xlsx. Legen Sie Screenshots in der Ablage ab. Kurzbefehle werden auf Konflikte mit Spracheingabe und Schnellaktionen geprüft. Der Speicherdialog öffnet sich im Screenshotordner unter Einstellungen → Speicherort. Angeheftete Screenshots bleiben bei weiteren Aufnahmen erhalten. Lange Aufnahmen unterstützen langsames automatisches Scrollen; auf kompatiblen Geräten sind HDR-Bildschirmfotos möglich. Das Einrasten an Fenstern berücksichtigt auch das Einstellungsfenster von zisla. Angeheftete Bilder passen sich ihrem Rahmen an, wenn Sie über die Werkzeugleiste oder das Trackpad zoomen oder eine Ecke ziehen. Aktiviere „Zwischengelagerte Screenshots bearbeitbar halten“, um Originalbild und Anmerkungen lokal in der Ablage zu behalten, und aktualisiere Einträge über „Weiter bearbeiten“ und „Änderungen anwenden“.',
         detail: 'Markieren und extrahieren · Erkennen, übersetzen und kopieren · Runde Ecken und .xlsx',
       },
       voice: {

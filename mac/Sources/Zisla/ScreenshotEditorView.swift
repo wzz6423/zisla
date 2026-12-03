@@ -3738,12 +3738,17 @@ enum ScreenshotToolbarLayout {
         contentWidth(forControlCount: controlCount)
     }
 
-    static func contentWidth(forControlCount count: Int, statusMessage: String? = nil) -> CGFloat {
-        horizontalPadding * 2
-            + dragHandleWidth
+    static func contentWidth(
+        forControlCount count: Int,
+        statusMessage: String? = nil,
+        includesDragHandle: Bool = true
+    ) -> CGFloat {
+        let itemCount = (includesDragHandle ? 1 : 0) + count + (statusMessage == nil ? 0 : 1)
+        return horizontalPadding * 2
+            + (includesDragHandle ? dragHandleWidth : 0)
             + CGFloat(count) * controlWidth
-            + CGFloat(count) * spacing
-            + (statusMessage.map { statusWidth(for: $0) + spacing } ?? 0)
+            + (statusMessage.map(statusWidth(for:)) ?? 0)
+            + CGFloat(max(0, itemCount - 1)) * spacing
     }
 
     static func statusWidth(for message: String) -> CGFloat {
@@ -5221,7 +5226,7 @@ struct ScreenshotEditorView: View {
             + (model.canUndo ? 1 : 0)
             + (model.canRedo ? 1 : 0)
             + (mode == .screenshot && model.isLongCapturePreviewing ? 2 : 0)
-            + (model.hasLongCaptureResult && !model.isLongCapturePreviewing ? 2 : 0)
+            + (mode != .localImage && model.hasLongCaptureResult && !model.isLongCapturePreviewing ? 2 : 0)
     }
 
     init(
@@ -5398,31 +5403,11 @@ struct ScreenshotEditorView: View {
 
     private var standaloneToolbar: some View {
         GeometryReader { proxy in
-            let bounds = CGRect(origin: .zero, size: proxy.size)
-            let toolbarSize = CGSize(
-                width: ScreenshotToolbarLayout.viewportWidth(
-                    availableWidth: proxy.size.width,
-                    controlCount: toolbarControlCount,
-                    statusMessage: model.statusMessage
-                ),
-                height: ScreenshotToolbarLayout.height
+            toolbar(
+                viewportWidth: proxy.size.width,
+                showsDragHandle: false,
+                isFloating: false
             )
-            let restingCenter = ScreenshotToolbarLayout.clampedCenter(
-                toolbarCenter ?? CGPoint(x: bounds.midX, y: bounds.midY),
-                toolbarSize: toolbarSize,
-                in: bounds
-            )
-
-            ScreenshotToolbarDragWrapper(
-                restingCenter: restingCenter,
-                toolbarSize: toolbarSize,
-                bounds: bounds,
-                onDragEnd: { newCenter in
-                    toolbarCenter = newCenter
-                }
-            ) {
-                toolbar(viewportWidth: toolbarSize.width)
-            }
         }
         .frame(height: ScreenshotToolbarLayout.height)
     }
@@ -6500,10 +6485,32 @@ struct ScreenshotEditorView: View {
         .allowsHitTesting(false)
     }
 
-    private func toolbar(viewportWidth: CGFloat, popoverEdge: Edge = .bottom) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+    @ViewBuilder
+    private func toolbar(
+        viewportWidth: CGFloat,
+        popoverEdge: Edge = .bottom,
+        showsDragHandle: Bool = true,
+        isFloating: Bool = true
+    ) -> some View {
+        let clampedViewportWidth = max(0, viewportWidth)
+        let contentWidth = ScreenshotToolbarLayout.contentWidth(
+            forControlCount: toolbarControlCount,
+            statusMessage: model.statusMessage,
+            includesDragHandle: showsDragHandle
+        )
+        // Separate trailing actions only when the docked bar has enough slack for Spacer plus one HStack gap.
+        let splitsTrailingActions = !isFloating
+            && clampedViewportWidth >= contentWidth + ScreenshotToolbarLayout.spacing
+        let rowWidth = max(
+            0,
+            (isFloating ? contentWidth : max(clampedViewportWidth, contentWidth))
+                - ScreenshotToolbarLayout.horizontalPadding * 2
+        )
+        let scrollContent = ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: ScreenshotToolbarLayout.spacing) {
-                toolbarDragHandle
+                if showsDragHandle {
+                    toolbarDragHandle
+                }
                 ForEach(ScreenshotTool.allCases.filter { $0 != .mosaic && $0 != .extraction }) { tool in
                     toolButtonWithMenu(tool, popoverEdge: popoverEdge)
                 }
@@ -6540,13 +6547,16 @@ struct ScreenshotEditorView: View {
                         iconButton("checkmark", title: AppLocalization.text("完成")) { onLongCaptureFinish() }
                     }
                 }
-                if model.hasLongCaptureResult {
+                if mode != .localImage && model.hasLongCaptureResult {
                     iconButton("minus.magnifyingglass", title: AppLocalization.text("缩小")) {
                         updateCanvasZoom(to: canvasZoom - 0.1)
                     }
                     iconButton("plus.magnifyingglass", title: AppLocalization.text("放大")) {
                         updateCanvasZoom(to: canvasZoom + 0.1)
                     }
+                }
+                if splitsTrailingActions {
+                    Spacer(minLength: 0)
                 }
                 if mode == .screenshot {
                     iconButton(model.isPinned ? "pin.fill" : "pin", title: model.isPinned ? AppLocalization.text("取消置顶") : AppLocalization.text("钉图")) {
@@ -6573,26 +6583,32 @@ struct ScreenshotEditorView: View {
                 iconButton("xmark", title: AppLocalization.text("关闭")) { onClose() }
             }
             .frame(
-                width: ScreenshotToolbarLayout.contentWidth(forControlCount: toolbarControlCount, statusMessage: model.statusMessage)
-                    - ScreenshotToolbarLayout.horizontalPadding * 2,
-                height: ScreenshotToolbarLayout.height
+                width: rowWidth,
+                height: ScreenshotToolbarLayout.height,
+                alignment: isFloating ? .center : .leading
             )
             .padding(.horizontal, ScreenshotToolbarLayout.horizontalPadding)
             .fixedSize(horizontal: true, vertical: false)
         }
-        .frame(width: viewportWidth, height: ScreenshotToolbarLayout.height)
-        .background(.ultraThinMaterial, in: RoundedRectangle(
-            cornerRadius: ScreenshotToolbarLayout.cornerRadius,
-            style: .continuous
-        ))
-        .overlay {
-            RoundedRectangle(
-                cornerRadius: ScreenshotToolbarLayout.cornerRadius,
-                style: .continuous
-            )
-            .stroke(.white.opacity(ScreenshotToolbarLayout.borderOpacity), lineWidth: 1)
+        .frame(width: clampedViewportWidth, height: ScreenshotToolbarLayout.height)
+
+        if isFloating {
+            scrollContent
+                .background(.ultraThinMaterial, in: RoundedRectangle(
+                    cornerRadius: ScreenshotToolbarLayout.cornerRadius,
+                    style: .continuous
+                ))
+                .overlay {
+                    RoundedRectangle(
+                        cornerRadius: ScreenshotToolbarLayout.cornerRadius,
+                        style: .continuous
+                    )
+                    .stroke(.white.opacity(ScreenshotToolbarLayout.borderOpacity), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
+        } else {
+            scrollContent
         }
-        .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
     }
 
     private func updateCanvasZoom(to proposedZoom: CGFloat) {

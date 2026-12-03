@@ -83,7 +83,7 @@ export const fr: SiteContent = {
       shelf: {
         name: 'Casier',
         caption:
-          "Gardez vos fichiers sur l’étagère pour chercher, sélectionner et partager. Créez un ZIP ou PDF, redimensionnez ou convertissez les images, puis envoyez vers les notes ou le studio. Faites un clic droit sur un élément du casier pour l’épingler sur le bureau.",
+          "Gardez vos fichiers sur l’étagère pour chercher, sélectionner et partager. Créez un ZIP ou PDF, redimensionnez ou convertissez les images, puis envoyez vers les notes ou le studio. Faites un clic droit sur un élément du casier pour l’épingler sur le bureau. Activez « Garder les captures mises de côté modifiables » pour conserver l’image d’origine sur ce Mac et reprendre l’édition des annotations depuis leur carte.",
         points: ['Recherche et actions groupées', 'Images vers PDF et Notes rapides', 'Montage vidéo dans le studio'],
       },
       clipboard: {
@@ -232,7 +232,7 @@ export const fr: SiteContent = {
       capture: {
         title: 'Captures, captures défilantes et épinglage',
         description:
-          'Capturez, épinglez ou assemblez des captures défilantes avec des raccourcis personnalisables. Surlignez, extrayez des zones d’image, arrondissez les coins et conservez les annotations à l’export. Reconnaissez et copiez du texte, traduisez-le puis copiez le résultat, ou exportez les tableaux reconnus en .xlsx. Rangez les captures dans l’étagère. Les réglages vérifient les conflits avec la dictée et les actions rapides. La boîte de dialogue s’ouvre dans le dossier de captures défini dans Réglages → Emplacement de sauvegarde. Les captures épinglées restent en place lors d’une nouvelle capture. Utilisez le défilement automatique lent pour les captures longues et capturez en HDR sur les appareils compatibles. L’accrochage aux fenêtres inclut la fenêtre des réglages de zisla. Les images épinglées suivent la taille de leur cadre lors du zoom par la barre d’outils, le trackpad ou le déplacement d’un coin.',
+          'Capturez, épinglez ou assemblez des captures défilantes avec des raccourcis personnalisables. Surlignez, extrayez des zones d’image, arrondissez les coins et conservez les annotations à l’export. Reconnaissez et copiez du texte, traduisez-le puis copiez le résultat, ou exportez les tableaux reconnus en .xlsx. Rangez les captures dans l’étagère. Les réglages vérifient les conflits avec la dictée et les actions rapides. La boîte de dialogue s’ouvre dans le dossier de captures défini dans Réglages → Emplacement de sauvegarde. Les captures épinglées restent en place lors d’une nouvelle capture. Utilisez le défilement automatique lent pour les captures longues et capturez en HDR sur les appareils compatibles. L’accrochage aux fenêtres inclut la fenêtre des réglages de zisla. Les images épinglées suivent la taille de leur cadre lors du zoom par la barre d’outils, le trackpad ou le déplacement d’un coin. Activez « Garder les captures mises de côté modifiables » pour conserver l’original et les annotations sur ce Mac, puis utilisez « Poursuivre l’édition » et « Appliquer les modifications » pour mettre à jour la capture.',
         detail: 'Surlignage et extraction · Reconnaissance, traduction et copie · Coins arrondis et .xlsx',
       },
       voice: {
