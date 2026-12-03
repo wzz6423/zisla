@@ -278,6 +278,12 @@ export const de: SiteContent = {
           'Entdecke OpenScreen für Bildschirmaufnahmen und Videoschnitt, DockDoor für Fenstervorschauen und App-Wechsel sowie Zshell als nativen macOS-Terminal-Arbeitsbereich. Diese Drittanbieter-Apps werden separat installiert.',
         detail: 'Desktop-Werkzeuge entdecken · Drittanbieter-Apps · Separate Installation',
       },
+      commandPalette: {
+        title: 'Befehlspalette',
+        description:
+          'Durchsuche Inselmodule, Funktionsschalter, Einstellungen und Werkzeuge per Tastatur, um direkt zum Ziel zu springen oder Schalter umzulegen. Die Suche unterstützt alle verfügbaren Sprachen sowie chinesisches Pinyin und Anfangsbuchstaben. Aktiviere in derselben Einstellungsgruppe Apple-Kurzbefehle für diesen Mac oder sende Anfragen über ein importiertes Anmeldeprofil für eine KI-CLI und lies Antworten direkt in der Palette. Aktivierung unter Einstellungen → Funktionen → Fenster; öffnet standardmäßig mit ⌥⌘K oder einer eigenen globalen Kombination.',
+        detail: 'Mehrsprachige und Pinyin-Suche · Apple-Kurzbefehle & KI-CLI · Standard ⌥⌘K',
+      },
     },
   },
   ai: {

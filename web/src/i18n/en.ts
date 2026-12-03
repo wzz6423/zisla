@@ -263,6 +263,12 @@ export const en: SiteContent = {
           'Discover OpenScreen for screen recording and video editing, DockDoor for window previews and app switching, and Zshell for a native macOS terminal workspace. These third-party apps are installed separately.',
         detail: 'Discover desktop tools · Third-party apps · Separate installation',
       },
+      commandPalette: {
+        title: 'Command Palette',
+        description:
+          'Search island modules, feature switches, settings and tools from the keyboard, then jump straight to a destination or toggle a switch. Supports searching in any supported language or Chinese pinyin and initials. Optionally list and run Apple Shortcuts on your Mac, or send a prompt to an imported AI CLI login profile and read the reply in place. Enable it in Settings → Features → Window; opens with ⌥⌘K by default or any custom global shortcut.',
+        detail: 'Multilingual and pinyin search · Apple Shortcuts and AI CLI · ⌥⌘K by default',
+      },
     },
   },
   ai: {

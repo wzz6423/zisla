@@ -264,6 +264,12 @@ export const it = createCatalog({
           'Scopri OpenScreen per registrazione e montaggio video, DockDoor per anteprime delle finestre e cambio di app, e Zshell come spazio di lavoro del terminale nativo di macOS. Sono app di terze parti da installare separatamente.',
         detail: 'Scopri strumenti per il desktop · App di terze parti · Installazione separata',
       },
+      commandPalette: {
+        title: 'Tavolozza dei comandi',
+        description:
+          'Cerca con la tastiera moduli dell’isola, interruttori, impostazioni e strumenti per aprire subito la destinazione o cambiare stato. Supporta la ricerca in tutte le lingue disponibili, oltre al pinyin cinese completo e alle iniziali. Attiva Comandi rapidi Apple nello stesso gruppo per eseguire i comandi rapidi presenti sul Mac, oppure invia richieste tramite un profilo di accesso importato per la CLI di IA leggendo la risposta direttamente nella tavolozza. Si attiva in Impostazioni → Funzionalità → Finestra e si apre con ⌥⌘K in modo predefinito o con una scorciatoia globale personalizzata.',
+        detail: 'Ricerca multilingue e pinyin · Comandi rapidi Apple e CLI di IA · ⌥⌘K predefinito',
+      },
     },
   },
   ai: {

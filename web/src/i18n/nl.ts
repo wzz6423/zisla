@@ -264,6 +264,12 @@ export const nl = createCatalog({
           'Ontdek OpenScreen voor schermopnamen en videobewerking, DockDoor voor venstervoorbeelden en appwissels en Zshell als native macOS-terminalwerkruimte. Deze apps van andere ontwikkelaars installeer je apart.',
         detail: 'Ontdek bureaubladtools · Apps van derden · Aparte installatie',
       },
+      commandPalette: {
+        title: 'Opdrachtenpalet',
+        description:
+          'Zoek met het toetsenbord naar eilandmodules, schakelaars, instellingen en hulpmiddelen om direct een bestemming te openen of een schakelaar om te zetten. Ondersteunt zoeken in elke beschikbare taal én Chinees pinyin en beginletters. Schakel Apple Opdrachten in dezelfde groep in om bestaande opdrachten op deze Mac uit te voeren, of stuur een prompt naar een geïmporteerd aanmeldprofiel van een AI-CLI en lees het antwoord in het palet. Schakel het in via Instellingen → Functies → Venster; opent standaard met ⌥⌘K of een eigen globale toetscombinatie.',
+        detail: 'Meertalig en pinyin zoeken · Apple Opdrachten en AI-CLI · Standaard ⌥⌘K',
+      },
     },
   },
   ai: {

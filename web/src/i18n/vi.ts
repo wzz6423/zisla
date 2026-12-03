@@ -166,6 +166,12 @@ export const vi = createCatalog({
           'Khám phá OpenScreen để ghi và biên tập video, DockDoor để xem trước cửa sổ và đổi ứng dụng, cùng Zshell làm không gian làm việc terminal gốc cho macOS. Đây là ứng dụng bên thứ ba được cài riêng.',
         detail: 'Khám phá công cụ máy tính · Ứng dụng bên thứ ba · Cài đặt riêng',
       },
+      commandPalette: {
+        title: 'Bảng lệnh',
+        description:
+          'Tìm mô-đun trên đảo, công tắc, cài đặt và công cụ bằng bàn phím để mở ngay mục tương ứng hoặc đổi trạng thái công tắc. Hỗ trợ tìm kiếm bằng mọi ngôn ngữ được hỗ trợ cũng như pinyin tiếng Trung đầy đủ và chữ cái đầu. Bật Phím tắt của Apple trong cùng nhóm để chạy các phím tắt có sẵn trên máy Mac, hoặc gửi lời nhắc tới hồ sơ đăng nhập AI CLI đã nhập và xem phản hồi ngay trong bảng lệnh. Bật tại Cài đặt → Tính năng → Cửa sổ; mở mặc định bằng ⌥⌘K hoặc phím tắt toàn hệ thống tùy chỉnh.',
+        detail: 'Tìm đa ngôn ngữ và pinyin · Phím tắt Apple và AI CLI · Mặc định ⌥⌘K',
+      },
     },
   },
   ai: {

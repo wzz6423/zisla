@@ -181,7 +181,7 @@ test('the actual film entries render every native module and advertised feature'
     imageTools: ['creative', 'Subject.png'], audioTools: ['creative', 'Interview-normalize.wav'],
   };
   const website = readFileSync(new URL('../../web/src/content.ts', import.meta.url), 'utf8');
-  const advertised = website.match(/crossModuleFeatureIds = \[([\s\S]*?)\]/)[1];
+  const advertised = website.match(/launchFilmFeatureIds = \[([\s\S]*?)\]/)[1];
   assert.deepEqual(Object.keys(featureCoverage).sort(), [...advertised.matchAll(/'([^']+)'/g)].map((match) => match[1]).sort());
   for (const [feature, [scene, outcome]] of Object.entries({...moduleCoverage, ...featureCoverage})) {
     assert.ok(rendered.get(scene).includes(outcome), `${feature}: its advertised outcome never appears in the actual film`);

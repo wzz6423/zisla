@@ -166,6 +166,12 @@ export const id = createCatalog({
           'Temukan OpenScreen untuk rekaman dan edit video, DockDoor untuk pratinjau jendela dan pergantian aplikasi, serta Zshell sebagai ruang kerja terminal native macOS. Aplikasi pihak ketiga ini dipasang terpisah.',
         detail: 'Temukan alat desktop · Aplikasi pihak ketiga · Instalasi terpisah',
       },
+      commandPalette: {
+        title: 'Palet Perintah',
+        description:
+          'Cari modul pulau, sakelar, pengaturan, dan alat lewat papan ketik untuk langsung membuka tujuan atau mengubah sakelar. Mendukung pencarian dalam semua bahasa yang didukung serta pinyin Mandarin lengkap maupun inisial. Aktifkan Pintasan Apple di kelompok pengaturan yang sama untuk menjalankan pintasan di Mac ini, atau kirim permintaan ke profil masuk AI CLI yang diimpor dan baca jawabannya di dalam palet. Aktifkan di Pengaturan → Fitur → Jendela; terbuka dengan ⌥⌘K secara bawaan atau pintasan global pilihan Anda.',
+        detail: 'Pencarian multibahasa dan pinyin · Pintasan Apple dan AI CLI · Bawaan ⌥⌘K',
+      },
     },
   },
   ai: {

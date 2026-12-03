@@ -283,6 +283,12 @@ export const fr: SiteContent = {
           'Découvrez OpenScreen pour la capture vidéo et le montage, DockDoor pour les aperçus de fenêtres et le changement d’app, et Zshell pour un espace de travail de terminal natif macOS. Ces applications tierces s’installent séparément.',
         detail: 'Découvrir des outils de bureau · Apps tierces · Installation séparée',
       },
+      commandPalette: {
+        title: 'Palette de commandes',
+        description:
+          'Recherchez au clavier les modules de l’îlot, les interrupteurs, les réglages et les outils pour ouvrir une destination ou basculer une option. La recherche fonctionne dans toutes les langues prises en charge, ainsi qu’en pinyin chinois complet ou par initiales. Activez Raccourcis Apple dans le même groupe pour lancer les raccourcis présents sur ce Mac, ou envoyez une demande à un profil de connexion importé d’une IA en ligne de commande et lisez la réponse dans la palette. Activez-la dans Réglages → Fonctionnalités → Fenêtre ; elle s’ouvre par défaut avec ⌥⌘K ou un raccourci global personnalisé.',
+        detail: 'Recherche multilingue et pinyin · Raccourcis Apple et IA CLI · ⌥⌘K par défaut',
+      },
     },
   },
   ai: {

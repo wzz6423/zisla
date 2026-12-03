@@ -167,6 +167,12 @@ export const tr = createCatalog({
           'Kayıt ve video düzenleme için OpenScreen, pencere önizleme ve uygulama geçişi için DockDoor, macOS için yerel terminal çalışma alanı olarak Zshell uygulamalarını keşfedin. Bunlar ayrı kurulan üçüncü taraf uygulamalardır.',
         detail: 'Masaüstü araçları keşfedin · Üçüncü taraf uygulamalar · Ayrı kurulum',
       },
+      commandPalette: {
+        title: 'Komut Paleti',
+        description:
+          'Ada modüllerini, açma kapama seçeneklerini, ayarları ve araçları klavyeyle arayıp ilgili yeri açın veya seçeneği hemen değiştirin. Desteklenen tüm dillerde ve Çince pinyin ile baş harfleriyle aramayı destekler. Aynı ayar grubunda Apple Kestirmeleri’ni açarak bu Mac’teki kestirmeleri çalıştırabilir ya da içe aktarılan yapay zekâ CLI oturum açma profiline istem gönderip yanıtı palette okuyabilirsiniz. Ayarlar → Özellikler → Pencere bölümünden etkinleştirilir; varsayılan olarak ⌥⌘K veya özel bir genel kestirmeyle açılır.',
+        detail: 'Çok dilli ve pinyin arama · Apple Kestirmeleri ve AI CLI · Varsayılan ⌥⌘K',
+      },
     },
   },
   ai: {

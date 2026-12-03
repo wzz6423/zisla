@@ -81,7 +81,7 @@ export const showcaseModuleGroups: readonly {
   { id: 'toolbox', group: 'tools' },
 ];
 
-export const crossModuleFeatureIds = [
+export const launchFilmFeatureIds = [
   'floatingIsland',
   'dailyBriefing',
   'userCare',
@@ -101,6 +101,11 @@ export const crossModuleFeatureIds = [
   'permissions',
   'lockScreen',
   'recommendedTools',
+] as const;
+
+export const crossModuleFeatureIds = [
+  ...launchFilmFeatureIds,
+  'commandPalette',
 ] as const;
 export type CrossModuleFeatureId = (typeof crossModuleFeatureIds)[number];
 
@@ -124,6 +129,7 @@ export const crossModuleFeatureIcons: Record<CrossModuleFeatureId, string> = {
   permissions: 'shield',
   lockScreen: 'lock',
   recommendedTools: 'external-link',
+  commandPalette: 'command',
 };
 
 export const flowStepIds = ['trigger', 'review', 'dismiss'] as const;

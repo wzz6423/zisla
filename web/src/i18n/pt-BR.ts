@@ -264,6 +264,12 @@ export const ptBR = createCatalog({
           'Conheça OpenScreen para gravação e edição de vídeo, DockDoor para prévias de janelas e alternância de apps, e Zshell como espaço de trabalho de terminal nativo do macOS. São apps de terceiros instalados separadamente.',
         detail: 'Descubra ferramentas para o desktop · Apps de terceiros · Instalação separada',
       },
+      commandPalette: {
+        title: 'Paleta de comandos',
+        description:
+          'Pesquise pelo teclado módulos da ilha, opções, ajustes e ferramentas para abrir o destino ou alternar um recurso na hora. Aceita buscas em qualquer idioma compatível, além de pinyin chinês completo e iniciais. Ative Atalhos da Apple no mesmo grupo para executar atalhos existentes neste Mac, ou envie prompts a um perfil de login importado da CLI de IA e veja a resposta na própria paleta. Ative em Ajustes → Recursos → Janela; abre com ⌥⌘K por padrão ou com outro atalho global configurado.',
+        detail: 'Busca multilíngue e pinyin · Atalhos da Apple e CLI de IA · ⌥⌘K por padrão',
+      },
     },
   },
   ai: {
