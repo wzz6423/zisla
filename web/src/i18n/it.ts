@@ -258,6 +258,11 @@ export const it = createCatalog({
           "Mostra facoltativamente data, stato e contenuti in riproduzione nella schermata di blocco di macOS.",
         detail: "Attivazione volontaria · Non ruba il focus",
       },
+      localPlugins: {
+        title: "Plugin locali",
+        description: "In Impostazioni → Altri → Plugin, scegli una cartella o un file ZIP oppure trascinalo sulla pagina per installarlo. Usa Prova per vedere il messaggio del plugin ed Elimina per rimuoverlo.",
+        detail: "Cartella o ZIP · Trascinamento · Gestione locale",
+      },
       recommendedTools: {
         title: 'App consigliate',
         description:

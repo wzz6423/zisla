@@ -161,6 +161,11 @@ export const tr = createCatalog({
       aiManagement: { title: 'AI CLI ve Skills yönetimi', description: 'Ayarlar\'dan popüler AI CLI\'larını algılayın, kurun, güncelleyin ve kaldırın; yerel Skills\'leri inceleyip yönetin, böylece terminaller ve araçlar arasında daha az geçiş yapın.', detail: 'Algıla ve kur · Güncelle ve kaldır · Yerel Skills' },
       pet: { title: 'Ada evcil hayvanı', description: 'Genişletilmiş hayvan ve karakter kataloğundan seçin ya da desteklenen görüntü, animasyon veya videoyu adlandırarak içe aktarın. Evcil hayvanların önizlemesine bakıp birini sabit tutabilir veya zisla’nın listenizden her gece yerel saatle gece yarısında ya da belirlediğiniz aralıklarla rastgele bir hayvan seçmesini sağlayabilirsiniz. Adanın iki yanına yerleştirin ve içe aktarılanları Ayarlar’dan kaldırın. Animasyonlar en fazla 30 saniye, dosyalar en fazla 100 MB olabilir. Adayı bir ekranda genişlettiğinizde diğer ekranlardaki evcil hayvanlar yerinde kalır.', detail: 'Önizleme ve rastgele değişim · Görüntü ve video içe aktarma · Özel hayvanları kaldırma' },
       lockScreen: { title: 'Kilit ekranı bilgileri', description: "Tarihi, durumu ve çalan içeriği isteğe bağlı olarak macOS kilit ekranında gösterin.", detail: "İsteğe bağlı · Odağı almaz" },
+      localPlugins: {
+        title: "Yerel eklentiler",
+        description: "Ayarlar → Diğer → Eklentiler bölümünde bir klasör veya ZIP dosyası seçin ya da yüklemek için sayfaya sürükleyin. Eklentinin mesajını görmek için Dene’yi, eklentiyi kaldırmak için Sil’i seçin.",
+        detail: "Klasör veya ZIP · Sürükle ve bırak · Yerel yönetim",
+      },
       recommendedTools: {
         title: 'Önerilen uygulamalar',
         description:

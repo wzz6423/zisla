@@ -35,7 +35,7 @@ for (const locale of siteLocales) await site.loadSiteContent(locale);
 
 const changedFeatureIds = [
   'floatingIsland', 'dailyBriefing', 'userCare', 'contextNotes', 'recording', 'permissions', 'pdf',
-  'imageTools', 'audioTools', 'lockScreen',
+  'imageTools', 'audioTools', 'lockScreen', 'localPlugins',
 ];
 const english = site.getSiteContent('en');
 // Read authored overrides before createCatalog can silently merge missing fields from English.
@@ -462,7 +462,7 @@ test('website modules match macOS and standalone media tools live outside the ca
   assert.equal(site.showcaseModuleIds.length, 12);
   assert.deepEqual(site.showcaseModuleGroups.map(({ id }) => id).sort(), [...site.showcaseModuleIds].sort());
   assert.equal(new Set(site.crossModuleFeatureIds).size, site.crossModuleFeatureIds.length);
-  for (const id of ['pdf', 'imageTools', 'audioTools']) {
+  for (const id of ['pdf', 'imageTools', 'audioTools', 'localPlugins']) {
     assert.ok(site.crossModuleFeatureIds.includes(id), `${id} has a standalone capability card`);
     assert.ok(!site.showcaseModuleIds.includes(id), `${id} is not an island module`);
   }
@@ -705,6 +705,7 @@ for (const locale of siteLocales) {
     assert.deepEqual(Object.keys(content.extensions.features).sort(), [...site.crossModuleFeatureIds].sort());
     assert.match(content.extensions.features.recommendedTools.description, /Zshell/);
     assert.doesNotMatch(content.extensions.features.recommendedTools.description, /Quiet\.md/);
+    assert.match(content.extensions.features.localPlugins.description, /ZIP/);
     const authored = new Map(strings(authoredCatalogs.get(locale), '').map(([path, value]) => [path.slice(1), value]));
     const baseline = new Map(updatedStrings(english));
     for (const [path, value] of updatedStrings(content)) {

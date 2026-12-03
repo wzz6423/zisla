@@ -664,6 +664,17 @@
 "打开" = "Öffnen";
 "抖音" = "Douyin";
 "推荐" = "Empfohlen";
+
+"插件" = "Plug-ins";
+"添加插件" = "Plug-in hinzufügen";
+"将插件文件夹或 ZIP 拖到此处" = "Plug-in-Ordner oder ZIP-Datei hierher ziehen";
+"还没有安装插件" = "Keine Plug-ins installiert";
+"试用" = "Ausprobieren";
+"请选择插件文件夹或 ZIP。" = "Wählen Sie einen Plug-in-Ordner oder eine ZIP-Datei aus.";
+"无法读取插件清单。请检查包内的 plugin.json。" = "Das Manifest konnte nicht gelesen werden. Prüfen Sie die Datei plugin.json im Paket.";
+"已安装同 ID 的插件。" = "Ein Plug-in mit dieser ID ist bereits installiert.";
+"无法读取或保存已安装的插件。" = "Die installierten Plug-ins konnten nicht gelesen oder gespeichert werden.";
+"管理本机插件。" = "Lokale Plug-ins verwalten.";
 "搜狗" = "Sogou";
 "日程" = "Termine";
 "显示" = "Anzeigen";

@@ -258,6 +258,11 @@ export const es = createCatalog({
           "Muestra opcionalmente fecha, estado y reproducción en la pantalla bloqueada de macOS.",
         detail: "Activación voluntaria · No roba el foco",
       },
+      localPlugins: {
+        title: "Complementos locales",
+        description: "En Ajustes → Otros → Complementos, selecciona una carpeta o un ZIP, o arrástralo a la página para instalarlo. Elige Probar para ver el mensaje del complemento y Eliminar para quitarlo.",
+        detail: "Carpeta o ZIP · Arrastrar y soltar · Gestión local",
+      },
       recommendedTools: {
         title: 'Apps recomendadas',
         description:

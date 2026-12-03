@@ -663,6 +663,17 @@
 "打开" = "Abrir";
 "抖音" = "Douyin";
 "推荐" = "Recomendados";
+
+"插件" = "Complementos";
+"添加插件" = "Añadir complemento";
+"将插件文件夹或 ZIP 拖到此处" = "Suelta aquí una carpeta de complemento o un ZIP";
+"还没有安装插件" = "No hay complementos instalados";
+"试用" = "Probar";
+"请选择插件文件夹或 ZIP。" = "Elige una carpeta de complemento o un archivo ZIP.";
+"无法读取插件清单。请检查包内的 plugin.json。" = "No se pudo leer el manifiesto. Comprueba el archivo plugin.json del paquete.";
+"已安装同 ID 的插件。" = "Ya hay un complemento instalado con este ID.";
+"无法读取或保存已安装的插件。" = "No se pudieron leer o guardar los complementos instalados.";
+"管理本机插件。" = "Gestiona los complementos locales.";
 "搜狗" = "Sogou";
 "日程" = "Agenda";
 "显示" = "Mostrar";

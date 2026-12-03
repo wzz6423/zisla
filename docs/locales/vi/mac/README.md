@@ -61,6 +61,7 @@ Thao tác nhanh cho nội dung đã sao chép tạm dừng trong lúc thu thập
 
 ### Công cụ độc lập và quy trình
 
+- **Phần bổ trợ cục bộ:** Trong Cài đặt → Khác → Phần bổ trợ, chọn thư mục hoặc tệp ZIP, hoặc kéo vào trang để cài đặt. Chọn Dùng thử để xem thông báo của phần bổ trợ hoặc Xóa để gỡ bỏ. Đặt `plugin.json` ở thư mục gốc. Tệp ZIP có thể chứa tệp kê khai ngay ở gốc hoặc trong một thư mục cấp đầu tiên.
 - **Studio ghi:** Mở thanh menu/Cài đặt. Ghi màn hình, cửa sổ, vùng, âm hệ thống/micrô/camera tùy chọn. Sửa video, âm, ảnh, chữ trên rãnh, gồm phụ đề, thu phóng, chuyển động, chân dung/giọng; xem trước xuất video/GIF/Live Photo/âm. Một số định dạng cần FFmpeg, HDR theo thiết bị. Nhập ảnh/video/âm từ kệ vào thư viện giữ dự án/dòng thời gian.
 - **Ảnh, âm và PDF:** Từ Cài đặt. Ảnh 9 thao tác cục bộ và xuất lô/ZIP; âm 27 gồm trộn, chuẩn LUFS, xử lý nhiễu, cần FFmpeg/ffprobe; PDF 14, Office cần LibreOffice/OpenOffice.
 - **Bản tin hằng ngày:** Chọn một trong 8 mẫu và các chỉ số trong Cài đặt, xem trước rồi xuất PNG thủ công hoặc vào giờ hằng ngày. Chỉ số không có dữ liệu không được hiển thị như số 0 đã đo.
