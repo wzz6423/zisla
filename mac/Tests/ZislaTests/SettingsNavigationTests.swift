@@ -177,6 +177,7 @@ struct SettingsNavigationTests {
             "系统信息",
             "快捷操作",
             "通知与关怀",
+            "Zisla 内容锁",
             "每日简报",
             "邮件",
             "天气",
@@ -293,7 +294,8 @@ struct SettingsNavigationTests {
         let settings = FeatureSettings()
         let visibleSections = SettingsSection.allCases.filter { $0.isVisible(settings: settings) }
 
-        #expect(visibleSections == SettingsSection.allCases)
+        #expect(visibleSections == SettingsSection.allCases.filter { $0 != .deviceAuthentication })
+        #expect(SettingsSection.deviceAuthentication.isVisible(settings: settings, showsDeviceAuthenticationSettings: true))
         #expect(visibleSections.map(\.rawValue).contains("info"))
         #expect(visibleSections.map(\.rawValue).contains("mail"))
         for page in [SettingsSection.dailyBriefing, .notifications, .workflow] {
@@ -472,7 +474,7 @@ struct SettingsNavigationTests {
         ])
         #expect(SettingsSection.allCases.filter { $0.group == .basics } == [.general, .features])
         #expect(SettingsSection.allCases.filter { $0.group == .information }
-            == [.info, .workflow, .clipboardAssistant, .notifications, .dailyBriefing, .mail, .weather])
+            == [.info, .workflow, .clipboardAssistant, .notifications, .deviceAuthentication, .dailyBriefing, .mail, .weather])
         #expect(SettingsSection.allCases.filter { $0.group == .sound } == [.keyboardSound])
         #expect(SettingsSection.allCases.filter { $0.group == .files } == [.pdfTools, .imageTools, .audioTools])
         #expect(SettingsSection.allCases.filter { $0.group == .capture } == [.screenshot, .recording])

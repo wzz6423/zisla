@@ -1103,6 +1103,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         runningModel?.deviceAuthentication.deactivate()
     }
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        runningModel?.deviceAuthentication.completePendingSystemAuthentication()
+    }
+
     private func observeDeviceAuthenticationSession() {
         let center = NSWorkspace.shared.notificationCenter
         let events: [(Notification.Name, DeviceAuthenticationLock.Interruption, Bool)] = [
@@ -2271,6 +2275,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             pendingProtectedAccess = nil
             self.deviceAuthenticationWindow = nil
         } else if notification.object as? SettingsWindow != nil {
+            if deviceAuthenticationWindow == nil { runningModel?.deviceAuthentication.cancel() }
             let input = settingsInput
             settingsInput = nil
             if let input {

@@ -3839,7 +3839,7 @@
 "转动头部以登记多个角度。系统会先验证设备所有者。" = "Xoay đầu để đăng ký ở nhiều góc. macOS xác minh chủ thiết bị trước.";
 "人脸登记完成" = "Đã đăng ký khuôn mặt";
 "立即锁定" = "Khóa ngay";
-"隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Ẩn đảo, mục ghim trên màn hình nền, thao tác nhanh, thông báo bên, ghi chú theo ngữ cảnh, trình sửa ghi chú nhanh và cài đặt. macOS xác minh quyền truy cập.";
+"锁定后隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Khi bị khóa, Zisla ẩn đảo, mục ghim trên màn hình nền, thao tác nhanh, thông báo bên, ghi chú theo ngữ cảnh, trình sửa ghi chú nhanh và cài đặt. macOS xác minh quyền truy cập.";
 "本机比对不同角度的人脸。通过后仍由 macOS 验证。" = "So sánh khuôn mặt ở nhiều góc trên máy Mac này. Sau đó macOS xác minh quyền truy cập.";
 "请直视摄像头" = "Nhìn thẳng vào camera";
 "请慢慢向左转头" = "Từ từ xoay đầu sang trái";
@@ -3854,4 +3854,5 @@
 "无法保存人脸模板" = "Không thể lưu mẫu khuôn mặt";
 "无法完成摄像头校验" = "Không thể hoàn tất xác minh qua camera";
 "人脸识别" = "Nhận dạng khuôn mặt";
-"启用后，可以登记本机人脸。点「立即锁定」，再用 Zisla 菜单栏图标解锁。" = "Sau khi bật khóa, bạn có thể đăng ký khuôn mặt. Chọn Khóa ngay rồi mở khóa từ biểu tượng Zisla trên thanh menu.";
+"锁定与解锁" = "Khóa và mở khóa";
+"锁定后，从 Zisla 菜单栏图标解锁。" = "Sau khi khóa, mở khóa từ biểu tượng Zisla trên thanh menu.";

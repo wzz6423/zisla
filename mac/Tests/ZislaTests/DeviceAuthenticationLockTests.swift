@@ -11,7 +11,7 @@ import ZislaKit
 @MainActor
 struct DeviceAuthenticationLockTests {
     @Test
-    func enablingAndDisablingRequireDeviceOwnerAndRestartStartsLocked() {
+    func enablingKeepsSettingsUsableWithoutPromptAndRestartStartsLocked() throws {
         let fixture = Fixture()
         let lock = fixture.lock()
         #expect(!lock.isEnabled && !lock.isLocked)
@@ -19,25 +19,111 @@ struct DeviceAuthenticationLockTests {
         #expect(!lock.isLocked)
 
         lock.setEnabled(true)
-        #expect(!lock.isEnabled && fixture.requests.last?.method == .deviceOwner)
-        fixture.resolve(false)
-        #expect(!fixture.lock().isEnabled && lock.status == .failed("系统验证未完成"))
-
-        lock.setEnabled(true)
-        fixture.resolve(true)
-        #expect(lock.isEnabled && !lock.isLocked)
+        try #require(lock.isEnabled && !lock.isLocked && !lock.isBusy && fixture.requests.isEmpty)
+        #expect(lock.status == .idle && lock.showsSettings)
 
         let restarted = fixture.lock()
         #expect(restarted.isLocked)
         restarted.setEnabled(false)
-        #expect(restarted.isEnabled && restarted.isLocked)
+        #expect(restarted.isEnabled && restarted.isLocked && fixture.requests.isEmpty)
         restarted.unlock(using: .deviceOwner)
         fixture.resolve(true)
         #expect(!restarted.isLocked)
         restarted.setEnabled(false)
-        #expect(restarted.isEnabled)
+        #expect(restarted.isEnabled && fixture.requests.last?.method == .deviceOwner)
+        fixture.resolve(false)
+        #expect(restarted.isEnabled && !restarted.isLocked && !restarted.isBusy)
+        restarted.setEnabled(false)
         fixture.resolve(true)
-        #expect(!fixture.lock().isEnabled)
+        #expect(!fixture.lock().isEnabled && !restarted.showsSettings)
+    }
+
+    @Test
+    func enablingRequiresAnAvailableNativeUnlockMethod() {
+        let fixture = Fixture()
+        fixture.available.remove(.deviceOwner)
+        let lock = fixture.lock()
+        lock.setEnabled(true)
+        #expect(!lock.isEnabled && !fixture.lock().isEnabled && !lock.isBusy)
+        #expect(lock.status == .failed("系统验证不可用") && fixture.requests.isEmpty)
+
+        fixture.available.insert(.deviceOwner)
+        lock.setEnabled(true)
+        #expect(lock.isEnabled && lock.status == .idle && fixture.requests.isEmpty)
+    }
+
+    @Test
+    func nativePromptSurvivesFocusLossAndCancellationAllowsRetry() {
+        let fixture = Fixture(enabled: true)
+        let lock = fixture.lock()
+        lock.unlock(using: .touchID)
+        let first = fixture.requests.last
+        fixture.isActive = false
+        lock.deactivate()
+        #expect(lock.status == .systemPrompt && lock.isBusy && first?.invalidated == false)
+        fixture.resolve(false)
+        #expect(lock.isLocked && !lock.isBusy && lock.status == .failed("系统验证未完成"))
+
+        fixture.isActive = true
+        lock.unlock(using: .deviceOwner)
+        fixture.resolve(true)
+        #expect(!lock.isLocked)
+    }
+
+    @Test
+    func nativeSuccessOnlyRevealsContentOnceZislaRegainsFocus() {
+        let fixture = Fixture(enabled: true)
+        let lock = fixture.lock()
+        var visibilityChanges = 0
+        lock.onVisibilityChange = { visibilityChanges += 1 }
+
+        lock.unlock(using: .touchID)
+        fixture.isActive = false
+        lock.deactivate()
+        fixture.resolve(true)
+        lock.completePendingSystemAuthentication()
+        #expect(lock.isLocked && lock.isBusy && visibilityChanges == 0)
+
+        fixture.isActive = true
+        lock.completePendingSystemAuthentication()
+        #expect(!lock.isLocked && !lock.isBusy && visibilityChanges == 1)
+        lock.completePendingSystemAuthentication()
+        #expect(visibilityChanges == 1)
+    }
+
+    enum DeferredAuthenticationFailure: CaseIterable {
+        case cancel, sleep, timeout, screenLocked, methodUnavailable
+    }
+
+    @Test(arguments: DeferredAuthenticationFailure.allCases)
+    func deferredNativeSuccessFailsClosedAndAllowsAnotherAttempt(failure: DeferredAuthenticationFailure) {
+        let fixture = Fixture(enabled: true)
+        let lock = fixture.lock()
+        lock.unlock(using: .touchID)
+        fixture.isActive = false
+        lock.deactivate()
+        fixture.resolve(true)
+        #expect(lock.isLocked && lock.isBusy)
+
+        switch failure {
+        case .cancel: lock.cancel()
+        case .sleep:
+            lock.setInterruption(.asleep, active: true)
+            lock.setInterruption(.asleep, active: false)
+        case .timeout: fixture.now = fixture.now.advanced(by: .seconds(61))
+        case .screenLocked:
+            fixture.screenLocked = true
+            #expect(!lock.canOfferUnlock)
+        case .methodUnavailable: fixture.available.remove(.touchID)
+        }
+        fixture.isActive = true
+        lock.completePendingSystemAuthentication()
+        #expect(lock.isLocked && !lock.isBusy)
+
+        fixture.screenLocked = false
+        lock.unlock(using: .deviceOwner)
+        fixture.resolve(true)
+        #expect(!lock.isLocked)
     }
 
     @Test
@@ -101,7 +187,7 @@ struct DeviceAuthenticationLockTests {
     }
 
     @Test
-    func canceledSupersededBackgroundAndExpiredSuccessesCannotRevealContent() {
+    func canceledSupersededAndExpiredSuccessesCannotRevealContent() {
         let fixture = Fixture(enabled: true)
         let lock = fixture.lock()
 
@@ -114,17 +200,6 @@ struct DeviceAuthenticationLockTests {
         lock.cancel()
         canceled?.reply(true)
         #expect(lock.isLocked && canceled?.invalidated == true)
-
-        lock.unlock(using: .deviceOwner)
-        fixture.isActive = false
-        fixture.resolve(true)
-        #expect(lock.isLocked)
-        fixture.isActive = true
-        lock.unlock(using: .deviceOwner)
-        let deactivated = fixture.requests.last
-        lock.deactivate()
-        deactivated?.reply(true)
-        #expect(lock.isLocked && deactivated?.invalidated == true)
 
         lock.unlock(using: .deviceOwner)
         fixture.now = fixture.now.advanced(by: .seconds(61))
@@ -145,7 +220,6 @@ struct DeviceAuthenticationLockTests {
         #expect(fixture.requests.isEmpty && fixture.camera.observe == nil)
 
         lock.setEnabled(true)
-        fixture.resolve(true)
         lock.enrollFace()
         fixture.resolve(false)
         #expect(fixture.camera.observe == nil && !lock.isFaceEnrolled)
@@ -162,12 +236,32 @@ struct DeviceAuthenticationLockTests {
         #expect(lock.isFaceEnrolled && fixture.templates.template?.isValid == true)
         #expect(fixture.lock().isFaceEnrolled && fixture.camera.observe == nil)
 
+        lock.setEnabled(false)
+        fixture.resolve(true)
+        #expect(!lock.isEnabled && lock.showsSettings)
+        #expect(fixture.lock().showsSettings)
         lock.deleteFace()
         fixture.resolve(false)
-        #expect(lock.isFaceEnrolled && fixture.templates.template != nil)
+        #expect(lock.isFaceEnrolled && lock.showsSettings && fixture.templates.template != nil)
         lock.deleteFace()
         fixture.resolve(true)
-        #expect(!lock.isFaceEnrolled && fixture.templates.template == nil && !fixture.lock().isFaceEnrolled)
+        #expect(!lock.isFaceEnrolled && !lock.showsSettings && fixture.templates.template == nil && !fixture.lock().isFaceEnrolled)
+    }
+
+    @Test(arguments: [false, true])
+    func cameraCheckCancelsWhenZislaLosesFocus(beforeNextFrame: Bool) {
+        let fixture = Fixture(enabled: true, enrolled: true)
+        let lock = fixture.lock()
+        lock.unlockWithCamera()
+        let staleFrame = fixture.camera.observe
+        fixture.isActive = false
+        if beforeNextFrame {
+            lock.deactivate()
+            #expect(!lock.isBusy && fixture.camera.observe == nil)
+        }
+        staleFrame?(.observation(.face(.straight, Fixture.vector())))
+        #expect(lock.isLocked && !lock.isBusy && fixture.camera.observe == nil)
+        #expect(lock.status == .idle && fixture.requests.isEmpty)
     }
 
     @Test
@@ -252,6 +346,7 @@ struct DeviceAuthenticationLockTests {
         var requests: [FakeContext] = []
         var available: Set<DeviceAuthenticationMethod> = [.deviceOwner, .touchID]
         var isActive = true
+        var screenLocked = false
         var now = ContinuousClock.now
 
         init(enabled: Bool = false, enrolled: Bool = false) {
@@ -274,7 +369,8 @@ struct DeviceAuthenticationLockTests {
             DeviceAuthenticationLock(
                 defaults: defaults, camera: camera, templates: templates,
                 makeContext: { FakeContext(fixture: self) },
-                isAppActive: { self.isActive }, language: { .english }, now: { self.now }
+                isAppActive: { self.isActive }, isScreenLocked: { self.screenLocked },
+                language: { .english }, now: { self.now }
             )
         }
 

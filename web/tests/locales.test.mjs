@@ -444,24 +444,44 @@ test('image and audio capabilities describe the native operation counts and expo
   }
 });
 
-test('the content lock has localized help and identifies native verification after the camera check', () => {
+test('the content lock uses the same settings routes in the site, help and readmes in every language', () => {
   assert.ok(site.crossModuleFeatureIds.includes('deviceAuthentication'));
   assert.ok(!site.launchFilmFeatureIds.includes('deviceAuthentication'));
-  assert.match(english.extensions.features.deviceAuthentication.description, /Settings → Features/);
   assert.match(english.extensions.features.deviceAuthentication.description, /Off by default/);
+  assert.match(english.extensions.features.deviceAuthentication.description, /stays unlocked when you enable it/);
   assert.match(english.extensions.features.deviceAuthentication.description, /camera verification.*then asks macOS to authenticate/);
   assert.match(english.extensions.features.deviceAuthentication.description, /Desktop Pins.*Quick Actions.*Settings/);
   for (const locale of siteLocales) {
     const { extensions, help } = site.getSiteContent(locale);
     const authored = authoredCatalogs.get(locale);
-    assert.ok(extensions.features.deviceAuthentication.detail.includes('Touch ID'));
-    const preference = authored.help.preferences.find((entry) => entry.includes(extensions.features.deviceAuthentication.title));
+    const feature = extensions.features.deviceAuthentication;
+    assert.ok(feature.detail.includes('Touch ID'));
+    const preference = authored.help.preferences.find((entry) => entry.includes(feature.title));
     assert.ok(preference, locale + ' needs authored device authentication help');
     assert.ok(help.preferences.includes(preference));
-    assert.ok(renderInMemory(locale).html.includes(escapedText(extensions.features.deviceAuthentication.title)), locale);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(feature.title)), locale);
     assert.ok(renderHelpInMemory(locale).html.includes(escapedText(preference)), locale);
     assert.ok(preference.includes('macOS') && preference.includes('Touch ID'), locale);
     if (locale !== 'en') assert.notEqual(preference, english.help.preferences[1]);
+
+    const appStrings = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+    const label = (key) => appStrings.match(new RegExp(`^"${key}" = "([^"\n]+)";$`, 'm'))[1];
+    assert.equal(feature.title, label('Zisla 内容锁'), locale);
+    const arrow = localeDirection(locale) === 'rtl' ? ' ← ' : ' → ';
+    const enablePath = [label('设置'), label('功能')].join(arrow);
+    const detailsPath = [label('设置'), label('信息'), feature.title].join(arrow);
+    const oldPath = [label('设置'), label('通知与关怀')].join(arrow);
+    const readmes = locale === 'en' ? ['README.md', 'mac/README.md']
+      : locale === 'zh-Hans' ? ['README.zh-CN.md', 'mac/README.zh-CN.md']
+      : [`docs/locales/${locale}/README.md`, `docs/locales/${locale}/mac/README.md`];
+    for (const copy of [feature.description, preference, ...readmes.map((path) => {
+      const readme = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+      return readme.split('\n').find((line) => line.includes(feature.title) && line.includes('Touch ID'));
+    })]) {
+      assert.ok(copy?.includes(enablePath), `${locale}: ${enablePath}`);
+      assert.ok(copy.includes(detailsPath), `${locale}: ${detailsPath}`);
+      assert.ok(!copy.includes(oldPath), `${locale}: ${oldPath}`);
+    }
   }
 });
 

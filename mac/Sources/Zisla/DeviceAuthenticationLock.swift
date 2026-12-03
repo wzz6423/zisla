@@ -68,14 +68,14 @@ final class DeviceAuthenticationLock: ObservableObject {
     private enum Request {
         case unlock
         case unlockAfterCamera
-        case configure(Bool)
+        case disable
         case enrollFace
         case deleteFace
 
         var reason: String {
             switch self {
             case .unlock, .unlockAfterCamera: "解锁 Zisla 内容"
-            case .configure: "更改 Zisla 内容锁设置"
+            case .disable: "更改 Zisla 内容锁设置"
             case .enrollFace: "登记本机人脸"
             case .deleteFace: "删除本机人脸"
             }
@@ -85,6 +85,7 @@ final class DeviceAuthenticationLock: ObservableObject {
     private final class Attempt {
         let deadline: ContinuousClock.Instant
         var context: (any DeviceAuthenticationContext)?
+        var verifiedRequest: (DeviceAuthenticationMethod, Request)?
         var usesCamera = false
         var expiration: Task<Void, Never>?
 
@@ -106,6 +107,7 @@ final class DeviceAuthenticationLock: ObservableObject {
     private let templates: any DeviceFaceTemplateStore
     private let makeContext: () -> any DeviceAuthenticationContext
     private let isAppActive: () -> Bool
+    private let isScreenLocked: () -> Bool
     private let language: () -> AppLanguage
     private let now: () -> ContinuousClock.Instant
     private var interruptions: Set<Interruption> = []
@@ -117,6 +119,7 @@ final class DeviceAuthenticationLock: ObservableObject {
         templates: any DeviceFaceTemplateStore = KeychainFaceTemplateStore(),
         makeContext: @escaping () -> any DeviceAuthenticationContext = { LocalDeviceAuthenticationContext() },
         isAppActive: @escaping () -> Bool,
+        isScreenLocked: @escaping () -> Bool,
         language: @escaping () -> AppLanguage,
         now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) {
@@ -125,6 +128,7 @@ final class DeviceAuthenticationLock: ObservableObject {
         self.templates = templates
         self.makeContext = makeContext
         self.isAppActive = isAppActive
+        self.isScreenLocked = isScreenLocked
         self.language = language
         self.now = now
         let enabled = defaults.bool(forKey: Self.enabledKey)
@@ -133,10 +137,13 @@ final class DeviceAuthenticationLock: ObservableObject {
         isFaceEnrolled = templates.containsEnrollment()
     }
 
-    var canOfferUnlock: Bool { isLocked && interruptions.isEmpty }
+    var showsSettings: Bool { isEnabled || isFaceEnrolled }
+    var canOfferUnlock: Bool { isLocked && isSessionAvailable }
     var isTouchIDAvailable: Bool { makeContext().canEvaluate(.touchID) }
     var isBusy: Bool { attempt != nil }
     var cameraPreviewSession: AVCaptureSession? { camera.previewSession }
+
+    private var isSessionAvailable: Bool { interruptions.isEmpty && !isScreenLocked() }
 
     func setInterruption(_ interruption: Interruption, active: Bool) {
         if active {
@@ -164,12 +171,23 @@ final class DeviceAuthenticationLock: ObservableObject {
     }
 
     func deactivate() {
-        if isBusy { cancel() }
+        // The macOS authentication dialog may take focus from Zisla.
+        if attempt?.usesCamera == true { cancel() }
     }
 
     func setEnabled(_ enabled: Bool) {
         guard !isLocked, enabled != isEnabled else { return }
-        authenticate(.deviceOwner, for: .configure(enabled))
+        if !enabled {
+            authenticate(.deviceOwner, for: .disable)
+            return
+        }
+        guard isSessionAvailable, isAppActive() else { return }
+        guard makeContext().canEvaluate(.deviceOwner) else {
+            fail("系统验证不可用")
+            return
+        }
+        cancel()
+        updateEnabled(true)
     }
 
     func enrollFace() {
@@ -216,7 +234,7 @@ final class DeviceAuthenticationLock: ObservableObject {
 
     private func acceptCallback(from current: Attempt) -> Bool {
         guard attempt === current else { return false }
-        guard interruptions.isEmpty, isAppActive() else {
+        guard isSessionAvailable else {
             cancel()
             return false
         }
@@ -233,7 +251,7 @@ final class DeviceAuthenticationLock: ObservableObject {
     }
 
     private func authenticate(_ method: DeviceAuthenticationMethod, for request: Request) {
-        guard interruptions.isEmpty, isAppActive() else { return }
+        guard isSessionAvailable, isAppActive() else { return }
         let current = begin(timeout: .seconds(60))
         let context = makeContext()
         guard context.canEvaluate(method) else {
@@ -244,35 +262,50 @@ final class DeviceAuthenticationLock: ObservableObject {
         status = .systemPrompt
         context.evaluate(method, reason: AppLocalization.string(request.reason, language: language())) { [weak self, weak current] success in
             guard let self, let current, acceptCallback(from: current) else { return }
-            guard success, makeContext().canEvaluate(method) else {
+            guard success else {
                 fail("系统验证未完成")
                 return
             }
-            cancel()
-            switch request {
-            case .unlock:
-                finishUnlock()
-            case .unlockAfterCamera:
-                guard camera.isAuthorized else {
-                    fail("未获得摄像头权限")
-                    return
-                }
-                finishUnlock()
-            case let .configure(enabled):
-                defaults.set(enabled, forKey: Self.enabledKey)
-                isEnabled = enabled
-                onVisibilityChange?()
-            case .enrollFace:
-                startCamera(.enrollment)
-            case .deleteFace:
-                do {
-                    try templates.remove()
-                    isFaceEnrolled = false
-                } catch {
-                    fail("无法删除人脸模板")
-                }
+            current.verifiedRequest = (method, request)
+            completePendingSystemAuthentication()
+        }
+    }
+
+    func completePendingSystemAuthentication() {
+        guard isAppActive(), let current = attempt, let (method, request) = current.verifiedRequest,
+              acceptCallback(from: current) else { return }
+        guard makeContext().canEvaluate(method) else {
+            fail("系统验证未完成")
+            return
+        }
+        cancel()
+        switch request {
+        case .unlock:
+            finishUnlock()
+        case .unlockAfterCamera:
+            guard camera.isAuthorized else {
+                fail("未获得摄像头权限")
+                return
+            }
+            finishUnlock()
+        case .disable:
+            updateEnabled(false)
+        case .enrollFace:
+            startCamera(.enrollment)
+        case .deleteFace:
+            do {
+                try templates.remove()
+                isFaceEnrolled = false
+            } catch {
+                fail("无法删除人脸模板")
             }
         }
+    }
+
+    private func updateEnabled(_ enabled: Bool) {
+        defaults.set(enabled, forKey: Self.enabledKey)
+        isEnabled = enabled
+        onVisibilityChange?()
     }
 
     private func finishUnlock() {
@@ -287,6 +320,10 @@ final class DeviceAuthenticationLock: ObservableObject {
         status = .cameraPrompt(challenge.pose)
         camera.start { [weak self, weak current] frame in
             guard let self, let current, acceptCallback(from: current) else { return }
+            guard isAppActive() else {
+                cancel()
+                return
+            }
             switch frame {
             case let .failure(message):
                 fail(message)

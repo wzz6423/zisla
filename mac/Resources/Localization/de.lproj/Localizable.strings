@@ -3840,7 +3840,7 @@
 "转动头部以登记多个角度。系统会先验证设备所有者。" = "Drehe deinen Kopf für die Erfassung aus mehreren Winkeln. macOS authentifiziert zunächst den Geräteeigentümer.";
 "人脸登记完成" = "Gesicht registriert";
 "立即锁定" = "Jetzt sperren";
-"隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Blendet die Insel, Desktop-Pins, Schnellaktionen, Seitenhinweise, Kontextnotizen, den Schnellnotiz-Editor und die Einstellungen aus. macOS prüft den Zugriff.";
+"锁定后隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Bei aktiver Sperre blendet Zisla die Insel, Desktop-Pins, Schnellaktionen, Seitenhinweise, Kontextnotizen, den Schnellnotiz-Editor und die Einstellungen aus. macOS prüft den Zugriff.";
 "本机比对不同角度的人脸。通过后仍由 macOS 验证。" = "Vergleicht dein Gesicht aus mehreren Winkeln auf diesem Mac. Anschließend prüft macOS den Zugriff.";
 "请直视摄像头" = "Schau gerade in die Kamera";
 "请慢慢向左转头" = "Drehe den Kopf langsam nach links";
@@ -3855,4 +3855,5 @@
 "无法保存人脸模板" = "Die Gesichtsvorlage konnte nicht gespeichert werden";
 "无法完成摄像头校验" = "Die Kameraprüfung konnte nicht abgeschlossen werden";
 "人脸识别" = "Gesichtserkennung";
-"启用后，可以登记本机人脸。点「立即锁定」，再用 Zisla 菜单栏图标解锁。" = "Nach dem Aktivieren kannst du dein Gesicht registrieren. Wähle „Jetzt sperren“ und entsperre über das Zisla-Symbol in der Menüleiste.";
+"锁定与解锁" = "Sperren und entsperren";
+"锁定后，从 Zisla 菜单栏图标解锁。" = "Entsperre Zisla nach dem Sperren über das Symbol in der Menüleiste.";

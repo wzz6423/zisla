@@ -3839,7 +3839,7 @@
 "转动头部以登记多个角度。系统会先验证设备所有者。" = "Draai je hoofd om het vanuit meerdere hoeken te registreren. macOS verifieert eerst de eigenaar van het apparaat.";
 "人脸登记完成" = "Gezicht geregistreerd";
 "立即锁定" = "Vergrendel nu";
-"隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Verbergt het eiland, bureaubladpins, snelle acties, zijmeldingen, contextnotities, de snelle-notitie-editor en instellingen. macOS verifieert de toegang.";
+"锁定后隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Wanneer Zisla is vergrendeld, verbergt het het eiland, bureaubladpins, snelle acties, zijmeldingen, contextnotities, de snelle-notitie-editor en instellingen. macOS verifieert de toegang.";
 "本机比对不同角度的人脸。通过后仍由 macOS 验证。" = "Vergelijkt je gezicht vanuit meerdere hoeken op deze Mac. Vervolgens verifieert macOS de toegang.";
 "请直视摄像头" = "Kijk recht in de camera";
 "请慢慢向左转头" = "Draai je hoofd langzaam naar links";
@@ -3854,4 +3854,5 @@
 "无法保存人脸模板" = "Kan gezichtssjabloon niet opslaan";
 "无法完成摄像头校验" = "Kan cameracontrole niet voltooien";
 "人脸识别" = "Gezichtsherkenning";
-"启用后，可以登记本机人脸。点「立即锁定」，再用 Zisla 菜单栏图标解锁。" = "Na het inschakelen kun je je gezicht registreren. Kies Vergrendel nu en ontgrendel daarna via het Zisla-symbool in de menubalk.";
+"锁定与解锁" = "Vergrendelen en ontgrendelen";
+"锁定后，从 Zisla 菜单栏图标解锁。" = "Ontgrendel Zisla na het vergrendelen via het symbool in de menubalk.";

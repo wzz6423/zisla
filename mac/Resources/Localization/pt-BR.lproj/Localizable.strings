@@ -3839,7 +3839,7 @@
 "转动头部以登记多个角度。系统会先验证设备所有者。" = "Gire a cabeça para cadastrar vários ângulos. O macOS verifica primeiro o proprietário do dispositivo.";
 "人脸登记完成" = "Rosto cadastrado";
 "立即锁定" = "Bloquear agora";
-"隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Oculta a ilha, os itens fixados na mesa, as ações rápidas, os avisos laterais, as notas de contexto, o editor de notas rápidas e os ajustes. O macOS verifica o acesso.";
+"锁定后隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Quando está bloqueado, o Zisla oculta a ilha, os itens fixados na mesa, as ações rápidas, os avisos laterais, as notas de contexto, o editor de notas rápidas e os ajustes. O macOS verifica o acesso.";
 "本机比对不同角度的人脸。通过后仍由 macOS 验证。" = "Compara seu rosto de vários ângulos neste Mac. Depois, o macOS verifica o acesso.";
 "请直视摄像头" = "Olhe diretamente para a câmera";
 "请慢慢向左转头" = "Vire lentamente a cabeça para a esquerda";
@@ -3854,4 +3854,5 @@
 "无法保存人脸模板" = "Não foi possível salvar o modelo facial";
 "无法完成摄像头校验" = "Não foi possível concluir a verificação pela câmera";
 "人脸识别" = "Reconhecimento facial";
-"启用后，可以登记本机人脸。点「立即锁定」，再用 Zisla 菜单栏图标解锁。" = "Depois de ativar o bloqueio, você pode cadastrar seu rosto. Selecione Bloquear agora e desbloqueie pelo ícone do Zisla na barra de menus.";
+"锁定与解锁" = "Bloqueio e desbloqueio";
+"锁定后，从 Zisla 菜单栏图标解锁。" = "Depois de bloquear, desbloqueie pelo ícone do Zisla na barra de menus.";

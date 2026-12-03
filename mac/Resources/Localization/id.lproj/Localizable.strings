@@ -3839,7 +3839,7 @@
 "转动头部以登记多个角度。系统会先验证设备所有者。" = "Putar kepala untuk mendaftarkan beberapa sudut. macOS memverifikasi pemilik perangkat terlebih dahulu.";
 "人脸登记完成" = "Wajah terdaftar";
 "立即锁定" = "Kunci sekarang";
-"隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Menyembunyikan island, pin desktop, tindakan cepat, notifikasi samping, catatan konteks, editor catatan cepat, dan pengaturan. macOS memverifikasi akses.";
+"锁定后隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Saat terkunci, Zisla menyembunyikan island, pin desktop, tindakan cepat, notifikasi samping, catatan konteks, editor catatan cepat, dan pengaturan. macOS memverifikasi akses.";
 "本机比对不同角度的人脸。通过后仍由 macOS 验证。" = "Membandingkan wajah Anda dari beberapa sudut di Mac ini. Lalu macOS memverifikasi akses.";
 "请直视摄像头" = "Lihat lurus ke kamera";
 "请慢慢向左转头" = "Putar kepala perlahan ke kiri";
@@ -3854,4 +3854,5 @@
 "无法保存人脸模板" = "Templat wajah tidak dapat disimpan";
 "无法完成摄像头校验" = "Pemeriksaan kamera tidak dapat diselesaikan";
 "人脸识别" = "Pengenalan wajah";
-"启用后，可以登记本机人脸。点「立即锁定」，再用 Zisla 菜单栏图标解锁。" = "Setelah mengaktifkan kunci, Anda dapat mendaftarkan wajah. Pilih Kunci sekarang lalu buka kunci melalui ikon Zisla di bar menu.";
+"锁定与解锁" = "Mengunci dan membuka kunci";
+"锁定后，从 Zisla 菜单栏图标解锁。" = "Setelah mengunci, buka kunci dari ikon Zisla di bar menu.";

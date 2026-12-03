@@ -355,8 +355,8 @@ struct SettingsSearchTests {
 
     @Test
     func matchesLocalizedNamesWithoutCaseOrWidthSensitivity() {
-        #expect(results("  lOgIn \n", locale: .init(identifier: "en")).map(\.title) == ["登录时启动", "Zisla 内容锁"])
-        #expect(results("ＬＯＧＩＮ", locale: .init(identifier: "en")).map(\.title) == ["登录时启动", "Zisla 内容锁"])
+        #expect(results("  lOgIn \n", locale: .init(identifier: "en")).map(\.title) == ["登录时启动", "启用 Zisla 内容锁"])
+        #expect(results("ＬＯＧＩＮ", locale: .init(identifier: "en")).map(\.title) == ["登录时启动", "启用 Zisla 内容锁"])
         #expect(results("界面语言", locale: .init(identifier: "en")).map(\.title) == ["界面语言"])
         #expect(results("general", locale: .init(identifier: "fr")).allSatisfy { $0.section == .general })
         #expect(Set(results("general", locale: .init(identifier: "fr")).map(\.title))
@@ -493,7 +493,7 @@ struct SettingsSearchTests {
     @Test
     func catalogHasDistinctIdentitiesAndCoversEveryVisibleSection() {
         let settings = Self.enabledSettings
-        let items = SettingsSearchIndex.items(settings: settings, displayCount: 2)
+        let items = SettingsSearchIndex.items(settings: settings, displayCount: 2, deviceAuthenticationEnabled: true)
         #expect(Set(items.map(\.id)).count == items.count)
         #expect(Set(items.map(\.section)) == Set(SettingsSection.allCases))
         #expect(items.allSatisfy { !$0.title.isEmpty })

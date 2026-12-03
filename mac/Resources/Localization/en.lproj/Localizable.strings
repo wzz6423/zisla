@@ -3838,7 +3838,7 @@
 "转动头部以登记多个角度。系统会先验证设备所有者。" = "Turn your head to enroll from several angles. macOS verifies the device owner first.";
 "人脸登记完成" = "Face enrolled";
 "立即锁定" = "Lock Now";
-"隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Hides the island, Desktop Pins, Quick Actions, side notices, context notes, the Quick Notes editor and Settings. macOS verifies access.";
+"锁定后隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "While locked, Zisla hides the island, Desktop Pins, Quick Actions, side notices, context notes, the Quick Notes editor and Settings. macOS verifies access.";
 "本机比对不同角度的人脸。通过后仍由 macOS 验证。" = "Compares your face from different angles on this Mac. macOS then verifies access.";
 "请直视摄像头" = "Look straight at the camera";
 "请慢慢向左转头" = "Slowly turn your head left";
@@ -3853,4 +3853,5 @@
 "无法保存人脸模板" = "Could not save the face template";
 "无法完成摄像头校验" = "Could not complete the camera check";
 "人脸识别" = "Face Recognition";
-"启用后，可以登记本机人脸。点「立即锁定」，再用 Zisla 菜单栏图标解锁。" = "After enabling the lock, you can enroll your face. Select Lock Now, then unlock from the Zisla menu bar icon.";
+"锁定与解锁" = "Lock and Unlock";
+"锁定后，从 Zisla 菜单栏图标解锁。" = "After locking, unlock from the Zisla menu bar icon.";

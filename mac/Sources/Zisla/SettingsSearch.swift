@@ -30,26 +30,17 @@ struct SettingsSearchItem: Identifiable, Equatable {
 
 enum SettingsSearchIndex {
     static let deviceAuthenticationEnableTitle = "启用 Zisla 内容锁"
-    static var deviceAuthentication: SettingsSearchItem {
-        SettingsSearchItem(
-            section: .notifications,
-            title: "Zisla 内容锁",
-            anchor: .row(deviceAuthenticationEnableTitle),
-            keywords: [
-                deviceAuthenticationEnableTitle, "内容锁", "解锁", "解锁 Zisla 内容", "立即锁定",
-                "人脸识别", "面部识别", "摄像头校验", "登记本机人脸", "Touch ID", "密码", "Mac 登录密码",
-                "Face Unlock", "Face Recognition",
-            ]
-        )
-    }
 
     static func results(for query: String, settings: FeatureSettings, locale: Locale,
-                        displayCount: Int = NSScreen.screens.count, displayIDs: [String]? = nil) -> [SettingsSearchItem] {
+                        displayCount: Int = NSScreen.screens.count, displayIDs: [String]? = nil,
+                        deviceAuthenticationEnabled: Bool = false, deviceAuthenticationFaceEnrolled: Bool = false) -> [SettingsSearchItem] {
         let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
         guard !terms.isEmpty else { return [] }
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
 
-        let matches = items(settings: settings, displayCount: displayCount, displayIDs: displayIDs).filter { item in
+        let matches = items(settings: settings, displayCount: displayCount, displayIDs: displayIDs,
+                            deviceAuthenticationEnabled: deviceAuthenticationEnabled,
+                            deviceAuthenticationFaceEnrolled: deviceAuthenticationFaceEnrolled).filter { item in
             let keys = [item.title, item.section.title] + item.keywords
             let text = keys.flatMap {
                 [$0, AppLocalization.string($0, locale: locale)]
@@ -74,10 +65,12 @@ enum SettingsSearchIndex {
 
     /// Aliases stay attached to typed destinations so localized searches retain row targets and feature visibility.
     static func items(settings: FeatureSettings, displayCount: Int = NSScreen.screens.count,
-                      displayIDs: [String]? = nil) -> [SettingsSearchItem] {
+                      displayIDs: [String]? = nil, deviceAuthenticationEnabled: Bool = false,
+                      deviceAuthenticationFaceEnrolled: Bool = false) -> [SettingsSearchItem] {
         var items: [SettingsSearchItem] = []
         let supportsCustomIsland = displayIDs.map { settings.supportsStatusIconsInIsland(on: $0) }
             ?? settings.supportsStatusIconsInIsland
+        let showsDeviceAuthenticationSettings = deviceAuthenticationEnabled || deviceAuthenticationFaceEnrolled
 
         func rows(_ section: SettingsSection, _ titles: [String]) {
             items += titles.map {
@@ -156,7 +149,19 @@ enum SettingsSearchIndex {
         entry(.dailyBriefing, "简报内容", anchor: .row("简报内容"), keywords: DailyBriefingContent.allCases.map(\.title))
         rows(.dailyBriefing, ["简报模板", "导出时间"])
         rows(.workflow, ["播放来源", "歌词与歌曲信息", "收起态音乐样式", "音乐动效"])
-        items.append(deviceAuthentication)
+        let contentLock = SettingsSection.deviceAuthentication
+        let lockAliases = ["内容锁", "解锁", "解锁 Zisla 内容", "Touch ID", "密码", "Mac 登录密码"]
+        let faceAliases = ["人脸识别", "面部识别", "登记本机人脸", "删除本机人脸", "Face Unlock", "Face Recognition"]
+        var enableAliases = showsDeviceAuthenticationSettings ? [] : [contentLock.title, "摄像头校验"] + lockAliases + faceAliases
+        if !deviceAuthenticationEnabled { enableAliases += ["锁定 Zisla 内容", "立即锁定"] }
+        entry(.features, deviceAuthenticationEnableTitle, anchor: .row(deviceAuthenticationEnableTitle), keywords: enableAliases)
+        if showsDeviceAuthenticationSettings {
+            entry(contentLock, contentLock.title, anchor: .group(contentLock.subtitle), keywords: lockAliases)
+            entry(contentLock, "摄像头校验", anchor: .row("摄像头校验"), keywords: faceAliases)
+        }
+        if deviceAuthenticationEnabled {
+            entry(contentLock, "锁定 Zisla 内容", anchor: .row("锁定 Zisla 内容"), keywords: ["立即锁定"])
+        }
         rows(.notifications, ["活动展示"])
         let multiDisplayIDs = displayCount > 1 ? displayIDs : nil
         let supportsIdleIslandVisibility = multiDisplayIDs?.contains(where: settings.supportsHidingIdleIsland(on:))
@@ -280,6 +285,8 @@ enum SettingsSearchIndex {
         entry(.updates, "版本", anchor: .group("版本"), keywords: ["检查更新"])
         entry(.updates, "反馈问题", anchor: .row("settings-search-feedback"))
 
-        return items.filter { $0.section.isVisible(settings: settings) }
+        return items.filter {
+            $0.section.isVisible(settings: settings, showsDeviceAuthenticationSettings: showsDeviceAuthenticationSettings)
+        }
     }
 }

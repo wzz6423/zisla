@@ -3839,7 +3839,7 @@
 "转动头部以登记多个角度。系统会先验证设备所有者。" = "Birden çok açıdan kayıt için başınızı çevirin. Önce macOS aygıt sahibini doğrular.";
 "人脸登记完成" = "Yüz kaydı tamamlandı";
 "立即锁定" = "Şimdi kilitle";
-"隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Adayı, masaüstü iğnelerini, hızlı işlemleri, yan bildirimleri, bağlam notlarını, hızlı not düzenleyicisini ve ayarları gizler. Erişimi macOS doğrular.";
+"锁定后隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Zisla kilitliyken Adayı, masaüstü iğnelerini, hızlı işlemleri, yan bildirimleri, bağlam notlarını, hızlı not düzenleyicisini ve ayarları gizler. Erişimi macOS doğrular.";
 "本机比对不同角度的人脸。通过后仍由 macOS 验证。" = "Yüzünüzü bu Mac’te farklı açılardan karşılaştırır. Ardından macOS erişimi doğrular.";
 "请直视摄像头" = "Doğrudan kameraya bakın";
 "请慢慢向左转头" = "Başınızı yavaşça sola çevirin";
@@ -3854,4 +3854,5 @@
 "无法保存人脸模板" = "Yüz şablonu kaydedilemedi";
 "无法完成摄像头校验" = "Kamerayla doğrulama tamamlanamadı";
 "人脸识别" = "Yüz tanıma";
-"启用后，可以登记本机人脸。点「立即锁定」，再用 Zisla 菜单栏图标解锁。" = "Kilidi etkinleştirdikten sonra yüzünüzü kaydedebilirsiniz. Şimdi kilitle’yi seçin, ardından menü çubuğundaki Zisla simgesinden kilidi açın.";
+"锁定与解锁" = "Kilitleme ve kilidi açma";
+"锁定后，从 Zisla 菜单栏图标解锁。" = "Kilitledikten sonra menü çubuğundaki Zisla simgesinden kilidi açın.";

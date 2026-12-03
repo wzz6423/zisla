@@ -61,9 +61,11 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        SettingsSplitView(input: input, settings: settingsStore.settings, onNavigate: navigateSettingsHistory) {
+        SettingsSplitView(input: input, settings: settingsStore.settings,
+                          showsDeviceAuthenticationSettings: deviceAuthentication.showsSettings, onNavigate: navigateSettingsHistory) {
             SettingsSidebar(
-                input: input, settings: settingsStore.settings, appVersion: appVersion,
+                input: input, settings: settingsStore.settings, showsDeviceAuthenticationSettings: deviceAuthentication.showsSettings,
+                appVersion: appVersion,
                 settingsSearchFieldFocused: $settingsSearchFieldFocused,
                 onSelect: { selectSettingsSection($0) },
                 onSubmitSearch: {
@@ -104,6 +106,9 @@ struct SettingsView: View {
             activityNoticeScreens = NSScreen.screens
         }
         .onChange(of: settingsStore.settings) { _, _ in
+            ensureSelectionIsVisible()
+        }
+        .onChange(of: deviceAuthentication.showsSettings) { _, _ in
             ensureSelectionIsVisible()
         }
         .sheet(item: $petImportSource) { source in
@@ -153,7 +158,8 @@ struct SettingsView: View {
     private func navigateSettingsHistory(backward: Bool) {
         sectionSwitchDirection = backward ? -1 : 1
         withAnimation(reduceMotion ? nil : ZislaMotion.settingsPageSwitch) {
-            input.navigate(backward: backward, settings: settingsStore.settings)
+            input.navigate(backward: backward, settings: settingsStore.settings,
+                           showsDeviceAuthenticationSettings: deviceAuthentication.showsSettings)
         }
         settingsSearchFieldFocused = false
     }
@@ -161,7 +167,9 @@ struct SettingsView: View {
     private var settingsSearchResults: [SettingsSearchItem] {
         SettingsSearchIndex.results(for: input.settingsQuery, settings: settingsStore.settings, locale: locale,
                                     displayCount: activityNoticeDisplays.count,
-                                    displayIDs: activityNoticeDisplays.map(\.persistentID))
+                                    displayIDs: activityNoticeDisplays.map(\.persistentID),
+                                    deviceAuthenticationEnabled: deviceAuthentication.isEnabled,
+                                    deviceAuthenticationFaceEnrolled: deviceAuthentication.isFaceEnrolled)
     }
 
     private var searchResultsContent: some View {
@@ -257,7 +265,8 @@ struct SettingsView: View {
     }
 
     private func ensureSelectionIsVisible() {
-        guard !input.selection.isVisible(settings: settingsStore.settings) else { return }
+        guard !input.selection.isVisible(settings: settingsStore.settings,
+                                         showsDeviceAuthenticationSettings: deviceAuthentication.showsSettings) else { return }
         selectSettingsSection(.features)
     }
 
@@ -290,6 +299,8 @@ struct SettingsView: View {
             dailyBriefingContent
         case .notifications:
             notificationsContent
+        case .deviceAuthentication:
+            deviceAuthenticationSettings
         case .workflow:
             workflowContent
         case .mail:
@@ -1181,7 +1192,7 @@ struct SettingsView: View {
                     rowDivider
                     featureToggle("锁屏信息", detail: "", symbol: "lock.display", keyPath: \.lockScreenInfoEnabled)
                     rowDivider
-                    deviceAuthenticationShortcut
+                    deviceAuthenticationToggle
                     rowDivider
                     featureToggle("专注倒计时", detail: "", symbol: "clock", keyPath: \.focusCountdownIslandEnabled)
                         .disabled(!model.settingsStore.settings.sideNoticesEnabled)
@@ -1594,73 +1605,64 @@ struct SettingsView: View {
         }
     }
 
-    private var deviceAuthenticationShortcut: some View {
-        let item = SettingsSearchIndex.deviceAuthentication
-        return settingRow(symbol: "lock.shield", title: item.title, detail: "") {
-            Button(AppLocalization.text("打开设置")) {
-                selectSettingsSection(item.section, searchTarget: item.anchor)
-            }
+    @ViewBuilder
+    private var deviceAuthenticationToggle: some View {
+        let title = SettingsSearchIndex.deviceAuthenticationEnableTitle
+        settingRow(
+            symbol: SettingsSection.deviceAuthentication.symbol,
+            title: title,
+            detail: "锁定后隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。"
+        ) {
+            Toggle(AppLocalization.text(title), isOn: Binding(
+                get: { deviceAuthentication.isEnabled },
+                set: deviceAuthentication.setEnabled
+            ))
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .disabled(deviceAuthentication.isBusy)
         }
+        deviceAuthenticationError
     }
 
     private var deviceAuthenticationSettings: some View {
-        settingsGroup(SettingsSearchIndex.deviceAuthentication.title) {
+        settingsGroup(SettingsSection.deviceAuthentication.subtitle) {
             settingRow(
-                symbol: "lock.shield",
-                title: SettingsSearchIndex.deviceAuthenticationEnableTitle,
-                detail: "隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。"
+                symbol: "person.crop.rectangle",
+                title: "摄像头校验",
+                detail: "本机比对不同角度的人脸。通过后仍由 macOS 验证。"
             ) {
-                Toggle(AppLocalization.text(SettingsSearchIndex.deviceAuthenticationEnableTitle), isOn: Binding(
-                    get: { deviceAuthentication.isEnabled },
-                    set: deviceAuthentication.setEnabled
-                ))
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .disabled(deviceAuthentication.isBusy)
-            }
-            AppLocalizedText("启用后，可以登记本机人脸。点「立即锁定」，再用 Zisla 菜单栏图标解锁。")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.leading, 46)
-                .padding(.trailing, 4)
-                .padding(.bottom, 8)
-
-            if deviceAuthentication.isEnabled || deviceAuthentication.isFaceEnrolled {
-                rowDivider
-                settingRow(
-                    symbol: "person.crop.rectangle",
-                    title: "摄像头校验",
-                    detail: "本机比对不同角度的人脸。通过后仍由 macOS 验证。"
-                ) {
-                    if deviceAuthentication.isFaceEnrolled {
-                        Button(AppLocalization.text("删除本机人脸"), action: deviceAuthentication.deleteFace)
-                            .disabled(deviceAuthentication.isBusy)
-                    } else {
-                        Button(AppLocalization.text("登记本机人脸"), action: onFaceEnrollmentRequested)
-                            .disabled(deviceAuthentication.isBusy)
-                    }
+                if deviceAuthentication.isFaceEnrolled {
+                    Button(AppLocalization.text("删除本机人脸"), action: deviceAuthentication.deleteFace)
+                        .disabled(deviceAuthentication.isBusy)
+                } else {
+                    Button(AppLocalization.text("登记本机人脸"), action: onFaceEnrollmentRequested)
+                        .disabled(deviceAuthentication.isBusy)
                 }
             }
             if deviceAuthentication.isEnabled {
                 rowDivider
-                settingRow(symbol: "lock", title: "锁定 Zisla 内容", detail: "") {
+                settingRow(symbol: "lock", title: "锁定 Zisla 内容", detail: "锁定后，从 Zisla 菜单栏图标解锁。") {
                     Button(AppLocalization.text("立即锁定"), action: deviceAuthentication.lock)
                 }
             }
-            if case let .failed(message) = deviceAuthentication.status {
-                AppLocalizedText(message)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 12)
-            }
+            deviceAuthenticationError
+        }
+    }
+
+    @ViewBuilder
+    private var deviceAuthenticationError: some View {
+        if case let .failed(message) = deviceAuthentication.status {
+            AppLocalizedText(message)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 46)
+                .padding(.bottom, 8)
         }
     }
 
     private var notificationsContent: some View {
         VStack(alignment: .leading, spacing: 20) {
-            deviceAuthenticationSettings
-
             if model.settingsStore.settings.userCareEnabled {
                 settingsGroup("用户关怀") {
                     settingRow(
@@ -5195,6 +5197,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case workflow
     case clipboardAssistant
     case notifications
+    case deviceAuthentication
     case dailyBriefing
     case mail
     case weather
@@ -5220,7 +5223,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var group: SettingsSectionGroup {
         switch self {
         case .general, .features: .basics
-        case .info, .dailyBriefing, .notifications, .workflow, .clipboardAssistant, .mail, .weather: .information
+        case .info, .dailyBriefing, .notifications, .deviceAuthentication, .workflow, .clipboardAssistant, .mail, .weather: .information
         case .keyboardSound: .sound
         case .pdfTools, .imageTools, .audioTools: .files
         case .screenshot, .recording: .capture
@@ -5250,6 +5253,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .info: "灵动岛布局"
         case .dailyBriefing: "每日简报"
         case .notifications: "通知与关怀"
+        case .deviceAuthentication: "Zisla 内容锁"
         case .workflow: "系统信息"
         case .mail: "邮件"
         case .ai: "AI"
@@ -5280,6 +5284,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .info: "info.circle.fill"
         case .dailyBriefing: "doc.text.image"
         case .notifications: "heart.fill"
+        case .deviceAuthentication: "lock.shield.fill"
         case .workflow: "arrow.triangle.branch"
         case .mail: "envelope.fill"
         case .ai: "sparkles"
@@ -5298,7 +5303,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     var iconColor: Color {
         switch self {
-        case .general, .features, .keyboardSound, .permissions: Color(nsColor: .systemGray)
+        case .general, .features, .keyboardSound, .permissions, .deviceAuthentication: Color(nsColor: .systemGray)
         case .info, .dailyBriefing, .mail, .saveLocations, .networkProxy, .weather: Color(nsColor: .systemBlue)
         case .clipboardAssistant, .screenshot, .imageTools, .ai, .recommendations: Color(nsColor: .systemIndigo)
         case .notifications, .recording, .pdfTools, .audioTools, .voice, .scheduledCleanup: Color(nsColor: .systemRed)
@@ -5367,6 +5372,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .info: "调整灵动岛功能顺序、模式与收起态展示优先级。"
         case .dailyBriefing: "设置每日简报的内容、模板与导出时间。"
         case .notifications: "配置锁屏信息、通知展示与关怀提醒。"
+        case .deviceAuthentication: "锁定与解锁"
         case .workflow: "配置媒体播放与系统监控。"
         case .mail: "读取已配置的 Mail.app 账户并提醒新邮件"
         case .ai: "管理 AI CLI 与 Skills。"
@@ -5383,14 +5389,15 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Information configuration stays reachable when its optional features are disabled.
-    func isVisible(settings: FeatureSettings) -> Bool {
+    func isVisible(settings: FeatureSettings, showsDeviceAuthenticationSettings: Bool = false) -> Bool {
         switch self {
         case .general, .features, .info, .dailyBriefing, .notifications, .workflow,
              .saveLocations, .scheduledCleanup, .networkProxy, .permissions:
             return true
         case .recommendations:
             return settings.recommendedToolsEnabled
+        case .deviceAuthentication:
+            return showsDeviceAuthenticationSettings
         case .keyboardSound:
             return settings.keyboardEnabled
         case .clipboardAssistant:
@@ -5426,6 +5433,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 struct SettingsSidebar: View {
     @ObservedObject var input: SettingsInput
     let settings: FeatureSettings
+    var showsDeviceAuthenticationSettings = false
     let appVersion: String
     var settingsSearchFieldFocused: FocusState<Bool>.Binding
     let onSelect: (SettingsSection) -> Void
@@ -5436,7 +5444,7 @@ struct SettingsSidebar: View {
     @Namespace private var sectionSelectionNamespace
 
     private var visibleSections: [SettingsSection] {
-        SettingsSection.allCases.filter { $0.isVisible(settings: settings) }
+        SettingsSection.allCases.filter { $0.isVisible(settings: settings, showsDeviceAuthenticationSettings: showsDeviceAuthenticationSettings) }
     }
 
     var body: some View {
@@ -5712,12 +5720,13 @@ final class SettingsInput: ObservableObject {
         settings.trashCleanupPolicy = policy
     }
 
-    func canNavigate(backward: Bool, settings: FeatureSettings) -> Bool {
-        destinationIndex(backward: backward, settings: settings) != nil
+    func canNavigate(backward: Bool, settings: FeatureSettings, showsDeviceAuthenticationSettings: Bool = false) -> Bool {
+        destinationIndex(backward: backward, settings: settings, showsDeviceAuthenticationSettings: showsDeviceAuthenticationSettings) != nil
     }
 
-    func navigate(backward: Bool, settings: FeatureSettings) {
-        guard let index = destinationIndex(backward: backward, settings: settings) else { return }
+    func navigate(backward: Bool, settings: FeatureSettings, showsDeviceAuthenticationSettings: Bool = false) {
+        guard let index = destinationIndex(backward: backward, settings: settings,
+                                           showsDeviceAuthenticationSettings: showsDeviceAuthenticationSettings) else { return }
         let destination = history[index]
         isRestoringDestination = true
         selection = destination.section
@@ -5741,13 +5750,14 @@ final class SettingsInput: ObservableObject {
         historyIndex = history.count - 1
     }
 
-    private func destinationIndex(backward: Bool, settings: FeatureSettings) -> Int? {
+    private func destinationIndex(backward: Bool, settings: FeatureSettings, showsDeviceAuthenticationSettings: Bool) -> Int? {
         stride(
             from: historyIndex + (backward ? -1 : 1),
             to: backward ? -1 : history.count,
             by: backward ? -1 : 1
         ).first { index in
-            history[index].section.isVisible(settings: settings) && history[index] != history[historyIndex]
+            history[index].section.isVisible(settings: settings, showsDeviceAuthenticationSettings: showsDeviceAuthenticationSettings)
+                && history[index] != history[historyIndex]
         }
     }
 }

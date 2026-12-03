@@ -5,19 +5,22 @@ import ZislaCore
 struct SettingsSplitView<Sidebar: View, Detail: View>: NSViewControllerRepresentable {
     @ObservedObject var input: SettingsInput
     let settings: FeatureSettings
+    var showsDeviceAuthenticationSettings = false
     let onNavigate: (Bool) -> Void
     @ViewBuilder var sidebar: () -> Sidebar
     @ViewBuilder var detail: () -> Detail
 
     func makeNSViewController(context: Context) -> SettingsSplitViewController {
-        SettingsSplitViewController(input: input, settings: settings, locale: context.environment.locale, onNavigate: onNavigate)
+        SettingsSplitViewController(input: input, settings: settings, showsDeviceAuthenticationSettings: showsDeviceAuthenticationSettings,
+                                    locale: context.environment.locale, onNavigate: onNavigate)
     }
 
     func updateNSViewController(_ controller: SettingsSplitViewController, context: Context) {
         controller.update(
             sidebar: AnyView(sidebar().environment(\.self, context.environment)),
             detail: AnyView(detail().environment(\.self, context.environment)),
-            settings: settings, locale: context.environment.locale, onNavigate: onNavigate
+            settings: settings, showsDeviceAuthenticationSettings: showsDeviceAuthenticationSettings,
+            locale: context.environment.locale, onNavigate: onNavigate
         )
     }
 
@@ -39,12 +42,15 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
     private let settingsToolbar = NSToolbar(identifier: "SettingsToolbar")
     private weak var toolbarWindow: NSWindow?
     private var settings: FeatureSettings
+    private var showsDeviceAuthenticationSettings: Bool
     private var locale: Locale
     private var onNavigate: (Bool) -> Void
 
-    init(input: SettingsInput, settings: FeatureSettings, locale: Locale, onNavigate: @escaping (Bool) -> Void) {
+    init(input: SettingsInput, settings: FeatureSettings, showsDeviceAuthenticationSettings: Bool,
+         locale: Locale, onNavigate: @escaping (Bool) -> Void) {
         self.input = input
         self.settings = settings
+        self.showsDeviceAuthenticationSettings = showsDeviceAuthenticationSettings
         self.locale = locale
         self.onNavigate = onNavigate
         super.init(nibName: nil, bundle: nil)
@@ -69,8 +75,10 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
         fatalError("init(coder:) has not been implemented")
     }
 
-    func update(sidebar: AnyView, detail: AnyView, settings: FeatureSettings, locale: Locale, onNavigate: @escaping (Bool) -> Void) {
+    func update(sidebar: AnyView, detail: AnyView, settings: FeatureSettings, showsDeviceAuthenticationSettings: Bool,
+                locale: Locale, onNavigate: @escaping (Bool) -> Void) {
         self.settings = settings
+        self.showsDeviceAuthenticationSettings = showsDeviceAuthenticationSettings
         self.locale = locale
         self.onNavigate = onNavigate
         sidebarHost.rootView = sidebar
@@ -149,8 +157,10 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
 
     private func updateToolbar() {
         toolbarWindow?.title = AppLocalization.string("zisla 设置", locale: locale)
-        backButton.isEnabled = input.canNavigate(backward: true, settings: settings)
-        forwardButton.isEnabled = input.canNavigate(backward: false, settings: settings)
+        backButton.isEnabled = input.canNavigate(backward: true, settings: settings,
+                                                 showsDeviceAuthenticationSettings: showsDeviceAuthenticationSettings)
+        forwardButton.isEnabled = input.canNavigate(backward: false, settings: settings,
+                                                    showsDeviceAuthenticationSettings: showsDeviceAuthenticationSettings)
         for (button, key) in [(backButton, "后退"), (forwardButton, "前进")] {
             let label = AppLocalization.string(key, locale: locale)
             button.toolTip = label

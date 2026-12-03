@@ -104,6 +104,28 @@ struct SettingsSplitViewTests {
     }
 
     @Test
+    func nativeHistoryButtonsFollowTheContentLockPageVisibility() async throws {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        fixture.state.showsDeviceAuthenticationSettings = true
+        fixture.input.select(.deviceAuthentication, searchTarget: .row("摄像头校验"))
+        fixture.input.select(.general)
+        await fixture.layout()
+        let buttons = try fixture.navigationButtons()
+
+        #expect(buttons.back.isEnabled)
+        fixture.state.showsDeviceAuthenticationSettings = false
+        await fixture.layout()
+        #expect(!buttons.back.isEnabled)
+
+        fixture.state.showsDeviceAuthenticationSettings = true
+        await fixture.layout()
+        buttons.back.performClick(nil)
+        #expect(fixture.input.selection == .deviceAuthentication)
+        #expect(fixture.input.searchTarget == .row("摄像头校验"))
+    }
+
+    @Test
     func nativeCollapseExpandsDetailAndPreservesSharedInputs() async throws {
         let fixture = Fixture()
         defer { fixture.close() }
@@ -431,6 +453,7 @@ struct SettingsSplitViewTests {
         @Published var height: CGFloat = 400
         @Published var colorScheme = ColorScheme.dark
         @Published var isEnabled = false
+        @Published var showsDeviceAuthenticationSettings = false
 
         init() {
             settings.voiceInputEnabled = true
@@ -443,11 +466,11 @@ struct SettingsSplitViewTests {
         @FocusState private var searchFocused: Bool
 
         var body: some View {
-            SettingsSplitView(input: input, settings: state.settings, onNavigate: {
-                input.navigate(backward: $0, settings: state.settings)
+            SettingsSplitView(input: input, settings: state.settings, showsDeviceAuthenticationSettings: state.showsDeviceAuthenticationSettings, onNavigate: {
+                input.navigate(backward: $0, settings: state.settings, showsDeviceAuthenticationSettings: state.showsDeviceAuthenticationSettings)
             }) {
                 SettingsSidebar(
-                    input: input, settings: state.settings, appVersion: "1.0",
+                    input: input, settings: state.settings, showsDeviceAuthenticationSettings: state.showsDeviceAuthenticationSettings, appVersion: "1.0",
                     settingsSearchFieldFocused: $searchFocused,
                     onSelect: { input.select($0) }, onSubmitSearch: {}
                 )

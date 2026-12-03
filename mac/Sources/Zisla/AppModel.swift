@@ -562,7 +562,8 @@ final class AppModel: ObservableObject {
     let settingsStore = FeatureSettingsStore()
     let languageStore = AppLanguageStore()
     lazy var deviceAuthentication = DeviceAuthenticationLock(
-        isAppActive: { NSApp.isActive && LockScreenOverlayController.currentSessionScreenLock() != true },
+        isAppActive: { NSApp.isActive },
+        isScreenLocked: { LockScreenOverlayController.currentSessionScreenLock() == true },
         language: { [languageStore] in languageStore.language }
     )
     let aiMonitor = AIStateMonitor()
