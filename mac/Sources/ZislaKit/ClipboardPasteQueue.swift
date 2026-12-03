@@ -71,6 +71,14 @@ public final class ClipboardPasteQueue: ObservableObject {
         if !enabled { cancel() }
     }
 
+    public func toggleCollection() {
+        switch state {
+        case .idle: start()
+        case .collecting: finish()
+        case .ready, .pasting: break
+        }
+    }
+
     public func start() {
         guard isEnabled, state == .idle else { return }
         monitor.pollNow()

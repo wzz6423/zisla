@@ -231,13 +231,13 @@ export const vi = createCatalog({
       "clipboard-paste-queue": {
         "title": "Dán theo thứ tự",
         "summary": "Thu thập văn bản, ảnh và tệp, kể cả nội dung sao chép lặp lại, rồi dán từng mục theo thứ tự đã sao chép. Tính năng này mặc định tắt.",
-        "entry": "Bật Dán theo thứ tự và đặt phím tắt tại Cài đặt → Tính năng → Đa phương tiện và tệp → Dán theo thứ tự. Bắt đầu hoặc hoàn tất thu thập, dán mục tiếp theo hay hủy hàng đợi từ biểu tượng zisla trên thanh menu hoặc bằng các phím tắt bạn đã đặt.",
+        "entry": "Bật Dán theo thứ tự trong Cài đặt → Tính năng → Đa phương tiện và tệp. Tùy chỉnh phím tắt trong Cài đặt → Thông tin → Khác.",
         "steps": [
-          "Bật Dán theo thứ tự trong Cài đặt và tùy chọn đặt phím tắt cho “Bắt đầu thu thập”, “Dừng thu thập”, “Dán mục tiếp theo” và “Xóa hàng đợi”.",
-          "Bắt đầu thu thập từ biểu tượng zisla trên thanh menu hoặc phím tắt “Bắt đầu thu thập”, sao chép từng mục theo thứ tự rồi dừng thu thập từ thanh menu hoặc phím tắt “Dừng thu thập”.",
+          "Nhấn phím tắt “Bắt đầu hoặc dừng thu thập” một lần hoặc chọn “Bắt đầu thu thập” từ biểu tượng zisla trên thanh menu.",
+          "Sao chép các mục theo thứ tự mong muốn rồi nhấn lại cùng phím tắt hoặc hoàn tất thu thập từ thanh menu.",
           "Đặt tiêu điểm vào đích hỗ trợ dán và chọn “Dán mục tiếp theo” trên thanh menu hoặc nhấn phím tắt một lần cho mỗi mục. Dùng thanh menu hoặc phím tắt “Xóa hàng đợi” để xóa các mục còn lại."
         ],
-        "shortcuts": "“Dán mục tiếp theo” dùng mặc định ⌃⇧⌘P; “Bắt đầu thu thập”, “Dừng thu thập” và “Xóa hàng đợi” mặc định chưa đặt. Mỗi phím tắt cần Control, Shift, Command cùng một phím chữ chưa dùng và có thể xóa bất cứ lúc nào. Phím tắt không hợp lệ, bị xung đột hoặc không thể bật sẽ tự động bị xóa và báo lỗi trên Đảo động. Command+V vẫn là phím tắt dán của hệ thống.",
+        "shortcuts": "Phím tắt mặc định là ⌃⇧⌘D cho “Bắt đầu hoặc dừng thu thập”, ⌃⇧⌘P cho “Dán mục tiếp theo” và ⌃⇧⌘R cho “Xóa hàng đợi”. Mỗi phím tắt cần Control, Shift, Command cùng một phím chữ chưa dùng và có thể xóa bất cứ lúc nào. Phím tắt không hợp lệ, bị xung đột hoặc không thể bật sẽ tự động bị xóa và báo lỗi trên Đảo động. Command+V vẫn là phím tắt dán của hệ thống.",
         "permissions": "Cần quyền Trợ năng của macOS để dán. Tính năng bỏ qua các trường bảo mật, ứng dụng bị loại trừ trong Thao tác nhanh và các bản sao được đánh dấu riêng tư hoặc tạm thời.",
         "output": "Hàng đợi nằm trong bộ nhớ và bị xóa khi tắt tính năng. Nếu đích hoặc bảng nhớ tạm thay đổi trước khi gửi yêu cầu, hoặc không gửi được, mục vẫn ở đó để thử lại. Bản sao mới hơn được giữ lại. Không thể khôi phục bản sao bị ghi đè giữa hai lần kiểm tra bảng nhớ tạm."
       },

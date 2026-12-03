@@ -305,6 +305,8 @@ struct SettingsView: View {
             networkProxyContent
         case .weather:
             weatherContent
+        case .informationOthers:
+            clipboardPasteQueueControls
         case .permissions:
             PermissionsSettingsView()
         case .updates:
@@ -713,9 +715,6 @@ struct SettingsView: View {
                     featureToggle("剪贴板历史", detail: "仅本机保存文本和图片", symbol: "clipboard", keyPath: \.clipboardHistoryEnabled)
                     rowDivider
                     featureToggle("剪贴板顺序粘贴", detail: "依次收集复制的文字、图片和文件", symbol: "list.bullet.clipboard", keyPath: \.clipboardPasteQueueEnabled)
-                    if settingsStore.settings.clipboardPasteQueueEnabled {
-                        clipboardPasteQueueControls
-                    }
                 }
             }
 
@@ -3724,11 +3723,14 @@ struct SettingsView: View {
         .frame(height: 46)
     }
 
-    @ViewBuilder
     private var clipboardPasteQueueControls: some View {
-        ForEach(ClipboardPasteQueueShortcutAction.allCases) { action in
-            rowDivider
-            clipboardPasteQueueShortcutRow(for: action)
+        settingsGroup("剪贴板顺序粘贴") {
+            ForEach(ClipboardPasteQueueShortcutAction.allCases) { action in
+                if action != ClipboardPasteQueueShortcutAction.allCases.first {
+                    rowDivider
+                }
+                clipboardPasteQueueShortcutRow(for: action)
+            }
         }
     }
 
@@ -3748,6 +3750,7 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.plain)
                     .help(loc("清除快捷键"))
+                    .accessibilityLabel(loc("清除快捷键"))
                 }
             }
         }
@@ -5166,6 +5169,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case dailyBriefing
     case mail
     case weather
+    case informationOthers
     case screenshot
     case recording
     case pdfTools
@@ -5188,7 +5192,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var group: SettingsSectionGroup {
         switch self {
         case .general, .features: .basics
-        case .info, .dailyBriefing, .notifications, .workflow, .clipboardAssistant, .mail, .weather: .information
+        case .info, .dailyBriefing, .notifications, .workflow, .clipboardAssistant, .mail, .weather, .informationOthers: .information
         case .keyboardSound: .sound
         case .pdfTools, .imageTools, .audioTools: .files
         case .screenshot, .recording: .capture
@@ -5228,6 +5232,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .scheduledCleanup: "系统状态与清理"
         case .networkProxy: "网络"
         case .weather: "天气"
+        case .informationOthers: "其他"
         case .permissions: "权限"
         case .updates: "反馈与更新"
         case .recommendations: "推荐"
@@ -5258,6 +5263,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .scheduledCleanup: "calendar.badge.clock"
         case .networkProxy: "network"
         case .weather: "cloud.sun.fill"
+        case .informationOthers: "ellipsis.circle.fill"
         case .permissions: "lock.shield"
         case .updates: "arrow.up.circle"
         case .recommendations: "sparkles"
@@ -5266,7 +5272,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     var iconColor: Color {
         switch self {
-        case .general, .features, .keyboardSound, .permissions: Color(nsColor: .systemGray)
+        case .general, .features, .informationOthers, .keyboardSound, .permissions: Color(nsColor: .systemGray)
         case .info, .dailyBriefing, .mail, .saveLocations, .networkProxy, .weather: Color(nsColor: .systemBlue)
         case .clipboardAssistant, .screenshot, .imageTools, .ai, .recommendations: Color(nsColor: .systemIndigo)
         case .notifications, .recording, .pdfTools, .audioTools, .voice, .scheduledCleanup: Color(nsColor: .systemRed)
@@ -5345,6 +5351,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .scheduledCleanup: "管理电源模式与系统垃圾、剪贴板历史和废纸篓的定时清理。"
         case .networkProxy: "配置本地代理，用于更新、安装、下载与 GitHub 访问。"
         case .weather: "管理天气显示、地点和刷新。"
+        case .informationOthers: "快捷键"
         case .permissions: "管理 zisla 使用的系统权限。"
         case .updates: "提交问题反馈、管理版本检查与自动更新。"
         case .recommendations: "一键下载和更新精选效率、网络、开发与桌面工具。"
@@ -5354,7 +5361,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     /// Information configuration stays reachable when its optional features are disabled.
     func isVisible(settings: FeatureSettings) -> Bool {
         switch self {
-        case .general, .features, .info, .dailyBriefing, .notifications, .workflow,
+        case .general, .features, .info, .dailyBriefing, .notifications, .workflow, .informationOthers,
              .saveLocations, .scheduledCleanup, .networkProxy, .permissions:
             return true
         case .recommendations:

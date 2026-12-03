@@ -2174,10 +2174,8 @@ final class AppModel: ObservableObject {
     private func performClipboardPasteQueueAction(_ action: ClipboardPasteQueueShortcutAction) {
         guard settingsStore.settings.clipboardPasteQueueEnabled else { return }
         switch action {
-        case .start:
-            clipboardPasteQueue.start()
-        case .stop:
-            clipboardPasteQueue.finish()
+        case .toggleCollection:
+            clipboardPasteQueue.toggleCollection()
         case .pasteNext:
             pasteNextClipboardQueueItem()
         case .clear:

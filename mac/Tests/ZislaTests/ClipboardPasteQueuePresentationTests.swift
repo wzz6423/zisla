@@ -17,13 +17,12 @@ struct ClipboardPasteQueuePresentationTests {
         #expect(ClipboardPasteQueuePresentation.shortcutConflict(for: hotkey, excluding: .pasteNext, in: settings) == nil)
 
         // Sibling paste-queue actions must not share the same shortcut.
-        #expect(ClipboardPasteQueuePresentation.shortcutConflict(for: hotkey, excluding: .start, in: settings) == "粘贴下一项")
+        #expect(ClipboardPasteQueuePresentation.shortcutConflict(for: hotkey, excluding: .toggleCollection, in: settings) == "粘贴下一项")
         let startHotkey = VoiceInputHotkeyPreset(keyCode: 1, carbonModifiers: 0x1300, keyDisplayName: "S")
-        settings.setClipboardPasteQueueHotkey(startHotkey, for: .start)
-        #expect(ClipboardPasteQueuePresentation.shortcutConflict(for: startHotkey, excluding: .start, in: settings) == nil)
-        #expect(ClipboardPasteQueuePresentation.shortcutConflict(for: startHotkey, excluding: .stop, in: settings) == "开始收集")
-        #expect(ClipboardPasteQueuePresentation.shortcutConflict(for: startHotkey, excluding: .clear, in: settings) == "开始收集")
-        settings.setClipboardPasteQueueHotkey(nil, for: .start)
+        settings.setClipboardPasteQueueHotkey(startHotkey, for: .toggleCollection)
+        #expect(ClipboardPasteQueuePresentation.shortcutConflict(for: startHotkey, excluding: .toggleCollection, in: settings) == nil)
+        #expect(ClipboardPasteQueuePresentation.shortcutConflict(for: startHotkey, excluding: .clear, in: settings) == "开始或停止收集")
+        settings.setClipboardPasteQueueHotkey(nil, for: .toggleCollection)
 
         settings.voiceInputEnabled = true
         settings.voiceInputHotkeyPreset = hotkey
@@ -60,29 +59,29 @@ struct ClipboardPasteQueuePresentationTests {
         // Valid combo strips modifierSides and saves.
         var settings = FeatureSettings.default
         let saved = ClipboardPasteQueuePresentation.applyShortcutChange(
-            validL, for: .start, settings: &settings, locale: locale, isSystemShortcut: { _ in false }, register: { _ in .registered }
+            validL, for: .toggleCollection, settings: &settings, locale: locale, isSystemShortcut: { _ in false }, register: { _ in .registered }
         )
         #expect(saved == .saved(normalizedL))
-        #expect(settings.clipboardPasteQueueStartHotkey == normalizedL)
+        #expect(settings.clipboardPasteQueueToggleHotkey == normalizedL)
 
         // Invalid combo clears the existing shortcut instead of retaining it.
         let invalid = VoiceInputHotkeyPreset.commandShiftV
         let invalidOutcome = ClipboardPasteQueuePresentation.applyShortcutChange(
-            invalid, for: .start, settings: &settings, locale: locale, isSystemShortcut: { _ in false }
+            invalid, for: .toggleCollection, settings: &settings, locale: locale, isSystemShortcut: { _ in false }
         )
         #expect(invalidOutcome == .rejected("请使用 Control、Shift、Command 和一个可用的字母键"))
-        #expect(settings.clipboardPasteQueueStartHotkey == nil)
+        #expect(settings.clipboardPasteQueueToggleHotkey == nil)
 
         // Sibling conflict clears only the target action and keeps the existing sibling intact.
         let siblingOutcome = ClipboardPasteQueuePresentation.applyShortcutChange(
             ClipboardPasteQueueShortcut.defaultHotkey,
-            for: .stop,
+            for: .toggleCollection,
             settings: &settings,
             locale: locale,
             isSystemShortcut: { _ in false }
         )
-        #expect(siblingOutcome == .rejected("停止收集快捷键与粘贴下一项冲突，未保存"))
-        #expect(settings.clipboardPasteQueueStopHotkey == nil)
+        #expect(siblingOutcome == .rejected("开始或停止收集快捷键与粘贴下一项冲突，未保存"))
+        #expect(settings.clipboardPasteQueueToggleHotkey == nil)
         #expect(settings.clipboardPasteQueueHotkey == ClipboardPasteQueueShortcut.defaultHotkey)
 
         // Conflict with another Zisla shortcut clears the previously saved shortcut.
@@ -117,19 +116,18 @@ struct ClipboardPasteQueuePresentationTests {
         #expect(settings.clipboardPasteQueueClearHotkey == nil)
 
         // Explicit clear sets nil without emitting an error.
-        settings.setClipboardPasteQueueHotkey(normalizedL, for: .start)
+        settings.setClipboardPasteQueueHotkey(normalizedL, for: .toggleCollection)
         let cleared = ClipboardPasteQueuePresentation.applyShortcutChange(
-            nil, for: .start, settings: &settings, locale: locale, isSystemShortcut: { _ in false }
+            nil, for: .toggleCollection, settings: &settings, locale: locale, isSystemShortcut: { _ in false }
         )
         #expect(cleared == .cleared)
-        #expect(settings.clipboardPasteQueueStartHotkey == nil)
+        #expect(settings.clipboardPasteQueueToggleHotkey == nil)
     }
 
     @Test
     func appModelEmitsDynamicIslandNoticeAndAutoClearsOnShortcutFailure() throws {
         let locale = Locale(identifier: "zh-Hans")
         let validS = VoiceInputHotkeyPreset(keyCode: 1, carbonModifiers: 0x1300, keyDisplayName: "S")
-        let validE = VoiceInputHotkeyPreset(keyCode: 14, carbonModifiers: 0x1300, keyDisplayName: "E")
         let validK = VoiceInputHotkeyPreset(keyCode: 40, carbonModifiers: 0x1300, keyDisplayName: "K")
 
         // Recording an invalid shortcut auto-clears, unregisters, and writes the Dynamic Island transient notice.
@@ -160,10 +158,10 @@ struct ClipboardPasteQueuePresentationTests {
 
         // Explicit clear unregisters without emitting an error notice.
         notice = nil
-        settings.clipboardPasteQueueStartHotkey = validS
+        settings.clipboardPasteQueueToggleHotkey = validS
         AppModel.applyClipboardPasteQueueShortcut(
             nil,
-            for: .start,
+            for: .toggleCollection,
             settings: &settings,
             locale: locale,
             transientMessage: &notice,
@@ -171,14 +169,13 @@ struct ClipboardPasteQueuePresentationTests {
             register: { _ in .registered },
             unregister: { unregisteredCount += 1 }
         )
-        #expect(settings.clipboardPasteQueueStartHotkey == nil)
+        #expect(settings.clipboardPasteQueueToggleHotkey == nil)
         #expect(unregisteredCount == 2)
         #expect(notice == nil)
 
         // Sync while disabled unregisters all managers without erasing saved shortcuts or alerting.
         settings.clipboardPasteQueueEnabled = false
-        settings.clipboardPasteQueueStartHotkey = validS
-        settings.clipboardPasteQueueStopHotkey = validE
+        settings.clipboardPasteQueueToggleHotkey = validS
         settings.clipboardPasteQueueHotkey = ClipboardPasteQueueShortcut.defaultHotkey
         settings.clipboardPasteQueueClearHotkey = validK
         var unregisteredAllCount = 0
@@ -212,7 +209,7 @@ struct ClipboardPasteQueuePresentationTests {
             unregister: { unregisteredActions.append($0) },
             unregisterAll: { unregisteredAllCount += 1 }
         )
-        #expect(syncedActions == [.start, .stop, .pasteNext])
+        #expect(syncedActions == [.toggleCollection, .pasteNext])
         #expect(unregisteredActions == [.clear])
         #expect(enabledRejections.map(\.0) == [.clear])
         #expect(enabledRejections.map(\.1) == [validK])
@@ -253,11 +250,11 @@ struct ClipboardPasteQueuePresentationTests {
             recorder.onRecord = { [weak recorder] candidate in
                 recordingDuringCallback = recorder?.isRecording
                 var settings = FeatureSettings.default
-                settings.clipboardPasteQueueStartHotkey = stored
+                settings.clipboardPasteQueueToggleHotkey = stored
                 _ = ClipboardPasteQueuePresentation.applyShortcutChange(
-                    candidate, for: .start, settings: &settings, locale: locale, isSystemShortcut: { _ in false }
+                    candidate, for: .toggleCollection, settings: &settings, locale: locale, isSystemShortcut: { _ in false }
                 )
-                stored = settings.clipboardPasteQueueStartHotkey
+                stored = settings.clipboardPasteQueueToggleHotkey
                 recorder?.hotkey = stored
             }
             let invalidKey = try #require(NSEvent.keyEvent(
@@ -282,15 +279,18 @@ struct ClipboardPasteQueuePresentationTests {
     }
 
     @Test
-    func settingsViewShowsFourShortcutRowsWithoutQueueActionButtonsOrInlineError() throws {
+    func informationPageShowsThreeShortcutRowsWithoutQueueActionButtonsOrInlineError() throws {
         let settings = try Self.source("SettingsView.swift")
         let start = try #require(settings.range(of: "    private var clipboardPasteQueueControls:"))
         let end = try #require(settings.range(of: "    private func featureToggle(", range: start.upperBound..<settings.endIndex))
         let block = String(settings[start.lowerBound..<end.lowerBound])
 
+        #expect(settings.contains("case .informationOthers:\n            clipboardPasteQueueControls"))
+        #expect(ClipboardPasteQueueShortcutAction.allCases == [.toggleCollection, .pasteNext, .clear])
         #expect(block.contains("ClipboardPasteQueueShortcutAction.allCases"))
         #expect(block.contains("xmark.circle.fill"))
         #expect(!block.contains("队列状态"))
+        #expect(!block.contains("clipboardPasteQueue.toggleCollection"))
         #expect(!block.contains("clipboardPasteQueue.start"))
         #expect(!block.contains("clipboardPasteQueue.finish"))
         #expect(!block.contains("clipboardPasteQueue.cancel"))
@@ -320,7 +320,7 @@ struct ClipboardPasteQueuePresentationTests {
         })
         #expect(keys.count >= 21)
         #expect(keys.contains("开始收集"))
-        #expect(keys.contains("停止收集"))
+        #expect(keys.contains("开始或停止收集"))
         #expect(keys.contains("粘贴下一项"))
         #expect(keys.contains("清空队列"))
 

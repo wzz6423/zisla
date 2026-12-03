@@ -364,13 +364,13 @@ export const fr: SiteContent = {
       "clipboard-paste-queue": {
         "title": "Collage dans l’ordre",
         "summary": "Collectez dans l’ordre textes, images et fichiers, doublons compris, puis collez-les un par un. Le collage dans l’ordre est désactivé par défaut.",
-        "entry": "Activez le Collage dans l’ordre et configurez ses raccourcis dans Réglages → Fonctions → Médias et fichiers → Collage dans l’ordre. Démarrez ou terminez la collecte, collez l’élément suivant ou annulez la file depuis l’icône de zisla dans la barre des menus ou à l’aide de vos raccourcis.",
+        "entry": "Activez le Collage dans l’ordre dans Réglages → Fonctions → Médias et fichiers. Personnalisez ses raccourcis dans Réglages → Infos → Autre.",
         "steps": [
-          "Activez le Collage dans l’ordre dans Réglages et définissez au besoin des raccourcis pour « Démarrer la collecte », « Arrêter la collecte », « Coller l’élément suivant » et « Vider la file ».",
-          "Lancez la collecte depuis l’icône de zisla dans la barre des menus ou via le raccourci « Démarrer la collecte », copiez chaque élément dans l’ordre souhaité, puis arrêtez la collecte depuis la barre des menus ou via le raccourci « Arrêter la collecte ».",
+          "Utilisez une fois le raccourci « Démarrer ou arrêter la collecte », ou choisissez « Démarrer la collecte » depuis l’icône de zisla dans la barre des menus.",
+          "Copiez les éléments dans l’ordre voulu, puis utilisez de nouveau le même raccourci ou terminez la collecte depuis la barre des menus.",
           "Placez le focus sur une destination qui accepte le collage et choisissez « Coller l’élément suivant » dans la barre des menus ou appuyez sur son raccourci une fois par élément. Utilisez la barre des menus ou le raccourci « Vider la file » pour effacer les éléments restants."
         ],
-        "shortcuts": "« Coller l’élément suivant » utilise ⌃⇧⌘P par défaut ; « Démarrer la collecte », « Arrêter la collecte » et « Vider la file » ne sont pas définis par défaut. Chaque raccourci requiert Contrôle, Maj, Commande et une lettre disponible, et peut être effacé à tout moment. Tout raccourci invalide, en conflit ou indisponible est effacé automatiquement et signalé dans Dynamic Island. Commande+V reste le raccourci système de collage.",
+        "shortcuts": "Les raccourcis par défaut sont ⌃⇧⌘D pour « Démarrer ou arrêter la collecte », ⌃⇧⌘P pour « Coller l’élément suivant » et ⌃⇧⌘R pour « Vider la file ». Chaque raccourci requiert Contrôle, Maj, Commande et une lettre disponible, et peut être effacé à tout moment. Tout raccourci invalide, en conflit ou indisponible est effacé automatiquement et signalé dans Dynamic Island. Commande+V reste le raccourci système de collage.",
         "permissions": "Le collage nécessite l’accès à Accessibilité sur macOS. La fonction ignore les champs sécurisés, les apps exclues dans Actions rapides et les copies marquées comme privées ou temporaires.",
         "output": "La file reste en mémoire. La désactivation la vide. Si la cible ou le presse-papiers change avant l’envoi, ou si l’envoi échoue, l’élément reste disponible pour réessayer. Une copie plus récente est conservée. Une copie écrasée entre deux vérifications du presse-papiers est irrécupérable."
       },

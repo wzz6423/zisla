@@ -680,7 +680,7 @@ test('sequential paste uses authored homepage copy, guides, and matching READMEs
   const englishClipboard = english.showcase.modules.clipboard;
   assert.match(englishClipboard.caption, /Sequential Paste.*copy order.*shortcuts.*menu bar/);
   assert.match(englishClipboard.points[2], /Sequential Paste/);
-  assert.match(englishGuide.shortcuts, /Paste Next.*⌃⇧⌘P.*Start Collecting.*Stop Collecting.*Clear Queue.*cleared automatically.*Dynamic Island/);
+  assert.match(englishGuide.shortcuts, /Start or Stop Collecting.*⌃⇧⌘D.*Paste Next.*⌃⇧⌘P.*Clear Queue.*⌃⇧⌘R.*cleared automatically.*Dynamic Island/);
 
   for (const locale of siteLocales) {
     const clipboard = authoredCatalogs.get(locale)?.showcase?.modules?.clipboard;
@@ -695,7 +695,20 @@ test('sequential paste uses authored homepage copy, guides, and matching READMEs
     const guide = authoredCatalogs.get(locale)?.help?.guides?.[id];
     assert.ok(guide, locale);
     assert.equal(guide.steps.length, 3, locale);
-    assert.match(guide.shortcuts, /⌃⇧⌘P/);
+    for (const key of ['⌃⇧⌘D', '⌃⇧⌘P', '⌃⇧⌘R']) {
+      assert.ok(guide.shortcuts.includes(key), locale + ': default ' + key);
+    }
+    const localization = readFileSync(new URL(
+      '../../mac/Resources/Localization/' + locale + '.lproj/Localizable.strings', import.meta.url
+    ), 'utf8');
+    const appLabel = (key) => {
+      const match = localization.match(new RegExp('^"' + key + '" = "([^"]+)";$', 'm'));
+      assert.ok(match, locale + ': missing app label for ' + key);
+      return match[1];
+    };
+    const shortcutPath = [appLabel('信息'), appLabel('其他')].join(locale === 'ar' ? ' ← ' : ' → ');
+    assert.ok(guide.entry.includes(shortcutPath), locale + ': app shortcut settings path');
+    assert.ok(guide.steps[0].includes(appLabel('开始或停止收集')), locale + ': shared shortcut label');
     const html = renderHelpInMemory(locale).html;
     assert.ok(html.includes(`id="guide-${id}"`), locale);
     for (const field of Object.keys(englishGuide)) {

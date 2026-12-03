@@ -31,13 +31,13 @@ macOS 14 dan lebih baru didukung. macOS 26 memakai Liquid Glass; macOS 14/15 mem
 
 Kumpulkan teks, gambar, dan berkas, termasuk salinan berulang, lalu tempel satu per satu sesuai urutan penyalinan. Tempel Berurutan nonaktif secara bawaan.
 
-Aktifkan Tempel Berurutan dan atur pintasannya di Pengaturan → Fitur → Media dan file → Tempel Berurutan. Mulai atau selesaikan pengumpulan, tempel item berikutnya, atau batalkan antrean dari ikon zisla di bar menu atau dengan pintasan yang Anda atur.
+Aktifkan Tempel Berurutan di Pengaturan → Fitur → Media dan file. Sesuaikan pintasannya di Pengaturan → Info → Lainnya.
 
-1. Aktifkan Tempel Berurutan di Pengaturan dan atur pintasan opsional untuk “Mulai Mengumpulkan”, “Hentikan Pengumpulan”, “Tempel Item Berikutnya”, dan “Kosongkan Antrean”.
-2. Mulai mengumpulkan dari ikon zisla di bar menu atau pintasan “Mulai Mengumpulkan”, salin setiap item secara berurutan, lalu hentikan pengumpulan dari bar menu atau pintasan “Hentikan Pengumpulan”.
+1. Tekan pintasan “Mulai atau hentikan pengumpulan” sekali atau pilih “Mulai Mengumpulkan” dari ikon zisla di bar menu.
+2. Salin item secara berurutan, lalu tekan pintasan yang sama lagi atau akhiri pengumpulan dari bar menu.
 3. Fokuskan tujuan yang mendukung penempelan lalu pilih “Tempel Item Berikutnya” dari bar menu atau tekan pintasannya sekali per item. Gunakan bar menu atau pintasan “Kosongkan Antrean” untuk menghapus item yang tersisa.
 
-“Tempel Item Berikutnya” menggunakan ⌃⇧⌘P secara bawaan; “Mulai Mengumpulkan”, “Hentikan Pengumpulan”, dan “Kosongkan Antrean” tidak diatur secara bawaan. Setiap pintasan memerlukan Control, Shift, Command, dan satu huruf yang tersedia, serta dapat dikosongkan kapan saja. Pintasan yang tidak valid, bentrok, atau tidak tersedia akan otomatis dikosongkan dan dilaporkan di Pulau Dinamis. Command+V tetap menjadi pintasan tempel sistem. Penempelan memerlukan izin Aksesibilitas macOS. Bidang aman, aplikasi yang dikecualikan di Tindakan Cepat, dan salinan yang ditandai pribadi atau sementara akan dilewati.
+Pintasan bawaannya adalah ⌃⇧⌘D untuk “Mulai atau hentikan pengumpulan”, ⌃⇧⌘P untuk “Tempel Item Berikutnya”, dan ⌃⇧⌘R untuk “Kosongkan Antrean”. Setiap pintasan memerlukan Control, Shift, Command, dan satu huruf yang tersedia, serta dapat dikosongkan kapan saja. Pintasan yang tidak valid, bentrok, atau tidak tersedia akan otomatis dikosongkan dan dilaporkan di Pulau Dinamis. Command+V tetap menjadi pintasan tempel sistem. Penempelan memerlukan izin Aksesibilitas macOS. Bidang aman, aplikasi yang dikecualikan di Tindakan Cepat, dan salinan yang ditandai pribadi atau sementara akan dilewati.
 
 Antrean disimpan di memori dan dikosongkan saat fitur dimatikan. Jika tujuan atau papan klip berubah sebelum pengiriman, atau pengiriman gagal, item tetap dapat dicoba lagi. Salinan lebih baru dipertahankan. Salinan yang sudah tertimpa di antara pemeriksaan papan klip tidak dapat dipulihkan.
 

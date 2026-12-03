@@ -31,13 +31,13 @@ macOS 14 und neuer werden unterstützt. macOS 26 nutzt Liquid Glass; macOS 14/15
 
 Sammle Text, Bilder und Dateien samt Duplikaten. Füge dann jedes Element in der Kopierreihenfolge ein. Die Funktion ist standardmäßig aus.
 
-Aktiviere Einfügen in Kopierreihenfolge und richte die Tastenkürzel unter Einstellungen → Funktionen → Medien und Dateien → Einfügen in Kopierreihenfolge ein. Starte oder beende das Sammeln, füge das nächste Element ein oder verwirf die Warteschlange über das zisla-Menüleisten-Symbol oder deine festgelegten Kürzel.
+Aktiviere Einfügen in Kopierreihenfolge unter Einstellungen → Funktionen → Medien und Dateien. Die Tastenkürzel änderst du unter Einstellungen → Info → Sonstige.
 
-1. Aktiviere Einfügen in Kopierreihenfolge in den Einstellungen und lege bei Bedarf Tastenkürzel für „Sammeln starten“, „Sammeln stoppen“, „Nächstes Element einfügen“ und „Warteschlange leeren“ fest.
-2. Starte das Sammeln über das zisla-Menüleisten-Symbol oder das Kürzel „Sammeln starten“, kopiere die Elemente in der gewünschten Reihenfolge und beende das Sammeln über die Menüleiste oder das Kürzel „Sammeln stoppen“.
+1. Drücke einmal „Sammeln starten oder stoppen“ oder wähle „Sammeln starten“ über das zisla-Menüleistensymbol.
+2. Kopiere die Elemente in der gewünschten Reihenfolge und drücke dann dasselbe Tastenkürzel erneut oder beende das Sammeln über die Menüleiste.
 3. Fokussiere ein Ziel, das Einfügen unterstützt, und wähle pro Element einmal „Nächstes Element einfügen“ in der Menüleiste oder drücke das zugehörige Kürzel. Nutze die Menüleiste oder das Kürzel „Warteschlange leeren“, um verbleibende Elemente zu löschen.
 
-„Nächstes Element einfügen“ nutzt standardmäßig ⌃⇧⌘P; „Sammeln starten“, „Sammeln stoppen“ und „Warteschlange leeren“ sind standardmäßig nicht belegt. Jedes Tastenkürzel erfordert Control, Shift, Command und einen freien Buchstaben und lässt sich jederzeit löschen. Ungültige, kollidierende oder nicht verfügbare Kürzel werden automatisch geleert und in der Dynamic Island gemeldet. Command+V bleibt das Systemkürzel zum Einfügen. Zum Einfügen benötigt zisla die macOS-Bedienungshilfen. Sichere Felder und in den Schnellaktionen ausgeschlossene Apps werden übersprungen. Gleiches gilt für als privat oder vorübergehend markierte Kopien.
+Die Standardkürzel sind ⌃⇧⌘D für „Sammeln starten oder stoppen“, ⌃⇧⌘P für „Nächstes Element einfügen“ und ⌃⇧⌘R für „Warteschlange leeren“. Jedes Tastenkürzel erfordert Control, Shift, Command und einen freien Buchstaben und lässt sich jederzeit löschen. Ungültige, kollidierende oder nicht verfügbare Kürzel werden automatisch geleert und in der Dynamic Island gemeldet. Command+V bleibt das Systemkürzel zum Einfügen. Zum Einfügen benötigt zisla die macOS-Bedienungshilfen. Sichere Felder und in den Schnellaktionen ausgeschlossene Apps werden übersprungen. Gleiches gilt für als privat oder vorübergehend markierte Kopien.
 
 Die Warteschlange bleibt im Arbeitsspeicher. Beim Ausschalten wird sie geleert. Ändern sich Ziel oder Zwischenablage vor dem Senden oder schlägt das Senden fehl, bleibt das Element für einen neuen Versuch erhalten. Eine neuere Kopie hat Vorrang. Zwischen zwei Prüfungen überschriebene Kopien lassen sich nicht wiederherstellen.
 

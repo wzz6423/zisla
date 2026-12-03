@@ -329,13 +329,13 @@ export const nl = createCatalog({
       "clipboard-paste-queue": {
         "title": "Op volgorde plakken",
         "summary": "Verzamel tekst, afbeeldingen en bestanden, inclusief duplicaten, en plak ze één voor één in kopieervolgorde. Op volgorde plakken staat standaard uit.",
-        "entry": "Schakel Op volgorde plakken in en stel de sneltoetsen in via Instellingen → Functies → Media en bestanden → Op volgorde plakken. Start of rond verzamelen af, plak het volgende item of annuleer de wachtrij via het zisla-symbool in de menubalk of met je ingestelde sneltoetsen.",
+        "entry": "Schakel Op volgorde plakken in via Instellingen → Functies → Media en bestanden. Pas de sneltoetsen aan via Instellingen → Info → Overig.",
         "steps": [
-          "Schakel Op volgorde plakken in bij Instellingen en stel desgewenst sneltoetsen in voor ‘Verzamelen starten’, ‘Verzamelen stoppen’, ‘Volgend item plakken’ en ‘Wachtrij wissen’.",
-          "Start het verzamelen via het zisla-symbool in de menubalk of je sneltoets voor ‘Verzamelen starten’, kopieer elk item op volgorde en stop daarna het verzamelen via de menubalk of je sneltoets voor ‘Verzamelen stoppen’.",
+          "Druk één keer op de sneltoets ‘Verzamelen starten of stoppen’ of kies ‘Verzamelen starten’ via het zisla-symbool in de menubalk.",
+          "Kopieer de items in de gewenste volgorde en druk daarna nogmaals op dezelfde sneltoets of rond het verzamelen af via de menubalk.",
           "Focus een bestemming die plakken ondersteunt en kies per item ‘Volgend item plakken’ in de menubalk of druk eenmaal op de sneltoets. Gebruik de menubalk of je sneltoets voor ‘Wachtrij wissen’ om resterende items te wissen."
         ],
-        "shortcuts": "‘Volgend item plakken’ gebruikt standaard ⌃⇧⌘P; ‘Verzamelen starten’, ‘Verzamelen stoppen’ en ‘Wachtrij wissen’ zijn standaard leeg. Elke sneltoets vereist Control, Shift, Command en een vrije letter en kan op elk moment worden gewist. Ongeldige, conflicterende of niet-beschikbare sneltoetsen worden automatisch gewist en gemeld in de Dynamic Island. Command+V blijft de systeemsneltoets voor plakken.",
+        "shortcuts": "De standaardsneltoetsen zijn ⌃⇧⌘D voor ‘Verzamelen starten of stoppen’, ⌃⇧⌘P voor ‘Volgend item plakken’ en ⌃⇧⌘R voor ‘Wachtrij wissen’. Elke sneltoets vereist Control, Shift, Command en een vrije letter en kan op elk moment worden gewist. Ongeldige, conflicterende of niet-beschikbare sneltoetsen worden automatisch gewist en gemeld in de Dynamic Island. Command+V blijft de systeemsneltoets voor plakken.",
         "permissions": "Plakken vereist macOS-toegang tot Toegankelijkheid. Beveiligde velden, apps die zijn uitgesloten in Snelle acties en als privé of tijdelijk gemarkeerde kopieën worden overgeslagen.",
         "output": "De wachtrij staat in het geheugen en wordt geleegd als je de functie uitzet. Wijzigt het doel of klembord vóór verzending, of mislukt verzending, dan blijft het item beschikbaar. Een nieuwere kopie krijgt voorrang. Tussen klembordcontroles overschreven kopieën kunnen niet worden hersteld."
       },

@@ -3845,4 +3845,5 @@
 "已发送粘贴请求" = "Paste request sent";
 "请使用 Control、Shift、Command 和一个可用的字母键" = "Choose an available letter with Control, Shift, and Command";
 "停止收集" = "Stop Collecting";
+"开始或停止收集" = "Start or Stop Collecting";
 "清空队列" = "Clear Queue";

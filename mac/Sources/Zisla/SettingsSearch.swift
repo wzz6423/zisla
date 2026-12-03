@@ -95,8 +95,10 @@ enum SettingsSearchIndex {
             "始终置顶", "提示条进度光效", "浏览器下载进度", "原生下载进度", "静音 Zisla 通知",
             "宠物", "自动检查更新", "自动下载更新",
         ])
-        if settings.clipboardPasteQueueEnabled {
-            rows(.features, ClipboardPasteQueueShortcutAction.allCases.map(\.title))
+        entry(.informationOthers, "剪贴板顺序粘贴", anchor: .group("剪贴板顺序粘贴"), keywords: ["快捷键"])
+        for action in ClipboardPasteQueueShortcutAction.allCases {
+            let keywords = action == .toggleCollection ? ["开始收集", "完成收集", "停止收集"] : []
+            entry(.informationOthers, action.title, anchor: .row(action.title), keywords: keywords)
         }
         entry(.features, "系统状态与清理", anchor: .row("系统状态与清理"),
               keywords: ["电池监控"])

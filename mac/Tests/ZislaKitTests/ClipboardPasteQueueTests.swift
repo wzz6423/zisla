@@ -47,6 +47,35 @@ struct ClipboardPasteQueueTests {
     }
 
     @Test
+    func collectionShortcutTogglesWithoutReplacingPendingItems() async throws {
+        let fixture = Fixture()
+        defer { fixture.close() }
+
+        fixture.queue.toggleCollection()
+        #expect(fixture.queue.state == .idle)
+
+        fixture.queue.setEnabled(true)
+        fixture.queue.toggleCollection()
+        #expect(fixture.queue.state == .collecting(0))
+        fixture.queue.toggleCollection()
+        #expect(fixture.queue.state == .idle)
+
+        fixture.queue.toggleCollection()
+        fixture.copy(.text("queued"))
+        fixture.queue.toggleCollection()
+        #expect(fixture.queue.state == .ready(1))
+        fixture.queue.toggleCollection()
+        #expect(fixture.queue.state == .ready(1))
+
+        let paste = try #require(fixture.queue.pasteNext(excluding: []))
+        fixture.queue.toggleCollection()
+        #expect(fixture.queue.state == .pasting(1))
+        await paste.value
+        #expect(fixture.probe.submissions == [.text("queued")])
+        #expect(fixture.queue.state == .idle)
+    }
+
+    @Test
     func ignoresExcludedSourcesAndConcealedCopiesWithoutChangingHistoryObservation() {
         let fixture = Fixture()
         defer { fixture.close() }

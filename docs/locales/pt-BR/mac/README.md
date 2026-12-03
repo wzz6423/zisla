@@ -31,13 +31,13 @@ O macOS 14 e versões posteriores são compatíveis. O macOS 26 usa Liquid Glass
 
 Reúna textos, imagens e arquivos, inclusive cópias repetidas, e cole um item por vez na ordem em que os copiou. A colagem em sequência vem desativada.
 
-Ative a Colagem em sequência e configure seus atalhos em Ajustes → Recursos → Mídia e arquivos → Colagem em sequência. Inicie ou conclua a coleta, cole o próximo item ou cancele a fila pelo ícone do zisla na barra de menus ou usando seus atalhos configurados.
+Ative a Colagem em sequência em Ajustes → Recursos → Mídia e arquivos. Personalize os atalhos em Ajustes → Informações → Outros.
 
-1. Ative a Colagem em sequência em Ajustes e, se quiser, defina atalhos para “Iniciar Coleta”, “Parar Coleta”, “Colar Próximo Item” e “Limpar Fila”.
-2. Inicie a coleta pelo ícone do zisla na barra de menus ou pelo atalho de “Iniciar Coleta”, copie cada item na ordem desejada e pare a coleta pela barra de menus ou pelo atalho de “Parar Coleta”.
+1. Pressione uma vez o atalho “Iniciar ou parar a coleta” ou escolha “Iniciar Coleta” no ícone do zisla na barra de menus.
+2. Copie os itens na ordem desejada e pressione o mesmo atalho novamente ou conclua a coleta pela barra de menus.
 3. Coloque o foco em um destino que aceite colagem e escolha “Colar Próximo Item” na barra de menus ou pressione seu atalho uma vez por item. Use a barra de menus ou o atalho de “Limpar Fila” para limpar os itens restantes.
 
-“Colar Próximo Item” usa ⌃⇧⌘P por padrão; “Iniciar Coleta”, “Parar Coleta” e “Limpar Fila” vêm sem atalho definido. Cada atalho exige Control, Shift, Command e uma letra disponível, e pode ser limpo a qualquer momento. Atalhos inválidos, conflitantes ou indisponíveis são limpos automaticamente e exibem um aviso na Ilha Dinâmica. Command+V continua sendo o atalho do sistema para colar. Para colar, conceda acesso de Acessibilidade no macOS. Campos protegidos, apps excluídos nas Ações rápidas e cópias marcadas como privadas ou temporárias são ignorados.
+Os atalhos padrão são ⌃⇧⌘D para “Iniciar ou parar a coleta”, ⌃⇧⌘P para “Colar Próximo Item” e ⌃⇧⌘R para “Limpar Fila”. Cada atalho exige Control, Shift, Command e uma letra disponível, e pode ser limpo a qualquer momento. Atalhos inválidos, conflitantes ou indisponíveis são limpos automaticamente e exibem um aviso na Ilha Dinâmica. Command+V continua sendo o atalho do sistema para colar. Para colar, conceda acesso de Acessibilidade no macOS. Campos protegidos, apps excluídos nas Ações rápidas e cópias marcadas como privadas ou temporárias são ignorados.
 
 A fila fica na memória e é esvaziada ao desativar a função. Se o destino ou a área de transferência mudar antes do envio, ou se o envio falhar, o item fica disponível para nova tentativa. Uma cópia mais recente é mantida. Cópias sobrescritas entre duas verificações não podem ser recuperadas.
 

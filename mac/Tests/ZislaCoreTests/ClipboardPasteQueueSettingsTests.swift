@@ -9,10 +9,9 @@ struct ClipboardPasteQueueSettingsTests {
         let legacy = Data(#"{"clipboardHistoryEnabled":false,"clipboardDetectionEnabled":true,"clipboardAssistantEnabled":false}"#.utf8)
         let settings = try JSONDecoder().decode(FeatureSettings.self, from: legacy)
         #expect(!settings.clipboardPasteQueueEnabled)
-        #expect(settings.clipboardPasteQueueStartHotkey == nil)
-        #expect(settings.clipboardPasteQueueStopHotkey == nil)
-        #expect(settings.clipboardPasteQueueHotkey == ClipboardPasteQueueShortcut.defaultHotkey)
-        #expect(settings.clipboardPasteQueueClearHotkey == nil)
+        #expect(settings.clipboardPasteQueueHotkey(for: .toggleCollection) == .init(keyCode: 2, carbonModifiers: 0x1300, keyDisplayName: "D"))
+        #expect(settings.clipboardPasteQueueHotkey(for: .pasteNext) == .init(keyCode: 35, carbonModifiers: 0x1300, keyDisplayName: "P"))
+        #expect(settings.clipboardPasteQueueHotkey(for: .clear) == .init(keyCode: 15, carbonModifiers: 0x1300, keyDisplayName: "R"))
         #expect(!settings.clipboardHistoryEnabled)
         #expect(settings.clipboardDetectionEnabled)
         #expect(!settings.clipboardAssistantEnabled)
@@ -26,47 +25,76 @@ struct ClipboardPasteQueueSettingsTests {
         let settings = try JSONDecoder().decode(FeatureSettings.self, from: legacy)
         #expect(settings.clipboardPasteQueueEnabled)
         #expect(settings.clipboardPasteQueueHotkey == saved)
-        #expect(settings.clipboardPasteQueueStartHotkey == nil)
-        #expect(settings.clipboardPasteQueueStopHotkey == nil)
-        #expect(settings.clipboardPasteQueueClearHotkey == nil)
+        #expect(settings.clipboardPasteQueueToggleHotkey == ClipboardPasteQueueShortcut.defaultToggleHotkey)
+        #expect(settings.clipboardPasteQueueClearHotkey == ClipboardPasteQueueShortcut.defaultClearHotkey)
+    }
+
+    @Test(arguments: [true, false])
+    func legacyCollectionPrefersStartThenFallsBackToStop(hasStart: Bool) throws {
+        let start = VoiceInputHotkeyPreset(keyCode: 1, carbonModifiers: 0x1300, keyDisplayName: "S")
+        let stop = VoiceInputHotkeyPreset(keyCode: 3, carbonModifiers: 0x1300, keyDisplayName: "F")
+        let clear = VoiceInputHotkeyPreset(keyCode: 7, carbonModifiers: 0x1300, keyDisplayName: "X")
+        var legacy = ["clipboardPasteQueueStopHotkey": stop, "clipboardPasteQueueClearHotkey": clear]
+        if hasStart { legacy["clipboardPasteQueueStartHotkey"] = start }
+
+        let settings = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(legacy))
+
+        #expect(settings.clipboardPasteQueueHotkey(for: .toggleCollection) == (hasStart ? start : stop))
+        #expect(settings.clipboardPasteQueueHotkey(for: .clear) == clear)
+    }
+
+    @Test(arguments: [ClipboardPasteQueueShortcutAction.toggleCollection, .clear])
+    func migratedDefaultsDoNotDisplaceAnExistingShortcut(action: ClipboardPasteQueueShortcutAction) throws {
+        let saved = try #require(FeatureSettings.default.clipboardPasteQueueHotkey(for: action))
+        let legacy = ["clipboardPasteQueueHotkey": saved]
+
+        let settings = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(legacy))
+
+        #expect(settings.clipboardPasteQueueHotkey(for: action) == nil)
+        #expect(settings.clipboardPasteQueueHotkey(for: .pasteNext) == saved)
     }
 
     @Test
-    func roundTripsEnabledQueueAndAllFourShortcuts() throws {
+    func roundTripsEnabledQueueAndAllThreeShortcuts() throws {
         var settings = FeatureSettings.default
         settings.clipboardPasteQueueEnabled = true
-        let start = VoiceInputHotkeyPreset(keyCode: 1, carbonModifiers: 0x1300, keyDisplayName: "S")
-        let stop = VoiceInputHotkeyPreset(keyCode: 3, carbonModifiers: 0x1300, keyDisplayName: "F")
+        let toggle = VoiceInputHotkeyPreset(keyCode: 1, carbonModifiers: 0x1300, keyDisplayName: "S")
         let pasteNext = VoiceInputHotkeyPreset(keyCode: 37, carbonModifiers: 0x1300, keyDisplayName: "L")
         let clear = VoiceInputHotkeyPreset(keyCode: 7, carbonModifiers: 0x1300, keyDisplayName: "X")
-        settings.setClipboardPasteQueueHotkey(start, for: .start)
-        settings.setClipboardPasteQueueHotkey(stop, for: .stop)
+        settings.setClipboardPasteQueueHotkey(toggle, for: .toggleCollection)
         settings.setClipboardPasteQueueHotkey(pasteNext, for: .pasteNext)
         settings.setClipboardPasteQueueHotkey(clear, for: .clear)
 
         let restored = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(settings))
         #expect(restored.clipboardPasteQueueEnabled)
-        #expect(restored.clipboardPasteQueueHotkey(for: .start) == start)
-        #expect(restored.clipboardPasteQueueHotkey(for: .stop) == stop)
+        #expect(restored.clipboardPasteQueueHotkey(for: .toggleCollection) == toggle)
         #expect(restored.clipboardPasteQueueHotkey(for: .pasteNext) == pasteNext)
         #expect(restored.clipboardPasteQueueHotkey(for: .clear) == clear)
     }
 
-    @Test
-    func explicitlyClearedPasteNextShortcutSurvivesPersistence() throws {
+    @Test(arguments: ClipboardPasteQueueShortcutAction.allCases)
+    func explicitlyClearedShortcutsSurvivePersistence(action: ClipboardPasteQueueShortcutAction) throws {
         var settings = FeatureSettings.default
-        settings.setClipboardPasteQueueHotkey(nil, for: .pasteNext)
+        #expect(settings.clipboardPasteQueueHotkey(for: action) != nil)
+        settings.setClipboardPasteQueueHotkey(nil, for: action)
         let restored = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(settings))
-        #expect(restored.clipboardPasteQueueHotkey == nil)
+        #expect(restored.clipboardPasteQueueHotkey(for: action) == nil)
+    }
 
-        let explicitNull = Data(#"{"clipboardPasteQueueHotkey":null}"#.utf8)
-        let decodedNull = try JSONDecoder().decode(FeatureSettings.self, from: explicitNull)
-        #expect(decodedNull.clipboardPasteQueueHotkey == nil)
+    @Test
+    func preservesExplicitNullInLegacyQueueSettings() throws {
+        let legacy = Data(#"{"clipboardPasteQueueHotkey":null,"clipboardPasteQueueClearHotkey":null}"#.utf8)
+        let settings = try JSONDecoder().decode(FeatureSettings.self, from: legacy)
+        #expect(settings.clipboardPasteQueueHotkey(for: .pasteNext) == nil)
+        #expect(settings.clipboardPasteQueueHotkey(for: .clear) == nil)
     }
 
     @Test
     func rejectsCommonClipboardAndSystemShortcuts() {
-        #expect(ClipboardPasteQueueShortcut.allows(ClipboardPasteQueueShortcut.defaultHotkey))
+        for action in ClipboardPasteQueueShortcutAction.allCases {
+            let hotkey = FeatureSettings.default.clipboardPasteQueueHotkey(for: action)
+            #expect(hotkey.map(ClipboardPasteQueueShortcut.allows) == true)
+        }
         #expect(ClipboardPasteQueueShortcut.allows(.init(keyCode: 37, carbonModifiers: 0x1300, keyDisplayName: "L")))
         #expect(!ClipboardPasteQueueShortcut.allows(.init(keyCode: 9, carbonModifiers: 0x1900, keyDisplayName: "V")))
         #expect(!ClipboardPasteQueueShortcut.allows(.init(keyCode: 17, carbonModifiers: 0x1300, keyDisplayName: "T")))

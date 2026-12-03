@@ -31,13 +31,13 @@ Sono supportati macOS 14 e successivi. macOS 26 usa Liquid Glass; macOS 14/15 us
 
 Raccogli testo, immagini e file, anche duplicati, e incollali uno alla volta nell’ordine di copia. Incolla in sequenza è disattivato per impostazione predefinita.
 
-Attiva Incolla in sequenza e imposta le scorciatoie in Impostazioni → Funzioni → Media e file → Incolla in sequenza. Avvia o termina la raccolta, incolla l’elemento successivo o annulla la coda dall’icona di zisla nella barra dei menu o con le scorciatoie configurate.
+Attiva Incolla in sequenza in Impostazioni → Funzioni → Media e file. Personalizza le scorciatoie in Impostazioni → Info → Altri.
 
-1. Attiva Incolla in sequenza in Impostazioni e imposta facoltativamente le scorciatoie per «Avvia raccolta», «Interrompi raccolta», «Incolla l’elemento successivo» e «Svuota coda».
-2. Avvia la raccolta dall’icona di zisla nella barra dei menu o con la scorciatoia «Avvia raccolta», copia ciascun elemento nell’ordine desiderato, quindi interrompi la raccolta dalla barra dei menu o con la scorciatoia «Interrompi raccolta».
+1. Premi una volta la scorciatoia «Avvia o interrompi la raccolta» oppure scegli «Avvia raccolta» dall’icona di zisla nella barra dei menu.
+2. Copia gli elementi nell’ordine desiderato, poi premi di nuovo la stessa scorciatoia o termina la raccolta dalla barra dei menu.
 3. Attiva una destinazione che supporti Incolla e scegli «Incolla l’elemento successivo» nella barra dei menu oppure premi la relativa scorciatoia una volta per elemento. Usa la barra dei menu o la scorciatoia «Svuota coda» per svuotare gli elementi rimasti.
 
-«Incolla l’elemento successivo» usa ⌃⇧⌘P come valore predefinito; «Avvia raccolta», «Interrompi raccolta» e «Svuota coda» non sono impostate per impostazione predefinita. Ogni scorciatoia richiede Controllo, Maiuscole, Comando e una lettera libera e può essere cancellata in qualsiasi momento. Le scorciatoie non valide, in conflitto o non disponibili vengono cancellate automaticamente e segnalate nell’Isola dinamica. Comando+V resta la scorciatoia di sistema per incollare. Per incollare serve l’accesso ad Accessibilità su macOS. Sono ignorati i campi protetti, le app escluse in Azioni rapide e le copie contrassegnate come private o temporanee.
+Le scorciatoie predefinite sono ⌃⇧⌘D per «Avvia o interrompi la raccolta», ⌃⇧⌘P per «Incolla l’elemento successivo» e ⌃⇧⌘R per «Svuota coda». Ogni scorciatoia richiede Controllo, Maiuscole, Comando e una lettera libera e può essere cancellata in qualsiasi momento. Le scorciatoie non valide, in conflitto o non disponibili vengono cancellate automaticamente e segnalate nell’Isola dinamica. Comando+V resta la scorciatoia di sistema per incollare. Per incollare serve l’accesso ad Accessibilità su macOS. Sono ignorati i campi protetti, le app escluse in Azioni rapide e le copie contrassegnate come private o temporanee.
 
 La coda resta in memoria e si svuota disattivando la funzione. Se la destinazione o gli appunti cambiano prima dell’invio, o se l’invio non riesce, l’elemento resta disponibile. Una copia più recente viene conservata. Le copie sovrascritte tra due controlli degli appunti non sono recuperabili.
 

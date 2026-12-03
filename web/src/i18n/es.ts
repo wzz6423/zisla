@@ -342,13 +342,13 @@ export const es = createCatalog({
       "clipboard-paste-queue": {
         "title": "Pegado secuencial",
         "summary": "Recopila texto, imágenes y archivos, incluidos los duplicados, y pégalos uno a uno en el orden de copia. El pegado secuencial está desactivado de forma predeterminada.",
-        "entry": "Activa Pegado secuencial y configura sus atajos en Ajustes → Funciones → Medios y archivos → Pegado secuencial. Inicia o finaliza la recopilación, pega el siguiente elemento o cancela la cola desde el icono de zisla en la barra de menús o con los atajos configurados.",
+        "entry": "Activa Pegado secuencial en Ajustes → Funciones → Medios y archivos. Personaliza los atajos en Ajustes → Información → Otros.",
         "steps": [
-          "Activa Pegado secuencial en Ajustes y configura, si lo deseas, atajos para «Empezar a recopilar», «Detener recopilación», «Pegar siguiente elemento» y «Vaciar cola».",
-          "Inicia la recopilación desde el icono de zisla en la barra de menús o con tu atajo de «Empezar a recopilar», copia cada elemento en orden y detén la recopilación desde la barra de menús o con tu atajo de «Detener recopilación».",
+          "Pulsa una vez el atajo «Iniciar o detener la recopilación» o elige «Empezar a recopilar» desde el icono de zisla en la barra de menús.",
+          "Copia los elementos en orden y vuelve a pulsar el mismo atajo o finaliza la recopilación desde la barra de menús.",
           "Enfoca un destino que admita pegar y elige «Pegar siguiente elemento» en la barra de menús o pulsa su atajo una vez por elemento. Usa la barra de menús o tu atajo de «Vaciar cola» para borrar los elementos restantes."
         ],
-        "shortcuts": "«Pegar siguiente elemento» usa ⌃⇧⌘P por defecto; «Empezar a recopilar», «Detener recopilación» y «Vaciar cola» vienen sin asignar. Cada atajo requiere Control, Mayúsculas, Comando y una letra disponible, y puede borrarse en cualquier momento. Los atajos no válidos, en conflicto o no disponibles se borran automáticamente y se notifican en la Isla dinámica. Comando+V sigue siendo el atajo de pegado del sistema.",
+        "shortcuts": "Los atajos predeterminados son ⌃⇧⌘D para «Iniciar o detener la recopilación», ⌃⇧⌘P para «Pegar siguiente elemento» y ⌃⇧⌘R para «Vaciar cola». Cada atajo requiere Control, Mayúsculas, Comando y una letra disponible, y puede borrarse en cualquier momento. Los atajos no válidos, en conflicto o no disponibles se borran automáticamente y se notifican en la Isla dinámica. Comando+V sigue siendo el atajo de pegado del sistema.",
         "permissions": "Pegar requiere permiso de Accesibilidad de macOS. Se omiten los campos seguros, las aplicaciones excluidas en Acciones rápidas y las copias que el origen marca como privadas o temporales.",
         "output": "La cola se guarda en memoria y se vacía al desactivar la función. Si el destino o el portapapeles cambian antes del envío, o si el envío falla, el elemento sigue en la cola. Se conserva cualquier copia posterior. No se recuperan las copias sobrescritas entre dos comprobaciones del portapapeles."
       },

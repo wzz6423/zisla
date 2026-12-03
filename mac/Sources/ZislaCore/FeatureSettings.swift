@@ -838,11 +838,11 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var clipboardHistoryEnabled: Bool
     public var clipboardHistoryCleanupPolicy: VoiceRecordingCleanupPolicy
     public var clipboardPasteQueueEnabled: Bool
-    public var clipboardPasteQueueStartHotkey: VoiceInputHotkeyPreset?
-    public var clipboardPasteQueueStopHotkey: VoiceInputHotkeyPreset?
+    public var clipboardPasteQueueToggleHotkey: VoiceInputHotkeyPreset?
     public var clipboardPasteQueueHotkey: VoiceInputHotkeyPreset?
     public var clipboardPasteQueueClearHotkey: VoiceInputHotkeyPreset?
     private var clipboardPasteQueueDefaultHotkeyApplied: Bool
+    private var clipboardPasteQueueControlDefaultsApplied: Bool
     /// Legacy setting retained for backward-compatible decoding; link detection is governed by Quick Actions.
     public var clipboardDetectionEnabled: Bool
     /// Whether copying shows the assistant toast with a recognized result and next-step action.
@@ -1086,10 +1086,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         clipboardHistoryEnabled: Bool = true,
         clipboardHistoryCleanupPolicy: VoiceRecordingCleanupPolicy = .never,
         clipboardPasteQueueEnabled: Bool = false,
-        clipboardPasteQueueStartHotkey: VoiceInputHotkeyPreset? = nil,
-        clipboardPasteQueueStopHotkey: VoiceInputHotkeyPreset? = nil,
+        clipboardPasteQueueToggleHotkey: VoiceInputHotkeyPreset? = ClipboardPasteQueueShortcut.defaultToggleHotkey,
         clipboardPasteQueueHotkey: VoiceInputHotkeyPreset? = ClipboardPasteQueueShortcut.defaultHotkey,
-        clipboardPasteQueueClearHotkey: VoiceInputHotkeyPreset? = nil,
+        clipboardPasteQueueClearHotkey: VoiceInputHotkeyPreset? = ClipboardPasteQueueShortcut.defaultClearHotkey,
         clipboardDetectionEnabled: Bool = true,
         clipboardAssistantEnabled: Bool = true,
         downloadCompletionFolderActionEnabled: Bool = true,
@@ -1241,11 +1240,11 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.clipboardHistoryEnabled = clipboardHistoryEnabled
         self.clipboardHistoryCleanupPolicy = clipboardHistoryCleanupPolicy
         self.clipboardPasteQueueEnabled = clipboardPasteQueueEnabled
-        self.clipboardPasteQueueStartHotkey = clipboardPasteQueueStartHotkey
-        self.clipboardPasteQueueStopHotkey = clipboardPasteQueueStopHotkey
+        self.clipboardPasteQueueToggleHotkey = clipboardPasteQueueToggleHotkey
         self.clipboardPasteQueueHotkey = clipboardPasteQueueHotkey
         self.clipboardPasteQueueClearHotkey = clipboardPasteQueueClearHotkey
         self.clipboardPasteQueueDefaultHotkeyApplied = true
+        self.clipboardPasteQueueControlDefaultsApplied = true
         self.clipboardDetectionEnabled = clipboardDetectionEnabled
         self.clipboardAssistantEnabled = clipboardAssistantEnabled
         self.downloadCompletionFolderActionEnabled = downloadCompletionFolderActionEnabled
@@ -1385,6 +1384,11 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
 
     public static let `default` = FeatureSettings()
 
+    private enum LegacyClipboardPasteQueueShortcutKey: String, CodingKey {
+        case start = "clipboardPasteQueueStartHotkey"
+        case stop = "clipboardPasteQueueStopHotkey"
+    }
+
     private enum CodingKeys: String, CodingKey {
         case mediaEnabled
         case mediaSource
@@ -1447,11 +1451,11 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case clipboardHistoryEnabled
         case clipboardHistoryCleanupPolicy
         case clipboardPasteQueueEnabled
-        case clipboardPasteQueueStartHotkey
-        case clipboardPasteQueueStopHotkey
+        case clipboardPasteQueueToggleHotkey
         case clipboardPasteQueueHotkey
         case clipboardPasteQueueClearHotkey
         case clipboardPasteQueueDefaultHotkeyApplied
+        case clipboardPasteQueueControlDefaultsApplied
         case clipboardDetectionEnabled
         case clipboardAssistantEnabled
         case downloadCompletionFolderActionEnabled
@@ -1693,14 +1697,6 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         ) ?? defaults.clipboardHistoryCleanupPolicy
         clipboardPasteQueueEnabled = try container.decodeIfPresent(Bool.self, forKey: .clipboardPasteQueueEnabled)
             ?? defaults.clipboardPasteQueueEnabled
-        clipboardPasteQueueStartHotkey = try container.decodeIfPresent(
-            VoiceInputHotkeyPreset.self,
-            forKey: .clipboardPasteQueueStartHotkey
-        )
-        clipboardPasteQueueStopHotkey = try container.decodeIfPresent(
-            VoiceInputHotkeyPreset.self,
-            forKey: .clipboardPasteQueueStopHotkey
-        )
         let hasAppliedPasteQueueDefault = try container.decodeIfPresent(
             Bool.self,
             forKey: .clipboardPasteQueueDefaultHotkeyApplied
@@ -1714,10 +1710,28 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             clipboardPasteQueueHotkey = hasAppliedPasteQueueDefault ? nil : defaults.clipboardPasteQueueHotkey
         }
         clipboardPasteQueueDefaultHotkeyApplied = true
-        clipboardPasteQueueClearHotkey = try container.decodeIfPresent(
-            VoiceInputHotkeyPreset.self,
-            forKey: .clipboardPasteQueueClearHotkey
-        )
+        let savedClearHotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .clipboardPasteQueueClearHotkey)
+        let hasAppliedControlDefaults = try container.decodeIfPresent(Bool.self, forKey: .clipboardPasteQueueControlDefaultsApplied) ?? false
+        clipboardPasteQueueControlDefaultsApplied = true
+        if hasAppliedControlDefaults {
+            clipboardPasteQueueToggleHotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .clipboardPasteQueueToggleHotkey)
+            clipboardPasteQueueClearHotkey = savedClearHotkey
+        } else {
+            let legacy = try decoder.container(keyedBy: LegacyClipboardPasteQueueShortcutKey.self)
+            let savedToggleHotkey = try legacy.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .start)
+                ?? legacy.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .stop)
+            // Leave migrated defaults unset when they would displace an already configured action.
+            let toggleDefault = ClipboardPasteQueueShortcut.defaultToggleHotkey
+            let clearDefault = ClipboardPasteQueueShortcut.defaultClearHotkey
+            let pasteNext = clipboardPasteQueueHotkey
+            let canUseToggleDefault = savedClearHotkey?.conflicts(with: toggleDefault) != true
+                && pasteNext?.conflicts(with: toggleDefault) != true
+            let canUseClearDefault = !container.contains(.clipboardPasteQueueClearHotkey)
+                && savedToggleHotkey?.conflicts(with: clearDefault) != true
+                && pasteNext?.conflicts(with: clearDefault) != true
+            clipboardPasteQueueToggleHotkey = savedToggleHotkey ?? (canUseToggleDefault ? toggleDefault : nil)
+            clipboardPasteQueueClearHotkey = savedClearHotkey ?? (canUseClearDefault ? clearDefault : nil)
+        }
         clipboardDetectionEnabled = try container.decodeIfPresent(Bool.self, forKey: .clipboardDetectionEnabled) ?? defaults.clipboardDetectionEnabled
         clipboardAssistantEnabled = try container.decodeIfPresent(
             Bool.self,

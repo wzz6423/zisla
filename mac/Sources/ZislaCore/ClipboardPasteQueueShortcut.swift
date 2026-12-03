@@ -1,6 +1,5 @@
 public enum ClipboardPasteQueueShortcutAction: String, CaseIterable, Identifiable, Sendable {
-    case start
-    case stop
+    case toggleCollection
     case pasteNext
     case clear
 
@@ -8,8 +7,7 @@ public enum ClipboardPasteQueueShortcutAction: String, CaseIterable, Identifiabl
 
     public var title: String {
         switch self {
-        case .start: "开始收集"
-        case .stop: "停止收集"
+        case .toggleCollection: "开始或停止收集"
         case .pasteNext: "粘贴下一项"
         case .clear: "清空队列"
         }
@@ -17,8 +15,7 @@ public enum ClipboardPasteQueueShortcutAction: String, CaseIterable, Identifiabl
 
     public var keyPath: WritableKeyPath<FeatureSettings, VoiceInputHotkeyPreset?> {
         switch self {
-        case .start: \.clipboardPasteQueueStartHotkey
-        case .stop: \.clipboardPasteQueueStopHotkey
+        case .toggleCollection: \.clipboardPasteQueueToggleHotkey
         case .pasteNext: \.clipboardPasteQueueHotkey
         case .clear: \.clipboardPasteQueueClearHotkey
         }
@@ -26,8 +23,15 @@ public enum ClipboardPasteQueueShortcutAction: String, CaseIterable, Identifiabl
 }
 
 public enum ClipboardPasteQueueShortcut {
+    public static let defaultToggleHotkey = VoiceInputHotkeyPreset(
+        keyCode: 2, carbonModifiers: 0x1300, keyDisplayName: "D"
+    )
     public static let defaultHotkey = VoiceInputHotkeyPreset(
         keyCode: 35, carbonModifiers: 0x1300, keyDisplayName: "P"
+    )
+
+    public static let defaultClearHotkey = VoiceInputHotkeyPreset(
+        keyCode: 15, carbonModifiers: 0x1300, keyDisplayName: "R"
     )
 
     public static func allows(_ hotkey: VoiceInputHotkeyPreset) -> Bool {

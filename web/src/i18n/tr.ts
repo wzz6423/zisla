@@ -232,13 +232,13 @@ export const tr = createCatalog({
       "clipboard-paste-queue": {
         "title": "Sırayla Yapıştır",
         "summary": "Metinleri, görselleri ve dosyaları tekrarlarıyla birlikte toplayıp kopyalandıkları sırada tek tek yapıştırın. Sırayla Yapıştır varsayılan olarak kapalıdır.",
-        "entry": "Ayarlar → Özellikler → Ortam ve dosyalar → Sırayla Yapıştır bölümünden özelliği etkinleştirip kısayollarını ayarlayın. Toplamayı başlatma, bitirme, sonraki öğeyi yapıştırma veya kuyruğu iptal etme işlemlerini menü çubuğundaki zisla simgesinden ya da ayarladığınız kısayollarla yapın.",
+        "entry": "Ayarlar → Özellikler → Ortam ve dosyalar bölümünden Sırayla Yapıştır’ı etkinleştirin. Kısayolları Ayarlar → Bilgi → Diğer bölümünden özelleştirin.",
         "steps": [
-          "Ayarlar’da Sırayla Yapıştır’ı etkinleştirin ve isteğe bağlı olarak “Toplamayı Başlat”, “Toplamayı Durdur”, “Sonraki Öğeyi Yapıştır” ve “Kuyruğu Temizle” için kısayollar belirleyin.",
-          "Menü çubuğundaki zisla simgesinden veya “Toplamayı Başlat” kısayoluyla toplamayı başlatın, öğeleri sırayla kopyalayın, ardından menü çubuğundan veya “Toplamayı Durdur” kısayoluyla toplamayı durdurun.",
+          "“Toplamayı başlat veya durdur” kısayoluna bir kez basın ya da menü çubuğundaki zisla simgesinden “Toplamayı Başlat”ı seçin.",
+          "Öğeleri istediğiniz sırayla kopyalayın, sonra aynı kısayola tekrar basın veya menü çubuğundan toplamayı bitirin.",
           "Yapıştırmayı destekleyen bir hedefe odaklanın ve her öğe için menü çubuğundan “Sonraki Öğeyi Yapıştır”ı seçin veya kısayoluna bir kez basın. Kalan öğeleri silmek için menü çubuğunu veya “Kuyruğu Temizle” kısayolunu kullanın."
         ],
-        "shortcuts": "“Sonraki Öğeyi Yapıştır” varsayılan olarak ⌃⇧⌘P kullanır; “Toplamayı Başlat”, “Toplamayı Durdur” ve “Kuyruğu Temizle” varsayılan olarak boştur. Her kısayol Control, Shift, Command ve kullanılabilir bir harf gerektirir ve istenildiğinde temizlenebilir. Geçersiz, çakışan veya kullanılamayan kısayollar otomatik olarak temizlenir ve Dinamik Ada’da hata bildirimi gösterilir. Command+V sistemin yapıştırma kısayolu olarak kalır.",
+        "shortcuts": "Varsayılan kısayollar “Toplamayı başlat veya durdur” için ⌃⇧⌘D, “Sonraki Öğeyi Yapıştır” için ⌃⇧⌘P ve “Kuyruğu Temizle” için ⌃⇧⌘R’dir. Her kısayol Control, Shift, Command ve kullanılabilir bir harf gerektirir ve istenildiğinde temizlenebilir. Geçersiz, çakışan veya kullanılamayan kısayollar otomatik olarak temizlenir ve Dinamik Ada’da hata bildirimi gösterilir. Command+V sistemin yapıştırma kısayolu olarak kalır.",
         "permissions": "Yapıştırma için macOS Erişilebilirlik izni gerekir. Güvenli alanlar, Hızlı Eylemler’de hariç tutulan uygulamalar ve özel veya geçici olarak işaretlenen kopyalar atlanır.",
         "output": "Kuyruk bellekte kalır ve özellik kapatılınca temizlenir. Göndermeden önce hedef veya pano değişirse ya da gönderim başarısız olursa öğe yeniden denemek için kuyrukta kalır. En yeni kopya korunur. Pano denetimleri arasında üzerine yazılmış kopyalar geri getirilemez."
       },
