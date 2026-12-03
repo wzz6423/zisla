@@ -89,8 +89,8 @@ export const fr: SiteContent = {
       clipboard: {
         name: 'Presse-papiers',
         caption:
-          "Parcourez et cherchez l’historique local, y compris le texte des images. Filtrez par type ou application, gardez des favoris et envoyez vers les notes rapides.",
-        points: ['Historique dans l’île', 'Filtre par type', 'Notes rapides et favoris'],
+          "Parcourez et cherchez l’historique local, y compris le texte des images. Filtrez par type ou application, gardez des favoris et envoyez vers les notes rapides. Activez le Collage dans l’ordre pour collecter textes, images et fichiers dans l’ordre de copie et les coller un par un via des raccourcis personnalisables ou la barre des menus.",
+        points: ["Historique dans l’île", "Filtre par type", "File de collage dans l’ordre"],
       },
       aiMonitor: {
         name: 'Suivi IA',
@@ -366,6 +366,19 @@ export const fr: SiteContent = {
         "shortcuts": "Command+1…9 puis Command+0 suivent l’ordre des actions. Pour une nouvelle configuration, Command+N déclenche aussi la première action et Command+Delete ferme la fenêtre. Les choix enregistrés ou effacés sont conservés.",
         "permissions": "Historique et reconnaissance restent locaux. Les déclencheurs souris/touche modificatrice nécessitent Surveillance de l’entrée ; le geste de copie utilise Accessibilité. La traduction utilise le service choisi.",
         "output": "Historique dans les données locales. Le dossier Actions rapides se règle dans Emplacement de sauvegarde ; nouveau défaut : ~/Downloads/quick."
+      },
+      "clipboard-paste-queue": {
+        "title": "Collage dans l’ordre",
+        "summary": "Collectez dans l’ordre textes, images et fichiers, doublons compris, puis collez-les un par un. Le collage dans l’ordre est désactivé par défaut.",
+        "entry": "Activez le Collage dans l’ordre dans Réglages → Fonctions → Médias et fichiers. Personnalisez ses raccourcis dans Réglages → Infos → Autre.",
+        "steps": [
+          "Utilisez une fois le raccourci « Démarrer ou arrêter la collecte », ou choisissez « Démarrer la collecte » depuis l’icône de zisla dans la barre des menus.",
+          "Copiez les éléments dans l’ordre voulu, puis utilisez de nouveau le même raccourci ou terminez la collecte depuis la barre des menus. Le Dynamic Island confirme le début et l’arrêt de la collecte ainsi que chaque ajout à la file.",
+          "Placez le focus sur une destination qui accepte le collage et choisissez « Coller l’élément suivant » dans la barre des menus ou appuyez sur son raccourci une fois par élément. Utilisez la barre des menus ou le raccourci « Vider la file » pour effacer les éléments restants."
+        ],
+        "shortcuts": "Les raccourcis par défaut sont ⌃⇧⌘D pour « Démarrer ou arrêter la collecte », ⌃⇧⌘P pour « Coller l’élément suivant » et ⌃⇧⌘R pour « Vider la file ». Chaque raccourci requiert Contrôle, Maj, Commande et une lettre disponible, et peut être effacé à tout moment. Tout raccourci invalide, en conflit ou indisponible est effacé automatiquement et signalé dans Dynamic Island. Commande+V reste le raccourci système de collage.",
+        "permissions": "Le collage nécessite l’accès à Accessibilité sur macOS. Command+V colle dans le champ actuel, y compris les champs de mot de passe et les éditeurs personnalisés. La collecte ignore les apps sources exclues dans Actions rapides et les copies marquées comme privées ou temporaires.",
+        "output": "Les Actions rapides pour le contenu copié sont mises en pause pendant la collecte et reprennent à la première copie après la fin de la collecte. La file reste en mémoire. La désactivation la vide. Si la cible ou le presse-papiers change avant l’envoi, ou si l’envoi échoue, l’élément reste disponible pour réessayer. Une copie plus récente est conservée. Une copie écrasée entre deux vérifications du presse-papiers est irrécupérable."
       },
       "capture": {
         "title": "Capturer et monter l’écran",

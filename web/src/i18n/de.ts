@@ -88,8 +88,8 @@ export const de: SiteContent = {
       clipboard: {
         name: 'Zwischenablage',
         caption:
-          "Durchsuche den lokalen Verlauf und Text in Bildern. Filtere nach Typ oder Quell-App, speichere Favoriten und sende Einträge an Schnellnotizen.",
-        points: ['Verlauf in der Island', 'Filter nach Typ', 'Kurznotizen und Favoriten'],
+          "Durchsuche den lokalen Verlauf und Text in Bildern. Filtere nach Typ oder Quell-App, speichere Favoriten und sende Einträge an Schnellnotizen. Aktiviere Einfügen in Kopierreihenfolge, um Text, Bilder und Dateien nacheinander zu sammeln und per eigenem Tastenkürzel oder Menüleiste einzeln einzufügen.",
+        points: ["Verlauf in der Island", "Filter nach Typ", "Warteschlange in Kopierreihenfolge"],
       },
       aiMonitor: {
         name: 'KI-Überblick',
@@ -361,6 +361,19 @@ export const de: SiteContent = {
         "shortcuts": "Command+1…9 und Command+0 folgen der Aktionsreihenfolge. Neue Konfigurationen nutzen zusätzlich Command+N für die erste Aktion; Command+Delete schließt das Fenster. Gespeicherte oder gelöschte Belegungen bleiben erhalten.",
         "permissions": "Verlauf und Erkennung sind lokal. Sondertasten/Maustasten benötigen Eingabeüberwachung, die optionale Kopiergeste Bedienungshilfen. Übersetzung nutzt den gewählten Dienst.",
         "output": "Verlauf in lokalen App-Daten. Text/Bild speichern nutzt Einstellungen → Speicherort → Schnellaktionen; neuer Standard: ~/Downloads/quick."
+      },
+      "clipboard-paste-queue": {
+        "title": "Einfügen in Kopierreihenfolge",
+        "summary": "Sammle Text, Bilder und Dateien samt Duplikaten. Füge dann jedes Element in der Kopierreihenfolge ein. Die Funktion ist standardmäßig aus.",
+        "entry": "Aktiviere Einfügen in Kopierreihenfolge unter Einstellungen → Funktionen → Medien und Dateien. Die Tastenkürzel änderst du unter Einstellungen → Info → Sonstige.",
+        "steps": [
+          "Drücke einmal „Sammeln starten oder stoppen“ oder wähle „Sammeln starten“ über das zisla-Menüleistensymbol.",
+          "Kopiere die Elemente in der gewünschten Reihenfolge und drücke dann dasselbe Tastenkürzel erneut oder beende das Sammeln über die Menüleiste. Die Dynamic Island meldet den Beginn und das Ende des Sammelns sowie jedes hinzugefügte Element.",
+          "Fokussiere ein Ziel, das Einfügen unterstützt, und wähle pro Element einmal „Nächstes Element einfügen“ in der Menüleiste oder drücke das zugehörige Kürzel. Nutze die Menüleiste oder das Kürzel „Warteschlange leeren“, um verbleibende Elemente zu löschen."
+        ],
+        "shortcuts": "Die Standardkürzel sind ⌃⇧⌘D für „Sammeln starten oder stoppen“, ⌃⇧⌘P für „Nächstes Element einfügen“ und ⌃⇧⌘R für „Warteschlange leeren“. Jedes Tastenkürzel erfordert Control, Shift, Command und einen freien Buchstaben und lässt sich jederzeit löschen. Ungültige, kollidierende oder nicht verfügbare Kürzel werden automatisch geleert und in der Dynamic Island gemeldet. Command+V bleibt das Systemkürzel zum Einfügen.",
+        "permissions": "Zum Einfügen benötigt zisla die macOS-Bedienungshilfen. Command+V fügt in das aktuelle Eingabefeld ein, auch in Passwortfelder und eigene Editoren. Beim Sammeln werden Quell-Apps, die in den Schnellaktionen ausgeschlossen sind, sowie als privat oder vorübergehend markierte Kopien übersprungen.",
+        "output": "Schnellaktionen für kopierte Inhalte pausieren beim Sammeln und werden beim nächsten Kopieren danach wieder aktiv. Die Warteschlange bleibt im Arbeitsspeicher. Beim Ausschalten wird sie geleert. Ändern sich Ziel oder Zwischenablage vor dem Senden oder schlägt das Senden fehl, bleibt das Element für einen neuen Versuch erhalten. Eine neuere Kopie hat Vorrang. Zwischen zwei Prüfungen überschriebene Kopien lassen sich nicht wiederherstellen."
       },
       "capture": {
         "title": "Bildschirm aufnehmen und bearbeiten",

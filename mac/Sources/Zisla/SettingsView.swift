@@ -306,6 +306,8 @@ struct SettingsView: View {
             networkProxyContent
         case .weather:
             weatherContent
+        case .informationOthers:
+            clipboardPasteQueueControls
         case .permissions:
             PermissionsSettingsView()
         case .updates:
@@ -715,7 +717,7 @@ struct SettingsView: View {
                     rowDivider
                     featureToggle("剪贴板历史", detail: "仅本机保存文本和图片", symbol: "clipboard", keyPath: \.clipboardHistoryEnabled)
                     rowDivider
-                    featureToggle(AppLocalization.text("剪贴板链接检测"), detail: "", symbol: "clipboard.fill", keyPath: \.clipboardDetectionEnabled)
+                    featureToggle("剪贴板顺序粘贴", detail: "依次收集复制的文字、图片和文件", symbol: "list.bullet.clipboard", keyPath: \.clipboardPasteQueueEnabled)
                 }
             }
 
@@ -3731,6 +3733,39 @@ struct SettingsView: View {
         .frame(height: 46)
     }
 
+    private var clipboardPasteQueueControls: some View {
+        settingsGroup("剪贴板顺序粘贴") {
+            ForEach(ClipboardPasteQueueShortcutAction.allCases) { action in
+                if action != ClipboardPasteQueueShortcutAction.allCases.first {
+                    rowDivider
+                }
+                clipboardPasteQueueShortcutRow(for: action)
+            }
+        }
+    }
+
+    private func clipboardPasteQueueShortcutRow(for action: ClipboardPasteQueueShortcutAction) -> some View {
+        settingRow(title: action.title, detail: "", isNested: true) {
+            HStack(spacing: 4) {
+                HotkeyRecorder(hotkey: Binding(
+                    get: { settingsStore.settings.clipboardPasteQueueHotkey(for: action) },
+                    set: { model.setClipboardPasteQueueHotkey($0, for: action) }
+                ))
+                if settingsStore.settings.clipboardPasteQueueHotkey(for: action) != nil {
+                    Button {
+                        model.setClipboardPasteQueueHotkey(nil, for: action)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(loc("清除快捷键"))
+                    .accessibilityLabel(loc("清除快捷键"))
+                }
+            }
+        }
+    }
+
     private func featureToggle(
         _ title: String,
         detail: String,
@@ -4779,7 +4814,11 @@ private struct HotkeyRecorder: NSViewRepresentable {
 
     func makeNSView(context: Context) -> HotkeyRecorderButton {
         let button = HotkeyRecorderButton(hotkey: hotkey, locale: locale)
-        button.onRecord = context.coordinator.record
+        let coordinator = context.coordinator
+        button.onRecord = { [weak button] recorded in
+            coordinator.record(recorded)
+            button?.hotkey = coordinator.currentHotkey
+        }
         return button
     }
 
@@ -4814,6 +4853,10 @@ private struct HotkeyRecorder: NSViewRepresentable {
 
         func update(_ parent: HotkeyRecorder) {
             self.parent = parent
+        }
+
+        var currentHotkey: VoiceInputHotkeyPreset? {
+            parent.hotkey
         }
 
         func record(_ hotkey: VoiceInputHotkeyPreset) {
@@ -4966,8 +5009,8 @@ final class HotkeyRecorderButton: NSButton {
 
     private func record(_ recordedHotkey: VoiceInputHotkeyPreset) {
         hotkey = recordedHotkey
-        onRecord?(recordedHotkey)
         stopRecording()
+        onRecord?(recordedHotkey)
         window?.makeFirstResponder(nil)
     }
 
@@ -5166,6 +5209,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case dailyBriefing
     case mail
     case weather
+    case informationOthers
     case screenshot
     case recording
     case pdfTools
@@ -5189,7 +5233,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var group: SettingsSectionGroup {
         switch self {
         case .general, .features: .basics
-        case .info, .dailyBriefing, .notifications, .workflow, .clipboardAssistant, .mail, .weather: .information
+        case .info, .dailyBriefing, .notifications, .workflow, .clipboardAssistant, .mail, .weather, .informationOthers: .information
         case .keyboardSound: .sound
         case .pdfTools, .imageTools, .audioTools: .files
         case .screenshot, .recording: .capture
@@ -5229,6 +5273,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .scheduledCleanup: "系统状态与清理"
         case .networkProxy: "网络"
         case .weather: "天气"
+        case .informationOthers: "其他"
         case .permissions: "权限"
         case .updates: "反馈与更新"
         case .plugins: "插件"
@@ -5260,6 +5305,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .scheduledCleanup: "calendar.badge.clock"
         case .networkProxy: "network"
         case .weather: "cloud.sun.fill"
+        case .informationOthers: "ellipsis.circle.fill"
         case .permissions: "lock.shield"
         case .updates: "arrow.up.circle"
         case .plugins: "puzzlepiece.extension"
@@ -5269,7 +5315,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     var iconColor: Color {
         switch self {
-        case .general, .features, .keyboardSound, .permissions: Color(nsColor: .systemGray)
+        case .general, .features, .informationOthers, .keyboardSound, .permissions: Color(nsColor: .systemGray)
         case .info, .dailyBriefing, .mail, .saveLocations, .networkProxy, .weather: Color(nsColor: .systemBlue)
         case .clipboardAssistant, .screenshot, .imageTools, .ai, .plugins, .recommendations: Color(nsColor: .systemIndigo)
         case .notifications, .recording, .pdfTools, .audioTools, .voice, .scheduledCleanup: Color(nsColor: .systemRed)
@@ -5348,6 +5394,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .scheduledCleanup: "管理电源模式与系统垃圾、剪贴板历史和废纸篓的定时清理。"
         case .networkProxy: "配置本地代理，用于更新、安装、下载与 GitHub 访问。"
         case .weather: "管理天气显示、地点和刷新。"
+        case .informationOthers: "快捷键"
         case .permissions: "管理 zisla 使用的系统权限。"
         case .updates: "提交问题反馈、管理版本检查与自动更新。"
         case .plugins: "管理本机插件。"
@@ -5358,7 +5405,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     /// Information configuration stays reachable when its optional features are disabled.
     func isVisible(settings: FeatureSettings) -> Bool {
         switch self {
-        case .general, .features, .info, .dailyBriefing, .notifications, .workflow,
+        case .general, .features, .info, .dailyBriefing, .notifications, .workflow, .informationOthers,
              .saveLocations, .scheduledCleanup, .networkProxy, .permissions:
             return true
         case .plugins:

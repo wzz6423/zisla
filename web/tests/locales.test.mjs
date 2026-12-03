@@ -113,7 +113,7 @@ const updatedStrings = (content) => [
   ...strings(content.showcase.modules.volumeMixer, 'showcase.modules.volumeMixer'),
   ...['aiMonitor', 'keyboardSound', 'mail', 'system', 'download', 'clipboard', 'quickNotes', 'shelf', 'agenda', 'toolbox', 'dashboard'].map((id) =>
     [`showcase.modules.${id}.caption`, content.showcase.modules[id].caption]),
-  ...['shelf', 'aiMonitor', 'agenda'].flatMap((id) => strings(content.showcase.modules[id].points, `showcase.modules.${id}.points`)),
+  ...['shelf', 'aiMonitor', 'agenda', 'clipboard'].flatMap((id) => strings(content.showcase.modules[id].points, `showcase.modules.${id}.points`)),
   ['showcase.modules.keyboardSound.points.2', content.showcase.modules.keyboardSound.points[2]],
   ...['windowPreviews', 'capture', 'pet', 'copyAssistant'].flatMap((id) =>
     ['description', 'detail'].map((field) =>
@@ -819,6 +819,71 @@ test('desktop pin instructions are authored and rendered in all languages', () =
       if (locale !== 'en') assert.notDeepEqual(guide[field], englishGuide[field], `${locale}: ${field}`);
       assert.ok(values.every((value) => html.includes(escapedText(value))), `${locale}: rendered ${field}`);
     }
+  }
+});
+
+test('sequential paste uses authored homepage copy, guides, and matching READMEs in every locale', () => {
+  const id = 'clipboard-paste-queue';
+  const englishGuide = english.help.guides[id];
+  const englishClipboard = english.showcase.modules.clipboard;
+  assert.match(englishClipboard.caption, /Sequential Paste.*copy order.*shortcuts.*menu bar/);
+  assert.match(englishClipboard.points[2], /Sequential Paste/);
+  assert.match(englishGuide.shortcuts, /Start or Stop Collecting.*⌃⇧⌘D.*Paste Next.*⌃⇧⌘P.*Clear Queue.*⌃⇧⌘R.*cleared automatically.*Dynamic Island/);
+  assert.match(englishGuide.steps[1], /Dynamic Island.*starts.*item joins.*stops/);
+  assert.match(englishGuide.output, /Quick Actions.*pause during collection.*resume with the next copy/);
+  assert.match(englishGuide.permissions, /Command\+V.*current input.*password fields.*custom editors/);
+
+  for (const locale of siteLocales) {
+    const clipboard = authoredCatalogs.get(locale)?.showcase?.modules?.clipboard;
+    assert.ok(clipboard?.points?.[2], `${locale}: homepage sequential paste point`);
+    if (locale !== 'en') {
+      assert.notEqual(clipboard.points[2], englishClipboard.points[2], `${locale}: translated homepage point`);
+    }
+    const homeHtml = renderInMemory(locale).html;
+    assert.ok(homeHtml.includes(escapedText(clipboard.caption)), `${locale}: rendered homepage caption`);
+    assert.ok(homeHtml.includes(escapedText(clipboard.points[2])), `${locale}: rendered homepage point`);
+
+    const guide = authoredCatalogs.get(locale)?.help?.guides?.[id];
+    assert.ok(guide, locale);
+    assert.equal(guide.steps.length, 3, locale);
+    for (const key of ['⌃⇧⌘D', '⌃⇧⌘P', '⌃⇧⌘R']) {
+      assert.ok(guide.shortcuts.includes(key), locale + ': default ' + key);
+    }
+    const localization = readFileSync(new URL(
+      '../../mac/Resources/Localization/' + locale + '.lproj/Localizable.strings', import.meta.url
+    ), 'utf8');
+    const appLabel = (key) => {
+      const match = localization.match(new RegExp('^"' + key + '" = "([^"]+)";$', 'm'));
+      assert.ok(match, locale + ': missing app label for ' + key);
+      return match[1];
+    };
+    const shortcutPath = [appLabel('信息'), appLabel('其他')].join(locale === 'ar' ? ' ← ' : ' → ');
+    assert.ok(guide.entry.includes(shortcutPath), locale + ': app shortcut settings path');
+    assert.ok(guide.steps[0].includes(appLabel('开始或停止收集')), locale + ': shared shortcut label');
+    assert.ok(guide.steps[1].includes(appLabel('灵动岛')), locale + ': collection feedback');
+    assert.ok(guide.output.includes(appLabel('快捷操作')), locale + ': copied content routing');
+    const html = renderHelpInMemory(locale).html;
+    assert.ok(html.includes(`id="guide-${id}"`), locale);
+    for (const field of Object.keys(englishGuide)) {
+      const values = [guide[field]].flat();
+      assert.ok(values.every((value) => typeof value === 'string' && value.trim().length > 0), `${locale}: ${field}`);
+      if (locale !== 'en') {
+        assert.ok(values.every((value, index) => value !== [englishGuide[field]].flat()[index]), `${locale}: ${field}`);
+      }
+      assert.ok(values.every((value) => html.includes(escapedText(value))), `${locale}: rendered ${field}`);
+    }
+    const root = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
+    const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
+    const doc = (path) => readFileSync(new URL('../../' + root + path, import.meta.url), 'utf8');
+    const macDoc = doc('mac/' + readme);
+    assert.ok(doc(readme).includes(guide.summary), locale);
+    assert.ok(macDoc.includes(guide.entry), `${locale}: mac README entry`);
+    for (const step of guide.steps) {
+      assert.ok(macDoc.includes(step), `${locale}: mac README step`);
+    }
+    assert.ok(macDoc.includes(guide.shortcuts), `${locale}: mac README shortcuts`);
+    assert.ok(guide.permissions.includes('Command+V'), `${locale}: direct paste behavior`);
+    assert.ok(macDoc.includes(guide.permissions), `${locale}: mac README paste behavior`);
   }
 });
 

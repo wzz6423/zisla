@@ -90,8 +90,8 @@ export const it = createCatalog({
       clipboard: {
         name: 'Appunti',
         caption:
-          "Cerca nella cronologia locale e nel testo delle immagini. Filtra per tipo o app, conserva preferiti e invia elementi alle note rapide.",
-        points: ['Cronologia nell’isola', 'Filtro per tipo', 'Note rapide e preferiti'],
+          "Cerca nella cronologia locale e nel testo delle immagini. Filtra per tipo o app, conserva preferiti e invia elementi alle note rapide. Attiva Incolla in sequenza per raccogliere testo, immagini e file in ordine di copia e incollarli uno alla volta tramite scorciatoie personalizzabili o dalla barra dei menu.",
+        points: ["Cronologia nell’isola", "Filtro per tipo", "Coda di Incolla in sequenza"],
       },
       aiMonitor: {
         name: 'Monitor IA',
@@ -344,6 +344,19 @@ export const it = createCatalog({
         "shortcuts": "Command+1…9 e Command+0 seguono l’ordine delle azioni. Le nuove configurazioni aggiungono Command+N per la prima; Command+Delete chiude. Le combinazioni salvate o rimosse restano tali.",
         "permissions": "Cronologia e riconoscimento sono locali. Tasti modificatori/mouse richiedono Monitoraggio input; il gesto facoltativo di copia richiede Accessibilità. Traduzione usa il servizio scelto.",
         "output": "Cronologia nei dati locali. Salva testo/immagine usa Impostazioni → Posizione di salvataggio → Azioni rapide; nuovo valore: ~/Downloads/quick."
+      },
+      "clipboard-paste-queue": {
+        "title": "Incolla in sequenza",
+        "summary": "Raccogli testo, immagini e file, anche duplicati, e incollali uno alla volta nell’ordine di copia. Incolla in sequenza è disattivato per impostazione predefinita.",
+        "entry": "Attiva Incolla in sequenza in Impostazioni → Funzioni → Media e file. Personalizza le scorciatoie in Impostazioni → Info → Altri.",
+        "steps": [
+          "Premi una volta la scorciatoia «Avvia o interrompi la raccolta» oppure scegli «Avvia raccolta» dall’icona di zisla nella barra dei menu.",
+          "Copia gli elementi nell’ordine desiderato, poi premi di nuovo la stessa scorciatoia o termina la raccolta dalla barra dei menu. L’Isola dinamica segnala l’avvio e la fine della raccolta e ogni aggiunta alla coda.",
+          "Attiva una destinazione che supporti Incolla e scegli «Incolla l’elemento successivo» nella barra dei menu oppure premi la relativa scorciatoia una volta per elemento. Usa la barra dei menu o la scorciatoia «Svuota coda» per svuotare gli elementi rimasti."
+        ],
+        "shortcuts": "Le scorciatoie predefinite sono ⌃⇧⌘D per «Avvia o interrompi la raccolta», ⌃⇧⌘P per «Incolla l’elemento successivo» e ⌃⇧⌘R per «Svuota coda». Ogni scorciatoia richiede Controllo, Maiuscole, Comando e una lettera libera e può essere cancellata in qualsiasi momento. Le scorciatoie non valide, in conflitto o non disponibili vengono cancellate automaticamente e segnalate nell’Isola dinamica. Comando+V resta la scorciatoia di sistema per incollare.",
+        "permissions": "Per incollare serve l’accesso ad Accessibilità su macOS. Command+V incolla nel campo attuale, inclusi i campi password e gli editor personalizzati. La raccolta ignora le app di origine escluse in Azioni rapide e le copie contrassegnate come private o temporanee.",
+        "output": "Le Azioni rapide per i contenuti copiati restano in pausa durante la raccolta e riprendono alla prima copia dopo la fine della raccolta. La coda resta in memoria e si svuota disattivando la funzione. Se la destinazione o gli appunti cambiano prima dell’invio, o se l’invio non riesce, l’elemento resta disponibile. Una copia più recente viene conservata. Le copie sovrascritte tra due controlli degli appunti non sono recuperabili."
       },
       "capture": {
         "title": "Cattura e modifica lo schermo",

@@ -17,7 +17,7 @@ Nhạc: “Funkorama” của Kevin MacLeod · [CC BY 4.0](https://creativecommo
 - **Mở khi cần, không chiếm tiêu điểm.** Mở rộng từ mép trên, ghim khi cần và tiếp tục làm việc trong ứng dụng hiện tại.
 - **Một nơi cho công việc đang diễn ra.** Xem nội dung đang phát, tác vụ AI, tải xuống, bộ hẹn giờ, thư, trạng thái hệ thống và pin mà không mở bảng điều khiển đầy đủ.
 - **Hoạt động AI không cần truy cập hội thoại.** zisla chỉ đọc sự kiện có cấu trúc và siêu dữ liệu hoạt động cục bộ cần để xác định trạng thái tác vụ. Không đọc lời nhắc hay nội dung câu trả lời.
-- **Quyền điều khiển ở máy của bạn.** Mô-đun, lịch sử bảng nhớ tạm và phát hiện liên kết có công tắc riêng; quyền được yêu cầu khi dùng tính năng lần đầu.
+- **Quyền điều khiển ở máy của bạn.** Mô-đun, lịch sử bảng nhớ tạm và Thao tác nhanh có công tắc riêng; quyền được yêu cầu khi dùng tính năng lần đầu.
 
 ## Có thể làm gì
 
@@ -28,6 +28,7 @@ Nhạc: “Funkorama” của Kevin MacLeod · [CC BY 4.0](https://creativecommo
 | Đang phát | Hiện ảnh bìa, tiêu đề, tiến độ, lời bài hát và điều khiển phát; khi thiếu siêu dữ liệu, Core Audio có thể xác định ứng dụng thực sự phát âm thanh. |
 | Chuyển và chia sẻ | Thả tệp, nội dung đa phương tiện hoặc liên kết vào vùng kích hoạt trên cùng để giữ trong khay, hiện trong Finder hoặc mở menu chia sẻ macOS. Nén tệp và thư mục đã chọn thành ZIP, đổi kích thước hoặc định dạng ảnh bằng Công cụ Ảnh rồi đưa kết quả thành công về khay, hoặc nhập ảnh, video và âm thanh vào thư viện ghi hình mà giữ nguyên dự án và dòng thời gian hiện tại. Tùy chọn “Cho phép chỉnh sửa lại ảnh chụp đã lưu tạm” được bật mặc định. Chọn “Tiếp tục chỉnh sửa” trên thẻ ảnh chụp ở kệ. |
 | Bảng nhớ tạm và thông báo | Tùy chọn lưu lịch sử cục bộ, nhận diện liên kết mới trên máy, và hiện nội dung đa phương tiện, AI, tải trình duyệt, bộ hẹn giờ, thư, cập nhật ở trạng thái thu gọn. Thao tác Nhanh tùy chọn hiện thông báo đảo nhỏ sau mỗi lần sao chép với bản xem trước phong phú và hành động phù hợp: mở, hiện trong Finder, tìm, dịch, tính, lưu. Khi trình duyệt tải xong hoặc nhận tệp AirDrop, cùng phím tắt có thể mở thư mục. Ảnh mới trong lịch sử được xếp hàng nhận diện chữ trên thiết bị; tìm chữ để tìm ảnh gốc, hoặc nhấp phải ảnh để nhận diện hay sao chép chữ. Thao tác nhanh cũng có thể đối khớp từ khóa đã sao chép với Ghi chú nhanh và lịch sử bảng nhớ tạm theo thứ tự ưu tiên bạn chọn, rồi sao chép kết quả để bạn tự dán. |
+| Dán theo thứ tự | Thu thập văn bản, ảnh và tệp, kể cả nội dung sao chép lặp lại, rồi dán từng mục theo thứ tự đã sao chép. Tính năng này mặc định tắt. |
 | Không gian hằng ngày | Thời tiết, lịch, lời nhắc, Mail.app, ghi chú Markdown lưu trong Apple Notes, thông tin màn hình khóa và thú cưng máy tính tùy chọn. Xem trước thú cưng rồi giữ cố định một con, hoặc cho zisla chọn ngẫu nhiên từ danh sách của bạn vào nửa đêm theo giờ địa phương hay theo khoảng thời gian tùy chỉnh. Khi thông tin thời tiết chưa đầy đủ, các nguồn khác bổ sung cho kết quả đầy đủ nhất; dữ liệu hiện có được giữ lại nếu không lấy được phần còn thiếu. |
 | Ghim trên màn hình nền | Giữ các mục từ kệ tạm, lịch sử clipboard, ghi chú nhanh và lịch trên màn hình nền. |
 
@@ -121,7 +122,7 @@ zisla xin quyền khi tính năng đã bật cần lần đầu. Bạn có thể
 | Phạm vi | Giới hạn |
 | --- | --- |
 | AI | Chỉ sự kiện có cấu trúc và siêu dữ liệu cục bộ; không đọc lời nhắc/câu trả lời. |
-| Bảng nhớ tạm và tệp | Lịch sử, phát hiện liên kết, Thao tác Nhanh có công tắc riêng. Thao tác Nhanh xử lý tải trình duyệt xong/AirDrop độc lập với công tắc tiến độ tải. Nhận diện hoàn toàn trên thiết bị; mở liên kết/hành động chỉ sau nhấp hoặc phím kích hoạt rõ ràng. Chuyển tệp dùng bookmark giới hạn quyền, không sao chép gốc. |
+| Bảng nhớ tạm và tệp | Lịch sử bảng nhớ tạm và Thao tác nhanh có công tắc cục bộ riêng. Thao tác nhanh phụ trách phát hiện liên kết bảng nhớ tạm tại máy, đồng thời xử lý tải trình duyệt xong và tệp AirDrop độc lập với công tắc tiến độ tải. Nhận diện hoàn toàn trên thiết bị; mở liên kết hay chạy hành động chỉ sau nhấp hoặc phím kích hoạt rõ ràng. Chuyển tệp dùng bookmark giới hạn quyền, không sao chép gốc. |
 | Ghi chú, thư, giọng nói | AppleScript/JXA với quyền tự động hóa. Chỉ ghi giọng nói khi hoạt động; xử lý bản chép gửi chữ chỉ đến mô hình cục bộ, nhà cung cấp từ xa hoặc hồ sơ CLI đã chọn. |
 | Tải trình duyệt và đa phương tiện | Tiến độ tệp công khai macOS, siêu dữ liệu MediaRemote và trạng thái đầu ra Core Audio; không đọc lịch sử trình duyệt. Dạng sóng/trộn xử lý tại máy; ghi chỉ lưu âm thanh của nguồn bật. |
 | Mạng | Thời tiết, IP công khai, chọn gương cập nhật, tải xuống, kiểm tra hạn mức AI bật, cài phụ thuộc/CLI liên hệ dịch vụ. Dịch, làm sạch giọng và sửa ghi hình AI dùng nhà cung cấp/CLI được chọn. Apple nhận dạng giọng nói có thể dùng mạng tùy hệ thống/ngôn ngữ. |

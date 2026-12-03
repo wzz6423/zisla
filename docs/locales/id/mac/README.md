@@ -17,7 +17,7 @@ macOS 14 dan lebih baru didukung. macOS 26 memakai Liquid Glass; macOS 14/15 mem
 | Beranda | Merangkum timer Pomodoro saat ini, tugas AI aktif pertama, unduhan native, dan progres beberapa unduhan peramban sesuai kebutuhan. |
 | Suara dan statistik papan ketik | 20 suara bawaan; statistik mengetik lokal dapat diaktifkan terpisah, dengan tren, linimasa aplikasi, dan peta panas per tombol. |
 | Serah Terima | Seret berkas, media, atau tautan ke area pemicu atas untuk menyimpannya di baki, menampilkannya di Finder, atau berbagi melalui sistem. Tangkapan tersimpan memakai kartu biru dua kali lebar dan kategori tersendiri, dengan penyalinan gambar, ekspor PNG, dan penghapusan. Kompres berkas dan folder menjadi ZIP, ubah ukuran atau format gambar dengan Alat Gambar dan kembalikan hasil yang berhasil ke baki, atau impor gambar, video, dan audio ke pustaka media rekaman tanpa mengubah proyek dan linimasa saat ini. |
-| Papan Klip | Riwayat lokal yang dapat dicari, filter gambar/URL/berkas, dan favorit; riwayat serta deteksi tautan memiliki sakelar terpisah. Gambar baru masuk antrean pengenalan teks di perangkat; cari teks untuk menemukan gambar asal, atau klik kanan untuk mengenali/menyalin teks. Pengenalan yang berjalan dapat dibatalkan; pengenalan latar tidak menyalin teks otomatis. |
+| Papan Klip | Riwayat lokal yang dapat dicari, filter gambar/URL/berkas, dan favorit; riwayat serta Tindakan Cepat (termasuk deteksi tautan lokal) memiliki sakelar terpisah. Gambar baru masuk antrean pengenalan teks di perangkat; cari teks untuk menemukan gambar asal, atau klik kanan untuk mengenali/menyalin teks. Pengenalan yang berjalan dapat dibatalkan; pengenalan latar tidak menyalin teks otomatis. |
 | Pemantauan AI | Menggabungkan tugas aktif, status, tren token, peta panas kontribusi, dan pemberitahuan samping dari CLI, aplikasi desktop, serta IDE yang didukung. |
 | Unduhan | Memakai `yt-dlp` untuk video dan audio; tanpa `ffmpeg`, AVFoundation membungkus trek yang kompatibel, dan tersedia alternatif Bilibili hanya-baca. |
 | Jadwal | Cuaca lokasi saat ini dan hingga enam lokasi tersimpan; melihat, membuat, menghapus acara/pengingat, dan menandai pengingat selesai. Waktu pembaruan daftar cuaca muncul di bagian atas, di sebelah kiri tombol muat ulang. Jika data cuaca belum lengkap, sumber lain melengkapi hasil terlengkap; data yang tersedia tetap digunakan saat sisanya tidak dapat diambil. |
@@ -26,6 +26,20 @@ macOS 14 dan lebih baru didukung. macOS 26 memakai Liquid Glass; macOS 14/15 mem
 | Mixer Volume Aplikasi | macOS 14.4+ mengatur dan membisukan setiap aplikasi yang memutar audio serta mengingat volumenya; memerlukan izin Rekaman Audio Sistem. |
 | Utilitas | Timer Pomodoro dengan satu bunyi dan notifikasi lokal saat sesi selesai, mode tetap terjaga, pencegah tidur saat menganggur, pembersihan layar/papan ketik, teleprompter, cermin kamera, dan pengosongan sampah dengan konfirmasi. Nama pengatur waktu hanya berlaku untuk sesi saat ini dan kembali ke nama bawaan saat sesi berakhir atau dibatalkan. Saat island diciutkan, ikon matahari berarti layar tetap menyala, sedangkan ikon laptop berarti Mac tidak akan tertidur saat tidak digunakan. Menyalakan fitur layar tetap menyala menonaktifkan tidur sistem, dan mematikannya mengizinkan tidur normal, apa pun keadaan sebelumnya. Jika Anda keluar dari zisla saat fitur ini aktif, mode tidur sistem tetap dinonaktifkan. Untuk memulihkannya, buka kembali zisla, lalu aktifkan dan nonaktifkan fitur ini. |
 | Sistem | CPU, GPU, memori, disk, jaringan, suhu, dan kipas; pelepasan memori dan pemindaian cache/log/data sementara yang aman dihapus; kesehatan baterai dan daya aksesori. |
+
+### Tempel Berurutan
+
+Kumpulkan teks, gambar, dan berkas, termasuk salinan berulang, lalu tempel satu per satu sesuai urutan penyalinan. Tempel Berurutan nonaktif secara bawaan.
+
+Aktifkan Tempel Berurutan di Pengaturan → Fitur → Media dan file. Sesuaikan pintasannya di Pengaturan → Info → Lainnya.
+
+1. Tekan pintasan “Mulai atau hentikan pengumpulan” sekali atau pilih “Mulai Mengumpulkan” dari ikon zisla di bar menu.
+2. Salin item secara berurutan, lalu tekan pintasan yang sama lagi atau akhiri pengumpulan dari bar menu. Pulau Dinamis memberi tahu saat pengumpulan dimulai dan dihentikan, serta setiap kali item masuk ke antrean.
+3. Fokuskan tujuan yang mendukung penempelan lalu pilih “Tempel Item Berikutnya” dari bar menu atau tekan pintasannya sekali per item. Gunakan bar menu atau pintasan “Kosongkan Antrean” untuk menghapus item yang tersisa.
+
+Pintasan bawaannya adalah ⌃⇧⌘D untuk “Mulai atau hentikan pengumpulan”, ⌃⇧⌘P untuk “Tempel Item Berikutnya”, dan ⌃⇧⌘R untuk “Kosongkan Antrean”. Setiap pintasan memerlukan Control, Shift, Command, dan satu huruf yang tersedia, serta dapat dikosongkan kapan saja. Pintasan yang tidak valid, bentrok, atau tidak tersedia akan otomatis dikosongkan dan dilaporkan di Pulau Dinamis. Command+V tetap menjadi pintasan tempel sistem. Penempelan memerlukan izin Aksesibilitas macOS. Command+V menempel ke bidang input saat ini, termasuk bidang kata sandi dan editor khusus. Pengumpulan melewati aplikasi sumber yang dikecualikan di Tindakan Cepat dan salinan yang ditandai pribadi atau sementara.
+
+Tindakan Cepat untuk konten yang disalin dijeda selama pengumpulan dan aktif kembali saat Anda menyalin lagi setelah pengumpulan selesai. Antrean disimpan di memori dan dikosongkan saat fitur dimatikan. Jika tujuan atau papan klip berubah sebelum pengiriman, atau pengiriman gagal, item tetap dapat dicoba lagi. Salinan lebih baru dipertahankan. Salinan yang sudah tertimpa di antara pemeriksaan papan klip tidak dapat dipulihkan.
 
 ### Kemampuan lintas modul
 
@@ -241,7 +255,7 @@ Modul tidak menyimpan salinan lokal kedua; Apple Notes adalah backend.
 - **Kalender:** Izin Kalender dan Pengingat diminta terpisah saat masuk; data disegarkan setelah pembuatan, penghapusan, penyelesaian.
 - **Lokasi:** Cuaca meminta lokasi sekali tanpa melacak terus; lokasi lain dapat dicari, disimpan, dihapus di Pengaturan.
 - **Berkas dan unduhan:** Direktori pilihan memakai security-scoped bookmark; serah terima tidak menyalin asal.
-- **Papan klip:** Pemasangan baru mengaktifkan riwayat dan tautan terpisah. Tiap `changeCount` mengenali maksimal satu tautan lokal; parameter query tidak dicatat, API clear/declare-type/write tidak dipanggil, sehingga papan klip universal tidak diganti.
+- **Papan klip:** Pemasangan baru mengaktifkan riwayat dan Tindakan Cepat (yang mengatur deteksi tautan lokal) secara terpisah. Tiap `changeCount` mengenali maksimal satu tautan lokal; parameter query tidak dicatat, API clear/declare-type/write tidak dipanggil, sehingga papan klip universal tidak diganti.
 - **Tindakan Cepat:** Berjalan lokal pada `changeCount` dan transfer unduhan/AirDrop selesai. Modifier saja/tombol samping dapat memerlukan Pemantauan Masukan; gestur salin opsional juga mengirim ⌘C sintetis dan perlu Accessibility. Pengenalan tidak terhubung jaringan; buka, cari, terjemah, simpan hanya setelah klik/pemicu. Daftar blokir dan sakelar jenis mengatur pemberitahuan salin; sakelar utama juga mengatur transfer.
 - **Status AI:** Deteksi membaca hanya peristiwa dan metadata lokal yang diperlukan.
 - **Suara:** Mikrofon/pengenalan hanya setelah tindakan eksplisit. Rekaman, transkrip asli, dan teks hasil dikelola lokal; teks dikirim hanya ke model lokal, penyedia jarak jauh, atau profil CLI pilihan, dengan kredensial jarak jauh di basis data privat.
