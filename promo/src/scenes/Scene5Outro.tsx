@@ -1,5 +1,6 @@
 import {Img, useCurrentFrame} from 'remotion';
 import {Blackout} from '../components/Caption';
+import {BorderBeam} from '../components/Glass';
 import {githubMark, zislaIcon} from '../assets';
 import {copy} from '../content';
 import {ease, linear} from '../motion';
@@ -15,6 +16,7 @@ export const Scene5Outro = ({duration = SCENES.outro.duration, music = 'funk'}: 
   const details = ease(frame, [8, 26], [0, 1]);
   const sheenPos = -30 + linear(frame, [18, 68], [0, 1]) * 160;
   const sheenAlpha = frame >= 18 && frame <= 68 ? Math.sin(linear(frame, [18, 68], [0, 1]) * Math.PI) * 0.16 : 0;
+  const beamProgress = linear(frame, [16, Math.max(48, duration - 30)], [0, 1.15]);
 
   return (
     <div data-outro className="absolute inset-0" style={{background: '#000'}}>
@@ -52,6 +54,7 @@ export const Scene5Outro = ({duration = SCENES.outro.duration, music = 'funk'}: 
           style={{padding: '16px 22px', borderRadius: 14, background: white(0.055), border: `1px solid ${white(0.16)}`, boxShadow: '0 16px 40px rgba(0,0,0,0.5)'}}
         >
           <span style={{color: color.green}}>➜</span><span style={{color: color.cyan}}> ~ </span><span>{copy.outro}</span>
+          <BorderBeam id="outro-command-beam" progress={beamProgress} radius={14} colorFrom={color.blue} colorTo={color.cyan} opacity={details * 0.85} />
           {sheenAlpha > 0.002 ? (
             <div
               className="pointer-events-none absolute inset-0"
