@@ -77,13 +77,13 @@ export const en: SiteContent = {
       dashboard: {
         name: 'Home',
         caption:
-          'Live cards appear only while a focus session, AI task or download is running, so nothing takes up space when nothing is happening. Running AI work is grouped by application on Home.',
+          'Live cards appear only while a focus session, AI task, download or pushed status card is active, so nothing takes up space when nothing is happening. Running AI work is grouped by application on Home, and custom status cards pushed with zislactl card-update appear directly alongside optional quick actions.',
         points: ['Appears on demand', 'Live progress', 'Layout adapts automatically'],
       },
       shelf: {
         name: 'Shelf',
         caption:
-          "Keep files and media on the shelf. Search, select and share items, create ZIP or PDF, resize or convert images, and send media to Quick Notes or the recording studio. Right-click a shelf item to pin it to the desktop. Use LAN Transfer to share selected files via a QR code or a reusable link with a 1–60 minute expiry. Both devices must remain on the same local network to download.",
+          "Keep files and media on the shelf. Search, select and share items, create ZIP or PDF, resize or convert images, and send media to Quick Notes or the recording studio. Right-click a shelf item to pin it to the desktop. “Keep stashed screenshots editable” is on by default. Choose “Continue editing” on the screenshot’s shelf card. Use LAN Transfer to share selected files via a QR code or a reusable link with a 1–60 minute expiry. Both devices must remain on the same local network to download.",
         points: ['Search and batch actions', 'Images to PDF and Quick Notes', 'Edit videos in the studio'],
       },
       clipboard: {
@@ -212,7 +212,7 @@ export const en: SiteContent = {
       capture: {
         title: 'Screenshots, scrolling captures and pinning',
         description:
-          'Capture, pin or stitch scrolling screenshots with configurable shortcuts. Highlight areas, extract image regions, round corners and preserve annotations on export. Recognise text and copy it, translate recognised text and copy the result, or export recognised tables as .xlsx. Stash screenshots on the shelf. Shortcut settings check conflicts with voice input and Quick Actions. The save dialog opens in the screenshot folder set in Settings → Save Location. Pinned screenshots stay in place when capturing again. Use slow automatic scrolling for long captures, and capture HDR screenshots on supported devices. Window snapping includes the settings window. Pinned images scale with their frame when zooming with the toolbar or trackpad, or dragging a corner.',
+          'Capture, pin or stitch scrolling screenshots with configurable shortcuts. Highlight areas, extract image regions, round corners and preserve annotations on export. Recognise text and copy it, translate recognised text and copy the result, or export recognised tables as .xlsx. Stash screenshots on the shelf. Shortcut settings check conflicts with voice input and Quick Actions. The save dialog opens in the screenshot folder set in Settings → Save Location. Pinned screenshots stay in place when capturing again. Use slow automatic scrolling for long captures, and capture HDR screenshots on supported devices. Window snapping includes the settings window. Pinned images scale with their frame when zooming with the toolbar or trackpad, or dragging a corner. “Keep stashed screenshots editable” is on by default. Choose “Continue editing” on the screenshot’s shelf card. “Apply edits” updates the same item and keeps the editor open.',
         detail: 'Highlight and extract · OCR, translation and copy · Rounded corners and .xlsx',
       },
       voice: {
@@ -236,8 +236,8 @@ export const en: SiteContent = {
       copyAssistant: {
         title: 'Quick Actions and smart next steps',
         description:
-          'Once enabled, copied text, links, files or images are previewed in a separate bar at the top of the screen. It recognises links, locally installed app names and emoji names, and can convert copied currency amounts at current exchange rates; every next step is carried out only after you confirm. Open the containing folder through Quick Actions after a browser download or AirDrop transfer. Supports default and chosen Chrome download folders, with a separate switch from download progress. IP addresses have separate lookup and open-link actions. Currency conversion recognises local minor units, and the emoji catalogue includes Emoji 18.0. Saved text and images use the separate Quick Actions folder in Settings → Save Location. When an app will not open, Quick Actions can check its integrity, signature and macOS security policy, then remove quarantine flags and open it after the checks pass. Reorder actions for each recognised type in Settings → Quick Actions. Currency amounts support regional symbols and prefixed currency codes. Command detection supports here-documents. Choose Yuanbao Search or another search engine in Settings → Quick Actions → Search Engine.',
-        detail: 'On-device recognition · Live currency conversion · Command+N by default',
+          'Once enabled, copied text, links, files or images are previewed in a separate bar at the top of the screen. It recognises links, locally installed app names and emoji names, and can convert copied currency amounts at current exchange rates; every next step is carried out only after you confirm. Open the containing folder through Quick Actions after a browser download or AirDrop transfer. Supports default and chosen Chrome download folders, with a separate switch from download progress. IP addresses have separate lookup and open-link actions. Currency conversion recognises local minor units, and the emoji catalogue includes Emoji 18.0. Saved text and images use the separate Quick Actions folder in Settings → Save Location. When an app will not open, Quick Actions can check its integrity, signature and macOS security policy, then remove quarantine flags and open it after the checks pass. Reorder actions for each recognised type in Settings → Quick Actions. Currency amounts support regional symbols and prefixed currency codes. Command detection supports here-documents. Choose Yuanbao Search or another search engine in Settings → Quick Actions → Search Engine. It can also match copied keywords against Quick Notes and clipboard history (excluding exact self-matches) using your Match Priority (Quick Notes First or Clipboard First) in Settings → Quick Actions, and copy the matched entry to the clipboard for you to paste. “Notify When macOS Cannot Open an App” is on by default and requires Accessibility permission.',
+        detail: 'On-device recognition · Quick Notes & clipboard match · Command+N by default',
       },
       aiManagement: {
         title: 'AI CLI and Skills management',
@@ -333,7 +333,8 @@ export const en: SiteContent = {
           "Copy a sample image with visible text, wait for background on-device recognition, then search a word from it to find the original image.",
           "Right-click the image to recognize or copy its text; cancel while recognition is running if needed. Background recognition does not copy text automatically.",
           "Paste into the destination app; for a new copy, choose an action in the Quick Actions popup.",
-          "Choose a search engine in Settings → Quick Actions → Search Engine. The default search engine is Yuanbao Search when the macOS region is mainland China and Google elsewhere. Upgrades keep the saved search engine."
+          "Choose a search engine in Settings → Quick Actions → Search Engine. The default search engine is Yuanbao Search when the macOS region is mainland China and Google elsewhere. Upgrades keep the saved search engine.",
+          "In Settings → Quick Actions, enable Quick Notes and Clipboard Match and set Match Priority (Quick Notes First or Clipboard First). Copying a keyword surfaces the first matching entry (excluding exact self-matches); confirming copies the matched content to the clipboard so you can paste it manually."
         ],
         "shortcuts": "Command+1…9, then Command+0 follow popup action order. New configurations also use Command+N for the first action; Command+Delete closes it. Saved custom or cleared triggers are retained.",
         "permissions": "History and recognition run locally. Modifier-only/mouse triggers need Input Monitoring; the optional copy gesture needs Accessibility. Translation uses the selected service.",
@@ -345,6 +346,7 @@ export const en: SiteContent = {
         "entry": "Menu bar → Screenshot/Recording; Settings → Screenshot/Recording → Recording studio.",
         "steps": [
           "Take a screenshot and select a region or window; edit, copy, save or stash it.",
+          "“Keep stashed screenshots editable” is on by default. Choose “Continue editing” on the screenshot’s shelf card. “Apply edits” updates the same item and keeps the editor open. When enabled, the original image and annotations stay on this Mac. Deleting the stashed screenshot also deletes them. Copy and export use the rendered PNG. Turning the setting off limits new stashes to PNG and keeps existing originals. Use “Eyedropper” to sample a color and copy its HEX code. The Dynamic Island shows “Copied to the clipboard” after copying an image or color.",
           "For recording, select display, window or region and enable only the audio/camera sources you need.",
           "Stop recording, edit and preview in the studio, then export the chosen format."
         ],
@@ -406,7 +408,8 @@ export const en: SiteContent = {
           "Enable a supported local tool, or send a task with zislactl using the CLI reference.",
           "Enable monitoring for the desired provider. Set Antigravity Gemini and Claude/GPT monitoring and display separately. For Gemini App, sign in to the same Google account at gemini.google.com/usage and save its Cookie under Website quota credentials; select Gemini CLI separately.",
           "Read the sampling/reset time and low-quota notice; view usage history or export it as .xlsx.",
-          "AI monitoring shows running Rakazo Desktop bots. Zisla imports the native installation’s saved token usage under Pi even when the desktop app is closed. Grok Build imports completed turns from ~/.grok/sessions. Both retain original dates and models without counting repeated scans again."
+          "AI monitoring shows running Rakazo Desktop bots. Zisla imports the native installation’s saved token usage under Pi even when the desktop app is closed. Grok Build imports completed turns from ~/.grok/sessions. Both retain original dates and models without counting repeated scans again.",
+          "Status cards pushed via zislactl appear directly on the island’s Home tab, with an optional quick action. Use card-update to replace the card with the same ID, card-list to list active cards, and card-remove to remove a card. Each card stays visible until its optional expiry or removal."
         ],
         "shortcuts": "Use the AI monitor or Settings; no fixed global shortcut is required. zislactl accepts the documented command-line options.",
         "permissions": "Local activity detection reads structured state. Allowance checks contact the provider; optional AI text/recording edits use the model or CLI you select.",

@@ -172,6 +172,31 @@ zislactl message \
 - Les sauts de ligne et espaces superflus sont regroupés et le contenu est tronqué à environ 48 caractères avec des points de suspension.
 - Une seule transaction SQLite conserve les deux entrées `IslandNotice` sans changer le comportement existant de `notify`.
 
+## `card-update` / `card-list` / `card-remove`
+
+Les cartes d’état envoyées via zislactl apparaissent directement dans l’onglet Accueil de l’îlot, avec une action rapide facultative.
+
+```text
+zislactl card-update --id <id> --title <title> --value <value>
+  [--status <text>] [--ttl <1-604800 seconds>]
+  [--open-https <URL> | --copy-ssh-target <[user@]host> |
+   --copy-ssh-command <[user@]host> | --stop-tcp-port <1-65535>]
+zislactl card-list
+zislactl card-remove --id <id>
+```
+
+Une mise à jour remplace tous les champs du même identifiant. Celui-ci commence par une lettre ou un chiffre ASCII et peut contenir `.`, `_` et `-`, sur 64 octets au maximum. Le titre et la valeur occupent chacun une ligne de 256 octets au maximum. L’état facultatif est limité à 128 octets. Jusqu’à 32 cartes peuvent être actives. `--ttl` fixe la durée à compter de la mise à jour en secondes entières. Sans ce paramètre, la carte reste visible jusqu’à son retrait. `card-list` imprime un objet JSON par carte active, avec `expiresAt` en secondes Unix si cette valeur existe. `card-remove` renvoie 65 si l’identifiant est inconnu.
+
+Chaque carte accepte une action facultative. Un clic peut ouvrir un lien HTTPS dans le navigateur par défaut ou copier `[user@]host` ou `ssh [user@]host` dans le presse-papiers. Une action TCP affiche le processus et demande une confirmation. Zisla envoie `SIGTERM` uniquement s’il vérifie qu’un seul processus écoute, qu’il appartient à votre compte et que son identité correspond toujours. Lancez `zislactl` sur le Mac qui exécute Zisla.
+
+L’exemple affiche une vérification en attente pour une PR GitHub. Remplacez OWNER et REPO par le propriétaire et le nom du dépôt.
+
+```bash
+zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
+  --value "2/3" --status "Checks pending" --ttl 600 \
+  --open-https https://github.com/OWNER/REPO/pull/53/checks
+```
+
 ## Codes de sortie
 
 | Code | Signification |

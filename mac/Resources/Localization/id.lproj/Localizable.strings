@@ -2069,6 +2069,9 @@
 "总 Token" = "Total Token";
 "无法写入剪贴板" = "Tidak bisa menulis ke clipboard";
 "显示钉图控制条" = "Tampilkan bilah kontrol tangkapan tersemat";
+"继续编辑" = "Lanjutkan edit";
+"允许继续编辑暂存截图" = "Simpan tangkapan layar agar bisa diedit lagi";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Saat opsi aktif, gambar asli dan anotasi disimpan di Mac ini. Menghapus tangkapan layar juga menghapus keduanya.";
 "朋友，看这里。" = "Kawan, lihat sini.";
 "正在识别..." = "Mengenali...";
 "此账户没有邮件" = "Akun ini tidak punya email";
@@ -3548,7 +3551,7 @@
 
 "系统打不开应用时提醒" = "Beri Tahu Saat macOS Tidak Dapat Membuka App";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Memerlukan akses Aksesibilitas; memakai peristiwa jendela sistem tanpa pemindaian berkala";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Anda dapat mengaktifkan “Beri Tahu Saat macOS Tidak Dapat Membuka App”. Jika jalurnya tidak dapat dikenali, salin atau seret .app ke Rak.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. “Beri Tahu Saat macOS Tidak Dapat Membuka App” aktif secara default. Jika jalurnya tidak dapat dikenali, salin file .app atau seret ke Rak.";
 "保留 HDR" = "Pertahankan HDR";
 "小雨" = "Hujan ringan";
 "中雨" = "Hujan sedang";
@@ -3824,6 +3827,25 @@
 "编辑日程" = "Edit Item Kalender";
 
 "按下 C 复制颜色" = "Tekan C untuk menyalin warna";
+
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Pencocokan Catatan Cepat dan Clipboard";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Saat menyalin teks, cari entri di Catatan Cepat dan Clipboard yang memuatnya lalu salin hasilnya";
+"匹配优先级" = "Prioritas Pencocokan";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Sumber yang diprioritaskan saat Catatan Cepat dan riwayat clipboard sama-sama cocok";
+"随记优先" = "Catatan Cepat lebih dulu";
+"剪贴板优先" = "Clipboard lebih dulu";
+"来自随记" = "Dari Catatan Cepat";
+"来自剪贴板" = "Dari Clipboard";
+
+"复制 SSH 目标" = "Salin Tujuan SSH";
+"复制 SSH 命令" = "Salin Perintah SSH";
+"结束 TCP 端口 %ld 的监听" = "Hentikan Proses yang Mendengarkan pada Port TCP %ld";
+"结束进程" = "Akhiri Proses";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) sedang mendengarkan pada port TCP lokal %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "Kartu atau proses pendengar berubah, atau sistem menolak tindakan.";
+"无法读取状态卡片" = "Kartu status tidak dapat dibaca";
+"状态卡片已达到上限" = "Batas kartu status tercapai";
 
 "局域网快传" = "Transfer Jaringan Lokal";
 "在中转站为所选文件生成限时下载链接" = "Buat tautan unduhan berbatas waktu untuk berkas pilihan di baki";

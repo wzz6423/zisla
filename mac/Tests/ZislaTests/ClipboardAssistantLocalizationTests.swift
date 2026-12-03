@@ -205,7 +205,7 @@ struct ClipboardAssistantLocalizationTests {
         let usage = SettingsView.clipboardAssistantUsageExamples
         #expect(Set(groups.keys).union(usage.keys) == Set(ClipboardAssistantKind.allCases))
         #expect(Set(groups.keys).isDisjoint(with: usage.keys))
-        #expect(Set(usage.keys) == [.image, .file])
+        #expect(Set(usage.keys) == [.image, .file, .savedContentMatch])
         for (kind, examples) in groups {
             #expect(!examples.isEmpty)
             for group in examples {

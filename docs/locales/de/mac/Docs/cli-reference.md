@@ -172,6 +172,31 @@ zislactl message \
 - Zeilenumbrüche und überschüssiger Leerraum werden zusammengefasst; der Inhalt wird auf etwa 48 Zeichen mit Auslassungszeichen gekürzt.
 - Eine SQLite-Transaktion speichert beide `IslandNotice`-Einträge ohne Änderung am bestehenden `notify`-Verhalten.
 
+## `card-update` / `card-list` / `card-remove`
+
+Über zislactl gesendete Statuskarten erscheinen direkt unter „Start“ auf der Insel, optional mit einer Schnellaktion.
+
+```text
+zislactl card-update --id <id> --title <title> --value <value>
+  [--status <text>] [--ttl <1-604800 seconds>]
+  [--open-https <URL> | --copy-ssh-target <[user@]host> |
+   --copy-ssh-command <[user@]host> | --stop-tcp-port <1-65535>]
+zislactl card-list
+zislactl card-remove --id <id>
+```
+
+Eine Aktualisierung ersetzt alle Felder derselben ID. Die ID beginnt mit einem ASCII-Buchstaben oder einer Ziffer und kann `.`, `_` und `-` enthalten. Sie ist höchstens 64 Byte lang. Titel und Wert sind einzeilig und jeweils höchstens 256 Byte lang. Das optionale Statusfeld ist höchstens 128 Byte lang. Es sind bis zu 32 aktive Karten möglich. `--ttl` legt die Lebensdauer ab der Aktualisierung in ganzen Sekunden fest. Ohne Angabe bleibt die Karte bis zum Entfernen sichtbar. `card-list` gibt pro aktiver Karte ein JSON-Objekt aus. Falls vorhanden, enthält `expiresAt` Unix-Sekunden. Bei einer unbekannten ID gibt `card-remove` den Code 65 zurück.
+
+Jede Karte kann eine Aktion enthalten. Ein Klick öffnet einen HTTPS-Link im Standardbrowser oder kopiert `[user@]host` oder `ssh [user@]host` in die Zwischenablage. Eine TCP-Aktion zeigt den Prozess an und bittet um Bestätigung. Zisla sendet `SIGTERM` nur, wenn genau ein Prozess aktuell lauscht, er deinem Konto gehört und seine Identität noch übereinstimmt. Führe `zislactl` auf dem Mac aus, auf dem Zisla läuft.
+
+Das Beispiel zeigt eine ausstehende Prüfung für einen GitHub-PR. Ersetze OWNER und REPO durch den Eigentümer und Namen des Repositorys.
+
+```bash
+zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
+  --value "2/3" --status "Checks pending" --ttl 600 \
+  --open-https https://github.com/OWNER/REPO/pull/53/checks
+```
+
 ## Exit-Codes
 
 | Code | Bedeutung |

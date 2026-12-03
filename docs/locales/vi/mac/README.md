@@ -41,7 +41,9 @@ Bạn có thể dùng lại liên kết đến khi hết hạn. Nếu một tron
 - **Tải trình duyệt:** Nguồn/tiến độ Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera, Arc ở Trang chủ, thu gọn và thông báo bên. Thẻ tải xuống không xuất hiện chỉ vì có tệp `.crdownload` trong thư mục tạm của hệ thống.
 - **Nhập giọng nói:** Phím bật/tắt hoặc giữ để nói, phím toàn cục tự chọn, nhận dạng hệ thống, xử lý bản chép tại máy/từ xa, lịch sử ghi tại máy.
 - **Thao tác Nhanh:** Sau mỗi sao chép hiện đảo nhỏ với bản xem trước, mở liên kết, Finder, tìm với máy tìm kiếm chọn, dịch, tính, tạo sự kiện từ ngày và lưu chữ dài/ảnh. Tải xong/AirDrop dùng cùng phím mở thư mục, độc lập với tiến độ trình duyệt. Nhận URL, đường dẫn, email, điện thoại, màu CSS xem mẫu, tính, ngày giờ, ngôn ngữ khác hệ thống, mã, chữ có đếm, ảnh thu nhỏ, tham chiếu tệp. Kích hoạt bằng nút, Command+N bổ sung mặc định hoặc phím bổ trợ/nút chuột bên. Có cử chỉ “giữ trái + nhấp phải” sao chép nhanh tắt mặc định, danh sách chặn, công tắc loại, chế độ nhắc nhẹ.
+  Tùy chọn “Thông báo khi macOS không mở được ứng dụng” được bật theo mặc định và cần quyền Trợ năng.
   Chọn công cụ tìm kiếm trong Cài đặt → Thao tác nhanh → Công cụ tìm kiếm. Nếu vùng của macOS là Trung Quốc đại lục, công cụ mặc định là Tìm kiếm Yuanbao. Các vùng khác dùng Google. Bản cập nhật giữ nguyên lựa chọn đã lưu.
+  Thao tác nhanh hỗ trợ «Khớp Ghi chú nhanh và bảng nhớ tạm»: khi bạn sao chép từ khóa, hệ thống tìm mục chứa nội dung đó trong Ghi chú nhanh và lịch sử bảng nhớ tạm (loại trừ mục trùng khớp hoàn toàn) theo Thứ tự ưu tiên khớp trong Cài đặt → Thao tác nhanh (Ưu tiên Ghi chú nhanh hoặc Ưu tiên bảng nhớ tạm). Thao tác mặc định sao chép kết quả vào bảng nhớ tạm mà không kích hoạt lại Thao tác nhanh để bạn tự dán.
 - **CLI và Skills:** Phát hiện/cài/cập nhật/gỡ CLI AI phổ biến, quản lý Skills tại Cài đặt.
 - **Thú cưng máy tính:** Trong Cài đặt → Thú cưng, bạn có thể xem trước thú cưng có sẵn và thú cưng đã nhập. “Thú cưng cố định” luôn hiển thị con bạn chọn. Theo mặc định, “Luân phiên ngẫu nhiên” chọn từ tất cả thú cưng vào nửa đêm theo giờ địa phương. Mở “Danh sách chọn ngẫu nhiên” để thu hẹp danh sách. Chọn “Tùy chỉnh” trong “Khoảng thời gian đổi” để đặt từ 1 giây đến 99:59:59. Giá trị ban đầu là 1 giờ. Đặt thú cưng ở bên trái hoặc bên phải đảo. Khi bạn mở rộng đảo trên một màn hình, thú cưng trên các màn hình khác vẫn ở nguyên vị trí.
 - **Cập nhật:** Kênh Release hoặc Preview được chọn tra mã quốc gia của kết nối Internet công khai một lần mỗi lần mở ứng dụng. `CN` kiểm tra appcast Gitee đã ký trước rồi thử GitHub một lần; quốc gia khác kiểm tra GitHub trước rồi Gitee một lần. Nếu không tra được, vẫn ưu tiên Gitee. Sau đó Sparkle tải, xác minh, cài đặt và khởi động lại ứng dụng. Đổi kênh áp dụng cho cả kiểm tra tự động và thủ công.
@@ -74,6 +76,8 @@ Cài đặt → Nơi lưu cho phép chọn thư mục riêng cho tải xuống, 
 ### Phím tắt và cất ảnh màn hình
 
 **Stash** giữa **Pin** và **Copy** lưu ảnh cuối đã sửa, gồm chú thích/chụp cuộn hoàn tất, vào khay không sao chép bảng nhớ. PNG và metadata ứng dụng gốc/thời gian lưu SQLite tại máy, còn sau khởi động lại. **Stashed screenshots** chỉ hiện các thẻ đó.
+
+Tùy chọn “Cho phép chỉnh sửa lại ảnh chụp đã lưu tạm” được bật mặc định. Chọn “Tiếp tục chỉnh sửa” trên thẻ ảnh chụp ở kệ. “Áp dụng chỉnh sửa” cập nhật đúng mục đó và giữ cửa sổ chỉnh sửa mở. Khi bật tùy chọn, ảnh gốc và chú thích được lưu trên máy Mac này. Xóa ảnh chụp đã lưu tạm cũng xóa cả ảnh gốc lẫn chú thích. Thao tác sao chép và xuất sử dụng PNG đã chỉnh sửa. Khi tắt tùy chọn, ảnh mới chỉ lưu ở dạng PNG. Ảnh gốc đã lưu vẫn được giữ lại. Dùng “Chọn màu” để lấy mẫu màu và sao chép mã HEX. Đảo động hiện thông báo “Đã sao chép vào clipboard” sau khi sao chép ảnh hoặc màu.
 
 **Highlighter** sau **Brush** tô bán trong suốt; đường đầu và dấu tròn mặc định giữ, tắt ở menu. **Extract** sau **Blur** trích chủ thể/nền macOS hoặc vùng vẽ tay. Nhiều vòng gộp vùng, có Select All/Clear; pixel không chọn trong suốt, có hoàn tác. Góc mặc định bán kính 0; kéo nút trên vùng hoặc **Corner radius**, nhãn kích thước `r`. PNG góc trong suốt; về 0 khôi phục pixel gốc.
 
@@ -200,6 +204,8 @@ Nhà cung cấp chuẩn gồm `claude`, `codex`, `gemini`, `grok`, `gpt`, `copil
 Danh sách tác vụ AI và trạng thái thu gọn dùng logo chính thức của từng công cụ để nhận diện nguồn.
 
 Xem [tham chiếu CLI](Docs/cli-reference.md).
+
+Thẻ trạng thái gửi qua zislactl hiển thị trực tiếp trên Trang chủ của đảo, kèm thao tác nhanh tùy chọn.
 
 ## Tiến độ tải trình duyệt
 

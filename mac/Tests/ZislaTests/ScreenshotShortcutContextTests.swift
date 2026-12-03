@@ -35,7 +35,7 @@ struct ScreenshotShortcutContextTests {
             ScreenshotEditorWindowController(image: image, screenImage: image,
                                              screenCGImage: pixels, screen: nil,
                                              captureRect: CGRect(x: 0, y: 0, width: 40, height: 40),
-                                             capturedApplication: nil, settingsStore: store, onStash: { _, _ in },
+                                             capturedApplication: nil, settingsStore: store, onStash: { _, _, _ in },
                                              onClose: { closedEditors += 1 })
         }
         defer { editors.forEach { $0.close() } }
@@ -330,7 +330,7 @@ struct ScreenshotShortcutContextTests {
         var stashCount = 0
         let controller = ScreenshotEditorWindowController(image: image, screenImage: image,
                                                           screenCGImage: pixels, screen: nil, captureRect: CGRect(x: 0, y: 0, width: 40, height: 40),
-                                                          capturedApplication: nil, settingsStore: store, onStash: { _, _ in
+                                                          capturedApplication: nil, settingsStore: store, onStash: { _, _, _ in
                                                               if fails { throw ShortcutStashError() }
                                                               stashCount += 1
                                                           }, onClose: { closeCount += 1 })
@@ -494,7 +494,7 @@ struct ScreenshotShortcutContextTests {
         let pixels = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
         let controller = ScreenshotEditorWindowController(image: image, screenImage: image,
                                                           screenCGImage: pixels, screen: nil, captureRect: CGRect(x: 0, y: 0, width: 40, height: 40),
-                                                          capturedApplication: nil, settingsStore: store, onStash: { _, _ in }, onClose: {})
+                                                          capturedApplication: nil, settingsStore: store, onStash: { _, _, _ in }, onClose: {})
         defer { controller.close() }
         let window = try #require(controller.window as? ScreenshotEditorWindow)
         window.alphaValue = 0
@@ -546,7 +546,8 @@ struct ScreenshotShortcutContextTests {
         let image = NSImage(cgImage: pixels, size: CGSize(width: 40, height: 40))
         let controller = ScreenshotEditorWindowController(image: image, screenImage: image,
                                                           screenCGImage: pixels, screen: nil, captureRect: CGRect(x: 0, y: 0, width: 40, height: 40),
-                                                          capturedApplication: nil, settingsStore: settingsStore, onStash: onStash,
+                                                          capturedApplication: nil, settingsStore: settingsStore,
+                                                          onStash: { data, metadata, _ in try onStash(data, metadata) },
                                                           writeImageToPasteboard: { _ in false }, presentSavePanel: { _, _ in }, onClose: onClose)
         controller.window?.alphaValue = 0
         if let keyWindow {

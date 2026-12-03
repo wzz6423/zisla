@@ -115,12 +115,12 @@ const updatedStrings = (content) => [
     [`showcase.modules.${id}.caption`, content.showcase.modules[id].caption]),
   ...['shelf', 'aiMonitor', 'agenda'].flatMap((id) => strings(content.showcase.modules[id].points, `showcase.modules.${id}.points`)),
   ['showcase.modules.keyboardSound.points.2', content.showcase.modules.keyboardSound.points[2]],
-  ...['windowPreviews', 'capture', 'pet'].flatMap((id) =>
+  ...['windowPreviews', 'capture', 'pet', 'copyAssistant'].flatMap((id) =>
     ['description', 'detail'].map((field) =>
       [`extensions.features.${id}.${field}`, content.extensions.features[id][field]])),
   ...['recording', 'permissions'].map((id) =>
     [`extensions.features.${id}.description`, content.extensions.features[id].description]),
-  ...['copyAssistant', 'media', 'recommendedTools', 'voice', 'browserDownloads'].map((id) =>
+  ...['media', 'recommendedTools', 'voice', 'browserDownloads'].map((id) =>
     [`extensions.features.${id}.description`, content.extensions.features[id].description]),
   ['meta.description', content.meta.description],
   ['meta.ogDescription', content.meta.ogDescription],
@@ -165,6 +165,57 @@ test('color copy guidance is authored and rendered in all 17 languages', () => {
     const markdown = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
     assert.match(markdown, /`C`[^\n]*HEX|HEX[^\n]*`C`/, `${locale} documents the color shortcut`);
     assert.ok(markdown.includes(copied), `${locale} documents the copied feedback`);
+  }
+});
+
+test('editable screenshot stashing is documented and rendered in all 17 languages', () => {
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const step = authoredCatalogs.get(locale)?.help?.guides?.capture?.steps?.[1];
+    assert.equal(typeof step, 'string', `${locale} must author its editable stash guidance`);
+    assert.equal(step, site.getSiteContent(locale).help.guides.capture.steps[1], `${locale} avoids fallback`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)), `${locale} renders the editable stash step`);
+    assert.match(step, /PNG/, `${locale} describes the export format`);
+    assert.match(step, /HEX/, `${locale} describes the sampled color format`);
+    if (locale !== 'en') assert.notEqual(step, english.help.guides.capture.steps[1], `${locale} translates the guidance`);
+    const captureDescription = authoredCatalogs.get(locale)?.extensions?.features?.capture?.description;
+    assert.equal(typeof captureDescription, 'string', `${locale} must author its homepage capture description`);
+    assert.equal(captureDescription, site.getSiteContent(locale).extensions.features.capture.description,
+      `${locale} homepage capture avoids fallback`);
+    const shelfCaption = authoredCatalogs.get(locale)?.showcase?.modules?.shelf?.caption;
+    assert.equal(typeof shelfCaption, 'string', `${locale} must author its homepage shelf caption`);
+    assert.equal(shelfCaption, site.getSiteContent(locale).showcase.modules.shelf.caption,
+      `${locale} homepage shelf avoids fallback`);
+    const homeHtml = renderInMemory(locale).html;
+    assert.ok(homeHtml.includes(escapedText(captureDescription)), `${locale} renders the homepage capture intro`);
+    assert.ok(homeHtml.includes(escapedText(shelfCaption)), `${locale} renders the homepage shelf intro`);
+    if (locale !== 'en') {
+      assert.notEqual(captureDescription, english.extensions.features.capture.description,
+        `${locale} translates the homepage capture intro`);
+      assert.notEqual(shelfCaption, english.showcase.modules.shelf.caption,
+        `${locale} translates the homepage shelf intro`);
+    }
+    const strings = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+    const labels = new Map(Array.from(strings.matchAll(/^"([^"\n]+)"\s*=\s*"([^"\n]+)";/gm), ([, key, value]) => [key, value]));
+    for (const key of ['允许继续编辑暂存截图', '继续编辑', '应用编辑', '取色', '灵动岛', '已复制到剪贴板',
+      '开启后，原图和标注保存在本机。删除暂存截图会一并删除。']) {
+      const label = labels.get(key);
+      assert.ok(label && step.includes(label), `${locale} uses the same wording as macOS for ${key}`);
+    }
+    for (const key of ['允许继续编辑暂存截图', '继续编辑', '应用编辑']) {
+      const label = labels.get(key);
+      assert.ok(label && captureDescription.includes(label),
+        `${locale} homepage capture intro uses the same wording as macOS for ${key}`);
+    }
+    assert.ok(shelfCaption.includes(labels.get('允许继续编辑暂存截图')),
+      `${locale} homepage shelf intro uses the same wording as macOS for the setting`);
+    const readme = locale === 'en' ? '../../mac/README.md' : locale === 'zh-Hans' ? '../../mac/README.zh-CN.md'
+      : `../../docs/locales/${locale}/mac/README.md`;
+    const overview = locale === 'en' ? '../../README.md' : locale === 'zh-Hans' ? '../../README.zh-CN.md'
+      : `../../docs/locales/${locale}/README.md`;
+    assert.ok(readFileSync(new URL(readme, import.meta.url), 'utf8').includes(step), `${locale} macOS README documents the workflow`);
+    assert.ok(readFileSync(new URL(overview, import.meta.url), 'utf8').includes(labels.get('允许继续编辑暂存截图')),
+      `${locale} root README documents the setting`);
   }
 });
 
@@ -501,6 +552,42 @@ test('Rakazo activity and token imports are documented in every locale', () => {
   }
 });
 
+test('pushed status cards are documented and rendered on Home and Help in every locale', () => {
+  const commands = ['card-update', 'card-list', 'card-remove'];
+  const forbidden = ['Script Status Cards', 'Settings → Features', '脚本状态卡片', '设置 → 功能'];
+  for (const locale of siteLocales) {
+    const caption = authoredCatalogs.get(locale)?.showcase?.modules?.dashboard?.caption;
+    assert.equal(typeof caption, 'string', `${locale} must author the Home status card caption`);
+    assert.ok(caption.includes('zislactl card-update'), `${locale} Home caption must mention zislactl card-update`);
+    if (locale !== 'en') assert.notEqual(caption, english.showcase.modules.dashboard.caption, `${locale} Home caption must be translated`);
+    assert.equal(site.getSiteContent(locale).showcase.modules.dashboard.caption, caption);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(caption)), `${locale} must render the Home status card intro`);
+
+    const step = authoredCatalogs.get(locale)?.help?.guides?.ai?.steps?.[4];
+    assert.equal(typeof step, 'string', `${locale} must author the status card guide`);
+    for (const command of commands) assert.ok(step.includes(command), `${locale}: ${command}`);
+    for (const term of forbidden) assert.ok(!step.includes(term) && !caption.includes(term), `${locale} must not mention removed ${term}`);
+    if (locale !== 'en') assert.notEqual(step, english.help.guides.ai.steps[4]);
+    assert.equal(site.getSiteContent(locale).help.guides.ai.steps[4], step);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)), `${locale} must render the status card guide`);
+
+    const base = locale === 'en' || locale === 'zh-Hans' ? '../../' : `../../docs/locales/${locale}/`;
+    const suffix = locale === 'zh-Hans' ? '.zh-CN.md' : '.md';
+    const reference = readFileSync(new URL(base + 'mac/Docs/cli-reference' + suffix, import.meta.url), 'utf8');
+    const summary = reference.split('## `card-update` / `card-list` / `card-remove`\n\n')[1]?.split('\n\n')[0];
+    assert.ok(summary && step.startsWith(summary), `${locale}: CLI reference introduction`);
+    for (const term of forbidden) assert.ok(!summary.includes(term), `${locale}: CLI summary must not mention removed ${term}`);
+    for (const file of ['README', 'mac/README']) {
+      const text = readFileSync(new URL(base + file + suffix, import.meta.url), 'utf8');
+      assert.ok(text.includes(summary), `${locale}: ${file} must document status cards on Home`);
+    }
+    for (const term of [...commands, '--ttl', '--open-https', '--copy-ssh-target', '--copy-ssh-command',
+      '--stop-tcp-port', 'expiresAt', 'SIGTERM', 'https://github.com/OWNER/REPO/pull/53/checks']) {
+      assert.ok(reference.includes(term), `${locale}: CLI reference ${term}`);
+    }
+  }
+});
+
 test('independent Antigravity pools and Gemini App credentials are authored and rendered in every locale', () => {
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale);
@@ -536,6 +623,7 @@ test('current feature descriptions keep meeting, power and application-repair co
   assert.match(content.showcase.modules.system.caption, /automatic power modes for plugged-in and battery use.*20% or below/);
   assert.match(content.showcase.modules.system.caption, /100% immediately when macOS offers it/);
   assert.match(content.extensions.features.copyAssistant.description, /integrity, signature and macOS security policy.*after the checks pass/);
+  assert.match(content.extensions.features.copyAssistant.description, /Notify When macOS Cannot Open an App.*on by default.*requires Accessibility permission/);
   assert.match(content.extensions.features.capture.description, /slow automatic scrolling.*HDR screenshots on supported devices/);
   assert.match(content.extensions.features.floatingIsland.description, /Reorder.*Settings → Dynamic Island Layout/);
   assert.match(content.extensions.features.dailyBriefing.description, /real account allowances and their sampling times/);
@@ -569,7 +657,66 @@ test('current release describes source grouping, cleanup, HDR and saved preferen
   assert.match(english.extensions.features.capture.description, /settings window/);
   assert.match(english.extensions.features.windowPreviews.description, /duplicate windows.*context menus/);
   assert.match(english.extensions.features.copyAssistant.description, /here-documents/);
+  assert.match(english.extensions.features.copyAssistant.description, /Quick Notes and clipboard history.*Match Priority.*Quick Notes First or Clipboard First/);
+  assert.match(english.extensions.features.copyAssistant.detail, /Quick Notes & clipboard match/);
   assert.match(english.faq.items.storage.answer, /Restore all save folders to their defaults/);
+});
+
+test('system app-open alerts are documented in all 17 languages', () => {
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const table = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+    const switchTitle = table.match(/^"系统打不开应用时提醒" = "([^"]+)";$/m)?.[1];
+    const description = authoredCatalogs.get(locale)?.extensions?.features?.copyAssistant?.description;
+    assert.ok(switchTitle && description?.includes(switchTitle), `${locale} names the alert switch`);
+    assert.equal(description, site.getSiteContent(locale).extensions.features.copyAssistant.description, `${locale} avoids fallback`);
+    const base = locale === 'en' || locale === 'zh-Hans' ? '../../' : `../../docs/locales/${locale}/`;
+    const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
+    for (const relative of [readme, `mac/${readme}`]) {
+      const markdown = readFileSync(new URL(base + relative, import.meta.url), 'utf8');
+      assert.ok(markdown.includes(switchTitle), `${locale} ${relative} documents the alert switch`);
+    }
+  }
+});
+
+test('Quick Actions saved-content matching is authored, rendered, and documented across all 17 locales', () => {
+  assert.ok(!site.guideIds.includes('text-snippets'), 'removed standalone text-snippets guide must stay absent');
+  assert.match(
+    english.help.guides.clipboard.steps[6],
+    /Quick Notes and Clipboard Match.*Match Priority.*Quick Notes First or Clipboard First/
+  );
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale);
+    const content = site.getSiteContent(locale);
+    const description = authored.extensions?.features?.copyAssistant?.description;
+    const detail = authored.extensions?.features?.copyAssistant?.detail;
+    const helpStep = authored.help?.guides?.clipboard?.steps?.[6];
+
+    assert.equal(typeof description, 'string', `${locale} must author copyAssistant description`);
+    assert.equal(typeof detail, 'string', `${locale} must author copyAssistant detail`);
+    assert.equal(typeof helpStep, 'string', `${locale} must author clipboard help step for saved-content match`);
+    assert.equal(content.extensions.features.copyAssistant.description, description);
+    assert.equal(content.extensions.features.copyAssistant.detail, detail);
+    assert.equal(content.help.guides.clipboard.steps[6], helpStep);
+
+    if (locale !== 'en') {
+      assert.notEqual(description, english.extensions.features.copyAssistant.description, locale);
+      assert.notEqual(detail, english.extensions.features.copyAssistant.detail, locale);
+      assert.notEqual(helpStep, english.help.guides.clipboard.steps[6], locale);
+    }
+
+    const homeHtml = renderInMemory(locale).html;
+    assert.ok(homeHtml.includes(escapedText(description)), `${locale} homepage must render updated copyAssistant description`);
+    assert.ok(homeHtml.includes(escapedText(detail)), `${locale} homepage must render updated copyAssistant detail`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(helpStep)), `${locale} help page must render saved-content match step`);
+
+    const arch = locale === 'en' ? '../../mac/Docs/architecture.md'
+      : locale === 'zh-Hans' ? '../../mac/Docs/architecture.zh-CN.md' : `../../docs/locales/${locale}/mac/Docs/architecture.md`;
+    assert.ok(
+      readFileSync(new URL(arch, import.meta.url), 'utf8').includes('ClipboardAssistantSavedContentMatcher'),
+      `${locale} architecture doc must describe saved-content matching`
+    );
+  }
 });
 
 test('supported AI tools render Rakazo and retain Cursor and Muse Code identities', () => {

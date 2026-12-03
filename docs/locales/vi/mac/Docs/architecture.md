@@ -38,6 +38,7 @@ Kệ mở trình lắng nghe HTTP khi người dùng bắt đầu chia sẻ. Tr�
 - Hạn mức tài khoản AI được lấy riêng từ từng nhà cung cấp. Gemini và Claude/GPT của Antigravity có cửa sổ đặt lại và cảnh báo riêng. Hạn mức trò chuyện thông thường của Gemini App dùng Cookie web đã lưu của cùng tài khoản Google; Gemini CLI giữ nguồn OAuth cục bộ. Không ước tính hạn mức khi thiếu dữ liệu.
 - Trễ thu gọn dùng `Task` hủy được và token thế hệ, không cho tác vụ cũ ẩn đảo đã mở lại.
 - Ẩn không `TimelineView`, timer 60 Hz hoặc gửi hoạt ảnh liên tục.
+- Tính năng khớp nội dung đã lưu của Thao tác nhanh (`ClipboardAssistantSavedContentMatcher`) chỉ chạy trễ khi không có bộ nhận dạng cụ thể hơn khớp trước, tra cứu Ghi chú nhanh và lịch sử bảng nhớ tạm SQLite theo thứ tự ưu tiên đã cấu hình đồng thời loại trừ trùng khớp tuyệt đối; quyền Tự động hóa hiện có được kiểm tra trước khi đọc nền Apple Notes để không bật hộp thoại hay mở ứng dụng, và `changeCount` của pasteboard chặn vòng lặp khi sao chép kết quả.
 
 ## Phát hiện đa phương tiện
 

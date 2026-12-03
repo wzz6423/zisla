@@ -78,13 +78,13 @@ export const it = createCatalog({
       dashboard: {
         name: 'Home',
         caption:
-          'Le schede dinamiche compaiono solo durante una sessione di concentrazione, un’attività IA o un download; quando non succede nulla non occupano spazio. La pagina iniziale raggruppa per applicazione le attività IA in corso.',
+          'Le schede dinamiche compaiono solo durante una sessione di concentrazione, un’attività IA, un download o una scheda di stato inviata; quando non succede nulla non occupano spazio. La pagina iniziale raggruppa per applicazione le attività IA in corso e mostra direttamente le schede di stato inviate con zislactl card-update con azioni rapide facoltative.',
         points: ['Appare quando serve', 'Progresso in tempo reale', 'Layout adattivo'],
       },
       shelf: {
         name: 'Scaffale',
         caption:
-          "Tieni i file sullo scaffale per cercare, selezionare e condividere. Crea ZIP o PDF, ridimensiona o converti immagini e invia media alle note o allo studio. Fai clic con il tasto destro su un elemento dello scaffale per fissarlo alla scrivania. Condividi i file selezionati sulla rete locale con un codice QR o un link riutilizzabile valido da 1 a 60 minuti. Per scaricare, entrambi i dispositivi devono restare sulla stessa rete locale.",
+          "Tieni i file sullo scaffale per cercare, selezionare e condividere. Crea ZIP o PDF, ridimensiona o converti immagini e invia media alle note o allo studio. Fai clic con il tasto destro su un elemento dello scaffale per fissarlo alla scrivania. L’opzione «Mantieni modificabili le istantanee conservate» è attiva per impostazione predefinita. Scegli «Continua a modificare» sulla scheda dell’istantanea nello scaffale. Condividi i file selezionati sulla rete locale con un codice QR o un link riutilizzabile valido da 1 a 60 minuti. Per scaricare, entrambi i dispositivi devono restare sulla stessa rete locale.",
         points: ['Ricerca e azioni in gruppo', 'Immagini in PDF e Note rapide', 'Modifica video nello studio'],
       },
       clipboard: {
@@ -214,7 +214,7 @@ export const it = createCatalog({
       capture: {
         title: 'Schermate, catture lunghe e fissaggio',
         description:
-          'Cattura, fissa o unisci schermate a scorrimento con scorciatoie personalizzabili. Evidenzia, estrai aree di immagine, arrotonda gli angoli e conserva le annotazioni all’esportazione. Riconosci e copia il testo, traducilo e copia il risultato oppure esporta tabelle riconosciute in .xlsx. Conserva le catture sullo scaffale. Le impostazioni verificano i conflitti con voce e azioni rapide. La finestra si apre nella cartella delle schermate definita in Impostazioni → Posizione di salvataggio. Le schermate fissate restano al loro posto nelle catture successive. Le acquisizioni lunghe supportano lo scorrimento automatico lento e i dispositivi compatibili possono acquisire in HDR. L’aggancio alle finestre include la finestra delle impostazioni. Le immagini fissate seguono le dimensioni della cornice quando usi lo zoom della barra degli strumenti o del trackpad, oppure trascini un angolo.',
+          'Cattura, fissa o unisci schermate a scorrimento con scorciatoie personalizzabili. Evidenzia, estrai aree di immagine, arrotonda gli angoli e conserva le annotazioni all’esportazione. Riconosci e copia il testo, traducilo e copia il risultato oppure esporta tabelle riconosciute in .xlsx. Conserva le catture sullo scaffale. Le impostazioni verificano i conflitti con voce e azioni rapide. La finestra si apre nella cartella delle schermate definita in Impostazioni → Posizione di salvataggio. Le schermate fissate restano al loro posto nelle catture successive. Le acquisizioni lunghe supportano lo scorrimento automatico lento e i dispositivi compatibili possono acquisire in HDR. L’aggancio alle finestre include la finestra delle impostazioni. Le immagini fissate seguono le dimensioni della cornice quando usi lo zoom della barra degli strumenti o del trackpad, oppure trascini un angolo. L’opzione «Mantieni modificabili le istantanee conservate» è attiva per impostazione predefinita. Scegli «Continua a modificare» sulla scheda dell’istantanea nello scaffale. «Applica modifiche» aggiorna lo stesso elemento e lascia aperto l’editor.',
         detail: 'Evidenziazione ed estrazione · Riconosci, traduci e copia · Angoli arrotondati e .xlsx',
       },
       voice: {
@@ -238,8 +238,8 @@ export const it = createCatalog({
       copyAssistant: {
         title: 'Azioni rapide e passi successivi',
         description:
-          'Quando è attivo, mostra l’anteprima di testo, link, file o immagini copiati in una barra separata e propone apertura, Finder, ricerca, traduzione, calcolo o salvataggio solo dopo la tua conferma. Apri la cartella del file con le azioni rapide dopo un download del browser o un trasferimento AirDrop. Supporta le cartelle predefinite e scelte in Chrome, con un interruttore indipendente dall’avanzamento dei download. Gli IP hanno azioni separate per la ricerca e l’apertura dei link. Le conversioni riconoscono le unità monetarie minori e il catalogo include Emoji 18.0. Testo e immagini salvati usano la cartella indipendente delle azioni rapide in Impostazioni → Posizione di salvataggio. Se un’app non si apre, le Azioni rapide verificano integrità, firma e criteri di sicurezza di macOS. Superati i controlli, possono rimuovere gli attributi di quarantena e aprirla. Riordina le azioni di ogni tipo riconosciuto in Impostazioni → Azioni rapide. Gli importi supportano simboli regionali e codici valuta con prefisso. Il riconoscimento dei comandi supporta gli here-document. Scegli Ricerca Yuanbao o un altro motore in Impostazioni → Azioni rapide → Motore di ricerca.',
-        detail: 'Attivazione opzionale · Riconoscimento locale · Command+N predefinito',
+          'Quando è attivo, mostra l’anteprima di testo, link, file o immagini copiati in una barra separata e propone apertura, Finder, ricerca, traduzione, calcolo o salvataggio solo dopo la tua conferma. Apri la cartella del file con le azioni rapide dopo un download del browser o un trasferimento AirDrop. Supporta le cartelle predefinite e scelte in Chrome, con un interruttore indipendente dall’avanzamento dei download. Gli IP hanno azioni separate per la ricerca e l’apertura dei link. Le conversioni riconoscono le unità monetarie minori e il catalogo include Emoji 18.0. Testo e immagini salvati usano la cartella indipendente delle azioni rapide in Impostazioni → Posizione di salvataggio. Se un’app non si apre, le Azioni rapide verificano integrità, firma e criteri di sicurezza di macOS. Superati i controlli, possono rimuovere gli attributi di quarantena e aprirla. Riordina le azioni di ogni tipo riconosciuto in Impostazioni → Azioni rapide. Gli importi supportano simboli regionali e codici valuta con prefisso. Il riconoscimento dei comandi supporta gli here-document. Scegli Ricerca Yuanbao o un altro motore in Impostazioni → Azioni rapide → Motore di ricerca. Possono inoltre cercare parole chiave copiate in Note rapide e nella cronologia degli appunti (escludendo corrispondenze identiche) secondo la Priorità di corrispondenza (Prima Note rapide o Prima appunti) in Impostazioni → Azioni rapide, copiando la voce trovata negli appunti per incollarla. L’opzione “Avvisa quando macOS non può aprire un’app” è attiva per impostazione predefinita e richiede l’autorizzazione Accessibilità.',
+        detail: 'Riconoscimento locale · Corrispondenza Note e appunti · Command+N predefinito',
       },
       aiManagement: {
         title: 'Gestione di CLI IA e Skills',
@@ -333,7 +333,8 @@ export const it = createCatalog({
           "Copia un’immagine di esempio con testo leggibile, attendi il riconoscimento locale in background e cerca una parola dell’immagine per ritrovare l’originale.",
           "Fai clic destro sull’immagine per riconoscere o copiare il testo; puoi annullare durante il riconoscimento. Il riconoscimento in background non copia automaticamente il testo.",
           "Incolla nell’app di destinazione; per una nuova copia, scegli l’azione successiva nella finestra rapida.",
-          "Scegli il motore in Impostazioni → Azioni rapide → Motore di ricerca. Se la regione di macOS è la Cina continentale, il motore predefinito è Ricerca Yuanbao. Nelle altre regioni è Google. Gli aggiornamenti mantengono la scelta salvata."
+          "Scegli il motore in Impostazioni → Azioni rapide → Motore di ricerca. Se la regione di macOS è la Cina continentale, il motore predefinito è Ricerca Yuanbao. Nelle altre regioni è Google. Gli aggiornamenti mantengono la scelta salvata.",
+          "In Impostazioni → Azioni rapide attiva «Corrispondenza Note rapide e appunti» e imposta la Priorità di corrispondenza (Prima Note rapide o Prima appunti). Copiando una parola chiave appare la prima corrispondenza (esclusi testi identici); confermando il contenuto viene copiato negli appunti per incollarlo manualmente."
         ],
         "shortcuts": "Command+1…9 e Command+0 seguono l’ordine delle azioni. Le nuove configurazioni aggiungono Command+N per la prima; Command+Delete chiude. Le combinazioni salvate o rimosse restano tali.",
         "permissions": "Cronologia e riconoscimento sono locali. Tasti modificatori/mouse richiedono Monitoraggio input; il gesto facoltativo di copia richiede Accessibilità. Traduzione usa il servizio scelto.",
@@ -345,6 +346,7 @@ export const it = createCatalog({
         "entry": "Barra dei menu → Cattura/Registrazione; Impostazioni → Registrazione → Studio.",
         "steps": [
           "Cattura una regione o finestra; modifica, copia, salva o metti nel vassoio.",
+          "L’opzione «Mantieni modificabili le istantanee conservate» è attiva per impostazione predefinita. Scegli «Continua a modificare» sulla scheda dell’istantanea nello scaffale. «Applica modifiche» aggiorna lo stesso elemento e lascia aperto l’editor. Quando l’opzione è attiva, l’immagine originale e le annotazioni restano su questo Mac. Eliminando l’istantanea conservata, elimini anche questi dati. La copia e l’esportazione usano il PNG finale. Disattivando l’opzione, le nuove istantanee vengono conservate solo in PNG. Le immagini originali già archiviate restano sul Mac. Usa «Contagocce» per campionare un colore e copiarne il codice HEX. L’Isola dinamica mostra «Copiato negli appunti» dopo aver copiato l’immagine o un colore.",
           "Scegli schermo, finestra o regione e attiva solo le fonti audio/video necessarie.",
           "Ferma la registrazione, modifica e visualizza nello studio, poi esporta il formato scelto."
         ],
@@ -406,7 +408,8 @@ export const it = createCatalog({
           "Abilita uno strumento locale supportato o segnala l’attività con zislactl secondo il riferimento CLI.",
           "Abilita il monitoraggio del fornitore e scegli separatamente monitoraggio e visualizzazione di Gemini e Claude/GPT in Antigravity. Per Gemini App, accedi con lo stesso account Google su gemini.google.com/usage e salva il Cookie nelle credenziali delle quote web; seleziona Gemini CLI separatamente.",
           "Controlla rilevamento, ripristino e avvisi; visualizza la cronologia o esporta .xlsx.",
-          "Il monitoraggio dell’IA mostra i bot di Rakazo Desktop in esecuzione. Zisla importa in Pi la cronologia dei token dell’installazione nativa anche quando l’app desktop è chiusa. Grok Build importa i turni completati da ~/.grok/sessions. Date e modelli originali vengono conservati, senza duplicare l’uso nelle scansioni successive."
+          "Il monitoraggio dell’IA mostra i bot di Rakazo Desktop in esecuzione. Zisla importa in Pi la cronologia dei token dell’installazione nativa anche quando l’app desktop è chiusa. Grok Build importa i turni completati da ~/.grok/sessions. Date e modelli originali vengono conservati, senza duplicare l’uso nelle scansioni successive.",
+          "Le schede di stato inviate con zislactl compaiono direttamente nella schermata Home dell’isola, con un’azione rapida facoltativa. Usa card-update per aggiornare la scheda con lo stesso ID, card-list per elencare le schede attive e card-remove per rimuovere una scheda. Ogni scheda rimane visibile fino alla scadenza o alla rimozione."
         ],
         "shortcuts": "Usa monitor o Impostazioni, senza scorciatoia globale fissa. zislactl accetta gli argomenti documentati.",
         "permissions": "Il rilevamento locale legge stato strutturato. Le quote contattano il fornitore; modifiche IA facoltative usano il modello o CLI scelto.",

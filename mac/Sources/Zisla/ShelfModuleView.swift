@@ -121,9 +121,7 @@ struct ShelfModuleView: View {
                         .help(AppLocalization.text("系统分享"))
 
                         Button {
-                            NSWorkspace.shared.activateFileViewerSelecting(
-                                model.shelf.items.filter { $0.text == nil }.map(\.url)
-                            )
+                            revealItems(model.shelf.items)
                         } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: "folder")
@@ -181,11 +179,12 @@ struct ShelfModuleView: View {
                                               })
                                               .id(ObjectIdentifier(draft))
                     } else if let screenshot = noteEditor.screenshot {
+                        let item = model.shelf.items.first { $0.id == screenshot.id }
                         ShelfScreenshotDetailView(detail: screenshot, onCopy: {
-                            if let item = model.shelf.items.first(where: { $0.id == screenshot.id }) { model.copyShelfItems([item]) }
+                            if let item { model.copyShelfItems([item]) }
                         }, onSave: {
-                            if let item = model.shelf.items.first(where: { $0.id == screenshot.id }) { model.saveShelfScreenshot(item) }
-                        }, onClose: { noteEditor.close() })
+                            if let item { model.saveShelfScreenshot(item) }
+                        }, onEdit: item.flatMap(screenshotEditAction(for:)), onClose: { noteEditor.close() })
                     } else if model.shelf.items.isEmpty {
                         EmptyState(
                             symbol: "tray.and.arrow.down",
@@ -210,6 +209,7 @@ struct ShelfModuleView: View {
                                     },
                                     onCopy: { model.copyShelfItems(actionItems(contextID: item.id)) },
                                     onSave: { model.saveShelfScreenshot(item) },
+                                    onEdit: selection.isSelecting ? nil : screenshotEditAction(for: item),
                                     prepareDragPayload: {
                                         guard item.screenshotMetadata != nil else { return item.payload }
                                         do { return .file(try model.shelf.screenshotFileURL(id: item.id)) }
@@ -293,13 +293,11 @@ struct ShelfModuleView: View {
         var actions = [ShelfMenuAction(title: items.count == 1 && items[0].screenshotMetadata != nil ? "预览" : "打开",
                                        isEnabled: canAct && (items.count == 1 || items.allSatisfy { $0.noteLocation == nil && $0.screenshotMetadata == nil }),
                                        action: { openItems(items) })]
-        actions.append(ShelfMenuAction(title: "在 Finder 中显示", isEnabled: canAct && items.contains { $0.text == nil }, action: {
-            do {
-                let urls = try ShelfContextActions.fileURLs(items.filter { $0.text == nil }, in: model.shelf, requiresRegularFile: false)
-                defer { urls.forEach(model.shelf.endAccessing) }
-                NSWorkspace.shared.activateFileViewerSelecting(urls)
-            } catch { model.transientMessage = error.localizedDescription }
-        }))
+        if items.count == 1, let item = items.first, let onEdit = screenshotEditAction(for: item) {
+            actions.append(ShelfMenuAction(title: "继续编辑", isEnabled: canAct, action: onEdit))
+        }
+        actions.append(ShelfMenuAction(title: "在 Finder 中显示", isEnabled: canAct && items.contains { $0.text == nil },
+                                       action: { revealItems(items) }))
         actions.append(ShelfMenuAction(title: "复制", isEnabled: canAct, action: { model.copyShelfItems(items) }))
         if model.settingsStore.settings.desktopPinsEnabled, items.count == 1, let item = items.first {
             actions.append(ShelfMenuAction(title: "固定到桌面", isEnabled: canAct,
@@ -333,6 +331,19 @@ struct ShelfModuleView: View {
         }
         actions.append(ShelfMenuAction(title: "移除", isEnabled: canAct, isDestructive: true, action: { removeItems(items) }))
         return actions
+    }
+
+    private func screenshotEditAction(for item: FileShelfItem) -> (() -> Void)? {
+        guard model.canEditShelfScreenshot(item) else { return nil }
+        return { model.editShelfScreenshot(item) }
+    }
+
+    private func revealItems(_ items: [FileShelfItem]) {
+        do {
+            let urls = try ShelfContextActions.fileURLs(items.filter { $0.text == nil }, in: model.shelf, requiresRegularFile: false)
+            defer { urls.forEach(model.shelf.endAccessing) }
+            NSWorkspace.shared.activateFileViewerSelecting(urls)
+        } catch { model.transientMessage = error.localizedDescription }
     }
 
     private func openItems(_ items: [FileShelfItem]) {
@@ -667,6 +678,7 @@ struct ShelfItemView: View {
     var onOpen: () -> Void
     var onCopy: () -> Void
     var onSave: () -> Void = {}
+    var onEdit: (() -> Void)?
     var prepareDragPayload: (() -> TransferPasteboardPayload?)? = nil
     var onSendToQuickNote: () -> Void
     var onRemove: (FileShelfItem) -> Void
@@ -747,10 +759,33 @@ struct ShelfItemView: View {
                     presentContextMenu: trackMenu
                 )
                 .frame(width: 124, height: 48)
-                Text(item.screenshotMetadata?.source.applicationName ?? AppLocalization.text("截图"))
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    Text(item.screenshotMetadata?.source.applicationName ?? AppLocalization.text("截图"))
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let onEdit {
+                        Button(action: onEdit) {
+                            Text(AppLocalization.text("继续编辑"))
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                        .strokeBorder(Color.strokeCard, lineWidth: 0.5)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .layoutPriority(1)
+                        .help(AppLocalization.text("继续编辑"))
+                    }
+                }
+                .frame(width: 124, height: 16)
             }
             .padding(8)
             .frame(width: 140, height: 84, alignment: .topLeading)

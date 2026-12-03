@@ -13,13 +13,16 @@ import {SceneDesktopTools} from './scenes/SceneDesktopTools';
 import {SceneSettings} from './scenes/SceneSettings';
 import {Scene5Outro} from './scenes/Scene5Outro';
 import {CROSSFADE, SCENES} from './timeline';
-import {ease, easeOutAt, linear} from './motion';
+import type {SceneId} from './timeline';
+import {SFX_EVENTS, SFX_FILES, bgmVolumeAt} from './audioEvents';
+import {ease} from './motion';
 import {soundtracks} from './soundtrack';
 import type {SoundtrackVariant} from './soundtrack';
-import {STAGE, white} from './theme';
+import {sceneTransitionAt} from './transitions';
+import {STAGE, alpha, white} from './theme';
 
 type Entry = {
-  id: string;
+  id: SceneId;
   Scene: FC<{duration?: number; globalFrom?: number; music?: SoundtrackVariant}>;
   from: number;
   duration: number;
@@ -42,48 +45,47 @@ export const ENTRIES: readonly Entry[] = [
 export const SceneLayer: FC<{entry: Entry; lead: number; music: SoundtrackVariant}> = ({entry, lead, music}) => {
   const frame = useCurrentFrame();
   const opacity = lead > 0 ? ease(frame + 1, [0, lead + 1], [0, 1]) : 1;
-  // Energetic Apple-style optical light-wipe + motion-blur zoom-punch on incoming scene transitions.
-  const activeTransition = lead > 0 && entry.id !== 'outro' && frame <= lead + 10;
-  const zoom = activeTransition ? easeOutAt(frame, [0, lead + 10], [1.08, 1]) : 1;
-  const motionBlur = activeTransition ? easeOutAt(frame, [0, lead + 6], [5, 0]) : 0;
-  const sweepProgress = activeTransition ? linear(frame, [0, lead + 10], [0, 1]) : -1;
-  const sweepPeak = sweepProgress > 0 && sweepProgress < 1 ? Math.sin(sweepProgress * Math.PI) : 0;
-  const sweepPos = -25 + sweepProgress * 150;
+  const transition = sceneTransitionAt(entry.id, frame, lead);
+  const transform = transition.active
+    ? `translateX(${transition.translateX}px) scale(${transition.scale})`
+    : undefined;
+
   return (
     <CursorOpacityContext.Provider value={frame < lead ? 0 : 1}>
       <Stage opacity={opacity}>
         <div
+          data-scene-transition={transition.active ? transition.grammar : 'none'}
           className="absolute inset-0"
           style={
-            activeTransition
+            transition.active
               ? {
-                  transform: `scale(${zoom})`,
-                  transformOrigin: '50% 38%',
-                  filter: motionBlur > 0.15 ? `blur(${motionBlur}px)` : undefined,
+                  transform,
+                  transformOrigin: '50% 42%',
+                  filter: transition.blur > 0.15 ? `blur(${transition.blur}px)` : undefined,
                 }
               : undefined
           }
         >
           <entry.Scene duration={lead + entry.duration} globalFrom={entry.from - lead} music={music} />
         </div>
-        {sweepPeak > 0.01 ? (
+        {transition.washOpacity > 0.008 ? (
           <>
-            {/* Wide soft studio light-wash */}
+            {/* Theme-tinted soft light-leak wash across the cut */}
             <div
               className="pointer-events-none absolute inset-0"
               style={{
                 width: STAGE.width,
                 height: STAGE.height,
-                background: `linear-gradient(106deg, transparent ${sweepPos - 22}%, ${white(sweepPeak * 0.24)} ${sweepPos}%, transparent ${sweepPos + 22}%)`,
+                background: `linear-gradient(${transition.washAngle}deg, transparent ${transition.washPos - 26}%, ${alpha(transition.accent, transition.washOpacity * 0.72)} ${transition.washPos}%, transparent ${transition.washPos + 26}%)`,
               }}
             />
-            {/* Crisp Apple glass-refraction specular core */}
+            {/* Crisp specular highlight core */}
             <div
               className="pointer-events-none absolute inset-0"
               style={{
                 width: STAGE.width,
                 height: STAGE.height,
-                background: `linear-gradient(106deg, transparent ${sweepPos - 4}%, ${white(sweepPeak * 0.44)} ${sweepPos}%, transparent ${sweepPos + 4}%)`,
+                background: `linear-gradient(${transition.washAngle}deg, transparent ${transition.washPos - 5}%, ${white(transition.washOpacity * 1.1)} ${transition.washPos}%, transparent ${transition.washPos + 5}%)`,
               }}
             />
           </>
@@ -95,8 +97,13 @@ export const SceneLayer: FC<{entry: Entry; lead: number; music: SoundtrackVarian
 
 export const LaunchFilm: FC<{music?: SoundtrackVariant}> = ({music = 'funk'}) => (
   <>
-    {/* Scene compositions remain silent so the soundtrack is never duplicated. */}
-    <Audio src={staticFile(soundtracks[music].audio)} />
+    {/* Scene compositions remain silent so the soundtrack and SFX are never duplicated. */}
+    <Audio src={staticFile(soundtracks[music].audio)} volume={(frame) => bgmVolumeAt(frame)} />
+    {SFX_EVENTS.map((event) => (
+      <Sequence key={event.id} from={event.frame} durationInFrames={60} layout="none">
+        <Audio src={staticFile(SFX_FILES[event.sfx])} volume={event.volume} />
+      </Sequence>
+    ))}
     {ENTRIES.map((entry, index) => {
       const lead = index > 0 ? CROSSFADE : 0;
       return (

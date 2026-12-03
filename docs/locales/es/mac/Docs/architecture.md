@@ -38,6 +38,7 @@ La bandeja abre la escucha HTTP al iniciar el uso compartido. Vincula una direcc
 - Las cuotas de cuentas de IA se consultan por proveedor. Las cuotas Gemini y Claude/GPT de Antigravity mantienen ventanas de reinicio y avisos propios. La cuota de conversación normal de Gemini App usa el Cookie web guardado de la misma cuenta de Google; Gemini CLI conserva su OAuth local. Nunca se estiman cuotas ausentes.
 - Los retardos de contracción usan `Task` cancelables y un token de generación para que una tarea antigua no oculte una isla ya reabierta.
 - El estado oculto no tiene `TimelineView`, temporizador de 60 Hz ni envío continuo de animación.
+- La coincidencia de contenido guardado de Acciones rápidas (`ClipboardAssistantSavedContentMatcher`) solo se ejecuta de forma diferida cuando ningún detector más específico reclama el texto copiado, consulta Notas rápidas y el historial SQLite en el orden de prioridad configurado excluyendo autocoincidencias exactas, comprueba el permiso de Automatización antes de acceder silenciosamente a Notas de Apple para evitar diálogos o aperturas involuntarias y evita bucles mediante el `changeCount` del portapapeles al copiar el resultado.
 
 ## Detección multimedia
 

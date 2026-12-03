@@ -10,6 +10,12 @@ type MoodPalette = {
   fillLight: string;
 };
 
+// Deterministic micro-grain texture encoded as a static SVG data URI to break up
+// 8-bit H.264 dark-gradient banding without extra SVG nodes or frame flicker.
+const FILM_GRAIN_TEXTURE = `url("data:image/svg+xml,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' seed='7' stitchTiles='stitch'/></filter><rect width='140' height='140' filter='url(#g)' opacity='0.55'/></svg>",
+)}")`;
+
 // Clean, restrained Apple studio gradients — calm and cohesive behind UI so it never looks busy or distracting,
 // while keeping enough luminous depth for the pure-black Dynamic Island to stand out crisply.
 const MOOD_PALETTES: Record<WallpaperMood, MoodPalette> = {
@@ -68,6 +74,7 @@ export const Wallpaper: FC<{dim?: number; mood?: WallpaperMood; frame?: number}>
           background: [
             `radial-gradient(64% 52% at ${50 + driftX}% ${18 + driftY}%, ${palette.keyLight} 0%, transparent 72%)`,
             `radial-gradient(56% 48% at ${76 - driftX}% ${86 - driftY}%, ${palette.fillLight} 0%, transparent 72%)`,
+            `linear-gradient(118deg, transparent 24%, ${palette.keyLight} 46%, transparent 66%)`,
           ].join(', '),
         }}
       />
@@ -75,6 +82,7 @@ export const Wallpaper: FC<{dim?: number; mood?: WallpaperMood; frame?: number}>
         className="absolute inset-0"
         style={{background: 'radial-gradient(125% 95% at 50% 42%, rgba(0,0,0,0) 48%, rgba(4,6,12,0.46) 100%)'}}
       />
+      <div className="absolute inset-0" style={{backgroundImage: FILM_GRAIN_TEXTURE, opacity: 0.045, mixBlendMode: 'overlay'}} />
       <div className="absolute inset-0" style={{backgroundColor: black(effectiveDim)}} />
     </div>
   );
@@ -88,6 +96,7 @@ export const MenuBar: FC<{appName?: string; menus?: readonly string[]; opacity?:
   opacity = 1,
 }) => (
   <div
+    data-menubar
     className="absolute left-0 top-0 flex items-center justify-between px-5 text-[13px]"
     style={{
       width: STAGE.width,
@@ -116,7 +125,7 @@ export const MenuBar: FC<{appName?: string; menus?: readonly string[]; opacity?:
   </div>
 );
 
-// 屏幕上的物理刘海：始终是黑色，盖在岛体之上，带细腻的顶边凹弧过渡
+// Physical display notch: always pure black above the island with concave shoulder fillets.
 export const Notch: FC<{opacity?: number}> = ({opacity = 1}) => {
   const left = (STAGE.width - NOTCH_WIDTH) / 2;
   const shoulder = 8;
