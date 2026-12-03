@@ -27,6 +27,11 @@ struct ShelfDropPresetSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            Button {
+                draft = ShelfDropPresetDraft(nil)
+            } label: {
+                Label(AppLocalization.text("添加投放预设"), systemImage: "plus")
+            }
             ForEach(presets) { preset in
                 HStack(spacing: 10) {
                     Image(systemName: preset.action.symbol).accessibilityHidden(true)
@@ -47,13 +52,9 @@ struct ShelfDropPresetSettings: View {
                     }
                 }
             }
-            Button {
-                draft = ShelfDropPresetDraft(nil)
-            } label: {
-                Label(AppLocalization.text("添加投放预设"), systemImage: "plus")
-            }
         }
         .controlSize(.small)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, 46)
         .padding(.trailing, 4)
         .padding(.bottom, 8)

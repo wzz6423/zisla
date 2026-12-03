@@ -11,7 +11,7 @@ struct SettingsSearchTests {
         let settings = FeatureSettings(fileShelfEnabled: false)
         #expect(SettingsSection.otherSettings.isVisible(settings: settings))
         for (key, anchor) in [
-            ("其他设置", SettingsSearchAnchor.group("中转站")),
+            ("其他", SettingsSearchAnchor.group("中转站")),
             ("晃动唤出中转窗口", .row("晃动唤出中转窗口")),
             ("投放预设", .row("投放预设")),
         ] {

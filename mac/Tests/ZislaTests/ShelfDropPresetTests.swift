@@ -293,6 +293,48 @@ struct ShelfDropPresetTests {
         }
     }
 
+    @Test(arguments: [false, true])
+    func addButtonAlignsWithThePresetTitleAndPrecedesTheList(hasPreset: Bool) async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let preset = ShelfDropPreset(name: "Preset fixture", action: .zip,
+                                     destination: .init(bookmark: Data(), displayPath: "/private/tmp"))
+        let title = AppLocalization.text("投放预设")
+        let addTitle = AppLocalization.text("添加投放预设")
+        let frame = CGRect(x: 0, y: 0, width: 500, height: 160)
+        let layout = VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Color.clear.frame(width: 32, height: 32)
+                Text(title).font(.system(size: 13, weight: .medium))
+                Spacer()
+            }
+            .padding(.leading, 4)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            ShelfDropPresetSettings(presets: .constant(hasPreset ? [preset] : []))
+        }
+        .frame(width: frame.width, height: frame.height, alignment: .top)
+        let host = NSHostingView(rootView: layout)
+        host.sizingOptions = []
+        let panel = FileShelfShakeController.makeWindow(contentView: host, frame: frame)
+        defer { panel.close() }
+        await settleHost(host) {
+            accessibilityElement(in: accessibilityObjects(host), title: addTitle, role: .button) != nil
+        }
+
+        let objects = accessibilityObjects(host)
+        let titleElement = try #require(accessibilityElement(in: objects, title: title, role: .staticText))
+        let addButton = try #require(accessibilityElement(in: objects, title: addTitle, role: .button))
+        let titleFrame = host.convert(panel.convertFromScreen(titleElement.accessibilityFrame()), from: nil)
+        let buttonFrame = host.convert(panel.convertFromScreen(addButton.accessibilityFrame()), from: nil)
+        #expect(abs(buttonFrame.minX - titleFrame.minX) < 1)
+        #expect(buttonFrame.minY >= titleFrame.maxY)
+        if hasPreset {
+            let presetElement = try #require(accessibilityElement(in: objects, title: preset.name, role: .staticText))
+            let presetFrame = host.convert(panel.convertFromScreen(presetElement.accessibilityFrame()), from: nil)
+            #expect(buttonFrame.maxY <= presetFrame.minY)
+        }
+    }
+
     @Test(arguments: [AppLanguage.simplifiedChinese, AppLanguage.english])
     func destinationRowPlacesTitleAndPathBesideTopTrailingChangeButton(language: AppLanguage) async throws {
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()

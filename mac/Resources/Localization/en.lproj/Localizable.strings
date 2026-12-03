@@ -1116,7 +1116,6 @@
    catalog used to cover, now resolved through the shared table. */
 "行" = "Rows";
 "其他" = "Other";
-"其他设置" = "Other Settings";
 "内置" = "Built-in";
 "区间" = "Range";
 "单键" = "Per-key";

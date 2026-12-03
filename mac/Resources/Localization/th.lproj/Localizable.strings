@@ -1114,7 +1114,6 @@
    catalog used to cover, now resolved through the shared table. */
 "行" = "แถว";
 "其他" = "อื่นๆ";
-"其他设置" = "การตั้งค่าอื่นๆ";
 "内置" = "ในตัว";
 "区间" = "ช่วง";
 "单键" = "แต่ละปุ่ม";

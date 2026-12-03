@@ -341,16 +341,8 @@ struct SettingsView: View {
 
     private var scheduledCleanupContent: some View {
         VStack(alignment: .leading, spacing: 20) {
-            settingsGroup("电源模式") {
-                featureToggle(
-                    "自动切换电源模式",
-                    detail: "",
-                    symbol: "bolt.fill",
-                    keyPath: \.automaticPowerModeEnabled
-                )
-                .disabled(!settingsStore.settings.systemMonitorEnabled)
-                if settingsStore.settings.systemMonitorEnabled && settingsStore.settings.automaticPowerModeEnabled {
-                    rowDivider
+            if settingsStore.settings.systemMonitorEnabled && settingsStore.settings.automaticPowerModeEnabled {
+                settingsGroup("电源模式") {
                     settingRow(
                         symbol: "powerplug.fill",
                         title: "插电默认模式",
@@ -1245,6 +1237,15 @@ struct SettingsView: View {
                     featureToggle("应用音量混音器", detail: "", symbol: "slider.horizontal.3", keyPath: \.volumeMixerEnabled)
                     rowDivider
                     featureToggle("系统状态与清理", detail: "监控系统资源与电池，并安全清理缓存和日志", symbol: "gauge.with.dots.needle.67percent", keyPath: \.systemMonitorEnabled)
+                    rowDivider
+                    featureToggle(
+                        "自动切换电源模式",
+                        detail: "",
+                        symbol: "bolt.fill",
+                        keyPath: \.automaticPowerModeEnabled,
+                        isNested: true
+                    )
+                    .disabled(!model.settingsStore.settings.systemMonitorEnabled)
                     rowDivider
                     featureToggle("键盘音效", detail: "全局播放键盘音效并记录输入统计", symbol: "keyboard.badge.ellipsis", keyPath: \.keyboardEnabled)
                     rowDivider
@@ -5204,7 +5205,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .scheduledCleanup: "系统状态与清理"
         case .networkProxy: "网络"
         case .weather: "天气"
-        case .otherSettings: "其他设置"
+        case .otherSettings: "其他"
         case .permissions: "权限"
         case .updates: "反馈与更新"
         case .recommendations: "推荐"

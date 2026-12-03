@@ -95,11 +95,11 @@ enum SettingsSearchIndex {
             "始终置顶", "提示条进度光效", "浏览器下载进度", "原生下载进度", "静音 Zisla 通知",
             "宠物", "自动检查更新", "自动下载更新",
         ])
-        entry(.otherSettings, "其他设置", anchor: .group("中转站"), keywords: ["中转站"])
+        entry(.otherSettings, "其他", anchor: .group("中转站"), keywords: ["中转站"])
         rows(.otherSettings, ["晃动唤出中转窗口", "投放预设"])
         entry(.features, "系统状态与清理", anchor: .row("系统状态与清理"),
               keywords: ["电池监控"])
-        entry(.scheduledCleanup, "自动切换电源模式", anchor: .row("自动切换电源模式"),
+        entry(.features, "自动切换电源模式", anchor: .row("自动切换电源模式"),
               keywords: ["电源模式"])
         if settings.systemMonitorEnabled && settings.automaticPowerModeEnabled {
             entry(.scheduledCleanup, "插电默认模式", anchor: .row("插电默认模式"),
