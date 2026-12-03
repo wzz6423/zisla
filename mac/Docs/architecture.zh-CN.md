@@ -34,6 +34,7 @@
 - AI 账户额度来自供应商独立采样。Antigravity 的 Gemini 与 Claude/GPT 额度保留各自的重置窗口和低额度提醒。Gemini App 普通对话额度使用同一 Google 账号保存的网站 Cookie 查询；Gemini CLI 保留本地 OAuth 来源。缺失额度不得估算。
 - 折叠延迟使用可取消 `Task` 和 generation token，旧任务不能隐藏重新展开的岛。
 - 隐藏态没有 `TimelineView`、60 Hz Timer 或持续动画提交。
+- 快捷操作的随记与剪贴板匹配（`ClipboardAssistantSavedContentMatcher`）仅在没有更高优先级识别类型命中时延迟执行，按设定优先级检索随记与 SQLite 剪贴板历史并排除完全相同的自匹配条目；后台静默访问系统「备忘录」前先校验已有自动化权限，避免后台复制触发授权弹窗或拉起备忘录，复制匹配结果时通过剪贴板 `changeCount` 抑制循环触发。
 
 [插件系统设计](plugin-system-design.zh-CN.md) 记录本机插件包格式，以及展开页、收起态和设置的后续扩展接口。
 

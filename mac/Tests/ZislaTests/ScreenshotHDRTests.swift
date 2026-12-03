@@ -216,6 +216,26 @@ struct ScreenshotHDRTests {
         #expect(model.annotations == [annotation] && model.sdrImage === standard)
     }
 
+    @Test(arguments: [false, true])
+    func editableStashRetainsOriginalHDRAndSDRPixels(enabled: Bool) throws {
+        let hdr = try Self.hdrImage()
+        let sdr = try #require(ScreenshotImageRendering.sdrImage(from: hdr))
+        let size = CGSize(width: 16, height: 12)
+        let model = ScreenshotEditorModel(image: NSImage(cgImage: hdr, size: size),
+                                          sdrImage: NSImage(cgImage: sdr, size: size))
+        model.preservesHDR = enabled
+        let restored = try ScreenshotEditorModel(editData: model.editableStashData(), isLongScreenshot: false)
+        #expect(restored.canPreserveHDR && restored.preservesHDR == enabled)
+        let restoredSDR = try #require(restored.sdrImage?.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let before = try Self.pixel(sdr, x: 16, y: 12)
+        let after = try Self.pixel(restoredSDR, x: 16, y: 12)
+        #expect(zip(before, after).allSatisfy { abs($0 - $1) < 0.001 })
+        restored.preservesHDR = true
+        let rendered = try restored.renderedImage(requireCompleteRendering: true)
+        let restoredHDR = try #require(rendered.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        #expect(abs(try Self.pixel(restoredHDR, x: 16, y: 12)[0] - 4) < 0.01)
+    }
+
     @Test(arguments: ["bitmap", "coreImage"], [false, true])
     func failedRenderingKeepsTheSelectedDynamicRange(stage: String, preservesHDR: Bool) throws {
         let hdr = try Self.hdrImage()
@@ -382,7 +402,7 @@ struct ScreenshotHDRTests {
         let controller = ScreenshotEditorWindowController(image: initial,
                                                           screenImage: screenImage, screenCGImage: sdr, hdrScreenCGImage: hasHDR ? hdr : nil,
                                                           screen: screen, captureRect: rect, capturedApplication: nil, settingsStore: settings,
-                                                          onStash: { _, _ in }, writeImageToPasteboard: { _ in false }, presentSavePanel: { _, _ in },
+                                                          onStash: { _, _, _ in }, writeImageToPasteboard: { _ in false }, presentSavePanel: { _, _ in },
                                                           captureScreen: { _, includeHDR in
                                                               requests.append(includeHDR)
                                                               return (screenImage, sdr, hasHDR ? hdr : nil)
@@ -540,7 +560,7 @@ struct ScreenshotHDRTests {
         let controller = ScreenshotEditorWindowController(image: image,
                                                           screenImage: screenImage, screenCGImage: sdr, hdrScreenCGImage: hasHDR ? hdr : nil,
                                                           screen: screen, captureRect: rect, capturedApplication: nil, settingsStore: settings,
-                                                          onStash: { _, _ in }, onClose: {})
+                                                          onStash: { _, _, _ in }, onClose: {})
         defer { controller.close() }
         let host = try #require(controller.window?.contentView as? NSHostingView<AppLanguageEnvironment<ScreenshotEditorView>>)
         for _ in 0..<3 {

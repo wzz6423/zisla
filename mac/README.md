@@ -34,7 +34,9 @@ macOS 14 and later are supported. macOS 26 uses Liquid Glass; macOS 14/15 fall b
 - **Browser downloads:** Shows download source and progress for Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera, and Arc in the home view, collapsed state, and side notices. A `.crdownload` file in the system temporary folder alone does not trigger a download card.
 - **Voice input:** Supports toggle or push-to-talk shortcuts, custom global shortcuts, system speech recognition, local or remote transcript organization, and local recording history.
 - **Quick Actions:** After every copy, a small island-style toast shows a rich preview and smart next actions — open links, reveal files in Finder, search (engine selectable), translate, calculate, create calendar events from recognized dates, and save long text or images. After a browser download completes or an AirDrop file is received, the same shortcut can open the containing folder; this is controlled by Quick Actions independently of browser download progress. Recognizes URLs, file paths, emails, phone numbers, CSS colors with live swatches, arithmetic, dates and times, text in a non-system language, code snippets, plain text with counts, images with thumbnails, and file references. Triggers: action buttons, the additional default Command+N shortcut, or a configured modifier-key/mouse-side trigger. Also offers a hold-left + right-click quick-copy mouse gesture (off by default), an app blacklist, per-type recognition switches, and a lightweight reminder mode.
+  “Notify When macOS Cannot Open an App” is on by default and requires Accessibility permission.
   Choose a search engine in Settings → Quick Actions → Search Engine. The default search engine is Yuanbao Search when the macOS region is mainland China and Google elsewhere. Upgrades keep the saved search engine.
+  Quick Actions can match copied text against Quick Notes and clipboard history (excluding exact self-matches) using your chosen Match Priority in Settings → Quick Actions (Quick Notes First or Clipboard First). The default action copies the matched entry back to the clipboard without re-triggering Quick Actions, so you can paste it where needed.
 - **CLI and Skills management:** Detects, installs, updates, and removes common AI CLIs and manages local Skills from Settings.
 - **Desktop pets:** In Settings → Pet, preview built-in or imported pets. Fixed Pet keeps one pet. Random Rotation draws from all pets unless you narrow the Random Pool. By default it picks at local midnight. Set Rotation Interval to Custom for a timer from 1 second to 99:59:59, initially set to 1 hour. Place your pet on either side of the island. When you expand the island on one display, pets on the other displays stay in place.
 - **Updates:** The selected Release or Preview channel resolves the public egress country code once per app run. `CN` checks its signed Gitee appcast first and retries GitHub once; other country codes check GitHub first and retry Gitee once. An unavailable lookup preserves the Gitee-first order. Sparkle then downloads, verifies, installs, and relaunches updates. Changing the channel applies to both automatic and manual checks.
@@ -68,6 +70,8 @@ Settings → Save Location selects separate folders for downloads, screenshots, 
 ### Screenshot shortcuts and stashing
 
 The screenshot toolbar's **Stash** action sits between **Pin** and **Copy**. It stores the final edited image, including annotations and completed scrolling captures, in the handoff tray without copying it to the clipboard. The PNG and capture metadata, including the original application and capture time, are stored locally in SQLite and survive app restarts. The **Stashed screenshots** category shows only these cards.
+
+“Keep stashed screenshots editable” is on by default. Choose “Continue editing” on the screenshot’s shelf card. “Apply edits” updates the same item and keeps the editor open. When enabled, the original image and annotations stay on this Mac. Deleting the stashed screenshot also deletes them. Copy and export use the rendered PNG. Turning the setting off limits new stashes to PNG and keeps existing originals. Use “Eyedropper” to sample a color and copy its HEX code. The Dynamic Island shows “Copied to the clipboard” after copying an image or color.
 
 **Highlighter** follows **Brush** and draws a translucent highlight; end lines and circular markers are kept by default and can be disabled in its menu. **Extract** follows **Blur** and supports macOS subject or background extraction, plus freehand selection of arbitrary areas. Multiple loops retain their combined areas, with Select All and Clear controls; unselected pixels become transparent and extraction can be undone. Screenshot corners default to a radius of 0. Drag the radius handle above the selection or use the **Corner radius** slider; the size badge shows `r`. PNG exports have transparent corners, and resetting the radius to 0 restores the original corner pixels.
 
@@ -194,6 +198,8 @@ Canonical providers include `claude`, `codex`, `gemini`, `grok`, `gpt`, `copilot
 The AI run list and collapsed state use each tool's official logo to identify its source.
 
 See the [CLI integration reference](Docs/cli-reference.md) for the protocol.
+
+Status cards pushed via zislactl appear directly on the island’s Home tab, with an optional quick action.
 
 ## Browser download progress
 

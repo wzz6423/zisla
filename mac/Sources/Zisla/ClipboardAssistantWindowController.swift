@@ -1204,7 +1204,9 @@ struct ClipboardAssistantToastView: View {
         detection: ClipboardAssistantDetection, thickness: CGFloat, edge: IslandEdge,
         isLightweightMode: Bool, controlsWidth: CGFloat, locale: Locale
     ) -> CGFloat {
-        let title = AppLocalization.string(detection.title, locale: locale)
+        let title = detection.kind == .savedContentMatch
+            ? detection.title
+            : AppLocalization.string(detection.title, locale: locale)
         if edge.isVertical {
             let textLength = min(168, CGFloat(title.filter { !$0.isWhitespace }.count) * 14)
             return 16 + 26 + 12 + textLength
@@ -1261,8 +1263,11 @@ struct ClipboardAssistantToastView: View {
             leadingAccessory(detection)
 
             if let verticalTextHeight {
-                VerticalStatusText(text: loc(detection.title), availableHeight: verticalTextHeight,
-                                   scrollsAutomatically: true)
+                VerticalStatusText(
+                    text: detection.kind == .savedContentMatch ? detection.title : loc(detection.title),
+                    availableHeight: verticalTextHeight,
+                    scrollsAutomatically: true
+                )
             } else {
                 Group {
                     if detection.contextNoteAddedAt != nil {
@@ -1272,7 +1277,8 @@ struct ClipboardAssistantToastView: View {
                             .accessibilityLabel(detection.title)
                     } else {
                         VStack(alignment: .leading, spacing: 2) {
-                            MarqueeText(loc(detection.title), font: .system(size: 12),
+                            MarqueeText(detection.kind == .savedContentMatch ? detection.title : loc(detection.title),
+                                        font: .system(size: 12),
                                         textColor: .white.opacity(0.92), fontWeight: .medium,
                                         scrollDirection: layoutDirection == .rightToLeft ? .right : .left,
                                         repeats: false)
@@ -1296,7 +1302,7 @@ struct ClipboardAssistantToastView: View {
     }
 
     nonisolated static func dragText(for detection: ClipboardAssistantDetection) -> String? {
-        guard [.text, .nonSystemLanguageText, .code, .shellCommand, .math].contains(detection.kind),
+        guard [.text, .nonSystemLanguageText, .code, .shellCommand, .math, .savedContentMatch].contains(detection.kind),
               let content = detection.fullContent,
               !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return nil
@@ -1564,9 +1570,26 @@ struct ClipboardAssistantToastView: View {
             path
         case .localizedMessage(let key):
             AppLocalization.string(key, locale: locale)
+        case .savedContentMatch(let source, let label):
+            savedContentMatchDetailText(source: source, label: label, locale: locale)
         case nil:
             nil
         }
+    }
+
+    private static func savedContentMatchDetailText(
+        source: ClipboardAssistantSavedContentSource,
+        label: String?,
+        locale: Locale
+    ) -> String {
+        let sourceText = AppLocalization.string(
+            source == .quickNotes ? "来自随记" : "来自剪贴板",
+            locale: locale
+        )
+        if let label = label?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty {
+            return "\(sourceText) · \(label)"
+        }
+        return sourceText
     }
 
     private static func byteCountText(_ bytes: Int) -> String {

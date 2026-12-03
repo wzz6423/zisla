@@ -149,6 +149,31 @@ zislactl message \
 - 줄바꿈과 불필요한 공백을 합치고 본문을 약 48자로 줄여 말줄임표를 붙입니다.
 - 하나의 SQLite 트랜잭션으로 두 `IslandNotice`를 저장하며 기존 `notify` 동작은 유지합니다.
 
+## `card-update` / `card-list` / `card-remove`
+
+zislactl로 보낸 상태 카드는 아일랜드의 홈에 바로 표시되며, 선택적 빠른 동작을 함께 붙일 수 있습니다.
+
+```text
+zislactl card-update --id <id> --title <title> --value <value>
+  [--status <text>] [--ttl <1-604800 seconds>]
+  [--open-https <URL> | --copy-ssh-target <[user@]host> |
+   --copy-ssh-command <[user@]host> | --stop-tcp-port <1-65535>]
+zislactl card-list
+zislactl card-remove --id <id>
+```
+
+갱신하면 동일한 ID의 모든 필드가 교체됩니다. ID는 ASCII 영문자 또는 숫자로 시작하며 `.`, `_`, `-`를 포함해 최대 64바이트입니다. 제목과 값은 각각 한 줄이며 최대 256바이트입니다. 선택 사항인 상태는 최대 128바이트입니다. 활성 카드는 최대 32개입니다. `--ttl`은 갱신 후 유효 기간을 정수 초로 지정합니다. 생략하면 제거할 때까지 표시됩니다. `card-list`는 활성 카드마다 JSON을 한 줄씩 출력합니다. 만료 시간이 있으면 `expiresAt`은 Unix 초로 표시됩니다. ID가 없으면 `card-remove`는 65를 반환합니다.
+
+카드마다 선택 사항인 동작을 하나 지정할 수 있습니다. 버튼을 누르면 기본 브라우저에서 HTTPS 링크를 열거나 `[user@]host` 또는 `ssh [user@]host`를 클립보드에 복사할 수 있습니다. TCP 동작은 프로세스를 표시하고 확인을 요청합니다. Zisla는 수신 대기 중인 프로세스가 하나뿐이고, 현재 계정 소유이며, 프로세스 식별 정보가 일치할 때만 `SIGTERM`을 보냅니다. Zisla가 실행 중인 Mac에서 `zislactl`을 실행합니다.
+
+GitHub PR의 검사 대기 상태를 보여 주는 예입니다. OWNER와 REPO를 저장소 소유자와 이름으로 바꿉니다.
+
+```bash
+zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
+  --value "2/3" --status "Checks pending" --ttl 600 \
+  --open-https https://github.com/OWNER/REPO/pull/53/checks
+```
+
 ## 종료 코드
 
 | 코드 | 의미 |

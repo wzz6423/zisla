@@ -2080,6 +2080,9 @@
 "总 Token" = "Toplam Token";
 "无法写入剪贴板" = "Panoya yazılamadı";
 "显示钉图控制条" = "Sabitlenmiş görsel denetim çubuğunu göster";
+"继续编辑" = "Düzenlemeye devam et";
+"允许继续编辑暂存截图" = "Saklanan ekran görüntüleri düzenlenebilir kalsın";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Bu seçenek açıkken özgün görüntü ve açıklamalar bu Mac’te kalır. Saklanan ekran görüntüsü silinince bu veriler de silinir.";
 "朋友，看这里。" = "Dostum, buraya bak.";
 "正在识别..." = "Tanınıyor...";
 "此账户没有邮件" = "Bu hesapta e-posta yok";
@@ -3559,7 +3562,7 @@
 
 "系统打不开应用时提醒" = "macOS Bir Uygulamayı Açamadığında Bildir";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Erişilebilirlik izni gerekir; düzenli tarama yapmadan sistem pencere olaylarını kullanır";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. “macOS Bir Uygulamayı Açamadığında Bildir” seçeneğini açabilirsiniz. Yol belirlenemiyorsa .app dosyasını kopyalayın veya Rafa sürükleyin.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. “macOS Bir Uygulamayı Açamadığında Bildir” varsayılan olarak açıktır. Yol belirlenemiyorsa .app dosyasını kopyalayın veya Rafa sürükleyin.";
 "保留 HDR" = "HDR’yi koru";
 "小雨" = "Hafif yağmur";
 "中雨" = "Orta şiddette yağmur";
@@ -3835,3 +3838,22 @@
 "编辑日程" = "Takvim öğesini düzenle";
 
 "按下 C 复制颜色" = "Rengi kopyalamak için C tuşuna basın";
+
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Hızlı Notlar ve Pano Eşleştirme";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Metin kopyalandığında bu metni içeren Hızlı Notlar ve Pano öğelerini bulur ve sonucu kopyalar";
+"匹配优先级" = "Eşleştirme Önceliği";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Hem Hızlı Notlar hem pano geçmişi eşleştiğinde hangi kaynağa öncelik verileceği";
+"随记优先" = "Önce Hızlı Notlar";
+"剪贴板优先" = "Önce Pano";
+"来自随记" = "Hızlı Notlar kaynağından";
+"来自剪贴板" = "Pano kaynağından";
+
+"复制 SSH 目标" = "SSH Hedefini Kopyala";
+"复制 SSH 命令" = "SSH Komutunu Kopyala";
+"结束 TCP 端口 %ld 的监听" = "TCP Bağlantı Noktası %ld Üzerinde Dinlemeyi Durdur";
+"结束进程" = "İşlemi Sonlandır";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) yerel TCP bağlantı noktası %ld üzerinde dinliyor.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "Kart veya dinleyen işlem değişti ya da sistem eylemi reddetti.";
+"无法读取状态卡片" = "Durum kartları okunamadı";
+"状态卡片已达到上限" = "Durum kartı sınırına ulaşıldı";

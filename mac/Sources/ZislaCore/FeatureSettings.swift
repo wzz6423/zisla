@@ -872,6 +872,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var clipboardAssistantKindSetVersion: Int
     /// Primary action and expanded-menu order for each recognized content kind.
     public var clipboardAssistantActionOrders: [ClipboardAssistantKind: [ClipboardAssistantActionKind]]
+    /// Source priority when Quick Actions searches Quick Notes and Clipboard History for copied text.
+    public var clipboardAssistantSavedContentPriority: ClipboardAssistantSavedContentPriority
     /// Engine used by the assistant's "search" action for copied text.
     public var clipboardAssistantSearchEngine: ClipboardAssistantSearchEngine
     public var clipboardAssistantCustomSearchURL: String
@@ -998,6 +1000,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     /// Opens screenshot selection and starts manual scrolling capture after a region is selected.
     public var screenshotLongHotkey: VoiceInputHotkeyPreset
     public var screenshotStashHotkey: VoiceInputHotkeyPreset
+    public var screenshotEditableStashEnabled: Bool
     public var screenshotEditorLongHotkey: VoiceInputHotkeyPreset
     private var screenshotHotkeyVersion: Int
     /// Shortcuts that select annotation tools while the screenshot editor is active.
@@ -1082,7 +1085,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         clipboardDetectionEnabled: Bool = true,
         clipboardAssistantEnabled: Bool = true,
         downloadCompletionFolderActionEnabled: Bool = true,
-        applicationOpenFailureMonitoringEnabled: Bool = false,
+        applicationOpenFailureMonitoringEnabled: Bool = true,
         clipboardAssistantTriggerConfiguration: ClipboardAssistantTriggerConfiguration = .default,
         clipboardAssistantDismissConfiguration: ClipboardAssistantTriggerConfiguration = .hotkey(ClipboardAssistantDefaults.dismissHotkey),
         clipboardAssistantMouseButton: Int? = nil,
@@ -1090,6 +1093,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         clipboardAssistantEnabledKinds: Set<ClipboardAssistantKind> = Set(ClipboardAssistantKind.allCases),
         clipboardAssistantKindSetVersion: Int = FeatureSettings.clipboardAssistantKindSetVersionCurrent,
         clipboardAssistantActionOrders: [ClipboardAssistantKind: [ClipboardAssistantActionKind]] = [:],
+        clipboardAssistantSavedContentPriority: ClipboardAssistantSavedContentPriority = .quickNotesFirst,
         clipboardAssistantSearchEngine: ClipboardAssistantSearchEngine = .regionalDefault(),
         clipboardAssistantCustomSearchURL: String = "",
         clipboardAssistantLightweightMode: Bool = false,
@@ -1156,6 +1160,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         screenshotPinHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.pin,
         screenshotLongHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.longCapture,
         screenshotStashHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.stash,
+        screenshotEditableStashEnabled: Bool = true,
         screenshotEditorLongHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.editorLongCapture,
         screenshotToolHotkeys: [String: VoiceInputHotkeyPreset] = ScreenshotHotkeyDefaults.tools,
         screenshotPinnedToolbarVisible: Bool = true,
@@ -1257,6 +1262,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.clipboardAssistantActionOrders = ClipboardAssistantActionOrder.normalized(
             actionOrders
         )
+        self.clipboardAssistantSavedContentPriority = clipboardAssistantSavedContentPriority
         self.clipboardAssistantSearchEngine = clipboardAssistantSearchEngine
         self.clipboardAssistantCustomSearchURL = clipboardAssistantCustomSearchURL
         self.clipboardAssistantLightweightMode = clipboardAssistantLightweightMode
@@ -1324,6 +1330,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.screenshotPinHotkey = screenshotPinHotkey
         self.screenshotLongHotkey = screenshotLongHotkey
         self.screenshotStashHotkey = screenshotStashHotkey
+        self.screenshotEditableStashEnabled = screenshotEditableStashEnabled
         self.screenshotEditorLongHotkey = screenshotEditorLongHotkey
         self.screenshotHotkeyVersion = ScreenshotHotkeyDefaults.currentVersion
         self.screenshotToolHotkeys = screenshotToolHotkeys.filter { ScreenshotHotkeyDefaults.tools[$0.key] != nil }
@@ -1354,7 +1361,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     }
 
     /// Current clipboard-assistant kind preference payload version.
-    public static let clipboardAssistantKindSetVersionCurrent = 5
+    public static let clipboardAssistantKindSetVersionCurrent = 6
     /// Kinds shipped after the previous version; enabled once when a stored
     /// preference from an older version is decoded. Empty stored sets keep
     /// their "all kinds" meaning and need no migration.
@@ -1364,6 +1371,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         3: [.shellCommand],
         4: [.ipAddress],
         5: [.appCannotOpen],
+        6: [.savedContentMatch],
     ]
 
     public static let `default` = FeatureSettings()
@@ -1444,6 +1452,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case clipboardAssistantServiceLookupDefaultApplied
         case clipboardAssistantKindSetVersion
         case clipboardAssistantActionOrders
+        case clipboardAssistantSavedContentPriority
         case clipboardAssistantSearchEngine
         case clipboardAssistantCustomSearchURL
         case clipboardAssistantLightweightMode
@@ -1506,6 +1515,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case screenshotPinHotkey
         case screenshotLongHotkey
         case screenshotStashHotkey
+        case screenshotEditableStashEnabled
         case screenshotEditorLongHotkey
         case screenshotHotkeyVersion
         case screenshotToolHotkeys
@@ -1761,6 +1771,11 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         clipboardAssistantActionOrders = ClipboardAssistantActionOrder.normalized(
             actionOrders
         )
+        // A malformed priority value must not reset unrelated preferences.
+        clipboardAssistantSavedContentPriority = (try? container.decode(
+            ClipboardAssistantSavedContentPriority.self,
+            forKey: .clipboardAssistantSavedContentPriority
+        )) ?? defaults.clipboardAssistantSavedContentPriority
         clipboardAssistantSearchEngine = try container.decodeIfPresent(
             ClipboardAssistantSearchEngine.self,
             forKey: .clipboardAssistantSearchEngine
@@ -1951,6 +1966,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             VoiceInputHotkeyPreset.self,
             forKey: .screenshotLongHotkey
         ) ?? defaults.screenshotLongHotkey
+        screenshotEditableStashEnabled = try container.decodeIfPresent(Bool.self, forKey: .screenshotEditableStashEnabled)
+            ?? defaults.screenshotEditableStashEnabled
         screenshotToolHotkeys = try (container.decodeIfPresent(
             [String: VoiceInputHotkeyPreset].self,
             forKey: .screenshotToolHotkeys

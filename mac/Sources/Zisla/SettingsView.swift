@@ -1107,6 +1107,9 @@ struct SettingsView: View {
                                 }
                             }
                         }
+                        if kind == .savedContentMatch {
+                            savedContentMatchPriorityRow(isEnabled: isEnabled)
+                        }
                         if isEnabled, expandedClipboardAssistantKind == kind {
                             VStack(spacing: 0) {
                                 ForEach(Array(actions.enumerated()), id: \.element) { offset, action in
@@ -1370,6 +1373,10 @@ struct SettingsView: View {
                             set: { if let value = $0 { updateScreenshotHotkey(value, action: .stash) } }
                         ))
                     }
+                    rowDivider
+                    featureToggle("允许继续编辑暂存截图",
+                                  detail: "开启后，原图和标注保存在本机。删除暂存截图会一并删除。",
+                                  symbol: "square.and.pencil", keyPath: \.screenshotEditableStashEnabled)
                     rowDivider
                     ForEach(ScreenshotTool.allCases) { tool in
                         settingRow(
@@ -3839,11 +3846,40 @@ struct SettingsView: View {
         case .shellCommand: "Shell 命令"
         case .app: "应用程序"
         case .appCannotOpen: "应用无法打开"
+        case .savedContentMatch: "随记与剪贴板匹配"
         case .nonSystemLanguageText: "非 Zisla 全局语言文本"
         case .text: "文本"
         case .image: "图片"
         case .file: "文件"
         }
+    }
+
+    @ViewBuilder
+    private func savedContentMatchPriorityRow(isEnabled: Bool) -> some View {
+        rowDivider
+        settingRow(
+            symbol: "arrow.up.arrow.down",
+            title: "匹配优先级",
+            detail: "同时命中随记和剪贴板历史时优先使用哪一项",
+            isNested: true
+        ) {
+            Picker(
+                "",
+                selection: Binding(
+                    get: { model.settingsStore.settings.clipboardAssistantSavedContentPriority },
+                    set: { model.settingsStore.settings.clipboardAssistantSavedContentPriority = $0 }
+                )
+            ) {
+                ForEach(ClipboardAssistantSavedContentPriority.allCases, id: \.self) { priority in
+                    AppLocalizedText(priority.menuTitle).tag(priority)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .keepsIntrinsicWidth()
+            .disabled(!isEnabled)
+        }
+        .padding(.leading, 20)
     }
 
     static func applicationOpenFailureMonitoringToggle(
@@ -3941,7 +3977,7 @@ struct SettingsView: View {
                     "1. 复制无法打开的 .app，或将它拖入中转站；检测到隔离标记时显示提醒。",
                     "2. 确认应用来自可信来源后，点击“解决并打开”，移除隔离标记并尝试打开。",
                     "3. 镜像中的应用须先复制到应用程序或下载文件夹；签名损坏或安全评估拒绝时停止处理。",
-                    "4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。",
+                    "4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。",
                 ]
             ),
         ],
@@ -4037,6 +4073,7 @@ struct SettingsView: View {
     ]
 
     static let clipboardAssistantUsageExamples: [ClipboardAssistantKind: String] = [
+        .savedContentMatch: "复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果",
         .image: "例如：复制截图或浏览器中的图片",
         .file: "例如：在 Finder 中选中文件后按 ⌘C",
     ]

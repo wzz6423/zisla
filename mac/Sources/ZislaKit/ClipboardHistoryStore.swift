@@ -182,6 +182,43 @@ public final class ClipboardHistoryStore: ObservableObject {
         }
     }
 
+    /// Searches persisted and pending clipboard text entries without changing the UI query state.
+    public func findMatchingSavedContent(
+        for rawQuery: String
+    ) async -> ClipboardAssistantSavedContentMatch? {
+        guard let query = ClipboardAssistantSavedContentMatcher.normalizedQuery(from: rawQuery) else {
+            return nil
+        }
+        while !pendingMutations.isEmpty || inFlightPersistenceGeneration != nil {
+            schedulePendingPersistence(immediately: true)
+            await persistenceTask?.value
+            if Task.isCancelled || errorDescription != nil { break }
+        }
+        guard !Task.isCancelled else { return nil }
+        if let matched = try? await database.firstTextEntry(matching: { text in
+            ClipboardAssistantSavedContentMatcher.matches(content: text, query: query)
+        }) {
+            return ClipboardAssistantSavedContentMatch(
+                source: .clipboardHistory,
+                content: matched,
+                label: nil
+            )
+        }
+        if !pendingMutations.isEmpty || errorDescription != nil {
+            if let matched = items.compactMap({ item -> String? in
+                guard case .text(let value) = item.content else { return nil }
+                return ClipboardAssistantSavedContentMatcher.matches(content: value, query: query) ? value : nil
+            }).first {
+                return ClipboardAssistantSavedContentMatch(
+                    source: .clipboardHistory,
+                    content: matched,
+                    label: nil
+                )
+            }
+        }
+        return nil
+    }
+
     public func updateQuery(
         scope: ClipboardHistoryScope,
         searchText: String,
