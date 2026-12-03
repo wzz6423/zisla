@@ -526,6 +526,97 @@ struct PowerAssertionControllerTests {
         #expect(manager.activeIDs.isEmpty)
     }
 
+    @Test(arguments: [false, true])
+    func failedTimedStopRetriesAfterExpiryWithoutAnotherClick(expireDuringStop: Bool) async throws {
+        let manager = FakePowerAssertionManager()
+        let session = FakeLidClosedDisplaySession()
+        let clock = ManualTimedIdleSleepScheduler()
+        let controller = makeController(manager: manager, session: session, clock: clock)
+        controller.setTimedIdleSleepPreventionEnabled(true)
+        #expect(await controller.startTimedIdleSleepPrevention(for: 1_800))
+        session.failStop = true
+
+        if expireDuringStop {
+            let started = AsyncStream<Void>.makeStream()
+            let resume = DispatchSemaphore(value: 0)
+            session.beforeStop = {
+                started.continuation.yield(())
+                started.continuation.finish()
+                _ = resume.wait(timeout: .now() + 2)
+            }
+            let ending = Task { await controller.cancelTimedIdleSleepPrevention() }
+            for await _ in started.stream { break }
+            await clock.scheduled[0].fire()
+            resume.signal()
+            await ending.value
+            session.beforeStop = nil
+        } else {
+            await clock.scheduled[0].fire()
+        }
+
+        let retry = try #require(clock.scheduled.dropFirst().first)
+        await retry.fire()
+        let secondRetry = try #require(clock.scheduled.dropFirst(2).first)
+        #expect(secondRetry.deadline > retry.deadline, "A failed retry must back off")
+        session.failStop = false
+        await secondRetry.fire()
+
+        #expect(controller.timedIdleSleepDeadline == nil)
+        #expect(controller.displayAwakeError == nil)
+        #expect(!session.isActive)
+        #expect(manager.activeIDs.isEmpty)
+    }
+
+    @Test
+    func tearingDownCancelsAQueuedRestoreForTheOldTimer() async throws {
+        let manager = FakePowerAssertionManager()
+        let session = FakeLidClosedDisplaySession()
+        let clock = ManualTimedIdleSleepScheduler()
+        let controller = makeController(manager: manager, session: session, clock: clock)
+        controller.setTimedIdleSleepPreventionEnabled(true)
+        #expect(await controller.startTimedIdleSleepPrevention(for: 1_800))
+        session.failStop = true
+        await clock.scheduled[0].fire()
+        let retry = try #require(clock.scheduled.dropFirst().first)
+
+        controller.releaseAll()
+        session.failStop = false
+        #expect(await controller.startTimedIdleSleepPrevention(for: 3_600))
+        let deadline = controller.timedIdleSleepDeadline
+        await retry.fire()
+
+        #expect(controller.timedIdleSleepDeadline == deadline)
+        #expect(session.isActive)
+        #expect(manager.activeIDs.count == 2)
+    }
+
+    @Test
+    func queuedManualPromotionCommitsBeforeTeardownCanObserveIt() async {
+        let manager = FakePowerAssertionManager()
+        let session = FakeLidClosedDisplaySession()
+        let controller = makeController(manager: manager, session: session)
+        controller.setTimedIdleSleepPreventionEnabled(true)
+        #expect(await controller.startTimedIdleSleepPrevention(for: 1_800))
+
+        let sent = AsyncStream<Void>.makeStream()
+        let resume = DispatchSemaphore(value: 0)
+        session.afterModeChange = {
+            sent.continuation.yield(())
+            sent.continuation.finish()
+            if !Thread.isMainThread { _ = resume.wait(timeout: .now() + 2) }
+        }
+        let promotion = Task { await controller.setKeepDisplayAwakeIncludingLidClose(true) }
+        for await _ in sent.stream { break }
+
+        #expect(controller.keepDisplayAwake, "The helper must never be in manual mode before the controller has committed")
+        controller.releaseAll()
+        resume.signal()
+        await promotion.value
+
+        #expect(!controller.keepDisplayAwake)
+        #expect(manager.activeIDs.isEmpty)
+    }
+
     @Test
     func earlyCancellationAndLateExpiryCannotAffectASecondRequest() async throws {
         let manager = FakePowerAssertionManager()
@@ -1003,6 +1094,7 @@ private final class FakeLidClosedDisplaySession: LidClosedDisplaySession, @unche
     var failStart = false
     var failStop = false
     var beforeStop: (@Sendable () -> Void)?
+    var afterModeChange: (@Sendable () -> Void)?
 
     var currentMode: LidClosedDisplaySessionMode? { lock.withLock { mode } }
     var isActive: Bool { currentMode != nil }
@@ -1021,6 +1113,7 @@ private final class FakeLidClosedDisplaySession: LidClosedDisplaySession, @unche
             guard self.mode != nil else { throw CocoaError(.fileWriteUnknown) }
             self.mode = mode
         }
+        afterModeChange?()
     }
 
     func stop() throws {

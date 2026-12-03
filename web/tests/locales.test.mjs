@@ -262,7 +262,7 @@ test('keep-awake recovery instructions are authored and rendered in every locale
     if (locale !== 'en') assert.notEqual(caption, english.showcase.modules.toolbox.caption);
     assert.ok(renderInMemory(locale).html.includes(escapedText(caption)), `${locale} must render its keep-awake instructions`);
   }
-  assert.match(english.showcase.modules.toolbox.caption, /disables the system sleep setting when turned on and re-enables it when turned off/);
+  assert.match(english.showcase.modules.toolbox.caption, /disables the system sleep setting when turned on and re-enables it when turned off and no Timed Keep Awake session is active/);
   assert.match(english.showcase.modules.toolbox.caption, /When you quit zisla with this feature on, system sleep remains disabled/);
   assert.match(english.showcase.modules.toolbox.caption, /after reopening zisla, turn the feature on and then off/);
 });
@@ -742,11 +742,11 @@ test('timed keep awake instructions are authored, rendered and documented in all
 
 test('timed idle sleep guidance distinguishes expiry from app exit', () => {
   const output = english.help.guides['timed-idle-sleep'].output;
-  assert.match(output, /restores any sleep setting it changed when it expires, is canceled, is switched off, or when you quit zisla\./);
+  assert.match(output, /restores any sleep setting it changed when it expires, is canceled, is switched off, or when you quit zisla if Keep Display Awake is off\./);
   assert.match(output, /Other power requests stay active while the app is running\./);
   assert.match(output, /Keep Display Awake can leave the system sleep setting disabled after exit\./);
   const arabicOutput = authoredCatalogs.get('ar').help.guides['timed-idle-sleep'].output;
-  assert.match(arabicOutput, /^يتراجع zisla عن تغييرات المؤقت في إعداد السكون عند انتهاء المدة أو إلغاء المؤقت أو إيقاف الميزة أو الخروج من التطبيق\./);
+  assert.match(arabicOutput, /^يتراجع zisla عن تغييرات المؤقت في إعداد السكون عند انتهاء المدة أو إلغاء المؤقت أو إيقاف الميزة أو الخروج من التطبيق، بشرط أن تكون ميزة «إبقاء الشاشة نشطة» متوقفة\./);
   assert.match(arabicOutput, /تبقى طلبات الطاقة الأخرى سارية أثناء عمل التطبيق\./);
   assert.match(arabicOutput, /قد يظل إعداد سكون النظام معطّلًا بسبب «إبقاء الشاشة نشطة» بعد الخروج\./);
 });

@@ -56,11 +56,15 @@ public final class PowerAssertionController: ObservableObject {
     ) -> Task<Void, Never>
 
     private struct TimedIdleSleepRequest {
+        let id: UUID
         var assertionIDs: [IOPMAssertionID]
         let deadline: ContinuousClock.Instant
         let expiryTask: Task<Void, Never>
+        var restoreRetry: Task<Void, Never>?
+        var restoreRetryDelay = 1
     }
 
+    private static let timedRestoreError = "无法恢复休眠设置，请重试结束计时。"
     public static let clamshellLimitationHint =
         AppLocalization.text("macOS 仍可能因合盖、低电量、用户主动休眠或硬件策略进入睡眠；外接显示器并接通电源时可获得系统原生 clamshell 支持。")
     public static let timedIdleSleepDefaultDuration: TimeInterval = 30 * 60
@@ -155,6 +159,10 @@ public final class PowerAssertionController: ObservableObject {
         defer { finishDisplayAwakeChange() }
 
         if enabled {
+            if lidClosedSession?.mode == .timed, timedIdleSleepRequest?.assertionIDs.isEmpty == true {
+                displayAwakeError = Self.timedRestoreError
+                return
+            }
             let alreadyAwake = hasDisplayAssertion
             acquireDisplay()
             guard hasDisplayAssertion else {
@@ -164,7 +172,7 @@ public final class PowerAssertionController: ObservableObject {
             do {
                 if let override = lidClosedSession {
                     if override.mode == .timed {
-                        try await setLidClosedSessionMode(.manual, for: override.session)
+                        try setLidClosedSessionMode(.manual, for: override.session)
                     }
                 } else {
                     let session = try await startLidClosedSession(.manual)
@@ -187,7 +195,7 @@ public final class PowerAssertionController: ObservableObject {
                     if timedIdleSleepRequest == nil {
                         try await restoreLidSleep(override.session)
                     } else if override.mode == .manual {
-                        try await setLidClosedSessionMode(.timed, for: override.session)
+                        try setLidClosedSessionMode(.timed, for: override.session)
                     }
                 }
                 guard revision == displayRequestRevision else { return }
@@ -261,13 +269,14 @@ public final class PowerAssertionController: ObservableObject {
             return false
         }
 
+        let id = UUID()
         let expiryTask = scheduleTimedIdleSleepExpiry(deadline) { [weak self] in
-            guard !Task.isCancelled else { return }
-            await self?.cancelTimedIdleSleepPrevention()
+            guard !Task.isCancelled, let self, timedIdleSleepRequest?.id == id else { return }
+            await cancelTimedIdleSleepPrevention()
         }
         if let newSession { lidClosedSession = (newSession, .timed) }
         timedIdleSleepRequest = TimedIdleSleepRequest(
-            assertionIDs: [displayID, systemID], deadline: deadline, expiryTask: expiryTask
+            id: id, assertionIDs: [displayID, systemID], deadline: deadline, expiryTask: expiryTask
         )
         return true
     }
@@ -278,9 +287,11 @@ public final class PowerAssertionController: ObservableObject {
             return
         }
         guard let request = timedIdleSleepRequest else { return }
+        releaseTimedIdleSleepRequest(request)
+        timedIdleSleepRequest?.assertionIDs = []
+        timedIdleSleepRequest?.restoreRetry = nil
         if let override = lidClosedSession, override.mode == .timed {
             isChangingDisplayAwake = true
-            displayAwakeError = nil
             do {
                 defer {
                     timedCancellationPending = false
@@ -288,27 +299,38 @@ public final class PowerAssertionController: ObservableObject {
                 }
                 try await restoreLidSleep(override.session)
             } catch {
-                if timedIdleSleepDeadline == request.deadline {
-                    displayAwakeError = "无法恢复休眠设置，请重试结束计时。"
-                }
+                guard timedIdleSleepRequest?.id == request.id else { return }
+                if displayAwakeError != Self.timedRestoreError { displayAwakeError = Self.timedRestoreError }
+                scheduleTimedSleepRestoreRetry()
                 return
             }
-            guard timedIdleSleepDeadline == request.deadline else { return }
+            guard timedIdleSleepRequest?.id == request.id else { return }
             lidClosedSession = nil
         } else if !hasDisplayAssertion {
             lidClosedSession?.session.cancel()
             lidClosedSession = nil
         }
-        if let currentRequest = timedIdleSleepRequest { releaseTimedIdleSleepRequest(currentRequest) }
         timedIdleSleepRequest = nil
+        if displayAwakeError == Self.timedRestoreError { displayAwakeError = nil }
+    }
+
+    private func scheduleTimedSleepRestoreRetry() {
+        guard let request = timedIdleSleepRequest else { return }
+        let retryAt = ContinuousClock.now.advanced(by: .seconds(request.restoreRetryDelay))
+        timedIdleSleepRequest?.restoreRetry = scheduleTimedIdleSleepExpiry(retryAt) { [weak self] in
+            guard !Task.isCancelled, let self, timedIdleSleepRequest?.id == request.id else { return }
+            timedIdleSleepRequest?.restoreRetry = nil
+            await cancelTimedIdleSleepPrevention()
+        }
+        timedIdleSleepRequest?.restoreRetryDelay = min(request.restoreRetryDelay * 2, 30)
     }
 
     private func requestTimedIdleSleepCancellation() {
         if isChangingDisplayAwake {
             timedCancellationPending = true
-        } else if let deadline = timedIdleSleepDeadline {
+        } else if let id = timedIdleSleepRequest?.id {
             Task { [weak self] in
-                guard let self, timedIdleSleepDeadline == deadline else { return }
+                guard let self, timedIdleSleepRequest?.id == id else { return }
                 await cancelTimedIdleSleepPrevention()
             }
         }
@@ -322,11 +344,10 @@ public final class PowerAssertionController: ObservableObject {
         }
     }
 
-    private func setLidClosedSessionMode(_ mode: LidClosedDisplaySessionMode, for session: any LidClosedDisplaySession) async throws {
-        try await Task.detached(priority: .userInitiated) {
-            try session.setMode(mode)
-        }.value
-        if lidClosedSession?.session === session { lidClosedSession?.mode = mode }
+    private func setLidClosedSessionMode(_ mode: LidClosedDisplaySessionMode, for session: any LidClosedDisplaySession) throws {
+        // Queue the mode and commit this owner in the same MainActor turn, before teardown can close the connection.
+        try session.setMode(mode)
+        lidClosedSession?.mode = mode
     }
 
     private func restoreLidSleep(_ session: any LidClosedDisplaySession) async throws {
@@ -335,8 +356,9 @@ public final class PowerAssertionController: ObservableObject {
         }.value
     }
 
-    private func releaseTimedIdleSleepRequest(_ request: TimedIdleSleepRequest) {
+    private func releaseTimedIdleSleepRequest(_ request: TimedIdleSleepRequest, preservingRestoreRetry: Bool = false) {
         request.expiryTask.cancel()
+        if !preservingRestoreRetry { request.restoreRetry?.cancel() }
         for id in request.assertionIDs {
             _ = manager.release(assertionID: id)
         }
@@ -365,7 +387,9 @@ public final class PowerAssertionController: ObservableObject {
         releaseDisplay()
         releaseActivityDisplay()
         releaseSystem()
-        if let request = timedIdleSleepRequest { releaseTimedIdleSleepRequest(request) }
+        if let request = timedIdleSleepRequest {
+            releaseTimedIdleSleepRequest(request, preservingRestoreRetry: pendingRestore)
+        }
         if pendingRestore {
             timedIdleSleepRequest?.assertionIDs = []
         } else {

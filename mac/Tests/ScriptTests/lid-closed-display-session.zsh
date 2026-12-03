@@ -93,7 +93,7 @@ class SessionTests(unittest.TestCase):
 
     def start(self, mode="manual"):
         self.process = subprocess.Popen(
-            ["/bin/sh", "-p", "-c", self.script, "zisla-keep-awake", mode],
+            ["/bin/bash", "-p", "-c", self.script, "zisla-keep-awake", mode],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True,
         )
@@ -102,13 +102,13 @@ class SessionTests(unittest.TestCase):
         self.assertTrue(select.select([self.process.stdout], [], [], 5)[0], "helper response timed out")
         return self.process.stdout.readline().strip()
 
-    def request(self, command):
-        self.process.stdin.write(command + "\n")
+    def send(self, command):
+        self.process.stdin.write(command)
         self.process.stdin.flush()
-        return self.line()
 
     def stop(self):
-        return self.request("stop")
+        self.send("s")
+        return self.line()
 
     def assert_restored(self):
         self.assertEqual(self.process.wait(timeout=5), 0)
@@ -170,7 +170,7 @@ class SessionTests(unittest.TestCase):
     def test_manual_enable_during_a_timer_persists_on_exit(self):
         self.start("timed")
         self.assertEqual(self.line(), "ready")
-        self.assertEqual(self.request("manual"), "updated")
+        self.send("m")
         self.process.stdin.close()
         self.assertEqual(self.process.wait(timeout=5), 0)
         self.assertEqual(self.state.read_text(), "1")
@@ -179,9 +179,18 @@ class SessionTests(unittest.TestCase):
         self.state.write_text("1")
         self.start()
         self.assertEqual(self.line(), "ready")
-        self.assertEqual(self.request("timed"), "updated")
+        self.send("t")
         self.assertEqual(self.state.read_text(), "1")
         self.process.stdin.close()
+        self.assert_restored()
+
+    def test_mode_changes_are_ordered_and_only_stop_replies(self):
+        self.state.write_text("1")
+        self.start("timed")
+        self.assertEqual(self.line(), "ready")
+        self.send("mt")
+        self.assertEqual(self.state.read_text(), "1")
+        self.assertEqual(self.stop(), "restored")
         self.assert_restored()
 
     def test_each_toggle_executes_its_requested_command(self):
@@ -266,7 +275,7 @@ class SessionTests(unittest.TestCase):
         os.mkfifo(gate)
         parent, child = socket.socketpair()
         process = subprocess.Popen(
-            ["/bin/sh", "-p", "-c", self.script],
+            ["/bin/bash", "-p", "-c", self.script, "zisla-keep-awake", "manual"],
             stdin=child, stdout=child, stderr=subprocess.PIPE, text=True,
         )
         child.close()
@@ -288,7 +297,7 @@ class SessionTests(unittest.TestCase):
     def test_invalid_command_cannot_be_executed_or_restore_sleep(self):
         self.start()
         self.assertEqual(self.line(), "ready")
-        self.process.stdin.write("touch " + str(self.root / "injected") + "\n")
+        self.process.stdin.write("?touch " + str(self.root / "injected") + "\n")
         self.process.stdin.flush()
         self.assertNotEqual(self.process.wait(timeout=5), 0)
         self.assertFalse((self.root / "injected").exists())

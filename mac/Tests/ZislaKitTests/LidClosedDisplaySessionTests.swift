@@ -14,23 +14,24 @@ struct LidClosedDisplaySessionTests {
 
         try session.stop()
 
-        #expect(try connection.receive() == "stop\n")
+        #expect(try connection.receive() == "s")
         #expect(try connection.receive() == "")
         try session.stop()
     }
 
     @Test
-    func modeChangesReuseTheSameConnection() throws {
+    func modeChangesReuseTheSameConnectionWithoutWaitingForReplies() throws {
         let connection = try Connection()
         defer { connection.closePeer() }
         try connection.reply("ready\n")
         let session = try PMSetLidClosedDisplaySession(pipe: connection.pipe)
         defer { session.cancel() }
 
-        for mode in [LidClosedDisplaySessionMode.manual, .timed] {
-            try connection.reply("updated\n")
+        connection.shortenReplyTimeout()
+        let commands: [(LidClosedDisplaySessionMode, String)] = [(.manual, "m"), (.timed, "t")]
+        for (mode, command) in commands {
             try session.setMode(mode)
-            #expect(try connection.receive() == mode.rawValue + "\n")
+            #expect(try connection.receive() == command)
         }
     }
 
@@ -58,12 +59,30 @@ struct LidClosedDisplaySessionTests {
         defer { session.cancel() }
         try connection.reply("failed\n")
 
-        #expect(throws: (any Error).self) { try session.stop() }
-        #expect(try connection.receive() == "stop\n")
+        #expect(throws: PMSetLidClosedDisplaySession.RestoreError.rejected) { try session.stop() }
+        #expect(try connection.receive() == "s")
         try connection.reply("restored\n")
         try session.stop()
-        #expect(try connection.receive() == "stop\n")
+        #expect(try connection.receive() == "s")
         #expect(try connection.receive() == "")
+    }
+
+    @Test(arguments: ["res", "updated\nres", ""])
+    func timedOutReadCompletesTheSameRestoreWithoutAnotherCommand(firstReply: String) throws {
+        let connection = try Connection()
+        defer { connection.closePeer() }
+        try connection.reply("ready\n")
+        let session = try PMSetLidClosedDisplaySession(pipe: connection.pipe)
+        defer { session.cancel() }
+        connection.shortenReplyTimeout()
+        if !firstReply.isEmpty { try connection.reply(firstReply) }
+
+        #expect(throws: PMSetLidClosedDisplaySession.RestoreError.unconfirmed) { try session.stop() }
+        #expect(try connection.receive() == "s")
+        #expect(throws: PMSetLidClosedDisplaySession.RestoreError.unconfirmed) { try session.setMode(.manual) }
+        try connection.reply(firstReply.hasSuffix("res") ? "tored\n" : "restored\n")
+        try session.stop()
+        #expect(try connection.receive() == "", "No second stop or mode command may overtake the first stop reply")
     }
 
     @Test(arguments: [false, true])
@@ -146,6 +165,11 @@ struct LidClosedDisplaySessionTests {
             let count = recv(peer, &bytes, bytes.count, 0)
             guard count >= 0 else { throw CocoaError(.fileReadUnknown) }
             return String(decoding: bytes.prefix(count), as: UTF8.self)
+        }
+
+        func shortenReplyTimeout() {
+            var timeout = timeval(tv_sec: 0, tv_usec: 20_000)
+            #expect(setsockopt(fileno(pipe), SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout.size(ofValue: timeout))) == 0)
         }
 
         func closePeer() { close(peer) }
