@@ -87,7 +87,7 @@ enum SettingsSearchIndex {
 
         rows(.features, [
             "每日简报",
-            "显示推荐工具", "媒体播放", "Mac 未使用时关闭背景音", "中转站", "晃动唤出中转窗口", "投放预设",
+            "显示推荐工具", "媒体播放", "Mac 未使用时关闭背景音", "中转站",
             "链接下载", "剪贴板历史", "剪贴板链接检测", "快捷操作", "日历日程", "天气", "邮件",
             "侧翼通知", "锁屏信息", "专注倒计时", "工具箱提醒", "用户关怀", "AI 进度与用量",
             "语音输入", "窗口预览", "桌面固定", "小工具", "随记", "PDF 工具", "图片工具", "音频工具", "应用音量混音器",
@@ -95,9 +95,11 @@ enum SettingsSearchIndex {
             "始终置顶", "提示条进度光效", "浏览器下载进度", "原生下载进度", "静音 Zisla 通知",
             "宠物", "自动检查更新", "自动下载更新",
         ])
+        entry(.otherSettings, "其他设置", anchor: .group("中转站"), keywords: ["中转站"])
+        rows(.otherSettings, ["晃动唤出中转窗口", "投放预设"])
         entry(.features, "系统状态与清理", anchor: .row("系统状态与清理"),
               keywords: ["电池监控"])
-        entry(.features, "自动切换电源模式", anchor: .row("自动切换电源模式"),
+        entry(.scheduledCleanup, "自动切换电源模式", anchor: .row("自动切换电源模式"),
               keywords: ["电源模式"])
         if settings.systemMonitorEnabled && settings.automaticPowerModeEnabled {
             entry(.scheduledCleanup, "插电默认模式", anchor: .row("插电默认模式"),

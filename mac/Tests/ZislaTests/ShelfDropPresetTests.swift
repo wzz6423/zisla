@@ -18,7 +18,7 @@ struct ShelfDropPresetTests {
         ] {
             let legacy = try JSONDecoder().decode(FeatureSettings.self, from: Data(json.utf8))
             #expect(legacy.fileShelfEnabled && !legacy.fileShelfShakeEnabled && !legacy.imageToolsEnabled)
-            #expect(!legacy.shelfDropPresetsEnabled && legacy.shelfDropPresets.isEmpty)
+            #expect(legacy.shelfDropPresetsEnabled && legacy.shelfDropPresets.isEmpty)
         }
         let fixture = try Fixture()
         defer { fixture.remove() }
@@ -26,12 +26,15 @@ struct ShelfDropPresetTests {
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let settings = FeatureSettingsStore(defaults: defaults)
-        #expect(!settings.settings.shelfDropPresetsEnabled)
+        #expect(settings.settings.shelfDropPresetsEnabled)
         let preset = try fixture.preset(.convert, format: .jpeg)
         settings.settings.shelfDropPresets = [preset]
+        #expect(settings.settings.activeShelfDropPresets == [preset])
+        settings.settings.shelfDropPresetsEnabled = false
         settings.flushPendingChanges()
         let restored = FeatureSettingsStore(defaults: defaults)
         #expect(restored.settings.shelfDropPresets == [preset])
+        #expect(!restored.settings.shelfDropPresetsEnabled)
         #expect(restored.settings.activeShelfDropPresets.isEmpty)
         restored.settings.shelfDropPresetsEnabled = true
         #expect(restored.settings.activeShelfDropPresets == [preset])
@@ -59,7 +62,7 @@ struct ShelfDropPresetTests {
         let payload = TransferPasteboard.readShelfDropItems(from: pasteboard, includeMissingFiles: true)
         #expect(payload.count == 4)
         var message = ""
-        #expect(fixture.actions.performPreset(preset.id, settings: .init(shelfDropPresets: [preset]), from: .drop(payload),
+        #expect(fixture.actions.performPreset(preset.id, settings: .init(shelfDropPresetsEnabled: false, shelfDropPresets: [preset]), from: .drop(payload),
                                               runner: fixture.runner) { message = $0 } == false)
         #expect(!fixture.actions.isProcessing)
         #expect(try fixture.contents() == ["report.txt"])

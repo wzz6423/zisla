@@ -137,6 +137,12 @@ struct ShelfModuleView: View {
                         .buttonStyle(.plain)
                         .help(AppLocalization.text("在 Finder 中显示"))
                         .disabled(!model.shelf.items.contains { $0.text == nil })
+
+                        IconButton(symbol: "trash", help: AppLocalization.text("清空中转站"), size: .compact,
+                                   action: confirmClearShelf)
+                            .accessibilityLabel(AppLocalization.text("清空中转站"))
+                            .accessibilityIdentifier("shelf.clear")
+                            .disabled(contextActions.isProcessing)
                     }
                 }
                 .frame(height: 30)
@@ -395,6 +401,24 @@ struct ShelfModuleView: View {
         selection.retainVisible(filteredItems.map(\.id))
     }
 
+    private func confirmClearShelf() {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = AppLocalization.text("清空中转站？")
+        alert.informativeText = AppLocalization.text("将删除中转站中的全部条目，包括暂存截图和便签。Finder 中的原文件会保留。")
+        alert.addButton(withTitle: AppLocalization.text("取消"))
+        alert.addButton(withTitle: AppLocalization.text("清空"))
+        WindowPlacement.prepareModal(alert.window, on: WindowPlacement.screenUnderMouse())
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
+
+        let previousIDs = Set(model.shelf.items.map(\.id))
+        model.shelf.removeAll()
+        for id in previousIDs.subtracting(model.shelf.items.map(\.id)) {
+            noteEditor.removed(id)
+        }
+        if let error = model.shelf.errorDescription { model.transientMessage = error }
+    }
+
     private var searchBar: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
@@ -439,7 +463,7 @@ struct ShelfModuleView: View {
                             }
                         }
                         .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
+                        .frame(height: ShelfDropPresetBar.chipHeight)
                         .background {
                             if isSelected {
                                 RoundedRectangle(cornerRadius: Self.categorySelectionCornerRadius, style: .continuous)

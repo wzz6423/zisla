@@ -4,6 +4,7 @@ import ZislaKit
 
 struct ShelfDropPresetBar: View {
     nonisolated static let height: CGFloat = 30
+    nonisolated static let chipHeight: CGFloat = 24
     nonisolated static let chipCornerRadius: CGFloat = IslandSurfaceGeometry.moduleInnerCornerRadius
 
     let presets: [ShelfDropPreset]
@@ -70,7 +71,8 @@ private struct ShelfDropPresetTarget: View {
         }
         .font(.system(size: 11, weight: .medium))
         .padding(.horizontal, 8)
-        .frame(minWidth: 85, maxWidth: 150, minHeight: 25)
+        .frame(minWidth: 85, maxWidth: 150)
+        .frame(height: ShelfDropPresetBar.chipHeight)
         .background(targeted && !busy ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.09), in: shape)
         .contentShape(shape)
     }

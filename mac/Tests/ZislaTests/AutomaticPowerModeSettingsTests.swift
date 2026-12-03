@@ -6,15 +6,19 @@ import ZislaCore
 
 struct AutomaticPowerModeSettingsTests {
     @Test
-    func automaticPowerToggleIsNestedUnderTheSystemMonitorFeature() throws {
+    func automaticPowerToggleIsOnTheSystemMonitorAndCleanupPage() throws {
         let source = try Self.settingsSource()
         let start = try #require(source.range(of: #"featureToggle("系统状态与清理""#))
         let end = try #require(source.range(of: #"featureToggle("键盘音效""#, range: start.upperBound..<source.endIndex))
         let rows = String(source[start.lowerBound..<end.lowerBound])
+        #expect(!rows.contains("automaticPowerModeEnabled"))
+        let power = try #require(source.range(of: #"settingsGroup("电源模式")"#))
+        let cleanup = try #require(source.range(of: #"settingsGroup("清理")"#, range: power.upperBound..<source.endIndex))
+        let section = String(source[power.lowerBound..<cleanup.lowerBound])
         let expression = try NSRegularExpression(
-            pattern: #"featureToggle\(\s*"自动切换电源模式",\s*detail: "",\s*symbol: "[^"]+",\s*keyPath: \\.automaticPowerModeEnabled,\s*isNested: true\s*\)\s*\.disabled\(!model.settingsStore.settings.systemMonitorEnabled\)"#
+            pattern: #"featureToggle\(\s*"自动切换电源模式",\s*detail: "",\s*symbol: "[^"]+",\s*keyPath: \\.automaticPowerModeEnabled\s*\)\s*\.disabled\(!settingsStore.settings.systemMonitorEnabled\)"#
         )
-        #expect(expression.numberOfMatches(in: rows, range: NSRange(rows.startIndex..., in: rows)) == 1)
+        #expect(expression.numberOfMatches(in: section, range: NSRange(section.startIndex..., in: section)) == 1)
         #expect(!rows.contains("插电默认模式"))
         #expect(!rows.contains("脱电默认模式"))
     }
@@ -26,7 +30,7 @@ struct AutomaticPowerModeSettingsTests {
         let end = try #require(source.range(of: #"settingsGroup("清理")"#, range: start.upperBound..<source.endIndex))
         let rows = String(source[start.lowerBound..<end.lowerBound])
         let visibility = try NSRegularExpression(
-            pattern: #"if settingsStore.settings.systemMonitorEnabled && settingsStore.settings.automaticPowerModeEnabled \{\s*settingsGroup\("电源模式"\)"#
+            pattern: #"if settingsStore.settings.systemMonitorEnabled && settingsStore.settings.automaticPowerModeEnabled \{\s*rowDivider\s*settingRow"#
         )
         #expect(visibility.numberOfMatches(in: rows, range: NSRange(rows.startIndex..., in: rows)) == 1)
         #expect(rows.contains("settingsStore.settings.powerAdapterDefaultMode = $0"))
@@ -41,17 +45,15 @@ struct AutomaticPowerModeSettingsTests {
     }
 
     @Test(arguments: AppLanguage.allCases, [(false, false), (false, true), (true, false), (true, true)])
-    func automaticPowerSearchOnlyTargetsVisibleControlsAndAlwaysKeepsTheFeatureToggle(language: AppLanguage, enabled: (Bool, Bool)) {
+    func automaticPowerSearchKeepsTheToggleAndOnlyTargetsVisibleOptions(language: AppLanguage, enabled: (Bool, Bool)) {
         let settings = FeatureSettings(systemMonitorEnabled: enabled.0, automaticPowerModeEnabled: enabled.1)
         let controlsVisible = enabled.0 && enabled.1
         #expect(SettingsSection.scheduledCleanup.isVisible(settings: settings))
-        for (key, section) in [("自动切换电源模式", SettingsSection.features),
-                               ("插电默认模式", .scheduledCleanup), ("脱电默认模式", .scheduledCleanup),
-                               ("20%及以下固定省电", .scheduledCleanup)] {
+        for key in ["自动切换电源模式", "插电默认模式", "脱电默认模式", "20%及以下固定省电"] {
             let query = AppLocalization.string(key, locale: language.locale)
             let matches = SettingsSearchIndex.results(for: query, settings: settings, locale: language.locale)
-            if section == .features || controlsVisible {
-                #expect(matches.first?.section == section)
+            if key == "自动切换电源模式" || controlsVisible {
+                #expect(matches.first?.section == .scheduledCleanup)
                 #expect(matches.first?.anchor == .row(key))
             } else {
                 #expect(!matches.contains { $0.section == .scheduledCleanup && $0.anchor == .row(key) })

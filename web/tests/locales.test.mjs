@@ -168,7 +168,7 @@ test('color copy guidance is authored and rendered in all 17 languages', () => {
   }
 });
 
-test('shelf drop presets are documented and rendered in all 17 languages', () => {
+test('shelf actions and their settings paths are documented and rendered in all 17 languages', () => {
   assert.equal(siteLocales.length, 17);
   const baseline = english.help.guides.shelf.steps.at(-1);
   const baselineCaption = english.showcase.modules.shelf.caption;
@@ -177,10 +177,20 @@ test('shelf drop presets are documented and rendered in all 17 languages', () =>
     const authored = authoredCatalogs.get(locale);
     const content = site.getSiteContent(locale);
     const step = authored?.help?.guides?.shelf?.steps?.at(-1);
+    const clearStep = authored?.help?.guides?.shelf?.steps?.at(-2);
+    const systemCaption = authored?.showcase?.modules?.system?.caption;
     const caption = authored?.showcase?.modules?.shelf?.caption;
     const point = authored?.showcase?.modules?.shelf?.points?.[0];
     const strings = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
     const title = strings.match(/^"投放预设"\s*=\s*"([^"]+)";/m)?.[1];
+    const settingsTitle = strings.match(/^"其他设置"\s*=\s*"([^"]+)";/m)?.[1];
+    const clearTitle = strings.match(/^"清空中转站"\s*=\s*"([^"]+)";/m)?.[1];
+    const powerTitle = strings.match(/^"自动切换电源模式"\s*=\s*"([^"]+)";/m)?.[1];
+    const powerPage = strings.match(/^"系统状态与清理"\s*=\s*"([^"]+)";/m)?.[1];
+    assert.ok(settingsTitle && step?.includes(settingsTitle), `${locale} names the new settings page`);
+    assert.ok(clearTitle && clearStep?.includes(clearTitle) && clearStep.includes('Finder'), `${locale} explains the clear action`);
+    assert.ok(powerTitle && powerPage && systemCaption?.includes(powerTitle) && systemCaption.includes(powerPage),
+      `${locale} names the automatic power setting and its destination`);
     assert.ok(title && step?.includes(title), `${locale} uses the visible setting name`);
     assert.ok(title && caption?.includes(title), `${locale} homepage shelf caption names the visible feature`);
     assert.ok(title && point?.includes(title), `${locale} homepage shelf highlights name the visible feature`);
@@ -196,12 +206,16 @@ test('shelf drop presets are documented and rendered in all 17 languages', () =>
     const homepageHtml = renderInMemory(locale).html;
     assert.ok(homepageHtml.includes(escapedText(caption)), `${locale} renders shelf drop presets on the homepage`);
     assert.ok(homepageHtml.includes(escapedText(point)), `${locale} renders shelf drop presets highlight on the homepage`);
-    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)), `${locale} renders the guide`);
+    const helpHtml = renderHelpInMemory(locale).html;
+    assert.ok(helpHtml.includes(escapedText(step)), `${locale} renders the guide`);
+    assert.ok(helpHtml.includes(escapedText(clearStep)), `${locale} renders the clear action in the guide`);
     const prefix = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
     const suffix = locale === 'zh-Hans' ? '.zh-CN.md' : '.md';
     for (const directory of ['', 'mac/']) {
       const readme = readFileSync(new URL(`../../${prefix}${directory}README${suffix}`, import.meta.url), 'utf8');
       assert.ok(readme.includes(`**${title}**`) && readme.includes(step), `${locale} documents the feature in ${directory}README`);
+      assert.ok(readme.includes(clearStep), `${locale} documents the clear action in ${directory}README`);
+      if (directory === 'mac/') assert.ok(readme.includes(powerPage) && readme.includes(powerTitle));
     }
   }
 });

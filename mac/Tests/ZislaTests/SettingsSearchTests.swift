@@ -6,6 +6,22 @@ import ZislaKit
 @testable import Zisla
 
 struct SettingsSearchTests {
+    @Test(arguments: AppLanguage.allCases)
+    func shelfOptionsSearchOpensOtherSettingsEvenWhenTheShelfIsOff(language: AppLanguage) {
+        let settings = FeatureSettings(fileShelfEnabled: false)
+        #expect(SettingsSection.otherSettings.isVisible(settings: settings))
+        for (key, anchor) in [
+            ("其他设置", SettingsSearchAnchor.group("中转站")),
+            ("晃动唤出中转窗口", .row("晃动唤出中转窗口")),
+            ("投放预设", .row("投放预设")),
+        ] {
+            let query = AppLocalization.string(key, language: language)
+            let matches = results(query, settings: settings, locale: language.locale)
+            #expect(matches.contains { $0.section == .otherSettings && $0.anchor == anchor })
+            #expect(!matches.contains { $0.section == .features && $0.title == key })
+        }
+    }
+
     @Test(arguments: AppLanguage.allCases) @MainActor
     func quotaPoolAndGeminiSourceNamesFindTheirControlsInEveryLanguage(language: AppLanguage) {
         let settings = FeatureSettings(aiAccountBalanceMonitoredProviders: [.antigravity, .gemini],

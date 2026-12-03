@@ -677,6 +677,9 @@
 "海洋" = "Oceano";
 "清单" = "Lista de tarefas";
 "清空" = "Esvaziar";
+"清空中转站" = "Esvaziar a prateleira";
+"清空中转站？" = "Esvaziar a prateleira?";
+"将删除中转站中的全部条目，包括暂存截图和便签。Finder 中的原文件会保留。" = "Todos os itens da prateleira serão apagados, incluindo capturas guardadas e notas. Os arquivos originais permanecem no Finder.";
 "渐粗" = "Afunilado";
 "溪流" = "Riacho";
 "火苗" = "Fogueira";
@@ -1114,6 +1117,7 @@
    catalog used to cover, now resolved through the shared table. */
 "行" = "Linha";
 "其他" = "Outros";
+"其他设置" = "Outros ajustes";
 "内置" = "Integrado";
 "区间" = "Intervalo";
 "单键" = "Por tecla";

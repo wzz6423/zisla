@@ -83,7 +83,7 @@ export const en: SiteContent = {
       shelf: {
         name: 'Shelf',
         caption:
-          "Keep files and media on the shelf. Search, select and share items, create ZIP or PDF, resize or convert images, and send media to Quick Notes or the recording studio. Right-click a shelf item to pin it to the desktop. Enable Drop Presets in Settings to copy files to a folder, compress to ZIP, or convert images into a chosen destination by dropping them onto a preset in the shelf or shake window, or clicking a preset for selected shelf items.",
+          "Keep files and media on the shelf. Search, select and share items, create ZIP or PDF, resize or convert images, and send media to Quick Notes or the recording studio. Right-click a shelf item to pin it to the desktop. Use Drop Presets to copy files to a folder, compress them to ZIP, or convert images by dropping them onto a preset or clicking one for selected files.",
         points: ['Search, batch actions and Drop Presets', 'Images to PDF and Quick Notes', 'Edit videos in the studio'],
       },
       clipboard: {
@@ -142,7 +142,7 @@ export const en: SiteContent = {
       system: {
         name: 'System status',
         caption:
-          'Monitor CPU, GPU, memory, disk, network, fans and available NVMe SMART temperature. View minute-level history for any date range, export .xlsx or clear it in Settings. Check battery health, cycle count, temperature, capacity and nearby device levels, plus public IPv4 and IPv6. Choose automatic power modes for plugged-in and battery use, with optional Low Power Mode at 20% or below. Charge to 100% immediately when macOS offers it. Review caches, logs, preference leftovers and orphaned AI workspaces before moving them to Trash; optional cleanup runs every 7, 15 or 30 days. Scheduled cleanup is off by default; choose trusted items only or all actionable items, including those needing review. Run cleanup in the background with island progress and results. Find duplicate application installations and leftovers from application updates.',
+          'Monitor CPU, GPU, memory, disk, network, fans and available NVMe SMART temperature. View minute-level history for any date range, export .xlsx or clear it in Settings. Check battery health, cycle count, temperature, capacity and nearby device levels, plus public IPv4 and IPv6. Choose automatic power modes for plugged-in and battery use, with optional Low Power Mode at 20% or below. Charge to 100% immediately when macOS offers it. Review caches, logs, preference leftovers and orphaned AI workspaces before moving them to Trash; optional cleanup runs every 7, 15 or 30 days. Scheduled cleanup is off by default; choose trusted items only or all actionable items, including those needing review. Run cleanup in the background with island progress and results. Find duplicate application installations and leftovers from application updates. Find “Automatically switch power modes” in Settings → System Monitor and Cleanup.',
         points: ['Chip-level monitoring', 'History charts and .xlsx export', 'Review before moving to Trash'],
       },
     },
@@ -363,7 +363,8 @@ export const en: SiteContent = {
           "Select files or folders and choose Compress to ZIP in the context menu; the archive returns to the shelf.",
           "Select shelf images and choose Resize Images or Convert Image Format; run Image Tools and successful outputs return to the shelf.",
           "Select images, video or audio and choose Import into Recording Media Library; the current project and timeline stay in place.",
-          "In Settings → Features → Media and files, enable Drop Presets (off by default). Name a preset, choose Copy to Folder, ZIP, or image conversion, then pick its destination folder. Drop files onto the preset in the shelf or shake window, or select files in the shelf and click the preset. Originals and existing destination files are kept. Image conversion requires libvips from Dependency Components."
+          "Click “Clear Shelf” on the shelf toolbar and confirm to remove all entries. Your original files stay in Finder.",
+          "Drop Presets are on by default. Configure them in Settings → Info → Other Settings → Shelf. Name a preset, choose Copy to Folder, ZIP, or image conversion, then pick its destination folder. Drop files onto the preset in the shelf or shake window, or select files in the shelf and click the preset. Originals and existing destination files are kept. Image conversion requires libvips from Dependency Components."
         ],
         "shortcuts": "Drag with the pointer. Configure Shake to Drop in Settings; no fixed keyboard shortcut is required.",
         "permissions": "The file picker and security-scoped bookmarks grant access to selected files. Screen capture needs Screen Recording permission.",

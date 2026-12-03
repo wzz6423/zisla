@@ -84,7 +84,7 @@ export const ptBR = createCatalog({
       shelf: {
         name: 'Prateleira',
         caption:
-          "Guarde arquivos na prateleira para pesquisar, selecionar e compartilhar. Crie ZIP ou PDF, redimensione ou converta imagens e envie mídia para notas ou estúdio. Clique com o botão direito em um item da prateleira para fixá-lo na mesa. Ative Predefinições de soltar arquivos nos Ajustes para copiar para uma pasta, compactar em ZIP ou converter imagens para o destino escolhido ao soltar arquivos em uma predefinição na prateleira ou na janela de sacudir, ou clicando nela com itens selecionados.",
+          "Guarde arquivos na prateleira para pesquisar, selecionar e compartilhar. Crie ZIP ou PDF, redimensione ou converta imagens e envie mídia para notas ou estúdio. Clique com o botão direito em um item da prateleira para fixá-lo na mesa. Use Predefinições de soltar arquivos para copiar arquivos, criar um ZIP ou converter imagens. Solte arquivos em uma predefinição ou clique nela com itens selecionados.",
         points: ['Busca, lotes e Predefinições de soltar arquivos', 'Imagens para PDF e Notas rápidas', 'Editar vídeos no estúdio'],
       },
       clipboard: {
@@ -143,7 +143,7 @@ export const ptBR = createCatalog({
       system: {
         name: 'Estado do sistema',
         caption:
-          'Monitora CPU, GPU, memória, disco, rede, ventoinhas e temperatura NVMe SMART disponível. Consulte o histórico por minuto em um período, exporte .xlsx ou apague nos Ajustes. Veja saúde, ciclos, temperatura e capacidade da bateria, carga de aparelhos próximos e IPv4/IPv6 públicos. Escolha modos automáticos de energia na tomada e na bateria, com modo de baixo consumo opcional em 20% ou menos. Carregue imediatamente até 100% quando o macOS permitir. Revise caches, registros, preferências residuais e espaços de IA órfãos antes de enviá-los ao Lixo; a limpeza opcional pode ocorrer a cada 7, 15 ou 30 dias. A limpeza agendada vem desativada; escolha apenas itens confiáveis ou todos os itens processáveis, inclusive os que precisam de revisão. Execute a limpeza em segundo plano e acompanhe o progresso e os resultados na ilha. Encontre instalações duplicadas e arquivos deixados por atualizações de aplicativos.',
+          'Monitora CPU, GPU, memória, disco, rede, ventoinhas e temperatura NVMe SMART disponível. Consulte o histórico por minuto em um período, exporte .xlsx ou apague nos Ajustes. Veja saúde, ciclos, temperatura e capacidade da bateria, carga de aparelhos próximos e IPv4/IPv6 públicos. Escolha modos automáticos de energia na tomada e na bateria, com modo de baixo consumo opcional em 20% ou menos. Carregue imediatamente até 100% quando o macOS permitir. Revise caches, registros, preferências residuais e espaços de IA órfãos antes de enviá-los ao Lixo; a limpeza opcional pode ocorrer a cada 7, 15 ou 30 dias. A limpeza agendada vem desativada; escolha apenas itens confiáveis ou todos os itens processáveis, inclusive os que precisam de revisão. Execute a limpeza em segundo plano e acompanhe o progresso e os resultados na ilha. Encontre instalações duplicadas e arquivos deixados por atualizações de aplicativos. Encontre “Alternar modos de energia automaticamente” em Ajustes → Monitor e Limpeza do Sistema.',
         points: ['Monitoramento no nível do chip', 'Gráficos de histórico e exportação .xlsx', 'Revise antes de mover para o Lixo'],
       },
     },
@@ -363,7 +363,8 @@ export const ptBR = createCatalog({
           "Selecione arquivos ou pastas e escolha a compactação ZIP no menu de contexto; o arquivo volta à prateleira.",
           "Selecione imagens da prateleira e escolha redimensionar ou converter o formato; execute as ferramentas de imagem e os resultados concluídos voltam à prateleira.",
           "Selecione imagens, vídeo ou áudio e importe para a biblioteca do estúdio de gravação; o projeto e a linha do tempo atuais são mantidos.",
-          "Ative Predefinições de soltar arquivos em Ajustes → Recursos → Mídia e arquivos. O recurso vem desativado. Dê um nome à predefinição, escolha copiar para pasta, compactar em ZIP ou converter imagens e selecione a pasta de destino. Solte arquivos na predefinição da prateleira ou da janela que aparece ao sacudir o ponteiro. Também é possível selecionar arquivos na prateleira e clicar na predefinição. Os arquivos originais e os arquivos já existentes na pasta de destino são preservados. A conversão de imagens exige libvips em Componentes de dependência."
+          "Clique em “Esvaziar a prateleira” na barra de ferramentas e confirme para remover todos os itens. Os arquivos originais permanecem no Finder.",
+          "As Predefinições de soltar arquivos vêm ativadas. Configure-as em Ajustes → Informações → Outros ajustes → Prateleira. Dê um nome à predefinição, escolha copiar para pasta, compactar em ZIP ou converter imagens e selecione a pasta de destino. Solte arquivos na predefinição da prateleira ou da janela que aparece ao sacudir o ponteiro. Também é possível selecionar arquivos na prateleira e clicar na predefinição. Os arquivos originais e os arquivos já existentes na pasta de destino são preservados. A conversão de imagens exige libvips em Componentes de dependência."
         ],
         "shortcuts": "Arraste com o ponteiro. Agitar para soltar é configurável separadamente; não exige atalho fixo.",
         "permissions": "O seletor e os marcadores seguros permitem acesso aos arquivos escolhidos. Capturas exigem Gravação de Tela.",

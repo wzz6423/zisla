@@ -677,6 +677,9 @@
 "海洋" = "Oceano";
 "清单" = "Elenco di controllo";
 "清空" = "Svuota";
+"清空中转站" = "Svuota ripiano";
+"清空中转站？" = "Svuotare il ripiano?";
+"将删除中转站中的全部条目，包括暂存截图和便签。Finder 中的原文件会保留。" = "Verranno eliminati tutti gli elementi del ripiano, incluse le schermate conservate e le note. I file originali restano nel Finder.";
 "渐粗" = "Rastremato";
 "溪流" = "Ruscello";
 "火苗" = "Falò";
@@ -1114,6 +1117,7 @@
    catalog used to cover, now resolved through the shared table. */
 "行" = "Riga";
 "其他" = "Altri";
+"其他设置" = "Altre impostazioni";
 "内置" = "Integrato";
 "区间" = "Intervallo";
 "单键" = "Per tasto";

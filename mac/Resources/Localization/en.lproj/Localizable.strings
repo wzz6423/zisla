@@ -680,6 +680,9 @@
 "海洋" = "Ocean";
 "清单" = "Checklist";
 "清空" = "Clear";
+"清空中转站" = "Clear Shelf";
+"清空中转站？" = "Clear the shelf?";
+"将删除中转站中的全部条目，包括暂存截图和便签。Finder 中的原文件会保留。" = "This deletes all shelf items, including stashed screenshots and notes. Your original files stay in Finder.";
 "渐粗" = "Tapered";
 "溪流" = "Stream";
 "火苗" = "Campfire";
@@ -1113,6 +1116,7 @@
    catalog used to cover, now resolved through the shared table. */
 "行" = "Rows";
 "其他" = "Other";
+"其他设置" = "Other Settings";
 "内置" = "Built-in";
 "区间" = "Range";
 "单键" = "Per-key";

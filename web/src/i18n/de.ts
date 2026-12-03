@@ -82,7 +82,7 @@ export const de: SiteContent = {
       shelf: {
         name: 'Ablage',
         caption:
-          "Dateien auf der Ablage suchen, auswählen und teilen. ZIP oder PDF erstellen, Bilder skalieren oder konvertieren und an Notizen oder das Studio senden. Klicken Sie mit der rechten Maustaste auf einen Eintrag in der Ablage, um ihn auf dem Schreibtisch anzuheften. Aktivieren Sie in den Einstellungen die Ablagevorgaben, um Dateien per Ziehen auf eine Vorgabe in der Ablage oder im Schüttelfenster – oder per Klick für ausgewählte Einträge – direkt in einen Zielordner zu kopieren, als ZIP zu komprimieren oder Bilder zu konvertieren.",
+          "Dateien auf der Ablage suchen, auswählen und teilen. ZIP oder PDF erstellen, Bilder skalieren oder konvertieren und an Notizen oder das Studio senden. Klicken Sie mit der rechten Maustaste auf einen Eintrag in der Ablage, um ihn auf dem Schreibtisch anzuheften. Mit Ablagevorgaben lassen sich Dateien per Ziehen auf eine Vorgabe oder per Klick für ausgewählte Einträge kopieren, als ZIP komprimieren oder konvertieren.",
         points: ['Suche, Sammelaktionen und Ablagevorgaben', 'Bilder als PDF und Schnellnotizen', 'Videos im Studio bearbeiten'],
       },
       clipboard: {
@@ -153,7 +153,7 @@ export const de: SiteContent = {
       system: {
         name: 'Systemstatus',
         caption:
-          'Überwacht CPU, GPU, Arbeitsspeicher, Laufwerke, Netzwerk, Lüfter und verfügbare NVMe-SMART-Temperatur. Sehen Sie in den Einstellungen den minütlichen Verlauf für einen Zeitraum an, exportieren Sie .xlsx oder löschen Sie ihn. Prüfen Sie Batteriezustand, Zyklen, Temperatur, Kapazität, Geräte in der Nähe und öffentliche IPv4/IPv6. Wählen Sie automatische Energiemodi für Netz- und Batteriebetrieb, optional mit Stromsparmodus bei 20 % oder weniger. Laden Sie sofort auf 100 %, wenn macOS dies anbietet. Prüfen Sie Caches, Protokolle, Einstellungsreste und verwaiste KI-Arbeitsbereiche vor dem Verschieben in den Papierkorb; die Bereinigung kann alle 7, 15 oder 30 Tage laufen. Die geplante Bereinigung ist standardmäßig aus; wählen Sie nur vertrauenswürdige oder alle bearbeitbaren Elemente, auch solche mit Prüfbedarf. Führen Sie die Bereinigung im Hintergrund aus und sehen Sie Fortschritt und Ergebnis in der Insel. Finden Sie doppelte App-Installationen und Überreste von App-Updates.',
+          'Überwacht CPU, GPU, Arbeitsspeicher, Laufwerke, Netzwerk, Lüfter und verfügbare NVMe-SMART-Temperatur. Sehen Sie in den Einstellungen den minütlichen Verlauf für einen Zeitraum an, exportieren Sie .xlsx oder löschen Sie ihn. Prüfen Sie Batteriezustand, Zyklen, Temperatur, Kapazität, Geräte in der Nähe und öffentliche IPv4/IPv6. Wählen Sie automatische Energiemodi für Netz- und Batteriebetrieb, optional mit Stromsparmodus bei 20 % oder weniger. Laden Sie sofort auf 100 %, wenn macOS dies anbietet. Prüfen Sie Caches, Protokolle, Einstellungsreste und verwaiste KI-Arbeitsbereiche vor dem Verschieben in den Papierkorb; die Bereinigung kann alle 7, 15 oder 30 Tage laufen. Die geplante Bereinigung ist standardmäßig aus; wählen Sie nur vertrauenswürdige oder alle bearbeitbaren Elemente, auch solche mit Prüfbedarf. Führen Sie die Bereinigung im Hintergrund aus und sehen Sie Fortschritt und Ergebnis in der Insel. Finden Sie doppelte App-Installationen und Überreste von App-Updates. „Energiemodi automatisch wechseln“ findest du unter Einstellungen → Systemmonitor und Bereinigung.',
         points: [
           'Überwachung bis zum Chip',
           'Verlaufsdiagramme und .xlsx-Export',
@@ -380,7 +380,8 @@ export const de: SiteContent = {
           "Wähle Dateien oder Ordner und die ZIP-Komprimierung im Kontextmenü; das Archiv erscheint wieder in der Ablage.",
           "Wähle Bilder in der Ablage und Größenänderung oder Formatkonvertierung; führe die Bildwerkzeuge aus, damit erfolgreiche Ergebnisse in die Ablage zurückkehren.",
           "Wähle Bilder, Video oder Audio und importiere sie in die Medienbibliothek des Aufnahmestudios; das aktuelle Projekt und die Zeitleiste bleiben erhalten.",
-          "Aktiviere unter Einstellungen → Funktionen → Medien und Dateien die standardmäßig ausgeschalteten Ablagevorgaben. Gib einer Vorgabe einen Namen, wähle Kopieren, ZIP oder Bildkonvertierung und lege einen Zielordner fest. Ziehe Dateien auf die Vorgabe in der Ablage oder im Schüttelfenster. Du kannst auch Dateien in der Ablage auswählen und auf die Vorgabe klicken. Originale und vorhandene Zieldateien bleiben erhalten. Für die Bildkonvertierung ist libvips aus den Abhängigkeitskomponenten erforderlich."
+          "Wähle in der Symbolleiste „Ablage leeren“ und bestätige, um alle Einträge zu entfernen. Die Originaldateien bleiben im Finder erhalten.",
+          "Die Ablagevorgaben sind standardmäßig aktiviert. Konfiguriere sie unter Einstellungen → Info → Weitere Einstellungen → Ablage. Gib einer Vorgabe einen Namen, wähle Kopieren, ZIP oder Bildkonvertierung und lege einen Zielordner fest. Ziehe Dateien auf die Vorgabe in der Ablage oder im Schüttelfenster. Du kannst auch Dateien in der Ablage auswählen und auf die Vorgabe klicken. Originale und vorhandene Zieldateien bleiben erhalten. Für die Bildkonvertierung ist libvips aus den Abhängigkeitskomponenten erforderlich."
         ],
         "shortcuts": "Mit dem Zeiger ziehen. Die Schüttelgeste ist separat einstellbar; kein festes Tastenkürzel nötig.",
         "permissions": "Dateiauswahl und sichere Lesezeichen erlauben Zugriff auf ausgewählte Dateien. Bildschirmfotos benötigen Bildschirmaufnahme.",

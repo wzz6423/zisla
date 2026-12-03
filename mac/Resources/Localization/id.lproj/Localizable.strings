@@ -677,6 +677,9 @@
 "海洋" = "Samudra";
 "清单" = "Daftar centang";
 "清空" = "Kosongkan";
+"清空中转站" = "Kosongkan Rak";
+"清空中转站？" = "Kosongkan rak?";
+"将删除中转站中的全部条目，包括暂存截图和便签。Finder 中的原文件会保留。" = "Semua item di rak akan dihapus, termasuk tangkapan layar yang disimpan dan catatan. File asli tetap ada di Finder.";
 "渐粗" = "Meruncing";
 "溪流" = "Aliran sungai";
 "火苗" = "Api unggun";
@@ -1114,6 +1117,7 @@
    catalog used to cover, now resolved through the shared table. */
 "行" = "Baris";
 "其他" = "Lainnya";
+"其他设置" = "Pengaturan Lainnya";
 "内置" = "Bawaan";
 "区间" = "Rentang";
 "单键" = "Per tombol";

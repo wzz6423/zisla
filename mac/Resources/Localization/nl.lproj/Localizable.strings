@@ -677,6 +677,9 @@
 "海洋" = "Oceaan";
 "清单" = "Checklist";
 "清空" = "Wissen";
+"清空中转站" = "Legplank wissen";
+"清空中转站？" = "De legplank wissen?";
+"将删除中转站中的全部条目，包括暂存截图和便签。Finder 中的原文件会保留。" = "Alle items op de legplank worden verwijderd, inclusief bewaarde schermafbeeldingen en notities. De originele bestanden blijven in de Finder staan.";
 "渐粗" = "Taps";
 "溪流" = "Beekje";
 "火苗" = "Kampvuur";
@@ -1114,6 +1117,7 @@
    catalog used to cover, now resolved through the shared table. */
 "行" = "Rijen";
 "其他" = "Overig";
+"其他设置" = "Overige instellingen";
 "内置" = "Ingebouwd";
 "区间" = "Bereik";
 "单键" = "Per toets";

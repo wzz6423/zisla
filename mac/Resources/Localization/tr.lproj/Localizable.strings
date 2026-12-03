@@ -677,6 +677,9 @@
 "海洋" = "Okyanus";
 "清单" = "Yapılacaklar";
 "清空" = "Temizle";
+"清空中转站" = "Rafı Temizle";
+"清空中转站？" = "Raf temizlensin mi?";
+"将删除中转站中的全部条目，包括暂存截图和便签。Finder 中的原文件会保留。" = "Saklanan ekran görüntüleri ve notlar dâhil raftaki tüm öğeler silinir. Özgün dosyalar Finder’da kalır.";
 "渐粗" = "Sivrilen";
 "溪流" = "Dere";
 "火苗" = "Kamp ateşi";
@@ -1114,6 +1117,7 @@
    catalog used to cover, now resolved through the shared table. */
 "行" = "Sıralar";
 "其他" = "Diğer";
+"其他设置" = "Diğer Ayarlar";
 "内置" = "Yerleşik";
 "区间" = "Aralık";
 "单键" = "Tuş başına";

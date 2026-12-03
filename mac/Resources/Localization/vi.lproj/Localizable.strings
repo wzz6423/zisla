@@ -677,6 +677,9 @@
 "海洋" = "Đại dương";
 "清单" = "Danh sách kiểm";
 "清空" = "Xóa hết";
+"清空中转站" = "Xóa hết kệ tạm";
+"清空中转站？" = "Xóa hết kệ tạm?";
+"将删除中转站中的全部条目，包括暂存截图和便签。Finder 中的原文件会保留。" = "Mọi mục trên kệ tạm sẽ bị xóa, gồm cả ảnh chụp màn hình đã lưu và ghi chú. Các tệp gốc vẫn còn trong Finder.";
 "渐粗" = "Thuôn dần";
 "溪流" = "Dòng suối";
 "火苗" = "Lửa trại";
@@ -1114,6 +1117,7 @@
    catalog used to cover, now resolved through the shared table. */
 "行" = "Hàng";
 "其他" = "Khác";
+"其他设置" = "Cài đặt khác";
 "内置" = "Tích hợp";
 "区间" = "Phạm vi";
 "单键" = "Từng phím";

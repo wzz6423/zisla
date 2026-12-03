@@ -84,7 +84,7 @@ export const nl = createCatalog({
       shelf: {
         name: 'Plank',
         caption:
-          "Bewaar bestanden op de plank om te zoeken, selecteren en delen. Maak ZIP of PDF, wijzig of converteer afbeeldingen en stuur media naar notities of studio. Klik met de rechtermuisknop op een item op de plank om het op het bureaublad vast te zetten. Schakel Sleepvoorinstellingen in via Instellingen om bestanden naar een map te kopiëren, als ZIP te comprimeren of afbeeldingen naar de gekozen doelmap te converteren door ze op een voorinstelling op de plank of in het schudvenster te slepen, of erop te klikken voor geselecteerde items.",
+          "Bewaar bestanden op de plank om te zoeken, selecteren en delen. Maak ZIP of PDF, wijzig of converteer afbeeldingen en stuur media naar notities of studio. Klik met de rechtermuisknop op een item op de plank om het op het bureaublad vast te zetten. Gebruik Sleepvoorinstellingen om bestanden te kopiëren, een ZIP te maken of afbeeldingen te converteren. Sleep bestanden op een voorinstelling of klik erop voor geselecteerde items.",
         points: ['Zoeken, batchacties en Sleepvoorinstellingen', 'Afbeeldingen naar PDF en Snelle notities', 'Video’s bewerken in de studio'],
       },
       clipboard: {
@@ -143,7 +143,7 @@ export const nl = createCatalog({
       system: {
         name: 'Systeemstatus',
         caption:
-          'Bewaakt CPU, GPU, geheugen, schijf, netwerk, ventilatoren en beschikbare NVMe-SMART-temperatuur. Bekijk geschiedenis per minuut voor een datumbereik, exporteer .xlsx of wis het in Instellingen. Controleer batterijconditie, cycli, temperatuur, capaciteit, apparaten in de buurt en openbare IPv4/IPv6. Kies automatische energiemodi voor netstroom en batterij, optioneel met energiebesparing bij 20% of minder. Laad direct tot 100% wanneer macOS dat aanbiedt. Controleer caches, logs, achtergebleven voorkeuren en verweesde AI-werkruimten voor je ze naar de prullenmand verplaatst; optioneel opruimen kan elke 7, 15 of 30 dagen. Gepland opruimen staat standaard uit; kies alleen vertrouwde items of alle verwerkbare items, ook die nog beoordeeld moeten worden. Voer opruimen op de achtergrond uit met voortgang en resultaten in het eiland. Vind dubbele appinstallaties en resten van applicatie-updates.',
+          'Bewaakt CPU, GPU, geheugen, schijf, netwerk, ventilatoren en beschikbare NVMe-SMART-temperatuur. Bekijk geschiedenis per minuut voor een datumbereik, exporteer .xlsx of wis het in Instellingen. Controleer batterijconditie, cycli, temperatuur, capaciteit, apparaten in de buurt en openbare IPv4/IPv6. Kies automatische energiemodi voor netstroom en batterij, optioneel met energiebesparing bij 20% of minder. Laad direct tot 100% wanneer macOS dat aanbiedt. Controleer caches, logs, achtergebleven voorkeuren en verweesde AI-werkruimten voor je ze naar de prullenmand verplaatst; optioneel opruimen kan elke 7, 15 of 30 dagen. Gepland opruimen staat standaard uit; kies alleen vertrouwde items of alle verwerkbare items, ook die nog beoordeeld moeten worden. Voer opruimen op de achtergrond uit met voortgang en resultaten in het eiland. Vind dubbele appinstallaties en resten van applicatie-updates. Je vindt ‘Energiemodi automatisch wisselen’ in Instellingen → Systeemmonitor en opschonen.',
         points: ['Monitoring op chipniveau', 'Geschiedenisgrafieken en .xlsx-export', 'Controleren vóór verplaatsen naar prullenmand'],
       },
     },
@@ -350,7 +350,8 @@ export const nl = createCatalog({
           "Selecteer bestanden of mappen en kies ZIP-compressie in het contextmenu; het archief keert terug naar de plank.",
           "Selecteer afbeeldingen op de plank en kies formaat wijzigen of omzetten; voer de afbeeldingstools uit en geslaagde resultaten keren terug naar de plank.",
           "Selecteer afbeeldingen, video of audio en importeer ze in de mediabibliotheek van de opnamestudio; het huidige project en de tijdlijn blijven behouden.",
-          "Schakel Sleepvoorinstellingen in via Instellingen → Functies → Media en bestanden. Ze staan standaard uit. Geef de voorinstelling een naam, kies kopiëren naar een map, ZIP-compressie of afbeeldingen converteren en kies een doelmap. Sleep bestanden naar de voorinstelling op de plank of in het venster dat verschijnt bij schudden. Je kunt ook bestanden op de plank selecteren en op de voorinstelling klikken. Bronbestanden en bestaande bestanden in de doelmap blijven behouden. Voor het converteren van afbeeldingen is libvips uit de afhankelijkheidscomponenten nodig."
+          "Klik op ‘Legplank wissen’ in de werkbalk en bevestig om alle items te verwijderen. De originele bestanden blijven in de Finder staan.",
+          "Sleepvoorinstellingen staan standaard aan. Configureer ze via Instellingen → Info → Overige instellingen → Legplank. Geef de voorinstelling een naam, kies kopiëren naar een map, ZIP-compressie of afbeeldingen converteren en kies een doelmap. Sleep bestanden naar de voorinstelling op de plank of in het venster dat verschijnt bij schudden. Je kunt ook bestanden op de plank selecteren en op de voorinstelling klikken. Bronbestanden en bestaande bestanden in de doelmap blijven behouden. Voor het converteren van afbeeldingen is libvips uit de afhankelijkheidscomponenten nodig."
         ],
         "shortcuts": "Sleep met de aanwijzer. Schudden is apart instelbaar; geen vaste sneltoets nodig.",
         "permissions": "Bestandskiezer en beveiligde bladwijzers geven toegang tot gekozen bestanden. Vastleggen vereist Schermopname.",

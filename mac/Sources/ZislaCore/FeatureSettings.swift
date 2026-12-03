@@ -1026,7 +1026,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         fileShelfEnabled: Bool = true,
         desktopPinsEnabled: Bool = true,
         fileShelfShakeEnabled: Bool = true,
-        shelfDropPresetsEnabled: Bool = false,
+        shelfDropPresetsEnabled: Bool = true,
         shelfDropPresets: [ShelfDropPreset] = [],
         aiProgressEnabled: Bool = true,
         downloaderEnabled: Bool = true,
