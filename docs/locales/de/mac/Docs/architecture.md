@@ -27,7 +27,7 @@ Desktop-Karten verwenden nicht aktivierende Panels. Standardmäßig liegen sie �
 
 ## LAN-Übertragung
 
-Die Übergabeablage öffnet den HTTP-Listener erst beim Start der Freigabe. Er bindet eine IPv4-Adresse von WLAN oder Ethernet und prüft das Subnetz der Gegenstelle. Der zufällige Link erlaubt einen Download der aktuellen Auswahl. Bei Abschluss, Ablauf, Schließen des Fensters, Deaktivierung oder Programmende werden Listener und Datei-Handle freigegeben. Temporäre ZIP-Dateien werden nach dem Öffnen aus dem Verzeichnis entfernt.
+Die Übergabeablage öffnet den HTTP-Listener erst beim Start der Freigabe. Er bindet eine IPv4-Adresse von WLAN oder Ethernet und prüft das Subnetz der Gegenstelle. Der zufällige Link erlaubt bis zum Ablauf mehrere Downloads der Auswahl. Jeder Download schließt nur seine eigene Verbindung. Bei Ablauf, Abbruch, einem Listener- oder Lesefehler oder Programmende werden Listener und Datei-Handle freigegeben. Temporäre ZIP-Dateien werden nach dem Öffnen aus dem Verzeichnis entfernt.
 
 ## Status und Nebenläufigkeit
 

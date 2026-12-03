@@ -27,7 +27,7 @@ Le schede usano pannelli senza attivazione. Per impostazione predefinita, si tro
 
 ## Trasferimento sulla rete locale
 
-La vaschetta apre il listener HTTP all'avvio della condivisione. Il listener si associa a un indirizzo IPv4 Wi-Fi o Ethernet e verifica la sottorete del destinatario. L'URL casuale autorizza un download della selezione. Il listener e il descrittore vengono rilasciati al termine o alla scadenza, se si chiude la finestra, si disattiva la funzione o si esce dall'app. Le voci ZIP temporanee vengono rimosse dalla directory dopo l'apertura.
+La vaschetta apre il listener HTTP all'avvio della condivisione. Il listener si associa a un indirizzo IPv4 Wi-Fi o Ethernet e verifica la sottorete del destinatario. L’URL casuale autorizza più download della selezione fino alla scadenza. Ogni download chiude la propria connessione. Il listener e il descrittore del file vengono rilasciati alla scadenza, all’annullamento, se il listener o la lettura non riescono, oppure all’uscita dall’app. Le voci ZIP temporanee vengono rimosse dalla directory dopo l'apertura.
 
 ## Stato e concorrenza
 

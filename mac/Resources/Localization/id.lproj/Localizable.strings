@@ -3826,17 +3826,17 @@
 "按下 C 复制颜色" = "Tekan C untuk menyalin warna";
 
 "局域网快传" = "Transfer Jaringan Lokal";
-"在中转站为所选文件生成一次性下载链接" = "Buat tautan unduhan sekali pakai untuk berkas pilihan di baki";
+"在中转站为所选文件生成限时下载链接" = "Buat tautan unduhan berbatas waktu untuk berkas pilihan di baki";
 "请将 Mac 连接到有 IPv4 地址的 Wi-Fi 或以太网" = "Hubungkan Mac ke Wi-Fi atau Ethernet dengan alamat IPv4";
 "快传失败，请检查局域网连接和防火墙后重试" = "Transfer gagal. Periksa koneksi jaringan lokal dan firewall, lalu coba lagi.";
 "请选择文件、文件夹或暂存截图" = "Pilih berkas, folder, atau tangkapan layar yang disimpan di baki";
 "请在可信的同一局域网上使用。文件通过未加密的 HTTP 传输。" = "Gunakan jaringan lokal tepercaya yang sama. Berkas dikirim melalui HTTP tanpa enkripsi.";
 "正在准备快传" = "Menyiapkan transfer";
-"在同一局域网扫码或打开链接。任一设备断开局域网时无法下载。链接限用一次。" = "Pindai kode atau buka tautan di jaringan lokal yang sama. Unduhan tidak tersedia jika salah satu perangkat terputus. Tautan berlaku sekali.";
+"在同一局域网扫码或打开链接，任一设备断开局域网时无法下载，链接在到期前可重复使用。" = "Pindai kode atau buka tautan di jaringan lokal yang sama. Unduhan tidak tersedia jika salah satu perangkat terputus. Tautan dapat digunakan kembali hingga kedaluwarsa.";
 "复制链接" = "Salin Tautan";
-"快传链接已使用" = "Tautan transfer sudah digunakan";
 "快传链接已过期" = "Tautan transfer telah kedaluwarsa";
 "开始分享" = "Mulai Berbagi";
 "下载文件" = "Unduh";
-"链接有效期：%ld 分钟" = "Masa berlaku tautan: %ld menit";
+"链接有效期（分钟）" = "Masa berlaku tautan (menit)";
+"请输入 1–60 的整数" = "Masukkan bilangan bulat dari 1 hingga 60.";
 "到期时间：%@" = "Kedaluwarsa pada: %@";

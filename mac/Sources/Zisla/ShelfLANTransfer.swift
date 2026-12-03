@@ -8,11 +8,17 @@ import ZislaKit
 @MainActor
 final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
     enum State: Equatable {
-        case idle, preparing, ready(URL, expiresAt: Date), completed, expired, failed(String)
+        case idle, preparing, ready(URL, expiresAt: Date), expired, failed(String)
     }
 
     static let defaultExpiryMinutes = 10
     static let expiryMinutes = 1...60
+
+    static func parseExpiryMinutes(_ text: String) -> Int? {
+        let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let minutes = DurationIntervalDraft.parseComponent(input), expiryMinutes.contains(minutes) else { return nil }
+        return minutes
+    }
 
     @Published private(set) var state: State = .idle
 
@@ -149,8 +155,6 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
         case .ready(let url, let expiresAt):
             state = .ready(url, expiresAt: expiresAt)
             return
-        case .completed:
-            state = .completed
         case .expired:
             state = .expired
         case .failed:
@@ -202,18 +206,17 @@ private struct ShelfLANTransferView: View {
     let items: [FileShelfItem]
     let language: AppLanguage
     @State private var copiedURL: URL?
-    @State private var expiryMinutes = ShelfLANTransfer.defaultExpiryMinutes
+    @State private var expiryInput = String(ShelfLANTransfer.defaultExpiryMinutes)
+
+    private var expiryMinutes: Int? { ShelfLANTransfer.parseExpiryMinutes(expiryInput) }
 
     var body: some View {
         VStack(spacing: 14) {
             Spacer(minLength: 0)
             VStack(spacing: 12) { content }
             Spacer(minLength: 0)
-            HStack {
-                if case let .ready(url, _) = transfer.state { copyButton(url) }
-                Button(AppLocalization.string(closeTitle, language: language), action: transfer.stop)
-                    .keyboardShortcut(.cancelAction)
-            }
+            Button(AppLocalization.string(closeTitle, language: language), action: transfer.stop)
+                .keyboardShortcut(.cancelAction)
         }
         .multilineTextAlignment(.center)
         .padding(20)
@@ -242,16 +245,17 @@ private struct ShelfLANTransferView: View {
                     .frame(width: 196, height: 196)
                     .accessibilityHidden(true)
             }
-            AppLocalizedText("在同一局域网扫码或打开链接。任一设备断开局域网时无法下载。链接限用一次。")
+            AppLocalizedText("在同一局域网扫码或打开链接，任一设备断开局域网时无法下载，链接在到期前可重复使用。")
                 .foregroundStyle(.secondary)
             AppLocalizedFormatText("到期时间：%@", expiresAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: language.locale)))
-            Text(verbatim: url.absoluteString)
-                .font(.system(.caption, design: .monospaced))
-                .textSelection(.enabled)
-                .environment(\.layoutDirection, .leftToRight)
-        case .completed:
-            AppLocalizedText("快传链接已使用")
-            startButton
+            HStack(spacing: 8) {
+                Text(verbatim: url.absoluteString)
+                    .font(.system(.caption, design: .monospaced))
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .environment(\.layoutDirection, .leftToRight)
+                copyButton(url).fixedSize()
+            }
         case .expired:
             AppLocalizedText("快传链接已过期")
             startButton
@@ -285,16 +289,30 @@ private struct ShelfLANTransferView: View {
 
     private var startButton: some View {
         VStack(spacing: 12) {
-            Stepper(value: $expiryMinutes, in: ShelfLANTransfer.expiryMinutes) {
-                AppLocalizedFormatText("链接有效期：%ld 分钟", expiryMinutes)
+            HStack(spacing: 8) {
+                AppLocalizedText("链接有效期（分钟）")
+                TextField("", text: $expiryInput)
+                    .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 60)
+                    .accessibilityLabel(AppLocalization.string("链接有效期（分钟）", language: language))
+                    .onSubmit(startSharing)
             }
-            .fixedSize()
-            Button(AppLocalization.string("开始分享", language: language)) {
-                copiedURL = nil
-                transfer.start(items, language: language, expiresAfterMinutes: expiryMinutes)
+            if expiryMinutes == nil {
+                AppLocalizedText("请输入 1–60 的整数")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            .buttonStyle(.borderedProminent)
-            .keyboardShortcut(.defaultAction)
+            Button(AppLocalization.string("开始分享", language: language), action: startSharing)
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(expiryMinutes == nil)
         }
+    }
+
+    private func startSharing() {
+        guard let expiryMinutes else { return }
+        copiedURL = nil
+        transfer.start(items, language: language, expiresAfterMinutes: expiryMinutes)
     }
 }

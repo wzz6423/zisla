@@ -27,7 +27,7 @@ Kartu memakai panel yang tidak mengaktifkan app. Secara bawaan, kartu berada di 
 
 ## Transfer Jaringan Lokal
 
-Baki membuka listener HTTP saat pengguna mulai berbagi. Listener terikat ke alamat IPv4 Wi-Fi atau Ethernet dan memeriksa subnet penerima. URL acak mengizinkan satu unduhan dari pilihan saat ini. Listener dan deskriptor berkas dilepas saat transfer selesai, tautan kedaluwarsa, jendela ditutup, fitur dimatikan, atau aplikasi ditutup. Entri ZIP sementara dihapus dari direktori setelah berkas dibuka.
+Baki membuka listener HTTP saat pengguna mulai berbagi. Listener terikat ke alamat IPv4 Wi-Fi atau Ethernet dan memeriksa subnet penerima. URL acak mengizinkan pengunduhan berulang hingga kedaluwarsa. Setiap unduhan menutup koneksinya sendiri. Listener dan deskriptor berkas dilepas saat tautan kedaluwarsa, berbagi dibatalkan, listener atau pembacaan berkas gagal, atau aplikasi ditutup. Entri ZIP sementara dihapus dari direktori setelah berkas dibuka.
 
 ## Status dan konkurensi
 

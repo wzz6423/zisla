@@ -29,10 +29,10 @@ macOS 14 ve sonrası desteklenir. macOS 26 Liquid Glass kullanır; macOS 14/15 y
 
 ### Yerel Ağ Aktarımı
 
-1. Yerel Ağ Aktarımı varsayılan olarak açıktır. Ayarlar → Özellikler bölümünden kapatabilirsiniz. Rafta bir dosyaya, klasöre veya kaydedilen ekran görüntüsüne sağ tıklayın ya da birden fazla öge seçtikten sonra İşlemler’i açın. Yerel Ağ Aktarımı’nı seçin, süreyi 1 ile 60 dakika arasında ayarlayın (varsayılan 10 dakika) ve Paylaşımı Başlat’a tıklayın.
-2. Aynı güvenilir yerel ağdaki iPhone, Android cihaz veya Windows bilgisayarla QR kodunu tarayın ya da kopyalanan bağlantıyı tarayıcıda açın ve İndir’e tıklayın. Klasör veya birden fazla öge ZIP olarak indirilir.
+1. Yerel Ağ Aktarımı varsayılan olarak açıktır. Ayarlar → Özellikler bölümünden kapatabilirsiniz. Rafta bir dosyaya, klasöre veya kaydedilen ekran görüntüsüne sağ tıklayın ya da birden fazla öge seçtikten sonra İşlemler’i açın. Yerel Ağ Aktarımı’nı seçin, 1 ile 60 dakika arasında bir süre girin (varsayılan 10 dakika) ve Paylaşımı Başlat’a tıklayın.
+2. URL’yi paylaşmak için Bağlantıyı Kopyala’ya tıklayın. Aynı güvenilir yerel ağdaki iPhone, Android cihaz veya Windows bilgisayarla QR kodunu tarayın ya da kopyalanan bağlantıyı tarayıcıda açın ve İndir’e tıklayın. Klasör veya birden fazla öge ZIP olarak indirilir.
 
-Bağlantı, gösterilen bitiş zamanına kadar bir indirme için geçerlidir. Cihazlardan biri yerel ağdan ayrılırsa bağlantıya erişilemez. Her iki cihaz aynı ağa yeniden bağlanır ve Mac aynı adreste kalırsa, kullanılmamış bağlantı süresi dolmadan yeniden çalışabilir. Bağlantıyı iptal etmek için pencereyi veya özelliği kapatın. Dosyalar şifrelenmemiş HTTP üzerinden gönderilir.
+Bağlantıyı süresi dolana kadar yeniden kullanabilirsiniz. Cihazlardan biri yerel ağdan ayrılırsa bağlantıya erişilemez. Süre dolmadan her iki cihaz aynı ağa yeniden bağlanır ve Mac aynı adreste kalırsa bağlantı tekrar çalışabilir. Bağlantıyı iptal etmek için pencereyi veya özelliği kapatın. Dosyalar şifrelenmemiş HTTP üzerinden gönderilir.
 
 ### Modüller arası işlevler
 

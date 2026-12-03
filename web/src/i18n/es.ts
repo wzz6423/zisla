@@ -84,7 +84,7 @@ export const es = createCatalog({
       shelf: {
         name: 'Bandeja',
         caption:
-          "Guarda archivos en la bandeja para buscar, seleccionar y compartir. Crea ZIP o PDF, cambia tamaño o formato de imágenes y envía medios a notas o al estudio. Haz clic con el botón derecho en un elemento de la bandeja para fijarlo en el escritorio. Comparte los archivos seleccionados mediante Transferencia por red local con un código QR o un enlace de un solo uso que caduca entre 1 y 60 minutos. Para descargar, ambos dispositivos deben seguir en la misma red local.",
+          "Guarda archivos en la bandeja para buscar, seleccionar y compartir. Crea ZIP o PDF, cambia tamaño o formato de imágenes y envía medios a notas o al estudio. Haz clic con el botón derecho en un elemento de la bandeja para fijarlo en el escritorio. Comparte los archivos seleccionados mediante Transferencia por red local con un código QR o un enlace reutilizable que caduca entre 1 y 60 minutos. Para descargar, ambos dispositivos deben seguir en la misma red local.",
         points: ['Búsqueda y acciones por lotes', 'Imágenes a PDF y Notas rápidas', 'Edición de vídeo en el estudio'],
       },
       clipboard: {
@@ -363,9 +363,9 @@ export const es = createCatalog({
           "Selecciona archivos o carpetas y elige comprimir a ZIP en el menú contextual; el archivo vuelve a la bandeja.",
           "Selecciona imágenes de la bandeja y elige cambiar su tamaño o convertir su formato; ejecuta las herramientas de imagen y los resultados correctos vuelven a la bandeja.",
           "Selecciona imágenes, vídeo o audio e impórtalos a la biblioteca del estudio de grabación; se conservan el proyecto y la línea de tiempo actuales.",
-          "Transferencia por red local está activada de forma predeterminada. Puedes desactivarla en Ajustes → Funciones. En la bandeja, haz clic con el botón derecho en un archivo, carpeta o captura guardada, o abre Acciones tras seleccionar varios elementos. Elige Transferencia por red local, ajusta la validez del enlace entre 1 y 60 minutos (10 por defecto) y pulsa Iniciar la transferencia.",
-          "Usa un iPhone, un dispositivo Android o un PC con Windows en la misma red local de confianza. Escanea el código QR o abre el enlace copiado en el navegador y pulsa Descargar. Las carpetas y las selecciones múltiples se descargan en ZIP.",
-          "El enlace permite una descarga antes de la fecha de caducidad indicada. Si un dispositivo se desconecta de la red local, el enlace queda inaccesible. Un enlace que aún no se ha usado puede volver a funcionar antes de caducar si ambos dispositivos se reconectan y el Mac conserva su dirección. Cierra la ventana o desactiva la función para revocar el enlace. Los archivos se transfieren mediante HTTP sin cifrar."
+          "Transferencia por red local está activada de forma predeterminada. Puedes desactivarla en Ajustes → Funciones. En la bandeja, haz clic con el botón derecho en un archivo, carpeta o captura guardada, o abre Acciones tras seleccionar varios elementos. Elige Transferencia por red local, introduce la validez del enlace, entre 1 y 60 minutos (10 por defecto) y pulsa Iniciar la transferencia.",
+          "Pulsa Copiar enlace para compartir la URL. Usa un iPhone, un dispositivo Android o un PC con Windows en la misma red local de confianza. Escanea el código QR o abre el enlace copiado en el navegador y pulsa Descargar. Las carpetas y las selecciones múltiples se descargan en ZIP.",
+          "Puedes volver a usar el enlace hasta que caduque. Si un dispositivo se desconecta de la red local, el enlace queda inaccesible. Si ambos dispositivos se reconectan antes de la caducidad y el Mac conserva su dirección, el enlace puede volver a funcionar. Cierra la ventana o desactiva la función para revocar el enlace. Los archivos se transfieren mediante HTTP sin cifrar."
         ],
         "shortcuts": "Arrastra con el puntero. El gesto de agitar se configura por separado; no requiere atajo fijo.",
         "permissions": "El selector y los marcadores seguros dan acceso a archivos elegidos. Las capturas requieren Grabación de pantalla.",

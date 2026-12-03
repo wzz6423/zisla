@@ -27,7 +27,7 @@ Desktop pins use nonactivating panels. By default, they sit above desktop icons 
 
 ## LAN Transfer
 
-The shelf opens an incoming HTTP listener only when the user starts sharing. It binds a Wi-Fi or Ethernet IPv4 address and checks the peer subnet. The random URL authorizes one download of the current selection. Finishing, expiring, closing the window, disabling the feature, or quitting releases the listener and the file handle. Temporary ZIP files are unlinked after opening.
+The shelf opens an incoming HTTP listener only when the user starts sharing. It binds a Wi-Fi or Ethernet IPv4 address and checks the peer subnet. The random URL authorizes repeat downloads until it expires. Each download closes its own connection. Expiry, cancellation, a listener or file read failure, or app exit releases the listener and file handle. Temporary ZIP files are unlinked after opening.
 
 ## State and concurrency
 

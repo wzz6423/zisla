@@ -27,7 +27,7 @@ Os cartões usam painéis sem ativação. Por padrão, ficam acima dos ícones d
 
 ## Transferência pela rede local
 
-A bandeja abre a escuta HTTP quando o usuário inicia o compartilhamento. A escuta usa um endereço IPv4 de Wi-Fi ou Ethernet e verifica a sub-rede do destinatário. A URL aleatória autoriza um download da seleção atual. A escuta e o descritor são liberados ao concluir a transferência, expirar o link, fechar a janela, desativar o recurso ou sair do app. Os ZIPs temporários são removidos do diretório após a abertura.
+A bandeja abre a escuta HTTP quando o usuário inicia o compartilhamento. A escuta usa um endereço IPv4 de Wi-Fi ou Ethernet e verifica a sub-rede do destinatário. A URL aleatória autoriza vários downloads da seleção até expirar. Cada download fecha a própria conexão. A escuta e o descritor são liberados quando o link expira, o compartilhamento é cancelado, a escuta ou a leitura falha ou o app é fechado. Os ZIPs temporários são removidos do diretório após a abertura.
 
 ## Estado e concorrência
 

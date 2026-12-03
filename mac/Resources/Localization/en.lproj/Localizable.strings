@@ -3825,17 +3825,17 @@
 "按下 C 复制颜色" = "Press C to copy color";
 
 "局域网快传" = "LAN Transfer";
-"在中转站为所选文件生成一次性下载链接" = "Create a one-time download link for selected shelf files";
+"在中转站为所选文件生成限时下载链接" = "Create an expiring download link for selected shelf files";
 "请将 Mac 连接到有 IPv4 地址的 Wi-Fi 或以太网" = "Connect your Mac to Wi-Fi or Ethernet with an IPv4 address";
 "快传失败，请检查局域网连接和防火墙后重试" = "Transfer failed. Check your local network connection and firewall, then try again.";
 "请选择文件、文件夹或暂存截图" = "Select files, folders, or stashed screenshots";
 "请在可信的同一局域网上使用。文件通过未加密的 HTTP 传输。" = "Use the same trusted local network. Files are sent over unencrypted HTTP.";
 "正在准备快传" = "Preparing transfer";
-"在同一局域网扫码或打开链接。任一设备断开局域网时无法下载。链接限用一次。" = "Scan the code or open the link on the same local network. Downloads are unavailable if either device disconnects. The link works once.";
+"在同一局域网扫码或打开链接，任一设备断开局域网时无法下载，链接在到期前可重复使用。" = "Scan the code or open the link on the same local network. If either device disconnects, downloads are unavailable. You can reuse the link until it expires.";
 "复制链接" = "Copy Link";
-"快传链接已使用" = "The transfer link was used";
 "快传链接已过期" = "The transfer link expired";
 "开始分享" = "Start Sharing";
 "下载文件" = "Download";
-"链接有效期：%ld 分钟" = "Link validity: %ld min";
+"链接有效期（分钟）" = "Link validity (minutes)";
+"请输入 1–60 的整数" = "Enter a whole number from 1 to 60.";
 "到期时间：%@" = "Expires at: %@";

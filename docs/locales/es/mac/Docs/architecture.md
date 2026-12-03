@@ -27,7 +27,7 @@ Las tarjetas usan paneles que no activan la app. De forma predeterminada, aparec
 
 ## Transferencia por red local
 
-La bandeja abre la escucha HTTP al iniciar el uso compartido. Vincula una dirección IPv4 de Wi-Fi o Ethernet y comprueba la subred del receptor. El enlace aleatorio autoriza una descarga de la selección actual. La escucha y el descriptor del archivo se liberan al completar la transferencia, caducar el enlace, cerrar la ventana, desactivar la función o salir de la aplicación. La entrada del ZIP temporal se elimina del directorio después de abrir el archivo.
+La bandeja abre la escucha HTTP al iniciar el uso compartido. Vincula una dirección IPv4 de Wi-Fi o Ethernet y comprueba la subred del receptor. El enlace aleatorio autoriza varias descargas de la selección hasta que caduca. Cada descarga cierra su propia conexión. La escucha y el descriptor del archivo se liberan al caducar el enlace, cancelar la transferencia, fallar la escucha o la lectura, o salir de la aplicación. La entrada del ZIP temporal se elimina del directorio después de abrir el archivo.
 
 ## Estado y concurrencia
 

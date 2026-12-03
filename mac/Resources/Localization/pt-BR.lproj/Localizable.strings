@@ -3826,17 +3826,17 @@
 "按下 C 复制颜色" = "Pressione C para copiar a cor";
 
 "局域网快传" = "Transferência pela rede local";
-"在中转站为所选文件生成一次性下载链接" = "Crie um link de download de uso único para os arquivos selecionados na bandeja";
+"在中转站为所选文件生成限时下载链接" = "Crie um link de download com prazo para os arquivos selecionados na bandeja";
 "请将 Mac 连接到有 IPv4 地址的 Wi-Fi 或以太网" = "Conecte o Mac a uma rede Wi-Fi ou Ethernet com endereço IPv4";
 "快传失败，请检查局域网连接和防火墙后重试" = "A transferência falhou. Verifique a conexão com a rede local e o firewall e tente novamente.";
 "请选择文件、文件夹或暂存截图" = "Selecione arquivos, pastas ou capturas de tela guardadas";
 "请在可信的同一局域网上使用。文件通过未加密的 HTTP 传输。" = "Use a mesma rede local de confiança. Os arquivos são enviados por HTTP sem criptografia.";
 "正在准备快传" = "Preparando a transferência";
-"在同一局域网扫码或打开链接。任一设备断开局域网时无法下载。链接限用一次。" = "Escaneie o código ou abra o link na mesma rede local. Se um dos dispositivos se desconectar, o download fica indisponível. O link funciona uma vez.";
+"在同一局域网扫码或打开链接，任一设备断开局域网时无法下载，链接在到期前可重复使用。" = "Escaneie o código ou abra o link na mesma rede local. Se um dos dispositivos se desconectar, não será possível baixar. Você pode reutilizar o link até ele expirar.";
 "复制链接" = "Copiar link";
-"快传链接已使用" = "O link de transferência foi usado";
 "快传链接已过期" = "O link de transferência expirou";
 "开始分享" = "Iniciar compartilhamento";
 "下载文件" = "Baixar";
-"链接有效期：%ld 分钟" = "Validade do link: %ld min";
+"链接有效期（分钟）" = "Validade do link (minutos)";
+"请输入 1–60 的整数" = "Digite um número inteiro de 1 a 60.";
 "到期时间：%@" = "Expira em: %@";

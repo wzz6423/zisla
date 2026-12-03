@@ -145,7 +145,12 @@ enum ShelfLANHTTP {
 // The listener, its connections and the file handle are confined to the same serial queue.
 final class ShelfLANTransferServer: @unchecked Sendable {
     enum Event: Equatable, Sendable {
-        case ready(URL, expiresAt: Date), completed, expired, failed
+        case ready(URL, expiresAt: Date), expired, failed
+    }
+
+    private struct Client {
+        let connection: NWConnection
+        var downloading = false
     }
 
     private let queue = DispatchQueue(label: "dev.wzz.zisla.shelf-lan-transfer", qos: .userInitiated)
@@ -159,8 +164,7 @@ final class ShelfLANTransferServer: @unchecked Sendable {
     private var authority: String?
     private var deadline: ContinuousClock.Instant?
     private var expiry: Task<Void, Never>?
-    private var clients: [ObjectIdentifier: NWConnection] = [:]
-    private var receiver: NWConnection?
+    private var clients: [ObjectIdentifier: Client] = [:]
     private var stopped = false
 
     init(address: ShelfLANAddress, file: ShelfLANTransferFile, page: Data, lifetime: TimeInterval,
@@ -226,13 +230,13 @@ final class ShelfLANTransferServer: @unchecked Sendable {
             connection.cancel()
             return
         }
-        clients[ObjectIdentifier(connection)] = connection
+        let id = ObjectIdentifier(connection)
+        clients[id] = Client(connection: connection)
         connection.stateUpdateHandler = { [weak self, weak connection] state in
             guard let self, let connection, isTracked(connection) else { return }
             switch state {
             case .failed, .cancelled, .waiting:
-                if receiver === connection { finish(.failed) }
-                else { close(connection) }
+                close(connection)
             default:
                 break
             }
@@ -240,7 +244,7 @@ final class ShelfLANTransferServer: @unchecked Sendable {
         connection.start(queue: queue)
         receive(connection, buffer: Data())
         queue.asyncAfter(deadline: .now() + 10) { [weak self, weak connection] in
-            guard let self, let connection, receiver !== connection, isTracked(connection) else { return }
+            guard let self, let connection, clients[id]?.downloading == false else { return }
             close(connection)
         }
     }
@@ -274,35 +278,37 @@ final class ShelfLANTransferServer: @unchecked Sendable {
         case .notFound: respond("404 Not Found", on: connection)
         case .methodNotAllowed: respond("405 Method Not Allowed", headers: "Allow: GET, HEAD, POST\r\n", on: connection)
         case .preview(let headOnly):
-            guard receiver == nil else { respond("410 Gone", on: connection); return }
             respond("200 OK", body: page, sendBody: !headOnly,
                     headers: "Content-Type: text/html; charset=utf-8\r\n"
                         + "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'\r\n",
                     on: connection)
         case .download:
-            guard receiver == nil else { respond("410 Gone", on: connection); return }
-            receiver = connection
+            clients[ObjectIdentifier(connection)]?.downloading = true
             let headers = "Content-Type: application/octet-stream\r\nContent-Disposition: "
                 + ShelfLANHTTP.disposition(for: file.name) + "\r\nAccept-Ranges: none\r\n"
-            sendDownload(responseHeader("200 OK", length: file.size, headers: headers), remaining: file.size, on: connection)
+            sendDownload(responseHeader("200 OK", length: file.size, headers: headers), offset: 0, on: connection)
         }
     }
 
-    private func sendDownload(_ chunk: Data, remaining: Int, on connection: NWConnection) {
-        let final = remaining == 0
+    private func sendDownload(_ chunk: Data, offset: Int, on connection: NWConnection) {
+        let final = offset == file.size
         // Each TCP chunk must complete its context before the final context can drain.
         connection.send(content: chunk, contentContext: final ? .finalMessage : .defaultMessage,
                         isComplete: true, completion: .contentProcessed { [weak self, weak connection] error in
-                            guard let self, let connection, receiver === connection else { return }
-                            guard error == nil else { finish(.failed); return }
-                            guard !final else { finish(.completed); return }
+                            guard let self, let connection, isTracked(connection) else { return }
+                            guard error == nil, !final else { close(connection); return }
                             if deadline.map({ ContinuousClock.now >= $0 }) == true { finish(.expired); return }
-                            // Use the advertised length even if the source grows during the transfer.
-                            guard let data = try? file.handle.read(upToCount: min(remaining, 256 * 1024)), !data.isEmpty else {
+                            // Keep each download's position independent without reopening the selected inode.
+                            var data = Data(count: min(file.size - offset, 256 * 1024))
+                            let count = data.withUnsafeMutableBytes { buffer in
+                                pread(file.handle.fileDescriptor, buffer.baseAddress, buffer.count, off_t(offset))
+                            }
+                            guard count > 0 else {
                                 finish(.failed)
                                 return
                             }
-                            sendDownload(data, remaining: remaining - data.count, on: connection)
+                            data.count = count
+                            sendDownload(data, offset: offset + count, on: connection)
                         })
     }
 
@@ -337,8 +343,7 @@ final class ShelfLANTransferServer: @unchecked Sendable {
         listener.cancel()
         expiry?.cancel()
         expiry = nil
-        receiver = nil
-        clients.values.forEach { $0.cancel() }
+        clients.values.forEach { $0.connection.cancel() }
         clients.removeAll()
         try? file.handle.close()
         if let event { report(event) }

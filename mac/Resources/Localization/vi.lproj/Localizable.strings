@@ -3826,17 +3826,17 @@
 "按下 C 复制颜色" = "Nhấn C để sao chép màu";
 
 "局域网快传" = "Chuyển qua mạng nội bộ";
-"在中转站为所选文件生成一次性下载链接" = "Tạo liên kết tải một lần cho các tệp đã chọn trên kệ";
+"在中转站为所选文件生成限时下载链接" = "Tạo liên kết tải có thời hạn cho các tệp đã chọn trên kệ";
 "请将 Mac 连接到有 IPv4 地址的 Wi-Fi 或以太网" = "Kết nối máy Mac với Wi-Fi hoặc Ethernet có địa chỉ IPv4";
 "快传失败，请检查局域网连接和防火墙后重试" = "Không thể chuyển tệp. Hãy kiểm tra kết nối mạng nội bộ và tường lửa rồi thử lại.";
 "请选择文件、文件夹或暂存截图" = "Chọn tệp, thư mục hoặc ảnh chụp màn hình đã lưu trên kệ";
 "请在可信的同一局域网上使用。文件通过未加密的 HTTP 传输。" = "Dùng cùng một mạng nội bộ đáng tin cậy. Tệp được gửi qua HTTP không mã hóa.";
 "正在准备快传" = "Đang chuẩn bị chuyển tệp";
-"在同一局域网扫码或打开链接。任一设备断开局域网时无法下载。链接限用一次。" = "Quét mã hoặc mở liên kết trên cùng mạng nội bộ. Nếu một trong hai thiết bị ngắt kết nối thì không thể tải xuống. Liên kết chỉ dùng một lần.";
+"在同一局域网扫码或打开链接，任一设备断开局域网时无法下载，链接在到期前可重复使用。" = "Quét mã hoặc mở liên kết trên cùng mạng nội bộ. Nếu một thiết bị mất kết nối, bạn sẽ không tải xuống được. Bạn có thể dùng lại liên kết đến khi hết hạn.";
 "复制链接" = "Sao chép liên kết";
-"快传链接已使用" = "Liên kết chuyển tệp đã được dùng";
 "快传链接已过期" = "Liên kết chuyển tệp đã hết hạn";
 "开始分享" = "Bắt đầu chia sẻ";
 "下载文件" = "Tải xuống";
-"链接有效期：%ld 分钟" = "Hiệu lực của liên kết: %ld phút";
+"链接有效期（分钟）" = "Thời hạn liên kết (phút)";
+"请输入 1–60 的整数" = "Nhập một số nguyên từ 1 đến 60.";
 "到期时间：%@" = "Hết hạn lúc: %@";

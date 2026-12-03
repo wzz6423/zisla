@@ -3826,17 +3826,17 @@
 "按下 C 复制颜色" = "Rengi kopyalamak için C tuşuna basın";
 
 "局域网快传" = "Yerel Ağ Aktarımı";
-"在中转站为所选文件生成一次性下载链接" = "Rafta seçilen dosyalar için tek kullanımlık indirme bağlantısı oluşturun";
+"在中转站为所选文件生成限时下载链接" = "Rafta seçilen dosyalar için süreli indirme bağlantısı oluşturun";
 "请将 Mac 连接到有 IPv4 地址的 Wi-Fi 或以太网" = "Mac’inizi IPv4 adresi olan bir Wi-Fi veya Ethernet ağına bağlayın";
 "快传失败，请检查局域网连接和防火墙后重试" = "Aktarım başarısız. Yerel ağ bağlantısını ve güvenlik duvarını kontrol edip tekrar deneyin.";
 "请选择文件、文件夹或暂存截图" = "Dosyaları, klasörleri veya rafa kaydedilen ekran görüntülerini seçin";
 "请在可信的同一局域网上使用。文件通过未加密的 HTTP 传输。" = "Aynı güvenilir yerel ağı kullanın. Dosyalar şifrelenmemiş HTTP üzerinden gönderilir.";
 "正在准备快传" = "Aktarım hazırlanıyor";
-"在同一局域网扫码或打开链接。任一设备断开局域网时无法下载。链接限用一次。" = "Aynı yerel ağda kodu tarayın veya bağlantıyı açın. Cihazlardan biri ağdan ayrılırsa indirme yapılamaz. Bağlantı tek kullanımlıktır.";
+"在同一局域网扫码或打开链接，任一设备断开局域网时无法下载，链接在到期前可重复使用。" = "Aynı yerel ağda kodu tarayın ya da bağlantıyı açın. Cihazlardan birinin bağlantısı kesilirse indirme yapılamaz. Bağlantıyı süresi dolana kadar yeniden kullanabilirsiniz.";
 "复制链接" = "Bağlantıyı Kopyala";
-"快传链接已使用" = "Aktarım bağlantısı kullanıldı";
 "快传链接已过期" = "Aktarım bağlantısının süresi doldu";
 "开始分享" = "Paylaşımı Başlat";
 "下载文件" = "İndir";
-"链接有效期：%ld 分钟" = "Bağlantı süresi: %ld dk";
+"链接有效期（分钟）" = "Bağlantı süresi (dakika)";
+"请输入 1–60 的整数" = "1 ile 60 arasında bir tam sayı girin.";
 "到期时间：%@" = "Bitiş zamanı: %@";

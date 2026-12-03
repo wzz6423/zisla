@@ -27,7 +27,7 @@ Thẻ dùng bảng điều khiển không kích hoạt ứng dụng. Theo mặc 
 
 ## Chuyển qua mạng nội bộ
 
-Kệ mở trình lắng nghe HTTP khi người dùng bắt đầu chia sẻ. Trình lắng nghe gắn với địa chỉ IPv4 Wi-Fi hoặc Ethernet và kiểm tra mạng con của bên nhận. URL ngẫu nhiên cho phép tải một lần các mục đã chọn. Trình lắng nghe và bộ mô tả tệp được giải phóng khi hoàn tất, hết hạn, đóng cửa sổ, tắt tính năng hoặc thoát ứng dụng. Mục ZIP tạm thời bị xóa khỏi thư mục sau khi mở tệp.
+Kệ mở trình lắng nghe HTTP khi người dùng bắt đầu chia sẻ. Trình lắng nghe gắn với địa chỉ IPv4 Wi-Fi hoặc Ethernet và kiểm tra mạng con của bên nhận. URL ngẫu nhiên cho phép tải lại các mục đã chọn đến khi hết hạn. Mỗi lượt tải chỉ đóng kết nối của chính nó. Trình lắng nghe và bộ mô tả tệp được giải phóng khi liên kết hết hạn, khi hủy chia sẻ, khi có lỗi lắng nghe hoặc đọc tệp, hoặc khi thoát ứng dụng. Mục ZIP tạm thời bị xóa khỏi thư mục sau khi mở tệp.
 
 ## Trạng thái và đồng thời
 

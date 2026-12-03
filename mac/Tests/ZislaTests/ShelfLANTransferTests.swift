@@ -75,7 +75,7 @@ struct ShelfLANTransferTests {
         #expect(throws: (any Error).self) { _ = try ShelfLANTransferFile(url: fifo) }
     }
 
-    @Test func previewsKeepTheLinkAndOnlyOneDownloadStreamsTheSelectedBytes() async throws {
+    @Test func independentRequestsKeepDownloadingTheSelectedBytes() async throws {
         let root = try Self.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let file = root.appendingPathComponent("café.png")
@@ -107,27 +107,25 @@ struct ShelfLANTransferTests {
         let (_, unknown) = try await Self.request(url.appendingPathComponent("other"), method: "POST", session: session)
         #expect(unknown.statusCode == 404)
 
-        async let first = try? Self.request(url, method: "POST", session: session)
-        async let second = try? Self.request(url, method: "POST", session: session)
-        let responses = await [first, second].compactMap { $0 }
-        let downloads = responses.filter { $0.1.statusCode == 200 }
-        #expect(downloads.count == 1)
-        let (body, headers) = try #require(downloads.first)
-        #expect(body == wanted)
-        #expect(headers.value(forHTTPHeaderField: "Content-Disposition") == ShelfLANHTTP.disposition(for: "café.png"))
-        #expect(headers.value(forHTTPHeaderField: "Content-Length") == String(wanted.count))
-        #expect(await events.next() == .completed)
-        await #expect(throws: (any Error).self) { _ = try await Self.request(url, method: "POST", session: session) }
+        for _ in 0..<2 {
+            let (body, headers) = try await Self.request(url, method: "POST", session: session)
+            #expect(body == wanted && headers.statusCode == 200)
+            #expect(headers.value(forHTTPHeaderField: "Content-Disposition") == ShelfLANHTTP.disposition(for: "café.png"))
+            #expect(headers.value(forHTTPHeaderField: "Content-Length") == String(wanted.count))
+            let (page, response) = try await Self.request(url, method: "GET", session: session)
+            #expect(page == Self.preview && response.statusCode == 200)
+        }
     }
 
-    @Test func aSecondReceiverIsRejectedWhileTheFirstDownloadIsInProgress() async throws {
+    @Test func stalledAndDisconnectedClientsDoNotInterruptOtherDownloads() async throws {
         let root = try Self.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let file = root.appendingPathComponent("file")
-        try Data().write(to: file)
-        let writer = try FileHandle(forWritingTo: file)
-        try writer.truncate(atOffset: 32 * 1024 * 1024)
-        try writer.close()
+        var wanted = Data(count: 32 * 1024 * 1024)
+        wanted[0] = 1
+        wanted[256 * 1024] = 2
+        wanted[wanted.count - 1] = 3
+        try wanted.write(to: file)
         let (server, stream) = try Self.startServer(file)
         defer { server.cancel() }
         var events = stream.makeAsyncIterator()
@@ -140,10 +138,33 @@ struct ShelfLANTransferTests {
 
         let session = Self.client()
         defer { session.invalidateAndCancel() }
+        let (page, preview) = try await Self.request(url, method: "GET", session: session)
+        #expect(page == Self.preview && preview.statusCode == 200)
         let (body, second) = try await Self.request(url, method: "POST", session: session)
-        #expect(second.statusCode == 410 && body.isEmpty)
+        #expect(body == wanted && second.statusCode == 200)
         first.cancel()
-        #expect(await events.next() == .failed)
+        let (retry, retryResponse) = try await Self.request(url, method: "POST", session: session)
+        #expect(retry == wanted && retryResponse.statusCode == 200)
+    }
+
+    @Test func completedDownloadsReleaseSlotsEvenIfClientsKeepTheirWriteSideOpen() async throws {
+        let root = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("file")
+        try Data([1]).write(to: file)
+        let (server, stream) = try Self.startServer(file)
+        defer { server.cancel() }
+        var events = stream.makeAsyncIterator()
+        let url = try Self.readyURL(await events.next())
+        let port = try #require(url.port)
+        let request = "POST \(url.path) HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nContent-Length: 0\r\n\r\n"
+        var clients: [NWConnection] = []
+        defer { clients.forEach { $0.cancel() } }
+        for _ in 0..<13 {
+            let (response, client) = try await Self.openRawRequest(request, url: url, endRequest: false)
+            clients.append(client)
+            #expect(response.hasPrefix("HTTP/1.1 200 "))
+        }
     }
 
     @Test func truncatedAndOversizedHeadersCannotClaimTheDownload() async throws {
@@ -167,11 +188,10 @@ struct ShelfLANTransferTests {
         defer { session.invalidateAndCancel() }
         let (payload, _) = try await Self.request(url, method: "POST", session: session)
         #expect(payload == Data([1]))
-        #expect(await events.next() == .completed)
     }
 
-    @Test(arguments: [0.1, 0.3])
-    func configuredExpirationRevokesTheUnusedLink(lifetime: TimeInterval) async throws {
+    @Test(arguments: [0.5, 1.0])
+    func configuredExpirationRevokesAUsedLink(lifetime: TimeInterval) async throws {
         let root = try Self.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let file = root.appendingPathComponent("file")
@@ -186,9 +206,11 @@ struct ShelfLANTransferTests {
         }
         #expect(expiry >= started.addingTimeInterval(lifetime))
         #expect(expiry <= Date().addingTimeInterval(lifetime))
-        #expect(await events.next() == .expired)
         let session = Self.client()
         defer { session.invalidateAndCancel() }
+        let (data, response) = try await Self.request(url, method: "POST", session: session)
+        #expect(data.isEmpty && response.statusCode == 200)
+        #expect(await events.next() == .expired)
         await #expect(throws: (any Error).self) { _ = try await Self.request(url, method: "POST", session: session) }
     }
 
@@ -216,7 +238,6 @@ struct ShelfLANTransferTests {
         #expect(url.path != staleURL.path)
         let (payload, response) = try await Self.request(url, method: "POST", session: session)
         #expect(payload.isEmpty && response.statusCode == 200)
-        #expect(await retryEvents.next() == .completed)
     }
 
     @Test @MainActor func defaultOnAndExplicitOptOutDoNotProbeUntilRequested() async throws {
@@ -244,8 +265,13 @@ struct ShelfLANTransferTests {
         #expect(lookups == 1)
     }
 
-    @Test(arguments: [1, 60]) @MainActor
-    func selectedMinutesReachTheListenerAndDisablingRevokesIt(minutes: Int) async throws {
+    @Test(arguments: ["", " ", "0", "61", "+1", "-1", "1.5", "1 0", "1\n0", "abc", String(Int.max) + "0"]) @MainActor
+    func invalidExpiryInputDoesNotProduceMinutes(_ input: String) {
+        #expect(ShelfLANTransfer.parseExpiryMinutes(input) == nil)
+    }
+
+    @Test(arguments: zip(["1", "６０", " \t١٠\n"], [1, 60, 10])) @MainActor
+    func enteredMinutesReachTheListenerAndDisablingRevokesIt(input: String, minutes: Int) async throws {
         let root = try Self.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let settings = try Self.settings()
@@ -261,8 +287,10 @@ struct ShelfLANTransferTests {
         defer { subscription.cancel(); updates.finish() }
         var state = states.makeAsyncIterator()
         #expect(await state.next() == .idle)
+        let enteredMinutes = try #require(ShelfLANTransfer.parseExpiryMinutes(input))
+        #expect(enteredMinutes == minutes)
         let started = Date()
-        transfer.start(shelf.items, language: .english, expiresAfterMinutes: minutes)
+        transfer.start(shelf.items, language: .english, expiresAfterMinutes: enteredMinutes)
         #expect(await state.next() == .preparing)
         guard case .ready(let first, let expiry) = await state.next() else {
             Issue.record("Expected a ready link with the chosen expiry")
@@ -270,11 +298,14 @@ struct ShelfLANTransferTests {
         }
         #expect(expiry >= started.addingTimeInterval(TimeInterval(minutes * 60)))
         #expect(expiry <= Date().addingTimeInterval(TimeInterval(minutes * 60)))
+        let session = Self.client()
+        defer { session.invalidateAndCancel() }
+        let (body, response) = try await Self.request(first, method: "POST", session: session)
+        #expect(body == Data([1]) && response.statusCode == 200)
+        #expect(transfer.state == .ready(first, expiresAt: expiry))
         settings.settings.shelfLANTransferEnabled = false
         #expect(transfer.state == .idle)
         #expect(await state.next() == .idle)
-        let session = Self.client()
-        defer { session.invalidateAndCancel() }
         await #expect(throws: (any Error).self) { _ = try await Self.request(first, method: "POST", session: session) }
 
         settings.settings.shelfLANTransferEnabled = true
@@ -379,7 +410,9 @@ struct ShelfLANTransferTests {
         let filename = includeFile ? "Archive.zip" : "folder.zip"
         #expect(response.value(forHTTPHeaderField: "Content-Disposition")?.contains(filename) == true)
         #expect(data.prefix(4) == Data([0x50, 0x4b, 0x03, 0x04]))
-        #expect(await state.next() == .completed)
+        let (repeated, repeatedResponse) = try await Self.request(link, method: "POST", session: session)
+        #expect(repeated == data && repeatedResponse.statusCode == 200)
+        #expect(try Self.activeURL(transfer.state) == link)
         let archive = root.appendingPathComponent("download.zip")
         try data.write(to: archive)
         let files = try await AIAgentProcessRunner.run(executableURL: URL(fileURLWithPath: "/usr/bin/unzip"),
@@ -451,14 +484,14 @@ struct ShelfLANTransferTests {
         return response
     }
 
-    private static func openRawRequest(_ head: String, url: URL) async throws -> (String, NWConnection) {
+    private static func openRawRequest(_ head: String, url: URL, endRequest: Bool = true) async throws -> (String, NWConnection) {
         let number = try #require(url.port)
         let port = try #require(NWEndpoint.Port(rawValue: UInt16(number)))
         let connection = NWConnection(host: "127.0.0.1", port: port, using: .tcp)
         let queue = DispatchQueue(label: "ShelfLANTransferTests.rawRequest")
         let response: String = try await withCheckedThrowingContinuation { continuation in
             connection.start(queue: queue)
-            connection.send(content: Data(head.utf8), contentContext: .finalMessage, isComplete: true,
+            connection.send(content: Data(head.utf8), contentContext: endRequest ? .finalMessage : .defaultMessage, isComplete: true,
                             completion: .contentProcessed { sendError in
                                 if let sendError { continuation.resume(throwing: sendError); return }
                                 connection.receive(minimumIncompleteLength: 12, maximumLength: 1024) { data, _, _, error in

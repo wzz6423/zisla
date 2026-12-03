@@ -29,10 +29,10 @@ macOS 14 and later are supported. macOS 26 uses Liquid Glass; macOS 14/15 fall b
 
 ### LAN Transfer
 
-1. LAN Transfer is on by default. You can turn it off in Settings → Features. On the Shelf, right-click a file, folder, or stashed screenshot, or use Actions after selecting several. Choose LAN Transfer, set the link validity from 1 to 60 minutes (10 by default), and click Start Sharing.
-2. On an iPhone, Android device, or Windows PC on the same trusted local network, scan the QR code or open the copied link in a browser, then click Download. A folder or multiple items download as a ZIP.
+1. LAN Transfer is on by default. You can turn it off in Settings → Features. On the Shelf, right-click a file, folder, or stashed screenshot, or use Actions after selecting several. Choose LAN Transfer, enter how long the link should last, from 1 to 60 minutes (10 by default), and click Start Sharing.
+2. Click Copy Link to share the URL. On an iPhone, Android device, or Windows PC on the same trusted local network, scan the QR code or open the copied link in a browser, then click Download. A folder or multiple items download as a ZIP.
 
-The link allows one download before the displayed expiry. Disconnecting either device from the local network makes the link unreachable. An unused link can work again before expiry when both devices reconnect and the Mac keeps the same address. Close the window or turn off LAN Transfer to revoke the link. Files travel over unencrypted HTTP.
+You can reuse the link until it expires. Disconnecting either device from the local network makes the link unreachable. If both devices reconnect before expiry and the Mac keeps the same address, the link can work again. Close the window or turn off LAN Transfer to revoke the link. Files travel over unencrypted HTTP.
 
 ### Cross-module capabilities
 

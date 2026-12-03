@@ -84,7 +84,7 @@ export const nl = createCatalog({
       shelf: {
         name: 'Plank',
         caption:
-          "Bewaar bestanden op de plank om te zoeken, selecteren en delen. Maak ZIP of PDF, wijzig of converteer afbeeldingen en stuur media naar notities of studio. Klik met de rechtermuisknop op een item op de plank om het op het bureaublad vast te zetten. Deel geselecteerde bestanden via het lokale netwerk met een QR-code of een eenmalige link die 1 tot 60 minuten geldig is. Beide apparaten moeten voor de download op hetzelfde lokale netwerk blijven.",
+          "Bewaar bestanden op de plank om te zoeken, selecteren en delen. Maak ZIP of PDF, wijzig of converteer afbeeldingen en stuur media naar notities of studio. Klik met de rechtermuisknop op een item op de plank om het op het bureaublad vast te zetten. Deel geselecteerde bestanden via het lokale netwerk met een QR-code of een herbruikbare link die 1 tot 60 minuten geldig is. Beide apparaten moeten voor de download op hetzelfde lokale netwerk blijven.",
         points: ['Zoeken en batchacties', 'Afbeeldingen naar PDF en Snelle notities', 'Video’s bewerken in de studio'],
       },
       clipboard: {
@@ -350,9 +350,9 @@ export const nl = createCatalog({
           "Selecteer bestanden of mappen en kies ZIP-compressie in het contextmenu; het archief keert terug naar de plank.",
           "Selecteer afbeeldingen op de plank en kies formaat wijzigen of omzetten; voer de afbeeldingstools uit en geslaagde resultaten keren terug naar de plank.",
           "Selecteer afbeeldingen, video of audio en importeer ze in de mediabibliotheek van de opnamestudio; het huidige project en de tijdlijn blijven behouden.",
-          "Overdracht via lokaal netwerk staat standaard aan. Je kunt dit uitschakelen via Instellingen → Functies. Klik in de overdrachtsbak met rechts op een bestand, map of bewaarde schermafbeelding, of open Acties na het selecteren van meerdere onderdelen. Kies Overdracht via lokaal netwerk en stel de geldigheid in op 1 tot 60 minuten (standaard 10). Klik op Delen starten.",
-          "Scan op een iPhone, Android-apparaat of Windows-pc op hetzelfde vertrouwde lokale netwerk de QR-code. Je kunt ook de gekopieerde link in een browser openen. Klik op Downloaden. Een map of meerdere onderdelen worden als ZIP gedownload.",
-          "De link werkt voor één download vóór de weergegeven vervaltijd. Als een van de apparaten de verbinding met het lokale netwerk verliest, is de link onbereikbaar. Een ongebruikte link kan vóór de vervaltijd weer werken als beide apparaten opnieuw verbinden en de Mac hetzelfde adres houdt. Sluit het venster of schakel de functie uit om de link in te trekken. Bestanden gaan via onversleuteld HTTP."
+          "Overdracht via lokaal netwerk staat standaard aan. Je kunt dit uitschakelen via Instellingen → Functies. Klik in de overdrachtsbak met rechts op een bestand, map of bewaarde schermafbeelding, of open Acties na het selecteren van meerdere onderdelen. Kies Overdracht via lokaal netwerk en voer een geldigheid van 1 tot 60 minuten in (standaard 10). Klik op Delen starten.",
+          "Klik op Link kopiëren om de URL te delen. Scan op een iPhone, Android-apparaat of Windows-pc op hetzelfde vertrouwde lokale netwerk de QR-code. Je kunt ook de gekopieerde link in een browser openen. Klik op Downloaden. Een map of meerdere onderdelen worden als ZIP gedownload.",
+          "Je kunt de link tot de vervaltijd opnieuw gebruiken. Als een van de apparaten de verbinding met het lokale netwerk verliest, is de link onbereikbaar. Als beide apparaten voor de vervaltijd opnieuw verbinding maken met hetzelfde netwerk en de Mac hetzelfde adres houdt, kan de link weer werken. Sluit het venster of schakel de functie uit om de link in te trekken. Bestanden gaan via onversleuteld HTTP."
         ],
         "shortcuts": "Sleep met de aanwijzer. Schudden is apart instelbaar; geen vaste sneltoets nodig.",
         "permissions": "Bestandskiezer en beveiligde bladwijzers geven toegang tot gekozen bestanden. Vastleggen vereist Schermopname.",

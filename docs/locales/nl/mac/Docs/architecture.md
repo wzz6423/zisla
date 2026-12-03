@@ -27,7 +27,7 @@ De kaarten gebruiken panelen die de app niet activeren. Ze staan standaard boven
 
 ## Overdracht via lokaal netwerk
 
-De overdrachtsbak opent de HTTP-listener bij het starten van delen. De listener bindt aan een IPv4-adres van wifi of ethernet en controleert het subnet van de ontvanger. Met de willekeurige URL kan de huidige selectie één keer worden gedownload. Na afronding, verloop, sluiten van het venster, uitschakelen van de functie of afsluiten van de app komen de listener en de bestandsdescriptor vrij. Tijdelijke ZIP-bestanden worden na het openen uit de map verwijderd.
+De overdrachtsbak opent de HTTP-listener bij het starten van delen. De listener bindt aan een IPv4-adres van wifi of ethernet en controleert het subnet van de ontvanger. Met de willekeurige URL kan de selectie meerdere keren worden gedownload tot de vervaltijd. Elke download sluit zijn eigen verbinding. Bij het verlopen of annuleren, een fout in de listener of bij het lezen, of bij het afsluiten van de app komen de listener en bestandsdescriptor vrij. Tijdelijke ZIP-bestanden worden na het openen uit de map verwijderd.
 
 ## Toestand en gelijktijdigheid
 

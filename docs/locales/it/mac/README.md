@@ -29,10 +29,10 @@ Sono supportati macOS 14 e successivi. macOS 26 usa Liquid Glass; macOS 14/15 us
 
 ### Trasferimento sulla rete locale
 
-1. Trasferimento sulla rete locale è attivo per impostazione predefinita. Puoi disattivarlo in Impostazioni → Funzioni. Nella vaschetta, fai clic destro su un file, una cartella o un’istantanea conservata, oppure apri Azioni dopo una selezione multipla. Seleziona Trasferimento sulla rete locale, imposta la validità del link tra 1 e 60 minuti (10 per impostazione predefinita), poi premi Avvia condivisione.
-2. Su un iPhone, un dispositivo Android o un PC Windows collegato alla stessa rete locale fidata, scansiona il codice QR o apri il link copiato nel browser. Premi Scarica. Le cartelle e le selezioni multiple si scaricano in formato ZIP.
+1. Trasferimento sulla rete locale è attivo per impostazione predefinita. Puoi disattivarlo in Impostazioni → Funzioni. Nella vaschetta, fai clic destro su un file, una cartella o un’istantanea conservata, oppure apri Azioni dopo una selezione multipla. Seleziona Trasferimento sulla rete locale, inserisci la validità del link, da 1 a 60 minuti (10 per impostazione predefinita), poi premi Avvia condivisione.
+2. Premi Copia link per condividere l’URL. Su un iPhone, un dispositivo Android o un PC Windows collegato alla stessa rete locale fidata, scansiona il codice QR o apri il link copiato nel browser. Premi Scarica. Le cartelle e le selezioni multiple si scaricano in formato ZIP.
 
-Il link consente un download prima della scadenza indicata. Se uno dei dispositivi perde la connessione alla rete locale, il link è irraggiungibile. Prima della scadenza, un link inutilizzato può tornare a funzionare se entrambi i dispositivi si riconnettono alla stessa rete e il Mac mantiene lo stesso indirizzo. Chiudi la finestra o disattiva la funzione per revocare il link. I file viaggiano su HTTP senza cifratura.
+Puoi riutilizzare il link fino alla scadenza. Se uno dei dispositivi perde la connessione alla rete locale, il link è irraggiungibile. Se entrambi si riconnettono alla stessa rete prima della scadenza e il Mac mantiene l’indirizzo, il link può tornare a funzionare. Chiudi la finestra o disattiva la funzione per revocare il link. I file viaggiano su HTTP senza cifratura.
 
 ### Funzioni tra moduli
 

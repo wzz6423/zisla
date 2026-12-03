@@ -27,7 +27,7 @@ Kartlar, uygulamayı etkinleştirmeyen paneller kullanır. Varsayılan olarak ma
 
 ## Yerel Ağ Aktarımı
 
-Raf, kullanıcı paylaşımı başlatınca HTTP dinleyicisini açar. Dinleyici Wi-Fi veya Ethernet IPv4 adresine bağlanır ve alıcının alt ağını kontrol eder. Rastgele URL, geçerli seçimin bir defa indirilmesine izin verir. Aktarım tamamlandığında, bağlantı sona erdiğinde, pencere veya özellik kapatıldığında ya da uygulamadan çıkıldığında dinleyici ve dosya tanıtıcısı serbest bırakılır. Geçici ZIP dosyalarının dizin girdileri açıldıktan sonra kaldırılır.
+Raf, kullanıcı paylaşımı başlatınca HTTP dinleyicisini açar. Dinleyici Wi-Fi veya Ethernet IPv4 adresine bağlanır ve alıcının alt ağını kontrol eder. Rastgele URL, seçili öğelerin süre dolana kadar birden çok kez indirilmesini sağlar. Her indirme kendi bağlantısını kapatır. Süre dolduğunda, paylaşım iptal edildiğinde, dinleyici veya dosya okuma hatasında ya da uygulamadan çıkıldığında dinleyici ve dosya tanıtıcısı serbest bırakılır. Geçici ZIP dosyalarının dizin girdileri açıldıktan sonra kaldırılır.
 
 ## Durum ve eşzamanlılık
 

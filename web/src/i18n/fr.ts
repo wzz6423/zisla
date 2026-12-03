@@ -83,7 +83,7 @@ export const fr: SiteContent = {
       shelf: {
         name: 'Casier',
         caption:
-          "Gardez vos fichiers sur l’étagère pour chercher, sélectionner et partager. Créez un ZIP ou PDF, redimensionnez ou convertissez les images, puis envoyez vers les notes ou le studio. Faites un clic droit sur un élément du casier pour l’épingler sur le bureau. Partagez les fichiers sélectionnés sur le réseau local par code QR ou par lien à usage unique, valable de 1 à 60 minutes. Les deux appareils doivent rester sur le même réseau local pour le téléchargement.",
+          "Gardez vos fichiers sur l’étagère pour chercher, sélectionner et partager. Créez un ZIP ou PDF, redimensionnez ou convertissez les images, puis envoyez vers les notes ou le studio. Faites un clic droit sur un élément du casier pour l’épingler sur le bureau. Partagez les fichiers sélectionnés sur le réseau local par code QR ou par lien réutilisable, valable de 1 à 60 minutes. Les deux appareils doivent rester sur le même réseau local pour le téléchargement.",
         points: ['Recherche et actions groupées', 'Images vers PDF et Notes rapides', 'Montage vidéo dans le studio'],
       },
       clipboard: {
@@ -385,9 +385,9 @@ export const fr: SiteContent = {
           "Sélectionnez des fichiers ou dossiers et choisissez la compression ZIP dans le menu contextuel ; l’archive revient sur l’étagère.",
           "Sélectionnez les images de l’étagère et choisissez le redimensionnement ou la conversion de format ; lancez les outils d’image pour renvoyer les résultats réussis sur l’étagère.",
           "Sélectionnez des images, vidéos ou fichiers audio et importez-les dans la bibliothèque du studio ; le projet et la chronologie actuels sont conservés.",
-          "Le transfert sur le réseau local est activé par défaut. Vous pouvez le désactiver dans Réglages → Fonctions. Dans le plateau de transfert, faites un clic droit sur un fichier, un dossier ou une capture mise de côté, ou ouvrez Actions après une sélection multiple. Choisissez Transfert sur le réseau local, réglez la validité du lien entre 1 et 60 minutes (10 par défaut), puis cliquez sur Démarrer le partage.",
-          "Sur un iPhone, un appareil Android ou un PC Windows connecté au même réseau local de confiance, scannez le code QR ou ouvrez le lien copié dans le navigateur, puis cliquez sur Télécharger. Un dossier ou plusieurs éléments sont téléchargés sous forme de ZIP.",
-          "Le lien permet un téléchargement avant l’expiration indiquée. Si l’un des appareils quitte le réseau local, le lien devient inaccessible. Un lien inutilisé peut fonctionner à nouveau avant son expiration si les appareils se reconnectent au même réseau et que le Mac garde son adresse. Fermez la fenêtre ou désactivez la fonction pour révoquer le lien. Les fichiers sont transférés en HTTP non chiffré."
+          "Le transfert sur le réseau local est activé par défaut. Vous pouvez le désactiver dans Réglages → Fonctions. Dans le plateau de transfert, faites un clic droit sur un fichier, un dossier ou une capture mise de côté, ou ouvrez Actions après une sélection multiple. Choisissez Transfert sur le réseau local, saisissez une durée de validité de 1 à 60 minutes (10 par défaut), puis cliquez sur Démarrer le partage.",
+          "Cliquez sur Copier le lien pour partager l’URL. Sur un iPhone, un appareil Android ou un PC Windows connecté au même réseau local de confiance, scannez le code QR ou ouvrez le lien copié dans le navigateur, puis cliquez sur Télécharger. Un dossier ou plusieurs éléments sont téléchargés sous forme de ZIP.",
+          "Vous pouvez réutiliser le lien jusqu’à son expiration. Si l’un des appareils quitte le réseau local, le lien devient inaccessible. Si les appareils se reconnectent au même réseau avant l’expiration et que le Mac garde son adresse, le lien peut fonctionner à nouveau. Fermez la fenêtre ou désactivez la fonction pour révoquer le lien. Les fichiers sont transférés en HTTP non chiffré."
         ],
         "shortcuts": "Glissement au pointeur. Le geste de secousse se règle séparément ; aucun raccourci fixe requis.",
         "permissions": "Le sélecteur et les signets sécurisés donnent accès aux fichiers choisis. Une capture nécessite Enregistrement de l’écran.",

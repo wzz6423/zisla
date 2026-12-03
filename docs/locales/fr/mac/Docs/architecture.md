@@ -27,7 +27,7 @@ Les cartes utilisent des panneaux sans activation. Par défaut, elles se placent
 
 ## Transfert sur le réseau local
 
-Le plateau ouvre une écoute HTTP au démarrage du partage. Elle se lie à une adresse IPv4 Wi-Fi ou Ethernet et vérifie le sous-réseau du destinataire. Le lien aléatoire autorise un seul téléchargement de la sélection. L'écoute et le descripteur du fichier sont libérés à la fin du transfert, à l'expiration, à la fermeture de la fenêtre, à la désactivation ou à la fermeture de l'application. Les fichiers ZIP temporaires sont retirés du répertoire après l'ouverture.
+Le plateau ouvre une écoute HTTP au démarrage du partage. Elle se lie à une adresse IPv4 Wi-Fi ou Ethernet et vérifie le sous-réseau du destinataire. Le lien aléatoire autorise plusieurs téléchargements de la sélection jusqu’à son expiration. Chaque téléchargement ferme sa propre connexion. L’écoute et le descripteur de fichier sont libérés à l’expiration, à l’annulation, si l’écoute ou la lecture échoue, ou à la fermeture de l’application. Les fichiers ZIP temporaires sont retirés du répertoire après l'ouverture.
 
 ## État et concurrence
 

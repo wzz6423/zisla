@@ -708,7 +708,7 @@ struct SettingsView: View {
                     )
                     .disabled(!model.settingsStore.settings.fileShelfEnabled)
                     rowDivider
-                    featureToggle("局域网快传", detail: "在中转站为所选文件生成一次性下载链接",
+                    featureToggle("局域网快传", detail: "在中转站为所选文件生成限时下载链接",
                                   symbol: "qrcode", keyPath: \.shelfLANTransferEnabled, isNested: true)
                         .disabled(!model.settingsStore.settings.fileShelfEnabled)
                     rowDivider

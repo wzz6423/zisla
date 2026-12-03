@@ -82,7 +82,7 @@ export const de: SiteContent = {
       shelf: {
         name: 'Ablage',
         caption:
-          "Dateien auf der Ablage suchen, auswählen und teilen. ZIP oder PDF erstellen, Bilder skalieren oder konvertieren und an Notizen oder das Studio senden. Klicken Sie mit der rechten Maustaste auf einen Eintrag in der Ablage, um ihn auf dem Schreibtisch anzuheften. Teile ausgewählte Dateien per LAN-Übertragung über einen QR-Code oder Einmallink mit 1 bis 60 Minuten Gültigkeit. Zum Download müssen beide Geräte im selben lokalen Netzwerk bleiben.",
+          "Dateien auf der Ablage suchen, auswählen und teilen. ZIP oder PDF erstellen, Bilder skalieren oder konvertieren und an Notizen oder das Studio senden. Klicken Sie mit der rechten Maustaste auf einen Eintrag in der Ablage, um ihn auf dem Schreibtisch anzuheften. Teile ausgewählte Dateien per LAN-Übertragung über einen QR-Code oder einen Link, der 1 bis 60 Minuten gültig ist und mehrfach verwendet werden kann. Zum Download müssen beide Geräte im selben lokalen Netzwerk bleiben.",
         points: ['Suche und Sammelaktionen', 'Bilder als PDF und Schnellnotizen', 'Videos im Studio bearbeiten'],
       },
       clipboard: {
@@ -380,9 +380,9 @@ export const de: SiteContent = {
           "Wähle Dateien oder Ordner und die ZIP-Komprimierung im Kontextmenü; das Archiv erscheint wieder in der Ablage.",
           "Wähle Bilder in der Ablage und Größenänderung oder Formatkonvertierung; führe die Bildwerkzeuge aus, damit erfolgreiche Ergebnisse in die Ablage zurückkehren.",
           "Wähle Bilder, Video oder Audio und importiere sie in die Medienbibliothek des Aufnahmestudios; das aktuelle Projekt und die Zeitleiste bleiben erhalten.",
-          "Die LAN-Übertragung ist standardmäßig aktiv. Du kannst sie unter Einstellungen → Funktionen abschalten. Klicke in der Übergabeablage mit der rechten Maustaste auf eine Datei, einen Ordner oder ein abgelegtes Bildschirmfoto. Öffne bei einer Mehrfachauswahl das Aktionsmenü. Wähle LAN-Übertragung und stelle die Linkgültigkeit auf 1 bis 60 Minuten ein (Standard: 10). Klicke auf Teilen starten.",
-          "Scanne auf einem iPhone, Android-Gerät oder Windows-PC im selben vertrauenswürdigen lokalen Netzwerk den QR-Code. Du kannst den kopierten Link auch im Browser öffnen. Klicke auf Herunterladen. Ordner oder mehrere Elemente werden als ZIP geladen.",
-          "Der Link erlaubt einen Download bis zum angezeigten Ablauf. Wird eines der Geräte vom lokalen Netzwerk getrennt, ist der Link nicht erreichbar. Verbinden sich beide Geräte wieder mit demselben Netzwerk und behält der Mac seine Adresse, kann ein unbenutzter Link vor Ablauf wieder funktionieren. Schließe das Fenster oder deaktiviere die LAN-Übertragung, um den Link zu widerrufen. Dateien werden per unverschlüsseltem HTTP übertragen."
+          "Die LAN-Übertragung ist standardmäßig aktiv. Du kannst sie unter Einstellungen → Funktionen abschalten. Klicke in der Übergabeablage mit der rechten Maustaste auf eine Datei, einen Ordner oder ein abgelegtes Bildschirmfoto. Öffne bei einer Mehrfachauswahl das Aktionsmenü. Wähle LAN-Übertragung und gib für die Linkgültigkeit 1 bis 60 Minuten ein (Standard: 10). Klicke auf Teilen starten.",
+          "Klicke auf Link kopieren, um die URL zu teilen. Scanne auf einem iPhone, Android-Gerät oder Windows-PC im selben vertrauenswürdigen lokalen Netzwerk den QR-Code. Du kannst den kopierten Link auch im Browser öffnen. Klicke auf Herunterladen. Ordner oder mehrere Elemente werden als ZIP geladen.",
+          "Du kannst den Link bis zum Ablauf mehrfach verwenden. Wird eines der Geräte vom lokalen Netzwerk getrennt, ist der Link nicht erreichbar. Verbinden sich beide Geräte vor Ablauf wieder mit demselben Netzwerk und behält der Mac seine Adresse, kann der Link wieder funktionieren. Schließe das Fenster oder deaktiviere die LAN-Übertragung, um den Link zu widerrufen. Dateien werden per unverschlüsseltem HTTP übertragen."
         ],
         "shortcuts": "Mit dem Zeiger ziehen. Die Schüttelgeste ist separat einstellbar; kein festes Tastenkürzel nötig.",
         "permissions": "Dateiauswahl und sichere Lesezeichen erlauben Zugriff auf ausgewählte Dateien. Bildschirmfotos benötigen Bildschirmaufnahme.",
