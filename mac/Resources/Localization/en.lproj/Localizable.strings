@@ -3547,7 +3547,7 @@
 
 "系统打不开应用时提醒" = "Notify When macOS Cannot Open an App";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Requires Accessibility access; uses system window events without periodic scanning";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. You can enable “Notify When macOS Cannot Open an App”. If its path cannot be identified, copy or drag in the .app.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. “Notify When macOS Cannot Open an App” is on by default. If its path cannot be identified, copy the .app or drag it to the Shelf.";
 "保留 HDR" = "Preserve HDR";
 "小雨" = "Light rain";
 "中雨" = "Moderate rain";
@@ -3823,6 +3823,16 @@
 "编辑日程" = "Edit Calendar Item";
 
 "按下 C 复制颜色" = "Press C to copy color";
+
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Quick Notes and Clipboard Match";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "When you copy text, find entries in Quick Notes and Clipboard containing it and copy the match";
+"匹配优先级" = "Match Priority";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Which source takes priority when both Quick Notes and Clipboard history match";
+"随记优先" = "Quick Notes First";
+"剪贴板优先" = "Clipboard First";
+"来自随记" = "From Quick Notes";
+"来自剪贴板" = "From Clipboard";
 
 "复制 SSH 目标" = "Copy SSH Target";
 "复制 SSH 命令" = "Copy SSH Command";

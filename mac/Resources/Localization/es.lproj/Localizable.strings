@@ -3548,7 +3548,7 @@
 
 "系统打不开应用时提醒" = "Avisar cuando macOS no pueda abrir una app";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Requiere acceso de Accesibilidad; usa eventos de ventanas del sistema sin análisis periódicos";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Puedes activar «Avisar cuando macOS no pueda abrir una app». Si no se identifica la ruta, copia o arrastra la .app al Estante.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. «Avisar cuando macOS no pueda abrir una app» está activado de forma predeterminada. Si no se identifica la ruta, copia el archivo .app o arrástralo al Estante.";
 "保留 HDR" = "Conservar HDR";
 "小雨" = "Lluvia ligera";
 "中雨" = "Lluvia moderada";
@@ -3824,6 +3824,16 @@
 "编辑日程" = "Editar elemento del calendario";
 
 "按下 C 复制颜色" = "Pulsa C para copiar el color";
+
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Coincidencia en Notas Rápidas y Portapapeles";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Al copiar texto, busca entradas en Notas Rápidas y Portapapeles que lo contengan y copia el resultado";
+"匹配优先级" = "Prioridad de coincidencia";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Qué origen tiene prioridad cuando coinciden Notas Rápidas y el historial del portapapeles";
+"随记优先" = "Notas Rápidas primero";
+"剪贴板优先" = "Portapapeles primero";
+"来自随记" = "De Notas Rápidas";
+"来自剪贴板" = "Del Portapapeles";
 
 "复制 SSH 目标" = "Copiar destino SSH";
 "复制 SSH 命令" = "Copiar comando SSH";
