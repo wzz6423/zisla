@@ -111,20 +111,18 @@ struct CommandPaletteView: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 18))
                     .focused($focusedField, equals: .search)
-                if !session.query.isEmpty {
-                    Button {
-                        session.query = ""
-                        focusedField = .search
-                    } label: {
-                        Label(AppLocalization.text("清除"), systemImage: "xmark.circle.fill")
-                            .labelStyle(.iconOnly)
-                            .foregroundStyle(.secondary)
-                            .frame(width: 24, height: 24)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help(AppLocalization.text("清除"))
+                Button {
+                    session.query = ""
+                    focusedField = .search
+                } label: {
+                    Label(AppLocalization.text("清除"), systemImage: "xmark.circle.fill")
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .help(AppLocalization.text("清除"))
             }
             .disabled(session.isRunning)
             .padding(16)

@@ -169,8 +169,8 @@ export const id = createCatalog({
       commandPalette: {
         title: 'Palet Perintah',
         description:
-          'Cari modul pulau, sakelar, pengaturan, dan alat lewat papan ketik untuk langsung membuka tujuan atau mengubah sakelar. Mendukung pencarian dalam semua bahasa yang didukung serta pinyin Mandarin lengkap maupun inisial. Aktifkan Pintasan Apple di kelompok pengaturan yang sama untuk menjalankan pintasan di Mac ini, atau kirim permintaan ke profil masuk AI CLI yang diimpor dan baca jawabannya di dalam palet. Aktifkan di Pengaturan → Fitur → Jendela; terbuka dengan ⌥⌘K secara bawaan atau pintasan global pilihan Anda. Palet mengikuti pengaturan kaca buram atau Liquid Glass pada pulau, dengan bagian atas hitam dan bagian bawah tembus cahaya.',
-        detail: 'Pencarian multibahasa dan pinyin · Pintasan Apple dan AI CLI · Bawaan ⌥⌘K',
+          "Cari modul pulau, sakelar, pengaturan, dan alat lewat papan ketik untuk langsung membuka tujuan atau mengubah sakelar. Mendukung pencarian dalam semua bahasa yang didukung serta pinyin Mandarin lengkap maupun inisial. Aktifkan Pintasan Apple di Pengaturan Lain untuk menjalankan pintasan di Mac ini, atau kirim permintaan ke profil masuk AI CLI yang diimpor dan baca jawabannya di dalam palet. Palet Perintah aktif secara bawaan. Kelola sakelarnya di Pengaturan → Fitur → Jendela. Atur pintasan dan Pintasan Apple di Pengaturan → Info → Pengaturan Lain, halaman terakhir dalam kelompok Info. Pilihan dan pintasan yang tersimpan tetap dipertahankan. Terbuka dengan ⇧⌘S secara bawaan atau pintasan global pilihan Anda. Palet mengikuti pengaturan kaca buram atau Liquid Glass pada pulau, dengan bagian atas hitam dan bagian bawah tembus cahaya.",
+        detail: 'Pencarian multibahasa dan pinyin · Pintasan Apple dan AI CLI · Bawaan ⇧⌘S',
       },
     },
   },
@@ -221,14 +221,14 @@ export const id = createCatalog({
       "command-palette": {
         "title": "Palet Perintah",
         "summary": "Cari modul pulau, sakelar, pengaturan, dan alat dengan papan ketik.",
-        "entry": "Aktifkan Palet Perintah di Pengaturan → Fitur → Jendela.",
+        "entry": "Palet Perintah aktif secara bawaan. Kelola sakelarnya di Pengaturan → Fitur → Jendela. Atur pintasan dan Pintasan Apple di Pengaturan → Info → Pengaturan Lain, halaman terakhir dalam kelompok Info. Pilihan dan pintasan yang tersimpan tetap dipertahankan.",
         "steps": [
-          "Buka palet dan ketik nama atau sebagian nama. Pilih hasil untuk membuka tujuannya atau mengubah sakelar. Cari dalam bahasa apa pun yang didukung atau gunakan pinyin Mandarin, seperti baochiliangping, bao chi liang ping, atau inisial bclp. Klik × untuk menghapus pencarian dan menampilkan daftar lengkap.",
+          "Buka palet dan ketik nama atau sebagian nama. Pilih hasil untuk membuka tujuannya atau mengubah sakelar. Cari dalam bahasa apa pun yang didukung atau gunakan pinyin Mandarin, seperti baochiliangping, bao chi liang ping, atau inisial bclp. Klik × untuk menghapus pencarian dan menampilkan daftar lengkap. Tombol × tetap terlihat saat pencarian kosong. Setelah dihapus, fokus tetap berada di kolom pencarian.",
           "Palet mengikuti pengaturan kaca buram atau Liquid Glass pada pulau, dengan bagian atas hitam dan bagian bawah tembus cahaya. Untuk menyertakan palet yang terbuka dalam tangkapan layar, tekan pintasan tangkapan layar Zisla lalu seret untuk memilih area palet.",
-          "Aktifkan Pintasan Apple di kelompok pengaturan yang sama untuk menampilkan pintasan yang sudah ada di Mac ini. Pilih pintasan untuk menjalankannya.",
+          "Di Pengaturan → Info → Pengaturan Lain, aktifkan Pintasan Apple untuk menampilkan pintasan yang sudah ada di Mac ini. Pilih pintasan untuk menjalankannya.",
           "Pilih profil masuk AI CLI yang telah diimpor, masukkan permintaan, lalu pilih Jalankan. CLI harus tersedia dan fitur pemantauan progres dan penggunaan AI harus aktif."
         ],
-        "shortcuts": "Pintasan bawaan adalah ⌥⌘K. Anda juga dapat merekam pintasan global lain, seperti ⌘K. Tekan lagi pintasan ini atau tekan Esc untuk menutup Palet Perintah. Gunakan ↑ dan ↓ untuk berpindah serta Return untuk memilih.",
+        "shortcuts": "Pintasan bawaan adalah ⇧⌘S. Anda juga dapat merekam pintasan global lain, seperti ⌘K. Tekan lagi pintasan ini atau tekan Esc untuk menutup Palet Perintah. Gunakan ↑ dan ↓ untuk berpindah serta Return untuk memilih.",
         "permissions": "Pintasan Apple dan AI CLI yang dikonfigurasi menerapkan izin dan persyaratan masuknya masing-masing.",
         "output": "macOS menjalankan pintasan yang dipilih. Jawaban CLI muncul di palet."
       },

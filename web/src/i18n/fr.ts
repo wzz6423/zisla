@@ -286,8 +286,8 @@ export const fr: SiteContent = {
       commandPalette: {
         title: 'Palette de commandes',
         description:
-          'Recherchez au clavier les modules de l’îlot, les interrupteurs, les réglages et les outils pour ouvrir une destination ou basculer une option. La recherche fonctionne dans toutes les langues prises en charge, ainsi qu’en pinyin chinois complet ou par initiales. Activez Raccourcis Apple dans le même groupe pour lancer les raccourcis présents sur ce Mac, ou envoyez une demande à un profil de connexion importé d’une IA en ligne de commande et lisez la réponse dans la palette. Activez-la dans Réglages → Fonctionnalités → Fenêtre ; elle s’ouvre par défaut avec ⌥⌘K ou un raccourci global personnalisé. La palette reprend le réglage de verre dépoli ou de Liquid Glass de l’îlot, avec un haut noir et un bas translucide.',
-        detail: 'Recherche multilingue et pinyin · Raccourcis Apple et IA CLI · ⌥⌘K par défaut',
+          "Recherchez au clavier les modules de l’îlot, les interrupteurs, les réglages et les outils pour ouvrir une destination ou basculer une option. La recherche fonctionne dans toutes les langues prises en charge, ainsi qu’en pinyin chinois complet ou par initiales. Activez Raccourcis Apple dans Autres réglages pour lancer les raccourcis présents sur ce Mac, ou envoyez une demande à un profil de connexion importé d’une IA en ligne de commande et lisez la réponse dans la palette. La palette de commandes est activée par défaut. Son interrupteur se trouve dans Réglages → Fonctions → Fenêtre. Configurez son raccourci et Raccourcis Apple dans Réglages → Infos → Autres réglages, dernière page du groupe Infos. Les choix et raccourcis enregistrés sont conservés. Elle s’ouvre par défaut avec ⇧⌘S ou un raccourci global personnalisé. La palette reprend le réglage de verre dépoli ou de Liquid Glass de l’îlot, avec un haut noir et un bas translucide.",
+        detail: 'Recherche multilingue et pinyin · Raccourcis Apple et IA CLI · ⇧⌘S par défaut',
       },
     },
   },
@@ -354,14 +354,14 @@ export const fr: SiteContent = {
       "command-palette": {
         "title": "Palette de commandes",
         "summary": "Recherchez au clavier les modules de l’îlot, les interrupteurs et les outils, ou ouvrez un réglage précis.",
-        "entry": "Activez Palette de commandes dans Réglages → Fonctionnalités → Fenêtre.",
+        "entry": "La palette de commandes est activée par défaut. Son interrupteur se trouve dans Réglages → Fonctions → Fenêtre. Configurez son raccourci et Raccourcis Apple dans Réglages → Infos → Autres réglages, dernière page du groupe Infos. Les choix et raccourcis enregistrés sont conservés.",
         "steps": [
-          "Ouvrez la palette et saisissez tout ou partie d’un nom. Sélectionnez un résultat pour ouvrir la destination ou basculer l’interrupteur. Recherchez dans une langue prise en charge ou utilisez le pinyin chinois, par exemple baochiliangping, bao chi liang ping ou les initiales bclp. Cliquez sur × pour effacer la recherche et retrouver la liste complète.",
+          "Ouvrez la palette et saisissez tout ou partie d’un nom. Sélectionnez un résultat pour ouvrir la destination ou basculer l’interrupteur. Recherchez dans une langue prise en charge ou utilisez le pinyin chinois, par exemple baochiliangping, bao chi liang ping ou les initiales bclp. Cliquez sur × pour effacer la recherche et retrouver la liste complète. Le bouton × reste visible lorsque la recherche est vide. Après l’effacement, le champ de recherche conserve le focus.",
           "La palette reprend le réglage de verre dépoli ou de Liquid Glass de l’îlot, avec un haut noir et un bas translucide. Pour inclure la palette ouverte dans une capture, utilisez le raccourci de capture de Zisla et délimitez la palette par glissement.",
-          "Dans le même groupe de réglages, activez Raccourcis Apple pour afficher les raccourcis déjà présents sur ce Mac. Sélectionnez un raccourci pour l’exécuter.",
+          "Dans Réglages → Infos → Autres réglages, activez Raccourcis Apple pour afficher les raccourcis déjà présents sur ce Mac. Sélectionnez un raccourci pour l’exécuter.",
           "Choisissez un profil de connexion importé pour une IA en ligne de commande, saisissez votre demande et choisissez Exécuter. L’outil doit être disponible et le suivi de l’activité et de l’utilisation de l’IA doit être activé."
         ],
-        "shortcuts": "Utilisez ⌥⌘K par défaut ou enregistrez un autre raccourci global, par exemple ⌘K. Appuyez de nouveau sur ce raccourci ou sur Esc pour fermer la palette de commandes. Utilisez ↑ et ↓ pour vous déplacer et Retour pour sélectionner.",
+        "shortcuts": "Utilisez ⇧⌘S par défaut ou enregistrez un autre raccourci global, par exemple ⌘K. Appuyez de nouveau sur ce raccourci ou sur Esc pour fermer la palette de commandes. Utilisez ↑ et ↓ pour vous déplacer et Retour pour sélectionner.",
         "permissions": "Les raccourcis Apple et l’outil d’IA configuré appliquent leurs propres autorisations et règles de connexion.",
         "output": "macOS exécute le raccourci sélectionné. Les réponses de l’outil d’IA s’affichent dans la palette."
       },

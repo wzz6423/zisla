@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import SwiftUI
 import Testing
 import ZislaCore
 @testable import ZislaKit
@@ -102,7 +103,7 @@ struct CommandPaletteTests {
     }
 
     @Test
-    func appleIntegrationCanBeSwitchedWithoutChangingTheExistingSettingsRoute() throws {
+    func appleIntegrationAndShortcutSettingsUseTheOtherSettingsPage() throws {
         let shortcut = AppleShortcut(id: UUID(), name: "Work Calendar")
         var settings = FeatureSettings.default
         settings.commandPaletteEnabled = true
@@ -115,26 +116,32 @@ struct CommandPaletteTests {
             let index = CommandPaletteSearchIndex(commands, locale: english)
             let results = index.results(matching: "command palette shortcut")
             let result = try #require(results.first {
-                $0.action == .section(.features, .row("命令面板快捷键"))
+                $0.action == .section(.otherSettings, .row("命令面板快捷键"))
             })
             guard case let .section(section, anchor) = result.action else {
                 Issue.record("Expected a typed Settings destination")
                 return
             }
             input.select(section, searchTarget: anchor)
-            #expect(input.selection == .features)
+            #expect(input.selection == .otherSettings)
             #expect(input.searchTarget == .row("命令面板快捷键"))
         }
         settings.commandPaletteEnabled = false
-        #expect(!CommandPaletteCatalog.commands(settings: settings, locale: english).contains {
-            $0.action == .section(.features, .row("命令面板快捷键"))
-        })
+        let items = SettingsSearchIndex.items(settings: settings)
+        for title in ["命令面板快捷键", "Apple 快捷指令"] {
+            #expect(items.filter { $0.title == title }.map(\.section) == [.otherSettings])
+        }
+        #expect(items.filter { $0.title == "命令面板" }.map(\.section) == [.features])
+        #expect(SettingsSection.otherSettings.isVisible(settings: settings))
+        #expect(SettingsSection.allCases.filter { $0.group == .information }.last == .otherSettings)
     }
 
     @Test
     func hotkeyAllowsCommandKAndRejectsUnmodifiedKeysOrInstalledFeatureConflicts() {
         let commandK = VoiceInputHotkeyPreset(keyCode: 40, carbonModifiers: UInt32(cmdKey), keyDisplayName: "K")
         var settings = FeatureSettings.default
+        #expect(CommandPaletteHotkey(settings: settings) == .available(FeatureSettings.default.commandPaletteHotkey))
+        settings.commandPaletteEnabled = false
         #expect(CommandPaletteHotkey(settings: settings) == .disabled)
         settings.commandPaletteEnabled = true
         settings.screenshotEnabled = true
@@ -221,6 +228,71 @@ struct CommandPaletteTests {
             #expect(session.results == initialResults)
             #expect(session.selectedCommand == initialResults.first)
         }
+    }
+
+    @Test
+    func searchClearButtonStaysVisibleAndClearsThroughItsRenderedAction() async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let suite = "Zisla.CommandPalette.Clear.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let settings = FeatureSettingsStore(defaults: defaults)
+        defer {
+            settings.flushPendingChanges()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let session = CommandPaletteSession(locale: english)
+        let commands = CommandPaletteCatalog.commands(settings: .default, locale: english)
+        session.updateCommands(commands)
+        let host = NSHostingView(rootView: CommandPaletteView(
+            session: session, settingsStore: settings, choose: { _ in }, submit: {}, back: {}
+        ).environment(\.locale, english))
+        host.sizingOptions = []
+        let window = CommandPaletteWindow(contentRect: .init(x: -100_000, y: -100_000, width: 560, height: 360),
+                                          styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+
+        func clearButton() async throws -> NSObject {
+            for _ in 0..<3 {
+                host.layoutSubtreeIfNeeded()
+                host.displayIfNeeded()
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            }
+            func children(_ object: NSObject) -> [NSObject] {
+                guard object.responds(to: NSSelectorFromString("accessibilityChildren")) else { return [object] }
+                return [object] + (object.value(forKey: "accessibilityChildren") as? [NSObject] ?? []).flatMap(children)
+            }
+            return try #require(children(host).first {
+                $0.responds(to: NSSelectorFromString("accessibilityRole"))
+                    && $0.value(forKey: "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue
+                    && $0.value(forKey: "accessibilityLabel") as? String == AppLocalization.text("清除")
+            }, "Clear must remain a rendered button, including when search is empty")
+        }
+
+        var clearFrame: CGRect?
+        for query in ["", "settings", "missing-∅", " "] {
+            session.query = query
+            let button = try await clearButton()
+            let frame = try #require(button as? any NSAccessibilityElementProtocol).accessibilityFrame()
+            #expect(frame.width >= 24 && frame.height >= 24)
+            if let clearFrame { #expect(frame == clearFrame, "Clear must keep its position as the query changes") }
+            clearFrame = frame
+            #expect(button.value(forKey: "accessibilityEnabled") as? Bool == true)
+            try #require(button.responds(to: NSSelectorFromString("accessibilityPerformPress")))
+            _ = button.perform(NSSelectorFromString("accessibilityPerformPress"))
+            _ = try await clearButton()
+            #expect(session.query.isEmpty)
+            #expect(session.results == commands)
+            #expect(session.selectedCommand == commands.first)
+        }
+        session.query = "settings"
+        session.isRunning = true
+        let button = try await clearButton()
+        #expect(button.value(forKey: "accessibilityEnabled") as? Bool == false)
+        #expect(session.query == "settings")
+        #expect(!window.isVisible)
     }
 
     @Test

@@ -97,7 +97,7 @@ enum SettingsSearchIndex {
         ])
         entry(.features, "命令面板", anchor: .row("命令面板"),
               keywords: ["搜索命令", "Apple 快捷指令", "command palette"])
-        if settings.commandPaletteEnabled { rows(.features, ["命令面板快捷键", "Apple 快捷指令"]) }
+        rows(.otherSettings, ["命令面板快捷键", "Apple 快捷指令"])
         entry(.features, "系统状态与清理", anchor: .row("系统状态与清理"),
               keywords: ["电池监控"])
         entry(.features, "自动切换电源模式", anchor: .row("自动切换电源模式"),

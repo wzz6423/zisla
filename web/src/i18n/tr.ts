@@ -170,8 +170,8 @@ export const tr = createCatalog({
       commandPalette: {
         title: 'Komut Paleti',
         description:
-          'Ada modüllerini, açma kapama seçeneklerini, ayarları ve araçları klavyeyle arayıp ilgili yeri açın veya seçeneği hemen değiştirin. Desteklenen tüm dillerde ve Çince pinyin ile baş harfleriyle aramayı destekler. Aynı ayar grubunda Apple Kestirmeleri’ni açarak bu Mac’teki kestirmeleri çalıştırabilir ya da içe aktarılan yapay zekâ CLI oturum açma profiline istem gönderip yanıtı palette okuyabilirsiniz. Ayarlar → Özellikler → Pencere bölümünden etkinleştirilir; varsayılan olarak ⌥⌘K veya özel bir genel kestirmeyle açılır. Palet, adanın buzlu cam veya Liquid Glass ayarını izler. Üst kısmı siyah, alt kısmı yarı saydamdır.',
-        detail: 'Çok dilli ve pinyin arama · Apple Kestirmeleri ve AI CLI · Varsayılan ⌥⌘K',
+          "Ada modüllerini, açma kapama seçeneklerini, ayarları ve araçları klavyeyle arayıp ilgili yeri açın veya seçeneği hemen değiştirin. Desteklenen tüm dillerde ve Çince pinyin ile baş harfleriyle aramayı destekler. Diğer Ayarlar bölümünde Apple Kestirmeleri’ni açarak bu Mac’teki kestirmeleri çalıştırabilir ya da içe aktarılan yapay zekâ CLI oturum açma profiline istem gönderip yanıtı palette okuyabilirsiniz. Komut Paleti varsayılan olarak açıktır. Ana anahtarı Ayarlar → Özellikler → Pencere bölümünden yönetin. Kestirmeyi ve Apple Kestirmeleri’ni Bilgi grubunun son sayfası olan Ayarlar → Bilgi → Diğer Ayarlar bölümünde yapılandırın. Kaydedilmiş seçimler ve kestirmeler korunur. Varsayılan olarak ⇧⌘S veya özel bir genel kestirmeyle açılır. Palet, adanın buzlu cam veya Liquid Glass ayarını izler. Üst kısmı siyah, alt kısmı yarı saydamdır.",
+        detail: 'Çok dilli ve pinyin arama · Apple Kestirmeleri ve AI CLI · Varsayılan ⇧⌘S',
       },
     },
   },
@@ -222,14 +222,14 @@ export const tr = createCatalog({
       "command-palette": {
         "title": "Komut Paleti",
         "summary": "Ada modüllerini, açma kapama seçeneklerini, ayarları ve araçları klavyeyle arayın.",
-        "entry": "Ayarlar → Özellikler → Pencere bölümünde Komut Paleti’ni açın.",
+        "entry": "Komut Paleti varsayılan olarak açıktır. Ana anahtarı Ayarlar → Özellikler → Pencere bölümünden yönetin. Kestirmeyi ve Apple Kestirmeleri’ni Bilgi grubunun son sayfası olan Ayarlar → Bilgi → Diğer Ayarlar bölümünde yapılandırın. Kaydedilmiş seçimler ve kestirmeler korunur.",
         "steps": [
-          "Paleti açın ve bir adın tamamını veya bir bölümünü yazın. İlgili yeri açmak veya seçeneği değiştirmek için sonucu seçin. Desteklenen dillerden herhangi birinde arayın veya baochiliangping, bao chi liang ping ya da bclp baş harfleri gibi Çince pinyin kullanın. Aramayı temizlemek ve tam listeyi görmek için × simgesine tıklayın.",
+          "Paleti açın ve bir adın tamamını veya bir bölümünü yazın. İlgili yeri açmak veya seçeneği değiştirmek için sonucu seçin. Desteklenen dillerden herhangi birinde arayın veya baochiliangping, bao chi liang ping ya da bclp baş harfleri gibi Çince pinyin kullanın. Aramayı temizlemek ve tam listeyi görmek için × simgesine tıklayın. Arama boşken × düğmesi görünür kalır. Temizledikten sonra odak arama alanında kalır.",
           "Palet, adanın buzlu cam veya Liquid Glass ayarını izler. Üst kısmı siyah, alt kısmı yarı saydamdır. Açık paleti ekran görüntüsüne almak için Zisla’nın ekran görüntüsü kestirmesine basın ve sürükleyerek paletin alanını seçin.",
-          "Aynı ayar grubunda Apple Kestirmeleri’ni açarak bu Mac’teki mevcut kestirmeleri listeleyin. Çalıştırmak istediğiniz kestirmeyi seçin.",
+          "Ayarlar → Bilgi → Diğer Ayarlar bölümünde Apple Kestirmeleri’ni açarak bu Mac’teki mevcut kestirmeleri listeleyin. Çalıştırmak istediğiniz kestirmeyi seçin.",
           "İçe aktarılan yapay zekâ CLI oturum açma profilini seçin, bir istem girin ve Çalıştır’ı seçin. CLI kullanılabilir olmalı, yapay zekâ ilerleme ve kullanım takibi açık olmalıdır."
         ],
-        "shortcuts": "Varsayılan kestirme ⌥⌘K’dir. ⌘K gibi başka bir genel kestirme kaydedebilirsiniz. Komut Paleti’ni kapatmak için bu kestirmeye tekrar basın veya Esc tuşuna basın. ↑ ve ↓ ile ilerleyin, Return ile seçin.",
+        "shortcuts": "Varsayılan kestirme ⇧⌘S’dir. ⌘K gibi başka bir genel kestirme kaydedebilirsiniz. Komut Paleti’ni kapatmak için bu kestirmeye tekrar basın veya Esc tuşuna basın. ↑ ve ↓ ile ilerleyin, Return ile seçin.",
         "permissions": "Apple Kestirmeleri ve yapılandırılan yapay zekâ CLI kendi izinlerini ve oturum açma gerekliliklerini uygular.",
         "output": "macOS seçili kestirmeyi çalıştırır. CLI yanıtları palette görünür."
       },

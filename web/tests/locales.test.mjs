@@ -182,7 +182,7 @@ test('command palette help and documentation are authored in all 17 languages', 
     }
     assert.deepEqual(JSON.parse(JSON.stringify(guide)), site.getSiteContent(locale).help.guides[id],
       `${locale} avoids a catalog fallback`);
-    assert.match(guide.shortcuts, /⌥⌘K.*⌘K.*Esc/u);
+    assert.match(guide.shortcuts, /⇧⌘S.*⌘K.*Esc/u);
     assert.equal(guide.steps.length, 4);
     assert.ok(guide.steps[0].includes('×'), `${locale} documents clearing search`);
     assert.ok(guide.steps[1].includes('Liquid Glass'), `${locale} documents palette appearance`);
@@ -206,6 +206,8 @@ test('command palette help and documentation are authored in all 17 languages', 
       if (path.includes('mac/')) {
         for (const query of pinyinQueries) assert.ok(markdown.includes(query), path);
         assert.ok(markdown.includes('×'), path);
+        assert.ok(markdown.includes(guide.entry), `${path} documents defaults and settings placement`);
+        assert.ok(markdown.includes(guide.steps[2]), `${path} documents the Apple Shortcuts route`);
         assert.ok(markdown.includes(guide.steps[1]), path);
         assert.ok(markdown.includes(guide.shortcuts), path);
       } else {
@@ -236,8 +238,8 @@ test('command palette homepage feature is authored and rendered in all 17 langua
     }
     const content = site.getSiteContent(locale).extensions.features.commandPalette;
     assert.deepEqual(JSON.parse(JSON.stringify(authored)), content, `${locale} avoids English fallback for commandPalette`);
-    assert.ok(authored.description.includes('⌥⌘K'), `${locale} commandPalette.description mentions default shortcut`);
-    assert.ok(authored.detail.includes('⌥⌘K'), `${locale} commandPalette.detail mentions default shortcut`);
+    assert.ok(authored.description.includes('⇧⌘S'), `${locale} commandPalette.description mentions default shortcut`);
+    assert.ok(authored.detail.includes('⇧⌘S'), `${locale} commandPalette.detail mentions default shortcut`);
     assert.ok(authored.description.includes('Liquid Glass'), `${locale} commandPalette.description mentions palette appearance`);
     if (locale !== 'en') {
       for (const field of ['title', 'description', 'detail']) {
