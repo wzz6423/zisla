@@ -48,7 +48,9 @@ Kopyalanan içerik için Hızlı Eylemler toplama sırasında duraklatılır ve 
 - **Tarayıcı indirmeleri:** Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera ve Arc kaynak ve ilerlemesini ana sayfada, daraltılmış durumda ve yan bildirimlerde gösterir. Sistemin geçici klasöründe bir `.crdownload` dosyasının bulunması tek başına indirme kartının görünmesine yol açmaz.
 - **Sesli giriş:** Aç/kapat veya bas-konuş kısayolları, özel genel kısayollar, sistem konuşma tanıma, yerel/uzak transkript düzenleme ve yerel kayıt geçmişi.
 - **Hızlı İşlemler:** Her kopyalamadan sonra zengin önizlemeli küçük bildirim gösterir: bağlantı açma, Finder'da dosya gösterme, seçilebilir arama motoru, çeviri, hesaplama, tanınan tarihlerden etkinlik oluşturma ve uzun metin/görüntü kaydetme. İndirme veya AirDrop tamamlanınca aynı kısayol klasörü açar; Hızlı İşlemler bunu tarayıcı ilerlemesinden bağımsız denetler. URL, dosya yolu, e-posta, telefon, canlı örnekli CSS rengi, aritmetik, tarih/saat, sistemden farklı dilde metin, kod, sayımlı düz metin, küçük resimli görüntü ve dosya başvurularını tanır. Düğmeler, ek varsayılan Command+N veya ayarlı değiştirici/fare yan tuşu tetikler. Sol tuşu tutup sağ tıklama hızlı kopya hareketi varsayılan kapalıdır; uygulama engel listesi, tür anahtarları ve hafif anımsatma modu da vardır.
+  “macOS Bir Uygulamayı Açamadığında Bildir” varsayılan olarak açıktır ve Erişilebilirlik izni gerektirir.
   Ayarlar → Hızlı Eylemler → Arama motoru bölümünden arama motorunu seçin. macOS bölgesi Çin anakarası olduğunda varsayılan motor Yuanbao Arama’dır. Diğer bölgelerde Google kullanılır. Güncellemeler kayıtlı seçimi korur.
+  Hızlı Eylemler «Hızlı Notlar ve Pano Eşleştirme» özelliğini destekler: bir anahtar sözcük kopyalandığında, Ayarlar → Hızlı Eylemler altındaki Eşleştirme Önceliği (Önce Hızlı Notlar veya Önce Pano) sırasına göre Hızlı Notlar ve pano geçmişinde bu metni içeren kayıtları arar (birebir aynı kayıtları hariç tutar). Varsayılan eylem eşleşen içeriği Hızlı Eylemler’i yeniden tetiklemeden panoya kopyalar; siz de dilediğiniz yere yapıştırabilirsiniz.
 - **CLI ve Skills yönetimi:** Ayarlar'da yaygın yapay zekâ CLI'larını algılar, kurar, günceller, kaldırır ve yerel Skills öğelerini yönetir.
 - **Masaüstü evcil hayvanları:** Ayarlar → Evcil Hayvan bölümünde yerleşik ve içe aktarılmış hayvanların önizlemesine bakabilirsiniz. “Sabit evcil hayvan” seçtiğiniz hayvanı gösterir. “Rastgele değişim” varsayılan olarak yerel saatle gece yarısında tüm hayvanlar arasından seçim yapar. Adayları “Rastgele seçim listesi” ile sınırlandırabilirsiniz. “Değişim aralığı” altında “Özel” seçeneğiyle 1 saniye ile 99:59:59 arasında bir süre belirleyebilirsiniz. Başlangıç değeri 1 saattir. Evcil hayvanı adanın soluna veya sağına yerleştirin. Adayı bir ekranda genişlettiğinizde diğer ekranlardaki evcil hayvanlar yerinde kalır.
 - **Güncellemeler:** Seçilen Release veya Preview kanalı genel çıkış ülkesini her çalışmada bir kez çözer. `CN` önce imzalı Gitee appcast'ini, sonra bir kez GitHub'ı dener; diğerleri GitHub sonra bir kez Gitee. Sorgu yoksa Gitee önceliği korunur. Sparkle indirir, doğrular, kurar ve yeniden başlatır. Kanal değişimi otomatik ve elle denetimi etkiler.
@@ -81,6 +83,8 @@ Ayarlar → Kayıt Konumu; indirme, ekran görüntüsü, görüntü araçları, 
 ### Ekran görüntüsü kısayolları ve saklama
 
 Araç çubuğundaki **Sakla**, **Sabitle** ile **Kopyala** arasındadır. Açıklamalar ve tamamlanan kaydırmalı yakalamalar dahil son görüntüyü panoya kopyalamadan aktarım tepsisine koyar. PNG ve özgün uygulama/zaman dahil meta veriler yerel SQLite'ta tutulur, yeniden başlatmada kalır. **Saklanan ekran görüntüleri** sadece bu kartları gösterir.
+
+“Saklanan ekran görüntüleri düzenlenebilir kalsın” seçeneği varsayılan olarak açıktır. Raftaki ekran görüntüsü kartında “Düzenlemeye devam et” seçeneğini seçin. “Düzenlemeleri uygula” aynı öğeyi günceller ve düzenleyiciyi açık bırakır. Bu seçenek açıkken özgün görüntü ve açıklamalar bu Mac’te kalır. Saklanan ekran görüntüsü silinince bu veriler de silinir. Kopyalama ve dışa aktarma, düzenlemeleri içeren PNG’yi kullanır. Seçeneği kapattığınızda yeni görüntüler yalnızca PNG olarak saklanır. Önceden saklanan özgün görüntüler korunur. Bir renk örneği alıp HEX kodunu kopyalamak için “Damlalık” aracını kullanın. Görüntü veya renk kopyalanınca Dinamik Ada üzerinde “Panoya kopyalandı” bildirimi görünür.
 
 **Vurgulayıcı**, **Fırça** sonrasında yarı saydam işaret çizer; uç çizgiler ve daireler varsayılan korunur, menüde kapatılır. **Çıkar**, **Bulanıklaştır** sonrasındadır; macOS konu/arka plan çıkarma ve serbest seçim sunar. Birden çok döngü birleşik alanı korur; Tümünü Seç/Temizle vardır, seçilmeyen pikseller saydamlaşır, işlem geri alınır. Köşe yarıçapı varsayılan 0'dır. Seçim üstündeki tutamacı veya **Köşe yarıçapı** sürgüsünü kullanın; boyut etiketi `r` gösterir. PNG köşeleri saydamdır; 0'a dönmek özgün pikselleri geri getirir.
 
@@ -207,6 +211,8 @@ Kanonik sağlayıcılar `claude`, `codex`, `gemini`, `grok`, `gpt`, `copilot`, `
 Çalışma listesi ve daraltılmış durum kaynak için resmî araç logosunu kullanır.
 
 Protokol için [CLI entegrasyon başvurusuna](Docs/cli-reference.md) bakın.
+
+zislactl ile gönderilen durum kartları, isteğe bağlı bir hızlı eylemle birlikte doğrudan adanın Ana sayfa sekmesinde görünür.
 
 ## Tarayıcı indirme ilerlemesi
 

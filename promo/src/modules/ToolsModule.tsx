@@ -44,7 +44,7 @@ import {AlbumArt, formatTime} from '../components/IslandChrome';
 import {ProgressTrack, waveLevels} from '../components/Glass';
 import {clamp01, color, white} from '../theme';
 import {FPS} from '../timeline';
-import {ease, easeOutAt, linear} from '../motion';
+import {ease, easeOutAt, expoOutAt, linear} from '../motion';
 
 // Fictional files keep the film independent of the user's captures and media library.
 export const toolDemo = {
@@ -123,7 +123,7 @@ export const ScreenshotsModule = ({annotation = 1, frame}: {annotation?: number;
   const status = state.pinned ? 'Pinned · Existing pins retained' : state.recognized ? 'Review schedule.xlsx exported' : state.recognizing ? 'Recognizing table…' : state.tableSave ? 'Choose where to save the table' : state.frame >= 204 ? 'Long capture complete' : state.longCapture ? 'Auto-scroll · Waiting for the next stitch' : state.frame >= 124 ? 'Annotation saved · Contact blurred' : state.hdr ? 'HDR on · Original highlights retained' : 'Capture a region';
   const longIn = state.longCapture ? easeOutAt(state.frame, [134, 142], [0, 1]) : 0;
   const menuIn = state.recognitionMenu ? easeOutAt(state.frame, [204, 210], [0, 1]) : 0;
-  const saveIn = state.tableSave ? easeOutAt(state.frame, [216, 224], [0, 1]) : 0;
+  const saveIn = state.tableSave ? expoOutAt(state.frame, [216, 221], [0, 1]) : 0;
   const pinZoomPercent = Math.round(state.pinScale * 100);
   return (
     <div data-capture-frame={state.frame} className="absolute inset-0 flex flex-col" style={{padding: 16, gap: 10}}>
@@ -134,7 +134,13 @@ export const ScreenshotsModule = ({annotation = 1, frame}: {annotation?: number;
         </div>
         {state.longCapture ? <div data-long-capture-preview className="absolute" style={{right: 13, bottom: 12, width: 141, padding: 10, borderRadius: 7, border: `1px solid ${color.blue}`, background: '#252b34', opacity: longIn, transform: `translateY(${(1 - longIn) * 6}px)`}}><div style={{fontSize: 11, color: color.secondary}}>Long capture preview</div><div className="font-mono" style={{fontSize: 14, marginTop: 7}}>1600 × {640 + Math.floor(state.scroll * 520)}</div></div> : null}
         {state.recognitionMenu ? <div data-capture-recognition-menu className="absolute" style={{right: 159, bottom: 10, width: 200, padding: 6, borderRadius: 8, border: `1px solid ${color.strokeCard}`, background: '#303640', boxShadow: '0 9px 25px #0006', opacity: menuIn, transform: `scale(${0.96 + 0.04 * menuIn})`, transformOrigin: 'bottom center'}}>{['Text / OCR', 'Translate and copy', 'Recognize table'].map((label) => <div key={label} style={{height: 29, padding: '5px 9px', fontSize: 12, borderRadius: 4, color: label === 'Recognize table' ? color.blue : color.label, background: label === 'Recognize table' ? white(.1) : 'transparent'}}>{label}</div>)}</div> : null}
-        {state.tableSave ? <div data-capture-table-export className="absolute" style={{left: '50%', top: '50%', translate: '-50% -50%', width: 400, padding: 18, borderRadius: 12, border: `1px solid ${color.strokeCard}`, background: '#2c333d', boxShadow: '0 12px 40px #0008', opacity: saveIn, transform: `scale(${0.95 + 0.05 * saveIn})`}}><div className="flex items-center gap-[8px]" style={{fontSize: 15, fontWeight: 600}}><Table2 size={18} />Export recognized table</div><div style={{fontSize: 12, marginTop: 15, color: color.secondary}}>Save as</div><div style={{marginTop: 7, padding: '8px 10px', fontSize: 14, borderRadius: 5, background: color.fillControl}}>Review schedule.xlsx</div><div style={{fontSize: 12, marginTop: 12, color: color.secondary}}>Documents</div><div className="flex justify-end gap-[9px]" style={{marginTop: 17, fontSize: 12}}><StudioAction label="Cancel" /><StudioAction label="Save" active /></div></div> : null}
+        {state.tableSave ? (
+          <>
+            {/* Darken and soften the underlying canvas so the modal stays single-focus and legible. */}
+            <div data-capture-table-scrim className="absolute inset-0" style={{background: 'rgba(10,12,18,0.68)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', opacity: saveIn}} />
+            <div data-capture-table-export className="absolute" style={{left: '50%', top: '50%', translate: '-50% -50%', width: 400, padding: 18, borderRadius: 12, border: `1px solid ${white(0.18)}`, background: '#262c36', boxShadow: `inset 0 1px 0 ${white(0.14)}, 0 18px 48px rgba(0,0,0,0.72)`, opacity: saveIn, transform: `scale(${0.96 + 0.04 * saveIn})`}}><div className="flex items-center gap-[8px]" style={{fontSize: 15, fontWeight: 600}}><Table2 size={18} />Export recognized table</div><div style={{fontSize: 12, marginTop: 15, color: color.secondary}}>Save as</div><div style={{marginTop: 7, padding: '8px 10px', fontSize: 14, borderRadius: 5, background: color.fillControl}}>Review schedule.xlsx</div><div style={{fontSize: 12, marginTop: 12, color: color.secondary}}>Documents</div><div className="flex justify-end gap-[9px]" style={{marginTop: 17, fontSize: 12}}><StudioAction label="Cancel" /><StudioAction label="Save" active /></div></div>
+          </>
+        ) : null}
       </div>
       {state.pinned ? <div data-pinned-capture className="flex shrink-0 items-center justify-center gap-[16px]" style={{height: 38, borderRadius: 9, fontSize: 12, background: white(.045)}}><GripVertical size={15} color={color.secondary} /><span>−</span><span className="tabular font-mono">{pinZoomPercent}%</span><span>+</span><span style={{color: color.secondary}}>Opacity</span><div style={{width: 80}}><ProgressTrack value={1} tint={color.blue} width="100%" height={3} /></div><X size={15} color={color.secondary} /></div> : <div className="flex shrink-0 items-center justify-center gap-[4px]" style={{height: 38, borderRadius: 9, background: white(.045)}}><GripVertical size={16} color={color.secondary} />
         {CAPTURE_TOOLS.map(([id, Icon, title]) => <CaptureTool key={id} icon={Icon} title={title} selected={state.selected === id} />)}

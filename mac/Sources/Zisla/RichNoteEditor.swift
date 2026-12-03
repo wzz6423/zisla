@@ -585,8 +585,9 @@ struct RichNoteEditor: NSViewRepresentable {
               if (!isBodyTextNode(node)) return;
               const size = Number.parseFloat(getComputedStyle(node).fontSize);
               if (!Number.isFinite(size) || size < 10.5 || size > 12.5) return;
-              // Native Notes persists its 13-point body font as 11 CSS pixels. Mark it for
-              // display at the native visual size without changing the HTML written back.
+              // Notes' HTML importer emits 11px (12px in tables) for body runs saved without
+              // native typography defaults. Display at 13px and strip on save so body text
+              // inherits Notes' native Body size.
               node.dataset.zislaDefaultFontSize = 'true';
             });
             root.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(heading => {
@@ -609,24 +610,35 @@ struct RichNoteEditor: NSViewRepresentable {
             });
           };
           const notesHeadingLevel = block => {
-            if (!block.matches('div') || block.children.length !== 1 || [...block.children].some(child => child.matches('div, p, ul, ol, li, blockquote, pre, table, figure, hr'))) return null;
-            const bold = block.firstElementChild;
-            const font = bold?.matches('b') && bold.children.length === 1 ? bold.firstElementChild : null;
-            const span = font?.matches('font') && font.children.length === 1 ? font.firstElementChild : null;
+            if (!block.matches('div')) return null;
             const text = block.textContent.trim();
-            if (!text || !font?.getAttribute('face')?.includes('AppleSystemUIFontBold') || !span?.matches('span[style]') || span.textContent.trim() !== text) return null;
-            const size = Number.parseFloat(span.style.fontSize);
-            if (size >= 20 && size <= 22) return 1;
-            if (size >= 17 && size < 20) return 2;
-            if (size >= 15 && size < 17) return 3;
-            return null;
+            if (!text) return null;
+            let level = null;
+            let collectedText = '';
+            for (const bold of block.children) {
+              const font = bold.matches('b') && bold.children.length === 1 ? bold.firstElementChild : null;
+              const span = font?.matches('font') && font.children.length === 1 ? font.firstElementChild : null;
+              if (!font?.getAttribute('face')?.includes('AppleSystemUIFontBold') || !span?.matches('span[style]')) return null;
+              const size = Number.parseFloat(span.style.fontSize);
+              const childLevel = size >= 20 && size <= 22 ? 1 : size >= 17 && size < 20 ? 2 : size >= 15 && size < 17 ? 3 : null;
+              if (!childLevel || (level !== null && childLevel !== level)) return null;
+              level = childLevel;
+              collectedText += span.textContent;
+            }
+            return collectedText.trim() === text ? level : null;
           };
           const normalizeNotesHeadings = root => {
             [...root.children].forEach(block => {
               const level = notesHeadingLevel(block);
               if (!level) return;
               const heading = document.createElement(`h${level}`);
-              heading.innerHTML = block.innerHTML;
+              // Unwrap Notes' `.AppleSystemUIFontBold` wrapper so saved headings inherit
+              // `-apple-system` instead of downgrading on subsequent saves.
+              [...block.children].forEach(bold => {
+                const span = bold.firstElementChild.firstElementChild;
+                if (!span.textContent && span.children.length === 1 && span.firstElementChild.tagName === 'BR') return;
+                heading.append(span);
+              });
               block.replaceWith(heading);
             });
             normalizeHeadings(root);
@@ -660,8 +672,12 @@ struct RichNoteEditor: NSViewRepresentable {
           const storedHTML = () => {
             if (nativeText) return nativeText.html;
             const clone = editor.cloneNode(true);
-            clone.querySelectorAll('[data-zisla-default-font-size], [data-zisla-unstyled-body]').forEach(node => {
+            clone.querySelectorAll('[data-zisla-default-font-size]').forEach(node => {
+              node.style.removeProperty('font-size');
+              if (!node.getAttribute('style')?.trim()) node.removeAttribute('style');
               node.removeAttribute('data-zisla-default-font-size');
+            });
+            clone.querySelectorAll('[data-zisla-unstyled-body]').forEach(node => {
               node.removeAttribute('data-zisla-unstyled-body');
             });
             return clone.innerHTML;
