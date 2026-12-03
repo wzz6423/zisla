@@ -3549,7 +3549,7 @@
 
 "系统打不开应用时提醒" = "Hinweis, wenn macOS eine App nicht öffnen kann";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Benötigt Bedienungshilfen-Zugriff; nutzt Systemfensterereignisse ohne regelmäßige Suche";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Aktiviere bei Bedarf „Hinweis, wenn macOS eine App nicht öffnen kann“. Ist der Pfad unklar, kopiere die .app oder ziehe sie in die Ablage.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. „Hinweis, wenn macOS eine App nicht öffnen kann“ ist standardmäßig aktiviert. Ist der Pfad unklar, kopiere die .app oder ziehe sie in die Ablage.";
 "保留 HDR" = "HDR beibehalten";
 "小雨" = "Leichter Regen";
 "中雨" = "Mäßiger Regen";
@@ -3825,3 +3825,13 @@
 "编辑日程" = "Kalendereintrag bearbeiten";
 
 "按下 C 复制颜色" = "C drücken, um Farbe zu kopieren";
+
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Schnellnotizen- und Zwischenablage-Abgleich";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Sucht beim Kopieren nach Einträgen in Schnellnotizen und Zwischenablage mit diesem Text und kopiert den Treffer";
+"匹配优先级" = "Trefferpriorität";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Welche Quelle Vorrang hat, wenn sowohl Schnellnotizen als auch der Verlauf der Zwischenablage passen";
+"随记优先" = "Schnellnotizen zuerst";
+"剪贴板优先" = "Zwischenablage zuerst";
+"来自随记" = "Aus Schnellnotizen";
+"来自剪贴板" = "Aus der Zwischenablage";

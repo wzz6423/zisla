@@ -210,7 +210,7 @@ struct FeatureSettingsCompatibilityTests {
 
         let decoded = try JSONDecoder().decode(FeatureSettings.self, from: legacy)
 
-        #expect(decoded.clipboardAssistantEnabledKinds == Set<ClipboardAssistantKind>([.text, .conversion, .app, .emojiName]).union([.address, .flight, .train, .tracking, .meeting, .shellCommand, .ipAddress, .appCannotOpen]))
+        #expect(decoded.clipboardAssistantEnabledKinds == Set<ClipboardAssistantKind>([.text, .conversion, .app, .emojiName]).union([.address, .flight, .train, .tracking, .meeting, .shellCommand, .ipAddress, .appCannotOpen, .savedContentMatch]))
         let payload = try #require(
             JSONSerialization.jsonObject(
                 with: JSONEncoder().encode(decoded)
@@ -223,7 +223,7 @@ struct FeatureSettingsCompatibilityTests {
     func legacyCurrencyEnabledStateMigratesToConversionAndOptOutPersistsAfterRestart() throws {
         let legacy = Data(#"{"clipboardAssistantCurrencyDefaultApplied":true,"clipboardAssistantEnabledKinds":["text","currency"]}"#.utf8)
         var settings = try JSONDecoder().decode(FeatureSettings.self, from: legacy)
-        #expect(settings.clipboardAssistantEnabledKinds == Set<ClipboardAssistantKind>([.text, .conversion, .app, .emojiName]).union([.address, .flight, .train, .tracking, .meeting, .shellCommand, .ipAddress, .appCannotOpen]))
+        #expect(settings.clipboardAssistantEnabledKinds == Set<ClipboardAssistantKind>([.text, .conversion, .app, .emojiName]).union([.address, .flight, .train, .tracking, .meeting, .shellCommand, .ipAddress, .appCannotOpen, .savedContentMatch]))
         settings.clipboardAssistantEnabledKinds.remove(.conversion)
 
         let decoded = try JSONDecoder().decode(
@@ -284,7 +284,7 @@ struct FeatureSettingsCompatibilityTests {
 
         let decoded = try JSONDecoder().decode(FeatureSettings.self, from: legacy)
 
-        #expect(decoded.clipboardAssistantEnabledKinds == Set<ClipboardAssistantKind>([.text, .app, .emojiName]).union([.address, .flight, .train, .tracking, .meeting, .shellCommand, .ipAddress, .appCannotOpen]))
+        #expect(decoded.clipboardAssistantEnabledKinds == Set<ClipboardAssistantKind>([.text, .app, .emojiName]).union([.address, .flight, .train, .tracking, .meeting, .shellCommand, .ipAddress, .appCannotOpen, .savedContentMatch]))
         let payload = try #require(
             JSONSerialization.jsonObject(
                 with: JSONEncoder().encode(decoded)
@@ -305,7 +305,7 @@ struct FeatureSettingsCompatibilityTests {
             from: JSONEncoder().encode(settings)
         )
 
-        #expect(decoded.clipboardAssistantEnabledKinds == Set<ClipboardAssistantKind>([.text, .emojiName]).union([.address, .flight, .train, .tracking, .meeting, .shellCommand, .ipAddress, .appCannotOpen]))
+        #expect(decoded.clipboardAssistantEnabledKinds == Set<ClipboardAssistantKind>([.text, .emojiName]).union([.address, .flight, .train, .tracking, .meeting, .shellCommand, .ipAddress, .appCannotOpen, .savedContentMatch]))
     }
 
     @Test
@@ -372,7 +372,7 @@ struct FeatureSettingsCompatibilityTests {
             from: JSONSerialization.data(withJSONObject: payload)
         )
 
-        #expect(decoded.clipboardAssistantEnabledKinds == Set<ClipboardAssistantKind>([.text, .nonSystemLanguageText, .emojiName]).union([.address, .flight, .train, .tracking, .meeting, .shellCommand, .ipAddress, .appCannotOpen]))
+        #expect(decoded.clipboardAssistantEnabledKinds == Set<ClipboardAssistantKind>([.text, .nonSystemLanguageText, .emojiName]).union([.address, .flight, .train, .tracking, .meeting, .shellCommand, .ipAddress, .appCannotOpen, .savedContentMatch]))
         #expect(decoded.clipboardAssistantActionOrders[.nonSystemLanguageText] == [
             .search, .translate, .autoTranslate, .saveText, .addToQuickNote, .sendToTeleprompter, .share,
         ])
@@ -401,7 +401,7 @@ struct FeatureSettingsCompatibilityTests {
             from: JSONSerialization.data(withJSONObject: payload)
         )
 
-        #expect(decoded.clipboardAssistantEnabledKinds == Set<ClipboardAssistantKind>([.url, .text, .emojiName]).union([.address, .flight, .train, .tracking, .meeting, .shellCommand, .ipAddress, .appCannotOpen]))
+        #expect(decoded.clipboardAssistantEnabledKinds == Set<ClipboardAssistantKind>([.url, .text, .emojiName]).union([.address, .flight, .train, .tracking, .meeting, .shellCommand, .ipAddress, .appCannotOpen, .savedContentMatch]))
 
         // The upgrade is one-shot: a post-upgrade payload carries the version
         // marker, so a set without emojiName is a deliberate user choice.
@@ -425,10 +425,10 @@ struct FeatureSettingsCompatibilityTests {
         let payload = Data(#"{"clipboardAssistantKindSetVersion":1,"clipboardAssistantEnabledKinds":["url"],"clipboardAssistantConversionDefaultApplied":true,"clipboardAssistantAppDefaultApplied":true}"#.utf8)
         var settings = try JSONDecoder().decode(FeatureSettings.self, from: payload)
         let smartKinds: Set<ClipboardAssistantKind> = [.address, .flight, .train, .tracking, .meeting]
-        #expect(settings.clipboardAssistantEnabledKinds == smartKinds.union([.url, .shellCommand, .ipAddress, .appCannotOpen]))
+        #expect(settings.clipboardAssistantEnabledKinds == smartKinds.union([.url, .shellCommand, .ipAddress, .appCannotOpen, .savedContentMatch]))
         settings.clipboardAssistantEnabledKinds.subtract(smartKinds.union([.shellCommand]))
         let decoded = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(settings))
-        #expect(decoded.clipboardAssistantEnabledKinds == [.url, .ipAddress, .appCannotOpen])
+        #expect(decoded.clipboardAssistantEnabledKinds == [.url, .ipAddress, .appCannotOpen, .savedContentMatch])
         #expect(decoded.clipboardAssistantKindSetVersion == FeatureSettings.clipboardAssistantKindSetVersionCurrent)
     }
 

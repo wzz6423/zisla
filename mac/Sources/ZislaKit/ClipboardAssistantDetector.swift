@@ -17,7 +17,8 @@ public enum ClipboardAssistantDetector {
         locale: Locale = AppLocalization.currentLanguage.locale,
         countryCode: String? = Locale.current.region?.identifier,
         installedApplications: [InstalledApplication] = [],
-        shellCommandExists: @Sendable @escaping (String) -> Bool = { _ in false }
+        shellCommandExists: @Sendable @escaping (String) -> Bool = { _ in false },
+        savedContentMatch: ClipboardAssistantSavedContentMatch? = nil
     ) async -> ClipboardAssistantDetection? {
         let task = Task.detached(priority: .userInitiated) {
             detect(
@@ -28,7 +29,8 @@ public enum ClipboardAssistantDetector {
                 locale: locale,
                 countryCode: countryCode,
                 installedApplications: installedApplications,
-                shellCommandExists: shellCommandExists
+                shellCommandExists: shellCommandExists,
+                savedContentMatch: savedContentMatch
             )
         }
         return await withTaskCancellationHandler {
@@ -46,7 +48,8 @@ public enum ClipboardAssistantDetector {
         locale: Locale = AppLocalization.currentLanguage.locale,
         countryCode: String? = Locale.current.region?.identifier,
         installedApplications: [InstalledApplication] = [],
-        shellCommandExists: (String) -> Bool = { _ in false }
+        shellCommandExists: (String) -> Bool = { _ in false },
+        savedContentMatch: ClipboardAssistantSavedContentMatch? = nil
     ) -> ClipboardAssistantDetection? {
         switch content {
         case .image(let data):
@@ -72,7 +75,8 @@ public enum ClipboardAssistantDetector {
                 locale: locale,
                 countryCode: countryCode,
                 installedApplications: installedApplications,
-                shellCommandExists: shellCommandExists
+                shellCommandExists: shellCommandExists,
+                savedContentMatch: savedContentMatch
             )
         }
     }
@@ -88,7 +92,8 @@ public enum ClipboardAssistantDetector {
         locale: Locale = AppLocalization.currentLanguage.locale,
         countryCode: String? = Locale.current.region?.identifier,
         installedApplications: [InstalledApplication] = [],
-        shellCommandExists: (String) -> Bool = { _ in false }
+        shellCommandExists: (String) -> Bool = { _ in false },
+        savedContentMatch: ClipboardAssistantSavedContentMatch? = nil
     ) -> ClipboardAssistantDetection? {
         let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
@@ -287,6 +292,11 @@ public enum ClipboardAssistantDetector {
                 )
             }
         }
+        // Saved Quick Notes and Clipboard History matches outrank generic language/plain-text fallbacks
+        // while keeping structured detections (URL, math, color, code, app, emoji, etc.) untouched.
+        if enabledKinds.contains(.savedContentMatch), let savedContentMatch {
+            return savedContentMatchDetection(for: text, match: savedContentMatch)
+        }
         if enabledKinds.contains(.nonSystemLanguageText),
            isNonCurrentAppLanguageText(text, languageIdentifier: systemLanguageIdentifier ?? locale.identifier) {
             let preview = previewText(text)
@@ -321,6 +331,19 @@ public enum ClipboardAssistantDetector {
             detail: detail,
             actions: actions,
             fullContent: text
+        )
+    }
+
+    public static func savedContentMatchDetection(
+        for query: String,
+        match: ClipboardAssistantSavedContentMatch
+    ) -> ClipboardAssistantDetection {
+        ClipboardAssistantDetection(
+            kind: .savedContentMatch,
+            title: previewText(match.content),
+            detail: .savedContentMatch(source: match.source, label: match.label),
+            actions: [.copyText(match.content), .search(query), .translate(query)],
+            fullContent: match.content
         )
     }
 

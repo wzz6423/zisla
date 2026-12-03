@@ -24,6 +24,7 @@ public enum ClipboardAssistantKind: String, Codable, CaseIterable, Sendable, Equ
     case nonSystemLanguageText = "chineseText"
     case app
     case appCannotOpen
+    case savedContentMatch
     case text
     case image
     case file
@@ -50,6 +51,7 @@ public enum ClipboardAssistantKind: String, Codable, CaseIterable, Sendable, Equ
         .nonSystemLanguageText,
         .app,
         .appCannotOpen,
+        .savedContentMatch,
         .text,
         .image,
         .file,
@@ -77,12 +79,63 @@ public enum ClipboardAssistantKind: String, Codable, CaseIterable, Sendable, Equ
         case .nonSystemLanguageText: "character.book.closed"
         case .app: "app"
         case .appCannotOpen: "app.badge.checkmark"
+        case .savedContentMatch: "doc.text.magnifyingglass"
         case .code: "chevron.left.forwardslash.chevron.right"
         case .shellCommand: "terminal"
         case .text: "text.quote"
         case .image: "photo"
         case .file: "doc"
         }
+    }
+}
+
+/// Origin of a saved entry matched by Quick Actions.
+public enum ClipboardAssistantSavedContentSource: String, Codable, CaseIterable, Sendable, Equatable, Hashable {
+    case quickNotes
+    case clipboardHistory
+
+    public var localizedTitleKey: String {
+        switch self {
+        case .quickNotes: "随记"
+        case .clipboardHistory: "剪贴板"
+        }
+    }
+}
+
+/// User-configurable source priority when Quick Actions looks up copied text in Quick Notes and Clipboard History.
+public enum ClipboardAssistantSavedContentPriority: String, Codable, CaseIterable, Sendable, Equatable, Hashable {
+    case quickNotesFirst
+    case clipboardHistoryFirst
+
+    public var orderedSources: [ClipboardAssistantSavedContentSource] {
+        switch self {
+        case .quickNotesFirst: [.quickNotes, .clipboardHistory]
+        case .clipboardHistoryFirst: [.clipboardHistory, .quickNotes]
+        }
+    }
+
+    public var menuTitle: String {
+        switch self {
+        case .quickNotesFirst: "随记优先"
+        case .clipboardHistoryFirst: "剪贴板优先"
+        }
+    }
+}
+
+/// Matched entry returned when Quick Actions finds copied text inside Quick Notes or Clipboard History.
+public struct ClipboardAssistantSavedContentMatch: Equatable, Sendable {
+    public var source: ClipboardAssistantSavedContentSource
+    public var content: String
+    public var label: String?
+
+    public init(
+        source: ClipboardAssistantSavedContentSource,
+        content: String,
+        label: String? = nil
+    ) {
+        self.source = source
+        self.content = content
+        self.label = label
     }
 }
 
@@ -350,6 +403,7 @@ public enum ClipboardAssistantActionOrder {
         case .shellCommand: [.runShellCommand, .runShellCommandInBackground, .search, .saveText, .addToQuickNote, .sendToTeleprompter, .share]
         case .app: [.openApp, .search, .addToQuickNote, .share]
         case .appCannotOpen: [.repairAndOpenApp]
+        case .savedContentMatch: [.copyText, .search, .translate, .addToQuickNote, .share]
         case .text: [.search, .saveText, .translate, .addToQuickNote, .sendToTeleprompter, .share]
         case .image: [.saveImage, .addToQuickNote, .share]
         }
@@ -536,6 +590,7 @@ public enum ClipboardAssistantDetail: Equatable, Sendable {
     case rgb(red: Double, green: Double, blue: Double, hex: String)
     case path(String)
     case localizedMessage(String)
+    case savedContentMatch(source: ClipboardAssistantSavedContentSource, label: String?)
 }
 
 public struct ClipboardAssistantMoneyConversion: Equatable, Sendable {

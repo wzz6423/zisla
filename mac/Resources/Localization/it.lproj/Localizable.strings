@@ -3548,7 +3548,7 @@
 
 "系统打不开应用时提醒" = "Avvisa quando macOS non può aprire un’app";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Richiede l’accesso ad Accessibilità; usa gli eventi delle finestre di sistema senza scansioni periodiche";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Puoi attivare “Avvisa quando macOS non può aprire un’app”. Se il percorso non viene identificato, copia o trascina la .app nello Scaffale.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. L’opzione “Avvisa quando macOS non può aprire un’app” è attiva per impostazione predefinita. Se non riesci a individuare il percorso, copia il file .app o trascinalo nello Scaffale.";
 "保留 HDR" = "Mantieni HDR";
 "小雨" = "Pioggia debole";
 "中雨" = "Pioggia moderata";
@@ -3824,3 +3824,13 @@
 "编辑日程" = "Modifica elemento del calendario";
 
 "按下 C 复制颜色" = "Premi C per copiare il colore";
+
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Corrispondenza Note Rapide e Appunti";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Quando copi del testo, cerca voci in Note Rapide e Appunti che lo contengono e copia il risultato";
+"匹配优先级" = "Priorità di corrispondenza";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Quale origine ha la precedenza quando corrispondono sia Note Rapide sia la cronologia degli appunti";
+"随记优先" = "Prima Note Rapide";
+"剪贴板优先" = "Prima Appunti";
+"来自随记" = "Da Note Rapide";
+"来自剪贴板" = "Da Appunti";

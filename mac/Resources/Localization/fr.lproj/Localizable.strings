@@ -3544,7 +3544,7 @@
 
 "系统打不开应用时提醒" = "Avertir si macOS ne peut pas ouvrir une app";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Nécessite l’accès à l’accessibilité ; utilise les événements des fenêtres système sans analyse périodique";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Vous pouvez activer « Avertir si macOS ne peut pas ouvrir une app ». Si le chemin reste inconnu, copiez ou glissez la .app dans l’Étagère.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. L’option « Avertir si macOS ne peut pas ouvrir une app » est activée par défaut. Si le chemin reste inconnu, copiez le fichier .app ou glissez-le dans l’Étagère.";
 "保留 HDR" = "Conserver le HDR";
 "小雨" = "Pluie faible";
 "中雨" = "Pluie modérée";
@@ -3820,3 +3820,13 @@
 "编辑日程" = "Modifier l’élément du calendrier";
 
 "按下 C 复制颜色" = "Appuyez sur C pour copier la couleur";
+
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Correspondance Notes rapides et Presse-papiers";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Lors de la copie d’un texte, recherche des entrées dans Notes rapides et Presse-papiers le contenant et copie le résultat";
+"匹配优先级" = "Priorité de correspondance";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Source prioritaire lorsque Notes rapides et l’historique du presse-papiers correspondent tous deux";
+"随记优先" = "Notes rapides en premier";
+"剪贴板优先" = "Presse-papiers en premier";
+"来自随记" = "Depuis Notes rapides";
+"来自剪贴板" = "Depuis le Presse-papiers";
