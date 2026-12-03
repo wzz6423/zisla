@@ -724,6 +724,35 @@ test('timed idle sleep guidance distinguishes expiry from app exit', () => {
   assert.match(arabicOutput, /قد يظل إعداد سكون النظام معطّلًا بسبب «إبقاء الشاشة نشطة» بعد الخروج\./);
 });
 
+test('timed keep awake homepage intro is authored and rendered in all languages', () => {
+  const englishCaption = english.showcase.modules.toolbox.caption;
+  assert.match(englishCaption, /Timed Keep Awake is on by default/);
+  assert.match(englishCaption, /requires no administrator authorization/);
+  assert.match(englishCaption, /keeps your screen on while preventing idle system sleep/);
+  assert.match(englishCaption, /30 minutes by default/);
+  assert.match(englishCaption, /remaining time or cancel it early/);
+  for (const locale of siteLocales) {
+    const caption = authoredCatalogs.get(locale)?.showcase?.modules?.toolbox?.caption;
+    assert.equal(typeof caption, 'string', `${locale} must author its toolbox caption`);
+    assert.equal(site.getSiteContent(locale).showcase.modules.toolbox.caption, caption, `${locale} avoids fallback`);
+    const strings = readFileSync(new URL(
+      `../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url
+    ), 'utf8');
+    const timedKeepAwake = strings.match(/^"限时亮屏防休眠" = "([^"]+)";$/m)?.[1];
+    assert.ok(timedKeepAwake && caption.includes(timedKeepAwake),
+      `${locale} homepage toolbox intro names Timed Keep Awake in its native wording`);
+    assert.match(caption, /(?<!\d)30(?!\d)/,
+      `${locale} homepage toolbox intro states the 30-minute default duration`);
+    if (locale !== 'en') {
+      assert.notEqual(caption, englishCaption, `${locale} translates its toolbox caption`);
+      assert.ok(!caption.includes('Timed Keep Awake'),
+        `${locale} does not fall back to English for Timed Keep Awake`);
+    }
+    assert.ok(renderInMemory(locale).html.includes(escapedText(caption)),
+      `${locale} renders the Timed Keep Awake intro on the homepage`);
+  }
+});
+
 test('the homepage stays concise while linked help retains translated guides and demonstrations', () => {
   for (const locale of siteLocales) {
     const content = site.getSiteContent(locale);
