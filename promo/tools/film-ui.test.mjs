@@ -146,7 +146,7 @@ test('creative tool output is withheld until the selected operation completes', 
   }
 });
 
-test('the actual film entries render every native module and advertised feature', () => {
+test('the actual film entries render every native module and feature selected for the film', () => {
   const ui = load('src/LaunchFilm.tsx');
   const entries = ui.exports.ENTRIES;
   assert.deepEqual(entries.map((entry) => entry.id), Object.keys(SCENES), 'A timeline scene is absent from the film');
@@ -181,8 +181,8 @@ test('the actual film entries render every native module and advertised feature'
     imageTools: ['creative', 'Subject.png'], audioTools: ['creative', 'Interview-normalize.wav'],
   };
   const website = readFileSync(new URL('../../web/src/content.ts', import.meta.url), 'utf8');
-  const advertised = website.match(/crossModuleFeatureIds = \[([\s\S]*?)\]/)[1];
-  assert.deepEqual(Object.keys(featureCoverage).sort(), [...advertised.matchAll(/'([^']+)'/g)].map((match) => match[1]).sort());
+  const filmed = website.match(/launchFilmFeatureIds = \[([\s\S]*?)\]/)[1];
+  assert.deepEqual(Object.keys(featureCoverage).sort(), [...filmed.matchAll(/'([^']+)'/g)].map((match) => match[1]).sort());
   for (const [feature, [scene, outcome]] of Object.entries({...moduleCoverage, ...featureCoverage})) {
     assert.ok(rendered.get(scene).includes(outcome), `${feature}: its advertised outcome never appears in the actual film`);
   }

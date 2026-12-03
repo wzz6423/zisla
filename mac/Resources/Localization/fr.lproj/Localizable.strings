@@ -3849,3 +3849,5 @@
 "人脸不匹配，请重试或使用系统验证" = "Le visage ne correspond pas. Réessayez ou authentifiez-vous avec macOS.";
 "无法保存人脸模板" = "Impossible d’enregistrer le modèle facial";
 "无法完成摄像头校验" = "Impossible de terminer la vérification par caméra";
+"人脸识别" = "Reconnaissance faciale";
+"启用后，可以登记本机人脸。点「立即锁定」，再用 Zisla 菜单栏图标解锁。" = "Après avoir activé le verrouillage, vous pouvez enregistrer votre visage. Sélectionnez « Verrouiller maintenant », puis utilisez l’icône Zisla dans la barre des menus pour déverrouiller.";

@@ -3853,3 +3853,5 @@
 "人脸不匹配，请重试或使用系统验证" = "Khuôn mặt không khớp. Thử lại hoặc dùng xác thực của macOS.";
 "无法保存人脸模板" = "Không thể lưu mẫu khuôn mặt";
 "无法完成摄像头校验" = "Không thể hoàn tất xác minh qua camera";
+"人脸识别" = "Nhận dạng khuôn mặt";
+"启用后，可以登记本机人脸。点「立即锁定」，再用 Zisla 菜单栏图标解锁。" = "Sau khi bật khóa, bạn có thể đăng ký khuôn mặt. Chọn Khóa ngay rồi mở khóa từ biểu tượng Zisla trên thanh menu.";

@@ -39,7 +39,7 @@ final class LocalDeviceFaceCamera: DeviceFaceCamera {
         case .authorized:
             startCapture(generation: generation, report)
         case .notDetermined:
-            AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+            CameraAuthorization.requestVideoAccess { [weak self] granted in
                 Task { @MainActor in
                     guard let self, self.lifecycle.isCurrent(generation) else { return }
                     if granted {

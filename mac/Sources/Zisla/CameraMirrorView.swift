@@ -184,7 +184,7 @@ private final class CameraMirrorController: ObservableObject {
             configureAndStart(generation: generation)
         case .notDetermined:
             status = .preparing
-            Self.requestVideoAccess { [weak self] granted in
+            CameraAuthorization.requestVideoAccess { [weak self] granted in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     guard self.lifecycle.isCurrent(generation) else { return }
@@ -283,8 +283,11 @@ private final class CameraMirrorController: ObservableObject {
         case reason(FailureReason)
     }
 
+}
+
+enum CameraAuthorization {
     // The system authorization callback runs on an arbitrary queue and cannot inherit the controller's main-actor isolation.
-    nonisolated private static func requestVideoAccess(
+    static func requestVideoAccess(
         _ completion: @escaping @Sendable (Bool) -> Void
     ) {
         Task { @MainActor in

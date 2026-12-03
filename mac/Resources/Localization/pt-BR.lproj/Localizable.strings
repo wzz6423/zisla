@@ -3853,3 +3853,5 @@
 "人脸不匹配，请重试或使用系统验证" = "O rosto não corresponde. Tente novamente ou use a autenticação do macOS.";
 "无法保存人脸模板" = "Não foi possível salvar o modelo facial";
 "无法完成摄像头校验" = "Não foi possível concluir a verificação pela câmera";
+"人脸识别" = "Reconhecimento facial";
+"启用后，可以登记本机人脸。点「立即锁定」，再用 Zisla 菜单栏图标解锁。" = "Depois de ativar o bloqueio, você pode cadastrar seu rosto. Selecione Bloquear agora e desbloqueie pelo ícone do Zisla na barra de menus.";

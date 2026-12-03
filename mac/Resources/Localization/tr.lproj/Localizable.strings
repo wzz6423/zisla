@@ -3853,3 +3853,5 @@
 "人脸不匹配，请重试或使用系统验证" = "Yüz eşleşmedi. Tekrar deneyin veya macOS ile doğrulayın.";
 "无法保存人脸模板" = "Yüz şablonu kaydedilemedi";
 "无法完成摄像头校验" = "Kamerayla doğrulama tamamlanamadı";
+"人脸识别" = "Yüz tanıma";
+"启用后，可以登记本机人脸。点「立即锁定」，再用 Zisla 菜单栏图标解锁。" = "Kilidi etkinleştirdikten sonra yüzünüzü kaydedebilirsiniz. Şimdi kilitle’yi seçin, ardından menü çubuğundaki Zisla simgesinden kilidi açın.";

@@ -3853,3 +3853,5 @@
 "人脸不匹配，请重试或使用系统验证" = "Het gezicht komt niet overeen. Probeer het opnieuw of gebruik macOS-authenticatie.";
 "无法保存人脸模板" = "Kan gezichtssjabloon niet opslaan";
 "无法完成摄像头校验" = "Kan cameracontrole niet voltooien";
+"人脸识别" = "Gezichtsherkenning";
+"启用后，可以登记本机人脸。点「立即锁定」，再用 Zisla 菜单栏图标解锁。" = "Na het inschakelen kun je je gezicht registreren. Kies Vergrendel nu en ontgrendel daarna via het Zisla-symbool in de menubalk.";

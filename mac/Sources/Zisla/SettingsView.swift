@@ -1181,6 +1181,8 @@ struct SettingsView: View {
                     rowDivider
                     featureToggle("锁屏信息", detail: "", symbol: "lock.display", keyPath: \.lockScreenInfoEnabled)
                     rowDivider
+                    deviceAuthenticationShortcut
+                    rowDivider
                     featureToggle("专注倒计时", detail: "", symbol: "clock", keyPath: \.focusCountdownIslandEnabled)
                         .disabled(!model.settingsStore.settings.sideNoticesEnabled)
                     rowDivider
@@ -1592,14 +1594,23 @@ struct SettingsView: View {
         }
     }
 
+    private var deviceAuthenticationShortcut: some View {
+        let item = SettingsSearchIndex.deviceAuthentication
+        return settingRow(symbol: "lock.shield", title: item.title, detail: "") {
+            Button(AppLocalization.text("打开设置")) {
+                selectSettingsSection(item.section, searchTarget: item.anchor)
+            }
+        }
+    }
+
     private var deviceAuthenticationSettings: some View {
-        settingsGroup("Zisla 内容锁") {
+        settingsGroup(SettingsSearchIndex.deviceAuthentication.title) {
             settingRow(
                 symbol: "lock.shield",
-                title: "启用 Zisla 内容锁",
+                title: SettingsSearchIndex.deviceAuthenticationEnableTitle,
                 detail: "隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。"
             ) {
-                Toggle(AppLocalization.text("启用 Zisla 内容锁"), isOn: Binding(
+                Toggle(AppLocalization.text(SettingsSearchIndex.deviceAuthenticationEnableTitle), isOn: Binding(
                     get: { deviceAuthentication.isEnabled },
                     set: deviceAuthentication.setEnabled
                 ))
@@ -1607,6 +1618,14 @@ struct SettingsView: View {
                 .toggleStyle(.switch)
                 .disabled(deviceAuthentication.isBusy)
             }
+            AppLocalizedText("启用后，可以登记本机人脸。点「立即锁定」，再用 Zisla 菜单栏图标解锁。")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 46)
+                .padding(.trailing, 4)
+                .padding(.bottom, 8)
+
             if deviceAuthentication.isEnabled || deviceAuthentication.isFaceEnrolled {
                 rowDivider
                 settingRow(

@@ -445,6 +445,9 @@ test('image and audio capabilities describe the native operation counts and expo
 });
 
 test('the content lock has localized help and identifies native verification after the camera check', () => {
+  assert.ok(site.crossModuleFeatureIds.includes('deviceAuthentication'));
+  assert.ok(!site.launchFilmFeatureIds.includes('deviceAuthentication'));
+  assert.match(english.extensions.features.deviceAuthentication.description, /Settings → Features/);
   assert.match(english.extensions.features.deviceAuthentication.description, /Off by default/);
   assert.match(english.extensions.features.deviceAuthentication.description, /camera verification.*then asks macOS to authenticate/);
   assert.match(english.extensions.features.deviceAuthentication.description, /Desktop Pins.*Quick Actions.*Settings/);
@@ -455,6 +458,8 @@ test('the content lock has localized help and identifies native verification aft
     const preference = authored.help.preferences.find((entry) => entry.includes(extensions.features.deviceAuthentication.title));
     assert.ok(preference, locale + ' needs authored device authentication help');
     assert.ok(help.preferences.includes(preference));
+    assert.ok(renderInMemory(locale).html.includes(escapedText(extensions.features.deviceAuthentication.title)), locale);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(preference)), locale);
     assert.ok(preference.includes('macOS') && preference.includes('Touch ID'), locale);
     if (locale !== 'en') assert.notEqual(preference, english.help.preferences[1]);
   }

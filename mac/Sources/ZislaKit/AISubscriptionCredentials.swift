@@ -2,7 +2,6 @@ import CommonCrypto
 import CoreFoundation
 import Darwin
 import Foundation
-import LocalAuthentication
 import Security
 
 /// Adapted from CodexBar's CursorAppAuth and ChromiumSafeStorage (MIT).
@@ -106,7 +105,7 @@ struct AISubscriptionCredentials: Sendable {
             return (status, result)
         },
         allowsRead: (CFTypeRef) -> Bool = { keychainItemAllowsRead($0) },
-        uiFailPolicy: CFString? = keychainUIFailPolicy
+        uiFailPolicy: CFString? = KeychainQueryInteraction.legacyPolicy
     ) -> Data? {
         try? readKeychainCredentialWithoutPrompt(service: service, account: account,
                                                  copyMatching: copyMatching, allowsRead: allowsRead, uiFailPolicy: uiFailPolicy)?.data
@@ -129,19 +128,18 @@ struct AISubscriptionCredentials: Sendable {
             return (status, result)
         },
         allowsRead: (CFTypeRef) -> Bool = { keychainItemAllowsRead($0) },
-        uiFailPolicy: CFString? = keychainUIFailPolicy
+        uiFailPolicy: CFString? = KeychainQueryInteraction.legacyPolicy
     ) throws -> KeychainCredential? {
-        guard let uiFailPolicy else { throw KeychainReadError.unavailable }
-        let context = LAContext()
-        context.interactionNotAllowed = true
+        guard let interaction = KeychainQueryInteraction.disallow(legacyPolicy: uiFailPolicy) else {
+            throw KeychainReadError.unavailable
+        }
         var query: [String: Any] = [
             kSecClass as String: internetPassword ? kSecClassInternetPassword : kSecClassGenericPassword,
             (internetPassword ? kSecAttrServer : kSecAttrService) as String: service,
             kSecMatchLimit as String: kSecMatchLimitOne,
-            kSecUseAuthenticationContext as String: context,
-            kSecUseAuthenticationUI as String: uiFailPolicy,
             kSecReturnAttributes as String: true, kSecReturnRef as String: true,
         ]
+        query.merge(interaction) { _, attribute in attribute }
         if let account { query[kSecAttrAccount as String] = account }
         let (status, reference) = copyMatching(query as CFDictionary)
         if status == errSecItemNotFound { return nil }
@@ -160,10 +158,7 @@ struct AISubscriptionCredentials: Sendable {
     static func keychainItemAllowsRead(
         _ item: CFTypeRef,
         executablePath: String? = Bundle.main.executablePath,
-        symbol: (String) -> UnsafeMutableRawPointer? = { name in
-            guard let securityFramework else { return nil }
-            return dlsym(securityFramework, name)
-        }
+        symbol: (String) -> UnsafeMutableRawPointer? = KeychainQueryInteraction.symbol
     ) -> Bool {
         guard let getTypeIDSymbol = symbol("SecKeychainItemGetTypeID"),
               let copyAccessSymbol = symbol("SecKeychainItemCopyAccess"),
@@ -199,13 +194,6 @@ struct AISubscriptionCredentials: Sendable {
         return false
     }
 
-    // Legacy ACLs can still prompt with LAContext alone; retain the explicit UI-fail policy.
-    private static var keychainUIFailPolicy: CFString? {
-        guard let securityFramework,
-              let symbol = dlsym(securityFramework, "kSecUseAuthenticationUIFail") else { return nil }
-        return symbol.assumingMemoryBound(to: CFString?.self).pointee
-    }
-
     // Legacy ACL inspection has no SecItem equivalent. Resolve its C ABI without deprecated imports.
     private typealias KeychainItemTypeID = @convention(c) () -> CFTypeID
     private typealias KeychainItemCopyAccess = @convention(c) (
@@ -217,7 +205,4 @@ struct AISubscriptionCredentials: Sendable {
         UnsafeMutablePointer<SecKeychainPromptSelector>
     ) -> OSStatus
     private typealias TrustedApplicationValidator = @convention(c) (SecTrustedApplication, UnsafePointer<CChar>) -> OSStatus
-    private nonisolated(unsafe) static let securityFramework = dlopen(
-        "/System/Library/Frameworks/Security.framework/Security", RTLD_NOW
-    )
 }

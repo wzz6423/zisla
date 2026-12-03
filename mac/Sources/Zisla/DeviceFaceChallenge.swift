@@ -1,6 +1,6 @@
 import Foundation
-import LocalAuthentication
 import Security
+import ZislaKit
 
 enum FacePose: String, CaseIterable, Codable, Sendable {
     case straight
@@ -19,8 +19,8 @@ enum FacePose: String, CaseIterable, Codable, Sendable {
         guard abs(pitch) <= 0.3 else { return nil }
         switch yaw {
         case -0.61 ... -0.23: self = .left
-        case -0.13 ... 0.13: self = .straight
-        case 0.23 ... 0.61: self = .right
+        case -0.13...0.13: self = .straight
+        case 0.23...0.61: self = .right
         default: return nil
         }
     }
@@ -160,22 +160,17 @@ struct KeychainFaceTemplateStore: DeviceFaceTemplateStore {
         ]
     }
 
-    private var nonInteractiveQuery: [String: Any] {
-        let context = LAContext()
-        context.interactionNotAllowed = true
-        // A file-based Keychain ACL can ignore the context's interaction restriction.
-        return item.merging([
-            kSecUseAuthenticationContext as String: context,
-            kSecUseAuthenticationUI as String: kSecUseAuthenticationUIFail,
-        ]) { _, new in new }
+    private var nonInteractiveQuery: [String: Any]? {
+        KeychainQueryInteraction.disallow().map { item.merging($0) { _, attribute in attribute } }
     }
 
     func containsEnrollment() -> Bool {
-        SecItemCopyMatching(nonInteractiveQuery as CFDictionary, nil) == errSecSuccess
+        guard let query = nonInteractiveQuery else { return false }
+        return SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess
     }
 
     func load() throws -> FaceTemplate? {
-        var query = nonInteractiveQuery
+        guard var query = nonInteractiveQuery else { throw StorageError.unavailable }
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
@@ -188,10 +183,10 @@ struct KeychainFaceTemplateStore: DeviceFaceTemplateStore {
     }
 
     func save(_ template: FaceTemplate) throws {
-        guard template.isValid else { throw StorageError.unavailable }
+        guard template.isValid, let query = nonInteractiveQuery else { throw StorageError.unavailable }
         let values = [kSecValueData as String: try JSONEncoder().encode(template)]
         // The app's existing signing modes can use the local file-based Keychain without a provisioned access group.
-        let update = SecItemUpdate(nonInteractiveQuery as CFDictionary, values as CFDictionary)
+        let update = SecItemUpdate(query as CFDictionary, values as CFDictionary)
         if update == errSecSuccess { return }
         guard update == errSecItemNotFound,
               SecItemAdd(item.merging(values) { _, new in new } as CFDictionary, nil) == errSecSuccess else {
@@ -200,7 +195,8 @@ struct KeychainFaceTemplateStore: DeviceFaceTemplateStore {
     }
 
     func remove() throws {
-        let status = SecItemDelete(nonInteractiveQuery as CFDictionary)
+        guard let query = nonInteractiveQuery else { throw StorageError.unavailable }
+        let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw StorageError.unavailable }
     }
 }

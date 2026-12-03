@@ -3852,3 +3852,5 @@
 "人脸不匹配，请重试或使用系统验证" = "Face did not match. Try again or use macOS authentication.";
 "无法保存人脸模板" = "Could not save the face template";
 "无法完成摄像头校验" = "Could not complete the camera check";
+"人脸识别" = "Face Recognition";
+"启用后，可以登记本机人脸。点「立即锁定」，再用 Zisla 菜单栏图标解锁。" = "After enabling the lock, you can enroll your face. Select Lock Now, then unlock from the Zisla menu bar icon.";

@@ -29,6 +29,20 @@ struct SettingsSearchItem: Identifiable, Equatable {
 }
 
 enum SettingsSearchIndex {
+    static let deviceAuthenticationEnableTitle = "启用 Zisla 内容锁"
+    static var deviceAuthentication: SettingsSearchItem {
+        SettingsSearchItem(
+            section: .notifications,
+            title: "Zisla 内容锁",
+            anchor: .row(deviceAuthenticationEnableTitle),
+            keywords: [
+                deviceAuthenticationEnableTitle, "内容锁", "解锁", "解锁 Zisla 内容", "立即锁定",
+                "人脸识别", "面部识别", "摄像头校验", "登记本机人脸", "Touch ID", "密码", "Mac 登录密码",
+                "Face Unlock", "Face Recognition",
+            ]
+        )
+    }
+
     static func results(for query: String, settings: FeatureSettings, locale: Locale,
                         displayCount: Int = NSScreen.screens.count, displayIDs: [String]? = nil) -> [SettingsSearchItem] {
         let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
@@ -142,8 +156,7 @@ enum SettingsSearchIndex {
         entry(.dailyBriefing, "简报内容", anchor: .row("简报内容"), keywords: DailyBriefingContent.allCases.map(\.title))
         rows(.dailyBriefing, ["简报模板", "导出时间"])
         rows(.workflow, ["播放来源", "歌词与歌曲信息", "收起态音乐样式", "音乐动效"])
-        entry(.notifications, "Zisla 内容锁", anchor: .group("Zisla 内容锁"),
-              keywords: ["启用 Zisla 内容锁", "Touch ID", "Mac 登录密码", "摄像头校验"])
+        items.append(deviceAuthentication)
         rows(.notifications, ["活动展示"])
         let multiDisplayIDs = displayCount > 1 ? displayIDs : nil
         let supportsIdleIslandVisibility = multiDisplayIDs?.contains(where: settings.supportsHidingIdleIsland(on:))

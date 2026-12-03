@@ -1,8 +1,10 @@
 @preconcurrency import AVFoundation
 import Foundation
 import LocalAuthentication
+import Security
 import Testing
 import ZislaCore
+import ZislaKit
 
 @testable import Zisla
 
@@ -36,6 +38,14 @@ struct DeviceAuthenticationLockTests {
         #expect(restarted.isEnabled)
         fixture.resolve(true)
         #expect(!fixture.lock().isEnabled)
+    }
+
+    @Test
+    func faceTemplateUsesNonInteractiveKeychainAttributes() throws {
+        let attributes = try #require(KeychainQueryInteraction.disallow())
+        let context = try #require(attributes[kSecUseAuthenticationContext as String] as? LAContext)
+        #expect(context.interactionNotAllowed)
+        #expect(attributes[kSecUseAuthenticationUI as String] != nil)
     }
 
     @Test
