@@ -131,7 +131,7 @@ export const it = createCatalog({
       },
       volumeMixer: {
         name: 'Mixer del volume per app',
-        caption: 'Regola volume e silenzia separatamente le app che riproducono audio. Richiede macOS 14.4 o successivo e il permesso di registrazione audio del sistema. Il volume viene ricordato per ogni applicazione e le sorgenti audio inattive scompaiono quando la riproduzione si ferma. Regola volume di uscita e luminosità, disattiva il microfono predefinito e ricevi avvisi di utilizzo di fotocamera e microfono dal mixer.',
+        caption: 'Regola volume e silenzia separatamente le app che riproducono audio. Richiede macOS 14.4 o successivo e il permesso di registrazione audio del sistema. Il volume viene ricordato per ogni applicazione e le sorgenti audio inattive scompaiono quando la riproduzione si ferma. Regola fianco a fianco il volume di uscita e la luminosità nel mixer dell’isola oppure disattiva il microfono predefinito. Gli avvisi di utilizzo di fotocamera e microfono appaiono nell’isola compressa.',
         points: ['Volume per ogni applicazione', 'Silenzia separatamente', 'macOS 14.4+'],
       },
       toolbox: {
@@ -477,12 +477,12 @@ export const it = createCatalog({
       },
       "system-av": {
         "title": "Controlli audio e video di sistema",
-        "summary": "Regola volume di uscita e luminosità, disattiva il microfono predefinito e ricevi avvisi di utilizzo di fotocamera e microfono dal mixer.",
-        "entry": "Impostazioni → Funzioni → Impostazioni audio e video di sistema",
+        "summary": "Regola fianco a fianco il volume di uscita e la luminosità nel mixer dell’isola oppure disattiva il microfono predefinito. Gli avvisi di utilizzo di fotocamera e microfono appaiono nell’isola compressa.",
+        "entry": "Impostazioni → Impostazioni audio e video di sistema",
         "steps": [
-          "Nelle impostazioni, attiva i controlli e gli avvisi desiderati, incluso l’interruttore separato «Volume delle app». Apri il mixer nell’isola per regolare il volume di uscita, la luminosità e il volume delle singole app, oppure per disattivare il microfono in uso.",
+          "Gli interruttori sono attivi per impostazione predefinita. Usa «Impostazioni → Funzioni → Mixer del volume delle app» per attivare o disattivare l’intera funzione. Gestisci ogni controllo in questa pagina, incluso il volume delle app.",
           "Abilita DDC/CI nel menu dello schermo esterno. Il mixer mostra solo i controlli di luminosità e volume degli altoparlanti supportati dallo schermo e dal collegamento.",
-          "Scegli l’indicatore chiuso o con espansione compatta. Attiva separatamente le indicazioni per retroilluminazione e blocco maiuscole. Quando la sostituzione non è disponibile, macOS gestisce i tasti."
+          "In «Stile di visualizzazione» scegli «Chiuso» o «Espansione compatta» per l’indicatore di volume e luminosità. La retroilluminazione della tastiera e il blocco maiuscole hanno interruttori separati. Se l’indicatore nell’isola non è disponibile, macOS gestisce i tasti."
         ],
         "shortcuts": "Premi Control–Option–Command–M per disattivare o riattivare il microfono. Puoi registrare una nuova scorciatoia nella stessa sezione.",
         "permissions": "Per sostituire l’indicatore di volume e luminosità servono Monitoraggio input e Accessibilità. Gli indicatori della tastiera richiedono Monitoraggio input. Il mixer delle app usa Registrazione audio di sistema.",

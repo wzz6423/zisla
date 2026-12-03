@@ -95,15 +95,17 @@ enum SettingsSearchIndex {
             "始终置顶", "提示条进度光效", "浏览器下载进度", "原生下载进度", "静音 Zisla 通知",
             "宠物", "自动检查更新", "自动下载更新",
         ])
-        entry(.features, "系统音视频设置", anchor: .group("系统音视频设置"))
-        rows(.features, [
-            "应用音量", "系统输出音量", "屏幕亮度", "外接显示器 DDC/CI", "摄像头占用提醒", "麦克风占用提醒",
+        entry(.systemAV, "系统音视频设置", anchor: .group("系统音视频设置"))
+        rows(.systemAV, [
+            "应用音量", "系统输出音量", "屏幕亮度", "摄像头占用提醒", "麦克风占用提醒",
             "键盘背光反馈", "大写锁定反馈", OnboardingPermissionID.systemAudio.titleKey,
         ])
-        entry(.features, "麦克风静音", anchor: .row("麦克风静音"), keywords: ["快捷键", OnboardingPermissionID.inputMonitoring.titleKey])
-        entry(.features, "替换系统音量和亮度 HUD", anchor: .row("替换系统音量和亮度 HUD"),
-              keywords: [OnboardingPermissionID.inputMonitoring.titleKey, OnboardingPermissionID.accessibility.titleKey])
-        entry(.features, "HUD 样式", anchor: .row("HUD 样式"), keywords: SystemAVHUDStyle.allCases.map(\.titleKey))
+        entry(.systemAV, "外接显示器亮度与音量", anchor: .row("外接显示器亮度与音量"), keywords: ["DDC/CI"])
+        entry(.systemAV, "麦克风静音", anchor: .row("麦克风静音"),
+              keywords: ["快捷键", OnboardingPermissionID.inputMonitoring.titleKey])
+        entry(.systemAV, "在灵动岛显示音量和亮度", anchor: .row("在灵动岛显示音量和亮度"),
+              keywords: ["HUD", OnboardingPermissionID.inputMonitoring.titleKey, OnboardingPermissionID.accessibility.titleKey])
+        entry(.systemAV, "显示样式", anchor: .row("显示样式"), keywords: SystemAVHUDStyle.allCases.map(\.titleKey))
         entry(.features, "系统状态与清理", anchor: .row("系统状态与清理"),
               keywords: ["电池监控"])
         entry(.features, "自动切换电源模式", anchor: .row("自动切换电源模式"),

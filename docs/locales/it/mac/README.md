@@ -29,11 +29,11 @@ Sono supportati macOS 14 e successivi. macOS 26 usa Liquid Glass; macOS 14/15 us
 
 **Controlli audio e video di sistema**
 
-Impostazioni → Funzioni → Impostazioni audio e video di sistema
+Impostazioni → Impostazioni audio e video di sistema
 
-Nelle impostazioni, attiva i controlli e gli avvisi desiderati, incluso l’interruttore separato «Volume delle app». Apri il mixer nell’isola per regolare il volume di uscita, la luminosità e il volume delle singole app, oppure per disattivare il microfono in uso. Abilita DDC/CI nel menu dello schermo esterno. Il mixer mostra solo i controlli di luminosità e volume degli altoparlanti supportati dallo schermo e dal collegamento. Scegli l’indicatore chiuso o con espansione compatta. Attiva separatamente le indicazioni per retroilluminazione e blocco maiuscole. Quando la sostituzione non è disponibile, macOS gestisce i tasti.
+Gli interruttori sono attivi per impostazione predefinita. Usa «Impostazioni → Funzioni → Mixer del volume delle app» per attivare o disattivare l’intera funzione. Gestisci ogni controllo in questa pagina, incluso il volume delle app. Abilita DDC/CI nel menu dello schermo esterno. Il mixer mostra solo i controlli di luminosità e volume degli altoparlanti supportati dallo schermo e dal collegamento. In «Stile di visualizzazione» scegli «Chiuso» o «Espansione compatta» per l’indicatore di volume e luminosità. La retroilluminazione della tastiera e il blocco maiuscole hanno interruttori separati. Se l’indicatore nell’isola non è disponibile, macOS gestisce i tasti.
 
-Premi Control–Option–Command–M per disattivare o riattivare il microfono. Puoi registrare una nuova scorciatoia nella stessa sezione. Per sostituire l’indicatore di volume e luminosità servono Monitoraggio input e Accessibilità. Gli indicatori della tastiera richiedono Monitoraggio input. Il mixer delle app usa Registrazione audio di sistema. Gli avvisi leggono solo lo stato di attività. Un microfono rosso barrato conferma che l’ingresso predefinito è disattivato.
+Premi Control–Option–Command–M per disattivare o riattivare il microfono. Puoi registrare una nuova scorciatoia nella stessa sezione. Per sostituire l’indicatore di volume e luminosità servono Monitoraggio input e Accessibilità. Gli indicatori della tastiera richiedono Monitoraggio input. Il mixer delle app usa Registrazione audio di sistema. Gli avvisi di utilizzo di fotocamera e microfono appaiono nell’isola compressa. Gli avvisi leggono solo lo stato di attività. Un microfono rosso barrato conferma che l’ingresso predefinito è disattivato.
 
 ### Funzioni tra moduli
 

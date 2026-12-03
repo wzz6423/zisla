@@ -70,11 +70,9 @@ struct FocusModeNoticeIntegrationTests {
         )
 
         let engine = SideNoticeLayoutEngine()
-        let presentation = engine.presentation(for: [transitionNotice])
-
-        // A focus-transition notice is recognized as compact.
-        #expect(presentation.hasCompactContent)
-        #expect(presentation.panelSize == CGSize(width: 40, height: 34))
+        let presentation = engine.compactBarSizing(for: [transitionNotice], settings: .default)?.customPillPresentation
+        #expect(presentation?.priority == .transient)
+        #expect(presentation?.notice == transitionNotice)
     }
 
     @Test
@@ -89,11 +87,9 @@ struct FocusModeNoticeIntegrationTests {
         )
 
         let engine = SideNoticeLayoutEngine()
-        let presentation = engine.presentation(for: [focusModeNotice])
-
-        // Notices with the focus-mode- prefix are recognized as compact.
-        #expect(presentation.hasCompactContent)
-        #expect(presentation.activeFocusModeNotice?.id == "focus-mode-left")
+        let presentation = engine.compactBarSizing(for: [focusModeNotice], settings: .default)?.customPillPresentation
+        #expect(presentation?.priority == .focusMode)
+        #expect(presentation?.notice == focusModeNotice)
     }
 
     @Test

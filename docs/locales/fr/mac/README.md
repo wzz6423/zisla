@@ -29,11 +29,11 @@ macOS 14 et versions ultérieures sont pris en charge. macOS 26 utilise Liquid G
 
 **Commandes audio et vidéo du système**
 
-Réglages → Fonctions → Réglages audio et vidéo du système
+Réglages → Réglages audio et vidéo du système
 
-Activez dans les réglages les commandes et alertes souhaitées, y compris le commutateur indépendant « Volume des apps ». Ouvrez le mixeur de l’îlot pour régler le volume de sortie, la luminosité et le volume de chaque app, ou pour couper le micro actuel. Activez DDC/CI dans le menu de l’écran externe. Le mixeur affiche les commandes de luminosité et de volume des haut-parleurs que l’écran et sa connexion prennent en charge. Choisissez un indicateur replié ou déployé en mode compact. Activez séparément les indicateurs de rétroéclairage et de verrouillage des majuscules. macOS conserve la gestion des touches si le remplacement est indisponible.
+Les interrupteurs sont activés par défaut. Utilisez « Réglages → Fonctions → Mixeur de volume des apps » pour activer ou désactiver toute la fonction. Gérez ici les réglages individuels, dont le volume des apps. Activez DDC/CI dans le menu de l’écran externe. Le mixeur affiche les commandes de luminosité et de volume des haut-parleurs que l’écran et sa connexion prennent en charge. Dans « Style d’affichage », choisissez « Replié » ou « Déployé en mode compact » pour l’indicateur de volume et de luminosité. Le rétroéclairage du clavier et le verrouillage des majuscules ont des interrupteurs distincts. macOS gère les touches si l’indicateur de l’îlot est indisponible.
 
-Utilisez Control–Option–Command–M pour couper ou réactiver le micro. Vous pouvez saisir un nouveau raccourci au même endroit. Le remplacement de l’indicateur de volume et de luminosité exige Surveillance de l’entrée et Accessibilité. Les indicateurs du clavier exigent Surveillance de l’entrée. Le mixage par app utilise Enregistrement audio du système. Les alertes lisent uniquement l’état d’activité. Un micro rouge barré indique que l’entrée par défaut est bien coupée.
+Utilisez Control–Option–Command–M pour couper ou réactiver le micro. Vous pouvez saisir un nouveau raccourci au même endroit. Le remplacement de l’indicateur de volume et de luminosité exige Surveillance de l’entrée et Accessibilité. Les indicateurs du clavier exigent Surveillance de l’entrée. Le mixage par app utilise Enregistrement audio du système. Les alertes d’utilisation de la caméra et du micro apparaissent dans l’îlot replié. Les alertes lisent uniquement l’état d’activité. Un micro rouge barré indique que l’entrée par défaut est bien coupée.
 
 ### Fonctionnalités transversales
 

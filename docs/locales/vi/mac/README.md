@@ -29,11 +29,11 @@ Hỗ trợ macOS 14 trở lên. macOS 26 dùng Liquid Glass; 14/15 dùng vật l
 
 **Điều khiển âm thanh và video hệ thống**
 
-Cài đặt → Tính năng → Cài đặt âm thanh và video hệ thống
+Cài đặt → Cài đặt âm thanh và video hệ thống
 
-Trong phần cài đặt, bật riêng các điều khiển và thông báo cần dùng, kể cả công tắc «Âm lượng ứng dụng». Mở bộ trộn trên đảo để chỉnh âm lượng đầu ra, độ sáng và âm lượng từng ứng dụng hoặc tắt tiếng micrô hiện tại. Bật DDC/CI trong menu của màn hình ngoài. Bộ trộn chỉ hiển thị điều khiển độ sáng và âm lượng loa mà màn hình và kết nối hỗ trợ. Chọn HUD thu gọn hoặc mở rộng nhỏ. Có thể bật riêng chỉ báo đèn nền bàn phím và Caps Lock. macOS xử lý phím nếu không thể dùng HUD thay thế.
+Các công tắc được bật mặc định. Dùng «Cài đặt → Tính năng → Bộ trộn âm lượng ứng dụng» để bật hoặc tắt toàn bộ tính năng. Quản lý riêng từng điều khiển trên trang này, kể cả âm lượng ứng dụng. Bật DDC/CI trong menu của màn hình ngoài. Bộ trộn chỉ hiển thị điều khiển độ sáng và âm lượng loa mà màn hình và kết nối hỗ trợ. Trong «Kiểu hiển thị», chọn «Thu gọn» hoặc «Mở rộng nhỏ» cho chỉ báo âm lượng và độ sáng. Đèn nền bàn phím và Caps Lock có công tắc riêng. macOS xử lý phím nếu đảo không thể hiện chỉ báo.
 
-Nhấn Control–Option–Command–M để bật hoặc tắt tiếng micrô. Bạn có thể ghi phím tắt mới trong cùng mục. Để thay HUD âm lượng và độ sáng, cần quyền Giám sát đầu vào và Trợ năng. Chỉ báo bàn phím dùng quyền Giám sát đầu vào. Bộ trộn theo ứng dụng dùng quyền Ghi âm thanh hệ thống. Thông báo chỉ đọc trạng thái hoạt động. Micrô đỏ có gạch chéo xác nhận đầu vào mặc định đã tắt tiếng.
+Nhấn Control–Option–Command–M để bật hoặc tắt tiếng micrô. Bạn có thể ghi phím tắt mới trong cùng mục. Để thay HUD âm lượng và độ sáng, cần quyền Giám sát đầu vào và Trợ năng. Chỉ báo bàn phím dùng quyền Giám sát đầu vào. Bộ trộn theo ứng dụng dùng quyền Ghi âm thanh hệ thống. Thông báo sử dụng camera và micrô xuất hiện trên đảo khi thu gọn. Thông báo chỉ đọc trạng thái hoạt động. Micrô đỏ có gạch chéo xác nhận đầu vào mặc định đã tắt tiếng.
 
 ### Khả năng liên mô-đun
 

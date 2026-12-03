@@ -413,9 +413,8 @@ struct ScreenRecordingOperationTests {
 
     @Test func recordingOperationsUseTheCompactBarWithoutOrdinaryPopupRows() {
         let notice = IslandNotice(id: "screen-recording-operation-test", title: "Output", progress: 0.5)
-        let presentation = SideNoticeLayoutEngine().presentation(for: [notice], compactWingsEnabled: false)
-        #expect(presentation.ordinaryNotices.isEmpty, "Recording progress must not appear as an ordinary side popup")
-        #expect(SideNoticePresenter.isCompactNotice(notice))
+        #expect(SideNoticeLayoutEngine.screenRecordingOperationNotice(for: [notice], settings: .default) == notice)
+        #expect(SideNoticeLayoutEngine.transientCompactPresentation(for: [notice]) == nil)
     }
 
     @Test func ordinaryNoticeOverflowAndOtherActivitiesDoNotEvictOrDuplicateRecordingProgress() {
@@ -428,8 +427,7 @@ struct ScreenRecordingOperationTests {
         }
         #expect(queue.screenRecordingOperations == [recording])
         #expect(queue.left.map(\.id) == [recording.id, "browser-download-left", "ai-active-test", "ordinary-3"])
-        #expect(SideNoticeLayoutEngine().presentation(for: queue.left, compactWingsEnabled: false)
-            .ordinaryNotices.map(\.id) == ["ordinary-3"])
+        #expect(SideNoticeLayoutEngine.transientCompactPresentation(for: queue.left)?.dismissalIDs == ["ordinary-3"])
     }
 
     @Test func compactRecordingProgressYieldsToVoiceAndUrgentNoticesAndHonorsSettings() {

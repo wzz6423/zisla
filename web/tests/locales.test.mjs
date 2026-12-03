@@ -198,10 +198,14 @@ test('system audio and video guide and mixer overview are translated and rendere
     const rendered = site.getSiteContent(locale).help.guides['system-av'];
     assert.equal(authored?.steps?.length, 3, `${locale} documents controls, DDC/CI and the HUD`);
     const nativeStrings = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
-    const settingsPath = ['设置', '功能', '系统音视频设置'].map(key =>
+    const titles = ['设置', '功能', '系统音视频设置', '应用音量混音器', '显示样式'].map(key =>
       new RegExp(`^"${key}" = "([^"]+)";$`, 'm').exec(nativeStrings)?.[1]);
-    assert.ok(settingsPath.every(Boolean), `${locale} translates every setting path component`);
-    assert.equal(authored.entry, settingsPath.join(' → '));
+    assert.ok(titles.every(Boolean), `${locale} translates every settings entry`);
+    const [settings, features, preferences, mixer, style] = titles;
+    assert.equal(authored.entry, [settings, preferences].join(' → '));
+    assert.ok(authored.steps[0].includes([settings, features, mixer].join(' → ')),
+      `${locale} documents the master switch separately`);
+    assert.ok(authored.steps[2].includes(style), `${locale} documents the indicator style label`);
     const macReadme = locale === 'en' ? 'mac/README.md'
       : locale === 'zh-Hans' ? 'mac/README.zh-CN.md' : `docs/locales/${locale}/mac/README.md`;
     const markdown = readFileSync(new URL(`../../${macReadme}`, import.meta.url), 'utf8');

@@ -232,7 +232,7 @@ final class SideNoticePresenter {
                 lastPhysicalSnapshot: &panels.lastPhysicalSnapshot
             )
             let displayState = panels.displayState
-            let noticesEnabled = noticeDisplayIDs.contains(snapshot.displayID)
+            let noticesEnabled = settings.sideNoticesEnabled && noticeDisplayIDs.contains(snapshot.displayID)
             displayState.update(\.noticesEnabled, to: noticesEnabled)
             displayState.update(\.islandLayoutStyle, to: settings.islandLayoutStyle)
             displayState.update(\.systemMonitorAvailable, to: availableStatusIcons.contains(where: \.isSystemMonitor))
@@ -277,9 +277,7 @@ final class SideNoticePresenter {
             )
             let compactBarFrame = presentation?.frame
                 ?? (screenLayout.style == .pill ? screenLayout.collapsedFrame : layoutEngine.compactBarFrame(for: snapshot))
-            displayState.update(\.compactWingsEnabled, to: false)
             displayState.update(\.compactWingHeight, to: screenLayout.edge.isVertical ? compactBarFrame.width : compactBarFrame.height)
-            displayState.update(\.reserveCompactWing, to: false)
             updateCompactBar(
                 screen: snapshot,
                 settings: settings,
@@ -289,24 +287,6 @@ final class SideNoticePresenter {
                 rejoiningActiveSpace: rejoiningActiveSpace,
                 presentsNewCompactStatus: presentsNewCompactStatus,
                 at: date
-            )
-            updatePanel(
-                side: .left,
-                notices: noticesEnabled ? queue.left : [],
-                screen: snapshot,
-                panels: panels,
-                rejoiningActiveSpace: rejoiningActiveSpace,
-                presentsNewCompactStatus: presentsNewCompactStatus,
-                configuration: configuration
-            )
-            updatePanel(
-                side: .right,
-                notices: noticesEnabled ? queue.right : [],
-                screen: snapshot,
-                panels: panels,
-                rejoiningActiveSpace: rejoiningActiveSpace,
-                presentsNewCompactStatus: presentsNewCompactStatus,
-                configuration: configuration
             )
         }
     }
@@ -347,10 +327,10 @@ final class SideNoticePresenter {
     ) -> ScreenLayoutConfiguration {
         let settings = settings ?? settingsStore.settings
         let suppression = displayID.map { self.suppression.scoped(to: $0) } ?? self.suppression
-        let notices = (noticesEnabled ? notices : []).filter {
+        let notices = (settings.sideNoticesEnabled && noticesEnabled ? notices : []).filter {
             $0.id != AIAccountBalanceNoticeController.pinnedID || settings.supportsStatusIconsInIsland
         }
-        let isSweeping = noticesEnabled && resultSweep.current != nil
+        let isSweeping = settings.sideNoticesEnabled && noticesEnabled && resultSweep.current != nil
         var configuration = settings.islandScreenConfiguration
         if configuration.layoutStyle == .pill, configuration.placement.mode == .custom,
            suppression.isTransientNoticePresented, let transientMessage {
@@ -405,8 +385,9 @@ final class SideNoticePresenter {
     ) -> CGRect? {
         let snapshots = screenSnapshotProvider()
         guard let settings = settingsStore.settings.islandSettings(for: snapshot, displayCount: snapshots.count) else { return nil }
-        let noticesEnabled = resolvedDisplayIDs(from: Set(snapshots.map(\.displayID))).contains(snapshot.displayID)
+        let onNoticeDisplay = resolvedDisplayIDs(from: Set(snapshots.map(\.displayID))).contains(snapshot.displayID)
             || configuredDisplayIDs.isEmpty
+        let noticesEnabled = settings.sideNoticesEnabled && onNoticeDisplay
         let notices = (noticesEnabled ? notices : []).filter {
             $0.id != AIAccountBalanceNoticeController.pinnedID || settings.supportsStatusIconsInIsland
         }
@@ -467,7 +448,7 @@ final class SideNoticePresenter {
     static func updateCompactVisibility(
         notices: [IslandNotice], settings: FeatureSettings, displayState: SideNoticeDisplayState
     ) -> Bool {
-        let compactStatusIDs = Set(notices.filter(Self.isCompactNotice).map(\.id))
+        let compactStatusIDs = Set(notices.map(\.id))
         let presentsNewCompactStatus = !compactStatusIDs.isSubset(of: displayState.compactStatusIDs)
         if compactStatusIDs != displayState.compactStatusIDs {
             displayState.compactStatusIDs = compactStatusIDs
@@ -605,69 +586,6 @@ final class SideNoticePresenter {
         }
     }
 
-    private func updatePanel(
-        side: NoticeSide,
-        notices: [IslandNotice],
-        screen snapshot: ScreenSnapshot,
-        panels: DisplayPanels,
-        rejoiningActiveSpace: Bool,
-        presentsNewCompactStatus: Bool,
-        configuration: ScreenLayoutConfiguration
-    ) {
-        let displayState = panels.displayState
-        let notices = displayState.hidesVoiceProcessingIndicator
-            ? Self.noticesWithoutVoiceProcessing(notices)
-            : notices
-        guard !notices.isEmpty || displayState.reserveCompactWing else {
-            panel(for: side, in: panels)?.orderOut(nil)
-            return
-        }
-        let presentation = layoutEngine.presentation(
-            for: notices,
-            compactWingsEnabled: displayState.compactWingsEnabled,
-            compactWingHeight: max(1, displayState.compactWingHeight),
-            reserveCompactWing: displayState.reserveCompactWing
-        )
-        guard presentation.panelSize != .zero else {
-            panel(for: side, in: panels)?.orderOut(nil)
-            return
-        }
-        let panel = ensurePanel(for: side, in: panels)
-        panel.level = isScreenshotActive ? IslandPanel.onBottomLevel : IslandPanel.onTopLevel
-        let frame = layoutEngine.frame(
-            side: side, presentation: presentation, screen: snapshot, configuration: configuration
-        )
-        if panel.frame != frame {
-            panel.setFrame(frame, display: true)
-        }
-        if Self.shouldOrderPanelFront(
-            isVisible: panel.isVisible,
-            rejoiningActiveSpace: rejoiningActiveSpace,
-            presentsNewCompactStatus: presentsNewCompactStatus
-        ) {
-            panel.orderFrontRegardless()
-        }
-    }
-
-    private func ensurePanel(for side: NoticeSide, in panels: DisplayPanels) -> IslandPanel {
-        if let panel = panel(for: side, in: panels) { return panel }
-        let rootView = SideNoticeRootView(
-            queue: queue,
-            displayState: panels.displayState,
-            side: side
-        )
-        let hostingView = NSHostingView(
-            rootView: AppLanguageEnvironment(languageStore: languageStore, content: rootView)
-        )
-        hostingView.sizingOptions = []
-        let panel = IslandPanel(
-            contentView: hostingView,
-            frame: CGRect(x: 0, y: 0, width: 40, height: 34)
-        )
-        if side == .left { panels.left = panel } else { panels.right = panel }
-        return panel
-    }
-
     private func ensureCompactBarPanel(in panels: DisplayPanels) -> IslandPanel {
         if let compactBar = panels.compactBar { return compactBar }
         let rootView = CompactStatusBarView(
@@ -708,16 +626,17 @@ final class SideNoticePresenter {
     ) -> Bool {
         let showsControls = information?.primary.contains {
             $0.presentation.priority == .focusCountdown || $0.presentation.priority == .meeting
+                || !$0.presentation.dismissalIDs.isEmpty
         } == true
         return !statusIcons.isEmpty && !showsControls && information?.countdowns.isEmpty != false
     }
 
-    func containsCompactPomodoroControl(at point: CGPoint) -> Bool {
+    func containsCompactControl(at point: CGPoint) -> Bool {
         panelsByDisplayID.values.contains { panels in
             guard let panel = panels.compactBar, panel.isVisible, !panel.ignoresMouseEvents,
                   let content = panel.contentView else { return false }
             @MainActor func containsControl(in view: NSView) -> Bool {
-                if let region = view as? CompactPomodoroControlRegionView {
+                if let region = view as? CompactIslandControlRegionView {
                     // SwiftUI snaps representable frames to pixels, leaving half-pixel seams at trigger boundaries.
                     let frame = panel.convertToScreen(view.convert(view.bounds, to: nil))
                         .insetBy(dx: -region.pixelAlignmentInset, dy: -region.pixelAlignmentInset)
@@ -728,29 +647,6 @@ final class SideNoticePresenter {
             }
             return containsControl(in: content)
         }
-    }
-
-    /// Keeps both quota forms on the compact panel path and shares transient classification with its sizing engine.
-    static func isCompactNotice(_ notice: IslandNotice) -> Bool {
-        notice.id.hasPrefix("ai-active-")
-            || AIAccountBalanceNoticeController.isBalanceNotice(notice)
-            || notice.id.hasPrefix("update-available-")
-            || notice.id.hasPrefix("media-active-")
-            || notice.id.hasPrefix("background-sound-")
-            || notice.id.hasPrefix("focus-countdown-")
-            || notice.id.hasPrefix(MeetingCountdown.noticePrefix)
-            || notice.id.hasPrefix("focus-mode-")
-            || notice.id.hasPrefix("mail-notification-")
-            || SideNoticeLayoutEngine.isTransientCompactNotice(notice)
-            || notice.id.hasPrefix("toolbox-reminder-")
-            || notice.id.hasPrefix("browser-download-")
-            || notice.id.hasPrefix("video-download-")
-            || notice.id.hasPrefix("voice-processing-")
-            || notice.id.hasPrefix("screen-recording-operation-")
-    }
-
-    private func panel(for side: NoticeSide, in panels: DisplayPanels) -> IslandPanel? {
-        side == .left ? panels.left : panels.right
     }
 
     private func panels(for displayID: CGDirectDisplayID) -> DisplayPanels {
@@ -791,8 +687,6 @@ final class SideNoticePresenter {
 private final class DisplayPanels {
     let displayState = SideNoticeDisplayState()
     var lastPhysicalSnapshot: ScreenSnapshot?
-    var left: IslandPanel?
-    var right: IslandPanel?
     var compactBar: IslandPanel?
     var compactConfiguration: ScreenLayoutConfiguration?
     var compactScreenFrame: CGRect?
@@ -808,8 +702,6 @@ private final class DisplayPanels {
     }
 
     func orderOut() {
-        left?.orderOut(nil)
-        right?.orderOut(nil)
         hideCompactBar()
     }
 }

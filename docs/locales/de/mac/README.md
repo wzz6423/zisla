@@ -29,11 +29,11 @@ macOS 14 und neuer werden unterstützt. macOS 26 nutzt Liquid Glass; macOS 14/15
 
 **Systemsteuerung für Ton und Bild**
 
-Einstellungen → Funktionen → Systemeinstellungen für Ton und Bild
+Einstellungen → Systemeinstellungen für Ton und Bild
 
-Aktiviere in den Einstellungen die gewünschten Regler und Hinweise sowie bei Bedarf den separaten Schalter „App-Lautstärke“. Öffne den Mixer in der Insel, um Ausgabelautstärke, Helligkeit oder einzelne Apps zu regeln oder das aktuelle Mikrofon stummzuschalten. Aktiviere DDC/CI im Menü des externen Monitors. Der Mixer zeigt nur die Regler für Helligkeit und Lautsprecherlautstärke an, die Monitor und Verbindung melden. Wähle die eingeklappte oder kompakt ausgeklappte Anzeige. Rückmeldungen für Tastaturbeleuchtung und Feststelltaste lassen sich einzeln aktivieren. Ist die Ersatzanzeige nicht verfügbar, verarbeitet macOS die Tasten.
+Alle Schalter sind standardmäßig eingeschaltet. Unter „Einstellungen → Funktionen → App-Lautstärkemixer“ lässt sich die gesamte Funktion ein- und ausschalten. Auf dieser Seite stellst du jede Funktion einzeln ein, auch die App-Lautstärke. Aktiviere DDC/CI im Menü des externen Monitors. Der Mixer zeigt nur die Regler für Helligkeit und Lautsprecherlautstärke an, die Monitor und Verbindung melden. Wähle unter „Anzeigestil“ zwischen „Eingeklappt“ und „Kompakt ausgeklappt“ für die Lautstärke- und Helligkeitsanzeige. Tastaturbeleuchtung und Feststelltaste haben eigene Schalter. macOS verarbeitet die Tasten, wenn die Anzeige in der Insel nicht verfügbar ist.
 
-Control–Option–Command–M schaltet das Mikrofon stumm oder wieder ein. Einen neuen Kurzbefehl kannst du im selben Bereich aufzeichnen. Die Ersatzanzeige für Lautstärke und Helligkeit benötigt Eingabeüberwachung und Bedienungshilfen. Tastaturrückmeldungen benötigen Eingabeüberwachung. App-Lautstärke benötigt die Systemaudioaufnahme. Die Nutzungshinweise lesen nur den Aktivitätsstatus. Ein rot durchgestrichenes Mikrofon zeigt an, dass der Standardeingang nachweislich stummgeschaltet ist.
+Control–Option–Command–M schaltet das Mikrofon stumm oder wieder ein. Einen neuen Kurzbefehl kannst du im selben Bereich aufzeichnen. Die Ersatzanzeige für Lautstärke und Helligkeit benötigt Eingabeüberwachung und Bedienungshilfen. Tastaturrückmeldungen benötigen Eingabeüberwachung. App-Lautstärke benötigt die Systemaudioaufnahme. Hinweise zur Kamera- und Mikrofonnutzung erscheinen in der eingeklappten Insel. Die Nutzungshinweise lesen nur den Aktivitätsstatus. Ein rot durchgestrichenes Mikrofon zeigt an, dass der Standardeingang nachweislich stummgeschaltet ist.
 
 ### Modulübergreifende Funktionen
 

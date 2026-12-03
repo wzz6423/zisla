@@ -13,8 +13,8 @@ struct KeepDisplayAwakeNoticeTests {
     private let enableError = "无法开启合盖亮屏，请检查管理员授权后重试。"
     private let restoreError = "无法恢复休眠设置，请重试关闭保持亮屏。"
 
-    @Test(arguments: [nil, IslandEdge.top, .left])
-    func collapsedPowerIconsDistinguishSingleAndCombinedStates(edge: IslandEdge?) throws {
+    @Test(arguments: [IslandEdge.top, .left])
+    func collapsedPowerIconsDistinguishSingleAndCombinedStates(edge: IslandEdge) throws {
         func foreground(_ view: some View) throws -> IndexSet {
             let renderer = ImageRenderer(content: view.background(.black))
             renderer.scale = 2
@@ -30,16 +30,11 @@ struct KeepDisplayAwakeNoticeTests {
         }
 
         func iconPixels(_ notice: IslandNotice) throws -> IndexSet {
-            if let edge {
-                let presentation = CompactPillStatusPresentation(priority: .toolboxReminder, notice: notice, text: "")
-                let length = presentation.length(thickness: 32, edge: edge)
-                let pill = CompactPillStatusContent(presentation: presentation, text: "", edge: edge,
-                                                    visualizationStyle: .waveform, item: nil, date: .distantPast)
-                return try foreground(pill.frame(width: edge.isVertical ? 32 : length, height: edge.isVertical ? length : 32))
-            }
-            let queue = SideNoticeQueue()
-            queue.enqueue(notice, expiresAfter: nil)
-            return try foreground(SideNoticeRootView(queue: queue, displayState: SideNoticeDisplayState(), side: .left))
+            let presentation = CompactPillStatusPresentation(priority: .toolboxReminder, notice: notice, text: "")
+            let length = presentation.length(thickness: 32, edge: edge)
+            let pill = CompactPillStatusContent(presentation: presentation, text: "", edge: edge,
+                                                visualizationStyle: .waveform, item: nil, date: .distantPast)
+            return try foreground(pill.frame(width: edge.isVertical ? 32 : length, height: edge.isVertical ? length : 32))
         }
 
         var icons = Set<IndexSet>()

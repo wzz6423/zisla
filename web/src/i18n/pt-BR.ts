@@ -131,7 +131,7 @@ export const ptBR = createCatalog({
       },
       volumeMixer: {
         name: 'Mixer de volume por aplicativo',
-        caption: 'Ajuste o volume e silencie separadamente os apps que reproduzem áudio. Requer macOS 14.4 ou posterior e permissão de gravação de áudio do sistema. O volume é lembrado por aplicativo, e fontes de áudio desatualizadas desaparecem quando a reprodução para. Ajuste o volume de saída e o brilho da tela, silencie o microfone padrão e receba alertas de uso da câmera e do microfone no mixer.',
+        caption: 'Ajuste o volume e silencie separadamente os apps que reproduzem áudio. Requer macOS 14.4 ou posterior e permissão de gravação de áudio do sistema. O volume é lembrado por aplicativo, e fontes de áudio desatualizadas desaparecem quando a reprodução para. Ajuste o volume de saída e o brilho da tela lado a lado no mixer da ilha ou silencie o microfone padrão. Os alertas de uso da câmera e do microfone aparecem na ilha recolhida.',
         points: ['Volume por app', 'Silenciar separadamente', 'macOS 14.4+'],
       },
       toolbox: {
@@ -477,12 +477,12 @@ export const ptBR = createCatalog({
       },
       "system-av": {
         "title": "Controles de áudio e vídeo do sistema",
-        "summary": "Ajuste o volume de saída e o brilho da tela, silencie o microfone padrão e receba alertas de uso da câmera e do microfone no mixer.",
-        "entry": "Ajustes → Recursos → Ajustes de Áudio e Vídeo do Sistema",
+        "summary": "Ajuste o volume de saída e o brilho da tela lado a lado no mixer da ilha ou silencie o microfone padrão. Os alertas de uso da câmera e do microfone aparecem na ilha recolhida.",
+        "entry": "Ajustes → Ajustes de Áudio e Vídeo do Sistema",
         "steps": [
-          "Nos ajustes, ative os controles e alertas que desejar, incluindo o botão independente «Volume dos Apps». Abra o mixer na ilha para ajustar o volume de saída, o brilho e o volume de cada app ou silenciar o microfone atual.",
+          "Os interruptores vêm ativados. Use «Ajustes → Recursos → Mixer de volume de apps» para ativar ou desativar o recurso inteiro. Nesta página, gerencie cada controle, inclusive o volume dos apps.",
           "Ative DDC/CI no menu do monitor externo. O mixer mostra apenas os controles de brilho e volume dos alto-falantes compatíveis com o monitor e a conexão.",
-          "Escolha o indicador recolhido ou expandido compacto. Ative separadamente os indicadores da luz do teclado e do Caps Lock. Quando a substituição não está disponível, o macOS processa as teclas."
+          "Em «Estilo de exibição», escolha «Recolhido» ou «Expandido Compacto» para o indicador de volume e brilho. A luz do teclado e o Caps Lock têm interruptores separados. Quando a ilha não pode mostrar o indicador, o macOS processa as teclas."
         ],
         "shortcuts": "Pressione Control–Option–Command–M para silenciar ou reativar o microfone. Grave um novo atalho na mesma seção.",
         "permissions": "Trocar o indicador de volume e brilho exige Monitoramento de Entrada e Acessibilidade. Os indicadores do teclado usam Monitoramento de Entrada. O mixer por app usa Gravação de Áudio do Sistema.",

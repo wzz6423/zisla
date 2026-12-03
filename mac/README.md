@@ -29,11 +29,11 @@ macOS 14 and later are supported. macOS 26 uses Liquid Glass; macOS 14/15 fall b
 
 **System audio and video controls**
 
-Settings → Features → System Audio and Video Settings
+Settings → System Audio and Video Settings
 
-Enable the controls and alerts you want in Settings, including the separate App Volume switch. Open the mixer in the island to adjust output volume, brightness, and individual app volumes or to mute the current microphone. Enable DDC/CI in the external display’s menu. The mixer shows only the brightness and speaker volume controls that the display and its connection report. Choose Collapsed or Compact Expanded for the level indicator. Enable keyboard backlight and Caps Lock feedback separately. Keys pass through to macOS when a replacement is unavailable.
+The switches default to on. Use Settings → Features → App Volume Mixer to turn the whole feature on or off. Use this page to manage each control, including App Volume. Enable DDC/CI in the external display’s menu. The mixer shows only the brightness and speaker volume controls that the display and its connection report. Under Display Style, choose Collapsed or Compact Expanded for the volume and brightness indicator. Keyboard backlight and Caps Lock feedback have separate switches. macOS handles keys when the island indicator is unavailable.
 
-Press Control–Option–Command–M to toggle microphone mute. Record a new shortcut in the same settings section. Replacing the system volume and brightness HUD requires Input Monitoring and Accessibility. Keyboard feedback requires Input Monitoring. App volume mixing uses System Audio Recording. Device-use alerts read only activity state. A red slashed microphone shows confirmed mute on the default input.
+Press Control–Option–Command–M to toggle microphone mute. Record a new shortcut in the same settings section. Replacing the system volume and brightness HUD requires Input Monitoring and Accessibility. Keyboard feedback requires Input Monitoring. App volume mixing uses System Audio Recording. Camera and microphone use alerts appear in the collapsed island. Device-use alerts read only activity state. A red slashed microphone shows confirmed mute on the default input.
 
 ### Cross-module capabilities
 

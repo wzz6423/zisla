@@ -178,6 +178,7 @@ struct SettingsNavigationTests {
             "快捷操作",
             "通知与关怀",
             "每日简报",
+            "系统音视频设置",
             "邮件",
             "天气",
             "截图",
@@ -296,7 +297,7 @@ struct SettingsNavigationTests {
         #expect(visibleSections == SettingsSection.allCases)
         #expect(visibleSections.map(\.rawValue).contains("info"))
         #expect(visibleSections.map(\.rawValue).contains("mail"))
-        for page in [SettingsSection.dailyBriefing, .notifications, .workflow] {
+        for page in [SettingsSection.dailyBriefing, .notifications, .workflow, .systemAV] {
             #expect(visibleSections.contains(page))
         }
         #expect(settings.mediaEnabled)
@@ -472,7 +473,7 @@ struct SettingsNavigationTests {
         ])
         #expect(SettingsSection.allCases.filter { $0.group == .basics } == [.general, .features])
         #expect(SettingsSection.allCases.filter { $0.group == .information }
-            == [.info, .workflow, .clipboardAssistant, .notifications, .dailyBriefing, .mail, .weather])
+            == [.info, .workflow, .clipboardAssistant, .notifications, .dailyBriefing, .systemAV, .mail, .weather])
         #expect(SettingsSection.allCases.filter { $0.group == .sound } == [.keyboardSound])
         #expect(SettingsSection.allCases.filter { $0.group == .files } == [.pdfTools, .imageTools, .audioTools])
         #expect(SettingsSection.allCases.filter { $0.group == .capture } == [.screenshot, .recording])

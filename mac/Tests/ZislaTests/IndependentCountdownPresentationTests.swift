@@ -337,7 +337,7 @@ struct IndependentCountdownPresentationTests {
         fixture.service.toggleCountdown(id: first)
         AppModel.refreshFocusCountdownNotices(for: fixture.service, in: fixture.base.queue)
         #expect(fixture.base.queue.left.first?.title == "Tea")
-        let selected = SideNoticeLayoutEngine().presentation(for: fixture.base.queue.left).activeFocusCountdownNotice
+        let selected = SideNoticeLayoutEngine.orderedFocusCountdownNotices(for: fixture.base.queue.left).first
         #expect(selected?.title == "Meeting")
     }
 

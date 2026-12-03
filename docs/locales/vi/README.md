@@ -48,7 +48,7 @@ Với công cụ không có nguồn hoạt động cục bộ ổn định, `zis
 
 ### Lối vào và quy trình hiện tại
 
-Đảo có 12 mô-đun: Trang chủ, Chuyển tệp, Bảng nhớ tạm, Theo dõi AI, Âm bàn phím, Tải xuống, Lịch trình, Thư, Ghi chú, Bộ trộn âm lượng ứng dụng, Tiện ích và Hệ thống. Pin ở trong Hệ thống; hiển thị màn hình khóa riêng. Mở PDF, ảnh và âm thanh từ Cài đặt; mở studio ghi hình từ Cài đặt hoặc thanh menu. Điều chỉnh âm lượng đầu ra và độ sáng, tắt tiếng micrô mặc định, đồng thời nhận thông báo sử dụng camera và micrô từ bộ trộn.
+Đảo có 12 mô-đun: Trang chủ, Chuyển tệp, Bảng nhớ tạm, Theo dõi AI, Âm bàn phím, Tải xuống, Lịch trình, Thư, Ghi chú, Bộ trộn âm lượng ứng dụng, Tiện ích và Hệ thống. Pin ở trong Hệ thống; hiển thị màn hình khóa riêng. Mở PDF, ảnh và âm thanh từ Cài đặt; mở studio ghi hình từ Cài đặt hoặc thanh menu. Chỉnh âm lượng đầu ra và độ sáng bằng hai nút điều khiển cạnh nhau trong bộ trộn trên đảo, hoặc tắt tiếng micrô mặc định. Thông báo sử dụng camera và micrô xuất hiện trên đảo khi thu gọn.
 
 - **Ghi và tạo:** Ghi màn hình, cửa sổ hoặc vùng với âm hệ thống, micrô, camera tùy chọn. Sửa phụ đề, thu phóng, hiệu ứng chân dung/giọng nói trên các rãnh, xem trước rồi xuất video, GIF, Live Photo hoặc âm thanh. Công cụ ảnh có 9 thao tác cục bộ; âm thanh có 27.
 - **Trộn và phát:** macOS 14.4+ hỗ trợ âm lượng và tắt tiếng theo ứng dụng. Chọn đầu ra ở vùng đa phương tiện, tùy chọn trình phát trong Cài đặt.

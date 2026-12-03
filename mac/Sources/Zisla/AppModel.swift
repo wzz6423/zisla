@@ -81,11 +81,11 @@ enum IslandModule: String, CaseIterable, Identifiable {
             .clipboard
         case .aiMonitor:
             .ai
-        case .mail, .quickNotes, .system, .battery, .keyboardSound:
+        case .mail, .quickNotes, .system, .battery, .keyboardSound, .volumeMixer:
             .system
         case .download, .agenda:
             .agenda
-        case .toolbox, .volumeMixer:
+        case .toolbox:
             .toolbox
         case .lockScreen:
             .standard
@@ -889,14 +889,7 @@ final class AppModel: ObservableObject {
         }
         systemAVControls.onUsageChange = { [weak self] usage, active in
             guard let self else { return }
-            if active {
-                self.notices.enqueue(IslandNotice(
-                    id: usage.id, title: AppLocalization.string(usage.title, locale: self.languageStore.language.locale),
-                    side: usage == .camera ? .right : .left, symbolName: usage.symbol
-                ))
-            } else {
-                self.notices.remove(id: usage.id)
-            }
+            usage.updateNotice(in: self.notices, active: active, locale: self.languageStore.language.locale)
         }
         systemAVControls.onShortcutFailure = { [weak self] in
             self?.transientMessage = AppLocalization.text("调整未生效")
@@ -3323,15 +3316,15 @@ final class AppModel: ObservableObject {
                         self.downloadBrowserCookieSources.append(browserCookieSource)
                     }
                     self.addToShelf([result.fileURL])
-                    self.notices.enqueue(
-                        IslandNotice(
+                    if self.settingsStore.settings.sideNoticesEnabled {
+                        self.notices.enqueue(IslandNotice(
                             id: "download-\(taskID.uuidString)",
-                            title: "下载完成",
+                            title: AppLocalization.string("下载完成", locale: self.languageStore.language.locale),
                             detail: result.fileURL.lastPathComponent,
                             kind: .success,
                             side: .right
-                        )
-                    )
+                        ))
+                    }
                     self.finishDownloadTask(
                         taskID,
                         state: .completed(result.fileURL),
@@ -3770,14 +3763,7 @@ final class AppModel: ObservableObject {
             voiceInput.cancel()
             hotkeyManager.unregister()
         }
-        var systemAVSettings = settings.volumeMixerEnabled ? settings.systemAVControls : .init()
-        if !settings.sideNoticesEnabled {
-            systemAVSettings.cameraNoticeEnabled = false
-            systemAVSettings.microphoneNoticeEnabled = false
-        }
-        systemAVControls.configure(systemAVSettings, allowsMicrophoneShortcut: settings.recordingShortcutConflict(
-            for: systemAVSettings.microphoneMuteShortcut
-        ) == nil)
+        systemAVControls.configure(from: settings)
         refreshToolboxReminderNotice()
 
     }

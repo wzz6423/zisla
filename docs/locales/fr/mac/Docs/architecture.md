@@ -43,7 +43,7 @@ MediaRemote fournit le titre, la pochette, la progression et les commandes. Les 
 
 L'enregistrement d'écran et le mixeur de volume des applications sont distincts de la détection des métadonnées. L'enregistrement demande l'autorisation d'enregistrement d'écran et celles des microphone/caméra activés, conserve les médias sélectionnés localement et gère les projets dans le dossier d'enregistrement choisi. Le mixeur utilise des taps Core Audio sur macOS 14.4+ et nécessite l'autorisation d'enregistrement du son système.
 
-Le remplacement de l’indicateur de volume et de luminosité exige Surveillance de l’entrée et Accessibilité. Les indicateurs du clavier exigent Surveillance de l’entrée. Le mixage par app utilise Enregistrement audio du système. Les alertes lisent uniquement l’état d’activité. Un micro rouge barré indique que l’entrée par défaut est bien coupée.
+Le remplacement de l’indicateur de volume et de luminosité exige Surveillance de l’entrée et Accessibilité. Les indicateurs du clavier exigent Surveillance de l’entrée. Le mixage par app utilise Enregistrement audio du système. Les alertes d’utilisation de la caméra et du micro apparaissent dans l’îlot replié. Les alertes lisent uniquement l’état d’activité. Un micro rouge barré indique que l’entrée par défaut est bien coupée.
 
 ## Matériaux
 

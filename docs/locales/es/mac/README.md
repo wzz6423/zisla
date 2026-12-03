@@ -29,11 +29,11 @@ Se admite macOS 14 y posteriores. macOS 26 usa Liquid Glass; macOS 14/15 recurre
 
 **Controles de audio y vídeo del sistema**
 
-Ajustes → Funciones → Ajustes de audio y vídeo del sistema
+Ajustes → Ajustes de audio y vídeo del sistema
 
-Activa en Ajustes los controles y avisos que quieras usar, incluido el interruptor independiente «Volumen de las aplicaciones». Abre el mezclador de la isla para ajustar el volumen de salida, el brillo y el volumen de cada aplicación o silenciar el micrófono actual. Activa DDC/CI en el menú de la pantalla externa. El mezclador solo muestra los controles de brillo y volumen que admiten la pantalla y su conexión. Elige el indicador plegado o desplegado compacto. Activa por separado los indicadores de retroiluminación y bloqueo de mayúsculas. Cuando no hay un indicador alternativo disponible, macOS procesa las teclas.
+Los interruptores están activados de forma predeterminada. Usa «Ajustes → Funciones → Mezclador de volumen de apps» para activar o desactivar toda la función. Ajusta cada control en esta página, incluido el volumen de las aplicaciones. Activa DDC/CI en el menú de la pantalla externa. El mezclador solo muestra los controles de brillo y volumen que admiten la pantalla y su conexión. En «Estilo de visualización», elige «Plegado» o «Desplegado compacto» para el indicador de volumen y brillo. La retroiluminación del teclado y el bloqueo de mayúsculas tienen interruptores separados. Si la isla no puede mostrar el indicador, macOS gestiona las teclas.
 
-Pulsa Control–Option–Command–M para silenciar o reactivar el micrófono. Puedes grabar otro atajo en la misma sección. Sustituir el indicador de volumen y brillo requiere Monitorización de entrada y Accesibilidad. Los indicadores del teclado solo requieren Monitorización de entrada. El mezclador por aplicación usa Grabación de audio del sistema. Los avisos solo leen el estado de actividad. Un micrófono rojo tachado confirma que la entrada predeterminada está silenciada.
+Pulsa Control–Option–Command–M para silenciar o reactivar el micrófono. Puedes grabar otro atajo en la misma sección. Sustituir el indicador de volumen y brillo requiere Monitorización de entrada y Accesibilidad. Los indicadores del teclado solo requieren Monitorización de entrada. El mezclador por aplicación usa Grabación de audio del sistema. Los avisos de uso de la cámara y el micrófono aparecen en la isla contraída. Los avisos solo leen el estado de actividad. Un micrófono rojo tachado confirma que la entrada predeterminada está silenciada.
 
 ### Funciones entre módulos
 

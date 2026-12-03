@@ -25,7 +25,7 @@ struct BatteryLocalizationTests {
         )
         let notice = try #require(queue.left.first)
         let bar = CompactLowBatteryBar(notice: notice, height: 34)
-        #expect(SideNoticePresenter.isCompactNotice(notice))
+        #expect(SideNoticeLayoutEngine.transientCompactPresentation(for: [notice])?.notice == notice)
         #expect(NSImage(systemSymbolName: CompactLowBatteryBar.symbolName, accessibilityDescription: nil) != nil)
         #expect(AppLanguage.allCases.count == 17)
         for language in AppLanguage.allCases {
@@ -53,7 +53,7 @@ struct BatteryLocalizationTests {
         LowBatteryNoticeController(queue: queue).update(devices: [device], enabled: true)
         let notice = try #require(queue.left.first)
         let bar = CompactLowBatteryBar(notice: notice, height: 34, centerInset: 80)
-        #expect(SideNoticePresenter.isCompactNotice(notice))
+        #expect(SideNoticeLayoutEngine.transientCompactPresentation(for: [notice])?.notice == notice)
         #expect(notice.batteryLevels?.first?.label == device.name)
 
         for language in AppLanguage.allCases {

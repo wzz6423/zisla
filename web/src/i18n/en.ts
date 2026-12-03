@@ -130,7 +130,7 @@ export const en: SiteContent = {
       },
       volumeMixer: {
         name: 'Application volume mixer',
-        caption: 'Adjust volume and mute separately for apps that are playing audio. Available on macOS 14.4 or later, with System Audio Recording permission. Volume settings are remembered per application, and stale audio sources disappear when playback stops. Adjust system output volume and screen brightness, mute the default microphone, and get camera and microphone use alerts from the mixer.',
+        caption: 'Adjust volume and mute separately for apps that are playing audio. Available on macOS 14.4 or later, with System Audio Recording permission. Volume settings are remembered per application, and stale audio sources disappear when playback stops. Adjust system output volume and screen brightness side by side in the island mixer, or mute the default microphone. Camera and microphone use alerts appear in the collapsed island.',
         points: ['Volume per app', 'Mute separately', 'macOS 14.4+'],
       },
       toolbox: {
@@ -477,12 +477,12 @@ export const en: SiteContent = {
       },
       "system-av": {
         "title": "System audio and video controls",
-        "summary": "Adjust system output volume and screen brightness, mute the default microphone, and get camera and microphone use alerts from the mixer.",
-        "entry": "Settings → Features → System Audio and Video Settings",
+        "summary": "Adjust system output volume and screen brightness side by side in the island mixer, or mute the default microphone. Camera and microphone use alerts appear in the collapsed island.",
+        "entry": "Settings → System Audio and Video Settings",
         "steps": [
-          "Enable the controls and alerts you want in Settings, including the separate App Volume switch. Open the mixer in the island to adjust output volume, brightness, and individual app volumes or to mute the current microphone.",
+          "The switches default to on. Use Settings → Features → App Volume Mixer to turn the whole feature on or off. Use this page to manage each control, including App Volume.",
           "Enable DDC/CI in the external display’s menu. The mixer shows only the brightness and speaker volume controls that the display and its connection report.",
-          "Choose Collapsed or Compact Expanded for the level indicator. Enable keyboard backlight and Caps Lock feedback separately. Keys pass through to macOS when a replacement is unavailable."
+          "Under Display Style, choose Collapsed or Compact Expanded for the volume and brightness indicator. Keyboard backlight and Caps Lock feedback have separate switches. macOS handles keys when the island indicator is unavailable."
         ],
         "shortcuts": "Press Control–Option–Command–M to toggle microphone mute. Record a new shortcut in the same settings section.",
         "permissions": "Replacing the system volume and brightness HUD requires Input Monitoring and Accessibility. Keyboard feedback requires Input Monitoring. App volume mixing uses System Audio Recording.",

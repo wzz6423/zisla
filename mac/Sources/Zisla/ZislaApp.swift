@@ -696,7 +696,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if model.isIslandVisible { noticePresenter?.setExpandedIslandDisplayID(coordinator.activeDisplayID) }
         noticePresenter?.onJoinMeeting = { model.joinMeetingNotice($0) }
         coordinator.collapsedControlContainsPoint = { [weak self] point in
-            self?.noticePresenter?.containsCompactPomodoroControl(at: point) == true
+            self?.noticePresenter?.containsCompactControl(at: point) == true
         }
         model.userCarePresentationAllowed = { [weak self, weak coordinator] in
             guard let self else { return false }

@@ -230,7 +230,9 @@ struct BluetoothLowBatteryNoticeTests {
         #expect(SideNoticeLayoutEngine.selectedCompactStatusPriority(
             for: [media] + queue.left, settings: settings
         ) == .transient)
-        #expect(SideNoticeLayoutEngine().presentation(for: queue.left).ordinaryNotices == [ordinary])
+        let selected = SideNoticeLayoutEngine.transientCompactPresentation(for: queue.left)
+        #expect(selected?.notice.id != ordinary.id)
+        #expect(selected?.dismissalIDs.isEmpty == true)
 
         let physical = ScreenSnapshot(
             displayID: 42,

@@ -43,7 +43,7 @@ MediaRemote liefert Titel, Cover, Fortschritt und Steuerung. Prozessobjekteigens
 
 Bildschirmaufnahme und Anwendungslautstärkemixer sind von der Metadatenerkennung getrennt. Aufnahmen verlangen Bildschirmaufnahmefreigabe und die Berechtigungen aktivierter Mikrofon-/Kameraquellen, speichern ausgewählte Medien lokal und verwalten Projekte im gewählten Aufnahmeordner. Der App-Mixer nutzt Core-Audio-Taps unter macOS 14.4+ und benötigt Systemaudioaufnahmeberechtigung.
 
-Die Ersatzanzeige für Lautstärke und Helligkeit benötigt Eingabeüberwachung und Bedienungshilfen. Tastaturrückmeldungen benötigen Eingabeüberwachung. App-Lautstärke benötigt die Systemaudioaufnahme. Die Nutzungshinweise lesen nur den Aktivitätsstatus. Ein rot durchgestrichenes Mikrofon zeigt an, dass der Standardeingang nachweislich stummgeschaltet ist.
+Die Ersatzanzeige für Lautstärke und Helligkeit benötigt Eingabeüberwachung und Bedienungshilfen. Tastaturrückmeldungen benötigen Eingabeüberwachung. App-Lautstärke benötigt die Systemaudioaufnahme. Hinweise zur Kamera- und Mikrofonnutzung erscheinen in der eingeklappten Insel. Die Nutzungshinweise lesen nur den Aktivitätsstatus. Ein rot durchgestrichenes Mikrofon zeigt an, dass der Standardeingang nachweislich stummgeschaltet ist.
 
 ## Materialien
 

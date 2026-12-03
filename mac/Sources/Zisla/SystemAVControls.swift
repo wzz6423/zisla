@@ -35,10 +35,22 @@ enum SystemAVUsage: CaseIterable {
         }
     }
 
-    var symbol: String {
+    private var symbol: String {
         switch self {
         case .camera: "video.fill"
         case .microphone: "mic.fill"
+        }
+    }
+
+    @MainActor
+    func updateNotice(in queue: SideNoticeQueue, active: Bool, locale: Locale) {
+        if active {
+            queue.enqueue(IslandNotice(
+                id: id, title: AppLocalization.string(title, locale: locale),
+                side: self == .camera ? .right : .left, symbolName: symbol
+            ))
+        } else {
+            queue.remove(id: id)
         }
     }
 }
@@ -107,7 +119,7 @@ final class SystemAVControls: ObservableObject {
 
     private let hardware: Hardware
     private let keys: KeyHooks
-    private var settings = SystemAVControlSettings()
+    private var settings = SystemAVControlSettings(enabled: false)
     private var suspended = false
     private var useState: [SystemAVUsage: Bool] = [:]
     private var allowsMicrophoneShortcut = true
@@ -141,6 +153,15 @@ final class SystemAVControls: ObservableObject {
         self.hudSleeper = hudSleeper
     }
 
+    func configure(from features: FeatureSettings) {
+        var controls = features.volumeMixerEnabled ? features.systemAVControls : .init(enabled: false)
+        if !features.sideNoticesEnabled {
+            controls.cameraNoticeEnabled = false
+            controls.microphoneNoticeEnabled = false
+        }
+        configure(controls, allowsMicrophoneShortcut: features.recordingShortcutConflict(for: controls.microphoneMuteShortcut) == nil)
+    }
+
     func configure(_ settings: SystemAVControlSettings, allowsMicrophoneShortcut: Bool = true) {
         guard self.settings != settings || self.allowsMicrophoneShortcut != allowsMicrophoneShortcut else { return }
         self.allowsMicrophoneShortcut = allowsMicrophoneShortcut
@@ -165,7 +186,7 @@ final class SystemAVControls: ObservableObject {
     }
 
     func stop() {
-        configure(.init())
+        configure(.init(enabled: false))
         suspend(true)
     }
 

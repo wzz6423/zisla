@@ -80,6 +80,8 @@ struct CompactPillStatusContent: View {
     var leadingInset: CGFloat = CompactPillStatusPresentation.trailingInset
     var controlRegionThickness: CGFloat? = nil
     var onJoinMeeting: (String) -> Void = { _ in }
+    var queue: SideNoticeQueue?
+    var centerInset: CGFloat = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
@@ -124,11 +126,33 @@ struct CompactPillStatusContent: View {
         }
         .background {
             if presentation.priority == .focusCountdown {
-                CompactPomodoroControlRegion()
+                CompactIslandControlRegion()
                     .frame(width: edge.isVertical ? controlRegionThickness : nil,
                            height: edge.isVertical ? nil : controlRegionThickness)
             }
         }
+    }
+
+    private var showsDismissButton: Bool {
+        queue != nil && !presentation.dismissalIDs.isEmpty
+    }
+
+    private var dismissButton: some View {
+        Button {
+            for id in presentation.dismissalIDs { queue?.remove(id: id) }
+        } label: {
+            Image(systemName: "xmark")
+                .font(.system(size: 9, weight: .semibold))
+                .frame(width: CompactPillStatusPresentation.dismissButtonLength,
+                       height: CompactPillStatusPresentation.dismissButtonLength)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .background { CompactIslandControlRegion() }
+        .accessibilityIdentifier("notice.dismiss")
+        .accessibilityLabel(AppLocalization.text("关闭"))
+        .help(AppLocalization.text("关闭"))
     }
 
     private var content: some View {
@@ -137,85 +161,117 @@ struct CompactPillStatusContent: View {
                 CompactAIAccountBalanceBar(notice: presentation.notice,
                                            height: edge.isVertical ? proxy.size.width : proxy.size.height, edge: edge,
                                            leadingInset: leadingInset)
-            } else {
-                let thickness = edge.isVertical ? proxy.size.width : proxy.size.height
-                let iconSize = max(0, thickness - 8)
-                let countdownName = presentation.priority == .focusCountdown ? presentation.notice.metadata?["timerName"] ?? "" : ""
-                let textBudget = max(0, (edge.isVertical ? proxy.size.height : proxy.size.width)
-                    - iconSize - (presentation.showsWaveform ? iconSize + 6 : 0) - 6
-                    - CompactPillStatusPresentation.trailingInset - leadingInset
-                    - (presentation.priority == .focusCountdown
-                        ? CompactPillStatusPresentation.pomodoroControlsLength + 6 : 0))
-                let identityLength = min(textBudget, presentation.mediaIdentityLength(
-                    thickness: thickness, edge: edge, text: text, item: item
-                ))
-                let textLength = max(0, textBudget - identityLength - (identityLength > 0 && !text.isEmpty ? 6 : 0))
-                let layout = edge.isVertical
-                    ? AnyLayout(VStackLayout(spacing: 6))
-                    : AnyLayout(HStackLayout(spacing: 6))
-                layout {
-                    if presentation.priority == .updateAvailable {
-                        ForEach([NoticeSide.left, .right], id: \.self) { side in
-                            CompactUpdateWing(notice: presentation.notice, side: side, height: thickness,
-                                              usesTransparentBackground: true)
-                                .frame(width: edge.isVertical ? thickness : iconSize,
-                                       height: edge.isVertical ? iconSize : thickness)
-                        }
+            } else if showsDismissButton && !edge.isVertical && centerInset > 0 {
+                let wing = CGSize(width: max(0, (proxy.size.width - centerInset) / 2), height: proxy.size.height)
+                HStack(spacing: 0) {
+                    if presentation.notice.side == .left {
+                        statusRow(size: wing, includesDismissButton: false)
                     } else {
-                        statusIcon(size: iconSize)
-                            .frame(width: edge.isVertical ? thickness : iconSize,
-                                   height: edge.isVertical ? iconSize : thickness)
+                        dismissButton.frame(width: wing.width, height: wing.height, alignment: .leading)
                     }
-                    if let item, identityLength > 0 {
-                        mediaIdentity(item, length: identityLength, thickness: thickness)
-                            .frame(width: edge.isVertical ? thickness : identityLength,
-                                   height: edge.isVertical ? identityLength : thickness)
-                    }
-                    if presentation.showsWaveform, identityLength > 0 {
-                        waveform(size: iconSize, thickness: thickness)
-                    }
-                    if !text.isEmpty {
-                        if presentation.priority == .focusCountdown {
-                            CompactCountdownText(name: countdownName, clock: text, edge: edge,
-                                                 length: textLength, thickness: thickness)
-                                .frame(width: edge.isVertical ? thickness : textLength,
-                                       height: edge.isVertical ? textLength : thickness)
-                        } else if edge.isVertical {
-                            VerticalStatusText(text: text, availableWidth: thickness, availableHeight: textLength,
-                                               scrollProgress: lyricScrollProgress)
-                                .frame(width: thickness, height: textLength, alignment: .top)
-                        } else {
-                            MarqueeText(text, font: .system(size: 11, weight: .medium),
-                                        textColor: .white, pointsPerSecond: TransientNoticeMetrics.pointsPerSecond,
-                                        repeats: false, scrollProgress: lyricScrollProgress)
-                                .frame(width: textLength, height: thickness, alignment: .leading)
-                        }
-                    }
-                    if presentation.showsWaveform, identityLength == 0 {
-                        waveform(size: iconSize, thickness: thickness)
-                    }
-                    if presentation.priority == .focusCountdown {
-                        CompactPomodoroControls(edge: edge, notice: presentation.notice)
-                            .frame(width: edge.isVertical ? thickness : CompactPillStatusPresentation.pomodoroControlsLength,
-                                   height: edge.isVertical ? CompactPillStatusPresentation.pomodoroControlsLength : thickness)
+                    Spacer(minLength: centerInset)
+                    if presentation.notice.side == .right {
+                        statusRow(size: wing, includesDismissButton: false)
+                    } else {
+                        dismissButton.frame(width: wing.width, height: wing.height, alignment: .trailing)
                     }
                 }
-                .padding(edge.isVertical ? .top : .leading, leadingInset)
-                .padding(edge.isVertical ? .bottom : .trailing, CompactPillStatusPresentation.trailingInset)
-                .frame(width: proxy.size.width, height: proxy.size.height)
-                .environment(\.layoutDirection, presentation.priority == .focusCountdown ? .leftToRight : layoutDirection)
+                .environment(\.layoutDirection, .leftToRight)
+            } else {
+                statusRow(size: proxy.size, includesDismissButton: showsDismissButton)
             }
         }
         .foregroundStyle(.white)
-        .accessibilityElement(children: presentation.priority == .focusCountdown ? .contain : .ignore)
+        .accessibilityElement(children: presentation.priority == .focusCountdown || showsDismissButton ? .contain : .ignore)
         .accessibilityLabel(accessibilityDescription)
         .help(accessibilityDescription)
+        .onHover { hovered in
+            for id in presentation.dismissalIDs { queue?.setHovered(hovered, id: id) }
+        }
+        .id(showsDismissButton ? presentation.notice.id : nil)
+    }
+
+    private func statusRow(size: CGSize, includesDismissButton: Bool) -> some View {
+        let thickness = edge.isVertical ? size.width : size.height
+        let iconSize = max(0, thickness - 8)
+        let countdownName = presentation.priority == .focusCountdown ? presentation.notice.metadata?["timerName"] ?? "" : ""
+        let textBudget = max(0, (edge.isVertical ? size.height : size.width)
+            - iconSize - (presentation.showsWaveform ? iconSize + 6 : 0) - 6
+            - CompactPillStatusPresentation.trailingInset - leadingInset
+            - (includesDismissButton ? CompactPillStatusPresentation.dismissButtonLength + 6 : 0)
+            - (presentation.priority == .focusCountdown
+                ? CompactPillStatusPresentation.pomodoroControlsLength + 6 : 0))
+        let identityLength = min(textBudget, presentation.mediaIdentityLength(
+            thickness: thickness, edge: edge, text: text, item: item
+        ))
+        let textLength = max(0, textBudget - identityLength - (identityLength > 0 && !text.isEmpty ? 6 : 0))
+        let layout = edge.isVertical
+            ? AnyLayout(VStackLayout(spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 6))
+        return layout {
+            if presentation.priority == .updateAvailable {
+                ForEach([NoticeSide.left, .right], id: \.self) { side in
+                    CompactUpdateWing(notice: presentation.notice, side: side, height: thickness,
+                                      usesTransparentBackground: true)
+                        .frame(width: edge.isVertical ? thickness : iconSize,
+                               height: edge.isVertical ? iconSize : thickness)
+                }
+            } else {
+                statusIcon(size: iconSize)
+                    .frame(width: edge.isVertical ? thickness : iconSize,
+                           height: edge.isVertical ? iconSize : thickness)
+            }
+            if let item, identityLength > 0 {
+                mediaIdentity(item, length: identityLength, thickness: thickness)
+                    .frame(width: edge.isVertical ? thickness : identityLength,
+                           height: edge.isVertical ? identityLength : thickness)
+            }
+            if presentation.showsWaveform, identityLength > 0 {
+                waveform(size: iconSize, thickness: thickness)
+            }
+            if !text.isEmpty {
+                Group {
+                    if presentation.priority == .focusCountdown {
+                        CompactCountdownText(name: countdownName, clock: text, edge: edge,
+                                             length: textLength, thickness: thickness)
+                            .frame(width: edge.isVertical ? thickness : textLength,
+                                   height: edge.isVertical ? textLength : thickness)
+                    } else if edge.isVertical {
+                        VerticalStatusText(text: text, availableWidth: thickness, availableHeight: textLength,
+                                           scrollProgress: lyricScrollProgress, scrollsAutomatically: showsDismissButton)
+                            .frame(width: thickness, height: textLength, alignment: .top)
+                    } else {
+                        MarqueeText(text, font: .system(size: 11, weight: .medium),
+                                    textColor: .white, pointsPerSecond: TransientNoticeMetrics.pointsPerSecond,
+                                    repeats: false, scrollProgress: lyricScrollProgress)
+                            .frame(width: textLength, height: thickness, alignment: .leading)
+                    }
+                }
+                .background {
+                    if showsDismissButton { CompactIslandControlRegion() }
+                }
+            }
+            if presentation.showsWaveform, identityLength == 0 {
+                waveform(size: iconSize, thickness: thickness)
+            }
+            if includesDismissButton { dismissButton }
+            if presentation.priority == .focusCountdown {
+                CompactPomodoroControls(edge: edge, notice: presentation.notice)
+                    .frame(width: edge.isVertical ? thickness : CompactPillStatusPresentation.pomodoroControlsLength,
+                           height: edge.isVertical ? CompactPillStatusPresentation.pomodoroControlsLength : thickness)
+            }
+        }
+        .padding(edge.isVertical ? .top : .leading, leadingInset)
+        .padding(edge.isVertical ? .bottom : .trailing, CompactPillStatusPresentation.trailingInset)
+        .frame(width: size.width, height: size.height)
+        .environment(\.layoutDirection, presentation.priority == .focusCountdown ? .leftToRight : layoutDirection)
     }
 
     private var accessibilityDescription: String {
         if presentation.priority == .updateAvailable {
             return AppLocalization.text("%@有可用更新", presentation.notice.title)
         }
+        if showsDismissButton { return text }
         let identity = presentation.showsMediaIdentity && item?.isVideo == false
             ? item.map(MediaTextFormatting.titleArtistText) : nil
         return [identity ?? presentation.notice.title, text].filter { !$0.isEmpty }.joined(separator: " ")
@@ -269,17 +325,38 @@ struct CompactPillStatusContent: View {
                 reduceMotion: reduceMotion
             )
             .frame(width: size, height: size)
+        } else if presentation.notice.style == .message {
+            MessageAppIcon(bundleIdentifier: presentation.notice.appBundleIdentifier, size: size)
         } else if let image = MediaArtworkImageCache.image(from: presentation.notice.artworkData) {
             Image(nsImage: image).resizable().scaledToFit().frame(width: size, height: size)
         } else {
             CompactNoticeSymbol(notice: presentation.notice, fallback: defaultSymbol)
+                .foregroundStyle(noticeColor)
                 .font(.system(size: size * 0.64, weight: .semibold))
                 .frame(width: size, height: size)
         }
     }
 
+    private var noticeColor: Color {
+        guard showsDismissButton else { return .white }
+        return switch presentation.notice.kind {
+        case .info: .cyan
+        case .success: .green
+        case .warning: .orange
+        case .error: .red
+        }
+    }
+
     private var defaultSymbol: String {
-        switch presentation.priority {
+        if showsDismissButton {
+            return switch presentation.notice.kind {
+            case .info: "info.circle.fill"
+            case .success: "checkmark.circle.fill"
+            case .warning: "exclamationmark.triangle.fill"
+            case .error: "xmark.octagon.fill"
+            }
+        }
+        return switch presentation.priority {
         case .aiActivity: "sparkles"
         case .browserDownload, .videoDownload: "arrow.down.circle.fill"
         case .focusCountdown: "clock"

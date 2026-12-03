@@ -29,11 +29,11 @@ O macOS 14 e versões posteriores são compatíveis. O macOS 26 usa Liquid Glass
 
 **Controles de áudio e vídeo do sistema**
 
-Ajustes → Recursos → Ajustes de Áudio e Vídeo do Sistema
+Ajustes → Ajustes de Áudio e Vídeo do Sistema
 
-Nos ajustes, ative os controles e alertas que desejar, incluindo o botão independente «Volume dos Apps». Abra o mixer na ilha para ajustar o volume de saída, o brilho e o volume de cada app ou silenciar o microfone atual. Ative DDC/CI no menu do monitor externo. O mixer mostra apenas os controles de brilho e volume dos alto-falantes compatíveis com o monitor e a conexão. Escolha o indicador recolhido ou expandido compacto. Ative separadamente os indicadores da luz do teclado e do Caps Lock. Quando a substituição não está disponível, o macOS processa as teclas.
+Os interruptores vêm ativados. Use «Ajustes → Recursos → Mixer de volume de apps» para ativar ou desativar o recurso inteiro. Nesta página, gerencie cada controle, inclusive o volume dos apps. Ative DDC/CI no menu do monitor externo. O mixer mostra apenas os controles de brilho e volume dos alto-falantes compatíveis com o monitor e a conexão. Em «Estilo de exibição», escolha «Recolhido» ou «Expandido Compacto» para o indicador de volume e brilho. A luz do teclado e o Caps Lock têm interruptores separados. Quando a ilha não pode mostrar o indicador, o macOS processa as teclas.
 
-Pressione Control–Option–Command–M para silenciar ou reativar o microfone. Grave um novo atalho na mesma seção. Trocar o indicador de volume e brilho exige Monitoramento de Entrada e Acessibilidade. Os indicadores do teclado usam Monitoramento de Entrada. O mixer por app usa Gravação de Áudio do Sistema. Os alertas leem apenas o estado de atividade. Um microfone vermelho riscado confirma que a entrada padrão está silenciada.
+Pressione Control–Option–Command–M para silenciar ou reativar o microfone. Grave um novo atalho na mesma seção. Trocar o indicador de volume e brilho exige Monitoramento de Entrada e Acessibilidade. Os indicadores do teclado usam Monitoramento de Entrada. O mixer por app usa Gravação de Áudio do Sistema. Os alertas de uso da câmera e do microfone aparecem na ilha recolhida. Os alertas leem apenas o estado de atividade. Um microfone vermelho riscado confirma que a entrada padrão está silenciada.
 
 ### Recursos entre módulos
 

@@ -10,16 +10,14 @@ struct SystemAVControlsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if settings.outputVolumeEnabled { outputRow }
-            if settings.displayBrightnessEnabled {
-                controlRow("屏幕亮度", symbol: "sun.max.fill") {
-                    levelSlider("屏幕亮度", value: service.brightness?.level, writable: service.brightness?.canSetLevel == true) { value in
-                        if let brightness = service.brightness { service.setBrightness(value, expected: brightness.displayID) }
-                    }
-                }
+            MixerControlGrid(count: [settings.outputVolumeEnabled, settings.displayBrightnessEnabled].count(where: { $0 })) {
+                if settings.outputVolumeEnabled { outputRow }
+                if settings.displayBrightnessEnabled { brightnessRow }
             }
             if settings.microphoneMuteEnabled { microphoneRow }
-            if settings.externalDisplayControlsEnabled && (settings.outputVolumeEnabled || settings.displayBrightnessEnabled) {
+            if settings.externalDisplayControlsEnabled,
+               settings.outputVolumeEnabled || settings.displayBrightnessEnabled,
+               !Self.externalDisplayIDs().isEmpty {
                 externalDisplays
             }
             if service.controlFailed { status("调整未生效", warning: true) }
@@ -34,7 +32,7 @@ struct SystemAVControlsView: View {
 
     private var outputRow: some View {
         let output = service.output
-        return controlRow("系统输出音量", symbol: "speaker.wave.2.fill") {
+        return levelControl("系统输出音量", symbol: "speaker.wave.2.fill") {
             levelSlider("系统输出音量", value: output?.level, writable: output?.canSetLevel == true) { value in
                 if let output { service.setOutput(value, expected: output.deviceID) }
             }
@@ -52,6 +50,28 @@ struct SystemAVControlsView: View {
                 .disabled(!output.canSetMute)
             }
         }
+    }
+
+    private var brightnessRow: some View {
+        let brightness = service.brightness
+        return levelControl("屏幕亮度", symbol: "sun.max.fill") {
+            levelSlider("屏幕亮度", value: brightness?.level, writable: brightness?.canSetLevel == true) { value in
+                if let brightness { service.setBrightness(value, expected: brightness.displayID) }
+            }
+        }
+    }
+
+    private func levelControl<Content: View>(
+        _ title: String, symbol: String, @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label { AppLocalizedText(title) } icon: { Image(systemName: symbol) }
+                .font(.system(size: 12, weight: .medium))
+            HStack(spacing: 8) { content() }
+                .frame(minHeight: 22)
+        }
+        .padding(12)
+        .islandGlassSurface(.card, cornerRadius: 12)
     }
 
     private var microphoneRow: some View {
@@ -81,23 +101,28 @@ struct SystemAVControlsView: View {
                 Button { service.reloadExternalDisplays() } label: { AppLocalizedText("重试") }
             }
         } else {
-            ForEach(service.externalDisplays) { display in
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(displayName(display.displayID)).font(.system(size: 12, weight: .semibold))
-                    ForEach([ExternalDisplayControl.brightness, .volume], id: \.self) { control in
-                        if let level = service.externalLevel(control, for: display) {
-                            let key = control == .volume ? "音量" : "屏幕亮度"
-                            HStack {
-                                AppLocalizedText(key).frame(width: 132, alignment: .leading)
-                                levelSlider(key, value: level, writable: true) {
-                                    service.setExternalLevel($0, control: control, for: display)
+            MixerControlGrid(count: service.externalDisplays.count) {
+                ForEach(service.externalDisplays) { display in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(displayName(display.displayID))
+                            .font(.system(size: 12, weight: .semibold))
+                        ForEach([ExternalDisplayControl.brightness, .volume], id: \.self) { control in
+                            if let level = service.externalLevel(control, for: display) {
+                                let key = control == .volume ? "音量" : "屏幕亮度"
+                                AppLocalizedText(key)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.secondary)
+                                HStack(spacing: 8) {
+                                    levelSlider(key, value: level, writable: true) {
+                                        service.setExternalLevel($0, control: control, for: display)
+                                    }
                                 }
                             }
                         }
                     }
+                    .padding(12)
+                    .islandGlassSurface(.card, cornerRadius: 12)
                 }
-                .padding(12)
-                .islandGlassSurface(.card, cornerRadius: 12)
             }
         }
     }
@@ -182,7 +207,8 @@ struct SystemAVSettingsView: View {
             Divider()
             setting("系统输出音量", \.systemAVControls.outputVolumeEnabled)
             setting("屏幕亮度", \.systemAVControls.displayBrightnessEnabled)
-            setting("外接显示器 DDC/CI", \.systemAVControls.externalDisplayControlsEnabled)
+            setting("外接显示器亮度与音量", \.systemAVControls.externalDisplayControlsEnabled,
+                    detail: "在显示器菜单中开启 DDC/CI，即可调节支持的亮度和扬声器音量。")
             setting("麦克风静音", \.systemAVControls.microphoneMuteEnabled)
             if settings.microphoneMuteEnabled {
                 HStack {
@@ -215,7 +241,8 @@ struct SystemAVSettingsView: View {
                 }
             }
             Divider()
-            setting("替换系统音量和亮度 HUD", \.systemAVControls.replacesSystemHUD)
+            setting("在灵动岛显示音量和亮度", \.systemAVControls.replacesSystemHUD,
+                    detail: "按音量键或亮度键时显示当前数值。需要输入监控和辅助功能权限。")
             setting("键盘背光反馈", \.systemAVControls.keyboardBacklightHUDEnabled)
             setting("大写锁定反馈", \.systemAVControls.capsLockHUDEnabled)
             switch service.keyAccess {
@@ -225,30 +252,37 @@ struct SystemAVSettingsView: View {
             case .inactive, .active: EmptyView()
             }
             HStack {
-                AppLocalizedText("HUD 样式")
+                AppLocalizedText("显示样式")
                 Spacer()
                 Picker(selection: $settingsStore.settings.systemAVControls.hudStyle) {
                     ForEach(SystemAVHUDStyle.allCases, id: \.self) { style in
                         AppLocalizedText(style.titleKey).tag(style)
                     }
                 } label: {
-                    AppLocalizedText("HUD 样式")
+                    AppLocalizedText("显示样式")
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
                 .fixedSize()
             }
-            .settingsSearchAnchor(.row(AppLocalization.string("HUD 样式", locale: locale)))
+            .settingsSearchAnchor(.row(AppLocalization.string("显示样式", locale: locale)))
         }
         .font(.system(size: 13))
         .padding(.horizontal, 4)
-        .padding(.top, 12)
-        .disabled(!settingsStore.settings.volumeMixerEnabled)
+        .settingsSearchAnchor(.group(AppLocalization.string("系统音视频设置", locale: locale)))
     }
 
-    private func setting(_ title: String, _ keyPath: WritableKeyPath<FeatureSettings, Bool>) -> some View {
+    private func setting(_ title: String, _ keyPath: WritableKeyPath<FeatureSettings, Bool>, detail: String? = nil) -> some View {
         HStack {
-            AppLocalizedText(title)
+            VStack(alignment: .leading, spacing: 3) {
+                AppLocalizedText(title)
+                if let detail {
+                    AppLocalizedText(detail)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Spacer()
             Toggle(isOn: Binding(
                 get: { settingsStore.settings[keyPath: keyPath] },

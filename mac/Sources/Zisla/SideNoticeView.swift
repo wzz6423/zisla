@@ -11,9 +11,7 @@ final class SideNoticeDisplayState: ObservableObject {
     @Published var islandLayoutStyle: IslandLayoutStyle?
     @Published var islandEdge: IslandEdge = .top
     @Published var placementMode: IslandPlacementMode = .camera
-    @Published var compactWingsEnabled = true
     @Published var compactWingHeight: CGFloat = 34
-    @Published var reserveCompactWing = false
     @Published var compactStatusHidden = false
     @Published var isIdleNotch = false
     var compactStatusIDs: Set<String> = []
@@ -87,131 +85,6 @@ private struct CompactNotchBackground: View {
         case .liquidGlass:
             IslandCollapsedMaterial(style: .liquidGlass, cornerRadius: cornerRadius)
         }
-    }
-}
-
-struct SideNoticeRootView: View {
-    @ObservedObject var queue: SideNoticeQueue
-    @ObservedObject var displayState: SideNoticeDisplayState
-    var side: NoticeSide
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let presentation = SideNoticeLayoutEngine().presentation(
-            for: notices,
-            compactWingsEnabled: displayState.compactWingsEnabled,
-            compactWingHeight: displayState.compactWingHeight,
-            reserveCompactWing: displayState.reserveCompactWing
-        )
-        let activeAINotices = displayState.compactWingsEnabled ? compactAINotices : []
-
-        VStack(alignment: side == .left ? .trailing : .leading, spacing: 6) {
-            if let voiceProcessingNotice = presentation.activeVoiceProcessingNotice {
-                CompactVoiceProcessingWing(
-                    notice: voiceProcessingNotice,
-                    side: side,
-                    height: presentation.compactWingHeight
-                )
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.82)))
-            } else if let mediaNotice = presentation.activeMediaNotice {
-                CompactMediaWing(
-                    notice: mediaNotice,
-                    side: side,
-                    height: presentation.compactWingHeight
-                )
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.82)))
-            } else if let backgroundSoundNotice = presentation.activeBackgroundSoundNotice {
-                CompactBackgroundSoundWing(
-                    notice: backgroundSoundNotice,
-                    side: side,
-                    height: presentation.compactWingHeight
-                )
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.82)))
-            } else if let focusCountdownNotice = presentation.activeFocusCountdownNotice {
-                CompactFocusCountdownWing(
-                    notice: focusCountdownNotice,
-                    side: side,
-                    height: presentation.compactWingHeight
-                )
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.82)))
-            } else if let focusModeNotice = presentation.activeFocusModeNotice {
-                CompactFocusModeWing(
-                    notice: focusModeNotice,
-                    side: side,
-                    height: presentation.compactWingHeight
-                )
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.82)))
-            } else if let transientNotice = presentation.activeTransientNotice {
-                CompactTransientWing(
-                    notice: transientNotice,
-                    side: side,
-                    height: presentation.compactWingHeight
-                )
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.82)))
-            } else if let toolboxNotice = presentation.activeToolboxNotice {
-                CompactToolboxWing(
-                    notice: toolboxNotice,
-                    side: side,
-                    height: presentation.compactWingHeight
-                )
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.82)))
-            } else if !activeAINotices.isEmpty {
-                CompactAIWing(
-                    notices: activeAINotices,
-                    count: activeAINotices.count,
-                    side: side,
-                    height: presentation.compactWingHeight,
-                    role: side == .left ? .identity : .status
-                )
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.82)))
-            } else if presentation.compactPlaceholder {
-                CompactPlaceholderWing(
-                    side: side,
-                    height: presentation.compactWingHeight
-                )
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.82)))
-            }
-
-            ForEach(presentation.ordinaryNotices) { notice in
-                NoticeRow(notice: notice, side: side) {
-                    queue.remove(id: notice.id)
-                }
-                .onHover { queue.setHovered($0, id: notice.id) }
-                .transition(
-                    reduceMotion
-                        ? .opacity
-                        : .move(edge: side == .left ? .leading : .trailing)
-                        .combined(with: .opacity)
-                )
-            }
-        }
-        .frame(
-            width: presentation.panelSize.width,
-            height: presentation.panelSize.height,
-            alignment: side == .left ? .topTrailing : .topLeading
-        )
-        .environment(\.colorScheme, .dark)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: presentation)
-    }
-
-    private var notices: [IslandNotice] {
-        let own = side == .left ? queue.left : queue.right
-        return displayState.hidesVoiceProcessingIndicator
-            ? own.filter { !$0.id.hasPrefix("voice-processing-") }
-            : own
-    }
-
-    private var compactMediaNotice: IslandNotice? {
-        let own = side == .left ? queue.left : queue.right
-        let opposite = side == .left ? queue.right : queue.left
-        return (own + opposite).first { $0.id.hasPrefix("media-active-") }
-    }
-
-    private var compactAINotices: [IslandNotice] {
-        (queue.left + queue.right)
-            .filter { $0.id.hasPrefix("ai-active-") }
-            .sorted { $0.createdAt > $1.createdAt }
     }
 }
 
@@ -290,7 +163,7 @@ struct CompactStatusBarView: View {
             if let information {
                 FloatingIslandInformationView(layout: information,
                                               visualizationStyle: settingsStore.settings.mediaVisualizationStyle, item: media.snapshot, date: date,
-                                              animatesLogo: animatesLogo, onJoinMeeting: onJoinMeeting)
+                                              animatesLogo: animatesLogo, onJoinMeeting: onJoinMeeting, queue: queue)
                     .onChange(of: information.size, initial: true) { _, size in
                         onCompactLengthChanged(displayState.islandEdge.isVertical ? size.height : size.width)
                     }
@@ -308,14 +181,15 @@ struct CompactStatusBarView: View {
                     compactStatusContent
                         .padding(.horizontal, settings.islandLayoutStyle == .pill
                             && !(selectedCompactStatusPriority == .transient
-                                && (transientNotice?.style == .headphone
-                                    || transientNotice.map(AIAccountBalance.isLowBalanceNotice) == true)) ? 10 : 0)
+                                && (transientStatus?.notice.style == .headphone
+                                    || transientStatus?.isAccountBalance == true
+                                    || transientStatus?.dismissalIDs.isEmpty == false)) ? 10 : 0)
                         .background {
                             if selectedCompactStatusPriority == .focusCountdown {
                                 HStack(spacing: 0) {
-                                    CompactPomodoroControlRegion()
+                                    CompactIslandControlRegion()
                                     Color.clear.frame(width: displayState.compactBarCenterInset)
-                                    CompactPomodoroControlRegion()
+                                    CompactIslandControlRegion()
                                 }
                             }
                         }
@@ -465,7 +339,7 @@ struct CompactStatusBarView: View {
                 presentation: presentation, text: text, edge: displayState.islandEdge,
                 visualizationStyle: settingsStore.settings.mediaVisualizationStyle,
                 item: presentation.isMedia ? media.snapshot : nil, date: date,
-                onJoinMeeting: onJoinMeeting
+                onJoinMeeting: onJoinMeeting, queue: queue
             )
             .frame(width: displayState.islandEdge.isVertical ? thickness : nil,
                    height: displayState.islandEdge.isVertical ? nil : thickness)
@@ -505,10 +379,8 @@ struct CompactStatusBarView: View {
         presentationNotices.first { $0.id.hasPrefix("background-sound-") }
     }
 
-    private var transientNotice: IslandNotice? {
-        presentationNotices
-            .filter(SideNoticeLayoutEngine.isTransientCompactNotice)
-            .max { $0.createdAt < $1.createdAt }
+    private var transientStatus: CompactPillStatusPresentation? {
+        SideNoticeLayoutEngine.transientCompactPresentation(for: presentationNotices)
     }
 
     /// Detailed mode needs a live snapshot (lyrics advance with playback); the notice strip only carries a static cover and title.
@@ -622,8 +494,15 @@ struct CompactStatusBarView: View {
     private var configuredCompactStatusContent: some View {
         switch selectedCompactStatusPriority {
         case .transient:
-            if let transientNotice {
-                if LowBatteryNoticeController.isLowBatteryNotice(transientNotice) {
+            if let transientStatus {
+                let transientNotice = transientStatus.notice
+                if !transientStatus.dismissalIDs.isEmpty {
+                    CompactPillStatusContent(
+                        presentation: transientStatus, text: transientStatus.text, edge: .top,
+                        visualizationStyle: settings.mediaVisualizationStyle, item: nil, date: .distantPast,
+                        queue: queue, centerInset: displayState.compactBarCenterInset
+                    )
+                } else if LowBatteryNoticeController.isLowBatteryNotice(transientNotice) {
                     CompactLowBatteryBar(
                         notice: transientNotice,
                         height: height,
@@ -848,253 +727,6 @@ struct CompactStatusBarView: View {
         case .systemMonitor, nil:
             EmptyView()
         }
-    }
-}
-
-private struct NoticeRow: View {
-    var notice: IslandNotice
-    var side: NoticeSide
-    var onDismiss: () -> Void
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var isMessage: Bool { notice.style == .message }
-    private var isStatus: Bool { notice.style == .status }
-    private var isHeadphone: Bool { notice.style == .headphone }
-
-    var body: some View {
-        Group {
-            if isMessage {
-                messageBody
-            } else if isStatus {
-                statusBody
-            } else if isHeadphone {
-                HeadphoneConnectionNotice(notice: notice, onDismiss: onDismiss)
-            } else {
-                standardBody
-            }
-        }
-        .padding(.horizontal, 11)
-        .frame(width: 252, height: 54)
-        .background(.regularMaterial, in: NoticeWingShape(side: side))
-        .overlay {
-            NoticeWingShape(side: side)
-                .strokeBorder(color.opacity(0.3), lineWidth: 1)
-        }
-        .contentShape(NoticeWingShape(side: side))
-    }
-
-    @ViewBuilder
-    private var statusBody: some View {
-        if notice.side == .left {
-            HStack(spacing: 9) {
-                Image(systemName: symbol)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(color)
-                    .frame(width: 24)
-
-                Text(notice.title)
-                    .font(.system(size: 11, weight: .semibold))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .minimumScaleFactor(0.86)
-                    .layoutPriority(1)
-
-                Spacer(minLength: 2)
-                dismissButton
-            }
-        } else {
-            HStack(spacing: 8) {
-                Text(notice.title)
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .foregroundStyle(.green)
-                    .monospaced()
-
-                Spacer(minLength: 2)
-                dismissButton
-            }
-        }
-    }
-
-    private var standardBody: some View {
-        HStack(spacing: 9) {
-            Image(systemName: symbol)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(color)
-                .frame(width: 24)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(notice.title)
-                    .font(.system(size: 11, weight: .semibold))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .minimumScaleFactor(0.86)
-
-                if let detail = notice.detail, !detail.isEmpty {
-                    Text(detail)
-                        .font(.system(size: 9))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .truncationMode(.tail)
-                }
-            }
-            .layoutPriority(1)
-
-            Spacer(minLength: 2)
-
-            dismissButton
-        }
-    }
-
-    @ViewBuilder
-    private var messageBody: some View {
-        if notice.side == .left {
-            HStack(spacing: 9) {
-                MessageAppIcon(bundleIdentifier: notice.appBundleIdentifier)
-                    .frame(width: 28, height: 28)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(notice.title)
-                        .font(.system(size: 11, weight: .semibold))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .minimumScaleFactor(0.86)
-
-                    if let appName = notice.appName ?? notice.detail, !appName.isEmpty {
-                        Text(appName)
-                            .font(.system(size: 9))
-                            .foregroundStyle(.secondary)
-                            .fitsSingleLine()
-                            .truncationMode(.tail)
-                    }
-                }
-                .layoutPriority(1)
-
-                Spacer(minLength: 2)
-                dismissButton
-            }
-        } else {
-            HStack(spacing: 8) {
-                MessageScrollingText(
-                    text: notice.title,
-                    reduceMotion: reduceMotion
-                )
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .clipped()
-
-                dismissButton
-            }
-        }
-    }
-
-    private var dismissButton: some View {
-        Button(action: onDismiss) {
-            Image(systemName: "xmark")
-                .font(.system(size: 9, weight: .bold))
-                .frame(width: 24, height: 24)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
-        .help(AppLocalization.text("关闭"))
-    }
-
-    private var symbol: String {
-        if let symbolName = notice.symbolName, !symbolName.isEmpty { return symbolName }
-        return switch notice.kind {
-        case .info: "info.circle.fill"
-        case .success: "checkmark.circle.fill"
-        case .warning: "exclamationmark.triangle.fill"
-        case .error: "xmark.octagon.fill"
-        }
-    }
-
-    private var color: Color {
-        if isMessage { return .blue }
-        if isStatus { return notice.side == .right ? .green : .indigo }
-        return switch notice.kind {
-        case .info: .cyan
-        case .success: .green
-        case .warning: .orange
-        case .error: .red
-        }
-    }
-}
-
-private struct HeadphoneConnectionNotice: View {
-    var notice: IslandNotice
-    var onDismiss: () -> Void
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.locale) private var locale
-    @State private var isPresented = false
-
-    var body: some View {
-        HStack(spacing: 9) {
-            HeadphoneGlyph(
-                productID: notice.headphoneProductID,
-                isPresented: isPresented,
-                isSingleUnit: isSingleUnit,
-                reduceMotion: reduceMotion
-            )
-            .frame(width: 42, height: 34)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(notice.title)
-                    .font(.system(size: 11, weight: .semibold))
-                    .fitsSingleLine()
-                    .truncationMode(.tail)
-                Text(connectionDetail)
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(.secondary)
-            }
-            .frame(minWidth: 54, maxWidth: .infinity, alignment: .leading)
-
-            HeadphoneBatteryLevels(
-                levels: notice.batteryLevels ?? [],
-                isSingleUnit: isSingleUnit
-            )
-            .frame(width: 64, alignment: .trailing)
-
-            Button(action: onDismiss) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .bold))
-                    .frame(width: 20, height: 24)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .help(BatteryLocalization.string("关闭", locale: locale))
-        }
-        .onAppear {
-            guard !reduceMotion else { return }
-            isPresented = true
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(accessibilityDescription))
-    }
-
-    private var accessibilityDescription: String {
-        let connected = BatteryLocalization.string("已连接", locale: locale)
-        let unknownLevel = BatteryLocalization.string("电量未知", locale: locale)
-        if isSingleUnit {
-            let level = notice.batteryLevels?.first?.level.map { "\($0)%" } ?? unknownLevel
-            let headphones = BatteryLocalization.string("耳机", locale: locale)
-            return "\(notice.title) \(connected), \(headphones) \(level)"
-        }
-        let batteries = (notice.batteryLevels ?? []).map { level in
-            let label = BatteryLocalization.metadataText(level.label, locale: locale)
-            return "\(label) \(level.level.map { "\($0)%" } ?? unknownLevel)"
-        }
-        return (["\(notice.title) \(connected)"] + batteries).joined(separator: ", ")
-    }
-
-    private var connectionDetail: String {
-        BatteryLocalization.metadataText(notice.detail ?? "已连接", locale: locale)
-    }
-
-    private var isSingleUnit: Bool {
-        notice.symbolName == "headphones"
     }
 }
 
@@ -1442,8 +1074,9 @@ private struct CompactFocusTransitionBar: View {
     }
 }
 
-private struct MessageAppIcon: View {
+struct MessageAppIcon: View {
     var bundleIdentifier: String?
+    var size: CGFloat
 
     var body: some View {
         Group {
@@ -1458,8 +1091,8 @@ private struct MessageAppIcon: View {
                     .foregroundStyle(.blue)
             }
         }
-        .frame(width: 28, height: 28)
-        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size / 4, style: .continuous))
     }
 
     private var resolvedIcon: NSImage? {
@@ -1471,102 +1104,12 @@ private struct MessageAppIcon: View {
     }
 }
 
-struct MessageScrollingText: View {
-    var text: String
-    var reduceMotion: Bool
-
-    @State private var textWidth: CGFloat = 0
-    @State private var containerWidth: CGFloat = 0
-    @State private var offset: CGFloat = 0
-
-    var body: some View {
-        GeometryReader { geo in
-            let available = geo.size.width
-            Group {
-                if reduceMotion {
-                    Text(text)
-                        .font(.system(size: 11, weight: .medium))
-                        .fitsSingleLine()
-                        .truncationMode(.tail)
-                        .frame(width: available, alignment: .leading)
-                } else {
-                    Text(text)
-                        .font(.system(size: 11, weight: .medium))
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .background(
-                            GeometryReader { textGeo in
-                                Color.clear.preference(key: MessageTextWidthKey.self, value: textGeo.size.width)
-                            }
-                        )
-                        .offset(x: textWidth <= available ? 0 : offset)
-                        .frame(width: available, height: geo.size.height, alignment: .leading)
-                        .clipped()
-                }
-            }
-            .frame(width: available, height: geo.size.height, alignment: .leading)
-            .clipped()
-            .onAppear {
-                containerWidth = available
-                startScrollIfNeeded()
-            }
-            .onChange(of: available) { _, newValue in
-                containerWidth = newValue
-                startScrollIfNeeded()
-            }
-            .onPreferenceChange(MessageTextWidthKey.self) { width in
-                textWidth = width
-                startScrollIfNeeded()
-            }
-        }
-        .frame(height: 20)
-        .clipped()
-        .mask {
-            if !reduceMotion && textWidth > containerWidth {
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0),
-                        .init(color: .black, location: 0.04),
-                        .init(color: .black, location: 0.96),
-                        .init(color: .clear, location: 1),
-                    ],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            } else {
-                Rectangle()
-            }
-        }
-    }
-
-    private func startScrollIfNeeded() {
-        guard !reduceMotion, textWidth > containerWidth, containerWidth > 0 else {
-            offset = 0
-            return
-        }
-        let travel = textWidth - containerWidth + 16
-        offset = 0
-        withAnimation(.linear(duration: max(3, Double(travel) / 90)).repeatForever(autoreverses: true)) {
-            offset = -travel
-        }
-    }
-}
-
-private struct MessageTextWidthKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = nextValue()
-    }
-}
-
 private enum CompactAIWingRole {
     case identity
     case status
 }
 
-/// Collapsed-island wings shown while an AI model cleans up a recorded transcript:
-/// the left wing carries a microphone glyph, the right wing one of the nine thinking-orb
-/// animations (picked at random when processing starts).
+/// Each wing of the collapsed island presents one part of the voice-processing indicator.
 private struct CompactVoiceProcessingWing: View {
     var notice: IslandNotice
     var side: NoticeSide
@@ -2094,40 +1637,6 @@ private struct CompactToolboxWing: View {
     }
 }
 
-private struct CompactFocusCountdownWing: View {
-    var notice: IslandNotice
-    var side: NoticeSide
-    var height: CGFloat
-    var usesTransparentBackground = false
-
-    var body: some View {
-        Group {
-            if side == .left {
-                Image(systemName: "clock")
-                    .font(.system(size: min(15, height * 0.56), weight: .semibold))
-            } else {
-                Text(notice.detail ?? "00:00:00")
-                    .font(.system(size: 8, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.65)
-            }
-        }
-        .foregroundStyle(.white)
-        .padding(.horizontal, CompactStatusMetrics.horizontalContentInset)
-        .frame(
-            width: CompactStatusMetrics.wingWidth,
-            height: height,
-            alignment: side == .left ? .leading : .trailing
-        )
-        .background(usesTransparentBackground ? Color.clear : Color.black, in: CompactAIWingShape(side: side))
-        .contentShape(CompactAIWingShape(side: side))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(AppLocalization.text("专注倒计时：%@", notice.detail ?? "00:00:00")))
-        .help(AppLocalization.text("专注倒计时：%@", notice.detail ?? "00:00:00"))
-    }
-}
-
 private struct CompactFocusModeWing: View {
     var notice: IslandNotice
     var side: NoticeSide
@@ -2157,39 +1666,6 @@ private struct CompactFocusModeWing: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(AppLocalization.text("专注模式：%@", notice.title)))
         .help(AppLocalization.text("专注模式：%@", notice.title))
-    }
-}
-
-private struct CompactTransientWing: View {
-    var notice: IslandNotice
-    var side: NoticeSide
-    var height: CGFloat
-    var usesTransparentBackground = false
-
-    var body: some View {
-        Group {
-            if side == .left {
-                Image(systemName: notice.symbolName ?? "moon.fill")
-                    .font(.system(size: min(15, height * 0.56), weight: .semibold))
-            } else {
-                Text(notice.kind == .success ? "ON" : "OFF")
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                    .monospaced()
-                    .foregroundStyle(notice.kind == .success ? .green : .secondary)
-            }
-        }
-        .foregroundStyle(.white)
-        .padding(.horizontal, CompactStatusMetrics.horizontalContentInset)
-        .frame(
-            width: CompactStatusMetrics.wingWidth,
-            height: height,
-            alignment: side == .left ? .leading : .trailing
-        )
-        .background(usesTransparentBackground ? Color.clear : Color.black, in: CompactAIWingShape(side: side))
-        .contentShape(CompactAIWingShape(side: side))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(notice.title)\(notice.detail ?? "")"))
-        .help("\(notice.title)\(notice.detail ?? "")")
     }
 }
 
@@ -2618,18 +2094,6 @@ private struct CompactFocusCountdownBar: View {
     }
 }
 
-private struct CompactPlaceholderWing: View {
-    var side: NoticeSide
-    var height: CGFloat
-
-    var body: some View {
-        Color.black
-            .frame(width: CompactStatusMetrics.wingWidth, height: height)
-            .clipShape(CompactAIWingShape(side: side))
-            .accessibilityHidden(true)
-    }
-}
-
 private struct CompactAIWingShape: InsettableShape {
     var side: NoticeSide
     var insetAmount: CGFloat = 0
@@ -2667,63 +2131,6 @@ private struct CompactAIWingShape: InsettableShape {
     }
 
     func inset(by amount: CGFloat) -> CompactAIWingShape {
-        var copy = self
-        copy.insetAmount += amount
-        return copy
-    }
-}
-
-private struct NoticeWingShape: InsettableShape {
-    var side: NoticeSide
-    var insetAmount: CGFloat = 0
-
-    func path(in rect: CGRect) -> Path {
-        let rect = rect.insetBy(dx: insetAmount, dy: insetAmount)
-        let radius = min(8, rect.height / 2)
-        let innerX = rect.maxX - 10
-        let tabTop = min(rect.minY + 9, rect.midY - 7)
-        let tabBottom = min(tabTop + 16, rect.maxY - 8)
-
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX + radius, y: rect.minY))
-        path.addLine(to: CGPoint(x: innerX - 2, y: rect.minY))
-        path.addQuadCurve(
-            to: CGPoint(x: innerX, y: rect.minY + 2),
-            control: CGPoint(x: innerX, y: rect.minY)
-        )
-        path.addLine(to: CGPoint(x: innerX, y: tabTop))
-        path.addLine(to: CGPoint(x: rect.maxX, y: tabTop + 4))
-        path.addLine(to: CGPoint(x: rect.maxX, y: tabBottom - 4))
-        path.addLine(to: CGPoint(x: innerX, y: tabBottom))
-        path.addLine(to: CGPoint(x: innerX, y: rect.maxY - 2))
-        path.addQuadCurve(
-            to: CGPoint(x: innerX - 2, y: rect.maxY),
-            control: CGPoint(x: innerX, y: rect.maxY)
-        )
-        path.addLine(to: CGPoint(x: rect.minX + radius, y: rect.maxY))
-        path.addQuadCurve(
-            to: CGPoint(x: rect.minX, y: rect.maxY - radius),
-            control: CGPoint(x: rect.minX, y: rect.maxY)
-        )
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + radius))
-        path.addQuadCurve(
-            to: CGPoint(x: rect.minX + radius, y: rect.minY),
-            control: CGPoint(x: rect.minX, y: rect.minY)
-        )
-        path.closeSubpath()
-
-        guard side == .right else { return path }
-        return path.applying(CGAffineTransform(
-            a: -1,
-            b: 0,
-            c: 0,
-            d: 1,
-            tx: rect.minX + rect.maxX,
-            ty: 0
-        ))
-    }
-
-    func inset(by amount: CGFloat) -> NoticeWingShape {
         var copy = self
         copy.insetAmount += amount
         return copy

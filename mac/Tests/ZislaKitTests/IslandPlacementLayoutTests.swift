@@ -154,12 +154,6 @@ struct IslandPlacementLayoutTests {
             #expect(engine.compactBarFrame(for: active, notices: notices, settings: settings) == active.collapsedFrame)
             #expect(engine.compactBarFrame(for: idle) == idle.collapsedFrame)
             #expect(engine.compactBarFrame(for: active) == active.collapsedFrame)
-            let presentation = engine.presentation(for: [IslandNotice(title: "Detail")], compactWingsEnabled: false)
-            for side in [NoticeSide.left, .right] {
-                let ordinary = engine.frame(side: side, presentation: presentation, screen: screen, configuration: configuration)
-                #expect(ordinary == .zero || screen.frame.contains(ordinary))
-                #expect(!ordinary.intersects(active.collapsedFrame))
-            }
         }
     }
 
@@ -1050,7 +1044,11 @@ struct IslandPlacementLayoutTests {
         #expect(pending.customPillPresentation?.notice == processing)
         #expect(pending.customPillPresentation?.text == "处理中")
         #expect(!pending.expandsForDetailedStatus && !pending.progressGlowEnabled)
-        #expect(engine.compactBarSizing(for: [IslandNotice(title: "Ordinary")], settings: settings) == nil)
+        let reminder = IslandNotice(title: "Download finished")
+        let fallback = engine.compactBarSizing(for: [reminder], settings: settings)?.customPillPresentation
+        #expect(fallback?.priority == .transient)
+        #expect(fallback?.notice == reminder)
+        #expect(fallback?.dismissalIDs == [reminder.id])
     }
 
     @Test(arguments: [1, 12, 999, 1000])
@@ -1258,137 +1256,23 @@ struct IslandPlacementLayoutTests {
     }
 
     @Test(arguments: IslandEdge.allCases)
-    func ordinaryNoticesFollowEveryPillEdgeWithoutOverlappingAtCorners(edge: IslandEdge) {
-        let other = ScreenSnapshot(displayID: 8,
-                                   frame: CGRect(x: 100, y: 880, width: 1440, height: 900),
-                                   visibleFrame: CGRect(x: 100, y: 880, width: 1440, height: 876))
+    func dismissibleReminderUsesTheCollapsedFrameOnEveryEdge(edge: IslandEdge) throws {
         let engine = SideNoticeLayoutEngine()
-        for snapshot in [screen, other] {
-            for offset in [0.0, 0.5, 1.0] {
-                let configuration = ScreenLayoutConfiguration(layoutStyle: .pill,
-                                                              placement: IslandPlacement(mode: .custom, edge: edge, offset: offset),
-                                                              compactStatusLength: 32)
-                let anchor = ScreenLayoutEngine(configuration: configuration).layout(for: snapshot).collapsedFrame
-                let bounds = snapshot.frame.insetBy(dx: 8, dy: 8)
-                for leftCount in 1...3 {
-                    for rightCount in 1...3 {
-                        let left = engine.presentation(for: (0..<leftCount).map {
-                            IslandNotice(id: "ordinary-left-\($0)", title: "Left", side: .left)
-                        }, compactWingsEnabled: false)
-                        let right = engine.presentation(for: (0..<rightCount).map {
-                            IslandNotice(id: "ordinary-right-\($0)", title: "Right", side: .right)
-                        }, compactWingsEnabled: false)
-                        let leftFrame = engine.frame(side: .left, presentation: left, screen: snapshot, configuration: configuration)
-                        let rightFrame = engine.frame(side: .right, presentation: right, screen: snapshot, configuration: configuration)
-                        #expect(bounds.contains(leftFrame) && bounds.contains(rightFrame))
-                        #expect(!leftFrame.intersects(rightFrame))
-                        #expect(!leftFrame.intersects(anchor) && !rightFrame.intersects(anchor))
-                        #expect(leftFrame.size == left.panelSize && rightFrame.size == right.panelSize)
-                        for frame in [leftFrame, rightFrame] {
-                            switch edge {
-                            case .top: #expect(frame.maxY == anchor.minY - 4)
-                            case .bottom: #expect(frame.minY == anchor.maxY + 4)
-                            case .left: #expect(frame.minX == anchor.maxX + 4)
-                            case .right: #expect(frame.maxX == anchor.minX - 4)
-                            }
-                        }
-                        if edge.isVertical { #expect(leftFrame.minY > rightFrame.maxY) }
-                        else { #expect(leftFrame.maxX < rightFrame.minX) }
-                    }
-                }
-            }
-        }
-    }
-
-    @Test
-    func ordinaryNoticesKeepLegacyFramesWhenPillSettingsAreInactive() {
-        let notched = ScreenSnapshot(displayID: 4,
-                                     frame: CGRect(x: -1512, y: 200, width: 1512, height: 982),
-                                     visibleFrame: CGRect(x: -1512, y: 200, width: 1512, height: 938),
-                                     safeAreaInsets: ScreenInsets(top: 44),
-                                     auxiliaryTopLeftArea: CGRect(x: -1512, y: 1138, width: 656, height: 44),
-                                     auxiliaryTopRightArea: CGRect(x: -656, y: 1138, width: 656, height: 44))
-        let engine = SideNoticeLayoutEngine()
-        for snapshot in [screen, notched] {
-            for side in [NoticeSide.left, .right] {
-                let ordinary = IslandNotice(id: "ordinary", title: "Detail", side: side)
-                let ai = IslandNotice(id: "ai-active-test", title: "Codex", side: side)
-                for notices in [[ordinary], [ordinary, ai], [ai], []] {
-                    let presentation = engine.presentation(for: notices)
-                    let original = engine.frame(side: side, presentation: presentation, screen: snapshot)
-                    let configured = engine.frame(side: side, presentation: presentation, screen: snapshot,
-                                                  configuration: ScreenLayoutConfiguration(layoutStyle: .notch,
-                                                                                           placement: IslandPlacement(mode: .custom, edge: .bottom, offset: 0),
-                                                                                           pillSize: CGSize(width: 400, height: 64), edgeInset: 48, compactStatusLength: 32))
-                    #expect(original == configured)
-                }
-            }
-        }
-    }
-
-    @Test
-    func cameraOrdinaryNoticesStayBelowTheActualMenuBarPill() {
-        let engine = SideNoticeLayoutEngine()
-        var configuration = ScreenLayoutConfiguration(layoutStyle: .pill,
-                                                      placement: IslandPlacement(mode: .camera, edge: .right, offset: 0), edgeInset: 48)
-        let notched = ScreenSnapshot(displayID: 4,
-                                     frame: CGRect(x: -1512, y: 200, width: 1512, height: 982),
-                                     visibleFrame: CGRect(x: -1512, y: 200, width: 1512, height: 938),
-                                     safeAreaInsets: ScreenInsets(top: 44),
-                                     auxiliaryTopLeftArea: CGRect(x: -1512, y: 1138, width: 656, height: 44),
-                                     auxiliaryTopRightArea: CGRect(x: -656, y: 1138, width: 656, height: 44))
-        for snapshot in [screen, notched] {
-            for detailed in [false, true] {
-                configuration.expandsForDetailedStatus = detailed
-                let anchor = ScreenLayoutEngine(configuration: configuration).layout(for: snapshot).collapsedFrame
-                for side in [NoticeSide.left, .right] {
-                    let presentation = engine.presentation(for: [IslandNotice(title: "Ordinary", side: side)], compactWingsEnabled: false)
-                    let frame = engine.frame(side: side, presentation: presentation, screen: snapshot, configuration: configuration)
-                    #expect(frame.maxY == anchor.minY - 4)
-                    #expect(frame.size == presentation.panelSize)
-                    #expect(!frame.intersects(anchor))
-                }
-            }
-        }
-        let compactOnly = engine.presentation(for: [IslandNotice(id: "ai-active-test", title: "Codex")])
-        #expect(engine.frame(side: .left, presentation: compactOnly, screen: screen, configuration: configuration) == .zero)
-        let empty = engine.presentation(for: [], compactWingsEnabled: false)
-        #expect(engine.frame(side: .right, presentation: empty, screen: screen, configuration: configuration) == .zero)
-    }
-
-    @Test(arguments: IslandEdge.allCases)
-    func ordinaryPillNoticesFitSmallScreensAndOmitUnavailableInwardSpace(edge: IslandEdge) {
-        let engine = SideNoticeLayoutEngine()
-        for size in [CGSize(width: 500, height: 300), CGSize(width: 80, height: 80), CGSize(width: 12, height: 12), .zero] {
-            let snapshot = ScreenSnapshot(displayID: 1,
-                                          frame: CGRect(x: -100, y: -80, width: size.width, height: size.height),
-                                          visibleFrame: CGRect(x: -100, y: -80, width: size.width, height: size.height))
-            let configuration = ScreenLayoutConfiguration(layoutStyle: .pill,
-                                                          placement: IslandPlacement(mode: .custom, edge: edge), compactStatusLength: 32)
-            let anchor = ScreenLayoutEngine(configuration: configuration).layout(for: snapshot).collapsedFrame
-            let presentation = engine.presentation(for: (0..<10).map { IslandNotice(id: "ordinary-\($0)", title: "Detail") },
-                                                   compactWingsEnabled: false)
-            let left = engine.frame(side: .left, presentation: presentation, screen: snapshot, configuration: configuration)
-            let right = engine.frame(side: .right, presentation: presentation, screen: snapshot, configuration: configuration)
-            if left != .zero && right != .zero { #expect(!left.intersects(right)) }
-            for frame in [left, right] {
-                #expect(frame.width.isFinite && frame.height.isFinite)
-                if size.width <= 16 || size.height <= 16 {
-                    #expect(frame == .zero)
-                } else {
-                    #expect(snapshot.frame.contains(frame))
-                    #expect(frame.width > 0 && frame.height > 0)
-                    #expect(frame.width <= 252 && frame.height <= presentation.panelSize.height)
-                    if edge.isVertical { #expect(frame.height <= 174) }
-                    #expect(!frame.intersects(anchor))
-                }
-            }
-        }
+        let notice = IslandNotice(title: "Download finished", detail: String(repeating: "long name ", count: 12))
+        let settings = FeatureSettings(statusIconDestination: .menuBar, islandLayoutStyle: .pill,
+                                       islandPlacement: IslandPlacement(mode: .custom, edge: edge, offset: 0.85))
+        let idle = ScreenLayoutEngine(configuration: settings.islandScreenConfiguration).layout(for: screen)
+        let frame = try #require(engine.compactBarFrame(for: screen, notices: [notice], settings: settings))
+        #expect(frame == engine.compactBarFrame(for: idle, notices: [notice], settings: settings))
+        #expect(screen.frame.contains(frame))
+        #expect((edge.isVertical ? frame.height : frame.width) > (edge.isVertical ? idle.collapsedFrame.height : idle.collapsedFrame.width))
+        #expect(ScreenLayoutEngine.edgeDistance(of: frame, in: screen.frame, edge: edge)
+            == ScreenLayoutEngine.edgeDistance(of: idle.collapsedFrame, in: screen.frame, edge: edge))
     }
 
     @Test
     @MainActor
-    func ordinaryLayoutCapacityUsesTheQueuesExistingDefault() {
+    func dismissibleRemindersKeepTheQueuesExistingCapacity() {
         let queue = SideNoticeQueue()
         defer { queue.removeAll() }
         let capacity = SideNoticeQueue.defaultCapacityPerSide
@@ -1401,19 +1285,5 @@ struct IslandPlacementLayoutTests {
         #expect(queue.left.count == capacity && queue.right.count == capacity)
         #expect(queue.left.first?.id == "ordinary-left-1")
         #expect(queue.right.first?.id == "ordinary-right-1")
-    }
-
-    @Test(arguments: [IslandEdge.left, .right])
-    func oversizedVerticalPillKeepsOrdinaryNoticesWithinTheOppositeScreenMargin(edge: IslandEdge) {
-        let snapshot = ScreenSnapshot(displayID: 1,
-                                      frame: CGRect(x: -100, y: -80, width: 80, height: 80),
-                                      visibleFrame: CGRect(x: -100, y: -80, width: 80, height: 80))
-        let configuration = ScreenLayoutConfiguration(layoutStyle: .pill,
-                                                      placement: IslandPlacement(mode: .custom, edge: edge),
-                                                      pillSize: CGSize(width: 180, height: 64), compactStatusLength: 64)
-        let engine = SideNoticeLayoutEngine()
-        let presentation = engine.presentation(for: [IslandNotice(title: "Detail")], compactWingsEnabled: false)
-        #expect(engine.frame(side: .left, presentation: presentation, screen: snapshot, configuration: configuration) == .zero)
-        #expect(engine.frame(side: .right, presentation: presentation, screen: snapshot, configuration: configuration) == .zero)
     }
 }

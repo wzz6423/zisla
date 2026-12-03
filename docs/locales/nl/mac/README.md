@@ -29,11 +29,11 @@ macOS 14 en later zijn ondersteund. macOS 26 gebruikt Liquid Glass; macOS 14/15 
 
 **Systeembediening voor audio en video**
 
-Instellingen → Functies → Systeeminstellingen voor audio en video
+Instellingen → Systeeminstellingen voor audio en video
 
-Schakel in de instellingen de gewenste bediening en meldingen in, inclusief de aparte schakelaar ‘Appvolume’. Open de mixer in het eiland om het uitvoervolume, de helderheid en het volume per app te regelen, of om de huidige microfoon te dempen. Schakel DDC/CI in via het menu van het externe beeldscherm. De mixer toont de helderheids- en volumeregelaars die het scherm en de aansluiting ondersteunen. Kies de ingeklapte of compact uitgeklapte indicator. Zet de indicatoren voor toetsenbordverlichting en Caps Lock afzonderlijk aan. macOS handelt de toetsen af als vervanging niet beschikbaar is.
+De schakelaars staan standaard aan. Gebruik ‘Instellingen → Functies → Appvolumemixer’ om de hele functie in of uit te schakelen. Beheer elke instelling afzonderlijk op deze pagina, inclusief het appvolume. Schakel DDC/CI in via het menu van het externe beeldscherm. De mixer toont de helderheids- en volumeregelaars die het scherm en de aansluiting ondersteunen. Kies bij ‘Weergavestijl’ ‘Ingeklapt’ of ‘Compact uitgeklapt’ voor de volume- en helderheidsindicator. Toetsenbordverlichting en Caps Lock hebben elk een schakelaar. macOS verwerkt de toetsen als het eiland de indicator niet kan tonen.
 
-Druk op Control–Option–Command–M om de microfoon te dempen of weer aan te zetten. Leg desgewenst in hetzelfde onderdeel een nieuwe sneltoets vast. Voor het vervangen van de volume- en helderheidsindicator zijn Invoermonitoring en Toegankelijkheid vereist. Toetsenbordindicatoren gebruiken Invoermonitoring. Systeemaudio-opname is vereist voor de appmixer. Meldingen lezen alleen of een apparaat actief is. Een rood doorgestreepte microfoon bevestigt dat de standaardinvoer is gedempt.
+Druk op Control–Option–Command–M om de microfoon te dempen of weer aan te zetten. Leg desgewenst in hetzelfde onderdeel een nieuwe sneltoets vast. Voor het vervangen van de volume- en helderheidsindicator zijn Invoermonitoring en Toegankelijkheid vereist. Toetsenbordindicatoren gebruiken Invoermonitoring. Systeemaudio-opname is vereist voor de appmixer. Meldingen over camera- en microfoongebruik verschijnen op het ingeklapte eiland. Meldingen lezen alleen of een apparaat actief is. Een rood doorgestreepte microfoon bevestigt dat de standaardinvoer is gedempt.
 
 ### Functies over modules heen
 

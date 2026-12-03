@@ -26,12 +26,12 @@ struct ApplicationVolumeMixerModuleTests {
     }
 
     @Test(arguments: [CGFloat(16), 44])
-    func mixerSharesTheToolboxPanelHeight(contentTopInset: CGFloat) {
-        #expect(IslandModule.volumeMixer.layout == IslandModule.toolbox.layout)
+    func mixerSharesTheSystemMonitorPanelHeight(contentTopInset: CGFloat) {
+        #expect(IslandModule.volumeMixer.layout == IslandModule.system.layout)
         #expect(IslandModuleLayout.resolved(
             for: .volumeMixer, dashboardCardCount: 0, contentTopInset: contentTopInset
         ) == IslandModuleLayout.resolved(
-            for: .toolbox, dashboardCardCount: 0, contentTopInset: contentTopInset
+            for: .system, dashboardCardCount: 0, contentTopInset: contentTopInset
         ))
     }
 
@@ -49,6 +49,7 @@ struct ApplicationVolumeMixerModuleTests {
         }), pollInterval: nil)
         let store = FeatureSettingsStore(defaults: defaults)
         store.settings.applicationVolumeMixingEnabled = isEnabled
+        store.settings.systemAVControls = .init(enabled: false)
         store.settings.systemAVControls.outputVolumeEnabled = true
         controls.configure(store.settings.systemAVControls)
         store.flushPendingChanges()
@@ -237,6 +238,7 @@ struct ApplicationVolumeMixerModuleTests {
                         setShortcut: { _, _ in .registered }),
             pollInterval: nil
         )
+        store.settings.systemAVControls = .init(enabled: false)
         store.settings.systemAVControls.outputVolumeEnabled = true
         store.settings.systemAVControls.replacesSystemHUD = true
         controls.configure(store.settings.systemAVControls)

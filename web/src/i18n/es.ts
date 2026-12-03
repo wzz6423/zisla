@@ -131,7 +131,7 @@ export const es = createCatalog({
       },
       volumeMixer: {
         name: 'Mezclador de volumen por app',
-        caption: 'Ajusta el volumen y silencia por separado las apps que reproducen audio. Requiere macOS 14.4 o posterior y permiso para grabar audio del sistema. El volumen se recuerda por aplicación y las fuentes de audio obsoletas desaparecen cuando se detiene la reproducción. Ajusta el volumen de salida y el brillo, silencia el micrófono predeterminado y recibe avisos de uso de la cámara y el micrófono desde el mezclador.',
+        caption: 'Ajusta el volumen y silencia por separado las apps que reproducen audio. Requiere macOS 14.4 o posterior y permiso para grabar audio del sistema. El volumen se recuerda por aplicación y las fuentes de audio obsoletas desaparecen cuando se detiene la reproducción. Ajusta el volumen de salida y el brillo de la pantalla uno al lado del otro en el mezclador de la isla, o silencia el micrófono predeterminado. Los avisos de uso de la cámara y el micrófono aparecen en la isla contraída.',
         points: ['Volumen por app', 'Silenciar por separado', 'macOS 14.4+'],
       },
       toolbox: {
@@ -477,12 +477,12 @@ export const es = createCatalog({
       },
       "system-av": {
         "title": "Controles de audio y vídeo del sistema",
-        "summary": "Ajusta el volumen de salida y el brillo, silencia el micrófono predeterminado y recibe avisos de uso de la cámara y el micrófono desde el mezclador.",
-        "entry": "Ajustes → Funciones → Ajustes de audio y vídeo del sistema",
+        "summary": "Ajusta el volumen de salida y el brillo de la pantalla uno al lado del otro en el mezclador de la isla, o silencia el micrófono predeterminado. Los avisos de uso de la cámara y el micrófono aparecen en la isla contraída.",
+        "entry": "Ajustes → Ajustes de audio y vídeo del sistema",
         "steps": [
-          "Activa en Ajustes los controles y avisos que quieras usar, incluido el interruptor independiente «Volumen de las aplicaciones». Abre el mezclador de la isla para ajustar el volumen de salida, el brillo y el volumen de cada aplicación o silenciar el micrófono actual.",
+          "Los interruptores están activados de forma predeterminada. Usa «Ajustes → Funciones → Mezclador de volumen de apps» para activar o desactivar toda la función. Ajusta cada control en esta página, incluido el volumen de las aplicaciones.",
           "Activa DDC/CI en el menú de la pantalla externa. El mezclador solo muestra los controles de brillo y volumen que admiten la pantalla y su conexión.",
-          "Elige el indicador plegado o desplegado compacto. Activa por separado los indicadores de retroiluminación y bloqueo de mayúsculas. Cuando no hay un indicador alternativo disponible, macOS procesa las teclas."
+          "En «Estilo de visualización», elige «Plegado» o «Desplegado compacto» para el indicador de volumen y brillo. La retroiluminación del teclado y el bloqueo de mayúsculas tienen interruptores separados. Si la isla no puede mostrar el indicador, macOS gestiona las teclas."
         ],
         "shortcuts": "Pulsa Control–Option–Command–M para silenciar o reactivar el micrófono. Puedes grabar otro atajo en la misma sección.",
         "permissions": "Sustituir el indicador de volumen y brillo requiere Monitorización de entrada y Accesibilidad. Los indicadores del teclado solo requieren Monitorización de entrada. El mezclador por aplicación usa Grabación de audio del sistema.",

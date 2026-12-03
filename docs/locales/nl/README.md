@@ -48,7 +48,7 @@ Voor gereedschap zonder stabiele lokale activiteitsbron kunnen scripts, CI en ho
 
 ### Huidige toegangen en werkstromen
 
-Het eiland heeft 12 modules: Home, Overdracht, Klembord, AI-monitor, Toetsenbordgeluiden, Downloads, Agenda, Mail, Notities, Applicatievolumemixer, Hulpprogramma's en Systeem. Batterijgegevens staan onder Systeem; de toegangsschermweergave is apart. Open PDF-, afbeelding- en audiotools via Instellingen; open de opnamestudio via Instellingen of de menubalk. Regel het uitvoervolume en de schermhelderheid, demp de standaardmicrofoon en krijg meldingen wanneer de camera of microfoon wordt gebruikt.
+Het eiland heeft 12 modules: Home, Overdracht, Klembord, AI-monitor, Toetsenbordgeluiden, Downloads, Agenda, Mail, Notities, Applicatievolumemixer, Hulpprogramma's en Systeem. Batterijgegevens staan onder Systeem; de toegangsschermweergave is apart. Open PDF-, afbeelding- en audiotools via Instellingen; open de opnamestudio via Instellingen of de menubalk. Regel het uitvoervolume en de schermhelderheid naast elkaar in de mixer op het eiland, of demp de standaardmicrofoon. Meldingen over camera- en microfoongebruik verschijnen op het ingeklapte eiland.
 
 - **Opnemen en maken:** neem een scherm, venster of gebied op met optioneel systeemgeluid, microfoon en camera. Bewerk ondertitels, zoom en portret- en stemeffecten over meerdere sporen, bekijk de voorvertoning en exporteer video, GIF, Live Photo of audio. Afbeeldingstools bieden 9 lokale bewerkingen; audiotools bieden er 27.
 - **Mixen en afspelen:** macOS 14.4+ ondersteunt volume en dempen per app. Kies audio-uitvoer in het mediagebied en spelerinstellingen in Instellingen.

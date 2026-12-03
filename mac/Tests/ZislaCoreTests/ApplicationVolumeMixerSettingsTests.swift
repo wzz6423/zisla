@@ -69,27 +69,26 @@ struct ApplicationVolumeMixerSettingsTests {
 
 extension ApplicationVolumeMixerSettingsTests {
     @Test
-    func systemCapabilitiesAreOptInForExistingSettingsAndPersistSeparately() throws {
-        let legacy = try JSONDecoder().decode(FeatureSettings.self, from: Data(#"{"volumeMixerEnabled":true}"#.utf8))
-        #expect(legacy.volumeMixerEnabled)
-        #expect(legacy.applicationVolumeMixingEnabled)
-        #expect(legacy.systemAVControls == .init())
+    func systemCapabilitiesDefaultOnAndKeepSavedOffValues() throws {
+        let legacy = try JSONDecoder().decode(FeatureSettings.self, from: Data("{}".utf8))
+        let mixed = try JSONDecoder().decode(FeatureSettings.self, from: Data(
+            #"{"volumeMixerEnabled":false,"applicationVolumeMixingEnabled":false,"systemAVControls":{"cameraNoticeEnabled":false,"replacesSystemHUD":false}}"#.utf8
+        ))
+        let defaults = legacy.systemAVControls
+        #expect(defaults.outputVolumeEnabled && defaults.displayBrightnessEnabled && defaults.microphoneMuteEnabled)
+        #expect(defaults.cameraNoticeEnabled && defaults.microphoneNoticeEnabled && defaults.replacesSystemHUD)
+        #expect(defaults.keyboardBacklightHUDEnabled && defaults.capsLockHUDEnabled && defaults.externalDisplayControlsEnabled)
+        #expect(!mixed.volumeMixerEnabled)
+        #expect(!mixed.applicationVolumeMixingEnabled)
         var original = legacy
+        original.volumeMixerEnabled = false
         original.applicationVolumeMixingEnabled = false
-        original.systemAVControls.outputVolumeEnabled = true
-        original.systemAVControls.displayBrightnessEnabled = true
-        original.systemAVControls.microphoneMuteEnabled = true
-        original.systemAVControls.cameraNoticeEnabled = true
-        original.systemAVControls.externalDisplayControlsEnabled = true
+        original.systemAVControls.cameraNoticeEnabled = false
+        original.systemAVControls.replacesSystemHUD = false
+        #expect(mixed == original)
         original.systemAVControls.hudStyle = .compactExpanded
         original.systemAVControls.microphoneMuteShortcut = .commandShiftV
         let restored = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(original))
-        #expect(restored.volumeMixerEnabled)
-        #expect(!restored.applicationVolumeMixingEnabled)
-        #expect(restored.systemAVControls == original.systemAVControls)
-        #expect(!restored.systemAVControls.microphoneNoticeEnabled)
-        #expect(!restored.systemAVControls.replacesSystemHUD)
-        #expect(!restored.systemAVControls.keyboardBacklightHUDEnabled)
-        #expect(!restored.systemAVControls.capsLockHUDEnabled)
+        #expect(restored == original)
     }
 }

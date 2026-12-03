@@ -29,11 +29,11 @@ macOS 14 dan lebih baru didukung. macOS 26 memakai Liquid Glass; macOS 14/15 mem
 
 **Kontrol audio dan video sistem**
 
-Pengaturan → Fitur → Pengaturan Audio dan Video Sistem
+Pengaturan → Pengaturan Audio dan Video Sistem
 
-Aktifkan kontrol dan peringatan yang diinginkan di Pengaturan, termasuk sakelar Volume Aplikasi yang terpisah. Buka mixer di pulau untuk menyesuaikan volume keluaran, kecerahan, atau volume tiap aplikasi, serta membisukan mikrofon yang sedang digunakan. Aktifkan DDC/CI dari menu layar eksternal. Mixer hanya menampilkan kontrol kecerahan dan volume speaker yang didukung layar serta sambungannya. Pilih tampilan menciut atau terbuka ringkas. Aktifkan indikator lampu latar papan ketik dan kunci huruf kapital secara terpisah. Jika pengganti tidak tersedia, macOS menangani tombol seperti biasa.
+Semua sakelar aktif secara default. Gunakan Pengaturan → Fitur → Mixer volume aplikasi untuk mengaktifkan atau menonaktifkan seluruh fitur. Gunakan halaman ini untuk mengelola setiap kontrol, termasuk Volume Aplikasi. Aktifkan DDC/CI dari menu layar eksternal. Mixer hanya menampilkan kontrol kecerahan dan volume speaker yang didukung layar serta sambungannya. Di Gaya Tampilan, pilih Menciut atau Terbuka Ringkas untuk indikator volume dan kecerahan. Lampu latar papan ketik dan Caps Lock memiliki sakelar terpisah. macOS menangani tombol jika indikator pulau tidak tersedia.
 
-Tekan Control–Option–Command–M untuk membisukan atau menyalakan kembali mikrofon. Rekam pintasan baru di bagian yang sama. Mengganti HUD volume dan kecerahan memerlukan Pemantauan Input dan Aksesibilitas. Indikator papan ketik memerlukan Pemantauan Input. Mixer per aplikasi menggunakan Perekaman Audio Sistem. Peringatan hanya membaca status aktivitas. Ikon mikrofon merah bergaris menegaskan bahwa perangkat input default dibisukan.
+Tekan Control–Option–Command–M untuk membisukan atau menyalakan kembali mikrofon. Rekam pintasan baru di bagian yang sama. Mengganti HUD volume dan kecerahan memerlukan Pemantauan Input dan Aksesibilitas. Indikator papan ketik memerlukan Pemantauan Input. Mixer per aplikasi menggunakan Perekaman Audio Sistem. Peringatan penggunaan kamera dan mikrofon muncul saat pulau diciutkan. Peringatan hanya membaca status aktivitas. Ikon mikrofon merah bergaris menegaskan bahwa perangkat input default dibisukan.
 
 ### Kemampuan lintas modul
 

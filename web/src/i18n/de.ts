@@ -137,7 +137,7 @@ export const de: SiteContent = {
       },
       volumeMixer: {
         name: 'Lautstärkemixer für Apps',
-        caption: 'Regeln Sie Lautstärke und Stummschaltung einzeln für Apps, die Audio abspielen. Erfordert macOS 14.4 oder neuer und die Berechtigung zur Aufnahme von Systemaudio. Lautstärkeeinstellungen bleiben je Anwendung gespeichert; veraltete Audioquellen verschwinden, wenn die Wiedergabe endet. Passe Systemlautstärke und Bildschirmhelligkeit an, schalte das Standardmikrofon stumm und erhalte im Mixer Hinweise zur Kamera- oder Mikrofonnutzung.',
+        caption: 'Regeln Sie Lautstärke und Stummschaltung einzeln für Apps, die Audio abspielen. Erfordert macOS 14.4 oder neuer und die Berechtigung zur Aufnahme von Systemaudio. Lautstärkeeinstellungen bleiben je Anwendung gespeichert; veraltete Audioquellen verschwinden, wenn die Wiedergabe endet. Regle im Mixer der Insel Ausgabelautstärke und Bildschirmhelligkeit nebeneinander oder schalte das Standardmikrofon stumm. Hinweise zur Kamera- und Mikrofonnutzung erscheinen in der eingeklappten Insel.',
         points: ['Lautstärke pro App', 'Einzeln stummschalten', 'macOS 14.4+'],
       },
       toolbox: {
@@ -494,12 +494,12 @@ export const de: SiteContent = {
       },
       "system-av": {
         "title": "Systemsteuerung für Ton und Bild",
-        "summary": "Passe Systemlautstärke und Bildschirmhelligkeit an, schalte das Standardmikrofon stumm und erhalte im Mixer Hinweise zur Kamera- oder Mikrofonnutzung.",
-        "entry": "Einstellungen → Funktionen → Systemeinstellungen für Ton und Bild",
+        "summary": "Regle im Mixer der Insel Ausgabelautstärke und Bildschirmhelligkeit nebeneinander oder schalte das Standardmikrofon stumm. Hinweise zur Kamera- und Mikrofonnutzung erscheinen in der eingeklappten Insel.",
+        "entry": "Einstellungen → Systemeinstellungen für Ton und Bild",
         "steps": [
-          "Aktiviere in den Einstellungen die gewünschten Regler und Hinweise sowie bei Bedarf den separaten Schalter „App-Lautstärke“. Öffne den Mixer in der Insel, um Ausgabelautstärke, Helligkeit oder einzelne Apps zu regeln oder das aktuelle Mikrofon stummzuschalten.",
+          "Alle Schalter sind standardmäßig eingeschaltet. Unter „Einstellungen → Funktionen → App-Lautstärkemixer“ lässt sich die gesamte Funktion ein- und ausschalten. Auf dieser Seite stellst du jede Funktion einzeln ein, auch die App-Lautstärke.",
           "Aktiviere DDC/CI im Menü des externen Monitors. Der Mixer zeigt nur die Regler für Helligkeit und Lautsprecherlautstärke an, die Monitor und Verbindung melden.",
-          "Wähle die eingeklappte oder kompakt ausgeklappte Anzeige. Rückmeldungen für Tastaturbeleuchtung und Feststelltaste lassen sich einzeln aktivieren. Ist die Ersatzanzeige nicht verfügbar, verarbeitet macOS die Tasten."
+          "Wähle unter „Anzeigestil“ zwischen „Eingeklappt“ und „Kompakt ausgeklappt“ für die Lautstärke- und Helligkeitsanzeige. Tastaturbeleuchtung und Feststelltaste haben eigene Schalter. macOS verarbeitet die Tasten, wenn die Anzeige in der Insel nicht verfügbar ist."
         ],
         "shortcuts": "Control–Option–Command–M schaltet das Mikrofon stumm oder wieder ein. Einen neuen Kurzbefehl kannst du im selben Bereich aufzeichnen.",
         "permissions": "Die Ersatzanzeige für Lautstärke und Helligkeit benötigt Eingabeüberwachung und Bedienungshilfen. Tastaturrückmeldungen benötigen Eingabeüberwachung. App-Lautstärke benötigt die Systemaudioaufnahme.",

@@ -11,6 +11,20 @@ import ZislaKit
 // Pixel velocity sampling needs an uncontended AppKit run loop, beyond MainActor isolation.
 @Suite(.serialized)
 struct SideNoticePresenterPillTests {
+    @Test(arguments: IslandEdge.allCases)
+    func turningOffNoticesRestoresTheIdleIslandEvenWithAQueuedReminder(edge: IslandEdge) throws {
+        let fixture = try Fixture(edge: edge)
+        defer { fixture.close() }
+        let idle = try #require(fixture.presenter.compactFrame(for: fixture.screen, notices: [], at: fixture.date))
+        SystemAVUsage.camera.updateNotice(in: fixture.queue, active: true, locale: Locale(identifier: "en"))
+        let notices = fixture.queue.left + fixture.queue.right
+        let active = try #require(fixture.presenter.compactFrame(for: fixture.screen, notices: notices, at: fixture.date))
+        #expect(active != idle)
+
+        fixture.settings.settings.sideNoticesEnabled = false
+        #expect(fixture.presenter.compactFrame(for: fixture.screen, notices: notices, at: fixture.date) == idle)
+    }
+
     @Test(arguments: IslandEdge.allCases, [AIProgressStatus.succeeded, .failed, .error])
     func resultSweepsSizeToAIContentAndRestoreFloatingInformation(edge: IslandEdge, status: AIProgressStatus) throws {
         let fixture = try Fixture(edge: edge)

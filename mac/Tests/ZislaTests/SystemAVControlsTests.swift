@@ -11,7 +11,7 @@ struct SystemAVControlsTests {
     func supportedKeysVerifyTheDeviceAndRouteToTheSelectedHUD(style: SystemAVHUDStyle) {
         let fake = AVFixture()
         let service = fake.service()
-        var settings = SystemAVControlSettings()
+        var settings = SystemAVControlSettings(enabled: false)
         settings.outputVolumeEnabled = true
         settings.displayBrightnessEnabled = true
         settings.replacesSystemHUD = true
@@ -41,7 +41,7 @@ struct SystemAVControlsTests {
         let fake = AVFixture()
         fake.listening = false
         let service = fake.service()
-        var settings = SystemAVControlSettings()
+        var settings = SystemAVControlSettings(enabled: false)
         settings.outputVolumeEnabled = true
         settings.displayBrightnessEnabled = true
         settings.replacesSystemHUD = true
@@ -86,7 +86,7 @@ struct SystemAVControlsTests {
         #expect(!service.handle(.brightnessUp, filtering: true))
         #expect(fake.writeCount == 1)
 
-        service.configure(.init())
+        service.configure(.init(enabled: false))
         #expect(service.keyAccess == .inactive)
         #expect(fake.lastTapMode == nil)
     }
@@ -95,7 +95,7 @@ struct SystemAVControlsTests {
     func microphoneSwitchesTheActualDefaultDeviceAndNeverReportsFailedWritesAsMuted() {
         let fake = AVFixture()
         let service = fake.service()
-        var settings = SystemAVControlSettings()
+        var settings = SystemAVControlSettings(enabled: false)
         settings.microphoneMuteEnabled = true
         service.configure(settings)
         #expect(fake.shortcut == settings.microphoneMuteShortcut)
@@ -142,9 +142,46 @@ struct SystemAVControlsTests {
         #expect(fake.shortcut == nil)
         #expect(service.toggleMicrophone())
         #expect(service.input?.isMuted == false)
-        service.configure(.init())
+        service.configure(.init(enabled: false))
         #expect(service.input == nil)
         #expect(service.hud == nil)
+    }
+
+    @Test
+    func turningOffTheMixerClearsHardwareStateAndHotkeysUntilItIsEnabledAgain() {
+        let fake = AVFixture()
+        fake.cameraInUse = true
+        fake.microphoneInUse = true
+        let service = fake.service()
+        var changes: [String] = []
+        service.onUsageChange = { changes.append("\($0.id):\($1)") }
+        var features = FeatureSettings(sideNoticesEnabled: true)
+        service.configure(from: features)
+        #expect(service.output != nil && service.brightness != nil && service.input != nil)
+        #expect(fake.shortcut != nil && fake.lastTapMode == .filtering)
+        #expect(service.handle(.volumeUp, filtering: true))
+        #expect(service.hud != nil)
+        #expect(changes == ["system-av-camera-in-use:true", "system-av-microphone-in-use:true"])
+
+        features.volumeMixerEnabled = false
+        service.configure(from: features)
+        #expect(service.output == nil && service.brightness == nil && service.input == nil && service.hud == nil)
+        #expect(fake.shortcut == nil && fake.lastTapMode == nil && service.keyAccess == .inactive)
+        #expect(changes.suffix(2) == ["system-av-camera-in-use:false", "system-av-microphone-in-use:false"])
+        let previousReadCount = fake.microphoneReads
+        service.refresh()
+        #expect(fake.microphoneReads == previousReadCount)
+        #expect(!service.handle(.volumeUp, filtering: true))
+
+        features.volumeMixerEnabled = true
+        features.sideNoticesEnabled = false
+        service.configure(from: features)
+        #expect(fake.shortcut != nil && fake.lastTapMode == .filtering)
+        #expect(fake.microphoneReads == previousReadCount)
+        #expect(changes.count == 4)
+        features.sideNoticesEnabled = true
+        service.configure(from: features)
+        #expect(changes.suffix(2) == ["system-av-camera-in-use:true", "system-av-microphone-in-use:true"])
     }
 
     @Test
@@ -152,8 +189,13 @@ struct SystemAVControlsTests {
         let fake = AVFixture()
         let service = fake.service()
         var changes = [String]()
-        service.onUsageChange = { changes.append("\($0.id):\($1)") }
-        var settings = SystemAVControlSettings()
+        let queue = SideNoticeQueue()
+        defer { queue.removeAll() }
+        service.onUsageChange = { use, active in
+            changes.append("\(use.id):\(active)")
+            use.updateNotice(in: queue, active: active, locale: Locale(identifier: "en"))
+        }
+        var settings = SystemAVControlSettings(enabled: false)
         fake.cameraInUse = true
         fake.microphoneInUse = false
         settings.cameraNoticeEnabled = true
@@ -161,6 +203,7 @@ struct SystemAVControlsTests {
         service.refresh()
         #expect(changes == ["system-av-camera-in-use:true"])
         #expect(fake.microphoneReads == 0)
+        #expect(SideNoticeLayoutEngine.transientCompactPresentation(for: queue.left + queue.right)?.text == "Camera in Use")
         fake.cameraInUse = nil
         service.refresh()
         fake.cameraInUse = true
@@ -171,13 +214,16 @@ struct SystemAVControlsTests {
         fake.microphoneInUse = true
         service.configure(settings)
         #expect(changes.last == "system-av-microphone-in-use:true")
+        #expect(SideNoticeLayoutEngine.transientCompactPresentation(for: queue.left + queue.right)?.text == "Microphone in Use")
         fake.microphoneInUse = false
         service.refresh()
         #expect(changes.last == "system-av-microphone-in-use:false")
+        #expect(SideNoticeLayoutEngine.transientCompactPresentation(for: queue.left + queue.right)?.text == "Camera in Use")
         settings.cameraNoticeEnabled = false
         service.configure(settings)
         #expect(changes.last == "system-av-camera-in-use:false")
         #expect(changes.count == 4)
+        #expect(SideNoticeLayoutEngine.transientCompactPresentation(for: queue.left + queue.right) == nil)
     }
 
     @Test
@@ -207,7 +253,7 @@ struct SystemAVControlsTests {
         let fake = AVFixture()
         let clock = AVHUDClock()
         let service = fake.service(hudSleeper: { await clock.sleep() })
-        var settings = SystemAVControlSettings()
+        var settings = SystemAVControlSettings(enabled: false)
         settings.capsLockHUDEnabled = true
         service.configure(settings)
         #expect(!service.handle(.capsLock(true), filtering: false))

@@ -18,7 +18,7 @@ struct SideNoticeLayoutTests {
         #expect(SideNoticeLayoutEngine.selectedCompactStatusPriority(for: [media, meeting], settings: settings) == .media)
         #expect(CompactStatusVisibilityPolicy.mustRemainVisible(notices: [meeting], activityDuration: .threeSeconds,
                                                                 focusDuration: .threeSeconds))
-        #expect(engine.presentation(for: [meeting], compactWingsEnabled: false).ordinaryNotices.isEmpty)
+        #expect(SideNoticeLayoutEngine.transientCompactPresentation(for: [meeting]) == nil)
         let presentation = try #require(engine.compactPillPresentations(for: [meeting], settings: settings).first)
         #expect(presentation.priority == .meeting && presentation.notice == meeting && presentation.text == "05:00")
         #expect(engine.compactBarSizing(for: [meeting], settings: settings)?.sideExtension == 40)
@@ -242,11 +242,11 @@ struct SideNoticeLayoutTests {
             IslandNotice(id: "ai-active-claude", title: "Claude", side: .left),
         ]
 
-        let presentation = engine.presentation(for: notices)
+        let presentation = engine.compactPillPresentations(for: notices, settings: .default).first
 
-        #expect(presentation.activeAICount == 3)
-        #expect(presentation.ordinaryNotices.isEmpty)
-        #expect(presentation.panelSize == CGSize(width: 40, height: 34))
+        #expect(presentation?.priority == .aiActivity)
+        #expect(presentation?.aiCount == 3)
+        #expect(presentation?.aiNotices == notices)
     }
 
     @Test
@@ -286,8 +286,6 @@ struct SideNoticeLayoutTests {
         #expect(aiFourDigitFrame.width > aiThreeDigitFrame.width)
         #expect(aiRecoveredFrame.width == aiTwoDigitFrame.width)
         #expect(browserThreeDigitFrame.width == aiThreeDigitFrame.width)
-        #expect(engine.presentation(for: aiNotices(count: 100)).panelSize.width == threeDigitWidth)
-        #expect(engine.presentation(for: aiNotices(count: 99)).panelSize.width == twoDigitWidth)
     }
 
     @Test
@@ -299,11 +297,10 @@ struct SideNoticeLayoutTests {
             side: .left
         )
 
-        let presentation = engine.presentation(for: [reminder])
-
-        #expect(presentation.activeToolboxNotice == reminder)
-        #expect(presentation.ordinaryNotices.isEmpty)
-        #expect(presentation.panelSize == CGSize(width: 40, height: 34))
+        let presentation = engine.compactPillPresentations(for: [reminder], settings: .default).first
+        #expect(presentation?.priority == .toolboxReminder)
+        #expect(presentation?.notice == reminder)
+        #expect(presentation?.dismissalIDs.isEmpty == true)
     }
 
     @Test
@@ -316,29 +313,10 @@ struct SideNoticeLayoutTests {
             appBundleIdentifier: "com.google.Chrome"
         )
 
-        let presentation = engine.presentation(for: [download])
-
-        #expect(presentation.activeBrowserDownloadNotice == download)
-        #expect(presentation.ordinaryNotices.isEmpty)
-        #expect(presentation.hasCompactContent)
-        #expect(presentation.panelSize == CGSize(width: 40, height: 34))
-    }
-
-    /// Compact state uses CompactStatusBarView only; with wings disabled it must not fall back to ordinary notice rows.
-    @Test
-    func browserDownloadIsNeverTreatedAsOrdinaryNotice() {
-        let download = IslandNotice(
-            id: "browser-download-right",
-            title: "report.pdf",
-            detail: "72%",
-            side: .right
-        )
-
-        let presentation = engine.presentation(for: [download], compactWingsEnabled: false)
-
-        #expect(presentation.activeBrowserDownloadNotice == nil)
-        #expect(presentation.ordinaryNotices.isEmpty)
-        #expect(presentation.panelSize == .zero)
+        let presentation = engine.compactPillPresentations(for: [download], settings: .default).first
+        #expect(presentation?.priority == .browserDownload)
+        #expect(presentation?.notice == download)
+        #expect(presentation?.dismissalIDs.isEmpty == true)
     }
 
     @Test
@@ -351,29 +329,10 @@ struct SideNoticeLayoutTests {
             appBundleIdentifier: "youtube"
         )
 
-        let presentation = engine.presentation(for: [download])
-
-        #expect(presentation.activeVideoDownloadNotice == download)
-        #expect(presentation.ordinaryNotices.isEmpty)
-        #expect(presentation.hasCompactContent)
-        #expect(presentation.panelSize == CGSize(width: 40, height: 34))
-    }
-
-    /// Compact state uses CompactStatusBarView only; with wings disabled it must not fall back to ordinary notice rows.
-    @Test
-    func videoDownloadIsNeverTreatedAsOrdinaryNotice() {
-        let download = IslandNotice(
-            id: "video-download-right",
-            title: "YouTube",
-            detail: "72%",
-            side: .right
-        )
-
-        let presentation = engine.presentation(for: [download], compactWingsEnabled: false)
-
-        #expect(presentation.activeVideoDownloadNotice == nil)
-        #expect(presentation.ordinaryNotices.isEmpty)
-        #expect(presentation.panelSize == .zero)
+        let presentation = engine.compactPillPresentations(for: [download], settings: .default).first
+        #expect(presentation?.priority == .videoDownload)
+        #expect(presentation?.notice == download)
+        #expect(presentation?.dismissalIDs.isEmpty == true)
     }
 
     /// Both download notice kinds can coexist in the queue; each presentation field must resolve.
@@ -382,11 +341,9 @@ struct SideNoticeLayoutTests {
         let video = IslandNotice(id: "video-download-left", title: "YouTube", detail: "40%", side: .left)
         let browser = IslandNotice(id: "browser-download-left", title: "a.pdf", detail: "80%", side: .left)
 
-        let presentation = engine.presentation(for: [video, browser])
-
-        #expect(presentation.activeVideoDownloadNotice == video)
-        #expect(presentation.activeBrowserDownloadNotice == browser)
-        #expect(presentation.ordinaryNotices.isEmpty)
+        let presentations = engine.compactPillPresentations(for: [video, browser], settings: .default)
+        #expect(presentations.map(\.notice) == [video, browser])
+        #expect(presentations.map(\.priority) == [.videoDownload, .browserDownload])
     }
 
     @Test
@@ -399,11 +356,10 @@ struct SideNoticeLayoutTests {
             symbolName: "briefcase.fill"
         )
 
-        let presentation = engine.presentation(for: [focusMode])
-
-        #expect(presentation.activeFocusModeNotice == focusMode)
-        #expect(presentation.ordinaryNotices.isEmpty)
-        #expect(presentation.panelSize == CGSize(width: 40, height: 34))
+        let presentation = engine.compactPillPresentations(for: [focusMode], settings: .default).first
+        #expect(presentation?.priority == .focusMode)
+        #expect(presentation?.notice == focusMode)
+        #expect(presentation?.dismissalIDs.isEmpty == true)
     }
 
     @Test
@@ -417,16 +373,10 @@ struct SideNoticeLayoutTests {
             symbolName: "envelope.fill"
         )
 
-        let presentation = engine.presentation(for: [mail])
-        let disabledPresentation = engine.presentation(for: [mail], compactWingsEnabled: false)
-
-        #expect(presentation.activeMailNotice == mail)
-        #expect(presentation.ordinaryNotices.isEmpty)
-        #expect(presentation.hasCompactContent)
-        #expect(presentation.panelSize == CGSize(width: 40, height: 34))
-        #expect(disabledPresentation.activeMailNotice == nil)
-        #expect(disabledPresentation.ordinaryNotices.isEmpty)
-        #expect(disabledPresentation.panelSize == .zero)
+        let presentation = engine.compactPillPresentations(for: [mail], settings: .default).first
+        #expect(presentation?.priority == .mail)
+        #expect(presentation?.notice == mail)
+        #expect(presentation?.dismissalIDs.isEmpty == true)
     }
 
     @Test
@@ -439,12 +389,10 @@ struct SideNoticeLayoutTests {
             symbolName: "sparkles"
         )
 
-        let presentation = engine.presentation(for: [update])
-
-        #expect(presentation.activeUpdateNotice == update)
-        #expect(presentation.ordinaryNotices.isEmpty)
-        #expect(presentation.hasCompactContent)
-        #expect(presentation.panelSize == CGSize(width: 40, height: 34))
+        let presentation = engine.compactPillPresentations(for: [update], settings: .default).first
+        #expect(presentation?.priority == .updateAvailable)
+        #expect(presentation?.notice == update)
+        #expect(presentation?.dismissalIDs.isEmpty == true)
     }
 
     @Test(arguments: IslandEdge.allCases)
@@ -474,7 +422,7 @@ struct SideNoticeLayoutTests {
     }
 
     @Test
-    func transientFocusAndHeadphoneNoticesDoNotRenderAsOrdinaryRows() {
+    func transientFocusAndHeadphoneNoticesKeepTheirSpecializedPresentation() {
         let focusTransition = IslandNotice(
             id: "focus-transition",
             title: "工作",
@@ -488,9 +436,11 @@ struct SideNoticeLayoutTests {
             style: .headphone
         )
 
-        let presentation = engine.presentation(for: [focusTransition, headphone])
-
-        #expect(presentation.ordinaryNotices.isEmpty)
+        for notice in [focusTransition, headphone] {
+            let presentation = SideNoticeLayoutEngine.transientCompactPresentation(for: [notice])
+            #expect(presentation?.notice == notice)
+            #expect(presentation?.dismissalIDs.isEmpty == true)
+        }
     }
 
     @Test
@@ -578,14 +528,8 @@ struct SideNoticeLayoutTests {
         )
         let ai = IslandNotice(id: "ai-active-codex", title: "Codex", side: .left)
 
-        let presentation = engine.presentation(for: [media, countdown, ai])
-
-        #expect(presentation.activeMediaNotice == media)
-        #expect(presentation.activeFocusCountdownNotice == countdown)
-        #expect(presentation.activeAICount == 1)
-        #expect(presentation.ordinaryNotices.isEmpty)
-        #expect(presentation.panelSize == CGSize(width: 40, height: 34))
-        #expect(!presentation.shouldExtendCompactBarForFocusCountdown)
+        let presentations = engine.compactPillPresentations(for: [media, countdown, ai], settings: .default)
+        #expect(presentations.map(\.notice) == [countdown, ai, media])
     }
 
     @Test(arguments: [IslandLayoutStyle.notch, .pill], [false, true])
@@ -631,26 +575,55 @@ struct SideNoticeLayoutTests {
             "The clock's actual font and both 24pt buttons must fit without shrinking the time")
     }
 
-    @Test
-    func mixedNoticesReserveOneAIWingWithoutOverlappingOrdinaryRows() {
-        let ordinary = [
-            IslandNotice(id: "download", title: "下载完成", side: .left),
-            IslandNotice(id: "share", title: "已分享", side: .left),
-        ]
-        let notices = [
-            IslandNotice(id: "ai-active-codex", title: "Codex", side: .left),
-            ordinary[0],
-            IslandNotice(id: "ai-active-claude", title: "Claude", side: .left),
-            ordinary[1],
-        ]
+    @Test @MainActor
+    func cliNoticeAndMessageShareTheStatusBarAndKeepTheirContents() throws {
+        let date = Date(timeIntervalSinceReferenceDate: 0)
+        let parsedNotice = try CLIParser.parse(
+            arguments: ["notify", "--title", "Backup complete", "--detail", "Archive.zip", "--kind", "success", "--side", "left"],
+            now: date
+        )
+        let parsedMessage = try CLIParser.parse(
+            arguments: ["message", "--app", "Messages", "--sender", "Jing", "--content", "The build is ready",
+                        "--app-bundle-id", "com.apple.MobileSMS"], now: date.addingTimeInterval(1)
+        )
+        guard case .notify(let notice) = parsedNotice, case .message(let event) = parsedMessage else {
+            Issue.record("CLI commands must produce notices")
+            return
+        }
+        let queue = SideNoticeQueue()
+        defer { queue.removeAll() }
+        queue.enqueue(notice, expiresAfter: nil)
+        let pair = event.makeNotices()
+        queue.enqueue(pair.left, expiresAfter: nil)
+        queue.enqueue(pair.right, expiresAfter: nil)
+        let message = try #require(engine.compactBarSizing(for: queue.left + queue.right, settings: .default)?.customPillPresentation)
+        #expect(message.priority == .transient)
+        #expect(message.text == "Messages · Jing · The build is ready")
+        #expect(message.notice.appBundleIdentifier == "com.apple.MobileSMS")
+        #expect(message.dismissalIDs == [pair.left.id, pair.right.id])
+        for id in message.dismissalIDs { queue.remove(id: id) }
 
-        let presentation = engine.presentation(for: notices)
-
-        #expect(presentation.activeAICount == 2)
-        #expect(presentation.ordinaryNotices == ordinary)
-        #expect(presentation.panelSize == CGSize(width: 252, height: 154))
+        let restored = try #require(engine.compactBarSizing(for: queue.left + queue.right, settings: .default)?.customPillPresentation)
+        #expect(restored.priority == .transient)
+        #expect(restored.text == "Backup complete · Archive.zip")
+        #expect(restored.notice.kind == .success)
+        #expect(restored.notice.side == .left)
+        #expect(restored.dismissalIDs == [notice.id])
     }
 
+    @Test
+    func urgentNoticePreemptsANewerReminderAndUserPriorityCanPreferMedia() throws {
+        let date = Date(timeIntervalSinceReferenceDate: 0)
+        let focus = IslandNotice(id: "focus-transition", title: "Focus mode changed", createdAt: date)
+        let usage = IslandNotice(id: "system-av-microphone-in-use", title: "Microphone in Use", createdAt: date.addingTimeInterval(1))
+        let media = IslandNotice(id: "media-active-left", title: "Music")
+        var settings = FeatureSettings.default
+        #expect(engine.compactBarSizing(for: [focus, usage, media], settings: settings)?.customPillPresentation?.notice == focus)
+        #expect(engine.compactBarSizing(for: [usage, media], settings: settings)?.customPillPresentation?.notice == usage)
+        settings.compactStatusPriority = [.media, .transient]
+        #expect(engine.compactBarSizing(for: [usage, media], settings: settings)?.customPillPresentation?.notice == media)
+        #expect(engine.compactBarSizing(for: [usage], settings: settings)?.customPillPresentation?.notice == usage)
+    }
     @Test
     func physicalNotchUsesOneContinuousFullNavigationBar() {
         let screen = ScreenSnapshot(
@@ -723,26 +696,7 @@ struct SideNoticeLayoutTests {
     }
 
     @Test
-    func screenWithoutNotchHidesCompactWings() {
-        let screen = ScreenSnapshot(
-            displayID: 7,
-            frame: CGRect(x: 0, y: 0, width: 1_440, height: 900),
-            visibleFrame: CGRect(x: 0, y: 0, width: 1_440, height: 875)
-        )
-        let presentation = engine.presentation(
-            for: [
-                IslandNotice(id: "ai-active-codex", title: "Codex", side: .left)
-            ],
-            compactWingsEnabled: false
-        )
-
-        #expect(presentation.panelSize == .zero)
-        #expect(engine.frame(side: .left, presentation: presentation, screen: screen) == .zero)
-        #expect(engine.frame(side: .right, presentation: presentation, screen: screen) == .zero)
-    }
-
-    @Test
-    func mediaNoticeUsesCompactWingAndIsHiddenWithoutPhysicalNotch() {
+    func mediaBarMatchesThePhysicalOrSimulatedIsland() {
         let physical = ScreenSnapshot(
             displayID: 42,
             frame: CGRect(x: 0, y: 0, width: 1_512, height: 982),
@@ -757,9 +711,7 @@ struct SideNoticeLayoutTests {
             detail: "Track",
             side: .left
         )
-        let physicalPresentation = engine.presentation(for: [media])
-        #expect(physicalPresentation.activeMediaNotice == media)
-        #expect(physicalPresentation.panelSize == CGSize(width: 40, height: 34))
+        #expect(engine.compactPillPresentations(for: [media], settings: .default).first?.notice == media)
         let anchor = ScreenLayoutEngine().layout(for: physical).topology.anchorFrame
         #expect(engine.compactWingHeight(for: physical) == anchor.height)
         #expect(
@@ -772,12 +724,7 @@ struct SideNoticeLayoutTests {
             frame: CGRect(x: 0, y: 0, width: 1_440, height: 900),
             visibleFrame: CGRect(x: 0, y: 0, width: 1_440, height: 875)
         )
-        let externalPresentation = engine.presentation(
-            for: [media],
-            compactWingsEnabled: engine.supportsCompactWings(for: external),
-            compactWingHeight: engine.compactWingHeight(for: external)
-        )
-        #expect(externalPresentation.panelSize == .zero)
+        #expect(engine.compactBarFrame(for: external, notices: [media], settings: .default) != nil)
         #expect(
             engine.compactBarFrame(for: external)
                 == CGRect(x: 600, y: 875, width: 240, height: 25)
@@ -802,18 +749,12 @@ struct SideNoticeLayoutTests {
             side: .left
         )
         let ai = IslandNotice(id: "ai-active-codex", title: "Codex", side: .left)
-        let countdownPresentation = engine.presentation(for: [countdown, ai])
-        let aiPresentation = engine.presentation(for: [ai])
-
-        #expect(countdownPresentation.shouldExtendCompactBarForFocusCountdown)
-        #expect(!aiPresentation.shouldExtendCompactBarForFocusCountdown)
+        let selected = engine.compactBarSizing(for: [countdown, ai], settings: .default)
+        let aiOnly = engine.compactBarSizing(for: [ai], settings: .default)
+        #expect(selected?.customPillPresentation?.priority == .focusCountdown)
+        #expect(selected?.sideExtension == 80)
+        #expect(aiOnly?.sideExtension == 0)
         #expect(engine.compactBarFrame(for: screen).width == 160)
-        #expect(
-            engine.compactBarFrame(
-                for: screen,
-                extendsForFocusCountdown: countdownPresentation.shouldExtendCompactBarForFocusCountdown
-            ).width == 240
-        )
     }
 
     @Test
@@ -902,8 +843,9 @@ struct SideNoticeLayoutTests {
         let media = IslandNotice(id: "media-active-left", title: "QQ音乐", side: .left)
         let ai = IslandNotice(id: "ai-active-codex", title: "Codex", side: .left)
 
-        #expect(engine.presentation(for: [media]).displaysMediaInCompactBar)
-        #expect(!engine.presentation(for: [media, ai]).displaysMediaInCompactBar)
+        let settings = FeatureSettings(mediaCompactStyle: .detailed)
+        #expect(engine.compactBarSizing(for: [media], settings: settings)?.expandsForDetailedStatus == true)
+        #expect(engine.compactBarSizing(for: [media, ai], settings: settings)?.expandsForDetailedStatus == false)
     }
 
     @Test
@@ -1083,58 +1025,6 @@ struct SideNoticeLayoutTests {
             auxiliaryTopLeftArea: CGRect(x: 0, y: 950, width: 716, height: 32),
             auxiliaryTopRightArea: CGRect(x: 796, y: 950, width: 716, height: 32)
         )
-    }
-
-    @Test
-    func oppositeSideReservesAnIdenticalCompactWing() {
-        let screen = ScreenSnapshot(
-            displayID: 42,
-            frame: CGRect(x: 0, y: 0, width: 1_512, height: 982),
-            visibleFrame: CGRect(x: 0, y: 0, width: 1_512, height: 950),
-            safeAreaInsets: ScreenInsets(top: 32),
-            auxiliaryTopLeftArea: CGRect(x: 0, y: 950, width: 716, height: 32),
-            auxiliaryTopRightArea: CGRect(x: 796, y: 950, width: 716, height: 32)
-        )
-        let compactHeight = engine.compactWingHeight(for: screen)
-        let right = engine.presentation(
-            for: [IslandNotice(id: "ai-active-codex", title: "Codex", side: .right)],
-            compactWingHeight: compactHeight
-        )
-        let left = engine.presentation(
-            for: [],
-            compactWingHeight: compactHeight,
-            reserveCompactWing: true
-        )
-
-        #expect(right.panelSize == CGSize(width: 40, height: compactHeight))
-        #expect(left.compactPlaceholder)
-        #expect(left.panelSize == right.panelSize)
-        let anchor = ScreenLayoutEngine().layout(for: screen).topology.anchorFrame
-        let leftFrame = engine.frame(side: .left, presentation: left, screen: screen)
-        let rightFrame = engine.frame(side: .right, presentation: right, screen: screen)
-        #expect(leftFrame.width == rightFrame.width)
-        #expect(leftFrame.minY == rightFrame.minY)
-        #expect(leftFrame.maxX == anchor.minX)
-        #expect(anchor.maxX == rightFrame.minX)
-    }
-
-    @Test
-    func ordinaryNoticesAppearAboveTheIsland() {
-        let screen = ScreenSnapshot(
-            displayID: 7,
-            frame: CGRect(x: 0, y: 0, width: 1_440, height: 900),
-            visibleFrame: CGRect(x: 0, y: 0, width: 1_440, height: 875)
-        )
-        let presentation = engine.presentation(for: [
-            IslandNotice(id: "download", title: "下载完成", side: .right)
-        ])
-        let anchor = ScreenLayoutEngine().layout(for: screen).topology.anchorFrame
-
-        #expect(presentation.panelSize == CGSize(width: 252, height: 54))
-        let frame = engine.frame(side: .right, presentation: presentation, screen: screen)
-        // The overlay sits directly above the island's bottom edge.
-        #expect(frame == CGRect(x: 840, y: anchor.minY - 54 - 4, width: 252, height: 54))
-        #expect(frame.maxY == anchor.minY - 4)
     }
 
     @Test

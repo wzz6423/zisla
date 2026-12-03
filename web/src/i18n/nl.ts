@@ -131,7 +131,7 @@ export const nl = createCatalog({
       },
       volumeMixer: {
         name: 'Volumemixer per app',
-        caption: 'Pas het volume en dempen apart aan voor apps die geluid afspelen. Vereist macOS 14.4 of nieuwer en toestemming voor opname van systeemaudio. Volume-instellingen worden per applicatie onthouden en verouderde audiobronnen verdwijnen wanneer het afspelen stopt. Regel het uitvoervolume en de schermhelderheid, demp de standaardmicrofoon en krijg meldingen wanneer de camera of microfoon wordt gebruikt.',
+        caption: 'Pas het volume en dempen apart aan voor apps die geluid afspelen. Vereist macOS 14.4 of nieuwer en toestemming voor opname van systeemaudio. Volume-instellingen worden per applicatie onthouden en verouderde audiobronnen verdwijnen wanneer het afspelen stopt. Regel het uitvoervolume en de schermhelderheid naast elkaar in de mixer op het eiland, of demp de standaardmicrofoon. Meldingen over camera- en microfoongebruik verschijnen op het ingeklapte eiland.',
         points: ['Volume per toepassing', 'Apart dempen', 'macOS 14.4+'],
       },
       toolbox: {
@@ -464,12 +464,12 @@ export const nl = createCatalog({
       },
       "system-av": {
         "title": "Systeembediening voor audio en video",
-        "summary": "Regel het uitvoervolume en de schermhelderheid, demp de standaardmicrofoon en krijg meldingen wanneer de camera of microfoon wordt gebruikt.",
-        "entry": "Instellingen → Functies → Systeeminstellingen voor audio en video",
+        "summary": "Regel het uitvoervolume en de schermhelderheid naast elkaar in de mixer op het eiland, of demp de standaardmicrofoon. Meldingen over camera- en microfoongebruik verschijnen op het ingeklapte eiland.",
+        "entry": "Instellingen → Systeeminstellingen voor audio en video",
         "steps": [
-          "Schakel in de instellingen de gewenste bediening en meldingen in, inclusief de aparte schakelaar ‘Appvolume’. Open de mixer in het eiland om het uitvoervolume, de helderheid en het volume per app te regelen, of om de huidige microfoon te dempen.",
+          "De schakelaars staan standaard aan. Gebruik ‘Instellingen → Functies → Appvolumemixer’ om de hele functie in of uit te schakelen. Beheer elke instelling afzonderlijk op deze pagina, inclusief het appvolume.",
           "Schakel DDC/CI in via het menu van het externe beeldscherm. De mixer toont de helderheids- en volumeregelaars die het scherm en de aansluiting ondersteunen.",
-          "Kies de ingeklapte of compact uitgeklapte indicator. Zet de indicatoren voor toetsenbordverlichting en Caps Lock afzonderlijk aan. macOS handelt de toetsen af als vervanging niet beschikbaar is."
+          "Kies bij ‘Weergavestijl’ ‘Ingeklapt’ of ‘Compact uitgeklapt’ voor de volume- en helderheidsindicator. Toetsenbordverlichting en Caps Lock hebben elk een schakelaar. macOS verwerkt de toetsen als het eiland de indicator niet kan tonen."
         ],
         "shortcuts": "Druk op Control–Option–Command–M om de microfoon te dempen of weer aan te zetten. Leg desgewenst in hetzelfde onderdeel een nieuwe sneltoets vast.",
         "permissions": "Voor het vervangen van de volume- en helderheidsindicator zijn Invoermonitoring en Toegankelijkheid vereist. Toetsenbordindicatoren gebruiken Invoermonitoring. Systeemaudio-opname is vereist voor de appmixer.",

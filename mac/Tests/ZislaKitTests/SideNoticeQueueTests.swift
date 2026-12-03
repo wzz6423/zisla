@@ -19,8 +19,8 @@ struct SideNoticeQueueTests {
             )
         }
 
-        let presentation = SideNoticeLayoutEngine().presentation(for: queue.right)
-        #expect(presentation.activeAICount == 5)
+        let presentation = SideNoticeLayoutEngine().compactPillPresentations(for: queue.right, settings: .default).first
+        #expect(presentation?.aiCount == 5)
     }
 
     @Test @MainActor
@@ -211,7 +211,7 @@ struct SideNoticeQueueTests {
         #expect(queue.left.map(\.id) == [currentLeft.id])
         #expect(queue.right.map(\.id) == [currentRight.id])
         #expect(
-            SideNoticeLayoutEngine().presentation(for: queue.left).activeFocusCountdownNotice?.id
+            SideNoticeLayoutEngine.orderedFocusCountdownNotices(for: queue.left).first?.id
                 == currentLeft.id
         )
     }
