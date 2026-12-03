@@ -47,6 +47,7 @@ macOS 14 en later zijn ondersteund. macOS 26 gebruikt Liquid Glass; macOS 14/15 
 
 ### Afzonderlijk gereedschap en werkstromen
 
+- **Lokale plug-ins:** Kies in Instellingen → Overig → Plug-ins een map of ZIP, of sleep het bestand naar de pagina om de plug-in te installeren. Kies Uitproberen voor het bericht van de plug-in en Verwijder om de plug-in weg te halen. Plaats `plugin.json` in de hoofdmap van de plug-in. In een ZIP kan het manifest direct of in één bovenliggende map staan.
 - **Opnamestudio:** open via menubalk of Instellingen. Neem scherm, venster of gebied met optionele systeemaudio, microfoon en camera op. Bewerk video, audio, afbeeldingen en tekst op meerdere sporen met ondertitels, zoom, animaties en portret-/stemeffecten. Bekijk en exporteer video, GIF, Live Photo of audio. Sommige formaten vereisen FFmpeg; HDR hangt van hardware af. Importeer plankmedia in de bibliotheek met behoud van project en tijdlijn.
 - **Afbeelding-, audio- en PDF-tools:** via Instellingen. Afbeeldingen bieden 9 lokale bewerkingen en batch/ZIP-export. Audio biedt 27 bewerkingen, waaronder mixen, LUFS-normalisatie en ruisverwerking, en vereist FFmpeg/ffprobe. PDF biedt 14 bewerkingen; Office-conversie vereist LibreOffice/OpenOffice.
 - **Dagoverzicht:** kies uit 8 sjablonen en statistieken, bekijk voorvertoning en exporteer PNG handmatig of dagelijks. Ontbrekende gegevens worden geen gemeten nul.

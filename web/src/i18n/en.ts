@@ -257,6 +257,11 @@ export const en: SiteContent = {
           "Optionally show the date, status and now playing on the macOS lock screen.",
         detail: "Opt in · Never takes focus",
       },
+      localPlugins: {
+        title: "Local plugins",
+        description: "Open Settings → Other → Plugins. Choose a folder or ZIP, or drag it into the page to install. Use Try to see the plugin’s message or Delete to remove it.",
+        detail: "Folder or ZIP · Drag and drop · Local management",
+      },
       recommendedTools: {
         title: 'Recommended apps',
         description:

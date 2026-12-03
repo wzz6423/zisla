@@ -36,6 +36,8 @@ Desktop pins use nonactivating panels. By default, they sit above desktop icons 
 - The hidden state has no `TimelineView`, 60 Hz timer, or continuous animation submission.
 - Quick Actions saved-content matching (`ClipboardAssistantSavedContentMatcher`) runs lazily only when no higher-specificity detector claims the copied text, checks Quick Notes and SQLite-backed Clipboard History in the configured priority order while excluding exact self-matches, gates silent Apple Notes access on existing Automation permission so background copies never prompt or launch Notes, and suppresses re-triggering via the pasteboard change count when copying a matched result.
 
+The [plugin system design (Simplified Chinese)](plugin-system-design.zh-CN.md) documents local plugin packages and the planned extension points for expanded pages, collapsed statuses, and settings.
+
 ## Media detection
 
 MediaRemote provides the title, artwork, progress, and controls. Process-object properties from Core Audio 14.4+ confirm whether an app has an active output stream and provide a fallback source app when metadata is missing. Process lists and output state use property listeners plus bounded periodic verification; audio content is never captured, and Screen Recording or Accessibility permission is not requested. Paused, stopped, and muted sources are not kept in the media area.

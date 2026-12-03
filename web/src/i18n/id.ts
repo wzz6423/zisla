@@ -160,6 +160,11 @@ export const id = createCatalog({
       aiManagement: { title: 'Pengelolaan CLI AI dan Skills', description: 'Deteksi, pasang, perbarui, dan hapus CLI AI dari Pengaturan, serta tinjau dan kelola Skills lokal agar lebih jarang berpindah terminal.', detail: 'Deteksi dan pasang · Perbarui dan hapus · Skills lokal' },
       pet: { title: 'Hewan peliharaan pulau', description: 'Pilih dari katalog hewan dan karakter yang diperluas, atau impor gambar, animasi atau video yang didukung dan beri nama. Lihat pratinjau peliharaan dan pilih satu untuk ditampilkan terus, atau izinkan zisla mengundi dari daftar Anda setiap tengah malam waktu setempat atau pada interval khusus. Letakkan di salah satu sisi pulau dan hapus hewan impor di Pengaturan. Animasi maksimal 30 detik, berkas maksimal 100 MB. Saat Anda membuka pulau di satu layar, hewan peliharaan di layar lain tetap di tempatnya.', detail: 'Pratinjau dan rotasi acak · Impor gambar dan video · Hapus hewan kustom' },
       lockScreen: { title: 'Informasi layar terkunci', description: "Tampilkan tanggal, status, dan media yang sedang diputar di layar terkunci macOS secara opsional.", detail: "Pilihan pengguna · Tidak mengambil fokus" },
+      localPlugins: {
+        title: "Plugin lokal",
+        description: "Di Pengaturan → Lainnya → Plugin, pilih folder atau ZIP, atau seret item ke halaman untuk memasang plugin. Pilih Coba untuk melihat pesan plugin atau Hapus untuk mencopotnya.",
+        detail: "Folder atau ZIP · Seret dan lepas · Pengelolaan lokal",
+      },
       recommendedTools: {
         title: 'Aplikasi rekomendasi',
         description:

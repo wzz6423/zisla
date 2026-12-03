@@ -47,6 +47,7 @@ macOS 14 and later are supported. macOS 26 uses Liquid Glass; macOS 14/15 fall b
 
 ### Standalone tools and workflows
 
+- **Local plugins:** Open Settings → Other → Plugins. Choose a folder or ZIP, or drag it into the page to install. Use Try to see the plugin’s message or Delete to remove it. Place `plugin.json` at the root of the folder. A ZIP can contain the manifest at its root or inside one enclosing folder.
 - **Recording studio:** Open it from the menu bar or Settings. Record a display, window, or region with optional system audio, microphone, and camera. Edit video, audio, images, and text across tracks, including captions, zooms, animations, portrait and voice effects; preview before exporting video, GIF, Live Photo, or audio. Some formats require FFmpeg; HDR recording depends on device support. Import images, video and audio from the shelf into the media library while keeping the current project and timeline.
 - **Image, audio, and PDF tools:** Open the standalone tools from Settings. Images have 9 local operations and batch/ZIP export. Audio has 27 operations including mixing, LUFS normalization, and noise processing, and requires FFmpeg and ffprobe. PDF has 14 operations; Office conversion requires LibreOffice or OpenOffice.
 - **Daily briefing:** Choose among 8 templates and select metrics in Settings, preview, then export PNG manually or at a daily time. Unavailable metrics are not presented as measured zero.

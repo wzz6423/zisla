@@ -663,6 +663,17 @@
 "打开" = "Aç";
 "抖音" = "Douyin";
 "推荐" = "Önerilenler";
+
+"插件" = "Eklentiler";
+"添加插件" = "Eklenti ekle";
+"将插件文件夹或 ZIP 拖到此处" = "Eklenti klasörünü veya ZIP dosyasını buraya bırakın";
+"还没有安装插件" = "Yüklü eklenti yok";
+"试用" = "Dene";
+"请选择插件文件夹或 ZIP。" = "Bir eklenti klasörü veya ZIP dosyası seçin.";
+"无法读取插件清单。请检查包内的 plugin.json。" = "Manifest okunamadı. Paketteki plugin.json dosyasını kontrol edin.";
+"已安装同 ID 的插件。" = "Bu kimliğe sahip bir eklenti zaten yüklü.";
+"无法读取或保存已安装的插件。" = "Yüklü eklentiler okunamadı veya kaydedilemedi.";
+"管理本机插件。" = "Yerel eklentileri yönetin.";
 "搜狗" = "Sogou";
 "日程" = "Ajanda";
 "显示" = "Göster";

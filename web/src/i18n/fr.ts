@@ -277,6 +277,11 @@ export const fr: SiteContent = {
           "Affichez au besoin la date, l’état et la lecture en cours sur l’écran verrouillé de macOS.",
         detail: "Activation au choix · Ne prend jamais le focus",
       },
+      localPlugins: {
+        title: "Extensions locales",
+        description: "Dans Réglages → Autre → Extensions, choisissez un dossier ou un ZIP, ou déposez-le sur la page pour l’installer. Cliquez sur Essayer pour afficher le message de l’extension et sur Supprimer pour la retirer.",
+        detail: "Dossier ou ZIP · Glisser-déposer · Gestion locale",
+      },
       recommendedTools: {
         title: 'Apps recommandées',
         description:

@@ -47,6 +47,7 @@ Se admite macOS 14 y posteriores. macOS 26 usa Liquid Glass; macOS 14/15 recurre
 
 ### Herramientas independientes y flujos
 
+- **Complementos locales:** En Ajustes → Otros → Complementos, selecciona una carpeta o un ZIP, o arrástralo a la página para instalarlo. Elige Probar para ver el mensaje del complemento y Eliminar para quitarlo. Coloca `plugin.json` en la raíz de la carpeta. El ZIP puede contener el manifiesto en su raíz o dentro de una sola carpeta.
 - **Estudio de grabación:** Ábrelo en barra de menús o Ajustes. Graba pantalla, ventana o región con audio del sistema, micrófono y cámara opcionales. Edita vídeo, audio, imágenes y texto en varias pistas, incluidos subtítulos, zooms, animaciones y efectos de retrato y voz; previsualiza antes de exportar vídeo, GIF, Live Photo o audio. Algunos formatos necesitan FFmpeg; HDR depende del dispositivo. Importa imágenes, vídeo y audio desde la estantería a la biblioteca manteniendo proyecto y cronología actuales.
 - **Herramientas de imagen, audio y PDF:** Ábrelas desde Ajustes. Imagen tiene 9 operaciones locales y exportación por lotes/ZIP. Audio tiene 27 operaciones, incluidas mezcla, normalización LUFS y tratamiento de ruido, y requiere FFmpeg y ffprobe. PDF tiene 14 operaciones; Office necesita LibreOffice u OpenOffice.
 - **Resumen diario:** Elige entre 8 plantillas y selecciona métricas en Ajustes, previsualiza y exporta PNG manualmente o a una hora diaria. Las métricas no disponibles no se presentan como cero medido.

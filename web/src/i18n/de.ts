@@ -272,6 +272,11 @@ export const de: SiteContent = {
           "Zeig bei Bedarf Datum, Status und laufende Wiedergabe im Sperrbildschirm von macOS.",
         detail: "Selbst aktivieren · Nimmt keinen Fokus",
       },
+      localPlugins: {
+        title: "Lokale Plug-ins",
+        description: "Wählen Sie unter Einstellungen → Sonstige → Plug-ins einen Ordner oder eine ZIP-Datei aus oder ziehen Sie sie zur Installation auf die Seite. Klicken Sie auf „Ausprobieren“, um die Meldung des Plug-ins zu sehen, und auf „Löschen“, um es zu entfernen.",
+        detail: "Ordner oder ZIP · Drag-and-drop · Lokale Verwaltung",
+      },
       recommendedTools: {
         title: 'Empfohlene Apps',
         description:
