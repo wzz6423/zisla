@@ -45,6 +45,7 @@ macOS 14 dan lebih baru didukung. macOS 26 memakai Liquid Glass; macOS 14/15 mem
 
 ### Alat mandiri dan alur kerja
 
+- **Plugin lokal:** Di Pengaturan → Lainnya → Plugin, pilih folder atau ZIP, atau seret item ke halaman untuk memasang plugin. Pilih Coba untuk melihat pesan plugin atau Hapus untuk mencopotnya. Letakkan `plugin.json` di akar folder. ZIP dapat memuat manifes di akarnya atau di dalam satu folder pembungkus.
 - **Studio rekaman:** Buka dari bilah menu atau Pengaturan. Rekam layar, jendela, atau area dengan audio sistem, mikrofon, dan kamera opsional. Sunting video, audio, gambar, dan teks lintas trek, termasuk teks, zoom, animasi, efek potret dan suara; pratinjau sebelum ekspor video, GIF, Live Photo, atau audio. Sebagian format perlu FFmpeg; HDR bergantung dukungan perangkat. Impor gambar, video, dan audio dari rak ke pustaka media sambil mempertahankan proyek dan linimasa saat ini.
 - **Alat gambar, audio, dan PDF:** Buka dari Pengaturan. Gambar memiliki 9 operasi lokal dan ekspor batch/ZIP. Audio memiliki 27 operasi termasuk mixing, normalisasi LUFS, dan pengolahan derau serta memerlukan FFmpeg dan ffprobe. PDF memiliki 14 operasi; konversi Office memerlukan LibreOffice atau OpenOffice.
 - **Ringkasan harian:** Pilih satu dari 8 templat dan metrik di Pengaturan, pratinjau, lalu ekspor PNG manual atau pada waktu harian. Metrik tidak tersedia tidak ditampilkan sebagai angka nol hasil pengukuran.

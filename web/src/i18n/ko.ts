@@ -255,6 +255,11 @@ export const ko: SiteContent = {
           "필요할 때 macOS 잠금 화면에 날짜, 상태, 재생 중인 항목을 표시합니다.",
         detail: "선택해서 켜기 · 포커스를 가져가지 않음",
       },
+      localPlugins: {
+        title: "로컬 플러그인",
+        description: "설정 → 기타 → 플러그인에서 폴더나 ZIP을 선택하거나 페이지로 끌어다 놓아 설치하세요. ‘실행해 보기’를 누르면 메시지가 표시되고, ‘삭제’를 누르면 플러그인이 제거됩니다.",
+        detail: "폴더 또는 ZIP · 끌어다 놓기 · 로컬 관리",
+      },
       recommendedTools: {
         title: '추천 앱',
         description:

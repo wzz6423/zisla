@@ -258,6 +258,11 @@ export const ptBR = createCatalog({
           "Mostre opcionalmente data, estado e reprodução na tela bloqueada do macOS.",
         detail: "Ativação opcional · Não rouba o foco",
       },
+      localPlugins: {
+        title: "Plug-ins locais",
+        description: "Em Ajustes → Outros → Plug-ins, selecione uma pasta ou um ZIP, ou arraste o item para a página para instalá-lo. Use Testar para ver a mensagem do plug-in e Excluir para removê-lo.",
+        detail: "Pasta ou ZIP · Arrastar e soltar · Gerenciamento local",
+      },
       recommendedTools: {
         title: 'Apps recomendados',
         description:

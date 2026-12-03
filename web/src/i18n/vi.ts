@@ -160,6 +160,11 @@ export const vi = createCatalog({
       aiManagement: { title: 'Quản lý CLI và Skills AI', description: 'Phát hiện, cài đặt, cập nhật và gỡ CLI AI trong Cài đặt, đồng thời xem và quản lý Skills cục bộ để ít phải chuyển giữa các terminal.', detail: 'Phát hiện và cài đặt · Cập nhật và gỡ · Skills cục bộ' },
       pet: { title: 'Thú cưng trong đảo', description: 'Chọn từ danh mục động vật và nhân vật mở rộng, hoặc nhập ảnh, ảnh động hay video được hỗ trợ rồi đặt tên. Xem trước thú cưng rồi giữ cố định một con, hoặc cho zisla chọn ngẫu nhiên từ danh sách của bạn vào nửa đêm theo giờ địa phương hay theo khoảng thời gian tùy chỉnh. Đặt thú cưng ở hai bên đảo và xóa thú cưng đã nhập trong Cài đặt. Hoạt ảnh tối đa 30 giây, tệp tối đa 100 MB. Khi bạn mở rộng đảo trên một màn hình, thú cưng trên các màn hình khác vẫn ở nguyên vị trí.', detail: 'Xem trước và luân phiên ngẫu nhiên · Nhập ảnh và video · Xóa thú cưng tùy chỉnh' },
       lockScreen: { title: 'Thông tin màn hình khóa', description: "Tùy chọn hiển thị ngày, trạng thái và nội dung đang phát trên màn hình khóa macOS.", detail: "Tùy chọn bật · Không chiếm tiêu điểm" },
+      localPlugins: {
+        title: "Phần bổ trợ cục bộ",
+        description: "Trong Cài đặt → Khác → Phần bổ trợ, chọn thư mục hoặc tệp ZIP, hoặc kéo vào trang để cài đặt. Chọn Dùng thử để xem thông báo của phần bổ trợ hoặc Xóa để gỡ bỏ.",
+        detail: "Thư mục hoặc ZIP · Kéo thả · Quản lý cục bộ",
+      },
       recommendedTools: {
         title: 'Ứng dụng đề xuất',
         description:

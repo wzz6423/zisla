@@ -35,7 +35,7 @@ Desktop pins use nonactivating panels. By default, they sit above desktop icons 
 - Collapse delays use cancellable `Task`s and a generation token so an old task cannot hide an island that has already reopened.
 - The hidden state has no `TimelineView`, 60 Hz timer, or continuous animation submission.
 
-The [plugin system design (Simplified Chinese)](plugin-system-design.zh-CN.md) specifies the planned extension points for expanded pages, collapsed statuses, and settings.
+The [plugin system design (Simplified Chinese)](plugin-system-design.zh-CN.md) documents local plugin packages and the planned extension points for expanded pages, collapsed statuses, and settings.
 
 ## Media detection
 

@@ -666,6 +666,17 @@
 "打开" = "Open";
 "抖音" = "Douyin";
 "推荐" = "Recommended";
+
+"插件" = "Plugins";
+"添加插件" = "Add Plugin";
+"将插件文件夹或 ZIP 拖到此处" = "Drop a plugin folder or ZIP here";
+"还没有安装插件" = "No plugins installed";
+"试用" = "Try";
+"请选择插件文件夹或 ZIP。" = "Choose a plugin folder or a ZIP file.";
+"无法读取插件清单。请检查包内的 plugin.json。" = "Could not read the manifest. Check the plugin.json file in the package.";
+"已安装同 ID 的插件。" = "A plugin with this ID is already installed.";
+"无法读取或保存已安装的插件。" = "Could not read or save installed plugins.";
+"管理本机插件。" = "Manage local plugins.";
 "搜狗" = "Sogou";
 "日程" = "Agenda";
 "显示" = "Show";

@@ -253,6 +253,11 @@ export const zhHans: SiteContent = {
           "按需在 macOS 锁屏界面显示日期、状态与正在播放信息。",
         detail: "按需开启 · 不抢焦点",
       },
+      localPlugins: {
+        title: "本机插件",
+        description: "在「设置 → 其他 → 插件」中选择文件夹或 ZIP，也可以拖入安装。点击「试用」可查看插件提供的消息。点击「删除」可移除插件。",
+        detail: "文件夹或 ZIP · 拖放导入 · 本机管理",
+      },
       recommendedTools: {
         title: '推荐应用',
         description:

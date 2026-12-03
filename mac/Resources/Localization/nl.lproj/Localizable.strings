@@ -663,6 +663,17 @@
 "打开" = "Openen";
 "抖音" = "Douyin";
 "推荐" = "Aanbevolen";
+
+"插件" = "Plug-ins";
+"添加插件" = "Plug-in toevoegen";
+"将插件文件夹或 ZIP 拖到此处" = "Sleep een plug-inmap of zipbestand hierheen";
+"还没有安装插件" = "Geen plug-ins geïnstalleerd";
+"试用" = "Uitproberen";
+"请选择插件文件夹或 ZIP。" = "Kies een plug-inmap of zipbestand.";
+"无法读取插件清单。请检查包内的 plugin.json。" = "Het manifest kon niet worden gelezen. Controleer het bestand plugin.json in het pakket.";
+"已安装同 ID 的插件。" = "Er is al een plug-in met deze ID geïnstalleerd.";
+"无法读取或保存已安装的插件。" = "Geïnstalleerde plug-ins konden niet worden gelezen of opgeslagen.";
+"管理本机插件。" = "Beheer lokale plug-ins.";
 "搜狗" = "Sogou";
 "日程" = "Agenda";
 "显示" = "Weergeven";

@@ -663,6 +663,17 @@
 "打开" = "Mở";
 "抖音" = "Douyin";
 "推荐" = "Đề xuất";
+
+"插件" = "Phần bổ trợ";
+"添加插件" = "Thêm phần bổ trợ";
+"将插件文件夹或 ZIP 拖到此处" = "Thả thư mục phần bổ trợ hoặc tệp ZIP vào đây";
+"还没有安装插件" = "Chưa cài phần bổ trợ nào";
+"试用" = "Dùng thử";
+"请选择插件文件夹或 ZIP。" = "Hãy chọn thư mục phần bổ trợ hoặc tệp ZIP.";
+"无法读取插件清单。请检查包内的 plugin.json。" = "Không đọc được tệp kê khai. Hãy kiểm tra tệp plugin.json trong gói.";
+"已安装同 ID 的插件。" = "Đã cài phần bổ trợ có ID này.";
+"无法读取或保存已安装的插件。" = "Không đọc hoặc lưu được các phần bổ trợ đã cài.";
+"管理本机插件。" = "Quản lý phần bổ trợ cục bộ.";
 "搜狗" = "Sogou";
 "日程" = "Lịch trình";
 "显示" = "Hiển thị";

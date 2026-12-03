@@ -45,6 +45,7 @@ macOS 14 ve sonrası desteklenir. macOS 26 Liquid Glass kullanır; macOS 14/15 y
 
 ### Bağımsız araçlar ve iş akışları
 
+- **Yerel eklentiler:** Ayarlar → Diğer → Eklentiler bölümünde bir klasör veya ZIP dosyası seçin ya da yüklemek için sayfaya sürükleyin. Eklentinin mesajını görmek için Dene’yi, eklentiyi kaldırmak için Sil’i seçin. `plugin.json` dosyasını klasörün köküne koyun. ZIP, manifesti kökte veya tek bir üst klasörün içinde barındırabilir.
 - **Kayıt stüdyosu:** Menü çubuğu veya Ayarlar'dan açın. Ekran, pencere veya bölgeyi sistem sesi, mikrofon ve kamerayla isteğe bağlı kaydedin. Video, ses, görüntü ve metni altyazı, zoom, animasyon, portre ve ses efektleriyle kanallarda düzenleyin; video, GIF, Live Photo veya ses aktarımından önce önizleyin. Bazı biçimler FFmpeg gerektirir; HDR cihaz desteğine bağlıdır. Raftan görüntü, video ve sesi mevcut proje ve zaman çizelgesini koruyarak medya kitaplığına aktarın.
 - **Görüntü, ses ve PDF:** Ayarlar'dan açın. Görüntüde 9 yerel işlem ve toplu/ZIP aktarım; seste karıştırma, LUFS normalleştirme ve gürültü dahil 27 işlem vardır, FFmpeg/ffprobe gerekir. PDF'de 14 işlem; Office dönüşümü LibreOffice/OpenOffice gerektirir.
 - **Günlük özet:** 8 şablon ve Ayarlar'dan ölçüm seçin, önizleyin, PNG'yi elle veya günlük saatte aktarın. Eksik ölçümler ölçülmüş sıfır olarak sunulmaz.

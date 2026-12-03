@@ -2,7 +2,25 @@
 
 [架构与性能设计](architecture.zh-CN.md)
 
-本文定义 Zisla macOS 插件系统首版的宿主契约。状态为设计评审。文中的设置入口和声明示例用于说明目标行为。
+「设置 → 其他 → 插件」位于「推荐」上方。点击「添加插件」选择文件夹或 ZIP，也可以把它拖到页面。选中已安装插件的「试用」查看它声明的消息。点击「删除」移除本机安装记录，原始文件夹或 ZIP 可以再次导入。
+
+## 本机插件包
+
+首轮可测试的插件由 `plugin.json` 定义。将它放在文件夹根目录。ZIP 可以直接包含清单，也可以包一层文件夹。Zisla 校验清单并把安装记录保存在应用支持目录的 `local-plugins.json`。已安装相同 ID 时，请先删除旧插件再导入。
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "com.example.zisla.hello",
+  "version": "1.0.0",
+  "title": "问候测试插件",
+  "message": "你好，Zisla！插件运行成功。"
+}
+```
+
+`id` 使用小写反向域名。宿主读取清单中的名称、版本和试用消息，并以纯文本展示。下文记录展开页、收起态、排序、权限和声音的后续设计。
+
+## 扩展接口设计
 
 一个插件对应一个功能。它可以提供一个展开页、一个收起态来源、若干设置项，也可以省略其中任意一项。默认情况下，每项贡献都排在同一范围的全部内置项之后。用户分别调整展开页、收起态和设置的排序。
 
@@ -79,7 +97,7 @@
 
 ## 权限与声音
 
-「设置 → 功能 → 插件」管理启用、授权、撤权和声音覆盖。宿主只接受注册表允许该插件请求的能力。用户点击授权时，宿主按能力提示用途，然后检查或请求所需的 macOS 权限。宿主保存插件自己的授权记录。系统给 Zisla 的权限与用户给单个插件的授权都满足时，宿主才发放能力。插件不能继承内置功能或其他插件的授权。新增能力或扩大的能力范围需要再次授权。
+「设置 → 其他 → 插件」管理启用、授权、撤权和声音覆盖。宿主只接受注册表允许该插件请求的能力。用户点击授权时，宿主按能力提示用途，然后检查或请求所需的 macOS 权限。宿主保存插件自己的授权记录。系统给 Zisla 的权限与用户给单个插件的授权都满足时，宿主才发放能力。插件不能继承内置功能或其他插件的授权。新增能力或扩大的能力范围需要再次授权。
 
 宿主在启动插件、读取能力数据和接收异步输出时检查授权。用户在应用内撤权时，宿主立即关闭该插件的能力、取消任务并清除受保护的缓存和当前提示。宿主在应用回到前台及系统状态变化时复查系统权限。权限失效时关闭会话，并清除它的提示、数据和声音。所需权限缺失时，设置贡献保持可达，展开页显示宿主的授权说明，收起态移出候选列表。再次具备权限时，宿主从新的状态快照恢复。
 
@@ -158,7 +176,7 @@ flowchart LR
 | 展开页 | [岛模块](../Sources/Zisla/AppModel.swift#L9)、[尺寸预设](../Sources/Zisla/AppModel.swift#L163)、[内容](../Sources/Zisla/IslandRootView.swift#L234)、[面板尺寸](../Sources/Zisla/ZislaApp.swift#L1181) | 在导航、渲染和尺寸三处使用同一份已解析页面。保留内置页面的原生处理。 |
 | 排序和持久化 | [收起优先级](../Sources/ZislaCore/FeatureSettings.swift#L612)、[展开顺序](../Sources/ZislaCore/FeatureSettings.swift#L674)、[设置解码](../Sources/ZislaCore/FeatureSettings.swift#L1824)、[设置存储](../Sources/ZislaKit/FeatureSettingsStore.swift#L6) | 保留内置解析和偏好格式。宿主加入以 ID 为键的插件偏好。 |
 | 收起态 | [提示队列](../Sources/ZislaKit/SideNoticeQueue.swift#L6)、[候选选择](../Sources/ZislaKit/SideNoticeLayout.swift#L218)、[显示器投影](../Sources/Zisla/SideNoticePresenter.swift#L350) | 使用同一队列的发布与过期能力。宿主识别插件来源，按同一候选次序处理渲染和布局。 |
-| 设置 | [现有排序入口](../Sources/Zisla/SettingsView.swift#L1489)、[分组](../Sources/Zisla/SettingsView.swift#L5091)、[页面](../Sources/Zisla/SettingsView.swift#L5119)、[侧栏](../Sources/Zisla/SettingsView.swift#L5354) | 扩展宿主的分组、路由与可排序设置区块。同步设置搜索和失效路由回退。 |
+| 设置 | [现有排序入口](../Sources/Zisla/SettingsView.swift#L1492)、[分组](../Sources/Zisla/SettingsView.swift#L5094)、[页面](../Sources/Zisla/SettingsView.swift#L5122)、[侧栏](../Sources/Zisla/SettingsView.swift#L5363) | 扩展宿主的分组、路由与可排序设置区块。同步设置搜索和失效路由回退。 |
 | 授权和状态 | [权限协调器](../Sources/ZislaKit/OnboardingPermissionCoordinator.swift#L85)、[日历服务](../Sources/ZislaKit/CalendarService.swift#L294) | 复用系统状态读取、请求和设置跳转。宿主另存每个插件的授权，并向插件提供最小状态。 |
 | 通知音 | [全局静音开关](../Sources/Zisla/SettingsView.swift#L1425)、[专注完成提示](../Sources/ZislaKit/PomodoroService.swift#L609)、[用户关怀提示](../Sources/Zisla/UserCareFeedback.swift#L8) | 读取同一个 `notificationsMuted`。宿主封装插件的单次播放决策和提示音资源。 |
 

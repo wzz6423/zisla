@@ -253,6 +253,11 @@ export const zhHant: SiteContent = {
           "隨需在 macOS 鎖定畫面顯示日期、狀態與正在播放的內容。",
         detail: "隨需開啟 · 不搶焦點",
       },
+      localPlugins: {
+        title: "本機外掛程式",
+        description: "在「設定 → 其他 → 外掛程式」選擇資料夾或 ZIP，也可以拖曳至頁面安裝。按一下「試用外掛程式」即可查看外掛程式提供的訊息。按一下「刪除」即可移除外掛程式。",
+        detail: "資料夾或 ZIP · 拖曳匯入 · 本機管理",
+      },
       recommendedTools: {
         title: '推薦應用程式',
         description:

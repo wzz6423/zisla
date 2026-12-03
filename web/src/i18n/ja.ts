@@ -256,6 +256,11 @@ export const ja: SiteContent = {
           "必要に応じて macOS のロック画面に日付、状態、再生中の情報を表示します。",
         detail: "任意でオン · フォーカスを奪わない",
       },
+      localPlugins: {
+        title: "ローカルプラグイン",
+        description: "「設定 → その他 → プラグイン」でフォルダか ZIP を選択するか、ページにドラッグしてインストールできます。「試す」でメッセージを表示し、「削除」でプラグインを取り除けます。",
+        detail: "フォルダまたは ZIP · ドラッグ＆ドロップ · ローカル管理",
+      },
       recommendedTools: {
         title: 'おすすめアプリ',
         description:

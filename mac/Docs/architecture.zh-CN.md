@@ -35,7 +35,7 @@
 - 折叠延迟使用可取消 `Task` 和 generation token，旧任务不能隐藏重新展开的岛。
 - 隐藏态没有 `TimelineView`、60 Hz Timer 或持续动画提交。
 
-[插件系统设计](plugin-system-design.zh-CN.md) 定义展开页、收起态和设置的扩展接口。
+[插件系统设计](plugin-system-design.zh-CN.md) 记录本机插件包格式，以及展开页、收起态和设置的后续扩展接口。
 
 ## 媒体检测
 

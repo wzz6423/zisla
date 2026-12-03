@@ -45,6 +45,7 @@ O macOS 14 e versões posteriores são compatíveis. O macOS 26 usa Liquid Glass
 
 ### Ferramentas independentes e fluxos
 
+- **Plug-ins locais:** Em Ajustes → Outros → Plug-ins, selecione uma pasta ou um ZIP, ou arraste o item para a página para instalá-lo. Use Testar para ver a mensagem do plug-in e Excluir para removê-lo. Coloque `plugin.json` na raiz da pasta. O ZIP pode conter o manifesto na raiz ou dentro de uma única pasta.
 - **Estúdio de gravação:** Abra-o pela barra de menus ou por Ajustes. Grave uma tela, janela ou região com áudio do sistema, microfone e câmera opcionais. Edite vídeo, áudio, imagens e texto em várias faixas, incluindo legendas, zooms, animações e efeitos de retrato e voz; visualize antes de exportar vídeo, GIF, Live Photo ou áudio. Alguns formatos exigem FFmpeg; a gravação HDR depende do suporte do dispositivo. Importe imagens, vídeo e áudio da prateleira para a biblioteca de mídia preservando o projeto e a linha do tempo atuais.
 - **Ferramentas de imagem, áudio e PDF:** Abra as ferramentas independentes em Ajustes. As imagens têm 9 operações locais e exportação em lote/ZIP. O áudio tem 27 operações, incluindo mixagem, normalização LUFS e tratamento de ruído, e exige FFmpeg e ffprobe. O PDF tem 14 operações; a conversão de Office exige LibreOffice ou OpenOffice.
 - **Resumo diário:** Escolha entre 8 modelos e selecione as métricas em Ajustes, visualize a prévia e exporte PNG manualmente ou em um horário diário. As métricas indisponíveis não são apresentadas como um zero medido.

@@ -258,6 +258,11 @@ export const nl = createCatalog({
           "Toon optioneel datum, status en huidige media op het macOS-vergrendelscherm.",
         detail: "Opt-in · Neemt geen focus",
       },
+      localPlugins: {
+        title: "Lokale plug-ins",
+        description: "Kies in Instellingen → Overig → Plug-ins een map of ZIP, of sleep het bestand naar de pagina om de plug-in te installeren. Kies Uitproberen voor het bericht van de plug-in en Verwijder om de plug-in weg te halen.",
+        detail: "Map of ZIP · Slepen en neerzetten · Lokaal beheer",
+      },
       recommendedTools: {
         title: 'Aanbevolen apps',
         description:

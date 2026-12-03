@@ -100,6 +100,7 @@ export const crossModuleFeatureIds = [
   'pdf',
   'permissions',
   'lockScreen',
+  'localPlugins',
   'recommendedTools',
 ] as const;
 export type CrossModuleFeatureId = (typeof crossModuleFeatureIds)[number];
@@ -123,6 +124,7 @@ export const crossModuleFeatureIcons: Record<CrossModuleFeatureId, string> = {
   pdf: 'image',
   permissions: 'shield',
   lockScreen: 'lock',
+  localPlugins: 'puzzle',
   recommendedTools: 'external-link',
 };
 
