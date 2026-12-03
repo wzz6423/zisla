@@ -82,8 +82,7 @@ export const en: SiteContent = {
       },
       shelf: {
         name: 'Shelf',
-        caption:
-          "Keep files and media on the shelf. Search, select and share items, create ZIP or PDF, resize or convert images, and send media to Quick Notes or the recording studio. Right-click a shelf item to pin it to the desktop. Use Drop Presets to copy files to a folder, compress them to ZIP, or convert images by dropping them onto a preset or clicking one for selected files. “Keep stashed screenshots editable” is on by default. Choose “Continue editing” on the screenshot’s shelf card.",
+        caption: "Keep files and media on the shelf. Search, select and share items, create ZIP or PDF, resize or convert images, and send media to Quick Notes or the recording studio. Right-click a shelf item to pin it to the desktop. “Keep stashed screenshots editable” is on by default. Choose “Continue editing” on the screenshot’s shelf card. Drop Presets copy, move, ZIP or trash files, resize or convert images, convert audio, and open LAN Transfer. Use LAN Transfer to share selected files via a QR code or a reusable link with a 1–60 minute expiry. Both devices must remain on the same local network to download.",
         points: ['Search, batch actions and Drop Presets', 'Images to PDF and Quick Notes', 'Edit videos in the studio'],
       },
       clipboard: {
@@ -365,12 +364,15 @@ export const en: SiteContent = {
           "Select files or folders and choose Compress to ZIP in the context menu; the archive returns to the shelf.",
           "Select shelf images and choose Resize Images or Convert Image Format; run Image Tools and successful outputs return to the shelf.",
           "Select images, video or audio and choose Import into Recording Media Library; the current project and timeline stay in place.",
+          "LAN Transfer is on by default. You can turn it off in Settings → Info → Other → Shelf. On the Shelf, right-click a file, folder, or stashed screenshot, or use Actions after selecting several. Choose LAN Transfer, enter how long the link should last, from 1 to 60 minutes (10 by default), and click Start Sharing.",
+          "Click Copy Link to share the URL. On an iPhone, Android device, or Windows PC on the same trusted local network, scan the QR code or open the copied link in a browser, then click Download. A folder or multiple items download as a ZIP.",
+          "You can reuse the link until it expires. Disconnecting either device from the local network makes the link unreachable. If both devices reconnect before expiry and the Mac keeps the same address, the link can work again. Close the window or turn off LAN Transfer to revoke the link. Files travel over unencrypted HTTP.",
           "Click “Clear Shelf” on the shelf toolbar and confirm to remove all entries. Your original files stay in Finder.",
-          "Drop Presets are on by default. Configure them in Settings → Info → Other → Shelf. Name a preset, choose Copy to Folder, ZIP, or image conversion, then pick its destination folder. Drop files onto the preset in the shelf or shake window, or select files in the shelf and click the preset. Originals and existing destination files are kept. Image conversion requires libvips from Dependency Components."
+          "Drop Presets are on by default. Configure them in Settings → Info → Other → Shelf. Name a preset and choose Copy to Folder, Move to Folder, Move to Trash, ZIP, image conversion, image resizing, audio conversion, or LAN Transfer. Choose a destination folder for file output. Drop files onto the preset in the shelf or shake window, or select shelf files and click the preset. Move and Trash accept original files only. Trash asks for confirmation, and successful moves or trash operations remove the shelf references. Resizing reduces images proportionally to the chosen longest edge, keeps smaller images at their original size, and saves PNG. Audio conversion uses the selected format, with M4A as the default. LAN Transfer opens its sharing window. Click Start Sharing there to create the link. Existing destination files are preserved by numbering new filenames. Image conversion and resizing require libvips from Dependency Components. Audio conversion requires FFmpeg and ffprobe."
         ],
         "shortcuts": "Drag with the pointer. Configure Shake to Drop in Settings; no fixed keyboard shortcut is required.",
         "permissions": "The file picker and security-scoped bookmarks grant access to selected files. Screen capture needs Screen Recording permission.",
-        "output": "Original files stay where they are. Shelf references and stashed screenshots persist locally; an exported PNG uses the chosen destination. ZIP archives and successful image outputs return to the shelf; imported media is added to the recording project library."
+        "output": "Shelf references and stashed screenshots persist locally. Preset outputs use the chosen destination. Move changes the original file location, and Trash moves originals to Trash. Context-menu ZIP archives and successful Image Tools outputs return to the shelf. Imported media is added to the recording project library."
       },
       "weather": {
         "title": "View the most complete available weather",

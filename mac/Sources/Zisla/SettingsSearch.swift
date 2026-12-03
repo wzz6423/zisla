@@ -96,7 +96,7 @@ enum SettingsSearchIndex {
             "宠物", "自动检查更新", "自动下载更新",
         ])
         entry(.otherSettings, "其他", anchor: .group("中转站"), keywords: ["中转站"])
-        rows(.otherSettings, ["晃动唤出中转窗口", "投放预设"])
+        rows(.otherSettings, ["晃动唤出中转窗口", "投放预设", "局域网快传"])
         entry(.features, "系统状态与清理", anchor: .row("系统状态与清理"),
               keywords: ["电池监控"])
         entry(.features, "自动切换电源模式", anchor: .row("自动切换电源模式"),

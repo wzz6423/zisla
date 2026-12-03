@@ -47,7 +47,8 @@ private struct ShelfDropPresetTarget: View {
             }
         }
         .fixedSize(horizontal: true, vertical: false)
-        .help(AppLocalization.text("拖入文件以运行“%@”", preset.name) + "\n" + preset.destination.displayPath)
+        .help(AppLocalization.text("拖入文件以运行“%@”", preset.name) + "\n"
+            + (preset.destination?.displayPath ?? AppLocalization.text(preset.action.title)))
         .accessibilityIdentifier("shelf.dropPreset.\(preset.id)")
     }
 

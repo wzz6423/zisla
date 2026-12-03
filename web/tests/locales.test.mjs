@@ -364,6 +364,36 @@ test('keep-awake recovery instructions are authored and rendered in every locale
   assert.match(english.showcase.modules.toolbox.caption, /after reopening zisla, turn the feature on and then off/);
 });
 
+test('every shelf overview and guide renders its own LAN transfer details', () => {
+  const englishSteps = english.help.guides.shelf.steps.slice(-5, -2);
+  assert.match(englishSteps[0], /on by default.*enter.*1 to 60 minutes.*10 by default.*Start Sharing/);
+  assert.match(englishSteps[1], /Copy Link.*iPhone.*Android.*Windows.*same trusted local network.*ZIP/);
+  assert.match(englishSteps[2], /reuse the link until it expires.*Disconnecting either device.*unreachable.*same address.*revoke.*unencrypted HTTP/);
+  assert.match(english.showcase.modules.shelf.caption, /QR code.*reusable link.*1–60 minute expiry.*same local network to download/);
+  for (const locale of siteLocales) {
+    const catalog = authoredCatalogs.get(locale);
+    const caption = catalog.showcase.modules.shelf.caption;
+    assert.match(caption, /(?:QR|二维码).*60/, `${locale}: overview covers QR sharing and expiry`);
+    assert.equal(site.getSiteContent(locale).showcase.modules.shelf.caption, caption);
+    if (locale !== 'en') assert.notEqual(caption, english.showcase.modules.shelf.caption);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(caption)), `${locale}: overview is rendered`);
+    const authored = catalog.help.guides.shelf.steps.slice(-5, -2);
+    assert.equal(authored.length, 3);
+    const resolved = site.getSiteContent(locale).help.guides.shelf.steps.slice(-5, -2);
+    const { html } = renderHelpInMemory(locale);
+    const path = locale === 'en' ? 'mac/README.md' : locale === 'zh-Hans' ? 'mac/README.zh-CN.md'
+      : `docs/locales/${locale}/mac/README.md`;
+    const readme = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+    for (const [index, step] of authored.entries()) {
+      assert.equal(resolved[index], step);
+      assert.ok(step.trim());
+      if (locale !== 'en') assert.notEqual(step, englishSteps[index]);
+      assert.ok(html.includes(escapedText(step)), `${locale}: LAN transfer step ${index + 1} is rendered`);
+      assert.ok(readme.includes(step), `${locale}: LAN transfer step ${index + 1} is in the macOS README`);
+    }
+  }
+});
+
 test('weather fusion is authored and reachable in every locale', () => {
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale)?.showcase?.modules?.agenda?.caption;

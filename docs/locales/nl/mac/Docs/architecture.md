@@ -25,6 +25,10 @@ Linker- en rechtermeldingspanelen worden op aanvraag gemaakt en verdwijnen zodra
 
 De kaarten gebruiken panelen die de app niet activeren. Ze staan standaard boven bureaubladpictogrammen en onder gewone vensters. Zisla bewaart vastgemaakte items in desktop-pins in de eigen gegevensmap. De plank, notities en agenda verwijzen naar de oorspronkelijke items. Het klembord bewaart een lokale kopie.
 
+## Overdracht via lokaal netwerk
+
+De overdrachtsbak opent de HTTP-listener bij het starten van delen. De listener bindt aan een IPv4-adres van wifi of ethernet en controleert het subnet van de ontvanger. Met de willekeurige URL kan de selectie meerdere keren worden gedownload tot de vervaltijd. Elke download sluit zijn eigen verbinding. Bij het verlopen of annuleren, een fout in de listener of bij het lezen, of bij het afsluiten van de app komen de listener en bestandsdescriptor vrij. Tijdelijke ZIP-bestanden worden na het openen uit de map verwijderd.
+
 ## Toestand en gelijktijdigheid
 
 - AppKit, SwiftUI-toestand en vensterbediening blijven op `MainActor`.

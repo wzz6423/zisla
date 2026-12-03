@@ -583,6 +583,7 @@ final class AppModel: ObservableObject {
     private var shelfScreenshotEditors: [UUID: ScreenshotEditorWindowController] = [:]
     lazy var desktopPins = DesktopPinController(model: self)
     lazy var shelfContextActions = ShelfContextActions(shelf: shelf)
+    lazy var shelfLANTransfer = ShelfLANTransfer(shelf: shelf, settings: settingsStore)
     @Published var selectedShelfCategory: FileShelfCategory = .all
     let contextNoteEditor = ContextNoteShelfEditor()
     var onBeginContextNote: (() -> Void)?
@@ -1369,6 +1370,7 @@ final class AppModel: ObservableObject {
         voiceInputTargetMouseLocation = nil
         voiceInput.cancel()
         shelfContextActions.cancel()
+        shelfLANTransfer.stop()
         backgroundSounds.cancelAllDownloads()
         backgroundSounds.stopLifecycleMonitoring()
         backgroundSounds.stop()
@@ -1964,7 +1966,11 @@ final class AppModel: ObservableObject {
         let imageService = ImageProcessingService(executableURL: managedTools.resolvedExecutable(for: .libvips)?.url,
                                                   avifExecutableURL: managedTools.resolvedExecutable(for: .libavif)?.url)
         let accepted = shelfContextActions.performPreset(id, settings: settingsStore.settings, from: source,
-                                                         runner: ShelfDropPresetRunner(imageService: imageService)) { [weak self] in
+                                                         runner: ShelfDropPresetRunner(imageService: imageService),
+                                                         presentLAN: { [weak self] inputs, directory in
+                                                             guard let self else { throw ShelfContextActionError.unsupportedSelection }
+                                                             try shelfLANTransfer.present(inputs, snapshotDirectory: directory, language: languageStore.language)
+                                                         }) { [weak self] in
             self?.transientMessage = $0
         }
         if accepted { transientMessage = AppLocalization.text("正在处理…") }

@@ -41,8 +41,202 @@ struct ShelfDropPresetTests {
         restored.settings.fileShelfEnabled = false
         #expect(restored.settings.activeShelfDropPresets.isEmpty)
         #expect(restored.settings.shelfDropPresets == [preset])
-        let directory = try restored.settings.shelfDropPresets[0].destination.resolve(presetName: preset.name)
+        let destination = try #require(restored.settings.shelfDropPresets[0].destination)
+        let directory = try destination.resolve(presetName: preset.name)
         #expect(directory.resolvingSymlinksInPath() == fixture.destination.resolvingSymlinksInPath())
+    }
+
+    @Test
+    func everyPresetActionPersistsOnlyItsRequiredOptions() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        for action in ShelfDropPreset.Action.allCases {
+            var draft = ShelfDropPresetDraft(nil)
+            draft.name = "  My preset  "
+            draft.action = action
+            #expect((draft.preset == nil) == action.requiresDestination)
+            draft.destination = try .init(directory: fixture.destination)
+            let preset = try #require(draft.preset)
+            #expect(preset.name == "My preset")
+            #expect((preset.destination != nil) == action.requiresDestination)
+            #expect((preset.imageMaximumDimension == 1920) == (action == .resize))
+            #expect((preset.audioFormat == .m4a) == (action == .audioConvert))
+            let restored = try JSONDecoder().decode(ShelfDropPreset.self, from: JSONEncoder().encode(preset))
+            #expect(restored == preset)
+        }
+        var draft = ShelfDropPresetDraft(try fixture.preset(.resize))
+        draft.imageMaximumDimension = 0
+        #expect(draft.preset == nil)
+        let legacy = try fixture.preset(.copy)
+        var payload = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(legacy)) as? [String: Any])
+        payload.removeValue(forKey: "imageMaximumDimension")
+        payload.removeValue(forKey: "audioFormatIdentifier")
+        #expect(try JSONDecoder().decode(ShelfDropPreset.self, from: JSONSerialization.data(withJSONObject: payload)) == legacy)
+        draft.imageMaximumDimension = 150_001
+        #expect(draft.preset == nil)
+    }
+
+    @Test
+    func movePreservesConflictsAndRemovesOnlySuccessfulShelfReferences() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let file = try fixture.file("source/report.txt", text: "original")
+        let missing = try fixture.file("missing.txt", text: "missing")
+        let sameDirectory = try fixture.file("output/already.txt", text: "already here")
+        try Data("existing".utf8).write(to: fixture.destination.appendingPathComponent("report.txt"))
+        #expect(fixture.shelf.add([file, missing, sameDirectory]) == 3)
+        try FileManager.default.removeItem(at: missing)
+        let rows = fixture.shelf.items
+        let preset = try fixture.preset(.move)
+        #expect(fixture.actions.performPreset(preset.id, settings: fixture.settings(preset), from: .selection(rows),
+                                              runner: fixture.runner) { _ in })
+        await fixture.actions.task?.value
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(try fixture.read("report.txt") == "existing")
+        #expect(try fixture.read("report-2.txt") == "original")
+        #expect(try fixture.read("already.txt") == "already here")
+        #expect(fixture.shelf.items.map(\.id) == rows.dropFirst().map(\.id))
+        let reloaded = FileShelfStore(storageURL: fixture.root.appendingPathComponent("shelf.json"))
+        #expect(reloaded.items.map(\.id) == fixture.shelf.items.map(\.id))
+        #expect(try fixture.contents() == ["already.txt", "report-2.txt", "report.txt"])
+    }
+
+    @Test
+    func trashConfirmationFailureAndCancellationPreserveUnchangedReferences() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let first = try fixture.file("first.txt", text: "first")
+        let second = try fixture.file("second.txt", text: "second")
+        #expect(fixture.shelf.add([first, second]) == 2)
+        let rows = fixture.shelf.items
+        let preset = ShelfDropPreset(name: "Trash", action: .trash)
+        var runner = fixture.runner
+        let fakeTrash = fixture.root.appendingPathComponent("fake-trash", isDirectory: true)
+        try FileManager.default.createDirectory(at: fakeTrash, withIntermediateDirectories: false)
+        runner.trash = { source in
+            if source.lastPathComponent == second.lastPathComponent { throw CocoaError(.fileWriteNoPermission) }
+            try FileManager.default.moveItem(at: source, to: fakeTrash.appendingPathComponent(source.lastPathComponent))
+        }
+        #expect(!fixture.actions.performPreset(preset.id, settings: fixture.settings(preset), from: .selection(rows),
+                                               runner: runner, confirmTrash: { false }) { _ in })
+        #expect(fixture.shelf.items == rows)
+        #expect(FileManager.default.fileExists(atPath: first.path))
+        #expect(fixture.actions.performPreset(preset.id, settings: fixture.settings(preset), from: .selection(rows),
+                                              runner: runner, confirmTrash: { true }) { _ in })
+        await fixture.actions.task?.value
+        #expect(fixture.shelf.items == [rows[1]])
+        #expect(try Data(contentsOf: fakeTrash.appendingPathComponent("first.txt")) == Data("first".utf8))
+        #expect(try Data(contentsOf: second) == Data("second".utf8))
+        #expect(fixture.actions.message?.contains(AppLocalization.text("%@：已处理 %ld 个文件，%ld 项失败。%@", "Trash", 1, 1, "")) == true)
+    }
+
+    @Test
+    func cancellingAfterOneTrashCommitRetainsThatCommitAndStopsTheBatch() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let first = try fixture.file("first.txt", text: "first")
+        let second = try fixture.file("second.txt", text: "second")
+        let staged = fixture.root.appendingPathComponent("trashed.txt")
+        #expect(fixture.shelf.add([first, second]) == 2)
+        let rows = fixture.shelf.items
+        let preset = ShelfDropPreset(name: "Trash", action: .trash)
+        var runner = fixture.runner
+        runner.trash = { source in
+            try FileManager.default.moveItem(at: source, to: staged)
+            withUnsafeCurrentTask { $0?.cancel() }
+        }
+        #expect(fixture.actions.performPreset(preset.id, settings: fixture.settings(preset), from: .selection(rows),
+                                              runner: runner, confirmTrash: { true }) { _ in })
+        await fixture.actions.task?.value
+        #expect(fixture.shelf.items == [rows[1]])
+        #expect(try Data(contentsOf: staged) == Data("first".utf8))
+        #expect(try Data(contentsOf: second) == Data("second".utf8))
+        #expect(fixture.actions.message == AppLocalization.text("%@：已取消，已处理 %ld 个文件", "Trash", 1))
+        #expect(!fixture.actions.isProcessing && !fixture.actions.isCancellable)
+    }
+
+    @Test(arguments: [ShelfDropPreset.Action.move, .trash])
+    func destructivePresetsRejectManagedItemsAndPromises(action: ShelfDropPreset.Action) async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let source = try fixture.file("source.txt", text: "managed")
+        #expect(fixture.shelf.importPromisedFile(at: source, from: fixture.root) == 1)
+        let row = try #require(fixture.shelf.items.first)
+        let preset = try fixture.preset(action)
+        var runner = fixture.runner
+        runner.trash = { _ in Issue.record("Managed file reached Trash") }
+        #expect(fixture.actions.performPreset(preset.id, settings: fixture.settings(preset), from: .selection([row]),
+                                              runner: runner, confirmTrash: { true }) { _ in })
+        await fixture.actions.task?.value
+        #expect(fixture.shelf.items == [row])
+        #expect(FileManager.default.fileExists(atPath: row.url.path))
+        #expect(try fixture.contents().isEmpty)
+        let provider = NSFilePromiseReceiver()
+        #expect(!fixture.actions.performPreset(preset.id, settings: fixture.settings(preset), from: .drop([.promise(provider)]),
+                                               runner: runner, confirmTrash: { true }) { _ in })
+        #expect(!fixture.actions.isProcessing)
+        #expect(try fixture.stagingContents().isEmpty)
+        #expect(!fixture.actions.performPreset(preset.id, settings: fixture.settings(preset), from: .drop([.content(.file(row.url))]),
+                                               runner: runner, confirmTrash: { true }) { _ in })
+        #expect(FileManager.default.fileExists(atPath: row.url.path))
+    }
+
+    @Test
+    func LANPresetTransfersSnapshotOwnershipAndHonorsDisableAndFailure() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let source = try fixture.file("source.txt", text: "network input")
+        let preset = ShelfDropPreset(name: "LAN", action: .lanTransfer)
+        var settings = fixture.settings(preset)
+        settings.shelfLANTransferEnabled = false
+        #expect(!fixture.actions.performPreset(preset.id, settings: settings, from: .drop([.content(.file(source))]),
+                                               runner: fixture.runner, presentLAN: { _, _ in Issue.record("Disabled LAN opened") }) { _ in })
+        settings.shelfLANTransferEnabled = true
+        var ownedDirectory: URL?
+        let accepted = fixture.actions.performPreset(preset.id, settings: settings, from: .drop([.content(.file(source))]),
+                                                     runner: fixture.runner, presentLAN: { inputs, directory in
+                                                         #expect(inputs.count == 1)
+                                                         ownedDirectory = try #require(directory)
+                                                     }) { _ in }
+        #expect(accepted)
+        await fixture.actions.task?.value
+        let owned = try #require(ownedDirectory)
+        #expect(FileManager.default.fileExists(atPath: owned.path))
+        try FileManager.default.removeItem(at: owned)
+        #expect(fixture.actions.performPreset(preset.id, settings: settings, from: .drop([.content(.file(source))]),
+                                              runner: fixture.runner, presentLAN: { _, _ in throw CocoaError(.fileReadUnknown) }) { _ in })
+        await fixture.actions.task?.value
+        #expect(try fixture.stagingContents().isEmpty)
+        #expect(try Data(contentsOf: source) == Data("network input".utf8))
+        #expect(fixture.shelf.items.isEmpty)
+    }
+
+    @Test
+    func LANWindowOwnsDropSnapshotsUntilReplacementOrClose() throws {
+        _ = NSApplication.shared
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let defaultsName = "ShelfDropPresetLAN.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: defaultsName))
+        defer { defaults.removePersistentDomain(forName: defaultsName) }
+        let settings = FeatureSettingsStore(defaults: defaults, persistenceDelay: .seconds(3600))
+        var probes = 0
+        let transfer = ShelfLANTransfer(shelf: fixture.shelf, settings: settings, address: { probes += 1; return nil })
+        defer { transfer.stop() }
+        for index in 1...2 {
+            let snapshot = fixture.scratch.appendingPathComponent("drop-\(index)", isDirectory: true)
+            try FileManager.default.createDirectory(at: snapshot, withIntermediateDirectories: false)
+            let file = snapshot.appendingPathComponent("file.txt")
+            try Data("payload".utf8).write(to: file)
+            try transfer.present([.file(file)], snapshotDirectory: snapshot, language: .english)
+            #expect(transfer.state == .idle && probes == 0)
+            #expect(FileManager.default.fileExists(atPath: file.path))
+            let contents = try FileManager.default.contentsOfDirectory(atPath: fixture.scratch.path)
+            #expect(contents == ["drop-\(index)"])
+        }
+        transfer.stop()
+        #expect(try fixture.stagingContents().isEmpty)
+        #expect(fixture.shelf.items.isEmpty)
     }
 
     @Test
@@ -476,6 +670,42 @@ struct ShelfDropPresetTests {
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["ZISLA_IMAGE_TOOLS_INTEGRATION"] == "1"))
 struct ShelfDropPresetImageIntegrationTests {
     @Test @MainActor
+    func resizeKeepsAspectRatioAndDoesNotEnlargeSmallImages() async throws {
+        let fixture = try ShelfDropPresetTests.Fixture()
+        defer { fixture.remove() }
+        let large = fixture.root.appendingPathComponent("large.png")
+        let small = fixture.root.appendingPathComponent("small.png")
+        let largePNG = try Self.png(width: 24)
+        let smallPNG = try Self.png(width: 4)
+        try largePNG.write(to: large)
+        try smallPNG.write(to: small)
+        var preset = try fixture.preset(.resize)
+        preset.imageMaximumDimension = 6
+        let runner = ShelfDropPresetRunner(imageService: ImageProcessingService(executableURL: URL(fileURLWithPath: "/opt/homebrew/bin/vips")))
+        let report = try await runner.run(preset, inputs: [.file(large)], failures: [])
+        #expect(report.saved == 1 && report.failures.isEmpty)
+        preset.imageMaximumDimension = 24
+        let smallReport = try await runner.run(preset, inputs: [.file(small)], failures: [])
+        #expect(smallReport.saved == 1 && smallReport.failures.isEmpty)
+        for (name, width, height) in [("large.png", 6, 3), ("small.png", 4, 12)] {
+            let source = try #require(CGImageSourceCreateWithURL(fixture.destination.appendingPathComponent(name) as CFURL, nil))
+            let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+            #expect(image.width == width && image.height == height)
+        }
+        #expect(try Data(contentsOf: large) == largePNG)
+        #expect(try Data(contentsOf: small) == smallPNG)
+    }
+
+    private static func png(width: Int) throws -> Data {
+        let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: 12, bitsPerSample: 8,
+                                                   samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                                   bytesPerRow: 0, bitsPerPixel: 0))
+        let pixels = try #require(bitmap.bitmapData)
+        pixels.initialize(repeating: 255, count: bitmap.bytesPerRow * bitmap.pixelsHigh)
+        return try #require(bitmap.representation(using: .png, properties: [:]))
+    }
+
+    @Test @MainActor
     func presetConvertsSupportedImagesAndReportsUnsupportedAndCorruptInputs() async throws {
         #if arch(arm64)
             let executable = URL(fileURLWithPath: "/opt/homebrew/bin/vips")
@@ -509,5 +739,32 @@ struct ShelfDropPresetImageIntegrationTests {
         #expect(image.width == 18 && image.height == 24)
         #expect(try fixture.read("image.jpg") == "existing")
         #expect(try Data(contentsOf: photo) == png)
+    }
+}
+
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["ZISLA_RUN_AUDIO_TOOL_TESTS"] == "1"))
+struct ShelfDropPresetAudioIntegrationTests {
+    @Test @MainActor
+    func audioConversionPreservesConflictsAndReportsCorruptInputs() async throws {
+        let fixture = try ShelfDropPresetTests.Fixture()
+        defer { fixture.remove() }
+        let source = fixture.root.appendingPathComponent("tone.wav")
+        let tools = try AudioProcessingService.resolveTools()
+        let generated = try await AIAgentProcessRunner.run(executableURL: tools.ffmpeg,
+                                                           arguments: ["-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=0.15", "-y", source.path],
+                                                           workingDirectoryURL: fixture.root)
+        #expect(generated.status == 0)
+        let original = try Data(contentsOf: source)
+        let corrupt = try fixture.file("corrupt.wav", text: "invalid audio")
+        try Data("existing".utf8).write(to: fixture.destination.appendingPathComponent("tone.m4a"))
+        var preset = try fixture.preset(.audioConvert)
+        preset.audioFormatIdentifier = "m4a"
+        let report = try await fixture.runner.run(preset, inputs: [.file(source), .file(corrupt)], failures: [])
+        #expect(report.saved == 1 && report.failures.count == 1)
+        #expect(try fixture.contents() == ["tone-2.m4a", "tone.m4a"])
+        #expect(try fixture.read("tone.m4a") == "existing")
+        #expect(try Data(contentsOf: source) == original)
+        let summary = try await AudioProcessingService().inspect(fixture.destination.appendingPathComponent("tone-2.m4a"))
+        #expect(summary.duration > 0 && summary.sampleRate == 48_000)
     }
 }

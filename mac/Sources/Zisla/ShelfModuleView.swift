@@ -289,17 +289,9 @@ struct ShelfModuleView: View {
                 .disabled(filteredItems.isEmpty)
             Button(AppLocalization.text("取消选择")) { selection.clear() }
                 .disabled(selection.ids.isEmpty)
-            Menu {
-                ForEach(Array(menuActions(for: actionItems()).enumerated()), id: \.offset) { _, item in
-                    Button(AppLocalization.text(item.title), role: item.isDestructive ? .destructive : nil, action: item.action)
-                        .disabled(!item.isEnabled)
-                }
-            } label: {
-                Label(AppLocalization.text("操作"), systemImage: "ellipsis.circle")
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .disabled(selection.ids.isEmpty || contextActions.isProcessing)
+            ShelfSelectionMenu(actions: menuActions(for: actionItems()))
+                .fixedSize()
+                .disabled(selection.ids.isEmpty || contextActions.isProcessing)
         }
         .buttonStyle(.plain)
         .font(.system(size: 10, weight: .medium))
@@ -347,6 +339,11 @@ struct ShelfModuleView: View {
         actions.append(ShelfMenuAction(title: "分享", isEnabled: canAct, action: {
             model.share(model.shelfTransferItems(items))
         }))
+        if model.shelfLANTransfer.isEnabled {
+            actions.append(ShelfMenuAction(title: "局域网快传", isEnabled: canAct, action: {
+                model.shelfLANTransfer.present(items, language: model.languageStore.language)
+            }))
+        }
         for action in ShelfContextAction.allCases {
             let featureEnabled: Bool
             switch action {
@@ -704,9 +701,24 @@ struct ShelfMenuAction {
     var isEnabled: Bool = true
     var isDestructive = false
     var action: () -> Void
+
+    @MainActor
+    static func nativeMenu(for actions: [Self]) -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        for action in actions {
+            let item = FileShelfContextMenuItem(title: action.title, enabled: action.isEnabled, handler: action.action)
+            if action.isDestructive, action.isEnabled {
+                item.attributedTitle = NSAttributedString(string: item.title, attributes: [.foregroundColor: NSColor.systemRed])
+            }
+            menu.addItem(item)
+        }
+        return menu
+    }
 }
 
 struct ShelfItemView: View {
+    @Environment(\.islandMenuTracking) private var trackMenu
     var item: FileShelfItem
     var onOpen: () -> Void
     var onCopy: () -> Void
@@ -788,7 +800,8 @@ struct ShelfItemView: View {
                     preparePayload: prepareDragPayload,
                     preparePayloads: prepareDragPayloads,
                     onSelect: onSelect,
-                    makeContextMenu: menuActions.map { actions in { Self.contextMenu(actions) } }
+                    makeContextMenu: menuActions.map { actions in { ShelfMenuAction.nativeMenu(for: actions) } },
+                    presentContextMenu: trackMenu
                 )
                 .frame(width: 124, height: 48)
                 HStack(spacing: 4) {
@@ -870,7 +883,8 @@ struct ShelfItemView: View {
                     preparePayload: prepareDragPayload,
                     preparePayloads: prepareDragPayloads,
                     onSelect: onSelect,
-                    makeContextMenu: menuActions.map { actions in { Self.contextMenu(actions) } }
+                    makeContextMenu: menuActions.map { actions in { ShelfMenuAction.nativeMenu(for: actions) } },
+                    presentContextMenu: trackMenu
                 )
                 .frame(width: 42, height: 42)
                 .frame(width: 66, height: 50)
@@ -899,14 +913,6 @@ struct ShelfItemView: View {
         .help(AppLocalization.text("移除"))
     }
 
-    private static func contextMenu(_ actions: [ShelfMenuAction]) -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        for action in actions {
-            menu.addItem(FileShelfContextMenuItem(title: action.title, enabled: action.isEnabled, handler: action.action))
-        }
-        return menu
-    }
 }
 
 @MainActor

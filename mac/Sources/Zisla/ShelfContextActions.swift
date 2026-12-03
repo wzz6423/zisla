@@ -56,6 +56,7 @@ enum ShelfContextActionError: LocalizedError, Equatable {
     case imageToolsUnavailable
     case conflictingArchiveNames(String)
     case noRecognizedText
+    case originalFilesRequired
 
     var errorDescription: String? {
         switch self {
@@ -66,6 +67,7 @@ enum ShelfContextActionError: LocalizedError, Equatable {
         case .imageToolsUnavailable: AppLocalization.text("图片工具当前不可用，请稍后重试")
         case let .conflictingArchiveNames(names): AppLocalization.text("无法压缩同名项目：%@", names)
         case .noRecognizedText: AppLocalization.text("未识别到文字")
+        case .originalFilesRequired: AppLocalization.text("移动和废纸篓仅支持原文件")
         }
     }
 }
@@ -208,8 +210,18 @@ final class ShelfContextActions: ObservableObject {
 
     @discardableResult
     func performPreset(_ id: ShelfDropPreset.ID, settings: FeatureSettings, from source: PresetSource,
-                       runner: ShelfDropPresetRunner, completion: @escaping (String) -> Void) -> Bool {
+                       runner: ShelfDropPresetRunner,
+                       confirmTrash: @MainActor () -> Bool = ShelfContextActions.confirmTrash,
+                       presentLAN: @escaping ([ShelfDropPresetRunner.Input], URL?) throws -> Void = { _, _ in
+                           throw ShelfContextActionError.unsupportedSelection
+                       },
+                       completion: @escaping (String) -> Void) -> Bool {
         guard !isProcessing, let preset = settings.activeShelfDropPresets.first(where: { $0.id == id }) else { return false }
+        guard preset.action != .trash || confirmTrash() else { return false }
+        if preset.action == .lanTransfer, !settings.shelfLANTransferEnabled {
+            completion(AppLocalization.text("请先在“其他”中开启局域网快传"))
+            return false
+        }
         switch source {
         case let .selection(items):
             guard !items.isEmpty else { return false }
@@ -220,18 +232,31 @@ final class ShelfContextActions: ObservableObject {
             for item in items where seen.insert(item.id).inserted {
                 do {
                     guard item.text == nil else { throw ShelfContextActionError.unsupportedSelection }
+                    guard !preset.action.changesOriginals || !item.isManaged && item.screenshotMetadata == nil else {
+                        throw ShelfContextActionError.originalFilesRequired
+                    }
                     sources += try Self.fileURLs([item], in: shelf, requiresRegularFile: false)
                 } catch {
                     failures.append(error.localizedDescription)
                 }
             }
             runPreset(preset, runner: runner, inputs: sources.map(ShelfDropPresetRunner.Input.file), failures: failures,
-                      releasing: sources, completion: completion)
+                      releasing: sources, presentLAN: presentLAN, completion: completion)
         case let .drop(items):
             guard items.contains(where: {
                 if case .content(.text) = $0 { return false }
                 return true
             }) else { return false }
+            if preset.action.changesOriginals, items.contains(where: {
+                guard case let .content(.file(url)) = $0 else { return true }
+                return shelf.items.contains { item in
+                    (item.isManaged || item.screenshotMetadata != nil)
+                        && item.url.resolvingSymlinksInPath() == url.resolvingSymlinksInPath()
+                }
+            }) {
+                completion(ShelfContextActionError.originalFilesRequired.localizedDescription)
+                return false
+            }
             do {
                 let session = try FileShelfPromiseSession(items: items, temporaryDirectory: temporaryDirectory) { [weak self] result in
                     guard let self else {
@@ -257,7 +282,7 @@ final class ShelfContextActions: ObservableObject {
                         }
                     }
                     runPreset(preset, runner: runner, inputs: inputs, failures: failures,
-                              snapshotDirectory: result.snapshotDirectory, completion: completion)
+                              snapshotDirectory: result.snapshotDirectory, presentLAN: presentLAN, completion: completion)
                 }
                 beginPreset()
                 presetDropSession = session
@@ -270,6 +295,17 @@ final class ShelfContextActions: ObservableObject {
         return true
     }
 
+    static func confirmTrash() -> Bool {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = AppLocalization.text("将所选原文件移到废纸篓？")
+        alert.informativeText = AppLocalization.text("原文件将移到废纸篓。可以在 Finder 中还原。")
+        alert.addButton(withTitle: AppLocalization.text("取消"))
+        alert.addButton(withTitle: AppLocalization.text("移到废纸篓"))
+        WindowPlacement.prepareModal(alert.window, on: WindowPlacement.screenUnderMouse())
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
     private func beginPreset() {
         isProcessing = true
         isCancellable = true
@@ -279,22 +315,47 @@ final class ShelfContextActions: ObservableObject {
 
     private func runPreset(_ preset: ShelfDropPreset, runner: ShelfDropPresetRunner, inputs: [ShelfDropPresetRunner.Input],
                            failures: [String], releasing urls: [URL] = [], snapshotDirectory: URL? = nil,
+                           presentLAN: @escaping ([ShelfDropPresetRunner.Input], URL?) throws -> Void,
                            completion: @escaping (String) -> Void) {
+        var originalReferences: [UUID: String] = [:]
+        if preset.action.changesOriginals {
+            for item in shelf.items where !item.isManaged && item.screenshotMetadata == nil && item.text == nil {
+                let url = shelf.beginAccessing(item)
+                originalReferences[item.id] = url.resolvingSymlinksInPath().path
+                shelf.endAccessing(url)
+            }
+        }
         task = Task { [self] in
             var result: String
+            var releaseSnapshot = true
             do {
                 try Task.checkCancellation()
-                let worker = Task.detached(priority: .userInitiated) {
-                    try await runner.run(preset, inputs: inputs, failures: failures)
+                if preset.action == .lanTransfer {
+                    guard failures.isEmpty else {
+                        throw CocoaError(.fileReadUnknown, userInfo: [NSLocalizedDescriptionKey: failures.joined(separator: "\n")])
+                    }
+                    guard !inputs.isEmpty else { throw ShelfContextActionError.unsupportedSelection }
+                    try presentLAN(inputs, snapshotDirectory)
+                    releaseSnapshot = false
+                    result = ""
+                } else {
+                    let worker = Task.detached(priority: .userInitiated) {
+                        try await runner.run(preset, inputs: inputs, failures: failures)
+                    }
+                    let report = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
+                    result = report.message(presetName: preset.name, changesOriginals: preset.action.changesOriginals)
+                    let changed = Set(report.changedOriginals.map(\.path))
+                    for (id, url) in originalReferences where changed.contains(url) {
+                        shelf.remove(id: id)
+                        if let error = shelf.errorDescription { result += " · " + error }
+                    }
                 }
-                let report = try await withTaskCancellationHandler { try await worker.value } onCancel: { worker.cancel() }
-                result = report.message(presetName: preset.name)
             } catch {
                 result = error is CancellationError || Task.isCancelled
                     ? AppLocalization.text("已取消操作") : AppLocalization.text("操作失败：%@", error.localizedDescription)
             }
             urls.forEach(shelf.endAccessing)
-            if let snapshotDirectory {
+            if let snapshotDirectory, releaseSnapshot {
                 do { try removeStagingDirectory(snapshotDirectory) } catch {
                     result += " · " + error.localizedDescription
                 }

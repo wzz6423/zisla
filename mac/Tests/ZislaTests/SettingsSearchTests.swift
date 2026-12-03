@@ -14,6 +14,7 @@ struct SettingsSearchTests {
             ("其他", SettingsSearchAnchor.group("中转站")),
             ("晃动唤出中转窗口", .row("晃动唤出中转窗口")),
             ("投放预设", .row("投放预设")),
+            ("局域网快传", .row("局域网快传")),
         ] {
             let query = AppLocalization.string(key, language: language)
             let matches = results(query, settings: settings, locale: language.locale)

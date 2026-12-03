@@ -32,6 +32,10 @@ extension ShelfDropPreset {
               ImageOutputFormat.conversionFormats.contains(format) else { return nil }
         return format
     }
+
+    var audioFormat: AudioExportFormat? {
+        audioFormatIdentifier.flatMap(AudioExportFormat.init(rawValue:))
+    }
 }
 
 struct ShelfDropPresetRunner: Sendable {
@@ -44,19 +48,24 @@ struct ShelfDropPresetRunner: Sendable {
         var saved = 0
         var failures: [String]
         var cancelled = false
+        var changedOriginals: [URL] = []
 
-        func message(presetName: String) -> String {
+        func message(presetName: String, changesOriginals: Bool = false) -> String {
             if cancelled {
-                return saved == 0 ? AppLocalization.text("已取消操作") : AppLocalization.text("%@：已取消，已保存 %ld 个文件", presetName, saved)
+                return saved == 0 ? AppLocalization.text("已取消操作")
+                    : AppLocalization.text(changesOriginals ? "%@：已取消，已处理 %ld 个文件" : "%@：已取消，已保存 %ld 个文件", presetName, saved)
             }
             if let failure = failures.first {
-                return AppLocalization.text("%@：已保存 %ld 个文件，%ld 项失败。%@", presetName, saved, failures.count, failure)
+                return AppLocalization.text(changesOriginals ? "%@：已处理 %ld 个文件，%ld 项失败。%@" : "%@：已保存 %ld 个文件，%ld 项失败。%@",
+                                            presetName, saved, failures.count, failure)
             }
-            return AppLocalization.text("%@：已保存 %ld 个文件", presetName, saved)
+            return AppLocalization.text(changesOriginals ? "%@：已处理 %ld 个文件" : "%@：已保存 %ld 个文件", presetName, saved)
         }
     }
 
     let imageService: ImageProcessingService
+    private let audioService = AudioProcessingService()
+    var trash: @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
     var archive: @Sendable ([URL], URL) async throws -> Void = { urls, output in
         if let error = await AppModel.zipArchiveError(sources: urls, destination: output) {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: error])
@@ -69,7 +78,13 @@ struct ShelfDropPresetRunner: Sendable {
             if report.failures.isEmpty { throw ShelfContextActionError.unsupportedSelection }
             return report
         }
-        let directory = try preset.destination.resolve(presetName: preset.name)
+        let directory: URL
+        if preset.action.requiresDestination {
+            guard let destination = preset.destination else { throw ShelfContextActionError.unsupportedSelection }
+            directory = try destination.resolve(presetName: preset.name)
+        } else {
+            directory = FileManager.default.temporaryDirectory
+        }
         let scoped = directory.startAccessingSecurityScopedResource()
         defer { if scoped { directory.stopAccessingSecurityScopedResource() } }
         let manager = FileManager.default
@@ -96,11 +111,12 @@ struct ShelfDropPresetRunner: Sendable {
                         if url.startAccessingSecurityScopedResource() { accessed.append(url) }
                         let kind = try url.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey])
                         guard kind.isSymbolicLink != true, url.lastPathComponent != "/",
-                              kind.isRegularFile == true || kind.isDirectory == true && preset.action != .convert,
+                              kind.isRegularFile == true || kind.isDirectory == true
+                              && [.copy, .move, .trash, .zip].contains(preset.action),
                               manager.isReadableFile(atPath: url.path) else {
                             throw ShelfContextActionError.unavailableFile(url.lastPathComponent)
                         }
-                        if kind.isDirectory == true {
+                        if kind.isDirectory == true, preset.action.requiresDestination {
                             var relationship = FileManager.URLRelationship.other
                             try manager.getRelationship(&relationship, ofDirectoryAt: url, toItemAt: directory)
                             guard relationship == .other else {
@@ -109,6 +125,7 @@ struct ShelfDropPresetRunner: Sendable {
                         }
                         sources.append(url)
                     case let .image(data):
+                        guard !preset.action.changesOriginals else { throw ShelfContextActionError.originalFilesRequired }
                         let ext = try FileShelfStore.imageFormat(for: data)
                         let url = staging.appendingPathComponent("image-\(index + 1).\(ext)")
                         try data.write(to: url)
@@ -120,11 +137,24 @@ struct ShelfDropPresetRunner: Sendable {
             }
             guard !sources.isEmpty else { return report }
             switch preset.action {
-            case .copy:
+            case .copy, .move, .trash:
                 for source in sources {
                     try Task.checkCancellation()
                     do {
-                        try copy(source, named: source.lastPathComponent, staging: staging, destination: directory)
+                        let original = source.resolvingSymlinksInPath()
+                        switch preset.action {
+                        case .move:
+                            guard source.deletingLastPathComponent().resolvingSymlinksInPath() != directory.resolvingSymlinksInPath() else {
+                                throw CocoaError(.fileWriteInvalidFileName, userInfo: [NSFilePathErrorKey: source.path])
+                            }
+                            try publish(source, named: source.lastPathComponent, into: directory, moving: true)
+                            report.changedOriginals.append(original)
+                        case .trash:
+                            try trash(source)
+                            report.changedOriginals.append(original)
+                        default:
+                            try copy(source, named: source.lastPathComponent, staging: staging, destination: directory)
+                        }
                         report.saved += 1
                     } catch is CancellationError { throw CancellationError() } catch {
                         report.failures.append(error.localizedDescription)
@@ -137,9 +167,18 @@ struct ShelfDropPresetRunner: Sendable {
                 let name = await ScreenRecordingStudioModel.fileName(base, extension: "zip")
                 try publish(output, named: name, into: directory)
                 report.saved = 1
-            case .convert:
-                guard let format = preset.imageFormat else { throw ImageProcessingError.invalidOptions }
-                let batch = try await imageService.process(sources, options: ImageProcessingOptions(formats: [format]))
+            case .convert, .resize:
+                let options: ImageProcessingOptions
+                if preset.action == .resize {
+                    guard let dimension = preset.imageMaximumDimension, (1...150_000).contains(dimension) else {
+                        throw ImageProcessingError.invalidOptions
+                    }
+                    options = ImageProcessingOptions(formats: [.png], resize: .init(method: .fit, width: dimension, height: dimension))
+                } else {
+                    guard let format = preset.imageFormat else { throw ImageProcessingError.invalidOptions }
+                    options = ImageProcessingOptions(formats: [format])
+                }
+                let batch = try await imageService.process(sources, options: options)
                 defer { try? manager.removeItem(at: batch.directoryURL) }
                 report.failures += batch.failures.map { "\($0.inputURL.lastPathComponent): \($0.message)" }
                 for item in batch.items {
@@ -155,6 +194,25 @@ struct ShelfDropPresetRunner: Sendable {
                         }
                     }
                 }
+            case .audioConvert:
+                guard let format = preset.audioFormat else { throw AudioProcessingError.invalidParameter("选择格式") }
+                var options = AudioProcessingOptions()
+                options.format = format
+                for source in sources {
+                    try Task.checkCancellation()
+                    do {
+                        let output = staging.appendingPathComponent(UUID().uuidString).appendingPathExtension(format.fileExtension)
+                        _ = try await audioService.process(.init(operation: .convert, inputURLs: [source], options: options), outputURL: output)
+                        let name = await ScreenRecordingStudioModel.fileName(source.deletingPathExtension().lastPathComponent,
+                                                                             extension: format.fileExtension)
+                        try publish(output, named: name, into: directory)
+                        report.saved += 1
+                    } catch is CancellationError { throw CancellationError() } catch {
+                        report.failures.append("\(source.lastPathComponent): \(error.localizedDescription)")
+                    }
+                }
+            case .lanTransfer:
+                throw ShelfContextActionError.unsupportedSelection
             }
         } catch where Task.isCancelled || error is CancellationError {
             report.cancelled = true
@@ -168,7 +226,7 @@ struct ShelfDropPresetRunner: Sendable {
         try publish(snapshot, named: name, into: destination)
     }
 
-    private func publish(_ staged: URL, named name: String, into directory: URL) throws {
+    private func publish(_ staged: URL, named name: String, into directory: URL, moving: Bool = false) throws {
         let original = name as NSString
         for index in 1...10_000 {
             try Task.checkCancellation()
@@ -184,6 +242,14 @@ struct ShelfDropPresetRunner: Sendable {
                 candidate = stem + ending
             }
             let output = directory.appendingPathComponent(candidate)
+            if moving {
+                do {
+                    try FileManager.default.moveItem(at: staged, to: output)
+                    return
+                } catch let error as CocoaError where error.code == .fileWriteFileExists {
+                    continue
+                }
+            }
             // Rename on the destination volume so another writer cannot win a check-then-replace race.
             if Darwin.renamex_np(staged.path, output.path, UInt32(RENAME_EXCL)) == 0 { return }
             if errno != EEXIST { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: [NSFilePathErrorKey: output.path]) }

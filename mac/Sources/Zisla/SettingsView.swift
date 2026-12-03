@@ -336,6 +336,10 @@ struct SettingsView: View {
             if settingsStore.settings.fileShelfEnabled && settingsStore.settings.shelfDropPresetsEnabled {
                 ShelfDropPresetSettings(presets: $settingsStore.settings.shelfDropPresets)
             }
+            rowDivider
+            featureToggle("局域网快传", detail: "在中转站为所选文件生成限时下载链接",
+                          symbol: "qrcode", keyPath: \.shelfLANTransferEnabled)
+                .disabled(!settingsStore.settings.fileShelfEnabled)
         }
     }
 

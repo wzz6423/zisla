@@ -3,6 +3,21 @@ import Testing
 @testable import ZislaCore
 
 struct FeatureSettingsCompatibilityTests {
+    @Test func shelfLANTransferDefaultsOnAndPreservesExplicitChoices() throws {
+        #expect(FeatureSettings.default.shelfLANTransferEnabled)
+        let decoder = JSONDecoder()
+        for json in ["{}", #"{"fileShelfEnabled":false}"#, #"{"shelfLANTransferEnabled":null}"#] {
+            let legacy = try decoder.decode(FeatureSettings.self, from: Data(json.utf8))
+            #expect(legacy.shelfLANTransferEnabled)
+        }
+        for enabled in [false, true] {
+            let explicit = FeatureSettings(fileShelfEnabled: false, shelfLANTransferEnabled: enabled)
+            let restored = try decoder.decode(FeatureSettings.self, from: JSONEncoder().encode(explicit))
+            #expect(restored.shelfLANTransferEnabled == enabled)
+            #expect(!restored.fileShelfEnabled)
+        }
+    }
+
     @Test(arguments: [false, true], [false, true])
     func legacyBatteryChoiceDoesNotOverrideTheSystemMonitorToggle(systemEnabled: Bool, batteryEnabled: Bool) throws {
         let data = try JSONSerialization.data(withJSONObject: [

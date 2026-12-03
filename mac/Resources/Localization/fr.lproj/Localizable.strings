@@ -3859,3 +3859,30 @@
 "%@：已保存 %ld 个文件" = "%@ : %ld fichiers enregistrés";
 "%@：已保存 %ld 个文件，%ld 项失败。%@" = "%@ : %ld fichiers enregistrés. Échec pour %ld éléments. %@";
 "%@：已取消，已保存 %ld 个文件" = "%@ : annulé après l’enregistrement de %ld fichiers";
+"局域网快传" = "Transfert sur le réseau local";
+"在中转站为所选文件生成限时下载链接" = "Créer un lien de téléchargement à durée limitée pour les fichiers sélectionnés dans le plateau";
+"请将 Mac 连接到有 IPv4 地址的 Wi-Fi 或以太网" = "Connectez votre Mac à un réseau Wi-Fi ou Ethernet avec une adresse IPv4";
+"快传失败，请检查局域网连接和防火墙后重试" = "Le transfert a échoué. Vérifiez la connexion au réseau local et le pare-feu, puis réessayez.";
+"请选择文件、文件夹或暂存截图" = "Sélectionnez des fichiers, des dossiers ou des captures mises de côté";
+"请在可信的同一局域网上使用。文件通过未加密的 HTTP 传输。" = "Utilisez le même réseau local de confiance. Les fichiers sont transférés en HTTP non chiffré.";
+"正在准备快传" = "Préparation du transfert";
+"在同一局域网扫码或打开链接，任一设备断开局域网时无法下载，链接在到期前可重复使用。" = "Scannez le code ou ouvrez le lien sur le même réseau local. Si un appareil se déconnecte, le téléchargement est indisponible. Vous pouvez réutiliser le lien jusqu’à son expiration.";
+"复制链接" = "Copier le lien";
+"快传链接已过期" = "Le lien de transfert a expiré";
+"开始分享" = "Démarrer le partage";
+"下载文件" = "Télécharger";
+"链接有效期（分钟）" = "Validité du lien (minutes)";
+"请输入 1–60 的整数" = "Saisissez un entier de 1 à 60.";
+"到期时间：%@" = "Expire le : %@";
+
+/* Extended shelf drop presets */
+"移动到文件夹" = "Déplacer dans un dossier";
+"转换音频格式" = "Convertir le format audio";
+"最长边（像素）" = "Côté le plus long (pixels)";
+"将所选原文件移到废纸篓？" = "Placer les fichiers originaux sélectionnés dans la corbeille ?";
+"原文件将移到废纸篓。可以在 Finder 中还原。" = "Les fichiers originaux seront placés dans la corbeille. Vous pouvez les restaurer dans le Finder.";
+"%@：已处理 %ld 个文件" = "%@ — %ld fichiers traités";
+"%@：已处理 %ld 个文件，%ld 项失败。%@" = "%@ — %ld fichiers traités, %ld éléments en échec. %@";
+"%@：已取消，已处理 %ld 个文件" = "%@ — Annulé après le traitement de %ld fichiers";
+"请先在“其他”中开启局域网快传" = "Activez d’abord Transfert sur le réseau local dans Autre";
+"移动和废纸篓仅支持原文件" = "Déplacer et Corbeille acceptent uniquement les fichiers originaux";

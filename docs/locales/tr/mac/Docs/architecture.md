@@ -25,6 +25,10 @@ Sol ve sağ bildirim panelleri gerektiğinde oluşturulur ve kuyrukları boşal�
 
 Kartlar, uygulamayı etkinleştirmeyen paneller kullanır. Varsayılan olarak masaüstü simgelerinin üstünde, normal pencerelerin altında görünür. Zisla, kayıtları uygulama destek klasöründeki desktop-pins dizininde tutar. Raf, not ve takvim kartları özgün öğeye başvurur. Pano kartları yerel kopyayı saklar.
 
+## Yerel Ağ Aktarımı
+
+Raf, kullanıcı paylaşımı başlatınca HTTP dinleyicisini açar. Dinleyici Wi-Fi veya Ethernet IPv4 adresine bağlanır ve alıcının alt ağını kontrol eder. Rastgele URL, seçili öğelerin süre dolana kadar birden çok kez indirilmesini sağlar. Her indirme kendi bağlantısını kapatır. Süre dolduğunda, paylaşım iptal edildiğinde, dinleyici veya dosya okuma hatasında ya da uygulamadan çıkıldığında dinleyici ve dosya tanıtıcısı serbest bırakılır. Geçici ZIP dosyalarının dizin girdileri açıldıktan sonra kaldırılır.
+
 ## Durum ve eşzamanlılık
 
 - AppKit, SwiftUI durumu ve pencere denetimi `MainActor` üzerinde kalır.
