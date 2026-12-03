@@ -208,6 +208,22 @@ struct CommandPaletteTests {
     }
 
     @Test
+    func clearingSearchRestoresInitialResultsAndSelection() {
+        let commands = CommandPaletteCatalog.commands(settings: .default, locale: english)
+        let session = CommandPaletteSession(locale: english)
+        session.updateCommands(commands)
+        let initialResults = session.results
+
+        for query in ["settings", "missing-∅", " "] {
+            session.query = query
+            session.moveSelection(by: 1)
+            session.query = ""
+            #expect(session.results == initialResults)
+            #expect(session.selectedCommand == initialResults.first)
+        }
+    }
+
+    @Test
     func promptNeedsTextAndAcceptsTheFullLimitAfterTrimming() {
         let session = CommandPaletteSession(locale: english)
         session.prompt = " \n "

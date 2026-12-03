@@ -3729,7 +3729,8 @@ struct SettingsView: View {
         featureToggle("命令面板", detail: "", symbol: "command", keyPath: \.commandPaletteEnabled)
         if settingsStore.settings.commandPaletteEnabled {
             rowDivider
-            settingRow(symbol: "keyboard", title: "命令面板快捷键", detail: "", isNested: true) {
+            settingRow(symbol: "keyboard", title: "命令面板快捷键",
+                       detail: "再次按此快捷键或按 Esc 可关闭命令面板。", isNested: true) {
                 HotkeyRecorder(hotkey: Binding(
                     get: { settingsStore.settings.commandPaletteHotkey },
                     set: { candidate in

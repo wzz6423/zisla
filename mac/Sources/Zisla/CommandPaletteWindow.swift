@@ -37,6 +37,7 @@ final class CommandPaletteWindow: NSPanel {
 
 struct CommandPaletteView: View {
     @ObservedObject var session: CommandPaletteSession
+    @ObservedObject var settingsStore: FeatureSettingsStore
     let choose: (CommandPaletteCommand) -> Void
     let submit: () -> Void
     let back: () -> Void
@@ -54,7 +55,25 @@ struct CommandPaletteView: View {
         }
     }
 
+    private var visualStyle: IslandVisualStyle {
+        if #available(macOS 26.0, *) {
+            return settingsStore.settings.islandVisualStyle
+        }
+        return .frosted
+    }
+
     var body: some View {
+        GeometryReader { geometry in
+            IslandSurface(expandedSize: geometry.size, visualStyle: visualStyle, layoutStyle: .pill) {
+                content
+            }
+        }
+        .environment(\.colorScheme, .dark)
+        .onAppear { focusedField = preferredFocus }
+        .onChange(of: preferredFocus) { _, field in focusedField = field }
+    }
+
+    private var content: some View {
         VStack(spacing: 0) {
             switch session.page {
             case .search:
@@ -80,10 +99,6 @@ struct CommandPaletteView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.regularMaterial, in: .rect(cornerRadius: 15))
-        .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(.primary.opacity(0.15)))
-        .onAppear { focusedField = preferredFocus }
-        .onChange(of: preferredFocus) { _, field in focusedField = field }
     }
 
     private var searchPage: some View {
@@ -96,8 +111,22 @@ struct CommandPaletteView: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 18))
                     .focused($focusedField, equals: .search)
-                    .disabled(session.isRunning)
+                if !session.query.isEmpty {
+                    Button {
+                        session.query = ""
+                        focusedField = .search
+                    } label: {
+                        Label(AppLocalization.text("清除"), systemImage: "xmark.circle.fill")
+                            .labelStyle(.iconOnly)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(AppLocalization.text("清除"))
+                }
             }
+            .disabled(session.isRunning)
             .padding(16)
             Divider()
 

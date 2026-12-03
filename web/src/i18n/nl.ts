@@ -267,7 +267,7 @@ export const nl = createCatalog({
       commandPalette: {
         title: 'Opdrachtenpalet',
         description:
-          'Zoek met het toetsenbord naar eilandmodules, schakelaars, instellingen en hulpmiddelen om direct een bestemming te openen of een schakelaar om te zetten. Ondersteunt zoeken in elke beschikbare taal én Chinees pinyin en beginletters. Schakel Apple Opdrachten in dezelfde groep in om bestaande opdrachten op deze Mac uit te voeren, of stuur een prompt naar een geïmporteerd aanmeldprofiel van een AI-CLI en lees het antwoord in het palet. Schakel het in via Instellingen → Functies → Venster; opent standaard met ⌥⌘K of een eigen globale toetscombinatie.',
+          'Zoek met het toetsenbord naar eilandmodules, schakelaars, instellingen en hulpmiddelen om direct een bestemming te openen of een schakelaar om te zetten. Ondersteunt zoeken in elke beschikbare taal én Chinees pinyin en beginletters. Schakel Apple Opdrachten in dezelfde groep in om bestaande opdrachten op deze Mac uit te voeren, of stuur een prompt naar een geïmporteerd aanmeldprofiel van een AI-CLI en lees het antwoord in het palet. Schakel het in via Instellingen → Functies → Venster; opent standaard met ⌥⌘K of een eigen globale toetscombinatie. Het palet volgt de eilandinstelling voor mat glas of Liquid Glass, met een zwarte bovenkant en een doorschijnende onderkant.',
         detail: 'Meertalig en pinyin zoeken · Apple Opdrachten en AI-CLI · Standaard ⌥⌘K',
       },
     },
@@ -321,11 +321,12 @@ export const nl = createCatalog({
         "summary": "Zoek met het toetsenbord naar eilandmodules, schakelaars, instellingen en hulpmiddelen.",
         "entry": "Schakel Opdrachtenpalet in via Instellingen → Functies → Venster.",
         "steps": [
-          "Open het palet en typ een naam of een deel ervan. Kies een resultaat om de bestemming te openen of de schakelaar om te zetten. Zoek in elke ondersteunde taal of gebruik Chinees pinyin, zoals baochiliangping, bao chi liang ping of de beginletters bclp.",
+          "Open het palet en typ een naam of een deel ervan. Kies een resultaat om de bestemming te openen of de schakelaar om te zetten. Zoek in elke ondersteunde taal of gebruik Chinees pinyin, zoals baochiliangping, bao chi liang ping of de beginletters bclp. Klik op × om de zoekopdracht te wissen en de volledige lijst te tonen.",
+          "Het palet volgt de eilandinstelling voor mat glas of Liquid Glass, met een zwarte bovenkant en een doorschijnende onderkant. Gebruik de schermafbeeldingstoets van Zisla en sleep een kader rond het geopende palet om het vast te leggen.",
           "Schakel Apple Opdrachten in dezelfde groep in om bestaande opdrachten op deze Mac te tonen. Selecteer een opdracht om die uit te voeren.",
           "Kies een geïmporteerd aanmeldprofiel van een AI-CLI, voer een prompt in en kies Uitvoeren. De CLI moet beschikbaar zijn en de weergave van AI-voortgang en -gebruik moet aanstaan."
         ],
-        "shortcuts": "Gebruik standaard ⌥⌘K of leg een andere globale toetscombinatie vast, zoals ⌘K. Gebruik ↑ en ↓ om te bladeren, Return om te kiezen en Esc om te sluiten.",
+        "shortcuts": "Gebruik standaard ⌥⌘K of leg een andere globale toetscombinatie vast, zoals ⌘K. Druk opnieuw op deze toetscombinatie of druk op Esc om het opdrachtenpalet te sluiten. Gebruik ↑ en ↓ om te bladeren en Return om te kiezen.",
         "permissions": "Apple Opdrachten en de ingestelde AI-CLI gebruiken hun eigen machtigingen en aanmeldvereisten.",
         "output": "macOS voert de gekozen opdracht uit. Antwoorden van de CLI verschijnen in het palet."
       },

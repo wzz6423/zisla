@@ -267,7 +267,7 @@ export const it = createCatalog({
       commandPalette: {
         title: 'Tavolozza dei comandi',
         description:
-          'Cerca con la tastiera moduli dell’isola, interruttori, impostazioni e strumenti per aprire subito la destinazione o cambiare stato. Supporta la ricerca in tutte le lingue disponibili, oltre al pinyin cinese completo e alle iniziali. Attiva Comandi rapidi Apple nello stesso gruppo per eseguire i comandi rapidi presenti sul Mac, oppure invia richieste tramite un profilo di accesso importato per la CLI di IA leggendo la risposta direttamente nella tavolozza. Si attiva in Impostazioni → Funzionalità → Finestra e si apre con ⌥⌘K in modo predefinito o con una scorciatoia globale personalizzata.',
+          'Cerca con la tastiera moduli dell’isola, interruttori, impostazioni e strumenti per aprire subito la destinazione o cambiare stato. Supporta la ricerca in tutte le lingue disponibili, oltre al pinyin cinese completo e alle iniziali. Attiva Comandi rapidi Apple nello stesso gruppo per eseguire i comandi rapidi presenti sul Mac, oppure invia richieste tramite un profilo di accesso importato per la CLI di IA leggendo la risposta direttamente nella tavolozza. Si attiva in Impostazioni → Funzionalità → Finestra e si apre con ⌥⌘K in modo predefinito o con una scorciatoia globale personalizzata. La tavolozza segue l’impostazione dell’isola per il vetro smerigliato o Liquid Glass, con la parte superiore nera e quella inferiore traslucida.',
         detail: 'Ricerca multilingue e pinyin · Comandi rapidi Apple e CLI di IA · ⌥⌘K predefinito',
       },
     },
@@ -334,11 +334,12 @@ export const it = createCatalog({
         "summary": "Cerca con la tastiera moduli dell’isola, interruttori, impostazioni e strumenti.",
         "entry": "Attiva Tavolozza dei comandi in Impostazioni → Funzionalità → Finestra.",
         "steps": [
-          "Apri la tavolozza e digita il nome o parte del nome. Scegli un risultato per aprire la destinazione o cambiare lo stato dell’interruttore. Cerca in qualsiasi lingua supportata o usa il pinyin cinese, ad esempio baochiliangping, bao chi liang ping o le iniziali bclp.",
+          "Apri la tavolozza e digita il nome o parte del nome. Scegli un risultato per aprire la destinazione o cambiare lo stato dell’interruttore. Cerca in qualsiasi lingua supportata o usa il pinyin cinese, ad esempio baochiliangping, bao chi liang ping o le iniziali bclp. Fai clic su × per cancellare la ricerca e mostrare l’elenco completo.",
+          "La tavolozza segue l’impostazione dell’isola per il vetro smerigliato o Liquid Glass, con la parte superiore nera e quella inferiore traslucida. Per includere la tavolozza aperta in un’istantanea, premi la scorciatoia di acquisizione di Zisla e trascina per selezionare l’area della tavolozza.",
           "Attiva Comandi rapidi Apple nello stesso gruppo di impostazioni per vedere i comandi rapidi già presenti sul Mac. Scegli un comando rapido per eseguirlo.",
           "Scegli un profilo di accesso importato per la CLI di IA, digita una richiesta e seleziona Esegui. La CLI deve essere disponibile e il monitoraggio di attività e utilizzo dell’IA deve essere attivo."
         ],
-        "shortcuts": "La scorciatoia predefinita è ⌥⌘K. Puoi registrare un’altra scorciatoia globale, per esempio ⌘K. Usa ↑ e ↓ per spostarti, Invio per scegliere ed Esc per chiudere.",
+        "shortcuts": "La scorciatoia predefinita è ⌥⌘K. Puoi registrare un’altra scorciatoia globale, per esempio ⌘K. Premi di nuovo questa scorciatoia o premi Esc per chiudere la tavolozza dei comandi. Usa ↑ e ↓ per spostarti e Invio per scegliere.",
         "permissions": "I comandi rapidi Apple e la CLI di IA configurata rispettano le proprie autorizzazioni e impostazioni di accesso.",
         "output": "macOS esegue il comando rapido selezionato. Le risposte della CLI si visualizzano nella tavolozza."
       },

@@ -3826,6 +3826,7 @@
 
 "命令面板" = "Command Palette";
 "命令面板快捷键" = "Command Palette Shortcut";
+"再次按此快捷键或按 Esc 可关闭命令面板。" = "Press this shortcut again or press Esc to close the command palette.";
 "请录制包含 ⌘、⌃ 或 ⌥ 的组合键" = "Record a combination that includes ⌘, ⌃ or ⌥";
 "搜索命令" = "Search commands";
 "没有匹配的命令" = "No matching commands";

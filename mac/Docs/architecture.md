@@ -25,7 +25,7 @@ Left and right notification panels are created on demand and are hidden as soon 
 
 Desktop pins use nonactivating panels. By default, they sit above desktop icons and below ordinary windows. Pins are stored in desktop-pins under Zisla’s application support folder. Shelf, Notes, and Calendar pins retain a reference to the original item. Clipboard pins retain a local copy of the entry.
 
-The command palette uses its own nonactivating panel. It takes keyboard focus on explicit opening. With the Apple Shortcuts integration on, selection invokes `/usr/bin/shortcuts` with the selected UUID as a separate argument.
+The command palette uses its own nonactivating panel. It takes keyboard focus on explicit opening. With the Apple Shortcuts integration on, selection invokes `/usr/bin/shortcuts` with the selected UUID as a separate argument. Zisla captures the palette in the display frames and closes the live panel before showing the screenshot selection overlays.
 
 ## State and concurrency
 

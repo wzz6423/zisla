@@ -3827,6 +3827,7 @@
 
 "命令面板" = "Paleta de comandos";
 "命令面板快捷键" = "Atalho da paleta de comandos";
+"再次按此快捷键或按 Esc 可关闭命令面板。" = "Pressione este atalho novamente ou pressione Esc para fechar a paleta de comandos.";
 "请录制包含 ⌘、⌃ 或 ⌥ 的组合键" = "Grave uma combinação que inclua ⌘, ⌃ ou ⌥";
 "搜索命令" = "Buscar comandos";
 "没有匹配的命令" = "Nenhum comando correspondente";

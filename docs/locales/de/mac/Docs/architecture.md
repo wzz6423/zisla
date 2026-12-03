@@ -25,7 +25,7 @@ Linke und rechte Mitteilungsfenster werden bei Bedarf erstellt und sofort verbor
 
 Desktop-Karten verwenden nicht aktivierende Panels. Standardmäßig liegen sie über den Desktop-Symbolen und unter gewöhnlichen Fenstern. Zisla speichert Anheftungen in desktop-pins im Ordner für Anwendungsdaten. Für Ablage, Notizen und Kalender bleiben Verweise auf die Originale erhalten. Einträge der Zwischenablage erhalten eine lokale Kopie.
 
-Die Befehlspalette verwendet ein eigenes Panel ohne App-Aktivierung. Beim gezielten Öffnen erhält es den Tastaturfokus. Ist die Integration aktiv, übergibt die Auswahl die UUID als separates Argument an `/usr/bin/shortcuts`.
+Die Befehlspalette verwendet ein eigenes Panel ohne App-Aktivierung. Beim gezielten Öffnen erhält es den Tastaturfokus. Ist die Integration aktiv, übergibt die Auswahl die UUID als separates Argument an `/usr/bin/shortcuts`. Zisla erfasst die Palette in den Bildschirmaufnahmen und schließt das Panel, bevor es die Bereichsauswahl anzeigt.
 
 ## Status und Nebenläufigkeit
 

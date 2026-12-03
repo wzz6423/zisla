@@ -169,7 +169,7 @@ export const vi = createCatalog({
       commandPalette: {
         title: 'Bảng lệnh',
         description:
-          'Tìm mô-đun trên đảo, công tắc, cài đặt và công cụ bằng bàn phím để mở ngay mục tương ứng hoặc đổi trạng thái công tắc. Hỗ trợ tìm kiếm bằng mọi ngôn ngữ được hỗ trợ cũng như pinyin tiếng Trung đầy đủ và chữ cái đầu. Bật Phím tắt của Apple trong cùng nhóm để chạy các phím tắt có sẵn trên máy Mac, hoặc gửi lời nhắc tới hồ sơ đăng nhập AI CLI đã nhập và xem phản hồi ngay trong bảng lệnh. Bật tại Cài đặt → Tính năng → Cửa sổ; mở mặc định bằng ⌥⌘K hoặc phím tắt toàn hệ thống tùy chỉnh.',
+          'Tìm mô-đun trên đảo, công tắc, cài đặt và công cụ bằng bàn phím để mở ngay mục tương ứng hoặc đổi trạng thái công tắc. Hỗ trợ tìm kiếm bằng mọi ngôn ngữ được hỗ trợ cũng như pinyin tiếng Trung đầy đủ và chữ cái đầu. Bật Phím tắt của Apple trong cùng nhóm để chạy các phím tắt có sẵn trên máy Mac, hoặc gửi lời nhắc tới hồ sơ đăng nhập AI CLI đã nhập và xem phản hồi ngay trong bảng lệnh. Bật tại Cài đặt → Tính năng → Cửa sổ; mở mặc định bằng ⌥⌘K hoặc phím tắt toàn hệ thống tùy chỉnh. Bảng lệnh dùng kiểu kính mờ hoặc Liquid Glass theo cài đặt của đảo, với phần trên màu đen và phần dưới trong mờ.',
         detail: 'Tìm đa ngôn ngữ và pinyin · Phím tắt Apple và AI CLI · Mặc định ⌥⌘K',
       },
     },
@@ -223,11 +223,12 @@ export const vi = createCatalog({
         "summary": "Tìm mô-đun trên đảo, công tắc, cài đặt và công cụ bằng bàn phím.",
         "entry": "Bật Bảng lệnh trong Cài đặt → Tính năng → Cửa sổ.",
         "steps": [
-          "Mở bảng lệnh và nhập tên hoặc một phần tên. Chọn kết quả để mở mục tương ứng hoặc đổi trạng thái công tắc. Tìm kiếm bằng bất kỳ ngôn ngữ nào được hỗ trợ hoặc dùng pinyin tiếng Trung như baochiliangping, bao chi liang ping hay chữ cái đầu bclp.",
+          "Mở bảng lệnh và nhập tên hoặc một phần tên. Chọn kết quả để mở mục tương ứng hoặc đổi trạng thái công tắc. Tìm kiếm bằng bất kỳ ngôn ngữ nào được hỗ trợ hoặc dùng pinyin tiếng Trung như baochiliangping, bao chi liang ping hay chữ cái đầu bclp. Nhấp vào × để xóa nội dung tìm kiếm và hiện lại danh sách đầy đủ.",
+          "Bảng lệnh dùng kiểu kính mờ hoặc Liquid Glass theo cài đặt của đảo, với phần trên màu đen và phần dưới trong mờ. Để chụp bảng lệnh đang mở, nhấn phím tắt chụp màn hình của Zisla và kéo để chọn vùng chứa bảng lệnh.",
           "Bật Phím tắt của Apple trong cùng nhóm cài đặt để hiện những phím tắt đã có trên máy Mac này. Chọn một mục để chạy.",
           "Chọn hồ sơ đăng nhập AI CLI đã nhập, nhập lời nhắc rồi chọn Chạy. CLI phải sẵn sàng và tính năng theo dõi tiến độ và mức sử dụng AI phải được bật."
         ],
-        "shortcuts": "Phím tắt mặc định là ⌥⌘K. Bạn có thể ghi phím tắt toàn hệ thống khác, chẳng hạn ⌘K. Dùng ↑ và ↓ để di chuyển, Return để chọn, Esc để đóng.",
+        "shortcuts": "Phím tắt mặc định là ⌥⌘K. Bạn có thể ghi phím tắt toàn hệ thống khác, chẳng hạn ⌘K. Nhấn lại phím tắt này hoặc nhấn Esc để đóng Bảng lệnh. Dùng ↑ và ↓ để di chuyển và Return để chọn.",
         "permissions": "Phím tắt Apple và AI CLI đã cấu hình áp dụng quyền và yêu cầu đăng nhập riêng.",
         "output": "macOS chạy phím tắt đã chọn. Phản hồi của CLI xuất hiện trong bảng lệnh."
       },

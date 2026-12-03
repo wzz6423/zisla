@@ -1902,6 +1902,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         screenshotSelectionController = controller
         controller.onSelectionWillPresent = { [weak self, weak controller] in
             guard let self, let controller, self.screenshotSelectionController === controller else { return }
+            // Keep the live glass in the captured frames, then give focus to the selection panels.
+            self.commandPalette?.dismiss()
             self.setScreenshotFrozenPresentationActive(true)
             AppModel.shared.clipboardAssistant.setScreenshotSelectionActive(true)
             self.setScreenshotLiveCaptureActive(false)
@@ -1950,6 +1952,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         controller.onCancelled = { [weak self] in
             guard let self else { return }
+            self.commandPalette?.dismiss()
             self.screenshotSelectionController = nil
             self.setScreenshotLiveCaptureActive(false)
             AppModel.shared.clipboardAssistant.setScreenshotSelectionActive(false)
@@ -1971,7 +1974,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard isScreenshotSessionActive != active else { return }
         isScreenshotSessionActive = active
         if active {
-            commandPalette?.dismiss()
             AppModel.shared.clearUserCareMessage()
         }
         if !active {

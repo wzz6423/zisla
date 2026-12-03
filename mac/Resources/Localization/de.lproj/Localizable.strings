@@ -3828,6 +3828,7 @@
 
 "命令面板" = "Befehlspalette";
 "命令面板快捷键" = "Kurzbefehl für die Befehlspalette";
+"再次按此快捷键或按 Esc 可关闭命令面板。" = "Drücken Sie den Kurzbefehl erneut oder drücken Sie Esc, um die Befehlspalette zu schließen.";
 "请录制包含 ⌘、⌃ 或 ⌥ 的组合键" = "Eine Tastenkombination mit ⌘, ⌃ oder ⌥ eingeben";
 "搜索命令" = "Befehle suchen";
 "没有匹配的命令" = "Keine passenden Befehle";

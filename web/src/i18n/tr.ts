@@ -170,7 +170,7 @@ export const tr = createCatalog({
       commandPalette: {
         title: 'Komut Paleti',
         description:
-          'Ada modüllerini, açma kapama seçeneklerini, ayarları ve araçları klavyeyle arayıp ilgili yeri açın veya seçeneği hemen değiştirin. Desteklenen tüm dillerde ve Çince pinyin ile baş harfleriyle aramayı destekler. Aynı ayar grubunda Apple Kestirmeleri’ni açarak bu Mac’teki kestirmeleri çalıştırabilir ya da içe aktarılan yapay zekâ CLI oturum açma profiline istem gönderip yanıtı palette okuyabilirsiniz. Ayarlar → Özellikler → Pencere bölümünden etkinleştirilir; varsayılan olarak ⌥⌘K veya özel bir genel kestirmeyle açılır.',
+          'Ada modüllerini, açma kapama seçeneklerini, ayarları ve araçları klavyeyle arayıp ilgili yeri açın veya seçeneği hemen değiştirin. Desteklenen tüm dillerde ve Çince pinyin ile baş harfleriyle aramayı destekler. Aynı ayar grubunda Apple Kestirmeleri’ni açarak bu Mac’teki kestirmeleri çalıştırabilir ya da içe aktarılan yapay zekâ CLI oturum açma profiline istem gönderip yanıtı palette okuyabilirsiniz. Ayarlar → Özellikler → Pencere bölümünden etkinleştirilir; varsayılan olarak ⌥⌘K veya özel bir genel kestirmeyle açılır. Palet, adanın buzlu cam veya Liquid Glass ayarını izler. Üst kısmı siyah, alt kısmı yarı saydamdır.',
         detail: 'Çok dilli ve pinyin arama · Apple Kestirmeleri ve AI CLI · Varsayılan ⌥⌘K',
       },
     },
@@ -224,11 +224,12 @@ export const tr = createCatalog({
         "summary": "Ada modüllerini, açma kapama seçeneklerini, ayarları ve araçları klavyeyle arayın.",
         "entry": "Ayarlar → Özellikler → Pencere bölümünde Komut Paleti’ni açın.",
         "steps": [
-          "Paleti açın ve bir adın tamamını veya bir bölümünü yazın. İlgili yeri açmak veya seçeneği değiştirmek için sonucu seçin. Desteklenen dillerden herhangi birinde arayın veya baochiliangping, bao chi liang ping ya da bclp baş harfleri gibi Çince pinyin kullanın.",
+          "Paleti açın ve bir adın tamamını veya bir bölümünü yazın. İlgili yeri açmak veya seçeneği değiştirmek için sonucu seçin. Desteklenen dillerden herhangi birinde arayın veya baochiliangping, bao chi liang ping ya da bclp baş harfleri gibi Çince pinyin kullanın. Aramayı temizlemek ve tam listeyi görmek için × simgesine tıklayın.",
+          "Palet, adanın buzlu cam veya Liquid Glass ayarını izler. Üst kısmı siyah, alt kısmı yarı saydamdır. Açık paleti ekran görüntüsüne almak için Zisla’nın ekran görüntüsü kestirmesine basın ve sürükleyerek paletin alanını seçin.",
           "Aynı ayar grubunda Apple Kestirmeleri’ni açarak bu Mac’teki mevcut kestirmeleri listeleyin. Çalıştırmak istediğiniz kestirmeyi seçin.",
           "İçe aktarılan yapay zekâ CLI oturum açma profilini seçin, bir istem girin ve Çalıştır’ı seçin. CLI kullanılabilir olmalı, yapay zekâ ilerleme ve kullanım takibi açık olmalıdır."
         ],
-        "shortcuts": "Varsayılan kestirme ⌥⌘K’dir. ⌘K gibi başka bir genel kestirme kaydedebilirsiniz. ↑ ve ↓ ile ilerleyin, Return ile seçin, Esc ile kapatın.",
+        "shortcuts": "Varsayılan kestirme ⌥⌘K’dir. ⌘K gibi başka bir genel kestirme kaydedebilirsiniz. Komut Paleti’ni kapatmak için bu kestirmeye tekrar basın veya Esc tuşuna basın. ↑ ve ↓ ile ilerleyin, Return ile seçin.",
         "permissions": "Apple Kestirmeleri ve yapılandırılan yapay zekâ CLI kendi izinlerini ve oturum açma gerekliliklerini uygular.",
         "output": "macOS seçili kestirmeyi çalıştırır. CLI yanıtları palette görünür."
       },

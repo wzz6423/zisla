@@ -3827,6 +3827,7 @@
 
 "命令面板" = "Tavolozza dei comandi";
 "命令面板快捷键" = "Scorciatoia della tavolozza dei comandi";
+"再次按此快捷键或按 Esc 可关闭命令面板。" = "Premi di nuovo questa scorciatoia o premi Esc per chiudere la tavolozza dei comandi.";
 "请录制包含 ⌘、⌃ 或 ⌥ 的组合键" = "Registra una combinazione che includa ⌘, ⌃ o ⌥";
 "搜索命令" = "Cerca comandi";
 "没有匹配的命令" = "Nessun comando corrispondente";

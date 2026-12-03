@@ -25,7 +25,7 @@ Bảng thông báo trái/phải tạo khi cần và ẩn ngay khi hết hàng.
 
 Thẻ dùng bảng điều khiển không kích hoạt ứng dụng. Theo mặc định, thẻ nằm trên biểu tượng màn hình nền và dưới các cửa sổ thông thường. Zisla lưu mục ghim trong desktop-pins thuộc thư mục hỗ trợ ứng dụng. Thẻ kệ tạm, ghi chú và lịch tham chiếu mục gốc. Thẻ clipboard lưu bản sao cục bộ.
 
-Bảng lệnh dùng một bảng riêng, không kích hoạt ứng dụng. Khi người dùng mở bảng, bảng nhận điều khiển từ bàn phím. Khi bật tích hợp, bảng truyền UUID đã chọn đến `/usr/bin/shortcuts` dưới dạng một đối số riêng.
+Bảng lệnh dùng một bảng riêng, không kích hoạt ứng dụng. Khi người dùng mở bảng, bảng nhận điều khiển từ bàn phím. Khi bật tích hợp, bảng truyền UUID đã chọn đến `/usr/bin/shortcuts` dưới dạng một đối số riêng. Zisla ghi lại bảng lệnh trong ảnh của các màn hình và đóng cửa sổ bảng lệnh trước khi hiện giao diện chọn vùng chụp.
 
 ## Trạng thái và đồng thời
 

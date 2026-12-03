@@ -267,7 +267,7 @@ export const ptBR = createCatalog({
       commandPalette: {
         title: 'Paleta de comandos',
         description:
-          'Pesquise pelo teclado módulos da ilha, opções, ajustes e ferramentas para abrir o destino ou alternar um recurso na hora. Aceita buscas em qualquer idioma compatível, além de pinyin chinês completo e iniciais. Ative Atalhos da Apple no mesmo grupo para executar atalhos existentes neste Mac, ou envie prompts a um perfil de login importado da CLI de IA e veja a resposta na própria paleta. Ative em Ajustes → Recursos → Janela; abre com ⌥⌘K por padrão ou com outro atalho global configurado.',
+          'Pesquise pelo teclado módulos da ilha, opções, ajustes e ferramentas para abrir o destino ou alternar um recurso na hora. Aceita buscas em qualquer idioma compatível, além de pinyin chinês completo e iniciais. Ative Atalhos da Apple no mesmo grupo para executar atalhos existentes neste Mac, ou envie prompts a um perfil de login importado da CLI de IA e veja a resposta na própria paleta. Ative em Ajustes → Recursos → Janela; abre com ⌥⌘K por padrão ou com outro atalho global configurado. A paleta segue o ajuste de vidro fosco ou Liquid Glass da ilha, com a parte superior preta e a inferior translúcida.',
         detail: 'Busca multilíngue e pinyin · Atalhos da Apple e CLI de IA · ⌥⌘K por padrão',
       },
     },
@@ -334,11 +334,12 @@ export const ptBR = createCatalog({
         "summary": "Pesquise pelo teclado módulos da ilha, opções, ajustes e ferramentas.",
         "entry": "Ative a Paleta de comandos em Ajustes → Recursos → Janela.",
         "steps": [
-          "Abra a paleta e digite o nome ou parte dele. Escolha o resultado para abrir o destino ou alterar a opção. Pesquise em qualquer idioma compatível ou use pinyin chinês, como baochiliangping, bao chi liang ping ou as iniciais bclp.",
+          "Abra a paleta e digite o nome ou parte dele. Escolha o resultado para abrir o destino ou alterar a opção. Pesquise em qualquer idioma compatível ou use pinyin chinês, como baochiliangping, bao chi liang ping ou as iniciais bclp. Clique em × para limpar a busca e ver a lista completa.",
+          "A paleta segue o ajuste de vidro fosco ou Liquid Glass da ilha, com a parte superior preta e a inferior translúcida. Para incluir a paleta aberta em uma captura, pressione o atalho de captura do Zisla e arraste para selecionar a área da paleta.",
           "Ative Atalhos da Apple no mesmo grupo de ajustes para listar os atalhos existentes neste Mac. Escolha o atalho para executá-lo.",
           "Escolha um perfil de login importado para a CLI de IA, digite uma solicitação e selecione Executar. A CLI precisa estar disponível e o acompanhamento de progresso e uso da IA deve estar ligado."
         ],
-        "shortcuts": "O atalho padrão é ⌥⌘K. Você pode registrar outro atalho global, como ⌘K. Use ↑ e ↓ para navegar, Return para selecionar e Esc para fechar.",
+        "shortcuts": "O atalho padrão é ⌥⌘K. Você pode registrar outro atalho global, como ⌘K. Pressione este atalho novamente ou pressione Esc para fechar a paleta de comandos. Use ↑ e ↓ para navegar e Return para selecionar.",
         "permissions": "Os Atalhos da Apple e a CLI de IA configurada aplicam suas próprias permissões e exigências de login.",
         "output": "O macOS executa o atalho selecionado. As respostas da CLI aparecem na paleta."
       },

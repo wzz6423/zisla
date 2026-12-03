@@ -182,8 +182,11 @@ test('command palette help and documentation are authored in all 17 languages', 
     }
     assert.deepEqual(JSON.parse(JSON.stringify(guide)), site.getSiteContent(locale).help.guides[id],
       `${locale} avoids a catalog fallback`);
-    assert.match(guide.shortcuts, /⌥⌘K.*⌘K/u);
-    assert.equal(guide.steps.length, 3);
+    assert.match(guide.shortcuts, /⌥⌘K.*⌘K.*Esc/u);
+    assert.equal(guide.steps.length, 4);
+    assert.ok(guide.steps[0].includes('×'), `${locale} documents clearing search`);
+    assert.ok(guide.steps[1].includes('Liquid Glass'), `${locale} documents palette appearance`);
+    assert.ok(guide.steps[1].includes('Zisla'), `${locale} documents capturing the palette`);
     for (const query of pinyinQueries) assert.ok(guide.steps[0].includes(query), locale);
     if (locale !== 'en') {
       const englishText = new Map(strings(englishGuide, id));
@@ -202,6 +205,11 @@ test('command palette help and documentation are authored in all 17 languages', 
       assert.ok(markdown.includes(`?lang=${locale}${anchor}`), `${path} links to the localized help`);
       if (path.includes('mac/')) {
         for (const query of pinyinQueries) assert.ok(markdown.includes(query), path);
+        assert.ok(markdown.includes('×'), path);
+        assert.ok(markdown.includes(guide.steps[1]), path);
+        assert.ok(markdown.includes(guide.shortcuts), path);
+      } else {
+        assert.ok(markdown.includes('Liquid Glass'), path);
       }
     }
     const architecture = readFileSync(new URL(`../../${root}mac/Docs/architecture${suffix}`, import.meta.url), 'utf8');
@@ -230,6 +238,7 @@ test('command palette homepage feature is authored and rendered in all 17 langua
     assert.deepEqual(JSON.parse(JSON.stringify(authored)), content, `${locale} avoids English fallback for commandPalette`);
     assert.ok(authored.description.includes('⌥⌘K'), `${locale} commandPalette.description mentions default shortcut`);
     assert.ok(authored.detail.includes('⌥⌘K'), `${locale} commandPalette.detail mentions default shortcut`);
+    assert.ok(authored.description.includes('Liquid Glass'), `${locale} commandPalette.description mentions palette appearance`);
     if (locale !== 'en') {
       for (const field of ['title', 'description', 'detail']) {
         assert.notEqual(authored[field], englishFeature[field], `${locale} translates commandPalette.${field}`);

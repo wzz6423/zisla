@@ -57,7 +57,7 @@ zisla 可监控 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Gr
 - **AI 账户：** 查看支持账户的剩余额度、重置时间、低额度通知和采样时间；本机 token 历史可导出 `.xlsx`。 Antigravity 的 Gemini 与 Claude/GPT 额度分别监控、展示和提醒。Gemini App 普通对话额度使用同一 Google 账号的网站 Cookie 查询；Gemini CLI 单独监控。 AI 监控显示运行中的 Rakazo 桌面版机器人。即使桌面应用已关闭，Zisla 也会从本机原生安装导入已记录的 token 用量，归入 Pi。Grok Build 从 ~/.grok/sessions 导入已完成轮次。两者保留原日期和模型，重复扫描不重复计数。
 - **快捷操作：** 弹窗内 `Command+1` 到 `Command+0` 按动作顺序执行；新配置额外默认触发键为 `Command+N`，用于首个动作。已保存组合和清空状态在升级时保留。macOS 地区设为中国大陆时，默认使用元宝搜索。其他地区默认使用 Google。
 
-- 用键盘搜索岛内模块、功能开关、设置项和工具。 在「设置 → 功能 → 窗口」开启「命令面板」。 [命令面板](https://wzz6423.github.io/zisla/help.html?lang=zh-Hans#guide-command-palette)
+- 用键盘搜索岛内模块、功能开关、设置项和工具。 在「设置 → 功能 → 窗口」开启「命令面板」。 面板跟随灵动岛的磨砂玻璃或 Liquid Glass 设置，上方为黑色，下方向透明过渡。 [命令面板](https://wzz6423.github.io/zisla/help.html?lang=zh-Hans#guide-command-palette)
 
 [用户帮助](https://wzz6423.github.io/zisla/help.html?lang=zh-Hans#help)提供剪贴板、截图/录屏、中转、会议、AI、媒体工具、每日简报、桌面便签/窗口预览、桌面固定和播放/混音的逐步指南。[macOS 指南](mac/README.zh-CN.md#保存位置)列出各工具保存目录与依赖。
 

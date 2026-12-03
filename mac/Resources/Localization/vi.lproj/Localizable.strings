@@ -3827,6 +3827,7 @@
 
 "命令面板" = "Bảng lệnh";
 "命令面板快捷键" = "Phím tắt bảng lệnh";
+"再次按此快捷键或按 Esc 可关闭命令面板。" = "Nhấn lại phím tắt này hoặc nhấn Esc để đóng Bảng lệnh.";
 "请录制包含 ⌘、⌃ 或 ⌥ 的组合键" = "Ghi tổ hợp phím có ⌘, ⌃ hoặc ⌥";
 "搜索命令" = "Tìm lệnh";
 "没有匹配的命令" = "Không có lệnh phù hợp";

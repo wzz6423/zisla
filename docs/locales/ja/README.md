@@ -57,7 +57,7 @@ Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Grok、Kimi Code�
 - **AI アカウント：** 対応する残量、リセット時刻、低残量通知、取得時刻。ローカル token 履歴は `.xlsx` 出力できます。 Antigravity の Gemini と Claude/GPT の割当は、監視・表示・通知を個別に設定できます。Gemini App の通常チャットの割当は同じ Google アカウントのウェブ Cookie で取得し、Gemini CLI は別に監視します。 AI 監視には、実行中の Rakazo Desktop のボットが表示されます。デスクトップアプリを閉じていても、ネイティブ環境に保存されたトークン使用量を Pi として取り込みます。Grok Build は ~/.grok/sessions から完了したターンを取り込みます。元の日付とモデルを保持し、再スキャンで重複計上しません。
 - **クイックアクション：** Command+1 から Command+0 が操作順に対応。新規設定の追加キー Command+N は最初の操作です。更新時も保存済みキーと解除状態を保持します。macOS の地域が中国本土の場合は元宝検索、それ以外の地域では Google が既定です。
 
-- キーボードでアイランドのモジュール、機能の切り替え、設定やツールを検索します。 「設定 → 機能 → ウィンドウ」で「コマンドパレット」をオンにします。 [コマンドパレット](https://wzz6423.github.io/zisla/help.html?lang=ja#guide-command-palette)
+- キーボードでアイランドのモジュール、機能の切り替え、設定やツールを検索します。 「設定 → 機能 → ウィンドウ」で「コマンドパレット」をオンにします。 パレットはアイランドのすりガラスまたは Liquid Glass の設定に従い、上部は黒く、下部は透けて見えます。 [コマンドパレット](https://wzz6423.github.io/zisla/help.html?lang=ja#guide-command-palette)
 
 [ユーザーヘルプ](https://wzz6423.github.io/zisla/help.html?lang=ja#help) にはクリップボード、撮影、棚、会議、AI、メディアツール、日次レポート、場所メモ・ウィンドウプレビュー、デスクトップのピン留め、再生・ミックスの手順ガイドと短い映像があります。 [macOS ガイド](mac/README.md#保存先) は出力先と依存ツールを記載します。
 

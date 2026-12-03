@@ -267,7 +267,7 @@ export const es = createCatalog({
       commandPalette: {
         title: 'Paleta de comandos',
         description:
-          'Busca con el teclado módulos de la isla, interruptores, ajustes y herramientas para abrir el destino o cambiar el estado al instante. Admite búsqueda en cualquier idioma compatible, así como en pinyin chino e iniciales. Activa Atajos de Apple en el mismo grupo de ajustes para ejecutar los atajos de este Mac, o envía solicitudes mediante un perfil de inicio de sesión importado de la CLI de IA y consulta las respuestas en la paleta. Se activa en Ajustes → Funciones → Ventana y se abre con ⌥⌘K por defecto o con el atajo global que prefieras.',
+          'Busca con el teclado módulos de la isla, interruptores, ajustes y herramientas para abrir el destino o cambiar el estado al instante. Admite búsqueda en cualquier idioma compatible, así como en pinyin chino e iniciales. Activa Atajos de Apple en el mismo grupo de ajustes para ejecutar los atajos de este Mac, o envía solicitudes mediante un perfil de inicio de sesión importado de la CLI de IA y consulta las respuestas en la paleta. Se activa en Ajustes → Funciones → Ventana y se abre con ⌥⌘K por defecto o con el atajo global que prefieras. La paleta sigue el ajuste de vidrio esmerilado o Liquid Glass de la isla, con la parte superior negra y la inferior translúcida.',
         detail: 'Búsqueda multilingüe y pinyin · Atajos de Apple y CLI de IA · ⌥⌘K por defecto',
       },
     },
@@ -334,11 +334,12 @@ export const es = createCatalog({
         "summary": "Busca con el teclado módulos de la isla, interruptores, ajustes y herramientas.",
         "entry": "Activa Paleta de comandos en Ajustes → Funciones → Ventana.",
         "steps": [
-          "Abre la paleta y escribe todo o parte del nombre. Selecciona el resultado para abrir su destino o cambiar el interruptor. Puedes buscar en cualquier idioma compatible o usar pinyin chino, como baochiliangping, bao chi liang ping o las iniciales bclp.",
+          "Abre la paleta y escribe todo o parte del nombre. Selecciona el resultado para abrir su destino o cambiar el interruptor. Puedes buscar en cualquier idioma compatible o usar pinyin chino, como baochiliangping, bao chi liang ping o las iniciales bclp. Haz clic en × para borrar la búsqueda y volver a la lista completa.",
+          "La paleta sigue el ajuste de vidrio esmerilado o Liquid Glass de la isla, con la parte superior negra y la inferior translúcida. Para incluir la paleta abierta en una captura, pulsa el atajo de captura de Zisla y arrastra para abarcarla.",
           "Activa Atajos de Apple en ese mismo grupo de ajustes para ver los atajos que ya están en este Mac. Selecciona un atajo para ejecutarlo.",
           "Elige un perfil de inicio de sesión de la CLI de IA que hayas importado, escribe una solicitud y selecciona Ejecutar. La CLI debe estar disponible y el seguimiento de progreso y uso de IA debe estar activado."
         ],
-        "shortcuts": "Usa ⌥⌘K de forma predeterminada o registra otro atajo global, como ⌘K. Usa ↑ y ↓ para desplazarte, Retorno para seleccionar y Esc para cerrar.",
+        "shortcuts": "Usa ⌥⌘K de forma predeterminada o registra otro atajo global, como ⌘K. Vuelve a pulsar este atajo o pulsa Esc para cerrar la paleta de comandos. Usa ↑ y ↓ para desplazarte y Retorno para seleccionar.",
         "permissions": "Atajos de Apple y la CLI de IA configurada aplican sus propios permisos y requisitos de inicio de sesión.",
         "output": "macOS ejecuta el atajo seleccionado. Las respuestas de la CLI se muestran en la paleta."
       },

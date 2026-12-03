@@ -25,7 +25,7 @@ Sol ve sağ bildirim panelleri gerektiğinde oluşturulur ve kuyrukları boşal�
 
 Kartlar, uygulamayı etkinleştirmeyen paneller kullanır. Varsayılan olarak masaüstü simgelerinin üstünde, normal pencerelerin altında görünür. Zisla, kayıtları uygulama destek klasöründeki desktop-pins dizininde tutar. Raf, not ve takvim kartları özgün öğeye başvurur. Pano kartları yerel kopyayı saklar.
 
-Komut Paleti, uygulamayı etkinleştirmeyen ayrı bir panel kullanır. Kullanıcı paneli açtığında klavye odağını alır. Entegrasyon açıkken seçilen UUID, `/usr/bin/shortcuts` komutuna ayrı bir argüman olarak aktarılır.
+Komut Paleti, uygulamayı etkinleştirmeyen ayrı bir panel kullanır. Kullanıcı paneli açtığında klavye odağını alır. Entegrasyon açıkken seçilen UUID, `/usr/bin/shortcuts` komutuna ayrı bir argüman olarak aktarılır. Zisla paleti ekran görüntülerine alır ve alan seçimini göstermeden önce açık paneli kapatır.
 
 ## Durum ve eşzamanlılık
 

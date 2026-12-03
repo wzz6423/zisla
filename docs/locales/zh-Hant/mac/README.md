@@ -55,7 +55,7 @@ Swift target、Bundle ID、本地資料目錄和 `zislactl` 均使用 zisla 標�
 - **音訊輸出與播放器偏好：** 從媒體區域選擇輸出設備；在設定中選擇優先播放器或自動來源，調整媒體緊湊佈局和環境音停止條件。
 - **AI 額度與重置：** 從 AI 監控和設定查看支援賬戶的剩餘額度、採樣時間、重置時間和低額度通知，包括可用的 5h/7d 視窗和 Cursor 美元預算；這與本機 token 用量歷史是不同資料。 Antigravity 的 Gemini 與 Claude/GPT 額度分別監控、展示和提醒。Gemini App 一般對話額度使用同一 Google 帳號的網站 Cookie 查詢；Gemini CLI 單獨監控。 Token 歷史會收錄 Antigravity 本機對話資料庫中儲存的用量。 AI 監控顯示執行中的 Rakazo 桌面版機器人。即使桌面應用程式已關閉，Zisla 也會從本機原生安裝匯入已記錄的 token 用量，歸入 Pi。Grok Build 從 ~/.grok/sessions 匯入已完成輪次。兩者保留原日期和模型，重複掃描不重複計數。
 
-- 在「設定 → 功能 → 視窗」開啟「命令面板」。 預設按 ⌥⌘K 開啟，也可錄製 ⌘K 或其他全域快速鍵。用 ↑ 和 ↓ 移動，Return 選取，Esc 關閉。 可以用任一支援語言搜尋，也可以輸入中文全拼 baochiliangping、bao chi liang ping，或首字母 bclp。搜尋「亮」並選取「保持亮屏」，可開啟小工具內的開關。 [命令面板](https://wzz6423.github.io/zisla/help.html?lang=zh-Hant#guide-command-palette)
+- 在「設定 → 功能 → 視窗」開啟「命令面板」。 預設按 ⌥⌘K 開啟，也可錄製 ⌘K 或其他全域快速鍵。再按一次此快速鍵或按 Esc，即可關閉命令面板。用 ↑ 和 ↓ 移動，Return 選取。 可以用任一支援語言搜尋，也可以輸入中文全拼 baochiliangping、bao chi liang ping，或首字母 bclp。搜尋「亮」並選取「保持亮屏」，可開啟小工具內的開關。 按一下 × 清除搜尋內容並顯示完整清單。 面板沿用動態島的毛玻璃或 Liquid Glass 設定，上方為黑色，下方漸變透明。 若要擷取開啟的面板，按下 Zisla 截圖快速鍵，再拖曳選取面板所在區域。 [命令面板](https://wzz6423.github.io/zisla/help.html?lang=zh-Hant#guide-command-palette)
 
 ### 快捷操作的鍵盤順序
 

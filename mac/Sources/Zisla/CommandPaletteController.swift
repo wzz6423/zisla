@@ -131,7 +131,8 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
         window.setAccessibilityLabel(window.title)
 
         let session = CommandPaletteSession(locale: languageStore.language.locale)
-        let view = CommandPaletteView(session: session, choose: { [weak self] in self?.choose($0) },
+        let view = CommandPaletteView(session: session, settingsStore: settingsStore,
+                                      choose: { [weak self] in self?.choose($0) },
                                       submit: { [weak self] in self?.submitPrompt() },
                                       back: { [weak self] in self?.returnToSearch() })
         let hosting = NSHostingView(rootView: AppLanguageEnvironment(languageStore: languageStore, content: view))
@@ -211,6 +212,8 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
         case .cliProfile:
             session.prompt = ""
             session.page = .prompt(command)
+        case .screenshot:
+            perform(command.action)
         default:
             dismiss()
             perform(command.action)

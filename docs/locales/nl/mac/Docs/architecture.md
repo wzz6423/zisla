@@ -25,7 +25,7 @@ Linker- en rechtermeldingspanelen worden op aanvraag gemaakt en verdwijnen zodra
 
 De kaarten gebruiken panelen die de app niet activeren. Ze staan standaard boven bureaubladpictogrammen en onder gewone vensters. Zisla bewaart vastgemaakte items in desktop-pins in de eigen gegevensmap. De plank, notities en agenda verwijzen naar de oorspronkelijke items. Het klembord bewaart een lokale kopie.
 
-Het opdrachtenpalet gebruikt een eigen paneel dat de app niet activeert. Bij het openen krijgt het toetsenbordfocus. Met de integratie aan geeft de selectie haar UUID als afzonderlijk argument door aan `/usr/bin/shortcuts`.
+Het opdrachtenpalet gebruikt een eigen paneel dat de app niet activeert. Bij het openen krijgt het toetsenbordfocus. Met de integratie aan geeft de selectie haar UUID als afzonderlijk argument door aan `/usr/bin/shortcuts`. Zisla legt het palet vast in de beelden van de schermen en sluit het venster voordat de selectie verschijnt.
 
 ## Toestand en gelijktijdigheid
 

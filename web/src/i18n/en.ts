@@ -266,7 +266,7 @@ export const en: SiteContent = {
       commandPalette: {
         title: 'Command Palette',
         description:
-          'Search island modules, feature switches, settings and tools from the keyboard, then jump straight to a destination or toggle a switch. Supports searching in any supported language or Chinese pinyin and initials. Optionally list and run Apple Shortcuts on your Mac, or send a prompt to an imported AI CLI login profile and read the reply in place. Enable it in Settings → Features → Window; opens with ⌥⌘K by default or any custom global shortcut.',
+          'Search island modules, feature switches, settings and tools from the keyboard, then jump straight to a destination or toggle a switch. Supports searching in any supported language or Chinese pinyin and initials. Optionally list and run Apple Shortcuts on your Mac, or send a prompt to an imported AI CLI login profile and read the reply in place. Enable it in Settings → Features → Window. Open it with ⌥⌘K or your own global shortcut. The palette follows the island’s frosted or Liquid Glass setting, with a black top and a translucent bottom.',
         detail: 'Multilingual and pinyin search · Apple Shortcuts and AI CLI · ⌥⌘K by default',
       },
     },
@@ -334,11 +334,12 @@ export const en: SiteContent = {
         "summary": "Search island modules, feature switches, settings and tools from the keyboard.",
         "entry": "In Settings → Features → Window, turn on Command Palette.",
         "steps": [
-          "Open the palette and type a name or part of a name. Choose the result to open its destination or toggle the switch. Search in any supported language or use Chinese pinyin, such as baochiliangping, bao chi liang ping, or the initials bclp.",
+          "Open the palette and type a name or part of a name. Choose the result to open its destination or toggle the switch. Search in any supported language or use Chinese pinyin, such as baochiliangping, bao chi liang ping, or the initials bclp. Click × to clear the search and show the full list.",
+          "The palette follows the island’s frosted or Liquid Glass setting, with a black top and a translucent bottom. To include the open palette in a screenshot, press the Zisla screenshot shortcut and drag around the palette.",
           "Turn on Apple Shortcuts in the same settings group to list the shortcuts already on this Mac. Select a shortcut to run it.",
           "Choose an imported AI CLI login profile, enter a prompt, and select Run. The selected CLI must be installed and AI Progress and Usage must be on."
         ],
-        "shortcuts": "Use ⌥⌘K by default, or record a different global shortcut such as ⌘K. Use ↑ and ↓ to move, Return to select, and Esc to close.",
+        "shortcuts": "Use ⌥⌘K by default, or record a different global shortcut such as ⌘K. Press this shortcut again or press Esc to close the command palette. Use ↑ and ↓ to move and Return to select.",
         "permissions": "Apple Shortcuts and the configured AI CLI apply their own permissions and sign-in requirements.",
         "output": "The selected shortcut runs in macOS. CLI replies appear in the palette."
       },

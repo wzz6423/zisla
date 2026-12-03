@@ -3827,6 +3827,7 @@
 
 "命令面板" = "Palet Perintah";
 "命令面板快捷键" = "Pintasan Palet Perintah";
+"再次按此快捷键或按 Esc 可关闭命令面板。" = "Tekan lagi pintasan ini atau tekan Esc untuk menutup Palet Perintah.";
 "请录制包含 ⌘、⌃ 或 ⌥ 的组合键" = "Rekam kombinasi yang menyertakan ⌘, ⌃, atau ⌥";
 "搜索命令" = "Cari perintah";
 "没有匹配的命令" = "Tidak ada perintah yang cocok";

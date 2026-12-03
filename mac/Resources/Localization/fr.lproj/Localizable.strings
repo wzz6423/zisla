@@ -3823,6 +3823,7 @@
 
 "命令面板" = "Palette de commandes";
 "命令面板快捷键" = "Raccourci de la palette de commandes";
+"再次按此快捷键或按 Esc 可关闭命令面板。" = "Appuyez de nouveau sur ce raccourci ou sur Esc pour fermer la palette de commandes.";
 "请录制包含 ⌘、⌃ 或 ⌥ 的组合键" = "Saisissez une combinaison comprenant ⌘, ⌃ ou ⌥";
 "搜索命令" = "Rechercher des commandes";
 "没有匹配的命令" = "Aucune commande correspondante";
