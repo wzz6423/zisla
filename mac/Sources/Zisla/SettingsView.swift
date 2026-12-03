@@ -9,7 +9,6 @@ struct SettingsView: View {
     private let petController: IslandPetController
     @ObservedObject private var settingsStore: FeatureSettingsStore
     @ObservedObject private var clipboardAssistant: ClipboardAssistantController
-    @ObservedObject private var clipboardPasteQueue: ClipboardPasteQueue
     @ObservedObject private var immediateCleanup: ImmediateCleanupController
     @StateObject private var input: SettingsInput
     @StateObject private var launchAtLogin = LaunchAtLoginController()
@@ -36,7 +35,6 @@ struct SettingsView: View {
     @State private var recordingHotkeyValidationMessage: String?
     @State private var voiceHotkeyValidationMessage: String?
     @State private var assistantHotkeyValidationMessage: String?
-    @State private var pasteQueueHotkeyValidationMessage: String?
     @State private var expandedClipboardAssistantKind: ClipboardAssistantKind?
     @State private var petEntries: [PetLibrary.Entry] = []
     @State private var currentPetID: String?
@@ -53,7 +51,6 @@ struct SettingsView: View {
         _input = StateObject(wrappedValue: input)
         _settingsStore = ObservedObject(wrappedValue: model.settingsStore)
         _clipboardAssistant = ObservedObject(wrappedValue: model.clipboardAssistant)
-        _clipboardPasteQueue = ObservedObject(wrappedValue: model.clipboardPasteQueue)
         _immediateCleanup = ObservedObject(wrappedValue: model.immediateCleanup)
         _aiUsageHistory = StateObject(wrappedValue: AIUsageHistoryController(monitor: model.aiMonitor))
     }
@@ -719,8 +716,6 @@ struct SettingsView: View {
                     if settingsStore.settings.clipboardPasteQueueEnabled {
                         clipboardPasteQueueControls
                     }
-                    rowDivider
-                    featureToggle(AppLocalization.text("剪贴板链接检测"), detail: "", symbol: "clipboard.fill", keyPath: \.clipboardDetectionEnabled)
                 }
             }
 
@@ -3731,69 +3726,31 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var clipboardPasteQueueControls: some View {
-        rowDivider
-        settingRow(title: "粘贴下一项", detail: "", isNested: true) {
-            HotkeyRecorder(hotkey: Binding(
-                get: { settingsStore.settings.clipboardPasteQueueHotkey },
-                set: { candidate in
-                    guard let candidate else { return }
-                    if let message = pasteQueueShortcutValidation(for: candidate) {
-                        pasteQueueHotkeyValidationMessage = message
-                        return
-                    }
-                    if GlobalHotkeyManager.isSystemShortcut(candidate) {
-                        pasteQueueHotkeyValidationMessage = AppLocalization.text(
-                            "%@快捷键与系统或其他应用冲突，未能启用", loc("粘贴下一项")
-                        )
-                        return
-                    }
-                    pasteQueueHotkeyValidationMessage = nil
-                    settingsStore.settings.clipboardPasteQueueHotkey = VoiceInputHotkeyPreset(
-                        keyCode: candidate.keyCode, carbonModifiers: candidate.carbonModifiers, keyDisplayName: candidate.keyDisplayName
-                    )
-                }
-            ))
-        }
-        if let message = pasteQueueHotkeyValidationMessage
-            ?? pasteQueueShortcutValidation(for: settingsStore.settings.clipboardPasteQueueHotkey)
-            ?? (model.clipboardPasteQueueShortcutUnavailable
-                ? AppLocalization.text("%@快捷键与系统或其他应用冲突，未能启用", loc("粘贴下一项"))
-                : nil) {
-            Text(message)
-                .font(.islandMicro())
-                .foregroundStyle(Color.zislaWarning)
-        }
-        rowDivider
-        settingRow(title: "队列状态", detail: ClipboardPasteQueuePresentation.stateText(clipboardPasteQueue.state, locale: locale), isNested: true) {
-            HStack {
-                switch clipboardPasteQueue.state {
-                case .idle:
-                    Button(action: clipboardPasteQueue.start) { AppLocalizedText("开始收集") }
-                case .collecting:
-                    Button(action: clipboardPasteQueue.finish) { AppLocalizedText("完成收集") }
-                    Button(action: clipboardPasteQueue.cancel) { AppLocalizedText("取消队列") }
-                case .ready, .pasting:
-                    Button(action: clipboardPasteQueue.cancel) { AppLocalizedText("取消队列") }
-                }
-            }
-        }
-        if let feedback = clipboardPasteQueue.feedback {
-            Text(loc(ClipboardPasteQueuePresentation.feedbackKey(feedback)))
-                .font(.islandMicro())
-            if feedback == .permissionRequired {
-                Button(action: model.openAssistantAccessibilitySettings) { AppLocalizedText("打开系统设置") }
-            }
+        ForEach(ClipboardPasteQueueShortcutAction.allCases) { action in
+            rowDivider
+            clipboardPasteQueueShortcutRow(for: action)
         }
     }
 
-    private func pasteQueueShortcutValidation(for candidate: VoiceInputHotkeyPreset) -> String? {
-        guard ClipboardPasteQueueShortcut.allows(candidate) else {
-            return loc("请使用 Control、Shift、Command 和一个可用的字母键")
+    private func clipboardPasteQueueShortcutRow(for action: ClipboardPasteQueueShortcutAction) -> some View {
+        settingRow(title: action.title, detail: "", isNested: true) {
+            HStack(spacing: 4) {
+                HotkeyRecorder(hotkey: Binding(
+                    get: { settingsStore.settings.clipboardPasteQueueHotkey(for: action) },
+                    set: { model.setClipboardPasteQueueHotkey($0, for: action) }
+                ))
+                if settingsStore.settings.clipboardPasteQueueHotkey(for: action) != nil {
+                    Button {
+                        model.setClipboardPasteQueueHotkey(nil, for: action)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(loc("清除快捷键"))
+                }
+            }
         }
-        if let conflict = ClipboardPasteQueuePresentation.shortcutConflict(for: candidate, in: settingsStore.settings) {
-            return AppLocalization.text("%@快捷键与%@冲突，未保存", loc("粘贴下一项"), loc(conflict))
-        }
-        return nil
     }
 
     private func featureToggle(
@@ -4814,7 +4771,11 @@ private struct HotkeyRecorder: NSViewRepresentable {
 
     func makeNSView(context: Context) -> HotkeyRecorderButton {
         let button = HotkeyRecorderButton(hotkey: hotkey, locale: locale)
-        button.onRecord = context.coordinator.record
+        let coordinator = context.coordinator
+        button.onRecord = { [weak button] recorded in
+            coordinator.record(recorded)
+            button?.hotkey = coordinator.currentHotkey
+        }
         return button
     }
 
@@ -4849,6 +4810,10 @@ private struct HotkeyRecorder: NSViewRepresentable {
 
         func update(_ parent: HotkeyRecorder) {
             self.parent = parent
+        }
+
+        var currentHotkey: VoiceInputHotkeyPreset? {
+            parent.hotkey
         }
 
         func record(_ hotkey: VoiceInputHotkeyPreset) {
@@ -5001,8 +4966,8 @@ final class HotkeyRecorderButton: NSButton {
 
     private func record(_ recordedHotkey: VoiceInputHotkeyPreset) {
         hotkey = recordedHotkey
-        onRecord?(recordedHotkey)
         stopRecording()
+        onRecord?(recordedHotkey)
         window?.makeFirstResponder(nil)
     }
 

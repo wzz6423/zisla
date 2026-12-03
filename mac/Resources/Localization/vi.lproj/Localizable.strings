@@ -3845,3 +3845,5 @@
 "无法恢复上一次复制的内容" = "Không thể khôi phục nội dung trước đó của bảng nhớ tạm";
 "已发送粘贴请求" = "Đã gửi yêu cầu dán";
 "请使用 Control、Shift、Command 和一个可用的字母键" = "Chọn một phím chữ chưa dùng cùng Control, Shift và Command";
+"停止收集" = "Dừng thu thập";
+"清空队列" = "Xóa hàng đợi";

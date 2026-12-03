@@ -17,7 +17,7 @@ Musik: „Funkorama“ von Kevin MacLeod · [CC BY 4.0](https://creativecommons.
 - **Bei Bedarf, ohne den Fokus zu übernehmen.** Klappen Sie den Bereich vom oberen Rand aus auf, heften Sie ihn bei Bedarf an und arbeiten Sie in der aktuellen App weiter.
 - **Ein Ort für laufende Arbeit.** Sehen Sie Wiedergabe, KI-Aufgaben, Downloads, Timer, E-Mails, Systemstatus und Batteriedetails, ohne ein vollständiges Dashboard zu öffnen.
 - **KI-Aktivität ohne Zugriff auf Gespräche.** zisla liest ausschließlich strukturierte Ereignisse und lokale Aktivitätsmetadaten, die zur Ermittlung des Aufgabenstatus nötig sind. Prompts und Antwortinhalte werden niemals gelesen.
-- **Die Steuerung bleibt lokal.** Module, Zwischenablageverlauf und Linkerkennung besitzen unabhängige Schalter; Berechtigungen werden erst bei der ersten Nutzung einer Funktion angefordert.
+- **Die Steuerung bleibt lokal.** Module, Zwischenablageverlauf und Schnellaktionen besitzen unabhängige Schalter; Berechtigungen werden erst bei der ersten Nutzung einer Funktion angefordert.
 
 ## Was es kann
 
@@ -119,7 +119,7 @@ zisla fordert eine Berechtigung erst an, wenn eine aktivierte Funktion sie erstm
 | Bereich | Grenze |
 | --- | --- |
 | KI-Aktivität | Liest nur strukturierte Ereignisse und lokale Aktivitätsmetadaten. Prompts und Antwortinhalte werden niemals gelesen. |
-| Zwischenablage und Dateien | Verlauf, Linkerkennung und Schnellaktionen haben separate lokale Schalter; Schnellaktionen behandeln abgeschlossene Browserdownloads und empfangene AirDrop-Dateien unabhängig vom Downloadfortschrittschalter. Die Erkennung läuft vollständig auf dem Gerät; Links und Aktionen werden erst nach ausdrücklichem Klick oder Auslöserdruck geöffnet beziehungsweise ausgeführt. Die Übergabe nutzt sicherheitsbezogene Lesezeichen und kopiert die Originaldatei nicht. |
+| Zwischenablage und Dateien | Verlauf und Schnellaktionen haben separate lokale Schalter; Schnellaktionen steuern die lokale Linkerkennung in der Zwischenablage sowie abgeschlossene Browserdownloads und empfangene AirDrop-Dateien unabhängig vom Downloadfortschrittschalter. Die Erkennung läuft vollständig auf dem Gerät; Links und Aktionen werden erst nach ausdrücklichem Klick oder Auslöserdruck geöffnet beziehungsweise ausgeführt. Die Übergabe nutzt sicherheitsbezogene Lesezeichen und kopiert die Originaldatei nicht. |
 | Notizen, E-Mail und Sprache | Notizen und E-Mail nutzen AppleScript/JXA mit Automatisierungsberechtigung. Sprachaufnahme läuft nur während aktiver Nutzung; die Transkriptaufbereitung sendet Text ausschließlich an das gewählte lokale Modell, den entfernten Anbieter oder das CLI-Profil. |
 | Browserdownloads und Medien | Nutzt öffentliche macOS-Dateifortschrittsinformationen, MediaRemote-Metadaten und Core-Audio-Ausgabestatus. Browser-Verlaufsdatenbanken werden nicht gelesen. Systemwellenformen und App-Mixing verarbeiten Audio lokal; Aufnahmen speichern Audio nur bei aktivierter entsprechender Quelle. |
 | Netzwerk | Wetter, öffentliche IP-Abfrage, Update-Spiegelwahl, Downloads, aktivierte KI-Kontingentprüfungen und Abhängigkeits-/CLI-Installation kontaktieren ihre Dienste. Optionale Übersetzung, Sprachbereinigung und KI-Aufnahmebearbeitung nutzen den gewählten Anbieter oder die CLI. Apple-Spracherkennung kann je nach System und Sprache das Netzwerk verwenden. |

@@ -17,7 +17,7 @@ macOS 14 and later are supported. macOS 26 uses Liquid Glass; macOS 14/15 fall b
 | Home | Summarizes the current Pomodoro timer, first active AI task, native downloads, and multiple browser download progresses on demand. |
 | Keyboard sounds and stats | 20 built-in keyboard voices; independently switch local typing statistics, trends, application timeline, and per-key heatmap. |
 | Handoff | Drag files, media, or links to the top trigger area to keep them in the handoff tray, reveal them in Finder, or open the system share menu. Stashed screenshots have blue, double-width cards and their own category, with image copy, PNG export, and deletion. Compress selected files and folders to ZIP, resize or convert selected images in Image Tools and return successful outputs to the tray, or import selected images, video and audio into the recording media library while keeping its current project and timeline. |
-| Clipboard | Stores a searchable local history, filters by image, URL, and file, and marks favorites; history and link detection are independent switches. New history images are queued for on-device text recognition; search their text to find the original image, or right-click an image to recognize or copy its text. Running recognition can be cancelled; background recognition does not copy text automatically. |
+| Clipboard | Stores a searchable local history, filters by image, URL, and file, and marks favorites; history and Quick Actions (including local link detection) are independent switches. New history images are queued for on-device text recognition; search their text to find the original image, or right-click an image to recognize or copy its text. Running recognition can be cancelled; background recognition does not copy text automatically. |
 | AI monitoring | Aggregates activity tasks, status, token trends, contribution heatmaps, and side notices from supported CLIs, desktop apps, and IDEs. |
 | Downloads | Uses `yt-dlp` for video and audio; without `ffmpeg`, AVFoundation wraps compatible tracks and a read-only Bilibili fallback is available. |
 | Schedule | Shows weather for the current location and up to six saved locations; view, create, and delete calendar events and reminders and mark reminders complete. The weather list shows its update time to the left of the refresh button in the header. Incomplete weather is supplemented from other sources using the most complete result; available partial data is retained when the rest cannot be fetched. |
@@ -31,13 +31,13 @@ macOS 14 and later are supported. macOS 26 uses Liquid Glass; macOS 14/15 fall b
 
 Collect text, images, and files with duplicates, then paste them one at a time in copy order. Sequential Paste is off by default.
 
-Settings → Features → Media and files → Sequential Paste. You can also open Sequential Paste from the zisla menu bar icon.
+Enable Sequential Paste and set its shortcuts in Settings → Features → Media and files → Sequential Paste. Start, finish, paste next, or cancel the queue from the zisla menu bar icon or with your configured shortcuts.
 
-1. Turn on Sequential Paste. Choose Start Collecting, then copy each item in the order you want.
-2. Choose Finish Collecting to stop listening for copies.
-3. Focus a destination that supports Paste and choose Paste Next or press its shortcut once per item. Choose Cancel Queue to clear the remaining items.
+1. Turn on Sequential Paste in Settings and optionally set shortcuts for Start Collecting, Stop Collecting, Paste Next, and Clear Queue.
+2. Start collecting from the zisla menu bar icon or your Start Collecting shortcut, copy each item in order, then stop collecting from the menu bar or your Stop Collecting shortcut.
+3. Focus a destination that supports Paste and choose Paste Next from the menu bar or press its shortcut once per item. Use the menu bar or your Clear Queue shortcut to clear remaining items.
 
-The default shortcut is ⌃⇧⌘P. To change it, choose an available letter with Control, Shift, and Command. Command+V remains the system paste shortcut. Pasting requires macOS Accessibility access. Secure fields and apps excluded in Quick Actions are skipped. Copies that the source marks private or transient are skipped.
+Paste Next defaults to ⌃⇧⌘P; Start Collecting, Stop Collecting, and Clear Queue are unset by default. Each shortcut requires Control, Shift, Command, and an available letter key, and can be cleared anytime. Invalid, conflicting, or unavailable shortcuts are cleared automatically and reported in the Dynamic Island. Command+V remains the system paste shortcut. Pasting requires macOS Accessibility access. Secure fields and apps excluded in Quick Actions are skipped. Copies that the source marks private or transient are skipped.
 
 The queue lives in memory. Turning off the feature clears it. If the target or clipboard changes before submission, or submission fails, the item stays queued for retry. A new copy takes precedence over restoring the clipboard. Copies overwritten between clipboard checks cannot be recovered.
 
@@ -248,7 +248,7 @@ The Notes module does not keep a second local copy; Apple Notes is the storage b
 - **Calendar:** Calendar and Reminders permissions are requested separately on first entry; events and reminders refresh after creation, deletion, or completion.
 - **Location:** Weather uses a one-time current-location request and does not track continuously; other locations can be searched, saved, and removed in Settings.
 - **Files and Downloads:** User-selected directories use security-scoped bookmarks; file handoff does not copy the original.
-- **Clipboard:** New installations enable history and link detection by default, with independent switches. On each `changeCount`, at most one link is recognized locally; query parameters are not logged and no clear, declare-type, or write API is called, so the universal clipboard is not replaced.
+- **Clipboard:** New installations enable history and Quick Actions (which governs local link detection) by default, with independent switches. On each `changeCount`, at most one link is recognized locally; query parameters are not logged and no clear, declare-type, or write API is called, so the universal clipboard is not replaced.
 - **Quick Actions:** Runs locally on each `changeCount` when enabled and also handles completed browser downloads and received AirDrop files. The quick trigger may use Input Monitoring for modifier-only keys and mouse side buttons; the optional quick-copy gesture also posts a synthetic ⌘C and therefore requires Accessibility. Recognition never connects to the network; opening links, searching, translating, and saving happen only after an explicit click or trigger press. The app blacklist and per-type switches control copied-content prompts; the Quick Actions switch also controls completed-transfer prompts.
 - **AI state:** Automatic detection reads only structured events and local activity metadata needed to determine task state.
 - **Voice:** Microphone and speech recognition are accessed only after an explicit user action. Recordings, raw transcripts, and organized text are managed locally; organized text is sent only to the selected local model, remote provider, or CLI profile, and remote credentials are kept in a private database.

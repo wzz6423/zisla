@@ -90,8 +90,8 @@ export const nl = createCatalog({
       clipboard: {
         name: 'Klembord',
         caption:
-          "Doorzoek lokale geschiedenis en tekst in afbeeldingen. Filter op type of bronapp, bewaar favorieten en stuur items naar Snelle notities.",
-        points: ['Geschiedenis in het eiland', 'Filteren op type', 'Snelle notities en favorieten'],
+          "Doorzoek lokale geschiedenis en tekst in afbeeldingen. Filter op type of bronapp, bewaar favorieten en stuur items naar Snelle notities. Schakel Op volgorde plakken in om tekst, afbeeldingen en bestanden in kopieervolgorde te verzamelen en ze één voor één te plakken via aanpasbare sneltoetsen of de menubalk.",
+        points: ["Geschiedenis in het eiland", "Filteren op type", "Wachtrij op volgorde plakken"],
       },
       aiMonitor: {
         name: 'AI-monitor',
@@ -329,13 +329,13 @@ export const nl = createCatalog({
       "clipboard-paste-queue": {
         "title": "Op volgorde plakken",
         "summary": "Verzamel tekst, afbeeldingen en bestanden, inclusief duplicaten, en plak ze één voor één in kopieervolgorde. Op volgorde plakken staat standaard uit.",
-        "entry": "Instellingen → Functies → Media en bestanden → Op volgorde plakken. Je kunt de functie ook openen via het zisla-symbool in de menubalk.",
+        "entry": "Schakel Op volgorde plakken in en stel de sneltoetsen in via Instellingen → Functies → Media en bestanden → Op volgorde plakken. Start of rond verzamelen af, plak het volgende item of annuleer de wachtrij via het zisla-symbool in de menubalk of met je ingestelde sneltoetsen.",
         "steps": [
-          "Schakel de functie in. Kies ‘Verzamelen starten’ en kopieer de items in de gewenste volgorde.",
-          "Kies ‘Verzamelen afronden’ om te stoppen met verzamelen.",
-          "Focus een bestemming die plakken ondersteunt. Kies per item ‘Volgend item plakken’ of druk eenmaal op de sneltoets. Kies ‘Wachtrij annuleren’ om de rest te wissen."
+          "Schakel Op volgorde plakken in bij Instellingen en stel desgewenst sneltoetsen in voor ‘Verzamelen starten’, ‘Verzamelen stoppen’, ‘Volgend item plakken’ en ‘Wachtrij wissen’.",
+          "Start het verzamelen via het zisla-symbool in de menubalk of je sneltoets voor ‘Verzamelen starten’, kopieer elk item op volgorde en stop daarna het verzamelen via de menubalk of je sneltoets voor ‘Verzamelen stoppen’.",
+          "Focus een bestemming die plakken ondersteunt en kies per item ‘Volgend item plakken’ in de menubalk of druk eenmaal op de sneltoets. Gebruik de menubalk of je sneltoets voor ‘Wachtrij wissen’ om resterende items te wissen."
         ],
-        "shortcuts": "De standaardsneltoets is ⌃⇧⌘P. Kies voor een andere sneltoets een vrije letter met Control, Shift en Command. Command+V blijft de systeemsneltoets voor plakken.",
+        "shortcuts": "‘Volgend item plakken’ gebruikt standaard ⌃⇧⌘P; ‘Verzamelen starten’, ‘Verzamelen stoppen’ en ‘Wachtrij wissen’ zijn standaard leeg. Elke sneltoets vereist Control, Shift, Command en een vrije letter en kan op elk moment worden gewist. Ongeldige, conflicterende of niet-beschikbare sneltoetsen worden automatisch gewist en gemeld in de Dynamic Island. Command+V blijft de systeemsneltoets voor plakken.",
         "permissions": "Plakken vereist macOS-toegang tot Toegankelijkheid. Beveiligde velden, apps die zijn uitgesloten in Snelle acties en als privé of tijdelijk gemarkeerde kopieën worden overgeslagen.",
         "output": "De wachtrij staat in het geheugen en wordt geleegd als je de functie uitzet. Wijzigt het doel of klembord vóór verzending, of mislukt verzending, dan blijft het item beschikbaar. Een nieuwere kopie krijgt voorrang. Tussen klembordcontroles overschreven kopieën kunnen niet worden hersteld."
       },

@@ -17,7 +17,7 @@ macOS 14 ve sonrası desteklenir. macOS 26 Liquid Glass kullanır; macOS 14/15 y
 | Ana Sayfa | Geçerli Pomodoro'yu, ilk etkin yapay zekâ görevini, yerel indirmeleri ve birden çok tarayıcı indirmesinin ilerlemesini gerektiğinde özetler. |
 | Klavye sesleri ve istatistikler | 20 yerleşik klavye sesi; yerel yazma istatistikleri, eğilimler, uygulama zaman çizelgesi ve tuş bazlı ısı haritası bağımsız açılır. |
 | Aktarım | Dosya, medya veya bağlantıları üst alana sürükleyerek tepside tutun, Finder'da gösterin veya paylaşın. Saklanan ekran görüntüleri mavi çift genişlikli kartlar ve ayrı kategori kullanır; görüntü kopyalama, PNG dışa aktarma ve silme sunar. Seçilen dosya ve klasörleri ZIP'e sıkıştırın, Görüntü Araçları'nda seçilen görüntüleri boyutlandırın veya dönüştürün ve başarılı çıktıları tepsiye geri alın; ya da görüntü, video ve sesi mevcut proje ve zaman çizelgesini koruyarak kayıt medya kitaplığına aktarın. |
-| Pano | Aranabilir yerel geçmiş tutar, görüntü/URL/dosya filtreleri ve favoriler sunar; geçmiş ve bağlantı algılama ayrıdır. Yeni geçmiş görüntüleri cihazda metin tanımaya alınır; metinle özgün görüntüyü bulun veya sağ tıklayarak tanıyın ya da kopyalayın. Devam eden tanıma iptal edilebilir; arka plan tanıma metni otomatik kopyalamaz. |
+| Pano | Aranabilir yerel geçmiş tutar, görüntü/URL/dosya filtreleri ve favoriler sunar; geçmiş ve Hızlı Eylemler (yerel bağlantı algılama dahil) ayrı anahtarlara sahiptir. Yeni geçmiş görüntüleri cihazda metin tanımaya alınır; metinle özgün görüntüyü bulun veya sağ tıklayarak tanıyın ya da kopyalayın. Devam eden tanıma iptal edilebilir; arka plan tanıma metni otomatik kopyalamaz. |
 | Yapay Zekâ İzleme | Desteklenen CLI, masaüstü uygulaması ve IDE'lerden görevleri, durumları, token eğilimlerini, katkı haritalarını ve yan bildirimleri toplar. |
 | İndirmeler | Video ve ses için `yt-dlp`; `ffmpeg` yoksa AVFoundation uyumlu kanalları paketler ve Bilibili salt okunur alternatif sunar. |
 | Ajanda | Geçerli konum ve en fazla altı kayıtlı yer için hava durumu; etkinlik ve anımsatıcıları görüntüleme, oluşturma, silme ve anımsatıcı tamamlama. Hava durumu listesinin güncelleme zamanı, başlık satırında yenileme düğmesinin solunda görünür. Hava durumu verileri eksikse diğer kaynaklar en kapsamlı sonucu tamamlar; kalan veriler alınamazsa mevcut veriler korunur. |
@@ -31,13 +31,13 @@ macOS 14 ve sonrası desteklenir. macOS 26 Liquid Glass kullanır; macOS 14/15 y
 
 Metinleri, görselleri ve dosyaları tekrarlarıyla birlikte toplayıp kopyalandıkları sırada tek tek yapıştırın. Sırayla Yapıştır varsayılan olarak kapalıdır.
 
-Ayarlar → Özellikler → Ortam ve dosyalar → Sırayla Yapıştır. Bu özelliği menü çubuğundaki zisla simgesinden de açabilirsiniz.
+Ayarlar → Özellikler → Ortam ve dosyalar → Sırayla Yapıştır bölümünden özelliği etkinleştirip kısayollarını ayarlayın. Toplamayı başlatma, bitirme, sonraki öğeyi yapıştırma veya kuyruğu iptal etme işlemlerini menü çubuğundaki zisla simgesinden ya da ayarladığınız kısayollarla yapın.
 
-1. Sırayla Yapıştır’ı etkinleştirin. “Toplamayı Başlat”ı seçin ve öğeleri istediğiniz sırayla kopyalayın.
-2. Kopyaları toplamayı durdurmak için “Toplamayı Bitir”i seçin.
-3. Yapıştırmayı destekleyen bir hedefe odaklanın. Her öğe için “Sonraki Öğeyi Yapıştır”ı seçin veya kısayoluna bir kez basın. Kalan öğeleri silmek için “Kuyruğu İptal Et”i seçin.
+1. Ayarlar’da Sırayla Yapıştır’ı etkinleştirin ve isteğe bağlı olarak “Toplamayı Başlat”, “Toplamayı Durdur”, “Sonraki Öğeyi Yapıştır” ve “Kuyruğu Temizle” için kısayollar belirleyin.
+2. Menü çubuğundaki zisla simgesinden veya “Toplamayı Başlat” kısayoluyla toplamayı başlatın, öğeleri sırayla kopyalayın, ardından menü çubuğundan veya “Toplamayı Durdur” kısayoluyla toplamayı durdurun.
+3. Yapıştırmayı destekleyen bir hedefe odaklanın ve her öğe için menü çubuğundan “Sonraki Öğeyi Yapıştır”ı seçin veya kısayoluna bir kez basın. Kalan öğeleri silmek için menü çubuğunu veya “Kuyruğu Temizle” kısayolunu kullanın.
 
-Varsayılan kısayol ⌃⇧⌘P’dir. Değiştirmek için Control, Shift ve Command ile kullanılabilir bir harf seçin. Command+V sistemin yapıştırma kısayolu olarak kalır. Yapıştırma için macOS Erişilebilirlik izni gerekir. Güvenli alanlar, Hızlı Eylemler’de hariç tutulan uygulamalar ve özel veya geçici olarak işaretlenen kopyalar atlanır.
+“Sonraki Öğeyi Yapıştır” varsayılan olarak ⌃⇧⌘P kullanır; “Toplamayı Başlat”, “Toplamayı Durdur” ve “Kuyruğu Temizle” varsayılan olarak boştur. Her kısayol Control, Shift, Command ve kullanılabilir bir harf gerektirir ve istenildiğinde temizlenebilir. Geçersiz, çakışan veya kullanılamayan kısayollar otomatik olarak temizlenir ve Dinamik Ada’da hata bildirimi gösterilir. Command+V sistemin yapıştırma kısayolu olarak kalır. Yapıştırma için macOS Erişilebilirlik izni gerekir. Güvenli alanlar, Hızlı Eylemler’de hariç tutulan uygulamalar ve özel veya geçici olarak işaretlenen kopyalar atlanır.
 
 Kuyruk bellekte kalır ve özellik kapatılınca temizlenir. Göndermeden önce hedef veya pano değişirse ya da gönderim başarısız olursa öğe yeniden denemek için kuyrukta kalır. En yeni kopya korunur. Pano denetimleri arasında üzerine yazılmış kopyalar geri getirilemez.
 
@@ -248,7 +248,7 @@ Markdown notlarında tek kaynak Apple Notlar'dır. Mevcut notları oluşturabili
 - **Takvim:** Takvim/Anımsatıcı ilk girişte ayrı izin ister, ekleme/silme/tamamlama sonrası yenilenir.
 - **Konum:** Hava bir kez konum ister, sürekli izlemez; diğer yerler Ayarlar'da aranır, kaydedilir, silinir.
 - **Dosya ve indirmeler:** Seçilen klasörler güvenlik kapsamlı yer imi kullanır; aktarım özgünleri kopyalamaz.
-- **Pano:** Yeni kurulumlarda geçmiş ve bağlantı ayrı açıktır. Her `changeCount` en fazla bir yerel bağlantı tanır; sorgu parametresi kaydedilmez ve temizleme/tür bildirme/yazma API'si çağrılmaz, evrensel pano değiştirilmez.
+- **Pano:** Yeni kurulumlarda geçmiş ve Hızlı Eylemler (yerel bağlantı algılamasını yönetir) ayrı anahtarlarla açıktır. Her `changeCount` en fazla bir yerel bağlantı tanır; sorgu parametresi kaydedilmez ve temizleme/tür bildirme/yazma API'si çağrılmaz, evrensel pano değiştirilmez.
 - **Hızlı İşlemler:** Açıkken her `changeCount` yerel çalışır, biten indirme/AirDrop da işlenir. Değiştirici ve fare yan tuşu Giriş İzleme gerektirebilir; hızlı kopya sentetik ⌘C gönderir, Erişilebilirlik ister. Tanıma ağı kullanmaz; açma, arama, çeviri, kaydetme açık eylem gerektirir. Engel listesi/türler kopya bildirimlerini; anahtar tamamlanmış aktarımı da denetler.
 - **Yapay zekâ durumu:** Yalnızca gereken yapılandırılmış olay ve yerel meta veriler okunur.
 - **Ses:** Mikrofon/tanıma açık kullanıcı eyleminden sonra açılır. Kayıt, ham ve düzenlenmiş metin yereldir; düzenlenmiş metin yalnızca seçili model/sağlayıcı/CLI profiline gider, uzak kimlik bilgileri özel veritabanındadır.

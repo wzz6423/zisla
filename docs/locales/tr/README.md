@@ -17,7 +17,7 @@ Müzik: Kevin MacLeod'dan “Funkorama” · [CC BY 4.0](https://creativecommons
 - **Gerektiğinde açılır, odağı almaz.** Üst kenardan genişletin, gerektiğinde sabitleyin ve mevcut uygulamada çalışmayı sürdürün.
 - **Devam eden işler için tek alan.** Tam bir gösterge paneli açmadan oynatılan medyayı, yapay zekâ görevlerini, indirmeleri, sayaçları, postaları, sistem durumunu ve pil bilgilerini görün.
 - **Konuşmalara erişmeden yapay zekâ etkinliği.** zisla yalnızca görev durumunu belirlemek için gereken yapılandırılmış olayları ve yerel etkinlik meta verilerini okur. İstemleri veya yanıtların içeriğini hiçbir zaman okumaz.
-- **Denetimler yerel kalır.** Modüller, pano geçmişi ve bağlantı algılama bağımsız anahtarlara sahiptir; izinler yalnızca bir özellik ilk kez kullanıldığında istenir.
+- **Denetimler yerel kalır.** Modüller, pano geçmişi ve Hızlı Eylemler bağımsız anahtarlara sahiptir; izinler yalnızca bir özellik ilk kez kullanıldığında istenir.
 
 ## Neler yapabilir
 
@@ -119,7 +119,7 @@ zisla, etkin bir özelliğin ilk kez ihtiyaç duyduğu anda izin ister. Modülle
 | Kapsam | Sınır |
 | --- | --- |
 | Yapay zekâ etkinliği | Yalnızca yapılandırılmış olayları ve yerel etkinlik meta verilerini okur. İstemleri ve yanıt içeriklerini okumaz. |
-| Pano ve dosyalar | Pano geçmişi, bağlantı algılama ve Hızlı İşlemler ayrı yerel anahtarlardır; Hızlı İşlemler tamamlanan indirmeleri ve AirDrop dosyalarını tarayıcı ilerleme anahtarından bağımsız işler. Tanıma tamamen cihazdadır; bağlantı açma ve işlem çalıştırma yalnızca açık tıklama veya tetikleyici basışıyla olur. Aktarım güvenlik kapsamlı yer imleri kullanır, özgün dosyayı kopyalamaz. |
+| Pano ve dosyalar | Pano geçmişi ve Hızlı Eylemler ayrı yerel anahtarlardır; Hızlı Eylemler panodaki yerel bağlantı algılamasını ve tamamlanan indirmeler ile AirDrop dosyalarını tarayıcı ilerleme anahtarından bağımsız işler. Tanıma tamamen cihazdadır; bağlantı açma ve işlem çalıştırma yalnızca açık tıklama veya tetikleyici basışıyla olur. Aktarım güvenlik kapsamlı yer imleri kullanır, özgün dosyayı kopyalamaz. |
 | Notlar, posta ve ses | Notlar ve Posta, otomasyon izniyle AppleScript/JXA kullanır. Ses yalnızca etkin kullanımda kaydedilir; transkript düzenleme metni yalnızca seçilen yerel modele, uzak sağlayıcıya veya CLI profiline gönderir. |
 | Tarayıcı indirmeleri ve medya | macOS'un genel dosya ilerlemesi, MediaRemote meta verileri ve Core Audio çıkış durumu kullanılır. Tarayıcı geçmişi veritabanları okunmaz. Sistem dalga biçimleri ve uygulama karıştırma sesi yerel işler; kayıt yalnızca ilgili kaynak açıkken sesi saklar. |
 | Ağ | Hava durumu, genel IP sorgusu, güncelleme aynası seçimi, indirmeler, açık hesap kota denetimleri ve bağımlılık/CLI kurulumu ilgili hizmetlere bağlanır. İsteğe bağlı çeviri, ses temizleme ve yapay zekâ kayıt düzenleme seçilen sağlayıcıyı veya CLI'yı kullanır. Apple konuşma tanıma, sistem ve dil desteğine göre ağı kullanabilir. |

@@ -17,7 +17,7 @@ Music: “Funkorama” by Kevin MacLeod · [CC BY 4.0](https://creativecommons.o
 - **On demand, without stealing focus.** Expand it from the top edge, pin it when needed, and keep working in the current app.
 - **One place for active work.** See now playing, AI tasks, downloads, timers, mail, system status, and battery details without opening a full dashboard.
 - **AI activity without conversation access.** zisla reads only structured events and local activity metadata needed to determine task state. It never reads prompts or answer bodies.
-- **Controls remain local.** Modules, clipboard history, and link detection are independent switches; permissions are requested only when a feature is first used.
+- **Controls remain local.** Modules, clipboard history, and Quick Actions are independent switches; permissions are requested only when a feature is first used.
 
 ## What it can do
 
@@ -119,7 +119,7 @@ zisla requests a permission only when an enabled feature first needs it. You can
 | Scope | Boundary |
 | --- | --- |
 | AI activity | Reads only structured events and local activity metadata. Prompts and answer bodies are never read. |
-| Clipboard and files | Clipboard history, link detection, and Quick Actions are separate local switches; Quick Actions handles completed browser downloads and received AirDrop files independently of the browser download progress switch. Recognition runs entirely on-device, and opening links or running actions happens only after an explicit click or trigger press. Handoff uses security-scoped bookmarks and does not copy the original file. |
+| Clipboard and files | Clipboard history and Quick Actions are separate local switches; Quick Actions handles local clipboard link detection as well as completed browser downloads and received AirDrop files independently of the browser download progress switch. Recognition runs entirely on-device, and opening links or running actions happens only after an explicit click or trigger press. Handoff uses security-scoped bookmarks and does not copy the original file. |
 | Notes, Mail, and voice | Notes and Mail use AppleScript/JXA with automation authorization. Voice records only while active; transcript organization sends text only to the selected local model, remote provider, or CLI profile. |
 | Browser downloads and media | Uses macOS public file-progress information, MediaRemote metadata, and Core Audio output state. It does not read browser history databases. System waveforms and application mixing process audio locally; recording saves audio only when the corresponding source is enabled. |
 | Network | Weather, public-IP lookup, update mirror selection, downloads, enabled AI account-allowance checks, and dependency/CLI installation contact their services. Optional translation, voice cleanup, and recording AI edits use the selected provider or CLI. Apple speech recognition may use the network according to system and language support. |

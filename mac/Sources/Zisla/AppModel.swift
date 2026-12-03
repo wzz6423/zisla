@@ -590,7 +590,6 @@ final class AppModel: ObservableObject {
     let clipboardHistory = ClipboardHistoryStore(imageTextRecognizer: { try await ClipboardImageTextRecognition.recognize($0) })
     let clipboardHistoryMonitor = ClipboardHistoryMonitor()
     lazy var clipboardPasteQueue = ClipboardPasteQueue(monitor: clipboardHistoryMonitor)
-    @Published private(set) var clipboardPasteQueueShortcutUnavailable = false
     /// Copy assistant: recognizes copied content and shows a toast with a next-step action.
     let clipboardAssistant = ClipboardAssistantController()
     let pomodoro = PomodoroService()
@@ -733,8 +732,9 @@ final class AppModel: ObservableObject {
     }()
     private let downloadService = DownloadService()
     private let hotkeyManager = GlobalHotkeyManager()
-    private let clipboardPasteQueueHotkeyManager = GlobalHotkeyManager()
-    private var registeredClipboardPasteQueueHotkey: VoiceInputHotkeyPreset?
+    private let clipboardPasteQueueHotkeyManagers: [ClipboardPasteQueueShortcutAction: GlobalHotkeyManager] =
+        Dictionary(uniqueKeysWithValues: ClipboardPasteQueueShortcutAction.allCases.map { ($0, GlobalHotkeyManager()) })
+    private var registeredClipboardPasteQueueHotkeys: [ClipboardPasteQueueShortcutAction: VoiceInputHotkeyPreset] = [:]
     private let windowPreview = WindowPreviewController()
     private let voicePostProcessingQueue = VoicePostProcessingQueue()
     /// Serial voice-processing runs share one pair of wing notices; removed when the last run finishes.
@@ -873,12 +873,6 @@ final class AppModel: ObservableObject {
             self.handleCapturedClipboardContent(content)
         }
         clipboardMonitor.shouldIgnoreChange = { [weak self] in self?.clipboardPasteQueue.ownsChange($0) == true }
-        clipboardPasteQueue.$state.map(Self.pasteQueueUsesShortcut).removeDuplicates().dropFirst()
-            .sink { [weak self] active in
-                guard let self else { return }
-                self.updateClipboardPasteQueueShortcut(settings: self.settingsStore.settings, active: active)
-            }
-            .store(in: &cancellables)
         clipboardPasteQueue.$feedback.compactMap { $0 }
             .sink { [weak self] feedback in
                 self?.transientMessage = AppLocalization.text(ClipboardPasteQueuePresentation.feedbackKey(feedback))
@@ -1390,8 +1384,7 @@ final class AppModel: ObservableObject {
         backgroundSounds.stop()
         hotkeyManager.unregister()
         clipboardPasteQueue.stop()
-        clipboardPasteQueueHotkeyManager.unregister()
-        registeredClipboardPasteQueueHotkey = nil
+        unregisterAllClipboardPasteQueueHotkeys()
         clipboardMonitor.setEnabled(false)
         clipboardHistoryMonitor.setEnabled(false)
         clipboardAssistant.setTriggers(hotkey: nil, mouseButton: nil, dismissHotkey: nil)
@@ -2080,35 +2073,182 @@ final class AppModel: ObservableObject {
         clipboardPasteQueue.pasteNext(excluding: settings.clipboardAssistantBlacklist)
     }
 
-    private static func pasteQueueUsesShortcut(_ state: ClipboardPasteQueue.State) -> Bool {
-        switch state {
-        case .idle, .collecting: false
-        case .ready, .pasting: true
+    func setClipboardPasteQueueHotkey(
+        _ candidate: VoiceInputHotkeyPreset?,
+        for action: ClipboardPasteQueueShortcutAction
+    ) {
+        var settings = settingsStore.settings
+        var notice = transientMessage
+        Self.applyClipboardPasteQueueShortcut(
+            candidate,
+            for: action,
+            settings: &settings,
+            locale: languageStore.language.locale,
+            transientMessage: &notice,
+            register: { @MainActor [weak self] hotkey in
+                self?.registerClipboardPasteQueueHotkey(hotkey, for: action) ?? .registrationFailed
+            },
+            unregister: { @MainActor [weak self] in
+                self?.unregisterClipboardPasteQueueHotkey(for: action)
+            }
+        )
+        if transientMessage != notice {
+            transientMessage = notice
+        }
+        if settingsStore.settings != settings {
+            settingsStore.settings = settings
         }
     }
 
-    private func updateClipboardPasteQueueShortcut(settings: FeatureSettings, active: Bool) {
-        let hotkey = settings.clipboardPasteQueueHotkey
-        guard active, settings.clipboardPasteQueueEnabled,
-              ClipboardPasteQueueShortcut.allows(hotkey),
-              ClipboardPasteQueuePresentation.shortcutConflict(for: hotkey, in: settings) == nil else {
-            clipboardPasteQueueHotkeyManager.unregister()
-            registeredClipboardPasteQueueHotkey = nil
-            if clipboardPasteQueueShortcutUnavailable { clipboardPasteQueueShortcutUnavailable = false }
-            return
+    static func applyClipboardPasteQueueShortcut(
+        _ candidate: VoiceInputHotkeyPreset?,
+        for action: ClipboardPasteQueueShortcutAction,
+        settings: inout FeatureSettings,
+        locale: Locale,
+        transientMessage: inout String?,
+        isSystemShortcut: @MainActor (VoiceInputHotkeyPreset) -> Bool = GlobalHotkeyManager.isSystemShortcut,
+        register: @MainActor (VoiceInputHotkeyPreset) -> GlobalHotkeyRegistrationResult,
+        unregister: @MainActor () -> Void
+    ) {
+        let shouldRegister = settings.clipboardPasteQueueEnabled
+        let outcome = ClipboardPasteQueuePresentation.applyShortcutChange(
+            candidate,
+            for: action,
+            settings: &settings,
+            locale: locale,
+            isSystemShortcut: isSystemShortcut,
+            register: { hotkey in shouldRegister ? register(hotkey) : .registered }
+        )
+        switch outcome {
+        case .cleared:
+            unregister()
+        case .saved:
+            break
+        case .rejected(let message):
+            unregister()
+            transientMessage = message
         }
-        guard registeredClipboardPasteQueueHotkey != hotkey else { return }
-        if GlobalHotkeyManager.isSystemShortcut(hotkey) {
-            clipboardPasteQueueHotkeyManager.unregister()
-            registeredClipboardPasteQueueHotkey = nil
-            clipboardPasteQueueShortcutUnavailable = true
-            return
+    }
+
+    static func syncClipboardPasteQueueShortcuts(
+        settings: FeatureSettings,
+        locale: Locale,
+        transientMessage: inout String?,
+        isSystemShortcut: @MainActor (VoiceInputHotkeyPreset) -> Bool = GlobalHotkeyManager.isSystemShortcut,
+        register: @MainActor (VoiceInputHotkeyPreset, ClipboardPasteQueueShortcutAction) -> GlobalHotkeyRegistrationResult,
+        unregister: @MainActor (ClipboardPasteQueueShortcutAction) -> Void,
+        unregisterAll: @MainActor () -> Void
+    ) -> [(ClipboardPasteQueueShortcutAction, VoiceInputHotkeyPreset)] {
+        guard settings.clipboardPasteQueueEnabled else {
+            unregisterAll()
+            return []
         }
-        let result = clipboardPasteQueueHotkeyManager.register(keyCode: hotkey.keyCode, modifiers: hotkey.carbonModifiers) { [weak self] in
-            self?.pasteNextClipboardQueueItem()
+        var updatedSettings = settings
+        var rejectedActions: [(ClipboardPasteQueueShortcutAction, VoiceInputHotkeyPreset)] = []
+        var latestError: String?
+        for action in ClipboardPasteQueueShortcutAction.allCases {
+            guard let hotkey = updatedSettings.clipboardPasteQueueHotkey(for: action) else {
+                unregister(action)
+                continue
+            }
+            let outcome = ClipboardPasteQueuePresentation.applyShortcutChange(
+                hotkey,
+                for: action,
+                settings: &updatedSettings,
+                locale: locale,
+                isSystemShortcut: isSystemShortcut,
+                register: { normalized in register(normalized, action) }
+            )
+            if case .rejected(let message) = outcome {
+                unregister(action)
+                rejectedActions.append((action, hotkey))
+                latestError = message
+            }
         }
-        registeredClipboardPasteQueueHotkey = result == .registered ? hotkey : nil
-        clipboardPasteQueueShortcutUnavailable = result != .registered
+        if let latestError {
+            transientMessage = latestError
+        }
+        return rejectedActions
+    }
+
+    private func performClipboardPasteQueueAction(_ action: ClipboardPasteQueueShortcutAction) {
+        guard settingsStore.settings.clipboardPasteQueueEnabled else { return }
+        switch action {
+        case .start:
+            clipboardPasteQueue.start()
+        case .stop:
+            clipboardPasteQueue.finish()
+        case .pasteNext:
+            pasteNextClipboardQueueItem()
+        case .clear:
+            clipboardPasteQueue.cancel()
+        }
+    }
+
+    private func updateClipboardPasteQueueShortcuts(settings: FeatureSettings) {
+        var notice = transientMessage
+        let rejectedActions = Self.syncClipboardPasteQueueShortcuts(
+            settings: settings,
+            locale: languageStore.language.locale,
+            transientMessage: &notice,
+            register: { @MainActor [weak self] normalized, action in
+                self?.registerClipboardPasteQueueHotkey(normalized, for: action) ?? .registrationFailed
+            },
+            unregister: { @MainActor [weak self] action in
+                self?.unregisterClipboardPasteQueueHotkey(for: action)
+            },
+            unregisterAll: { @MainActor [weak self] in
+                self?.unregisterAllClipboardPasteQueueHotkeys()
+            }
+        )
+        if transientMessage != notice {
+            transientMessage = notice
+        }
+        if !rejectedActions.isEmpty {
+            var current = settingsStore.settings
+            var changed = false
+            for (action, rejectedHotkey) in rejectedActions
+                where current.clipboardPasteQueueHotkey(for: action) == rejectedHotkey {
+                current.setClipboardPasteQueueHotkey(nil, for: action)
+                changed = true
+            }
+            if changed {
+                settingsStore.settings = current
+            }
+        }
+    }
+
+    private func registerClipboardPasteQueueHotkey(
+        _ hotkey: VoiceInputHotkeyPreset,
+        for action: ClipboardPasteQueueShortcutAction
+    ) -> GlobalHotkeyRegistrationResult {
+        if registeredClipboardPasteQueueHotkeys[action] == hotkey {
+            return .registered
+        }
+        guard let manager = clipboardPasteQueueHotkeyManagers[action] else {
+            return .registrationFailed
+        }
+        let result = manager.register(keyCode: hotkey.keyCode, modifiers: hotkey.carbonModifiers) { [weak self] in
+            self?.performClipboardPasteQueueAction(action)
+        }
+        if result == .registered {
+            registeredClipboardPasteQueueHotkeys[action] = hotkey
+        } else {
+            registeredClipboardPasteQueueHotkeys.removeValue(forKey: action)
+        }
+        return result
+    }
+
+    private func unregisterClipboardPasteQueueHotkey(for action: ClipboardPasteQueueShortcutAction) {
+        clipboardPasteQueueHotkeyManagers[action]?.unregister()
+        registeredClipboardPasteQueueHotkeys.removeValue(forKey: action)
+    }
+
+    private func unregisterAllClipboardPasteQueueHotkeys() {
+        for manager in clipboardPasteQueueHotkeyManagers.values {
+            manager.unregister()
+        }
+        registeredClipboardPasteQueueHotkeys.removeAll()
     }
 
     func copyClipboardHistoryItem(_ item: ClipboardHistoryItem) {
@@ -3733,7 +3873,7 @@ final class AppModel: ObservableObject {
         }
         if selectedModule == .agenda { refreshAgendaIfEnabled() }
         clipboardMonitor.setEnabled(
-            settings.clipboardDetectionEnabled
+            settings.clipboardAssistantEnabled
         )
         clipboardHistory.setImageRecognitionEnabled(settings.clipboardHistoryEnabled)
         clipboardPasteQueue.setEnabled(settings.clipboardPasteQueueEnabled)
@@ -3814,7 +3954,7 @@ final class AppModel: ObservableObject {
             voiceInput.cancel()
             hotkeyManager.unregister()
         }
-        updateClipboardPasteQueueShortcut(settings: settings, active: Self.pasteQueueUsesShortcut(clipboardPasteQueue.state))
+        updateClipboardPasteQueueShortcuts(settings: settings)
         refreshToolboxReminderNotice()
 
     }

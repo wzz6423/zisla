@@ -17,7 +17,7 @@ Musica: “Funkorama” di Kevin MacLeod · [CC BY 4.0](https://creativecommons.
 - **Disponibile quando serve, senza sottrarre il focus.** Espandilo dal bordo superiore, fissalo se necessario e continua a lavorare nell'app corrente.
 - **Un unico posto per le attività in corso.** Consulta riproduzione, attività AI, download, timer, posta, stato del sistema e batteria senza aprire una dashboard completa.
 - **Attività AI senza accesso alle conversazioni.** zisla legge solo gli eventi strutturati e i metadati locali necessari a determinare lo stato delle attività. Non legge mai prompt o contenuti delle risposte.
-- **Controlli locali.** Moduli, cronologia degli appunti e rilevamento dei link hanno interruttori indipendenti; le autorizzazioni vengono richieste solo al primo utilizzo della funzione.
+- **Controlli locali.** Moduli, cronologia degli appunti e Azioni rapide hanno interruttori indipendenti; le autorizzazioni vengono richieste solo al primo utilizzo della funzione.
 
 ## Cosa può fare
 
@@ -119,7 +119,7 @@ zisla richiede un'autorizzazione solo quando una funzione abilitata ne ha bisogn
 | Ambito | Limite |
 | --- | --- |
 | Attività AI | Legge soltanto eventi strutturati e metadati locali. Non legge mai prompt o testo delle risposte. |
-| Appunti e file | Cronologia, rilevamento dei link e azioni rapide sono interruttori locali separati. Le azioni rapide gestiscono download completati e file AirDrop ricevuti indipendentemente dall'avanzamento dei download del browser. Il riconoscimento avviene interamente sul dispositivo; i link e le azioni si aprono solo dopo un clic o un comando esplicito. Il trasferimento usa segnalibri con ambito di sicurezza e non copia il file originale. |
+| Appunti e file | Cronologia e Azioni rapide sono interruttori locali separati. Azioni rapide gestisce il rilevamento locale dei link negli appunti, oltre ai download completati e ai file AirDrop ricevuti, indipendentemente dall'avanzamento dei download del browser. Il riconoscimento avviene interamente sul dispositivo; i link e le azioni si aprono solo dopo un clic o un comando esplicito. Il trasferimento usa segnalibri con ambito di sicurezza e non copia il file originale. |
 | Note, posta e voce | Note e Mail usano AppleScript/JXA con l'autorizzazione Automazione. La voce viene registrata solo mentre la funzione è attiva; l'organizzazione della trascrizione invia testo solo al modello locale, provider remoto o profilo CLI selezionato. |
 | Download del browser e media | Usa informazioni pubbliche di avanzamento file di macOS, metadati MediaRemote e stato di uscita Core Audio. Non legge i database della cronologia del browser. Forme d'onda di sistema e mixer elaborano audio localmente; le registrazioni salvano audio solo quando la sorgente corrispondente è abilitata. |
 | Rete | Meteo, ricerca dell'IP pubblico, selezione del mirror di aggiornamento, download, verifiche delle quote AI abilitate e installazione di dipendenze/CLI contattano i rispettivi servizi. Traduzione, pulizia vocale e modifiche AI delle registrazioni usano il provider o la CLI selezionati. Il riconoscimento vocale Apple può usare la rete secondo il supporto di sistema e lingua. |

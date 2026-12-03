@@ -3845,3 +3845,5 @@
 "无法恢复上一次复制的内容" = "Impossibile ripristinare il contenuto precedente degli appunti";
 "已发送粘贴请求" = "Richiesta di incolla inviata";
 "请使用 Control、Shift、Command 和一个可用的字母键" = "Scegli una lettera libera con Controllo, Maiuscole e Comando";
+"停止收集" = "Interrompi raccolta";
+"清空队列" = "Svuota coda";

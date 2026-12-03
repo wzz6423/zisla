@@ -88,8 +88,8 @@ export const de: SiteContent = {
       clipboard: {
         name: 'Zwischenablage',
         caption:
-          "Durchsuche den lokalen Verlauf und Text in Bildern. Filtere nach Typ oder Quell-App, speichere Favoriten und sende Einträge an Schnellnotizen.",
-        points: ['Verlauf in der Island', 'Filter nach Typ', 'Kurznotizen und Favoriten'],
+          "Durchsuche den lokalen Verlauf und Text in Bildern. Filtere nach Typ oder Quell-App, speichere Favoriten und sende Einträge an Schnellnotizen. Aktiviere Einfügen in Kopierreihenfolge, um Text, Bilder und Dateien nacheinander zu sammeln und per eigenem Tastenkürzel oder Menüleiste einzeln einzufügen.",
+        points: ["Verlauf in der Island", "Filter nach Typ", "Warteschlange in Kopierreihenfolge"],
       },
       aiMonitor: {
         name: 'KI-Überblick',
@@ -359,13 +359,13 @@ export const de: SiteContent = {
       "clipboard-paste-queue": {
         "title": "Einfügen in Kopierreihenfolge",
         "summary": "Sammle Text, Bilder und Dateien samt Duplikaten. Füge dann jedes Element in der Kopierreihenfolge ein. Die Funktion ist standardmäßig aus.",
-        "entry": "Einstellungen → Funktionen → Medien und Dateien → Einfügen in Kopierreihenfolge. Die Funktion steht auch im Menü des zisla-Symbols zur Verfügung.",
+        "entry": "Aktiviere Einfügen in Kopierreihenfolge und richte die Tastenkürzel unter Einstellungen → Funktionen → Medien und Dateien → Einfügen in Kopierreihenfolge ein. Starte oder beende das Sammeln, füge das nächste Element ein oder verwirf die Warteschlange über das zisla-Menüleisten-Symbol oder deine festgelegten Kürzel.",
         "steps": [
-          "Aktiviere die Funktion und wähle „Sammeln starten“. Kopiere die Elemente in der gewünschten Reihenfolge.",
-          "Wähle „Sammeln beenden“, um keine weiteren Kopien zu übernehmen.",
-          "Fokussiere ein Ziel, das Einfügen unterstützt. Wähle pro Element einmal „Nächstes Element einfügen“ oder drücke das zugehörige Tastenkürzel. „Warteschlange verwerfen“ löscht die verbleibenden Elemente."
+          "Aktiviere Einfügen in Kopierreihenfolge in den Einstellungen und lege bei Bedarf Tastenkürzel für „Sammeln starten“, „Sammeln stoppen“, „Nächstes Element einfügen“ und „Warteschlange leeren“ fest.",
+          "Starte das Sammeln über das zisla-Menüleisten-Symbol oder das Kürzel „Sammeln starten“, kopiere die Elemente in der gewünschten Reihenfolge und beende das Sammeln über die Menüleiste oder das Kürzel „Sammeln stoppen“.",
+          "Fokussiere ein Ziel, das Einfügen unterstützt, und wähle pro Element einmal „Nächstes Element einfügen“ in der Menüleiste oder drücke das zugehörige Kürzel. Nutze die Menüleiste oder das Kürzel „Warteschlange leeren“, um verbleibende Elemente zu löschen."
         ],
-        "shortcuts": "Das Standardkürzel ist ⌃⇧⌘P. Wähle für ein eigenes Kürzel einen freien Buchstaben mit Control, Shift und Command. Command+V bleibt das Systemkürzel zum Einfügen.",
+        "shortcuts": "„Nächstes Element einfügen“ nutzt standardmäßig ⌃⇧⌘P; „Sammeln starten“, „Sammeln stoppen“ und „Warteschlange leeren“ sind standardmäßig nicht belegt. Jedes Tastenkürzel erfordert Control, Shift, Command und einen freien Buchstaben und lässt sich jederzeit löschen. Ungültige, kollidierende oder nicht verfügbare Kürzel werden automatisch geleert und in der Dynamic Island gemeldet. Command+V bleibt das Systemkürzel zum Einfügen.",
         "permissions": "Zum Einfügen benötigt zisla die macOS-Bedienungshilfen. Sichere Felder und in den Schnellaktionen ausgeschlossene Apps werden übersprungen. Gleiches gilt für als privat oder vorübergehend markierte Kopien.",
         "output": "Die Warteschlange bleibt im Arbeitsspeicher. Beim Ausschalten wird sie geleert. Ändern sich Ziel oder Zwischenablage vor dem Senden oder schlägt das Senden fehl, bleibt das Element für einen neuen Versuch erhalten. Eine neuere Kopie hat Vorrang. Zwischen zwei Prüfungen überschriebene Kopien lassen sich nicht wiederherstellen."
       },

@@ -3845,3 +3845,5 @@
 "无法恢复上一次复制的内容" = "Isi papan klip sebelumnya tidak dapat dipulihkan";
 "已发送粘贴请求" = "Permintaan tempel terkirim";
 "请使用 Control、Shift、Command 和一个可用的字母键" = "Pilih huruf yang tersedia dengan Control, Shift, dan Command";
+"停止收集" = "Hentikan Pengumpulan";
+"清空队列" = "Kosongkan Antrean";

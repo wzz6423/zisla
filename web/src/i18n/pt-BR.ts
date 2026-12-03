@@ -90,8 +90,8 @@ export const ptBR = createCatalog({
       clipboard: {
         name: 'Clipboard',
         caption:
-          "Pesquise o histórico local e texto em imagens. Filtre por tipo ou aplicativo, salve favoritos e envie itens para Notas rápidas.",
-        points: ['Histórico dentro da ilha', 'Filtro por tipo', 'Notas rápidas e favoritos'],
+          "Pesquise o histórico local e texto em imagens. Filtre por tipo ou aplicativo, salve favoritos e envie itens para Notas rápidas. Ative a Colagem em sequência para reunir textos, imagens e arquivos na ordem de cópia e colá-los um por vez com atalhos personalizáveis ou pela barra de menus.",
+        points: ["Histórico dentro da ilha", "Filtro por tipo", "Fila de colagem em sequência"],
       },
       aiMonitor: {
         name: 'Monitor de IA',
@@ -342,13 +342,13 @@ export const ptBR = createCatalog({
       "clipboard-paste-queue": {
         "title": "Colagem em sequência",
         "summary": "Reúna textos, imagens e arquivos, inclusive cópias repetidas, e cole um item por vez na ordem em que os copiou. A colagem em sequência vem desativada.",
-        "entry": "Ajustes → Recursos → Mídia e arquivos → Colagem em sequência. A função também fica disponível no ícone do zisla na barra de menus.",
+        "entry": "Ative a Colagem em sequência e configure seus atalhos em Ajustes → Recursos → Mídia e arquivos → Colagem em sequência. Inicie ou conclua a coleta, cole o próximo item ou cancele a fila pelo ícone do zisla na barra de menus ou usando seus atalhos configurados.",
         "steps": [
-          "Ative a colagem em sequência. Selecione “Iniciar Coleta” e copie os itens na ordem desejada.",
-          "Selecione “Concluir Coleta” para parar de coletar.",
-          "Coloque o foco em um destino que aceite colagem. Use “Colar Próximo Item” ou seu atalho uma vez por item. Selecione “Cancelar Fila” para limpar os itens restantes."
+          "Ative a Colagem em sequência em Ajustes e, se quiser, defina atalhos para “Iniciar Coleta”, “Parar Coleta”, “Colar Próximo Item” e “Limpar Fila”.",
+          "Inicie a coleta pelo ícone do zisla na barra de menus ou pelo atalho de “Iniciar Coleta”, copie cada item na ordem desejada e pare a coleta pela barra de menus ou pelo atalho de “Parar Coleta”.",
+          "Coloque o foco em um destino que aceite colagem e escolha “Colar Próximo Item” na barra de menus ou pressione seu atalho uma vez por item. Use a barra de menus ou o atalho de “Limpar Fila” para limpar os itens restantes."
         ],
-        "shortcuts": "O atalho padrão é ⌃⇧⌘P. Para alterá-lo, escolha uma letra disponível com Control, Shift e Command. Command+V continua sendo o atalho do sistema para colar.",
+        "shortcuts": "“Colar Próximo Item” usa ⌃⇧⌘P por padrão; “Iniciar Coleta”, “Parar Coleta” e “Limpar Fila” vêm sem atalho definido. Cada atalho exige Control, Shift, Command e uma letra disponível, e pode ser limpo a qualquer momento. Atalhos inválidos, conflitantes ou indisponíveis são limpos automaticamente e exibem um aviso na Ilha Dinâmica. Command+V continua sendo o atalho do sistema para colar.",
         "permissions": "Para colar, conceda acesso de Acessibilidade no macOS. Campos protegidos, apps excluídos nas Ações rápidas e cópias marcadas como privadas ou temporárias são ignorados.",
         "output": "A fila fica na memória e é esvaziada ao desativar a função. Se o destino ou a área de transferência mudar antes do envio, ou se o envio falhar, o item fica disponível para nova tentativa. Uma cópia mais recente é mantida. Cópias sobrescritas entre duas verificações não podem ser recuperadas."
       },

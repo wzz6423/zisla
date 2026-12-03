@@ -3845,3 +3845,5 @@
 "无法恢复上一次复制的内容" = "No se pudo restaurar el contenido anterior del portapapeles";
 "已发送粘贴请求" = "Solicitud de pegado enviada";
 "请使用 Control、Shift、Command 和一个可用的字母键" = "Elige una letra disponible con Control, Mayúsculas y Comando";
+"停止收集" = "Detener recopilación";
+"清空队列" = "Vaciar cola";

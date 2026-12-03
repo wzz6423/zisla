@@ -17,7 +17,7 @@ Hỗ trợ macOS 14 trở lên. macOS 26 dùng Liquid Glass; 14/15 dùng vật l
 | Trang chủ | Tổng hợp khi cần bộ hẹn giờ Pomodoro hiện tại, tác vụ AI đang chạy đầu tiên, các lượt tải gốc và tiến độ nhiều lượt tải trình duyệt. |
 | Âm và thống kê bàn phím | 20 âm có sẵn; bật thống kê tại máy độc lập, xem xu hướng, dòng thời gian ứng dụng và bản đồ nhiệt từng phím. |
 | Chuyển tệp | Kéo tệp, nội dung hoặc liên kết lên vùng trên để giữ khay, hiện Finder hoặc chia sẻ. Ảnh lưu có thẻ xanh rộng gấp đôi và nhóm riêng, sao chép ảnh/xuất PNG/xóa. Nén tệp và thư mục thành ZIP, đổi kích thước/định dạng ảnh và trả kết quả thành công về khay, hoặc nhập ảnh, video, âm thanh vào thư viện ghi hình, giữ dự án/dòng thời gian hiện tại. |
-| Bảng nhớ tạm | Lịch sử tại máy có tìm kiếm, lọc ảnh/URL/tệp và yêu thích; lịch sử/liên kết độc lập. Ảnh mới xếp hàng nhận chữ tại máy, tìm chữ tìm ảnh gốc hoặc nhấp phải nhận/sao chép. Có thể hủy nhận diện đang chạy; nền không tự sao chép chữ. |
+| Bảng nhớ tạm | Lịch sử tại máy có tìm kiếm, lọc ảnh/URL/tệp và yêu thích; lịch sử và Thao tác nhanh (gồm phát hiện liên kết tại máy) có công tắc độc lập. Ảnh mới xếp hàng nhận chữ tại máy, tìm chữ tìm ảnh gốc hoặc nhấp phải nhận/sao chép. Có thể hủy nhận diện đang chạy; nền không tự sao chép chữ. |
 | Theo dõi AI | Tổng hợp tác vụ, trạng thái, xu hướng token, bản đồ đóng góp và thông báo từ CLI, ứng dụng, IDE hỗ trợ. |
 | Tải xuống | `yt-dlp` cho video/âm thanh; thiếu `ffmpeg` dùng AVFoundation đóng gói rãnh tương thích và Bilibili chỉ đọc dự phòng. |
 | Lịch trình | Thời tiết hiện tại và tối đa sáu nơi lưu; xem/tạo/xóa sự kiện và lời nhắc, đánh dấu hoàn thành. Thời gian cập nhật danh sách thời tiết nằm trên hàng tiêu đề, bên trái nút làm mới. Khi thông tin thời tiết chưa đầy đủ, các nguồn khác bổ sung cho kết quả đầy đủ nhất; dữ liệu hiện có được giữ lại nếu không lấy được phần còn thiếu. |
@@ -31,13 +31,13 @@ Hỗ trợ macOS 14 trở lên. macOS 26 dùng Liquid Glass; 14/15 dùng vật l
 
 Thu thập văn bản, ảnh và tệp, kể cả nội dung sao chép lặp lại, rồi dán từng mục theo thứ tự đã sao chép. Tính năng này mặc định tắt.
 
-Cài đặt → Tính năng → Đa phương tiện và tệp → Dán theo thứ tự. Bạn cũng có thể mở từ biểu tượng zisla trên thanh menu.
+Bật Dán theo thứ tự và đặt phím tắt tại Cài đặt → Tính năng → Đa phương tiện và tệp → Dán theo thứ tự. Bắt đầu hoặc hoàn tất thu thập, dán mục tiếp theo hay hủy hàng đợi từ biểu tượng zisla trên thanh menu hoặc bằng các phím tắt bạn đã đặt.
 
-1. Bật Dán theo thứ tự. Chọn “Bắt đầu thu thập” rồi sao chép các mục theo thứ tự mong muốn.
-2. Chọn “Hoàn tất thu thập” để dừng thu thập.
-3. Đặt tiêu điểm vào đích hỗ trợ dán. Chọn “Dán mục tiếp theo” hoặc nhấn phím tắt một lần cho mỗi mục. Chọn “Hủy hàng đợi” để xóa các mục còn lại.
+1. Bật Dán theo thứ tự trong Cài đặt và tùy chọn đặt phím tắt cho “Bắt đầu thu thập”, “Dừng thu thập”, “Dán mục tiếp theo” và “Xóa hàng đợi”.
+2. Bắt đầu thu thập từ biểu tượng zisla trên thanh menu hoặc phím tắt “Bắt đầu thu thập”, sao chép từng mục theo thứ tự rồi dừng thu thập từ thanh menu hoặc phím tắt “Dừng thu thập”.
+3. Đặt tiêu điểm vào đích hỗ trợ dán và chọn “Dán mục tiếp theo” trên thanh menu hoặc nhấn phím tắt một lần cho mỗi mục. Dùng thanh menu hoặc phím tắt “Xóa hàng đợi” để xóa các mục còn lại.
 
-Phím tắt mặc định là ⌃⇧⌘P. Để đổi, chọn một phím chữ chưa dùng cùng Control, Shift và Command. Command+V vẫn là phím tắt dán của hệ thống. Cần quyền Trợ năng của macOS để dán. Tính năng bỏ qua các trường bảo mật, ứng dụng bị loại trừ trong Thao tác nhanh và các bản sao được đánh dấu riêng tư hoặc tạm thời.
+“Dán mục tiếp theo” dùng mặc định ⌃⇧⌘P; “Bắt đầu thu thập”, “Dừng thu thập” và “Xóa hàng đợi” mặc định chưa đặt. Mỗi phím tắt cần Control, Shift, Command cùng một phím chữ chưa dùng và có thể xóa bất cứ lúc nào. Phím tắt không hợp lệ, bị xung đột hoặc không thể bật sẽ tự động bị xóa và báo lỗi trên Đảo động. Command+V vẫn là phím tắt dán của hệ thống. Cần quyền Trợ năng của macOS để dán. Tính năng bỏ qua các trường bảo mật, ứng dụng bị loại trừ trong Thao tác nhanh và các bản sao được đánh dấu riêng tư hoặc tạm thời.
 
 Hàng đợi nằm trong bộ nhớ và bị xóa khi tắt tính năng. Nếu đích hoặc bảng nhớ tạm thay đổi trước khi gửi yêu cầu, hoặc không gửi được, mục vẫn ở đó để thử lại. Bản sao mới hơn được giữ lại. Không thể khôi phục bản sao bị ghi đè giữa hai lần kiểm tra bảng nhớ tạm.
 
@@ -248,7 +248,7 @@ Mô-đun Ghi chú không giữ bản sao cục bộ thứ hai; Apple Notes là h
 - **Lịch:** Quyền Lịch và Lời nhắc được yêu cầu riêng khi mở lần đầu; sự kiện và lời nhắc được làm mới sau tạo, xóa hoặc hoàn thành.
 - **Vị trí:** Xin một lần không theo dõi; tìm/lưu/xóa nơi khác Cài đặt.
 - **Tệp:** Bookmark giới hạn quyền; chuyển không chép gốc.
-- **Bảng nhớ:** Mới bật lịch sử/liên kết riêng. Mỗi `changeCount` tối đa một liên kết tại máy; không log query, không clear/declare/write, không thay bảng nhớ liên thiết bị.
+- **Bảng nhớ:** Cài đặt mới bật lịch sử và Thao tác nhanh (quản lý phát hiện liên kết tại máy) bằng công tắc riêng. Mỗi `changeCount` tối đa một liên kết tại máy; không log query, không clear/declare/write, không thay bảng nhớ liên thiết bị.
 - **Thao tác Nhanh:** Cục bộ mỗi `changeCount` và tải/AirDrop xong; modifier/chuột bên có thể cần theo dõi đầu vào. Cử chỉ sao chép còn gửi ⌘C tổng hợp cần Accessibility. Nhận không mạng, mở/tìm/dịch/lưu chỉ nhấp/phím. Danh sách chặn/loại cho sao chép, công tắc chung cả chuyển.
 - **Trạng thái AI:** Phát hiện tự động chỉ đọc sự kiện có cấu trúc và siêu dữ liệu hoạt động cục bộ cần để xác định trạng thái tác vụ.
 - **Giọng nói:** Chỉ truy cập micrô và nhận dạng sau hành động rõ ràng của người dùng. Ghi âm, bản chép gốc và văn bản đã xử lý được quản lý tại máy; văn bản chỉ gửi đến mô hình cục bộ, nhà cung cấp từ xa hoặc hồ sơ CLI đã chọn, còn thông tin đăng nhập từ xa được giữ trong cơ sở dữ liệu riêng.

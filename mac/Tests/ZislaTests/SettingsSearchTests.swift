@@ -719,6 +719,27 @@ struct SettingsSearchTests {
         #expect(!input.isSearching)
     }
 
+    @Test
+    func clipboardLinkDetectionIsRemovedAndPasteQueueShortcutsFollowToggle() {
+        var settings = Self.enabledSettings
+        settings.clipboardPasteQueueEnabled = false
+        for language in AppLanguage.allCases {
+            let query = AppLocalization.string("剪贴板链接检测", language: language)
+            #expect(results(query, settings: settings, locale: language.locale).allSatisfy { $0.title != "剪贴板链接检测" })
+        }
+        let disabledItems = SettingsSearchIndex.items(settings: settings, displayCount: 2)
+        #expect(!disabledItems.contains { $0.title == "剪贴板链接检测" })
+        for action in ClipboardPasteQueueShortcutAction.allCases {
+            #expect(!disabledItems.contains { $0.section == .features && $0.title == action.title })
+        }
+
+        settings.clipboardPasteQueueEnabled = true
+        let enabledItems = SettingsSearchIndex.items(settings: settings, displayCount: 2)
+        for action in ClipboardPasteQueueShortcutAction.allCases {
+            #expect(enabledItems.contains { $0.section == .features && $0.title == action.title && $0.anchor == .row(action.title) })
+        }
+    }
+
     private func results(
         _ query: String,
         settings: FeatureSettings = Self.enabledSettings,

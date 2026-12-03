@@ -17,7 +17,7 @@ Música: «Funkorama» de Kevin MacLeod · [CC BY 4.0](https://creativecommons.o
 - **Cuando lo necesitas, sin quitar el foco.** Despliégalo desde el borde superior, fíjalo cuando haga falta y sigue trabajando en la aplicación actual.
 - **Un lugar para el trabajo en curso.** Consulta reproducción, tareas de IA, descargas, temporizadores, correo, estado del sistema y batería sin abrir un panel completo.
 - **Actividad de IA sin acceso a las conversaciones.** zisla solo lee eventos estructurados y metadatos locales necesarios para determinar el estado de las tareas. Nunca lee instrucciones ni el contenido de las respuestas.
-- **El control permanece local.** Los módulos, el historial del portapapeles y la detección de enlaces tienen interruptores independientes; los permisos se solicitan al usar una función por primera vez.
+- **El control permanece local.** Los módulos, el historial del portapapeles y Acciones rápidas tienen interruptores independientes; los permisos se solicitan al usar una función por primera vez.
 
 ## Qué puede hacer
 
@@ -119,7 +119,7 @@ zisla solicita un permiso cuando una función habilitada lo necesita por primera
 | Ámbito | Límite |
 | --- | --- |
 | Actividad de IA | Solo lee eventos estructurados y metadatos de actividad local. Nunca lee instrucciones ni contenidos de respuesta. |
-| Portapapeles y archivos | Historial, detección de enlaces y acciones rápidas tienen interruptores locales separados; las acciones rápidas gestionan descargas terminadas y archivos AirDrop independientemente del progreso de descargas. Todo reconocimiento se ejecuta en el dispositivo; abrir enlaces o ejecutar acciones requiere un clic o activador explícito. Transferencia usa marcadores con ámbito de seguridad y no copia el archivo original. |
+| Portapapeles y archivos | Historial y Acciones rápidas tienen interruptores locales separados; Acciones rápidas gestiona la detección local de enlaces del portapapeles, además de descargas terminadas y archivos AirDrop, independientemente del progreso de descargas. Todo reconocimiento se ejecuta en el dispositivo; abrir enlaces o ejecutar acciones requiere un clic o activador explícito. Transferencia usa marcadores con ámbito de seguridad y no copia el archivo original. |
 | Notas, correo y voz | Notas y correo usan AppleScript/JXA con autorización de automatización. La voz se graba solo mientras está activa; la organización envía texto únicamente al modelo local, proveedor remoto o perfil CLI elegido. |
 | Descargas del navegador y multimedia | Usa información pública de progreso de archivos de macOS, metadatos MediaRemote y estado de salida Core Audio. No lee bases de historial de navegadores. Las formas de onda del sistema y la mezcla procesan audio localmente; la grabación lo guarda solo con la fuente correspondiente habilitada. |
 | Red | Tiempo, consulta de IP pública, selección de espejo de actualización, descargas, comprobaciones habilitadas de cuotas e instalación de dependencias/CLI contactan sus servicios. Traducción, limpieza de voz y edición IA de grabaciones opcionales usan el proveedor o CLI elegido. El reconocimiento de Apple puede usar la red según sistema e idioma. |

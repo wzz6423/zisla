@@ -3841,3 +3841,5 @@
 "无法恢复上一次复制的内容" = "Impossible de restaurer le contenu précédent du presse-papiers";
 "已发送粘贴请求" = "Demande de collage envoyée";
 "请使用 Control、Shift、Command 和一个可用的字母键" = "Choisissez une lettre disponible avec Contrôle, Maj et Commande";
+"停止收集" = "Arrêter la collecte";
+"清空队列" = "Vider la file";

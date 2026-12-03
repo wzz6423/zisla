@@ -113,7 +113,7 @@ const updatedStrings = (content) => [
   ...strings(content.showcase.modules.volumeMixer, 'showcase.modules.volumeMixer'),
   ...['aiMonitor', 'keyboardSound', 'mail', 'system', 'download', 'clipboard', 'quickNotes', 'shelf', 'agenda', 'toolbox', 'dashboard'].map((id) =>
     [`showcase.modules.${id}.caption`, content.showcase.modules[id].caption]),
-  ...['shelf', 'aiMonitor', 'agenda'].flatMap((id) => strings(content.showcase.modules[id].points, `showcase.modules.${id}.points`)),
+  ...['shelf', 'aiMonitor', 'agenda', 'clipboard'].flatMap((id) => strings(content.showcase.modules[id].points, `showcase.modules.${id}.points`)),
   ['showcase.modules.keyboardSound.points.2', content.showcase.modules.keyboardSound.points[2]],
   ...['windowPreviews', 'capture', 'pet'].flatMap((id) =>
     ['description', 'detail'].map((field) =>
@@ -674,10 +674,24 @@ test('desktop pin instructions are authored and rendered in all languages', () =
   }
 });
 
-test('sequential paste uses authored guides and matching READMEs in every locale', () => {
+test('sequential paste uses authored homepage copy, guides, and matching READMEs in every locale', () => {
   const id = 'clipboard-paste-queue';
   const englishGuide = english.help.guides[id];
+  const englishClipboard = english.showcase.modules.clipboard;
+  assert.match(englishClipboard.caption, /Sequential Paste.*copy order.*shortcuts.*menu bar/);
+  assert.match(englishClipboard.points[2], /Sequential Paste/);
+  assert.match(englishGuide.shortcuts, /Paste Next.*⌃⇧⌘P.*Start Collecting.*Stop Collecting.*Clear Queue.*cleared automatically.*Dynamic Island/);
+
   for (const locale of siteLocales) {
+    const clipboard = authoredCatalogs.get(locale)?.showcase?.modules?.clipboard;
+    assert.ok(clipboard?.points?.[2], `${locale}: homepage sequential paste point`);
+    if (locale !== 'en') {
+      assert.notEqual(clipboard.points[2], englishClipboard.points[2], `${locale}: translated homepage point`);
+    }
+    const homeHtml = renderInMemory(locale).html;
+    assert.ok(homeHtml.includes(escapedText(clipboard.caption)), `${locale}: rendered homepage caption`);
+    assert.ok(homeHtml.includes(escapedText(clipboard.points[2])), `${locale}: rendered homepage point`);
+
     const guide = authoredCatalogs.get(locale)?.help?.guides?.[id];
     assert.ok(guide, locale);
     assert.equal(guide.steps.length, 3, locale);
@@ -695,8 +709,13 @@ test('sequential paste uses authored guides and matching READMEs in every locale
     const root = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
     const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
     const doc = (path) => readFileSync(new URL('../../' + root + path, import.meta.url), 'utf8');
+    const macDoc = doc('mac/' + readme);
     assert.ok(doc(readme).includes(guide.summary), locale);
-    assert.ok(doc('mac/' + readme).includes(guide.shortcuts), locale);
+    assert.ok(macDoc.includes(guide.entry), `${locale}: mac README entry`);
+    for (const step of guide.steps) {
+      assert.ok(macDoc.includes(step), `${locale}: mac README step`);
+    }
+    assert.ok(macDoc.includes(guide.shortcuts), `${locale}: mac README shortcuts`);
   }
 });
 

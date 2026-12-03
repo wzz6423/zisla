@@ -17,7 +17,7 @@ Muziek: “Funkorama” van Kevin MacLeod · [CC BY 4.0](https://creativecommons
 - **Op aanvraag, zonder de focus over te nemen.** Klap het eiland uit vanaf de bovenrand, zet het zo nodig vast en werk verder in je huidige app.
 - **Eén plek voor lopend werk.** Bekijk afspelen, AI-taken, downloads, timers, mail, systeemstatus en batterijgegevens zonder een volledig dashboard te openen.
 - **AI-activiteit zonder gesprekken te lezen.** zisla leest alleen gestructureerde gebeurtenissen en lokale activiteitsmetadata die nodig zijn om de taakstatus te bepalen. Het leest nooit prompts of antwoordteksten.
-- **Lokale bediening.** Modules, klembordgeschiedenis en linkdetectie hebben onafhankelijke schakelaars; rechten worden pas gevraagd wanneer een functie voor het eerst wordt gebruikt.
+- **Lokale bediening.** Modules, klembordgeschiedenis en Snelle acties hebben onafhankelijke schakelaars; rechten worden pas gevraagd wanneer een functie voor het eerst wordt gebruikt.
 
 ## Wat het kan
 
@@ -119,7 +119,7 @@ zisla vraagt een recht alleen als een ingeschakelde functie het voor het eerst n
 | Gebied | Grens |
 | --- | --- |
 | AI-activiteit | Leest uitsluitend gestructureerde gebeurtenissen en lokale activiteitsmetadata, nooit prompts of antwoordteksten. |
-| Klembord en bestanden | Geschiedenis, linkdetectie en Snelle acties zijn afzonderlijke lokale schakelaars. Snelle acties verwerken afgeronde browserdownloads en ontvangen AirDrop-bestanden onafhankelijk van browserdownloadvoortgang. Herkenning gebeurt geheel op het apparaat; openen en acties uitvoeren gebeurt pas na een expliciete klik of sneltoets. Overdracht gebruikt security-scoped bookmarks en kopieert het origineel niet. |
+| Klembord en bestanden | Geschiedenis en Snelle acties zijn afzonderlijke lokale schakelaars. Snelle acties regelen lokale linkdetectie op het klembord, evenals afgeronde browserdownloads en ontvangen AirDrop-bestanden, onafhankelijk van browserdownloadvoortgang. Herkenning gebeurt geheel op het apparaat; openen en acties uitvoeren gebeurt pas na een expliciete klik of sneltoets. Overdracht gebruikt security-scoped bookmarks en kopieert het origineel niet. |
 | Notities, mail en spraak | Notities en Mail gebruiken AppleScript/JXA met Automatiseringstoestemming. Spraak wordt alleen tijdens actieve opname vastgelegd; tekstverwerking stuurt transcripties alleen naar het gekozen lokale model, de externe provider of het CLI-profiel. |
 | Browserdownloads en media | Gebruikt openbare macOS-bestandsvoortgang, MediaRemote-metadata en Core Audio-uitvoerstatus. Leest geen browsergeschiedenisdatabases. Systeemgolfvormen en appmixen verwerken audio lokaal; een opname slaat audio alleen op als de betreffende bron is ingeschakeld. |
 | Netwerk | Weer, openbaar IP, updatebronnen, downloads, ingeschakelde AI-tegoedcontroles en installatie van afhankelijkheden/CLI's benaderen hun diensten. Optionele vertaling, spraakopschoning en AI-opnamebewerking gebruiken de gekozen provider of CLI. Apple-spraakherkenning kan afhankelijk van systeem en taal een netwerkverbinding gebruiken. |

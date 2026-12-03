@@ -17,7 +17,7 @@ Música: “Funkorama”, de Kevin MacLeod · [CC BY 4.0](https://creativecommon
 - **Sob demanda, sem roubar o foco.** Expanda pela borda superior, fixe quando necessário e continue na aplicação atual.
 - **Um lugar para o trabalho em andamento.** Veja reprodução, tarefas de IA, downloads, temporizadores, e-mail, status do sistema e bateria sem abrir um painel completo.
 - **Atividade de IA sem acesso às conversas.** zisla lê apenas eventos estruturados e metadados locais necessários para determinar o estado das tarefas. Nunca lê prompts nem o conteúdo das respostas.
-- **O controle permanece local.** Módulos, histórico da área de transferência e detecção de links têm controles independentes; permissões são solicitadas no primeiro uso da função.
+- **O controle permanece local.** Módulos, histórico da área de transferência e Ações rápidas têm controles independentes; permissões são solicitadas no primeiro uso da função.
 
 ## O que ele faz
 
@@ -119,7 +119,7 @@ zisla pede permissão apenas quando uma função habilitada precisa dela pela pr
 | Escopo | Limite |
 | --- | --- |
 | Atividade de IA | Lê apenas eventos estruturados e metadados locais. Nunca lê prompts ou respostas. |
-| Área de transferência e arquivos | Histórico, links e ações rápidas têm controles separados; ações rápidas tratam downloads concluídos e AirDrop independentemente do progresso do navegador. Reconhecimento ocorre no dispositivo e abrir links ou executar ações exige clique ou gatilho explícito. Transferência usa marcadores de escopo de segurança e não copia originais. |
+| Área de transferência e arquivos | Histórico e Ações rápidas têm controles locais separados; Ações rápidas cuida da detecção local de links da área de transferência, além de downloads concluídos e AirDrop, independentemente do progresso do navegador. Reconhecimento ocorre no dispositivo e abrir links ou executar ações exige clique ou gatilho explícito. Transferência usa marcadores de escopo de segurança e não copia originais. |
 | Notas, e-mail e voz | Notas e E-mail usam AppleScript/JXA com automação. Voz grava apenas quando ativa; organização envia texto somente ao modelo local, fornecedor remoto ou perfil CLI escolhido. |
 | Downloads do navegador e mídia | Usa progresso público macOS, metadados MediaRemote e estado Core Audio. Não lê histórico de navegador. Formas de onda e mixagem processam áudio local; gravação salva áudio apenas com a fonte correspondente ativa. |
 | Rede | Clima, IP público, espelho de atualização, downloads, cotas habilitadas e instalação de dependências/CLI contatam seus serviços. Tradução, limpeza de voz e edição IA opcionais usam fornecedor ou CLI escolhido. Reconhecimento Apple pode usar rede conforme sistema e idioma. |

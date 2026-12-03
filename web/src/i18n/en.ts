@@ -89,8 +89,8 @@ export const en: SiteContent = {
       clipboard: {
         name: 'Clipboard',
         caption:
-          "Browse and search local clipboard history, including text in images. Filter by type or source app, keep favourites, and send entries to Quick Notes.",
-        points: ['History inside the island', 'Filter by type', 'Quick Notes and favourites'],
+          "Browse and search local clipboard history, including text in images. Filter by type or source app, keep favourites, and send entries to Quick Notes. Enable Sequential Paste to collect text, images, and files in copy order and paste them one at a time via customizable shortcuts or the menu bar.",
+        points: ["History inside the island", "Filter by type", "Sequential Paste queue"],
       },
       aiMonitor: {
         name: 'AI monitor',
@@ -342,13 +342,13 @@ export const en: SiteContent = {
       "clipboard-paste-queue": {
         "title": "Sequential Paste",
         "summary": "Collect text, images, and files with duplicates, then paste them one at a time in copy order. Sequential Paste is off by default.",
-        "entry": "Settings → Features → Media and files → Sequential Paste. You can also open Sequential Paste from the zisla menu bar icon.",
+        "entry": "Enable Sequential Paste and set its shortcuts in Settings → Features → Media and files → Sequential Paste. Start, finish, paste next, or cancel the queue from the zisla menu bar icon or with your configured shortcuts.",
         "steps": [
-          "Turn on Sequential Paste. Choose Start Collecting, then copy each item in the order you want.",
-          "Choose Finish Collecting to stop listening for copies.",
-          "Focus a destination that supports Paste and choose Paste Next or press its shortcut once per item. Choose Cancel Queue to clear the remaining items."
+          "Turn on Sequential Paste in Settings and optionally set shortcuts for Start Collecting, Stop Collecting, Paste Next, and Clear Queue.",
+          "Start collecting from the zisla menu bar icon or your Start Collecting shortcut, copy each item in order, then stop collecting from the menu bar or your Stop Collecting shortcut.",
+          "Focus a destination that supports Paste and choose Paste Next from the menu bar or press its shortcut once per item. Use the menu bar or your Clear Queue shortcut to clear remaining items."
         ],
-        "shortcuts": "The default shortcut is ⌃⇧⌘P. To change it, choose an available letter with Control, Shift, and Command. Command+V remains the system paste shortcut.",
+        "shortcuts": "Paste Next defaults to ⌃⇧⌘P; Start Collecting, Stop Collecting, and Clear Queue are unset by default. Each shortcut requires Control, Shift, Command, and an available letter key, and can be cleared anytime. Invalid, conflicting, or unavailable shortcuts are cleared automatically and reported in the Dynamic Island. Command+V remains the system paste shortcut.",
         "permissions": "Pasting requires macOS Accessibility access. Secure fields and apps excluded in Quick Actions are skipped. Copies that the source marks private or transient are skipped.",
         "output": "The queue lives in memory. Turning off the feature clears it. If the target or clipboard changes before submission, or submission fails, the item stays queued for retry. A new copy takes precedence over restoring the clipboard. Copies overwritten between clipboard checks cannot be recovered."
       },

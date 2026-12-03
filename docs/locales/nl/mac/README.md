@@ -17,7 +17,7 @@ macOS 14 en later zijn ondersteund. macOS 26 gebruikt Liquid Glass; macOS 14/15 
 | Home | Bundelt op aanvraag huidige Pomodoro, eerste actieve AI-taak, native downloads en voortgang van meerdere browserdownloads. |
 | Toetsenbordgeluiden en statistieken | 20 ingebouwde klanken; lokale typstatistieken zijn apart schakelbaar, met trends, app-tijdlijn en kaart per toets. |
 | Overdracht | Sleep bestanden, media of links naar boven om ze te bewaren, in Finder te tonen of te delen. Bewaarde schermafbeeldingen hebben blauwe dubbelbrede kaarten en een eigen categorie voor kopiëren, PNG-export en verwijderen. Comprimeer geselecteerde bestanden/mappen naar ZIP, wijzig of converteer afbeeldingen met Afbeeldingstools en stuur geslaagde resultaten terug. Importeer afbeeldingen, video en audio in de opnamebibliotheek met behoud van huidig project en tijdlijn. |
-| Klembord | Doorzoekbare lokale geschiedenis, filters voor afbeelding, URL en bestand en favorieten; geschiedenis en linkdetectie hebben aparte schakelaars. Nieuwe afbeeldingen krijgen lokale tekstherkenning: vind het origineel via tekst of klik rechts voor herkennen/kopiëren. Lopende herkenning is annuleerbaar; achtergrondherkenning kopieert niet automatisch. |
+| Klembord | Doorzoekbare lokale geschiedenis, filters voor afbeelding, URL en bestand en favorieten; geschiedenis en Snelle acties (inclusief lokale linkdetectie) hebben aparte schakelaars. Nieuwe afbeeldingen krijgen lokale tekstherkenning: vind het origineel via tekst of klik rechts voor herkennen/kopiëren. Lopende herkenning is annuleerbaar; achtergrondherkenning kopieert niet automatisch. |
 | AI-monitor | Verzamelt taken, status, tokentrends, bijdragekaarten en zijmeldingen uit ondersteunde CLI's, desktopapps en IDE's. |
 | Downloads | `yt-dlp` voor video/audio; zonder `ffmpeg` verpakt AVFoundation compatibele sporen en is een alleen-lezen Bilibili-alternatief beschikbaar. |
 | Agenda | Weer voor huidige en maximaal zes opgeslagen locaties; afspraken en herinneringen bekijken, maken, verwijderen en herinneringen voltooien. Het tijdstip van de weerupdate staat in de kop, links van de vernieuwknop. Bij onvolledige weergegevens vullen andere bronnen het meest volledige resultaat aan; beschikbare gegevens blijven behouden als de rest niet kan worden opgehaald. |
@@ -31,13 +31,13 @@ macOS 14 en later zijn ondersteund. macOS 26 gebruikt Liquid Glass; macOS 14/15 
 
 Verzamel tekst, afbeeldingen en bestanden, inclusief duplicaten, en plak ze één voor één in kopieervolgorde. Op volgorde plakken staat standaard uit.
 
-Instellingen → Functies → Media en bestanden → Op volgorde plakken. Je kunt de functie ook openen via het zisla-symbool in de menubalk.
+Schakel Op volgorde plakken in en stel de sneltoetsen in via Instellingen → Functies → Media en bestanden → Op volgorde plakken. Start of rond verzamelen af, plak het volgende item of annuleer de wachtrij via het zisla-symbool in de menubalk of met je ingestelde sneltoetsen.
 
-1. Schakel de functie in. Kies ‘Verzamelen starten’ en kopieer de items in de gewenste volgorde.
-2. Kies ‘Verzamelen afronden’ om te stoppen met verzamelen.
-3. Focus een bestemming die plakken ondersteunt. Kies per item ‘Volgend item plakken’ of druk eenmaal op de sneltoets. Kies ‘Wachtrij annuleren’ om de rest te wissen.
+1. Schakel Op volgorde plakken in bij Instellingen en stel desgewenst sneltoetsen in voor ‘Verzamelen starten’, ‘Verzamelen stoppen’, ‘Volgend item plakken’ en ‘Wachtrij wissen’.
+2. Start het verzamelen via het zisla-symbool in de menubalk of je sneltoets voor ‘Verzamelen starten’, kopieer elk item op volgorde en stop daarna het verzamelen via de menubalk of je sneltoets voor ‘Verzamelen stoppen’.
+3. Focus een bestemming die plakken ondersteunt en kies per item ‘Volgend item plakken’ in de menubalk of druk eenmaal op de sneltoets. Gebruik de menubalk of je sneltoets voor ‘Wachtrij wissen’ om resterende items te wissen.
 
-De standaardsneltoets is ⌃⇧⌘P. Kies voor een andere sneltoets een vrije letter met Control, Shift en Command. Command+V blijft de systeemsneltoets voor plakken. Plakken vereist macOS-toegang tot Toegankelijkheid. Beveiligde velden, apps die zijn uitgesloten in Snelle acties en als privé of tijdelijk gemarkeerde kopieën worden overgeslagen.
+‘Volgend item plakken’ gebruikt standaard ⌃⇧⌘P; ‘Verzamelen starten’, ‘Verzamelen stoppen’ en ‘Wachtrij wissen’ zijn standaard leeg. Elke sneltoets vereist Control, Shift, Command en een vrije letter en kan op elk moment worden gewist. Ongeldige, conflicterende of niet-beschikbare sneltoetsen worden automatisch gewist en gemeld in de Dynamic Island. Command+V blijft de systeemsneltoets voor plakken. Plakken vereist macOS-toegang tot Toegankelijkheid. Beveiligde velden, apps die zijn uitgesloten in Snelle acties en als privé of tijdelijk gemarkeerde kopieën worden overgeslagen.
 
 De wachtrij staat in het geheugen en wordt geleegd als je de functie uitzet. Wijzigt het doel of klembord vóór verzending, of mislukt verzending, dan blijft het item beschikbaar. Een nieuwere kopie krijgt voorrang. Tussen klembordcontroles overschreven kopieën kunnen niet worden hersteld.
 
@@ -246,7 +246,7 @@ Geen tweede lokale kopie; Apple Notities is opslagbackend.
 - **Agenda:** agenda- en herinneringsrechten apart bij eerste bezoek; na maken, verwijderen of voltooien verversen ze.
 - **Locatie:** weer vraagt eenmalig positie, geen tracking; andere locaties zoek, bewaar en verwijder je in Instellingen.
 - **Bestanden/downloads:** gekozen mappen via security-scoped bookmarks; overdracht kopieert origineel niet.
-- **Klembord:** nieuwe installatie activeert geschiedenis en links afzonderlijk. Per `changeCount` maximaal één lokale link; query's worden niet gelogd en geen clear-, type- of schrijf-API gebruikt, zodat Universal Clipboard intact blijft.
+- **Klembord:** nieuwe installatie activeert geschiedenis en Snelle acties (die lokale linkdetectie regelen) afzonderlijk. Per `changeCount` maximaal één lokale link; query's worden niet gelogd en geen clear-, type- of schrijf-API gebruikt, zodat Universal Clipboard intact blijft.
 - **Snelle acties:** lokaal per `changeCount` wanneer aan, plus downloads/AirDrop. Modificatietoets/muis kan Invoercontrole vragen; kopiegebaar plaatst synthetische ⌘C en vereist Toegankelijkheid. Herkenning offline; openen, zoeken, vertalen, opslaan na expliciete actie. Appuitsluiting en typen sturen kopiemeldingen; algemene schakelaar stuurt ook overdrachtmeldingen.
 - **AI-status:** alleen noodzakelijke gestructureerde gebeurtenissen en lokale metadata.
 - **Spraak:** microfoon/herkenning pas na actie. Opname, ruwe en bewerkte tekst lokaal; tekst alleen naar gekozen model/provider/CLI en externe inloggegevens in privédatabase.

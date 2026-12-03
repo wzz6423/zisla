@@ -3845,3 +3845,5 @@
 "无法恢复上一次复制的内容" = "Não foi possível restaurar o conteúdo anterior da área de transferência";
 "已发送粘贴请求" = "Solicitação de colagem enviada";
 "请使用 Control、Shift、Command 和一个可用的字母键" = "Escolha uma letra disponível com Control, Shift e Command";
+"停止收集" = "Parar Coleta";
+"清空队列" = "Limpar Fila";

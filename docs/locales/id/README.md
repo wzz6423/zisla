@@ -17,7 +17,7 @@ Musik: “Funkorama” oleh Kevin MacLeod · [CC BY 4.0](https://creativecommons
 - **Sesuai kebutuhan, tanpa mengambil fokus.** Buka dari tepi atas, sematkan bila perlu, dan lanjutkan pekerjaan di aplikasi saat ini.
 - **Satu tempat untuk pekerjaan aktif.** Lihat media yang diputar, tugas AI, unduhan, timer, surel, status sistem, dan baterai tanpa membuka dasbor penuh.
 - **Aktivitas AI tanpa akses percakapan.** zisla hanya membaca peristiwa terstruktur dan metadata aktivitas lokal yang diperlukan untuk menentukan status tugas. Isi prompt dan jawaban tidak dibaca.
-- **Kendali tetap lokal.** Modul, riwayat papan klip, dan deteksi tautan memiliki sakelar terpisah; izin diminta saat fitur pertama kali digunakan.
+- **Kendali tetap lokal.** Modul, riwayat papan klip, dan Tindakan Cepat memiliki sakelar terpisah; izin diminta saat fitur pertama kali digunakan.
 
 ## Kemampuannya
 
@@ -119,7 +119,7 @@ zisla meminta izin hanya ketika fitur yang aktif pertama kali memerlukannya. Mod
 | Lingkup | Batas |
 | --- | --- |
 | Aktivitas AI | Hanya peristiwa terstruktur dan metadata aktivitas lokal. Prompt dan isi jawaban tidak pernah dibaca. |
-| Papan klip dan berkas | Riwayat, deteksi tautan, dan Tindakan Cepat adalah sakelar lokal terpisah. Tindakan Cepat menangani unduhan selesai dan berkas AirDrop secara independen dari sakelar progres unduhan peramban. Pengenalan sepenuhnya di perangkat; tautan dan tindakan hanya berjalan setelah klik atau tekanan pemicu eksplisit. Serah terima memakai security-scoped bookmark tanpa menyalin berkas asal. |
+| Papan klip dan berkas | Riwayat dan Tindakan Cepat adalah sakelar lokal terpisah. Tindakan Cepat menangani deteksi tautan papan klip secara lokal, serta unduhan selesai dan berkas AirDrop secara independen dari sakelar progres unduhan peramban. Pengenalan sepenuhnya di perangkat; tautan dan tindakan hanya berjalan setelah klik atau tekanan pemicu eksplisit. Serah terima memakai security-scoped bookmark tanpa menyalin berkas asal. |
 | Catatan, surel, suara | Catatan dan surel memakai AppleScript/JXA dengan izin otomasi. Suara direkam hanya saat aktif; pengolahan transkrip mengirim teks hanya ke model lokal, penyedia jarak jauh, atau profil CLI terpilih. |
 | Unduhan peramban dan media | Memakai progres berkas publik macOS, metadata MediaRemote, dan status keluaran Core Audio. Basis data riwayat peramban tidak dibaca. Bentuk gelombang sistem dan mixing aplikasi memproses audio lokal; perekaman menyimpan audio hanya jika sumber terkait diaktifkan. |
 | Jaringan | Cuaca, IP publik, pemilihan mirror pembaruan, unduhan, pemeriksaan kuota AI aktif, dan pemasangan dependensi/CLI menghubungi layanannya. Terjemahan, pengolahan suara, dan penyuntingan rekaman AI opsional memakai penyedia atau CLI terpilih. Pengenalan suara Apple dapat memakai jaringan sesuai dukungan sistem dan bahasa. |

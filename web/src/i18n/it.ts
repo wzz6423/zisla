@@ -90,8 +90,8 @@ export const it = createCatalog({
       clipboard: {
         name: 'Appunti',
         caption:
-          "Cerca nella cronologia locale e nel testo delle immagini. Filtra per tipo o app, conserva preferiti e invia elementi alle note rapide.",
-        points: ['Cronologia nell’isola', 'Filtro per tipo', 'Note rapide e preferiti'],
+          "Cerca nella cronologia locale e nel testo delle immagini. Filtra per tipo o app, conserva preferiti e invia elementi alle note rapide. Attiva Incolla in sequenza per raccogliere testo, immagini e file in ordine di copia e incollarli uno alla volta tramite scorciatoie personalizzabili o dalla barra dei menu.",
+        points: ["Cronologia nell’isola", "Filtro per tipo", "Coda di Incolla in sequenza"],
       },
       aiMonitor: {
         name: 'Monitor IA',
@@ -342,13 +342,13 @@ export const it = createCatalog({
       "clipboard-paste-queue": {
         "title": "Incolla in sequenza",
         "summary": "Raccogli testo, immagini e file, anche duplicati, e incollali uno alla volta nell’ordine di copia. Incolla in sequenza è disattivato per impostazione predefinita.",
-        "entry": "Impostazioni → Funzioni → Media e file → Incolla in sequenza. La funzione è disponibile anche dall’icona di zisla nella barra dei menu.",
+        "entry": "Attiva Incolla in sequenza e imposta le scorciatoie in Impostazioni → Funzioni → Media e file → Incolla in sequenza. Avvia o termina la raccolta, incolla l’elemento successivo o annulla la coda dall’icona di zisla nella barra dei menu o con le scorciatoie configurate.",
         "steps": [
-          "Attiva Incolla in sequenza. Seleziona «Avvia raccolta» e copia gli elementi nell’ordine desiderato.",
-          "Seleziona «Termina raccolta» per interrompere la raccolta.",
-          "Attiva una destinazione che supporti Incolla. Seleziona «Incolla l’elemento successivo» o usa la relativa scorciatoia una volta per elemento. Seleziona «Annulla coda» per svuotarla."
+          "Attiva Incolla in sequenza in Impostazioni e imposta facoltativamente le scorciatoie per «Avvia raccolta», «Interrompi raccolta», «Incolla l’elemento successivo» e «Svuota coda».",
+          "Avvia la raccolta dall’icona di zisla nella barra dei menu o con la scorciatoia «Avvia raccolta», copia ciascun elemento nell’ordine desiderato, quindi interrompi la raccolta dalla barra dei menu o con la scorciatoia «Interrompi raccolta».",
+          "Attiva una destinazione che supporti Incolla e scegli «Incolla l’elemento successivo» nella barra dei menu oppure premi la relativa scorciatoia una volta per elemento. Usa la barra dei menu o la scorciatoia «Svuota coda» per svuotare gli elementi rimasti."
         ],
-        "shortcuts": "La scorciatoia predefinita è ⌃⇧⌘P. Per cambiarla scegli una lettera libera con Controllo, Maiuscole e Comando. Comando+V resta la scorciatoia di sistema per incollare.",
+        "shortcuts": "«Incolla l’elemento successivo» usa ⌃⇧⌘P come valore predefinito; «Avvia raccolta», «Interrompi raccolta» e «Svuota coda» non sono impostate per impostazione predefinita. Ogni scorciatoia richiede Controllo, Maiuscole, Comando e una lettera libera e può essere cancellata in qualsiasi momento. Le scorciatoie non valide, in conflitto o non disponibili vengono cancellate automaticamente e segnalate nell’Isola dinamica. Comando+V resta la scorciatoia di sistema per incollare.",
         "permissions": "Per incollare serve l’accesso ad Accessibilità su macOS. Sono ignorati i campi protetti, le app escluse in Azioni rapide e le copie contrassegnate come private o temporanee.",
         "output": "La coda resta in memoria e si svuota disattivando la funzione. Se la destinazione o gli appunti cambiano prima dell’invio, o se l’invio non riesce, l’elemento resta disponibile. Una copia più recente viene conservata. Le copie sovrascritte tra due controlli degli appunti non sono recuperabili."
       },

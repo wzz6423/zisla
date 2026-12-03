@@ -3846,3 +3846,5 @@
 "无法恢复上一次复制的内容" = "Der vorherige Inhalt der Zwischenablage konnte nicht wiederhergestellt werden";
 "已发送粘贴请求" = "Einfügeanfrage gesendet";
 "请使用 Control、Shift、Command 和一个可用的字母键" = "Wähle einen freien Buchstaben mit Control, Shift und Command";
+"停止收集" = "Sammeln stoppen";
+"清空队列" = "Warteschlange leeren";

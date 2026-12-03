@@ -3845,3 +3845,5 @@
 "无法恢复上一次复制的内容" = "De vorige klembordinhoud kon niet worden hersteld";
 "已发送粘贴请求" = "Plakverzoek verstuurd";
 "请使用 Control、Shift、Command 和一个可用的字母键" = "Kies een vrije letter met Control, Shift en Command";
+"停止收集" = "Verzamelen stoppen";
+"清空队列" = "Wachtrij wissen";
