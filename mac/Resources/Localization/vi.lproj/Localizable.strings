@@ -3551,7 +3551,7 @@
 
 "系统打不开应用时提醒" = "Thông báo khi macOS không mở được ứng dụng";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Cần quyền Trợ năng; dùng sự kiện cửa sổ hệ thống mà không quét định kỳ";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Bạn có thể bật “Thông báo khi macOS không mở được ứng dụng”. Nếu không xác định được đường dẫn, hãy sao chép hoặc kéo .app vào Kệ.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. Tùy chọn “Thông báo khi macOS không mở được ứng dụng” được bật theo mặc định. Nếu không xác định được đường dẫn, hãy sao chép tệp .app hoặc kéo tệp vào Kệ.";
 "保留 HDR" = "Giữ HDR";
 "小雨" = "Mưa nhẹ";
 "中雨" = "Mưa vừa";
@@ -3827,3 +3827,22 @@
 "编辑日程" = "Chỉnh sửa mục lịch";
 
 "按下 C 复制颜色" = "Nhấn C để sao chép màu";
+
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Khớp Ghi chú nhanh và Clipboard";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Khi sao chép văn bản, tìm mục chứa văn bản đó trong Ghi chú nhanh và Clipboard rồi sao chép kết quả";
+"匹配优先级" = "Ưu tiên khớp";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Nguồn được ưu tiên khi cả Ghi chú nhanh và lịch sử clipboard đều có mục khớp";
+"随记优先" = "Ưu tiên Ghi chú nhanh";
+"剪贴板优先" = "Ưu tiên Clipboard";
+"来自随记" = "Từ Ghi chú nhanh";
+"来自剪贴板" = "Từ Clipboard";
+
+"复制 SSH 目标" = "Sao chép đích SSH";
+"复制 SSH 命令" = "Sao chép lệnh SSH";
+"结束 TCP 端口 %ld 的监听" = "Dừng lắng nghe trên cổng TCP %ld";
+"结束进程" = "Kết thúc tiến trình";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) đang lắng nghe trên cổng TCP cục bộ %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "Thẻ hoặc tiến trình lắng nghe đã thay đổi, hoặc hệ thống đã từ chối thao tác.";
+"无法读取状态卡片" = "Không thể đọc thẻ trạng thái";
+"状态卡片已达到上限" = "Đã đạt giới hạn số thẻ trạng thái";

@@ -34,7 +34,9 @@ macOS 14 en later zijn ondersteund. macOS 26 gebruikt Liquid Glass; macOS 14/15 
 - **Browserdownloads:** bron en voortgang voor Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera en Arc in Home, ingeklapte toestand en zijmeldingen. Een `.crdownload`-bestand in de tijdelijke systeemmap is op zichzelf geen reden om een downloadkaart te tonen.
 - **Spraakinvoer:** schakelen of ingedrukt praten, eigen globale sneltoetsen, systeemspraakherkenning, lokale/externe tekstverwerking en lokale opnamegeschiedenis.
 - **Snelle acties:** na kopiëren toont een kleine eilandmelding voorvertoning en acties voor links openen, Finder, zoeken met gekozen zoekmachine, vertalen, rekenen, agenda uit datums en lange tekst/afbeeldingen opslaan. Na browserdownload of AirDrop opent dezelfde toets de map, onafhankelijk van de voortgangschakelaar. Herkent URL's, paden, mail, telefoon, CSS-kleuren met voorbeelden, sommen, datum/tijd, tekst in andere taal, code, tekst met tellingen, afbeeldingen met miniaturen en bestandsverwijzingen. Toegang via knoppen, aanvullende standaard `Command+N` of ingestelde modificatietoets/muiszijtoets. Optioneel links vasthouden plus rechts klikken kopieert, standaard uit; appuitsluitingen, typen en lichte herinneringsmodus zijn instelbaar.
+  “Melden wanneer macOS een app niet kan openen” staat standaard aan en vereist toestemming voor Toegankelijkheid.
   Kies de zoekmachine bij Instellingen → Snelle acties → Zoekmachine. Als in macOS het vasteland van China als regio is ingesteld, is Yuanbao Zoeken de standaard. In andere regio’s is dat Google. Bij een update blijft je opgeslagen keuze behouden.
+  Snelle acties ondersteunen ‘Snelle notities- en klembordovereenkomst’: bij het kopiëren van een trefwoord zoeken ze volgens de gekozen Overeenkomstprioriteit in Instellingen → Snelle acties (Eerst Snelle notities of Eerst klembord) naar items met die tekst in Snelle notities en de klembordgeschiedenis (exacte zelfmatches worden uitgesloten). De standaardactie kopieert de treffer zonder opnieuw te triggeren naar het klembord, zodat je deze zelf kunt plakken.
 - **CLI en Skills:** detecteren, installeren, bijwerken, verwijderen en lokale Skills beheren in Instellingen.
 - **Desktophuisdieren:** Bekijk ingebouwde en geïmporteerde dieren via Instellingen → Huisdier. ‘Vast huisdier’ toont steeds hetzelfde dier. ‘Willekeurig wisselen’ loot standaard uit alle dieren. Beperk de selectie via ‘Huisdieren voor de loting’. Standaard wisselt het dier om middernacht lokale tijd. Kies bij ‘Wisselinterval’ voor ‘Aangepast’ om een duur van 1 seconde tot 99:59:59 in te stellen. De beginwaarde is 1 uur. Plaats je huisdier links of rechts van het eiland. Als je het eiland op één scherm uitklapt, blijven de huisdieren op de andere schermen op hun plek.
 - **Updates:** Release/Preview vraagt eenmaal per start de openbare landcode. `CN` controleert ondertekende Gitee-feed en probeert eenmaal GitHub; andere landen andersom. Fout behoudt Gitee eerst. Sparkle downloadt, verifieert, installeert en herstart. Kanaal geldt voor automatische/handmatige checks.
@@ -193,6 +195,8 @@ swift run zislactl finish --id build-42 --detail "Complete"
 Canonieke providers: `claude`, `codex`, `gemini`, `grok`, `gpt`, `copilot`, `kimi`, `qwen`, `coder`, `zcode`, `trae`, `opencode`, `pi`, `harness`, `doubao`. Aliassen worden automatisch genormaliseerd. Aanroep vanuit hook, shellwrapper of script.
 
 AI-lijst en compacte status gebruiken officiële bronlogo's. Zie de [CLI-referentie](Docs/cli-reference.md).
+
+Statuskaarten die via zislactl worden verstuurd, verschijnen direct onder Home op het eiland, met optioneel een snelle actie.
 
 ## Browserdownloadvoortgang
 

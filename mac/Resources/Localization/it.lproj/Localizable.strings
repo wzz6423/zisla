@@ -3551,7 +3551,7 @@
 
 "系统打不开应用时提醒" = "Avvisa quando macOS non può aprire un’app";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Richiede l’accesso ad Accessibilità; usa gli eventi delle finestre di sistema senza scansioni periodiche";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Puoi attivare “Avvisa quando macOS non può aprire un’app”. Se il percorso non viene identificato, copia o trascina la .app nello Scaffale.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. L’opzione “Avvisa quando macOS non può aprire un’app” è attiva per impostazione predefinita. Se non riesci a individuare il percorso, copia il file .app o trascinalo nello Scaffale.";
 "保留 HDR" = "Mantieni HDR";
 "小雨" = "Pioggia debole";
 "中雨" = "Pioggia moderata";
@@ -3827,3 +3827,22 @@
 "编辑日程" = "Modifica elemento del calendario";
 
 "按下 C 复制颜色" = "Premi C per copiare il colore";
+
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Corrispondenza Note Rapide e Appunti";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Quando copi del testo, cerca voci in Note Rapide e Appunti che lo contengono e copia il risultato";
+"匹配优先级" = "Priorità di corrispondenza";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Quale origine ha la precedenza quando corrispondono sia Note Rapide sia la cronologia degli appunti";
+"随记优先" = "Prima Note Rapide";
+"剪贴板优先" = "Prima Appunti";
+"来自随记" = "Da Note Rapide";
+"来自剪贴板" = "Da Appunti";
+
+"复制 SSH 目标" = "Copia destinazione SSH";
+"复制 SSH 命令" = "Copia comando SSH";
+"结束 TCP 端口 %ld 的监听" = "Interrompi l’ascolto sulla porta TCP %ld";
+"结束进程" = "Termina processo";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) è in ascolto sulla porta TCP locale %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "La scheda o il processo in ascolto è cambiato oppure il sistema ha rifiutato l’azione.";
+"无法读取状态卡片" = "Impossibile leggere le schede di stato";
+"状态卡片已达到上限" = "Limite delle schede di stato raggiunto";

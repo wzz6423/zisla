@@ -78,7 +78,7 @@ export const es = createCatalog({
       dashboard: {
         name: 'Inicio',
         caption:
-          'Las tarjetas dinámicas solo aparecen durante una sesión de concentración, una tarea de IA o una descarga; si no ocurre nada, no ocupan espacio. El inicio agrupa las tareas de IA en curso por aplicación.',
+          'Las tarjetas dinámicas solo aparecen durante una sesión de concentración, una tarea de IA, una descarga o una tarjeta de estado enviada; si no ocurre nada, no ocupan espacio. El inicio agrupa las tareas de IA en curso por aplicación y muestra directamente las tarjetas de estado enviadas con zislactl card-update junto con acciones rápidas opcionales.',
         points: ['Aparece cuando hace falta', 'Progreso en tiempo real', 'Diseño adaptable'],
       },
       shelf: {
@@ -238,8 +238,8 @@ export const es = createCatalog({
       copyAssistant: {
         title: 'Acciones rápidas y siguientes pasos',
         description:
-          'Al activarlo, previsualiza texto, enlaces, archivos o imágenes copiados en una barra independiente y propone abrir, mostrar en Finder, buscar, traducir, calcular o guardar, solo después de tu confirmación. Abre la carpeta del archivo mediante acciones rápidas tras una descarga del navegador o una transferencia AirDrop. Admite las carpetas de Chrome predeterminadas y elegidas, con un interruptor independiente del progreso de descarga. Las IP tienen acciones separadas para consultar y abrir el enlace. La conversión reconoce unidades monetarias menores y el catálogo incluye Emoji 18.0. El texto y las imágenes guardados usan la carpeta independiente de Acciones rápidas en Ajustes → Ubicación de guardado. Si una app no se abre, las acciones rápidas comprueban su integridad, firma y la política de seguridad de macOS. Tras superar las comprobaciones, pueden quitar los atributos de cuarentena y abrirla. Reordena las acciones de cada tipo reconocido en Ajustes → Acciones rápidas. Los importes admiten símbolos regionales y códigos de moneda con prefijo. La detección de comandos admite here-documents. Elige Búsqueda de Yuanbao u otro buscador en Ajustes → Acciones rápidas → Motor de búsqueda.',
-        detail: 'Activación opcional · Reconocimiento local · Command+N por defecto',
+          'Al activarlo, previsualiza texto, enlaces, archivos o imágenes copiados en una barra independiente y propone abrir, mostrar en Finder, buscar, traducir, calcular o guardar, solo después de tu confirmación. Abre la carpeta del archivo mediante acciones rápidas tras una descarga del navegador o una transferencia AirDrop. Admite las carpetas de Chrome predeterminadas y elegidas, con un interruptor independiente del progreso de descarga. Las IP tienen acciones separadas para consultar y abrir el enlace. La conversión reconoce unidades monetarias menores y el catálogo incluye Emoji 18.0. El texto y las imágenes guardados usan la carpeta independiente de Acciones rápidas en Ajustes → Ubicación de guardado. Si una app no se abre, las acciones rápidas comprueban su integridad, firma y la política de seguridad de macOS. Tras superar las comprobaciones, pueden quitar los atributos de cuarentena y abrirla. Reordena las acciones de cada tipo reconocido en Ajustes → Acciones rápidas. Los importes admiten símbolos regionales y códigos de moneda con prefijo. La detección de comandos admite here-documents. Elige Búsqueda de Yuanbao u otro buscador en Ajustes → Acciones rápidas → Motor de búsqueda. También pueden buscar palabras copiadas en Notas rápidas y el historial del portapapeles (excluyendo coincidencias exactas) según la Prioridad de coincidencia (Primero Notas rápidas o Primero portapapeles) en Ajustes → Acciones rápidas, y copiar el contenido encontrado para que lo pegues. «Avisar cuando macOS no pueda abrir una app» está activado de forma predeterminada y requiere permiso de Accesibilidad.',
+        detail: 'Reconocimiento local · Coincidencia en Notas y portapapeles · Command+N por defecto',
       },
       aiManagement: {
         title: 'Gestión de CLI de IA y Skills',
@@ -333,7 +333,8 @@ export const es = createCatalog({
           "Copia una imagen de ejemplo con texto legible, espera el reconocimiento local en segundo plano y busca una palabra de la imagen para encontrar el original.",
           "Haz clic derecho en la imagen para reconocer o copiar su texto; puedes cancelar mientras se reconoce. El reconocimiento en segundo plano no copia el texto automáticamente.",
           "Pega en la aplicación de destino; con una copia nueva, elige la siguiente acción en la ventana rápida.",
-          "Elige el motor en Ajustes → Acciones rápidas → Motor de búsqueda. Si la región de macOS es China continental, el motor predeterminado es Búsqueda de Yuanbao. En las demás regiones se usa Google. Las actualizaciones conservan el motor guardado."
+          "Elige el motor en Ajustes → Acciones rápidas → Motor de búsqueda. Si la región de macOS es China continental, el motor predeterminado es Búsqueda de Yuanbao. En las demás regiones se usa Google. Las actualizaciones conservan el motor guardado.",
+          "En Ajustes → Acciones rápidas, activa «Coincidencia en Notas rápidas y portapapeles» y define la Prioridad de coincidencia (Primero Notas rápidas o Primero portapapeles). Al copiar una palabra clave aparece la primera coincidencia (excluyendo texto idéntico); confirmar la copia al portapapeles para pegarla manualmente."
         ],
         "shortcuts": "Command+1…9 y Command+0 siguen el orden de acciones. Las configuraciones nuevas añaden Command+N para la primera; Command+Delete cierra. Se conservan los atajos guardados y borrados.",
         "permissions": "Historial y reconocimiento son locales. Los disparadores de modificador/ratón necesitan Monitorización de entrada; el gesto opcional de copia necesita Accesibilidad. Traducir usa el servicio elegido.",
@@ -404,7 +405,8 @@ export const es = createCatalog({
           "Activa una herramienta local compatible o informa una tarea con zislactl según la referencia CLI.",
           "Activa la supervisión del proveedor y elige por separado la supervisión y visualización de Gemini y Claude/GPT en Antigravity. Para Gemini App, inicia sesión con la misma cuenta de Google en gemini.google.com/usage y guarda su Cookie en las credenciales de cuota web; selecciona Gemini CLI por separado.",
           "Consulta muestreo, reinicio y avisos de cuota; revisa el historial o exporta .xlsx.",
-          "La supervisión de IA muestra los bots de Rakazo Desktop en ejecución. Zisla importa el historial de tokens de la instalación nativa en Pi incluso con la aplicación de escritorio cerrada. Grok Build importa turnos completados desde ~/.grok/sessions. Se conservan las fechas y los modelos originales sin duplicar el uso al volver a analizarlo."
+          "La supervisión de IA muestra los bots de Rakazo Desktop en ejecución. Zisla importa el historial de tokens de la instalación nativa en Pi incluso con la aplicación de escritorio cerrada. Grok Build importa turnos completados desde ~/.grok/sessions. Se conservan las fechas y los modelos originales sin duplicar el uso al volver a analizarlo.",
+          "Las tarjetas de estado enviadas con zislactl aparecen directamente en Inicio de la isla, con una acción rápida opcional. Usa card-update para actualizar la tarjeta con el mismo ID, card-list para listar las tarjetas activas y card-remove para retirar una tarjeta. Cada tarjeta se muestra hasta que vence o se retira."
         ],
         "shortcuts": "Usa el monitor o Ajustes, sin atajo global fijo. zislactl acepta los argumentos documentados.",
         "permissions": "La detección local lee estados estructurados. Las cuotas consultan al proveedor; la edición IA opcional usa el modelo o CLI elegido.",

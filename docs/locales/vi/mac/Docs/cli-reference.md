@@ -149,6 +149,31 @@ zislactl message \
 - Xuống dòng và khoảng trắng thừa được gộp; nội dung cắt khoảng 48 ký tự rồi thêm dấu ba chấm.
 - Một giao dịch SQLite lưu cả hai `IslandNotice`, không thay hành vi `notify`.
 
+## `card-update` / `card-list` / `card-remove`
+
+Thẻ trạng thái gửi qua zislactl hiển thị trực tiếp trên Trang chủ của đảo, kèm thao tác nhanh tùy chọn.
+
+```text
+zislactl card-update --id <id> --title <title> --value <value>
+  [--status <text>] [--ttl <1-604800 seconds>]
+  [--open-https <URL> | --copy-ssh-target <[user@]host> |
+   --copy-ssh-command <[user@]host> | --stop-tcp-port <1-65535>]
+zislactl card-list
+zislactl card-remove --id <id>
+```
+
+Mỗi lần cập nhật thay thế toàn bộ trường của cùng ID. ID bắt đầu bằng chữ cái hoặc chữ số ASCII, có thể chứa `.`, `_` hoặc `-` và dài tối đa 64 byte. Tiêu đề và giá trị là văn bản một dòng, mỗi mục dài tối đa 256 byte. Trạng thái tùy chọn dài tối đa 128 byte. Có thể dùng tối đa 32 thẻ còn hiệu lực. `--ttl` đặt thời hạn từ lúc cập nhật bằng số giây nguyên. Nếu bỏ qua, thẻ vẫn hiển thị đến khi bị xóa. `card-list` in một đối tượng JSON cho mỗi thẻ còn hiệu lực. Nếu có, `expiresAt` dùng giây Unix. `card-remove` trả về 65 khi không tìm thấy ID.
+
+Mỗi thẻ hỗ trợ một thao tác tùy chọn. Nhấn nút để mở liên kết HTTPS trong trình duyệt mặc định hoặc sao chép `[user@]host` hay `ssh [user@]host` vào bảng nhớ tạm. Thao tác TCP hiển thị tiến trình và yêu cầu xác nhận. Zisla chỉ gửi `SIGTERM` khi xác minh có đúng một tiến trình đang lắng nghe, thuộc tài khoản của bạn và vẫn có cùng thông tin định danh. Chạy `zislactl` trên máy Mac đang chạy Zisla.
+
+Ví dụ hiển thị lượt kiểm tra PR GitHub còn chờ. Thay OWNER và REPO bằng chủ sở hữu và tên kho lưu trữ.
+
+```bash
+zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
+  --value "2/3" --status "Checks pending" --ttl 600 \
+  --open-https https://github.com/OWNER/REPO/pull/53/checks
+```
+
 ## Mã thoát
 
 | Mã | Ý nghĩa |

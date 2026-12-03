@@ -78,7 +78,7 @@ export const ptBR = createCatalog({
       dashboard: {
         name: 'Início',
         caption:
-          'Cartões dinâmicos aparecem apenas durante uma sessão de foco, tarefa de IA ou download; quando nada acontece, não ocupam espaço. A página inicial agrupa as tarefas de IA em andamento por aplicativo.',
+          'Cartões dinâmicos aparecem apenas durante uma sessão de foco, tarefa de IA, download ou cartão de status enviado; quando nada acontece, não ocupam espaço. A página inicial agrupa as tarefas de IA em andamento por aplicativo e exibe diretamente os cartões de status enviados com zislactl card-update junto com ações rápidas opcionais.',
         points: ['Aparece sob demanda', 'Progresso em tempo real', 'Layout adaptável'],
       },
       shelf: {
@@ -238,8 +238,8 @@ export const ptBR = createCatalog({
       copyAssistant: {
         title: 'Ações rápidas e próximos passos',
         description:
-          'Quando ativado, mostra uma prévia de textos, links, arquivos ou imagens copiados em uma barra separada e sugere abrir, mostrar no Finder, buscar, traduzir, calcular ou salvar, somente após sua confirmação. Abra a pasta do arquivo pelas ações rápidas após um download do navegador ou uma transferência AirDrop. Aceita pastas padrão e escolhidas no Chrome, com ativação independente do progresso dos downloads. IPs têm ações separadas para consulta e abertura do link. A conversão reconhece subunidades monetárias e o catálogo inclui Emoji 18.0. Textos e imagens salvos usam a pasta independente de Ações rápidas em Ajustes → Local de salvamento. Se um app não abrir, as Ações rápidas verificam sua integridade, assinatura e a política de segurança do macOS. Após passar nas verificações, podem remover os atributos de quarentena e abrir o app. Reordene as ações de cada tipo reconhecido em Ajustes → Ações rápidas. Valores aceitam símbolos regionais e códigos de moeda com prefixo. A detecção de comandos aceita here-documents. Escolha Busca Yuanbao ou outro buscador em Ajustes → Ações rápidas → Buscador.',
-        detail: 'Ativação opcional · Reconhecimento local · Command+N por padrão',
+          'Quando ativado, mostra uma prévia de textos, links, arquivos ou imagens copiados em uma barra separada e sugere abrir, mostrar no Finder, buscar, traduzir, calcular ou salvar, somente após sua confirmação. Abra a pasta do arquivo pelas ações rápidas após um download do navegador ou uma transferência AirDrop. Aceita pastas padrão e escolhidas no Chrome, com ativação independente do progresso dos downloads. IPs têm ações separadas para consulta e abertura do link. A conversão reconhece subunidades monetárias e o catálogo inclui Emoji 18.0. Textos e imagens salvos usam a pasta independente de Ações rápidas em Ajustes → Local de salvamento. Se um app não abrir, as Ações rápidas verificam sua integridade, assinatura e a política de segurança do macOS. Após passar nas verificações, podem remover os atributos de quarentena e abrir o app. Reordene as ações de cada tipo reconhecido em Ajustes → Ações rápidas. Valores aceitam símbolos regionais e códigos de moeda com prefixo. A detecção de comandos aceita here-documents. Escolha Busca Yuanbao ou outro buscador em Ajustes → Ações rápidas → Buscador. Também podem buscar palavras-chave copiadas em Notas Rápidas e no histórico da área de transferência (excluindo itens idênticos) conforme a Prioridade de correspondência (Notas Rápidas primeiro ou Área de transferência primeiro) em Ajustes → Ações rápidas, copiando o resultado para você colar. A opção “Avisar quando o macOS não puder abrir um app” vem ativada e requer permissão de Acessibilidade.',
+        detail: 'Reconhecimento local · Correspondência em Notas e histórico · Command+N por padrão',
       },
       aiManagement: {
         title: 'Gestão de CLIs de IA e Skills',
@@ -333,7 +333,8 @@ export const ptBR = createCatalog({
           "Copie uma imagem de exemplo com texto legível, aguarde o reconhecimento local em segundo plano e pesquise uma palavra da imagem para encontrar o original.",
           "Clique com o botão direito na imagem para reconhecer ou copiar seu texto; cancele durante o reconhecimento se necessário. O reconhecimento em segundo plano não copia o texto automaticamente.",
           "Cole no aplicativo de destino; para uma nova cópia, escolha a próxima ação na janela rápida.",
-          "Escolha o buscador em Ajustes → Ações rápidas → Buscador. Quando a região do macOS é China continental, o buscador padrão é Busca Yuanbao. Nas outras regiões, é o Google. As atualizações mantêm a escolha salva."
+          "Escolha o buscador em Ajustes → Ações rápidas → Buscador. Quando a região do macOS é China continental, o buscador padrão é Busca Yuanbao. Nas outras regiões, é o Google. As atualizações mantêm a escolha salva.",
+          "Em Ajustes → Ações rápidas, ative «Correspondência de Notas Rápidas e área de transferência» e defina a Prioridade de correspondência (Notas Rápidas primeiro ou Área de transferência primeiro). Copiar uma palavra-chave mostra a primeira entrada correspondente (excluindo texto idêntico); confirmar copia o conteúdo para a área de transferência para colar manualmente."
         ],
         "shortcuts": "Command+1…9 e Command+0 seguem a ordem das ações. Novas configurações também usam Command+N para a primeira; Command+Delete fecha. Atalhos salvos ou apagados são mantidos.",
         "permissions": "Histórico e reconhecimento são locais. Modificadores/botões do mouse usam Monitoramento de Entrada; o gesto opcional de cópia usa Acessibilidade. Tradução usa o serviço escolhido.",
@@ -404,7 +405,8 @@ export const ptBR = createCatalog({
           "Ative uma ferramenta local compatível ou informe a tarefa com zislactl conforme a referência CLI.",
           "Ative o monitoramento do provedor desejado e escolha separadamente o monitoramento e a exibição de Gemini e Claude/GPT no Antigravity. Para o Gemini App, entre com a mesma conta Google em gemini.google.com/usage e salve seu Cookie nas credenciais de cota da web; selecione o Gemini CLI separadamente.",
           "Confira coleta, redefinição e aviso de cota; veja o histórico ou exporte .xlsx.",
-          "O monitoramento de IA mostra os bots do Rakazo Desktop em execução. O Zisla importa para Pi o histórico de tokens da instalação nativa mesmo com o aplicativo fechado. O Grok Build importa turnos concluídos de ~/.grok/sessions. As datas e os modelos originais são preservados, sem duplicar o uso em novas varreduras."
+          "O monitoramento de IA mostra os bots do Rakazo Desktop em execução. O Zisla importa para Pi o histórico de tokens da instalação nativa mesmo com o aplicativo fechado. O Grok Build importa turnos concluídos de ~/.grok/sessions. As datas e os modelos originais são preservados, sem duplicar o uso em novas varreduras.",
+          "Os cartões de status enviados pelo zislactl aparecem diretamente na aba Início da ilha, com uma ação rápida opcional. Use card-update para atualizar o cartão com o mesmo ID, card-list para listar os cartões ativos e card-remove para remover um cartão. O cartão continua visível até expirar ou ser removido."
         ],
         "shortcuts": "Use o monitor ou Ajustes; não há atalho global fixo. zislactl aceita os argumentos documentados.",
         "permissions": "A detecção local lê estado estruturado. Cotas consultam o provedor; edições IA opcionais usam o modelo ou CLI escolhido.",

@@ -100,6 +100,11 @@ public final class QuickNotesService: ObservableObject {
         let revision: NoteRevision
     }
 
+    private struct CachedPlainText {
+        let plainText: String
+        let revision: NoteRevision
+    }
+
     private struct InFlightNoteLoad {
         let token = UUID()
         let revision: NoteRevision
@@ -120,16 +125,19 @@ public final class QuickNotesService: ObservableObject {
     private var saveTasksByID: [String: Task<Void, Never>] = [:]
     private var refreshTask: Task<Void, Never>?
     private var lastSuccessfulRefreshAt = Date.distantPast
+    private var lastLookupRefreshAttemptAt = Date.distantPast
     private var refreshGeneration = 0
     private var inFlightRefreshGeneration: Int?
     private var noteSummaryGeneration = 0
     private var cachedNoteContents: [String: CachedNoteContent] = [:]
+    private var cachedPlainTexts: [String: CachedPlainText] = [:]
     private var cachedAttachments: [String: CachedAttachments] = [:]
     private var pendingCreatedNotes: [String: NotesAppBridge.NoteSummary] = [:]
     private var inFlightNoteLoads: [String: InFlightNoteLoad] = [:]
     private var inFlightAttachmentLoads: [String: InFlightAttachmentLoad] = [:]
     private let welcomeDismissalDefaults: UserDefaults
     private let operations: Operations
+    private let canSilentlyAccessNotes: () -> Bool
     private let saveDelay: Duration
     private var noteLoadGeneration = 0
     private var noteLoadID: String?
@@ -157,16 +165,19 @@ public final class QuickNotesService: ObservableObject {
             writeNativeText: { await NotesAppBridge.writeNativeText(id: $0, edit: $1) }
         )
         self.welcomeDismissalDefaults = welcomeDismissalDefaults
+        canSilentlyAccessNotes = NotesAppBridge.canReadWithoutPrompting
         saveDelay = .milliseconds(800)
     }
 
     init(
         welcomeDismissalDefaults: UserDefaults,
         operations: Operations,
-        saveDelay: Duration = .milliseconds(800)
+        saveDelay: Duration = .milliseconds(800),
+        canSilentlyAccessNotes: @escaping () -> Bool = { true }
     ) {
         self.welcomeDismissalDefaults = welcomeDismissalDefaults
         self.operations = operations
+        self.canSilentlyAccessNotes = canSilentlyAccessNotes
         self.saveDelay = saveDelay
     }
 
@@ -214,6 +225,126 @@ public final class QuickNotesService: ObservableObject {
         let result = await noteLoadResult(for: id, revision: revision)
         guard currentNoteRevision(for: id) == revision,
               case .success(let content) = result, !content.isPasswordProtected else { return nil }
+        return content.plainText
+    }
+
+    /// Searches non-locked regular notes for entries containing the copied query without altering UI selection or errors.
+    public func findMatchingSavedContent(
+        for rawQuery: String,
+        maxUncachedReads: Int = 20
+    ) async -> ClipboardAssistantSavedContentMatch? {
+        guard let query = ClipboardAssistantSavedContentMatcher.normalizedQuery(from: rawQuery) else {
+            return nil
+        }
+        let canAccessNotes = canSilentlyAccessNotes()
+        if canAccessNotes {
+            let now = Date()
+            if notes.isEmpty, lastSuccessfulRefreshAt == .distantPast {
+                if now.timeIntervalSince(lastLookupRefreshAttemptAt) >= 60 {
+                    lastLookupRefreshAttemptAt = now
+                    await refreshForLookup()
+                }
+            } else if lastSuccessfulRefreshAt != .distantPast,
+                      now.timeIntervalSince(lastSuccessfulRefreshAt) >= 15 {
+                lastLookupRefreshAttemptAt = now
+                await refreshForLookup()
+            }
+        }
+        guard !Task.isCancelled else { return nil }
+
+        let candidates = regularNotes.filter { !$0.isPasswordProtected }
+        guard !candidates.isEmpty else { return nil }
+
+        var checkedIDs: Set<String> = []
+        var uncachedReads = 0
+
+        for summary in candidates {
+            guard !Task.isCancelled else { return nil }
+            let trimmedTitle = summary.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmedTitle.isEmpty, trimmedTitle.localizedCaseInsensitiveContains(query) else { continue }
+            checkedIDs.insert(summary.id)
+            guard let text = await resolvedLookupText(
+                for: summary,
+                canAccessNotes: canAccessNotes,
+                uncachedReads: &uncachedReads,
+                maxUncachedReads: maxUncachedReads
+            ) else { continue }
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if ClipboardAssistantSavedContentMatcher.matches(content: trimmed, title: trimmedTitle, query: query) {
+                return ClipboardAssistantSavedContentMatch(
+                    source: .quickNotes,
+                    content: trimmed,
+                    label: trimmedTitle
+                )
+            }
+        }
+
+        for summary in candidates where !checkedIDs.contains(summary.id) {
+            guard !Task.isCancelled else { return nil }
+            guard let text = await resolvedLookupText(
+                for: summary,
+                canAccessNotes: canAccessNotes,
+                uncachedReads: &uncachedReads,
+                maxUncachedReads: maxUncachedReads
+            ) else { continue }
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmedTitle = summary.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            if ClipboardAssistantSavedContentMatcher.matches(content: trimmed, title: trimmedTitle, query: query) {
+                return ClipboardAssistantSavedContentMatch(
+                    source: .quickNotes,
+                    content: trimmed,
+                    label: trimmedTitle.isEmpty ? nil : trimmedTitle
+                )
+            }
+        }
+
+        return nil
+    }
+
+    private func refreshForLookup() async {
+        if let refreshTask {
+            await refreshTask.value
+            return
+        }
+        let generation = refreshGeneration
+        let result = await operations.listNotes()
+        guard refreshGeneration == generation else { return }
+        if case .success(let fetched) = result {
+            lastSuccessfulRefreshAt = Date()
+            applyFetchedNotes(fetched)
+        }
+    }
+
+    private func cachedLookupText(for summary: NotesAppBridge.NoteSummary) -> String? {
+        if let cached = cachedContent(for: summary.id), !cached.isPasswordProtected {
+            return cached.plainText
+        }
+        if let cached = cachedPlainTexts[summary.id], cached.revision == noteRevision(for: summary) {
+            return cached.plainText
+        }
+        return nil
+    }
+
+    private func resolvedLookupText(
+        for summary: NotesAppBridge.NoteSummary,
+        canAccessNotes: Bool,
+        uncachedReads: inout Int,
+        maxUncachedReads: Int
+    ) async -> String? {
+        if let cached = cachedLookupText(for: summary) {
+            return cached
+        }
+        guard canAccessNotes, uncachedReads < maxUncachedReads else { return nil }
+        let revision = noteRevision(for: summary)
+        guard !revision.isPasswordProtected else { return nil }
+        uncachedReads += 1
+        let result = await noteLoadResult(for: summary.id, revision: revision)
+        guard currentNoteRevision(for: summary.id) == revision,
+              case .success(let content) = result,
+              !content.isPasswordProtected else { return nil }
+        if revision.canCache {
+            cachedPlainTexts[summary.id] = CachedPlainText(plainText: content.plainText, revision: revision)
+        }
         return content.plainText
     }
 
@@ -325,6 +456,10 @@ public final class QuickNotesService: ObservableObject {
         noteSummaryGeneration &+= 1
         let summariesByID = Dictionary(uniqueKeysWithValues: displayedNotes.map { ($0.id, $0) })
         cachedNoteContents = cachedNoteContents.filter { id, cached in
+            guard let summary = summariesByID[id] else { return false }
+            return cached.revision == noteRevision(for: summary)
+        }
+        cachedPlainTexts = cachedPlainTexts.filter { id, cached in
             guard let summary = summariesByID[id] else { return false }
             return cached.revision == noteRevision(for: summary)
         }
@@ -640,6 +775,7 @@ public final class QuickNotesService: ObservableObject {
             case .success:
                 errorMessage = nil
                 cachedNoteContents[id] = nil
+                cachedPlainTexts[id] = nil
                 invalidateRefresh()
                 if let index = notes.firstIndex(where: { $0.id == id }) {
                     notes[index] = NotesAppBridge.NoteSummary(
@@ -713,6 +849,7 @@ public final class QuickNotesService: ObservableObject {
         guard deletingNoteIDs.insert(id).inserted else { return }
         defer { deletingNoteIDs.remove(id) }
         cachedNoteContents[id] = nil
+        cachedPlainTexts[id] = nil
         invalidatePendingSave(for: id)
         if let activeSave = activeSaveTasksByID[id] {
             await activeSave.value

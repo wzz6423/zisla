@@ -16,7 +16,9 @@ export const SCENES = {
   outro: {from: 7060, duration: 140},
 } as const;
 
+export type SceneId = keyof typeof SCENES;
+
 export const TOTAL_FRAMES = SCENES.outro.from + SCENES.outro.duration;
 
 // Shared readouts use film time; local frame zero includes the crossfade lead.
-export const filmFrame = (scene: keyof typeof SCENES, frame: number): number => frame + Math.max(0, SCENES[scene].from - CROSSFADE);
+export const filmFrame = (scene: SceneId, frame: number): number => frame + Math.max(0, SCENES[scene].from - CROSSFADE);
