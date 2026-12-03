@@ -236,8 +236,8 @@ export const en: SiteContent = {
       copyAssistant: {
         title: 'Quick Actions and smart next steps',
         description:
-          'Once enabled, copied text, links, files or images are previewed in a separate bar at the top of the screen. It recognises links, locally installed app names and emoji names, and can convert copied currency amounts at current exchange rates; every next step is carried out only after you confirm. Open the containing folder through Quick Actions after a browser download or AirDrop transfer. Supports default and chosen Chrome download folders, with a separate switch from download progress. IP addresses have separate lookup and open-link actions. Currency conversion recognises local minor units, and the emoji catalogue includes Emoji 18.0. Saved text and images use the separate Quick Actions folder in Settings → Save Location. When an app will not open, Quick Actions can check its integrity, signature and macOS security policy, then remove quarantine flags and open it after the checks pass. Reorder actions for each recognised type in Settings → Quick Actions. Currency amounts support regional symbols and prefixed currency codes. Command detection supports here-documents. Choose Yuanbao Search or another search engine in Settings → Quick Actions → Search Engine.',
-        detail: 'On-device recognition · Live currency conversion · Command+N by default',
+          'Once enabled, copied text, links, files or images are previewed in a separate bar at the top of the screen. It recognises links, locally installed app names and emoji names, and can convert copied currency amounts at current exchange rates; every next step is carried out only after you confirm. Open the containing folder through Quick Actions after a browser download or AirDrop transfer. Supports default and chosen Chrome download folders, with a separate switch from download progress. IP addresses have separate lookup and open-link actions. Currency conversion recognises local minor units, and the emoji catalogue includes Emoji 18.0. Saved text and images use the separate Quick Actions folder in Settings → Save Location. When an app will not open, Quick Actions can check its integrity, signature and macOS security policy, then remove quarantine flags and open it after the checks pass. Reorder actions for each recognised type in Settings → Quick Actions. Currency amounts support regional symbols and prefixed currency codes. Command detection supports here-documents. Choose Yuanbao Search or another search engine in Settings → Quick Actions → Search Engine. It can also match copied keywords against Quick Notes and clipboard history (excluding exact self-matches) using your Match Priority (Quick Notes First or Clipboard First) in Settings → Quick Actions, and copy the matched entry to the clipboard for you to paste.',
+        detail: 'On-device recognition · Quick Notes & clipboard match · Command+N by default',
       },
       aiManagement: {
         title: 'AI CLI and Skills management',
@@ -323,18 +323,6 @@ export const en: SiteContent = {
       "output": "Result and storage"
     },
     "guides": {
-      "text-snippets": {
-        "title": "Text Snippets",
-        "summary": "Save and insert frequently used text locally. Both switches are off by default.",
-        "entry": "Settings → Features → Text Snippets",
-        "steps": [
-          "Add a name, a unique short code, and plain text. Use an email address, a reusable message, or a multi-line AI prompt.",
-          "Place the cursor in a supported text field. Search from the zisla menu or the keyboard shortcut. Select a snippet and choose Insert."
-        ],
-        "shortcuts": "⌃⇧⌘V · For automatic expansion, turn on Expand Short Codes Automatically. At the start of a field or after whitespace, type ;sig and press Space. The space is kept.",
-        "permissions": "Insertion requires Accessibility. Automatic expansion also requires Input Monitoring. Password fields and excluded apps are skipped.",
-        "output": "Your snippets stay on this Mac and insertion leaves the clipboard untouched."
-      },
       "clipboard": {
         "title": "Reuse something you copied",
         "summary": "Find a saved item or choose the next action after copying.",
@@ -345,7 +333,8 @@ export const en: SiteContent = {
           "Copy a sample image with visible text, wait for background on-device recognition, then search a word from it to find the original image.",
           "Right-click the image to recognize or copy its text; cancel while recognition is running if needed. Background recognition does not copy text automatically.",
           "Paste into the destination app; for a new copy, choose an action in the Quick Actions popup.",
-          "Choose a search engine in Settings → Quick Actions → Search Engine. The default search engine is Yuanbao Search when the macOS region is mainland China and Google elsewhere. Upgrades keep the saved search engine."
+          "Choose a search engine in Settings → Quick Actions → Search Engine. The default search engine is Yuanbao Search when the macOS region is mainland China and Google elsewhere. Upgrades keep the saved search engine.",
+          "In Settings → Quick Actions, enable Quick Notes and Clipboard Match and set Match Priority (Quick Notes First or Clipboard First). Copying a keyword surfaces the first matching entry (excluding exact self-matches); confirming copies the matched content to the clipboard so you can paste it manually."
         ],
         "shortcuts": "Command+1…9, then Command+0 follow popup action order. New configurations also use Command+N for the first action; Command+Delete closes it. Saved custom or cleared triggers are retained.",
         "permissions": "History and recognition run locally. Modifier-only/mouse triggers need Input Monitoring; the optional copy gesture needs Accessibility. Translation uses the selected service.",

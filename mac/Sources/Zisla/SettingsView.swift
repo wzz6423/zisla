@@ -717,24 +717,6 @@ struct SettingsView: View {
             }
 
             if input.selection == .features {
-                settingsGroup("文本片段") {
-                    settingRow(symbol: "text.insert", title: "文本片段", detail: "在本机保存和插入常用文本") {
-                        Toggle("", isOn: $settingsStore.settings.textSnippets.isEnabled)
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                    }
-                    if settingsStore.settings.textSnippets.isEnabled {
-                        rowDivider
-                        TextSnippetSettingsView(
-                            settings: $settingsStore.settings.textSnippets,
-                            hasAccessibility: model.assistantAccessibilityGranted,
-                            hasInputMonitoring: model.voiceInputInputMonitoringAccessGranted,
-                            requestAccessibility: model.openAssistantAccessibilitySettings,
-                            requestInputMonitoring: model.openVoiceInputInputMonitoringSettings
-                        )
-                    }
-                }
-
                 settingsGroup("快捷操作") {
                     featureToggle(
                         "快捷操作",
@@ -1121,6 +1103,9 @@ struct SettingsView: View {
                                     } label: { AppLocalizedText("权限") }
                                 }
                             }
+                        }
+                        if kind == .savedContentMatch {
+                            savedContentMatchPriorityRow(isEnabled: isEnabled)
                         }
                         if isEnabled, expandedClipboardAssistantKind == kind {
                             VStack(spacing: 0) {
@@ -3854,11 +3839,40 @@ struct SettingsView: View {
         case .shellCommand: "Shell 命令"
         case .app: "应用程序"
         case .appCannotOpen: "应用无法打开"
+        case .savedContentMatch: "随记与剪贴板匹配"
         case .nonSystemLanguageText: "非 Zisla 全局语言文本"
         case .text: "文本"
         case .image: "图片"
         case .file: "文件"
         }
+    }
+
+    @ViewBuilder
+    private func savedContentMatchPriorityRow(isEnabled: Bool) -> some View {
+        rowDivider
+        settingRow(
+            symbol: "arrow.up.arrow.down",
+            title: "匹配优先级",
+            detail: "同时命中随记和剪贴板历史时优先使用哪一项",
+            isNested: true
+        ) {
+            Picker(
+                "",
+                selection: Binding(
+                    get: { model.settingsStore.settings.clipboardAssistantSavedContentPriority },
+                    set: { model.settingsStore.settings.clipboardAssistantSavedContentPriority = $0 }
+                )
+            ) {
+                ForEach(ClipboardAssistantSavedContentPriority.allCases, id: \.self) { priority in
+                    AppLocalizedText(priority.menuTitle).tag(priority)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .keepsIntrinsicWidth()
+            .disabled(!isEnabled)
+        }
+        .padding(.leading, 20)
     }
 
     static func applicationOpenFailureMonitoringToggle(
@@ -4052,6 +4066,7 @@ struct SettingsView: View {
     ]
 
     static let clipboardAssistantUsageExamples: [ClipboardAssistantKind: String] = [
+        .savedContentMatch: "复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果",
         .image: "例如：复制截图或浏览器中的图片",
         .file: "例如：在 Finder 中选中文件后按 ⌘C",
     ]

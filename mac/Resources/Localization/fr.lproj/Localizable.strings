@@ -3821,22 +3821,12 @@
 
 "按下 C 复制颜色" = "Appuyez sur C pour copier la couleur";
 
-"文本片段" = "Extraits de texte";
-"搜索文本片段" = "Rechercher des extraits de texte";
-"没有匹配的文本片段" = "Aucun extrait de texte correspondant";
-"搜索文本片段的快捷键不可用" = "Le raccourci de recherche d’extraits est indisponible";
-"无法插入文本片段，请在支持的输入框中放置光标" = "Impossible d’insérer l’extrait. Placez le curseur dans un champ de texte compatible.";
-"插入" = "Insérer";
-"在本机保存和插入常用文本" = "Enregistrez et insérez localement les textes que vous utilisez souvent";
-"搜索文本片段 · %@" = "Rechercher des extraits de texte · %@";
-"授权辅助功能" = "Autoriser l’accès à l’accessibilité";
-"自动展开短码" = "Développer automatiquement les codes courts";
-"输入分号和短码，再按空格。系统会保留空格。" = "Tapez un point-virgule et un code court, puis appuyez sur Espace. L’espace est conservé.";
-"授权输入监控" = "Autoriser la surveillance de l’entrée";
-"排除的应用" = "Apps exclues";
-"添加应用" = "Ajouter une app";
-"删除文本片段？" = "Supprimer l’extrait de texte ?";
-"请填写名称和文本" = "Saisissez un nom et un texte";
-"短码必须为 1 到 32 个英文字母、数字、连字符或下划线" = "Utilisez 1 à 32 lettres A–Z, chiffres, traits d’union ou tirets bas";
-"短码已存在" = "Ce code court est déjà utilisé";
-"短码" = "Code court";
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Correspondance Notes rapides et Presse-papiers";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Lors de la copie d’un texte, recherche des entrées dans Notes rapides et Presse-papiers le contenant et copie le résultat";
+"匹配优先级" = "Priorité de correspondance";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Source prioritaire lorsque Notes rapides et l’historique du presse-papiers correspondent tous deux";
+"随记优先" = "Notes rapides en premier";
+"剪贴板优先" = "Presse-papiers en premier";
+"来自随记" = "Depuis Notes rapides";
+"来自剪贴板" = "Depuis le Presse-papiers";

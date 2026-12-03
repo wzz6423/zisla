@@ -51,13 +51,13 @@ struct ApplicationOpenRepairSettingsTests {
         let kind = try #require(ClipboardAssistantKind(rawValue: "appCannotOpen"))
         let data = Data(#"{"clipboardAssistantKindSetVersion":4,"clipboardAssistantEnabledKinds":["url"],"clipboardAssistantConversionDefaultApplied":true,"clipboardAssistantAppDefaultApplied":true}"#.utf8)
         var settings = try JSONDecoder().decode(FeatureSettings.self, from: data)
-        #expect(settings.clipboardAssistantEnabledKinds == [.url, kind])
-        #expect(settings.clipboardAssistantKindSetVersion == 5)
+        #expect(settings.clipboardAssistantEnabledKinds == [.url, kind, .savedContentMatch])
+        #expect(settings.clipboardAssistantKindSetVersion == FeatureSettings.clipboardAssistantKindSetVersionCurrent)
         settings.clipboardAssistantEnabledKinds.remove(kind)
         for _ in 0..<2 {
             settings = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(settings))
-            #expect(settings.clipboardAssistantEnabledKinds == [.url])
-            #expect(settings.clipboardAssistantKindSetVersion == 5)
+            #expect(settings.clipboardAssistantEnabledKinds == [.url, .savedContentMatch])
+            #expect(settings.clipboardAssistantKindSetVersion == FeatureSettings.clipboardAssistantKindSetVersionCurrent)
         }
     }
 
@@ -65,7 +65,7 @@ struct ApplicationOpenRepairSettingsTests {
     func emptySelectionKeepsItsAllKindsMeaning() throws {
         let settings = try JSONDecoder().decode(FeatureSettings.self, from: Data(#"{"clipboardAssistantKindSetVersion":4,"clipboardAssistantEnabledKinds":[]}"#.utf8))
         #expect(settings.clipboardAssistantEnabledKinds.isEmpty)
-        #expect(settings.clipboardAssistantKindSetVersion == 5)
+        #expect(settings.clipboardAssistantKindSetVersion == FeatureSettings.clipboardAssistantKindSetVersionCurrent)
     }
 
     @Test

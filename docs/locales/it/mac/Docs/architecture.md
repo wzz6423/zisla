@@ -34,8 +34,7 @@ Le schede usano pannelli senza attivazione. Per impostazione predefinita, si tro
 - Le quote degli account AI sono rilevate separatamente dai fornitori. Le quote Gemini e Claude/GPT di Antigravity mantengono periodi di ripristino e avvisi propri. La quota di chat ordinaria di Gemini App usa il Cookie web salvato dello stesso account Google; Gemini CLI mantiene la fonte OAuth locale. Le quote mancanti non vengono stimate.
 - Il ritardo di chiusura usa `Task` annullabili e un token di generazione, così una vecchia operazione non può nascondere un'isola già riaperta.
 - Lo stato nascosto non usa `TimelineView`, timer a 60 Hz o invii continui di animazioni.
-
-**Frammenti di testo** · L’inserimento richiede Accessibilità. L’espansione automatica richiede anche Monitoraggio Input. I campi password e le app escluse vengono ignorati. I frammenti rimangono su questo Mac. L’inserimento lascia invariati gli appunti.
+- La corrispondenza dei contenuti salvati di Azioni rapide (`ClipboardAssistantSavedContentMatcher`) viene eseguita in modo differito solo se nessun rilevatore più specifico reclama il testo copiato, controlla Note rapide e la cronologia SQLite nell’ordine di priorità configurato escludendo le autocorrispondenze esatte, verifica il permesso di Automazione prima di leggere silenziosamente Apple Note senza aprire l’app né mostrare richieste, e sopprime il riavvio tramite il `changeCount` degli appunti quando copia il risultato.
 
 ## Rilevamento dei media
 

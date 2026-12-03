@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -107,6 +108,15 @@ public enum NotesAppBridge {
             let content = trimmed.dropFirst("<pre>".count).dropLast("</pre>".count)
             return !content.contains("</pre>")
         }
+    }
+
+    /// Checks whether Notes is already running and authorized for Apple Events without triggering a consent prompt.
+    nonisolated public static func canReadWithoutPrompting() -> Bool {
+        guard !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Notes").isEmpty else {
+            return false
+        }
+        let target = NSAppleEventDescriptor(bundleIdentifier: "com.apple.Notes")
+        return AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, false) == noErr
     }
 
     // MARK: - Recently Deleted filtering

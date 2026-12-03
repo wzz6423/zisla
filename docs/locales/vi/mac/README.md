@@ -35,6 +35,7 @@ Hỗ trợ macOS 14 trở lên. macOS 26 dùng Liquid Glass; 14/15 dùng vật l
 - **Nhập giọng nói:** Phím bật/tắt hoặc giữ để nói, phím toàn cục tự chọn, nhận dạng hệ thống, xử lý bản chép tại máy/từ xa, lịch sử ghi tại máy.
 - **Thao tác Nhanh:** Sau mỗi sao chép hiện đảo nhỏ với bản xem trước, mở liên kết, Finder, tìm với máy tìm kiếm chọn, dịch, tính, tạo sự kiện từ ngày và lưu chữ dài/ảnh. Tải xong/AirDrop dùng cùng phím mở thư mục, độc lập với tiến độ trình duyệt. Nhận URL, đường dẫn, email, điện thoại, màu CSS xem mẫu, tính, ngày giờ, ngôn ngữ khác hệ thống, mã, chữ có đếm, ảnh thu nhỏ, tham chiếu tệp. Kích hoạt bằng nút, Command+N bổ sung mặc định hoặc phím bổ trợ/nút chuột bên. Có cử chỉ “giữ trái + nhấp phải” sao chép nhanh tắt mặc định, danh sách chặn, công tắc loại, chế độ nhắc nhẹ.
   Chọn công cụ tìm kiếm trong Cài đặt → Thao tác nhanh → Công cụ tìm kiếm. Nếu vùng của macOS là Trung Quốc đại lục, công cụ mặc định là Tìm kiếm Yuanbao. Các vùng khác dùng Google. Bản cập nhật giữ nguyên lựa chọn đã lưu.
+  Thao tác nhanh hỗ trợ «Khớp Ghi chú nhanh và bảng nhớ tạm»: khi bạn sao chép từ khóa, hệ thống tìm mục chứa nội dung đó trong Ghi chú nhanh và lịch sử bảng nhớ tạm (loại trừ mục trùng khớp hoàn toàn) theo Thứ tự ưu tiên khớp trong Cài đặt → Thao tác nhanh (Ưu tiên Ghi chú nhanh hoặc Ưu tiên bảng nhớ tạm). Thao tác mặc định sao chép kết quả vào bảng nhớ tạm mà không kích hoạt lại Thao tác nhanh để bạn tự dán.
 - **CLI và Skills:** Phát hiện/cài/cập nhật/gỡ CLI AI phổ biến, quản lý Skills tại Cài đặt.
 - **Thú cưng máy tính:** Trong Cài đặt → Thú cưng, bạn có thể xem trước thú cưng có sẵn và thú cưng đã nhập. “Thú cưng cố định” luôn hiển thị con bạn chọn. Theo mặc định, “Luân phiên ngẫu nhiên” chọn từ tất cả thú cưng vào nửa đêm theo giờ địa phương. Mở “Danh sách chọn ngẫu nhiên” để thu hẹp danh sách. Chọn “Tùy chỉnh” trong “Khoảng thời gian đổi” để đặt từ 1 giây đến 99:59:59. Giá trị ban đầu là 1 giờ. Đặt thú cưng ở bên trái hoặc bên phải đảo. Khi bạn mở rộng đảo trên một màn hình, thú cưng trên các màn hình khác vẫn ở nguyên vị trí.
 - **Cập nhật:** Kênh Release hoặc Preview được chọn tra mã quốc gia của kết nối Internet công khai một lần mỗi lần mở ứng dụng. `CN` kiểm tra appcast Gitee đã ký trước rồi thử GitHub một lần; quốc gia khác kiểm tra GitHub trước rồi Gitee một lần. Nếu không tra được, vẫn ưu tiên Gitee. Sau đó Sparkle tải, xác minh, cài đặt và khởi động lại ứng dụng. Đổi kênh áp dụng cho cả kiểm tra tự động và thủ công.
@@ -53,14 +54,6 @@ Hỗ trợ macOS 14 trở lên. macOS 26 dùng Liquid Glass; 14/15 dùng vật l
 - **Lắc để thả:** Lắc con trỏ khi kéo tệp để hiện vùng thả; cử chỉ này có công tắc riêng trong Cài đặt.
 - **Đầu ra âm thanh và tùy chọn trình phát:** Chọn thiết bị đầu ra trong vùng đa phương tiện. Cài đặt cho phép chọn nguồn tự động hoặc trình phát ưu tiên, bố cục gọn và điều kiện dừng âm thanh môi trường.
 - **Hạn mức và đặt lại AI:** Theo dõi AI và Cài đặt hiển thị hạn mức tài khoản được hỗ trợ, thời gian lấy mẫu, thời gian đặt lại và cảnh báo sắp hết, gồm các cửa sổ 5h/7d có sẵn và ngân sách Cursor bằng USD. Dữ liệu này tách biệt với lịch sử token được ghi tại máy. Hạn mức Gemini và Claude/GPT của Antigravity có theo dõi, hiển thị và cảnh báo riêng. Hạn mức trò chuyện Gemini App dùng Cookie web của cùng tài khoản Google; Gemini CLI được theo dõi riêng. Lịch sử token bao gồm mức sử dụng được lưu trong cơ sở dữ liệu cuộc trò chuyện cục bộ của Antigravity. Mục theo dõi AI hiển thị các bot Rakazo Desktop đang chạy. Zisla nhập lịch sử token đã lưu từ bản cài đặt gốc trên máy vào Pi kể cả khi đóng ứng dụng. Grok Build nhập các lượt hoàn tất từ ~/.grok/sessions. Ngày và mô hình gốc được giữ nguyên, không tính trùng khi quét lại.
-
-### Đoạn văn bản
-
-Cài đặt → Tính năng → Đoạn văn bản. Cả hai công tắc đều tắt theo mặc định. Thêm tên, mã ngắn duy nhất và văn bản thuần túy. Bạn có thể lưu địa chỉ email, tin nhắn thường dùng hoặc lời nhắc AI nhiều dòng.
-
-Đặt con trỏ vào trường văn bản được hỗ trợ. Mở tìm kiếm từ menu zisla hoặc bằng phím tắt. Chọn một đoạn văn bản rồi bấm Chèn. `⌃⇧⌘V`. Bật Tự động mở rộng mã ngắn. Nhập `;sig` ở đầu trường hoặc sau ký tự khoảng trắng rồi nhấn phím Cách. Dấu cách được giữ lại.
-
-Tính năng chèn cần quyền Trợ năng. Mở rộng tự động còn cần quyền Giám sát Đầu vào. Trường mật khẩu và ứng dụng bị loại trừ được bỏ qua. Đoạn văn bản được lưu trên máy Mac này. Thao tác chèn giữ nguyên bảng nhớ tạm.
 
 ### Thứ tự phím Thao tác Nhanh
 

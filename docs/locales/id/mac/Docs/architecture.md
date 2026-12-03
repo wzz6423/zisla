@@ -34,8 +34,7 @@ Kartu memakai panel yang tidak mengaktifkan app. Secara bawaan, kartu berada di 
 - Kuota akun AI diperoleh secara terpisah dari setiap penyedia. Kuota Gemini dan Claude/GPT Antigravity memiliki jendela reset dan peringatan sendiri. Kuota percakapan biasa Gemini App memakai Cookie web tersimpan dari akun Google yang sama; Gemini CLI mempertahankan OAuth lokal. Kuota yang tidak tersedia tidak diperkirakan.
 - Penundaan lipat memakai `Task` yang dapat dibatalkan dan token generasi sehingga tugas lama tidak menyembunyikan pulau yang dibuka kembali.
 - Keadaan tersembunyi tidak memiliki `TimelineView`, timer 60 Hz, atau pengiriman animasi terus-menerus.
-
-**Cuplikan Teks** · Penyisipan memerlukan Aksesibilitas. Perluasan otomatis juga memerlukan Monitor Input. Kolom kata sandi dan app yang dikecualikan dilewati. Cuplikan tersimpan di Mac ini. Papan klip tetap utuh saat cuplikan disisipkan.
+- Pencocokan konten tersimpan pada Tindakan Cepat (`ClipboardAssistantSavedContentMatcher`) berjalan secara tunda hanya ketika tidak ada detektor lebih spesifik yang cocok, memeriksa Catatan Cepat dan riwayat papan klip berbasis SQLite sesuai prioritas sambil mengecualikan kecocokan diri persis, memverifikasi izin Automasi yang sudah ada sebelum membaca Apple Notes secara senyap agar tidak memunculkan dialog atau membuka Notes, dan mencegah pemicuan ulang melalui `changeCount` pasteboard saat menyalin hasil.
 
 ## Deteksi media
 

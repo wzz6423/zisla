@@ -442,7 +442,7 @@ public struct VoiceTranscriptDelivery {
         return stringValue(getAttribute(element, kAXValueAttribute)) == expected
     }
 
-    static func selectedRange(of element: AXUIElement) -> CFRange? {
+    private static func selectedRange(of element: AXUIElement) -> CFRange? {
         guard let value = getAttribute(element, kAXSelectedTextRangeAttribute),
               CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         let axValue = unsafeDowncast(value, to: AXValue.self)
@@ -450,7 +450,7 @@ public struct VoiceTranscriptDelivery {
         return AXValueGetValue(axValue, .cfRange, &range) ? range : nil
     }
 
-    static func stringValue(_ value: CFTypeRef?) -> String? {
+    private static func stringValue(_ value: CFTypeRef?) -> String? {
         if let value = value as? String { return value }
         if let value = value as? NSString { return value as String }
         if let value = value as? NSAttributedString { return value.string }
@@ -473,25 +473,25 @@ public struct VoiceTranscriptDelivery {
         return getAttribute(element, kAXFocusedAttribute) as? Bool == true
     }
 
-    static func elementAttribute(_ attribute: String, of element: AXUIElement) -> AXUIElement? {
+    private static func elementAttribute(_ attribute: String, of element: AXUIElement) -> AXUIElement? {
         guard let value = getAttribute(element, attribute),
               CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
         return unsafeDowncast(value, to: AXUIElement.self)
     }
 
-    static func getAttribute(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
+    private static func getAttribute(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
         var value: CFTypeRef?
         return AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success
             ? value
             : nil
     }
 
-    static func pidOf(element: AXUIElement) -> pid_t? {
+    private static func pidOf(element: AXUIElement) -> pid_t? {
         var pid: pid_t = 0
         return AXUIElementGetPid(element, &pid) == .success ? pid : nil
     }
 
-    static func isExternalProcess(_ processIdentifier: pid_t) -> Bool {
+    private static func isExternalProcess(_ processIdentifier: pid_t) -> Bool {
         processIdentifier > 0 && processIdentifier != ProcessInfo.processInfo.processIdentifier
     }
 }

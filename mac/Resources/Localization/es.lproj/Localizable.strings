@@ -3825,22 +3825,12 @@
 
 "按下 C 复制颜色" = "Pulsa C para copiar el color";
 
-"文本片段" = "Fragmentos de texto";
-"搜索文本片段" = "Buscar fragmentos de texto";
-"没有匹配的文本片段" = "No hay fragmentos de texto que coincidan";
-"搜索文本片段的快捷键不可用" = "El atajo para buscar fragmentos no está disponible";
-"无法插入文本片段，请在支持的输入框中放置光标" = "No se pudo insertar el fragmento. Coloca el cursor en un campo de texto compatible.";
-"插入" = "Insertar";
-"在本机保存和插入常用文本" = "Guarda e inserta localmente el texto que usas a menudo";
-"搜索文本片段 · %@" = "Buscar fragmentos de texto · %@";
-"授权辅助功能" = "Conceder acceso de accesibilidad";
-"自动展开短码" = "Expandir códigos cortos automáticamente";
-"输入分号和短码，再按空格。系统会保留空格。" = "Escribe un punto y coma y un código corto. Luego pulsa Espacio. El espacio se conserva.";
-"授权输入监控" = "Permitir el monitoreo de entrada";
-"排除的应用" = "Apps excluidas";
-"添加应用" = "Añadir app";
-"删除文本片段？" = "¿Eliminar el fragmento de texto?";
-"请填写名称和文本" = "Introduce un nombre y un texto";
-"短码必须为 1 到 32 个英文字母、数字、连字符或下划线" = "Usa de 1 a 32 letras de la A a la Z, dígitos, guiones o guiones bajos";
-"短码已存在" = "Este código corto ya existe";
-"短码" = "Código corto";
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Coincidencia en Notas Rápidas y Portapapeles";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Al copiar texto, busca entradas en Notas Rápidas y Portapapeles que lo contengan y copia el resultado";
+"匹配优先级" = "Prioridad de coincidencia";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Qué origen tiene prioridad cuando coinciden Notas Rápidas y el historial del portapapeles";
+"随记优先" = "Notas Rápidas primero";
+"剪贴板优先" = "Portapapeles primero";
+"来自随记" = "De Notas Rápidas";
+"来自剪贴板" = "Del Portapapeles";

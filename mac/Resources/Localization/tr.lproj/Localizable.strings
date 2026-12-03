@@ -3825,22 +3825,12 @@
 
 "按下 C 复制颜色" = "Rengi kopyalamak için C tuşuna basın";
 
-"文本片段" = "Metin Parçaları";
-"搜索文本片段" = "Metin Parçalarını Ara";
-"没有匹配的文本片段" = "Eşleşen metin parçası yok";
-"搜索文本片段的快捷键不可用" = "Metin parçası arama kestirmesi kullanılamıyor";
-"无法插入文本片段，请在支持的输入框中放置光标" = "Metin parçası eklenemedi. İmleci desteklenen bir metin alanına yerleştirin.";
-"插入" = "Ekle";
-"在本机保存和插入常用文本" = "Sık kullandığınız metinleri yerel olarak kaydedip ekleyin";
-"搜索文本片段 · %@" = "Metin Parçalarını Ara · %@";
-"授权辅助功能" = "Erişilebilirliğe İzin Ver";
-"自动展开短码" = "Kısa Kodları Otomatik Genişlet";
-"输入分号和短码，再按空格。系统会保留空格。" = "Noktalı virgül ve kısa kodu yazdıktan sonra Boşluk tuşuna basın. Boşluk korunur.";
-"授权输入监控" = "Giriş İzlemeye İzin Ver";
-"排除的应用" = "Hariç Tutulan Uygulamalar";
-"添加应用" = "Uygulama Ekle";
-"删除文本片段？" = "Metin parçası silinsin mi?";
-"请填写名称和文本" = "Bir ad ve metin girin";
-"短码必须为 1 到 32 个英文字母、数字、连字符或下划线" = "A–Z harfleri, rakam, kısa çizgi veya alt çizgiden oluşan 1–32 karakter kullanın";
-"短码已存在" = "Bu kısa kod zaten kullanılıyor";
-"短码" = "Kısa Kod";
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Hızlı Notlar ve Pano Eşleştirme";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Metin kopyalandığında bu metni içeren Hızlı Notlar ve Pano öğelerini bulur ve sonucu kopyalar";
+"匹配优先级" = "Eşleştirme Önceliği";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Hem Hızlı Notlar hem pano geçmişi eşleştiğinde hangi kaynağa öncelik verileceği";
+"随记优先" = "Önce Hızlı Notlar";
+"剪贴板优先" = "Önce Pano";
+"来自随记" = "Hızlı Notlar kaynağından";
+"来自剪贴板" = "Pano kaynağından";

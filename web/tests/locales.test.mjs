@@ -115,12 +115,12 @@ const updatedStrings = (content) => [
     [`showcase.modules.${id}.caption`, content.showcase.modules[id].caption]),
   ...['shelf', 'aiMonitor', 'agenda'].flatMap((id) => strings(content.showcase.modules[id].points, `showcase.modules.${id}.points`)),
   ['showcase.modules.keyboardSound.points.2', content.showcase.modules.keyboardSound.points[2]],
-  ...['windowPreviews', 'capture', 'pet'].flatMap((id) =>
+  ...['windowPreviews', 'capture', 'pet', 'copyAssistant'].flatMap((id) =>
     ['description', 'detail'].map((field) =>
       [`extensions.features.${id}.${field}`, content.extensions.features[id][field]])),
   ...['recording', 'permissions'].map((id) =>
     [`extensions.features.${id}.description`, content.extensions.features[id].description]),
-  ...['copyAssistant', 'media', 'recommendedTools', 'voice', 'browserDownloads'].map((id) =>
+  ...['media', 'recommendedTools', 'voice', 'browserDownloads'].map((id) =>
     [`extensions.features.${id}.description`, content.extensions.features[id].description]),
   ['meta.description', content.meta.description],
   ['meta.ogDescription', content.meta.ogDescription],
@@ -539,7 +539,49 @@ test('current release describes source grouping, cleanup, HDR and saved preferen
   assert.match(english.extensions.features.capture.description, /settings window/);
   assert.match(english.extensions.features.windowPreviews.description, /duplicate windows.*context menus/);
   assert.match(english.extensions.features.copyAssistant.description, /here-documents/);
+  assert.match(english.extensions.features.copyAssistant.description, /Quick Notes and clipboard history.*Match Priority.*Quick Notes First or Clipboard First/);
+  assert.match(english.extensions.features.copyAssistant.detail, /Quick Notes & clipboard match/);
   assert.match(english.faq.items.storage.answer, /Restore all save folders to their defaults/);
+});
+
+test('Quick Actions saved-content matching is authored, rendered, and documented across all 17 locales', () => {
+  assert.ok(!site.guideIds.includes('text-snippets'), 'removed standalone text-snippets guide must stay absent');
+  assert.match(
+    english.help.guides.clipboard.steps[6],
+    /Quick Notes and Clipboard Match.*Match Priority.*Quick Notes First or Clipboard First/
+  );
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale);
+    const content = site.getSiteContent(locale);
+    const description = authored.extensions?.features?.copyAssistant?.description;
+    const detail = authored.extensions?.features?.copyAssistant?.detail;
+    const helpStep = authored.help?.guides?.clipboard?.steps?.[6];
+
+    assert.equal(typeof description, 'string', `${locale} must author copyAssistant description`);
+    assert.equal(typeof detail, 'string', `${locale} must author copyAssistant detail`);
+    assert.equal(typeof helpStep, 'string', `${locale} must author clipboard help step for saved-content match`);
+    assert.equal(content.extensions.features.copyAssistant.description, description);
+    assert.equal(content.extensions.features.copyAssistant.detail, detail);
+    assert.equal(content.help.guides.clipboard.steps[6], helpStep);
+
+    if (locale !== 'en') {
+      assert.notEqual(description, english.extensions.features.copyAssistant.description, locale);
+      assert.notEqual(detail, english.extensions.features.copyAssistant.detail, locale);
+      assert.notEqual(helpStep, english.help.guides.clipboard.steps[6], locale);
+    }
+
+    const homeHtml = renderInMemory(locale).html;
+    assert.ok(homeHtml.includes(escapedText(description)), `${locale} homepage must render updated copyAssistant description`);
+    assert.ok(homeHtml.includes(escapedText(detail)), `${locale} homepage must render updated copyAssistant detail`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(helpStep)), `${locale} help page must render saved-content match step`);
+
+    const arch = locale === 'en' ? '../../mac/Docs/architecture.md'
+      : locale === 'zh-Hans' ? '../../mac/Docs/architecture.zh-CN.md' : `../../docs/locales/${locale}/mac/Docs/architecture.md`;
+    assert.ok(
+      readFileSync(new URL(arch, import.meta.url), 'utf8').includes('ClipboardAssistantSavedContentMatcher'),
+      `${locale} architecture doc must describe saved-content matching`
+    );
+  }
 });
 
 test('supported AI tools render Rakazo and retain Cursor and Muse Code identities', () => {
@@ -656,34 +698,6 @@ test('help languages mirror the native AppLanguage values', () => {
   const declaration = source.slice(source.indexOf('public enum AppLanguage'), source.indexOf('public var', source.indexOf('public enum AppLanguage')));
   const values = [...declaration.matchAll(/case \w+ = "([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual(values.sort(), [...siteLocales].sort());
-});
-
-test('text snippets have authored help and current native instructions in all languages', () => {
-  const id = 'text-snippets';
-  const englishGuide = english.help.guides[id];
-  for (const locale of siteLocales) {
-    const guide = authoredCatalogs.get(locale)?.help?.guides?.[id];
-    const resolvedGuide = site.getSiteContent(locale).help.guides[id];
-    assert.ok(guide, locale);
-    const html = renderHelpInMemory(locale).html;
-    assert.ok(html.includes(`id="guide-${id}"`), locale);
-    for (const field of Object.keys(englishGuide)) {
-      const values = [guide[field]].flat();
-      assert.ok(values.every((value) => typeof value === 'string' && value.trim()), `${locale}: ${field}`);
-      if (locale !== 'en') assert.notDeepEqual(values, [englishGuide[field]].flat(), `${locale}: ${field}`);
-      assert.deepEqual(values, [resolvedGuide[field]].flat(), `${locale}: no fallback for ${field}`);
-      assert.ok(values.every((value) => html.includes(escapedText(value))), `${locale}: rendered ${field}`);
-    }
-    assert.match(guide.shortcuts, /⌃⇧⌘V.*;sig/, locale);
-    const prefix = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
-    const suffix = locale === 'zh-Hans' ? '.zh-CN' : '';
-    const read = (name) => readFileSync(new URL(`../../${prefix}${name}${suffix}.md`, import.meta.url), 'utf8');
-    assert.ok(read('README').includes(`?lang=${locale}#guide-${id}`), locale);
-    assert.ok(read('mac/README').includes(guide.entry), locale);
-    assert.ok(read('mac/README').includes('`⌃⇧⌘V`'), locale);
-    assert.ok(read('mac/README').includes('`;sig`'), locale);
-    assert.ok(read('mac/Docs/architecture').includes(guide.permissions), locale);
-  }
 });
 
 test('desktop pin instructions are authored and rendered in all languages', () => {

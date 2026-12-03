@@ -251,8 +251,8 @@ export const de: SiteContent = {
       copyAssistant: {
         title: 'Schnellaktionen und nächste Schritte',
         description:
-          'Nach dem Aktivieren erscheinen kopierter Text, Links, Dateien oder Bilder in einer eigenen Leiste am oberen Bildschirmrand. Er erkennt Links, Namen lokal installierter Apps und Emoji-Namen und kann kopierte Geldbeträge zu aktuellen Wechselkursen umrechnen; alle nächsten Schritte führt er erst nach deiner Bestätigung aus. Öffne nach einem Browserdownload oder AirDrop-Empfang den Zielordner über Schnellaktionen. Unterstützt die standardmäßigen und selbst gewählten Chrome-Downloadordner, unabhängig von der Anzeige des Downloadfortschritts. IP-Abfragen und das Öffnen von Links sind getrennte Aktionen. Währungsumrechnungen erkennen lokale Untereinheiten; der Emoji-Katalog enthält Emoji 18.0. Gespeicherte Texte und Bilder verwenden den separaten Schnellaktionenordner unter Einstellungen → Speicherort. Wenn sich eine App nicht öffnen lässt, prüfen Schnellaktionen ihre Integrität, Signatur und die macOS-Sicherheitsrichtlinien. Nach bestandener Prüfung können sie Quarantänemerkmale entfernen und die App öffnen. Ändere unter Einstellungen → Schnellaktionen die Aktionsreihenfolge je erkanntem Typ. Geldbeträge unterstützen regionale Währungssymbole und vorangestellte Währungscodes. Die Befehlserkennung unterstützt Here-Dokumente. Wählen Sie unter Einstellungen → Schnellaktionen → Suchmaschine Yuanbao-Suche oder eine andere Suchmaschine.',
-        detail: 'Lokale Erkennung · Live-Wechselkursumrechnung · Standard Command+N',
+          'Nach dem Aktivieren erscheinen kopierter Text, Links, Dateien oder Bilder in einer eigenen Leiste am oberen Bildschirmrand. Er erkennt Links, Namen lokal installierter Apps und Emoji-Namen und kann kopierte Geldbeträge zu aktuellen Wechselkursen umrechnen; alle nächsten Schritte führt er erst nach deiner Bestätigung aus. Öffne nach einem Browserdownload oder AirDrop-Empfang den Zielordner über Schnellaktionen. Unterstützt die standardmäßigen und selbst gewählten Chrome-Downloadordner, unabhängig von der Anzeige des Downloadfortschritts. IP-Abfragen und das Öffnen von Links sind getrennte Aktionen. Währungsumrechnungen erkennen lokale Untereinheiten; der Emoji-Katalog enthält Emoji 18.0. Gespeicherte Texte und Bilder verwenden den separaten Schnellaktionenordner unter Einstellungen → Speicherort. Wenn sich eine App nicht öffnen lässt, prüfen Schnellaktionen ihre Integrität, Signatur und die macOS-Sicherheitsrichtlinien. Nach bestandener Prüfung können sie Quarantänemerkmale entfernen und die App öffnen. Ändere unter Einstellungen → Schnellaktionen die Aktionsreihenfolge je erkanntem Typ. Geldbeträge unterstützen regionale Währungssymbole und vorangestellte Währungscodes. Die Befehlserkennung unterstützt Here-Dokumente. Wählen Sie unter Einstellungen → Schnellaktionen → Suchmaschine Yuanbao-Suche oder eine andere Suchmaschine. Außerdem lassen sich kopierte Stichwörter über Einstellungen → Schnellaktionen nach wählbarer Abgleichspriorität (Schnellnotizen zuerst oder Zwischenablage zuerst) mit Schnellnotizen und dem Zwischenablageverlauf abgleichen (ohne identische Selbsttreffer) und als Treffer zum Einfügen in die Zwischenablage kopieren.',
+        detail: 'Lokale Erkennung · Schnellnotizen- & Verlaufsabgleich · Standard Command+N',
       },
       aiManagement: {
         title: 'KI-CLIs und Skills verwalten',
@@ -340,18 +340,6 @@ export const de: SiteContent = {
       "output": "Ergebnis und Speicherort"
     },
     "guides": {
-      "text-snippets": {
-        "title": "Textbausteine",
-        "summary": "Häufig verwendeten Text lokal speichern und einfügen. Beide Schalter sind standardmäßig aus.",
-        "entry": "Einstellungen → Funktionen → Textbausteine",
-        "steps": [
-          "Füge einen Namen, einen eindeutigen Kurzcode und Klartext hinzu. Du kannst eine E-Mail-Adresse, eine häufig verwendete Nachricht oder einen mehrzeiligen KI-Prompt speichern.",
-          "Setze den Cursor in ein unterstütztes Textfeld. Öffne die Suche über das zisla-Menü oder das Tastenkürzel. Wähle einen Textbaustein und klicke auf „Einfügen“."
-        ],
-        "shortcuts": "⌃⇧⌘V · Aktiviere „Kurzcodes automatisch erweitern“. Gib am Feldanfang oder nach einem Leerraumzeichen ;sig ein und drücke die Leertaste. Das Leerzeichen bleibt erhalten.",
-        "permissions": "Zum Einfügen sind die Bedienungshilfen erforderlich. Automatisches Erweitern braucht zusätzlich die Eingabeüberwachung. Passwortfelder und ausgeschlossene Apps bleiben außen vor.",
-        "output": "Die Textbausteine bleiben auf diesem Mac. Beim Einfügen bleibt die Zwischenablage unverändert."
-      },
       "clipboard": {
         "title": "Kopierte Inhalte wiederverwenden",
         "summary": "Suche im Verlauf oder wähle nach dem Kopieren eine Aktion.",
@@ -362,7 +350,8 @@ export const de: SiteContent = {
           "Kopiere ein Beispielbild mit lesbarem Text, warte auf die lokale Erkennung im Hintergrund und suche dann nach einem Wort, um das Originalbild zu finden.",
           "Klicke mit der rechten Maustaste auf das Bild, um Text zu erkennen oder zu kopieren; laufende Erkennung kannst du abbrechen. Die Hintergrund-Erkennung kopiert den Text nicht automatisch.",
           "Füge ihn in der Ziel-App ein. Bei einer neuen Kopie kannst du im Aktionsfenster den nächsten Schritt wählen.",
-          "Wähle die Suchmaschine unter Einstellungen → Schnellaktionen → Suchmaschine. Wenn macOS auf die Region Festlandchina eingestellt ist, ist die Yuanbao-Suche der Standard. In anderen Regionen ist es Google. Ein Upgrade übernimmt die gespeicherte Auswahl."
+          "Wähle die Suchmaschine unter Einstellungen → Schnellaktionen → Suchmaschine. Wenn macOS auf die Region Festlandchina eingestellt ist, ist die Yuanbao-Suche der Standard. In anderen Regionen ist es Google. Ein Upgrade übernimmt die gespeicherte Auswahl.",
+          "Aktiviere unter Einstellungen → Schnellaktionen „Schnellnotizen- und Zwischenablage-Abgleich“ und wähle die Abgleichspriorität (Schnellnotizen zuerst oder Zwischenablage zuerst). Beim Kopieren eines Stichworts erscheint der erste Treffer (ohne identische Selbsttreffer); durch Bestätigen wird er zum manuellen Einfügen in die Zwischenablage kopiert."
         ],
         "shortcuts": "Command+1…9 und Command+0 folgen der Aktionsreihenfolge. Neue Konfigurationen nutzen zusätzlich Command+N für die erste Aktion; Command+Delete schließt das Fenster. Gespeicherte oder gelöschte Belegungen bleiben erhalten.",
         "permissions": "Verlauf und Erkennung sind lokal. Sondertasten/Maustasten benötigen Eingabeüberwachung, die optionale Kopiergeste Bedienungshilfen. Übersetzung nutzt den gewählten Dienst.",

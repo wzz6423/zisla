@@ -238,8 +238,8 @@ export const it = createCatalog({
       copyAssistant: {
         title: 'Azioni rapide e passi successivi',
         description:
-          'Quando è attivo, mostra l’anteprima di testo, link, file o immagini copiati in una barra separata e propone apertura, Finder, ricerca, traduzione, calcolo o salvataggio solo dopo la tua conferma. Apri la cartella del file con le azioni rapide dopo un download del browser o un trasferimento AirDrop. Supporta le cartelle predefinite e scelte in Chrome, con un interruttore indipendente dall’avanzamento dei download. Gli IP hanno azioni separate per la ricerca e l’apertura dei link. Le conversioni riconoscono le unità monetarie minori e il catalogo include Emoji 18.0. Testo e immagini salvati usano la cartella indipendente delle azioni rapide in Impostazioni → Posizione di salvataggio. Se un’app non si apre, le Azioni rapide verificano integrità, firma e criteri di sicurezza di macOS. Superati i controlli, possono rimuovere gli attributi di quarantena e aprirla. Riordina le azioni di ogni tipo riconosciuto in Impostazioni → Azioni rapide. Gli importi supportano simboli regionali e codici valuta con prefisso. Il riconoscimento dei comandi supporta gli here-document. Scegli Ricerca Yuanbao o un altro motore in Impostazioni → Azioni rapide → Motore di ricerca.',
-        detail: 'Attivazione opzionale · Riconoscimento locale · Command+N predefinito',
+          'Quando è attivo, mostra l’anteprima di testo, link, file o immagini copiati in una barra separata e propone apertura, Finder, ricerca, traduzione, calcolo o salvataggio solo dopo la tua conferma. Apri la cartella del file con le azioni rapide dopo un download del browser o un trasferimento AirDrop. Supporta le cartelle predefinite e scelte in Chrome, con un interruttore indipendente dall’avanzamento dei download. Gli IP hanno azioni separate per la ricerca e l’apertura dei link. Le conversioni riconoscono le unità monetarie minori e il catalogo include Emoji 18.0. Testo e immagini salvati usano la cartella indipendente delle azioni rapide in Impostazioni → Posizione di salvataggio. Se un’app non si apre, le Azioni rapide verificano integrità, firma e criteri di sicurezza di macOS. Superati i controlli, possono rimuovere gli attributi di quarantena e aprirla. Riordina le azioni di ogni tipo riconosciuto in Impostazioni → Azioni rapide. Gli importi supportano simboli regionali e codici valuta con prefisso. Il riconoscimento dei comandi supporta gli here-document. Scegli Ricerca Yuanbao o un altro motore in Impostazioni → Azioni rapide → Motore di ricerca. Possono inoltre cercare parole chiave copiate in Note rapide e nella cronologia degli appunti (escludendo corrispondenze identiche) secondo la Priorità di corrispondenza (Prima Note rapide o Prima appunti) in Impostazioni → Azioni rapide, copiando la voce trovata negli appunti per incollarla.',
+        detail: 'Riconoscimento locale · Corrispondenza Note e appunti · Command+N predefinito',
       },
       aiManagement: {
         title: 'Gestione di CLI IA e Skills',
@@ -323,18 +323,6 @@ export const it = createCatalog({
       "output": "Risultato e salvataggio"
     },
     "guides": {
-      "text-snippets": {
-        "title": "Frammenti di testo",
-        "summary": "Salva e inserisci in locale i testi usati spesso. Entrambe le opzioni sono disattivate di default.",
-        "entry": "Impostazioni → Funzioni → Frammenti di testo",
-        "steps": [
-          "Aggiungi un nome, un codice breve univoco e testo semplice. Puoi salvare un indirizzo email, un messaggio ricorrente o un prompt per l’IA di più righe.",
-          "Posiziona il cursore in un campo di testo compatibile. Apri la ricerca dal menu di zisla o con l’abbreviazione da tastiera. Seleziona un frammento e scegli Inserisci."
-        ],
-        "shortcuts": "⌃⇧⌘V · Attiva Espandi automaticamente i codici brevi. Digita ;sig all’inizio del campo o dopo un carattere di spaziatura, quindi premi Spazio. Lo spazio viene mantenuto.",
-        "permissions": "L’inserimento richiede Accessibilità. L’espansione automatica richiede anche Monitoraggio Input. I campi password e le app escluse vengono ignorati.",
-        "output": "I frammenti rimangono su questo Mac. L’inserimento lascia invariati gli appunti."
-      },
       "clipboard": {
         "title": "Riutilizza ciò che hai copiato",
         "summary": "Trova un elemento o scegli un’azione dopo la copia.",
@@ -345,7 +333,8 @@ export const it = createCatalog({
           "Copia un’immagine di esempio con testo leggibile, attendi il riconoscimento locale in background e cerca una parola dell’immagine per ritrovare l’originale.",
           "Fai clic destro sull’immagine per riconoscere o copiare il testo; puoi annullare durante il riconoscimento. Il riconoscimento in background non copia automaticamente il testo.",
           "Incolla nell’app di destinazione; per una nuova copia, scegli l’azione successiva nella finestra rapida.",
-          "Scegli il motore in Impostazioni → Azioni rapide → Motore di ricerca. Se la regione di macOS è la Cina continentale, il motore predefinito è Ricerca Yuanbao. Nelle altre regioni è Google. Gli aggiornamenti mantengono la scelta salvata."
+          "Scegli il motore in Impostazioni → Azioni rapide → Motore di ricerca. Se la regione di macOS è la Cina continentale, il motore predefinito è Ricerca Yuanbao. Nelle altre regioni è Google. Gli aggiornamenti mantengono la scelta salvata.",
+          "In Impostazioni → Azioni rapide attiva «Corrispondenza Note rapide e appunti» e imposta la Priorità di corrispondenza (Prima Note rapide o Prima appunti). Copiando una parola chiave appare la prima corrispondenza (esclusi testi identici); confermando il contenuto viene copiato negli appunti per incollarlo manualmente."
         ],
         "shortcuts": "Command+1…9 e Command+0 seguono l’ordine delle azioni. Le nuove configurazioni aggiungono Command+N per la prima; Command+Delete chiude. Le combinazioni salvate o rimosse restano tali.",
         "permissions": "Cronologia e riconoscimento sono locali. Tasti modificatori/mouse richiedono Monitoraggio input; il gesto facoltativo di copia richiede Accessibilità. Traduzione usa il servizio scelto.",
