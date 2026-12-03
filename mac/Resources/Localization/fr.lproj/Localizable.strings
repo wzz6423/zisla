@@ -3869,7 +3869,7 @@
 "待粘贴（%ld 项）" = "Prêt à coller (%ld éléments)";
 "正在提交粘贴" = "Envoi de la demande de collage";
 "顺序粘贴需要辅助功能权限" = "Le collage dans l’ordre nécessite l’accès à Accessibilité";
-"请聚焦支持粘贴的非敏感目标" = "Placez le focus sur une cible non sensible qui accepte le collage";
+"请先选择要粘贴的应用" = "Sélectionnez d’abord l’app de destination";
 "粘贴目标已改变。请重新聚焦后重试" = "La cible a changé. Placez-y de nouveau le focus et réessayez";
 "无法准备剪贴板。项目仍在队列中" = "Impossible de préparer le presse-papiers. L’élément reste dans la file";
 "剪贴板已更新。项目仍在队列中" = "Le presse-papiers a changé. L’élément reste dans la file";

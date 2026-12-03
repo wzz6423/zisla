@@ -342,7 +342,7 @@ export const nl = createCatalog({
           "Focus een bestemming die plakken ondersteunt en kies per item ‘Volgend item plakken’ in de menubalk of druk eenmaal op de sneltoets. Gebruik de menubalk of je sneltoets voor ‘Wachtrij wissen’ om resterende items te wissen."
         ],
         "shortcuts": "De standaardsneltoetsen zijn ⌃⇧⌘D voor ‘Verzamelen starten of stoppen’, ⌃⇧⌘P voor ‘Volgend item plakken’ en ⌃⇧⌘R voor ‘Wachtrij wissen’. Elke sneltoets vereist Control, Shift, Command en een vrije letter en kan op elk moment worden gewist. Ongeldige, conflicterende of niet-beschikbare sneltoetsen worden automatisch gewist en gemeld in de Dynamic Island. Command+V blijft de systeemsneltoets voor plakken.",
-        "permissions": "Plakken vereist macOS-toegang tot Toegankelijkheid. Beveiligde velden, apps die zijn uitgesloten in Snelle acties en als privé of tijdelijk gemarkeerde kopieën worden overgeslagen.",
+        "permissions": "Plakken vereist macOS-toegang tot Toegankelijkheid. Command+V plakt in het huidige invoerveld, ook in wachtwoordvelden en aangepaste editors. Bij het verzamelen worden bronapps die zijn uitgesloten in Snelle acties en als privé of tijdelijk gemarkeerde kopieën overgeslagen.",
         "output": "Snelle acties voor gekopieerde inhoud pauzeren tijdens het verzamelen en worden hervat wanneer je na afloop opnieuw kopieert. De wachtrij staat in het geheugen en wordt geleegd als je de functie uitzet. Wijzigt het doel of klembord vóór verzending, of mislukt verzending, dan blijft het item beschikbaar. Een nieuwere kopie krijgt voorrang. Tussen klembordcontroles overschreven kopieën kunnen niet worden hersteld."
       },
       "capture": {

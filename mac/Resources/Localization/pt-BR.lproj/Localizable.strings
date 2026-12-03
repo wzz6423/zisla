@@ -3873,7 +3873,7 @@
 "待粘贴（%ld 项）" = "Pronto para colar (%ld itens)";
 "正在提交粘贴" = "Enviando solicitação de colagem";
 "顺序粘贴需要辅助功能权限" = "A colagem em sequência exige acesso de Acessibilidade";
-"请聚焦支持粘贴的非敏感目标" = "Coloque o foco em um destino não sensível que aceite colagem";
+"请先选择要粘贴的应用" = "Selecione primeiro o app onde deseja colar";
 "粘贴目标已改变。请重新聚焦后重试" = "O destino mudou. Coloque o foco nele novamente e tente de novo";
 "无法准备剪贴板。项目仍在队列中" = "Não foi possível preparar a área de transferência. O item continua na fila";
 "剪贴板已更新。项目仍在队列中" = "A área de transferência mudou. O item continua na fila";

@@ -355,7 +355,7 @@ export const es = createCatalog({
           "Enfoca un destino que admita pegar y elige «Pegar siguiente elemento» en la barra de menús o pulsa su atajo una vez por elemento. Usa la barra de menús o tu atajo de «Vaciar cola» para borrar los elementos restantes."
         ],
         "shortcuts": "Los atajos predeterminados son ⌃⇧⌘D para «Iniciar o detener la recopilación», ⌃⇧⌘P para «Pegar siguiente elemento» y ⌃⇧⌘R para «Vaciar cola». Cada atajo requiere Control, Mayúsculas, Comando y una letra disponible, y puede borrarse en cualquier momento. Los atajos no válidos, en conflicto o no disponibles se borran automáticamente y se notifican en la Isla dinámica. Comando+V sigue siendo el atajo de pegado del sistema.",
-        "permissions": "Pegar requiere permiso de Accesibilidad de macOS. Se omiten los campos seguros, las aplicaciones excluidas en Acciones rápidas y las copias que el origen marca como privadas o temporales.",
+        "permissions": "Pegar requiere permiso de Accesibilidad de macOS. Command+V pega en el campo actual, incluidos los campos de contraseña y los editores personalizados. La recopilación omite las apps de origen excluidas en Acciones rápidas y las copias marcadas como privadas o temporales.",
         "output": "Las Acciones rápidas para el contenido copiado se pausan durante la recopilación y se reanudan con la primera copia posterior. La cola se guarda en memoria y se vacía al desactivar la función. Si el destino o el portapapeles cambian antes del envío, o si el envío falla, el elemento sigue en la cola. Se conserva cualquier copia posterior. No se recuperan las copias sobrescritas entre dos comprobaciones del portapapeles."
       },
       "capture": {

@@ -3873,7 +3873,7 @@
 "待粘贴（%ld 项）" = "Listos para pegar (%ld elementos)";
 "正在提交粘贴" = "Enviando la solicitud de pegado";
 "顺序粘贴需要辅助功能权限" = "El pegado secuencial requiere acceso de Accesibilidad";
-"请聚焦支持粘贴的非敏感目标" = "Enfoca un destino no sensible que admita pegar";
+"请先选择要粘贴的应用" = "Selecciona primero la app donde pegar";
 "粘贴目标已改变。请重新聚焦后重试" = "El destino cambió. Vuelve a enfocarlo e inténtalo de nuevo";
 "无法准备剪贴板。项目仍在队列中" = "No se pudo preparar el portapapeles. El elemento sigue en la cola";
 "剪贴板已更新。项目仍在队列中" = "El portapapeles cambió. El elemento sigue en la cola";

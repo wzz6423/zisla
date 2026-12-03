@@ -2124,7 +2124,7 @@ final class AppModel: ObservableObject {
     func pasteNextClipboardQueueItem() {
         let settings = settingsStore.settings
         guard settings.clipboardPasteQueueEnabled else { return }
-        clipboardPasteQueue.pasteNext(excluding: settings.clipboardAssistantBlacklist)
+        clipboardPasteQueue.pasteNext()
     }
 
     func setClipboardPasteQueueHotkey(

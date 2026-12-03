@@ -6,6 +6,21 @@ import Testing
 @MainActor
 struct ClipboardPasteQueueTests {
     @Test
+    func pastesToCurrentInputAndRestoresClipboard() async throws {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        fixture.enqueue(.text("queued"))
+        fixture.copy(.text("current"))
+
+        await fixture.queue.pasteNext()?.value
+
+        #expect(fixture.probe.submissions == [.text("queued")])
+        #expect(fixture.queue.state == .idle)
+        #expect(fixture.queue.feedback == .submitted)
+        #expect(fixture.board.string(forType: .string) == "current")
+    }
+
+    @Test
     func capturesOnlyNewVersionsIncludingRepeatedCopiesAndPastesOneAtATime() async throws {
         let fixture = Fixture()
         defer { fixture.close() }
@@ -34,8 +49,8 @@ struct ClipboardPasteQueueTests {
 
         fixture.copy(.text("after finish"))
         for (index, expected) in contents.enumerated() {
-            let pending = try #require(fixture.queue.pasteNext(excluding: []))
-            #expect(fixture.queue.pasteNext(excluding: []) == nil)
+            let pending = try #require(fixture.queue.pasteNext())
+            #expect(fixture.queue.pasteNext() == nil)
             await pending.value
             #expect(fixture.probe.submissions == Array(contents.prefix(index + 1)))
             #expect(fixture.probe.submissions.last == expected)
@@ -43,7 +58,7 @@ struct ClipboardPasteQueueTests {
         }
         #expect(fixture.queue.state == .idle)
         #expect(fixture.queue.feedback == .submitted)
-        #expect(fixture.queue.pasteNext(excluding: []) == nil)
+        #expect(fixture.queue.pasteNext() == nil)
     }
 
     @Test
@@ -67,7 +82,7 @@ struct ClipboardPasteQueueTests {
         fixture.queue.toggleCollection()
         #expect(fixture.queue.state == .ready(1))
 
-        let paste = try #require(fixture.queue.pasteNext(excluding: []))
+        let paste = try #require(fixture.queue.pasteNext())
         fixture.queue.toggleCollection()
         #expect(fixture.queue.state == .pasting(1))
         await paste.value
@@ -211,7 +226,7 @@ struct ClipboardPasteQueueTests {
             fixture.monitor.pollNow()
             linkMonitor.pollNow()
         }
-        let task = try #require(fixture.queue.pasteNext(excluding: []))
+        let task = try #require(fixture.queue.pasteNext())
         await task.value
         fixture.probe.onWait = nil
         fixture.monitor.pollNow()
@@ -229,37 +244,39 @@ struct ClipboardPasteQueueTests {
     }
 
     @Test
-    func deniedPermissionAndExcludedTargetKeepHeadForRetryWithoutChangingClipboard() async throws {
+    func deniedPermissionAndMissingTargetKeepHeadForRetryWithoutChangingClipboard() async throws {
         let fixture = Fixture()
         defer { fixture.close() }
         fixture.enqueue(.text("queued"))
         fixture.copy(.text("current"))
         let currentVersion = fixture.board.changeCount
         fixture.probe.hasPermission = false
-        #expect(fixture.queue.pasteNext(excluding: []) == nil)
+        #expect(fixture.queue.pasteNext() == nil)
         #expect(fixture.queue.feedback == .permissionRequired)
         #expect(fixture.queue.state == .ready(1))
         #expect(fixture.board.changeCount == currentVersion)
 
         fixture.probe.hasPermission = true
-        #expect(fixture.queue.pasteNext(excluding: ["fake.target"]) == nil)
+        fixture.probe.targetAvailable = false
+        #expect(fixture.queue.pasteNext() == nil)
         #expect(fixture.queue.feedback == .targetUnavailable)
         #expect(fixture.board.changeCount == currentVersion)
+        fixture.probe.targetAvailable = true
         fixture.probe.isFocused = false
-        #expect(fixture.queue.pasteNext(excluding: []) == nil)
+        #expect(fixture.queue.pasteNext() == nil)
         #expect(fixture.queue.feedback == .targetChanged)
         #expect(fixture.board.changeCount == currentVersion)
         #expect(fixture.probe.submissions.isEmpty)
 
         fixture.probe.isFocused = true
-        await fixture.queue.pasteNext(excluding: [])?.value
+        await fixture.queue.pasteNext()?.value
         #expect(fixture.probe.submissions == [.text("queued")])
         #expect(fixture.queue.state == .idle)
     }
 
     @Test(arguments: [
         ClipboardPasteQueue.Feedback.permissionRequired,
-        .targetChanged, .targetUnavailable, .clipboardChanged, .pasteFailed,
+        .targetChanged, .clipboardChanged, .pasteFailed,
     ])
     func failureAfterStagingKeepsHeadAndRetryUsesCurrentTarget(error: ClipboardPasteQueue.Feedback) async throws {
         let fixture = Fixture()
@@ -270,14 +287,13 @@ struct ClipboardPasteQueueTests {
             #expect(duration == .milliseconds(80))
             switch error {
             case .permissionRequired: fixture.probe.hasPermission = false
-            case .targetChanged: fixture.probe.onValidation = { fixture.probe.isFocused = false }
-            case .targetUnavailable: fixture.probe.canPaste = false
+            case .targetChanged: fixture.probe.isFocused = false
             case .clipboardChanged: fixture.copy(.text("new clipboard from outside"))
             case .pasteFailed: fixture.probe.canSubmit = false
             default: Issue.record("Unexpected failure probe")
             }
         }
-        await fixture.queue.pasteNext(excluding: [])?.value
+        await fixture.queue.pasteNext()?.value
         #expect(fixture.probe.submissions.isEmpty)
         #expect(fixture.queue.feedback == error)
         #expect(fixture.queue.state == .ready(1))
@@ -285,7 +301,7 @@ struct ClipboardPasteQueueTests {
         #expect(fixture.board.string(forType: .string) == expected)
 
         fixture.probe.reset()
-        await fixture.queue.pasteNext(excluding: [])?.value
+        await fixture.queue.pasteNext()?.value
         #expect(fixture.probe.submissions == [.text("queued")])
         #expect(fixture.board.string(forType: .string) == expected)
         #expect(fixture.queue.state == .idle)
@@ -303,7 +319,7 @@ struct ClipboardPasteQueueTests {
                 fixture.queue.start()
             }
         }
-        await fixture.queue.pasteNext(excluding: [])?.value
+        await fixture.queue.pasteNext()?.value
         fixture.probe.onWait = nil
         #expect(fixture.queue.state == .collecting(0))
         #expect(fixture.board.string(forType: .string) == "new clipboard from outside")
@@ -318,7 +334,7 @@ struct ClipboardPasteQueueTests {
         defer { fixture.close() }
         fixture.enqueue(.text("queued"))
         fixture.copy(.text("current"))
-        let task = try #require(fixture.queue.pasteNext(excluding: []))
+        let task = try #require(fixture.queue.pasteNext())
         if disable {
             fixture.copy(.text("newer"))
             fixture.queue.setEnabled(false)
@@ -351,7 +367,7 @@ struct ClipboardPasteQueueTests {
         fixture.copy(.text("concealed fixture"))
         #expect(fixture.board.setData(Data(), forType: .init("org.nspasteboard.ConcealedType")))
         let version = fixture.board.changeCount
-        #expect(fixture.queue.pasteNext(excluding: []) == nil)
+        #expect(fixture.queue.pasteNext() == nil)
         #expect(fixture.queue.state == .ready(1))
         #expect(fixture.queue.feedback == .clipboardUnavailable)
         #expect(fixture.board.changeCount == version)
@@ -367,19 +383,10 @@ struct ClipboardPasteQueueTests {
         try FileManager.default.removeItem(at: file)
         fixture.copy(.text("current"))
         let version = fixture.board.changeCount
-        #expect(fixture.queue.pasteNext(excluding: []) == nil)
+        #expect(fixture.queue.pasteNext() == nil)
         #expect(fixture.queue.state == .ready(1))
         #expect(fixture.queue.feedback == .clipboardUnavailable)
         #expect(fixture.board.changeCount == version)
-    }
-
-    @Test
-    func rejectsSecureDisabledAndReadOnlyFocus() {
-        #expect(VoiceTranscriptDelivery.isSafePasteFocus(role: "AXTextArea", subrole: nil, isEnabled: true, isReadOnly: false))
-        #expect(!VoiceTranscriptDelivery.isSafePasteFocus(role: "AXTextField", subrole: "AXSecureTextField", isEnabled: true, isReadOnly: false))
-        #expect(!VoiceTranscriptDelivery.isSafePasteFocus(role: "AXTextArea", subrole: nil, isEnabled: true, isReadOnly: true))
-        #expect(!VoiceTranscriptDelivery.isSafePasteFocus(role: "AXTextArea", subrole: nil, isEnabled: false, isReadOnly: false))
-        #expect(!VoiceTranscriptDelivery.isSafePasteFocus(role: "AXMenuItem", subrole: nil, isEnabled: true, isReadOnly: false))
     }
 
     @MainActor
@@ -389,18 +396,16 @@ struct ClipboardPasteQueueTests {
         var exclusions: Set<String> = []
         var hasPermission = true
         var isFocused = true
-        var canPaste = true
+        var targetAvailable = true
         var canSubmit = true
         var onWait: ((Duration) -> Void)?
-        var onValidation: (() -> Void)?
         var submissions: [ClipboardHistoryContent] = []
 
         func reset() {
             onWait = nil
-            onValidation = nil
             hasPermission = true
             isFocused = true
-            canPaste = true
+            targetAvailable = true
             canSubmit = true
         }
     }
@@ -423,15 +428,11 @@ struct ClipboardPasteQueueTests {
             let probe = probe
             let queue = ClipboardPasteQueue(
                 monitor: monitor, hasPermission: { probe.hasPermission },
-                captureTarget: { exclusions in
-                    guard !exclusions.contains("fake.target") else { return nil }
-                    return ClipboardPasteQueue.Target(
-                        isStillFocused: { probe.isFocused },
-                        canPaste: {
-                            probe.onValidation?()
-                            return probe.canPaste
-                        },
-                        submit: {
+                captureTarget: {
+                    VoiceTranscriptDelivery.capturePasteTarget(
+                        for: probe.targetAvailable ? 4_242 : nil,
+                        frontmostProcessIdentifier: { probe.isFocused ? 4_242 : nil },
+                        postPaste: { _ in
                             guard probe.canSubmit else { return false }
                             if let file = FileShelfPasteboard.readFileURLs(from: board).first,
                                let content = try? ClipboardHistoryContent.file(at: file) {

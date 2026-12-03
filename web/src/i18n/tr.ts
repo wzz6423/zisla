@@ -245,7 +245,7 @@ export const tr = createCatalog({
           "Yapıştırmayı destekleyen bir hedefe odaklanın ve her öğe için menü çubuğundan “Sonraki Öğeyi Yapıştır”ı seçin veya kısayoluna bir kez basın. Kalan öğeleri silmek için menü çubuğunu veya “Kuyruğu Temizle” kısayolunu kullanın."
         ],
         "shortcuts": "Varsayılan kısayollar “Toplamayı başlat veya durdur” için ⌃⇧⌘D, “Sonraki Öğeyi Yapıştır” için ⌃⇧⌘P ve “Kuyruğu Temizle” için ⌃⇧⌘R’dir. Her kısayol Control, Shift, Command ve kullanılabilir bir harf gerektirir ve istenildiğinde temizlenebilir. Geçersiz, çakışan veya kullanılamayan kısayollar otomatik olarak temizlenir ve Dinamik Ada’da hata bildirimi gösterilir. Command+V sistemin yapıştırma kısayolu olarak kalır.",
-        "permissions": "Yapıştırma için macOS Erişilebilirlik izni gerekir. Güvenli alanlar, Hızlı Eylemler’de hariç tutulan uygulamalar ve özel veya geçici olarak işaretlenen kopyalar atlanır.",
+        "permissions": "Yapıştırma için macOS Erişilebilirlik izni gerekir. Command+V, parola alanları ve özel düzenleyiciler dahil geçerli giriş alanına yapıştırır. Toplama sırasında Hızlı Eylemler’de hariç tutulan kaynak uygulamalar ile özel veya geçici olarak işaretlenen kopyalar atlanır.",
         "output": "Kopyalanan içerik için Hızlı Eylemler toplama sırasında duraklatılır ve toplama bittikten sonraki ilk kopyalamada devam eder. Kuyruk bellekte kalır ve özellik kapatılınca temizlenir. Göndermeden önce hedef veya pano değişirse ya da gönderim başarısız olursa öğe yeniden denemek için kuyrukta kalır. En yeni kopya korunur. Pano denetimleri arasında üzerine yazılmış kopyalar geri getirilemez."
       },
       "capture": {

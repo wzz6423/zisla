@@ -326,6 +326,7 @@ struct ClipboardPasteQueuePresentationTests {
         #expect(keys.contains("已开始收集"))
         #expect(keys.contains("已加入队列，共 %ld 项"))
         #expect(keys.contains("已停止收集，共 %ld 项"))
+        #expect(ClipboardPasteQueuePresentation.feedbackKey(.targetUnavailable) == "请先选择要粘贴的应用")
 
         let table = try Self.table(language)
         let english = try Self.table(.english)

@@ -29,7 +29,6 @@ public final class ClipboardPasteQueue: ObservableObject {
 
     struct Target {
         let isStillFocused: () -> Bool
-        let canPaste: () -> Bool
         let submit: () -> Bool
     }
 
@@ -44,7 +43,7 @@ public final class ClipboardPasteQueue: ObservableObject {
 
     private let monitor: ClipboardHistoryMonitor
     private let hasPermission: () -> Bool
-    private let captureTarget: (Set<String>) -> Target?
+    private let captureTarget: () -> Target?
     private let wait: (Duration) async -> Void
     private var isEnabled = false
     private var entries: [ClipboardHistoryContent] = []
@@ -57,14 +56,14 @@ public final class ClipboardPasteQueue: ObservableObject {
     public convenience init(monitor: ClipboardHistoryMonitor) {
         self.init(monitor: monitor,
                   hasPermission: VoiceTranscriptDelivery.hasPastePermission,
-                  captureTarget: VoiceTranscriptDelivery.capturePasteTarget,
+                  captureTarget: { VoiceTranscriptDelivery.capturePasteTarget() },
                   wait: { try? await Task.sleep(for: $0) })
     }
 
     init(
         monitor: ClipboardHistoryMonitor,
         hasPermission: @escaping () -> Bool,
-        captureTarget: @escaping (Set<String>) -> Target?,
+        captureTarget: @escaping () -> Target?,
         wait: @escaping (Duration) async -> Void
     ) {
         self.monitor = monitor
@@ -142,13 +141,13 @@ public final class ClipboardPasteQueue: ObservableObject {
     }
 
     @discardableResult
-    public func pasteNext(excluding bundleIdentifiers: Set<String>) -> Task<Void, Never>? {
+    public func pasteNext() -> Task<Void, Never>? {
         guard case .ready = state, pasteTask == nil, let entry = entries.first else { return nil }
         guard hasPermission() else {
             feedback = .permissionRequired
             return nil
         }
-        guard let target = captureTarget(bundleIdentifiers) else {
+        guard let target = captureTarget() else {
             feedback = .targetUnavailable
             return nil
         }
@@ -217,10 +216,8 @@ public final class ClipboardPasteQueue: ObservableObject {
 
     private func submit(to target: Target, using changeCount: Int) -> Feedback {
         guard hasPermission() else { return .permissionRequired }
-        let canPaste = target.canPaste()
         guard target.isStillFocused() else { return .targetChanged }
         guard monitor.pasteboard.changeCount == changeCount else { return .clipboardChanged }
-        guard canPaste else { return .targetUnavailable }
         return target.submit() ? .submitted : .pasteFailed
     }
 }

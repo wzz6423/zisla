@@ -3872,7 +3872,7 @@
 "待粘贴（%ld 项）" = "Ready to paste (%ld items)";
 "正在提交粘贴" = "Sending paste request";
 "顺序粘贴需要辅助功能权限" = "Sequential Paste requires Accessibility access";
-"请聚焦支持粘贴的非敏感目标" = "Focus a non-sensitive target that supports paste";
+"请先选择要粘贴的应用" = "Select an app to paste into first";
 "粘贴目标已改变。请重新聚焦后重试" = "The paste target changed. Refocus it and try again";
 "无法准备剪贴板。项目仍在队列中" = "Could not prepare the clipboard. The item is still queued";
 "剪贴板已更新。项目仍在队列中" = "The clipboard changed. The item is still queued";

@@ -244,7 +244,7 @@ export const id = createCatalog({
           "Fokuskan tujuan yang mendukung penempelan lalu pilih “Tempel Item Berikutnya” dari bar menu atau tekan pintasannya sekali per item. Gunakan bar menu atau pintasan “Kosongkan Antrean” untuk menghapus item yang tersisa."
         ],
         "shortcuts": "Pintasan bawaannya adalah ⌃⇧⌘D untuk “Mulai atau hentikan pengumpulan”, ⌃⇧⌘P untuk “Tempel Item Berikutnya”, dan ⌃⇧⌘R untuk “Kosongkan Antrean”. Setiap pintasan memerlukan Control, Shift, Command, dan satu huruf yang tersedia, serta dapat dikosongkan kapan saja. Pintasan yang tidak valid, bentrok, atau tidak tersedia akan otomatis dikosongkan dan dilaporkan di Pulau Dinamis. Command+V tetap menjadi pintasan tempel sistem.",
-        "permissions": "Penempelan memerlukan izin Aksesibilitas macOS. Bidang aman, aplikasi yang dikecualikan di Tindakan Cepat, dan salinan yang ditandai pribadi atau sementara akan dilewati.",
+        "permissions": "Penempelan memerlukan izin Aksesibilitas macOS. Command+V menempel ke bidang input saat ini, termasuk bidang kata sandi dan editor khusus. Pengumpulan melewati aplikasi sumber yang dikecualikan di Tindakan Cepat dan salinan yang ditandai pribadi atau sementara.",
         "output": "Tindakan Cepat untuk konten yang disalin dijeda selama pengumpulan dan aktif kembali saat Anda menyalin lagi setelah pengumpulan selesai. Antrean disimpan di memori dan dikosongkan saat fitur dimatikan. Jika tujuan atau papan klip berubah sebelum pengiriman, atau pengiriman gagal, item tetap dapat dicoba lagi. Salinan lebih baru dipertahankan. Salinan yang sudah tertimpa di antara pemeriksaan papan klip tidak dapat dipulihkan."
       },
       "capture": {

@@ -3873,7 +3873,7 @@
 "待粘贴（%ld 项）" = "Yapıştırmaya hazır (%ld öğe)";
 "正在提交粘贴" = "Yapıştırma isteği gönderiliyor";
 "顺序粘贴需要辅助功能权限" = "Sırayla Yapıştır için Erişilebilirlik izni gerekir";
-"请聚焦支持粘贴的非敏感目标" = "Yapıştırmayı destekleyen, hassas olmayan bir hedefe odaklanın";
+"请先选择要粘贴的应用" = "Önce yapıştırılacak uygulamayı seçin";
 "粘贴目标已改变。请重新聚焦后重试" = "Yapıştırma hedefi değişti. Yeniden odaklanıp tekrar deneyin";
 "无法准备剪贴板。项目仍在队列中" = "Pano hazırlanamadı. Öğe kuyrukta kaldı";
 "剪贴板已更新。项目仍在队列中" = "Pano değişti. Öğe kuyrukta kaldı";

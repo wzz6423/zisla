@@ -831,6 +831,7 @@ test('sequential paste uses authored homepage copy, guides, and matching READMEs
   assert.match(englishGuide.shortcuts, /Start or Stop Collecting.*⌃⇧⌘D.*Paste Next.*⌃⇧⌘P.*Clear Queue.*⌃⇧⌘R.*cleared automatically.*Dynamic Island/);
   assert.match(englishGuide.steps[1], /Dynamic Island.*starts.*item joins.*stops/);
   assert.match(englishGuide.output, /Quick Actions.*pause during collection.*resume with the next copy/);
+  assert.match(englishGuide.permissions, /Command\+V.*current input.*password fields.*custom editors/);
 
   for (const locale of siteLocales) {
     const clipboard = authoredCatalogs.get(locale)?.showcase?.modules?.clipboard;
@@ -881,6 +882,8 @@ test('sequential paste uses authored homepage copy, guides, and matching READMEs
       assert.ok(macDoc.includes(step), `${locale}: mac README step`);
     }
     assert.ok(macDoc.includes(guide.shortcuts), `${locale}: mac README shortcuts`);
+    assert.ok(guide.permissions.includes('Command+V'), `${locale}: direct paste behavior`);
+    assert.ok(macDoc.includes(guide.permissions), `${locale}: mac README paste behavior`);
   }
 });
 

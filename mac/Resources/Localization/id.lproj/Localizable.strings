@@ -3873,7 +3873,7 @@
 "待粘贴（%ld 项）" = "Siap ditempel (%ld item)";
 "正在提交粘贴" = "Mengirim permintaan tempel";
 "顺序粘贴需要辅助功能权限" = "Tempel Berurutan memerlukan akses Aksesibilitas";
-"请聚焦支持粘贴的非敏感目标" = "Fokuskan tujuan non-sensitif yang mendukung penempelan";
+"请先选择要粘贴的应用" = "Pilih aplikasi tujuan penempelan terlebih dahulu";
 "粘贴目标已改变。请重新聚焦后重试" = "Tujuan telah berubah. Fokuskan kembali dan coba lagi";
 "无法准备剪贴板。项目仍在队列中" = "Papan klip tidak dapat disiapkan. Item tetap dalam antrean";
 "剪贴板已更新。项目仍在队列中" = "Papan klip berubah. Item tetap dalam antrean";

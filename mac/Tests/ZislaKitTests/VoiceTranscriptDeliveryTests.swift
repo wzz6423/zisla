@@ -6,6 +6,47 @@ import Testing
 
 @MainActor
 struct VoiceTranscriptDeliveryTests {
+    @Test(arguments: [pid_t(4_242), ProcessInfo.processInfo.processIdentifier])
+    func sequentialPasteTargetsCurrentAppWithoutAccessibilityMetadata(pid: pid_t) throws {
+        var frontmostPID: pid_t? = pid
+        var postedPIDs: [pid_t] = []
+        let target = try #require(VoiceTranscriptDelivery.capturePasteTarget(
+            for: pid,
+            frontmostProcessIdentifier: { frontmostPID },
+            postPaste: { postedPIDs.append($0); return true }
+        ))
+
+        #expect(target.isStillFocused())
+        #expect(target.submit())
+        #expect(postedPIDs == [pid])
+
+        frontmostPID = pid + 1
+        #expect(!target.isStillFocused())
+        frontmostPID = nil
+        #expect(!target.isStillFocused())
+    }
+
+    @Test(arguments: [nil, pid_t(0), pid_t(-1)])
+    func sequentialPasteRejectsMissingOrInvalidProcess(pid: pid_t?) {
+        var posted = false
+        #expect(VoiceTranscriptDelivery.capturePasteTarget(
+            for: pid,
+            frontmostProcessIdentifier: { pid },
+            postPaste: { _ in posted = true; return true }
+        ) == nil)
+        #expect(!posted)
+    }
+
+    @Test
+    func sequentialPastePropagatesEventSubmissionFailure() throws {
+        let target = try #require(VoiceTranscriptDelivery.capturePasteTarget(
+            for: 4_242,
+            frontmostProcessIdentifier: { 4_242 },
+            postPaste: { _ in false }
+        ))
+        #expect(!target.submit())
+    }
+
     @Test
     func productionPasteEventsUseCompleteCommandVSequence() throws {
         let events = try #require(VoiceTranscriptDelivery.commandVEvents())

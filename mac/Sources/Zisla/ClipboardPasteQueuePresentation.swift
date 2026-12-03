@@ -30,7 +30,7 @@ enum ClipboardPasteQueuePresentation {
     static func feedbackKey(_ feedback: ClipboardPasteQueue.Feedback) -> String {
         switch feedback {
         case .permissionRequired: "顺序粘贴需要辅助功能权限"
-        case .targetUnavailable: "请聚焦支持粘贴的非敏感目标"
+        case .targetUnavailable: "请先选择要粘贴的应用"
         case .targetChanged: "粘贴目标已改变。请重新聚焦后重试"
         case .clipboardUnavailable: "无法准备剪贴板。项目仍在队列中"
         case .clipboardChanged: "剪贴板已更新。项目仍在队列中"

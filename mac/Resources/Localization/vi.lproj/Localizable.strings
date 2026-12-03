@@ -3873,7 +3873,7 @@
 "待粘贴（%ld 项）" = "Sẵn sàng dán (%ld mục)";
 "正在提交粘贴" = "Đang gửi yêu cầu dán";
 "顺序粘贴需要辅助功能权限" = "Dán theo thứ tự cần quyền Trợ năng";
-"请聚焦支持粘贴的非敏感目标" = "Đặt tiêu điểm vào đích không nhạy cảm có hỗ trợ dán";
+"请先选择要粘贴的应用" = "Trước tiên hãy chọn ứng dụng để dán";
 "粘贴目标已改变。请重新聚焦后重试" = "Đích dán đã thay đổi. Đặt lại tiêu điểm rồi thử lại";
 "无法准备剪贴板。项目仍在队列中" = "Không thể chuẩn bị bảng nhớ tạm. Mục vẫn ở trong hàng đợi";
 "剪贴板已更新。项目仍在队列中" = "Bảng nhớ tạm đã thay đổi. Mục vẫn ở trong hàng đợi";

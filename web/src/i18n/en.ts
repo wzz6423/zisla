@@ -355,7 +355,7 @@ export const en: SiteContent = {
           "Focus a destination that supports Paste and choose Paste Next from the menu bar or press its shortcut once per item. Use the menu bar or your Clear Queue shortcut to clear remaining items."
         ],
         "shortcuts": "Start or Stop Collecting defaults to ⌃⇧⌘D, Paste Next to ⌃⇧⌘P, and Clear Queue to ⌃⇧⌘R. Each shortcut requires Control, Shift, Command, and an available letter key, and can be cleared anytime. Invalid, conflicting, or unavailable shortcuts are cleared automatically and reported in the Dynamic Island. Command+V remains the system paste shortcut.",
-        "permissions": "Pasting requires macOS Accessibility access. Secure fields and apps excluded in Quick Actions are skipped. Copies that the source marks private or transient are skipped.",
+        "permissions": "Pasting requires macOS Accessibility access. Command+V pastes into the current input, including password fields and custom editors. Collection skips source apps excluded in Quick Actions and copies marked private or transient.",
         "output": "Quick Actions for copied content pause during collection and resume with the next copy after collection ends. The queue lives in memory. Turning off the feature clears it. If the target or clipboard changes before submission, or submission fails, the item stays queued for retry. A new copy takes precedence over restoring the clipboard. Copies overwritten between clipboard checks cannot be recovered."
       },
       "capture": {

@@ -3874,7 +3874,7 @@
 "待粘贴（%ld 项）" = "Bereit zum Einfügen (%ld Elemente)";
 "正在提交粘贴" = "Einfügeanfrage wird gesendet";
 "顺序粘贴需要辅助功能权限" = "Einfügen in Kopierreihenfolge benötigt Bedienungshilfen-Zugriff";
-"请聚焦支持粘贴的非敏感目标" = "Fokussiere ein nicht sensibles Ziel, das Einfügen unterstützt";
+"请先选择要粘贴的应用" = "Wähle zuerst die App zum Einfügen";
 "粘贴目标已改变。请重新聚焦后重试" = "Das Einfügeziel hat sich geändert. Fokussiere es erneut und versuche es noch einmal";
 "无法准备剪贴板。项目仍在队列中" = "Die Zwischenablage konnte nicht vorbereitet werden. Das Element bleibt in der Warteschlange";
 "剪贴板已更新。项目仍在队列中" = "Die Zwischenablage hat sich geändert. Das Element bleibt in der Warteschlange";

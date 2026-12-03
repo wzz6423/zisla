@@ -3873,7 +3873,7 @@
 "待粘贴（%ld 项）" = "Klaar om te plakken (%ld items)";
 "正在提交粘贴" = "Plakverzoek versturen";
 "顺序粘贴需要辅助功能权限" = "Op volgorde plakken vereist toegang tot Toegankelijkheid";
-"请聚焦支持粘贴的非敏感目标" = "Focus een niet-gevoelig doel dat plakken ondersteunt";
+"请先选择要粘贴的应用" = "Selecteer eerst de app waarin je wilt plakken";
 "粘贴目标已改变。请重新聚焦后重试" = "Het plakdoel is gewijzigd. Focus het opnieuw en probeer het nogmaals";
 "无法准备剪贴板。项目仍在队列中" = "Het klembord kon niet worden voorbereid. Het item blijft in de wachtrij";
 "剪贴板已更新。项目仍在队列中" = "Het klembord is gewijzigd. Het item blijft in de wachtrij";

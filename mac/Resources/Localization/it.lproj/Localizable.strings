@@ -3873,7 +3873,7 @@
 "待粘贴（%ld 项）" = "Pronti da incollare (%ld elementi)";
 "正在提交粘贴" = "Invio della richiesta di incolla";
 "顺序粘贴需要辅助功能权限" = "Incolla in sequenza richiede l’accesso ad Accessibilità";
-"请聚焦支持粘贴的非敏感目标" = "Attiva una destinazione non sensibile che supporta Incolla";
+"请先选择要粘贴的应用" = "Seleziona prima l’app in cui incollare";
 "粘贴目标已改变。请重新聚焦后重试" = "La destinazione è cambiata. Attivala di nuovo e riprova";
 "无法准备剪贴板。项目仍在队列中" = "Impossibile preparare gli appunti. L’elemento resta in coda";
 "剪贴板已更新。项目仍在队列中" = "Gli appunti sono cambiati. L’elemento resta in coda";
