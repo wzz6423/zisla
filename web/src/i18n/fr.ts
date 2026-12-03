@@ -77,7 +77,7 @@ export const fr: SiteContent = {
       dashboard: {
         name: 'Accueil',
         caption:
-          'Les cartes dynamiques n’apparaissent que pendant une session de concentration, une tâche IA ou un téléchargement en cours : rien n’occupe l’écran quand il ne se passe rien. L’accueil regroupe les tâches IA en cours par application.',
+          'Les cartes dynamiques n’apparaissent que pendant une session de concentration, une tâche IA, un téléchargement ou une carte d’état active : rien n’occupe l’écran quand il ne se passe rien. L’accueil regroupe les tâches IA en cours par application et affiche directement les cartes d’état envoyées via zislactl card-update avec leurs actions rapides facultatives.',
         points: ['Apparaît au besoin', 'Progression en temps réel', 'Mise en page adaptative'],
       },
       shelf: {
@@ -426,7 +426,8 @@ export const fr: SiteContent = {
           "Activez un outil local compatible ou déclarez une tâche avec zislactl selon la référence CLI.",
           "Activez le suivi du fournisseur souhaité et choisissez séparément le suivi et l’affichage de Gemini et Claude/GPT dans Antigravity. Pour Gemini App, connectez le même compte Google sur gemini.google.com/usage et enregistrez son Cookie dans les identifiants de quota web ; sélectionnez Gemini CLI séparément.",
           "Consultez prélèvement, réinitialisation et alerte de quota ; affichez l’historique ou exportez en .xlsx.",
-          "La surveillance IA affiche les bots de Rakazo Desktop en cours d’exécution. Zisla importe sous Pi l’historique des tokens de l’installation native même si l’application de bureau est fermée. Grok Build importe les tours terminés depuis ~/.grok/sessions. Les dates et modèles d’origine sont conservés, sans doublons lors des analyses suivantes."
+          "La surveillance IA affiche les bots de Rakazo Desktop en cours d’exécution. Zisla importe sous Pi l’historique des tokens de l’installation native même si l’application de bureau est fermée. Grok Build importe les tours terminés depuis ~/.grok/sessions. Les dates et modèles d’origine sont conservés, sans doublons lors des analyses suivantes.",
+          "Les cartes d’état envoyées via zislactl apparaissent directement dans l’onglet Accueil de l’îlot, avec une action rapide facultative. Utilisez card-update pour actualiser la carte du même identifiant, card-list pour afficher les cartes actives et card-remove pour retirer une carte. Une carte reste visible jusqu’à son expiration ou son retrait."
         ],
         "shortcuts": "Utilisez le moniteur ou Réglages, sans raccourci global fixe. zislactl prend les arguments documentés.",
         "permissions": "La détection locale lit un état structuré. Les quotas contactent le fournisseur ; les modifications IA facultatives utilisent le modèle ou CLI choisi.",

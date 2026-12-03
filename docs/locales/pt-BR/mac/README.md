@@ -196,6 +196,8 @@ A lista de execuções de IA e o estado recolhido usam o logotipo oficial de cad
 
 Veja protocolo na [referência CLI](Docs/cli-reference.md).
 
+Os cartões de status enviados pelo zislactl aparecem diretamente na aba Início da ilha, com uma ação rápida opcional.
+
 ## Progresso de downloads do navegador
 
 zisla escuta as informações públicas de progresso de arquivos do macOS no diretório Downloads e combina extensões de arquivos temporários, atributos estendidos da origem do download e informações dos navegadores em execução para identificar a fonte. Não lê bancos de histórico de navegador nem faz requisições de rede para identificar o progresso; o indicador de conclusão fica visível por cerca de três segundos. Ações rápidas usa a mesma fonte de eventos e oferece Abrir pasta depois que uma transferência bem-sucedida chega à localização final. A duração do aviso segue o ajuste de Ações rápidas, e o aviso de cópia ou transferência mais recente substitui o anterior.

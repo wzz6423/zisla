@@ -3834,3 +3834,12 @@
 "剪贴板优先" = "Prima Appunti";
 "来自随记" = "Da Note Rapide";
 "来自剪贴板" = "Da Appunti";
+
+"复制 SSH 目标" = "Copia destinazione SSH";
+"复制 SSH 命令" = "Copia comando SSH";
+"结束 TCP 端口 %ld 的监听" = "Interrompi l’ascolto sulla porta TCP %ld";
+"结束进程" = "Termina processo";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) è in ascolto sulla porta TCP locale %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "La scheda o il processo in ascolto è cambiato oppure il sistema ha rifiutato l’azione.";
+"无法读取状态卡片" = "Impossibile leggere le schede di stato";
+"状态卡片已达到上限" = "Limite delle schede di stato raggiunto";

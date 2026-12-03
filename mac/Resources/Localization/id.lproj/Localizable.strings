@@ -3834,3 +3834,12 @@
 "剪贴板优先" = "Clipboard lebih dulu";
 "来自随记" = "Dari Catatan Cepat";
 "来自剪贴板" = "Dari Clipboard";
+
+"复制 SSH 目标" = "Salin Tujuan SSH";
+"复制 SSH 命令" = "Salin Perintah SSH";
+"结束 TCP 端口 %ld 的监听" = "Hentikan Proses yang Mendengarkan pada Port TCP %ld";
+"结束进程" = "Akhiri Proses";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) sedang mendengarkan pada port TCP lokal %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "Kartu atau proses pendengar berubah, atau sistem menolak tindakan.";
+"无法读取状态卡片" = "Kartu status tidak dapat dibaca";
+"状态卡片已达到上限" = "Batas kartu status tercapai";

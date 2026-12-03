@@ -519,7 +519,7 @@ public final class CodexSessionActivityDetector {
         return dates
     }
 
-    private static func processInfo(for identifier: Int32) -> proc_bsdinfo? {
+    static func processInfo(for identifier: Int32) -> proc_bsdinfo? {
         guard identifier > 0 else { return nil }
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
@@ -531,7 +531,8 @@ public final class CodexSessionActivityDetector {
         executableURL: URL,
         arguments: [String],
         timeout: TimeInterval,
-        maximumOutputBytes: Int = 16 * 1024 * 1024
+        maximumOutputBytes: Int = 16 * 1024 * 1024,
+        requireSuccessfulExit: Bool = false
     ) -> Data? {
         let output = Pipe()
         let descriptor = output.fileHandleForReading.fileDescriptor
@@ -547,7 +548,7 @@ public final class CodexSessionActivityDetector {
         process.executableURL = executableURL
         process.arguments = arguments
         process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
+        process.standardError = requireSuccessfulExit ? output : FileHandle.nullDevice
         do {
             try process.run()
         } catch {
@@ -576,11 +577,15 @@ public final class CodexSessionActivityDetector {
                 continue
             }
             if count == 0 {
-                return exited.wait(timeout: deadline) == .success ? data : nil
+                guard exited.wait(timeout: deadline) == .success else { return nil }
+                if requireSuccessfulExit, process.terminationReason != .exit || process.terminationStatus != 0 {
+                    return nil
+                }
+                return data
             }
             guard errno == EAGAIN || errno == EINTR else { return nil }
             // A descendant may inherit stdout; the lookup ends with the process we launched.
-            guard isRunning else { return data }
+            guard isRunning else { return requireSuccessfulExit ? nil : data }
             let now = DispatchTime.now()
             guard now < deadline else { break }
             let milliseconds = Int32(min(50, (deadline.uptimeNanoseconds - now.uptimeNanoseconds) / 1_000_000 + 1))

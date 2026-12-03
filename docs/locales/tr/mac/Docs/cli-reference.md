@@ -172,6 +172,31 @@ zislactl message \
 - Satır sonları ve fazla boşluklar birleştirilir; içerik yaklaşık 48 karaktere kısaltılıp üç nokta eklenir.
 - Tek SQLite işlemi iki `IslandNotice` kaydını da saklar; mevcut `notify` davranışını değiştirmez.
 
+## `card-update` / `card-list` / `card-remove`
+
+zislactl ile gönderilen durum kartları, isteğe bağlı bir hızlı eylemle birlikte doğrudan adanın Ana sayfa sekmesinde görünür.
+
+```text
+zislactl card-update --id <id> --title <title> --value <value>
+  [--status <text>] [--ttl <1-604800 seconds>]
+  [--open-https <URL> | --copy-ssh-target <[user@]host> |
+   --copy-ssh-command <[user@]host> | --stop-tcp-port <1-65535>]
+zislactl card-list
+zislactl card-remove --id <id>
+```
+
+Güncelleme aynı kimliğe ait tüm alanları değiştirir. Kimlik bir ASCII harfi veya rakamıyla başlar ve `.`, `_`, `-` içerebilir. En fazla 64 bayt olabilir. Başlık ve değer tek satırdır ve her biri en fazla 256 bayttır. İsteğe bağlı durum alanı en fazla 128 bayttır. 32 etkin kart desteklenir. `--ttl`, güncellemeden itibaren geçerlilik süresini tam saniye olarak belirler. Atlanırsa kart kaldırılana kadar görünür. `card-list` etkin kart başına bir JSON nesnesi yazdırır. Varsa `expiresAt` Unix saniyesidir. `card-remove` bilinmeyen kimlik için 65 döndürür.
+
+Her kart isteğe bağlı bir eylem destekler. Düğmeye tıkladığınızda varsayılan tarayıcıda bir HTTPS bağlantısı açılır veya `[user@]host` ya da `ssh [user@]host` panoya kopyalanır. TCP eylemi işlemi gösterir ve onay ister. Zisla, o anda tek bir işlem dinliyorsa, işlem hesabınıza aitse ve kimliği hâlâ eşleşiyorsa `SIGTERM` gönderir. `zislactl` komutunu Zisla’nın çalıştığı Mac’te çalıştırın.
+
+Örnek, bir GitHub PR için bekleyen denetimi gösterir. OWNER ve REPO değerlerini deponun sahibi ve adıyla değiştirin.
+
+```bash
+zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
+  --value "2/3" --status "Checks pending" --ttl 600 \
+  --open-https https://github.com/OWNER/REPO/pull/53/checks
+```
+
 ## Çıkış kodları
 
 | Kod | Anlam |

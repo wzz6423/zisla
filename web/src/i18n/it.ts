@@ -78,7 +78,7 @@ export const it = createCatalog({
       dashboard: {
         name: 'Home',
         caption:
-          'Le schede dinamiche compaiono solo durante una sessione di concentrazione, un’attività IA o un download; quando non succede nulla non occupano spazio. La pagina iniziale raggruppa per applicazione le attività IA in corso.',
+          'Le schede dinamiche compaiono solo durante una sessione di concentrazione, un’attività IA, un download o una scheda di stato inviata; quando non succede nulla non occupano spazio. La pagina iniziale raggruppa per applicazione le attività IA in corso e mostra direttamente le schede di stato inviate con zislactl card-update con azioni rapide facoltative.',
         points: ['Appare quando serve', 'Progresso in tempo reale', 'Layout adattivo'],
       },
       shelf: {
@@ -404,7 +404,8 @@ export const it = createCatalog({
           "Abilita uno strumento locale supportato o segnala l’attività con zislactl secondo il riferimento CLI.",
           "Abilita il monitoraggio del fornitore e scegli separatamente monitoraggio e visualizzazione di Gemini e Claude/GPT in Antigravity. Per Gemini App, accedi con lo stesso account Google su gemini.google.com/usage e salva il Cookie nelle credenziali delle quote web; seleziona Gemini CLI separatamente.",
           "Controlla rilevamento, ripristino e avvisi; visualizza la cronologia o esporta .xlsx.",
-          "Il monitoraggio dell’IA mostra i bot di Rakazo Desktop in esecuzione. Zisla importa in Pi la cronologia dei token dell’installazione nativa anche quando l’app desktop è chiusa. Grok Build importa i turni completati da ~/.grok/sessions. Date e modelli originali vengono conservati, senza duplicare l’uso nelle scansioni successive."
+          "Il monitoraggio dell’IA mostra i bot di Rakazo Desktop in esecuzione. Zisla importa in Pi la cronologia dei token dell’installazione nativa anche quando l’app desktop è chiusa. Grok Build importa i turni completati da ~/.grok/sessions. Date e modelli originali vengono conservati, senza duplicare l’uso nelle scansioni successive.",
+          "Le schede di stato inviate con zislactl compaiono direttamente nella schermata Home dell’isola, con un’azione rapida facoltativa. Usa card-update per aggiornare la scheda con lo stesso ID, card-list per elencare le schede attive e card-remove per rimuovere una scheda. Ogni scheda rimane visibile fino alla scadenza o alla rimozione."
         ],
         "shortcuts": "Usa monitor o Impostazioni, senza scorciatoia globale fissa. zislactl accetta gli argomenti documentati.",
         "permissions": "Il rilevamento locale legge stato strutturato. Le quote contattano il fornitore; modifiche IA facoltative usano il modello o CLI scelto.",

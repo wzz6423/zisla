@@ -196,6 +196,8 @@ Kanonik sağlayıcılar `claude`, `codex`, `gemini`, `grok`, `gpt`, `copilot`, `
 
 Protokol için [CLI entegrasyon başvurusuna](Docs/cli-reference.md) bakın.
 
+zislactl ile gönderilen durum kartları, isteğe bağlı bir hızlı eylemle birlikte doğrudan adanın Ana sayfa sekmesinde görünür.
+
 ## Tarayıcı indirme ilerlemesi
 
 zisla İndirilenler'de genel macOS dosya ilerlemesini dinler; geçici uzantı, kaynak özniteliği ve çalışan tarayıcı bilgisini birleştirir. Geçmiş veritabanı okumaz veya ilerleme için ağ isteği yapmaz; tamamlanma işareti yaklaşık üç saniye kalır. Hızlı İşlemler aynı kaynaktan başarılı aktarım son konuma varınca Klasörü Aç sunar. Süre Hızlı İşlemler ayarını izler; en yeni kopya/aktarım bildirimi eskisini değiştirir.

@@ -37,6 +37,8 @@ zisla memantau aktivitas lokal Codex, Claude Code, Pi, Rakazo, GitHub Copilot, G
 
 Untuk alat tanpa sumber aktivitas lokal yang stabil, `zislactl` memungkinkan skrip, CI, dan hook alat melaporkan progres, penggunaan, dan notifikasi dengan status protokol tetap di Mac ini. Pengaturan juga dapat mendeteksi, memasang, memperbarui, dan menghapus CLI AI umum serta mengelola Skills lokal. Lihat [referensi integrasi CLI](mac/Docs/cli-reference.md) untuk penyedia dan perintah.
 
+Kartu status yang dikirim melalui zislactl langsung tampil di Beranda pulau, dengan tindakan cepat opsional.
+
 ### Menangani hal kecil yang berguna
 
 | Bidang | Alat yang tersedia |

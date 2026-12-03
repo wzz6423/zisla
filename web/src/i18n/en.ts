@@ -77,7 +77,7 @@ export const en: SiteContent = {
       dashboard: {
         name: 'Home',
         caption:
-          'Live cards appear only while a focus session, AI task or download is running, so nothing takes up space when nothing is happening. Running AI work is grouped by application on Home.',
+          'Live cards appear only while a focus session, AI task, download or pushed status card is active, so nothing takes up space when nothing is happening. Running AI work is grouped by application on Home, and custom status cards pushed with zislactl card-update appear directly alongside optional quick actions.',
         points: ['Appears on demand', 'Live progress', 'Layout adapts automatically'],
       },
       shelf: {
@@ -404,7 +404,8 @@ export const en: SiteContent = {
           "Enable a supported local tool, or send a task with zislactl using the CLI reference.",
           "Enable monitoring for the desired provider. Set Antigravity Gemini and Claude/GPT monitoring and display separately. For Gemini App, sign in to the same Google account at gemini.google.com/usage and save its Cookie under Website quota credentials; select Gemini CLI separately.",
           "Read the sampling/reset time and low-quota notice; view usage history or export it as .xlsx.",
-          "AI monitoring shows running Rakazo Desktop bots. Zisla imports the native installation’s saved token usage under Pi even when the desktop app is closed. Grok Build imports completed turns from ~/.grok/sessions. Both retain original dates and models without counting repeated scans again."
+          "AI monitoring shows running Rakazo Desktop bots. Zisla imports the native installation’s saved token usage under Pi even when the desktop app is closed. Grok Build imports completed turns from ~/.grok/sessions. Both retain original dates and models without counting repeated scans again.",
+          "Status cards pushed via zislactl appear directly on the island’s Home tab, with an optional quick action. Use card-update to replace the card with the same ID, card-list to list active cards, and card-remove to remove a card. Each card stays visible until its optional expiry or removal."
         ],
         "shortcuts": "Use the AI monitor or Settings; no fixed global shortcut is required. zislactl accepts the documented command-line options.",
         "permissions": "Local activity detection reads structured state. Allowance checks contact the provider; optional AI text/recording edits use the model or CLI you select.",

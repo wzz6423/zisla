@@ -562,6 +562,7 @@ final class AppModel: ObservableObject {
     let settingsStore = FeatureSettingsStore()
     let languageStore = AppLanguageStore()
     let aiMonitor = AIStateMonitor()
+    let scriptStatusMonitor = ScriptStatusMonitor()
     let aiAccountBalanceCookieInputs = AppModel.makeAccountBalanceCookieInputs()
 
     static func makeAccountBalanceCookieInputs(
@@ -1137,6 +1138,7 @@ final class AppModel: ObservableObject {
         Publishers.MergeMany(
             pomodoro.objectWillChange.eraseToAnyPublisher(),
             aiMonitor.$state.map { _ in () }.eraseToAnyPublisher(),
+            scriptStatusMonitor.$cards.map(\.count).removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             settingsStore.$settings.map { _ in () }.eraseToAnyPublisher(),
             $downloadState.map { _ in () }.eraseToAnyPublisher(),
             browserDownloads.$snapshots.map { _ in () }.eraseToAnyPublisher(),
@@ -1155,25 +1157,26 @@ final class AppModel: ObservableObject {
         refreshDashboardPresentation()
     }
 
-    /// Mirrors the dashboard's rendered cards so the island height stays in sync.
-    private func refreshDashboardPresentation() {
+    var dashboardMediaItem: NowPlayingSnapshot? {
+        guard settingsStore.settings.mediaEnabled, let snapshot = media.snapshot, snapshot.isPlaying else { return nil }
+        return snapshot
+    }
+
+    var activeDashboardCardCount: Int {
         let settings = settingsStore.settings
-        let hasPomodoro = pomodoro.phase != .idle
         let aiCardCount = DashboardAIWorkSummary.groups(
             from: aiMonitor.state.tasks, enabled: settings.aiProgressEnabled
         ).count
         let browserDownloadCount = settings.showsBrowserDownloadProgress
             ? browserDownloads.snapshots.count : 0
-        let cardCount = [hasPomodoro, hasActiveDownloads].filter { $0 }.count
+        return [pomodoro.phase != .idle, dashboardMediaItem != nil, hasActiveDownloads].filter { $0 }.count
             + aiCardCount + browserDownloadCount + notices.screenRecordingOperations.count
-        if dashboardCardCount != cardCount {
-            dashboardCardCount = cardCount
-        }
+            + scriptStatusMonitor.cards.count
     }
 
-    func synchronizeDashboardCardCount(_ count: Int) {
-        guard dashboardCardCount != count else { return }
-        dashboardCardCount = count
+    private func refreshDashboardPresentation() {
+        let count = activeDashboardCardCount
+        if dashboardCardCount != count { dashboardCardCount = count }
     }
 
     @Published private(set) var isFirstLaunchOnboardingActive = false
@@ -1376,6 +1379,7 @@ final class AppModel: ObservableObject {
         clipboardAssistant.dismiss()
         Task { [downloadService] in await downloadService.cancelAll() }
         aiMonitor.stop()
+        scriptStatusMonitor.setEnabled(false)
         aiAgent.stop()
         media.stop()
         applicationVolumes.stop()
@@ -3615,6 +3619,7 @@ final class AppModel: ObservableObject {
         )
         configureVoiceRecordingCleanup(policy: settings.voiceRecordingCleanupPolicy)
         clipboardHistory.configureCleanup(policy: settings.clipboardHistoryCleanupPolicy)
+        scriptStatusMonitor.setEnabled(true)
         if settings.aiProgressEnabled {
             aiMonitor.configureAccountBalanceProviders(settings.aiAccountBalanceMonitoredProviders,
                                                        qoderRegions: settings.aiAccountBalanceQoderRegions,

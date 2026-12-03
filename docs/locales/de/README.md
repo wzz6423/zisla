@@ -37,6 +37,8 @@ zisla überwacht lokale Aktivität von Codex, Claude Code, Pi, Rakazo, GitHub Co
 
 Bei Werkzeugen ohne stabile lokale Aktivitätsquelle können Skripte, CI und Werkzeug-Hooks über `zislactl` Fortschritt, Nutzung und Mitteilungen melden; der Protokollstatus bleibt auf diesem Mac. Die Einstellungen können außerdem verbreitete KI-CLIs erkennen, installieren, aktualisieren und entfernen sowie lokale Skills verwalten. Anbieter und Befehle stehen in der [CLI-Integrationsreferenz](mac/Docs/cli-reference.md).
 
+Über zislactl gesendete Statuskarten erscheinen direkt unter „Start“ auf der Insel, optional mit einer Schnellaktion.
+
 ### Nützliche kleine Aufgaben erledigen
 
 | Bereich | Enthaltene Werkzeuge |

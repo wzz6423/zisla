@@ -37,6 +37,8 @@ zisla supervisa actividad local de Codex, Claude Code, Pi, Rakazo, GitHub Copilo
 
 Para herramientas sin una fuente local estable, `zislactl` permite a scripts, CI y hooks informar de progreso, uso y notificaciones, manteniendo el estado del protocolo en este Mac. Ajustes también detecta, instala, actualiza y elimina CLI de IA habituales y gestiona Skills locales. Consulta la [referencia de integración CLI](mac/Docs/cli-reference.md) para proveedores y comandos.
 
+Las tarjetas de estado enviadas con zislactl aparecen directamente en Inicio de la isla, con una acción rápida opcional.
+
 ### Resolver las pequeñas tareas útiles
 
 | Área | Herramientas incluidas |

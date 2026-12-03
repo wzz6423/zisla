@@ -196,6 +196,8 @@ provider `claude` `codex` `gemini` `grok` `gpt` `copilot` `kimi` `qwen` `coder` 
 
 ดู [อ้างอิง CLI](Docs/cli-reference.md)
 
+การ์ดสถานะที่ส่งผ่าน zislactl จะปรากฏบนหน้าหลักของไอแลนด์โดยตรง พร้อมปุ่มการทำงานด่วนที่เลือกใส่ได้
+
 ## ดาวน์โหลดเบราว์เซอร์
 
 ฟัง progress macOS ใน Downloads รวม temporary extensions, source attributes และเบราว์เซอร์รัน ไม่อ่าน history/ขอเครือข่ายเพื่อ progress จบแสดงประมาณสามวินาที งานด่วนใช้ event เดียว เปิดโฟลเดอร์เมื่อสำเร็จถึงที่ท้าย ระยะตามตั้งค่า prompt ล่าสุดแทนก่อน

@@ -37,6 +37,8 @@ zisla monitors local activity from Codex, Claude Code, Pi, Rakazo, GitHub Copilo
 
 For tools without a stable local activity source, `zislactl` lets scripts, CI, and tool hooks report progress, usage, and notifications while keeping protocol state on this Mac. Settings can also detect, install, update, and remove common AI CLIs and manage local Skills. See the [CLI integration reference](mac/Docs/cli-reference.md) for providers and commands.
 
+Status cards pushed via zislactl appear directly on the island’s Home tab, with an optional quick action.
+
 ### Handle the useful small things
 
 | Area | Included tools |
