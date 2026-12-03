@@ -130,7 +130,7 @@ export const en: SiteContent = {
       },
       volumeMixer: {
         name: 'Application volume mixer',
-        caption: 'Adjust volume and mute separately for apps that are playing audio. Available on macOS 14.4 or later, with System Audio Recording permission. Volume settings are remembered per application, and stale audio sources disappear when playback stops. Adjust system output volume and screen brightness side by side in the island mixer, or mute the default microphone. Camera and microphone use alerts appear in the collapsed island.',
+        caption: 'Adjust volume and mute separately for apps that are playing audio. Available on macOS 14.4 or later, with System Audio Recording permission. Volume settings are remembered per application, and stale audio sources disappear when playback stops. Adjust system output volume and screen brightness side by side in the island mixer, or mute the default microphone. Camera and microphone use alerts appear in the collapsed island. App cards use at most two columns. A single card or an odd final card fills the row; narrow views use one column.',
         points: ['Volume per app', 'Mute separately', 'macOS 14.4+'],
       },
       toolbox: {
@@ -477,16 +477,16 @@ export const en: SiteContent = {
       },
       "system-av": {
         "title": "System audio and video controls",
-        "summary": "Adjust system output volume and screen brightness side by side in the island mixer, or mute the default microphone. Camera and microphone use alerts appear in the collapsed island.",
+        "summary": "Adjust system output volume and screen brightness side by side in the island mixer, or mute the default microphone. Camera and microphone use alerts appear in the collapsed island. App cards use at most two columns. A single card or an odd final card fills the row; narrow views use one column.",
         "entry": "Settings → System Audio and Video Settings",
         "steps": [
           "The switches default to on. Use Settings → Features → App Volume Mixer to turn the whole feature on or off. Use this page to manage each control, including App Volume.",
           "Enable DDC/CI in the external display’s menu. The mixer shows only the brightness and speaker volume controls that the display and its connection report.",
-          "Under Display Style, choose Collapsed or Compact Expanded for the volume and brightness indicator. Keyboard backlight and Caps Lock feedback have separate switches. macOS handles keys when the island indicator is unavailable."
+          "Under Display Style, choose Collapsed or Compact Expanded for the volume and brightness indicator. Keyboard backlight and Caps Lock feedback have separate switches. macOS handles keys when the island indicator is unavailable. Keyboard backlight changes show its brightness in the island. Requires a keyboard with a readable backlight level. Toggling Caps Lock shows its on or off state in the island."
         ],
-        "shortcuts": "Press Control–Option–Command–M to toggle microphone mute. Record a new shortcut in the same settings section.",
-        "permissions": "Replacing the system volume and brightness HUD requires Input Monitoring and Accessibility. Keyboard feedback requires Input Monitoring. App volume mixing uses System Audio Recording.",
-        "output": "Device-use alerts read only activity state. A red slashed microphone shows confirmed mute on the default input."
+        "shortcuts": "Press Control–Option–Command–X to toggle microphone mute. Record a new shortcut in the same settings section. Saved shortcuts are preserved.",
+        "permissions": "Replacing the system volume and brightness HUD requires Input Monitoring and Accessibility. Keyboard feedback requires Input Monitoring. App volume mixing uses System Audio Recording. View permission status and open System Settings from Settings → Permissions.",
+        "output": "Device-use alerts read only activity state. A red slashed microphone shows confirmed mute on the default input. With the mixer open and microphone mute control enabled, existing microphone permission enables a live speech spectrum. Capture stops when the page closes, the control is disabled, the microphone is muted, the screen locks, or permission is revoked. No audio is saved."
       }
     },
     "workflowsTitle": "Short workflow demonstrations",

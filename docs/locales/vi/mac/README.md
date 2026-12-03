@@ -31,9 +31,11 @@ Hỗ trợ macOS 14 trở lên. macOS 26 dùng Liquid Glass; 14/15 dùng vật l
 
 Cài đặt → Cài đặt âm thanh và video hệ thống
 
-Các công tắc được bật mặc định. Dùng «Cài đặt → Tính năng → Bộ trộn âm lượng ứng dụng» để bật hoặc tắt toàn bộ tính năng. Quản lý riêng từng điều khiển trên trang này, kể cả âm lượng ứng dụng. Bật DDC/CI trong menu của màn hình ngoài. Bộ trộn chỉ hiển thị điều khiển độ sáng và âm lượng loa mà màn hình và kết nối hỗ trợ. Trong «Kiểu hiển thị», chọn «Thu gọn» hoặc «Mở rộng nhỏ» cho chỉ báo âm lượng và độ sáng. Đèn nền bàn phím và Caps Lock có công tắc riêng. macOS xử lý phím nếu đảo không thể hiện chỉ báo.
+Các công tắc được bật mặc định. Dùng «Cài đặt → Tính năng → Bộ trộn âm lượng ứng dụng» để bật hoặc tắt toàn bộ tính năng. Quản lý riêng từng điều khiển trên trang này, kể cả âm lượng ứng dụng. Bật DDC/CI trong menu của màn hình ngoài. Bộ trộn chỉ hiển thị điều khiển độ sáng và âm lượng loa mà màn hình và kết nối hỗ trợ. Trong «Kiểu hiển thị», chọn «Thu gọn» hoặc «Mở rộng nhỏ» cho chỉ báo âm lượng và độ sáng. Đèn nền bàn phím và Caps Lock có công tắc riêng. macOS xử lý phím nếu đảo không thể hiện chỉ báo. Thẻ ứng dụng dùng tối đa hai cột. Một thẻ hoặc thẻ cuối khi số lượng lẻ chiếm cả hàng; khung hẹp dùng một cột.
 
-Nhấn Control–Option–Command–M để bật hoặc tắt tiếng micrô. Bạn có thể ghi phím tắt mới trong cùng mục. Để thay HUD âm lượng và độ sáng, cần quyền Giám sát đầu vào và Trợ năng. Chỉ báo bàn phím dùng quyền Giám sát đầu vào. Bộ trộn theo ứng dụng dùng quyền Ghi âm thanh hệ thống. Thông báo sử dụng camera và micrô xuất hiện trên đảo khi thu gọn. Thông báo chỉ đọc trạng thái hoạt động. Micrô đỏ có gạch chéo xác nhận đầu vào mặc định đã tắt tiếng.
+Nhấn Control–Option–Command–X để bật hoặc tắt tiếng micrô. Bạn có thể ghi phím tắt mới trong cùng mục. Các phím tắt đã lưu được giữ nguyên. Để thay HUD âm lượng và độ sáng, cần quyền Giám sát đầu vào và Trợ năng. Chỉ báo bàn phím dùng quyền Giám sát đầu vào. Bộ trộn theo ứng dụng dùng quyền Ghi âm thanh hệ thống. Xem trạng thái quyền và mở Cài đặt hệ thống từ Cài đặt → Quyền. Thông báo sử dụng camera và micrô xuất hiện trên đảo khi thu gọn. Thông báo chỉ đọc trạng thái hoạt động. Micrô đỏ có gạch chéo xác nhận đầu vào mặc định đã tắt tiếng. Khi mở bộ trộn và bật điều khiển tắt tiếng micrô, quyền micrô đã cấp cho phép hiển thị phổ giọng nói trực tiếp. Thu âm dừng khi đóng trang, tắt điều khiển, tắt tiếng micrô, khóa màn hình hoặc thu hồi quyền. Âm thanh không được lưu.
+
+Khi điều chỉnh đèn nền bàn phím, đảo hiển thị độ sáng. Bàn phím phải hỗ trợ đọc mức đèn nền. Khi chuyển Caps Lock, đảo hiển thị trạng thái bật hoặc tắt.
 
 ### Khả năng liên mô-đun
 

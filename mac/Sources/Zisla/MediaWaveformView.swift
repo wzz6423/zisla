@@ -93,7 +93,7 @@ private struct LiveMediaWaveform: View {
     }
 }
 
-private struct WaveformBars: View {
+struct WaveformBars: View {
     let values: [Float]
     let tint: Color
     let width: CGFloat

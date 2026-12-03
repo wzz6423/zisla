@@ -1,9 +1,49 @@
 import IOKit.hidsystem
+import CoreGraphics
 import Testing
 
 @testable import ZislaKit
 
 struct SystemAVHardwareTests {
+    @Test @MainActor
+    func ordinaryModifiersNeverTriggerCapsLockFeedback() throws {
+        let tap = SystemAVKeyTap()
+        var received: [SystemAVKey] = []
+        tap.handle = { key, _, _ in received.append(key); return false }
+        let event = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 56, keyDown: true))
+        for flags: CGEventFlags in [[], .maskShift, .maskCommand, .maskAlternate, []] {
+            event.flags = flags
+            #expect(!tap.process(try #require(SystemAVKeyTap.KeyEvent(.flagsChanged, event: event))))
+        }
+        #expect(received.isEmpty)
+        event.flags = [.maskAlphaShift]
+        #expect(!tap.process(try #require(SystemAVKeyTap.KeyEvent(.flagsChanged, event: event))))
+        for flags: CGEventFlags in [[.maskAlphaShift, .maskShift], [.maskAlphaShift, .maskCommand], .maskAlphaShift] {
+            event.flags = flags
+            #expect(!tap.process(try #require(SystemAVKeyTap.KeyEvent(.flagsChanged, event: event))))
+        }
+        #expect(received == [.capsLock(true)])
+        event.flags = [.maskShift]
+        #expect(!tap.process(try #require(SystemAVKeyTap.KeyEvent(.flagsChanged, event: event))))
+        #expect(received == [.capsLock(true), .capsLock(false)])
+    }
+
+    @Test
+    func capsLockUsesTheActualModifierStateWhenTheKeyIsRemapped() throws {
+        let event = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true))
+        event.flags = [.maskAlphaShift]
+        guard case .capsLock(true) = SystemAVKeyTap.KeyEvent(.flagsChanged, event: event) else {
+            Issue.record("A remapped Caps Lock key must preserve the actual lock state")
+            return
+        }
+        event.flags = []
+        guard case .capsLock(false) = SystemAVKeyTap.KeyEvent(.flagsChanged, event: event) else {
+            Issue.record("The off transition must use the current lock flag")
+            return
+        }
+        #expect(SystemAVKeyTap.KeyEvent(.keyDown, event: event) == nil)
+    }
+
     @Test
     func writesAllControlsAndRestoresPartialOrUnconfirmedChanges() {
         for failure in 0...2 {

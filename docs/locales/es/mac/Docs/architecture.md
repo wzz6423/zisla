@@ -43,7 +43,7 @@ MediaRemote aporta título, carátula, progreso y controles. Las propiedades de 
 
 Grabación y mezclador son independientes de la detección de metadatos. Grabar solicita pantalla y permisos de micrófono/cámara habilitados, conserva medios localmente y gestiona proyectos en la carpeta elegida. El mezclador usa taps Core Audio en macOS 14.4+ y requiere grabación de audio del sistema.
 
-Sustituir el indicador de volumen y brillo requiere Monitorización de entrada y Accesibilidad. Los indicadores del teclado solo requieren Monitorización de entrada. El mezclador por aplicación usa Grabación de audio del sistema. Los avisos de uso de la cámara y el micrófono aparecen en la isla contraída. Los avisos solo leen el estado de actividad. Un micrófono rojo tachado confirma que la entrada predeterminada está silenciada.
+Sustituir el indicador de volumen y brillo requiere Monitorización de entrada y Accesibilidad. Los indicadores del teclado solo requieren Monitorización de entrada. El mezclador por aplicación usa Grabación de audio del sistema. Consulta los permisos y abre Ajustes del Sistema desde Ajustes → Permisos. Los avisos de uso de la cámara y el micrófono aparecen en la isla contraída. Los avisos solo leen el estado de actividad. Un micrófono rojo tachado confirma que la entrada predeterminada está silenciada. Con el mezclador abierto y el control de silencio del micrófono activado, el permiso de micrófono ya concedido permite ver el espectro de voz en directo. La captura se detiene al cerrar la página, desactivar el control, silenciar el micrófono, bloquear la pantalla o revocar el permiso. No se guarda audio.
 
 ## Materiales
 

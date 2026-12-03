@@ -43,7 +43,7 @@ MediaRemote memberi judul, sampul, progres, dan kontrol. Properti objek proses C
 
 Perekaman layar dan mixer volume terpisah dari deteksi metadata. Rekaman meminta Screen Recording serta izin mikrofon/kamera yang aktif, menyimpan media pilihan lokal, dan mengelola proyek di folder rekaman terpilih. Mixer menggunakan tap Core Audio pada macOS 14.4+ dan memerlukan System Audio Recording.
 
-Mengganti HUD volume dan kecerahan memerlukan Pemantauan Input dan Aksesibilitas. Indikator papan ketik memerlukan Pemantauan Input. Mixer per aplikasi menggunakan Perekaman Audio Sistem. Peringatan penggunaan kamera dan mikrofon muncul saat pulau diciutkan. Peringatan hanya membaca status aktivitas. Ikon mikrofon merah bergaris menegaskan bahwa perangkat input default dibisukan.
+Mengganti HUD volume dan kecerahan memerlukan Pemantauan Input dan Aksesibilitas. Indikator papan ketik memerlukan Pemantauan Input. Mixer per aplikasi menggunakan Perekaman Audio Sistem. Lihat status izin dan buka Pengaturan Sistem melalui Pengaturan → Izin. Peringatan penggunaan kamera dan mikrofon muncul saat pulau diciutkan. Peringatan hanya membaca status aktivitas. Ikon mikrofon merah bergaris menegaskan bahwa perangkat input default dibisukan. Dengan mixer terbuka dan kontrol bisukan mikrofon aktif, izin mikrofon yang sudah diberikan memungkinkan spektrum ucapan langsung. Pengambilan berhenti saat halaman ditutup, kontrol dinonaktifkan, mikrofon dibisukan, layar dikunci, atau izin dicabut. Audio tidak disimpan.
 
 ## Material
 

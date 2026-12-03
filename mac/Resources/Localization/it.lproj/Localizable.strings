@@ -3856,3 +3856,7 @@
 "键盘背光" = "Retroilluminazione della tastiera";
 "大写锁定" = "Blocco maiuscole";
 "外接显示器" = "Schermo esterno";
+
+"调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。" = "La regolazione della retroilluminazione della tastiera ne mostra la luminosità nell’isola. La tastiera deve consentire la lettura del livello.";
+
+"切换 Caps Lock 时，在灵动岛显示开启或关闭状态。" = "Premendo Caps Lock, l’isola mostra lo stato attivo o disattivo.";

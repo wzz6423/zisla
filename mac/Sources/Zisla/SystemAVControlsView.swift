@@ -10,7 +10,7 @@ struct SystemAVControlsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            MixerControlGrid(count: [settings.outputVolumeEnabled, settings.displayBrightnessEnabled].count(where: { $0 })) {
+            MixerControlGrid {
                 if settings.outputVolumeEnabled { outputRow }
                 if settings.displayBrightnessEnabled { brightnessRow }
             }
@@ -23,8 +23,14 @@ struct SystemAVControlsView: View {
             if service.controlFailed { status("调整未生效", warning: true) }
 
         }
-        .onAppear { service.setExternalDisplayIDs(Self.externalDisplayIDs()) }
-        .onDisappear { service.setExternalDisplayIDs(nil) }
+        .onAppear {
+            service.setExternalDisplayIDs(Self.externalDisplayIDs())
+            service.setMicrophoneMeterVisible(true)
+        }
+        .onDisappear {
+            service.setExternalDisplayIDs(nil)
+            service.setMicrophoneMeterVisible(false)
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             service.setExternalDisplayIDs(Self.externalDisplayIDs())
         }
@@ -77,6 +83,7 @@ struct SystemAVControlsView: View {
     private var microphoneRow: some View {
         let muted = service.input?.isMuted == true
         return controlRow("麦克风静音", symbol: muted ? "mic.slash.fill" : "mic.fill", tint: muted ? .zislaError : .primary) {
+            MicrophoneSpectrumView(spectrum: service.microphoneSpectrum)
             Spacer()
             if let input = service.input {
                 status(input.isMuted ? "已开启" : "已关闭")
@@ -101,7 +108,7 @@ struct SystemAVControlsView: View {
                 Button { service.reloadExternalDisplays() } label: { AppLocalizedText("重试") }
             }
         } else {
-            MixerControlGrid(count: service.externalDisplays.count) {
+            MixerControlGrid {
                 ForEach(service.externalDisplays) { display in
                     VStack(alignment: .leading, spacing: 8) {
                         Text(displayName(display.displayID))
@@ -179,11 +186,25 @@ struct SystemAVControlsView: View {
     }
 }
 
+struct MicrophoneSpectrumView: View {
+    @ObservedObject var spectrum: AudioSpectrumService
+
+    var body: some View {
+        if spectrum.captureFailed {
+            AppLocalizedText("未检测到可用的麦克风输入")
+                .font(.system(size: 11))
+                .foregroundStyle(Color.zislaWarning)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            WaveformBars(values: spectrum.levels, tint: .zislaSuccess, width: 58, height: 22)
+        }
+    }
+}
+
 struct SystemAVSettingsView: View {
     @ObservedObject var service: SystemAVControls
     @ObservedObject var mixer: ApplicationVolumeMixerService
     @ObservedObject var settingsStore: FeatureSettingsStore
-    var openPermissionSettings: @MainActor (URL) -> Void = { _ = NSWorkspace.shared.open($0) }
     @Environment(\.locale) private var locale
     @State private var invalidShortcut = false
 
@@ -193,8 +214,6 @@ struct SystemAVSettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             setting("应用音量", \.applicationVolumeMixingEnabled)
                 .disabled(!mixer.isSupported)
-            permissionRow(.systemAudio, title: OnboardingPermissionID.systemAudio.titleKey)
-                .disabled(!mixer.isSupported || !settingsStore.settings.applicationVolumeMixingEnabled)
             if let error = mixer.errorMessage {
                 HStack {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
@@ -226,9 +245,7 @@ struct SystemAVSettingsView: View {
                 if invalidShortcut {
                     warning("快捷键需包含修饰键")
                 }
-                if service.shortcutResult == .inputMonitoringPermissionRequired && service.keyAccess != .inputMonitoringRequired {
-                    permissionRow(.inputMonitoring, title: "需要输入监控权限")
-                } else if service.shortcutResult == .registrationFailed {
+                if service.shortcutResult == .registrationFailed {
                     warning("无法注册麦克风静音快捷键")
                 }
             }
@@ -243,14 +260,11 @@ struct SystemAVSettingsView: View {
             Divider()
             setting("在灵动岛显示音量和亮度", \.systemAVControls.replacesSystemHUD,
                     detail: "按音量键或亮度键时显示当前数值。需要输入监控和辅助功能权限。")
-            setting("键盘背光反馈", \.systemAVControls.keyboardBacklightHUDEnabled)
-            setting("大写锁定反馈", \.systemAVControls.capsLockHUDEnabled)
-            switch service.keyAccess {
-            case .inputMonitoringRequired: permissionRow(.inputMonitoring, title: "需要输入监控权限")
-            case .accessibilityRequired: permissionRow(.accessibility, title: "需要辅助功能权限")
-            case .unavailable: warning("无法接收系统按键")
-            case .inactive, .active: EmptyView()
-            }
+            setting("键盘背光反馈", \.systemAVControls.keyboardBacklightHUDEnabled,
+                    detail: "调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。")
+            setting("大写锁定反馈", \.systemAVControls.capsLockHUDEnabled,
+                    detail: "切换 Caps Lock 时，在灵动岛显示开启或关闭状态。")
+            if service.keyAccess == .unavailable { warning("无法接收系统按键") }
             HStack {
                 AppLocalizedText("显示样式")
                 Spacer()
@@ -293,19 +307,6 @@ struct SystemAVSettingsView: View {
             .labelsHidden()
             .toggleStyle(.switch)
             .accessibilityIdentifier(title)
-        }
-        .settingsSearchAnchor(.row(AppLocalization.string(title, locale: locale)))
-    }
-
-    private func permissionRow(_ permission: OnboardingPermissionID, title: String) -> some View {
-        HStack {
-            AppLocalizedText(title)
-            Spacer()
-            Button { openPermissionSettings(permission.settingsURL) } label: {
-                AppLocalizedText("打开设置")
-            }
-            .accessibilityHint(AppLocalization.string(title, locale: locale))
-            .accessibilityIdentifier("permission-\(permission.rawValue)")
         }
         .settingsSearchAnchor(.row(AppLocalization.string(title, locale: locale)))
     }

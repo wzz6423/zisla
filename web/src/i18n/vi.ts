@@ -84,7 +84,7 @@ export const vi = createCatalog({
       quickNotes: { name: 'Ghi chú nhanh', caption: 'Dùng ứng dụng Ghi chú của hệ thống để xem, sửa, tạo và xóa ghi chú với bản xem trước Markdown trực tiếp, và nhảy thẳng đến chín ghi chú đầu tiên bằng Command+1 đến 9. Bản nháp tự động được ghi lại. Xem trước tệp đính kèm viết tay và sửa văn bản phía trước hoặc sau, đồng thời giữ nguyên bản gốc. Dùng Command và phím mũi tên để di chuyển giữa các ghi chú. Văn bản được dán theo kiểu chữ gốc của phần nội dung.', points: ['Dữ liệu nằm trong Ghi chú', 'Trình soạn Markdown', 'Tự động lưu bản nháp'] },
       volumeMixer: {
         name: 'Bộ trộn âm lượng theo ứng dụng',
-        caption: 'Điều chỉnh âm lượng và tắt tiếng riêng cho từng ứng dụng đang phát âm thanh. Cần macOS 14.4 trở lên và quyền ghi âm thanh hệ thống. Ghi nhớ âm lượng cho từng ứng dụng và bỏ nguồn âm thanh cũ khi dừng phát. Chỉnh âm lượng đầu ra và độ sáng bằng hai nút điều khiển cạnh nhau trong bộ trộn trên đảo, hoặc tắt tiếng micrô mặc định. Thông báo sử dụng camera và micrô xuất hiện trên đảo khi thu gọn.',
+        caption: 'Điều chỉnh âm lượng và tắt tiếng riêng cho từng ứng dụng đang phát âm thanh. Cần macOS 14.4 trở lên và quyền ghi âm thanh hệ thống. Ghi nhớ âm lượng cho từng ứng dụng và bỏ nguồn âm thanh cũ khi dừng phát. Chỉnh âm lượng đầu ra và độ sáng bằng hai nút điều khiển cạnh nhau trong bộ trộn trên đảo, hoặc tắt tiếng micrô mặc định. Thông báo sử dụng camera và micrô xuất hiện trên đảo khi thu gọn. Thẻ ứng dụng dùng tối đa hai cột. Một thẻ hoặc thẻ cuối khi số lượng lẻ chiếm cả hàng; khung hẹp dùng một cột.',
         points: ['Âm lượng từng ứng dụng', 'Tắt tiếng riêng', 'macOS 14.4+'],
       },
       toolbox: { name: 'Tiện ích', caption: 'Bộ đếm tập trung, giữ màn hình sáng, vệ sinh màn hình và bàn phím có chặn cả F1-F12, máy nhắc chữ, gương và Thùng rác trong một trang. Tạm dừng, tiếp tục hoặc đặt lại Pomodoro và theo dõi tiến độ ở cả bố cục gọn ngang và dọc. Bắt đầu dọn tệp không cần thiết từ tiện ích bằng cài đặt dọn hệ thống và theo dõi tiến độ cùng kết quả trên đảo. Tên bộ hẹn giờ chỉ áp dụng cho phiên hiện tại và trở về tên mặc định khi phiên kết thúc hoặc bị hủy. Khi đảo thu gọn, biểu tượng mặt trời cho biết màn hình được giữ sáng, còn biểu tượng máy tính xách tay cho biết máy được ngăn chuyển sang chế độ ngủ khi không sử dụng. Chạy nhiều bộ đếm ngược có tên cùng với Pomodoro. Bạn có thể tạm dừng, tiếp tục hoặc hủy từng bộ đếm. Phần khuyết hiển thị bộ đếm sắp hết giờ nhất, còn đảo nổi hiển thị tối đa hai hàng. Bật tính năng giữ màn hình sáng sẽ ngăn hệ thống ngủ; tắt sẽ cho phép ngủ bình thường, bất kể trạng thái trước đó. Nếu thoát zisla khi tính năng này đang bật, hệ thống vẫn không chuyển sang chế độ ngủ. Để khôi phục chế độ ngủ bình thường, hãy mở lại zisla, bật rồi tắt tính năng này.', points: ['Đếm giờ tập trung', 'Chặn F1-F12 khi dọn dẹp', 'Teleprompter và gương'] },
@@ -366,16 +366,16 @@ export const vi = createCatalog({
       },
       "system-av": {
         "title": "Điều khiển âm thanh và video hệ thống",
-        "summary": "Chỉnh âm lượng đầu ra và độ sáng bằng hai nút điều khiển cạnh nhau trong bộ trộn trên đảo, hoặc tắt tiếng micrô mặc định. Thông báo sử dụng camera và micrô xuất hiện trên đảo khi thu gọn.",
+        "summary": "Chỉnh âm lượng đầu ra và độ sáng bằng hai nút điều khiển cạnh nhau trong bộ trộn trên đảo, hoặc tắt tiếng micrô mặc định. Thông báo sử dụng camera và micrô xuất hiện trên đảo khi thu gọn. Thẻ ứng dụng dùng tối đa hai cột. Một thẻ hoặc thẻ cuối khi số lượng lẻ chiếm cả hàng; khung hẹp dùng một cột.",
         "entry": "Cài đặt → Cài đặt âm thanh và video hệ thống",
         "steps": [
           "Các công tắc được bật mặc định. Dùng «Cài đặt → Tính năng → Bộ trộn âm lượng ứng dụng» để bật hoặc tắt toàn bộ tính năng. Quản lý riêng từng điều khiển trên trang này, kể cả âm lượng ứng dụng.",
           "Bật DDC/CI trong menu của màn hình ngoài. Bộ trộn chỉ hiển thị điều khiển độ sáng và âm lượng loa mà màn hình và kết nối hỗ trợ.",
-          "Trong «Kiểu hiển thị», chọn «Thu gọn» hoặc «Mở rộng nhỏ» cho chỉ báo âm lượng và độ sáng. Đèn nền bàn phím và Caps Lock có công tắc riêng. macOS xử lý phím nếu đảo không thể hiện chỉ báo."
+          "Trong «Kiểu hiển thị», chọn «Thu gọn» hoặc «Mở rộng nhỏ» cho chỉ báo âm lượng và độ sáng. Đèn nền bàn phím và Caps Lock có công tắc riêng. macOS xử lý phím nếu đảo không thể hiện chỉ báo. Khi điều chỉnh đèn nền bàn phím, đảo hiển thị độ sáng. Bàn phím phải hỗ trợ đọc mức đèn nền. Khi chuyển Caps Lock, đảo hiển thị trạng thái bật hoặc tắt."
         ],
-        "shortcuts": "Nhấn Control–Option–Command–M để bật hoặc tắt tiếng micrô. Bạn có thể ghi phím tắt mới trong cùng mục.",
-        "permissions": "Để thay HUD âm lượng và độ sáng, cần quyền Giám sát đầu vào và Trợ năng. Chỉ báo bàn phím dùng quyền Giám sát đầu vào. Bộ trộn theo ứng dụng dùng quyền Ghi âm thanh hệ thống.",
-        "output": "Thông báo chỉ đọc trạng thái hoạt động. Micrô đỏ có gạch chéo xác nhận đầu vào mặc định đã tắt tiếng."
+        "shortcuts": "Nhấn Control–Option–Command–X để bật hoặc tắt tiếng micrô. Bạn có thể ghi phím tắt mới trong cùng mục. Các phím tắt đã lưu được giữ nguyên.",
+        "permissions": "Để thay HUD âm lượng và độ sáng, cần quyền Giám sát đầu vào và Trợ năng. Chỉ báo bàn phím dùng quyền Giám sát đầu vào. Bộ trộn theo ứng dụng dùng quyền Ghi âm thanh hệ thống. Xem trạng thái quyền và mở Cài đặt hệ thống từ Cài đặt → Quyền.",
+        "output": "Thông báo chỉ đọc trạng thái hoạt động. Micrô đỏ có gạch chéo xác nhận đầu vào mặc định đã tắt tiếng. Khi mở bộ trộn và bật điều khiển tắt tiếng micrô, quyền micrô đã cấp cho phép hiển thị phổ giọng nói trực tiếp. Thu âm dừng khi đóng trang, tắt điều khiển, tắt tiếng micrô, khóa màn hình hoặc thu hồi quyền. Âm thanh không được lưu."
       }
     },
     "workflowsTitle": "Minh họa quy trình ngắn",

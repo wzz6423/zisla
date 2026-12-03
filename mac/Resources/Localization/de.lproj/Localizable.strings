@@ -3857,3 +3857,7 @@
 "键盘背光" = "Tastaturbeleuchtung";
 "大写锁定" = "Feststelltaste";
 "外接显示器" = "Externer Monitor";
+
+"调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。" = "Änderungen der Tastaturbeleuchtung zeigen deren Helligkeit in der Insel. Die Tastatur muss das Auslesen des Werts unterstützen.";
+
+"切换 Caps Lock 时，在灵动岛显示开启或关闭状态。" = "Beim Umschalten von Caps Lock zeigt die Insel den Ein- oder Aus-Zustand.";

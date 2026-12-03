@@ -69,6 +69,21 @@ struct ApplicationVolumeMixerSettingsTests {
 
 extension ApplicationVolumeMixerSettingsTests {
     @Test
+    func microphoneShortcutDefaultsToXAndKeepsExplicitSavedChords() throws {
+        let defaults = SystemAVControlSettings.defaultMicrophoneMuteShortcut
+        #expect(defaults.keyCode == 7)
+        #expect(defaults.keyDisplayName == "X")
+        #expect(defaults.carbonModifiers == 0x0100 | 0x0800 | 0x1000)
+        #expect(try JSONDecoder().decode(SystemAVControlSettings.self, from: Data("{}".utf8)).microphoneMuteShortcut == defaults)
+        var saved = SystemAVControlSettings()
+        saved.microphoneMuteShortcut = VoiceInputHotkeyPreset(
+            keyCode: 46, carbonModifiers: defaults.carbonModifiers, keyDisplayName: "M"
+        )
+        #expect(try JSONDecoder().decode(SystemAVControlSettings.self,
+                                         from: JSONEncoder().encode(saved)).microphoneMuteShortcut == saved.microphoneMuteShortcut)
+    }
+
+    @Test
     func systemCapabilitiesDefaultOnAndKeepSavedOffValues() throws {
         let legacy = try JSONDecoder().decode(FeatureSettings.self, from: Data("{}".utf8))
         let mixed = try JSONDecoder().decode(FeatureSettings.self, from: Data(

@@ -137,7 +137,7 @@ export const de: SiteContent = {
       },
       volumeMixer: {
         name: 'Lautstärkemixer für Apps',
-        caption: 'Regeln Sie Lautstärke und Stummschaltung einzeln für Apps, die Audio abspielen. Erfordert macOS 14.4 oder neuer und die Berechtigung zur Aufnahme von Systemaudio. Lautstärkeeinstellungen bleiben je Anwendung gespeichert; veraltete Audioquellen verschwinden, wenn die Wiedergabe endet. Regle im Mixer der Insel Ausgabelautstärke und Bildschirmhelligkeit nebeneinander oder schalte das Standardmikrofon stumm. Hinweise zur Kamera- und Mikrofonnutzung erscheinen in der eingeklappten Insel.',
+        caption: 'Regeln Sie Lautstärke und Stummschaltung einzeln für Apps, die Audio abspielen. Erfordert macOS 14.4 oder neuer und die Berechtigung zur Aufnahme von Systemaudio. Lautstärkeeinstellungen bleiben je Anwendung gespeichert; veraltete Audioquellen verschwinden, wenn die Wiedergabe endet. Regle im Mixer der Insel Ausgabelautstärke und Bildschirmhelligkeit nebeneinander oder schalte das Standardmikrofon stumm. Hinweise zur Kamera- und Mikrofonnutzung erscheinen in der eingeklappten Insel. App-Karten erscheinen in höchstens zwei Spalten. Eine einzelne oder letzte ungerade Karte füllt die Zeile; schmale Ansichten nutzen eine Spalte.',
         points: ['Lautstärke pro App', 'Einzeln stummschalten', 'macOS 14.4+'],
       },
       toolbox: {
@@ -494,16 +494,16 @@ export const de: SiteContent = {
       },
       "system-av": {
         "title": "Systemsteuerung für Ton und Bild",
-        "summary": "Regle im Mixer der Insel Ausgabelautstärke und Bildschirmhelligkeit nebeneinander oder schalte das Standardmikrofon stumm. Hinweise zur Kamera- und Mikrofonnutzung erscheinen in der eingeklappten Insel.",
+        "summary": "Regle im Mixer der Insel Ausgabelautstärke und Bildschirmhelligkeit nebeneinander oder schalte das Standardmikrofon stumm. Hinweise zur Kamera- und Mikrofonnutzung erscheinen in der eingeklappten Insel. App-Karten erscheinen in höchstens zwei Spalten. Eine einzelne oder letzte ungerade Karte füllt die Zeile; schmale Ansichten nutzen eine Spalte.",
         "entry": "Einstellungen → Systemeinstellungen für Ton und Bild",
         "steps": [
           "Alle Schalter sind standardmäßig eingeschaltet. Unter „Einstellungen → Funktionen → App-Lautstärkemixer“ lässt sich die gesamte Funktion ein- und ausschalten. Auf dieser Seite stellst du jede Funktion einzeln ein, auch die App-Lautstärke.",
           "Aktiviere DDC/CI im Menü des externen Monitors. Der Mixer zeigt nur die Regler für Helligkeit und Lautsprecherlautstärke an, die Monitor und Verbindung melden.",
-          "Wähle unter „Anzeigestil“ zwischen „Eingeklappt“ und „Kompakt ausgeklappt“ für die Lautstärke- und Helligkeitsanzeige. Tastaturbeleuchtung und Feststelltaste haben eigene Schalter. macOS verarbeitet die Tasten, wenn die Anzeige in der Insel nicht verfügbar ist."
+          "Wähle unter „Anzeigestil“ zwischen „Eingeklappt“ und „Kompakt ausgeklappt“ für die Lautstärke- und Helligkeitsanzeige. Tastaturbeleuchtung und Feststelltaste haben eigene Schalter. macOS verarbeitet die Tasten, wenn die Anzeige in der Insel nicht verfügbar ist. Änderungen der Tastaturbeleuchtung zeigen deren Helligkeit in der Insel. Die Tastatur muss das Auslesen des Werts unterstützen. Beim Umschalten von Caps Lock zeigt die Insel den Ein- oder Aus-Zustand."
         ],
-        "shortcuts": "Control–Option–Command–M schaltet das Mikrofon stumm oder wieder ein. Einen neuen Kurzbefehl kannst du im selben Bereich aufzeichnen.",
-        "permissions": "Die Ersatzanzeige für Lautstärke und Helligkeit benötigt Eingabeüberwachung und Bedienungshilfen. Tastaturrückmeldungen benötigen Eingabeüberwachung. App-Lautstärke benötigt die Systemaudioaufnahme.",
-        "output": "Die Nutzungshinweise lesen nur den Aktivitätsstatus. Ein rot durchgestrichenes Mikrofon zeigt an, dass der Standardeingang nachweislich stummgeschaltet ist."
+        "shortcuts": "Control–Option–Command–X schaltet das Mikrofon stumm oder wieder ein. Einen neuen Kurzbefehl kannst du im selben Bereich aufzeichnen. Gespeicherte Kurzbefehle bleiben erhalten.",
+        "permissions": "Die Ersatzanzeige für Lautstärke und Helligkeit benötigt Eingabeüberwachung und Bedienungshilfen. Tastaturrückmeldungen benötigen Eingabeüberwachung. App-Lautstärke benötigt die Systemaudioaufnahme. Den Berechtigungsstatus und den Zugang zu den Systemeinstellungen findest du unter Einstellungen → Berechtigungen.",
+        "output": "Die Nutzungshinweise lesen nur den Aktivitätsstatus. Ein rot durchgestrichenes Mikrofon zeigt an, dass der Standardeingang nachweislich stummgeschaltet ist. Bei geöffnetem Mixer und aktivierter Mikrofon-Stummschaltung zeigt eine bereits erteilte Mikrofonberechtigung das Live-Sprachspektrum. Die Erfassung endet beim Schließen der Seite, Deaktivieren der Steuerung, Stummschalten, Sperren des Bildschirms oder Entziehen der Berechtigung. Es wird kein Audio gespeichert."
       }
     },
     "workflowsTitle": "Kurze Ablaufdemos",

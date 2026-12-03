@@ -52,7 +52,7 @@ struct ApplicationVolumeMixerModuleView: View {
                     detail: AppLocalization.text("播放音乐或视频后，应用会显示在这里。")
                 )
             } else {
-                MixerControlGrid(count: service.applications.count) {
+                MixerControlGrid {
                     ForEach(service.applications) { application in
                         applicationRow(application)
                     }
@@ -135,17 +135,35 @@ struct ApplicationVolumeMixerModuleView: View {
     }
 }
 
-struct MixerControlGrid<Content: View>: View {
-    var count: Int
-    @ViewBuilder var content: Content
+struct MixerControlGrid: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        let frames = frames(width: width, subviews: subviews)
+        return CGSize(width: width, height: frames.last?.maxY ?? 0)
+    }
 
-    var body: some View {
-        if count > 1 {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 276), spacing: 8, alignment: .topLeading)], spacing: 8) {
-                content
-            }
-        } else {
-            content
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (index, frame) in frames(width: bounds.width, subviews: subviews).enumerated() {
+            subviews[index].place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                                  proposal: ProposedViewSize(frame.size))
         }
+    }
+
+    private func frames(width: CGFloat, subviews: Subviews) -> [CGRect] {
+        let columns = width >= 276 * 2 + 8 ? 2 : 1
+        var frames = [CGRect]()
+        var y: CGFloat = 0
+        for start in stride(from: 0, to: subviews.count, by: columns) {
+            let count = min(columns, subviews.count - start)
+            let itemWidth = (width - CGFloat(count - 1) * 8) / CGFloat(count)
+            let height = (start..<(start + count)).map {
+                subviews[$0].sizeThatFits(ProposedViewSize(width: itemWidth, height: nil)).height
+            }.max()!
+            for column in 0..<count {
+                frames.append(CGRect(x: CGFloat(column) * (itemWidth + 8), y: y, width: itemWidth, height: height))
+            }
+            y += height + 8
+        }
+        return frames
     }
 }

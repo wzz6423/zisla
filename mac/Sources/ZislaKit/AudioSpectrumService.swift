@@ -157,6 +157,7 @@ public final class AudioSpectrumService: ObservableObject {
     ) -> @MainActor () -> Void
 
     public static let shared = AudioSpectrumService()
+    public static let microphone = AudioSpectrumService(capture: MicrophoneAudioSpectrumCapture())
     public static let bandCount = AudioFrequencyAnalyzer.bandCount
 
     @Published public private(set) var levels = Array(
@@ -164,6 +165,7 @@ public final class AudioSpectrumService: ObservableObject {
         count: AudioFrequencyAnalyzer.bandCount
     )
     @Published public private(set) var isAudible = false
+    @Published public private(set) var captureFailed = false
 
     private let capture: any AudioSpectrumCapturing
     private let now: @MainActor () -> TimeInterval
@@ -200,6 +202,7 @@ public final class AudioSpectrumService: ObservableObject {
         guard !isRequested else { return }
 
         isRequested = true
+        captureFailed = false
         generation &+= 1
         let currentGeneration = generation
         levels = Self.silentLevels
@@ -226,6 +229,7 @@ public final class AudioSpectrumService: ObservableObject {
                           self.generation == currentGeneration
                     else { return }
                     self.isRequested = false
+                    self.captureFailed = true
                     self.cancelAudibilityCheck?()
                     self.cancelAudibilityCheck = nil
                     self.levels = Self.silentLevels
@@ -247,8 +251,9 @@ public final class AudioSpectrumService: ObservableObject {
     }
 
     public func stop() {
-        guard isRequested || levels.contains(where: { $0 > 0 }) else { return }
+        guard isRequested || captureFailed || levels.contains(where: { $0 > 0 }) else { return }
         isRequested = false
+        captureFailed = false
         generation &+= 1
         cancelAudibilityCheck?()
         cancelAudibilityCheck = nil

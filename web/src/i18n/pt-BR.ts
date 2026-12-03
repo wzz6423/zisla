@@ -131,7 +131,7 @@ export const ptBR = createCatalog({
       },
       volumeMixer: {
         name: 'Mixer de volume por aplicativo',
-        caption: 'Ajuste o volume e silencie separadamente os apps que reproduzem áudio. Requer macOS 14.4 ou posterior e permissão de gravação de áudio do sistema. O volume é lembrado por aplicativo, e fontes de áudio desatualizadas desaparecem quando a reprodução para. Ajuste o volume de saída e o brilho da tela lado a lado no mixer da ilha ou silencie o microfone padrão. Os alertas de uso da câmera e do microfone aparecem na ilha recolhida.',
+        caption: 'Ajuste o volume e silencie separadamente os apps que reproduzem áudio. Requer macOS 14.4 ou posterior e permissão de gravação de áudio do sistema. O volume é lembrado por aplicativo, e fontes de áudio desatualizadas desaparecem quando a reprodução para. Ajuste o volume de saída e o brilho da tela lado a lado no mixer da ilha ou silencie o microfone padrão. Os alertas de uso da câmera e do microfone aparecem na ilha recolhida. Os cartões de apps usam no máximo duas colunas. Um cartão único ou o último ímpar ocupa a linha inteira; em telas estreitas há uma coluna.',
         points: ['Volume por app', 'Silenciar separadamente', 'macOS 14.4+'],
       },
       toolbox: {
@@ -477,16 +477,16 @@ export const ptBR = createCatalog({
       },
       "system-av": {
         "title": "Controles de áudio e vídeo do sistema",
-        "summary": "Ajuste o volume de saída e o brilho da tela lado a lado no mixer da ilha ou silencie o microfone padrão. Os alertas de uso da câmera e do microfone aparecem na ilha recolhida.",
+        "summary": "Ajuste o volume de saída e o brilho da tela lado a lado no mixer da ilha ou silencie o microfone padrão. Os alertas de uso da câmera e do microfone aparecem na ilha recolhida. Os cartões de apps usam no máximo duas colunas. Um cartão único ou o último ímpar ocupa a linha inteira; em telas estreitas há uma coluna.",
         "entry": "Ajustes → Ajustes de Áudio e Vídeo do Sistema",
         "steps": [
           "Os interruptores vêm ativados. Use «Ajustes → Recursos → Mixer de volume de apps» para ativar ou desativar o recurso inteiro. Nesta página, gerencie cada controle, inclusive o volume dos apps.",
           "Ative DDC/CI no menu do monitor externo. O mixer mostra apenas os controles de brilho e volume dos alto-falantes compatíveis com o monitor e a conexão.",
-          "Em «Estilo de exibição», escolha «Recolhido» ou «Expandido Compacto» para o indicador de volume e brilho. A luz do teclado e o Caps Lock têm interruptores separados. Quando a ilha não pode mostrar o indicador, o macOS processa as teclas."
+          "Em «Estilo de exibição», escolha «Recolhido» ou «Expandido Compacto» para o indicador de volume e brilho. A luz do teclado e o Caps Lock têm interruptores separados. Quando a ilha não pode mostrar o indicador, o macOS processa as teclas. Ao ajustar a iluminação do teclado, a ilha mostra o brilho. Requer um teclado cujo nível possa ser lido. Ao alternar Caps Lock, a ilha mostra o estado ativado ou desativado."
         ],
-        "shortcuts": "Pressione Control–Option–Command–M para silenciar ou reativar o microfone. Grave um novo atalho na mesma seção.",
-        "permissions": "Trocar o indicador de volume e brilho exige Monitoramento de Entrada e Acessibilidade. Os indicadores do teclado usam Monitoramento de Entrada. O mixer por app usa Gravação de Áudio do Sistema.",
-        "output": "Os alertas leem apenas o estado de atividade. Um microfone vermelho riscado confirma que a entrada padrão está silenciada."
+        "shortcuts": "Pressione Control–Option–Command–X para silenciar ou reativar o microfone. Grave um novo atalho na mesma seção. Os atalhos salvos são preservados.",
+        "permissions": "Trocar o indicador de volume e brilho exige Monitoramento de Entrada e Acessibilidade. Os indicadores do teclado usam Monitoramento de Entrada. O mixer por app usa Gravação de Áudio do Sistema. Confira as permissões e abra os Ajustes do Sistema em Ajustes → Permissões.",
+        "output": "Os alertas leem apenas o estado de atividade. Um microfone vermelho riscado confirma que a entrada padrão está silenciada. Com o mixer aberto e o controle de silenciamento do microfone ativado, a permissão de microfone já concedida permite ver o espectro de voz ao vivo. A captura para ao fechar a página, desativar o controle, silenciar o microfone, bloquear a tela ou revogar a permissão. Nenhum áudio é salvo."
       }
     },
     "workflowsTitle": "Demonstrações curtas",

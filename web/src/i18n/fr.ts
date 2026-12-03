@@ -142,7 +142,7 @@ export const fr: SiteContent = {
       },
       volumeMixer: {
         name: 'Mixeur de volume par application',
-        caption: 'Réglez séparément le volume et la sourdine des apps qui diffusent du son. Nécessite macOS 14.4 ou ultérieur et l’autorisation d’enregistrement audio du système. Les réglages de volume sont mémorisés par application ; les sources audio périmées disparaissent à l’arrêt de la lecture. Réglez côte à côte le volume de sortie et la luminosité dans le mixeur de l’îlot, ou coupez le micro par défaut. Les alertes d’utilisation de la caméra et du micro apparaissent dans l’îlot replié.',
+        caption: 'Réglez séparément le volume et la sourdine des apps qui diffusent du son. Nécessite macOS 14.4 ou ultérieur et l’autorisation d’enregistrement audio du système. Les réglages de volume sont mémorisés par application ; les sources audio périmées disparaissent à l’arrêt de la lecture. Réglez côte à côte le volume de sortie et la luminosité dans le mixeur de l’îlot, ou coupez le micro par défaut. Les alertes d’utilisation de la caméra et du micro apparaissent dans l’îlot replié. Les cartes des apps occupent deux colonnes au maximum. Une carte seule ou la dernière carte en nombre impair remplit la ligne ; une vue étroite utilise une colonne.',
         points: ['Volume par app', 'Sourdine séparée', 'macOS 14.4+'],
       },
       toolbox: {
@@ -499,16 +499,16 @@ export const fr: SiteContent = {
       },
       "system-av": {
         "title": "Commandes audio et vidéo du système",
-        "summary": "Réglez côte à côte le volume de sortie et la luminosité dans le mixeur de l’îlot, ou coupez le micro par défaut. Les alertes d’utilisation de la caméra et du micro apparaissent dans l’îlot replié.",
+        "summary": "Réglez côte à côte le volume de sortie et la luminosité dans le mixeur de l’îlot, ou coupez le micro par défaut. Les alertes d’utilisation de la caméra et du micro apparaissent dans l’îlot replié. Les cartes des apps occupent deux colonnes au maximum. Une carte seule ou la dernière carte en nombre impair remplit la ligne ; une vue étroite utilise une colonne.",
         "entry": "Réglages → Réglages audio et vidéo du système",
         "steps": [
           "Les interrupteurs sont activés par défaut. Utilisez « Réglages → Fonctions → Mixeur de volume des apps » pour activer ou désactiver toute la fonction. Gérez ici les réglages individuels, dont le volume des apps.",
           "Activez DDC/CI dans le menu de l’écran externe. Le mixeur affiche les commandes de luminosité et de volume des haut-parleurs que l’écran et sa connexion prennent en charge.",
-          "Dans « Style d’affichage », choisissez « Replié » ou « Déployé en mode compact » pour l’indicateur de volume et de luminosité. Le rétroéclairage du clavier et le verrouillage des majuscules ont des interrupteurs distincts. macOS gère les touches si l’indicateur de l’îlot est indisponible."
+          "Dans « Style d’affichage », choisissez « Replié » ou « Déployé en mode compact » pour l’indicateur de volume et de luminosité. Le rétroéclairage du clavier et le verrouillage des majuscules ont des interrupteurs distincts. macOS gère les touches si l’indicateur de l’îlot est indisponible. Le réglage du rétroéclairage du clavier affiche sa luminosité dans l’îlot. Le niveau doit être lisible sur ce clavier. La touche Caps Lock affiche son état activé ou désactivé dans l’îlot."
         ],
-        "shortcuts": "Utilisez Control–Option–Command–M pour couper ou réactiver le micro. Vous pouvez saisir un nouveau raccourci au même endroit.",
-        "permissions": "Le remplacement de l’indicateur de volume et de luminosité exige Surveillance de l’entrée et Accessibilité. Les indicateurs du clavier exigent Surveillance de l’entrée. Le mixage par app utilise Enregistrement audio du système.",
-        "output": "Les alertes lisent uniquement l’état d’activité. Un micro rouge barré indique que l’entrée par défaut est bien coupée."
+        "shortcuts": "Utilisez Control–Option–Command–X pour couper ou réactiver le micro. Vous pouvez saisir un nouveau raccourci au même endroit. Les raccourcis enregistrés sont conservés.",
+        "permissions": "Le remplacement de l’indicateur de volume et de luminosité exige Surveillance de l’entrée et Accessibilité. Les indicateurs du clavier exigent Surveillance de l’entrée. Le mixage par app utilise Enregistrement audio du système. Consultez les autorisations et ouvrez Réglages Système depuis Réglages → Autorisations.",
+        "output": "Les alertes lisent uniquement l’état d’activité. Un micro rouge barré indique que l’entrée par défaut est bien coupée. Lorsque le mixeur est ouvert et la commande de sourdine du micro activée, l’autorisation micro déjà accordée permet un spectre vocal en direct. La capture cesse à la fermeture de la page, à la désactivation de la commande, à la mise en sourdine, au verrouillage de l’écran ou au retrait de l’autorisation. Aucun son n’est enregistré."
       }
     },
     "workflowsTitle": "Démonstrations courtes",

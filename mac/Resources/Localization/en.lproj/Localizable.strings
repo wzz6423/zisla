@@ -3855,3 +3855,7 @@
 "键盘背光" = "Keyboard Backlight";
 "大写锁定" = "Caps Lock";
 "外接显示器" = "External Display";
+
+"调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。" = "Keyboard backlight changes show its brightness in the island. Requires a keyboard with a readable backlight level.";
+
+"切换 Caps Lock 时，在灵动岛显示开启或关闭状态。" = "Toggling Caps Lock shows its on or off state in the island.";

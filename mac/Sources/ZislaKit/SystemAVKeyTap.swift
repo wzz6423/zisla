@@ -39,7 +39,7 @@ public final class SystemAVKeyTap {
     private var mode: Mode?
     private var claimedKeys: Set<SystemAVKey> = []
     private var capsLockIsOn = false
-    private var handle: ((SystemAVKey, Bool, Bool) -> Bool)?
+    var handle: ((SystemAVKey, Bool, Bool) -> Bool)?
 
     public init() {}
 
@@ -88,7 +88,7 @@ public final class SystemAVKeyTap {
         return claimed ? nil : Unmanaged.passUnretained(event)
     }
 
-    private enum KeyEvent: Sendable {
+    enum KeyEvent: Sendable {
         case tapDisabled
         case capsLock(Bool)
         case auxiliary(SystemAVKey, down: Bool, repeating: Bool, modified: Bool)
@@ -96,7 +96,7 @@ public final class SystemAVKeyTap {
         init?(_ type: CGEventType, event: CGEvent) {
             if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
                 self = .tapDisabled
-            } else if type == .flagsChanged, event.getIntegerValueField(.keyboardEventKeycode) == kVK_CapsLock {
+            } else if type == .flagsChanged {
                 self = .capsLock(event.flags.contains(.maskAlphaShift))
             } else if type.rawValue == SystemAVKey.auxiliaryEventType, let native = NSEvent(cgEvent: event),
                       let key = SystemAVKey.auxiliary(subtype: native.subtype.rawValue, data: native.data1) {
@@ -108,7 +108,7 @@ public final class SystemAVKeyTap {
         }
     }
 
-    private func process(_ event: KeyEvent) -> Bool {
+    func process(_ event: KeyEvent) -> Bool {
         switch event {
         case .tapDisabled:
             claimedKeys.removeAll()

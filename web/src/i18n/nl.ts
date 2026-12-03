@@ -131,7 +131,7 @@ export const nl = createCatalog({
       },
       volumeMixer: {
         name: 'Volumemixer per app',
-        caption: 'Pas het volume en dempen apart aan voor apps die geluid afspelen. Vereist macOS 14.4 of nieuwer en toestemming voor opname van systeemaudio. Volume-instellingen worden per applicatie onthouden en verouderde audiobronnen verdwijnen wanneer het afspelen stopt. Regel het uitvoervolume en de schermhelderheid naast elkaar in de mixer op het eiland, of demp de standaardmicrofoon. Meldingen over camera- en microfoongebruik verschijnen op het ingeklapte eiland.',
+        caption: 'Pas het volume en dempen apart aan voor apps die geluid afspelen. Vereist macOS 14.4 of nieuwer en toestemming voor opname van systeemaudio. Volume-instellingen worden per applicatie onthouden en verouderde audiobronnen verdwijnen wanneer het afspelen stopt. Regel het uitvoervolume en de schermhelderheid naast elkaar in de mixer op het eiland, of demp de standaardmicrofoon. Meldingen over camera- en microfoongebruik verschijnen op het ingeklapte eiland. Appkaarten gebruiken maximaal twee kolommen. Eén kaart of de laatste oneven kaart vult de hele rij; smalle weergaven gebruiken één kolom.',
         points: ['Volume per toepassing', 'Apart dempen', 'macOS 14.4+'],
       },
       toolbox: {
@@ -464,16 +464,16 @@ export const nl = createCatalog({
       },
       "system-av": {
         "title": "Systeembediening voor audio en video",
-        "summary": "Regel het uitvoervolume en de schermhelderheid naast elkaar in de mixer op het eiland, of demp de standaardmicrofoon. Meldingen over camera- en microfoongebruik verschijnen op het ingeklapte eiland.",
+        "summary": "Regel het uitvoervolume en de schermhelderheid naast elkaar in de mixer op het eiland, of demp de standaardmicrofoon. Meldingen over camera- en microfoongebruik verschijnen op het ingeklapte eiland. Appkaarten gebruiken maximaal twee kolommen. Eén kaart of de laatste oneven kaart vult de hele rij; smalle weergaven gebruiken één kolom.",
         "entry": "Instellingen → Systeeminstellingen voor audio en video",
         "steps": [
           "De schakelaars staan standaard aan. Gebruik ‘Instellingen → Functies → Appvolumemixer’ om de hele functie in of uit te schakelen. Beheer elke instelling afzonderlijk op deze pagina, inclusief het appvolume.",
           "Schakel DDC/CI in via het menu van het externe beeldscherm. De mixer toont de helderheids- en volumeregelaars die het scherm en de aansluiting ondersteunen.",
-          "Kies bij ‘Weergavestijl’ ‘Ingeklapt’ of ‘Compact uitgeklapt’ voor de volume- en helderheidsindicator. Toetsenbordverlichting en Caps Lock hebben elk een schakelaar. macOS verwerkt de toetsen als het eiland de indicator niet kan tonen."
+          "Kies bij ‘Weergavestijl’ ‘Ingeklapt’ of ‘Compact uitgeklapt’ voor de volume- en helderheidsindicator. Toetsenbordverlichting en Caps Lock hebben elk een schakelaar. macOS verwerkt de toetsen als het eiland de indicator niet kan tonen. Bij aanpassing van de toetsenbordverlichting toont het eiland de helderheid. Het toetsenbord moet het uitlezen van dit niveau ondersteunen. Bij het schakelen van Caps Lock toont het eiland de aan- of uitstand."
         ],
-        "shortcuts": "Druk op Control–Option–Command–M om de microfoon te dempen of weer aan te zetten. Leg desgewenst in hetzelfde onderdeel een nieuwe sneltoets vast.",
-        "permissions": "Voor het vervangen van de volume- en helderheidsindicator zijn Invoermonitoring en Toegankelijkheid vereist. Toetsenbordindicatoren gebruiken Invoermonitoring. Systeemaudio-opname is vereist voor de appmixer.",
-        "output": "Meldingen lezen alleen of een apparaat actief is. Een rood doorgestreepte microfoon bevestigt dat de standaardinvoer is gedempt."
+        "shortcuts": "Druk op Control–Option–Command–X om de microfoon te dempen of weer aan te zetten. Leg desgewenst in hetzelfde onderdeel een nieuwe sneltoets vast. Opgeslagen sneltoetsen blijven behouden.",
+        "permissions": "Voor het vervangen van de volume- en helderheidsindicator zijn Invoermonitoring en Toegankelijkheid vereist. Toetsenbordindicatoren gebruiken Invoermonitoring. Systeemaudio-opname is vereist voor de appmixer. Bekijk de machtigingen en open Systeeminstellingen via Instellingen → Machtigingen.",
+        "output": "Meldingen lezen alleen of een apparaat actief is. Een rood doorgestreepte microfoon bevestigt dat de standaardinvoer is gedempt. Met de mixer open en de microfoondemping ingeschakeld maakt eerder verleende microfoontoegang een live spraakspectrum mogelijk. De opname stopt bij sluiten van de pagina, uitschakelen van de bediening, dempen, schermvergrendeling of intrekken van toestemming. Er wordt geen audio opgeslagen."
       }
     },
     "workflowsTitle": "Korte demonstraties",

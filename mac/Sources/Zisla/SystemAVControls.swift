@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import CoreAudio
+import AVFoundation
 import ZislaCore
 import ZislaKit
 
@@ -72,6 +73,8 @@ final class SystemAVControls: ObservableObject {
         var cameraInUse: @MainActor () -> Bool? = { SystemAVHardware.otherCameraIsInUse() }
         var microphoneInUse: @MainActor () -> Bool? = SystemAVHardware.otherMicrophoneIsInUse
         var keyboardBacklight: @MainActor () -> Double? = SystemAVHardware.keyboardBacklight
+        var capsLock: @MainActor () -> Bool = { CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift) }
+        var microphoneAuthorized: @MainActor () -> Bool = { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized }
     }
 
     struct KeyHooks {
@@ -116,6 +119,7 @@ final class SystemAVControls: ObservableObject {
     var onUsageChange: ((SystemAVUsage, Bool) -> Void)?
     var onShortcutFailure: (() -> Void)?
     var canPresentHUD: (CGDirectDisplayID?) -> Bool = { _ in false }
+    let microphoneSpectrum: AudioSpectrumService
 
     private let hardware: Hardware
     private let keys: KeyHooks
@@ -128,6 +132,9 @@ final class SystemAVControls: ObservableObject {
     private var pollTask: Task<Void, Never>?
     private var hudExpiry: Task<Void, Never>?
     private var backlightTask: Task<Void, Never>?
+    private var backlightLevel: Double?
+    private var capsLockState: Bool?
+    private var microphoneMeterVisible = false
     private let pollInterval: Duration?
     private let hudSleeper: @Sendable () async throws -> Void
 
@@ -144,11 +151,13 @@ final class SystemAVControls: ObservableObject {
     init(
         hardware: Hardware = .init(),
         keys: KeyHooks? = nil,
+        microphoneSpectrum: AudioSpectrumService = .microphone,
         pollInterval: Duration? = .seconds(1),
         hudSleeper: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .milliseconds(1350)) }
     ) {
         self.hardware = hardware
         self.keys = keys ?? .live()
+        self.microphoneSpectrum = microphoneSpectrum
         self.pollInterval = pollInterval
         self.hudSleeper = hudSleeper
     }
@@ -222,7 +231,34 @@ final class SystemAVControls: ObservableObject {
            input?.isMuted != muted || previousInputID != input?.deviceID { clearHUD() }
         refreshUsage(.camera, enabled: !suspended && settings.cameraNoticeEnabled, read: hardware.cameraInUse)
         refreshUsage(.microphone, enabled: !suspended && settings.microphoneNoticeEnabled, read: hardware.microphoneInUse)
+        refreshMicrophoneMeter()
+        if !suspended, settings.keyboardBacklightHUDEnabled {
+            let level = hardware.keyboardBacklight()
+            if let previous = backlightLevel, let level, previous != level {
+                present(.keyboardBacklight(level))
+            }
+            backlightLevel = level
+        } else {
+            backlightLevel = nil
+        }
+        if !suspended, settings.capsLockHUDEnabled {
+            let enabled = hardware.capsLock()
+            if let previous = capsLockState, previous != enabled { present(.capsLock(enabled)) }
+            capsLockState = enabled
+        } else {
+            capsLockState = nil
+        }
         refreshKeys()
+    }
+
+    func setMicrophoneMeterVisible(_ visible: Bool) {
+        microphoneMeterVisible = visible
+        refreshMicrophoneMeter()
+    }
+
+    private func refreshMicrophoneMeter() {
+        microphoneSpectrum.startMonitoring(hasActivePlayback: microphoneMeterVisible && !suspended
+            && settings.microphoneMuteEnabled && input?.isMuted != true && hardware.microphoneAuthorized())
     }
 
     private func refreshUsage(_ use: SystemAVUsage, enabled: Bool, read: () -> Bool?) {
@@ -330,6 +366,7 @@ final class SystemAVControls: ObservableObject {
             return false
         }
         update(\.input, to: after)
+        refreshMicrophoneMeter()
         controlFailed = false
         present(.microphoneMuted(after.isMuted))
         return true
@@ -340,6 +377,7 @@ final class SystemAVControls: ObservableObject {
         guard !suspended, !GlobalHotkeyManager.isRecordingHotkeys else { return false }
         switch key {
         case .capsLock(let enabled):
+            capsLockState = enabled
             if settings.capsLockHUDEnabled { present(.capsLock(enabled)) }
             return false
         case .keyboardBacklight:
@@ -349,6 +387,7 @@ final class SystemAVControls: ObservableObject {
             backlightTask = Task { [weak self] in
                 try? await Task.sleep(for: .milliseconds(180))
                 guard !Task.isCancelled, let self, let level = self.hardware.keyboardBacklight() else { return }
+                self.backlightLevel = level
                 self.present(.keyboardBacklight(level))
             }
             return false

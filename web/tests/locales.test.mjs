@@ -212,7 +212,16 @@ test('system audio and video guide and mixer overview are translated and rendere
     assert.ok(markdown.includes(authored.entry));
     assert.ok(markdown.includes(authored.steps[0]));
     assert.match(authored.steps[1], /DDC\/CI/);
-    assert.match(authored.shortcuts, /Control–Option–Command–M/);
+    assert.match(authored.shortcuts, /Control–Option–Command–X/);
+    assert.ok(!authored.shortcuts.includes('Control–Option–Command–M'));
+    for (const key of [
+      '调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。',
+      '切换 Caps Lock 时，在灵动岛显示开启或关闭状态。',
+    ]) {
+      const translated = new RegExp(`^"${key}" = "([^"]+)";$`, 'm').exec(nativeStrings)?.[1];
+      assert.ok(translated && authored.steps[2].includes(translated), `${locale} documents feedback triggers`);
+      assert.ok(markdown.includes(translated), `${locale} keeps the native guide current`);
+    }
     const help = renderHelpInMemory(locale).html;
     assert.ok(help.includes('id="guide-system-av"'));
     assert.deepEqual(strings(authored, 'system-av'), strings(rendered, 'system-av'));

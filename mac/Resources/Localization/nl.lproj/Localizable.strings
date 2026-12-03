@@ -3856,3 +3856,7 @@
 "键盘背光" = "Toetsenbordverlichting";
 "大写锁定" = "Caps Lock";
 "外接显示器" = "Extern beeldscherm";
+
+"调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。" = "Bij aanpassing van de toetsenbordverlichting toont het eiland de helderheid. Het toetsenbord moet het uitlezen van dit niveau ondersteunen.";
+
+"切换 Caps Lock 时，在灵动岛显示开启或关闭状态。" = "Bij het schakelen van Caps Lock toont het eiland de aan- of uitstand.";

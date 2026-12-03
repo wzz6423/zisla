@@ -131,7 +131,7 @@ export const es = createCatalog({
       },
       volumeMixer: {
         name: 'Mezclador de volumen por app',
-        caption: 'Ajusta el volumen y silencia por separado las apps que reproducen audio. Requiere macOS 14.4 o posterior y permiso para grabar audio del sistema. El volumen se recuerda por aplicación y las fuentes de audio obsoletas desaparecen cuando se detiene la reproducción. Ajusta el volumen de salida y el brillo de la pantalla uno al lado del otro en el mezclador de la isla, o silencia el micrófono predeterminado. Los avisos de uso de la cámara y el micrófono aparecen en la isla contraída.',
+        caption: 'Ajusta el volumen y silencia por separado las apps que reproducen audio. Requiere macOS 14.4 o posterior y permiso para grabar audio del sistema. El volumen se recuerda por aplicación y las fuentes de audio obsoletas desaparecen cuando se detiene la reproducción. Ajusta el volumen de salida y el brillo de la pantalla uno al lado del otro en el mezclador de la isla, o silencia el micrófono predeterminado. Los avisos de uso de la cámara y el micrófono aparecen en la isla contraída. Las tarjetas de apps usan como máximo dos columnas. Una tarjeta sola o la última impar ocupa toda la fila; en vistas estrechas se usa una columna.',
         points: ['Volumen por app', 'Silenciar por separado', 'macOS 14.4+'],
       },
       toolbox: {
@@ -477,16 +477,16 @@ export const es = createCatalog({
       },
       "system-av": {
         "title": "Controles de audio y vídeo del sistema",
-        "summary": "Ajusta el volumen de salida y el brillo de la pantalla uno al lado del otro en el mezclador de la isla, o silencia el micrófono predeterminado. Los avisos de uso de la cámara y el micrófono aparecen en la isla contraída.",
+        "summary": "Ajusta el volumen de salida y el brillo de la pantalla uno al lado del otro en el mezclador de la isla, o silencia el micrófono predeterminado. Los avisos de uso de la cámara y el micrófono aparecen en la isla contraída. Las tarjetas de apps usan como máximo dos columnas. Una tarjeta sola o la última impar ocupa toda la fila; en vistas estrechas se usa una columna.",
         "entry": "Ajustes → Ajustes de audio y vídeo del sistema",
         "steps": [
           "Los interruptores están activados de forma predeterminada. Usa «Ajustes → Funciones → Mezclador de volumen de apps» para activar o desactivar toda la función. Ajusta cada control en esta página, incluido el volumen de las aplicaciones.",
           "Activa DDC/CI en el menú de la pantalla externa. El mezclador solo muestra los controles de brillo y volumen que admiten la pantalla y su conexión.",
-          "En «Estilo de visualización», elige «Plegado» o «Desplegado compacto» para el indicador de volumen y brillo. La retroiluminación del teclado y el bloqueo de mayúsculas tienen interruptores separados. Si la isla no puede mostrar el indicador, macOS gestiona las teclas."
+          "En «Estilo de visualización», elige «Plegado» o «Desplegado compacto» para el indicador de volumen y brillo. La retroiluminación del teclado y el bloqueo de mayúsculas tienen interruptores separados. Si la isla no puede mostrar el indicador, macOS gestiona las teclas. Al ajustar la retroiluminación del teclado, la isla muestra el brillo. Requiere un teclado cuyo nivel se pueda leer. Al alternar Caps Lock, la isla muestra si está activado o desactivado."
         ],
-        "shortcuts": "Pulsa Control–Option–Command–M para silenciar o reactivar el micrófono. Puedes grabar otro atajo en la misma sección.",
-        "permissions": "Sustituir el indicador de volumen y brillo requiere Monitorización de entrada y Accesibilidad. Los indicadores del teclado solo requieren Monitorización de entrada. El mezclador por aplicación usa Grabación de audio del sistema.",
-        "output": "Los avisos solo leen el estado de actividad. Un micrófono rojo tachado confirma que la entrada predeterminada está silenciada."
+        "shortcuts": "Pulsa Control–Option–Command–X para silenciar o reactivar el micrófono. Puedes grabar otro atajo en la misma sección. Los atajos guardados se conservan.",
+        "permissions": "Sustituir el indicador de volumen y brillo requiere Monitorización de entrada y Accesibilidad. Los indicadores del teclado solo requieren Monitorización de entrada. El mezclador por aplicación usa Grabación de audio del sistema. Consulta los permisos y abre Ajustes del Sistema desde Ajustes → Permisos.",
+        "output": "Los avisos solo leen el estado de actividad. Un micrófono rojo tachado confirma que la entrada predeterminada está silenciada. Con el mezclador abierto y el control de silencio del micrófono activado, el permiso de micrófono ya concedido permite ver el espectro de voz en directo. La captura se detiene al cerrar la página, desactivar el control, silenciar el micrófono, bloquear la pantalla o revocar el permiso. No se guarda audio."
       }
     },
     "workflowsTitle": "Demostraciones breves",

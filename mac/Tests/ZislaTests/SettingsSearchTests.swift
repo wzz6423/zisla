@@ -32,7 +32,6 @@ struct SettingsSearchTests {
             ("大写锁定反馈", .row("大写锁定反馈")),
             ("显示样式", .row("显示样式")),
             (SystemAVHUDStyle.compactExpanded.titleKey, .row("显示样式")),
-            (OnboardingPermissionID.systemAudio.titleKey, .row(OnboardingPermissionID.systemAudio.titleKey)),
         ]
         let input = SettingsInput()
         for (key, anchor) in cases {
@@ -47,6 +46,14 @@ struct SettingsSearchTests {
                 #expect(input.selection == .systemAV && input.searchTarget == anchor && !input.isSearching)
             }
         }
+        let permissionQuery = AppLocalization.string(OnboardingPermissionID.systemAudio.titleKey, language: language)
+        let permissionResults = results(permissionQuery, settings: settings, locale: language.locale)
+        #expect(permissionResults.contains { $0.section == .permissions
+                && $0.anchor == .row(OnboardingPermissionID.systemAudio.titleKey)
+        })
+        #expect(!permissionResults.contains { $0.section == .systemAV
+                && $0.anchor == .row(OnboardingPermissionID.systemAudio.titleKey)
+        })
     }
 
     @Test(arguments: AppLanguage.allCases) @MainActor

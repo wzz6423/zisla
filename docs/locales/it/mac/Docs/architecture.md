@@ -43,7 +43,7 @@ MediaRemote fornisce titolo, copertina, avanzamento e controlli. Le proprietà d
 
 Registrazione schermo e mixer del volume sono percorsi separati dal rilevamento dei metadati. La registrazione richiede Registrazione schermo e le autorizzazioni dei microfoni/fotocamere abilitati, salva localmente i media selezionati e gestisce i progetti nella cartella di registrazione scelta. Il mixer usa tap Core Audio su macOS 14.4+ e richiede Registrazione audio di sistema.
 
-Per sostituire l’indicatore di volume e luminosità servono Monitoraggio input e Accessibilità. Gli indicatori della tastiera richiedono Monitoraggio input. Il mixer delle app usa Registrazione audio di sistema. Gli avvisi di utilizzo di fotocamera e microfono appaiono nell’isola compressa. Gli avvisi leggono solo lo stato di attività. Un microfono rosso barrato conferma che l’ingresso predefinito è disattivato.
+Per sostituire l’indicatore di volume e luminosità servono Monitoraggio input e Accessibilità. Gli indicatori della tastiera richiedono Monitoraggio input. Il mixer delle app usa Registrazione audio di sistema. Controlla i permessi e apri Impostazioni di Sistema da Impostazioni → Permessi. Gli avvisi di utilizzo di fotocamera e microfono appaiono nell’isola compressa. Gli avvisi leggono solo lo stato di attività. Un microfono rosso barrato conferma che l’ingresso predefinito è disattivato. Con il mixer aperto e il controllo di silenziamento del microfono attivo, il permesso microfono già concesso abilita lo spettro vocale in tempo reale. L’acquisizione termina chiudendo la pagina, disattivando il controllo, silenziando il microfono, bloccando lo schermo o revocando il permesso. L’audio non viene salvato.
 
 ## Materiali
 

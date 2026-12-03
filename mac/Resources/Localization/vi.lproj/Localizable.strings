@@ -3856,3 +3856,7 @@
 "键盘背光" = "Đèn nền bàn phím";
 "大写锁定" = "Caps Lock";
 "外接显示器" = "Màn hình ngoài";
+
+"调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。" = "Khi điều chỉnh đèn nền bàn phím, đảo hiển thị độ sáng. Bàn phím phải hỗ trợ đọc mức đèn nền.";
+
+"切换 Caps Lock 时，在灵动岛显示开启或关闭状态。" = "Khi chuyển Caps Lock, đảo hiển thị trạng thái bật hoặc tắt.";

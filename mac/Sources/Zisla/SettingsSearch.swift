@@ -98,7 +98,7 @@ enum SettingsSearchIndex {
         entry(.systemAV, "系统音视频设置", anchor: .group("系统音视频设置"))
         rows(.systemAV, [
             "应用音量", "系统输出音量", "屏幕亮度", "摄像头占用提醒", "麦克风占用提醒",
-            "键盘背光反馈", "大写锁定反馈", OnboardingPermissionID.systemAudio.titleKey,
+            "键盘背光反馈", "大写锁定反馈",
         ])
         entry(.systemAV, "外接显示器亮度与音量", anchor: .row("外接显示器亮度与音量"), keywords: ["DDC/CI"])
         entry(.systemAV, "麦克风静音", anchor: .row("麦克风静音"),

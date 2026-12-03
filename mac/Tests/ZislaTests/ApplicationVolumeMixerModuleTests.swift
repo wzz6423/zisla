@@ -8,6 +8,47 @@ import ZislaCore
 @testable import ZislaKit
 
 struct ApplicationVolumeMixerModuleTests {
+    @Test(arguments: [0, 1, 2, 3, 5], [CGFloat(400), 752, 1_200]) @MainActor
+    func cardsFillOneOrTwoColumnsAndAnOddLastRow(count: Int, width: CGFloat) async throws {
+        for direction in [LayoutDirection.leftToRight, .rightToLeft] {
+            let host = NSHostingView(rootView: MixerControlGrid {
+                ForEach(0..<count, id: \.self) { index in
+                    MixerLayoutProbe(index: index).frame(height: 42)
+                }
+            }.environment(\.layoutDirection, direction))
+            host.sizingOptions = []
+            host.frame = CGRect(x: 0, y: 0, width: width, height: 300)
+            for _ in 0..<3 {
+                host.layoutSubtreeIfNeeded()
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.main.async { continuation.resume() }
+                }
+            }
+            func probes(in view: NSView) -> [MixerLayoutProbeView] {
+                (view as? MixerLayoutProbeView).map { [$0] } ?? view.subviews.flatMap { probes(in: $0) }
+            }
+            let views = probes(in: host).sorted { $0.index < $1.index }
+            #expect(views.count == count)
+            for (index, view) in views.enumerated() {
+                let frame = view.convert(view.bounds, to: host)
+                let fullWidth = width < 560 || (count.isMultiple(of: 2) == false && index == count - 1)
+                let expectedWidth = fullWidth ? width : (width - 8) / 2
+                #expect(abs(frame.width - expectedWidth) < 1, "Card \(index) must fill its available row")
+                #expect(frame.minX >= -1 && frame.maxX <= width + 1)
+                let column = index % 2
+                let expectedX = fullWidth ? 0 : direction == .rightToLeft
+                    ? width - CGFloat(column + 1) * expectedWidth - CGFloat(column) * 8
+                    : CGFloat(column) * (expectedWidth + 8)
+                #expect(abs(frame.minX - expectedX) < 1, "Card order must follow the layout direction")
+                if index > 0 {
+                    let previous = views[index - 1].convert(views[index - 1].bounds, to: host)
+                    let sameRow = width >= 560 && index % 2 == 1
+                    #expect((abs(frame.minY - previous.minY) < 1) == sameRow)
+                }
+            }
+        }
+    }
+
     @Test(arguments: [false, true], [false, true])
     func moduleUsesOnlyVolumeToggle(pdfEnabled: Bool, volumeEnabled: Bool) {
         let settings = FeatureSettings(pdfToolsEnabled: pdfEnabled, volumeMixerEnabled: volumeEnabled)
@@ -243,13 +284,10 @@ struct ApplicationVolumeMixerModuleTests {
         store.settings.systemAVControls.replacesSystemHUD = true
         controls.configure(store.settings.systemAVControls)
         #expect(controls.keyAccess == .inputMonitoringRequired)
-        var opened: [URL] = []
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }
-        let host = NSHostingView(rootView: SystemAVSettingsView(service: controls, mixer: mixer, settingsStore: store) {
-            opened.append($0)
-        }
-        .environment(\.locale, AppLanguage.english.locale))
+        let host = NSHostingView(rootView: SystemAVSettingsView(service: controls, mixer: mixer, settingsStore: store)
+            .environment(\.locale, AppLanguage.english.locale))
         host.sizingOptions = []
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 650, height: 680),
                               styleMask: .borderless, backing: .buffered, defer: false)
@@ -274,17 +312,12 @@ struct ApplicationVolumeMixerModuleTests {
         }
 
         await settle()
-        try press("permission-system_audio")
+        #expect(accessibleElement(in: host) { $0.hasPrefix("permission-") } == nil)
         try press("应用音量")
         await settle()
         #expect(!store.settings.applicationVolumeMixingEnabled)
         #expect(store.settings.systemAVControls.outputVolumeEnabled)
         #expect(store.settings.systemAVControls.replacesSystemHUD)
-        try press("permission-input_monitoring")
-        #expect(opened == [
-            OnboardingPermissionID.systemAudio.settingsURL,
-            OnboardingPermissionID.inputMonitoring.settingsURL,
-        ])
         store.flushPendingChanges()
         #expect(FeatureSettingsStore(defaults: defaults).settings == store.settings)
         #expect(!window.isVisible)
@@ -332,6 +365,21 @@ struct ApplicationVolumeMixerModuleTests {
         }
         return find(in: root)
     }
+}
+
+private struct MixerLayoutProbe: NSViewRepresentable {
+    let index: Int
+    func makeNSView(context: Context) -> MixerLayoutProbeView { MixerLayoutProbeView(index: index) }
+    func updateNSView(_ nsView: MixerLayoutProbeView, context: Context) {}
+}
+
+private final class MixerLayoutProbeView: NSView {
+    let index: Int
+    init(index: Int) {
+        self.index = index
+        super.init(frame: .zero)
+    }
+    required init?(coder: NSCoder) { fatalError() }
 }
 
 @MainActor

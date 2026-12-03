@@ -1,12 +1,126 @@
 import AppKit
+import SwiftUI
 import Testing
 import ZislaCore
-import ZislaKit
+@testable import ZislaKit
 
 @testable import Zisla
 
 @MainActor
 struct SystemAVControlsTests {
+    @Test
+    func hardwareStateChangesUseTheSameIslandFeedbackWithoutDedicatedKeys() {
+        let fake = AVFixture()
+        let service = fake.service()
+        var settings = SystemAVControlSettings(enabled: false)
+        settings.keyboardBacklightHUDEnabled = true
+        settings.capsLockHUDEnabled = true
+        service.configure(settings)
+        #expect(service.hud == nil)
+        fake.backlight = 0.75
+        service.refresh()
+        #expect(service.hud?.value == .keyboardBacklight(0.75))
+        fake.capsLock = true
+        service.refresh()
+        #expect(service.hud?.value == .capsLock(true))
+        service.clearHUD()
+        service.refresh()
+        #expect(service.hud == nil)
+        fake.backlight = nil
+        service.refresh()
+        #expect(service.hud == nil)
+        service.suspend(true)
+        fake.backlight = 0.25
+        fake.capsLock = false
+        service.refresh()
+        service.suspend(false)
+        #expect(service.hud == nil)
+        settings.keyboardBacklightHUDEnabled = false
+        settings.capsLockHUDEnabled = false
+        service.configure(settings)
+        fake.backlight = 1
+        fake.capsLock = true
+        service.refresh()
+        #expect(service.hud == nil)
+        service.stop()
+    }
+
+    @Test
+    func microphoneMeterOnlyCapturesOnThePageWithPermissionAndDropsLateFrames() async throws {
+        let fake = AVFixture()
+        let capture = AVMeterCapture()
+        let spectrum = AudioSpectrumService(capture: capture, now: { 0 }, scheduleAudibilityCheck: { _ in {} })
+        let service = fake.service(microphoneSpectrum: spectrum)
+        var settings = SystemAVControlSettings(enabled: false)
+        settings.microphoneMuteEnabled = true
+        service.configure(settings)
+        #expect(!capture.active)
+        service.setMicrophoneMeterVisible(true)
+        #expect(!capture.active)
+        fake.microphoneAuthorized = true
+        service.refresh()
+        #expect(capture.active)
+        let silentImage = try #require(ImageRenderer(content: MicrophoneSpectrumView(spectrum: spectrum)).nsImage?.tiffRepresentation)
+        capture.emit?(.init(levels: Array(repeating: 0.7, count: 7), rootMeanSquare: 0.3))
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        #expect(spectrum.levels.contains { $0 > 0 })
+        let speakingImage = try #require(ImageRenderer(content: MicrophoneSpectrumView(spectrum: spectrum)).nsImage?.tiffRepresentation)
+        #expect(speakingImage != silentImage, "Incoming microphone levels must change the rendered waveform")
+        fake.microphoneAuthorized = false
+        service.refresh()
+        #expect(!capture.active)
+        let oldFrame = capture.emit
+        oldFrame?(.init(levels: Array(repeating: 1, count: 7), rootMeanSquare: 1))
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        #expect(spectrum.levels.allSatisfy { $0 == 0 })
+        fake.microphoneAuthorized = true
+        service.refresh()
+        #expect(capture.active)
+        #expect(service.toggleMicrophone())
+        #expect(!capture.active)
+        #expect(service.toggleMicrophone())
+        #expect(capture.active)
+        service.setMicrophoneMeterVisible(false)
+        #expect(!capture.active)
+        service.setMicrophoneMeterVisible(true)
+        #expect(capture.active)
+        service.suspend(true)
+        #expect(!capture.active)
+        service.suspend(false)
+        #expect(capture.active)
+        settings.microphoneMuteEnabled = false
+        service.configure(settings)
+        #expect(!capture.active)
+        service.stop()
+    }
+
+    @Test
+    func failedMicrophoneCaptureClearsTheMeterAndCanRestart() async throws {
+        let fake = AVFixture()
+        fake.microphoneAuthorized = true
+        let capture = AVMeterCapture()
+        let spectrum = AudioSpectrumService(capture: capture, now: { 0 }, scheduleAudibilityCheck: { _ in {} })
+        let service = fake.service(microphoneSpectrum: spectrum)
+        var settings = SystemAVControlSettings(enabled: false)
+        settings.microphoneMuteEnabled = true
+        service.configure(settings)
+        service.setMicrophoneMeterVisible(true)
+        let silentImage = try #require(ImageRenderer(content: MicrophoneSpectrumView(spectrum: spectrum)).nsImage?.tiffRepresentation)
+        capture.fail?()
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        #expect(spectrum.levels.allSatisfy { $0 == 0 })
+        #expect(!spectrum.isAudible)
+        #expect(spectrum.captureFailed)
+        let failedImage = try #require(ImageRenderer(content: MicrophoneSpectrumView(spectrum: spectrum)).nsImage?.tiffRepresentation)
+        #expect(failedImage != silentImage, "A failed input must show its error instead of a silent live meter")
+        let starts = capture.starts
+        service.refresh()
+        #expect(capture.starts == starts + 1)
+        #expect(!spectrum.captureFailed)
+        service.stop()
+        #expect(!capture.active)
+    }
+
     @Test(arguments: SystemAVHUDStyle.allCases)
     func supportedKeysVerifyTheDeviceAndRouteToTheSelectedHUD(style: SystemAVHUDStyle) {
         let fake = AVFixture()
@@ -288,8 +402,12 @@ private final class AVFixture {
     var lastTapMode: SystemAVKeyTap.Mode?
     var shortcut: VoiceInputHotkeyPreset?
     var triggerShortcut: (() -> Void)?
+    var backlight: Double? = 0.5
+    var capsLock = false
+    var microphoneAuthorized = false
 
     func service(
+        microphoneSpectrum: AudioSpectrumService = .microphone,
         hudSleeper: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(60)) }
     ) -> SystemAVControls {
         var hardware = SystemAVControls.Hardware()
@@ -319,6 +437,9 @@ private final class AVFixture {
             return self.microphone
         }
         hardware.cameraInUse = { self.cameraInUse }
+        hardware.keyboardBacklight = { self.backlight }
+        hardware.capsLock = { self.capsLock }
+        hardware.microphoneAuthorized = { self.microphoneAuthorized }
         hardware.microphoneInUse = {
             self.microphoneReads += 1
             return self.microphoneInUse
@@ -332,10 +453,26 @@ private final class AVFixture {
                 self.triggerShortcut = preset == nil ? nil : action
                 return .registered
             }
-        ), pollInterval: nil, hudSleeper: hudSleeper)
+        ), microphoneSpectrum: microphoneSpectrum, pollInterval: nil, hudSleeper: hudSleeper)
         controls.canPresentHUD = { _ in true }
         return controls
     }
+}
+
+private final class AVMeterCapture: AudioSpectrumCapturing {
+    var active = false
+    var starts = 0
+    var emit: (@Sendable (AudioSpectrumFrame) -> Void)?
+    var fail: (@Sendable () -> Void)?
+    func setAnalysisMode(_ mode: AudioSpectrumAnalysisMode) {}
+    func start(onFrame: @escaping @Sendable (AudioSpectrumFrame) -> Void,
+               onFailure: @escaping @Sendable () -> Void) {
+        active = true
+        starts += 1
+        emit = onFrame
+        fail = onFailure
+    }
+    func stop() { active = false }
 }
 
 private actor AVHUDClock {

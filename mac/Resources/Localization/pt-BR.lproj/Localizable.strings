@@ -3856,3 +3856,7 @@
 "键盘背光" = "Luz do teclado";
 "大写锁定" = "Caps Lock";
 "外接显示器" = "Monitor externo";
+
+"调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。" = "Ao ajustar a iluminação do teclado, a ilha mostra o brilho. Requer um teclado cujo nível possa ser lido.";
+
+"切换 Caps Lock 时，在灵动岛显示开启或关闭状态。" = "Ao alternar Caps Lock, a ilha mostra o estado ativado ou desativado.";

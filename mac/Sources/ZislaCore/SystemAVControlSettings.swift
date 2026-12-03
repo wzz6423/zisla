@@ -26,7 +26,7 @@ public struct SystemAVControlSettings: Codable, Equatable, Sendable {
     public var microphoneMuteShortcut = Self.defaultMicrophoneMuteShortcut
 
     public static let defaultMicrophoneMuteShortcut = VoiceInputHotkeyPreset(
-        keyCode: 46, carbonModifiers: 0x0100 | 0x0800 | 0x1000, keyDisplayName: "M"
+        keyCode: 7, carbonModifiers: 0x0100 | 0x0800 | 0x1000, keyDisplayName: "X"
     )
 
     public init(enabled: Bool = true) {
