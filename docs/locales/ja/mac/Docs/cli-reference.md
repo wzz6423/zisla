@@ -151,7 +151,7 @@ zislactl message \
 
 ## `card-update` / `card-list` / `card-remove`
 
-「設定 → 機能」で「スクリプトのステータスカード」を有効にします。初期設定はオフです。カードはアイランドの「ホーム」に表示されます。
+zislactl から送信したステータスカードはアイランドの「ホーム」に直接表示され、任意のクイックアクションを付けられます。
 
 ```text
 zislactl card-update --id <id> --title <title> --value <value>

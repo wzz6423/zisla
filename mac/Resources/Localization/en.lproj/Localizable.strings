@@ -3824,13 +3824,11 @@
 
 "按下 C 复制颜色" = "Press C to copy color";
 
-"脚本状态卡片" = "Script Status Cards";
-"在首页显示 zislactl 推送的状态" = "Show statuses sent by zislactl on Home";
 "复制 SSH 目标" = "Copy SSH Target";
 "复制 SSH 命令" = "Copy SSH Command";
 "结束 TCP 端口 %ld 的监听" = "Stop Listening on TCP Port %ld";
 "结束进程" = "Terminate Process";
 "%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) is listening on local TCP port %ld.";
 "卡片或监听进程已变更，或系统拒绝了操作。" = "The card or listener changed, or the system rejected the action.";
-"无法读取脚本状态卡片" = "Could not read script status cards";
-"脚本状态卡片已达到上限" = "Script status card limit reached";
+"无法读取状态卡片" = "Could not read status cards";
+"状态卡片已达到上限" = "Status card limit reached";

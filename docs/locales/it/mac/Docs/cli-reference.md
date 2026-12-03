@@ -151,7 +151,7 @@ zislactl message \
 
 ## `card-update` / `card-list` / `card-remove`
 
-Attiva Schede di stato degli script in Impostazioni → Funzioni. L’opzione è disattivata per impostazione predefinita. Le schede appaiono nella schermata Inizio dell’isola.
+Le schede di stato inviate con zislactl compaiono direttamente nella schermata Home dell’isola, con un’azione rapida facoltativa.
 
 ```text
 zislactl card-update --id <id> --title <title> --value <value>

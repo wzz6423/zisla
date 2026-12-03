@@ -37,7 +37,7 @@ zisla theo dõi hoạt động cục bộ của Codex, Claude Code, Pi, Rakazo, 
 
 Với công cụ không có nguồn hoạt động cục bộ ổn định, `zislactl` cho phép tập lệnh, CI và hook công cụ báo tiến độ, mức sử dụng, thông báo, trong khi trạng thái giao thức vẫn ở Mac này. Cài đặt cũng phát hiện, cài, cập nhật, gỡ CLI AI phổ biến và quản lý Skills cục bộ. Xem nhà cung cấp và lệnh trong [tham chiếu tích hợp CLI](mac/Docs/cli-reference.md).
 
-Bật Thẻ trạng thái tập lệnh trong Cài đặt → Tính năng. Tùy chọn này tắt theo mặc định. Thẻ xuất hiện trên Trang chủ của đảo.
+Thẻ trạng thái gửi qua zislactl hiển thị trực tiếp trên Trang chủ của đảo, kèm thao tác nhanh tùy chọn.
 
 ### Những công cụ nhỏ hữu ích
 

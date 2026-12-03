@@ -225,7 +225,7 @@ final class AIStateDatabase {
         try bind(date.timeIntervalSince1970, to: 1, in: statement)
         var cards: [ScriptStatusCard] = []
         let decoder = JSONDecoder()
-        while try stepHasRow(statement, fallback: AppLocalization.text("无法读取脚本状态卡片")) {
+        while try stepHasRow(statement, fallback: AppLocalization.text("无法读取状态卡片")) {
             guard let card = try? decoder.decode(ScriptStatusCard.self, from: blob(at: 1, in: statement)),
                   card.isValid, !card.isExpired(at: date), card.id == optionalText(at: 0, in: statement)
             else { continue }
@@ -255,7 +255,7 @@ final class AIStateDatabase {
             try bind(payload, to: 3, in: upsert)
             try stepDone(upsert)
             guard sqlite3_changes(connection) > 0 else {
-                throw AIStateRepositoryError.storageFailure(AppLocalization.text("脚本状态卡片已达到上限"))
+                throw AIStateRepositoryError.storageFailure(AppLocalization.text("状态卡片已达到上限"))
             }
         }
     }

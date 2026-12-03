@@ -167,7 +167,7 @@ zislactl message \
 
 ## `card-update` / `card-list` / `card-remove`
 
-在「设置 → 功能」中启用「脚本状态卡片」。此设置默认关闭。卡片显示在灵动岛的「首页」。
+通过 zislactl 推送的状态卡片会直接显示在灵动岛的「首页」，并可附带快捷操作。
 
 ```text
 zislactl card-update --id <id> --title <title> --value <value>

@@ -167,7 +167,7 @@ zislactl message \
 
 ## `card-update` / `card-list` / `card-remove`
 
-在「設定 → 功能」中啟用「指令稿狀態卡片」。這項設定預設關閉。卡片會顯示在動態島的「首頁」。
+透過 zislactl 推送的狀態卡片會直接顯示在動態島的「首頁」，並可附帶快捷動作。
 
 ```text
 zislactl card-update --id <id> --title <title> --value <value>

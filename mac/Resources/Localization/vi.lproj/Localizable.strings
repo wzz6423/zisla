@@ -3825,13 +3825,11 @@
 
 "按下 C 复制颜色" = "Nhấn C để sao chép màu";
 
-"脚本状态卡片" = "Thẻ trạng thái tập lệnh";
-"在首页显示 zislactl 推送的状态" = "Hiển thị trên Trang chủ các trạng thái do zislactl gửi";
 "复制 SSH 目标" = "Sao chép đích SSH";
 "复制 SSH 命令" = "Sao chép lệnh SSH";
 "结束 TCP 端口 %ld 的监听" = "Dừng lắng nghe trên cổng TCP %ld";
 "结束进程" = "Kết thúc tiến trình";
 "%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) đang lắng nghe trên cổng TCP cục bộ %ld.";
 "卡片或监听进程已变更，或系统拒绝了操作。" = "Thẻ hoặc tiến trình lắng nghe đã thay đổi, hoặc hệ thống đã từ chối thao tác.";
-"无法读取脚本状态卡片" = "Không thể đọc thẻ trạng thái tập lệnh";
-"脚本状态卡片已达到上限" = "Đã đạt giới hạn số thẻ trạng thái tập lệnh";
+"无法读取状态卡片" = "Không thể đọc thẻ trạng thái";
+"状态卡片已达到上限" = "Đã đạt giới hạn số thẻ trạng thái";

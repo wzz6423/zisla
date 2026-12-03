@@ -37,7 +37,7 @@ Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Co
 
 안정적 로컬 소스가 없는 도구는 `zislactl`로 스크립트, CI, hook의 진행·사용량·알림을 보고하며 상태는 이 Mac에 남습니다. 설정에서 AI CLI 감지·설치·업데이트·삭제와 로컬 Skills 관리도 할 수 있습니다. [CLI 참조](mac/Docs/cli-reference.md)를 확인하세요.
 
-설정 → 기능에서 스크립트 상태 카드를 켭니다. 이 설정은 기본적으로 꺼져 있습니다. 카드는 아일랜드의 홈에 표시됩니다.
+zislactl로 보낸 상태 카드는 아일랜드의 홈에 바로 표시되며, 선택적 빠른 동작을 함께 붙일 수 있습니다.
 
 ### 작은 작업 처리하기
 

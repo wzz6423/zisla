@@ -174,7 +174,7 @@ zislactl message \
 
 ## `card-update` / `card-list` / `card-remove`
 
-Activez Cartes d’état des scripts dans Réglages → Fonctions. L’option est désactivée par défaut. Les cartes apparaissent dans l’onglet Accueil de l’îlot.
+Les cartes d’état envoyées via zislactl apparaissent directement dans l’onglet Accueil de l’îlot, avec une action rapide facultative.
 
 ```text
 zislactl card-update --id <id> --title <title> --value <value>

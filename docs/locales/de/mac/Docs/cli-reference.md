@@ -174,7 +174,7 @@ zislactl message \
 
 ## `card-update` / `card-list` / `card-remove`
 
-Aktiviere unter Einstellungen → Funktionen die Skriptstatuskarten. Die Einstellung ist standardmäßig aus. Die Karten erscheinen unter „Start“ auf der Insel.
+Über zislactl gesendete Statuskarten erscheinen direkt unter „Start“ auf der Insel, optional mit einer Schnellaktion.
 
 ```text
 zislactl card-update --id <id> --title <title> --value <value>

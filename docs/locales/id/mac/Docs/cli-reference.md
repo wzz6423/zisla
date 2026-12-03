@@ -151,7 +151,7 @@ zislactl message \
 
 ## `card-update` / `card-list` / `card-remove`
 
-Aktifkan Kartu Status Skrip di Pengaturan → Fitur. Pengaturan ini nonaktif secara bawaan. Kartu muncul di Beranda pulau.
+Kartu status yang dikirim melalui zislactl langsung tampil di Beranda pulau, dengan tindakan cepat opsional.
 
 ```text
 zislactl card-update --id <id> --title <title> --value <value>

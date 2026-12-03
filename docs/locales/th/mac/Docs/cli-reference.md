@@ -151,7 +151,7 @@ zislactl message \
 
 ## `card-update` / `card-list` / `card-remove`
 
-เปิดการ์ดสถานะสคริปต์ใน การตั้งค่า → ฟีเจอร์ ค่าเริ่มต้นคือปิด การ์ดจะปรากฏในหน้าแรกของไอแลนด์
+การ์ดสถานะที่ส่งผ่าน zislactl จะปรากฏบนหน้าหลักของไอแลนด์โดยตรง พร้อมปุ่มการทำงานด่วนที่เลือกใส่ได้
 
 ```text
 zislactl card-update --id <id> --title <title> --value <value>

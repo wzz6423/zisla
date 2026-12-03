@@ -151,7 +151,7 @@ zislactl message \
 
 ## `card-update` / `card-list` / `card-remove`
 
-Bật Thẻ trạng thái tập lệnh trong Cài đặt → Tính năng. Tùy chọn này tắt theo mặc định. Thẻ xuất hiện trên Trang chủ của đảo.
+Thẻ trạng thái gửi qua zislactl hiển thị trực tiếp trên Trang chủ của đảo, kèm thao tác nhanh tùy chọn.
 
 ```text
 zislactl card-update --id <id> --title <title> --value <value>

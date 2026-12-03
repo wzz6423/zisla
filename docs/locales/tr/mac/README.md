@@ -194,7 +194,7 @@ Kanonik sağlayıcılar `claude`, `codex`, `gemini`, `grok`, `gpt`, `copilot`, `
 
 Protokol için [CLI entegrasyon başvurusuna](Docs/cli-reference.md) bakın.
 
-Ayarlar → Özellikler altında Betik Durumu Kartları’nı açın. Bu ayar varsayılan olarak kapalıdır. Kartlar adanın Ana sayfa sekmesinde görünür.
+zislactl ile gönderilen durum kartları, isteğe bağlı bir hızlı eylemle birlikte doğrudan adanın Ana sayfa sekmesinde görünür.
 
 ## Tarayıcı indirme ilerlemesi
 

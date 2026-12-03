@@ -3825,13 +3825,11 @@
 
 "按下 C 复制颜色" = "Pressione C para copiar a cor";
 
-"脚本状态卡片" = "Cartões de status de scripts";
-"在首页显示 zislactl 推送的状态" = "Mostre na tela inicial os status enviados pelo zislactl";
 "复制 SSH 目标" = "Copiar destino SSH";
 "复制 SSH 命令" = "Copiar comando SSH";
 "结束 TCP 端口 %ld 的监听" = "Parar de escutar na porta TCP %ld";
 "结束进程" = "Encerrar processo";
 "%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) está escutando na porta TCP local %ld.";
 "卡片或监听进程已变更，或系统拒绝了操作。" = "O cartão ou o processo de escuta mudou, ou o sistema recusou a ação.";
-"无法读取脚本状态卡片" = "Não foi possível ler os cartões de status de scripts";
-"脚本状态卡片已达到上限" = "Limite de cartões de status de scripts atingido";
+"无法读取状态卡片" = "Não foi possível ler os cartões de status";
+"状态卡片已达到上限" = "Limite de cartões de status atingido";

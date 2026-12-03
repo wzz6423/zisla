@@ -37,7 +37,7 @@ zisla volgt lokale activiteit van Codex, Claude Code, Pi, Rakazo, GitHub Copilot
 
 Voor gereedschap zonder stabiele lokale activiteitsbron kunnen scripts, CI en hooks met `zislactl` voortgang, gebruik en meldingen doorgeven. De protocolstatus blijft op deze Mac. Instellingen kunnen ook veelgebruikte AI-CLI's detecteren, installeren, bijwerken en verwijderen en lokale Skills beheren. De [CLI-integratiereferentie](mac/Docs/cli-reference.md) beschrijft providers en opdrachten.
 
-Schakel Scriptstatuskaarten in via Instellingen → Functies. De instelling staat standaard uit. De kaarten verschijnen onder Start op het eiland.
+Statuskaarten die via zislactl worden verstuurd, verschijnen direct onder Home op het eiland, met optioneel een snelle actie.
 
 ### Handige kleine taken uitvoeren
 

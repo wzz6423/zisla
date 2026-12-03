@@ -174,7 +174,7 @@ zislactl message \
 
 ## `card-update` / `card-list` / `card-remove`
 
-Activa Tarjetas de estado de scripts en Ajustes → Funciones. La opción está desactivada de forma predeterminada. Las tarjetas aparecen en Inicio de la isla.
+Las tarjetas de estado enviadas con zislactl aparecen directamente en Inicio de la isla, con una acción rápida opcional.
 
 ```text
 zislactl card-update --id <id> --title <title> --value <value>

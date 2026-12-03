@@ -55,9 +55,9 @@ public enum CLIParseError: Error, Equatable, Sendable, CustomStringConvertible {
         case let .unknownNoticeSide(value):
             return "未知的 side '\(value)'。支持：left/right。"
         case let .invalidCardField(option):
-            return "参数 \(option) 不符合脚本状态卡片的限制。运行 `zislactl help` 查看用法。"
+            return "参数 \(option) 不符合状态卡片的限制。运行 `zislactl help` 查看用法。"
         case .multipleCardActions:
-            return "每张脚本状态卡片仅支持一个操作。"
+            return "每张状态卡片仅支持一个操作。"
         }
     }
 }

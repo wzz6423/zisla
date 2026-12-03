@@ -7,7 +7,7 @@ func defaultStateDirectory() -> URL {
 }
 
 let helpText = """
-zislactl — 向灵动岛推送 AI 进度、用量、通知与脚本状态
+zislactl — 向灵动岛推送 AI 进度、用量、通知与状态卡片
 
 用法：
   update  --id <id> --provider <claude|codex|gemini|grok|gpt|copilot|qwen|coder> --title <标题>
@@ -36,7 +36,7 @@ zislactl — 向灵动岛推送 AI 进度、用量、通知与脚本状态
   值可以以 -- 开头，但 --failed、--queued 不会被当作值；要传这类字面值请写 --detail=--failed。
   --failed、--queued 单独出现表示开启，写 =false 或 false 表示关闭。
 
-脚本状态卡片在「设置 → 功能」中独立启用，最多 32 张。可以在首页查看。
+推送的状态卡片会直接显示在灵动岛的「首页」，最多 32 张。
 ID 以 ASCII 字母或数字开头，最多 64 字节，可包含 . _ -。
 标题和值各最多 256 字节，状态最多 128 字节，均为单行文本。
 省略 --ttl 时，卡片持续显示至移除。同一 ID 的更新会替换整张卡片。
@@ -118,7 +118,7 @@ func run(arguments: [String]) -> Int32 {
 
         case let .cardUpdate(card):
             try repository.upsertScriptStatusCard(card)
-            print("已更新脚本状态卡片 \(card.id)")
+            print("已更新状态卡片 \(card.id)")
 
         case .cardList:
             let encoder = JSONEncoder()
@@ -130,10 +130,10 @@ func run(arguments: [String]) -> Int32 {
 
         case let .cardRemove(id):
             guard try repository.removeScriptStatusCard(id: id) else {
-                printError("错误：未找到脚本状态卡片 \(id)")
+                printError("错误：未找到状态卡片 \(id)")
                 return 65
             }
-            print("已移除脚本状态卡片 \(id)")
+            print("已移除状态卡片 \(id)")
 
         case .help:
             print(helpText)

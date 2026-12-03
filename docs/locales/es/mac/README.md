@@ -194,7 +194,7 @@ La lista de tareas y el estado contraído usan el logotipo oficial de cada herra
 
 Consulta la [referencia de integración CLI](Docs/cli-reference.md) para el protocolo.
 
-Activa Tarjetas de estado de scripts en Ajustes → Funciones. La opción está desactivada de forma predeterminada. Las tarjetas aparecen en Inicio de la isla.
+Las tarjetas de estado enviadas con zislactl aparecen directamente en Inicio de la isla, con una acción rápida opcional.
 
 ## Progreso de descargas del navegador
 

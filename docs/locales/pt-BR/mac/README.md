@@ -194,7 +194,7 @@ A lista de execuções de IA e o estado recolhido usam o logotipo oficial de cad
 
 Veja protocolo na [referência CLI](Docs/cli-reference.md).
 
-Ative Cartões de status de scripts em Ajustes → Recursos. A opção vem desativada. Os cartões aparecem na aba Início da ilha.
+Os cartões de status enviados pelo zislactl aparecem diretamente na aba Início da ilha, com uma ação rápida opcional.
 
 ## Progresso de downloads do navegador
 

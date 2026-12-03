@@ -37,7 +37,7 @@ Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Grok、Kimi Code�
 
 安定したローカル活動源がないツールは、`zislactl` でスクリプト、CI、hook から進行、使用量、通知を報告できます。状態はこの Mac に保存します。設定で一般的な AI CLI の検出、導入、更新、削除とローカル Skills 管理も行えます。Provider とコマンドは [CLI リファレンス](mac/Docs/cli-reference.md) にあります。
 
-「設定 → 機能」で「スクリプトのステータスカード」を有効にします。初期設定はオフです。カードはアイランドの「ホーム」に表示されます。
+zislactl から送信したステータスカードはアイランドの「ホーム」に直接表示され、任意のクイックアクションを付けられます。
 
 ### 小さな作業をまとめる
 

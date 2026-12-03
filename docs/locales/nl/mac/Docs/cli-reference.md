@@ -151,7 +151,7 @@ zislactl message \
 
 ## `card-update` / `card-list` / `card-remove`
 
-Schakel Scriptstatuskaarten in via Instellingen → Functies. De instelling staat standaard uit. De kaarten verschijnen onder Start op het eiland.
+Statuskaarten die via zislactl worden verstuurd, verschijnen direct onder Home op het eiland, met optioneel een snelle actie.
 
 ```text
 zislactl card-update --id <id> --title <title> --value <value>

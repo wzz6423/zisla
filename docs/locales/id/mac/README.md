@@ -194,7 +194,7 @@ Daftar AI dan keadaan terlipat menggunakan logo resmi alat untuk mengenali sumbe
 
 Lihat [referensi integrasi CLI](Docs/cli-reference.md) untuk protokol.
 
-Aktifkan Kartu Status Skrip di Pengaturan → Fitur. Pengaturan ini nonaktif secara bawaan. Kartu muncul di Beranda pulau.
+Kartu status yang dikirim melalui zislactl langsung tampil di Beranda pulau, dengan tindakan cepat opsional.
 
 ## Progres unduhan peramban
 

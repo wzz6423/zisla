@@ -749,7 +749,6 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var desktopPinsEnabled: Bool
     public var fileShelfShakeEnabled: Bool
     public var aiProgressEnabled: Bool
-    public var scriptStatusCardsEnabled: Bool
     public var downloaderEnabled: Bool
     public var calendarEnabled: Bool
     public var toolboxEnabled: Bool
@@ -1026,7 +1025,6 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         desktopPinsEnabled: Bool = true,
         fileShelfShakeEnabled: Bool = true,
         aiProgressEnabled: Bool = true,
-        scriptStatusCardsEnabled: Bool = false,
         downloaderEnabled: Bool = true,
         calendarEnabled: Bool = true,
         toolboxEnabled: Bool = true,
@@ -1177,7 +1175,6 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.desktopPinsEnabled = desktopPinsEnabled
         self.fileShelfShakeEnabled = fileShelfShakeEnabled
         self.aiProgressEnabled = aiProgressEnabled
-        self.scriptStatusCardsEnabled = scriptStatusCardsEnabled
         self.downloaderEnabled = downloaderEnabled
         self.calendarEnabled = calendarEnabled
         self.toolboxEnabled = toolboxEnabled
@@ -1378,7 +1375,6 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case desktopPinsEnabled
         case fileShelfShakeEnabled
         case aiProgressEnabled
-        case scriptStatusCardsEnabled
         case downloaderEnabled
         case calendarEnabled
         case toolboxEnabled
@@ -1541,7 +1537,6 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         desktopPinsEnabled = try container.decodeIfPresent(Bool.self, forKey: .desktopPinsEnabled) ?? defaults.desktopPinsEnabled
         fileShelfShakeEnabled = try container.decodeIfPresent(Bool.self, forKey: .fileShelfShakeEnabled) ?? defaults.fileShelfShakeEnabled
         aiProgressEnabled = try container.decodeIfPresent(Bool.self, forKey: .aiProgressEnabled) ?? defaults.aiProgressEnabled
-        scriptStatusCardsEnabled = try container.decodeIfPresent(Bool.self, forKey: .scriptStatusCardsEnabled) ?? defaults.scriptStatusCardsEnabled
         downloaderEnabled = try container.decodeIfPresent(Bool.self, forKey: .downloaderEnabled) ?? defaults.downloaderEnabled
         calendarEnabled = try container.decodeIfPresent(Bool.self, forKey: .calendarEnabled) ?? defaults.calendarEnabled
         toolboxEnabled = try container.decodeIfPresent(Bool.self, forKey: .toolboxEnabled) ?? defaults.toolboxEnabled

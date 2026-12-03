@@ -151,7 +151,7 @@ zislactl message \
 
 ## `card-update` / `card-list` / `card-remove`
 
-설정 → 기능에서 스크립트 상태 카드를 켭니다. 이 설정은 기본적으로 꺼져 있습니다. 카드는 아일랜드의 홈에 표시됩니다.
+zislactl로 보낸 상태 카드는 아일랜드의 홈에 바로 표시되며, 선택적 빠른 동작을 함께 붙일 수 있습니다.
 
 ```text
 zislactl card-update --id <id> --title <title> --value <value>

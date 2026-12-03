@@ -194,7 +194,7 @@ KI-Ausführungsliste und eingeklappter Zustand verwenden das offizielle Logo jed
 
 Das Protokoll steht in der [CLI-Integrationsreferenz](Docs/cli-reference.md).
 
-Aktiviere unter Einstellungen → Funktionen die Skriptstatuskarten. Die Einstellung ist standardmäßig aus. Die Karten erscheinen unter „Start“ auf der Insel.
+Über zislactl gesendete Statuskarten erscheinen direkt unter „Start“ auf der Insel, optional mit einer Schnellaktion.
 
 ## Browserdownloadfortschritt
 

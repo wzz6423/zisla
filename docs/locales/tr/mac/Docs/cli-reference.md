@@ -174,7 +174,7 @@ zislactl message \
 
 ## `card-update` / `card-list` / `card-remove`
 
-Ayarlar → Özellikler altında Betik Durumu Kartları’nı açın. Bu ayar varsayılan olarak kapalıdır. Kartlar adanın Ana sayfa sekmesinde görünür.
+zislactl ile gönderilen durum kartları, isteğe bağlı bir hızlı eylemle birlikte doğrudan adanın Ana sayfa sekmesinde görünür.
 
 ```text
 zislactl card-update --id <id> --title <title> --value <value>

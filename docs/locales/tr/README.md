@@ -37,7 +37,7 @@ zisla; Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, 
 
 Kararlı bir yerel etkinlik kaynağı olmayan araçlarda `zislactl`, betiklerin, CI işlemlerinin ve araç kancalarının ilerleme, kullanım ve bildirim göndermesini sağlar; protokol durumu bu Mac'te kalır. Ayarlar yaygın yapay zekâ CLI'larını algılayabilir, kurabilir, güncelleyebilir ve kaldırabilir; yerel Skills öğelerini yönetebilir. Sağlayıcılar ve komutlar için [CLI entegrasyon başvurusuna](mac/Docs/cli-reference.md) bakın.
 
-Ayarlar → Özellikler altında Betik Durumu Kartları’nı açın. Bu ayar varsayılan olarak kapalıdır. Kartlar adanın Ana sayfa sekmesinde görünür.
+zislactl ile gönderilen durum kartları, isteğe bağlı bir hızlı eylemle birlikte doğrudan adanın Ana sayfa sekmesinde görünür.
 
 ### Yararlı küçük işleri halledin
 

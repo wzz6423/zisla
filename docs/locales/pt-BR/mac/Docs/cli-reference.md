@@ -174,7 +174,7 @@ zislactl message \
 
 ## `card-update` / `card-list` / `card-remove`
 
-Ative Cartões de status de scripts em Ajustes → Recursos. A opção vem desativada. Os cartões aparecem na aba Início da ilha.
+Os cartões de status enviados pelo zislactl aparecem diretamente na aba Início da ilha, com uma ação rápida opcional.
 
 ```text
 zislactl card-update --id <id> --title <title> --value <value>

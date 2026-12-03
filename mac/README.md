@@ -194,7 +194,7 @@ The AI run list and collapsed state use each tool's official logo to identify it
 
 See the [CLI integration reference](Docs/cli-reference.md) for the protocol.
 
-Enable Script Status Cards under Settings → Features. This setting is off by default. The cards appear on the island’s Home tab.
+Status cards pushed via zislactl appear directly on the island’s Home tab, with an optional quick action.
 
 ## Browser download progress
 

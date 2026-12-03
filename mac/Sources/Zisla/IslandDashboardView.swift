@@ -58,10 +58,8 @@ struct IslandDashboardView: View {
             ForEach(notices.screenRecordingOperations) { notice in
                 screenRecordingOperationCard(notice).transition(cardTransition)
             }
-            if model.settingsStore.settings.scriptStatusCardsEnabled {
-                ForEach(scriptStatusMonitor.cards) { card in
-                    scriptStatusCard(card).transition(cardTransition)
-                }
+            ForEach(scriptStatusMonitor.cards) { card in
+                scriptStatusCard(card).transition(cardTransition)
             }
         }
         .frame(maxWidth: .infinity, alignment: .center)

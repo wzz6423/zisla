@@ -1162,10 +1162,6 @@ final class AppModel: ObservableObject {
         return snapshot
     }
 
-    var dashboardScriptStatusCards: [ScriptStatusCard] {
-        settingsStore.settings.scriptStatusCardsEnabled ? scriptStatusMonitor.cards : []
-    }
-
     var activeDashboardCardCount: Int {
         let settings = settingsStore.settings
         let aiCardCount = DashboardAIWorkSummary.groups(
@@ -1175,7 +1171,7 @@ final class AppModel: ObservableObject {
             ? browserDownloads.snapshots.count : 0
         return [pomodoro.phase != .idle, dashboardMediaItem != nil, hasActiveDownloads].filter { $0 }.count
             + aiCardCount + browserDownloadCount + notices.screenRecordingOperations.count
-            + dashboardScriptStatusCards.count
+            + scriptStatusMonitor.cards.count
     }
 
     private func refreshDashboardPresentation() {
@@ -3560,7 +3556,7 @@ final class AppModel: ObservableObject {
         )
         configureVoiceRecordingCleanup(policy: settings.voiceRecordingCleanupPolicy)
         clipboardHistory.configureCleanup(policy: settings.clipboardHistoryCleanupPolicy)
-        scriptStatusMonitor.setEnabled(settings.scriptStatusCardsEnabled)
+        scriptStatusMonitor.setEnabled(true)
         if settings.aiProgressEnabled {
             aiMonitor.configureAccountBalanceProviders(settings.aiAccountBalanceMonitoredProviders,
                                                        qoderRegions: settings.aiAccountBalanceQoderRegions,

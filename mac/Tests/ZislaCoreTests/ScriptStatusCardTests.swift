@@ -86,15 +86,19 @@ struct ScriptStatusCardTests {
     }
 
     @Test
-    func legacySettingsKeepCardsOffAndSettingRoundTripsIndependently() throws {
-        let old = try JSONDecoder().decode(FeatureSettings.self, from: Data(#"{"aiProgressEnabled":false}"#.utf8))
-        #expect(!old.scriptStatusCardsEnabled)
-        #expect(!FeatureSettings.default.scriptStatusCardsEnabled)
-        let enabled = FeatureSettings(aiProgressEnabled: false, scriptStatusCardsEnabled: true, sideNoticesEnabled: false)
-        let reopened = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(enabled))
-        #expect(reopened.scriptStatusCardsEnabled)
-        #expect(!reopened.aiProgressEnabled)
-        #expect(!reopened.sideNoticesEnabled)
+    func featureSettingsIgnoresRemovedStatusCardKeyAndCLIUsesStatusCardWording() throws {
+        let legacyPayload = Data(#"{"aiProgressEnabled":false,"scriptStatusCardsEnabled":false}"#.utf8)
+        let decoded = try JSONDecoder().decode(FeatureSettings.self, from: legacyPayload)
+        #expect(!decoded.aiProgressEnabled)
+        let encoded = try String(decoding: JSONEncoder().encode(decoded), as: UTF8.self)
+        #expect(!encoded.contains("scriptStatusCardsEnabled"))
+
+        let invalidField = CLIParseError.invalidCardField("--id").description
+        let multipleActions = CLIParseError.multipleCardActions.description
+        #expect(invalidField.contains("状态卡片"))
+        #expect(!invalidField.contains("脚本"))
+        #expect(multipleActions.contains("状态卡片"))
+        #expect(!multipleActions.contains("脚本"))
     }
 
     @Test

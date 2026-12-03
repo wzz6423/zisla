@@ -1174,8 +1174,6 @@ struct SettingsView: View {
                     rowDivider
                     featureToggle("侧翼通知", detail: "", symbol: "bell.badge.fill", keyPath: \.sideNoticesEnabled)
                     rowDivider
-                    featureToggle("脚本状态卡片", detail: "在首页显示 zislactl 推送的状态", symbol: "terminal", keyPath: \.scriptStatusCardsEnabled)
-                    rowDivider
                     featureToggle("锁屏信息", detail: "", symbol: "lock.display", keyPath: \.lockScreenInfoEnabled)
                     rowDivider
                     featureToggle("专注倒计时", detail: "", symbol: "clock", keyPath: \.focusCountdownIslandEnabled)

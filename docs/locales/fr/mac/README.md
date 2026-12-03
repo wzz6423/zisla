@@ -194,7 +194,7 @@ La liste des exécutions d'IA et l'état replié utilisent le logo officiel de c
 
 Consultez la [référence d'intégration CLI](Docs/cli-reference.md) pour le protocole.
 
-Activez Cartes d’état des scripts dans Réglages → Fonctions. L’option est désactivée par défaut. Les cartes apparaissent dans l’onglet Accueil de l’îlot.
+Les cartes d’état envoyées via zislactl apparaissent directement dans l’onglet Accueil de l’îlot, avec une action rapide facultative.
 
 ## Progression des téléchargements des navigateurs
 

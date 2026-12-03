@@ -192,7 +192,7 @@ Provider canonici: `claude`, `codex`, `gemini`, `grok`, `gpt`, `copilot`, `kimi`
 
 Elenco AI e stato compatto usano i loghi ufficiali per identificare la fonte. Vedi il [riferimento CLI](Docs/cli-reference.md).
 
-Attiva Schede di stato degli script in Impostazioni → Funzioni. L’opzione è disattivata per impostazione predefinita. Le schede appaiono nella schermata Inizio dell’isola.
+Le schede di stato inviate con zislactl compaiono direttamente nella schermata Home dell’isola, con un’azione rapida facoltativa.
 
 ## Avanzamento download del browser
 

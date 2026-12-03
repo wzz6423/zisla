@@ -192,7 +192,7 @@ Canonieke providers: `claude`, `codex`, `gemini`, `grok`, `gpt`, `copilot`, `kim
 
 AI-lijst en compacte status gebruiken officiële bronlogo's. Zie de [CLI-referentie](Docs/cli-reference.md).
 
-Schakel Scriptstatuskaarten in via Instellingen → Functies. De instelling staat standaard uit. De kaarten verschijnen onder Start op het eiland.
+Statuskaarten die via zislactl worden verstuurd, verschijnen direct onder Home op het eiland, met optioneel een snelle actie.
 
 ## Browserdownloadvoortgang
 

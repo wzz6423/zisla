@@ -3825,13 +3825,11 @@
 
 "按下 C 复制颜色" = "Rengi kopyalamak için C tuşuna basın";
 
-"脚本状态卡片" = "Betik Durumu Kartları";
-"在首页显示 zislactl 推送的状态" = "zislactl ile gönderilen durumları Ana Sayfa’da göster";
 "复制 SSH 目标" = "SSH Hedefini Kopyala";
 "复制 SSH 命令" = "SSH Komutunu Kopyala";
 "结束 TCP 端口 %ld 的监听" = "TCP Bağlantı Noktası %ld Üzerinde Dinlemeyi Durdur";
 "结束进程" = "İşlemi Sonlandır";
 "%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) yerel TCP bağlantı noktası %ld üzerinde dinliyor.";
 "卡片或监听进程已变更，或系统拒绝了操作。" = "Kart veya dinleyen işlem değişti ya da sistem eylemi reddetti.";
-"无法读取脚本状态卡片" = "Betik durumu kartları okunamadı";
-"脚本状态卡片已达到上限" = "Betik durumu kartı sınırına ulaşıldı";
+"无法读取状态卡片" = "Durum kartları okunamadı";
+"状态卡片已达到上限" = "Durum kartı sınırına ulaşıldı";
