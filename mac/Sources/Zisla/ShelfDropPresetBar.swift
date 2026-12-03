@@ -4,7 +4,7 @@ import ZislaKit
 
 struct ShelfDropPresetBar: View {
     nonisolated static let height: CGFloat = 30
-    nonisolated static let chipHeight: CGFloat = 24
+    nonisolated static let chipHeight: CGFloat = 21
     nonisolated static let chipCornerRadius: CGFloat = IslandSurfaceGeometry.moduleInnerCornerRadius
 
     let presets: [ShelfDropPreset]
