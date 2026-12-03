@@ -29,10 +29,10 @@ Se admite macOS 14 y posteriores. macOS 26 usa Liquid Glass; macOS 14/15 recurre
 
 ### Transferencia por red local
 
-1. En Ajustes → Funciones, activa Transferencia por red local. Está desactivada de forma predeterminada. En la bandeja, haz clic con el botón derecho en un archivo, carpeta o captura guardada, o abre Acciones tras seleccionar varios elementos. Elige Transferencia por red local y pulsa Iniciar la transferencia.
+1. Transferencia por red local está activada de forma predeterminada. Puedes desactivarla en Ajustes → Funciones. En la bandeja, haz clic con el botón derecho en un archivo, carpeta o captura guardada, o abre Acciones tras seleccionar varios elementos. Elige Transferencia por red local, ajusta la validez del enlace entre 1 y 60 minutos (10 por defecto) y pulsa Iniciar la transferencia.
 2. Usa un iPhone, un dispositivo Android o un PC con Windows en la misma red local de confianza. Escanea el código QR o abre el enlace copiado en el navegador y pulsa Descargar. Las carpetas y las selecciones múltiples se descargan en ZIP.
 
-El enlace permite una descarga y caduca a los 10 minutos. Cierra la ventana o desactiva la función para revocarlo. Los archivos se transfieren mediante HTTP sin cifrar.
+El enlace permite una descarga antes de la fecha de caducidad indicada. Si un dispositivo se desconecta de la red local, el enlace queda inaccesible. Un enlace que aún no se ha usado puede volver a funcionar antes de caducar si ambos dispositivos se reconectan y el Mac conserva su dirección. Cierra la ventana o desactiva la función para revocar el enlace. Los archivos se transfieren mediante HTTP sin cifrar.
 
 ### Funciones entre módulos
 

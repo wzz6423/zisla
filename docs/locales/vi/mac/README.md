@@ -29,10 +29,10 @@ Hỗ trợ macOS 14 trở lên. macOS 26 dùng Liquid Glass; 14/15 dùng vật l
 
 ### Chuyển qua mạng nội bộ
 
-1. Trong Cài đặt → Tính năng, bật Chuyển qua mạng nội bộ. Tính năng này mặc định tắt. Trên kệ, bấm chuột phải vào tệp, thư mục hoặc ảnh chụp đã lưu, hoặc mở Tác vụ sau khi chọn nhiều mục. Chọn Chuyển qua mạng nội bộ rồi bấm Bắt đầu chia sẻ.
+1. Chuyển qua mạng nội bộ được bật mặc định. Bạn có thể tắt trong Cài đặt → Tính năng. Trên kệ, bấm chuột phải vào tệp, thư mục hoặc ảnh chụp đã lưu, hoặc mở Tác vụ sau khi chọn nhiều mục. Chọn Chuyển qua mạng nội bộ, đặt thời hạn liên kết từ 1 đến 60 phút (mặc định 10 phút), rồi bấm Bắt đầu chia sẻ.
 2. Trên iPhone, thiết bị Android hoặc PC Windows cùng mạng nội bộ đáng tin cậy, quét mã QR hoặc mở liên kết đã sao chép trong trình duyệt, rồi bấm Tải xuống. Thư mục hoặc nhiều mục được tải dưới dạng ZIP.
 
-Liên kết chỉ tải được một lần và hết hạn sau 10 phút. Đóng cửa sổ hoặc tắt tính năng để thu hồi liên kết. Tệp được gửi qua HTTP không mã hóa.
+Liên kết cho phép tải xuống một lần trước thời điểm hết hạn hiển thị. Nếu một trong hai thiết bị ngắt kết nối mạng nội bộ, bạn sẽ không truy cập được liên kết. Liên kết chưa dùng có thể hoạt động trở lại trước khi hết hạn nếu cả hai thiết bị kết nối lại cùng mạng và máy Mac giữ nguyên địa chỉ. Đóng cửa sổ hoặc tắt tính năng để thu hồi liên kết. Tệp được gửi qua HTTP không mã hóa.
 
 ### Khả năng liên mô-đun
 

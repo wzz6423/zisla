@@ -29,10 +29,10 @@ macOS 14 et versions ultérieures sont pris en charge. macOS 26 utilise Liquid G
 
 ### Transfert sur le réseau local
 
-1. Dans Réglages → Fonctions, activez Transfert sur le réseau local. Cette fonction est désactivée par défaut. Dans le plateau de transfert, faites un clic droit sur un fichier, un dossier ou une capture mise de côté, ou ouvrez Actions après une sélection multiple. Choisissez Transfert sur le réseau local et cliquez sur Démarrer le partage.
+1. Le transfert sur le réseau local est activé par défaut. Vous pouvez le désactiver dans Réglages → Fonctions. Dans le plateau de transfert, faites un clic droit sur un fichier, un dossier ou une capture mise de côté, ou ouvrez Actions après une sélection multiple. Choisissez Transfert sur le réseau local, réglez la validité du lien entre 1 et 60 minutes (10 par défaut), puis cliquez sur Démarrer le partage.
 2. Sur un iPhone, un appareil Android ou un PC Windows connecté au même réseau local de confiance, scannez le code QR ou ouvrez le lien copié dans le navigateur, puis cliquez sur Télécharger. Un dossier ou plusieurs éléments sont téléchargés sous forme de ZIP.
 
-Le lien permet un seul téléchargement et expire au bout de 10 minutes. Fermez la fenêtre ou désactivez la fonction pour le révoquer. Les fichiers sont transférés en HTTP non chiffré.
+Le lien permet un téléchargement avant l’expiration indiquée. Si l’un des appareils quitte le réseau local, le lien devient inaccessible. Un lien inutilisé peut fonctionner à nouveau avant son expiration si les appareils se reconnectent au même réseau et que le Mac garde son adresse. Fermez la fenêtre ou désactivez la fonction pour révoquer le lien. Les fichiers sont transférés en HTTP non chiffré.
 
 ### Fonctionnalités transversales
 

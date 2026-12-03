@@ -84,7 +84,7 @@ export const it = createCatalog({
       shelf: {
         name: 'Scaffale',
         caption:
-          "Tieni i file sullo scaffale per cercare, selezionare e condividere. Crea ZIP o PDF, ridimensiona o converti immagini e invia media alle note o allo studio. Fai clic con il tasto destro su un elemento dello scaffale per fissarlo alla scrivania.",
+          "Tieni i file sullo scaffale per cercare, selezionare e condividere. Crea ZIP o PDF, ridimensiona o converti immagini e invia media alle note o allo studio. Fai clic con il tasto destro su un elemento dello scaffale per fissarlo alla scrivania. Condividi i file selezionati sulla rete locale con un codice QR o un link monouso valido da 1 a 60 minuti. Per scaricare, entrambi i dispositivi devono restare sulla stessa rete locale.",
         points: ['Ricerca e azioni in gruppo', 'Immagini in PDF e Note rapide', 'Modifica video nello studio'],
       },
       clipboard: {
@@ -363,9 +363,9 @@ export const it = createCatalog({
           "Seleziona file o cartelle e scegli la compressione ZIP dal menu contestuale; l’archivio torna sullo scaffale.",
           "Seleziona immagini sullo scaffale e scegli il ridimensionamento o la conversione del formato; esegui gli strumenti immagini e i risultati riusciti tornano sullo scaffale.",
           "Seleziona immagini, video o audio e importali nella libreria dello studio di registrazione; il progetto e la timeline attuali vengono mantenuti.",
-          "In Impostazioni → Funzionalità, attiva Trasferimento sulla rete locale. È disattivato per impostazione predefinita. Nella vaschetta, fai clic destro su un file, una cartella o un'istantanea conservata, oppure apri Azioni dopo una selezione multipla. Seleziona Trasferimento sulla rete locale e premi Avvia condivisione.",
+          "Trasferimento sulla rete locale è attivo per impostazione predefinita. Puoi disattivarlo in Impostazioni → Funzioni. Nella vaschetta, fai clic destro su un file, una cartella o un’istantanea conservata, oppure apri Azioni dopo una selezione multipla. Seleziona Trasferimento sulla rete locale, imposta la validità del link tra 1 e 60 minuti (10 per impostazione predefinita), poi premi Avvia condivisione.",
           "Su un iPhone, un dispositivo Android o un PC Windows collegato alla stessa rete locale fidata, scansiona il codice QR o apri il link copiato nel browser. Premi Scarica. Le cartelle e le selezioni multiple si scaricano in formato ZIP.",
-          "Il link consente un solo download e scade dopo 10 minuti. Chiudi la finestra o disattiva la funzione per revocarlo. I file viaggiano su HTTP senza cifratura."
+          "Il link consente un download prima della scadenza indicata. Se uno dei dispositivi perde la connessione alla rete locale, il link è irraggiungibile. Prima della scadenza, un link inutilizzato può tornare a funzionare se entrambi i dispositivi si riconnettono alla stessa rete e il Mac mantiene lo stesso indirizzo. Chiudi la finestra o disattiva la funzione per revocare il link. I file viaggiano su HTTP senza cifratura."
         ],
         "shortcuts": "Trascina con il puntatore. Il gesto di scuotimento si imposta separatamente; nessuna scorciatoia fissa richiesta.",
         "permissions": "Selettore file e segnalibri sicuri permettono l’accesso ai file scelti. Le catture richiedono Registrazione schermo.",

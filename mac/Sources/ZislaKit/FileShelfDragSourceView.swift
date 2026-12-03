@@ -34,6 +34,7 @@ public struct FileShelfDragSourceView: NSViewRepresentable {
     private var resolveFileURL: (() -> URL?)?
     private var onSelect: (() -> Void)?
     private var makeContextMenu: (() -> NSMenu)?
+    private var presentContextMenu: (@MainActor @Sendable (NSMenu, NSView, () -> Void) -> Void)?
 
     public init(
         payload: TransferPasteboardPayload,
@@ -46,7 +47,8 @@ public struct FileShelfDragSourceView: NSViewRepresentable {
         preparePayload: (() -> TransferPasteboardPayload?)? = nil,
         preparePayloads: (() -> [TransferPasteboardPayload])? = nil,
         onSelect: (() -> Void)? = nil,
-        makeContextMenu: (() -> NSMenu)? = nil
+        makeContextMenu: (() -> NSMenu)? = nil,
+        presentContextMenu: (@MainActor @Sendable (NSMenu, NSView, () -> Void) -> Void)? = nil
     ) {
         self.payload = payload
         self.image = image
@@ -59,6 +61,7 @@ public struct FileShelfDragSourceView: NSViewRepresentable {
         self.preparePayloads = preparePayloads
         self.onSelect = onSelect
         self.makeContextMenu = makeContextMenu
+        self.presentContextMenu = presentContextMenu
     }
 
     public init(filePreview: NSImage, resolveFileURL: @escaping () -> URL?) {
@@ -68,20 +71,20 @@ public struct FileShelfDragSourceView: NSViewRepresentable {
 
     public func makeNSView(context: Context) -> NSView {
         let view = FileShelfDraggingView()
-        configure(view)
+        configure(view, context: context)
         return view
     }
 
     public func updateNSView(_ nsView: NSView, context: Context) {
         guard let view = nsView as? FileShelfDraggingView else { return }
-        configure(view)
+        configure(view, context: context)
     }
 
     public func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSView, context: Context) -> CGSize? {
         proposal.replacingUnspecifiedDimensions()
     }
 
-    private func configure(_ view: FileShelfDraggingView) {
+    private func configure(_ view: FileShelfDraggingView, context: Context) {
         view.payload = payload
         view.image = resolveFileURL == nil ? image : nil
         view.dragImage = resolveFileURL == nil ? nil : image
@@ -95,6 +98,8 @@ public struct FileShelfDragSourceView: NSViewRepresentable {
         view.resolveFileURL = resolveFileURL
         view.onSelect = onSelect
         view.makeContextMenu = makeContextMenu
+        view.presentContextMenu = presentContextMenu
+        view.userInterfaceLayoutDirection = context.environment.layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight
     }
 }
 
@@ -112,7 +117,9 @@ final class FileShelfDraggingView: NSImageView, NSDraggingSource {
     var dragImage: NSImage?
     var onSelect: (() -> Void)?
     var makeContextMenu: (() -> NSMenu)?
+    var presentContextMenu: (@MainActor @Sendable (NSMenu, NSView, () -> Void) -> Void)?
     var onDragEnded: ((NSPoint, NSDragOperation) -> Void)?
+    private weak var presentedContextMenu: NSMenu?
     private var didBeginDragging = false
     private var scopedDragURL: URL?
 
@@ -181,6 +188,28 @@ final class FileShelfDraggingView: NSImageView, NSDraggingSource {
         if !didBeginDragging {
             if let onSelect { if event.clickCount == 1 { onSelect() } }
             else if event.clickCount == 2 { onOpen?() }
+        }
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow !== window { presentedContextMenu?.cancelTracking() }
+        super.viewWillMove(toWindow: newWindow)
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        guard presentedContextMenu == nil else { return }
+        guard let menu = menu(for: event) else {
+            super.rightMouseDown(with: event)
+            return
+        }
+        menu.userInterfaceLayoutDirection = userInterfaceLayoutDirection
+        presentedContextMenu = menu
+        defer { presentedContextMenu = nil }
+        let show = { NSMenu.popUpContextMenu(menu, with: event, for: self) }
+        if let presentContextMenu {
+            presentContextMenu(menu, self, show)
+        } else {
+            show()
         }
     }
 

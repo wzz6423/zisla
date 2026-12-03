@@ -29,10 +29,10 @@ macOS 14 dan lebih baru didukung. macOS 26 memakai Liquid Glass; macOS 14/15 mem
 
 ### Transfer Jaringan Lokal
 
-1. Di Pengaturan → Fitur, aktifkan Transfer Jaringan Lokal. Fitur ini dinonaktifkan secara bawaan. Di baki, klik kanan berkas, folder, atau tangkapan layar yang disimpan, atau buka Tindakan setelah memilih beberapa item. Pilih Transfer Jaringan Lokal lalu klik Mulai Berbagi.
+1. Transfer Jaringan Lokal aktif secara bawaan. Anda dapat menonaktifkannya di Pengaturan → Fitur. Di baki, klik kanan berkas, folder, atau tangkapan layar yang disimpan, atau buka Tindakan setelah memilih beberapa item. Pilih Transfer Jaringan Lokal, atur masa berlaku tautan antara 1 dan 60 menit (bawaan 10 menit), lalu klik Mulai Berbagi.
 2. Gunakan iPhone, perangkat Android, atau PC Windows pada jaringan lokal tepercaya yang sama. Pindai kode QR atau buka tautan yang disalin di peramban, lalu klik Unduh. Folder atau beberapa item diunduh sebagai ZIP.
 
-Tautan ini berlaku untuk satu unduhan dan kedaluwarsa setelah 10 menit. Tutup jendela atau nonaktifkan fitur untuk mencabut tautan. Berkas dikirim melalui HTTP tanpa enkripsi.
+Tautan berlaku untuk satu unduhan sebelum waktu kedaluwarsa yang ditampilkan. Jika salah satu perangkat terputus dari jaringan lokal, tautan tidak dapat diakses. Tautan yang belum digunakan dapat berfungsi kembali sebelum kedaluwarsa jika kedua perangkat tersambung lagi ke jaringan yang sama dan alamat Mac tetap sama. Tutup jendela atau nonaktifkan fitur untuk mencabut tautan. Berkas dikirim melalui HTTP tanpa enkripsi.
 
 ### Kemampuan lintas modul
 

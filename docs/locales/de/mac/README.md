@@ -29,10 +29,10 @@ macOS 14 und neuer werden unterstützt. macOS 26 nutzt Liquid Glass; macOS 14/15
 
 ### LAN-Übertragung
 
-1. Aktiviere in Einstellungen → Funktionen die LAN-Übertragung. Sie ist standardmäßig aus. Klicke in der Übergabeablage mit der rechten Maustaste auf eine Datei, einen Ordner oder ein abgelegtes Bildschirmfoto. Bei einer Mehrfachauswahl öffne das Aktionsmenü. Wähle LAN-Übertragung und klicke auf Teilen starten.
+1. Die LAN-Übertragung ist standardmäßig aktiv. Du kannst sie unter Einstellungen → Funktionen abschalten. Klicke in der Übergabeablage mit der rechten Maustaste auf eine Datei, einen Ordner oder ein abgelegtes Bildschirmfoto. Öffne bei einer Mehrfachauswahl das Aktionsmenü. Wähle LAN-Übertragung und stelle die Linkgültigkeit auf 1 bis 60 Minuten ein (Standard: 10). Klicke auf Teilen starten.
 2. Scanne auf einem iPhone, Android-Gerät oder Windows-PC im selben vertrauenswürdigen lokalen Netzwerk den QR-Code. Du kannst den kopierten Link auch im Browser öffnen. Klicke auf Herunterladen. Ordner oder mehrere Elemente werden als ZIP geladen.
 
-Der Link erlaubt einen Download und läuft nach 10 Minuten ab. Schließe das Fenster oder schalte die LAN-Übertragung aus, um ihn zu widerrufen. Die Dateien werden per unverschlüsseltem HTTP übertragen.
+Der Link erlaubt einen Download bis zum angezeigten Ablauf. Wird eines der Geräte vom lokalen Netzwerk getrennt, ist der Link nicht erreichbar. Verbinden sich beide Geräte wieder mit demselben Netzwerk und behält der Mac seine Adresse, kann ein unbenutzter Link vor Ablauf wieder funktionieren. Schließe das Fenster oder deaktiviere die LAN-Übertragung, um den Link zu widerrufen. Dateien werden per unverschlüsseltem HTTP übertragen.
 
 ### Modulübergreifende Funktionen
 

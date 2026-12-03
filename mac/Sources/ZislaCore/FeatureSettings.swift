@@ -1023,7 +1023,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         mediaEnabled: Bool = true,
         mediaSource: MediaSourcePreference = .automatic,
         fileShelfEnabled: Bool = true,
-        shelfLANTransferEnabled: Bool = false,
+        shelfLANTransferEnabled: Bool = true,
         desktopPinsEnabled: Bool = true,
         fileShelfShakeEnabled: Bool = true,
         aiProgressEnabled: Bool = true,

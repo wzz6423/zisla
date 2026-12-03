@@ -3832,9 +3832,11 @@
 "请选择文件、文件夹或暂存截图" = "Pilih berkas, folder, atau tangkapan layar yang disimpan di baki";
 "请在可信的同一局域网上使用。文件通过未加密的 HTTP 传输。" = "Gunakan jaringan lokal tepercaya yang sama. Berkas dikirim melalui HTTP tanpa enkripsi.";
 "正在准备快传" = "Menyiapkan transfer";
-"在同一局域网扫码或打开链接。链接使用一次，10 分钟后失效。" = "Pindai kode atau buka tautan di jaringan lokal yang sama. Tautan berlaku sekali dan kedaluwarsa setelah 10 menit.";
+"在同一局域网扫码或打开链接。任一设备断开局域网时无法下载。链接限用一次。" = "Pindai kode atau buka tautan di jaringan lokal yang sama. Unduhan tidak tersedia jika salah satu perangkat terputus. Tautan berlaku sekali.";
 "复制链接" = "Salin Tautan";
 "快传链接已使用" = "Tautan transfer sudah digunakan";
 "快传链接已过期" = "Tautan transfer telah kedaluwarsa";
 "开始分享" = "Mulai Berbagi";
 "下载文件" = "Unduh";
+"链接有效期：%ld 分钟" = "Masa berlaku tautan: %ld menit";
+"到期时间：%@" = "Kedaluwarsa pada: %@";

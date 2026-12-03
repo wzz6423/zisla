@@ -267,13 +267,19 @@ test('keep-awake recovery instructions are authored and rendered in every locale
   assert.match(english.showcase.modules.toolbox.caption, /after reopening zisla, turn the feature on and then off/);
 });
 
-test('every shelf guide renders its own LAN transfer instructions', () => {
+test('every shelf overview and guide renders its own LAN transfer details', () => {
   const englishSteps = english.help.guides.shelf.steps.slice(-3);
-  assert.match(englishSteps[0], /off by default.*Start Sharing/);
+  assert.match(englishSteps[0], /on by default.*1 to 60 minutes.*10 by default.*Start Sharing/);
   assert.match(englishSteps[1], /iPhone.*Android.*Windows.*same trusted local network.*ZIP/);
-  assert.match(englishSteps[2], /10 minutes.*revoke.*unencrypted HTTP/);
+  assert.match(englishSteps[2], /Disconnecting either device.*unreachable.*same address.*revoke.*unencrypted HTTP/);
+  assert.match(english.showcase.modules.shelf.caption, /QR code.*1–60 minute expiry.*same local network to download/);
   for (const locale of siteLocales) {
-    const authored = authoredCatalogs.get(locale).help.guides.shelf.steps.slice(-3);
+    const catalog = authoredCatalogs.get(locale);
+    const caption = catalog.showcase.modules.shelf.caption;
+    assert.match(caption, /(?:QR|二维码).*60/, `${locale}: overview covers QR sharing and expiry`);
+    assert.equal(site.getSiteContent(locale).showcase.modules.shelf.caption, caption);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(caption)), `${locale}: overview is rendered`);
+    const authored = catalog.help.guides.shelf.steps.slice(-3);
     assert.equal(authored.length, 3);
     const resolved = site.getSiteContent(locale).help.guides.shelf.steps.slice(-3);
     const { html } = renderHelpInMemory(locale);

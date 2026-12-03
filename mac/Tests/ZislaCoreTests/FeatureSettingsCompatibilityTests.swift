@@ -3,14 +3,19 @@ import Testing
 @testable import ZislaCore
 
 struct FeatureSettingsCompatibilityTests {
-    @Test func shelfLANTransferIsOptInAndSurvivesSettingsRoundTrip() throws {
-        #expect(!FeatureSettings.default.shelfLANTransferEnabled)
-        let legacy = try JSONDecoder().decode(FeatureSettings.self, from: Data(#"{"fileShelfEnabled":true}"#.utf8))
-        #expect(!legacy.shelfLANTransferEnabled)
-        let enabled = FeatureSettings(fileShelfEnabled: false, shelfLANTransferEnabled: true)
-        let restored = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(enabled))
-        #expect(restored.shelfLANTransferEnabled)
-        #expect(!restored.fileShelfEnabled)
+    @Test func shelfLANTransferDefaultsOnAndPreservesExplicitChoices() throws {
+        #expect(FeatureSettings.default.shelfLANTransferEnabled)
+        let decoder = JSONDecoder()
+        for json in ["{}", #"{"fileShelfEnabled":false}"#, #"{"shelfLANTransferEnabled":null}"#] {
+            let legacy = try decoder.decode(FeatureSettings.self, from: Data(json.utf8))
+            #expect(legacy.shelfLANTransferEnabled)
+        }
+        for enabled in [false, true] {
+            let explicit = FeatureSettings(fileShelfEnabled: false, shelfLANTransferEnabled: enabled)
+            let restored = try decoder.decode(FeatureSettings.self, from: JSONEncoder().encode(explicit))
+            #expect(restored.shelfLANTransferEnabled == enabled)
+            #expect(!restored.fileShelfEnabled)
+        }
     }
 
     @Test(arguments: [false, true], [false, true])

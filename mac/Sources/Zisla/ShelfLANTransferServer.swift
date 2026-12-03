@@ -145,7 +145,7 @@ enum ShelfLANHTTP {
 // The listener, its connections and the file handle are confined to the same serial queue.
 final class ShelfLANTransferServer: @unchecked Sendable {
     enum Event: Equatable, Sendable {
-        case ready(URL), completed, expired, failed
+        case ready(URL, expiresAt: Date), completed, expired, failed
     }
 
     private let queue = DispatchQueue(label: "dev.wzz.zisla.shelf-lan-transfer", qos: .userInitiated)
@@ -163,7 +163,7 @@ final class ShelfLANTransferServer: @unchecked Sendable {
     private var receiver: NWConnection?
     private var stopped = false
 
-    init(address: ShelfLANAddress, file: ShelfLANTransferFile, page: Data, lifetime: TimeInterval = 600,
+    init(address: ShelfLANAddress, file: ShelfLANTransferFile, page: Data, lifetime: TimeInterval,
          report: @escaping @Sendable (Event) -> Void) throws {
         self.address = address
         self.file = file
@@ -194,19 +194,27 @@ final class ShelfLANTransferServer: @unchecked Sendable {
         guard !stopped else { return }
         switch state {
         case .ready:
-            guard authority == nil, let port = listener.port else { return }
+            guard let port = listener.port else { finish(.failed); return }
             let authority = "\(address.host.debugDescription):\(port.rawValue)"
+            if let originalAuthority = self.authority {
+                if originalAuthority != authority { finish(.failed) }
+                return
+            }
             guard let url = URL(string: "http://\(authority)\(route)") else { finish(.failed); return }
             self.authority = authority
             let deadline = ContinuousClock.now.advanced(by: .seconds(lifetime))
             self.deadline = deadline
+            let expiresAt = Date().addingTimeInterval(lifetime)
             expiry = Task { [weak self] in
                 do { try await Task.sleep(until: deadline, clock: .continuous) }
                 catch { return }
                 self?.queue.async { [weak self] in self?.finish(.expired) }
             }
-            report(.ready(url))
-        case .failed, .waiting:
+            report(.ready(url, expiresAt: expiresAt))
+        case .waiting:
+            // A published link can still work after the same endpoint returns.
+            if authority == nil { finish(.failed) }
+        case .failed:
             finish(.failed)
         default:
             break

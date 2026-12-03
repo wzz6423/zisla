@@ -3832,9 +3832,11 @@
 "请选择文件、文件夹或暂存截图" = "Chọn tệp, thư mục hoặc ảnh chụp màn hình đã lưu trên kệ";
 "请在可信的同一局域网上使用。文件通过未加密的 HTTP 传输。" = "Dùng cùng một mạng nội bộ đáng tin cậy. Tệp được gửi qua HTTP không mã hóa.";
 "正在准备快传" = "Đang chuẩn bị chuyển tệp";
-"在同一局域网扫码或打开链接。链接使用一次，10 分钟后失效。" = "Quét mã hoặc mở liên kết trên cùng mạng nội bộ. Liên kết chỉ dùng một lần và hết hạn sau 10 phút.";
+"在同一局域网扫码或打开链接。任一设备断开局域网时无法下载。链接限用一次。" = "Quét mã hoặc mở liên kết trên cùng mạng nội bộ. Nếu một trong hai thiết bị ngắt kết nối thì không thể tải xuống. Liên kết chỉ dùng một lần.";
 "复制链接" = "Sao chép liên kết";
 "快传链接已使用" = "Liên kết chuyển tệp đã được dùng";
 "快传链接已过期" = "Liên kết chuyển tệp đã hết hạn";
 "开始分享" = "Bắt đầu chia sẻ";
 "下载文件" = "Tải xuống";
+"链接有效期：%ld 分钟" = "Hiệu lực của liên kết: %ld phút";
+"到期时间：%@" = "Hết hạn lúc: %@";

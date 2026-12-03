@@ -170,15 +170,22 @@ struct ShelfLANTransferTests {
         #expect(await events.next() == .completed)
     }
 
-    @Test func expirationRevokesUnusedLink() async throws {
+    @Test(arguments: [0.1, 0.3])
+    func configuredExpirationRevokesTheUnusedLink(lifetime: TimeInterval) async throws {
         let root = try Self.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let file = root.appendingPathComponent("file")
         try Data().write(to: file)
-        let (server, stream) = try Self.startServer(file, lifetime: 0.1)
+        let started = Date()
+        let (server, stream) = try Self.startServer(file, lifetime: lifetime)
         defer { server.cancel() }
         var events = stream.makeAsyncIterator()
-        let url = try Self.readyURL(await events.next())
+        guard case .ready(let url, let expiry) = await events.next() else {
+            Issue.record("Expected the listener to report its deadline")
+            return
+        }
+        #expect(expiry >= started.addingTimeInterval(lifetime))
+        #expect(expiry <= Date().addingTimeInterval(lifetime))
         #expect(await events.next() == .expired)
         let session = Self.client()
         defer { session.invalidateAndCancel() }
@@ -212,7 +219,7 @@ struct ShelfLANTransferTests {
         #expect(await retryEvents.next() == .completed)
     }
 
-    @Test @MainActor func defaultOffMissingNetworkAndUnsupportedSelectionStayIdleUntilExplicitStart() async throws {
+    @Test @MainActor func defaultOnAndExplicitOptOutDoNotProbeUntilRequested() async throws {
         let root = try Self.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let settings = try Self.settings()
@@ -222,6 +229,8 @@ struct ShelfLANTransferTests {
         try #require(shelf.add([file]) == 1)
         var lookups = 0
         let transfer = ShelfLANTransfer(shelf: shelf, settings: settings, address: { lookups += 1; return nil })
+        #expect(transfer.isEnabled && transfer.state == .idle && lookups == 0)
+        settings.settings.shelfLANTransferEnabled = false
         transfer.start(shelf.items, language: .english)
         #expect(!transfer.isEnabled && transfer.state == .idle && lookups == 0)
 
@@ -235,7 +244,8 @@ struct ShelfLANTransferTests {
         #expect(lookups == 1)
     }
 
-    @Test @MainActor func disablingAndClosingRevokeTheListenerAndCanShareAgain() async throws {
+    @Test(arguments: [1, 60]) @MainActor
+    func selectedMinutesReachTheListenerAndDisablingRevokesIt(minutes: Int) async throws {
         let root = try Self.temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let settings = try Self.settings()
@@ -251,9 +261,15 @@ struct ShelfLANTransferTests {
         defer { subscription.cancel(); updates.finish() }
         var state = states.makeAsyncIterator()
         #expect(await state.next() == .idle)
-        transfer.start(shelf.items, language: .english)
+        let started = Date()
+        transfer.start(shelf.items, language: .english, expiresAfterMinutes: minutes)
         #expect(await state.next() == .preparing)
-        let first = try Self.activeURL(await state.next())
+        guard case .ready(let first, let expiry) = await state.next() else {
+            Issue.record("Expected a ready link with the chosen expiry")
+            return
+        }
+        #expect(expiry >= started.addingTimeInterval(TimeInterval(minutes * 60)))
+        #expect(expiry <= Date().addingTimeInterval(TimeInterval(minutes * 60)))
         settings.settings.shelfLANTransferEnabled = false
         #expect(transfer.state == .idle)
         #expect(await state.next() == .idle)
@@ -402,12 +418,12 @@ struct ShelfLANTransferTests {
     }
 
     private static func readyURL(_ event: ShelfLANTransferServer.Event?) throws -> URL {
-        guard case .ready(let url) = event else { throw CocoaError(.fileReadUnknown) }
+        guard case .ready(let url, _) = event else { throw CocoaError(.fileReadUnknown) }
         return url
     }
 
     private static func activeURL(_ state: ShelfLANTransfer.State?) throws -> URL {
-        guard case .ready(let url) = state else {
+        guard case .ready(let url, _) = state else {
             Issue.record("Expected a listening link. Observed \(String(describing: state))")
             throw CocoaError(.fileReadUnknown)
         }

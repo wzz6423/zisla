@@ -29,10 +29,10 @@ Sono supportati macOS 14 e successivi. macOS 26 usa Liquid Glass; macOS 14/15 us
 
 ### Trasferimento sulla rete locale
 
-1. In Impostazioni → Funzionalità, attiva Trasferimento sulla rete locale. È disattivato per impostazione predefinita. Nella vaschetta, fai clic destro su un file, una cartella o un'istantanea conservata, oppure apri Azioni dopo una selezione multipla. Seleziona Trasferimento sulla rete locale e premi Avvia condivisione.
+1. Trasferimento sulla rete locale è attivo per impostazione predefinita. Puoi disattivarlo in Impostazioni → Funzioni. Nella vaschetta, fai clic destro su un file, una cartella o un’istantanea conservata, oppure apri Azioni dopo una selezione multipla. Seleziona Trasferimento sulla rete locale, imposta la validità del link tra 1 e 60 minuti (10 per impostazione predefinita), poi premi Avvia condivisione.
 2. Su un iPhone, un dispositivo Android o un PC Windows collegato alla stessa rete locale fidata, scansiona il codice QR o apri il link copiato nel browser. Premi Scarica. Le cartelle e le selezioni multiple si scaricano in formato ZIP.
 
-Il link consente un solo download e scade dopo 10 minuti. Chiudi la finestra o disattiva la funzione per revocarlo. I file viaggiano su HTTP senza cifratura.
+Il link consente un download prima della scadenza indicata. Se uno dei dispositivi perde la connessione alla rete locale, il link è irraggiungibile. Prima della scadenza, un link inutilizzato può tornare a funzionare se entrambi i dispositivi si riconnettono alla stessa rete e il Mac mantiene lo stesso indirizzo. Chiudi la finestra o disattiva la funzione per revocare il link. I file viaggiano su HTTP senza cifratura.
 
 ### Funzioni tra moduli
 

@@ -3831,9 +3831,11 @@
 "请选择文件、文件夹或暂存截图" = "Select files, folders, or stashed screenshots";
 "请在可信的同一局域网上使用。文件通过未加密的 HTTP 传输。" = "Use the same trusted local network. Files are sent over unencrypted HTTP.";
 "正在准备快传" = "Preparing transfer";
-"在同一局域网扫码或打开链接。链接使用一次，10 分钟后失效。" = "Scan the code or open the link on the same local network. The link works once and expires after 10 minutes.";
+"在同一局域网扫码或打开链接。任一设备断开局域网时无法下载。链接限用一次。" = "Scan the code or open the link on the same local network. Downloads are unavailable if either device disconnects. The link works once.";
 "复制链接" = "Copy Link";
 "快传链接已使用" = "The transfer link was used";
 "快传链接已过期" = "The transfer link expired";
 "开始分享" = "Start Sharing";
 "下载文件" = "Download";
+"链接有效期：%ld 分钟" = "Link validity: %ld min";
+"到期时间：%@" = "Expires at: %@";

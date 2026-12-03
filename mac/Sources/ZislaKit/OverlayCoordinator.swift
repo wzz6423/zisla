@@ -21,6 +21,7 @@ public final class OverlayCoordinator: NSObject {
         didSet {
             if oldValue != activeDisplayID {
                 transientWindows.removeAll()
+                cancelTrackedMenu()
                 reportActiveLayout()
             }
         }
@@ -81,6 +82,7 @@ public final class OverlayCoordinator: NSObject {
         weak var anchor: NSView?
     }
     private var transientWindows: [UUID: TransientWindow] = [:]
+    private weak var trackedMenu: NSMenu?
     private var awaitsPointerEntry = false
     private var stopsAfterTransientReveal = false
     private var isPinned = false
@@ -226,6 +228,7 @@ public final class OverlayCoordinator: NSObject {
         cancelPendingPanelCollapse()
         cancelPointerRevalidation()
         endPointerEntryGrace()
+        cancelTrackedMenu()
         let wasVisible = panel?.isVisible == true
         panel?.keepsNativeGlassActive = false
         panel?.allowsKeyWindow = false
@@ -459,6 +462,7 @@ public final class OverlayCoordinator: NSObject {
               !(isHoverActivationSuspended && hoverSuspendedDisplayID == nil),
               !isScreenshotCaptureInProgress
         else { return }
+        guard trackedMenu == nil else { return }
         lastPointerLocation = point
         if !layouts.contains(where: { contains(point, in: $0.screenFrame) }) {
             refreshScreensIfNeeded()
@@ -575,6 +579,40 @@ public final class OverlayCoordinator: NSObject {
         updateInteractionHold()
     }
 
+    public func withAttachedMenuTracking(_ menu: NSMenu, from anchor: NSView, show: () -> Void) {
+        let tracked = beginAttachedMenuTracking(menu, from: anchor)
+        defer { if tracked { endAttachedMenuTracking(menu) } }
+        show()
+    }
+
+    @discardableResult
+    public func beginAttachedMenuTracking(_ menu: NSMenu, from anchor: NSView) -> Bool {
+        // Only the menu opened by this panel can pause its hover handling.
+        guard let panel, anchor.window === panel, panel.isVisible, !panel.ignoresMouseEvents, trackedMenu == nil else {
+            return false
+        }
+        trackedMenu = menu
+        endPointerEntryGrace()
+        cancelScheduledCollapse()
+        return true
+    }
+
+    public func endAttachedMenuTracking(_ menu: NSMenu) {
+        guard trackedMenu === menu else { return }
+        trackedMenu = nil
+        let wasInside = isPointerInside
+        handlePointer(at: pointerLocationProvider())
+        if !wasInside, !isPointerInside, reducer.state.visibility == .expanded {
+            process(reducer.send(.pointerExited))
+        }
+    }
+
+    private func cancelTrackedMenu() {
+        let menu = trackedMenu
+        trackedMenu = nil
+        menu?.cancelTracking()
+    }
+
     public func setTransientInteractionWindow(_ window: NSWindow?, anchor: NSView?, id: UUID) {
         if let window, let anchor,
            reducer.state.visibility == .expanded || reducer.state.visibility == .pinned {
@@ -635,6 +673,7 @@ public final class OverlayCoordinator: NSObject {
         isHoverActivationSuspended = suspended
         hoverSuspendedDisplayID = displayID
         if suspended, displayID == nil || displayID == activeDisplayID {
+            cancelTrackedMenu()
             endPointerEntryGrace()
             if isPointerInside {
                 isPointerInside = false
@@ -658,6 +697,7 @@ public final class OverlayCoordinator: NSObject {
         guard isScreenshotActive != active else { return }
         isScreenshotActive = active
         if active {
+            cancelTrackedMenu()
             cancelScheduledCollapse()
             cancelPendingPanelCollapse()
             cancelPointerRevalidation()
@@ -674,6 +714,7 @@ public final class OverlayCoordinator: NSObject {
         guard isScreenLocked != locked else { return }
         isScreenLocked = locked
         if locked {
+            cancelTrackedMenu()
             cancelScheduledCollapse()
             cancelPendingPanelCollapse()
             cancelPointerRevalidation()
@@ -737,6 +778,7 @@ public final class OverlayCoordinator: NSObject {
         isVoiceRecording = recording
 
         if recording, !wasRecording {
+            cancelTrackedMenu()
             selectActiveDisplay(at: point)
             updateInteractionHold()
             endPointerEntryGrace()
@@ -890,7 +932,7 @@ public final class OverlayCoordinator: NSObject {
         at point: CGPoint,
         interaction: PointerEdgeMonitor.Interaction
     ) {
-        guard !isScreenLocked, !isVoiceRecording else { return }
+        guard !isScreenLocked, !isVoiceRecording, trackedMenu == nil else { return }
         switch interaction {
         case .dragging(let hasSupportedPayload):
             guard hasSupportedPayload else {
@@ -937,6 +979,7 @@ public final class OverlayCoordinator: NSObject {
                 presentCurrentLayout()
                 onVisibilityChanged?(true)
             case .collapse:
+                cancelTrackedMenu()
                 transientWindows.removeAll()
                 // The host view completes the center-mask animation within the fixed expanded size; on collapse
                 // only the hit-testing is disabled — avoids touching the visible NSPanel's frame, which would

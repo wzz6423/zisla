@@ -8,8 +8,11 @@ import ZislaKit
 @MainActor
 final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
     enum State: Equatable {
-        case idle, preparing, ready(URL), completed, expired, failed(String)
+        case idle, preparing, ready(URL, expiresAt: Date), completed, expired, failed(String)
     }
+
+    static let defaultExpiryMinutes = 10
+    static let expiryMinutes = 1...60
 
     @Published private(set) var state: State = .idle
 
@@ -58,7 +61,7 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
         let ids = items.map(\.id)
         if window != nil, windowItems != ids { stop() }
         if window == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 405),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 480),
                                   styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.title = AppLocalization.string("局域网快传", language: language)
@@ -74,7 +77,7 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
         window?.makeKeyAndOrderFront(nil)
     }
 
-    func start(_ items: [FileShelfItem], language: AppLanguage) {
+    func start(_ items: [FileShelfItem], language: AppLanguage, expiresAfterMinutes: Int = defaultExpiryMinutes) {
         guard isEnabled, operationID == nil else { return }
         guard ShelfContextAction.compressFiles.supports(items) else {
             state = .failed(ShelfContextActionError.unsupportedSelection.localizedDescription)
@@ -85,6 +88,7 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
             return
         }
 
+        let minutes = min(max(expiresAfterMinutes, Self.expiryMinutes.lowerBound), Self.expiryMinutes.upperBound)
         let id = UUID()
         operationID = id
         state = .preparing
@@ -98,7 +102,7 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
                 try Task.checkCancellation()
                 let page = ShelfLANHTTP.preview(filename: file.name, button: AppLocalization.string("下载文件", language: language),
                                                 locale: language.rawValue, rightToLeft: language.isRightToLeft)
-                let server = try ShelfLANTransferServer(address: address, file: file, page: page) { [weak self] event in
+                let server = try ShelfLANTransferServer(address: address, file: file, page: page, lifetime: TimeInterval(minutes * 60)) { [weak self] event in
                     Task { @MainActor in self?.handle(event, id: id, language: language) }
                 }
                 self.server = server
@@ -142,8 +146,8 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
     private func handle(_ event: ShelfLANTransferServer.Event, id: UUID, language: AppLanguage) {
         guard operationID == id else { return }
         switch event {
-        case .ready(let url):
-            state = .ready(url)
+        case .ready(let url, let expiresAt):
+            state = .ready(url, expiresAt: expiresAt)
             return
         case .completed:
             state = .completed
@@ -198,6 +202,7 @@ private struct ShelfLANTransferView: View {
     let items: [FileShelfItem]
     let language: AppLanguage
     @State private var copiedURL: URL?
+    @State private var expiryMinutes = ShelfLANTransfer.defaultExpiryMinutes
 
     var body: some View {
         VStack(spacing: 14) {
@@ -205,7 +210,7 @@ private struct ShelfLANTransferView: View {
             VStack(spacing: 12) { content }
             Spacer(minLength: 0)
             HStack {
-                if case let .ready(url) = transfer.state { copyButton(url) }
+                if case let .ready(url, _) = transfer.state { copyButton(url) }
                 Button(AppLocalization.string(closeTitle, language: language), action: transfer.stop)
                     .keyboardShortcut(.cancelAction)
             }
@@ -228,7 +233,7 @@ private struct ShelfLANTransferView: View {
         case .preparing:
             ProgressView()
             AppLocalizedText("正在准备快传")
-        case .ready(let url):
+        case .ready(let url, let expiresAt):
             selectionSummary
             if let image = ShelfLANTransfer.qrImage(url) {
                 Image(decorative: image, scale: 4)
@@ -237,8 +242,9 @@ private struct ShelfLANTransferView: View {
                     .frame(width: 196, height: 196)
                     .accessibilityHidden(true)
             }
-            AppLocalizedText("在同一局域网扫码或打开链接。链接使用一次，10 分钟后失效。")
+            AppLocalizedText("在同一局域网扫码或打开链接。任一设备断开局域网时无法下载。链接限用一次。")
                 .foregroundStyle(.secondary)
+            AppLocalizedFormatText("到期时间：%@", expiresAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: language.locale)))
             Text(verbatim: url.absoluteString)
                 .font(.system(.caption, design: .monospaced))
                 .textSelection(.enabled)
@@ -278,11 +284,17 @@ private struct ShelfLANTransferView: View {
     }
 
     private var startButton: some View {
-        Button(AppLocalization.string("开始分享", language: language)) {
-            copiedURL = nil
-            transfer.start(items, language: language)
+        VStack(spacing: 12) {
+            Stepper(value: $expiryMinutes, in: ShelfLANTransfer.expiryMinutes) {
+                AppLocalizedFormatText("链接有效期：%ld 分钟", expiryMinutes)
+            }
+            .fixedSize()
+            Button(AppLocalization.string("开始分享", language: language)) {
+                copiedURL = nil
+                transfer.start(items, language: language, expiresAfterMinutes: expiryMinutes)
+            }
+            .buttonStyle(.borderedProminent)
+            .keyboardShortcut(.defaultAction)
         }
-        .buttonStyle(.borderedProminent)
-        .keyboardShortcut(.defaultAction)
     }
 }

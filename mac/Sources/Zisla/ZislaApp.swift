@@ -428,9 +428,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         .environment(\.islandTransientWindowChanged) { [weak self] id, window, anchor in
             self?.overlayCoordinator?.setTransientInteractionWindow(window, anchor: anchor, id: id)
         }
-        let hostingView = NSHostingView(
+        .environment(\.islandMenuTracking) { [weak self] menu, anchor, show in
+            if let coordinator = self?.overlayCoordinator {
+                coordinator.withAttachedMenuTracking(menu, from: anchor, show: show)
+            } else {
+                show()
+            }
+        }
+        let hostingView = IslandMenuTrackingHostingView(
             rootView: AppLanguageEnvironment(languageStore: model.languageStore, content: rootView)
         )
+        hostingView.onWillOpenMenu = { [weak self] menu, anchor in
+            self?.overlayCoordinator?.beginAttachedMenuTracking(menu, from: anchor)
+        }
+        hostingView.onDidCloseMenu = { [weak self] menu in
+            self?.overlayCoordinator?.endAttachedMenuTracking(menu)
+        }
         hostingView.sizingOptions = []
         let engine = ScreenLayoutEngine(configuration: ScreenLayoutConfiguration(
             simulatedIslandSize: CGSize(width: 240, height: 34),

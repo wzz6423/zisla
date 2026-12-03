@@ -3832,9 +3832,11 @@
 "请选择文件、文件夹或暂存截图" = "Selecteer bestanden, mappen of bewaarde schermafbeeldingen";
 "请在可信的同一局域网上使用。文件通过未加密的 HTTP 传输。" = "Gebruik hetzelfde vertrouwde lokale netwerk. Bestanden worden via onversleuteld HTTP verzonden.";
 "正在准备快传" = "Overdracht voorbereiden";
-"在同一局域网扫码或打开链接。链接使用一次，10 分钟后失效。" = "Scan de code of open de link op hetzelfde lokale netwerk. De link werkt één keer en verloopt na 10 minuten.";
+"在同一局域网扫码或打开链接。任一设备断开局域网时无法下载。链接限用一次。" = "Scan de code of open de link op hetzelfde lokale netwerk. Als een apparaat de verbinding verliest, kun je niet downloaden. De link werkt één keer.";
 "复制链接" = "Link kopiëren";
 "快传链接已使用" = "De overdrachtslink is gebruikt";
 "快传链接已过期" = "De overdrachtslink is verlopen";
 "开始分享" = "Delen starten";
 "下载文件" = "Downloaden";
+"链接有效期：%ld 分钟" = "Geldigheid van link: %ld min";
+"到期时间：%@" = "Verloopt op: %@";

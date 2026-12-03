@@ -84,7 +84,7 @@ export const ptBR = createCatalog({
       shelf: {
         name: 'Prateleira',
         caption:
-          "Guarde arquivos na prateleira para pesquisar, selecionar e compartilhar. Crie ZIP ou PDF, redimensione ou converta imagens e envie mídia para notas ou estúdio. Clique com o botão direito em um item da prateleira para fixá-lo na mesa.",
+          "Guarde arquivos na prateleira para pesquisar, selecionar e compartilhar. Crie ZIP ou PDF, redimensione ou converta imagens e envie mídia para notas ou estúdio. Clique com o botão direito em um item da prateleira para fixá-lo na mesa. Compartilhe os arquivos selecionados pela rede local com um código QR ou link de uso único, válido de 1 a 60 minutos. Para baixar, os dois dispositivos precisam permanecer na mesma rede local.",
         points: ['Busca e ações em lote', 'Imagens para PDF e Notas rápidas', 'Editar vídeos no estúdio'],
       },
       clipboard: {
@@ -363,9 +363,9 @@ export const ptBR = createCatalog({
           "Selecione arquivos ou pastas e escolha a compactação ZIP no menu de contexto; o arquivo volta à prateleira.",
           "Selecione imagens da prateleira e escolha redimensionar ou converter o formato; execute as ferramentas de imagem e os resultados concluídos voltam à prateleira.",
           "Selecione imagens, vídeo ou áudio e importe para a biblioteca do estúdio de gravação; o projeto e a linha do tempo atuais são mantidos.",
-          "Em Ajustes → Recursos, ative Transferência pela rede local. O recurso fica desativado por padrão. Na bandeja, clique com o botão direito em um arquivo, pasta ou captura guardada. Após selecionar vários itens, abra Ações. Escolha Transferência pela rede local e clique em Iniciar compartilhamento.",
+          "Transferência pela rede local fica ativada por padrão. Você pode desativá-la em Ajustes → Recursos. Na bandeja, clique com o botão direito em um arquivo, pasta ou captura guardada. Após selecionar vários itens, abra Ações. Escolha Transferência pela rede local, defina a validade do link de 1 a 60 minutos (10 por padrão) e clique em Iniciar compartilhamento.",
           "Em um iPhone, dispositivo Android ou PC Windows na mesma rede local de confiança, escaneie o código QR ou abra o link copiado no navegador e clique em Baixar. Pastas e seleções múltiplas são baixadas como ZIP.",
-          "O link permite apenas um download e expira em 10 minutos. Feche a janela ou desative o recurso para revogá-lo. Os arquivos são enviados por HTTP sem criptografia."
+          "O link permite um download antes do horário de expiração indicado. Se um dos dispositivos perder a conexão com a rede local, o link fica inacessível. Um link ainda não usado pode voltar a funcionar antes de expirar se os dispositivos se reconectarem à mesma rede e o Mac mantiver o endereço. Feche a janela ou desative o recurso para revogar o link. Os arquivos são enviados por HTTP sem criptografia."
         ],
         "shortcuts": "Arraste com o ponteiro. Agitar para soltar é configurável separadamente; não exige atalho fixo.",
         "permissions": "O seletor e os marcadores seguros permitem acesso aos arquivos escolhidos. Capturas exigem Gravação de Tela.",
