@@ -3,6 +3,9 @@ import ZislaCore
 import ZislaKit
 
 struct ShelfDropPresetBar: View {
+    nonisolated static let height: CGFloat = 30
+    nonisolated static let chipCornerRadius: CGFloat = IslandSurfaceGeometry.moduleInnerCornerRadius
+
     let presets: [ShelfDropPreset]
     @ObservedObject var contextActions: ShelfContextActions
     var applyToSelection: ((ShelfDropPreset.ID) -> Void)?
@@ -20,7 +23,7 @@ struct ShelfDropPresetBar: View {
             .padding(.horizontal, 8)
         }
         .scrollIndicators(.never)
-        .frame(height: 30)
+        .frame(height: Self.height)
     }
 }
 
@@ -59,7 +62,8 @@ private struct ShelfDropPresetTarget: View {
     }
 
     private var label: some View {
-        Label {
+        let shape = RoundedRectangle(cornerRadius: ShelfDropPresetBar.chipCornerRadius, style: .continuous)
+        return Label {
             Text(verbatim: preset.name).lineLimit(1)
         } icon: {
             Image(systemName: preset.action.symbol)
@@ -67,8 +71,7 @@ private struct ShelfDropPresetTarget: View {
         .font(.system(size: 11, weight: .medium))
         .padding(.horizontal, 8)
         .frame(minWidth: 85, maxWidth: 150, minHeight: 25)
-        .background(targeted && !busy ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.09),
-                    in: RoundedRectangle(cornerRadius: 6))
-        .contentShape(RoundedRectangle(cornerRadius: 6))
+        .background(targeted && !busy ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.09), in: shape)
+        .contentShape(shape)
     }
 }

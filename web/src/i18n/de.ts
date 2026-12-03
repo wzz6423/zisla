@@ -82,8 +82,8 @@ export const de: SiteContent = {
       shelf: {
         name: 'Ablage',
         caption:
-          "Dateien auf der Ablage suchen, auswählen und teilen. ZIP oder PDF erstellen, Bilder skalieren oder konvertieren und an Notizen oder das Studio senden. Klicken Sie mit der rechten Maustaste auf einen Eintrag in der Ablage, um ihn auf dem Schreibtisch anzuheften.",
-        points: ['Suche und Sammelaktionen', 'Bilder als PDF und Schnellnotizen', 'Videos im Studio bearbeiten'],
+          "Dateien auf der Ablage suchen, auswählen und teilen. ZIP oder PDF erstellen, Bilder skalieren oder konvertieren und an Notizen oder das Studio senden. Klicken Sie mit der rechten Maustaste auf einen Eintrag in der Ablage, um ihn auf dem Schreibtisch anzuheften. Aktivieren Sie in den Einstellungen die Ablagevorgaben, um Dateien per Ziehen auf eine Vorgabe in der Ablage oder im Schüttelfenster – oder per Klick für ausgewählte Einträge – direkt in einen Zielordner zu kopieren, als ZIP zu komprimieren oder Bilder zu konvertieren.",
+        points: ['Suche, Sammelaktionen und Ablagevorgaben', 'Bilder als PDF und Schnellnotizen', 'Videos im Studio bearbeiten'],
       },
       clipboard: {
         name: 'Zwischenablage',

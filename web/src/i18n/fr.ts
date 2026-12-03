@@ -83,8 +83,8 @@ export const fr: SiteContent = {
       shelf: {
         name: 'Casier',
         caption:
-          "Gardez vos fichiers sur l’étagère pour chercher, sélectionner et partager. Créez un ZIP ou PDF, redimensionnez ou convertissez les images, puis envoyez vers les notes ou le studio. Faites un clic droit sur un élément du casier pour l’épingler sur le bureau.",
-        points: ['Recherche et actions groupées', 'Images vers PDF et Notes rapides', 'Montage vidéo dans le studio'],
+          "Gardez vos fichiers sur l’étagère pour chercher, sélectionner et partager. Créez un ZIP ou PDF, redimensionnez ou convertissez les images, puis envoyez vers les notes ou le studio. Faites un clic droit sur un élément du casier pour l’épingler sur le bureau. Activez les Préréglages de dépôt dans les réglages pour copier dans un dossier, compresser en ZIP ou convertir des images vers la destination choisie en les déposant sur un préréglage de l’étagère ou de la fenêtre de secousse, ou en cliquant dessus pour les fichiers sélectionnés.",
+        points: ['Recherche, actions groupées et Préréglages de dépôt', 'Images vers PDF et Notes rapides', 'Montage vidéo dans le studio'],
       },
       clipboard: {
         name: 'Presse-papiers',

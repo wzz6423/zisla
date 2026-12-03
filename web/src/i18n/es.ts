@@ -84,8 +84,8 @@ export const es = createCatalog({
       shelf: {
         name: 'Bandeja',
         caption:
-          "Guarda archivos en la bandeja para buscar, seleccionar y compartir. Crea ZIP o PDF, cambia tamaño o formato de imágenes y envía medios a notas o al estudio. Haz clic con el botón derecho en un elemento de la bandeja para fijarlo en el escritorio.",
-        points: ['Búsqueda y acciones por lotes', 'Imágenes a PDF y Notas rápidas', 'Edición de vídeo en el estudio'],
+          "Guarda archivos en la bandeja para buscar, seleccionar y compartir. Crea ZIP o PDF, cambia tamaño o formato de imágenes y envía medios a notas o al estudio. Haz clic con el botón derecho en un elemento de la bandeja para fijarlo en el escritorio. Activa Preajustes de arrastre en Ajustes para copiar a una carpeta, comprimir en ZIP o convertir imágenes en la carpeta de destino al soltar archivos sobre un preajuste de la bandeja o la ventana al agitar, o al hacer clic sobre elementos seleccionados.",
+        points: ['Búsqueda, lotes y Preajustes de arrastre', 'Imágenes a PDF y Notas rápidas', 'Edición de vídeo en el estudio'],
       },
       clipboard: {
         name: 'Portapapeles',

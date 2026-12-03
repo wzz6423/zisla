@@ -3833,6 +3833,7 @@
 "编辑投放预设" = "Ablagevorgabe bearbeiten";
 "复制到文件夹" = "In Ordner kopieren";
 "选择目标文件夹" = "Zielordner auswählen";
+"修改" = "Ändern";
 "请重新为“%@”选择目标文件夹" = "Wähle den Zielordner für „%@“ erneut aus.";
 "拖入文件以运行“%@”" = "Dateien ablegen, um „%@“ auszuführen";
 "%@：已保存 %ld 个文件" = "%@: %ld Dateien gespeichert";

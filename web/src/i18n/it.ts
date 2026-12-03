@@ -84,8 +84,8 @@ export const it = createCatalog({
       shelf: {
         name: 'Scaffale',
         caption:
-          "Tieni i file sullo scaffale per cercare, selezionare e condividere. Crea ZIP o PDF, ridimensiona o converti immagini e invia media alle note o allo studio. Fai clic con il tasto destro su un elemento dello scaffale per fissarlo alla scrivania.",
-        points: ['Ricerca e azioni in gruppo', 'Immagini in PDF e Note rapide', 'Modifica video nello studio'],
+          "Tieni i file sullo scaffale per cercare, selezionare e condividere. Crea ZIP o PDF, ridimensiona o converti immagini e invia media alle note o allo studio. Fai clic con il tasto destro su un elemento dello scaffale per fissarlo alla scrivania. Attiva i Preset di rilascio nelle Impostazioni per copiare in una cartella, comprimere in ZIP o convertire immagini nella destinazione scelta rilasciando i file su un preset nello scaffale o nella finestra di scuotimento, oppure cliccandolo per i file selezionati.",
+        points: ['Ricerca, azioni in gruppo e Preset di rilascio', 'Immagini in PDF e Note rapide', 'Modifica video nello studio'],
       },
       clipboard: {
         name: 'Appunti',

@@ -83,8 +83,8 @@ export const en: SiteContent = {
       shelf: {
         name: 'Shelf',
         caption:
-          "Keep files and media on the shelf. Search, select and share items, create ZIP or PDF, resize or convert images, and send media to Quick Notes or the recording studio. Right-click a shelf item to pin it to the desktop.",
-        points: ['Search and batch actions', 'Images to PDF and Quick Notes', 'Edit videos in the studio'],
+          "Keep files and media on the shelf. Search, select and share items, create ZIP or PDF, resize or convert images, and send media to Quick Notes or the recording studio. Right-click a shelf item to pin it to the desktop. Enable Drop Presets in Settings to copy files to a folder, compress to ZIP, or convert images into a chosen destination by dropping them onto a preset in the shelf or shake window, or clicking a preset for selected shelf items.",
+        points: ['Search, batch actions and Drop Presets', 'Images to PDF and Quick Notes', 'Edit videos in the studio'],
       },
       clipboard: {
         name: 'Clipboard',

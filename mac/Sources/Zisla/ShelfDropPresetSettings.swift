@@ -113,16 +113,7 @@ private struct ShelfDropPresetEditor: View {
                     }
                 }
             }
-            HStack {
-                Button(AppLocalization.text("选择目标文件夹"), action: chooseDirectory)
-                if let destination = draft.destination {
-                    Text(verbatim: destination.displayPath)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .truncationMode(.middle)
-                        .help(destination.displayPath)
-                }
-            }
+            ShelfDropPresetDestinationRow(destinationPath: draft.destination?.displayPath, onChange: chooseDirectory)
             if let errorMessage {
                 Text(verbatim: errorMessage).foregroundStyle(.red)
             }
@@ -159,6 +150,36 @@ private struct ShelfDropPresetEditor: View {
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+}
+
+struct ShelfDropPresetDestinationRow: View {
+    let destinationPath: String?
+    let onChange: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                AppLocalizedText("选择目标文件夹")
+                if let destinationPath {
+                    Text(verbatim: destinationPath)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .truncationMode(.middle)
+                        .help(destinationPath)
+                } else {
+                    AppLocalizedText("未选择")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: onChange) {
+                AppLocalizedText("修改")
+            }
+            .fixedSize()
         }
     }
 }

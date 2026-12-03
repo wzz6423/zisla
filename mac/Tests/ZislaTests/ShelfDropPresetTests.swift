@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import ImageIO
+import SwiftUI
 import Testing
 import UniformTypeIdentifiers
 import ZislaCore
@@ -223,6 +224,160 @@ struct ShelfDropPresetTests {
         #expect(try fixture.read("seed.txt.zip") == "existing")
         #expect(try fixture.stagingContents().isEmpty)
         #expect(try String(contentsOf: file, encoding: .utf8) == "seed")
+    }
+
+    @Test
+    func presetChipsAndCategorySelectionUnifyCornerRadiusWithIslandGeometry() {
+        #expect(ShelfDropPresetBar.chipCornerRadius == IslandSurfaceGeometry.moduleInnerCornerRadius)
+        #expect(ShelfModuleView.categorySelectionCornerRadius == IslandSurfaceGeometry.moduleInnerCornerRadius)
+        #expect(ShelfDropPresetBar.chipCornerRadius == ShelfModuleView.categorySelectionCornerRadius)
+    }
+
+    @Test(arguments: [false, true])
+    func shelfLayoutKeepsShareShoulderAndPresetBarWithinIslandContentHeight(presetsEnabled: Bool) throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let presets = presetsEnabled ? [try fixture.preset(.zip)] : []
+        let contentWidth = IslandModuleLayout.shelf.islandSize.width - IslandSurfaceGeometry.moduleInset * 2
+        let contentHeight = IslandModuleLayout.shelfContentHeight
+        let layout = HStack(spacing: IslandModuleLayout.shelfColumnSpacing) {
+            Color.clear
+                .shareDropTarget(isTargeted: .constant(false), onItems: { _, _ in })
+                .frame(width: IslandModuleLayout.shelfShareWidth)
+                .frame(maxHeight: .infinity)
+            VStack(spacing: 0) {
+                Color.clear.frame(height: 30)
+                if !presets.isEmpty {
+                    ShelfDropPresetBar(presets: presets, contextActions: fixture.actions, onDrop: { _, _ in true })
+                }
+                Color.clear.frame(height: 34)
+                Color.clear.frame(height: 26)
+                Hairline()
+                EmptyState(symbol: "tray.and.arrow.down", title: "Empty")
+                    .shelfDropTarget(isTargeted: .constant(false), onItems: { _ in })
+            }
+        }
+        .frame(width: contentWidth, height: contentHeight)
+
+        let host = NSHostingView(rootView: layout)
+        host.sizingOptions = []
+        let panel = FileShelfShakeController.makeWindow(
+            contentView: host,
+            frame: CGRect(x: 0, y: 0, width: contentWidth, height: contentHeight)
+        )
+        defer { panel.close() }
+        host.layoutSubtreeIfNeeded()
+
+        let dropTargets = descendants(of: host).compactMap { $0 as? ShelfDropHostingView }
+        let share = try #require(dropTargets.first { $0.registeredDraggedTypes == [.fileURL] })
+        let shareFrame = share.convert(share.bounds, to: host)
+        #expect(shareFrame == CGRect(x: 0, y: 0, width: IslandModuleLayout.shelfShareWidth, height: contentHeight))
+
+        let shelf = try #require(dropTargets.first { Set($0.registeredDraggedTypes) == Set(TransferPasteboard.shelfDropTypes) })
+        let shelfFrame = shelf.convert(shelf.bounds, to: host)
+        #expect(shelfFrame.minX == IslandModuleLayout.shelfShareWidth + IslandModuleLayout.shelfColumnSpacing)
+        #expect(shelfFrame.minY > 0 && shelfFrame.maxY == contentHeight)
+
+        if presetsEnabled {
+            let preset = try #require(dropTargets.first { Set($0.registeredDraggedTypes) == Set(TransferPasteboard.shelfFileDropTypes) })
+            let presetFrame = preset.convert(preset.bounds, to: host)
+            #expect(presetFrame.minX >= shelfFrame.minX)
+            #expect(presetFrame.minY >= 30 - 0.5 && presetFrame.maxY <= 60 + 0.5)
+            #expect(presetFrame.maxY <= shelfFrame.minY + 0.5)
+            #expect(!presetFrame.intersects(shelfFrame) && !presetFrame.intersects(shareFrame))
+        } else {
+            #expect(dropTargets.filter { Set($0.registeredDraggedTypes) == Set(TransferPasteboard.shelfFileDropTypes) }.isEmpty)
+        }
+    }
+
+    @Test(arguments: [AppLanguage.simplifiedChinese, AppLanguage.english])
+    func destinationRowPlacesTitleAndPathBesideTopTrailingChangeButton(language: AppLanguage) async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let longPath = "/Users/example/Documents/Releases/2026/VeryLongNestedOutputDirectory/Subfolder/ArchiveTarget/ExtraSegment/MoreDepth"
+        var buttonFrames: [CGRect] = []
+        for path in [nil, longPath] as [String?] {
+            var changeCount = 0
+            let row = ShelfDropPresetDestinationRow(destinationPath: path) { changeCount += 1 }
+                .padding(20)
+                .frame(width: 440, height: 120, alignment: .top)
+                .environment(\.locale, language.locale)
+            let host = NSHostingView(rootView: row)
+            host.sizingOptions = []
+            let panel = FileShelfShakeController.makeWindow(contentView: host, frame: CGRect(x: 0, y: 0, width: 440, height: 120))
+            defer { panel.close() }
+            let titleText = AppLocalization.string("选择目标文件夹", language: language)
+            let changeTitle = AppLocalization.string("修改", language: language)
+            let detailText = path ?? AppLocalization.string("未选择", language: language)
+            await settleHost(host) {
+                accessibilityElement(in: accessibilityObjects(host), title: changeTitle, role: .button) != nil
+            }
+
+            let objects = accessibilityObjects(host)
+            let titleElement = try #require(accessibilityElement(in: objects, title: titleText, role: .staticText))
+            let detailElement = try #require(accessibilityElement(in: objects, title: detailText, role: .staticText))
+            let changeButton = try #require(accessibilityElement(in: objects, title: changeTitle, role: .button))
+            #expect(accessibilityElement(in: objects, title: titleText, role: .button) == nil,
+                    "Destination title must be a static label, not a button.")
+
+            let titleFrame = host.convert(panel.convertFromScreen(titleElement.accessibilityFrame()), from: nil)
+            let detailFrame = host.convert(panel.convertFromScreen(detailElement.accessibilityFrame()), from: nil)
+            let buttonFrame = host.convert(panel.convertFromScreen(changeButton.accessibilityFrame()), from: nil)
+            buttonFrames.append(buttonFrame)
+
+            #expect(detailFrame.minY > titleFrame.minY, "Path must sit below the title: title=\(titleFrame), detail=\(detailFrame)")
+            #expect(buttonFrame.minX > titleFrame.maxX, "Change button must sit to the right of the title: \(buttonFrame) vs \(titleFrame)")
+            #expect(buttonFrame.maxX >= host.bounds.maxX - 24, "Change button must align to the trailing edge: \(buttonFrame)")
+            #expect(buttonFrame.minY <= 26, "Change button must stay top-aligned in the row: \(buttonFrame)")
+
+            try performPress(changeButton)
+            #expect(changeCount == 1)
+        }
+        #expect(abs(buttonFrames[0].minY - buttonFrames[1].minY) < 1,
+                "Multi-line paths must not push the top-aligned Change button downward: \(buttonFrames)")
+    }
+
+    private func performPress(_ element: any NSAccessibilityElementProtocol) throws {
+        let buttonObject = try #require(element as? NSObject)
+        let pressAction = NSSelectorFromString("accessibilityPerformPress")
+        try #require(buttonObject.responds(to: pressAction))
+        buttonObject.performSelector(onMainThread: pressAction, with: nil, waitUntilDone: true)
+    }
+
+    private func settleHost(_ host: NSView, until isReady: () -> Bool) async {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        repeat {
+            for _ in 0..<3 {
+                host.layoutSubtreeIfNeeded()
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            }
+            if isReady() || ContinuousClock.now >= deadline { return }
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) { continuation.resume() }
+            }
+        } while true
+    }
+
+    private func accessibilityObjects(_ object: NSObject) -> [NSObject] {
+        guard object.responds(to: NSSelectorFromString("accessibilityChildren")) else { return [object] }
+        return [object] + (object.value(forKey: "accessibilityChildren") as? [NSObject] ?? [])
+            .flatMap { accessibilityObjects($0) }
+    }
+
+    private func accessibilityElement(
+        in objects: [NSObject], title: String, role: NSAccessibility.Role
+    ) -> (any NSAccessibilityElementProtocol)? {
+        objects.first { object in
+            object.responds(to: NSSelectorFromString("accessibilityRole"))
+                && object.value(forKey: "accessibilityRole") as? String == role.rawValue
+                && ["accessibilityLabel", "accessibilityValue", "accessibilityTitle"].contains { key in
+                    object.responds(to: NSSelectorFromString(key)) && object.value(forKey: key) as? String == title
+                }
+        } as? any NSAccessibilityElementProtocol
+    }
+
+    private func descendants(of view: NSView) -> [NSView] {
+        view.subviews.flatMap { [$0] + descendants(of: $0) }
     }
 
     struct Fixture {

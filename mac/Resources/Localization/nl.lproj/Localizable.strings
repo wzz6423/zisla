@@ -3832,6 +3832,7 @@
 "编辑投放预设" = "Sleepvoorinstelling bewerken";
 "复制到文件夹" = "Naar map kopiëren";
 "选择目标文件夹" = "Doelmap kiezen";
+"修改" = "Wijzig";
 "请重新为“%@”选择目标文件夹" = "Kies de doelmap voor ‘%@’ opnieuw.";
 "拖入文件以运行“%@”" = "Sleep bestanden hierheen om ‘%@’ uit te voeren";
 "%@：已保存 %ld 个文件" = "%@: %ld bestanden opgeslagen";

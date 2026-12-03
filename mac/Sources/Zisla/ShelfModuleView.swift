@@ -12,6 +12,8 @@ struct ShelfModuleView: View {
     @State private var searchText = ""
     @State private var selection = FileShelfSelection()
 
+    nonisolated static let categorySelectionCornerRadius: CGFloat = IslandSurfaceGeometry.moduleInnerCornerRadius
+
     private static let shelfShape = IslandSurfaceGeometry.moduleContentShape(
         bottomTrailingRadius: IslandSurfaceGeometry.moduleOuterBottomCornerRadius
     )
@@ -440,11 +442,12 @@ struct ShelfModuleView: View {
                         .padding(.vertical, 4)
                         .background {
                             if isSelected {
-                                RoundedRectangle(cornerRadius: 999, style: .continuous)
+                                RoundedRectangle(cornerRadius: Self.categorySelectionCornerRadius, style: .continuous)
                                     .fill(Color.fillCard)
                                     .shadow(color: Color.black.opacity(0.15), radius: 2, x: 0, y: 1)
                             }
                         }
+                        .contentShape(RoundedRectangle(cornerRadius: Self.categorySelectionCornerRadius, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .disabled(count == 0 && category != .all)

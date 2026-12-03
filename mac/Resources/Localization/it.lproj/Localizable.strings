@@ -3832,6 +3832,7 @@
 "编辑投放预设" = "Modifica preset di rilascio";
 "复制到文件夹" = "Copia in una cartella";
 "选择目标文件夹" = "Scegli cartella di destinazione";
+"修改" = "Cambia";
 "请重新为“%@”选择目标文件夹" = "Scegli di nuovo la cartella di destinazione per «%@».";
 "拖入文件以运行“%@”" = "Rilascia i file per eseguire «%@»";
 "%@：已保存 %ld 个文件" = "%@: %ld file salvati";

@@ -16,8 +16,12 @@ struct FileShelfShakeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
+    static func showsPresets(presetActions: ShelfContextActions?, settings: FeatureSettings) -> Bool {
+        presetActions != nil && !settings.activeShelfDropPresets.isEmpty
+    }
+
     var body: some View {
-        VStack(spacing: 5) {
+        VStack(spacing: FileShelfShakeLayout.presetBarSpacing) {
             standardTargets
             let presets = settingsStore.settings.activeShelfDropPresets
             if let presetActions, !presets.isEmpty {

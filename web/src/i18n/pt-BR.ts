@@ -84,8 +84,8 @@ export const ptBR = createCatalog({
       shelf: {
         name: 'Prateleira',
         caption:
-          "Guarde arquivos na prateleira para pesquisar, selecionar e compartilhar. Crie ZIP ou PDF, redimensione ou converta imagens e envie mídia para notas ou estúdio. Clique com o botão direito em um item da prateleira para fixá-lo na mesa.",
-        points: ['Busca e ações em lote', 'Imagens para PDF e Notas rápidas', 'Editar vídeos no estúdio'],
+          "Guarde arquivos na prateleira para pesquisar, selecionar e compartilhar. Crie ZIP ou PDF, redimensione ou converta imagens e envie mídia para notas ou estúdio. Clique com o botão direito em um item da prateleira para fixá-lo na mesa. Ative Predefinições de soltar arquivos nos Ajustes para copiar para uma pasta, compactar em ZIP ou converter imagens para o destino escolhido ao soltar arquivos em uma predefinição na prateleira ou na janela de sacudir, ou clicando nela com itens selecionados.",
+        points: ['Busca, lotes e Predefinições de soltar arquivos', 'Imagens para PDF e Notas rápidas', 'Editar vídeos no estúdio'],
       },
       clipboard: {
         name: 'Clipboard',

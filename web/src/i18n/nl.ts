@@ -84,8 +84,8 @@ export const nl = createCatalog({
       shelf: {
         name: 'Plank',
         caption:
-          "Bewaar bestanden op de plank om te zoeken, selecteren en delen. Maak ZIP of PDF, wijzig of converteer afbeeldingen en stuur media naar notities of studio. Klik met de rechtermuisknop op een item op de plank om het op het bureaublad vast te zetten.",
-        points: ['Zoeken en batchacties', 'Afbeeldingen naar PDF en Snelle notities', 'Video’s bewerken in de studio'],
+          "Bewaar bestanden op de plank om te zoeken, selecteren en delen. Maak ZIP of PDF, wijzig of converteer afbeeldingen en stuur media naar notities of studio. Klik met de rechtermuisknop op een item op de plank om het op het bureaublad vast te zetten. Schakel Sleepvoorinstellingen in via Instellingen om bestanden naar een map te kopiëren, als ZIP te comprimeren of afbeeldingen naar de gekozen doelmap te converteren door ze op een voorinstelling op de plank of in het schudvenster te slepen, of erop te klikken voor geselecteerde items.",
+        points: ['Zoeken, batchacties en Sleepvoorinstellingen', 'Afbeeldingen naar PDF en Snelle notities', 'Video’s bewerken in de studio'],
       },
       clipboard: {
         name: 'Klembord',

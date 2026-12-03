@@ -34,11 +34,19 @@ struct FileShelfShakeSession {
 
 enum FileShelfShakeLayout {
     static let shareWidth: CGFloat = 50
-    static let size = CGSize(width: shareWidth + IslandModuleLayout.shelfColumnSpacing + 220, height: 144)
+    static let targetsHeight: CGFloat = 144
+    static let presetBarSpacing: CGFloat = 5
+    static let size = CGSize(width: shareWidth + IslandModuleLayout.shelfColumnSpacing + 220, height: targetsHeight)
 
-    static func frame(near point: CGPoint, in visibleFrame: CGRect) -> CGRect {
+    static func size(showingPresets: Bool) -> CGSize {
+        guard showingPresets else { return size }
+        return CGSize(width: size.width, height: targetsHeight + presetBarSpacing + ShelfDropPresetBar.height)
+    }
+
+    static func frame(near point: CGPoint, in visibleFrame: CGRect, showingPresets: Bool = false) -> CGRect {
         let bounds = visibleFrame.insetBy(dx: 8, dy: 8)
-        let size = CGSize(width: min(Self.size.width, bounds.width), height: min(Self.size.height, bounds.height))
+        let preferred = Self.size(showingPresets: showingPresets)
+        let size = CGSize(width: min(preferred.width, bounds.width), height: min(preferred.height, bounds.height))
         let proposedX = point.x + 28 + size.width <= bounds.maxX
             ? point.x + 28 : point.x - 28 - size.width
         return CGRect(
@@ -265,7 +273,11 @@ final class FileShelfShakeController: NSObject {
         })
         let hostingView = NSHostingView(rootView: AppLanguageEnvironment(languageStore: languageStore, content: content))
         hostingView.sizingOptions = []
-        let panel = Self.makeWindow(contentView: hostingView, frame: FileShelfShakeLayout.frame(near: point, in: screen.visibleFrame))
+        let showingPresets = FileShelfShakeView.showsPresets(presetActions: presetActions, settings: settingsStore.settings)
+        let panel = Self.makeWindow(
+            contentView: hostingView,
+            frame: FileShelfShakeLayout.frame(near: point, in: screen.visibleFrame, showingPresets: showingPresets)
+        )
         window = panel
         panel.orderFrontRegardless()
     }

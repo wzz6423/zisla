@@ -171,14 +171,31 @@ test('color copy guidance is authored and rendered in all 17 languages', () => {
 test('shelf drop presets are documented and rendered in all 17 languages', () => {
   assert.equal(siteLocales.length, 17);
   const baseline = english.help.guides.shelf.steps.at(-1);
+  const baselineCaption = english.showcase.modules.shelf.caption;
+  const baselinePoint = english.showcase.modules.shelf.points[0];
   for (const locale of siteLocales) {
-    const step = authoredCatalogs.get(locale)?.help?.guides?.shelf?.steps?.at(-1);
+    const authored = authoredCatalogs.get(locale);
+    const content = site.getSiteContent(locale);
+    const step = authored?.help?.guides?.shelf?.steps?.at(-1);
+    const caption = authored?.showcase?.modules?.shelf?.caption;
+    const point = authored?.showcase?.modules?.shelf?.points?.[0];
     const strings = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
     const title = strings.match(/^"投放预设"\s*=\s*"([^"]+)";/m)?.[1];
     assert.ok(title && step?.includes(title), `${locale} uses the visible setting name`);
+    assert.ok(title && caption?.includes(title), `${locale} homepage shelf caption names the visible feature`);
+    assert.ok(title && point?.includes(title), `${locale} homepage shelf highlights name the visible feature`);
     assert.match(step, /ZIP.*libvips/, `${locale} explains available operations and the image dependency`);
-    assert.equal(step, site.getSiteContent(locale).help.guides.shelf.steps.at(-1));
-    if (locale !== 'en') assert.notEqual(step, baseline, `${locale} avoids fallback`);
+    assert.equal(step, content.help.guides.shelf.steps.at(-1));
+    assert.equal(caption, content.showcase.modules.shelf.caption);
+    assert.equal(point, content.showcase.modules.shelf.points[0]);
+    if (locale !== 'en') {
+      assert.notEqual(step, baseline, `${locale} avoids fallback`);
+      assert.notEqual(caption, baselineCaption, `${locale} homepage caption avoids fallback`);
+      assert.notEqual(point, baselinePoint, `${locale} homepage highlight avoids fallback`);
+    }
+    const homepageHtml = renderInMemory(locale).html;
+    assert.ok(homepageHtml.includes(escapedText(caption)), `${locale} renders shelf drop presets on the homepage`);
+    assert.ok(homepageHtml.includes(escapedText(point)), `${locale} renders shelf drop presets highlight on the homepage`);
     assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)), `${locale} renders the guide`);
     const prefix = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
     const suffix = locale === 'zh-Hans' ? '.zh-CN.md' : '.md';
