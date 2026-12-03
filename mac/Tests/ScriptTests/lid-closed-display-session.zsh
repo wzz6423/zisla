@@ -87,9 +87,9 @@ class SessionTests(unittest.TestCase):
             self.process.stderr.close()
         self.temp.cleanup()
 
-    def start(self):
+    def start(self, mode="manual"):
         self.process = subprocess.Popen(
-            ["/bin/sh", "-p", "-c", self.script],
+            ["/bin/sh", "-p", "-c", self.script, "zisla-keep-awake", mode],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True,
         )
@@ -98,14 +98,50 @@ class SessionTests(unittest.TestCase):
         self.assertTrue(select.select([self.process.stdout], [], [], 5)[0], "helper response timed out")
         return self.process.stdout.readline().strip()
 
-    def stop(self):
-        self.process.stdin.write("stop\n")
+    def request(self, command):
+        self.process.stdin.write(command + "\n")
         self.process.stdin.flush()
         return self.line()
+
+    def stop(self):
+        return self.request("stop")
 
     def assert_restored(self):
         self.assertEqual(self.process.wait(timeout=5), 0)
         self.assertEqual(self.state.read_text(), "0")
+
+    def test_timed_connection_loss_restores_sleep(self):
+        self.start("timed")
+        self.assertEqual(self.line(), "ready")
+        self.assertEqual(self.state.read_text(), "1")
+        self.process.stdin.close()
+        self.assert_restored()
+
+    def test_timed_stop_preserves_the_existing_sleep_override(self):
+        self.state.write_text("1")
+        self.start("timed")
+        self.assertEqual(self.line(), "ready")
+        self.assertEqual(self.stop(), "restored")
+        self.assertEqual(self.process.wait(timeout=5), 0)
+        self.assertEqual(self.state.read_text(), "1")
+        self.assertFalse((self.root / "writes").exists())
+
+    def test_manual_enable_during_a_timer_persists_on_exit(self):
+        self.start("timed")
+        self.assertEqual(self.line(), "ready")
+        self.assertEqual(self.request("manual"), "updated")
+        self.process.stdin.close()
+        self.assertEqual(self.process.wait(timeout=5), 0)
+        self.assertEqual(self.state.read_text(), "1")
+
+    def test_manual_disable_during_a_timer_restores_only_when_the_timer_ends(self):
+        self.state.write_text("1")
+        self.start()
+        self.assertEqual(self.line(), "ready")
+        self.assertEqual(self.request("timed"), "updated")
+        self.assertEqual(self.state.read_text(), "1")
+        self.process.stdin.close()
+        self.assert_restored()
 
     def test_each_toggle_executes_its_requested_command(self):
         self.start()

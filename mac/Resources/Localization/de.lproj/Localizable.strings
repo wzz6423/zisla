@@ -418,6 +418,7 @@
 "限时亮屏防休眠" = "Mac und Display wach (Timer)";
 "取消限时亮屏防休眠" = "Timer für Mac und Display beenden";
 "无法开启限时亮屏防休眠，请重试。" = "Der Timer für Mac und Display konnte nicht gestartet werden. Versuche es erneut.";
+"无法恢复休眠设置，请重试结束计时。" = "Die Einstellung für den Ruhezustand konnte nicht wiederhergestellt werden. Versuche erneut, den Timer zu beenden.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Verhindert System-Ruhezustand aufgrund von Benutzerinaktivität; Zuklappen, niedriger Akkustand oder benutzerseitiger Ruhezustand funktionieren weiterhin";
 "清理屏幕" = "Bildschirm reinigen";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Vollbild-Schwarzüberlagerung; auf zentrale „Reinigung beenden\"-Schaltfläche oder irgendwo klicken zum Beenden";

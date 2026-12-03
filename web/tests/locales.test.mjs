@@ -674,9 +674,29 @@ test('desktop pin instructions are authored and rendered in all languages', () =
   }
 });
 
+const timedAwakeTerms = {
+  ar: [/الغطاء/, /إذن المسؤول/],
+  de: [/Deckel/, /Administratoranfrage/],
+  en: [/lid (?:is )?closed/, /administrator approval/],
+  es: [/tapa/, /autorización de administrador/],
+  fr: [/capot/, /autorisation d’administrateur/],
+  id: [/penutup/, /izin administrator/],
+  it: [/coperchio/, /autorizzazione di amministratore/],
+  ja: [/蓋/, /管理者/],
+  ko: [/덮개/, /관리자 권한/],
+  nl: [/deksel/, /beheerdersrechten/],
+  'pt-BR': [/tampa/, /autorização de administrador/],
+  ru: [/крышк/, /права администратора/],
+  th: [/ปิดฝา/, /สิทธิ์ผู้ดูแลระบบ/],
+  tr: [/kapa[kğ]/i, /yönetici izni/],
+  vi: [/đóng nắp/, /quyền quản trị viên/],
+  'zh-Hans': [/合盖/, /管理员权限/],
+  'zh-Hant': [/上蓋/, /管理員權限/],
+};
+
 test('timed keep awake instructions are authored, rendered and documented in all languages', () => {
   const baseline = english.help.guides['timed-idle-sleep'];
-  assert.match(baseline.summary, /Keep your screen on and prevent idle system sleep/);
+  assert.match(baseline.summary, /Keep the display on and prevent sleep while idle or with the lid closed/);
   assert.match(baseline.steps[0], /“Timed Keep Awake” is on by default/);
   for (const locale of siteLocales) {
     const guide = authoredCatalogs.get(locale)?.help?.guides?.['timed-idle-sleep'];
@@ -689,12 +709,16 @@ test('timed keep awake instructions are authored, rendered and documented in all
     const keepDisplayAwake = strings.match(/^"保持亮屏" = "([^"]+)";$/m)?.[1] ?? '保持亮屏';
     const timedKeepAwake = strings.match(/^"限时亮屏防休眠" = "([^"]+)";$/m)?.[1];
     const [enable, start, cancel] = guide.steps;
+    const [lid, authorization] = timedAwakeTerms[locale];
     assert.equal(guide.title, timedKeepAwake, `${locale}: guide uses the app's timed keep-awake name`);
     assert.ok(enable.includes(toolbox) && enable.indexOf(toolbox) < enable.indexOf(guide.title),
       `${locale}: explain the Toolbox prerequisite before the timed switch`);
     assert.ok(start.includes(guide.title), `${locale}: the Toolbox button uses the same name`);
     assert.ok(cancel.includes(keepDisplayAwake) && cancel.includes('×'),
       `${locale}: explain how to end a timer that outlives Keep Display Awake`);
+    assert.match(guide.summary, lid, `${locale}: explain that the timer keeps the Mac awake with the lid closed`);
+    assert.match(cancel, lid, `${locale}: keep lid protection when the manual toggle is switched off`);
+    assert.match(guide.permissions, authorization, `${locale}: explain administrator approval`);
     const html = renderHelpInMemory(locale).html;
     for (const field of Object.keys(baseline)) {
       const values = [guide[field]].flat();
@@ -709,28 +733,30 @@ test('timed keep awake instructions are authored, rendered and documented in all
       assert.ok(contents.includes(enable), `${locale}: ${path} documents the Toolbox prerequisite`);
       assert.ok(contents.includes(start), `${locale}: ${path} documents starting the timer`);
       assert.ok(contents.includes(cancel), `${locale}: ${path} documents the running timer and cancellation`);
+      assert.ok(contents.includes(guide.permissions), `${locale}: ${path} documents permission and hardware limits`);
+      const restore = contents.split(guide.permissions, 2)[1]?.split('|', 1)[0].trim();
+      assert.ok(restore && guide.output.startsWith(restore), `${locale}: ${path} documents restoring timed changes`);
     }
   }
 });
 
 test('timed idle sleep guidance distinguishes expiry from app exit', () => {
   const output = english.help.guides['timed-idle-sleep'].output;
-  assert.match(output, /Expiry, cancellation, and turning off this feature .* leave other active power assertions in place\./);
-  assert.match(output, /When you quit zisla, the app releases its active power assertions\./);
+  assert.match(output, /restores any sleep setting it changed when it expires, is canceled, is switched off, or when you quit zisla\./);
+  assert.match(output, /Other power requests stay active while the app is running\./);
   assert.match(output, /Keep Display Awake can leave the system sleep setting disabled after exit\./);
   const arabicOutput = authoredCatalogs.get('ar').help.guides['timed-idle-sleep'].output;
-  assert.match(arabicOutput, /^تنتهي الجلسة بانقضاء المدة أو بإلغاء المؤقت أو بإيقاف الميزة\. تبقى طلبات الطاقة الأخرى النشطة سارية\./);
-  assert.match(arabicOutput, /عند الخروج من zisla، يحرّر التطبيق طلبات الطاقة النشطة التي أنشأها\./);
+  assert.match(arabicOutput, /^يتراجع zisla عن تغييرات المؤقت في إعداد السكون عند انتهاء المدة أو إلغاء المؤقت أو إيقاف الميزة أو الخروج من التطبيق\./);
+  assert.match(arabicOutput, /تبقى طلبات الطاقة الأخرى سارية أثناء عمل التطبيق\./);
   assert.match(arabicOutput, /قد يظل إعداد سكون النظام معطّلًا بسبب «إبقاء الشاشة نشطة» بعد الخروج\./);
 });
 
 test('timed keep awake homepage intro is authored and rendered in all languages', () => {
   const englishCaption = english.showcase.modules.toolbox.caption;
   assert.match(englishCaption, /Timed Keep Awake is on by default/);
-  assert.match(englishCaption, /requires no administrator authorization/);
-  assert.match(englishCaption, /keeps your screen on while preventing idle system sleep/);
-  assert.match(englishCaption, /30 minutes by default/);
-  assert.match(englishCaption, /remaining time or cancel it early/);
+  assert.match(englishCaption, /keep the display on and prevent sleep while idle or with the lid closed/);
+  assert.match(englishCaption, /The default is 30 minutes/);
+  assert.match(englishCaption, /time left or cancel early/);
   for (const locale of siteLocales) {
     const caption = authoredCatalogs.get(locale)?.showcase?.modules?.toolbox?.caption;
     assert.equal(typeof caption, 'string', `${locale} must author its toolbox caption`);
@@ -741,6 +767,10 @@ test('timed keep awake homepage intro is authored and rendered in all languages'
     const timedKeepAwake = strings.match(/^"限时亮屏防休眠" = "([^"]+)";$/m)?.[1];
     assert.ok(timedKeepAwake && caption.includes(timedKeepAwake),
       `${locale} homepage toolbox intro names Timed Keep Awake in its native wording`);
+    const timedCaption = caption.slice(caption.indexOf(timedKeepAwake));
+    const [lid, authorization] = timedAwakeTerms[locale];
+    assert.match(timedCaption, lid, `${locale} homepage explains lid-close sleep prevention`);
+    assert.match(timedCaption, authorization, `${locale} homepage explains administrator approval`);
     assert.match(caption, /(?<!\d)30(?!\d)/,
       `${locale} homepage toolbox intro states the 30-minute default duration`);
     if (locale !== 'en') {

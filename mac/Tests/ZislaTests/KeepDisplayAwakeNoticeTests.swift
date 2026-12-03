@@ -14,13 +14,13 @@ struct KeepDisplayAwakeNoticeTests {
     private let restoreError = "无法恢复休眠设置，请重试关闭保持亮屏。"
 
     @Test(arguments: [false, true])
-    func timedKeepAwakeStartsInactiveAndDisablingItReleasesBothAssertions(disableToolbox: Bool) throws {
+    func timedKeepAwakeStartsInactiveAndDisablingItReleasesBothAssertions(disableToolbox: Bool) async throws {
         let name = "TimedIdleSleepSettings.\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: name))
         let settingsStore = FeatureSettingsStore(defaults: defaults)
         defer { defaults.removePersistentDomain(forName: name) }
         let manager = AssertionManager()
-        let controller = PowerAssertionController(manager: manager)
+        let controller = PowerAssertionController(manager: manager, startLidClosedSession: { _ in SleepSession() })
         let observation = AppModel.observeTimedIdleSleepSettings(settingsStore, powerAssertions: controller)
         defer { observation.cancel(); controller.releaseAll() }
         #expect(controller.timedIdleSleepPreventionEnabled)
@@ -28,16 +28,26 @@ struct KeepDisplayAwakeNoticeTests {
         #expect(manager.activeIDs.isEmpty, "The default setting must not start a timer")
         controller.setPreventIdleSystemSleep(true)
         let manualIDs = manager.activeIDs
-        #expect(controller.startTimedIdleSleepPrevention(for: 1_800))
+        #expect(await controller.startTimedIdleSleepPrevention(for: 1_800))
         #expect(manager.activeIDs.count == 3)
         let keyPath = disableToolbox ? \FeatureSettings.toolboxEnabled : \.timedIdleSleepPreventionEnabled
 
+        let changes = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let watch = controller.objectWillChange.sink { changes.continuation.yield(()) }
+        let timeout = Task {
+            try? await Task.sleep(for: .seconds(2))
+            changes.continuation.finish()
+        }
+        defer { watch.cancel(); timeout.cancel() }
         settingsStore.settings[keyPath: keyPath] = false
+        for await _ in changes.stream {
+            if controller.timedIdleSleepDeadline == nil { break }
+        }
 
         #expect(controller.timedIdleSleepDeadline == nil)
         #expect(manager.activeIDs == manualIDs)
         #expect(controller.preventIdleSystemSleep)
-        #expect(!controller.startTimedIdleSleepPrevention(for: 1_800))
+        #expect(await !controller.startTimedIdleSleepPrevention(for: 1_800))
         settingsStore.settings[keyPath: keyPath] = true
         #expect(controller.timedIdleSleepDeadline == nil, "A settings change must not restart a previous session")
     }
@@ -95,7 +105,7 @@ struct KeepDisplayAwakeNoticeTests {
     @Test(arguments: [false, true])
     func authorizationOrAssertionFailureReachesTheNoticeWithoutAToolboxView(assertionFails: Bool) async {
         let manager = AssertionManager(fails: assertionFails)
-        let controller = PowerAssertionController(manager: manager, startLidClosedSession: {
+        let controller = PowerAssertionController(manager: manager, startLidClosedSession: { _ in
             throw CocoaError(.userCancelled)
         })
         var messages: [String] = []
@@ -112,7 +122,7 @@ struct KeepDisplayAwakeNoticeTests {
     @Test
     func failedRestoreShowsANoticeAndSuccessfulRetryDoesNotEraseIt() async {
         let session = SleepSession()
-        let controller = PowerAssertionController(manager: AssertionManager(), startLidClosedSession: { session })
+        let controller = PowerAssertionController(manager: AssertionManager(), startLidClosedSession: { _ in session })
         var messages: [String] = []
         let observation = AppModel.observeDisplayAwakeErrors(controller) { messages.append($0) }
         defer { observation.cancel(); controller.releaseAll() }
@@ -131,7 +141,7 @@ struct KeepDisplayAwakeNoticeTests {
 
     @Test
     func successfulOperationsDoNotReplaceAnExistingNotice() async {
-        let controller = PowerAssertionController(manager: AssertionManager(), startLidClosedSession: { SleepSession() })
+        let controller = PowerAssertionController(manager: AssertionManager(), startLidClosedSession: { _ in SleepSession() })
         var messages = ["Existing notice"]
         let observation = AppModel.observeDisplayAwakeErrors(controller) { messages.append($0) }
         defer { observation.cancel(); controller.releaseAll() }
@@ -145,7 +155,7 @@ struct KeepDisplayAwakeNoticeTests {
 
     @Test
     func eachDeniedRetryRefreshesTheSameNotice() async {
-        let controller = PowerAssertionController(manager: AssertionManager(), startLidClosedSession: {
+        let controller = PowerAssertionController(manager: AssertionManager(), startLidClosedSession: { _ in
             throw CocoaError(.userCancelled)
         })
         var messages: [String] = []
@@ -238,6 +248,8 @@ private final class SleepSession: LidClosedDisplaySession, @unchecked Sendable {
         get { lock.withLock { shouldFailStop } }
         set { lock.withLock { shouldFailStop = newValue } }
     }
+
+    func setMode(_: LidClosedDisplaySessionMode) throws {}
 
     func stop() throws {
         if failStop { throw CocoaError(.fileWriteNoPermission) }

@@ -153,7 +153,7 @@ struct ToolboxModuleView: View {
                 model.powerAssertions.setPreventIdleSystemSleep(!model.powerAssertions.preventIdleSystemSleep)
             }
 
-            if model.powerAssertions.timedIdleSleepPreventionEnabled {
+            if model.powerAssertions.timedIdleSleepPreventionEnabled || model.powerAssertions.timedIdleSleepDeadline != nil {
                 TimedIdleSleepControl(controller: model.powerAssertions)
             }
         }
@@ -163,6 +163,7 @@ struct ToolboxModuleView: View {
         @ObservedObject var controller: PowerAssertionController
         @Environment(\.locale) private var locale
         @State private var showsDurationPicker = false
+        @State private var isStarting = false
         @State private var startFailed = false
 
         var body: some View {
@@ -180,20 +181,18 @@ struct ToolboxModuleView: View {
                             .fitsSingleLine()
                     }
 
-                    IconButton(
-                        symbol: "xmark",
-                        help: cancel,
-                        size: .compact,
-                        action: controller.cancelTimedIdleSleepPrevention
-                    )
+                    IconButton(symbol: "xmark", help: cancel, size: .compact) {
+                        Task { await controller.cancelTimedIdleSleepPrevention() }
+                    }
                     .accessibilityLabel(cancel)
+                    .disabled(controller.isChangingDisplayAwake)
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: Metrics.controlHeight)
                 .background(Color.accentColor.opacity(0.2), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             } else {
                 let title = AppLocalization.text("限时亮屏防休眠")
-                ToolToggleButton(title: title, symbol: "timer", isOn: false, help: title) {
+                ToolToggleButton(title: title, symbol: "timer", isOn: false, help: title, isDisabled: controller.isChangingDisplayAwake) {
                     startFailed = false
                     showsDurationPicker.toggle()
                 }
@@ -203,12 +202,19 @@ struct ToolboxModuleView: View {
                             interval: .constant(PowerAssertionController.timedIdleSleepDefaultDuration),
                             identifierPrefix: "toolbox.timedIdleSleep"
                         ) { duration in
-                            if controller.startTimedIdleSleepPrevention(for: duration) {
-                                showsDurationPicker = false
-                            } else {
-                                startFailed = true
+                            guard !isStarting, !controller.isChangingDisplayAwake else { return }
+                            isStarting = true
+                            startFailed = false
+                            Task {
+                                defer { isStarting = false }
+                                if await controller.startTimedIdleSleepPrevention(for: duration) {
+                                    showsDurationPicker = false
+                                } else {
+                                    startFailed = true
+                                }
                             }
                         }
+                        .disabled(isStarting || controller.isChangingDisplayAwake)
                         if startFailed {
                             AppLocalizedText("无法开启限时亮屏防休眠，请重试。")
                                 .font(.system(size: 11))

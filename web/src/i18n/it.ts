@@ -137,7 +137,7 @@ export const it = createCatalog({
       toolbox: {
         name: 'Utility',
         caption:
-          'Timer di concentrazione, schermo sempre attivo, pulizia dello schermo e della tastiera con blocco anche di F1-F12, teleprompter, specchio e Cestino su una pagina. Metti in pausa, riprendi o reimposta il Pomodoro e segui i progressi nelle viste compatte orizzontale e verticale. Avvia la pulizia dei file inutili dalle utilità con le impostazioni di pulizia del sistema e segui avanzamento e risultati nell’isola. Il nome del timer vale solo per la sessione corrente e torna a quello predefinito quando termina o viene annullata. Quando l’isola è compressa, il sole indica che lo schermo resta acceso e il portatile indica che la sospensione per inattività è bloccata. Avvia più conti alla rovescia con nome insieme a Pomodoro. Puoi mettere in pausa, riprendere o annullare ciascuno. La tacca mostra quello in scadenza per primo e l’isola fluttuante fino a due righe. Attivare Mantieni Display Attivo disabilita l’impostazione di stop del sistema. Disattivare la funzione riabilita l’impostazione. Se esci da zisla con la funzione attiva, lo stop del sistema resta disabilitato. Per ripristinarlo, riapri zisla, attiva la funzione e poi disattivala. «Mac e schermo attivi a tempo» è attivo per impostazione predefinita, non richiede l’autorizzazione di un amministratore e mantiene acceso lo schermo impedendo lo stop del Mac per inattività per una durata personalizzabile (30 minuti per impostazione predefinita). Puoi controllare il tempo rimanente o annullare il timer in anticipo in qualsiasi momento.',
+          'Timer di concentrazione, schermo sempre attivo, pulizia dello schermo e della tastiera con blocco anche di F1-F12, teleprompter, specchio e Cestino su una pagina. Metti in pausa, riprendi o reimposta il Pomodoro e segui i progressi nelle viste compatte orizzontale e verticale. Avvia la pulizia dei file inutili dalle utilità con le impostazioni di pulizia del sistema e segui avanzamento e risultati nell’isola. Il nome del timer vale solo per la sessione corrente e torna a quello predefinito quando termina o viene annullata. Quando l’isola è compressa, il sole indica che lo schermo resta acceso e il portatile indica che la sospensione per inattività è bloccata. Avvia più conti alla rovescia con nome insieme a Pomodoro. Puoi mettere in pausa, riprendere o annullare ciascuno. La tacca mostra quello in scadenza per primo e l’isola fluttuante fino a due righe. Attivare Mantieni Display Attivo disabilita l’impostazione di stop del sistema. Disattivare la funzione riabilita l’impostazione. Se esci da zisla con la funzione attiva, lo stop del sistema resta disabilitato. Per ripristinarlo, riapri zisla, attiva la funzione e poi disattivala. «Mac e schermo attivi a tempo» è attivo per impostazione predefinita. Mantiene acceso lo schermo e impedisce lo stop del Mac per inattività o con il coperchio chiuso per il tempo scelto (30 minuti per impostazione predefinita). Concedi l’autorizzazione di amministratore se richiesta. Puoi vedere il tempo rimanente o annullare il timer in anticipo.',
         points: ['Timer di concentrazione', 'Blocca F1-F12 durante la pulizia', 'Teleprompter e specchio'],
       },
       system: {
@@ -451,16 +451,16 @@ export const it = createCatalog({
       },
       "timed-idle-sleep": {
         "title": "Mac e schermo attivi a tempo",
-        "summary": "Mantieni acceso lo schermo e impedisci al Mac di andare in stop per inattività per il tempo che scegli.",
+        "summary": "Mantieni acceso lo schermo e impedisci lo stop per inattività o con il coperchio chiuso per il tempo che scegli.",
         "entry": "Impostazioni → Funzioni → Strumenti e monitoraggio",
         "steps": [
           "Attiva «Strumenti» se è disattivato. «Mac e schermo attivi a tempo» è attivo per impostazione predefinita.",
           "Apri Strumenti e fai clic su «Mac e schermo attivi a tempo». Imposta la durata e fai clic su «Avvia». La durata predefinita è di 30 minuti.",
-          "Controlla il tempo rimanente in Strumenti. Il timer mantiene acceso lo schermo e impedisce lo stop del Mac per inattività se disattivi «Mantieni Display Attivo». Fai clic su × per terminare prima oppure attendi la scadenza."
+          "Controlla il tempo rimanente in Strumenti. Il timer mantiene acceso lo schermo e impedisce lo stop per inattività o con il coperchio chiuso anche se disattivi «Mantieni Display Attivo». Fai clic su × per terminare prima oppure attendi la scadenza."
         ],
         "shortcuts": "Premi Invio in un campo della durata per avviare il timer.",
-        "permissions": "La funzione non richiede l’autorizzazione di un amministratore. macOS può ancora andare in stop quando chiudi il coperchio o scegli Stop.",
-        "output": "Il timer termina allo scadere del tempo, quando lo annulli o quando disattivi questa funzione. Le altre richieste di alimentazione attive restano valide. Quando esci da zisla, l’app rilascia le proprie richieste di alimentazione attive. Mantieni Display Attivo può lasciare disabilitata l’impostazione di stop del sistema dopo l’uscita."
+        "permissions": "Concedi l’autorizzazione di amministratore se richiesta. Lo schermo integrato può spegnersi quando il coperchio è chiuso.",
+        "output": "Il timer ripristina l’impostazione di stop che ha modificato quando scade, quando lo annulli, quando disattivi la funzione o quando esci da zisla. Le altre richieste di alimentazione restano attive mentre l’app è aperta. «Mantieni Display Attivo» può lasciare disabilitata l’impostazione di stop del sistema dopo l’uscita."
       },
       "desktop-pins": {
         "title": "Elementi fissati sulla Scrivania",

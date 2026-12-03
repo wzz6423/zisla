@@ -20,6 +20,21 @@ struct LidClosedDisplaySessionTests {
     }
 
     @Test
+    func modeChangesReuseTheSameConnection() throws {
+        let connection = try Connection()
+        defer { connection.closePeer() }
+        try connection.reply("ready\n")
+        let session = try PMSetLidClosedDisplaySession(pipe: connection.pipe)
+        defer { session.cancel() }
+
+        for mode in [LidClosedDisplaySessionMode.manual, .timed] {
+            try connection.reply("updated\n")
+            try session.setMode(mode)
+            #expect(try connection.receive() == mode.rawValue + "\n")
+        }
+    }
+
+    @Test
     func connectionHasBoundedReadsAndCannotBeInheritedByAnotherExecutable() throws {
         let connection = try Connection()
         defer { connection.closePeer() }

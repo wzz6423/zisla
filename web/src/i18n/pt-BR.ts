@@ -137,7 +137,7 @@ export const ptBR = createCatalog({
       toolbox: {
         name: 'Utilitários',
         caption:
-          'Temporizador de foco, manter a tela ligada, limpeza de tela e de teclado que também bloqueia F1-F12, teleprompter, espelho e Lixo na mesma página. Pause, continue ou reinicie o Pomodoro e acompanhe o progresso nas visualizações compactas horizontal e vertical. Inicie a limpeza de arquivos desnecessários nos utilitários com suas configurações de limpeza do sistema e acompanhe o progresso e os resultados na ilha. O nome do temporizador vale apenas para a sessão atual e volta ao padrão quando ela termina ou é cancelada. Na ilha recolhida, o sol indica que a tela continua ligada e o notebook indica que o repouso por inatividade está bloqueado. Use várias contagens regressivas com nome junto com o Pomodoro. Pause, retome ou cancele cada uma. O recorte da tela mostra a próxima a terminar, e a ilha flutuante mostra até duas linhas. Ativar Manter Tela Acordada desativa o ajuste de repouso do sistema. Desativar o recurso reativa esse ajuste. Se você sair do zisla com o recurso ativado, o repouso do sistema continuará desativado. Para restaurá-lo, reabra o zisla, ative o recurso e depois desative-o. “Mac e tela ativos com timer” vem ativado por padrão, dispensa autorização de administrador e mantém a tela ligada enquanto impede o repouso do Mac por inatividade pelo tempo que você definir (30 minutos por padrão). Você pode consultar o tempo restante ou cancelar antes a qualquer momento.',
+          'Temporizador de foco, manter a tela ligada, limpeza de tela e de teclado que também bloqueia F1-F12, teleprompter, espelho e Lixo na mesma página. Pause, continue ou reinicie o Pomodoro e acompanhe o progresso nas visualizações compactas horizontal e vertical. Inicie a limpeza de arquivos desnecessários nos utilitários com suas configurações de limpeza do sistema e acompanhe o progresso e os resultados na ilha. O nome do temporizador vale apenas para a sessão atual e volta ao padrão quando ela termina ou é cancelada. Na ilha recolhida, o sol indica que a tela continua ligada e o notebook indica que o repouso por inatividade está bloqueado. Use várias contagens regressivas com nome junto com o Pomodoro. Pause, retome ou cancele cada uma. O recorte da tela mostra a próxima a terminar, e a ilha flutuante mostra até duas linhas. Ativar Manter Tela Acordada desativa o ajuste de repouso do sistema. Desativar o recurso reativa esse ajuste. Se você sair do zisla com o recurso ativado, o repouso do sistema continuará desativado. Para restaurá-lo, reabra o zisla, ative o recurso e depois desative-o. “Mac e tela ativos com timer” vem ativado por padrão. Mantém a tela ligada e evita o repouso por inatividade ou com a tampa fechada durante o tempo escolhido (30 minutos por padrão). Conceda a autorização de administrador se for solicitada. Consulte o tempo restante ou cancele antes.',
         points: ['Temporizador de foco', 'Bloqueia F1-F12 durante a limpeza', 'Teleprompter e espelho'],
       },
       system: {
@@ -451,16 +451,16 @@ export const ptBR = createCatalog({
       },
       "timed-idle-sleep": {
         "title": "Mac e tela ativos com timer",
-        "summary": "Mantenha a tela ligada e evite que o Mac entre em repouso por inatividade durante o período escolhido.",
+        "summary": "Mantenha a tela ligada e evite o repouso por inatividade ou com a tampa fechada durante o período escolhido.",
         "entry": "Ajustes → Recursos → Ferramentas e monitoramento",
         "steps": [
           "Ative “Ferramentas” se estiver desativado. “Mac e tela ativos com timer” vem ativado por padrão.",
           "Abra Ferramentas e clique em “Mac e tela ativos com timer”. Defina a duração e clique em “Iniciar”. A duração padrão é de 30 minutos.",
-          "Consulte o tempo restante em Ferramentas. O timer mantém a tela ligada e impede o repouso do Mac por inatividade após você desativar “Manter Tela Acordada”. Clique em × para encerrar antes ou espere o timer terminar."
+          "Consulte o tempo restante em Ferramentas. O timer mantém a tela ligada e evita o repouso por inatividade ou com a tampa fechada mesmo se você desativar “Manter Tela Acordada”. Clique em × para encerrar antes ou espere o timer terminar."
         ],
         "shortcuts": "Pressione Return em um campo de duração para iniciar.",
-        "permissions": "O recurso dispensa autorização de administrador. O macOS ainda pode entrar em repouso ao fechar a tampa ou selecionar Repouso.",
-        "output": "O timer termina quando o tempo acaba, ao cancelá-lo ou ao desativar este recurso. As outras solicitações de energia ativas continuam valendo. Ao sair do zisla, o app libera suas solicitações de energia ativas. Manter Tela Acordada pode deixar o ajuste de repouso do sistema desativado após a saída."
+        "permissions": "Conceda a autorização de administrador se for solicitada. A tela integrada pode desligar quando a tampa estiver fechada.",
+        "output": "O timer restaura o ajuste de repouso que alterou quando termina, quando você o cancela, quando desativa o recurso ou quando sai do zisla. As outras solicitações de energia continuam ativas enquanto o app está aberto. “Manter Tela Acordada” pode deixar o ajuste de repouso do sistema desativado após a saída."
       },
       "desktop-pins": {
         "title": "Itens fixados na mesa",

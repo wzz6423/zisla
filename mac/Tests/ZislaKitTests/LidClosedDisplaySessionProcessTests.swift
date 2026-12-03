@@ -26,6 +26,16 @@ struct LidClosedDisplaySessionProcessTests {
     }
 
     @Test
+    func timedStartupSelectsTheTemporaryHelperMode() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let launcher = fixture.launcher(script: "test \"$1\" = timed || exit 1\n" + Self.script)
+        let session = try launcher.start(mode: .timed)
+
+        try session.stop()
+    }
+
+    @Test
     func separateApplicationInstancesCannotChangeTheSameSleepSettingConcurrently() throws {
         let fixture = try Fixture()
         defer { fixture.remove() }

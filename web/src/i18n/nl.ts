@@ -137,7 +137,7 @@ export const nl = createCatalog({
       toolbox: {
         name: 'Hulpprogramma’s',
         caption:
-          'Focustimer, scherm wakker houden, schermreiniging, toetsenbordreiniging die ook F1-F12 blokkeert, teleprompter, spiegel en prullenmand op één pagina. Pauzeer, hervat of reset de Pomodoro en volg de voortgang in compacte horizontale en verticale weergaven. Start het opruimen van onnodige bestanden vanuit de hulpprogramma’s met je instellingen voor systeemopruiming en volg de voortgang en resultaten in het eiland. De timernaam geldt alleen voor de huidige sessie en keert terug naar de standaardnaam na afloop of annulering. Op het ingeklapte eiland geeft een zon aan dat het scherm aan blijft. Een laptop geeft aan dat de Mac bij inactiviteit niet in de sluimerstand gaat. Gebruik meerdere afteltimers met een naam naast Pomodoro en pauzeer, hervat of annuleer ze afzonderlijk. De inkeping toont de eerstvolgende timer en het zwevende eiland toont er maximaal twee. Met Houd scherm wakker schakel je de systeeminstelling voor de sluimerstand uit. Als je de functie uitschakelt, gaat die instelling weer aan. Sluit je zisla af terwijl de functie aanstaat, dan blijft de sluimerstand van het systeem uitgeschakeld. Open zisla opnieuw en schakel de functie eerst in en dan uit om sluimeren weer toe te staan. ‘Mac en scherm wakker (timer)’ staat standaard aan, vereist geen beheerdersmachtiging en houdt je scherm aan terwijl de slaapstand bij inactiviteit wordt voorkomen voor een instelbare duur (standaard 30 minuten). Je kunt op elk moment de resterende tijd bekijken of de timer eerder annuleren.',
+          'Focustimer, scherm wakker houden, schermreiniging, toetsenbordreiniging die ook F1-F12 blokkeert, teleprompter, spiegel en prullenmand op één pagina. Pauzeer, hervat of reset de Pomodoro en volg de voortgang in compacte horizontale en verticale weergaven. Start het opruimen van onnodige bestanden vanuit de hulpprogramma’s met je instellingen voor systeemopruiming en volg de voortgang en resultaten in het eiland. De timernaam geldt alleen voor de huidige sessie en keert terug naar de standaardnaam na afloop of annulering. Op het ingeklapte eiland geeft een zon aan dat het scherm aan blijft. Een laptop geeft aan dat de Mac bij inactiviteit niet in de sluimerstand gaat. Gebruik meerdere afteltimers met een naam naast Pomodoro en pauzeer, hervat of annuleer ze afzonderlijk. De inkeping toont de eerstvolgende timer en het zwevende eiland toont er maximaal twee. Met Houd scherm wakker schakel je de systeeminstelling voor de sluimerstand uit. Als je de functie uitschakelt, gaat die instelling weer aan. Sluit je zisla af terwijl de functie aanstaat, dan blijft de sluimerstand van het systeem uitgeschakeld. Open zisla opnieuw en schakel de functie eerst in en dan uit om sluimeren weer toe te staan. ‘Mac en scherm wakker (timer)’ staat standaard aan. De functie houdt het scherm aan en voorkomt slaapstand bij inactiviteit of met gesloten deksel, gedurende de gekozen tijd (standaard 30 minuten). Geef toestemming als om beheerdersrechten wordt gevraagd. Bekijk de resterende tijd of annuleer eerder.',
         points: ['Focusafteller', 'Blokkeert F1-F12 tijdens reinigen', 'Teleprompter en spiegel'],
       },
       system: {
@@ -438,16 +438,16 @@ export const nl = createCatalog({
       },
       "timed-idle-sleep": {
         "title": "Mac en scherm wakker (timer)",
-        "summary": "Houd je scherm aan en voorkom dat je Mac bij inactiviteit in de slaapstand gaat gedurende de gekozen tijd.",
+        "summary": "Houd het scherm aan en voorkom slaapstand bij inactiviteit of met gesloten deksel gedurende de gekozen tijd.",
         "entry": "Instellingen → Functies → Hulpmiddelen en monitoring",
         "steps": [
           "Schakel ‘Hulpmiddelen’ zo nodig in. ‘Mac en scherm wakker (timer)’ staat standaard aan.",
           "Open Hulpmiddelen en klik op ‘Mac en scherm wakker (timer)’. Kies de duur en klik op ‘Start’. De standaardduur is 30 minuten.",
-          "Bekijk de resterende tijd in Hulpmiddelen. De timer houdt het scherm aan en voorkomt dat je Mac bij inactiviteit in de slaapstand gaat als je ‘Houd scherm wakker’ uitschakelt. Klik op × om eerder te stoppen of laat de timer aflopen."
+          "Bekijk de resterende tijd in Hulpmiddelen. De timer houdt het scherm aan en voorkomt slaapstand bij inactiviteit of met gesloten deksel als je ‘Houd scherm wakker’ uitschakelt. Klik op × om eerder te stoppen of laat de timer aflopen."
         ],
         "shortcuts": "Druk in een veld voor de duur op Return om te beginnen.",
-        "permissions": "Voor deze functie is geen beheerdersmachtiging nodig. macOS kan nog in de slaapstand gaan als je het deksel sluit of zelf de slaapstand kiest.",
-        "output": "De timer stopt wanneer de tijd om is, je annuleert of deze functie uitschakelt. Andere actieve energieverzoeken blijven gelden. Als je zisla afsluit, geeft de app zijn actieve energieverzoeken vrij. Houd scherm wakker kan de systeeminstelling voor de sluimerstand uitgeschakeld laten na het afsluiten."
+        "permissions": "Geef toestemming als om beheerdersrechten wordt gevraagd. Het ingebouwde scherm kan uitgaan als je het deksel sluit.",
+        "output": "De timer herstelt de slaapstandinstelling die hij heeft gewijzigd wanneer hij afloopt, je hem annuleert, je de functie uitzet of je zisla afsluit. Andere energieverzoeken blijven actief zolang de app draait. ‘Houd scherm wakker’ kan de systeeminstelling voor de slaapstand uitgeschakeld laten na het afsluiten."
       },
       "desktop-pins": {
         "title": "Vastgemaakt op het bureaublad",

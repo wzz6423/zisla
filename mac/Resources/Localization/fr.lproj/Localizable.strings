@@ -413,6 +413,7 @@
 "限时亮屏防休眠" = "Mac et écran éveillés (minuteur)";
 "取消限时亮屏防休眠" = "Annuler le minuteur de maintien en éveil";
 "无法开启限时亮屏防休眠，请重试。" = "Impossible de démarrer le minuteur de maintien en éveil. Réessayez.";
+"无法恢复休眠设置，请重试结束计时。" = "Impossible de rétablir le réglage de veille. Essayez à nouveau d’arrêter le minuteur.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Empêcher la mise en veille du système due à l'inactivité ; fermeture du couvercle, batterie faible ou mise en veille initiée par l'utilisateur fonctionnent toujours";
 "清理屏幕" = "Nettoyer l'écran";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Masque noir plein écran ; cliquer sur le bouton central 'Quitter le nettoyage' ou n'importe où pour quitter";

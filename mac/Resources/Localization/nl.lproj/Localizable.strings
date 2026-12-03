@@ -417,6 +417,7 @@
 "限时亮屏防休眠" = "Mac en scherm wakker (timer)";
 "取消限时亮屏防休眠" = "Timer voor Mac en scherm annuleren";
 "无法开启限时亮屏防休眠，请重试。" = "De timer voor Mac en scherm kon niet worden gestart. Probeer het opnieuw.";
+"无法恢复休眠设置，请重试结束计时。" = "De slaapstandinstelling kon niet worden hersteld. Probeer de timer opnieuw te stoppen.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Voorkom systeemslaapmodus door gebruikersinactiviteit; dekselsluiting, lage batterij of door gebruiker geïnitieerde slaapmodus laat Mac nog steeds slapen";
 "清理屏幕" = "Scherm schoonmaken";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Zwarte overlay over volledig scherm; klik op centrale 'Verlaat schoonmaken'-knop of ergens om te verlaten";

@@ -34,7 +34,7 @@ struct KeepDisplayAwakeLocalizationTests {
     }
 
     @Test
-    func everyLanguageTranslatesTheManualKeepAwakeMessages() throws {
+    func everyLanguageTranslatesTheKeepAwakeSessionMessages() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let source = try ["Zisla/ToolboxModuleView.swift", "ZislaKit/PowerAssertionController.swift"]
@@ -44,7 +44,7 @@ struct KeepDisplayAwakeLocalizationTests {
         let keys = Set(regex.matches(in: source, range: NSRange(source.startIndex..., in: source)).map {
             String(source[Range($0.range(at: 1), in: source)!])
         })
-        #expect(keys.count == 3)
+        #expect(keys.count == 4)
         for language in AppLanguage.allCases {
             let table = try #require(NSDictionary(contentsOf: root.appendingPathComponent(
                 "Resources/Localization/\(language.rawValue).lproj/Localizable.strings"

@@ -417,6 +417,7 @@
 "限时亮屏防休眠" = "Hẹn giờ giữ Mac và màn hình bật";
 "取消限时亮屏防休眠" = "Hủy hẹn giờ giữ Mac và màn hình bật";
 "无法开启限时亮屏防休眠，请重试。" = "Không thể bắt đầu hẹn giờ giữ Mac và màn hình bật. Hãy thử lại.";
+"无法恢复休眠设置，请重试结束计时。" = "Không thể khôi phục cài đặt chế độ ngủ. Hãy thử kết thúc bộ hẹn giờ lần nữa.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Ngăn ngủ hệ thống do không hoạt động của người dùng; đóng nắp, pin yếu hoặc ngủ do người dùng khởi xướng vẫn hoạt động";
 "清理屏幕" = "Làm sạch Màn hình";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Lớp phủ đen toàn màn hình; nhấp vào nút 'Thoát Làm sạch' ở giữa hoặc bất kỳ đâu để thoát";

@@ -417,6 +417,7 @@
 "限时亮屏防休眠" = "Mac e tela ativos com timer";
 "取消限时亮屏防休眠" = "Cancelar o timer de Mac e tela ativos";
 "无法开启限时亮屏防休眠，请重试。" = "Não foi possível iniciar o timer de Mac e tela ativos. Tente novamente.";
+"无法恢复休眠设置，请重试结束计时。" = "Não foi possível restaurar o ajuste de repouso. Tente encerrar o timer novamente.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Impedir suspensão do sistema devido à inatividade; fechar a tampa, bateria fraca ou suspensão iniciada pelo usuário ainda funciona";
 "清理屏幕" = "Limpar Tela";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Overlay preto em tela cheia; clique no botão central 'Sair da Limpeza' ou em qualquer lugar para sair";
