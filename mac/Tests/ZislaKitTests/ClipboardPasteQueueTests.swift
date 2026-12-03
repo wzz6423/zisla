@@ -76,12 +76,95 @@ struct ClipboardPasteQueueTests {
     }
 
     @Test
+    func collectionNoticesIncludeEmptyStopsAndTheLastCapture() {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        var events: [ClipboardPasteQueue.CollectionEvent] = []
+        fixture.queue.onCollectionEvent = { events.append($0) }
+
+        fixture.queue.start()
+        fixture.queue.finish()
+        #expect(events.isEmpty)
+
+        fixture.queue.setEnabled(true)
+        fixture.queue.start()
+        fixture.queue.finish()
+        #expect(events == [.started, .stopped(0)])
+
+        fixture.queue.toggleCollection()
+        fixture.copy(.text("first"))
+        fixture.monitor.pollNow()
+        fixture.copy(.text("last"))
+        fixture.queue.toggleCollection()
+        #expect(events == [.started, .stopped(0), .started, .added(1), .added(2), .stopped(2)])
+    }
+
+    enum CollectionExit: CaseIterable {
+        case finish
+        case cancel
+        case disable
+    }
+
+    @Test(arguments: CollectionExit.allCases)
+    func quickActionsResumeOnlyAfterANewCopy(exit: CollectionExit) {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        fixture.monitor.setEnabled(true)
+        fixture.queue.setEnabled(true)
+
+        let linkMonitor = ClipboardLinkMonitor(pasteboard: fixture.board, pollInterval: 3600)
+        var detectedLinks: [String] = []
+        linkMonitor.onLinkDetected = { _, link in detectedLinks.append(link) }
+        linkMonitor.shouldIgnoreChange = { [weak queue = fixture.queue] changeCount in
+            queue?.suppressesQuickActions(for: changeCount) == true
+        }
+        linkMonitor.setEnabled(true)
+
+        fixture.queue.start()
+        let first = "https://example.test/first.zip"
+        let last = "https://example.test/last.zip"
+        fixture.copy(.text(first))
+        fixture.monitor.pollNow()
+        linkMonitor.pollNow()
+        #expect(fixture.queue.state == .collecting(1))
+
+        fixture.copy(.text(last))
+        switch exit {
+        case .finish:
+            fixture.queue.finish()
+            #expect(fixture.queue.state == .ready(2))
+        case .cancel:
+            fixture.queue.cancel()
+            #expect(fixture.queue.state == .idle)
+        case .disable:
+            fixture.queue.setEnabled(false)
+            #expect(fixture.queue.state == .idle)
+        }
+
+        linkMonitor.pollNow()
+        fixture.monitor.pollNow()
+        #expect(detectedLinks.isEmpty)
+        #expect(fixture.probe.quickActionCandidates.isEmpty)
+        #expect(fixture.probe.history == [.text(first), .text(last)])
+
+        fixture.copy(.text(last))
+        fixture.queue.cancel()
+        linkMonitor.pollNow()
+        fixture.monitor.pollNow()
+        #expect(detectedLinks == [last])
+        #expect(fixture.probe.quickActionCandidates == [.text(last)])
+        #expect(fixture.probe.history == [.text(first), .text(last), .text(last)])
+    }
+
+    @Test
     func ignoresExcludedSourcesAndConcealedCopiesWithoutChangingHistoryObservation() {
         let fixture = Fixture()
         defer { fixture.close() }
         fixture.monitor.setEnabled(true)
         fixture.queue.setEnabled(true)
         fixture.probe.exclusions = ["fake.excluded"]
+        var events: [ClipboardPasteQueue.CollectionEvent] = []
+        fixture.queue.onCollectionEvent = { events.append($0) }
         fixture.copy(.text("pending history"))
         fixture.queue.start()
         #expect(fixture.probe.history == [.text("pending history")])
@@ -97,6 +180,7 @@ struct ClipboardPasteQueueTests {
         #expect(fixture.queue.state == .ready(1))
         #expect(fixture.probe.history == [.text("pending history"), .text("excluded"), .text("included")])
         #expect(fixture.monitor.isEnabled)
+        #expect(events == [.started, .added(1), .stopped(1)])
     }
 
     @Test
@@ -301,6 +385,7 @@ struct ClipboardPasteQueueTests {
     @MainActor
     private final class Probe {
         var history: [ClipboardHistoryContent] = []
+        var quickActionCandidates: [ClipboardHistoryContent] = []
         var exclusions: Set<String> = []
         var hasPermission = true
         var isFocused = true
@@ -363,9 +448,14 @@ struct ClipboardPasteQueueTests {
                 wait: { probe.onWait?($0) }
             )
             self.queue = queue
-            monitor.onContentCaptured = { [weak queue] content, source in
+            monitor.onContentCaptured = { [weak monitor, weak queue] content, source in
                 probe.history.append(content)
-                queue?.collect(content, from: source, excluding: probe.exclusions)
+                let changeCount = monitor?.lastPasteboardChangeCount
+                guard let queue else { return }
+                queue.collect(content, from: source, excluding: probe.exclusions)
+                if let changeCount, !queue.suppressesQuickActions(for: changeCount) {
+                    probe.quickActionCandidates.append(content)
+                }
             }
         }
 

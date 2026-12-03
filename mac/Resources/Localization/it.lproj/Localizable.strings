@@ -3833,6 +3833,9 @@
 "完成收集" = "Termina raccolta";
 "取消队列" = "Annulla coda";
 "没有待粘贴的项目" = "Nessun elemento da incollare";
+"已开始收集" = "Raccolta avviata";
+"已加入队列，共 %ld 项" = "Aggiunto alla coda (%ld in totale)";
+"已停止收集，共 %ld 项" = "Raccolta interrotta (%ld elementi)";
 "正在收集（%ld 项）" = "Raccolta in corso (%ld elementi)";
 "待粘贴（%ld 项）" = "Pronti da incollare (%ld elementi)";
 "正在提交粘贴" = "Invio della richiesta di incolla";

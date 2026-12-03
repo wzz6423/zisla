@@ -3833,6 +3833,9 @@
 "完成收集" = "Toplamayı Bitir";
 "取消队列" = "Kuyruğu İptal Et";
 "没有待粘贴的项目" = "Yapıştırılacak öğe yok";
+"已开始收集" = "Toplama başladı";
+"已加入队列，共 %ld 项" = "Kuyruğa eklendi (toplam %ld öğe)";
+"已停止收集，共 %ld 项" = "Toplama durdu (%ld öğe)";
 "正在收集（%ld 项）" = "Toplanıyor (%ld öğe)";
 "待粘贴（%ld 项）" = "Yapıştırmaya hazır (%ld öğe)";
 "正在提交粘贴" = "Yapıştırma isteği gönderiliyor";

@@ -34,12 +34,12 @@ Kumpulkan teks, gambar, dan berkas, termasuk salinan berulang, lalu tempel satu 
 Aktifkan Tempel Berurutan di Pengaturan → Fitur → Media dan file. Sesuaikan pintasannya di Pengaturan → Info → Lainnya.
 
 1. Tekan pintasan “Mulai atau hentikan pengumpulan” sekali atau pilih “Mulai Mengumpulkan” dari ikon zisla di bar menu.
-2. Salin item secara berurutan, lalu tekan pintasan yang sama lagi atau akhiri pengumpulan dari bar menu.
+2. Salin item secara berurutan, lalu tekan pintasan yang sama lagi atau akhiri pengumpulan dari bar menu. Pulau Dinamis memberi tahu saat pengumpulan dimulai dan dihentikan, serta setiap kali item masuk ke antrean.
 3. Fokuskan tujuan yang mendukung penempelan lalu pilih “Tempel Item Berikutnya” dari bar menu atau tekan pintasannya sekali per item. Gunakan bar menu atau pintasan “Kosongkan Antrean” untuk menghapus item yang tersisa.
 
 Pintasan bawaannya adalah ⌃⇧⌘D untuk “Mulai atau hentikan pengumpulan”, ⌃⇧⌘P untuk “Tempel Item Berikutnya”, dan ⌃⇧⌘R untuk “Kosongkan Antrean”. Setiap pintasan memerlukan Control, Shift, Command, dan satu huruf yang tersedia, serta dapat dikosongkan kapan saja. Pintasan yang tidak valid, bentrok, atau tidak tersedia akan otomatis dikosongkan dan dilaporkan di Pulau Dinamis. Command+V tetap menjadi pintasan tempel sistem. Penempelan memerlukan izin Aksesibilitas macOS. Bidang aman, aplikasi yang dikecualikan di Tindakan Cepat, dan salinan yang ditandai pribadi atau sementara akan dilewati.
 
-Antrean disimpan di memori dan dikosongkan saat fitur dimatikan. Jika tujuan atau papan klip berubah sebelum pengiriman, atau pengiriman gagal, item tetap dapat dicoba lagi. Salinan lebih baru dipertahankan. Salinan yang sudah tertimpa di antara pemeriksaan papan klip tidak dapat dipulihkan.
+Tindakan Cepat untuk konten yang disalin dijeda selama pengumpulan dan aktif kembali saat Anda menyalin lagi setelah pengumpulan selesai. Antrean disimpan di memori dan dikosongkan saat fitur dimatikan. Jika tujuan atau papan klip berubah sebelum pengiriman, atau pengiriman gagal, item tetap dapat dicoba lagi. Salinan lebih baru dipertahankan. Salinan yang sudah tertimpa di antara pemeriksaan papan klip tidak dapat dipulihkan.
 
 ### Kemampuan lintas modul
 

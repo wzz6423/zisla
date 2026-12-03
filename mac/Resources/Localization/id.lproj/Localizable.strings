@@ -3833,6 +3833,9 @@
 "完成收集" = "Selesai Mengumpulkan";
 "取消队列" = "Batalkan Antrean";
 "没有待粘贴的项目" = "Tidak ada item untuk ditempel";
+"已开始收集" = "Pengumpulan dimulai";
+"已加入队列，共 %ld 项" = "Ditambahkan ke antrean (total %ld)";
+"已停止收集，共 %ld 项" = "Pengumpulan dihentikan (%ld item)";
 "正在收集（%ld 项）" = "Sedang mengumpulkan (%ld item)";
 "待粘贴（%ld 项）" = "Siap ditempel (%ld item)";
 "正在提交粘贴" = "Mengirim permintaan tempel";

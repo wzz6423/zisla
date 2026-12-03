@@ -3832,6 +3832,9 @@
 "完成收集" = "Finish Collecting";
 "取消队列" = "Cancel Queue";
 "没有待粘贴的项目" = "No items to paste";
+"已开始收集" = "Collection started";
+"已加入队列，共 %ld 项" = "Added to queue (%ld total)";
+"已停止收集，共 %ld 项" = "Collection stopped (%ld items)";
 "正在收集（%ld 项）" = "Collecting (%ld items)";
 "待粘贴（%ld 项）" = "Ready to paste (%ld items)";
 "正在提交粘贴" = "Sending paste request";

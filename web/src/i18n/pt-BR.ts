@@ -345,12 +345,12 @@ export const ptBR = createCatalog({
         "entry": "Ative a Colagem em sequência em Ajustes → Recursos → Mídia e arquivos. Personalize os atalhos em Ajustes → Informações → Outros.",
         "steps": [
           "Pressione uma vez o atalho “Iniciar ou parar a coleta” ou escolha “Iniciar Coleta” no ícone do zisla na barra de menus.",
-          "Copie os itens na ordem desejada e pressione o mesmo atalho novamente ou conclua a coleta pela barra de menus.",
+          "Copie os itens na ordem desejada e pressione o mesmo atalho novamente ou conclua a coleta pela barra de menus. A Ilha Dinâmica avisa quando a coleta começa ou termina e a cada item adicionado à fila.",
           "Coloque o foco em um destino que aceite colagem e escolha “Colar Próximo Item” na barra de menus ou pressione seu atalho uma vez por item. Use a barra de menus ou o atalho de “Limpar Fila” para limpar os itens restantes."
         ],
         "shortcuts": "Os atalhos padrão são ⌃⇧⌘D para “Iniciar ou parar a coleta”, ⌃⇧⌘P para “Colar Próximo Item” e ⌃⇧⌘R para “Limpar Fila”. Cada atalho exige Control, Shift, Command e uma letra disponível, e pode ser limpo a qualquer momento. Atalhos inválidos, conflitantes ou indisponíveis são limpos automaticamente e exibem um aviso na Ilha Dinâmica. Command+V continua sendo o atalho do sistema para colar.",
         "permissions": "Para colar, conceda acesso de Acessibilidade no macOS. Campos protegidos, apps excluídos nas Ações rápidas e cópias marcadas como privadas ou temporárias são ignorados.",
-        "output": "A fila fica na memória e é esvaziada ao desativar a função. Se o destino ou a área de transferência mudar antes do envio, ou se o envio falhar, o item fica disponível para nova tentativa. Uma cópia mais recente é mantida. Cópias sobrescritas entre duas verificações não podem ser recuperadas."
+        "output": "As Ações rápidas para conteúdo copiado ficam pausadas durante a coleta e voltam na primeira cópia após o término. A fila fica na memória e é esvaziada ao desativar a função. Se o destino ou a área de transferência mudar antes do envio, ou se o envio falhar, o item fica disponível para nova tentativa. Uma cópia mais recente é mantida. Cópias sobrescritas entre duas verificações não podem ser recuperadas."
       },
       "capture": {
         "title": "Capture e edite a tela",

@@ -3833,6 +3833,9 @@
 "完成收集" = "Finalizar recopilación";
 "取消队列" = "Cancelar cola";
 "没有待粘贴的项目" = "No hay elementos para pegar";
+"已开始收集" = "Recopilación iniciada";
+"已加入队列，共 %ld 项" = "Añadido a la cola (%ld en total)";
+"已停止收集，共 %ld 项" = "Recopilación detenida (%ld elementos)";
 "正在收集（%ld 项）" = "Recopilando (%ld elementos)";
 "待粘贴（%ld 项）" = "Listos para pegar (%ld elementos)";
 "正在提交粘贴" = "Enviando la solicitud de pegado";

@@ -3833,6 +3833,9 @@
 "完成收集" = "Hoàn tất thu thập";
 "取消队列" = "Hủy hàng đợi";
 "没有待粘贴的项目" = "Không có mục nào để dán";
+"已开始收集" = "Đã bắt đầu thu thập";
+"已加入队列，共 %ld 项" = "Đã thêm vào hàng đợi (tổng cộng %ld mục)";
+"已停止收集，共 %ld 项" = "Đã dừng thu thập (%ld mục)";
 "正在收集（%ld 项）" = "Đang thu thập (%ld mục)";
 "待粘贴（%ld 项）" = "Sẵn sàng dán (%ld mục)";
 "正在提交粘贴" = "Đang gửi yêu cầu dán";

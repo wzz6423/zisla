@@ -234,12 +234,12 @@ export const vi = createCatalog({
         "entry": "Bật Dán theo thứ tự trong Cài đặt → Tính năng → Đa phương tiện và tệp. Tùy chỉnh phím tắt trong Cài đặt → Thông tin → Khác.",
         "steps": [
           "Nhấn phím tắt “Bắt đầu hoặc dừng thu thập” một lần hoặc chọn “Bắt đầu thu thập” từ biểu tượng zisla trên thanh menu.",
-          "Sao chép các mục theo thứ tự mong muốn rồi nhấn lại cùng phím tắt hoặc hoàn tất thu thập từ thanh menu.",
+          "Sao chép các mục theo thứ tự mong muốn rồi nhấn lại cùng phím tắt hoặc hoàn tất thu thập từ thanh menu. Đảo động báo khi bắt đầu, khi mỗi mục được thêm vào hàng đợi và khi dừng thu thập.",
           "Đặt tiêu điểm vào đích hỗ trợ dán và chọn “Dán mục tiếp theo” trên thanh menu hoặc nhấn phím tắt một lần cho mỗi mục. Dùng thanh menu hoặc phím tắt “Xóa hàng đợi” để xóa các mục còn lại."
         ],
         "shortcuts": "Phím tắt mặc định là ⌃⇧⌘D cho “Bắt đầu hoặc dừng thu thập”, ⌃⇧⌘P cho “Dán mục tiếp theo” và ⌃⇧⌘R cho “Xóa hàng đợi”. Mỗi phím tắt cần Control, Shift, Command cùng một phím chữ chưa dùng và có thể xóa bất cứ lúc nào. Phím tắt không hợp lệ, bị xung đột hoặc không thể bật sẽ tự động bị xóa và báo lỗi trên Đảo động. Command+V vẫn là phím tắt dán của hệ thống.",
         "permissions": "Cần quyền Trợ năng của macOS để dán. Tính năng bỏ qua các trường bảo mật, ứng dụng bị loại trừ trong Thao tác nhanh và các bản sao được đánh dấu riêng tư hoặc tạm thời.",
-        "output": "Hàng đợi nằm trong bộ nhớ và bị xóa khi tắt tính năng. Nếu đích hoặc bảng nhớ tạm thay đổi trước khi gửi yêu cầu, hoặc không gửi được, mục vẫn ở đó để thử lại. Bản sao mới hơn được giữ lại. Không thể khôi phục bản sao bị ghi đè giữa hai lần kiểm tra bảng nhớ tạm."
+        "output": "Thao tác nhanh cho nội dung đã sao chép tạm dừng trong lúc thu thập và hoạt động trở lại ở lần sao chép đầu tiên sau khi thu thập xong. Hàng đợi nằm trong bộ nhớ và bị xóa khi tắt tính năng. Nếu đích hoặc bảng nhớ tạm thay đổi trước khi gửi yêu cầu, hoặc không gửi được, mục vẫn ở đó để thử lại. Bản sao mới hơn được giữ lại. Không thể khôi phục bản sao bị ghi đè giữa hai lần kiểm tra bảng nhớ tạm."
       },
       "capture": {
         "title": "Chụp và chỉnh sửa màn hình",

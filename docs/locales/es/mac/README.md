@@ -34,12 +34,12 @@ Recopila texto, imágenes y archivos, incluidos los duplicados, y pégalos uno a
 Activa Pegado secuencial en Ajustes → Funciones → Medios y archivos. Personaliza los atajos en Ajustes → Información → Otros.
 
 1. Pulsa una vez el atajo «Iniciar o detener la recopilación» o elige «Empezar a recopilar» desde el icono de zisla en la barra de menús.
-2. Copia los elementos en orden y vuelve a pulsar el mismo atajo o finaliza la recopilación desde la barra de menús.
+2. Copia los elementos en orden y vuelve a pulsar el mismo atajo o finaliza la recopilación desde la barra de menús. La Isla dinámica avisa al iniciar o detener la recopilación y cada vez que se añade un elemento a la cola.
 3. Enfoca un destino que admita pegar y elige «Pegar siguiente elemento» en la barra de menús o pulsa su atajo una vez por elemento. Usa la barra de menús o tu atajo de «Vaciar cola» para borrar los elementos restantes.
 
 Los atajos predeterminados son ⌃⇧⌘D para «Iniciar o detener la recopilación», ⌃⇧⌘P para «Pegar siguiente elemento» y ⌃⇧⌘R para «Vaciar cola». Cada atajo requiere Control, Mayúsculas, Comando y una letra disponible, y puede borrarse en cualquier momento. Los atajos no válidos, en conflicto o no disponibles se borran automáticamente y se notifican en la Isla dinámica. Comando+V sigue siendo el atajo de pegado del sistema. Pegar requiere permiso de Accesibilidad de macOS. Se omiten los campos seguros, las aplicaciones excluidas en Acciones rápidas y las copias que el origen marca como privadas o temporales.
 
-La cola se guarda en memoria y se vacía al desactivar la función. Si el destino o el portapapeles cambian antes del envío, o si el envío falla, el elemento sigue en la cola. Se conserva cualquier copia posterior. No se recuperan las copias sobrescritas entre dos comprobaciones del portapapeles.
+Las Acciones rápidas para el contenido copiado se pausan durante la recopilación y se reanudan con la primera copia posterior. La cola se guarda en memoria y se vacía al desactivar la función. Si el destino o el portapapeles cambian antes del envío, o si el envío falla, el elemento sigue en la cola. Se conserva cualquier copia posterior. No se recuperan las copias sobrescritas entre dos comprobaciones del portapapeles.
 
 ### Funciones entre módulos
 

@@ -323,6 +323,9 @@ struct ClipboardPasteQueuePresentationTests {
         #expect(keys.contains("开始或停止收集"))
         #expect(keys.contains("粘贴下一项"))
         #expect(keys.contains("清空队列"))
+        #expect(keys.contains("已开始收集"))
+        #expect(keys.contains("已加入队列，共 %ld 项"))
+        #expect(keys.contains("已停止收集，共 %ld 项"))
 
         let table = try Self.table(language)
         let english = try Self.table(.english)
@@ -342,6 +345,10 @@ struct ClipboardPasteQueuePresentationTests {
         }
         let count = String(format: "%ld", locale: language.locale, arguments: [17])
         #expect(ClipboardPasteQueuePresentation.stateText(.ready(17), locale: language.locale).contains(count))
+        #expect(ClipboardPasteQueuePresentation.collectionMessage(.started, locale: language.locale) == table["已开始收集"])
+        #expect(ClipboardPasteQueuePresentation.collectionMessage(.added(17), locale: language.locale).contains(count))
+        let zero = String(format: "%ld", locale: language.locale, arguments: [0])
+        #expect(ClipboardPasteQueuePresentation.collectionMessage(.stopped(0), locale: language.locale).contains(zero))
     }
 
     private static var packageRoot: URL {

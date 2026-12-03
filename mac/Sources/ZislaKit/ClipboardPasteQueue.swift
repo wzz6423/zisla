@@ -10,6 +10,12 @@ public final class ClipboardPasteQueue: ObservableObject {
         case pasting(Int)
     }
 
+    public enum CollectionEvent: Equatable, Sendable {
+        case started
+        case added(Int)
+        case stopped(Int)
+    }
+
     public enum Feedback: Equatable, Sendable {
         case permissionRequired
         case targetUnavailable
@@ -29,6 +35,12 @@ public final class ClipboardPasteQueue: ObservableObject {
 
     @Published public private(set) var state: State = .idle
     @Published public private(set) var feedback: Feedback?
+    public var onCollectionEvent: (@MainActor (CollectionEvent) -> Void)?
+
+    public var isCollecting: Bool {
+        if case .collecting = state { return true }
+        return false
+    }
 
     private let monitor: ClipboardHistoryMonitor
     private let hasPermission: () -> Bool
@@ -40,6 +52,7 @@ public final class ClipboardPasteQueue: ObservableObject {
     private var restoreClipboard: (() -> Void)?
     private var hasSubmitted = false
     private var ownChangeCount: Int?
+    private var lastCollectionChangeCount: Int?
 
     public convenience init(monitor: ClipboardHistoryMonitor) {
         self.init(monitor: monitor,
@@ -65,6 +78,10 @@ public final class ClipboardPasteQueue: ObservableObject {
         ownChangeCount == changeCount
     }
 
+    public func suppressesQuickActions(for changeCount: Int) -> Bool {
+        isCollecting || lastCollectionChangeCount == changeCount
+    }
+
     public func setEnabled(_ enabled: Bool) {
         guard isEnabled != enabled else { return }
         isEnabled = enabled
@@ -85,25 +102,28 @@ public final class ClipboardPasteQueue: ObservableObject {
         feedback = nil
         state = .collecting(0)
         monitor.setCollecting(true)
+        onCollectionEvent?(.started)
     }
 
     public func finish() {
-        guard case .collecting = state else { return }
+        guard isCollecting else { return }
         monitor.pollNow()
-        monitor.setCollecting(false)
+        stopMonitoringCollection()
         state = entries.isEmpty ? .idle : .ready(entries.count)
+        onCollectionEvent?(.stopped(entries.count))
     }
 
     public func collect(_ content: ClipboardHistoryContent, from sourceApp: ClipboardSourceApp?, excluding bundleIdentifiers: Set<String>) {
-        guard case .collecting = state,
+        guard isCollecting,
               sourceApp.map({ bundleIdentifiers.contains($0.bundleIdentifier) }) != true else { return }
         entries.append(content)
         state = .collecting(entries.count)
+        onCollectionEvent?(.added(entries.count))
     }
 
     public func cancel() {
         feedback = nil
-        monitor.setCollecting(false)
+        stopMonitoringCollection()
         entries.removeAll()
         // A paste already sent to the target still needs time to read the staged pasteboard.
         if !hasSubmitted {
@@ -186,6 +206,13 @@ public final class ClipboardPasteQueue: ObservableObject {
         }
         pasteTask = task
         return task
+    }
+
+    private func stopMonitoringCollection() {
+        guard isCollecting else { return }
+        // The slower link monitor may first see this copy after collection ends.
+        lastCollectionChangeCount = monitor.pasteboard.changeCount
+        monitor.setCollecting(false)
     }
 
     private func submit(to target: Target, using changeCount: Int) -> Feedback {

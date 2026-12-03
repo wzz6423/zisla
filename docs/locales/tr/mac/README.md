@@ -34,12 +34,12 @@ Metinleri, görselleri ve dosyaları tekrarlarıyla birlikte toplayıp kopyaland
 Ayarlar → Özellikler → Ortam ve dosyalar bölümünden Sırayla Yapıştır’ı etkinleştirin. Kısayolları Ayarlar → Bilgi → Diğer bölümünden özelleştirin.
 
 1. “Toplamayı başlat veya durdur” kısayoluna bir kez basın ya da menü çubuğundaki zisla simgesinden “Toplamayı Başlat”ı seçin.
-2. Öğeleri istediğiniz sırayla kopyalayın, sonra aynı kısayola tekrar basın veya menü çubuğundan toplamayı bitirin.
+2. Öğeleri istediğiniz sırayla kopyalayın, sonra aynı kısayola tekrar basın veya menü çubuğundan toplamayı bitirin. Dinamik Ada, toplamanın başladığını, her bir öğenin kuyruğa eklendiğini ve toplamanın durduğunu bildirir.
 3. Yapıştırmayı destekleyen bir hedefe odaklanın ve her öğe için menü çubuğundan “Sonraki Öğeyi Yapıştır”ı seçin veya kısayoluna bir kez basın. Kalan öğeleri silmek için menü çubuğunu veya “Kuyruğu Temizle” kısayolunu kullanın.
 
 Varsayılan kısayollar “Toplamayı başlat veya durdur” için ⌃⇧⌘D, “Sonraki Öğeyi Yapıştır” için ⌃⇧⌘P ve “Kuyruğu Temizle” için ⌃⇧⌘R’dir. Her kısayol Control, Shift, Command ve kullanılabilir bir harf gerektirir ve istenildiğinde temizlenebilir. Geçersiz, çakışan veya kullanılamayan kısayollar otomatik olarak temizlenir ve Dinamik Ada’da hata bildirimi gösterilir. Command+V sistemin yapıştırma kısayolu olarak kalır. Yapıştırma için macOS Erişilebilirlik izni gerekir. Güvenli alanlar, Hızlı Eylemler’de hariç tutulan uygulamalar ve özel veya geçici olarak işaretlenen kopyalar atlanır.
 
-Kuyruk bellekte kalır ve özellik kapatılınca temizlenir. Göndermeden önce hedef veya pano değişirse ya da gönderim başarısız olursa öğe yeniden denemek için kuyrukta kalır. En yeni kopya korunur. Pano denetimleri arasında üzerine yazılmış kopyalar geri getirilemez.
+Kopyalanan içerik için Hızlı Eylemler toplama sırasında duraklatılır ve toplama bittikten sonraki ilk kopyalamada devam eder. Kuyruk bellekte kalır ve özellik kapatılınca temizlenir. Göndermeden önce hedef veya pano değişirse ya da gönderim başarısız olursa öğe yeniden denemek için kuyrukta kalır. En yeni kopya korunur. Pano denetimleri arasında üzerine yazılmış kopyalar geri getirilemez.
 
 ### Modüller arası işlevler
 

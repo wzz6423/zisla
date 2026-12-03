@@ -681,6 +681,8 @@ test('sequential paste uses authored homepage copy, guides, and matching READMEs
   assert.match(englishClipboard.caption, /Sequential Paste.*copy order.*shortcuts.*menu bar/);
   assert.match(englishClipboard.points[2], /Sequential Paste/);
   assert.match(englishGuide.shortcuts, /Start or Stop Collecting.*⌃⇧⌘D.*Paste Next.*⌃⇧⌘P.*Clear Queue.*⌃⇧⌘R.*cleared automatically.*Dynamic Island/);
+  assert.match(englishGuide.steps[1], /Dynamic Island.*starts.*item joins.*stops/);
+  assert.match(englishGuide.output, /Quick Actions.*pause during collection.*resume with the next copy/);
 
   for (const locale of siteLocales) {
     const clipboard = authoredCatalogs.get(locale)?.showcase?.modules?.clipboard;
@@ -709,6 +711,8 @@ test('sequential paste uses authored homepage copy, guides, and matching READMEs
     const shortcutPath = [appLabel('信息'), appLabel('其他')].join(locale === 'ar' ? ' ← ' : ' → ');
     assert.ok(guide.entry.includes(shortcutPath), locale + ': app shortcut settings path');
     assert.ok(guide.steps[0].includes(appLabel('开始或停止收集')), locale + ': shared shortcut label');
+    assert.ok(guide.steps[1].includes(appLabel('灵动岛')), locale + ': collection feedback');
+    assert.ok(guide.output.includes(appLabel('快捷操作')), locale + ': copied content routing');
     const html = renderHelpInMemory(locale).html;
     assert.ok(html.includes(`id="guide-${id}"`), locale);
     for (const field of Object.keys(englishGuide)) {

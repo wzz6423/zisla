@@ -7,6 +7,7 @@ public final class ClipboardHistoryMonitor {
     public typealias SourceAppResolver = @MainActor (String) -> ClipboardSourceApp?
 
     public private(set) var isEnabled = false
+    public private(set) var lastPasteboardChangeCount: Int?
     public var onContentCaptured: CaptureHandler?
     var shouldIgnoreChange: ((Int) -> Bool)?
 
@@ -17,7 +18,6 @@ public final class ClipboardHistoryMonitor {
     private let sourceAppResolver: SourceAppResolver
     private var isEnabledInBackground = false
     private var isCollecting = false
-    private var lastPasteboardChangeCount: Int?
     private var timer: Timer?
     private var applicationObserver: NSObjectProtocol?
     private var trackedSourceApp: ClipboardSourceApp?

@@ -3834,6 +3834,9 @@
 "完成收集" = "Sammeln beenden";
 "取消队列" = "Warteschlange verwerfen";
 "没有待粘贴的项目" = "Keine Elemente zum Einfügen";
+"已开始收集" = "Sammeln gestartet";
+"已加入队列，共 %ld 项" = "Zur Warteschlange hinzugefügt (insgesamt %ld)";
+"已停止收集，共 %ld 项" = "Sammeln beendet (%ld Elemente)";
 "正在收集（%ld 项）" = "Wird gesammelt (%ld Elemente)";
 "待粘贴（%ld 项）" = "Bereit zum Einfügen (%ld Elemente)";
 "正在提交粘贴" = "Einfügeanfrage wird gesendet";

@@ -19,6 +19,14 @@ enum ClipboardPasteQueuePresentation {
         }
     }
 
+    static func collectionMessage(_ event: ClipboardPasteQueue.CollectionEvent, locale: Locale) -> String {
+        switch event {
+        case .started: AppLocalization.string("已开始收集", locale: locale)
+        case .added(let count): AppLocalization.format("已加入队列，共 %ld 项", locale: locale, [count])
+        case .stopped(let count): AppLocalization.format("已停止收集，共 %ld 项", locale: locale, [count])
+        }
+    }
+
     static func feedbackKey(_ feedback: ClipboardPasteQueue.Feedback) -> String {
         switch feedback {
         case .permissionRequired: "顺序粘贴需要辅助功能权限"

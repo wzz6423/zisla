@@ -34,12 +34,12 @@ Collect text, images, and files with duplicates, then paste them one at a time i
 Enable Sequential Paste in Settings → Features → Media and files. Customize its shortcuts in Settings → Info → Other.
 
 1. Press the Start or Stop Collecting shortcut once, or choose Start Collecting from the zisla menu bar icon.
-2. Copy the items in order, then press the same shortcut again or finish collecting from the menu bar.
+2. Copy the items in order, then press the same shortcut again or finish collecting from the menu bar. The Dynamic Island confirms when collection starts, when each item joins the queue, and when collection stops.
 3. Focus a destination that supports Paste and choose Paste Next from the menu bar or press its shortcut once per item. Use the menu bar or your Clear Queue shortcut to clear remaining items.
 
 Start or Stop Collecting defaults to ⌃⇧⌘D, Paste Next to ⌃⇧⌘P, and Clear Queue to ⌃⇧⌘R. Each shortcut requires Control, Shift, Command, and an available letter key, and can be cleared anytime. Invalid, conflicting, or unavailable shortcuts are cleared automatically and reported in the Dynamic Island. Command+V remains the system paste shortcut. Pasting requires macOS Accessibility access. Secure fields and apps excluded in Quick Actions are skipped. Copies that the source marks private or transient are skipped.
 
-The queue lives in memory. Turning off the feature clears it. If the target or clipboard changes before submission, or submission fails, the item stays queued for retry. A new copy takes precedence over restoring the clipboard. Copies overwritten between clipboard checks cannot be recovered.
+Quick Actions for copied content pause during collection and resume with the next copy after collection ends. The queue lives in memory. Turning off the feature clears it. If the target or clipboard changes before submission, or submission fails, the item stays queued for retry. A new copy takes precedence over restoring the clipboard. Copies overwritten between clipboard checks cannot be recovered.
 
 ### Cross-module capabilities
 

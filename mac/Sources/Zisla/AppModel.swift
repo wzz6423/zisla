@@ -861,6 +861,7 @@ final class AppModel: ObservableObject {
             .store(in: &cancellables)
         clipboardHistoryMonitor.onContentCaptured = { [weak self] content, sourceApp in
             guard let self else { return }
+            let changeCount = self.clipboardHistoryMonitor.lastPasteboardChangeCount
             let settings = self.settingsStore.settings
             if settings.clipboardPasteQueueEnabled {
                 self.clipboardPasteQueue.collect(content, from: sourceApp, excluding: settings.clipboardAssistantBlacklist)
@@ -870,9 +871,21 @@ final class AppModel: ObservableObject {
             if settings.clipboardHistoryEnabled {
                 _ = self.clipboardHistory.record(content, sourceApp: sourceApp)
             }
+            guard let changeCount, !self.clipboardPasteQueue.suppressesQuickActions(for: changeCount) else { return }
             self.handleCapturedClipboardContent(content)
         }
-        clipboardMonitor.shouldIgnoreChange = { [weak self] in self?.clipboardPasteQueue.ownsChange($0) == true }
+        clipboardMonitor.shouldIgnoreChange = { [weak self] changeCount in
+            guard let queue = self?.clipboardPasteQueue else { return false }
+            return queue.ownsChange(changeCount) || queue.suppressesQuickActions(for: changeCount)
+        }
+        clipboardPasteQueue.onCollectionEvent = { [weak self] event in
+            guard let self else { return }
+            if case .started = event {
+                self.clipboardAssistantDetectionTask?.cancel()
+                self.islandClipboardHandoff.cancel()
+            }
+            self.transientMessage = ClipboardPasteQueuePresentation.collectionMessage(event, locale: self.languageStore.language.locale)
+        }
         clipboardPasteQueue.$feedback.compactMap { $0 }
             .sink { [weak self] feedback in
                 self?.transientMessage = AppLocalization.text(ClipboardPasteQueuePresentation.feedbackKey(feedback))
@@ -2352,7 +2365,7 @@ final class AppModel: ObservableObject {
         // WebKit can finish copying after the pointer has already collapsed the island.
         defer { clipboardHistoryMonitor.pollNow() }
         guard settingsStore.settings.clipboardAssistantEnabled,
-              isIslandVisible, !isExternalDragging,
+              !clipboardPasteQueue.isCollecting, isIslandVisible, !isExternalDragging,
               !voiceInput.isRecording, !voiceInput.isPreparing else { return }
         islandClipboardHandoff.noteDidCopy()
         islandCollapseRequested = true
@@ -2413,7 +2426,7 @@ final class AppModel: ObservableObject {
         sourceApplication: NSRunningApplication?
     ) {
         clipboardAssistantDetectionTask = Task { [weak self] in
-            guard let self else { return }
+            guard let self, !Task.isCancelled else { return }
             let result = await presentClipboardAssistant(for: content, sourceApplication: sourceApplication)
             guard !Task.isCancelled else { return }
             switch result {
