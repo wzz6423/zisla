@@ -802,8 +802,17 @@ struct RichNoteEditorTests {
     }
 
     @Test
-    func rendersNativeNotesBodySizeWithoutChangingStoredFontSize() async throws {
-        let sourceHTML = "<h1><span style=\"font-size: 11px\">标题</span></h1><div><span style=\"font-size: 11px; color: red\">正文</span></div>"
+    func stripsLegacyNotesImportedBodyFontSizeOnSaveWhilePreservingOtherStyles() async throws {
+        let sourceHTML = """
+        <h1><span style="font-size: 11px">标题</span></h1>
+        <div><span style="font-size: 11px; color: red">正文</span></div>
+        <div><span style="font-size: 11px">普通</span></div>
+        <div><span style="font-size: 11px"><br></span></div>
+        <div><span style="font-size: 9px">刻意小字</span></div>
+        <div><span style="font-size: 18px">刻意大字</span></div>
+        <div><code><span style="font-size: 11px">代码</span></code></div>
+        <table><tr><td><div><span style="font-size: 12px">单元格</span></div></td></tr></table>
+        """
         let changeCapture = HTMLChangeCapture()
         let hostingView = NSHostingView(rootView:
             RichNoteEditor(
@@ -843,24 +852,120 @@ struct RichNoteEditorTests {
         )
 
         let savedHTML = try await waitForCapturedHTML(in: changeCapture)
-        let computedSizes = try #require(await webView.evaluateJavaScript(
+        let savedLiteral = try javaScriptStringLiteral(savedHTML)
+        let inspected = try #require(await webView.evaluateJavaScript(
             """
             (() => {
               const body = document.querySelector('#editor > div span');
+              const template = document.createElement('template');
+              template.innerHTML = \(savedLiteral);
+              const children = [...template.content.children];
               return {
                 heading: getComputedStyle(document.querySelector('#editor > h1 span')).fontSize,
-                body: getComputedStyle(body).fontSize
+                body: getComputedStyle(body).fontSize,
+                redStyle: children[1].querySelector('span').getAttribute('style') ?? '',
+                plainHasStyle: children[2].querySelector('span').hasAttribute('style'),
+                blankHasStyle: children[3].querySelector('span').hasAttribute('style'),
+                smallSize: children[4].querySelector('span').style.fontSize,
+                largeSize: children[5].querySelector('span').style.fontSize,
+                codeSize: children[6].querySelector('code span').style.fontSize,
+                tableCellHasStyle: children[7].querySelector('td span').hasAttribute('style'),
+                leakedMarker: Boolean(template.content.querySelector('[data-zisla-default-font-size], [data-zisla-unstyled-body]'))
               };
             })()
             """
         ) as? [String: Any])
 
-        #expect(computedSizes["heading"] as? String == "23px")
-        #expect(computedSizes["body"] as? String == "13px")
+        #expect(inspected["heading"] as? String == "23px")
+        #expect(inspected["body"] as? String == "13px")
+        #expect((inspected["redStyle"] as? String)?.contains("color: red") == true)
+        #expect((inspected["redStyle"] as? String)?.contains("font-size") == false)
+        #expect(inspected["plainHasStyle"] as? Bool == false)
+        #expect(inspected["blankHasStyle"] as? Bool == false)
+        #expect(inspected["smallSize"] as? String == "9px")
+        #expect(inspected["largeSize"] as? String == "18px")
+        #expect(inspected["codeSize"] as? String == "11px")
+        #expect(inspected["tableCellHasStyle"] as? Bool == false)
+        #expect(inspected["leakedMarker"] as? Bool == false)
         #expect(savedHTML.contains("<h1><span>标题</span></h1>") == true)
-        #expect(savedHTML.contains("font-size: 11px") == true)
         #expect(savedHTML.contains("font-size: 13px") == false)
-        #expect(savedHTML.contains("color: red") == true)
+        #expect(savedHTML.contains("正文变更") == true)
+    }
+
+    @Test
+    func normalizesMultiRunNotesHeadingsAndUnwrapsSystemBoldFontForRoundTrip() async throws {
+        let changeCapture = HTMLChangeCapture()
+        let sourceHTML = """
+        <div><b><font face=".AppleSystemUIFontBold"><span style="font-size: 21px">标题</span></font></b><b><font face=".AppleSystemUIFontBold"><span style="font-size: 21px">1</span></font></b></div>
+        <div><b><font face=".AppleSystemUIFontBold"><span style="font-size: 21px">新随记</span></font></b><b><font face=".AppleSystemUIFontBold"><span style="font-size: 21px"><br></span></font></b></div>
+        <div><b><font face=".AppleSystemUIFontBold"><span style="font-size: 19px">小标题</span></font></b><b><font face=".AppleSystemUIFontBold"><span style="font-size: 19px">2</span></font></b></div>
+        <div><b><font face=".AppleSystemUIFontBold"><span style="font-size: 16px">小节</span></font></b><b><font face=".AppleSystemUIFontBold"><span style="font-size: 16px">3</span></font></b></div>
+        <div><b><font face=".AppleSystemUIFontBold"><span style="font-size: 21px">大</span></font></b><b><font face=".AppleSystemUIFontBold"><span style="font-size: 16px">小</span></font></b></div>
+        <div><b><font face=".AppleSystemUIFontBold"><span style="font-size: 21px">前缀</span></font></b>正文</div>
+        <div><b><font face=".AppleSystemUIFontBold"><span style="font-size: 21px"><br></span></font></b></div>
+        <div>正文</div>
+        """
+        let hostingView = NSHostingView(rootView:
+            RichNoteEditor(
+                html: sourceHTML,
+                command: nil,
+                isEditable: true,
+                onChange: { html, _ in changeCapture.html = html }
+            )
+            .frame(width: 320, height: 240))
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 320, height: 240),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.alphaValue = 0
+        window.contentView = hostingView
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+
+        let webView = try await waitForWebView(in: hostingView)
+        try await waitUntilEditorIsReady(in: webView)
+        _ = try await webView.evaluateJavaScript(
+            """
+            (() => {
+              const text = document.getElementById('editor').lastElementChild.firstElementChild.firstChild;
+              const range = document.createRange();
+              range.setStart(text, text.textContent.length);
+              range.collapse(true);
+              const selection = window.getSelection();
+              selection.removeAllRanges();
+              selection.addRange(range);
+              window.zisla.exec('insertText', '变更');
+            })();
+            """
+        )
+
+        let savedHTML = try await waitForCapturedHTML(in: changeCapture)
+        let savedLiteral = try javaScriptStringLiteral(savedHTML)
+        let inspected = try #require(await webView.evaluateJavaScript(
+            """
+            (() => {
+              const template = document.createElement('template');
+              template.innerHTML = \(savedLiteral);
+              const children = [...template.content.children];
+              const headings = children.slice(0, 4);
+              return {
+                tags: children.map(node => node.tagName),
+                headingTexts: headings.map(node => node.textContent),
+                headingHasSystemFont: headings.some(node => node.querySelector('font[face*="AppleSystemUIFontBold"]')),
+                headingHasFontSize: headings.some(node => node.querySelector('[style*="font-size" i]')),
+                secondHeadingHasBR: Boolean(headings[1].querySelector('br'))
+              };
+            })()
+            """
+        ) as? [String: Any])
+
+        #expect(inspected["tags"] as? [String] == ["H1", "H1", "H2", "H3", "DIV", "DIV", "DIV", "DIV"])
+        #expect(inspected["headingTexts"] as? [String] == ["标题1", "新随记", "小标题2", "小节3"])
+        #expect(inspected["headingHasSystemFont"] as? Bool == false)
+        #expect(inspected["headingHasFontSize"] as? Bool == false)
+        #expect(inspected["secondHeadingHasBR"] as? Bool == false)
         #expect(savedHTML.contains("正文变更") == true)
     }
 
