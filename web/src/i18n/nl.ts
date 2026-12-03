@@ -84,7 +84,7 @@ export const nl = createCatalog({
       shelf: {
         name: 'Plank',
         caption:
-          "Bewaar bestanden op de plank om te zoeken, selecteren en delen. Maak ZIP of PDF, wijzig of converteer afbeeldingen en stuur media naar notities of studio. Klik met de rechtermuisknop op een item op de plank om het op het bureaublad vast te zetten.",
+          "Bewaar bestanden op de plank om te zoeken, selecteren en delen. Maak ZIP of PDF, wijzig of converteer afbeeldingen en stuur media naar notities of studio. Klik met de rechtermuisknop op een item op de plank om het op het bureaublad vast te zetten. ‘Bewaarde schermafbeeldingen bewerkbaar houden’ staat standaard aan. Kies ‘Verder bewerken’ op de kaart van de schermafbeelding op de plank.",
         points: ['Zoeken en batchacties', 'Afbeeldingen naar PDF en Snelle notities', 'Video’s bewerken in de studio'],
       },
       clipboard: {
@@ -214,7 +214,7 @@ export const nl = createCatalog({
       capture: {
         title: 'Schermafbeeldingen, scrollcaptures en vastzetten',
         description:
-          'Maak, zet vast of voeg scrollende schermafbeeldingen samen met eigen sneltoetsen. Markeer gebieden, haal afbeeldingsdelen eruit, rond hoeken af en behoud annotaties bij export. Herken en kopieer tekst, vertaal en kopieer het resultaat of exporteer herkende tabellen als .xlsx. Bewaar afbeeldingen op de plank. Instellingen controleren conflicten met spraak en snelle acties. Het opslagvenster opent in de screenshotmap onder Instellingen → Opslaglocatie. Vastgezette afbeeldingen blijven bij nieuwe captures staan. Gebruik langzaam automatisch scrollen voor lange schermafbeeldingen; ondersteunde apparaten kunnen HDR vastleggen. Het uitlijnen op vensters omvat ook het instellingenvenster. Vastgezette afbeeldingen schalen mee met hun kader wanneer je zoomt via de werkbalk of het trackpad, of aan een hoek sleept.',
+          'Maak, zet vast of voeg scrollende schermafbeeldingen samen met eigen sneltoetsen. Markeer gebieden, haal afbeeldingsdelen eruit, rond hoeken af en behoud annotaties bij export. Herken en kopieer tekst, vertaal en kopieer het resultaat of exporteer herkende tabellen als .xlsx. Bewaar afbeeldingen op de plank. Instellingen controleren conflicten met spraak en snelle acties. Het opslagvenster opent in de screenshotmap onder Instellingen → Opslaglocatie. Vastgezette afbeeldingen blijven bij nieuwe captures staan. Gebruik langzaam automatisch scrollen voor lange schermafbeeldingen; ondersteunde apparaten kunnen HDR vastleggen. Het uitlijnen op vensters omvat ook het instellingenvenster. Vastgezette afbeeldingen schalen mee met hun kader wanneer je zoomt via de werkbalk of het trackpad, of aan een hoek sleept. ‘Bewaarde schermafbeeldingen bewerkbaar houden’ staat standaard aan. Kies ‘Verder bewerken’ op de kaart van de schermafbeelding op de plank. ‘Bewerkingen toepassen’ werkt hetzelfde item bij en laat de editor open.',
         detail: 'Markeren en extraheren · Herkennen, vertalen en kopiëren · Ronde hoeken en .xlsx',
       },
       voice: {
@@ -333,6 +333,7 @@ export const nl = createCatalog({
         "entry": "Menubalk → Schermafbeelding/Opname; Instellingen → Opname → Studio.",
         "steps": [
           "Leg een gebied of venster vast; bewerk, kopieer, bewaar of zet het op de plank.",
+          "‘Bewaarde schermafbeeldingen bewerkbaar houden’ staat standaard aan. Kies ‘Verder bewerken’ op de kaart van de schermafbeelding op de plank. ‘Bewerkingen toepassen’ werkt hetzelfde item bij en laat de editor open. Wanneer de optie aanstaat, blijven de oorspronkelijke afbeelding en de annotaties op deze Mac. Verwijder je de afbeelding van de legplank, dan worden beide verwijderd. Kopiëren en exporteren gebruiken de afgewerkte PNG. Als je de optie uitschakelt, worden nieuwe schermafbeeldingen alleen als PNG bewaard. Eerder bewaarde originelen blijven behouden. Gebruik ‘Pipet’ om een kleur te kiezen en de HEX-code te kopiëren. Het Dynamic Island toont ‘Naar het klembord gekopieerd’ nadat je de afbeelding of een kleur hebt gekopieerd.",
           "Kies scherm, venster of gebied en schakel alleen benodigde audio-/camerabronnen in.",
           "Stop, bewerk en bekijk in de studio, en exporteer het gekozen formaat."
         ],

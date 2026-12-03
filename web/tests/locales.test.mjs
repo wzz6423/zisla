@@ -168,6 +168,57 @@ test('color copy guidance is authored and rendered in all 17 languages', () => {
   }
 });
 
+test('editable screenshot stashing is documented and rendered in all 17 languages', () => {
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const step = authoredCatalogs.get(locale)?.help?.guides?.capture?.steps?.[1];
+    assert.equal(typeof step, 'string', `${locale} must author its editable stash guidance`);
+    assert.equal(step, site.getSiteContent(locale).help.guides.capture.steps[1], `${locale} avoids fallback`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)), `${locale} renders the editable stash step`);
+    assert.match(step, /PNG/, `${locale} describes the export format`);
+    assert.match(step, /HEX/, `${locale} describes the sampled color format`);
+    if (locale !== 'en') assert.notEqual(step, english.help.guides.capture.steps[1], `${locale} translates the guidance`);
+    const captureDescription = authoredCatalogs.get(locale)?.extensions?.features?.capture?.description;
+    assert.equal(typeof captureDescription, 'string', `${locale} must author its homepage capture description`);
+    assert.equal(captureDescription, site.getSiteContent(locale).extensions.features.capture.description,
+      `${locale} homepage capture avoids fallback`);
+    const shelfCaption = authoredCatalogs.get(locale)?.showcase?.modules?.shelf?.caption;
+    assert.equal(typeof shelfCaption, 'string', `${locale} must author its homepage shelf caption`);
+    assert.equal(shelfCaption, site.getSiteContent(locale).showcase.modules.shelf.caption,
+      `${locale} homepage shelf avoids fallback`);
+    const homeHtml = renderInMemory(locale).html;
+    assert.ok(homeHtml.includes(escapedText(captureDescription)), `${locale} renders the homepage capture intro`);
+    assert.ok(homeHtml.includes(escapedText(shelfCaption)), `${locale} renders the homepage shelf intro`);
+    if (locale !== 'en') {
+      assert.notEqual(captureDescription, english.extensions.features.capture.description,
+        `${locale} translates the homepage capture intro`);
+      assert.notEqual(shelfCaption, english.showcase.modules.shelf.caption,
+        `${locale} translates the homepage shelf intro`);
+    }
+    const strings = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+    const labels = new Map(Array.from(strings.matchAll(/^"([^"\n]+)"\s*=\s*"([^"\n]+)";/gm), ([, key, value]) => [key, value]));
+    for (const key of ['允许继续编辑暂存截图', '继续编辑', '应用编辑', '取色', '灵动岛', '已复制到剪贴板',
+      '开启后，原图和标注保存在本机。删除暂存截图会一并删除。']) {
+      const label = labels.get(key);
+      assert.ok(label && step.includes(label), `${locale} uses the same wording as macOS for ${key}`);
+    }
+    for (const key of ['允许继续编辑暂存截图', '继续编辑', '应用编辑']) {
+      const label = labels.get(key);
+      assert.ok(label && captureDescription.includes(label),
+        `${locale} homepage capture intro uses the same wording as macOS for ${key}`);
+    }
+    assert.ok(shelfCaption.includes(labels.get('允许继续编辑暂存截图')),
+      `${locale} homepage shelf intro uses the same wording as macOS for the setting`);
+    const readme = locale === 'en' ? '../../mac/README.md' : locale === 'zh-Hans' ? '../../mac/README.zh-CN.md'
+      : `../../docs/locales/${locale}/mac/README.md`;
+    const overview = locale === 'en' ? '../../README.md' : locale === 'zh-Hans' ? '../../README.zh-CN.md'
+      : `../../docs/locales/${locale}/README.md`;
+    assert.ok(readFileSync(new URL(readme, import.meta.url), 'utf8').includes(step), `${locale} macOS README documents the workflow`);
+    assert.ok(readFileSync(new URL(overview, import.meta.url), 'utf8').includes(labels.get('允许继续编辑暂存截图')),
+      `${locale} root README documents the setting`);
+  }
+});
+
 test('yt-dlp impersonation guidance is authored and rendered in all 17 languages', () => {
   assert.equal(siteLocales.length, 17);
   for (const locale of siteLocales) {

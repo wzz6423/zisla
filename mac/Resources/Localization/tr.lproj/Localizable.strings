@@ -2069,6 +2069,9 @@
 "总 Token" = "Toplam Token";
 "无法写入剪贴板" = "Panoya yazılamadı";
 "显示钉图控制条" = "Sabitlenmiş görsel denetim çubuğunu göster";
+"继续编辑" = "Düzenlemeye devam et";
+"允许继续编辑暂存截图" = "Saklanan ekran görüntüleri düzenlenebilir kalsın";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Bu seçenek açıkken özgün görüntü ve açıklamalar bu Mac’te kalır. Saklanan ekran görüntüsü silinince bu veriler de silinir.";
 "朋友，看这里。" = "Dostum, buraya bak.";
 "正在识别..." = "Tanınıyor...";
 "此账户没有邮件" = "Bu hesapta e-posta yok";

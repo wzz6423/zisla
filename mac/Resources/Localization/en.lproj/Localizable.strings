@@ -2068,6 +2068,9 @@
 "总 Token" = "Total tokens";
 "无法写入剪贴板" = "Could not write to the clipboard";
 "显示钉图控制条" = "Show the pin toolbar";
+"继续编辑" = "Continue editing";
+"允许继续编辑暂存截图" = "Keep stashed screenshots editable";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "When enabled, the original image and annotations stay on this Mac. Deleting the stashed screenshot also deletes them.";
 "朋友，看这里。" = "Hello, friend. Start here.";
 "正在识别..." = "Recognizing…";
 "此账户没有邮件" = "This account has no mail";

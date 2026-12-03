@@ -2069,6 +2069,9 @@
 "总 Token" = "Total Token";
 "无法写入剪贴板" = "Tidak bisa menulis ke clipboard";
 "显示钉图控制条" = "Tampilkan bilah kontrol tangkapan tersemat";
+"继续编辑" = "Lanjutkan edit";
+"允许继续编辑暂存截图" = "Simpan tangkapan layar agar bisa diedit lagi";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Saat opsi aktif, gambar asli dan anotasi disimpan di Mac ini. Menghapus tangkapan layar juga menghapus keduanya.";
 "朋友，看这里。" = "Kawan, lihat sini.";
 "正在识别..." = "Mengenali...";
 "此账户没有邮件" = "Akun ini tidak punya email";

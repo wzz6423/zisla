@@ -2070,6 +2070,9 @@
 "总 Token" = "Token insgesamt";
 "无法写入剪贴板" = "Schreiben in die Zwischenablage nicht möglich";
 "显示钉图控制条" = "Leiste für angeheftete Bilder anzeigen";
+"继续编辑" = "Weiter bearbeiten";
+"允许继续编辑暂存截图" = "Zwischengelagerte Screenshots bearbeitbar halten";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Wenn die Option aktiv ist, bleiben das Originalbild und die Anmerkungen auf diesem Mac. Beim Löschen des Screenshots werden beide entfernt.";
 "朋友，看这里。" = "Hallo, schau mal hier.";
 "正在识别..." = "Wird erkannt …";
 "此账户没有邮件" = "Dieses Konto enthält keine E-Mails";

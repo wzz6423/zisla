@@ -1000,6 +1000,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     /// Opens screenshot selection and starts manual scrolling capture after a region is selected.
     public var screenshotLongHotkey: VoiceInputHotkeyPreset
     public var screenshotStashHotkey: VoiceInputHotkeyPreset
+    public var screenshotEditableStashEnabled: Bool
     public var screenshotEditorLongHotkey: VoiceInputHotkeyPreset
     private var screenshotHotkeyVersion: Int
     /// Shortcuts that select annotation tools while the screenshot editor is active.
@@ -1159,6 +1160,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         screenshotPinHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.pin,
         screenshotLongHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.longCapture,
         screenshotStashHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.stash,
+        screenshotEditableStashEnabled: Bool = true,
         screenshotEditorLongHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.editorLongCapture,
         screenshotToolHotkeys: [String: VoiceInputHotkeyPreset] = ScreenshotHotkeyDefaults.tools,
         screenshotPinnedToolbarVisible: Bool = true,
@@ -1328,6 +1330,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.screenshotPinHotkey = screenshotPinHotkey
         self.screenshotLongHotkey = screenshotLongHotkey
         self.screenshotStashHotkey = screenshotStashHotkey
+        self.screenshotEditableStashEnabled = screenshotEditableStashEnabled
         self.screenshotEditorLongHotkey = screenshotEditorLongHotkey
         self.screenshotHotkeyVersion = ScreenshotHotkeyDefaults.currentVersion
         self.screenshotToolHotkeys = screenshotToolHotkeys.filter { ScreenshotHotkeyDefaults.tools[$0.key] != nil }
@@ -1512,6 +1515,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case screenshotPinHotkey
         case screenshotLongHotkey
         case screenshotStashHotkey
+        case screenshotEditableStashEnabled
         case screenshotEditorLongHotkey
         case screenshotHotkeyVersion
         case screenshotToolHotkeys
@@ -1962,6 +1966,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             VoiceInputHotkeyPreset.self,
             forKey: .screenshotLongHotkey
         ) ?? defaults.screenshotLongHotkey
+        screenshotEditableStashEnabled = try container.decodeIfPresent(Bool.self, forKey: .screenshotEditableStashEnabled)
+            ?? defaults.screenshotEditableStashEnabled
         screenshotToolHotkeys = try (container.decodeIfPresent(
             [String: VoiceInputHotkeyPreset].self,
             forKey: .screenshotToolHotkeys

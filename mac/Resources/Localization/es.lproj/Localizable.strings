@@ -2069,6 +2069,9 @@
 "总 Token" = "Tokens totales";
 "无法写入剪贴板" = "No se puede escribir en el portapapeles";
 "显示钉图控制条" = "Mostrar la barra de imágenes fijadas";
+"继续编辑" = "Seguir editando";
+"允许继续编辑暂存截图" = "Conservar capturas editables";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Al activar la opción, la imagen original y las anotaciones se guardan en este Mac. Al eliminar la captura guardada también se eliminan esos datos.";
 "朋友，看这里。" = "Hola, mira por aquí.";
 "正在识别..." = "Reconociendo...";
 "此账户没有邮件" = "Esta cuenta no tiene correos";
