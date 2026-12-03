@@ -71,7 +71,6 @@ private struct ShelfDropPresetTarget: View {
         }
         .font(.system(size: 11, weight: .medium))
         .padding(.horizontal, 8)
-        .frame(minWidth: 85, maxWidth: 150)
         .frame(height: ShelfDropPresetBar.chipHeight)
         .background(targeted && !busy ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.09), in: shape)
         .contentShape(shape)
