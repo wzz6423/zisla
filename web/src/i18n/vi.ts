@@ -166,6 +166,12 @@ export const vi = createCatalog({
           'Khám phá OpenScreen để ghi và biên tập video, DockDoor để xem trước cửa sổ và đổi ứng dụng, cùng Zshell làm không gian làm việc terminal gốc cho macOS. Đây là ứng dụng bên thứ ba được cài riêng.',
         detail: 'Khám phá công cụ máy tính · Ứng dụng bên thứ ba · Cài đặt riêng',
       },
+      menuBarOverflow: {
+        title: 'Hàng bổ sung của thanh menu',
+        description:
+          'Mở một hàng phụ có thể ghim bên dưới thanh menu macOS cho các mục bạn chọn từ biểu tượng riêng trên thanh menu. Mặc định tắt; quyền Trợ năng đảm nhiệm việc tìm và thao tác mục, quyền Ghi màn hình chụp và giữ nguyên giao diện thật của từng mục khi được cấp phép, còn việc ẩn hay khôi phục mục gốc thực hiện qua Cài đặt hệ thống.',
+        detail: 'Hàng phụ có thể ghim · Giữ giao diện thật · Mặc định tắt',
+      },
     },
   },
   ai: {

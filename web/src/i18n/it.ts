@@ -264,6 +264,12 @@ export const it = createCatalog({
           'Scopri OpenScreen per registrazione e montaggio video, DockDoor per anteprime delle finestre e cambio di app, e Zshell come spazio di lavoro del terminale nativo di macOS. Sono app di terze parti da installare separatamente.',
         detail: 'Scopri strumenti per il desktop · App di terze parti · Installazione separata',
       },
+      menuBarOverflow: {
+        title: 'Riga aggiuntiva della barra dei menu',
+        description:
+          'Apri una riga secondaria fissabile sotto la barra dei menu di macOS per gli elementi scelti tramite un’icona dedicata. Disattivata di default; Accessibilità gestisce rilevamento e azioni, la registrazione dello schermo acquisisce e conserva l’aspetto reale di ciascun elemento quando autorizzata, e nascondere o ripristinare gli originali avviene in Impostazioni di Sistema.',
+        detail: 'Riga fissabile · Aspetto reale · Disattivata di default',
+      },
     },
   },
   ai: {

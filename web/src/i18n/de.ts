@@ -278,6 +278,12 @@ export const de: SiteContent = {
           'Entdecke OpenScreen für Bildschirmaufnahmen und Videoschnitt, DockDoor für Fenstervorschauen und App-Wechsel sowie Zshell als nativen macOS-Terminal-Arbeitsbereich. Diese Drittanbieter-Apps werden separat installiert.',
         detail: 'Desktop-Werkzeuge entdecken · Drittanbieter-Apps · Separate Installation',
       },
+      menuBarOverflow: {
+        title: 'Zusätzliche Menüleistenzeile',
+        description:
+          'Öffne über ein eigenes Menüleistensymbol eine anheftbare zweite Zeile unter der macOS-Menüleiste für ausgewählte Objekte. Standardmäßig ausgeschaltet; Bedienungshilfen übernehmen Erkennung und Bedienung, die Bildschirmaufnahme erfasst und bewahrt bei erteilter Freigabe das Originalaussehen, und das Ausblenden oder Wiederherstellen der Originale erfolgt über die Systemeinstellungen.',
+        detail: 'Anheftbare Zusatzzeile · Originalaussehen · Standardmäßig aus',
+      },
     },
   },
   ai: {

@@ -263,6 +263,12 @@ export const en: SiteContent = {
           'Discover OpenScreen for screen recording and video editing, DockDoor for window previews and app switching, and Zshell for a native macOS terminal workspace. These third-party apps are installed separately.',
         detail: 'Discover desktop tools · Third-party apps · Separate installation',
       },
+      menuBarOverflow: {
+        title: 'Menu Bar Overflow',
+        description:
+          'Open a pinnable secondary row below the macOS menu bar for selected items from a dedicated menu bar icon. Off by default; Accessibility drives discovery and actions, Screen Recording captures and preserves each item’s real appearance when granted, and hiding or restoring originals goes through System Settings.',
+        detail: 'Pinnable overflow row · Real item appearance · Off by default',
+      },
     },
   },
   ai: {

@@ -167,6 +167,12 @@ export const tr = createCatalog({
           'Kayıt ve video düzenleme için OpenScreen, pencere önizleme ve uygulama geçişi için DockDoor, macOS için yerel terminal çalışma alanı olarak Zshell uygulamalarını keşfedin. Bunlar ayrı kurulan üçüncü taraf uygulamalardır.',
         detail: 'Masaüstü araçları keşfedin · Üçüncü taraf uygulamalar · Ayrı kurulum',
       },
+      menuBarOverflow: {
+        title: 'Menü çubuğu ek satırı',
+        description:
+          'Ayrı bir menü çubuğu simgesiyle seçtiğiniz öğeler için macOS menü çubuğunun altında sabitlenebilir ikincil bir satır açın. Varsayılan olarak kapalıdır; Erişilebilirlik öğeleri bulur ve işlemlerini çalıştırır, Ekran Kaydı izni verildiğinde her öğenin gerçek görünümünü yakalayıp korur ve özgün öğeleri gizleme veya geri yükleme Sistem Ayarları üzerinden yapılır.',
+        detail: 'Sabitlenebilir ek satır · Gerçek görünüm · Varsayılan kapalı',
+      },
     },
   },
   ai: {

@@ -264,6 +264,12 @@ export const es = createCatalog({
           'Descubre OpenScreen para grabación y edición de vídeo, DockDoor para previsualizar ventanas y cambiar de app, y Zshell como espacio de trabajo de terminal nativo de macOS. Son apps de terceros que se instalan por separado.',
         detail: 'Descubre herramientas de escritorio · Apps de terceros · Instalación aparte',
       },
+      menuBarOverflow: {
+        title: 'Fila adicional de la barra de menús',
+        description:
+          'Abre una fila secundaria fijable debajo de la barra de menús de macOS para los ítems que elijas desde un icono independiente. Desactivada de forma predeterminada; la accesibilidad gestiona la detección y las acciones, la grabación de pantalla captura y conserva el aspecto real de cada ítem si se concede permiso, y ocultar o restaurar los originales se realiza en Ajustes del Sistema.',
+        detail: 'Fila adicional fijable · Aspecto real · Desactivada por defecto',
+      },
     },
   },
   ai: {

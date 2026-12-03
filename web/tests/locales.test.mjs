@@ -35,7 +35,7 @@ for (const locale of siteLocales) await site.loadSiteContent(locale);
 
 const changedFeatureIds = [
   'floatingIsland', 'dailyBriefing', 'userCare', 'contextNotes', 'recording', 'permissions', 'pdf',
-  'imageTools', 'audioTools', 'lockScreen',
+  'imageTools', 'audioTools', 'lockScreen', 'menuBarOverflow',
 ];
 const english = site.getSiteContent('en');
 // Read authored overrides before createCatalog can silently merge missing fields from English.
@@ -956,6 +956,34 @@ test('browser download .part handling is authored and rendered in every locale',
     assert.ok(renderInMemory(locale).html.includes(escapedText(authored)), `${locale} must render browserDownloads description`);
     if (locale !== 'en') {
       assert.notEqual(authored, english.extensions.features.browserDownloads.description, `${locale} copied English browserDownloads`);
+    }
+  }
+});
+
+test('menuBarOverflow homepage feature is authored and rendered in all 17 languages', () => {
+  assert.equal(siteLocales.length, 17);
+  assert.deepEqual([...site.crossModuleFeatureIds], [...site.launchFilmFeatureIds, 'menuBarOverflow']);
+  assert.equal(site.crossModuleFeatureIcons.menuBarOverflow, 'menu');
+  assert.ok(iconNames.includes('Menu'), 'menu icon is registered in siteIcons');
+  const englishFeature = english.extensions.features.menuBarOverflow;
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale)?.extensions?.features?.menuBarOverflow;
+    const content = site.getSiteContent(locale).extensions.features.menuBarOverflow;
+    assert.ok(authored, `${locale} must author extensions.features.menuBarOverflow`);
+    const { html } = renderInMemory(locale);
+    const card = html.split('<article class="extension-item reveal-step"').find((part) =>
+      part.slice(0, part.indexOf('</article>')).includes(`<h3>${escapedText(content.title)}</h3>`));
+    assert.ok(card, `${locale} must render menuBarOverflow card on homepage`);
+    const cardBody = card.slice(0, card.indexOf('</article>'));
+    assert.ok(cardBody.includes('data-lucide="menu"'), `${locale} menuBarOverflow card uses menu icon`);
+    for (const field of ['title', 'description', 'detail']) {
+      assert.equal(typeof authored[field], 'string', `${locale}: menuBarOverflow.${field} is a string`);
+      assert.ok(authored[field].trim().length > 0, `${locale}: menuBarOverflow.${field} is non-empty`);
+      assert.equal(authored[field], content[field], `${locale}: menuBarOverflow.${field} avoids fallback`);
+      assert.ok(cardBody.includes(escapedText(authored[field])), `${locale}: menuBarOverflow.${field} is rendered`);
+      if (locale !== 'en') {
+        assert.notEqual(authored[field], englishFeature[field], `${locale}: menuBarOverflow.${field} is localized`);
+      }
     }
   }
 });

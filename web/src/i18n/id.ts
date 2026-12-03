@@ -166,6 +166,12 @@ export const id = createCatalog({
           'Temukan OpenScreen untuk rekaman dan edit video, DockDoor untuk pratinjau jendela dan pergantian aplikasi, serta Zshell sebagai ruang kerja terminal native macOS. Aplikasi pihak ketiga ini dipasang terpisah.',
         detail: 'Temukan alat desktop · Aplikasi pihak ketiga · Instalasi terpisah',
       },
+      menuBarOverflow: {
+        title: 'Baris tambahan bar menu',
+        description:
+          'Buka baris sekunder yang dapat disematkan di bawah bar menu macOS untuk item pilihan melalui ikon bar menu khusus. Nonaktif secara default; Aksesibilitas menangani penemuan dan tindakan, Perekaman Layar menangkap dan mempertahankan tampilan asli item saat diizinkan, serta penyembunyian atau pemulihan item asli dilakukan lewat Pengaturan Sistem.',
+        detail: 'Baris dapat disematkan · Tampilan asli item · Nonaktif secara default',
+      },
     },
   },
   ai: {

@@ -283,6 +283,12 @@ export const fr: SiteContent = {
           'Découvrez OpenScreen pour la capture vidéo et le montage, DockDoor pour les aperçus de fenêtres et le changement d’app, et Zshell pour un espace de travail de terminal natif macOS. Ces applications tierces s’installent séparément.',
         detail: 'Découvrir des outils de bureau · Apps tierces · Installation séparée',
       },
+      menuBarOverflow: {
+        title: 'Rangée supplémentaire de la barre des menus',
+        description:
+          'Ouvrez une rangée secondaire épinglable sous la barre des menus de macOS pour les éléments choisis depuis une icône dédiée. Désactivée par défaut ; l’accessibilité assure la détection et les actions, l’enregistrement de l’écran capture et conserve l’apparence réelle des éléments lorsqu’il est autorisé, et le masquage ou le rétablissement des originaux passe par Réglages Système.',
+        detail: 'Rangée épinglable · Apparence réelle · Désactivée par défaut',
+      },
     },
   },
   ai: {

@@ -264,6 +264,12 @@ export const nl = createCatalog({
           'Ontdek OpenScreen voor schermopnamen en videobewerking, DockDoor voor venstervoorbeelden en appwissels en Zshell als native macOS-terminalwerkruimte. Deze apps van andere ontwikkelaars installeer je apart.',
         detail: 'Ontdek bureaubladtools · Apps van derden · Aparte installatie',
       },
+      menuBarOverflow: {
+        title: 'Extra rij onder de menubalk',
+        description:
+          'Open via een apart menubalksymbool een vast te zetten tweede rij onder de macOS-menubalk voor gekozen onderdelen. Staat standaard uit; Toegankelijkheid verzorgt herkenning en bediening, Schermopname legt bij toestemming het echte uiterlijk vast en behoudt dit, en het verbergen of herstellen van originelen verloopt via Systeeminstellingen.',
+        detail: 'Vast te zetten rij · Echt uiterlijk · Standaard uit',
+      },
     },
   },
   ai: {
