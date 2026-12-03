@@ -57,6 +57,42 @@ struct FaceTemplate: Codable, Equatable {
 }
 
 struct FaceChallenge {
+    enum Prompt: Equatable, Sendable {
+        case pose(FacePose)
+        case closeEyes
+        case openEyes
+
+        var pose: FacePose {
+            switch self {
+            case .pose(let pose): pose
+            case .closeEyes, .openEyes: .straight
+            }
+        }
+
+        var instruction: String {
+            switch self {
+            case .pose(let pose): pose.instruction
+            case .closeEyes: "轻闭双眼，听到提示音或两秒后睁开"
+            case .openEyes: "请睁开双眼并直视摄像头"
+            }
+        }
+    }
+
+    struct EyeOpenness: Sendable {
+        let left: Double
+        let right: Double
+
+        var isOpen: Bool { left >= 0.14 && right >= 0.14 }
+
+        func isClosed(relativeTo baseline: Self) -> Bool {
+            left <= min(0.14, baseline.left * 0.55) && right <= min(0.14, baseline.right * 0.55)
+        }
+
+        func isReopened(relativeTo baseline: Self) -> Bool {
+            isOpen && left >= baseline.left * 0.75 && right >= baseline.right * 0.75
+        }
+    }
+
     enum Purpose {
         case enrollment
         case verification(FaceTemplate)
@@ -65,47 +101,69 @@ struct FaceChallenge {
     enum Observation: Sendable {
         case noUsableFace
         case multipleFaces
-        case face(FacePose, [Float])
+        case face(FacePose, [Float], eyes: EyeOpenness? = nil)
     }
 
     enum Result: Equatable {
         case waiting
-        case next(FacePose)
+        case next(Prompt)
         case multipleFaces
         case mismatch
+        case livenessFailed
         case enrolled(FaceTemplate)
         case verified
     }
 
     private let purpose: Purpose
-    private let sequence: [FacePose]
+    private let sequence: [Prompt]
+    private let minimumClosure: Duration
     private var index = 0
+    private var promptedAt: ContinuousClock.Instant
+    private var lastFrameAt: ContinuousClock.Instant?
     private var samples: [FacePose: [Float]] = [:]
     private var precedingVector: [Float]?
+    private var eyeBaseline: EyeOpenness?
+    private var eyesClosedAt: ContinuousClock.Instant?
 
-    init(purpose: Purpose, rightFirst: Bool = .random()) {
+    init(purpose: Purpose, startedAt: ContinuousClock.Instant, rightFirst: Bool = .random(),
+         eyesBeforeFirstTurn: Bool = .random(), minimumClosure: Duration = .milliseconds(Int.random(in: 650...1250))) {
         self.purpose = purpose
-        sequence = rightFirst ? [.straight, .right, .straight, .left] : [.straight, .left, .straight, .right]
+        self.minimumClosure = minimumClosure
+        promptedAt = startedAt
+        let first: FacePose = rightFirst ? .right : .left
+        let second: FacePose = rightFirst ? .left : .right
+        var sequence: [Prompt] = [.pose(.straight), .pose(first), .pose(.straight), .pose(second)]
+        sequence.insert(contentsOf: [.closeEyes, .openEyes], at: eyesBeforeFirstTurn ? 1 : 3)
+        self.sequence = sequence
     }
 
-    var pose: FacePose { sequence[index] }
+    var prompt: Prompt { sequence[index] }
 
-    mutating func receive(_ observation: Observation) -> Result {
+    mutating func receive(_ observation: Observation, capturedAt: ContinuousClock.Instant, now: ContinuousClock.Instant) -> Result {
+        if prompt == .closeEyes || prompt == .openEyes {
+            guard promptedAt.duration(to: now) < .seconds(4) else { return .livenessFailed }
+        }
+        guard capturedAt > promptedAt, capturedAt <= now, capturedAt.duration(to: now) <= .milliseconds(750),
+              lastFrameAt.map({ capturedAt > $0 }) ?? true else { return .waiting }
+        if let lastFrameAt, lastFrameAt.duration(to: capturedAt) > .milliseconds(500) {
+            if discardEvidence() == .livenessFailed { return .livenessFailed }
+        }
+        lastFrameAt = capturedAt
         switch observation {
         case .noUsableFace:
-            precedingVector = nil
-            return .waiting
+            return discardEvidence()
         case .multipleFaces:
             return .multipleFaces
-        case .face(let observedPose, let vector):
-            return receive(pose: observedPose, vector: vector)
+        case .face(let observedPose, let vector, let eyes):
+            return receive(pose: observedPose, vector: vector, eyes: eyes, capturedAt: capturedAt, now: now)
         }
     }
 
-    private mutating func receive(pose observedPose: FacePose, vector: [Float]) -> Result {
+    private mutating func receive(pose observedPose: FacePose, vector: [Float], eyes: EyeOpenness?,
+                                  capturedAt: ContinuousClock.Instant, now: ContinuousClock.Instant) -> Result {
+        let pose = prompt.pose
         guard observedPose == pose, let normalized = FaceTemplate.normalized(vector) else {
-            precedingVector = nil
-            return .waiting
+            return discardEvidence()
         }
 
         switch purpose {
@@ -119,16 +177,48 @@ struct FaceChallenge {
             }
         }
 
-        guard let precedingVector else {
-            self.precedingVector = normalized
-            return .waiting
+        switch prompt {
+        case .pose:
+            let needsBaseline = sequence.dropFirst(index + 1).first == .closeEyes
+            if needsBaseline, eyes?.isOpen != true { return discardEvidence() }
+            guard hasStableFace(normalized) else { return .waiting }
+            if samples[pose] == nil { samples[pose] = normalized }
+            if needsBaseline { eyeBaseline = eyes }
+            return advance(now: now)
+        case .closeEyes, .openEyes:
+            guard let eyes, let eyeBaseline, let straight = samples[.straight] else { return discardEvidence() }
+            guard (FaceTemplate.similarity(straight, normalized) ?? 0) >= 0.65 else { return .mismatch }
+            if prompt == .closeEyes {
+                guard eyes.isClosed(relativeTo: eyeBaseline) else { return discardEvidence() }
+                if let eyesClosedAt {
+                    guard eyesClosedAt.duration(to: capturedAt) >= minimumClosure else { return .waiting }
+                    return advance(now: now)
+                }
+                eyesClosedAt = capturedAt
+                return .waiting
+            }
+            guard eyes.isReopened(relativeTo: eyeBaseline) else {
+                precedingVector = nil
+                return .waiting
+            }
+            guard hasStableFace(normalized) else { return .waiting }
+            return advance(now: now)
         }
-        guard (FaceTemplate.similarity(precedingVector, normalized) ?? 0) >= 0.65 else {
-            self.precedingVector = normalized
-            return .waiting
-        }
+    }
+
+    private mutating func discardEvidence() -> Result {
         self.precedingVector = nil
-        if samples[pose] == nil { samples[pose] = normalized }
+        eyesClosedAt = nil
+        return prompt == .openEyes ? .livenessFailed : .waiting
+    }
+
+    private mutating func hasStableFace(_ vector: [Float]) -> Bool {
+        let previous = precedingVector
+        precedingVector = vector
+        return previous.flatMap { FaceTemplate.similarity($0, vector) }.map { $0 >= 0.65 } ?? false
+    }
+
+    private mutating func advance(now: ContinuousClock.Instant) -> Result {
         guard index + 1 < sequence.count else {
             switch purpose {
             case .enrollment: return .enrolled(FaceTemplate(poses: samples))
@@ -136,7 +226,10 @@ struct FaceChallenge {
             }
         }
         index += 1
-        return .next(pose)
+        promptedAt = now
+        precedingVector = nil
+        eyesClosedAt = nil
+        return .next(prompt)
     }
 }
 

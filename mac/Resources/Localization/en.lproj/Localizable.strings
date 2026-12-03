@@ -3835,11 +3835,11 @@
 "摄像头校验" = "Camera Check";
 "Mac 登录密码" = "Mac Login Password";
 "可在 macOS 提示中选择输入登录密码。" = "Choose to enter your login password in the macOS prompt.";
-"转动头部以登记多个角度。系统会先验证设备所有者。" = "Turn your head to enroll from several angles. macOS verifies the device owner first.";
+"跟随提示转头、闭眼和睁眼。系统会先验证设备所有者。" = "Follow the prompts to turn your head and close and open both eyes. macOS verifies the device owner first.";
 "人脸登记完成" = "Face enrolled";
 "立即锁定" = "Lock Now";
 "锁定后隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "While locked, Zisla hides the island, Desktop Pins, Quick Actions, side notices, context notes, the Quick Notes editor and Settings. macOS verifies access.";
-"本机比对不同角度的人脸。通过后仍由 macOS 验证。" = "Compares your face from different angles on this Mac. macOS then verifies access.";
+"按随机提示转头、闭眼和睁眼。通过本机活体校验后，macOS 仍会验证身份。" = "Follow random prompts to turn your head and close and open both eyes. After the local liveness check, macOS verifies your identity.";
 "请直视摄像头" = "Look straight at the camera";
 "请慢慢向左转头" = "Slowly turn your head left";
 "请慢慢向右转头" = "Slowly turn your head right";
@@ -3855,3 +3855,6 @@
 "人脸识别" = "Face Recognition";
 "锁定与解锁" = "Lock and Unlock";
 "锁定后，从 Zisla 菜单栏图标解锁。" = "After locking, unlock from the Zisla menu bar icon.";
+"轻闭双眼，听到提示音或两秒后睁开" = "Gently close both eyes. Open them at the tone or after two seconds.";
+"请睁开双眼并直视摄像头" = "Open both eyes and look straight at the camera.";
+"未完成活体校验，请重试或使用系统验证" = "Liveness check did not complete. Try again or use macOS authentication.";

@@ -3836,11 +3836,11 @@
 "摄像头校验" = "Xác minh qua camera";
 "Mac 登录密码" = "Mật khẩu đăng nhập Mac";
 "可在 macOS 提示中选择输入登录密码。" = "Chọn nhập mật khẩu đăng nhập trong hộp thoại macOS.";
-"转动头部以登记多个角度。系统会先验证设备所有者。" = "Xoay đầu để đăng ký ở nhiều góc. macOS xác minh chủ thiết bị trước.";
+"跟随提示转头、闭眼和睁眼。系统会先验证设备所有者。" = "Làm theo hướng dẫn để quay đầu, nhắm rồi mở cả hai mắt. macOS xác thực chủ thiết bị trước.";
 "人脸登记完成" = "Đã đăng ký khuôn mặt";
 "立即锁定" = "Khóa ngay";
 "锁定后隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Khi bị khóa, Zisla ẩn đảo, mục ghim trên màn hình nền, thao tác nhanh, thông báo bên, ghi chú theo ngữ cảnh, trình sửa ghi chú nhanh và cài đặt. macOS xác minh quyền truy cập.";
-"本机比对不同角度的人脸。通过后仍由 macOS 验证。" = "So sánh khuôn mặt ở nhiều góc trên máy Mac này. Sau đó macOS xác minh quyền truy cập.";
+"按随机提示转头、闭眼和睁眼。通过本机活体校验后，macOS 仍会验证身份。" = "Làm theo yêu cầu ngẫu nhiên để quay đầu, nhắm rồi mở cả hai mắt. Sau khi kiểm tra phản ứng trên máy, macOS xác thực danh tính của bạn.";
 "请直视摄像头" = "Nhìn thẳng vào camera";
 "请慢慢向左转头" = "Từ từ xoay đầu sang trái";
 "请慢慢向右转头" = "Từ từ xoay đầu sang phải";
@@ -3856,3 +3856,6 @@
 "人脸识别" = "Nhận dạng khuôn mặt";
 "锁定与解锁" = "Khóa và mở khóa";
 "锁定后，从 Zisla 菜单栏图标解锁。" = "Sau khi khóa, mở khóa từ biểu tượng Zisla trên thanh menu.";
+"轻闭双眼，听到提示音或两秒后睁开" = "Nhẹ nhàng nhắm cả hai mắt. Mở mắt khi nghe tiếng báo hoặc sau hai giây.";
+"请睁开双眼并直视摄像头" = "Mở cả hai mắt và nhìn thẳng vào camera.";
+"未完成活体校验，请重试或使用系统验证" = "Chưa hoàn tất kiểm tra phản ứng thật. Thử lại hoặc dùng xác thực của macOS.";

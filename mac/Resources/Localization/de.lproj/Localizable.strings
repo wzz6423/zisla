@@ -3837,11 +3837,11 @@
 "摄像头校验" = "Kameraprüfung";
 "Mac 登录密码" = "Mac-Anmeldepasswort";
 "可在 macOS 提示中选择输入登录密码。" = "Wähle im macOS-Dialog die Eingabe des Anmeldepassworts.";
-"转动头部以登记多个角度。系统会先验证设备所有者。" = "Drehe deinen Kopf für die Erfassung aus mehreren Winkeln. macOS authentifiziert zunächst den Geräteeigentümer.";
+"跟随提示转头、闭眼和睁眼。系统会先验证设备所有者。" = "Folge den Aufforderungen, den Kopf zu drehen und beide Augen zu schließen und zu öffnen. macOS prüft zuerst, ob du der Besitzer des Geräts bist.";
 "人脸登记完成" = "Gesicht registriert";
 "立即锁定" = "Jetzt sperren";
 "锁定后隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Bei aktiver Sperre blendet Zisla die Insel, Desktop-Pins, Schnellaktionen, Seitenhinweise, Kontextnotizen, den Schnellnotiz-Editor und die Einstellungen aus. macOS prüft den Zugriff.";
-"本机比对不同角度的人脸。通过后仍由 macOS 验证。" = "Vergleicht dein Gesicht aus mehreren Winkeln auf diesem Mac. Anschließend prüft macOS den Zugriff.";
+"按随机提示转头、闭眼和睁眼。通过本机活体校验后，macOS 仍会验证身份。" = "Folge den zufälligen Aufforderungen, den Kopf zu drehen und beide Augen zu schließen und zu öffnen. Nach der lokalen Lebenderkennung prüft macOS deine Identität.";
 "请直视摄像头" = "Schau gerade in die Kamera";
 "请慢慢向左转头" = "Drehe den Kopf langsam nach links";
 "请慢慢向右转头" = "Drehe den Kopf langsam nach rechts";
@@ -3857,3 +3857,6 @@
 "人脸识别" = "Gesichtserkennung";
 "锁定与解锁" = "Sperren und entsperren";
 "锁定后，从 Zisla 菜单栏图标解锁。" = "Entsperre Zisla nach dem Sperren über das Symbol in der Menüleiste.";
+"轻闭双眼，听到提示音或两秒后睁开" = "Schließe beide Augen sanft. Öffne sie beim Signalton oder nach zwei Sekunden.";
+"请睁开双眼并直视摄像头" = "Öffne beide Augen und sieh gerade in die Kamera.";
+"未完成活体校验，请重试或使用系统验证" = "Die Lebenderkennung wurde nicht abgeschlossen. Versuche es erneut oder authentifiziere dich mit macOS.";

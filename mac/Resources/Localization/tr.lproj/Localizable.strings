@@ -3836,11 +3836,11 @@
 "摄像头校验" = "Kamerayla doğrulama";
 "Mac 登录密码" = "Mac oturum açma parolası";
 "可在 macOS 提示中选择输入登录密码。" = "macOS isteminde oturum açma parolanızı girmeyi seçin.";
-"转动头部以登记多个角度。系统会先验证设备所有者。" = "Birden çok açıdan kayıt için başınızı çevirin. Önce macOS aygıt sahibini doğrular.";
+"跟随提示转头、闭眼和睁眼。系统会先验证设备所有者。" = "Başınızı çevirmek ve iki gözünüzü kapatıp açmak için yönergeleri izleyin. Önce macOS cihaz sahibini doğrular.";
 "人脸登记完成" = "Yüz kaydı tamamlandı";
 "立即锁定" = "Şimdi kilitle";
 "锁定后隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Zisla kilitliyken Adayı, masaüstü iğnelerini, hızlı işlemleri, yan bildirimleri, bağlam notlarını, hızlı not düzenleyicisini ve ayarları gizler. Erişimi macOS doğrular.";
-"本机比对不同角度的人脸。通过后仍由 macOS 验证。" = "Yüzünüzü bu Mac’te farklı açılardan karşılaştırır. Ardından macOS erişimi doğrular.";
+"按随机提示转头、闭眼和睁眼。通过本机活体校验后，macOS 仍会验证身份。" = "Başınızı çevirmek ve iki gözünüzü kapatıp açmak için rastgele yönergeleri izleyin. Yerel canlılık kontrolünden sonra macOS kimliğinizi doğrular.";
 "请直视摄像头" = "Doğrudan kameraya bakın";
 "请慢慢向左转头" = "Başınızı yavaşça sola çevirin";
 "请慢慢向右转头" = "Başınızı yavaşça sağa çevirin";
@@ -3856,3 +3856,6 @@
 "人脸识别" = "Yüz tanıma";
 "锁定与解锁" = "Kilitleme ve kilidi açma";
 "锁定后，从 Zisla 菜单栏图标解锁。" = "Kilitledikten sonra menü çubuğundaki Zisla simgesinden kilidi açın.";
+"轻闭双眼，听到提示音或两秒后睁开" = "İki gözünüzü hafifçe kapatın. Sinyali duyunca veya iki saniye sonra açın.";
+"请睁开双眼并直视摄像头" = "İki gözünüzü açın ve doğrudan kameraya bakın.";
+"未完成活体校验，请重试或使用系统验证" = "Canlılık kontrolü tamamlanamadı. Tekrar deneyin veya macOS doğrulamasını kullanın.";

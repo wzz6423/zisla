@@ -449,7 +449,7 @@ test('the content lock uses the same settings routes in the site, help and readm
   assert.ok(!site.launchFilmFeatureIds.includes('deviceAuthentication'));
   assert.match(english.extensions.features.deviceAuthentication.description, /Off by default/);
   assert.match(english.extensions.features.deviceAuthentication.description, /stays unlocked when you enable it/);
-  assert.match(english.extensions.features.deviceAuthentication.description, /camera verification.*then asks macOS to authenticate/);
+  assert.match(english.extensions.features.deviceAuthentication.description, /2D camera verification.*close and reopen both eyes.*random prompts.*then asks macOS to authenticate/);
   assert.match(english.extensions.features.deviceAuthentication.description, /Desktop Pins.*Quick Actions.*Settings/);
   for (const locale of siteLocales) {
     const { extensions, help } = site.getSiteContent(locale);
@@ -471,6 +471,11 @@ test('the content lock uses the same settings routes in the site, help and readm
     const enablePath = [label('设置'), label('功能')].join(arrow);
     const detailsPath = [label('设置'), label('信息'), feature.title].join(arrow);
     const oldPath = [label('设置'), label('通知与关怀')].join(arrow);
+    const cameraType = locale === 'ar' ? 'ثنائية الأبعاد' : '2D';
+    const cameraStart = feature.description.indexOf(cameraType);
+    const authenticationStart = feature.description.indexOf('macOS', cameraStart);
+    assert.ok(cameraStart >= 0 && authenticationStart > cameraStart, `${locale}: camera liveness and native authentication`);
+    const cameraDescription = feature.description.slice(cameraStart, authenticationStart + 'macOS'.length);
     const readmes = locale === 'en' ? ['README.md', 'mac/README.md']
       : locale === 'zh-Hans' ? ['README.zh-CN.md', 'mac/README.zh-CN.md']
       : [`docs/locales/${locale}/README.md`, `docs/locales/${locale}/mac/README.md`];
@@ -481,6 +486,7 @@ test('the content lock uses the same settings routes in the site, help and readm
       assert.ok(copy?.includes(enablePath), `${locale}: ${enablePath}`);
       assert.ok(copy.includes(detailsPath), `${locale}: ${detailsPath}`);
       assert.ok(!copy.includes(oldPath), `${locale}: ${oldPath}`);
+      assert.ok(copy.includes(cameraDescription), `${locale}: ${cameraDescription}`);
     }
   }
 });

@@ -24,9 +24,9 @@ struct DeviceAuthenticationLocalizationTests {
             SettingsSearchIndex.deviceAuthenticationEnableTitle, "锁定 Zisla 内容", "立即锁定", "人脸识别",
             "锁定后，从 Zisla 菜单栏图标解锁。",
             "锁定后隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。",
-            "本机比对不同角度的人脸。通过后仍由 macOS 验证。",
+            "按随机提示转头、闭眼和睁眼。通过本机活体校验后，macOS 仍会验证身份。",
         ])
-        #expect(keys.count == 34)
+        #expect(keys.count == 37)
         #expect(AppLanguage.allCases.count == 17)
         let englishTable = macRoot.appendingPathComponent("Resources/Localization/en.lproj/InfoPlist.strings")
         let englishPermission = try #require(NSDictionary(contentsOf: englishTable)?["NSCameraUsageDescription"] as? String)

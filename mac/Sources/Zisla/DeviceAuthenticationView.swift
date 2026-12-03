@@ -10,7 +10,7 @@ struct DeviceAuthenticationView: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 10) {
             Label {
                 AppLocalizedText(enrollment ? "登记本机人脸" : "Zisla 内容已锁定")
                     .font(.headline)
@@ -19,18 +19,20 @@ struct DeviceAuthenticationView: View {
                     .foregroundStyle(.secondary)
             }
 
-            if case let .cameraPrompt(pose) = lock.status {
+            if case let .cameraPrompt(prompt) = lock.status {
                 if let session = lock.cameraPreviewSession {
                     CameraPreview(session: session)
-                        .frame(width: 260, height: 146)
+                        .frame(width: 232, height: 130)
                         .clipShape(.rect(cornerRadius: 10))
                         .accessibilityHidden(true)
                 }
-                AppLocalizedText(pose.instruction)
+                AppLocalizedText(prompt.instruction)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 AppLocalizedText(
                     enrollment
-                        ? "转动头部以登记多个角度。系统会先验证设备所有者。"
+                        ? "跟随提示转头、闭眼和睁眼。系统会先验证设备所有者。"
                         : "可在 macOS 提示中选择输入登录密码。"
                 )
                 .foregroundStyle(.secondary)
@@ -70,7 +72,8 @@ struct DeviceAuthenticationView: View {
                 }
             }
         }
-        .padding(24)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 16)
         .frame(width: 398, height: 290)
     }
 }

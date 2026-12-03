@@ -1629,7 +1629,7 @@ struct SettingsView: View {
             settingRow(
                 symbol: "person.crop.rectangle",
                 title: "摄像头校验",
-                detail: "本机比对不同角度的人脸。通过后仍由 macOS 验证。"
+                detail: "按随机提示转头、闭眼和睁眼。通过本机活体校验后，macOS 仍会验证身份。"
             ) {
                 if deviceAuthentication.isFaceEnrolled {
                     Button(AppLocalization.text("删除本机人脸"), action: deviceAuthentication.deleteFace)

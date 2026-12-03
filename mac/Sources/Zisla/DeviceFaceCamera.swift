@@ -6,7 +6,7 @@ import Vision
 import ZislaCore
 
 enum DeviceFaceFrame: Sendable {
-    case observation(FaceChallenge.Observation)
+    case observation(FaceChallenge.Observation, capturedAt: ContinuousClock.Instant)
     case failure(String)
 }
 
@@ -80,6 +80,13 @@ private final class FaceCapture: NSObject, AVCaptureVideoDataOutputSampleBufferD
     private let output = AVCaptureVideoDataOutput()
     private let rectangles = VNDetectFaceRectanglesRequest()
     private let landmarks = VNDetectFaceLandmarksRequest()
+    // Keep the embedding alignment used by existing enrollments while obtaining eye point confidence.
+    private let eyeLandmarks: VNDetectFaceLandmarksRequest = {
+        let request = VNDetectFaceLandmarksRequest()
+        request.revision = VNDetectFaceLandmarksRequestRevision3
+        request.constellation = .constellation76Points
+        return request
+    }()
     private var report: (@Sendable (DeviceFaceFrame) -> Void)?
     private var model: FaceEmbeddingModel?
     private var lastTime = CMTime.invalid
@@ -136,32 +143,77 @@ private final class FaceCapture: NSObject, AVCaptureVideoDataOutputSampleBufferD
         guard let report, let model, let pixels = CMSampleBufferGetImageBuffer(buffer) else { return }
         let time = CMSampleBufferGetPresentationTimeStamp(buffer)
         if lastTime.isValid, CMTimeGetSeconds(time - lastTime) < 0.15 { return }
+        guard let captureClock = session.synchronizationClock else { return }
+        let hostClock = CMClockGetHostTimeClock()
+        let hostTime = CMSyncConvertTime(time, from: captureClock, to: hostClock)
+        let age = CMTimeGetSeconds(CMClockGetTime(hostClock) - hostTime)
+        guard (0...0.75).contains(age) else { return }
+        let capturedAt = ContinuousClock.now.advanced(by: .seconds(-age))
         lastTime = time
         let handler = VNImageRequestHandler(cvPixelBuffer: pixels, orientation: .up)
         do {
             try handler.perform([rectangles])
             let faces = rectangles.results ?? []
             if faces.count > 1 {
-                report(.observation(.multipleFaces))
+                report(.observation(.multipleFaces, capturedAt: capturedAt))
                 return
             }
             guard let face = faces.first, face.confidence >= 0.75, face.boundingBox.width >= 0.18,
                   let yaw = face.yaw?.doubleValue, let pitch = face.pitch?.doubleValue,
                   let pose = FacePose(yaw: yaw, pitch: pitch) else {
-                report(.observation(.noUsableFace))
+                report(.observation(.noUsableFace, capturedAt: capturedAt))
                 return
             }
             landmarks.inputFaceObservations = [face]
-            try handler.perform([landmarks])
+            if pose == .straight {
+                eyeLandmarks.inputFaceObservations = [face]
+                try handler.perform([landmarks, eyeLandmarks])
+            } else {
+                try handler.perform([landmarks])
+            }
             guard let observation = landmarks.results?.first,
                   let embedding = try model.embedding(of: pixels, face: observation) else {
-                report(.observation(.noUsableFace))
+                report(.observation(.noUsableFace, capturedAt: capturedAt))
                 return
             }
-            report(.observation(.face(pose, embedding)))
+            let eyes = pose == .straight ? EyeGeometry.measure(eyeLandmarks.results?.first?.landmarks, in: pixels) : nil
+            report(.observation(.face(pose, embedding, eyes: eyes), capturedAt: capturedAt))
         } catch {
             report(.failure("无法完成摄像头校验"))
         }
+    }
+}
+
+enum EyeGeometry {
+    static func measure(_ landmarks: VNFaceLandmarks2D?, in pixels: CVPixelBuffer) -> FaceChallenge.EyeOpenness? {
+        let size = CGSize(width: CVPixelBufferGetWidth(pixels), height: CVPixelBufferGetHeight(pixels))
+        guard let left = landmarks?.leftEye, let right = landmarks?.rightEye,
+              let leftOpening = opening(points: left.pointsInImage(imageSize: size), precision: left.precisionEstimatesPerPoint),
+              let rightOpening = opening(points: right.pointsInImage(imageSize: size), precision: right.precisionEstimatesPerPoint) else { return nil }
+        return FaceChallenge.EyeOpenness(left: leftOpening, right: rightOpening)
+    }
+
+    static func opening(points: [CGPoint], precision: [Float]?) -> Double? {
+        guard points.count >= 6, let precision, precision.count == points.count,
+              precision.allSatisfy({ $0 >= 0.5 && $0.isFinite }),
+              points.allSatisfy({ $0.x.isFinite && $0.y.isFinite }) else { return nil }
+        var longestChord = CGPoint.zero
+        var widthSquared: CGFloat = 0
+        for (index, point) in points.enumerated() {
+            for other in points.dropFirst(index + 1) {
+                let delta = CGPoint(x: other.x - point.x, y: other.y - point.y)
+                let squaredDistance = delta.x * delta.x + delta.y * delta.y
+                if squaredDistance > widthSquared {
+                    longestChord = delta
+                    widthSquared = squaredDistance
+                }
+            }
+        }
+        guard widthSquared >= 64 else { return nil }
+        // Project perpendicular to the eyelid chord to avoid treating head roll as an opening.
+        let projections = points.map { longestChord.x * $0.y - longestChord.y * $0.x }
+        guard let low = projections.min(), let high = projections.max() else { return nil }
+        return Double((high - low) / widthSquared)
     }
 }
 

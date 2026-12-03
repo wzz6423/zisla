@@ -8,6 +8,9 @@ import ZislaKit
 
 @testable import Zisla
 
+private let openEyes = FaceChallenge.EyeOpenness(left: 0.28, right: 0.26)
+private let closedEyes = FaceChallenge.EyeOpenness(left: 0.08, right: 0.07)
+
 @MainActor
 struct DeviceAuthenticationLockTests {
     @Test
@@ -226,7 +229,7 @@ struct DeviceAuthenticationLockTests {
 
         lock.enrollFace()
         fixture.resolve(true)
-        fixture.matchOnePose(lock)
+        fixture.matchPrompt(lock)
         #expect(!lock.isFaceEnrolled && fixture.templates.template == nil)
         lock.cancel()
         #expect(fixture.camera.observe == nil)
@@ -259,7 +262,7 @@ struct DeviceAuthenticationLockTests {
             lock.deactivate()
             #expect(!lock.isBusy && fixture.camera.observe == nil)
         }
-        staleFrame?(.observation(.face(.straight, Fixture.vector())))
+        staleFrame?(.observation(.face(.straight, Fixture.vector()), capturedAt: fixture.now))
         #expect(lock.isLocked && !lock.isBusy && fixture.camera.observe == nil)
         #expect(lock.status == .idle && fixture.requests.isEmpty)
     }
@@ -289,30 +292,64 @@ struct DeviceAuthenticationLockTests {
     }
 
     @Test
+    func livenessTimeoutStopsCaptureAndKeepsNativeUnlockAvailable() {
+        let fixture = Fixture(enabled: true, enrolled: true)
+        let lock = fixture.lock()
+        lock.unlockWithCamera()
+        for _ in 0..<3 {
+            guard case .cameraPrompt(.pose(_)) = lock.status else { break }
+            fixture.matchPrompt(lock)
+        }
+        #expect(lock.status == .cameraPrompt(.closeEyes))
+        fixture.now = fixture.now.advanced(by: .seconds(4))
+        fixture.emit(.face(.straight, Fixture.vector(), eyes: openEyes))
+        #expect(lock.status == .failed("未完成活体校验，请重试或使用系统验证"))
+        #expect(lock.isLocked && fixture.requests.isEmpty && fixture.camera.observe == nil)
+
+        lock.unlock(using: .deviceOwner)
+        fixture.resolve(true)
+        #expect(!lock.isLocked)
+    }
+
+    @Test(arguments: [false, true])
+    func notificationMuteSuppressesTheEyeCueButTheChallengeContinues(muted: Bool) {
+        let fixture = Fixture(enabled: true, enrolled: true)
+        fixture.notificationsMuted = muted
+        let lock = fixture.lock()
+        lock.unlockWithCamera()
+        fixture.matchChallenge(lock)
+
+        #expect(fixture.openEyesCues == (muted ? 0 : 1))
+        #expect(lock.isLocked && fixture.requests.last?.method == .deviceOwner)
+        fixture.resolve(true)
+        #expect(!lock.isLocked)
+    }
+
+    @Test
     func wrongMultipleAndMissingFacesFailClosedWhileNativeUnlockStillWorks() {
         let fixture = Fixture(enabled: true, enrolled: true)
         let lock = fixture.lock()
         lock.unlockWithCamera()
-        fixture.camera.observe?(.observation(.face(.straight, Fixture.vector(at: 1))))
+        fixture.emit(.face(.straight, Fixture.vector(at: 1), eyes: openEyes))
         #expect(lock.isLocked && fixture.requests.isEmpty && fixture.camera.observe == nil)
         #expect(lock.status == .failed("人脸不匹配，请重试或使用系统验证"))
 
         lock.unlockWithCamera()
-        fixture.matchOnePose(lock)
-        fixture.camera.observe?(.observation(.multipleFaces))
+        fixture.matchPrompt(lock)
+        fixture.emit(.multipleFaces)
         #expect(lock.isLocked && fixture.requests.isEmpty && fixture.camera.observe == nil)
         #expect(lock.status == .failed("请确保画面中只有一张脸"))
 
         lock.unlockWithCamera()
-        fixture.camera.observe?(.observation(.noUsableFace))
+        fixture.emit(.noUsableFace)
         let stale = fixture.camera.observe
         fixture.now = fixture.now.advanced(by: .seconds(26))
-        stale?(.observation(.noUsableFace))
+        stale?(.observation(.noUsableFace, capturedAt: fixture.now))
         #expect(lock.isLocked && fixture.requests.isEmpty && fixture.camera.observe == nil)
         #expect(lock.status == .failed("验证超时，请重试"))
 
         lock.unlock(using: .deviceOwner)
-        stale?(.observation(.face(.straight, Fixture.vector())))
+        stale?(.observation(.face(.straight, Fixture.vector()), capturedAt: fixture.now))
         #expect(lock.isLocked)
         fixture.resolve(true)
         #expect(!lock.isLocked)
@@ -347,6 +384,8 @@ struct DeviceAuthenticationLockTests {
         var available: Set<DeviceAuthenticationMethod> = [.deviceOwner, .touchID]
         var isActive = true
         var screenLocked = false
+        var notificationsMuted = false
+        var openEyesCues = 0
         var now = ContinuousClock.now
 
         init(enabled: Bool = false, enrolled: Bool = false) {
@@ -370,6 +409,7 @@ struct DeviceAuthenticationLockTests {
                 defaults: defaults, camera: camera, templates: templates,
                 makeContext: { FakeContext(fixture: self) },
                 isAppActive: { self.isActive }, isScreenLocked: { self.screenLocked },
+                notificationsMuted: { self.notificationsMuted }, playOpenEyesCue: { self.openEyesCues += 1 },
                 language: { .english }, now: { self.now }
             )
         }
@@ -378,17 +418,25 @@ struct DeviceAuthenticationLockTests {
             requests.last?.reply(success)
         }
 
-        func matchOnePose(_ lock: DeviceAuthenticationLock) {
-            guard case let .cameraPrompt(pose) = lock.status else {
-                Issue.record("Expected an active camera pose")
+        func emit(_ observation: FaceChallenge.Observation) {
+            now = now.advanced(by: .milliseconds(160))
+            camera.observe?(.observation(observation, capturedAt: now))
+        }
+
+        func matchPrompt(_ lock: DeviceAuthenticationLock) {
+            guard case let .cameraPrompt(prompt) = lock.status else {
+                Issue.record("Expected an active camera prompt")
                 return
             }
-            camera.observe?(.observation(.face(pose, Self.vector())))
-            camera.observe?(.observation(.face(pose, Self.vector())))
+            let eyes = prompt == .closeEyes ? closedEyes : openEyes
+            for _ in 0..<10 {
+                guard lock.status == .cameraPrompt(prompt) else { break }
+                emit(.face(prompt.pose, Self.vector(), eyes: eyes))
+            }
         }
 
         func matchChallenge(_ lock: DeviceAuthenticationLock) {
-            for _ in 0..<4 { matchOnePose(lock) }
+            for _ in 0..<6 { matchPrompt(lock) }
         }
     }
 
@@ -435,26 +483,163 @@ struct DeviceAuthenticationLockTests {
 }
 
 struct DeviceFaceChallengeTests {
+    @Test
+    func movingHeadWithoutAnEyeResponseNeverVerifies() {
+        var frames = Frames(eyesBeforeFirstTurn: false)
+        for pose in [FacePose.straight, .left, .straight, .right] {
+            _ = frames.send(pose)
+            #expect(frames.send(pose) != .verified)
+        }
+        #expect(frames.challenge.prompt == .closeEyes)
+    }
+
     @Test(arguments: [false, true])
     func challengeRequiresNeutralFramesBetweenTurnsAndRejectsChangedIdentity(rightFirst: Bool) {
-        let source = FacePose.allCases
-        let primary = (0..<FaceTemplate.size).map { $0 == 0 ? Float(1) : 0 }
-        let different = (0..<FaceTemplate.size).map { $0 == 1 ? Float(1) : 0 }
-        let template = FaceTemplate(poses: Dictionary(uniqueKeysWithValues: source.map { ($0, primary) }))
+        var frames = Frames(rightFirst: rightFirst, eyesBeforeFirstTurn: false)
         let firstTurn: FacePose = rightFirst ? .right : .left
         let otherTurn: FacePose = rightFirst ? .left : .right
-        var challenge = FaceChallenge(purpose: .verification(template), rightFirst: rightFirst)
-        #expect(challenge.receive(.face(firstTurn, primary)) == .waiting)
-        #expect(challenge.receive(.face(.straight, primary)) == .waiting)
-        #expect(challenge.receive(.noUsableFace) == .waiting)
-        #expect(challenge.receive(.face(.straight, primary)) == .waiting)
-        #expect(challenge.receive(.face(.straight, primary)) == .next(firstTurn))
-        #expect(challenge.receive(.face(firstTurn, primary)) == .waiting)
-        #expect(challenge.receive(.face(firstTurn, primary)) == .next(.straight))
-        #expect(challenge.receive(.face(otherTurn, primary)) == .waiting)
-        #expect(challenge.receive(.face(.straight, primary)) == .waiting)
-        #expect(challenge.receive(.face(.straight, primary)) == .next(otherTurn))
-        #expect(challenge.receive(.face(otherTurn, different)) == .mismatch)
+        #expect(frames.send(firstTurn) == .waiting)
+        #expect(frames.send(.straight) == .waiting)
+        #expect(frames.send(.noUsableFace) == .waiting)
+        #expect(frames.send(.straight) == .waiting)
+        #expect(frames.send(.straight) == .next(.pose(firstTurn)))
+        #expect(frames.send(firstTurn) == .waiting)
+        #expect(frames.send(firstTurn) == .next(.pose(.straight)))
+        #expect(frames.send(otherTurn) == .waiting)
+        #expect(frames.send(.straight) == .waiting)
+        #expect(frames.send(.straight) == .next(.closeEyes))
+        frames.completeEyePrompts(next: otherTurn)
+        #expect(frames.send(otherTurn, vector: Frames.vector(at: 1)) == .mismatch)
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func responsiveLivenessPassesWithEitherTurnOrderAndEyePromptPosition(rightFirst: Bool, eyesBeforeFirstTurn: Bool) {
+        var frames = Frames(rightFirst: rightFirst, eyesBeforeFirstTurn: eyesBeforeFirstTurn)
+        let first: FacePose = rightFirst ? .right : .left
+        let second: FacePose = rightFirst ? .left : .right
+        #expect(frames.send(.straight) == .waiting)
+        #expect(frames.send(.straight) == .next(eyesBeforeFirstTurn ? .closeEyes : .pose(first)))
+        if eyesBeforeFirstTurn { frames.completeEyePrompts(next: first) }
+
+        #expect(frames.send(first) == .waiting)
+        #expect(frames.send(first) == .next(.pose(.straight)))
+        #expect(frames.send(.straight) == .waiting)
+        #expect(frames.send(.straight) == .next(eyesBeforeFirstTurn ? .pose(second) : .closeEyes))
+        if !eyesBeforeFirstTurn { frames.completeEyePrompts(next: second) }
+
+        #expect(frames.send(second) == .waiting)
+        #expect(frames.send(second) == .verified)
+    }
+
+    @Test
+    func closedEyesNeedAPrecedingOpenBaselineAndBothEyesMustRespond() {
+        var frames = Frames()
+        let oneEyeClosed = FaceChallenge.EyeOpenness(left: 0.07, right: 0.26)
+        for _ in 0..<3 { #expect(frames.send(.straight, eyes: closedEyes) == .waiting) }
+        #expect(frames.send(.straight, eyes: nil) == .waiting)
+        #expect(frames.send(.straight) == .waiting)
+        #expect(frames.send(.straight) == .next(.closeEyes))
+        for _ in 0..<6 { #expect(frames.send(.straight, eyes: oneEyeClosed) == .waiting) }
+        #expect(frames.challenge.prompt == .closeEyes)
+    }
+
+    @Test
+    func earlyOrInterruptedRecordedEyeResponsesCannotAdvanceTheChallenge() {
+        var frames = Frames(minimumClosure: .seconds(1.2))
+        _ = frames.send(.straight)
+        #expect(frames.send(.straight) == .next(.closeEyes))
+        let earlier = frames.now
+        let closed = FaceChallenge.Observation.face(.straight, Frames.vector(), eyes: closedEyes)
+
+        #expect(frames.send(closed, capturedAt: earlier) == .waiting)
+        #expect(frames.send(closed) == .waiting)
+        let first = frames.now
+        #expect(frames.send(closed, capturedAt: first) == .waiting)
+        #expect(frames.send(closed, capturedAt: earlier) == .waiting)
+        #expect(frames.send(.straight, eyes: closedEyes, after: .milliseconds(600)) == .waiting)
+        #expect(frames.send(.straight, eyes: closedEyes) == .waiting)
+        #expect(frames.send(.straight) == .waiting)
+        #expect(frames.challenge.prompt == .closeEyes)
+    }
+
+    @Test
+    func aNewerFrameCapturedBeforeThePromptCannotStartTheHold() {
+        var frames = Frames()
+        _ = frames.send(.straight)
+        let secondFaceTime = frames.now.advanced(by: .milliseconds(170))
+        let baseline = FaceChallenge.Observation.face(.straight, Frames.vector(), eyes: openEyes)
+        #expect(frames.send(baseline, capturedAt: secondFaceTime, after: .milliseconds(400)) == .next(.closeEyes))
+
+        let buffered = FaceChallenge.Observation.face(.straight, Frames.vector(), eyes: closedEyes)
+        let capturedBeforePrompt = secondFaceTime.advanced(by: .milliseconds(200))
+        #expect(frames.send(buffered, capturedAt: capturedBeforePrompt, after: .milliseconds(100)) == .waiting)
+        for _ in 0..<4 { #expect(frames.send(.straight, eyes: closedEyes) == .waiting) }
+        #expect(frames.send(.straight, eyes: closedEyes) == .next(.openEyes))
+    }
+
+    @Test
+    func reopeningRequiresCurrentEyesFromTheSameFaceAfterTheNewPrompt() {
+        var frames = Frames()
+        _ = frames.send(.straight)
+        _ = frames.send(.straight)
+        for _ in 0..<4 { #expect(frames.send(.straight, eyes: closedEyes) == .waiting) }
+        #expect(frames.send(.straight, eyes: closedEyes) == .next(.openEyes))
+        let issuedAt = frames.now
+        let reopened = FaceChallenge.Observation.face(.straight, Frames.vector(), eyes: openEyes)
+        #expect(frames.send(reopened, capturedAt: issuedAt) == .waiting)
+        #expect(frames.send(reopened) == .waiting)
+        #expect(frames.send(.straight, vector: Frames.vector(at: 1)) == .mismatch)
+        #expect(frames.send(.noUsableFace) == .livenessFailed)
+    }
+
+    @Test
+    func eyeMeasurementsRequireConfidentLandmarksAndAccountForHeadRoll() throws {
+        let points = [CGPoint(x: -10, y: 0), CGPoint(x: -5, y: 1), CGPoint(x: 0, y: 2), CGPoint(x: 5, y: 1),
+                      CGPoint(x: 10, y: 0), CGPoint(x: 5, y: -1), CGPoint(x: 0, y: -2), CGPoint(x: -5, y: -1)]
+        let precision = Array(repeating: Float(0.9), count: points.count)
+        let upright = try #require(EyeGeometry.opening(points: points, precision: precision))
+        let turned = points.map { CGPoint(x: -$0.y, y: $0.x) }
+        let rotated = try #require(EyeGeometry.opening(points: turned, precision: precision))
+        #expect(abs(upright - 0.2) < 0.001)
+        #expect(abs(upright - rotated) < 0.001)
+        #expect(EyeGeometry.opening(points: points, precision: nil) == nil)
+        var obstructed = precision
+        obstructed[0] = 0.2
+        #expect(EyeGeometry.opening(points: points, precision: obstructed) == nil)
+        #expect(EyeGeometry.opening(points: points.map { CGPoint(x: $0.x / 4, y: $0.y / 4) }, precision: precision) == nil)
+    }
+
+    private struct Frames {
+        var now = ContinuousClock.now
+        var challenge: FaceChallenge
+
+        init(rightFirst: Bool = false, eyesBeforeFirstTurn: Bool = true, minimumClosure: Duration = .milliseconds(650)) {
+            let template = FaceTemplate(poses: Dictionary(uniqueKeysWithValues: FacePose.allCases.map { ($0, Self.vector()) }))
+            challenge = FaceChallenge(purpose: .verification(template), startedAt: now, rightFirst: rightFirst,
+                                      eyesBeforeFirstTurn: eyesBeforeFirstTurn, minimumClosure: minimumClosure)
+        }
+
+        static func vector(at index: Int = 0) -> [Float] {
+            (0..<FaceTemplate.size).map { $0 == index ? 1 : 0 }
+        }
+
+        mutating func send(_ pose: FacePose, vector: [Float] = Frames.vector(), eyes: FaceChallenge.EyeOpenness? = openEyes,
+                           after delay: Duration = .milliseconds(200)) -> FaceChallenge.Result {
+            send(.face(pose, vector, eyes: eyes), after: delay)
+        }
+
+        mutating func send(_ observation: FaceChallenge.Observation, capturedAt: ContinuousClock.Instant? = nil,
+                           after delay: Duration = .milliseconds(200)) -> FaceChallenge.Result {
+            now = now.advanced(by: delay)
+            return challenge.receive(observation, capturedAt: capturedAt ?? now, now: now)
+        }
+
+        mutating func completeEyePrompts(next pose: FacePose) {
+            for _ in 0..<4 { #expect(send(.straight, eyes: closedEyes) == .waiting) }
+            #expect(send(.straight, eyes: closedEyes) == .next(.openEyes))
+            #expect(send(.straight) == .waiting)
+            #expect(send(.straight) == .next(.pose(pose)))
+        }
     }
 
     @Test

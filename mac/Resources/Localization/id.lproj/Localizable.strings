@@ -3836,11 +3836,11 @@
 "摄像头校验" = "Pemeriksaan kamera";
 "Mac 登录密码" = "Kata sandi masuk Mac";
 "可在 macOS 提示中选择输入登录密码。" = "Pilih untuk memasukkan kata sandi masuk pada dialog macOS.";
-"转动头部以登记多个角度。系统会先验证设备所有者。" = "Putar kepala untuk mendaftarkan beberapa sudut. macOS memverifikasi pemilik perangkat terlebih dahulu.";
+"跟随提示转头、闭眼和睁眼。系统会先验证设备所有者。" = "Ikuti petunjuk untuk menoleh, memejamkan, dan membuka kedua mata. macOS memverifikasi pemilik perangkat terlebih dahulu.";
 "人脸登记完成" = "Wajah terdaftar";
 "立即锁定" = "Kunci sekarang";
 "锁定后隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Saat terkunci, Zisla menyembunyikan island, pin desktop, tindakan cepat, notifikasi samping, catatan konteks, editor catatan cepat, dan pengaturan. macOS memverifikasi akses.";
-"本机比对不同角度的人脸。通过后仍由 macOS 验证。" = "Membandingkan wajah Anda dari beberapa sudut di Mac ini. Lalu macOS memverifikasi akses.";
+"按随机提示转头、闭眼和睁眼。通过本机活体校验后，macOS 仍会验证身份。" = "Ikuti petunjuk acak untuk menoleh, memejamkan, dan membuka kedua mata. Setelah pemeriksaan keaktifan di Mac, macOS memverifikasi identitas Anda.";
 "请直视摄像头" = "Lihat lurus ke kamera";
 "请慢慢向左转头" = "Putar kepala perlahan ke kiri";
 "请慢慢向右转头" = "Putar kepala perlahan ke kanan";
@@ -3856,3 +3856,6 @@
 "人脸识别" = "Pengenalan wajah";
 "锁定与解锁" = "Mengunci dan membuka kunci";
 "锁定后，从 Zisla 菜单栏图标解锁。" = "Setelah mengunci, buka kunci dari ikon Zisla di bar menu.";
+"轻闭双眼，听到提示音或两秒后睁开" = "Pejamkan kedua mata perlahan. Buka saat mendengar bunyi atau setelah dua detik.";
+"请睁开双眼并直视摄像头" = "Buka kedua mata dan tatap kamera.";
+"未完成活体校验，请重试或使用系统验证" = "Pemeriksaan keaktifan belum selesai. Coba lagi atau gunakan autentikasi macOS.";

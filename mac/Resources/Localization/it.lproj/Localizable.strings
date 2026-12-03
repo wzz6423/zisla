@@ -3836,11 +3836,11 @@
 "摄像头校验" = "Verifica con la fotocamera";
 "Mac 登录密码" = "Password di accesso al Mac";
 "可在 macOS 提示中选择输入登录密码。" = "Scegli di inserire la password di accesso nella finestra di macOS.";
-"转动头部以登记多个角度。系统会先验证设备所有者。" = "Gira la testa per registrare più angolazioni. macOS verifica prima il proprietario del dispositivo.";
+"跟随提示转头、闭眼和睁眼。系统会先验证设备所有者。" = "Segui le indicazioni per girare la testa, chiudere e riaprire entrambi gli occhi. macOS verifica prima il proprietario del dispositivo.";
 "人脸登记完成" = "Volto registrato";
 "立即锁定" = "Blocca ora";
 "锁定后隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。" = "Quando è bloccato, Zisla nasconde l’isola, gli elementi fissati alla scrivania, le azioni rapide, gli avvisi laterali, le note contestuali, l’editor delle note rapide e le impostazioni. macOS verifica l’accesso.";
-"本机比对不同角度的人脸。通过后仍由 macOS 验证。" = "Confronta il tuo volto da più angolazioni su questo Mac. Quindi macOS verifica l’accesso.";
+"按随机提示转头、闭眼和睁眼。通过本机活体校验后，macOS 仍会验证身份。" = "Segui le indicazioni casuali per girare la testa, chiudere e riaprire entrambi gli occhi. Dopo il controllo locale di presenza, macOS verifica la tua identità.";
 "请直视摄像头" = "Guarda direttamente la fotocamera";
 "请慢慢向左转头" = "Gira lentamente la testa verso sinistra";
 "请慢慢向右转头" = "Gira lentamente la testa verso destra";
@@ -3856,3 +3856,6 @@
 "人脸识别" = "Riconoscimento facciale";
 "锁定与解锁" = "Blocco e sblocco";
 "锁定后，从 Zisla 菜单栏图标解锁。" = "Dopo aver bloccato Zisla, sbloccalo dall’icona nella barra dei menu.";
+"轻闭双眼，听到提示音或两秒后睁开" = "Chiudi delicatamente entrambi gli occhi. Riaprili al segnale acustico o dopo due secondi.";
+"请睁开双眼并直视摄像头" = "Apri entrambi gli occhi e guarda dritto nella fotocamera.";
+"未完成活体校验，请重试或使用系统验证" = "Il controllo di presenza non è stato completato. Riprova o usa l’autenticazione di macOS.";

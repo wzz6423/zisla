@@ -564,6 +564,8 @@ final class AppModel: ObservableObject {
     lazy var deviceAuthentication = DeviceAuthenticationLock(
         isAppActive: { NSApp.isActive },
         isScreenLocked: { LockScreenOverlayController.currentSessionScreenLock() == true },
+        notificationsMuted: { [settingsStore] in settingsStore.settings.notificationsMuted },
+        playOpenEyesCue: NSSound.beep,
         language: { [languageStore] in languageStore.language }
     )
     let aiMonitor = AIStateMonitor()

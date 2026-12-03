@@ -61,7 +61,7 @@ final class DeviceAuthenticationLock: ObservableObject {
     enum Status: Equatable {
         case idle
         case systemPrompt
-        case cameraPrompt(FacePose)
+        case cameraPrompt(FaceChallenge.Prompt)
         case failed(String)
     }
 
@@ -108,6 +108,8 @@ final class DeviceAuthenticationLock: ObservableObject {
     private let makeContext: () -> any DeviceAuthenticationContext
     private let isAppActive: () -> Bool
     private let isScreenLocked: () -> Bool
+    private let notificationsMuted: () -> Bool
+    private let playOpenEyesCue: () -> Void
     private let language: () -> AppLanguage
     private let now: () -> ContinuousClock.Instant
     private var interruptions: Set<Interruption> = []
@@ -120,6 +122,8 @@ final class DeviceAuthenticationLock: ObservableObject {
         makeContext: @escaping () -> any DeviceAuthenticationContext = { LocalDeviceAuthenticationContext() },
         isAppActive: @escaping () -> Bool,
         isScreenLocked: @escaping () -> Bool,
+        notificationsMuted: @escaping () -> Bool,
+        playOpenEyesCue: @escaping () -> Void,
         language: @escaping () -> AppLanguage,
         now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) {
@@ -129,6 +133,8 @@ final class DeviceAuthenticationLock: ObservableObject {
         self.makeContext = makeContext
         self.isAppActive = isAppActive
         self.isScreenLocked = isScreenLocked
+        self.notificationsMuted = notificationsMuted
+        self.playOpenEyesCue = playOpenEyesCue
         self.language = language
         self.now = now
         let enabled = defaults.bool(forKey: Self.enabledKey)
@@ -315,9 +321,9 @@ final class DeviceAuthenticationLock: ObservableObject {
 
     private func startCamera(_ purpose: FaceChallenge.Purpose) {
         let current = begin(timeout: .seconds(25))
-        var challenge = FaceChallenge(purpose: purpose)
+        var challenge = FaceChallenge(purpose: purpose, startedAt: now())
         current.usesCamera = true
-        status = .cameraPrompt(challenge.pose)
+        status = .cameraPrompt(challenge.prompt)
         camera.start { [weak self, weak current] frame in
             guard let self, let current, acceptCallback(from: current) else { return }
             guard isAppActive() else {
@@ -327,20 +333,23 @@ final class DeviceAuthenticationLock: ObservableObject {
             switch frame {
             case let .failure(message):
                 fail(message)
-            case let .observation(observation):
+            case let .observation(observation, capturedAt):
                 guard camera.isAuthorized else {
                     fail("未获得摄像头权限")
                     return
                 }
-                switch challenge.receive(observation) {
+                switch challenge.receive(observation, capturedAt: capturedAt, now: now()) {
                 case .waiting:
                     break
-                case .next(let pose):
-                    status = .cameraPrompt(pose)
+                case .next(let prompt):
+                    status = .cameraPrompt(prompt)
+                    if prompt == .openEyes, !notificationsMuted() { playOpenEyesCue() }
                 case .multipleFaces:
                     fail("请确保画面中只有一张脸")
                 case .mismatch:
                     fail("人脸不匹配，请重试或使用系统验证")
+                case .livenessFailed:
+                    fail("未完成活体校验，请重试或使用系统验证")
                 case .verified:
                     authenticate(.deviceOwner, for: .unlockAfterCamera)
                 case .enrolled(let template):
