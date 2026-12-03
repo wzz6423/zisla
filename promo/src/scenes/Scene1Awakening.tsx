@@ -8,7 +8,7 @@ import {AlbumArt, IslandBody, NowPlayingHeader, TABS, lyricAt} from '../componen
 import {Camera} from '../components/Stage';
 import {HomeModule} from '../modules/HomeModule';
 import {aiTasks, copy, track} from '../content';
-import {FilmMotion, ZislaMotion, ease, easeOutAt, linear, springAt} from '../motion';
+import {FilmMotion, ZislaMotion, ease, easeOutAt, expoOutAt, linear, springAt} from '../motion';
 import {BAR_HEIGHT, MODULE_HEIGHT, STAGE, black, clamp01, color, islandHeightFor, lerp, white} from '../theme';
 
 const CENTER = STAGE.width / 2;
@@ -46,29 +46,33 @@ export const Scene1Awakening = ({duration = 360}: {duration?: number}) => {
   const wordmark = springAt(frame, fps, 206, FilmMotion.pop, 32);
   const slogan = springAt(frame, fps, 236, FilmMotion.gentle, 34);
   const sloganSecond = springAt(frame, fps, 416, FilmMotion.gentle, 32);
+  const wordmarkBlur = (1 - clamp01(wordmark)) * 5;
+  const sloganBlur = (1 - clamp01(slogan)) * 4;
+  const sloganSecondBlur = (1 - clamp01(sloganSecond)) * 4;
+  const wordmarkSheen = linear(frame, [232, 278], [0, 1]);
+  const wordmarkSheenAlpha = wordmarkSheen > 0 && wordmarkSheen < 1 ? Math.sin(wordmarkSheen * Math.PI) * 0.34 : 0;
 
   const moduleIn = clamp01((frame - 176) / 24);
   const downloadProgress = linear(frame, [206, 330], [0.42, 0.72]);
 
   return (
     <>
-      <Camera scale={camZoom} x={CENTER} y={40}>
-        {/* Pure monochrome obsidian Apple-style studio backdrop (no colored background in the opening) */}
-        <div className="absolute inset-0" style={{background: 'linear-gradient(180deg, #0b0c10 0%, #060709 52%, #000000 100%)'}} />
-        {/* Subtle monochrome silver-white studio key light behind the awakening island */}
-        <div
-          className="pointer-events-none absolute"
-          style={{
-            left: CENTER - 440,
-            top: -110,
-            width: 880,
-            height: 420,
-            opacity: rimGlow * 0.24,
-            background: `radial-gradient(ellipse at 50% 24%, ${white(0.55)} 0%, ${white(0.14)} 42%, transparent 72%)`,
-          }}
-        />
-        <MenuBar />
+      {/* Pure monochrome obsidian Apple-style studio backdrop kept outside Camera so MenuBar never crops on zoom. */}
+      <div className="absolute inset-0" style={{background: 'linear-gradient(180deg, #0b0c10 0%, #060709 52%, #000000 100%)'}} />
+      <div
+        className="pointer-events-none absolute"
+        style={{
+          left: CENTER - 440,
+          top: -110,
+          width: 880,
+          height: 420,
+          opacity: rimGlow * 0.26,
+          background: `radial-gradient(ellipse at 50% 24%, ${white(0.55)} 0%, ${white(0.14)} 42%, transparent 72%)`,
+        }}
+      />
+      <MenuBar />
 
+      <Camera scale={camZoom} x={CENTER} y={40}>
         {/* Highlight the 6 pt trigger before entry; the expanded island covers it. */}
         <div className="absolute" style={{left: CENTER - 110, top: BAR_HEIGHT, width: 220, height: 6, opacity: hint}}>
           <div className="absolute inset-0" style={{background: `linear-gradient(to bottom, ${white(0.65)}, ${white(0)})`}} />
@@ -116,7 +120,7 @@ export const Scene1Awakening = ({duration = 360}: {duration?: number}) => {
 
       <div className="absolute inset-x-0 flex flex-col items-center" style={{top: 416}}>
         <div
-          className="font-rounded"
+          className="relative font-rounded"
           style={{
             fontSize: 64,
             lineHeight: '68px',
@@ -124,10 +128,12 @@ export const Scene1Awakening = ({duration = 360}: {duration?: number}) => {
             letterSpacing: '-0.04em',
             opacity: clamp01(wordmark),
             transform: `translateY(${(1 - wordmark) * 18}px) scale(${0.92 + 0.08 * clamp01(wordmark)})`,
-            background: 'linear-gradient(180deg, #ffffff 15%, rgba(218,222,230,0.88) 100%)',
+            backgroundImage: wordmarkSheenAlpha > 0.004
+              ? `linear-gradient(108deg, transparent ${-20 + wordmarkSheen * 140 - 22}%, ${white(wordmarkSheenAlpha * 1.6)} ${-20 + wordmarkSheen * 140}%, transparent ${-20 + wordmarkSheen * 140 + 22}%), linear-gradient(180deg, #ffffff 15%, rgba(218,222,230,0.88) 100%)`
+              : 'linear-gradient(180deg, #ffffff 15%, rgba(218,222,230,0.88) 100%)',
             WebkitBackgroundClip: 'text',
             WebkitTextFillColor: 'transparent',
-            filter: `drop-shadow(0 8px 34px ${white(0.18)})`,
+            filter: wordmarkBlur > 0.2 ? `blur(${wordmarkBlur}px)` : `drop-shadow(0 8px 34px ${white(0.18)})`,
           }}
         >
           zisla
@@ -143,6 +149,7 @@ export const Scene1Awakening = ({duration = 360}: {duration?: number}) => {
             color: white(0.84),
             opacity: clamp01(slogan),
             transform: `translateY(${(1 - slogan) * 12}px)`,
+            filter: sloganBlur > 0.2 ? `blur(${sloganBlur}px)` : undefined,
           }}
         >
           {copy.slogan}
@@ -158,13 +165,15 @@ export const Scene1Awakening = ({duration = 360}: {duration?: number}) => {
             color: white(0.66),
             opacity: clamp01(sloganSecond),
             transform: `translateY(${(1 - sloganSecond) * 12}px)`,
+            filter: sloganSecondBlur > 0.2 ? `blur(${sloganSecondBlur}px)` : undefined,
           }}
         >
           {copy.sloganSecond}
         </div>
       </div>
 
-      <Blackout opacity={linear(frame, [0, 32], [1, 0])} />
+      {/* Crisp cold-open veil so motion is visible immediately without a sluggish black fade. */}
+      <Blackout opacity={expoOutAt(frame, [0, 14], [1, 0])} />
     </>
   );
 };
