@@ -677,6 +677,9 @@
 "海洋" = "Océano";
 "清单" = "Lista de tareas";
 "清空" = "Vaciar";
+"清空中转站" = "Vaciar el estante";
+"清空中转站？" = "¿Vaciar el estante?";
+"将删除中转站中的全部条目，包括暂存截图和便签。Finder 中的原文件会保留。" = "Se eliminarán todos los elementos del estante, incluidas las capturas guardadas y las notas. Los archivos originales se conservan en Finder.";
 "渐粗" = "Cónico";
 "溪流" = "Arroyo";
 "火苗" = "Fogata";
@@ -3847,6 +3850,19 @@
 "无法读取状态卡片" = "No se pudieron leer las tarjetas de estado";
 "状态卡片已达到上限" = "Se alcanzó el límite de tarjetas de estado";
 
+/* Shelf drop presets */
+"投放预设" = "Preajustes de arrastre";
+"把文件拖到预设，或选中中转站的文件后点按预设" = "Suelta archivos en un preajuste o selecciónalos en la estantería y haz clic en el preajuste.";
+"添加投放预设" = "Añadir preajuste de arrastre";
+"编辑投放预设" = "Editar preajuste de arrastre";
+"复制到文件夹" = "Copiar a una carpeta";
+"选择目标文件夹" = "Elegir carpeta de destino";
+"修改" = "Cambiar";
+"请重新为“%@”选择目标文件夹" = "Vuelve a elegir la carpeta de destino para «%@».";
+"拖入文件以运行“%@”" = "Suelta archivos para ejecutar «%@»";
+"%@：已保存 %ld 个文件" = "%@: %ld archivos guardados";
+"%@：已保存 %ld 个文件，%ld 项失败。%@" = "%@: %ld archivos guardados. Fallaron %ld elementos. %@";
+"%@：已取消，已保存 %ld 个文件" = "%@: cancelado tras guardar %ld archivos";
 "局域网快传" = "Transferencia por red local";
 "在中转站为所选文件生成限时下载链接" = "Crea un enlace de descarga con caducidad para los archivos seleccionados en la bandeja";
 "请将 Mac 连接到有 IPv4 地址的 Wi-Fi 或以太网" = "Conecta el Mac a una red Wi-Fi o Ethernet con dirección IPv4";
@@ -3862,3 +3878,15 @@
 "链接有效期（分钟）" = "Validez del enlace (minutos)";
 "请输入 1–60 的整数" = "Introduce un número entero del 1 al 60.";
 "到期时间：%@" = "Caduca a las: %@";
+
+/* Extended shelf drop presets */
+"移动到文件夹" = "Mover a una carpeta";
+"转换音频格式" = "Convertir formato de audio";
+"最长边（像素）" = "Lado más largo (píxeles)";
+"将所选原文件移到废纸篓？" = "¿Mover los archivos originales seleccionados a la papelera?";
+"原文件将移到废纸篓。可以在 Finder 中还原。" = "Los archivos originales se moverán a la papelera. Puedes restaurarlos en Finder.";
+"%@：已处理 %ld 个文件" = "%@ — %ld archivos procesados";
+"%@：已处理 %ld 个文件，%ld 项失败。%@" = "%@ — %ld archivos procesados, %ld elementos fallidos. %@";
+"%@：已取消，已处理 %ld 个文件" = "%@ — Cancelado tras procesar %ld archivos";
+"请先在“其他”中开启局域网快传" = "Activa primero Transferencia por red local en Otros";
+"移动和废纸篓仅支持原文件" = "Mover y Papelera solo admiten archivos originales";

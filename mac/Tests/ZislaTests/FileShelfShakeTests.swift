@@ -75,6 +75,22 @@ struct FileShelfShakeLayoutTests {
         #expect(frame == screen.insetBy(dx: 8, dy: 8))
     }
 
+    @Test
+    func expandsHeightOnlyWhenPresetsAreShownAndKeepsScreenBounds() {
+        #expect(FileShelfShakeLayout.size(showingPresets: false) == FileShelfShakeLayout.size)
+        let expanded = FileShelfShakeLayout.size(showingPresets: true)
+        #expect(expanded.width == FileShelfShakeLayout.size.width)
+        #expect(expanded.height == FileShelfShakeLayout.targetsHeight + FileShelfShakeLayout.presetBarSpacing + ShelfDropPresetBar.height)
+        let screen = CGRect(x: 0, y: 24, width: 1_440, height: 850)
+        for point in [CGPoint(x: 600, y: 400), CGPoint(x: 1_430, y: 30), CGPoint(x: 10, y: 870)] {
+            let frame = FileShelfShakeLayout.frame(near: point, in: screen, showingPresets: true)
+            #expect(frame.size == expanded)
+            #expect(screen.insetBy(dx: 8, dy: 8).contains(frame))
+        }
+        let tiny = CGRect(x: 100, y: 100, width: 160, height: 120)
+        #expect(FileShelfShakeLayout.frame(near: CGPoint(x: 180, y: 160), in: tiny, showingPresets: true) == tiny.insetBy(dx: 8, dy: 8))
+    }
+
     @Test @MainActor
     func nativePanelAcceptsDropsWithoutTakingKeyboardFocus() {
         let panel = FileShelfShakeController.makeWindow(contentView: NSView(), frame: CGRect(origin: .zero, size: FileShelfShakeLayout.size))
@@ -93,6 +109,122 @@ struct FileShelfShakeLayoutTests {
 }
 
 struct FileShelfShakeViewTests {
+    @Test(arguments: [false, true]) @MainActor
+    func floatingPresetsExposeTheirOwnNativeDropOnlyWhenEnabled(enabled: Bool) async throws {
+        let fixture = try ShelfDropPresetTests.Fixture()
+        defer { fixture.remove() }
+        let name = "zisla-shake-preset-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let store = FeatureSettingsStore(defaults: defaults)
+        defer {
+            store.flushPendingChanges()
+            defaults.removePersistentDomain(forName: name)
+        }
+        let preset = try fixture.preset(.copy)
+        store.settings.shelfDropPresets = [preset]
+        store.settings.shelfDropPresetsEnabled = enabled
+        var receiverCount = 0
+        let host = NSHostingView(rootView: FileShelfShakeView(settingsStore: store, presetActions: fixture.actions, onPresetDrop: { id, payload in
+            fixture.actions.performPreset(id, settings: store.settings, from: .drop(payload), runner: fixture.runner) { _ in }
+        }, onItems: { _ in receiverCount += 1 }, onShare: { _, _ in receiverCount += 1 }))
+        host.sizingOptions = []
+        let showingPresets = FileShelfShakeView.showsPresets(presetActions: fixture.actions, settings: store.settings)
+        #expect(showingPresets == enabled)
+        let panelSize = FileShelfShakeLayout.size(showingPresets: showingPresets)
+        let panel = FileShelfShakeController.makeWindow(contentView: host, frame: CGRect(origin: .zero, size: panelSize))
+        defer { panel.close() }
+        host.layoutSubtreeIfNeeded()
+        let targets = descendants(of: host).compactMap { $0 as? ShelfDropHostingView }
+        #expect(targets.count == (enabled ? 3 : 2))
+        let share = try #require(targets.first { $0.registeredDraggedTypes == [.fileURL] })
+        let shelf = try #require(targets.first { Set($0.registeredDraggedTypes) == Set(TransferPasteboard.shelfDropTypes) })
+        let shareBounds = share.convert(share.bounds, to: host)
+        let shelfBounds = shelf.convert(shelf.bounds, to: host)
+        #expect(shareBounds == CGRect(x: 0, y: 0, width: FileShelfShakeLayout.shareWidth, height: FileShelfShakeLayout.targetsHeight))
+        #expect(shelfBounds == CGRect(x: FileShelfShakeLayout.shareWidth + IslandModuleLayout.shelfColumnSpacing, y: 0,
+                                      width: 220, height: FileShelfShakeLayout.targetsHeight))
+        for card in [share, shelf] {
+            for subview in descendants(of: card) {
+                let frame = subview.convert(subview.bounds, to: host)
+                #expect(frame.minY >= -0.5 && frame.maxY <= FileShelfShakeLayout.targetsHeight + 0.5,
+                        "Card content must not shift or clip above the top edge: \(frame)")
+            }
+        }
+        guard enabled else { return }
+        let target = try #require(targets.first { Set($0.registeredDraggedTypes) == Set(TransferPasteboard.shelfFileDropTypes) })
+        let bounds = target.convert(target.bounds, to: host)
+        #expect(bounds.width > 0 && bounds.height > 0 && host.bounds.contains(bounds))
+        #expect(bounds.minY >= FileShelfShakeLayout.targetsHeight + FileShelfShakeLayout.presetBarSpacing - 0.5)
+        #expect(targets.filter { $0 !== target }.allSatisfy { !$0.convert($0.bounds, to: host).intersects(bounds) })
+
+        let pasteboard = NSPasteboard(name: .init(name))
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.setString("Offering a text payload", forType: .string)
+        let drag = DragInfo(pasteboard: pasteboard)
+        #expect(target.draggingEntered(drag).isEmpty)
+        #expect(!target.performDragOperation(drag))
+        let files = try [fixture.file("one.txt", text: "one"), fixture.file("two.txt", text: "two")]
+        pasteboard.clearContents()
+        #expect(pasteboard.writeObjects(files.map { $0 as NSURL }))
+        #expect(target.draggingEntered(drag) == .copy)
+        #expect(target.performDragOperation(drag))
+        await fixture.actions.task?.value
+        #expect(try fixture.contents() == ["one.txt", "two.txt"])
+        #expect(try fixture.read("one.txt") == "one")
+        #expect(receiverCount == 0)
+        #expect(fixture.shelf.items.isEmpty)
+    }
+
+    @Test(arguments: AppLanguage.allCases) @MainActor
+    func floatingWindowWithPresetsKeepsShareAndShelfUnclippedAcrossAllLanguages(language: AppLanguage) throws {
+        let fixture = try ShelfDropPresetTests.Fixture()
+        defer { fixture.remove() }
+        let name = "zisla-shake-preset-locale-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let store = FeatureSettingsStore(defaults: defaults)
+        defer {
+            store.flushPendingChanges()
+            defaults.removePersistentDomain(forName: name)
+        }
+        store.settings.shelfDropPresets = [try fixture.preset(.zip)]
+        store.settings.shelfDropPresetsEnabled = true
+        let host = NSHostingView(rootView: FileShelfShakeView(
+            settingsStore: store,
+            presetActions: fixture.actions,
+            onPresetDrop: { _, _ in true },
+            onItems: { _ in },
+            onShare: { _, _ in }
+        )
+        .environment(\.locale, language.locale)
+        .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight))
+        host.sizingOptions = []
+        let panelSize = FileShelfShakeLayout.size(showingPresets: true)
+        let panel = FileShelfShakeController.makeWindow(contentView: host, frame: CGRect(origin: .zero, size: panelSize))
+        defer { panel.close() }
+        host.layoutSubtreeIfNeeded()
+        let targets = descendants(of: host).compactMap { $0 as? ShelfDropHostingView }
+        #expect(targets.count == 3)
+        let share = try #require(targets.first { $0.registeredDraggedTypes == [.fileURL] })
+        let shelf = try #require(targets.first { Set($0.registeredDraggedTypes) == Set(TransferPasteboard.shelfDropTypes) })
+        let preset = try #require(targets.first { Set($0.registeredDraggedTypes) == Set(TransferPasteboard.shelfFileDropTypes) })
+        let shareFrame = share.convert(share.bounds, to: host)
+        let shelfFrame = shelf.convert(shelf.bounds, to: host)
+        let presetFrame = preset.convert(preset.bounds, to: host)
+        #expect(shareFrame == CGRect(x: 0, y: 0, width: FileShelfShakeLayout.shareWidth, height: FileShelfShakeLayout.targetsHeight))
+        #expect(shelfFrame == CGRect(x: FileShelfShakeLayout.shareWidth + IslandModuleLayout.shelfColumnSpacing, y: 0,
+                                     width: 220, height: FileShelfShakeLayout.targetsHeight))
+        #expect(presetFrame.minY >= FileShelfShakeLayout.targetsHeight + FileShelfShakeLayout.presetBarSpacing - 0.5)
+        #expect(presetFrame.maxY <= panelSize.height + 0.5)
+        #expect(!shareFrame.intersects(presetFrame) && !shelfFrame.intersects(presetFrame))
+        for card in [share, shelf] {
+            for subview in descendants(of: card) {
+                let frame = subview.convert(subview.bounds, to: host)
+                #expect(frame.minY >= -0.5 && frame.maxY <= FileShelfShakeLayout.targetsHeight + 0.5,
+                        "\(language.rawValue) card subview clipped outside target bounds: \(frame)")
+            }
+        }
+    }
+
     @Test(arguments: AppLanguage.allCases) @MainActor
     func floatingWindowProvidesTwoSeparateDropTargets(language: AppLanguage) throws {
         let name = "zisla-shake-targets-\(UUID().uuidString)"

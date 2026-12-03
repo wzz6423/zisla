@@ -677,6 +677,9 @@
 "海洋" = "Đại dương";
 "清单" = "Danh sách kiểm";
 "清空" = "Xóa hết";
+"清空中转站" = "Xóa hết kệ tạm";
+"清空中转站？" = "Xóa hết kệ tạm?";
+"将删除中转站中的全部条目，包括暂存截图和便签。Finder 中的原文件会保留。" = "Mọi mục trên kệ tạm sẽ bị xóa, gồm cả ảnh chụp màn hình đã lưu và ghi chú. Các tệp gốc vẫn còn trong Finder.";
 "渐粗" = "Thuôn dần";
 "溪流" = "Dòng suối";
 "火苗" = "Lửa trại";
@@ -3847,6 +3850,19 @@
 "无法读取状态卡片" = "Không thể đọc thẻ trạng thái";
 "状态卡片已达到上限" = "Đã đạt giới hạn số thẻ trạng thái";
 
+/* Shelf drop presets */
+"投放预设" = "Cấu hình thả tệp";
+"把文件拖到预设，或选中中转站的文件后点按预设" = "Thả tệp vào một cấu hình hoặc chọn tệp trên kệ rồi bấm vào cấu hình.";
+"添加投放预设" = "Thêm cấu hình thả tệp";
+"编辑投放预设" = "Sửa cấu hình thả tệp";
+"复制到文件夹" = "Sao chép vào thư mục";
+"选择目标文件夹" = "Chọn thư mục đích";
+"修改" = "Đổi";
+"请重新为“%@”选择目标文件夹" = "Chọn lại thư mục đích cho “%@”.";
+"拖入文件以运行“%@”" = "Thả tệp để chạy “%@”";
+"%@：已保存 %ld 个文件" = "%@: Đã lưu %ld tệp";
+"%@：已保存 %ld 个文件，%ld 项失败。%@" = "%@: Đã lưu %ld tệp. Không xử lý được %ld mục. %@";
+"%@：已取消，已保存 %ld 个文件" = "%@: Đã hủy sau khi lưu %ld tệp";
 "局域网快传" = "Chuyển qua mạng nội bộ";
 "在中转站为所选文件生成限时下载链接" = "Tạo liên kết tải có thời hạn cho các tệp đã chọn trên kệ";
 "请将 Mac 连接到有 IPv4 地址的 Wi-Fi 或以太网" = "Kết nối máy Mac với Wi-Fi hoặc Ethernet có địa chỉ IPv4";
@@ -3862,3 +3878,15 @@
 "链接有效期（分钟）" = "Thời hạn liên kết (phút)";
 "请输入 1–60 的整数" = "Nhập một số nguyên từ 1 đến 60.";
 "到期时间：%@" = "Hết hạn lúc: %@";
+
+/* Extended shelf drop presets */
+"移动到文件夹" = "Di chuyển vào thư mục";
+"转换音频格式" = "Chuyển đổi định dạng âm thanh";
+"最长边（像素）" = "Cạnh dài nhất (pixel)";
+"将所选原文件移到废纸篓？" = "Chuyển các tệp gốc đã chọn vào Thùng rác?";
+"原文件将移到废纸篓。可以在 Finder 中还原。" = "Tệp gốc sẽ được chuyển vào Thùng rác. Bạn có thể khôi phục trong Finder.";
+"%@：已处理 %ld 个文件" = "%@ — Đã xử lý %ld tệp";
+"%@：已处理 %ld 个文件，%ld 项失败。%@" = "%@ — Đã xử lý %ld tệp, %ld mục thất bại. %@";
+"%@：已取消，已处理 %ld 个文件" = "%@ — Đã hủy sau khi xử lý %ld tệp";
+"请先在“其他”中开启局域网快传" = "Trước tiên, hãy bật Chuyển qua mạng nội bộ trong Khác";
+"移动和废纸篓仅支持原文件" = "Di chuyển và Thùng rác chỉ hỗ trợ tệp gốc";

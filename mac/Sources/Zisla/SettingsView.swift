@@ -305,12 +305,41 @@ struct SettingsView: View {
             networkProxyContent
         case .weather:
             weatherContent
+        case .otherSettings:
+            otherSettingsContent
         case .permissions:
             PermissionsSettingsView()
         case .updates:
             updatesContent
         case .recommendations:
             recommendationsContent
+        }
+    }
+
+    private var otherSettingsContent: some View {
+        settingsGroup("中转站") {
+            featureToggle(
+                "晃动唤出中转窗口",
+                detail: "拖拽文件时晃动鼠标，在旁边显示中转窗口",
+                symbol: "cursorarrow.motionlines",
+                keyPath: \.fileShelfShakeEnabled
+            )
+            .disabled(!settingsStore.settings.fileShelfEnabled)
+            rowDivider
+            featureToggle(
+                "投放预设",
+                detail: "把文件拖到预设，或选中中转站的文件后点按预设",
+                symbol: "tray.and.arrow.up",
+                keyPath: \.shelfDropPresetsEnabled
+            )
+            .disabled(!settingsStore.settings.fileShelfEnabled)
+            if settingsStore.settings.fileShelfEnabled && settingsStore.settings.shelfDropPresetsEnabled {
+                ShelfDropPresetSettings(presets: $settingsStore.settings.shelfDropPresets)
+            }
+            rowDivider
+            featureToggle("局域网快传", detail: "在中转站为所选文件生成限时下载链接",
+                          symbol: "qrcode", keyPath: \.shelfLANTransferEnabled)
+                .disabled(!settingsStore.settings.fileShelfEnabled)
         }
     }
 
@@ -698,19 +727,6 @@ struct SettingsView: View {
                     )
                     rowDivider
                     featureToggle("中转站", detail: "暂存文件并调用 AirDrop 或系统分享", symbol: "tray.full.fill", keyPath: \.fileShelfEnabled)
-                    rowDivider
-                    featureToggle(
-                        "晃动唤出中转窗口",
-                        detail: "拖拽文件时晃动鼠标，在旁边显示中转窗口",
-                        symbol: "cursorarrow.motionlines",
-                        keyPath: \.fileShelfShakeEnabled,
-                        isNested: true
-                    )
-                    .disabled(!model.settingsStore.settings.fileShelfEnabled)
-                    rowDivider
-                    featureToggle("局域网快传", detail: "在中转站为所选文件生成限时下载链接",
-                                  symbol: "qrcode", keyPath: \.shelfLANTransferEnabled, isNested: true)
-                        .disabled(!model.settingsStore.settings.fileShelfEnabled)
                     rowDivider
                     featureToggle("链接下载", detail: "", symbol: "arrow.down.circle.fill", keyPath: \.downloaderEnabled)
                     rowDivider
@@ -5167,6 +5183,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case dailyBriefing
     case mail
     case weather
+    case otherSettings
     case screenshot
     case recording
     case pdfTools
@@ -5189,7 +5206,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var group: SettingsSectionGroup {
         switch self {
         case .general, .features: .basics
-        case .info, .dailyBriefing, .notifications, .workflow, .clipboardAssistant, .mail, .weather: .information
+        case .info, .dailyBriefing, .notifications, .workflow, .clipboardAssistant, .mail, .weather, .otherSettings: .information
         case .keyboardSound: .sound
         case .pdfTools, .imageTools, .audioTools: .files
         case .screenshot, .recording: .capture
@@ -5229,6 +5246,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .scheduledCleanup: "系统状态与清理"
         case .networkProxy: "网络"
         case .weather: "天气"
+        case .otherSettings: "其他"
         case .permissions: "权限"
         case .updates: "反馈与更新"
         case .recommendations: "推荐"
@@ -5259,6 +5277,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .scheduledCleanup: "calendar.badge.clock"
         case .networkProxy: "network"
         case .weather: "cloud.sun.fill"
+        case .otherSettings: "slider.horizontal.3"
         case .permissions: "lock.shield"
         case .updates: "arrow.up.circle"
         case .recommendations: "sparkles"
@@ -5267,7 +5286,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     var iconColor: Color {
         switch self {
-        case .general, .features, .keyboardSound, .permissions: Color(nsColor: .systemGray)
+        case .general, .features, .keyboardSound, .otherSettings, .permissions: Color(nsColor: .systemGray)
         case .info, .dailyBriefing, .mail, .saveLocations, .networkProxy, .weather: Color(nsColor: .systemBlue)
         case .clipboardAssistant, .screenshot, .imageTools, .ai, .recommendations: Color(nsColor: .systemIndigo)
         case .notifications, .recording, .pdfTools, .audioTools, .voice, .scheduledCleanup: Color(nsColor: .systemRed)
@@ -5346,6 +5365,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .scheduledCleanup: "管理电源模式与系统垃圾、剪贴板历史和废纸篓的定时清理。"
         case .networkProxy: "配置本地代理，用于更新、安装、下载与 GitHub 访问。"
         case .weather: "管理天气显示、地点和刷新。"
+        case .otherSettings: ""
         case .permissions: "管理 zisla 使用的系统权限。"
         case .updates: "提交问题反馈、管理版本检查与自动更新。"
         case .recommendations: "一键下载和更新精选效率、网络、开发与桌面工具。"
@@ -5355,7 +5375,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     /// Information configuration stays reachable when its optional features are disabled.
     func isVisible(settings: FeatureSettings) -> Bool {
         switch self {
-        case .general, .features, .info, .dailyBriefing, .notifications, .workflow,
+        case .general, .features, .info, .dailyBriefing, .notifications, .workflow, .otherSettings,
              .saveLocations, .scheduledCleanup, .networkProxy, .permissions:
             return true
         case .recommendations:

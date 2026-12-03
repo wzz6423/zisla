@@ -677,6 +677,9 @@
 "海洋" = "Okyanus";
 "清单" = "Yapılacaklar";
 "清空" = "Temizle";
+"清空中转站" = "Rafı Temizle";
+"清空中转站？" = "Raf temizlensin mi?";
+"将删除中转站中的全部条目，包括暂存截图和便签。Finder 中的原文件会保留。" = "Saklanan ekran görüntüleri ve notlar dâhil raftaki tüm öğeler silinir. Özgün dosyalar Finder’da kalır.";
 "渐粗" = "Sivrilen";
 "溪流" = "Dere";
 "火苗" = "Kamp ateşi";
@@ -3847,6 +3850,19 @@
 "无法读取状态卡片" = "Durum kartları okunamadı";
 "状态卡片已达到上限" = "Durum kartı sınırına ulaşıldı";
 
+/* Shelf drop presets */
+"投放预设" = "Bırakma Ön Ayarları";
+"把文件拖到预设，或选中中转站的文件后点按预设" = "Dosyaları bir ön ayara bırakın veya rafta dosyaları seçip ön ayara tıklayın.";
+"添加投放预设" = "Bırakma Ön Ayarı Ekle";
+"编辑投放预设" = "Bırakma Ön Ayarını Düzenle";
+"复制到文件夹" = "Klasöre Kopyala";
+"选择目标文件夹" = "Hedef Klasörü Seç";
+"修改" = "Değiştir";
+"请重新为“%@”选择目标文件夹" = "“%@” için hedef klasörü yeniden seçin.";
+"拖入文件以运行“%@”" = "“%@” işlemini çalıştırmak için dosyaları bırakın";
+"%@：已保存 %ld 个文件" = "%@: %ld dosya kaydedildi";
+"%@：已保存 %ld 个文件，%ld 项失败。%@" = "%@: %ld dosya kaydedildi. %ld öğe işlenemedi. %@";
+"%@：已取消，已保存 %ld 个文件" = "%@: %ld dosya kaydedildikten sonra iptal edildi";
 "局域网快传" = "Yerel Ağ Aktarımı";
 "在中转站为所选文件生成限时下载链接" = "Rafta seçilen dosyalar için süreli indirme bağlantısı oluşturun";
 "请将 Mac 连接到有 IPv4 地址的 Wi-Fi 或以太网" = "Mac’inizi IPv4 adresi olan bir Wi-Fi veya Ethernet ağına bağlayın";
@@ -3862,3 +3878,15 @@
 "链接有效期（分钟）" = "Bağlantı süresi (dakika)";
 "请输入 1–60 的整数" = "1 ile 60 arasında bir tam sayı girin.";
 "到期时间：%@" = "Bitiş zamanı: %@";
+
+/* Extended shelf drop presets */
+"移动到文件夹" = "Klasöre Taşı";
+"转换音频格式" = "Ses Biçimini Dönüştür";
+"最长边（像素）" = "En Uzun Kenar (piksel)";
+"将所选原文件移到废纸篓？" = "Seçili orijinal dosyalar Çöp Sepeti’ne taşınsın mı?";
+"原文件将移到废纸篓。可以在 Finder 中还原。" = "Orijinal dosyalar Çöp Sepeti’ne taşınır. Finder’dan geri yükleyebilirsiniz.";
+"%@：已处理 %ld 个文件" = "%@ — %ld dosya işlendi";
+"%@：已处理 %ld 个文件，%ld 项失败。%@" = "%@ — %ld dosya işlendi, %ld öğe başarısız oldu. %@";
+"%@：已取消，已处理 %ld 个文件" = "%@ — %ld dosya işlendikten sonra iptal edildi";
+"请先在“其他”中开启局域网快传" = "Önce Diğer bölümünde Yerel Ağ Aktarımı’nı açın";
+"移动和废纸篓仅支持原文件" = "Taşı ve Çöp Sepeti yalnızca orijinal dosyaları destekler";

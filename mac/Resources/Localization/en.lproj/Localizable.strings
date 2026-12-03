@@ -680,6 +680,9 @@
 "海洋" = "Ocean";
 "清单" = "Checklist";
 "清空" = "Clear";
+"清空中转站" = "Clear Shelf";
+"清空中转站？" = "Clear the shelf?";
+"将删除中转站中的全部条目，包括暂存截图和便签。Finder 中的原文件会保留。" = "This deletes all shelf items, including stashed screenshots and notes. Your original files stay in Finder.";
 "渐粗" = "Tapered";
 "溪流" = "Stream";
 "火苗" = "Campfire";
@@ -3846,6 +3849,19 @@
 "无法读取状态卡片" = "Could not read status cards";
 "状态卡片已达到上限" = "Status card limit reached";
 
+/* Shelf drop presets */
+"投放预设" = "Drop Presets";
+"把文件拖到预设，或选中中转站的文件后点按预设" = "Drop files onto a preset, or select files in the shelf and click a preset.";
+"添加投放预设" = "Add Drop Preset";
+"编辑投放预设" = "Edit Drop Preset";
+"复制到文件夹" = "Copy to Folder";
+"选择目标文件夹" = "Choose Destination Folder";
+"修改" = "Change";
+"请重新为“%@”选择目标文件夹" = "Choose the destination folder for “%@” again.";
+"拖入文件以运行“%@”" = "Drop files to run “%@”";
+"%@：已保存 %ld 个文件" = "%@: Saved %ld files";
+"%@：已保存 %ld 个文件，%ld 项失败。%@" = "%@: Saved %ld files. %ld items failed. %@";
+"%@：已取消，已保存 %ld 个文件" = "%@: Canceled after saving %ld files";
 "局域网快传" = "LAN Transfer";
 "在中转站为所选文件生成限时下载链接" = "Create an expiring download link for selected shelf files";
 "请将 Mac 连接到有 IPv4 地址的 Wi-Fi 或以太网" = "Connect your Mac to Wi-Fi or Ethernet with an IPv4 address";
@@ -3861,3 +3877,15 @@
 "链接有效期（分钟）" = "Link validity (minutes)";
 "请输入 1–60 的整数" = "Enter a whole number from 1 to 60.";
 "到期时间：%@" = "Expires at: %@";
+
+/* Extended shelf drop presets */
+"移动到文件夹" = "Move to Folder";
+"转换音频格式" = "Convert Audio Format";
+"最长边（像素）" = "Longest Edge (pixels)";
+"将所选原文件移到废纸篓？" = "Move the selected original files to Trash?";
+"原文件将移到废纸篓。可以在 Finder 中还原。" = "Original files move to Trash. Restore them in Finder.";
+"%@：已处理 %ld 个文件" = "%@: Processed %ld files";
+"%@：已处理 %ld 个文件，%ld 项失败。%@" = "%@: Processed %ld files. %ld items failed. %@";
+"%@：已取消，已处理 %ld 个文件" = "%@: Canceled after processing %ld files";
+"请先在“其他”中开启局域网快传" = "Enable LAN Transfer in Other first.";
+"移动和废纸篓仅支持原文件" = "Move and Trash only support original files.";

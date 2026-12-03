@@ -749,6 +749,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var shelfLANTransferEnabled: Bool
     public var desktopPinsEnabled: Bool
     public var fileShelfShakeEnabled: Bool
+    public var shelfDropPresetsEnabled: Bool
+    public var shelfDropPresets: [ShelfDropPreset]
     public var aiProgressEnabled: Bool
     public var downloaderEnabled: Bool
     public var calendarEnabled: Bool
@@ -1029,6 +1031,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         shelfLANTransferEnabled: Bool = true,
         desktopPinsEnabled: Bool = true,
         fileShelfShakeEnabled: Bool = true,
+        shelfDropPresetsEnabled: Bool = true,
+        shelfDropPresets: [ShelfDropPreset] = [],
         aiProgressEnabled: Bool = true,
         downloaderEnabled: Bool = true,
         calendarEnabled: Bool = true,
@@ -1182,6 +1186,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.shelfLANTransferEnabled = shelfLANTransferEnabled
         self.desktopPinsEnabled = desktopPinsEnabled
         self.fileShelfShakeEnabled = fileShelfShakeEnabled
+        self.shelfDropPresetsEnabled = shelfDropPresetsEnabled
+        self.shelfDropPresets = shelfDropPresets
         self.aiProgressEnabled = aiProgressEnabled
         self.downloaderEnabled = downloaderEnabled
         self.calendarEnabled = calendarEnabled
@@ -1386,6 +1392,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case shelfLANTransferEnabled
         case desktopPinsEnabled
         case fileShelfShakeEnabled
+        case shelfDropPresetsEnabled
+        case shelfDropPresets
         case aiProgressEnabled
         case downloaderEnabled
         case calendarEnabled
@@ -1551,6 +1559,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         shelfLANTransferEnabled = try container.decodeIfPresent(Bool.self, forKey: .shelfLANTransferEnabled) ?? defaults.shelfLANTransferEnabled
         desktopPinsEnabled = try container.decodeIfPresent(Bool.self, forKey: .desktopPinsEnabled) ?? defaults.desktopPinsEnabled
         fileShelfShakeEnabled = try container.decodeIfPresent(Bool.self, forKey: .fileShelfShakeEnabled) ?? defaults.fileShelfShakeEnabled
+        shelfDropPresetsEnabled = (try? container.decode(Bool.self, forKey: .shelfDropPresetsEnabled)) ?? defaults.shelfDropPresetsEnabled
+        shelfDropPresets = (try? container.decode([ShelfDropPreset].self, forKey: .shelfDropPresets)) ?? defaults.shelfDropPresets
         aiProgressEnabled = try container.decodeIfPresent(Bool.self, forKey: .aiProgressEnabled) ?? defaults.aiProgressEnabled
         downloaderEnabled = try container.decodeIfPresent(Bool.self, forKey: .downloaderEnabled) ?? defaults.downloaderEnabled
         calendarEnabled = try container.decodeIfPresent(Bool.self, forKey: .calendarEnabled) ?? defaults.calendarEnabled

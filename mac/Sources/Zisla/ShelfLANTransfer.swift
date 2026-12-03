@@ -34,6 +34,7 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
     private var preparation: Task<Void, Never>?
     private var stagingDirectory: URL?
     private var server: ShelfLANTransferServer?
+    private var dropSnapshotDirectory: URL?
 
     private static let qrContext = CIContext()
 
@@ -81,6 +82,27 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    func present(_ inputs: [ShelfDropPresetRunner.Input], snapshotDirectory: URL?, language: AppLanguage) throws {
+        guard isEnabled else { throw ShelfContextActionError.unsupportedSelection }
+        let items = try inputs.enumerated().map { index, input in
+            let url: URL
+            switch input {
+            case let .file(file): url = file
+            case let .image(data):
+                guard let snapshotDirectory else { throw ShelfContextActionError.unsupportedSelection }
+                let ext = try FileShelfStore.imageFormat(for: data)
+                url = snapshotDirectory.appendingPathComponent("image-\(index + 1).\(ext)")
+                try data.write(to: url)
+            }
+            return FileShelfItem(id: UUID(), url: url, addedAt: Date(),
+                                 bookmarkData: try url.bookmarkData(options: .withSecurityScope,
+                                                                    includingResourceValuesForKeys: nil, relativeTo: nil))
+        }
+        guard !items.isEmpty else { throw ShelfContextActionError.unsupportedSelection }
+        present(items, language: language)
+        dropSnapshotDirectory = snapshotDirectory
     }
 
     func start(_ items: [FileShelfItem], language: AppLanguage, expiresAfterMinutes: Int = defaultExpiryMinutes) {
@@ -172,6 +194,10 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
         server?.cancel()
         server = nil
         removeStagingDirectory()
+        if let dropSnapshotDirectory {
+            self.dropSnapshotDirectory = nil
+            try? FileManager.default.removeItem(at: dropSnapshotDirectory)
+        }
         state = .idle
         let window = self.window
         self.window = nil

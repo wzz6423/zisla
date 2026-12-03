@@ -180,6 +180,7 @@ struct SettingsNavigationTests {
             "每日简报",
             "邮件",
             "天气",
+            "其他",
             "截图",
             "录屏",
             "PDF 工具",
@@ -472,7 +473,7 @@ struct SettingsNavigationTests {
         ])
         #expect(SettingsSection.allCases.filter { $0.group == .basics } == [.general, .features])
         #expect(SettingsSection.allCases.filter { $0.group == .information }
-            == [.info, .workflow, .clipboardAssistant, .notifications, .dailyBriefing, .mail, .weather])
+            == [.info, .workflow, .clipboardAssistant, .notifications, .dailyBriefing, .mail, .weather, .otherSettings])
         #expect(SettingsSection.allCases.filter { $0.group == .sound } == [.keyboardSound])
         #expect(SettingsSection.allCases.filter { $0.group == .files } == [.pdfTools, .imageTools, .audioTools])
         #expect(SettingsSection.allCases.filter { $0.group == .capture } == [.screenshot, .recording])
