@@ -165,6 +165,31 @@ zislactl message \
 - 正文会折叠换行与多余空白，并截断到约 48 个字符后加省略号。
 - 一次 SQLite 事务会同时提交左右两条 `IslandNotice`，不影响既有 `notify` 行为。
 
+## `card-update` / `card-list` / `card-remove`
+
+通过 zislactl 推送的状态卡片会直接显示在灵动岛的「首页」，并可附带快捷操作。
+
+```text
+zislactl card-update --id <id> --title <title> --value <value>
+  [--status <text>] [--ttl <1-604800 seconds>]
+  [--open-https <URL> | --copy-ssh-target <[user@]host> |
+   --copy-ssh-command <[user@]host> | --stop-tcp-port <1-65535>]
+zislactl card-list
+zislactl card-remove --id <id>
+```
+
+同一 ID 的更新会替换所有字段。ID 以 ASCII 字母或数字开头，可以包含 `.`、`_`、`-`，最多 64 字节。标题和值是单行文本，各最多 256 字节。可选状态最多 128 字节。最多保存 32 张有效卡片。`--ttl` 用整数秒指定从本次更新起的有效期。省略时，卡片持续显示至移除。`card-list` 为每张有效卡片输出一行 JSON，有到期时间时，`expiresAt` 使用 Unix 秒。找不到 ID 时，`card-remove` 返回 65。
+
+每张卡片可以附带一个操作。点击按钮可以在默认浏览器打开 HTTPS 链接，或将 `[user@]host` 或 `ssh [user@]host` 复制到剪贴板。TCP 操作会显示进程并要求确认。Zisla 只有在确认当前只有一个监听进程、它属于当前用户且进程身份一致时，才发送 `SIGTERM`。请在运行 Zisla 的 Mac 上使用 `zislactl`。
+
+以下示例展示等待检查的 GitHub PR。请将 OWNER 和 REPO 替换为仓库的所有者和名称。
+
+```bash
+zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
+  --value "2/3" --status "Checks pending" --ttl 600 \
+  --open-https https://github.com/OWNER/REPO/pull/53/checks
+```
+
 ## 退出码
 
 | 退出码 | 含义 |

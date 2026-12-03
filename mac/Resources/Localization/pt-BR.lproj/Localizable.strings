@@ -2072,6 +2072,9 @@
 "总 Token" = "Total de tokens";
 "无法写入剪贴板" = "Não é possível gravar na área de transferência";
 "显示钉图控制条" = "Mostrar a barra de imagens fixadas";
+"继续编辑" = "Continuar editando";
+"允许继续编辑暂存截图" = "Manter capturas guardadas editáveis";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Quando o ajuste está ativado, a imagem original e as anotações ficam neste Mac. Excluir a captura guardada também exclui esses dados.";
 "朋友，看这里。" = "Olá, veja por aqui.";
 "正在识别..." = "Reconhecendo...";
 "此账户没有邮件" = "Esta conta não tem e-mails";
@@ -3551,7 +3554,7 @@
 
 "系统打不开应用时提醒" = "Avisar quando o macOS não puder abrir um app";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Requer acesso de Acessibilidade; usa eventos de janelas do sistema sem verificações periódicas";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Você pode ativar “Avisar quando o macOS não puder abrir um app”. Se o caminho não puder ser identificado, copie ou arraste o .app para a Prateleira.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. A opção “Avisar quando o macOS não puder abrir um app” vem ativada. Se o caminho não puder ser identificado, copie o arquivo .app ou arraste-o para a Prateleira.";
 "保留 HDR" = "Preservar HDR";
 "小雨" = "Chuva fraca";
 "中雨" = "Chuva moderada";
@@ -3827,6 +3830,25 @@
 "编辑日程" = "Editar item do calendário";
 
 "按下 C 复制颜色" = "Pressione C para copiar a cor";
+
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Correspondência em Notas Rápidas e Área de Transferência";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Ao copiar texto, procura itens em Notas Rápidas e Área de Transferência que o contenham e copia o resultado";
+"匹配优先级" = "Prioridade de correspondência";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Qual origem tem prioridade quando Notas Rápidas e o histórico da área de transferência correspondem";
+"随记优先" = "Notas Rápidas primeiro";
+"剪贴板优先" = "Área de Transferência primeiro";
+"来自随记" = "De Notas Rápidas";
+"来自剪贴板" = "Da Área de Transferência";
+
+"复制 SSH 目标" = "Copiar destino SSH";
+"复制 SSH 命令" = "Copiar comando SSH";
+"结束 TCP 端口 %ld 的监听" = "Parar de escutar na porta TCP %ld";
+"结束进程" = "Encerrar processo";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) está escutando na porta TCP local %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "O cartão ou o processo de escuta mudou, ou o sistema recusou a ação.";
+"无法读取状态卡片" = "Não foi possível ler os cartões de status";
+"状态卡片已达到上限" = "Limite de cartões de status atingido";
 
 /* Shelf drop presets */
 "投放预设" = "Predefinições de soltar arquivos";

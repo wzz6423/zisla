@@ -60,11 +60,12 @@ public struct FileShelfItem: Identifiable, Equatable {
     public var noteLocation: ContextNoteLocation?
     public var noteScreenshotURL: URL?
     public var screenshotMetadata: ShelfScreenshotMetadata?
+    public var hasEditableScreenshot: Bool
     public var noteReminderInterval: ContextNoteReminderInterval
     public var nextNoteReminderAt: Date?
     public var noteMeetingIDs: [CalendarEventIdentity]
 
-    public init(id: UUID, url: URL, addedAt: Date, bookmarkData: Data, text: String? = nil, isManaged: Bool = false, noteLocation: ContextNoteLocation? = nil, screenshotMetadata: ShelfScreenshotMetadata? = nil, noteScreenshotURL: URL? = nil, noteReminderInterval: ContextNoteReminderInterval = .off, nextNoteReminderAt: Date? = nil, noteMeetingIDs: [CalendarEventIdentity] = []) {
+    public init(id: UUID, url: URL, addedAt: Date, bookmarkData: Data, text: String? = nil, isManaged: Bool = false, noteLocation: ContextNoteLocation? = nil, screenshotMetadata: ShelfScreenshotMetadata? = nil, hasEditableScreenshot: Bool = false, noteScreenshotURL: URL? = nil, noteReminderInterval: ContextNoteReminderInterval = .off, nextNoteReminderAt: Date? = nil, noteMeetingIDs: [CalendarEventIdentity] = []) {
         self.id = id
         self.url = url
         self.addedAt = addedAt
@@ -74,6 +75,7 @@ public struct FileShelfItem: Identifiable, Equatable {
         self.noteLocation = noteLocation
         self.noteScreenshotURL = noteScreenshotURL
         self.screenshotMetadata = screenshotMetadata
+        self.hasEditableScreenshot = hasEditableScreenshot
         self.noteReminderInterval = noteReminderInterval
         self.nextNoteReminderAt = nextNoteReminderAt
         self.noteMeetingIDs = noteMeetingIDs
@@ -188,31 +190,56 @@ public final class FileShelfStore: ObservableObject {
 
     /// A database commit is durable; drag and share files are recoverable caches.
     @discardableResult
-    public func stashScreenshot(png: Data, metadata: ShelfScreenshotMetadata) throws -> FileShelfItem {
+    public func stashScreenshot(png: Data, metadata: ShelfScreenshotMetadata, editData: Data? = nil, replacing id: UUID? = nil) throws -> FileShelfItem {
         let dimensions = try Self.screenshotDimensions(png)
         guard dimensions.width == metadata.pixelWidth, dimensions.height == metadata.pixelHeight else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        let record = ShelfScreenshotRecord(id: UUID(), addedAt: Date(), shelfOrder: try nextShelfOrder(after: shelfOrder.values.max() ?? -1),
-                                           metadata: metadata, png: png)
+        let record: ShelfScreenshotRecord
+        let index: Int?
         do {
-            try screenshotDatabase.insert(record)
+            if let id {
+                guard let editData, let order = shelfOrder[id],
+                      let existingIndex = items.firstIndex(where: { $0.id == id && $0.hasEditableScreenshot }) else {
+                    throw CocoaError(.fileReadNoSuchFile)
+                }
+                record = ShelfScreenshotRecord(id: id, addedAt: items[existingIndex].addedAt, shelfOrder: order, metadata: metadata, png: png)
+                try screenshotDatabase.update(id: id, metadata: metadata, png: png, editData: editData)
+                index = existingIndex
+            } else {
+                record = ShelfScreenshotRecord(id: UUID(), addedAt: Date(), shelfOrder: try nextShelfOrder(after: shelfOrder.values.max() ?? -1),
+                                               metadata: metadata, png: png)
+                try screenshotDatabase.insert(record, editData: editData)
+                index = nil
+            }
         } catch {
             errorDescription = error.localizedDescription
             throw error
         }
-        let item = screenshotItem(id: record.id, addedAt: record.addedAt, metadata: record.metadata)
-        shelfOrder[record.id] = record.shelfOrder
-        items.append(item)
-        onDailyBriefingActivity?(.shelfItemsAdded, 1, 0, Date())
+        let item = screenshotItem(id: record.id, addedAt: record.addedAt, metadata: record.metadata,
+                                  hasEditableScreenshot: editData != nil)
         errorDescription = loadErrorDescription
         do { _ = try cacheScreenshot(record) }
-        catch { errorDescription = error.localizedDescription }
+        catch {
+            errorDescription = error.localizedDescription
+            if index != nil { removeScreenshotCache(id: record.id) }
+        }
+        if let index {
+            items[index] = item
+        } else {
+            shelfOrder[record.id] = record.shelfOrder
+            items.append(item)
+            onDailyBriefingActivity?(.shelfItemsAdded, 1, 0, Date())
+        }
         return item
     }
 
     public func screenshotData(id: UUID) throws -> Data {
         try screenshotDatabase.record(id: id).png
+    }
+
+    public func screenshotEditData(id: UUID) throws -> Data {
+        try screenshotDatabase.editData(id: id)
     }
 
     private func nextShelfOrder(after order: Int64) throws -> Int64 {
@@ -222,7 +249,7 @@ public final class FileShelfStore: ObservableObject {
     }
 
     public func screenshotFileURL(id: UUID) throws -> URL {
-        try cacheScreenshot(screenshotDatabase.record(id: id)).url
+        try cacheScreenshot(screenshotDatabase.record(id: id))
     }
 
     public static func screenshotDimensions(_ data: Data) throws -> (width: Int, height: Int) {
@@ -236,7 +263,7 @@ public final class FileShelfStore: ObservableObject {
         return (width, height)
     }
 
-    private func cacheScreenshot(_ record: ShelfScreenshotRecord) throws -> FileShelfItem {
+    private func cacheScreenshot(_ record: ShelfScreenshotRecord) throws -> URL {
         let dimensions = try Self.screenshotDimensions(record.png)
         guard dimensions.width == record.metadata.pixelWidth, dimensions.height == record.metadata.pixelHeight else {
             throw CocoaError(.fileReadCorruptFile)
@@ -249,13 +276,13 @@ public final class FileShelfStore: ObservableObject {
         let url = directory.appendingPathComponent(record.id.uuidString + ".png")
         try record.png.write(to: url, options: [.atomic])
         try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-        return screenshotItem(id: record.id, addedAt: record.addedAt, metadata: record.metadata)
+        return url
     }
 
-    private func screenshotItem(id: UUID, addedAt: Date, metadata: ShelfScreenshotMetadata) -> FileShelfItem {
+    private func screenshotItem(id: UUID, addedAt: Date, metadata: ShelfScreenshotMetadata, hasEditableScreenshot: Bool) -> FileShelfItem {
         FileShelfItem(id: id,
                       url: screenshotDatabase.directory.appendingPathComponent("cache").appendingPathComponent(id.uuidString + ".png"),
-                      addedAt: addedAt, bookmarkData: Data(), screenshotMetadata: metadata)
+                      addedAt: addedAt, bookmarkData: Data(), screenshotMetadata: metadata, hasEditableScreenshot: hasEditableScreenshot)
     }
 
     private func removeScreenshotCache(id: UUID) {
@@ -272,7 +299,8 @@ public final class FileShelfStore: ObservableObject {
             let records = try screenshotDatabase.records()
             for record in records {
                 shelfOrder[record.id] = record.shelfOrder
-                let item = screenshotItem(id: record.id, addedAt: record.addedAt, metadata: record.metadata)
+                let item = screenshotItem(id: record.id, addedAt: record.addedAt, metadata: record.metadata,
+                                          hasEditableScreenshot: record.hasEditableScreenshot)
                 items.append(item)
                 if !FileManager.default.fileExists(atPath: item.url.path) {
                     do { _ = try cacheScreenshot(screenshotDatabase.record(id: record.id)) }

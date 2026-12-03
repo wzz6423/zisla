@@ -309,23 +309,38 @@ struct NotesAppBridgeTests {
     }
 
     @Test
-    func preservesEditorHeadingsForNotesToImportNatively() {
+    func prependsNativeTypographyStyleForNotesStorageWhilePreservingMarkup() {
         let html = "<h1><span style=\"color: red\">一级</span></h1><div><span style=\"font-size: 14px\">正文</span></div><h2>二级</h2><h3><em>三级</em></h3>"
+        let prepared = NotesAppBridge.notesStorageHTML(for: html)
 
-        #expect(NotesAppBridge.notesStorageHTML(for: html) == html)
+        #expect(prepared.hasPrefix("<style>"))
+        #expect(prepared.contains("body{font-family:-apple-system;font-size:15px}"))
+        #expect(prepared.contains("table{font-family:-apple-system;font-size:13px}"))
+        #expect(prepared.contains("h1{font-size:25px}"))
+        #expect(prepared.contains("h2{font-size:22px}"))
+        #expect(prepared.contains("h3{font-size:19px}"))
+        #expect(prepared.hasSuffix(html))
     }
 
     @Test
-    func leavesNonHeadingHTMLUntouchedWhenPreparingNotesStorage() {
-        let html = "<div><strong>正文</strong></div><ul><li>项目</li></ul><table><tr><td>单元格</td></tr></table>"
-
-        #expect(NotesAppBridge.notesStorageHTML(for: html) == html)
+    func prependsNativeTypographyStyleForBodyListsTablesAndEmptyLinesIdempotently() {
+        for html in [
+            "<div><strong>正文</strong></div><ul><li>项目</li></ul><table><tr><td>单元格</td></tr></table>",
+            "<div><br></div>",
+            NotesAppBridge.bodyHTML(for: "# 随记\n正文"),
+        ] {
+            let prepared = NotesAppBridge.notesStorageHTML(for: html)
+            #expect(prepared.hasPrefix("<style>"))
+            #expect(prepared.contains("body{font-family:-apple-system;font-size:15px}"))
+            #expect(prepared.hasSuffix(html))
+            #expect(NotesAppBridge.notesStorageHTML(for: prepared) == prepared)
+        }
     }
 
     @Test
-    func leavesEmptyHTMLUntouchedWhenPreparingNotesStorage() {
+    func leavesEmptyAndWhitespaceHTMLUntouchedWhenPreparingNotesStorage() {
         #expect(NotesAppBridge.notesStorageHTML(for: "") == "")
-        #expect(NotesAppBridge.notesStorageHTML(for: "<div><br></div>") == "<div><br></div>")
+        #expect(NotesAppBridge.notesStorageHTML(for: " \n\t ") == " \n\t ")
     }
 
     @Test

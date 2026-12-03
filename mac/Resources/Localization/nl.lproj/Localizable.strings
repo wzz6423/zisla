@@ -2072,6 +2072,9 @@
 "总 Token" = "Totaal aantal tokens";
 "无法写入剪贴板" = "Kan niet naar het klembord schrijven";
 "显示钉图控制条" = "Balk voor vastgemaakte afbeeldingen tonen";
+"继续编辑" = "Verder bewerken";
+"允许继续编辑暂存截图" = "Bewaarde schermafbeeldingen bewerkbaar houden";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Wanneer de optie aanstaat, blijven de oorspronkelijke afbeelding en de annotaties op deze Mac. Verwijder je de afbeelding van de legplank, dan worden beide verwijderd.";
 "朋友，看这里。" = "Hallo, kijk hier eens.";
 "正在识别..." = "Herkennen...";
 "此账户没有邮件" = "Deze account bevat geen e-mails";
@@ -3551,7 +3554,7 @@
 
 "系统打不开应用时提醒" = "Melden wanneer macOS een app niet kan openen";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Vereist toegankelijkheidstoegang; gebruikt systeemvenstergebeurtenissen zonder periodieke scans";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Schakel desgewenst “Melden wanneer macOS een app niet kan openen” in. Kan het pad niet worden bepaald, kopieer of sleep de .app naar de Plank.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. “Melden wanneer macOS een app niet kan openen” staat standaard aan. Als het pad niet kan worden bepaald, kopieer het .app-bestand of sleep het naar de Plank.";
 "保留 HDR" = "HDR behouden";
 "小雨" = "Lichte regen";
 "中雨" = "Matige regen";
@@ -3827,6 +3830,25 @@
 "编辑日程" = "Agenda-item bewerken";
 
 "按下 C 复制颜色" = "Druk op C om de kleur te kopiëren";
+
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Overeenkomst in Snelle notities en Klembord";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Zoekt bij het kopiëren naar items in Snelle notities en Klembord met die tekst en kopieert het resultaat";
+"匹配优先级" = "Matchprioriteit";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Welke bron voorrang krijgt als zowel Snelle notities als de klembordgeschiedenis overeenkomen";
+"随记优先" = "Snelle notities eerst";
+"剪贴板优先" = "Klembord eerst";
+"来自随记" = "Uit Snelle notities";
+"来自剪贴板" = "Uit Klembord";
+
+"复制 SSH 目标" = "SSH-doel kopiëren";
+"复制 SSH 命令" = "SSH-opdracht kopiëren";
+"结束 TCP 端口 %ld 的监听" = "Luisteren op TCP-poort %ld stoppen";
+"结束进程" = "Proces beëindigen";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) luistert op lokale TCP-poort %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "De kaart of het luisterende proces is gewijzigd, of het systeem heeft de actie geweigerd.";
+"无法读取状态卡片" = "Kan statuskaarten niet lezen";
+"状态卡片已达到上限" = "Limiet voor statuskaarten bereikt";
 
 /* Shelf drop presets */
 "投放预设" = "Sleepvoorinstellingen";

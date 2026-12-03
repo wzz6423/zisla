@@ -562,6 +562,7 @@ final class AppModel: ObservableObject {
     let settingsStore = FeatureSettingsStore()
     let languageStore = AppLanguageStore()
     let aiMonitor = AIStateMonitor()
+    let scriptStatusMonitor = ScriptStatusMonitor()
     let aiAccountBalanceCookieInputs = AppModel.makeAccountBalanceCookieInputs()
 
     static func makeAccountBalanceCookieInputs(
@@ -579,6 +580,7 @@ final class AppModel: ObservableObject {
     private lazy var meetingCountdown = MeetingCountdownController(calendar: calendar, queue: notices,
                                                                    settings: settingsStore, language: languageStore)
     let shelf = FileShelfStore()
+    private var shelfScreenshotEditors: [UUID: ScreenshotEditorWindowController] = [:]
     lazy var desktopPins = DesktopPinController(model: self)
     lazy var shelfContextActions = ShelfContextActions(shelf: shelf)
     @Published var selectedShelfCategory: FileShelfCategory = .all
@@ -1137,6 +1139,7 @@ final class AppModel: ObservableObject {
         Publishers.MergeMany(
             pomodoro.objectWillChange.eraseToAnyPublisher(),
             aiMonitor.$state.map { _ in () }.eraseToAnyPublisher(),
+            scriptStatusMonitor.$cards.map(\.count).removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             settingsStore.$settings.map { _ in () }.eraseToAnyPublisher(),
             $downloadState.map { _ in () }.eraseToAnyPublisher(),
             browserDownloads.$snapshots.map { _ in () }.eraseToAnyPublisher(),
@@ -1155,25 +1158,26 @@ final class AppModel: ObservableObject {
         refreshDashboardPresentation()
     }
 
-    /// Mirrors the dashboard's rendered cards so the island height stays in sync.
-    private func refreshDashboardPresentation() {
+    var dashboardMediaItem: NowPlayingSnapshot? {
+        guard settingsStore.settings.mediaEnabled, let snapshot = media.snapshot, snapshot.isPlaying else { return nil }
+        return snapshot
+    }
+
+    var activeDashboardCardCount: Int {
         let settings = settingsStore.settings
-        let hasPomodoro = pomodoro.phase != .idle
         let aiCardCount = DashboardAIWorkSummary.groups(
             from: aiMonitor.state.tasks, enabled: settings.aiProgressEnabled
         ).count
         let browserDownloadCount = settings.showsBrowserDownloadProgress
             ? browserDownloads.snapshots.count : 0
-        let cardCount = [hasPomodoro, hasActiveDownloads].filter { $0 }.count
+        return [pomodoro.phase != .idle, dashboardMediaItem != nil, hasActiveDownloads].filter { $0 }.count
             + aiCardCount + browserDownloadCount + notices.screenRecordingOperations.count
-        if dashboardCardCount != cardCount {
-            dashboardCardCount = cardCount
-        }
+            + scriptStatusMonitor.cards.count
     }
 
-    func synchronizeDashboardCardCount(_ count: Int) {
-        guard dashboardCardCount != count else { return }
-        dashboardCardCount = count
+    private func refreshDashboardPresentation() {
+        let count = activeDashboardCardCount
+        if dashboardCardCount != count { dashboardCardCount = count }
     }
 
     @Published private(set) var isFirstLaunchOnboardingActive = false
@@ -1376,6 +1380,7 @@ final class AppModel: ObservableObject {
         clipboardAssistant.dismiss()
         Task { [downloadService] in await downloadService.cancelAll() }
         aiMonitor.stop()
+        scriptStatusMonitor.setEnabled(false)
         aiAgent.stop()
         media.stop()
         applicationVolumes.stop()
@@ -1892,9 +1897,45 @@ final class AppModel: ObservableObject {
         transientMessage = AppLocalization.text("已复制到剪贴板")
     }
 
-    func stashScreenshot(_ data: Data, metadata: ShelfScreenshotMetadata) throws {
-        try shelf.stashScreenshot(png: data, metadata: metadata)
-        transientMessage = AppLocalization.text("已加入 %ld 个项目", 1)
+    func stashScreenshot(_ data: Data, metadata: ShelfScreenshotMetadata, editData: Data?, replacing id: UUID? = nil) throws {
+        let item = try shelf.stashScreenshot(png: data, metadata: metadata, editData: editData, replacing: id)
+        if id == nil {
+            transientMessage = AppLocalization.text("已加入 %ld 个项目", 1)
+        } else if contextNoteEditor.screenshot?.id == item.id {
+            do { try contextNoteEditor.openScreenshot(item, in: shelf) }
+            catch {
+                contextNoteEditor.close()
+                transientMessage = error.localizedDescription
+            }
+        }
+    }
+
+    func canEditShelfScreenshot(_ item: FileShelfItem) -> Bool {
+        item.hasEditableScreenshot && settingsStore.settings.screenshotEditableStashEnabled
+    }
+
+    func editShelfScreenshot(_ item: FileShelfItem) {
+        guard canEditShelfScreenshot(item), let metadata = item.screenshotMetadata else { return }
+        let id = item.id
+        if let editor = shelfScreenshotEditors[id] {
+            editor.present()
+            return
+        }
+        do {
+            let editor = try ScreenshotEditorWindowController(
+                editData: shelf.screenshotEditData(id: id), metadata: metadata, settingsStore: settingsStore,
+                onStash: { [weak self] png, metadata, editData in
+                    guard let self else { throw CocoaError(.fileWriteUnknown) }
+                    try self.stashScreenshot(png, metadata: metadata, editData: editData, replacing: id)
+                },
+                onCopyFeedback: { [weak self] in self?.transientMessage = AppLocalization.text("已复制到剪贴板") },
+                onClose: { [weak self] in self?.shelfScreenshotEditors.removeValue(forKey: id) }
+            )
+            shelfScreenshotEditors[id] = editor
+            editor.present()
+        } catch {
+            transientMessage = error.localizedDescription
+        }
     }
 
     func saveShelfScreenshot(_ item: FileShelfItem) {
@@ -2252,8 +2293,10 @@ final class AppModel: ObservableObject {
             clipboardAssistant.dismiss(animated: false)
             return .unavailable
         }
-        if let suppressed = suppressedAssistantChangeCount,
-           suppressed == NSPasteboard.general.changeCount {
+        if Self.isAssistantPresentationSuppressed(
+            changeCount: NSPasteboard.general.changeCount,
+            suppressedChangeCount: suppressedAssistantChangeCount
+        ) {
             return .ignored
         }
         // The frontmost app at capture time is the app the user copied from.
@@ -2273,7 +2316,7 @@ final class AppModel: ObservableObject {
               settings == settingsStore.settings,
               !voiceInput.isRecording, !voiceInput.isPreparing, !isIslandVisible else { return .ignored }
         let shellCommandWasResolved = shellCommand != nil
-        let result = await ClipboardAssistantDetector.detectInBackground(
+        var result = await ClipboardAssistantDetector.detectInBackground(
             content: content,
             enabledKinds: enabledKinds,
             offersDownload: settings.downloaderEnabled,
@@ -2287,6 +2330,15 @@ final class AppModel: ObservableObject {
         guard !Task.isCancelled, changeCount == NSPasteboard.general.changeCount,
               settings == settingsStore.settings,
               !voiceInput.isRecording, !voiceInput.isPreparing, !isIslandVisible else { return .ignored }
+        if Self.shouldLookupSavedContent(for: result, enabledKinds: enabledKinds),
+           case .text(let rawText) = content,
+           let match = await findSavedContentMatch(for: rawText, settings: settings) {
+            guard !Task.isCancelled, changeCount == NSPasteboard.general.changeCount,
+                  settings == settingsStore.settings,
+                  !voiceInput.isRecording, !voiceInput.isPreparing, !isIslandVisible else { return .ignored }
+            let query = ClipboardAssistantSavedContentMatcher.normalizedQuery(from: rawText) ?? rawText
+            result = ClipboardAssistantDetector.savedContentMatchDetection(for: query, match: match)
+        }
         guard var detection = result else { return .unavailable }
         detection = Self.augmentedClipboardAssistantDetection(
             detection,
@@ -2307,6 +2359,56 @@ final class AppModel: ObservableObject {
             presentationGeneration: presentationGeneration
         )
         return .presented
+    }
+
+    static func shouldLookupSavedContent(
+        for initialDetection: ClipboardAssistantDetection?,
+        enabledKinds: Set<ClipboardAssistantKind>
+    ) -> Bool {
+        guard enabledKinds.contains(.savedContentMatch) else { return false }
+        guard let initialDetection else { return true }
+        return initialDetection.kind == .text || initialDetection.kind == .nonSystemLanguageText
+    }
+
+    static func isAssistantPresentationSuppressed(
+        changeCount: Int,
+        suppressedChangeCount: Int?
+    ) -> Bool {
+        suppressedChangeCount == changeCount
+    }
+
+    static func writeClipboardAssistantText(
+        _ text: String,
+        to pasteboard: NSPasteboard = .general,
+        suppressedChangeCount: inout Int?
+    ) -> Bool {
+        guard ClipboardHistoryPasteboard.write(.text(text), to: pasteboard) else {
+            return false
+        }
+        suppressedChangeCount = pasteboard.changeCount
+        return true
+    }
+
+    private func findSavedContentMatch(
+        for rawText: String,
+        settings: FeatureSettings
+    ) async -> ClipboardAssistantSavedContentMatch? {
+        let quickNotes = self.quickNotes
+        let clipboardHistory = self.clipboardHistory
+        let searchNotesEnabled = settings.quickNotesEnabled
+        let searchClipboardEnabled = settings.clipboardHistoryEnabled
+        return await ClipboardAssistantSavedContentMatcher.findMatch(
+            for: rawText,
+            priority: settings.clipboardAssistantSavedContentPriority,
+            searchQuickNotes: { query in
+                guard searchNotesEnabled else { return nil }
+                return await quickNotes.findMatchingSavedContent(for: query)
+            },
+            searchClipboardHistory: { query in
+                guard searchClipboardEnabled else { return nil }
+                return await clipboardHistory.findMatchingSavedContent(for: query)
+            }
+        )
     }
 
     func presentContextNoteReminder(_ item: FileShelfItem, at point: CGPoint) -> Bool {
@@ -2649,11 +2751,13 @@ final class AppModel: ObservableObject {
                 openSystemMail(to: address)
             }
         case .copyText(let text), .copyFullExpression(let text), .copyEmoji(let text):
-            guard ClipboardHistoryPasteboard.write(.text(text)) else {
+            guard Self.writeClipboardAssistantText(
+                text,
+                suppressedChangeCount: &suppressedAssistantChangeCount
+            ) else {
                 transientMessage = clipboardAssistantMessage("无法完成操作")
                 return
             }
-            suppressedAssistantChangeCount = NSPasteboard.general.changeCount
             transientMessage = clipboardAssistantMessage("已复制")
         case .callPhone(let number):
             if let url = URL(string: "tel:\(number)") {
@@ -3564,6 +3668,7 @@ final class AppModel: ObservableObject {
         )
         configureVoiceRecordingCleanup(policy: settings.voiceRecordingCleanupPolicy)
         clipboardHistory.configureCleanup(policy: settings.clipboardHistoryCleanupPolicy)
+        scriptStatusMonitor.setEnabled(true)
         if settings.aiProgressEnabled {
             aiMonitor.configureAccountBalanceProviders(settings.aiAccountBalanceMonitoredProviders,
                                                        qoderRegions: settings.aiAccountBalanceQoderRegions,

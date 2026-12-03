@@ -39,6 +39,109 @@ struct ShelfScreenshotStoreTests {
         }
     }
 
+    @Test
+    func legacyDatabaseSupportsEditableRowsWithoutChangingTheOriginalTable() throws {
+        try withDirectory { directory in
+            let storage = directory.appendingPathComponent("shelf.json")
+            let dbDirectory = storage.deletingPathExtension().appendingPathExtension("screenshots")
+            try FileManager.default.createDirectory(at: dbDirectory, withIntermediateDirectories: true)
+            var connection: OpaquePointer?
+            try #require(sqlite3_open(dbDirectory.appendingPathComponent("screenshots.sqlite").path, &connection) == SQLITE_OK)
+            defer { sqlite3_close(connection) }
+            try #require(sqlite3_exec(connection, """
+            CREATE TABLE screenshots (
+                id TEXT PRIMARY KEY NOT NULL,
+                added_at REAL NOT NULL,
+                shelf_order INTEGER NOT NULL,
+                metadata BLOB NOT NULL,
+                png BLOB NOT NULL
+            );
+            """, nil, nil, nil) == SQLITE_OK)
+            let legacyID = UUID()
+            let metadata = Self.metadata(width: 80, height: 40)
+            let png = try imageData()
+            let metadataHex = try JSONEncoder().encode(metadata).map { String(format: "%02x", $0) }.joined()
+            let pngHex = png.map { String(format: "%02x", $0) }.joined()
+            let insert = "INSERT INTO screenshots VALUES ('\(legacyID.uuidString)', 1, 0, X'\(metadataHex)', X'\(pngHex)')"
+            try #require(sqlite3_exec(connection, insert, nil, nil, nil) == SQLITE_OK)
+
+            let store = FileShelfStore(storageURL: storage)
+            let legacy = try #require(store.items.first)
+            #expect(legacy.id == legacyID)
+            #expect(!legacy.hasEditableScreenshot)
+            #expect(try store.screenshotData(id: legacyID) == png)
+            #expect(try Data(contentsOf: store.screenshotFileURL(id: legacyID)) == png)
+            #expect(throws: CocoaError(.fileReadNoSuchFile)) {
+                try store.stashScreenshot(png: png, metadata: metadata, editData: Data([1]), replacing: legacyID)
+            }
+            let editable = try store.stashScreenshot(png: png, metadata: metadata, editData: Data([2]))
+            #expect(sqlite3_exec(connection, "DELETE FROM screenshots WHERE id = '\(editable.id.uuidString)'", nil, nil, nil) == SQLITE_OK)
+            #expect(throws: CocoaError(.fileReadNoSuchFile)) { try store.screenshotEditData(id: editable.id) }
+            let secondLegacyID = UUID()
+            let secondInsert = insert.replacingOccurrences(of: legacyID.uuidString, with: secondLegacyID.uuidString)
+                .replacingOccurrences(of: "', 1, 0,", with: "', 1, 2,")
+            #expect(sqlite3_exec(connection, secondInsert, nil, nil, nil) == SQLITE_OK)
+            let restored = FileShelfStore(storageURL: storage)
+            #expect(restored.items.map(\.id) == [legacyID, secondLegacyID])
+            #expect(!restored.items.contains { $0.hasEditableScreenshot })
+            #expect(try restored.screenshotData(id: secondLegacyID) == png)
+        }
+    }
+
+    @Test
+    func editableWriteIsAtomicAndDeletionRemovesTheAttachment() throws {
+        try withDirectory { directory in
+            let storage = directory.appendingPathComponent("shelf.json")
+            let store = FileShelfStore(storageURL: storage)
+            let metadata = Self.metadata(width: 80, height: 40)
+            let png = try imageData()
+            let editData = Data([1, 2, 3])
+            let updatedPNG = try imageData(noisy: true)
+            let updatedEditData = Data([4, 5, 6])
+            let first = try store.stashScreenshot(png: png, metadata: metadata, editData: editData)
+            let second = try store.stashScreenshot(png: png, metadata: metadata, editData: editData)
+            let dbURL = first.url.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("screenshots.sqlite")
+            var connection: OpaquePointer?
+            try #require(sqlite3_open(dbURL.path, &connection) == SQLITE_OK)
+            defer { sqlite3_close(connection) }
+            try #require(sqlite3_exec(connection, """
+            CREATE TRIGGER reject_edit BEFORE INSERT ON screenshot_edits
+            BEGIN SELECT RAISE(ABORT, 'test edit denied'); END;
+            """, nil, nil, nil) == SQLITE_OK)
+            #expect(throws: (any Error).self) {
+                try store.stashScreenshot(png: updatedPNG, metadata: metadata, editData: updatedEditData)
+            }
+            #expect(throws: (any Error).self) {
+                try store.stashScreenshot(png: updatedPNG, metadata: metadata, editData: updatedEditData, replacing: first.id)
+            }
+            #expect(store.items == [first, second])
+            #expect(FileShelfStore(storageURL: storage).items.map(\.id) == [first.id, second.id])
+            #expect(try store.screenshotData(id: first.id) == png)
+            #expect(try store.screenshotEditData(id: first.id) == editData)
+            #expect(try Data(contentsOf: first.url) == png)
+            try #require(sqlite3_exec(connection, "DROP TRIGGER reject_edit", nil, nil, nil) == SQLITE_OK)
+            let updated = try store.stashScreenshot(png: updatedPNG, metadata: metadata,
+                                                    editData: updatedEditData, replacing: first.id)
+            #expect(store.items.map(\.id) == [first.id, second.id])
+            #expect(updated.addedAt == first.addedAt)
+            #expect(try Data(contentsOf: first.url) == updatedPNG)
+            let restored = FileShelfStore(storageURL: storage)
+            #expect(restored.items.map(\.id) == [first.id, second.id])
+            #expect(restored.items.allSatisfy { $0.hasEditableScreenshot })
+            #expect(try restored.screenshotData(id: first.id) == updatedPNG)
+            #expect(try restored.screenshotEditData(id: first.id) == updatedEditData)
+            restored.remove(id: first.id)
+            #expect(!FileManager.default.fileExists(atPath: first.url.path))
+            #expect(throws: CocoaError(.fileReadNoSuchFile)) { try restored.screenshotEditData(id: first.id) }
+            #expect(throws: CocoaError(.fileReadNoSuchFile)) {
+                try restored.stashScreenshot(png: updatedPNG, metadata: metadata, editData: updatedEditData, replacing: first.id)
+            }
+            #expect(try restored.screenshotEditData(id: second.id) == editData)
+            restored.removeAll()
+            #expect(throws: CocoaError(.fileReadNoSuchFile)) { try restored.screenshotEditData(id: second.id) }
+        }
+    }
+
     @Test(arguments: [false, true], [false, true])
     func removedItemsDoNotReserveShelfOrder(screenshot: Bool, removeAll: Bool) throws {
         try withDirectory { directory in

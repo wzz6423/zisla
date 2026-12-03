@@ -15,8 +15,8 @@ type GlassPanelProps = {
   style?: CSSProperties;
 };
 
-// backdrop-filter 只有在祖先都不带 opacity / filter 时才取得到背后的画面，
-// 所以淡入淡出必须作用在面板自己身上，不能包一层半透明容器。
+// backdrop-filter only samples underlying pixels when no ancestor sets opacity or filter,
+// so fades must live on the glass surface itself rather than an outer wrapper.
 export const GlassPanel = ({
   children,
   radius = 18,
@@ -54,6 +54,59 @@ export const GlassPanel = ({
         />
       ) : null}
     </div>
+  );
+};
+
+// Frame-driven border beam tracing a rounded panel perimeter (no CSS keyframes).
+export const BorderBeam = ({
+  id,
+  progress,
+  radius = 14,
+  colorFrom = color.blue,
+  colorTo = color.purple,
+  beamLength = 0.24,
+  opacity = 1,
+}: {
+  id: string;
+  progress: number;
+  radius?: number;
+  colorFrom?: string;
+  colorTo?: string;
+  beamLength?: number;
+  opacity?: number;
+}) => {
+  if (opacity <= 0.005) return null;
+  const normalized = ((progress % 1) + 1) % 1;
+  const gap = Math.max(0.05, 1 - beamLength);
+  return (
+    <svg
+      data-border-beam={id}
+      className="pointer-events-none absolute inset-0 h-full w-full"
+      style={{opacity}}
+    >
+      <defs>
+        <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor={colorFrom} />
+          <stop offset="50%" stopColor="#ffffff" />
+          <stop offset="100%" stopColor={colorTo} />
+        </linearGradient>
+      </defs>
+      <rect
+        x="0.75"
+        y="0.75"
+        width="calc(100% - 1.5px)"
+        height="calc(100% - 1.5px)"
+        rx={radius}
+        ry={radius}
+        fill="none"
+        stroke={`url(#${id})`}
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        pathLength={1}
+        strokeDasharray={`${beamLength} ${gap}`}
+        strokeDashoffset={1 - normalized}
+      />
+    </svg>
   );
 };
 
@@ -98,7 +151,7 @@ export const IconButton = ({
 type TextButtonProps = {
   icon: LucideIcon;
   label: string;
-  // 0–1，影片里用来提示“这里可以点”
+  // 0–1 highlight cue indicating the interactive target in the film.
   highlight?: number;
 };
 
@@ -115,7 +168,7 @@ export const TextButton = ({icon: Icon, label, highlight = 0}: TextButtonProps) 
   </div>
 );
 
-// 七根频谱条的电平。真实应用读 Core Audio tap，这里用几组不同频率的正弦叠出同样的观感。
+// Seven spectrum bar levels matching the native Core Audio tap aesthetic via deterministic sine sums.
 export const waveLevels = (frame: number, energy = 1, seed = 0): number[] =>
   Array.from({length: 7}, (_, index) => {
     const phase = seed * 1.7 + index * 1.31;
