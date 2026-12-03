@@ -3875,7 +3875,7 @@
 "快传链接已过期" = "Tautan transfer telah kedaluwarsa";
 "开始分享" = "Mulai Berbagi";
 "下载文件" = "Unduh";
-"链接有效期（分钟）" = "Masa berlaku tautan (menit)";
+"链接有效期" = "Masa berlaku tautan";
 "请输入 1–60 的整数" = "Masukkan bilangan bulat dari 1 hingga 60.";
 "到期时间：%@" = "Kedaluwarsa pada: %@";
 

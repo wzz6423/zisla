@@ -64,12 +64,18 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func present(_ items: [FileShelfItem], language: AppLanguage) {
-        guard isEnabled else { return }
+        guard let window = prepareWindow(items, language: language) else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func prepareWindow(_ items: [FileShelfItem], language: AppLanguage) -> NSWindow? {
+        guard isEnabled else { return nil }
         let ids = items.map(\.id)
         if window != nil, windowItems != ids { stop() }
         if window == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 480),
-                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            let window = ShelfLANTransferWindow(contentRect: .zero,
+                                                styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.title = AppLocalization.string("局域网快传", language: language)
             window.delegate = self
@@ -80,8 +86,7 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
             windowItems = ids
             self.window = window
         }
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
+        return window
     }
 
     func present(_ inputs: [ShelfDropPresetRunner.Input], snapshotDirectory: URL?, language: AppLanguage) throws {
@@ -227,6 +232,12 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
     }
 }
 
+private final class ShelfLANTransferWindow: NSWindow {
+    override func cancelOperation(_ sender: Any?) {
+        performClose(sender)
+    }
+}
+
 private struct ShelfLANTransferView: View {
     @ObservedObject var transfer: ShelfLANTransfer
     let items: [FileShelfItem]
@@ -237,16 +248,11 @@ private struct ShelfLANTransferView: View {
     private var expiryMinutes: Int? { ShelfLANTransfer.parseExpiryMinutes(expiryInput) }
 
     var body: some View {
-        VStack(spacing: 14) {
-            Spacer(minLength: 0)
-            VStack(spacing: 12) { content }
-            Spacer(minLength: 0)
-            Button(AppLocalization.string(closeTitle, language: language), action: transfer.stop)
-                .keyboardShortcut(.cancelAction)
-        }
-        .multilineTextAlignment(.center)
-        .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        VStack(spacing: 12) { content }
+            .multilineTextAlignment(.center)
+            .padding(20)
+            .frame(width: 420)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder
@@ -295,14 +301,7 @@ private struct ShelfLANTransferView: View {
         Text(items.count == 1 ? items[0].displayName
             : AppLocalization.format("已选择 %ld 个项目", locale: language.locale, [items.count]))
             .font(.headline)
-            .lineLimit(2)
-    }
-
-    private var closeTitle: String {
-        switch transfer.state {
-        case .preparing, .ready: "取消"
-        default: "关闭"
-        }
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func copyButton(_ url: URL) -> some View {
@@ -316,13 +315,14 @@ private struct ShelfLANTransferView: View {
     private var startButton: some View {
         VStack(spacing: 12) {
             HStack(spacing: 8) {
-                AppLocalizedText("链接有效期（分钟）")
+                AppLocalizedText("链接有效期")
                 TextField("", text: $expiryInput)
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.trailing)
                     .frame(width: 60)
-                    .accessibilityLabel(AppLocalization.string("链接有效期（分钟）", language: language))
+                    .accessibilityLabel(AppLocalization.string("链接有效期", language: language))
                     .onSubmit(startSharing)
+                AppLocalizedText("分钟")
             }
             if expiryMinutes == nil {
                 AppLocalizedText("请输入 1–60 的整数")

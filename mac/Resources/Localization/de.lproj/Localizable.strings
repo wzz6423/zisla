@@ -3876,7 +3876,7 @@
 "快传链接已过期" = "Der Übertragungslink ist abgelaufen";
 "开始分享" = "Teilen starten";
 "下载文件" = "Herunterladen";
-"链接有效期（分钟）" = "Linkgültigkeit (Minuten)";
+"链接有效期" = "Linkgültigkeit";
 "请输入 1–60 的整数" = "Gib eine ganze Zahl von 1 bis 60 ein.";
 "到期时间：%@" = "Gültig bis: %@";
 

@@ -3875,7 +3875,7 @@
 "快传链接已过期" = "El enlace de transferencia ha caducado";
 "开始分享" = "Iniciar la transferencia";
 "下载文件" = "Descargar";
-"链接有效期（分钟）" = "Validez del enlace (minutos)";
+"链接有效期" = "Validez del enlace";
 "请输入 1–60 的整数" = "Introduce un número entero del 1 al 60.";
 "到期时间：%@" = "Caduca a las: %@";
 

@@ -32,7 +32,7 @@ macOS 14 en later zijn ondersteund. macOS 26 gebruikt Liquid Glass; macOS 14/15 
 1. Overdracht via lokaal netwerk staat standaard aan. Je kunt dit uitschakelen via Instellingen → Info → Overig → Legplank. Klik in de overdrachtsbak met rechts op een bestand, map of bewaarde schermafbeelding, of open Acties na het selecteren van meerdere onderdelen. Kies Overdracht via lokaal netwerk en voer een geldigheid van 1 tot 60 minuten in (standaard 10). Klik op Delen starten.
 2. Klik op Link kopiëren om de URL te delen. Scan op een iPhone, Android-apparaat of Windows-pc op hetzelfde vertrouwde lokale netwerk de QR-code. Je kunt ook de gekopieerde link in een browser openen. Klik op Downloaden. Een map of meerdere onderdelen worden als ZIP gedownload.
 
-Je kunt de link tot de vervaltijd opnieuw gebruiken. Als een van de apparaten de verbinding met het lokale netwerk verliest, is de link onbereikbaar. Als beide apparaten voor de vervaltijd opnieuw verbinding maken met hetzelfde netwerk en de Mac hetzelfde adres houdt, kan de link weer werken. Sluit het venster of schakel de functie uit om de link in te trekken. Bestanden gaan via onversleuteld HTTP.
+Je kunt de link tot de vervaltijd opnieuw gebruiken. Als een van de apparaten de verbinding met het lokale netwerk verliest, is de link onbereikbaar. Als beide apparaten voor de vervaltijd opnieuw verbinding maken met hetzelfde netwerk en de Mac hetzelfde adres houdt, kan de link weer werken. Klik op de sluitknop in de titelbalk, druk op Esc of schakel de functie uit om de link in te trekken. Bestanden gaan via onversleuteld HTTP.
 
 ### Functies over modules heen
 

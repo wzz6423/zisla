@@ -1,7 +1,9 @@
+import AppKit
 import Combine
 import Darwin
 import Foundation
 import Network
+import SwiftUI
 import Testing
 import Vision
 import ZislaCore
@@ -10,6 +12,210 @@ import ZislaKit
 
 @Suite(.timeLimit(.minutes(1)))
 struct ShelfLANTransferTests {
+    @Test(arguments: AppLanguage.allCases) @MainActor
+    func windowFitsItsContentAndKeepsExpiryUnitsBesideTheField(language: AppLanguage) async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let root = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let settings = try Self.settings()
+        let shelf = FileShelfStore(storageURL: root.appendingPathComponent("shelf.json"))
+        let file = root.appendingPathComponent(String(repeating: "long-filename-", count: 14) + ".txt")
+        try Data([1]).write(to: file)
+        try #require(shelf.add([file]) == 1)
+        let transfer = ShelfLANTransfer(shelf: shelf, settings: settings, address: { Self.loopback })
+        defer { transfer.stop() }
+        let window = try #require(transfer.prepareWindow(shelf.items, language: language))
+        window.setFrameOrigin(NSPoint(x: -100_000, y: -100_000))
+        let host = try #require(window.contentView)
+        await Self.layout(host)
+        let idleHeight = host.frame.height
+        #expect(abs(host.frame.width - 420) < 1)
+        #expect(idleHeight < 300, "Idle content must not leave a fixed-height gap: \(host.frame)")
+        let objects = Self.accessibilityObjects(host)
+        let name = try #require(objects.first { Self.value($0, "accessibilityValue") as? String == file.lastPathComponent })
+        let nameFrame = try #require(Self.value(name, "accessibilityFrame") as? NSRect)
+        let fullName = NSHostingView(rootView: Text(file.lastPathComponent).font(.headline)
+            .frame(width: nameFrame.width).fixedSize(horizontal: false, vertical: true))
+        #expect(nameFrame.height >= fullName.fittingSize.height - 1, "The complete long filename must remain readable")
+        let label = try #require(objects.first { Self.value($0, "accessibilityValue") as? String == AppLocalization.string("链接有效期", language: language) })
+        let units = try #require(objects.first { Self.value($0, "accessibilityValue") as? String == AppLocalization.string("分钟", language: language) })
+        let field = try #require(objects.first { Self.value($0, "accessibilityRole") as? String == NSAccessibility.Role.textField.rawValue })
+        let labelFrame = try #require(Self.value(label, "accessibilityFrame") as? NSRect)
+        let fieldFrame = try #require(Self.value(field, "accessibilityFrame") as? NSRect)
+        let unitsFrame = try #require(Self.value(units, "accessibilityFrame") as? NSRect)
+        let idleBounds = window.convertToScreen(host.convert(host.bounds, to: nil)).insetBy(dx: -1, dy: -1)
+        #expect([labelFrame, fieldFrame, unitsFrame, nameFrame].allSatisfy(idleBounds.contains))
+        #expect(abs(fieldFrame.midY - unitsFrame.midY) < 4 && abs(fieldFrame.midY - labelFrame.midY) < 4)
+        #expect(language.isRightToLeft ? unitsFrame.maxX <= fieldFrame.minX + 1 : unitsFrame.minX >= fieldFrame.maxX - 1)
+        #expect(!objects.contains { Self.value($0, "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue
+                && ["关闭", "取消"].map { AppLocalization.string($0, language: language) }.contains(Self.value($0, "accessibilityTitle") as? String ?? "")
+        })
+
+        let (states, updates) = AsyncStream.makeStream(of: ShelfLANTransfer.State.self)
+        let subscription = transfer.$state.sink { updates.yield($0) }
+        defer { subscription.cancel(); updates.finish() }
+        var state = states.makeAsyncIterator()
+        #expect(await state.next() == .idle)
+        transfer.start(shelf.items, language: language)
+        #expect(await state.next() == .preparing)
+        _ = try Self.activeURL(await state.next())
+        await Self.layout(host)
+        #expect(abs(host.frame.width - 420) < 1)
+        #expect(host.frame.height > idleHeight + 100 && host.frame.height < 600,
+                "Ready content must grow to fit the QR code without filling the screen: \(host.frame)")
+        #expect(abs(host.frame.height - host.fittingSize.height) < 1)
+        let contentBounds = host.convert(host.bounds, to: nil)
+        let screenBounds = window.convertToScreen(contentBounds).insetBy(dx: -1, dy: -1)
+        for object in Self.accessibilityObjects(host) {
+            if let frame = Self.value(object, "accessibilityFrame") as? NSRect, frame.width > 0, frame.height > 0 {
+                #expect(screenBounds.contains(frame), "\(language.rawValue) content exceeds its window: \(frame) outside \(screenBounds)")
+            }
+        }
+        #expect(!window.isVisible)
+    }
+
+    @Test @MainActor
+    func escapeFromTheExpiryEditorClosesTheWindow() async throws {
+        _ = NSApplication.shared
+        let root = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let settings = try Self.settings()
+        let shelf = FileShelfStore(storageURL: root.appendingPathComponent("shelf.json"))
+        let file = root.appendingPathComponent("file")
+        try Data([1]).write(to: file)
+        try #require(shelf.add([file]) == 1)
+        let transfer = ShelfLANTransfer(shelf: shelf, settings: settings, address: { Self.loopback })
+        defer { transfer.stop() }
+        let window = try #require(transfer.prepareWindow(shelf.items, language: .english))
+        let host = try #require(window.contentView)
+        await Self.layout(host)
+        func fields(in view: NSView) -> [NSTextField] {
+            (view as? NSTextField).map { [$0] } ?? view.subviews.flatMap { fields(in: $0) }
+        }
+        let field = try #require(fields(in: host).first { $0.isEditable })
+        #expect(window.makeFirstResponder(field))
+        let editor = try #require(window.firstResponder as? NSTextView)
+        let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                                  windowNumber: window.windowNumber, context: nil,
+                                                  characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
+                                                  isARepeat: false, keyCode: 53))
+        editor.keyDown(with: event)
+        await Self.layout(host)
+        #expect(transfer.prepareWindow(shelf.items, language: .english) !== window, "Escape from the editor must close the current sharing window")
+        #expect(!window.isVisible)
+    }
+
+    @Test @MainActor func emptyAndFailedWindowsKeepOnlyTheirContentHeight() async throws {
+        _ = NSApplication.shared
+        let root = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let settings = try Self.settings()
+        let shelf = FileShelfStore(storageURL: root.appendingPathComponent("shelf.json"))
+        let transfer = ShelfLANTransfer(shelf: shelf, settings: settings, address: { nil })
+        defer { transfer.stop() }
+        let empty = try #require(transfer.prepareWindow([], language: .english))
+        let emptyHost = try #require(empty.contentView)
+        await Self.layout(emptyHost)
+        #expect(emptyHost.frame.height < 100 && abs(emptyHost.frame.height - emptyHost.fittingSize.height) < 1)
+        let file = root.appendingPathComponent("file")
+        try Data([1]).write(to: file)
+        try #require(shelf.add([file]) == 1)
+        let selected = try #require(transfer.prepareWindow(shelf.items, language: .english))
+        let selectedHost = try #require(selected.contentView)
+        transfer.start(shelf.items, language: .english)
+        #expect(transfer.state == .failed("Connect your Mac to Wi-Fi or Ethernet with an IPv4 address"))
+        await Self.layout(selectedHost)
+        #expect(selectedHost.frame.height < 250 && abs(selectedHost.frame.height - selectedHost.fittingSize.height) < 1)
+        #expect(!selected.isVisible && !empty.isVisible)
+    }
+
+    @Test(arguments: [false, true]) @MainActor
+    func closingWhilePreparingCancelsTheArchive(useEscape: Bool) async throws {
+        _ = NSApplication.shared
+        let root = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let settings = try Self.settings()
+        let folder = root.appendingPathComponent("folder", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let shelf = FileShelfStore(storageURL: root.appendingPathComponent("shelf.json"))
+        try #require(shelf.add([folder]) == 1)
+        let (entered, workStarted) = AsyncStream.makeStream(of: URL.self)
+        let (wait, release) = AsyncStream.makeStream(of: Void.self)
+        let (finished, workFinished) = AsyncStream.makeStream(of: Void.self)
+        let transfer = ShelfLANTransfer(shelf: shelf, settings: settings, address: { Self.loopback },
+                                        temporaryDirectory: root, archive: { _, output in
+                                            defer { workFinished.yield(()) }
+                                            try Data([7]).write(to: output)
+                                            workStarted.yield(output)
+                                            for await _ in wait { }
+                                        })
+        defer { release.finish(); transfer.stop() }
+        let window = try #require(transfer.prepareWindow(shelf.items, language: .english))
+        let host = try #require(window.contentView)
+        await Self.layout(host)
+        let idleHeight = host.frame.height
+        transfer.start(shelf.items, language: .english)
+        var inputs = entered.makeAsyncIterator()
+        let output = try #require(await inputs.next())
+        await Self.layout(host)
+        #expect(transfer.state == .preparing)
+        #expect(host.frame.height < idleHeight && abs(host.frame.height - host.fittingSize.height) < 1)
+        if useEscape { window.cancelOperation(nil) }
+        else { window.performClose(nil) }
+        #expect(transfer.state == .idle)
+        #expect(!FileManager.default.fileExists(atPath: output.deletingLastPathComponent().path))
+        release.finish()
+        var completions = finished.makeAsyncIterator()
+        _ = await completions.next()
+        #expect(transfer.state == .idle && !window.isVisible)
+    }
+
+    @Test(arguments: [false, true]) @MainActor
+    func closingTheWindowRevokesTheDownloadLink(useEscape: Bool) async throws {
+        _ = NSApplication.shared
+        let root = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let settings = try Self.settings()
+        let shelf = FileShelfStore(storageURL: root.appendingPathComponent("shelf.json"))
+        let file = root.appendingPathComponent("file")
+        try Data([1]).write(to: file)
+        try #require(shelf.add([file]) == 1)
+        let transfer = ShelfLANTransfer(shelf: shelf, settings: settings, address: { Self.loopback })
+        defer { transfer.stop() }
+        let window = try #require(transfer.prepareWindow(shelf.items, language: .english))
+        let (states, updates) = AsyncStream.makeStream(of: ShelfLANTransfer.State.self)
+        let subscription = transfer.$state.sink { updates.yield($0) }
+        defer { subscription.cancel(); updates.finish() }
+        var state = states.makeAsyncIterator()
+        #expect(await state.next() == .idle)
+        transfer.start(shelf.items, language: .english)
+        #expect(await state.next() == .preparing)
+        let link = try Self.activeURL(await state.next())
+        if useEscape { window.cancelOperation(nil) }
+        else { window.performClose(nil) }
+        #expect(transfer.state == .idle)
+        let session = Self.client()
+        defer { session.invalidateAndCancel() }
+        await #expect(throws: (any Error).self) { _ = try await Self.request(link, method: "POST", session: session) }
+        #expect(!window.isVisible)
+    }
+
+    @MainActor private static func layout(_ host: NSView) async {
+        for _ in 0..<5 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+    }
+
+    @MainActor private static func value(_ object: NSObject, _ key: String) -> Any? {
+        object.responds(to: NSSelectorFromString(key)) ? object.value(forKey: key) : nil
+    }
+
+    @MainActor private static func accessibilityObjects(_ object: NSObject) -> [NSObject] {
+        [object] + (value(object, "accessibilityChildren") as? [NSObject] ?? []).flatMap(accessibilityObjects)
+    }
+
     @Test(arguments: [
         "POST /other HTTP/1.1\r\nHost: 127.0.0.1:1234\r\n\r\n",
         "POST /secret/../other HTTP/1.1\r\nHost: 127.0.0.1:1234\r\n\r\n",

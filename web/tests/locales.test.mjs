@@ -369,6 +369,7 @@ test('every shelf overview and guide renders its own LAN transfer details', () =
   assert.match(englishSteps[0], /on by default.*enter.*1 to 60 minutes.*10 by default.*Start Sharing/);
   assert.match(englishSteps[1], /Copy Link.*iPhone.*Android.*Windows.*same trusted local network.*ZIP/);
   assert.match(englishSteps[2], /reuse the link until it expires.*Disconnecting either device.*unreachable.*same address.*revoke.*unencrypted HTTP/);
+  assert.match(englishSteps[2], /title-bar close button.*Esc/);
   assert.match(english.showcase.modules.shelf.caption, /QR code.*reusable link.*1–60 minute expiry.*same local network to download/);
   for (const locale of siteLocales) {
     const catalog = authoredCatalogs.get(locale);
@@ -379,6 +380,7 @@ test('every shelf overview and guide renders its own LAN transfer details', () =
     assert.ok(renderInMemory(locale).html.includes(escapedText(caption)), `${locale}: overview is rendered`);
     const authored = catalog.help.guides.shelf.steps.slice(-5, -2);
     assert.equal(authored.length, 3);
+    assert.match(authored[2], /Esc/, `${locale}: closing the transfer window keeps the keyboard cancellation path`);
     const resolved = site.getSiteContent(locale).help.guides.shelf.steps.slice(-5, -2);
     const { html } = renderHelpInMemory(locale);
     const path = locale === 'en' ? 'mac/README.md' : locale === 'zh-Hans' ? 'mac/README.zh-CN.md'

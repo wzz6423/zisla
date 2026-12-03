@@ -3871,7 +3871,7 @@
 "快传链接已过期" = "Le lien de transfert a expiré";
 "开始分享" = "Démarrer le partage";
 "下载文件" = "Télécharger";
-"链接有效期（分钟）" = "Validité du lien (minutes)";
+"链接有效期" = "Validité du lien";
 "请输入 1–60 的整数" = "Saisissez un entier de 1 à 60.";
 "到期时间：%@" = "Expire le : %@";
 

@@ -3875,7 +3875,7 @@
 "快传链接已过期" = "De overdrachtslink is verlopen";
 "开始分享" = "Delen starten";
 "下载文件" = "Downloaden";
-"链接有效期（分钟）" = "Geldigheid link (minuten)";
+"链接有效期" = "Geldigheid link";
 "请输入 1–60 的整数" = "Voer een geheel getal van 1 tot en met 60 in.";
 "到期时间：%@" = "Verloopt op: %@";
 

@@ -3875,7 +3875,7 @@
 "快传链接已过期" = "Aktarım bağlantısının süresi doldu";
 "开始分享" = "Paylaşımı Başlat";
 "下载文件" = "İndir";
-"链接有效期（分钟）" = "Bağlantı süresi (dakika)";
+"链接有效期" = "Bağlantı süresi";
 "请输入 1–60 的整数" = "1 ile 60 arasında bir tam sayı girin.";
 "到期时间：%@" = "Bitiş zamanı: %@";
 
