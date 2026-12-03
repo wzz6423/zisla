@@ -438,9 +438,17 @@ public enum NotesAppBridge {
 
     // MARK: - Storage format
 
-    /// Leaves editor headings intact so Notes imports them as native heading styles.
+    /// Notes' AppleScript HTML importer maps unstyled body HTML to an explicit 11px run
+    /// (smaller than native Body), while `-apple-system` at 15px (13px in tables) maps to
+    /// unstyled native Body and 25px/22px/19px headings preserve Notes' 21px/19px/16px tiers.
+    private static let notesTypographyStyle =
+        "<style>body{font-family:-apple-system;font-size:15px}table{font-family:-apple-system;font-size:13px}h1{font-size:25px}h2{font-size:22px}h3{font-size:19px}</style>"
+
+    /// Prepends native typography defaults so Notes imports body, table, and heading markup at native sizes.
     static func notesStorageHTML(for html: String) -> String {
-        html
+        guard !html.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return html }
+        if html.hasPrefix(notesTypographyStyle) { return html }
+        return notesTypographyStyle + html
     }
 
     /// Converts Markdown source to the HTML format used for a Notes body: splits into plain `<div>` paragraphs and escapes `&<>`.
