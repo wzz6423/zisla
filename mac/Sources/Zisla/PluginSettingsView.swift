@@ -94,16 +94,26 @@ struct PluginSettingsView: View {
     }
 
     private func choosePlugin() {
+        guard let url = Self.choosePluginSource() else { return }
+        importPlugins([url])
+    }
+
+    static func choosePluginSource(
+        present: (NSOpenPanel) -> (NSApplication.ModalResponse, URL?) = { panel in
+            WindowPlacement.prepareModal(panel, on: WindowPlacement.screenUnderMouse())
+            let response = panel.runModal()
+            return (response, panel.url)
+        }
+    ) -> URL? {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = true
-        panel.allowedContentTypes = [.zip]
+        panel.allowedContentTypes = [.directory, .zip]
         panel.resolvesAliases = false
         panel.prompt = AppLocalization.text("添加")
-        panel.begin { response in
-            guard response == .OK, let url = panel.url else { return }
-            importPlugins([url])
-        }
+        let (response, url) = present(panel)
+        panel.orderOut(nil)
+        return response == .OK ? url : nil
     }
 
     private func importPlugins(_ urls: [URL]) {

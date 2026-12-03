@@ -1,5 +1,7 @@
+import AppKit
 import Foundation
 import Testing
+import UniformTypeIdentifiers
 import ZislaCore
 import ZislaKit
 @testable import Zisla
@@ -47,21 +49,35 @@ struct LocalPluginTests {
     }
 
     @Test
-    func duplicateIDPreservesTheInstalledPluginAndCanBeReimportedAfterRemoval() async throws {
+    func confirmedFolderAndZIPSelectionsRespectTheInstalledPluginID() async throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
         let first = try fixture.package(folder: "Original")
         let second = try fixture.package(folder: "Replacement", message: "Changed")
         let archive = try await fixture.zip(second, wrapped: true)
+
+        let folderSelection = try #require(PluginSettingsView.choosePluginSource { panel in
+            #expect(panel.canChooseDirectories && panel.canChooseFiles)
+            #expect(Set(panel.allowedContentTypes) == [.directory, .zip])
+            return (.OK, first)
+        })
+        let archiveSelection = try #require(PluginSettingsView.choosePluginSource { _ in (.OK, archive) })
         let library = PluginLibrary(directory: fixture.registryDirectory)
-        try await library.install(from: first)
+        try await library.install(from: folderSelection)
         let initial = try #require(library.installed.first)
 
-        await #expect(throws: LocalPluginError.duplicate) { try await library.install(from: archive) }
+        await #expect(throws: LocalPluginError.duplicate) { try await library.install(from: archiveSelection) }
         #expect(library.installed == [initial])
         try library.remove(initial)
-        try await library.install(from: archive)
+        try await library.install(from: archiveSelection)
         #expect(library.installed.first?.message == "Changed")
+    }
+
+    @Test
+    func cancellingThePickerIgnoresItsSelectedFolder() {
+        let selectedFolder = URL(fileURLWithPath: "/tmp/example-plugin", isDirectory: true)
+        let selection = PluginSettingsView.choosePluginSource { _ in (.cancel, selectedFolder) }
+        #expect(selection == nil)
     }
 
     @Test
