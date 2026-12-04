@@ -3,6 +3,27 @@ import Testing
 @testable import ZislaCore
 
 struct IslandDisplaySettingsTests {
+    @Test(arguments: ["null", #""unknown""#, "true", "{}", "42"])
+    func invalidDisplayMaterialPreservesModePlacementAndOtherPreferences(payload: String) throws {
+        let data = Data(#"{"islandNotchBackground":"frosted","mediaEnabled":false,"islandDisplaySettings":{"external":{"mode":"pill","placement":{"mode":"custom","edge":"left"},"notchBackground":\#(payload)}}}"#.utf8)
+        let settings = try JSONDecoder().decode(FeatureSettings.self, from: data)
+        let display = try #require(settings.islandDisplaySettings["external"])
+        #expect(display.notchBackground == nil)
+        #expect(display.mode == .pill)
+        #expect(display.placement.edge == .left)
+        #expect(settings.islandNotchBackground == .frosted)
+        #expect(!settings.mediaEnabled)
+    }
+
+    @Test
+    func legacyDisplayMaterialsInheritTheGlobalChoiceAndDecodeOldGlassValues() throws {
+        let data = Data(#"{"islandNotchBackground":"frosted","islandDisplaySettings":{"external":{"mode":"pill"},"old-glass":{"notchBackground":"liquidGlass"}}}"#.utf8)
+        let settings = try JSONDecoder().decode(FeatureSettings.self, from: data)
+        #expect(settings.islandDisplaySettings["external"]?.notchBackground == nil)
+        #expect(settings.islandDisplaySettings(for: "new-display").notchBackground == nil)
+        #expect(settings.islandDisplaySettings["old-glass"]?.notchBackground == .frosted)
+    }
+
     @Test
     func idleIslandChoiceDecodesWithoutChangingLegacyDefaults() throws {
         let empty = try JSONDecoder().decode(FeatureSettings.self, from: Data("{}".utf8))

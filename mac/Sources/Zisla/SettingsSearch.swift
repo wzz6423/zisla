@@ -75,12 +75,13 @@ enum SettingsSearchIndex {
             items.append(SettingsSearchItem(section: section, title: title, anchor: anchor, keywords: keywords))
         }
 
-        rows(.general, ["界面语言", "界面外观", "灵动岛展开材质", "灵动岛收起材质"])
+        rows(.general, ["界面语言", "界面外观", "灵动岛展开材质"])
         if displayCount > 1 {
             entry(.general, "显示器模式", anchor: .group("显示器模式"),
                   keywords: ["灵动岛样式", "灵动岛位置", "灵动岛模式", "刘海模式", "在该屏幕不显示", "摄像头位置", "其他位置", "调整位置"])
+            entry(.general, "灵动岛收起材质", anchor: .group("显示器模式"))
         } else {
-            rows(.general, ["灵动岛样式"])
+            rows(.general, ["灵动岛收起材质", "灵动岛样式"])
             if settings.islandLayoutStyle == .pill { rows(.general, ["灵动岛位置"]) }
         }
         entry(.general, "登录时启动", anchor: .row("登录时启动"), keywords: ["开机或登录后自动在后台运行", "需要系统批准"])

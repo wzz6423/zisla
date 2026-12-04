@@ -18,6 +18,7 @@ extension FeatureSettings {
         var settings = self
         settings.islandLayoutStyle = configuration.layoutStyle
         settings.islandPlacement = configuration.placement
+        settings.islandNotchBackground = configuration.notchBackground ?? islandNotchBackground
         return settings
     }
 
@@ -25,6 +26,7 @@ extension FeatureSettings {
         var settings = self
         settings.islandLayoutStyle = layout.style
         settings.islandPlacement = layout.placement
+        settings.islandNotchBackground = layout.notchBackground ?? islandNotchBackground
         return settings
     }
 }
