@@ -134,6 +134,14 @@ struct CommandPaletteTests {
         #expect(items.filter { $0.title == "命令面板" }.map(\.section) == [.features])
         #expect(SettingsSection.otherSettings.isVisible(settings: settings))
         #expect(SettingsSection.allCases.filter { $0.group == .information }.last == .otherSettings)
+        for language in AppLanguage.allCases {
+            let commands = CommandPaletteCatalog.commands(settings: settings, locale: language.locale)
+            let command = try #require(commands.first { $0.action == .section(.otherSettings, nil) })
+            let title = AppLocalization.string("其他", language: language)
+            #expect(command.title == title)
+            #expect(CommandPaletteSearchIndex(commands, locale: language.locale).results(matching: title)
+                .contains { $0.action == .section(.otherSettings, nil) })
+        }
     }
 
     @Test
@@ -292,6 +300,47 @@ struct CommandPaletteTests {
         let button = try await clearButton()
         #expect(button.value(forKey: "accessibilityEnabled") as? Bool == false)
         #expect(session.query == "settings")
+        #expect(!window.isVisible)
+    }
+
+    @Test(arguments: [false, true])
+    func searchAndReplyUseTheSameThinScrollChromeAsSettings(showReply: Bool) async throws {
+        let suite = "Zisla.CommandPalette.Scroll.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let settings = FeatureSettingsStore(defaults: defaults)
+        defer {
+            settings.flushPendingChanges()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let session = CommandPaletteSession(locale: english)
+        session.updateCommands(CommandPaletteCatalog.commands(settings: .default, locale: english))
+        if showReply {
+            session.page = .reply(title: "Reply", text: String(repeating: "A reply line\n", count: 100))
+        }
+        let host = NSHostingView(rootView: CommandPaletteView(
+            session: session, settingsStore: settings, choose: { _ in }, submit: {}, back: {}
+        ).environment(\.locale, english))
+        host.sizingOptions = []
+        let window = CommandPaletteWindow(contentRect: .init(x: -100_000, y: -100_000, width: 560, height: 360),
+                                          styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+        for _ in 0..<4 {
+            host.layoutSubtreeIfNeeded()
+            host.displayIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+        func scrollViews(in view: NSView) -> [NSScrollView] {
+            (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap(scrollViews)
+        }
+        let scroll = try #require(scrollViews(in: host).first)
+        #expect(scroll.verticalScroller is ThinScroller,
+                "Palette scrollbars must use the same three-point knob as Settings")
+        #expect(scroll.verticalScroller?.controlSize == .mini)
+        #expect(scroll.scrollerStyle == .legacy)
+        let document = try #require(scroll.documentView)
+        #expect(document.bounds.height > scroll.contentView.bounds.height)
         #expect(!window.isVisible)
     }
 

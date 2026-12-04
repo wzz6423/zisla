@@ -88,6 +88,7 @@ struct CommandPaletteView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
                 }
+                .thinScrollChrome()
             }
 
             if session.isRunning {
@@ -143,6 +144,7 @@ struct CommandPaletteView: View {
                         }
                         .padding(6)
                     }
+                    .thinScrollChrome()
                     .onChange(of: session.selectedID) { _, id in
                         if let id { proxy.scrollTo(id) }
                     }

@@ -169,7 +169,7 @@ export const vi = createCatalog({
       commandPalette: {
         title: 'Bảng lệnh',
         description:
-          "Tìm mô-đun trên đảo, công tắc, cài đặt và công cụ bằng bàn phím để mở ngay mục tương ứng hoặc đổi trạng thái công tắc. Hỗ trợ tìm kiếm bằng mọi ngôn ngữ được hỗ trợ cũng như pinyin tiếng Trung đầy đủ và chữ cái đầu. Bật Phím tắt của Apple trong Cài đặt khác để chạy các phím tắt có sẵn trên máy Mac, hoặc gửi lời nhắc tới hồ sơ đăng nhập AI CLI đã nhập và xem phản hồi ngay trong bảng lệnh. Bảng lệnh được bật theo mặc định. Quản lý công tắc tại Cài đặt → Tính năng → Cửa sổ. Cấu hình phím tắt và Phím tắt của Apple tại Cài đặt → Thông tin → Cài đặt khác, trang cuối trong nhóm Thông tin. Các lựa chọn và phím tắt đã lưu được giữ nguyên. mở mặc định bằng ⇧⌘S hoặc phím tắt toàn hệ thống tùy chỉnh. Bảng lệnh dùng kiểu kính mờ hoặc Liquid Glass theo cài đặt của đảo, với phần trên màu đen và phần dưới trong mờ.",
+          "Tìm mô-đun trên đảo, công tắc, cài đặt và công cụ bằng bàn phím để mở ngay mục tương ứng hoặc đổi trạng thái công tắc. Hỗ trợ tìm kiếm bằng mọi ngôn ngữ được hỗ trợ cũng như pinyin tiếng Trung đầy đủ và chữ cái đầu. Bật Phím tắt của Apple trong Khác để chạy các phím tắt có sẵn trên máy Mac, hoặc gửi lời nhắc tới hồ sơ đăng nhập AI CLI đã nhập và xem phản hồi ngay trong bảng lệnh. Bảng lệnh được bật theo mặc định. Quản lý công tắc tại Cài đặt → Tính năng → Cửa sổ. Cấu hình phím tắt và Phím tắt của Apple tại Cài đặt → Thông tin → Khác, trang cuối trong nhóm Thông tin. Các lựa chọn và phím tắt đã lưu được giữ nguyên. mở mặc định bằng ⇧⌘S hoặc phím tắt toàn hệ thống tùy chỉnh. Bảng lệnh dùng kiểu kính mờ hoặc Liquid Glass theo cài đặt của đảo, với phần trên màu đen và phần dưới trong mờ.",
         detail: 'Tìm đa ngôn ngữ và pinyin · Phím tắt Apple và AI CLI · Mặc định ⇧⌘S',
       },
     },
@@ -221,11 +221,11 @@ export const vi = createCatalog({
       "command-palette": {
         "title": "Bảng lệnh",
         "summary": "Tìm mô-đun trên đảo, công tắc, cài đặt và công cụ bằng bàn phím.",
-        "entry": "Bảng lệnh được bật theo mặc định. Quản lý công tắc tại Cài đặt → Tính năng → Cửa sổ. Cấu hình phím tắt và Phím tắt của Apple tại Cài đặt → Thông tin → Cài đặt khác, trang cuối trong nhóm Thông tin. Các lựa chọn và phím tắt đã lưu được giữ nguyên.",
+        "entry": "Bảng lệnh được bật theo mặc định. Quản lý công tắc tại Cài đặt → Tính năng → Cửa sổ. Cấu hình phím tắt và Phím tắt của Apple tại Cài đặt → Thông tin → Khác, trang cuối trong nhóm Thông tin. Các lựa chọn và phím tắt đã lưu được giữ nguyên.",
         "steps": [
           "Mở bảng lệnh và nhập tên hoặc một phần tên. Chọn kết quả để mở mục tương ứng hoặc đổi trạng thái công tắc. Tìm kiếm bằng bất kỳ ngôn ngữ nào được hỗ trợ hoặc dùng pinyin tiếng Trung như baochiliangping, bao chi liang ping hay chữ cái đầu bclp. Nhấp vào × để xóa nội dung tìm kiếm và hiện lại danh sách đầy đủ. Nút × vẫn hiển thị khi ô tìm kiếm trống. Sau khi xóa, tiêu điểm vẫn ở ô tìm kiếm.",
           "Bảng lệnh dùng kiểu kính mờ hoặc Liquid Glass theo cài đặt của đảo, với phần trên màu đen và phần dưới trong mờ. Để chụp bảng lệnh đang mở, nhấn phím tắt chụp màn hình của Zisla và kéo để chọn vùng chứa bảng lệnh.",
-          "Tại Cài đặt → Thông tin → Cài đặt khác, bật Phím tắt của Apple để hiện các phím tắt có sẵn trên máy Mac này. Chọn một mục để chạy.",
+          "Tại Cài đặt → Thông tin → Khác, bật Phím tắt của Apple để hiện các phím tắt có sẵn trên máy Mac này. Chọn một mục để chạy.",
           "Chọn hồ sơ đăng nhập AI CLI đã nhập, nhập lời nhắc rồi chọn Chạy. CLI phải sẵn sàng và tính năng theo dõi tiến độ và mức sử dụng AI phải được bật."
         ],
         "shortcuts": "Phím tắt mặc định là ⇧⌘S. Bạn có thể ghi phím tắt toàn hệ thống khác, chẳng hạn ⌘K. Nhấn lại phím tắt này hoặc nhấn Esc để đóng Bảng lệnh. Dùng ↑ và ↓ để di chuyển và Return để chọn.",

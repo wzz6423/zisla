@@ -5236,7 +5236,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .scheduledCleanup: "系统状态与清理"
         case .networkProxy: "网络"
         case .weather: "天气"
-        case .otherSettings: "其他设置"
+        case .otherSettings: "其他"
         case .permissions: "权限"
         case .updates: "反馈与更新"
         case .recommendations: "推荐"

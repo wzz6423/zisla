@@ -180,7 +180,7 @@ struct SettingsNavigationTests {
             "每日简报",
             "邮件",
             "天气",
-            "其他设置",
+            "其他",
             "截图",
             "录屏",
             "PDF 工具",

@@ -267,7 +267,7 @@ export const nl = createCatalog({
       commandPalette: {
         title: 'Opdrachtenpalet',
         description:
-          "Zoek met het toetsenbord naar eilandmodules, schakelaars, instellingen en hulpmiddelen om direct een bestemming te openen of een schakelaar om te zetten. Ondersteunt zoeken in elke beschikbare taal én Chinees pinyin en beginletters. Schakel Apple Opdrachten onder Overige instellingen in om bestaande opdrachten op deze Mac uit te voeren, of stuur een prompt naar een geïmporteerd aanmeldprofiel van een AI-CLI en lees het antwoord in het palet. Het Opdrachtenpalet is standaard ingeschakeld. De hoofdschakelaar staat onder Instellingen → Functies → Venster. Stel de toetscombinatie en Apple Opdrachten in via Instellingen → Info → Overige instellingen, de laatste pagina in de groep Info. Opgeslagen keuzes en toetscombinaties blijven behouden. Opent standaard met ⇧⌘S of een eigen globale toetscombinatie. Het palet volgt de eilandinstelling voor mat glas of Liquid Glass, met een zwarte bovenkant en een doorschijnende onderkant.",
+          "Zoek met het toetsenbord naar eilandmodules, schakelaars, instellingen en hulpmiddelen om direct een bestemming te openen of een schakelaar om te zetten. Ondersteunt zoeken in elke beschikbare taal én Chinees pinyin en beginletters. Schakel Apple Opdrachten onder Overig in om bestaande opdrachten op deze Mac uit te voeren, of stuur een prompt naar een geïmporteerd aanmeldprofiel van een AI-CLI en lees het antwoord in het palet. Het Opdrachtenpalet is standaard ingeschakeld. De hoofdschakelaar staat onder Instellingen → Functies → Venster. Stel de toetscombinatie en Apple Opdrachten in via Instellingen → Info → Overig, de laatste pagina in de groep Info. Opgeslagen keuzes en toetscombinaties blijven behouden. Opent standaard met ⇧⌘S of een eigen globale toetscombinatie. Het palet volgt de eilandinstelling voor mat glas of Liquid Glass, met een zwarte bovenkant en een doorschijnende onderkant.",
         detail: 'Meertalig en pinyin zoeken · Apple Opdrachten en AI-CLI · Standaard ⇧⌘S',
       },
     },
@@ -319,11 +319,11 @@ export const nl = createCatalog({
       "command-palette": {
         "title": "Opdrachtenpalet",
         "summary": "Zoek met het toetsenbord naar eilandmodules, schakelaars, instellingen en hulpmiddelen.",
-        "entry": "Het Opdrachtenpalet is standaard ingeschakeld. De hoofdschakelaar staat onder Instellingen → Functies → Venster. Stel de toetscombinatie en Apple Opdrachten in via Instellingen → Info → Overige instellingen, de laatste pagina in de groep Info. Opgeslagen keuzes en toetscombinaties blijven behouden.",
+        "entry": "Het Opdrachtenpalet is standaard ingeschakeld. De hoofdschakelaar staat onder Instellingen → Functies → Venster. Stel de toetscombinatie en Apple Opdrachten in via Instellingen → Info → Overig, de laatste pagina in de groep Info. Opgeslagen keuzes en toetscombinaties blijven behouden.",
         "steps": [
           "Open het palet en typ een naam of een deel ervan. Kies een resultaat om de bestemming te openen of de schakelaar om te zetten. Zoek in elke ondersteunde taal of gebruik Chinees pinyin, zoals baochiliangping, bao chi liang ping of de beginletters bclp. Klik op × om de zoekopdracht te wissen en de volledige lijst te tonen. De knop × blijft zichtbaar wanneer de zoekopdracht leeg is. Na het wissen blijft de focus in het zoekveld.",
           "Het palet volgt de eilandinstelling voor mat glas of Liquid Glass, met een zwarte bovenkant en een doorschijnende onderkant. Gebruik de schermafbeeldingstoets van Zisla en sleep een kader rond het geopende palet om het vast te leggen.",
-          "Schakel onder Instellingen → Info → Overige instellingen Apple Opdrachten in om bestaande opdrachten op deze Mac te tonen. Selecteer een opdracht om die uit te voeren.",
+          "Schakel onder Instellingen → Info → Overig Apple Opdrachten in om bestaande opdrachten op deze Mac te tonen. Selecteer een opdracht om die uit te voeren.",
           "Kies een geïmporteerd aanmeldprofiel van een AI-CLI, voer een prompt in en kies Uitvoeren. De CLI moet beschikbaar zijn en de weergave van AI-voortgang en -gebruik moet aanstaan."
         ],
         "shortcuts": "Gebruik standaard ⇧⌘S of leg een andere globale toetscombinatie vast, zoals ⌘K. Druk opnieuw op deze toetscombinatie of druk op Esc om het opdrachtenpalet te sluiten. Gebruik ↑ en ↓ om te bladeren en Return om te kiezen.",
