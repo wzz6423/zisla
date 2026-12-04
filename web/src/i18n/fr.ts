@@ -88,8 +88,8 @@ export const fr: SiteContent = {
       clipboard: {
         name: 'Presse-papiers',
         caption:
-          "Parcourez et cherchez l’historique local, y compris le texte des images. Filtrez par type ou application, gardez des favoris et envoyez vers les notes rapides.",
-        points: ['Historique dans l’île', 'Filtre par type', 'Notes rapides et favoris'],
+          "Parcourez et cherchez l’historique local, y compris le texte des images. Filtrez par type ou application, gardez des favoris et envoyez vers les notes rapides. Activez le Collage dans l’ordre pour collecter textes, images et fichiers dans l’ordre de copie et les coller un par un via des raccourcis personnalisables ou la barre des menus.",
+        points: ["Historique dans l’île", "Filtre par type", "File de collage dans l’ordre"],
       },
       aiMonitor: {
         name: 'Suivi IA',
@@ -147,7 +147,7 @@ export const fr: SiteContent = {
       toolbox: {
         name: 'Utilitaires',
         caption:
-          'Minuteur de concentration, maintien de l’écran éveillé, nettoyage de l’écran ou du clavier avec blocage des touches F1-F12, téléprompteur, miroir et Corbeille sur une même page. Mettez le Pomodoro en pause, reprenez-le, réinitialisez-le et suivez sa progression dans les vues compactes horizontale et verticale. Lancez le nettoyage des fichiers inutiles depuis les utilitaires avec vos réglages de nettoyage système, puis suivez la progression et le résultat dans l’îlot. Le nom du minuteur ne vaut que pour la session en cours et revient au nom par défaut à la fin ou après annulation. Sur l’île repliée, le soleil indique que l’écran reste allumé et l’ordinateur portable que la mise en veille pour inactivité est bloquée. Lancez plusieurs comptes à rebours nommés en parallèle de Pomodoro. Mettez chacun en pause, reprenez-le ou annulez-le. L’encoche affiche le prochain à se terminer et l’îlot flottant jusqu’à deux lignes. Le maintien de l’écran éveillé désactive la veille du système à l’activation et autorise la veille normale à la désactivation, quel que soit l’état précédent. Si vous quittez zisla alors que cette fonction est active, la mise en veille du système reste désactivée. Pour la rétablir, rouvrez zisla, puis activez et désactivez la fonction.',
+          'Minuteur de concentration, maintien de l’écran éveillé, nettoyage de l’écran ou du clavier avec blocage des touches F1-F12, téléprompteur, miroir et Corbeille sur une même page. Mettez le Pomodoro en pause, reprenez-le, réinitialisez-le et suivez sa progression dans les vues compactes horizontale et verticale. Lancez le nettoyage des fichiers inutiles depuis les utilitaires avec vos réglages de nettoyage système, puis suivez la progression et le résultat dans l’îlot. Le nom du minuteur ne vaut que pour la session en cours et revient au nom par défaut à la fin ou après annulation. Sur l’île repliée, le soleil indique que l’écran reste allumé et l’ordinateur portable que la mise en veille pour inactivité est bloquée. Lancez plusieurs comptes à rebours nommés en parallèle de Pomodoro. Mettez chacun en pause, reprenez-le ou annulez-le. L’encoche affiche le prochain à se terminer et l’îlot flottant jusqu’à deux lignes. Activer le maintien de l’écran éveillé désactive le réglage de veille du système. Désactiver la fonction réactive ce réglage si le minuteur de maintien de l’écran éveillé est à l’arrêt. Si vous quittez zisla alors que cette fonction est active, la mise en veille du système reste désactivée. Pour la rétablir, rouvrez zisla, puis activez et désactivez la fonction. « Mac et écran éveillés (minuteur) » est activé par défaut. Il garde l’écran allumé et empêche la mise en veille du Mac en cas d’inactivité ou lorsque le capot est fermé, pendant la durée choisie (30 minutes par défaut). Accordez l’autorisation d’administrateur si elle est demandée. Vous pouvez consulter le temps restant ou écourter le minuteur.',
         points: [
           'Minuteur de concentration',
           'Bloque F1-F12 pendant le nettoyage',
@@ -276,6 +276,11 @@ export const fr: SiteContent = {
           "Affichez au besoin la date, l’état et la lecture en cours sur l’écran verrouillé de macOS.",
         detail: "Activation au choix · Ne prend jamais le focus",
       },
+      localPlugins: {
+        title: "Extensions locales",
+        description: "Dans Réglages → Autre → Extensions, choisissez un dossier ou un ZIP, ou déposez-le sur la page pour l’installer. Cliquez sur Essayer pour afficher le message de l’extension et sur Supprimer pour la retirer.",
+        detail: "Dossier ou ZIP · Glisser-déposer · Gestion locale",
+      },
       recommendedTools: {
         title: 'Apps recommandées',
         description:
@@ -360,6 +365,19 @@ export const fr: SiteContent = {
         "shortcuts": "Command+1…9 puis Command+0 suivent l’ordre des actions. Pour une nouvelle configuration, Command+N déclenche aussi la première action et Command+Delete ferme la fenêtre. Les choix enregistrés ou effacés sont conservés.",
         "permissions": "Historique et reconnaissance restent locaux. Les déclencheurs souris/touche modificatrice nécessitent Surveillance de l’entrée ; le geste de copie utilise Accessibilité. La traduction utilise le service choisi.",
         "output": "Historique dans les données locales. Le dossier Actions rapides se règle dans Emplacement de sauvegarde ; nouveau défaut : ~/Downloads/quick."
+      },
+      "clipboard-paste-queue": {
+        "title": "Collage dans l’ordre",
+        "summary": "Collectez dans l’ordre textes, images et fichiers, doublons compris, puis collez-les un par un. Le collage dans l’ordre est désactivé par défaut.",
+        "entry": "Activez le Collage dans l’ordre dans Réglages → Fonctions → Médias et fichiers. Personnalisez ses raccourcis dans Réglages → Infos → Autre.",
+        "steps": [
+          "Utilisez une fois le raccourci « Démarrer ou arrêter la collecte », ou choisissez « Démarrer la collecte » depuis l’icône de zisla dans la barre des menus.",
+          "Copiez les éléments dans l’ordre voulu, puis utilisez de nouveau le même raccourci ou terminez la collecte depuis la barre des menus. Le Dynamic Island confirme le début et l’arrêt de la collecte ainsi que chaque ajout à la file.",
+          "Placez le focus sur une destination qui accepte le collage et choisissez « Coller l’élément suivant » dans la barre des menus ou appuyez sur son raccourci une fois par élément. Utilisez la barre des menus ou le raccourci « Vider la file » pour effacer les éléments restants."
+        ],
+        "shortcuts": "Les raccourcis par défaut sont ⌃⇧⌘D pour « Démarrer ou arrêter la collecte », ⌃⇧⌘P pour « Coller l’élément suivant » et ⌃⇧⌘R pour « Vider la file ». Chaque raccourci requiert Contrôle, Maj, Commande et une lettre disponible, et peut être effacé à tout moment. Tout raccourci invalide, en conflit ou indisponible est effacé automatiquement et signalé dans Dynamic Island. Commande+V reste le raccourci système de collage.",
+        "permissions": "Le collage nécessite l’accès à Accessibilité sur macOS. Command+V colle dans le champ actuel, y compris les champs de mot de passe et les éditeurs personnalisés. La collecte ignore les apps sources exclues dans Actions rapides et les copies marquées comme privées ou temporaires.",
+        "output": "Les Actions rapides pour le contenu copié sont mises en pause pendant la collecte et reprennent à la première copie après la fin de la collecte. La file reste en mémoire. La désactivation la vide. Si la cible ou le presse-papiers change avant l’envoi, ou si l’envoi échoue, l’élément reste disponible pour réessayer. Une copie plus récente est conservée. Une copie écrasée entre deux vérifications du presse-papiers est irrécupérable."
       },
       "capture": {
         "title": "Capturer et monter l’écran",
@@ -477,6 +495,19 @@ export const fr: SiteContent = {
         "shortcuts": "Command+Tab change d’app. Les notes utilisent Command maintenu par défaut, modifiable dans Réglages.",
         "permissions": "Aperçus : Accessibilité et Enregistrement de l’écran. Détection de fenêtre : Accessibilité ; captures jointes : Enregistrement de l’écran.",
         "output": "Notes et captures dans les données locales du relais sous ~/Library/Application Support/zisla."
+      },
+      "timed-idle-sleep": {
+        "title": "Mac et écran éveillés (minuteur)",
+        "summary": "Gardez l’écran allumé et empêchez la mise en veille en cas d’inactivité ou lorsque le capot est fermé, pendant la durée de votre choix.",
+        "entry": "Réglages → Fonctions → Outils et surveillance",
+        "steps": [
+          "Activez « Boîte à outils » si elle est désactivée. « Mac et écran éveillés (minuteur) » est activé par défaut.",
+          "Ouvrez la Boîte à outils et cliquez sur « Mac et écran éveillés (minuteur) ». Réglez la durée et cliquez sur « Démarrer ». La durée par défaut est de 30 minutes.",
+          "Consultez le temps restant dans la Boîte à outils. Le minuteur garde l’écran allumé et empêche la mise en veille en cas d’inactivité ou lorsque le capot est fermé si vous désactivez « Maintenir l'écran actif ». Cliquez sur × pour terminer plus tôt ou attendez la fin du délai."
+        ],
+        "shortcuts": "Appuyez sur Retour dans un champ de durée pour démarrer.",
+        "permissions": "Accordez l’autorisation d’administrateur si elle est demandée. L’écran intégré peut s’éteindre lorsque le capot est fermé.",
+        "output": "Le minuteur rétablit le réglage de veille qu’il a modifié à l’expiration, à l’annulation, à la désactivation de la fonction ou lorsque vous quittez zisla si l’option « Maintenir l'écran actif » est désactivée. Les autres demandes d’alimentation restent actives tant que l’app est ouverte. L’option de maintien de l’écran actif peut laisser le réglage de veille du système désactivé après la fermeture."
       },
       "desktop-pins": {
         "title": "Épingles du bureau",

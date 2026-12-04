@@ -89,8 +89,8 @@ export const it = createCatalog({
       clipboard: {
         name: 'Appunti',
         caption:
-          "Cerca nella cronologia locale e nel testo delle immagini. Filtra per tipo o app, conserva preferiti e invia elementi alle note rapide.",
-        points: ['Cronologia nell’isola', 'Filtro per tipo', 'Note rapide e preferiti'],
+          "Cerca nella cronologia locale e nel testo delle immagini. Filtra per tipo o app, conserva preferiti e invia elementi alle note rapide. Attiva Incolla in sequenza per raccogliere testo, immagini e file in ordine di copia e incollarli uno alla volta tramite scorciatoie personalizzabili o dalla barra dei menu.",
+        points: ["Cronologia nell’isola", "Filtro per tipo", "Coda di Incolla in sequenza"],
       },
       aiMonitor: {
         name: 'Monitor IA',
@@ -136,7 +136,7 @@ export const it = createCatalog({
       toolbox: {
         name: 'Utility',
         caption:
-          'Timer di concentrazione, schermo sempre attivo, pulizia dello schermo e della tastiera con blocco anche di F1-F12, teleprompter, specchio e Cestino su una pagina. Metti in pausa, riprendi o reimposta il Pomodoro e segui i progressi nelle viste compatte orizzontale e verticale. Avvia la pulizia dei file inutili dalle utilità con le impostazioni di pulizia del sistema e segui avanzamento e risultati nell’isola. Il nome del timer vale solo per la sessione corrente e torna a quello predefinito quando termina o viene annullata. Quando l’isola è compressa, il sole indica che lo schermo resta acceso e il portatile indica che la sospensione per inattività è bloccata. Avvia più conti alla rovescia con nome insieme a Pomodoro. Puoi mettere in pausa, riprendere o annullare ciascuno. La tacca mostra quello in scadenza per primo e l’isola fluttuante fino a due righe. Il mantenimento dello schermo attivo disabilita lo stop del sistema quando viene attivato e consente lo stop normale quando viene disattivato, indipendentemente dallo stato precedente. Se esci da zisla con la funzione attiva, lo stop del sistema resta disabilitato. Per ripristinarlo, riapri zisla, attiva la funzione e poi disattivala.',
+          'Timer di concentrazione, schermo sempre attivo, pulizia dello schermo e della tastiera con blocco anche di F1-F12, teleprompter, specchio e Cestino su una pagina. Metti in pausa, riprendi o reimposta il Pomodoro e segui i progressi nelle viste compatte orizzontale e verticale. Avvia la pulizia dei file inutili dalle utilità con le impostazioni di pulizia del sistema e segui avanzamento e risultati nell’isola. Il nome del timer vale solo per la sessione corrente e torna a quello predefinito quando termina o viene annullata. Quando l’isola è compressa, il sole indica che lo schermo resta acceso e il portatile indica che la sospensione per inattività è bloccata. Avvia più conti alla rovescia con nome insieme a Pomodoro. Puoi mettere in pausa, riprendere o annullare ciascuno. La tacca mostra quello in scadenza per primo e l’isola fluttuante fino a due righe. Attivare Mantieni Display Attivo disabilita l’impostazione di stop del sistema. Disattivare la funzione riabilita l’impostazione se il timer «Mac e schermo attivi a tempo» è inattivo. Se esci da zisla con la funzione attiva, lo stop del sistema resta disabilitato. Per ripristinarlo, riapri zisla, attiva la funzione e poi disattivala. «Mac e schermo attivi a tempo» è attivo per impostazione predefinita. Mantiene acceso lo schermo e impedisce lo stop del Mac per inattività o con il coperchio chiuso per il tempo scelto (30 minuti per impostazione predefinita). Concedi l’autorizzazione di amministratore se richiesta. Puoi vedere il tempo rimanente o annullare il timer in anticipo.',
         points: ['Timer di concentrazione', 'Blocca F1-F12 durante la pulizia', 'Teleprompter e specchio'],
       },
       system: {
@@ -257,6 +257,11 @@ export const it = createCatalog({
           "Mostra facoltativamente data, stato e contenuti in riproduzione nella schermata di blocco di macOS.",
         detail: "Attivazione volontaria · Non ruba il focus",
       },
+      localPlugins: {
+        title: "Plugin locali",
+        description: "In Impostazioni → Altri → Plugin, scegli una cartella o un file ZIP oppure trascinalo sulla pagina per installarlo. Usa Prova per vedere il messaggio del plugin ed Elimina per rimuoverlo.",
+        detail: "Cartella o ZIP · Trascinamento · Gestione locale",
+      },
       recommendedTools: {
         title: 'App consigliate',
         description:
@@ -338,6 +343,19 @@ export const it = createCatalog({
         "shortcuts": "Command+1…9 e Command+0 seguono l’ordine delle azioni. Le nuove configurazioni aggiungono Command+N per la prima; Command+Delete chiude. Le combinazioni salvate o rimosse restano tali.",
         "permissions": "Cronologia e riconoscimento sono locali. Tasti modificatori/mouse richiedono Monitoraggio input; il gesto facoltativo di copia richiede Accessibilità. Traduzione usa il servizio scelto.",
         "output": "Cronologia nei dati locali. Salva testo/immagine usa Impostazioni → Posizione di salvataggio → Azioni rapide; nuovo valore: ~/Downloads/quick."
+      },
+      "clipboard-paste-queue": {
+        "title": "Incolla in sequenza",
+        "summary": "Raccogli testo, immagini e file, anche duplicati, e incollali uno alla volta nell’ordine di copia. Incolla in sequenza è disattivato per impostazione predefinita.",
+        "entry": "Attiva Incolla in sequenza in Impostazioni → Funzioni → Media e file. Personalizza le scorciatoie in Impostazioni → Info → Altri.",
+        "steps": [
+          "Premi una volta la scorciatoia «Avvia o interrompi la raccolta» oppure scegli «Avvia raccolta» dall’icona di zisla nella barra dei menu.",
+          "Copia gli elementi nell’ordine desiderato, poi premi di nuovo la stessa scorciatoia o termina la raccolta dalla barra dei menu. L’Isola dinamica segnala l’avvio e la fine della raccolta e ogni aggiunta alla coda.",
+          "Attiva una destinazione che supporti Incolla e scegli «Incolla l’elemento successivo» nella barra dei menu oppure premi la relativa scorciatoia una volta per elemento. Usa la barra dei menu o la scorciatoia «Svuota coda» per svuotare gli elementi rimasti."
+        ],
+        "shortcuts": "Le scorciatoie predefinite sono ⌃⇧⌘D per «Avvia o interrompi la raccolta», ⌃⇧⌘P per «Incolla l’elemento successivo» e ⌃⇧⌘R per «Svuota coda». Ogni scorciatoia richiede Controllo, Maiuscole, Comando e una lettera libera e può essere cancellata in qualsiasi momento. Le scorciatoie non valide, in conflitto o non disponibili vengono cancellate automaticamente e segnalate nell’Isola dinamica. Comando+V resta la scorciatoia di sistema per incollare.",
+        "permissions": "Per incollare serve l’accesso ad Accessibilità su macOS. Command+V incolla nel campo attuale, inclusi i campi password e gli editor personalizzati. La raccolta ignora le app di origine escluse in Azioni rapide e le copie contrassegnate come private o temporanee.",
+        "output": "Le Azioni rapide per i contenuti copiati restano in pausa durante la raccolta e riprendono alla prima copia dopo la fine della raccolta. La coda resta in memoria e si svuota disattivando la funzione. Se la destinazione o gli appunti cambiano prima dell’invio, o se l’invio non riesce, l’elemento resta disponibile. Una copia più recente viene conservata. Le copie sovrascritte tra due controlli degli appunti non sono recuperabili."
       },
       "capture": {
         "title": "Cattura e modifica lo schermo",
@@ -455,6 +473,19 @@ export const it = createCatalog({
         "shortcuts": "Command+Tab cambia app. Note: Command tenuto per impostazione predefinita, modificabile nelle Impostazioni.",
         "permissions": "Anteprime: Accessibilità e Registrazione schermo. Rilevare finestre usa Accessibilità; catture allegate Registrazione schermo.",
         "output": "Note e catture nei dati locali del vassoio sotto ~/Library/Application Support/zisla."
+      },
+      "timed-idle-sleep": {
+        "title": "Mac e schermo attivi a tempo",
+        "summary": "Mantieni acceso lo schermo e impedisci lo stop per inattività o con il coperchio chiuso per il tempo che scegli.",
+        "entry": "Impostazioni → Funzioni → Strumenti e monitoraggio",
+        "steps": [
+          "Attiva «Strumenti» se è disattivato. «Mac e schermo attivi a tempo» è attivo per impostazione predefinita.",
+          "Apri Strumenti e fai clic su «Mac e schermo attivi a tempo». Imposta la durata e fai clic su «Avvia». La durata predefinita è di 30 minuti.",
+          "Controlla il tempo rimanente in Strumenti. Il timer mantiene acceso lo schermo e impedisce lo stop per inattività o con il coperchio chiuso anche se disattivi «Mantieni Display Attivo». Fai clic su × per terminare prima oppure attendi la scadenza."
+        ],
+        "shortcuts": "Premi Invio in un campo della durata per avviare il timer.",
+        "permissions": "Concedi l’autorizzazione di amministratore se richiesta. Lo schermo integrato può spegnersi quando il coperchio è chiuso.",
+        "output": "Il timer ripristina l’impostazione di stop che ha modificato quando scade, quando lo annulli, quando disattivi la funzione o quando esci da zisla, se «Mantieni Display Attivo» è disattivato. Le altre richieste di alimentazione restano attive mentre l’app è aperta. «Mantieni Display Attivo» può lasciare disabilitata l’impostazione di stop del sistema dopo l’uscita."
       },
       "desktop-pins": {
         "title": "Elementi fissati sulla Scrivania",

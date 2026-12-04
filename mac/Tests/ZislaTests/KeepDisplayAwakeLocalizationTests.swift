@@ -4,7 +4,37 @@ import ZislaCore
 
 struct KeepDisplayAwakeLocalizationTests {
     @Test
-    func everyLanguageTranslatesTheManualKeepAwakeMessages() throws {
+    func everyLanguageTranslatesTheTimedKeepAwakeControls() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let source = try ["Zisla/ToolboxModuleView.swift", "Zisla/SettingsView.swift"]
+            .map { try String(contentsOf: root.appendingPathComponent("Sources/" + $0), encoding: .utf8) }
+            .joined(separator: "\n")
+        let regex = try NSRegularExpression(pattern: #""([^"\n]*(?:限时亮屏防休眠|剩余 %@)[^"\n]*)""#)
+        let keys = Set(regex.matches(in: source, range: NSRange(source.startIndex..., in: source)).map {
+            String(source[Range($0.range(at: 1), in: source)!])
+        })
+        #expect(keys.count == 4)
+        for language in AppLanguage.allCases {
+            let table = try #require(NSDictionary(contentsOf: root.appendingPathComponent(
+                "Resources/Localization/\(language.rawValue).lproj/Localizable.strings"
+            )) as? [String: String])
+            for key in keys {
+                let translation = try #require(table[key], "Missing \(language.rawValue): \(key)")
+                #expect(!translation.isEmpty)
+                #expect(AppLocalization.string(key, language: language) == translation)
+                if key.contains("%@") {
+                    #expect(translation.components(separatedBy: "%@").count == 2)
+                }
+                if language != .english && language != .simplifiedChinese {
+                    #expect(translation != AppLocalization.string(key, language: .english))
+                }
+            }
+        }
+    }
+
+    @Test
+    func everyLanguageTranslatesTheKeepAwakeSessionMessages() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let source = try ["Zisla/ToolboxModuleView.swift", "ZislaKit/PowerAssertionController.swift"]
@@ -14,7 +44,7 @@ struct KeepDisplayAwakeLocalizationTests {
         let keys = Set(regex.matches(in: source, range: NSRange(source.startIndex..., in: source)).map {
             String(source[Range($0.range(at: 1), in: source)!])
         })
-        #expect(keys.count == 3)
+        #expect(keys.count == 4)
         for language in AppLanguage.allCases {
             let table = try #require(NSDictionary(contentsOf: root.appendingPathComponent(
                 "Resources/Localization/\(language.rawValue).lproj/Localizable.strings"

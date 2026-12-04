@@ -84,19 +84,28 @@ enum SettingsSearchIndex {
             if settings.islandLayoutStyle == .pill { rows(.general, ["灵动岛位置"]) }
         }
         entry(.general, "登录时启动", anchor: .row("登录时启动"), keywords: ["开机或登录后自动在后台运行", "需要系统批准"])
+        entry(.plugins, "添加插件", anchor: .row("添加插件"),
+              keywords: ["插件", "将插件文件夹或 ZIP 拖到此处"])
 
         rows(.features, [
             "每日简报",
             "显示推荐工具", "媒体播放", "Mac 未使用时关闭背景音", "中转站",
-            "链接下载", "剪贴板历史", "剪贴板链接检测", "快捷操作", "日历日程", "天气", "邮件",
+            "链接下载", "剪贴板历史", "剪贴板顺序粘贴", "快捷操作", "日历日程", "天气", "邮件",
             "侧翼通知", "锁屏信息", "专注倒计时", "工具箱提醒", "用户关怀", "AI 进度与用量",
             "语音输入", "窗口预览", "桌面固定", "小工具", "随记", "PDF 工具", "图片工具", "音频工具", "应用音量混音器",
             "键盘音效", "合盖动画", "预览动画", "启用截图", "鼠标移入展开", "显示 zisla 图标",
             "始终置顶", "提示条进度光效", "浏览器下载进度", "原生下载进度", "静音 Zisla 通知",
             "宠物", "自动检查更新", "自动下载更新",
         ])
-        entry(.otherSettings, "其他", anchor: .group("中转站"), keywords: ["中转站"])
-        rows(.otherSettings, ["晃动唤出中转窗口", "投放预设", "局域网快传"])
+        entry(.informationOthers, "其他", anchor: .group("中转站"), keywords: ["中转站"])
+        rows(.informationOthers, ["晃动唤出中转窗口", "投放预设", "局域网快传"])
+        entry(.features, "限时亮屏防休眠", anchor: .row("限时亮屏防休眠"),
+              keywords: ["保持亮屏", "防止空闲休眠"])
+        entry(.informationOthers, "剪贴板顺序粘贴", anchor: .group("剪贴板顺序粘贴"), keywords: ["快捷键"])
+        for action in ClipboardPasteQueueShortcutAction.allCases {
+            let keywords = action == .toggleCollection ? ["开始收集", "完成收集", "停止收集"] : []
+            entry(.informationOthers, action.title, anchor: .row(action.title), keywords: keywords)
+        }
         entry(.features, "系统状态与清理", anchor: .row("系统状态与清理"),
               keywords: ["电池监控"])
         entry(.features, "自动切换电源模式", anchor: .row("自动切换电源模式"),

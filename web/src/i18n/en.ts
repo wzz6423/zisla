@@ -88,8 +88,8 @@ export const en: SiteContent = {
       clipboard: {
         name: 'Clipboard',
         caption:
-          "Browse and search local clipboard history, including text in images. Filter by type or source app, keep favourites, and send entries to Quick Notes.",
-        points: ['History inside the island', 'Filter by type', 'Quick Notes and favourites'],
+          "Browse and search local clipboard history, including text in images. Filter by type or source app, keep favourites, and send entries to Quick Notes. Enable Sequential Paste to collect text, images, and files in copy order and paste them one at a time via customizable shortcuts or the menu bar.",
+        points: ["History inside the island", "Filter by type", "Sequential Paste queue"],
       },
       aiMonitor: {
         name: 'AI monitor',
@@ -135,7 +135,7 @@ export const en: SiteContent = {
       toolbox: {
         name: 'Utilities',
         caption:
-          'Focus countdown, keep the display awake, screen cleaning, keyboard cleaning that blocks keys including F1-F12, a teleprompter, a mirror and the Trash, all on one page. Pause, resume or reset the Pomodoro timer and follow its progress in compact horizontal and vertical layouts. Start junk cleanup from Utilities using your system cleanup settings, and follow progress and results in the island. Timer names apply only to the current session and return to the default when it ends or is canceled. In the collapsed island, a sun means the display stays on and a laptop means idle sleep is blocked. Run several named countdowns alongside Pomodoro. Pause, resume or cancel each one, and see the countdown due soonest in the notch or up to two rows in a floating layout. Keep Display Awake disables system sleep when turned on and allows normal sleep when turned off, regardless of the previous state. When you quit zisla with this feature on, system sleep remains disabled. To restore normal sleep after reopening zisla, turn the feature on and then off.',
+          'Focus countdown, keep the display awake, screen cleaning, keyboard cleaning that blocks keys including F1-F12, a teleprompter, a mirror and the Trash, all on one page. Pause, resume or reset the Pomodoro timer and follow its progress in compact horizontal and vertical layouts. Start junk cleanup from Utilities using your system cleanup settings, and follow progress and results in the island. Timer names apply only to the current session and return to the default when it ends or is canceled. In the collapsed island, a sun means the display stays on and a laptop means idle sleep is blocked. Run several named countdowns alongside Pomodoro. Pause, resume or cancel each one, and see the countdown due soonest in the notch or up to two rows in a floating layout. Keep Display Awake disables the system sleep setting when turned on and re-enables it when turned off and no Timed Keep Awake session is active. When you quit zisla with this feature on, system sleep remains disabled. To restore normal sleep after reopening zisla, turn the feature on and then off. Timed Keep Awake is on by default. Set a duration to keep the display on and prevent sleep while idle or with the lid closed. The default is 30 minutes. Grant administrator approval if asked. Check the time left or cancel early.',
         points: ['Focus countdown', 'Blocks F1-F12 while cleaning', 'Teleprompter and mirror'],
       },
       system: {
@@ -256,6 +256,11 @@ export const en: SiteContent = {
           "Optionally show the date, status and now playing on the macOS lock screen.",
         detail: "Opt in · Never takes focus",
       },
+      localPlugins: {
+        title: "Local plugins",
+        description: "Open Settings → Other → Plugins. Choose a folder or ZIP, or drag it into the page to install. Use Try to see the plugin’s message or Delete to remove it.",
+        detail: "Folder or ZIP · Drag and drop · Local management",
+      },
       recommendedTools: {
         title: 'Recommended apps',
         description:
@@ -338,6 +343,19 @@ export const en: SiteContent = {
         "shortcuts": "Command+1…9, then Command+0 follow popup action order. New configurations also use Command+N for the first action; Command+Delete closes it. Saved custom or cleared triggers are retained.",
         "permissions": "History and recognition run locally. Modifier-only/mouse triggers need Input Monitoring; the optional copy gesture needs Accessibility. Translation uses the selected service.",
         "output": "History stays in local application data. Save Text/Image uses Settings → Save Location → Quick Actions; new defaults use ~/Downloads/quick."
+      },
+      "clipboard-paste-queue": {
+        "title": "Sequential Paste",
+        "summary": "Collect text, images, and files with duplicates, then paste them one at a time in copy order. Sequential Paste is off by default.",
+        "entry": "Enable Sequential Paste in Settings → Features → Media and files. Customize its shortcuts in Settings → Info → Other.",
+        "steps": [
+          "Press the Start or Stop Collecting shortcut once, or choose Start Collecting from the zisla menu bar icon.",
+          "Copy the items in order, then press the same shortcut again or finish collecting from the menu bar. The Dynamic Island confirms when collection starts, when each item joins the queue, and when collection stops.",
+          "Focus a destination that supports Paste and choose Paste Next from the menu bar or press its shortcut once per item. Use the menu bar or your Clear Queue shortcut to clear remaining items."
+        ],
+        "shortcuts": "Start or Stop Collecting defaults to ⌃⇧⌘D, Paste Next to ⌃⇧⌘P, and Clear Queue to ⌃⇧⌘R. Each shortcut requires Control, Shift, Command, and an available letter key, and can be cleared anytime. Invalid, conflicting, or unavailable shortcuts are cleared automatically and reported in the Dynamic Island. Command+V remains the system paste shortcut.",
+        "permissions": "Pasting requires macOS Accessibility access. Command+V pastes into the current input, including password fields and custom editors. Collection skips source apps excluded in Quick Actions and copies marked private or transient.",
+        "output": "Quick Actions for copied content pause during collection and resume with the next copy after collection ends. The queue lives in memory. Turning off the feature clears it. If the target or clipboard changes before submission, or submission fails, the item stays queued for retry. A new copy takes precedence over restoring the clipboard. Copies overwritten between clipboard checks cannot be recovered."
       },
       "capture": {
         "title": "Capture and edit your screen",
@@ -455,6 +473,19 @@ export const en: SiteContent = {
         "shortcuts": "Command+Tab switches apps; context notes default to holding Command while shaking. Configure the hold key in Settings.",
         "permissions": "Window previews need Accessibility and Screen Recording. Window context detection may need Accessibility; attached screenshots need Screen Recording.",
         "output": "Notes and attached screenshots stay in local shelf data under ~/Library/Application Support/zisla."
+      },
+      "timed-idle-sleep": {
+        "title": "Timed Keep Awake",
+        "summary": "Keep the display on and prevent sleep while idle or with the lid closed for a set time.",
+        "entry": "Settings → Features → Tools and monitoring",
+        "steps": [
+          "Turn on “Toolbox” if needed. “Timed Keep Awake” is on by default.",
+          "Open Toolbox and click “Timed Keep Awake”. Set the duration and click “Start”. The default is 30 minutes.",
+          "Check the time left in Toolbox. When you turn off “Keep Display Awake”, the timer still keeps the display on and prevents sleep while idle or with the lid closed. Click × to end it early, or wait for it to expire."
+        ],
+        "shortcuts": "Press Return in a duration field to start.",
+        "permissions": "Grant administrator approval if asked. The built-in display may turn off when the lid is closed.",
+        "output": "The timer restores any sleep setting it changed when it expires, is canceled, is switched off, or when you quit zisla if Keep Display Awake is off. Other power requests stay active while the app is running. Keep Display Awake can leave the system sleep setting disabled after exit."
       },
       "desktop-pins": {
         "title": "Desktop Pins",

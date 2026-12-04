@@ -87,8 +87,8 @@ export const de: SiteContent = {
       clipboard: {
         name: 'Zwischenablage',
         caption:
-          "Durchsuche den lokalen Verlauf und Text in Bildern. Filtere nach Typ oder Quell-App, speichere Favoriten und sende Einträge an Schnellnotizen.",
-        points: ['Verlauf in der Island', 'Filter nach Typ', 'Kurznotizen und Favoriten'],
+          "Durchsuche den lokalen Verlauf und Text in Bildern. Filtere nach Typ oder Quell-App, speichere Favoriten und sende Einträge an Schnellnotizen. Aktiviere Einfügen in Kopierreihenfolge, um Text, Bilder und Dateien nacheinander zu sammeln und per eigenem Tastenkürzel oder Menüleiste einzeln einzufügen.",
+        points: ["Verlauf in der Island", "Filter nach Typ", "Warteschlange in Kopierreihenfolge"],
       },
       aiMonitor: {
         name: 'KI-Überblick',
@@ -142,7 +142,7 @@ export const de: SiteContent = {
       toolbox: {
         name: 'Kleine Werkzeuge',
         caption:
-          'Fokustimer, Bildschirm wach halten, Bildschirmreinigung, Tastaturreinigung mit Sperre auch für F1-F12, Teleprompter, Spiegel und Papierkorb auf einer Seite. Den Pomodoro können Sie auch in der horizontalen und vertikalen Kompaktansicht pausieren, fortsetzen oder zurücksetzen und den Fortschritt verfolgen. Starten Sie die Bereinigung unnötiger Dateien in den Dienstprogrammen mit Ihren Systemeinstellungen und verfolgen Sie Fortschritt und Ergebnisse in der Insel. Der Timername gilt nur für die aktuelle Sitzung und wird nach deren Ende oder Abbruch auf den Standardnamen zurückgesetzt. In der eingeklappten Insel zeigt eine Sonne an, dass das Display eingeschaltet bleibt. Ein Laptop zeigt an, dass der Mac bei Inaktivität nicht in den Ruhezustand wechselt. Starten Sie neben dem Pomodoro-Timer mehrere benannte Countdowns. Jeden können Sie pausieren, fortsetzen oder abbrechen. Die Notch zeigt den nächsten Ablauf, die schwebende Insel bis zu zwei Zeilen. Das Wachhalten des Displays deaktiviert beim Einschalten den Systemruhezustand und erlaubt ihn beim Ausschalten wieder, unabhängig vom vorherigen Zustand. Wenn Sie zisla bei eingeschalteter Funktion beenden, bleibt der Systemruhezustand deaktiviert. Um ihn wieder zuzulassen, öffnen Sie zisla erneut und schalten Sie die Funktion erst ein und dann aus.',
+          'Fokustimer, Bildschirm wach halten, Bildschirmreinigung, Tastaturreinigung mit Sperre auch für F1-F12, Teleprompter, Spiegel und Papierkorb auf einer Seite. Den Pomodoro können Sie auch in der horizontalen und vertikalen Kompaktansicht pausieren, fortsetzen oder zurücksetzen und den Fortschritt verfolgen. Starten Sie die Bereinigung unnötiger Dateien in den Dienstprogrammen mit Ihren Systemeinstellungen und verfolgen Sie Fortschritt und Ergebnisse in der Insel. Der Timername gilt nur für die aktuelle Sitzung und wird nach deren Ende oder Abbruch auf den Standardnamen zurückgesetzt. In der eingeklappten Insel zeigt eine Sonne an, dass das Display eingeschaltet bleibt. Ein Laptop zeigt an, dass der Mac bei Inaktivität nicht in den Ruhezustand wechselt. Starten Sie neben dem Pomodoro-Timer mehrere benannte Countdowns. Jeden können Sie pausieren, fortsetzen oder abbrechen. Die Notch zeigt den nächsten Ablauf, die schwebende Insel bis zu zwei Zeilen. Beim Einschalten von „Display aktiv halten“ wird die Einstellung für den Systemruhezustand deaktiviert. Beim Ausschalten wird sie wieder aktiviert, sofern der Timer zum Wachhalten gerade nicht läuft. Wenn Sie zisla bei eingeschalteter Funktion beenden, bleibt der Systemruhezustand deaktiviert. Um ihn wieder zuzulassen, öffnen Sie zisla erneut und schalten Sie die Funktion erst ein und dann aus. „Mac und Display wach (Timer)“ ist standardmäßig aktiviert. Die Funktion hält das Display für die gewählte Zeit eingeschaltet und verhindert den Ruhezustand bei Inaktivität oder geschlossenem Deckel (standardmäßig 30 Minuten). Bestätige bei Bedarf die Administratoranfrage. Du kannst die Restzeit prüfen oder den Timer vorzeitig beenden.',
         points: [
           'Fokus-Timer',
           'Blockiert F1-F12 beim Reinigen',
@@ -271,6 +271,11 @@ export const de: SiteContent = {
           "Zeig bei Bedarf Datum, Status und laufende Wiedergabe im Sperrbildschirm von macOS.",
         detail: "Selbst aktivieren · Nimmt keinen Fokus",
       },
+      localPlugins: {
+        title: "Lokale Plug-ins",
+        description: "Wählen Sie unter Einstellungen → Sonstige → Plug-ins einen Ordner oder eine ZIP-Datei aus oder ziehen Sie sie zur Installation auf die Seite. Klicken Sie auf „Ausprobieren“, um die Meldung des Plug-ins zu sehen, und auf „Löschen“, um es zu entfernen.",
+        detail: "Ordner oder ZIP · Drag-and-drop · Lokale Verwaltung",
+      },
       recommendedTools: {
         title: 'Empfohlene Apps',
         description:
@@ -355,6 +360,19 @@ export const de: SiteContent = {
         "shortcuts": "Command+1…9 und Command+0 folgen der Aktionsreihenfolge. Neue Konfigurationen nutzen zusätzlich Command+N für die erste Aktion; Command+Delete schließt das Fenster. Gespeicherte oder gelöschte Belegungen bleiben erhalten.",
         "permissions": "Verlauf und Erkennung sind lokal. Sondertasten/Maustasten benötigen Eingabeüberwachung, die optionale Kopiergeste Bedienungshilfen. Übersetzung nutzt den gewählten Dienst.",
         "output": "Verlauf in lokalen App-Daten. Text/Bild speichern nutzt Einstellungen → Speicherort → Schnellaktionen; neuer Standard: ~/Downloads/quick."
+      },
+      "clipboard-paste-queue": {
+        "title": "Einfügen in Kopierreihenfolge",
+        "summary": "Sammle Text, Bilder und Dateien samt Duplikaten. Füge dann jedes Element in der Kopierreihenfolge ein. Die Funktion ist standardmäßig aus.",
+        "entry": "Aktiviere Einfügen in Kopierreihenfolge unter Einstellungen → Funktionen → Medien und Dateien. Die Tastenkürzel änderst du unter Einstellungen → Info → Sonstige.",
+        "steps": [
+          "Drücke einmal „Sammeln starten oder stoppen“ oder wähle „Sammeln starten“ über das zisla-Menüleistensymbol.",
+          "Kopiere die Elemente in der gewünschten Reihenfolge und drücke dann dasselbe Tastenkürzel erneut oder beende das Sammeln über die Menüleiste. Die Dynamic Island meldet den Beginn und das Ende des Sammelns sowie jedes hinzugefügte Element.",
+          "Fokussiere ein Ziel, das Einfügen unterstützt, und wähle pro Element einmal „Nächstes Element einfügen“ in der Menüleiste oder drücke das zugehörige Kürzel. Nutze die Menüleiste oder das Kürzel „Warteschlange leeren“, um verbleibende Elemente zu löschen."
+        ],
+        "shortcuts": "Die Standardkürzel sind ⌃⇧⌘D für „Sammeln starten oder stoppen“, ⌃⇧⌘P für „Nächstes Element einfügen“ und ⌃⇧⌘R für „Warteschlange leeren“. Jedes Tastenkürzel erfordert Control, Shift, Command und einen freien Buchstaben und lässt sich jederzeit löschen. Ungültige, kollidierende oder nicht verfügbare Kürzel werden automatisch geleert und in der Dynamic Island gemeldet. Command+V bleibt das Systemkürzel zum Einfügen.",
+        "permissions": "Zum Einfügen benötigt zisla die macOS-Bedienungshilfen. Command+V fügt in das aktuelle Eingabefeld ein, auch in Passwortfelder und eigene Editoren. Beim Sammeln werden Quell-Apps, die in den Schnellaktionen ausgeschlossen sind, sowie als privat oder vorübergehend markierte Kopien übersprungen.",
+        "output": "Schnellaktionen für kopierte Inhalte pausieren beim Sammeln und werden beim nächsten Kopieren danach wieder aktiv. Die Warteschlange bleibt im Arbeitsspeicher. Beim Ausschalten wird sie geleert. Ändern sich Ziel oder Zwischenablage vor dem Senden oder schlägt das Senden fehl, bleibt das Element für einen neuen Versuch erhalten. Eine neuere Kopie hat Vorrang. Zwischen zwei Prüfungen überschriebene Kopien lassen sich nicht wiederherstellen."
       },
       "capture": {
         "title": "Bildschirm aufnehmen und bearbeiten",
@@ -472,6 +490,19 @@ export const de: SiteContent = {
         "shortcuts": "Command+Tab wechselt Apps. Kontextnotizen nutzen standardmäßig gehaltenes Command, in Einstellungen änderbar.",
         "permissions": "Vorschauen brauchen Bedienungshilfen und Bildschirmaufnahme. Fenstererkennung nutzt Bedienungshilfen; Bildanhänge Bildschirmaufnahme.",
         "output": "Notizen und Bilder in lokalen Ablagedaten unter ~/Library/Application Support/zisla."
+      },
+      "timed-idle-sleep": {
+        "title": "Mac und Display wach (Timer)",
+        "summary": "Halte das Display für die gewählte Zeit eingeschaltet und verhindere den Ruhezustand bei Inaktivität oder geschlossenem Deckel.",
+        "entry": "Einstellungen → Funktionen → Werkzeuge und Überwachung",
+        "steps": [
+          "Aktiviere „Toolbox“, falls sie ausgeschaltet ist. „Mac und Display wach (Timer)“ ist standardmäßig aktiviert.",
+          "Öffne die Toolbox und klicke auf „Mac und Display wach (Timer)“. Wähle die Dauer und klicke auf „Start“. Voreingestellt sind 30 Minuten.",
+          "Die verbleibende Zeit steht in der Toolbox. Der Timer hält das Display eingeschaltet und verhindert den Ruhezustand bei Inaktivität oder geschlossenem Deckel, wenn du „Display aktiv halten“ ausschaltest. Klicke auf ×, um ihn vorzeitig zu beenden, oder warte, bis er abläuft."
+        ],
+        "shortcuts": "Drücke in einem Feld für die Dauer die Eingabetaste, um zu starten.",
+        "permissions": "Bestätige die Administratoranfrage, wenn sie erscheint. Das eingebaute Display kann sich bei geschlossenem Deckel ausschalten.",
+        "output": "Nach Ablauf, beim Abbrechen, beim Deaktivieren der Funktion oder beim Beenden von zisla macht der Timer seine Änderungen am Ruhezustand rückgängig, sofern „Display aktiv halten“ ausgeschaltet ist. Andere aktive Energieanforderungen bleiben bestehen, solange die App läuft. „Display aktiv halten“ kann die Einstellung für den Systemruhezustand nach dem Beenden deaktiviert lassen."
       },
       "desktop-pins": {
         "title": "Desktop-Anheftungen",

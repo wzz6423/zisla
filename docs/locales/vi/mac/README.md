@@ -17,14 +17,14 @@ Hỗ trợ macOS 14 trở lên. macOS 26 dùng Liquid Glass; 14/15 dùng vật l
 | Trang chủ | Tổng hợp khi cần bộ hẹn giờ Pomodoro hiện tại, tác vụ AI đang chạy đầu tiên, các lượt tải gốc và tiến độ nhiều lượt tải trình duyệt. |
 | Âm và thống kê bàn phím | 20 âm có sẵn; bật thống kê tại máy độc lập, xem xu hướng, dòng thời gian ứng dụng và bản đồ nhiệt từng phím. |
 | Chuyển tệp | Kéo tệp, nội dung hoặc liên kết lên vùng trên để giữ khay, hiện Finder hoặc chia sẻ. Ảnh lưu có thẻ xanh rộng gấp đôi và nhóm riêng, sao chép ảnh/xuất PNG/xóa. Nén tệp và thư mục thành ZIP, đổi kích thước/định dạng ảnh và trả kết quả thành công về khay, hoặc nhập ảnh, video, âm thanh vào thư viện ghi hình, giữ dự án/dòng thời gian hiện tại. |
-| Bảng nhớ tạm | Lịch sử tại máy có tìm kiếm, lọc ảnh/URL/tệp và yêu thích; lịch sử/liên kết độc lập. Ảnh mới xếp hàng nhận chữ tại máy, tìm chữ tìm ảnh gốc hoặc nhấp phải nhận/sao chép. Có thể hủy nhận diện đang chạy; nền không tự sao chép chữ. |
+| Bảng nhớ tạm | Lịch sử tại máy có tìm kiếm, lọc ảnh/URL/tệp và yêu thích; lịch sử và Thao tác nhanh (gồm phát hiện liên kết tại máy) có công tắc độc lập. Ảnh mới xếp hàng nhận chữ tại máy, tìm chữ tìm ảnh gốc hoặc nhấp phải nhận/sao chép. Có thể hủy nhận diện đang chạy; nền không tự sao chép chữ. |
 | Theo dõi AI | Tổng hợp tác vụ, trạng thái, xu hướng token, bản đồ đóng góp và thông báo từ CLI, ứng dụng, IDE hỗ trợ. |
 | Tải xuống | `yt-dlp` cho video/âm thanh; thiếu `ffmpeg` dùng AVFoundation đóng gói rãnh tương thích và Bilibili chỉ đọc dự phòng. |
 | Lịch trình | Thời tiết hiện tại và tối đa sáu nơi lưu; xem/tạo/xóa sự kiện và lời nhắc, đánh dấu hoàn thành. Thời gian cập nhật danh sách thời tiết nằm trên hàng tiêu đề, bên trái nút làm mới. Khi thông tin thời tiết chưa đầy đủ, các nguồn khác bổ sung cho kết quả đầy đủ nhất; dữ liệu hiện có được giữ lại nếu không lấy được phần còn thiếu. |
 | Thư | Đọc các tài khoản Mail.app được chọn để xem hộp thư đến, đánh dấu đã đọc, trả lời, soạn thư và chuyển thư vào thùng rác. Hộp thư đến được làm mới trong nền mỗi 5 phút. Thao tác đánh dấu hàng loạt áp dụng cho các thư đang được hiển thị trong danh sách hiện tại. |
 | Ghi chú | Dùng Apple Notes làm nguồn dữ liệu duy nhất để xem, sửa, tạo và xóa ghi chú Markdown, với bản xem trước trực tiếp và tự động ghi thay đổi trở lại. |
 | Trộn âm lượng ứng dụng | Trên macOS 14.4+, chỉnh âm lượng hoặc tắt tiếng từng ứng dụng đang phát và ghi nhớ mức âm lượng; cần quyền ghi âm thanh hệ thống. |
-| Tiện ích | Pomodoro một âm và thông báo khi hết phiên, giữ thức, ngăn ngủ nhàn rỗi, vệ sinh màn hình/bàn phím, nhắc chữ, gương camera, dọn thùng rác có xác nhận. Tên bộ hẹn giờ chỉ áp dụng cho phiên hiện tại và trở về tên mặc định khi phiên kết thúc hoặc bị hủy. Khi đảo thu gọn, biểu tượng mặt trời cho biết màn hình được giữ sáng, còn biểu tượng máy tính xách tay cho biết máy được ngăn chuyển sang chế độ ngủ khi không sử dụng. Bật tính năng giữ màn hình sáng sẽ ngăn hệ thống ngủ; tắt sẽ cho phép ngủ bình thường, bất kể trạng thái trước đó. Nếu thoát zisla khi tính năng này đang bật, hệ thống vẫn không chuyển sang chế độ ngủ. Để khôi phục chế độ ngủ bình thường, hãy mở lại zisla, bật rồi tắt tính năng này. |
+| Tiện ích | Pomodoro một âm và thông báo khi hết phiên, giữ thức, ngăn ngủ nhàn rỗi, vệ sinh màn hình/bàn phím, nhắc chữ, gương camera, dọn thùng rác có xác nhận. Tên bộ hẹn giờ chỉ áp dụng cho phiên hiện tại và trở về tên mặc định khi phiên kết thúc hoặc bị hủy. Khi đảo thu gọn, biểu tượng mặt trời cho biết màn hình được giữ sáng, còn biểu tượng máy tính xách tay cho biết máy được ngăn chuyển sang chế độ ngủ khi không sử dụng. Bật Giữ Sáng sẽ tắt cài đặt ngủ của hệ thống. Tắt tính năng này sẽ bật lại cài đặt đó nếu bộ hẹn giờ giữ Mac và màn hình bật không chạy. Nếu thoát zisla khi tính năng này đang bật, hệ thống vẫn không chuyển sang chế độ ngủ. Để khôi phục chế độ ngủ bình thường, hãy mở lại zisla, bật rồi tắt tính năng này. Cài đặt → Tính năng → Công cụ và theo dõi. Bật “Hộp công cụ” nếu mục này đang tắt. “Hẹn giờ giữ Mac và màn hình bật” mặc định bật. Mở Hộp công cụ và bấm “Hẹn giờ giữ Mac và màn hình bật”. Đặt thời lượng rồi bấm “Bắt đầu”. Thời lượng mặc định là 30 phút. Xem thời gian còn lại trong Hộp công cụ. Sau khi tắt “Giữ Sáng”, bộ hẹn giờ vẫn giữ màn hình sáng và ngăn máy Mac ngủ khi không hoạt động hoặc khi đóng nắp. Bấm × để kết thúc sớm hoặc chờ hết giờ. Cấp quyền quản trị viên nếu được hỏi. Màn hình tích hợp có thể tắt khi đóng nắp. Bộ hẹn giờ khôi phục cài đặt chế độ ngủ mà nó đã thay đổi khi hết giờ, khi bạn hủy, khi tắt tính năng hoặc khi thoát zisla nếu “Giữ Sáng” đang tắt. |
 | Hệ thống | CPU, GPU, bộ nhớ, đĩa, mạng, nhiệt độ, quạt; giải phóng bộ nhớ, quét bộ đệm/nhật ký/tạm an toàn; sức khỏe pin và phụ kiện. |
 
 ### Chuyển qua mạng nội bộ
@@ -33,6 +33,20 @@ Hỗ trợ macOS 14 trở lên. macOS 26 dùng Liquid Glass; 14/15 dùng vật l
 2. Bấm Sao chép liên kết để chia sẻ địa chỉ. Trên iPhone, thiết bị Android hoặc PC Windows cùng mạng nội bộ đáng tin cậy, quét mã QR hoặc mở liên kết đã sao chép trong trình duyệt, rồi bấm Tải xuống. Thư mục hoặc nhiều mục được tải dưới dạng ZIP.
 
 Bạn có thể dùng lại liên kết đến khi hết hạn. Nếu một trong hai thiết bị ngắt kết nối mạng nội bộ, bạn sẽ không truy cập được liên kết. Trước khi hết hạn, liên kết có thể hoạt động lại nếu cả hai thiết bị kết nối lại cùng mạng và máy Mac giữ nguyên địa chỉ. Nhấp nút đóng trên thanh tiêu đề, nhấn Esc hoặc tắt tính năng để thu hồi liên kết. Tệp được gửi qua HTTP không mã hóa.
+
+### Dán theo thứ tự
+
+Thu thập văn bản, ảnh và tệp, kể cả nội dung sao chép lặp lại, rồi dán từng mục theo thứ tự đã sao chép. Tính năng này mặc định tắt.
+
+Bật Dán theo thứ tự trong Cài đặt → Tính năng → Đa phương tiện và tệp. Tùy chỉnh phím tắt trong Cài đặt → Thông tin → Khác.
+
+1. Nhấn phím tắt “Bắt đầu hoặc dừng thu thập” một lần hoặc chọn “Bắt đầu thu thập” từ biểu tượng zisla trên thanh menu.
+2. Sao chép các mục theo thứ tự mong muốn rồi nhấn lại cùng phím tắt hoặc hoàn tất thu thập từ thanh menu. Đảo động báo khi bắt đầu, khi mỗi mục được thêm vào hàng đợi và khi dừng thu thập.
+3. Đặt tiêu điểm vào đích hỗ trợ dán và chọn “Dán mục tiếp theo” trên thanh menu hoặc nhấn phím tắt một lần cho mỗi mục. Dùng thanh menu hoặc phím tắt “Xóa hàng đợi” để xóa các mục còn lại.
+
+Phím tắt mặc định là ⌃⇧⌘D cho “Bắt đầu hoặc dừng thu thập”, ⌃⇧⌘P cho “Dán mục tiếp theo” và ⌃⇧⌘R cho “Xóa hàng đợi”. Mỗi phím tắt cần Control, Shift, Command cùng một phím chữ chưa dùng và có thể xóa bất cứ lúc nào. Phím tắt không hợp lệ, bị xung đột hoặc không thể bật sẽ tự động bị xóa và báo lỗi trên Đảo động. Command+V vẫn là phím tắt dán của hệ thống. Cần quyền Trợ năng của macOS để dán. Command+V dán vào ô nhập hiện tại, bao gồm ô mật khẩu và trình soạn thảo tùy chỉnh. Khi thu thập, tính năng bỏ qua ứng dụng nguồn bị loại trừ trong Thao tác nhanh và các bản sao được đánh dấu riêng tư hoặc tạm thời.
+
+Thao tác nhanh cho nội dung đã sao chép tạm dừng trong lúc thu thập và hoạt động trở lại ở lần sao chép đầu tiên sau khi thu thập xong. Hàng đợi nằm trong bộ nhớ và bị xóa khi tắt tính năng. Nếu đích hoặc bảng nhớ tạm thay đổi trước khi gửi yêu cầu, hoặc không gửi được, mục vẫn ở đó để thử lại. Bản sao mới hơn được giữ lại. Không thể khôi phục bản sao bị ghi đè giữa hai lần kiểm tra bảng nhớ tạm.
 
 ### Khả năng liên mô-đun
 
@@ -54,6 +68,7 @@ Bạn có thể dùng lại liên kết đến khi hết hạn. Nếu một tron
 
 ### Công cụ độc lập và quy trình
 
+- **Phần bổ trợ cục bộ:** Trong Cài đặt → Khác → Phần bổ trợ, chọn thư mục hoặc tệp ZIP, hoặc kéo vào trang để cài đặt. Chọn Dùng thử để xem thông báo của phần bổ trợ hoặc Xóa để gỡ bỏ. Đặt `plugin.json` ở thư mục gốc. Tệp ZIP có thể chứa tệp kê khai ngay ở gốc hoặc trong một thư mục cấp đầu tiên.
 - **Studio ghi:** Mở thanh menu/Cài đặt. Ghi màn hình, cửa sổ, vùng, âm hệ thống/micrô/camera tùy chọn. Sửa video, âm, ảnh, chữ trên rãnh, gồm phụ đề, thu phóng, chuyển động, chân dung/giọng; xem trước xuất video/GIF/Live Photo/âm. Một số định dạng cần FFmpeg, HDR theo thiết bị. Nhập ảnh/video/âm từ kệ vào thư viện giữ dự án/dòng thời gian.
 - **Ảnh, âm và PDF:** Từ Cài đặt. Ảnh 9 thao tác cục bộ và xuất lô/ZIP; âm 27 gồm trộn, chuẩn LUFS, xử lý nhiễu, cần FFmpeg/ffprobe; PDF 14, Office cần LibreOffice/OpenOffice.
 - **Bản tin hằng ngày:** Chọn một trong 8 mẫu và các chỉ số trong Cài đặt, xem trước rồi xuất PNG thủ công hoặc vào giờ hằng ngày. Chỉ số không có dữ liệu không được hiển thị như số 0 đã đo.
@@ -249,7 +264,7 @@ Mô-đun Ghi chú không giữ bản sao cục bộ thứ hai; Apple Notes là h
 - **Lịch:** Quyền Lịch và Lời nhắc được yêu cầu riêng khi mở lần đầu; sự kiện và lời nhắc được làm mới sau tạo, xóa hoặc hoàn thành.
 - **Vị trí:** Xin một lần không theo dõi; tìm/lưu/xóa nơi khác Cài đặt.
 - **Tệp:** Bookmark giới hạn quyền; chuyển không chép gốc.
-- **Bảng nhớ:** Mới bật lịch sử/liên kết riêng. Mỗi `changeCount` tối đa một liên kết tại máy; không log query, không clear/declare/write, không thay bảng nhớ liên thiết bị.
+- **Bảng nhớ:** Cài đặt mới bật lịch sử và Thao tác nhanh (quản lý phát hiện liên kết tại máy) bằng công tắc riêng. Mỗi `changeCount` tối đa một liên kết tại máy; không log query, không clear/declare/write, không thay bảng nhớ liên thiết bị.
 - **Thao tác Nhanh:** Cục bộ mỗi `changeCount` và tải/AirDrop xong; modifier/chuột bên có thể cần theo dõi đầu vào. Cử chỉ sao chép còn gửi ⌘C tổng hợp cần Accessibility. Nhận không mạng, mở/tìm/dịch/lưu chỉ nhấp/phím. Danh sách chặn/loại cho sao chép, công tắc chung cả chuyển.
 - **Trạng thái AI:** Phát hiện tự động chỉ đọc sự kiện có cấu trúc và siêu dữ liệu hoạt động cục bộ cần để xác định trạng thái tác vụ.
 - **Giọng nói:** Chỉ truy cập micrô và nhận dạng sau hành động rõ ràng của người dùng. Ghi âm, bản chép gốc và văn bản đã xử lý được quản lý tại máy; văn bản chỉ gửi đến mô hình cục bộ, nhà cung cấp từ xa hoặc hồ sơ CLI đã chọn, còn thông tin đăng nhập từ xa được giữ trong cơ sở dữ liệu riêng.

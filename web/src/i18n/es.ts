@@ -89,8 +89,8 @@ export const es = createCatalog({
       clipboard: {
         name: 'Portapapeles',
         caption:
-          "Busca en el historial local y en el texto de las imágenes. Filtra por tipo o aplicación, guarda favoritos y envía entradas a Notas rápidas.",
-        points: ['Historial dentro de la isla', 'Filtrado por tipo', 'Notas rápidas y favoritos'],
+          "Busca en el historial local y en el texto de las imágenes. Filtra por tipo o aplicación, guarda favoritos y envía entradas a Notas rápidas. Activa Pegado secuencial para recopilar texto, imágenes y archivos en orden de copia y pegarlos uno a uno con atajos personalizables o desde la barra de menús.",
+        points: ["Historial dentro de la isla", "Filtrado por tipo", "Cola de pegado secuencial"],
       },
       aiMonitor: {
         name: 'Monitor de IA',
@@ -136,7 +136,7 @@ export const es = createCatalog({
       toolbox: {
         name: 'Utilidades',
         caption:
-          'Temporizador de concentración, mantener la pantalla activa, limpieza de pantalla y teclado que bloquea también F1-F12, teleprónter, espejo y Papelera en una página. Pausa, reanuda o reinicia el Pomodoro y sigue su progreso en las vistas compactas horizontal y vertical. Inicia la limpieza de archivos innecesarios desde las utilidades con tus ajustes de limpieza del sistema y sigue el progreso y los resultados en la isla. El nombre del temporizador solo se aplica a la sesión actual y vuelve al predeterminado cuando termina o se cancela. En la isla contraída, el sol indica que la pantalla se mantiene encendida y el portátil que se impide el reposo por inactividad. Usa varias cuentas atrás con nombre junto al temporizador Pomodoro. Puedes pausar, reanudar o cancelar cada una. La muesca muestra la que acaba primero y la isla flotante, hasta dos filas. Mantener la pantalla activa desactiva el reposo del sistema al encenderse y permite el reposo normal al apagarse, independientemente del estado anterior. Si sales de zisla con la función activada, el reposo del sistema sigue desactivado. Para restablecerlo, vuelve a abrir zisla, activa la función y desactívala.',
+          'Temporizador de concentración, mantener la pantalla activa, limpieza de pantalla y teclado que bloquea también F1-F12, teleprónter, espejo y Papelera en una página. Pausa, reanuda o reinicia el Pomodoro y sigue su progreso en las vistas compactas horizontal y vertical. Inicia la limpieza de archivos innecesarios desde las utilidades con tus ajustes de limpieza del sistema y sigue el progreso y los resultados en la isla. El nombre del temporizador solo se aplica a la sesión actual y vuelve al predeterminado cuando termina o se cancela. En la isla contraída, el sol indica que la pantalla se mantiene encendida y el portátil que se impide el reposo por inactividad. Usa varias cuentas atrás con nombre junto al temporizador Pomodoro. Puedes pausar, reanudar o cancelar cada una. La muesca muestra la que acaba primero y la isla flotante, hasta dos filas. Al activar Mantener Pantalla Activa se desactiva el ajuste de reposo del sistema. Al apagar la función se vuelve a activar el ajuste si el temporizador «Mac y pantalla activos (temporizador)» está inactivo. Si sales de zisla con la función activada, el reposo del sistema sigue desactivado. Para restablecerlo, vuelve a abrir zisla, activa la función y desactívala. «Mac y pantalla activos (temporizador)» está activado por defecto. Mantiene la pantalla encendida e impide el reposo por inactividad o con la tapa cerrada durante el tiempo elegido (30 minutos por defecto). Concede la autorización de administrador si se solicita. Puedes consultar el tiempo restante o cancelar antes.',
         points: ['Temporizador de concentración', 'Bloquea F1-F12 durante la limpieza', 'Teleprompter y espejo'],
       },
       system: {
@@ -257,6 +257,11 @@ export const es = createCatalog({
           "Muestra opcionalmente fecha, estado y reproducción en la pantalla bloqueada de macOS.",
         detail: "Activación voluntaria · No roba el foco",
       },
+      localPlugins: {
+        title: "Complementos locales",
+        description: "En Ajustes → Otros → Complementos, selecciona una carpeta o un ZIP, o arrástralo a la página para instalarlo. Elige Probar para ver el mensaje del complemento y Eliminar para quitarlo.",
+        detail: "Carpeta o ZIP · Arrastrar y soltar · Gestión local",
+      },
       recommendedTools: {
         title: 'Apps recomendadas',
         description:
@@ -338,6 +343,19 @@ export const es = createCatalog({
         "shortcuts": "Command+1…9 y Command+0 siguen el orden de acciones. Las configuraciones nuevas añaden Command+N para la primera; Command+Delete cierra. Se conservan los atajos guardados y borrados.",
         "permissions": "Historial y reconocimiento son locales. Los disparadores de modificador/ratón necesitan Monitorización de entrada; el gesto opcional de copia necesita Accesibilidad. Traducir usa el servicio elegido.",
         "output": "Historial en datos locales. Guardar texto/imagen usa Ajustes → Ubicación de guardado → Acciones rápidas; nuevo valor: ~/Downloads/quick."
+      },
+      "clipboard-paste-queue": {
+        "title": "Pegado secuencial",
+        "summary": "Recopila texto, imágenes y archivos, incluidos los duplicados, y pégalos uno a uno en el orden de copia. El pegado secuencial está desactivado de forma predeterminada.",
+        "entry": "Activa Pegado secuencial en Ajustes → Funciones → Medios y archivos. Personaliza los atajos en Ajustes → Información → Otros.",
+        "steps": [
+          "Pulsa una vez el atajo «Iniciar o detener la recopilación» o elige «Empezar a recopilar» desde el icono de zisla en la barra de menús.",
+          "Copia los elementos en orden y vuelve a pulsar el mismo atajo o finaliza la recopilación desde la barra de menús. La Isla dinámica avisa al iniciar o detener la recopilación y cada vez que se añade un elemento a la cola.",
+          "Enfoca un destino que admita pegar y elige «Pegar siguiente elemento» en la barra de menús o pulsa su atajo una vez por elemento. Usa la barra de menús o tu atajo de «Vaciar cola» para borrar los elementos restantes."
+        ],
+        "shortcuts": "Los atajos predeterminados son ⌃⇧⌘D para «Iniciar o detener la recopilación», ⌃⇧⌘P para «Pegar siguiente elemento» y ⌃⇧⌘R para «Vaciar cola». Cada atajo requiere Control, Mayúsculas, Comando y una letra disponible, y puede borrarse en cualquier momento. Los atajos no válidos, en conflicto o no disponibles se borran automáticamente y se notifican en la Isla dinámica. Comando+V sigue siendo el atajo de pegado del sistema.",
+        "permissions": "Pegar requiere permiso de Accesibilidad de macOS. Command+V pega en el campo actual, incluidos los campos de contraseña y los editores personalizados. La recopilación omite las apps de origen excluidas en Acciones rápidas y las copias marcadas como privadas o temporales.",
+        "output": "Las Acciones rápidas para el contenido copiado se pausan durante la recopilación y se reanudan con la primera copia posterior. La cola se guarda en memoria y se vacía al desactivar la función. Si el destino o el portapapeles cambian antes del envío, o si el envío falla, el elemento sigue en la cola. Se conserva cualquier copia posterior. No se recuperan las copias sobrescritas entre dos comprobaciones del portapapeles."
       },
       "capture": {
         "title": "Captura y edita la pantalla",
@@ -455,6 +473,19 @@ export const es = createCatalog({
         "shortcuts": "Command+Tab cambia de app. Las notas usan Command mantenido por defecto, configurable en Ajustes.",
         "permissions": "Vistas: Accesibilidad y Grabación de pantalla. Detectar ventanas usa Accesibilidad; capturas adjuntas Grabación de pantalla.",
         "output": "Notas y capturas en datos locales de bandeja bajo ~/Library/Application Support/zisla."
+      },
+      "timed-idle-sleep": {
+        "title": "Mac y pantalla activos (temporizador)",
+        "summary": "Mantén la pantalla encendida e impide el reposo por inactividad o con la tapa cerrada durante el tiempo que elijas.",
+        "entry": "Ajustes → Funciones → Herramientas y monitorización",
+        "steps": [
+          "Activa «Caja de Herramientas» si está desactivada. «Mac y pantalla activos (temporizador)» está activado por defecto.",
+          "Abre la Caja de Herramientas y pulsa «Mac y pantalla activos (temporizador)». Elige la duración y pulsa «Iniciar». La duración por defecto es de 30 minutos.",
+          "Consulta el tiempo restante en la Caja de Herramientas. El temporizador mantiene la pantalla encendida e impide el reposo por inactividad o con la tapa cerrada aunque desactives «Mantener Pantalla Activa». Pulsa × para terminar antes o espera a que se agote el tiempo."
+        ],
+        "shortcuts": "Pulsa Retorno en un campo de duración para iniciar el temporizador.",
+        "permissions": "Concede la autorización de administrador si se solicita. La pantalla integrada puede apagarse al cerrar la tapa.",
+        "output": "El temporizador revierte los cambios que hizo en el ajuste de reposo al vencer el plazo, al cancelarlo, al desactivar la función o al salir de zisla si «Mantener Pantalla Activa» está desactivado. Las demás solicitudes de energía activas siguen vigentes mientras la app esté abierta. «Mantener Pantalla Activa» puede dejar desactivado el ajuste de reposo del sistema al salir."
       },
       "desktop-pins": {
         "title": "Elementos fijados al escritorio",

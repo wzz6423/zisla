@@ -35,7 +35,7 @@ for (const locale of siteLocales) await site.loadSiteContent(locale);
 
 const changedFeatureIds = [
   'floatingIsland', 'dailyBriefing', 'userCare', 'contextNotes', 'recording', 'permissions', 'pdf',
-  'imageTools', 'audioTools', 'lockScreen',
+  'imageTools', 'audioTools', 'lockScreen', 'localPlugins',
 ];
 const english = site.getSiteContent('en');
 // Read authored overrides before createCatalog can silently merge missing fields from English.
@@ -113,7 +113,7 @@ const updatedStrings = (content) => [
   ...strings(content.showcase.modules.volumeMixer, 'showcase.modules.volumeMixer'),
   ...['aiMonitor', 'keyboardSound', 'mail', 'system', 'download', 'clipboard', 'quickNotes', 'shelf', 'agenda', 'toolbox', 'dashboard'].map((id) =>
     [`showcase.modules.${id}.caption`, content.showcase.modules[id].caption]),
-  ...['shelf', 'aiMonitor', 'agenda'].flatMap((id) => strings(content.showcase.modules[id].points, `showcase.modules.${id}.points`)),
+  ...['shelf', 'aiMonitor', 'agenda', 'clipboard'].flatMap((id) => strings(content.showcase.modules[id].points, `showcase.modules.${id}.points`)),
   ['showcase.modules.keyboardSound.points.2', content.showcase.modules.keyboardSound.points[2]],
   ...['windowPreviews', 'capture', 'pet', 'copyAssistant'].flatMap((id) =>
     ['description', 'detail'].map((field) =>
@@ -359,7 +359,7 @@ test('keep-awake recovery instructions are authored and rendered in every locale
     if (locale !== 'en') assert.notEqual(caption, english.showcase.modules.toolbox.caption);
     assert.ok(renderInMemory(locale).html.includes(escapedText(caption)), `${locale} must render its keep-awake instructions`);
   }
-  assert.match(english.showcase.modules.toolbox.caption, /allows normal sleep when turned off, regardless of the previous state/);
+  assert.match(english.showcase.modules.toolbox.caption, /disables the system sleep setting when turned on and re-enables it when turned off and no Timed Keep Awake session is active/);
   assert.match(english.showcase.modules.toolbox.caption, /When you quit zisla with this feature on, system sleep remains disabled/);
   assert.match(english.showcase.modules.toolbox.caption, /after reopening zisla, turn the feature on and then off/);
 });
@@ -540,7 +540,7 @@ test('website modules match macOS and standalone media tools live outside the ca
   assert.equal(site.showcaseModuleIds.length, 12);
   assert.deepEqual(site.showcaseModuleGroups.map(({ id }) => id).sort(), [...site.showcaseModuleIds].sort());
   assert.equal(new Set(site.crossModuleFeatureIds).size, site.crossModuleFeatureIds.length);
-  for (const id of ['pdf', 'imageTools', 'audioTools']) {
+  for (const id of ['pdf', 'imageTools', 'audioTools', 'localPlugins']) {
     assert.ok(site.crossModuleFeatureIds.includes(id), `${id} has a standalone capability card`);
     assert.ok(!site.showcaseModuleIds.includes(id), `${id} is not an island module`);
   }
@@ -783,6 +783,7 @@ for (const locale of siteLocales) {
     assert.deepEqual(Object.keys(content.extensions.features).sort(), [...site.crossModuleFeatureIds].sort());
     assert.match(content.extensions.features.recommendedTools.description, /Zshell/);
     assert.doesNotMatch(content.extensions.features.recommendedTools.description, /Quiet\.md/);
+    assert.match(content.extensions.features.localPlugins.description, /ZIP/);
     const authored = new Map(strings(authoredCatalogs.get(locale), '').map(([path, value]) => [path.slice(1), value]));
     const baseline = new Map(updatedStrings(english));
     for (const [path, value] of updatedStrings(content)) {
@@ -896,6 +897,180 @@ test('desktop pin instructions are authored and rendered in all languages', () =
       if (locale !== 'en') assert.notDeepEqual(guide[field], englishGuide[field], `${locale}: ${field}`);
       assert.ok(values.every((value) => html.includes(escapedText(value))), `${locale}: rendered ${field}`);
     }
+  }
+});
+
+const timedAwakeTerms = {
+  ar: [/الغطاء/, /إذن المسؤول/],
+  de: [/Deckel/, /Administratoranfrage/],
+  en: [/lid (?:is )?closed/, /administrator approval/],
+  es: [/tapa/, /autorización de administrador/],
+  fr: [/capot/, /autorisation d’administrateur/],
+  id: [/penutup/, /izin administrator/],
+  it: [/coperchio/, /autorizzazione di amministratore/],
+  ja: [/蓋/, /管理者/],
+  ko: [/덮개/, /관리자 권한/],
+  nl: [/deksel/, /beheerdersrechten/],
+  'pt-BR': [/tampa/, /autorização de administrador/],
+  ru: [/крышк/, /права администратора/],
+  th: [/ปิดฝา/, /สิทธิ์ผู้ดูแลระบบ/],
+  tr: [/kapa[kğ]/i, /yönetici izni/],
+  vi: [/đóng nắp/, /quyền quản trị viên/],
+  'zh-Hans': [/合盖/, /管理员权限/],
+  'zh-Hant': [/上蓋/, /管理員權限/],
+};
+
+test('timed keep awake instructions are authored, rendered and documented in all languages', () => {
+  const baseline = english.help.guides['timed-idle-sleep'];
+  assert.match(baseline.summary, /Keep the display on and prevent sleep while idle or with the lid closed/);
+  assert.match(baseline.steps[0], /“Timed Keep Awake” is on by default/);
+  for (const locale of siteLocales) {
+    const guide = authoredCatalogs.get(locale)?.help?.guides?.['timed-idle-sleep'];
+    assert.ok(guide, locale);
+    assert.equal(guide.steps.length, 3, locale);
+    const strings = readFileSync(new URL(
+      `../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url
+    ), 'utf8');
+    const toolbox = strings.match(/^"小工具" = "([^"]+)";$/m)?.[1] ?? '小工具';
+    const keepDisplayAwake = strings.match(/^"保持亮屏" = "([^"]+)";$/m)?.[1] ?? '保持亮屏';
+    const timedKeepAwake = strings.match(/^"限时亮屏防休眠" = "([^"]+)";$/m)?.[1];
+    const [enable, start, cancel] = guide.steps;
+    const [lid, authorization] = timedAwakeTerms[locale];
+    assert.equal(guide.title, timedKeepAwake, `${locale}: guide uses the app's timed keep-awake name`);
+    assert.ok(enable.includes(toolbox) && enable.indexOf(toolbox) < enable.indexOf(guide.title),
+      `${locale}: explain the Toolbox prerequisite before the timed switch`);
+    assert.ok(start.includes(guide.title), `${locale}: the Toolbox button uses the same name`);
+    assert.ok(cancel.includes(keepDisplayAwake) && cancel.includes('×'),
+      `${locale}: explain how to end a timer that outlives Keep Display Awake`);
+    assert.match(guide.summary, lid, `${locale}: explain that the timer keeps the Mac awake with the lid closed`);
+    assert.match(cancel, lid, `${locale}: keep lid protection when the manual toggle is switched off`);
+    assert.match(guide.permissions, authorization, `${locale}: explain administrator approval`);
+    const html = renderHelpInMemory(locale).html;
+    for (const field of Object.keys(baseline)) {
+      const values = [guide[field]].flat();
+      assert.ok(values.every((value) => typeof value === 'string' && value.trim().length > 0), `${locale}: ${field}`);
+      if (locale !== 'en') assert.notDeepEqual(guide[field], baseline[field], `${locale}: ${field}`);
+      assert.ok(values.every((value) => html.includes(escapedText(value))), `${locale}: rendered ${field}`);
+    }
+    const directory = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
+    const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
+    for (const path of [directory + readme, directory + 'mac/' + readme]) {
+      const contents = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+      assert.ok(contents.includes(enable), `${locale}: ${path} documents the Toolbox prerequisite`);
+      assert.ok(contents.includes(start), `${locale}: ${path} documents starting the timer`);
+      assert.ok(contents.includes(cancel), `${locale}: ${path} documents the running timer and cancellation`);
+      assert.ok(contents.includes(guide.permissions), `${locale}: ${path} documents permission and hardware limits`);
+      const restore = contents.split(guide.permissions, 2)[1]?.split('|', 1)[0].trim();
+      assert.ok(restore && guide.output.startsWith(restore), `${locale}: ${path} documents restoring timed changes`);
+    }
+  }
+});
+
+test('timed idle sleep guidance distinguishes expiry from app exit', () => {
+  const output = english.help.guides['timed-idle-sleep'].output;
+  assert.match(output, /restores any sleep setting it changed when it expires, is canceled, is switched off, or when you quit zisla if Keep Display Awake is off\./);
+  assert.match(output, /Other power requests stay active while the app is running\./);
+  assert.match(output, /Keep Display Awake can leave the system sleep setting disabled after exit\./);
+  const arabicOutput = authoredCatalogs.get('ar').help.guides['timed-idle-sleep'].output;
+  assert.match(arabicOutput, /^يتراجع zisla عن تغييرات المؤقت في إعداد السكون عند انتهاء المدة أو إلغاء المؤقت أو إيقاف الميزة أو الخروج من التطبيق، بشرط أن تكون ميزة «إبقاء الشاشة نشطة» متوقفة\./);
+  assert.match(arabicOutput, /تبقى طلبات الطاقة الأخرى سارية أثناء عمل التطبيق\./);
+  assert.match(arabicOutput, /قد يظل إعداد سكون النظام معطّلًا بسبب «إبقاء الشاشة نشطة» بعد الخروج\./);
+});
+
+test('timed keep awake homepage intro is authored and rendered in all languages', () => {
+  const englishCaption = english.showcase.modules.toolbox.caption;
+  assert.match(englishCaption, /Timed Keep Awake is on by default/);
+  assert.match(englishCaption, /keep the display on and prevent sleep while idle or with the lid closed/);
+  assert.match(englishCaption, /The default is 30 minutes/);
+  assert.match(englishCaption, /time left or cancel early/);
+  for (const locale of siteLocales) {
+    const caption = authoredCatalogs.get(locale)?.showcase?.modules?.toolbox?.caption;
+    assert.equal(typeof caption, 'string', `${locale} must author its toolbox caption`);
+    assert.equal(site.getSiteContent(locale).showcase.modules.toolbox.caption, caption, `${locale} avoids fallback`);
+    const strings = readFileSync(new URL(
+      `../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url
+    ), 'utf8');
+    const timedKeepAwake = strings.match(/^"限时亮屏防休眠" = "([^"]+)";$/m)?.[1];
+    assert.ok(timedKeepAwake && caption.includes(timedKeepAwake),
+      `${locale} homepage toolbox intro names Timed Keep Awake in its native wording`);
+    const timedCaption = caption.slice(caption.indexOf(timedKeepAwake));
+    const [lid, authorization] = timedAwakeTerms[locale];
+    assert.match(timedCaption, lid, `${locale} homepage explains lid-close sleep prevention`);
+    assert.match(timedCaption, authorization, `${locale} homepage explains administrator approval`);
+    assert.match(caption, /(?<!\d)30(?!\d)/,
+      `${locale} homepage toolbox intro states the 30-minute default duration`);
+    if (locale !== 'en') {
+      assert.notEqual(caption, englishCaption, `${locale} translates its toolbox caption`);
+      assert.ok(!caption.includes('Timed Keep Awake'),
+        `${locale} does not fall back to English for Timed Keep Awake`);
+    }
+    assert.ok(renderInMemory(locale).html.includes(escapedText(caption)),
+      `${locale} renders the Timed Keep Awake intro on the homepage`);
+  }
+});
+
+test('sequential paste uses authored homepage copy, guides, and matching READMEs in every locale', () => {
+  const id = 'clipboard-paste-queue';
+  const englishGuide = english.help.guides[id];
+  const englishClipboard = english.showcase.modules.clipboard;
+  assert.match(englishClipboard.caption, /Sequential Paste.*copy order.*shortcuts.*menu bar/);
+  assert.match(englishClipboard.points[2], /Sequential Paste/);
+  assert.match(englishGuide.shortcuts, /Start or Stop Collecting.*⌃⇧⌘D.*Paste Next.*⌃⇧⌘P.*Clear Queue.*⌃⇧⌘R.*cleared automatically.*Dynamic Island/);
+  assert.match(englishGuide.steps[1], /Dynamic Island.*starts.*item joins.*stops/);
+  assert.match(englishGuide.output, /Quick Actions.*pause during collection.*resume with the next copy/);
+  assert.match(englishGuide.permissions, /Command\+V.*current input.*password fields.*custom editors/);
+
+  for (const locale of siteLocales) {
+    const clipboard = authoredCatalogs.get(locale)?.showcase?.modules?.clipboard;
+    assert.ok(clipboard?.points?.[2], `${locale}: homepage sequential paste point`);
+    if (locale !== 'en') {
+      assert.notEqual(clipboard.points[2], englishClipboard.points[2], `${locale}: translated homepage point`);
+    }
+    const homeHtml = renderInMemory(locale).html;
+    assert.ok(homeHtml.includes(escapedText(clipboard.caption)), `${locale}: rendered homepage caption`);
+    assert.ok(homeHtml.includes(escapedText(clipboard.points[2])), `${locale}: rendered homepage point`);
+
+    const guide = authoredCatalogs.get(locale)?.help?.guides?.[id];
+    assert.ok(guide, locale);
+    assert.equal(guide.steps.length, 3, locale);
+    for (const key of ['⌃⇧⌘D', '⌃⇧⌘P', '⌃⇧⌘R']) {
+      assert.ok(guide.shortcuts.includes(key), locale + ': default ' + key);
+    }
+    const localization = readFileSync(new URL(
+      '../../mac/Resources/Localization/' + locale + '.lproj/Localizable.strings', import.meta.url
+    ), 'utf8');
+    const appLabel = (key) => {
+      const match = localization.match(new RegExp('^"' + key + '" = "([^"]+)";$', 'm'));
+      assert.ok(match, locale + ': missing app label for ' + key);
+      return match[1];
+    };
+    const shortcutPath = [appLabel('信息'), appLabel('其他')].join(locale === 'ar' ? ' ← ' : ' → ');
+    assert.ok(guide.entry.includes(shortcutPath), locale + ': app shortcut settings path');
+    assert.ok(guide.steps[0].includes(appLabel('开始或停止收集')), locale + ': shared shortcut label');
+    assert.ok(guide.steps[1].includes(appLabel('灵动岛')), locale + ': collection feedback');
+    assert.ok(guide.output.includes(appLabel('快捷操作')), locale + ': copied content routing');
+    const html = renderHelpInMemory(locale).html;
+    assert.ok(html.includes(`id="guide-${id}"`), locale);
+    for (const field of Object.keys(englishGuide)) {
+      const values = [guide[field]].flat();
+      assert.ok(values.every((value) => typeof value === 'string' && value.trim().length > 0), `${locale}: ${field}`);
+      if (locale !== 'en') {
+        assert.ok(values.every((value, index) => value !== [englishGuide[field]].flat()[index]), `${locale}: ${field}`);
+      }
+      assert.ok(values.every((value) => html.includes(escapedText(value))), `${locale}: rendered ${field}`);
+    }
+    const root = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
+    const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
+    const doc = (path) => readFileSync(new URL('../../' + root + path, import.meta.url), 'utf8');
+    const macDoc = doc('mac/' + readme);
+    assert.ok(doc(readme).includes(guide.summary), locale);
+    assert.ok(macDoc.includes(guide.entry), `${locale}: mac README entry`);
+    for (const step of guide.steps) {
+      assert.ok(macDoc.includes(step), `${locale}: mac README step`);
+    }
+    assert.ok(macDoc.includes(guide.shortcuts), `${locale}: mac README shortcuts`);
+    assert.ok(guide.permissions.includes('Command+V'), `${locale}: direct paste behavior`);
+    assert.ok(macDoc.includes(guide.permissions), `${locale}: mac README paste behavior`);
   }
 });
 

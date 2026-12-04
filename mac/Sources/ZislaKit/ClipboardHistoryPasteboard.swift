@@ -48,41 +48,84 @@ public enum ClipboardHistoryPasteboard {
         to pasteboard: NSPasteboard = .general,
         onlyIfChangeCount expectedChangeCount: Int? = nil
     ) -> Bool {
-        if let expectedChangeCount, pasteboard.changeCount != expectedChangeCount { return false }
-        switch content {
-        case .text(let value):
-            pasteboard.clearContents()
-            return pasteboard.setString(value, forType: .string)
-        case .image(let data):
-            pasteboard.clearContents()
-            return pasteboard.setData(data, forType: .png)
-        case .file(let reference):
-            return writeFile(reference, to: pasteboard)
+        write(content, to: pasteboard, expectedChangeCount: expectedChangeCount, temporary: false)?.succeeded == true
+    }
+
+    struct WriteResult {
+        let changeCount: Int
+        let succeeded: Bool
+    }
+
+    struct Snapshot {
+        let changeCount: Int
+        let items: [NSPasteboardItem]
+
+        func restore(to pasteboard: NSPasteboard, replacing expectedChangeCount: Int) -> WriteResult? {
+            guard pasteboard.changeCount == expectedChangeCount else { return nil }
+            let version = pasteboard.prepareForNewContents(with: .currentHostOnly)
+            let restored = pasteboard.changeCount == version && (items.isEmpty || pasteboard.writeObjects(items))
+            return WriteResult(changeCount: version, succeeded: restored)
         }
     }
 
-    /// Writes a file item back to the pasteboard: resolves the bookmark to restore
-    /// the security scope before writing the file URL; falls back to the saved URL if
-    /// the bookmark is stale.
-    private static func writeFile(
-        _ reference: ClipboardFileReference,
-        to pasteboard: NSPasteboard
-    ) -> Bool {
-        var stale = false
-        let resolved = try? URL(
-            resolvingBookmarkData: reference.bookmark,
-            options: [.withSecurityScope, .withoutUI],
-            relativeTo: nil,
-            bookmarkDataIsStale: &stale
-        )
-        let url = (resolved ?? reference.url).standardizedFileURL
-        guard url.isFileURL, FileManager.default.fileExists(atPath: url.path) else {
-            return false
+    static func snapshot(for pasteboard: NSPasteboard) -> Snapshot? {
+        let changeCount = pasteboard.changeCount
+        guard let sourceItems = pasteboard.pasteboardItems,
+              sourceItems.allSatisfy({ !$0.types.isEmpty && Set($0.types).isDisjoint(with: ignoredTypes) }) else { return nil }
+        var items: [NSPasteboardItem] = []
+        for item in sourceItems {
+            // AppKit binds original items to their owner; copy all representations before taking ownership.
+            let copy = NSPasteboardItem()
+            for type in item.types {
+                guard let data = item.data(forType: type), copy.setData(data, forType: type) else { return nil }
+            }
+            items.append(copy)
         }
-        let accessing = url.startAccessingSecurityScopedResource()
-        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-        pasteboard.clearContents()
-        return pasteboard.writeObjects([url as NSURL])
+        guard pasteboard.changeCount == changeCount else { return nil }
+        return Snapshot(changeCount: changeCount, items: items)
+    }
+
+    static func stage(
+        _ content: ClipboardHistoryContent,
+        to pasteboard: NSPasteboard,
+        replacing changeCount: Int
+    ) -> WriteResult? {
+        write(content, to: pasteboard, expectedChangeCount: changeCount, temporary: true)
+    }
+
+    private static func write(
+        _ content: ClipboardHistoryContent,
+        to pasteboard: NSPasteboard,
+        expectedChangeCount: Int?,
+        temporary: Bool
+    ) -> WriteResult? {
+        func commit(_ populate: () -> Bool) -> WriteResult? {
+            if let expectedChangeCount, pasteboard.changeCount != expectedChangeCount { return nil }
+            let changeCount = temporary ? pasteboard.prepareForNewContents(with: .currentHostOnly) : pasteboard.clearContents()
+            let succeeded = pasteboard.changeCount == changeCount && populate()
+                && (!temporary || (pasteboard.changeCount == changeCount && pasteboard.setData(Data(), forType: transientType)))
+            return WriteResult(changeCount: changeCount, succeeded: succeeded)
+        }
+
+        switch content {
+        case .text(let value):
+            return commit { pasteboard.setString(value, forType: .string) }
+        case .image(let data):
+            return commit { pasteboard.setData(data, forType: .png) }
+        case .file(let reference):
+            var stale = false
+            let resolved = try? URL(
+                resolvingBookmarkData: reference.bookmark,
+                options: [.withSecurityScope, .withoutUI],
+                relativeTo: nil,
+                bookmarkDataIsStale: &stale
+            )
+            let url = (resolved ?? reference.url).standardizedFileURL
+            guard url.isFileURL, FileManager.default.fileExists(atPath: url.path) else { return nil }
+            let accessing = url.startAccessingSecurityScopedResource()
+            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+            return commit { pasteboard.writeObjects([url as NSURL]) }
+        }
     }
 
     private static func pngData(fromTIFF data: Data) -> Data? {
@@ -90,8 +133,9 @@ public enum ClipboardHistoryPasteboard {
         return image.representation(using: .png, properties: [:])
     }
 
+    private static let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
     private static let ignoredTypes: Set<NSPasteboard.PasteboardType> = [
-        NSPasteboard.PasteboardType("org.nspasteboard.TransientType"),
+        transientType,
         NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"),
         NSPasteboard.PasteboardType("org.nspasteboard.AutoGeneratedType"),
     ]

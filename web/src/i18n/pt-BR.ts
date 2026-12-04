@@ -89,8 +89,8 @@ export const ptBR = createCatalog({
       clipboard: {
         name: 'Clipboard',
         caption:
-          "Pesquise o histórico local e texto em imagens. Filtre por tipo ou aplicativo, salve favoritos e envie itens para Notas rápidas.",
-        points: ['Histórico dentro da ilha', 'Filtro por tipo', 'Notas rápidas e favoritos'],
+          "Pesquise o histórico local e texto em imagens. Filtre por tipo ou aplicativo, salve favoritos e envie itens para Notas rápidas. Ative a Colagem em sequência para reunir textos, imagens e arquivos na ordem de cópia e colá-los um por vez com atalhos personalizáveis ou pela barra de menus.",
+        points: ["Histórico dentro da ilha", "Filtro por tipo", "Fila de colagem em sequência"],
       },
       aiMonitor: {
         name: 'Monitor de IA',
@@ -136,7 +136,7 @@ export const ptBR = createCatalog({
       toolbox: {
         name: 'Utilitários',
         caption:
-          'Temporizador de foco, manter a tela ligada, limpeza de tela e de teclado que também bloqueia F1-F12, teleprompter, espelho e Lixo na mesma página. Pause, continue ou reinicie o Pomodoro e acompanhe o progresso nas visualizações compactas horizontal e vertical. Inicie a limpeza de arquivos desnecessários nos utilitários com suas configurações de limpeza do sistema e acompanhe o progresso e os resultados na ilha. O nome do temporizador vale apenas para a sessão atual e volta ao padrão quando ela termina ou é cancelada. Na ilha recolhida, o sol indica que a tela continua ligada e o notebook indica que o repouso por inatividade está bloqueado. Use várias contagens regressivas com nome junto com o Pomodoro. Pause, retome ou cancele cada uma. O recorte da tela mostra a próxima a terminar, e a ilha flutuante mostra até duas linhas. Manter a tela acordada desativa o repouso do sistema ao ligar e permite o repouso normal ao desligar, independentemente do estado anterior. Se você sair do zisla com o recurso ativado, o repouso do sistema continuará desativado. Para restaurá-lo, reabra o zisla, ative o recurso e depois desative-o.',
+          'Temporizador de foco, manter a tela ligada, limpeza de tela e de teclado que também bloqueia F1-F12, teleprompter, espelho e Lixo na mesma página. Pause, continue ou reinicie o Pomodoro e acompanhe o progresso nas visualizações compactas horizontal e vertical. Inicie a limpeza de arquivos desnecessários nos utilitários com suas configurações de limpeza do sistema e acompanhe o progresso e os resultados na ilha. O nome do temporizador vale apenas para a sessão atual e volta ao padrão quando ela termina ou é cancelada. Na ilha recolhida, o sol indica que a tela continua ligada e o notebook indica que o repouso por inatividade está bloqueado. Use várias contagens regressivas com nome junto com o Pomodoro. Pause, retome ou cancele cada uma. O recorte da tela mostra a próxima a terminar, e a ilha flutuante mostra até duas linhas. Ativar Manter Tela Acordada desativa o ajuste de repouso do sistema. Desativar o recurso reativa esse ajuste se o timer de Mac e tela ativos estiver parado. Se você sair do zisla com o recurso ativado, o repouso do sistema continuará desativado. Para restaurá-lo, reabra o zisla, ative o recurso e depois desative-o. “Mac e tela ativos com timer” vem ativado por padrão. Mantém a tela ligada e evita o repouso por inatividade ou com a tampa fechada durante o tempo escolhido (30 minutos por padrão). Conceda a autorização de administrador se for solicitada. Consulte o tempo restante ou cancele antes.',
         points: ['Temporizador de foco', 'Bloqueia F1-F12 durante a limpeza', 'Teleprompter e espelho'],
       },
       system: {
@@ -257,6 +257,11 @@ export const ptBR = createCatalog({
           "Mostre opcionalmente data, estado e reprodução na tela bloqueada do macOS.",
         detail: "Ativação opcional · Não rouba o foco",
       },
+      localPlugins: {
+        title: "Plug-ins locais",
+        description: "Em Ajustes → Outros → Plug-ins, selecione uma pasta ou um ZIP, ou arraste o item para a página para instalá-lo. Use Testar para ver a mensagem do plug-in e Excluir para removê-lo.",
+        detail: "Pasta ou ZIP · Arrastar e soltar · Gerenciamento local",
+      },
       recommendedTools: {
         title: 'Apps recomendados',
         description:
@@ -338,6 +343,19 @@ export const ptBR = createCatalog({
         "shortcuts": "Command+1…9 e Command+0 seguem a ordem das ações. Novas configurações também usam Command+N para a primeira; Command+Delete fecha. Atalhos salvos ou apagados são mantidos.",
         "permissions": "Histórico e reconhecimento são locais. Modificadores/botões do mouse usam Monitoramento de Entrada; o gesto opcional de cópia usa Acessibilidade. Tradução usa o serviço escolhido.",
         "output": "Histórico nos dados locais. Salvar texto/imagem usa Ajustes → Local de salvamento → Ações rápidas; novo padrão: ~/Downloads/quick."
+      },
+      "clipboard-paste-queue": {
+        "title": "Colagem em sequência",
+        "summary": "Reúna textos, imagens e arquivos, inclusive cópias repetidas, e cole um item por vez na ordem em que os copiou. A colagem em sequência vem desativada.",
+        "entry": "Ative a Colagem em sequência em Ajustes → Recursos → Mídia e arquivos. Personalize os atalhos em Ajustes → Informações → Outros.",
+        "steps": [
+          "Pressione uma vez o atalho “Iniciar ou parar a coleta” ou escolha “Iniciar Coleta” no ícone do zisla na barra de menus.",
+          "Copie os itens na ordem desejada e pressione o mesmo atalho novamente ou conclua a coleta pela barra de menus. A Ilha Dinâmica avisa quando a coleta começa ou termina e a cada item adicionado à fila.",
+          "Coloque o foco em um destino que aceite colagem e escolha “Colar Próximo Item” na barra de menus ou pressione seu atalho uma vez por item. Use a barra de menus ou o atalho de “Limpar Fila” para limpar os itens restantes."
+        ],
+        "shortcuts": "Os atalhos padrão são ⌃⇧⌘D para “Iniciar ou parar a coleta”, ⌃⇧⌘P para “Colar Próximo Item” e ⌃⇧⌘R para “Limpar Fila”. Cada atalho exige Control, Shift, Command e uma letra disponível, e pode ser limpo a qualquer momento. Atalhos inválidos, conflitantes ou indisponíveis são limpos automaticamente e exibem um aviso na Ilha Dinâmica. Command+V continua sendo o atalho do sistema para colar.",
+        "permissions": "Para colar, conceda acesso de Acessibilidade no macOS. Command+V cola no campo atual, incluindo campos de senha e editores personalizados. A coleta ignora apps de origem excluídos nas Ações rápidas e cópias marcadas como privadas ou temporárias.",
+        "output": "As Ações rápidas para conteúdo copiado ficam pausadas durante a coleta e voltam na primeira cópia após o término. A fila fica na memória e é esvaziada ao desativar a função. Se o destino ou a área de transferência mudar antes do envio, ou se o envio falhar, o item fica disponível para nova tentativa. Uma cópia mais recente é mantida. Cópias sobrescritas entre duas verificações não podem ser recuperadas."
       },
       "capture": {
         "title": "Capture e edite a tela",
@@ -455,6 +473,19 @@ export const ptBR = createCatalog({
         "shortcuts": "Command+Tab muda apps. Notas usam Command segurado por padrão, alterável nos Ajustes.",
         "permissions": "Prévias precisam de Acessibilidade e Gravação de Tela. Detectar janela usa Acessibilidade; capturas anexas Gravação de Tela.",
         "output": "Notas e capturas nos dados locais da prateleira em ~/Library/Application Support/zisla."
+      },
+      "timed-idle-sleep": {
+        "title": "Mac e tela ativos com timer",
+        "summary": "Mantenha a tela ligada e evite o repouso por inatividade ou com a tampa fechada durante o período escolhido.",
+        "entry": "Ajustes → Recursos → Ferramentas e monitoramento",
+        "steps": [
+          "Ative “Ferramentas” se estiver desativado. “Mac e tela ativos com timer” vem ativado por padrão.",
+          "Abra Ferramentas e clique em “Mac e tela ativos com timer”. Defina a duração e clique em “Iniciar”. A duração padrão é de 30 minutos.",
+          "Consulte o tempo restante em Ferramentas. O timer mantém a tela ligada e evita o repouso por inatividade ou com a tampa fechada mesmo se você desativar “Manter Tela Acordada”. Clique em × para encerrar antes ou espere o timer terminar."
+        ],
+        "shortcuts": "Pressione Return em um campo de duração para iniciar.",
+        "permissions": "Conceda a autorização de administrador se for solicitada. A tela integrada pode desligar quando a tampa estiver fechada.",
+        "output": "O timer restaura o ajuste de repouso que alterou quando termina, quando você o cancela, quando desativa o recurso ou quando sai do zisla se “Manter Tela Acordada” estiver desativado. As outras solicitações de energia continuam ativas enquanto o app está aberto. “Manter Tela Acordada” pode deixar o ajuste de repouso do sistema desativado após a saída."
       },
       "desktop-pins": {
         "title": "Itens fixados na mesa",

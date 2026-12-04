@@ -709,10 +709,20 @@ struct FeatureSettingsCompatibilityTests {
         let data = Data(#"{"mediaEnabled":false,"fileShelfEnabled":true,"aiProgressEnabled":true,"downloaderEnabled":true,"calendarEnabled":true,"weatherEnabled":true,"updateChecksEnabled":true,"automaticUpdatesEnabled":true,"clipboardDetectionEnabled":false,"sideNoticesEnabled":true,"hoverActivationEnabled":true,"activityNoticeDisplayDuration":"threeSeconds"}"#.utf8)
         let decoded = try JSONDecoder().decode(FeatureSettings.self, from: data)
         #expect(decoded.toolboxEnabled == true)
+        #expect(decoded.timedIdleSleepPreventionEnabled)
         #expect(decoded.toolboxReminderEnabled == true)
         #expect(decoded.focusCountdownIslandEnabled == true)
         #expect(decoded.focusModeNoticeDisplayDuration == .threeSeconds)
         #expect(decoded.mediaEnabled == false)
+    }
+
+    @Test(arguments: [false, true])
+    func explicitTimedKeepAwakeSettingSurvivesARoundTrip(enabled: Bool) throws {
+        var settings = FeatureSettings.default
+        #expect(settings.timedIdleSleepPreventionEnabled)
+        settings.timedIdleSleepPreventionEnabled = enabled
+        let decoded = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(settings))
+        #expect(decoded.timedIdleSleepPreventionEnabled == enabled)
     }
 
     @Test
