@@ -719,6 +719,34 @@ struct SettingsSearchTests {
         #expect(!input.isSearching)
     }
 
+    @Test
+    func clipboardLinkDetectionIsRemovedAndPasteQueueShortcutsUseInformationPage() {
+        var settings = Self.enabledSettings
+        settings.clipboardPasteQueueEnabled = false
+        for language in AppLanguage.allCases {
+            let query = AppLocalization.string("剪贴板链接检测", language: language)
+            #expect(results(query, settings: settings, locale: language.locale).allSatisfy { $0.title != "剪贴板链接检测" })
+
+            let stop = AppLocalization.string("停止收集", language: language)
+            #expect(results(stop, settings: settings, locale: language.locale).contains {
+                $0.section == .informationOthers && $0.anchor == .row(ClipboardPasteQueueShortcutAction.toggleCollection.title)
+            })
+        }
+        #expect(SettingsSection.allCases.last(where: { $0.group == .information }) == .informationOthers)
+        #expect(SettingsSection.informationOthers.isVisible(settings: settings))
+        for enabled in [false, true] {
+            settings.clipboardPasteQueueEnabled = enabled
+            let items = SettingsSearchIndex.items(settings: settings, displayCount: 2)
+            #expect(!items.contains { $0.title == "剪贴板链接检测" })
+            #expect(items.contains { $0.section == .features && $0.title == "剪贴板顺序粘贴" })
+            for action in ClipboardPasteQueueShortcutAction.allCases {
+                let matches = items.filter { $0.title == action.title }
+                #expect(matches.map(\.section) == [.informationOthers])
+                #expect(matches.map(\.anchor) == [.row(action.title)])
+            }
+        }
+    }
+
     private func results(
         _ query: String,
         settings: FeatureSettings = Self.enabledSettings,

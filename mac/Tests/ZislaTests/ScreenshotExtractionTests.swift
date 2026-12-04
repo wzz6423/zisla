@@ -727,7 +727,7 @@ struct ScreenshotExtractionTests {
             let source = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
             controller = ScreenshotEditorWindowController(image: image, screenImage: image, screenCGImage: source,
                                                           screen: nil, captureRect: CGRect(origin: .zero, size: image.size), capturedApplication: nil,
-                                                          settingsStore: settings, onStash: { _, _ in }, writeImageToPasteboard: { _ in false }, onClose: {})
+                                                          settingsStore: settings, onStash: { _, _, _ in }, writeImageToPasteboard: { _ in false }, onClose: {})
             controller.window?.alphaValue = 0
             let hosting = try #require(controller.window?.contentView as? NSHostingView<AppLanguageEnvironment<ScreenshotEditorView>>)
             model = hosting.rootView.content.model

@@ -1,5 +1,6 @@
 import AppKit
 @preconcurrency import ApplicationServices
+import Carbon.HIToolbox
 import CoreGraphics
 import os.log
 
@@ -41,7 +42,7 @@ public struct VoiceTranscriptDelivery {
     public init() {
         pasteboard = .general
         pasteIntoTargetInput = Self.pasteIntoTargetTextInput
-        postPaste = Self.postCommandV
+        postPaste = { Self.postCommandV(to: $0) }
     }
 
     init(
@@ -291,7 +292,7 @@ public struct VoiceTranscriptDelivery {
         )
     }
 
-    private static func postCommandV(to processIdentifier: pid_t) -> Bool {
+    private static func postCommandV(to processIdentifier: pid_t, requireProcessTarget: Bool = false) -> Bool {
         guard let events = commandVEvents() else { return false }
         let sequence = [events.commandDown, events.vDown, events.vUp, events.commandUp]
 
@@ -299,6 +300,11 @@ public struct VoiceTranscriptDelivery {
             to: processIdentifier,
             hasPostEventAccess: CGPreflightPostEventAccess()
         ) { pid in
+            if requireProcessTarget {
+                // A process-directed event cannot be routed to an app that gains focus after validation.
+                for event in sequence { event.postToPid(pid) }
+                return true
+            }
             let isFrontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
             for (index, event) in sequence.enumerated() {
                 if isFrontmost {
@@ -312,6 +318,23 @@ public struct VoiceTranscriptDelivery {
             }
             return true
         }
+    }
+
+    static func hasPastePermission() -> Bool {
+        AXIsProcessTrusted() && CGPreflightPostEventAccess()
+    }
+
+    static func capturePasteTarget(
+        for processIdentifier: pid_t? = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+        frontmostProcessIdentifier: @escaping () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier },
+        postPaste: @escaping (pid_t) -> Bool = { postCommandV(to: $0, requireProcessTarget: true) }
+    ) -> ClipboardPasteQueue.Target? {
+        guard let pid = processIdentifier, pid > 0 else { return nil }
+        // Custom editors and password fields may not expose AX focus or a standard Paste menu item.
+        return ClipboardPasteQueue.Target(
+            isStillFocused: { frontmostProcessIdentifier() == pid },
+            submit: { postPaste(pid) }
+        )
     }
 
     private static func pasteIntoTargetTextInput(
@@ -345,7 +368,7 @@ public struct VoiceTranscriptDelivery {
             processIdentifier: pid,
             isFrontmost: isFrontmost,
             isFocused: getAttribute(candidate, kAXFocusedAttribute) as? Bool == true,
-            postPaste: postCommandV
+            postPaste: { postCommandV(to: $0) }
         ) ? .pasted : .blocked
     }
 

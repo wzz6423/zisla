@@ -66,11 +66,17 @@ npm test
 | `Scene4Bento` | 1920×1080 | 600 | Standalone preview of the quick tool overview |
 | `Scene5Outro` | 1920×1080 | 140 | 117.7–120s, branding, the complete install command, and the matching music credit |
 
-Adjacent scenes use a 16-frame crossfade: the incoming scene starts 16 frames early and fades in over the still-opaque outgoing scene, becoming fully visible at its nominal start. Song progress and the Pomodoro timer use `filmFrame()` to convert to full-film frame numbers. Individual scene compositions are registered with their nominal durations for silent previews. Layout and tool tours in the full film are scaled to scene durations that include crossfades, retaining each scene's final state.
+Adjacent scenes use a 16-frame crossfade driven by a two-grammar transition ledger in `src/transitions.ts`: optical Z-push arrivals for major chapters, alternating directional glide cuts for workflow scenes, and a clean dissolve for the outro. Chapter transitions rotate through three safe-zone lighting motifs (`beams`, `horizon`, `aperture`) with chapter numbers and per-word staggered reveal while keeping the backdrop opaque until the title clears. Song progress and the Pomodoro timer use `filmFrame()` to convert to full-film frame numbers. Individual scene compositions are registered with their nominal durations for silent previews. Layout and tool tours in the full film are scaled to scene durations that include crossfades, retaining each scene's final state.
 
-## Soundtracks
+## Soundtracks and micro-SFX
 
-Both variants use the continuous first 120 seconds of one complete work, preserving the original arrangement with fades only at the beginning and end. The MP3 files are 44.1 kHz stereo at 320 kbps, reduced by 2 dB overall, with a 0.4-second fade-in and a fade-out from 115.8 to 119.6 seconds.
+Both variants use the continuous first 120 seconds of one complete work, preserving the original arrangement with fades only at the beginning and end. The MP3 files are 44.1 kHz stereo at 320 kbps, reduced by 2 dB overall, with a 0.4-second fade-in and a fade-out from 115.8 to 119.6 seconds. In `LaunchFilm`, the soundtrack gently dips during chapter beats (`bgmVolumeAt` in `src/audioEvents.ts`) and is paired with declarative procedural micro-SFX (`public/audio/sfx/*.wav`) synchronized to island reveals, scene transitions, key clicks, screenshot capture, and completion states.
+
+Regenerate the deterministic offline WAV micro-SFX (no external assets or network required):
+
+```bash
+node tools/generate-sfx.mjs
+```
 
 - Funk: [Funkorama by Kevin MacLeod](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100474). This variant is used by the website player.
 - Cinematic: [The Miracle of Flight by Scott Buckley](https://www.scottbuckley.com.au/library/the-miracle-of-flight/).
@@ -97,19 +103,21 @@ Durations come from `src/timeline.ts`; track details and licenses are centralize
 
 ```
 promo/
-├── public/audio/        # Soundtracks
+├── public/audio/        # Soundtracks and deterministic procedural micro-SFX (sfx/*.wav)
 ├── src/
 │   ├── timeline.ts      # FPS, ten scene boundaries, crossfade frames, filmFrame()
+│   ├── transitions.ts   # Two-grammar transition ledger (optical push, alternating glide, dissolve)
+│   ├── audioEvents.ts   # Declarative SFX event map and chapter-beat BGM ducking curve
 │   ├── soundtrack.ts    # Tracks, authors, sources, and licenses
 │   ├── theme.ts         # Dimensions, colors, and font sizes from the app source
-│   ├── motion.ts        # ZislaMotion (inside the island) + FilmMotion (film layer)
+│   ├── motion.ts        # ZislaMotion (inside the island), FilmMotion, and exact exponential curves
 │   ├── content.ts       # Fictional sample data and captions
-│   ├── LaunchFilm.tsx   # Ten-scene sequencing, crossfades, and soundtrack
+│   ├── LaunchFilm.tsx   # Ten-scene sequencing, transitions, soundtrack, and SFX layering
 │   ├── Root.tsx         # Full-film and individual scene composition registration
-│   ├── components/      # Shared island shell, glass, cursor, desktop, terminal, overlays
+│   ├── components/      # Shared island shell, glass, border beam, cursor, desktop, terminal, overlays
 │   ├── modules/         # Island modules, AI statistics, mail, file tools, system monitoring
 │   └── scenes/          # Ten scenes
-└── tools/               # Soundtrack processing script and frame-driven tests
+└── tools/               # Soundtrack processing, offline SFX generator, and frame-driven tests
 ```
 
 ## Conventions

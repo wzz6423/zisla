@@ -7,14 +7,17 @@ public final class ClipboardHistoryMonitor {
     public typealias SourceAppResolver = @MainActor (String) -> ClipboardSourceApp?
 
     public private(set) var isEnabled = false
+    public private(set) var lastPasteboardChangeCount: Int?
     public var onContentCaptured: CaptureHandler?
+    var shouldIgnoreChange: ((Int) -> Bool)?
 
-    private let pasteboard: NSPasteboard
+    let pasteboard: NSPasteboard
     private let pollInterval: TimeInterval
     private let workspaceNotificationCenter: NotificationCenter
     private let sourceAppProvider: SourceAppProvider
     private let sourceAppResolver: SourceAppResolver
-    private var lastPasteboardChangeCount: Int?
+    private var isEnabledInBackground = false
+    private var isCollecting = false
     private var timer: Timer?
     private var applicationObserver: NSObjectProtocol?
     private var trackedSourceApp: ClipboardSourceApp?
@@ -43,6 +46,20 @@ public final class ClipboardHistoryMonitor {
     }
 
     public func setEnabled(_ enabled: Bool) {
+        isEnabledInBackground = enabled
+        updateMonitoring()
+    }
+
+    func setCollecting(_ collecting: Bool) {
+        guard collecting != isCollecting else { return }
+        isCollecting = collecting
+        let wasEnabled = isEnabled
+        updateMonitoring()
+        if wasEnabled, isEnabled { schedulePoll() }
+    }
+
+    private func updateMonitoring() {
+        let enabled = isEnabledInBackground || isCollecting
         guard enabled != isEnabled else { return }
         isEnabled = enabled
         if enabled {
@@ -62,12 +79,7 @@ public final class ClipboardHistoryMonitor {
                     self.trackedSourceApp = sourceApp
                 }
             }
-            let timer = Timer(timeInterval: pollInterval, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.pollNow() }
-            }
-            timer.tolerance = min(0.2, pollInterval / 2)
-            self.timer = timer
-            RunLoop.main.add(timer, forMode: .common)
+            schedulePoll()
         } else {
             timer?.invalidate()
             timer = nil
@@ -80,12 +92,24 @@ public final class ClipboardHistoryMonitor {
         }
     }
 
+    private func schedulePoll() {
+        timer?.invalidate()
+        let interval = isCollecting ? 0.05 : pollInterval
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pollNow() }
+        }
+        timer.tolerance = isCollecting ? 0.01 : min(0.2, interval / 2)
+        self.timer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
     public func pollNow() {
         guard isEnabled else { return }
         let changeCount = pasteboard.changeCount
         guard changeCount != lastPasteboardChangeCount else { return }
         lastPasteboardChangeCount = changeCount
-        guard let content = ClipboardHistoryPasteboard.readContent(from: pasteboard) else { return }
+        guard shouldIgnoreChange?(changeCount) != true,
+              let content = ClipboardHistoryPasteboard.readContent(from: pasteboard) else { return }
         let sourceApp: ClipboardSourceApp?
         if pasteboard.types?.contains(ClipboardHistoryPasteboard.sourceAppMarkerType) == true {
             sourceApp = ClipboardHistoryPasteboard.readSourceApp(from: pasteboard)
@@ -95,6 +119,7 @@ public final class ClipboardHistoryMonitor {
         } else {
             sourceApp = trackedSourceApp
         }
+        guard pasteboard.changeCount == changeCount else { return }
         onContentCaptured?(content, sourceApp)
     }
 

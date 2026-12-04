@@ -752,6 +752,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var downloaderEnabled: Bool
     public var calendarEnabled: Bool
     public var toolboxEnabled: Bool
+    public var timedIdleSleepPreventionEnabled: Bool
     public var pdfToolsEnabled: Bool
     public var imageToolsEnabled: Bool
     public var audioToolsEnabled: Bool
@@ -837,7 +838,13 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     /// Whether to save clipboard text and images locally; users can disable it in Settings if concerned about sensitive content.
     public var clipboardHistoryEnabled: Bool
     public var clipboardHistoryCleanupPolicy: VoiceRecordingCleanupPolicy
-    /// Whether to detect downloadable links in clipboard; users can disable it in Settings.
+    public var clipboardPasteQueueEnabled: Bool
+    public var clipboardPasteQueueToggleHotkey: VoiceInputHotkeyPreset?
+    public var clipboardPasteQueueHotkey: VoiceInputHotkeyPreset?
+    public var clipboardPasteQueueClearHotkey: VoiceInputHotkeyPreset?
+    private var clipboardPasteQueueDefaultHotkeyApplied: Bool
+    private var clipboardPasteQueueControlDefaultsApplied: Bool
+    /// Legacy setting retained for backward-compatible decoding; link detection is governed by Quick Actions.
     public var clipboardDetectionEnabled: Bool
     /// Whether copying shows the assistant toast with a recognized result and next-step action.
     public var clipboardAssistantEnabled: Bool
@@ -872,6 +879,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var clipboardAssistantKindSetVersion: Int
     /// Primary action and expanded-menu order for each recognized content kind.
     public var clipboardAssistantActionOrders: [ClipboardAssistantKind: [ClipboardAssistantActionKind]]
+    /// Source priority when Quick Actions searches Quick Notes and Clipboard History for copied text.
+    public var clipboardAssistantSavedContentPriority: ClipboardAssistantSavedContentPriority
     /// Engine used by the assistant's "search" action for copied text.
     public var clipboardAssistantSearchEngine: ClipboardAssistantSearchEngine
     public var clipboardAssistantCustomSearchURL: String
@@ -998,6 +1007,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     /// Opens screenshot selection and starts manual scrolling capture after a region is selected.
     public var screenshotLongHotkey: VoiceInputHotkeyPreset
     public var screenshotStashHotkey: VoiceInputHotkeyPreset
+    public var screenshotEditableStashEnabled: Bool
     public var screenshotEditorLongHotkey: VoiceInputHotkeyPreset
     private var screenshotHotkeyVersion: Int
     /// Shortcuts that select annotation tools while the screenshot editor is active.
@@ -1028,6 +1038,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         downloaderEnabled: Bool = true,
         calendarEnabled: Bool = true,
         toolboxEnabled: Bool = true,
+        timedIdleSleepPreventionEnabled: Bool = true,
         pdfToolsEnabled: Bool = true,
         imageToolsEnabled: Bool = true,
         audioToolsEnabled: Bool = true,
@@ -1079,10 +1090,14 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         networkProxyEnabled: Bool = false,
         clipboardHistoryEnabled: Bool = true,
         clipboardHistoryCleanupPolicy: VoiceRecordingCleanupPolicy = .never,
+        clipboardPasteQueueEnabled: Bool = false,
+        clipboardPasteQueueToggleHotkey: VoiceInputHotkeyPreset? = ClipboardPasteQueueShortcut.defaultToggleHotkey,
+        clipboardPasteQueueHotkey: VoiceInputHotkeyPreset? = ClipboardPasteQueueShortcut.defaultHotkey,
+        clipboardPasteQueueClearHotkey: VoiceInputHotkeyPreset? = ClipboardPasteQueueShortcut.defaultClearHotkey,
         clipboardDetectionEnabled: Bool = true,
         clipboardAssistantEnabled: Bool = true,
         downloadCompletionFolderActionEnabled: Bool = true,
-        applicationOpenFailureMonitoringEnabled: Bool = false,
+        applicationOpenFailureMonitoringEnabled: Bool = true,
         clipboardAssistantTriggerConfiguration: ClipboardAssistantTriggerConfiguration = .default,
         clipboardAssistantDismissConfiguration: ClipboardAssistantTriggerConfiguration = .hotkey(ClipboardAssistantDefaults.dismissHotkey),
         clipboardAssistantMouseButton: Int? = nil,
@@ -1090,6 +1105,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         clipboardAssistantEnabledKinds: Set<ClipboardAssistantKind> = Set(ClipboardAssistantKind.allCases),
         clipboardAssistantKindSetVersion: Int = FeatureSettings.clipboardAssistantKindSetVersionCurrent,
         clipboardAssistantActionOrders: [ClipboardAssistantKind: [ClipboardAssistantActionKind]] = [:],
+        clipboardAssistantSavedContentPriority: ClipboardAssistantSavedContentPriority = .quickNotesFirst,
         clipboardAssistantSearchEngine: ClipboardAssistantSearchEngine = .regionalDefault(),
         clipboardAssistantCustomSearchURL: String = "",
         clipboardAssistantLightweightMode: Bool = false,
@@ -1156,6 +1172,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         screenshotPinHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.pin,
         screenshotLongHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.longCapture,
         screenshotStashHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.stash,
+        screenshotEditableStashEnabled: Bool = true,
         screenshotEditorLongHotkey: VoiceInputHotkeyPreset = ScreenshotHotkeyDefaults.editorLongCapture,
         screenshotToolHotkeys: [String: VoiceInputHotkeyPreset] = ScreenshotHotkeyDefaults.tools,
         screenshotPinnedToolbarVisible: Bool = true,
@@ -1178,6 +1195,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.downloaderEnabled = downloaderEnabled
         self.calendarEnabled = calendarEnabled
         self.toolboxEnabled = toolboxEnabled
+        self.timedIdleSleepPreventionEnabled = timedIdleSleepPreventionEnabled
         self.pdfToolsEnabled = pdfToolsEnabled
         self.imageToolsEnabled = imageToolsEnabled
         self.audioToolsEnabled = audioToolsEnabled
@@ -1229,6 +1247,12 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.networkProxyEnabled = networkProxyEnabled
         self.clipboardHistoryEnabled = clipboardHistoryEnabled
         self.clipboardHistoryCleanupPolicy = clipboardHistoryCleanupPolicy
+        self.clipboardPasteQueueEnabled = clipboardPasteQueueEnabled
+        self.clipboardPasteQueueToggleHotkey = clipboardPasteQueueToggleHotkey
+        self.clipboardPasteQueueHotkey = clipboardPasteQueueHotkey
+        self.clipboardPasteQueueClearHotkey = clipboardPasteQueueClearHotkey
+        self.clipboardPasteQueueDefaultHotkeyApplied = true
+        self.clipboardPasteQueueControlDefaultsApplied = true
         self.clipboardDetectionEnabled = clipboardDetectionEnabled
         self.clipboardAssistantEnabled = clipboardAssistantEnabled
         self.downloadCompletionFolderActionEnabled = downloadCompletionFolderActionEnabled
@@ -1257,6 +1281,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.clipboardAssistantActionOrders = ClipboardAssistantActionOrder.normalized(
             actionOrders
         )
+        self.clipboardAssistantSavedContentPriority = clipboardAssistantSavedContentPriority
         self.clipboardAssistantSearchEngine = clipboardAssistantSearchEngine
         self.clipboardAssistantCustomSearchURL = clipboardAssistantCustomSearchURL
         self.clipboardAssistantLightweightMode = clipboardAssistantLightweightMode
@@ -1324,6 +1349,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.screenshotPinHotkey = screenshotPinHotkey
         self.screenshotLongHotkey = screenshotLongHotkey
         self.screenshotStashHotkey = screenshotStashHotkey
+        self.screenshotEditableStashEnabled = screenshotEditableStashEnabled
         self.screenshotEditorLongHotkey = screenshotEditorLongHotkey
         self.screenshotHotkeyVersion = ScreenshotHotkeyDefaults.currentVersion
         self.screenshotToolHotkeys = screenshotToolHotkeys.filter { ScreenshotHotkeyDefaults.tools[$0.key] != nil }
@@ -1354,7 +1380,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     }
 
     /// Current clipboard-assistant kind preference payload version.
-    public static let clipboardAssistantKindSetVersionCurrent = 5
+    public static let clipboardAssistantKindSetVersionCurrent = 6
     /// Kinds shipped after the previous version; enabled once when a stored
     /// preference from an older version is decoded. Empty stored sets keep
     /// their "all kinds" meaning and need no migration.
@@ -1364,9 +1390,15 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         3: [.shellCommand],
         4: [.ipAddress],
         5: [.appCannotOpen],
+        6: [.savedContentMatch],
     ]
 
     public static let `default` = FeatureSettings()
+
+    private enum LegacyClipboardPasteQueueShortcutKey: String, CodingKey {
+        case start = "clipboardPasteQueueStartHotkey"
+        case stop = "clipboardPasteQueueStopHotkey"
+    }
 
     private enum CodingKeys: String, CodingKey {
         case mediaEnabled
@@ -1378,6 +1410,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case downloaderEnabled
         case calendarEnabled
         case toolboxEnabled
+        case timedIdleSleepPreventionEnabled
         case pdfToolsEnabled
         case imageToolsEnabled
         case audioToolsEnabled
@@ -1429,6 +1462,12 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case networkProxyEnabled
         case clipboardHistoryEnabled
         case clipboardHistoryCleanupPolicy
+        case clipboardPasteQueueEnabled
+        case clipboardPasteQueueToggleHotkey
+        case clipboardPasteQueueHotkey
+        case clipboardPasteQueueClearHotkey
+        case clipboardPasteQueueDefaultHotkeyApplied
+        case clipboardPasteQueueControlDefaultsApplied
         case clipboardDetectionEnabled
         case clipboardAssistantEnabled
         case downloadCompletionFolderActionEnabled
@@ -1444,6 +1483,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case clipboardAssistantServiceLookupDefaultApplied
         case clipboardAssistantKindSetVersion
         case clipboardAssistantActionOrders
+        case clipboardAssistantSavedContentPriority
         case clipboardAssistantSearchEngine
         case clipboardAssistantCustomSearchURL
         case clipboardAssistantLightweightMode
@@ -1506,6 +1546,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case screenshotPinHotkey
         case screenshotLongHotkey
         case screenshotStashHotkey
+        case screenshotEditableStashEnabled
         case screenshotEditorLongHotkey
         case screenshotHotkeyVersion
         case screenshotToolHotkeys
@@ -1540,6 +1581,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         downloaderEnabled = try container.decodeIfPresent(Bool.self, forKey: .downloaderEnabled) ?? defaults.downloaderEnabled
         calendarEnabled = try container.decodeIfPresent(Bool.self, forKey: .calendarEnabled) ?? defaults.calendarEnabled
         toolboxEnabled = try container.decodeIfPresent(Bool.self, forKey: .toolboxEnabled) ?? defaults.toolboxEnabled
+        timedIdleSleepPreventionEnabled = try container.decodeIfPresent(Bool.self, forKey: .timedIdleSleepPreventionEnabled)
+            ?? defaults.timedIdleSleepPreventionEnabled
         pdfToolsEnabled = try container.decodeIfPresent(Bool.self, forKey: .pdfToolsEnabled) ?? defaults.pdfToolsEnabled
         imageToolsEnabled = try container.decodeIfPresent(Bool.self, forKey: .imageToolsEnabled) ?? defaults.imageToolsEnabled
         audioToolsEnabled = try container.decodeIfPresent(Bool.self, forKey: .audioToolsEnabled) ?? defaults.audioToolsEnabled
@@ -1668,6 +1711,43 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             VoiceRecordingCleanupPolicy.self,
             forKey: .clipboardHistoryCleanupPolicy
         ) ?? defaults.clipboardHistoryCleanupPolicy
+        clipboardPasteQueueEnabled = try container.decodeIfPresent(Bool.self, forKey: .clipboardPasteQueueEnabled)
+            ?? defaults.clipboardPasteQueueEnabled
+        let hasAppliedPasteQueueDefault = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .clipboardPasteQueueDefaultHotkeyApplied
+        ) ?? false
+        if container.contains(.clipboardPasteQueueHotkey) {
+            clipboardPasteQueueHotkey = try container.decodeIfPresent(
+                VoiceInputHotkeyPreset.self,
+                forKey: .clipboardPasteQueueHotkey
+            )
+        } else {
+            clipboardPasteQueueHotkey = hasAppliedPasteQueueDefault ? nil : defaults.clipboardPasteQueueHotkey
+        }
+        clipboardPasteQueueDefaultHotkeyApplied = true
+        let savedClearHotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .clipboardPasteQueueClearHotkey)
+        let hasAppliedControlDefaults = try container.decodeIfPresent(Bool.self, forKey: .clipboardPasteQueueControlDefaultsApplied) ?? false
+        clipboardPasteQueueControlDefaultsApplied = true
+        if hasAppliedControlDefaults {
+            clipboardPasteQueueToggleHotkey = try container.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .clipboardPasteQueueToggleHotkey)
+            clipboardPasteQueueClearHotkey = savedClearHotkey
+        } else {
+            let legacy = try decoder.container(keyedBy: LegacyClipboardPasteQueueShortcutKey.self)
+            let savedToggleHotkey = try legacy.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .start)
+                ?? legacy.decodeIfPresent(VoiceInputHotkeyPreset.self, forKey: .stop)
+            // Leave migrated defaults unset when they would displace an already configured action.
+            let toggleDefault = ClipboardPasteQueueShortcut.defaultToggleHotkey
+            let clearDefault = ClipboardPasteQueueShortcut.defaultClearHotkey
+            let pasteNext = clipboardPasteQueueHotkey
+            let canUseToggleDefault = savedClearHotkey?.conflicts(with: toggleDefault) != true
+                && pasteNext?.conflicts(with: toggleDefault) != true
+            let canUseClearDefault = !container.contains(.clipboardPasteQueueClearHotkey)
+                && savedToggleHotkey?.conflicts(with: clearDefault) != true
+                && pasteNext?.conflicts(with: clearDefault) != true
+            clipboardPasteQueueToggleHotkey = savedToggleHotkey ?? (canUseToggleDefault ? toggleDefault : nil)
+            clipboardPasteQueueClearHotkey = savedClearHotkey ?? (canUseClearDefault ? clearDefault : nil)
+        }
         clipboardDetectionEnabled = try container.decodeIfPresent(Bool.self, forKey: .clipboardDetectionEnabled) ?? defaults.clipboardDetectionEnabled
         clipboardAssistantEnabled = try container.decodeIfPresent(
             Bool.self,
@@ -1761,6 +1841,11 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         clipboardAssistantActionOrders = ClipboardAssistantActionOrder.normalized(
             actionOrders
         )
+        // A malformed priority value must not reset unrelated preferences.
+        clipboardAssistantSavedContentPriority = (try? container.decode(
+            ClipboardAssistantSavedContentPriority.self,
+            forKey: .clipboardAssistantSavedContentPriority
+        )) ?? defaults.clipboardAssistantSavedContentPriority
         clipboardAssistantSearchEngine = try container.decodeIfPresent(
             ClipboardAssistantSearchEngine.self,
             forKey: .clipboardAssistantSearchEngine
@@ -1951,6 +2036,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             VoiceInputHotkeyPreset.self,
             forKey: .screenshotLongHotkey
         ) ?? defaults.screenshotLongHotkey
+        screenshotEditableStashEnabled = try container.decodeIfPresent(Bool.self, forKey: .screenshotEditableStashEnabled)
+            ?? defaults.screenshotEditableStashEnabled
         screenshotToolHotkeys = try (container.decodeIfPresent(
             [String: VoiceInputHotkeyPreset].self,
             forKey: .screenshotToolHotkeys

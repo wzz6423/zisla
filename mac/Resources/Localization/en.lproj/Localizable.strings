@@ -417,6 +417,10 @@
 "保持亮屏" = "Keep Display Awake";
 "防止用户闲置导致显示器休眠" = "Prevent display sleep due to user inactivity";
 "防止空闲休眠" = "Prevent Idle Sleep";
+"限时亮屏防休眠" = "Timed Keep Awake";
+"取消限时亮屏防休眠" = "Cancel Timed Keep Awake";
+"无法开启限时亮屏防休眠，请重试。" = "Could not start Timed Keep Awake. Try again.";
+"无法恢复休眠设置，请重试结束计时。" = "Could not restore the sleep setting. Try ending the timer again.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Prevent system sleep due to user inactivity; lid close, low battery, or user-initiated sleep still works";
 "清理屏幕" = "Clean Screen";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Fullscreen black overlay; click center 'Exit Clean' button or anywhere to exit";
@@ -666,6 +670,17 @@
 "打开" = "Open";
 "抖音" = "Douyin";
 "推荐" = "Recommended";
+
+"插件" = "Plugins";
+"添加插件" = "Add Plugin";
+"将插件文件夹或 ZIP 拖到此处" = "Drop a plugin folder or ZIP here";
+"还没有安装插件" = "No plugins installed";
+"试用" = "Try";
+"请选择插件文件夹或 ZIP。" = "Choose a plugin folder or a ZIP file.";
+"无法读取插件清单。请检查包内的 plugin.json。" = "Could not read the manifest. Check the plugin.json file in the package.";
+"已安装同 ID 的插件。" = "A plugin with this ID is already installed.";
+"无法读取或保存已安装的插件。" = "Could not read or save installed plugins.";
+"管理本机插件。" = "Manage local plugins.";
 "搜狗" = "Sogou";
 "日程" = "Agenda";
 "显示" = "Show";
@@ -2068,6 +2083,9 @@
 "总 Token" = "Total tokens";
 "无法写入剪贴板" = "Could not write to the clipboard";
 "显示钉图控制条" = "Show the pin toolbar";
+"继续编辑" = "Continue editing";
+"允许继续编辑暂存截图" = "Keep stashed screenshots editable";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "When enabled, the original image and annotations stay on this Mac. Deleting the stashed screenshot also deletes them.";
 "朋友，看这里。" = "Hello, friend. Start here.";
 "正在识别..." = "Recognizing…";
 "此账户没有邮件" = "This account has no mail";
@@ -3547,7 +3565,7 @@
 
 "系统打不开应用时提醒" = "Notify When macOS Cannot Open an App";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Requires Accessibility access; uses system window events without periodic scanning";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. You can enable “Notify When macOS Cannot Open an App”. If its path cannot be identified, copy or drag in the .app.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. “Notify When macOS Cannot Open an App” is on by default. If its path cannot be identified, copy the .app or drag it to the Shelf.";
 "保留 HDR" = "Preserve HDR";
 "小雨" = "Light rain";
 "中雨" = "Moderate rain";
@@ -3885,3 +3903,48 @@
 "选择应用" = "Choose Apps";
 "请闭上双眼" = "Close both eyes";
 "请睁开双眼" = "Open both eyes";
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Quick Notes and Clipboard Match";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "When you copy text, find entries in Quick Notes and Clipboard containing it and copy the match";
+"匹配优先级" = "Match Priority";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Which source takes priority when both Quick Notes and Clipboard history match";
+"随记优先" = "Quick Notes First";
+"剪贴板优先" = "Clipboard First";
+"来自随记" = "From Quick Notes";
+"来自剪贴板" = "From Clipboard";
+
+"复制 SSH 目标" = "Copy SSH Target";
+"复制 SSH 命令" = "Copy SSH Command";
+"结束 TCP 端口 %ld 的监听" = "Stop Listening on TCP Port %ld";
+"结束进程" = "Terminate Process";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) is listening on local TCP port %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "The card or listener changed, or the system rejected the action.";
+"无法读取状态卡片" = "Could not read status cards";
+"状态卡片已达到上限" = "Status card limit reached";
+
+"剪贴板顺序粘贴" = "Sequential Paste";
+"依次收集复制的文字、图片和文件" = "Collect copied text, images, and files in order";
+"粘贴下一项" = "Paste Next";
+"队列状态" = "Queue Status";
+"开始收集" = "Start Collecting";
+"完成收集" = "Finish Collecting";
+"取消队列" = "Cancel Queue";
+"没有待粘贴的项目" = "No items to paste";
+"已开始收集" = "Collection started";
+"已加入队列，共 %ld 项" = "Added to queue (%ld total)";
+"已停止收集，共 %ld 项" = "Collection stopped (%ld items)";
+"正在收集（%ld 项）" = "Collecting (%ld items)";
+"待粘贴（%ld 项）" = "Ready to paste (%ld items)";
+"正在提交粘贴" = "Sending paste request";
+"顺序粘贴需要辅助功能权限" = "Sequential Paste requires Accessibility access";
+"请先选择要粘贴的应用" = "Select an app to paste into first";
+"粘贴目标已改变。请重新聚焦后重试" = "The paste target changed. Refocus it and try again";
+"无法准备剪贴板。项目仍在队列中" = "Could not prepare the clipboard. The item is still queued";
+"剪贴板已更新。项目仍在队列中" = "The clipboard changed. The item is still queued";
+"无法提交粘贴。项目仍在队列中" = "Could not send the paste request. The item is still queued";
+"无法恢复上一次复制的内容" = "Could not restore the previous clipboard contents";
+"已发送粘贴请求" = "Paste request sent";
+"请使用 Control、Shift、Command 和一个可用的字母键" = "Choose an available letter with Control, Shift, and Command";
+"停止收集" = "Stop Collecting";
+"开始或停止收集" = "Start or Stop Collecting";
+"清空队列" = "Clear Queue";

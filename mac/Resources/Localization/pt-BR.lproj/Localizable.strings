@@ -414,6 +414,10 @@
 "保持亮屏" = "Manter Tela Acordada";
 "防止用户闲置导致显示器休眠" = "Impedir suspensão da tela devido à inatividade do usuário";
 "防止空闲休眠" = "Impedir Suspensão por Inatividade";
+"限时亮屏防休眠" = "Mac e tela ativos com timer";
+"取消限时亮屏防休眠" = "Cancelar o timer de Mac e tela ativos";
+"无法开启限时亮屏防休眠，请重试。" = "Não foi possível iniciar o timer de Mac e tela ativos. Tente novamente.";
+"无法恢复休眠设置，请重试结束计时。" = "Não foi possível restaurar o ajuste de repouso. Tente encerrar o timer novamente.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Impedir suspensão do sistema devido à inatividade; fechar a tampa, bateria fraca ou suspensão iniciada pelo usuário ainda funciona";
 "清理屏幕" = "Limpar Tela";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Overlay preto em tela cheia; clique no botão central 'Sair da Limpeza' ou em qualquer lugar para sair";
@@ -663,6 +667,17 @@
 "打开" = "Abrir";
 "抖音" = "Douyin";
 "推荐" = "Recomendados";
+
+"插件" = "Plug-ins";
+"添加插件" = "Adicionar plug-in";
+"将插件文件夹或 ZIP 拖到此处" = "Solte aqui uma pasta de plug-in ou um ZIP";
+"还没有安装插件" = "Nenhum plug-in instalado";
+"试用" = "Testar";
+"请选择插件文件夹或 ZIP。" = "Selecione uma pasta de plug-in ou um arquivo ZIP.";
+"无法读取插件清单。请检查包内的 plugin.json。" = "Não foi possível ler o manifesto. Verifique o arquivo plugin.json no pacote.";
+"已安装同 ID 的插件。" = "Já existe um plug-in instalado com esse ID.";
+"无法读取或保存已安装的插件。" = "Não foi possível ler ou salvar os plug-ins instalados.";
+"管理本机插件。" = "Gerencie os plug-ins locais.";
 "搜狗" = "Sogou";
 "日程" = "Agenda";
 "显示" = "Mostrar";
@@ -2069,6 +2084,9 @@
 "总 Token" = "Total de tokens";
 "无法写入剪贴板" = "Não é possível gravar na área de transferência";
 "显示钉图控制条" = "Mostrar a barra de imagens fixadas";
+"继续编辑" = "Continuar editando";
+"允许继续编辑暂存截图" = "Manter capturas guardadas editáveis";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Quando o ajuste está ativado, a imagem original e as anotações ficam neste Mac. Excluir a captura guardada também exclui esses dados.";
 "朋友，看这里。" = "Olá, veja por aqui.";
 "正在识别..." = "Reconhecendo...";
 "此账户没有邮件" = "Esta conta não tem e-mails";
@@ -3548,7 +3566,7 @@
 
 "系统打不开应用时提醒" = "Avisar quando o macOS não puder abrir um app";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Requer acesso de Acessibilidade; usa eventos de janelas do sistema sem verificações periódicas";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Você pode ativar “Avisar quando o macOS não puder abrir um app”. Se o caminho não puder ser identificado, copie ou arraste o .app para a Prateleira.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. A opção “Avisar quando o macOS não puder abrir um app” vem ativada. Se o caminho não puder ser identificado, copie o arquivo .app ou arraste-o para a Prateleira.";
 "保留 HDR" = "Preservar HDR";
 "小雨" = "Chuva fraca";
 "中雨" = "Chuva moderada";
@@ -3886,3 +3904,48 @@
 "选择应用" = "Escolher apps";
 "请闭上双眼" = "Feche os dois olhos";
 "请睁开双眼" = "Abra os dois olhos";
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Correspondência em Notas Rápidas e Área de Transferência";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Ao copiar texto, procura itens em Notas Rápidas e Área de Transferência que o contenham e copia o resultado";
+"匹配优先级" = "Prioridade de correspondência";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Qual origem tem prioridade quando Notas Rápidas e o histórico da área de transferência correspondem";
+"随记优先" = "Notas Rápidas primeiro";
+"剪贴板优先" = "Área de Transferência primeiro";
+"来自随记" = "De Notas Rápidas";
+"来自剪贴板" = "Da Área de Transferência";
+
+"复制 SSH 目标" = "Copiar destino SSH";
+"复制 SSH 命令" = "Copiar comando SSH";
+"结束 TCP 端口 %ld 的监听" = "Parar de escutar na porta TCP %ld";
+"结束进程" = "Encerrar processo";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) está escutando na porta TCP local %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "O cartão ou o processo de escuta mudou, ou o sistema recusou a ação.";
+"无法读取状态卡片" = "Não foi possível ler os cartões de status";
+"状态卡片已达到上限" = "Limite de cartões de status atingido";
+
+"剪贴板顺序粘贴" = "Colagem em sequência";
+"依次收集复制的文字、图片和文件" = "Reúna textos, imagens e arquivos copiados na ordem";
+"粘贴下一项" = "Colar Próximo Item";
+"队列状态" = "Estado da Fila";
+"开始收集" = "Iniciar Coleta";
+"完成收集" = "Concluir Coleta";
+"取消队列" = "Cancelar Fila";
+"没有待粘贴的项目" = "Nenhum item para colar";
+"已开始收集" = "Coleta iniciada";
+"已加入队列，共 %ld 项" = "Adicionado à fila (%ld no total)";
+"已停止收集，共 %ld 项" = "Coleta encerrada (%ld itens)";
+"正在收集（%ld 项）" = "Coletando (%ld itens)";
+"待粘贴（%ld 项）" = "Pronto para colar (%ld itens)";
+"正在提交粘贴" = "Enviando solicitação de colagem";
+"顺序粘贴需要辅助功能权限" = "A colagem em sequência exige acesso de Acessibilidade";
+"请先选择要粘贴的应用" = "Selecione primeiro o app onde deseja colar";
+"粘贴目标已改变。请重新聚焦后重试" = "O destino mudou. Coloque o foco nele novamente e tente de novo";
+"无法准备剪贴板。项目仍在队列中" = "Não foi possível preparar a área de transferência. O item continua na fila";
+"剪贴板已更新。项目仍在队列中" = "A área de transferência mudou. O item continua na fila";
+"无法提交粘贴。项目仍在队列中" = "Não foi possível enviar a solicitação de colagem. O item continua na fila";
+"无法恢复上一次复制的内容" = "Não foi possível restaurar o conteúdo anterior da área de transferência";
+"已发送粘贴请求" = "Solicitação de colagem enviada";
+"请使用 Control、Shift、Command 和一个可用的字母键" = "Escolha uma letra disponível com Control, Shift e Command";
+"停止收集" = "Parar Coleta";
+"开始或停止收集" = "Iniciar ou parar a coleta";
+"清空队列" = "Limpar Fila";

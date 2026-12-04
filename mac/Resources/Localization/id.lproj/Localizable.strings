@@ -414,6 +414,10 @@
 "保持亮屏" = "Tetap Nyala";
 "防止用户闲置导致显示器休眠" = "Cegah tidur tampilan karena ketidakaktifan pengguna";
 "防止空闲休眠" = "Cegah Tidur Idle";
+"限时亮屏防休眠" = "Timer Mac dan Layar Tetap Aktif";
+"取消限时亮屏防休眠" = "Batalkan Timer Mac dan Layar Tetap Aktif";
+"无法开启限时亮屏防休眠，请重试。" = "Timer Mac dan Layar Tetap Aktif tidak dapat dimulai. Coba lagi.";
+"无法恢复休眠设置，请重试结束计时。" = "Pengaturan tidur tidak dapat dipulihkan. Coba akhiri timer lagi.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Cegah tidur sistem karena ketidakaktifan pengguna; penutupan lid, baterai rendah, atau tidur yang diprakarsai pengguna tetap berfungsi";
 "清理屏幕" = "Bersihkan Layar";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Overlay hitam layar penuh; klik tombol 'Keluar Bersihkan' di tengah atau di mana saja untuk keluar";
@@ -663,6 +667,17 @@
 "打开" = "Buka";
 "抖音" = "Douyin";
 "推荐" = "Rekomendasi";
+
+"插件" = "Plugin";
+"添加插件" = "Tambah plugin";
+"将插件文件夹或 ZIP 拖到此处" = "Letakkan folder plugin atau ZIP di sini";
+"还没有安装插件" = "Belum ada plugin yang dipasang";
+"试用" = "Coba";
+"请选择插件文件夹或 ZIP。" = "Pilih folder plugin atau file ZIP.";
+"无法读取插件清单。请检查包内的 plugin.json。" = "Manifes tidak dapat dibaca. Periksa file plugin.json di dalam paket.";
+"已安装同 ID 的插件。" = "Plugin dengan ID ini sudah terpasang.";
+"无法读取或保存已安装的插件。" = "Plugin yang terpasang tidak dapat dibaca atau disimpan.";
+"管理本机插件。" = "Kelola plugin lokal.";
 "搜狗" = "Sogou";
 "日程" = "Agenda";
 "显示" = "Tampilkan";
@@ -2069,6 +2084,9 @@
 "总 Token" = "Total Token";
 "无法写入剪贴板" = "Tidak bisa menulis ke clipboard";
 "显示钉图控制条" = "Tampilkan bilah kontrol tangkapan tersemat";
+"继续编辑" = "Lanjutkan edit";
+"允许继续编辑暂存截图" = "Simpan tangkapan layar agar bisa diedit lagi";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Saat opsi aktif, gambar asli dan anotasi disimpan di Mac ini. Menghapus tangkapan layar juga menghapus keduanya.";
 "朋友，看这里。" = "Kawan, lihat sini.";
 "正在识别..." = "Mengenali...";
 "此账户没有邮件" = "Akun ini tidak punya email";
@@ -3548,7 +3566,7 @@
 
 "系统打不开应用时提醒" = "Beri Tahu Saat macOS Tidak Dapat Membuka App";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Memerlukan akses Aksesibilitas; memakai peristiwa jendela sistem tanpa pemindaian berkala";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Anda dapat mengaktifkan “Beri Tahu Saat macOS Tidak Dapat Membuka App”. Jika jalurnya tidak dapat dikenali, salin atau seret .app ke Rak.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. “Beri Tahu Saat macOS Tidak Dapat Membuka App” aktif secara default. Jika jalurnya tidak dapat dikenali, salin file .app atau seret ke Rak.";
 "保留 HDR" = "Pertahankan HDR";
 "小雨" = "Hujan ringan";
 "中雨" = "Hujan sedang";
@@ -3886,3 +3904,48 @@
 "选择应用" = "Pilih aplikasi";
 "请闭上双眼" = "Tutup kedua mata";
 "请睁开双眼" = "Buka kedua mata";
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Pencocokan Catatan Cepat dan Clipboard";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Saat menyalin teks, cari entri di Catatan Cepat dan Clipboard yang memuatnya lalu salin hasilnya";
+"匹配优先级" = "Prioritas Pencocokan";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Sumber yang diprioritaskan saat Catatan Cepat dan riwayat clipboard sama-sama cocok";
+"随记优先" = "Catatan Cepat lebih dulu";
+"剪贴板优先" = "Clipboard lebih dulu";
+"来自随记" = "Dari Catatan Cepat";
+"来自剪贴板" = "Dari Clipboard";
+
+"复制 SSH 目标" = "Salin Tujuan SSH";
+"复制 SSH 命令" = "Salin Perintah SSH";
+"结束 TCP 端口 %ld 的监听" = "Hentikan Proses yang Mendengarkan pada Port TCP %ld";
+"结束进程" = "Akhiri Proses";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) sedang mendengarkan pada port TCP lokal %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "Kartu atau proses pendengar berubah, atau sistem menolak tindakan.";
+"无法读取状态卡片" = "Kartu status tidak dapat dibaca";
+"状态卡片已达到上限" = "Batas kartu status tercapai";
+
+"剪贴板顺序粘贴" = "Tempel Berurutan";
+"依次收集复制的文字、图片和文件" = "Kumpulkan teks, gambar, dan berkas yang disalin secara berurutan";
+"粘贴下一项" = "Tempel Item Berikutnya";
+"队列状态" = "Status Antrean";
+"开始收集" = "Mulai Mengumpulkan";
+"完成收集" = "Selesai Mengumpulkan";
+"取消队列" = "Batalkan Antrean";
+"没有待粘贴的项目" = "Tidak ada item untuk ditempel";
+"已开始收集" = "Pengumpulan dimulai";
+"已加入队列，共 %ld 项" = "Ditambahkan ke antrean (total %ld)";
+"已停止收集，共 %ld 项" = "Pengumpulan dihentikan (%ld item)";
+"正在收集（%ld 项）" = "Sedang mengumpulkan (%ld item)";
+"待粘贴（%ld 项）" = "Siap ditempel (%ld item)";
+"正在提交粘贴" = "Mengirim permintaan tempel";
+"顺序粘贴需要辅助功能权限" = "Tempel Berurutan memerlukan akses Aksesibilitas";
+"请先选择要粘贴的应用" = "Pilih aplikasi tujuan penempelan terlebih dahulu";
+"粘贴目标已改变。请重新聚焦后重试" = "Tujuan telah berubah. Fokuskan kembali dan coba lagi";
+"无法准备剪贴板。项目仍在队列中" = "Papan klip tidak dapat disiapkan. Item tetap dalam antrean";
+"剪贴板已更新。项目仍在队列中" = "Papan klip berubah. Item tetap dalam antrean";
+"无法提交粘贴。项目仍在队列中" = "Permintaan tempel tidak dapat dikirim. Item tetap dalam antrean";
+"无法恢复上一次复制的内容" = "Isi papan klip sebelumnya tidak dapat dipulihkan";
+"已发送粘贴请求" = "Permintaan tempel terkirim";
+"请使用 Control、Shift、Command 和一个可用的字母键" = "Pilih huruf yang tersedia dengan Control, Shift, dan Command";
+"停止收集" = "Hentikan Pengumpulan";
+"开始或停止收集" = "Mulai atau hentikan pengumpulan";
+"清空队列" = "Kosongkan Antrean";

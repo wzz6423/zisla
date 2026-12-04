@@ -6,6 +6,7 @@ struct IslandDashboardView: View {
     @ObservedObject var model: AppModel
     @ObservedObject private var pomodoro: PomodoroService
     @ObservedObject private var aiMonitor: AIStateMonitor
+    @ObservedObject private var scriptStatusMonitor: ScriptStatusMonitor
     @ObservedObject private var media: NowPlayingService
     @ObservedObject private var browserDownloads: BrowserDownloadMonitor
     @ObservedObject private var notices: SideNoticeQueue
@@ -14,6 +15,7 @@ struct IslandDashboardView: View {
         _model = ObservedObject(wrappedValue: model)
         _pomodoro = ObservedObject(wrappedValue: model.pomodoro)
         _aiMonitor = ObservedObject(wrappedValue: model.aiMonitor)
+        _scriptStatusMonitor = ObservedObject(wrappedValue: model.scriptStatusMonitor)
         _media = ObservedObject(wrappedValue: model.media)
         _browserDownloads = ObservedObject(wrappedValue: model.browserDownloads)
         _notices = ObservedObject(wrappedValue: model.notices)
@@ -31,9 +33,6 @@ struct IslandDashboardView: View {
                 .scrollIndicators(.visible)
                 .thinScrollChrome(visibleWhenScrollable: true)
             }
-        }
-        .onChange(of: activeCardCount, initial: true) { _, count in
-            model.synchronizeDashboardCardCount(count)
         }
     }
 
@@ -58,6 +57,9 @@ struct IslandDashboardView: View {
             }
             ForEach(notices.screenRecordingOperations) { notice in
                 screenRecordingOperationCard(notice).transition(cardTransition)
+            }
+            ForEach(scriptStatusMonitor.cards) { card in
+                scriptStatusCard(card).transition(cardTransition)
             }
         }
         .frame(maxWidth: .infinity, alignment: .center)
@@ -93,6 +95,28 @@ struct IslandDashboardView: View {
     private func aiCard(_ summary: DashboardAIWorkSummary) -> some View {
         dashboardCard(symbol: "sparkles", title: AppLocalization.text("AI 工作"), tint: Color.zislaInfo) {
             DashboardAIWorkContent(summary: summary)
+        }
+    }
+
+    private func scriptStatusCard(_ card: ScriptStatusCard) -> some View {
+        dashboardCard(symbol: "terminal", title: card.title, tint: Color.zislaInfo) {
+            HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: card.value)
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .fitsSingleLine()
+                    if let status = card.status {
+                        Text(verbatim: status)
+                            .font(.islandMicro())
+                            .foregroundStyle(.secondary)
+                            .fitsSingleLine()
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let action = card.action {
+                    ScriptStatusActionButton(card: card, action: action, monitor: scriptStatusMonitor)
+                }
+            }
         }
     }
 
@@ -289,11 +313,7 @@ struct IslandDashboardView: View {
     }
 
     private var activeMediaItem: NowPlayingSnapshot? {
-        guard model.settingsStore.settings.mediaEnabled,
-              let snapshot = media.snapshot,
-              snapshot.isPlaying
-        else { return nil }
-        return snapshot
+        model.dashboardMediaItem
     }
 
     private var isPomodoroActive: Bool {
@@ -305,14 +325,7 @@ struct IslandDashboardView: View {
     }
 
     private var activeCardCount: Int {
-        [
-            isPomodoroActive,
-            activeMediaItem != nil,
-            isDownloadActive,
-        ].filter { $0 }.count + aiWorkSummaries.count + (
-            model.settingsStore.settings.showsBrowserDownloadProgress
-                ? browserDownloads.snapshots.count : 0
-        ) + notices.screenRecordingOperations.count
+        model.activeDashboardCardCount
     }
 
     private var gridColumns: [GridItem] {

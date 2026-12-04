@@ -246,7 +246,7 @@ struct DownloadModuleView: View {
                 HStack(spacing: 8) {
                     Label(AppLocalization.text("准备就绪"), systemImage: "arrow.down.circle.fill")
                     Spacer()
-                    if model.settingsStore.settings.clipboardDetectionEnabled {
+                    if model.settingsStore.settings.clipboardAssistantEnabled {
                         Label(AppLocalization.text("剪贴板检测已开启"), systemImage: "clipboard.fill")
                             .foregroundStyle(Color.zislaSuccess)
                     }

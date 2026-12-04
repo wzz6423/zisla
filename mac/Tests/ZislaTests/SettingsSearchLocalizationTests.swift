@@ -2,7 +2,20 @@ import Foundation
 import Testing
 import ZislaCore
 
+@testable import Zisla
+
 struct SettingsSearchLocalizationTests {
+    @Test(arguments: AppLanguage.allCases)
+    @MainActor
+    func timedKeepAwakeIsSearchableByItsTitleAndBothPowerActions(language: AppLanguage) {
+        let title = "限时亮屏防休眠"
+        for key in [title, "保持亮屏", "防止空闲休眠"] {
+            let query = AppLocalization.string(key, language: language)
+            let results = SettingsSearchIndex.results(for: query, settings: .default, locale: language.locale, displayCount: 1)
+            #expect(results.contains { $0.section == .features && $0.anchor == .row(title) })
+        }
+    }
+
     @Test(arguments: AppLanguage.allCases)
     func searchStringsArePresentInEveryLanguage(language: AppLanguage) throws {
         let keys = try runtimeSearchKeys()
