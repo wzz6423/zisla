@@ -97,6 +97,10 @@ enum SettingsSearchIndex {
             "始终置顶", "提示条进度光效", "浏览器下载进度", "原生下载进度", "静音 Zisla 通知",
             "宠物", "自动检查更新", "自动下载更新",
         ])
+        entry(.features, "命令面板", anchor: .row("命令面板"),
+              keywords: ["搜索命令", "Apple 快捷指令", "command palette"])
+        rows(.informationOthers, ["命令面板快捷键", "Apple 快捷指令"])
+
         entry(.features, "限时亮屏防休眠", anchor: .row("限时亮屏防休眠"),
               keywords: ["保持亮屏", "防止空闲休眠"])
         entry(.informationOthers, "剪贴板顺序粘贴", anchor: .group("剪贴板顺序粘贴"), keywords: ["快捷键"])

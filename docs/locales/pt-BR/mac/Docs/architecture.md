@@ -25,6 +25,8 @@ Os painéis esquerdo e direito de notificação são criados sob demanda e ocult
 
 Os cartões usam painéis sem ativação. Por padrão, ficam acima dos ícones da mesa e abaixo das janelas normais. Zisla guarda os itens em desktop-pins na sua pasta de dados. Prateleira, notas e calendário mantêm referências aos itens originais. A área de transferência mantém uma cópia local.
 
+A paleta usa um painel independente que não ativa o aplicativo. Ao abri-lo de forma explícita, você dá o foco do teclado a ele. Com a integração ativa, a seleção passa o UUID selecionado como argumento separado a `/usr/bin/shortcuts`. O Zisla inclui a paleta nas imagens das telas e fecha o painel antes de mostrar a interface de seleção da captura.
+
 ## Estado e concorrência
 
 - AppKit, o estado SwiftUI e o controle de janelas permanecem em `MainActor`.

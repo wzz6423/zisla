@@ -35,7 +35,7 @@ for (const locale of siteLocales) await site.loadSiteContent(locale);
 
 const changedFeatureIds = [
   'floatingIsland', 'dailyBriefing', 'userCare', 'contextNotes', 'recording', 'permissions', 'pdf',
-  'imageTools', 'audioTools', 'lockScreen', 'localPlugins',
+  'imageTools', 'audioTools', 'lockScreen', 'localPlugins', 'commandPalette',
 ];
 const english = site.getSiteContent('en');
 // Read authored overrides before createCatalog can silently merge missing fields from English.
@@ -165,6 +165,96 @@ test('color copy guidance is authored and rendered in all 17 languages', () => {
     const markdown = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
     assert.match(markdown, /`C`[^\n]*HEX|HEX[^\n]*`C`/, `${locale} documents the color shortcut`);
     assert.ok(markdown.includes(copied), `${locale} documents the copied feedback`);
+  }
+});
+
+test('command palette help and documentation are authored in all 17 languages', () => {
+  const id = 'command-palette';
+  const anchor = '#guide-' + id;
+  const englishGuide = english.help.guides[id];
+  const pinyinQueries = ['baochiliangping', 'bao chi liang ping', 'bclp'];
+  for (const locale of siteLocales) {
+    const guide = authoredCatalogs.get(locale)?.help?.guides?.[id];
+    assert.ok(guide, `${locale} authors the command palette guide`);
+    for (const [field, value] of strings(guide, id)) {
+      assert.equal(typeof value, 'string', `${locale} ${field}`);
+      assert.ok(value.trim().length, `${locale} ${field} is nonempty`);
+    }
+    assert.deepEqual(JSON.parse(JSON.stringify(guide)), site.getSiteContent(locale).help.guides[id],
+      `${locale} avoids a catalog fallback`);
+    assert.match(guide.shortcuts, /⇧⌘S.*⌘K.*Esc/u);
+    assert.equal(guide.steps.length, 4);
+    assert.ok(guide.steps[0].includes('×'), `${locale} documents clearing search`);
+    assert.ok(guide.steps[1].includes('Liquid Glass'), `${locale} documents palette appearance`);
+    assert.ok(guide.steps[1].includes('Zisla'), `${locale} documents capturing the palette`);
+    for (const query of pinyinQueries) assert.ok(guide.steps[0].includes(query), locale);
+    if (locale !== 'en') {
+      const englishText = new Map(strings(englishGuide, id));
+      for (const [field, value] of strings(guide, id)) {
+        assert.notEqual(value, englishText.get(field), `${locale} translates ${field}`);
+      }
+    }
+    const { html } = renderHelpInMemory(locale);
+    assert.ok(html.includes(`id="guide-${id}"`));
+    for (const [, value] of strings(guide, id)) assert.ok(html.includes(escapedText(value)));
+
+    const root = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
+    const suffix = locale === 'zh-Hans' ? '.zh-CN.md' : '.md';
+    for (const path of [`${root}README${suffix}`, `${root}mac/README${suffix}`]) {
+      const markdown = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+      assert.ok(markdown.includes(`?lang=${locale}${anchor}`), `${path} links to the localized help`);
+      if (path.includes('mac/')) {
+        for (const query of pinyinQueries) assert.ok(markdown.includes(query), path);
+        assert.ok(markdown.includes('×'), path);
+        assert.ok(markdown.includes(guide.entry), `${path} documents defaults and settings placement`);
+        assert.ok(markdown.includes(guide.steps[2]), `${path} documents the Apple Shortcuts route`);
+        assert.ok(markdown.includes(guide.steps[1]), path);
+        assert.ok(markdown.includes(guide.shortcuts), path);
+      } else {
+        assert.ok(markdown.includes('Liquid Glass'), path);
+      }
+    }
+    const architecture = readFileSync(new URL(`../../${root}mac/Docs/architecture${suffix}`, import.meta.url), 'utf8');
+    assert.match(architecture, /\/usr\/bin\/shortcuts/);
+  }
+});
+
+test('command palette homepage feature is authored and rendered in all 17 languages', () => {
+  assert.equal(site.launchFilmFeatureIds.length, 19);
+  assert.deepEqual([...site.crossModuleFeatureIds], [...site.launchFilmFeatureIds, 'localPlugins', 'commandPalette']);
+  assert.equal(site.crossModuleFeatureIcons.commandPalette, 'command');
+  const registeredIcons = new Set(iconNames);
+  for (const [featureId, iconName] of Object.entries(site.crossModuleFeatureIcons)) {
+    const pascalName = iconName.replace(/(^|-)([a-z0-9])/g, (_, __, ch) => ch.toUpperCase());
+    assert.ok(registeredIcons.has(pascalName), `${featureId} icon "${iconName}" (${pascalName}) must be registered in siteIcons`);
+  }
+  const englishFeature = english.extensions.features.commandPalette;
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale)?.extensions?.features?.commandPalette;
+    assert.ok(authored, `${locale} must author extensions.features.commandPalette`);
+    for (const field of ['title', 'description', 'detail']) {
+      assert.equal(typeof authored[field], 'string', `${locale} commandPalette.${field}`);
+      assert.ok(authored[field].trim().length > 0, `${locale} commandPalette.${field} is non-empty`);
+    }
+    const content = site.getSiteContent(locale).extensions.features.commandPalette;
+    assert.deepEqual(JSON.parse(JSON.stringify(authored)), content, `${locale} avoids English fallback for commandPalette`);
+    assert.ok(authored.description.includes('⇧⌘S'), `${locale} commandPalette.description mentions default shortcut`);
+    assert.ok(authored.detail.includes('⇧⌘S'), `${locale} commandPalette.detail mentions default shortcut`);
+    assert.ok(authored.description.includes('Liquid Glass'), `${locale} commandPalette.description mentions palette appearance`);
+    if (locale !== 'en') {
+      for (const field of ['title', 'description', 'detail']) {
+        assert.notEqual(authored[field], englishFeature[field], `${locale} translates commandPalette.${field}`);
+      }
+    }
+    const { html } = renderInMemory(locale);
+    const title = escapedText(authored.title);
+    const card = html.split('<article class="extension-item reveal-step"').find((part) =>
+      part.slice(0, part.indexOf('</article>')).includes(`<h3>${title}</h3>`));
+    assert.ok(card, `${locale} renders commandPalette card on homepage`);
+    const cardBody = card.slice(0, card.indexOf('</article>'));
+    assert.ok(cardBody.includes('data-lucide="command"'), `${locale} commandPalette card uses command icon`);
+    assert.ok(cardBody.includes(escapedText(authored.description)), `${locale} renders commandPalette description`);
+    assert.ok(cardBody.includes(escapedText(authored.detail)), `${locale} renders commandPalette detail`);
   }
 });
 

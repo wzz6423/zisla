@@ -269,6 +269,12 @@ export const it = createCatalog({
           'Scopri OpenScreen per registrazione e montaggio video, DockDoor per anteprime delle finestre e cambio di app, e Zshell come spazio di lavoro del terminale nativo di macOS. Sono app di terze parti da installare separatamente.',
         detail: 'Scopri strumenti per il desktop · App di terze parti · Installazione separata',
       },
+      commandPalette: {
+        title: 'Tavolozza dei comandi',
+        description:
+          "Cerca con la tastiera moduli dell’isola, interruttori, impostazioni e strumenti per aprire subito la destinazione o cambiare stato. Supporta la ricerca in tutte le lingue disponibili, oltre al pinyin cinese completo e alle iniziali. Attiva Comandi rapidi Apple in Altri per eseguire i comandi rapidi presenti sul Mac, oppure invia richieste tramite un profilo di accesso importato per la CLI di IA leggendo la risposta direttamente nella tavolozza. La tavolozza dei comandi è attiva per impostazione predefinita. Il suo interruttore si trova in Impostazioni → Funzioni → Finestra. Configura la scorciatoia e Comandi rapidi Apple in Impostazioni → Info → Altri, ultima pagina del gruppo Info. Le scelte e le scorciatoie salvate vengono mantenute. Si apre con ⇧⌘S in modo predefinito o con una scorciatoia globale personalizzata. La tavolozza segue l’impostazione dell’isola per il vetro smerigliato o Liquid Glass, con la parte superiore nera e quella inferiore traslucida.",
+        detail: 'Ricerca multilingue e pinyin · Comandi rapidi Apple e CLI di IA · ⇧⌘S predefinito',
+      },
     },
   },
   ai: {
@@ -328,6 +334,20 @@ export const it = createCatalog({
       "output": "Risultato e salvataggio"
     },
     "guides": {
+      "command-palette": {
+        "title": "Tavolozza dei comandi",
+        "summary": "Cerca con la tastiera moduli dell’isola, interruttori, impostazioni e strumenti.",
+        "entry": "La tavolozza dei comandi è attiva per impostazione predefinita. Il suo interruttore si trova in Impostazioni → Funzioni → Finestra. Configura la scorciatoia e Comandi rapidi Apple in Impostazioni → Info → Altri, ultima pagina del gruppo Info. Le scelte e le scorciatoie salvate vengono mantenute.",
+        "steps": [
+          "Apri la tavolozza e digita il nome o parte del nome. Scegli un risultato per aprire la destinazione o cambiare lo stato dell’interruttore. Cerca in qualsiasi lingua supportata o usa il pinyin cinese, ad esempio baochiliangping, bao chi liang ping o le iniziali bclp. Fai clic su × per cancellare la ricerca e mostrare l’elenco completo. Il pulsante × resta visibile quando la ricerca è vuota. Dopo la cancellazione, il campo di ricerca mantiene il focus.",
+          "La tavolozza segue l’impostazione dell’isola per il vetro smerigliato o Liquid Glass, con la parte superiore nera e quella inferiore traslucida. Per includere la tavolozza aperta in un’istantanea, premi la scorciatoia di acquisizione di Zisla e trascina per selezionare l’area della tavolozza.",
+          "In Impostazioni → Info → Altri, attiva Comandi rapidi Apple per vedere i comandi rapidi già presenti sul Mac. Scegli un comando rapido per eseguirlo.",
+          "Scegli un profilo di accesso importato per la CLI di IA, digita una richiesta e seleziona Esegui. La CLI deve essere disponibile e il monitoraggio di attività e utilizzo dell’IA deve essere attivo."
+        ],
+        "shortcuts": "La scorciatoia predefinita è ⇧⌘S. Puoi registrare un’altra scorciatoia globale, per esempio ⌘K. Premi di nuovo questa scorciatoia o premi Esc per chiudere la tavolozza dei comandi. Usa ↑ e ↓ per spostarti e Invio per scegliere.",
+        "permissions": "I comandi rapidi Apple e la CLI di IA configurata rispettano le proprie autorizzazioni e impostazioni di accesso.",
+        "output": "macOS esegue il comando rapido selezionato. Le risposte della CLI si visualizzano nella tavolozza."
+      },
       "clipboard": {
         "title": "Riutilizza ciò che hai copiato",
         "summary": "Trova un elemento o scegli un’azione dopo la copia.",

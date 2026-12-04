@@ -269,6 +269,12 @@ export const ptBR = createCatalog({
           'Conheça OpenScreen para gravação e edição de vídeo, DockDoor para prévias de janelas e alternância de apps, e Zshell como espaço de trabalho de terminal nativo do macOS. São apps de terceiros instalados separadamente.',
         detail: 'Descubra ferramentas para o desktop · Apps de terceiros · Instalação separada',
       },
+      commandPalette: {
+        title: 'Paleta de comandos',
+        description:
+          "Pesquise pelo teclado módulos da ilha, opções, ajustes e ferramentas para abrir o destino ou alternar um recurso na hora. Aceita buscas em qualquer idioma compatível, além de pinyin chinês completo e iniciais. Ative Atalhos da Apple em Outros para executar atalhos existentes neste Mac, ou envie prompts a um perfil de login importado da CLI de IA e veja a resposta na própria paleta. A Paleta de comandos fica ativada por padrão. Seu interruptor está em Ajustes → Recursos → Janela. Configure o atalho e Atalhos da Apple em Ajustes → Informações → Outros, a última página do grupo Informações. As escolhas e os atalhos salvos são mantidos. Abre com ⇧⌘S por padrão ou com outro atalho global configurado. A paleta segue o ajuste de vidro fosco ou Liquid Glass da ilha, com a parte superior preta e a inferior translúcida.",
+        detail: 'Busca multilíngue e pinyin · Atalhos da Apple e CLI de IA · ⇧⌘S por padrão',
+      },
     },
   },
   ai: {
@@ -328,6 +334,20 @@ export const ptBR = createCatalog({
       "output": "Resultado e armazenamento"
     },
     "guides": {
+      "command-palette": {
+        "title": "Paleta de comandos",
+        "summary": "Pesquise pelo teclado módulos da ilha, opções, ajustes e ferramentas.",
+        "entry": "A Paleta de comandos fica ativada por padrão. Seu interruptor está em Ajustes → Recursos → Janela. Configure o atalho e Atalhos da Apple em Ajustes → Informações → Outros, a última página do grupo Informações. As escolhas e os atalhos salvos são mantidos.",
+        "steps": [
+          "Abra a paleta e digite o nome ou parte dele. Escolha o resultado para abrir o destino ou alterar a opção. Pesquise em qualquer idioma compatível ou use pinyin chinês, como baochiliangping, bao chi liang ping ou as iniciais bclp. Clique em × para limpar a busca e ver a lista completa. O botão × continua visível quando a busca está vazia. Depois de limpar, o foco permanece no campo de busca.",
+          "A paleta segue o ajuste de vidro fosco ou Liquid Glass da ilha, com a parte superior preta e a inferior translúcida. Para incluir a paleta aberta em uma captura, pressione o atalho de captura do Zisla e arraste para selecionar a área da paleta.",
+          "Em Ajustes → Informações → Outros, ative Atalhos da Apple para listar os atalhos existentes neste Mac. Escolha um atalho para executá-lo.",
+          "Escolha um perfil de login importado para a CLI de IA, digite uma solicitação e selecione Executar. A CLI precisa estar disponível e o acompanhamento de progresso e uso da IA deve estar ligado."
+        ],
+        "shortcuts": "O atalho padrão é ⇧⌘S. Você pode registrar outro atalho global, como ⌘K. Pressione este atalho novamente ou pressione Esc para fechar a paleta de comandos. Use ↑ e ↓ para navegar e Return para selecionar.",
+        "permissions": "Os Atalhos da Apple e a CLI de IA configurada aplicam suas próprias permissões e exigências de login.",
+        "output": "O macOS executa o atalho selecionado. As respostas da CLI aparecem na paleta."
+      },
       "clipboard": {
         "title": "Reutilize o que copiou",
         "summary": "Encontre um item ou escolha uma ação após copiar.",

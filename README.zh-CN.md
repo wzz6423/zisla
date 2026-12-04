@@ -61,6 +61,8 @@ zisla 可监控 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Gr
 - **快捷操作：** 弹窗内 `Command+1` 到 `Command+0` 按动作顺序执行；新配置额外默认触发键为 `Command+N`，用于首个动作。已保存组合和清空状态在升级时保留。macOS 地区设为中国大陆时，默认使用元宝搜索。其他地区默认使用 Google。「系统打不开应用时提醒」默认开启，需要辅助功能权限。
 - **本机插件：** 在「设置 → 其他 → 插件」中选择文件夹或 ZIP，也可以拖入安装。点击「试用」可查看插件提供的消息。点击「删除」可移除插件。
 
+- 用键盘搜索岛内模块、功能开关、设置项和工具。 命令面板默认开启。在「设置 → 功能 → 窗口」管理总开关；在「设置 → 信息 → 其他」配置快捷键和 Apple 快捷指令，「其他」位于信息分组最下方。已保存的开关选择和快捷键保持不变。 面板跟随灵动岛的磨砂玻璃或 Liquid Glass 设置，上方为黑色，下方向透明过渡。 [命令面板](https://wzz6423.github.io/zisla/help.html?lang=zh-Hans#guide-command-palette)
+
 [用户帮助](https://wzz6423.github.io/zisla/help.html?lang=zh-Hans#help)提供剪贴板、截图/录屏、中转、会议、AI、媒体工具、每日简报、桌面便签/窗口预览、桌面固定和播放/混音的逐步指南。[macOS 指南](mac/README.zh-CN.md#保存位置)列出各工具保存目录与依赖。
 
 ## 快速开始

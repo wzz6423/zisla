@@ -285,7 +285,11 @@ struct ClipboardPasteQueuePresentationTests {
         let end = try #require(settings.range(of: "    private func featureToggle(", range: start.upperBound..<settings.endIndex))
         let block = String(settings[start.lowerBound..<end.lowerBound])
 
-        #expect(settings.contains("case .informationOthers:\n            clipboardPasteQueueControls"))
+        let pageStart = try #require(settings.range(of: "        case .informationOthers:"))
+        let pageEnd = try #require(settings.range(of: "        case .permissions:", range: pageStart.upperBound..<settings.endIndex))
+        let page = settings[pageStart.lowerBound..<pageEnd.lowerBound]
+        #expect(page.contains("commandPaletteSettings"))
+        #expect(page.contains("clipboardPasteQueueControls"))
         #expect(ClipboardPasteQueueShortcutAction.allCases == [.toggleCollection, .pasteNext, .clear])
         #expect(block.contains("ClipboardPasteQueueShortcutAction.allCases"))
         #expect(block.contains("xmark.circle.fill"))

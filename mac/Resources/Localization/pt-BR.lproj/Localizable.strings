@@ -3843,6 +3843,28 @@
 
 "按下 C 复制颜色" = "Pressione C para copiar a cor";
 
+"命令面板" = "Paleta de comandos";
+"命令面板快捷键" = "Atalho da paleta de comandos";
+"再次按此快捷键或按 Esc 可关闭命令面板。" = "Pressione este atalho novamente ou pressione Esc para fechar a paleta de comandos.";
+"请录制包含 ⌘、⌃ 或 ⌥ 的组合键" = "Grave uma combinação que inclua ⌘, ⌃ ou ⌥";
+"搜索命令" = "Buscar comandos";
+"没有匹配的命令" = "Nenhum comando correspondente";
+"命令正在运行" = "Executando comando";
+"正在读取 Apple 快捷指令" = "Carregando Atalhos da Apple";
+"输入 AI 提示词" = "Digite uma solicitação para a IA";
+"提示词最多 %ld 个字符" = "A solicitação pode ter até %ld caracteres";
+"运行" = "Executar";
+"返回" = "Voltar";
+"Apple 快捷指令" = "Atalhos da Apple";
+"无法读取 Apple 快捷指令" = "Não foi possível carregar os Atalhos da Apple";
+"无法运行 Apple 快捷指令" = "Não foi possível executar o atalho da Apple";
+"快捷指令已完成" = "Atalho concluído";
+"此 AI CLI 登录档案已不可用" = "Este perfil de login da CLI de IA não está mais disponível";
+"开关" = "Ativar ou desativar";
+"随记编辑器" = "Editor de notas rápidas";
+
+"其他设置" = "Outros ajustes";
+
 /* Quick Actions saved content match */
 "随记与剪贴板匹配" = "Correspondência em Notas Rápidas e Área de Transferência";
 "复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Ao copiar texto, procura itens em Notas Rápidas e Área de Transferência que o contenham e copia o resultado";

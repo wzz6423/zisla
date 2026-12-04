@@ -3842,6 +3842,28 @@
 
 "按下 C 复制颜色" = "Press C to copy color";
 
+"命令面板" = "Command Palette";
+"命令面板快捷键" = "Command Palette Shortcut";
+"再次按此快捷键或按 Esc 可关闭命令面板。" = "Press this shortcut again or press Esc to close the command palette.";
+"请录制包含 ⌘、⌃ 或 ⌥ 的组合键" = "Record a combination that includes ⌘, ⌃ or ⌥";
+"搜索命令" = "Search commands";
+"没有匹配的命令" = "No matching commands";
+"命令正在运行" = "Running command";
+"正在读取 Apple 快捷指令" = "Loading Apple Shortcuts";
+"输入 AI 提示词" = "Enter an AI prompt";
+"提示词最多 %ld 个字符" = "The prompt can be up to %ld characters";
+"运行" = "Run";
+"返回" = "Back";
+"Apple 快捷指令" = "Apple Shortcuts";
+"无法读取 Apple 快捷指令" = "Could not load Apple Shortcuts";
+"无法运行 Apple 快捷指令" = "Could not run the Apple shortcut";
+"快捷指令已完成" = "Shortcut completed";
+"此 AI CLI 登录档案已不可用" = "This AI CLI login profile is no longer available";
+"开关" = "Toggle";
+"随记编辑器" = "Quick Notes Editor";
+
+"其他设置" = "Other Settings";
+
 /* Quick Actions saved content match */
 "随记与剪贴板匹配" = "Quick Notes and Clipboard Match";
 "复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "When you copy text, find entries in Quick Notes and Clipboard containing it and copy the match";
