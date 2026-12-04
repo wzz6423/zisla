@@ -414,6 +414,10 @@
 "保持亮屏" = "Mantener Pantalla Activa";
 "防止用户闲置导致显示器休眠" = "Prevenir que la pantalla se suspenda por inactividad del usuario";
 "防止空闲休眠" = "Prevenir Suspensión por Inactividad";
+"限时亮屏防休眠" = "Mac y pantalla activos (temporizador)";
+"取消限时亮屏防休眠" = "Cancelar el temporizador de Mac y pantalla activos";
+"无法开启限时亮屏防休眠，请重试。" = "No se pudo iniciar el temporizador de Mac y pantalla activos. Inténtalo de nuevo.";
+"无法恢复休眠设置，请重试结束计时。" = "No se pudo restaurar el ajuste de reposo. Intenta finalizar el temporizador de nuevo.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Prevenir que el sistema se suspenda por inactividad del usuario; cerrar tapa, batería baja o suspensión iniciada por el usuario seguirán funcionando";
 "清理屏幕" = "Limpiar Pantalla";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Capa negra de pantalla completa; hacer clic en el botón central 'Salir de Limpieza' o en cualquier lugar para salir";
@@ -663,6 +667,17 @@
 "打开" = "Abrir";
 "抖音" = "Douyin";
 "推荐" = "Recomendados";
+
+"插件" = "Complementos";
+"添加插件" = "Añadir complemento";
+"将插件文件夹或 ZIP 拖到此处" = "Suelta aquí una carpeta de complemento o un ZIP";
+"还没有安装插件" = "No hay complementos instalados";
+"试用" = "Probar";
+"请选择插件文件夹或 ZIP。" = "Elige una carpeta de complemento o un archivo ZIP.";
+"无法读取插件清单。请检查包内的 plugin.json。" = "No se pudo leer el manifiesto. Comprueba el archivo plugin.json del paquete.";
+"已安装同 ID 的插件。" = "Ya hay un complemento instalado con este ID.";
+"无法读取或保存已安装的插件。" = "No se pudieron leer o guardar los complementos instalados.";
+"管理本机插件。" = "Gestiona los complementos locales.";
 "搜狗" = "Sogou";
 "日程" = "Agenda";
 "显示" = "Mostrar";
@@ -2069,6 +2084,9 @@
 "总 Token" = "Tokens totales";
 "无法写入剪贴板" = "No se puede escribir en el portapapeles";
 "显示钉图控制条" = "Mostrar la barra de imágenes fijadas";
+"继续编辑" = "Seguir editando";
+"允许继续编辑暂存截图" = "Conservar capturas editables";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Al activar la opción, la imagen original y las anotaciones se guardan en este Mac. Al eliminar la captura guardada también se eliminan esos datos.";
 "朋友，看这里。" = "Hola, mira por aquí.";
 "正在识别..." = "Reconociendo...";
 "此账户没有邮件" = "Esta cuenta no tiene correos";
@@ -3548,7 +3566,7 @@
 
 "系统打不开应用时提醒" = "Avisar cuando macOS no pueda abrir una app";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Requiere acceso de Accesibilidad; usa eventos de ventanas del sistema sin análisis periódicos";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Puedes activar «Avisar cuando macOS no pueda abrir una app». Si no se identifica la ruta, copia o arrastra la .app al Estante.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. «Avisar cuando macOS no pueda abrir una app» está activado de forma predeterminada. Si no se identifica la ruta, copia el archivo .app o arrástralo al Estante.";
 "保留 HDR" = "Conservar HDR";
 "小雨" = "Lluvia ligera";
 "中雨" = "Lluvia moderada";
@@ -3846,3 +3864,49 @@
 "随记编辑器" = "Editor de notas rápidas";
 
 "其他设置" = "Otros ajustes";
+
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Coincidencia en Notas Rápidas y Portapapeles";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Al copiar texto, busca entradas en Notas Rápidas y Portapapeles que lo contengan y copia el resultado";
+"匹配优先级" = "Prioridad de coincidencia";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Qué origen tiene prioridad cuando coinciden Notas Rápidas y el historial del portapapeles";
+"随记优先" = "Notas Rápidas primero";
+"剪贴板优先" = "Portapapeles primero";
+"来自随记" = "De Notas Rápidas";
+"来自剪贴板" = "Del Portapapeles";
+
+"复制 SSH 目标" = "Copiar destino SSH";
+"复制 SSH 命令" = "Copiar comando SSH";
+"结束 TCP 端口 %ld 的监听" = "Dejar de escuchar en el puerto TCP %ld";
+"结束进程" = "Terminar proceso";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) está escuchando en el puerto TCP local %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "La tarjeta o el proceso de escucha cambió, o el sistema rechazó la acción.";
+"无法读取状态卡片" = "No se pudieron leer las tarjetas de estado";
+"状态卡片已达到上限" = "Se alcanzó el límite de tarjetas de estado";
+
+"剪贴板顺序粘贴" = "Pegado secuencial";
+"依次收集复制的文字、图片和文件" = "Recoge en orden el texto, las imágenes y los archivos copiados";
+"粘贴下一项" = "Pegar siguiente elemento";
+"队列状态" = "Estado de la cola";
+"开始收集" = "Empezar a recopilar";
+"完成收集" = "Finalizar recopilación";
+"取消队列" = "Cancelar cola";
+"没有待粘贴的项目" = "No hay elementos para pegar";
+"已开始收集" = "Recopilación iniciada";
+"已加入队列，共 %ld 项" = "Añadido a la cola (%ld en total)";
+"已停止收集，共 %ld 项" = "Recopilación detenida (%ld elementos)";
+"正在收集（%ld 项）" = "Recopilando (%ld elementos)";
+"待粘贴（%ld 项）" = "Listos para pegar (%ld elementos)";
+"正在提交粘贴" = "Enviando la solicitud de pegado";
+"顺序粘贴需要辅助功能权限" = "El pegado secuencial requiere acceso de Accesibilidad";
+"请先选择要粘贴的应用" = "Selecciona primero la app donde pegar";
+"粘贴目标已改变。请重新聚焦后重试" = "El destino cambió. Vuelve a enfocarlo e inténtalo de nuevo";
+"无法准备剪贴板。项目仍在队列中" = "No se pudo preparar el portapapeles. El elemento sigue en la cola";
+"剪贴板已更新。项目仍在队列中" = "El portapapeles cambió. El elemento sigue en la cola";
+"无法提交粘贴。项目仍在队列中" = "No se pudo solicitar el pegado. El elemento sigue en la cola";
+"无法恢复上一次复制的内容" = "No se pudo restaurar el contenido anterior del portapapeles";
+"已发送粘贴请求" = "Solicitud de pegado enviada";
+"请使用 Control、Shift、Command 和一个可用的字母键" = "Elige una letra disponible con Control, Mayúsculas y Comando";
+"停止收集" = "Detener recopilación";
+"开始或停止收集" = "Iniciar o detener la recopilación";
+"清空队列" = "Vaciar cola";

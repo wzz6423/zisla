@@ -293,7 +293,7 @@ enum PersistentPetNoticePolicy {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     private var hasExistingInstallation = false
     private var onboardingController: FirstLaunchOnboardingController?
     private var onboardingLifecycle: FirstLaunchOnboardingLifecycle?
@@ -313,6 +313,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// overlay returns when the session ends.
     private var isLidOverlaySuspendedForScreenshotSession = false
     private var statusItem: NSStatusItem?
+    private var clipboardPasteQueueMenuItem: NSMenuItem?
     private var monitorStatusItems: [SystemMonitorMenuBarMetric: NSStatusItem] = [:]
     private var monitorStatusItemStyles: [SystemMonitorMenuBarMetric: SystemMonitorMenuBarDisplayStyle] = [:]
     private var monitorStatusTitles: [SystemMonitorMenuBarMetric: String] = [:]
@@ -1369,6 +1370,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let menu = NSMenu()
         menu.addItem(withTitle: localized("显示灵动岛"), action: #selector(showIsland), keyEquivalent: "")
         menu.addItem(withTitle: localized("截图"), action: #selector(startScreenshot), keyEquivalent: "")
+        let queueItem = NSMenuItem(title: localized("剪贴板顺序粘贴"), action: nil, keyEquivalent: "")
+        queueItem.submenu = NSMenu()
+        menu.addItem(queueItem)
+        clipboardPasteQueueMenuItem = queueItem
+        menu.delegate = self
         menu.addItem(withTitle: localized("录屏工作室"), action: #selector(showScreenRecording), keyEquivalent: "")
         menu.addItem(withTitle: localized("系统监控"), action: #selector(showSystemMonitor), keyEquivalent: "")
         menu.addItem(withTitle: localized("设置..."), action: #selector(showSettings), keyEquivalent: ",")
@@ -1380,6 +1386,52 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         statusItem = item
         syncStatusItemImage()
     }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        let model = AppModel.shared
+        let settings = model.settingsStore.settings
+        guard menu === statusItem?.menu, let queueItem = clipboardPasteQueueMenuItem,
+              let queueMenu = queueItem.submenu else { return }
+        queueItem.isHidden = !settings.clipboardPasteQueueEnabled
+        guard !queueItem.isHidden else { return }
+
+        let queue = model.clipboardPasteQueue
+        queueMenu.removeAllItems()
+        let locale = model.languageStore.language.locale
+        queueMenu.addItem(withTitle: ClipboardPasteQueuePresentation.stateText(queue.state, locale: locale),
+                          action: nil, keyEquivalent: "")
+        if let feedback = queue.feedback {
+            queueMenu.addItem(withTitle: localized(ClipboardPasteQueuePresentation.feedbackKey(feedback)),
+                              action: nil, keyEquivalent: "")
+        }
+        queueMenu.addItem(.separator())
+        switch queue.state {
+        case .idle:
+            queueMenu.addItem(withTitle: localized("开始收集"), action: #selector(startClipboardPasteQueue), keyEquivalent: "")
+        case .collecting:
+            queueMenu.addItem(withTitle: localized("完成收集"), action: #selector(finishClipboardPasteQueue), keyEquivalent: "")
+            queueMenu.addItem(withTitle: localized("取消队列"), action: #selector(cancelClipboardPasteQueue), keyEquivalent: "")
+        case .ready:
+            queueMenu.addItem(withTitle: localized("粘贴下一项"), action: #selector(pasteNextClipboardQueueItem), keyEquivalent: "")
+            queueMenu.addItem(withTitle: localized("取消队列"), action: #selector(cancelClipboardPasteQueue), keyEquivalent: "")
+        case .pasting:
+            queueMenu.addItem(withTitle: localized("取消队列"), action: #selector(cancelClipboardPasteQueue), keyEquivalent: "")
+        }
+        if queue.feedback == .permissionRequired {
+            queueMenu.addItem(withTitle: localized("打开系统设置"), action: #selector(openClipboardPasteQueuePermissions), keyEquivalent: "")
+        }
+        queueMenu.items.forEach { $0.target = self }
+    }
+
+    @objc private func startClipboardPasteQueue() { AppModel.shared.clipboardPasteQueue.start() }
+
+    @objc private func finishClipboardPasteQueue() { AppModel.shared.clipboardPasteQueue.finish() }
+
+    @objc private func cancelClipboardPasteQueue() { AppModel.shared.clipboardPasteQueue.cancel() }
+
+    @objc private func pasteNextClipboardQueueItem() { AppModel.shared.pasteNextClipboardQueueItem() }
+
+    @objc private func openClipboardPasteQueuePermissions() { AppModel.shared.openAssistantAccessibilitySettings() }
 
     private func syncMonitorStatusItems(force: Bool = false) {
         let now = Date()

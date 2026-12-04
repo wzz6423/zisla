@@ -36,6 +36,7 @@ A paleta usa um painel independente que não ativa o aplicativo. Ao abri-lo de f
 - As cotas de contas de IA são consultadas separadamente em cada provedor. As cotas Gemini e Claude/GPT do Antigravity mantêm suas próprias janelas de redefinição e alertas. A cota de conversa comum do Gemini App usa o Cookie da web salvo da mesma conta Google; o Gemini CLI mantém seu OAuth local. Cotas ausentes nunca são estimadas.
 - Os atrasos de recolhimento usam `Task`s canceláveis e um token de geração para que uma tarefa antiga não oculte uma ilha que já foi reaberta.
 - O estado oculto não tem `TimelineView`, temporizador de 60 Hz nem envio contínuo de animações.
+- A correspondência de conteúdo salvo das Ações rápidas (`ClipboardAssistantSavedContentMatcher`) roda de forma preguiçosa apenas quando nenhum detector mais específico reivindica o texto copiado, consulta Notas Rápidas e o histórico SQLite na prioridade configurada excluindo correspondências exatas, valida a permissão de Automação antes de ler o Apple Notas em segundo plano para nunca abrir o app nem exibir avisos, e suprime novos disparos via `changeCount` da área de transferência ao copiar o resultado.
 
 ## Detecção de mídia
 

@@ -415,6 +415,10 @@
 "保持亮屏" = "Display aktiv halten";
 "防止用户闲置导致显示器休眠" = "Verhindert Display-Ruhezustand aufgrund von Benutzerinaktivität";
 "防止空闲休眠" = "Leerlauf-Ruhezustand verhindern";
+"限时亮屏防休眠" = "Mac und Display wach (Timer)";
+"取消限时亮屏防休眠" = "Timer für Mac und Display beenden";
+"无法开启限时亮屏防休眠，请重试。" = "Der Timer für Mac und Display konnte nicht gestartet werden. Versuche es erneut.";
+"无法恢复休眠设置，请重试结束计时。" = "Die Einstellung für den Ruhezustand konnte nicht wiederhergestellt werden. Versuche erneut, den Timer zu beenden.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Verhindert System-Ruhezustand aufgrund von Benutzerinaktivität; Zuklappen, niedriger Akkustand oder benutzerseitiger Ruhezustand funktionieren weiterhin";
 "清理屏幕" = "Bildschirm reinigen";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Vollbild-Schwarzüberlagerung; auf zentrale „Reinigung beenden\"-Schaltfläche oder irgendwo klicken zum Beenden";
@@ -664,6 +668,17 @@
 "打开" = "Öffnen";
 "抖音" = "Douyin";
 "推荐" = "Empfohlen";
+
+"插件" = "Plug-ins";
+"添加插件" = "Plug-in hinzufügen";
+"将插件文件夹或 ZIP 拖到此处" = "Plug-in-Ordner oder ZIP-Datei hierher ziehen";
+"还没有安装插件" = "Keine Plug-ins installiert";
+"试用" = "Ausprobieren";
+"请选择插件文件夹或 ZIP。" = "Wählen Sie einen Plug-in-Ordner oder eine ZIP-Datei aus.";
+"无法读取插件清单。请检查包内的 plugin.json。" = "Das Manifest konnte nicht gelesen werden. Prüfen Sie die Datei plugin.json im Paket.";
+"已安装同 ID 的插件。" = "Ein Plug-in mit dieser ID ist bereits installiert.";
+"无法读取或保存已安装的插件。" = "Die installierten Plug-ins konnten nicht gelesen oder gespeichert werden.";
+"管理本机插件。" = "Lokale Plug-ins verwalten.";
 "搜狗" = "Sogou";
 "日程" = "Termine";
 "显示" = "Anzeigen";
@@ -2070,6 +2085,9 @@
 "总 Token" = "Token insgesamt";
 "无法写入剪贴板" = "Schreiben in die Zwischenablage nicht möglich";
 "显示钉图控制条" = "Leiste für angeheftete Bilder anzeigen";
+"继续编辑" = "Weiter bearbeiten";
+"允许继续编辑暂存截图" = "Zwischengelagerte Screenshots bearbeitbar halten";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Wenn die Option aktiv ist, bleiben das Originalbild und die Anmerkungen auf diesem Mac. Beim Löschen des Screenshots werden beide entfernt.";
 "朋友，看这里。" = "Hallo, schau mal hier.";
 "正在识别..." = "Wird erkannt …";
 "此账户没有邮件" = "Dieses Konto enthält keine E-Mails";
@@ -3549,7 +3567,7 @@
 
 "系统打不开应用时提醒" = "Hinweis, wenn macOS eine App nicht öffnen kann";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Benötigt Bedienungshilfen-Zugriff; nutzt Systemfensterereignisse ohne regelmäßige Suche";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Aktiviere bei Bedarf „Hinweis, wenn macOS eine App nicht öffnen kann“. Ist der Pfad unklar, kopiere die .app oder ziehe sie in die Ablage.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. „Hinweis, wenn macOS eine App nicht öffnen kann“ ist standardmäßig aktiviert. Ist der Pfad unklar, kopiere die .app oder ziehe sie in die Ablage.";
 "保留 HDR" = "HDR beibehalten";
 "小雨" = "Leichter Regen";
 "中雨" = "Mäßiger Regen";
@@ -3847,3 +3865,49 @@
 "随记编辑器" = "Schnellnotizen-Editor";
 
 "其他设置" = "Weitere Einstellungen";
+
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Schnellnotizen- und Zwischenablage-Abgleich";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Sucht beim Kopieren nach Einträgen in Schnellnotizen und Zwischenablage mit diesem Text und kopiert den Treffer";
+"匹配优先级" = "Trefferpriorität";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Welche Quelle Vorrang hat, wenn sowohl Schnellnotizen als auch der Verlauf der Zwischenablage passen";
+"随记优先" = "Schnellnotizen zuerst";
+"剪贴板优先" = "Zwischenablage zuerst";
+"来自随记" = "Aus Schnellnotizen";
+"来自剪贴板" = "Aus der Zwischenablage";
+
+"复制 SSH 目标" = "SSH-Ziel kopieren";
+"复制 SSH 命令" = "SSH-Befehl kopieren";
+"结束 TCP 端口 %ld 的监听" = "Lauschen an TCP-Port %ld beenden";
+"结束进程" = "Prozess beenden";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) lauscht am lokalen TCP-Port %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "Die Karte oder der Prozess hat sich geändert oder das System hat die Aktion verweigert.";
+"无法读取状态卡片" = "Statuskarten konnten nicht gelesen werden";
+"状态卡片已达到上限" = "Limit für Statuskarten erreicht";
+
+"剪贴板顺序粘贴" = "Einfügen in Kopierreihenfolge";
+"依次收集复制的文字、图片和文件" = "Kopierte Texte, Bilder und Dateien der Reihe nach sammeln";
+"粘贴下一项" = "Nächstes Element einfügen";
+"队列状态" = "Status der Warteschlange";
+"开始收集" = "Sammeln starten";
+"完成收集" = "Sammeln beenden";
+"取消队列" = "Warteschlange verwerfen";
+"没有待粘贴的项目" = "Keine Elemente zum Einfügen";
+"已开始收集" = "Sammeln gestartet";
+"已加入队列，共 %ld 项" = "Zur Warteschlange hinzugefügt (insgesamt %ld)";
+"已停止收集，共 %ld 项" = "Sammeln beendet (%ld Elemente)";
+"正在收集（%ld 项）" = "Wird gesammelt (%ld Elemente)";
+"待粘贴（%ld 项）" = "Bereit zum Einfügen (%ld Elemente)";
+"正在提交粘贴" = "Einfügeanfrage wird gesendet";
+"顺序粘贴需要辅助功能权限" = "Einfügen in Kopierreihenfolge benötigt Bedienungshilfen-Zugriff";
+"请先选择要粘贴的应用" = "Wähle zuerst die App zum Einfügen";
+"粘贴目标已改变。请重新聚焦后重试" = "Das Einfügeziel hat sich geändert. Fokussiere es erneut und versuche es noch einmal";
+"无法准备剪贴板。项目仍在队列中" = "Die Zwischenablage konnte nicht vorbereitet werden. Das Element bleibt in der Warteschlange";
+"剪贴板已更新。项目仍在队列中" = "Die Zwischenablage hat sich geändert. Das Element bleibt in der Warteschlange";
+"无法提交粘贴。项目仍在队列中" = "Die Einfügeanfrage konnte nicht gesendet werden. Das Element bleibt in der Warteschlange";
+"无法恢复上一次复制的内容" = "Der vorherige Inhalt der Zwischenablage konnte nicht wiederhergestellt werden";
+"已发送粘贴请求" = "Einfügeanfrage gesendet";
+"请使用 Control、Shift、Command 和一个可用的字母键" = "Wähle einen freien Buchstaben mit Control, Shift und Command";
+"停止收集" = "Sammeln stoppen";
+"开始或停止收集" = "Sammeln starten oder stoppen";
+"清空队列" = "Warteschlange leeren";

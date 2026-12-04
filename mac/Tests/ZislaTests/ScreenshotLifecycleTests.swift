@@ -48,7 +48,7 @@ struct ScreenshotLifecycleTests {
                 captureRect: CGRect(x: 0, y: 0, width: 40, height: 40),
                 capturedApplication: nil,
                 settingsStore: store,
-                onStash: { _, _ in },
+                onStash: { _, _, _ in },
                 writeImageToPasteboard: { _ in false },
                 presentSavePanel: { _, _ in },
                 onClose: {

@@ -25,6 +25,7 @@ struct SettingsView: View {
     @State private var activityNoticeScreens = NSScreen.screens
     @State private var sectionSwitchDirection: CGFloat = 1
     @State private var pendingRecommendedToolAction: RecommendedToolAction?
+    @StateObject private var pluginLibrary = PluginLibrary()
     @State private var isVoiceHistoryClearConfirmationPresented = false
     @State private var isVoiceHistoryBatchDeleteConfirmationPresented = false
     @State private var voiceHistorySelectionMode = false
@@ -306,12 +307,17 @@ struct SettingsView: View {
             networkProxyContent
         case .weather:
             weatherContent
-        case .otherSettings:
-            commandPaletteSettings
+        case .informationOthers:
+            VStack(alignment: .leading, spacing: 20) {
+                commandPaletteSettings
+                clipboardPasteQueueControls
+            }
         case .permissions:
             PermissionsSettingsView()
         case .updates:
             updatesContent
+        case .plugins:
+            PluginSettingsView(library: pluginLibrary)
         case .recommendations:
             recommendationsContent
         }
@@ -715,7 +721,7 @@ struct SettingsView: View {
                     rowDivider
                     featureToggle("剪贴板历史", detail: "仅本机保存文本和图片", symbol: "clipboard", keyPath: \.clipboardHistoryEnabled)
                     rowDivider
-                    featureToggle(AppLocalization.text("剪贴板链接检测"), detail: "", symbol: "clipboard.fill", keyPath: \.clipboardDetectionEnabled)
+                    featureToggle("剪贴板顺序粘贴", detail: "依次收集复制的文字、图片和文件", symbol: "list.bullet.clipboard", keyPath: \.clipboardPasteQueueEnabled)
                 }
             }
 
@@ -1107,6 +1113,9 @@ struct SettingsView: View {
                                 }
                             }
                         }
+                        if kind == .savedContentMatch {
+                            savedContentMatchPriorityRow(isEnabled: isEnabled)
+                        }
                         if isEnabled, expandedClipboardAssistantKind == kind {
                             VStack(spacing: 0) {
                                 ForEach(Array(actions.enumerated()), id: \.element) { offset, action in
@@ -1214,6 +1223,19 @@ struct SettingsView: View {
 
                 settingsGroup("工具与监控") {
                     featureToggle("小工具", detail: "番茄钟、亮屏与屏幕清洁", symbol: "wrench.and.screwdriver.fill", keyPath: \.toolboxEnabled)
+                    rowDivider
+                    let powerAssertions = model.powerAssertions
+                    if !settingsStore.settings.toolboxEnabled, powerAssertions.timedIdleSleepDeadline != nil {
+                        settingRow(title: "限时亮屏防休眠", detail: powerAssertions.displayAwakeError ?? "", isNested: true) {
+                            Button(AppLocalization.text("取消限时亮屏防休眠")) {
+                                Task { await powerAssertions.cancelTimedIdleSleepPrevention() }
+                            }
+                            .disabled(powerAssertions.isChangingDisplayAwake)
+                        }
+                    } else {
+                        featureToggle("限时亮屏防休眠", detail: "", symbol: "timer", keyPath: \.timedIdleSleepPreventionEnabled, isNested: true)
+                            .disabled(!settingsStore.settings.toolboxEnabled)
+                    }
                     rowDivider
                     featureToggle("随记", detail: "Markdown 随手记，可发送到系统备忘录", symbol: "note.text", keyPath: \.quickNotesEnabled)
                     rowDivider
@@ -1372,6 +1394,10 @@ struct SettingsView: View {
                             set: { if let value = $0 { updateScreenshotHotkey(value, action: .stash) } }
                         ))
                     }
+                    rowDivider
+                    featureToggle("允许继续编辑暂存截图",
+                                  detail: "开启后，原图和标注保存在本机。删除暂存截图会一并删除。",
+                                  symbol: "square.and.pencil", keyPath: \.screenshotEditableStashEnabled)
                     rowDivider
                     ForEach(ScreenshotTool.allCases) { tool in
                         settingRow(
@@ -3769,6 +3795,39 @@ struct SettingsView: View {
         }
     }
 
+    private var clipboardPasteQueueControls: some View {
+        settingsGroup("剪贴板顺序粘贴") {
+            ForEach(ClipboardPasteQueueShortcutAction.allCases) { action in
+                if action != ClipboardPasteQueueShortcutAction.allCases.first {
+                    rowDivider
+                }
+                clipboardPasteQueueShortcutRow(for: action)
+            }
+        }
+    }
+
+    private func clipboardPasteQueueShortcutRow(for action: ClipboardPasteQueueShortcutAction) -> some View {
+        settingRow(title: action.title, detail: "", isNested: true) {
+            HStack(spacing: 4) {
+                HotkeyRecorder(hotkey: Binding(
+                    get: { settingsStore.settings.clipboardPasteQueueHotkey(for: action) },
+                    set: { model.setClipboardPasteQueueHotkey($0, for: action) }
+                ))
+                if settingsStore.settings.clipboardPasteQueueHotkey(for: action) != nil {
+                    Button {
+                        model.setClipboardPasteQueueHotkey(nil, for: action)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help(loc("清除快捷键"))
+                    .accessibilityLabel(loc("清除快捷键"))
+                }
+            }
+        }
+    }
+
     private func featureToggle(
         _ title: String,
         detail: String,
@@ -3884,11 +3943,40 @@ struct SettingsView: View {
         case .shellCommand: "Shell 命令"
         case .app: "应用程序"
         case .appCannotOpen: "应用无法打开"
+        case .savedContentMatch: "随记与剪贴板匹配"
         case .nonSystemLanguageText: "非 Zisla 全局语言文本"
         case .text: "文本"
         case .image: "图片"
         case .file: "文件"
         }
+    }
+
+    @ViewBuilder
+    private func savedContentMatchPriorityRow(isEnabled: Bool) -> some View {
+        rowDivider
+        settingRow(
+            symbol: "arrow.up.arrow.down",
+            title: "匹配优先级",
+            detail: "同时命中随记和剪贴板历史时优先使用哪一项",
+            isNested: true
+        ) {
+            Picker(
+                "",
+                selection: Binding(
+                    get: { model.settingsStore.settings.clipboardAssistantSavedContentPriority },
+                    set: { model.settingsStore.settings.clipboardAssistantSavedContentPriority = $0 }
+                )
+            ) {
+                ForEach(ClipboardAssistantSavedContentPriority.allCases, id: \.self) { priority in
+                    AppLocalizedText(priority.menuTitle).tag(priority)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .keepsIntrinsicWidth()
+            .disabled(!isEnabled)
+        }
+        .padding(.leading, 20)
     }
 
     static func applicationOpenFailureMonitoringToggle(
@@ -3986,7 +4074,7 @@ struct SettingsView: View {
                     "1. 复制无法打开的 .app，或将它拖入中转站；检测到隔离标记时显示提醒。",
                     "2. 确认应用来自可信来源后，点击“解决并打开”，移除隔离标记并尝试打开。",
                     "3. 镜像中的应用须先复制到应用程序或下载文件夹；签名损坏或安全评估拒绝时停止处理。",
-                    "4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。",
+                    "4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。",
                 ]
             ),
         ],
@@ -4082,6 +4170,7 @@ struct SettingsView: View {
     ]
 
     static let clipboardAssistantUsageExamples: [ClipboardAssistantKind: String] = [
+        .savedContentMatch: "复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果",
         .image: "例如：复制截图或浏览器中的图片",
         .file: "例如：在 Finder 中选中文件后按 ⌘C",
     ]
@@ -4787,7 +4876,11 @@ private struct HotkeyRecorder: NSViewRepresentable {
 
     func makeNSView(context: Context) -> HotkeyRecorderButton {
         let button = HotkeyRecorderButton(hotkey: hotkey, locale: locale)
-        button.onRecord = context.coordinator.record
+        let coordinator = context.coordinator
+        button.onRecord = { [weak button] recorded in
+            coordinator.record(recorded)
+            button?.hotkey = coordinator.currentHotkey
+        }
         return button
     }
 
@@ -4822,6 +4915,10 @@ private struct HotkeyRecorder: NSViewRepresentable {
 
         func update(_ parent: HotkeyRecorder) {
             self.parent = parent
+        }
+
+        var currentHotkey: VoiceInputHotkeyPreset? {
+            parent.hotkey
         }
 
         func record(_ hotkey: VoiceInputHotkeyPreset) {
@@ -4973,8 +5070,8 @@ final class HotkeyRecorderButton: NSButton {
     }
 
     private func record(_ recordedHotkey: VoiceInputHotkeyPreset) {
-        onRecord?(recordedHotkey)
         stopRecording()
+        onRecord?(recordedHotkey)
         window?.makeFirstResponder(nil)
     }
 
@@ -5173,7 +5270,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case dailyBriefing
     case mail
     case weather
-    case otherSettings
+    case informationOthers
     case screenshot
     case recording
     case pdfTools
@@ -5187,6 +5284,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case download
     case networkProxy
     case pet
+    case plugins
     case recommendations
     case permissions
     case updates
@@ -5196,12 +5294,12 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var group: SettingsSectionGroup {
         switch self {
         case .general, .features: .basics
-        case .info, .dailyBriefing, .notifications, .workflow, .clipboardAssistant, .mail, .weather, .otherSettings: .information
+        case .info, .dailyBriefing, .notifications, .workflow, .clipboardAssistant, .mail, .weather, .informationOthers: .information
         case .keyboardSound: .sound
         case .pdfTools, .imageTools, .audioTools: .files
         case .screenshot, .recording: .capture
         case .ai, .voice: .aiAndVoice
-        case .download, .saveLocations, .scheduledCleanup, .networkProxy, .pet, .recommendations: .others
+        case .download, .saveLocations, .scheduledCleanup, .networkProxy, .pet, .plugins, .recommendations: .others
         case .permissions: .permissions
         case .updates: .recommendationsAndUpdates
         }
@@ -5236,9 +5334,10 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .scheduledCleanup: "系统状态与清理"
         case .networkProxy: "网络"
         case .weather: "天气"
-        case .otherSettings: "其他"
+        case .informationOthers: "其他"
         case .permissions: "权限"
         case .updates: "反馈与更新"
+        case .plugins: "插件"
         case .recommendations: "推荐"
         }
     }
@@ -5267,18 +5366,19 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .scheduledCleanup: "calendar.badge.clock"
         case .networkProxy: "network"
         case .weather: "cloud.sun.fill"
-        case .otherSettings: "ellipsis.circle.fill"
+        case .informationOthers: "ellipsis.circle.fill"
         case .permissions: "lock.shield"
         case .updates: "arrow.up.circle"
+        case .plugins: "puzzlepiece.extension"
         case .recommendations: "sparkles"
         }
     }
 
     var iconColor: Color {
         switch self {
-        case .general, .features, .keyboardSound, .permissions, .otherSettings: Color(nsColor: .systemGray)
+        case .general, .features, .informationOthers, .keyboardSound, .permissions: Color(nsColor: .systemGray)
         case .info, .dailyBriefing, .mail, .saveLocations, .networkProxy, .weather: Color(nsColor: .systemBlue)
-        case .clipboardAssistant, .screenshot, .imageTools, .ai, .recommendations: Color(nsColor: .systemIndigo)
+        case .clipboardAssistant, .screenshot, .imageTools, .ai, .plugins, .recommendations: Color(nsColor: .systemIndigo)
         case .notifications, .recording, .pdfTools, .audioTools, .voice, .scheduledCleanup: Color(nsColor: .systemRed)
         case .workflow, .download, .updates: Color(nsColor: .systemGreen)
         case .pet: Color(nsColor: .systemOrange)
@@ -5355,9 +5455,10 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .scheduledCleanup: "管理电源模式与系统垃圾、剪贴板历史和废纸篓的定时清理。"
         case .networkProxy: "配置本地代理，用于更新、安装、下载与 GitHub 访问。"
         case .weather: "管理天气显示、地点和刷新。"
-        case .otherSettings: ""
+        case .informationOthers: "快捷键"
         case .permissions: "管理 zisla 使用的系统权限。"
         case .updates: "提交问题反馈、管理版本检查与自动更新。"
+        case .plugins: "管理本机插件。"
         case .recommendations: "一键下载和更新精选效率、网络、开发与桌面工具。"
         }
     }
@@ -5365,8 +5466,10 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     /// Information configuration stays reachable when its optional features are disabled.
     func isVisible(settings: FeatureSettings) -> Bool {
         switch self {
-        case .general, .features, .info, .dailyBriefing, .notifications, .workflow,
-             .saveLocations, .scheduledCleanup, .networkProxy, .permissions, .otherSettings:
+        case .general, .features, .info, .dailyBriefing, .notifications, .workflow, .informationOthers,
+             .saveLocations, .scheduledCleanup, .networkProxy, .permissions:
+            return true
+        case .plugins:
             return true
         case .recommendations:
             return settings.recommendedToolsEnabled

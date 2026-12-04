@@ -78,20 +78,20 @@ export const it = createCatalog({
       dashboard: {
         name: 'Home',
         caption:
-          'Le schede dinamiche compaiono solo durante una sessione di concentrazione, un’attività IA o un download; quando non succede nulla non occupano spazio. La pagina iniziale raggruppa per applicazione le attività IA in corso.',
+          'Le schede dinamiche compaiono solo durante una sessione di concentrazione, un’attività IA, un download o una scheda di stato inviata; quando non succede nulla non occupano spazio. La pagina iniziale raggruppa per applicazione le attività IA in corso e mostra direttamente le schede di stato inviate con zislactl card-update con azioni rapide facoltative.',
         points: ['Appare quando serve', 'Progresso in tempo reale', 'Layout adattivo'],
       },
       shelf: {
         name: 'Scaffale',
         caption:
-          "Tieni i file sullo scaffale per cercare, selezionare e condividere. Crea ZIP o PDF, ridimensiona o converti immagini e invia media alle note o allo studio. Fai clic con il tasto destro su un elemento dello scaffale per fissarlo alla scrivania.",
+          "Tieni i file sullo scaffale per cercare, selezionare e condividere. Crea ZIP o PDF, ridimensiona o converti immagini e invia media alle note o allo studio. Fai clic con il tasto destro su un elemento dello scaffale per fissarlo alla scrivania. L’opzione «Mantieni modificabili le istantanee conservate» è attiva per impostazione predefinita. Scegli «Continua a modificare» sulla scheda dell’istantanea nello scaffale.",
         points: ['Ricerca e azioni in gruppo', 'Immagini in PDF e Note rapide', 'Modifica video nello studio'],
       },
       clipboard: {
         name: 'Appunti',
         caption:
-          "Cerca nella cronologia locale e nel testo delle immagini. Filtra per tipo o app, conserva preferiti e invia elementi alle note rapide.",
-        points: ['Cronologia nell’isola', 'Filtro per tipo', 'Note rapide e preferiti'],
+          "Cerca nella cronologia locale e nel testo delle immagini. Filtra per tipo o app, conserva preferiti e invia elementi alle note rapide. Attiva Incolla in sequenza per raccogliere testo, immagini e file in ordine di copia e incollarli uno alla volta tramite scorciatoie personalizzabili o dalla barra dei menu.",
+        points: ["Cronologia nell’isola", "Filtro per tipo", "Coda di Incolla in sequenza"],
       },
       aiMonitor: {
         name: 'Monitor IA',
@@ -137,7 +137,7 @@ export const it = createCatalog({
       toolbox: {
         name: 'Utility',
         caption:
-          'Timer di concentrazione, schermo sempre attivo, pulizia dello schermo e della tastiera con blocco anche di F1-F12, teleprompter, specchio e Cestino su una pagina. Metti in pausa, riprendi o reimposta il Pomodoro e segui i progressi nelle viste compatte orizzontale e verticale. Avvia la pulizia dei file inutili dalle utilità con le impostazioni di pulizia del sistema e segui avanzamento e risultati nell’isola. Il nome del timer vale solo per la sessione corrente e torna a quello predefinito quando termina o viene annullata. Quando l’isola è compressa, il sole indica che lo schermo resta acceso e il portatile indica che la sospensione per inattività è bloccata. Avvia più conti alla rovescia con nome insieme a Pomodoro. Puoi mettere in pausa, riprendere o annullare ciascuno. La tacca mostra quello in scadenza per primo e l’isola fluttuante fino a due righe. Il mantenimento dello schermo attivo disabilita lo stop del sistema quando viene attivato e consente lo stop normale quando viene disattivato, indipendentemente dallo stato precedente. Se esci da zisla con la funzione attiva, lo stop del sistema resta disabilitato. Per ripristinarlo, riapri zisla, attiva la funzione e poi disattivala.',
+          'Timer di concentrazione, schermo sempre attivo, pulizia dello schermo e della tastiera con blocco anche di F1-F12, teleprompter, specchio e Cestino su una pagina. Metti in pausa, riprendi o reimposta il Pomodoro e segui i progressi nelle viste compatte orizzontale e verticale. Avvia la pulizia dei file inutili dalle utilità con le impostazioni di pulizia del sistema e segui avanzamento e risultati nell’isola. Il nome del timer vale solo per la sessione corrente e torna a quello predefinito quando termina o viene annullata. Quando l’isola è compressa, il sole indica che lo schermo resta acceso e il portatile indica che la sospensione per inattività è bloccata. Avvia più conti alla rovescia con nome insieme a Pomodoro. Puoi mettere in pausa, riprendere o annullare ciascuno. La tacca mostra quello in scadenza per primo e l’isola fluttuante fino a due righe. Attivare Mantieni Display Attivo disabilita l’impostazione di stop del sistema. Disattivare la funzione riabilita l’impostazione se il timer «Mac e schermo attivi a tempo» è inattivo. Se esci da zisla con la funzione attiva, lo stop del sistema resta disabilitato. Per ripristinarlo, riapri zisla, attiva la funzione e poi disattivala. «Mac e schermo attivi a tempo» è attivo per impostazione predefinita. Mantiene acceso lo schermo e impedisce lo stop del Mac per inattività o con il coperchio chiuso per il tempo scelto (30 minuti per impostazione predefinita). Concedi l’autorizzazione di amministratore se richiesta. Puoi vedere il tempo rimanente o annullare il timer in anticipo.',
         points: ['Timer di concentrazione', 'Blocca F1-F12 durante la pulizia', 'Teleprompter e specchio'],
       },
       system: {
@@ -214,7 +214,7 @@ export const it = createCatalog({
       capture: {
         title: 'Schermate, catture lunghe e fissaggio',
         description:
-          'Cattura, fissa o unisci schermate a scorrimento con scorciatoie personalizzabili. Evidenzia, estrai aree di immagine, arrotonda gli angoli e conserva le annotazioni all’esportazione. Riconosci e copia il testo, traducilo e copia il risultato oppure esporta tabelle riconosciute in .xlsx. Conserva le catture sullo scaffale. Le impostazioni verificano i conflitti con voce e azioni rapide. La finestra si apre nella cartella delle schermate definita in Impostazioni → Posizione di salvataggio. Le schermate fissate restano al loro posto nelle catture successive. Le acquisizioni lunghe supportano lo scorrimento automatico lento e i dispositivi compatibili possono acquisire in HDR. L’aggancio alle finestre include la finestra delle impostazioni. Le immagini fissate seguono le dimensioni della cornice quando usi lo zoom della barra degli strumenti o del trackpad, oppure trascini un angolo.',
+          'Cattura, fissa o unisci schermate a scorrimento con scorciatoie personalizzabili. Evidenzia, estrai aree di immagine, arrotonda gli angoli e conserva le annotazioni all’esportazione. Riconosci e copia il testo, traducilo e copia il risultato oppure esporta tabelle riconosciute in .xlsx. Conserva le catture sullo scaffale. Le impostazioni verificano i conflitti con voce e azioni rapide. La finestra si apre nella cartella delle schermate definita in Impostazioni → Posizione di salvataggio. Le schermate fissate restano al loro posto nelle catture successive. Le acquisizioni lunghe supportano lo scorrimento automatico lento e i dispositivi compatibili possono acquisire in HDR. L’aggancio alle finestre include la finestra delle impostazioni. Le immagini fissate seguono le dimensioni della cornice quando usi lo zoom della barra degli strumenti o del trackpad, oppure trascini un angolo. L’opzione «Mantieni modificabili le istantanee conservate» è attiva per impostazione predefinita. Scegli «Continua a modificare» sulla scheda dell’istantanea nello scaffale. «Applica modifiche» aggiorna lo stesso elemento e lascia aperto l’editor.',
         detail: 'Evidenziazione ed estrazione · Riconosci, traduci e copia · Angoli arrotondati e .xlsx',
       },
       voice: {
@@ -238,8 +238,8 @@ export const it = createCatalog({
       copyAssistant: {
         title: 'Azioni rapide e passi successivi',
         description:
-          'Quando è attivo, mostra l’anteprima di testo, link, file o immagini copiati in una barra separata e propone apertura, Finder, ricerca, traduzione, calcolo o salvataggio solo dopo la tua conferma. Apri la cartella del file con le azioni rapide dopo un download del browser o un trasferimento AirDrop. Supporta le cartelle predefinite e scelte in Chrome, con un interruttore indipendente dall’avanzamento dei download. Gli IP hanno azioni separate per la ricerca e l’apertura dei link. Le conversioni riconoscono le unità monetarie minori e il catalogo include Emoji 18.0. Testo e immagini salvati usano la cartella indipendente delle azioni rapide in Impostazioni → Posizione di salvataggio. Se un’app non si apre, le Azioni rapide verificano integrità, firma e criteri di sicurezza di macOS. Superati i controlli, possono rimuovere gli attributi di quarantena e aprirla. Riordina le azioni di ogni tipo riconosciuto in Impostazioni → Azioni rapide. Gli importi supportano simboli regionali e codici valuta con prefisso. Il riconoscimento dei comandi supporta gli here-document. Scegli Ricerca Yuanbao o un altro motore in Impostazioni → Azioni rapide → Motore di ricerca.',
-        detail: 'Attivazione opzionale · Riconoscimento locale · Command+N predefinito',
+          'Quando è attivo, mostra l’anteprima di testo, link, file o immagini copiati in una barra separata e propone apertura, Finder, ricerca, traduzione, calcolo o salvataggio solo dopo la tua conferma. Apri la cartella del file con le azioni rapide dopo un download del browser o un trasferimento AirDrop. Supporta le cartelle predefinite e scelte in Chrome, con un interruttore indipendente dall’avanzamento dei download. Gli IP hanno azioni separate per la ricerca e l’apertura dei link. Le conversioni riconoscono le unità monetarie minori e il catalogo include Emoji 18.0. Testo e immagini salvati usano la cartella indipendente delle azioni rapide in Impostazioni → Posizione di salvataggio. Se un’app non si apre, le Azioni rapide verificano integrità, firma e criteri di sicurezza di macOS. Superati i controlli, possono rimuovere gli attributi di quarantena e aprirla. Riordina le azioni di ogni tipo riconosciuto in Impostazioni → Azioni rapide. Gli importi supportano simboli regionali e codici valuta con prefisso. Il riconoscimento dei comandi supporta gli here-document. Scegli Ricerca Yuanbao o un altro motore in Impostazioni → Azioni rapide → Motore di ricerca. Possono inoltre cercare parole chiave copiate in Note rapide e nella cronologia degli appunti (escludendo corrispondenze identiche) secondo la Priorità di corrispondenza (Prima Note rapide o Prima appunti) in Impostazioni → Azioni rapide, copiando la voce trovata negli appunti per incollarla. L’opzione “Avvisa quando macOS non può aprire un’app” è attiva per impostazione predefinita e richiede l’autorizzazione Accessibilità.',
+        detail: 'Riconoscimento locale · Corrispondenza Note e appunti · Command+N predefinito',
       },
       aiManagement: {
         title: 'Gestione di CLI IA e Skills',
@@ -257,6 +257,11 @@ export const it = createCatalog({
         description:
           "Mostra facoltativamente data, stato e contenuti in riproduzione nella schermata di blocco di macOS.",
         detail: "Attivazione volontaria · Non ruba il focus",
+      },
+      localPlugins: {
+        title: "Plugin locali",
+        description: "In Impostazioni → Altri → Plugin, scegli una cartella o un file ZIP oppure trascinalo sulla pagina per installarlo. Usa Prova per vedere il messaggio del plugin ed Elimina per rimuoverlo.",
+        detail: "Cartella o ZIP · Trascinamento · Gestione locale",
       },
       recommendedTools: {
         title: 'App consigliate',
@@ -353,11 +358,25 @@ export const it = createCatalog({
           "Copia un’immagine di esempio con testo leggibile, attendi il riconoscimento locale in background e cerca una parola dell’immagine per ritrovare l’originale.",
           "Fai clic destro sull’immagine per riconoscere o copiare il testo; puoi annullare durante il riconoscimento. Il riconoscimento in background non copia automaticamente il testo.",
           "Incolla nell’app di destinazione; per una nuova copia, scegli l’azione successiva nella finestra rapida.",
-          "Scegli il motore in Impostazioni → Azioni rapide → Motore di ricerca. Se la regione di macOS è la Cina continentale, il motore predefinito è Ricerca Yuanbao. Nelle altre regioni è Google. Gli aggiornamenti mantengono la scelta salvata."
+          "Scegli il motore in Impostazioni → Azioni rapide → Motore di ricerca. Se la regione di macOS è la Cina continentale, il motore predefinito è Ricerca Yuanbao. Nelle altre regioni è Google. Gli aggiornamenti mantengono la scelta salvata.",
+          "In Impostazioni → Azioni rapide attiva «Corrispondenza Note rapide e appunti» e imposta la Priorità di corrispondenza (Prima Note rapide o Prima appunti). Copiando una parola chiave appare la prima corrispondenza (esclusi testi identici); confermando il contenuto viene copiato negli appunti per incollarlo manualmente."
         ],
         "shortcuts": "Command+1…9 e Command+0 seguono l’ordine delle azioni. Le nuove configurazioni aggiungono Command+N per la prima; Command+Delete chiude. Le combinazioni salvate o rimosse restano tali.",
         "permissions": "Cronologia e riconoscimento sono locali. Tasti modificatori/mouse richiedono Monitoraggio input; il gesto facoltativo di copia richiede Accessibilità. Traduzione usa il servizio scelto.",
         "output": "Cronologia nei dati locali. Salva testo/immagine usa Impostazioni → Posizione di salvataggio → Azioni rapide; nuovo valore: ~/Downloads/quick."
+      },
+      "clipboard-paste-queue": {
+        "title": "Incolla in sequenza",
+        "summary": "Raccogli testo, immagini e file, anche duplicati, e incollali uno alla volta nell’ordine di copia. Incolla in sequenza è disattivato per impostazione predefinita.",
+        "entry": "Attiva Incolla in sequenza in Impostazioni → Funzioni → Media e file. Personalizza le scorciatoie in Impostazioni → Info → Altri.",
+        "steps": [
+          "Premi una volta la scorciatoia «Avvia o interrompi la raccolta» oppure scegli «Avvia raccolta» dall’icona di zisla nella barra dei menu.",
+          "Copia gli elementi nell’ordine desiderato, poi premi di nuovo la stessa scorciatoia o termina la raccolta dalla barra dei menu. L’Isola dinamica segnala l’avvio e la fine della raccolta e ogni aggiunta alla coda.",
+          "Attiva una destinazione che supporti Incolla e scegli «Incolla l’elemento successivo» nella barra dei menu oppure premi la relativa scorciatoia una volta per elemento. Usa la barra dei menu o la scorciatoia «Svuota coda» per svuotare gli elementi rimasti."
+        ],
+        "shortcuts": "Le scorciatoie predefinite sono ⌃⇧⌘D per «Avvia o interrompi la raccolta», ⌃⇧⌘P per «Incolla l’elemento successivo» e ⌃⇧⌘R per «Svuota coda». Ogni scorciatoia richiede Controllo, Maiuscole, Comando e una lettera libera e può essere cancellata in qualsiasi momento. Le scorciatoie non valide, in conflitto o non disponibili vengono cancellate automaticamente e segnalate nell’Isola dinamica. Comando+V resta la scorciatoia di sistema per incollare.",
+        "permissions": "Per incollare serve l’accesso ad Accessibilità su macOS. Command+V incolla nel campo attuale, inclusi i campi password e gli editor personalizzati. La raccolta ignora le app di origine escluse in Azioni rapide e le copie contrassegnate come private o temporanee.",
+        "output": "Le Azioni rapide per i contenuti copiati restano in pausa durante la raccolta e riprendono alla prima copia dopo la fine della raccolta. La coda resta in memoria e si svuota disattivando la funzione. Se la destinazione o gli appunti cambiano prima dell’invio, o se l’invio non riesce, l’elemento resta disponibile. Una copia più recente viene conservata. Le copie sovrascritte tra due controlli degli appunti non sono recuperabili."
       },
       "capture": {
         "title": "Cattura e modifica lo schermo",
@@ -365,6 +384,7 @@ export const it = createCatalog({
         "entry": "Barra dei menu → Cattura/Registrazione; Impostazioni → Registrazione → Studio.",
         "steps": [
           "Cattura una regione o finestra; modifica, copia, salva o metti nel vassoio.",
+          "L’opzione «Mantieni modificabili le istantanee conservate» è attiva per impostazione predefinita. Scegli «Continua a modificare» sulla scheda dell’istantanea nello scaffale. «Applica modifiche» aggiorna lo stesso elemento e lascia aperto l’editor. Quando l’opzione è attiva, l’immagine originale e le annotazioni restano su questo Mac. Eliminando l’istantanea conservata, elimini anche questi dati. La copia e l’esportazione usano il PNG finale. Disattivando l’opzione, le nuove istantanee vengono conservate solo in PNG. Le immagini originali già archiviate restano sul Mac. Usa «Contagocce» per campionare un colore e copiarne il codice HEX. L’Isola dinamica mostra «Copiato negli appunti» dopo aver copiato l’immagine o un colore.",
           "Scegli schermo, finestra o regione e attiva solo le fonti audio/video necessarie.",
           "Ferma la registrazione, modifica e visualizza nello studio, poi esporta il formato scelto."
         ],
@@ -423,7 +443,8 @@ export const it = createCatalog({
           "Abilita uno strumento locale supportato o segnala l’attività con zislactl secondo il riferimento CLI.",
           "Abilita il monitoraggio del fornitore e scegli separatamente monitoraggio e visualizzazione di Gemini e Claude/GPT in Antigravity. Per Gemini App, accedi con lo stesso account Google su gemini.google.com/usage e salva il Cookie nelle credenziali delle quote web; seleziona Gemini CLI separatamente.",
           "Controlla rilevamento, ripristino e avvisi; visualizza la cronologia o esporta .xlsx.",
-          "Il monitoraggio dell’IA mostra i bot di Rakazo Desktop in esecuzione. Zisla importa in Pi la cronologia dei token dell’installazione nativa anche quando l’app desktop è chiusa. Grok Build importa i turni completati da ~/.grok/sessions. Date e modelli originali vengono conservati, senza duplicare l’uso nelle scansioni successive."
+          "Il monitoraggio dell’IA mostra i bot di Rakazo Desktop in esecuzione. Zisla importa in Pi la cronologia dei token dell’installazione nativa anche quando l’app desktop è chiusa. Grok Build importa i turni completati da ~/.grok/sessions. Date e modelli originali vengono conservati, senza duplicare l’uso nelle scansioni successive.",
+          "Le schede di stato inviate con zislactl compaiono direttamente nella schermata Home dell’isola, con un’azione rapida facoltativa. Usa card-update per aggiornare la scheda con lo stesso ID, card-list per elencare le schede attive e card-remove per rimuovere una scheda. Ogni scheda rimane visibile fino alla scadenza o alla rimozione."
         ],
         "shortcuts": "Usa monitor o Impostazioni, senza scorciatoia globale fissa. zislactl accetta gli argomenti documentati.",
         "permissions": "Il rilevamento locale legge stato strutturato. Le quote contattano il fornitore; modifiche IA facoltative usano il modello o CLI scelto.",
@@ -468,6 +489,19 @@ export const it = createCatalog({
         "shortcuts": "Command+Tab cambia app. Note: Command tenuto per impostazione predefinita, modificabile nelle Impostazioni.",
         "permissions": "Anteprime: Accessibilità e Registrazione schermo. Rilevare finestre usa Accessibilità; catture allegate Registrazione schermo.",
         "output": "Note e catture nei dati locali del vassoio sotto ~/Library/Application Support/zisla."
+      },
+      "timed-idle-sleep": {
+        "title": "Mac e schermo attivi a tempo",
+        "summary": "Mantieni acceso lo schermo e impedisci lo stop per inattività o con il coperchio chiuso per il tempo che scegli.",
+        "entry": "Impostazioni → Funzioni → Strumenti e monitoraggio",
+        "steps": [
+          "Attiva «Strumenti» se è disattivato. «Mac e schermo attivi a tempo» è attivo per impostazione predefinita.",
+          "Apri Strumenti e fai clic su «Mac e schermo attivi a tempo». Imposta la durata e fai clic su «Avvia». La durata predefinita è di 30 minuti.",
+          "Controlla il tempo rimanente in Strumenti. Il timer mantiene acceso lo schermo e impedisce lo stop per inattività o con il coperchio chiuso anche se disattivi «Mantieni Display Attivo». Fai clic su × per terminare prima oppure attendi la scadenza."
+        ],
+        "shortcuts": "Premi Invio in un campo della durata per avviare il timer.",
+        "permissions": "Concedi l’autorizzazione di amministratore se richiesta. Lo schermo integrato può spegnersi quando il coperchio è chiuso.",
+        "output": "Il timer ripristina l’impostazione di stop che ha modificato quando scade, quando lo annulli, quando disattivi la funzione o quando esci da zisla, se «Mantieni Display Attivo» è disattivato. Le altre richieste di alimentazione restano attive mentre l’app è aperta. «Mantieni Display Attivo» può lasciare disabilitata l’impostazione di stop del sistema dopo l’uscita."
       },
       "desktop-pins": {
         "title": "Elementi fissati sulla Scrivania",

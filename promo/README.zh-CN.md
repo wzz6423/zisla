@@ -66,11 +66,17 @@ npm test
 | `Scene4Bento` | 1920×1080 | 600 | 独立工具快览预览 |
 | `Scene5Outro` | 1920×1080 | 140 | 117.7–120s，品牌、完整安装命令和对应音乐署名 |
 
-相邻两幕有 16 帧叠化：后一幕提前 16 帧在仍不透明的前一幕之上淡入，到名义起点时完全显现。歌曲进度和番茄钟用 `filmFrame()` 换算成全片帧号。分幕合成按名义长度注册，用于无声预览；全片中的布局与工具导览按含叠化的幕长缩放，并保留各幕末态。
+相邻两幕有 16 帧叠化，由 `src/transitions.ts` 中的双语法转场账本驱动：重要大章采用光学推进（`push`），连贯工作流幕采用左右交替的矢量滑入（`glide`），片尾保留纯净黑场溶解（`dissolve`）。章节过场（`ChapterBeat`）带章节编号，轮换三种安全区光场构图（`beams`、`horizon`、`aperture`）与按词错峰显现，并在标题可见期间保持背景 100% 不透明。歌曲进度和番茄钟用 `filmFrame()` 换算成全片帧号。分幕合成按名义长度注册，用于无声预览；全片中的布局与工具导览按含叠化的幕长缩放，并保留各幕末态。
 
-## 配乐
+## 配乐与微音效
 
-两个版本均使用一首完整作品的连续前 120 秒，保留原曲编排，只在首尾淡入淡出。MP3 为 44.1 kHz 立体声、320 kbps，整体降低 2 dB，开头淡入 0.4 秒，115.8–119.6 秒淡出。
+两个版本均使用一首完整作品的连续前 120 秒，保留原曲编排，只在首尾淡入淡出。MP3 为 44.1 kHz 立体声、320 kbps，整体降低 2 dB，开头淡入 0.4 秒，115.8–119.6 秒淡出。在 `LaunchFilm` 中，配乐会在章节过场期间轻柔下潜呼吸（`src/audioEvents.ts` 的 `bgmVolumeAt`），并叠加声明式离线合成微音效（`public/audio/sfx/*.wav`），精准对齐灵动岛展开、章节切镜、关键点击、截图快门与操作完成瞬间。
+
+重新生成离线确定性微音效 WAV（无需外部素材或网络）：
+
+```bash
+node tools/generate-sfx.mjs
+```
 
 - 放克版：[Kevin MacLeod《Funkorama》](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100474)。官网播放器采用此版。
 - 电影配乐版：[Scott Buckley《The Miracle of Flight》](https://www.scottbuckley.com.au/library/the-miracle-of-flight/)。
@@ -97,19 +103,21 @@ npx remotion render ZislaLaunchFilmCinematic4K out/zisla-launch-cinematic-2160p6
 
 ```
 promo/
-├── public/audio/        # 配乐
+├── public/audio/        # 配乐与离线确定性微音效（sfx/*.wav）
 ├── src/
 │   ├── timeline.ts      # FPS、十幕起止、叠化帧数、filmFrame()
+│   ├── transitions.ts   # 双语法转场账本（光学推进、交替矢量滑入、纯净溶解）
+│   ├── audioEvents.ts   # 声明式微音效时刻表与章节 BGM 呼吸曲线
 │   ├── soundtrack.ts    # 曲目、作者、来源与许可
 │   ├── theme.ts         # 尺寸/颜色/字号，数值取自应用源码
-│   ├── motion.ts        # ZislaMotion（岛内，与应用一致）+ FilmMotion（影片层）
+│   ├── motion.ts        # ZislaMotion（岛内，与应用一致）、FilmMotion 与精确指数缓动
 │   ├── content.ts       # 全部样例数据与字幕文案（虚构原创）
-│   ├── LaunchFilm.tsx   # 十幕编排 + 叠化 + 配乐
+│   ├── LaunchFilm.tsx   # 十幕编排 + 转场 + 配乐与微音效叠轨
 │   ├── Root.tsx         # 全片与分幕合成注册
-│   ├── components/      # 岛外壳、玻璃、光标、桌面、终端、浮层等通用件
+│   ├── components/      # 岛外壳、玻璃、流光边框、光标、桌面、终端、浮层等通用件
 │   ├── modules/         # 岛内模块及 AI 统计、邮件、文件工具、系统监控
 │   └── scenes/          # 十幕
-└── tools/               # 配乐处理脚本与帧驱动测试
+└── tools/               # 配乐处理、离线微音效合成脚本与帧驱动测试
 ```
 
 ## 约定

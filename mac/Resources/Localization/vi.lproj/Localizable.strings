@@ -414,6 +414,10 @@
 "保持亮屏" = "Giữ Sáng";
 "防止用户闲置导致显示器休眠" = "Ngăn ngủ màn hình do không hoạt động của người dùng";
 "防止空闲休眠" = "Ngăn Ngủ Rảnh rỗi";
+"限时亮屏防休眠" = "Hẹn giờ giữ Mac và màn hình bật";
+"取消限时亮屏防休眠" = "Hủy hẹn giờ giữ Mac và màn hình bật";
+"无法开启限时亮屏防休眠，请重试。" = "Không thể bắt đầu hẹn giờ giữ Mac và màn hình bật. Hãy thử lại.";
+"无法恢复休眠设置，请重试结束计时。" = "Không thể khôi phục cài đặt chế độ ngủ. Hãy thử kết thúc bộ hẹn giờ lần nữa.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Ngăn ngủ hệ thống do không hoạt động của người dùng; đóng nắp, pin yếu hoặc ngủ do người dùng khởi xướng vẫn hoạt động";
 "清理屏幕" = "Làm sạch Màn hình";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Lớp phủ đen toàn màn hình; nhấp vào nút 'Thoát Làm sạch' ở giữa hoặc bất kỳ đâu để thoát";
@@ -663,6 +667,17 @@
 "打开" = "Mở";
 "抖音" = "Douyin";
 "推荐" = "Đề xuất";
+
+"插件" = "Phần bổ trợ";
+"添加插件" = "Thêm phần bổ trợ";
+"将插件文件夹或 ZIP 拖到此处" = "Thả thư mục phần bổ trợ hoặc tệp ZIP vào đây";
+"还没有安装插件" = "Chưa cài phần bổ trợ nào";
+"试用" = "Dùng thử";
+"请选择插件文件夹或 ZIP。" = "Hãy chọn thư mục phần bổ trợ hoặc tệp ZIP.";
+"无法读取插件清单。请检查包内的 plugin.json。" = "Không đọc được tệp kê khai. Hãy kiểm tra tệp plugin.json trong gói.";
+"已安装同 ID 的插件。" = "Đã cài phần bổ trợ có ID này.";
+"无法读取或保存已安装的插件。" = "Không đọc hoặc lưu được các phần bổ trợ đã cài.";
+"管理本机插件。" = "Quản lý phần bổ trợ cục bộ.";
 "搜狗" = "Sogou";
 "日程" = "Lịch trình";
 "显示" = "Hiển thị";
@@ -2069,6 +2084,9 @@
 "总 Token" = "Tổng Token";
 "无法写入剪贴板" = "Không ghi được vào clipboard";
 "显示钉图控制条" = "Hiện thanh điều khiển ảnh ghim";
+"继续编辑" = "Tiếp tục chỉnh sửa";
+"允许继续编辑暂存截图" = "Cho phép chỉnh sửa lại ảnh chụp đã lưu tạm";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Khi bật tùy chọn, ảnh gốc và chú thích được lưu trên máy Mac này. Xóa ảnh chụp đã lưu tạm cũng xóa cả ảnh gốc lẫn chú thích.";
 "朋友，看这里。" = "Bạn ơi, xem đây này.";
 "正在识别..." = "Đang nhận dạng...";
 "此账户没有邮件" = "Tài khoản này không có email";
@@ -3548,7 +3566,7 @@
 
 "系统打不开应用时提醒" = "Thông báo khi macOS không mở được ứng dụng";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Cần quyền Trợ năng; dùng sự kiện cửa sổ hệ thống mà không quét định kỳ";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Bạn có thể bật “Thông báo khi macOS không mở được ứng dụng”. Nếu không xác định được đường dẫn, hãy sao chép hoặc kéo .app vào Kệ.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. Tùy chọn “Thông báo khi macOS không mở được ứng dụng” được bật theo mặc định. Nếu không xác định được đường dẫn, hãy sao chép tệp .app hoặc kéo tệp vào Kệ.";
 "保留 HDR" = "Giữ HDR";
 "小雨" = "Mưa nhẹ";
 "中雨" = "Mưa vừa";
@@ -3846,3 +3864,49 @@
 "随记编辑器" = "Trình sửa ghi chú nhanh";
 
 "其他设置" = "Cài đặt khác";
+
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Khớp Ghi chú nhanh và Clipboard";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Khi sao chép văn bản, tìm mục chứa văn bản đó trong Ghi chú nhanh và Clipboard rồi sao chép kết quả";
+"匹配优先级" = "Ưu tiên khớp";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Nguồn được ưu tiên khi cả Ghi chú nhanh và lịch sử clipboard đều có mục khớp";
+"随记优先" = "Ưu tiên Ghi chú nhanh";
+"剪贴板优先" = "Ưu tiên Clipboard";
+"来自随记" = "Từ Ghi chú nhanh";
+"来自剪贴板" = "Từ Clipboard";
+
+"复制 SSH 目标" = "Sao chép đích SSH";
+"复制 SSH 命令" = "Sao chép lệnh SSH";
+"结束 TCP 端口 %ld 的监听" = "Dừng lắng nghe trên cổng TCP %ld";
+"结束进程" = "Kết thúc tiến trình";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) đang lắng nghe trên cổng TCP cục bộ %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "Thẻ hoặc tiến trình lắng nghe đã thay đổi, hoặc hệ thống đã từ chối thao tác.";
+"无法读取状态卡片" = "Không thể đọc thẻ trạng thái";
+"状态卡片已达到上限" = "Đã đạt giới hạn số thẻ trạng thái";
+
+"剪贴板顺序粘贴" = "Dán theo thứ tự";
+"依次收集复制的文字、图片和文件" = "Thu thập văn bản, ảnh và tệp đã sao chép theo thứ tự";
+"粘贴下一项" = "Dán mục tiếp theo";
+"队列状态" = "Trạng thái hàng đợi";
+"开始收集" = "Bắt đầu thu thập";
+"完成收集" = "Hoàn tất thu thập";
+"取消队列" = "Hủy hàng đợi";
+"没有待粘贴的项目" = "Không có mục nào để dán";
+"已开始收集" = "Đã bắt đầu thu thập";
+"已加入队列，共 %ld 项" = "Đã thêm vào hàng đợi (tổng cộng %ld mục)";
+"已停止收集，共 %ld 项" = "Đã dừng thu thập (%ld mục)";
+"正在收集（%ld 项）" = "Đang thu thập (%ld mục)";
+"待粘贴（%ld 项）" = "Sẵn sàng dán (%ld mục)";
+"正在提交粘贴" = "Đang gửi yêu cầu dán";
+"顺序粘贴需要辅助功能权限" = "Dán theo thứ tự cần quyền Trợ năng";
+"请先选择要粘贴的应用" = "Trước tiên hãy chọn ứng dụng để dán";
+"粘贴目标已改变。请重新聚焦后重试" = "Đích dán đã thay đổi. Đặt lại tiêu điểm rồi thử lại";
+"无法准备剪贴板。项目仍在队列中" = "Không thể chuẩn bị bảng nhớ tạm. Mục vẫn ở trong hàng đợi";
+"剪贴板已更新。项目仍在队列中" = "Bảng nhớ tạm đã thay đổi. Mục vẫn ở trong hàng đợi";
+"无法提交粘贴。项目仍在队列中" = "Không thể gửi yêu cầu dán. Mục vẫn ở trong hàng đợi";
+"无法恢复上一次复制的内容" = "Không thể khôi phục nội dung trước đó của bảng nhớ tạm";
+"已发送粘贴请求" = "Đã gửi yêu cầu dán";
+"请使用 Control、Shift、Command 和一个可用的字母键" = "Chọn một phím chữ chưa dùng cùng Control, Shift và Command";
+"停止收集" = "Dừng thu thập";
+"开始或停止收集" = "Bắt đầu hoặc dừng thu thập";
+"清空队列" = "Xóa hàng đợi";

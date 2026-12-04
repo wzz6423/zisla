@@ -116,31 +116,31 @@ struct CommandPaletteTests {
             let index = CommandPaletteSearchIndex(commands, locale: english)
             let results = index.results(matching: "command palette shortcut")
             let result = try #require(results.first {
-                $0.action == .section(.otherSettings, .row("命令面板快捷键"))
+                $0.action == .section(.informationOthers, .row("命令面板快捷键"))
             })
             guard case let .section(section, anchor) = result.action else {
                 Issue.record("Expected a typed Settings destination")
                 return
             }
             input.select(section, searchTarget: anchor)
-            #expect(input.selection == .otherSettings)
+            #expect(input.selection == .informationOthers)
             #expect(input.searchTarget == .row("命令面板快捷键"))
         }
         settings.commandPaletteEnabled = false
         let items = SettingsSearchIndex.items(settings: settings)
         for title in ["命令面板快捷键", "Apple 快捷指令"] {
-            #expect(items.filter { $0.title == title }.map(\.section) == [.otherSettings])
+            #expect(items.filter { $0.title == title }.map(\.section) == [.informationOthers])
         }
         #expect(items.filter { $0.title == "命令面板" }.map(\.section) == [.features])
-        #expect(SettingsSection.otherSettings.isVisible(settings: settings))
-        #expect(SettingsSection.allCases.filter { $0.group == .information }.last == .otherSettings)
+        #expect(SettingsSection.informationOthers.isVisible(settings: settings))
+        #expect(SettingsSection.allCases.filter { $0.group == .information }.last == .informationOthers)
         for language in AppLanguage.allCases {
             let commands = CommandPaletteCatalog.commands(settings: settings, locale: language.locale)
-            let command = try #require(commands.first { $0.action == .section(.otherSettings, nil) })
+            let command = try #require(commands.first { $0.action == .section(.informationOthers, nil) })
             let title = AppLocalization.string("其他", language: language)
             #expect(command.title == title)
             #expect(CommandPaletteSearchIndex(commands, locale: language.locale).results(matching: title)
-                .contains { $0.action == .section(.otherSettings, nil) })
+                .contains { $0.action == .section(.informationOthers, nil) })
         }
     }
 

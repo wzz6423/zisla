@@ -91,6 +91,19 @@ public struct AIStateRepository: Sendable {
         try openDatabase().clearTasks()
     }
 
+    public func loadScriptStatusCards(at date: Date = .now) throws -> [ScriptStatusCard] {
+        try openDatabase().loadScriptStatusCards(at: date)
+    }
+
+    public func upsertScriptStatusCard(_ card: ScriptStatusCard, at date: Date = .now) throws {
+        try openDatabase().upsertScriptStatusCard(card, at: date)
+    }
+
+    public func removeScriptStatusCard(id: String) throws -> Bool {
+        guard ScriptStatusCard.isValidID(id) else { return false }
+        return try openDatabase().removeScriptStatusCard(id: id)
+    }
+
     @discardableResult
     public func recordUsage(_ sample: AIUsageSample) throws -> Bool {
         try recordUsage([sample]) > 0

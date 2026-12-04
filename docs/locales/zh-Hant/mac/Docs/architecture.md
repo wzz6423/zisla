@@ -36,6 +36,7 @@
 - AI 帳號額度來自供應商獨立取樣。Antigravity 的 Gemini 與 Claude/GPT 額度保留各自的重設視窗和低額度提醒。Gemini App 一般對話額度使用同一 Google 帳號儲存的網站 Cookie 查詢；Gemini CLI 保留本機 OAuth 來源。缺失額度不得估算。
 - 折疊延遲使用可取消 `Task` 和 generation token，舊任務不能隱藏重新展開的島。
 - 隱藏態沒有 `TimelineView`、60 Hz Timer 或持續動畫提交。
+- 快捷操作的隨記與剪貼簿比對（`ClipboardAssistantSavedContentMatcher`）僅在沒有更高優先級辨識類型命中時延遲執行，依設定優先順序檢索隨記與 SQLite 剪貼簿歷史並排除完全相同的自比對項目；背景靜默存取系統「備忘錄」前先驗證既有自動化權限，避免背景複製觸發授權視窗或啟動備忘錄，複製比對結果時透過剪貼簿 `changeCount` 抑制循環觸發。
 
 ## 媒體檢測
 

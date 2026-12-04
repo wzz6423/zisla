@@ -36,6 +36,7 @@ Het opdrachtenpalet gebruikt een eigen paneel dat de app niet activeert. Bij het
 - AI-accounttegoeden worden per aanbieder gemeten. De Gemini- en Claude/GPT-tegoeden van Antigravity behouden eigen resetvensters en meldingen. Het gewone chattegoed van Gemini App gebruikt de opgeslagen web-Cookie van hetzelfde Google-account; Gemini CLI behoudt de lokale OAuth-bron. Ontbrekende tegoeden worden nooit geschat.
 - Vertraagd inklappen gebruikt annuleerbare `Task`s en een generatietoken, zodat een oude taak een opnieuw geopend eiland niet verbergt.
 - De verborgen toestand heeft geen `TimelineView`, 60 Hz-timer of voortdurende aanlevering van animaties.
+- De zoekfunctie voor opgeslagen inhoud in Snelle acties (`ClipboardAssistantSavedContentMatcher`) draait pas vertraagd als geen specifiekere detector de gekopieerde tekst opeist, doorzoekt Snelle notities en de SQLite-klembordgeschiedenis in de gekozen prioriteit zonder exacte zelfmatches, controleert bestaande Automatiseringsrechten vóór stille toegang tot Apple Notities zodat er geen dialoog of app-start optreedt, en voorkomt hertriggeren via de pasteboard-`changeCount` bij het kopiëren van een resultaat.
 
 ## Mediadetectie
 

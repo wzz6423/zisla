@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import SQLite3
 
@@ -10,43 +11,43 @@ private struct DetectedUsageTotal {
 }
 
 final class AIStateDatabase {
+    private static let currentUsageSchemaVersion = 7
     let url: URL
     private let maximumUsageSamples: Int
     private var connection: OpaquePointer?
 
     /// Creates the additive ledgers before older migrations can trim history, preserving existing daily totals.
-    init(url: URL, maximumUsageSamples: Int) throws {
+    init(url: URL, maximumUsageSamples: Int, waitForJournalRetry: () -> Void = { _ = sqlite3_sleep(25) }) throws {
         self.url = url
         self.maximumUsageSamples = max(1, maximumUsageSamples)
-        let fileManager = FileManager.default
         let directory = url.deletingLastPathComponent()
         do {
-            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-            try fileManager.setAttributes(
-                [.posixPermissions: NSNumber(value: 0o700)],
-                ofItemAtPath: directory.path
-            )
-            if !fileManager.fileExists(atPath: url.path) {
-                guard fileManager.createFile(
-                    atPath: url.path,
-                    contents: nil,
-                    attributes: [.posixPermissions: NSNumber(value: 0o600)]
-                ) else {
-                    throw AIStateRepositoryError.storageFailure(AppLocalization.text("无法创建私有 AI 状态数据库"))
-                }
+            var info = stat()
+            if lstat(directory.path, &info) != 0, errno == ENOENT {
+                try FileManager.default.createDirectory(
+                    at: directory, withIntermediateDirectories: true,
+                    attributes: [.posixPermissions: NSNumber(value: 0o700)]
+                )
             }
-            try setPrivateFilePermissions(using: fileManager)
+            try Self.protectStoragePath(directory.path, isDirectory: true)
+            try Self.protectStoragePath(url.path, create: true)
+            try protectSidecars()
         } catch let error as AIStateRepositoryError {
             throw error
         } catch {
             throw AIStateRepositoryError.storageFailure(error.localizedDescription)
         }
 
+        // SQLite rejects even the system /var symlink with NOFOLLOW, so resolve only the directory.
+        guard let directoryPath = realpath(directory.path, nil) else {
+            throw AIStateRepositoryError.storageFailure(AppLocalization.text("无法打开 AI 状态数据库"))
+        }
+        defer { free(directoryPath) }
         var opened: OpaquePointer?
         let result = sqlite3_open_v2(
-            url.path,
+            String(cString: directoryPath) + "/" + url.lastPathComponent,
             &opened,
-            SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX,
+            SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX | SQLITE_OPEN_NOFOLLOW,
             nil
         )
         guard result == SQLITE_OK, let opened else {
@@ -57,17 +58,25 @@ final class AIStateDatabase {
         connection = opened
 
         do {
+            // Switching a fresh database to WAL can return BUSY without invoking SQLite's busy handler.
+            try execute("PRAGMA journal_mode=WAL", retriesWhenBusy: 40, waitOnBusy: waitForJournalRetry)
             guard sqlite3_busy_timeout(opened, 1_000) == SQLITE_OK else {
                 throw AIStateRepositoryError.storageFailure(
                     sqliteMessage(opened, fallback: AppLocalization.text("无法配置 AI 状态数据库"))
                 )
             }
-            try execute("PRAGMA journal_mode=WAL")
             try execute("PRAGMA synchronous=NORMAL")
             try execute("""
             CREATE TABLE IF NOT EXISTS tasks (
                 position INTEGER PRIMARY KEY AUTOINCREMENT,
                 id TEXT UNIQUE NOT NULL,
+                payload BLOB NOT NULL
+            )
+            """)
+            try execute("""
+            CREATE TABLE IF NOT EXISTS script_status_cards (
+                id TEXT PRIMARY KEY NOT NULL,
+                expires_at REAL,
                 payload BLOB NOT NULL
             )
             """)
@@ -129,11 +138,8 @@ final class AIStateDatabase {
             )
             """)
             try execute("CREATE INDEX IF NOT EXISTS detected_usage_daily_timestamp ON detected_usage_daily(timestamp)")
-            try migrateUsageToDailyTotalsIfNeeded()
-            try migrateDetectedUsageCursorIfNeeded()
-            try migrateDetectedUsageEventsIfNeeded()
-            try migrateModelUsageIfNeeded()
-            try setPrivateFilePermissions(using: fileManager)
+            try migrateUsageSchema()
+            try protectSidecars()
         } catch {
             close()
             throw error
@@ -206,6 +212,60 @@ final class AIStateDatabase {
 
     func clearTasks() throws {
         try execute("DELETE FROM tasks")
+    }
+
+    func loadScriptStatusCards(at date: Date) throws -> [ScriptStatusCard] {
+        let statement = try prepare("""
+        SELECT id, payload FROM script_status_cards
+        WHERE (expires_at IS NULL OR expires_at > ?) AND typeof(payload) = 'blob'
+          AND length(id) <= 64 AND length(payload) <= 8192
+        ORDER BY id LIMIT \(ScriptStatusCard.maximumCount)
+        """)
+        defer { sqlite3_finalize(statement) }
+        try bind(date.timeIntervalSince1970, to: 1, in: statement)
+        var cards: [ScriptStatusCard] = []
+        let decoder = JSONDecoder()
+        while try stepHasRow(statement, fallback: AppLocalization.text("无法读取状态卡片")) {
+            guard let card = try? decoder.decode(ScriptStatusCard.self, from: blob(at: 1, in: statement)),
+                  card.isValid, !card.isExpired(at: date), card.id == optionalText(at: 0, in: statement)
+            else { continue }
+            cards.append(card)
+        }
+        return cards
+    }
+
+    func upsertScriptStatusCard(_ card: ScriptStatusCard, at date: Date) throws {
+        guard card.isValid, !card.isExpired(at: date) else { throw AIStateRepositoryError.corruptedState }
+        let payload = try JSONEncoder().encode(card)
+        try transaction {
+            let prune = try prepare("DELETE FROM script_status_cards WHERE expires_at <= ?")
+            defer { sqlite3_finalize(prune) }
+            try bind(date.timeIntervalSince1970, to: 1, in: prune)
+            try stepDone(prune)
+
+            let upsert = try prepare("""
+            INSERT INTO script_status_cards(id, expires_at, payload)
+            SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM script_status_cards) < \(ScriptStatusCard.maximumCount)
+                OR EXISTS (SELECT 1 FROM script_status_cards WHERE id = ?1)
+            ON CONFLICT(id) DO UPDATE SET expires_at = excluded.expires_at, payload = excluded.payload
+            """)
+            defer { sqlite3_finalize(upsert) }
+            try bind(card.id, to: 1, in: upsert)
+            try bind(card.expiresAt?.timeIntervalSince1970, to: 2, in: upsert)
+            try bind(payload, to: 3, in: upsert)
+            try stepDone(upsert)
+            guard sqlite3_changes(connection) > 0 else {
+                throw AIStateRepositoryError.storageFailure(AppLocalization.text("状态卡片已达到上限"))
+            }
+        }
+    }
+
+    func removeScriptStatusCard(id: String) throws -> Bool {
+        let statement = try prepare("DELETE FROM script_status_cards WHERE id = ?")
+        defer { sqlite3_finalize(statement) }
+        try bind(id, to: 1, in: statement)
+        try stepDone(statement)
+        return sqlite3_changes(connection) > 0
     }
 
     /// Commits manual daily totals and model rows atomically; a failed model write must roll back both.
@@ -309,9 +369,24 @@ final class AIStateDatabase {
         return AIUsageAnalytics.dailyModelUsageSamples(samples: samples)
     }
 
-    private func migrateUsageToDailyTotalsIfNeeded() throws {
-        guard try usageSchemaVersion() < 3 else { return }
+    private func migrateUsageSchema() throws {
+        guard try usageSchemaVersion() < Self.currentUsageSchemaVersion else {
+            try createDetectedUsageEventsIfNeeded()
+            return
+        }
+        try transaction {
+            // Recheck with the write lock so an older schema snapshot cannot repeat a migration.
+            let version = try usageSchemaVersion()
+            guard version < Self.currentUsageSchemaVersion else { return }
+            if version < 3 { try migrateUsageToDailyTotals() }
+            if version < 5 { try migrateDetectedUsageCursor() }
+            try createDetectedUsageEventsIfNeeded()
+            try migrateModelUsage()
+            try setUsageSchemaVersion(Self.currentUsageSchemaVersion)
+        }
+    }
 
+    private func migrateUsageToDailyTotals() throws {
         let samples = try loadUsage()
         let dailyTotals = AIUsageAnalytics.dailyUsageSamples(samples: samples, calendar: .current)
         let detectedTotals = AIUsageAnalytics.dailyUsageSamples(
@@ -319,37 +394,30 @@ final class AIStateDatabase {
             calendar: .current
         )
 
-        try transaction {
-            try execute("DELETE FROM usage_samples")
-            try execute("DELETE FROM detected_usage_baselines")
-            _ = try recordUsageDeltasInCurrentTransaction(dailyTotals)
-            for total in detectedTotals {
-                try replaceDetectedUsageBaseline(DetectedUsageTotal(
-                    timestamp: total.timestamp,
-                    inputTokens: total.inputTokens,
-                    outputTokens: total.outputTokens
-                ))
-            }
-            try setUsageSchemaVersion(3)
+        try execute("DELETE FROM usage_samples")
+        try execute("DELETE FROM detected_usage_baselines")
+        _ = try recordUsageDeltasInCurrentTransaction(dailyTotals)
+        for total in detectedTotals {
+            try replaceDetectedUsageBaseline(DetectedUsageTotal(
+                timestamp: total.timestamp,
+                inputTokens: total.inputTokens,
+                outputTokens: total.outputTokens
+            ))
         }
     }
 
-    private func migrateDetectedUsageCursorIfNeeded() throws {
-        guard try usageSchemaVersion() < 5 else { return }
+    private func migrateDetectedUsageCursor() throws {
         let legacyTotals = try legacyDetectedUsageTotals()
 
-        try transaction {
-            for total in legacyTotals {
-                try replaceDetectedUsageBaseline(total)
-            }
-            try execute("DELETE FROM detected_usage_cursor")
-            try execute("DROP TABLE IF EXISTS detected_usage_totals")
-            try execute("DROP TABLE IF EXISTS detected_usage_events")
-            try setUsageSchemaVersion(5)
+        for total in legacyTotals {
+            try replaceDetectedUsageBaseline(total)
         }
+        try execute("DELETE FROM detected_usage_cursor")
+        try execute("DROP TABLE IF EXISTS detected_usage_totals")
+        try execute("DROP TABLE IF EXISTS detected_usage_events")
     }
 
-    private func migrateDetectedUsageEventsIfNeeded() throws {
+    private func createDetectedUsageEventsIfNeeded() throws {
         try execute("""
         CREATE TABLE IF NOT EXISTS detected_usage_events (
             source_id TEXT PRIMARY KEY,
@@ -365,34 +433,28 @@ final class AIStateDatabase {
         CREATE INDEX IF NOT EXISTS detected_usage_events_timestamp
         ON detected_usage_events(timestamp)
         """)
-        guard try usageSchemaVersion() < 6 else { return }
-        try setUsageSchemaVersion(6)
     }
 
     /// Backfills only surviving event metadata; old generic indices cannot prove their original model.
-    private func migrateModelUsageIfNeeded() throws {
-        guard try usageSchemaVersion() < 7 else { return }
-        try transaction {
-            try execute("DELETE FROM detected_usage_daily")
-            try execute("DELETE FROM model_usage_samples")
-            let statement = try prepare("""
-            SELECT source_id, provider, timestamp, input_tokens, output_tokens, cost_usd, model
-            FROM detected_usage_events ORDER BY timestamp, source_id
-            """)
-            defer { sqlite3_finalize(statement) }
-            var days: Set<Date> = []
-            while try stepHasRow(statement, fallback: AppLocalization.text("无法读取 AI 用量记录")) {
-                var sample = try usageSample(from: statement, sourceID: optionalText(at: 0, in: statement), columnOffset: 1)
-                if let sourceID = sample.sourceID, sourceID.contains("-entry-"), sourceID.contains("-usage-") {
-                    sample.model = nil
-                }
-                try addDetectedModelDelta(sample)
-                days.insert(Calendar.current.startOfDay(for: sample.timestamp))
+    private func migrateModelUsage() throws {
+        try execute("DELETE FROM detected_usage_daily")
+        try execute("DELETE FROM model_usage_samples")
+        let statement = try prepare("""
+        SELECT source_id, provider, timestamp, input_tokens, output_tokens, cost_usd, model
+        FROM detected_usage_events ORDER BY timestamp, source_id
+        """)
+        defer { sqlite3_finalize(statement) }
+        var days: Set<Date> = []
+        while try stepHasRow(statement, fallback: AppLocalization.text("无法读取 AI 用量记录")) {
+            var sample = try usageSample(from: statement, sourceID: optionalText(at: 0, in: statement), columnOffset: 1)
+            if let sourceID = sample.sourceID, sourceID.contains("-entry-"), sourceID.contains("-usage-") {
+                sample.model = nil
             }
-            for day in days.sorted() { try refreshDetectedModelUsage(at: day) }
-            try trimModelUsage()
-            try setUsageSchemaVersion(7)
+            try addDetectedModelDelta(sample)
+            days.insert(Calendar.current.startOfDay(for: sample.timestamp))
         }
+        for day in days.sorted() { try refreshDetectedModelUsage(at: day) }
+        try trimModelUsage()
     }
 
     /// Keeps origins separate and saturates token sums so repeated manual increments cannot overflow.
@@ -1216,18 +1278,45 @@ final class AIStateDatabase {
         return result
     }
 
-    private func setPrivateFilePermissions(using fileManager: FileManager) throws {
-        let privateFiles = [
-            url,
-            URL(fileURLWithPath: url.path + "-journal"),
-            URL(fileURLWithPath: url.path + "-wal"),
-            URL(fileURLWithPath: url.path + "-shm"),
-        ]
-        for file in privateFiles where fileManager.fileExists(atPath: file.path) {
-            try fileManager.setAttributes(
-                [.posixPermissions: NSNumber(value: 0o600)],
-                ofItemAtPath: file.path
-            )
+    private func protectSidecars() throws {
+        for suffix in ["-journal", "-wal", "-shm"] {
+            try Self.protectStoragePath(url.path + suffix)
+        }
+    }
+
+    private static func protectStoragePath(_ path: String, isDirectory: Bool = false, create: Bool = false) throws {
+        let permissions: mode_t = isDirectory ? 0o700 : 0o600
+        let kind = mode_t(isDirectory ? S_IFDIR : S_IFREG)
+        func validate(_ info: stat) throws {
+            guard info.st_mode & mode_t(S_IFMT) == kind, info.st_uid == geteuid(),
+                  info.st_mode & 0o022 == 0, isDirectory || info.st_nlink == 1
+            else {
+                throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: path])
+            }
+        }
+
+        var info = stat()
+        if lstat(path, &info) == 0 {
+            try validate(info)
+        } else if errno != ENOENT {
+            throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: path])
+        }
+        var flags = O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC
+        if isDirectory { flags |= O_DIRECTORY }
+        if create { flags |= O_CREAT }
+        // Opening without truncation lets two first-time writers share one newly created database.
+        let descriptor = Darwin.open(path, flags, permissions)
+        if !isDirectory, !create, descriptor < 0, errno == ENOENT { return }
+        guard descriptor >= 0 else {
+            throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: path])
+        }
+        defer { Darwin.close(descriptor) }
+        guard fstat(descriptor, &info) == 0 else {
+            throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: path])
+        }
+        try validate(info)
+        if info.st_mode & 0o7777 != permissions, fchmod(descriptor, permissions) != 0 {
+            throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: path])
         }
     }
 
@@ -1328,11 +1417,18 @@ final class AIStateDatabase {
         }
     }
 
-    private func execute(_ sql: String) throws {
-        var errorMessage: UnsafeMutablePointer<CChar>?
-        let result = sqlite3_exec(connection, sql, nil, nil, &errorMessage)
-        defer { sqlite3_free(errorMessage) }
-        guard result == SQLITE_OK else {
+    private func execute(_ sql: String, retriesWhenBusy: Int = 0, waitOnBusy: () -> Void = {}) throws {
+        var remainingRetries = retriesWhenBusy
+        while true {
+            var errorMessage: UnsafeMutablePointer<CChar>?
+            let result = sqlite3_exec(connection, sql, nil, nil, &errorMessage)
+            defer { sqlite3_free(errorMessage) }
+            if result == SQLITE_OK { return }
+            if result == SQLITE_BUSY, remainingRetries > 0 {
+                remainingRetries -= 1
+                waitOnBusy()
+                continue
+            }
             let message = errorMessage.map { String(cString: $0) }
                 ?? sqliteMessage(connection, fallback: AppLocalization.text("AI 状态数据库操作失败"))
             throw AIStateRepositoryError.storageFailure(message)

@@ -36,6 +36,9 @@ The command palette uses its own nonactivating panel. It takes keyboard focus on
 - AI account allowances are separate provider samples. Antigravity’s Gemini and Claude/GPT pools keep independent reset windows and low-quota notices. Gemini App ordinary-chat allowance uses the same Google account’s saved web Cookie; Gemini CLI keeps its local OAuth source. Missing quotas are never estimated.
 - Collapse delays use cancellable `Task`s and a generation token so an old task cannot hide an island that has already reopened.
 - The hidden state has no `TimelineView`, 60 Hz timer, or continuous animation submission.
+- Quick Actions saved-content matching (`ClipboardAssistantSavedContentMatcher`) runs lazily only when no higher-specificity detector claims the copied text, checks Quick Notes and SQLite-backed Clipboard History in the configured priority order while excluding exact self-matches, gates silent Apple Notes access on existing Automation permission so background copies never prompt or launch Notes, and suppresses re-triggering via the pasteboard change count when copying a matched result.
+
+The [plugin system design (Simplified Chinese)](plugin-system-design.zh-CN.md) documents local plugin packages and the planned extension points for expanded pages, collapsed statuses, and settings.
 
 ## Media detection
 

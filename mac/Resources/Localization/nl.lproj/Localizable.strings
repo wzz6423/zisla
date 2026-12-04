@@ -414,6 +414,10 @@
 "保持亮屏" = "Houd scherm wakker";
 "防止用户闲置导致显示器休眠" = "Voorkom schermslaapmodus door gebruikersinactiviteit";
 "防止空闲休眠" = "Voorkom slaapstand bij inactiviteit";
+"限时亮屏防休眠" = "Mac en scherm wakker (timer)";
+"取消限时亮屏防休眠" = "Timer voor Mac en scherm annuleren";
+"无法开启限时亮屏防休眠，请重试。" = "De timer voor Mac en scherm kon niet worden gestart. Probeer het opnieuw.";
+"无法恢复休眠设置，请重试结束计时。" = "De slaapstandinstelling kon niet worden hersteld. Probeer de timer opnieuw te stoppen.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Voorkom systeemslaapmodus door gebruikersinactiviteit; dekselsluiting, lage batterij of door gebruiker geïnitieerde slaapmodus laat Mac nog steeds slapen";
 "清理屏幕" = "Scherm schoonmaken";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Zwarte overlay over volledig scherm; klik op centrale 'Verlaat schoonmaken'-knop of ergens om te verlaten";
@@ -663,6 +667,17 @@
 "打开" = "Openen";
 "抖音" = "Douyin";
 "推荐" = "Aanbevolen";
+
+"插件" = "Plug-ins";
+"添加插件" = "Plug-in toevoegen";
+"将插件文件夹或 ZIP 拖到此处" = "Sleep een plug-inmap of zipbestand hierheen";
+"还没有安装插件" = "Geen plug-ins geïnstalleerd";
+"试用" = "Uitproberen";
+"请选择插件文件夹或 ZIP。" = "Kies een plug-inmap of zipbestand.";
+"无法读取插件清单。请检查包内的 plugin.json。" = "Het manifest kon niet worden gelezen. Controleer het bestand plugin.json in het pakket.";
+"已安装同 ID 的插件。" = "Er is al een plug-in met deze ID geïnstalleerd.";
+"无法读取或保存已安装的插件。" = "Geïnstalleerde plug-ins konden niet worden gelezen of opgeslagen.";
+"管理本机插件。" = "Beheer lokale plug-ins.";
 "搜狗" = "Sogou";
 "日程" = "Agenda";
 "显示" = "Weergeven";
@@ -2069,6 +2084,9 @@
 "总 Token" = "Totaal aantal tokens";
 "无法写入剪贴板" = "Kan niet naar het klembord schrijven";
 "显示钉图控制条" = "Balk voor vastgemaakte afbeeldingen tonen";
+"继续编辑" = "Verder bewerken";
+"允许继续编辑暂存截图" = "Bewaarde schermafbeeldingen bewerkbaar houden";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Wanneer de optie aanstaat, blijven de oorspronkelijke afbeelding en de annotaties op deze Mac. Verwijder je de afbeelding van de legplank, dan worden beide verwijderd.";
 "朋友，看这里。" = "Hallo, kijk hier eens.";
 "正在识别..." = "Herkennen...";
 "此账户没有邮件" = "Deze account bevat geen e-mails";
@@ -3548,7 +3566,7 @@
 
 "系统打不开应用时提醒" = "Melden wanneer macOS een app niet kan openen";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Vereist toegankelijkheidstoegang; gebruikt systeemvenstergebeurtenissen zonder periodieke scans";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Schakel desgewenst “Melden wanneer macOS een app niet kan openen” in. Kan het pad niet worden bepaald, kopieer of sleep de .app naar de Plank.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. “Melden wanneer macOS een app niet kan openen” staat standaard aan. Als het pad niet kan worden bepaald, kopieer het .app-bestand of sleep het naar de Plank.";
 "保留 HDR" = "HDR behouden";
 "小雨" = "Lichte regen";
 "中雨" = "Matige regen";
@@ -3846,3 +3864,49 @@
 "随记编辑器" = "Editor voor snelle notities";
 
 "其他设置" = "Overige instellingen";
+
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Overeenkomst in Snelle notities en Klembord";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Zoekt bij het kopiëren naar items in Snelle notities en Klembord met die tekst en kopieert het resultaat";
+"匹配优先级" = "Matchprioriteit";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Welke bron voorrang krijgt als zowel Snelle notities als de klembordgeschiedenis overeenkomen";
+"随记优先" = "Snelle notities eerst";
+"剪贴板优先" = "Klembord eerst";
+"来自随记" = "Uit Snelle notities";
+"来自剪贴板" = "Uit Klembord";
+
+"复制 SSH 目标" = "SSH-doel kopiëren";
+"复制 SSH 命令" = "SSH-opdracht kopiëren";
+"结束 TCP 端口 %ld 的监听" = "Luisteren op TCP-poort %ld stoppen";
+"结束进程" = "Proces beëindigen";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) luistert op lokale TCP-poort %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "De kaart of het luisterende proces is gewijzigd, of het systeem heeft de actie geweigerd.";
+"无法读取状态卡片" = "Kan statuskaarten niet lezen";
+"状态卡片已达到上限" = "Limiet voor statuskaarten bereikt";
+
+"剪贴板顺序粘贴" = "Op volgorde plakken";
+"依次收集复制的文字、图片和文件" = "Verzamel gekopieerde tekst, afbeeldingen en bestanden op volgorde";
+"粘贴下一项" = "Volgend item plakken";
+"队列状态" = "Status van wachtrij";
+"开始收集" = "Verzamelen starten";
+"完成收集" = "Verzamelen afronden";
+"取消队列" = "Wachtrij annuleren";
+"没有待粘贴的项目" = "Geen items om te plakken";
+"已开始收集" = "Verzamelen gestart";
+"已加入队列，共 %ld 项" = "Toegevoegd aan de wachtrij (%ld in totaal)";
+"已停止收集，共 %ld 项" = "Verzamelen gestopt (%ld items)";
+"正在收集（%ld 项）" = "Bezig met verzamelen (%ld items)";
+"待粘贴（%ld 项）" = "Klaar om te plakken (%ld items)";
+"正在提交粘贴" = "Plakverzoek versturen";
+"顺序粘贴需要辅助功能权限" = "Op volgorde plakken vereist toegang tot Toegankelijkheid";
+"请先选择要粘贴的应用" = "Selecteer eerst de app waarin je wilt plakken";
+"粘贴目标已改变。请重新聚焦后重试" = "Het plakdoel is gewijzigd. Focus het opnieuw en probeer het nogmaals";
+"无法准备剪贴板。项目仍在队列中" = "Het klembord kon niet worden voorbereid. Het item blijft in de wachtrij";
+"剪贴板已更新。项目仍在队列中" = "Het klembord is gewijzigd. Het item blijft in de wachtrij";
+"无法提交粘贴。项目仍在队列中" = "Het plakverzoek kon niet worden verstuurd. Het item blijft in de wachtrij";
+"无法恢复上一次复制的内容" = "De vorige klembordinhoud kon niet worden hersteld";
+"已发送粘贴请求" = "Plakverzoek verstuurd";
+"请使用 Control、Shift、Command 和一个可用的字母键" = "Kies een vrije letter met Control, Shift en Command";
+"停止收集" = "Verzamelen stoppen";
+"开始或停止收集" = "Verzamelen starten of stoppen";
+"清空队列" = "Wachtrij wissen";

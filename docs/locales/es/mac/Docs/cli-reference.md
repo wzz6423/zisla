@@ -172,6 +172,31 @@ zislactl message \
 - Se colapsan saltos y espacios sobrantes y se trunca a unos 48 caracteres con puntos suspensivos.
 - Una transacción SQLite guarda ambas entradas `IslandNotice` sin cambiar `notify`.
 
+## `card-update` / `card-list` / `card-remove`
+
+Las tarjetas de estado enviadas con zislactl aparecen directamente en Inicio de la isla, con una acción rápida opcional.
+
+```text
+zislactl card-update --id <id> --title <title> --value <value>
+  [--status <text>] [--ttl <1-604800 seconds>]
+  [--open-https <URL> | --copy-ssh-target <[user@]host> |
+   --copy-ssh-command <[user@]host> | --stop-tcp-port <1-65535>]
+zislactl card-list
+zislactl card-remove --id <id>
+```
+
+Cada actualización sustituye todos los campos del mismo ID. El ID empieza por una letra o un dígito ASCII y admite `.`, `_` y `-`, con un máximo de 64 bytes. El título y el valor ocupan una sola línea y tienen un máximo de 256 bytes cada uno. El estado opcional admite hasta 128 bytes. El límite es de 32 tarjetas activas. `--ttl` indica la duración desde la actualización en segundos enteros. Si no se indica, la tarjeta permanece hasta que se retira. `card-list` imprime un objeto JSON por tarjeta activa, con `expiresAt` en segundos Unix si existe. `card-remove` devuelve 65 si el ID no existe.
+
+Cada tarjeta admite una acción opcional. Al pulsar su botón se abre un enlace HTTPS en el navegador predeterminado o se copia `[user@]host` o `ssh [user@]host` al portapapeles. La acción de TCP muestra el proceso y solicita confirmación. Zisla envía `SIGTERM` solo si comprueba que un único proceso escucha en ese momento, que pertenece a tu cuenta y que conserva la misma identidad. Ejecuta `zislactl` en el Mac donde esté abierto Zisla.
+
+El ejemplo muestra una comprobación pendiente de un PR de GitHub. Sustituye OWNER y REPO por el propietario y el nombre del repositorio.
+
+```bash
+zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
+  --value "2/3" --status "Checks pending" --ttl 600 \
+  --open-https https://github.com/OWNER/REPO/pull/53/checks
+```
+
 ## Códigos de salida
 
 | Código | Significado |
