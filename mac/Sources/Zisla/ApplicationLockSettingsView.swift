@@ -17,8 +17,16 @@ struct ApplicationLockSettingsView: View {
             HStack {
                 AppLocalizedText("应用锁").font(.headline)
                 Spacer()
-                Button(AppLocalization.string("添加应用", locale: locale), action: addApplication)
-                    .disabled(!store.canEdit)
+                Menu(AppLocalization.string("添加应用", locale: locale)) {
+                    ForEach(runningApplications) { application in
+                        Button(application.name) {
+                            addApplications([application.url])
+                        }
+                    }
+                    if !runningApplications.isEmpty { Divider() }
+                    Button(AppLocalization.string("选择应用", locale: locale), action: addApplication)
+                }
+                .disabled(!store.canEdit)
             }
             AppLocalizedText("切换到受保护应用时先验证身份。Zisla 退出后，应用锁停止。")
                 .font(.caption)
@@ -60,10 +68,9 @@ struct ApplicationLockSettingsView: View {
             HStack {
                 AppLocalizedText("人脸识别")
                 Spacer()
+                Button(AppLocalization.string("登记本机人脸", locale: locale), action: onEnrollFace)
                 if enrollment.isFaceEnrolled {
                     Button(AppLocalization.string("删除本机人脸", locale: locale), action: enrollment.deleteFace)
-                } else {
-                    Button(AppLocalization.string("登记本机人脸", locale: locale), action: onEnrollFace)
                 }
             }
             .disabled(authentication.isBusy || enrollment.isBusy)
@@ -81,6 +88,22 @@ struct ApplicationLockSettingsView: View {
         .background(.quaternary.opacity(0.3), in: .rect(cornerRadius: 12))
     }
 
+    private var runningApplications: [LockedApplication] {
+        NSWorkspace.shared.runningApplications.compactMap { application in
+            guard application.activationPolicy == .regular, let url = application.bundleURL,
+                  let identifier = application.bundleIdentifier,
+                  ApplicationLockStore.isAllowed(bundleIdentifier: identifier, url: url,
+                                                 ownBundleIdentifier: Bundle.main.bundleIdentifier ?? "dev.wzz.zisla") else { return nil }
+            return LockedApplication(bundleIdentifier: identifier, url: url,
+                                     name: application.localizedName ?? url.deletingPathExtension().lastPathComponent, method: .system)
+        }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    private func addApplications(_ urls: [URL]) {
+        for url in urls { store.add(url) }
+        controller.checkFrontmost()
+    }
+
     private func addApplication() {
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
@@ -92,7 +115,6 @@ struct ApplicationLockSettingsView: View {
         panel.prompt = AppLocalization.string("添加应用", locale: locale)
         WindowPlacement.prepareModal(panel, on: WindowPlacement.screenUnderMouse())
         guard panel.runModal() == .OK else { return }
-        for url in panel.urls { store.add(url) }
-        controller.checkFrontmost()
+        addApplications(panel.urls)
     }
 }

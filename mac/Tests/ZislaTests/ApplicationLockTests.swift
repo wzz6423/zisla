@@ -67,6 +67,30 @@ struct ApplicationLockTests {
     }
 
     @Test
+    func importedApplicationRemainsProtectedAfterRestartWithContentLockOff() throws {
+        let fixture = try Fixture()
+        let url = try fixture.makeApplication("Mail", identifier: "com.apple.mail")
+        fixture.store.add(url)
+        let restarted = ApplicationLockStore(defaults: fixture.defaults, ownBundleIdentifier: "test.zisla")
+        let process = Process(pid: 44, identifier: "com.apple.mail", url: url)
+        let controller = ApplicationLockController(store: restarted, authentication: fixture.authentication,
+                                                   center: NotificationCenter(), frontmost: { process })
+        defer { controller.stop() }
+        #expect(!fixture.authentication.isEnabled && !fixture.authentication.isLocked)
+        controller.start()
+        #expect(process.isHidden && process.restored == 0)
+        controller.authenticatePending()
+        fixture.context.reply(false)
+        #expect(process.isHidden && process.restored == 0)
+        controller.authenticatePending()
+        fixture.context.reply(true)
+        #expect(!process.isHidden && process.activated == 1)
+        controller.deactivated(process.processIdentifier)
+        controller.checkFrontmost()
+        #expect(process.isHidden)
+    }
+
+    @Test
     func relockingMatchesTheSameApplicationThroughASymbolicLink() throws {
         let fixture = try Fixture()
         let original = try fixture.process("One", identifier: "test.one", pid: 42)

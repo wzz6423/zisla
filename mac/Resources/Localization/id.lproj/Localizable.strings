@@ -3876,3 +3876,13 @@
 "人脸模板不可用" = "Templat wajah tidak tersedia";
 "人脸不匹配，请重试" = "Wajah tidak cocok. Coba lagi";
 "未完成活体校验，请重试" = "Pemeriksaan keaktifan belum selesai. Coba lagi";
+
+"录入外观" = "Penampilan";
+"不戴眼镜与口罩" = "Tanpa kacamata atau masker";
+"戴眼镜，不戴口罩" = "Berkacamata, tanpa masker";
+"戴口罩，不戴眼镜" = "Bermasker, tanpa kacamata";
+"戴眼镜与口罩" = "Berkacamata dan bermasker";
+"语音动作提示" = "Panduan gerakan suara";
+"选择应用" = "Pilih aplikasi";
+"请闭上双眼" = "Tutup kedua mata";
+"请睁开双眼" = "Buka kedua mata";

@@ -99,12 +99,26 @@ final class DeviceAuthenticationLock: ObservableObject {
     }
 
     static let enabledKey = "zisla-device-authentication-lock-v1"
+    static let voiceGuidanceKey = "zisla-face-voice-guidance-v1"
 
     @Published private(set) var isEnabled: Bool
     @Published private(set) var isLocked: Bool
     @Published private(set) var isFaceEnrolled: Bool
     @Published private(set) var status: Status = .idle
     @Published private(set) var cameraProgress: Double = 0
+    @Published private(set) var observedPose: FacePose?
+    @Published var enrollmentAppearance: FaceAppearance = .bare
+    @Published private(set) var enrolledAppearances: Set<FaceAppearance> = []
+    @Published var voiceGuidanceEnabled: Bool {
+        didSet {
+            defaults.set(voiceGuidanceEnabled, forKey: Self.voiceGuidanceKey)
+            if voiceGuidanceEnabled, case let .cameraPrompt(prompt) = status {
+                announce(prompt)
+            } else {
+                guidance.stop()
+            }
+        }
+    }
     var onVisibilityChange: (() -> Void)?
     var onFaceEnrollmentChange: (() -> Void)?
     var hasDependentFaceLocks: () -> Bool = { false }
@@ -119,6 +133,7 @@ final class DeviceAuthenticationLock: ObservableObject {
     private let playOpenEyesCue: () -> Void
     private let language: () -> AppLanguage
     private let now: () -> ContinuousClock.Instant
+    private let guidance: any DeviceFaceGuidance
     private var interruptions: Set<Interruption> = []
     private var attempt: Attempt?
 
@@ -132,7 +147,8 @@ final class DeviceAuthenticationLock: ObservableObject {
         notificationsMuted: @escaping () -> Bool,
         playOpenEyesCue: @escaping () -> Void,
         language: @escaping () -> AppLanguage,
-        now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now }
+        now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
+        guidance: any DeviceFaceGuidance = LocalDeviceFaceGuidance()
     ) {
         self.defaults = defaults
         self.camera = camera
@@ -144,10 +160,13 @@ final class DeviceAuthenticationLock: ObservableObject {
         self.playOpenEyesCue = playOpenEyesCue
         self.language = language
         self.now = now
+        self.guidance = guidance
+        voiceGuidanceEnabled = defaults.bool(forKey: Self.voiceGuidanceKey)
         let enabled = defaults.bool(forKey: Self.enabledKey)
         isEnabled = enabled
         isLocked = enabled
         isFaceEnrolled = templates.containsEnrollment()
+        if isFaceEnrolled, let template = try? templates.load() { enrolledAppearances = Set(template.variants.keys) }
     }
 
     var showsSettings: Bool { isEnabled || isFaceEnrolled }
@@ -157,7 +176,10 @@ final class DeviceAuthenticationLock: ObservableObject {
     var isBusy: Bool { attempt != nil }
     var cameraPreviewSession: AVCaptureSession? { camera.previewSession }
 
-    func refreshFaceEnrollment() { isFaceEnrolled = templates.containsEnrollment() }
+    func refreshFaceEnrollment() {
+        isFaceEnrolled = templates.containsEnrollment()
+        enrolledAppearances = (try? templates.load()).map { Set($0.variants.keys) } ?? []
+    }
 
     private var isSessionAvailable: Bool { interruptions.isEmpty && !isScreenLocked() }
 
@@ -184,6 +206,8 @@ final class DeviceAuthenticationLock: ObservableObject {
         previous?.context?.invalidate()
         if previous?.usesCamera == true { camera.stop() }
         cameraProgress = 0
+        observedPose = nil
+        guidance.stop()
         status = .idle
     }
 
@@ -353,6 +377,7 @@ final class DeviceAuthenticationLock: ObservableObject {
             do {
                 try templates.remove()
                 isFaceEnrolled = false
+                enrolledAppearances = []
                 onFaceEnrollmentChange?()
             } catch {
                 fail("无法删除人脸模板")
@@ -393,10 +418,13 @@ final class DeviceAuthenticationLock: ObservableObject {
     }
 
     private func startCamera(_ purpose: FaceChallenge.Purpose, completion: (@MainActor @Sendable () -> Void)? = nil) {
-        let current = begin(timeout: .seconds(25))
-        var challenge = FaceChallenge(purpose: purpose, startedAt: now())
+        let timeout: Duration = if case .enrollment = purpose { .seconds(60) } else { .seconds(25) }
+        let current = begin(timeout: timeout)
+        let appearance = enrollmentAppearance
+        var challenge = FaceChallenge(purpose: purpose, startedAt: now(), appearance: appearance)
         current.usesCamera = true
         status = .cameraPrompt(challenge.prompt)
+        announce(challenge.prompt)
         camera.start { [weak self, weak current] frame in
             guard let self, let current, acceptCallback(from: current) else { return }
             guard isAppActive() else {
@@ -411,6 +439,7 @@ final class DeviceAuthenticationLock: ObservableObject {
                     fail("未获得摄像头权限")
                     return
                 }
+                if case let .face(pose, _, _, _) = observation { observedPose = pose } else { observedPose = nil }
                 let result = challenge.receive(observation, capturedAt: capturedAt, now: now())
                 cameraProgress = challenge.progress
                 switch result {
@@ -418,6 +447,7 @@ final class DeviceAuthenticationLock: ObservableObject {
                     break
                 case .next(let prompt):
                     status = .cameraPrompt(prompt)
+                    announce(prompt)
                     if prompt == .openEyes, !notificationsMuted() { playOpenEyesCue() }
                 case .multipleFaces:
                     fail("请确保画面中只有一张脸")
@@ -433,7 +463,9 @@ final class DeviceAuthenticationLock: ObservableObject {
                     }
                 case .enrolled(let template):
                     do {
-                        try templates.save(template)
+                        let combined = try templates.load().map { $0.adding(template) } ?? template
+                        try templates.save(combined)
+                        enrolledAppearances = Set(combined.variants.keys)
                         isFaceEnrolled = true
                         onFaceEnrollmentChange?()
                         cancel()
@@ -444,4 +476,33 @@ final class DeviceAuthenticationLock: ObservableObject {
             }
         }
     }
+
+    private func announce(_ prompt: FaceChallenge.Prompt) {
+        guard voiceGuidanceEnabled, !notificationsMuted() else {
+            guidance.stop()
+            return
+        }
+        guidance.speak(AppLocalization.string(prompt.spokenInstruction, language: language()), language: language().locale.identifier)
+    }
+
+}
+
+@MainActor
+protocol DeviceFaceGuidance {
+    func speak(_ instruction: String, language: String)
+    func stop()
+}
+
+@MainActor
+final class LocalDeviceFaceGuidance: DeviceFaceGuidance {
+    private let synthesizer = AVSpeechSynthesizer()
+
+    func speak(_ instruction: String, language: String) {
+        synthesizer.stopSpeaking(at: .immediate)
+        let utterance = AVSpeechUtterance(string: instruction)
+        utterance.voice = AVSpeechSynthesisVoice(language: language)
+        synthesizer.speak(utterance)
+    }
+
+    func stop() { synthesizer.stopSpeaking(at: .immediate) }
 }

@@ -1183,7 +1183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if deviceAuthenticationWindow == nil {
             let lock = model.deviceAuthentication
             let window = NSPanel(
-                contentRect: CGRect(x: 0, y: 0, width: 398, height: 360),
+                contentRect: CGRect(origin: .zero, size: DeviceAuthenticationView.windowSize(enrollment: enrollment)),
                 styleMask: [.titled, .closable],
                 backing: .buffered,
                 defer: false
@@ -1209,7 +1209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.makeKeyAndOrderFront(nil)
             return
         }
-        let window = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 398, height: 360),
+        let window = NSPanel(contentRect: CGRect(origin: .zero, size: DeviceAuthenticationView.windowSize(enrollment: false)),
                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = localized("解锁应用")
         window.level = .floating

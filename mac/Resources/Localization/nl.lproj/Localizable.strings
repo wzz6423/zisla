@@ -3876,3 +3876,13 @@
 "人脸模板不可用" = "Gezichtssjabloon niet beschikbaar";
 "人脸不匹配，请重试" = "Gezicht komt niet overeen. Probeer opnieuw";
 "未完成活体校验，请重试" = "Levendheidscontrole niet voltooid. Probeer opnieuw";
+
+"录入外观" = "Uiterlijk";
+"不戴眼镜与口罩" = "Zonder bril of masker";
+"戴眼镜，不戴口罩" = "Met bril, zonder masker";
+"戴口罩，不戴眼镜" = "Met masker, zonder bril";
+"戴眼镜与口罩" = "Met bril en masker";
+"语音动作提示" = "Gesproken bewegingsinstructies";
+"选择应用" = "Apps kiezen";
+"请闭上双眼" = "Sluit beide ogen";
+"请睁开双眼" = "Open beide ogen";

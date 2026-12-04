@@ -3872,3 +3872,13 @@
 "人脸模板不可用" = "Modèle de visage indisponible";
 "人脸不匹配，请重试" = "Le visage ne correspond pas. Réessayez";
 "未完成活体校验，请重试" = "Vérification de présence incomplète. Réessayez";
+
+"录入外观" = "Apparence";
+"不戴眼镜与口罩" = "Sans lunettes ni masque";
+"戴眼镜，不戴口罩" = "Avec lunettes, sans masque";
+"戴口罩，不戴眼镜" = "Avec masque, sans lunettes";
+"戴眼镜与口罩" = "Avec lunettes et masque";
+"语音动作提示" = "Consignes vocales de mouvement";
+"选择应用" = "Choisir des apps";
+"请闭上双眼" = "Fermez les deux yeux";
+"请睁开双眼" = "Ouvrez les deux yeux";

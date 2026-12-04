@@ -10,8 +10,6 @@ struct DeviceAuthenticationView: View {
     var onAuthenticateApplication: (() -> Void)?
 
     @Environment(\.locale) private var locale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
         VStack(spacing: 10) {
             Label {
@@ -28,23 +26,9 @@ struct DeviceAuthenticationView: View {
             }
 
             if case let .cameraPrompt(prompt) = lock.status {
-                if let session = lock.cameraPreviewSession {
-                    CameraPreview(session: session)
-                        .frame(width: 232, height: 130)
-                        .clipShape(.rect(cornerRadius: 10))
-                        .overlay(alignment: .top) {
-                            Capsule()
-                                .fill(Color.accentColor)
-                                .frame(width: 56, height: 3)
-                                .offset(x: prompt.pose == .left ? -60 : prompt.pose == .right ? 60 : 0, y: 8)
-                                .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: prompt)
-                        }
-                        .accessibilityHidden(true)
-                }
-                ProgressView(value: lock.cameraProgress)
-                    .frame(width: 232)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: lock.cameraProgress)
-                    .accessibilityLabel(AppLocalization.string("登记本机人脸", locale: locale))
+                FaceEnrollmentPreview(lock: lock, prompt: prompt)
+                    .frame(width: 336, height: 336)
+                    .accessibilityHidden(true)
                 AppLocalizedText(prompt.instruction)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -64,18 +48,30 @@ struct DeviceAuthenticationView: View {
                     .multilineTextAlignment(.center)
             }
 
+            if enrollment {
+                Picker(AppLocalization.string("录入外观", locale: locale), selection: $lock.enrollmentAppearance) {
+                    ForEach(FaceAppearance.allCases) { appearance in
+                        AppLocalizedText(appearance.title).tag(appearance)
+                    }
+                }
+                .disabled(lock.isBusy)
+                .frame(maxWidth: 340)
+            }
+            Toggle(AppLocalization.string("语音动作提示", locale: locale), isOn: $lock.voiceGuidanceEnabled)
+                .toggleStyle(.switch)
+                .fixedSize()
+
             if lock.isBusy {
                 HStack(spacing: 8) {
                     if lock.status == .systemPrompt { ProgressView().controlSize(.small) }
                     Button(AppLocalization.string("取消", locale: locale), action: lock.cancel)
                 }
             } else if enrollment {
-                if lock.isFaceEnrolled {
+                if lock.enrolledAppearances.contains(lock.enrollmentAppearance) {
                     AppLocalizedText("人脸登记完成")
-                } else {
-                    Button(AppLocalization.string("登记本机人脸", locale: locale), action: lock.enrollFace)
-                        .buttonStyle(.borderedProminent)
                 }
+                Button(AppLocalization.string("登记本机人脸", locale: locale), action: lock.enrollFace)
+                    .buttonStyle(.borderedProminent)
             } else if let application {
                 Button(AppLocalization.string(application.method.title, locale: locale)) {
                     onAuthenticateApplication?()
@@ -98,6 +94,44 @@ struct DeviceAuthenticationView: View {
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 16)
-        .frame(width: 398, height: 360)
+        .frame(width: Self.windowSize(enrollment: enrollment).width, height: Self.windowSize(enrollment: enrollment).height)
+    }
+
+    static func windowSize(enrollment: Bool) -> CGSize {
+        CGSize(width: enrollment ? 560 : 520, height: enrollment ? 680 : 620)
+    }
+
+}
+
+private struct FaceEnrollmentPreview: View {
+    @ObservedObject var lock: DeviceAuthenticationLock
+    let prompt: FaceChallenge.Prompt
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if let session = lock.cameraPreviewSession {
+                CameraPreview(session: session)
+                    .frame(width: 280, height: 280)
+                    .clipShape(Circle())
+            }
+            ForEach(0..<48, id: \.self) { segment in
+                let completed = Double(segment + 1) / 48 <= lock.cameraProgress
+                let direction = prompt.pose == .left ? 36 : prompt.pose == .right ? 12 : 0
+                let active = abs(segment - direction) <= 3 || (direction == 0 && segment >= 45)
+                Capsule()
+                    .fill(completed ? Color.green : active ? Color.accentColor : Color.secondary.opacity(0.25))
+                    .frame(width: 4, height: completed ? 18 : 12)
+                    .offset(y: -158)
+                    .rotationEffect(.degrees(Double(segment) * 7.5))
+            }
+            Image(systemName: "faceid")
+                .font(.system(size: 92, weight: .ultraLight))
+                .foregroundStyle(.white.opacity(0.65))
+                .rotation3DEffect(.degrees(lock.observedPose == .left ? -25 : lock.observedPose == .right ? 25 : 0),
+                                  axis: (x: 0, y: 1, z: 0))
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: lock.cameraProgress)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: lock.observedPose)
     }
 }

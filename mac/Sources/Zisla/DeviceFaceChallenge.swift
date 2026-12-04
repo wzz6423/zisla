@@ -16,12 +16,27 @@ enum FacePose: String, CaseIterable, Codable, Sendable {
     }
 
     init?(yaw: Double, pitch: Double) {
-        guard abs(pitch) <= 0.3 else { return nil }
+        guard yaw.isFinite, pitch.isFinite, abs(pitch) <= 0.45 else { return nil }
         switch yaw {
-        case -0.61 ... -0.23: self = .left
-        case -0.13...0.13: self = .straight
-        case 0.23...0.61: self = .right
+        case -1.05 ... -0.20: self = .left
+        case -0.16...0.16: self = .straight
+        case 0.20...1.05: self = .right
         default: return nil
+        }
+    }
+}
+
+enum FaceAppearance: String, CaseIterable, Codable, Identifiable, Sendable {
+    case bare, glasses, mask, glassesAndMask
+
+    var id: Self { self }
+    var usesEyeAlignment: Bool { self == .mask || self == .glassesAndMask }
+    var title: String {
+        switch self {
+        case .bare: "不戴眼镜与口罩"
+        case .glasses: "戴眼镜，不戴口罩"
+        case .mask: "戴口罩，不戴眼镜"
+        case .glassesAndMask: "戴眼镜与口罩"
         }
     }
 }
@@ -30,16 +45,33 @@ struct FaceTemplate: Codable, Equatable {
     static let size = 128
     let version: Int
     let poses: [FacePose: [Float]]
+    let appearances: [FaceAppearance: [FacePose: [Float]]]?
 
-    init(poses: [FacePose: [Float]]) {
-        version = 1
+    init(poses: [FacePose: [Float]], appearance: FaceAppearance = .bare) {
+        version = 2
         self.poses = poses
+        appearances = [appearance: poses]
+    }
+
+    private init(appearances: [FaceAppearance: [FacePose: [Float]]]) {
+        version = 2
+        self.appearances = appearances
+        poses = appearances[.bare] ?? FaceAppearance.allCases.compactMap { appearances[$0] }.first ?? [:]
+    }
+
+    var variants: [FaceAppearance: [FacePose: [Float]]] { appearances ?? [.bare: poses] }
+
+    func adding(_ template: Self) -> Self {
+        Self(appearances: variants.merging(template.variants) { _, new in new })
     }
 
     var isValid: Bool {
-        version == 1 && FacePose.allCases.allSatisfy { pose in
-            guard let vector = poses[pose], let length = Self.similarity(vector, vector) else { return false }
-            return abs(length - 1) < 0.005
+        let validVersion = version == 1 ? appearances == nil : version == 2 && appearances != nil
+        return validVersion && !variants.isEmpty && variants.values.allSatisfy { poses in
+            FacePose.allCases.allSatisfy { pose in
+                guard let vector = poses[pose], let length = Self.similarity(vector, vector) else { return false }
+                return abs(length - 1) < 0.005
+            }
         }
     }
 
@@ -76,6 +108,14 @@ struct FaceChallenge {
             case .openEyes: "请睁开双眼并直视摄像头"
             }
         }
+
+        var spokenInstruction: String {
+            switch self {
+            case .pose(let pose): pose.instruction
+            case .closeEyes: "请闭上双眼"
+            case .openEyes: "请睁开双眼"
+            }
+        }
     }
 
     struct EyeOpenness: Sendable {
@@ -101,7 +141,7 @@ struct FaceChallenge {
     enum Observation: Sendable {
         case noUsableFace
         case multipleFaces
-        case face(FacePose, [Float], eyes: EyeOpenness? = nil)
+        case face(FacePose, [Float], eyes: EyeOpenness? = nil, maskedVector: [Float]? = nil)
     }
 
     enum Result: Equatable {
@@ -115,6 +155,8 @@ struct FaceChallenge {
     }
 
     private let purpose: Purpose
+    private let appearance: FaceAppearance
+    private var matchedAppearance: FaceAppearance?
     private let sequence: [Prompt]
     private let minimumClosure: Duration
     private var index = 0
@@ -127,8 +169,10 @@ struct FaceChallenge {
     private var stepProgress = 0.0
 
     init(purpose: Purpose, startedAt: ContinuousClock.Instant, rightFirst: Bool = .random(),
-         eyesBeforeFirstTurn: Bool = .random(), minimumClosure: Duration = .milliseconds(Int.random(in: 650...1250))) {
+         eyesBeforeFirstTurn: Bool = .random(), minimumClosure: Duration = .milliseconds(Int.random(in: 650...1250)),
+         appearance: FaceAppearance = .bare) {
         self.purpose = purpose
+        self.appearance = appearance
         self.minimumClosure = minimumClosure
         promptedAt = startedAt
         let first: FacePose = rightFirst ? .right : .left
@@ -156,28 +200,34 @@ struct FaceChallenge {
             return discardEvidence()
         case .multipleFaces:
             return .multipleFaces
-        case .face(let observedPose, let vector, let eyes):
-            return receive(pose: observedPose, vector: vector, eyes: eyes, capturedAt: capturedAt, now: now)
+        case .face(let observedPose, let vector, let eyes, let maskedVector):
+            return receive(pose: observedPose, vector: vector, maskedVector: maskedVector, eyes: eyes, capturedAt: capturedAt, now: now)
         }
     }
 
-    private mutating func receive(pose observedPose: FacePose, vector: [Float], eyes: EyeOpenness?,
+    private mutating func receive(pose observedPose: FacePose, vector: [Float], maskedVector: [Float]?, eyes: EyeOpenness?,
                                   capturedAt: ContinuousClock.Instant, now: ContinuousClock.Instant) -> Result {
         let pose = prompt.pose
-        guard observedPose == pose, let normalized = FaceTemplate.normalized(vector) else {
-            return discardEvidence()
-        }
-
+        guard observedPose == pose else { return discardEvidence() }
+        let selectedVector: [Float]
         switch purpose {
         case .enrollment:
-            if let straight = samples[.straight], (FaceTemplate.similarity(straight, normalized) ?? 0) < 0.38 {
-                return .mismatch
-            }
+            selectedVector = appearance.usesEyeAlignment ? maskedVector ?? [] : vector
         case .verification(let template):
-            guard let expected = template.poses[pose], (FaceTemplate.similarity(expected, normalized) ?? 0) >= 0.50 else {
-                return .mismatch
-            }
+            // Commit to one enrolled appearance for the whole challenge, rather than mixing identities between poses.
+            let candidates = matchedAppearance.map { [$0] } ?? FaceAppearance.allCases
+            guard let match = candidates.compactMap({ appearance -> (FaceAppearance, [Float], Float)? in
+                let observed = appearance.usesEyeAlignment ? maskedVector ?? [] : vector
+                guard let normalized = FaceTemplate.normalized(observed), let expected = template.variants[appearance]?[pose],
+                      let similarity = FaceTemplate.similarity(expected, normalized), similarity >= 0.50 else { return nil }
+                return (appearance, normalized, similarity)
+            }).max(by: { $0.2 < $1.2 }) else { return .mismatch }
+            matchedAppearance = match.0
+            selectedVector = match.1
         }
+        guard let normalized = FaceTemplate.normalized(selectedVector) else { return discardEvidence() }
+        if case .enrollment = purpose, let straight = samples[.straight],
+           (FaceTemplate.similarity(straight, normalized) ?? 0) < 0.38 { return .mismatch }
 
         switch prompt {
         case .pose:
@@ -228,7 +278,7 @@ struct FaceChallenge {
         stepProgress = 1
         guard index + 1 < sequence.count else {
             switch purpose {
-            case .enrollment: return .enrolled(FaceTemplate(poses: samples))
+            case .enrollment: return .enrolled(FaceTemplate(poses: samples, appearance: appearance))
             case .verification: return .verified
             }
         }

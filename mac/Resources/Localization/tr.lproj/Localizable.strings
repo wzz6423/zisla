@@ -3876,3 +3876,13 @@
 "人脸模板不可用" = "Yüz şablonu kullanılamıyor";
 "人脸不匹配，请重试" = "Yüz eşleşmedi. Yeniden deneyin";
 "未完成活体校验，请重试" = "Canlılık denetimi tamamlanmadı. Yeniden deneyin";
+
+"录入外观" = "Görünüm";
+"不戴眼镜与口罩" = "Gözlük ve maske yok";
+"戴眼镜，不戴口罩" = "Gözlüklü, maskesiz";
+"戴口罩，不戴眼镜" = "Maskeli, gözlüksüz";
+"戴眼镜与口罩" = "Gözlüklü ve maskeli";
+"语音动作提示" = "Sesli hareket yönergeleri";
+"选择应用" = "Uygulama seç";
+"请闭上双眼" = "İki gözünüzü kapatın";
+"请睁开双眼" = "İki gözünüzü açın";

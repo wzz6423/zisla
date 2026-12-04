@@ -517,6 +517,27 @@ test('app lock management and system authentication are documented in every lang
   }
 });
 
+test('face appearance enrollment and spoken guidance are authored across all languages', () => {
+  assert.match(english.extensions.features.deviceAuthentication.description, /glasses and mask combination.*segmented progress ring.*Spoken movement guidance/);
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale);
+    const feature = authored.extensions.features.deviceAuthentication;
+    const help = authored.help.preferences.find((entry) => entry.includes(feature.title));
+    const strings = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+    const label = (key) => strings.match(new RegExp(`^"${key}" = "([^"\\n]+)";$`, 'm'))[1];
+    const readmes = locale === 'en' ? ['README.md', 'mac/README.md']
+      : locale === 'zh-Hans' ? ['README.zh-CN.md', 'mac/README.zh-CN.md']
+      : [`docs/locales/${locale}/README.md`, `docs/locales/${locale}/mac/README.md`];
+    for (const copy of [feature.description, help, ...readmes.map((file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'))]) {
+      for (const key of ['录入外观', '语音动作提示', '选择应用']) {
+        assert.ok(copy?.toLocaleLowerCase().includes(label(key).toLocaleLowerCase()), `${locale} documents ${key}`);
+      }
+    }
+    assert.ok(renderInMemory(locale).html.includes(escapedText(feature.description)), `${locale} renders appearance enrollment`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(help)), `${locale} renders spoken guidance help`);
+  }
+});
+
 test('Rakazo activity and token imports are documented in every locale', () => {
   assert.match(english.help.guides.ai.steps[3], /running Rakazo Desktop bots/);
   assert.match(english.help.guides.ai.steps[3], /saved token usage under Pi even when the desktop app is closed/);

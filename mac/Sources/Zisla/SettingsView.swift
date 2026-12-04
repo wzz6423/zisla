@@ -1630,18 +1630,22 @@ struct SettingsView: View {
 
     private var deviceAuthenticationSettings: some View {
         settingsGroup(SettingsSection.deviceAuthentication.subtitle) {
+            settingRow(symbol: "app.badge.checkmark", title: "应用锁", detail: "切换到受保护应用时先验证身份。Zisla 退出后，应用锁停止。") {
+                Button(AppLocalization.text("添加应用")) { selectSettingsSection(.applicationLock) }
+            }
+            rowDivider
             settingRow(
                 symbol: "person.crop.rectangle",
                 title: "摄像头校验",
                 detail: "按随机提示转头、闭眼和睁眼。通过本机活体校验后，macOS 仍会验证身份。"
             ) {
-                if deviceAuthentication.isFaceEnrolled {
-                    Button(AppLocalization.text("删除本机人脸"), action: deviceAuthentication.deleteFace)
-                        .disabled(deviceAuthentication.isBusy)
-                } else {
+                HStack {
                     Button(AppLocalization.text("登记本机人脸"), action: onFaceEnrollmentRequested)
-                        .disabled(deviceAuthentication.isBusy)
+                    if deviceAuthentication.isFaceEnrolled {
+                        Button(AppLocalization.text("删除本机人脸"), action: deviceAuthentication.deleteFace)
+                    }
                 }
+                .disabled(deviceAuthentication.isBusy)
             }
             if deviceAuthentication.isEnabled {
                 rowDivider

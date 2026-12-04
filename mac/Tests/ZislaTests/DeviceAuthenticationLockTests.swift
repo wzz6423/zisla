@@ -140,6 +140,88 @@ struct DeviceAuthenticationLockTests {
     }
 
     @Test
+    func appearanceEnrollmentAccumulatesVariantsAndPreservesSavedFaces() throws {
+        let fixture = Fixture(enrolled: true)
+        let lock = fixture.lock()
+        for appearance in FaceAppearance.allCases {
+            lock.enrollmentAppearance = appearance
+            lock.enrollFace()
+            #expect(fixture.camera.observe == nil)
+            fixture.resolve(true)
+            fixture.matchChallenge(lock)
+            #expect(!lock.isBusy && lock.enrolledAppearances.contains(appearance))
+            #expect(try #require(fixture.templates.template).variants[appearance] != nil)
+        }
+        let saved = try #require(fixture.templates.template)
+        #expect(saved.isValid && saved.variants.count == 4)
+        #expect(fixture.lock().enrolledAppearances == Set(FaceAppearance.allCases))
+        lock.deleteFace()
+        fixture.resolve(true)
+        #expect(lock.enrolledAppearances.isEmpty && !lock.isFaceEnrolled)
+    }
+
+    @Test(arguments: [false, true])
+    func appearanceStorageFailurePreservesExistingEnrollment(failLoading: Bool) {
+        let fixture = Fixture(enrolled: true)
+        let lock = fixture.lock()
+        let original = fixture.templates.template
+        fixture.templates.failLoading = failLoading
+        fixture.templates.failSaving = !failLoading
+        lock.enrollmentAppearance = .glasses
+        lock.enrollFace()
+        fixture.resolve(true)
+        fixture.matchChallenge(lock)
+        #expect(lock.status == .failed("无法保存人脸模板") && !lock.isBusy)
+        #expect(fixture.templates.template == original && lock.enrolledAppearances == [.bare])
+        #expect(lock.isFaceEnrolled && fixture.camera.observe == nil)
+    }
+
+    @Test
+    func voiceGuidanceIsOptInLocalizedCancelableAndRespectsMute() {
+        let fixture = Fixture()
+        let lock = fixture.lock()
+        lock.enrollFace()
+        fixture.resolve(true)
+        #expect(fixture.guidance.instructions.isEmpty)
+        lock.voiceGuidanceEnabled = true
+        #expect(fixture.guidance.instructions.last == "Look straight at the camera")
+        fixture.matchPrompt(lock)
+        if case let .cameraPrompt(prompt) = lock.status {
+            #expect(fixture.guidance.instructions.last == AppLocalization.string(prompt.spokenInstruction, language: .english))
+        }
+        lock.voiceGuidanceEnabled = false
+        #expect(fixture.guidance.isStopped)
+        let spoken = fixture.guidance.instructions
+        fixture.notificationsMuted = true
+        lock.voiceGuidanceEnabled = true
+        fixture.matchPrompt(lock)
+        #expect(fixture.guidance.instructions == spoken && fixture.guidance.isStopped)
+        fixture.notificationsMuted = false
+        lock.voiceGuidanceEnabled = true
+        #expect(!fixture.guidance.isStopped)
+        fixture.notificationsMuted = true
+        fixture.matchPrompt(lock)
+        #expect(fixture.guidance.isStopped)
+        lock.cancel()
+        #expect(fixture.guidance.isStopped && fixture.camera.observe == nil)
+        #expect(fixture.lock().voiceGuidanceEnabled)
+    }
+
+    @Test(arguments: AppLanguage.allCases)
+    func spokenGuidanceUsesTheSelectedLanguageAndVoice(language: AppLanguage) {
+        let fixture = Fixture()
+        fixture.language = language
+        let lock = fixture.lock()
+        lock.voiceGuidanceEnabled = true
+        lock.enrollFace()
+        fixture.resolve(true)
+        #expect(fixture.guidance.instructions == [AppLocalization.string(FacePose.straight.instruction, language: language)])
+        #expect(fixture.guidance.languages == [language.locale.identifier])
+        lock.cancel()
+        #expect(fixture.guidance.isStopped)
+    }
+
+    @Test
     func touchIDUsesBiometryPolicyAndOwnerCanUseSystemPassword() {
         let fixture = Fixture(enabled: true)
         let lock = fixture.lock()
@@ -422,8 +504,8 @@ struct DeviceAuthenticationLockTests {
         #expect(completions == 0 && fixture.requests.isEmpty && fixture.camera.observe == nil)
     }
 
-    @Test(arguments: AppLanguage.allCases)
-    func applicationCameraWindowFitsLongNamesAndLocalizedInstructions(language: AppLanguage) async throws {
+    @Test(arguments: AppLanguage.allCases, [false, true])
+    func cameraWindowsFitEnrollmentControlsLongNamesAndLocalizedInstructions(language: AppLanguage, enrollment: Bool) async throws {
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }
         let fixture = Fixture(enrolled: true)
@@ -431,8 +513,8 @@ struct DeviceAuthenticationLockTests {
         let lock = fixture.lock()
         let application = LockedApplication(bundleIdentifier: "test.long.application", url: URL(fileURLWithPath: "/Applications/Long.app"),
                                             name: String(repeating: "Long Application Name ", count: 12), method: .face)
-        let host = NSHostingView(rootView: DeviceAuthenticationView(lock: lock, enrollment: false, showsTouchID: false,
-                                                                    application: application, onAuthenticateApplication: {})
+        let host = NSHostingView(rootView: DeviceAuthenticationView(lock: lock, enrollment: enrollment, showsTouchID: false,
+                                                                    application: enrollment ? nil : application, onAuthenticateApplication: {})
                 .environment(\.locale, language.locale)
                 .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight))
         let window = NSPanel(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
@@ -452,7 +534,12 @@ struct DeviceAuthenticationLockTests {
             [object] + (value(object, "accessibilityChildren") as? [NSObject] ?? []).flatMap(objects)
         }
         await layout()
-        lock.authenticateApplication(using: .face) {}
+        if enrollment {
+            lock.enrollFace()
+            fixture.resolve(true)
+        } else {
+            lock.authenticateApplication(using: .face) {}
+        }
         for _ in 0..<6 {
             await layout()
             guard case let .cameraPrompt(prompt) = lock.status else {
@@ -468,13 +555,14 @@ struct DeviceAuthenticationLockTests {
             let fullInstruction = NSHostingView(rootView: Text(AppLocalization.string(prompt.instruction, language: language))
                 .frame(width: instructionFrame.width).fixedSize(horizontal: false, vertical: true))
             #expect(instructionFrame.height >= fullInstruction.fittingSize.height - 1)
-            #expect(abs(host.frame.width - 398) < 1 && abs(host.frame.height - host.fittingSize.height) < 1)
+            #expect(abs(host.frame.width - DeviceAuthenticationView.windowSize(enrollment: enrollment).width) < 1
+                && abs(host.frame.height - host.fittingSize.height) < 1)
             func previews(in view: NSView) -> [CameraPreviewNSView] {
                 (view as? CameraPreviewNSView).map { [$0] } ?? view.subviews.flatMap { previews(in: $0) }
             }
             let preview = try #require(previews(in: host).first)
             let previewFrame = preview.convert(preview.bounds, to: host)
-            #expect(abs(previewFrame.height - 130) < 1 && host.bounds.insetBy(dx: -1, dy: -1).contains(previewFrame))
+            #expect(abs(previewFrame.height - 280) < 1 && host.bounds.insetBy(dx: -1, dy: -1).contains(previewFrame))
             for object in accessible {
                 if let frame = value(object, "accessibilityFrame") as? NSRect, frame.width > 0, frame.height > 0 {
                     #expect(screenBounds.contains(frame), "\(language.rawValue) authentication content exceeds its window")
@@ -612,6 +700,7 @@ struct DeviceAuthenticationLockTests {
     private final class Fixture {
         let defaults: UserDefaults
         let camera = FakeCamera()
+        let guidance = FakeGuidance()
         let templates = FakeTemplates()
         let suiteName = "DeviceAuthenticationLockTests.\(UUID())"
         var requests: [FakeContext] = []
@@ -619,6 +708,7 @@ struct DeviceAuthenticationLockTests {
         var isActive = true
         var screenLocked = false
         var notificationsMuted = false
+        var language: AppLanguage = .english
         var openEyesCues = 0
         var now = ContinuousClock.now
 
@@ -644,7 +734,7 @@ struct DeviceAuthenticationLockTests {
                 makeContext: { FakeContext(fixture: self) },
                 isAppActive: { self.isActive }, isScreenLocked: { self.screenLocked },
                 notificationsMuted: { self.notificationsMuted }, playOpenEyesCue: { self.openEyesCues += 1 },
-                language: { .english }, now: { self.now }
+                language: { self.language }, now: { self.now }, guidance: guidance
             )
         }
 
@@ -665,7 +755,7 @@ struct DeviceAuthenticationLockTests {
             let eyes = prompt == .closeEyes ? closedEyes : openEyes
             for _ in 0..<10 {
                 guard lock.status == .cameraPrompt(prompt) else { break }
-                emit(.face(prompt.pose, Self.vector(), eyes: eyes))
+                emit(.face(prompt.pose, Self.vector(), eyes: eyes, maskedVector: Self.vector()))
             }
         }
 
@@ -710,17 +800,131 @@ struct DeviceAuthenticationLockTests {
         func stop() { observe = nil }
     }
 
+    private final class FakeGuidance: DeviceFaceGuidance {
+        var instructions: [String] = []
+        var languages: [String] = []
+        var isStopped = true
+
+        func speak(_ instruction: String, language: String) {
+            instructions.append(instruction)
+            languages.append(language)
+            isStopped = false
+        }
+
+        func stop() { isStopped = true }
+    }
+
     private final class FakeTemplates: DeviceFaceTemplateStore {
+        enum Failure: Error { case unavailable }
         var template: FaceTemplate?
+        var failLoading = false
+        var failSaving = false
 
         func containsEnrollment() -> Bool { template != nil }
-        func load() throws -> FaceTemplate? { template }
-        func save(_ template: FaceTemplate) throws { self.template = template }
+        func load() throws -> FaceTemplate? {
+            if failLoading { throw Failure.unavailable }
+            return template
+        }
+        func save(_ template: FaceTemplate) throws {
+            if failSaving { throw Failure.unavailable }
+            self.template = template
+        }
         func remove() throws { template = nil }
     }
 }
 
 struct DeviceFaceChallengeTests {
+    @Test
+    func maskedFaceAlignmentUsesTheVisibleEyePairWithoutHiddenLandmarks() throws {
+        let source = [CGPoint(x: 20, y: 35), CGPoint(x: 50, y: 40)]
+        let target = [CGPoint(x: 38.2946, y: 112 - 51.6963), CGPoint(x: 73.5318, y: 112 - 51.5014)]
+        let transform = try #require(FaceEmbeddingModel.alignment(eyes: source, nose: nil, mouth: nil,
+                                                                  box: CGRect(x: 0, y: 0, width: 1, height: 1),
+                                                                  width: 1, height: 1, eyesOnly: true))
+        #expect(FaceEmbeddingModel.alignment(eyes: source, nose: nil, mouth: nil,
+                                             box: CGRect(x: 0, y: 0, width: 1, height: 1),
+                                             width: 1, height: 1, eyesOnly: false) == nil)
+        for (point, expected) in zip(source, target) {
+            let actual = point.applying(transform)
+            #expect(abs(actual.x - expected.x) < 0.001 && abs(actual.y - expected.y) < 0.001)
+        }
+        #expect(FaceEmbeddingModel.alignment(eyes: [source[0], source[0]], nose: nil, mouth: nil,
+                                             box: CGRect(x: 0, y: 0, width: 1, height: 1),
+                                             width: 1, height: 1, eyesOnly: true) == nil)
+    }
+
+    @Test
+    func visionQuarterTurnsHaveUsablePosesWithoutAcceptingNonfiniteAngles() {
+        #expect(FacePose(yaw: -.pi / 4, pitch: 0) == .left)
+        #expect(FacePose(yaw: .pi / 4, pitch: 0) == .right)
+        #expect(FacePose(yaw: 0, pitch: 0) == .straight)
+        #expect(FacePose(yaw: 0.18, pitch: 0) == nil)
+        #expect(FacePose(yaw: .pi / 2, pitch: 0) == nil)
+        #expect(FacePose(yaw: .nan, pitch: 0) == nil)
+        #expect(FacePose(yaw: 0, pitch: .infinity) == nil)
+    }
+
+    @Test
+    func oldFaceTemplatesUpgradeWithoutLosingTheirPoseVectors() throws {
+        struct LegacyTemplate: Encodable {
+            let version = 1
+            let poses: [FacePose: [Float]]
+        }
+        let poses = Dictionary(uniqueKeysWithValues: FacePose.allCases.map { ($0, Frames.vector()) })
+        let oldData = try JSONEncoder().encode(LegacyTemplate(poses: poses))
+        let old = try JSONDecoder().decode(FaceTemplate.self, from: oldData)
+        #expect(old.isValid && old.variants[.bare] == poses)
+        let upgraded = old.adding(FaceTemplate(poses: poses, appearance: .glasses))
+        let reloaded = try JSONDecoder().decode(FaceTemplate.self, from: JSONEncoder().encode(upgraded))
+        #expect(reloaded.version == 2 && reloaded.isValid && reloaded.variants.count == 2)
+        #expect(reloaded.variants[.bare] == poses && reloaded.variants[.glasses] == poses)
+    }
+
+    @Test(arguments: FaceAppearance.allCases)
+    func eachRegisteredAppearanceCompletesTheSameLivenessChallenge(appearance: FaceAppearance) {
+        let poses = Dictionary(uniqueKeysWithValues: FacePose.allCases.map { ($0, Frames.vector()) })
+        var frames = Frames(template: FaceTemplate(poses: poses, appearance: appearance))
+        var result: FaceChallenge.Result = .waiting
+        for _ in 0..<24 {
+            let prompt = frames.challenge.prompt
+            let eyes = prompt == .closeEyes ? closedEyes : openEyes
+            result = frames.send(.face(prompt.pose, appearance.usesEyeAlignment ? [] : Frames.vector(),
+                                       eyes: eyes, maskedVector: appearance.usesEyeAlignment ? Frames.vector() : nil))
+            if result == .verified { break }
+        }
+        #expect(result == .verified)
+    }
+
+    @Test
+    func verificationNeverMixesAppearanceTemplatesOrFallsBackFromMissingMaskedVectors() {
+        let poses = Dictionary(uniqueKeysWithValues: FacePose.allCases.map { ($0, Frames.vector()) })
+        let other = Dictionary(uniqueKeysWithValues: FacePose.allCases.map { ($0, Frames.vector(at: 1)) })
+        let template = FaceTemplate(poses: poses).adding(FaceTemplate(poses: other, appearance: .glasses))
+        var frames = Frames(eyesBeforeFirstTurn: false, template: template)
+        _ = frames.send(.straight)
+        #expect(frames.send(.straight) == .next(.pose(.left)))
+        #expect(frames.send(.left, vector: Frames.vector(at: 1)) == .mismatch)
+        var masked = Frames(template: FaceTemplate(poses: poses, appearance: .mask))
+        #expect(masked.send(.straight) == .mismatch)
+        #expect(masked.challenge.progress == 0)
+    }
+
+    @Test
+    func missingOrInvalidAppearanceVectorsCannotBecomeAnEnrollment() throws {
+        let start = ContinuousClock.now
+        var challenge = FaceChallenge(purpose: .enrollment, startedAt: start, appearance: .mask)
+        let next = start.advanced(by: .milliseconds(200))
+        #expect(challenge.receive(.face(.straight, Frames.vector(), eyes: openEyes), capturedAt: next, now: next) == .waiting)
+        #expect(challenge.progress == 0)
+        let poses = Dictionary(uniqueKeysWithValues: FacePose.allCases.map { ($0, Frames.vector()) })
+        let data = try JSONEncoder().encode(FaceTemplate(poses: poses))
+        var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object.removeValue(forKey: "appearances")
+        let malformed = try JSONDecoder().decode(FaceTemplate.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(!malformed.isValid)
+        #expect(!FaceTemplate(poses: [.straight: Frames.vector()]).isValid)
+    }
+
     @Test
     func progressUsesOnlyAcceptedFramesAndResetsInterruptedEvidence() {
         var frames = Frames()
@@ -882,8 +1086,9 @@ struct DeviceFaceChallengeTests {
         var now = ContinuousClock.now
         var challenge: FaceChallenge
 
-        init(rightFirst: Bool = false, eyesBeforeFirstTurn: Bool = true, minimumClosure: Duration = .milliseconds(650)) {
-            let template = FaceTemplate(poses: Dictionary(uniqueKeysWithValues: FacePose.allCases.map { ($0, Self.vector()) }))
+        init(rightFirst: Bool = false, eyesBeforeFirstTurn: Bool = true, minimumClosure: Duration = .milliseconds(650),
+             template: FaceTemplate? = nil) {
+            let template = template ?? FaceTemplate(poses: Dictionary(uniqueKeysWithValues: FacePose.allCases.map { ($0, Self.vector()) }))
             challenge = FaceChallenge(purpose: .verification(template), startedAt: now, rightFirst: rightFirst,
                                       eyesBeforeFirstTurn: eyesBeforeFirstTurn, minimumClosure: minimumClosure)
         }

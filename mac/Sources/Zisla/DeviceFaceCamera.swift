@@ -157,6 +157,7 @@ private final class FaceCapture: NSObject, AVCaptureVideoDataOutputSampleBufferD
             }
             guard let face = faces.first, face.confidence >= 0.75, face.boundingBox.width >= 0.18,
                   let yaw = face.yaw?.doubleValue, let pitch = face.pitch?.doubleValue,
+                  // Vision observes the unmirrored capture; only CameraPreview mirrors the image.
                   let pose = FacePose(yaw: yaw, pitch: pitch) else {
                 report(.observation(.noUsableFace, capturedAt: capturedAt))
                 return
@@ -168,13 +169,18 @@ private final class FaceCapture: NSObject, AVCaptureVideoDataOutputSampleBufferD
             } else {
                 try handler.perform([landmarks])
             }
-            guard let observation = landmarks.results?.first,
-                  let embedding = try model.embedding(of: pixels, face: observation) else {
+            guard let observation = landmarks.results?.first else {
+                report(.observation(.noUsableFace, capturedAt: capturedAt))
+                return
+            }
+            let embedding = try model.embedding(of: pixels, face: observation)
+            let maskedEmbedding = try model.embedding(of: pixels, face: observation, eyesOnly: true)
+            guard embedding != nil || maskedEmbedding != nil else {
                 report(.observation(.noUsableFace, capturedAt: capturedAt))
                 return
             }
             let eyes = pose == .straight ? EyeGeometry.measure(eyeLandmarks.results?.first?.landmarks, in: pixels) : nil
-            report(.observation(.face(pose, embedding, eyes: eyes), capturedAt: capturedAt))
+            report(.observation(.face(pose, embedding ?? [], eyes: eyes, maskedVector: maskedEmbedding), capturedAt: capturedAt))
         } catch {
             report(.failure("无法完成摄像头校验"))
         }
@@ -245,9 +251,9 @@ final class FaceEmbeddingModel {
         alignedPixels = buffer
     }
 
-    func embedding(of pixels: CVPixelBuffer, face: VNFaceObservation) throws -> [Float]? {
+    func embedding(of pixels: CVPixelBuffer, face: VNFaceObservation, eyesOnly: Bool = false) throws -> [Float]? {
         guard let transform = Self.alignment(face: face, width: CVPixelBufferGetWidth(pixels),
-                                             height: CVPixelBufferGetHeight(pixels)) else { return nil }
+                                             height: CVPixelBufferGetHeight(pixels), eyesOnly: eyesOnly) else { return nil }
         context.render(
             CIImage(cvPixelBuffer: pixels).transformed(by: transform),
             to: alignedPixels,
@@ -265,15 +271,26 @@ final class FaceEmbeddingModel {
         return (0..<values.count).map { values[$0].floatValue }
     }
 
-    private static func alignment(face: VNFaceObservation, width: Int, height: Int) -> CGAffineTransform? {
+    private static func alignment(face: VNFaceObservation, width: Int, height: Int, eyesOnly: Bool = false) -> CGAffineTransform? {
         guard let landmarks = face.landmarks, let leftEye = center(landmarks.leftEye),
-              let rightEye = center(landmarks.rightEye), let nose = landmarks.noseCrest?.normalizedPoints.last,
-              let mouth = landmarks.outerLips?.normalizedPoints,
-              let leftMouth = mouth.min(by: { $0.x < $1.x }),
-              let rightMouth = mouth.max(by: { $0.x < $1.x }) else { return nil }
+              let rightEye = center(landmarks.rightEye) else { return nil }
         let eyes = [leftEye, rightEye].sorted { $0.x < $1.x }
-        let box = face.boundingBox
-        let source = (eyes + [nose, leftMouth, rightMouth]).map { point in
+        return alignment(eyes: eyes, nose: landmarks.noseCrest?.normalizedPoints.last,
+                         mouth: landmarks.outerLips?.normalizedPoints, box: face.boundingBox,
+                         width: width, height: height, eyesOnly: eyesOnly)
+    }
+
+    static func alignment(eyes: [CGPoint], nose: CGPoint?, mouth: [CGPoint]?, box: CGRect,
+                          width: Int, height: Int, eyesOnly: Bool) -> CGAffineTransform? {
+        var points = eyes
+        // Masked appearances use the visible eyes, without requiring hidden nose or mouth landmarks.
+        if !eyesOnly {
+            guard let nose, let mouth,
+                  let leftMouth = mouth.min(by: { $0.x < $1.x }),
+                  let rightMouth = mouth.max(by: { $0.x < $1.x }) else { return nil }
+            points += [nose, leftMouth, rightMouth]
+        }
+        let source = points.map { point in
             CGPoint(x: (box.minX + point.x * box.width) * CGFloat(width),
                     y: (box.minY + point.y * box.height) * CGFloat(height))
         }
@@ -283,7 +300,7 @@ final class FaceEmbeddingModel {
             CGPoint(x: 56.0252, y: 112 - 71.7366),
             CGPoint(x: 41.5493, y: 112 - 92.3655), CGPoint(x: 70.7299, y: 112 - 92.2041),
         ]
-        return fitSimilarity(source: source, target: target)
+        return fitSimilarity(source: source, target: Array(target.prefix(source.count)))
     }
 
     private static func center(_ landmark: VNFaceLandmarkRegion2D?) -> CGPoint? {
