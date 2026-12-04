@@ -221,7 +221,7 @@ struct SettingsSplitViewTests {
         let fixture = Fixture()
         defer { fixture.close() }
         fixture.input.select(selection)
-        fixture.state.height = selection == .keyboardSound ? 1100 : 500
+        fixture.state.height = selection == .keyboardSound ? 1200 : 500
         fixture.state.colorScheme = colorScheme
         fixture.state.isEnabled = true
         await fixture.layout()

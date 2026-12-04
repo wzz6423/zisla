@@ -3859,3 +3859,20 @@
 "轻闭双眼，听到提示音或两秒后睁开" = "Cierra ambos ojos suavemente. Ábrelos al oír el aviso o al cabo de dos segundos.";
 "请睁开双眼并直视摄像头" = "Abre ambos ojos y mira directamente a la cámara.";
 "未完成活体校验，请重试或使用系统验证" = "La comprobación de presencia no se completó. Inténtalo de nuevo o usa la autenticación de macOS.";
+"应用锁" = "Bloqueo de apps";
+"添加应用" = "Añadir apps";
+"验证方式" = "Método de autenticación";
+"取消加锁" = "Quitar bloqueo";
+"系统验证" = "Autenticación del sistema";
+"解锁应用" = "Desbloquear app";
+"尚未添加应用" = "No se han añadido apps";
+"无法锁定此应用" = "No se puede bloquear esta app";
+"无法读取应用锁设置" = "No se pudo leer la configuración del bloqueo de apps";
+"无法保存应用锁设置" = "No se pudo guardar la configuración del bloqueo de apps";
+"请先更改应用锁的人脸验证方式" = "Cambia primero el método de autenticación facial del bloqueo de apps.";
+"切换到受保护应用时先验证身份。Zisla 退出后，应用锁停止。" = "Autentícate al cambiar a una app protegida. El bloqueo de apps se detiene al cerrar Zisla.";
+"系统验证支持 Mac 登录密码、Touch ID 或 Apple Watch，以 macOS 提供的方式为准。" = "La autenticación del sistema admite la contraseña de inicio de sesión del Mac, Touch ID o el Apple Watch, según las opciones de macOS.";
+
+"人脸模板不可用" = "Plantilla facial no disponible";
+"人脸不匹配，请重试" = "El rostro no coincide. Inténtalo de nuevo";
+"未完成活体校验，请重试" = "Verificación de presencia incompleta. Inténtalo de nuevo";

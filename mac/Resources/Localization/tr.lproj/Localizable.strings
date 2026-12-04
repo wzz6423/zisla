@@ -3859,3 +3859,20 @@
 "轻闭双眼，听到提示音或两秒后睁开" = "İki gözünüzü hafifçe kapatın. Sinyali duyunca veya iki saniye sonra açın.";
 "请睁开双眼并直视摄像头" = "İki gözünüzü açın ve doğrudan kameraya bakın.";
 "未完成活体校验，请重试或使用系统验证" = "Canlılık kontrolü tamamlanamadı. Tekrar deneyin veya macOS doğrulamasını kullanın.";
+"应用锁" = "Uygulama kilidi";
+"添加应用" = "Uygulama ekle";
+"验证方式" = "Kimlik doğrulama yöntemi";
+"取消加锁" = "Kilidi kaldır";
+"系统验证" = "Sistem doğrulaması";
+"解锁应用" = "Uygulama kilidini aç";
+"尚未添加应用" = "Uygulama eklenmedi";
+"无法锁定此应用" = "Bu uygulama kilitlenemez";
+"无法读取应用锁设置" = "Uygulama kilidi ayarları okunamadı";
+"无法保存应用锁设置" = "Uygulama kilidi ayarları kaydedilemedi";
+"请先更改应用锁的人脸验证方式" = "Önce uygulama kilidinin yüz doğrulama yöntemini değiştirin.";
+"切换到受保护应用时先验证身份。Zisla 退出后，应用锁停止。" = "Korunan bir uygulamaya geçerken kimliğinizi doğrulayın. Zisla kapandığında uygulama kilidi durur.";
+"系统验证支持 Mac 登录密码、Touch ID 或 Apple Watch，以 macOS 提供的方式为准。" = "Sistem doğrulaması, macOS tarafından sunulan Mac giriş parolasını, Touch ID’yi veya Apple Watch’u destekler.";
+
+"人脸模板不可用" = "Yüz şablonu kullanılamıyor";
+"人脸不匹配，请重试" = "Yüz eşleşmedi. Yeniden deneyin";
+"未完成活体校验，请重试" = "Canlılık denetimi tamamlanmadı. Yeniden deneyin";

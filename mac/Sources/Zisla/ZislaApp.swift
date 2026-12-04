@@ -305,6 +305,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var contextNoteController: ContextNoteController?
     private var lockScreenOverlayController: LockScreenOverlayController?
     private var deviceAuthenticationWindow: NSWindow?
+    private var applicationAuthenticationWindow: NSWindow?
     private var pendingProtectedAccess: (() -> Void)?
     private var deviceAuthenticationMenuItem: NSMenuItem?
     private var noticePresenter: SideNoticePresenter?
@@ -649,6 +650,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         lockScreenOverlayController.onScreenLockedChanged = { [weak self] locked in
             model.dailyBriefing.setScreenLocked(locked)
             model.deviceAuthentication.setInterruption(.screenLocked, active: locked)
+            model.applicationAuthentication.setInterruption(.screenLocked, active: locked)
+            if locked { model.applicationLock.relock() }
             self?.syncProtectedContents()
             if locked {
                 self?.closeDeviceAuthenticationWindow()
@@ -660,6 +663,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         lockScreenOverlayController.start()
         model.deviceAuthentication.onVisibilityChange = { [weak self] in self?.syncProtectedContents() }
         observeDeviceAuthenticationSession()
+        model.deviceAuthentication.hasDependentFaceLocks = { [weak model] in
+            model?.applicationLockStore.applications.contains { $0.method == .face } == true
+        }
+        model.applicationAuthentication.hasDependentFaceLocks = model.deviceAuthentication.hasDependentFaceLocks
+        model.deviceAuthentication.onFaceEnrollmentChange = { [weak model] in model?.applicationAuthentication.refreshFaceEnrollment() }
+        model.applicationAuthentication.onFaceEnrollmentChange = { [weak model] in model?.deviceAuthentication.refreshFaceEnrollment() }
+        model.applicationLock.onRequest = { [weak self] application, authenticate in
+            self?.showApplicationAuthentication(application: application, authenticate: authenticate)
+        }
+        model.applicationLock.onDismiss = { [weak self] in self?.applicationAuthenticationWindow?.close() }
+        model.applicationLock.start()
         syncProtectedContents()
         model.onVoiceInputWillStart = { [weak coordinator] in
             guard let coordinator, coordinator.isRunning else { return }
@@ -1073,6 +1087,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         lockScreenOverlayController?.stop()
         closeDeviceAuthenticationWindow()
         runningModel.deviceAuthentication.cancel()
+        runningModel.applicationLock.stop()
         lidCloseController?.stop()
         systemScreenshotMonitor?.stop()
         systemScreenshotMonitor = nil
@@ -1101,10 +1116,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidResignActive(_ notification: Notification) {
         runningModel?.deviceAuthentication.deactivate()
+        runningModel?.applicationAuthentication.deactivate()
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
         runningModel?.deviceAuthentication.completePendingSystemAuthentication()
+        runningModel?.applicationAuthentication.completePendingSystemAuthentication()
     }
 
     private func observeDeviceAuthenticationSession() {
@@ -1119,6 +1136,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let observer = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
                     self?.runningModel?.deviceAuthentication.setInterruption(interruption, active: active)
+                    self?.runningModel?.applicationAuthentication.setInterruption(interruption, active: active)
+                    if active { self?.runningModel?.applicationLock.relock() }
                     if active { self?.closeDeviceAuthenticationWindow() }
                 }
             }
@@ -1164,7 +1183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if deviceAuthenticationWindow == nil {
             let lock = model.deviceAuthentication
             let window = NSPanel(
-                contentRect: CGRect(x: 0, y: 0, width: 398, height: 290),
+                contentRect: CGRect(x: 0, y: 0, width: 398, height: 360),
                 styleMask: [.titled, .closable],
                 backing: .buffered,
                 defer: false
@@ -1181,6 +1200,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         deviceAuthenticationWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func showApplicationAuthentication(application: LockedApplication, authenticate: @escaping () -> Void) {
+        guard let model = runningModel else { return }
+        if let window = applicationAuthenticationWindow {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            return
+        }
+        let window = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 398, height: 360),
+                             styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.title = localized("解锁应用")
+        window.level = .floating
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.contentView = NSHostingView(rootView: AppLanguageEnvironment(
+            languageStore: model.languageStore,
+            content: DeviceAuthenticationView(lock: model.applicationAuthentication, enrollment: false,
+                                              showsTouchID: false, application: application,
+                                              onAuthenticateApplication: authenticate)
+        ))
+        applicationAuthenticationWindow = window
+        WindowPlacement.center(window, on: WindowPlacement.screenUnderMouse())
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
     }
 
     private func closeDeviceAuthenticationWindow() {
@@ -2270,7 +2314,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        if let deviceAuthenticationWindow, notification.object as? NSWindow === deviceAuthenticationWindow {
+        if let applicationAuthenticationWindow, notification.object as? NSWindow === applicationAuthenticationWindow {
+            self.applicationAuthenticationWindow = nil
+            runningModel?.applicationLock.cancel()
+        } else if let deviceAuthenticationWindow, notification.object as? NSWindow === deviceAuthenticationWindow {
             runningModel?.deviceAuthentication.cancel()
             pendingProtectedAccess = nil
             self.deviceAuthenticationWindow = nil

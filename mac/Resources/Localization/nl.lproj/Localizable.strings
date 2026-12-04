@@ -3825,12 +3825,12 @@
 
 "按下 C 复制颜色" = "Druk op C om de kleur te kopiëren";
 
-"Zisla 内容锁" = "Zisla-inhoudsvergrendeling";
-"启用 Zisla 内容锁" = "Zisla-inhoudsvergrendeling inschakelen";
+"Zisla 内容锁" = "Zisla-inhoudslot";
+"启用 Zisla 内容锁" = "Zisla-inhoudslot inschakelen";
 "锁定 Zisla 内容" = "Zisla-inhoud vergrendelen";
 "解锁 Zisla 内容" = "Zisla-inhoud ontgrendelen";
 "Zisla 内容已锁定" = "Zisla-inhoud is vergrendeld";
-"更改 Zisla 内容锁设置" = "Instellingen voor Zisla-inhoudsvergrendeling wijzigen";
+"更改 Zisla 内容锁设置" = "Instellingen voor Zisla-inhoudslot wijzigen";
 "登记本机人脸" = "Gezicht op deze Mac registreren";
 "删除本机人脸" = "Gezichtsregistratie verwijderen";
 "摄像头校验" = "Cameracontrole";
@@ -3859,3 +3859,20 @@
 "轻闭双眼，听到提示音或两秒后睁开" = "Sluit beide ogen zachtjes. Open ze bij het geluidssignaal of na twee seconden.";
 "请睁开双眼并直视摄像头" = "Open beide ogen en kijk recht in de camera.";
 "未完成活体校验，请重试或使用系统验证" = "De controle op een levende reactie is niet voltooid. Probeer het opnieuw of gebruik macOS-authenticatie.";
+"应用锁" = "Appvergrendeling";
+"添加应用" = "Apps toevoegen";
+"验证方式" = "Verificatiemethode";
+"取消加锁" = "Vergrendeling verwijderen";
+"系统验证" = "Systeemverificatie";
+"解锁应用" = "App ontgrendelen";
+"尚未添加应用" = "Geen apps toegevoegd";
+"无法锁定此应用" = "Deze app kan niet worden vergrendeld";
+"无法读取应用锁设置" = "Instellingen voor appvergrendeling kunnen niet worden gelezen";
+"无法保存应用锁设置" = "Instellingen voor appvergrendeling kunnen niet worden opgeslagen";
+"请先更改应用锁的人脸验证方式" = "Wijzig eerst de gezichtsverificatie van de appvergrendeling.";
+"切换到受保护应用时先验证身份。Zisla 退出后，应用锁停止。" = "Verifieer je identiteit bij het overschakelen naar een beschermde app. Appvergrendeling stopt wanneer je Zisla afsluit.";
+"系统验证支持 Mac 登录密码、Touch ID 或 Apple Watch，以 macOS 提供的方式为准。" = "Systeemverificatie ondersteunt je Mac-inlogwachtwoord, Touch ID of Apple Watch, afhankelijk van wat macOS aanbiedt.";
+
+"人脸模板不可用" = "Gezichtssjabloon niet beschikbaar";
+"人脸不匹配，请重试" = "Gezicht komt niet overeen. Probeer opnieuw";
+"未完成活体校验，请重试" = "Levendheidscontrole niet voltooid. Probeer opnieuw";

@@ -71,6 +71,7 @@ final class DeviceAuthenticationLock: ObservableObject {
         case disable
         case enrollFace
         case deleteFace
+        case application(requiresCamera: Bool, completion: @MainActor @Sendable () -> Void)
 
         var reason: String {
             switch self {
@@ -78,6 +79,7 @@ final class DeviceAuthenticationLock: ObservableObject {
             case .disable: "更改 Zisla 内容锁设置"
             case .enrollFace: "登记本机人脸"
             case .deleteFace: "删除本机人脸"
+            case .application: "解锁应用"
             }
         }
     }
@@ -86,6 +88,8 @@ final class DeviceAuthenticationLock: ObservableObject {
         let deadline: ContinuousClock.Instant
         var context: (any DeviceAuthenticationContext)?
         var verifiedRequest: (DeviceAuthenticationMethod, Request)?
+        var cameraPurpose: FaceChallenge.Purpose?
+        var cameraCompletion: (@MainActor @Sendable () -> Void)?
         var usesCamera = false
         var expiration: Task<Void, Never>?
 
@@ -100,7 +104,10 @@ final class DeviceAuthenticationLock: ObservableObject {
     @Published private(set) var isLocked: Bool
     @Published private(set) var isFaceEnrolled: Bool
     @Published private(set) var status: Status = .idle
+    @Published private(set) var cameraProgress: Double = 0
     var onVisibilityChange: (() -> Void)?
+    var onFaceEnrollmentChange: (() -> Void)?
+    var hasDependentFaceLocks: () -> Bool = { false }
 
     private let defaults: UserDefaults
     private let camera: any DeviceFaceCamera
@@ -146,8 +153,11 @@ final class DeviceAuthenticationLock: ObservableObject {
     var showsSettings: Bool { isEnabled || isFaceEnrolled }
     var canOfferUnlock: Bool { isLocked && isSessionAvailable }
     var isTouchIDAvailable: Bool { makeContext().canEvaluate(.touchID) }
+    var hasFaceEnrollment: Bool { templates.containsEnrollment() }
     var isBusy: Bool { attempt != nil }
     var cameraPreviewSession: AVCaptureSession? { camera.previewSession }
+
+    func refreshFaceEnrollment() { isFaceEnrolled = templates.containsEnrollment() }
 
     private var isSessionAvailable: Bool { interruptions.isEmpty && !isScreenLocked() }
 
@@ -173,6 +183,7 @@ final class DeviceAuthenticationLock: ObservableObject {
         previous?.expiration?.cancel()
         previous?.context?.invalidate()
         if previous?.usesCamera == true { camera.stop() }
+        cameraProgress = 0
         status = .idle
     }
 
@@ -197,14 +208,41 @@ final class DeviceAuthenticationLock: ObservableObject {
     }
 
     func enrollFace() {
-        guard isEnabled, !isLocked else { return }
+        guard !isLocked else { return }
         authenticate(.deviceOwner, for: .enrollFace)
     }
 
     func deleteFace() {
         guard !isLocked, isFaceEnrolled else { return }
+        guard !hasDependentFaceLocks() else {
+            fail("请先更改应用锁的人脸验证方式")
+            return
+        }
         authenticate(.deviceOwner, for: .deleteFace)
     }
+
+    func authenticateApplication(using method: ApplicationLockMethod, completion: @escaping @MainActor @Sendable () -> Void) {
+        switch method {
+        case .system: authenticate(.deviceOwner, for: .application(requiresCamera: false, completion: completion))
+        case .touchID: authenticate(.touchID, for: .application(requiresCamera: false, completion: completion))
+        case .face:
+            guard isSessionAvailable, isAppActive(), templates.containsEnrollment() else {
+                fail("人脸模板不可用")
+                return
+            }
+            do {
+                guard let template = try templates.load(), template.isValid else {
+                    fail("人脸模板不可用")
+                    return
+                }
+                authorizeCamera(.verification(template), completion: completion)
+            } catch {
+                fail("人脸模板不可用")
+            }
+        }
+    }
+
+    func reportUnavailableMethod() { fail("系统验证不可用") }
 
     func unlock(using method: DeviceAuthenticationMethod) {
         guard canOfferUnlock else { return }
@@ -219,7 +257,7 @@ final class DeviceAuthenticationLock: ObservableObject {
                 status = .failed("人脸模板不可用，请使用系统验证")
                 return
             }
-            startCamera(.verification(template))
+            authorizeCamera(.verification(template))
         } catch {
             status = .failed("人脸模板不可用，请使用系统验证")
         }
@@ -278,6 +316,15 @@ final class DeviceAuthenticationLock: ObservableObject {
     }
 
     func completePendingSystemAuthentication() {
+        if let current = attempt, let purpose = current.cameraPurpose, isAppActive(),
+           acceptCallback(from: current) {
+            guard camera.isAuthorized else {
+                fail("未获得摄像头权限")
+                return
+            }
+            startCamera(purpose, completion: current.cameraCompletion)
+            return
+        }
         guard isAppActive(), let current = attempt, let (method, request) = current.verifiedRequest,
               acceptCallback(from: current) else { return }
         guard makeContext().canEvaluate(method) else {
@@ -297,14 +344,25 @@ final class DeviceAuthenticationLock: ObservableObject {
         case .disable:
             updateEnabled(false)
         case .enrollFace:
-            startCamera(.enrollment)
+            authorizeCamera(.enrollment)
         case .deleteFace:
+            guard !hasDependentFaceLocks() else {
+                fail("请先更改应用锁的人脸验证方式")
+                return
+            }
             do {
                 try templates.remove()
                 isFaceEnrolled = false
+                onFaceEnrollmentChange?()
             } catch {
                 fail("无法删除人脸模板")
             }
+        case .application(let requiresCamera, let completion):
+            guard !requiresCamera || camera.isAuthorized else {
+                fail("未获得摄像头权限")
+                return
+            }
+            completion()
         }
     }
 
@@ -319,7 +377,22 @@ final class DeviceAuthenticationLock: ObservableObject {
         onVisibilityChange?()
     }
 
-    private func startCamera(_ purpose: FaceChallenge.Purpose) {
+    private func authorizeCamera(_ purpose: FaceChallenge.Purpose, completion: (@MainActor @Sendable () -> Void)? = nil) {
+        let current = begin(timeout: .seconds(60))
+        status = .systemPrompt
+        camera.requestAuthorization { [weak self, weak current] granted in
+            guard let self, let current, acceptCallback(from: current) else { return }
+            guard granted else {
+                fail("未获得摄像头权限")
+                return
+            }
+            current.cameraPurpose = purpose
+            current.cameraCompletion = completion
+            completePendingSystemAuthentication()
+        }
+    }
+
+    private func startCamera(_ purpose: FaceChallenge.Purpose, completion: (@MainActor @Sendable () -> Void)? = nil) {
         let current = begin(timeout: .seconds(25))
         var challenge = FaceChallenge(purpose: purpose, startedAt: now())
         current.usesCamera = true
@@ -338,7 +411,9 @@ final class DeviceAuthenticationLock: ObservableObject {
                     fail("未获得摄像头权限")
                     return
                 }
-                switch challenge.receive(observation, capturedAt: capturedAt, now: now()) {
+                let result = challenge.receive(observation, capturedAt: capturedAt, now: now())
+                cameraProgress = challenge.progress
+                switch result {
                 case .waiting:
                     break
                 case .next(let prompt):
@@ -347,15 +422,20 @@ final class DeviceAuthenticationLock: ObservableObject {
                 case .multipleFaces:
                     fail("请确保画面中只有一张脸")
                 case .mismatch:
-                    fail("人脸不匹配，请重试或使用系统验证")
+                    fail(completion == nil ? "人脸不匹配，请重试或使用系统验证" : "人脸不匹配，请重试")
                 case .livenessFailed:
-                    fail("未完成活体校验，请重试或使用系统验证")
+                    fail(completion == nil ? "未完成活体校验，请重试或使用系统验证" : "未完成活体校验，请重试")
                 case .verified:
-                    authenticate(.deviceOwner, for: .unlockAfterCamera)
+                    if let completion {
+                        authenticate(.deviceOwner, for: .application(requiresCamera: true, completion: completion))
+                    } else {
+                        authenticate(.deviceOwner, for: .unlockAfterCamera)
+                    }
                 case .enrolled(let template):
                     do {
                         try templates.save(template)
                         isFaceEnrolled = true
+                        onFaceEnrollmentChange?()
                         cancel()
                     } catch {
                         fail("无法保存人脸模板")

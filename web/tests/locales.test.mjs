@@ -491,6 +491,32 @@ test('the content lock uses the same settings routes in the site, help and readm
   }
 });
 
+test('app lock management and system authentication are documented in every language', () => {
+  assert.match(english.extensions.features.deviceAuthentication.description, /App Lock.*Add Apps.*face recognition, Touch ID, or System Authentication/);
+  assert.match(english.extensions.features.deviceAuthentication.description, /Apple Watch.*foreground interaction.*Protection stops when Zisla quits/);
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale);
+    const feature = authored.extensions.features.deviceAuthentication;
+    const help = authored.help.preferences.find((entry) => entry.includes(feature.title));
+    const appStrings = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+    const label = (key) => appStrings.match(new RegExp(`^"${key}" = "([^"\\n]+)";$`, 'm'))[1];
+    const arrow = localeDirection(locale) === 'rtl' ? ' ← ' : ' → ';
+    const path = ['设置', '信息', '应用锁'].map(label).join(arrow);
+    const readmes = locale === 'en' ? ['README.md', 'mac/README.md']
+      : locale === 'zh-Hans' ? ['README.zh-CN.md', 'mac/README.zh-CN.md']
+      : [`docs/locales/${locale}/README.md`, `docs/locales/${locale}/mac/README.md`];
+    for (const copy of [feature.description, help, ...readmes.map((file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'))]) {
+      assert.ok(copy?.includes(path), `${locale} documents ${path}`);
+      for (const key of ['添加应用', '取消加锁', '系统验证']) {
+        assert.ok(copy.includes(label(key)), `${locale} documents ${key}`);
+      }
+      assert.ok(copy.includes('Apple Watch'), `${locale} documents macOS authentication`);
+    }
+    assert.ok(renderInMemory(locale).html.includes(escapedText(feature.description)), `${locale} renders app lock behavior`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(help)), `${locale} renders app lock help`);
+  }
+});
+
 test('Rakazo activity and token imports are documented in every locale', () => {
   assert.match(english.help.guides.ai.steps[3], /running Rakazo Desktop bots/);
   assert.match(english.help.guides.ai.steps[3], /saved token usage under Pi even when the desktop app is closed/);

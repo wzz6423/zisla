@@ -3859,3 +3859,20 @@
 "轻闭双眼，听到提示音或两秒后睁开" = "Nhẹ nhàng nhắm cả hai mắt. Mở mắt khi nghe tiếng báo hoặc sau hai giây.";
 "请睁开双眼并直视摄像头" = "Mở cả hai mắt và nhìn thẳng vào camera.";
 "未完成活体校验，请重试或使用系统验证" = "Chưa hoàn tất kiểm tra phản ứng thật. Thử lại hoặc dùng xác thực của macOS.";
+"应用锁" = "Khóa ứng dụng";
+"添加应用" = "Thêm ứng dụng";
+"验证方式" = "Phương thức xác thực";
+"取消加锁" = "Gỡ khóa";
+"系统验证" = "Xác thực hệ thống";
+"解锁应用" = "Mở khóa ứng dụng";
+"尚未添加应用" = "Chưa thêm ứng dụng";
+"无法锁定此应用" = "Không thể khóa ứng dụng này";
+"无法读取应用锁设置" = "Không thể đọc cài đặt khóa ứng dụng";
+"无法保存应用锁设置" = "Không thể lưu cài đặt khóa ứng dụng";
+"请先更改应用锁的人脸验证方式" = "Hãy thay đổi phương thức xác thực khuôn mặt của khóa ứng dụng trước.";
+"切换到受保护应用时先验证身份。Zisla 退出后，应用锁停止。" = "Xác thực khi chuyển sang ứng dụng được bảo vệ. Khóa ứng dụng dừng khi thoát Zisla.";
+"系统验证支持 Mac 登录密码、Touch ID 或 Apple Watch，以 macOS 提供的方式为准。" = "Xác thực hệ thống hỗ trợ mật khẩu đăng nhập Mac, Touch ID hoặc Apple Watch, tùy theo các lựa chọn của macOS.";
+
+"人脸模板不可用" = "Không có mẫu khuôn mặt";
+"人脸不匹配，请重试" = "Khuôn mặt không khớp. Hãy thử lại";
+"未完成活体校验，请重试" = "Kiểm tra người thật chưa hoàn tất. Hãy thử lại";

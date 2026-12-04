@@ -178,6 +178,7 @@ struct SettingsNavigationTests {
             "快捷操作",
             "通知与关怀",
             "Zisla 内容锁",
+            "应用锁",
             "每日简报",
             "邮件",
             "天气",
@@ -474,7 +475,7 @@ struct SettingsNavigationTests {
         ])
         #expect(SettingsSection.allCases.filter { $0.group == .basics } == [.general, .features])
         #expect(SettingsSection.allCases.filter { $0.group == .information }
-            == [.info, .workflow, .clipboardAssistant, .notifications, .deviceAuthentication, .dailyBriefing, .mail, .weather])
+            == [.info, .workflow, .clipboardAssistant, .notifications, .deviceAuthentication, .applicationLock, .dailyBriefing, .mail, .weather])
         #expect(SettingsSection.allCases.filter { $0.group == .sound } == [.keyboardSound])
         #expect(SettingsSection.allCases.filter { $0.group == .files } == [.pdfTools, .imageTools, .audioTools])
         #expect(SettingsSection.allCases.filter { $0.group == .capture } == [.screenshot, .recording])

@@ -150,6 +150,7 @@ enum SettingsSearchIndex {
         rows(.dailyBriefing, ["简报模板", "导出时间"])
         rows(.workflow, ["播放来源", "歌词与歌曲信息", "收起态音乐样式", "音乐动效"])
         let contentLock = SettingsSection.deviceAuthentication
+        entry(.applicationLock, "应用锁", anchor: .group("应用锁"), keywords: ["添加应用", "验证方式", "取消加锁", "系统验证"])
         let lockAliases = ["内容锁", "解锁", "解锁 Zisla 内容", "Touch ID", "密码", "Mac 登录密码"]
         let faceAliases = ["人脸识别", "面部识别", "登记本机人脸", "删除本机人脸", "Face Unlock", "Face Recognition"]
         var enableAliases = showsDeviceAuthenticationSettings ? [] : [contentLock.title, "摄像头校验"] + lockAliases + faceAliases

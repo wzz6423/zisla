@@ -1,4 +1,6 @@
+import AppKit
 @preconcurrency import AVFoundation
+import SwiftUI
 import Foundation
 import LocalAuthentication
 import Security
@@ -216,12 +218,109 @@ struct DeviceAuthenticationLockTests {
     }
 
     @Test
+    func firstCameraAuthorizationWaitsForFocusBeforeEnrollmentStarts() {
+        let fixture = Fixture()
+        fixture.camera.isAuthorized = false
+        let lock = fixture.lock()
+        lock.setEnabled(true)
+        lock.enrollFace()
+        fixture.resolve(true)
+        #expect(fixture.camera.observe == nil, "Camera capture must wait for camera permission")
+
+        fixture.isActive = false
+        lock.deactivate()
+        #expect(lock.isBusy, "A system camera permission prompt must not cancel enrollment")
+        fixture.camera.isAuthorized = true
+        fixture.camera.authorizationReply?(true)
+        #expect(fixture.camera.observe == nil, "Permission granted in the background must not start capture")
+
+        fixture.isActive = true
+        lock.completePendingSystemAuthentication()
+        fixture.matchChallenge(lock)
+        #expect(lock.isFaceEnrolled && fixture.templates.template?.isValid == true)
+        #expect(fixture.camera.observe == nil)
+    }
+
+    @Test
+    func contentUnlockWaitsForCameraAuthorizationAndFocus() throws {
+        let fixture = Fixture(enabled: true, enrolled: true)
+        fixture.camera.isAuthorized = false
+        let lock = fixture.lock()
+        lock.unlockWithCamera()
+        #expect(fixture.camera.observe == nil, "Content unlock must wait for camera permission")
+        let reply = try #require(fixture.camera.authorizationReply)
+
+        fixture.isActive = false
+        lock.deactivate()
+        fixture.camera.isAuthorized = true
+        reply(true)
+        #expect(lock.isBusy && lock.isLocked && fixture.camera.observe == nil)
+        #expect(fixture.requests.isEmpty)
+
+        fixture.isActive = true
+        lock.completePendingSystemAuthentication()
+        fixture.matchChallenge(lock)
+        #expect(lock.isLocked && fixture.requests.last?.method == .deviceOwner)
+        fixture.resolve(true)
+        #expect(!lock.isLocked && !lock.isBusy && fixture.camera.observe == nil)
+    }
+
+    @Test(arguments: CameraAuthorizationFailure.allCases)
+    func unsuccessfulCameraAuthorizationKeepsContentLocked(failure: CameraAuthorizationFailure) throws {
+        let fixture = Fixture(enabled: true, enrolled: true)
+        fixture.camera.isAuthorized = false
+        let lock = fixture.lock()
+        lock.unlockWithCamera()
+        let reply = try #require(fixture.camera.authorizationReply)
+        switch failure {
+        case .denied: break
+        case .canceled: lock.cancel()
+        case .expired: fixture.now = fixture.now.advanced(by: .seconds(61))
+        case .screenLocked: fixture.screenLocked = true
+        }
+        fixture.camera.isAuthorized = failure != .denied
+        reply(failure != .denied)
+        lock.completePendingSystemAuthentication()
+        #expect(lock.isLocked && !lock.isBusy && fixture.camera.observe == nil)
+        #expect(fixture.requests.isEmpty && lock.isFaceEnrolled)
+
+        fixture.screenLocked = false
+        lock.unlock(using: .deviceOwner)
+        fixture.resolve(true)
+        #expect(!lock.isLocked)
+    }
+
+    enum CameraAuthorizationFailure: CaseIterable { case denied, canceled, expired, screenLocked }
+
+    @Test(arguments: CameraAuthorizationFailure.allCases)
+    func unsuccessfulCameraAuthorizationCannotStartOrPersistEnrollment(failure: CameraAuthorizationFailure) {
+        let fixture = Fixture()
+        fixture.camera.isAuthorized = false
+        let lock = fixture.lock()
+        lock.setEnabled(true)
+        lock.enrollFace()
+        fixture.resolve(true)
+        let reply = fixture.camera.authorizationReply
+        switch failure {
+        case .denied: break
+        case .canceled: lock.cancel()
+        case .expired: fixture.now = fixture.now.advanced(by: .seconds(61))
+        case .screenLocked: fixture.screenLocked = true
+        }
+        fixture.camera.isAuthorized = failure != .denied
+        reply?(failure != .denied)
+        lock.completePendingSystemAuthentication()
+        #expect(!lock.isBusy && fixture.camera.observe == nil)
+        #expect(!lock.isFaceEnrolled && fixture.templates.template == nil)
+    }
+
+    @Test
     func faceEnrollmentAndDeletionRequireNativeAuthenticationAndPersistOnlyCompletedTemplate() {
         let fixture = Fixture()
         let lock = fixture.lock()
         lock.enrollFace()
-        #expect(fixture.requests.isEmpty && fixture.camera.observe == nil)
-
+        #expect(fixture.requests.last?.method == .deviceOwner && fixture.camera.observe == nil)
+        lock.cancel()
         lock.setEnabled(true)
         lock.enrollFace()
         fixture.resolve(false)
@@ -249,6 +348,141 @@ struct DeviceAuthenticationLockTests {
         lock.deleteFace()
         fixture.resolve(true)
         #expect(!lock.isFaceEnrolled && !lock.showsSettings && fixture.templates.template == nil && !fixture.lock().isFaceEnrolled)
+    }
+
+    @Test
+    func dependentFaceApplicationPreventsDeletingItsOnlyTemplate() {
+        let fixture = Fixture(enrolled: true)
+        let lock = fixture.lock()
+        lock.hasDependentFaceLocks = { true }
+        lock.deleteFace()
+        #expect(lock.isFaceEnrolled && fixture.templates.template != nil && fixture.requests.isEmpty)
+        #expect(lock.status == .failed("请先更改应用锁的人脸验证方式"))
+    }
+
+    @Test
+    func sharedFaceTemplateChangesRefreshTheOtherAuthenticationController() {
+        let fixture = Fixture()
+        let enrollment = fixture.lock()
+        let application = fixture.lock()
+        enrollment.onFaceEnrollmentChange = { application.refreshFaceEnrollment() }
+        enrollment.enrollFace()
+        fixture.resolve(true)
+        fixture.matchChallenge(enrollment)
+        #expect(enrollment.isFaceEnrolled && application.isFaceEnrolled)
+        enrollment.deleteFace()
+        fixture.resolve(true)
+        #expect(!enrollment.isFaceEnrolled && !application.isFaceEnrolled)
+    }
+
+    @Test(arguments: [ApplicationLockMethod.system, .touchID, .face])
+    func applicationAuthenticationUsesOnlyItsSelectedMethod(method: ApplicationLockMethod) {
+        let fixture = Fixture(enrolled: true)
+        let lock = fixture.lock()
+        var completions = 0
+        lock.authenticateApplication(using: method) { completions += 1 }
+        if method == .face {
+            #expect(fixture.requests.isEmpty && fixture.camera.observe != nil)
+            fixture.matchChallenge(lock)
+        }
+        #expect(fixture.requests.last?.method == (method == .touchID ? .touchID : .deviceOwner))
+        #expect(completions == 0 && !lock.isEnabled && !lock.isLocked)
+        fixture.resolve(true)
+        #expect(completions == 1 && !lock.isEnabled && !lock.isLocked)
+    }
+
+    enum ApplicationFaceFailure: CaseIterable {
+        case missingTemplate, mismatch, liveness
+    }
+
+    @Test(arguments: ApplicationFaceFailure.allCases)
+    func applicationFaceFailuresOfferOnlyTheConfiguredMethod(failure: ApplicationFaceFailure) {
+        let fixture = Fixture(enrolled: true)
+        let lock = fixture.lock()
+        if failure == .missingTemplate { fixture.templates.template = nil }
+        var completions = 0
+        lock.authenticateApplication(using: .face) { completions += 1 }
+        let expected: String
+        switch failure {
+        case .missingTemplate:
+            expected = "人脸模板不可用"
+        case .mismatch:
+            fixture.emit(.face(.straight, Fixture.vector(at: 1), eyes: openEyes))
+            expected = "人脸不匹配，请重试"
+        case .liveness:
+            for _ in 0..<3 {
+                guard case .cameraPrompt(.pose(_)) = lock.status else { break }
+                fixture.matchPrompt(lock)
+            }
+            fixture.now = fixture.now.advanced(by: .seconds(4))
+            fixture.emit(.face(.straight, Fixture.vector(), eyes: openEyes))
+            expected = "未完成活体校验，请重试"
+        }
+        #expect(lock.status == .failed(expected))
+        #expect(completions == 0 && fixture.requests.isEmpty && fixture.camera.observe == nil)
+    }
+
+    @Test(arguments: AppLanguage.allCases)
+    func applicationCameraWindowFitsLongNamesAndLocalizedInstructions(language: AppLanguage) async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let fixture = Fixture(enrolled: true)
+        fixture.camera.previewSession = AVCaptureSession()
+        let lock = fixture.lock()
+        let application = LockedApplication(bundleIdentifier: "test.long.application", url: URL(fileURLWithPath: "/Applications/Long.app"),
+                                            name: String(repeating: "Long Application Name ", count: 12), method: .face)
+        let host = NSHostingView(rootView: DeviceAuthenticationView(lock: lock, enrollment: false, showsTouchID: false,
+                                                                    application: application, onAuthenticateApplication: {})
+                .environment(\.locale, language.locale)
+                .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight))
+        let window = NSPanel(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { lock.cancel(); window.close() }
+        func layout() async {
+            for _ in 0..<5 {
+                host.layoutSubtreeIfNeeded()
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            }
+        }
+        func value(_ object: NSObject, _ key: String) -> Any? {
+            object.responds(to: NSSelectorFromString(key)) ? object.value(forKey: key) : nil
+        }
+        func objects(_ object: NSObject) -> [NSObject] {
+            [object] + (value(object, "accessibilityChildren") as? [NSObject] ?? []).flatMap(objects)
+        }
+        await layout()
+        lock.authenticateApplication(using: .face) {}
+        for _ in 0..<6 {
+            await layout()
+            guard case let .cameraPrompt(prompt) = lock.status else {
+                Issue.record("Expected a camera prompt while checking the application window")
+                break
+            }
+            let screenBounds = window.convertToScreen(host.convert(host.bounds, to: nil)).insetBy(dx: -1, dy: -1)
+            let accessible = objects(host)
+            let instruction = try #require(accessible.first {
+                value($0, "accessibilityValue") as? String == AppLocalization.string(prompt.instruction, language: language)
+            })
+            let instructionFrame = try #require(value(instruction, "accessibilityFrame") as? NSRect)
+            let fullInstruction = NSHostingView(rootView: Text(AppLocalization.string(prompt.instruction, language: language))
+                .frame(width: instructionFrame.width).fixedSize(horizontal: false, vertical: true))
+            #expect(instructionFrame.height >= fullInstruction.fittingSize.height - 1)
+            #expect(abs(host.frame.width - 398) < 1 && abs(host.frame.height - host.fittingSize.height) < 1)
+            func previews(in view: NSView) -> [CameraPreviewNSView] {
+                (view as? CameraPreviewNSView).map { [$0] } ?? view.subviews.flatMap { previews(in: $0) }
+            }
+            let preview = try #require(previews(in: host).first)
+            let previewFrame = preview.convert(preview.bounds, to: host)
+            #expect(abs(previewFrame.height - 130) < 1 && host.bounds.insetBy(dx: -1, dy: -1).contains(previewFrame))
+            for object in accessible {
+                if let frame = value(object, "accessibilityFrame") as? NSRect, frame.width > 0, frame.height > 0 {
+                    #expect(screenBounds.contains(frame), "\(language.rawValue) authentication content exceeds its window")
+                }
+            }
+            fixture.matchPrompt(lock)
+        }
+        #expect(!fixture.camera.previewSession!.isRunning && !window.isVisible)
     }
 
     @Test(arguments: [false, true])
@@ -465,9 +699,13 @@ struct DeviceAuthenticationLockTests {
 
     private final class FakeCamera: DeviceFaceCamera {
         var isAuthorized = true
-        var previewSession: AVCaptureSession? { nil }
+        var previewSession: AVCaptureSession?
         var observe: (@MainActor @Sendable (DeviceFaceFrame) -> Void)?
+        var authorizationReply: (@MainActor @Sendable (Bool) -> Void)?
 
+        func requestAuthorization(_ reply: @escaping @MainActor @Sendable (Bool) -> Void) {
+            if isAuthorized { reply(true) } else { authorizationReply = reply }
+        }
         func start(_ observe: @escaping @MainActor @Sendable (DeviceFaceFrame) -> Void) { self.observe = observe }
         func stop() { observe = nil }
     }
@@ -483,6 +721,27 @@ struct DeviceAuthenticationLockTests {
 }
 
 struct DeviceFaceChallengeTests {
+    @Test
+    func progressUsesOnlyAcceptedFramesAndResetsInterruptedEvidence() {
+        var frames = Frames()
+        #expect(frames.challenge.progress == 0)
+        #expect(frames.send(.noUsableFace) == .waiting)
+        #expect(frames.challenge.progress == 0)
+        #expect(frames.send(.straight) == .waiting)
+        #expect(frames.challenge.progress == 0.5 / 6)
+        #expect(frames.send(.noUsableFace) == .waiting)
+        #expect(frames.challenge.progress == 0)
+        _ = frames.send(.straight)
+        _ = frames.send(.straight)
+        #expect(frames.challenge.progress == 1.0 / 6)
+        #expect(frames.send(.straight, eyes: closedEyes) == .waiting)
+        #expect(frames.challenge.progress == 1.0 / 6)
+        #expect(frames.send(.straight, eyes: closedEyes) == .waiting)
+        #expect(frames.challenge.progress > 1.0 / 6)
+        #expect(frames.send(.straight) == .waiting)
+        #expect(frames.challenge.progress == 1.0 / 6)
+    }
+
     @Test
     func movingHeadWithoutAnEyeResponseNeverVerifies() {
         var frames = Frames(eyesBeforeFirstTurn: false)
@@ -593,6 +852,16 @@ struct DeviceFaceChallengeTests {
     }
 
     @Test
+    func visionPrecisionEstimatesDoNotDiscardAnOtherwiseUsableEye() throws {
+        let points = [CGPoint(x: -10, y: 0), CGPoint(x: -5, y: 2), CGPoint(x: 5, y: 2),
+                      CGPoint(x: 10, y: 0), CGPoint(x: 5, y: -2), CGPoint(x: -5, y: -2)]
+        let precision: [Float] = [0.007659912, 0.0074310303, 0.005996704, 0.009262085, 0.0053100586, 0.006713867]
+        let opening = try #require(EyeGeometry.opening(points: points, precision: precision),
+                                   "Vision placement precision estimates are not confidence probabilities")
+        #expect(abs(opening - 0.2) < 0.001)
+    }
+
+    @Test
     func eyeMeasurementsRequireConfidentLandmarksAndAccountForHeadRoll() throws {
         let points = [CGPoint(x: -10, y: 0), CGPoint(x: -5, y: 1), CGPoint(x: 0, y: 2), CGPoint(x: 5, y: 1),
                       CGPoint(x: 10, y: 0), CGPoint(x: 5, y: -1), CGPoint(x: 0, y: -2), CGPoint(x: -5, y: -1)]
@@ -604,7 +873,7 @@ struct DeviceFaceChallengeTests {
         #expect(abs(upright - rotated) < 0.001)
         #expect(EyeGeometry.opening(points: points, precision: nil) == nil)
         var obstructed = precision
-        obstructed[0] = 0.2
+        obstructed[0] = -.infinity
         #expect(EyeGeometry.opening(points: points, precision: obstructed) == nil)
         #expect(EyeGeometry.opening(points: points.map { CGPoint(x: $0.x / 4, y: $0.y / 4) }, precision: precision) == nil)
     }

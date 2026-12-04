@@ -3858,3 +3858,20 @@
 "轻闭双眼，听到提示音或两秒后睁开" = "Gently close both eyes. Open them at the tone or after two seconds.";
 "请睁开双眼并直视摄像头" = "Open both eyes and look straight at the camera.";
 "未完成活体校验，请重试或使用系统验证" = "Liveness check did not complete. Try again or use macOS authentication.";
+"应用锁" = "App Lock";
+"添加应用" = "Add Apps";
+"验证方式" = "Authentication Method";
+"取消加锁" = "Remove Lock";
+"系统验证" = "System Authentication";
+"解锁应用" = "Unlock App";
+"尚未添加应用" = "No apps added";
+"无法锁定此应用" = "This app cannot be locked";
+"无法读取应用锁设置" = "Could not read app lock settings";
+"无法保存应用锁设置" = "Could not save app lock settings";
+"请先更改应用锁的人脸验证方式" = "Change the app lock's face authentication method first.";
+"切换到受保护应用时先验证身份。Zisla 退出后，应用锁停止。" = "Authenticate when switching to a protected app. App Lock stops when Zisla quits.";
+"系统验证支持 Mac 登录密码、Touch ID 或 Apple Watch，以 macOS 提供的方式为准。" = "System Authentication supports your Mac login password, Touch ID or Apple Watch, as offered by macOS.";
+
+"人脸模板不可用" = "Face template unavailable";
+"人脸不匹配，请重试" = "Face did not match. Try again";
+"未完成活体校验，请重试" = "Liveness check incomplete. Try again";

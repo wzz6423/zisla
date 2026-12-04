@@ -301,6 +301,10 @@ struct SettingsView: View {
             notificationsContent
         case .deviceAuthentication:
             deviceAuthenticationSettings
+        case .applicationLock:
+            ApplicationLockSettingsView(store: model.applicationLockStore, authentication: model.applicationAuthentication,
+                                        controller: model.applicationLock, onEnrollFace: onFaceEnrollmentRequested,
+                                        enrollment: deviceAuthentication)
         case .workflow:
             workflowContent
         case .mail:
@@ -5198,6 +5202,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case clipboardAssistant
     case notifications
     case deviceAuthentication
+    case applicationLock
     case dailyBriefing
     case mail
     case weather
@@ -5223,7 +5228,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var group: SettingsSectionGroup {
         switch self {
         case .general, .features: .basics
-        case .info, .dailyBriefing, .notifications, .deviceAuthentication, .workflow, .clipboardAssistant, .mail, .weather: .information
+        case .info, .dailyBriefing, .notifications, .deviceAuthentication, .applicationLock, .workflow, .clipboardAssistant, .mail, .weather: .information
         case .keyboardSound: .sound
         case .pdfTools, .imageTools, .audioTools: .files
         case .screenshot, .recording: .capture
@@ -5254,6 +5259,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .dailyBriefing: "每日简报"
         case .notifications: "通知与关怀"
         case .deviceAuthentication: "Zisla 内容锁"
+        case .applicationLock: "应用锁"
         case .workflow: "系统信息"
         case .mail: "邮件"
         case .ai: "AI"
@@ -5285,6 +5291,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .dailyBriefing: "doc.text.image"
         case .notifications: "heart.fill"
         case .deviceAuthentication: "lock.shield.fill"
+        case .applicationLock: "app.badge.checkmark"
         case .workflow: "arrow.triangle.branch"
         case .mail: "envelope.fill"
         case .ai: "sparkles"
@@ -5303,7 +5310,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     var iconColor: Color {
         switch self {
-        case .general, .features, .keyboardSound, .permissions, .deviceAuthentication: Color(nsColor: .systemGray)
+        case .general, .features, .keyboardSound, .permissions, .deviceAuthentication, .applicationLock: Color(nsColor: .systemGray)
         case .info, .dailyBriefing, .mail, .saveLocations, .networkProxy, .weather: Color(nsColor: .systemBlue)
         case .clipboardAssistant, .screenshot, .imageTools, .ai, .recommendations: Color(nsColor: .systemIndigo)
         case .notifications, .recording, .pdfTools, .audioTools, .voice, .scheduledCleanup: Color(nsColor: .systemRed)
@@ -5373,6 +5380,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .dailyBriefing: "设置每日简报的内容、模板与导出时间。"
         case .notifications: "配置锁屏信息、通知展示与关怀提醒。"
         case .deviceAuthentication: "锁定与解锁"
+        case .applicationLock: "应用锁"
         case .workflow: "配置媒体播放与系统监控。"
         case .mail: "读取已配置的 Mail.app 账户并提醒新邮件"
         case .ai: "管理 AI CLI 与 Skills。"
@@ -5391,7 +5399,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     func isVisible(settings: FeatureSettings, showsDeviceAuthenticationSettings: Bool = false) -> Bool {
         switch self {
-        case .general, .features, .info, .dailyBriefing, .notifications, .workflow,
+        case .general, .features, .info, .dailyBriefing, .notifications, .workflow, .applicationLock,
              .saveLocations, .scheduledCleanup, .networkProxy, .permissions:
             return true
         case .recommendations:

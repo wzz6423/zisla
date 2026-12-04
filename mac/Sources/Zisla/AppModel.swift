@@ -568,6 +568,15 @@ final class AppModel: ObservableObject {
         playOpenEyesCue: NSSound.beep,
         language: { [languageStore] in languageStore.language }
     )
+    let applicationLockStore = ApplicationLockStore()
+    lazy var applicationAuthentication = DeviceAuthenticationLock(
+        isAppActive: { NSApp.isActive },
+        isScreenLocked: { LockScreenOverlayController.currentSessionScreenLock() == true },
+        notificationsMuted: { [settingsStore] in settingsStore.settings.notificationsMuted },
+        playOpenEyesCue: NSSound.beep,
+        language: { [languageStore] in languageStore.language }
+    )
+    lazy var applicationLock = ApplicationLockController(store: applicationLockStore, authentication: applicationAuthentication)
     let aiMonitor = AIStateMonitor()
     let aiAccountBalanceCookieInputs = AppModel.makeAccountBalanceCookieInputs()
 

@@ -14,6 +14,7 @@ enum DeviceFaceFrame: Sendable {
 protocol DeviceFaceCamera: AnyObject {
     var isAuthorized: Bool { get }
     var previewSession: AVCaptureSession? { get }
+    func requestAuthorization(_ reply: @escaping @MainActor @Sendable (Bool) -> Void)
     func start(_ observe: @escaping @MainActor @Sendable (DeviceFaceFrame) -> Void)
     func stop()
 }
@@ -27,6 +28,16 @@ final class LocalDeviceFaceCamera: DeviceFaceCamera {
     var isAuthorized: Bool { AVCaptureDevice.authorizationStatus(for: .video) == .authorized }
     var previewSession: AVCaptureSession? { capture.session }
 
+    func requestAuthorization(_ reply: @escaping @MainActor @Sendable (Bool) -> Void) {
+        if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
+            CameraAuthorization.requestVideoAccess { granted in
+                Task { @MainActor in reply(granted) }
+            }
+        } else {
+            reply(isAuthorized)
+        }
+    }
+
     func start(_ observe: @escaping @MainActor @Sendable (DeviceFaceFrame) -> Void) {
         let generation = lifecycle.next()
         let report: @Sendable (DeviceFaceFrame) -> Void = { [weak self] frame in
@@ -35,25 +46,11 @@ final class LocalDeviceFaceCamera: DeviceFaceCamera {
                 observe(frame)
             }
         }
-        switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .authorized:
-            startCapture(generation: generation, report)
-        case .notDetermined:
-            CameraAuthorization.requestVideoAccess { [weak self] granted in
-                Task { @MainActor in
-                    guard let self, self.lifecycle.isCurrent(generation) else { return }
-                    if granted {
-                        self.startCapture(generation: generation, report)
-                    } else {
-                        report(.failure("未获得摄像头权限"))
-                    }
-                }
-            }
-        case .denied, .restricted:
+        guard isAuthorized else {
             report(.failure("未获得摄像头权限"))
-        @unknown default:
-            report(.failure("未获得摄像头权限"))
+            return
         }
+        startCapture(generation: generation, report)
     }
 
     private func startCapture(generation: Int, _ report: @escaping @Sendable (DeviceFaceFrame) -> Void) {
@@ -187,7 +184,8 @@ private final class FaceCapture: NSObject, AVCaptureVideoDataOutputSampleBufferD
 enum EyeGeometry {
     static func measure(_ landmarks: VNFaceLandmarks2D?, in pixels: CVPixelBuffer) -> FaceChallenge.EyeOpenness? {
         let size = CGSize(width: CVPixelBufferGetWidth(pixels), height: CVPixelBufferGetHeight(pixels))
-        guard let left = landmarks?.leftEye, let right = landmarks?.rightEye,
+        guard let landmarks, landmarks.confidence >= 0.75,
+              let left = landmarks.leftEye, let right = landmarks.rightEye,
               let leftOpening = opening(points: left.pointsInImage(imageSize: size), precision: left.precisionEstimatesPerPoint),
               let rightOpening = opening(points: right.pointsInImage(imageSize: size), precision: right.precisionEstimatesPerPoint) else { return nil }
         return FaceChallenge.EyeOpenness(left: leftOpening, right: rightOpening)
@@ -195,7 +193,7 @@ enum EyeGeometry {
 
     static func opening(points: [CGPoint], precision: [Float]?) -> Double? {
         guard points.count >= 6, let precision, precision.count == points.count,
-              precision.allSatisfy({ $0 >= 0.5 && $0.isFinite }),
+              precision.allSatisfy({ $0 >= 0 && $0.isFinite }),
               points.allSatisfy({ $0.x.isFinite && $0.y.isFinite }) else { return nil }
         var longestChord = CGPoint.zero
         var widthSquared: CGFloat = 0

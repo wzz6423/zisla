@@ -3859,3 +3859,20 @@
 "轻闭双眼，听到提示音或两秒后睁开" = "Pejamkan kedua mata perlahan. Buka saat mendengar bunyi atau setelah dua detik.";
 "请睁开双眼并直视摄像头" = "Buka kedua mata dan tatap kamera.";
 "未完成活体校验，请重试或使用系统验证" = "Pemeriksaan keaktifan belum selesai. Coba lagi atau gunakan autentikasi macOS.";
+"应用锁" = "Kunci aplikasi";
+"添加应用" = "Tambah aplikasi";
+"验证方式" = "Metode autentikasi";
+"取消加锁" = "Hapus kunci";
+"系统验证" = "Autentikasi sistem";
+"解锁应用" = "Buka kunci aplikasi";
+"尚未添加应用" = "Belum ada aplikasi";
+"无法锁定此应用" = "Aplikasi ini tidak dapat dikunci";
+"无法读取应用锁设置" = "Pengaturan kunci aplikasi tidak dapat dibaca";
+"无法保存应用锁设置" = "Pengaturan kunci aplikasi tidak dapat disimpan";
+"请先更改应用锁的人脸验证方式" = "Ubah dahulu metode autentikasi wajah pada kunci aplikasi.";
+"切换到受保护应用时先验证身份。Zisla 退出后，应用锁停止。" = "Autentikasi saat beralih ke aplikasi yang dilindungi. Kunci aplikasi berhenti saat Zisla ditutup.";
+"系统验证支持 Mac 登录密码、Touch ID 或 Apple Watch，以 macOS 提供的方式为准。" = "Autentikasi sistem mendukung kata sandi masuk Mac, Touch ID, atau Apple Watch, sesuai pilihan yang disediakan macOS.";
+
+"人脸模板不可用" = "Templat wajah tidak tersedia";
+"人脸不匹配，请重试" = "Wajah tidak cocok. Coba lagi";
+"未完成活体校验，请重试" = "Pemeriksaan keaktifan belum selesai. Coba lagi";

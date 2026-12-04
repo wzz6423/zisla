@@ -124,6 +124,7 @@ struct FaceChallenge {
     private var precedingVector: [Float]?
     private var eyeBaseline: EyeOpenness?
     private var eyesClosedAt: ContinuousClock.Instant?
+    private var stepProgress = 0.0
 
     init(purpose: Purpose, startedAt: ContinuousClock.Instant, rightFirst: Bool = .random(),
          eyesBeforeFirstTurn: Bool = .random(), minimumClosure: Duration = .milliseconds(Int.random(in: 650...1250))) {
@@ -138,6 +139,7 @@ struct FaceChallenge {
     }
 
     var prompt: Prompt { sequence[index] }
+    var progress: Double { (Double(index) + stepProgress) / Double(sequence.count) }
 
     mutating func receive(_ observation: Observation, capturedAt: ContinuousClock.Instant, now: ContinuousClock.Instant) -> Result {
         if prompt == .closeEyes || prompt == .openEyes {
@@ -191,6 +193,7 @@ struct FaceChallenge {
             if prompt == .closeEyes {
                 guard eyes.isClosed(relativeTo: eyeBaseline) else { return discardEvidence() }
                 if let eyesClosedAt {
+                    stepProgress = eyesClosedAt.duration(to: capturedAt) / minimumClosure
                     guard eyesClosedAt.duration(to: capturedAt) >= minimumClosure else { return .waiting }
                     return advance(now: now)
                 }
@@ -199,6 +202,7 @@ struct FaceChallenge {
             }
             guard eyes.isReopened(relativeTo: eyeBaseline) else {
                 precedingVector = nil
+                stepProgress = 0
                 return .waiting
             }
             guard hasStableFace(normalized) else { return .waiting }
@@ -209,16 +213,19 @@ struct FaceChallenge {
     private mutating func discardEvidence() -> Result {
         self.precedingVector = nil
         eyesClosedAt = nil
+        stepProgress = 0
         return prompt == .openEyes ? .livenessFailed : .waiting
     }
 
     private mutating func hasStableFace(_ vector: [Float]) -> Bool {
         let previous = precedingVector
         precedingVector = vector
+        stepProgress = 0.5
         return previous.flatMap { FaceTemplate.similarity($0, vector) }.map { $0 >= 0.65 } ?? false
     }
 
     private mutating func advance(now: ContinuousClock.Instant) -> Result {
+        stepProgress = 1
         guard index + 1 < sequence.count else {
             switch purpose {
             case .enrollment: return .enrolled(FaceTemplate(poses: samples))
@@ -226,6 +233,7 @@ struct FaceChallenge {
             }
         }
         index += 1
+        stepProgress = 0
         promptedAt = now
         precedingVector = nil
         eyesClosedAt = nil

@@ -12,6 +12,7 @@ struct DeviceAuthenticationLocalizationTests {
         let source = try [
             "DeviceAuthenticationLock.swift", "DeviceAuthenticationView.swift",
             "DeviceFaceCamera.swift", "DeviceFaceChallenge.swift",
+            "ApplicationLock.swift", "ApplicationLockSettingsView.swift",
         ].map {
             try String(contentsOf: macRoot.appendingPathComponent("Sources/Zisla/" + $0), encoding: .utf8)
         }.joined(separator: "\n")
@@ -26,7 +27,7 @@ struct DeviceAuthenticationLocalizationTests {
             "锁定后隐藏灵动岛、桌面固定、快捷操作、侧翼通知、便签、随记编辑器和设置，由 macOS 验证解锁。",
             "按随机提示转头、闭眼和睁眼。通过本机活体校验后，macOS 仍会验证身份。",
         ])
-        #expect(keys.count == 37)
+        #expect(keys.isSuperset(of: ["应用锁", "系统验证", "添加应用", "验证方式", "取消加锁"]))
         #expect(AppLanguage.allCases.count == 17)
         let englishTable = macRoot.appendingPathComponent("Resources/Localization/en.lproj/InfoPlist.strings")
         let englishPermission = try #require(NSDictionary(contentsOf: englishTable)?["NSCameraUsageDescription"] as? String)

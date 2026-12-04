@@ -6,17 +6,25 @@ struct DeviceAuthenticationView: View {
     @ObservedObject var lock: DeviceAuthenticationLock
     let enrollment: Bool
     let showsTouchID: Bool
+    var application: LockedApplication?
+    var onAuthenticateApplication: (() -> Void)?
 
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 10) {
             Label {
-                AppLocalizedText(enrollment ? "登记本机人脸" : "Zisla 内容已锁定")
+                AppLocalizedText(enrollment ? "登记本机人脸" : application == nil ? "Zisla 内容已锁定" : "解锁应用")
                     .font(.headline)
             } icon: {
                 Image(systemName: enrollment ? "person.crop.rectangle" : "lock.fill")
                     .foregroundStyle(.secondary)
+            }
+            if let application {
+                Text(application.name)
+                    .lineLimit(2)
+                    .textSelection(.enabled)
             }
 
             if case let .cameraPrompt(prompt) = lock.status {
@@ -24,8 +32,19 @@ struct DeviceAuthenticationView: View {
                     CameraPreview(session: session)
                         .frame(width: 232, height: 130)
                         .clipShape(.rect(cornerRadius: 10))
+                        .overlay(alignment: .top) {
+                            Capsule()
+                                .fill(Color.accentColor)
+                                .frame(width: 56, height: 3)
+                                .offset(x: prompt.pose == .left ? -60 : prompt.pose == .right ? 60 : 0, y: 8)
+                                .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: prompt)
+                        }
                         .accessibilityHidden(true)
                 }
+                ProgressView(value: lock.cameraProgress)
+                    .frame(width: 232)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: lock.cameraProgress)
+                    .accessibilityLabel(AppLocalization.string("登记本机人脸", locale: locale))
                 AppLocalizedText(prompt.instruction)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -33,7 +52,7 @@ struct DeviceAuthenticationView: View {
                 AppLocalizedText(
                     enrollment
                         ? "跟随提示转头、闭眼和睁眼。系统会先验证设备所有者。"
-                        : "可在 macOS 提示中选择输入登录密码。"
+                        : application == nil ? "可在 macOS 提示中选择输入登录密码。" : "系统验证支持 Mac 登录密码、Touch ID 或 Apple Watch，以 macOS 提供的方式为准。"
                 )
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -57,6 +76,11 @@ struct DeviceAuthenticationView: View {
                     Button(AppLocalization.string("登记本机人脸", locale: locale), action: lock.enrollFace)
                         .buttonStyle(.borderedProminent)
                 }
+            } else if let application {
+                Button(AppLocalization.string(application.method.title, locale: locale)) {
+                    onAuthenticateApplication?()
+                }
+                .buttonStyle(.borderedProminent)
             } else {
                 VStack(spacing: 8) {
                     Button(AppLocalization.string("Mac 登录密码", locale: locale)) {
@@ -74,6 +98,6 @@ struct DeviceAuthenticationView: View {
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 16)
-        .frame(width: 398, height: 290)
+        .frame(width: 398, height: 360)
     }
 }
