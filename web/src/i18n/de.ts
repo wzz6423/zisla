@@ -143,7 +143,7 @@ export const de: SiteContent = {
       toolbox: {
         name: 'Kleine Werkzeuge',
         caption:
-          'Fokustimer, Bildschirm wach halten, Bildschirmreinigung, Tastaturreinigung mit Sperre auch für F1-F12, Teleprompter, Spiegel und Papierkorb auf einer Seite. Den Pomodoro können Sie auch in der horizontalen und vertikalen Kompaktansicht pausieren, fortsetzen oder zurücksetzen und den Fortschritt verfolgen. Starten Sie die Bereinigung unnötiger Dateien in den Dienstprogrammen mit Ihren Systemeinstellungen und verfolgen Sie Fortschritt und Ergebnisse in der Insel. Der Timername gilt nur für die aktuelle Sitzung und wird nach deren Ende oder Abbruch auf den Standardnamen zurückgesetzt. In der eingeklappten Insel zeigt eine Sonne an, dass das Display eingeschaltet bleibt. Ein Laptop zeigt an, dass der Mac bei Inaktivität nicht in den Ruhezustand wechselt. Starten Sie neben dem Pomodoro-Timer mehrere benannte Countdowns. Jeden können Sie pausieren, fortsetzen oder abbrechen. Die Notch zeigt den nächsten Ablauf, die schwebende Insel bis zu zwei Zeilen. Das Wachhalten des Displays deaktiviert beim Einschalten den Systemruhezustand und erlaubt ihn beim Ausschalten wieder, unabhängig vom vorherigen Zustand. Wenn Sie zisla bei eingeschalteter Funktion beenden, bleibt der Systemruhezustand deaktiviert. Um ihn wieder zuzulassen, öffnen Sie zisla erneut und schalten Sie die Funktion erst ein und dann aus.',
+          'Fokustimer, Bildschirm wach halten, Bildschirmreinigung, Tastaturreinigung mit Sperre auch für F1-F12, Teleprompter, Spiegel und Papierkorb auf einer Seite. Den Pomodoro können Sie auch in der horizontalen und vertikalen Kompaktansicht pausieren, fortsetzen oder zurücksetzen und den Fortschritt verfolgen. Starten Sie die Bereinigung unnötiger Dateien in den Dienstprogrammen mit Ihren Systemeinstellungen und verfolgen Sie Fortschritt und Ergebnisse in der Insel. Der Timername gilt nur für die aktuelle Sitzung und wird nach deren Ende oder Abbruch auf den Standardnamen zurückgesetzt. In der eingeklappten Insel zeigt eine Sonne an, dass das Display eingeschaltet bleibt. Ein Laptop zeigt an, dass der Mac bei Inaktivität nicht in den Ruhezustand wechselt. Starten Sie neben dem Pomodoro-Timer mehrere benannte Countdowns. Jeden können Sie pausieren, fortsetzen oder abbrechen. Die Notch zeigt den nächsten Ablauf, die schwebende Insel bis zu zwei Zeilen. Beim Einschalten von „Display aktiv halten“ wird die Einstellung für den Systemruhezustand deaktiviert. Beim Ausschalten wird sie wieder aktiviert, sofern der Timer zum Wachhalten gerade nicht läuft. Wenn Sie zisla bei eingeschalteter Funktion beenden, bleibt der Systemruhezustand deaktiviert. Um ihn wieder zuzulassen, öffnen Sie zisla erneut und schalten Sie die Funktion erst ein und dann aus. „Mac und Display wach (Timer)“ ist standardmäßig aktiviert. Die Funktion hält das Display für die gewählte Zeit eingeschaltet und verhindert den Ruhezustand bei Inaktivität oder geschlossenem Deckel (standardmäßig 30 Minuten). Bestätige bei Bedarf die Administratoranfrage. Du kannst die Restzeit prüfen oder den Timer vorzeitig beenden.',
         points: [
           'Fokus-Timer',
           'Blockiert F1-F12 beim Reinigen',
@@ -486,6 +486,19 @@ export const de: SiteContent = {
         "shortcuts": "Command+Tab wechselt Apps. Kontextnotizen nutzen standardmäßig gehaltenes Command, in Einstellungen änderbar.",
         "permissions": "Vorschauen brauchen Bedienungshilfen und Bildschirmaufnahme. Fenstererkennung nutzt Bedienungshilfen; Bildanhänge Bildschirmaufnahme.",
         "output": "Notizen und Bilder in lokalen Ablagedaten unter ~/Library/Application Support/zisla."
+      },
+      "timed-idle-sleep": {
+        "title": "Mac und Display wach (Timer)",
+        "summary": "Halte das Display für die gewählte Zeit eingeschaltet und verhindere den Ruhezustand bei Inaktivität oder geschlossenem Deckel.",
+        "entry": "Einstellungen → Funktionen → Werkzeuge und Überwachung",
+        "steps": [
+          "Aktiviere „Toolbox“, falls sie ausgeschaltet ist. „Mac und Display wach (Timer)“ ist standardmäßig aktiviert.",
+          "Öffne die Toolbox und klicke auf „Mac und Display wach (Timer)“. Wähle die Dauer und klicke auf „Start“. Voreingestellt sind 30 Minuten.",
+          "Die verbleibende Zeit steht in der Toolbox. Der Timer hält das Display eingeschaltet und verhindert den Ruhezustand bei Inaktivität oder geschlossenem Deckel, wenn du „Display aktiv halten“ ausschaltest. Klicke auf ×, um ihn vorzeitig zu beenden, oder warte, bis er abläuft."
+        ],
+        "shortcuts": "Drücke in einem Feld für die Dauer die Eingabetaste, um zu starten.",
+        "permissions": "Bestätige die Administratoranfrage, wenn sie erscheint. Das eingebaute Display kann sich bei geschlossenem Deckel ausschalten.",
+        "output": "Nach Ablauf, beim Abbrechen, beim Deaktivieren der Funktion oder beim Beenden von zisla macht der Timer seine Änderungen am Ruhezustand rückgängig, sofern „Display aktiv halten“ ausgeschaltet ist. Andere aktive Energieanforderungen bleiben bestehen, solange die App läuft. „Display aktiv halten“ kann die Einstellung für den Systemruhezustand nach dem Beenden deaktiviert lassen."
       },
       "desktop-pins": {
         "title": "Desktop-Anheftungen",

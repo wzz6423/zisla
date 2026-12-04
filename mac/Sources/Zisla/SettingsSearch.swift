@@ -97,6 +97,8 @@ enum SettingsSearchIndex {
             "始终置顶", "提示条进度光效", "浏览器下载进度", "原生下载进度", "静音 Zisla 通知",
             "宠物", "自动检查更新", "自动下载更新",
         ])
+        entry(.features, "限时亮屏防休眠", anchor: .row("限时亮屏防休眠"),
+              keywords: ["保持亮屏", "防止空闲休眠"])
         entry(.informationOthers, "剪贴板顺序粘贴", anchor: .group("剪贴板顺序粘贴"), keywords: ["快捷键"])
         for action in ClipboardPasteQueueShortcutAction.allCases {
             let keywords = action == .toggleCollection ? ["开始收集", "完成收集", "停止收集"] : []

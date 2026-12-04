@@ -944,6 +944,9 @@ final class AppModel: ObservableObject {
         }
         .store(in: &cancellables)
 
+        Self.observeTimedIdleSleepSettings(settingsStore, powerAssertions: powerAssertions)
+            .store(in: &cancellables)
+
         aiResultSweep.$current
             .sink { [weak self] sweep in
                 self?.scheduleTransientMessageDismissal(sweep: sweep)
@@ -1485,6 +1488,18 @@ final class AppModel: ObservableObject {
             .compactMap { $0 }
             .map { AppLocalization.text($0) }
             .sink(receiveValue: onMessage)
+    }
+
+    static func observeTimedIdleSleepSettings(
+        _ settingsStore: FeatureSettingsStore,
+        powerAssertions: PowerAssertionController
+    ) -> AnyCancellable {
+        settingsStore.$settings
+            .map { $0.toolboxEnabled && $0.timedIdleSleepPreventionEnabled }
+            .removeDuplicates()
+            .sink { [weak powerAssertions] enabled in
+                powerAssertions?.setTimedIdleSleepPreventionEnabled(enabled)
+            }
     }
 
     /// The island shows `transientMessage` as a row protruding under the pill, so it has to recycle
@@ -3985,7 +4000,7 @@ final class AppModel: ObservableObject {
             pomodoro.stop()
             screenCleaning.stopAll()
             cleaningPowerState = nil
-            powerAssertions.releaseAll()
+            powerAssertions.releaseAll(preservingTimedSleepRestore: true)
         }
         if selectedModule == .agenda { refreshAgendaIfEnabled() }
         clipboardMonitor.setEnabled(
@@ -4996,6 +5011,7 @@ final class AppModel: ObservableObject {
             clearToolboxReminderNotices()
             return
         }
+        let timedKeepAwake = powerAssertions.timedIdleSleepDeadline != nil
         guard Self.shouldPresentToolboxReminder(settings: settings, hasMedia: media.snapshot != nil),
               let content = ToolboxReminder.content(
                   isScreenCleaning: screenCleaning.isScreenCleaning,
@@ -5003,8 +5019,8 @@ final class AppModel: ObservableObject {
                   pomodoroMode: pomodoro.mode,
                   pomodoroPhase: pomodoro.phase,
                   pomodoroClock: pomodoro.displayClock,
-                  keepDisplayAwake: powerAssertions.keepDisplayAwake,
-                  preventIdleSystemSleep: powerAssertions.preventIdleSystemSleep
+                  keepDisplayAwake: powerAssertions.keepDisplayAwake || timedKeepAwake,
+                  preventIdleSystemSleep: powerAssertions.preventIdleSystemSleep || timedKeepAwake
               )
         else {
             clearToolboxReminderNotices()

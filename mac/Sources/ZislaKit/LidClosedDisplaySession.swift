@@ -1,28 +1,41 @@
 import Darwin
 import Foundation
 
+enum LidClosedDisplaySessionMode: String, Sendable {
+    case manual
+    case timed
+}
+
 protocol LidClosedDisplaySession: AnyObject, Sendable {
+    func setMode(_ mode: LidClosedDisplaySessionMode) throws
     func stop() throws
     func cancel()
 }
 
 final class PMSetLidClosedDisplaySession: LidClosedDisplaySession, @unchecked Sendable {
+    enum RestoreError: Error, Equatable {
+        case rejected
+        case unconfirmed
+    }
+
     private let lock = NSLock()
     private var pipe: UnsafeMutablePointer<FILE>?
+    private var pendingRestoreReply: [UInt8]?
 
-    static func start() throws -> PMSetLidClosedDisplaySession {
+    static func start(mode: LidClosedDisplaySessionMode) throws -> PMSetLidClosedDisplaySession {
         try LidClosedDisplayAuthorization.shared.authorize()
-        return try LidClosedDisplaySessionProcess.shared.start()
+        return try LidClosedDisplaySessionProcess.shared.start(mode: mode)
     }
 
     init(pipe: UnsafeMutablePointer<FILE>) throws {
         self.pipe = pipe
         let descriptor = fileno(pipe)
         var timeout = timeval(tv_sec: 5, tv_usec: 0)
+        var reply: [UInt8] = []
         // An inherited connection would keep the helper and its lock alive after the app exits.
         guard fcntl(descriptor, F_SETFD, FD_CLOEXEC) == 0,
               setsockopt(descriptor, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout.size(ofValue: timeout))) == 0,
-              try readLine(from: descriptor) == "ready"
+              try Self.readLine(from: descriptor, into: &reply) == "ready"
         else {
             throw CocoaError(.executableRuntimeMismatch)
         }
@@ -32,16 +45,42 @@ final class PMSetLidClosedDisplaySession: LidClosedDisplaySession, @unchecked Se
         if let pipe { fclose(pipe) }
     }
 
-    func stop() throws {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let pipe else { return }
-        let sent = "stop\n".withCString { send(fileno(pipe), $0, 5, MSG_NOSIGNAL) }
-        guard sent == 5, try readLine(from: fileno(pipe)) == "restored" else {
-            throw CocoaError(.executableRuntimeMismatch)
+    func setMode(_ mode: LidClosedDisplaySessionMode) throws {
+        try lock.withLock {
+            guard let pipe else { throw CocoaError(.executableRuntimeMismatch) }
+            guard pendingRestoreReply == nil else { throw RestoreError.unconfirmed }
+            try sendCommand(mode == .manual ? UInt8(ascii: "m") : UInt8(ascii: "t"), to: fileno(pipe))
         }
-        fclose(pipe)
-        self.pipe = nil
+    }
+
+    func stop() throws {
+        try lock.withLock {
+            guard let pipe else { return }
+            let descriptor = fileno(pipe)
+            if pendingRestoreReply == nil {
+                try sendCommand(UInt8(ascii: "s"), to: descriptor)
+            }
+            // A timeout does not say whether the helper restored sleep. Drain that reply before sending anything else.
+            var bytes = pendingRestoreReply ?? []
+            let reply: String
+            do {
+                reply = try Self.readLine(from: descriptor, into: &bytes)
+            } catch {
+                pendingRestoreReply = bytes
+                throw RestoreError.unconfirmed
+            }
+            if reply == "failed" {
+                pendingRestoreReply = nil
+                throw RestoreError.rejected
+            }
+            guard reply == "restored" else {
+                pendingRestoreReply = []
+                throw RestoreError.unconfirmed
+            }
+            pendingRestoreReply = nil
+            fclose(pipe)
+            self.pipe = nil
+        }
     }
 
     func cancel() {
@@ -51,9 +90,14 @@ final class PMSetLidClosedDisplaySession: LidClosedDisplaySession, @unchecked Se
         pipe = nil
     }
 
-    private func readLine(from descriptor: Int32) throws -> String {
-        var bytes: [UInt8] = []
-        for _ in 0..<32 {
+    private func sendCommand(_ command: UInt8, to descriptor: Int32) throws {
+        // A one-byte command cannot be partially queued when the socket is full.
+        var byte = command
+        guard send(descriptor, &byte, 1, MSG_NOSIGNAL | MSG_DONTWAIT) == 1 else { throw CocoaError(.fileWriteUnknown) }
+    }
+
+    private static func readLine(from descriptor: Int32, into bytes: inout [UInt8]) throws -> String {
+        while bytes.count < 32 {
             var byte: UInt8 = 0
             guard recv(descriptor, &byte, 1, 0) == 1 else {
                 throw CocoaError(.fileReadUnknown)
@@ -64,7 +108,6 @@ final class PMSetLidClosedDisplaySession: LidClosedDisplaySession, @unchecked Se
         throw CocoaError(.fileReadCorruptFile)
     }
 
-    // A successful toggle applies the system setting independently of the app's lifetime.
     static let script = #"""
     export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
     read_state() {
@@ -88,24 +131,43 @@ final class PMSetLidClosedDisplaySession: LidClosedDisplaySession, @unchecked Se
     rollback_enable() {
         [ "$initial" = 1 ] || restore
     }
+    # An empty value preserves a manual request on disconnect. A timed request rolls back only its own change.
+    timed_restore=
+    if [ "$1" = timed ]; then timed_restore=$initial; fi
+    restore_timed() {
+        [ "$timed_restore" != 0 ] || restore || restore
+    }
+    restore_request() {
+        if [ -z "$timed_restore" ]; then restore; else restore_timed; fi
+    }
     trap 'rollback_enable' EXIT
-    /usr/bin/sudo -n -- /usr/bin/pmset -a disablesleep 1 >/dev/null || exit 1
-    current=$(read_state) || exit 1
-    [ "$current" = 1 ] || exit 1
-    # Disarm rollback before acknowledging; a closed socket still fails the enable.
-    trap '' PIPE
-    trap - EXIT
-    if ! printf 'ready\n'; then
-        rollback_enable
-        exit 1
+    if [ "$timed_restore" != 1 ]; then
+        /usr/bin/sudo -n -- /usr/bin/pmset -a disablesleep 1 >/dev/null || exit 1
+        current=$(read_state) || exit 1
+        [ "$current" = 1 ] || exit 1
     fi
-    while IFS= read -r request; do
-        [ "$request" = stop ] || exit 1
-        if restore; then
-            printf 'restored\n'
-            exit 0
-        fi
-        printf 'failed\n'
+    trap '' PIPE
+    printf 'ready\n' || exit 1
+    trap 'restore_timed || exit 1' EXIT
+    while IFS= read -r -n 1 request; do
+        case "$request" in
+            m)
+                timed_restore=
+                ;;
+            t)
+                # An explicit manual disable restores normal sleep when the remaining timer ends.
+                timed_restore=0
+                ;;
+            s)
+                if restore_request; then
+                    trap - EXIT
+                    printf 'restored\n'
+                    exit 0
+                fi
+                printf 'failed\n' || exit 1
+                ;;
+            *) exit 1 ;;
+        esac
     done
     """#
 }
@@ -123,7 +185,7 @@ final class LidClosedDisplaySessionProcess: @unchecked Sendable {
         self.lockPath = lockPath
     }
 
-    func start() throws -> PMSetLidClosedDisplaySession {
+    func start(mode: LidClosedDisplaySessionMode = .manual) throws -> PMSetLidClosedDisplaySession {
         try lock.withLock {
             guard completed?.wait(timeout: .now() + 1) != .timedOut else { throw CocoaError(.fileLocking) }
             // An advisory lock on the read-only system executable serializes all app instances.
@@ -143,8 +205,8 @@ final class LidClosedDisplaySessionProcess: @unchecked Sendable {
             var ownsPipe = true
             defer { if ownsPipe { fclose(pipe) } }
             let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/bin/sh")
-            process.arguments = ["-p", "-c", "exec 3>&2\nexec 2>/dev/null\n" + script]
+            process.executableURL = URL(fileURLWithPath: "/bin/bash")
+            process.arguments = ["-p", "-c", "exec 3>&2\nexec 2>/dev/null\n" + script, "zisla-keep-awake", mode.rawValue]
             process.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LC_ALL": "C"]
             process.standardInput = child
             process.standardOutput = child

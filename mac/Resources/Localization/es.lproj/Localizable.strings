@@ -414,6 +414,10 @@
 "保持亮屏" = "Mantener Pantalla Activa";
 "防止用户闲置导致显示器休眠" = "Prevenir que la pantalla se suspenda por inactividad del usuario";
 "防止空闲休眠" = "Prevenir Suspensión por Inactividad";
+"限时亮屏防休眠" = "Mac y pantalla activos (temporizador)";
+"取消限时亮屏防休眠" = "Cancelar el temporizador de Mac y pantalla activos";
+"无法开启限时亮屏防休眠，请重试。" = "No se pudo iniciar el temporizador de Mac y pantalla activos. Inténtalo de nuevo.";
+"无法恢复休眠设置，请重试结束计时。" = "No se pudo restaurar el ajuste de reposo. Intenta finalizar el temporizador de nuevo.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Prevenir que el sistema se suspenda por inactividad del usuario; cerrar tapa, batería baja o suspensión iniciada por el usuario seguirán funcionando";
 "清理屏幕" = "Limpiar Pantalla";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Capa negra de pantalla completa; hacer clic en el botón central 'Salir de Limpieza' o en cualquier lugar para salir";

@@ -51,6 +51,10 @@ class SessionTests(unittest.TestCase):
                 fi
                 [ ! -f "$root/enable-partial-fail" ] || exit 1
             else
+                if [ -f "$root/restore-fail-once" ]; then
+                    /bin/rm "$root/restore-fail-once"
+                    exit 1
+                fi
                 [ ! -f "$root/restore-fail" ] || exit 1
                 [ ! -f "$root/restore-noop" ] || exit 0
                 printf '%s' "$3" > "$root/state"
@@ -87,9 +91,9 @@ class SessionTests(unittest.TestCase):
             self.process.stderr.close()
         self.temp.cleanup()
 
-    def start(self):
+    def start(self, mode="manual"):
         self.process = subprocess.Popen(
-            ["/bin/sh", "-p", "-c", self.script],
+            ["/bin/bash", "-p", "-c", self.script, "zisla-keep-awake", mode],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True,
         )
@@ -98,14 +102,96 @@ class SessionTests(unittest.TestCase):
         self.assertTrue(select.select([self.process.stdout], [], [], 5)[0], "helper response timed out")
         return self.process.stdout.readline().strip()
 
-    def stop(self):
-        self.process.stdin.write("stop\n")
+    def send(self, command):
+        self.process.stdin.write(command)
         self.process.stdin.flush()
+
+    def stop(self):
+        self.send("s")
         return self.line()
 
     def assert_restored(self):
         self.assertEqual(self.process.wait(timeout=5), 0)
         self.assertEqual(self.state.read_text(), "0")
+
+    def test_timed_connection_loss_restores_sleep(self):
+        self.start("timed")
+        self.assertEqual(self.line(), "ready")
+        self.assertEqual(self.state.read_text(), "1")
+        self.process.stdin.close()
+        self.assert_restored()
+
+    def test_timed_stop_retries_one_restore_failure(self):
+        (self.root / "restore-fail-once").touch()
+        self.start("timed")
+        self.assertEqual(self.line(), "ready")
+        self.assertEqual(self.stop(), "restored")
+        self.assert_restored()
+        self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 1", "-a disablesleep 0", "-a disablesleep 0"])
+
+    def test_timed_disconnect_retries_one_restore_failure(self):
+        (self.root / "restore-fail-once").touch()
+        self.start("timed")
+        self.assertEqual(self.line(), "ready")
+        self.process.stdin.close()
+        self.assert_restored()
+        self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 1", "-a disablesleep 0", "-a disablesleep 0"])
+
+    def test_persistent_timed_restore_failure_stays_unresolved_and_retryable(self):
+        failure = self.root / "restore-fail"
+        failure.touch()
+        self.start("timed")
+        self.assertEqual(self.line(), "ready")
+        self.assertEqual(self.stop(), "failed")
+        self.assertEqual(self.state.read_text(), "1")
+        self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 1", "-a disablesleep 0", "-a disablesleep 0"])
+        failure.unlink()
+        self.assertEqual(self.stop(), "restored")
+        self.assert_restored()
+
+    def test_persistent_disconnect_failure_reports_an_unsuccessful_exit(self):
+        (self.root / "restore-fail").touch()
+        self.start("timed")
+        self.assertEqual(self.line(), "ready")
+        self.process.stdin.close()
+        self.assertNotEqual(self.process.wait(timeout=5), 0)
+        self.assertEqual(self.state.read_text(), "1")
+        self.assertEqual((self.root / "writes").read_text().splitlines(), ["-a disablesleep 1", "-a disablesleep 0", "-a disablesleep 0"])
+
+    def test_timed_stop_preserves_the_existing_sleep_override(self):
+        self.state.write_text("1")
+        self.start("timed")
+        self.assertEqual(self.line(), "ready")
+        self.assertEqual(self.stop(), "restored")
+        self.assertEqual(self.process.wait(timeout=5), 0)
+        self.assertEqual(self.state.read_text(), "1")
+        self.assertFalse((self.root / "writes").exists())
+
+    def test_manual_enable_during_a_timer_persists_on_exit(self):
+        self.start("timed")
+        self.assertEqual(self.line(), "ready")
+        self.send("m")
+        self.process.stdin.close()
+        self.assertEqual(self.process.wait(timeout=5), 0)
+        self.assertEqual(self.state.read_text(), "1")
+
+    def test_manual_disable_during_a_timer_restores_only_when_the_timer_ends(self):
+        self.state.write_text("1")
+        self.start()
+        self.assertEqual(self.line(), "ready")
+        self.send("t")
+        self.assertEqual(self.state.read_text(), "1")
+        self.process.stdin.close()
+        self.assert_restored()
+
+    def test_mode_changes_are_ordered_and_only_stop_replies(self):
+        self.state.write_text("1")
+        self.start("timed")
+        self.assertEqual(self.line(), "ready")
+        self.send("mt")
+        self.assertEqual(self.state.read_text(), "1")
+        self.assertEqual(self.stop(), "restored")
+        self.assert_restored()
 
     def test_each_toggle_executes_its_requested_command(self):
         self.start()
@@ -189,7 +275,7 @@ class SessionTests(unittest.TestCase):
         os.mkfifo(gate)
         parent, child = socket.socketpair()
         process = subprocess.Popen(
-            ["/bin/sh", "-p", "-c", self.script],
+            ["/bin/bash", "-p", "-c", self.script, "zisla-keep-awake", "manual"],
             stdin=child, stdout=child, stderr=subprocess.PIPE, text=True,
         )
         child.close()
@@ -211,7 +297,7 @@ class SessionTests(unittest.TestCase):
     def test_invalid_command_cannot_be_executed_or_restore_sleep(self):
         self.start()
         self.assertEqual(self.line(), "ready")
-        self.process.stdin.write("touch " + str(self.root / "injected") + "\n")
+        self.process.stdin.write("?touch " + str(self.root / "injected") + "\n")
         self.process.stdin.flush()
         self.assertNotEqual(self.process.wait(timeout=5), 0)
         self.assertFalse((self.root / "injected").exists())

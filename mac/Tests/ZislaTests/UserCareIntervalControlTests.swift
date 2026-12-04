@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Testing
 import ZislaCore
+import ZislaKit
 
 @testable import Zisla
 
@@ -66,6 +67,28 @@ struct UserCareIntervalControlTests {
         #expect(try !fixture.saveEnabled())
         try await fixture.submitFromKeyboard(field: 2)
         #expect(fixture.input.commits == [5], "Submitting an unchanged interval must not restart the service")
+    }
+
+    @Test(arguments: [false, true])
+    func timedActionStartsTheDefaultAndRejectsInvalidInput(keyboard: Bool) async throws {
+        let fixture = Fixture(language: .english, startsTimer: true)
+        defer { fixture.close() }
+        await fixture.layout()
+        #expect(fixture.fields().map(\.stringValue) == ["0", "30", "0"])
+        #expect(try fixture.saveEnabled())
+        #expect(try fixture.saveButton().value(forKey: "accessibilityLabel") as? String == "Start")
+
+        if keyboard {
+            try await fixture.submitFromKeyboard(field: 1)
+        } else {
+            try await fixture.pressSave()
+        }
+        #expect(fixture.input.commits == [1_800])
+
+        try await fixture.edit("0", field: 1)
+        #expect(try !fixture.saveEnabled())
+        try await fixture.submitFromKeyboard(field: 1)
+        #expect(fixture.input.commits == [1_800])
     }
 
     @Test(arguments: ["0", "-1", "60", "1x", String(Int.max) + "0"])
@@ -145,6 +168,7 @@ struct UserCareIntervalControlTests {
     private struct Host: View {
         @ObservedObject var input: Input
         let language: AppLanguage
+        let startsTimer: Bool
 
         var body: some View {
             DurationIntervalControl(interval: Binding(
@@ -153,7 +177,7 @@ struct UserCareIntervalControlTests {
                     input.interval = $0
                     input.commits.append($0)
                 }
-            ), identifierPrefix: "user-care")
+            ), identifierPrefix: "user-care", onStart: startsTimer ? { input.commits.append($0) } : nil)
                 .environment(\.locale, language.locale)
                 .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
                 .frame(width: 480, height: 56)
@@ -167,15 +191,16 @@ struct UserCareIntervalControlTests {
         let host: NSView
         let releaseAccessibility: @MainActor () -> Void
 
-        init(language: AppLanguage) {
+        init(language: AppLanguage, startsTimer: Bool = false) {
             _ = NSApplication.shared
             releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+            if startsTimer { input.interval = PowerAssertionController.timedIdleSleepDefaultDuration }
             window = NSPanel(
                 contentRect: CGRect(x: -100_000, y: -100_000, width: 480, height: 56),
                 styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
             )
             window.isReleasedWhenClosed = false
-            let hosting = NSHostingView(rootView: Host(input: input, language: language))
+            let hosting = NSHostingView(rootView: Host(input: input, language: language, startsTimer: startsTimer))
             hosting.sizingOptions = []
             host = hosting
             window.contentView = host

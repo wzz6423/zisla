@@ -414,6 +414,10 @@
 "保持亮屏" = "Uyanık Tut";
 "防止用户闲置导致显示器休眠" = "Kullanıcı hareketsizliği nedeniyle ekran uykusunu önle";
 "防止空闲休眠" = "Boşta Uykuyu Önle";
+"限时亮屏防休眠" = "Mac ve ekran uyanık kalsın (süreli)";
+"取消限时亮屏防休眠" = "Mac ve ekranı uyanık tutma sayacını iptal et";
+"无法开启限时亮屏防休眠，请重试。" = "Mac ve ekranı uyanık tutma sayacı başlatılamadı. Tekrar deneyin.";
+"无法恢复休眠设置，请重试结束计时。" = "Uyku ayarı geri yüklenemedi. Sayacı sonlandırmayı tekrar deneyin.";
 "防止用户闲置导致系统休眠；合盖、低电量或用户主动休眠仍会让 Mac 进入睡眠" = "Kullanıcı hareketsizliği nedeniyle sistem uykusunu önle; kapağı kapatma, düşük pil veya kullanıcı tarafından başlatılan uyku hala çalışır";
 "清理屏幕" = "Ekranı Temizle";
 "全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出" = "Tam ekran siyah kaplama; çıkmak için merkezdeki 'Temizlikten Çık' düğmesine veya herhangi bir yere tıklayın";
