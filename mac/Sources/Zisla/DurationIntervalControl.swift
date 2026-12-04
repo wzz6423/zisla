@@ -33,12 +33,14 @@ struct DurationIntervalDraft: Equatable {
 
 struct DurationIntervalControl: View {
     let identifierPrefix: String
+    private let onStart: ((TimeInterval) -> Void)?
     @Binding private var interval: TimeInterval
     @State private var draft: DurationIntervalDraft
     @Environment(\.locale) private var locale
 
-    init(interval: Binding<TimeInterval>, identifierPrefix: String) {
+    init(interval: Binding<TimeInterval>, identifierPrefix: String, onStart: ((TimeInterval) -> Void)? = nil) {
         self.identifierPrefix = identifierPrefix
+        self.onStart = onStart
         _interval = interval
         _draft = State(initialValue: DurationIntervalDraft(interval: interval.wrappedValue))
     }
@@ -48,10 +50,10 @@ struct DurationIntervalControl: View {
             durationInput("小时", text: $draft.hours, identifier: "hours")
             durationInput("分钟", text: $draft.minutes, identifier: "minutes")
             durationInput("秒", text: $draft.seconds, identifier: "seconds")
-            Button(action: save) {
-                AppLocalizedText("保存")
+            Button(action: submit) {
+                AppLocalizedText(onStart == nil ? "保存" : "开始")
             }
-            .disabled(draft.interval == nil || draft.interval == interval)
+            .disabled(submittableInterval == nil)
             .accessibilityIdentifier("\(identifierPrefix)-save")
         }
         .font(.system(size: 11))
@@ -69,14 +71,23 @@ struct DurationIntervalControl: View {
                 .frame(width: 44)
                 .accessibilityLabel(AppLocalization.string(title, locale: locale))
                 .accessibilityIdentifier("\(identifierPrefix)-\(identifier)")
-                .onSubmit(save)
+                .onSubmit(submit)
             AppLocalizedText(title)
                 .foregroundStyle(.secondary)
         }
     }
 
-    private func save() {
-        guard let value = draft.interval, value != interval else { return }
-        interval = value
+    private var submittableInterval: TimeInterval? {
+        guard let value = draft.interval, onStart != nil || value != interval else { return nil }
+        return value
+    }
+
+    private func submit() {
+        guard let value = submittableInterval else { return }
+        if let onStart {
+            onStart(value)
+        } else {
+            interval = value
+        }
     }
 }

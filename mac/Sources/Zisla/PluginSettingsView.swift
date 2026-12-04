@@ -1,0 +1,150 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+import ZislaCore
+import ZislaKit
+
+struct PluginSettingsView: View {
+    @ObservedObject var library: PluginLibrary
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.locale) private var locale
+    @State private var dropTargeted = false
+    @State private var importing = false
+    @State private var notice: Notice?
+
+    var body: some View {
+        VStack(spacing: 16) {
+            importTarget
+            if library.installed.isEmpty {
+                AppLocalizedText("还没有安装插件")
+                    .foregroundStyle(.secondary)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(library.installed.enumerated()), id: \.element.id) { index, plugin in
+                        if index > 0 { Divider() }
+                        pluginRow(plugin)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .background(Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
+                            in: RoundedRectangle(cornerRadius: 14))
+            }
+        }
+        .contentShape(Rectangle())
+        .onDrop(of: [UTType.fileURL.identifier], delegate: TransferDropDelegate(isTargeted: $dropTargeted) { items in
+            importPlugins(items.compactMap { item in
+                if case .file(let url) = item { return url }
+                return nil
+            })
+        })
+        .task {
+            do { try library.reload() } catch { showFailure(error) }
+        }
+        .alert(notice?.title ?? "", isPresented: Binding(
+            get: { notice != nil },
+            set: { if !$0 { notice = nil } }
+        )) {
+            Button(AppLocalization.text("关闭"), role: .cancel) {}
+        } message: {
+            Text(verbatim: notice?.message ?? "")
+        }
+    }
+
+    private var importTarget: some View {
+        VStack(spacing: 10) {
+            AppLocalizedText("将插件文件夹或 ZIP 拖到此处")
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+            Button(AppLocalization.text("添加插件"), action: choosePlugin)
+                .disabled(importing)
+                .settingsSearchAnchor(.row(AppLocalization.string("添加插件", locale: locale)))
+            if importing { ProgressView().controlSize(.small) }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, minHeight: 104)
+        .background(Color.accentColor.opacity(dropTargeted ? 0.10 : 0), in: RoundedRectangle(cornerRadius: 14))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14)
+                .strokeBorder(dropTargeted ? Color.accentColor : Color.secondary.opacity(0.35),
+                              style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func pluginRow(_ plugin: LocalPluginManifest) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: plugin.title)
+                    .font(.system(size: 13, weight: .medium))
+                    .lineLimit(2)
+                Text(AppLocalization.format("版本 %@", locale: locale, [plugin.version]) + " · " + plugin.id)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Button(AppLocalization.text("试用")) {
+                notice = Notice(title: plugin.title, message: plugin.message)
+            }
+            Button(AppLocalization.text("删除"), role: .destructive) {
+                do { try library.remove(plugin) } catch { showFailure(error) }
+            }
+        }
+        .frame(minHeight: 56)
+    }
+
+    private func choosePlugin() {
+        guard let url = Self.choosePluginSource() else { return }
+        importPlugins([url])
+    }
+
+    static func choosePluginSource(
+        present: (NSOpenPanel) -> (NSApplication.ModalResponse, URL?) = { panel in
+            WindowPlacement.prepareModal(panel, on: WindowPlacement.screenUnderMouse())
+            let response = panel.runModal()
+            return (response, panel.url)
+        }
+    ) -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = true
+        panel.allowedContentTypes = [.directory, .zip]
+        panel.resolvesAliases = false
+        panel.prompt = AppLocalization.text("添加")
+        let (response, url) = present(panel)
+        panel.orderOut(nil)
+        return response == .OK ? url : nil
+    }
+
+    private func importPlugins(_ urls: [URL]) {
+        guard !urls.isEmpty, !importing else { return }
+        importing = true
+        Task {
+            defer { importing = false }
+            var errors: [String] = []
+            for url in urls {
+                do {
+                    try await library.install(from: url)
+                } catch {
+                    errors.append(url.lastPathComponent + " — " + errorMessage(error))
+                }
+            }
+            if !errors.isEmpty {
+                notice = Notice(title: AppLocalization.text("操作失败"), message: errors.joined(separator: "\n"))
+            }
+        }
+    }
+
+    private func showFailure(_ error: Error) {
+        notice = Notice(title: AppLocalization.text("操作失败"), message: errorMessage(error))
+    }
+
+    private func errorMessage(_ error: Error) -> String {
+        AppLocalization.string((error as? LocalPluginError ?? .invalidManifest).localizationKey, locale: locale)
+    }
+
+    private struct Notice {
+        let title: String
+        let message: String
+    }
+}

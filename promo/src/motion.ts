@@ -2,8 +2,8 @@ import {Easing, interpolate, spring} from 'remotion';
 
 export type SpringPreset = {stiffness: number; damping: number};
 
-// SwiftUI 的 duration/bounce 弹簧在 mass = 1 时的等价刚度与阻尼，
-// 这样片中的回弹量与 mac/Sources/Zisla/MotionDesign.swift 里的 ZislaMotion 一致。
+// Equivalent stiffness and damping for SwiftUI's duration/bounce spring at mass = 1,
+// matching ZislaMotion in mac/Sources/Zisla/MotionDesign.swift.
 const swiftUISpring = (duration: number, bounce: number): SpringPreset => ({
   stiffness: ((2 * Math.PI) / duration) ** 2,
   damping: (4 * Math.PI * (1 - bounce)) / duration,
@@ -21,7 +21,7 @@ export const ZislaMotion = {
   quickAction: swiftUISpring(0.3, 0.15),
 } as const;
 
-// 字幕、镜头、便当格等影片层元素用的弹簧，不对应应用内动画
+// Film-layer spring presets for headlines, cameras, and bento panels (non-native UI).
 export const FilmMotion = {
   gentle: {stiffness: 90, damping: 20},
   title: {stiffness: 140, damping: 22},
@@ -45,6 +45,33 @@ export const springAt = (
 const easeInOut = Easing.bezier(0.42, 0, 0.58, 1);
 const easeOut = Easing.bezier(0.16, 1, 0.3, 1);
 
+// Exact exponential arrival/departure curves with zero overshoot for crisp transitions.
+export const expoOut = (progress: number): number => {
+  if (progress <= 0) return 0;
+  if (progress >= 1) return 1;
+  return 1 - 2 ** (-10 * progress);
+};
+
+export const expoIn = (progress: number): number => {
+  if (progress <= 0) return 0;
+  if (progress >= 1) return 1;
+  return 2 ** (10 * (progress - 1));
+};
+
+export const expoOutAt = (frame: number, range: readonly [number, number], output: readonly [number, number]): number =>
+  interpolate(frame, [range[0], range[1]], [output[0], output[1]], {
+    easing: expoOut,
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
+export const expoInAt = (frame: number, range: readonly [number, number], output: readonly [number, number]): number =>
+  interpolate(frame, [range[0], range[1]], [output[0], output[1]], {
+    easing: expoIn,
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
 export const ease = (frame: number, range: readonly [number, number], output: readonly [number, number]): number =>
   interpolate(frame, [range[0], range[1]], [output[0], output[1]], {
     easing: easeInOut,
@@ -65,13 +92,13 @@ export const linear = (frame: number, range: readonly [number, number], output: 
     extrapolateRight: 'clamp',
   });
 
-// 在 [start, end] 内出现、之后消失的 0→1→0 包络
+// Envelope that rises to 1 inside [start, end] and fades out before end.
 export const fadeWindow = (frame: number, start: number, end: number, fade = 14): number =>
   Math.min(linear(frame, [start, start + fade], [0, 1]), linear(frame, [end - fade, end], [1, 0]));
 
 export type Keyframe = readonly [frame: number, value: number];
 
-// 关键帧之间用缓入缓出衔接，光标轨迹和镜头运动都走它
+// Ease-in-out interpolation between keyframes for pointer paths and camera tracks.
 export const track = (frame: number, keyframes: readonly Keyframe[]): number => {
   const first = keyframes[0];
   const last = keyframes[keyframes.length - 1];

@@ -53,6 +53,7 @@ struct ShelfScreenshotListing {
     var addedAt: Date
     var shelfOrder: Int64
     var metadata: ShelfScreenshotMetadata
+    var hasEditableScreenshot: Bool
 }
 
 private struct ShelfScreenshotDatabaseError: LocalizedError {
@@ -62,6 +63,10 @@ private struct ShelfScreenshotDatabaseError: LocalizedError {
 
 /// Cache files are disposable; FileShelfStore serializes access on the main actor.
 final class ShelfScreenshotDatabase {
+    private static let listingColumns = """
+    id, added_at, shelf_order, metadata, EXISTS (SELECT 1 FROM screenshot_edits WHERE id = screenshots.id)
+    """
+
     let directory: URL
     var storageURL: URL { directory.appendingPathComponent("screenshots.sqlite") }
     private var connection: OpaquePointer?
@@ -100,6 +105,17 @@ final class ShelfScreenshotDatabase {
                 metadata BLOB NOT NULL,
                 png BLOB NOT NULL
             )
+            """, on: opened)
+            // Keep the original table shape writable by older versions of the app.
+            try execute("""
+            CREATE TABLE IF NOT EXISTS screenshot_edits (
+                id TEXT PRIMARY KEY NOT NULL,
+                data BLOB NOT NULL
+            );
+            CREATE TRIGGER IF NOT EXISTS screenshots_delete_edit AFTER DELETE ON screenshots
+            BEGIN
+                DELETE FROM screenshot_edits WHERE id = OLD.id;
+            END;
             """, on: opened)
             try execute("CREATE INDEX IF NOT EXISTS screenshots_shelf_order ON screenshots(shelf_order, id)", on: opened)
             try restrictPermissions()
@@ -141,22 +157,53 @@ final class ShelfScreenshotDatabase {
         guard result == SQLITE_OK else { throw failure(database) }
     }
 
-    func insert(_ record: ShelfScreenshotRecord) throws {
+    func insert(_ record: ShelfScreenshotRecord, editData: Data? = nil) throws {
         let database = try database()
-        let query = try statement("INSERT INTO screenshots VALUES (?, ?, ?, ?, ?)", on: database)
+        try transaction(on: database) {
+            let query = try statement("INSERT INTO screenshots VALUES (?, ?, ?, ?, ?)", on: database)
+            defer { sqlite3_finalize(query) }
+            guard sqlite3_bind_text(query, 1, record.id.uuidString, -1, transient) == SQLITE_OK,
+                  sqlite3_bind_double(query, 2, record.addedAt.timeIntervalSince1970) == SQLITE_OK,
+                  sqlite3_bind_int64(query, 3, record.shelfOrder) == SQLITE_OK else { throw failure(database) }
+            try bind(JSONEncoder().encode(record.metadata), at: 4, to: query, database: database)
+            try bind(record.png, at: 5, to: query, database: database)
+            guard sqlite3_step(query) == SQLITE_DONE else { throw failure(database) }
+            if let editData { try writeEditData(editData, id: record.id, database: database) }
+        }
+    }
+
+    func update(id: UUID, metadata: ShelfScreenshotMetadata, png: Data, editData: Data) throws {
+        let database = try database()
+        try transaction(on: database) {
+            let query = try statement("""
+            UPDATE screenshots SET metadata = ?, png = ? WHERE id = ?
+            AND EXISTS (SELECT 1 FROM screenshot_edits WHERE id = screenshots.id)
+            """, on: database)
+            defer { sqlite3_finalize(query) }
+            try bind(JSONEncoder().encode(metadata), at: 1, to: query, database: database)
+            try bind(png, at: 2, to: query, database: database)
+            guard sqlite3_bind_text(query, 3, id.uuidString, -1, transient) == SQLITE_OK,
+                  sqlite3_step(query) == SQLITE_DONE else { throw failure(database) }
+            guard sqlite3_changes(database) == 1 else { throw CocoaError(.fileReadNoSuchFile) }
+            try writeEditData(editData, id: id, database: database)
+        }
+    }
+
+    private func writeEditData(_ data: Data, id: UUID, database: OpaquePointer) throws {
+        let query = try statement("""
+        INSERT INTO screenshot_edits (id, data) VALUES (?, ?)
+        ON CONFLICT(id) DO UPDATE SET data = excluded.data
+        """, on: database)
         defer { sqlite3_finalize(query) }
-        guard sqlite3_bind_text(query, 1, record.id.uuidString, -1, transient) == SQLITE_OK,
-              sqlite3_bind_double(query, 2, record.addedAt.timeIntervalSince1970) == SQLITE_OK,
-              sqlite3_bind_int64(query, 3, record.shelfOrder) == SQLITE_OK else { throw failure(database) }
-        try bind(JSONEncoder().encode(record.metadata), at: 4, to: query, database: database)
-        try bind(record.png, at: 5, to: query, database: database)
+        guard sqlite3_bind_text(query, 1, id.uuidString, -1, transient) == SQLITE_OK else { throw failure(database) }
+        try bind(data, at: 2, to: query, database: database)
         guard sqlite3_step(query) == SQLITE_DONE else { throw failure(database) }
     }
 
     func records() throws -> [ShelfScreenshotListing] {
         guard FileManager.default.fileExists(atPath: storageURL.path) else { return [] }
         let database = try database()
-        let query = try statement("SELECT id, added_at, shelf_order, metadata FROM screenshots ORDER BY shelf_order, id", on: database)
+        let query = try statement("SELECT \(Self.listingColumns) FROM screenshots ORDER BY shelf_order, id", on: database)
         defer { sqlite3_finalize(query) }
         var records: [ShelfScreenshotListing] = []
         while true {
@@ -169,7 +216,7 @@ final class ShelfScreenshotDatabase {
 
     func record(id: UUID) throws -> ShelfScreenshotRecord {
         let database = try database()
-        let query = try statement("SELECT id, added_at, shelf_order, metadata, png FROM screenshots WHERE id = ?", on: database)
+        let query = try statement("SELECT \(Self.listingColumns), png FROM screenshots WHERE id = ?", on: database)
         defer { sqlite3_finalize(query) }
         guard sqlite3_bind_text(query, 1, id.uuidString, -1, transient) == SQLITE_OK else { throw failure(database) }
         let result = sqlite3_step(query)
@@ -177,7 +224,18 @@ final class ShelfScreenshotDatabase {
         guard result == SQLITE_ROW else { throw failure(database) }
         let value = try listing(from: query)
         return ShelfScreenshotRecord(id: value.id, addedAt: value.addedAt, shelfOrder: value.shelfOrder,
-                                     metadata: value.metadata, png: try blob(4, from: query))
+                                     metadata: value.metadata, png: try blob(5, from: query))
+    }
+
+    func editData(id: UUID) throws -> Data {
+        let database = try database()
+        let query = try statement("SELECT data FROM screenshot_edits WHERE id = ?", on: database)
+        defer { sqlite3_finalize(query) }
+        guard sqlite3_bind_text(query, 1, id.uuidString, -1, transient) == SQLITE_OK else { throw failure(database) }
+        let result = sqlite3_step(query)
+        if result == SQLITE_DONE { throw CocoaError(.fileReadNoSuchFile) }
+        guard result == SQLITE_ROW else { throw failure(database) }
+        return try blob(0, from: query)
     }
 
     private func listing(from query: OpaquePointer) throws -> ShelfScreenshotListing {
@@ -186,7 +244,8 @@ final class ShelfScreenshotDatabase {
         }
         return ShelfScreenshotListing(id: id, addedAt: Date(timeIntervalSince1970: sqlite3_column_double(query, 1)),
                                       shelfOrder: sqlite3_column_int64(query, 2),
-                                      metadata: try JSONDecoder().decode(ShelfScreenshotMetadata.self, from: blob(3, from: query)))
+                                      metadata: try JSONDecoder().decode(ShelfScreenshotMetadata.self, from: blob(3, from: query)),
+                                      hasEditableScreenshot: sqlite3_column_int(query, 4) != 0)
     }
 
     private func blob(_ column: Int32, from query: OpaquePointer) throws -> Data {
@@ -196,14 +255,20 @@ final class ShelfScreenshotDatabase {
 
     func remove(ids: [UUID]) throws {
         let database = try database()
-        try execute("BEGIN IMMEDIATE", on: database)
-        do {
+        try transaction(on: database) {
             for id in ids {
                 let query = try statement("DELETE FROM screenshots WHERE id = ?", on: database)
                 defer { sqlite3_finalize(query) }
                 guard sqlite3_bind_text(query, 1, id.uuidString, -1, transient) == SQLITE_OK,
                       sqlite3_step(query) == SQLITE_DONE else { throw failure(database) }
             }
+        }
+    }
+
+    private func transaction(on database: OpaquePointer, _ action: () throws -> Void) throws {
+        try execute("BEGIN IMMEDIATE", on: database)
+        do {
+            try action()
             try execute("COMMIT", on: database)
         } catch {
             try execute("ROLLBACK", on: database)

@@ -76,20 +76,20 @@ export const de: SiteContent = {
       dashboard: {
         name: 'Start',
         caption:
-          'Live-Karten erscheinen nur, solange eine Fokuszeit, eine KI-Aufgabe oder ein Download läuft – ohne Aktivität nimmt nichts zusätzlichen Platz ein. Auf der Startseite werden laufende KI-Aufgaben nach Anwendung gruppiert.',
+          'Live-Karten erscheinen nur, solange eine Fokuszeit, eine KI-Aufgabe, ein Download oder eine gesendete Statuskarte aktiv ist – ohne Aktivität nimmt nichts zusätzlichen Platz ein. Auf der Startseite werden laufende KI-Aufgaben nach Anwendung gruppiert, und per zislactl card-update gesendete Statuskarten erscheinen direkt samt optionaler Schnellaktionen.',
         points: ['Erscheint bei Bedarf', 'Fortschritt in Echtzeit', 'Layout passt sich selbst an'],
       },
       shelf: {
         name: 'Ablage',
         caption:
-          "Dateien auf der Ablage suchen, auswählen und teilen. ZIP oder PDF erstellen, Bilder skalieren oder konvertieren und an Notizen oder das Studio senden. Klicken Sie mit der rechten Maustaste auf einen Eintrag in der Ablage, um ihn auf dem Schreibtisch anzuheften.",
+          "Dateien auf der Ablage suchen, auswählen und teilen. ZIP oder PDF erstellen, Bilder skalieren oder konvertieren und an Notizen oder das Studio senden. Klicken Sie mit der rechten Maustaste auf einen Eintrag in der Ablage, um ihn auf dem Schreibtisch anzuheften. „Zwischengelagerte Screenshots bearbeitbar halten“ ist standardmäßig aktiviert. Wählen Sie auf der Screenshotkarte in der Ablage „Weiter bearbeiten“.",
         points: ['Suche und Sammelaktionen', 'Bilder als PDF und Schnellnotizen', 'Videos im Studio bearbeiten'],
       },
       clipboard: {
         name: 'Zwischenablage',
         caption:
-          "Durchsuche den lokalen Verlauf und Text in Bildern. Filtere nach Typ oder Quell-App, speichere Favoriten und sende Einträge an Schnellnotizen.",
-        points: ['Verlauf in der Island', 'Filter nach Typ', 'Kurznotizen und Favoriten'],
+          "Durchsuche den lokalen Verlauf und Text in Bildern. Filtere nach Typ oder Quell-App, speichere Favoriten und sende Einträge an Schnellnotizen. Aktiviere Einfügen in Kopierreihenfolge, um Text, Bilder und Dateien nacheinander zu sammeln und per eigenem Tastenkürzel oder Menüleiste einzeln einzufügen.",
+        points: ["Verlauf in der Island", "Filter nach Typ", "Warteschlange in Kopierreihenfolge"],
       },
       aiMonitor: {
         name: 'KI-Überblick',
@@ -143,7 +143,7 @@ export const de: SiteContent = {
       toolbox: {
         name: 'Kleine Werkzeuge',
         caption:
-          'Fokustimer, Bildschirm wach halten, Bildschirmreinigung, Tastaturreinigung mit Sperre auch für F1-F12, Teleprompter, Spiegel und Papierkorb auf einer Seite. Den Pomodoro können Sie auch in der horizontalen und vertikalen Kompaktansicht pausieren, fortsetzen oder zurücksetzen und den Fortschritt verfolgen. Starten Sie die Bereinigung unnötiger Dateien in den Dienstprogrammen mit Ihren Systemeinstellungen und verfolgen Sie Fortschritt und Ergebnisse in der Insel. Der Timername gilt nur für die aktuelle Sitzung und wird nach deren Ende oder Abbruch auf den Standardnamen zurückgesetzt. In der eingeklappten Insel zeigt eine Sonne an, dass das Display eingeschaltet bleibt. Ein Laptop zeigt an, dass der Mac bei Inaktivität nicht in den Ruhezustand wechselt. Starten Sie neben dem Pomodoro-Timer mehrere benannte Countdowns. Jeden können Sie pausieren, fortsetzen oder abbrechen. Die Notch zeigt den nächsten Ablauf, die schwebende Insel bis zu zwei Zeilen. Das Wachhalten des Displays deaktiviert beim Einschalten den Systemruhezustand und erlaubt ihn beim Ausschalten wieder, unabhängig vom vorherigen Zustand. Wenn Sie zisla bei eingeschalteter Funktion beenden, bleibt der Systemruhezustand deaktiviert. Um ihn wieder zuzulassen, öffnen Sie zisla erneut und schalten Sie die Funktion erst ein und dann aus.',
+          'Fokustimer, Bildschirm wach halten, Bildschirmreinigung, Tastaturreinigung mit Sperre auch für F1-F12, Teleprompter, Spiegel und Papierkorb auf einer Seite. Den Pomodoro können Sie auch in der horizontalen und vertikalen Kompaktansicht pausieren, fortsetzen oder zurücksetzen und den Fortschritt verfolgen. Starten Sie die Bereinigung unnötiger Dateien in den Dienstprogrammen mit Ihren Systemeinstellungen und verfolgen Sie Fortschritt und Ergebnisse in der Insel. Der Timername gilt nur für die aktuelle Sitzung und wird nach deren Ende oder Abbruch auf den Standardnamen zurückgesetzt. In der eingeklappten Insel zeigt eine Sonne an, dass das Display eingeschaltet bleibt. Ein Laptop zeigt an, dass der Mac bei Inaktivität nicht in den Ruhezustand wechselt. Starten Sie neben dem Pomodoro-Timer mehrere benannte Countdowns. Jeden können Sie pausieren, fortsetzen oder abbrechen. Die Notch zeigt den nächsten Ablauf, die schwebende Insel bis zu zwei Zeilen. Beim Einschalten von „Display aktiv halten“ wird die Einstellung für den Systemruhezustand deaktiviert. Beim Ausschalten wird sie wieder aktiviert, sofern der Timer zum Wachhalten gerade nicht läuft. Wenn Sie zisla bei eingeschalteter Funktion beenden, bleibt der Systemruhezustand deaktiviert. Um ihn wieder zuzulassen, öffnen Sie zisla erneut und schalten Sie die Funktion erst ein und dann aus. „Mac und Display wach (Timer)“ ist standardmäßig aktiviert. Die Funktion hält das Display für die gewählte Zeit eingeschaltet und verhindert den Ruhezustand bei Inaktivität oder geschlossenem Deckel (standardmäßig 30 Minuten). Bestätige bei Bedarf die Administratoranfrage. Du kannst die Restzeit prüfen oder den Timer vorzeitig beenden.',
         points: [
           'Fokus-Timer',
           'Blockiert F1-F12 beim Reinigen',
@@ -227,7 +227,7 @@ export const de: SiteContent = {
       capture: {
         title: 'Bildschirmfotos, Scroll-Aufnahmen und Anheften',
         description:
-          'Erstellen, anheften oder verbinden Sie scrollende Screenshots mit eigenen Kurzbefehlen. Markieren Sie Bereiche, extrahieren Sie Bildteile, runden Sie Ecken ab und behalten Sie Anmerkungen beim Export. Erkennen und kopieren Sie Text, übersetzen und kopieren Sie ihn oder exportieren Sie erkannte Tabellen als .xlsx. Legen Sie Screenshots in der Ablage ab. Kurzbefehle werden auf Konflikte mit Spracheingabe und Schnellaktionen geprüft. Der Speicherdialog öffnet sich im Screenshotordner unter Einstellungen → Speicherort. Angeheftete Screenshots bleiben bei weiteren Aufnahmen erhalten. Lange Aufnahmen unterstützen langsames automatisches Scrollen; auf kompatiblen Geräten sind HDR-Bildschirmfotos möglich. Das Einrasten an Fenstern berücksichtigt auch das Einstellungsfenster von zisla. Angeheftete Bilder passen sich ihrem Rahmen an, wenn Sie über die Werkzeugleiste oder das Trackpad zoomen oder eine Ecke ziehen.',
+          'Erstellen, anheften oder verbinden Sie scrollende Screenshots mit eigenen Kurzbefehlen. Markieren Sie Bereiche, extrahieren Sie Bildteile, runden Sie Ecken ab und behalten Sie Anmerkungen beim Export. Erkennen und kopieren Sie Text, übersetzen und kopieren Sie ihn oder exportieren Sie erkannte Tabellen als .xlsx. Legen Sie Screenshots in der Ablage ab. Kurzbefehle werden auf Konflikte mit Spracheingabe und Schnellaktionen geprüft. Der Speicherdialog öffnet sich im Screenshotordner unter Einstellungen → Speicherort. Angeheftete Screenshots bleiben bei weiteren Aufnahmen erhalten. Lange Aufnahmen unterstützen langsames automatisches Scrollen; auf kompatiblen Geräten sind HDR-Bildschirmfotos möglich. Das Einrasten an Fenstern berücksichtigt auch das Einstellungsfenster von zisla. Angeheftete Bilder passen sich ihrem Rahmen an, wenn Sie über die Werkzeugleiste oder das Trackpad zoomen oder eine Ecke ziehen. „Zwischengelagerte Screenshots bearbeitbar halten“ ist standardmäßig aktiviert. Wählen Sie auf der Screenshotkarte in der Ablage „Weiter bearbeiten“. „Änderungen anwenden“ aktualisiert denselben Eintrag und lässt den Editor geöffnet.',
         detail: 'Markieren und extrahieren · Erkennen, übersetzen und kopieren · Runde Ecken und .xlsx',
       },
       voice: {
@@ -251,8 +251,8 @@ export const de: SiteContent = {
       copyAssistant: {
         title: 'Schnellaktionen und nächste Schritte',
         description:
-          'Nach dem Aktivieren erscheinen kopierter Text, Links, Dateien oder Bilder in einer eigenen Leiste am oberen Bildschirmrand. Er erkennt Links, Namen lokal installierter Apps und Emoji-Namen und kann kopierte Geldbeträge zu aktuellen Wechselkursen umrechnen; alle nächsten Schritte führt er erst nach deiner Bestätigung aus. Öffne nach einem Browserdownload oder AirDrop-Empfang den Zielordner über Schnellaktionen. Unterstützt die standardmäßigen und selbst gewählten Chrome-Downloadordner, unabhängig von der Anzeige des Downloadfortschritts. IP-Abfragen und das Öffnen von Links sind getrennte Aktionen. Währungsumrechnungen erkennen lokale Untereinheiten; der Emoji-Katalog enthält Emoji 18.0. Gespeicherte Texte und Bilder verwenden den separaten Schnellaktionenordner unter Einstellungen → Speicherort. Wenn sich eine App nicht öffnen lässt, prüfen Schnellaktionen ihre Integrität, Signatur und die macOS-Sicherheitsrichtlinien. Nach bestandener Prüfung können sie Quarantänemerkmale entfernen und die App öffnen. Ändere unter Einstellungen → Schnellaktionen die Aktionsreihenfolge je erkanntem Typ. Geldbeträge unterstützen regionale Währungssymbole und vorangestellte Währungscodes. Die Befehlserkennung unterstützt Here-Dokumente. Wählen Sie unter Einstellungen → Schnellaktionen → Suchmaschine Yuanbao-Suche oder eine andere Suchmaschine.',
-        detail: 'Lokale Erkennung · Live-Wechselkursumrechnung · Standard Command+N',
+          'Nach dem Aktivieren erscheinen kopierter Text, Links, Dateien oder Bilder in einer eigenen Leiste am oberen Bildschirmrand. Er erkennt Links, Namen lokal installierter Apps und Emoji-Namen und kann kopierte Geldbeträge zu aktuellen Wechselkursen umrechnen; alle nächsten Schritte führt er erst nach deiner Bestätigung aus. Öffne nach einem Browserdownload oder AirDrop-Empfang den Zielordner über Schnellaktionen. Unterstützt die standardmäßigen und selbst gewählten Chrome-Downloadordner, unabhängig von der Anzeige des Downloadfortschritts. IP-Abfragen und das Öffnen von Links sind getrennte Aktionen. Währungsumrechnungen erkennen lokale Untereinheiten; der Emoji-Katalog enthält Emoji 18.0. Gespeicherte Texte und Bilder verwenden den separaten Schnellaktionenordner unter Einstellungen → Speicherort. Wenn sich eine App nicht öffnen lässt, prüfen Schnellaktionen ihre Integrität, Signatur und die macOS-Sicherheitsrichtlinien. Nach bestandener Prüfung können sie Quarantänemerkmale entfernen und die App öffnen. Ändere unter Einstellungen → Schnellaktionen die Aktionsreihenfolge je erkanntem Typ. Geldbeträge unterstützen regionale Währungssymbole und vorangestellte Währungscodes. Die Befehlserkennung unterstützt Here-Dokumente. Wählen Sie unter Einstellungen → Schnellaktionen → Suchmaschine Yuanbao-Suche oder eine andere Suchmaschine. Außerdem lassen sich kopierte Stichwörter über Einstellungen → Schnellaktionen nach wählbarer Abgleichspriorität (Schnellnotizen zuerst oder Zwischenablage zuerst) mit Schnellnotizen und dem Zwischenablageverlauf abgleichen (ohne identische Selbsttreffer) und als Treffer zum Einfügen in die Zwischenablage kopieren. „Hinweis, wenn macOS eine App nicht öffnen kann“ ist standardmäßig aktiviert und benötigt Zugriff auf die Bedienungshilfen.',
+        detail: 'Lokale Erkennung · Schnellnotizen- & Verlaufsabgleich · Standard Command+N',
       },
       aiManagement: {
         title: 'KI-CLIs und Skills verwalten',
@@ -271,6 +271,11 @@ export const de: SiteContent = {
         description:
           "Zeig bei Bedarf Datum, Status und laufende Wiedergabe im Sperrbildschirm von macOS.",
         detail: "Selbst aktivieren · Nimmt keinen Fokus",
+      },
+      localPlugins: {
+        title: "Lokale Plug-ins",
+        description: "Wählen Sie unter Einstellungen → Sonstige → Plug-ins einen Ordner oder eine ZIP-Datei aus oder ziehen Sie sie zur Installation auf die Seite. Klicken Sie auf „Ausprobieren“, um die Meldung des Plug-ins zu sehen, und auf „Löschen“, um es zu entfernen.",
+        detail: "Ordner oder ZIP · Drag-and-drop · Lokale Verwaltung",
       },
       recommendedTools: {
         title: 'Empfohlene Apps',
@@ -350,11 +355,25 @@ export const de: SiteContent = {
           "Kopiere ein Beispielbild mit lesbarem Text, warte auf die lokale Erkennung im Hintergrund und suche dann nach einem Wort, um das Originalbild zu finden.",
           "Klicke mit der rechten Maustaste auf das Bild, um Text zu erkennen oder zu kopieren; laufende Erkennung kannst du abbrechen. Die Hintergrund-Erkennung kopiert den Text nicht automatisch.",
           "Füge ihn in der Ziel-App ein. Bei einer neuen Kopie kannst du im Aktionsfenster den nächsten Schritt wählen.",
-          "Wähle die Suchmaschine unter Einstellungen → Schnellaktionen → Suchmaschine. Wenn macOS auf die Region Festlandchina eingestellt ist, ist die Yuanbao-Suche der Standard. In anderen Regionen ist es Google. Ein Upgrade übernimmt die gespeicherte Auswahl."
+          "Wähle die Suchmaschine unter Einstellungen → Schnellaktionen → Suchmaschine. Wenn macOS auf die Region Festlandchina eingestellt ist, ist die Yuanbao-Suche der Standard. In anderen Regionen ist es Google. Ein Upgrade übernimmt die gespeicherte Auswahl.",
+          "Aktiviere unter Einstellungen → Schnellaktionen „Schnellnotizen- und Zwischenablage-Abgleich“ und wähle die Abgleichspriorität (Schnellnotizen zuerst oder Zwischenablage zuerst). Beim Kopieren eines Stichworts erscheint der erste Treffer (ohne identische Selbsttreffer); durch Bestätigen wird er zum manuellen Einfügen in die Zwischenablage kopiert."
         ],
         "shortcuts": "Command+1…9 und Command+0 folgen der Aktionsreihenfolge. Neue Konfigurationen nutzen zusätzlich Command+N für die erste Aktion; Command+Delete schließt das Fenster. Gespeicherte oder gelöschte Belegungen bleiben erhalten.",
         "permissions": "Verlauf und Erkennung sind lokal. Sondertasten/Maustasten benötigen Eingabeüberwachung, die optionale Kopiergeste Bedienungshilfen. Übersetzung nutzt den gewählten Dienst.",
         "output": "Verlauf in lokalen App-Daten. Text/Bild speichern nutzt Einstellungen → Speicherort → Schnellaktionen; neuer Standard: ~/Downloads/quick."
+      },
+      "clipboard-paste-queue": {
+        "title": "Einfügen in Kopierreihenfolge",
+        "summary": "Sammle Text, Bilder und Dateien samt Duplikaten. Füge dann jedes Element in der Kopierreihenfolge ein. Die Funktion ist standardmäßig aus.",
+        "entry": "Aktiviere Einfügen in Kopierreihenfolge unter Einstellungen → Funktionen → Medien und Dateien. Die Tastenkürzel änderst du unter Einstellungen → Info → Sonstige.",
+        "steps": [
+          "Drücke einmal „Sammeln starten oder stoppen“ oder wähle „Sammeln starten“ über das zisla-Menüleistensymbol.",
+          "Kopiere die Elemente in der gewünschten Reihenfolge und drücke dann dasselbe Tastenkürzel erneut oder beende das Sammeln über die Menüleiste. Die Dynamic Island meldet den Beginn und das Ende des Sammelns sowie jedes hinzugefügte Element.",
+          "Fokussiere ein Ziel, das Einfügen unterstützt, und wähle pro Element einmal „Nächstes Element einfügen“ in der Menüleiste oder drücke das zugehörige Kürzel. Nutze die Menüleiste oder das Kürzel „Warteschlange leeren“, um verbleibende Elemente zu löschen."
+        ],
+        "shortcuts": "Die Standardkürzel sind ⌃⇧⌘D für „Sammeln starten oder stoppen“, ⌃⇧⌘P für „Nächstes Element einfügen“ und ⌃⇧⌘R für „Warteschlange leeren“. Jedes Tastenkürzel erfordert Control, Shift, Command und einen freien Buchstaben und lässt sich jederzeit löschen. Ungültige, kollidierende oder nicht verfügbare Kürzel werden automatisch geleert und in der Dynamic Island gemeldet. Command+V bleibt das Systemkürzel zum Einfügen.",
+        "permissions": "Zum Einfügen benötigt zisla die macOS-Bedienungshilfen. Command+V fügt in das aktuelle Eingabefeld ein, auch in Passwortfelder und eigene Editoren. Beim Sammeln werden Quell-Apps, die in den Schnellaktionen ausgeschlossen sind, sowie als privat oder vorübergehend markierte Kopien übersprungen.",
+        "output": "Schnellaktionen für kopierte Inhalte pausieren beim Sammeln und werden beim nächsten Kopieren danach wieder aktiv. Die Warteschlange bleibt im Arbeitsspeicher. Beim Ausschalten wird sie geleert. Ändern sich Ziel oder Zwischenablage vor dem Senden oder schlägt das Senden fehl, bleibt das Element für einen neuen Versuch erhalten. Eine neuere Kopie hat Vorrang. Zwischen zwei Prüfungen überschriebene Kopien lassen sich nicht wiederherstellen."
       },
       "capture": {
         "title": "Bildschirm aufnehmen und bearbeiten",
@@ -362,6 +381,7 @@ export const de: SiteContent = {
         "entry": "Menüleiste → Bildschirmfoto/Aufnahme; Einstellungen → Aufnahme → Studio.",
         "steps": [
           "Wähle einen Bereich oder ein Fenster für ein Bildschirmfoto und bearbeite, kopiere, speichere oder parke es.",
+          "„Zwischengelagerte Screenshots bearbeitbar halten“ ist standardmäßig aktiviert. Wählen Sie auf der Screenshotkarte in der Ablage „Weiter bearbeiten“. „Änderungen anwenden“ aktualisiert denselben Eintrag und lässt den Editor geöffnet. Wenn die Option aktiv ist, bleiben das Originalbild und die Anmerkungen auf diesem Mac. Beim Löschen des Screenshots werden beide entfernt. Kopieren und Exportieren verwenden das fertige PNG. Nach dem Ausschalten werden neue Bilder nur als PNG abgelegt. Vorhandene Originale bleiben erhalten. Wählen Sie mit „Pipette“ eine Farbe aus und kopieren Sie so ihren HEX-Code. Nach dem Kopieren eines Bildes oder einer Farbe zeigt die Dynamic Island „In die Zwischenablage kopiert“ an.",
           "Wähle Bildschirm, Fenster oder Bereich für die Aufnahme und aktiviere nur benötigte Audio-/Kameraquellen.",
           "Stoppe die Aufnahme, bearbeite und prüfe sie im Studio, dann exportiere das gewünschte Format."
         ],
@@ -420,7 +440,8 @@ export const de: SiteContent = {
           "Aktiviere ein unterstütztes lokales Werkzeug oder melde eine Aufgabe über zislactl gemäß CLI-Referenz.",
           "Aktiviere die Kontingentüberwachung des gewünschten Anbieters und wähle Überwachung und Anzeige für Antigravity Gemini und Claude/GPT getrennt. Melde dich für Gemini App mit demselben Google-Konto bei gemini.google.com/usage an und speichere dessen Cookie unter Web-Kontingentzugangsdaten; wähle Gemini CLI separat.",
           "Prüfe Abfrage-/Rücksetzzeit und Warnungen; öffne den Verlauf oder exportiere .xlsx.",
-          "Die KI-Überwachung zeigt laufende Bots von Rakazo Desktop. Zisla importiert den gespeicherten Token-Verlauf der nativen Installation unter Pi, auch wenn die Desktop-App geschlossen ist. Grok Build importiert abgeschlossene Runden aus ~/.grok/sessions. Datum und Modell bleiben erhalten; erneute Scans zählen die Nutzung nicht doppelt."
+          "Die KI-Überwachung zeigt laufende Bots von Rakazo Desktop. Zisla importiert den gespeicherten Token-Verlauf der nativen Installation unter Pi, auch wenn die Desktop-App geschlossen ist. Grok Build importiert abgeschlossene Runden aus ~/.grok/sessions. Datum und Modell bleiben erhalten; erneute Scans zählen die Nutzung nicht doppelt.",
+          "Über zislactl gesendete Statuskarten erscheinen direkt unter „Start“ auf der Insel, optional mit einer Schnellaktion. Verwende card-update zum Aktualisieren derselben ID, card-list zum Auflisten aktiver Karten und card-remove zum Entfernen einer Karte. Karten bleiben bis zum Ablauf oder Entfernen sichtbar."
         ],
         "shortcuts": "KI-Monitor oder Einstellungen verwenden; kein festes globales Kürzel nötig. zislactl nutzt dokumentierte Argumente.",
         "permissions": "Lokale Erkennung liest strukturierte Zustände. Kontingente werden beim Anbieter abgefragt; optionale KI-Bearbeitung nutzt das gewählte Modell oder CLI.",
@@ -465,6 +486,19 @@ export const de: SiteContent = {
         "shortcuts": "Command+Tab wechselt Apps. Kontextnotizen nutzen standardmäßig gehaltenes Command, in Einstellungen änderbar.",
         "permissions": "Vorschauen brauchen Bedienungshilfen und Bildschirmaufnahme. Fenstererkennung nutzt Bedienungshilfen; Bildanhänge Bildschirmaufnahme.",
         "output": "Notizen und Bilder in lokalen Ablagedaten unter ~/Library/Application Support/zisla."
+      },
+      "timed-idle-sleep": {
+        "title": "Mac und Display wach (Timer)",
+        "summary": "Halte das Display für die gewählte Zeit eingeschaltet und verhindere den Ruhezustand bei Inaktivität oder geschlossenem Deckel.",
+        "entry": "Einstellungen → Funktionen → Werkzeuge und Überwachung",
+        "steps": [
+          "Aktiviere „Toolbox“, falls sie ausgeschaltet ist. „Mac und Display wach (Timer)“ ist standardmäßig aktiviert.",
+          "Öffne die Toolbox und klicke auf „Mac und Display wach (Timer)“. Wähle die Dauer und klicke auf „Start“. Voreingestellt sind 30 Minuten.",
+          "Die verbleibende Zeit steht in der Toolbox. Der Timer hält das Display eingeschaltet und verhindert den Ruhezustand bei Inaktivität oder geschlossenem Deckel, wenn du „Display aktiv halten“ ausschaltest. Klicke auf ×, um ihn vorzeitig zu beenden, oder warte, bis er abläuft."
+        ],
+        "shortcuts": "Drücke in einem Feld für die Dauer die Eingabetaste, um zu starten.",
+        "permissions": "Bestätige die Administratoranfrage, wenn sie erscheint. Das eingebaute Display kann sich bei geschlossenem Deckel ausschalten.",
+        "output": "Nach Ablauf, beim Abbrechen, beim Deaktivieren der Funktion oder beim Beenden von zisla macht der Timer seine Änderungen am Ruhezustand rückgängig, sofern „Display aktiv halten“ ausgeschaltet ist. Andere aktive Energieanforderungen bleiben bestehen, solange die App läuft. „Display aktiv halten“ kann die Einstellung für den Systemruhezustand nach dem Beenden deaktiviert lassen."
       },
       "desktop-pins": {
         "title": "Desktop-Anheftungen",

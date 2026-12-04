@@ -3869,6 +3869,11 @@ struct ScreenshotEditorTests {
             ScreenshotEditorView(
                 model: model,
                 selectionState: ScreenshotAnnotationSelectionState(),
+                overlayConfiguration: ScreenshotEditorOverlayConfiguration(
+                    backgroundImage: image,
+                    initialSelection: CGRect(x: 100, y: 100, width: 300, height: 200),
+                    cropImage: { _ in image }
+                ),
                 onClose: {},
                 onCopy: {},
                 onPinToggle: { _ in },

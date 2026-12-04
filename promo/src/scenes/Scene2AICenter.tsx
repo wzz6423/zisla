@@ -3,7 +3,7 @@ import {useCurrentFrame, useVideoConfig} from 'remotion';
 import {ChapterBeat} from '../components/Caption';
 import {ClickRipple, Cursor} from '../components/Cursor';
 import {MenuBar, Notch, Wallpaper} from '../components/Desktop';
-import {GlassPanel} from '../components/Glass';
+import {BorderBeam, GlassPanel} from '../components/Glass';
 import {Island, IslandShoulders, modulePhase} from '../components/Island';
 import {IslandBody, ProviderLogo, StatusHeader, TABS} from '../components/IslandChrome';
 import {Camera} from '../components/Stage';
@@ -194,10 +194,10 @@ export const Scene2AICenter = ({duration = AI_DURATION}: {duration?: number; glo
 
   return (
     <>
+      {/* Keep Wallpaper and MenuBar outside Camera so zoom push-ins never crop menu-bar edges. */}
+      <Wallpaper dim={0.14} mood="ai" frame={sourceFrame} />
+      <MenuBar appName="Terminal" menus={['Shell', 'Edit', 'View', 'Window', 'Help']} />
       <Camera scale={zoom} x={STAGE.width / 2} y={0}>
-        <Wallpaper dim={0.14} mood="ai" frame={sourceFrame} />
-        <MenuBar appName="Terminal" menus={['Shell', 'Edit', 'View', 'Window', 'Help']} />
-
         <TerminalWindow
           command={COMMAND}
           typed={COMMAND.length}
@@ -277,6 +277,7 @@ export const Scene2AICenter = ({duration = AI_DURATION}: {duration?: number; glo
           <div className="text-[20px] leading-[24px] font-semibold" style={{color: color.green}}>{copy.privacy.subtitle}</div>
           <div className="text-[11px] leading-[15px] text-label-2">{copy.privacy.detail}</div>
         </div>
+        <BorderBeam id="privacy-beam" progress={frame / 180} radius={18} colorFrom={color.green} colorTo={color.cyan} opacity={clamp01(privacy) * 0.72} />
       </GlassPanel>
       </div>
       <ChapterBeat frame={sourceFrame} kicker="AI COMMAND" title="AI. Live." accent={color.claude} />

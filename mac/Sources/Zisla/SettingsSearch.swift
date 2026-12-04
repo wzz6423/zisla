@@ -84,11 +84,13 @@ enum SettingsSearchIndex {
             if settings.islandLayoutStyle == .pill { rows(.general, ["灵动岛位置"]) }
         }
         entry(.general, "登录时启动", anchor: .row("登录时启动"), keywords: ["开机或登录后自动在后台运行", "需要系统批准"])
+        entry(.plugins, "添加插件", anchor: .row("添加插件"),
+              keywords: ["插件", "将插件文件夹或 ZIP 拖到此处"])
 
         rows(.features, [
             "每日简报",
             "显示推荐工具", "媒体播放", "Mac 未使用时关闭背景音", "中转站", "晃动唤出中转窗口",
-            "链接下载", "剪贴板历史", "剪贴板链接检测", "快捷操作", "日历日程", "天气", "邮件",
+            "链接下载", "剪贴板历史", "剪贴板顺序粘贴", "快捷操作", "日历日程", "天气", "邮件",
             "侧翼通知", "锁屏信息", "专注倒计时", "工具箱提醒", "用户关怀", "AI 进度与用量",
             "语音输入", "窗口预览", "桌面固定", "小工具", "随记", "PDF 工具", "图片工具", "音频工具", "应用音量混音器",
             "键盘音效", "合盖动画", "预览动画", "启用截图", "鼠标移入展开", "显示 zisla 图标",
@@ -106,6 +108,14 @@ enum SettingsSearchIndex {
         entry(.systemAV, "在灵动岛显示音量和亮度", anchor: .row("在灵动岛显示音量和亮度"),
               keywords: ["HUD", OnboardingPermissionID.inputMonitoring.titleKey, OnboardingPermissionID.accessibility.titleKey])
         entry(.systemAV, "显示样式", anchor: .row("显示样式"), keywords: SystemAVHUDStyle.allCases.map(\.titleKey))
+
+        entry(.features, "限时亮屏防休眠", anchor: .row("限时亮屏防休眠"),
+              keywords: ["保持亮屏", "防止空闲休眠"])
+        entry(.informationOthers, "剪贴板顺序粘贴", anchor: .group("剪贴板顺序粘贴"), keywords: ["快捷键"])
+        for action in ClipboardPasteQueueShortcutAction.allCases {
+            let keywords = action == .toggleCollection ? ["开始收集", "完成收集", "停止收集"] : []
+            entry(.informationOthers, action.title, anchor: .row(action.title), keywords: keywords)
+        }
         entry(.features, "系统状态与清理", anchor: .row("系统状态与清理"),
               keywords: ["电池监控"])
         entry(.features, "自动切换电源模式", anchor: .row("自动切换电源模式"),
@@ -206,10 +216,14 @@ enum SettingsSearchIndex {
         entry(.clipboardAssistant, "识别类型", anchor: .row("识别类型"), keywords: [
             "链接", "IP 地址", "文件路径", "邮箱", "电话号码", "颜色值", "算式", "汇率换算", "换算", "日期时间",
             "地址", "航班", "火车车次", "快递单号", "会议日程", "Emoji 名称", "代码", "Shell 命令",
-            "应用程序", "非 Zisla 全局语言文本", "文本", "图片", "文件", "主动作", "恢复默认顺序",
+            "应用程序", "随记与剪贴板匹配", "非 Zisla 全局语言文本", "文本", "图片", "文件", "主动作", "恢复默认顺序",
             "单位换算", "金额换算", "日期加减", "日期间隔", "跨时区时间",
             "应用无法打开", "解决并打开", "使用方法", ".app", "dmg", "隔离标记",
             "系统打不开应用时提醒", "辅助功能", "监听",
+            "匹配优先级", "随记优先", "剪贴板优先",
+        ])
+        entry(.clipboardAssistant, "匹配优先级", anchor: .row("匹配优先级"), keywords: [
+            "随记与剪贴板匹配", "随记优先", "剪贴板优先", "同时命中随记和剪贴板历史时优先使用哪一项",
         ])
 
         entry(.screenshot, "截图快捷键", anchor: .row("截图快捷键"), keywords: ["输入监控"])

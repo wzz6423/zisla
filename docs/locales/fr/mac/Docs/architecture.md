@@ -34,6 +34,7 @@ Les cartes utilisent des panneaux sans activation. Par défaut, elles se placent
 - Les quotas des comptes IA sont relevés séparément auprès des fournisseurs. Les quotas Gemini et Claude/GPT d’Antigravity gardent leurs propres périodes de réinitialisation et alertes. Le quota de conversation ordinaire de Gemini App utilise le Cookie web enregistré du même compte Google ; Gemini CLI conserve son OAuth local. Les quotas manquants ne sont jamais estimés.
 - Les délais de repli utilisent des `Task` annulables et un jeton de génération afin qu'une ancienne tâche ne puisse pas masquer un îlot déjà rouvert.
 - L'état masqué n'utilise ni `TimelineView`, ni minuteur à 60 Hz, ni soumission continue d'animations.
+- La correspondance de contenu enregistré des Actions rapides (`ClipboardAssistantSavedContentMatcher`) ne s’exécute de manière différée que lorsqu’aucun détecteur plus spécifique ne correspond, interroge Notes rapides et l’historique SQLite selon la priorité choisie en excluant les auto-correspondances exactes, vérifie l’autorisation d’Automatisation existante avant tout accès silencieux à Apple Notes afin de ne jamais afficher de fenêtre ni lancer Notes, et empêche le redéclenchement via le `changeCount` du presse-papiers lors de la copie du résultat.
 
 ## Détection des médias
 

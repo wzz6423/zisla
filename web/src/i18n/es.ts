@@ -78,20 +78,20 @@ export const es = createCatalog({
       dashboard: {
         name: 'Inicio',
         caption:
-          'Las tarjetas dinámicas solo aparecen durante una sesión de concentración, una tarea de IA o una descarga; si no ocurre nada, no ocupan espacio. El inicio agrupa las tareas de IA en curso por aplicación.',
+          'Las tarjetas dinámicas solo aparecen durante una sesión de concentración, una tarea de IA, una descarga o una tarjeta de estado enviada; si no ocurre nada, no ocupan espacio. El inicio agrupa las tareas de IA en curso por aplicación y muestra directamente las tarjetas de estado enviadas con zislactl card-update junto con acciones rápidas opcionales.',
         points: ['Aparece cuando hace falta', 'Progreso en tiempo real', 'Diseño adaptable'],
       },
       shelf: {
         name: 'Bandeja',
         caption:
-          "Guarda archivos en la bandeja para buscar, seleccionar y compartir. Crea ZIP o PDF, cambia tamaño o formato de imágenes y envía medios a notas o al estudio. Haz clic con el botón derecho en un elemento de la bandeja para fijarlo en el escritorio.",
+          "Guarda archivos en la bandeja para buscar, seleccionar y compartir. Crea ZIP o PDF, cambia tamaño o formato de imágenes y envía medios a notas o al estudio. Haz clic con el botón derecho en un elemento de la bandeja para fijarlo en el escritorio. «Conservar capturas editables» está activado de forma predeterminada. Elige «Seguir editando» en la tarjeta de la captura en la bandeja.",
         points: ['Búsqueda y acciones por lotes', 'Imágenes a PDF y Notas rápidas', 'Edición de vídeo en el estudio'],
       },
       clipboard: {
         name: 'Portapapeles',
         caption:
-          "Busca en el historial local y en el texto de las imágenes. Filtra por tipo o aplicación, guarda favoritos y envía entradas a Notas rápidas.",
-        points: ['Historial dentro de la isla', 'Filtrado por tipo', 'Notas rápidas y favoritos'],
+          "Busca en el historial local y en el texto de las imágenes. Filtra por tipo o aplicación, guarda favoritos y envía entradas a Notas rápidas. Activa Pegado secuencial para recopilar texto, imágenes y archivos en orden de copia y pegarlos uno a uno con atajos personalizables o desde la barra de menús.",
+        points: ["Historial dentro de la isla", "Filtrado por tipo", "Cola de pegado secuencial"],
       },
       aiMonitor: {
         name: 'Monitor de IA',
@@ -137,7 +137,7 @@ export const es = createCatalog({
       toolbox: {
         name: 'Utilidades',
         caption:
-          'Temporizador de concentración, mantener la pantalla activa, limpieza de pantalla y teclado que bloquea también F1-F12, teleprónter, espejo y Papelera en una página. Pausa, reanuda o reinicia el Pomodoro y sigue su progreso en las vistas compactas horizontal y vertical. Inicia la limpieza de archivos innecesarios desde las utilidades con tus ajustes de limpieza del sistema y sigue el progreso y los resultados en la isla. El nombre del temporizador solo se aplica a la sesión actual y vuelve al predeterminado cuando termina o se cancela. En la isla contraída, el sol indica que la pantalla se mantiene encendida y el portátil que se impide el reposo por inactividad. Usa varias cuentas atrás con nombre junto al temporizador Pomodoro. Puedes pausar, reanudar o cancelar cada una. La muesca muestra la que acaba primero y la isla flotante, hasta dos filas. Mantener la pantalla activa desactiva el reposo del sistema al encenderse y permite el reposo normal al apagarse, independientemente del estado anterior. Si sales de zisla con la función activada, el reposo del sistema sigue desactivado. Para restablecerlo, vuelve a abrir zisla, activa la función y desactívala.',
+          'Temporizador de concentración, mantener la pantalla activa, limpieza de pantalla y teclado que bloquea también F1-F12, teleprónter, espejo y Papelera en una página. Pausa, reanuda o reinicia el Pomodoro y sigue su progreso en las vistas compactas horizontal y vertical. Inicia la limpieza de archivos innecesarios desde las utilidades con tus ajustes de limpieza del sistema y sigue el progreso y los resultados en la isla. El nombre del temporizador solo se aplica a la sesión actual y vuelve al predeterminado cuando termina o se cancela. En la isla contraída, el sol indica que la pantalla se mantiene encendida y el portátil que se impide el reposo por inactividad. Usa varias cuentas atrás con nombre junto al temporizador Pomodoro. Puedes pausar, reanudar o cancelar cada una. La muesca muestra la que acaba primero y la isla flotante, hasta dos filas. Al activar Mantener Pantalla Activa se desactiva el ajuste de reposo del sistema. Al apagar la función se vuelve a activar el ajuste si el temporizador «Mac y pantalla activos (temporizador)» está inactivo. Si sales de zisla con la función activada, el reposo del sistema sigue desactivado. Para restablecerlo, vuelve a abrir zisla, activa la función y desactívala. «Mac y pantalla activos (temporizador)» está activado por defecto. Mantiene la pantalla encendida e impide el reposo por inactividad o con la tapa cerrada durante el tiempo elegido (30 minutos por defecto). Concede la autorización de administrador si se solicita. Puedes consultar el tiempo restante o cancelar antes.',
         points: ['Temporizador de concentración', 'Bloquea F1-F12 durante la limpieza', 'Teleprompter y espejo'],
       },
       system: {
@@ -214,7 +214,7 @@ export const es = createCatalog({
       capture: {
         title: 'Capturas, capturas con desplazamiento y fijado',
         description:
-          'Captura, fija o une capturas con desplazamiento usando atajos personalizables. Resalta, extrae zonas de imagen, redondea esquinas y conserva anotaciones al exportar. Reconoce y copia texto, tradúcelo y copia el resultado, o exporta tablas reconocidas como .xlsx. Guarda capturas en la bandeja. Los ajustes comprueban conflictos con voz y acciones rápidas. El diálogo se abre en la carpeta de capturas de Ajustes → Ubicación de guardado. Las capturas fijadas permanecen al volver a capturar. Las capturas largas admiten desplazamiento automático lento; los dispositivos compatibles pueden capturar HDR. La selección automática de ventanas incluye la ventana de ajustes de zisla. Las imágenes fijadas se ajustan a su marco al ampliar con la barra de herramientas o el trackpad, o al arrastrar una esquina.',
+          'Captura, fija o une capturas con desplazamiento usando atajos personalizables. Resalta, extrae zonas de imagen, redondea esquinas y conserva anotaciones al exportar. Reconoce y copia texto, tradúcelo y copia el resultado, o exporta tablas reconocidas como .xlsx. Guarda capturas en la bandeja. Los ajustes comprueban conflictos con voz y acciones rápidas. El diálogo se abre en la carpeta de capturas de Ajustes → Ubicación de guardado. Las capturas fijadas permanecen al volver a capturar. Las capturas largas admiten desplazamiento automático lento; los dispositivos compatibles pueden capturar HDR. La selección automática de ventanas incluye la ventana de ajustes de zisla. Las imágenes fijadas se ajustan a su marco al ampliar con la barra de herramientas o el trackpad, o al arrastrar una esquina. «Conservar capturas editables» está activado de forma predeterminada. Elige «Seguir editando» en la tarjeta de la captura en la bandeja. «Aplicar cambios» actualiza el mismo elemento y mantiene abierto el editor.',
         detail: 'Resaltar y extraer · Reconocer, traducir y copiar · Esquinas redondas y .xlsx',
       },
       voice: {
@@ -238,8 +238,8 @@ export const es = createCatalog({
       copyAssistant: {
         title: 'Acciones rápidas y siguientes pasos',
         description:
-          'Al activarlo, previsualiza texto, enlaces, archivos o imágenes copiados en una barra independiente y propone abrir, mostrar en Finder, buscar, traducir, calcular o guardar, solo después de tu confirmación. Abre la carpeta del archivo mediante acciones rápidas tras una descarga del navegador o una transferencia AirDrop. Admite las carpetas de Chrome predeterminadas y elegidas, con un interruptor independiente del progreso de descarga. Las IP tienen acciones separadas para consultar y abrir el enlace. La conversión reconoce unidades monetarias menores y el catálogo incluye Emoji 18.0. El texto y las imágenes guardados usan la carpeta independiente de Acciones rápidas en Ajustes → Ubicación de guardado. Si una app no se abre, las acciones rápidas comprueban su integridad, firma y la política de seguridad de macOS. Tras superar las comprobaciones, pueden quitar los atributos de cuarentena y abrirla. Reordena las acciones de cada tipo reconocido en Ajustes → Acciones rápidas. Los importes admiten símbolos regionales y códigos de moneda con prefijo. La detección de comandos admite here-documents. Elige Búsqueda de Yuanbao u otro buscador en Ajustes → Acciones rápidas → Motor de búsqueda.',
-        detail: 'Activación opcional · Reconocimiento local · Command+N por defecto',
+          'Al activarlo, previsualiza texto, enlaces, archivos o imágenes copiados en una barra independiente y propone abrir, mostrar en Finder, buscar, traducir, calcular o guardar, solo después de tu confirmación. Abre la carpeta del archivo mediante acciones rápidas tras una descarga del navegador o una transferencia AirDrop. Admite las carpetas de Chrome predeterminadas y elegidas, con un interruptor independiente del progreso de descarga. Las IP tienen acciones separadas para consultar y abrir el enlace. La conversión reconoce unidades monetarias menores y el catálogo incluye Emoji 18.0. El texto y las imágenes guardados usan la carpeta independiente de Acciones rápidas en Ajustes → Ubicación de guardado. Si una app no se abre, las acciones rápidas comprueban su integridad, firma y la política de seguridad de macOS. Tras superar las comprobaciones, pueden quitar los atributos de cuarentena y abrirla. Reordena las acciones de cada tipo reconocido en Ajustes → Acciones rápidas. Los importes admiten símbolos regionales y códigos de moneda con prefijo. La detección de comandos admite here-documents. Elige Búsqueda de Yuanbao u otro buscador en Ajustes → Acciones rápidas → Motor de búsqueda. También pueden buscar palabras copiadas en Notas rápidas y el historial del portapapeles (excluyendo coincidencias exactas) según la Prioridad de coincidencia (Primero Notas rápidas o Primero portapapeles) en Ajustes → Acciones rápidas, y copiar el contenido encontrado para que lo pegues. «Avisar cuando macOS no pueda abrir una app» está activado de forma predeterminada y requiere permiso de Accesibilidad.',
+        detail: 'Reconocimiento local · Coincidencia en Notas y portapapeles · Command+N por defecto',
       },
       aiManagement: {
         title: 'Gestión de CLI de IA y Skills',
@@ -257,6 +257,11 @@ export const es = createCatalog({
         description:
           "Muestra opcionalmente fecha, estado y reproducción en la pantalla bloqueada de macOS.",
         detail: "Activación voluntaria · No roba el foco",
+      },
+      localPlugins: {
+        title: "Complementos locales",
+        description: "En Ajustes → Otros → Complementos, selecciona una carpeta o un ZIP, o arrástralo a la página para instalarlo. Elige Probar para ver el mensaje del complemento y Eliminar para quitarlo.",
+        detail: "Carpeta o ZIP · Arrastrar y soltar · Gestión local",
       },
       recommendedTools: {
         title: 'Apps recomendadas',
@@ -333,11 +338,25 @@ export const es = createCatalog({
           "Copia una imagen de ejemplo con texto legible, espera el reconocimiento local en segundo plano y busca una palabra de la imagen para encontrar el original.",
           "Haz clic derecho en la imagen para reconocer o copiar su texto; puedes cancelar mientras se reconoce. El reconocimiento en segundo plano no copia el texto automáticamente.",
           "Pega en la aplicación de destino; con una copia nueva, elige la siguiente acción en la ventana rápida.",
-          "Elige el motor en Ajustes → Acciones rápidas → Motor de búsqueda. Si la región de macOS es China continental, el motor predeterminado es Búsqueda de Yuanbao. En las demás regiones se usa Google. Las actualizaciones conservan el motor guardado."
+          "Elige el motor en Ajustes → Acciones rápidas → Motor de búsqueda. Si la región de macOS es China continental, el motor predeterminado es Búsqueda de Yuanbao. En las demás regiones se usa Google. Las actualizaciones conservan el motor guardado.",
+          "En Ajustes → Acciones rápidas, activa «Coincidencia en Notas rápidas y portapapeles» y define la Prioridad de coincidencia (Primero Notas rápidas o Primero portapapeles). Al copiar una palabra clave aparece la primera coincidencia (excluyendo texto idéntico); confirmar la copia al portapapeles para pegarla manualmente."
         ],
         "shortcuts": "Command+1…9 y Command+0 siguen el orden de acciones. Las configuraciones nuevas añaden Command+N para la primera; Command+Delete cierra. Se conservan los atajos guardados y borrados.",
         "permissions": "Historial y reconocimiento son locales. Los disparadores de modificador/ratón necesitan Monitorización de entrada; el gesto opcional de copia necesita Accesibilidad. Traducir usa el servicio elegido.",
         "output": "Historial en datos locales. Guardar texto/imagen usa Ajustes → Ubicación de guardado → Acciones rápidas; nuevo valor: ~/Downloads/quick."
+      },
+      "clipboard-paste-queue": {
+        "title": "Pegado secuencial",
+        "summary": "Recopila texto, imágenes y archivos, incluidos los duplicados, y pégalos uno a uno en el orden de copia. El pegado secuencial está desactivado de forma predeterminada.",
+        "entry": "Activa Pegado secuencial en Ajustes → Funciones → Medios y archivos. Personaliza los atajos en Ajustes → Información → Otros.",
+        "steps": [
+          "Pulsa una vez el atajo «Iniciar o detener la recopilación» o elige «Empezar a recopilar» desde el icono de zisla en la barra de menús.",
+          "Copia los elementos en orden y vuelve a pulsar el mismo atajo o finaliza la recopilación desde la barra de menús. La Isla dinámica avisa al iniciar o detener la recopilación y cada vez que se añade un elemento a la cola.",
+          "Enfoca un destino que admita pegar y elige «Pegar siguiente elemento» en la barra de menús o pulsa su atajo una vez por elemento. Usa la barra de menús o tu atajo de «Vaciar cola» para borrar los elementos restantes."
+        ],
+        "shortcuts": "Los atajos predeterminados son ⌃⇧⌘D para «Iniciar o detener la recopilación», ⌃⇧⌘P para «Pegar siguiente elemento» y ⌃⇧⌘R para «Vaciar cola». Cada atajo requiere Control, Mayúsculas, Comando y una letra disponible, y puede borrarse en cualquier momento. Los atajos no válidos, en conflicto o no disponibles se borran automáticamente y se notifican en la Isla dinámica. Comando+V sigue siendo el atajo de pegado del sistema.",
+        "permissions": "Pegar requiere permiso de Accesibilidad de macOS. Command+V pega en el campo actual, incluidos los campos de contraseña y los editores personalizados. La recopilación omite las apps de origen excluidas en Acciones rápidas y las copias marcadas como privadas o temporales.",
+        "output": "Las Acciones rápidas para el contenido copiado se pausan durante la recopilación y se reanudan con la primera copia posterior. La cola se guarda en memoria y se vacía al desactivar la función. Si el destino o el portapapeles cambian antes del envío, o si el envío falla, el elemento sigue en la cola. Se conserva cualquier copia posterior. No se recuperan las copias sobrescritas entre dos comprobaciones del portapapeles."
       },
       "capture": {
         "title": "Captura y edita la pantalla",
@@ -345,6 +364,7 @@ export const es = createCatalog({
         "entry": "Barra de menús → Captura/Grabación; Ajustes → Grabación → Estudio.",
         "steps": [
           "Captura una región o ventana; edita, copia, guarda o deposita en la bandeja.",
+          "«Conservar capturas editables» está activado de forma predeterminada. Elige «Seguir editando» en la tarjeta de la captura en la bandeja. «Aplicar cambios» actualiza el mismo elemento y mantiene abierto el editor. Al activar la opción, la imagen original y las anotaciones se guardan en este Mac. Al eliminar la captura guardada también se eliminan esos datos. La copia y la exportación usan el PNG final. Si desactivas la opción, las nuevas capturas se guardan solo en PNG y se conservan los originales anteriores. Usa «Cuentagotas» para elegir un color y copiar su código HEX. Al copiar la imagen o un color, la Isla dinámica muestra «Copiado en el portapapeles».",
           "Elige pantalla, ventana o región y activa solo las fuentes de audio/cámara necesarias.",
           "Detén la grabación, edita y previsualiza en el estudio, y exporta el formato elegido."
         ],
@@ -403,7 +423,8 @@ export const es = createCatalog({
           "Activa una herramienta local compatible o informa una tarea con zislactl según la referencia CLI.",
           "Activa la supervisión del proveedor y elige por separado la supervisión y visualización de Gemini y Claude/GPT en Antigravity. Para Gemini App, inicia sesión con la misma cuenta de Google en gemini.google.com/usage y guarda su Cookie en las credenciales de cuota web; selecciona Gemini CLI por separado.",
           "Consulta muestreo, reinicio y avisos de cuota; revisa el historial o exporta .xlsx.",
-          "La supervisión de IA muestra los bots de Rakazo Desktop en ejecución. Zisla importa el historial de tokens de la instalación nativa en Pi incluso con la aplicación de escritorio cerrada. Grok Build importa turnos completados desde ~/.grok/sessions. Se conservan las fechas y los modelos originales sin duplicar el uso al volver a analizarlo."
+          "La supervisión de IA muestra los bots de Rakazo Desktop en ejecución. Zisla importa el historial de tokens de la instalación nativa en Pi incluso con la aplicación de escritorio cerrada. Grok Build importa turnos completados desde ~/.grok/sessions. Se conservan las fechas y los modelos originales sin duplicar el uso al volver a analizarlo.",
+          "Las tarjetas de estado enviadas con zislactl aparecen directamente en Inicio de la isla, con una acción rápida opcional. Usa card-update para actualizar la tarjeta con el mismo ID, card-list para listar las tarjetas activas y card-remove para retirar una tarjeta. Cada tarjeta se muestra hasta que vence o se retira."
         ],
         "shortcuts": "Usa el monitor o Ajustes, sin atajo global fijo. zislactl acepta los argumentos documentados.",
         "permissions": "La detección local lee estados estructurados. Las cuotas consultan al proveedor; la edición IA opcional usa el modelo o CLI elegido.",
@@ -448,6 +469,19 @@ export const es = createCatalog({
         "shortcuts": "Command+Tab cambia de app. Las notas usan Command mantenido por defecto, configurable en Ajustes.",
         "permissions": "Vistas: Accesibilidad y Grabación de pantalla. Detectar ventanas usa Accesibilidad; capturas adjuntas Grabación de pantalla.",
         "output": "Notas y capturas en datos locales de bandeja bajo ~/Library/Application Support/zisla."
+      },
+      "timed-idle-sleep": {
+        "title": "Mac y pantalla activos (temporizador)",
+        "summary": "Mantén la pantalla encendida e impide el reposo por inactividad o con la tapa cerrada durante el tiempo que elijas.",
+        "entry": "Ajustes → Funciones → Herramientas y monitorización",
+        "steps": [
+          "Activa «Caja de Herramientas» si está desactivada. «Mac y pantalla activos (temporizador)» está activado por defecto.",
+          "Abre la Caja de Herramientas y pulsa «Mac y pantalla activos (temporizador)». Elige la duración y pulsa «Iniciar». La duración por defecto es de 30 minutos.",
+          "Consulta el tiempo restante en la Caja de Herramientas. El temporizador mantiene la pantalla encendida e impide el reposo por inactividad o con la tapa cerrada aunque desactives «Mantener Pantalla Activa». Pulsa × para terminar antes o espera a que se agote el tiempo."
+        ],
+        "shortcuts": "Pulsa Retorno en un campo de duración para iniciar el temporizador.",
+        "permissions": "Concede la autorización de administrador si se solicita. La pantalla integrada puede apagarse al cerrar la tapa.",
+        "output": "El temporizador revierte los cambios que hizo en el ajuste de reposo al vencer el plazo, al cancelarlo, al desactivar la función o al salir de zisla si «Mantener Pantalla Activa» está desactivado. Las demás solicitudes de energía activas siguen vigentes mientras la app esté abierta. «Mantener Pantalla Activa» puede dejar desactivado el ajuste de reposo del sistema al salir."
       },
       "desktop-pins": {
         "title": "Elementos fijados al escritorio",

@@ -562,6 +562,7 @@ final class AppModel: ObservableObject {
     let settingsStore = FeatureSettingsStore()
     let languageStore = AppLanguageStore()
     let aiMonitor = AIStateMonitor()
+    let scriptStatusMonitor = ScriptStatusMonitor()
     let aiAccountBalanceCookieInputs = AppModel.makeAccountBalanceCookieInputs()
 
     static func makeAccountBalanceCookieInputs(
@@ -580,6 +581,7 @@ final class AppModel: ObservableObject {
     private lazy var meetingCountdown = MeetingCountdownController(calendar: calendar, queue: notices,
                                                                    settings: settingsStore, language: languageStore)
     let shelf = FileShelfStore()
+    private var shelfScreenshotEditors: [UUID: ScreenshotEditorWindowController] = [:]
     lazy var desktopPins = DesktopPinController(model: self)
     lazy var shelfContextActions = ShelfContextActions(shelf: shelf)
     @Published var selectedShelfCategory: FileShelfCategory = .all
@@ -590,6 +592,7 @@ final class AppModel: ObservableObject {
     let clipboardMonitor = ClipboardLinkMonitor()
     let clipboardHistory = ClipboardHistoryStore(imageTextRecognizer: { try await ClipboardImageTextRecognition.recognize($0) })
     let clipboardHistoryMonitor = ClipboardHistoryMonitor()
+    lazy var clipboardPasteQueue = ClipboardPasteQueue(monitor: clipboardHistoryMonitor)
     /// Copy assistant: recognizes copied content and shows a toast with a next-step action.
     let clipboardAssistant = ClipboardAssistantController()
     let pomodoro = PomodoroService()
@@ -732,6 +735,9 @@ final class AppModel: ObservableObject {
     }()
     private let downloadService = DownloadService()
     private let hotkeyManager = GlobalHotkeyManager()
+    private let clipboardPasteQueueHotkeyManagers: [ClipboardPasteQueueShortcutAction: GlobalHotkeyManager] =
+        Dictionary(uniqueKeysWithValues: ClipboardPasteQueueShortcutAction.allCases.map { ($0, GlobalHotkeyManager()) })
+    private var registeredClipboardPasteQueueHotkeys: [ClipboardPasteQueueShortcutAction: VoiceInputHotkeyPreset] = [:]
     private let windowPreview = WindowPreviewController()
     private let voicePostProcessingQueue = VoicePostProcessingQueue()
     /// Serial voice-processing runs share one pair of wing notices; removed when the last run finishes.
@@ -858,12 +864,36 @@ final class AppModel: ObservableObject {
             .store(in: &cancellables)
         clipboardHistoryMonitor.onContentCaptured = { [weak self] content, sourceApp in
             guard let self else { return }
+            let changeCount = self.clipboardHistoryMonitor.lastPasteboardChangeCount
+            let settings = self.settingsStore.settings
+            if settings.clipboardPasteQueueEnabled {
+                self.clipboardPasteQueue.collect(content, from: sourceApp, excluding: settings.clipboardAssistantBlacklist)
+            }
+            guard settings.clipboardHistoryEnabled || settings.clipboardAssistantEnabled else { return }
             self.dailyBriefing.recordActivity(.clipboardCaptured)
-            if self.settingsStore.settings.clipboardHistoryEnabled {
+            if settings.clipboardHistoryEnabled {
                 _ = self.clipboardHistory.record(content, sourceApp: sourceApp)
             }
+            guard let changeCount, !self.clipboardPasteQueue.suppressesQuickActions(for: changeCount) else { return }
             self.handleCapturedClipboardContent(content)
         }
+        clipboardMonitor.shouldIgnoreChange = { [weak self] changeCount in
+            guard let queue = self?.clipboardPasteQueue else { return false }
+            return queue.ownsChange(changeCount) || queue.suppressesQuickActions(for: changeCount)
+        }
+        clipboardPasteQueue.onCollectionEvent = { [weak self] event in
+            guard let self else { return }
+            if case .started = event {
+                self.clipboardAssistantDetectionTask?.cancel()
+                self.islandClipboardHandoff.cancel()
+            }
+            self.transientMessage = ClipboardPasteQueuePresentation.collectionMessage(event, locale: self.languageStore.language.locale)
+        }
+        clipboardPasteQueue.$feedback.compactMap { $0 }
+            .sink { [weak self] feedback in
+                self?.transientMessage = AppLocalization.text(ClipboardPasteQueuePresentation.feedbackKey(feedback))
+            }
+            .store(in: &cancellables)
         let recordActivity: DailyBriefingActivityHandler = { [weak self] activity, count, seconds, date in
             self?.dailyBriefing.recordActivity(activity, count: count, focusSeconds: seconds, at: date)
         }
@@ -921,6 +951,9 @@ final class AppModel: ObservableObject {
             self?.transientMessage = message
         }
         .store(in: &cancellables)
+
+        Self.observeTimedIdleSleepSettings(settingsStore, powerAssertions: powerAssertions)
+            .store(in: &cancellables)
 
         aiResultSweep.$current
             .sink { [weak self] sweep in
@@ -1145,6 +1178,7 @@ final class AppModel: ObservableObject {
         Publishers.MergeMany(
             pomodoro.objectWillChange.eraseToAnyPublisher(),
             aiMonitor.$state.map { _ in () }.eraseToAnyPublisher(),
+            scriptStatusMonitor.$cards.map(\.count).removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             settingsStore.$settings.map { _ in () }.eraseToAnyPublisher(),
             $downloadState.map { _ in () }.eraseToAnyPublisher(),
             browserDownloads.$snapshots.map { _ in () }.eraseToAnyPublisher(),
@@ -1163,25 +1197,26 @@ final class AppModel: ObservableObject {
         refreshDashboardPresentation()
     }
 
-    /// Mirrors the dashboard's rendered cards so the island height stays in sync.
-    private func refreshDashboardPresentation() {
+    var dashboardMediaItem: NowPlayingSnapshot? {
+        guard settingsStore.settings.mediaEnabled, let snapshot = media.snapshot, snapshot.isPlaying else { return nil }
+        return snapshot
+    }
+
+    var activeDashboardCardCount: Int {
         let settings = settingsStore.settings
-        let hasPomodoro = pomodoro.phase != .idle
         let aiCardCount = DashboardAIWorkSummary.groups(
             from: aiMonitor.state.tasks, enabled: settings.aiProgressEnabled
         ).count
         let browserDownloadCount = settings.showsBrowserDownloadProgress
             ? browserDownloads.snapshots.count : 0
-        let cardCount = [hasPomodoro, hasActiveDownloads].filter { $0 }.count
+        return [pomodoro.phase != .idle, dashboardMediaItem != nil, hasActiveDownloads].filter { $0 }.count
             + aiCardCount + browserDownloadCount + notices.screenRecordingOperations.count
-        if dashboardCardCount != cardCount {
-            dashboardCardCount = cardCount
-        }
+            + scriptStatusMonitor.cards.count
     }
 
-    func synchronizeDashboardCardCount(_ count: Int) {
-        guard dashboardCardCount != count else { return }
-        dashboardCardCount = count
+    private func refreshDashboardPresentation() {
+        let count = activeDashboardCardCount
+        if dashboardCardCount != count { dashboardCardCount = count }
     }
 
     @Published private(set) var isFirstLaunchOnboardingActive = false
@@ -1267,7 +1302,6 @@ final class AppModel: ObservableObject {
 
     /// Opens System Settings at the accessibility pane (and fires the system grant prompt).
     func openAssistantAccessibilitySettings() {
-        guard !assistantAccessibilityGranted else { return }
         _ = AccessibilityPermission.promptIfNeeded()
         guard let url = URL(
             string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
@@ -1377,6 +1411,8 @@ final class AppModel: ObservableObject {
         backgroundSounds.stopLifecycleMonitoring()
         backgroundSounds.stop()
         hotkeyManager.unregister()
+        clipboardPasteQueue.stop()
+        unregisterAllClipboardPasteQueueHotkeys()
         clipboardMonitor.setEnabled(false)
         clipboardHistoryMonitor.setEnabled(false)
         clipboardAssistant.setTriggers(hotkey: nil, mouseButton: nil, dismissHotkey: nil)
@@ -1384,6 +1420,7 @@ final class AppModel: ObservableObject {
         clipboardAssistant.dismiss()
         Task { [downloadService] in await downloadService.cancelAll() }
         aiMonitor.stop()
+        scriptStatusMonitor.setEnabled(false)
         aiAgent.stop()
         media.stop()
         applicationVolumes.stop()
@@ -1460,6 +1497,18 @@ final class AppModel: ObservableObject {
             .compactMap { $0 }
             .map { AppLocalization.text($0) }
             .sink(receiveValue: onMessage)
+    }
+
+    static func observeTimedIdleSleepSettings(
+        _ settingsStore: FeatureSettingsStore,
+        powerAssertions: PowerAssertionController
+    ) -> AnyCancellable {
+        settingsStore.$settings
+            .map { $0.toolboxEnabled && $0.timedIdleSleepPreventionEnabled }
+            .removeDuplicates()
+            .sink { [weak powerAssertions] enabled in
+                powerAssertions?.setTimedIdleSleepPreventionEnabled(enabled)
+            }
     }
 
     /// The island shows `transientMessage` as a row protruding under the pill, so it has to recycle
@@ -1901,9 +1950,45 @@ final class AppModel: ObservableObject {
         transientMessage = AppLocalization.text("已复制到剪贴板")
     }
 
-    func stashScreenshot(_ data: Data, metadata: ShelfScreenshotMetadata) throws {
-        try shelf.stashScreenshot(png: data, metadata: metadata)
-        transientMessage = AppLocalization.text("已加入 %ld 个项目", 1)
+    func stashScreenshot(_ data: Data, metadata: ShelfScreenshotMetadata, editData: Data?, replacing id: UUID? = nil) throws {
+        let item = try shelf.stashScreenshot(png: data, metadata: metadata, editData: editData, replacing: id)
+        if id == nil {
+            transientMessage = AppLocalization.text("已加入 %ld 个项目", 1)
+        } else if contextNoteEditor.screenshot?.id == item.id {
+            do { try contextNoteEditor.openScreenshot(item, in: shelf) }
+            catch {
+                contextNoteEditor.close()
+                transientMessage = error.localizedDescription
+            }
+        }
+    }
+
+    func canEditShelfScreenshot(_ item: FileShelfItem) -> Bool {
+        item.hasEditableScreenshot && settingsStore.settings.screenshotEditableStashEnabled
+    }
+
+    func editShelfScreenshot(_ item: FileShelfItem) {
+        guard canEditShelfScreenshot(item), let metadata = item.screenshotMetadata else { return }
+        let id = item.id
+        if let editor = shelfScreenshotEditors[id] {
+            editor.present()
+            return
+        }
+        do {
+            let editor = try ScreenshotEditorWindowController(
+                editData: shelf.screenshotEditData(id: id), metadata: metadata, settingsStore: settingsStore,
+                onStash: { [weak self] png, metadata, editData in
+                    guard let self else { throw CocoaError(.fileWriteUnknown) }
+                    try self.stashScreenshot(png, metadata: metadata, editData: editData, replacing: id)
+                },
+                onCopyFeedback: { [weak self] in self?.transientMessage = AppLocalization.text("已复制到剪贴板") },
+                onClose: { [weak self] in self?.shelfScreenshotEditors.removeValue(forKey: id) }
+            )
+            shelfScreenshotEditors[id] = editor
+            editor.present()
+        } catch {
+            transientMessage = error.localizedDescription
+        }
     }
 
     func saveShelfScreenshot(_ item: FileShelfItem) {
@@ -2060,6 +2145,188 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func pasteNextClipboardQueueItem() {
+        let settings = settingsStore.settings
+        guard settings.clipboardPasteQueueEnabled else { return }
+        clipboardPasteQueue.pasteNext()
+    }
+
+    func setClipboardPasteQueueHotkey(
+        _ candidate: VoiceInputHotkeyPreset?,
+        for action: ClipboardPasteQueueShortcutAction
+    ) {
+        var settings = settingsStore.settings
+        var notice = transientMessage
+        Self.applyClipboardPasteQueueShortcut(
+            candidate,
+            for: action,
+            settings: &settings,
+            locale: languageStore.language.locale,
+            transientMessage: &notice,
+            register: { @MainActor [weak self] hotkey in
+                self?.registerClipboardPasteQueueHotkey(hotkey, for: action) ?? .registrationFailed
+            },
+            unregister: { @MainActor [weak self] in
+                self?.unregisterClipboardPasteQueueHotkey(for: action)
+            }
+        )
+        if transientMessage != notice {
+            transientMessage = notice
+        }
+        if settingsStore.settings != settings {
+            settingsStore.settings = settings
+        }
+    }
+
+    static func applyClipboardPasteQueueShortcut(
+        _ candidate: VoiceInputHotkeyPreset?,
+        for action: ClipboardPasteQueueShortcutAction,
+        settings: inout FeatureSettings,
+        locale: Locale,
+        transientMessage: inout String?,
+        isSystemShortcut: @MainActor (VoiceInputHotkeyPreset) -> Bool = GlobalHotkeyManager.isSystemShortcut,
+        register: @MainActor (VoiceInputHotkeyPreset) -> GlobalHotkeyRegistrationResult,
+        unregister: @MainActor () -> Void
+    ) {
+        let shouldRegister = settings.clipboardPasteQueueEnabled
+        let outcome = ClipboardPasteQueuePresentation.applyShortcutChange(
+            candidate,
+            for: action,
+            settings: &settings,
+            locale: locale,
+            isSystemShortcut: isSystemShortcut,
+            register: { hotkey in shouldRegister ? register(hotkey) : .registered }
+        )
+        switch outcome {
+        case .cleared:
+            unregister()
+        case .saved:
+            break
+        case .rejected(let message):
+            unregister()
+            transientMessage = message
+        }
+    }
+
+    static func syncClipboardPasteQueueShortcuts(
+        settings: FeatureSettings,
+        locale: Locale,
+        transientMessage: inout String?,
+        isSystemShortcut: @MainActor (VoiceInputHotkeyPreset) -> Bool = GlobalHotkeyManager.isSystemShortcut,
+        register: @MainActor (VoiceInputHotkeyPreset, ClipboardPasteQueueShortcutAction) -> GlobalHotkeyRegistrationResult,
+        unregister: @MainActor (ClipboardPasteQueueShortcutAction) -> Void,
+        unregisterAll: @MainActor () -> Void
+    ) -> [(ClipboardPasteQueueShortcutAction, VoiceInputHotkeyPreset)] {
+        guard settings.clipboardPasteQueueEnabled else {
+            unregisterAll()
+            return []
+        }
+        var updatedSettings = settings
+        var rejectedActions: [(ClipboardPasteQueueShortcutAction, VoiceInputHotkeyPreset)] = []
+        var latestError: String?
+        for action in ClipboardPasteQueueShortcutAction.allCases {
+            guard let hotkey = updatedSettings.clipboardPasteQueueHotkey(for: action) else {
+                unregister(action)
+                continue
+            }
+            let outcome = ClipboardPasteQueuePresentation.applyShortcutChange(
+                hotkey,
+                for: action,
+                settings: &updatedSettings,
+                locale: locale,
+                isSystemShortcut: isSystemShortcut,
+                register: { normalized in register(normalized, action) }
+            )
+            if case .rejected(let message) = outcome {
+                unregister(action)
+                rejectedActions.append((action, hotkey))
+                latestError = message
+            }
+        }
+        if let latestError {
+            transientMessage = latestError
+        }
+        return rejectedActions
+    }
+
+    private func performClipboardPasteQueueAction(_ action: ClipboardPasteQueueShortcutAction) {
+        guard settingsStore.settings.clipboardPasteQueueEnabled else { return }
+        switch action {
+        case .toggleCollection:
+            clipboardPasteQueue.toggleCollection()
+        case .pasteNext:
+            pasteNextClipboardQueueItem()
+        case .clear:
+            clipboardPasteQueue.cancel()
+        }
+    }
+
+    private func updateClipboardPasteQueueShortcuts(settings: FeatureSettings) {
+        var notice = transientMessage
+        let rejectedActions = Self.syncClipboardPasteQueueShortcuts(
+            settings: settings,
+            locale: languageStore.language.locale,
+            transientMessage: &notice,
+            register: { @MainActor [weak self] normalized, action in
+                self?.registerClipboardPasteQueueHotkey(normalized, for: action) ?? .registrationFailed
+            },
+            unregister: { @MainActor [weak self] action in
+                self?.unregisterClipboardPasteQueueHotkey(for: action)
+            },
+            unregisterAll: { @MainActor [weak self] in
+                self?.unregisterAllClipboardPasteQueueHotkeys()
+            }
+        )
+        if transientMessage != notice {
+            transientMessage = notice
+        }
+        if !rejectedActions.isEmpty {
+            var current = settingsStore.settings
+            var changed = false
+            for (action, rejectedHotkey) in rejectedActions
+                where current.clipboardPasteQueueHotkey(for: action) == rejectedHotkey {
+                current.setClipboardPasteQueueHotkey(nil, for: action)
+                changed = true
+            }
+            if changed {
+                settingsStore.settings = current
+            }
+        }
+    }
+
+    private func registerClipboardPasteQueueHotkey(
+        _ hotkey: VoiceInputHotkeyPreset,
+        for action: ClipboardPasteQueueShortcutAction
+    ) -> GlobalHotkeyRegistrationResult {
+        if registeredClipboardPasteQueueHotkeys[action] == hotkey {
+            return .registered
+        }
+        guard let manager = clipboardPasteQueueHotkeyManagers[action] else {
+            return .registrationFailed
+        }
+        let result = manager.register(keyCode: hotkey.keyCode, modifiers: hotkey.carbonModifiers) { [weak self] in
+            self?.performClipboardPasteQueueAction(action)
+        }
+        if result == .registered {
+            registeredClipboardPasteQueueHotkeys[action] = hotkey
+        } else {
+            registeredClipboardPasteQueueHotkeys.removeValue(forKey: action)
+        }
+        return result
+    }
+
+    private func unregisterClipboardPasteQueueHotkey(for action: ClipboardPasteQueueShortcutAction) {
+        clipboardPasteQueueHotkeyManagers[action]?.unregister()
+        registeredClipboardPasteQueueHotkeys.removeValue(forKey: action)
+    }
+
+    private func unregisterAllClipboardPasteQueueHotkeys() {
+        for manager in clipboardPasteQueueHotkeyManagers.values {
+            manager.unregister()
+        }
+        registeredClipboardPasteQueueHotkeys.removeAll()
+    }
+
     func copyClipboardHistoryItem(_ item: ClipboardHistoryItem) {
         guard ClipboardHistoryPasteboard.write(item) else {
             transientMessage = AppLocalization.text("无法写入剪贴板")
@@ -2163,7 +2430,7 @@ final class AppModel: ObservableObject {
         // WebKit can finish copying after the pointer has already collapsed the island.
         defer { clipboardHistoryMonitor.pollNow() }
         guard settingsStore.settings.clipboardAssistantEnabled,
-              isIslandVisible, !isExternalDragging,
+              !clipboardPasteQueue.isCollecting, isIslandVisible, !isExternalDragging,
               !voiceInput.isRecording, !voiceInput.isPreparing else { return }
         islandClipboardHandoff.noteDidCopy()
         islandCollapseRequested = true
@@ -2224,7 +2491,7 @@ final class AppModel: ObservableObject {
         sourceApplication: NSRunningApplication?
     ) {
         clipboardAssistantDetectionTask = Task { [weak self] in
-            guard let self else { return }
+            guard let self, !Task.isCancelled else { return }
             let result = await presentClipboardAssistant(for: content, sourceApplication: sourceApplication)
             guard !Task.isCancelled else { return }
             switch result {
@@ -2249,8 +2516,10 @@ final class AppModel: ObservableObject {
             clipboardAssistant.dismiss(animated: false)
             return .unavailable
         }
-        if let suppressed = suppressedAssistantChangeCount,
-           suppressed == NSPasteboard.general.changeCount {
+        if Self.isAssistantPresentationSuppressed(
+            changeCount: NSPasteboard.general.changeCount,
+            suppressedChangeCount: suppressedAssistantChangeCount
+        ) {
             return .ignored
         }
         // The frontmost app at capture time is the app the user copied from.
@@ -2270,7 +2539,7 @@ final class AppModel: ObservableObject {
               settings == settingsStore.settings,
               !voiceInput.isRecording, !voiceInput.isPreparing, !isIslandVisible else { return .ignored }
         let shellCommandWasResolved = shellCommand != nil
-        let result = await ClipboardAssistantDetector.detectInBackground(
+        var result = await ClipboardAssistantDetector.detectInBackground(
             content: content,
             enabledKinds: enabledKinds,
             offersDownload: settings.downloaderEnabled,
@@ -2284,6 +2553,15 @@ final class AppModel: ObservableObject {
         guard !Task.isCancelled, changeCount == NSPasteboard.general.changeCount,
               settings == settingsStore.settings,
               !voiceInput.isRecording, !voiceInput.isPreparing, !isIslandVisible else { return .ignored }
+        if Self.shouldLookupSavedContent(for: result, enabledKinds: enabledKinds),
+           case .text(let rawText) = content,
+           let match = await findSavedContentMatch(for: rawText, settings: settings) {
+            guard !Task.isCancelled, changeCount == NSPasteboard.general.changeCount,
+                  settings == settingsStore.settings,
+                  !voiceInput.isRecording, !voiceInput.isPreparing, !isIslandVisible else { return .ignored }
+            let query = ClipboardAssistantSavedContentMatcher.normalizedQuery(from: rawText) ?? rawText
+            result = ClipboardAssistantDetector.savedContentMatchDetection(for: query, match: match)
+        }
         guard var detection = result else { return .unavailable }
         detection = Self.augmentedClipboardAssistantDetection(
             detection,
@@ -2304,6 +2582,56 @@ final class AppModel: ObservableObject {
             presentationGeneration: presentationGeneration
         )
         return .presented
+    }
+
+    static func shouldLookupSavedContent(
+        for initialDetection: ClipboardAssistantDetection?,
+        enabledKinds: Set<ClipboardAssistantKind>
+    ) -> Bool {
+        guard enabledKinds.contains(.savedContentMatch) else { return false }
+        guard let initialDetection else { return true }
+        return initialDetection.kind == .text || initialDetection.kind == .nonSystemLanguageText
+    }
+
+    static func isAssistantPresentationSuppressed(
+        changeCount: Int,
+        suppressedChangeCount: Int?
+    ) -> Bool {
+        suppressedChangeCount == changeCount
+    }
+
+    static func writeClipboardAssistantText(
+        _ text: String,
+        to pasteboard: NSPasteboard = .general,
+        suppressedChangeCount: inout Int?
+    ) -> Bool {
+        guard ClipboardHistoryPasteboard.write(.text(text), to: pasteboard) else {
+            return false
+        }
+        suppressedChangeCount = pasteboard.changeCount
+        return true
+    }
+
+    private func findSavedContentMatch(
+        for rawText: String,
+        settings: FeatureSettings
+    ) async -> ClipboardAssistantSavedContentMatch? {
+        let quickNotes = self.quickNotes
+        let clipboardHistory = self.clipboardHistory
+        let searchNotesEnabled = settings.quickNotesEnabled
+        let searchClipboardEnabled = settings.clipboardHistoryEnabled
+        return await ClipboardAssistantSavedContentMatcher.findMatch(
+            for: rawText,
+            priority: settings.clipboardAssistantSavedContentPriority,
+            searchQuickNotes: { query in
+                guard searchNotesEnabled else { return nil }
+                return await quickNotes.findMatchingSavedContent(for: query)
+            },
+            searchClipboardHistory: { query in
+                guard searchClipboardEnabled else { return nil }
+                return await clipboardHistory.findMatchingSavedContent(for: query)
+            }
+        )
     }
 
     func presentContextNoteReminder(_ item: FileShelfItem, at point: CGPoint) -> Bool {
@@ -2646,11 +2974,13 @@ final class AppModel: ObservableObject {
                 openSystemMail(to: address)
             }
         case .copyText(let text), .copyFullExpression(let text), .copyEmoji(let text):
-            guard ClipboardHistoryPasteboard.write(.text(text)) else {
+            guard Self.writeClipboardAssistantText(
+                text,
+                suppressedChangeCount: &suppressedAssistantChangeCount
+            ) else {
                 transientMessage = clipboardAssistantMessage("无法完成操作")
                 return
             }
-            suppressedAssistantChangeCount = NSPasteboard.general.changeCount
             transientMessage = clipboardAssistantMessage("已复制")
         case .callPhone(let number):
             if let url = URL(string: "tel:\(number)") {
@@ -3561,6 +3891,7 @@ final class AppModel: ObservableObject {
         )
         configureVoiceRecordingCleanup(policy: settings.voiceRecordingCleanupPolicy)
         clipboardHistory.configureCleanup(policy: settings.clipboardHistoryCleanupPolicy)
+        scriptStatusMonitor.setEnabled(true)
         if settings.aiProgressEnabled {
             aiMonitor.configureAccountBalanceProviders(settings.aiAccountBalanceMonitoredProviders,
                                                        qoderRegions: settings.aiAccountBalanceQoderRegions,
@@ -3678,14 +4009,14 @@ final class AppModel: ObservableObject {
             pomodoro.stop()
             screenCleaning.stopAll()
             cleaningPowerState = nil
-            powerAssertions.releaseAll()
+            powerAssertions.releaseAll(preservingTimedSleepRestore: true)
         }
         if selectedModule == .agenda { refreshAgendaIfEnabled() }
         clipboardMonitor.setEnabled(
-            settings.clipboardDetectionEnabled
+            settings.clipboardAssistantEnabled
         )
         clipboardHistory.setImageRecognitionEnabled(settings.clipboardHistoryEnabled)
-        // The shared pasteboard monitor feeds both history recording and the copy assistant.
+        clipboardPasteQueue.setEnabled(settings.clipboardPasteQueueEnabled)
         clipboardHistoryMonitor.setEnabled(
             settings.clipboardHistoryEnabled || settings.clipboardAssistantEnabled
         )
@@ -3764,6 +4095,7 @@ final class AppModel: ObservableObject {
             hotkeyManager.unregister()
         }
         systemAVControls.configure(from: settings)
+        updateClipboardPasteQueueShortcuts(settings: settings)
         refreshToolboxReminderNotice()
 
     }
@@ -4689,6 +5021,7 @@ final class AppModel: ObservableObject {
             clearToolboxReminderNotices()
             return
         }
+        let timedKeepAwake = powerAssertions.timedIdleSleepDeadline != nil
         guard Self.shouldPresentToolboxReminder(settings: settings, hasMedia: media.snapshot != nil),
               let content = ToolboxReminder.content(
                   isScreenCleaning: screenCleaning.isScreenCleaning,
@@ -4696,8 +5029,8 @@ final class AppModel: ObservableObject {
                   pomodoroMode: pomodoro.mode,
                   pomodoroPhase: pomodoro.phase,
                   pomodoroClock: pomodoro.displayClock,
-                  keepDisplayAwake: powerAssertions.keepDisplayAwake,
-                  preventIdleSystemSleep: powerAssertions.preventIdleSystemSleep
+                  keepDisplayAwake: powerAssertions.keepDisplayAwake || timedKeepAwake,
+                  preventIdleSystemSleep: powerAssertions.preventIdleSystemSleep || timedKeepAwake
               )
         else {
             clearToolboxReminderNotices()

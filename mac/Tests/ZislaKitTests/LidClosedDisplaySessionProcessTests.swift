@@ -6,8 +6,8 @@ import Testing
 struct LidClosedDisplaySessionProcessTests {
     private static let script = #"""
     printf 'ready\n'
-    while IFS= read -r request; do
-        [ "$request" = stop ] || exit 1
+    while IFS= read -r -n 1 request; do
+        [ "$request" = s ] || exit 1
         printf 'restored\n'
         exit 0
     done
@@ -23,6 +23,16 @@ struct LidClosedDisplaySessionProcessTests {
             let session = try launcher.start()
             try session.stop()
         }
+    }
+
+    @Test
+    func timedStartupSelectsTheTemporaryHelperMode() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let launcher = fixture.launcher(script: "test \"$1\" = timed || exit 1\n" + Self.script)
+        let session = try launcher.start(mode: .timed)
+
+        try session.stop()
     }
 
     @Test

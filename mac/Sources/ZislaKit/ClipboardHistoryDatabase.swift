@@ -134,6 +134,51 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
         }
     }
 
+    /// Streams saved text entries in pinned-first, newest-first order and exits on the first match.
+    func firstTextEntry(
+        matching predicate: @escaping @Sendable (String) -> Bool
+    ) async throws -> String? {
+        try await withCheckedThrowingContinuation { continuation in
+            queue.async { [self] in
+                do {
+                    guard FileManager.default.fileExists(atPath: storageURL.path) else {
+                        continuation.resume(returning: nil)
+                        return
+                    }
+                    let db = try database()
+                    let statement = try prepare(
+                        """
+                        SELECT text_value
+                        FROM clipboard_history
+                        WHERE content_type = 0 AND text_value IS NOT NULL
+                        ORDER BY is_pinned DESC, last_copied_at DESC
+                        """,
+                        on: db
+                    )
+                    defer { sqlite3_finalize(statement) }
+                    while true {
+                        switch sqlite3_step(statement) {
+                        case SQLITE_ROW:
+                            if let text = textColumn(statement, index: 0), predicate(text) {
+                                continuation.resume(returning: text)
+                                return
+                            }
+                        case SQLITE_DONE:
+                            continuation.resume(returning: nil)
+                            return
+                        default:
+                            throw ClipboardHistoryDatabaseError(
+                                message: sqliteMessage(db, fallback: AppLocalization.text("无法读取剪贴板数据库"))
+                            )
+                        }
+                    }
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
     func persist(
         _ mutations: [ClipboardHistoryMutation],
         completion: @escaping @MainActor @Sendable (String?) -> Void
