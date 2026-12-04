@@ -8,9 +8,9 @@ O estado oculto não tem uma janela transparente. `PointerEdgeMonitor` instala o
 
 Cada tela tem uma identidade estável combinando `NSScreenNumber` com seu `CGDirectDisplayID`. O layout é ancorado em `screen.frame.maxY`, permitindo coordenadas negativas, telas empilhadas verticalmente e telas externas sem recorte.
 
-Com várias telas conectadas, Ajustes → Geral → Modos de tela permite escolher para cada tela o modo Dynamic Island (posição da câmera ou personalizada), o modo notch ou ocultar. Com uma tela, esse ajuste fica oculto e vale a aparência global; ao reconectar, as configurações salvas de cada tela são restauradas. Expandir a ilha, usar ações rápidas, gravar e exibir mensagens temporárias substitui apenas a ilha da própria tela. Escolha em quais telas as notificações de atividade aparecem.
+Com várias telas conectadas, Ajustes → Geral → Modos de tela permite escolher para cada tela o modo Dynamic Island (posição da câmera ou personalizada), o modo notch ou ocultar. Com uma tela, esse ajuste fica oculto e vale a aparência global; ao reconectar, as configurações salvas de cada tela são restauradas. Expandir a ilha, usar ações rápidas, gravar e exibir mensagens temporárias substitui apenas a ilha da própria tela. Escolha em quais telas as notificações de atividade aparecem. Escolha separadamente preto, vidro fosco ou Liquid Glass para a ilha recolhida de cada tela em que ela aparece. Telas sem uma seleção própria usam o material global.
 
-Em Ajustes → Notificações e bem-estar, ative “Mostrar ilha quando inativa” para exibir uma ilha preta no modo de recorte ou na posição da câmera quando não houver atividades. Desative a opção para ocultar a ilha inativa. Ilhas em posições personalizadas continuam visíveis. Se as telas usarem modos diferentes, o ajuste indica onde se aplica.
+Em Ajustes → Notificações e bem-estar, ative “Mostrar ilha quando inativa” para exibir uma ilha com o material escolhido para o estado recolhido no modo de recorte ou na posição da câmera quando não houver atividades. Desative a opção para ocultar a ilha inativa. Ilhas em posições personalizadas continuam visíveis. Se as telas usarem modos diferentes, o ajuste indica onde se aplica.
 
 ## Janela
 
@@ -26,6 +26,10 @@ Os painéis esquerdo e direito de notificação são criados sob demanda e ocult
 Os cartões usam painéis sem ativação. Por padrão, ficam acima dos ícones da mesa e abaixo das janelas normais. Zisla guarda os itens em desktop-pins na sua pasta de dados. Prateleira, notas e calendário mantêm referências aos itens originais. A área de transferência mantém uma cópia local.
 
 A paleta usa um painel independente que não ativa o aplicativo. Ao abri-lo de forma explícita, você dá o foco do teclado a ele. Com a integração ativa, a seleção passa o UUID selecionado como argumento separado a `/usr/bin/shortcuts`. O Zisla inclui a paleta nas imagens das telas e fecha o painel antes de mostrar a interface de seleção da captura.
+
+## Transferência pela rede local
+
+A bandeja abre a escuta HTTP quando o usuário inicia o compartilhamento. A escuta usa um endereço IPv4 de Wi-Fi ou Ethernet e verifica a sub-rede do destinatário. A URL aleatória autoriza vários downloads da seleção até expirar. Cada download fecha a própria conexão. A escuta e o descritor são liberados quando o link expira, o compartilhamento é cancelado, a escuta ou a leitura falha ou o app é fechado. Os ZIPs temporários são removidos do diretório após a abertura.
 
 ## Estado e concorrência
 

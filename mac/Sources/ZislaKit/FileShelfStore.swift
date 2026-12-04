@@ -865,30 +865,75 @@ public enum FileShelfDropItem {
 }
 
 @MainActor
-final class FileShelfPromiseSession {
+public final class FileShelfPromiseSession {
+    public struct Output {
+        public enum Item {
+            case content(TransferPasteboardPayload)
+            case image(Data)
+            case promisedFile(URL)
+        }
+
+        public let items: [Item]
+        public let failures: [String]
+        public let snapshotDirectory: URL
+        public let isCancelled: Bool
+    }
+
     let stagingDirectory: URL
-    private let store: FileShelfStore
+    private let snapshotDirectory: URL
     private var items: [FileShelfDropItem]
-    private let completion: (Int) -> Void
+    private var completion: ((Output) -> Void)?
+    private var onLateCleanupError: ((Error) -> Void)?
     private var files: [Int: [URL]] = [:]
     private var seen = Set<URL>()
     private var receivedURLs: [Int: Set<URL>] = [:]
     private var receivedNames: [Int: [String: Int]] = [:]
     private var remaining = 0
     private var isStarting = true
-    private var failure: String?
-    private var finished = false
+    private var failures: [String] = []
     private var timeout: Task<Void, Never>?
 
-    init(store: FileShelfStore, items: [FileShelfDropItem], completion: @escaping (Int) -> Void) throws {
-        self.store = store
-        self.items = items
-        self.completion = completion
-        stagingDirectory = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-shelf-drop-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: stagingDirectory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+    convenience init(store: FileShelfStore, items: [FileShelfDropItem], completion: @escaping (Int) -> Void) throws {
+        try self.init(items: items) { output in
+            var failure = output.failures.last
+            var count = 0
+            for item in output.items {
+                switch item {
+                case let .content(payload):
+                    count += store.add(payloads: [payload])
+                case let .image(data):
+                    count += store.importImage(data)
+                case let .promisedFile(url):
+                    count += store.importPromisedFile(at: url, from: output.snapshotDirectory)
+                }
+                if let message = store.errorDescription { failure = message }
+            }
+            do { try FileManager.default.removeItem(at: output.snapshotDirectory) } catch { failure = error.localizedDescription }
+            if let failure { store.errorDescription = failure }
+            completion(count)
+        }
+        onLateCleanupError = { store.errorDescription = $0.localizedDescription }
     }
 
-    func start() {
+    /// The consumer owns the snapshot directory after completion.
+    public init(items: [FileShelfDropItem], temporaryDirectory: URL = FileManager.default.temporaryDirectory,
+                completion: @escaping (Output) -> Void) throws {
+        self.items = items
+        self.completion = completion
+        stagingDirectory = temporaryDirectory.appendingPathComponent("zisla-shelf-drop-\(UUID().uuidString)", isDirectory: true)
+        // Late AppKit callbacks may recreate their staging directory while the consumer reads the snapshots.
+        snapshotDirectory = temporaryDirectory.appendingPathComponent("zisla-shelf-snapshots-\(UUID().uuidString)", isDirectory: true)
+        let manager = FileManager.default
+        try manager.createDirectory(at: stagingDirectory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        do {
+            try manager.createDirectory(at: snapshotDirectory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        } catch {
+            try? manager.removeItem(at: stagingDirectory)
+            throw error
+        }
+    }
+
+    public func start() {
         for (index, item) in items.enumerated() {
             guard case .promise(let receiver) = item else { continue }
             // AppKit requires every receiver in one drag to share a destination.
@@ -909,14 +954,18 @@ final class FileShelfPromiseSession {
     }
 
     func expire() {
-        failure = CocoaError(.userCancelled).localizedDescription
+        failures.append(CocoaError(.userCancelled).localizedDescription)
         finish()
     }
 
+    public func cancel() {
+        finish(cancelled: true)
+    }
+
     func receive(_ url: URL, error: Error?, at index: Int) {
-        guard !finished else {
+        guard completion != nil else {
             if FileManager.default.fileExists(atPath: stagingDirectory.path) {
-                do { try FileManager.default.removeItem(at: stagingDirectory) } catch { store.errorDescription = error.localizedDescription }
+                do { try FileManager.default.removeItem(at: stagingDirectory) } catch { onLateCleanupError?(error) }
             }
             return
         }
@@ -932,7 +981,7 @@ final class FileShelfPromiseSession {
             receivedNames[index, default: [:]][name, default: 0] += 1
         }
         if let error {
-            failure = error.localizedDescription
+            failures.append(error.localizedDescription)
         } else if seen.insert(url.standardizedFileURL).inserted {
             let resolved = url.resolvingSymlinksInPath().standardizedFileURL
             let root = stagingDirectory.resolvingSymlinksInPath().standardizedFileURL
@@ -940,52 +989,41 @@ final class FileShelfPromiseSession {
                 guard url.isFileURL, resolved.path.hasPrefix(root.path + "/") else {
                     throw CocoaError(.fileReadNoPermission)
                 }
-                let snapshotDirectory = stagingDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-                try FileManager.default.createDirectory(at: snapshotDirectory, withIntermediateDirectories: false)
-                let snapshot = snapshotDirectory.appendingPathComponent(url.lastPathComponent)
+                let directory = snapshotDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+                let snapshot = directory.appendingPathComponent(url.lastPathComponent)
                 // Copy while the NSFilePromiseReceiver coordinated read is still active.
                 try FileManager.default.copyItem(at: url, to: snapshot)
                 files[index, default: []].append(snapshot)
             } catch {
-                failure = error.localizedDescription
+                failures.append(error.localizedDescription)
             }
         }
         remaining -= 1
         if remaining == 0, !isStarting { finish() }
     }
 
-    func finish() {
-        guard !finished else { return }
-        finished = true
+    func finish(cancelled: Bool = false) {
+        guard let completion else { return }
+        self.completion = nil
         timeout?.cancel()
         timeout = nil
-        var count = 0
-        for (index, item) in items.enumerated() {
+        let resolved: [Output.Item] = cancelled ? [] : items.enumerated().flatMap { index, item -> [Output.Item] in
             switch item {
-            case .content(let payload):
-                count += store.add(payloads: [payload])
-                if let message = store.errorDescription {
-                    failure = message
-                }
-            case .image(let data):
-                count += store.importImage(data)
-                if let message = store.errorDescription { failure = message }
-            case .promise(let receiver):
-                let ordered = (files[index] ?? []).sorted {
+            case let .content(payload):
+                [.content(payload)]
+            case let .image(data):
+                [.image(data)]
+            case let .promise(receiver):
+                (files[index] ?? []).sorted {
                     (receiver.fileNames.firstIndex(of: $0.lastPathComponent) ?? Int.max)
                         < (receiver.fileNames.firstIndex(of: $1.lastPathComponent) ?? Int.max)
                 }
-                for url in ordered {
-                    count += store.importPromisedFile(at: url, from: stagingDirectory)
-                    if let message = store.errorDescription {
-                        failure = message
-                    }
-                }
+                .map(Output.Item.promisedFile)
             }
         }
         items = []
-        do { try FileManager.default.removeItem(at: stagingDirectory) } catch { failure = error.localizedDescription }
-        if let failure { store.errorDescription = failure }
-        completion(count)
+        do { try FileManager.default.removeItem(at: stagingDirectory) } catch { failures.append(error.localizedDescription) }
+        completion(Output(items: resolved, failures: failures, snapshotDirectory: snapshotDirectory, isCancelled: cancelled))
     }
 }

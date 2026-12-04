@@ -8,9 +8,9 @@ Lo stato nascosto non usa una finestra trasparente. `PointerEdgeMonitor` install
 
 Ogni schermo ha un'identità stabile che associa `NSScreenNumber` al relativo `CGDirectDisplayID`. Il layout è ancorato a `screen.frame.maxY`, quindi supporta coordinate negative, schermi sovrapposti verticalmente e schermi esterni senza notch.
 
-Con più schermi collegati, Impostazioni → Generali → Modalità degli schermi permette di scegliere per ciascuno la modalità Dynamic Island (posizione della fotocamera o personalizzata), la modalità notch o di nasconderla. Con un solo schermo questa impostazione è nascosta e si usa l’aspetto globale; ricollegando gli schermi si ripristinano le configurazioni salvate. L’espansione, le azioni rapide, la registrazione e i messaggi temporanei sostituiscono solo l’isola del proprio schermo. Puoi scegliere su quali schermi mostrare le notifiche di attività.
+Con più schermi collegati, Impostazioni → Generali → Modalità degli schermi permette di scegliere per ciascuno la modalità Dynamic Island (posizione della fotocamera o personalizzata), la modalità notch o di nasconderla. Con un solo schermo questa impostazione è nascosta e si usa l’aspetto globale; ricollegando gli schermi si ripristinano le configurazioni salvate. L’espansione, le azioni rapide, la registrazione e i messaggi temporanei sostituiscono solo l’isola del proprio schermo. Puoi scegliere su quali schermi mostrare le notifiche di attività. Per ogni schermo su cui appare l’isola, scegli separatamente il materiale dello stato compresso: nero, vetro satinato o Liquid Glass. Gli schermi senza una scelta individuale usano il materiale globale.
 
-In Impostazioni → Notifiche e benessere, attiva «Mostra l’isola quando è inattiva» per vedere un’isola nera in modalità tacca o nella posizione della fotocamera quando non ci sono attività. Disattiva l’opzione per nasconderla quando è inattiva. Le isole in posizione personalizzata restano visibili. Se gli schermi usano modalità diverse, l’impostazione indica quelli interessati.
+In Impostazioni → Notifiche e benessere, attiva «Mostra l’isola quando è inattiva» per vedere un’isola con il materiale scelto per lo stato compresso in modalità tacca o nella posizione della fotocamera quando non ci sono attività. Disattiva l’opzione per nasconderla quando è inattiva. Le isole in posizione personalizzata restano visibili. Se gli schermi usano modalità diverse, l’impostazione indica quelli interessati.
 
 ## Finestra
 
@@ -26,6 +26,10 @@ I pannelli di notifica sinistro e destro vengono creati quando servono e nascost
 Le schede usano pannelli senza attivazione. Per impostazione predefinita, si trovano sopra le icone della Scrivania e sotto le finestre normali. Zisla salva i fissaggi in desktop-pins nella propria cartella dati. Le schede del ripiano, delle note e del calendario fanno riferimento agli originali. Quelle degli appunti conservano una copia locale.
 
 La tavolozza usa un pannello indipendente che non attiva l’app. Riceve il focus della tastiera quando lo apri. Se l’integrazione è attiva, la selezione passa il relativo UUID a `/usr/bin/shortcuts` come argomento separato. Zisla include la tavolozza nelle immagini degli schermi e chiude il pannello prima di mostrare la selezione dell’area da acquisire.
+
+## Trasferimento sulla rete locale
+
+La vaschetta apre il listener HTTP all'avvio della condivisione. Il listener si associa a un indirizzo IPv4 Wi-Fi o Ethernet e verifica la sottorete del destinatario. L’URL casuale autorizza più download della selezione fino alla scadenza. Ogni download chiude la propria connessione. Il listener e il descrittore del file vengono rilasciati alla scadenza, all’annullamento, se il listener o la lettura non riescono, oppure all’uscita dall’app. Le voci ZIP temporanee vengono rimosse dalla directory dopo l'apertura.
 
 ## Stato e concorrenza
 

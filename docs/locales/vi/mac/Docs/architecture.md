@@ -8,9 +8,9 @@ Trạng thái ẩn không có cửa sổ trong suốt. `PointerEdgeMonitor` cài
 
 Mỗi màn có định danh ổn định ghép `NSScreenNumber` với `CGDirectDisplayID`. Bố cục neo ở `screen.frame.maxY` nên hỗ trợ tọa độ âm, màn xếp dọc và màn ngoài không khuyết.
 
-Khi kết nối nhiều màn hình, Cài đặt → Chung → Chế độ màn hình cho phép chọn chế độ Dynamic Island (vị trí camera hoặc tùy chỉnh), chế độ phần khuyết hoặc ẩn riêng từng màn hình. Với một màn hình, mục này được ẩn và dùng giao diện chung; kết nối lại sẽ khôi phục cấu hình đã lưu của từng màn hình. Việc mở rộng, thao tác nhanh, ghi âm và thông báo tạm thời chỉ thay thế đảo trên màn hình tương ứng. Bạn có thể chọn riêng màn hình hiển thị thông báo hoạt động.
+Khi kết nối nhiều màn hình, Cài đặt → Chung → Chế độ màn hình cho phép chọn chế độ Dynamic Island (vị trí camera hoặc tùy chỉnh), chế độ phần khuyết hoặc ẩn riêng từng màn hình. Với một màn hình, mục này được ẩn và dùng giao diện chung; kết nối lại sẽ khôi phục cấu hình đã lưu của từng màn hình. Việc mở rộng, thao tác nhanh, ghi âm và thông báo tạm thời chỉ thay thế đảo trên màn hình tương ứng. Bạn có thể chọn riêng màn hình hiển thị thông báo hoạt động. Chọn riêng màu đen, kính mờ hoặc Liquid Glass cho đảo thu gọn trên mỗi màn hình có hiển thị đảo. Màn hình chưa chọn vật liệu riêng sẽ dùng vật liệu chung.
 
-Trong Cài đặt → Thông báo và chăm sóc, bật «Hiện đảo khi không có hoạt động» để hiện đảo màu đen ở chế độ phần khuyết hoặc vị trí camera khi không có hoạt động. Tắt tùy chọn để ẩn đảo ở trạng thái này. Đảo ở vị trí tùy chỉnh vẫn hiển thị. Khi các màn hình dùng chế độ khác nhau, mục cài đặt sẽ nêu tên màn hình được áp dụng.
+Trong Cài đặt → Thông báo và chăm sóc, bật «Hiện đảo khi không có hoạt động» để hiện đảo với vật liệu thu gọn đã chọn ở chế độ phần khuyết hoặc vị trí camera khi không có hoạt động. Tắt tùy chọn để ẩn đảo ở trạng thái này. Đảo ở vị trí tùy chỉnh vẫn hiển thị. Khi các màn hình dùng chế độ khác nhau, mục cài đặt sẽ nêu tên màn hình được áp dụng.
 
 ## Cửa sổ
 
@@ -26,6 +26,10 @@ Bảng thông báo trái/phải tạo khi cần và ẩn ngay khi hết hàng.
 Thẻ dùng bảng điều khiển không kích hoạt ứng dụng. Theo mặc định, thẻ nằm trên biểu tượng màn hình nền và dưới các cửa sổ thông thường. Zisla lưu mục ghim trong desktop-pins thuộc thư mục hỗ trợ ứng dụng. Thẻ kệ tạm, ghi chú và lịch tham chiếu mục gốc. Thẻ clipboard lưu bản sao cục bộ.
 
 Bảng lệnh dùng một bảng riêng, không kích hoạt ứng dụng. Khi người dùng mở bảng, bảng nhận điều khiển từ bàn phím. Khi bật tích hợp, bảng truyền UUID đã chọn đến `/usr/bin/shortcuts` dưới dạng một đối số riêng. Zisla ghi lại bảng lệnh trong ảnh của các màn hình và đóng cửa sổ bảng lệnh trước khi hiện giao diện chọn vùng chụp.
+
+## Chuyển qua mạng nội bộ
+
+Kệ mở trình lắng nghe HTTP khi người dùng bắt đầu chia sẻ. Trình lắng nghe gắn với địa chỉ IPv4 Wi-Fi hoặc Ethernet và kiểm tra mạng con của bên nhận. URL ngẫu nhiên cho phép tải lại các mục đã chọn đến khi hết hạn. Mỗi lượt tải chỉ đóng kết nối của chính nó. Trình lắng nghe và bộ mô tả tệp được giải phóng khi liên kết hết hạn, khi hủy chia sẻ, khi có lỗi lắng nghe hoặc đọc tệp, hoặc khi thoát ứng dụng. Mục ZIP tạm thời bị xóa khỏi thư mục sau khi mở tệp.
 
 ## Trạng thái và đồng thời
 

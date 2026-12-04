@@ -5,6 +5,8 @@ import ZislaKit
 
 struct FileShelfShakeView: View {
     @ObservedObject var settingsStore: FeatureSettingsStore
+    var presetActions: ShelfContextActions? = nil
+    var onPresetDrop: (ShelfDropPreset.ID, [FileShelfDropItem]) -> Bool = { _, _ in false }
     let onItems: ([FileShelfDropItem]) -> Void
     let onShare: ([TransferDropItem], NSView) -> Void
     @State private var shelfTargeted = false
@@ -14,7 +16,27 @@ struct FileShelfShakeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
+    static func showsPresets(presetActions: ShelfContextActions?, settings: FeatureSettings) -> Bool {
+        presetActions != nil && !settings.activeShelfDropPresets.isEmpty
+    }
+
     var body: some View {
+        VStack(spacing: FileShelfShakeLayout.presetBarSpacing) {
+            standardTargets
+            let presets = settingsStore.settings.activeShelfDropPresets
+            if let presetActions, !presets.isEmpty {
+                ShelfDropPresetBar(presets: presets, contextActions: presetActions, onDrop: onPresetDrop)
+                    .background(Self.standaloneBacking(style: settingsStore.settings.islandVisualStyle,
+                                                       reduceTransparency: reduceTransparency))
+                    .environment(\.layoutDirection, layoutDirection)
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private var standardTargets: some View {
         HStack(spacing: IslandModuleLayout.shelfColumnSpacing) {
             dropCard(isTargeted: shareTargeted, tint: .cyan) {
                 VStack(spacing: 6) {
@@ -53,9 +75,6 @@ struct FileShelfShakeView: View {
             .shelfDropTarget(isTargeted: $shelfTargeted, onItems: onItems)
             .environment(\.layoutDirection, layoutDirection)
         }
-        .environment(\.layoutDirection, .leftToRight)
-        .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
-        .environment(\.colorScheme, .dark)
     }
 
     private func dropCard<Content: View>(isTargeted: Bool, tint: Color, @ViewBuilder content: () -> Content) -> some View {

@@ -11,6 +11,29 @@ struct IslandDisplayLayoutTests {
                                           frame: CGRect(x: -1920, y: -200, width: 1920, height: 1080),
                                           visibleFrame: CGRect(x: -1920, y: -200, width: 1920, height: 1056), persistentID: "external")
 
+    @Test(arguments: IslandNotchBackground.allCases, [IslandDisplayMode.notch, .pill])
+    func collapsedMaterialsFollowEachDisplayAndRestoreAfterReconnection(background: IslandNotchBackground,
+                                                                         mode: IslandDisplayMode) throws {
+        let data = Data(#"{"islandNotchBackground":"frosted","islandDisplaySettings":{"built-in":{"mode":"notch","notchBackground":"black"},"external":{"mode":"\#(mode.rawValue)","notchBackground":"\#(background.rawValue)"}}}"#.utf8)
+        let settings = try JSONDecoder().decode(FeatureSettings.self, from: data)
+        let engine = ScreenLayoutEngine(configuration: settings.islandScreenConfiguration)
+        #expect(settings.islandSettings(for: builtIn, displayCount: 2)?.islandNotchBackground == .black)
+        #expect(settings.islandSettings(for: external, displayCount: 2)?.islandNotchBackground == background)
+        for layout in engine.layouts(for: [builtIn, external]) {
+            #expect(settings.islandSettings(for: layout).islandNotchBackground == (layout.displayID == 1 ? .black : background))
+        }
+        #expect(settings.islandSettings(for: external, displayCount: 1)?.islandNotchBackground == .frosted)
+        #expect(settings.islandSettings(for: try #require(engine.layouts(for: [external]).first)).islandNotchBackground == .frosted)
+        let reconnected = ScreenSnapshot(displayID: 99, frame: external.frame,
+                                         visibleFrame: external.visibleFrame, persistentID: external.persistentID)
+        #expect(settings.islandSettings(for: reconnected, displayCount: 2)?.islandNotchBackground == background)
+        let unknown = ScreenSnapshot(displayID: external.displayID, frame: external.frame,
+                                     visibleFrame: external.visibleFrame, persistentID: "unknown")
+        #expect(settings.islandSettings(for: unknown, displayCount: 2)?.islandNotchBackground == .frosted)
+        #expect(engine.layouts(for: []).isEmpty)
+        #expect(try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(settings)) == settings)
+    }
+
     @Test @MainActor
     func aTransientRowOnOneDisplayKeepsTheOtherPersistentIslandVisible() {
         let coordinator = OverlayCoordinator(contentView: NSView(),

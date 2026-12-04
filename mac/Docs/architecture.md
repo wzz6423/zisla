@@ -8,9 +8,9 @@ The hidden state has no transparent window. `PointerEdgeMonitor` installs global
 
 Each display has a stable identity by pairing `NSScreenNumber` with its `CGDirectDisplayID`. Layout is anchored to `screen.frame.maxY`, so negative coordinates, vertically stacked displays, and external displays without a notch are supported.
 
-When multiple displays are connected, Settings → General → Display Modes lets you choose Dynamic Island Mode (camera or custom position), Notch Mode, or Hide on This Display for each screen. With one screen, this setting is hidden and the global appearance applies; reconnecting restores each display’s saved configuration. Expanding the island, opening Quick Actions, recording, or showing a temporary message affects only that display. Choose where activity notifications appear independently of the island layout.
+When multiple displays are connected, Settings → General → Display Modes lets you choose Dynamic Island Mode (camera or custom position), Notch Mode, or Hide on This Display for each screen. With one screen, this setting is hidden and the global appearance applies; reconnecting restores each display’s saved configuration. Expanding the island, opening Quick Actions, recording, or showing a temporary message affects only that display. Choose where activity notifications appear independently of the island layout. Choose Black, Frosted Glass or Liquid Glass independently for each visible display’s collapsed island. Displays without a material selection use the global material.
 
-In Settings → Notifications and Wellbeing, turn on “Show Island When Idle” for a plain black island between activities in Notch Mode or at Camera Position. Turn it off to hide the idle island. Custom-position islands stay visible. In a mixed setup, the switch names the displays it affects.
+In Settings → Notifications and Wellbeing, turn on “Show Island When Idle” for an island using the selected collapsed material between activities in Notch Mode or at Camera Position. Turn it off to hide the idle island. Custom-position islands stay visible. In a mixed setup, the switch names the displays it affects.
 
 ## Window
 
@@ -26,6 +26,10 @@ Left and right notification panels are created on demand and are hidden as soon 
 Desktop pins use nonactivating panels. By default, they sit above desktop icons and below ordinary windows. Pins are stored in desktop-pins under Zisla’s application support folder. Shelf, Notes, and Calendar pins retain a reference to the original item. Clipboard pins retain a local copy of the entry.
 
 The command palette uses its own nonactivating panel. It takes keyboard focus on explicit opening. With the Apple Shortcuts integration on, selection invokes `/usr/bin/shortcuts` with the selected UUID as a separate argument. Zisla captures the palette in the display frames and closes the live panel before showing the screenshot selection overlays.
+
+## LAN Transfer
+
+The shelf opens an incoming HTTP listener only when the user starts sharing. It binds a Wi-Fi or Ethernet IPv4 address and checks the peer subnet. The random URL authorizes repeat downloads until it expires. Each download closes its own connection. Expiry, cancellation, a listener or file read failure, or app exit releases the listener and file handle. Temporary ZIP files are unlinked after opening.
 
 ## State and concurrency
 

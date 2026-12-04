@@ -692,6 +692,9 @@
 "海洋" = "Oceaan";
 "清单" = "Checklist";
 "清空" = "Wissen";
+"清空中转站" = "Legplank wissen";
+"清空中转站？" = "De legplank wissen?";
+"将删除中转站中的全部条目，包括暂存截图和便签。Finder 中的原文件会保留。" = "Alle items op de legplank worden verwijderd, inclusief bewaarde schermafbeeldingen en notities. De originele bestanden blijven in de Finder staan.";
 "渐粗" = "Taps";
 "溪流" = "Beekje";
 "火苗" = "Kampvuur";
@@ -3922,6 +3925,47 @@
 "卡片或监听进程已变更，或系统拒绝了操作。" = "De kaart of het luisterende proces is gewijzigd, of het systeem heeft de actie geweigerd.";
 "无法读取状态卡片" = "Kan statuskaarten niet lezen";
 "状态卡片已达到上限" = "Limiet voor statuskaarten bereikt";
+
+/* Shelf drop presets */
+"投放预设" = "Sleepvoorinstellingen";
+"把文件拖到预设，或选中中转站的文件后点按预设" = "Sleep bestanden naar een voorinstelling of selecteer ze op de plank en klik op de voorinstelling.";
+"添加投放预设" = "Sleepvoorinstelling toevoegen";
+"编辑投放预设" = "Sleepvoorinstelling bewerken";
+"复制到文件夹" = "Naar map kopiëren";
+"选择目标文件夹" = "Doelmap kiezen";
+"修改" = "Wijzig";
+"请重新为“%@”选择目标文件夹" = "Kies de doelmap voor ‘%@’ opnieuw.";
+"拖入文件以运行“%@”" = "Sleep bestanden hierheen om ‘%@’ uit te voeren";
+"%@：已保存 %ld 个文件" = "%@: %ld bestanden opgeslagen";
+"%@：已保存 %ld 个文件，%ld 项失败。%@" = "%@: %ld bestanden opgeslagen. %ld onderdelen mislukt. %@";
+"%@：已取消，已保存 %ld 个文件" = "%@: Geannuleerd na het opslaan van %ld bestanden";
+"局域网快传" = "Overdracht via lokaal netwerk";
+"在中转站为所选文件生成限时下载链接" = "Maak een downloadlink met vervaltijd voor geselecteerde bestanden in de overdrachtsbak";
+"请将 Mac 连接到有 IPv4 地址的 Wi-Fi 或以太网" = "Verbind je Mac met wifi of ethernet met een IPv4-adres";
+"快传失败，请检查局域网连接和防火墙后重试" = "Overdracht mislukt. Controleer je lokale netwerkverbinding en firewall en probeer het opnieuw.";
+"请选择文件、文件夹或暂存截图" = "Selecteer bestanden, mappen of bewaarde schermafbeeldingen";
+"请在可信的同一局域网上使用。文件通过未加密的 HTTP 传输。" = "Gebruik hetzelfde vertrouwde lokale netwerk. Bestanden worden via onversleuteld HTTP verzonden.";
+"正在准备快传" = "Overdracht voorbereiden";
+"在同一局域网扫码或打开链接，任一设备断开局域网时无法下载，链接在到期前可重复使用。" = "Scan de code of open de link op hetzelfde lokale netwerk. Als een apparaat de verbinding verliest, kun je niet downloaden. Je kunt de link tot de vervaltijd opnieuw gebruiken.";
+"复制链接" = "Link kopiëren";
+"快传链接已过期" = "De overdrachtslink is verlopen";
+"开始分享" = "Delen starten";
+"下载文件" = "Downloaden";
+"链接有效期" = "Geldigheid link";
+"请输入 1–60 的整数" = "Voer een geheel getal van 1 tot en met 60 in.";
+"到期时间：%@" = "Verloopt op: %@";
+
+/* Extended shelf drop presets */
+"移动到文件夹" = "Naar map verplaatsen";
+"转换音频格式" = "Audioformaat converteren";
+"最长边（像素）" = "Langste zijde (pixels)";
+"将所选原文件移到废纸篓？" = "Geselecteerde bronbestanden naar de prullenmand verplaatsen?";
+"原文件将移到废纸篓。可以在 Finder 中还原。" = "De bronbestanden worden naar de prullenmand verplaatst. Je kunt ze in Finder terugzetten.";
+"%@：已处理 %ld 个文件" = "%@ — %ld bestanden verwerkt";
+"%@：已处理 %ld 个文件，%ld 项失败。%@" = "%@ — %ld bestanden verwerkt, %ld onderdelen mislukt. %@";
+"%@：已取消，已处理 %ld 个文件" = "%@ — Geannuleerd na het verwerken van %ld bestanden";
+"请先在“其他”中开启局域网快传" = "Schakel eerst Overdracht via lokaal netwerk in bij Overig";
+"移动和废纸篓仅支持原文件" = "Verplaatsen en Prullenmand ondersteunen alleen bronbestanden";
 
 "剪贴板顺序粘贴" = "Op volgorde plakken";
 "依次收集复制的文字、图片和文件" = "Verzamel gekopieerde tekst, afbeeldingen en bestanden op volgorde";

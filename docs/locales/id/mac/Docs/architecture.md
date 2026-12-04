@@ -8,9 +8,9 @@ Keadaan tersembunyi tidak mempunyai jendela transparan. `PointerEdgeMonitor` mem
 
 Identitas tiap layar stabil melalui pasangan `NSScreenNumber` dan `CGDirectDisplayID`. Tata letak bertumpu pada `screen.frame.maxY` sehingga koordinat negatif, layar bertumpuk vertikal, dan layar eksternal tanpa notch didukung.
 
-Saat beberapa layar terhubung, Pengaturan → Umum → Mode Layar memungkinkan Anda memilih mode Dynamic Island (posisi kamera atau kustom), mode notch, atau sembunyikan untuk setiap layar. Dengan satu layar, pengaturan ini disembunyikan dan tampilan global digunakan; menghubungkan kembali memulihkan konfigurasi tersimpan setiap layar. Memperluas island, tindakan cepat, perekaman, dan pesan sementara hanya mengganti island pada layarnya sendiri. Pilih layar yang menampilkan notifikasi aktivitas secara terpisah.
+Saat beberapa layar terhubung, Pengaturan → Umum → Mode Layar memungkinkan Anda memilih mode Dynamic Island (posisi kamera atau kustom), mode notch, atau sembunyikan untuk setiap layar. Dengan satu layar, pengaturan ini disembunyikan dan tampilan global digunakan; menghubungkan kembali memulihkan konfigurasi tersimpan setiap layar. Memperluas island, tindakan cepat, perekaman, dan pesan sementara hanya mengganti island pada layarnya sendiri. Pilih layar yang menampilkan notifikasi aktivitas secara terpisah. Pilih hitam, kaca buram, atau Liquid Glass secara terpisah untuk island yang diciutkan pada setiap layar yang menampilkannya. Layar tanpa pilihan material tersendiri memakai material global.
 
-Di Pengaturan → Notifikasi dan Kesehatan, aktifkan “Tampilkan island saat tidak aktif” agar island hitam polos muncul saat tidak ada aktivitas dalam mode takik atau di posisi kamera. Nonaktifkan opsi ini untuk menyembunyikannya saat tidak aktif. Island di posisi khusus tetap terlihat. Jika tata letak layar berbeda, pengaturan mencantumkan layar tempat opsi ini berlaku.
+Di Pengaturan → Notifikasi dan Kesehatan, aktifkan “Tampilkan island saat tidak aktif” agar island dengan material tampilan ciut yang dipilih muncul saat tidak ada aktivitas dalam mode takik atau di posisi kamera. Nonaktifkan opsi ini untuk menyembunyikannya saat tidak aktif. Island di posisi khusus tetap terlihat. Jika tata letak layar berbeda, pengaturan mencantumkan layar tempat opsi ini berlaku.
 
 ## Jendela
 
@@ -26,6 +26,10 @@ Panel notifikasi kiri/kanan dibuat sesuai kebutuhan dan disembunyikan begitu ant
 Kartu memakai panel yang tidak mengaktifkan app. Secara bawaan, kartu berada di atas ikon desktop dan di bawah jendela biasa. Zisla menyimpan sematan di desktop-pins dalam folder data app. Rak, catatan, dan kalender merujuk ke item asli. Kartu clipboard menyimpan salinan lokal.
 
 Palet Perintah memakai panel terpisah yang tidak mengaktifkan aplikasi. Panel menerima fokus papan ketik saat dibuka oleh pengguna. Saat integrasi aktif, UUID pintasan yang dipilih dikirim sebagai argumen terpisah ke `/usr/bin/shortcuts`. Zisla menangkap palet dalam gambar layar dan menutup panel sebelum menampilkan antarmuka pemilihan area tangkapan layar.
+
+## Transfer Jaringan Lokal
+
+Baki membuka listener HTTP saat pengguna mulai berbagi. Listener terikat ke alamat IPv4 Wi-Fi atau Ethernet dan memeriksa subnet penerima. URL acak mengizinkan pengunduhan berulang hingga kedaluwarsa. Setiap unduhan menutup koneksinya sendiri. Listener dan deskriptor berkas dilepas saat tautan kedaluwarsa, berbagi dibatalkan, listener atau pembacaan berkas gagal, atau aplikasi ditutup. Entri ZIP sementara dihapus dari direktori setelah berkas dibuka.
 
 ## Status dan konkurensi
 

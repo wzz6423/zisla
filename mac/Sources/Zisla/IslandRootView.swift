@@ -157,7 +157,7 @@ struct IslandRootView: View {
                     collapsedSize: model.collapsedIslandSize,
                     expandedSize: renderedSurfaceSize,
                     visualStyle: settingsStore.settings.islandVisualStyle,
-                    notchBackground: settingsStore.settings.islandNotchBackground,
+                    notchBackground: model.islandScreenLayout?.notchBackground ?? settingsStore.settings.islandNotchBackground,
                     usesCompactGlassSurface: usesCompactSurface,
                     collapsedCenterOffsetX: collapsedCenterOffsetX,
                     resultSweep: model.aiResultSweep,

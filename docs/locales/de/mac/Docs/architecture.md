@@ -8,9 +8,9 @@ Der verborgene Zustand hat kein transparentes Fenster. `PointerEdgeMonitor` inst
 
 Jedes Display besitzt eine stabile Kennung aus `NSScreenNumber` und seinem `CGDirectDisplayID`. Das Layout wird an `screen.frame.maxY` verankert und unterstützt deshalb negative Koordinaten, vertikal angeordnete Displays und externe Displays ohne Notch.
 
-Bei mehreren angeschlossenen Bildschirmen lässt sich unter Einstellungen → Allgemein → Bildschirmmodi für jeden Bildschirm der Dynamic Island-Modus (Kameraposition oder eigene Position), der Notch-Modus oder das Ausblenden wählen. Bei einem Bildschirm ist diese Einstellung verborgen und die globale Darstellung gilt; beim erneuten Anschließen werden die gespeicherten Einstellungen wiederhergestellt. Aufklappen, Schnellaktionen, Aufnahmen und vorübergehende Meldungen ersetzen nur die Insel auf dem jeweiligen Bildschirm. Wähle die Bildschirme für Aktivitätsmitteilungen unabhängig vom Insellayout.
+Bei mehreren angeschlossenen Bildschirmen lässt sich unter Einstellungen → Allgemein → Bildschirmmodi für jeden Bildschirm der Dynamic Island-Modus (Kameraposition oder eigene Position), der Notch-Modus oder das Ausblenden wählen. Bei einem Bildschirm ist diese Einstellung verborgen und die globale Darstellung gilt; beim erneuten Anschließen werden die gespeicherten Einstellungen wiederhergestellt. Aufklappen, Schnellaktionen, Aufnahmen und vorübergehende Meldungen ersetzen nur die Insel auf dem jeweiligen Bildschirm. Wähle die Bildschirme für Aktivitätsmitteilungen unabhängig vom Insellayout. Für jeden Bildschirm mit sichtbarer Insel lässt sich das Material im eingeklappten Zustand separat wählen: Schwarz, Milchglas oder Liquid Glass. Ohne eigene Materialauswahl gilt das globale Material.
 
-Aktiviere unter Einstellungen → Mitteilungen und Wohlbefinden die Option „Insel im Leerlauf anzeigen“. Im Aussparungsmodus und an der Kameraposition erscheint die Insel ohne Aktivität in Schwarz. Schalte die Option aus, um die Insel im Leerlauf auszublenden. Inseln an eigenen Positionen bleiben sichtbar. Bei unterschiedlichen Layouts nennt die Einstellung die betroffenen Bildschirme.
+Aktiviere unter Einstellungen → Mitteilungen und Wohlbefinden die Option „Insel im Leerlauf anzeigen“. Im Aussparungsmodus und an der Kameraposition erscheint die Insel ohne Aktivität mit dem gewählten Material für den eingeklappten Zustand. Schalte die Option aus, um die Insel im Leerlauf auszublenden. Inseln an eigenen Positionen bleiben sichtbar. Bei unterschiedlichen Layouts nennt die Einstellung die betroffenen Bildschirme.
 
 ## Fenster
 
@@ -26,6 +26,10 @@ Linke und rechte Mitteilungsfenster werden bei Bedarf erstellt und sofort verbor
 Desktop-Karten verwenden nicht aktivierende Panels. Standardmäßig liegen sie über den Desktop-Symbolen und unter gewöhnlichen Fenstern. Zisla speichert Anheftungen in desktop-pins im Ordner für Anwendungsdaten. Für Ablage, Notizen und Kalender bleiben Verweise auf die Originale erhalten. Einträge der Zwischenablage erhalten eine lokale Kopie.
 
 Die Befehlspalette verwendet ein eigenes Panel ohne App-Aktivierung. Beim gezielten Öffnen erhält es den Tastaturfokus. Ist die Integration aktiv, übergibt die Auswahl die UUID als separates Argument an `/usr/bin/shortcuts`. Zisla erfasst die Palette in den Bildschirmaufnahmen und schließt das Panel, bevor es die Bereichsauswahl anzeigt.
+
+## LAN-Übertragung
+
+Die Übergabeablage öffnet den HTTP-Listener erst beim Start der Freigabe. Er bindet eine IPv4-Adresse von WLAN oder Ethernet und prüft das Subnetz der Gegenstelle. Der zufällige Link erlaubt bis zum Ablauf mehrere Downloads der Auswahl. Jeder Download schließt nur seine eigene Verbindung. Bei Ablauf, Abbruch, einem Listener- oder Lesefehler oder Programmende werden Listener und Datei-Handle freigegeben. Temporäre ZIP-Dateien werden nach dem Öffnen aus dem Verzeichnis entfernt.
 
 ## Status und Nebenläufigkeit
 

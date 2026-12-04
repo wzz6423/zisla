@@ -82,9 +82,8 @@ export const en: SiteContent = {
       },
       shelf: {
         name: 'Shelf',
-        caption:
-          "Keep files and media on the shelf. Search, select and share items, create ZIP or PDF, resize or convert images, and send media to Quick Notes or the recording studio. Right-click a shelf item to pin it to the desktop. “Keep stashed screenshots editable” is on by default. Choose “Continue editing” on the screenshot’s shelf card.",
-        points: ['Search and batch actions', 'Images to PDF and Quick Notes', 'Edit videos in the studio'],
+        caption: "Keep files and media on the shelf. Search, select and share items, create ZIP or PDF, resize or convert images, and send media to Quick Notes or the recording studio. Right-click a shelf item to pin it to the desktop. “Keep stashed screenshots editable” is on by default. Choose “Continue editing” on the screenshot’s shelf card. Drop Presets copy, move, ZIP or trash files, resize or convert images, convert audio, and open LAN Transfer. Use LAN Transfer to share selected files via a QR code or a reusable link with a 1–60 minute expiry. Both devices must remain on the same local network to download.",
+        points: ['Search, batch actions and Drop Presets', 'Images to PDF and Quick Notes', 'Edit videos in the studio'],
       },
       clipboard: {
         name: 'Clipboard',
@@ -159,7 +158,7 @@ export const en: SiteContent = {
     features: {
       floatingIsland: {
         title: 'A floating island that follows your layout',
-        description: 'Use the camera position or choose a custom position along a screen edge. Your custom placement is remembered when switching modes. Compact horizontal and vertical layouts adapt their length to status icons, AI tasks, downloads and media, with an option to show more information. Reorder island modules or restore the default order in Settings → Dynamic Island Layout. Set the priority of compact status information on the same page. When multiple displays are connected, Settings → General → Display Modes lets you choose Dynamic Island Mode (camera or custom position), Notch Mode, or Hide on This Display for each screen. With one screen, this setting is hidden and the global appearance applies; reconnecting restores each display’s saved configuration. Expanding the island, opening Quick Actions, recording, or showing a temporary message affects only that display. Choose where activity notifications appear independently of the island layout. With the island expanded, press Command+Left or Command+Right to cycle through visible modules.',
+        description: 'Use the camera position or choose a custom position along a screen edge. Your custom placement is remembered when switching modes. Compact horizontal and vertical layouts adapt their length to status icons, AI tasks, downloads and media, with an option to show more information. Reorder island modules or restore the default order in Settings → Dynamic Island Layout. Set the priority of compact status information on the same page. When multiple displays are connected, Settings → General → Display Modes lets you choose Dynamic Island Mode (camera or custom position), Notch Mode, or Hide on This Display for each screen. With one screen, this setting is hidden and the global appearance applies; reconnecting restores each display’s saved configuration. Expanding the island, opening Quick Actions, recording, or showing a temporary message affects only that display. Choose where activity notifications appear independently of the island layout. Choose Black, Frosted Glass or Liquid Glass independently for each visible display’s collapsed island. Displays without a material selection use the global material. With the island expanded, press Command+Left or Command+Right to cycle through visible modules.',
         detail: 'Custom placement · Persistent status icons · Adaptive information',
       },
       dailyBriefing: {
@@ -402,11 +401,16 @@ export const en: SiteContent = {
           "Drag to the destination, reveal in Finder or choose Share; for stashed screenshots, copy or save the PNG.",
           "Select files or folders and choose Compress to ZIP in the context menu; the archive returns to the shelf.",
           "Select shelf images and choose Resize Images or Convert Image Format; run Image Tools and successful outputs return to the shelf.",
-          "Select images, video or audio and choose Import into Recording Media Library; the current project and timeline stay in place."
+          "Select images, video or audio and choose Import into Recording Media Library; the current project and timeline stay in place.",
+          "LAN Transfer is on by default. You can turn it off in Settings → Info → Other → Shelf. On the Shelf, right-click a file, folder, or stashed screenshot, or use Actions after selecting several. Choose LAN Transfer, enter how long the link should last, from 1 to 60 minutes (10 by default), and click Start Sharing. The sharing window opens centered on the display under the pointer and stays centered as its content resizes.",
+          "Click Copy Link to share the URL. On an iPhone, Android device, or Windows PC on the same trusted local network, scan the QR code or open the copied link in a browser, then click Download. A folder or multiple items download as a ZIP.",
+          "You can reuse the link until it expires. Disconnecting either device from the local network makes the link unreachable. If both devices reconnect before expiry and the Mac keeps the same address, the link can work again. Use the title-bar close button, press Esc, or turn off LAN Transfer to revoke the link. Files travel over unencrypted HTTP.",
+          "Click “Clear Shelf” on the shelf toolbar and confirm to remove all entries. Your original files stay in Finder.",
+          "Drop Presets are on by default. Configure them in Settings → Info → Other → Shelf. Name a preset and choose Copy to Folder, Move to Folder, Move to Trash, ZIP, image conversion, image resizing, audio conversion, or LAN Transfer. Choose a destination folder for file output. Drop files onto the preset in the shelf or shake window, or select shelf files and click the preset. Move and Trash accept original files only. Trash asks for confirmation, and successful moves or trash operations remove the shelf references. Resizing reduces images proportionally to the chosen longest edge, keeps smaller images at their original size, and saves PNG. Audio conversion uses the selected format, with M4A as the default. LAN Transfer opens its sharing window. Click Start Sharing there to create the link. Existing destination files are preserved by numbering new filenames. Image conversion and resizing require libvips from Dependency Components. Audio conversion requires FFmpeg and ffprobe."
         ],
         "shortcuts": "Drag with the pointer. Configure Shake to Drop in Settings; no fixed keyboard shortcut is required.",
         "permissions": "The file picker and security-scoped bookmarks grant access to selected files. Screen capture needs Screen Recording permission.",
-        "output": "Original files stay where they are. Shelf references and stashed screenshots persist locally; an exported PNG uses the chosen destination. ZIP archives and successful image outputs return to the shelf; imported media is added to the recording project library."
+        "output": "Shelf references and stashed screenshots persist locally. Preset outputs use the chosen destination. Move changes the original file location, and Trash moves originals to Trash. Context-menu ZIP archives and successful Image Tools outputs return to the shelf. Imported media is added to the recording project library."
       },
       "weather": {
         "title": "View the most complete available weather",
@@ -575,7 +579,7 @@ export const en: SiteContent = {
     "videoNotice": "These are excerpts from the existing feature tour, built with demonstration data. Its embedded captions are English; the steps here follow your language. The complete 2:40 tour and music credits remain below.",
     "preferencesTitle": "Useful preferences",
     "preferences": [
-      "In Settings → Notifications and Wellbeing, turn on “Show Island When Idle” for a plain black island between activities in Notch Mode or at Camera Position. Turn it off to hide the idle island. Custom-position islands stay visible. In a mixed setup, the switch names the displays it affects.",
+      "In Settings → Notifications and Wellbeing, turn on “Show Island When Idle” for an island using the selected collapsed material between activities in Notch Mode or at Camera Position. Turn it off to hide the idle island. Custom-position islands stay visible. In a mixed setup, the switch names the displays it affects.",
       "In Settings → Pet, preview built-in or imported pets. Fixed Pet keeps one pet. Random Rotation draws from all pets unless you narrow the Random Pool. By default it picks at local midnight. Set Rotation Interval to Custom for a timer from 1 second to 99:59:59, initially set to 1 hour.",
       "Enable Shake to Drop in Settings to reveal a shelf target while dragging files. Context-note shaking uses its own configured hold key.",
       "Choose an audio output device from the media area. In Settings, choose automatic media source or a preferred player; this does not route each app to a different device.",
@@ -739,7 +743,7 @@ export const en: SiteContent = {
       multiDisplay: {
         question: 'Does zisla support multiple displays?',
         answer:
-          'Yes — multiple displays, Spaces and ordinary full-screen apps, and expanding never takes focus. With a browser in full screen, hover over the island to expand it in the same Space. When multiple displays are connected, Settings → General → Display Modes lets you choose Dynamic Island Mode (camera or custom position), Notch Mode, or Hide on This Display for each screen. With one screen, this setting is hidden and the global appearance applies; reconnecting restores each display’s saved configuration. Expanding the island, opening Quick Actions, recording, or showing a temporary message affects only that display. Choose where activity notifications appear independently of the island layout.',
+          'Yes — multiple displays, Spaces and ordinary full-screen apps, and expanding never takes focus. With a browser in full screen, hover over the island to expand it in the same Space. When multiple displays are connected, Settings → General → Display Modes lets you choose Dynamic Island Mode (camera or custom position), Notch Mode, or Hide on This Display for each screen. With one screen, this setting is hidden and the global appearance applies; reconnecting restores each display’s saved configuration. Expanding the island, opening Quick Actions, recording, or showing a temporary message affects only that display. Choose where activity notifications appear independently of the island layout. Choose Black, Frosted Glass or Liquid Glass independently for each visible display’s collapsed island. Displays without a material selection use the global material.',
       },
       intel: {
         question: 'Can I use it on an Intel Mac?',

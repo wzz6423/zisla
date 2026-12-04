@@ -56,6 +56,23 @@ struct SettingsSearchTests {
         })
     }
 
+    @Test(arguments: AppLanguage.allCases)
+    func shelfOptionsSearchOpensOtherSettingsEvenWhenTheShelfIsOff(language: AppLanguage) {
+        let settings = FeatureSettings(fileShelfEnabled: false)
+        #expect(SettingsSection.informationOthers.isVisible(settings: settings))
+        for (key, anchor) in [
+            ("其他", SettingsSearchAnchor.group("中转站")),
+            ("晃动唤出中转窗口", .row("晃动唤出中转窗口")),
+            ("投放预设", .row("投放预设")),
+            ("局域网快传", .row("局域网快传")),
+        ] {
+            let query = AppLocalization.string(key, language: language)
+            let matches = results(query, settings: settings, locale: language.locale)
+            #expect(matches.contains { $0.section == .informationOthers && $0.anchor == anchor })
+            #expect(!matches.contains { $0.section == .features && $0.title == key })
+        }
+    }
+
     @Test(arguments: AppLanguage.allCases) @MainActor
     func quotaPoolAndGeminiSourceNamesFindTheirControlsInEveryLanguage(language: AppLanguage) {
         let settings = FeatureSettings(aiAccountBalanceMonitoredProviders: [.antigravity, .gemini],
@@ -92,6 +109,11 @@ struct SettingsSearchTests {
                                                       settings: settings, locale: language.locale, displayCount: displayCount)
             #expect(matches.contains { $0.section == .general && $0.anchor == .group("显示器模式") } == (displayCount > 1))
         }
+        let materialMatches = SettingsSearchIndex.results(for: AppLocalization.string("灵动岛收起材质", language: language),
+                                                          settings: settings, locale: language.locale, displayCount: displayCount)
+        #expect(materialMatches.contains {
+            $0.title == "灵动岛收起材质" && $0.anchor == (displayCount > 1 ? .group("显示器模式") : .row("灵动岛收起材质"))
+        })
         #expect(settings == .default)
     }
 

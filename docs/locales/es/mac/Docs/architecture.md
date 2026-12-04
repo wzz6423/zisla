@@ -8,9 +8,9 @@ El estado oculto no tiene ventana transparente. `PointerEdgeMonitor` instala obs
 
 Cada pantalla tiene identidad estable al combinar `NSScreenNumber` y `CGDirectDisplayID`. El diseño se ancla en `screen.frame.maxY`, admitiendo coordenadas negativas, monitores apilados verticalmente y pantallas externas sin muesca.
 
-Con varias pantallas conectadas, Ajustes → General → Modos de pantalla permite elegir para cada una el modo Dynamic Island (posición de cámara o personalizada), el modo muesca u ocultarla. Con una sola pantalla, este ajuste se oculta y se usa la apariencia global; al volver a conectarlas se recupera la configuración guardada de cada pantalla. La expansión, las acciones rápidas, la grabación y los mensajes temporales sustituyen solo la isla de su propia pantalla. Puedes elegir en qué pantallas se muestran las notificaciones de actividad.
+Con varias pantallas conectadas, Ajustes → General → Modos de pantalla permite elegir para cada una el modo Dynamic Island (posición de cámara o personalizada), el modo muesca u ocultarla. Con una sola pantalla, este ajuste se oculta y se usa la apariencia global; al volver a conectarlas se recupera la configuración guardada de cada pantalla. La expansión, las acciones rápidas, la grabación y los mensajes temporales sustituyen solo la isla de su propia pantalla. Puedes elegir en qué pantallas se muestran las notificaciones de actividad. Elige por separado negro, vidrio esmerilado o Liquid Glass para la isla contraída de cada pantalla donde se muestre. Las pantallas sin una selección propia usan el material global.
 
-En Ajustes → Notificaciones y bienestar, activa «Mostrar la isla cuando está inactiva» para ver una isla de color negro en el modo muesca o en la posición de la cámara cuando no haya actividad. Desactiva la opción para ocultarla en reposo. Las islas en posiciones personalizadas permanecen visibles. Si las pantallas usan distintos modos, el ajuste indica a cuáles se aplica.
+En Ajustes → Notificaciones y bienestar, activa «Mostrar la isla cuando está inactiva» para ver una isla con el material elegido para el estado contraído en el modo muesca o en la posición de la cámara cuando no haya actividad. Desactiva la opción para ocultarla en reposo. Las islas en posiciones personalizadas permanecen visibles. Si las pantallas usan distintos modos, el ajuste indica a cuáles se aplica.
 
 ## Ventana
 
@@ -26,6 +26,10 @@ Los paneles izquierdo y derecho se crean a demanda y se ocultan en cuanto sus co
 Las tarjetas usan paneles que no activan la app. De forma predeterminada, aparecen sobre los iconos del escritorio y debajo de las ventanas normales. Zisla guarda los elementos fijados en desktop-pins, dentro de su carpeta de datos. Las tarjetas del estante, las notas y el calendario hacen referencia al original. Las del portapapeles guardan una copia local.
 
 La paleta usa un panel independiente que conserva la aplicación activa. Recibe el foco al abrirlo de forma explícita. Si la integración está activa, envía el UUID seleccionado a `/usr/bin/shortcuts` como argumento independiente. Zisla captura la paleta en las imágenes de las pantallas y cierra el panel antes de mostrar la selección de captura.
+
+## Transferencia por red local
+
+La bandeja abre la escucha HTTP al iniciar el uso compartido. Vincula una dirección IPv4 de Wi-Fi o Ethernet y comprueba la subred del receptor. El enlace aleatorio autoriza varias descargas de la selección hasta que caduca. Cada descarga cierra su propia conexión. La escucha y el descriptor del archivo se liberan al caducar el enlace, cancelar la transferencia, fallar la escucha o la lectura, o salir de la aplicación. La entrada del ZIP temporal se elimina del directorio después de abrir el archivo.
 
 ## Estado y concurrencia
 

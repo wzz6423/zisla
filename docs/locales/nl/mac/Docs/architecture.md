@@ -8,9 +8,9 @@ In de verborgen toestand is er geen transparant venster. `PointerEdgeMonitor` in
 
 Elk scherm krijgt een stabiele identiteit door `NSScreenNumber` aan zijn `CGDirectDisplayID` te koppelen. Het ontwerp is verankerd aan `screen.frame.maxY` en ondersteunt negatieve coördinaten, verticaal gestapelde schermen en externe schermen zonder notch.
 
-Als meerdere schermen zijn aangesloten, kun je onder Instellingen → Algemeen → Schermmodi per scherm de Dynamic Island-modus (camerapositie of eigen positie), notch-modus of verbergen kiezen. Met één scherm is deze instelling verborgen en geldt de algemene weergave; na opnieuw aansluiten worden de opgeslagen scherminstellingen hersteld. Uitklappen, snelle acties, opnemen en tijdelijke berichten vervangen alleen het eiland op hun eigen scherm. Je kunt apart kiezen op welke schermen activiteitsmeldingen verschijnen.
+Als meerdere schermen zijn aangesloten, kun je onder Instellingen → Algemeen → Schermmodi per scherm de Dynamic Island-modus (camerapositie of eigen positie), notch-modus of verbergen kiezen. Met één scherm is deze instelling verborgen en geldt de algemene weergave; na opnieuw aansluiten worden de opgeslagen scherminstellingen hersteld. Uitklappen, snelle acties, opnemen en tijdelijke berichten vervangen alleen het eiland op hun eigen scherm. Je kunt apart kiezen op welke schermen activiteitsmeldingen verschijnen. Kies per scherm waarop het eiland zichtbaar is het materiaal voor de ingeklapte toestand: zwart, matglas of Liquid Glass. Schermen zonder eigen materiaalkeuze gebruiken het algemene materiaal.
 
-Zet in Instellingen → Meldingen en welzijn ‘Toon eiland in rust’ aan om tussen activiteiten een zwart eiland te zien in de inkepingsmodus of op de camerapositie. Zet de optie uit om het eiland in rust te verbergen. Eilanden op een eigen positie blijven zichtbaar. Bij verschillende indelingen toont de instelling de schermen waarop ze van toepassing is.
+Zet in Instellingen → Meldingen en welzijn ‘Toon eiland in rust’ aan om tussen activiteiten een eiland met het gekozen materiaal voor de ingeklapte toestand te zien in de inkepingsmodus of op de camerapositie. Zet de optie uit om het eiland in rust te verbergen. Eilanden op een eigen positie blijven zichtbaar. Bij verschillende indelingen toont de instelling de schermen waarop ze van toepassing is.
 
 ## Venster
 
@@ -26,6 +26,10 @@ Linker- en rechtermeldingspanelen worden op aanvraag gemaakt en verdwijnen zodra
 De kaarten gebruiken panelen die de app niet activeren. Ze staan standaard boven bureaubladpictogrammen en onder gewone vensters. Zisla bewaart vastgemaakte items in desktop-pins in de eigen gegevensmap. De plank, notities en agenda verwijzen naar de oorspronkelijke items. Het klembord bewaart een lokale kopie.
 
 Het opdrachtenpalet gebruikt een eigen paneel dat de app niet activeert. Bij het openen krijgt het toetsenbordfocus. Met de integratie aan geeft de selectie haar UUID als afzonderlijk argument door aan `/usr/bin/shortcuts`. Zisla legt het palet vast in de beelden van de schermen en sluit het venster voordat de selectie verschijnt.
+
+## Overdracht via lokaal netwerk
+
+De overdrachtsbak opent de HTTP-listener bij het starten van delen. De listener bindt aan een IPv4-adres van wifi of ethernet en controleert het subnet van de ontvanger. Met de willekeurige URL kan de selectie meerdere keren worden gedownload tot de vervaltijd. Elke download sluit zijn eigen verbinding. Bij het verlopen of annuleren, een fout in de listener of bij het lezen, of bij het afsluiten van de app komen de listener en bestandsdescriptor vrij. Tijdelijke ZIP-bestanden worden na het openen uit de map verwijderd.
 
 ## Toestand en gelijktijdigheid
 

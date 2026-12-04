@@ -147,6 +147,7 @@ final class ClipboardAssistantController: ObservableObject {
     private var isSharingAnchorHeld = false
 
     private var window: NSWindow?
+    private var screenChanges: AnyCancellable?
     private var presentationPoint = CGPoint.zero
     var presentationDisplayID: CGDirectDisplayID? {
         screenSnapshotProvider().first { $0.frame.contains(presentationPoint) }?.displayID
@@ -211,6 +212,10 @@ final class ClipboardAssistantController: ObservableObject {
         self.makeTriggerMonitor = makeTriggerMonitor
         triggerMonitor = makeTriggerMonitor()
         dismissTriggerMonitor = makeTriggerMonitor()
+        screenChanges = NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in self?.updateWindowLayout() }
+            }
     }
 
     isolated deinit {
@@ -780,6 +785,7 @@ final class ClipboardAssistantController: ObservableObject {
         let style: IslandLayoutStyle
         let edge: IslandEdge
         let placementMode: IslandPlacementMode
+        let notchBackground: IslandNotchBackground?
 
         var collapsedFrameInSurface: CGRect {
             CGRect(x: collapsedFrame.minX - frame.minX, y: frame.maxY - collapsedFrame.maxY,
@@ -866,7 +872,7 @@ final class ClipboardAssistantController: ObservableObject {
                 frame: expanded ? layout.expandedFrame : layout.collapsedFrame,
                 collapsedFrame: layout.collapsedFrame, expandedFrame: layout.expandedFrame,
                 rowHeight: rowHeight, style: .pill, edge: layout.edge,
-                placementMode: configuration.placement.mode
+                placementMode: configuration.placement.mode, notchBackground: configuration.notchBackground
             )
         } else {
             presentation.physicalNotchWidth = notchWidth
@@ -879,7 +885,8 @@ final class ClipboardAssistantController: ObservableObject {
                                   width: collapsed.width, height: height)
             let frame = translation != nil || isExpanded ? expanded : collapsed
             resolved = RowLayout(frame: frame, collapsedFrame: collapsed, expandedFrame: expanded,
-                                 rowHeight: rowHeight, style: .notch, edge: .top, placementMode: .camera)
+                                 rowHeight: rowHeight, style: .notch, edge: .top, placementMode: .camera,
+                                 notchBackground: configuration.notchBackground)
         }
         presentation.islandTopHeight = resolved.rowHeight
         presentation.layout = resolved
@@ -969,7 +976,7 @@ struct ClipboardAssistantToastView: View {
                     collapsedSize: collapsed.size,
                     expandedSize: geometry.size,
                     visualStyle: presentation.visualStyle,
-                    notchBackground: presentation.notchBackground,
+                    notchBackground: presentation.layout?.notchBackground ?? presentation.notchBackground,
                     collapsedTopCornerRadius: 0,
                     bottomCornerRadius: VoiceRecordingIslandGeometry.bottomCornerRadius,
                     layoutStyle: style, collapsedFrame: style == .pill ? collapsed : nil, edge: edge

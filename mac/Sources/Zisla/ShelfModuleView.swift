@@ -12,6 +12,8 @@ struct ShelfModuleView: View {
     @State private var searchText = ""
     @State private var selection = FileShelfSelection()
 
+    nonisolated static let categorySelectionCornerRadius: CGFloat = IslandSurfaceGeometry.moduleInnerCornerRadius
+
     private static let shelfShape = IslandSurfaceGeometry.moduleContentShape(
         bottomTrailingRadius: IslandSurfaceGeometry.moduleOuterBottomCornerRadius
     )
@@ -133,10 +135,25 @@ struct ShelfModuleView: View {
                         .buttonStyle(.plain)
                         .help(AppLocalization.text("在 Finder 中显示"))
                         .disabled(!model.shelf.items.contains { $0.text == nil })
+
+                        IconButton(symbol: "trash", help: AppLocalization.text("清空中转站"), size: .compact,
+                                   action: confirmClearShelf)
+                            .accessibilityLabel(AppLocalization.text("清空中转站"))
+                            .accessibilityIdentifier("shelf.clear")
+                            .disabled(contextActions.isProcessing)
                     }
                 }
                 .frame(height: 30)
                 .padding(.horizontal, 10)
+
+                let presets = model.settingsStore.settings.activeShelfDropPresets
+                if !presets.isEmpty {
+                    ShelfDropPresetBar(presets: presets, contextActions: contextActions,
+                                       applyToSelection: Self.presetSelectionAction(for: selection, items: model.shelf.items) { id, items in
+                                           model.performShelfDropPreset(id, from: .selection(items))
+                                       },
+                                       onDrop: { id, items in model.performShelfDropPreset(id, from: .drop(items)) })
+                }
 
                 categoryFilterBar
 
@@ -272,17 +289,9 @@ struct ShelfModuleView: View {
                 .disabled(filteredItems.isEmpty)
             Button(AppLocalization.text("取消选择")) { selection.clear() }
                 .disabled(selection.ids.isEmpty)
-            Menu {
-                ForEach(Array(menuActions(for: actionItems()).enumerated()), id: \.offset) { _, item in
-                    Button(AppLocalization.text(item.title), role: item.isDestructive ? .destructive : nil, action: item.action)
-                        .disabled(!item.isEnabled)
-                }
-            } label: {
-                Label(AppLocalization.text("操作"), systemImage: "ellipsis.circle")
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .disabled(selection.ids.isEmpty || contextActions.isProcessing)
+            ShelfSelectionMenu(actions: menuActions(for: actionItems()))
+                .fixedSize()
+                .disabled(selection.ids.isEmpty || contextActions.isProcessing)
         }
         .buttonStyle(.plain)
         .font(.system(size: 10, weight: .medium))
@@ -294,6 +303,15 @@ struct ShelfModuleView: View {
         let ids = selection.actionIDs(availableIDs: model.shelf.items.map(\.id), contextID: contextID)
         let items = Dictionary(uniqueKeysWithValues: model.shelf.items.map { ($0.id, $0) })
         return ids.compactMap { items[$0] }
+    }
+
+    static func presetSelectionAction(for selection: FileShelfSelection, items: [FileShelfItem],
+                                      run: @escaping (ShelfDropPreset.ID, [FileShelfItem]) -> Void) -> ((ShelfDropPreset.ID) -> Void)? {
+        guard !selection.ids.isEmpty else { return nil }
+        let itemsByID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+        let selected = selection.ids.compactMap { itemsByID[$0] }
+        guard selected.contains(where: { $0.text == nil }) else { return nil }
+        return { run($0, selected) }
     }
 
     private func menuActions(for items: [FileShelfItem]) -> [ShelfMenuAction] {
@@ -321,6 +339,11 @@ struct ShelfModuleView: View {
         actions.append(ShelfMenuAction(title: "分享", isEnabled: canAct, action: {
             model.share(model.shelfTransferItems(items))
         }))
+        if model.shelfLANTransfer.isEnabled {
+            actions.append(ShelfMenuAction(title: "局域网快传", isEnabled: canAct, action: {
+                model.shelfLANTransfer.present(items, language: model.languageStore.language)
+            }))
+        }
         for action in ShelfContextAction.allCases {
             let featureEnabled: Bool
             switch action {
@@ -386,6 +409,24 @@ struct ShelfModuleView: View {
         selection.retainVisible(filteredItems.map(\.id))
     }
 
+    private func confirmClearShelf() {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = AppLocalization.text("清空中转站？")
+        alert.informativeText = AppLocalization.text("将删除中转站中的全部条目，包括暂存截图和便签。Finder 中的原文件会保留。")
+        alert.addButton(withTitle: AppLocalization.text("取消"))
+        alert.addButton(withTitle: AppLocalization.text("清空"))
+        WindowPlacement.prepareModal(alert.window, on: WindowPlacement.screenUnderMouse())
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
+
+        let previousIDs = Set(model.shelf.items.map(\.id))
+        model.shelf.removeAll()
+        for id in previousIDs.subtracting(model.shelf.items.map(\.id)) {
+            noteEditor.removed(id)
+        }
+        if let error = model.shelf.errorDescription { model.transientMessage = error }
+    }
+
     private var searchBar: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
@@ -430,14 +471,15 @@ struct ShelfModuleView: View {
                             }
                         }
                         .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
+                        .frame(height: ShelfDropPresetBar.chipHeight)
                         .background {
                             if isSelected {
-                                RoundedRectangle(cornerRadius: 999, style: .continuous)
+                                RoundedRectangle(cornerRadius: Self.categorySelectionCornerRadius, style: .continuous)
                                     .fill(Color.fillCard)
                                     .shadow(color: Color.black.opacity(0.15), radius: 2, x: 0, y: 1)
                             }
                         }
+                        .contentShape(RoundedRectangle(cornerRadius: Self.categorySelectionCornerRadius, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .disabled(count == 0 && category != .all)
@@ -659,9 +701,24 @@ struct ShelfMenuAction {
     var isEnabled: Bool = true
     var isDestructive = false
     var action: () -> Void
+
+    @MainActor
+    static func nativeMenu(for actions: [Self]) -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        for action in actions {
+            let item = FileShelfContextMenuItem(title: action.title, enabled: action.isEnabled, handler: action.action)
+            if action.isDestructive, action.isEnabled {
+                item.attributedTitle = NSAttributedString(string: item.title, attributes: [.foregroundColor: NSColor.systemRed])
+            }
+            menu.addItem(item)
+        }
+        return menu
+    }
 }
 
 struct ShelfItemView: View {
+    @Environment(\.islandMenuTracking) private var trackMenu
     var item: FileShelfItem
     var onOpen: () -> Void
     var onCopy: () -> Void
@@ -743,7 +800,8 @@ struct ShelfItemView: View {
                     preparePayload: prepareDragPayload,
                     preparePayloads: prepareDragPayloads,
                     onSelect: onSelect,
-                    makeContextMenu: menuActions.map { actions in { Self.contextMenu(actions) } }
+                    makeContextMenu: menuActions.map { actions in { ShelfMenuAction.nativeMenu(for: actions) } },
+                    presentContextMenu: trackMenu
                 )
                 .frame(width: 124, height: 48)
                 HStack(spacing: 4) {
@@ -825,7 +883,8 @@ struct ShelfItemView: View {
                     preparePayload: prepareDragPayload,
                     preparePayloads: prepareDragPayloads,
                     onSelect: onSelect,
-                    makeContextMenu: menuActions.map { actions in { Self.contextMenu(actions) } }
+                    makeContextMenu: menuActions.map { actions in { ShelfMenuAction.nativeMenu(for: actions) } },
+                    presentContextMenu: trackMenu
                 )
                 .frame(width: 42, height: 42)
                 .frame(width: 66, height: 50)
@@ -854,14 +913,6 @@ struct ShelfItemView: View {
         .help(AppLocalization.text("移除"))
     }
 
-    private static func contextMenu(_ actions: [ShelfMenuAction]) -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        for action in actions {
-            menu.addItem(FileShelfContextMenuItem(title: action.title, enabled: action.isEnabled, handler: action.action))
-        }
-        return menu
-    }
 }
 
 @MainActor

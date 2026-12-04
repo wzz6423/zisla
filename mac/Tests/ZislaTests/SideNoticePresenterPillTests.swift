@@ -1201,13 +1201,8 @@ struct SideNoticePresenterPillTests {
         let idleHost = try #require(visibleHost())
         #expect(idleHost.window?.frame == anchor.integral, "Enabling the switch must show the idle anchor")
         #expect(idleHost.window?.ignoresMouseEvents == true)
-        let renderer = ImageRenderer(content: idleHost.rootView.content.statusBarContent(at: fixture.date)
-            .environment(\._accessibilityReduceTransparency, false)
-            .frame(width: anchor.width, height: anchor.height))
-        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
-        let center = try #require(bitmap.colorAt(x: bitmap.pixelsWide / 2, y: bitmap.pixelsHigh / 2)?.usingColorSpace(.deviceRGB))
-        #expect(center.alphaComponent == 1)
-        #expect(center.redComponent == 0 && center.greenComponent == 0 && center.blueComponent == 0)
+        #expect(idleHost.rootView.content.notchBackground == .frosted,
+                "The idle island must inherit the selected display material")
         fixture.settings.flushPendingChanges()
         #expect(FeatureSettingsStore(defaults: fixture.defaults).settings.idleIslandVisible == true)
 

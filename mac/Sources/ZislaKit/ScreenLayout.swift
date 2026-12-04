@@ -146,6 +146,7 @@ public struct ScreenLayoutConfiguration: Equatable, Sendable {
     public var compactStatusSideWidth: CGFloat? = nil
     public var statusIconSize: CGSize?
     public var displaySettings: [String: IslandDisplaySettings]
+    public var notchBackground: IslandNotchBackground?
 
     public init(
         simulatedIslandSize: CGSize = CGSize(width: 240, height: 34),
@@ -192,6 +193,7 @@ public struct ScreenOverlayLayout: Equatable, Identifiable, Sendable {
     public let placementBounds: CGRect
     public let placementMode: IslandPlacementMode
     public let placement: IslandPlacement
+    public let notchBackground: IslandNotchBackground?
 
     public var id: CGDirectDisplayID { displayID }
     public var collapsedFrame: CGRect { topology.anchorFrame }
@@ -228,7 +230,8 @@ public struct ScreenOverlayLayout: Equatable, Identifiable, Sendable {
         physicalOcclusionFrame: CGRect? = nil,
         placementBounds: CGRect? = nil,
         placementMode: IslandPlacementMode = .camera,
-        placement: IslandPlacement? = nil
+        placement: IslandPlacement? = nil,
+        notchBackground: IslandNotchBackground? = nil
     ) {
         self.displayID = displayID
         self.screenFrame = screenFrame
@@ -244,6 +247,7 @@ public struct ScreenOverlayLayout: Equatable, Identifiable, Sendable {
         self.placementBounds = placementBounds ?? screenFrame
         self.placementMode = placementMode
         self.placement = placement ?? IslandPlacement(mode: placementMode, edge: edge)
+        self.notchBackground = notchBackground
     }
 
     public func containsTrigger(_ point: CGPoint) -> Bool {
@@ -278,6 +282,7 @@ public struct ScreenLayoutEngine: Equatable, Sendable {
             guard let style = settings.mode.layoutStyle else { return nil }
             configuration.layoutStyle = style
             configuration.placement = settings.placement
+            configuration.notchBackground = settings.notchBackground
         }
         return configuration
     }
@@ -341,7 +346,8 @@ public struct ScreenLayoutEngine: Equatable, Sendable {
             topology: topology,
             triggerFrame: triggerFrame,
             transferDragTriggerFrame: transferDragTriggerFrame,
-            expandedFrame: expandedFrame
+            expandedFrame: expandedFrame,
+            notchBackground: configuration.notchBackground
         )
     }
 
@@ -507,7 +513,8 @@ public struct ScreenLayoutEngine: Equatable, Sendable {
             physicalOcclusionFrame: occlusion,
             placementBounds: bounds,
             placementMode: configuration.placement.mode,
-            placement: isCamera ? IslandPlacement() : configuration.placement
+            placement: isCamera ? IslandPlacement() : configuration.placement,
+            notchBackground: configuration.notchBackground
         )
     }
 

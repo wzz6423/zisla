@@ -309,6 +309,52 @@ test('editable screenshot stashing is documented and rendered in all 17 language
   }
 });
 
+test('shelf actions and their settings paths are documented and rendered in all 17 languages', () => {
+  assert.equal(siteLocales.length, 17);
+  const baseline = english.help.guides.shelf.steps.at(-1);
+  const baselineCaption = english.showcase.modules.shelf.caption;
+  const baselinePoint = english.showcase.modules.shelf.points[0];
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale);
+    const content = site.getSiteContent(locale);
+    const step = authored?.help?.guides?.shelf?.steps?.at(-1);
+    const clearStep = authored?.help?.guides?.shelf?.steps?.at(-2);
+    const caption = authored?.showcase?.modules?.shelf?.caption;
+    const point = authored?.showcase?.modules?.shelf?.points?.[0];
+    const strings = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+    const title = strings.match(/^"投放预设"\s*=\s*"([^"]+)";/m)?.[1];
+    const settingsTitle = strings.match(/^"其他"\s*=\s*"([^"]+)";/m)?.[1];
+    const clearTitle = strings.match(/^"清空中转站"\s*=\s*"([^"]+)";/m)?.[1];
+    assert.ok(settingsTitle && step?.includes(settingsTitle), `${locale} names the new settings page`);
+    assert.ok(clearTitle && clearStep?.includes(clearTitle) && clearStep.includes('Finder'), `${locale} explains the clear action`);
+    assert.ok(title && step?.includes(title), `${locale} uses the visible setting name`);
+    assert.ok(title && caption?.includes(title), `${locale} homepage shelf caption names the visible feature`);
+    assert.ok(title && point?.includes(title), `${locale} homepage shelf highlights name the visible feature`);
+    assert.match(step, /ZIP.*libvips/, `${locale} explains available operations and the image dependency`);
+    assert.equal(step, content.help.guides.shelf.steps.at(-1));
+    assert.equal(caption, content.showcase.modules.shelf.caption);
+    assert.equal(point, content.showcase.modules.shelf.points[0]);
+    if (locale !== 'en') {
+      assert.notEqual(step, baseline, `${locale} avoids fallback`);
+      assert.notEqual(caption, baselineCaption, `${locale} homepage caption avoids fallback`);
+      assert.notEqual(point, baselinePoint, `${locale} homepage highlight avoids fallback`);
+    }
+    const homepageHtml = renderInMemory(locale).html;
+    assert.ok(homepageHtml.includes(escapedText(caption)), `${locale} renders shelf drop presets on the homepage`);
+    assert.ok(homepageHtml.includes(escapedText(point)), `${locale} renders shelf drop presets highlight on the homepage`);
+    const helpHtml = renderHelpInMemory(locale).html;
+    assert.ok(helpHtml.includes(escapedText(step)), `${locale} renders the guide`);
+    assert.ok(helpHtml.includes(escapedText(clearStep)), `${locale} renders the clear action in the guide`);
+    const prefix = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
+    const suffix = locale === 'zh-Hans' ? '.zh-CN.md' : '.md';
+    for (const directory of ['', 'mac/']) {
+      const readme = readFileSync(new URL(`../../${prefix}${directory}README${suffix}`, import.meta.url), 'utf8');
+      assert.ok(readme.includes(`**${title}**`) && readme.includes(step), `${locale} documents the feature in ${directory}README`);
+      assert.ok(readme.includes(clearStep), `${locale} documents the clear action in ${directory}README`);
+    }
+  }
+});
+
 test('yt-dlp impersonation guidance is authored and rendered in all 17 languages', () => {
   assert.equal(siteLocales.length, 17);
   for (const locale of siteLocales) {
@@ -457,6 +503,39 @@ test('keep-awake recovery instructions are authored and rendered in every locale
   assert.match(english.showcase.modules.toolbox.caption, /disables the system sleep setting when turned on and re-enables it when turned off and no Timed Keep Awake session is active/);
   assert.match(english.showcase.modules.toolbox.caption, /When you quit zisla with this feature on, system sleep remains disabled/);
   assert.match(english.showcase.modules.toolbox.caption, /after reopening zisla, turn the feature on and then off/);
+});
+
+test('every shelf overview and guide renders its own LAN transfer details', () => {
+  const englishSteps = english.help.guides.shelf.steps.slice(-5, -2);
+  assert.match(englishSteps[0], /on by default.*enter.*1 to 60 minutes.*10 by default.*Start Sharing/);
+  assert.match(englishSteps[0], /centered on the display under the pointer.*stays centered as its content resizes/);
+  assert.match(englishSteps[1], /Copy Link.*iPhone.*Android.*Windows.*same trusted local network.*ZIP/);
+  assert.match(englishSteps[2], /reuse the link until it expires.*Disconnecting either device.*unreachable.*same address.*revoke.*unencrypted HTTP/);
+  assert.match(englishSteps[2], /title-bar close button.*Esc/);
+  assert.match(english.showcase.modules.shelf.caption, /QR code.*reusable link.*1–60 minute expiry.*same local network to download/);
+  for (const locale of siteLocales) {
+    const catalog = authoredCatalogs.get(locale);
+    const caption = catalog.showcase.modules.shelf.caption;
+    assert.match(caption, /(?:QR|二维码).*60/, `${locale}: overview covers QR sharing and expiry`);
+    assert.equal(site.getSiteContent(locale).showcase.modules.shelf.caption, caption);
+    if (locale !== 'en') assert.notEqual(caption, english.showcase.modules.shelf.caption);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(caption)), `${locale}: overview is rendered`);
+    const authored = catalog.help.guides.shelf.steps.slice(-5, -2);
+    assert.equal(authored.length, 3);
+    assert.match(authored[2], /Esc/, `${locale}: closing the transfer window keeps the keyboard cancellation path`);
+    const resolved = site.getSiteContent(locale).help.guides.shelf.steps.slice(-5, -2);
+    const { html } = renderHelpInMemory(locale);
+    const path = locale === 'en' ? 'mac/README.md' : locale === 'zh-Hans' ? 'mac/README.zh-CN.md'
+      : `docs/locales/${locale}/mac/README.md`;
+    const readme = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+    for (const [index, step] of authored.entries()) {
+      assert.equal(resolved[index], step);
+      assert.ok(step.trim());
+      if (locale !== 'en') assert.notEqual(step, englishSteps[index]);
+      assert.ok(html.includes(escapedText(step)), `${locale}: LAN transfer step ${index + 1} is rendered`);
+      assert.ok(readme.includes(step), `${locale}: LAN transfer step ${index + 1} is in the macOS README`);
+    }
+  }
 });
 
 test('weather fusion is authored and reachable in every locale', () => {

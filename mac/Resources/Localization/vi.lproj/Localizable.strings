@@ -692,6 +692,9 @@
 "海洋" = "Đại dương";
 "清单" = "Danh sách kiểm";
 "清空" = "Xóa hết";
+"清空中转站" = "Xóa hết kệ tạm";
+"清空中转站？" = "Xóa hết kệ tạm?";
+"将删除中转站中的全部条目，包括暂存截图和便签。Finder 中的原文件会保留。" = "Mọi mục trên kệ tạm sẽ bị xóa, gồm cả ảnh chụp màn hình đã lưu và ghi chú. Các tệp gốc vẫn còn trong Finder.";
 "渐粗" = "Thuôn dần";
 "溪流" = "Dòng suối";
 "火苗" = "Lửa trại";
@@ -3922,6 +3925,47 @@
 "卡片或监听进程已变更，或系统拒绝了操作。" = "Thẻ hoặc tiến trình lắng nghe đã thay đổi, hoặc hệ thống đã từ chối thao tác.";
 "无法读取状态卡片" = "Không thể đọc thẻ trạng thái";
 "状态卡片已达到上限" = "Đã đạt giới hạn số thẻ trạng thái";
+
+/* Shelf drop presets */
+"投放预设" = "Cấu hình thả tệp";
+"把文件拖到预设，或选中中转站的文件后点按预设" = "Thả tệp vào một cấu hình hoặc chọn tệp trên kệ rồi bấm vào cấu hình.";
+"添加投放预设" = "Thêm cấu hình thả tệp";
+"编辑投放预设" = "Sửa cấu hình thả tệp";
+"复制到文件夹" = "Sao chép vào thư mục";
+"选择目标文件夹" = "Chọn thư mục đích";
+"修改" = "Đổi";
+"请重新为“%@”选择目标文件夹" = "Chọn lại thư mục đích cho “%@”.";
+"拖入文件以运行“%@”" = "Thả tệp để chạy “%@”";
+"%@：已保存 %ld 个文件" = "%@: Đã lưu %ld tệp";
+"%@：已保存 %ld 个文件，%ld 项失败。%@" = "%@: Đã lưu %ld tệp. Không xử lý được %ld mục. %@";
+"%@：已取消，已保存 %ld 个文件" = "%@: Đã hủy sau khi lưu %ld tệp";
+"局域网快传" = "Chuyển qua mạng nội bộ";
+"在中转站为所选文件生成限时下载链接" = "Tạo liên kết tải có thời hạn cho các tệp đã chọn trên kệ";
+"请将 Mac 连接到有 IPv4 地址的 Wi-Fi 或以太网" = "Kết nối máy Mac với Wi-Fi hoặc Ethernet có địa chỉ IPv4";
+"快传失败，请检查局域网连接和防火墙后重试" = "Không thể chuyển tệp. Hãy kiểm tra kết nối mạng nội bộ và tường lửa rồi thử lại.";
+"请选择文件、文件夹或暂存截图" = "Chọn tệp, thư mục hoặc ảnh chụp màn hình đã lưu trên kệ";
+"请在可信的同一局域网上使用。文件通过未加密的 HTTP 传输。" = "Dùng cùng một mạng nội bộ đáng tin cậy. Tệp được gửi qua HTTP không mã hóa.";
+"正在准备快传" = "Đang chuẩn bị chuyển tệp";
+"在同一局域网扫码或打开链接，任一设备断开局域网时无法下载，链接在到期前可重复使用。" = "Quét mã hoặc mở liên kết trên cùng mạng nội bộ. Nếu một thiết bị mất kết nối, bạn sẽ không tải xuống được. Bạn có thể dùng lại liên kết đến khi hết hạn.";
+"复制链接" = "Sao chép liên kết";
+"快传链接已过期" = "Liên kết chuyển tệp đã hết hạn";
+"开始分享" = "Bắt đầu chia sẻ";
+"下载文件" = "Tải xuống";
+"链接有效期" = "Thời hạn liên kết";
+"请输入 1–60 的整数" = "Nhập một số nguyên từ 1 đến 60.";
+"到期时间：%@" = "Hết hạn lúc: %@";
+
+/* Extended shelf drop presets */
+"移动到文件夹" = "Di chuyển vào thư mục";
+"转换音频格式" = "Chuyển đổi định dạng âm thanh";
+"最长边（像素）" = "Cạnh dài nhất (pixel)";
+"将所选原文件移到废纸篓？" = "Chuyển các tệp gốc đã chọn vào Thùng rác?";
+"原文件将移到废纸篓。可以在 Finder 中还原。" = "Tệp gốc sẽ được chuyển vào Thùng rác. Bạn có thể khôi phục trong Finder.";
+"%@：已处理 %ld 个文件" = "%@ — Đã xử lý %ld tệp";
+"%@：已处理 %ld 个文件，%ld 项失败。%@" = "%@ — Đã xử lý %ld tệp, %ld mục thất bại. %@";
+"%@：已取消，已处理 %ld 个文件" = "%@ — Đã hủy sau khi xử lý %ld tệp";
+"请先在“其他”中开启局域网快传" = "Trước tiên, hãy bật Chuyển qua mạng nội bộ trong Khác";
+"移动和废纸篓仅支持原文件" = "Di chuyển và Thùng rác chỉ hỗ trợ tệp gốc";
 
 "剪贴板顺序粘贴" = "Dán theo thứ tự";
 "依次收集复制的文字、图片和文件" = "Thu thập văn bản, ảnh và tệp đã sao chép theo thứ tự";

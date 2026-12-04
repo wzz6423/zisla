@@ -8,9 +8,9 @@ Gizli durumda saydam pencere bulunmaz. `PointerEdgeMonitor`, fare hareketleri ve
 
 Her ekran, `NSScreenNumber` ile `CGDirectDisplayID` eşleştirilerek kararlı bir kimlik alır. Düzen `screen.frame.maxY` noktasına bağlıdır; böylece negatif koordinatlar, dikey dizilmiş ekranlar ve çentiksiz harici ekranlar desteklenir.
 
-Birden çok ekran bağlıyken Ayarlar → Genel → Ekran Modları bölümünde her ekran için Dynamic Island modu (kamera veya özel konum), çentik modu ya da gizleme seçilebilir. Tek ekranda bu ayar gizlenir ve genel görünüm kullanılır; yeniden bağlanınca her ekranın kayıtlı yapılandırması geri yüklenir. Genişletme, hızlı işlemler, kayıt ve geçici mesajlar yalnızca kendi ekranlarındaki adanın yerini alır. Etkinlik bildirimlerinin görüneceği ekranları ayrıca seçebilirsiniz.
+Birden çok ekran bağlıyken Ayarlar → Genel → Ekran Modları bölümünde her ekran için Dynamic Island modu (kamera veya özel konum), çentik modu ya da gizleme seçilebilir. Tek ekranda bu ayar gizlenir ve genel görünüm kullanılır; yeniden bağlanınca her ekranın kayıtlı yapılandırması geri yüklenir. Genişletme, hızlı işlemler, kayıt ve geçici mesajlar yalnızca kendi ekranlarındaki adanın yerini alır. Etkinlik bildirimlerinin görüneceği ekranları ayrıca seçebilirsiniz. Adanın göründüğü her ekran için daraltılmış durumun malzemesini ayrı seçin: siyah, buzlu cam veya Liquid Glass. Ayrı malzeme seçilmeyen ekranlar genel malzemeyi kullanır.
 
-Ayarlar → Bildirimler ve Sağlık bölümünde “Boştayken adayı göster” seçeneğini açın. Etkinlik olmadığında çentik modunda veya kamera konumunda düz siyah bir ada görünür. Boştaki adayı gizlemek için seçeneği kapatın. Özel konumdaki adalar görünür kalır. Ekranlar farklı modlar kullanıyorsa ayar, hangi ekranlarda geçerli olduğunu gösterir.
+Ayarlar → Bildirimler ve Sağlık bölümünde “Boştayken adayı göster” seçeneğini açın. Etkinlik olmadığında çentik modunda veya kamera konumunda daraltılmış durum için seçilen malzemeyle bir ada görünür. Boştaki adayı gizlemek için seçeneği kapatın. Özel konumdaki adalar görünür kalır. Ekranlar farklı modlar kullanıyorsa ayar, hangi ekranlarda geçerli olduğunu gösterir.
 
 ## Pencere
 
@@ -26,6 +26,10 @@ Sol ve sağ bildirim panelleri gerektiğinde oluşturulur ve kuyrukları boşal�
 Kartlar, uygulamayı etkinleştirmeyen paneller kullanır. Varsayılan olarak masaüstü simgelerinin üstünde, normal pencerelerin altında görünür. Zisla, kayıtları uygulama destek klasöründeki desktop-pins dizininde tutar. Raf, not ve takvim kartları özgün öğeye başvurur. Pano kartları yerel kopyayı saklar.
 
 Komut Paleti, uygulamayı etkinleştirmeyen ayrı bir panel kullanır. Kullanıcı paneli açtığında klavye odağını alır. Entegrasyon açıkken seçilen UUID, `/usr/bin/shortcuts` komutuna ayrı bir argüman olarak aktarılır. Zisla paleti ekran görüntülerine alır ve alan seçimini göstermeden önce açık paneli kapatır.
+
+## Yerel Ağ Aktarımı
+
+Raf, kullanıcı paylaşımı başlatınca HTTP dinleyicisini açar. Dinleyici Wi-Fi veya Ethernet IPv4 adresine bağlanır ve alıcının alt ağını kontrol eder. Rastgele URL, seçili öğelerin süre dolana kadar birden çok kez indirilmesini sağlar. Her indirme kendi bağlantısını kapatır. Süre dolduğunda, paylaşım iptal edildiğinde, dinleyici veya dosya okuma hatasında ya da uygulamadan çıkıldığında dinleyici ve dosya tanıtıcısı serbest bırakılır. Geçici ZIP dosyalarının dizin girdileri açıldıktan sonra kaldırılır.
 
 ## Durum ve eşzamanlılık
 

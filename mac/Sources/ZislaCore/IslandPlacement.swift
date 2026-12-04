@@ -41,6 +41,7 @@ public enum IslandDisplayMode: String, Codable, CaseIterable, Sendable {
 
 public struct IslandDisplaySettings: Codable, Equatable, Sendable {
     public var mode: IslandDisplayMode
+    public var notchBackground: IslandNotchBackground?
     public var placement: IslandPlacement {
         didSet {
             if placement.mode == .custom { lastCustomPlacement = placement }
@@ -49,8 +50,9 @@ public struct IslandDisplaySettings: Codable, Equatable, Sendable {
     public private(set) var lastCustomPlacement: IslandPlacement?
 
     public init(mode: IslandDisplayMode = .notch, placement: IslandPlacement = IslandPlacement(),
-                lastCustomPlacement: IslandPlacement? = nil) {
+                lastCustomPlacement: IslandPlacement? = nil, notchBackground: IslandNotchBackground? = nil) {
         self.mode = mode
+        self.notchBackground = notchBackground
         self.placement = placement
         self.lastCustomPlacement = placement.mode == .custom ? placement : lastCustomPlacement
     }
@@ -65,7 +67,8 @@ public struct IslandDisplaySettings: Codable, Equatable, Sendable {
             mode: (try? container.decode(IslandDisplayMode.self, forKey: .mode)) ?? .notch,
             placement: (try? container.decode(IslandPlacement.self, forKey: .placement)) ?? IslandPlacement(),
             lastCustomPlacement: (try? container.decode(IslandPlacement.self, forKey: .lastCustomPlacement))
-                .flatMap { $0.mode == .custom ? $0 : nil }
+                .flatMap { $0.mode == .custom ? $0 : nil },
+            notchBackground: try? container.decode(IslandNotchBackground.self, forKey: .notchBackground)
         )
     }
 }

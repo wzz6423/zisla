@@ -8,9 +8,9 @@ L'état masqué n'a aucune fenêtre transparente. `PointerEdgeMonitor` installe 
 
 Chaque écran dispose d'une identité stable associant `NSScreenNumber` à son `CGDirectDisplayID`. La disposition s'ancre sur `screen.frame.maxY`, ce qui prend en charge les coordonnées négatives, les écrans superposés verticalement et les écrans externes sans encoche.
 
-Lorsque plusieurs écrans sont connectés, Réglages → Général → Modes des écrans permet de choisir pour chaque écran le mode Dynamic Island (position de la caméra ou personnalisée), le mode encoche ou le masquage. Avec un seul écran, ce réglage est masqué et l’apparence globale s’applique ; la reconnexion rétablit la configuration de chaque écran. Le déploiement, les actions rapides, l’enregistrement et les messages temporaires remplacent uniquement l’îlot de leur écran. Vous pouvez choisir les écrans qui affichent les notifications d’activité.
+Lorsque plusieurs écrans sont connectés, Réglages → Général → Modes des écrans permet de choisir pour chaque écran le mode Dynamic Island (position de la caméra ou personnalisée), le mode encoche ou le masquage. Avec un seul écran, ce réglage est masqué et l’apparence globale s’applique ; la reconnexion rétablit la configuration de chaque écran. Le déploiement, les actions rapides, l’enregistrement et les messages temporaires remplacent uniquement l’îlot de leur écran. Vous pouvez choisir les écrans qui affichent les notifications d’activité. Pour chaque écran affichant l’îlot, choisissez séparément le matériau replié : noir, verre dépoli ou Liquid Glass. Les écrans sans choix individuel utilisent le matériau global.
 
-Dans Réglages → Notifications et bien-être, activez « Afficher l’îlot au repos » pour afficher un îlot noir en mode encoche ou à la position de la caméra en l’absence d’activité. Désactivez l’option pour masquer l’îlot au repos. Les îlots en position personnalisée restent visibles. Si les écrans utilisent des modes différents, le réglage indique les écrans concernés.
+Dans Réglages → Notifications et bien-être, activez « Afficher l’îlot au repos » pour afficher un îlot avec le matériau replié choisi en mode encoche ou à la position de la caméra en l’absence d’activité. Désactivez l’option pour masquer l’îlot au repos. Les îlots en position personnalisée restent visibles. Si les écrans utilisent des modes différents, le réglage indique les écrans concernés.
 
 ## Fenêtre
 
@@ -26,6 +26,10 @@ Les panneaux de notification gauche et droit sont créés à la demande et masqu
 Les cartes utilisent des panneaux sans activation. Par défaut, elles se placent au-dessus des icônes du bureau et sous les fenêtres ordinaires. Zisla enregistre les épingles dans desktop-pins, dans son dossier de données. Les cartes de l’étagère, des notes et du calendrier référencent les originaux. Celles du presse-papiers conservent une copie locale.
 
 La palette utilise un panneau indépendant qui ne change pas l’application active. L’ouverture volontaire lui donne le focus clavier. Lorsque l’intégration est active, la sélection transmet son UUID à `/usr/bin/shortcuts` comme argument distinct. Zisla capture la palette dans les images des écrans et ferme le panneau avant d’afficher la sélection de capture.
+
+## Transfert sur le réseau local
+
+Le plateau ouvre une écoute HTTP au démarrage du partage. Elle se lie à une adresse IPv4 Wi-Fi ou Ethernet et vérifie le sous-réseau du destinataire. Le lien aléatoire autorise plusieurs téléchargements de la sélection jusqu’à son expiration. Chaque téléchargement ferme sa propre connexion. L’écoute et le descripteur de fichier sont libérés à l’expiration, à l’annulation, si l’écoute ou la lecture échoue, ou à la fermeture de l’application. Les fichiers ZIP temporaires sont retirés du répertoire après l'ouverture.
 
 ## État et concurrence
 
