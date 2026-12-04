@@ -130,7 +130,7 @@ export const it = createCatalog({
       },
       volumeMixer: {
         name: 'Mixer del volume per app',
-        caption: 'Regola volume e silenzia separatamente le app che riproducono audio. Richiede macOS 14.4 o successivo e il permesso di registrazione audio del sistema. Il volume viene ricordato per ogni applicazione e le sorgenti audio inattive scompaiono quando la riproduzione si ferma.',
+        caption: 'Regola volume e silenzia separatamente le app che riproducono audio. Richiede macOS 14.4 o successivo e il permesso di registrazione audio del sistema. Il volume viene ricordato per ogni applicazione e le sorgenti audio inattive scompaiono quando la riproduzione si ferma. Regola fianco a fianco il volume di uscita e la luminosità nel mixer dell’isola oppure disattiva il microfono predefinito. Gli avvisi di utilizzo di fotocamera e microfono appaiono nell’isola compressa. Ogni app mostra icona, nome, cursore del volume e pulsante di silenziamento su una riga. I monitor esterni mostrano il volume a sinistra e la luminosità a destra sulla stessa riga.',
         points: ['Volume per ogni applicazione', 'Silenzia separatamente', 'macOS 14.4+'],
       },
       toolbox: {
@@ -532,6 +532,19 @@ export const it = createCatalog({
         "shortcuts": "Pulsanti e cursori; nessuna scorciatoia fissa.",
         "permissions": "Mixer: macOS 14.4+ e Registrazione audio di sistema. Dispositivi secondo le connessioni; Bluetooth può richiedere permesso.",
         "output": "L’uscita è la scelta del sistema. Volumi per app salvati localmente; nessun file esportato."
+      },
+      "system-av": {
+        "title": "Controlli audio e video di sistema",
+        "summary": "Regola fianco a fianco il volume di uscita e la luminosità nel mixer dell’isola oppure disattiva il microfono predefinito. Gli avvisi di utilizzo di fotocamera e microfono appaiono nell’isola compressa. Ogni app mostra icona, nome, cursore del volume e pulsante di silenziamento su una riga. I monitor esterni mostrano il volume a sinistra e la luminosità a destra sulla stessa riga.",
+        "entry": "Impostazioni → Impostazioni audio e video di sistema",
+        "steps": [
+          "Gli interruttori sono attivi per impostazione predefinita. Usa «Impostazioni → Funzioni → Mixer del volume delle app» per attivare o disattivare l’intera funzione. Gestisci ogni controllo in questa pagina, incluso il volume delle app.",
+          "Abilita DDC/CI nel menu dello schermo esterno. Il mixer mostra solo i controlli di luminosità e volume degli altoparlanti supportati dallo schermo e dal collegamento.",
+          "In «Stile di visualizzazione» scegli «Chiuso» o «Espansione compatta» per l’indicatore di volume e luminosità. La retroilluminazione della tastiera e il blocco maiuscole hanno interruttori separati. Se l’indicatore nell’isola non è disponibile, macOS gestisce i tasti. La regolazione della retroilluminazione della tastiera ne mostra la luminosità nell’isola. La tastiera deve consentire la lettura del livello. Premendo Caps Lock, l’isola mostra lo stato attivo o disattivo."
+        ],
+        "shortcuts": "Premi Control–Option–Command–X per disattivare o riattivare il microfono. Puoi registrare una nuova scorciatoia nella stessa sezione. Le scorciatoie salvate vengono mantenute.",
+        "permissions": "Per sostituire l’indicatore di volume e luminosità servono Monitoraggio input e Accessibilità. Gli indicatori della tastiera richiedono Monitoraggio input. Il mixer delle app usa Registrazione audio di sistema. Controlla i permessi e apri Impostazioni di Sistema da Impostazioni → Permessi.",
+        "output": "Gli avvisi leggono solo lo stato di attività. Un microfono rosso barrato conferma che l’ingresso predefinito è disattivato. Con il mixer aperto e il controllo di silenziamento del microfono attivo, il permesso microfono già concesso abilita un indicatore orizzontale che si illumina con il volume della voce e mantiene grigie le tacche non raggiunte. L’acquisizione termina chiudendo la pagina, disattivando il controllo, silenziando il microfono, bloccando lo schermo o revocando il permesso. L’audio non viene salvato. L’indicatore riempie la larghezza disponibile della riga con tacche sottili. Usa l’icona del microfono per disattivarlo o riattivarlo. L’avviso di utilizzo del microfono mostra un’icona bianca a sinistra e solo “In uso” a destra, senza pulsante di chiusura. Brevi interruzioni dello stato di attività non ripetono l’avviso. Quando l’isola è espansa, la conferma di disattivazione o riattivazione del microfono appare al suo interno."
       }
     },
     "workflowsTitle": "Brevi dimostrazioni",

@@ -33,10 +33,10 @@ public final class SideNoticeQueue: ObservableObject {
         switch notice.side {
         case .left:
             left.append(notice)
-            trimOrdinaryOverflow(on: .left)
+            trimTransientOverflow(on: .left)
         case .right:
             right.append(notice)
-            trimOrdinaryOverflow(on: .right)
+            trimTransientOverflow(on: .right)
         }
         if let seconds {
             scheduleExpiry(for: notice.id, after: seconds)
@@ -100,39 +100,20 @@ public final class SideNoticeQueue: ObservableObject {
         for id in Array(staleIDs) { remove(id: id) }
     }
 
-    private func trimOrdinaryOverflow(on side: NoticeSide) {
+    private func trimTransientOverflow(on side: NoticeSide) {
         let notices: [IslandNotice]
         switch side {
         case .left: notices = left
         case .right: notices = right
         }
-        let ordinaryIDs = notices
-            .filter { !Self.isCompactCollapsedNotice($0) }
+        let transientIDs = notices
+            .filter(SideNoticeLayoutEngine.isDismissibleCompactNotice)
             .map(\.id)
-        guard ordinaryIDs.count > capacityPerSide else { return }
-        let overflow = ordinaryIDs.count - capacityPerSide
-        for id in ordinaryIDs.prefix(overflow) {
+        guard transientIDs.count > capacityPerSide else { return }
+        let overflow = transientIDs.count - capacityPerSide
+        for id in transientIDs.prefix(overflow) {
             remove(id: id)
         }
-    }
-
-    /// Consistent with SideNoticeLayoutEngine: collapsed active items do not consume ordinary side capacity.
-    private static func isCompactCollapsedNotice(_ notice: IslandNotice) -> Bool {
-        notice.id.hasPrefix("ai-active-")
-            || notice.id.hasPrefix("media-active-")
-            || notice.id.hasPrefix("focus-countdown-")
-            || notice.id.hasPrefix(MeetingCountdown.noticePrefix)
-            || notice.id.hasPrefix("focus-mode-")
-            || notice.id.hasPrefix("focus-transition")
-            || LowBatteryNoticeController.isLowBatteryNotice(notice)
-            || AIAccountBalanceNoticeController.isBalanceNotice(notice)
-            || notice.id.hasPrefix("mail-notification-")
-            || notice.id.hasPrefix("toolbox-reminder-")
-            || notice.id.hasPrefix("browser-download-")
-            || notice.id.hasPrefix("video-download-")
-            || notice.id.hasPrefix("voice-processing-")
-            || notice.id.hasPrefix("screen-recording-operation-")
-            || notice.style == .headphone
     }
 
     private func scheduleExpiry(for id: String, after seconds: Double) {

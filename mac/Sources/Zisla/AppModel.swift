@@ -81,11 +81,11 @@ enum IslandModule: String, CaseIterable, Identifiable {
             .clipboard
         case .aiMonitor:
             .ai
-        case .mail, .quickNotes, .system, .battery, .keyboardSound:
+        case .mail, .quickNotes, .system, .battery, .keyboardSound, .volumeMixer:
             .system
         case .download, .agenda:
             .agenda
-        case .toolbox, .volumeMixer:
+        case .toolbox:
             .toolbox
         case .lockScreen:
             .standard
@@ -576,6 +576,7 @@ final class AppModel: ObservableObject {
     let media = NowPlayingService()
     let audioOutput = AudioOutputDeviceService()
     let applicationVolumes = ApplicationVolumeMixerService()
+    let systemAVControls = SystemAVControls()
     let calendar = CalendarService()
     private lazy var meetingCountdown = MeetingCountdownController(calendar: calendar, queue: notices,
                                                                    settings: settingsStore, language: languageStore)
@@ -916,6 +917,18 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             let downloadableURL = DownloadURLClassifier.isLikelyDownloadable(url.absoluteString) ? url : nil
             routeCapturedClipboardContent(.text(text), downloadableURL: downloadableURL)
+        }
+        systemAVControls.onUsageChange = { [weak self] usage, active in
+            guard let self else { return }
+            usage.updateNotice(in: self.notices, active: active, locale: self.languageStore.language.locale)
+        }
+        systemAVControls.onShortcutFailure = { [weak self] in
+            self?.transientMessage = AppLocalization.text("调整未生效")
+        }
+        systemAVControls.presentExpandedMicrophoneFeedback = { [weak self] muted in
+            guard let self, self.isIslandVisible else { return false }
+            self.transientMessage = AppLocalization.text(muted ? "麦克风已静音" : "麦克风已取消静音")
+            return true
         }
         voiceInput.onRecordingWillStart = { [weak self] in
             guard let self else { return }
@@ -1418,6 +1431,7 @@ final class AppModel: ObservableObject {
         aiAgent.stop()
         media.stop()
         applicationVolumes.stop()
+        systemAVControls.stop()
         clearHeadphoneTransient()
         audioOutput.stop()
         calendar.stop()
@@ -3655,15 +3669,15 @@ final class AppModel: ObservableObject {
                         self.downloadBrowserCookieSources.append(browserCookieSource)
                     }
                     self.addToShelf([result.fileURL])
-                    self.notices.enqueue(
-                        IslandNotice(
+                    if self.settingsStore.settings.sideNoticesEnabled {
+                        self.notices.enqueue(IslandNotice(
                             id: "download-\(taskID.uuidString)",
-                            title: "下载完成",
+                            title: AppLocalization.string("下载完成", locale: self.languageStore.language.locale),
                             detail: result.fileURL.lastPathComponent,
                             kind: .success,
                             side: .right
-                        )
-                    )
+                        ))
+                    }
                     self.finishDownloadTask(
                         taskID,
                         state: .completed(result.fileURL),
@@ -3926,7 +3940,7 @@ final class AppModel: ObservableObject {
             media.stop()
             clearMediaNotices()
         }
-        if settings.volumeMixerEnabled {
+        if settings.volumeMixerEnabled && settings.applicationVolumeMixingEnabled {
             applicationVolumes.start()
         } else {
             applicationVolumes.stop()
@@ -4103,6 +4117,7 @@ final class AppModel: ObservableObject {
             voiceInput.cancel()
             hotkeyManager.unregister()
         }
+        systemAVControls.configure(from: settings)
         updateClipboardPasteQueueShortcuts(settings: settings)
         refreshToolboxReminderNotice()
 

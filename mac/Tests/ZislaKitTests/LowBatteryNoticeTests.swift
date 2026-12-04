@@ -185,10 +185,9 @@ struct LowBatteryNoticeTests {
             for: [media] + queue.left,
             settings: settings
         ) == .transient)
-        let compact = engine.presentation(for: queue.left)
-        #expect(compact.ordinaryNotices.isEmpty)
-        let hidden = engine.presentation(for: queue.left, compactWingsEnabled: false)
-        #expect(hidden.panelSize == .zero)
+        let compact = engine.compactBarSizing(for: queue.left, settings: settings)?.customPillPresentation
+        #expect(compact?.notice == queue.left.first)
+        #expect(compact?.dismissalIDs.isEmpty == true)
 
         let physical = ScreenSnapshot(
             displayID: 42,

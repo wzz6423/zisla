@@ -8,6 +8,7 @@ public struct CompactPillStatusPresentation: Equatable, Sendable {
     public static let accountBalanceScrollSpeed: Double = 32
     public static let accountBalanceSideInset: CGFloat = 6
     public static let pomodoroControlsLength: CGFloat = 54
+    public static let dismissButtonLength: CGFloat = 24
 
     public struct VerticalTextRow: Equatable, Sendable {
         public let text: String
@@ -17,6 +18,7 @@ public struct CompactPillStatusPresentation: Equatable, Sendable {
     public let priority: CompactStatusPriority?
     public let notice: IslandNotice
     public let text: String
+    public let dismissalIDs: [String]
     public let aiCount: Int
     public let aiNotices: [IslandNotice]
     public let showsWaveform: Bool
@@ -33,10 +35,11 @@ public struct CompactPillStatusPresentation: Equatable, Sendable {
     }
 
     public init(priority: CompactStatusPriority?, notice: IslandNotice, text: String,
-                aiCount: Int = 0, aiNotices: [IslandNotice] = [], showsWaveform: Bool = false, showsMediaIdentity: Bool = false) {
+                dismissalIDs: [String] = [], aiCount: Int = 0, aiNotices: [IslandNotice] = [], showsWaveform: Bool = false, showsMediaIdentity: Bool = false) {
         self.priority = priority
         self.notice = notice
         self.text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.dismissalIDs = dismissalIDs
         self.aiCount = aiCount
         self.aiNotices = aiNotices
         self.showsWaveform = showsWaveform
@@ -60,6 +63,7 @@ public struct CompactPillStatusPresentation: Equatable, Sendable {
         let visualLength = (showsWaveform || priority == .updateAvailable ? iconSize * 2 + 6 : iconSize)
             + Self.trailingInset + leadingInset
             + (priority == .focusCountdown ? Self.pomodoroControlsLength + 6 : 0)
+            + (dismissalIDs.isEmpty ? 0 : Self.dismissButtonLength + 6)
         if priority == .focusCountdown {
             return visualLength + 6 + countdownTextLength(thickness: thickness, edge: edge)
         }

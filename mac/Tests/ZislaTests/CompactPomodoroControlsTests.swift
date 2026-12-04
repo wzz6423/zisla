@@ -30,7 +30,7 @@ struct CompactPomodoroControlsTests {
         coordinator.screenSnapshotProvider = { [base] in [base.screen] }
         let outside = CGPoint(x: base.screen.frame.minX - 100, y: base.screen.frame.minY - 100)
         coordinator.pointerLocationProvider = { outside }
-        coordinator.collapsedControlContainsPoint = { [base] in base.presenter.containsCompactPomodoroControl(at: $0) }
+        coordinator.collapsedControlContainsPoint = { [base] in base.presenter.containsCompactControl(at: $0) }
         coordinator.start()
         defer { coordinator.stop() }
         coordinator.selectActiveDisplay(at: CGPoint(x: base.screen.frame.midX, y: base.screen.frame.midY))
@@ -58,7 +58,7 @@ struct CompactPomodoroControlsTests {
             let frame = accessible.accessibilityFrame()
             let point = CGPoint(x: frame.midX, y: frame.midY)
             let target = try #require(host.hitTest(host.convert(window.convertPoint(fromScreen: point), from: nil)))
-            #expect(!(target is CompactPomodoroControlRegionView),
+            #expect(!(target is CompactIslandControlRegionView),
                     "Measuring a button must not intercept its mouse events")
             let pill = try #require(coordinator.activeLayout).collapsedFrame
             #expect(try #require(coordinator.activeLayout).containsTrigger(point))
@@ -84,18 +84,18 @@ struct CompactPomodoroControlsTests {
             as? any NSAccessibilityElementProtocol).accessibilityFrame()
         let gap = edge.isVertical ? CGPoint(x: first.midX, y: (first.minY + second.maxY) / 2)
             : CGPoint(x: (first.maxX + second.minX) / 2, y: first.midY)
-        #expect(base.presenter.containsCompactPomodoroControl(at: gap))
+        #expect(base.presenter.containsCompactControl(at: gap))
         coordinator.handlePointer(at: gap)
         #expect(!expanded, "The space between the buttons belongs to the protected countdown region")
         let besideButton = edge.isVertical ? CGPoint(x: first.midX, y: first.maxY + 0.5)
             : CGPoint(x: first.minX - 0.5, y: first.midY)
-        #expect(base.presenter.containsCompactPomodoroControl(at: besideButton))
+        #expect(base.presenter.containsCompactControl(at: besideButton))
         coordinator.handlePointer(at: besideButton)
         #expect(!expanded, "Approaching the buttons through neighboring countdown content must not expand")
         let pill = try #require(coordinator.activeLayout).collapsedFrame
         let outerEdge = edge.isVertical ? CGPoint(x: first.midX, y: pill.minY)
             : CGPoint(x: pill.maxX, y: first.midY)
-        #expect(base.presenter.containsCompactPomodoroControl(at: outerEdge))
+        #expect(base.presenter.containsCompactControl(at: outerEdge))
         coordinator.handlePointer(at: outerEdge)
         #expect(!expanded, "The outer edge and trailing padding must be protected before reaching a button")
         if iconCount == 0 {
@@ -109,7 +109,7 @@ struct CompactPomodoroControlsTests {
             let frame = icon.accessibilityFrame()
             coordinator.handlePointer(at: CGPoint(x: frame.midX, y: frame.midY))
             #expect(expanded, "Other status icons must retain hover expansion")
-            #expect(!base.presenter.containsCompactPomodoroControl(at: gap),
+            #expect(!base.presenter.containsCompactControl(at: gap),
                     "Hidden countdown regions must not suppress an expanded island")
         }
         coordinator.handlePointer(at: outside)
@@ -146,15 +146,15 @@ struct CompactPomodoroControlsTests {
         let button = try #require(Self.element("pomodoro.reset", in: host) as? any NSAccessibilityElementProtocol)
         let frame = button.accessibilityFrame()
         let point = CGPoint(x: frame.midX, y: frame.midY)
-        #expect(fixture.base.presenter.containsCompactPomodoroControl(at: point))
-        #expect(!fixture.base.presenter.containsCompactPomodoroControl(at: CGPoint(x: CGFloat.nan, y: CGFloat.infinity)))
+        #expect(fixture.base.presenter.containsCompactControl(at: point))
+        #expect(!fixture.base.presenter.containsCompactControl(at: CGPoint(x: CGFloat.nan, y: CGFloat.infinity)))
         window.setFrameOrigin(CGPoint(x: window.frame.minX + 1_000, y: window.frame.minY - 1_000))
         let moved = CGPoint(x: point.x + 1_000, y: point.y - 1_000)
-        #expect(!fixture.base.presenter.containsCompactPomodoroControl(at: point))
-        #expect(fixture.base.presenter.containsCompactPomodoroControl(at: moved),
+        #expect(!fixture.base.presenter.containsCompactControl(at: point))
+        #expect(fixture.base.presenter.containsCompactControl(at: moved),
                 "The exclusion must follow the rendered button after moving the island")
         window.ignoresMouseEvents = true
-        #expect(!fixture.base.presenter.containsCompactPomodoroControl(at: moved),
+        #expect(!fixture.base.presenter.containsCompactControl(at: moved),
                 "A passive panel must not reserve a clickable area")
         window.ignoresMouseEvents = false
         fixture.base.queue.removeAll()
@@ -163,10 +163,10 @@ struct CompactPomodoroControlsTests {
             host.layoutSubtreeIfNeeded()
             await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
         }
-        #expect(!fixture.base.presenter.containsCompactPomodoroControl(at: moved),
+        #expect(!fixture.base.presenter.containsCompactControl(at: moved),
                 "Removing the countdown must release its former button area")
         fixture.base.presenter.stop()
-        #expect(!fixture.base.presenter.containsCompactPomodoroControl(at: moved))
+        #expect(!fixture.base.presenter.containsCompactControl(at: moved))
     }
 
     @Test(arguments: IslandLayoutStyle.allCases, [CGFloat(1), 2])
@@ -189,7 +189,7 @@ struct CompactPomodoroControlsTests {
         coordinator.screenSnapshotProvider = { [fixture] in [fixture.screen] }
         let outside = CGPoint(x: fixture.screen.frame.minX - 100, y: fixture.screen.frame.minY - 100)
         coordinator.pointerLocationProvider = { outside }
-        coordinator.collapsedControlContainsPoint = { presenter.containsCompactPomodoroControl(at: $0) }
+        coordinator.collapsedControlContainsPoint = { presenter.containsCompactControl(at: $0) }
         coordinator.start()
         defer { coordinator.stop() }
         var expanded = false
@@ -212,13 +212,13 @@ struct CompactPomodoroControlsTests {
         let frame = try #require(renderedHost.rootView.content.displayState.compactLayout).frame
         for point in [CGPoint(x: frame.minX, y: frame.midY), CGPoint(x: frame.minX + 1, y: frame.minY),
                       CGPoint(x: frame.maxX, y: frame.midY), CGPoint(x: frame.maxX - 1, y: frame.maxY)] {
-            #expect(presenter.containsCompactPomodoroControl(at: point),
+            #expect(presenter.containsCompactControl(at: point),
                     "Countdown wings must protect their complete outer padding")
             coordinator.handlePointer(at: point)
             #expect(!expanded)
         }
         let center = CGPoint(x: frame.midX, y: frame.midY)
-        #expect(!presenter.containsCompactPomodoroControl(at: center),
+        #expect(!presenter.containsCompactControl(at: center),
                 "The camera gap must remain available for normal hover expansion")
         coordinator.handlePointer(at: center)
         #expect(expanded)
@@ -232,7 +232,7 @@ struct CompactPomodoroControlsTests {
             await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
         }
         let status = try #require(renderedHost.rootView.content.displayState.compactLayout).frame
-        #expect(!presenter.containsCompactPomodoroControl(at: CGPoint(x: status.minX + 1, y: status.midY)),
+        #expect(!presenter.containsCompactControl(at: CGPoint(x: status.minX + 1, y: status.midY)),
                 "Camera wings showing another status must not retain a countdown exclusion")
     }
 

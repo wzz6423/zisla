@@ -2,91 +2,8 @@ import AppKit
 import CoreGraphics
 import ZislaCore
 
-public struct SideNoticePresentation: Equatable, Sendable {
-    public let activeAICount: Int
-    public let activeAINotice: IslandNotice?
-    public let activeUpdateNotice: IslandNotice?
-    public let activeMediaNotice: IslandNotice?
-    public let activeBackgroundSoundNotice: IslandNotice?
-    public let activeFocusCountdownNotice: IslandNotice?
-    public let activeFocusModeNotice: IslandNotice?
-    public let activeTransientNotice: IslandNotice?
-    public let activeMailNotice: IslandNotice?
-    public let activeToolboxNotice: IslandNotice?
-    public let activeBrowserDownloadNotice: IslandNotice?
-    public let activeVideoDownloadNotice: IslandNotice?
-    public let activeVoiceProcessingNotice: IslandNotice?
-    public let ordinaryNotices: [IslandNotice]
-    public let panelSize: CGSize
-    public let compactWingsEnabled: Bool
-    public let compactWingHeight: CGFloat
-    public let compactPlaceholder: Bool
-
-    public init(
-        activeAICount: Int,
-        activeAINotice: IslandNotice? = nil,
-        activeUpdateNotice: IslandNotice? = nil,
-        activeMediaNotice: IslandNotice? = nil,
-        activeBackgroundSoundNotice: IslandNotice? = nil,
-        activeFocusCountdownNotice: IslandNotice? = nil,
-        activeFocusModeNotice: IslandNotice? = nil,
-        activeTransientNotice: IslandNotice? = nil,
-        activeMailNotice: IslandNotice? = nil,
-        activeToolboxNotice: IslandNotice? = nil,
-        activeBrowserDownloadNotice: IslandNotice? = nil,
-        activeVideoDownloadNotice: IslandNotice? = nil,
-        activeVoiceProcessingNotice: IslandNotice? = nil,
-        ordinaryNotices: [IslandNotice],
-        panelSize: CGSize,
-        compactWingsEnabled: Bool = true,
-        compactWingHeight: CGFloat = 34,
-        compactPlaceholder: Bool = false
-    ) {
-        self.activeAICount = activeAICount
-        self.activeAINotice = activeAINotice
-        self.activeUpdateNotice = activeUpdateNotice
-        self.activeMediaNotice = activeMediaNotice
-        self.activeBackgroundSoundNotice = activeBackgroundSoundNotice
-        self.activeFocusCountdownNotice = activeFocusCountdownNotice
-        self.activeFocusModeNotice = activeFocusModeNotice
-        self.activeTransientNotice = activeTransientNotice
-        self.activeMailNotice = activeMailNotice
-        self.activeToolboxNotice = activeToolboxNotice
-        self.activeBrowserDownloadNotice = activeBrowserDownloadNotice
-        self.activeVideoDownloadNotice = activeVideoDownloadNotice
-        self.activeVoiceProcessingNotice = activeVoiceProcessingNotice
-        self.ordinaryNotices = ordinaryNotices
-        self.panelSize = panelSize
-        self.compactWingsEnabled = compactWingsEnabled
-        self.compactWingHeight = compactWingHeight
-        self.compactPlaceholder = compactPlaceholder
-    }
-
-    public var hasCompactContent: Bool {
-        activeAICount > 0 || activeMediaNotice != nil || activeBackgroundSoundNotice != nil
-            || activeFocusCountdownNotice != nil
-            || activeUpdateNotice != nil
-            || activeFocusModeNotice != nil || activeTransientNotice != nil
-            || activeToolboxNotice != nil
-            || activeMailNotice != nil
-            || activeBrowserDownloadNotice != nil || activeVideoDownloadNotice != nil
-            || activeVoiceProcessingNotice != nil
-            || compactPlaceholder
-    }
-
-    public var shouldExtendCompactBarForFocusCountdown: Bool {
-        activeMediaNotice == nil && activeFocusCountdownNotice != nil
-    }
-
-    /// The compact bar renders only one status. Detailed media may widen it only when media wins that priority.
-    public var displaysMediaInCompactBar: Bool {
-        activeMediaNotice != nil
-            && activeVideoDownloadNotice == nil
-            && activeBrowserDownloadNotice == nil
-            && activeFocusCountdownNotice == nil
-            && activeToolboxNotice == nil
-            && activeAICount == 0
-    }
+extension IslandNotice {
+    public var isMicrophoneUsage: Bool { id == "system-av-microphone-in-use" }
 }
 
 public enum CompactStatusVisibilityPolicy {
@@ -181,6 +98,13 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
             + CGFloat(max(0, digitCount - 2)) * compactStatusAdditionalDigitWidth
     }
 
+    private static func microphoneUsageWingWidth(for presentation: CompactPillStatusPresentation, height: CGFloat) -> CGFloat {
+        let textWidth = ceil((presentation.text as NSString).size(withAttributes: [
+            .font: NSFont.systemFont(ofSize: 11, weight: .medium)
+        ]).width)
+        return max(height - 8, textWidth) + CompactPillStatusPresentation.trailingInset
+    }
+
     enum Layout {
         static let compactWingWidth = SideNoticeLayoutEngine.compactStatusWingWidth
         /// Countdown expanded bar aligned to the simulated 240 pt island width for notch-less devices,
@@ -196,163 +120,73 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
         static let defaultCompactWingHeight: CGFloat = 34
         static let compactBarNavigationInset: CGFloat = 1
         static let compactOverlap: CGFloat = 0
-        static let compactTopOverlap: CGFloat = 0
-        static let ordinaryWidth: CGFloat = 252
-        static let ordinaryRowHeight: CGFloat = 54
-        static let rowSpacing: CGFloat = 6
-        static let screenMargin: CGFloat = 8
-        static let ordinaryTopGap: CGFloat = 4
     }
 
     public init() {}
 
-    /// Keeps transient selection and sizing consistent across the notch, pill, and presenter.
-    public static func isTransientCompactNotice(_ notice: IslandNotice) -> Bool {
-        notice.id.hasPrefix("focus-transition") || notice.style == .headphone
-            || LowBatteryNoticeController.isLowBatteryNotice(notice)
+    public static func isDismissibleCompactNotice(_ notice: IslandNotice) -> Bool {
+        let dedicatedPrefixes = [
+            "ai-active-", "update-available-", "media-active-", "background-sound-", "focus-countdown-",
+            MeetingCountdown.noticePrefix, "focus-mode-", "focus-transition", "mail-notification-", "toolbox-reminder-",
+            "browser-download-", "video-download-", "voice-processing-", "screen-recording-operation-",
+        ]
+        return notice.style != .headphone
+            && !notice.isMicrophoneUsage
+            && !LowBatteryNoticeController.isLowBatteryNotice(notice)
+            && !AIAccountBalanceNoticeController.isBalanceNotice(notice)
+            && !dedicatedPrefixes.contains(where: notice.id.hasPrefix)
+    }
+
+    private static func isUrgentTransient(_ notice: IslandNotice) -> Bool {
+        notice.id.hasPrefix("focus-transition") || LowBatteryNoticeController.isLowBatteryNotice(notice)
             || AIAccountBalance.isLowBalanceNotice(notice)
     }
 
-    /// Focus transitions and battery warnings are time-sensitive events, so they take precedence over the
-    /// user's normal collapsed-status ordering until the transient notice expires.
+    public static func transientCompactPresentation(for notices: [IslandNotice]) -> CompactPillStatusPresentation? {
+        let hasUrgentNotice = notices.contains(where: isUrgentTransient)
+        let selected = notices.filter {
+            isUrgentTransient($0) || $0.style == .headphone
+                || (!hasUrgentNotice && (isDismissibleCompactNotice($0) || $0.isMicrophoneUsage))
+        }.max { $0.createdAt < $1.createdAt }
+        guard let selected else { return nil }
+        if isDismissibleCompactNotice(selected) {
+            if selected.style == .message {
+                let side = selected.side == .left ? NoticeSide.right : .left
+                let prefix = selected.id.dropLast(selected.side.rawValue.count)
+                let paired = notices.first { $0.id == prefix + side.rawValue && $0.style == .message && $0.side == side }
+                let sender = selected.side == .left ? selected : paired
+                let message = selected.side == .right ? selected : paired
+                let text = [selected.appName, sender?.title, message?.title].compactMap { $0 }.joined(separator: " · ")
+                return CompactPillStatusPresentation(priority: .transient, notice: sender ?? selected, text: text,
+                                                     dismissalIDs: [sender?.id, message?.id].compactMap { $0 })
+            }
+            let text = [selected.title, selected.detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+            return CompactPillStatusPresentation(priority: .transient, notice: selected, text: text,
+                                                 dismissalIDs: [selected.id])
+        }
+
+        let batteries = selected.batteryLevels?.compactMap { battery in
+            battery.level.map { "\(battery.label) \($0)%" }
+        }.joined(separator: " ") ?? ""
+        let detail = batteries.isEmpty ? selected.detail ?? "" : batteries
+        let text = selected.style == .headphone
+            ? [selected.title, detail].filter { !$0.isEmpty }.joined(separator: " ")
+            : detail
+        return CompactPillStatusPresentation(priority: .transient, notice: selected, text: text)
+    }
+
+    /// Urgent transitions take precedence over the user's normal collapsed-status ordering.
     public static func selectedCompactStatusPriority(
         for notices: [IslandNotice],
         settings: FeatureSettings,
         systemMonitorAvailable: Bool = false
     ) -> CompactStatusPriority? {
-        if notices.contains(where: {
-            $0.id.hasPrefix("focus-transition") || LowBatteryNoticeController.isLowBatteryNotice($0)
-                || AIAccountBalance.isLowBalanceNotice($0)
-        }) {
-            return .transient
-        }
-        let priorities = CompactStatusPriority.normalized(settings.compactStatusPriority)
-        return priorities.first {
+        if notices.contains(where: isUrgentTransient) { return .transient }
+        return CompactStatusPriority.normalized(settings.compactStatusPriority).first {
             compactStatusIsAvailable($0, notices: notices,
                                      systemMonitorAvailable: systemMonitorAvailable && settings.systemMonitorEnabled
                                          && settings.effectiveStatusIconDestination == .island)
         }
-    }
-
-    /// Separates compact statuses from ordinary side rows so persistent quota never consumes side-notice capacity.
-    public func presentation(
-        for notices: [IslandNotice],
-        compactWingsEnabled: Bool = true,
-        compactWingHeight: CGFloat = 34,
-        reserveCompactWing: Bool = false
-    ) -> SideNoticePresentation {
-        let normalizedHeight = max(1, compactWingHeight)
-        let activeMediaNotice = compactWingsEnabled
-            ? notices.first(where: { $0.id.hasPrefix("media-active-") })
-            : nil
-        let activeBackgroundSoundNotice = compactWingsEnabled
-            ? notices.first(where: { $0.id.hasPrefix("background-sound-") })
-            : nil
-        let activeFocusCountdownNotice = compactWingsEnabled
-            ? Self.orderedFocusCountdownNotices(for: notices).first
-            : nil
-        let activeFocusModeNotice = compactWingsEnabled
-            ? notices.first(where: { $0.id.hasPrefix("focus-mode-") })
-            : nil
-        let activeTransientNotice = compactWingsEnabled
-            ? notices.first(where: { $0.id.hasPrefix("focus-transition") })
-            : nil
-        let activeMailNotice = compactWingsEnabled
-            ? notices.first(where: { $0.id.hasPrefix("mail-notification-") })
-            : nil
-        let activeAINotices = compactWingsEnabled
-            ? notices.filter { $0.id.hasPrefix("ai-active-") }
-            : []
-        let activeUpdateNotice = compactWingsEnabled
-            ? notices.first(where: { $0.id.hasPrefix("update-available-") })
-            : nil
-        let activeToolboxNotice = compactWingsEnabled
-            ? notices.first(where: { $0.id.hasPrefix("toolbox-reminder-") })
-            : nil
-        let activeBrowserDownloadNotice = compactWingsEnabled
-            ? notices.first(where: { $0.id.hasPrefix("browser-download-") })
-            : nil
-        let activeVideoDownloadNotice = compactWingsEnabled
-            ? notices.first(where: { $0.id.hasPrefix("video-download-") })
-            : nil
-        let activeVoiceProcessingNotice = compactWingsEnabled
-            ? notices.first(where: { $0.id.hasPrefix("voice-processing-") })
-            : nil
-        let activeAICount = activeAINotices.count
-        let ordinaryNotices = notices.filter {
-            !$0.id.hasPrefix("ai-active-")
-                && !$0.id.hasPrefix("update-available-")
-                && !$0.id.hasPrefix("media-active-")
-                && !$0.id.hasPrefix("background-sound-")
-                && !$0.id.hasPrefix("focus-countdown-")
-                && !$0.id.hasPrefix(MeetingCountdown.noticePrefix)
-                && !$0.id.hasPrefix("focus-mode-")
-                && !$0.id.hasPrefix("focus-transition")
-                && !LowBatteryNoticeController.isLowBatteryNotice($0)
-                && !AIAccountBalanceNoticeController.isBalanceNotice($0)
-                && !$0.id.hasPrefix("mail-notification-")
-                && !$0.id.hasPrefix("toolbox-reminder-")
-                && !$0.id.hasPrefix("browser-download-")
-                && !$0.id.hasPrefix("video-download-")
-                && !$0.id.hasPrefix("voice-processing-")
-                && !$0.id.hasPrefix("screen-recording-operation-")
-                && $0.style != .headphone
-        }
-        let panelSize = panelSize(
-            activeAICount: activeAICount,
-            hasUpdate: activeUpdateNotice != nil,
-            hasMedia: activeMediaNotice != nil,
-            hasBackgroundSound: activeBackgroundSoundNotice != nil,
-            hasFocusCountdown: activeFocusCountdownNotice != nil,
-            hasFocusMode: activeFocusModeNotice != nil,
-            hasTransient: activeTransientNotice != nil,
-            hasMail: activeMailNotice != nil,
-            hasToolbox: activeToolboxNotice != nil,
-            hasBrowserDownload: activeBrowserDownloadNotice != nil,
-            hasVideoDownload: activeVideoDownloadNotice != nil,
-            hasVoiceProcessing: activeVoiceProcessingNotice != nil,
-            ordinaryCount: ordinaryNotices.count,
-            compactWingHeight: normalizedHeight,
-            reserveCompactWing: compactWingsEnabled && reserveCompactWing
-        )
-        let compactPlaceholder = compactWingsEnabled
-            && reserveCompactWing
-            && activeAICount == 0
-            && activeUpdateNotice == nil
-            && activeMediaNotice == nil
-            && activeBackgroundSoundNotice == nil
-            && activeFocusCountdownNotice == nil
-            && activeFocusModeNotice == nil
-            && activeTransientNotice == nil
-            && activeMailNotice == nil
-            && activeToolboxNotice == nil
-            && activeBrowserDownloadNotice == nil
-            && activeVideoDownloadNotice == nil
-            && activeVoiceProcessingNotice == nil
-        return SideNoticePresentation(
-            activeAICount: activeAICount,
-            activeAINotice: activeAINotices.first,
-            activeUpdateNotice: activeUpdateNotice,
-            activeMediaNotice: activeMediaNotice,
-            activeBackgroundSoundNotice: activeBackgroundSoundNotice,
-            activeFocusCountdownNotice: activeFocusCountdownNotice,
-            activeFocusModeNotice: activeFocusModeNotice,
-            activeTransientNotice: activeTransientNotice,
-            activeMailNotice: activeMailNotice,
-            activeToolboxNotice: activeToolboxNotice,
-            activeBrowserDownloadNotice: activeBrowserDownloadNotice,
-            activeVideoDownloadNotice: activeVideoDownloadNotice,
-            activeVoiceProcessingNotice: activeVoiceProcessingNotice,
-            ordinaryNotices: ordinaryNotices,
-            panelSize: panelSize,
-            compactWingsEnabled: compactWingsEnabled,
-            compactWingHeight: normalizedHeight,
-            compactPlaceholder: compactPlaceholder
-        )
-    }
-
-    public func supportsCompactWings(for screen: ScreenSnapshot) -> Bool {
-        ScreenLayoutEngine().layout(for: screen).topology.hasPhysicalNotch
     }
 
     public static func screenRecordingOperationNotice(
@@ -400,52 +234,14 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
         compactWingWidth: CGFloat = Layout.compactWingWidth,
         minimumSimulatedHeight: CGFloat = 0
     ) -> CGRect {
-        let topology = ScreenLayoutEngine().layout(for: screen).topology
-        let anchor = topology.anchorFrame
-        let baseWidth: CGFloat
-        let height: CGFloat
-        if topology.hasPhysicalNotch {
-            let visibleWingWidth: CGFloat
-            if expandsForDetailedMedia {
-                visibleWingWidth = Layout.compactBarMediaDetailSideWidth - Layout.compactOverlap
-            } else {
-                visibleWingWidth = compactWingWidth
-                    + max(0, sideExtension)
-                    - Layout.compactOverlap
-            }
-            baseWidth = anchor.width + visibleWingWidth * 2
-            height = compactBarHeight(
-                for: screen,
-                anchor: anchor,
-                progressGlowEnabled: progressGlowEnabled
-            )
-        } else {
-            baseWidth = expandsForDetailedMedia
-                ? Layout.compactBarMediaDetailSimulatedWidth
-                : anchor.width
-            height = min(screen.frame.height, max(anchor.height, minimumSimulatedHeight))
-        }
-        let contentWidth: CGFloat
-        if let compactPresentation, compactPresentation.priority == .transient,
-           compactPresentation.notice.style == .headphone {
-            contentWidth = CompactHeadphoneConnectionLayout(notice: compactPresentation.notice)
-                .length(centerWidth: topology.hasPhysicalNotch ? anchor.width : 0)
-        } else if let compactPresentation, compactPresentation.isAccountBalance {
-            contentWidth = topology.hasPhysicalNotch
-                ? anchor.width + compactPresentation.accountBalanceSideWidth(thickness: height) * 2
-                : compactPresentation.length(thickness: height, edge: .top)
-        } else {
-            contentWidth = baseWidth
-        }
-        let width = min(screen.frame.width, contentWidth)
-        let idealX = anchor.midX - width / 2
-        let x = min(max(screen.frame.minX, idealX), screen.frame.maxX - width)
-        let topEdge = topology.hasPhysicalNotch ? screen.frame.maxY : anchor.maxY
-        return CGRect(
-            x: x,
-            y: topEdge - height,
-            width: width,
-            height: height
+        compactBarFrame(
+            for: ScreenLayoutEngine().layout(for: screen),
+            sideExtension: sideExtension,
+            expandsForDetailedMedia: expandsForDetailedMedia,
+            progressGlowEnabled: progressGlowEnabled,
+            compactPresentation: compactPresentation,
+            compactWingWidth: compactWingWidth,
+            minimumSimulatedHeight: minimumSimulatedHeight
         )
     }
 
@@ -529,19 +325,30 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
                 ? Layout.compactBarMediaDetailSimulatedWidth
                 : anchor.width
         }
+        let height = layout.topology.hasPhysicalNotch
+            ? compactBarHeight(
+                topBarHeight: layout.topBarHeight,
+                anchor: anchor,
+                screenHeight: layout.screenFrame.height,
+                progressGlowEnabled: progressGlowEnabled
+            )
+            : min(layout.screenFrame.height, max(anchor.height, minimumSimulatedHeight))
         let contentWidth: CGFloat
         if let compactPresentation, compactPresentation.priority == .transient,
            compactPresentation.notice.style == .headphone {
             contentWidth = CompactHeadphoneConnectionLayout(notice: compactPresentation.notice)
                 .length(centerWidth: layout.topology.hasPhysicalNotch ? anchor.width : 0)
+        } else if let compactPresentation, compactPresentation.notice.isMicrophoneUsage {
+            contentWidth = layout.topology.hasPhysicalNotch
+                ? anchor.width + Self.microphoneUsageWingWidth(for: compactPresentation, height: height) * 2
+                : max(anchor.width, compactPresentation.length(thickness: height, edge: .top))
         } else if let compactPresentation, compactPresentation.isAccountBalance {
-            let height = layout.topology.hasPhysicalNotch
-                ? compactBarHeight(topBarHeight: layout.topBarHeight, anchor: anchor,
-                                   screenHeight: layout.screenFrame.height, progressGlowEnabled: progressGlowEnabled)
-                : max(anchor.height, minimumSimulatedHeight)
             contentWidth = layout.topology.hasPhysicalNotch
                 ? anchor.width + compactPresentation.accountBalanceSideWidth(thickness: height) * 2
                 : compactPresentation.length(thickness: height, edge: .top)
+        } else if let compactPresentation, !compactPresentation.dismissalIDs.isEmpty {
+            let length = compactPresentation.length(thickness: height, edge: .top)
+            contentWidth = layout.topology.hasPhysicalNotch ? anchor.width + length * 2 : max(anchor.width, length)
         } else {
             contentWidth = baseWidth
         }
@@ -551,14 +358,6 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
             layout.screenFrame.maxX - width
         )
         let topEdge = layout.topology.hasPhysicalNotch ? layout.screenFrame.maxY : anchor.maxY
-        let height = layout.topology.hasPhysicalNotch
-            ? compactBarHeight(
-                topBarHeight: layout.topBarHeight,
-                anchor: anchor,
-                screenHeight: layout.screenFrame.height,
-                progressGlowEnabled: progressGlowEnabled
-            )
-            : min(layout.screenFrame.height, max(anchor.height, minimumSimulatedHeight))
         return CGRect(
             x: x,
             y: topEdge - height,
@@ -655,9 +454,7 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
         default:
             false
         }
-        let displayedTransientNotice = notices
-            .filter(Self.isTransientCompactNotice)
-            .max { $0.createdAt < $1.createdAt }
+        let displayedTransientNotice = selectedPriority == .transient ? selectedPresentation?.notice : nil
         let displaysHeadphone = selectedPriority == .transient
             && displayedTransientNotice?.style == .headphone
         let displaysAccessoryBattery = displayedTransientNotice.map {
@@ -694,7 +491,22 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
         default:
             Layout.compactWingWidth
         }
-        let presentation = compactPillPresentation(for: selectedPriority, notices: notices, settings: settings)
+        let presentation = selectedPresentation
+        let cameraSideWidth: CGFloat?
+        if settings.islandLayoutStyle != .pill || settings.islandPlacement.mode != .camera {
+            cameraSideWidth = nil
+        } else if selectedPriority == .focusCountdown {
+            cameraSideWidth = Layout.compactWingWidth + sideExtension
+        } else if let presentation, presentation.notice.isMicrophoneUsage {
+            cameraSideWidth = Self.microphoneUsageWingWidth(for: presentation, height: ScreenLayoutConfiguration.cameraPillHeight)
+        } else if let presentation, presentation.isAccountBalance {
+            cameraSideWidth = presentation.accountBalanceSideWidth(thickness: ScreenLayoutConfiguration.cameraPillHeight)
+        } else if let presentation, !presentation.dismissalIDs.isEmpty {
+            cameraSideWidth = presentation.length(thickness: ScreenLayoutConfiguration.cameraPillHeight, edge: .top)
+        } else {
+            cameraSideWidth = displaysHeadphone
+                ? displayedTransientNotice.map { CompactHeadphoneConnectionLayout(notice: $0).sideWidth } : nil
+        }
         return (
             sideExtension,
             expandsForDetailedStatus,
@@ -702,14 +514,7 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
             compactWingWidth,
             displaysHeadphone ? Layout.defaultCompactWingHeight + 2 : 0,
             presentation?.length(thickness: thickness, edge: settings.islandPlacement.edge) ?? thickness,
-            settings.islandLayoutStyle == .pill && settings.islandPlacement.mode == .camera
-                ? selectedPriority == .focusCountdown
-                ? Layout.compactWingWidth + sideExtension
-                : presentation?.isAccountBalance == true
-                ? presentation?.accountBalanceSideWidth(thickness: ScreenLayoutConfiguration.cameraPillHeight)
-                : displaysHeadphone
-                ? displayedTransientNotice.map { CompactHeadphoneConnectionLayout(notice: $0).sideWidth } : nil
-                : nil,
+            cameraSideWidth,
             presentation
         )
     }
@@ -744,11 +549,9 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
     private func compactPillPresentation(
         for selectedPriority: CompactStatusPriority, notices: [IslandNotice], settings: FeatureSettings
     ) -> CompactPillStatusPresentation? {
-        let displayedTransientNotice = notices
-            .filter(Self.isTransientCompactNotice)
-            .max { $0.createdAt < $1.createdAt }
+        if selectedPriority == .transient { return Self.transientCompactPresentation(for: notices) }
         let selectedNotice: IslandNotice? = switch selectedPriority {
-        case .transient: displayedTransientNotice
+        case .transient: nil
         case .updateAvailable: notices.first { $0.id.hasPrefix("update-available-") }
         case .mail: notices.filter { $0.id.hasPrefix("mail-notification-") }.max { $0.createdAt < $1.createdAt }
         case .videoDownload: notices.first { $0.id.hasPrefix("video-download-") }
@@ -782,14 +585,6 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
             } else {
                 text = selectedNotice?.detail ?? ""
             }
-        case .transient:
-            let batteries = selectedNotice?.batteryLevels?.compactMap { battery in
-                battery.level.map { "\(battery.label) \($0)%" }
-            }.joined(separator: " ") ?? ""
-            let detail = batteries.isEmpty ? selectedNotice?.detail ?? "" : batteries
-            text = selectedNotice?.style == .headphone
-                ? [selectedNotice?.title ?? "", detail].filter { !$0.isEmpty }.joined(separator: " ")
-                : detail
         default:
             text = selectedNotice?.detail ?? ""
         }
@@ -811,7 +606,7 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
     ) -> Bool {
         return switch priority {
         case .transient:
-            notices.contains { $0.id.hasPrefix("focus-transition") || $0.style == .headphone }
+            notices.contains { $0.style == .headphone || $0.isMicrophoneUsage || isDismissibleCompactNotice($0) }
         case .updateAvailable:
             notices.contains { $0.id.hasPrefix("update-available-") }
         case .mail:
@@ -866,114 +661,5 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
             max(0, topBarHeight) - Layout.compactBarNavigationInset
         )
         return min(max(0, screenHeight), baseHeight + progressClearance)
-    }
-
-    public func frame(
-        side: NoticeSide,
-        presentation: SideNoticePresentation,
-        screen: ScreenSnapshot,
-        configuration: ScreenLayoutConfiguration = ScreenLayoutConfiguration()
-    ) -> CGRect {
-        guard presentation.panelSize != .zero else { return .zero }
-        if configuration.layoutStyle == .pill {
-            guard !presentation.ordinaryNotices.isEmpty else { return .zero }
-            let layout = ScreenLayoutEngine(configuration: configuration).layout(for: screen)
-            let anchor = layout.collapsedFrame
-            let bounds = screen.frame.insetBy(dx: Layout.screenMargin, dy: Layout.screenMargin)
-            let size = presentation.panelSize
-            let width: CGFloat
-            let height: CGFloat
-            let x: CGFloat
-            let y: CGFloat
-            if layout.edge.isVertical {
-                let capacity = CGFloat(SideNoticeQueue.defaultCapacityPerSide)
-                let maximumHeight = capacity * Layout.ordinaryRowHeight + (capacity - 1) * Layout.rowSpacing
-                let slotHeight = min(maximumHeight, (bounds.height - Layout.rowSpacing) / 2)
-                let totalHeight = slotHeight * 2 + Layout.rowSpacing
-                let origin = min(bounds.maxY - totalHeight, max(bounds.minY, anchor.midY - totalHeight / 2))
-                let inwardWidth = layout.edge == .left
-                    ? bounds.maxX - anchor.maxX - Layout.ordinaryTopGap
-                    : anchor.minX - Layout.ordinaryTopGap - bounds.minX
-                width = min(size.width, inwardWidth)
-                height = min(size.height, slotHeight)
-                x = layout.edge == .left ? anchor.maxX + Layout.ordinaryTopGap : anchor.minX - Layout.ordinaryTopGap - width
-                y = side == .left ? origin + totalHeight - height : origin
-            } else {
-                let slotWidth = min(Layout.ordinaryWidth, (bounds.width - Layout.rowSpacing) / 2)
-                let totalWidth = slotWidth * 2 + Layout.rowSpacing
-                let origin = min(bounds.maxX - totalWidth, max(bounds.minX, anchor.midX - totalWidth / 2))
-                let inwardHeight = layout.edge == .top
-                    ? anchor.minY - Layout.ordinaryTopGap - bounds.minY
-                    : bounds.maxY - anchor.maxY - Layout.ordinaryTopGap
-                width = min(size.width, slotWidth)
-                height = min(size.height, inwardHeight)
-                x = side == .left ? origin + slotWidth - width : origin + slotWidth + Layout.rowSpacing
-                y = layout.edge == .top ? anchor.minY - Layout.ordinaryTopGap - height : anchor.maxY + Layout.ordinaryTopGap
-            }
-            guard width > 0, height > 0 else { return .zero }
-            return CGRect(x: x, y: y, width: width, height: height)
-        }
-        let layout = ScreenLayoutEngine().layout(for: screen)
-        let anchor = layout.topology.anchorFrame
-        if presentation.hasCompactContent,
-           !layout.topology.hasPhysicalNotch,
-           presentation.ordinaryNotices.isEmpty {
-            return .zero
-        }
-        let size = presentation.panelSize
-        let overlap = presentation.hasCompactContent && layout.topology.hasPhysicalNotch
-            ? Layout.compactOverlap
-            : 0
-        let idealX = side == .left
-            ? anchor.minX - size.width + overlap
-            : anchor.maxX - overlap
-        let minimumX = screen.frame.minX + Layout.screenMargin
-        let maximumX = max(minimumX, screen.frame.maxX - size.width - Layout.screenMargin)
-        let x = min(max(idealX, minimumX), maximumX)
-        let idealY = presentation.hasCompactContent
-            ? screen.frame.maxY - size.height + Layout.compactTopOverlap
-            : anchor.minY - size.height - Layout.ordinaryTopGap
-        let y = max(screen.frame.minY, idealY)
-
-        return CGRect(origin: CGPoint(x: x, y: y), size: size)
-    }
-
-    private func panelSize(
-        activeAICount: Int,
-        hasUpdate: Bool,
-        hasMedia: Bool,
-        hasBackgroundSound: Bool,
-        hasFocusCountdown: Bool,
-        hasFocusMode: Bool,
-        hasTransient: Bool,
-        hasMail: Bool,
-        hasToolbox: Bool,
-        hasBrowserDownload: Bool,
-        hasVideoDownload: Bool,
-        hasVoiceProcessing: Bool,
-        ordinaryCount: Int,
-        compactWingHeight: CGFloat,
-        reserveCompactWing: Bool
-    ) -> CGSize {
-        let hasCompact = activeAICount > 0 || hasUpdate || hasMedia || hasBackgroundSound || hasFocusCountdown || hasFocusMode || hasTransient
-            || hasMail || hasToolbox || hasBrowserDownload || hasVideoDownload || hasVoiceProcessing || reserveCompactWing
-        guard ordinaryCount > 0 else {
-            return hasCompact
-                ? CGSize(
-                    width: activeAICount > 0
-                        ? Self.compactStatusWingWidth(forCount: activeAICount)
-                        : Layout.compactWingWidth,
-                    height: compactWingHeight
-                )
-                : .zero
-        }
-
-        let ordinaryHeight = CGFloat(ordinaryCount) * Layout.ordinaryRowHeight
-        let ordinarySpacing = CGFloat(max(0, ordinaryCount - 1)) * Layout.rowSpacing
-        let compactHeight = hasCompact ? compactWingHeight + Layout.rowSpacing : 0
-        return CGSize(
-            width: Layout.ordinaryWidth,
-            height: compactHeight + ordinaryHeight + ordinarySpacing
-        )
     }
 }

@@ -3846,6 +3846,45 @@
 
 "按下 C 复制颜色" = "Premi C per copiare il colore";
 
+/* System audio and video controls */
+"系统输出音量" = "Volume di uscita del sistema";
+"麦克风静音" = "Disattiva microfono";
+"摄像头占用提醒" = "Avviso di utilizzo della fotocamera";
+"麦克风占用提醒" = "Avviso di utilizzo del microfono";
+"键盘背光反馈" = "Indicatore della retroilluminazione della tastiera";
+"大写锁定反馈" = "Indicatore del blocco maiuscole";
+"收起态" = "Chiuso";
+"小展开" = "Espansione compatta";
+"系统音视频设置" = "Impostazioni audio e video di sistema";
+"外接显示器亮度与音量" = "Luminosità e volume degli schermi esterni";
+"在显示器菜单中开启 DDC/CI，即可调节支持的亮度和扬声器音量。" = "Abilita DDC/CI nel menu dello schermo per regolare la luminosità e il volume degli altoparlanti supportati.";
+"在灵动岛显示音量和亮度" = "Mostra volume e luminosità nell’isola";
+"按音量键或亮度键时显示当前数值。需要输入监控和辅助功能权限。" = "Mostra il livello quando premi un tasto del volume o della luminosità. Richiede Monitoraggio input e Accessibilità.";
+"显示样式" = "Stile di visualizzazione";
+"调节系统音量和亮度，管理摄像头和麦克风提醒。" = "Regola il volume di sistema e la luminosità e gestisci gli avvisi di fotocamera e microfono.";
+"应用音量" = "Volume delle app";
+"需要辅助功能权限" = "È richiesta l’autorizzazione Accessibilità";
+"无法接收系统按键" = "Tasti di sistema non disponibili";
+"当前设备不支持" = "Dispositivo non supportato";
+"未检测到支持 DDC/CI 的显示器" = "Nessuno schermo DDC/CI rilevato";
+"正在检测显示器" = "Ricerca degli schermi";
+"麦克风已静音" = "Microfono disattivato";
+"麦克风已取消静音" = "Microfono riattivato";
+"摄像头正在使用" = "Fotocamera in uso";
+"麦克风正在使用" = "Microfono in uso";
+"使用中" = "In uso";
+"调整未生效" = "Modifica non applicata";
+"无法注册麦克风静音快捷键" = "Impossibile registrare la scorciatoia per disattivare il microfono";
+"快捷键需包含修饰键" = "Aggiungi un tasto modificatore alla scorciatoia";
+"键盘背光" = "Retroilluminazione della tastiera";
+"大写锁定" = "Blocco maiuscole";
+"外接显示器" = "Schermo esterno";
+
+"调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。" = "La regolazione della retroilluminazione della tastiera ne mostra la luminosità nell’isola. La tastiera deve consentire la lettura del livello.";
+
+"切换 Caps Lock 时，在灵动岛显示开启或关闭状态。" = "Premendo Caps Lock, l’isola mostra lo stato attivo o disattivo.";
+"麦克风输入音量" = "Livello di ingresso del microfono";
+
 "命令面板" = "Tavolozza dei comandi";
 "命令面板快捷键" = "Scorciatoia della tavolozza dei comandi";
 "再次按此快捷键或按 Esc 可关闭命令面板。" = "Premi di nuovo questa scorciatoia o premi Esc per chiudere la tavolozza dei comandi.";

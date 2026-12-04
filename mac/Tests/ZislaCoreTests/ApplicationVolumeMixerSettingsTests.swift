@@ -7,8 +7,10 @@ struct ApplicationVolumeMixerSettingsTests {
     @Test(arguments: ["{}", #"{"pdfToolsEnabled":false}"#, #"{"volumeMixerEnabled":null}"#])
     func newAndLegacySettingsEnableVolumeMixerWithoutReusingPDFToggle(json: String) throws {
         #expect(FeatureSettings.default.volumeMixerEnabled)
+        #expect(FeatureSettings.default.applicationVolumeMixingEnabled)
         let settings = try JSONDecoder().decode(FeatureSettings.self, from: Data(json.utf8))
         #expect(settings.volumeMixerEnabled)
+        #expect(settings.applicationVolumeMixingEnabled)
     }
 
     @Test(arguments: [false, true], [false, true])
@@ -62,5 +64,46 @@ struct ApplicationVolumeMixerSettingsTests {
         #expect(IslandModuleOrder.normalized(order) == order)
         #expect(!order.contains(.pdf))
         #expect(!order.contains(.battery))
+    }
+}
+
+extension ApplicationVolumeMixerSettingsTests {
+    @Test
+    func microphoneShortcutDefaultsToXAndKeepsExplicitSavedChords() throws {
+        let defaults = SystemAVControlSettings.defaultMicrophoneMuteShortcut
+        #expect(defaults.keyCode == 7)
+        #expect(defaults.keyDisplayName == "X")
+        #expect(defaults.carbonModifiers == 0x0100 | 0x0800 | 0x1000)
+        #expect(try JSONDecoder().decode(SystemAVControlSettings.self, from: Data("{}".utf8)).microphoneMuteShortcut == defaults)
+        var saved = SystemAVControlSettings()
+        saved.microphoneMuteShortcut = VoiceInputHotkeyPreset(
+            keyCode: 46, carbonModifiers: defaults.carbonModifiers, keyDisplayName: "M"
+        )
+        #expect(try JSONDecoder().decode(SystemAVControlSettings.self,
+                                         from: JSONEncoder().encode(saved)).microphoneMuteShortcut == saved.microphoneMuteShortcut)
+    }
+
+    @Test
+    func systemCapabilitiesDefaultOnAndKeepSavedOffValues() throws {
+        let legacy = try JSONDecoder().decode(FeatureSettings.self, from: Data("{}".utf8))
+        let mixed = try JSONDecoder().decode(FeatureSettings.self, from: Data(
+            #"{"volumeMixerEnabled":false,"applicationVolumeMixingEnabled":false,"systemAVControls":{"cameraNoticeEnabled":false,"replacesSystemHUD":false}}"#.utf8
+        ))
+        let defaults = legacy.systemAVControls
+        #expect(defaults.outputVolumeEnabled && defaults.displayBrightnessEnabled && defaults.microphoneMuteEnabled)
+        #expect(defaults.cameraNoticeEnabled && defaults.microphoneNoticeEnabled && defaults.replacesSystemHUD)
+        #expect(defaults.keyboardBacklightHUDEnabled && defaults.capsLockHUDEnabled && defaults.externalDisplayControlsEnabled)
+        #expect(!mixed.volumeMixerEnabled)
+        #expect(!mixed.applicationVolumeMixingEnabled)
+        var original = legacy
+        original.volumeMixerEnabled = false
+        original.applicationVolumeMixingEnabled = false
+        original.systemAVControls.cameraNoticeEnabled = false
+        original.systemAVControls.replacesSystemHUD = false
+        #expect(mixed == original)
+        original.systemAVControls.hudStyle = .compactExpanded
+        original.systemAVControls.microphoneMuteShortcut = .commandShiftV
+        let restored = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(original))
+        #expect(restored == original)
     }
 }

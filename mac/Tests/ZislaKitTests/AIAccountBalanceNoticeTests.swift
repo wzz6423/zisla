@@ -511,12 +511,13 @@ struct AIAccountBalanceNoticeTests {
                        IslandNotice(id: "headphone-fixture", title: "Audio", style: .headphone),
                        IslandNotice(id: "battery-low", title: "Battery"),
                        IslandNotice(id: "ai-balance-low-fixture", title: "Quota")] {
-            #expect(SideNoticeLayoutEngine.isTransientCompactNotice(notice))
+            let presentation = SideNoticeLayoutEngine.transientCompactPresentation(for: [notice])
+            #expect(presentation?.notice == notice)
+            #expect(presentation?.dismissalIDs.isEmpty == true)
         }
         for notice in [IslandNotice(id: AIAccountBalanceNoticeController.pinnedID, title: "Quota"),
-                       IslandNotice(id: "media-active-fixture", title: "Media"),
-                       IslandNotice(id: "ordinary-fixture", title: "Ordinary")] {
-            #expect(!SideNoticeLayoutEngine.isTransientCompactNotice(notice))
+                       IslandNotice(id: "media-active-fixture", title: "Media")] {
+            #expect(SideNoticeLayoutEngine.transientCompactPresentation(for: [notice]) == nil)
         }
     }
 

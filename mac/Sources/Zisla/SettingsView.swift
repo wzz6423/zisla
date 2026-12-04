@@ -289,6 +289,10 @@ struct SettingsView: View {
             notificationsContent
         case .workflow:
             workflowContent
+        case .systemAV:
+            SystemAVSettingsView(
+                service: model.systemAVControls, mixer: model.applicationVolumes, settingsStore: settingsStore
+            )
         case .mail:
             mailContent
         case .ai:
@@ -1264,8 +1268,6 @@ struct SettingsView: View {
                     rowDivider
                     featureToggle("音频工具", detail: "", symbol: "waveform.circle.fill", keyPath: \.audioToolsEnabled)
                     rowDivider
-                    featureToggle("应用音量混音器", detail: "", symbol: "slider.horizontal.3", keyPath: \.volumeMixerEnabled)
-                    rowDivider
                     featureToggle("系统状态与清理", detail: "监控系统资源与电池，并安全清理缓存和日志", symbol: "gauge.with.dots.needle.67percent", keyPath: \.systemMonitorEnabled)
                     rowDivider
                     featureToggle(
@@ -1282,6 +1284,8 @@ struct SettingsView: View {
                     featureToggle("合盖动画", detail: "合上兼容 MacBook 屏幕时显示景深过渡动画", symbol: "laptopcomputer.and.iphone", keyPath: \.lidCloseAnimationEnabled)
                     rowDivider
                     lidClosePreviewRow()
+                    rowDivider
+                    featureToggle("应用音量混音器", detail: "", symbol: "slider.horizontal.3", keyPath: \.volumeMixerEnabled)
                 }
             }
 
@@ -4900,7 +4904,7 @@ extension VoiceInputHotkeyPreset {
     }
 }
 
-private struct HotkeyRecorder: NSViewRepresentable {
+struct HotkeyRecorder: NSViewRepresentable {
     @Binding var hotkey: VoiceInputHotkeyPreset?
     @Environment(\.locale) private var locale
 
@@ -5302,6 +5306,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case clipboardAssistant
     case notifications
     case dailyBriefing
+    case systemAV
     case mail
     case weather
     case informationOthers
@@ -5328,7 +5333,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var group: SettingsSectionGroup {
         switch self {
         case .general, .features: .basics
-        case .info, .dailyBriefing, .notifications, .workflow, .clipboardAssistant, .mail, .weather, .informationOthers: .information
+        case .info, .dailyBriefing, .notifications, .workflow, .clipboardAssistant, .systemAV, .mail, .weather, .informationOthers: .information
         case .keyboardSound: .sound
         case .pdfTools, .imageTools, .audioTools: .files
         case .screenshot, .recording: .capture
@@ -5359,6 +5364,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .dailyBriefing: "每日简报"
         case .notifications: "通知与关怀"
         case .workflow: "系统信息"
+        case .systemAV: "系统音视频设置"
         case .mail: "邮件"
         case .ai: "AI"
         case .voice: "语音"
@@ -5391,6 +5397,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .dailyBriefing: "doc.text.image"
         case .notifications: "heart.fill"
         case .workflow: "arrow.triangle.branch"
+        case .systemAV: "slider.horizontal.3"
         case .mail: "envelope.fill"
         case .ai: "sparkles"
         case .voice: "mic.fill"
@@ -5411,7 +5418,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var iconColor: Color {
         switch self {
         case .general, .features, .informationOthers, .keyboardSound, .permissions: Color(nsColor: .systemGray)
-        case .info, .dailyBriefing, .mail, .saveLocations, .networkProxy, .weather: Color(nsColor: .systemBlue)
+        case .info, .dailyBriefing, .systemAV, .mail, .saveLocations, .networkProxy, .weather: Color(nsColor: .systemBlue)
         case .clipboardAssistant, .screenshot, .imageTools, .ai, .plugins, .recommendations: Color(nsColor: .systemIndigo)
         case .notifications, .recording, .pdfTools, .audioTools, .voice, .scheduledCleanup: Color(nsColor: .systemRed)
         case .workflow, .download, .updates: Color(nsColor: .systemGreen)
@@ -5480,6 +5487,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .dailyBriefing: "设置每日简报的内容、模板与导出时间。"
         case .notifications: "配置锁屏信息、通知展示与关怀提醒。"
         case .workflow: "配置媒体播放与系统监控。"
+        case .systemAV: "调节系统音量和亮度，管理摄像头和麦克风提醒。"
         case .mail: "读取已配置的 Mail.app 账户并提醒新邮件"
         case .ai: "管理 AI CLI 与 Skills。"
         case .voice: "配置语音输入、整理模型与本机记录。"
@@ -5521,6 +5529,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             return settings.audioToolsEnabled
         case .recording:
             return settings.screenRecordingEnabled
+        case .systemAV:
+            return settings.volumeMixerEnabled
         case .mail:
             return settings.mailEnabled
         case .ai:

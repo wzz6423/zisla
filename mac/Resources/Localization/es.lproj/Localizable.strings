@@ -3846,6 +3846,45 @@
 
 "按下 C 复制颜色" = "Pulsa C para copiar el color";
 
+/* System audio and video controls */
+"系统输出音量" = "Volumen de salida del sistema";
+"麦克风静音" = "Silenciar micrófono";
+"摄像头占用提醒" = "Aviso de uso de la cámara";
+"麦克风占用提醒" = "Aviso de uso del micrófono";
+"键盘背光反馈" = "Indicador de retroiluminación del teclado";
+"大写锁定反馈" = "Indicador de bloqueo de mayúsculas";
+"收起态" = "Plegado";
+"小展开" = "Desplegado compacto";
+"系统音视频设置" = "Ajustes de audio y vídeo del sistema";
+"外接显示器亮度与音量" = "Brillo y volumen de pantallas externas";
+"在显示器菜单中开启 DDC/CI，即可调节支持的亮度和扬声器音量。" = "Activa DDC/CI en el menú de la pantalla para ajustar el brillo y el volumen de sus altavoces compatibles.";
+"在灵动岛显示音量和亮度" = "Mostrar el volumen y el brillo en la isla";
+"按音量键或亮度键时显示当前数值。需要输入监控和辅助功能权限。" = "Muestra el nivel al pulsar las teclas de volumen o brillo. Requiere Monitorización de entrada y Accesibilidad.";
+"显示样式" = "Estilo de visualización";
+"调节系统音量和亮度，管理摄像头和麦克风提醒。" = "Ajusta el volumen y el brillo del sistema y configura los avisos de cámara y micrófono.";
+"应用音量" = "Volumen de las aplicaciones";
+"需要辅助功能权限" = "Se requiere permiso de accesibilidad";
+"无法接收系统按键" = "Las teclas del sistema no están disponibles";
+"当前设备不支持" = "Este dispositivo no es compatible";
+"未检测到支持 DDC/CI 的显示器" = "No se detectó ninguna pantalla DDC/CI";
+"正在检测显示器" = "Comprobando pantallas";
+"麦克风已静音" = "Micrófono silenciado";
+"麦克风已取消静音" = "Micrófono reactivado";
+"摄像头正在使用" = "Cámara en uso";
+"麦克风正在使用" = "Micrófono en uso";
+"使用中" = "En uso";
+"调整未生效" = "No se aplicó el ajuste";
+"无法注册麦克风静音快捷键" = "No se pudo registrar el atajo para silenciar el micrófono";
+"快捷键需包含修饰键" = "Añade una tecla modificadora al atajo";
+"键盘背光" = "Retroiluminación del teclado";
+"大写锁定" = "Bloqueo de mayúsculas";
+"外接显示器" = "Pantalla externa";
+
+"调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。" = "Al ajustar la retroiluminación del teclado, la isla muestra el brillo. Requiere un teclado cuyo nivel se pueda leer.";
+
+"切换 Caps Lock 时，在灵动岛显示开启或关闭状态。" = "Al alternar Caps Lock, la isla muestra si está activado o desactivado.";
+"麦克风输入音量" = "Nivel de entrada del micrófono";
+
 "命令面板" = "Paleta de comandos";
 "命令面板快捷键" = "Atajo de la paleta de comandos";
 "再次按此快捷键或按 Esc 可关闭命令面板。" = "Vuelve a pulsar este atajo o pulsa Esc para cerrar la paleta de comandos.";

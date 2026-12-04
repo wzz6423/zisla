@@ -84,17 +84,17 @@ struct CompactCountdownText: View {
     }
 }
 
-struct CompactPomodoroControlRegion: NSViewRepresentable {
-    func makeNSView(context: Context) -> CompactPomodoroControlRegionView {
-        CompactPomodoroControlRegionView()
+struct CompactIslandControlRegion: NSViewRepresentable {
+    func makeNSView(context: Context) -> CompactIslandControlRegionView {
+        CompactIslandControlRegionView()
     }
 
-    func updateNSView(_ view: CompactPomodoroControlRegionView, context: Context) {
+    func updateNSView(_ view: CompactIslandControlRegionView, context: Context) {
         view.pixelAlignmentInset = 0.5 / context.environment.displayScale
     }
 }
 
-final class CompactPomodoroControlRegionView: NSView {
+final class CompactIslandControlRegionView: NSView {
     var pixelAlignmentInset: CGFloat = 0
 
     override func hitTest(_ point: NSPoint) -> NSView? {

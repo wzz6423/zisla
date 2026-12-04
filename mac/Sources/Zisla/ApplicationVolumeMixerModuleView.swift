@@ -5,54 +5,62 @@ import ZislaKit
 
 struct ApplicationVolumeMixerModuleView: View {
     @ObservedObject var service: ApplicationVolumeMixerService
+    var controls: SystemAVControls
+    @ObservedObject var settingsStore: FeatureSettingsStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if !service.isSupported {
-                EmptyState(
-                    symbol: "speaker.slash",
-                    title: AppLocalization.text("应用音量混音器"),
-                    detail: AppLocalization.text("应用音量需要 macOS 14.4 或更高版本")
-                )
-            } else {
-                if let errorMessage = service.errorMessage {
-                    HStack(spacing: 12) {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .font(.system(size: 11))
-                            .foregroundStyle(Color.zislaWarning)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Button { service.retry() } label: { AppLocalizedText("重试") }
-                            .controlSize(.small)
-                    }
-                    .padding(10)
-                    .islandGlassSurface(.card, cornerRadius: 10)
-                }
-
-                if service.applications.isEmpty {
-                    EmptyState(
-                        symbol: "speaker.wave.2",
-                        title: AppLocalization.text("暂无正在播放声音的应用"),
-                        detail: AppLocalization.text("播放音乐或视频后，应用会显示在这里。")
-                    )
-                } else {
-                    ScrollView {
-                        LazyVStack(spacing: 8) {
-                            ForEach(service.applications) { application in
-                                applicationRow(application)
-                            }
-                        }
-                    }
-                    .thinScrollChrome()
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                SystemAVControlsView(service: controls, settings: settingsStore.settings.systemAVControls)
+                if settingsStore.settings.applicationVolumeMixingEnabled {
+                    AppLocalizedText("应用音量")
+                        .font(.system(size: 12, weight: .semibold))
+                    applicationControls
                 }
             }
+            .padding(12)
         }
-        .padding(12)
+        .thinScrollChrome()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
+    @ViewBuilder
+    private var applicationControls: some View {
+        if !service.isSupported {
+            EmptyState(
+                symbol: "speaker.slash",
+                title: AppLocalization.text("应用音量混音器"),
+                detail: AppLocalization.text("应用音量需要 macOS 14.4 或更高版本")
+            )
+        } else {
+            if let errorMessage = service.errorMessage {
+                HStack(spacing: 12) {
+                    Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.zislaWarning)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(10)
+                .islandGlassSurface(.card, cornerRadius: 10)
+            }
+
+            if service.applications.isEmpty {
+                EmptyState(
+                    symbol: "speaker.wave.2",
+                    title: AppLocalization.text("暂无正在播放声音的应用"),
+                    detail: AppLocalization.text("播放音乐或视频后，应用会显示在这里。")
+                )
+            } else {
+                ForEach(service.applications) { application in
+                    applicationRow(application)
+                }
+            }
+        }
+    }
+
     private func applicationRow(_ application: ApplicationVolumeApplication) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             Group {
                 if let data = application.iconData, let image = NSImage(data: data) {
                     Image(nsImage: image)
@@ -68,20 +76,18 @@ struct ApplicationVolumeMixerModuleView: View {
             }
             .frame(width: 32, height: 32)
             .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(application.name)
-                    .font(.system(size: 12, weight: .medium))
-                    .lineLimit(1)
-                    .help(application.name)
-                if let statusKey = Self.controlStatus(for: application, errorMessage: service.errorMessage) {
-                    AppLocalizedText(statusKey)
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                }
+            Text(application.name)
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(1)
+                .frame(width: 100, alignment: .leading)
+                .help(application.name)
+            if let statusKey = Self.controlStatus(for: application, errorMessage: service.errorMessage) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.zislaWarning)
+                    .help(AppLocalization.text(statusKey))
+                    .accessibilityLabel(AppLocalization.text(statusKey))
             }
-            .frame(width: 220, alignment: .leading)
-
             Slider(
                 value: Binding(
                     get: { application.volume },
@@ -92,12 +98,7 @@ struct ApplicationVolumeMixerModuleView: View {
             )
             .accessibilityLabel(AppLocalization.text("%@ 的音量", application.name))
             .accessibilityValue(application.volume.formatted(.percent.precision(.fractionLength(0))))
-
-            Text(application.volume, format: .percent.precision(.fractionLength(0)))
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .frame(width: 48, alignment: .trailing)
-                .accessibilityHidden(true)
+            .frame(minWidth: 50)
 
             Button {
                 service.toggleMute(for: application.id)
@@ -121,5 +122,38 @@ struct ApplicationVolumeMixerModuleView: View {
         guard errorMessage != nil, !application.isControlled,
               application.isMuted || application.volume != 1 else { return nil }
         return "音量调整未生效"
+    }
+}
+
+struct MixerControlGrid: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        let frames = frames(width: width, subviews: subviews)
+        return CGSize(width: width, height: frames.last?.maxY ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (index, frame) in frames(width: bounds.width, subviews: subviews).enumerated() {
+            subviews[index].place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                                  proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func frames(width: CGFloat, subviews: Subviews) -> [CGRect] {
+        let columns = width >= 276 * 2 + 8 ? 2 : 1
+        var frames = [CGRect]()
+        var y: CGFloat = 0
+        for start in stride(from: 0, to: subviews.count, by: columns) {
+            let count = min(columns, subviews.count - start)
+            let itemWidth = (width - CGFloat(count - 1) * 8) / CGFloat(count)
+            let height = (start..<(start + count)).map {
+                subviews[$0].sizeThatFits(ProposedViewSize(width: itemWidth, height: nil)).height
+            }.max()!
+            for column in 0..<count {
+                frames.append(CGRect(x: CGFloat(column) * (itemWidth + 8), y: y, width: itemWidth, height: height))
+            }
+            y += height + 8
+        }
+        return frames
     }
 }

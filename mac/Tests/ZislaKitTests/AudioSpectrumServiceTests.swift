@@ -5,6 +5,44 @@ import Testing
 @testable import ZislaKit
 
 struct AudioSpectrumServiceTests {
+    @Test @MainActor
+    func loudnessTracksRMSWithoutDependingOnFrequencyBandsAndClearsWithCapture() async {
+        let capture = FakeAudioSpectrumCapture()
+        let clock = AudioAudibilityTestClock()
+        let service = AudioSpectrumService(capture: capture, now: { clock.time }, scheduleAudibilityCheck: clock.schedule)
+        service.startMonitoring(hasActivePlayback: true)
+        capture.emit(.init(levels: Array(repeating: 1, count: 7), rootMeanSquare: 0.01))
+        await drainMainActor()
+        #expect(service.rootMeanSquare == 0.01)
+        capture.emit(.init(levels: nil, rootMeanSquare: 0.2))
+        await drainMainActor()
+        #expect(service.rootMeanSquare == 0.2)
+        capture.emit(.init(levels: nil, rootMeanSquare: 0.005))
+        await drainMainActor()
+        #expect(service.rootMeanSquare == 0.005)
+        clock.time = 1
+        clock.check()
+        #expect(service.rootMeanSquare == 0, "Missing input clears the live volume meter")
+        for value in [Float.nan, .infinity, -1] {
+            capture.emit(.init(levels: nil, rootMeanSquare: value))
+            await drainMainActor()
+            #expect(service.rootMeanSquare == 0)
+        }
+        capture.emitAudibleFrame(at: 0)
+        await drainMainActor()
+        capture.fail(at: 0)
+        await drainMainActor()
+        #expect(service.rootMeanSquare == 0)
+        service.startMonitoring(hasActivePlayback: true)
+        capture.emitAudibleFrame(at: 1)
+        await drainMainActor()
+        #expect(service.rootMeanSquare > 0)
+        service.stop()
+        capture.emitAudibleFrame(at: 1)
+        await drainMainActor()
+        #expect(service.rootMeanSquare == 0, "Stopping rejects stale levels")
+    }
+
     @Test
     func spectrumTapExcludesOnlyZislasAudioProcess() {
         let ownProcessObject = AudioObjectID(11)
@@ -381,6 +419,10 @@ private final class FakeAudioSpectrumCapture: AudioSpectrumCapturing, @unchecked
 
     func emitAudibleFrame(at index: Int) {
         frames[index](AudioSpectrumFrame(levels: Array(repeating: 0.5, count: 7), rootMeanSquare: 0.1))
+    }
+
+    func emit(_ frame: AudioSpectrumFrame) {
+        frames[frames.count - 1](frame)
     }
 
     func emitSilentFrame(at index: Int) {

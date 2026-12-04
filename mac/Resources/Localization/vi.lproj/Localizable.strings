@@ -3846,6 +3846,45 @@
 
 "按下 C 复制颜色" = "Nhấn C để sao chép màu";
 
+/* System audio and video controls */
+"系统输出音量" = "Âm lượng đầu ra hệ thống";
+"麦克风静音" = "Tắt tiếng micrô";
+"摄像头占用提醒" = "Thông báo khi camera được sử dụng";
+"麦克风占用提醒" = "Thông báo khi micrô được sử dụng";
+"键盘背光反馈" = "Chỉ báo đèn nền bàn phím";
+"大写锁定反馈" = "Chỉ báo Caps Lock";
+"收起态" = "Thu gọn";
+"小展开" = "Mở rộng nhỏ";
+"系统音视频设置" = "Cài đặt âm thanh và video hệ thống";
+"外接显示器亮度与音量" = "Độ sáng và âm lượng màn hình ngoài";
+"在显示器菜单中开启 DDC/CI，即可调节支持的亮度和扬声器音量。" = "Bật DDC/CI trong menu màn hình để điều chỉnh độ sáng và âm lượng loa được hỗ trợ.";
+"在灵动岛显示音量和亮度" = "Hiện âm lượng và độ sáng trên đảo";
+"按音量键或亮度键时显示当前数值。需要输入监控和辅助功能权限。" = "Hiện mức hiện tại khi nhấn phím âm lượng hoặc độ sáng. Cần quyền Giám sát đầu vào và Trợ năng.";
+"显示样式" = "Kiểu hiển thị";
+"调节系统音量和亮度，管理摄像头和麦克风提醒。" = "Điều chỉnh âm lượng hệ thống và độ sáng, đồng thời quản lý thông báo camera và micrô.";
+"应用音量" = "Âm lượng ứng dụng";
+"需要辅助功能权限" = "Cần quyền Trợ năng";
+"无法接收系统按键" = "Không thể nhận phím hệ thống";
+"当前设备不支持" = "Thiết bị này không hỗ trợ";
+"未检测到支持 DDC/CI 的显示器" = "Không phát hiện màn hình hỗ trợ DDC/CI";
+"正在检测显示器" = "Đang kiểm tra màn hình";
+"麦克风已静音" = "Đã tắt tiếng micrô";
+"麦克风已取消静音" = "Đã bật tiếng micrô";
+"摄像头正在使用" = "Camera đang được sử dụng";
+"麦克风正在使用" = "Micrô đang được sử dụng";
+"使用中" = "Đang sử dụng";
+"调整未生效" = "Không áp dụng được điều chỉnh";
+"无法注册麦克风静音快捷键" = "Không thể đăng ký phím tắt tắt tiếng micrô";
+"快捷键需包含修饰键" = "Thêm phím bổ trợ vào phím tắt";
+"键盘背光" = "Đèn nền bàn phím";
+"大写锁定" = "Caps Lock";
+"外接显示器" = "Màn hình ngoài";
+
+"调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。" = "Khi điều chỉnh đèn nền bàn phím, đảo hiển thị độ sáng. Bàn phím phải hỗ trợ đọc mức đèn nền.";
+
+"切换 Caps Lock 时，在灵动岛显示开启或关闭状态。" = "Khi chuyển Caps Lock, đảo hiển thị trạng thái bật hoặc tắt.";
+"麦克风输入音量" = "Mức âm lượng đầu vào micrô";
+
 "命令面板" = "Bảng lệnh";
 "命令面板快捷键" = "Phím tắt bảng lệnh";
 "再次按此快捷键或按 Esc 可关闭命令面板。" = "Nhấn lại phím tắt này hoặc nhấn Esc để đóng Bảng lệnh.";

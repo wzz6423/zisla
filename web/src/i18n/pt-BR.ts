@@ -130,7 +130,7 @@ export const ptBR = createCatalog({
       },
       volumeMixer: {
         name: 'Mixer de volume por aplicativo',
-        caption: 'Ajuste o volume e silencie separadamente os apps que reproduzem áudio. Requer macOS 14.4 ou posterior e permissão de gravação de áudio do sistema. O volume é lembrado por aplicativo, e fontes de áudio desatualizadas desaparecem quando a reprodução para.',
+        caption: 'Ajuste o volume e silencie separadamente os apps que reproduzem áudio. Requer macOS 14.4 ou posterior e permissão de gravação de áudio do sistema. O volume é lembrado por aplicativo, e fontes de áudio desatualizadas desaparecem quando a reprodução para. Ajuste o volume de saída e o brilho da tela lado a lado no mixer da ilha ou silencie o microfone padrão. Os alertas de uso da câmera e do microfone aparecem na ilha recolhida. Cada app mostra ícone, nome, controle de volume e botão de silenciar em uma linha. Monitores externos mostram o volume à esquerda e o brilho à direita na mesma linha.',
         points: ['Volume por app', 'Silenciar separadamente', 'macOS 14.4+'],
       },
       toolbox: {
@@ -532,6 +532,19 @@ export const ptBR = createCatalog({
         "shortcuts": "Botões e controles deslizantes; sem atalho fixo.",
         "permissions": "Mixer exige macOS 14.4+ e Gravação de Áudio do Sistema. Dispositivos dependem das conexões; Bluetooth pode precisar de permissão.",
         "output": "A saída é a escolha do sistema. Volumes por app são lembrados localmente; nenhum arquivo é exportado."
+      },
+      "system-av": {
+        "title": "Controles de áudio e vídeo do sistema",
+        "summary": "Ajuste o volume de saída e o brilho da tela lado a lado no mixer da ilha ou silencie o microfone padrão. Os alertas de uso da câmera e do microfone aparecem na ilha recolhida. Cada app mostra ícone, nome, controle de volume e botão de silenciar em uma linha. Monitores externos mostram o volume à esquerda e o brilho à direita na mesma linha.",
+        "entry": "Ajustes → Ajustes de Áudio e Vídeo do Sistema",
+        "steps": [
+          "Os interruptores vêm ativados. Use «Ajustes → Recursos → Mixer de volume de apps» para ativar ou desativar o recurso inteiro. Nesta página, gerencie cada controle, inclusive o volume dos apps.",
+          "Ative DDC/CI no menu do monitor externo. O mixer mostra apenas os controles de brilho e volume dos alto-falantes compatíveis com o monitor e a conexão.",
+          "Em «Estilo de exibição», escolha «Recolhido» ou «Expandido Compacto» para o indicador de volume e brilho. A luz do teclado e o Caps Lock têm interruptores separados. Quando a ilha não pode mostrar o indicador, o macOS processa as teclas. Ao ajustar a iluminação do teclado, a ilha mostra o brilho. Requer um teclado cujo nível possa ser lido. Ao alternar Caps Lock, a ilha mostra o estado ativado ou desativado."
+        ],
+        "shortcuts": "Pressione Control–Option–Command–X para silenciar ou reativar o microfone. Grave um novo atalho na mesma seção. Os atalhos salvos são preservados.",
+        "permissions": "Trocar o indicador de volume e brilho exige Monitoramento de Entrada e Acessibilidade. Os indicadores do teclado usam Monitoramento de Entrada. O mixer por app usa Gravação de Áudio do Sistema. Confira as permissões e abra os Ajustes do Sistema em Ajustes → Permissões.",
+        "output": "Os alertas leem apenas o estado de atividade. Um microfone vermelho riscado confirma que a entrada padrão está silenciada. Com o mixer aberto e o controle de silenciamento do microfone ativado, a permissão de microfone já concedida permite ver um medidor horizontal que acende conforme o volume da voz e mantém cinzas as marcas não alcançadas. A captura para ao fechar a página, desativar o controle, silenciar o microfone, bloquear a tela ou revogar a permissão. Nenhum áudio é salvo. O medidor preenche a largura disponível da linha com marcas estreitas. Use o ícone do microfone para silenciar ou reativar o som. O alerta de uso do microfone mostra um ícone branco à esquerda e apenas “Em uso” à direita, sem botão de fechar. Breves interrupções no estado de atividade não repetem o alerta. Quando a ilha está expandida, a confirmação de silenciar ou reativar o microfone aparece dentro dela."
       }
     },
     "workflowsTitle": "Demonstrações curtas",

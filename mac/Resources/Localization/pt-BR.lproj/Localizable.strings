@@ -3846,6 +3846,45 @@
 
 "按下 C 复制颜色" = "Pressione C para copiar a cor";
 
+/* System audio and video controls */
+"系统输出音量" = "Volume de Saída do Sistema";
+"麦克风静音" = "Silenciar Microfone";
+"摄像头占用提醒" = "Alerta de Uso da Câmera";
+"麦克风占用提醒" = "Alerta de Uso do Microfone";
+"键盘背光反馈" = "Indicador da Luz do Teclado";
+"大写锁定反馈" = "Indicador do Caps Lock";
+"收起态" = "Recolhido";
+"小展开" = "Expandido Compacto";
+"系统音视频设置" = "Ajustes de Áudio e Vídeo do Sistema";
+"外接显示器亮度与音量" = "Brilho e volume de monitores externos";
+"在显示器菜单中开启 DDC/CI，即可调节支持的亮度和扬声器音量。" = "Ative DDC/CI no menu do monitor para ajustar o brilho e o volume dos alto-falantes compatíveis.";
+"在灵动岛显示音量和亮度" = "Mostrar volume e brilho na ilha";
+"按音量键或亮度键时显示当前数值。需要输入监控和辅助功能权限。" = "Mostra o nível atual ao pressionar uma tecla de volume ou brilho. Exige Monitoramento de Entrada e Acessibilidade.";
+"显示样式" = "Estilo de exibição";
+"调节系统音量和亮度，管理摄像头和麦克风提醒。" = "Ajuste o volume do sistema e o brilho e gerencie os alertas de câmera e microfone.";
+"应用音量" = "Volume dos Apps";
+"需要辅助功能权限" = "Acesso de Acessibilidade Necessário";
+"无法接收系统按键" = "Teclas do sistema indisponíveis";
+"当前设备不支持" = "Este dispositivo não é compatível";
+"未检测到支持 DDC/CI 的显示器" = "Nenhum monitor DDC/CI detectado";
+"正在检测显示器" = "Verificando monitores";
+"麦克风已静音" = "Microfone silenciado";
+"麦克风已取消静音" = "Microfone reativado";
+"摄像头正在使用" = "Câmera em uso";
+"麦克风正在使用" = "Microfone em uso";
+"使用中" = "Em uso";
+"调整未生效" = "Não foi possível aplicar o ajuste";
+"无法注册麦克风静音快捷键" = "Não foi possível registrar o atalho para silenciar o microfone";
+"快捷键需包含修饰键" = "Adicione uma tecla modificadora ao atalho";
+"键盘背光" = "Luz do teclado";
+"大写锁定" = "Caps Lock";
+"外接显示器" = "Monitor externo";
+
+"调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。" = "Ao ajustar a iluminação do teclado, a ilha mostra o brilho. Requer um teclado cujo nível possa ser lido.";
+
+"切换 Caps Lock 时，在灵动岛显示开启或关闭状态。" = "Ao alternar Caps Lock, a ilha mostra o estado ativado ou desativado.";
+"麦克风输入音量" = "Nível de entrada do microfone";
+
 "命令面板" = "Paleta de comandos";
 "命令面板快捷键" = "Atalho da paleta de comandos";
 "再次按此快捷键或按 Esc 可关闭命令面板。" = "Pressione este atalho novamente ou pressione Esc para fechar a paleta de comandos.";

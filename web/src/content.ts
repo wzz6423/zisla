@@ -182,7 +182,7 @@ export const documentationLink = (id: DocumentationId, locale: SiteLocale): { ur
   };
 };
 
-export const guideIds = ['command-palette', 'clipboard', 'clipboard-paste-queue', 'capture', 'shelf', 'weather', 'meeting', 'ai', 'media-tools', 'daily-briefing', 'desktop', 'desktop-pins', 'playback', 'timed-idle-sleep'] as const;
+export const guideIds = ['command-palette', 'clipboard', 'clipboard-paste-queue', 'capture', 'shelf', 'weather', 'meeting', 'ai', 'media-tools', 'daily-briefing', 'desktop', 'desktop-pins', 'playback', 'system-av', 'timed-idle-sleep'] as const;
 export type GuideId = (typeof guideIds)[number];
 export const workflowIds = ['copy-next', 'drop-output', 'meeting-note'] as const;
 export type WorkflowId = (typeof workflowIds)[number];

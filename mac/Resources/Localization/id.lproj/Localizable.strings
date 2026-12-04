@@ -3846,6 +3846,45 @@
 
 "按下 C 复制颜色" = "Tekan C untuk menyalin warna";
 
+/* System audio and video controls */
+"系统输出音量" = "Volume Keluaran Sistem";
+"麦克风静音" = "Bisukan Mikrofon";
+"摄像头占用提醒" = "Peringatan Penggunaan Kamera";
+"麦克风占用提醒" = "Peringatan Penggunaan Mikrofon";
+"键盘背光反馈" = "Indikator Lampu Latar Papan Ketik";
+"大写锁定反馈" = "Indikator Kunci Huruf Kapital";
+"收起态" = "Menciut";
+"小展开" = "Terbuka Ringkas";
+"系统音视频设置" = "Pengaturan Audio dan Video Sistem";
+"外接显示器亮度与音量" = "Kecerahan dan volume layar eksternal";
+"在显示器菜单中开启 DDC/CI，即可调节支持的亮度和扬声器音量。" = "Aktifkan DDC/CI di menu layar untuk mengatur kecerahan dan volume speaker yang didukung.";
+"在灵动岛显示音量和亮度" = "Tampilkan volume dan kecerahan di pulau";
+"按音量键或亮度键时显示当前数值。需要输入监控和辅助功能权限。" = "Menampilkan tingkat saat tombol volume atau kecerahan ditekan. Memerlukan Pemantauan Input dan Aksesibilitas.";
+"显示样式" = "Gaya Tampilan";
+"调节系统音量和亮度，管理摄像头和麦克风提醒。" = "Atur volume sistem dan kecerahan serta kelola peringatan kamera dan mikrofon.";
+"应用音量" = "Volume Aplikasi";
+"需要辅助功能权限" = "Izin Aksesibilitas Diperlukan";
+"无法接收系统按键" = "Tombol Sistem Tidak Tersedia";
+"当前设备不支持" = "Perangkat Ini Tidak Mendukung";
+"未检测到支持 DDC/CI 的显示器" = "Tidak Ada Layar DDC/CI Terdeteksi";
+"正在检测显示器" = "Memeriksa Layar";
+"麦克风已静音" = "Mikrofon Dibisukan";
+"麦克风已取消静音" = "Mikrofon Diaktifkan Kembali";
+"摄像头正在使用" = "Kamera Sedang Digunakan";
+"麦克风正在使用" = "Mikrofon Sedang Digunakan";
+"使用中" = "Digunakan";
+"调整未生效" = "Penyesuaian Gagal";
+"无法注册麦克风静音快捷键" = "Pintasan Bisukan Mikrofon Gagal Didaftarkan";
+"快捷键需包含修饰键" = "Tambahkan Tombol Pengubah pada Pintasan";
+"键盘背光" = "Lampu Latar Papan Ketik";
+"大写锁定" = "Kunci Huruf Kapital";
+"外接显示器" = "Layar Eksternal";
+
+"调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。" = "Saat lampu latar papan ketik diatur, pulau menampilkan kecerahannya. Papan ketik harus mendukung pembacaan tingkat lampu latar.";
+
+"切换 Caps Lock 时，在灵动岛显示开启或关闭状态。" = "Saat Caps Lock dialihkan, pulau menampilkan status aktif atau nonaktif.";
+"麦克风输入音量" = "Tingkat Input Mikrofon";
+
 "命令面板" = "Palet Perintah";
 "命令面板快捷键" = "Pintasan Palet Perintah";
 "再次按此快捷键或按 Esc 可关闭命令面板。" = "Tekan lagi pintasan ini atau tekan Esc untuk menutup Palet Perintah.";

@@ -6,6 +6,56 @@ import ZislaKit
 @testable import Zisla
 
 struct SettingsSearchTests {
+    @Test(arguments: AppLanguage.allCases, [false, true]) @MainActor
+    func systemAudioAndVideoSearchLocatesMainSettingsRows(language: AppLanguage, mixerEnabled: Bool) throws {
+        let settings = FeatureSettings(volumeMixerEnabled: mixerEnabled)
+        let mainQuery = AppLocalization.string("应用音量混音器", language: language)
+        let master = try #require(results(mainQuery, settings: settings, locale: language.locale).first)
+        #expect(master.section == .features && master.anchor == .row("应用音量混音器"))
+        #expect(SettingsSection.systemAV.group == .information)
+        let information = SettingsSection.allCases.filter { $0.group == .information && $0.isVisible(settings: settings) }
+        #expect(information.contains(.systemAV) == mixerEnabled)
+        if let index = information.firstIndex(of: .systemAV) {
+            #expect(information[index + 1] == .mail)
+        }
+        let cases: [(String, SettingsSearchAnchor)] = [
+            ("系统音视频设置", .group("系统音视频设置")),
+            ("应用音量", .row("应用音量")),
+            ("系统输出音量", .row("系统输出音量")),
+            ("屏幕亮度", .row("屏幕亮度")),
+            ("DDC/CI", .row("外接显示器亮度与音量")),
+            ("麦克风静音", .row("麦克风静音")),
+            ("摄像头占用提醒", .row("摄像头占用提醒")),
+            ("麦克风占用提醒", .row("麦克风占用提醒")),
+            ("在灵动岛显示音量和亮度", .row("在灵动岛显示音量和亮度")),
+            ("键盘背光反馈", .row("键盘背光反馈")),
+            ("大写锁定反馈", .row("大写锁定反馈")),
+            ("显示样式", .row("显示样式")),
+            (SystemAVHUDStyle.compactExpanded.titleKey, .row("显示样式")),
+        ]
+        let input = SettingsInput()
+        for (key, anchor) in cases {
+            let query = AppLocalization.string(key, language: language)
+            let matches = results(query, settings: settings, locale: language.locale).filter {
+                $0.section == .systemAV && $0.anchor == anchor
+            }
+            #expect(matches.count == (mixerEnabled ? 1 : 0), "\(language.rawValue): \(key)")
+            if let target = matches.first {
+                input.settingsQuery = query
+                input.select(target.section, searchTarget: target.anchor)
+                #expect(input.selection == .systemAV && input.searchTarget == anchor && !input.isSearching)
+            }
+        }
+        let permissionQuery = AppLocalization.string(OnboardingPermissionID.systemAudio.titleKey, language: language)
+        let permissionResults = results(permissionQuery, settings: settings, locale: language.locale)
+        #expect(permissionResults.contains { $0.section == .permissions
+                && $0.anchor == .row(OnboardingPermissionID.systemAudio.titleKey)
+        })
+        #expect(!permissionResults.contains { $0.section == .systemAV
+                && $0.anchor == .row(OnboardingPermissionID.systemAudio.titleKey)
+        })
+    }
+
     @Test(arguments: AppLanguage.allCases)
     func shelfOptionsSearchOpensOtherSettingsEvenWhenTheShelfIsOff(language: AppLanguage) {
         let settings = FeatureSettings(fileShelfEnabled: false)

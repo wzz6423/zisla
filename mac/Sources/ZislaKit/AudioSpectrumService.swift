@@ -157,6 +157,7 @@ public final class AudioSpectrumService: ObservableObject {
     ) -> @MainActor () -> Void
 
     public static let shared = AudioSpectrumService()
+    public static let microphone = AudioSpectrumService(capture: MicrophoneAudioSpectrumCapture())
     public static let bandCount = AudioFrequencyAnalyzer.bandCount
 
     @Published public private(set) var levels = Array(
@@ -164,6 +165,8 @@ public final class AudioSpectrumService: ObservableObject {
         count: AudioFrequencyAnalyzer.bandCount
     )
     @Published public private(set) var isAudible = false
+    @Published public private(set) var captureFailed = false
+    @Published public private(set) var rootMeanSquare: Float = 0
 
     private let capture: any AudioSpectrumCapturing
     private let now: @MainActor () -> TimeInterval
@@ -200,9 +203,11 @@ public final class AudioSpectrumService: ObservableObject {
         guard !isRequested else { return }
 
         isRequested = true
+        captureFailed = false
         generation &+= 1
         let currentGeneration = generation
         levels = Self.silentLevels
+        rootMeanSquare = 0
         // A process can keep output I/O running after its tap stops delivering samples.
         cancelAudibilityCheck = scheduleAudibilityCheck { [weak self] in
             guard let self, self.generation == currentGeneration else { return }
@@ -226,9 +231,11 @@ public final class AudioSpectrumService: ObservableObject {
                           self.generation == currentGeneration
                     else { return }
                     self.isRequested = false
+                    self.captureFailed = true
                     self.cancelAudibilityCheck?()
                     self.cancelAudibilityCheck = nil
                     self.levels = Self.silentLevels
+                    self.rootMeanSquare = 0
                     if self.isAudible { self.isAudible = false }
                     self.lastAudibleTime = nil
                 }
@@ -247,18 +254,21 @@ public final class AudioSpectrumService: ObservableObject {
     }
 
     public func stop() {
-        guard isRequested || levels.contains(where: { $0 > 0 }) else { return }
+        guard isRequested || captureFailed || levels.contains(where: { $0 > 0 }) else { return }
         isRequested = false
+        captureFailed = false
         generation &+= 1
         cancelAudibilityCheck?()
         cancelAudibilityCheck = nil
         capture.stop()
         levels = Self.silentLevels
+        rootMeanSquare = 0
         if isAudible { isAudible = false }
         lastAudibleTime = nil
     }
 
     private func consume(_ frame: AudioSpectrumFrame) {
+        rootMeanSquare = frame.rootMeanSquare.isFinite ? min(max(frame.rootMeanSquare, 0), 1) : 0
         if analysisMode == .visualization, let frequencyLevels = frame.levels {
             levels = Self.smoothed(previous: levels, target: frequencyLevels)
         }
@@ -275,6 +285,7 @@ public final class AudioSpectrumService: ObservableObject {
         if isAudible, now - (lastAudibleTime ?? now) >= 0.45 {
             isAudible = false
             levels = Self.silentLevels
+            rootMeanSquare = 0
         }
     }
 

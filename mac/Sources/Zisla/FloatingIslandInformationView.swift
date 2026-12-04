@@ -102,6 +102,7 @@ struct FloatingIslandInformationView: View {
     let date: Date
     var animatesLogo = false
     var onJoinMeeting: (String) -> Void = { _ in }
+    var queue: SideNoticeQueue?
 
     var body: some View {
         GeometryReader { geometry in
@@ -150,7 +151,7 @@ struct FloatingIslandInformationView: View {
                 CompactPillStatusContent(presentation: status.presentation, text: status.text, edge: layout.edge,
                                          visualizationStyle: visualizationStyle, item: status.presentation.isMedia ? item : nil,
                                          date: date, leadingInset: status.leadingInset,
-                                         controlRegionThickness: layout.primaryThickness, onJoinMeeting: onJoinMeeting)
+                                         controlRegionThickness: layout.primaryThickness, onJoinMeeting: onJoinMeeting, queue: queue)
                     .frame(width: layout.edge.isVertical ? layout.statusThickness : status.length,
                            height: layout.edge.isVertical ? status.length : layout.statusThickness)
             }
@@ -183,7 +184,7 @@ private struct FloatingCountdownRow: View {
         }
         .foregroundStyle(.white)
         .environment(\.layoutDirection, .leftToRight)
-        .background { CompactPomodoroControlRegion() }
+        .background { CompactIslandControlRegion() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(status.presentation.notice.title) \(status.presentation.text)")
         .accessibilityIdentifier("countdown.row.\(status.presentation.notice.metadata?["timerKey"] ?? status.id)")

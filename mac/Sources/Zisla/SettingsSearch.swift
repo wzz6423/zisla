@@ -98,6 +98,17 @@ enum SettingsSearchIndex {
             "始终置顶", "提示条进度光效", "浏览器下载进度", "原生下载进度", "静音 Zisla 通知",
             "宠物", "自动检查更新", "自动下载更新",
         ])
+        entry(.systemAV, "系统音视频设置", anchor: .group("系统音视频设置"))
+        rows(.systemAV, [
+            "应用音量", "系统输出音量", "屏幕亮度", "摄像头占用提醒", "麦克风占用提醒",
+            "键盘背光反馈", "大写锁定反馈",
+        ])
+        entry(.systemAV, "外接显示器亮度与音量", anchor: .row("外接显示器亮度与音量"), keywords: ["DDC/CI"])
+        entry(.systemAV, "麦克风静音", anchor: .row("麦克风静音"),
+              keywords: ["快捷键", OnboardingPermissionID.inputMonitoring.titleKey])
+        entry(.systemAV, "在灵动岛显示音量和亮度", anchor: .row("在灵动岛显示音量和亮度"),
+              keywords: ["HUD", OnboardingPermissionID.inputMonitoring.titleKey, OnboardingPermissionID.accessibility.titleKey])
+        entry(.systemAV, "显示样式", anchor: .row("显示样式"), keywords: SystemAVHUDStyle.allCases.map(\.titleKey))
         entry(.informationOthers, "其他", anchor: .group("中转站"), keywords: ["中转站"])
         rows(.informationOthers, ["晃动唤出中转窗口", "投放预设", "局域网快传"])
         entry(.features, "命令面板", anchor: .row("命令面板"),

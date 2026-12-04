@@ -3845,6 +3845,45 @@
 
 "按下 C 复制颜色" = "Press C to copy color";
 
+/* System audio and video controls */
+"系统输出音量" = "System Output Volume";
+"麦克风静音" = "Microphone Mute";
+"摄像头占用提醒" = "Camera In-Use Alert";
+"麦克风占用提醒" = "Microphone In-Use Alert";
+"键盘背光反馈" = "Keyboard Backlight Feedback";
+"大写锁定反馈" = "Caps Lock Feedback";
+"收起态" = "Collapsed";
+"小展开" = "Compact Expanded";
+"系统音视频设置" = "System Audio and Video Settings";
+"外接显示器亮度与音量" = "External display brightness and volume";
+"在显示器菜单中开启 DDC/CI，即可调节支持的亮度和扬声器音量。" = "Enable DDC/CI in the display’s menu to adjust supported brightness and speaker volume.";
+"在灵动岛显示音量和亮度" = "Show volume and brightness in the island";
+"按音量键或亮度键时显示当前数值。需要输入监控和辅助功能权限。" = "Shows the current level when you press a volume or brightness key. Requires Input Monitoring and Accessibility.";
+"显示样式" = "Display Style";
+"调节系统音量和亮度，管理摄像头和麦克风提醒。" = "Adjust system volume and brightness, and manage camera and microphone alerts.";
+"应用音量" = "App Volume";
+"需要辅助功能权限" = "Accessibility Required";
+"无法接收系统按键" = "System Keys Unavailable";
+"当前设备不支持" = "Unsupported by This Device";
+"未检测到支持 DDC/CI 的显示器" = "No DDC/CI Display Detected";
+"正在检测显示器" = "Checking Displays";
+"麦克风已静音" = "Microphone Muted";
+"麦克风已取消静音" = "Microphone Unmuted";
+"摄像头正在使用" = "Camera in Use";
+"麦克风正在使用" = "Microphone in Use";
+"使用中" = "In Use";
+"调整未生效" = "Adjustment Failed";
+"无法注册麦克风静音快捷键" = "Could Not Register the Microphone Mute Shortcut";
+"快捷键需包含修饰键" = "Add a Modifier Key to the Shortcut";
+"键盘背光" = "Keyboard Backlight";
+"大写锁定" = "Caps Lock";
+"外接显示器" = "External Display";
+
+"调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。" = "Keyboard backlight changes show its brightness in the island. Requires a keyboard with a readable backlight level.";
+
+"切换 Caps Lock 时，在灵动岛显示开启或关闭状态。" = "Toggling Caps Lock shows its on or off state in the island.";
+"麦克风输入音量" = "Microphone Input Level";
+
 "命令面板" = "Command Palette";
 "命令面板快捷键" = "Command Palette Shortcut";
 "再次按此快捷键或按 Esc 可关闭命令面板。" = "Press this shortcut again or press Esc to close the command palette.";

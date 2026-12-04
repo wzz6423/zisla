@@ -377,6 +377,57 @@ test('yt-dlp impersonation guidance is authored and rendered in all 17 languages
   }
 });
 
+test('system audio and video guide and mixer overview are translated and rendered', () => {
+  assert.equal(siteLocales.length, 17);
+  assert.match(english.help.guides['system-av'].output, /meter fills the available row width.*microphone icon/);
+  const englishGuide = new Map(strings(english.help.guides['system-av'], 'system-av'));
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale)?.help?.guides?.['system-av'];
+    const rendered = site.getSiteContent(locale).help.guides['system-av'];
+    assert.equal(authored?.steps?.length, 3, `${locale} documents controls, DDC/CI and the HUD`);
+    const nativeStrings = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+    const titles = ['设置', '功能', '系统音视频设置', '应用音量混音器', '显示样式'].map(key =>
+      new RegExp(`^"${key}" = "([^"]+)";$`, 'm').exec(nativeStrings)?.[1]);
+    assert.ok(titles.every(Boolean), `${locale} translates every settings entry`);
+    const [settings, features, preferences, mixer, style] = titles;
+    assert.equal(authored.entry, [settings, preferences].join(' → '));
+    assert.ok(authored.steps[0].includes([settings, features, mixer].join(' → ')),
+      `${locale} documents the master switch separately`);
+    assert.ok(authored.steps[2].includes(style), `${locale} documents the indicator style label`);
+    const macReadme = locale === 'en' ? 'mac/README.md'
+      : locale === 'zh-Hans' ? 'mac/README.zh-CN.md' : `docs/locales/${locale}/mac/README.md`;
+    const markdown = readFileSync(new URL(`../../${macReadme}`, import.meta.url), 'utf8');
+    assert.ok(markdown.includes(authored.entry));
+    assert.ok(markdown.includes(authored.steps[0]));
+    assert.ok(markdown.includes(authored.output), `${locale} documents the microphone meter and mute action`);
+    const architecture = locale === 'en' ? 'mac/Docs/architecture.md'
+      : locale === 'zh-Hans' ? 'mac/Docs/architecture.zh-CN.md' : `docs/locales/${locale}/mac/Docs/architecture.md`;
+    assert.ok(readFileSync(new URL(`../../${architecture}`, import.meta.url), 'utf8').includes(authored.output),
+      `${locale} keeps the architecture guide in sync`);
+    assert.match(authored.steps[1], /DDC\/CI/);
+    assert.match(authored.shortcuts, /Control–Option–Command–X/);
+    assert.ok(!authored.shortcuts.includes('Control–Option–Command–M'));
+    for (const key of [
+      '调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。',
+      '切换 Caps Lock 时，在灵动岛显示开启或关闭状态。',
+    ]) {
+      const translated = new RegExp(`^"${key}" = "([^"]+)";$`, 'm').exec(nativeStrings)?.[1];
+      assert.ok(translated && authored.steps[2].includes(translated), `${locale} documents feedback triggers`);
+      assert.ok(markdown.includes(translated), `${locale} keeps the native guide current`);
+    }
+    const help = renderHelpInMemory(locale).html;
+    assert.ok(help.includes('id="guide-system-av"'));
+    assert.deepEqual(strings(authored, 'system-av'), strings(rendered, 'system-av'));
+    for (const [path, value] of strings(authored, 'system-av')) {
+      assert.ok(value.trim() && help.includes(escapedText(value)), `${locale}: ${path} is rendered`);
+      if (locale !== 'en') assert.notEqual(value, englishGuide.get(path), `${locale}: ${path} is translated`);
+    }
+    const caption = authoredCatalogs.get(locale)?.showcase?.modules?.volumeMixer?.caption;
+    assert.ok(caption?.includes(authored.summary), `${locale} introduces the system controls on the homepage`);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(caption)));
+  }
+});
+
 test('per-display modes are authored and rendered in every locale', () => {
   for (const locale of siteLocales) {
     const content = site.getSiteContent(locale);

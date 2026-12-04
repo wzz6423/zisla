@@ -44,9 +44,12 @@ struct CommandPaletteTests {
         session.updateCommands(CommandPaletteCatalog.commands(settings: settings, locale: session.locale))
         #expect(!session.results.contains { $0.action == .keepDisplayAwake })
         #expect(session.selectedCommand?.action != .keepDisplayAwake)
-        for query in ["亮度", "Bildschirmhelligkeit"] {
+        for (query, action) in [
+            ("亮度", CommandPaletteCommand.Action.module(.volumeMixer)),
+            ("Bildschirmhelligkeit", .section(.systemAV, .row("屏幕亮度"))),
+        ] {
             session.query = query
-            #expect(session.selectedCommand?.action == .module(.volumeMixer))
+            #expect(session.selectedCommand?.action == action, "Query: \(query)")
         }
     }
 

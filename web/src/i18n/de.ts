@@ -136,7 +136,7 @@ export const de: SiteContent = {
       },
       volumeMixer: {
         name: 'Lautstärkemixer für Apps',
-        caption: 'Regeln Sie Lautstärke und Stummschaltung einzeln für Apps, die Audio abspielen. Erfordert macOS 14.4 oder neuer und die Berechtigung zur Aufnahme von Systemaudio. Lautstärkeeinstellungen bleiben je Anwendung gespeichert; veraltete Audioquellen verschwinden, wenn die Wiedergabe endet.',
+        caption: 'Regeln Sie Lautstärke und Stummschaltung einzeln für Apps, die Audio abspielen. Erfordert macOS 14.4 oder neuer und die Berechtigung zur Aufnahme von Systemaudio. Lautstärkeeinstellungen bleiben je Anwendung gespeichert; veraltete Audioquellen verschwinden, wenn die Wiedergabe endet. Regle im Mixer der Insel Ausgabelautstärke und Bildschirmhelligkeit nebeneinander oder schalte das Standardmikrofon stumm. Hinweise zur Kamera- und Mikrofonnutzung erscheinen in der eingeklappten Insel. Jede App zeigt Symbol, Name, Lautstärkeregler und Stummschalttaste in einer Zeile. Externe Displays zeigen links die Lautstärke und rechts die Helligkeit in derselben Zeile.',
         points: ['Lautstärke pro App', 'Einzeln stummschalten', 'macOS 14.4+'],
       },
       toolbox: {
@@ -549,6 +549,19 @@ export const de: SiteContent = {
         "shortcuts": "Wiedergabeknöpfe und Regler; kein festes Kürzel.",
         "permissions": "Mixer benötigt macOS 14.4+ und Systemaudioaufnahme. Geräte hängen von Verbindungen ab; Bluetooth kann eine Berechtigung benötigen.",
         "output": "Ausgabegerät ist die Systemwahl. App-Lautstärken werden lokal gespeichert; keine Dateiausgabe."
+      },
+      "system-av": {
+        "title": "Systemsteuerung für Ton und Bild",
+        "summary": "Regle im Mixer der Insel Ausgabelautstärke und Bildschirmhelligkeit nebeneinander oder schalte das Standardmikrofon stumm. Hinweise zur Kamera- und Mikrofonnutzung erscheinen in der eingeklappten Insel. Jede App zeigt Symbol, Name, Lautstärkeregler und Stummschalttaste in einer Zeile. Externe Displays zeigen links die Lautstärke und rechts die Helligkeit in derselben Zeile.",
+        "entry": "Einstellungen → Systemeinstellungen für Ton und Bild",
+        "steps": [
+          "Alle Schalter sind standardmäßig eingeschaltet. Unter „Einstellungen → Funktionen → App-Lautstärkemixer“ lässt sich die gesamte Funktion ein- und ausschalten. Auf dieser Seite stellst du jede Funktion einzeln ein, auch die App-Lautstärke.",
+          "Aktiviere DDC/CI im Menü des externen Monitors. Der Mixer zeigt nur die Regler für Helligkeit und Lautsprecherlautstärke an, die Monitor und Verbindung melden.",
+          "Wähle unter „Anzeigestil“ zwischen „Eingeklappt“ und „Kompakt ausgeklappt“ für die Lautstärke- und Helligkeitsanzeige. Tastaturbeleuchtung und Feststelltaste haben eigene Schalter. macOS verarbeitet die Tasten, wenn die Anzeige in der Insel nicht verfügbar ist. Änderungen der Tastaturbeleuchtung zeigen deren Helligkeit in der Insel. Die Tastatur muss das Auslesen des Werts unterstützen. Beim Umschalten von Caps Lock zeigt die Insel den Ein- oder Aus-Zustand."
+        ],
+        "shortcuts": "Control–Option–Command–X schaltet das Mikrofon stumm oder wieder ein. Einen neuen Kurzbefehl kannst du im selben Bereich aufzeichnen. Gespeicherte Kurzbefehle bleiben erhalten.",
+        "permissions": "Die Ersatzanzeige für Lautstärke und Helligkeit benötigt Eingabeüberwachung und Bedienungshilfen. Tastaturrückmeldungen benötigen Eingabeüberwachung. App-Lautstärke benötigt die Systemaudioaufnahme. Den Berechtigungsstatus und den Zugang zu den Systemeinstellungen findest du unter Einstellungen → Berechtigungen.",
+        "output": "Die Nutzungshinweise lesen nur den Aktivitätsstatus. Ein rot durchgestrichenes Mikrofon zeigt an, dass der Standardeingang nachweislich stummgeschaltet ist. Bei geöffnetem Mixer und aktivierter Mikrofon-Stummschaltung zeigt eine bereits erteilte Mikrofonberechtigung einen horizontalen Pegelmesser, dessen Segmente mit der Sprechlautstärke aufleuchten und sonst grau bleiben. Die Erfassung endet beim Schließen der Seite, Deaktivieren der Steuerung, Stummschalten, Sperren des Bildschirms oder Entziehen der Berechtigung. Es wird kein Audio gespeichert. Der Pegelmesser füllt die verfügbare Zeilenbreite mit schmalen Segmenten. Über das Mikrofonsymbol schaltest du das Mikrofon stumm oder wieder ein. Der Mikrofon-Nutzungshinweis zeigt links ein weißes Symbol und rechts nur “In Verwendung”, ohne Schließen-Schaltfläche. Kurze Unterbrechungen des Aktivitätsstatus lösen den Hinweis nicht erneut aus. Bei ausgeklappter Insel erscheint die Rückmeldung zum Stummschalten und Aufheben der Stummschaltung innerhalb der Insel."
       }
     },
     "workflowsTitle": "Kurze Ablaufdemos",
