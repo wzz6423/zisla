@@ -238,6 +238,28 @@ private final class ShelfLANTransferWindow: NSWindow {
     }
 }
 
+struct ShelfLANTransferLink: NSViewRepresentable {
+    let url: URL
+
+    func makeNSView(context: Context) -> NSTextField {
+        let field = NSTextField(wrappingLabelWithString: url.absoluteString)
+        field.font = .monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+        field.isSelectable = true
+        field.lineBreakMode = .byCharWrapping
+        return field
+    }
+
+    func updateNSView(_ field: NSTextField, context: Context) {
+        field.stringValue = url.absoluteString
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextField, context: Context) -> CGSize? {
+        guard let width = proposal.width, let cell = nsView.cell else { return nil }
+        let size = cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: .greatestFiniteMagnitude))
+        return CGSize(width: width, height: size.height)
+    }
+}
+
 private struct ShelfLANTransferView: View {
     @ObservedObject var transfer: ShelfLANTransfer
     let items: [FileShelfItem]
@@ -281,10 +303,8 @@ private struct ShelfLANTransferView: View {
                 .foregroundStyle(.secondary)
             AppLocalizedFormatText("到期时间：%@", expiresAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: language.locale)))
             HStack(spacing: 8) {
-                Text(verbatim: url.absoluteString)
-                    .font(.system(.caption, design: .monospaced))
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+                ShelfLANTransferLink(url: url)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .environment(\.layoutDirection, .leftToRight)
                 copyButton(url).fixedSize()
             }

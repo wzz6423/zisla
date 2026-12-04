@@ -59,12 +59,23 @@ struct ShelfLANTransferTests {
         #expect(await state.next() == .idle)
         transfer.start(shelf.items, language: language)
         #expect(await state.next() == .preparing)
-        _ = try Self.activeURL(await state.next())
+        let link = try Self.activeURL(await state.next())
         await Self.layout(host)
         #expect(abs(host.frame.width - 420) < 1)
         #expect(host.frame.height > idleHeight + 100 && host.frame.height < 600,
                 "Ready content must grow to fit the QR code without filling the screen: \(host.frame)")
         #expect(abs(host.frame.height - host.fittingSize.height) < 1)
+        let linkText = try #require(Self.accessibilityObjects(host).first {
+            Self.value($0, "accessibilityValue") as? String == link.absoluteString
+                && (($0 as? NSAccessibilityProtocol)?.accessibilityRange(forLine: 0).length ?? 0) > 0
+        } as? NSAccessibilityProtocol)
+        let firstLine = linkText.accessibilityRange(forLine: 0)
+        #expect(firstLine.location == 0 && firstLine.length > "http://".count,
+                "The first URL line must continue into the host instead of breaking after the scheme")
+        let linkWidth = linkText.accessibilityFrame().width
+        let glyphWidth = ("0" as NSString).size(withAttributes: [.font: NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)]).width
+        let capacity = min(link.absoluteString.utf16.count, Int((linkWidth - 8) / glyphWidth))
+        #expect(firstLine.length >= capacity - 1, "URL characters must fill the available line before wrapping")
         let contentBounds = host.convert(host.bounds, to: nil)
         let screenBounds = window.convertToScreen(contentBounds).insetBy(dx: -1, dy: -1)
         for object in Self.accessibilityObjects(host) {
@@ -73,6 +84,53 @@ struct ShelfLANTransferTests {
             }
         }
         #expect(!window.isVisible)
+    }
+
+    @Test(arguments: [180.0, 290.0, 380.0], [
+        "http://127.0.0.1:1234/x",
+        "http://192.168.31.215:57123/0cf3c9c4-90a5-4645-b7ed-ac14fba53128",
+        "http://192.168.31.215:57123/" + String(repeating: "abcdef0123456789-", count: 10),
+    ]) @MainActor
+    func linkFillsLinesAndCopiesTheUnchangedURL(width: Double, text: String) async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let url = try #require(URL(string: text))
+        let host = NSHostingView(rootView: ShelfLANTransferLink(url: url)
+            .environment(\.layoutDirection, .rightToLeft).frame(width: width)
+            .fixedSize(horizontal: false, vertical: true))
+        let window = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.setFrameOrigin(NSPoint(x: -100_000, y: -100_000))
+        window.contentView = host
+        defer { window.close() }
+        await Self.layout(host)
+        let linkText = try #require(Self.accessibilityObjects(host).first {
+            Self.value($0, "accessibilityValue") as? String == text
+                && (($0 as? NSAccessibilityProtocol)?.accessibilityRange(forLine: 0).length ?? 0) > 0
+        } as? NSAccessibilityProtocol)
+        let first = linkText.accessibilityRange(forLine: 0)
+        let font = NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+        let glyphWidth = ("0" as NSString).size(withAttributes: [.font: font]).width
+        let capacity = min(text.utf16.count, Int((width - 8) / glyphWidth))
+        #expect(first.location == 0 && first.length >= capacity - 1)
+        let scheme = linkText.accessibilityFrame(for: NSRange(location: 0, length: 7))
+        let hostStart = linkText.accessibilityFrame(for: NSRange(location: 7, length: 1))
+        let last = linkText.accessibilityFrame(for: NSRange(location: text.utf16.count - 1, length: 1))
+        #expect(linkText.accessibilityFrame().insetBy(dx: -1, dy: -1).contains(last),
+                "The link must grow to show its final character without clipping")
+        #expect(abs(scheme.midY - hostStart.midY) < 1 && hostStart.minX >= scheme.maxX - 1,
+                "URLs retain left-to-right character order even in a right-to-left interface")
+        func fields(_ view: NSView) -> [NSTextField] {
+            (view as? NSTextField).map { [$0] } ?? view.subviews.flatMap(fields)
+        }
+        let field = try #require(fields(host).first)
+        field.selectText(nil)
+        let editor = try #require(field.currentEditor() as? NSTextView)
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.declareTypes(editor.writablePasteboardTypes, owner: nil)
+        #expect(editor.writeSelection(to: pasteboard, types: editor.writablePasteboardTypes))
+        #expect(pasteboard.string(forType: .string) == text, "Visual wrapping must not insert separators into the copied URL")
     }
 
     @Test @MainActor
