@@ -8,9 +8,9 @@ Trạng thái ẩn không có cửa sổ trong suốt. `PointerEdgeMonitor` cài
 
 Mỗi màn có định danh ổn định ghép `NSScreenNumber` với `CGDirectDisplayID`. Bố cục neo ở `screen.frame.maxY` nên hỗ trợ tọa độ âm, màn xếp dọc và màn ngoài không khuyết.
 
-Khi kết nối nhiều màn hình, Cài đặt → Chung → Chế độ màn hình cho phép chọn chế độ Dynamic Island (vị trí camera hoặc tùy chỉnh), chế độ phần khuyết hoặc ẩn riêng từng màn hình. Với một màn hình, mục này được ẩn và dùng giao diện chung; kết nối lại sẽ khôi phục cấu hình đã lưu của từng màn hình. Việc mở rộng, thao tác nhanh, ghi âm và thông báo tạm thời chỉ thay thế đảo trên màn hình tương ứng. Bạn có thể chọn riêng màn hình hiển thị thông báo hoạt động.
+Khi kết nối nhiều màn hình, Cài đặt → Chung → Chế độ màn hình cho phép chọn chế độ Dynamic Island (vị trí camera hoặc tùy chỉnh), chế độ phần khuyết hoặc ẩn riêng từng màn hình. Với một màn hình, mục này được ẩn và dùng giao diện chung; kết nối lại sẽ khôi phục cấu hình đã lưu của từng màn hình. Việc mở rộng, thao tác nhanh, ghi âm và thông báo tạm thời chỉ thay thế đảo trên màn hình tương ứng. Bạn có thể chọn riêng màn hình hiển thị thông báo hoạt động. Chọn riêng màu đen, kính mờ hoặc Liquid Glass cho đảo thu gọn trên mỗi màn hình có hiển thị đảo. Màn hình chưa chọn vật liệu riêng sẽ dùng vật liệu chung.
 
-Trong Cài đặt → Thông báo và chăm sóc, bật «Hiện đảo khi không có hoạt động» để hiện đảo màu đen ở chế độ phần khuyết hoặc vị trí camera khi không có hoạt động. Tắt tùy chọn để ẩn đảo ở trạng thái này. Đảo ở vị trí tùy chỉnh vẫn hiển thị. Khi các màn hình dùng chế độ khác nhau, mục cài đặt sẽ nêu tên màn hình được áp dụng.
+Trong Cài đặt → Thông báo và chăm sóc, bật «Hiện đảo khi không có hoạt động» để hiện đảo với vật liệu thu gọn đã chọn ở chế độ phần khuyết hoặc vị trí camera khi không có hoạt động. Tắt tùy chọn để ẩn đảo ở trạng thái này. Đảo ở vị trí tùy chỉnh vẫn hiển thị. Khi các màn hình dùng chế độ khác nhau, mục cài đặt sẽ nêu tên màn hình được áp dụng.
 
 ## Cửa sổ
 

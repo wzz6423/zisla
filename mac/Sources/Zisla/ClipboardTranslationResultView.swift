@@ -64,7 +64,7 @@ struct ClipboardTranslationResultView: View {
             collapsedSize: collapsed.size,
             expandedSize: isCompact ? size : geometry.surfaceSize,
             visualStyle: presentation.visualStyle,
-            notchBackground: presentation.notchBackground,
+            notchBackground: presentation.layout?.notchBackground ?? presentation.notchBackground,
             usesCompactGlassSurface: !isCompact && !presentation.isFolding,
             bottomCornerRadius: VoiceRecordingIslandGeometry.bottomCornerRadius,
             layoutStyle: style, collapsedFrame: style == .pill ? collapsed : nil, edge: edge

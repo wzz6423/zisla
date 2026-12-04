@@ -42,6 +42,11 @@ struct SettingsSearchTests {
                                                       settings: settings, locale: language.locale, displayCount: displayCount)
             #expect(matches.contains { $0.section == .general && $0.anchor == .group("显示器模式") } == (displayCount > 1))
         }
+        let materialMatches = SettingsSearchIndex.results(for: AppLocalization.string("灵动岛收起材质", language: language),
+                                                          settings: settings, locale: language.locale, displayCount: displayCount)
+        #expect(materialMatches.contains {
+            $0.title == "灵动岛收起材质" && $0.anchor == (displayCount > 1 ? .group("显示器模式") : .row("灵动岛收起材质"))
+        })
         #expect(settings == .default)
     }
 

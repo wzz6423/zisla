@@ -235,6 +235,7 @@ final class SideNoticePresenter {
             let noticesEnabled = noticeDisplayIDs.contains(snapshot.displayID)
             displayState.update(\.noticesEnabled, to: noticesEnabled)
             displayState.update(\.islandLayoutStyle, to: settings.islandLayoutStyle)
+            displayState.update(\.notchBackground, to: settings.islandNotchBackground)
             displayState.update(\.systemMonitorAvailable, to: availableStatusIcons.contains(where: \.isSystemMonitor))
             displayState.update(\.hidesVoiceProcessingIndicator, to: hidesVoiceProcessingIndicator(
                 on: snapshot.displayID

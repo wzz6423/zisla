@@ -9,6 +9,7 @@ import SwiftUI
 final class SideNoticeDisplayState: ObservableObject {
     @Published var noticesEnabled = true
     @Published var islandLayoutStyle: IslandLayoutStyle?
+    @Published var notchBackground: IslandNotchBackground?
     @Published var islandEdge: IslandEdge = .top
     @Published var placementMode: IslandPlacementMode = .camera
     @Published var compactWingsEnabled = true
@@ -233,6 +234,9 @@ struct CompactStatusBarView: View {
 
     private var height: CGFloat { displayState.compactWingHeight }
     private var isSweeping: Bool { displayState.noticesEnabled && resultSweep.current != nil }
+    var notchBackground: IslandNotchBackground {
+        displayState.notchBackground ?? settingsStore.settings.islandNotchBackground
+    }
 
     private var settings: FeatureSettings {
         var settings = settingsStore.settings
@@ -264,9 +268,10 @@ struct CompactStatusBarView: View {
             )
             CompactStatusBarSurface(frame: layout.frame, panelFrame: layout.panelFrame) { size in
                 if displayState.isIdleNotch {
-                    CompactIslandShape(layoutStyle: settings.islandLayoutStyle)
-                        .fill(.black)
+                    compactStatusBackground(cornerRadius: nil)
                         .frame(width: size.width, height: size.height)
+                        .clipShape(CompactIslandShape(layoutStyle: settings.islandLayoutStyle))
+                        .environment(\.colorScheme, .dark)
                         .ignoresSafeArea(edges: .top)
                 } else {
                     compactSurfaceContent(size: size, at: date, animatesLogo: animatesLogo)
@@ -480,12 +485,12 @@ struct CompactStatusBarView: View {
         if reduceTransparency {
             Color.black
         } else {
-            CompactNotchBackground(style: settingsStore.settings.islandNotchBackground, cornerRadius: cornerRadius)
+            CompactNotchBackground(style: notchBackground, cornerRadius: cornerRadius)
         }
     }
 
     private var compactWingsUseTransparentBackground: Bool {
-        settingsStore.settings.islandNotchBackground != .black && !reduceTransparency
+        notchBackground != .black && !reduceTransparency
     }
 
     private var presentationNotices: [IslandNotice] {

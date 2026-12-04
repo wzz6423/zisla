@@ -2730,6 +2730,19 @@ struct SettingsView: View {
                             }
                         }
                     }
+                    if binding.wrappedValue.mode != .hidden {
+                        HStack(spacing: 8) {
+                            AppLocalizedText("灵动岛收起材质")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                            Spacer(minLength: 8)
+                            IslandNotchBackgroundPicker(selection: Binding(
+                                get: { binding.wrappedValue.notchBackground ?? settingsStore.settings.islandNotchBackground },
+                                set: { binding.wrappedValue.notchBackground = $0 }
+                            ))
+                            .accessibilityLabel(Text(display.name) + Text(" ") + Text(AppLocalization.string("灵动岛收起材质", locale: locale)))
+                        }
+                    }
                 }
                 .padding(.horizontal, 4)
                 .padding(.vertical, 8)
@@ -3056,18 +3069,20 @@ struct SettingsView: View {
                         )
                     )
                 }
-                rowDivider
-                settingRow(
-                    symbol: "rectangle.topthird.inset.filled",
-                    title: "灵动岛收起材质",
-                    detail: ""
-                ) {
-                    IslandNotchBackgroundPicker(
-                        selection: Binding(
-                            get: { model.settingsStore.settings.islandNotchBackground },
-                            set: { model.settingsStore.settings.islandNotchBackground = $0 }
+                if activityNoticeDisplays.isEmpty {
+                    rowDivider
+                    settingRow(
+                        symbol: "rectangle.topthird.inset.filled",
+                        title: "灵动岛收起材质",
+                        detail: ""
+                    ) {
+                        IslandNotchBackgroundPicker(
+                            selection: Binding(
+                                get: { model.settingsStore.settings.islandNotchBackground },
+                                set: { model.settingsStore.settings.islandNotchBackground = $0 }
+                            )
                         )
-                    )
+                    }
                 }
             }
             if !activityNoticeDisplays.isEmpty {
