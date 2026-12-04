@@ -140,6 +140,34 @@ struct ScreenshotLifecycleTests {
     }
 
     @Test
+    func commandPaletteClosesAtFrozenPresentationOrCaptureFailure() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/Zisla")
+        let app = try String(contentsOf: sources.appendingPathComponent("ZislaApp.swift"), encoding: .utf8)
+        let capture = try #require(app.range(of: "private func beginScreenshot("))
+        let prepare = try #require(app.range(of: "controller.onSelectionWillPresent = {", range: capture.upperBound..<app.endIndex))
+        let complete = try #require(app.range(of: "controller.onCaptured = {", range: prepare.upperBound..<app.endIndex))
+        let cancel = try #require(app.range(of: "controller.onCancelled = {", range: complete.upperBound..<app.endIndex))
+        let start = try #require(app.range(of: "await controller.start(on: captureScreens)", range: cancel.upperBound..<app.endIndex))
+        let session = try #require(app.range(of: "private func setScreenshotSessionActive(", range: start.upperBound..<app.endIndex))
+        let liveCapture = try #require(app.range(of: "private func setScreenshotLiveCaptureActive(", range: session.upperBound..<app.endIndex))
+        let dismiss = "commandPalette?.dismiss()"
+        #expect(!app[capture.upperBound..<prepare.lowerBound].contains(dismiss))
+        #expect(app[prepare.upperBound..<complete.lowerBound].contains(dismiss))
+        #expect(app[cancel.upperBound..<start.lowerBound].contains(dismiss))
+        #expect(!app[session.upperBound..<liveCapture.lowerBound].contains(dismiss))
+
+        let palette = try String(contentsOf: sources.appendingPathComponent("CommandPaletteController.swift"), encoding: .utf8)
+        let choose = try #require(palette.range(of: "private func choose("))
+        let chooseScreenshot = try #require(palette.range(of: "case .screenshot:", range: choose.upperBound..<palette.endIndex))
+        let otherActions = try #require(palette.range(of: "default:", range: chooseScreenshot.upperBound..<palette.endIndex))
+        let screenshotBranch = palette[chooseScreenshot.upperBound..<otherActions.lowerBound]
+        #expect(screenshotBranch.contains("perform(command.action)"))
+        #expect(!screenshotBranch.contains("dismiss()"))
+    }
+
+    @Test
     func modalSnapshotUsesTopLeftDisplayCoordinates() {
         let screenFrame = CGRect(x: 1_440, y: -900, width: 1_920, height: 1_080)
         let modalFrame = CGRect(x: 1_560, y: -300, width: 500, height: 400)

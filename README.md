@@ -64,6 +64,8 @@ The island has 12 modules: Home, Handoff, Clipboard, AI monitoring, Keyboard sou
 
 - **Local plugins:** Open Settings → Other → Plugins. Choose a folder or ZIP, or drag it into the page to install. Use Try to see the plugin’s message or Delete to remove it.
 
+- Search island modules, feature switches, settings and tools from the keyboard. Command Palette is on by default. Manage its switch in Settings → Features → Window. Configure its shortcut and Apple Shortcuts on the last page in Settings → Info → Other. Saved choices and shortcuts are kept. The palette follows the island’s frosted or Liquid Glass setting, with a black top and a translucent bottom. [Command Palette](https://wzz6423.github.io/zisla/help.html?lang=en#guide-command-palette)
+
 [User help](https://wzz6423.github.io/zisla/help.html?lang=en#help) provides step-by-step guides: clipboard, capture, shelf, meetings, AI, media tools, daily briefings, desktop notes/window previews, desktop pins, and playback/mixing. The [macOS guide](mac/README.md#save-locations) lists tool save folders and dependencies.
 
 ## Get started

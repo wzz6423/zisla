@@ -172,6 +172,12 @@ export const tr = createCatalog({
           'Kayıt ve video düzenleme için OpenScreen, pencere önizleme ve uygulama geçişi için DockDoor, macOS için yerel terminal çalışma alanı olarak Zshell uygulamalarını keşfedin. Bunlar ayrı kurulan üçüncü taraf uygulamalardır.',
         detail: 'Masaüstü araçları keşfedin · Üçüncü taraf uygulamalar · Ayrı kurulum',
       },
+      commandPalette: {
+        title: 'Komut Paleti',
+        description:
+          "Ada modüllerini, açma kapama seçeneklerini, ayarları ve araçları klavyeyle arayıp ilgili yeri açın veya seçeneği hemen değiştirin. Desteklenen tüm dillerde ve Çince pinyin ile baş harfleriyle aramayı destekler. Diğer bölümünde Apple Kestirmeleri’ni açarak bu Mac’teki kestirmeleri çalıştırabilir ya da içe aktarılan yapay zekâ CLI oturum açma profiline istem gönderip yanıtı palette okuyabilirsiniz. Komut Paleti varsayılan olarak açıktır. Ana anahtarı Ayarlar → Özellikler → Pencere bölümünden yönetin. Kestirmeyi ve Apple Kestirmeleri’ni Bilgi grubunun son sayfası olan Ayarlar → Bilgi → Diğer bölümünde yapılandırın. Kaydedilmiş seçimler ve kestirmeler korunur. Varsayılan olarak ⇧⌘S veya özel bir genel kestirmeyle açılır. Palet, adanın buzlu cam veya Liquid Glass ayarını izler. Üst kısmı siyah, alt kısmı yarı saydamdır.",
+        detail: 'Çok dilli ve pinyin arama · Apple Kestirmeleri ve AI CLI · Varsayılan ⇧⌘S',
+      },
     },
   },
   ai: {
@@ -218,6 +224,20 @@ export const tr = createCatalog({
       "output": "Sonuç ve depolama"
     },
     "guides": {
+      "command-palette": {
+        "title": "Komut Paleti",
+        "summary": "Ada modüllerini, açma kapama seçeneklerini, ayarları ve araçları klavyeyle arayın.",
+        "entry": "Komut Paleti varsayılan olarak açıktır. Ana anahtarı Ayarlar → Özellikler → Pencere bölümünden yönetin. Kestirmeyi ve Apple Kestirmeleri’ni Bilgi grubunun son sayfası olan Ayarlar → Bilgi → Diğer bölümünde yapılandırın. Kaydedilmiş seçimler ve kestirmeler korunur.",
+        "steps": [
+          "Paleti açın ve bir adın tamamını veya bir bölümünü yazın. İlgili yeri açmak veya seçeneği değiştirmek için sonucu seçin. Desteklenen dillerden herhangi birinde arayın veya baochiliangping, bao chi liang ping ya da bclp baş harfleri gibi Çince pinyin kullanın. Aramayı temizlemek ve tam listeyi görmek için × simgesine tıklayın. Arama boşken × düğmesi görünür kalır. Temizledikten sonra odak arama alanında kalır.",
+          "Palet, adanın buzlu cam veya Liquid Glass ayarını izler. Üst kısmı siyah, alt kısmı yarı saydamdır. Açık paleti ekran görüntüsüne almak için Zisla’nın ekran görüntüsü kestirmesine basın ve sürükleyerek paletin alanını seçin.",
+          "Ayarlar → Bilgi → Diğer bölümünde Apple Kestirmeleri’ni açarak bu Mac’teki mevcut kestirmeleri listeleyin. Çalıştırmak istediğiniz kestirmeyi seçin.",
+          "İçe aktarılan yapay zekâ CLI oturum açma profilini seçin, bir istem girin ve Çalıştır’ı seçin. CLI kullanılabilir olmalı, yapay zekâ ilerleme ve kullanım takibi açık olmalıdır."
+        ],
+        "shortcuts": "Varsayılan kestirme ⇧⌘S’dir. ⌘K gibi başka bir genel kestirme kaydedebilirsiniz. Komut Paleti’ni kapatmak için bu kestirmeye tekrar basın veya Esc tuşuna basın. ↑ ve ↓ ile ilerleyin, Return ile seçin.",
+        "permissions": "Apple Kestirmeleri ve yapılandırılan yapay zekâ CLI kendi izinlerini ve oturum açma gerekliliklerini uygular.",
+        "output": "macOS seçili kestirmeyi çalıştırır. CLI yanıtları palette görünür."
+      },
       "clipboard": {
         "title": "Kopyaladığınızı yeniden kullanın",
         "summary": "Geçmişten bulun veya kopyalama sonrası bir işlem seçin.",

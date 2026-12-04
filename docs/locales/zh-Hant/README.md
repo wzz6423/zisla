@@ -64,6 +64,8 @@ zisla 可監控 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Gr
 
 - **本機外掛程式：** 在「設定 → 其他 → 外掛程式」選擇資料夾或 ZIP，也可以拖曳至頁面安裝。按一下「試用外掛程式」即可查看外掛程式提供的訊息。按一下「刪除」即可移除外掛程式。
 
+- 用鍵盤搜尋島內模組、功能開關、設定項目與工具。 命令面板預設開啟。在「設定 → 功能 → 視窗」管理總開關；在「設定 → 資訊 → 其他」設定快速鍵和 Apple 捷徑，「其他」位於資訊群組最下方。已儲存的開關選擇和快速鍵保持不變。 面板沿用動態島的毛玻璃或 Liquid Glass 設定，上方為黑色，下方漸變透明。 [命令面板](https://wzz6423.github.io/zisla/help.html?lang=zh-Hant#guide-command-palette)
+
 [用戶幫助](https://wzz6423.github.io/zisla/help.html?lang=zh-Hant#help) 提供剪貼簿、截圖／螢幕錄影、中轉、會議、AI、媒體工具、每日簡報、桌面便箋／視窗預覽、桌面釘選與播放／混音的逐步指南，以及短片段示範。 [macOS 指南](mac/README.md#儲存位置)列出各工具儲存目錄與依賴。
 
 ## 快速開始

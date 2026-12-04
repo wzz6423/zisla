@@ -64,6 +64,8 @@ La isla tiene 12 módulos: Inicio, Transferencia, Portapapeles, Supervisión de 
 
 - **Complementos locales:** En Ajustes → Otros → Complementos, selecciona una carpeta o un ZIP, o arrástralo a la página para instalarlo. Elige Probar para ver el mensaje del complemento y Eliminar para quitarlo.
 
+- Busca con el teclado módulos de la isla, interruptores, ajustes y herramientas. La paleta de comandos está activada de forma predeterminada. Su interruptor está en Ajustes → Funciones → Ventana. Configura su atajo y Atajos de Apple en Ajustes → Información → Otros, la última página del grupo Información. Se conservan las opciones y los atajos guardados. La paleta sigue el ajuste de vidrio esmerilado o Liquid Glass de la isla, con la parte superior negra y la inferior translúcida. [Paleta de comandos](https://wzz6423.github.io/zisla/help.html?lang=es#guide-command-palette)
+
 La [ayuda para usuarios](https://wzz6423.github.io/zisla/help.html?lang=es#help) ofrece guías paso a paso: portapapeles, captura, estantería, reuniones, IA, herramientas multimedia, resúmenes diarios, notas de escritorio/vistas previas de ventanas, elementos fijados al escritorio y reproducción/mezcla. La [guía de macOS](mac/README.md) enumera las carpetas de guardado y dependencias de las herramientas.
 
 ## Primeros pasos

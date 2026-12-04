@@ -64,6 +64,8 @@ A ilha tem 12 módulos: Início, Transferência, Área de transferência, Monito
 
 - **Plug-ins locais:** Em Ajustes → Outros → Plug-ins, selecione uma pasta ou um ZIP, ou arraste o item para a página para instalá-lo. Use Testar para ver a mensagem do plug-in e Excluir para removê-lo.
 
+- Pesquise pelo teclado módulos da ilha, opções, ajustes e ferramentas. A Paleta de comandos fica ativada por padrão. Seu interruptor está em Ajustes → Recursos → Janela. Configure o atalho e Atalhos da Apple em Ajustes → Informações → Outros, a última página do grupo Informações. As escolhas e os atalhos salvos são mantidos. A paleta segue o ajuste de vidro fosco ou Liquid Glass da ilha, com a parte superior preta e a inferior translúcida. [Paleta de comandos](https://wzz6423.github.io/zisla/help.html?lang=pt-BR#guide-command-palette)
+
 A [ajuda ao usuário](https://wzz6423.github.io/zisla/help.html?lang=pt-BR#help) oferece guias passo a passo: área de transferência, captura, prateleira, reuniões, IA, ferramentas de mídia, resumos diários, notas da área de trabalho/prévias de janelas, itens fixados na mesa e reprodução/mixagem. O [guia macOS](mac/README.md) lista pastas e dependências.
 
 ## Primeiros passos

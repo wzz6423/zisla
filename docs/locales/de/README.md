@@ -64,6 +64,8 @@ Die Insel hat 12 Module: Startseite, Übergabe, Zwischenablage, KI-Überwachung,
 
 - **Lokale Plug-ins:** Wählen Sie unter Einstellungen → Sonstige → Plug-ins einen Ordner oder eine ZIP-Datei aus oder ziehen Sie sie zur Installation auf die Seite. Klicken Sie auf „Ausprobieren“, um die Meldung des Plug-ins zu sehen, und auf „Löschen“, um es zu entfernen.
 
+- Durchsuchen Sie Inselmodule, Funktionsschalter, Einstellungen und Werkzeuge per Tastatur. Die Befehlspalette ist standardmäßig eingeschaltet. Der Hauptschalter befindet sich unter Einstellungen → Funktionen → Fenster. Tastenkombination und Apple-Kurzbefehle lassen sich auf der letzten Seite unter Einstellungen → Info → Sonstige konfigurieren. Gespeicherte Auswahl und Tastenkombinationen bleiben erhalten. Die Palette übernimmt die Einstellung für Mattglas oder Liquid Glass der Insel. Oben ist sie schwarz, unten durchscheinend. [Befehlspalette](https://wzz6423.github.io/zisla/help.html?lang=de#guide-command-palette)
+
 Die [Benutzerhilfe](https://wzz6423.github.io/zisla/help.html?lang=de#help) bietet Schrittanleitungen: Zwischenablage, Aufnahme, Ablage, Besprechungen, KI, Medienwerkzeuge, Tagesberichte, Desktop-Notizen/Fenstervorschauen, Desktop-Anheftungen und Wiedergabe/Mixing. Der [macOS-Leitfaden](mac/README.md) nennt Speicherordner und Abhängigkeiten der Werkzeuge.
 
 ## Einstieg

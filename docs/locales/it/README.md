@@ -64,6 +64,8 @@ L'isola contiene 12 moduli: Home, Trasferimento, Appunti, Monitoraggio AI, Suoni
 
 - **Plugin locali:** In Impostazioni → Altri → Plugin, scegli una cartella o un file ZIP oppure trascinalo sulla pagina per installarlo. Usa Prova per vedere il messaggio del plugin ed Elimina per rimuoverlo.
 
+- Cerca con la tastiera moduli dell’isola, interruttori, impostazioni e strumenti. La tavolozza dei comandi è attiva per impostazione predefinita. Il suo interruttore si trova in Impostazioni → Funzioni → Finestra. Configura la scorciatoia e Comandi rapidi Apple in Impostazioni → Info → Altri, ultima pagina del gruppo Info. Le scelte e le scorciatoie salvate vengono mantenute. La tavolozza segue l’impostazione dell’isola per il vetro smerigliato o Liquid Glass, con la parte superiore nera e quella inferiore traslucida. [Tavolozza dei comandi](https://wzz6423.github.io/zisla/help.html?lang=it#guide-command-palette)
+
 La [guida utente](https://wzz6423.github.io/zisla/help.html?lang=it#help) offre guide passo dopo passo: appunti, cattura, scaffale, riunioni, AI, strumenti media, riepiloghi giornalieri, note del desktop/anteprime delle finestre, elementi fissati sulla Scrivania e riproduzione/mixer. La [guida macOS](mac/README.md#posizioni-di-salvataggio) elenca cartelle di output e dipendenze.
 
 ## Iniziare

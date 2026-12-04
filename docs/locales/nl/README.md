@@ -64,6 +64,8 @@ Het eiland heeft 12 modules: Home, Overdracht, Klembord, AI-monitor, Toetsenbord
 
 - **Lokale plug-ins:** Kies in Instellingen → Overig → Plug-ins een map of ZIP, of sleep het bestand naar de pagina om de plug-in te installeren. Kies Uitproberen voor het bericht van de plug-in en Verwijder om de plug-in weg te halen.
 
+- Zoek met het toetsenbord naar eilandmodules, schakelaars, instellingen en hulpmiddelen. Het Opdrachtenpalet is standaard ingeschakeld. De hoofdschakelaar staat onder Instellingen → Functies → Venster. Stel de toetscombinatie en Apple Opdrachten in via Instellingen → Info → Overig, de laatste pagina in de groep Info. Opgeslagen keuzes en toetscombinaties blijven behouden. Het palet volgt de eilandinstelling voor mat glas of Liquid Glass, met een zwarte bovenkant en een doorschijnende onderkant. [Opdrachtenpalet](https://wzz6423.github.io/zisla/help.html?lang=nl#guide-command-palette)
+
 De [gebruikershulp](https://wzz6423.github.io/zisla/help.html?lang=nl#help) bevat stapsgewijze gidsen: klembord, schermafbeeldingen/opnames, plank, vergaderingen, AI, mediatools, dagoverzichten, desktopnotities/venstervoorbeelden, vastgemaakte bureaubladitems en afspelen/mixen. De [macOS-gids](mac/README.md#opslaglocaties) beschrijft uitvoermappen en afhankelijkheden.
 
 ## Aan de slag

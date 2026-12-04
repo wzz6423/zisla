@@ -64,6 +64,8 @@ Adada 12 modül vardır: Ana Sayfa, Aktarım, Pano, Yapay Zekâ İzleme, Klavye 
 
 - **Yerel eklentiler:** Ayarlar → Diğer → Eklentiler bölümünde bir klasör veya ZIP dosyası seçin ya da yüklemek için sayfaya sürükleyin. Eklentinin mesajını görmek için Dene’yi, eklentiyi kaldırmak için Sil’i seçin.
 
+- Ada modüllerini, açma kapama seçeneklerini, ayarları ve araçları klavyeyle arayın. Komut Paleti varsayılan olarak açıktır. Ana anahtarı Ayarlar → Özellikler → Pencere bölümünden yönetin. Kestirmeyi ve Apple Kestirmeleri’ni Bilgi grubunun son sayfası olan Ayarlar → Bilgi → Diğer bölümünde yapılandırın. Kaydedilmiş seçimler ve kestirmeler korunur. Palet, adanın buzlu cam veya Liquid Glass ayarını izler. Üst kısmı siyah, alt kısmı yarı saydamdır. [Komut Paleti](https://wzz6423.github.io/zisla/help.html?lang=tr#guide-command-palette)
+
 [Kullanıcı yardımı](https://wzz6423.github.io/zisla/help.html?lang=tr#help) adım adım kılavuz sunar: pano, yakalama, raf, toplantılar, yapay zekâ, medya araçları, günlük özetler, masaüstü notları/pencere önizlemeleri, masaüstü sabitlemeleri ve oynatma/karıştırma. [macOS kılavuzu](mac/README.md) araçların kayıt klasörlerini ve bağımlılıklarını listeler.
 
 ## Başlangıç

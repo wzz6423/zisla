@@ -25,6 +25,8 @@ Linke und rechte Mitteilungsfenster werden bei Bedarf erstellt und sofort verbor
 
 Desktop-Karten verwenden nicht aktivierende Panels. Standardmäßig liegen sie über den Desktop-Symbolen und unter gewöhnlichen Fenstern. Zisla speichert Anheftungen in desktop-pins im Ordner für Anwendungsdaten. Für Ablage, Notizen und Kalender bleiben Verweise auf die Originale erhalten. Einträge der Zwischenablage erhalten eine lokale Kopie.
 
+Die Befehlspalette verwendet ein eigenes Panel ohne App-Aktivierung. Beim gezielten Öffnen erhält es den Tastaturfokus. Ist die Integration aktiv, übergibt die Auswahl die UUID als separates Argument an `/usr/bin/shortcuts`. Zisla erfasst die Palette in den Bildschirmaufnahmen und schließt das Panel, bevor es die Bereichsauswahl anzeigt.
+
 ## LAN-Übertragung
 
 Die Übergabeablage öffnet den HTTP-Listener erst beim Start der Freigabe. Er bindet eine IPv4-Adresse von WLAN oder Ethernet und prüft das Subnetz der Gegenstelle. Der zufällige Link erlaubt bis zum Ablauf mehrere Downloads der Auswahl. Jeder Download schließt nur seine eigene Verbindung. Bei Ablauf, Abbruch, einem Listener- oder Lesefehler oder Programmende werden Listener und Datei-Handle freigegeben. Temporäre ZIP-Dateien werden nach dem Öffnen aus dem Verzeichnis entfernt.

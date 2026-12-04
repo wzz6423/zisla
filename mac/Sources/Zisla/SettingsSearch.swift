@@ -99,6 +99,10 @@ enum SettingsSearchIndex {
         ])
         entry(.informationOthers, "其他", anchor: .group("中转站"), keywords: ["中转站"])
         rows(.informationOthers, ["晃动唤出中转窗口", "投放预设", "局域网快传"])
+        entry(.features, "命令面板", anchor: .row("命令面板"),
+              keywords: ["搜索命令", "Apple 快捷指令", "command palette"])
+        rows(.informationOthers, ["命令面板快捷键", "Apple 快捷指令"])
+
         entry(.features, "限时亮屏防休眠", anchor: .row("限时亮屏防休眠"),
               keywords: ["保持亮屏", "防止空闲休眠"])
         entry(.informationOthers, "剪贴板顺序粘贴", anchor: .group("剪贴板顺序粘贴"), keywords: ["快捷键"])

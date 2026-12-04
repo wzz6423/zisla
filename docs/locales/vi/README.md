@@ -64,6 +64,8 @@ Thẻ trạng thái gửi qua zislactl hiển thị trực tiếp trên Trang ch
 
 - **Phần bổ trợ cục bộ:** Trong Cài đặt → Khác → Phần bổ trợ, chọn thư mục hoặc tệp ZIP, hoặc kéo vào trang để cài đặt. Chọn Dùng thử để xem thông báo của phần bổ trợ hoặc Xóa để gỡ bỏ.
 
+- Tìm mô-đun trên đảo, công tắc, cài đặt và công cụ bằng bàn phím. Bảng lệnh được bật theo mặc định. Quản lý công tắc tại Cài đặt → Tính năng → Cửa sổ. Cấu hình phím tắt và Phím tắt của Apple tại Cài đặt → Thông tin → Khác, trang cuối trong nhóm Thông tin. Các lựa chọn và phím tắt đã lưu được giữ nguyên. Bảng lệnh dùng kiểu kính mờ hoặc Liquid Glass theo cài đặt của đảo, với phần trên màu đen và phần dưới trong mờ. [Bảng lệnh](https://wzz6423.github.io/zisla/help.html?lang=vi#guide-command-palette)
+
 [Trợ giúp người dùng](https://wzz6423.github.io/zisla/help.html?lang=vi#help) có hướng dẫn từng bước: bảng nhớ tạm, chụp/ghi, kệ, họp, AI, công cụ đa phương tiện, bản tin hằng ngày, ghi chú máy tính/xem trước cửa sổ, ghim trên màn hình nền và phát/trộn âm. [Hướng dẫn macOS](mac/README.md) liệt kê thư mục lưu và phụ thuộc công cụ.
 
 ## Bắt đầu

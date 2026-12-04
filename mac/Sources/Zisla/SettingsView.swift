@@ -35,6 +35,7 @@ struct SettingsView: View {
     @State private var screenshotHotkeyValidationMessage: String?
     @State private var recordingHotkeyValidationMessage: String?
     @State private var voiceHotkeyValidationMessage: String?
+    @State private var commandPaletteHotkeyValidationMessage: String?
     @State private var assistantHotkeyValidationMessage: String?
     @State private var expandedClipboardAssistantKind: ClipboardAssistantKind?
     @State private var petEntries: [PetLibrary.Entry] = []
@@ -309,6 +310,7 @@ struct SettingsView: View {
         case .informationOthers:
             VStack(alignment: .leading, spacing: 20) {
                 otherSettingsContent
+                commandPaletteSettings
                 clipboardPasteQueueControls
             }
         case .permissions:
@@ -1234,6 +1236,8 @@ struct SettingsView: View {
                     )
                     rowDivider
                     featureToggle("桌面固定", detail: "", symbol: "pin", keyPath: \.desktopPinsEnabled)
+                    rowDivider
+                    featureToggle("命令面板", detail: "", symbol: "command", keyPath: \.commandPaletteEnabled)
                 }
 
                 settingsGroup("工具与监控") {
@@ -3767,6 +3771,49 @@ struct SettingsView: View {
         .frame(height: 46)
     }
 
+    private var commandPaletteSettings: some View {
+        settingsGroup("命令面板") {
+            settingRow(symbol: "keyboard", title: "命令面板快捷键",
+                       detail: "再次按此快捷键或按 Esc 可关闭命令面板。") {
+                HotkeyRecorder(hotkey: Binding(
+                    get: { settingsStore.settings.commandPaletteHotkey },
+                    set: { candidate in
+                        guard let candidate else { return }
+                        let configuration = CommandPaletteHotkey(settings: settingsStore.settings, candidate: candidate)
+                        if case .available = configuration {
+                            settingsStore.settings.commandPaletteHotkey = candidate
+                            commandPaletteHotkeyValidationMessage = nil
+                        } else {
+                            commandPaletteHotkeyValidationMessage = commandPaletteHotkeyMessage(configuration)
+                        }
+                    }
+                ))
+            }
+            if let message = commandPaletteHotkeyValidationMessage
+                ?? commandPaletteHotkeyMessage(CommandPaletteHotkey(settings: settingsStore.settings)) {
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(Color(nsColor: .systemOrange))
+                    .padding(.leading, 46)
+            }
+            rowDivider
+            featureToggle("Apple 快捷指令", detail: "", symbol: "square.stack",
+                          keyPath: \.commandPaletteAppleShortcutsEnabled)
+        }
+    }
+
+    private func commandPaletteHotkeyMessage(_ configuration: CommandPaletteHotkey) -> String? {
+        switch configuration {
+        case .invalid:
+            AppLocalization.text("请录制包含 ⌘、⌃ 或 ⌥ 的组合键")
+        case .conflict(let name):
+            AppLocalization.text("%@快捷键与%@冲突，请修改其中一个",
+                                 AppLocalization.text("命令面板"), AppLocalization.text(name))
+        case .available, .disabled:
+            nil
+        }
+    }
+
     private var clipboardPasteQueueControls: some View {
         settingsGroup("剪贴板顺序粘贴") {
             ForEach(ClipboardPasteQueueShortcutAction.allCases) { action in
@@ -5042,7 +5089,6 @@ final class HotkeyRecorderButton: NSButton {
     }
 
     private func record(_ recordedHotkey: VoiceInputHotkeyPreset) {
-        hotkey = recordedHotkey
         stopRecording()
         onRecord?(recordedHotkey)
         window?.makeFirstResponder(nil)

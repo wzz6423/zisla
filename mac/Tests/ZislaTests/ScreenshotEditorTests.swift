@@ -1201,20 +1201,23 @@ struct ScreenshotEditorTests {
     }
 
     @Test
-    func selectionControllerPreparesPresentationBeforeShowingPanels() async throws {
+    func selectionControllerCapturesEveryScreenBeforePreparingPresentation() async throws {
         let screen = try #require(NSScreen.screens.first)
         let image = try #require(makeGradientImage(width: 32, height: 20))
         let cgImage = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
         var events: [String] = []
         let controller = ScreenshotSelectionController(
-            captureScreen: { _ in (image, cgImage, nil) },
+            captureScreen: { _ in
+                events.append("capture")
+                return (image, cgImage, nil)
+            },
             presentPanels: { _ in events.append("present") }
         )
         controller.onSelectionWillPresent = { events.append("prepare") }
 
-        await controller.start(on: screen)
+        await controller.start(on: [screen, screen])
 
-        #expect(events == ["prepare", "present"])
+        #expect(events == ["capture", "capture", "prepare", "present"])
         controller.cancel()
     }
 

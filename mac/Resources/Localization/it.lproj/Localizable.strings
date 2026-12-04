@@ -3846,6 +3846,28 @@
 
 "按下 C 复制颜色" = "Premi C per copiare il colore";
 
+"命令面板" = "Tavolozza dei comandi";
+"命令面板快捷键" = "Scorciatoia della tavolozza dei comandi";
+"再次按此快捷键或按 Esc 可关闭命令面板。" = "Premi di nuovo questa scorciatoia o premi Esc per chiudere la tavolozza dei comandi.";
+"请录制包含 ⌘、⌃ 或 ⌥ 的组合键" = "Registra una combinazione che includa ⌘, ⌃ o ⌥";
+"搜索命令" = "Cerca comandi";
+"没有匹配的命令" = "Nessun comando corrispondente";
+"命令正在运行" = "Comando in esecuzione";
+"正在读取 Apple 快捷指令" = "Caricamento dei comandi rapidi Apple";
+"输入 AI 提示词" = "Inserisci una richiesta per l’IA";
+"提示词最多 %ld 个字符" = "La richiesta può contenere fino a %ld caratteri";
+"运行" = "Esegui";
+"返回" = "Indietro";
+"Apple 快捷指令" = "Comandi rapidi Apple";
+"无法读取 Apple 快捷指令" = "Impossibile caricare i comandi rapidi Apple";
+"无法运行 Apple 快捷指令" = "Impossibile eseguire il comando rapido Apple";
+"快捷指令已完成" = "Comando rapido completato";
+"此 AI CLI 登录档案已不可用" = "Questo profilo di accesso alla CLI di IA non è più disponibile";
+"开关" = "Attiva o disattiva";
+"随记编辑器" = "Editor delle note rapide";
+
+"其他设置" = "Altre impostazioni";
+
 /* Quick Actions saved content match */
 "随记与剪贴板匹配" = "Corrispondenza Note Rapide e Appunti";
 "复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Quando copi del testo, cerca voci in Note Rapide e Appunti che lo contengono e copia il risultato";

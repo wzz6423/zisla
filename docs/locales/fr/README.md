@@ -64,6 +64,8 @@ L'îlot comporte 12 modules : Accueil, Transfert, Presse-papiers, Surveillance d
 
 - **Extensions locales:** Dans Réglages → Autre → Extensions, choisissez un dossier ou un ZIP, ou déposez-le sur la page pour l’installer. Cliquez sur Essayer pour afficher le message de l’extension et sur Supprimer pour la retirer.
 
+- Recherchez au clavier les modules de l’îlot, les interrupteurs et les outils, ou ouvrez un réglage précis. La palette de commandes est activée par défaut. Son interrupteur se trouve dans Réglages → Fonctions → Fenêtre. Configurez son raccourci et Raccourcis Apple dans Réglages → Infos → Autre, dernière page du groupe Infos. Les choix et raccourcis enregistrés sont conservés. La palette reprend le réglage de verre dépoli ou de Liquid Glass de l’îlot, avec un haut noir et un bas translucide. [Palette de commandes](https://wzz6423.github.io/zisla/help.html?lang=fr#guide-command-palette)
+
 [L'aide utilisateur](https://wzz6423.github.io/zisla/help.html?lang=fr#help) fournit des guides pas à pas : presse-papiers, capture, étagère, réunions, IA, outils multimédias, bulletins quotidiens, notes de bureau/aperçus des fenêtres, épingles du bureau et lecture/mixage. Le [guide macOS](mac/README.md) indique les dossiers d'enregistrement des outils et leurs dépendances.
 
 ## Premiers pas

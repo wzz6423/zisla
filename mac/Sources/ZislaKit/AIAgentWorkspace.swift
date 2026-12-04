@@ -677,6 +677,7 @@ public final class AIAgentWorkspace: ObservableObject {
 
         await relayLock.acquire()
         do {
+            try Task.checkCancellation()
             try activateCLIProfile(for: account, profile: profile, contents: contents)
             let relayMessages = [AIOutboundMessage(role: .system, content: systemPrompt)] + messages
             let response = try await cliService.relay(
@@ -688,7 +689,9 @@ public final class AIAgentWorkspace: ObservableObject {
             return response
         } catch {
             await relayLock.release()
-            store.recordRouteFailure(for: accountID)
+            if !Task.isCancelled && !(error is CancellationError) {
+                store.recordRouteFailure(for: accountID)
+            }
             throw error
         }
     }

@@ -64,6 +64,8 @@ Pulau memiliki 12 modul: Beranda, Serah Terima, Papan Klip, Pemantauan AI, Suara
 
 - **Plugin lokal:** Di Pengaturan → Lainnya → Plugin, pilih folder atau ZIP, atau seret item ke halaman untuk memasang plugin. Pilih Coba untuk melihat pesan plugin atau Hapus untuk mencopotnya.
 
+- Cari modul pulau, sakelar, pengaturan, dan alat dengan papan ketik. Palet Perintah aktif secara bawaan. Kelola sakelarnya di Pengaturan → Fitur → Jendela. Atur pintasan dan Pintasan Apple di Pengaturan → Info → Lainnya, halaman terakhir dalam kelompok Info. Pilihan dan pintasan yang tersimpan tetap dipertahankan. Palet mengikuti pengaturan kaca buram atau Liquid Glass pada pulau, dengan bagian atas hitam dan bagian bawah tembus cahaya. [Palet Perintah](https://wzz6423.github.io/zisla/help.html?lang=id#guide-command-palette)
+
 [Bantuan pengguna](https://wzz6423.github.io/zisla/help.html?lang=id#help) menyediakan panduan langkah demi langkah: papan klip, tangkapan, rak, rapat, AI, alat media, ringkasan harian, catatan desktop/pratinjau jendela, sematan desktop, serta pemutaran/mixing. [Panduan macOS](mac/README.md) mencantumkan folder simpan dan dependensi alat.
 
 ## Mulai menggunakan
