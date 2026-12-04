@@ -206,14 +206,18 @@ struct MicrophoneLevelMeterView: View {
                 .foregroundStyle(Color.zislaWarning)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
-            HStack(spacing: 3) {
-                ForEach(0..<24, id: \.self) { index in
-                    RoundedRectangle(cornerRadius: 1)
-                        .fill(index < Self.activeSegmentCount(for: spectrum.rootMeanSquare)
-                            ? Color.zislaSuccess : Color.secondary.opacity(0.25))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 14)
+            GeometryReader { geometry in
+                let segmentCount = Int(((geometry.size.width + 3) / 6).rounded(.up))
+                let activeCount = Self.activeSegmentCount(for: spectrum.rootMeanSquare, segmentCount: segmentCount)
+                HStack(spacing: 3) {
+                    ForEach(0..<segmentCount, id: \.self) { index in
+                        RoundedRectangle(cornerRadius: 1)
+                            .fill(index < activeCount ? Color.zislaSuccess : Color.secondary.opacity(0.25))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 14)
+                    }
                 }
+                .frame(height: 22)
             }
             .frame(height: 22)
             .accessibilityElement(children: .ignore)
@@ -222,10 +226,10 @@ struct MicrophoneLevelMeterView: View {
         }
     }
 
-    static func activeSegmentCount(for rootMeanSquare: Float) -> Int {
+    static func activeSegmentCount(for rootMeanSquare: Float, segmentCount: Int) -> Int {
         guard rootMeanSquare.isFinite, rootMeanSquare > 0 else { return 0 }
         let level = min(max((20 * log10(rootMeanSquare) + 60) / 54, 0), 1)
-        return Int((level * 24).rounded(.up))
+        return Int((level * Float(segmentCount)).rounded(.up))
     }
 }
 

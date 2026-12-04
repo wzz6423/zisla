@@ -157,7 +157,17 @@ struct CompactPillStatusContent: View {
 
     private var content: some View {
         GeometryReader { proxy in
-            if presentation.isAccountBalance {
+            if presentation.notice.isMicrophoneUsage && !edge.isVertical {
+                HStack(spacing: 0) {
+                    statusIcon(size: max(0, proxy.size.height - 8))
+                    Spacer(minLength: centerInset)
+                    Text(text).font(.system(size: 11, weight: .medium)).fixedSize()
+                }
+                .padding(.leading, leadingInset)
+                .padding(.trailing, CompactPillStatusPresentation.trailingInset)
+                .frame(height: proxy.size.height)
+                .environment(\.layoutDirection, .leftToRight)
+            } else if presentation.isAccountBalance {
                 CompactAIAccountBalanceBar(notice: presentation.notice,
                                            height: edge.isVertical ? proxy.size.width : proxy.size.height, edge: edge,
                                            leadingInset: leadingInset)

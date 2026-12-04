@@ -138,40 +138,52 @@ struct SystemAVControlsTests {
             let data = try #require(image.tiffRepresentation)
             return try #require(NSBitmapImageRep(data: data))
         }
-        func greenTicks(_ image: NSBitmapImageRep) throws -> Int {
-            var count = 0
-            var wasGreen = false
+        func tickWidths(_ image: NSBitmapImageRep, greenOnly: Bool = false) throws -> [CGFloat] {
+            var widths: [CGFloat] = []
+            var run = 0
             for x in 0..<image.pixelsWide {
                 let color = try #require(image.colorAt(x: x, y: image.pixelsHigh / 2)?.usingColorSpace(.deviceRGB))
                 let green = color.greenComponent > color.redComponent + 0.1
                     && color.greenComponent > color.blueComponent + 0.1
-                if green, !wasGreen { count += 1 }
-                wasGreen = green
+                if greenOnly ? green : color.alphaComponent > 0 {
+                    run += 1
+                } else if run > 0 {
+                    widths.append(CGFloat(run) * width / CGFloat(image.pixelsWide))
+                    run = 0
+                }
             }
-            return count
+            if run > 0 { widths.append(CGFloat(run) * width / CGFloat(image.pixelsWide)) }
+            return widths
         }
 
         let silent = try render()
-        #expect(try greenTicks(silent) == 0)
+        let ticks = try tickWidths(silent)
+        let segmentCount = ticks.count
+        #expect(segmentCount >= Int(width / 6), "Wider meters add ticks instead of stretching them")
+        #expect(ticks.allSatisfy { $0 > 0 && $0 <= 4 }, "Ticks remain narrow, including pixel rounding")
+        #expect(try tickWidths(silent, greenOnly: true).isEmpty)
         let silentTick = try #require(silent.colorAt(x: 1, y: silent.pixelsHigh / 2)?.usingColorSpace(.deviceRGB))
         #expect(silentTick.alphaComponent > 0, "Unreached ticks remain visible instead of disappearing")
         let lastTick = try #require(silent.colorAt(x: silent.pixelsWide - 2, y: silent.pixelsHigh / 2))
         #expect(lastTick.alphaComponent > 0, "The ticks fill the available meter width")
         capture.emit?(.init(levels: Array(repeating: 1, count: 7), rootMeanSquare: 0.01))
         await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
-        let quiet = try greenTicks(render())
-        #expect(quiet > 0 && quiet < 24)
+        let quiet = try tickWidths(render(), greenOnly: true).count
+        #expect(quiet == Int((Double(segmentCount) * 20 / 54).rounded(.up)))
         capture.emit?(.init(levels: Array(repeating: 0, count: 7), rootMeanSquare: 0.2))
         await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
-        let loud = try greenTicks(render())
-        #expect(loud > quiet && loud < 24, "Loudness must fill more ticks even when frequency bands fall")
+        let loud = try tickWidths(render(), greenOnly: true).count
+        #expect(loud > quiet && loud < segmentCount, "Loudness must fill more ticks even when frequency bands fall")
         capture.emit?(.init(levels: nil, rootMeanSquare: 0.01))
         await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
-        #expect(try greenTicks(render()) == quiet, "Quieter speech must shorten the filled bar immediately")
+        #expect(try tickWidths(render(), greenOnly: true).count == quiet, "Quieter speech must shorten the filled bar immediately")
         for value in [Float.zero, -.infinity, .nan, -0.5] {
-            #expect(MicrophoneLevelMeterView.activeSegmentCount(for: value) == 0)
+            #expect(MicrophoneLevelMeterView.activeSegmentCount(for: value, segmentCount: segmentCount) == 0)
         }
-        #expect(MicrophoneLevelMeterView.activeSegmentCount(for: 1) == 24)
+        #expect(MicrophoneLevelMeterView.activeSegmentCount(for: 0.001, segmentCount: segmentCount) == 0)
+        #expect(MicrophoneLevelMeterView.activeSegmentCount(for: 0.1, segmentCount: segmentCount)
+            == Int((Double(segmentCount) * 40 / 54).rounded(.up)))
+        #expect(MicrophoneLevelMeterView.activeSegmentCount(for: 1, segmentCount: segmentCount) == segmentCount)
     }
 
     @Test(arguments: [CGFloat(400), 752], ["unmuted", "muted", "readOnly", "missing"])
@@ -454,8 +466,10 @@ struct SystemAVControlsTests {
         fake.microphoneInUse = true
         service.configure(settings)
         #expect(changes.last == "system-av-microphone-in-use:true")
-        #expect(SideNoticeLayoutEngine.transientCompactPresentation(for: queue.left + queue.right)?.text == "Microphone in Use")
+        #expect(SideNoticeLayoutEngine.transientCompactPresentation(for: queue.left + queue.right)?.text == "In Use")
         fake.microphoneInUse = false
+        service.refresh()
+        fake.now += 2
         service.refresh()
         #expect(changes.last == "system-av-microphone-in-use:false")
         #expect(SideNoticeLayoutEngine.transientCompactPresentation(for: queue.left + queue.right)?.text == "Camera in Use")
@@ -512,6 +526,7 @@ struct SystemAVControlsTests {
 
 @MainActor
 private final class AVFixture {
+    var now = Date(timeIntervalSince1970: 1_000)
     var volume: SystemAVOutputLevel? = .init(deviceID: 3, level: 0.5, isMuted: false, canSetLevel: true, canSetMute: true)
     var brightness: SystemAVDisplayLevel? = .init(displayID: 7, level: 0.5, canSetLevel: true)
     var microphone: SystemAVInputMute? = .init(deviceID: 4, isMuted: false, canSetMute: true)
@@ -579,7 +594,7 @@ private final class AVFixture {
                 self.triggerShortcut = preset == nil ? nil : action
                 return .registered
             }
-        ), microphoneSpectrum: microphoneSpectrum, pollInterval: nil, hudSleeper: hudSleeper)
+        ), microphoneSpectrum: microphoneSpectrum, pollInterval: nil, now: { self.now }, hudSleeper: hudSleeper)
         controls.canPresentHUD = { _ in true }
         return controls
     }

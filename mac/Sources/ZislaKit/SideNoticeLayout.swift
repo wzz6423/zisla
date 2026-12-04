@@ -2,6 +2,10 @@ import AppKit
 import CoreGraphics
 import ZislaCore
 
+extension IslandNotice {
+    public var isMicrophoneUsage: Bool { id == "system-av-microphone-in-use" }
+}
+
 public enum CompactStatusVisibilityPolicy {
     /// Selected persistent quota and voice processing stay visible independently of ordinary activity display durations.
     public static func mustRemainVisible(
@@ -94,6 +98,13 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
             + CGFloat(max(0, digitCount - 2)) * compactStatusAdditionalDigitWidth
     }
 
+    private static func microphoneUsageWingWidth(for presentation: CompactPillStatusPresentation, height: CGFloat) -> CGFloat {
+        let textWidth = ceil((presentation.text as NSString).size(withAttributes: [
+            .font: NSFont.systemFont(ofSize: 11, weight: .medium)
+        ]).width)
+        return max(height - 8, textWidth) + CompactPillStatusPresentation.trailingInset
+    }
+
     enum Layout {
         static let compactWingWidth = SideNoticeLayoutEngine.compactStatusWingWidth
         /// Countdown expanded bar aligned to the simulated 240 pt island width for notch-less devices,
@@ -120,6 +131,7 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
             "browser-download-", "video-download-", "voice-processing-", "screen-recording-operation-",
         ]
         return notice.style != .headphone
+            && !notice.isMicrophoneUsage
             && !LowBatteryNoticeController.isLowBatteryNotice(notice)
             && !AIAccountBalanceNoticeController.isBalanceNotice(notice)
             && !dedicatedPrefixes.contains(where: notice.id.hasPrefix)
@@ -133,7 +145,8 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
     public static func transientCompactPresentation(for notices: [IslandNotice]) -> CompactPillStatusPresentation? {
         let hasUrgentNotice = notices.contains(where: isUrgentTransient)
         let selected = notices.filter {
-            isUrgentTransient($0) || $0.style == .headphone || (!hasUrgentNotice && isDismissibleCompactNotice($0))
+            isUrgentTransient($0) || $0.style == .headphone
+                || (!hasUrgentNotice && (isDismissibleCompactNotice($0) || $0.isMicrophoneUsage))
         }.max { $0.createdAt < $1.createdAt }
         guard let selected else { return nil }
         if isDismissibleCompactNotice(selected) {
@@ -325,6 +338,10 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
            compactPresentation.notice.style == .headphone {
             contentWidth = CompactHeadphoneConnectionLayout(notice: compactPresentation.notice)
                 .length(centerWidth: layout.topology.hasPhysicalNotch ? anchor.width : 0)
+        } else if let compactPresentation, compactPresentation.notice.isMicrophoneUsage {
+            contentWidth = layout.topology.hasPhysicalNotch
+                ? anchor.width + Self.microphoneUsageWingWidth(for: compactPresentation, height: height) * 2
+                : max(anchor.width, compactPresentation.length(thickness: height, edge: .top))
         } else if let compactPresentation, compactPresentation.isAccountBalance {
             contentWidth = layout.topology.hasPhysicalNotch
                 ? anchor.width + compactPresentation.accountBalanceSideWidth(thickness: height) * 2
@@ -480,6 +497,8 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
             cameraSideWidth = nil
         } else if selectedPriority == .focusCountdown {
             cameraSideWidth = Layout.compactWingWidth + sideExtension
+        } else if let presentation, presentation.notice.isMicrophoneUsage {
+            cameraSideWidth = Self.microphoneUsageWingWidth(for: presentation, height: ScreenLayoutConfiguration.cameraPillHeight)
         } else if let presentation, presentation.isAccountBalance {
             cameraSideWidth = presentation.accountBalanceSideWidth(thickness: ScreenLayoutConfiguration.cameraPillHeight)
         } else if let presentation, !presentation.dismissalIDs.isEmpty {
@@ -587,7 +606,7 @@ public struct SideNoticeLayoutEngine: Equatable, Sendable {
     ) -> Bool {
         return switch priority {
         case .transient:
-            notices.contains { $0.style == .headphone || isDismissibleCompactNotice($0) }
+            notices.contains { $0.style == .headphone || $0.isMicrophoneUsage || isDismissibleCompactNotice($0) }
         case .updateAvailable:
             notices.contains { $0.id.hasPrefix("update-available-") }
         case .mail:

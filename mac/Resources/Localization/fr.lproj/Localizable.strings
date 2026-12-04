@@ -3862,8 +3862,10 @@
 "未检测到支持 DDC/CI 的显示器" = "Aucun écran DDC/CI détecté";
 "正在检测显示器" = "Recherche des écrans";
 "麦克风已静音" = "Micro coupé";
+"麦克风已取消静音" = "Micro réactivé";
 "摄像头正在使用" = "Caméra en cours d’utilisation";
 "麦克风正在使用" = "Micro en cours d’utilisation";
+"使用中" = "En cours d’utilisation";
 "调整未生效" = "Le réglage n’a pas été appliqué";
 "无法注册麦克风静音快捷键" = "Impossible d’enregistrer le raccourci pour couper le micro";
 "快捷键需包含修饰键" = "Ajouter une touche de modification au raccourci";

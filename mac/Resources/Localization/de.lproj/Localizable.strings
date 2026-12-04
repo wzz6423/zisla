@@ -3867,8 +3867,10 @@
 "未检测到支持 DDC/CI 的显示器" = "Kein DDC/CI-Monitor erkannt";
 "正在检测显示器" = "Monitore werden geprüft";
 "麦克风已静音" = "Mikrofon stummgeschaltet";
+"麦克风已取消静音" = "Mikrofon wieder eingeschaltet";
 "摄像头正在使用" = "Kamera in Verwendung";
 "麦克风正在使用" = "Mikrofon in Verwendung";
+"使用中" = "In Verwendung";
 "调整未生效" = "Änderung fehlgeschlagen";
 "无法注册麦克风静音快捷键" = "Kurzbefehl zur Mikrofon-Stummschaltung konnte nicht registriert werden";
 "快捷键需包含修饰键" = "Eine Sondertaste zum Kurzbefehl hinzufügen";

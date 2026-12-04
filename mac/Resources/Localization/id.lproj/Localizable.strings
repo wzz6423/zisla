@@ -3866,8 +3866,10 @@
 "未检测到支持 DDC/CI 的显示器" = "Tidak Ada Layar DDC/CI Terdeteksi";
 "正在检测显示器" = "Memeriksa Layar";
 "麦克风已静音" = "Mikrofon Dibisukan";
+"麦克风已取消静音" = "Mikrofon Diaktifkan Kembali";
 "摄像头正在使用" = "Kamera Sedang Digunakan";
 "麦克风正在使用" = "Mikrofon Sedang Digunakan";
+"使用中" = "Digunakan";
 "调整未生效" = "Penyesuaian Gagal";
 "无法注册麦克风静音快捷键" = "Pintasan Bisukan Mikrofon Gagal Didaftarkan";
 "快捷键需包含修饰键" = "Tambahkan Tombol Pengubah pada Pintasan";

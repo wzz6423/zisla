@@ -182,6 +182,7 @@ struct CompactStatusBarView: View {
                         .padding(.horizontal, settings.islandLayoutStyle == .pill
                             && !(selectedCompactStatusPriority == .transient
                                 && (transientStatus?.notice.style == .headphone
+                                    || transientStatus?.notice.isMicrophoneUsage == true
                                     || transientStatus?.isAccountBalance == true
                                     || transientStatus?.dismissalIDs.isEmpty == false)) ? 10 : 0)
                         .background {
@@ -496,7 +497,7 @@ struct CompactStatusBarView: View {
         case .transient:
             if let transientStatus {
                 let transientNotice = transientStatus.notice
-                if !transientStatus.dismissalIDs.isEmpty {
+                if transientNotice.isMicrophoneUsage || !transientStatus.dismissalIDs.isEmpty {
                     CompactPillStatusContent(
                         presentation: transientStatus, text: transientStatus.text, edge: .top,
                         visualizationStyle: settings.mediaVisualizationStyle, item: nil, date: .distantPast,

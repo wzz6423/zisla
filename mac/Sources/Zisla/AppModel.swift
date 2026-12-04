@@ -924,6 +924,11 @@ final class AppModel: ObservableObject {
         systemAVControls.onShortcutFailure = { [weak self] in
             self?.transientMessage = AppLocalization.text("调整未生效")
         }
+        systemAVControls.presentExpandedMicrophoneFeedback = { [weak self] muted in
+            guard let self, self.isIslandVisible else { return false }
+            self.transientMessage = AppLocalization.text(muted ? "麦克风已静音" : "麦克风已取消静音")
+            return true
+        }
         voiceInput.onRecordingWillStart = { [weak self] in
             guard let self else { return }
             self.clearUserCareMessage()

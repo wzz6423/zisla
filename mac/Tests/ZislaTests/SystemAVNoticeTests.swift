@@ -1,0 +1,304 @@
+import AppKit
+import SwiftUI
+import Testing
+import ZislaCore
+@testable import ZislaKit
+@testable import Zisla
+
+@MainActor
+struct SystemAVNoticeTests {
+    @Test
+    func briefIdleAndUnknownReadingsDoNotRepeatAnExpiredMicrophoneNotice() {
+        let fixture = MicrophoneNoticeFixture()
+        let service = fixture.service()
+        let queue = SideNoticeQueue()
+        defer { service.stop(); queue.removeAll() }
+        var changes = [Bool]()
+        service.onUsageChange = { usage, active in
+            changes.append(active)
+            usage.updateNotice(in: queue, active: active, locale: Locale(identifier: "en"))
+        }
+        service.configure(fixture.settings)
+        #expect(changes == [true])
+        queue.remove(id: SystemAVUsage.microphone.id)
+
+        fixture.now += 30
+        service.refresh()
+        fixture.active = false
+        service.refresh()
+        fixture.now += 1
+        fixture.active = true
+        service.refresh()
+        #expect(changes == [true], "One inactive poll must not create a second usage session")
+        #expect(queue.left.isEmpty && queue.right.isEmpty)
+
+        fixture.active = false
+        service.refresh()
+        fixture.now += 1
+        fixture.active = nil
+        service.refresh()
+        fixture.now += 30
+        fixture.active = false
+        service.refresh()
+        fixture.now += 1
+        fixture.active = true
+        service.refresh()
+        #expect(changes == [true], "Unknown readings must not count toward confirmed idle time")
+        #expect(queue.left.isEmpty && queue.right.isEmpty)
+    }
+
+    @Test
+    func confirmedIdleRearmsImmediatelyAndDisablingClearsPendingIdle() {
+        let fixture = MicrophoneNoticeFixture()
+        let service = fixture.service()
+        let queue = SideNoticeQueue()
+        defer { service.stop(); queue.removeAll() }
+        var changes = [Bool]()
+        service.onUsageChange = { usage, active in
+            changes.append(active)
+            usage.updateNotice(in: queue, active: active, locale: Locale(identifier: "en"))
+        }
+        service.configure(fixture.settings)
+        fixture.active = false
+        service.refresh()
+        fixture.now += 1
+        service.refresh()
+        #expect(changes == [true])
+        fixture.now += 1
+        service.refresh()
+        #expect(changes == [true, false])
+        #expect(queue.left.isEmpty && queue.right.isEmpty)
+        fixture.active = true
+        service.refresh()
+        #expect(changes == [true, false, true], "A confirmed new session must not be hidden by a cooldown")
+
+        fixture.active = false
+        service.refresh()
+        service.configure(.init(enabled: false))
+        #expect(changes == [true, false, true, false])
+        #expect(queue.left.isEmpty && queue.right.isEmpty)
+        let reads = fixture.reads
+        fixture.now += 30
+        service.refresh()
+        #expect(fixture.reads == reads)
+        fixture.active = true
+        service.configure(fixture.settings)
+        fixture.active = false
+        service.refresh()
+        #expect(changes == [true, false, true, false, true])
+        service.stop()
+        #expect(changes == [true, false, true, false, true, false])
+        #expect(queue.left.isEmpty && queue.right.isEmpty)
+        let stoppedReads = fixture.reads
+        service.refresh()
+        #expect(fixture.reads == stoppedReads)
+    }
+
+    @Test
+    func expandedMicrophoneFeedbackReplacesTheHUDAndFailedWritesGiveNoSuccessFeedback() {
+        let fixture = MicrophoneNoticeFixture()
+        let service = fixture.service()
+        defer { service.stop() }
+        var expanded = false
+        var feedback = [Bool]()
+        service.presentExpandedMicrophoneFeedback = { muted in
+            guard expanded else { return false }
+            feedback.append(muted)
+            return true
+        }
+        service.configure(fixture.settings)
+        #expect(service.toggleMicrophone())
+        #expect(service.hud?.value == .microphoneMuted(true))
+        #expect(feedback.isEmpty)
+
+        expanded = true
+        #expect(service.toggleMicrophone())
+        #expect(service.hud == nil, "Expanded feedback must also clear an earlier collapsed HUD")
+        #expect(feedback == [false])
+        #expect(service.toggleMicrophone())
+        #expect(service.hud == nil)
+        #expect(feedback == [false, true])
+        fixture.writeSucceeds = false
+        #expect(!service.toggleMicrophone())
+        #expect(service.controlFailed)
+        #expect(feedback == [false, true])
+        #expect(service.hud == nil)
+
+        fixture.writeSucceeds = true
+        expanded = false
+        #expect(service.toggleMicrophone())
+        #expect(service.hud?.value == .microphoneMuted(false))
+    }
+
+    @Test(arguments: [IslandEdge.top, .right], [CGFloat(0), 12])
+    func microphoneNoticeRendersOnlyAWhiteIconAndLocalizedStatusWithoutDismissal(edge: IslandEdge, leadingInset: CGFloat) throws {
+        let queue = SideNoticeQueue()
+        defer { queue.removeAll() }
+        SystemAVUsage.microphone.updateNotice(in: queue, active: true, locale: Locale(identifier: "zh-Hans"))
+        let notices = queue.left + queue.right
+        let presentation = try #require(SideNoticeLayoutEngine.transientCompactPresentation(for: notices))
+        #expect(presentation.text == AppLocalization.string("使用中", locale: Locale(identifier: "zh-Hans")))
+        #expect(presentation.dismissalIDs.isEmpty)
+        #expect(!SideNoticeLayoutEngine.isDismissibleCompactNotice(presentation.notice))
+        #expect(SideNoticeLayoutEngine.selectedCompactStatusPriority(for: notices, settings: .default) == .transient)
+
+        let settings = FeatureSettings(islandLayoutStyle: .pill,
+                                       islandPlacement: IslandPlacement(mode: .custom, edge: edge))
+        let screen = ScreenSnapshot(displayID: 1, frame: CGRect(x: 0, y: 0, width: 1_512, height: 982),
+                                    visibleFrame: CGRect(x: 0, y: 0, width: 1_512, height: 950))
+        let size = try #require(SideNoticeLayoutEngine().compactBarFrame(for: screen, notices: notices, settings: settings)).size
+        let thickness = edge.isVertical ? size.width : size.height
+        let content = CompactPillStatusContent(
+            presentation: presentation, text: presentation.text, edge: edge,
+            visualizationStyle: .waveform, item: nil, date: .distantPast, leadingInset: leadingInset, queue: queue
+        ).frame(width: size.width, height: size.height).background(.black)
+        let renderer = ImageRenderer(content: content)
+        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        var leadingInk = 0
+        var leadingBounds = CGRect.null
+        var trailingInk = 0
+        var coloredInk = 0
+        for y in 0..<bitmap.pixelsHigh {
+            for x in 0..<bitmap.pixelsWide {
+                let color = try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB))
+                guard max(color.redComponent, color.greenComponent, color.blueComponent) > 0.2 else { continue }
+                let position = edge.isVertical ? y : x
+                if CGFloat(position) < leadingInset + thickness - 8 {
+                    leadingInk += 1
+                    leadingBounds = leadingBounds.union(CGRect(x: x, y: y, width: 1, height: 1))
+                } else { trailingInk += 1 }
+                if abs(color.redComponent - color.greenComponent) > 0.04
+                    || abs(color.greenComponent - color.blueComponent) > 0.04 { coloredInk += 1 }
+            }
+        }
+        #expect(leadingInk > 0 && trailingInk > 0, "Both the microphone and the localized status must remain visible")
+        #expect(coloredInk == 0, "The microphone icon and status must be white")
+        let iconCenter = edge.isVertical ? leadingBounds.midX : leadingBounds.midY
+        #expect(abs(iconCenter - thickness / 2) <= 1, "The microphone must stay centered across the pill thickness")
+        let iconStart = edge.isVertical ? leadingBounds.minY : leadingBounds.minX
+        #expect(iconStart >= leadingInset && iconStart < leadingInset + 12,
+                "Adjacent information must reuse the shared leading inset instead of adding another margin")
+        SystemAVUsage.microphone.updateNotice(in: queue, active: false, locale: Locale(identifier: "zh-Hans"))
+        #expect(queue.left.isEmpty && queue.right.isEmpty)
+    }
+
+    @Test(arguments: [AppLanguage.simplifiedChinese, .french, .arabic], [IslandLayoutStyle.notch, .pill])
+    func localizedUsageLabelsFitTheCompactParent(language: AppLanguage, style: IslandLayoutStyle) throws {
+        let fixture = try StatusIconDestinationIntegrationTests.IconFixture(edge: .top)
+        defer { fixture.close() }
+        fixture.settings.settings.sideNoticesEnabled = true
+        fixture.settings.settings.islandLayoutStyle = style
+        fixture.settings.settings.islandPlacement.mode = .camera
+        SystemAVUsage.microphone.updateNotice(in: fixture.queue, active: true, locale: language.locale)
+        for physical in [false, true] {
+            let screen = ScreenSnapshot(
+                displayID: 42, frame: CGRect(x: 0, y: 0, width: 1_512, height: 982),
+                visibleFrame: CGRect(x: 0, y: 0, width: 1_512, height: 950),
+                safeAreaInsets: ScreenInsets(top: physical ? 32 : 0),
+                auxiliaryTopLeftArea: physical ? CGRect(x: 0, y: 950, width: 656, height: 32) : nil,
+                auxiliaryTopRightArea: physical ? CGRect(x: 856, y: 950, width: 656, height: 32) : nil
+            )
+            let layout = ScreenLayoutEngine(configuration: fixture.settings.settings.islandScreenConfiguration).layout(for: screen)
+            let frame = try #require(SideNoticeLayoutEngine().compactBarFrame(
+                for: screen, notices: fixture.queue.left + fixture.queue.right, settings: fixture.settings.settings
+            ))
+            let state = SideNoticeDisplayState()
+            state.compactWingHeight = frame.height
+            state.compactBarCenterInset = style == .pill ? max(120, layout.centerOcclusionWidth)
+                : physical ? layout.topology.anchorFrame.width : 0
+            let view = CompactStatusBarView(
+                queue: fixture.queue, displayState: state, media: fixture.media, browserDownloads: fixture.downloads,
+                settingsStore: fixture.settings, resultSweep: fixture.sweep,
+                pomodoro: PomodoroService(notificationRequestHandler: { _ in }, defaults: fixture.defaults), onStatusHidden: {}
+            )
+            let renderer = ImageRenderer(content: view.statusBarContent(at: .distantPast)
+                .frame(width: frame.width, height: frame.height)
+                .environment(\.locale, language.locale)
+                .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight))
+            renderer.scale = 2
+            let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+            let reference = ImageRenderer(content: Text(AppLocalization.string("使用中", locale: language.locale))
+                .font(.system(size: 11, weight: .medium)).foregroundStyle(.white).fixedSize()
+                .padding(.horizontal, 12).frame(height: frame.height).background(.black)
+                .environment(\.locale, language.locale)
+                .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight))
+            reference.scale = 2
+            let referenceBitmap = NSBitmapImageRep(cgImage: try #require(reference.cgImage))
+            func ink(in bitmap: NSBitmapImageRep, after xStart: Int) throws -> (count: Int, bounds: CGRect) {
+                var count = 0
+                var bounds = CGRect.null
+                for y in 0..<bitmap.pixelsHigh {
+                    for x in xStart..<bitmap.pixelsWide {
+                        let color = try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB))
+                        if min(color.redComponent, color.greenComponent, color.blueComponent) > 0.4 {
+                            count += 1
+                            bounds = bounds.union(CGRect(x: x, y: y, width: 1, height: 1))
+                        }
+                    }
+                }
+                return (count, bounds)
+            }
+            let gapEnd = state.compactBarCenterInset > 0
+                ? Int(frame.width + state.compactBarCenterInset) : Int((12 + frame.height - 8) * 2)
+            let actual = try ink(in: bitmap, after: gapEnd)
+            let fullLabel = try ink(in: bitmap, after: state.compactBarCenterInset > 0 ? bitmap.pixelsWide / 2 : gapEnd)
+            let expected = try ink(in: referenceBitmap, after: 0)
+            #expect(fullLabel.bounds.minX >= CGFloat(gapEnd), "The complete status must stay outside the camera gap")
+            if state.compactBarCenterInset > 0 {
+                let gapStart = Int(frame.width - state.compactBarCenterInset)
+                #expect(try ink(in: bitmap, after: gapStart).count == actual.count,
+                        "Neither the microphone nor the localized status may enter the camera gap")
+            }
+            #expect(actual.count >= expected.count * 9 / 10, "The compact parent must not crop the localized status")
+            #expect(actual.bounds.width >= expected.bounds.width - 1)
+            #expect(actual.bounds.maxX <= CGFloat(bitmap.pixelsWide) - 16,
+                    "The status must retain its outer inset inside the clipped pill")
+            #expect(abs(actual.bounds.midY - expected.bounds.midY) <= 1)
+        }
+    }
+}
+
+@MainActor
+private final class MicrophoneNoticeFixture {
+    var now = Date(timeIntervalSince1970: 1_000)
+    var active: Bool? = true
+    var reads = 0
+    var muted = false
+    var writeSucceeds = true
+    var settings: SystemAVControlSettings {
+        var value = SystemAVControlSettings(enabled: false)
+        value.microphoneNoticeEnabled = true
+        value.microphoneMuteEnabled = true
+        return value
+    }
+
+    func service() -> SystemAVControls {
+        var hardware = SystemAVControls.Hardware()
+        hardware.readInput = { .init(deviceID: 1, isMuted: self.muted, canSetMute: true) }
+        hardware.muteInput = { muted, id in
+            guard self.writeSucceeds else { return nil }
+            self.muted = muted
+            return .init(deviceID: id, isMuted: muted, canSetMute: true)
+        }
+        hardware.microphoneInUse = { self.reads += 1; return self.active }
+        hardware.microphoneAuthorized = { false }
+        let service = SystemAVControls(
+            hardware: hardware,
+            keys: .init(canListen: { false }, canFilter: { false }, setTap: { _, _ in false },
+                        setShortcut: { _, _ in .registered }),
+            microphoneSpectrum: AudioSpectrumService(capture: MicrophoneNoticeCapture(), now: { 0 },
+                                                     scheduleAudibilityCheck: { _ in {} }),
+            pollInterval: nil, now: { self.now }
+        )
+        service.canPresentHUD = { _ in true }
+        return service
+    }
+}
+
+private final class MicrophoneNoticeCapture: AudioSpectrumCapturing {
+    func setAnalysisMode(_ mode: AudioSpectrumAnalysisMode) {}
+    func start(onFrame: @escaping @Sendable (AudioSpectrumFrame) -> Void, onFailure: @escaping @Sendable () -> Void) {
+        Issue.record("Notice tests must not start audio capture")
+    }
+    func stop() {}
+}

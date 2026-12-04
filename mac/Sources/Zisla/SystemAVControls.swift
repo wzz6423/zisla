@@ -48,6 +48,7 @@ enum SystemAVUsage: CaseIterable {
         if active {
             queue.enqueue(IslandNotice(
                 id: id, title: AppLocalization.string(title, locale: locale),
+                detail: self == .microphone ? AppLocalization.string("使用中", locale: locale) : nil,
                 side: self == .camera ? .right : .left, symbolName: symbol
             ))
         } else {
@@ -118,6 +119,7 @@ final class SystemAVControls: ObservableObject {
 
     var onUsageChange: ((SystemAVUsage, Bool) -> Void)?
     var onShortcutFailure: (() -> Void)?
+    var presentExpandedMicrophoneFeedback: ((Bool) -> Bool)?
     var canPresentHUD: (CGDirectDisplayID?) -> Bool = { _ in false }
     let microphoneSpectrum: AudioSpectrumService
 
@@ -126,6 +128,7 @@ final class SystemAVControls: ObservableObject {
     private var settings = SystemAVControlSettings(enabled: false)
     private var suspended = false
     private var useState: [SystemAVUsage: Bool] = [:]
+    private var microphoneInactiveSince: Date?
     private var allowsMicrophoneShortcut = true
     private var requestedShortcut: VoiceInputHotkeyPreset?
     private var shortcutListeningAllowed = false
@@ -136,6 +139,7 @@ final class SystemAVControls: ObservableObject {
     private var capsLockState: Bool?
     private var microphoneMeterVisible = false
     private let pollInterval: Duration?
+    private let now: () -> Date
     private let hudSleeper: @Sendable () async throws -> Void
 
     private let ddc = ExternalDisplayDDC()
@@ -153,12 +157,14 @@ final class SystemAVControls: ObservableObject {
         keys: KeyHooks? = nil,
         microphoneSpectrum: AudioSpectrumService = .microphone,
         pollInterval: Duration? = .seconds(1),
+        now: @escaping () -> Date = Date.init,
         hudSleeper: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .milliseconds(1350)) }
     ) {
         self.hardware = hardware
         self.keys = keys ?? .live()
         self.microphoneSpectrum = microphoneSpectrum
         self.pollInterval = pollInterval
+        self.now = now
         self.hudSleeper = hudSleeper
     }
 
@@ -262,9 +268,23 @@ final class SystemAVControls: ObservableObject {
     }
 
     private func refreshUsage(_ use: SystemAVUsage, enabled: Bool, read: () -> Bool?) {
+        let active = enabled ? read() : nil
+        if use == .microphone {
+            if active == false, useState[use] == true {
+                let date = now()
+                if let microphoneInactiveSince {
+                    // A single inactive Core Audio poll must not rearm an ongoing usage notice.
+                    guard date.timeIntervalSince(microphoneInactiveSince) >= 2 else { return }
+                } else {
+                    microphoneInactiveSince = date
+                    return
+                }
+            }
+            microphoneInactiveSince = nil
+        }
         if !enabled {
             if useState.removeValue(forKey: use) == true { onUsageChange?(use, false) }
-        } else if let active = read(), useState[use] != active {
+        } else if let active, useState[use] != active {
             let wasActive = useState.updateValue(active, forKey: use) == true
             if active || wasActive { onUsageChange?(use, active) }
         }
@@ -368,7 +388,11 @@ final class SystemAVControls: ObservableObject {
         update(\.input, to: after)
         refreshMicrophoneMeter()
         controlFailed = false
-        present(.microphoneMuted(after.isMuted))
+        if presentExpandedMicrophoneFeedback?(after.isMuted) == true {
+            clearHUD()
+        } else {
+            present(.microphoneMuted(after.isMuted))
+        }
         return true
     }
 

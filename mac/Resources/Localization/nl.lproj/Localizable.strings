@@ -3866,8 +3866,10 @@
 "未检测到支持 DDC/CI 的显示器" = "Geen DDC/CI-beeldscherm gedetecteerd";
 "正在检测显示器" = "Beeldschermen controleren";
 "麦克风已静音" = "Microfoon gedempt";
+"麦克风已取消静音" = "Microfoon weer ingeschakeld";
 "摄像头正在使用" = "Camera in gebruik";
 "麦克风正在使用" = "Microfoon in gebruik";
+"使用中" = "In gebruik";
 "调整未生效" = "Aanpassing niet toegepast";
 "无法注册麦克风静音快捷键" = "De sneltoets voor microfoon dempen kon niet worden geregistreerd";
 "快捷键需包含修饰键" = "Voeg een speciale toets toe aan de sneltoets";

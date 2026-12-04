@@ -3866,8 +3866,10 @@
 "未检测到支持 DDC/CI 的显示器" = "Nessuno schermo DDC/CI rilevato";
 "正在检测显示器" = "Ricerca degli schermi";
 "麦克风已静音" = "Microfono disattivato";
+"麦克风已取消静音" = "Microfono riattivato";
 "摄像头正在使用" = "Fotocamera in uso";
 "麦克风正在使用" = "Microfono in uso";
+"使用中" = "In uso";
 "调整未生效" = "Modifica non applicata";
 "无法注册麦克风静音快捷键" = "Impossibile registrare la scorciatoia per disattivare il microfono";
 "快捷键需包含修饰键" = "Aggiungi un tasto modificatore alla scorciatoia";
