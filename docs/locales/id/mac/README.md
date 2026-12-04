@@ -29,7 +29,7 @@ macOS 14 dan lebih baru didukung. macOS 26 memakai Liquid Glass; macOS 14/15 mem
 
 ### Transfer Jaringan Lokal
 
-1. Transfer Jaringan Lokal aktif secara bawaan. Anda dapat menonaktifkannya di Pengaturan → Info → Lainnya → Rak. Di baki, klik kanan berkas, folder, atau tangkapan layar yang disimpan, atau buka Tindakan setelah memilih beberapa item. Pilih Transfer Jaringan Lokal, masukkan masa berlaku tautan antara 1 dan 60 menit (bawaan 10 menit), lalu klik Mulai Berbagi.
+1. Transfer Jaringan Lokal aktif secara bawaan. Anda dapat menonaktifkannya di Pengaturan → Info → Lainnya → Rak. Di baki, klik kanan berkas, folder, atau tangkapan layar yang disimpan, atau buka Tindakan setelah memilih beberapa item. Pilih Transfer Jaringan Lokal, masukkan masa berlaku tautan antara 1 dan 60 menit (bawaan 10 menit), lalu klik Mulai Berbagi. Jendela berbagi terbuka di tengah layar tempat penunjuk berada dan tetap di tengah saat ukuran kontennya berubah.
 2. Klik Salin Tautan untuk membagikan URL. Gunakan iPhone, perangkat Android, atau PC Windows pada jaringan lokal tepercaya yang sama. Pindai kode QR atau buka tautan yang disalin di peramban, lalu klik Unduh. Folder atau beberapa item diunduh sebagai ZIP.
 
 Tautan dapat digunakan kembali hingga kedaluwarsa. Jika salah satu perangkat terputus dari jaringan lokal, tautan tidak dapat diakses. Tautan dapat berfungsi lagi jika kedua perangkat tersambung ke jaringan yang sama sebelum kedaluwarsa dan alamat Mac tetap sama. Klik tombol tutup pada bilah judul, tekan Esc, atau nonaktifkan fitur untuk mencabut tautan. Berkas dikirim melalui HTTP tanpa enkripsi.

@@ -82,10 +82,10 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
             window.contentView = NSHostingView(rootView: ShelfLANTransferView(transfer: self, items: items, language: language)
                 .environment(\.locale, language.locale)
                 .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight))
-            WindowPlacement.center(window)
             windowItems = ids
             self.window = window
         }
+        if let window { WindowPlacement.center(window) }
         return window
     }
 
@@ -208,6 +208,10 @@ final class ShelfLANTransfer: NSObject, ObservableObject, NSWindowDelegate {
         self.window = nil
         window?.delegate = nil
         window?.close()
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        if let window { WindowPlacement.center(window, on: window.screen) }
     }
 
     func windowWillClose(_ notification: Notification) {

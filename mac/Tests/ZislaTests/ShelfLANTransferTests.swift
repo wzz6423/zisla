@@ -12,6 +12,43 @@ import ZislaKit
 
 @Suite(.timeLimit(.minutes(1)))
 struct ShelfLANTransferTests {
+    @Test @MainActor
+    func windowStaysCenteredWhenContentResizesAndTheShareIsReopened() async throws {
+        let screen = try #require(WindowPlacement.screenUnderMouse())
+        let root = try Self.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let shelf = FileShelfStore(storageURL: root.appendingPathComponent("shelf.json"))
+        let transfer = ShelfLANTransfer(shelf: shelf, settings: try Self.settings())
+        defer { transfer.stop() }
+        let window = try #require(transfer.prepareWindow([], language: .english))
+        await Self.layout(try #require(window.contentView))
+
+        func expectCentered(_ window: NSWindow) {
+            #expect(abs(window.frame.midX - screen.visibleFrame.midX) <= 1)
+            #expect(abs(window.frame.midY - screen.visibleFrame.midY) <= 1)
+            #expect(!window.isVisible)
+        }
+        expectCentered(window)
+        for height in [180.0, 460.0, 240.0] {
+            window.setContentSize(CGSize(width: 420, height: height))
+            expectCentered(window)
+        }
+
+        await Self.layout(try #require(window.contentView))
+        window.setFrameOrigin(NSPoint(x: screen.visibleFrame.minX + 15, y: screen.visibleFrame.minY + 15))
+        let reopened = try #require(transfer.prepareWindow([], language: .english))
+        #expect(reopened === window)
+        expectCentered(reopened)
+        await Self.layout(try #require(reopened.contentView))
+        expectCentered(reopened)
+
+        transfer.stop()
+        let replacement = try #require(transfer.prepareWindow([], language: .english))
+        #expect(replacement !== window)
+        await Self.layout(try #require(replacement.contentView))
+        expectCentered(replacement)
+    }
+
     @Test(arguments: AppLanguage.allCases) @MainActor
     func windowFitsItsContentAndKeepsExpiryUnitsBesideTheField(language: AppLanguage) async throws {
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()

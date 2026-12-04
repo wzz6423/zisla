@@ -367,6 +367,7 @@ test('keep-awake recovery instructions are authored and rendered in every locale
 test('every shelf overview and guide renders its own LAN transfer details', () => {
   const englishSteps = english.help.guides.shelf.steps.slice(-5, -2);
   assert.match(englishSteps[0], /on by default.*enter.*1 to 60 minutes.*10 by default.*Start Sharing/);
+  assert.match(englishSteps[0], /centered on the display under the pointer.*stays centered as its content resizes/);
   assert.match(englishSteps[1], /Copy Link.*iPhone.*Android.*Windows.*same trusted local network.*ZIP/);
   assert.match(englishSteps[2], /reuse the link until it expires.*Disconnecting either device.*unreachable.*same address.*revoke.*unencrypted HTTP/);
   assert.match(englishSteps[2], /title-bar close button.*Esc/);

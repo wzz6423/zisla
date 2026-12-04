@@ -29,7 +29,7 @@ macOS 14 ve sonrası desteklenir. macOS 26 Liquid Glass kullanır; macOS 14/15 y
 
 ### Yerel Ağ Aktarımı
 
-1. Yerel Ağ Aktarımı varsayılan olarak açıktır. Ayarlar → Bilgi → Diğer → Raf bölümünden kapatabilirsiniz. Rafta bir dosyaya, klasöre veya kaydedilen ekran görüntüsüne sağ tıklayın ya da birden fazla öge seçtikten sonra İşlemler’i açın. Yerel Ağ Aktarımı’nı seçin, 1 ile 60 dakika arasında bir süre girin (varsayılan 10 dakika) ve Paylaşımı Başlat’a tıklayın.
+1. Yerel Ağ Aktarımı varsayılan olarak açıktır. Ayarlar → Bilgi → Diğer → Raf bölümünden kapatabilirsiniz. Rafta bir dosyaya, klasöre veya kaydedilen ekran görüntüsüne sağ tıklayın ya da birden fazla öge seçtikten sonra İşlemler’i açın. Yerel Ağ Aktarımı’nı seçin, 1 ile 60 dakika arasında bir süre girin (varsayılan 10 dakika) ve Paylaşımı Başlat’a tıklayın. Paylaşım penceresi işaretçinin bulunduğu ekranın ortasında açılır ve içeriğin boyutu değiştiğinde ortada kalır.
 2. URL’yi paylaşmak için Bağlantıyı Kopyala’ya tıklayın. Aynı güvenilir yerel ağdaki iPhone, Android cihaz veya Windows bilgisayarla QR kodunu tarayın ya da kopyalanan bağlantıyı tarayıcıda açın ve İndir’e tıklayın. Klasör veya birden fazla öge ZIP olarak indirilir.
 
 Bağlantıyı süresi dolana kadar yeniden kullanabilirsiniz. Cihazlardan biri yerel ağdan ayrılırsa bağlantıya erişilemez. Süre dolmadan her iki cihaz aynı ağa yeniden bağlanır ve Mac aynı adreste kalırsa bağlantı tekrar çalışabilir. Bağlantıyı iptal etmek için başlık çubuğundaki kapatma düğmesine tıklayın, Esc tuşuna basın veya özelliği kapatın. Dosyalar şifrelenmemiş HTTP üzerinden gönderilir.

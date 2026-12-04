@@ -29,7 +29,7 @@ O macOS 14 e versões posteriores são compatíveis. O macOS 26 usa Liquid Glass
 
 ### Transferência pela rede local
 
-1. Transferência pela rede local fica ativada por padrão. Você pode desativá-la em Ajustes → Informações → Outros → Prateleira. Na bandeja, clique com o botão direito em um arquivo, pasta ou captura guardada. Após selecionar vários itens, abra Ações. Escolha Transferência pela rede local, digite a validade do link, de 1 a 60 minutos (10 por padrão) e clique em Iniciar compartilhamento.
+1. Transferência pela rede local fica ativada por padrão. Você pode desativá-la em Ajustes → Informações → Outros → Prateleira. Na bandeja, clique com o botão direito em um arquivo, pasta ou captura guardada. Após selecionar vários itens, abra Ações. Escolha Transferência pela rede local, digite a validade do link, de 1 a 60 minutos (10 por padrão) e clique em Iniciar compartilhamento. A janela de compartilhamento abre centralizada na tela em que está o ponteiro e permanece centralizada quando o conteúdo muda de tamanho.
 2. Clique em Copiar link para compartilhar o endereço. Em um iPhone, dispositivo Android ou PC Windows na mesma rede local de confiança, escaneie o código QR ou abra o link copiado no navegador e clique em Baixar. Pastas e seleções múltiplas são baixadas como ZIP.
 
 Você pode reutilizar o link até ele expirar. Se um dos dispositivos perder a conexão com a rede local, o link fica inacessível. Se os dispositivos se reconectarem à mesma rede antes do vencimento e o Mac mantiver seu endereço, o link pode voltar a funcionar. Clique no botão de fechar na barra de título, pressione Esc ou desative o recurso para revogar o link. Os arquivos são enviados por HTTP sem criptografia.
