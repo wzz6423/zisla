@@ -116,7 +116,7 @@ with log.open("w") as output:
     process = subprocess.Popen(["zsh", str(root / "Scripts/swift-test.sh"), "--runner", "/usr/bin/env",
         *(f"{key}={value}" for key, value in environment.items() if key.startswith("DYLD_")),
         str(host), "--test-bundle-path", str(bundle), "--filter",
-        r"^ZislaTests.ScreenRecordingAudioOnlyExportTests/(?:nativeAudioFormatsPreserveTheEditedMixedTimelineWithoutVideo|resamplingKeepsFractionalCutsAndTimelineDuration)"],
+        r"^ZislaTests\.(?:ScreenRecordingAudioOnlyExportTests/(?:nativeAudioFormatsPreserveTheEditedMixedTimelineWithoutVideo|resamplingKeepsFractionalCutsAndTimelineDuration)|ScreenRecordingAudioDetachmentTests/audioSampleProbeStopsAfterAudibleContentAndPreservesTrailingSilence)"],
         env={key: value for key, value in environment.items() if not key.startswith("DYLD_")},
         stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
     try:
@@ -133,5 +133,5 @@ if result:
     sys.exit(f"Audio decoder-tail regression failed ({result})")
 if "Zisla regression: decoder EOF stall armed" not in text:
     sys.exit("The decoder EOF stall was not armed")
-print("PASS: native audio formats and resampling finish without waiting for decoder EOF")
+print("PASS: native audio formats, resampling, and sample probes finish without waiting for decoder EOF")
 PYTHON
