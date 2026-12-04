@@ -13,7 +13,7 @@ struct IslandDisplayLayoutTests {
 
     @Test(arguments: IslandNotchBackground.allCases, [IslandDisplayMode.notch, .pill])
     func collapsedMaterialsFollowEachDisplayAndRestoreAfterReconnection(background: IslandNotchBackground,
-                                                                         mode: IslandDisplayMode) throws {
+                                                                        mode: IslandDisplayMode) throws {
         let data = Data(#"{"islandNotchBackground":"frosted","islandDisplaySettings":{"built-in":{"mode":"notch","notchBackground":"black"},"external":{"mode":"\#(mode.rawValue)","notchBackground":"\#(background.rawValue)"}}}"#.utf8)
         let settings = try JSONDecoder().decode(FeatureSettings.self, from: data)
         let engine = ScreenLayoutEngine(configuration: settings.islandScreenConfiguration)

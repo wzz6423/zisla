@@ -40,7 +40,7 @@ struct FeatureSettingsStoreTests {
         store.settings.islandDisplaySettings = [
             "built-in": IslandDisplaySettings(mode: .hidden, notchBackground: .black),
             "external": IslandDisplaySettings(mode: .pill, placement: IslandPlacement(mode: .custom, edge: .left, offset: 0.3),
-                                               notchBackground: .liquidGlass),
+                                              notchBackground: .liquidGlass),
         ]
         store.settings.mediaEnabled = false
         store.flushPendingChanges()

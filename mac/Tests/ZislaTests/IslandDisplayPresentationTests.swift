@@ -342,7 +342,7 @@ struct IslandDisplayPresentationTests {
         store.settings.islandNotchBackground = .black
         store.settings.islandDisplaySettings = [
             "external": IslandDisplaySettings(mode: .pill, placement: IslandPlacement(mode: .custom, edge: .left, offset: 0.3),
-                                               notchBackground: .liquidGlass),
+                                              notchBackground: .liquidGlass),
         ]
         let screens = ScreenSnapshots([primary, external])
         let queue = SideNoticeQueue()
