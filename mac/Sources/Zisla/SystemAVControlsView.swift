@@ -163,7 +163,7 @@ struct SystemAVControlsView: View {
     @ViewBuilder
     private func levelSlider(_ title: String, value: Double?, writable: Bool, set: @escaping @MainActor @Sendable (Double) -> Void) -> some View {
         if let value {
-            Slider(value: Binding(get: { value }, set: set), in: 0...1, step: 0.01)
+            Slider(value: Binding(get: { value }, set: { set($0) }), in: 0...1, step: 0.01)
                 .accessibilityLabel(AppLocalization.text(title))
                 .accessibilityValue(value.formatted(.percent.precision(.fractionLength(0))))
                 .disabled(!writable)
