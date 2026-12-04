@@ -3860,3 +3860,4 @@
 "调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。" = "Klavye aydınlatması ayarlandığında ada parlaklığı gösterir. Aydınlatma düzeyi okunabilen bir klavye gerekir.";
 
 "切换 Caps Lock 时，在灵动岛显示开启或关闭状态。" = "Caps Lock değiştirildiğinde ada açık veya kapalı durumunu gösterir.";
+"麦克风输入音量" = "Mikrofon Giriş Seviyesi";

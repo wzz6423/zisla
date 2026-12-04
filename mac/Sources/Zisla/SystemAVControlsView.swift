@@ -83,7 +83,7 @@ struct SystemAVControlsView: View {
     private var microphoneRow: some View {
         let muted = service.input?.isMuted == true
         return controlRow("麦克风静音", symbol: muted ? "mic.slash.fill" : "mic.fill", tint: muted ? .zislaError : .primary) {
-            MicrophoneSpectrumView(spectrum: service.microphoneSpectrum)
+            MicrophoneLevelMeterView(spectrum: service.microphoneSpectrum)
             Spacer()
             if let input = service.input {
                 status(input.isMuted ? "已开启" : "已关闭")
@@ -108,30 +108,35 @@ struct SystemAVControlsView: View {
                 Button { service.reloadExternalDisplays() } label: { AppLocalizedText("重试") }
             }
         } else {
-            MixerControlGrid {
-                ForEach(service.externalDisplays) { display in
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(displayName(display.displayID))
-                            .font(.system(size: 12, weight: .semibold))
-                        ForEach([ExternalDisplayControl.brightness, .volume], id: \.self) { control in
-                            if let level = service.externalLevel(control, for: display) {
-                                let key = control == .volume ? "音量" : "屏幕亮度"
-                                AppLocalizedText(key)
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(.secondary)
-                                HStack(spacing: 8) {
-                                    levelSlider(key, value: level, writable: true) {
-                                        service.setExternalLevel($0, control: control, for: display)
-                                    }
-                                }
+            ForEach(service.externalDisplays) { display in
+                externalDisplayRow(display)
+            }
+        }
+    }
+
+    func externalDisplayRow(_ display: ExternalDisplayLevels) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(displayName(display.displayID))
+                .font(.system(size: 12, weight: .semibold))
+            HStack(spacing: 16) {
+                ForEach([ExternalDisplayControl.volume, .brightness], id: \.self) { control in
+                    if let level = service.externalLevel(control, for: display) {
+                        let key = control == .volume ? "音量" : "屏幕亮度"
+                        HStack(spacing: 8) {
+                            Image(systemName: control == .volume ? "speaker.wave.2.fill" : "sun.max.fill")
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                            levelSlider(key, value: level, writable: true) {
+                                service.setExternalLevel($0, control: control, for: display)
                             }
                         }
+                        .frame(maxWidth: .infinity)
                     }
-                    .padding(12)
-                    .islandGlassSurface(.card, cornerRadius: 12)
                 }
             }
         }
+        .padding(12)
+        .islandGlassSurface(.card, cornerRadius: 12)
     }
 
     private func controlRow<Content: View>(
@@ -186,7 +191,7 @@ struct SystemAVControlsView: View {
     }
 }
 
-struct MicrophoneSpectrumView: View {
+struct MicrophoneLevelMeterView: View {
     @ObservedObject var spectrum: AudioSpectrumService
 
     var body: some View {
@@ -196,8 +201,25 @@ struct MicrophoneSpectrumView: View {
                 .foregroundStyle(Color.zislaWarning)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
-            WaveformBars(values: spectrum.levels, tint: .zislaSuccess, width: 58, height: 22)
+            HStack(spacing: 3) {
+                ForEach(0..<24, id: \.self) { index in
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(index < Self.activeSegmentCount(for: spectrum.rootMeanSquare)
+                            ? Color.zislaSuccess : Color.secondary.opacity(0.25))
+                        .frame(width: 3, height: 14)
+                }
+            }
+            .frame(height: 22)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(AppLocalization.text("麦克风输入音量"))
+            .accessibilityValue(spectrum.rootMeanSquare.formatted(.percent.precision(.fractionLength(0))))
         }
+    }
+
+    static func activeSegmentCount(for rootMeanSquare: Float) -> Int {
+        guard rootMeanSquare.isFinite, rootMeanSquare > 0 else { return 0 }
+        let level = min(max((20 * log10(rootMeanSquare) + 60) / 54, 0), 1)
+        return Int((level * 24).rounded(.up))
     }
 }
 

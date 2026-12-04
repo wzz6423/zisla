@@ -60,12 +60,13 @@ struct SystemAVControlsTests {
         fake.microphoneAuthorized = true
         service.refresh()
         #expect(capture.active)
-        let silentImage = try #require(ImageRenderer(content: MicrophoneSpectrumView(spectrum: spectrum)).nsImage?.tiffRepresentation)
+        let silentImage = try #require(ImageRenderer(content: MicrophoneLevelMeterView(spectrum: spectrum)).nsImage?.tiffRepresentation)
         capture.emit?(.init(levels: Array(repeating: 0.7, count: 7), rootMeanSquare: 0.3))
         await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
         #expect(spectrum.levels.contains { $0 > 0 })
-        let speakingImage = try #require(ImageRenderer(content: MicrophoneSpectrumView(spectrum: spectrum)).nsImage?.tiffRepresentation)
-        #expect(speakingImage != silentImage, "Incoming microphone levels must change the rendered waveform")
+        #expect(spectrum.rootMeanSquare == 0.3)
+        let speakingImage = try #require(ImageRenderer(content: MicrophoneLevelMeterView(spectrum: spectrum)).nsImage?.tiffRepresentation)
+        #expect(speakingImage != silentImage, "Incoming microphone loudness must change the filled meter ticks")
         fake.microphoneAuthorized = false
         service.refresh()
         #expect(!capture.active)
@@ -73,6 +74,7 @@ struct SystemAVControlsTests {
         oldFrame?(.init(levels: Array(repeating: 1, count: 7), rootMeanSquare: 1))
         await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
         #expect(spectrum.levels.allSatisfy { $0 == 0 })
+        #expect(spectrum.rootMeanSquare == 0)
         fake.microphoneAuthorized = true
         service.refresh()
         #expect(capture.active)
@@ -105,13 +107,14 @@ struct SystemAVControlsTests {
         settings.microphoneMuteEnabled = true
         service.configure(settings)
         service.setMicrophoneMeterVisible(true)
-        let silentImage = try #require(ImageRenderer(content: MicrophoneSpectrumView(spectrum: spectrum)).nsImage?.tiffRepresentation)
+        let silentImage = try #require(ImageRenderer(content: MicrophoneLevelMeterView(spectrum: spectrum)).nsImage?.tiffRepresentation)
         capture.fail?()
         await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
         #expect(spectrum.levels.allSatisfy { $0 == 0 })
+        #expect(spectrum.rootMeanSquare == 0)
         #expect(!spectrum.isAudible)
         #expect(spectrum.captureFailed)
-        let failedImage = try #require(ImageRenderer(content: MicrophoneSpectrumView(spectrum: spectrum)).nsImage?.tiffRepresentation)
+        let failedImage = try #require(ImageRenderer(content: MicrophoneLevelMeterView(spectrum: spectrum)).nsImage?.tiffRepresentation)
         #expect(failedImage != silentImage, "A failed input must show its error instead of a silent live meter")
         let starts = capture.starts
         service.refresh()
@@ -119,6 +122,49 @@ struct SystemAVControlsTests {
         #expect(!spectrum.captureFailed)
         service.stop()
         #expect(!capture.active)
+    }
+
+    @Test
+    func microphoneTicksFollowLoudnessAndKeepUnreachedTicksGray() async throws {
+        let capture = AVMeterCapture()
+        let spectrum = AudioSpectrumService(capture: capture, now: { 0 }, scheduleAudibilityCheck: { _ in {} })
+        spectrum.startMonitoring(hasActivePlayback: true)
+        defer { spectrum.stop() }
+
+        func render() throws -> NSBitmapImageRep {
+            let image = try #require(ImageRenderer(content: MicrophoneLevelMeterView(spectrum: spectrum)
+                    .environment(\.colorScheme, .dark)).nsImage)
+            let data = try #require(image.tiffRepresentation)
+            return try #require(NSBitmapImageRep(data: data))
+        }
+        func greenTicks(_ image: NSBitmapImageRep) throws -> Int {
+            try (0..<24).filter { index in
+                let x = Int((Double(index) * 6 + 1.5) * Double(image.pixelsWide) / 141)
+                let color = try #require(image.colorAt(x: x, y: image.pixelsHigh / 2)?.usingColorSpace(.deviceRGB))
+                return color.greenComponent > color.redComponent + 0.1
+                    && color.greenComponent > color.blueComponent + 0.1
+            }.count
+        }
+
+        let silent = try render()
+        #expect(try greenTicks(silent) == 0)
+        let silentTick = try #require(silent.colorAt(x: 1, y: silent.pixelsHigh / 2)?.usingColorSpace(.deviceRGB))
+        #expect(silentTick.alphaComponent > 0, "Unreached ticks remain visible instead of disappearing")
+        capture.emit?(.init(levels: Array(repeating: 1, count: 7), rootMeanSquare: 0.01))
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        let quiet = try greenTicks(render())
+        #expect(quiet > 0 && quiet < 24)
+        capture.emit?(.init(levels: Array(repeating: 0, count: 7), rootMeanSquare: 0.2))
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        let loud = try greenTicks(render())
+        #expect(loud > quiet && loud < 24, "Loudness must fill more ticks even when frequency bands fall")
+        capture.emit?(.init(levels: nil, rootMeanSquare: 0.01))
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        #expect(try greenTicks(render()) == quiet, "Quieter speech must shorten the filled bar immediately")
+        for value in [Float.zero, -.infinity, .nan, -0.5] {
+            #expect(MicrophoneLevelMeterView.activeSegmentCount(for: value) == 0)
+        }
+        #expect(MicrophoneLevelMeterView.activeSegmentCount(for: 1) == 24)
     }
 
     @Test(arguments: SystemAVHUDStyle.allCases)

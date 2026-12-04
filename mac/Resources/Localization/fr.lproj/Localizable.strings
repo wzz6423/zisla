@@ -3856,3 +3856,4 @@
 "调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。" = "Le réglage du rétroéclairage du clavier affiche sa luminosité dans l’îlot. Le niveau doit être lisible sur ce clavier.";
 
 "切换 Caps Lock 时，在灵动岛显示开启或关闭状态。" = "La touche Caps Lock affiche son état activé ou désactivé dans l’îlot.";
+"麦克风输入音量" = "Niveau d’entrée du micro";

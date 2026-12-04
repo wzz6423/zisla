@@ -8,6 +8,92 @@ import ZislaCore
 @testable import ZislaKit
 
 struct ApplicationVolumeMixerModuleTests {
+    @Test(arguments: [CGFloat(400), 752]) @MainActor
+    func applicationsKeepNameSliderAndMuteOnOneFullWidthRow(width: CGFloat) async throws {
+        let suite = "Zisla.SingleRowMixer.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let monitor = VolumeLayoutMonitor()
+        let names = ["Fixture Player With A Long Application Name", "Another Player"]
+        monitor.sources = names.enumerated().map { index, name in
+            AudioPlaybackSource(id: "fixture.\(index)", processIdentifiers: [pid_t(index + 100)],
+                                bundleIdentifier: "fixture.\(index)", applicationName: name,
+                                iconData: nil, isFrontmost: false)
+        }
+        let service = ApplicationVolumeMixerService(
+            monitor: monitor, backend: VolumeLayoutBackend(isSupported: true),
+            ownProcessIdentifier: -1, ownBundleIdentifier: "fixture.zisla", defaults: defaults
+        )
+        service.start()
+        defer { service.stop() }
+        let store = FeatureSettingsStore(defaults: defaults)
+        store.settings.systemAVControls = .init(enabled: false)
+        store.settings.applicationVolumeMixingEnabled = true
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let host = NSHostingView(rootView: ApplicationVolumeMixerModuleView(
+            service: service, controls: SystemAVControls(pollInterval: nil), settingsStore: store
+        ))
+        host.sizingOptions = []
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: 300),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        for _ in 0..<3 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+        func frame(_ label: String) throws -> CGRect {
+            let object = try #require(accessibleElement(in: host) { $0 == label })
+            return try #require(object as? any NSAccessibilityElementProtocol).accessibilityFrame()
+        }
+        var sliderFrames: [CGRect] = []
+        for name in names {
+            let nameFrame = try frame(name)
+            let slider = try frame(AppLocalization.text("%@ 的音量", name))
+            let mute = try frame(AppLocalization.text("将 %@ 静音", name))
+            #expect(abs(nameFrame.midY - slider.midY) < 3, "The app name and volume slider share a row")
+            #expect(abs(mute.midY - slider.midY) < 3, "The mute button stays on the slider row")
+            #expect(nameFrame.maxX <= slider.minX && slider.maxX <= mute.minX)
+            #expect(slider.width > width * 0.3, "Each app uses the full available row instead of a half-width card")
+            #expect(window.frame.insetBy(dx: -1, dy: -1).contains(mute))
+            sliderFrames.append(slider)
+        }
+        #expect(abs(sliderFrames[0].midY - sliderFrames[1].midY) > 40)
+        #expect(!window.isVisible)
+    }
+
+    @Test(arguments: [CGFloat(400), 752]) @MainActor
+    func externalDisplayVolumeAndBrightnessShareOneRow(width: CGFloat) async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let controls = SystemAVControls(pollInterval: nil)
+        let display = ExternalDisplayLevels(displayID: 0, transportID: 1, levels: [.volume: 0.3, .brightness: 0.7])
+        let host = NSHostingView(rootView: SystemAVControlsView(service: controls, settings: .init(enabled: false))
+            .externalDisplayRow(display))
+        host.sizingOptions = []
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: 120),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        for _ in 0..<3 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+        func slider(_ label: String) throws -> CGRect {
+            let object = try #require(accessibleElement(in: host) { $0 == label })
+            return try #require(object as? any NSAccessibilityElementProtocol).accessibilityFrame()
+        }
+        let volume = try slider(AppLocalization.text("音量"))
+        let brightness = try slider(AppLocalization.text("屏幕亮度"))
+        #expect(abs(volume.midY - brightness.midY) < 1)
+        #expect(volume.maxX < brightness.minX, "External-display volume is left of brightness")
+        #expect(window.frame.contains(volume) && window.frame.contains(brightness))
+        #expect(!window.isVisible)
+    }
+
     @Test(arguments: [0, 1, 2, 3, 5], [CGFloat(400), 752, 1_200]) @MainActor
     func cardsFillOneOrTwoColumnsAndAnOddLastRow(count: Int, width: CGFloat) async throws {
         for direction in [LayoutDirection.leftToRight, .rightToLeft] {
