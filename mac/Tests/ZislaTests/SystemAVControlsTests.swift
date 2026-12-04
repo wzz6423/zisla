@@ -124,8 +124,8 @@ struct SystemAVControlsTests {
         #expect(!capture.active)
     }
 
-    @Test
-    func microphoneTicksFollowLoudnessAndKeepUnreachedTicksGray() async throws {
+    @Test(arguments: [CGFloat(141), 440])
+    func microphoneTicksFollowLoudnessAndKeepUnreachedTicksGray(width: CGFloat) async throws {
         let capture = AVMeterCapture()
         let spectrum = AudioSpectrumService(capture: capture, now: { 0 }, scheduleAudibilityCheck: { _ in {} })
         spectrum.startMonitoring(hasActivePlayback: true)
@@ -133,23 +133,30 @@ struct SystemAVControlsTests {
 
         func render() throws -> NSBitmapImageRep {
             let image = try #require(ImageRenderer(content: MicrophoneLevelMeterView(spectrum: spectrum)
+                    .frame(width: width)
                     .environment(\.colorScheme, .dark)).nsImage)
             let data = try #require(image.tiffRepresentation)
             return try #require(NSBitmapImageRep(data: data))
         }
         func greenTicks(_ image: NSBitmapImageRep) throws -> Int {
-            try (0..<24).filter { index in
-                let x = Int((Double(index) * 6 + 1.5) * Double(image.pixelsWide) / 141)
+            var count = 0
+            var wasGreen = false
+            for x in 0..<image.pixelsWide {
                 let color = try #require(image.colorAt(x: x, y: image.pixelsHigh / 2)?.usingColorSpace(.deviceRGB))
-                return color.greenComponent > color.redComponent + 0.1
+                let green = color.greenComponent > color.redComponent + 0.1
                     && color.greenComponent > color.blueComponent + 0.1
-            }.count
+                if green, !wasGreen { count += 1 }
+                wasGreen = green
+            }
+            return count
         }
 
         let silent = try render()
         #expect(try greenTicks(silent) == 0)
         let silentTick = try #require(silent.colorAt(x: 1, y: silent.pixelsHigh / 2)?.usingColorSpace(.deviceRGB))
         #expect(silentTick.alphaComponent > 0, "Unreached ticks remain visible instead of disappearing")
+        let lastTick = try #require(silent.colorAt(x: silent.pixelsWide - 2, y: silent.pixelsHigh / 2))
+        #expect(lastTick.alphaComponent > 0, "The ticks fill the available meter width")
         capture.emit?(.init(levels: Array(repeating: 1, count: 7), rootMeanSquare: 0.01))
         await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
         let quiet = try greenTicks(render())
@@ -165,6 +172,79 @@ struct SystemAVControlsTests {
             #expect(MicrophoneLevelMeterView.activeSegmentCount(for: value) == 0)
         }
         #expect(MicrophoneLevelMeterView.activeSegmentCount(for: 1) == 24)
+    }
+
+    @Test(arguments: [CGFloat(400), 752], ["unmuted", "muted", "readOnly", "missing"])
+    func microphoneRowFillsTheAvailableWidthAndUsesOnlyAnIconAction(width: CGFloat, state: String) async throws {
+        let fake = AVFixture()
+        fake.microphone = state == "missing" ? nil : .init(deviceID: 4, isMuted: state == "muted", canSetMute: state != "readOnly")
+        let spectrum = AudioSpectrumService(capture: AVMeterCapture(), now: { 0 }, scheduleAudibilityCheck: { _ in {} })
+        let service = fake.service(microphoneSpectrum: spectrum)
+        defer { service.stop() }
+        var settings = SystemAVControlSettings(enabled: false)
+        settings.microphoneMuteEnabled = true
+        service.configure(settings)
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let host = NSHostingView(rootView: SystemAVControlsView(service: service, settings: settings))
+        host.sizingOptions = []
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: 80),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        func settle() async {
+            for _ in 0..<3 {
+                host.layoutSubtreeIfNeeded()
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            }
+        }
+        func element(_ key: String) -> NSObject? {
+            let label = AppLocalization.text(key)
+            var visited = Set<ObjectIdentifier>()
+            func find(_ object: NSObject) -> NSObject? {
+                guard visited.insert(ObjectIdentifier(object)).inserted else { return nil }
+                for attribute in ["accessibilityLabel", "accessibilityValue"] where object.responds(to: NSSelectorFromString(attribute)) {
+                    if object.value(forKey: attribute) as? String == label { return object }
+                }
+                if object.responds(to: NSSelectorFromString("accessibilityChildren")) {
+                    for child in object.value(forKey: "accessibilityChildren") as? [NSObject] ?? [] {
+                        if let result = find(child) { return result }
+                    }
+                }
+                return nil
+            }
+            return find(host)
+        }
+        await settle()
+        #expect(element("已开启") == nil && element("已关闭") == nil, "The action icon conveys mute state without a second status label")
+        let meter = try #require(element("麦克风输入音量") as? any NSAccessibilityElementProtocol)
+        let meterFrame = meter.accessibilityFrame()
+        if state == "missing" {
+            #expect(element("当前设备不支持") != nil)
+            #expect(element("静音") == nil && element("取消静音") == nil)
+        } else {
+            let button = try #require(element(state == "muted" ? "取消静音" : "静音"))
+            let buttonFrame = try #require(button as? any NSAccessibilityElementProtocol).accessibilityFrame()
+            // Accessibility reports symbol ink bounds rather than the 26-point action frame.
+            #expect(buttonFrame.width <= 26 && buttonFrame.height <= 22)
+            #expect(abs(buttonFrame.midX - (window.frame.maxX - 25)) < 1, "The icon stays centered in the trailing action")
+            #expect(abs(meterFrame.midY - buttonFrame.midY) < 1)
+            #expect(buttonFrame.midX - 13 - meterFrame.maxX <= 13, "The meter reaches the action without a blank spacer")
+            #expect(meterFrame.width > width - 255, "The meter receives the row's remaining width")
+            #expect(button.value(forKey: "accessibilityEnabled") as? Bool == (state != "readOnly"))
+            if state != "readOnly" {
+                let press = NSSelectorFromString("accessibilityPerformPress")
+                try #require(button.responds(to: press))
+                _ = button.perform(press)
+                await settle()
+                #expect(service.input?.isMuted == (state != "muted"))
+                #expect(element(state == "muted" ? "静音" : "取消静音") != nil)
+                #expect(fake.inputMutations == [4])
+            }
+        }
+        #expect(window.frame.contains(meterFrame))
+        #expect(!window.isVisible)
     }
 
     @Test(arguments: SystemAVHUDStyle.allCases)

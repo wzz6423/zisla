@@ -243,6 +243,7 @@ test('yt-dlp impersonation guidance is authored and rendered in all 17 languages
 
 test('system audio and video guide and mixer overview are translated and rendered', () => {
   assert.equal(siteLocales.length, 17);
+  assert.match(english.help.guides['system-av'].output, /meter fills the available row width.*microphone icon/);
   const englishGuide = new Map(strings(english.help.guides['system-av'], 'system-av'));
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale)?.help?.guides?.['system-av'];
@@ -262,6 +263,11 @@ test('system audio and video guide and mixer overview are translated and rendere
     const markdown = readFileSync(new URL(`../../${macReadme}`, import.meta.url), 'utf8');
     assert.ok(markdown.includes(authored.entry));
     assert.ok(markdown.includes(authored.steps[0]));
+    assert.ok(markdown.includes(authored.output), `${locale} documents the microphone meter and mute action`);
+    const architecture = locale === 'en' ? 'mac/Docs/architecture.md'
+      : locale === 'zh-Hans' ? 'mac/Docs/architecture.zh-CN.md' : `docs/locales/${locale}/mac/Docs/architecture.md`;
+    assert.ok(readFileSync(new URL(`../../${architecture}`, import.meta.url), 'utf8').includes(authored.output),
+      `${locale} keeps the architecture guide in sync`);
     assert.match(authored.steps[1], /DDC\/CI/);
     assert.match(authored.shortcuts, /Control–Option–Command–X/);
     assert.ok(!authored.shortcuts.includes('Control–Option–Command–M'));

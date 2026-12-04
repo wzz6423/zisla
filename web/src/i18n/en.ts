@@ -520,7 +520,7 @@ export const en: SiteContent = {
         ],
         "shortcuts": "Press Control–Option–Command–X to toggle microphone mute. Record a new shortcut in the same settings section. Saved shortcuts are preserved.",
         "permissions": "Replacing the system volume and brightness HUD requires Input Monitoring and Accessibility. Keyboard feedback requires Input Monitoring. App volume mixing uses System Audio Recording. View permission status and open System Settings from Settings → Permissions.",
-        "output": "Device-use alerts read only activity state. A red slashed microphone shows confirmed mute on the default input. With the mixer open and microphone mute control enabled, existing microphone permission enables a horizontal volume meter that fills with speech loudness and keeps unreached ticks gray. Capture stops when the page closes, the control is disabled, the microphone is muted, the screen locks, or permission is revoked. No audio is saved."
+        "output": "Device-use alerts read only activity state. A red slashed microphone shows confirmed mute on the default input. With the mixer open and microphone mute control enabled, existing microphone permission enables a horizontal volume meter that fills with speech loudness and keeps unreached ticks gray. Capture stops when the page closes, the control is disabled, the microphone is muted, the screen locks, or permission is revoked. No audio is saved. The meter fills the available row width. Use the microphone icon to mute or unmute."
       }
     },
     "workflowsTitle": "Short workflow demonstrations",

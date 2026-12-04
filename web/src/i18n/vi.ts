@@ -409,7 +409,7 @@ export const vi = createCatalog({
         ],
         "shortcuts": "Nhấn Control–Option–Command–X để bật hoặc tắt tiếng micrô. Bạn có thể ghi phím tắt mới trong cùng mục. Các phím tắt đã lưu được giữ nguyên.",
         "permissions": "Để thay HUD âm lượng và độ sáng, cần quyền Giám sát đầu vào và Trợ năng. Chỉ báo bàn phím dùng quyền Giám sát đầu vào. Bộ trộn theo ứng dụng dùng quyền Ghi âm thanh hệ thống. Xem trạng thái quyền và mở Cài đặt hệ thống từ Cài đặt → Quyền.",
-        "output": "Thông báo chỉ đọc trạng thái hoạt động. Micrô đỏ có gạch chéo xác nhận đầu vào mặc định đã tắt tiếng. Khi mở bộ trộn và bật điều khiển tắt tiếng micrô, quyền micrô đã cấp cho phép hiển thị thang âm lượng ngang sáng theo độ lớn giọng nói, với các vạch chưa đạt vẫn màu xám. Thu âm dừng khi đóng trang, tắt điều khiển, tắt tiếng micrô, khóa màn hình hoặc thu hồi quyền. Âm thanh không được lưu."
+        "output": "Thông báo chỉ đọc trạng thái hoạt động. Micrô đỏ có gạch chéo xác nhận đầu vào mặc định đã tắt tiếng. Khi mở bộ trộn và bật điều khiển tắt tiếng micrô, quyền micrô đã cấp cho phép hiển thị thang âm lượng ngang sáng theo độ lớn giọng nói, với các vạch chưa đạt vẫn màu xám. Thu âm dừng khi đóng trang, tắt điều khiển, tắt tiếng micrô, khóa màn hình hoặc thu hồi quyền. Âm thanh không được lưu. Thang âm lượng lấp đầy chiều rộng còn trống của hàng. Dùng biểu tượng micrô để bật hoặc tắt tiếng."
       }
     },
     "workflowsTitle": "Minh họa quy trình ngắn",

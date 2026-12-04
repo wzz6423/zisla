@@ -409,7 +409,7 @@ export const id = createCatalog({
         ],
         "shortcuts": "Tekan Control–Option–Command–X untuk membisukan atau menyalakan kembali mikrofon. Rekam pintasan baru di bagian yang sama. Pintasan yang tersimpan tetap dipertahankan.",
         "permissions": "Mengganti HUD volume dan kecerahan memerlukan Pemantauan Input dan Aksesibilitas. Indikator papan ketik memerlukan Pemantauan Input. Mixer per aplikasi menggunakan Perekaman Audio Sistem. Lihat status izin dan buka Pengaturan Sistem melalui Pengaturan → Izin.",
-        "output": "Peringatan hanya membaca status aktivitas. Ikon mikrofon merah bergaris menegaskan bahwa perangkat input default dibisukan. Dengan mixer terbuka dan kontrol bisukan mikrofon aktif, izin mikrofon yang sudah diberikan memungkinkan pengukur volume horizontal yang menyala mengikuti kerasnya suara dengan tanda yang belum tercapai tetap abu-abu. Pengambilan berhenti saat halaman ditutup, kontrol dinonaktifkan, mikrofon dibisukan, layar dikunci, atau izin dicabut. Audio tidak disimpan."
+        "output": "Peringatan hanya membaca status aktivitas. Ikon mikrofon merah bergaris menegaskan bahwa perangkat input default dibisukan. Dengan mixer terbuka dan kontrol bisukan mikrofon aktif, izin mikrofon yang sudah diberikan memungkinkan pengukur volume horizontal yang menyala mengikuti kerasnya suara dengan tanda yang belum tercapai tetap abu-abu. Pengambilan berhenti saat halaman ditutup, kontrol dinonaktifkan, mikrofon dibisukan, layar dikunci, atau izin dicabut. Audio tidak disimpan. Pengukur memenuhi lebar baris yang tersedia. Gunakan ikon mikrofon untuk membisukan atau menyalakan kembali mikrofon."
       }
     },
     "workflowsTitle": "Demo alur singkat",

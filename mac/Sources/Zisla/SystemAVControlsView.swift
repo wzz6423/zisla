@@ -84,12 +84,17 @@ struct SystemAVControlsView: View {
         let muted = service.input?.isMuted == true
         return controlRow("麦克风静音", symbol: muted ? "mic.slash.fill" : "mic.fill", tint: muted ? .zislaError : .primary) {
             MicrophoneLevelMeterView(spectrum: service.microphoneSpectrum)
-            Spacer()
             if let input = service.input {
-                status(input.isMuted ? "已开启" : "已关闭")
-                Button(input.isMuted ? AppLocalization.text("取消静音") : AppLocalization.text("静音")) {
+                Button {
                     service.toggleMicrophone()
+                } label: {
+                    Image(systemName: input.isMuted ? "mic.slash.fill" : "mic.fill")
+                        .foregroundStyle(input.isMuted ? Color.zislaWarning : .primary)
+                        .frame(width: 26, height: 22)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(AppLocalization.text(input.isMuted ? "取消静音" : "静音"))
+                .help(AppLocalization.text(input.isMuted ? "取消静音" : "静音"))
                 .disabled(!input.canSetMute)
             } else {
                 status("当前设备不支持")
@@ -206,7 +211,8 @@ struct MicrophoneLevelMeterView: View {
                     RoundedRectangle(cornerRadius: 1)
                         .fill(index < Self.activeSegmentCount(for: spectrum.rootMeanSquare)
                             ? Color.zislaSuccess : Color.secondary.opacity(0.25))
-                        .frame(width: 3, height: 14)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 14)
                 }
             }
             .frame(height: 22)
