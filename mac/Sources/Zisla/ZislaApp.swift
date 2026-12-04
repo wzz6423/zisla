@@ -303,6 +303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var fileShelfShakeController: FileShelfShakeController?
     private var islandPlacementController: IslandPlacementController?
     private var contextNoteController: ContextNoteController?
+    private var commandPalette: CommandPaletteController?
     private var lockScreenOverlayController: LockScreenOverlayController?
     private var noticePresenter: SideNoticePresenter?
     private let systemAVHUDPresenter = SystemAVHUDPresenter()
@@ -653,6 +654,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             self?.updateSystemAVHUD()
             model.clipboardAssistant.setScreenLocked(locked)
             if locked {
+                self?.commandPalette?.dismiss()
                 model.clearUserCareMessage()
                 self?.lidCloseController?.stop()
             } else {
@@ -737,6 +739,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             showSettings()
         }
         registerRecordingHotkeys()
+        commandPalette = CommandPaletteController(
+            settingsStore: model.settingsStore, languageStore: model.languageStore, agent: model.aiAgent,
+            canPresent: { [weak self, weak model] in
+                guard let self, let model else { return false }
+                return !self.isTerminating && !self.isScreenshotSessionActive
+                    && self.lockScreenOverlayController?.isScreenLocked != true
+                    && self.islandPlacementController?.isSelecting != true
+                    && !model.voiceInput.isCapturingInput
+            },
+            perform: { [weak self, weak model] action in
+                guard let model else { return }
+                self?.performCommandPaletteAction(action, model: model)
+            },
+            feedback: { [weak model] message in model?.transientMessage = message },
+            registrationResult: { [weak self] result in
+                self?.reportGlobalHotkeyRegistration(result, actionName: AppLocalization.text("命令面板"))
+            }
+        )
         startSystemScreenshotMonitoring()
         syncAppStatusItem()
         syncMonitorStatusItems(force: true)
@@ -948,6 +968,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     if recording {
+                        self.commandPalette?.dismiss()
                         let model = AppModel.shared
                         self.voiceRecordingSavedPanelSize = Self.expandedPanelSize(
                             module: model.selectedModule,
@@ -1068,6 +1089,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         islandPlacementController?.cancel()
         runningModel.onChooseIslandPlacement = nil
         contextNoteController?.stop()
+        commandPalette?.stop()
+        commandPalette = nil
         lockScreenOverlayController?.stop()
         lidCloseController?.stop()
         systemScreenshotMonitor?.stop()
@@ -1995,6 +2018,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         screenshotSelectionController = controller
         controller.onSelectionWillPresent = { [weak self, weak controller] in
             guard let self, let controller, self.screenshotSelectionController === controller else { return }
+            // Keep the live glass in the captured frames, then give focus to the selection panels.
+            self.commandPalette?.dismiss()
             self.setScreenshotFrozenPresentationActive(true)
             AppModel.shared.clipboardAssistant.setScreenshotSelectionActive(true)
             self.setScreenshotLiveCaptureActive(false)
@@ -2043,6 +2068,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         controller.onCancelled = { [weak self] in
             guard let self else { return }
+            self.commandPalette?.dismiss()
             self.screenshotSelectionController = nil
             self.setScreenshotLiveCaptureActive(false)
             AppModel.shared.clipboardAssistant.setScreenshotSelectionActive(false)
@@ -2137,7 +2163,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             let result = manager.register(hotkey: hotkey,
                                           onKeyDown: { [weak self] in self?.performRecordingAction(action) }, onKeyUp: {})
             recordingHotkeyManagers[action] = manager
-            reportScreenshotHotkeyRegistration(result, actionName: AppLocalization.text(action.title))
+            reportGlobalHotkeyRegistration(result, actionName: AppLocalization.text(action.title))
         }
     }
 
@@ -2151,7 +2177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             onKeyDown: { [weak self] in self?.startScreenshot() },
             onKeyUp: {}
         )
-        reportScreenshotHotkeyRegistration(captureResult, actionName: AppLocalization.text("截图"))
+        reportGlobalHotkeyRegistration(captureResult, actionName: AppLocalization.text("截图"))
 
         guard !settings.screenshotLongHotkey.conflicts(with: settings.screenshotHotkey)
         else { return }
@@ -2162,7 +2188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             },
             onKeyUp: {}
         )
-        reportScreenshotHotkeyRegistration(longResult, actionName: AppLocalization.text("长截图"))
+        reportGlobalHotkeyRegistration(longResult, actionName: AppLocalization.text("长截图"))
     }
 
     private func updateScreenshotHotkeyContext(selecting: Bool? = nil) {
@@ -2174,7 +2200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         )
     }
 
-    private func reportScreenshotHotkeyRegistration(
+    private func reportGlobalHotkeyRegistration(
         _ result: GlobalHotkeyRegistrationResult,
         actionName: String
     ) {
@@ -2204,6 +2230,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         model.selectSystemMonitor()
         overlayCoordinator?.showExpanded(at: NSEvent.mouseLocation)
         model.refreshForExpansion()
+    }
+
+    private func performCommandPaletteAction(_ action: CommandPaletteCommand.Action, model: AppModel) {
+        switch action {
+        case .module(let module):
+            if module == .system { model.selectSystemMonitor() }
+            else { model.selectModule(module) }
+            model.islandExpansionRequested = true
+        case .settings:
+            showSettings()
+        case let .section(section, anchor):
+            let input = settingsInput ?? SettingsInput()
+            input.select(section, searchTarget: anchor)
+            settingsInput = input
+            showSettings()
+        case .toggle(let keyPath):
+            model.settingsStore.settings[keyPath: keyPath].toggle()
+        case .screenshot:
+            startScreenshot()
+        case .recording:
+            model.presentScreenRecording()
+        case .notesEditor:
+            openQuickNotesEditor()
+        case .teleprompter:
+            model.presentTeleprompter()
+        case .mirror:
+            model.islandExpansionRequested = true
+            model.presentMirror()
+        case .keepDisplayAwake:
+            guard model.settingsStore.settings.toolboxEnabled else { return }
+            model.selectModule(.toolbox)
+            model.islandExpansionRequested = true
+        case .shortcut, .cliProfile:
+            break
+        }
     }
 
     @objc private func showSettings() {

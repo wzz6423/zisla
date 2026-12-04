@@ -104,7 +104,7 @@ export const launchFilmFeatureIds = [
   'recommendedTools',
 ] as const;
 
-export const crossModuleFeatureIds = [...launchFilmFeatureIds, 'localPlugins'] as const;
+export const crossModuleFeatureIds = [...launchFilmFeatureIds, 'localPlugins', 'commandPalette'] as const;
 export type CrossModuleFeatureId = (typeof crossModuleFeatureIds)[number];
 
 export const crossModuleFeatureIcons: Record<CrossModuleFeatureId, string> = {
@@ -128,6 +128,7 @@ export const crossModuleFeatureIcons: Record<CrossModuleFeatureId, string> = {
   lockScreen: 'lock',
   localPlugins: 'puzzle',
   recommendedTools: 'external-link',
+  commandPalette: 'command',
 };
 
 export const flowStepIds = ['trigger', 'review', 'dismiss'] as const;
@@ -181,7 +182,7 @@ export const documentationLink = (id: DocumentationId, locale: SiteLocale): { ur
   };
 };
 
-export const guideIds = ['clipboard', 'clipboard-paste-queue', 'capture', 'shelf', 'weather', 'meeting', 'ai', 'media-tools', 'daily-briefing', 'desktop', 'desktop-pins', 'playback', 'system-av', 'timed-idle-sleep'] as const;
+export const guideIds = ['command-palette', 'clipboard', 'clipboard-paste-queue', 'capture', 'shelf', 'weather', 'meeting', 'ai', 'media-tools', 'daily-briefing', 'desktop', 'desktop-pins', 'playback', 'system-av', 'timed-idle-sleep'] as const;
 export type GuideId = (typeof guideIds)[number];
 export const workflowIds = ['copy-next', 'drop-output', 'meeting-note'] as const;
 export type WorkflowId = (typeof workflowIds)[number];

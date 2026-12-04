@@ -82,6 +82,8 @@ Swift target、Bundle ID、本地資料目錄和 `zislactl` 均使用 zisla 標�
 - **音訊輸出與播放器偏好：** 從媒體區域選擇輸出設備；在設定中選擇優先播放器或自動來源，調整媒體緊湊佈局和環境音停止條件。
 - **AI 額度與重置：** 從 AI 監控和設定查看支援賬戶的剩餘額度、採樣時間、重置時間和低額度通知，包括可用的 5h/7d 視窗和 Cursor 美元預算；這與本機 token 用量歷史是不同資料。 Antigravity 的 Gemini 與 Claude/GPT 額度分別監控、展示和提醒。Gemini App 一般對話額度使用同一 Google 帳號的網站 Cookie 查詢；Gemini CLI 單獨監控。 Token 歷史會收錄 Antigravity 本機對話資料庫中儲存的用量。 AI 監控顯示執行中的 Rakazo 桌面版機器人。即使桌面應用程式已關閉，Zisla 也會從本機原生安裝匯入已記錄的 token 用量，歸入 Pi。Grok Build 從 ~/.grok/sessions 匯入已完成輪次。兩者保留原日期和模型，重複掃描不重複計數。
 
+- 命令面板預設開啟。在「設定 → 功能 → 視窗」管理總開關；在「設定 → 資訊 → 其他」設定快速鍵和 Apple 捷徑，「其他」位於資訊群組最下方。已儲存的開關選擇和快速鍵保持不變。 預設按 ⇧⌘S 開啟，也可錄製 ⌘K 或其他全域快速鍵。再按一次此快速鍵或按 Esc，即可關閉命令面板。用 ↑ 和 ↓ 移動，Return 選取。 可以用任一支援語言搜尋，也可以輸入中文全拼 baochiliangping、bao chi liang ping，或首字母 bclp。搜尋「亮」並選取「保持亮屏」，可開啟小工具內的開關。 按一下 × 清除搜尋內容並顯示完整清單。 面板沿用動態島的毛玻璃或 Liquid Glass 設定，上方為黑色，下方漸變透明。 若要擷取開啟的面板，按下 Zisla 截圖快速鍵，再拖曳選取面板所在區域。 [命令面板](https://wzz6423.github.io/zisla/help.html?lang=zh-Hant#guide-command-palette) 搜尋框為空時，× 按鈕仍然顯示。清除後，焦點保留在搜尋框。 在「設定 → 資訊 → 其他」開啟「Apple 捷徑」，列出這部 Mac 上已有的捷徑。選取捷徑即可執行。
+
 ### 快捷操作的鍵盤順序
 
 快捷操作彈窗按當前動作順序分配 `Command+1` 到 `Command+9`，再到 `Command+0`。新配置的額外預設觸發鍵為 `Command+N`，用於首個動作；`Command+Delete` 關閉彈窗。觸發鍵、滑鼠側鍵與動作順序可在設定中調整。升級保留所有顯式儲存的自定義組合、舊 `Command+1` 和清空狀態；只有新配置或未儲存觸發字段時採用 `Command+N`。

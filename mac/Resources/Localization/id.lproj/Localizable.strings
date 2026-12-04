@@ -3880,6 +3880,28 @@
 "切换 Caps Lock 时，在灵动岛显示开启或关闭状态。" = "Saat Caps Lock dialihkan, pulau menampilkan status aktif atau nonaktif.";
 "麦克风输入音量" = "Tingkat Input Mikrofon";
 
+"命令面板" = "Palet Perintah";
+"命令面板快捷键" = "Pintasan Palet Perintah";
+"再次按此快捷键或按 Esc 可关闭命令面板。" = "Tekan lagi pintasan ini atau tekan Esc untuk menutup Palet Perintah.";
+"请录制包含 ⌘、⌃ 或 ⌥ 的组合键" = "Rekam kombinasi yang menyertakan ⌘, ⌃, atau ⌥";
+"搜索命令" = "Cari perintah";
+"没有匹配的命令" = "Tidak ada perintah yang cocok";
+"命令正在运行" = "Menjalankan perintah";
+"正在读取 Apple 快捷指令" = "Memuat Pintasan Apple";
+"输入 AI 提示词" = "Masukkan permintaan untuk AI";
+"提示词最多 %ld 个字符" = "Permintaan dapat berisi hingga %ld karakter";
+"运行" = "Jalankan";
+"返回" = "Kembali";
+"Apple 快捷指令" = "Pintasan Apple";
+"无法读取 Apple 快捷指令" = "Tidak dapat memuat Pintasan Apple";
+"无法运行 Apple 快捷指令" = "Tidak dapat menjalankan pintasan Apple";
+"快捷指令已完成" = "Pintasan selesai dijalankan";
+"此 AI CLI 登录档案已不可用" = "Profil masuk AI CLI ini tidak lagi tersedia";
+"开关" = "Aktifkan atau nonaktifkan";
+"随记编辑器" = "Editor Catatan Cepat";
+
+"其他设置" = "Pengaturan Lain";
+
 /* Quick Actions saved content match */
 "随记与剪贴板匹配" = "Pencocokan Catatan Cepat dan Clipboard";
 "复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Saat menyalin teks, cari entri di Catatan Cepat dan Clipboard yang memuatnya lalu salin hasilnya";

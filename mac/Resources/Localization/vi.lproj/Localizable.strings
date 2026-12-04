@@ -3880,6 +3880,28 @@
 "切换 Caps Lock 时，在灵动岛显示开启或关闭状态。" = "Khi chuyển Caps Lock, đảo hiển thị trạng thái bật hoặc tắt.";
 "麦克风输入音量" = "Mức âm lượng đầu vào micrô";
 
+"命令面板" = "Bảng lệnh";
+"命令面板快捷键" = "Phím tắt bảng lệnh";
+"再次按此快捷键或按 Esc 可关闭命令面板。" = "Nhấn lại phím tắt này hoặc nhấn Esc để đóng Bảng lệnh.";
+"请录制包含 ⌘、⌃ 或 ⌥ 的组合键" = "Ghi tổ hợp phím có ⌘, ⌃ hoặc ⌥";
+"搜索命令" = "Tìm lệnh";
+"没有匹配的命令" = "Không có lệnh phù hợp";
+"命令正在运行" = "Đang chạy lệnh";
+"正在读取 Apple 快捷指令" = "Đang tải Phím tắt của Apple";
+"输入 AI 提示词" = "Nhập lời nhắc cho AI";
+"提示词最多 %ld 个字符" = "Lời nhắc tối đa %ld ký tự";
+"运行" = "Chạy";
+"返回" = "Quay lại";
+"Apple 快捷指令" = "Phím tắt của Apple";
+"无法读取 Apple 快捷指令" = "Không thể tải Phím tắt của Apple";
+"无法运行 Apple 快捷指令" = "Không thể chạy phím tắt Apple";
+"快捷指令已完成" = "Đã chạy xong phím tắt";
+"此 AI CLI 登录档案已不可用" = "Hồ sơ đăng nhập AI CLI này không còn khả dụng";
+"开关" = "Bật hoặc tắt";
+"随记编辑器" = "Trình sửa ghi chú nhanh";
+
+"其他设置" = "Cài đặt khác";
+
 /* Quick Actions saved content match */
 "随记与剪贴板匹配" = "Khớp Ghi chú nhanh và Clipboard";
 "复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Khi sao chép văn bản, tìm mục chứa văn bản đó trong Ghi chú nhanh và Clipboard rồi sao chép kết quả";

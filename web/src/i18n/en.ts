@@ -268,6 +268,12 @@ export const en: SiteContent = {
           'Discover OpenScreen for screen recording and video editing, DockDoor for window previews and app switching, and Zshell for a native macOS terminal workspace. These third-party apps are installed separately.',
         detail: 'Discover desktop tools · Third-party apps · Separate installation',
       },
+      commandPalette: {
+        title: 'Command Palette',
+        description:
+          "Search island modules, feature switches, settings and tools from the keyboard, then jump straight to a destination or toggle a switch. Supports searching in any supported language or Chinese pinyin and initials. Optionally list and run Apple Shortcuts on your Mac, or send a prompt to an imported AI CLI login profile and read the reply in place. Command Palette is on by default. Manage its switch in Settings → Features → Window. Configure its shortcut and Apple Shortcuts on the last page in Settings → Info → Other. Saved choices and shortcuts are kept. Open it with ⇧⌘S or your own global shortcut. The palette follows the island’s frosted or Liquid Glass setting, with a black top and a translucent bottom.",
+        detail: 'Multilingual and pinyin search · Apple Shortcuts and AI CLI · ⇧⌘S by default',
+      },
     },
   },
   ai: {
@@ -328,6 +334,20 @@ export const en: SiteContent = {
       "output": "Result and storage"
     },
     "guides": {
+      "command-palette": {
+        "title": "Command Palette",
+        "summary": "Search island modules, feature switches, settings and tools from the keyboard.",
+        "entry": "Command Palette is on by default. Manage its switch in Settings → Features → Window. Configure its shortcut and Apple Shortcuts on the last page in Settings → Info → Other. Saved choices and shortcuts are kept.",
+        "steps": [
+          "Open the palette and type a name or part of a name. Choose the result to open its destination or toggle the switch. Search in any supported language or use Chinese pinyin, such as baochiliangping, bao chi liang ping, or the initials bclp. Click × to clear the search and show the full list. The × button stays visible when search is empty. Clearing keeps focus in the search field.",
+          "The palette follows the island’s frosted or Liquid Glass setting, with a black top and a translucent bottom. To include the open palette in a screenshot, press the Zisla screenshot shortcut and drag around the palette.",
+          "In Settings → Info → Other, turn on Apple Shortcuts to list the shortcuts already on this Mac. Select a shortcut to run it.",
+          "Choose an imported AI CLI login profile, enter a prompt, and select Run. The selected CLI must be installed and AI Progress and Usage must be on."
+        ],
+        "shortcuts": "Use ⇧⌘S by default, or record a different global shortcut such as ⌘K. Press this shortcut again or press Esc to close the command palette. Use ↑ and ↓ to move and Return to select.",
+        "permissions": "Apple Shortcuts and the configured AI CLI apply their own permissions and sign-in requirements.",
+        "output": "The selected shortcut runs in macOS. CLI replies appear in the palette."
+      },
       "clipboard": {
         "title": "Reuse something you copied",
         "summary": "Find a saved item or choose the next action after copying.",

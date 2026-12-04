@@ -108,6 +108,9 @@ enum SettingsSearchIndex {
         entry(.systemAV, "在灵动岛显示音量和亮度", anchor: .row("在灵动岛显示音量和亮度"),
               keywords: ["HUD", OnboardingPermissionID.inputMonitoring.titleKey, OnboardingPermissionID.accessibility.titleKey])
         entry(.systemAV, "显示样式", anchor: .row("显示样式"), keywords: SystemAVHUDStyle.allCases.map(\.titleKey))
+        entry(.features, "命令面板", anchor: .row("命令面板"),
+              keywords: ["搜索命令", "Apple 快捷指令", "command palette"])
+        rows(.informationOthers, ["命令面板快捷键", "Apple 快捷指令"])
 
         entry(.features, "限时亮屏防休眠", anchor: .row("限时亮屏防休眠"),
               keywords: ["保持亮屏", "防止空闲休眠"])

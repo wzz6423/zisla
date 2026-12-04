@@ -6,6 +6,32 @@ import Testing
 
 struct FeatureSettingsStoreTests {
     @Test @MainActor
+    func commandPaletteDefaultsAndExplicitChoicesSurviveReloadAndReset() throws {
+        let suite = "Zisla.CommandPalette.Defaults.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for data in [nil, Data(#"{"mediaEnabled":false}"#.utf8), Data(#"{"commandPaletteEnabled":"invalid"}"#.utf8)] {
+            defaults.set(data, forKey: "feature-settings-v1")
+            let store = FeatureSettingsStore(defaults: defaults)
+            #expect(store.settings.commandPaletteEnabled)
+            #expect(store.settings.commandPaletteHotkey == FeatureSettings.default.commandPaletteHotkey)
+            store.settings.commandPaletteEnabled = false
+            store.settings.commandPaletteAppleShortcutsEnabled = true
+            store.settings.commandPaletteHotkey = .init(keyCode: 40, carbonModifiers: 0x0100, keyDisplayName: "K")
+            store.flushPendingChanges()
+            let restored = FeatureSettingsStore(defaults: defaults)
+            #expect(restored.settings == store.settings)
+            #expect(!restored.settings.commandPaletteEnabled)
+            restored.reset()
+            restored.flushPendingChanges()
+            let reset = FeatureSettingsStore(defaults: defaults)
+            #expect(reset.settings.commandPaletteEnabled)
+            #expect(!reset.settings.commandPaletteAppleShortcutsEnabled)
+            #expect(reset.settings.commandPaletteHotkey == FeatureSettings.default.commandPaletteHotkey)
+        }
+    }
+
+    @Test @MainActor
     func displayModesAndPositionsSurviveRelaunchAndResetIndependently() throws {
         let suite = "Zisla.DisplayModes.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))

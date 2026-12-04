@@ -181,6 +181,7 @@ struct SettingsNavigationTests {
             "系统音视频设置",
             "邮件",
             "天气",
+            "其他",
             "截图",
             "录屏",
             "PDF 工具",
@@ -194,6 +195,7 @@ struct SettingsNavigationTests {
             "依赖组件",
             "网络",
             "宠物",
+            "插件",
             "推荐",
             "权限",
             "反馈与更新",
@@ -473,13 +475,13 @@ struct SettingsNavigationTests {
         ])
         #expect(SettingsSection.allCases.filter { $0.group == .basics } == [.general, .features])
         #expect(SettingsSection.allCases.filter { $0.group == .information }
-            == [.info, .workflow, .clipboardAssistant, .notifications, .dailyBriefing, .systemAV, .mail, .weather])
+            == [.info, .workflow, .clipboardAssistant, .notifications, .dailyBriefing, .systemAV, .mail, .weather, .informationOthers])
         #expect(SettingsSection.allCases.filter { $0.group == .sound } == [.keyboardSound])
         #expect(SettingsSection.allCases.filter { $0.group == .files } == [.pdfTools, .imageTools, .audioTools])
         #expect(SettingsSection.allCases.filter { $0.group == .capture } == [.screenshot, .recording])
         #expect(SettingsSection.allCases.filter { $0.group == .aiAndVoice } == [.ai, .voice])
         #expect(SettingsSection.allCases.filter { $0.group == .others }
-            == [.scheduledCleanup, .saveLocations, .download, .networkProxy, .pet, .recommendations])
+            == [.scheduledCleanup, .saveLocations, .download, .networkProxy, .pet, .plugins, .recommendations])
         #expect(SettingsSection.allCases.filter { $0.group == .recommendationsAndUpdates } == [.updates])
     }
 
@@ -500,6 +502,7 @@ struct SettingsNavigationTests {
         if dependencySource != 0 { expectedSections.append(.download) }
         expectedSections.append(.networkProxy)
         if petEnabled { expectedSections.append(.pet) }
+        expectedSections.append(.plugins)
         if recommendationsEnabled { expectedSections.append(.recommendations) }
 
         let visibleSections = SettingsSection.allCases.filter { $0.isVisible(settings: settings) }
