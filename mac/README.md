@@ -4,6 +4,8 @@
 
 This directory contains zisla's macOS implementation. Move the pointer to the top center of the screen to expand the island; move it away to hide it. The app uses AppKit `NSPanel`, SwiftUI, and event-driven services without a permanent transparent hit-area window or a frame loop while hidden.
 
+These features reflect the current source, including work not yet released. Check your installed version’s release notes for availability.
+
 Swift targets, the bundle ID, local data directory, and `zislactl` all use the zisla identifier. Upgrades migrate local data and preferences from earlier versions automatically.
 
 macOS 14 and later are supported. macOS 26 uses Liquid Glass; macOS 14/15 fall back to the native system material.
@@ -92,6 +94,11 @@ Quick Actions for copied content pause during collection and resume with the nex
 
 - Command Palette is on by default. Manage its switch in Settings → Features → Window. Configure its shortcut and Apple Shortcuts on the last page in Settings → Info → Other. Saved choices and shortcuts are kept. Use ⇧⌘S by default, or record a different global shortcut such as ⌘K. Press this shortcut again or press Esc to close the command palette. Use ↑ and ↓ to move and Return to select. Search in any supported language or use Chinese pinyin, such as baochiliangping, bao chi liang ping, or the initials bclp. Select Keep Display Awake to open its switch in the Toolbox. Click × to clear the search and show the full list. The palette follows the island’s frosted or Liquid Glass setting, with a black top and a translucent bottom. To include the open palette in a screenshot, press the Zisla screenshot shortcut and drag around the palette. [Command Palette](https://wzz6423.github.io/zisla/help.html?lang=en#guide-command-palette) The × button stays visible when search is empty. Clearing keeps focus in the search field. In Settings → Info → Other, turn on Apple Shortcuts to list the shortcuts already on this Mac. Select a shortcut to run it.
 
+- In Settings → AI → CLI and Skills, enable auto-updates for installed CLIs with supported version checks as needed. In Skills, select sync destinations and choose “Symlink” or “File copy”; use “Sync Skills Now” to refresh copies. CLI auto-updates and sync destinations are off in new configurations.
+- In Settings → System Information, enable “Separate”, “Merged” (two rows), or both. “Combined Status Icon” groups battery, Wi-Fi and a live metric; click it to open system monitoring. Custom-position islands can show these icons instead of the menu bar.
+- In Settings → Network, enable an http, https, socks5 or socks5h proxy for AI CLI commands and update checks, dependency components and recommended-tool management, and media downloads. Connection status tests the proxy host and port.
+- After copying a shell command, choose “Run in Foreground” for Terminal or iTerm, or “Run in Background” for silent execution. Copying alone does not execute it. Foreground execution may request Automation access.
+
 ### Quick Actions keyboard order
 
 The Quick Actions popup assigns `Command+1` through `Command+9`, then `Command+0`, in the current action order. The additional default trigger for new configurations is `Command+N`, which runs the first action; `Command+Delete` dismisses the popup. Configure the trigger, mouse side button, and action order in Settings. Upgrades retain every explicitly saved combination, including the old `Command+1`, custom shortcuts, and cleared triggers; only new configurations or an absent trigger field adopt `Command+N`.
@@ -100,7 +107,7 @@ The Quick Actions popup assigns `Command+1` through `Command+9`, then `Command+0
 
 Settings → Save Location selects separate folders for downloads, screenshots, image tools, recordings, PDF, Quick Actions, and daily briefings. New configurations default to `~/Downloads` subfolders: `picture` for screenshots/images, `video` for recordings, `pdf`, `quick`, and `daily`. Audio tools use an export dialog to select a file or folder. Shelf files retain references to the originals; stashed screenshots and context-note state are managed locally under `~/Library/Application Support/zisla`, while recording projects use the recording folder. Quick Notes text lives in Apple Notes.
 
-[User help and step-by-step guides](https://wzz6423.github.io/zisla/help.html?lang=en#help) cover nine topics: clipboard, capture, shelf, meetings, AI, media tools, daily briefings, desktop notes/window previews, and playback/mixing, with short film excerpts.
+[User help and step-by-step guides](https://wzz6423.github.io/zisla/help.html?lang=en#help) — Entry points, steps, permissions and save locations are documented in the user help.
 
 ### Screenshot shortcuts and stashing
 

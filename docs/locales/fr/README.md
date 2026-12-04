@@ -4,6 +4,8 @@
 
 **zisla est un espace de travail macOS natif qui apparaît lorsque vous en avez besoin, puis s'efface.** Déplacez le pointeur en haut, au centre de l'écran, pour ouvrir un espace léger réunissant les travaux d'IA en cours, les médias, le transfert de fichiers, les téléchargements et les utilitaires du bureau. Les écrans sans encoche utilisent la même zone d'état simulée.
 
+Ces fonctions reflètent le code source actuel, y compris des développements non encore publiés. Consultez les notes de votre version installée pour connaître leur disponibilité.
+
 Implémentation actuelle : **macOS 14+**. Apple Silicon est la configuration prise en charge ; les paquets de publication Intel peuvent fonctionner, mais leur compatibilité n'est pas garantie.
 
 [Voir la présentation complète des fonctionnalités — 2:40 · 1080p / 60 fps](https://wzz6423.github.io/zisla/media/zisla-launch-1080p60.mp4)
@@ -66,7 +68,12 @@ L'îlot comporte 12 modules : Accueil, Transfert, Presse-papiers, Surveillance d
 
 - Recherchez au clavier les modules de l’îlot, les interrupteurs et les outils, ou ouvrez un réglage précis. La palette de commandes est activée par défaut. Son interrupteur se trouve dans Réglages → Fonctions → Fenêtre. Configurez son raccourci et Raccourcis Apple dans Réglages → Infos → Autre, dernière page du groupe Infos. Les choix et raccourcis enregistrés sont conservés. La palette reprend le réglage de verre dépoli ou de Liquid Glass de l’îlot, avec un haut noir et un bas translucide. [Palette de commandes](https://wzz6423.github.io/zisla/help.html?lang=fr#guide-command-palette)
 
-[L'aide utilisateur](https://wzz6423.github.io/zisla/help.html?lang=fr#help) fournit des guides pas à pas : presse-papiers, capture, étagère, réunions, IA, outils multimédias, bulletins quotidiens, notes de bureau/aperçus des fenêtres, épingles du bureau et lecture/mixage. Le [guide macOS](mac/README.md) indique les dossiers d'enregistrement des outils et leurs dépendances.
+- Dans Réglages → AI → CLI et Skills, activez au besoin les mises à jour automatiques des CLI installés dont la vérification de version est prise en charge. Dans Skills, choisissez les destinations et “Lien symbolique” ou “Copie de fichiers”, puis “Synchroniser les Skills maintenant” pour actualiser les copies. Les mises à jour automatiques et les destinations sont désactivées dans une nouvelle configuration.
+- Dans Réglages → Informations système, activez “Séparée”, “Fusionnée” (sur deux lignes), ou les deux. “Icône d’état combinée” réunit batterie, Wi-Fi et mesure en direct ; un clic ouvre le suivi système. Une île placée librement peut aussi afficher ces icônes.
+- Dans Réglages → Réseau, activez un proxy http, https, socks5 ou socks5h pour les commandes et vérifications de mise à jour des CLI IA, la gestion des dépendances et outils recommandés, et les téléchargements multimédias. L’état de connexion vérifie l’hôte et le port du proxy.
+- Après avoir copié une commande shell, choisissez “Exécuter au premier plan” pour l’exécuter dans Terminal ou iTerm, ou “Exécuter en arrière-plan” pour une exécution silencieuse. La copie seule ne lance rien. L’exécution au premier plan peut demander l’autorisation Automatisation.
+
+[L'aide utilisateur](https://wzz6423.github.io/zisla/help.html?lang=fr#help) — L’aide indique les points d’accès, les étapes, les autorisations et les emplacements de sauvegarde. Le [guide macOS](mac/README.md) indique les dossiers d'enregistrement des outils et leurs dépendances.
 
 ## Premiers pas
 

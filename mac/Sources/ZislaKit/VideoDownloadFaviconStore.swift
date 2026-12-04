@@ -64,6 +64,7 @@ public actor VideoDownloadFaviconStore {
     private let directory: URL
     private let fileManager: FileManager
     private var memoryCache: [String: Data] = [:]
+    private(set) var pendingRequests: [String: Task<Data?, Never>] = [:]
     /// Records domains with no icon in a negative cache to avoid three failed requests on every download.
     private var knownMisses: Set<String> = []
 
@@ -81,11 +82,20 @@ public actor VideoDownloadFaviconStore {
         let key = host.lowercased()
         guard !key.isEmpty, !knownMisses.contains(key) else { return nil }
         if let cached = memoryCache[key] { return cached }
+        if let pending = pendingRequests[key] { return await pending.value }
         if let onDisk = try? Data(contentsOf: cacheURL(forHost: key)) {
             memoryCache[key] = onDisk
             return onDisk
         }
 
+        // A caller's cancellation must not discard an icon another caller is still waiting for.
+        let request = Task { await fetchIcon(forHost: key) }
+        pendingRequests[key] = request
+        defer { pendingRequests[key] = nil }
+        return await request.value
+    }
+
+    private func fetchIcon(forHost key: String) async -> Data? {
         for path in Self.candidatePaths {
             guard let url = URL(string: "https://\(key)\(path)") else { continue }
             guard let data = try? await fetcher.data(from: url),

@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import CoreImage
 import ImageIO
 import Testing
@@ -397,8 +398,8 @@ struct ScreenRecordingExportTests {
         #expect(try fixture.stagingFiles().isEmpty)
     }
 
-    @Test
-    func realGIFHasCorrectFrameCountDurationAndCompositedCameraCaptions() async throws {
+    @Test(arguments: [false, true])
+    func realGIFHasCorrectFrameCountDurationAndCompositedCameraCaptions(multitrack: Bool) async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
         try await fixture.createVideo()
@@ -409,7 +410,11 @@ struct ScreenRecordingExportTests {
         project.edits.cameraPosition = .topLeft
         project.edits.segments = [.init(start: 0, end: 0.5, speed: 1)]
         project.captions = [.init(start: 0, end: 0.5, text: "Caption")]
+        if multitrack { project.timeline = .migrating(project) }
         let exporter = ScreenRecordingExporter()
+        var reportedProgress: [Double] = []
+        let subscription = exporter.$progress.sink { reportedProgress.append($0) }
+        defer { subscription.cancel() }
         let destination = fixture.root.appendingPathComponent("result.gif")
         try await exporter.export(project: project, directory: fixture.directory, to: destination,
                                   configuration: .init(format: .gif, resolution: .source, frameRate: 12))
@@ -427,9 +432,14 @@ struct ScreenRecordingExportTests {
             return value + (gif?[kCGImagePropertyGIFUnclampedDelayTime] as? Double ?? 0)
         }
         #expect(abs(duration - 0.5) < 0.011)
+        #expect(try Data(contentsOf: destination).last == 0x3B, "A completed GIF must contain its trailer")
+        #expect(reportedProgress.contains { $0 > 0 && $0 < 1 }, "Frame encoding must report intermediate progress")
+        #expect(reportedProgress == reportedProgress.sorted() && exporter.progress == 1)
         #expect(try fixture.stagingFiles().isEmpty)
 
+        project.timeline = nil
         project.edits.segments = [.init(start: 0, end: 0.2)]
+        if multitrack { project.timeline = .migrating(project) }
         let partialOutput = fixture.root.appendingPathComponent("partial.gif")
         try await exporter.export(project: project, directory: fixture.directory, to: partialOutput,
                                   configuration: .init(format: .gif, resolution: .source, frameRate: 12))
@@ -620,8 +630,9 @@ struct ScreenRecordingExportTests {
         await #expect(throws: CancellationError.self) { _ = try await worker.value }
     }
 
-    @Test(arguments: [RecordingExportFormat.mp4, .gif])
-    func cancellationAndDiskFailurePreserveExistingDestinationAndRemoveOnlyOwnFiles(format: RecordingExportFormat) async throws {
+    @Test(arguments: [RecordingExportFormat.mp4, .gif], [false, true])
+    func cancellationAndDiskFailurePreserveExistingDestinationAndRemoveOnlyOwnFiles(format: RecordingExportFormat,
+                                                                                    multitrack: Bool) async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
         try await fixture.createVideo()
@@ -630,6 +641,8 @@ struct ScreenRecordingExportTests {
         try original.write(to: destination)
         let unrelated = fixture.root.appendingPathComponent(".zisla-recording-export-unrelated")
         try FileManager.default.createDirectory(at: unrelated, withIntermediateDirectories: false)
+        var project = Self.project()
+        if multitrack { project.timeline = .migrating(project) }
         for cancellation in [false, true] {
             let exporter = ScreenRecordingExporter { checkpoint in
                 if checkpoint == .frame(2) {
@@ -638,7 +651,7 @@ struct ScreenRecordingExportTests {
                 }
             }
             do {
-                try await exporter.export(project: Self.project(), directory: fixture.directory, to: destination,
+                try await exporter.export(project: project, directory: fixture.directory, to: destination,
                                           configuration: .init(format: format, resolution: .source, frameRate: 12))
                 Issue.record("Injected cancellation or disk failure must abort export")
             } catch {
@@ -677,27 +690,30 @@ struct ScreenRecordingExportTests {
         #expect(try fixture.stagingFiles().isEmpty)
     }
 
-    @Test(arguments: [RecordingExportFormat.mp4, .gif])
-    func realTaskCancellationAndExporterCancelResetStateAndPreserveTarget(format: RecordingExportFormat) async throws {
+    @Test(arguments: [RecordingExportFormat.mp4, .gif], [false, true])
+    func realTaskCancellationAndExporterCancelResetStateAndPreserveTarget(format: RecordingExportFormat,
+                                                                          multitrack: Bool) async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
         try await fixture.createVideo()
         let destination = fixture.root.appendingPathComponent("result.\(format.rawValue)")
         let original = Data("existing destination".utf8)
         try original.write(to: destination)
+        var project = Self.project()
+        if multitrack { project.timeline = .migrating(project) }
         for useExporterCancel in [false, true] {
             let gate = ExportGate()
             let exporter = ScreenRecordingExporter { checkpoint in
                 if checkpoint == .frame(2) { gate.pause() }
             }
             let task = Task {
-                try await exporter.export(project: Self.project(), directory: fixture.directory, to: destination,
+                try await exporter.export(project: project, directory: fixture.directory, to: destination,
                                           configuration: .init(format: format, resolution: .source, frameRate: 12))
             }
             await gate.waitUntilPaused()
             #expect(exporter.isExporting)
             await #expect(throws: ScreenRecordingExportError.exportInProgress) {
-                try await exporter.export(project: Self.project(), directory: fixture.directory, to: destination,
+                try await exporter.export(project: project, directory: fixture.directory, to: destination,
                                           configuration: .init(format: format, resolution: .source, frameRate: 12))
             }
             if useExporterCancel { exporter.cancel() } else { task.cancel() }
@@ -916,14 +932,15 @@ struct ScreenRecordingExportTests {
         #expect(try Self.pixel(playbackLater, x: 27, y: 27).green > 0.7)
     }
 
-    @Test
-    func repeatedVFRCutsConsumeTheirFirstAvailableFrameWithoutReusingThePreviousSlice() async throws {
+    @Test(arguments: [false, true])
+    func repeatedVFRCutsConsumeTheirFirstAvailableFrameWithoutReusingThePreviousSlice(multitrack: Bool) async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
         try await fixture.createVideo(frames: [0, 6, 12, 18])
         var project = Self.project()
         project.edits.segments = [.init(start: 0.4, end: 0.8), .init(start: 1.4, end: 1.8),
                                   .init(start: 0.4, end: 0.8)]
+        if multitrack { project.timeline = .migrating(project) }
         let output = fixture.root.appendingPathComponent("vfr.gif")
         try await ScreenRecordingExporter().export(project: project, directory: fixture.directory, to: output,
                                                    configuration: .init(format: .gif, resolution: .source, frameRate: 10))

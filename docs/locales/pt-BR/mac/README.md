@@ -4,6 +4,8 @@
 
 Este diretório contém a implementação do zisla para macOS. Mova o ponteiro para o centro superior da tela para expandir a ilha; afaste-o para ocultá-la. A aplicação usa AppKit `NSPanel`, SwiftUI e serviços orientados a eventos, sem manter uma janela transparente permanente na área de ativação nem um ciclo de quadros enquanto está oculta.
 
+Estes recursos refletem o código-fonte atual, incluindo implementações ainda não lançadas. Consulte as notas da versão instalada para verificar a disponibilidade.
+
 Os targets Swift, o identificador do pacote, o diretório de dados locais e `zislactl` usam o identificador zisla. As atualizações migram automaticamente os dados locais e as preferências das versões anteriores.
 
 O macOS 14 e versões posteriores são compatíveis. O macOS 26 usa Liquid Glass; o macOS 14/15 usa o material nativo do sistema como alternativa.
@@ -92,6 +94,11 @@ As Ações rápidas para conteúdo copiado ficam pausadas durante a coleta e vol
 
 - A Paleta de comandos fica ativada por padrão. Seu interruptor está em Ajustes → Recursos → Janela. Configure o atalho e Atalhos da Apple em Ajustes → Informações → Outros, a última página do grupo Informações. As escolhas e os atalhos salvos são mantidos. O atalho padrão é ⇧⌘S. Você pode registrar outro atalho global, como ⌘K. Pressione este atalho novamente ou pressione Esc para fechar a paleta de comandos. Use ↑ e ↓ para navegar e Return para selecionar. Pesquise em qualquer idioma compatível ou use pinyin chinês, como baochiliangping, bao chi liang ping ou as iniciais bclp. Selecione Manter Tela Acordada para abrir a opção correspondente em Ferramentas. Clique em × para limpar a busca e ver a lista completa. A paleta segue o ajuste de vidro fosco ou Liquid Glass da ilha, com a parte superior preta e a inferior translúcida. Para incluir a paleta aberta em uma captura, pressione o atalho de captura do Zisla e arraste para selecionar a área da paleta. [Paleta de comandos](https://wzz6423.github.io/zisla/help.html?lang=pt-BR#guide-command-palette) O botão × continua visível quando a busca está vazia. Depois de limpar, o foco permanece no campo de busca. Em Ajustes → Informações → Outros, ative Atalhos da Apple para listar os atalhos existentes neste Mac. Escolha um atalho para executá-lo.
 
+- Em Ajustes → AI → CLI e Skills, ative conforme necessário as atualizações automáticas dos CLIs instalados com suporte à verificação de versões. Em Skills, escolha os destinos e “Link simbólico” ou “Cópia de arquivos”; use “Sincronizar Skills Agora” para atualizar as cópias. Atualizações automáticas e destinos de sincronização ficam desativados em novas configurações.
+- Em Ajustes → Informações do sistema, ative “Separado”, “Combinado” (duas linhas) ou ambos. “Ícone de status combinado” reúne bateria, Wi-Fi e uma métrica ao vivo; clique para abrir o monitoramento do sistema. Ilhas com posição personalizada também podem mostrar esses ícones.
+- Em Ajustes → Rede, ative um proxy http, https, socks5 ou socks5h para comandos e verificações de atualização dos CLIs de IA, gerenciamento de dependências e ferramentas recomendadas, e downloads de mídia. O status da conexão verifica o host e a porta do proxy.
+- Após copiar um comando de shell, escolha “Executar em primeiro plano” para executá-lo no Terminal ou iTerm, ou “Executar em segundo plano” para execução silenciosa. Copiar não executa o comando. A execução em primeiro plano pode solicitar permissão de Automação.
+
 ### Ordem de teclado de ações rápidas
 
 O aviso de Ações rápidas atribui `Command+1` até `Command+9`, depois `Command+0`, na ordem atual das ações. O gatilho adicional padrão para novas configurações é `Command+N`, que executa a primeira ação; `Command+Delete` fecha o aviso. Configure o gatilho, o botão lateral do mouse e a ordem das ações em Ajustes. As atualizações mantêm todas as combinações explicitamente salvas, incluindo o antigo `Command+1`, atalhos personalizados e gatilhos apagados; somente configurações novas ou um campo de gatilho ausente adotam `Command+N`.
@@ -100,7 +107,7 @@ O aviso de Ações rápidas atribui `Command+1` até `Command+9`, depois `Comman
 
 Ajustes → Local de salvamento seleciona pastas separadas para downloads, capturas de tela, ferramentas de imagem, gravações, PDF, Ações rápidas e resumos diários. As configurações novas usam por padrão subpastas de `~/Downloads`: `picture` para capturas/imagens, `video` para gravações, `pdf`, `quick` e `daily`. As ferramentas de áudio usam uma janela de exportação para escolher um arquivo ou uma pasta. Os arquivos da prateleira mantêm referências aos originais; as capturas guardadas e o estado das notas contextuais são gerenciados localmente em `~/Library/Application Support/zisla`, enquanto os projetos usam a pasta de gravação. O texto das Notas rápidas fica em Notas da Apple.
 
-[Ajuda ao usuário e guias passo a passo](https://wzz6423.github.io/zisla/help.html?lang=pt-BR#help) cobrem nove tópicos: área de transferência, captura, prateleira, reuniões, IA, ferramentas de mídia, resumos diários, notas da área de trabalho/prévias de janelas e reprodução/mixagem, com pequenos trechos do filme.
+[Ajuda ao usuário e guias passo a passo](https://wzz6423.github.io/zisla/help.html?lang=pt-BR#help) — A ajuda apresenta os pontos de acesso, as etapas, as permissões e os locais de salvamento.
 
 ### Atalhos e armazenamento de capturas
 

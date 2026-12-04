@@ -101,7 +101,7 @@ public struct FocusModeTransition: Equatable, Sendable {
     }
 }
 
-fileprivate struct FocusModeStoreSnapshot: Equatable, Sendable {
+struct FocusModeStoreSnapshot: Equatable, Sendable {
     let status: FocusModeStatus
     let transitionToken: String?
     let transitionTimestamp: TimeInterval?
@@ -123,8 +123,15 @@ enum FocusModeStatusStore {
         _ data: Data,
         currentTimestamp: TimeInterval = Date().timeIntervalSinceReferenceDate
     ) throws -> FocusModeStoreSnapshot {
+        let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+        return decodeSnapshot(root, currentTimestamp: currentTimestamp)
+    }
+
+    private static func decodeSnapshot(
+        _ root: [String: Any],
+        currentTimestamp: TimeInterval
+    ) -> FocusModeStoreSnapshot {
         guard
-            let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
             let stores = root["data"] as? [[String: Any]]
         else {
             return FocusModeStoreSnapshot(
@@ -239,14 +246,51 @@ enum FocusModeStatusStore {
     }
 
     static func load(from url: URL) async -> FocusModeStatus? {
-        await loadSnapshot(from: url)?.status
+        await Reader(url: url).loadSnapshot()?.status
     }
 
-    fileprivate static func loadSnapshot(from url: URL) async -> FocusModeStoreSnapshot? {
-        await Task.detached(priority: .utility) {
-            guard let data = try? Data(contentsOf: url) else { return nil }
-            return try? decodeSnapshot(data)
-        }.value
+    actor Reader {
+        private struct FileVersion: Equatable {
+            let info: stat
+
+            static func == (lhs: Self, rhs: Self) -> Bool {
+                lhs.info.st_dev == rhs.info.st_dev && lhs.info.st_ino == rhs.info.st_ino
+                    && lhs.info.st_size == rhs.info.st_size
+                    && lhs.info.st_mtimespec.tv_sec == rhs.info.st_mtimespec.tv_sec
+                    && lhs.info.st_mtimespec.tv_nsec == rhs.info.st_mtimespec.tv_nsec
+                    && lhs.info.st_ctimespec.tv_sec == rhs.info.st_ctimespec.tv_sec
+                    && lhs.info.st_ctimespec.tv_nsec == rhs.info.st_ctimespec.tv_nsec
+            }
+        }
+
+        private let url: URL
+        private let readData: @Sendable (URL) throws -> Data
+        private var cachedDocument: (version: FileVersion, root: [String: Any])?
+
+        init(url: URL, readData: @escaping @Sendable (URL) throws -> Data = { try Data(contentsOf: $0) }) {
+            self.url = url
+            self.readData = readData
+        }
+
+        func loadSnapshot(currentTimestamp: TimeInterval = Date().timeIntervalSinceReferenceDate) -> FocusModeStoreSnapshot? {
+            var info = stat()
+            guard stat(url.path, &info) == 0 else {
+                cachedDocument = nil
+                return nil
+            }
+            let version = FileVersion(info: info)
+            if cachedDocument?.version != version {
+                do {
+                    let root = try JSONSerialization.jsonObject(with: readData(url)) as? [String: Any] ?? [:]
+                    cachedDocument = (version, root)
+                } catch {
+                    cachedDocument = nil
+                    return nil
+                }
+            }
+            // Invalidation records expire even when macOS leaves the assertion file unchanged.
+            return cachedDocument.map { decodeSnapshot($0.root, currentTimestamp: currentTimestamp) }
+        }
     }
 
     private static func transitionToken(
@@ -390,11 +434,11 @@ public final class FocusModeMonitor: ObservableObject {
     }
 
     private func startStorePolling() {
-        let url = statusStoreURL
+        let reader = FocusModeStatusStore.Reader(url: statusStoreURL)
         let interval = storePollingInterval
         storePollingTask = Task { [weak self] in
             while !Task.isCancelled {
-                if let snapshot = await FocusModeStatusStore.loadSnapshot(from: url) {
+                if let snapshot = await reader.loadSnapshot() {
                     guard !Task.isCancelled else { return }
                     self?.consumeStoreSnapshot(snapshot)
                     self?.isAvailable = true

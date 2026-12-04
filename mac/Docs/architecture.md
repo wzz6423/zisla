@@ -35,6 +35,8 @@ The shelf opens an incoming HTTP listener only when the user starts sharing. It 
 
 - AppKit, SwiftUI state, and window control stay on `MainActor`.
 - Downloads, weather, and GitHub requests use actors.
+- `VideoDownloadFaviconStore` shares an in-flight request for each normalized host. A canceled waiter does not cancel the shared request; completion removes it while retaining the existing cache and fallback order.
+- `FocusModeStatusStore.Reader` reuses parsed JSON while the file identity, size and modification/change times stay unchanged. Every poll still evaluates expiry against the current time.
 - AI state written by hooks is monitored through directory filesystem events. Each AI session source compares the latest local session or activity file by mtime and size and reuses the parse cache when nothing changed.
 - Automatic detection reads only structured events, fixed status markers, and activity metadata needed to determine task state. It does not read prompt or answer bodies, and a provider parser failure does not block other providers.
 - AI account allowances are separate provider samples. Antigravity’s Gemini and Claude/GPT pools keep independent reset windows and low-quota notices. Gemini App ordinary-chat allowance uses the same Google account’s saved web Cookie; Gemini CLI keeps its local OAuth source. Missing quotas are never estimated.
@@ -51,6 +53,8 @@ MediaRemote provides the title, artwork, progress, and controls. Process-object 
 ## Recording and application mixing
 
 Screen recording and the application volume mixer are separate from metadata detection. Recording requests Screen Recording and the enabled microphone/camera permissions, stores selected media locally, and manages projects in its selected recording folder. The application mixer uses Core Audio taps on macOS 14.4+ and requires System Audio Recording permission.
+
+Single-track and multitrack GIF exports use `RecordingExportFrameProviding` for frame reading and composition. `RecordingExportGIFWriter` shares the frame loop, progress reporting and finalization; output and save rules remain unchanged.
 
 Replacing the system volume and brightness HUD requires Input Monitoring and Accessibility. Keyboard feedback requires Input Monitoring. App volume mixing uses System Audio Recording. View permission status and open System Settings from Settings → Permissions. Camera and microphone use alerts appear in the collapsed island. Device-use alerts read only activity state. A red slashed microphone shows confirmed mute on the default input. With the mixer open and microphone mute control enabled, existing microphone permission enables a horizontal volume meter that fills with speech loudness and keeps unreached ticks gray. Capture stops when the page closes, the control is disabled, the microphone is muted, the screen locks, or permission is revoked. No audio is saved. The meter fills the available row width with narrow ticks. Use the microphone icon to mute or unmute. The microphone-use alert shows a white icon on the left and only “In Use” on the right, without a close button. Brief activity-state interruptions do not repeat the alert. When the island is expanded, mute and unmute feedback appears inside it.
 

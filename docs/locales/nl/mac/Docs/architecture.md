@@ -35,6 +35,8 @@ De overdrachtsbak opent de HTTP-listener bij het starten van delen. De listener 
 
 - AppKit, SwiftUI-toestand en vensterbediening blijven op `MainActor`.
 - Downloads, weer en GitHub-verzoeken gebruiken actors.
+- `VideoDownloadFaviconStore` deelt de lopende aanvraag per genormaliseerde host. Het annuleren van één wachtende stopt de gedeelde aanvraag niet; na voltooiing verdwijnt de registratie. De cache en terugvalvolgorde blijven behouden.
+- `FocusModeStatusStore.Reader` hergebruikt verwerkte JSON zolang bestandsidentiteit, grootte en wijzigingstijden voor inhoud en status gelijk blijven. Elke controle beoordeelt het verlopen nog steeds op basis van de huidige tijd.
 - AI-status die hooks schrijven wordt via bestandssysteemgebeurtenissen op de map gevolgd. Elke AI-sessiebron vergelijkt wijzigingstijd en grootte van het nieuwste lokale sessie- of activiteitsbestand en gebruikt de parsercache opnieuw als niets veranderde.
 - Automatische detectie leest alleen gestructureerde gebeurtenissen, vaste statusmarkeringen en activiteitsmetadata die nodig zijn om de taakstatus te bepalen. Prompt- en antwoordteksten worden niet gelezen; een parserfout bij één provider blokkeert andere providers niet.
 - AI-accounttegoeden worden per aanbieder gemeten. De Gemini- en Claude/GPT-tegoeden van Antigravity behouden eigen resetvensters en meldingen. Het gewone chattegoed van Gemini App gebruikt de opgeslagen web-Cookie van hetzelfde Google-account; Gemini CLI behoudt de lokale OAuth-bron. Ontbrekende tegoeden worden nooit geschat.
@@ -49,6 +51,8 @@ MediaRemote levert titel, hoes, voortgang en bediening. Procesobjecteigenschappe
 ## Opnemen en applicaties mixen
 
 Schermopname en de applicatievolumemixer staan los van metadatadetectie. Opnemen vraagt Schermopname en de rechten van ingeschakelde microfoon/camera, bewaart gekozen media lokaal en beheert projecten in de gekozen opnamemap. De mixer gebruikt Core Audio-taps op macOS 14.4+ en vereist Systeemaudio-opname.
+
+GIF-exports met één of meerdere sporen gebruiken `RecordingExportFrameProviding` voor het lezen en samenstellen van frames. `RecordingExportGIFWriter` deelt de framelus, voortgang en afronding; uitvoer- en opslagregels blijven gelijk.
 
 Voor het vervangen van de volume- en helderheidsindicator zijn Invoermonitoring en Toegankelijkheid vereist. Toetsenbordindicatoren gebruiken Invoermonitoring. Systeemaudio-opname is vereist voor de appmixer. Bekijk de machtigingen en open Systeeminstellingen via Instellingen → Machtigingen. Meldingen over camera- en microfoongebruik verschijnen op het ingeklapte eiland. Meldingen lezen alleen of een apparaat actief is. Een rood doorgestreepte microfoon bevestigt dat de standaardinvoer is gedempt. Met de mixer open en de microfoondemping ingeschakeld maakt eerder verleende microfoontoegang een horizontale niveaumeter die oplicht met het stemvolume en niet-bereikte streepjes grijs laat mogelijk. De opname stopt bij sluiten van de pagina, uitschakelen van de bediening, dempen, schermvergrendeling of intrekken van toestemming. Er wordt geen audio opgeslagen. De meter vult de beschikbare breedte van de rij met smalle streepjes. Gebruik het microfoonpictogram om het geluid te dempen of weer in te schakelen. De melding voor microfoongebruik toont links een wit pictogram en rechts alleen “In gebruik”, zonder sluitknop. Korte onderbrekingen in de activiteitsstatus laten de melding niet opnieuw verschijnen. Als het eiland is uitgeklapt, verschijnt de bevestiging van dempen of inschakelen binnen het eiland.
 

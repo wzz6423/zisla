@@ -109,6 +109,8 @@ const strings = (value, path) => {
 };
 
 const updatedStrings = (content) => [
+  ['showcase.summaryLede', content.showcase.summaryLede],
+  ['extensions.features.aiManagement.description', content.extensions.features.aiManagement.description],
   ...changedFeatureIds.flatMap((id) => strings(content.extensions.features[id], `extensions.features.${id}`)),
   ...strings(content.showcase.modules.volumeMixer, 'showcase.modules.volumeMixer'),
   ...['aiMonitor', 'keyboardSound', 'mail', 'system', 'download', 'clipboard', 'quickNotes', 'shelf', 'agenda', 'toolbox', 'dashboard'].map((id) =>
@@ -145,6 +147,58 @@ const updatedStrings = (content) => [
   ...strings(content.help, 'help'),
   ['header.navItems.help', content.header.navItems.help],
 ];
+
+test('source coverage and advanced settings are authored across all 17 locales', () => {
+  assert.match(english.showcase.summaryLede, /current source.*not yet released.*installed version.*release notes/);
+  assert.match(english.help.guides.ai.steps[5], /installed CLIs with supported version checks.*Symlink.*File copy.*Sync Skills Now.*off in new configurations/);
+  assert.match(english.help.preferences[6], /Separate.*Merged.*two rows.*both.*Combined Status Icon/);
+  assert.match(english.help.preferences[7], /http, https, socks5 or socks5h.*AI CLI commands.*update checks.*dependency components.*recommended-tool.*media downloads.*host and port/);
+  assert.match(english.help.guides.clipboard.steps[7], /Terminal or iTerm.*silent execution.*Copying alone does not execute.*Automation/);
+  assert.match(english.extensions.features.aiManagement.description, /auto-updates for installed CLIs with supported version checks.*symlink or file copy/);
+  assert.match(english.showcase.modules.system.caption, /Separate, Merged and Combined Status Icon/);
+  assert.match(english.showcase.modules.download.caption, /optional proxy.*media downloads.*AI CLI requests.*managed tools/);
+  assert.match(english.extensions.features.copyAssistant.description, /Explicit actions.*Terminal or iTerm.*background/);
+  const englishArchitecture = readFileSync(new URL('../../mac/Docs/architecture.md', import.meta.url), 'utf8');
+
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale);
+    const scope = authored.showcase?.summaryLede;
+    const skills = authored.help?.guides?.ai?.steps?.[5];
+    const monitor = authored.help?.preferences?.[6];
+    const proxy = authored.help?.preferences?.[7];
+    const shell = authored.help?.guides?.clipboard?.steps?.[7];
+    for (const [name, value] of Object.entries({ scope, skills, monitor, proxy, shell })) {
+      assert.equal(typeof value, 'string', `${locale}: authored ${name}`);
+      assert.ok(value.trim(), `${locale}: nonempty ${name}`);
+    }
+    assert.ok(authored.help.lede.endsWith(scope), `${locale}: help states the same source coverage`);
+    const localization = readFileSync(new URL(
+      `../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url
+    ), 'utf8');
+    for (const key of ['独立', '合并', '合并状态图标']) {
+      const label = localization.match(new RegExp('^"' + key + '" = "([^"]+)";', 'm'))?.[1];
+      assert.ok(label && monitor.includes(label), `${locale}: uses the app's ${key} label`);
+    }
+    const root = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
+    const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
+    for (const path of [root + readme, root + 'mac/' + readme]) {
+      const markdown = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+      for (const copy of [scope, skills, monitor, proxy, shell]) {
+        assert.ok(markdown.includes(copy), `${locale}: ${path} retains feature guidance`);
+      }
+    }
+    const architecture = readFileSync(new URL('../../' + root + 'mac/Docs/' +
+      (locale === 'zh-Hans' ? 'architecture.zh-CN.md' : 'architecture.md'), import.meta.url), 'utf8');
+    for (const name of ['VideoDownloadFaviconStore', 'FocusModeStatusStore.Reader', 'RecordingExportGIFWriter']) {
+      const paragraph = architecture.split('\n').find((line) => line.includes('`' + name + '`'));
+      assert.ok(paragraph, `${locale}: documents ${name}`);
+      if (locale !== 'en') {
+        assert.notEqual(paragraph, englishArchitecture.split('\n').find((line) => line.includes('`' + name + '`')),
+          `${locale}: translated ${name} documentation`);
+      }
+    }
+  }
+});
 
 test('color copy guidance is authored and rendered in all 17 languages', () => {
   assert.equal(siteLocales.length, 17);

@@ -35,6 +35,8 @@ Raf, kullanıcı paylaşımı başlatınca HTTP dinleyicisini açar. Dinleyici W
 
 - AppKit, SwiftUI durumu ve pencere denetimi `MainActor` üzerinde kalır.
 - İndirmeler, hava durumu ve GitHub istekleri actors kullanır.
+- `VideoDownloadFaviconStore`, normalleştirilmiş her ana makine için devam eden isteği paylaşır. Bir bekleyenin iptali ortak isteği iptal etmez; tamamlanınca istek kaydı silinir. Önbellek ve yedek seçenek sırası korunur.
+- `FocusModeStatusStore.Reader`, dosya kimliği, boyutu, içerik değişiklik zamanı ve durum değişiklik zamanı aynı kaldıkça ayrıştırılmış JSON’u yeniden kullanır. Her yoklama, süre dolumunu yine güncel zamana göre değerlendirir.
 - Kancaların yazdığı yapay zekâ durumu, dizinin dosya sistemi olayları üzerinden izlenir. Her yapay zekâ oturum kaynağı, en son yerel oturum veya etkinlik dosyasının değişiklik zamanını ve boyutunu karşılaştırır. Hiçbir şey değişmediyse ayrıştırma önbelleğini yeniden kullanır.
 - Otomatik algılama yalnızca görev durumunu belirlemek için gereken yapılandırılmış olayları, sabit durum işaretlerini ve etkinlik meta verilerini okur. İstem veya yanıt içeriklerini okumaz; bir sağlayıcının ayrıştırma hatası diğer sağlayıcıları engellemez.
 - Yapay zekâ hesap kotaları her sağlayıcıdan ayrı alınır. Antigravity Gemini ve Claude/GPT kotaları ayrı yenilenme pencerelerini ve uyarılarını korur. Gemini App normal sohbet kotası aynı Google hesabının kayıtlı web Cookie bilgisiyle sorgulanır; Gemini CLI yerel OAuth kaynağını korur. Eksik kotalar tahmin edilmez.
@@ -49,6 +51,8 @@ MediaRemote başlık, kapak, ilerleme ve oynatma denetimlerini sağlar. Core Aud
 ## Kayıt ve uygulama karıştırma
 
 Ekran kaydı ve uygulama ses düzeyi karıştırıcısı, meta veri algılamadan ayrıdır. Kayıt, Ekran Kaydı ve açık mikrofon/kamera kaynaklarının izinlerini ister, seçilen medyayı yerel olarak saklar ve projeleri seçilen kayıt klasöründe yönetir. Uygulama karıştırıcısı macOS 14.4+ üzerinde Core Audio taps kullanır ve Sistem Sesi Kaydı izni gerektirir.
+
+Tek ve çok izli GIF dışa aktarımları, kareleri okumak ve birleştirmek için `RecordingExportFrameProviding` kullanır. `RecordingExportGIFWriter` kare döngüsünü, ilerlemeyi ve sonlandırmayı ortaklaştırır; çıktı ve kayıt kuralları değişmez.
 
 Ses ve parlaklık göstergesini değiştirmek için Giriş İzleme ve Erişilebilirlik gerekir. Klavye göstergeleri Giriş İzleme, uygulama karıştırıcısı ise Sistem Sesi Kaydı iznini kullanır. İzin durumunu görmek ve Sistem Ayarları’nı açmak için Ayarlar → İzinler yolunu kullanın. Kamera ve mikrofon kullanım uyarıları daraltılmış adada görünür. Uyarılar yalnızca aygıtın kullanım durumunu okur. Üzeri çizili kırmızı mikrofon, varsayılan girişin susturulduğunu doğrular. Karıştırıcı açıkken ve mikrofon susturma denetimi etkinken, önceden verilmiş mikrofon izni konuşma sesine göre dolan ve ulaşılmayan çizgileri gri kalan yatay bir seviye göstergesini gösterir. Sayfa kapatıldığında, denetim kapatıldığında, mikrofon susturulduğunda, ekran kilitlendiğinde veya izin kaldırıldığında yakalama durur. Ses kaydedilmez. Gösterge, dar çizgilerle satırın kullanılabilir genişliğini doldurur. Mikrofonu susturmak veya yeniden açmak için mikrofon simgesini kullanın. Mikrofon kullanım uyarısı solda beyaz bir simge, sağda yalnızca “Kullanımda” gösterir; kapatma düğmesi yoktur. Kullanım durumundaki kısa kesintiler uyarıyı yinelemez. Ada genişletildiğinde mikrofonu susturma veya yeniden açma onayı adanın içinde görünür.
 

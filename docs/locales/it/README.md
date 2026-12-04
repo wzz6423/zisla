@@ -4,6 +4,8 @@
 
 **zisla è uno spazio di lavoro nativo per macOS che compare quando serve e si ritira quando hai finito.** Sposta il puntatore al centro del bordo superiore dello schermo per aprire un unico accesso leggero alle attività AI, ai media, al trasferimento di file, ai download e alle utilità del desktop. Gli schermi senza notch usano la stessa area di stato simulata.
 
+Queste funzioni rispecchiano il codice sorgente attuale e includono implementazioni non ancora pubblicate. Consulta le note della versione installata per verificarne la disponibilità.
+
 L'implementazione attuale richiede **macOS 14+**. Apple Silicon è la configurazione supportata; i pacchetti di rilascio Intel possono funzionare, ma la compatibilità non è garantita.
 
 [Guarda la presentazione completa — 2:40 · 1080p / 60 fps](https://wzz6423.github.io/zisla/media/zisla-launch-1080p60.mp4)
@@ -66,7 +68,12 @@ L'isola contiene 12 moduli: Home, Trasferimento, Appunti, Monitoraggio AI, Suoni
 
 - Cerca con la tastiera moduli dell’isola, interruttori, impostazioni e strumenti. La tavolozza dei comandi è attiva per impostazione predefinita. Il suo interruttore si trova in Impostazioni → Funzioni → Finestra. Configura la scorciatoia e Comandi rapidi Apple in Impostazioni → Info → Altri, ultima pagina del gruppo Info. Le scelte e le scorciatoie salvate vengono mantenute. La tavolozza segue l’impostazione dell’isola per il vetro smerigliato o Liquid Glass, con la parte superiore nera e quella inferiore traslucida. [Tavolozza dei comandi](https://wzz6423.github.io/zisla/help.html?lang=it#guide-command-palette)
 
-La [guida utente](https://wzz6423.github.io/zisla/help.html?lang=it#help) offre guide passo dopo passo: appunti, cattura, scaffale, riunioni, AI, strumenti media, riepiloghi giornalieri, note del desktop/anteprime delle finestre, elementi fissati sulla Scrivania e riproduzione/mixer. La [guida macOS](mac/README.md#posizioni-di-salvataggio) elenca cartelle di output e dipendenze.
+- In Impostazioni → AI → CLI e Skills, attiva, se necessario, gli aggiornamenti automatici per i CLI installati che supportano il controllo delle versioni. In Skills, scegli le destinazioni e “Link simbolico” o “Copia dei file”; usa “Sincronizza Skills Ora” per aggiornare le copie. Aggiornamenti automatici e destinazioni sono disattivati nelle nuove configurazioni.
+- In Impostazioni → Informazioni di sistema, attiva “Separato”, “Combinato” (due righe) o entrambi. “Icona di stato combinata” riunisce batteria, Wi-Fi e una metrica in tempo reale; un clic apre il monitoraggio del sistema. Anche le isole in posizione personalizzata possono mostrare queste icone.
+- In Impostazioni → Rete, attiva un proxy http, https, socks5 o socks5h per comandi e controlli degli aggiornamenti dei CLI IA, gestione delle dipendenze e degli strumenti consigliati, e download multimediali. Lo stato della connessione verifica host e porta del proxy.
+- Dopo aver copiato un comando shell, scegli “Esegui in primo piano” per eseguirlo in Terminal o iTerm, oppure “Esegui in background” per l’esecuzione silenziosa. La sola copia non lo esegue. L’esecuzione in primo piano può richiedere l’autorizzazione Automazione.
+
+[guida utente](https://wzz6423.github.io/zisla/help.html?lang=it#help) — La guida utente descrive i punti di accesso, i passaggi, i permessi e le posizioni di salvataggio. La [guida macOS](mac/README.md#posizioni-di-salvataggio) elenca cartelle di output e dipendenze.
 
 ## Iniziare
 

@@ -4,6 +4,8 @@
 
 **zisla is een native macOS-werkplek die verschijnt wanneer je haar nodig hebt en daarna uit beeld gaat.** Beweeg de aanwijzer naar het midden van de bovenrand om één lichte toegang te openen voor AI-werk, media, bestandsoverdracht, downloads en desktopgereedschap. Schermen zonder notch gebruiken hetzelfde nagebootste statusgebied.
 
+Deze functies weerspiegelen de huidige broncode, inclusief nog niet uitgebrachte ontwikkelingen. Raadpleeg de uitgaveopmerkingen van je geïnstalleerde versie voor de beschikbaarheid.
+
 De huidige implementatie vereist **macOS 14+**. Apple Silicon is de ondersteunde configuratie; Intel-releasepakketten kunnen werken, maar compatibiliteit is niet gegarandeerd.
 
 [Bekijk de volledige rondleiding — 2:40 · 1080p / 60 fps](https://wzz6423.github.io/zisla/media/zisla-launch-1080p60.mp4)
@@ -66,7 +68,12 @@ Het eiland heeft 12 modules: Home, Overdracht, Klembord, AI-monitor, Toetsenbord
 
 - Zoek met het toetsenbord naar eilandmodules, schakelaars, instellingen en hulpmiddelen. Het Opdrachtenpalet is standaard ingeschakeld. De hoofdschakelaar staat onder Instellingen → Functies → Venster. Stel de toetscombinatie en Apple Opdrachten in via Instellingen → Info → Overig, de laatste pagina in de groep Info. Opgeslagen keuzes en toetscombinaties blijven behouden. Het palet volgt de eilandinstelling voor mat glas of Liquid Glass, met een zwarte bovenkant en een doorschijnende onderkant. [Opdrachtenpalet](https://wzz6423.github.io/zisla/help.html?lang=nl#guide-command-palette)
 
-De [gebruikershulp](https://wzz6423.github.io/zisla/help.html?lang=nl#help) bevat stapsgewijze gidsen: klembord, schermafbeeldingen/opnames, plank, vergaderingen, AI, mediatools, dagoverzichten, desktopnotities/venstervoorbeelden, vastgemaakte bureaubladitems en afspelen/mixen. De [macOS-gids](mac/README.md#opslaglocaties) beschrijft uitvoermappen en afhankelijkheden.
+- Schakel bij Instellingen → AI → CLI en Skills naar behoefte automatische updates in voor geïnstalleerde CLI’s met ondersteuning voor versiecontroles. Kies bij Skills de bestemmingen en “Symbolische link” of “Bestanden kopiëren”; gebruik “Synchroniseer Skills nu” om kopieën bij te werken. Automatische updates en synchronisatiebestemmingen staan uit bij nieuwe configuraties.
+- Schakel bij Instellingen → Systeeminformatie “Afzonderlijk”, “Samengevoegd” (twee rijen) of beide in. “Gecombineerd statuspictogram” bundelt batterij, wifi en een actuele meetwaarde; klik erop om systeembewaking te openen. Eilanden op een aangepaste positie kunnen deze pictogrammen ook tonen.
+- Schakel bij Instellingen → Netwerk een http-, https-, socks5- of socks5h-proxy in voor AI-CLI-opdrachten en updatecontroles, beheer van afhankelijkheden en aanbevolen hulpmiddelen, en mediadownloads. De verbindingsstatus controleert de host en poort van de proxy.
+- Kies na het kopiëren van een shellopdracht “Op voorgrond uitvoeren” voor Terminal of iTerm, of “Op achtergrond uitvoeren” voor stille uitvoering. Alleen kopiëren voert niets uit. Uitvoering op de voorgrond kan toestemming voor Automatisering vragen.
+
+[gebruikershulp](https://wzz6423.github.io/zisla/help.html?lang=nl#help) — De gebruikershulp beschrijft ingangen, stappen, machtigingen en opslaglocaties. De [macOS-gids](mac/README.md#opslaglocaties) beschrijft uitvoermappen en afhankelijkheden.
 
 ## Aan de slag
 

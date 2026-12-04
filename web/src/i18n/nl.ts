@@ -63,7 +63,7 @@ export const nl = createCatalog({
     ariaLabel: 'Functiecatalogus van zisla',
     summaryMono: '{modules} MODULES / {groups} WORKFLOWS',
     summaryLede:
-      'Van workflows bovenaan tot lokale tools: elke taak die je echt kunt uitvoeren staat hier beschreven.',
+      "Deze functies weerspiegelen de huidige broncode, inclusief nog niet uitgebrachte ontwikkelingen. Raadpleeg de uitgaveopmerkingen van je geïnstalleerde versie voor de beschikbaarheid.",
     summaryNote:
       '{modules} modules bovenaan en {features} zelfstandige functies, van venstervoorbeelden en opnamen tot AI-beheer en aanbevolen apps.',
     groupNames: {
@@ -107,7 +107,7 @@ export const nl = createCatalog({
       download: {
         name: 'Downloader',
         caption:
-          'Plak een link of laat zisla links uit het klembord herkennen zodra de functie is ingeschakeld. Kies video of audio en download naar de standaardmap of een map naar keuze. Ondersteunde links tonen bron, live voortgang en voltooiingsstatus. Kies de downloadmap onder Instellingen → Opslaglocatie, los van schermafbeeldingen en opnamen. Bilibili-links downloaden het gekozen videodeel. Beheer onderdelen via Instellingen → Vereiste componenten en kies desgewenst dagelijkse updates voor al geïnstalleerde onderdelen. De officiële yt-dlp-component bevat browserimitatie. Zisla controleert dit offline vóór installatie of vervanging; curl-impersonate hoeft niet apart te worden geïnstalleerd.',
+          "Plak een link of laat zisla links uit het klembord herkennen zodra de functie is ingeschakeld. Kies video of audio en download naar de standaardmap of een map naar keuze. Ondersteunde links tonen bron, live voortgang en voltooiingsstatus. Kies de downloadmap onder Instellingen → Opslaglocatie, los van schermafbeeldingen en opnamen. Bilibili-links downloaden het gekozen videodeel. Beheer onderdelen via Instellingen → Vereiste componenten en kies desgewenst dagelijkse updates voor al geïnstalleerde onderdelen. De officiële yt-dlp-component bevat browserimitatie. Zisla controleert dit offline vóór installatie of vervanging; curl-impersonate hoeft niet apart te worden geïnstalleerd. Een optionele proxy ondersteunt mediadownloads, AI-CLI-verzoeken en beheerde hulpmiddelen.",
         points: ['Video- / audiomodi', 'Standaard- of eigen map', 'Bron en live voortgang'],
       },
       agenda: {
@@ -142,7 +142,7 @@ export const nl = createCatalog({
       system: {
         name: 'Systeemstatus',
         caption:
-          'Bewaakt CPU, GPU, geheugen, schijf, netwerk, ventilatoren en beschikbare NVMe-SMART-temperatuur. Bekijk geschiedenis per minuut voor een datumbereik, exporteer .xlsx of wis het in Instellingen. Controleer batterijconditie, cycli, temperatuur, capaciteit, apparaten in de buurt en openbare IPv4/IPv6. Kies automatische energiemodi voor netstroom en batterij, optioneel met energiebesparing bij 20% of minder. Laad direct tot 100% wanneer macOS dat aanbiedt. Controleer caches, logs, achtergebleven voorkeuren en verweesde AI-werkruimten voor je ze naar de prullenmand verplaatst; optioneel opruimen kan elke 7, 15 of 30 dagen. Gepland opruimen staat standaard uit; kies alleen vertrouwde items of alle verwerkbare items, ook die nog beoordeeld moeten worden. Voer opruimen op de achtergrond uit met voortgang en resultaten in het eiland. Vind dubbele appinstallaties en resten van applicatie-updates.',
+          "Bewaakt CPU, GPU, geheugen, schijf, netwerk, ventilatoren en beschikbare NVMe-SMART-temperatuur. Bekijk geschiedenis per minuut voor een datumbereik, exporteer .xlsx of wis het in Instellingen. Controleer batterijconditie, cycli, temperatuur, capaciteit, apparaten in de buurt en openbare IPv4/IPv6. Kies automatische energiemodi voor netstroom en batterij, optioneel met energiebesparing bij 20% of minder. Laad direct tot 100% wanneer macOS dat aanbiedt. Controleer caches, logs, achtergebleven voorkeuren en verweesde AI-werkruimten voor je ze naar de prullenmand verplaatst; optioneel opruimen kan elke 7, 15 of 30 dagen. Gepland opruimen staat standaard uit; kies alleen vertrouwde items of alle verwerkbare items, ook die nog beoordeeld moeten worden. Voer opruimen op de achtergrond uit met voortgang en resultaten in het eiland. Vind dubbele appinstallaties en resten van applicatie-updates. Bewakingspictogrammen kunnen apart, in twee rijen of als gecombineerd statuspictogram verschijnen.",
         points: ['Monitoring op chipniveau', 'Geschiedenisgrafieken en .xlsx-export', 'Controleren vóór verplaatsen naar prullenmand'],
       },
     },
@@ -237,13 +237,13 @@ export const nl = createCatalog({
       copyAssistant: {
         title: 'Snelle acties en volgende stappen',
         description:
-          'Na inschakelen worden gekopieerde tekst, links, bestanden of afbeeldingen in een aparte balk getoond, met opties om te openen, in Finder te tonen, te zoeken, vertalen, berekenen of opslaan — alleen na jouw bevestiging. Open de bestandsmap via snelle acties na een browserdownload of AirDrop-overdracht. Ondersteunt standaard en zelfgekozen Chrome-downloadmappen, met een aparte schakelaar naast de downloadvoortgang. IP-adressen hebben aparte acties voor opzoeken en links openen. Conversies herkennen kleine munteenheden; de catalogus bevat Emoji 18.0. Opgeslagen tekst en afbeeldingen gebruiken de aparte map voor snelle acties onder Instellingen → Opslaglocatie. Als een app niet opent, kunnen Snelle acties de integriteit, handtekening en het macOS-beveiligingsbeleid controleren. Na geslaagde controles kunnen ze quarantainekenmerken verwijderen en de app openen. Wijzig de actievolgorde per herkend type in Instellingen → Snelle acties. Bedragen ondersteunen regionale valutasymbolen en valutacodes met een voorvoegsel. Commandodetectie ondersteunt here-documenten. Kies Yuanbao Zoeken of een andere zoekmachine in Instellingen → Snelle acties → Zoekmachine. Ze kunnen ook gekopieerde trefwoorden opzoeken in Snelle notities en de klembordgeschiedenis (zonder exacte zelfmatches) volgens de Overeenkomstprioriteit (Eerst Snelle notities of Eerst klembord) in Instellingen → Snelle acties, en de gevonden tekst kopiëren om zelf te plakken. “Melden wanneer macOS een app niet kan openen” staat standaard aan en vereist toestemming voor Toegankelijkheid.',
+          "Na inschakelen worden gekopieerde tekst, links, bestanden of afbeeldingen in een aparte balk getoond, met opties om te openen, in Finder te tonen, te zoeken, vertalen, berekenen of opslaan — alleen na jouw bevestiging. Open de bestandsmap via snelle acties na een browserdownload of AirDrop-overdracht. Ondersteunt standaard en zelfgekozen Chrome-downloadmappen, met een aparte schakelaar naast de downloadvoortgang. IP-adressen hebben aparte acties voor opzoeken en links openen. Conversies herkennen kleine munteenheden; de catalogus bevat Emoji 18.0. Opgeslagen tekst en afbeeldingen gebruiken de aparte map voor snelle acties onder Instellingen → Opslaglocatie. Als een app niet opent, kunnen Snelle acties de integriteit, handtekening en het macOS-beveiligingsbeleid controleren. Na geslaagde controles kunnen ze quarantainekenmerken verwijderen en de app openen. Wijzig de actievolgorde per herkend type in Instellingen → Snelle acties. Bedragen ondersteunen regionale valutasymbolen en valutacodes met een voorvoegsel. Commandodetectie ondersteunt here-documenten. Kies Yuanbao Zoeken of een andere zoekmachine in Instellingen → Snelle acties → Zoekmachine. Ze kunnen ook gekopieerde trefwoorden opzoeken in Snelle notities en de klembordgeschiedenis (zonder exacte zelfmatches) volgens de Overeenkomstprioriteit (Eerst Snelle notities of Eerst klembord) in Instellingen → Snelle acties, en de gevonden tekst kopiëren om zelf te plakken. “Melden wanneer macOS een app niet kan openen” staat standaard aan en vereist toestemming voor Toegankelijkheid. Met een bewuste actie voer je gekopieerde shellopdrachten uit in Terminal of iTerm, of stil op de achtergrond.",
         detail: 'Lokale herkenning · Notitie- & klembordmatch · Command+N standaard',
       },
       aiManagement: {
         title: 'AI-CLI- en Skills-beheer',
         description:
-          'Detecteer, installeer, werk AI-CLI’s bij en verwijder ze via Instellingen, en bekijk en beheer lokale Skills zodat je minder tussen terminals hoeft te wisselen.',
+          "Detecteer, installeer, werk AI-CLI’s bij en verwijder ze via Instellingen, en bekijk en beheer lokale Skills zodat je minder tussen terminals hoeft te wisselen. Kies automatische updates voor geïnstalleerde CLI’s met ondersteuning voor versiecontroles en synchroniseer Skills via symbolische koppelingen of kopieën.",
         detail: 'Detecteren en installeren · Bijwerken en verwijderen · Lokale Skills',
       },
       pet: {
@@ -312,7 +312,7 @@ export const nl = createCatalog({
   },
   help: {
     "title": "Begin met zisla",
-    "lede": "Kies een taak en volg toegang, stappen, rechten en opslaglocatie.",
+    "lede": "Kies een taak en volg toegang, stappen, rechten en opslaglocatie. Deze functies weerspiegelen de huidige broncode, inclusief nog niet uitgebrachte ontwikkelingen. Raadpleeg de uitgaveopmerkingen van je geïnstalleerde versie voor de beschikbaarheid.",
     "labels": {
       "entry": "Toegang",
       "shortcuts": "Sneltoetsen",
@@ -345,7 +345,8 @@ export const nl = createCatalog({
           "Klik met rechts op de afbeelding om tekst te herkennen of te kopiëren; je kunt lopende herkenning annuleren. Herkenning op de achtergrond kopieert tekst niet automatisch.",
           "Plak in de doelapp; kies bij een nieuwe kopie de volgende actie in het actievenster.",
           "Kies de zoekmachine bij Instellingen → Snelle acties → Zoekmachine. Als in macOS het vasteland van China als regio is ingesteld, is Yuanbao Zoeken de standaard. In andere regio’s is dat Google. Bij een update blijft je opgeslagen keuze behouden.",
-          "Schakel in Instellingen → Snelle acties ‘Snelle notities- en klembordovereenkomst’ in en kies de Overeenkomstprioriteit (Eerst Snelle notities of Eerst klembord). Kopieer een trefwoord om de eerste treffer te zien (zonder identieke tekst); bevestigen kopieert het resultaat naar het klembord om handmatig te plakken."
+          "Schakel in Instellingen → Snelle acties ‘Snelle notities- en klembordovereenkomst’ in en kies de Overeenkomstprioriteit (Eerst Snelle notities of Eerst klembord). Kopieer een trefwoord om de eerste treffer te zien (zonder identieke tekst); bevestigen kopieert het resultaat naar het klembord om handmatig te plakken.",
+          "Kies na het kopiëren van een shellopdracht “Op voorgrond uitvoeren” voor Terminal of iTerm, of “Op achtergrond uitvoeren” voor stille uitvoering. Alleen kopiëren voert niets uit. Uitvoering op de voorgrond kan toestemming voor Automatisering vragen."
         ],
         "shortcuts": "Command+1…9 en Command+0 volgen de actievolgorde. Nieuwe instellingen voegen Command+N toe voor de eerste actie; Command+Delete sluit. Opgeslagen of gewiste toetsen blijven behouden.",
         "permissions": "Geschiedenis en herkenning zijn lokaal. Modificatietoets/muis vereist Invoercontrole; de optionele kopieerbeweging Toegankelijkheid. Vertaling gebruikt de gekozen dienst.",
@@ -435,7 +436,8 @@ export const nl = createCatalog({
           "Schakel bewaking voor de gewenste aanbieder in en kies bewaking en weergave van Antigravity Gemini en Claude/GPT afzonderlijk. Meld je voor Gemini App met hetzelfde Google-account aan op gemini.google.com/usage en sla de Cookie op onder Webtegoed-inloggegevens; selecteer Gemini CLI apart.",
           "Bekijk meet-/hersteltijd en waarschuwingen; open de geschiedenis of exporteer .xlsx.",
           "AI-bewaking toont bots van Rakazo Desktop die actief zijn. Zisla importeert het opgeslagen tokenverbruik van de native installatie onder Pi, ook als de desktopapp is gesloten. Grok Build importeert voltooide beurten uit ~/.grok/sessions. De oorspronkelijke datums en modellen blijven behouden; nieuwe scans tellen het gebruik niet dubbel.",
-          "Statuskaarten die via zislactl worden verstuurd, verschijnen direct onder Home op het eiland, met optioneel een snelle actie. Gebruik card-update om de kaart met dezelfde ID bij te werken, card-list om actieve kaarten te tonen en card-remove om een kaart te verwijderen. Een kaart blijft zichtbaar tot deze vervalt of wordt verwijderd."
+          "Statuskaarten die via zislactl worden verstuurd, verschijnen direct onder Home op het eiland, met optioneel een snelle actie. Gebruik card-update om de kaart met dezelfde ID bij te werken, card-list om actieve kaarten te tonen en card-remove om een kaart te verwijderen. Een kaart blijft zichtbaar tot deze vervalt of wordt verwijderd.",
+          "Schakel bij Instellingen → AI → CLI en Skills naar behoefte automatische updates in voor geïnstalleerde CLI’s met ondersteuning voor versiecontroles. Kies bij Skills de bestemmingen en “Symbolische link” of “Bestanden kopiëren”; gebruik “Synchroniseer Skills nu” om kopieën bij te werken. Automatische updates en synchronisatiebestemmingen staan uit bij nieuwe configuraties."
         ],
         "shortcuts": "Gebruik monitor of Instellingen; geen vaste globale toets nodig. zislactl gebruikt gedocumenteerde argumenten.",
         "permissions": "Lokale detectie leest gestructureerde status. Limietcontrole benadert de aanbieder; optionele AI-bewerking gebruikt het gekozen model of CLI.",
@@ -571,7 +573,9 @@ export const nl = createCatalog({
       "Schakel schudden tijdens slepen in om de plank te tonen. Contextnotities gebruiken een eigen vastgehouden toets.",
       "Kies audio-uitvoer in het mediagebied en automatische bron of favoriete speler in instellingen. Dit wijst apps geen aparte apparaten toe.",
       "Toetsgeluiden en typstatistiek zijn onafhankelijk en gebruiken Invoercontrole. De appmixer vereist macOS 14.4+ en systeemaudio-opname.",
-      "Het dagoverzicht biedt 8 sjablonen, voorbeeld en handmatige of dagelijkse PNG-export met eigen map."
+      "Het dagoverzicht biedt 8 sjablonen, voorbeeld en handmatige of dagelijkse PNG-export met eigen map.",
+      "Schakel bij Instellingen → Systeeminformatie “Afzonderlijk”, “Samengevoegd” (twee rijen) of beide in. “Gecombineerd statuspictogram” bundelt batterij, wifi en een actuele meetwaarde; klik erop om systeembewaking te openen. Eilanden op een aangepaste positie kunnen deze pictogrammen ook tonen.",
+      "Schakel bij Instellingen → Netwerk een http-, https-, socks5- of socks5h-proxy in voor AI-CLI-opdrachten en updatecontroles, beheer van afhankelijkheden en aanbevolen hulpmiddelen, en mediadownloads. De verbindingsstatus controleert de host en poort van de proxy."
     ]
   },
   download: {

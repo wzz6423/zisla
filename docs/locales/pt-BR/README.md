@@ -4,6 +4,8 @@
 
 **zisla é um espaço de trabalho nativo do macOS que aparece quando você precisa e depois sai do caminho.** Mova o ponteiro para o centro superior da tela para abrir um lugar leve para trabalhos de IA ativos, mídia, transferência de arquivos, downloads e utilitários da área de trabalho. Telas sem recorte usam a mesma área de status simulada.
 
+Estes recursos refletem o código-fonte atual, incluindo implementações ainda não lançadas. Consulte as notas da versão instalada para verificar a disponibilidade.
+
 Implementação atual: **macOS 14+**. Apple Silicon é a configuração compatível; pacotes para Intel podem funcionar, mas a compatibilidade não é garantida.
 
 [Assista ao tour completo de recursos — 2:40 · 1080p / 60 fps](https://wzz6423.github.io/zisla/media/zisla-launch-1080p60.mp4)
@@ -66,7 +68,12 @@ A ilha tem 12 módulos: Início, Transferência, Área de transferência, Monito
 
 - Pesquise pelo teclado módulos da ilha, opções, ajustes e ferramentas. A Paleta de comandos fica ativada por padrão. Seu interruptor está em Ajustes → Recursos → Janela. Configure o atalho e Atalhos da Apple em Ajustes → Informações → Outros, a última página do grupo Informações. As escolhas e os atalhos salvos são mantidos. A paleta segue o ajuste de vidro fosco ou Liquid Glass da ilha, com a parte superior preta e a inferior translúcida. [Paleta de comandos](https://wzz6423.github.io/zisla/help.html?lang=pt-BR#guide-command-palette)
 
-A [ajuda ao usuário](https://wzz6423.github.io/zisla/help.html?lang=pt-BR#help) oferece guias passo a passo: área de transferência, captura, prateleira, reuniões, IA, ferramentas de mídia, resumos diários, notas da área de trabalho/prévias de janelas, itens fixados na mesa e reprodução/mixagem. O [guia macOS](mac/README.md) lista pastas e dependências.
+- Em Ajustes → AI → CLI e Skills, ative conforme necessário as atualizações automáticas dos CLIs instalados com suporte à verificação de versões. Em Skills, escolha os destinos e “Link simbólico” ou “Cópia de arquivos”; use “Sincronizar Skills Agora” para atualizar as cópias. Atualizações automáticas e destinos de sincronização ficam desativados em novas configurações.
+- Em Ajustes → Informações do sistema, ative “Separado”, “Combinado” (duas linhas) ou ambos. “Ícone de status combinado” reúne bateria, Wi-Fi e uma métrica ao vivo; clique para abrir o monitoramento do sistema. Ilhas com posição personalizada também podem mostrar esses ícones.
+- Em Ajustes → Rede, ative um proxy http, https, socks5 ou socks5h para comandos e verificações de atualização dos CLIs de IA, gerenciamento de dependências e ferramentas recomendadas, e downloads de mídia. O status da conexão verifica o host e a porta do proxy.
+- Após copiar um comando de shell, escolha “Executar em primeiro plano” para executá-lo no Terminal ou iTerm, ou “Executar em segundo plano” para execução silenciosa. Copiar não executa o comando. A execução em primeiro plano pode solicitar permissão de Automação.
+
+[ajuda ao usuário](https://wzz6423.github.io/zisla/help.html?lang=pt-BR#help) — A ajuda apresenta os pontos de acesso, as etapas, as permissões e os locais de salvamento. O [guia macOS](mac/README.md) lista pastas e dependências.
 
 ## Primeiros passos
 

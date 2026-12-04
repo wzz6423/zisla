@@ -62,7 +62,7 @@ export const en: SiteContent = {
     ariaLabel: 'zisla feature catalogue',
     summaryMono: '{modules} MODULES / {groups} WORKFLOWS',
     summaryLede:
-      'From top-of-screen workflows to local tools, every task you can actually complete is spelled out here.',
+      "These features reflect the current source, including work not yet released. Check your installed version’s release notes for availability.",
     summaryNote:
       '{modules} top-of-screen modules and {features} standalone capabilities, from window previews and capture to AI management and recommended apps.',
     groupNames: {
@@ -106,7 +106,7 @@ export const en: SiteContent = {
       download: {
         name: 'Downloader',
         caption:
-          'Paste a link, or let zisla pick links up from the clipboard once enabled. Choose an available video or audio format, and use Cookies from an installed browser when a Douyin download needs them. Download to the default or a folder of your choice, with a source icon, live progress and a completion state. Set the download folder in Settings → Save Location independently of screenshots and recordings. Bilibili links download the selected part. Manage required components in Settings → Dependency Components, with optional daily updates for installed components. The official yt-dlp component includes browser impersonation. Zisla checks it offline before installation or replacement; curl-impersonate needs no separate installation.',
+          "Paste a link, or let zisla pick links up from the clipboard once enabled. Choose an available video or audio format, and use Cookies from an installed browser when a Douyin download needs them. Download to the default or a folder of your choice, with a source icon, live progress and a completion state. Set the download folder in Settings → Save Location independently of screenshots and recordings. Bilibili links download the selected part. Manage required components in Settings → Dependency Components, with optional daily updates for installed components. The official yt-dlp component includes browser impersonation. Zisla checks it offline before installation or replacement; curl-impersonate needs no separate installation. An optional proxy supports media downloads, AI CLI requests and managed tools.",
         points: ['Choose video or audio formats', 'Douyin browser Cookies', 'Source icon and live progress'],
       },
       agenda: {
@@ -141,7 +141,7 @@ export const en: SiteContent = {
       system: {
         name: 'System status',
         caption:
-          'Monitor CPU, GPU, memory, disk, network, fans and available NVMe SMART temperature. View minute-level history for any date range, export .xlsx or clear it in Settings. Check battery health, cycle count, temperature, capacity and nearby device levels, plus public IPv4 and IPv6. Choose automatic power modes for plugged-in and battery use, with optional Low Power Mode at 20% or below. Charge to 100% immediately when macOS offers it. Review caches, logs, preference leftovers and orphaned AI workspaces before moving them to Trash; optional cleanup runs every 7, 15 or 30 days. Scheduled cleanup is off by default; choose trusted items only or all actionable items, including those needing review. Run cleanup in the background with island progress and results. Find duplicate application installations and leftovers from application updates.',
+          "Monitor CPU, GPU, memory, disk, network, fans and available NVMe SMART temperature. View minute-level history for any date range, export .xlsx or clear it in Settings. Check battery health, cycle count, temperature, capacity and nearby device levels, plus public IPv4 and IPv6. Choose automatic power modes for plugged-in and battery use, with optional Low Power Mode at 20% or below. Charge to 100% immediately when macOS offers it. Review caches, logs, preference leftovers and orphaned AI workspaces before moving them to Trash; optional cleanup runs every 7, 15 or 30 days. Scheduled cleanup is off by default; choose trusted items only or all actionable items, including those needing review. Run cleanup in the background with island progress and results. Find duplicate application installations and leftovers from application updates. Monitor icons support Separate, Merged and Combined Status Icon layouts.",
         points: ['Chip-level monitoring', 'History charts and .xlsx export', 'Review before moving to Trash'],
       },
     },
@@ -235,13 +235,13 @@ export const en: SiteContent = {
       copyAssistant: {
         title: 'Quick Actions and smart next steps',
         description:
-          'Once enabled, copied text, links, files or images are previewed in a separate bar at the top of the screen. It recognises links, locally installed app names and emoji names, and can convert copied currency amounts at current exchange rates; every next step is carried out only after you confirm. Open the containing folder through Quick Actions after a browser download or AirDrop transfer. Supports default and chosen Chrome download folders, with a separate switch from download progress. IP addresses have separate lookup and open-link actions. Currency conversion recognises local minor units, and the emoji catalogue includes Emoji 18.0. Saved text and images use the separate Quick Actions folder in Settings → Save Location. When an app will not open, Quick Actions can check its integrity, signature and macOS security policy, then remove quarantine flags and open it after the checks pass. Reorder actions for each recognised type in Settings → Quick Actions. Currency amounts support regional symbols and prefixed currency codes. Command detection supports here-documents. Choose Yuanbao Search or another search engine in Settings → Quick Actions → Search Engine. It can also match copied keywords against Quick Notes and clipboard history (excluding exact self-matches) using your Match Priority (Quick Notes First or Clipboard First) in Settings → Quick Actions, and copy the matched entry to the clipboard for you to paste. “Notify When macOS Cannot Open an App” is on by default and requires Accessibility permission.',
+          "Once enabled, copied text, links, files or images are previewed in a separate bar at the top of the screen. It recognises links, locally installed app names and emoji names, and can convert copied currency amounts at current exchange rates; every next step is carried out only after you confirm. Open the containing folder through Quick Actions after a browser download or AirDrop transfer. Supports default and chosen Chrome download folders, with a separate switch from download progress. IP addresses have separate lookup and open-link actions. Currency conversion recognises local minor units, and the emoji catalogue includes Emoji 18.0. Saved text and images use the separate Quick Actions folder in Settings → Save Location. When an app will not open, Quick Actions can check its integrity, signature and macOS security policy, then remove quarantine flags and open it after the checks pass. Reorder actions for each recognised type in Settings → Quick Actions. Currency amounts support regional symbols and prefixed currency codes. Command detection supports here-documents. Choose Yuanbao Search or another search engine in Settings → Quick Actions → Search Engine. It can also match copied keywords against Quick Notes and clipboard history (excluding exact self-matches) using your Match Priority (Quick Notes First or Clipboard First) in Settings → Quick Actions, and copy the matched entry to the clipboard for you to paste. “Notify When macOS Cannot Open an App” is on by default and requires Accessibility permission. Explicit actions run copied shell commands in Terminal or iTerm, or silently in the background.",
         detail: 'On-device recognition · Quick Notes & clipboard match · Command+N by default',
       },
       aiManagement: {
         title: 'AI CLI and Skills management',
         description:
-          'Detect, install, update and remove popular AI CLIs from Settings, and review and manage local Skills, so you switch between terminals and tools less often.',
+          "Detect, install, update and remove popular AI CLIs from Settings, and review and manage local Skills, so you switch between terminals and tools less often. Choose auto-updates for installed CLIs with supported version checks and sync Skills by symlink or file copy.",
         detail: 'Detect and install · Update and remove · Local Skills',
       },
       pet: {
@@ -325,7 +325,7 @@ export const en: SiteContent = {
   },
   help: {
     "title": "Start using zisla",
-    "lede": "Choose a task. Follow its entry point, steps, permissions and save location.",
+    "lede": "Choose a task. Follow its entry point, steps, permissions and save location. These features reflect the current source, including work not yet released. Check your installed version’s release notes for availability.",
     "labels": {
       "entry": "Entry point",
       "shortcuts": "Shortcuts",
@@ -358,7 +358,8 @@ export const en: SiteContent = {
           "Right-click the image to recognize or copy its text; cancel while recognition is running if needed. Background recognition does not copy text automatically.",
           "Paste into the destination app; for a new copy, choose an action in the Quick Actions popup.",
           "Choose a search engine in Settings → Quick Actions → Search Engine. The default search engine is Yuanbao Search when the macOS region is mainland China and Google elsewhere. Upgrades keep the saved search engine.",
-          "In Settings → Quick Actions, enable Quick Notes and Clipboard Match and set Match Priority (Quick Notes First or Clipboard First). Copying a keyword surfaces the first matching entry (excluding exact self-matches); confirming copies the matched content to the clipboard so you can paste it manually."
+          "In Settings → Quick Actions, enable Quick Notes and Clipboard Match and set Match Priority (Quick Notes First or Clipboard First). Copying a keyword surfaces the first matching entry (excluding exact self-matches); confirming copies the matched content to the clipboard so you can paste it manually.",
+          "After copying a shell command, choose “Run in Foreground” for Terminal or iTerm, or “Run in Background” for silent execution. Copying alone does not execute it. Foreground execution may request Automation access."
         ],
         "shortcuts": "Command+1…9, then Command+0 follow popup action order. New configurations also use Command+N for the first action; Command+Delete closes it. Saved custom or cleared triggers are retained.",
         "permissions": "History and recognition run locally. Modifier-only/mouse triggers need Input Monitoring; the optional copy gesture needs Accessibility. Translation uses the selected service.",
@@ -448,7 +449,8 @@ export const en: SiteContent = {
           "Enable monitoring for the desired provider. Set Antigravity Gemini and Claude/GPT monitoring and display separately. For Gemini App, sign in to the same Google account at gemini.google.com/usage and save its Cookie under Website quota credentials; select Gemini CLI separately.",
           "Read the sampling/reset time and low-quota notice; view usage history or export it as .xlsx.",
           "AI monitoring shows running Rakazo Desktop bots. Zisla imports the native installation’s saved token usage under Pi even when the desktop app is closed. Grok Build imports completed turns from ~/.grok/sessions. Both retain original dates and models without counting repeated scans again.",
-          "Status cards pushed via zislactl appear directly on the island’s Home tab, with an optional quick action. Use card-update to replace the card with the same ID, card-list to list active cards, and card-remove to remove a card. Each card stays visible until its optional expiry or removal."
+          "Status cards pushed via zislactl appear directly on the island’s Home tab, with an optional quick action. Use card-update to replace the card with the same ID, card-list to list active cards, and card-remove to remove a card. Each card stays visible until its optional expiry or removal.",
+          "In Settings → AI → CLI and Skills, enable auto-updates for installed CLIs with supported version checks as needed. In Skills, select sync destinations and choose “Symlink” or “File copy”; use “Sync Skills Now” to refresh copies. CLI auto-updates and sync destinations are off in new configurations."
         ],
         "shortcuts": "Use the AI monitor or Settings; no fixed global shortcut is required. zislactl accepts the documented command-line options.",
         "permissions": "Local activity detection reads structured state. Allowance checks contact the provider; optional AI text/recording edits use the model or CLI you select.",
@@ -584,7 +586,9 @@ export const en: SiteContent = {
       "Enable Shake to Drop in Settings to reveal a shelf target while dragging files. Context-note shaking uses its own configured hold key.",
       "Choose an audio output device from the media area. In Settings, choose automatic media source or a preferred player; this does not route each app to a different device.",
       "Keyboard sounds and typing statistics have independent switches and use Input Monitoring. The application volume mixer needs macOS 14.4+ and System Audio Recording permission.",
-      "Use Daily Briefing in Settings to preview one of 8 templates and export PNG manually or daily; its folder is independent in Save Location."
+      "Use Daily Briefing in Settings to preview one of 8 templates and export PNG manually or daily; its folder is independent in Save Location.",
+      "In Settings → System Information, enable “Separate”, “Merged” (two rows), or both. “Combined Status Icon” groups battery, Wi-Fi and a live metric; click it to open system monitoring. Custom-position islands can show these icons instead of the menu bar.",
+      "In Settings → Network, enable an http, https, socks5 or socks5h proxy for AI CLI commands and update checks, dependency components and recommended-tool management, and media downloads. Connection status tests the proxy host and port."
     ]
   },
   download: {

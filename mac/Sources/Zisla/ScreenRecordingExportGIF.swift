@@ -40,6 +40,26 @@ final class RecordingExportGIFWriter {
 
     deinit { try? handle.close() }
 
+    func run(frames: any RecordingExportFrameProviding, schedule: RecordingExportFrameSchedule,
+             checkpoint: @Sendable (RecordingExportCheckpoint) throws -> Void,
+             progress: @Sendable (Double) async -> Void) async throws {
+        for index in 0..<schedule.frameCount {
+            try Task.checkCancellation()
+            try checkpoint(.frame(index))
+            try Task.checkCancellation()
+            // Release decoded images before yielding progress on long exports.
+            try autoreleasepool {
+                let image = try RecordingHDR.image(frames.render(at: schedule.time(at: index)), in: frames.canvas,
+                                                   context: frames.context, preservesHDR: false)
+                try append(image)
+            }
+            if index.isMultiple(of: max(1, schedule.frameRate / 10)) {
+                await progress(Double(index + 1) / Double(schedule.frameCount) * 0.98)
+            }
+        }
+        try finish()
+    }
+
     func append(_ image: CGImage) throws {
         var rgba = [UInt8](repeating: 0, count: width * height * 4)
         try rgba.withUnsafeMutableBytes { bytes in

@@ -63,7 +63,7 @@ export const es = createCatalog({
     ariaLabel: 'Catálogo de funciones de zisla',
     summaryMono: '{modules} MÓDULOS / {groups} FLUJOS',
     summaryLede:
-      'De los flujos superiores a las herramientas locales, aquí se detalla cada tarea que realmente puedes completar.',
+      "Estas funciones reflejan el código fuente actual e incluyen implementaciones aún no publicadas. Consulta las notas de tu versión instalada para comprobar su disponibilidad.",
     summaryNote:
       '{modules} módulos superiores y {features} funciones independientes, desde vistas previas de ventanas y capturas hasta gestión de IA y apps recomendadas.',
     groupNames: {
@@ -107,7 +107,7 @@ export const es = createCatalog({
       download: {
         name: 'Descargador',
         caption:
-          'Pega un enlace o deja que zisla lo detecte en el portapapeles al activarlo. Elige vídeo o audio y descarga en la carpeta predeterminada o en otra. Los enlaces compatibles muestran icono de origen, progreso en vivo y estado final. Elige la carpeta de descargas en Ajustes → Ubicación de guardado, separada de capturas y grabaciones. Los enlaces Bilibili descargan la parte elegida. Gestiona los componentes en Ajustes → Componentes necesarios y, si quieres, actualiza a diario los ya instalados. El componente oficial yt-dlp incluye imitación del navegador. Zisla la comprueba sin conexión antes de instalarlo o sustituirlo; no hace falta instalar curl-impersonate por separado.',
+          "Pega un enlace o deja que zisla lo detecte en el portapapeles al activarlo. Elige vídeo o audio y descarga en la carpeta predeterminada o en otra. Los enlaces compatibles muestran icono de origen, progreso en vivo y estado final. Elige la carpeta de descargas en Ajustes → Ubicación de guardado, separada de capturas y grabaciones. Los enlaces Bilibili descargan la parte elegida. Gestiona los componentes en Ajustes → Componentes necesarios y, si quieres, actualiza a diario los ya instalados. El componente oficial yt-dlp incluye imitación del navegador. Zisla la comprueba sin conexión antes de instalarlo o sustituirlo; no hace falta instalar curl-impersonate por separado. Un proxy opcional admite descargas multimedia, solicitudes de CLI de IA y herramientas gestionadas.",
         points: ['Modos vídeo / audio', 'Carpeta predeterminada o propia', 'Origen y progreso en vivo'],
       },
       agenda: {
@@ -142,7 +142,7 @@ export const es = createCatalog({
       system: {
         name: 'Estado del sistema',
         caption:
-          'Supervisa CPU, GPU, memoria, disco, red, ventiladores y temperatura NVMe SMART disponible. Consulta el historial por minuto para un intervalo de fechas, expórtalo en .xlsx o bórralo en Ajustes. Revisa salud, ciclos, temperatura y capacidad de la batería, carga de dispositivos cercanos e IPv4/IPv6 públicas. Elige modos automáticos de energía con corriente o batería y, si quieres, bajo consumo al 20 % o menos. Carga inmediatamente al 100 % cuando macOS lo permita. Revisa cachés, registros, preferencias residuales y espacios de IA huérfanos antes de moverlos a la Papelera; la limpieza opcional puede hacerse cada 7, 15 o 30 días. La limpieza programada está desactivada por defecto; elige solo elementos fiables o todos los procesables, incluidos los que requieren revisión. Ejecuta la limpieza en segundo plano y consulta el progreso y los resultados en la isla. Detecta instalaciones duplicadas y archivos residuales de actualizaciones.',
+          "Supervisa CPU, GPU, memoria, disco, red, ventiladores y temperatura NVMe SMART disponible. Consulta el historial por minuto para un intervalo de fechas, expórtalo en .xlsx o bórralo en Ajustes. Revisa salud, ciclos, temperatura y capacidad de la batería, carga de dispositivos cercanos e IPv4/IPv6 públicas. Elige modos automáticos de energía con corriente o batería y, si quieres, bajo consumo al 20 % o menos. Carga inmediatamente al 100 % cuando macOS lo permita. Revisa cachés, registros, preferencias residuales y espacios de IA huérfanos antes de moverlos a la Papelera; la limpieza opcional puede hacerse cada 7, 15 o 30 días. La limpieza programada está desactivada por defecto; elige solo elementos fiables o todos los procesables, incluidos los que requieren revisión. Ejecuta la limpieza en segundo plano y consulta el progreso y los resultados en la isla. Detecta instalaciones duplicadas y archivos residuales de actualizaciones. Los iconos de monitorización pueden mostrarse por separado, en dos filas o como un icono de estado combinado.",
         points: ['Monitorización a nivel de chip', 'Gráficas de historial y exportación .xlsx', 'Revisa antes de mover a la Papelera'],
       },
     },
@@ -237,13 +237,13 @@ export const es = createCatalog({
       copyAssistant: {
         title: 'Acciones rápidas y siguientes pasos',
         description:
-          'Al activarlo, previsualiza texto, enlaces, archivos o imágenes copiados en una barra independiente y propone abrir, mostrar en Finder, buscar, traducir, calcular o guardar, solo después de tu confirmación. Abre la carpeta del archivo mediante acciones rápidas tras una descarga del navegador o una transferencia AirDrop. Admite las carpetas de Chrome predeterminadas y elegidas, con un interruptor independiente del progreso de descarga. Las IP tienen acciones separadas para consultar y abrir el enlace. La conversión reconoce unidades monetarias menores y el catálogo incluye Emoji 18.0. El texto y las imágenes guardados usan la carpeta independiente de Acciones rápidas en Ajustes → Ubicación de guardado. Si una app no se abre, las acciones rápidas comprueban su integridad, firma y la política de seguridad de macOS. Tras superar las comprobaciones, pueden quitar los atributos de cuarentena y abrirla. Reordena las acciones de cada tipo reconocido en Ajustes → Acciones rápidas. Los importes admiten símbolos regionales y códigos de moneda con prefijo. La detección de comandos admite here-documents. Elige Búsqueda de Yuanbao u otro buscador en Ajustes → Acciones rápidas → Motor de búsqueda. También pueden buscar palabras copiadas en Notas rápidas y el historial del portapapeles (excluyendo coincidencias exactas) según la Prioridad de coincidencia (Primero Notas rápidas o Primero portapapeles) en Ajustes → Acciones rápidas, y copiar el contenido encontrado para que lo pegues. «Avisar cuando macOS no pueda abrir una app» está activado de forma predeterminada y requiere permiso de Accesibilidad.',
+          "Al activarlo, previsualiza texto, enlaces, archivos o imágenes copiados en una barra independiente y propone abrir, mostrar en Finder, buscar, traducir, calcular o guardar, solo después de tu confirmación. Abre la carpeta del archivo mediante acciones rápidas tras una descarga del navegador o una transferencia AirDrop. Admite las carpetas de Chrome predeterminadas y elegidas, con un interruptor independiente del progreso de descarga. Las IP tienen acciones separadas para consultar y abrir el enlace. La conversión reconoce unidades monetarias menores y el catálogo incluye Emoji 18.0. El texto y las imágenes guardados usan la carpeta independiente de Acciones rápidas en Ajustes → Ubicación de guardado. Si una app no se abre, las acciones rápidas comprueban su integridad, firma y la política de seguridad de macOS. Tras superar las comprobaciones, pueden quitar los atributos de cuarentena y abrirla. Reordena las acciones de cada tipo reconocido en Ajustes → Acciones rápidas. Los importes admiten símbolos regionales y códigos de moneda con prefijo. La detección de comandos admite here-documents. Elige Búsqueda de Yuanbao u otro buscador en Ajustes → Acciones rápidas → Motor de búsqueda. También pueden buscar palabras copiadas en Notas rápidas y el historial del portapapeles (excluyendo coincidencias exactas) según la Prioridad de coincidencia (Primero Notas rápidas o Primero portapapeles) en Ajustes → Acciones rápidas, y copiar el contenido encontrado para que lo pegues. «Avisar cuando macOS no pueda abrir una app» está activado de forma predeterminada y requiere permiso de Accesibilidad. Una acción explícita ejecuta los comandos copiados en Terminal o iTerm, o en silencio en segundo plano.",
         detail: 'Reconocimiento local · Coincidencia en Notas y portapapeles · Command+N por defecto',
       },
       aiManagement: {
         title: 'Gestión de CLI de IA y Skills',
         description:
-          'Detecta, instala, actualiza y elimina CLI de IA desde Ajustes, y revisa y gestiona Skills locales para cambiar menos entre terminales y herramientas.',
+          "Detecta, instala, actualiza y elimina CLI de IA desde Ajustes, y revisa y gestiona Skills locales para cambiar menos entre terminales y herramientas. Configura actualizaciones automáticas para los CLI instalados compatibles con la comprobación de versiones y sincroniza Skills mediante enlaces simbólicos o copias.",
         detail: 'Detectar e instalar · Actualizar y eliminar · Skills locales',
       },
       pet: {
@@ -325,7 +325,7 @@ export const es = createCatalog({
   },
   help: {
     "title": "Empieza con zisla",
-    "lede": "Elige una tarea y sigue su acceso, pasos, permisos y destino.",
+    "lede": "Elige una tarea y sigue su acceso, pasos, permisos y destino. Estas funciones reflejan el código fuente actual e incluyen implementaciones aún no publicadas. Consulta las notas de tu versión instalada para comprobar su disponibilidad.",
     "labels": {
       "entry": "Acceso",
       "shortcuts": "Atajos",
@@ -358,7 +358,8 @@ export const es = createCatalog({
           "Haz clic derecho en la imagen para reconocer o copiar su texto; puedes cancelar mientras se reconoce. El reconocimiento en segundo plano no copia el texto automáticamente.",
           "Pega en la aplicación de destino; con una copia nueva, elige la siguiente acción en la ventana rápida.",
           "Elige el motor en Ajustes → Acciones rápidas → Motor de búsqueda. Si la región de macOS es China continental, el motor predeterminado es Búsqueda de Yuanbao. En las demás regiones se usa Google. Las actualizaciones conservan el motor guardado.",
-          "En Ajustes → Acciones rápidas, activa «Coincidencia en Notas rápidas y portapapeles» y define la Prioridad de coincidencia (Primero Notas rápidas o Primero portapapeles). Al copiar una palabra clave aparece la primera coincidencia (excluyendo texto idéntico); confirmar la copia al portapapeles para pegarla manualmente."
+          "En Ajustes → Acciones rápidas, activa «Coincidencia en Notas rápidas y portapapeles» y define la Prioridad de coincidencia (Primero Notas rápidas o Primero portapapeles). Al copiar una palabra clave aparece la primera coincidencia (excluyendo texto idéntico); confirmar la copia al portapapeles para pegarla manualmente.",
+          "Tras copiar un comando de shell, elige “Ejecutar en primer plano” para ejecutarlo en Terminal o iTerm, o “Ejecutar en segundo plano” para una ejecución silenciosa. Copiarlo no lo ejecuta. La ejecución en primer plano puede solicitar permiso de Automatización."
         ],
         "shortcuts": "Command+1…9 y Command+0 siguen el orden de acciones. Las configuraciones nuevas añaden Command+N para la primera; Command+Delete cierra. Se conservan los atajos guardados y borrados.",
         "permissions": "Historial y reconocimiento son locales. Los disparadores de modificador/ratón necesitan Monitorización de entrada; el gesto opcional de copia necesita Accesibilidad. Traducir usa el servicio elegido.",
@@ -448,7 +449,8 @@ export const es = createCatalog({
           "Activa la supervisión del proveedor y elige por separado la supervisión y visualización de Gemini y Claude/GPT en Antigravity. Para Gemini App, inicia sesión con la misma cuenta de Google en gemini.google.com/usage y guarda su Cookie en las credenciales de cuota web; selecciona Gemini CLI por separado.",
           "Consulta muestreo, reinicio y avisos de cuota; revisa el historial o exporta .xlsx.",
           "La supervisión de IA muestra los bots de Rakazo Desktop en ejecución. Zisla importa el historial de tokens de la instalación nativa en Pi incluso con la aplicación de escritorio cerrada. Grok Build importa turnos completados desde ~/.grok/sessions. Se conservan las fechas y los modelos originales sin duplicar el uso al volver a analizarlo.",
-          "Las tarjetas de estado enviadas con zislactl aparecen directamente en Inicio de la isla, con una acción rápida opcional. Usa card-update para actualizar la tarjeta con el mismo ID, card-list para listar las tarjetas activas y card-remove para retirar una tarjeta. Cada tarjeta se muestra hasta que vence o se retira."
+          "Las tarjetas de estado enviadas con zislactl aparecen directamente en Inicio de la isla, con una acción rápida opcional. Usa card-update para actualizar la tarjeta con el mismo ID, card-list para listar las tarjetas activas y card-remove para retirar una tarjeta. Cada tarjeta se muestra hasta que vence o se retira.",
+          "En Ajustes → AI → CLI y Skills, activa según necesites las actualizaciones automáticas de los CLI instalados compatibles con la comprobación de versiones. En Skills, selecciona destinos y “Enlace simbólico” o “Copia de archivos”; usa “Sincronizar Skills Ahora” para actualizar las copias. Las actualizaciones automáticas y los destinos están desactivados en configuraciones nuevas."
         ],
         "shortcuts": "Usa el monitor o Ajustes, sin atajo global fijo. zislactl acepta los argumentos documentados.",
         "permissions": "La detección local lee estados estructurados. Las cuotas consultan al proveedor; la edición IA opcional usa el modelo o CLI elegido.",
@@ -584,7 +586,9 @@ export const es = createCatalog({
       "Activa agitar al arrastrar para mostrar la bandeja. Las notas de contexto tienen su propia tecla mantenida.",
       "Elige salida de audio en la zona multimedia y fuente automática o reproductor preferido en Ajustes. Esta opción no asigna dispositivos distintos por app.",
       "Sonidos y estadísticas de teclado son independientes y usan Monitorización de entrada. El mezclador necesita macOS 14.4+ y Grabación de audio del sistema.",
-      "El resumen diario ofrece 8 plantillas, vista previa y exportación PNG manual o diaria con carpeta independiente."
+      "El resumen diario ofrece 8 plantillas, vista previa y exportación PNG manual o diaria con carpeta independiente.",
+      "En Ajustes → Información del sistema, activa “Separado”, “Combinado” (dos filas) o ambos. “Icono de estado combinado” reúne batería, Wi-Fi y una métrica en directo; al pulsarlo se abre la monitorización del sistema. Las islas con posición personalizada también pueden mostrar estos iconos.",
+      "En Ajustes → Red, activa un proxy http, https, socks5 o socks5h para comandos y comprobaciones de actualizaciones de CLI de IA, gestión de dependencias y herramientas recomendadas, y descargas multimedia. El estado de conexión comprueba el host y el puerto del proxy."
     ]
   },
   download: {

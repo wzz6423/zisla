@@ -4,6 +4,8 @@
 
 Dieses Verzeichnis enthält die macOS-Implementierung von zisla. Bewegen Sie den Zeiger zur oberen Bildschirmmitte, um die Insel aufzuklappen, und weg, um sie zu verbergen. Die App nutzt AppKit `NSPanel`, SwiftUI und ereignisgesteuerte Dienste ohne dauerhaftes transparentes Auslösefenster und ohne Bildschleife im verborgenen Zustand.
 
+Diese Funktionen entsprechen dem aktuellen Quellcode und umfassen noch nicht veröffentlichte Entwicklungen. Die Versionshinweise Ihrer installierten Version nennen die verfügbaren Funktionen.
+
 Swift-Targets, Bundle-ID, lokaler Datenordner und `zislactl` verwenden alle den Bezeichner zisla. Updates migrieren lokale Daten und Einstellungen älterer Versionen automatisch.
 
 macOS 14 und neuer werden unterstützt. macOS 26 nutzt Liquid Glass; macOS 14/15 greifen auf das native Systemmaterial zurück.
@@ -92,6 +94,11 @@ Schnellaktionen für kopierte Inhalte pausieren beim Sammeln und werden beim nä
 
 - Die Befehlspalette ist standardmäßig eingeschaltet. Der Hauptschalter befindet sich unter Einstellungen → Funktionen → Fenster. Tastenkombination und Apple-Kurzbefehle lassen sich auf der letzten Seite unter Einstellungen → Info → Sonstige konfigurieren. Gespeicherte Auswahl und Tastenkombinationen bleiben erhalten. Die Vorgabe ist ⇧⌘S. Eine andere globale Kombination wie ⌘K lässt sich aufzeichnen. Drücken Sie den Kurzbefehl erneut oder drücken Sie Esc, um die Befehlspalette zu schließen. Mit ↑ und ↓ bewegen Sie die Auswahl, mit der Eingabetaste bestätigen Sie. Sie können in jeder unterstützten Sprache suchen oder chinesisches Pinyin eingeben: baochiliangping, bao chi liang ping oder die Anfangsbuchstaben bclp. „Display aktiv halten“ öffnet die Toolbox mit dem zugehörigen Schalter. Klicken Sie auf ×, um die Suche zu leeren und die vollständige Liste anzuzeigen. Die Palette übernimmt die Einstellung für Mattglas oder Liquid Glass der Insel. Oben ist sie schwarz, unten durchscheinend. Um die geöffnete Palette aufzunehmen, drücken Sie den Screenshot-Kurzbefehl von Zisla und ziehen Sie einen Rahmen um die Palette. [Befehlspalette](https://wzz6423.github.io/zisla/help.html?lang=de#guide-command-palette) Die Schaltfläche × bleibt auch bei leerer Suche sichtbar. Nach dem Leeren bleibt der Fokus im Suchfeld. Aktivieren Sie unter Einstellungen → Info → Sonstige die Apple-Kurzbefehle, um die vorhandenen Kurzbefehle dieses Macs anzuzeigen. Wählen Sie einen Kurzbefehl zum Ausführen.
 
+- Aktivieren Sie unter Einstellungen → AI → CLI und Skills bei Bedarf automatische Updates für installierte CLIs mit unterstützter Versionsprüfung. Wählen Sie unter Skills die Ziele und “Symlink” oder “Datei kopieren”; mit “Skills jetzt synchronisieren” aktualisieren Sie Kopien. Automatische CLI-Updates und Synchronisationsziele sind bei neuen Konfigurationen ausgeschaltet.
+- Aktivieren Sie unter Einstellungen → Systeminformationen “Einzeln”, “Zusammengeführt” (zwei Zeilen) oder beides. “Kombiniertes Statussymbol” bündelt Akku, WLAN und einen Live-Messwert; ein Klick öffnet die Systemüberwachung. Diese Symbole können auch auf einer frei platzierten Insel erscheinen.
+- Aktivieren Sie unter Einstellungen → Netzwerk einen http-, https-, socks5- oder socks5h-Proxy für KI-CLI-Befehle und Updateprüfungen, die Verwaltung von Abhängigkeiten und empfohlenen Werkzeugen sowie Mediendownloads. Der Verbindungsstatus prüft Host und Port des Proxys.
+- Wählen Sie nach dem Kopieren eines Shell-Befehls “Im Vordergrund ausführen” für Terminal oder iTerm oder “Im Hintergrund ausführen” für eine stille Ausführung. Kopieren allein führt nichts aus. Die Ausführung im Vordergrund kann eine Automationsfreigabe anfordern.
+
 ### Tastenreihenfolge der Schnellaktionen
 
 Das Schnellaktions-Popup vergibt `Command+1` bis `Command+9`, danach `Command+0`, in der aktuellen Aktionsreihenfolge. Der zusätzliche Standardauslöser für neue Konfigurationen ist `Command+N` für die erste Aktion; `Command+Delete` schließt das Popup. Stellen Sie Auslöser, Maus-Seitentaste und Reihenfolge in den Einstellungen ein. Aktualisierungen behalten jede ausdrücklich gespeicherte Kombination, darunter das alte `Command+1`, eigene Kurzbefehle und gelöschte Auslöser; nur neue Konfigurationen oder ein fehlendes Auslöserfeld übernehmen `Command+N`.
@@ -100,7 +107,7 @@ Das Schnellaktions-Popup vergibt `Command+1` bis `Command+9`, danach `Command+0`
 
 Einstellungen → Speicherort wählt separate Ordner für Downloads, Screenshots, Bildwerkzeuge, Aufnahmen, PDF, Schnellaktionen und Tagesberichte. Neue Konfigurationen verwenden Unterordner von `~/Downloads`: `picture` für Screenshots/Bilder, `video` für Aufnahmen, `pdf`, `quick` und `daily`. Audiowerkzeuge wählen Datei oder Ordner über einen Exportdialog. Ablagedateien behalten Verweise auf die Originale; abgelegte Screenshots und Kontextnotizstatus werden lokal unter `~/Library/Application Support/zisla` verwaltet, Aufnahmeprojekte im Aufnahmeordner. Schnellnotiztext liegt in Apple Notizen.
 
-[Benutzerhilfe und Schrittanleitungen](https://wzz6423.github.io/zisla/help.html?lang=de#help) behandeln neun Themen: Zwischenablage, Aufnahme, Ablage, Besprechungen, KI, Medienwerkzeuge, Tagesberichte, Desktop-Notizen/Fenstervorschauen und Wiedergabe/Mixing, mit kurzen Filmausschnitten.
+[Benutzerhilfe und Schrittanleitungen](https://wzz6423.github.io/zisla/help.html?lang=de#help) — Die Benutzerhilfe beschreibt Zugänge, Schritte, Berechtigungen und Speicherorte.
 
 ### Screenshot-Kurzbefehle und Ablage
 

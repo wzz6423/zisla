@@ -4,6 +4,8 @@
 
 Thư mục này chứa bản macOS của zisla. Đưa con trỏ đến giữa mép trên để mở đảo, đưa ra để ẩn. Ứng dụng dùng AppKit `NSPanel`, SwiftUI và dịch vụ theo sự kiện, không có cửa sổ trong suốt thường trực bắt chuột hoặc vòng khung hình khi ẩn.
 
+Các tính năng này dựa trên mã nguồn hiện tại, bao gồm cả phần chưa phát hành. Hãy xem ghi chú của phiên bản đã cài để biết tính năng nào khả dụng.
+
 Swift target, ID gói, thư mục dữ liệu và `zislactl` đều dùng tên zisla. Nâng cấp tự chuyển dữ liệu và tùy chọn từ phiên bản trước.
 
 Hỗ trợ macOS 14 trở lên. macOS 26 dùng Liquid Glass; 14/15 dùng vật liệu hệ thống gốc.
@@ -92,6 +94,11 @@ Thao tác nhanh cho nội dung đã sao chép tạm dừng trong lúc thu thập
 
 - Bảng lệnh được bật theo mặc định. Quản lý công tắc tại Cài đặt → Tính năng → Cửa sổ. Cấu hình phím tắt và Phím tắt của Apple tại Cài đặt → Thông tin → Khác, trang cuối trong nhóm Thông tin. Các lựa chọn và phím tắt đã lưu được giữ nguyên. Phím tắt mặc định là ⇧⌘S. Bạn có thể ghi phím tắt toàn hệ thống khác, chẳng hạn ⌘K. Nhấn lại phím tắt này hoặc nhấn Esc để đóng Bảng lệnh. Dùng ↑ và ↓ để di chuyển và Return để chọn. Tìm kiếm bằng bất kỳ ngôn ngữ nào được hỗ trợ hoặc dùng pinyin tiếng Trung như baochiliangping, bao chi liang ping hay chữ cái đầu bclp. Chọn Giữ Sáng để mở công tắc tương ứng trong Hộp công cụ. Nhấp vào × để xóa nội dung tìm kiếm và hiện lại danh sách đầy đủ. Bảng lệnh dùng kiểu kính mờ hoặc Liquid Glass theo cài đặt của đảo, với phần trên màu đen và phần dưới trong mờ. Để chụp bảng lệnh đang mở, nhấn phím tắt chụp màn hình của Zisla và kéo để chọn vùng chứa bảng lệnh. [Bảng lệnh](https://wzz6423.github.io/zisla/help.html?lang=vi#guide-command-palette) Nút × vẫn hiển thị khi ô tìm kiếm trống. Sau khi xóa, tiêu điểm vẫn ở ô tìm kiếm. Tại Cài đặt → Thông tin → Khác, bật Phím tắt của Apple để hiện các phím tắt có sẵn trên máy Mac này. Chọn một mục để chạy.
 
+- Trong Cài đặt → AI → CLI và Skills, bật tự động cập nhật cho các CLI đã cài có hỗ trợ kiểm tra phiên bản khi cần. Trong Skills, chọn đích đồng bộ và “Liên kết tượng trưng” hoặc “Sao chép tệp”; dùng “Đồng bộ Skills Ngay” để cập nhật các bản sao. Cấu hình mới tắt tự động cập nhật CLI và các đích đồng bộ.
+- Trong Cài đặt → Thông tin hệ thống, bật “Riêng biệt”, “Gộp” (hai hàng) hoặc cả hai. “Biểu tượng trạng thái gộp” gộp pin, Wi-Fi và một chỉ số trực tiếp; nhấp để mở giám sát hệ thống. Đảo ở vị trí tùy chỉnh cũng có thể hiển thị các biểu tượng này.
+- Trong Cài đặt → Mạng, bật proxy http, https, socks5 hoặc socks5h cho lệnh và kiểm tra cập nhật CLI AI, quản lý thành phần phụ thuộc và công cụ đề xuất, cùng tải nội dung đa phương tiện. Trạng thái kết nối kiểm tra máy chủ và cổng proxy.
+- Sau khi sao chép lệnh shell, chọn “Chạy ở tiền cảnh” để chạy trong Terminal hoặc iTerm, hoặc “Chạy trong nền” để chạy ẩn. Chỉ sao chép sẽ không thực thi lệnh. Chạy ở tiền cảnh có thể yêu cầu quyền Tự động hóa.
+
 ### Thứ tự phím Thao tác Nhanh
 
 Cửa sổ Thao tác Nhanh gán `Command+1` đến `Command+9`, rồi `Command+0`, theo thứ tự hành động hiện tại. Phím kích hoạt mặc định bổ sung của cấu hình mới là `Command+N`, chạy hành động đầu tiên; `Command+Delete` đóng cửa sổ. Thiết lập phím kích hoạt, nút chuột bên và thứ tự hành động trong Cài đặt. Nâng cấp giữ mọi tổ hợp đã lưu rõ ràng, gồm `Command+1` cũ, phím tự đặt và trạng thái xóa phím kích hoạt; chỉ cấu hình mới hoặc thiếu trường kích hoạt mới dùng `Command+N`.
@@ -100,7 +107,7 @@ Cửa sổ Thao tác Nhanh gán `Command+1` đến `Command+9`, rồi `Command+0
 
 Cài đặt → Nơi lưu cho phép chọn thư mục riêng cho tải xuống, ảnh chụp màn hình, công cụ ảnh, ghi hình, PDF, Thao tác Nhanh và bản tin hằng ngày. Cấu hình mới mặc định dùng thư mục con của `~/Downloads`: `picture` cho ảnh chụp/ảnh, `video` cho ghi hình, `pdf`, `quick` và `daily`. Công cụ âm thanh dùng hộp thoại xuất để chọn tệp hoặc thư mục. Tệp trên kệ giữ tham chiếu đến bản gốc; ảnh cất và trạng thái ghi chú theo ngữ cảnh được quản lý cục bộ trong `~/Library/Application Support/zisla`, còn dự án ghi dùng thư mục ghi hình. Nội dung ghi chú nhanh nằm trong Apple Notes.
 
-[Trợ giúp và từng bước](https://wzz6423.github.io/zisla/help.html?lang=vi#help) gồm chín nhóm bảng nhớ, chụp/ghi, kệ, họp, AI, đa phương tiện, bản tin, ghi chú/xem cửa sổ và phát/trộn với đoạn phim ngắn.
+[Trợ giúp và từng bước](https://wzz6423.github.io/zisla/help.html?lang=vi#help) — Trợ giúp người dùng trình bày nơi mở tính năng, các bước, quyền và vị trí lưu.
 
 ### Phím tắt và cất ảnh màn hình
 

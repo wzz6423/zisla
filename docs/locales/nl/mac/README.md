@@ -4,6 +4,8 @@
 
 Deze map bevat de macOS-implementatie van zisla. Beweeg naar het midden van de bovenrand om het eiland te openen en weg om het te verbergen. AppKit `NSPanel`, SwiftUI en gebeurtenisgestuurde diensten vermijden een permanent transparant raakvenster en een renderlus in verborgen toestand.
 
+Deze functies weerspiegelen de huidige broncode, inclusief nog niet uitgebrachte ontwikkelingen. Raadpleeg de uitgaveopmerkingen van je geïnstalleerde versie voor de beschikbaarheid.
+
 Swift-targets, bundle-ID, lokale gegevensmap en `zislactl` gebruiken de zisla-identificatie. Updates migreren gegevens en voorkeuren uit eerdere versies automatisch.
 
 macOS 14 en later zijn ondersteund. macOS 26 gebruikt Liquid Glass; macOS 14/15 gebruiken het native systeemmateriaal.
@@ -92,6 +94,11 @@ Snelle acties voor gekopieerde inhoud pauzeren tijdens het verzamelen en worden 
 
 - Het Opdrachtenpalet is standaard ingeschakeld. De hoofdschakelaar staat onder Instellingen → Functies → Venster. Stel de toetscombinatie en Apple Opdrachten in via Instellingen → Info → Overig, de laatste pagina in de groep Info. Opgeslagen keuzes en toetscombinaties blijven behouden. Gebruik standaard ⇧⌘S of leg een andere globale toetscombinatie vast, zoals ⌘K. Druk opnieuw op deze toetscombinatie of druk op Esc om het opdrachtenpalet te sluiten. Gebruik ↑ en ↓ om te bladeren en Return om te kiezen. Zoek in elke ondersteunde taal of gebruik Chinees pinyin, zoals baochiliangping, bao chi liang ping of de beginletters bclp. Kies Houd scherm wakker om de bijbehorende schakelaar in Hulpmiddelen te openen. Klik op × om de zoekopdracht te wissen en de volledige lijst te tonen. Het palet volgt de eilandinstelling voor mat glas of Liquid Glass, met een zwarte bovenkant en een doorschijnende onderkant. Gebruik de schermafbeeldingstoets van Zisla en sleep een kader rond het geopende palet om het vast te leggen. [Opdrachtenpalet](https://wzz6423.github.io/zisla/help.html?lang=nl#guide-command-palette) De knop × blijft zichtbaar wanneer de zoekopdracht leeg is. Na het wissen blijft de focus in het zoekveld. Schakel onder Instellingen → Info → Overig Apple Opdrachten in om bestaande opdrachten op deze Mac te tonen. Selecteer een opdracht om die uit te voeren.
 
+- Schakel bij Instellingen → AI → CLI en Skills naar behoefte automatische updates in voor geïnstalleerde CLI’s met ondersteuning voor versiecontroles. Kies bij Skills de bestemmingen en “Symbolische link” of “Bestanden kopiëren”; gebruik “Synchroniseer Skills nu” om kopieën bij te werken. Automatische updates en synchronisatiebestemmingen staan uit bij nieuwe configuraties.
+- Schakel bij Instellingen → Systeeminformatie “Afzonderlijk”, “Samengevoegd” (twee rijen) of beide in. “Gecombineerd statuspictogram” bundelt batterij, wifi en een actuele meetwaarde; klik erop om systeembewaking te openen. Eilanden op een aangepaste positie kunnen deze pictogrammen ook tonen.
+- Schakel bij Instellingen → Netwerk een http-, https-, socks5- of socks5h-proxy in voor AI-CLI-opdrachten en updatecontroles, beheer van afhankelijkheden en aanbevolen hulpmiddelen, en mediadownloads. De verbindingsstatus controleert de host en poort van de proxy.
+- Kies na het kopiëren van een shellopdracht “Op voorgrond uitvoeren” voor Terminal of iTerm, of “Op achtergrond uitvoeren” voor stille uitvoering. Alleen kopiëren voert niets uit. Uitvoering op de voorgrond kan toestemming voor Automatisering vragen.
+
 ### Toetsvolgorde van Snelle acties
 
 De popup gebruikt `Command+1`…`Command+9` en `Command+0` in actievolgorde. Nieuwe configuraties krijgen aanvullend `Command+N` voor de eerste actie; `Command+Delete` sluit. Stel toets, muiszijtoets en volgorde in. Elke expliciet opgeslagen combinatie blijft bij updates behouden, ook oude `Command+1`, eigen toetsen en gewiste triggers. Alleen nieuw of ontbrekend triggerveld neemt N over.
@@ -100,7 +107,7 @@ De popup gebruikt `Command+1`…`Command+9` en `Command+0` in actievolgorde. Nie
 
 Instellingen → Opslaglocatie biedt afzonderlijke mappen voor downloads, schermafbeeldingen, afbeeldingstools, opnames, PDF, Snelle acties en dagoverzicht. Nieuwe configuraties gebruiken `~/Downloads` met `picture`, `video`, `pdf`, `quick`, `daily`. Audiotools kiezen bestand/map met exportdialoog. De plank bewaart verwijzingen naar originelen; schermafbeeldingen en contextnotities onder `~/Library/Application Support/zisla`, projecten in de opnamemap en Snelle notities in Apple Notities.
 
-[Gebruikershulp](https://wzz6423.github.io/zisla/help.html?lang=nl#help) biedt negen gidsen met stappen en korte films: klembord, vastleggen, plank, vergaderingen, AI, mediatools, dagoverzicht, desktopnotities/venstervoorbeelden en afspelen/mixen.
+[Gebruikershulp](https://wzz6423.github.io/zisla/help.html?lang=nl#help) — De gebruikershulp beschrijft ingangen, stappen, machtigingen en opslaglocaties.
 
 ### Schermafbeeldingstoetsen en bewaren
 
