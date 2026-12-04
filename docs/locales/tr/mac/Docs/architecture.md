@@ -34,6 +34,7 @@ Kartlar, uygulamayı etkinleştirmeyen paneller kullanır. Varsayılan olarak ma
 - Yapay zekâ hesap kotaları her sağlayıcıdan ayrı alınır. Antigravity Gemini ve Claude/GPT kotaları ayrı yenilenme pencerelerini ve uyarılarını korur. Gemini App normal sohbet kotası aynı Google hesabının kayıtlı web Cookie bilgisiyle sorgulanır; Gemini CLI yerel OAuth kaynağını korur. Eksik kotalar tahmin edilmez.
 - Daraltma gecikmeleri iptal edilebilir `Task` nesneleri ve nesil belirteci kullanır; eski bir görev yeniden açılmış adayı gizleyemez.
 - Gizli durumda `TimelineView`, 60 Hz sayaç veya sürekli animasyon gönderimi bulunmaz.
+- Hızlı Eylemler kayıtlı içerik eşleştirmesi (`ClipboardAssistantSavedContentMatcher`) yalnızca daha özgül bir algılayıcı eşleşmediğinde gecikmeli çalışır; Hızlı Notlar ile SQLite tabanlı pano geçmişini seçilen öncelik sırasıyla tarar ve birebir kendi eşleşmelerini dışlar; arka planda Apple Notlar’a sessiz erişimden önce mevcut Otomasyon iznini denetleyerek izin istemini veya uygulamanın açılmasını önler ve sonuç kopyalanırken pano `changeCount` değeriyle döngüsel tetiklemeyi engeller.
 
 ## Medya algılama
 

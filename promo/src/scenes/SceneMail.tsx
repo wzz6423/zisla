@@ -84,9 +84,9 @@ export const SceneMail = ({duration = MAIL_DURATION}: {duration?: number}) => {
 
   return (
     <>
+      <Wallpaper dim={0.14} frame={frame} />
+      <MenuBar />
       <Camera scale={zoom} x={STAGE.width / 2} y={0}>
-        <Wallpaper dim={0.14} />
-        <MenuBar />
         <Island
           reveal={reveal}
           height={islandHeightFor(MAIL_HEIGHT)}

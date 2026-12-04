@@ -17,7 +17,7 @@ Music: “Funkorama” by Kevin MacLeod · [CC BY 4.0](https://creativecommons.o
 - **On demand, without stealing focus.** Expand it from the top edge, pin it when needed, and keep working in the current app.
 - **One place for active work.** See now playing, AI tasks, downloads, timers, mail, system status, and battery details without opening a full dashboard.
 - **AI activity without conversation access.** zisla reads only structured events and local activity metadata needed to determine task state. It never reads prompts or answer bodies.
-- **Controls remain local.** Modules, clipboard history, and link detection are independent switches; permissions are requested only when a feature is first used.
+- **Controls remain local.** Modules, clipboard history, and Quick Actions are independent switches; permissions are requested only when a feature is first used.
 
 ## What it can do
 
@@ -26,8 +26,9 @@ Music: “Funkorama” by Kevin MacLeod · [CC BY 4.0](https://creativecommons.o
 | Capability | What it does |
 | --- | --- |
 | Now Playing | Shows artwork, title, progress, lyrics, and playback controls; Core Audio can identify the app actually outputting audio when metadata is unavailable. |
-| Handoff and sharing | Drop files, media, or links on the top trigger area to keep them in a handoff tray, reveal them in Finder, or open the macOS share menu. Compress selected files and folders to ZIP, resize or convert selected images in Image Tools and return successful outputs to the tray, or import selected images, video and audio into the recording media library while keeping its current project and timeline. |
-| Clipboard and notifications | Optionally records local clipboard history, recognizes new links locally, and surfaces media, AI activity, browser downloads, timers, mail, and updates in the collapsed state. Optional Quick Actions show a small island toast after every copy with a rich preview and smart next actions (open, reveal in Finder, search, translate, calculate, save). After a browser download completes or an AirDrop file arrives, the same shortcut can open its folder. New history images are queued for on-device text recognition; search their text to find the original image, or right-click an image to recognize or copy its text. |
+| Handoff and sharing | Drop files, media, or links on the top trigger area to keep them in a handoff tray, reveal them in Finder, or open the macOS share menu. Compress selected files and folders to ZIP, resize or convert selected images in Image Tools and return successful outputs to the tray, or import selected images, video and audio into the recording media library while keeping its current project and timeline. “Keep stashed screenshots editable” is on by default. Choose “Continue editing” on the screenshot’s shelf card. |
+| Clipboard and notifications | Optionally records local clipboard history, recognizes new links locally, and surfaces media, AI activity, browser downloads, timers, mail, and updates in the collapsed state. Optional Quick Actions show a small island toast after every copy with a rich preview and smart next actions (open, reveal in Finder, search, translate, calculate, save). After a browser download completes or an AirDrop file arrives, the same shortcut can open its folder. New history images are queued for on-device text recognition; search their text to find the original image, or right-click an image to recognize or copy its text. Quick Actions can also match copied keywords against Quick Notes and clipboard history in your chosen priority order and copy the matched entry for you to paste. |
+| Sequential Paste | Collect text, images, and files with duplicates, then paste them one at a time in copy order. Sequential Paste is off by default. |
 | Everyday workspace | Includes weather, calendar, reminders, Mail.app, Markdown notes backed by Apple Notes, lock-screen information, and optional desktop pets. Preview pets and keep one, or let zisla draw from your selection at local midnight or at a custom interval. Incomplete weather is supplemented from other sources using the most complete result; available partial data is retained when the rest cannot be fetched. |
 | Desktop Pins | Keep items from Shelf, Clipboard history, Quick Notes, and Calendar Events on the desktop. |
 
@@ -36,6 +37,8 @@ Music: “Funkorama” by Kevin MacLeod · [CC BY 4.0](https://creativecommons.o
 zisla monitors local activity from Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI, and other supported sources. It shows tasks, status, token trends, contribution heatmaps, and side notices.
 
 For tools without a stable local activity source, `zislactl` lets scripts, CI, and tool hooks report progress, usage, and notifications while keeping protocol state on this Mac. Settings can also detect, install, update, and remove common AI CLIs and manage local Skills. See the [CLI integration reference](mac/Docs/cli-reference.md) for providers and commands.
+
+Status cards pushed via zislactl appear directly on the island’s Home tab, with an optional quick action.
 
 ### Handle the useful small things
 
@@ -55,7 +58,8 @@ The island has 12 modules: Home, Handoff, Clipboard, AI monitoring, Keyboard sou
 - **Desktop and meetings:** Dock and Command+Tab window previews, webpage/window/desktop context notes, a 10-minute meeting countdown, joining and linked notes. Shake while dragging files to reveal the shelf drop target.
 - **Daily briefing:** 8 templates, preview, manual or scheduled PNG export, selected metrics, and an independent save folder.
 - **AI accounts:** View supported account allowances, reset times, low-quota notices, and sampling times; export local token history as `.xlsx`. Antigravity’s Gemini and Claude/GPT pools have independent monitoring, display and alerts. Gemini App chat allowances use a web Cookie for the same Google account; Gemini CLI remains separate. AI monitoring shows running Rakazo Desktop bots. Zisla imports the native installation’s saved token usage under Pi even when the desktop app is closed. Grok Build imports completed turns from ~/.grok/sessions. Both retain original dates and models without counting repeated scans again.
-- **Quick Actions:** Popup actions use `Command+1` through `Command+0` in order. The additional default trigger for new configurations is `Command+N` for the first action. Upgrades retain saved shortcuts and cleared triggers. The default search engine is Yuanbao Search when the macOS region is mainland China and Google elsewhere.
+- **Quick Actions:** Popup actions use `Command+1` through `Command+0` in order. The additional default trigger for new configurations is `Command+N` for the first action. Upgrades retain saved shortcuts and cleared triggers. The default search engine is Yuanbao Search when the macOS region is mainland China and Google elsewhere. “Notify When macOS Cannot Open an App” is on by default and requires Accessibility permission.
+- **Local plugins:** Open Settings → Other → Plugins. Choose a folder or ZIP, or drag it into the page to install. Use Try to see the plugin’s message or Delete to remove it.
 
 [User help](https://wzz6423.github.io/zisla/help.html?lang=en#help) provides step-by-step guides: clipboard, capture, shelf, meetings, AI, media tools, daily briefings, desktop notes/window previews, desktop pins, and playback/mixing. The [macOS guide](mac/README.md#save-locations) lists tool save folders and dependencies.
 
@@ -118,7 +122,7 @@ zisla requests a permission only when an enabled feature first needs it. You can
 | Scope | Boundary |
 | --- | --- |
 | AI activity | Reads only structured events and local activity metadata. Prompts and answer bodies are never read. |
-| Clipboard and files | Clipboard history, link detection, and Quick Actions are separate local switches; Quick Actions handles completed browser downloads and received AirDrop files independently of the browser download progress switch. Recognition runs entirely on-device, and opening links or running actions happens only after an explicit click or trigger press. Handoff uses security-scoped bookmarks and does not copy the original file. |
+| Clipboard and files | Clipboard history and Quick Actions are separate local switches; Quick Actions handles local clipboard link detection as well as completed browser downloads and received AirDrop files independently of the browser download progress switch. Recognition runs entirely on-device, and opening links or running actions happens only after an explicit click or trigger press. Handoff uses security-scoped bookmarks and does not copy the original file. |
 | Notes, Mail, and voice | Notes and Mail use AppleScript/JXA with automation authorization. Voice records only while active; transcript organization sends text only to the selected local model, remote provider, or CLI profile. |
 | Browser downloads and media | Uses macOS public file-progress information, MediaRemote metadata, and Core Audio output state. It does not read browser history databases. System waveforms and application mixing process audio locally; recording saves audio only when the corresponding source is enabled. |
 | Network | Weather, public-IP lookup, update mirror selection, downloads, enabled AI account-allowance checks, and dependency/CLI installation contact their services. Optional translation, voice cleanup, and recording AI edits use the selected provider or CLI. Apple speech recognition may use the network according to system and language support. |

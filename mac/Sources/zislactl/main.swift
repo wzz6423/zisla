@@ -7,7 +7,7 @@ func defaultStateDirectory() -> URL {
 }
 
 let helpText = """
-zislactl — 向灵动岛推送 AI 进度、用量与通知
+zislactl — 向灵动岛推送 AI 进度、用量、通知与状态卡片
 
 用法：
   update  --id <id> --provider <claude|codex|gemini|grok|gpt|copilot|qwen|coder> --title <标题>
@@ -23,12 +23,24 @@ zislactl — 向灵动岛推送 AI 进度、用量与通知
           [--side <left|right>]
   message --app <应用名> --sender <发件人> --content <正文>
           [--app-bundle-id <bundle id>]
+  card-update --id <id> --title <标题> --value <值>
+              [--status <短状态>] [--ttl <1-604800 秒>]
+              [--open-https <URL> | --copy-ssh-target <[user@]host> |
+               --copy-ssh-command <[user@]host> | --stop-tcp-port <1-65535>]
+  card-list
+  card-remove --id <id>
   help
 
 参数写法：
   --key value 或 --key=value；每个参数只能写一次。
   值可以以 -- 开头，但 --failed、--queued 不会被当作值；要传这类字面值请写 --detail=--failed。
   --failed、--queued 单独出现表示开启，写 =false 或 false 表示关闭。
+
+推送的状态卡片会直接显示在灵动岛的「首页」，最多 32 张。
+ID 以 ASCII 字母或数字开头，最多 64 字节，可包含 . _ -。
+标题和值各最多 256 字节，状态最多 128 字节，均为单行文本。
+省略 --ttl 时，卡片持续显示至移除。同一 ID 的更新会替换整张卡片。
+card-list 以 JSON Lines 输出当前卡片，expiresAt 使用 Unix 秒。
 
 状态数据库：\(defaultStateDirectory().appendingPathComponent("ai-state.sqlite").path)
 """
@@ -103,6 +115,25 @@ func run(arguments: [String]) -> Int32 {
             let pair = message.makeNotices()
             try repository.enqueueNotices([pair.left, pair.right])
             print("已发送消息通知：\(message.appName) · \(message.sender)")
+
+        case let .cardUpdate(card):
+            try repository.upsertScriptStatusCard(card)
+            print("已更新状态卡片 \(card.id)")
+
+        case .cardList:
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .secondsSince1970
+            encoder.outputFormatting = [.sortedKeys]
+            for card in try repository.loadScriptStatusCards() {
+                print(String(decoding: try encoder.encode(card), as: UTF8.self))
+            }
+
+        case let .cardRemove(id):
+            guard try repository.removeScriptStatusCard(id: id) else {
+                printError("错误：未找到状态卡片 \(id)")
+                return 65
+            }
+            print("已移除状态卡片 \(id)")
 
         case .help:
             print(helpText)

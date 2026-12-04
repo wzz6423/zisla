@@ -149,6 +149,31 @@ zislactl message \
 - 改行・余分な空白をまとめ、本文を約 48 文字に省略します。
 - 一つの SQLite トランザクションで左右の `IslandNotice` を保存し、`notify` は変更しません。
 
+## `card-update` / `card-list` / `card-remove`
+
+zislactl から送信したステータスカードはアイランドの「ホーム」に直接表示され、任意のクイックアクションを付けられます。
+
+```text
+zislactl card-update --id <id> --title <title> --value <value>
+  [--status <text>] [--ttl <1-604800 seconds>]
+  [--open-https <URL> | --copy-ssh-target <[user@]host> |
+   --copy-ssh-command <[user@]host> | --stop-tcp-port <1-65535>]
+zislactl card-list
+zislactl card-remove --id <id>
+```
+
+同じ ID で更新すると、すべての項目が置き換わります。ID は ASCII の英数字で始まり、`.`、`_`、`-` を含めて最大 64 バイトです。タイトルと値は各 256 バイトまでの 1 行テキストです。任意のステータスは最大 128 バイトです。有効なカードは最大 32 枚です。`--ttl` には更新からの有効期間を整数の秒で指定します。省略すると、削除まで表示されます。`card-list` は有効なカードごとに 1 行の JSON を出力し、期限があれば `expiresAt` を Unix 秒で示します。ID が存在しないとき、`card-remove` は 65 を返します。
+
+各カードにアクションを 1 つ設定できます。ボタンを押すと、既定のブラウザで HTTPS リンクを開くか、`[user@]host` または `ssh [user@]host` をクリップボードにコピーします。TCP アクションではプロセスを表示して確認を求めます。待ち受けプロセスが 1 つだけで、現在のアカウントが所有し、プロセスの識別情報が一致すると確認できた場合に限り、Zisla が `SIGTERM` を送ります。Zisla が動作している Mac 上で `zislactl` を実行します。
+
+GitHub PR のチェックが保留中の場合の例です。OWNER と REPO をリポジトリの所有者と名前に置き換えてください。
+
+```bash
+zislactl card-update --id github-pr-53 --title "GitHub PR #53" \
+  --value "2/3" --status "Checks pending" --ttl 600 \
+  --open-https https://github.com/OWNER/REPO/pull/53/checks
+```
+
 ## 終了コード
 
 | コード | 意味 |

@@ -78,20 +78,20 @@ export const nl = createCatalog({
       dashboard: {
         name: 'Home',
         caption:
-          'Livekaarten verschijnen alleen tijdens een focussessie, AI-taak of download; als er niets gebeurt, nemen ze geen ruimte in. Op de startpagina wordt lopend AI-werk per app gegroepeerd.',
+          'Livekaarten verschijnen alleen tijdens een focussessie, AI-taak, download of actieve statuskaart; als er niets gebeurt, nemen ze geen ruimte in. Op de startpagina wordt lopend AI-werk per app gegroepeerd en verschijnen statuskaarten van zislactl card-update direct met optionele snelle acties.',
         points: ['Verschijnt op aanvraag', 'Live voortgang', 'Lay-out past zich aan'],
       },
       shelf: {
         name: 'Plank',
         caption:
-          "Bewaar bestanden op de plank om te zoeken, selecteren en delen. Maak ZIP of PDF, wijzig of converteer afbeeldingen en stuur media naar notities of studio. Klik met de rechtermuisknop op een item op de plank om het op het bureaublad vast te zetten.",
+          "Bewaar bestanden op de plank om te zoeken, selecteren en delen. Maak ZIP of PDF, wijzig of converteer afbeeldingen en stuur media naar notities of studio. Klik met de rechtermuisknop op een item op de plank om het op het bureaublad vast te zetten. ‘Bewaarde schermafbeeldingen bewerkbaar houden’ staat standaard aan. Kies ‘Verder bewerken’ op de kaart van de schermafbeelding op de plank.",
         points: ['Zoeken en batchacties', 'Afbeeldingen naar PDF en Snelle notities', 'Video’s bewerken in de studio'],
       },
       clipboard: {
         name: 'Klembord',
         caption:
-          "Doorzoek lokale geschiedenis en tekst in afbeeldingen. Filter op type of bronapp, bewaar favorieten en stuur items naar Snelle notities.",
-        points: ['Geschiedenis in het eiland', 'Filteren op type', 'Snelle notities en favorieten'],
+          "Doorzoek lokale geschiedenis en tekst in afbeeldingen. Filter op type of bronapp, bewaar favorieten en stuur items naar Snelle notities. Schakel Op volgorde plakken in om tekst, afbeeldingen en bestanden in kopieervolgorde te verzamelen en ze één voor één te plakken via aanpasbare sneltoetsen of de menubalk.",
+        points: ["Geschiedenis in het eiland", "Filteren op type", "Wachtrij op volgorde plakken"],
       },
       aiMonitor: {
         name: 'AI-monitor',
@@ -214,7 +214,7 @@ export const nl = createCatalog({
       capture: {
         title: 'Schermafbeeldingen, scrollcaptures en vastzetten',
         description:
-          'Maak, zet vast of voeg scrollende schermafbeeldingen samen met eigen sneltoetsen. Markeer gebieden, haal afbeeldingsdelen eruit, rond hoeken af en behoud annotaties bij export. Herken en kopieer tekst, vertaal en kopieer het resultaat of exporteer herkende tabellen als .xlsx. Bewaar afbeeldingen op de plank. Instellingen controleren conflicten met spraak en snelle acties. Het opslagvenster opent in de screenshotmap onder Instellingen → Opslaglocatie. Vastgezette afbeeldingen blijven bij nieuwe captures staan. Gebruik langzaam automatisch scrollen voor lange schermafbeeldingen; ondersteunde apparaten kunnen HDR vastleggen. Het uitlijnen op vensters omvat ook het instellingenvenster. Vastgezette afbeeldingen schalen mee met hun kader wanneer je zoomt via de werkbalk of het trackpad, of aan een hoek sleept.',
+          'Maak, zet vast of voeg scrollende schermafbeeldingen samen met eigen sneltoetsen. Markeer gebieden, haal afbeeldingsdelen eruit, rond hoeken af en behoud annotaties bij export. Herken en kopieer tekst, vertaal en kopieer het resultaat of exporteer herkende tabellen als .xlsx. Bewaar afbeeldingen op de plank. Instellingen controleren conflicten met spraak en snelle acties. Het opslagvenster opent in de screenshotmap onder Instellingen → Opslaglocatie. Vastgezette afbeeldingen blijven bij nieuwe captures staan. Gebruik langzaam automatisch scrollen voor lange schermafbeeldingen; ondersteunde apparaten kunnen HDR vastleggen. Het uitlijnen op vensters omvat ook het instellingenvenster. Vastgezette afbeeldingen schalen mee met hun kader wanneer je zoomt via de werkbalk of het trackpad, of aan een hoek sleept. ‘Bewaarde schermafbeeldingen bewerkbaar houden’ staat standaard aan. Kies ‘Verder bewerken’ op de kaart van de schermafbeelding op de plank. ‘Bewerkingen toepassen’ werkt hetzelfde item bij en laat de editor open.',
         detail: 'Markeren en extraheren · Herkennen, vertalen en kopiëren · Ronde hoeken en .xlsx',
       },
       voice: {
@@ -232,14 +232,14 @@ export const nl = createCatalog({
       browserDownloads: {
         title: 'Voortgang van browserdownloads',
         description:
-          'Herkent downloads in Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera en Arc en toont bron en live voortgang bovenaan. De voortgang toont de echte doelbestandsnaam wanneer de browser die beschikbaar stelt. Een .crdownload-bestand in de tijdelijke systeemmap is op zichzelf geen reden om een downloadkaart te tonen.',
+          'Herkent downloads in Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera en Arc en toont bron en live voortgang bovenaan. De voortgang toont de echte doelbestandsnaam wanneer de browser die beschikbaar stelt. Een .crdownload-bestand in de tijdelijke systeemmap is op zichzelf geen reden om een downloadkaart te tonen. De .part-bestanden van opdrachtregelprogramma’s maken geen browserdownloadkaarten. Als het tijdelijke bestand verdwijnt, wordt de kaart na ongeveer 0,5 seconde verborgen. Een later bevestigde geslaagde overdracht biedt nog steeds Map openen.',
         detail: '8 browsers · Bronherkenning · Melding bij voltooiing',
       },
       copyAssistant: {
         title: 'Snelle acties en volgende stappen',
         description:
-          'Na inschakelen worden gekopieerde tekst, links, bestanden of afbeeldingen in een aparte balk getoond, met opties om te openen, in Finder te tonen, te zoeken, vertalen, berekenen of opslaan — alleen na jouw bevestiging. Open de bestandsmap via snelle acties na een browserdownload of AirDrop-overdracht. Ondersteunt standaard en zelfgekozen Chrome-downloadmappen, met een aparte schakelaar naast de downloadvoortgang. IP-adressen hebben aparte acties voor opzoeken en links openen. Conversies herkennen kleine munteenheden; de catalogus bevat Emoji 18.0. Opgeslagen tekst en afbeeldingen gebruiken de aparte map voor snelle acties onder Instellingen → Opslaglocatie. Als een app niet opent, kunnen Snelle acties de integriteit, handtekening en het macOS-beveiligingsbeleid controleren. Na geslaagde controles kunnen ze quarantainekenmerken verwijderen en de app openen. Wijzig de actievolgorde per herkend type in Instellingen → Snelle acties. Bedragen ondersteunen regionale valutasymbolen en valutacodes met een voorvoegsel. Commandodetectie ondersteunt here-documenten. Kies Yuanbao Zoeken of een andere zoekmachine in Instellingen → Snelle acties → Zoekmachine.',
-        detail: 'Optionele schakelaar · Lokale herkenning · Command+N standaard',
+          'Na inschakelen worden gekopieerde tekst, links, bestanden of afbeeldingen in een aparte balk getoond, met opties om te openen, in Finder te tonen, te zoeken, vertalen, berekenen of opslaan — alleen na jouw bevestiging. Open de bestandsmap via snelle acties na een browserdownload of AirDrop-overdracht. Ondersteunt standaard en zelfgekozen Chrome-downloadmappen, met een aparte schakelaar naast de downloadvoortgang. IP-adressen hebben aparte acties voor opzoeken en links openen. Conversies herkennen kleine munteenheden; de catalogus bevat Emoji 18.0. Opgeslagen tekst en afbeeldingen gebruiken de aparte map voor snelle acties onder Instellingen → Opslaglocatie. Als een app niet opent, kunnen Snelle acties de integriteit, handtekening en het macOS-beveiligingsbeleid controleren. Na geslaagde controles kunnen ze quarantainekenmerken verwijderen en de app openen. Wijzig de actievolgorde per herkend type in Instellingen → Snelle acties. Bedragen ondersteunen regionale valutasymbolen en valutacodes met een voorvoegsel. Commandodetectie ondersteunt here-documenten. Kies Yuanbao Zoeken of een andere zoekmachine in Instellingen → Snelle acties → Zoekmachine. Ze kunnen ook gekopieerde trefwoorden opzoeken in Snelle notities en de klembordgeschiedenis (zonder exacte zelfmatches) volgens de Overeenkomstprioriteit (Eerst Snelle notities of Eerst klembord) in Instellingen → Snelle acties, en de gevonden tekst kopiëren om zelf te plakken. “Melden wanneer macOS een app niet kan openen” staat standaard aan en vereist toestemming voor Toegankelijkheid.',
+        detail: 'Lokale herkenning · Notitie- & klembordmatch · Command+N standaard',
       },
       aiManagement: {
         title: 'AI-CLI- en Skills-beheer',
@@ -257,6 +257,11 @@ export const nl = createCatalog({
         description:
           "Toon optioneel datum, status en huidige media op het macOS-vergrendelscherm.",
         detail: "Opt-in · Neemt geen focus",
+      },
+      localPlugins: {
+        title: "Lokale plug-ins",
+        description: "Kies in Instellingen → Overig → Plug-ins een map of ZIP, of sleep het bestand naar de pagina om de plug-in te installeren. Kies Uitproberen voor het bericht van de plug-in en Verwijder om de plug-in weg te halen.",
+        detail: "Map of ZIP · Slepen en neerzetten · Lokaal beheer",
       },
       recommendedTools: {
         title: 'Aanbevolen apps',
@@ -320,11 +325,25 @@ export const nl = createCatalog({
           "Kopieer een voorbeeldafbeelding met leesbare tekst, wacht op lokale herkenning op de achtergrond en zoek een woord uit de afbeelding om het origineel terug te vinden.",
           "Klik met rechts op de afbeelding om tekst te herkennen of te kopiëren; je kunt lopende herkenning annuleren. Herkenning op de achtergrond kopieert tekst niet automatisch.",
           "Plak in de doelapp; kies bij een nieuwe kopie de volgende actie in het actievenster.",
-          "Kies de zoekmachine bij Instellingen → Snelle acties → Zoekmachine. Als in macOS het vasteland van China als regio is ingesteld, is Yuanbao Zoeken de standaard. In andere regio’s is dat Google. Bij een update blijft je opgeslagen keuze behouden."
+          "Kies de zoekmachine bij Instellingen → Snelle acties → Zoekmachine. Als in macOS het vasteland van China als regio is ingesteld, is Yuanbao Zoeken de standaard. In andere regio’s is dat Google. Bij een update blijft je opgeslagen keuze behouden.",
+          "Schakel in Instellingen → Snelle acties ‘Snelle notities- en klembordovereenkomst’ in en kies de Overeenkomstprioriteit (Eerst Snelle notities of Eerst klembord). Kopieer een trefwoord om de eerste treffer te zien (zonder identieke tekst); bevestigen kopieert het resultaat naar het klembord om handmatig te plakken."
         ],
         "shortcuts": "Command+1…9 en Command+0 volgen de actievolgorde. Nieuwe instellingen voegen Command+N toe voor de eerste actie; Command+Delete sluit. Opgeslagen of gewiste toetsen blijven behouden.",
         "permissions": "Geschiedenis en herkenning zijn lokaal. Modificatietoets/muis vereist Invoercontrole; de optionele kopieerbeweging Toegankelijkheid. Vertaling gebruikt de gekozen dienst.",
         "output": "Geschiedenis in lokale appgegevens. Tekst/afbeelding opslaan gebruikt Instellingen → Opslaglocatie → Snelle acties; nieuw standaardpad: ~/Downloads/quick."
+      },
+      "clipboard-paste-queue": {
+        "title": "Op volgorde plakken",
+        "summary": "Verzamel tekst, afbeeldingen en bestanden, inclusief duplicaten, en plak ze één voor één in kopieervolgorde. Op volgorde plakken staat standaard uit.",
+        "entry": "Schakel Op volgorde plakken in via Instellingen → Functies → Media en bestanden. Pas de sneltoetsen aan via Instellingen → Info → Overig.",
+        "steps": [
+          "Druk één keer op de sneltoets ‘Verzamelen starten of stoppen’ of kies ‘Verzamelen starten’ via het zisla-symbool in de menubalk.",
+          "Kopieer de items in de gewenste volgorde en druk daarna nogmaals op dezelfde sneltoets of rond het verzamelen af via de menubalk. Het Dynamic Island meldt het begin en einde van het verzamelen en elke toevoeging aan de wachtrij.",
+          "Focus een bestemming die plakken ondersteunt en kies per item ‘Volgend item plakken’ in de menubalk of druk eenmaal op de sneltoets. Gebruik de menubalk of je sneltoets voor ‘Wachtrij wissen’ om resterende items te wissen."
+        ],
+        "shortcuts": "De standaardsneltoetsen zijn ⌃⇧⌘D voor ‘Verzamelen starten of stoppen’, ⌃⇧⌘P voor ‘Volgend item plakken’ en ⌃⇧⌘R voor ‘Wachtrij wissen’. Elke sneltoets vereist Control, Shift, Command en een vrije letter en kan op elk moment worden gewist. Ongeldige, conflicterende of niet-beschikbare sneltoetsen worden automatisch gewist en gemeld in de Dynamic Island. Command+V blijft de systeemsneltoets voor plakken.",
+        "permissions": "Plakken vereist macOS-toegang tot Toegankelijkheid. Command+V plakt in het huidige invoerveld, ook in wachtwoordvelden en aangepaste editors. Bij het verzamelen worden bronapps die zijn uitgesloten in Snelle acties en als privé of tijdelijk gemarkeerde kopieën overgeslagen.",
+        "output": "Snelle acties voor gekopieerde inhoud pauzeren tijdens het verzamelen en worden hervat wanneer je na afloop opnieuw kopieert. De wachtrij staat in het geheugen en wordt geleegd als je de functie uitzet. Wijzigt het doel of klembord vóór verzending, of mislukt verzending, dan blijft het item beschikbaar. Een nieuwere kopie krijgt voorrang. Tussen klembordcontroles overschreven kopieën kunnen niet worden hersteld."
       },
       "capture": {
         "title": "Leg het scherm vast en bewerk het",
@@ -332,6 +351,7 @@ export const nl = createCatalog({
         "entry": "Menubalk → Schermafbeelding/Opname; Instellingen → Opname → Studio.",
         "steps": [
           "Leg een gebied of venster vast; bewerk, kopieer, bewaar of zet het op de plank.",
+          "‘Bewaarde schermafbeeldingen bewerkbaar houden’ staat standaard aan. Kies ‘Verder bewerken’ op de kaart van de schermafbeelding op de plank. ‘Bewerkingen toepassen’ werkt hetzelfde item bij en laat de editor open. Wanneer de optie aanstaat, blijven de oorspronkelijke afbeelding en de annotaties op deze Mac. Verwijder je de afbeelding van de legplank, dan worden beide verwijderd. Kopiëren en exporteren gebruiken de afgewerkte PNG. Als je de optie uitschakelt, worden nieuwe schermafbeeldingen alleen als PNG bewaard. Eerder bewaarde originelen blijven behouden. Gebruik ‘Pipet’ om een kleur te kiezen en de HEX-code te kopiëren. Het Dynamic Island toont ‘Naar het klembord gekopieerd’ nadat je de afbeelding of een kleur hebt gekopieerd.",
           "Kies scherm, venster of gebied en schakel alleen benodigde audio-/camerabronnen in.",
           "Stop, bewerk en bekijk in de studio, en exporteer het gekozen formaat."
         ],
@@ -390,7 +410,8 @@ export const nl = createCatalog({
           "Schakel een ondersteund lokaal hulpmiddel in of meld een taak met zislactl volgens de CLI-referentie.",
           "Schakel bewaking voor de gewenste aanbieder in en kies bewaking en weergave van Antigravity Gemini en Claude/GPT afzonderlijk. Meld je voor Gemini App met hetzelfde Google-account aan op gemini.google.com/usage en sla de Cookie op onder Webtegoed-inloggegevens; selecteer Gemini CLI apart.",
           "Bekijk meet-/hersteltijd en waarschuwingen; open de geschiedenis of exporteer .xlsx.",
-          "AI-bewaking toont bots van Rakazo Desktop die actief zijn. Zisla importeert het opgeslagen tokenverbruik van de native installatie onder Pi, ook als de desktopapp is gesloten. Grok Build importeert voltooide beurten uit ~/.grok/sessions. De oorspronkelijke datums en modellen blijven behouden; nieuwe scans tellen het gebruik niet dubbel."
+          "AI-bewaking toont bots van Rakazo Desktop die actief zijn. Zisla importeert het opgeslagen tokenverbruik van de native installatie onder Pi, ook als de desktopapp is gesloten. Grok Build importeert voltooide beurten uit ~/.grok/sessions. De oorspronkelijke datums en modellen blijven behouden; nieuwe scans tellen het gebruik niet dubbel.",
+          "Statuskaarten die via zislactl worden verstuurd, verschijnen direct onder Home op het eiland, met optioneel een snelle actie. Gebruik card-update om de kaart met dezelfde ID bij te werken, card-list om actieve kaarten te tonen en card-remove om een kaart te verwijderen. Een kaart blijft zichtbaar tot deze vervalt of wordt verwijderd."
         ],
         "shortcuts": "Gebruik monitor of Instellingen; geen vaste globale toets nodig. zislactl gebruikt gedocumenteerde argumenten.",
         "permissions": "Lokale detectie leest gestructureerde status. Limietcontrole benadert de aanbieder; optionele AI-bewerking gebruikt het gekozen model of CLI.",

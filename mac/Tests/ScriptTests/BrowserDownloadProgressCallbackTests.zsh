@@ -16,9 +16,19 @@ def section(start, end):
 
 subscribe = "func subscribe(" + section("private func subscribe(", "    public func stop()")
 subscribe = subscribe.replace("Progress.addSubscriber", "LegacyProgressSubscriptions.addSubscriber")
-lifecycle = "struct BrowserDownloadMonitorLifecycle" + section("struct BrowserDownloadMonitorLifecycle", "/// Monitors")
+# Stop at the lifecycle struct's own closing brace. The next helper
+# (file-opener attribution) is not part of this probe and needs AppKit.
+lifecycle = "struct BrowserDownloadMonitorLifecycle" + section(
+    "struct BrowserDownloadMonitorLifecycle", "\n}\n"
+) + "\n}\n"
 identity = "struct BrowserDownloadFileIdentity" + section("struct BrowserDownloadFileIdentity", "/// State machine")
-box = "private final class ProgressBox" + source.split("private final class ProgressBox", 1)[1]
+box = "final class ProgressBox" + source.split("final class ProgressBox", 1)[1]
+extensions = "enum BrowserDownloadTempExtension" + section(
+    "enum BrowserDownloadTempExtension", "/// The third field"
+)
+extensions = extensions.replace("var candidates: [BrowserDownloadAgent]", "var candidates: [String]")
+for agent in ["chrome", "edge", "brave", "arc", "vivaldi", "safari", "firefox", "opera"]:
+    extensions = extensions.replace("." + agent, '"' + agent + '"')
 completed = "nonisolated static func completedSuccessfully" + section(
     "nonisolated static func completedSuccessfully", "    /// Returns nil when total size is unknown"
 )
@@ -59,7 +69,7 @@ enum LegacyProgressSubscriptions {
         dispatchPrecondition(condition: .onQueue(.main))
         events.append(Event(token: token, fileURL: publishedFileURL, succeeded: succeeded))
     }
-""" + subscribe + completed + "}\n" + lifecycle + identity + box + """
+""" + subscribe + completed + "}\n" + lifecycle + identity + extensions + box + """
 
 @main struct ProgressCallbackProbe {
     @MainActor static func main() async {

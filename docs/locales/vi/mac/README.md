@@ -17,7 +17,7 @@ Hỗ trợ macOS 14 trở lên. macOS 26 dùng Liquid Glass; 14/15 dùng vật l
 | Trang chủ | Tổng hợp khi cần bộ hẹn giờ Pomodoro hiện tại, tác vụ AI đang chạy đầu tiên, các lượt tải gốc và tiến độ nhiều lượt tải trình duyệt. |
 | Âm và thống kê bàn phím | 20 âm có sẵn; bật thống kê tại máy độc lập, xem xu hướng, dòng thời gian ứng dụng và bản đồ nhiệt từng phím. |
 | Chuyển tệp | Kéo tệp, nội dung hoặc liên kết lên vùng trên để giữ khay, hiện Finder hoặc chia sẻ. Ảnh lưu có thẻ xanh rộng gấp đôi và nhóm riêng, sao chép ảnh/xuất PNG/xóa. Nén tệp và thư mục thành ZIP, đổi kích thước/định dạng ảnh và trả kết quả thành công về khay, hoặc nhập ảnh, video, âm thanh vào thư viện ghi hình, giữ dự án/dòng thời gian hiện tại. |
-| Bảng nhớ tạm | Lịch sử tại máy có tìm kiếm, lọc ảnh/URL/tệp và yêu thích; lịch sử/liên kết độc lập. Ảnh mới xếp hàng nhận chữ tại máy, tìm chữ tìm ảnh gốc hoặc nhấp phải nhận/sao chép. Có thể hủy nhận diện đang chạy; nền không tự sao chép chữ. |
+| Bảng nhớ tạm | Lịch sử tại máy có tìm kiếm, lọc ảnh/URL/tệp và yêu thích; lịch sử và Thao tác nhanh (gồm phát hiện liên kết tại máy) có công tắc độc lập. Ảnh mới xếp hàng nhận chữ tại máy, tìm chữ tìm ảnh gốc hoặc nhấp phải nhận/sao chép. Có thể hủy nhận diện đang chạy; nền không tự sao chép chữ. |
 | Theo dõi AI | Tổng hợp tác vụ, trạng thái, xu hướng token, bản đồ đóng góp và thông báo từ CLI, ứng dụng, IDE hỗ trợ. |
 | Tải xuống | `yt-dlp` cho video/âm thanh; thiếu `ffmpeg` dùng AVFoundation đóng gói rãnh tương thích và Bilibili chỉ đọc dự phòng. |
 | Lịch trình | Thời tiết hiện tại và tối đa sáu nơi lưu; xem/tạo/xóa sự kiện và lời nhắc, đánh dấu hoàn thành. Thời gian cập nhật danh sách thời tiết nằm trên hàng tiêu đề, bên trái nút làm mới. Khi thông tin thời tiết chưa đầy đủ, các nguồn khác bổ sung cho kết quả đầy đủ nhất; dữ liệu hiện có được giữ lại nếu không lấy được phần còn thiếu. |
@@ -27,6 +27,20 @@ Hỗ trợ macOS 14 trở lên. macOS 26 dùng Liquid Glass; 14/15 dùng vật l
 | Tiện ích | Pomodoro một âm và thông báo khi hết phiên, giữ thức, ngăn ngủ nhàn rỗi, vệ sinh màn hình/bàn phím, nhắc chữ, gương camera, dọn thùng rác có xác nhận. Tên bộ hẹn giờ chỉ áp dụng cho phiên hiện tại và trở về tên mặc định khi phiên kết thúc hoặc bị hủy. Khi đảo thu gọn, biểu tượng mặt trời cho biết màn hình được giữ sáng, còn biểu tượng máy tính xách tay cho biết máy được ngăn chuyển sang chế độ ngủ khi không sử dụng. Bật Giữ Sáng sẽ tắt cài đặt ngủ của hệ thống. Tắt tính năng này sẽ bật lại cài đặt đó nếu bộ hẹn giờ giữ Mac và màn hình bật không chạy. Nếu thoát zisla khi tính năng này đang bật, hệ thống vẫn không chuyển sang chế độ ngủ. Để khôi phục chế độ ngủ bình thường, hãy mở lại zisla, bật rồi tắt tính năng này. Cài đặt → Tính năng → Công cụ và theo dõi. Bật “Hộp công cụ” nếu mục này đang tắt. “Hẹn giờ giữ Mac và màn hình bật” mặc định bật. Mở Hộp công cụ và bấm “Hẹn giờ giữ Mac và màn hình bật”. Đặt thời lượng rồi bấm “Bắt đầu”. Thời lượng mặc định là 30 phút. Xem thời gian còn lại trong Hộp công cụ. Sau khi tắt “Giữ Sáng”, bộ hẹn giờ vẫn giữ màn hình sáng và ngăn máy Mac ngủ khi không hoạt động hoặc khi đóng nắp. Bấm × để kết thúc sớm hoặc chờ hết giờ. Cấp quyền quản trị viên nếu được hỏi. Màn hình tích hợp có thể tắt khi đóng nắp. Bộ hẹn giờ khôi phục cài đặt chế độ ngủ mà nó đã thay đổi khi hết giờ, khi bạn hủy, khi tắt tính năng hoặc khi thoát zisla nếu “Giữ Sáng” đang tắt. |
 | Hệ thống | CPU, GPU, bộ nhớ, đĩa, mạng, nhiệt độ, quạt; giải phóng bộ nhớ, quét bộ đệm/nhật ký/tạm an toàn; sức khỏe pin và phụ kiện. |
 
+### Dán theo thứ tự
+
+Thu thập văn bản, ảnh và tệp, kể cả nội dung sao chép lặp lại, rồi dán từng mục theo thứ tự đã sao chép. Tính năng này mặc định tắt.
+
+Bật Dán theo thứ tự trong Cài đặt → Tính năng → Đa phương tiện và tệp. Tùy chỉnh phím tắt trong Cài đặt → Thông tin → Khác.
+
+1. Nhấn phím tắt “Bắt đầu hoặc dừng thu thập” một lần hoặc chọn “Bắt đầu thu thập” từ biểu tượng zisla trên thanh menu.
+2. Sao chép các mục theo thứ tự mong muốn rồi nhấn lại cùng phím tắt hoặc hoàn tất thu thập từ thanh menu. Đảo động báo khi bắt đầu, khi mỗi mục được thêm vào hàng đợi và khi dừng thu thập.
+3. Đặt tiêu điểm vào đích hỗ trợ dán và chọn “Dán mục tiếp theo” trên thanh menu hoặc nhấn phím tắt một lần cho mỗi mục. Dùng thanh menu hoặc phím tắt “Xóa hàng đợi” để xóa các mục còn lại.
+
+Phím tắt mặc định là ⌃⇧⌘D cho “Bắt đầu hoặc dừng thu thập”, ⌃⇧⌘P cho “Dán mục tiếp theo” và ⌃⇧⌘R cho “Xóa hàng đợi”. Mỗi phím tắt cần Control, Shift, Command cùng một phím chữ chưa dùng và có thể xóa bất cứ lúc nào. Phím tắt không hợp lệ, bị xung đột hoặc không thể bật sẽ tự động bị xóa và báo lỗi trên Đảo động. Command+V vẫn là phím tắt dán của hệ thống. Cần quyền Trợ năng của macOS để dán. Command+V dán vào ô nhập hiện tại, bao gồm ô mật khẩu và trình soạn thảo tùy chỉnh. Khi thu thập, tính năng bỏ qua ứng dụng nguồn bị loại trừ trong Thao tác nhanh và các bản sao được đánh dấu riêng tư hoặc tạm thời.
+
+Thao tác nhanh cho nội dung đã sao chép tạm dừng trong lúc thu thập và hoạt động trở lại ở lần sao chép đầu tiên sau khi thu thập xong. Hàng đợi nằm trong bộ nhớ và bị xóa khi tắt tính năng. Nếu đích hoặc bảng nhớ tạm thay đổi trước khi gửi yêu cầu, hoặc không gửi được, mục vẫn ở đó để thử lại. Bản sao mới hơn được giữ lại. Không thể khôi phục bản sao bị ghi đè giữa hai lần kiểm tra bảng nhớ tạm.
+
 ### Khả năng liên mô-đun
 
 - **Ghim trên màn hình nền** — Cài đặt → Tính năng → Cửa sổ → Ghim trên màn hình nền. Bấm chuột phải vào một mục trong “Kệ tạm”, “Lịch sử clipboard”, “Ghi chú nhanh” hoặc “Sự kiện Lịch”, rồi chọn “Ghim lên màn hình nền”. Kéo thẻ từ phần đầu. Kéo tay nắm ở góc dưới bên phải hoặc cạnh thẻ để đổi kích thước. Hình ảnh giữ nguyên tỷ lệ gốc. Kéo bản xem trước của tệp đã ghim sang Finder hoặc ứng dụng khác. Chọn văn bản trong thẻ rồi nhấn Command+C để sao chép. Bấm vào một thẻ để làm nổi bật thẻ đó. Bấm vào chỗ trống trên màn hình nền để làm nổi bật mọi thẻ. Khi độ trong suốt được bật, các thẻ dùng Liquid Glass trên macOS 26 trở lên và kính mờ trên các phiên bản cũ hơn khi bạn quay lại cửa sổ ứng dụng. Bản xem trước rút gọn hiển thị phần đầu và cuối văn bản. Bấm vào thẻ rồi cuộn bên trong thẻ để đọc toàn bộ văn bản dài. Chọn “Chỉnh sửa” để sửa toàn bộ nội dung. Khi sửa văn bản trên thẻ, nhấn Command+S hoặc Command+Return để lưu hoặc Esc để hủy. Nhấn Command+C để sao chép và Command+V để dán. Nhấn Command+Z để hoàn tác và Command+Shift+Z để làm lại. Chọn “Luôn ở trên cùng” để giữ thẻ trước các cửa sổ ứng dụng. Chọn “Bỏ ghim lên đầu” để đưa thẻ về màn hình nền. Chọn “Đóng” để gỡ thẻ. Tắt “Ghim trên màn hình nền” để ẩn tất cả thẻ. Bật lại để hiện các thẻ đã lưu. Nhấn Command+W để đóng thẻ. Khi lưu thay đổi trên thẻ clipboard, thẻ được cập nhật và một mục mới được thêm vào lịch sử. Thay đổi với văn bản trên kệ tạm, ghi chú nhanh và lịch được lưu vào mục gốc. Hình ảnh, video và tệp khác chỉ đọc.
@@ -34,7 +48,9 @@ Hỗ trợ macOS 14 trở lên. macOS 26 dùng Liquid Glass; 14/15 dùng vật l
 - **Tải trình duyệt:** Nguồn/tiến độ Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera, Arc ở Trang chủ, thu gọn và thông báo bên. Thẻ tải xuống không xuất hiện chỉ vì có tệp `.crdownload` trong thư mục tạm của hệ thống.
 - **Nhập giọng nói:** Phím bật/tắt hoặc giữ để nói, phím toàn cục tự chọn, nhận dạng hệ thống, xử lý bản chép tại máy/từ xa, lịch sử ghi tại máy.
 - **Thao tác Nhanh:** Sau mỗi sao chép hiện đảo nhỏ với bản xem trước, mở liên kết, Finder, tìm với máy tìm kiếm chọn, dịch, tính, tạo sự kiện từ ngày và lưu chữ dài/ảnh. Tải xong/AirDrop dùng cùng phím mở thư mục, độc lập với tiến độ trình duyệt. Nhận URL, đường dẫn, email, điện thoại, màu CSS xem mẫu, tính, ngày giờ, ngôn ngữ khác hệ thống, mã, chữ có đếm, ảnh thu nhỏ, tham chiếu tệp. Kích hoạt bằng nút, Command+N bổ sung mặc định hoặc phím bổ trợ/nút chuột bên. Có cử chỉ “giữ trái + nhấp phải” sao chép nhanh tắt mặc định, danh sách chặn, công tắc loại, chế độ nhắc nhẹ.
+  Tùy chọn “Thông báo khi macOS không mở được ứng dụng” được bật theo mặc định và cần quyền Trợ năng.
   Chọn công cụ tìm kiếm trong Cài đặt → Thao tác nhanh → Công cụ tìm kiếm. Nếu vùng của macOS là Trung Quốc đại lục, công cụ mặc định là Tìm kiếm Yuanbao. Các vùng khác dùng Google. Bản cập nhật giữ nguyên lựa chọn đã lưu.
+  Thao tác nhanh hỗ trợ «Khớp Ghi chú nhanh và bảng nhớ tạm»: khi bạn sao chép từ khóa, hệ thống tìm mục chứa nội dung đó trong Ghi chú nhanh và lịch sử bảng nhớ tạm (loại trừ mục trùng khớp hoàn toàn) theo Thứ tự ưu tiên khớp trong Cài đặt → Thao tác nhanh (Ưu tiên Ghi chú nhanh hoặc Ưu tiên bảng nhớ tạm). Thao tác mặc định sao chép kết quả vào bảng nhớ tạm mà không kích hoạt lại Thao tác nhanh để bạn tự dán.
 - **CLI và Skills:** Phát hiện/cài/cập nhật/gỡ CLI AI phổ biến, quản lý Skills tại Cài đặt.
 - **Thú cưng máy tính:** Trong Cài đặt → Thú cưng, bạn có thể xem trước thú cưng có sẵn và thú cưng đã nhập. “Thú cưng cố định” luôn hiển thị con bạn chọn. Theo mặc định, “Luân phiên ngẫu nhiên” chọn từ tất cả thú cưng vào nửa đêm theo giờ địa phương. Mở “Danh sách chọn ngẫu nhiên” để thu hẹp danh sách. Chọn “Tùy chỉnh” trong “Khoảng thời gian đổi” để đặt từ 1 giây đến 99:59:59. Giá trị ban đầu là 1 giờ. Đặt thú cưng ở bên trái hoặc bên phải đảo. Khi bạn mở rộng đảo trên một màn hình, thú cưng trên các màn hình khác vẫn ở nguyên vị trí.
 - **Cập nhật:** Kênh Release hoặc Preview được chọn tra mã quốc gia của kết nối Internet công khai một lần mỗi lần mở ứng dụng. `CN` kiểm tra appcast Gitee đã ký trước rồi thử GitHub một lần; quốc gia khác kiểm tra GitHub trước rồi Gitee một lần. Nếu không tra được, vẫn ưu tiên Gitee. Sau đó Sparkle tải, xác minh, cài đặt và khởi động lại ứng dụng. Đổi kênh áp dụng cho cả kiểm tra tự động và thủ công.
@@ -45,6 +61,7 @@ Hỗ trợ macOS 14 trở lên. macOS 26 dùng Liquid Glass; 14/15 dùng vật l
 
 ### Công cụ độc lập và quy trình
 
+- **Phần bổ trợ cục bộ:** Trong Cài đặt → Khác → Phần bổ trợ, chọn thư mục hoặc tệp ZIP, hoặc kéo vào trang để cài đặt. Chọn Dùng thử để xem thông báo của phần bổ trợ hoặc Xóa để gỡ bỏ. Đặt `plugin.json` ở thư mục gốc. Tệp ZIP có thể chứa tệp kê khai ngay ở gốc hoặc trong một thư mục cấp đầu tiên.
 - **Studio ghi:** Mở thanh menu/Cài đặt. Ghi màn hình, cửa sổ, vùng, âm hệ thống/micrô/camera tùy chọn. Sửa video, âm, ảnh, chữ trên rãnh, gồm phụ đề, thu phóng, chuyển động, chân dung/giọng; xem trước xuất video/GIF/Live Photo/âm. Một số định dạng cần FFmpeg, HDR theo thiết bị. Nhập ảnh/video/âm từ kệ vào thư viện giữ dự án/dòng thời gian.
 - **Ảnh, âm và PDF:** Từ Cài đặt. Ảnh 9 thao tác cục bộ và xuất lô/ZIP; âm 27 gồm trộn, chuẩn LUFS, xử lý nhiễu, cần FFmpeg/ffprobe; PDF 14, Office cần LibreOffice/OpenOffice.
 - **Bản tin hằng ngày:** Chọn một trong 8 mẫu và các chỉ số trong Cài đặt, xem trước rồi xuất PNG thủ công hoặc vào giờ hằng ngày. Chỉ số không có dữ liệu không được hiển thị như số 0 đã đo.
@@ -67,6 +84,8 @@ Cài đặt → Nơi lưu cho phép chọn thư mục riêng cho tải xuống, 
 ### Phím tắt và cất ảnh màn hình
 
 **Stash** giữa **Pin** và **Copy** lưu ảnh cuối đã sửa, gồm chú thích/chụp cuộn hoàn tất, vào khay không sao chép bảng nhớ. PNG và metadata ứng dụng gốc/thời gian lưu SQLite tại máy, còn sau khởi động lại. **Stashed screenshots** chỉ hiện các thẻ đó.
+
+Tùy chọn “Cho phép chỉnh sửa lại ảnh chụp đã lưu tạm” được bật mặc định. Chọn “Tiếp tục chỉnh sửa” trên thẻ ảnh chụp ở kệ. “Áp dụng chỉnh sửa” cập nhật đúng mục đó và giữ cửa sổ chỉnh sửa mở. Khi bật tùy chọn, ảnh gốc và chú thích được lưu trên máy Mac này. Xóa ảnh chụp đã lưu tạm cũng xóa cả ảnh gốc lẫn chú thích. Thao tác sao chép và xuất sử dụng PNG đã chỉnh sửa. Khi tắt tùy chọn, ảnh mới chỉ lưu ở dạng PNG. Ảnh gốc đã lưu vẫn được giữ lại. Dùng “Chọn màu” để lấy mẫu màu và sao chép mã HEX. Đảo động hiện thông báo “Đã sao chép vào clipboard” sau khi sao chép ảnh hoặc màu.
 
 **Highlighter** sau **Brush** tô bán trong suốt; đường đầu và dấu tròn mặc định giữ, tắt ở menu. **Extract** sau **Blur** trích chủ thể/nền macOS hoặc vùng vẽ tay. Nhiều vòng gộp vùng, có Select All/Clear; pixel không chọn trong suốt, có hoàn tác. Góc mặc định bán kính 0; kéo nút trên vùng hoặc **Corner radius**, nhãn kích thước `r`. PNG góc trong suốt; về 0 khôi phục pixel gốc.
 
@@ -194,9 +213,13 @@ Danh sách tác vụ AI và trạng thái thu gọn dùng logo chính thức c�
 
 Xem [tham chiếu CLI](Docs/cli-reference.md).
 
+Thẻ trạng thái gửi qua zislactl hiển thị trực tiếp trên Trang chủ của đảo, kèm thao tác nhanh tùy chọn.
+
 ## Tiến độ tải trình duyệt
 
 zisla theo dõi thông tin tiến độ tệp công khai của macOS trong Downloads và kết hợp đuôi tệp tạm, thuộc tính mở rộng của nguồn tải cùng trình duyệt đang chạy để nhận diện nguồn. Không đọc cơ sở dữ liệu lịch sử hoặc gửi yêu cầu mạng để xác định tiến độ; dấu hoàn thành còn khoảng ba giây. Thao tác Nhanh dùng cùng nguồn sự kiện, cung cấp Open Folder khi chuyển thành công đến vị trí cuối. Thời gian thông báo theo cài đặt Thao tác Nhanh; thông báo sao chép hoặc chuyển mới nhất thay thông báo trước.
+
+Phần mở rộng dùng chung .part được gán cho Firefox sau khi kiểm tra các handle tệp mở để ghi ở chế độ nền. Nếu không thể kiểm tra tiến trình, Firefox phải đang chạy. Khi tệp tạm biến mất, thẻ ẩn sau khoảng 0,5 giây và giữ thông tin để xác nhận hoàn tất sau đó.
 
 ## Trình tải
 
@@ -232,14 +255,14 @@ Mô-đun Ghi chú không giữ bản sao cục bộ thứ hai; Apple Notes là h
 - **Lịch:** Quyền Lịch và Lời nhắc được yêu cầu riêng khi mở lần đầu; sự kiện và lời nhắc được làm mới sau tạo, xóa hoặc hoàn thành.
 - **Vị trí:** Xin một lần không theo dõi; tìm/lưu/xóa nơi khác Cài đặt.
 - **Tệp:** Bookmark giới hạn quyền; chuyển không chép gốc.
-- **Bảng nhớ:** Mới bật lịch sử/liên kết riêng. Mỗi `changeCount` tối đa một liên kết tại máy; không log query, không clear/declare/write, không thay bảng nhớ liên thiết bị.
+- **Bảng nhớ:** Cài đặt mới bật lịch sử và Thao tác nhanh (quản lý phát hiện liên kết tại máy) bằng công tắc riêng. Mỗi `changeCount` tối đa một liên kết tại máy; không log query, không clear/declare/write, không thay bảng nhớ liên thiết bị.
 - **Thao tác Nhanh:** Cục bộ mỗi `changeCount` và tải/AirDrop xong; modifier/chuột bên có thể cần theo dõi đầu vào. Cử chỉ sao chép còn gửi ⌘C tổng hợp cần Accessibility. Nhận không mạng, mở/tìm/dịch/lưu chỉ nhấp/phím. Danh sách chặn/loại cho sao chép, công tắc chung cả chuyển.
 - **Trạng thái AI:** Phát hiện tự động chỉ đọc sự kiện có cấu trúc và siêu dữ liệu hoạt động cục bộ cần để xác định trạng thái tác vụ.
 - **Giọng nói:** Chỉ truy cập micrô và nhận dạng sau hành động rõ ràng của người dùng. Ghi âm, bản chép gốc và văn bản đã xử lý được quản lý tại máy; văn bản chỉ gửi đến mô hình cục bộ, nhà cung cấp từ xa hoặc hồ sơ CLI đã chọn, còn thông tin đăng nhập từ xa được giữ trong cơ sở dữ liệu riêng.
 - **Bluetooth và thiết bị:** Chỉ đọc mức pin phụ kiện và thiết bị di động Apple tin cậy khi phần Pin trong Hệ thống đang mở.
 - **Camera/đầu vào:** Gương và studio xin camera; âm/thống kê/vệ sinh/modifier-nút bên dùng theo dõi, thống kê tại máy và công tắc riêng.
 - **Màn hình/âm:** Ảnh/ghi/xem cần Screen Recording; nguồn chọn lưu tại máy, micrô/camera chỉ khi bật. Trộn macOS 14.4+ System Audio Recording và Core Audio tap.
-- **Trình duyệt:** Chỉ tiến độ/tạm công khai, không lịch sử/nội dung.
+- **Trình duyệt:** Ứng dụng kiểm tra tiến độ tệp công khai, tệp tải tạm và thông tin tiến trình cục bộ có handle tệp mở để ghi. Truy vấn chạy nền qua API libproc của macOS. Không đọc lịch sử trình duyệt hoặc nội dung trang.
 - **Đa phương tiện:** MediaRemote cung cấp siêu dữ liệu và trạng thái đầu ra tiến trình Core Audio xác nhận việc phát. MediaRemote là framework riêng, nên bản hiện tại không phù hợp gửi trực tiếp lên Mac App Store; khi thiếu siêu dữ liệu, ứng dụng dùng nguồn âm thanh đang hoạt động.
 - **Mạng:** Dự báo truy vấn China Weather, Open-Meteo và MET Norway theo khu vực và hỏi thêm nguồn khác khi dữ liệu chưa đầy đủ. Cảnh báo chính thức được lấy riêng từ China Weather hoặc WeatherKit. `ipinfo.io/country` một lần: `CN` Gitee→GitHub, khác ngược, lỗi Gitee. Bilibili thông tin/URL/CDN chỉ đọc; nhận liên kết không mạng. Hạn mức bật đến nhà cung cấp; dịch/sửa AI/clean transcript đến mô hình/CLI. Speech Apple theo hệ thống/ngôn ngữ. Cài/cập nhật phụ thuộc/CLI, IP và thao tác mạng chọn cũng yêu cầu.
 - **Tự động hóa:** AppleScript/JXA liệt kê, xem, sửa, tạo và xóa Apple Notes. Cần quyền tự động hóa, không dùng mạng và giữ dữ liệu trong Apple Notes.

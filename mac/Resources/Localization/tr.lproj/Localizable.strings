@@ -667,6 +667,17 @@
 "打开" = "Aç";
 "抖音" = "Douyin";
 "推荐" = "Önerilenler";
+
+"插件" = "Eklentiler";
+"添加插件" = "Eklenti ekle";
+"将插件文件夹或 ZIP 拖到此处" = "Eklenti klasörünü veya ZIP dosyasını buraya bırakın";
+"还没有安装插件" = "Yüklü eklenti yok";
+"试用" = "Dene";
+"请选择插件文件夹或 ZIP。" = "Bir eklenti klasörü veya ZIP dosyası seçin.";
+"无法读取插件清单。请检查包内的 plugin.json。" = "Manifest okunamadı. Paketteki plugin.json dosyasını kontrol edin.";
+"已安装同 ID 的插件。" = "Bu kimliğe sahip bir eklenti zaten yüklü.";
+"无法读取或保存已安装的插件。" = "Yüklü eklentiler okunamadı veya kaydedilemedi.";
+"管理本机插件。" = "Yerel eklentileri yönetin.";
 "搜狗" = "Sogou";
 "日程" = "Ajanda";
 "显示" = "Göster";
@@ -2073,6 +2084,9 @@
 "总 Token" = "Toplam Token";
 "无法写入剪贴板" = "Panoya yazılamadı";
 "显示钉图控制条" = "Sabitlenmiş görsel denetim çubuğunu göster";
+"继续编辑" = "Düzenlemeye devam et";
+"允许继续编辑暂存截图" = "Saklanan ekran görüntüleri düzenlenebilir kalsın";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Bu seçenek açıkken özgün görüntü ve açıklamalar bu Mac’te kalır. Saklanan ekran görüntüsü silinince bu veriler de silinir.";
 "朋友，看这里。" = "Dostum, buraya bak.";
 "正在识别..." = "Tanınıyor...";
 "此账户没有邮件" = "Bu hesapta e-posta yok";
@@ -3552,7 +3566,7 @@
 
 "系统打不开应用时提醒" = "macOS Bir Uygulamayı Açamadığında Bildir";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Erişilebilirlik izni gerekir; düzenli tarama yapmadan sistem pencere olaylarını kullanır";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. “macOS Bir Uygulamayı Açamadığında Bildir” seçeneğini açabilirsiniz. Yol belirlenemiyorsa .app dosyasını kopyalayın veya Rafa sürükleyin.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. “macOS Bir Uygulamayı Açamadığında Bildir” varsayılan olarak açıktır. Yol belirlenemiyorsa .app dosyasını kopyalayın veya Rafa sürükleyin.";
 "保留 HDR" = "HDR’yi koru";
 "小雨" = "Hafif yağmur";
 "中雨" = "Orta şiddette yağmur";
@@ -3828,3 +3842,49 @@
 "编辑日程" = "Takvim öğesini düzenle";
 
 "按下 C 复制颜色" = "Rengi kopyalamak için C tuşuna basın";
+
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Hızlı Notlar ve Pano Eşleştirme";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Metin kopyalandığında bu metni içeren Hızlı Notlar ve Pano öğelerini bulur ve sonucu kopyalar";
+"匹配优先级" = "Eşleştirme Önceliği";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Hem Hızlı Notlar hem pano geçmişi eşleştiğinde hangi kaynağa öncelik verileceği";
+"随记优先" = "Önce Hızlı Notlar";
+"剪贴板优先" = "Önce Pano";
+"来自随记" = "Hızlı Notlar kaynağından";
+"来自剪贴板" = "Pano kaynağından";
+
+"复制 SSH 目标" = "SSH Hedefini Kopyala";
+"复制 SSH 命令" = "SSH Komutunu Kopyala";
+"结束 TCP 端口 %ld 的监听" = "TCP Bağlantı Noktası %ld Üzerinde Dinlemeyi Durdur";
+"结束进程" = "İşlemi Sonlandır";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) yerel TCP bağlantı noktası %ld üzerinde dinliyor.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "Kart veya dinleyen işlem değişti ya da sistem eylemi reddetti.";
+"无法读取状态卡片" = "Durum kartları okunamadı";
+"状态卡片已达到上限" = "Durum kartı sınırına ulaşıldı";
+
+"剪贴板顺序粘贴" = "Sırayla Yapıştır";
+"依次收集复制的文字、图片和文件" = "Kopyalanan metinleri, görselleri ve dosyaları sırayla topla";
+"粘贴下一项" = "Sonraki Öğeyi Yapıştır";
+"队列状态" = "Kuyruk Durumu";
+"开始收集" = "Toplamayı Başlat";
+"完成收集" = "Toplamayı Bitir";
+"取消队列" = "Kuyruğu İptal Et";
+"没有待粘贴的项目" = "Yapıştırılacak öğe yok";
+"已开始收集" = "Toplama başladı";
+"已加入队列，共 %ld 项" = "Kuyruğa eklendi (toplam %ld öğe)";
+"已停止收集，共 %ld 项" = "Toplama durdu (%ld öğe)";
+"正在收集（%ld 项）" = "Toplanıyor (%ld öğe)";
+"待粘贴（%ld 项）" = "Yapıştırmaya hazır (%ld öğe)";
+"正在提交粘贴" = "Yapıştırma isteği gönderiliyor";
+"顺序粘贴需要辅助功能权限" = "Sırayla Yapıştır için Erişilebilirlik izni gerekir";
+"请先选择要粘贴的应用" = "Önce yapıştırılacak uygulamayı seçin";
+"粘贴目标已改变。请重新聚焦后重试" = "Yapıştırma hedefi değişti. Yeniden odaklanıp tekrar deneyin";
+"无法准备剪贴板。项目仍在队列中" = "Pano hazırlanamadı. Öğe kuyrukta kaldı";
+"剪贴板已更新。项目仍在队列中" = "Pano değişti. Öğe kuyrukta kaldı";
+"无法提交粘贴。项目仍在队列中" = "Yapıştırma isteği gönderilemedi. Öğe kuyrukta kaldı";
+"无法恢复上一次复制的内容" = "Panonun önceki içeriği geri yüklenemedi";
+"已发送粘贴请求" = "Yapıştırma isteği gönderildi";
+"请使用 Control、Shift、Command 和一个可用的字母键" = "Control, Shift ve Command ile kullanılabilir bir harf seçin";
+"停止收集" = "Toplamayı Durdur";
+"开始或停止收集" = "Toplamayı başlat veya durdur";
+"清空队列" = "Kuyruğu Temizle";

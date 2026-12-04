@@ -78,20 +78,20 @@ export const ptBR = createCatalog({
       dashboard: {
         name: 'Início',
         caption:
-          'Cartões dinâmicos aparecem apenas durante uma sessão de foco, tarefa de IA ou download; quando nada acontece, não ocupam espaço. A página inicial agrupa as tarefas de IA em andamento por aplicativo.',
+          'Cartões dinâmicos aparecem apenas durante uma sessão de foco, tarefa de IA, download ou cartão de status enviado; quando nada acontece, não ocupam espaço. A página inicial agrupa as tarefas de IA em andamento por aplicativo e exibe diretamente os cartões de status enviados com zislactl card-update junto com ações rápidas opcionais.',
         points: ['Aparece sob demanda', 'Progresso em tempo real', 'Layout adaptável'],
       },
       shelf: {
         name: 'Prateleira',
         caption:
-          "Guarde arquivos na prateleira para pesquisar, selecionar e compartilhar. Crie ZIP ou PDF, redimensione ou converta imagens e envie mídia para notas ou estúdio. Clique com o botão direito em um item da prateleira para fixá-lo na mesa.",
+          "Guarde arquivos na prateleira para pesquisar, selecionar e compartilhar. Crie ZIP ou PDF, redimensione ou converta imagens e envie mídia para notas ou estúdio. Clique com o botão direito em um item da prateleira para fixá-lo na mesa. A opção “Manter capturas guardadas editáveis” vem ativada por padrão. Escolha “Continuar editando” no cartão da captura na prateleira.",
         points: ['Busca e ações em lote', 'Imagens para PDF e Notas rápidas', 'Editar vídeos no estúdio'],
       },
       clipboard: {
         name: 'Clipboard',
         caption:
-          "Pesquise o histórico local e texto em imagens. Filtre por tipo ou aplicativo, salve favoritos e envie itens para Notas rápidas.",
-        points: ['Histórico dentro da ilha', 'Filtro por tipo', 'Notas rápidas e favoritos'],
+          "Pesquise o histórico local e texto em imagens. Filtre por tipo ou aplicativo, salve favoritos e envie itens para Notas rápidas. Ative a Colagem em sequência para reunir textos, imagens e arquivos na ordem de cópia e colá-los um por vez com atalhos personalizáveis ou pela barra de menus.",
+        points: ["Histórico dentro da ilha", "Filtro por tipo", "Fila de colagem em sequência"],
       },
       aiMonitor: {
         name: 'Monitor de IA',
@@ -214,7 +214,7 @@ export const ptBR = createCatalog({
       capture: {
         title: 'Capturas, rolagem e fixação',
         description:
-          'Capture, fixe ou una capturas com rolagem usando atalhos personalizáveis. Destaque áreas, extraia partes da imagem, arredonde cantos e preserve anotações ao exportar. Reconheça e copie texto, traduza e copie o resultado ou exporte tabelas reconhecidas como .xlsx. Guarde capturas na prateleira. Os ajustes verificam conflitos com voz e Ações Rápidas. A caixa de diálogo abre na pasta de capturas definida em Ajustes → Local de salvamento. Capturas fixadas permanecem ao capturar novamente. Capturas longas podem usar rolagem automática lenta; dispositivos compatíveis podem capturar HDR. A seleção automática de janelas inclui a janela de ajustes do zisla. As imagens fixadas acompanham o tamanho da moldura ao usar o zoom da barra de ferramentas ou do trackpad, ou ao arrastar um canto.',
+          'Capture, fixe ou una capturas com rolagem usando atalhos personalizáveis. Destaque áreas, extraia partes da imagem, arredonde cantos e preserve anotações ao exportar. Reconheça e copie texto, traduza e copie o resultado ou exporte tabelas reconhecidas como .xlsx. Guarde capturas na prateleira. Os ajustes verificam conflitos com voz e Ações Rápidas. A caixa de diálogo abre na pasta de capturas definida em Ajustes → Local de salvamento. Capturas fixadas permanecem ao capturar novamente. Capturas longas podem usar rolagem automática lenta; dispositivos compatíveis podem capturar HDR. A seleção automática de janelas inclui a janela de ajustes do zisla. As imagens fixadas acompanham o tamanho da moldura ao usar o zoom da barra de ferramentas ou do trackpad, ou ao arrastar um canto. A opção “Manter capturas guardadas editáveis” vem ativada por padrão. Escolha “Continuar editando” no cartão da captura na prateleira. “Aplicar edições” atualiza o mesmo item e mantém o editor aberto.',
         detail: 'Destaque e extração · Reconhecimento, tradução e cópia · Cantos arredondados e .xlsx',
       },
       voice: {
@@ -232,14 +232,14 @@ export const ptBR = createCatalog({
       browserDownloads: {
         title: 'Progresso de downloads do navegador',
         description:
-          'Detecta downloads do Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera e Arc, mostrando origem e progresso ao vivo no topo. O progresso mostra o nome real do arquivo de destino quando o navegador o fornece. A presença de um arquivo .crdownload na pasta temporária do sistema, por si só, não exibe um cartão de download.',
+          'Detecta downloads do Safari, Chrome, Edge, Firefox, Brave, Vivaldi, Opera e Arc, mostrando origem e progresso ao vivo no topo. O progresso mostra o nome real do arquivo de destino quando o navegador o fornece. A presença de um arquivo .crdownload na pasta temporária do sistema, por si só, não exibe um cartão de download. Arquivos .part de ferramentas de linha de comando não criam cartões de download do navegador. Quando o arquivo temporário desaparece, o cartão é ocultado após cerca de 0,5 segundo. Uma transferência confirmada depois ainda oferece Abrir pasta.',
         detail: '8 navegadores · Detecção de origem · Aviso de conclusão',
       },
       copyAssistant: {
         title: 'Ações rápidas e próximos passos',
         description:
-          'Quando ativado, mostra uma prévia de textos, links, arquivos ou imagens copiados em uma barra separada e sugere abrir, mostrar no Finder, buscar, traduzir, calcular ou salvar, somente após sua confirmação. Abra a pasta do arquivo pelas ações rápidas após um download do navegador ou uma transferência AirDrop. Aceita pastas padrão e escolhidas no Chrome, com ativação independente do progresso dos downloads. IPs têm ações separadas para consulta e abertura do link. A conversão reconhece subunidades monetárias e o catálogo inclui Emoji 18.0. Textos e imagens salvos usam a pasta independente de Ações rápidas em Ajustes → Local de salvamento. Se um app não abrir, as Ações rápidas verificam sua integridade, assinatura e a política de segurança do macOS. Após passar nas verificações, podem remover os atributos de quarentena e abrir o app. Reordene as ações de cada tipo reconhecido em Ajustes → Ações rápidas. Valores aceitam símbolos regionais e códigos de moeda com prefixo. A detecção de comandos aceita here-documents. Escolha Busca Yuanbao ou outro buscador em Ajustes → Ações rápidas → Buscador.',
-        detail: 'Ativação opcional · Reconhecimento local · Command+N por padrão',
+          'Quando ativado, mostra uma prévia de textos, links, arquivos ou imagens copiados em uma barra separada e sugere abrir, mostrar no Finder, buscar, traduzir, calcular ou salvar, somente após sua confirmação. Abra a pasta do arquivo pelas ações rápidas após um download do navegador ou uma transferência AirDrop. Aceita pastas padrão e escolhidas no Chrome, com ativação independente do progresso dos downloads. IPs têm ações separadas para consulta e abertura do link. A conversão reconhece subunidades monetárias e o catálogo inclui Emoji 18.0. Textos e imagens salvos usam a pasta independente de Ações rápidas em Ajustes → Local de salvamento. Se um app não abrir, as Ações rápidas verificam sua integridade, assinatura e a política de segurança do macOS. Após passar nas verificações, podem remover os atributos de quarentena e abrir o app. Reordene as ações de cada tipo reconhecido em Ajustes → Ações rápidas. Valores aceitam símbolos regionais e códigos de moeda com prefixo. A detecção de comandos aceita here-documents. Escolha Busca Yuanbao ou outro buscador em Ajustes → Ações rápidas → Buscador. Também podem buscar palavras-chave copiadas em Notas Rápidas e no histórico da área de transferência (excluindo itens idênticos) conforme a Prioridade de correspondência (Notas Rápidas primeiro ou Área de transferência primeiro) em Ajustes → Ações rápidas, copiando o resultado para você colar. A opção “Avisar quando o macOS não puder abrir um app” vem ativada e requer permissão de Acessibilidade.',
+        detail: 'Reconhecimento local · Correspondência em Notas e histórico · Command+N por padrão',
       },
       aiManagement: {
         title: 'Gestão de CLIs de IA e Skills',
@@ -257,6 +257,11 @@ export const ptBR = createCatalog({
         description:
           "Mostre opcionalmente data, estado e reprodução na tela bloqueada do macOS.",
         detail: "Ativação opcional · Não rouba o foco",
+      },
+      localPlugins: {
+        title: "Plug-ins locais",
+        description: "Em Ajustes → Outros → Plug-ins, selecione uma pasta ou um ZIP, ou arraste o item para a página para instalá-lo. Use Testar para ver a mensagem do plug-in e Excluir para removê-lo.",
+        detail: "Pasta ou ZIP · Arrastar e soltar · Gerenciamento local",
       },
       recommendedTools: {
         title: 'Apps recomendados',
@@ -333,11 +338,25 @@ export const ptBR = createCatalog({
           "Copie uma imagem de exemplo com texto legível, aguarde o reconhecimento local em segundo plano e pesquise uma palavra da imagem para encontrar o original.",
           "Clique com o botão direito na imagem para reconhecer ou copiar seu texto; cancele durante o reconhecimento se necessário. O reconhecimento em segundo plano não copia o texto automaticamente.",
           "Cole no aplicativo de destino; para uma nova cópia, escolha a próxima ação na janela rápida.",
-          "Escolha o buscador em Ajustes → Ações rápidas → Buscador. Quando a região do macOS é China continental, o buscador padrão é Busca Yuanbao. Nas outras regiões, é o Google. As atualizações mantêm a escolha salva."
+          "Escolha o buscador em Ajustes → Ações rápidas → Buscador. Quando a região do macOS é China continental, o buscador padrão é Busca Yuanbao. Nas outras regiões, é o Google. As atualizações mantêm a escolha salva.",
+          "Em Ajustes → Ações rápidas, ative «Correspondência de Notas Rápidas e área de transferência» e defina a Prioridade de correspondência (Notas Rápidas primeiro ou Área de transferência primeiro). Copiar uma palavra-chave mostra a primeira entrada correspondente (excluindo texto idêntico); confirmar copia o conteúdo para a área de transferência para colar manualmente."
         ],
         "shortcuts": "Command+1…9 e Command+0 seguem a ordem das ações. Novas configurações também usam Command+N para a primeira; Command+Delete fecha. Atalhos salvos ou apagados são mantidos.",
         "permissions": "Histórico e reconhecimento são locais. Modificadores/botões do mouse usam Monitoramento de Entrada; o gesto opcional de cópia usa Acessibilidade. Tradução usa o serviço escolhido.",
         "output": "Histórico nos dados locais. Salvar texto/imagem usa Ajustes → Local de salvamento → Ações rápidas; novo padrão: ~/Downloads/quick."
+      },
+      "clipboard-paste-queue": {
+        "title": "Colagem em sequência",
+        "summary": "Reúna textos, imagens e arquivos, inclusive cópias repetidas, e cole um item por vez na ordem em que os copiou. A colagem em sequência vem desativada.",
+        "entry": "Ative a Colagem em sequência em Ajustes → Recursos → Mídia e arquivos. Personalize os atalhos em Ajustes → Informações → Outros.",
+        "steps": [
+          "Pressione uma vez o atalho “Iniciar ou parar a coleta” ou escolha “Iniciar Coleta” no ícone do zisla na barra de menus.",
+          "Copie os itens na ordem desejada e pressione o mesmo atalho novamente ou conclua a coleta pela barra de menus. A Ilha Dinâmica avisa quando a coleta começa ou termina e a cada item adicionado à fila.",
+          "Coloque o foco em um destino que aceite colagem e escolha “Colar Próximo Item” na barra de menus ou pressione seu atalho uma vez por item. Use a barra de menus ou o atalho de “Limpar Fila” para limpar os itens restantes."
+        ],
+        "shortcuts": "Os atalhos padrão são ⌃⇧⌘D para “Iniciar ou parar a coleta”, ⌃⇧⌘P para “Colar Próximo Item” e ⌃⇧⌘R para “Limpar Fila”. Cada atalho exige Control, Shift, Command e uma letra disponível, e pode ser limpo a qualquer momento. Atalhos inválidos, conflitantes ou indisponíveis são limpos automaticamente e exibem um aviso na Ilha Dinâmica. Command+V continua sendo o atalho do sistema para colar.",
+        "permissions": "Para colar, conceda acesso de Acessibilidade no macOS. Command+V cola no campo atual, incluindo campos de senha e editores personalizados. A coleta ignora apps de origem excluídos nas Ações rápidas e cópias marcadas como privadas ou temporárias.",
+        "output": "As Ações rápidas para conteúdo copiado ficam pausadas durante a coleta e voltam na primeira cópia após o término. A fila fica na memória e é esvaziada ao desativar a função. Se o destino ou a área de transferência mudar antes do envio, ou se o envio falhar, o item fica disponível para nova tentativa. Uma cópia mais recente é mantida. Cópias sobrescritas entre duas verificações não podem ser recuperadas."
       },
       "capture": {
         "title": "Capture e edite a tela",
@@ -345,6 +364,7 @@ export const ptBR = createCatalog({
         "entry": "Barra de menus → Captura/Gravação; Ajustes → Gravação → Estúdio.",
         "steps": [
           "Capture uma região ou janela e edite, copie, salve ou guarde na prateleira.",
+          "A opção “Manter capturas guardadas editáveis” vem ativada por padrão. Escolha “Continuar editando” no cartão da captura na prateleira. “Aplicar edições” atualiza o mesmo item e mantém o editor aberto. Quando o ajuste está ativado, a imagem original e as anotações ficam neste Mac. Excluir a captura guardada também exclui esses dados. A cópia e a exportação usam o PNG final. Ao desativar o ajuste, novas capturas são guardadas apenas em PNG. Os originais já guardados são mantidos. Use “Conta-gotas” para capturar uma cor e copiar seu código HEX. A Ilha Dinâmica mostra “Copiado para a área de transferência” após a cópia da imagem ou da cor.",
           "Escolha tela, janela ou região e ative só as fontes de áudio/câmera necessárias.",
           "Pare, edite e visualize no estúdio, depois exporte o formato escolhido."
         ],
@@ -403,7 +423,8 @@ export const ptBR = createCatalog({
           "Ative uma ferramenta local compatível ou informe a tarefa com zislactl conforme a referência CLI.",
           "Ative o monitoramento do provedor desejado e escolha separadamente o monitoramento e a exibição de Gemini e Claude/GPT no Antigravity. Para o Gemini App, entre com a mesma conta Google em gemini.google.com/usage e salve seu Cookie nas credenciais de cota da web; selecione o Gemini CLI separadamente.",
           "Confira coleta, redefinição e aviso de cota; veja o histórico ou exporte .xlsx.",
-          "O monitoramento de IA mostra os bots do Rakazo Desktop em execução. O Zisla importa para Pi o histórico de tokens da instalação nativa mesmo com o aplicativo fechado. O Grok Build importa turnos concluídos de ~/.grok/sessions. As datas e os modelos originais são preservados, sem duplicar o uso em novas varreduras."
+          "O monitoramento de IA mostra os bots do Rakazo Desktop em execução. O Zisla importa para Pi o histórico de tokens da instalação nativa mesmo com o aplicativo fechado. O Grok Build importa turnos concluídos de ~/.grok/sessions. As datas e os modelos originais são preservados, sem duplicar o uso em novas varreduras.",
+          "Os cartões de status enviados pelo zislactl aparecem diretamente na aba Início da ilha, com uma ação rápida opcional. Use card-update para atualizar o cartão com o mesmo ID, card-list para listar os cartões ativos e card-remove para remover um cartão. O cartão continua visível até expirar ou ser removido."
         ],
         "shortcuts": "Use o monitor ou Ajustes; não há atalho global fixo. zislactl aceita os argumentos documentados.",
         "permissions": "A detecção local lê estado estruturado. Cotas consultam o provedor; edições IA opcionais usam o modelo ou CLI escolhido.",

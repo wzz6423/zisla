@@ -667,6 +667,17 @@
 "打开" = "Apri";
 "抖音" = "Douyin";
 "推荐" = "Consigliati";
+
+"插件" = "Plugin";
+"添加插件" = "Aggiungi plugin";
+"将插件文件夹或 ZIP 拖到此处" = "Trascina qui una cartella del plugin o un file ZIP";
+"还没有安装插件" = "Nessun plugin installato";
+"试用" = "Prova";
+"请选择插件文件夹或 ZIP。" = "Seleziona una cartella del plugin o un file ZIP.";
+"无法读取插件清单。请检查包内的 plugin.json。" = "Impossibile leggere il manifesto. Controlla il file plugin.json nel pacchetto.";
+"已安装同 ID 的插件。" = "È già installato un plugin con questo ID.";
+"无法读取或保存已安装的插件。" = "Impossibile leggere o salvare i plugin installati.";
+"管理本机插件。" = "Gestisci i plugin locali.";
 "搜狗" = "Sogou";
 "日程" = "Agenda";
 "显示" = "Mostra";
@@ -2073,6 +2084,9 @@
 "总 Token" = "Token totali";
 "无法写入剪贴板" = "Impossibile scrivere negli appunti";
 "显示钉图控制条" = "Mostra la barra delle immagini bloccate";
+"继续编辑" = "Continua a modificare";
+"允许继续编辑暂存截图" = "Mantieni modificabili le istantanee conservate";
+"开启后，原图和标注保存在本机。删除暂存截图会一并删除。" = "Quando l’opzione è attiva, l’immagine originale e le annotazioni restano su questo Mac. Eliminando l’istantanea conservata, elimini anche questi dati.";
 "朋友，看这里。" = "Ciao, guarda qui.";
 "正在识别..." = "Riconoscimento in corso...";
 "此账户没有邮件" = "Questo account non contiene email";
@@ -3552,7 +3566,7 @@
 
 "系统打不开应用时提醒" = "Avvisa quando macOS non può aprire un’app";
 "需要辅助功能权限；通过系统窗口事件提醒，不定时扫描" = "Richiede l’accesso ad Accessibilità; usa gli eventi delle finestre di sistema senza scansioni periodiche";
-"4. 可开启“系统打不开应用时提醒”；无法确定应用路径时，请复制或拖入 .app。" = "4. Puoi attivare “Avvisa quando macOS non può aprire un’app”. Se il percorso non viene identificato, copia o trascina la .app nello Scaffale.";
+"4.「系统打不开应用时提醒」默认开启。无法确定应用路径时，请复制 .app 或拖入中转站。" = "4. L’opzione “Avvisa quando macOS non può aprire un’app” è attiva per impostazione predefinita. Se non riesci a individuare il percorso, copia il file .app o trascinalo nello Scaffale.";
 "保留 HDR" = "Mantieni HDR";
 "小雨" = "Pioggia debole";
 "中雨" = "Pioggia moderata";
@@ -3828,3 +3842,49 @@
 "编辑日程" = "Modifica elemento del calendario";
 
 "按下 C 复制颜色" = "Premi C per copiare il colore";
+
+/* Quick Actions saved content match */
+"随记与剪贴板匹配" = "Corrispondenza Note Rapide e Appunti";
+"复制关键词时，检测随记和剪贴板中包含该文字的内容并复制结果" = "Quando copi del testo, cerca voci in Note Rapide e Appunti che lo contengono e copia il risultato";
+"匹配优先级" = "Priorità di corrispondenza";
+"同时命中随记和剪贴板历史时优先使用哪一项" = "Quale origine ha la precedenza quando corrispondono sia Note Rapide sia la cronologia degli appunti";
+"随记优先" = "Prima Note Rapide";
+"剪贴板优先" = "Prima Appunti";
+"来自随记" = "Da Note Rapide";
+"来自剪贴板" = "Da Appunti";
+
+"复制 SSH 目标" = "Copia destinazione SSH";
+"复制 SSH 命令" = "Copia comando SSH";
+"结束 TCP 端口 %ld 的监听" = "Interrompi l’ascolto sulla porta TCP %ld";
+"结束进程" = "Termina processo";
+"%@（PID %ld）正在监听本机 TCP 端口 %ld。" = "%@ (PID %ld) è in ascolto sulla porta TCP locale %ld.";
+"卡片或监听进程已变更，或系统拒绝了操作。" = "La scheda o il processo in ascolto è cambiato oppure il sistema ha rifiutato l’azione.";
+"无法读取状态卡片" = "Impossibile leggere le schede di stato";
+"状态卡片已达到上限" = "Limite delle schede di stato raggiunto";
+
+"剪贴板顺序粘贴" = "Incolla in sequenza";
+"依次收集复制的文字、图片和文件" = "Raccogli in ordine il testo, le immagini e i file copiati";
+"粘贴下一项" = "Incolla l’elemento successivo";
+"队列状态" = "Stato della coda";
+"开始收集" = "Avvia raccolta";
+"完成收集" = "Termina raccolta";
+"取消队列" = "Annulla coda";
+"没有待粘贴的项目" = "Nessun elemento da incollare";
+"已开始收集" = "Raccolta avviata";
+"已加入队列，共 %ld 项" = "Aggiunto alla coda (%ld in totale)";
+"已停止收集，共 %ld 项" = "Raccolta interrotta (%ld elementi)";
+"正在收集（%ld 项）" = "Raccolta in corso (%ld elementi)";
+"待粘贴（%ld 项）" = "Pronti da incollare (%ld elementi)";
+"正在提交粘贴" = "Invio della richiesta di incolla";
+"顺序粘贴需要辅助功能权限" = "Incolla in sequenza richiede l’accesso ad Accessibilità";
+"请先选择要粘贴的应用" = "Seleziona prima l’app in cui incollare";
+"粘贴目标已改变。请重新聚焦后重试" = "La destinazione è cambiata. Attivala di nuovo e riprova";
+"无法准备剪贴板。项目仍在队列中" = "Impossibile preparare gli appunti. L’elemento resta in coda";
+"剪贴板已更新。项目仍在队列中" = "Gli appunti sono cambiati. L’elemento resta in coda";
+"无法提交粘贴。项目仍在队列中" = "Impossibile inviare la richiesta di incolla. L’elemento resta in coda";
+"无法恢复上一次复制的内容" = "Impossibile ripristinare il contenuto precedente degli appunti";
+"已发送粘贴请求" = "Richiesta di incolla inviata";
+"请使用 Control、Shift、Command 和一个可用的字母键" = "Scegli una lettera libera con Controllo, Maiuscole e Comando";
+"停止收集" = "Interrompi raccolta";
+"开始或停止收集" = "Avvia o interrompi la raccolta";
+"清空队列" = "Svuota coda";
