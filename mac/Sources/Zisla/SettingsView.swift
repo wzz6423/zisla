@@ -309,6 +309,7 @@ struct SettingsView: View {
             weatherContent
         case .informationOthers:
             VStack(alignment: .leading, spacing: 20) {
+                otherSettingsContent
                 commandPaletteSettings
                 clipboardPasteQueueControls
             }
@@ -320,6 +321,33 @@ struct SettingsView: View {
             PluginSettingsView(library: pluginLibrary)
         case .recommendations:
             recommendationsContent
+        }
+    }
+
+    private var otherSettingsContent: some View {
+        settingsGroup("中转站") {
+            featureToggle(
+                "晃动唤出中转窗口",
+                detail: "拖拽文件时晃动鼠标，在旁边显示中转窗口",
+                symbol: "cursorarrow.motionlines",
+                keyPath: \.fileShelfShakeEnabled
+            )
+            .disabled(!settingsStore.settings.fileShelfEnabled)
+            rowDivider
+            featureToggle(
+                "投放预设",
+                detail: "把文件拖到预设，或选中中转站的文件后点按预设",
+                symbol: "tray.and.arrow.up",
+                keyPath: \.shelfDropPresetsEnabled
+            )
+            .disabled(!settingsStore.settings.fileShelfEnabled)
+            if settingsStore.settings.fileShelfEnabled && settingsStore.settings.shelfDropPresetsEnabled {
+                ShelfDropPresetSettings(presets: $settingsStore.settings.shelfDropPresets)
+            }
+            rowDivider
+            featureToggle("局域网快传", detail: "在中转站为所选文件生成限时下载链接",
+                          symbol: "qrcode", keyPath: \.shelfLANTransferEnabled)
+                .disabled(!settingsStore.settings.fileShelfEnabled)
         }
     }
 
@@ -707,15 +735,6 @@ struct SettingsView: View {
                     )
                     rowDivider
                     featureToggle("中转站", detail: "暂存文件并调用 AirDrop 或系统分享", symbol: "tray.full.fill", keyPath: \.fileShelfEnabled)
-                    rowDivider
-                    featureToggle(
-                        "晃动唤出中转窗口",
-                        detail: "拖拽文件时晃动鼠标，在旁边显示中转窗口",
-                        symbol: "cursorarrow.motionlines",
-                        keyPath: \.fileShelfShakeEnabled,
-                        isNested: true
-                    )
-                    .disabled(!model.settingsStore.settings.fileShelfEnabled)
                     rowDivider
                     featureToggle("链接下载", detail: "", symbol: "arrow.down.circle.fill", keyPath: \.downloaderEnabled)
                     rowDivider

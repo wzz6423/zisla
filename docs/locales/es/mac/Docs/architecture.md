@@ -27,6 +27,10 @@ Las tarjetas usan paneles que no activan la app. De forma predeterminada, aparec
 
 La paleta usa un panel independiente que conserva la aplicación activa. Recibe el foco al abrirlo de forma explícita. Si la integración está activa, envía el UUID seleccionado a `/usr/bin/shortcuts` como argumento independiente. Zisla captura la paleta en las imágenes de las pantallas y cierra el panel antes de mostrar la selección de captura.
 
+## Transferencia por red local
+
+La bandeja abre la escucha HTTP al iniciar el uso compartido. Vincula una dirección IPv4 de Wi-Fi o Ethernet y comprueba la subred del receptor. El enlace aleatorio autoriza varias descargas de la selección hasta que caduca. Cada descarga cierra su propia conexión. La escucha y el descriptor del archivo se liberan al caducar el enlace, cancelar la transferencia, fallar la escucha o la lectura, o salir de la aplicación. La entrada del ZIP temporal se elimina del directorio después de abrir el archivo.
+
 ## Estado y concurrencia
 
 - AppKit, estado SwiftUI y control de ventanas permanecen en `MainActor`.

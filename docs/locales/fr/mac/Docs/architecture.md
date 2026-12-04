@@ -27,6 +27,10 @@ Les cartes utilisent des panneaux sans activation. Par défaut, elles se placent
 
 La palette utilise un panneau indépendant qui ne change pas l’application active. L’ouverture volontaire lui donne le focus clavier. Lorsque l’intégration est active, la sélection transmet son UUID à `/usr/bin/shortcuts` comme argument distinct. Zisla capture la palette dans les images des écrans et ferme le panneau avant d’afficher la sélection de capture.
 
+## Transfert sur le réseau local
+
+Le plateau ouvre une écoute HTTP au démarrage du partage. Elle se lie à une adresse IPv4 Wi-Fi ou Ethernet et vérifie le sous-réseau du destinataire. Le lien aléatoire autorise plusieurs téléchargements de la sélection jusqu’à son expiration. Chaque téléchargement ferme sa propre connexion. L’écoute et le descripteur de fichier sont libérés à l’expiration, à l’annulation, si l’écoute ou la lecture échoue, ou à la fermeture de l’application. Les fichiers ZIP temporaires sont retirés du répertoire après l'ouverture.
+
 ## État et concurrence
 
 - AppKit, l'état SwiftUI et le contrôle des fenêtres restent sur `MainActor`.

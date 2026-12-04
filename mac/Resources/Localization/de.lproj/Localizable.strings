@@ -693,6 +693,9 @@
 "海洋" = "Meer";
 "清单" = "Checkliste";
 "清空" = "Leeren";
+"清空中转站" = "Ablage leeren";
+"清空中转站？" = "Ablage leeren?";
+"将删除中转站中的全部条目，包括暂存截图和便签。Finder 中的原文件会保留。" = "Alle Einträge in der Ablage werden gelöscht, einschließlich abgelegter Bildschirmfotos und Notizen. Die Originaldateien bleiben im Finder erhalten.";
 "渐粗" = "Zulaufend";
 "溪流" = "Bach";
 "火苗" = "Lagerfeuer";
@@ -3884,6 +3887,47 @@
 "卡片或监听进程已变更，或系统拒绝了操作。" = "Die Karte oder der Prozess hat sich geändert oder das System hat die Aktion verweigert.";
 "无法读取状态卡片" = "Statuskarten konnten nicht gelesen werden";
 "状态卡片已达到上限" = "Limit für Statuskarten erreicht";
+
+/* Shelf drop presets */
+"投放预设" = "Ablagevorgaben";
+"把文件拖到预设，或选中中转站的文件后点按预设" = "Ziehe Dateien auf eine Vorgabe oder wähle Dateien in der Ablage aus und klicke auf die Vorgabe.";
+"添加投放预设" = "Ablagevorgabe hinzufügen";
+"编辑投放预设" = "Ablagevorgabe bearbeiten";
+"复制到文件夹" = "In Ordner kopieren";
+"选择目标文件夹" = "Zielordner auswählen";
+"修改" = "Ändern";
+"请重新为“%@”选择目标文件夹" = "Wähle den Zielordner für „%@“ erneut aus.";
+"拖入文件以运行“%@”" = "Dateien ablegen, um „%@“ auszuführen";
+"%@：已保存 %ld 个文件" = "%@: %ld Dateien gespeichert";
+"%@：已保存 %ld 个文件，%ld 项失败。%@" = "%@: %ld Dateien gespeichert. %ld Elemente fehlgeschlagen. %@";
+"%@：已取消，已保存 %ld 个文件" = "%@: Nach dem Speichern von %ld Dateien abgebrochen";
+"局域网快传" = "LAN-Übertragung";
+"在中转站为所选文件生成限时下载链接" = "Downloadlink mit Ablaufzeit für ausgewählte Dateien in der Übergabeablage erstellen";
+"请将 Mac 连接到有 IPv4 地址的 Wi-Fi 或以太网" = "Verbinde deinen Mac per WLAN oder Ethernet mit einem Netzwerk mit IPv4-Adresse";
+"快传失败，请检查局域网连接和防火墙后重试" = "Übertragung fehlgeschlagen. Prüfe die lokale Netzwerkverbindung und die Firewall und versuche es erneut.";
+"请选择文件、文件夹或暂存截图" = "Wähle Dateien, Ordner oder abgelegte Bildschirmfotos aus";
+"请在可信的同一局域网上使用。文件通过未加密的 HTTP 传输。" = "Verwende dasselbe vertrauenswürdige lokale Netzwerk. Dateien werden per unverschlüsseltem HTTP übertragen.";
+"正在准备快传" = "Übertragung wird vorbereitet";
+"在同一局域网扫码或打开链接，任一设备断开局域网时无法下载，链接在到期前可重复使用。" = "Scanne den Code oder öffne den Link im selben lokalen Netzwerk. Wird eines der Geräte getrennt, sind keine Downloads möglich. Du kannst den Link bis zum Ablauf mehrfach verwenden.";
+"复制链接" = "Link kopieren";
+"快传链接已过期" = "Der Übertragungslink ist abgelaufen";
+"开始分享" = "Teilen starten";
+"下载文件" = "Herunterladen";
+"链接有效期" = "Linkgültigkeit";
+"请输入 1–60 的整数" = "Gib eine ganze Zahl von 1 bis 60 ein.";
+"到期时间：%@" = "Gültig bis: %@";
+
+/* Extended shelf drop presets */
+"移动到文件夹" = "In Ordner verschieben";
+"转换音频格式" = "Audioformat konvertieren";
+"最长边（像素）" = "Längste Seite (Pixel)";
+"将所选原文件移到废纸篓？" = "Ausgewählte Originaldateien in den Papierkorb legen?";
+"原文件将移到废纸篓。可以在 Finder 中还原。" = "Die Originaldateien werden in den Papierkorb gelegt. Du kannst sie im Finder wiederherstellen.";
+"%@：已处理 %ld 个文件" = "%@ — %ld Dateien verarbeitet";
+"%@：已处理 %ld 个文件，%ld 项失败。%@" = "%@ — %ld Dateien verarbeitet, %ld Elemente fehlgeschlagen. %@";
+"%@：已取消，已处理 %ld 个文件" = "%@ — Nach %ld verarbeiteten Dateien abgebrochen";
+"请先在“其他”中开启局域网快传" = "Aktiviere zuerst die LAN-Übertragung unter „Sonstige“";
+"移动和废纸篓仅支持原文件" = "Verschieben und Papierkorb unterstützen nur Originaldateien";
 
 "剪贴板顺序粘贴" = "Einfügen in Kopierreihenfolge";
 "依次收集复制的文字、图片和文件" = "Kopierte Texte, Bilder und Dateien der Reihe nach sammeln";

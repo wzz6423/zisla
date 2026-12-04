@@ -15,13 +15,13 @@ struct DurationIntervalDraft: Equatable {
     }
 
     var interval: TimeInterval? {
-        guard let hours = Self.component(hours),
-              let minutes = Self.component(minutes),
-              let seconds = Self.component(seconds) else { return nil }
+        guard let hours = Self.parseComponent(hours),
+              let minutes = Self.parseComponent(minutes),
+              let seconds = Self.parseComponent(seconds) else { return nil }
         return UserCareInterval.seconds(hours: hours, minutes: minutes, seconds: seconds)
     }
 
-    private static func component(_ text: String) -> Int? {
+    static func parseComponent(_ text: String) -> Int? {
         var digits = ""
         for character in text {
             guard let digit = character.wholeNumberValue, (0...9).contains(digit) else { return nil }

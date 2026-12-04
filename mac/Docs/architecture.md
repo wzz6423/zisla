@@ -27,6 +27,10 @@ Desktop pins use nonactivating panels. By default, they sit above desktop icons 
 
 The command palette uses its own nonactivating panel. It takes keyboard focus on explicit opening. With the Apple Shortcuts integration on, selection invokes `/usr/bin/shortcuts` with the selected UUID as a separate argument. Zisla captures the palette in the display frames and closes the live panel before showing the screenshot selection overlays.
 
+## LAN Transfer
+
+The shelf opens an incoming HTTP listener only when the user starts sharing. It binds a Wi-Fi or Ethernet IPv4 address and checks the peer subnet. The random URL authorizes repeat downloads until it expires. Each download closes its own connection. Expiry, cancellation, a listener or file read failure, or app exit releases the listener and file handle. Temporary ZIP files are unlinked after opening.
+
 ## State and concurrency
 
 - AppKit, SwiftUI state, and window control stay on `MainActor`.

@@ -27,6 +27,10 @@ Os cartões usam painéis sem ativação. Por padrão, ficam acima dos ícones d
 
 A paleta usa um painel independente que não ativa o aplicativo. Ao abri-lo de forma explícita, você dá o foco do teclado a ele. Com a integração ativa, a seleção passa o UUID selecionado como argumento separado a `/usr/bin/shortcuts`. O Zisla inclui a paleta nas imagens das telas e fecha o painel antes de mostrar a interface de seleção da captura.
 
+## Transferência pela rede local
+
+A bandeja abre a escuta HTTP quando o usuário inicia o compartilhamento. A escuta usa um endereço IPv4 de Wi-Fi ou Ethernet e verifica a sub-rede do destinatário. A URL aleatória autoriza vários downloads da seleção até expirar. Cada download fecha a própria conexão. A escuta e o descritor são liberados quando o link expira, o compartilhamento é cancelado, a escuta ou a leitura falha ou o app é fechado. Os ZIPs temporários são removidos do diretório após a abertura.
+
 ## Estado e concorrência
 
 - AppKit, o estado SwiftUI e o controle de janelas permanecem em `MainActor`.

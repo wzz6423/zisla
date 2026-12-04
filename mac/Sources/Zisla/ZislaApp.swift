@@ -430,9 +430,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         .environment(\.islandTransientWindowChanged) { [weak self] id, window, anchor in
             self?.overlayCoordinator?.setTransientInteractionWindow(window, anchor: anchor, id: id)
         }
-        let hostingView = NSHostingView(
+        .environment(\.islandMenuTracking) { [weak self] menu, anchor, show in
+            if let coordinator = self?.overlayCoordinator {
+                coordinator.withAttachedMenuTracking(menu, from: anchor, show: show)
+            } else {
+                show()
+            }
+        }
+        let hostingView = IslandMenuTrackingHostingView(
             rootView: AppLanguageEnvironment(languageStore: model.languageStore, content: rootView)
         )
+        hostingView.onWillOpenMenu = { [weak self] menu, anchor in
+            self?.overlayCoordinator?.beginAttachedMenuTracking(menu, from: anchor)
+        }
+        hostingView.onDidCloseMenu = { [weak self] menu in
+            self?.overlayCoordinator?.endAttachedMenuTracking(menu)
+        }
         hostingView.sizingOptions = []
         let engine = ScreenLayoutEngine(configuration: ScreenLayoutConfiguration(
             simulatedIslandSize: CGSize(width: 240, height: 34),
@@ -606,6 +619,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         fileShelfShakeController = FileShelfShakeController(
             settingsStore: model.settingsStore,
             languageStore: model.languageStore,
+            presetActions: model.shelfContextActions,
+            onPresetDrop: { model.performShelfDropPreset($0, from: .drop($1)) },
             onItems: { model.receiveShelfDropItems($0) },
             onShare: { model.share($0, from: $1) }
         )

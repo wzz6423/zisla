@@ -11,7 +11,7 @@ struct ShelfContextActionLocalizationTests {
                         "无法写入随记，请检查备忘录权限后重试", "录屏工作室当前不可用，请稍后重试", "已发送到录屏工作室", "已取消操作",
                         "压缩为 ZIP", "缩放图片", "转换图片格式", "导入录屏素材库", "图片工具当前不可用，请稍后重试",
                         "无法压缩同名项目：%@", "素材库导入完成", "%ld 个结果未能加入中转站"])
-        let sources = try ["ShelfModuleView.swift", "ShelfContextActions.swift", "ImageToolsModel.swift"].map {
+        let sources = try ["ShelfModuleView.swift", "ShelfSelectionMenu.swift", "ShelfContextActions.swift", "ImageToolsModel.swift"].map {
             try String(contentsOf: root.appendingPathComponent("Sources/Zisla/" + $0), encoding: .utf8)
         }.joined(separator: "\n")
         let literal = try NSRegularExpression(pattern: #""((?:[^"\\\n]|\\.)*)""#)
