@@ -410,8 +410,9 @@ final class RecordingExportMP4Writer: @unchecked Sendable {
             output.alwaysCopiesSampleData = false
             guard reader.canAdd(output) else { throw ScreenRecordingExportError.unavailableMedia }
             reader.add(output)
-            reader.timeRange = CMTimeRange(start: .zero, duration: CMTime(seconds: duration,
-                                                                          preferredTimescale: 60_000))
+            let readEnd = min(Int64((duration * 48_000).rounded()), audioTracks.flatMap(\.segments)
+                .filter { !$0.isEmpty }.map { Int64(($0.timeMapping.target.end.seconds * 48_000).rounded(.down)) }.max() ?? 0)
+            reader.timeRange = CMTimeRange(start: .zero, duration: CMTime(value: readEnd, timescale: 48_000))
             let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [
                 AVFormatIDKey: kAudioFormatMPEG4AAC,
                 AVSampleRateKey: 48_000,
@@ -486,18 +487,21 @@ final class RecordingExportMP4Writer: @unchecked Sendable {
     private func writeAudio() async throws {
         guard let audioInput, let audioOutput, let audioReader else { return }
         var index = 0
-        while true {
+        var position = CMTime.zero
+        // Spectral decoding can stall at EOF after the last audible segment.
+        while position < audioReader.timeRange.end {
             try cancellation.check()
             try await ready(audioInput)
             guard let sample = audioOutput.copyNextSampleBuffer() else {
                 guard audioReader.status != .failed else { throw ScreenRecordingExportError.unavailableMedia }
-                audioInput.markAsFinished()
-                return
+                break
             }
             try checkpoint(.audioSample(index))
             guard audioInput.append(sample) else { throw ScreenRecordingExportError.encoderFailure }
+            position = sample.presentationTimeStamp + sample.duration
             index += 1
         }
+        audioInput.markAsFinished()
     }
 
     private func ready(_ input: AVAssetWriterInput) async throws {

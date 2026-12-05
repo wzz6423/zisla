@@ -384,7 +384,7 @@ export const zhHans: SiteContent = {
         ],
         "shortcuts": "Control+1 截图，Control+2 长截图。Control+Shift+1/2/3 录制屏幕/窗口/区域，Control+Shift+6 打开工作室。可在设置中修改。 选择截图区域时，将指针移到颜色上并按 C，即可复制该颜色的 HEX 值；颜色提示条会显示此快捷键。 复制后，“已复制”会暂时代替提示，结束后提示恢复。",
         "permissions": "需要屏幕录制权限。启用麦克风/摄像头时需对应权限；工作室摄像头预览也使用摄像头权限。",
-        "output": "新默认：截图 ~/Downloads/picture，录屏/工程 ~/Downloads/video。保存位置中可分别修改。暂存截图保留在中转；部分导出需要 FFmpeg。"
+        "output": "新默认：截图 ~/Downloads/picture，录屏/工程 ~/Downloads/video。保存位置中可分别修改。暂存截图保留在中转；部分导出需要 FFmpeg。 音频早于画面结束时，MP4 导出仍能完成，并保留完整剪辑时长和静音区间。"
       },
       "shelf": {
         "title": "用中转接续文件操作",

@@ -412,7 +412,7 @@ export const fr: SiteContent = {
         ],
         "shortcuts": "Control+1 capture ; Control+2 capture longue. Control+Shift+1/2/3 enregistrent écran/fenêtre/région ; Control+Shift+6 ouvre le studio. Modifiables dans les réglages. Pendant la sélection d’une capture, placez le pointeur sur une couleur et appuyez sur C pour copier sa valeur HEX ; l’indicateur de couleur affiche ce raccourci. Après la copie, « Copié » remplace brièvement l’indication, puis celle-ci réapparaît.",
         "permissions": "Enregistrement de l’écran requis. Microphone et caméra demandent leurs autorisations, y compris l’aperçu caméra.",
-        "output": "Nouveaux dossiers : ~/Downloads/picture pour les captures, ~/Downloads/video pour enregistrements/projets. Réglables séparément. Certains exports nécessitent FFmpeg."
+        "output": "Nouveaux dossiers : ~/Downloads/picture pour les captures, ~/Downloads/video pour enregistrements/projets. Réglables séparément. Certains exports nécessitent FFmpeg. L’export MP4 se termine même si le son s’arrête avant la vidéo, en conservant toute la durée du montage et les passages silencieux."
       },
       "shelf": {
         "title": "Transmettre des fichiers par le relais",

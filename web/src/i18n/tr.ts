@@ -281,7 +281,7 @@ export const tr = createCatalog({
         ],
         "shortcuts": "Control+1 görüntü; Control+2 uzun görüntü. Control+Shift+1/2/3 ekran/pencere/bölge kaydı; Control+Shift+6 stüdyo. Ayarlarda değiştirilebilir. Ekran görüntüsü alanını seçerken işaretçiyi bir rengin üzerine getirip HEX değerini kopyalamak için C tuşuna basın; renk göstergesi bu kısayolu gösterir. Kopyalamadan sonra “Kopyalandı” kısa süreyle ipucunun yerine geçer, ardından ipucu geri gelir.",
         "permissions": "Ekran Kaydı izni gerekir. Mikrofon ve kamera kendi izinlerini ister; kamera önizlemesi de buna dahildir.",
-        "output": "Yeni varsayılanlar: görüntüler ~/Downloads/picture, kayıt/projeler ~/Downloads/video. Klasörler ayrı ayarlanır. Bazı biçimler FFmpeg ister."
+        "output": "Yeni varsayılanlar: görüntüler ~/Downloads/picture, kayıt/projeler ~/Downloads/video. Klasörler ayrı ayarlanır. Bazı biçimler FFmpeg ister. Ses videodan önce bitse de MP4 dışa aktarımı tamamlanır; düzenlenen sürenin tamamı ve sessiz aralıklar korunur."
       },
       "shelf": {
         "title": "Dosyaları raf üzerinden aktarın",

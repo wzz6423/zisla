@@ -407,7 +407,7 @@ export const de: SiteContent = {
         ],
         "shortcuts": "Control+1 Bildschirmfoto; Control+2 langes Bildschirmfoto. Control+Shift+1/2/3 nehmen Bildschirm/Fenster/Bereich auf; Control+Shift+6 öffnet das Studio. In Einstellungen änderbar. Bewege bei der Auswahl eines Bildschirmbereichs den Zeiger über eine Farbe und drücke C, um ihren HEX-Wert zu kopieren; die Farbanzeige zeigt das Tastenkürzel. Nach dem Kopieren ersetzt „Kopiert“ den Hinweis kurz; danach erscheint er wieder.",
         "permissions": "Bildschirmaufnahme erforderlich. Mikrofon und Kamera benötigen ihre eigenen Rechte; dies gilt auch für die Kameravorschau.",
-        "output": "Neue Standards: ~/Downloads/picture für Bilder, ~/Downloads/video für Aufnahmen/Projekte. Ordner separat einstellbar. Manche Exporte brauchen FFmpeg."
+        "output": "Neue Standards: ~/Downloads/picture für Bilder, ~/Downloads/video für Aufnahmen/Projekte. Ordner separat einstellbar. Manche Exporte brauchen FFmpeg. Der MP4-Export wird auch dann abgeschlossen, wenn der Ton vor dem Video endet; die gesamte bearbeitete Dauer und stille Abschnitte bleiben erhalten."
       },
       "shelf": {
         "title": "Dateien über die Ablage weiterreichen",
