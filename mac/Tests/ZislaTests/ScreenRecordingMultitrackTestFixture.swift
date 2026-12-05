@@ -77,14 +77,16 @@ final class RecordingMultitrackTestFixture {
         defer { if writer.status == .writing { writer.cancelWriting() } }
         writer.startSession(atSourceTime: .zero)
         let context = CIContext()
+        let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let count = Int((duration * 8).rounded())
         for index in 0..<count {
             while !input.isReadyForMoreMediaData { try Task.checkCancellation(); await Task.yield() }
             var buffer: CVPixelBuffer?
             try #require(CVPixelBufferCreate(nil, Int(size.width), Int(size.height), kCVPixelFormatType_32BGRA, nil, &buffer) == kCVReturnSuccess)
+            CVBufferSetAttachment(try #require(buffer), kCVImageBufferCGColorSpaceKey, colorSpace, .shouldPropagate)
             let color = colors[min(colors.count - 1, index * colors.count / count)]
             context.render(CIImage(color: color).cropped(to: CGRect(origin: .zero, size: size)), to: try #require(buffer),
-                           bounds: CGRect(origin: .zero, size: size), colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+                           bounds: CGRect(origin: .zero, size: size), colorSpace: colorSpace)
             try #require(adaptor.append(try #require(buffer), withPresentationTime: .init(value: Int64(index), timescale: 8)))
         }
         input.markAsFinished()
