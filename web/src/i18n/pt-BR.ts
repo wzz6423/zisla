@@ -390,7 +390,7 @@ export const ptBR = createCatalog({
         ],
         "shortcuts": "Control+1 captura; Control+2 captura longa. Control+Shift+1/2/3 gravam tela/janela/região; Control+Shift+6 abre o estúdio. Ajustáveis nas configurações. Ao selecionar uma captura de tela, aponte para uma cor e pressione C para copiar seu valor HEX; o indicador de cor mostra o atalho. Após a cópia, “Copiado” substitui a dica por alguns instantes; depois, ela reaparece.",
         "permissions": "Gravação de Tela necessária. Microfone e câmera precisam de suas permissões, inclusive a prévia da câmera.",
-        "output": "Novos padrões: ~/Downloads/picture para capturas e ~/Downloads/video para gravações/projetos. Pastas independentes. Alguns formatos precisam de FFmpeg."
+        "output": "Novos padrões: ~/Downloads/picture para capturas e ~/Downloads/video para gravações/projetos. Pastas independentes. Alguns formatos precisam de FFmpeg. A exportação MP4 é concluída mesmo quando o áudio termina antes do vídeo, mantendo toda a duração editada e os intervalos de silêncio."
       },
       "shelf": {
         "title": "Passe arquivos pela prateleira",

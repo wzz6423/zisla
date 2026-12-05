@@ -56,6 +56,8 @@ Screen recording and the application volume mixer are separate from metadata det
 
 Single-track and multitrack GIF exports use `RecordingExportFrameProviding` for frame reading and composition. `RecordingExportGIFWriter` shares the frame loop, progress reporting and finalization; output and save rules remain unchanged. GIF compression uses a fixed 32 KiB lookup table for its bounded 12-bit codes, while retaining the existing palette, timing and cancellation checks.
 
+MP4 export completes when audio ends before the video, preserving the full edited duration and silent gaps.
+
 Replacing the system volume and brightness HUD requires Input Monitoring and Accessibility. Keyboard feedback requires Input Monitoring. App volume mixing uses System Audio Recording. View permission status and open System Settings from Settings → Permissions. Camera and microphone use alerts appear in the collapsed island. Device-use alerts read only activity state. A red slashed microphone shows confirmed mute on the default input. With the mixer open and microphone mute control enabled, existing microphone permission enables a horizontal volume meter that fills with speech loudness and keeps unreached ticks gray. Capture stops when the page closes, the control is disabled, the microphone is muted, the screen locks, or permission is revoked. No audio is saved. The meter fills the available row width with narrow ticks. Use the microphone icon to mute or unmute. The microphone-use alert shows a white icon on the left and only “In Use” on the right, without a close button. Brief activity-state interruptions do not repeat the alert. When the island is expanded, mute and unmute feedback appears inside it.
 
 ## Materials

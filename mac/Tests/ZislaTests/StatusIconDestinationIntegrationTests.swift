@@ -1239,6 +1239,7 @@ struct StatusIconDestinationIntegrationTests {
     @Test(arguments: IslandEdge.allCases) @MainActor
     func theCompactPanelPublishesIconsAndRestoresThemAfterAnActivity(edge: IslandEdge) async throws {
         let fixture = try IconFixture(edge: edge)
+        fixture.settings.settings.sideNoticesEnabled = true
         fixture.reducesMotion = true
         defer { fixture.close() }
         let application = NSApplication.shared
@@ -1593,6 +1594,7 @@ struct StatusIconDestinationIntegrationTests {
     @Test @MainActor
     func activitiesAndTemporarySuppressionRestoreTheSameMonitorLayout() throws {
         let fixture = try IconFixture(edge: .left)
+        fixture.settings.settings.sideNoticesEnabled = true
         defer { fixture.close() }
         fixture.presenter.setStatusIcons([IslandStatusIcon(id: "cpu", content: .metric(.cpu, text: "30%", image: nil, style: .detailed), tooltip: "CPU")])
         let idle = fixture.presenter.compactConfiguration(for: [], at: .now)

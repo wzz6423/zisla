@@ -602,6 +602,35 @@ struct ScreenRecordingAudioDetachmentTests {
         }
     }
 
+    @Test(arguments: [0.5, 1.0, 2.0])
+    func audioSampleProbeStopsAfterAudibleContentAndPreservesTrailingSilence(_ speed: Double) async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try await fixture.createVideo()
+        try fixture.createTone(name: "tone.wav", frequency: 440)
+        let source = AVURLAsset(url: fixture.directory.appendingPathComponent("tone.wav"))
+        let composition = AVMutableComposition()
+        // AVFoundation trims trailing empty audio ranges; video keeps the silent tail in the timeline.
+        let video = AVURLAsset(url: fixture.videoURL)
+        let videoTrack = try #require(composition.addMutableTrack(withMediaType: .video,
+                                                                  preferredTrackID: kCMPersistentTrackID_Invalid))
+        try videoTrack.insertTimeRange(.init(start: .zero, duration: .init(seconds: 2, preferredTimescale: 48_000)),
+                                       of: try #require(try await video.loadTracks(withMediaType: .video).first), at: .zero)
+        videoTrack.scaleTimeRange(videoTrack.timeRange, toDuration: .init(seconds: 0.5 + 1 / speed, preferredTimescale: 48_000))
+        let track = try #require(composition.addMutableTrack(withMediaType: .audio,
+                                                             preferredTrackID: kCMPersistentTrackID_Invalid))
+        let range = CMTimeRange(start: .init(seconds: 0.25, preferredTimescale: 48_000),
+                                duration: .init(seconds: 1, preferredTimescale: 48_000))
+        try track.insertTimeRange(range, of: try #require(try await source.loadTracks(withMediaType: .audio).first),
+                                  at: range.start)
+        track.scaleTimeRange(range, toDuration: .init(seconds: 1 / speed, preferredTimescale: 48_000))
+        let samples = try await Self.audioSamples(composition)
+        #expect(samples.count == Int((0.5 + 1 / speed) * 48_000))
+        #expect(Self.toneEnergy(samples, frequency: 440, range: 0.3..<(0.2 + 1 / speed)) > 0.004)
+        #expect(samples.prefix(4_800).allSatisfy { $0 == 0 })
+        #expect(samples.suffix(4_800).allSatisfy { $0 == 0 })
+    }
+
     private static func audioSamples(_ asset: AVAsset, mix: AVAudioMix? = nil) async throws -> [Float] {
         let duration = try await asset.load(.duration).seconds
         let tracks = try await asset.loadTracks(withMediaType: .audio)
@@ -613,10 +642,14 @@ struct ScreenRecordingAudioDetachmentTests {
         output.audioMix = mix
         output.audioTimePitchAlgorithm = .spectral
         reader.add(output)
+        var samples = [Float](repeating: 0, count: Int((duration * 48_000).rounded(.up)))
+        let readEnd = min(samples.count, tracks.flatMap(\.segments).filter { !$0.isEmpty }
+            .map { Int(($0.timeMapping.target.end.seconds * 48_000).rounded(.down)) }.max() ?? 0)
+        reader.timeRange = .init(start: .zero, duration: CMTime(value: Int64(readEnd), timescale: 48_000))
         #expect(reader.startReading())
         defer { reader.cancelReading() }
-        var samples = [Float](repeating: 0, count: Int((duration * 48_000).rounded(.up)))
-        while let buffer = output.copyNextSampleBuffer() {
+        var position = 0
+        while position < readEnd, let buffer = output.copyNextSampleBuffer() {
             let block = try #require(buffer.dataBuffer)
             let count = CMBlockBufferGetDataLength(block) / MemoryLayout<Float>.size
             var values = [Float](repeating: 0, count: count)
@@ -632,8 +665,9 @@ struct ScreenRecordingAudioDetachmentTests {
                 let offset = frame * channels
                 samples[start + frame] = values[offset..<(offset + channels)].reduce(0, +) / Float(channels)
             }
+            position = max(position, start + count / channels)
         }
-        #expect(reader.status == .completed)
+        #expect(reader.status == .completed || (position >= readEnd && reader.status == .reading))
         return samples
     }
 

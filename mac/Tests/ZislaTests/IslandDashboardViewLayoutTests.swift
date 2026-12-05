@@ -80,7 +80,7 @@ struct IslandDashboardViewLayoutTests {
         let chrome = topInset + IslandDashboardLayout.mediaHeaderHeight
             + IslandDashboardLayout.toolbarHeight + IslandDashboardLayout.toolbarBottomInset
         for (module, contentHeight): (IslandModule, CGFloat) in [
-            (.shelf, 355), (.clipboard, 355), (.toolbox, 136), (.volumeMixer, 136),
+            (.shelf, 355), (.clipboard, 355), (.toolbox, 136), (.volumeMixer, 401),
             (.agenda, 160), (.download, 160), (.system, 401),
             (.keyboardSound, 401), (.aiMonitor, 401)
         ] {

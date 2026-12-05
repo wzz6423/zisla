@@ -387,7 +387,7 @@ export const ko: SiteContent = {
         ],
         "shortcuts": "Control+1 스크린샷, Control+2 긴 스크린샷. Control+Shift+1/2/3 화면/창/영역 녹화, Control+Shift+6 스튜디오입니다. 설정에서 변경할 수 있습니다. 스크린샷 영역을 선택할 때 색상 위에 포인터를 놓고 C를 누르면 HEX 값이 복사됩니다. 색상 표시에 이 단축키가 나타납니다. 복사 후에는 “복사됨”이 잠시 표시되고, 이후 단축키 안내가 다시 나타납니다.",
         "permissions": "화면 기록 권한이 필요합니다. 마이크/카메라를 켜면 해당 권한이 필요하며 카메라 미리보기도 권한을 사용합니다.",
-        "output": "새 기본값: 스크린샷 ~/Downloads/picture, 녹화/프로젝트 ~/Downloads/video. 저장 위치에서 각각 변경합니다. 일부 내보내기는 FFmpeg가 필요합니다."
+        "output": "새 기본값: 스크린샷 ~/Downloads/picture, 녹화/프로젝트 ~/Downloads/video. 저장 위치에서 각각 변경합니다. 일부 내보내기는 FFmpeg가 필요합니다. 오디오가 영상보다 먼저 끝나도 MP4 내보내기를 완료하며 편집한 전체 길이와 무음 구간을 유지합니다."
       },
       "shelf": {
         "title": "선반으로 파일 작업 이어가기",

@@ -390,7 +390,7 @@ export const it = createCatalog({
         ],
         "shortcuts": "Control+1 cattura; Control+2 cattura lunga. Control+Shift+1/2/3 registrano schermo/finestra/regione; Control+Shift+6 apre lo studio. Modificabili nelle impostazioni. Durante la selezione di una schermata, punta un colore e premi C per copiarne il valore HEX; l’indicatore del colore mostra la scorciatoia. Dopo la copia, “Copiato” sostituisce brevemente il suggerimento, che poi riappare.",
         "permissions": "Registrazione schermo necessaria. Microfono e fotocamera richiedono i rispettivi permessi, anche per l’anteprima fotocamera.",
-        "output": "Nuovi valori: ~/Downloads/picture per catture, ~/Downloads/video per registrazioni/progetti. Cartelle indipendenti. Alcuni formati richiedono FFmpeg."
+        "output": "Nuovi valori: ~/Downloads/picture per catture, ~/Downloads/video per registrazioni/progetti. Cartelle indipendenti. Alcuni formati richiedono FFmpeg. L’esportazione MP4 si completa anche se l’audio termina prima del video, mantenendo l’intera durata del montaggio e gli intervalli di silenzio."
       },
       "shelf": {
         "title": "Passa i file attraverso il vassoio",

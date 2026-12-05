@@ -198,7 +198,8 @@ struct SystemAVControlsTests {
         service.configure(settings)
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }
-        let host = NSHostingView(rootView: SystemAVControlsView(service: service, settings: settings))
+        let host = NSHostingView(rootView: SystemAVControlsView(service: service, settings: settings)
+            .environment(\.locale, AppLocalization.currentLanguage.locale))
         host.sizingOptions = []
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: 80),
                               styleMask: .borderless, backing: .buffered, defer: false)

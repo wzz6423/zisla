@@ -63,7 +63,10 @@ static BOOL startReading(id reader, SEL command) {
 static CMSampleBufferRef nextSample(id output, SEL command) {
     AVAssetReader *reader = objc_getAssociatedObject(output, readerKey);
     NSNumber *position = objc_getAssociatedObject(output, positionKey);
-    if (reader && [position longLongValue] >= llround(lastAudibleFrame(reader))) {
+    // An unbounded reader can stall before returning its final PCM packet.
+    if (reader && ([position longLongValue] >= llround(lastAudibleFrame(reader)) ||
+        (!CMTIME_IS_NUMERIC(reader.timeRange.duration) && [position longLongValue] > 0 &&
+         [position longLongValue] + 2048 >= llround(lastAudibleFrame(reader))))) {
         fputs("Zisla regression: stalled decoder EOF\n", stderr);
         fflush(stderr);
         dispatch_semaphore_wait(dispatch_semaphore_create(0), DISPATCH_TIME_FOREVER);
@@ -116,7 +119,9 @@ with log.open("w") as output:
     process = subprocess.Popen(["zsh", str(root / "Scripts/swift-test.sh"), "--runner", "/usr/bin/env",
         *(f"{key}={value}" for key, value in environment.items() if key.startswith("DYLD_")),
         str(host), "--test-bundle-path", str(bundle), "--filter",
-        r"^ZislaTests.ScreenRecordingAudioOnlyExportTests/(?:nativeAudioFormatsPreserveTheEditedMixedTimelineWithoutVideo|resamplingKeepsFractionalCutsAndTimelineDuration)"],
+        r"^ZislaTests\.(?:ScreenRecordingAudioOnlyExportTests/(?:nativeAudioFormatsPreserveTheEditedMixedTimelineWithoutVideo|resamplingKeepsFractionalCutsAndTimelineDuration)"
+        r"|ScreenRecordingAudioDetachmentTests/(?:audioSampleProbeStopsAfterAudibleContentAndPreservesTrailingSilence|realPreviewAndMP4PreserveBothGainsWithoutDoublePlayingDetachedSources|realPreviewAndMP4UseTheMovedTrimmedAudioClipAndItsOwnGain|realPreviewAndMP4KeepAdjacentAudioGainsConstantAndLeaveGapsSilent)"
+        r"|ScreenRecordingExportTests/realMP4PreservesReorderedCutsSpeedCropAndAudioMix)"],
         env={key: value for key, value in environment.items() if not key.startswith("DYLD_")},
         stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
     try:
@@ -133,5 +138,5 @@ if result:
     sys.exit(f"Audio decoder-tail regression failed ({result})")
 if "Zisla regression: decoder EOF stall armed" not in text:
     sys.exit("The decoder EOF stall was not armed")
-print("PASS: native audio formats and resampling finish without waiting for decoder EOF")
+print("PASS: native audio formats, resampling, MP4 exports, and sample probes finish without waiting for decoder EOF")
 PYTHON

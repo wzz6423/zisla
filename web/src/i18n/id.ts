@@ -280,7 +280,7 @@ export const id = createCatalog({
         ],
         "shortcuts": "Control+1 tangkapan; Control+2 tangkapan panjang. Control+Shift+1/2/3 merekam layar/jendela/area; Control+Shift+6 membuka studio. Dapat diubah di pengaturan. Saat memilih tangkapan layar, arahkan penunjuk ke warna dan tekan C untuk menyalin nilai HEX-nya; indikator warna menampilkan pintasan ini. Setelah menyalin, “Disalin” menggantikan petunjuk sejenak, lalu petunjuk muncul kembali.",
         "permissions": "Perlu Perekaman Layar. Mikrofon dan kamera perlu izin masing-masing, termasuk pratinjau kamera.",
-        "output": "Default baru: ~/Downloads/picture untuk gambar, ~/Downloads/video untuk rekaman/proyek. Folder diatur terpisah. Beberapa ekspor perlu FFmpeg."
+        "output": "Default baru: ~/Downloads/picture untuk gambar, ~/Downloads/video untuk rekaman/proyek. Folder diatur terpisah. Beberapa ekspor perlu FFmpeg. Ekspor MP4 tetap selesai saat audio berakhir sebelum video, dengan mempertahankan seluruh durasi hasil edit dan bagian hening."
       },
       "shelf": {
         "title": "Teruskan file lewat rak",
