@@ -642,11 +642,12 @@ struct ScreenRecordingAudioDetachmentTests {
         output.audioMix = mix
         output.audioTimePitchAlgorithm = .spectral
         reader.add(output)
-        #expect(reader.startReading())
-        defer { reader.cancelReading() }
         var samples = [Float](repeating: 0, count: Int((duration * 48_000).rounded(.up)))
         let readEnd = min(samples.count, tracks.flatMap(\.segments).filter { !$0.isEmpty }
             .map { Int(($0.timeMapping.target.end.seconds * 48_000).rounded(.down)) }.max() ?? 0)
+        reader.timeRange = .init(start: .zero, duration: CMTime(value: Int64(readEnd), timescale: 48_000))
+        #expect(reader.startReading())
+        defer { reader.cancelReading() }
         var position = 0
         while position < readEnd, let buffer = output.copyNextSampleBuffer() {
             let block = try #require(buffer.dataBuffer)

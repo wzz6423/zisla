@@ -81,7 +81,7 @@ final class RecordingMultitrackTestFixture {
         for index in 0..<count {
             while !input.isReadyForMoreMediaData { try Task.checkCancellation(); await Task.yield() }
             var buffer: CVPixelBuffer?
-            try #require(CVPixelBufferPoolCreatePixelBuffer(nil, try #require(adaptor.pixelBufferPool), &buffer) == kCVReturnSuccess)
+            try #require(CVPixelBufferCreate(nil, Int(size.width), Int(size.height), kCVPixelFormatType_32BGRA, nil, &buffer) == kCVReturnSuccess)
             let color = colors[min(colors.count - 1, index * colors.count / count)]
             context.render(CIImage(color: color).cropped(to: CGRect(origin: .zero, size: size)), to: try #require(buffer),
                            bounds: CGRect(origin: .zero, size: size), colorSpace: CGColorSpace(name: CGColorSpace.sRGB))

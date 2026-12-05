@@ -63,7 +63,10 @@ static BOOL startReading(id reader, SEL command) {
 static CMSampleBufferRef nextSample(id output, SEL command) {
     AVAssetReader *reader = objc_getAssociatedObject(output, readerKey);
     NSNumber *position = objc_getAssociatedObject(output, positionKey);
-    if (reader && [position longLongValue] >= llround(lastAudibleFrame(reader))) {
+    // An unbounded reader can stall before returning its final PCM packet.
+    if (reader && ([position longLongValue] >= llround(lastAudibleFrame(reader)) ||
+        (!CMTIME_IS_NUMERIC(reader.timeRange.duration) && [position longLongValue] > 0 &&
+         [position longLongValue] + 2048 >= llround(lastAudibleFrame(reader))))) {
         fputs("Zisla regression: stalled decoder EOF\n", stderr);
         fflush(stderr);
         dispatch_semaphore_wait(dispatch_semaphore_create(0), DISPATCH_TIME_FOREVER);
