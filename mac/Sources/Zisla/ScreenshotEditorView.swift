@@ -6738,7 +6738,7 @@ struct ScreenshotEditorView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 150)
+                .keepsIntrinsicWidth()
                 .help(AppLocalization.text("箭头样式：%@", AppLocalization.text(model.arrowStyle.title)))
                 Divider().frame(height: 24)
                 lineWidthSlider
