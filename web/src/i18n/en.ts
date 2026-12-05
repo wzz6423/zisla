@@ -383,7 +383,7 @@ export const en: SiteContent = {
         "summary": "Make a screenshot or a recording, then export the result.",
         "entry": "Menu bar → Screenshot/Recording; Settings → Screenshot/Recording → Recording studio.",
         "steps": [
-          "Take a screenshot and select a region or window; edit, copy, save or stash it.",
+          "Take a screenshot and select a region or window; edit, copy, save or stash it. Arrows default to Tapered. The style picker shows Tapered on the left and Line on the right.",
           "“Keep stashed screenshots editable” is on by default. Choose “Continue editing” on the screenshot’s shelf card. “Apply edits” updates the same item and keeps the editor open. When enabled, the original image and annotations stay on this Mac. Deleting the stashed screenshot also deletes them. Copy and export use the rendered PNG. Turning the setting off limits new stashes to PNG and keeps existing originals. Use “Eyedropper” to sample a color and copy its HEX code. The Dynamic Island shows “Copied to the clipboard” after copying an image or color.",
           "For recording, select display, window or region and enable only the audio/camera sources you need.",
           "Stop recording, edit and preview in the studio, then export the chosen format."

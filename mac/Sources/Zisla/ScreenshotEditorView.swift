@@ -63,8 +63,8 @@ enum ScreenshotTool: String, CaseIterable, Identifiable {
 }
 
 enum ScreenshotArrowStyle: String, CaseIterable, Identifiable, Equatable, Codable {
-    case straight
     case tapered
+    case straight
 
     var id: Self { self }
 
@@ -1742,7 +1742,7 @@ final class ScreenshotEditorModel: ObservableObject {
     @Published var lineWidth: CGFloat = 3
     @Published var highlighterShowsMarkers = true
     @Published private(set) var cornerRadius: CGFloat = 0
-    @Published var arrowStyle: ScreenshotArrowStyle = .straight
+    @Published var arrowStyle: ScreenshotArrowStyle = .tapered
     @Published var fontSize: CGFloat = ScreenshotTextRendering.defaultFontSize
     @Published var obscureShape: ScreenshotObscureShape = .rectangle
     @Published var obscureEffect: ScreenshotObscureEffect = .blur
@@ -6738,7 +6738,7 @@ struct ScreenshotEditorView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 150)
+                .keepsIntrinsicWidth()
                 .help(AppLocalization.text("箭头样式：%@", AppLocalization.text(model.arrowStyle.title)))
                 Divider().frame(height: 24)
                 lineWidthSlider

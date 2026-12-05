@@ -111,6 +111,8 @@ Ayarlar → Kayıt Konumu; indirme, ekran görüntüsü, görüntü araçları, 
 
 ### Ekran görüntüsü kısayolları ve saklama
 
+Oklar varsayılan olarak “Sivrilen” stilini kullanır. Stil seçicisinde solda “Sivrilen”, sağda “Çizgi” bulunur.
+
 Araç çubuğundaki **Sakla**, **Sabitle** ile **Kopyala** arasındadır. Açıklamalar ve tamamlanan kaydırmalı yakalamalar dahil son görüntüyü panoya kopyalamadan aktarım tepsisine koyar. PNG ve özgün uygulama/zaman dahil meta veriler yerel SQLite'ta tutulur, yeniden başlatmada kalır. **Saklanan ekran görüntüleri** sadece bu kartları gösterir.
 
 “Saklanan ekran görüntüleri düzenlenebilir kalsın” seçeneği varsayılan olarak açıktır. Raftaki ekran görüntüsü kartında “Düzenlemeye devam et” seçeneğini seçin. “Düzenlemeleri uygula” aynı öğeyi günceller ve düzenleyiciyi açık bırakır. Bu seçenek açıkken özgün görüntü ve açıklamalar bu Mac’te kalır. Saklanan ekran görüntüsü silinince bu veriler de silinir. Kopyalama ve dışa aktarma, düzenlemeleri içeren PNG’yi kullanır. Seçeneği kapattığınızda yeni görüntüler yalnızca PNG olarak saklanır. Önceden saklanan özgün görüntüler korunur. Bir renk örneği alıp HEX kodunu kopyalamak için “Damlalık” aracını kullanın. Görüntü veya renk kopyalanınca Dinamik Ada üzerinde “Panoya kopyalandı” bildirimi görünür.

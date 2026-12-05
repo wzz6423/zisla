@@ -111,6 +111,8 @@ Pengaturan → Lokasi Simpan memilih folder terpisah untuk unduhan, tangkapan, g
 
 ### Pintasan dan penyimpanan tangkapan
 
+Panah menggunakan gaya “Meruncing” secara bawaan. Pemilih gaya menampilkan “Meruncing” di kiri dan “Garis” di kanan.
+
 Tindakan **Stash** berada antara **Pin** dan **Copy** pada toolbar tangkapan. Hasil gambar akhir, termasuk anotasi dan tangkapan gulir selesai, disimpan ke baki tanpa disalin ke papan klip. PNG dan metadata seperti aplikasi asal serta waktu tangkap disimpan lokal di SQLite dan tetap ada setelah restart. Kategori **Stashed screenshots** hanya menampilkan kartu ini.
 
 Opsi “Simpan tangkapan layar agar bisa diedit lagi” aktif secara default. Pilih “Lanjutkan edit” pada kartu tangkapan layar di rak. “Terapkan edit” memperbarui item yang sama dan membiarkan editor tetap terbuka. Saat opsi aktif, gambar asli dan anotasi disimpan di Mac ini. Menghapus tangkapan layar juga menghapus keduanya. Penyalinan dan ekspor menggunakan PNG hasil edit. Jika opsi dinonaktifkan, tangkapan layar baru hanya disimpan sebagai PNG. Gambar asli yang sudah tersimpan tetap ada. Gunakan “Pipet warna” untuk mengambil sampel warna dan menyalin kode HEX-nya. Pulau Dinamis menampilkan “Disalin ke clipboard” setelah gambar atau warna disalin.

@@ -383,7 +383,7 @@ export const it = createCatalog({
         "summary": "Modifica una cattura o registrazione ed esportala.",
         "entry": "Barra dei menu → Cattura/Registrazione; Impostazioni → Registrazione → Studio.",
         "steps": [
-          "Cattura una regione o finestra; modifica, copia, salva o metti nel vassoio.",
+          "Cattura una regione o finestra; modifica, copia, salva o metti nel vassoio. Le frecce usano lo stile «Rastremato» per impostazione predefinita. Il selettore mostra «Rastremato» a sinistra e «Linea» a destra.",
           "L’opzione «Mantieni modificabili le istantanee conservate» è attiva per impostazione predefinita. Scegli «Continua a modificare» sulla scheda dell’istantanea nello scaffale. «Applica modifiche» aggiorna lo stesso elemento e lascia aperto l’editor. Quando l’opzione è attiva, l’immagine originale e le annotazioni restano su questo Mac. Eliminando l’istantanea conservata, elimini anche questi dati. La copia e l’esportazione usano il PNG finale. Disattivando l’opzione, le nuove istantanee vengono conservate solo in PNG. Le immagini originali già archiviate restano sul Mac. Usa «Contagocce» per campionare un colore e copiarne il codice HEX. L’Isola dinamica mostra «Copiato negli appunti» dopo aver copiato l’immagine o un colore.",
           "Scegli schermo, finestra o regione e attiva solo le fonti audio/video necessarie.",
           "Ferma la registrazione, modifica e visualizza nello studio, poi esporta il formato scelto."

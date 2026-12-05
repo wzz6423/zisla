@@ -273,7 +273,7 @@ export const vi = createCatalog({
         "summary": "Chỉnh sửa ảnh chụp hoặc bản ghi rồi xuất kết quả.",
         "entry": "Thanh menu → Chụp/Ghi màn hình; Cài đặt → Ghi màn hình → Studio.",
         "steps": [
-          "Chụp vùng hoặc cửa sổ; sửa, sao chép, lưu hoặc cất lên kệ.",
+          "Chụp vùng hoặc cửa sổ; sửa, sao chép, lưu hoặc cất lên kệ. Mũi tên mặc định dùng kiểu “Thuôn dần”. Bộ chọn kiểu hiển thị “Thuôn dần” bên trái và “Đường thẳng” bên phải.",
           "Tùy chọn “Cho phép chỉnh sửa lại ảnh chụp đã lưu tạm” được bật mặc định. Chọn “Tiếp tục chỉnh sửa” trên thẻ ảnh chụp ở kệ. “Áp dụng chỉnh sửa” cập nhật đúng mục đó và giữ cửa sổ chỉnh sửa mở. Khi bật tùy chọn, ảnh gốc và chú thích được lưu trên máy Mac này. Xóa ảnh chụp đã lưu tạm cũng xóa cả ảnh gốc lẫn chú thích. Thao tác sao chép và xuất sử dụng PNG đã chỉnh sửa. Khi tắt tùy chọn, ảnh mới chỉ lưu ở dạng PNG. Ảnh gốc đã lưu vẫn được giữ lại. Dùng “Chọn màu” để lấy mẫu màu và sao chép mã HEX. Đảo động hiện thông báo “Đã sao chép vào clipboard” sau khi sao chép ảnh hoặc màu.",
           "Chọn màn hình, cửa sổ hoặc vùng và chỉ bật nguồn âm thanh/camera cần thiết.",
           "Dừng ghi, sửa và xem trước trong studio rồi xuất định dạng đã chọn."

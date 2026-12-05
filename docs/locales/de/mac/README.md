@@ -111,6 +111,8 @@ Einstellungen → Speicherort wählt separate Ordner für Downloads, Screenshots
 
 ### Screenshot-Kurzbefehle und Ablage
 
+Pfeile verwenden standardmäßig „Zulaufend“. Die Stilauswahl zeigt „Zulaufend“ links und „Linie“ rechts.
+
 Die Aktion **Ablegen** in der Screenshot-Leiste steht zwischen **Anheften** und **Kopieren**. Sie speichert das fertig bearbeitete Bild einschließlich Anmerkungen und abgeschlossener Scroll-Aufnahmen in der Übergabeablage, ohne es in die Zwischenablage zu kopieren. PNG und Aufnahmemetadaten mit Ursprungs-App und Aufnahmezeit werden lokal in SQLite gespeichert und überstehen App-Neustarts. Die Kategorie **Abgelegte Screenshots** zeigt nur diese Karten.
 
 „Zwischengelagerte Screenshots bearbeitbar halten“ ist standardmäßig aktiviert. Wählen Sie auf der Screenshotkarte in der Ablage „Weiter bearbeiten“. „Änderungen anwenden“ aktualisiert denselben Eintrag und lässt den Editor geöffnet. Wenn die Option aktiv ist, bleiben das Originalbild und die Anmerkungen auf diesem Mac. Beim Löschen des Screenshots werden beide entfernt. Kopieren und Exportieren verwenden das fertige PNG. Nach dem Ausschalten werden neue Bilder nur als PNG abgelegt. Vorhandene Originale bleiben erhalten. Wählen Sie mit „Pipette“ eine Farbe aus und kopieren Sie so ihren HEX-Code. Nach dem Kopieren eines Bildes oder einer Farbe zeigt die Dynamic Island „In die Zwischenablage kopiert“ an.
