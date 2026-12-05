@@ -431,7 +431,7 @@ struct ScreenRecordingAudioDetachmentTests {
         }
     }
 
-    @Test(arguments: [0.5, 1.0, 2.0], [false, true])
+    @Test(.serialized, arguments: [0.5, 1.0, 2.0], [false, true])
     func realPreviewAndMP4PreserveBothGainsWithoutDoublePlayingDetachedSources(_ speed: Double,
                                                                                _ customGain: Bool) async throws {
         let fixture = try Fixture()
