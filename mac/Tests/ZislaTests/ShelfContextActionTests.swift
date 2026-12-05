@@ -400,14 +400,56 @@ struct ShelfContextActionTests {
         let fixture = try Fixture()
         defer { fixture.remove() }
         let item = try fixture.file("-option.txt", bytes: Data("selected".utf8))
-        let oldOutput = fixture.stage.appendingPathComponent("ditto.zip")
-        #expect(await AppModel.zipArchiveError(source: item.url, destination: oldOutput) != nil,
-                "The old ditto path treats a leading hyphen as an option")
-        #expect(!FileManager.default.fileExists(atPath: oldOutput.path))
+        let directOutput = fixture.root.appendingPathComponent("ditto.zip")
+        try #require(await AppModel.zipArchiveError(source: item.url, destination: directOutput) == nil)
+        #expect(try await Self.unzip(directOutput, arguments: ["-p"], entries: [item.displayName], in: fixture.root) == Data("selected".utf8))
         try await #require(fixture.perform(.compressFiles, items: [item])).value
         let output = try #require(fixture.shelf.items.last)
         #expect(output.isManaged && output.url.pathExtension == "zip")
         #expect(try await Self.unzip(output.url, arguments: ["-p"], entries: [item.displayName], in: fixture.root) == Data("selected".utf8))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.stage.path).isEmpty)
+    }
+
+    @Test(arguments: ["-option.txt", "--keepParent", "ordinary.txt"], [false, true])
+    func singleSourceZIPPreservesLiteralNamesAndContents(name: String, isDirectory: Bool) async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let source = fixture.root.appendingPathComponent(name, isDirectory: isDirectory)
+        if isDirectory { try FileManager.default.createDirectory(at: source, withIntermediateDirectories: false) }
+        let file = isDirectory ? source.appendingPathComponent("nested.txt") : source
+        let bytes = Data("selected".utf8)
+        try bytes.write(to: file)
+        let output = fixture.stage.appendingPathComponent("archive.zip")
+
+        try #require(await AppModel.zipArchiveError(source: source, destination: output) == nil)
+        let entry = isDirectory ? name + "/nested.txt" : name
+        let listing = try await Self.unzip(output, arguments: ["-Z1"], in: fixture.root)
+        let entries = String(decoding: listing, as: UTF8.self).split(separator: "\n")
+            .filter { !$0.hasPrefix("__MACOSX/") }
+        #expect(entries == (isDirectory ? [Substring(name + "/"), Substring(entry)] : [Substring(entry)]))
+        #expect(try await Self.unzip(output, arguments: ["-p"], entries: [entry], in: fixture.root) == bytes)
+        #expect(try Data(contentsOf: file) == bytes)
+    }
+
+    @Test func singleSourceZIPKeepsAnEmptyFile() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let item = try fixture.file("-empty.txt", bytes: Data())
+        let output = fixture.stage.appendingPathComponent("empty.zip")
+
+        try #require(await AppModel.zipArchiveError(source: item.url, destination: output) == nil)
+        #expect(try await Self.unzip(output, arguments: ["-p"], entries: [item.displayName], in: fixture.root).isEmpty)
+        #expect(try Data(contentsOf: item.url).isEmpty)
+    }
+
+    @Test func singleSourceZIPRejectsAMissingFileWithoutCreatingOutput() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let source = fixture.root.appendingPathComponent("-missing.txt")
+        let output = fixture.stage.appendingPathComponent("missing.zip")
+
+        #expect(await AppModel.zipArchiveError(source: source, destination: output) == AppLocalization.text("源文件不存在"))
+        #expect(!FileManager.default.fileExists(atPath: source.path))
         #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.stage.path).isEmpty)
     }
 

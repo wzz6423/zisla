@@ -2415,7 +2415,7 @@ final class AppModel: ObservableObject {
         !isIslandVisible && !voiceInput.isRecording && !voiceInput.isPreparing
     }
 
-    private enum ClipboardAssistantPresentationResult {
+    enum ClipboardAssistantPresentationResult {
         case presented
         case unavailable
         case ignored
@@ -2562,7 +2562,7 @@ final class AppModel: ObservableObject {
               settings == settingsStore.settings,
               !voiceInput.isRecording, !voiceInput.isPreparing, !isIslandVisible else { return .ignored }
         let shellCommandWasResolved = shellCommand != nil
-        var result = await ClipboardAssistantDetector.detectInBackground(
+        let result = await ClipboardAssistantDetector.detectInBackground(
             content: content,
             enabledKinds: enabledKinds,
             offersDownload: settings.downloaderEnabled,
@@ -2576,35 +2576,60 @@ final class AppModel: ObservableObject {
         guard !Task.isCancelled, changeCount == NSPasteboard.general.changeCount,
               settings == settingsStore.settings,
               !voiceInput.isRecording, !voiceInput.isPreparing, !isIslandVisible else { return .ignored }
+        return await Self.presentClipboardAssistantDetection(
+            result,
+            content: content,
+            enabledKinds: enabledKinds,
+            lookup: { await self.findSavedContentMatch(for: $0, settings: settings) },
+            isCurrent: {
+                changeCount == NSPasteboard.general.changeCount
+                    && settings == self.settingsStore.settings
+                    && !self.voiceInput.isRecording && !self.voiceInput.isPreparing && !self.isIslandVisible
+            },
+            present: { detection in
+                let detection = Self.augmentedClipboardAssistantDetection(
+                    detection,
+                    content: content,
+                    sourceApplication: sourceApplication,
+                    orders: settings.clipboardAssistantActionOrders
+                )
+                self.clipboardAssistant.presentation.progressGlowEnabled = settings.collapsedProgressGlowEnabled
+                self.clipboardAssistant.presentation.notchBackground = settings.islandNotchBackground
+                guard let presentationGeneration = self.clipboardAssistant.present(detection, visualStyle: settings.islandVisualStyle),
+                      self.clipboardAssistant.presentation.detection == detection else { return .unavailable }
+                self.clipboardAssistantContent = content
+                self.scheduleCurrencyConversionUpdate(
+                    for: detection,
+                    content: content,
+                    sourceApplication: sourceApplication,
+                    orders: settings.clipboardAssistantActionOrders,
+                    presentationGeneration: presentationGeneration
+                )
+                return .presented
+            }
+        )
+    }
+
+    static func presentClipboardAssistantDetection(
+        _ initialDetection: ClipboardAssistantDetection?,
+        content: ClipboardHistoryContent,
+        enabledKinds: Set<ClipboardAssistantKind>,
+        lookup: (String) async -> ClipboardAssistantSavedContentMatch?,
+        isCurrent: () -> Bool,
+        present: (ClipboardAssistantDetection) -> ClipboardAssistantPresentationResult
+    ) async -> ClipboardAssistantPresentationResult {
+        var result = initialDetection
         if Self.shouldLookupSavedContent(for: result, enabledKinds: enabledKinds),
-           case .text(let rawText) = content,
-           let match = await findSavedContentMatch(for: rawText, settings: settings) {
-            guard !Task.isCancelled, changeCount == NSPasteboard.general.changeCount,
-                  settings == settingsStore.settings,
-                  !voiceInput.isRecording, !voiceInput.isPreparing, !isIslandVisible else { return .ignored }
-            let query = ClipboardAssistantSavedContentMatcher.normalizedQuery(from: rawText) ?? rawText
-            result = ClipboardAssistantDetector.savedContentMatchDetection(for: query, match: match)
+           case .text(let rawText) = content {
+            let match = await lookup(rawText)
+            guard !Task.isCancelled, isCurrent() else { return .ignored }
+            if let match {
+                let query = ClipboardAssistantSavedContentMatcher.normalizedQuery(from: rawText) ?? rawText
+                result = ClipboardAssistantDetector.savedContentMatchDetection(for: query, match: match)
+            }
         }
-        guard var detection = result else { return .unavailable }
-        detection = Self.augmentedClipboardAssistantDetection(
-            detection,
-            content: content,
-            sourceApplication: sourceApplication,
-            orders: settings.clipboardAssistantActionOrders
-        )
-        clipboardAssistant.presentation.progressGlowEnabled = settings.collapsedProgressGlowEnabled
-        clipboardAssistant.presentation.notchBackground = settings.islandNotchBackground
-        guard let presentationGeneration = clipboardAssistant.present(detection, visualStyle: settings.islandVisualStyle),
-              clipboardAssistant.presentation.detection == detection else { return .unavailable }
-        clipboardAssistantContent = content
-        scheduleCurrencyConversionUpdate(
-            for: detection,
-            content: content,
-            sourceApplication: sourceApplication,
-            orders: settings.clipboardAssistantActionOrders,
-            presentationGeneration: presentationGeneration
-        )
-        return .presented
+        guard let detection = result else { return .unavailable }
+        return present(detection)
     }
 
     static func shouldLookupSavedContent(
@@ -3210,7 +3235,7 @@ final class AppModel: ObservableObject {
 
         var arguments = ["-c", "-k", "--sequesterRsrc"]
         if isDirectory.boolValue { arguments.append("--keepParent") }
-        arguments += [source.lastPathComponent, destination.path]
+        arguments += ["./" + source.lastPathComponent, destination.path]
         do {
             let output = try await AIAgentProcessRunner.run(
                 executableURL: URL(fileURLWithPath: "/usr/bin/ditto"),
