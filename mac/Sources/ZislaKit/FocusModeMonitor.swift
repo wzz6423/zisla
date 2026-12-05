@@ -441,7 +441,7 @@ public final class FocusModeMonitor: ObservableObject {
                 if let snapshot = await reader.loadSnapshot() {
                     guard !Task.isCancelled else { return }
                     self?.consumeStoreSnapshot(snapshot)
-                    self?.isAvailable = true
+                    if self?.isAvailable == false { self?.isAvailable = true }
                 }
                 do {
                     try await Task.sleep(for: interval)

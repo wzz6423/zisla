@@ -484,13 +484,13 @@ struct ScreenRecordingExportTests {
         #expect(hasCursorOrClick, "Cursor and click overlay must survive the MP4 encoder")
     }
 
-    @Test
-    func gifDictionaryResetAndBitWidthTransitionsDecodeWithoutCorruption() throws {
+    @Test(arguments: [UInt32(0), 17, .max])
+    func gifDictionaryResetAndBitWidthTransitionsDecodeWithoutCorruption(seed: UInt32) throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
         let width = 160
         let height = 120
-        var state: UInt32 = 17
+        var state = seed
         var bytes = [UInt8](repeating: 0, count: width * height * 4)
         for pixel in 0..<width * height {
             state = state &* 1_664_525 &+ 1_013_904_223

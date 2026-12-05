@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import os
 import Testing
@@ -484,6 +485,37 @@ struct FocusModeMonitorTests {
         try activeAssertionData.write(to: url, options: .atomic)
         #expect(await waitUntil(timeout: 2) { monitor.status.isActive })
         #expect(monitor.status.identifier == "com.apple.donotdisturb.mode.work")
+    }
+
+    @Test @MainActor
+    func unchangedAvailabilityDoesNotRepublishWhileStatusChanges() async throws {
+        let url = temporaryAssertionURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        try inactiveAssertionData.write(to: url, options: .atomic)
+        let monitor = FocusModeMonitor(
+            clientIdentifier: "dev.wzz.zisla.focus-test",
+            statusStoreURL: url,
+            storePollingInterval: .milliseconds(10)
+        )
+        monitor.start()
+        defer { monitor.stop() }
+        let availability = OSAllocatedUnfairLock(initialState: [Bool]())
+        let observation = monitor.$isAvailable.sink { value in
+            availability.withLock { $0.append(value) }
+        }
+        defer { observation.cancel() }
+
+        try activeAssertionData.write(to: url, options: .atomic)
+        #expect(await waitUntil { monitor.status.isActive })
+        try inactiveAfterGlobalInvalidationAssertionData.write(to: url, options: .atomic)
+        #expect(await waitUntil { !monitor.status.isActive })
+        try reactivatedAssertionData.write(to: url, options: .atomic)
+        #expect(await waitUntil { monitor.status.isActive })
+
+        #expect(availability.withLock { $0 } == [true],
+                "Successful polls must not refresh observers when availability is unchanged")
+        monitor.stop()
+        #expect(availability.withLock { $0 } == [true, false])
     }
 
     @Test @MainActor
