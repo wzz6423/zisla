@@ -161,20 +161,7 @@ enum RecordingMultitrackExportJob {
                                                           && !project.pointers.isEmpty
                                                           && project.edits.effectiveCursorTrailColor.red == project.edits.effectiveCursorTrailColor.green
                                                           && project.edits.effectiveCursorTrailColor.green == project.edits.effectiveCursorTrailColor.blue)
-            for index in 0..<schedule.frameCount {
-                try Task.checkCancellation()
-                try checkpoint(.frame(index))
-                try autoreleasepool {
-                    let rendered = try frames.render(at: schedule.time(at: index))
-                    guard let image = frames.context.createCGImage(rendered, from: frames.canvas, format: .RGBA8,
-                                                                   colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) else { throw ScreenRecordingExportError.cannotRender }
-                    try writer.append(image)
-                }
-                if index.isMultiple(of: max(1, schedule.frameRate / 10)) {
-                    await progress(Double(index + 1) / Double(schedule.frameCount) * 0.98)
-                }
-            }
-            try writer.finish()
+            try await writer.run(frames: frames, schedule: schedule, checkpoint: checkpoint, progress: progress)
         } else { throw ScreenRecordingExportError.unsupportedFormat }
         try checkpoint(.beforeCommit)
         try Task.checkCancellation()

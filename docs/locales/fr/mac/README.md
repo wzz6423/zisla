@@ -4,6 +4,8 @@
 
 Ce répertoire contient l'implémentation macOS de zisla. Déplacez le pointeur en haut, au centre de l'écran, pour déployer l'îlot ; éloignez-le pour le masquer. L'application utilise AppKit `NSPanel`, SwiftUI et des services pilotés par les événements, sans fenêtre transparente permanente de zone de déclenchement ni boucle de rendu lorsqu'elle est masquée.
 
+Ces fonctions reflètent le code source actuel, y compris des développements non encore publiés. Consultez les notes de votre version installée pour connaître leur disponibilité.
+
 Les cibles Swift, l'identifiant du paquet, le dossier de données locales et `zislactl` utilisent tous l'identifiant zisla. Les mises à niveau migrent automatiquement les données et préférences locales des versions précédentes.
 
 macOS 14 et versions ultérieures sont pris en charge. macOS 26 utilise Liquid Glass ; macOS 14/15 utilisent le matériau natif du système.
@@ -92,6 +94,11 @@ Les Actions rapides pour le contenu copié sont mises en pause pendant la collec
 
 - La palette de commandes est activée par défaut. Son interrupteur se trouve dans Réglages → Fonctions → Fenêtre. Configurez son raccourci et Raccourcis Apple dans Réglages → Infos → Autre, dernière page du groupe Infos. Les choix et raccourcis enregistrés sont conservés. Utilisez ⇧⌘S par défaut ou enregistrez un autre raccourci global, par exemple ⌘K. Appuyez de nouveau sur ce raccourci ou sur Esc pour fermer la palette de commandes. Utilisez ↑ et ↓ pour vous déplacer et Retour pour sélectionner. Recherchez dans une langue prise en charge ou utilisez le pinyin chinois, par exemple baochiliangping, bao chi liang ping ou les initiales bclp. Sélectionnez « Maintenir l’écran actif » pour afficher son interrupteur dans la Boîte à outils. Cliquez sur × pour effacer la recherche et retrouver la liste complète. La palette reprend le réglage de verre dépoli ou de Liquid Glass de l’îlot, avec un haut noir et un bas translucide. Pour inclure la palette ouverte dans une capture, utilisez le raccourci de capture de Zisla et délimitez la palette par glissement. [Palette de commandes](https://wzz6423.github.io/zisla/help.html?lang=fr#guide-command-palette) Le bouton × reste visible lorsque la recherche est vide. Après l’effacement, le champ de recherche conserve le focus. Dans Réglages → Infos → Autre, activez Raccourcis Apple pour afficher les raccourcis déjà présents sur ce Mac. Sélectionnez un raccourci pour l’exécuter.
 
+- Dans Réglages → AI → CLI et Skills, activez au besoin les mises à jour automatiques des CLI installés dont la vérification de version est prise en charge. Dans Skills, choisissez les destinations et “Lien symbolique” ou “Copie de fichiers”, puis “Synchroniser les Skills maintenant” pour actualiser les copies. Les mises à jour automatiques et les destinations sont désactivées dans une nouvelle configuration.
+- Dans Réglages → Informations système, activez “Séparée”, “Fusionnée” (sur deux lignes), ou les deux. “Icône d’état combinée” réunit batterie, Wi-Fi et mesure en direct ; un clic ouvre le suivi système. Une île placée librement peut aussi afficher ces icônes.
+- Dans Réglages → Réseau, activez un proxy http, https, socks5 ou socks5h pour les commandes et vérifications de mise à jour des CLI IA, la gestion des dépendances et outils recommandés, et les téléchargements multimédias. L’état de connexion vérifie l’hôte et le port du proxy.
+- Après avoir copié une commande shell, choisissez “Exécuter au premier plan” pour l’exécuter dans Terminal ou iTerm, ou “Exécuter en arrière-plan” pour une exécution silencieuse. La copie seule ne lance rien. L’exécution au premier plan peut demander l’autorisation Automatisation.
+
 ### Ordre des raccourcis des actions rapides
 
 La fenêtre des actions rapides attribue `Command+1` à `Command+9`, puis `Command+0`, selon l'ordre actuel des actions. Le déclencheur supplémentaire par défaut des nouvelles configurations est `Command+N`, qui exécute la première action ; `Command+Delete` ferme la fenêtre. Configurez le déclencheur, le bouton latéral et l'ordre des actions dans les réglages. Les mises à niveau conservent chaque combinaison explicitement enregistrée, y compris l'ancien `Command+1`, les raccourcis personnalisés et les déclencheurs effacés ; seules les nouvelles configurations ou un champ de déclencheur absent adoptent `Command+N`.
@@ -100,7 +107,7 @@ La fenêtre des actions rapides attribue `Command+1` à `Command+9`, puis `Comma
 
 Réglages → Emplacement d'enregistrement sélectionne des dossiers distincts pour les téléchargements, captures d'écran, outils d'image, enregistrements, PDF, actions rapides et bulletins quotidiens. Les nouvelles configurations utilisent par défaut les sous-dossiers de `~/Downloads` : `picture` pour captures/images, `video` pour enregistrements, `pdf`, `quick` et `daily`. Les outils audio utilisent une boîte d'export pour choisir un fichier ou un dossier. Les fichiers de l'étagère conservent des références aux originaux ; les captures conservées et l'état des notes contextuelles sont gérés localement sous `~/Library/Application Support/zisla`, tandis que les projets d'enregistrement utilisent le dossier d'enregistrement. Le texte des notes rapides est stocké dans Apple Notes.
 
-[L'aide utilisateur et les guides pas à pas](https://wzz6423.github.io/zisla/help.html?lang=fr#help) couvrent neuf thèmes : presse-papiers, capture, étagère, réunions, IA, outils multimédias, bulletins quotidiens, notes de bureau/aperçus des fenêtres et lecture/mixage, avec de courts extraits vidéo.
+[L'aide utilisateur et les guides pas à pas](https://wzz6423.github.io/zisla/help.html?lang=fr#help) — L’aide indique les points d’accès, les étapes, les autorisations et les emplacements de sauvegarde.
 
 ### Raccourcis et conservation des captures d'écran
 

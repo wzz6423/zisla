@@ -4,6 +4,8 @@
 
 Questa directory contiene l'implementazione macOS di zisla. Sposta il puntatore al centro della parte superiore dello schermo per espandere l'isola; allontanalo per nasconderla. L'app usa AppKit `NSPanel`, SwiftUI e servizi basati su eventi, senza una finestra trasparente permanente né un ciclo di rendering mentre è nascosta.
 
+Queste funzioni rispecchiano il codice sorgente attuale e includono implementazioni non ancora pubblicate. Consulta le note della versione installata per verificarne la disponibilità.
+
 Target Swift, ID del bundle, directory dei dati locali e `zislactl` usano tutti l'identificatore zisla. Gli aggiornamenti migrano automaticamente dati e preferenze delle versioni precedenti.
 
 Sono supportati macOS 14 e successivi. macOS 26 usa Liquid Glass; macOS 14/15 usano il materiale di sistema nativo.
@@ -92,6 +94,11 @@ Le Azioni rapide per i contenuti copiati restano in pausa durante la raccolta e 
 
 - La tavolozza dei comandi è attiva per impostazione predefinita. Il suo interruttore si trova in Impostazioni → Funzioni → Finestra. Configura la scorciatoia e Comandi rapidi Apple in Impostazioni → Info → Altri, ultima pagina del gruppo Info. Le scelte e le scorciatoie salvate vengono mantenute. La scorciatoia predefinita è ⇧⌘S. Puoi registrare un’altra scorciatoia globale, per esempio ⌘K. Premi di nuovo questa scorciatoia o premi Esc per chiudere la tavolozza dei comandi. Usa ↑ e ↓ per spostarti e Invio per scegliere. Cerca in qualsiasi lingua supportata o usa il pinyin cinese, ad esempio baochiliangping, bao chi liang ping o le iniziali bclp. Seleziona Mantieni Display Attivo per aprire il relativo interruttore in Strumenti. Fai clic su × per cancellare la ricerca e mostrare l’elenco completo. La tavolozza segue l’impostazione dell’isola per il vetro smerigliato o Liquid Glass, con la parte superiore nera e quella inferiore traslucida. Per includere la tavolozza aperta in un’istantanea, premi la scorciatoia di acquisizione di Zisla e trascina per selezionare l’area della tavolozza. [Tavolozza dei comandi](https://wzz6423.github.io/zisla/help.html?lang=it#guide-command-palette) Il pulsante × resta visibile quando la ricerca è vuota. Dopo la cancellazione, il campo di ricerca mantiene il focus. In Impostazioni → Info → Altri, attiva Comandi rapidi Apple per vedere i comandi rapidi già presenti sul Mac. Scegli un comando rapido per eseguirlo.
 
+- In Impostazioni → AI → CLI e Skills, attiva, se necessario, gli aggiornamenti automatici per i CLI installati che supportano il controllo delle versioni. In Skills, scegli le destinazioni e “Link simbolico” o “Copia dei file”; usa “Sincronizza Skills Ora” per aggiornare le copie. Aggiornamenti automatici e destinazioni sono disattivati nelle nuove configurazioni.
+- In Impostazioni → Informazioni di sistema, attiva “Separato”, “Combinato” (due righe) o entrambi. “Icona di stato combinata” riunisce batteria, Wi-Fi e una metrica in tempo reale; un clic apre il monitoraggio del sistema. Anche le isole in posizione personalizzata possono mostrare queste icone.
+- In Impostazioni → Rete, attiva un proxy http, https, socks5 o socks5h per comandi e controlli degli aggiornamenti dei CLI IA, gestione delle dipendenze e degli strumenti consigliati, e download multimediali. Lo stato della connessione verifica host e porta del proxy.
+- Dopo aver copiato un comando shell, scegli “Esegui in primo piano” per eseguirlo in Terminal o iTerm, oppure “Esegui in background” per l’esecuzione silenziosa. La sola copia non lo esegue. L’esecuzione in primo piano può richiedere l’autorizzazione Automazione.
+
 ### Ordine dei tasti delle azioni rapide
 
 Il popup assegna `Command+1`…`Command+9`, poi `Command+0`, nell'ordine delle azioni. La scorciatoia aggiuntiva per nuove configurazioni è `Command+N` per la prima azione; `Command+Delete` chiude. Configura tasto, pulsante laterale e ordine nelle impostazioni. L'aggiornamento conserva ogni combinazione esplicitamente salvata, compresi vecchio `Command+1`, personalizzazioni e comandi rimossi; soltanto nuove configurazioni o campo assente adottano `Command+N`.
@@ -100,7 +107,7 @@ Il popup assegna `Command+1`…`Command+9`, poi `Command+0`, nell'ordine delle a
 
 Impostazioni → Posizione di salvataggio separa download, screenshot, immagini, registrazioni, PDF, azioni rapide e riepiloghi. Le nuove configurazioni usano sottocartelle di `~/Downloads`: `picture` per immagini/screenshot, `video` per registrazioni, `pdf`, `quick`, `daily`. L'audio usa la finestra di export per scegliere file o cartella. Lo scaffale conserva riferimenti agli originali; screenshot e stato delle note contestuali sono locali in `~/Library/Application Support/zisla`, i progetti nella cartella registrazioni e le Note rapide in Note di Apple.
 
-La [guida utente](https://wzz6423.github.io/zisla/help.html?lang=it#help) copre nove temi con passi e brevi video: appunti, cattura, scaffale, riunioni, AI, strumenti media, riepiloghi, note desktop/anteprime e riproduzione/mixer.
+[guida utente](https://wzz6423.github.io/zisla/help.html?lang=it#help) — La guida utente descrive i punti di accesso, i passaggi, i permessi e le posizioni di salvataggio.
 
 ### Screenshot: scorciatoie e conservazione
 

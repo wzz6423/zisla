@@ -4,6 +4,8 @@
 
 **zisla ist ein nativer macOS-Arbeitsbereich, der erscheint, wenn Sie ihn brauchen, und sich danach zurückzieht.** Bewegen Sie den Zeiger zur oberen Bildschirmmitte, um einen schlanken Bereich für laufende KI-Arbeit, Medien, Dateiübergabe, Downloads und Desktop-Werkzeuge zu öffnen. Displays ohne Notch nutzen denselben simulierten Statusbereich.
 
+Diese Funktionen entsprechen dem aktuellen Quellcode und umfassen noch nicht veröffentlichte Entwicklungen. Die Versionshinweise Ihrer installierten Version nennen die verfügbaren Funktionen.
+
 Aktuelle Implementierung: **macOS 14+**. Apple Silicon ist die unterstützte Konfiguration; Intel-Veröffentlichungspakete können funktionieren, ihre Kompatibilität ist jedoch nicht garantiert.
 
 [Vollständige Funktionsvorstellung ansehen — 2:40 · 1080p / 60 fps](https://wzz6423.github.io/zisla/media/zisla-launch-1080p60.mp4)
@@ -66,7 +68,12 @@ Die Insel hat 12 Module: Startseite, Übergabe, Zwischenablage, KI-Überwachung,
 
 - Durchsuchen Sie Inselmodule, Funktionsschalter, Einstellungen und Werkzeuge per Tastatur. Die Befehlspalette ist standardmäßig eingeschaltet. Der Hauptschalter befindet sich unter Einstellungen → Funktionen → Fenster. Tastenkombination und Apple-Kurzbefehle lassen sich auf der letzten Seite unter Einstellungen → Info → Sonstige konfigurieren. Gespeicherte Auswahl und Tastenkombinationen bleiben erhalten. Die Palette übernimmt die Einstellung für Mattglas oder Liquid Glass der Insel. Oben ist sie schwarz, unten durchscheinend. [Befehlspalette](https://wzz6423.github.io/zisla/help.html?lang=de#guide-command-palette)
 
-Die [Benutzerhilfe](https://wzz6423.github.io/zisla/help.html?lang=de#help) bietet Schrittanleitungen: Zwischenablage, Aufnahme, Ablage, Besprechungen, KI, Medienwerkzeuge, Tagesberichte, Desktop-Notizen/Fenstervorschauen, Desktop-Anheftungen und Wiedergabe/Mixing. Der [macOS-Leitfaden](mac/README.md) nennt Speicherordner und Abhängigkeiten der Werkzeuge.
+- Aktivieren Sie unter Einstellungen → AI → CLI und Skills bei Bedarf automatische Updates für installierte CLIs mit unterstützter Versionsprüfung. Wählen Sie unter Skills die Ziele und “Symlink” oder “Datei kopieren”; mit “Skills jetzt synchronisieren” aktualisieren Sie Kopien. Automatische CLI-Updates und Synchronisationsziele sind bei neuen Konfigurationen ausgeschaltet.
+- Aktivieren Sie unter Einstellungen → Systeminformationen “Einzeln”, “Zusammengeführt” (zwei Zeilen) oder beides. “Kombiniertes Statussymbol” bündelt Akku, WLAN und einen Live-Messwert; ein Klick öffnet die Systemüberwachung. Diese Symbole können auch auf einer frei platzierten Insel erscheinen.
+- Aktivieren Sie unter Einstellungen → Netzwerk einen http-, https-, socks5- oder socks5h-Proxy für KI-CLI-Befehle und Updateprüfungen, die Verwaltung von Abhängigkeiten und empfohlenen Werkzeugen sowie Mediendownloads. Der Verbindungsstatus prüft Host und Port des Proxys.
+- Wählen Sie nach dem Kopieren eines Shell-Befehls “Im Vordergrund ausführen” für Terminal oder iTerm oder “Im Hintergrund ausführen” für eine stille Ausführung. Kopieren allein führt nichts aus. Die Ausführung im Vordergrund kann eine Automationsfreigabe anfordern.
+
+[Benutzerhilfe](https://wzz6423.github.io/zisla/help.html?lang=de#help) — Die Benutzerhilfe beschreibt Zugänge, Schritte, Berechtigungen und Speicherorte. Der [macOS-Leitfaden](mac/README.md) nennt Speicherordner und Abhängigkeiten der Werkzeuge.
 
 ## Einstieg
 

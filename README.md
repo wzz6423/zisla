@@ -4,6 +4,8 @@
 
 **zisla is a native macOS workspace that appears when you need it, then gets out of the way.** Move the pointer to the top center of the screen to open one lightweight place for active AI work, media, handoff, downloads, and desktop utilities. Displays without a notch use the same simulated status area.
 
+These features reflect the current source, including work not yet released. Check your installed version’s release notes for availability.
+
 Current implementation: **macOS 14+**. Apple Silicon is the supported configuration; Intel release packages may work, but compatibility is not guaranteed.
 
 [Watch the full feature tour — 2:40 · 1080p / 60 fps](https://wzz6423.github.io/zisla/media/zisla-launch-1080p60.mp4)
@@ -66,7 +68,12 @@ The island has 12 modules: Home, Handoff, Clipboard, AI monitoring, Keyboard sou
 
 - Search island modules, feature switches, settings and tools from the keyboard. Command Palette is on by default. Manage its switch in Settings → Features → Window. Configure its shortcut and Apple Shortcuts on the last page in Settings → Info → Other. Saved choices and shortcuts are kept. The palette follows the island’s frosted or Liquid Glass setting, with a black top and a translucent bottom. [Command Palette](https://wzz6423.github.io/zisla/help.html?lang=en#guide-command-palette)
 
-[User help](https://wzz6423.github.io/zisla/help.html?lang=en#help) provides step-by-step guides: clipboard, capture, shelf, meetings, AI, media tools, daily briefings, desktop notes/window previews, desktop pins, and playback/mixing. The [macOS guide](mac/README.md#save-locations) lists tool save folders and dependencies.
+- In Settings → AI → CLI and Skills, enable auto-updates for installed CLIs with supported version checks as needed. In Skills, select sync destinations and choose “Symlink” or “File copy”; use “Sync Skills Now” to refresh copies. CLI auto-updates and sync destinations are off in new configurations.
+- In Settings → System Information, enable “Separate”, “Merged” (two rows), or both. “Combined Status Icon” groups battery, Wi-Fi and a live metric; click it to open system monitoring. Custom-position islands can show these icons instead of the menu bar.
+- In Settings → Network, enable an http, https, socks5 or socks5h proxy for AI CLI commands and update checks, dependency components and recommended-tool management, and media downloads. Connection status tests the proxy host and port.
+- After copying a shell command, choose “Run in Foreground” for Terminal or iTerm, or “Run in Background” for silent execution. Copying alone does not execute it. Foreground execution may request Automation access.
+
+[User help](https://wzz6423.github.io/zisla/help.html?lang=en#help) — Entry points, steps, permissions and save locations are documented in the user help. The [macOS guide](mac/README.md#save-locations) lists tool save folders and dependencies.
 
 ## Get started
 

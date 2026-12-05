@@ -224,35 +224,15 @@ enum RecordingExportJob {
                                                               preservesHDR: renderer.preservesHDR, checkpoint: checkpoint) { await progress(0.75 + $0 * 0.23) }
             }
         } else if configuration.format == .gif {
-            let primary = try RecordingExportFrameReader(media: media.video)
-            let camera = try media.camera.map { try RecordingExportFrameReader(media: $0) }
-            defer { primary.cancel(); camera?.cancel() }
+            let frames = try RecordingLegacyExportFrames(media: media, renderer: renderer)
+            defer { frames.cancel() }
             let writer = try RecordingExportGIFWriter(url: temporary, size: size, frameRate: schedule.frameRate,
                                                       duration: timeline.duration,
                                                       preserveGrayscale: project.edits.showCursor && project.edits.cursorTrail == true
                                                           && !project.pointers.isEmpty
                                                           && project.edits.effectiveCursorTrailColor.red == project.edits.effectiveCursorTrailColor.green
                                                           && project.edits.effectiveCursorTrailColor.green == project.edits.effectiveCursorTrailColor.blue)
-            for index in 0..<schedule.frameCount {
-                try Task.checkCancellation()
-                try checkpoint(.frame(index))
-                try Task.checkCancellation()
-                let time = schedule.time(at: index)
-                guard let slice = timeline.slice(at: time.seconds),
-                      let screen = try primary.frame(at: time, slice: slice, useFirstFrame: true) else {
-                    throw ScreenRecordingExportError.unavailableMedia
-                }
-                let cameraImage = try camera?.frame(at: time, slice: slice, useFirstFrame: false)
-                try autoreleasepool {
-                    let image = try renderer.image(screen: screen, camera: cameraImage,
-                                                   sourceTime: slice.sourceTime(at: time.seconds), slice: slice)
-                    try writer.append(image)
-                }
-                if index.isMultiple(of: max(1, schedule.frameRate / 10)) {
-                    await progress(Double(index + 1) / Double(schedule.frameCount) * 0.98)
-                }
-            }
-            try writer.finish()
+            try await writer.run(frames: frames, schedule: schedule, checkpoint: checkpoint, progress: progress)
         } else { throw ScreenRecordingExportError.unsupportedFormat }
         try checkpoint(.beforeCommit)
         try Task.checkCancellation()

@@ -4,6 +4,8 @@
 
 **zisla, ihtiyaç duyduğunuzda görünen ve ardından geri çekilen, macOS için yerel bir çalışma alanıdır.** İşaretçiyi ekranın üst ortasına götürerek devam eden yapay zekâ işleri, medya, dosya aktarımı, indirmeler ve masaüstü araçları için hafif bir alan açın. Çentiksiz ekranlarda aynı biçimdeki sanal durum alanı kullanılır.
 
+Bu özellikler, henüz yayımlanmamış çalışmalar dahil güncel kaynak kodunu yansıtır. Kullanılabilirlik için kurulu sürümünüzün sürüm notlarını kontrol edin.
+
 Güncel uygulama: **macOS 14+**. Desteklenen yapılandırma Apple Silicon'dır; Intel sürüm paketleri çalışabilir, ancak uyumluluk garanti edilmez.
 
 [Tüm özelliklerin tanıtımını izleyin — 2:40 · 1080p / 60 fps](https://wzz6423.github.io/zisla/media/zisla-launch-1080p60.mp4)
@@ -66,7 +68,12 @@ Adada 12 modül vardır: Ana Sayfa, Aktarım, Pano, Yapay Zekâ İzleme, Klavye 
 
 - Ada modüllerini, açma kapama seçeneklerini, ayarları ve araçları klavyeyle arayın. Komut Paleti varsayılan olarak açıktır. Ana anahtarı Ayarlar → Özellikler → Pencere bölümünden yönetin. Kestirmeyi ve Apple Kestirmeleri’ni Bilgi grubunun son sayfası olan Ayarlar → Bilgi → Diğer bölümünde yapılandırın. Kaydedilmiş seçimler ve kestirmeler korunur. Palet, adanın buzlu cam veya Liquid Glass ayarını izler. Üst kısmı siyah, alt kısmı yarı saydamdır. [Komut Paleti](https://wzz6423.github.io/zisla/help.html?lang=tr#guide-command-palette)
 
-[Kullanıcı yardımı](https://wzz6423.github.io/zisla/help.html?lang=tr#help) adım adım kılavuz sunar: pano, yakalama, raf, toplantılar, yapay zekâ, medya araçları, günlük özetler, masaüstü notları/pencere önizlemeleri, masaüstü sabitlemeleri ve oynatma/karıştırma. [macOS kılavuzu](mac/README.md) araçların kayıt klasörlerini ve bağımlılıklarını listeler.
+- Ayarlar → AI → CLI ve Skills bölümünde sürüm denetimini destekleyen kurulu CLI’lar için gerektiğinde otomatik güncellemeyi açın. Skills altında hedefleri ve “Sembolik bağlantı” veya “Dosya kopyalama” seçeneğini belirleyin; kopyaları yenilemek için “Skills'i Şimdi Senkronize Et” kullanın. Yeni yapılandırmalarda CLI otomatik güncellemeleri ve eşitleme hedefleri kapalıdır.
+- Ayarlar → Sistem Bilgileri bölümünde “Ayrı”, “Birleştirilmiş” (iki satır) veya ikisini birden açın. “Birleşik Durum Simgesi”, pil, Wi-Fi ve canlı bir ölçümü birleştirir; tıklayınca sistem izleme açılır. Özel konumlu adalar da bu simgeleri gösterebilir.
+- Ayarlar → Ağ bölümünde AI CLI komutları ve güncelleme denetimleri, bağımlılık bileşenleri ve önerilen araçların yönetimi ile medya indirmeleri için http, https, socks5 veya socks5h vekil sunucusunu açın. Bağlantı durumu, vekil sunucunun ana makinesini ve bağlantı noktasını denetler.
+- Bir kabuk komutunu kopyaladıktan sonra Terminal veya iTerm için “Ön planda çalıştır”, sessiz çalıştırma için “Arka planda çalıştır” seçin. Yalnızca kopyalamak komutu çalıştırmaz. Ön planda çalıştırma, Otomasyon izni isteyebilir.
+
+[Kullanıcı yardımı](https://wzz6423.github.io/zisla/help.html?lang=tr#help) — Kullanıcı yardımı giriş noktalarını, adımları, izinleri ve kayıt konumlarını açıklar. [macOS kılavuzu](mac/README.md) araçların kayıt klasörlerini ve bağımlılıklarını listeler.
 
 ## Başlangıç
 

@@ -4,6 +4,8 @@
 
 **zisla 是一个在需要时出现、平时保持收起的原生 macOS 动态工作空间。** 将鼠标移到屏幕顶部中央，即可在轻量工作台中查看 AI 任务、媒体、文件中转、下载和常用桌面工具；无刘海显示器也会使用同样轮廓的模拟状态条。
 
+以下功能以当前源码为准，包含尚未发版的实现。已安装版本的可用功能请查看对应发行说明。
+
 当前实现支持 **macOS 14+**。Apple 芯片 Mac 为受支持配置；Intel 机型可能存在可用的发布包，但不保证兼容性。
 
 [观看完整功能导览 — 2 分 40 秒 · 1080p / 60 fps](https://wzz6423.github.io/zisla/media/zisla-launch-1080p60.mp4)
@@ -66,7 +68,12 @@ zisla 可监控 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Gr
 
 - 用键盘搜索岛内模块、功能开关、设置项和工具。 命令面板默认开启。在「设置 → 功能 → 窗口」管理总开关；在「设置 → 信息 → 其他」配置快捷键和 Apple 快捷指令，「其他」位于信息分组最下方。已保存的开关选择和快捷键保持不变。 面板跟随灵动岛的磨砂玻璃或 Liquid Glass 设置，上方为黑色，下方向透明过渡。 [命令面板](https://wzz6423.github.io/zisla/help.html?lang=zh-Hans#guide-command-palette)
 
-[用户帮助](https://wzz6423.github.io/zisla/help.html?lang=zh-Hans#help)提供剪贴板、截图/录屏、中转、会议、AI、媒体工具、每日简报、桌面便签/窗口预览、桌面固定和播放/混音的逐步指南。[macOS 指南](mac/README.zh-CN.md#保存位置)列出各工具保存目录与依赖。
+- 在「设置 → AI → CLI 与 Skills」为支持版本检测的已安装 CLI 按需开启自动更新。在 Skills 中选择同步目标与「软链接」或「文件复制」，使用「立即同步 Skills」刷新副本。新配置默认关闭 CLI 自动更新和同步目标。
+- 在「设置 → 系统信息」开启「独立」、「合并」（上下两行），或同时开启两者。「合并状态图标」将电量、Wi-Fi 和实时指标放在一个图标中，点击即可打开系统监控。自定义位置的灵动岛也可以承载这些图标。
+- 在「设置 → 网络」开启 http、https、socks5 或 socks5h 代理，供 AI CLI 命令及更新检查、依赖组件与推荐工具管理、媒体下载使用。连接状态检测代理主机和端口。
+- 复制 Shell 命令后，选择「前台执行」在 Terminal 或 iTerm 中运行，或选择「后台执行」静默运行。仅复制不会执行命令。前台执行可能请求自动化权限。
+
+[用户帮助](https://wzz6423.github.io/zisla/help.html?lang=zh-Hans#help) — 用户帮助列出了功能入口、操作步骤、权限和保存位置。 [macOS 指南](mac/README.zh-CN.md#保存位置)列出各工具保存目录与依赖。
 
 ## 快速开始
 

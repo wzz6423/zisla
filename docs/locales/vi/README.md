@@ -4,6 +4,8 @@
 
 **zisla là không gian làm việc macOS gốc, xuất hiện khi bạn cần rồi nhường chỗ cho công việc.** Đưa con trỏ đến giữa mép trên màn hình để mở một khu vực gọn nhẹ cho tác vụ AI đang chạy, nội dung đa phương tiện, chuyển tệp, tải xuống và tiện ích máy tính. Màn hình không có phần khuyết dùng vùng trạng thái mô phỏng cùng hình dạng.
 
+Các tính năng này dựa trên mã nguồn hiện tại, bao gồm cả phần chưa phát hành. Hãy xem ghi chú của phiên bản đã cài để biết tính năng nào khả dụng.
+
 Bản triển khai hiện tại: **macOS 14+**. Apple Silicon là cấu hình được hỗ trợ; gói phát hành Intel có thể hoạt động nhưng không được bảo đảm tương thích.
 
 [Xem toàn bộ hướng dẫn tính năng — 2:40 · 1080p / 60 fps](https://wzz6423.github.io/zisla/media/zisla-launch-1080p60.mp4)
@@ -66,7 +68,12 @@ Thẻ trạng thái gửi qua zislactl hiển thị trực tiếp trên Trang ch
 
 - Tìm mô-đun trên đảo, công tắc, cài đặt và công cụ bằng bàn phím. Bảng lệnh được bật theo mặc định. Quản lý công tắc tại Cài đặt → Tính năng → Cửa sổ. Cấu hình phím tắt và Phím tắt của Apple tại Cài đặt → Thông tin → Khác, trang cuối trong nhóm Thông tin. Các lựa chọn và phím tắt đã lưu được giữ nguyên. Bảng lệnh dùng kiểu kính mờ hoặc Liquid Glass theo cài đặt của đảo, với phần trên màu đen và phần dưới trong mờ. [Bảng lệnh](https://wzz6423.github.io/zisla/help.html?lang=vi#guide-command-palette)
 
-[Trợ giúp người dùng](https://wzz6423.github.io/zisla/help.html?lang=vi#help) có hướng dẫn từng bước: bảng nhớ tạm, chụp/ghi, kệ, họp, AI, công cụ đa phương tiện, bản tin hằng ngày, ghi chú máy tính/xem trước cửa sổ, ghim trên màn hình nền và phát/trộn âm. [Hướng dẫn macOS](mac/README.md) liệt kê thư mục lưu và phụ thuộc công cụ.
+- Trong Cài đặt → AI → CLI và Skills, bật tự động cập nhật cho các CLI đã cài có hỗ trợ kiểm tra phiên bản khi cần. Trong Skills, chọn đích đồng bộ và “Liên kết tượng trưng” hoặc “Sao chép tệp”; dùng “Đồng bộ Skills Ngay” để cập nhật các bản sao. Cấu hình mới tắt tự động cập nhật CLI và các đích đồng bộ.
+- Trong Cài đặt → Thông tin hệ thống, bật “Riêng biệt”, “Gộp” (hai hàng) hoặc cả hai. “Biểu tượng trạng thái gộp” gộp pin, Wi-Fi và một chỉ số trực tiếp; nhấp để mở giám sát hệ thống. Đảo ở vị trí tùy chỉnh cũng có thể hiển thị các biểu tượng này.
+- Trong Cài đặt → Mạng, bật proxy http, https, socks5 hoặc socks5h cho lệnh và kiểm tra cập nhật CLI AI, quản lý thành phần phụ thuộc và công cụ đề xuất, cùng tải nội dung đa phương tiện. Trạng thái kết nối kiểm tra máy chủ và cổng proxy.
+- Sau khi sao chép lệnh shell, chọn “Chạy ở tiền cảnh” để chạy trong Terminal hoặc iTerm, hoặc “Chạy trong nền” để chạy ẩn. Chỉ sao chép sẽ không thực thi lệnh. Chạy ở tiền cảnh có thể yêu cầu quyền Tự động hóa.
+
+[Trợ giúp người dùng](https://wzz6423.github.io/zisla/help.html?lang=vi#help) — Trợ giúp người dùng trình bày nơi mở tính năng, các bước, quyền và vị trí lưu. [Hướng dẫn macOS](mac/README.md) liệt kê thư mục lưu và phụ thuộc công cụ.
 
 ## Bắt đầu
 

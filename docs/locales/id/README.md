@@ -4,6 +4,8 @@
 
 **zisla adalah ruang kerja macOS native yang muncul saat dibutuhkan, lalu memberi ruang untuk pekerjaan Anda.** Arahkan penunjuk ke tengah atas layar untuk membuka satu tempat ringan bagi pekerjaan AI aktif, media, serah terima, unduhan, dan utilitas desktop. Layar tanpa notch memakai area status simulasi dengan bentuk yang sama.
 
+Fitur ini mengikuti kode sumber saat ini, termasuk implementasi yang belum dirilis. Lihat catatan versi yang terpasang untuk mengetahui ketersediaannya.
+
 Implementasi saat ini: **macOS 14+**. Apple Silicon adalah konfigurasi yang didukung; paket Intel mungkin berfungsi, tetapi kompatibilitas tidak dijamin.
 
 [Tonton tur fitur lengkap — 2:40 · 1080p / 60 fps](https://wzz6423.github.io/zisla/media/zisla-launch-1080p60.mp4)
@@ -66,7 +68,12 @@ Pulau memiliki 12 modul: Beranda, Serah Terima, Papan Klip, Pemantauan AI, Suara
 
 - Cari modul pulau, sakelar, pengaturan, dan alat dengan papan ketik. Palet Perintah aktif secara bawaan. Kelola sakelarnya di Pengaturan → Fitur → Jendela. Atur pintasan dan Pintasan Apple di Pengaturan → Info → Lainnya, halaman terakhir dalam kelompok Info. Pilihan dan pintasan yang tersimpan tetap dipertahankan. Palet mengikuti pengaturan kaca buram atau Liquid Glass pada pulau, dengan bagian atas hitam dan bagian bawah tembus cahaya. [Palet Perintah](https://wzz6423.github.io/zisla/help.html?lang=id#guide-command-palette)
 
-[Bantuan pengguna](https://wzz6423.github.io/zisla/help.html?lang=id#help) menyediakan panduan langkah demi langkah: papan klip, tangkapan, rak, rapat, AI, alat media, ringkasan harian, catatan desktop/pratinjau jendela, sematan desktop, serta pemutaran/mixing. [Panduan macOS](mac/README.md) mencantumkan folder simpan dan dependensi alat.
+- Di Pengaturan → AI → CLI dan Skills, aktifkan pembaruan otomatis untuk CLI terpasang yang mendukung pemeriksaan versi sesuai kebutuhan. Di Skills, pilih tujuan dan “Symlink” atau “Salin berkas”; gunakan “Sinkronkan Skills Sekarang” untuk memperbarui salinan. Pembaruan otomatis CLI dan tujuan sinkronisasi dinonaktifkan pada konfigurasi baru.
+- Di Pengaturan → Informasi Sistem, aktifkan “Terpisah”, “Gabungan” (dua baris), atau keduanya. “Ikon Status Gabungan” menyatukan baterai, Wi-Fi, dan metrik langsung; klik untuk membuka pemantauan sistem. Pulau dengan posisi khusus juga dapat menampilkan ikon ini.
+- Di Pengaturan → Jaringan, aktifkan proksi http, https, socks5, atau socks5h untuk perintah dan pemeriksaan pembaruan CLI AI, pengelolaan dependensi dan alat rekomendasi, serta unduhan media. Status koneksi memeriksa host dan port proksi.
+- Setelah menyalin perintah shell, pilih “Jalankan di latar depan” untuk menjalankannya di Terminal atau iTerm, atau “Jalankan di latar belakang” untuk eksekusi senyap. Menyalin saja tidak menjalankan perintah. Eksekusi di latar depan dapat meminta izin Automasi.
+
+[Bantuan pengguna](https://wzz6423.github.io/zisla/help.html?lang=id#help) — Bantuan pengguna menjelaskan titik akses, langkah, izin, dan lokasi penyimpanan. [Panduan macOS](mac/README.md) mencantumkan folder simpan dan dependensi alat.
 
 ## Mulai menggunakan
 

@@ -1,4 +1,6 @@
+import Combine
 import Foundation
+import os
 import Testing
 @testable import ZislaKit
 
@@ -298,6 +300,130 @@ struct FocusModeMonitorTests {
     }
 
     @Test
+    func unchangedAssertionStoreReadsOnceAcrossOneMinuteOfPolling() async throws {
+        let url = temporaryAssertionURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        try activeAssertionData.write(to: url)
+        let reads = OSAllocatedUnfairLock(initialState: 0)
+        let reader = FocusModeStatusStore.Reader(url: url) { url in
+            reads.withLock { $0 += 1 }
+            return try Data(contentsOf: url)
+        }
+
+        for index in 0..<240 {
+            let snapshot = await reader.loadSnapshot(currentTimestamp: 200 + Double(index) / 4)
+            #expect(snapshot?.status.isActive == true)
+            #expect(snapshot?.status.identifier == "com.apple.donotdisturb.mode.work")
+        }
+        #expect(reads.withLock { $0 } == 1)
+    }
+
+    @Test
+    func cachedInvalidationKeepsItsTimeWindowAndClockRollbackBehavior() async throws {
+        let url = temporaryAssertionURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        try invalidationData(assertionID: "timed", timestamp: 300).write(to: url)
+        let reads = OSAllocatedUnfairLock(initialState: 0)
+        let reader = FocusModeStatusStore.Reader(url: url) { url in
+            reads.withLock { $0 += 1 }
+            return try Data(contentsOf: url)
+        }
+
+        for (timestamp, hasTransition) in [(299.0, false), (300, true), (305, true), (305.001, false), (302, true)] {
+            let snapshot = await reader.loadSnapshot(currentTimestamp: timestamp)
+            #expect((snapshot?.transitionToken != nil) == hasTransition)
+            #expect(snapshot?.status.isActive == false)
+        }
+        #expect(reads.withLock { $0 } == 1)
+    }
+
+    @Test
+    func cachedStoreDetectsSameSizeRewriteWithRestoredModificationDate() async throws {
+        let url = temporaryAssertionURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        try activeAssertionData.write(to: url)
+        let modificationDate = Date(timeIntervalSince1970: 1_000)
+        try FileManager.default.setAttributes([.modificationDate: modificationDate], ofItemAtPath: url.path)
+        let reader = FocusModeStatusStore.Reader(url: url)
+        #expect(await reader.loadSnapshot()?.status.identifier == "com.apple.donotdisturb.mode.work")
+        let next = Data(String(decoding: activeAssertionData, as: UTF8.self).replacingOccurrences(of: ".work", with: ".rest").utf8)
+        #expect(next.count == activeAssertionData.count)
+
+        try next.write(to: url)
+        try FileManager.default.setAttributes([.modificationDate: modificationDate], ofItemAtPath: url.path)
+
+        #expect(await reader.loadSnapshot()?.status.identifier == "com.apple.donotdisturb.mode.rest")
+    }
+
+    @Test
+    func cachedStoreReloadsAfterAtomicReplacement() async throws {
+        let url = temporaryAssertionURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        try activeAssertionData.write(to: url)
+        let reader = FocusModeStatusStore.Reader(url: url)
+        #expect(await reader.loadSnapshot()?.status.isActive == true)
+
+        try inactiveAssertionData.write(to: url, options: .atomic)
+
+        #expect(await reader.loadSnapshot()?.status == .inactive)
+    }
+
+    @Test
+    func cachedStoreClearsUnreadableDataAndRecoversFromDeletionAndMalformedJSON() async throws {
+        let url = temporaryAssertionURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let reader = FocusModeStatusStore.Reader(url: url)
+        #expect(await reader.loadSnapshot() == nil)
+
+        try activeAssertionData.write(to: url)
+        #expect(await reader.loadSnapshot()?.status.isActive == true)
+        try Data("{".utf8).write(to: url)
+        #expect(await reader.loadSnapshot() == nil)
+        try activeAssertionData.write(to: url)
+        #expect(await reader.loadSnapshot()?.status.isActive == true)
+        try FileManager.default.removeItem(at: url)
+        #expect(await reader.loadSnapshot() == nil)
+        try inactiveAssertionData.write(to: url)
+        #expect(await reader.loadSnapshot()?.status == .inactive)
+    }
+
+    @Test
+    func failedReadIsRetriedWhenFileMetadataHasNotChanged() async throws {
+        let url = temporaryAssertionURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        try activeAssertionData.write(to: url)
+        let reads = OSAllocatedUnfairLock(initialState: 0)
+        let reader = FocusModeStatusStore.Reader(url: url) { url in
+            let attempt = reads.withLock { $0 += 1; return $0 }
+            if attempt == 1 { throw CocoaError(.fileReadNoPermission) }
+            return try Data(contentsOf: url)
+        }
+
+        #expect(await reader.loadSnapshot() == nil)
+        #expect(await reader.loadSnapshot()?.status.isActive == true)
+        #expect(reads.withLock { $0 } == 2)
+    }
+
+    @Test
+    func cachedStoreMatchesUncachedDecoderAcrossBoundedInvalidationInputs() async throws {
+        let url = temporaryAssertionURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let reader = FocusModeStatusStore.Reader(url: url)
+        var seed: UInt64 = 0xF0C05
+        for iteration in 0..<32 {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1
+            let timestamp = 300 + Double(seed % 21) - 10
+            let data = invalidationData(assertionID: "seed-\(iteration)", timestamp: timestamp)
+            try data.write(to: url, options: .atomic)
+            for current in [timestamp - 0.001, timestamp, timestamp + 5, timestamp + 5.001] {
+                let snapshot = await reader.loadSnapshot(currentTimestamp: current)
+                #expect(snapshot?.status == (try FocusModeStatusStore.decode(data, currentTimestamp: current)),
+                        "seed 0xF0C05, iteration \(iteration), timestamp \(current)")
+            }
+        }
+    }
+
+    @Test
     func inactiveTransitionKeepsThePreviousModePresentation() {
         let sleep = FocusModeStatus(
             isActive: true,
@@ -359,6 +485,37 @@ struct FocusModeMonitorTests {
         try activeAssertionData.write(to: url, options: .atomic)
         #expect(await waitUntil(timeout: 2) { monitor.status.isActive })
         #expect(monitor.status.identifier == "com.apple.donotdisturb.mode.work")
+    }
+
+    @Test @MainActor
+    func unchangedAvailabilityDoesNotRepublishWhileStatusChanges() async throws {
+        let url = temporaryAssertionURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        try inactiveAssertionData.write(to: url, options: .atomic)
+        let monitor = FocusModeMonitor(
+            clientIdentifier: "dev.wzz.zisla.focus-test",
+            statusStoreURL: url,
+            storePollingInterval: .milliseconds(10)
+        )
+        monitor.start()
+        defer { monitor.stop() }
+        let availability = OSAllocatedUnfairLock(initialState: [Bool]())
+        let observation = monitor.$isAvailable.sink { value in
+            availability.withLock { $0.append(value) }
+        }
+        defer { observation.cancel() }
+
+        try activeAssertionData.write(to: url, options: .atomic)
+        #expect(await waitUntil { monitor.status.isActive })
+        try inactiveAfterGlobalInvalidationAssertionData.write(to: url, options: .atomic)
+        #expect(await waitUntil { !monitor.status.isActive })
+        try reactivatedAssertionData.write(to: url, options: .atomic)
+        #expect(await waitUntil { monitor.status.isActive })
+
+        #expect(availability.withLock { $0 } == [true],
+                "Successful polls must not refresh observers when availability is unchanged")
+        monitor.stop()
+        #expect(availability.withLock { $0 } == [true, false])
     }
 
     @Test @MainActor
@@ -440,6 +597,10 @@ struct FocusModeMonitorTests {
 
     private var activeAssertionData: Data {
         Data(#"{"data":[{"storeAssertionRecords":[{"assertionStartDateTimestamp":200,"assertionDetails":{"assertionDetailsModeIdentifier":"com.apple.donotdisturb.mode.work"}}]}],"header":{}}"#.utf8)
+    }
+
+    private func temporaryAssertionURL() -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("zisla-focus-cache-\(UUID().uuidString).json")
     }
 
     private var inactiveAssertionData: Data {

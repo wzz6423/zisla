@@ -4,6 +4,8 @@
 
 Direktori ini berisi implementasi macOS zisla. Arahkan penunjuk ke tengah atas layar untuk membuka pulau; geser menjauh untuk menyembunyikannya. Aplikasi memakai AppKit `NSPanel`, SwiftUI, dan layanan berbasis peristiwa, tanpa jendela transparan permanen untuk area pemicu atau loop frame saat tersembunyi.
 
+Fitur ini mengikuti kode sumber saat ini, termasuk implementasi yang belum dirilis. Lihat catatan versi yang terpasang untuk mengetahui ketersediaannya.
+
 Target Swift, ID bundle, direktori data lokal, dan `zislactl` memakai pengenal zisla. Peningkatan memigrasikan data dan preferensi lokal versi sebelumnya secara otomatis.
 
 macOS 14 dan lebih baru didukung. macOS 26 memakai Liquid Glass; macOS 14/15 memakai material sistem native sebagai alternatif.
@@ -92,6 +94,11 @@ Tindakan Cepat untuk konten yang disalin dijeda selama pengumpulan dan aktif kem
 
 - Palet Perintah aktif secara bawaan. Kelola sakelarnya di Pengaturan → Fitur → Jendela. Atur pintasan dan Pintasan Apple di Pengaturan → Info → Lainnya, halaman terakhir dalam kelompok Info. Pilihan dan pintasan yang tersimpan tetap dipertahankan. Pintasan bawaan adalah ⇧⌘S. Anda juga dapat merekam pintasan global lain, seperti ⌘K. Tekan lagi pintasan ini atau tekan Esc untuk menutup Palet Perintah. Gunakan ↑ dan ↓ untuk berpindah serta Return untuk memilih. Cari dalam bahasa apa pun yang didukung atau gunakan pinyin Mandarin, seperti baochiliangping, bao chi liang ping, atau inisial bclp. Pilih Tetap Nyala untuk membuka sakelarnya di Kotak Alat. Klik × untuk menghapus pencarian dan menampilkan daftar lengkap. Palet mengikuti pengaturan kaca buram atau Liquid Glass pada pulau, dengan bagian atas hitam dan bagian bawah tembus cahaya. Untuk menyertakan palet yang terbuka dalam tangkapan layar, tekan pintasan tangkapan layar Zisla lalu seret untuk memilih area palet. [Palet Perintah](https://wzz6423.github.io/zisla/help.html?lang=id#guide-command-palette) Tombol × tetap terlihat saat pencarian kosong. Setelah dihapus, fokus tetap berada di kolom pencarian. Di Pengaturan → Info → Lainnya, aktifkan Pintasan Apple untuk menampilkan pintasan yang sudah ada di Mac ini. Pilih pintasan untuk menjalankannya.
 
+- Di Pengaturan → AI → CLI dan Skills, aktifkan pembaruan otomatis untuk CLI terpasang yang mendukung pemeriksaan versi sesuai kebutuhan. Di Skills, pilih tujuan dan “Symlink” atau “Salin berkas”; gunakan “Sinkronkan Skills Sekarang” untuk memperbarui salinan. Pembaruan otomatis CLI dan tujuan sinkronisasi dinonaktifkan pada konfigurasi baru.
+- Di Pengaturan → Informasi Sistem, aktifkan “Terpisah”, “Gabungan” (dua baris), atau keduanya. “Ikon Status Gabungan” menyatukan baterai, Wi-Fi, dan metrik langsung; klik untuk membuka pemantauan sistem. Pulau dengan posisi khusus juga dapat menampilkan ikon ini.
+- Di Pengaturan → Jaringan, aktifkan proksi http, https, socks5, atau socks5h untuk perintah dan pemeriksaan pembaruan CLI AI, pengelolaan dependensi dan alat rekomendasi, serta unduhan media. Status koneksi memeriksa host dan port proksi.
+- Setelah menyalin perintah shell, pilih “Jalankan di latar depan” untuk menjalankannya di Terminal atau iTerm, atau “Jalankan di latar belakang” untuk eksekusi senyap. Menyalin saja tidak menjalankan perintah. Eksekusi di latar depan dapat meminta izin Automasi.
+
 ### Urutan papan ketik Tindakan Cepat
 
 Popup memberikan `Command+1` hingga `Command+9`, lalu `Command+0` sesuai urutan tindakan saat ini. Pemicu tambahan default konfigurasi baru adalah `Command+N` untuk tindakan pertama; `Command+Delete` menutup popup. Atur pemicu, tombol samping, dan urutan di Pengaturan. Peningkatan mempertahankan setiap kombinasi tersimpan, termasuk `Command+1` lama, pintasan khusus, dan pemicu kosong. Hanya konfigurasi baru atau kolom pemicu yang tidak ada memakai `Command+N`.
@@ -100,7 +107,7 @@ Popup memberikan `Command+1` hingga `Command+9`, lalu `Command+0` sesuai urutan 
 
 Pengaturan → Lokasi Simpan memilih folder terpisah untuk unduhan, tangkapan, gambar, rekaman, PDF, Tindakan Cepat, dan ringkasan harian. Konfigurasi baru memakai subfolder `~/Downloads`: `picture` untuk tangkapan/gambar, `video` untuk rekaman, `pdf`, `quick`, dan `daily`. Alat audio memilih berkas/folder melalui dialog ekspor. Berkas rak tetap merujuk aslinya; tangkapan tersimpan dan status catatan konteks dikelola di `~/Library/Application Support/zisla`, proyek rekaman memakai folder rekaman. Teks Catatan Cepat tersimpan di Apple Notes.
 
-[Bantuan dan panduan langkah demi langkah](https://wzz6423.github.io/zisla/help.html?lang=id#help) mencakup sembilan topik: papan klip, tangkapan, rak, rapat, AI, alat media, ringkasan harian, catatan desktop/pratinjau jendela, serta pemutaran/mixing, dengan cuplikan film pendek.
+[Bantuan dan panduan langkah demi langkah](https://wzz6423.github.io/zisla/help.html?lang=id#help) — Bantuan pengguna menjelaskan titik akses, langkah, izin, dan lokasi penyimpanan.
 
 ### Pintasan dan penyimpanan tangkapan
 

@@ -61,7 +61,7 @@ export const de: SiteContent = {
     ariaLabel: 'Funktionsübersicht von zisla',
     summaryMono: '{modules} MODULE / {groups} KATEGORIEN',
     summaryLede:
-      'Von den Abläufen oben am Bildschirm bis zu lokalen Werkzeugen: hier steht Punkt für Punkt, was sich wirklich erledigen lässt.',
+      "Diese Funktionen entsprechen dem aktuellen Quellcode und umfassen noch nicht veröffentlichte Entwicklungen. Die Versionshinweise Ihrer installierten Version nennen die verfügbaren Funktionen.",
     summaryNote:
       '{modules} Module am oberen Bildschirmrand und {features} eigenständige Funktionen: von Fenstervorschauen und Aufnahmen bis zur KI-Verwaltung und empfohlenen Apps.',
     groupNames: {
@@ -109,7 +109,7 @@ export const de: SiteContent = {
       download: {
         name: 'Downloader',
         caption:
-          'Füge einen Link ein oder lass zisla nach dem Aktivieren Links aus der Zwischenablage erkennen. Wähle ein verfügbares Video- oder Audioformat und nutze Cookies eines installierten Browsers, wenn ein Douyin-Download sie benötigt. Speichere im Standardordner oder einem eigenen, mit Quellsymbol, Fortschritt in Echtzeit und Abschlussstatus. Wähle den Downloadordner unter Einstellungen → Speicherort unabhängig von Screenshots und Aufnahmen. Bilibili-Links laden den ausgewählten Videoteil. Verwalte Komponenten unter Einstellungen → Benötigte Komponenten und aktiviere bei Bedarf tägliche Updates für bereits installierte Komponenten. Die offizielle yt-dlp-Komponente enthält Browser-Imitation. Zisla prüft sie offline vor der Installation oder dem Ersetzen; curl-impersonate muss nicht separat installiert werden.',
+          "Füge einen Link ein oder lass zisla nach dem Aktivieren Links aus der Zwischenablage erkennen. Wähle ein verfügbares Video- oder Audioformat und nutze Cookies eines installierten Browsers, wenn ein Douyin-Download sie benötigt. Speichere im Standardordner oder einem eigenen, mit Quellsymbol, Fortschritt in Echtzeit und Abschlussstatus. Wähle den Downloadordner unter Einstellungen → Speicherort unabhängig von Screenshots und Aufnahmen. Bilibili-Links laden den ausgewählten Videoteil. Verwalte Komponenten unter Einstellungen → Benötigte Komponenten und aktiviere bei Bedarf tägliche Updates für bereits installierte Komponenten. Die offizielle yt-dlp-Komponente enthält Browser-Imitation. Zisla prüft sie offline vor der Installation oder dem Ersetzen; curl-impersonate muss nicht separat installiert werden. Ein optionaler Proxy unterstützt Mediendownloads, KI-CLI-Anfragen und verwaltete Werkzeuge.",
         points: [
           'Verfügbare Video- oder Audioformate wählen',
           'Browser-Cookies für Douyin',
@@ -152,7 +152,7 @@ export const de: SiteContent = {
       system: {
         name: 'Systemstatus',
         caption:
-          'Überwacht CPU, GPU, Arbeitsspeicher, Laufwerke, Netzwerk, Lüfter und verfügbare NVMe-SMART-Temperatur. Sehen Sie in den Einstellungen den minütlichen Verlauf für einen Zeitraum an, exportieren Sie .xlsx oder löschen Sie ihn. Prüfen Sie Batteriezustand, Zyklen, Temperatur, Kapazität, Geräte in der Nähe und öffentliche IPv4/IPv6. Wählen Sie automatische Energiemodi für Netz- und Batteriebetrieb, optional mit Stromsparmodus bei 20 % oder weniger. Laden Sie sofort auf 100 %, wenn macOS dies anbietet. Prüfen Sie Caches, Protokolle, Einstellungsreste und verwaiste KI-Arbeitsbereiche vor dem Verschieben in den Papierkorb; die Bereinigung kann alle 7, 15 oder 30 Tage laufen. Die geplante Bereinigung ist standardmäßig aus; wählen Sie nur vertrauenswürdige oder alle bearbeitbaren Elemente, auch solche mit Prüfbedarf. Führen Sie die Bereinigung im Hintergrund aus und sehen Sie Fortschritt und Ergebnis in der Insel. Finden Sie doppelte App-Installationen und Überreste von App-Updates.',
+          "Überwacht CPU, GPU, Arbeitsspeicher, Laufwerke, Netzwerk, Lüfter und verfügbare NVMe-SMART-Temperatur. Sehen Sie in den Einstellungen den minütlichen Verlauf für einen Zeitraum an, exportieren Sie .xlsx oder löschen Sie ihn. Prüfen Sie Batteriezustand, Zyklen, Temperatur, Kapazität, Geräte in der Nähe und öffentliche IPv4/IPv6. Wählen Sie automatische Energiemodi für Netz- und Batteriebetrieb, optional mit Stromsparmodus bei 20 % oder weniger. Laden Sie sofort auf 100 %, wenn macOS dies anbietet. Prüfen Sie Caches, Protokolle, Einstellungsreste und verwaiste KI-Arbeitsbereiche vor dem Verschieben in den Papierkorb; die Bereinigung kann alle 7, 15 oder 30 Tage laufen. Die geplante Bereinigung ist standardmäßig aus; wählen Sie nur vertrauenswürdige oder alle bearbeitbaren Elemente, auch solche mit Prüfbedarf. Führen Sie die Bereinigung im Hintergrund aus und sehen Sie Fortschritt und Ergebnis in der Insel. Finden Sie doppelte App-Installationen und Überreste von App-Updates. Überwachungssymbole lassen sich einzeln, in zwei Zeilen oder als kombiniertes Statussymbol anzeigen.",
         points: [
           'Überwachung bis zum Chip',
           'Verlaufsdiagramme und .xlsx-Export',
@@ -250,13 +250,13 @@ export const de: SiteContent = {
       copyAssistant: {
         title: 'Schnellaktionen und nächste Schritte',
         description:
-          'Nach dem Aktivieren erscheinen kopierter Text, Links, Dateien oder Bilder in einer eigenen Leiste am oberen Bildschirmrand. Er erkennt Links, Namen lokal installierter Apps und Emoji-Namen und kann kopierte Geldbeträge zu aktuellen Wechselkursen umrechnen; alle nächsten Schritte führt er erst nach deiner Bestätigung aus. Öffne nach einem Browserdownload oder AirDrop-Empfang den Zielordner über Schnellaktionen. Unterstützt die standardmäßigen und selbst gewählten Chrome-Downloadordner, unabhängig von der Anzeige des Downloadfortschritts. IP-Abfragen und das Öffnen von Links sind getrennte Aktionen. Währungsumrechnungen erkennen lokale Untereinheiten; der Emoji-Katalog enthält Emoji 18.0. Gespeicherte Texte und Bilder verwenden den separaten Schnellaktionenordner unter Einstellungen → Speicherort. Wenn sich eine App nicht öffnen lässt, prüfen Schnellaktionen ihre Integrität, Signatur und die macOS-Sicherheitsrichtlinien. Nach bestandener Prüfung können sie Quarantänemerkmale entfernen und die App öffnen. Ändere unter Einstellungen → Schnellaktionen die Aktionsreihenfolge je erkanntem Typ. Geldbeträge unterstützen regionale Währungssymbole und vorangestellte Währungscodes. Die Befehlserkennung unterstützt Here-Dokumente. Wählen Sie unter Einstellungen → Schnellaktionen → Suchmaschine Yuanbao-Suche oder eine andere Suchmaschine. Außerdem lassen sich kopierte Stichwörter über Einstellungen → Schnellaktionen nach wählbarer Abgleichspriorität (Schnellnotizen zuerst oder Zwischenablage zuerst) mit Schnellnotizen und dem Zwischenablageverlauf abgleichen (ohne identische Selbsttreffer) und als Treffer zum Einfügen in die Zwischenablage kopieren. „Hinweis, wenn macOS eine App nicht öffnen kann“ ist standardmäßig aktiviert und benötigt Zugriff auf die Bedienungshilfen.',
+          "Nach dem Aktivieren erscheinen kopierter Text, Links, Dateien oder Bilder in einer eigenen Leiste am oberen Bildschirmrand. Er erkennt Links, Namen lokal installierter Apps und Emoji-Namen und kann kopierte Geldbeträge zu aktuellen Wechselkursen umrechnen; alle nächsten Schritte führt er erst nach deiner Bestätigung aus. Öffne nach einem Browserdownload oder AirDrop-Empfang den Zielordner über Schnellaktionen. Unterstützt die standardmäßigen und selbst gewählten Chrome-Downloadordner, unabhängig von der Anzeige des Downloadfortschritts. IP-Abfragen und das Öffnen von Links sind getrennte Aktionen. Währungsumrechnungen erkennen lokale Untereinheiten; der Emoji-Katalog enthält Emoji 18.0. Gespeicherte Texte und Bilder verwenden den separaten Schnellaktionenordner unter Einstellungen → Speicherort. Wenn sich eine App nicht öffnen lässt, prüfen Schnellaktionen ihre Integrität, Signatur und die macOS-Sicherheitsrichtlinien. Nach bestandener Prüfung können sie Quarantänemerkmale entfernen und die App öffnen. Ändere unter Einstellungen → Schnellaktionen die Aktionsreihenfolge je erkanntem Typ. Geldbeträge unterstützen regionale Währungssymbole und vorangestellte Währungscodes. Die Befehlserkennung unterstützt Here-Dokumente. Wählen Sie unter Einstellungen → Schnellaktionen → Suchmaschine Yuanbao-Suche oder eine andere Suchmaschine. Außerdem lassen sich kopierte Stichwörter über Einstellungen → Schnellaktionen nach wählbarer Abgleichspriorität (Schnellnotizen zuerst oder Zwischenablage zuerst) mit Schnellnotizen und dem Zwischenablageverlauf abgleichen (ohne identische Selbsttreffer) und als Treffer zum Einfügen in die Zwischenablage kopieren. „Hinweis, wenn macOS eine App nicht öffnen kann“ ist standardmäßig aktiviert und benötigt Zugriff auf die Bedienungshilfen. Eine ausdrückliche Aktion startet kopierte Shell-Befehle in Terminal oder iTerm oder still im Hintergrund.",
         detail: 'Lokale Erkennung · Schnellnotizen- & Verlaufsabgleich · Standard Command+N',
       },
       aiManagement: {
         title: 'KI-CLIs und Skills verwalten',
         description:
-          'Erkenne, installiere, aktualisiere und entferne verbreitete KI-CLIs in den Einstellungen und sieh und verwalte lokale Skills – so wechselst du seltener zwischen Terminals und Werkzeugen.',
+          "Erkenne, installiere, aktualisiere und entferne verbreitete KI-CLIs in den Einstellungen und sieh und verwalte lokale Skills – so wechselst du seltener zwischen Terminals und Werkzeugen. Wählen Sie automatische Updates für installierte CLIs mit unterstützter Versionsprüfung und synchronisieren Sie Skills per Symlink oder Dateikopie.",
         detail: 'Erkennen und installieren · Aktualisieren und entfernen · Lokale Skills',
       },
       pet: {
@@ -342,7 +342,7 @@ export const de: SiteContent = {
   },
   help: {
     "title": "Mit zisla beginnen",
-    "lede": "Wähle eine Aufgabe und prüfe Zugang, Schritte, Rechte und Speicherort.",
+    "lede": "Wähle eine Aufgabe und prüfe Zugang, Schritte, Rechte und Speicherort. Diese Funktionen entsprechen dem aktuellen Quellcode und umfassen noch nicht veröffentlichte Entwicklungen. Die Versionshinweise Ihrer installierten Version nennen die verfügbaren Funktionen.",
     "labels": {
       "entry": "Zugang",
       "shortcuts": "Tastenkürzel",
@@ -375,7 +375,8 @@ export const de: SiteContent = {
           "Klicke mit der rechten Maustaste auf das Bild, um Text zu erkennen oder zu kopieren; laufende Erkennung kannst du abbrechen. Die Hintergrund-Erkennung kopiert den Text nicht automatisch.",
           "Füge ihn in der Ziel-App ein. Bei einer neuen Kopie kannst du im Aktionsfenster den nächsten Schritt wählen.",
           "Wähle die Suchmaschine unter Einstellungen → Schnellaktionen → Suchmaschine. Wenn macOS auf die Region Festlandchina eingestellt ist, ist die Yuanbao-Suche der Standard. In anderen Regionen ist es Google. Ein Upgrade übernimmt die gespeicherte Auswahl.",
-          "Aktiviere unter Einstellungen → Schnellaktionen „Schnellnotizen- und Zwischenablage-Abgleich“ und wähle die Abgleichspriorität (Schnellnotizen zuerst oder Zwischenablage zuerst). Beim Kopieren eines Stichworts erscheint der erste Treffer (ohne identische Selbsttreffer); durch Bestätigen wird er zum manuellen Einfügen in die Zwischenablage kopiert."
+          "Aktiviere unter Einstellungen → Schnellaktionen „Schnellnotizen- und Zwischenablage-Abgleich“ und wähle die Abgleichspriorität (Schnellnotizen zuerst oder Zwischenablage zuerst). Beim Kopieren eines Stichworts erscheint der erste Treffer (ohne identische Selbsttreffer); durch Bestätigen wird er zum manuellen Einfügen in die Zwischenablage kopiert.",
+          "Wählen Sie nach dem Kopieren eines Shell-Befehls “Im Vordergrund ausführen” für Terminal oder iTerm oder “Im Hintergrund ausführen” für eine stille Ausführung. Kopieren allein führt nichts aus. Die Ausführung im Vordergrund kann eine Automationsfreigabe anfordern."
         ],
         "shortcuts": "Command+1…9 und Command+0 folgen der Aktionsreihenfolge. Neue Konfigurationen nutzen zusätzlich Command+N für die erste Aktion; Command+Delete schließt das Fenster. Gespeicherte oder gelöschte Belegungen bleiben erhalten.",
         "permissions": "Verlauf und Erkennung sind lokal. Sondertasten/Maustasten benötigen Eingabeüberwachung, die optionale Kopiergeste Bedienungshilfen. Übersetzung nutzt den gewählten Dienst.",
@@ -465,7 +466,8 @@ export const de: SiteContent = {
           "Aktiviere die Kontingentüberwachung des gewünschten Anbieters und wähle Überwachung und Anzeige für Antigravity Gemini und Claude/GPT getrennt. Melde dich für Gemini App mit demselben Google-Konto bei gemini.google.com/usage an und speichere dessen Cookie unter Web-Kontingentzugangsdaten; wähle Gemini CLI separat.",
           "Prüfe Abfrage-/Rücksetzzeit und Warnungen; öffne den Verlauf oder exportiere .xlsx.",
           "Die KI-Überwachung zeigt laufende Bots von Rakazo Desktop. Zisla importiert den gespeicherten Token-Verlauf der nativen Installation unter Pi, auch wenn die Desktop-App geschlossen ist. Grok Build importiert abgeschlossene Runden aus ~/.grok/sessions. Datum und Modell bleiben erhalten; erneute Scans zählen die Nutzung nicht doppelt.",
-          "Über zislactl gesendete Statuskarten erscheinen direkt unter „Start“ auf der Insel, optional mit einer Schnellaktion. Verwende card-update zum Aktualisieren derselben ID, card-list zum Auflisten aktiver Karten und card-remove zum Entfernen einer Karte. Karten bleiben bis zum Ablauf oder Entfernen sichtbar."
+          "Über zislactl gesendete Statuskarten erscheinen direkt unter „Start“ auf der Insel, optional mit einer Schnellaktion. Verwende card-update zum Aktualisieren derselben ID, card-list zum Auflisten aktiver Karten und card-remove zum Entfernen einer Karte. Karten bleiben bis zum Ablauf oder Entfernen sichtbar.",
+          "Aktivieren Sie unter Einstellungen → AI → CLI und Skills bei Bedarf automatische Updates für installierte CLIs mit unterstützter Versionsprüfung. Wählen Sie unter Skills die Ziele und “Symlink” oder “Datei kopieren”; mit “Skills jetzt synchronisieren” aktualisieren Sie Kopien. Automatische CLI-Updates und Synchronisationsziele sind bei neuen Konfigurationen ausgeschaltet."
         ],
         "shortcuts": "KI-Monitor oder Einstellungen verwenden; kein festes globales Kürzel nötig. zislactl nutzt dokumentierte Argumente.",
         "permissions": "Lokale Erkennung liest strukturierte Zustände. Kontingente werden beim Anbieter abgefragt; optionale KI-Bearbeitung nutzt das gewählte Modell oder CLI.",
@@ -601,7 +603,9 @@ export const de: SiteContent = {
       "Aktiviere Schütteln beim Ziehen, um die Ablage einzublenden. Kontextnotizen nutzen eine eigene gehaltene Taste.",
       "Wähle die Audioausgabe im Medienbereich und automatische Quelle oder bevorzugten Player in Einstellungen. Diese Wahl weist Apps keine getrennten Geräte zu.",
       "Tastentöne und Tippstatistik sind unabhängig und nutzen Eingabeüberwachung. Der App-Mixer benötigt macOS 14.4+ und Systemaudioaufnahme.",
-      "Der Tagesbericht bietet 8 Vorlagen, Vorschau und manuelle oder tägliche PNG-Ausgabe mit eigenem Ordner."
+      "Der Tagesbericht bietet 8 Vorlagen, Vorschau und manuelle oder tägliche PNG-Ausgabe mit eigenem Ordner.",
+      "Aktivieren Sie unter Einstellungen → Systeminformationen “Einzeln”, “Zusammengeführt” (zwei Zeilen) oder beides. “Kombiniertes Statussymbol” bündelt Akku, WLAN und einen Live-Messwert; ein Klick öffnet die Systemüberwachung. Diese Symbole können auch auf einer frei platzierten Insel erscheinen.",
+      "Aktivieren Sie unter Einstellungen → Netzwerk einen http-, https-, socks5- oder socks5h-Proxy für KI-CLI-Befehle und Updateprüfungen, die Verwaltung von Abhängigkeiten und empfohlenen Werkzeugen sowie Mediendownloads. Der Verbindungsstatus prüft Host und Port des Proxys."
     ]
   },
   download: {

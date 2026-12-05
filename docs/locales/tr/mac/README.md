@@ -4,6 +4,8 @@
 
 Bu dizin zisla'nın macOS uygulamasını içerir. Adayı genişletmek için işaretçiyi ekranın üst ortasına götürün; gizlemek için uzaklaştırın. AppKit `NSPanel`, SwiftUI ve olay güdümlü hizmetler kullanılır. Gizliyken kalıcı saydam tetikleme penceresi veya kare döngüsü bulunmaz.
 
+Bu özellikler, henüz yayımlanmamış çalışmalar dahil güncel kaynak kodunu yansıtır. Kullanılabilirlik için kurulu sürümünüzün sürüm notlarını kontrol edin.
+
 Swift hedefleri, paket kimliği, yerel veri dizini ve `zislactl`, zisla adını kullanır. Yükseltmeler eski sürümlerin verilerini ve tercihlerini otomatik taşır.
 
 macOS 14 ve sonrası desteklenir. macOS 26 Liquid Glass kullanır; macOS 14/15 yerel sistem malzemesine döner.
@@ -92,6 +94,11 @@ Kopyalanan içerik için Hızlı Eylemler toplama sırasında duraklatılır ve 
 
 - Komut Paleti varsayılan olarak açıktır. Ana anahtarı Ayarlar → Özellikler → Pencere bölümünden yönetin. Kestirmeyi ve Apple Kestirmeleri’ni Bilgi grubunun son sayfası olan Ayarlar → Bilgi → Diğer bölümünde yapılandırın. Kaydedilmiş seçimler ve kestirmeler korunur. Varsayılan kestirme ⇧⌘S’dir. ⌘K gibi başka bir genel kestirme kaydedebilirsiniz. Komut Paleti’ni kapatmak için bu kestirmeye tekrar basın veya Esc tuşuna basın. ↑ ve ↓ ile ilerleyin, Return ile seçin. Desteklenen dillerden herhangi birinde arayın veya baochiliangping, bao chi liang ping ya da bclp baş harfleri gibi Çince pinyin kullanın. Araç Kutusu’ndaki ilgili anahtarı açmak için Uyanık Tut’u seçin. Aramayı temizlemek ve tam listeyi görmek için × simgesine tıklayın. Palet, adanın buzlu cam veya Liquid Glass ayarını izler. Üst kısmı siyah, alt kısmı yarı saydamdır. Açık paleti ekran görüntüsüne almak için Zisla’nın ekran görüntüsü kestirmesine basın ve sürükleyerek paletin alanını seçin. [Komut Paleti](https://wzz6423.github.io/zisla/help.html?lang=tr#guide-command-palette) Arama boşken × düğmesi görünür kalır. Temizledikten sonra odak arama alanında kalır. Ayarlar → Bilgi → Diğer bölümünde Apple Kestirmeleri’ni açarak bu Mac’teki mevcut kestirmeleri listeleyin. Çalıştırmak istediğiniz kestirmeyi seçin.
 
+- Ayarlar → AI → CLI ve Skills bölümünde sürüm denetimini destekleyen kurulu CLI’lar için gerektiğinde otomatik güncellemeyi açın. Skills altında hedefleri ve “Sembolik bağlantı” veya “Dosya kopyalama” seçeneğini belirleyin; kopyaları yenilemek için “Skills'i Şimdi Senkronize Et” kullanın. Yeni yapılandırmalarda CLI otomatik güncellemeleri ve eşitleme hedefleri kapalıdır.
+- Ayarlar → Sistem Bilgileri bölümünde “Ayrı”, “Birleştirilmiş” (iki satır) veya ikisini birden açın. “Birleşik Durum Simgesi”, pil, Wi-Fi ve canlı bir ölçümü birleştirir; tıklayınca sistem izleme açılır. Özel konumlu adalar da bu simgeleri gösterebilir.
+- Ayarlar → Ağ bölümünde AI CLI komutları ve güncelleme denetimleri, bağımlılık bileşenleri ve önerilen araçların yönetimi ile medya indirmeleri için http, https, socks5 veya socks5h vekil sunucusunu açın. Bağlantı durumu, vekil sunucunun ana makinesini ve bağlantı noktasını denetler.
+- Bir kabuk komutunu kopyaladıktan sonra Terminal veya iTerm için “Ön planda çalıştır”, sessiz çalıştırma için “Arka planda çalıştır” seçin. Yalnızca kopyalamak komutu çalıştırmaz. Ön planda çalıştırma, Otomasyon izni isteyebilir.
+
 ### Hızlı İşlemler klavye sırası
 
 Açılır pencere işlem sırasına göre `Command+1` ile `Command+9`, ardından `Command+0` atar. Yeni yapılandırmanın ek varsayılan tetikleyicisi ilk işlem için `Command+N`; `Command+Delete` pencereyi kapatır. Tetikleyici, fare yan tuşu ve sırayı Ayarlar'dan belirleyin. Yükseltmeler eski `Command+1`, özel kombinasyonlar ve temizlenmiş tetikleyiciler dahil açıkça kaydedilen her ayarı korur; yalnızca yeni yapılandırmalar veya eksik alan `Command+N` kullanır.
@@ -100,7 +107,7 @@ Açılır pencere işlem sırasına göre `Command+1` ile `Command+9`, ardından
 
 Ayarlar → Kayıt Konumu; indirme, ekran görüntüsü, görüntü araçları, kayıt, PDF, Hızlı İşlemler ve günlük özet için ayrı klasör seçer. Yeni ayarlar `~/Downloads` altındaki `picture` görüntüleri, `video` kayıtları, `pdf`, `quick` ve `daily` kullanır. Ses araçları dosya/klasör aktarım penceresi kullanır. Raf dosyaları özgünlere başvurur; saklanan görüntüler ve bağlam notu durumu `~/Library/Application Support/zisla` altında, kayıt projeleri kayıt klasöründe yönetilir. Hızlı Notlar metni Apple Notlar'dadır.
 
-[Kullanıcı yardımı ve adım adım kılavuzlar](https://wzz6423.github.io/zisla/help.html?lang=tr#help) dokuz konuyu kapsar: pano, yakalama, raf, toplantılar, yapay zekâ, medya araçları, günlük özetler, masaüstü notları/pencere önizlemeleri ve oynatma/karıştırma; kısa film parçaları içerir.
+[Kullanıcı yardımı ve adım adım kılavuzlar](https://wzz6423.github.io/zisla/help.html?lang=tr#help) — Kullanıcı yardımı giriş noktalarını, adımları, izinleri ve kayıt konumlarını açıklar.
 
 ### Ekran görüntüsü kısayolları ve saklama
 

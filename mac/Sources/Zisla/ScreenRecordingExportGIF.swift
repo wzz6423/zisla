@@ -40,6 +40,26 @@ final class RecordingExportGIFWriter {
 
     deinit { try? handle.close() }
 
+    func run(frames: any RecordingExportFrameProviding, schedule: RecordingExportFrameSchedule,
+             checkpoint: @Sendable (RecordingExportCheckpoint) throws -> Void,
+             progress: @Sendable (Double) async -> Void) async throws {
+        for index in 0..<schedule.frameCount {
+            try Task.checkCancellation()
+            try checkpoint(.frame(index))
+            try Task.checkCancellation()
+            // Release decoded images before yielding progress on long exports.
+            try autoreleasepool {
+                let image = try RecordingHDR.image(frames.render(at: schedule.time(at: index)), in: frames.canvas,
+                                                   context: frames.context, preservesHDR: false)
+                try append(image)
+            }
+            if index.isMultiple(of: max(1, schedule.frameRate / 10)) {
+                await progress(Double(index + 1) / Double(schedule.frameCount) * 0.98)
+            }
+        }
+        try finish()
+    }
+
     func append(_ image: CGImage) throws {
         var rgba = [UInt8](repeating: 0, count: width * height * 4)
         try rgba.withUnsafeMutableBytes { bytes in
@@ -89,8 +109,8 @@ final class RecordingExportGIFWriter {
         output.reserveCapacity(pixels.count / 2)
         var bits: UInt32 = 0
         var bitCount = 0
-        var dictionary: [Int: Int] = [:]
-        dictionary.reserveCapacity(4_096)
+        // GIF has at most 3,838 dynamic codes; 8,192 slots keep probing below half capacity.
+        var dictionary = [UInt32](repeating: 0, count: 8_192)
         var nextCode = 258
         var codeSize = 9
         func emit(_ code: Int) {
@@ -106,17 +126,21 @@ final class RecordingExportGIFWriter {
         var prefix = Int(pixels[0])
         for (index, byte) in pixels.dropFirst().enumerated() {
             if index.isMultiple(of: 65_536) { try Task.checkCancellation() }
-            let key = (prefix << 8) | Int(byte)
-            if let code = dictionary[key] { prefix = code; continue }
+            let key = UInt32((prefix << 8) | Int(byte))
+            var slot = Int((key &* 2_654_435_761) >> 19)
+            while dictionary[slot] != 0, dictionary[slot] >> 12 != key {
+                slot = (slot + 1) & 8_191
+            }
+            if dictionary[slot] != 0 { prefix = Int(dictionary[slot] & 0xFFF); continue }
             emit(prefix)
             if nextCode < 4_096 {
-                dictionary[key] = nextCode
+                dictionary[slot] = (key << 12) | UInt32(nextCode)
                 nextCode += 1
                 // The decoder learns one dictionary entry after the encoder.
                 if nextCode > (1 << codeSize), codeSize < 12 { codeSize += 1 }
             } else {
                 emit(256)
-                dictionary.removeAll(keepingCapacity: true)
+                dictionary.withUnsafeMutableBufferPointer { $0.update(repeating: 0) }
                 codeSize = 9
                 nextCode = 258
             }

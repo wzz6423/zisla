@@ -21,6 +21,47 @@ private actor RecordingFetcher: VideoDownloadFaviconFetching {
     func urls() -> [String] { requestedURLs }
 }
 
+private actor SuspendedFaviconFetcher: VideoDownloadFaviconFetching {
+    private let responses: [String: Data]
+    private var blockedHosts: Set<String>
+    private var continuations: [CheckedContinuation<Void, Never>] = []
+    private var requestedURLs: [String] = []
+
+    init(responses: [String: Data], blockedHosts: Set<String> = ["example.com"]) {
+        self.responses = responses
+        self.blockedHosts = blockedHosts
+    }
+
+    func data(from url: URL) async throws -> Data {
+        requestedURLs.append(url.absoluteString)
+        if blockedHosts.contains(url.host ?? "") {
+            await withCheckedContinuation { continuations.append($0) }
+        }
+        guard let data = responses[url.absoluteString] else {
+            throw VideoDownloadFaviconError.notFound
+        }
+        return data
+    }
+
+    func resume() {
+        blockedHosts.removeAll()
+        let pending = continuations
+        continuations.removeAll()
+        for continuation in pending { continuation.resume() }
+    }
+
+    func urls() -> [String] { requestedURLs }
+}
+
+@available(macOS 26.0, *)
+private func startIconLookups(
+    hosts: [String],
+    store: isolated VideoDownloadFaviconStore
+) -> [Task<Data?, Never>] {
+    // Enter every lookup before releasing the fetcher, without relying on executor timing.
+    hosts.map { host in Task.immediate { await store.icon(forHost: host) } }
+}
+
 private func makeTemporaryDirectory() -> URL {
     let url = FileManager.default.temporaryDirectory
         .appendingPathComponent("favicon-tests-\(UUID().uuidString)", isDirectory: true)
@@ -33,6 +74,88 @@ private let pngData = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] + [U
 private let icoData = Data([0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x20, 0x20] + [UInt8](repeating: 0, count: 8))
 
 struct VideoDownloadFaviconStoreTests {
+    @Test
+    @available(macOS 26.0, *)
+    func concurrentLookupsShareOneRequestForTheNormalizedHost() async {
+        let directory = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fetcher = SuspendedFaviconFetcher(responses: [
+            "https://example.com/apple-touch-icon.png": pngData,
+        ])
+        let store = VideoDownloadFaviconStore(fetcher: fetcher, directory: directory)
+        let tasks = await startIconLookups(
+            hosts: (0..<32).map { $0.isMultiple(of: 2) ? "example.com" : "EXAMPLE.COM" },
+            store: store
+        )
+        await fetcher.resume()
+
+        for task in tasks { #expect(await task.value == pngData) }
+        let requests = await fetcher.urls()
+        #expect(requests == ["https://example.com/apple-touch-icon.png"])
+        #expect(await store.pendingRequests.isEmpty)
+        #expect(await store.icon(forHost: "example.com") == pngData)
+        #expect(await fetcher.urls().count == 1)
+    }
+
+    @Test
+    @available(macOS 26.0, *)
+    func concurrentFailuresShareFallbackRequestsAndNegativeCache() async {
+        let directory = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fetcher = SuspendedFaviconFetcher(responses: [:])
+        let store = VideoDownloadFaviconStore(fetcher: fetcher, directory: directory)
+        let tasks = await startIconLookups(hosts: Array(repeating: "example.com", count: 32), store: store)
+        await fetcher.resume()
+
+        for task in tasks { #expect(await task.value == nil) }
+        let requests = await fetcher.urls()
+        #expect(requests == VideoDownloadFaviconStore.candidatePaths.map { "https://example.com\($0)" })
+        #expect(await store.pendingRequests.isEmpty)
+        #expect(await store.icon(forHost: "example.com") == nil)
+        #expect(await fetcher.urls().count == 3)
+        #expect((try? FileManager.default.contentsOfDirectory(atPath: directory.path))?.isEmpty == true)
+    }
+
+    @Test
+    @available(macOS 26.0, *)
+    func anotherHostCanFinishWhileTheFirstHostIsWaiting() async {
+        let directory = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fetcher = SuspendedFaviconFetcher(responses: [
+            "https://example.com/apple-touch-icon.png": pngData,
+            "https://other.example/apple-touch-icon.png": icoData,
+        ])
+        let store = VideoDownloadFaviconStore(fetcher: fetcher, directory: directory)
+        let tasks = await startIconLookups(hosts: ["example.com", "other.example"], store: store)
+
+        #expect(await tasks[1].value == icoData)
+        await fetcher.resume()
+        #expect(await tasks[0].value == pngData)
+        #expect(Set(await fetcher.urls()) == [
+            "https://example.com/apple-touch-icon.png",
+            "https://other.example/apple-touch-icon.png",
+        ])
+    }
+
+    @Test
+    @available(macOS 26.0, *)
+    func cancellingOneCallerKeepsTheSharedRequestAvailableToOtherCallers() async {
+        let directory = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fetcher = SuspendedFaviconFetcher(responses: [
+            "https://example.com/apple-touch-icon.png": pngData,
+        ])
+        let store = VideoDownloadFaviconStore(fetcher: fetcher, directory: directory)
+        let tasks = await startIconLookups(hosts: ["example.com", "example.com"], store: store)
+        tasks[0].cancel()
+        await fetcher.resume()
+
+        #expect(await tasks[1].value == pngData)
+        #expect(await tasks[0].value == pngData)
+        #expect(await fetcher.urls().count == 1)
+        #expect(await store.pendingRequests.isEmpty)
+    }
+
     @Test
     func prefersAppleTouchIconOverFavicon() async {
         let directory = makeTemporaryDirectory()
