@@ -301,14 +301,15 @@ public final class QuickNotesService: ObservableObject {
         return nil
     }
 
-    private func refreshForLookup() async {
+    func refreshForLookup() async {
         if let refreshTask {
             await refreshTask.value
             return
         }
+        invalidateRefresh()
         let generation = refreshGeneration
         let result = await operations.listNotes()
-        guard refreshGeneration == generation else { return }
+        guard !Task.isCancelled, refreshGeneration == generation else { return }
         if case .success(let fetched) = result {
             lastSuccessfulRefreshAt = Date()
             applyFetchedNotes(fetched)
@@ -403,6 +404,7 @@ public final class QuickNotesService: ObservableObject {
                 continue
             }
 
+            invalidateRefresh()
             let generation = refreshGeneration
             isLoadingList = true
             errorMessage = nil

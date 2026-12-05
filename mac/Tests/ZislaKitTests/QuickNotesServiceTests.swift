@@ -592,6 +592,180 @@ struct QuickNotesServiceTests {
         #expect(!service.isLoadingList)
     }
 
+    @Test(arguments: [false, true])
+    func newerVisibleRefreshSupersedesAnEarlierLookup(automatic: Bool) async throws {
+        let lists = ControlledNoteLists()
+        let suiteName = "Zisla.QuickNotesServiceTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let service = makeListService(lists: lists, defaults: defaults)
+        let stale = NotesAppBridge.NoteSummary(id: "stale", title: "Project old", modifiedAt: .distantPast)
+        let current = NotesAppBridge.NoteSummary(id: "current", title: "Project current", modifiedAt: .now)
+        let lookup = Task { await service.findMatchingSavedContent(for: "Project") }
+        #expect(await lists.waitForCallCount(1))
+        let refresh = Task {
+            if automatic {
+                await service.refreshIfNeeded()
+            } else {
+                await service.refresh()
+            }
+        }
+        #expect(await lists.waitForCallCount(2))
+        #expect(service.isLoadingList)
+        await lists.resolveLast(with: .success([current]))
+        await refresh.value
+        service.select(id: current.id)
+        _ = await service.loadNote()
+        service.errorMessage = "existing editor error"
+
+        await lists.resolveNext(with: [stale])
+        let match = await lookup.value
+
+        #expect(service.notes == [current])
+        #expect(service.selectedID == current.id)
+        #expect(service.cachedContent(for: current.id)?.plainText == "Body current")
+        #expect(match?.content == "Body current")
+        #expect(service.errorMessage == "existing editor error")
+        #expect(!service.isLoadingList)
+    }
+
+    @Test(arguments: [false, true])
+    func newerLookupSupersedesAnEarlierLookup(latestFails: Bool) async throws {
+        let lists = ControlledNoteLists()
+        let suiteName = "Zisla.QuickNotesServiceTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let service = makeListService(lists: lists, defaults: defaults)
+        let original = NotesAppBridge.NoteSummary(id: "original", title: "Original", modifiedAt: .distantPast)
+        let current = NotesAppBridge.NoteSummary(id: "current", title: "Current", modifiedAt: .now)
+        service.applyFetchedNotes([original])
+        service.errorMessage = "existing editor error"
+        let selection = service.selectedID
+        let earlier = Task { await service.refreshForLookup() }
+        #expect(await lists.waitForCallCount(1))
+        let latest = Task { await service.refreshForLookup() }
+        #expect(await lists.waitForCallCount(2))
+        #expect(!service.isLoadingList)
+        await lists.resolveLast(with: latestFails ? .failure(.failed("lookup failed")) : .success([current]))
+        await latest.value
+        await lists.resolveNext(with: [])
+        await earlier.value
+
+        #expect(service.notes == (latestFails ? [original] : [current]))
+        #expect(service.selectedID == selection)
+        #expect(service.errorMessage == "existing editor error")
+        #expect(!service.isLoadingList)
+    }
+
+    @Test
+    func cancelledLookupDoesNotPublishItsList() async throws {
+        let lists = ControlledNoteLists()
+        let suiteName = "Zisla.QuickNotesServiceTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let service = makeListService(lists: lists, defaults: defaults)
+        service.errorMessage = "existing editor error"
+        let lookup = Task { await service.findMatchingSavedContent(for: "Project") }
+        #expect(await lists.waitForCallCount(1))
+        lookup.cancel()
+        await lists.resolveNext(with: [.init(id: "cancelled", title: "Project", modifiedAt: .now)])
+
+        #expect(await lookup.value == nil)
+        #expect(service.notes.isEmpty)
+        #expect(service.selectedID == nil)
+        #expect(service.errorMessage == "existing editor error")
+        #expect(!service.isLoadingList)
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func lookupSharesAnInFlightVisibleRefresh(cancelLookup: Bool, refreshFails: Bool) async throws {
+        let lists = ControlledNoteLists()
+        let suiteName = "Zisla.QuickNotesServiceTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let service = makeListService(lists: lists, defaults: defaults)
+        let current = NotesAppBridge.NoteSummary(id: "current", title: "Project", modifiedAt: .now)
+        let refresh = Task { await service.refresh() }
+        #expect(await lists.waitForCallCount(1))
+        var lookupTask: Task<ClipboardAssistantSavedContentMatch?, Never>?
+        await withCheckedContinuation { started in
+            lookupTask = Task {
+                started.resume()
+                return await service.findMatchingSavedContent(for: "Project")
+            }
+        }
+        let lookup = try #require(lookupTask)
+        if cancelLookup { lookup.cancel() }
+        #expect(service.isLoadingList)
+        await lists.resolveLast(with: refreshFails ? .failure(.failed("refresh failed")) : .success([current]))
+        await refresh.value
+        let match = await lookup.value
+
+        #expect(await lists.callCount == 1)
+        #expect(service.notes == (refreshFails ? [] : [current]))
+        #expect(cancelLookup || refreshFails ? match == nil : match?.content == "Body current")
+        #expect(!service.isLoadingList)
+        #expect(service.errorMessage == (refreshFails ? "refresh failed" : nil))
+    }
+
+    @Test(arguments: [false, true])
+    func noteMutationInvalidatesAnInFlightLookup(creating: Bool) async throws {
+        let lists = ControlledNoteLists()
+        let suiteName = "Zisla.QuickNotesServiceTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let service = makeListService(lists: lists, defaults: defaults)
+        let original = NotesAppBridge.NoteSummary(id: "original", title: "Original", modifiedAt: .distantPast)
+        let created = NotesAppBridge.NoteSummary(id: "created", title: "Created", modifiedAt: .now)
+        let lookup = Task { await service.findMatchingSavedContent(for: "Project") }
+        #expect(await lists.waitForCallCount(1))
+        service.applyFetchedNotes([original])
+        service.select(id: original.id)
+        let mutation = Task {
+            if creating {
+                #expect(await service.create(html: "<div>Created</div>", title: created.title))
+            } else {
+                await service.delete(id: original.id)
+            }
+        }
+        #expect(await lists.waitForCallCount(2))
+        let expected = creating ? [created, original] : []
+        await lists.resolveLast(with: .success(expected))
+        await mutation.value
+        await lists.resolveNext(with: [original])
+        _ = await lookup.value
+
+        #expect(service.notes == expected)
+        #expect(service.selectedID == (creating ? created.id : service.welcomeNote?.id))
+        #expect(!service.isLoadingList)
+    }
+
+    @Test
+    func savingNoteInvalidatesAnInFlightLookup() async throws {
+        let lists = ControlledNoteLists()
+        let suiteName = "Zisla.QuickNotesServiceTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let service = makeListService(lists: lists, defaults: defaults)
+        let original = NotesAppBridge.NoteSummary(id: "original", title: "Original", modifiedAt: .distantPast)
+        let lookup = Task { await service.findMatchingSavedContent(for: "Project") }
+        #expect(await lists.waitForCallCount(1))
+        service.applyFetchedNotes([original])
+        service.select(id: original.id)
+        await withCheckedContinuation { saved in
+            service.onNoteSaved = { _ in saved.resume() }
+            service.scheduleSave(id: original.id, html: "<div>Saved</div>")
+        }
+        let savedNotes = service.notes
+        #expect(savedNotes.first?.modifiedAt != original.modifiedAt)
+        await lists.resolveNext(with: [original])
+        _ = await lookup.value
+
+        #expect(service.notes == savedNotes)
+        #expect(service.selectedID == original.id)
+        #expect(!service.isLoadingList)
+    }
+
     @Test
     func refreshesAgainAfterDeletingDuringAnInFlightRefresh() async throws {
         let lists = ControlledNoteLists()
@@ -953,6 +1127,20 @@ struct QuickNotesServiceTests {
         )
     }
 
+    private func makeListService(lists: ControlledNoteLists, defaults: UserDefaults) -> QuickNotesService {
+        QuickNotesService(
+            welcomeDismissalDefaults: defaults,
+            operations: .init(
+                listNotes: { await lists.listNotes() },
+                readNote: { id in .success(.init(plainText: "Body \(id)", bodyHTML: "<div>Body \(id)</div>")) },
+                writeNote: { _, _ in .success(()) },
+                createNote: { _, _ in .success("created") },
+                deleteNote: { _ in .success(()) }
+            ),
+            saveDelay: .zero
+        )
+    }
+
     private func waitForCachedAttachments(
         _ service: QuickNotesService,
         id: String,
@@ -1051,6 +1239,11 @@ private actor ControlledNoteLists {
     func resolveNext(with notes: [NotesAppBridge.NoteSummary]) {
         guard !continuations.isEmpty else { return }
         continuations.removeFirst().resume(returning: .success(notes))
+    }
+
+    func resolveLast(with result: Result<[NotesAppBridge.NoteSummary], NotesAppError>) {
+        guard !continuations.isEmpty else { return }
+        continuations.removeLast().resume(returning: result)
     }
 }
 
