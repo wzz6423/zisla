@@ -309,7 +309,11 @@ public final class QuickNotesService: ObservableObject {
         invalidateRefresh()
         let generation = refreshGeneration
         let result = await operations.listNotes()
-        guard !Task.isCancelled, refreshGeneration == generation else { return }
+        guard !Task.isCancelled else { return }
+        guard refreshGeneration == generation else {
+            if let refreshTask { await refreshTask.value }
+            return
+        }
         if case .success(let fetched) = result {
             lastSuccessfulRefreshAt = Date()
             applyFetchedNotes(fetched)

@@ -592,16 +592,25 @@ struct QuickNotesServiceTests {
         #expect(!service.isLoadingList)
     }
 
-    @Test(arguments: [false, true])
-    func newerVisibleRefreshSupersedesAnEarlierLookup(automatic: Bool) async throws {
+    @Test(arguments: [false, true], [false, true])
+    func newerVisibleRefreshSupersedesAnEarlierLookup(automatic: Bool, lookupFinishesFirst: Bool) async throws {
         let lists = ControlledNoteLists()
         let suiteName = "Zisla.QuickNotesServiceTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
-        let service = makeListService(lists: lists, defaults: defaults)
+        var lookupListReturned: CheckedContinuation<Void, Never>?
+        let service = makeListService(lists: lists, defaults: defaults, onListResult: {
+            lookupListReturned?.resume()
+            lookupListReturned = nil
+        })
         let stale = NotesAppBridge.NoteSummary(id: "stale", title: "Project old", modifiedAt: .distantPast)
         let current = NotesAppBridge.NoteSummary(id: "current", title: "Project current", modifiedAt: .now)
-        let lookup = Task { await service.findMatchingSavedContent(for: "Project") }
+        var lookupFinished = false
+        let lookup = Task {
+            let match = await service.findMatchingSavedContent(for: "Project")
+            lookupFinished = true
+            return match
+        }
         #expect(await lists.waitForCallCount(1))
         let refresh = Task {
             if automatic {
@@ -612,13 +621,23 @@ struct QuickNotesServiceTests {
         }
         #expect(await lists.waitForCallCount(2))
         #expect(service.isLoadingList)
+        if lookupFinishesFirst {
+            await withCheckedContinuation { returned in
+                lookupListReturned = returned
+                Task { await lists.resolveNext(with: [stale]) }
+            }
+            #expect(!lookupFinished, "The lookup must wait for the replacement list before searching")
+            #expect(service.notes.isEmpty, "The obsolete lookup must not publish its list")
+        }
         await lists.resolveLast(with: .success([current]))
         await refresh.value
         service.select(id: current.id)
         _ = await service.loadNote()
         service.errorMessage = "existing editor error"
 
-        await lists.resolveNext(with: [stale])
+        if !lookupFinishesFirst {
+            await lists.resolveNext(with: [stale])
+        }
         let match = await lookup.value
 
         #expect(service.notes == [current])
@@ -627,6 +646,47 @@ struct QuickNotesServiceTests {
         #expect(match?.content == "Body current")
         #expect(service.errorMessage == "existing editor error")
         #expect(!service.isLoadingList)
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func supersededLookupPreservesReplacementFailureAndCancellation(refreshFails: Bool, cancelLookup: Bool) async throws {
+        let lists = ControlledNoteLists()
+        let suiteName = "Zisla.QuickNotesServiceTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        var lookupListReturned: CheckedContinuation<Void, Never>?
+        let service = makeListService(lists: lists, defaults: defaults, onListResult: {
+            lookupListReturned?.resume()
+            lookupListReturned = nil
+        })
+        let current = NotesAppBridge.NoteSummary(id: "current", title: "Project", modifiedAt: .now)
+        var lookupFinished = false
+        let lookup = Task {
+            let match = await service.findMatchingSavedContent(for: "Project")
+            lookupFinished = true
+            return match
+        }
+        #expect(await lists.waitForCallCount(1))
+        let refresh = Task { await service.refresh() }
+        #expect(await lists.waitForCallCount(2))
+        refresh.cancel()
+        if cancelLookup { lookup.cancel() }
+        await withCheckedContinuation { returned in
+            lookupListReturned = returned
+            Task { await lists.resolveNext(with: [.init(id: "stale", title: "Project", modifiedAt: .distantPast)]) }
+        }
+        #expect(lookupFinished == cancelLookup, "Only a cancelled lookup may finish before the replacement")
+        #expect(service.notes.isEmpty)
+        #expect(service.isLoadingList)
+        await lists.resolveLast(with: refreshFails ? .failure(.failed("refresh failed")) : .success([current]))
+        await refresh.value
+        let match = await lookup.value
+
+        #expect(service.notes == (refreshFails ? [] : [current]))
+        #expect(cancelLookup || refreshFails ? match == nil : match?.content == "Body current")
+        #expect(service.errorMessage == (refreshFails ? "refresh failed" : nil))
+        #expect(!service.isLoadingList)
+        #expect(await lists.callCount == 2)
     }
 
     @Test(arguments: [false, true])
@@ -687,14 +747,19 @@ struct QuickNotesServiceTests {
         let current = NotesAppBridge.NoteSummary(id: "current", title: "Project", modifiedAt: .now)
         let refresh = Task { await service.refresh() }
         #expect(await lists.waitForCallCount(1))
+        var lookupFinished = false
         var lookupTask: Task<ClipboardAssistantSavedContentMatch?, Never>?
+        // MainActor cannot resume this test until the lookup suspends on the shared refresh.
         await withCheckedContinuation { started in
             lookupTask = Task {
                 started.resume()
-                return await service.findMatchingSavedContent(for: "Project")
+                let match = await service.findMatchingSavedContent(for: "Project")
+                lookupFinished = true
+                return match
             }
         }
         let lookup = try #require(lookupTask)
+        #expect(!lookupFinished, "The lookup must join the pending refresh before the list resolves")
         if cancelLookup { lookup.cancel() }
         #expect(service.isLoadingList)
         await lists.resolveLast(with: refreshFails ? .failure(.failed("refresh failed")) : .success([current]))
@@ -747,7 +812,7 @@ struct QuickNotesServiceTests {
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let service = makeListService(lists: lists, defaults: defaults)
-        let original = NotesAppBridge.NoteSummary(id: "original", title: "Original", modifiedAt: .distantPast)
+        let original = NotesAppBridge.NoteSummary(id: "original", title: "Project", modifiedAt: .distantPast)
         let lookup = Task { await service.findMatchingSavedContent(for: "Project") }
         #expect(await lists.waitForCallCount(1))
         service.applyFetchedNotes([original])
@@ -759,7 +824,7 @@ struct QuickNotesServiceTests {
         let savedNotes = service.notes
         #expect(savedNotes.first?.modifiedAt != original.modifiedAt)
         await lists.resolveNext(with: [original])
-        _ = await lookup.value
+        #expect(await lookup.value?.content == "Body original")
 
         #expect(service.notes == savedNotes)
         #expect(service.selectedID == original.id)
@@ -1127,11 +1192,19 @@ struct QuickNotesServiceTests {
         )
     }
 
-    private func makeListService(lists: ControlledNoteLists, defaults: UserDefaults) -> QuickNotesService {
+    private func makeListService(
+        lists: ControlledNoteLists,
+        defaults: UserDefaults,
+        onListResult: (() -> Void)? = nil
+    ) -> QuickNotesService {
         QuickNotesService(
             welcomeDismissalDefaults: defaults,
             operations: .init(
-                listNotes: { await lists.listNotes() },
+                listNotes: {
+                    let result = await lists.listNotes()
+                    onListResult?()
+                    return result
+                },
                 readNote: { id in .success(.init(plainText: "Body \(id)", bodyHTML: "<div>Body \(id)</div>")) },
                 writeNote: { _, _ in .success(()) },
                 createNote: { _, _ in .success("created") },
