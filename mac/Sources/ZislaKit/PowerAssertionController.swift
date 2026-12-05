@@ -175,11 +175,11 @@ public final class PowerAssertionController: ObservableObject {
                         try setLidClosedSessionMode(.manual, for: override.session)
                     }
                 } else {
-                    let session = try await startLidClosedSession(.manual)
-                    guard revision == displayRequestRevision else {
-                        session.cancel()
-                        return
-                    }
+                    // Keep a pending authorization reversible until its owner is still current.
+                    let session = try await startLidClosedSession(.timed)
+                    defer { if lidClosedSession == nil { session.cancel() } }
+                    guard revision == displayRequestRevision else { return }
+                    try session.setMode(.manual)
                     lidClosedSession = (session, .manual)
                 }
                 guard revision == displayRequestRevision else { return }

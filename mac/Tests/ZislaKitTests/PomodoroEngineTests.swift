@@ -854,6 +854,81 @@ struct PowerAssertionControllerTests {
         #expect(controller.displayAwakeError == nil)
     }
 
+    @Test(arguments: [false, true], [false, true])
+    func manualAuthorizationCommitsOrRollsBackTheRealSleepPolicy(keepsRequest: Bool, initiallyDisabled: Bool) async throws {
+        let fixture = try SleepPolicyFixture(initiallyDisabled: initiallyDisabled)
+        defer { fixture.remove() }
+        let manager = FakePowerAssertionManager()
+        let gate = DisplayAuthorizationGate()
+        let launcher = fixture.launcher
+        let controller = PowerAssertionController(manager: manager, startLidClosedSession: { mode in
+            let session = try await Task.detached { try launcher.start(mode: mode) }.value
+            await gate.wait()
+            return session
+        })
+        defer { controller.releaseAll() }
+        let pending = Task { await controller.setKeepDisplayAwakeIncludingLidClose(true) }
+        for await _ in gate.started.stream { break }
+        if !keepsRequest { controller.releaseAll(preservingTimedSleepRestore: true) }
+        gate.resume()
+        await pending.value
+
+        #expect(controller.keepDisplayAwake == keepsRequest)
+        #expect(manager.activeIDs.count == (keepsRequest ? 1 : 0))
+        #expect(controller.displayAwakeError == nil)
+        controller.releaseAll()
+        // A timed lease waits for the previous helper's teardown and preserves its resulting sleep policy.
+        let settled = try await Task.detached { try launcher.start(mode: .timed) }.value
+        defer { settled.cancel() }
+        try await Task.detached { try settled.stop() }.value
+
+        #expect(try fixture.sleepDisabled() == (keepsRequest || initiallyDisabled),
+                "An invalidated manual authorization must roll back only its own sleep override")
+        #expect(manager.activeIDs.isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func failedManualPromotionClosesTheNewSessionAndPreservesAutomaticDisplayState(wasAwake: Bool) async {
+        let manager = FakePowerAssertionManager()
+        let session = FakeLidClosedDisplaySession()
+        session.failModeChange = true
+        let controller = makeController(manager: manager, session: session)
+        controller.setKeepDisplayAwake(wasAwake)
+        let originalIDs = manager.activeIDs
+
+        await controller.setKeepDisplayAwakeIncludingLidClose(true)
+
+        #expect(!session.isActive)
+        #expect(controller.keepDisplayAwake == wasAwake)
+        #expect(manager.activeIDs == originalIDs)
+        #expect(controller.displayAwakeError != nil)
+        #expect(!controller.isChangingDisplayAwake)
+    }
+
+    @Test
+    func failedManualPromotionPreservesAnExistingTimedSession() async throws {
+        let manager = FakePowerAssertionManager()
+        let session = FakeLidClosedDisplaySession()
+        let clock = ManualTimedIdleSleepScheduler()
+        let controller = makeController(manager: manager, session: session, clock: clock)
+        controller.setTimedIdleSleepPreventionEnabled(true)
+        #expect(await controller.startTimedIdleSleepPrevention(for: 1_800))
+        let deadline = try #require(controller.timedIdleSleepDeadline)
+        let originalIDs = manager.activeIDs
+        session.failModeChange = true
+
+        await controller.setKeepDisplayAwakeIncludingLidClose(true)
+
+        #expect(session.currentMode == .timed)
+        #expect(!controller.keepDisplayAwake)
+        #expect(controller.timedIdleSleepDeadline == deadline)
+        #expect(manager.activeIDs == originalIDs)
+        #expect(controller.displayAwakeError != nil)
+        await controller.cancelTimedIdleSleepPrevention()
+        #expect(!session.isActive)
+        #expect(manager.activeIDs.isEmpty)
+    }
+
     @Test(arguments: [false, true])
     func lateRestoreCannotOverwriteANewerAutomaticDisplayRequest(failStop: Bool) async {
         let manager = FakePowerAssertionManager()
@@ -1092,6 +1167,7 @@ private final class FakeLidClosedDisplaySession: LidClosedDisplaySession, @unche
     private var mode: LidClosedDisplaySessionMode?
     private var startCount = 0
     var failStart = false
+    var failModeChange = false
     var failStop = false
     var beforeStop: (@Sendable () -> Void)?
     var afterModeChange: (@Sendable () -> Void)?
@@ -1110,7 +1186,7 @@ private final class FakeLidClosedDisplaySession: LidClosedDisplaySession, @unche
 
     func setMode(_ mode: LidClosedDisplaySessionMode) throws {
         try lock.withLock {
-            guard self.mode != nil else { throw CocoaError(.fileWriteUnknown) }
+            guard self.mode != nil, !failModeChange else { throw CocoaError(.fileWriteUnknown) }
             self.mode = mode
         }
         afterModeChange?()
@@ -1127,6 +1203,46 @@ private final class FakeLidClosedDisplaySession: LidClosedDisplaySession, @unche
     func cancel() {
         lock.withLock { mode = nil }
     }
+}
+
+private struct SleepPolicyFixture {
+    let directory: URL
+    let state: URL
+    let launcher: LidClosedDisplaySessionProcess
+
+    init(initiallyDisabled: Bool) throws {
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-sleep-policy-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        let pmset = directory.appendingPathComponent("pmset")
+        state = pmset.appendingPathExtension("state")
+        try Data((initiallyDisabled ? "1" : "0").utf8).write(to: state)
+        let commands = #"""
+        #!/bin/sh
+        case "$*" in
+            '-g') printf 'System-wide power settings:\n SleepDisabled %s\nCurrently in use:\n' "$(/bin/cat "$0.state")" ;;
+            '-a disablesleep 0') printf 0 > "$0.state" ;;
+            '-a disablesleep 1') printf 1 > "$0.state" ;;
+            *) exit 1 ;;
+        esac
+        """#
+        try Data(commands.utf8).write(to: pmset)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: pmset.path)
+        let script = PMSetLidClosedDisplaySession.script
+            .replacingOccurrences(of: "/usr/bin/sudo -n -- ", with: "")
+            .replacingOccurrences(of: "/usr/bin/pmset", with: "'\(pmset.path)'")
+        try #require(!script.contains("/usr/bin/sudo") && !script.contains("/usr/bin/pmset"))
+        let lock = directory.appendingPathComponent("system-executable")
+        try Data().write(to: lock)
+        launcher = LidClosedDisplaySessionProcess(script: script, lockPath: lock.path)
+    }
+
+    func sleepDisabled() throws -> Bool {
+        let value = try String(contentsOf: state, encoding: .utf8)
+        try #require(value == "0" || value == "1")
+        return value == "1"
+    }
+
+    func remove() { try? FileManager.default.removeItem(at: directory) }
 }
 
 @MainActor
