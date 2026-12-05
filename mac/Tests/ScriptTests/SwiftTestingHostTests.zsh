@@ -9,6 +9,7 @@ python3 - "$ROOT" "$TEST_ROOT" <<'PYTHON'
 from pathlib import Path
 import json
 import os
+import select
 import subprocess
 import sys
 
@@ -42,6 +43,23 @@ struct RunLoopStopFixtureTests {
             }
         }
         #expect(ProcessInfo.processInfo.environment["SWIFT_TEST_HOST_EXPECT_FAILURE"] != "1")
+    }
+}
+
+struct PreferencesIsolationFixtureTests {
+    @Test
+    func concurrentHostsKeepTheirOwnPreferences() {
+        let value = ProcessInfo.processInfo.environment["SWIFT_TEST_PREFERENCES_VALUE"]!
+        let defaults = UserDefaults.standard
+        let key = "zisla-test-preferences-isolation"
+        defer { defaults.removeObject(forKey: key); defaults.synchronize() }
+        defaults.set(value, forKey: key)
+        defaults.synchronize()
+        print("PREFERENCES READY")
+        fflush(stdout)
+        _ = readLine()
+        defaults.synchronize()
+        #expect(defaults.string(forKey: key) == value)
     }
 }
 """)
@@ -80,5 +98,30 @@ for fail in (False, True):
 missing = subprocess.run([str(host), "--test-bundle-path", str(temporary / "missing.xctest")],
     env=environment, capture_output=True, text=True, timeout=10)
 assert missing.returncode == 1 and "missing.xctest" in missing.stderr, missing.stdout + missing.stderr
-print("PASS: 4 Swift Testing host cases cover discovery, repeated main-loop stops, failure status, and bundle-load errors")
+
+processes = []
+try:
+    for value in ("first", "second"):
+        preferences_home = temporary / value
+        preferences_home.mkdir()
+        process = subprocess.Popen(command + ["--filter", "PreferencesIsolationFixtureTests"],
+            env=dict(environment, HOME=str(preferences_home), CFFIXED_USER_HOME=str(preferences_home),
+                SWIFT_TEST_PREFERENCES_VALUE=value),
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0)
+        processes.append(process)
+        output = b""
+        while b"PREFERENCES READY\n" not in output:
+            assert select.select([process.stdout], [], [], 10)[0], "Preference fixture did not become ready"
+            chunk = os.read(process.stdout.fileno(), 4096)
+            assert chunk, output.decode()
+            output += chunk
+    for process in processes:
+        output, _ = process.communicate(b"\n", timeout=10)
+        assert process.returncode == 0, output.decode()
+finally:
+    for process in processes:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=5)
+print("PASS: 5 Swift Testing host cases cover discovery, repeated main-loop stops, failure status, bundle-load errors, and concurrent preference isolation")
 PYTHON

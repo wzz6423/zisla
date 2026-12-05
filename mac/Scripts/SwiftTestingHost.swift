@@ -5,6 +5,8 @@ import Testing
 @main
 struct SwiftTestingHost {
     static func main() {
+        // cfprefsd shares preferences across workers despite their isolated homes.
+        setenv("__CFPREFERENCES_AVOID_DAEMON", "1", 1)
         var arguments = CommandLine.arguments.makeIterator()
         while let argument = arguments.next() {
             if argument == "--test-bundle-path", let path = arguments.next() {

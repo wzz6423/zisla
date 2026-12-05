@@ -206,6 +206,12 @@ struct SettingsSplitViewTests {
         let split = try fixture.controller()
         let sidebarHost = split.splitViewItems[0].viewController.view
         let scroll = try #require(fixture.descendants(in: sidebarHost).compactMap { $0 as? NSScrollView }.first)
+        if selection == .keyboardSound {
+            let document = try #require(scroll.documentView)
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: max(0, document.bounds.height - scroll.contentView.bounds.height)))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            await fixture.layout()
+        }
         let scroller = try #require(scroll.verticalScroller as? ThinScroller)
         #expect(scroll.scrollerStyle == .legacy && !scroller.isHidden)
         #expect(scroller.knobProportion > 0 && scroller.knobProportion < 1)
