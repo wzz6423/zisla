@@ -383,7 +383,7 @@ export const ptBR = createCatalog({
         "summary": "Edite uma captura ou gravação e exporte o resultado.",
         "entry": "Barra de menus → Captura/Gravação; Ajustes → Gravação → Estúdio.",
         "steps": [
-          "Capture uma região ou janela e edite, copie, salve ou guarde na prateleira.",
+          "Capture uma região ou janela e edite, copie, salve ou guarde na prateleira. As setas usam o estilo “Afunilado” por padrão. O seletor de estilo mostra “Afunilado” à esquerda e “Linha” à direita.",
           "A opção “Manter capturas guardadas editáveis” vem ativada por padrão. Escolha “Continuar editando” no cartão da captura na prateleira. “Aplicar edições” atualiza o mesmo item e mantém o editor aberto. Quando o ajuste está ativado, a imagem original e as anotações ficam neste Mac. Excluir a captura guardada também exclui esses dados. A cópia e a exportação usam o PNG final. Ao desativar o ajuste, novas capturas são guardadas apenas em PNG. Os originais já guardados são mantidos. Use “Conta-gotas” para capturar uma cor e copiar seu código HEX. A Ilha Dinâmica mostra “Copiado para a área de transferência” após a cópia da imagem ou da cor.",
           "Escolha tela, janela ou região e ative só as fontes de áudio/câmera necessárias.",
           "Pare, edite e visualize no estúdio, depois exporte o formato escolhido."

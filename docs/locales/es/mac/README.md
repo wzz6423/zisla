@@ -111,6 +111,8 @@ Ajustes → Ubicación de guardado elige carpetas independientes para descargas,
 
 ### Atajos y almacenamiento de capturas
 
+Las flechas usan «Cónico» de forma predeterminada. El selector de estilo muestra «Cónico» a la izquierda y «Línea» a la derecha.
+
 La acción **Guardar en bandeja** está entre **Fijar** y **Copiar**. Conserva la imagen final editada, incluidas anotaciones y capturas con desplazamiento completas, en Transferencia sin copiarla al portapapeles. PNG y metadatos, incluidos aplicación original y hora, se guardan localmente en SQLite y sobreviven al reinicio. **Capturas guardadas** solo muestra esas tarjetas.
 
 «Conservar capturas editables» está activado de forma predeterminada. Elige «Seguir editando» en la tarjeta de la captura en la bandeja. «Aplicar cambios» actualiza el mismo elemento y mantiene abierto el editor. Al activar la opción, la imagen original y las anotaciones se guardan en este Mac. Al eliminar la captura guardada también se eliminan esos datos. La copia y la exportación usan el PNG final. Si desactivas la opción, las nuevas capturas se guardan solo en PNG y se conservan los originales anteriores. Usa «Cuentagotas» para elegir un color y copiar su código HEX. Al copiar la imagen o un color, la Isla dinámica muestra «Copiado en el portapapeles».

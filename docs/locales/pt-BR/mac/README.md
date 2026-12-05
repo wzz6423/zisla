@@ -111,6 +111,8 @@ Ajustes → Local de salvamento seleciona pastas separadas para downloads, captu
 
 ### Atalhos e armazenamento de capturas
 
+As setas usam o estilo “Afunilado” por padrão. O seletor de estilo mostra “Afunilado” à esquerda e “Linha” à direita.
+
 A ação **Guardar na bandeja** da barra de captura fica entre **Fixar** e **Copiar**. Ela guarda a imagem final editada, incluindo anotações e capturas roláveis concluídas, na bandeja de transferência sem copiá-la para a área de transferência. O PNG e os metadados de captura, incluindo a aplicação de origem e o horário, ficam armazenados localmente em SQLite e sobrevivem a reinícios. A categoria **Capturas guardadas** mostra somente esses cartões.
 
 A opção “Manter capturas guardadas editáveis” vem ativada por padrão. Escolha “Continuar editando” no cartão da captura na prateleira. “Aplicar edições” atualiza o mesmo item e mantém o editor aberto. Quando o ajuste está ativado, a imagem original e as anotações ficam neste Mac. Excluir a captura guardada também exclui esses dados. A cópia e a exportação usam o PNG final. Ao desativar o ajuste, novas capturas são guardadas apenas em PNG. Os originais já guardados são mantidos. Use “Conta-gotas” para capturar uma cor e copiar seu código HEX. A Ilha Dinâmica mostra “Copiado para a área de transferência” após a cópia da imagem ou da cor.

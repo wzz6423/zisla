@@ -111,6 +111,8 @@ Impostazioni → Posizione di salvataggio separa download, screenshot, immagini,
 
 ### Screenshot: scorciatoie e conservazione
 
+Le frecce usano lo stile «Rastremato» per impostazione predefinita. Il selettore mostra «Rastremato» a sinistra e «Linea» a destra.
+
 **Conserva** è tra **Fissa** e **Copia** e salva nello scaffale l'immagine modificata finale, con annotazioni e catture scorrevoli completate, senza copiarla negli appunti. PNG e metadati, tra cui app originale e ora, sono in SQLite locale e sopravvivono al riavvio. La categoria **Screenshot conservati** mostra solo queste schede.
 
 L’opzione «Mantieni modificabili le istantanee conservate» è attiva per impostazione predefinita. Scegli «Continua a modificare» sulla scheda dell’istantanea nello scaffale. «Applica modifiche» aggiorna lo stesso elemento e lascia aperto l’editor. Quando l’opzione è attiva, l’immagine originale e le annotazioni restano su questo Mac. Eliminando l’istantanea conservata, elimini anche questi dati. La copia e l’esportazione usano il PNG finale. Disattivando l’opzione, le nuove istantanee vengono conservate solo in PNG. Le immagini originali già archiviate restano sul Mac. Usa «Contagocce» per campionare un colore e copiarne il codice HEX. L’Isola dinamica mostra «Copiato negli appunti» dopo aver copiato l’immagine o un colore.

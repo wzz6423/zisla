@@ -111,6 +111,8 @@ Réglages → Emplacement d'enregistrement sélectionne des dossiers distincts p
 
 ### Raccourcis et conservation des captures d'écran
 
+Les flèches utilisent le style « Effilé » par défaut. Le sélecteur affiche « Effilé » à gauche et « Ligne » à droite.
+
 L'action **Conserver** de la barre d'outils de capture se trouve entre **Épingler** et **Copier**. Elle conserve l'image finale modifiée, annotations et captures défilantes terminées comprises, dans le plateau de transfert sans la copier dans le presse-papiers. Le PNG et les métadonnées, dont l'application d'origine et l'heure de capture, sont stockés localement dans SQLite et persistent après redémarrage. La catégorie **Captures conservées** ne montre que ces cartes.
 
 L’option « Garder les captures mises de côté modifiables » est activée par défaut. Choisissez « Poursuivre l’édition » sur la carte de la capture dans l’étagère. « Appliquer les modifications » met à jour le même élément et laisse l’éditeur ouvert. Si cette option est activée, l’image d’origine et ses annotations restent sur ce Mac. Supprimer la capture mise de côté les supprime aussi. La copie et l’exportation utilisent le PNG final. Une fois l’option désactivée, les nouvelles captures mises de côté sont enregistrées uniquement en PNG. Les images d’origine déjà enregistrées restent disponibles. Utilisez « Pipette » pour prélever une couleur et copier son code HEX. La Dynamic Island affiche « Copié dans le presse-papiers » après la copie de l’image ou d’une couleur.

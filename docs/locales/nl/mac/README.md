@@ -111,6 +111,8 @@ Instellingen → Opslaglocatie biedt afzonderlijke mappen voor downloads, scherm
 
 ### Schermafbeeldingstoetsen en bewaren
 
+Pijlen gebruiken standaard de stijl ‘Taps’. De stijlkiezer toont ‘Taps’ links en ‘Lijn’ rechts.
+
 **Bewaren** staat tussen **Vastzetten** en **Kopiëren**. Het bewaart het eindbeeld met annotaties en voltooide scrollopnames op de plank zonder te kopiëren. PNG en metadata, waaronder bronapp en tijd, staan lokaal in SQLite en overleven herstart. De aparte categorie bevat alleen deze kaarten.
 
 ‘Bewaarde schermafbeeldingen bewerkbaar houden’ staat standaard aan. Kies ‘Verder bewerken’ op de kaart van de schermafbeelding op de plank. ‘Bewerkingen toepassen’ werkt hetzelfde item bij en laat de editor open. Wanneer de optie aanstaat, blijven de oorspronkelijke afbeelding en de annotaties op deze Mac. Verwijder je de afbeelding van de legplank, dan worden beide verwijderd. Kopiëren en exporteren gebruiken de afgewerkte PNG. Als je de optie uitschakelt, worden nieuwe schermafbeeldingen alleen als PNG bewaard. Eerder bewaarde originelen blijven behouden. Gebruik ‘Pipet’ om een kleur te kiezen en de HEX-code te kopiëren. Het Dynamic Island toont ‘Naar het klembord gekopieerd’ nadat je de afbeelding of een kleur hebt gekopieerd.

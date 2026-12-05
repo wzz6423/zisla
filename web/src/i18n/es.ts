@@ -383,7 +383,7 @@ export const es = createCatalog({
         "summary": "Edita una captura o grabación y exporta el resultado.",
         "entry": "Barra de menús → Captura/Grabación; Ajustes → Grabación → Estudio.",
         "steps": [
-          "Captura una región o ventana; edita, copia, guarda o deposita en la bandeja.",
+          "Captura una región o ventana; edita, copia, guarda o deposita en la bandeja. Las flechas usan «Cónico» de forma predeterminada. El selector de estilo muestra «Cónico» a la izquierda y «Línea» a la derecha.",
           "«Conservar capturas editables» está activado de forma predeterminada. Elige «Seguir editando» en la tarjeta de la captura en la bandeja. «Aplicar cambios» actualiza el mismo elemento y mantiene abierto el editor. Al activar la opción, la imagen original y las anotaciones se guardan en este Mac. Al eliminar la captura guardada también se eliminan esos datos. La copia y la exportación usan el PNG final. Si desactivas la opción, las nuevas capturas se guardan solo en PNG y se conservan los originales anteriores. Usa «Cuentagotas» para elegir un color y copiar su código HEX. Al copiar la imagen o un color, la Isla dinámica muestra «Copiado en el portapapeles».",
           "Elige pantalla, ventana o región y activa solo las fuentes de audio/cámara necesarias.",
           "Detén la grabación, edita y previsualiza en el estudio, y exporta el formato elegido."

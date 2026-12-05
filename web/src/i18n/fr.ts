@@ -405,7 +405,7 @@ export const fr: SiteContent = {
         "summary": "Modifiez une capture ou un enregistrement, puis exportez.",
         "entry": "Barre de menus → Capture/Enregistrement ; Réglages → Enregistrement → Studio.",
         "steps": [
-          "Capturez une région ou une fenêtre ; modifiez, copiez, sauvegardez ou rangez-la.",
+          "Capturez une région ou une fenêtre ; modifiez, copiez, sauvegardez ou rangez-la. Les flèches utilisent le style « Effilé » par défaut. Le sélecteur affiche « Effilé » à gauche et « Ligne » à droite.",
           "L’option « Garder les captures mises de côté modifiables » est activée par défaut. Choisissez « Poursuivre l’édition » sur la carte de la capture dans l’étagère. « Appliquer les modifications » met à jour le même élément et laisse l’éditeur ouvert. Si cette option est activée, l’image d’origine et ses annotations restent sur ce Mac. Supprimer la capture mise de côté les supprime aussi. La copie et l’exportation utilisent le PNG final. Une fois l’option désactivée, les nouvelles captures mises de côté sont enregistrées uniquement en PNG. Les images d’origine déjà enregistrées restent disponibles. Utilisez « Pipette » pour prélever une couleur et copier son code HEX. La Dynamic Island affiche « Copié dans le presse-papiers » après la copie de l’image ou d’une couleur.",
           "Choisissez écran, fenêtre ou région et activez uniquement les sources audio/caméra nécessaires.",
           "Arrêtez, montez et prévisualisez dans le studio, puis exportez au format choisi."

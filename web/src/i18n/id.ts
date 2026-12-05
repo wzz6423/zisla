@@ -273,7 +273,7 @@ export const id = createCatalog({
         "summary": "Edit tangkapan atau rekaman lalu ekspor hasilnya.",
         "entry": "Bilah menu → Tangkapan/Rekaman; Pengaturan → Rekaman → Studio.",
         "steps": [
-          "Tangkap area atau jendela; edit, salin, simpan, atau taruh di rak.",
+          "Tangkap area atau jendela; edit, salin, simpan, atau taruh di rak. Panah menggunakan gaya “Meruncing” secara bawaan. Pemilih gaya menampilkan “Meruncing” di kiri dan “Garis” di kanan.",
           "Opsi “Simpan tangkapan layar agar bisa diedit lagi” aktif secara default. Pilih “Lanjutkan edit” pada kartu tangkapan layar di rak. “Terapkan edit” memperbarui item yang sama dan membiarkan editor tetap terbuka. Saat opsi aktif, gambar asli dan anotasi disimpan di Mac ini. Menghapus tangkapan layar juga menghapus keduanya. Penyalinan dan ekspor menggunakan PNG hasil edit. Jika opsi dinonaktifkan, tangkapan layar baru hanya disimpan sebagai PNG. Gambar asli yang sudah tersimpan tetap ada. Gunakan “Pipet warna” untuk mengambil sampel warna dan menyalin kode HEX-nya. Pulau Dinamis menampilkan “Disalin ke clipboard” setelah gambar atau warna disalin.",
           "Pilih layar, jendela, atau area dan aktifkan hanya sumber audio/kamera yang perlu.",
           "Hentikan, edit dan pratinjau di studio, lalu ekspor format pilihan."
