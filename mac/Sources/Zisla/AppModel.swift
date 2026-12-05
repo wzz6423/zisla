@@ -3235,7 +3235,7 @@ final class AppModel: ObservableObject {
 
         var arguments = ["-c", "-k", "--sequesterRsrc"]
         if isDirectory.boolValue { arguments.append("--keepParent") }
-        arguments += [source.lastPathComponent, destination.path]
+        arguments += ["./" + source.lastPathComponent, destination.path]
         do {
             let output = try await AIAgentProcessRunner.run(
                 executableURL: URL(fileURLWithPath: "/usr/bin/ditto"),
