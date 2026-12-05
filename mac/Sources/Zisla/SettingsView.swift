@@ -3190,7 +3190,15 @@ struct SettingsView: View {
     }
 
     private var saveLocationsContent: some View {
-        settingsGroup("默认保存位置") {
+        settingsGroup("默认保存位置", headerAction: {
+            Button(AppLocalization.text("恢复默认位置")) {
+                model.saveLocations.resetToDefaults()
+            }
+            .buttonStyle(.bordered)
+            .keepsIntrinsicWidth()
+            .padding(.trailing, 4)
+            .settingsSearchAnchor(.row(AppLocalization.string("恢复默认位置", locale: locale)))
+        }) {
             ForEach(SaveLocation.allCases) { location in
                 if location != SaveLocation.allCases.first { rowDivider }
                 settingRow(
@@ -3209,16 +3217,6 @@ struct SettingsView: View {
                                                                [AppLocalization.string(location.title, locale: locale)]))
                 }
             }
-            HStack {
-                Spacer()
-                Button(AppLocalization.text("恢复默认位置")) {
-                    model.saveLocations.resetToDefaults()
-                }
-                .buttonStyle(.bordered)
-                .keepsIntrinsicWidth()
-                .settingsSearchAnchor(.row(AppLocalization.string("恢复默认位置", locale: locale)))
-            }
-            .padding(.top, 12)
         }
     }
 
@@ -4725,13 +4723,18 @@ struct SettingsView: View {
         .accessibilityLabel(AppLocalization.text("在浏览器中打开 %@", AppLocalization.text(title)))
     }
 
-    private func settingsGroup<Content: View>(
+    private func settingsGroup<HeaderAction: View, Content: View>(
         _ title: String,
+        @ViewBuilder headerAction: () -> HeaderAction = { EmptyView() },
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            AppLocalizedText(title)
-                .font(.system(size: 13, weight: .semibold))
+            HStack {
+                AppLocalizedText(title)
+                    .font(.system(size: 13, weight: .semibold))
+                Spacer()
+                headerAction()
+            }
             VStack(spacing: 0) {
                 content()
             }

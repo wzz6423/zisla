@@ -132,13 +132,10 @@ struct ScreenRecordingOutputDirectorySettingsTests {
         let button = try #require(content.range(of: "Button(AppLocalization.text(\"恢复默认位置\"))"),
                                   "The save-location page must offer one reset action")
         #expect(content.components(separatedBy: "Button(AppLocalization.text(\"恢复默认位置\"))").count == 2)
-        let bodyStart = try #require(content[loop.upperBound...].firstIndex(of: "{"))
-        var depth = 1
-        let loopEnd = try #require(content[content.index(after: bodyStart)...].firstIndex { character in
-            depth += character == "{" ? 1 : character == "}" ? -1 : 0
-            return depth == 0
-        })
-        #expect(button.lowerBound > loopEnd, "The reset button must sit outside the per-location loop")
+        #expect(button.lowerBound < loop.lowerBound,
+                "The reset button must sit in the group header above the location rows")
+        #expect(content[button.lowerBound..<loop.lowerBound].contains(".padding(.trailing, 4)"),
+                "The header action must share the location rows' trailing inset")
         #expect(content.contains("model.saveLocations.resetToDefaults()"))
         #expect(content.contains(".settingsSearchAnchor(.row(AppLocalization.string(\"恢复默认位置\", locale: locale)))"),
                 "The reset action must be reachable through settings search")
