@@ -656,6 +656,7 @@ export const th = createCatalog({
     previewChannelLabel: 'ช่อง Preview',
     tagline: 'โอเพนซอร์ส เนทีฟ และอยู่ในการควบคุมของคุณ',
   },
+  pageLoadError: { message: "ไม่สามารถโหลดหน้านี้ได้ โปรดโหลดหน้าใหม่เพื่อลองอีกครั้ง", reloadLabel: "โหลดใหม่" },
   common: { copyCommandTitle: 'คัดลอกคำสั่ง', copiedAriaLabel: 'คัดลอกแล้ว' },
   toast: { runCommandCopied: 'คัดลอกคำสั่งรันแล้ว', zislactlCopied: 'คัดลอกคำสั่ง zislactl แล้ว', brewCommandCopied: 'คัดลอกคำสั่งติดตั้ง Homebrew แล้ว' },
 });

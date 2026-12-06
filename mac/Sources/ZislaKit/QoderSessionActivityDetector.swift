@@ -466,7 +466,7 @@ public final class QoderSessionActivityDetector: AIActivityDetecting {
                 else { return }
                 records.append(StructuredRecord(
                     root: root,
-                    timestamp: Self.parseTimestamp(root["ts"] ?? root["timestamp"])
+                    timestamp: ISO8601TimestampParser.parse(root["ts"] ?? root["timestamp"])
                         ?? candidate.modificationDate,
                     sequence: Self.intValue(root["seq"]) ?? lineNumber,
                     filePath: candidate.url.path,
@@ -765,27 +765,10 @@ public final class QoderSessionActivityDetector: AIActivityDetecting {
         // e.g. 2026-07-19T01:00:00.000Z ... or 2026-07-19T01:00:00.000+08:00
         let trimmed = line.trimmingCharacters(in: .whitespaces)
         guard let space = trimmed.firstIndex(of: " ") else {
-            return parseTimestamp(trimmed)
+            return ISO8601TimestampParser.parse(trimmed)
         }
         let prefix = String(trimmed[..<space])
-        return parseTimestamp(prefix)
-    }
-
-    private static func parseTimestamp(_ value: Any?) -> Date? {
-        if let string = value as? String {
-            if let date = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(string) {
-                return date
-            }
-            return try? Date.ISO8601FormatStyle().parse(string)
-        }
-        if let number = value as? NSNumber {
-            let double = number.doubleValue
-            if double > 1_000_000_000_000 {
-                return Date(timeIntervalSince1970: double / 1000)
-            }
-            return Date(timeIntervalSince1970: double)
-        }
-        return nil
+        return ISO8601TimestampParser.parse(prefix)
     }
 
     private static func intValue(_ value: Any?) -> Int? {

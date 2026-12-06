@@ -27,6 +27,10 @@ timeout_text = os.environ.get("SWIFT_TEST_SUITE_TIMEOUT", "600")
 if not re.fullmatch(r"[1-9][0-9]*", timeout_text):
     sys.exit("SWIFT_TEST_SUITE_TIMEOUT must be a positive integer")
 suite_timeout = int(timeout_text)
+preparation_timeout_text = os.environ.get("SWIFT_TEST_PREPARATION_TIMEOUT", "600")
+if not re.fullmatch(r"[1-9][0-9]*", preparation_timeout_text):
+    sys.exit("SWIFT_TEST_PREPARATION_TIMEOUT must be a positive integer")
+preparation_timeout = int(preparation_timeout_text)
 try:
     shard_count = int(os.environ.get("SWIFT_TEST_SHARD_COUNT", "1"))
     shard_index = int(os.environ.get("SWIFT_TEST_SHARD_INDEX", "0"))
@@ -75,7 +79,12 @@ def capture(command, environment=None):
     with tempfile.TemporaryFile(mode="w+") as output:
         process = subprocess.Popen(command, env=environment, stdout=output, start_new_session=True)
         try:
-            result = process.wait()
+            try:
+                result = process.wait(timeout=preparation_timeout)
+            except subprocess.TimeoutExpired:
+                print(f"Swift test preparation timed out after {preparation_timeout} seconds: {command[0]}",
+                      file=sys.stderr, flush=True)
+                sys.exit(124)
             if result:
                 sys.exit(result if result > 0 else 128 - result)
             output.seek(0)

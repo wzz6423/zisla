@@ -150,6 +150,8 @@ Yükseltmede değiştirilmemiş eski düzenler, önceki Sabitle/Sakla dahil, bir
 
 ## Hızlı başlangıç
 
+Aksi belirtilmedikçe aşağıdaki SwiftPM ve `Scripts/` komutlarını `mac/` dizininden çalıştırın.
+
 ### Ortam
 
 - Uygulamayı çalıştırmak için macOS 14 veya sonrası

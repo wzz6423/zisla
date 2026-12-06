@@ -49,7 +49,7 @@ public enum MarkdownImageInliner {
 
     /// Scans all `<img>` tags in the HTML and rewrites local file src values to data URLs; others are left unchanged.
     public static func inlineLocalImages(in html: String) -> String {
-        replace(html, pattern: #"(?i)<img\b([^>]*)>"#) { match, _ in
+        MarkdownRegexReplacement.replace(html, pattern: #"(?i)<img\b([^>]*)>"#) { match in
             let attrs = match[1]
             guard let regex = try? NSRegularExpression(pattern: #"(?i)\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)')"#),
                   let srcMatch = regex.firstMatch(
@@ -192,30 +192,5 @@ public enum MarkdownImageInliner {
         CGImageDestinationAddImage(dest, cgImage, destOptions as CFDictionary)
         guard CGImageDestinationFinalize(dest) else { return nil }
         return mutable as Data
-    }
-
-    // MARK: - Regex replacement
-
-    /// Simple back-to-front regex replacement helper (same behavior as `MarkdownHTMLRenderer.replace`).
-    private static func replace(
-        _ string: String,
-        pattern: String,
-        _ handler: ([String], String) -> String
-    ) -> String {
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return string }
-        let ns = string as NSString
-        let matches = regex.matches(in: string, range: NSRange(string.startIndex..., in: string))
-        var result = string
-        for match in matches.reversed() {
-            let whole = ns.substring(with: match.range)
-            var groups: [String] = [whole]
-            for i in 1..<match.numberOfRanges {
-                let range = match.range(at: i)
-                groups.append(range.location == NSNotFound ? "" : ns.substring(with: range))
-            }
-            let replacement = handler(groups, whole)
-            result = (result as NSString).replacingCharacters(in: match.range, with: replacement)
-        }
-        return result
     }
 }

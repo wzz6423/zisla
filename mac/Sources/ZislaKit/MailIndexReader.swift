@@ -135,15 +135,15 @@ struct MailIndexReader: Sendable {
             stepResult = sqlite3_step(statement)
             if stepResult == SQLITE_ROW {
                 let messageID = sqlite3_column_int64(statement, 0)
-                guard let mailboxURL = stringColumn(statement, 6) else { continue }
+                guard let mailboxURL = SQLiteTextColumn.string(from: statement, at: 6) else { continue }
                 let account = accountDetails(forMailboxURL: mailboxURL)
 
-                let subject = stringColumn(statement, 2) ?? ""
-                let summary = stringColumn(statement, 3) ?? ""
+                let subject = SQLiteTextColumn.string(from: statement, at: 2) ?? ""
+                let summary = SQLiteTextColumn.string(from: statement, at: 3) ?? ""
                 rows.append(MailScriptRow(
                     accountName: account.name,
                     messageID: String(messageID),
-                    sender: stringColumn(statement, 1) ?? "",
+                    sender: SQLiteTextColumn.string(from: statement, at: 1) ?? "",
                     subject: subject,
                     body: summary.isEmpty ? subject : summary,
                     receivedAt: Date(timeIntervalSince1970: Double(sqlite3_column_int64(statement, 4))),
@@ -175,7 +175,7 @@ struct MailIndexReader: Sendable {
         var stepResult = sqlite3_step(statement)
         while stepResult == SQLITE_ROW {
             let rowID = sqlite3_column_int64(statement, 0)
-            if rowID > 0, let mailboxURL = stringColumn(statement, 1) {
+            if rowID > 0, let mailboxURL = SQLiteTextColumn.string(from: statement, at: 1) {
                 let account = accountDetails(forMailboxURL: mailboxURL)
                 mailboxes.append(MailboxDetails(
                     rowID: rowID,
@@ -199,14 +199,6 @@ struct MailIndexReader: Sendable {
             return false
         }
         return mailboxName.caseInsensitiveCompare("INBOX") == .orderedSame
-    }
-
-    private func stringColumn(_ statement: OpaquePointer?, _ index: Int32) -> String? {
-        guard sqlite3_column_type(statement, index) != SQLITE_NULL,
-              let value = sqlite3_column_text(statement, index) else {
-            return nil
-        }
-        return String(cString: value)
     }
 
     private func accountDetails(forMailboxURL mailboxURL: String) -> (name: String, emailAddresses: Set<String>) {

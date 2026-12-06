@@ -788,6 +788,7 @@ export const ptBR = createCatalog({
     previewChannelLabel: 'Canal Preview',
     tagline: 'Código aberto, nativo e sob seu controle.',
   },
+  pageLoadError: { message: "Não foi possível carregar esta página. Recarregue-a para tentar novamente.", reloadLabel: "Recarregar" },
   common: {
     copyCommandTitle: 'Copiar comando',
     copiedAriaLabel: 'Copiado',

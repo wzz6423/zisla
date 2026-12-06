@@ -788,6 +788,7 @@ export const it = createCatalog({
     previewChannelLabel: 'Canale Preview',
     tagline: 'Open source, nativo e sotto il tuo controllo.',
   },
+  pageLoadError: { message: "Impossibile caricare la pagina. Ricaricala per riprovare.", reloadLabel: "Ricarica" },
   common: {
     copyCommandTitle: 'Copia comando',
     copiedAriaLabel: 'Copiato',

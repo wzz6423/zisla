@@ -150,6 +150,8 @@ Na atualização, os layouts antigos não modificados, incluindo o antigo layout
 
 ## Início rápido
 
+Salvo indicação em contrário, execute os comandos SwiftPM e `Scripts/` abaixo no diretório `mac/`.
+
 ### Ambiente
 
 - macOS 14 ou posterior para executar o app

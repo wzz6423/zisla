@@ -28,6 +28,11 @@ public enum DownloadServiceError: Error, Equatable, Sendable {
     case missingCompletedFile
     case unsafeCompletedFile(String)
     case completedFileDoesNotExist(String)
+
+    public var processDiagnostic: String? {
+        guard case let .processFailed(_, diagnostic) = self else { return nil }
+        return diagnostic
+    }
 }
 
 enum DownloadProcessEnvironment {
@@ -577,10 +582,7 @@ public actor DownloadService {
         _ error: Error,
         urlString: String
     ) -> Bool {
-        guard let error = error as? DownloadServiceError,
-              case let .processFailed(_, diagnostic) = error else {
-            return false
-        }
+        guard let diagnostic = (error as? DownloadServiceError)?.processDiagnostic else { return false }
         return DownloadFailureDiagnostics.requiresBrowserCookies(
             rawDiagnostic: diagnostic,
             urlString: urlString
@@ -591,10 +593,7 @@ public actor DownloadService {
         _ error: Error,
         urlString: String
     ) -> Bool {
-        guard let error = error as? DownloadServiceError,
-              case let .processFailed(_, diagnostic) = error else {
-            return false
-        }
+        guard let diagnostic = (error as? DownloadServiceError)?.processDiagnostic else { return false }
         return DownloadFailureDiagnostics.canTryAnotherBrowserCookieSource(
             rawDiagnostic: diagnostic,
             urlString: urlString

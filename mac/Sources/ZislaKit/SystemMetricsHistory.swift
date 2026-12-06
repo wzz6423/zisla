@@ -302,14 +302,14 @@ public final class SystemMetricsHistoryDatabase: SystemMetricsHistoryPersisting,
             nil
         )
         guard result == SQLITE_OK, let opened else {
-            let message = sqliteMessage(opened, fallback: "system metrics history database could not be opened")
+            let message = SQLiteErrorMessage.string(for: opened, fallback: "system metrics history database could not be opened")
             sqlite3_close(opened)
             throw SystemMetricsHistoryDatabaseError(message: message)
         }
         do {
             guard sqlite3_busy_timeout(opened, 1_000) == SQLITE_OK else {
                 throw SystemMetricsHistoryDatabaseError(
-                    message: sqliteMessage(opened, fallback: "system metrics history database could not be configured")
+                    message: SQLiteErrorMessage.string(for: opened, fallback: "system metrics history database could not be configured")
                 )
             }
             try verifyDatabaseFile(of: opened)
@@ -334,7 +334,7 @@ public final class SystemMetricsHistoryDatabase: SystemMetricsHistoryPersisting,
         guard prepared == SQLITE_OK, let statement else {
             sqlite3_finalize(statement)
             throw SystemMetricsHistoryDatabaseError(
-                message: sqliteMessage(database, fallback: "system metrics history file is not a database")
+                message: SQLiteErrorMessage.string(for: database, fallback: "system metrics history file is not a database")
             )
         }
         defer { sqlite3_finalize(statement) }
@@ -343,7 +343,7 @@ public final class SystemMetricsHistoryDatabase: SystemMetricsHistoryPersisting,
         guard stepped == SQLITE_ROW || stepped == SQLITE_DONE else {
             let code = sqlite3_errcode(database)
             throw SystemMetricsHistoryDatabaseError(
-                message: sqliteMessage(database, fallback: "system metrics history file is not a database"),
+                message: SQLiteErrorMessage.string(for: database, fallback: "system metrics history file is not a database"),
                 isNotADatabase: code == SQLITE_NOTADB || code == SQLITE_CORRUPT
             )
         }
@@ -526,7 +526,7 @@ public final class SystemMetricsHistoryDatabase: SystemMetricsHistoryPersisting,
                 break rows
             default:
                 throw SystemMetricsHistoryDatabaseError(
-                    message: sqliteMessage(database, fallback: "system metrics history could not be read")
+                    message: SQLiteErrorMessage.string(for: database, fallback: "system metrics history could not be read")
                 )
             }
         }
@@ -558,7 +558,7 @@ public final class SystemMetricsHistoryDatabase: SystemMetricsHistoryPersisting,
                 break rows
             default:
                 throw SystemMetricsHistoryDatabaseError(
-                    message: sqliteMessage(database, fallback: "system metrics fan readings could not be read")
+                    message: SQLiteErrorMessage.string(for: database, fallback: "system metrics fan readings could not be read")
                 )
             }
         }
@@ -679,7 +679,7 @@ public final class SystemMetricsHistoryDatabase: SystemMetricsHistoryPersisting,
         guard result == SQLITE_OK, let statement else {
             sqlite3_finalize(statement)
             throw SystemMetricsHistoryDatabaseError(
-                message: sqliteMessage(database, fallback: "system metrics history statement could not be prepared")
+                message: SQLiteErrorMessage.string(for: database, fallback: "system metrics history statement could not be prepared")
             )
         }
         return statement
@@ -691,7 +691,7 @@ public final class SystemMetricsHistoryDatabase: SystemMetricsHistoryPersisting,
         defer { sqlite3_free(errorMessage) }
         guard result == SQLITE_OK else {
             let message = errorMessage.map { String(cString: $0) }
-                ?? sqliteMessage(database, fallback: "system metrics history database operation failed")
+                ?? SQLiteErrorMessage.string(for: database, fallback: "system metrics history database operation failed")
             throw SystemMetricsHistoryDatabaseError(message: message)
         }
     }
@@ -734,7 +734,7 @@ public final class SystemMetricsHistoryDatabase: SystemMetricsHistoryPersisting,
     ) throws {
         guard result == expected else {
             throw SystemMetricsHistoryDatabaseError(
-                message: sqliteMessage(database, fallback: "system metrics history database operation failed")
+                message: SQLiteErrorMessage.string(for: database, fallback: "system metrics history database operation failed")
             )
         }
     }
@@ -746,11 +746,6 @@ public final class SystemMetricsHistoryDatabase: SystemMetricsHistoryPersisting,
 
     private func unsignedValue(_ statement: OpaquePointer, index: Int32) -> UInt64 {
         UInt64(clamping: sqlite3_column_int64(statement, index))
-    }
-
-    private func sqliteMessage(_ database: OpaquePointer?, fallback: String) -> String {
-        guard let database, let message = sqlite3_errmsg(database) else { return fallback }
-        return String(cString: message)
     }
 
     private func closeConnection() {

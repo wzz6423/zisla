@@ -11,6 +11,7 @@ struct CommandPaletteLocalizationTests {
             "Zisla/CommandPaletteController.swift",
             "Zisla/CommandPaletteCatalog.swift",
             "Zisla/CommandPaletteWindow.swift",
+            "Zisla/SettingsNavigation.swift",
             "Zisla/SettingsView.swift",
             "ZislaKit/AppleShortcutService.swift",
         ]

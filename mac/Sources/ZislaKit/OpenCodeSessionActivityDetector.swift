@@ -99,7 +99,7 @@ public final class OpenCodeSessionActivityDetector: AIActivityDetecting {
             nil
         )
         guard openResult == SQLITE_OK, let db else {
-            let message = sqliteMessage(db, fallback: AppLocalization.text("无法打开 OpenCode 数据库"))
+            let message = SQLiteErrorMessage.string(for: db, fallback: AppLocalization.text("无法打开 OpenCode 数据库"))
             sqlite3_close(db)
             throw AIStateRepositoryError.storageFailure(message)
         }
@@ -201,7 +201,7 @@ public final class OpenCodeSessionActivityDetector: AIActivityDetecting {
         var stmt: OpaquePointer?
         let prepareResult = sqlite3_prepare_v2(db, sql, -1, &stmt, nil)
         guard prepareResult == SQLITE_OK, let stmt else {
-            let message = sqliteMessage(db, fallback: AppLocalization.text("无法查询 OpenCode 会话"))
+            let message = SQLiteErrorMessage.string(for: db, fallback: AppLocalization.text("无法查询 OpenCode 会话"))
             sqlite3_finalize(stmt)
             throw AIStateRepositoryError.storageFailure(message)
         }
@@ -209,7 +209,7 @@ public final class OpenCodeSessionActivityDetector: AIActivityDetecting {
 
         guard sqlite3_bind_int64(stmt, 1, Int64(maxSessions)) == SQLITE_OK else {
             throw AIStateRepositoryError.storageFailure(
-                sqliteMessage(db, fallback: AppLocalization.text("无法设置 OpenCode 会话查询范围"))
+                SQLiteErrorMessage.string(for: db, fallback: AppLocalization.text("无法设置 OpenCode 会话查询范围"))
             )
         }
 
@@ -217,21 +217,21 @@ public final class OpenCodeSessionActivityDetector: AIActivityDetecting {
         readRows: while true {
             switch sqlite3_step(stmt) {
             case SQLITE_ROW:
-                let id = stringColumn(stmt, 0) ?? ""
-                let title = stringColumn(stmt, 1) ?? "opencode"
+                let id = SQLiteTextColumn.string(from: stmt, at: 0) ?? ""
+                let title = SQLiteTextColumn.string(from: stmt, at: 1) ?? "opencode"
                 let createdAt = sqlite3_column_int64(stmt, 2)
                 let updatedAt = sqlite3_column_int64(stmt, 3)
-                let role = stringColumn(stmt, 4)
+                let role = SQLiteTextColumn.string(from: stmt, at: 4)
                 let completed = sqlite3_column_type(stmt, 5) == SQLITE_NULL
                     ? nil
                     : sqlite3_column_int64(stmt, 5)
                 let latestUserCreated = optionalInt64Column(stmt, 6)
                 let latestAssistantCreated = optionalInt64Column(stmt, 7)
                 let latestAssistantCompleted = optionalInt64Column(stmt, 8)
-                let latestAssistantFinish = stringColumn(stmt, 9)
-                let model = stringColumn(stmt, 10)
-                let variant = stringColumn(stmt, 11)
-                let finish = stringColumn(stmt, 12)
+                let latestAssistantFinish = SQLiteTextColumn.string(from: stmt, at: 9)
+                let model = SQLiteTextColumn.string(from: stmt, at: 10)
+                let variant = SQLiteTextColumn.string(from: stmt, at: 11)
+                let finish = SQLiteTextColumn.string(from: stmt, at: 12)
 
                 guard !id.isEmpty else { continue }
                 rows.append(SessionRow(
@@ -253,7 +253,7 @@ public final class OpenCodeSessionActivityDetector: AIActivityDetecting {
                 break readRows
             default:
                 throw AIStateRepositoryError.storageFailure(
-                    sqliteMessage(db, fallback: AppLocalization.text("无法读取 OpenCode 会话"))
+                    SQLiteErrorMessage.string(for: db, fallback: AppLocalization.text("无法读取 OpenCode 会话"))
                 )
             }
         }
@@ -297,21 +297,9 @@ public final class OpenCodeSessionActivityDetector: AIActivityDetecting {
         return tasks
     }
 
-    private func stringColumn(_ stmt: OpaquePointer?, _ index: Int32) -> String? {
-        guard sqlite3_column_type(stmt, index) != SQLITE_NULL,
-              let cString = sqlite3_column_text(stmt, index) else {
-            return nil
-        }
-        return String(cString: cString)
-    }
-
     private func optionalInt64Column(_ stmt: OpaquePointer?, _ index: Int32) -> Int64? {
         guard sqlite3_column_type(stmt, index) != SQLITE_NULL else { return nil }
         return sqlite3_column_int64(stmt, index)
     }
 
-    private func sqliteMessage(_ database: OpaquePointer?, fallback: String) -> String {
-        guard let database, let message = sqlite3_errmsg(database) else { return fallback }
-        return String(cString: message)
-    }
 }

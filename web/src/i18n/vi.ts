@@ -656,6 +656,7 @@ export const vi = createCatalog({
     previewChannelLabel: 'Kênh Preview',
     tagline: 'Mã nguồn mở, nguyên bản và nằm trong tầm kiểm soát của bạn.',
   },
+  pageLoadError: { message: "Không thể tải trang này. Hãy tải lại để thử lại.", reloadLabel: "Tải lại" },
   common: { copyCommandTitle: 'Sao chép lệnh', copiedAriaLabel: 'Đã sao chép' },
   toast: { runCommandCopied: 'Đã sao chép lệnh chạy mã nguồn', zislactlCopied: 'Đã sao chép lệnh zislactl', brewCommandCopied: 'Đã sao chép lệnh cài đặt Homebrew' },
 });

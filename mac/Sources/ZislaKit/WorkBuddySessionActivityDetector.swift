@@ -111,22 +111,22 @@ public final class WorkBuddySessionActivityDetector: AIActivityDetecting {
         readRows: while true {
             switch sqlite3_step(statement) {
             case SQLITE_ROW:
-                guard let conversationID = stringColumn(statement, 0)?
+                guard let conversationID = SQLiteTextColumn.string(from: statement, at: 0)?
                     .trimmingCharacters(in: .whitespacesAndNewlines),
                     !conversationID.isEmpty,
-                    let rawStatus = stringColumn(statement, 2),
+                    let rawStatus = SQLiteTextColumn.string(from: statement, at: 2),
                     let status = Self.status(forDatabaseValue: rawStatus),
                     let updatedAtMilliseconds = optionalInt64Column(statement, 5) else {
                     continue
                 }
 
-                let title = stringColumn(statement, 1)?
+                let title = SQLiteTextColumn.string(from: statement, at: 1)?
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 tasks.append(AIProgressTask(
                     id: taskIDPrefix + conversationID,
                     provider: provider,
                     title: (title?.isEmpty == false ? title : nil) ?? defaultTitle,
-                    detail: stringColumn(statement, 3),
+                    detail: SQLiteTextColumn.string(from: statement, at: 3),
                     progress: nil,
                     status: status,
                     updatedAt: Date(timeIntervalSince1970: Double(updatedAtMilliseconds) / 1_000),
@@ -173,14 +173,6 @@ public final class WorkBuddySessionActivityDetector: AIActivityDetecting {
         case "error", "failed": .error
         default: nil
         }
-    }
-
-    private func stringColumn(_ statement: OpaquePointer?, _ index: Int32) -> String? {
-        guard sqlite3_column_type(statement, index) != SQLITE_NULL,
-              let value = sqlite3_column_text(statement, index) else {
-            return nil
-        }
-        return String(cString: value)
     }
 
     private func optionalInt64Column(_ statement: OpaquePointer?, _ index: Int32) -> Int64? {

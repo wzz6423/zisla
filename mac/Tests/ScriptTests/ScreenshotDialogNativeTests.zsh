@@ -3,25 +3,27 @@ set -euo pipefail
 
 ROOT="${0:A:h:h:h}"
 EDITOR_SOURCE="${1:-$ROOT/Sources/Zisla/ScreenshotEditorView.swift}"
+EXPORT_SOURCE="${2:-$ROOT/Sources/Zisla/ScreenshotExport.swift}"
 TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/zisla-screenshot-dialog-tests.XXXXXX")"
 trap 'find "$TEST_ROOT" -depth -delete' EXIT
 
 # Native modal loops alter process-wide AppKit state, so use a dedicated window-server host.
-python3 - "$EDITOR_SOURCE" "$ROOT/Sources/ZislaKit/WindowPlacement.swift" "$TEST_ROOT/Dialogs.swift" <<'PYTHON'
+python3 - "$EXPORT_SOURCE" "$EDITOR_SOURCE" "$ROOT/Sources/ZislaKit/WindowPlacement.swift" "$TEST_ROOT/Dialogs.swift" <<'PYTHON'
 from pathlib import Path
 import sys
 
-editor = Path(sys.argv[1]).read_text()
-presentation = '@MainActor\nenum ScreenshotDialogPresentation' + editor.split(
+export = Path(sys.argv[1]).read_text()
+editor = Path(sys.argv[2]).read_text()
+presentation = '@MainActor\nenum ScreenshotDialogPresentation' + export.split(
     '@MainActor\nenum ScreenshotDialogPresentation', 1
 )[1].split('/// Presents the PNG save panel', 1)[0]
-placement = Path(sys.argv[2]).read_text()
+placement = Path(sys.argv[3]).read_text()
 window = editor.split('final class ScreenshotEditorWindow: NSWindow', 1)[1]
 window_overrides = 'override var canBecomeKey' + window.split('override var canBecomeKey', 1)[1].split(
     'override func performKeyEquivalent', 1
 )[0]
 
-Path(sys.argv[3]).write_text(r'''
+Path(sys.argv[4]).write_text(r'''
 import AppKit
 import CoreGraphics
 

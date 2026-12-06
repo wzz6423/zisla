@@ -281,6 +281,51 @@ struct MarkdownRendererTests {
     }
 }
 
+@Suite
+struct MarkdownRegexReplacementTests {
+    @Test
+    func leavesEmptyInputUntouched() {
+        let result = MarkdownRegexReplacement.replace("", pattern: "a") { _ in "x" }
+
+        #expect(result.isEmpty)
+    }
+
+    @Test
+    func leavesInputUntouchedForInvalidPattern() {
+        let input = "保持原文"
+        let result = MarkdownRegexReplacement.replace(input, pattern: "[") { _ in "替换" }
+
+        #expect(result == input)
+    }
+
+    @Test
+    func preservesMultibyteUnicodeRanges() {
+        let result = MarkdownRegexReplacement.replace("前🙂中你好后", pattern: "(🙂|你好)") { match in
+            return "[\(match[1])]"
+        }
+
+        #expect(result == "前[🙂]中[你好]后")
+    }
+
+    @Test
+    func replacesMultipleMatchesFromBackToFront() {
+        let result = MarkdownRegexReplacement.replace("a-12 b-34 c-56", pattern: #"(\w+)-(\d+)"#) { match in
+            "\(match[1]):\(match[2])"
+        }
+
+        #expect(result == "a:12 b:34 c:56")
+    }
+
+    @Test
+    func representsUnmatchedCaptureGroupsAsEmptyStrings() {
+        let result = MarkdownRegexReplacement.replace("a ac", pattern: #"a(c)?"#) { match in
+            "[\(match[1])]"
+        }
+
+        #expect(result == "[] [c]")
+    }
+}
+
 @MainActor
 struct NotesAppBridgeTests {
     @Test

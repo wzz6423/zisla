@@ -76,7 +76,7 @@ struct RichNoteEditorTests {
         _ = try await webView.evaluateJavaScript("document.getElementById('editor').focus()")
         #expect(window.makeFirstResponder(webView))
         for _ in 0..<100 {
-            if webView.inputContext != nil { break }
+            if webView.inputContext?.client != nil { break }
             try await Task.sleep(for: .milliseconds(10))
         }
         let inputClient = try #require(webView.inputContext?.client)

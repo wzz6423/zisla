@@ -831,6 +831,7 @@ export const fr: SiteContent = {
     previewChannelLabel: 'Canal Preview',
     tagline: 'Open source, natif, et sous votre contrôle.',
   },
+  pageLoadError: { message: "Cette page n’a pas pu être chargée. Rechargez-la pour réessayer.", reloadLabel: "Recharger" },
   common: {
     copyCommandTitle: 'Copier la commande',
     copiedAriaLabel: 'Copié',

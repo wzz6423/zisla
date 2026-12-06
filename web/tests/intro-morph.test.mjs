@@ -8,14 +8,18 @@ import { en } from '../src/intro/copy/en.ts';
 
 const source = readFileSync(new URL('../src/intro/main.ts', import.meta.url), 'utf8');
 const introSource = stripTypeScriptTypes(source.replace(/^import .*;$/gm, ''));
+const introStyles = readFileSync(new URL('../src/intro/styles.css', import.meta.url), 'utf8');
 
-function createIntroPage() {
+function createIntroPage(reducedMotion = false) {
   const geometries = [];
   const materials = [];
   const meshes = [];
   const disposals = new Map();
   const renders = [];
   const frames = [];
+  const pendingFrames = new Map();
+  const documentListeners = new Map();
+  let nextFrameId = 0;
   const track = (resource, collection) => {
     collection.push(resource);
     resource.addEventListener('dispose', () => {
@@ -25,11 +29,25 @@ function createIntroPage() {
   const node = () => ({
     classList: { add() {}, remove() {}, toggle() {} },
     dataset: {},
+    listeners: new Map(),
+    innerHTML: '',
     appendChild() {},
-    addEventListener() {},
+    addEventListener(event, callback) { this.listeners.set(event, callback); },
     querySelector: () => null,
     querySelectorAll: () => [],
   });
+  const document = {
+    hidden: false,
+    listeners: documentListeners,
+    getElementById: node,
+    createElement: node,
+    addEventListener(event, callback) { documentListeners.set(event, callback); },
+  };
+  const motionListeners = new Set();
+  const motionQuery = {
+    matches: reducedMotion,
+    addEventListener(event, callback) { if (event === 'change') motionListeners.add(callback); },
+  };
   const context = vm.createContext({
     THREE: {
       ...THREE,
@@ -59,20 +77,58 @@ function createIntroPage() {
       },
     },
     en,
-    window: { innerWidth: 1280, innerHeight: 800, devicePixelRatio: 1, addEventListener() {} },
-    document: { getElementById: node, createElement: node },
+    window: {
+      innerWidth: 1280,
+      innerHeight: 800,
+      devicePixelRatio: 1,
+      addEventListener() {},
+      matchMedia: () => motionQuery,
+    },
+    document,
     performance: { now: () => 0 },
-    requestAnimationFrame: (callback) => frames.push(callback),
+    requestAnimationFrame: (callback) => {
+      const id = ++nextFrameId;
+      frames.push(callback);
+      pendingFrames.set(id, callback);
+      return id;
+    },
+    cancelAnimationFrame: (id) => pendingFrames.delete(id),
   });
   vm.runInContext(introSource, context);
-  const page = vm.runInContext('({ scene, camera, island, modules, state, animate, updateIslandMorph })', context);
-  return { ...page, geometries, materials, meshes, disposals, renders, frames };
+  const page = vm.runInContext('({ scene, camera, island, modules, state, animate, updateIslandMorph, playPauseBtn })', context);
+  return {
+    ...page,
+    document,
+    geometries,
+    materials,
+    meshes,
+    disposals,
+    renders,
+    frames,
+    pendingFrames,
+    motionQuery,
+    setReducedMotion(value) {
+      motionQuery.matches = value;
+      for (const listener of motionListeners) listener();
+    },
+    hasAnimationFrame: () => [...pendingFrames.values()].includes(page.animate),
+    runFrame(time) {
+      const [id, callback] = [...pendingFrames.entries()].find(([, candidate]) => candidate === page.animate) ?? [];
+      assert.ok(callback, 'an animation frame must be scheduled');
+      pendingFrames.delete(id);
+      callback(time);
+    },
+  };
 }
 
 function shapeHeight(geometry) {
   const points = geometry.parameters.shapes.getPoints();
   return Math.max(...points.map(({ y }) => y)) - Math.min(...points.map(({ y }) => y));
 }
+
+test('reduced-motion disables chapter text transitions', () => {
+  assert.match(introStyles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.chapter-text\s*\{[\s\S]*?transition:\s*none;/);
+});
 
 test('the introduction renders its first frame with the original scene mesh', () => {
   const { scene, camera, island, modules, geometries, materials, meshes, renders, frames, animate } = createIntroPage();
@@ -150,36 +206,76 @@ test('unchanged collapsed and expanded heights allocate no resources over repeat
   assert.equal(scene.children.filter((child) => child.isMesh).length, 5);
 });
 
-test('live frames keep module visibility and rotation on the rendered island through playback changes', () => {
-  const { scene, island, modules, state, animate, renders } = createIntroPage();
+test('playback pauses rendering and visibility changes stop and resume the animation loop', () => {
+  const { scene, island, modules, state, playPauseBtn, document, runFrame, hasAnimationFrame, renders } = createIntroPage();
   state.phase = 1;
   state.progress = 0;
-  animate(150);
+  runFrame(150);
   assert.ok(modules.every((module) => !module.visible));
-  animate(300);
+  runFrame(300);
   assert.ok(modules.every((module) => module.visible));
-  animate(1500);
+  runFrame(1500);
   assert.equal(shapeHeight(island.geometry), 340);
   assert.equal(island.rotation.x, Math.sin(1500 * 0.0003) * 0.05);
   assert.equal(island.rotation.y, Math.cos(1500 * 0.0002) * 0.1);
 
-  state.isPlaying = false;
+  playPauseBtn.listeners.get('click')();
   const pausedGeometry = island.geometry;
   const pausedProgress = state.progress;
-  animate(1800);
+  const pausedRotation = island.rotation.clone();
+  const pausedRenders = renders.length;
+  assert.equal(hasAnimationFrame(), false);
+  assert.match(playPauseBtn.innerHTML, />Play<\/span>/);
+  assert.equal(renders.length, pausedRenders);
   assert.equal(state.progress, pausedProgress);
   assert.equal(island.geometry, pausedGeometry);
-  assert.equal(island.rotation.x, Math.sin(1800 * 0.0003) * 0.05);
+  assert.ok(island.rotation.equals(pausedRotation));
   assert.ok(modules.every((module) => module.visible));
+
+  document.hidden = true;
+  document.listeners.get('visibilitychange')();
+  document.hidden = false;
+  document.listeners.get('visibilitychange')();
+  assert.equal(hasAnimationFrame(), false);
+  assert.equal(renders.length, pausedRenders);
+
+  playPauseBtn.listeners.get('click')();
+  assert.equal(hasAnimationFrame(), true);
+  assert.match(playPauseBtn.innerHTML, />Pause<\/span>/);
+  document.hidden = true;
+  document.listeners.get('visibilitychange')();
+  assert.equal(hasAnimationFrame(), false);
+  const hiddenRenders = renders.length;
+  document.hidden = false;
+  document.listeners.get('visibilitychange')();
+  assert.equal(hasAnimationFrame(), true);
+  runFrame(2100);
+  assert.equal(renders.length, hiddenRenders + 1);
 
   state.isPlaying = true;
   state.phase = 'outro';
   state.progress = 0;
-  animate(2100);
+  runFrame(2400);
   assert.equal(shapeHeight(island.geometry), 34);
   assert.ok(modules.every((module) => !module.visible));
   assert.equal(renders.length, 6);
   assert.ok(renders.every(({ scene: renderedScene }) => renderedScene === scene));
   assert.equal(scene.getObjectById(island.id), island);
-  assert.equal(island.rotation.y, Math.cos(2100 * 0.0002) * 0.1);
+  assert.equal(island.rotation.y, Math.cos(2400 * 0.0002) * 0.1);
+});
+
+test('reduced-motion preference starts the introduction paused and stops active playback', () => {
+  const reduced = createIntroPage(true);
+  assert.equal(reduced.state.isPlaying, false);
+  assert.match(reduced.playPauseBtn.innerHTML, />Play<\/span>/);
+  assert.equal(reduced.pendingFrames.size, 0);
+  assert.equal(reduced.renders.length, 1);
+
+  const playing = createIntroPage();
+  assert.equal(playing.state.isPlaying, true);
+  assert.equal(playing.hasAnimationFrame(), true);
+  playing.setReducedMotion(true);
+  assert.equal(playing.state.isPlaying, false);
+  assert.equal(playing.hasAnimationFrame(), false);
+  assert.match(playing.playPauseBtn.innerHTML, />Play<\/span>/);
 });

@@ -784,6 +784,7 @@ export const zhHans: SiteContent = {
     previewChannelLabel: 'Preview 通道',
     tagline: '开源、原生、把控制权留在你手里。',
   },
+  pageLoadError: { message: "页面无法加载。请重新加载。", reloadLabel: "重新加载" },
   common: {
     copyCommandTitle: '复制命令',
     copiedAriaLabel: '已复制',

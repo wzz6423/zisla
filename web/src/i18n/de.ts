@@ -826,6 +826,7 @@ export const de: SiteContent = {
     previewChannelLabel: 'Preview-Kanal',
     tagline: 'Open Source, nativ – und in deiner Hand.',
   },
+  pageLoadError: { message: "Diese Seite konnte nicht geladen werden. Lade sie neu, um es erneut zu versuchen.", reloadLabel: "Neu laden" },
   common: {
     copyCommandTitle: 'Befehl kopieren',
     copiedAriaLabel: 'Kopiert',

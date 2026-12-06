@@ -715,6 +715,10 @@ export interface SiteContent {
     copyCommandTitle: string;
     copiedAriaLabel: string;
   };
+  pageLoadError: {
+    message: string;
+    reloadLabel: string;
+  };
   toast: {
     runCommandCopied: string;
     zislactlCopied: string;

@@ -785,6 +785,7 @@ export const zhHant: SiteContent = {
     previewChannelLabel: 'Preview 通道',
     tagline: '開源、原生，把控制權留在你手裡。',
   },
+  pageLoadError: { message: "頁面無法載入。請重新載入。", reloadLabel: "重新載入" },
   common: {
     copyCommandTitle: '複製指令',
     copiedAriaLabel: '已複製',

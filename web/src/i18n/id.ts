@@ -656,6 +656,7 @@ export const id = createCatalog({
     previewChannelLabel: 'Saluran Preview',
     tagline: 'Open source, native, dan berada dalam kendali Anda.',
   },
+  pageLoadError: { message: "Halaman ini tidak dapat dimuat. Muat ulang untuk mencoba lagi.", reloadLabel: "Muat ulang" },
   common: { copyCommandTitle: 'Salin perintah', copiedAriaLabel: 'Tersalin' },
   toast: { runCommandCopied: 'Perintah menjalankan sumber disalin', zislactlCopied: 'Perintah zislactl disalin', brewCommandCopied: 'Perintah pemasangan Homebrew disalin' },
 });

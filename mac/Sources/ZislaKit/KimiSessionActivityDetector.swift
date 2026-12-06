@@ -259,7 +259,7 @@ public final class KimiSessionActivityDetector: AIActivityDetecting {
         fallbackDate: Date
     ) {
         let type = (root["type"] as? String)?.lowercased() ?? ""
-        let timestamp = Self.parseTimestamp(root["time"] ?? root["timestamp"]) ?? fallbackDate
+        let timestamp = ISO8601TimestampParser.parse(root["time"] ?? root["timestamp"]) ?? fallbackDate
         state.updatedAt = max(state.updatedAt, timestamp)
 
         switch type {
@@ -316,17 +316,4 @@ public final class KimiSessionActivityDetector: AIActivityDetecting {
         }
     }
 
-    private static func parseTimestamp(_ value: Any?) -> Date? {
-        if let number = value as? NSNumber {
-            let raw = number.doubleValue
-            return Date(timeIntervalSince1970: raw > 1_000_000_000_000 ? raw / 1_000 : raw)
-        }
-        if let string = value as? String {
-            if let date = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(string) {
-                return date
-            }
-            return try? Date.ISO8601FormatStyle().parse(string)
-        }
-        return nil
-    }
 }

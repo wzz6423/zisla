@@ -36,7 +36,7 @@ public final class ZCodeSessionActivityDetector: AIActivityDetecting {
             nil
         )
         guard openResult == SQLITE_OK, let database else {
-            let message = sqliteMessage(database, fallback: AppLocalization.text("无法打开 ZCode 数据库"))
+            let message = SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法打开 ZCode 数据库"))
             sqlite3_close(database)
             throw AIStateRepositoryError.storageFailure(message)
         }
@@ -114,7 +114,7 @@ public final class ZCodeSessionActivityDetector: AIActivityDetecting {
         var statement: OpaquePointer?
         let prepareResult = sqlite3_prepare_v2(database, sql, -1, &statement, nil)
         guard prepareResult == SQLITE_OK, let statement else {
-            let message = sqliteMessage(database, fallback: AppLocalization.text("无法查询 ZCode 会话"))
+            let message = SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法查询 ZCode 会话"))
             sqlite3_finalize(statement)
             throw AIStateRepositoryError.storageFailure(message)
         }
@@ -126,7 +126,7 @@ public final class ZCodeSessionActivityDetector: AIActivityDetecting {
         guard sqlite3_bind_int64(statement, 1, cutoff) == SQLITE_OK,
               sqlite3_bind_int64(statement, 2, cutoff) == SQLITE_OK else {
             throw AIStateRepositoryError.storageFailure(
-                sqliteMessage(database, fallback: AppLocalization.text("无法设置 ZCode 会话查询范围"))
+                SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法设置 ZCode 会话查询范围"))
             )
         }
 
@@ -134,9 +134,9 @@ public final class ZCodeSessionActivityDetector: AIActivityDetecting {
         readRows: while true {
             switch sqlite3_step(statement) {
             case SQLITE_ROW:
-                guard let sessionID = stringColumn(statement, 0),
-                      let turnID = stringColumn(statement, 1),
-                      let rawStatus = stringColumn(statement, 2),
+                guard let sessionID = SQLiteTextColumn.string(from: statement, at: 0),
+                      let turnID = SQLiteTextColumn.string(from: statement, at: 1),
+                      let rawStatus = SQLiteTextColumn.string(from: statement, at: 2),
                       let status = AIProgressStatus(rawValue: rawStatus),
                       let startedAtMilliseconds = optionalInt64Column(statement, 3) else {
                     continue
@@ -148,7 +148,7 @@ public final class ZCodeSessionActivityDetector: AIActivityDetecting {
                     ? (sessionUpdatedAtMilliseconds ?? startedAtMilliseconds)
                     : (completedAtMilliseconds ?? startedAtMilliseconds)
                 let updatedAt = Date(timeIntervalSince1970: Double(updatedMilliseconds) / 1_000)
-                let model = stringColumn(statement, 6)
+                let model = SQLiteTextColumn.string(from: statement, at: 6)
                 tasks.append(AIProgressTask(
                     id: Self.taskID(forSessionID: sessionID, turnID: turnID),
                     provider: .zcode,
@@ -158,13 +158,13 @@ public final class ZCodeSessionActivityDetector: AIActivityDetecting {
                     status: status,
                     updatedAt: updatedAt,
                     startedAt: Date(timeIntervalSince1970: Double(startedAtMilliseconds) / 1_000),
-                    failureReason: status == .error ? stringColumn(statement, 5) : nil
+                    failureReason: status == .error ? SQLiteTextColumn.string(from: statement, at: 5) : nil
                 ))
             case SQLITE_DONE:
                 break readRows
             default:
                 throw AIStateRepositoryError.storageFailure(
-                    sqliteMessage(database, fallback: AppLocalization.text("无法读取 ZCode 会话"))
+                    SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法读取 ZCode 会话"))
                 )
             }
         }
@@ -179,14 +179,6 @@ public final class ZCodeSessionActivityDetector: AIActivityDetecting {
         home: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> URL {
         home.appendingPathComponent(".zcode/cli/db/db.sqlite", isDirectory: false)
-    }
-
-    private func stringColumn(_ statement: OpaquePointer?, _ index: Int32) -> String? {
-        guard sqlite3_column_type(statement, index) != SQLITE_NULL,
-              let value = sqlite3_column_text(statement, index) else {
-            return nil
-        }
-        return String(cString: value)
     }
 
     private func optionalInt64Column(_ statement: OpaquePointer?, _ index: Int32) -> Int64? {
@@ -204,8 +196,4 @@ public final class ZCodeSessionActivityDetector: AIActivityDetecting {
         return Int64(milliseconds)
     }
 
-    private func sqliteMessage(_ database: OpaquePointer?, fallback: String) -> String {
-        guard let database, let message = sqlite3_errmsg(database) else { return fallback }
-        return String(cString: message)
-    }
 }

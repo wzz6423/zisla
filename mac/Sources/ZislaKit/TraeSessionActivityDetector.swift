@@ -215,7 +215,7 @@ public final class TraeSessionActivityDetector: AIActivityDetecting {
         // Extract timestamp from the beginning.
         let timestampEnd = trimmed.firstIndex(of: " ") ?? trimmed.endIndex
         let timestampStr = String(trimmed[..<timestampEnd])
-        guard let timestamp = parseTimestamp(timestampStr) else { return }
+        guard let timestamp = ISO8601TimestampParser.parse(timestampStr) else { return }
 
         // Check for do_chat activity and error level.
         let lower = trimmed.lowercased()
@@ -263,11 +263,4 @@ public final class TraeSessionActivityDetector: AIActivityDetecting {
         return nil
     }
 
-    private func parseTimestamp(_ value: String) -> Date? {
-        // 2026-07-23T20:08:01.801423+08:00
-        if let date = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value) {
-            return date
-        }
-        return try? Date.ISO8601FormatStyle().parse(value)
-    }
 }

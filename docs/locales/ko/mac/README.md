@@ -150,6 +150,8 @@ Control–Option–Command–X으로 마이크 음소거를 전환합니다. 같
 
 ## 빠른 시작
 
+별도 안내가 없으면 아래 SwiftPM 및 `Scripts/` 명령은 `mac/` 디렉터리에서 실행하세요.
+
 ### 환경
 
 - 앱 실행에는 macOS 14 이상

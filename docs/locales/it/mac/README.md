@@ -150,6 +150,8 @@ Gli schemi precedenti non modificati, compreso il vecchio Fissa/Conserva, passan
 
 ## Avvio rapido
 
+Salvo diversa indicazione, esegui i comandi SwiftPM e `Scripts/` riportati di seguito dalla directory `mac/`.
+
 ### Ambiente
 
 - macOS 14 o versioni successive per eseguire l’app

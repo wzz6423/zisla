@@ -150,6 +150,8 @@ Saat peningkatan, tata letak lama yang belum diubah, termasuk Pin/Stash sebelumn
 
 ## Mulai cepat
 
+Kecuali disebutkan lain, jalankan perintah SwiftPM dan `Scripts/` di bawah dari direktori `mac/`.
+
 ### Lingkungan
 
 - macOS 14 atau yang lebih baru untuk menjalankan aplikasi

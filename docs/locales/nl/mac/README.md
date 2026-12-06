@@ -150,6 +150,8 @@ Onaangepaste oude indelingen, ook Vastzetten/Bewaren, gaan eenmaal naar nieuwe s
 
 ## Snel starten
 
+Voer de onderstaande SwiftPM- en `Scripts/`-opdrachten uit vanuit de map `mac/`, tenzij anders aangegeven.
+
 ### Omgeving
 
 - macOS 14 of nieuwer om de app uit te voeren

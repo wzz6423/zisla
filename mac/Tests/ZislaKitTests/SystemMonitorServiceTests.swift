@@ -393,6 +393,23 @@ private final class GatedHardwareInfoProvider: @unchecked Sendable {
     }
 }
 
+private final class IncrementingDateProvider: @unchecked Sendable {
+    private let lock = NSLock()
+    private var calls = 0
+
+    var callCount: Int {
+        lock.withLock { calls }
+    }
+
+    func now() -> Date {
+        let timestamp = lock.withLock {
+            calls += 1
+            return calls
+        }
+        return Date(timeIntervalSince1970: Double(timestamp))
+    }
+}
+
 /// Controllable clock for tests; `dateProvider` is a `@Sendable` closure, and this class is only read/written on the serial test path.
 private final class ControllableDateProvider: @unchecked Sendable {
     private var current: Date
@@ -2471,6 +2488,87 @@ struct SystemMonitorServiceTests {
 
         #expect(firstSnapshot == secondSnapshot)
         #expect(hardwareProvider.callCount == 1)
+    }
+
+    @Test
+    func cancellingOneSharedSampleWaiterLeavesTheOtherWaiterAndSnapshotIntact() async {
+        let mock = MockFileManager()
+        let volume = URL(fileURLWithPath: "/Users/test")
+        mock.homeDirectory = volume
+        mock.fileSystemAttributes[volume.path] = [
+            .systemSize: NSNumber(value: 500_000_000_000),
+            .systemFreeSize: NSNumber(value: 100_000_000_000),
+        ]
+        let hardwareProvider = GatedHardwareInfoProvider()
+        let service = SystemMonitorService(
+            fileManager: mock,
+            volumeURL: volume,
+            publicIPProvider: StubPublicIPProvider(address: nil),
+            hardwareInfoProvider: { hardwareProvider.read() }
+        )
+
+        let cancelledWaiter = Task { @MainActor in await service.sampleOnce() }
+        for await _ in hardwareProvider.readStarted { break }
+        let activeWaiter = Task { @MainActor in await service.sampleOnce() }
+        await waitUntil(timeoutSeconds: 3) { service.sampleWaiterCount == 2 }
+        cancelledWaiter.cancel()
+        #expect(service.sampleWaiterCount == 1)
+        hardwareProvider.release()
+        let (_, activeSnapshot) = await (cancelledWaiter.value, activeWaiter.value)
+
+        #expect(service.snapshot == activeSnapshot)
+        #expect(hardwareProvider.callCount == 1)
+    }
+
+    @Test
+    func cancellingOnlySampleWaiterWaitsForOldSampleThenRetries() async {
+        let mock = MockFileManager()
+        let volume = URL(fileURLWithPath: "/Users/test")
+        mock.homeDirectory = volume
+        mock.fileSystemAttributes[volume.path] = [
+            .systemSize: NSNumber(value: 500_000_000_000),
+            .systemFreeSize: NSNumber(value: 100_000_000_000),
+        ]
+        let hardwareProvider = GatedHardwareInfoProvider()
+        let dateProvider = IncrementingDateProvider()
+        let service = SystemMonitorService(
+            fileManager: mock,
+            volumeURL: volume,
+            dateProvider: { dateProvider.now() },
+            publicIPProvider: StubPublicIPProvider(address: nil),
+            hardwareInfoProvider: { hardwareProvider.read() }
+        )
+        var publishedSampleDates: [Date] = []
+        let snapshotSubscription = service.$snapshot.sink { snapshot in
+            if let sampledAt = snapshot?.sampledAt { publishedSampleDates.append(sampledAt) }
+        }
+        defer { snapshotSubscription.cancel() }
+
+        let cancelledWaiter = Task { @MainActor in await service.sampleOnce() }
+        for await _ in hardwareProvider.readStarted { break }
+        cancelledWaiter.cancel()
+        #expect(service.sampleWaiterCount == 0)
+
+        let (retryRequested, retryRequestedContinuation) = AsyncStream<Void>.makeStream()
+        let retryWaiter = Task { @MainActor in
+            retryRequestedContinuation.yield(())
+            retryRequestedContinuation.finish()
+            return await service.sampleOnce()
+        }
+        for await _ in retryRequested { break }
+        #expect(service.sampleWaiterCount == 0)
+        #expect(dateProvider.callCount == 1)
+        #expect(service.snapshot == nil)
+
+        hardwareProvider.release()
+        let (cancelledSnapshot, retriedSnapshot) = await (cancelledWaiter.value, retryWaiter.value)
+
+        #expect(retriedSnapshot.sampledAt > cancelledSnapshot.sampledAt)
+        #expect(service.snapshot == retriedSnapshot)
+        #expect(retriedSnapshot.sampledAt == Date(timeIntervalSince1970: 2))
+        #expect(hardwareProvider.callCount == 1)
+        #expect(!publishedSampleDates.isEmpty)
+        #expect(publishedSampleDates.allSatisfy { $0 == retriedSnapshot.sampledAt })
     }
 
     @Test

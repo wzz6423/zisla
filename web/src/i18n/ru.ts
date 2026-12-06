@@ -714,6 +714,7 @@ export const ru = createCatalog({
     previewChannelLabel: 'Канал Preview',
     tagline: 'Открытый исходный код, нативное приложение и ваш контроль.',
   },
+  pageLoadError: { message: "Не удалось загрузить страницу. Перезагрузите её, чтобы повторить попытку.", reloadLabel: "Перезагрузить" },
   common: { copyCommandTitle: 'Скопировать команду', copiedAriaLabel: 'Скопировано' },
   toast: { runCommandCopied: 'Команда запуска скопирована', zislactlCopied: 'Команда zislactl скопирована', brewCommandCopied: 'Команда установки Homebrew скопирована' },
 });

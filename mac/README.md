@@ -150,6 +150,8 @@ On upgrade, untouched legacy layouts, including the previous Pin/Stash layout, m
 
 ## Quick start
 
+Unless a command says otherwise, run the SwiftPM and `Scripts/` commands below from the `mac/` directory.
+
 ### Environment
 
 - macOS 14+ for running the app

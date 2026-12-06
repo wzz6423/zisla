@@ -220,7 +220,7 @@ public final class QwenSessionActivityDetector: AIActivityDetecting {
             sessionID: sessionID,
             workDir: root["work_dir"] as? String,
             qwenVersion: root["qwen_version"] as? String,
-            startedAt: Self.parseTimestamp(root["started_at"])
+            startedAt: ISO8601TimestampParser.parse(root["started_at"])
         )
     }
 
@@ -337,7 +337,7 @@ public final class QwenSessionActivityDetector: AIActivityDetecting {
         fallbackDate: Date
     ) {
         let type = (root["type"] as? String)?.lowercased() ?? ""
-        let timestamp = Self.parseTimestamp(root["timestamp"] ?? root["ts"]) ?? fallbackDate
+        let timestamp = ISO8601TimestampParser.parse(root["timestamp"] ?? root["ts"]) ?? fallbackDate
 
         if let model = root["model"] as? String, !model.isEmpty {
             state.model = model
@@ -422,20 +422,4 @@ public final class QwenSessionActivityDetector: AIActivityDetecting {
         return nil
     }
 
-    private static func parseTimestamp(_ value: Any?) -> Date? {
-        if let string = value as? String {
-            if let date = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(string) {
-                return date
-            }
-            return try? Date.ISO8601FormatStyle().parse(string)
-        }
-        if let number = value as? NSNumber {
-            let double = number.doubleValue
-            if double > 1_000_000_000_000 {
-                return Date(timeIntervalSince1970: double / 1000)
-            }
-            return Date(timeIntervalSince1970: double)
-        }
-        return nil
-    }
 }

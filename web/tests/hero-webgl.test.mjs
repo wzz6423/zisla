@@ -1,33 +1,40 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { registerHooks, stripTypeScriptTypes } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import test from 'node:test';
 import vm from 'node:vm';
 import * as THREE from 'three';
 import * as locales from '../src/locales.ts';
 
+import { registerViteSourceResolver } from './helpers/vite-source-resolver.mjs';
+import { registerPageModules } from './helpers/page-modules.mjs';
+
 // Match Vite's catalog resolution while executing the actual page and scene functions.
-const sourceRoot = new URL('../src/', import.meta.url);
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith('.') && context.parentURL?.startsWith(sourceRoot.href)
-      && !/\.[a-z]+$/i.test(specifier)) {
-      for (const suffix of ['.ts', '/index.ts']) {
-        const candidate = new URL(specifier + suffix, context.parentURL);
-        if (existsSync(candidate)) return nextResolve(candidate.href, context);
-      }
-    }
-    return nextResolve(specifier, context);
-  },
-});
+registerViteSourceResolver(new URL('../src/', import.meta.url));
 const site = await import('../src/content.ts');
 for (const locale of locales.siteLocales) await site.loadSiteContent(locale);
 const source = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
 const iconNames = source.match(/const siteIcons = \{([\s\S]*?)\};/)[1].match(/\w+/g);
 const pageSource = stripTypeScriptTypes(source.slice(source.indexOf('const app = ')))
+  .replace("await import('./heroScene')", 'await loadHeroScene()')
+  .replaceAll("import('./helpPage')", "loadPageModule('helpPage')")
+  .replaceAll("import('./homePage')", "loadPageModule('homePage')")
+  .replaceAll("import('./changelog')", "loadPageModule('changelog')")
   .replace('void showLocale(currentLocale);', '');
 
-function createPage(t, { available = true, reducedMotion = true, hidden = false, setupError, pageKind = 'home' } = {}) {
+function createPage(t, {
+  available = true,
+  reducedMotion = true,
+  hidden = false,
+  setupError,
+  renderError,
+  importError,
+  deferImport = false,
+  deferPageModuleImport = false,
+  failedCatalogs = [],
+  pageKind = 'home',
+  storedLocale,
+} = {}) {
   class Events extends EventTarget {
     listeners = new Map();
     addEventListener(type, callback, options) {
@@ -46,29 +53,60 @@ function createPage(t, { available = true, reducedMotion = true, hidden = false,
     style: {}, dataset: {}, children: [],
     classList: { add() {}, remove() {}, toggle() {} },
     setAttribute(name, value) { this[name] = value; },
-    append(child) { this.children.push(child); child.parentNode = this; },
+    append(...children) {
+      children.forEach((child) => {
+        this.children.push(child);
+        child.parentNode = this;
+      });
+    },
+    replaceChildren(...children) {
+      this.children = [];
+      this.innerHTML = '';
+      children.forEach((child) => this.append(child));
+    },
     prepend(child) { this.children.unshift(child); child.parentNode = this; },
     remove() {
       if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((child) => child !== this);
       this.parentNode = null;
     },
   });
-  const app = Object.assign(node(), { innerHTML: '' });
-  const hero = node();
+  let appMarkup = '';
+  let languageSelect;
+  const app = node();
+  Object.defineProperty(app, 'innerHTML', {
+    get: () => appMarkup,
+    set: (markup) => {
+      appMarkup = markup;
+      const selectedLocale = markup
+        .match(/<select id="languageSelect"[\s\S]*?<\/select>/)?.[0]
+        ?.match(/<option value="([^"]+)" selected>/)?.[1];
+      languageSelect = selectedLocale ? Object.assign(node(), { value: selectedLocale }) : undefined;
+    },
+  });
+  const hero = Object.assign(node(), { isConnected: true });
   const header = { getBoundingClientRect: () => ({ height: 82 }) };
   const media = Object.assign(new Events(), { matches: reducedMotion });
   const frames = new Map();
   let nextFrame = 0;
   let now = 0;
+  let reloadCount = 0;
+  const localePreferences = new Map(storedLocale ? [[locales.localeStorageKey, storedLocale]] : []);
   const window = Object.assign(new Events(), {
     innerWidth: 1280, innerHeight: 800, devicePixelRatio: 1, scrollY: 0,
     location: new URL(`https://example.test/zisla/${pageKind === 'help' ? 'help.html' : ''}`),
-    localStorage: { getItem: () => null },
+    localStorage: {
+      getItem: (key) => localePreferences.get(key) ?? null,
+      setItem: (key, value) => localePreferences.set(key, value),
+    },
+    history: {
+      replaceState(_state, _title, address) { window.location = new URL(address); },
+    },
     matchMedia: (query) => query.includes('reduced-motion') ? media : Object.assign(new Events(), { matches: false }),
     requestAnimationFrame(callback) { frames.set(++nextFrame, callback); return nextFrame; },
     cancelAnimationFrame: (id) => frames.delete(id),
     scrollTo: ({ top }) => { window.scrollY = top; },
   });
+  window.location.reload = () => { reloadCount++; };
   const images = [];
   const document = Object.assign(new Events(), {
     hidden,
@@ -77,6 +115,7 @@ function createPage(t, { available = true, reducedMotion = true, hidden = false,
     head: Object.assign(node(), { querySelector: () => null }),
     querySelector(selector) {
       if (selector === '#app') return app;
+      if (selector === '#languageSelect') return languageSelect;
       if (selector === '.hero') return app.innerHTML.includes('class="hero"') ? hero : null;
       if (selector === '.site-header') return header;
       return null;
@@ -105,52 +144,104 @@ function createPage(t, { available = true, reducedMotion = true, hidden = false,
     }
   };
   const renderers = [];
+  const timers = [];
   const denied = new Error('Error creating WebGL context.');
   let attempts = 0;
   const warnings = [];
   const capability = { available };
+  const pendingThreeImports = [];
+  const importWaiters = [];
+  let threeImportCount = 0;
+  const pendingPageModuleImports = [];
+  const pageModuleImportWaiters = [];
+  const pageModuleImports = [];
+  let failPageModuleImports = false;
+  const pageModuleSource = {
+    changelog: '({ setupChangelogPagination })',
+    helpPage: '({ renderHelp })',
+    homePage: '({ getZislactlCommand, renderHome })',
+  };
+  const waitForThreeImport = (count = 1) => threeImportCount >= count
+    ? Promise.resolve()
+    : new Promise((resolve) => importWaiters.push({ count, resolve }));
+  const three = {
+    ...THREE,
+    Timer: class {
+      constructor() { this.reset(); timers.push(this); }
+      reset() { this.last = now; this.delta = 0; }
+      update() {
+        const delta = (now - this.last) / 1000;
+        this.last = now;
+        this.delta = delta;
+      }
+      getDelta() { return this.delta; }
+    },
+    BufferGeometry: tracked(THREE.BufferGeometry),
+    PointsMaterial: tracked(THREE.PointsMaterial),
+    CanvasTexture: tracked(THREE.CanvasTexture),
+    WebGLRenderer: class {
+      renders = [];
+      disposals = 0;
+      contextLosses = 0;
+      constructor({ canvas }) {
+        attempts++;
+        if (!capability.available) throw denied;
+        this.canvas = canvas;
+        renderers.push(this);
+      }
+      setClearColor() {}
+      setSize(width, height) {
+        if (setupError) throw setupError;
+        this.size = [width, height];
+      }
+      setPixelRatio(ratio) { this.pixelRatio = ratio; }
+      render(scene, camera) {
+        if (renderError) throw renderError;
+        assert.equal(this.disposals, 0, 'a disposed renderer must never draw');
+        this.renders.push({ scene, camera });
+      }
+      dispose() { this.disposals++; }
+      forceContextLoss() { this.contextLosses++; }
+    },
+  };
   const context = vm.createContext({
     ...site, ...locales,
+    loadSiteContent: (locale) => failedCatalogs.includes(locale)
+      ? Promise.reject(new Error('catalog chunk request failed'))
+      : site.loadSiteContent(locale),
     ...Object.fromEntries(iconNames.map((name) => [name, {}])),
     createIcons() {},
-    THREE: {
-      ...THREE,
-      Clock: class {
-        start() { this.last = now; this.running = true; }
-        stop() { this.running = false; }
-        getDelta() {
-          if (!this.running) { this.start(); return 0; }
-          const delta = (now - this.last) / 1000;
-          this.last = now;
-          return delta;
+    THREE: three,
+    loadHeroScene: () => {
+      threeImportCount++;
+      for (const waiter of importWaiters.filter(({ count }) => threeImportCount >= count)) waiter.resolve();
+      for (let index = importWaiters.length - 1; index >= 0; index--) {
+        if (threeImportCount >= importWaiters[index].count) importWaiters.splice(index, 1);
+      }
+      const module = { createHeroScene };
+      if (deferImport) return new Promise((resolve) => { pendingThreeImports.push(() => resolve(module)); });
+      if (importError) return Promise.reject(importError);
+      return Promise.resolve(module);
+    },
+    loadPageModule: (specifier) => {
+      pageModuleImports.push(specifier);
+      for (let index = pageModuleImportWaiters.length - 1; index >= 0; index--) {
+        if (pageModuleImports.length >= pageModuleImportWaiters[index].count) {
+          pageModuleImportWaiters[index].resolve();
+          pageModuleImportWaiters.splice(index, 1);
         }
-      },
-      BufferGeometry: tracked(THREE.BufferGeometry),
-      PointsMaterial: tracked(THREE.PointsMaterial),
-      CanvasTexture: tracked(THREE.CanvasTexture),
-      WebGLRenderer: class {
-        renders = [];
-        disposals = 0;
-        contextLosses = 0;
-        constructor({ canvas }) {
-          attempts++;
-          if (!capability.available) throw denied;
-          this.canvas = canvas;
-          renderers.push(this);
-        }
-        setClearColor() {}
-        setSize(width, height) {
-          if (setupError) throw setupError;
-          this.size = [width, height];
-        }
-        setPixelRatio(ratio) { this.pixelRatio = ratio; }
-        render(scene, camera) {
-          assert.equal(this.disposals, 0, 'a disposed renderer must never draw');
-          this.renders.push({ scene, camera });
-        }
-        dispose() { this.disposals++; }
-        forceContextLoss() { this.contextLosses++; }
-      },
+      }
+      if (failPageModuleImports) return Promise.reject(new Error('page chunk request failed'));
+      const module = vm.runInContext(pageModuleSource[specifier], context);
+      if (deferPageModuleImport) {
+        return new Promise((resolve, reject) => {
+          pendingPageModuleImports.push({
+            resolve: () => resolve(module),
+            reject,
+          });
+        });
+      }
+      return Promise.resolve(module);
     },
     document, window, navigator: { languages: [] }, Event, URL, URLSearchParams,
     Math: Object.assign(Object.create(Math), { random: () => 0.5 }),
@@ -160,14 +251,42 @@ function createPage(t, { available = true, reducedMotion = true, hidden = false,
     getComputedStyle: () => ({ getPropertyValue: (name) => name === '--particle-color' ? '#fafafa' : '0.5' }),
     console: { error: (...args) => warnings.push(args), warn() {} },
   });
+  registerPageModules(context, new URL('../src/', import.meta.url));
+  const createHeroScene = vm.runInContext('createHeroScene', context);
   vm.runInContext(pageSource, context);
   const dispose = () => vm.runInContext('introScene?.dispose()', context);
   t.after(dispose);
   return {
-    app, document, window, media, renderers, resources, images, frames, warnings, capability,
+    app, document, window, media, renderers, timers, resources, images, frames, warnings, capability,
     attempts: () => attempts,
+    reloadCount: () => reloadCount,
+    selectedLocale: () => languageSelect?.value,
+    savedLocale: () => localePreferences.get(locales.localeStorageKey),
+    startupLocale: () => vm.runInContext('currentLocale', context),
+    async changeLocale(locale) {
+      languageSelect.value = locale;
+      languageSelect.dispatchEvent(new Event('change'));
+      await new Promise((resolve) => setImmediate(resolve));
+    },
+    waitForThreeImport,
+    waitForPageModuleImports: (count = 1) => pageModuleImports.length >= count
+      ? Promise.resolve()
+      : new Promise((resolve) => pageModuleImportWaiters.push({ count, resolve })),
+    threeImportCount: () => threeImportCount,
+    pageModuleImports: () => [...pageModuleImports],
+    completeThreeImport(index = 0) { pendingThreeImports[index](); },
+    completePageModuleImport(index = 0) { pendingPageModuleImports[index].resolve(); },
+    failPendingPageModuleImport(index = 0) {
+      pendingPageModuleImports[index].reject(new Error('page chunk request failed'));
+    },
+    failPageModuleImports() { failPageModuleImports = true; },
+    clickRetry() { this.app.children[0]?.children[1]?.dispatchEvent(new Event('click')); },
+    disconnectHero: () => { hero.isConnected = false; },
     show(locale, preserveScroll = false) {
       return vm.runInContext(`showLocale(${JSON.stringify(locale)}, ${preserveScroll})`, context);
+    },
+    start(locale) {
+      vm.runInContext(`void showLocale(${JSON.stringify(locale)})`, context);
     },
     dispose,
     flushFrame() {
@@ -208,6 +327,169 @@ test('help language switches render guides without starting the homepage scene o
   }
 });
 
+test('each route loads only the page modules it renders', async (t) => {
+  const home = createPage(t);
+  await home.show('en');
+  assert.deepEqual(home.pageModuleImports(), ['homePage', 'changelog']);
+  assert.ok(home.app.innerHTML.includes('class="hero"'));
+
+  const help = createPage(t, { pageKind: 'help' });
+  await help.show('en');
+  assert.deepEqual(help.pageModuleImports(), ['helpPage']);
+  assert.ok(help.app.innerHTML.includes('class="help-page"'));
+});
+
+test('rapid locale switches discard stale page module imports', async (t) => {
+  const page = createPage(t, { deferPageModuleImport: true });
+  const staleRender = page.show('en');
+  await page.waitForPageModuleImports(2);
+  const latestRender = page.show('ar');
+  await page.waitForPageModuleImports(4);
+
+  page.completePageModuleImport(2);
+  page.completePageModuleImport(3);
+  await latestRender;
+  assertStaticPage(page, 'ar');
+
+  page.completePageModuleImport(0);
+  page.completePageModuleImport(1);
+  await staleRender;
+  assertStaticPage(page, 'ar');
+  assert.equal(page.pageModuleImports().length, 4);
+});
+
+test('a stale page import failure cannot replace the newer pending route', async (t) => {
+  const page = createPage(t, { deferPageModuleImport: true });
+  const staleRender = page.show('en');
+  await page.waitForPageModuleImports(2);
+  const latestRender = page.show('ar');
+  await page.waitForPageModuleImports(4);
+
+  page.completePageModuleImport(1);
+  page.failPendingPageModuleImport(0);
+  await staleRender;
+  assert.equal(page.app.children.length, 0);
+
+  page.completePageModuleImport(2);
+  page.completePageModuleImport(3);
+  await latestRender;
+  assertStaticPage(page, 'ar');
+});
+
+test('a failed page chunk leaves the currently rendered page mounted', async (t) => {
+  const page = createPage(t);
+  await page.show('en');
+  const currentMarkup = page.app.innerHTML;
+  page.failPageModuleImports();
+
+  await assert.doesNotReject(page.show('ar'));
+  assert.equal(page.app.innerHTML, currentMarkup);
+  assert.equal(page.document.documentElement.lang, 'en');
+});
+
+test('a failed initial page chunk shows a recoverable error state', async (t) => {
+  const page = createPage(t);
+  page.failPageModuleImports();
+
+  for (const locale of locales.siteLocales) {
+    await assert.doesNotReject(page.show(locale));
+    const errorPage = page.app.children[0];
+    const copy = site.getSiteContent(locale).pageLoadError;
+
+    assert.equal(errorPage?.className, 'page-load-error');
+    assert.equal(errorPage.children[0].textContent, copy.message, locale);
+    assert.equal(errorPage.children[1].textContent, copy.reloadLabel, locale);
+    assert.equal(page.document.documentElement.lang, locale);
+  }
+
+  page.clickRetry();
+  assert.equal(page.reloadCount(), 1);
+});
+
+test('a failed initial help page chunk shows a recoverable error state', async (t) => {
+  const page = createPage(t, { pageKind: 'help' });
+  page.failPageModuleImports();
+
+  await assert.doesNotReject(page.show('en'));
+
+  const errorPage = page.app.children[0];
+  const copy = site.getSiteContent('en').pageLoadError;
+  assert.deepEqual(page.pageModuleImports(), ['helpPage']);
+  assert.equal(errorPage?.className, 'page-load-error');
+  assert.equal(errorPage.children[0].textContent, copy.message);
+  assert.equal(errorPage.children[1].textContent, copy.reloadLabel);
+  assert.equal(page.document.documentElement.lang, 'en');
+
+  page.clickRetry();
+  assert.equal(page.reloadCount(), 1);
+});
+
+test('a failed default catalog shows a recoverable fallback without rejecting', async (t) => {
+  for (const [locale, failedCatalogs] of [
+    [locales.defaultLocale, [locales.defaultLocale]],
+    ['ar', ['ar', locales.defaultLocale]],
+  ]) {
+    const page = createPage(t, { failedCatalogs });
+    await assert.doesNotReject(page.show(locale));
+
+    const errorPage = page.app.children[0];
+    assert.equal(errorPage?.className, 'page-load-error');
+    assert.equal(errorPage.children[0].textContent, '页面无法加载。请重新加载。');
+    assert.equal(errorPage.children[1].textContent, '重新加载');
+    assert.equal(page.document.documentElement.lang, locales.defaultLocale);
+  }
+});
+
+test('a failed non-default catalog renders the available default locale', async (t) => {
+  const page = createPage(t, { failedCatalogs: ['ar'] });
+  await assert.doesNotReject(page.show('ar'));
+
+  assertStaticPage(page, locales.defaultLocale);
+  assert.match(page.app.innerHTML, /class="hero"/);
+  assert.doesNotMatch(page.app.innerHTML, /class="page-load-error"/);
+});
+
+test('a failed language selection keeps the rendered locale and its preference', async (t) => {
+  const page = createPage(t, { failedCatalogs: [locales.defaultLocale] });
+  await page.show('en');
+
+  await page.changeLocale(locales.defaultLocale);
+
+  assertStaticPage(page, 'en');
+  assert.equal(page.selectedLocale(), 'en');
+  assert.equal(page.savedLocale(), undefined);
+  assert.equal(page.window.location.search, '');
+});
+
+test('a failed non-default selection persists the rendered fallback locale', async (t) => {
+  const page = createPage(t, { failedCatalogs: ['ar'] });
+  await page.show('en');
+
+  await page.changeLocale('ar');
+
+  assertStaticPage(page, locales.defaultLocale);
+  assert.equal(page.selectedLocale(), locales.defaultLocale);
+  assert.equal(page.savedLocale(), locales.defaultLocale);
+  assert.equal(page.window.location.search, `?lang=${locales.defaultLocale}`);
+});
+
+test('a successful locale selection persists and restores the preference', async (t) => {
+  const page = createPage(t);
+  await page.show('en');
+
+  await page.changeLocale('ja');
+
+  assertStaticPage(page, 'ja');
+  assert.equal(page.selectedLocale(), 'ja');
+  assert.equal(page.savedLocale(), 'ja');
+  assert.equal(page.window.location.search, '?lang=ja');
+
+  const restarted = createPage(t, { storedLocale: page.savedLocale() });
+  assert.equal(restarted.startupLocale(), 'ja');
+  await restarted.show(restarted.startupLocale());
+  assertStaticPage(restarted, 'ja');
+});
+
 test('unavailable WebGL preserves localized content and downloads without attaching a canvas', async (t) => {
   const page = createPage(t, { available: false });
   await assert.doesNotReject(page.show('ar'));
@@ -219,6 +501,81 @@ test('unavailable WebGL preserves localized content and downloads without attach
   assert.equal(page.document.count('visibilitychange'), 0);
   assert.equal(page.window.count('resize'), 1);
   assert.equal(page.media.count('change'), 1);
+});
+
+test('a failed Three.js chunk leaves the localized homepage usable', async (t) => {
+  const page = createPage(t, { importError: new Error('chunk request failed') });
+  await assert.doesNotReject(page.show('zh-Hans'));
+  assertStaticPage(page, 'zh-Hans');
+  assert.equal(heroCanvases(page).length, 0);
+  assert.equal(liveResources(page), 0);
+  assert.equal(page.attempts(), 0);
+});
+
+test('a scene whose hero was replaced during the lazy load is discarded', async (t) => {
+  const page = createPage(t, { deferImport: true });
+  const render = page.show('ar');
+  await page.waitForThreeImport();
+  page.disconnectHero();
+  page.completeThreeImport();
+  await render;
+  assertStaticPage(page, 'ar');
+  assert.equal(page.attempts(), 0);
+  assert.equal(heroCanvases(page).length, 0);
+  assert.equal(liveResources(page), 0);
+});
+
+test('rapid locale switches discard stale scene imports and create only the latest scene', async (t) => {
+  const page = createPage(t, { deferImport: true });
+  const staleRender = page.show('zh-Hans');
+  await page.waitForThreeImport(1);
+  const latestRender = page.show('ar');
+  await page.waitForThreeImport(2);
+
+  page.completeThreeImport(0);
+  await staleRender;
+  assert.equal(page.attempts(), 0);
+  assert.equal(heroCanvases(page).length, 0);
+  assert.equal(liveResources(page), 0);
+
+  page.completeThreeImport(1);
+  await latestRender;
+  assertStaticPage(page, 'ar');
+  assert.equal(page.attempts(), 1);
+  assert.equal(heroCanvases(page).length, 1);
+});
+
+test('switching to the help route disposes the active scene and invalidates a pending import', async (t) => {
+  const page = createPage(t);
+  await page.show('en');
+  assert.equal(heroCanvases(page).length, 1);
+  assert.ok(liveResources(page) > 0);
+
+  page.document.documentElement.dataset.page = 'help';
+  await page.show('fr');
+  assert.equal(page.document.title, site.getSiteContent('fr').help.title + ' · zisla');
+  assert.match(page.app.innerHTML, /class="help-page"/);
+  assert.equal(heroCanvases(page).length, 0);
+  assert.equal(liveResources(page), 0);
+  assert.equal(page.renderers[0].disposals, 1);
+  assert.equal(page.renderers[0].contextLosses, 1);
+});
+
+test('a pending home import cannot attach a scene after switching to the help route', async (t) => {
+  const page = createPage(t, { deferImport: true });
+  const homeRender = page.show('en');
+  await page.waitForThreeImport();
+
+  page.document.documentElement.dataset.page = 'help';
+  await page.show('fr');
+  page.completeThreeImport();
+  await homeRender;
+
+  assert.equal(page.document.title, site.getSiteContent('fr').help.title + ' · zisla');
+  assert.match(page.app.innerHTML, /class="help-page"/);
+  assert.equal(page.attempts(), 0);
+  assert.equal(heroCanvases(page).length, 0);
+  assert.equal(liveResources(page), 0);
 });
 
 test('repeated denied language switches do not accumulate surfaces, listeners, or animation work', async (t) => {
@@ -287,12 +644,56 @@ test('denial after an active locale removes the old scene and permits a fresh re
   assert.equal(page.media.count('change'), 2);
 });
 
-test('errors after successful context creation remain observable instead of being treated as unavailability', async (t) => {
+test('initialization errors after context creation clean up the renderer and keep the page usable', async (t) => {
   const setupError = new Error('renderer size setup failed');
   const page = createPage(t, { setupError });
-  await assert.rejects(page.show('en'), (error) => error === setupError);
+  const unhandledRejections = [];
+  const onUnhandledRejection = (reason) => unhandledRejections.push(reason);
+  process.on('unhandledRejection', onUnhandledRejection);
+  try {
+    page.start('en');
+    await new Promise((resolve) => setImmediate(resolve));
+  } finally {
+    process.off('unhandledRejection', onUnhandledRejection);
+  }
+  assertStaticPage(page, 'en');
+  assert.deepEqual(unhandledRejections, []);
   assert.equal(page.warnings.length, 0);
   assert.equal(page.renderers.length, 1);
+  assert.equal(page.renderers[0].disposals, 1);
+  assert.equal(page.renderers[0].contextLosses, 1);
+  assert.equal(heroCanvases(page).length, 0);
+  assert.equal(liveResources(page), 0);
+});
+
+test('a late scene initialization error releases allocated resources and listeners without an unhandled rejection', async (t) => {
+  const page = createPage(t, { renderError: new Error('initial scene render failed') });
+  const unhandledRejections = [];
+  const onUnhandledRejection = (reason) => unhandledRejections.push(reason);
+  process.on('unhandledRejection', onUnhandledRejection);
+  try {
+    page.start('en');
+    await new Promise((resolve) => setImmediate(resolve));
+  } finally {
+    process.off('unhandledRejection', onUnhandledRejection);
+  }
+
+  assertStaticPage(page, 'en');
+  assert.deepEqual(unhandledRejections, []);
+  assert.equal(page.warnings.length, 0);
+  assert.equal(page.renderers.length, 1);
+  assert.equal(page.renderers[0].disposals, 1);
+  assert.equal(page.renderers[0].contextLosses, 1);
+  assert.equal(heroCanvases(page).length, 0);
+  assert.equal(page.resources.size, 5);
+  assert.equal(liveResources(page), 0);
+  assert.deepEqual([...page.resources.values()], [1, 1, 1, 1, 1]);
+  assert.equal(page.images[0].onload, null);
+  assert.equal(page.images[0].onerror, null);
+  assert.equal(page.window.count('resize'), 1);
+  assert.equal(page.window.count('site-theme-change'), 0);
+  assert.equal(page.document.count('visibilitychange'), 0);
+  assert.equal(page.media.count('change'), 1);
 });
 
 test('normal scenes keep a single animation task across hidden and reduced-motion transitions', async (t) => {
@@ -301,6 +702,7 @@ test('normal scenes keep a single animation task across hidden and reduced-motio
   page.flushFrame();
   assert.equal(page.frames.size, 1);
   const renderer = page.renderers[0];
+  const timer = page.timers[0];
   page.setHidden(true);
   const hiddenRenders = renderer.renders.length;
   page.setHidden(true);
@@ -314,6 +716,7 @@ test('normal scenes keep a single animation task across hidden and reduced-motio
   assert.equal(page.frames.size, 0);
   assert.deepEqual(renderer.size, [640, 800]);
   page.setHidden(false);
+  assert.equal(timer.delta, 0, 'resuming a hidden page must not inherit its elapsed time');
   assert.equal(renderer.renders.length, hiddenRenders + 1);
   assert.equal(page.frames.size, 0);
   page.setReducedMotion(false);

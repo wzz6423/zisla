@@ -150,6 +150,8 @@ Al actualizar, disposiciones antiguas intactas, incluida Fijar/Guardar en bandej
 
 ## Inicio rápido
 
+Salvo que se indique lo contrario, ejecuta los comandos de SwiftPM y `Scripts/` siguientes desde el directorio `mac/`.
+
 ### Entorno
 
 - macOS 14 o posterior para ejecutar la aplicación

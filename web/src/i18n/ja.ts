@@ -801,6 +801,7 @@ export const ja: SiteContent = {
     previewChannelLabel: 'Preview チャンネル',
     tagline: 'オープンソースでネイティブ、主導権はあなたに。',
   },
+  pageLoadError: { message: "ページを読み込めませんでした。再読み込みしてください。", reloadLabel: "再読み込み" },
   common: {
     copyCommandTitle: 'コマンドをコピー',
     copiedAriaLabel: 'コピーしました',

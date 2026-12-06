@@ -38,7 +38,7 @@ public final class ZedSessionActivityDetector: AIActivityDetecting {
             nil
         )
         guard openResult == SQLITE_OK, let database else {
-            let message = sqliteMessage(database, fallback: AppLocalization.text("无法打开 Zed 线程数据库"))
+            let message = SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法打开 Zed 线程数据库"))
             sqlite3_close(database)
             throw AIStateRepositoryError.storageFailure(message)
         }
@@ -54,7 +54,7 @@ public final class ZedSessionActivityDetector: AIActivityDetecting {
         var statement: OpaquePointer?
         let prepareResult = sqlite3_prepare_v2(database, sql, -1, &statement, nil)
         guard prepareResult == SQLITE_OK, let statement else {
-            let message = sqliteMessage(database, fallback: AppLocalization.text("无法查询 Zed 线程"))
+            let message = SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法查询 Zed 线程"))
             sqlite3_finalize(statement)
             throw AIStateRepositoryError.storageFailure(message)
         }
@@ -62,7 +62,7 @@ public final class ZedSessionActivityDetector: AIActivityDetecting {
 
         guard sqlite3_bind_int(statement, 1, Int32(maxThreads)) == SQLITE_OK else {
             throw AIStateRepositoryError.storageFailure(
-                sqliteMessage(database, fallback: AppLocalization.text("无法设置 Zed 线程查询范围"))
+                SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法设置 Zed 线程查询范围"))
             )
         }
 
@@ -71,10 +71,10 @@ public final class ZedSessionActivityDetector: AIActivityDetecting {
         readRows: while true {
             switch sqlite3_step(statement) {
             case SQLITE_ROW:
-                guard let threadID = stringColumn(statement, 0)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                guard let threadID = SQLiteTextColumn.string(from: statement, at: 0)?.trimmingCharacters(in: .whitespacesAndNewlines),
                       !threadID.isEmpty,
-                      let updatedAtText = stringColumn(statement, 1),
-                      let updatedAt = Self.parseDate(updatedAtText),
+                      let updatedAtText = SQLiteTextColumn.string(from: statement, at: 1),
+                      let updatedAt = ISO8601TimestampParser.parse(updatedAtText),
                       updatedAt > earliestActivity else {
                     continue
                 }
@@ -89,13 +89,13 @@ public final class ZedSessionActivityDetector: AIActivityDetecting {
                     updatedAt: updatedAt,
                     sessionURL: nil,
                     effort: nil,
-                    startedAt: stringColumn(statement, 2).flatMap(Self.parseDate)
+                    startedAt: SQLiteTextColumn.string(from: statement, at: 2).flatMap { ISO8601TimestampParser.parse($0) }
                 ))
             case SQLITE_DONE:
                 break readRows
             default:
                 throw AIStateRepositoryError.storageFailure(
-                    sqliteMessage(database, fallback: AppLocalization.text("无法读取 Zed 线程"))
+                    SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法读取 Zed 线程"))
                 )
             }
         }
@@ -116,23 +116,4 @@ public final class ZedSessionActivityDetector: AIActivityDetecting {
         home.appendingPathComponent("Library/Application Support/Zed/threads/threads.db", isDirectory: false)
     }
 
-    private func stringColumn(_ statement: OpaquePointer?, _ index: Int32) -> String? {
-        guard sqlite3_column_type(statement, index) != SQLITE_NULL,
-              let value = sqlite3_column_text(statement, index) else {
-            return nil
-        }
-        return String(cString: value)
-    }
-
-    private static func parseDate(_ value: String) -> Date? {
-        if let date = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value) {
-            return date
-        }
-        return try? Date.ISO8601FormatStyle().parse(value)
-    }
-
-    private func sqliteMessage(_ database: OpaquePointer?, fallback: String) -> String {
-        guard let database, let message = sqlite3_errmsg(database) else { return fallback }
-        return String(cString: message)
-    }
 }

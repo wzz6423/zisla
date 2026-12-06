@@ -46,10 +46,15 @@ struct SettingsSearchLocalizationTests {
     }
 
     private func runtimeSearchKeys() throws -> Set<String> {
-        let source = try String(
-            contentsOf: Self.packageRoot.appendingPathComponent("Sources/Zisla/SettingsView.swift"),
-            encoding: .utf8
-        )
+        let source = try [
+            "Zisla/SettingsNavigation.swift",
+            "Zisla/SettingsView.swift",
+        ].map {
+            try String(
+                contentsOf: Self.packageRoot.appendingPathComponent("Sources/\($0)"),
+                encoding: .utf8
+            )
+        }.joined()
         let expression = try NSRegularExpression(
             pattern: #"AppLocal(?:ization\.(?:text|string)|izedText)\("(搜索设置|搜索结果|未找到设置项)""#
         )

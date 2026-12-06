@@ -15,6 +15,7 @@ import signal
 import socket
 import subprocess
 import sys
+import time
 
 root, test_root = map(Path, sys.argv[1:])
 results = test_root / "results"
@@ -38,6 +39,7 @@ import signal
 import socket
 import subprocess
 import sys
+import time
 
 root = Path(os.environ["SWIFT_TEST_FIXTURE_ROOT"])
 mode = os.environ["SWIFT_TEST_MODE"]
@@ -127,9 +129,13 @@ if is_swift and args[0] == "build":
             builds.write("build\n")
     else:
         assert "--show-bin-path" in args
+        if mode == "preparation-timeout-build-bin-path":
+            time.sleep(5)
         print(root / ("empty-build" if mode == "no-bundles" else "build"))
     sys.exit(0)
 if is_swift and args[0] == "test" and args[-1] == "list":
+    if mode == "preparation-timeout-list":
+        coordinate(dict(pid=os.getpid()), orphan=True)
     if mode == "discovery-interrupted":
         coordinate(dict(pid=os.getpid()), orphan=True)
     if mode == "list-failure":
@@ -196,6 +202,7 @@ compiler.write_text("#!" + sys.executable + "\n" + """
 from pathlib import Path
 import os
 import sys
+import time
 root = Path(os.environ["SWIFT_TEST_FIXTURE_ROOT"])
 args = sys.argv[1:]
 assert args[:3] == ["-swift-version", "6", "-parse-as-library"]
@@ -205,6 +212,8 @@ assert args[6:8] == ["-sdk", str(root / "sdk")]
 assert args[8] == "-o"
 if os.environ["SWIFT_TEST_MODE"] == "host-build-failure":
     sys.exit(8)
+if os.environ["SWIFT_TEST_MODE"] == "preparation-timeout-swiftc":
+    time.sleep(5)
 host = Path(args[9])
 assert host.name == "swift-testing-host" and str(root / "results") in str(host)
 host.write_text((root / "bin/swift").read_text())
@@ -215,9 +224,12 @@ compiler.chmod(0o755)
 import os
 from pathlib import Path
 import sys
+import time
 root = Path(os.environ["SWIFT_TEST_FIXTURE_ROOT"])
 args = sys.argv[1:]
 if args == ["--find", "swift"]:
+    if os.environ["SWIFT_TEST_MODE"] == "preparation-timeout-xcrun":
+        time.sleep(5)
     print(root / "toolchain/usr/bin/swift")
 elif args == ["--sdk", "macosx", "--show-sdk-path"]:
     print(root / "sdk")
@@ -241,6 +253,7 @@ environment = dict(os.environ, PATH=str(tools) + ":" + os.environ["PATH"],
 environment.pop("SWIFT_TEST_SHARD_COUNT", None)
 environment.pop("SWIFT_TEST_SHARD_INDEX", None)
 environment.pop("SWIFT_TEST_SUITE_TIMEOUT", None)
+environment.pop("SWIFT_TEST_PREPARATION_TIMEOUT", None)
 environment.pop("SWIFT_TEST_SUITE_FILTER", None)
 command = ["zsh", str(root / "Scripts/swift-test-suites.sh"), "FixtureTests"]
 checks = 0
@@ -258,7 +271,8 @@ def check_cleanup(records):
         raise AssertionError(f"Test worker still running: {record['pid']}")
 
 def run_case(mode, status, selected, workers=None, arguments=(), target="FixtureTests",
-             shard_count=None, shard_index=None, suite_timeout=None, suite_filter=None):
+             shard_count=None, shard_index=None, suite_timeout=None, suite_filter=None,
+             preparation_timeout=None):
     global checks
     capture = test_root / (mode + "-" + str(checks) + ".jsonl")
     case_environment = dict(environment, SWIFT_TEST_MODE=mode, SWIFT_TEST_CAPTURE=str(capture))
@@ -272,12 +286,16 @@ def run_case(mode, status, selected, workers=None, arguments=(), target="Fixture
         case_environment["SWIFT_TEST_SHARD_INDEX"] = shard_index
     if suite_timeout is not None:
         case_environment["SWIFT_TEST_SUITE_TIMEOUT"] = suite_timeout
+    if preparation_timeout is not None:
+        case_environment["SWIFT_TEST_PREPARATION_TIMEOUT"] = preparation_timeout
     if suite_filter is not None:
         case_environment["SWIFT_TEST_SUITE_FILTER"] = suite_filter
     result = subprocess.run(command[:-1] + [target] + list(arguments),
         env=case_environment,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=15)
     assert result.returncode == status, f"{mode}: expected exit {status}, got {result.returncode}\n{result.stdout}"
+    if mode.startswith("preparation-timeout-"):
+        assert "Swift test preparation timed out after 1 seconds:" in result.stdout, result.stdout
     records = read_records(capture)
     actual = sorted(test for record in records for test in record["selected"])
     assert actual == sorted(selected), f"{mode}: missed or duplicated tests: {actual}"
@@ -293,6 +311,45 @@ run_case("success", 0, expected[3:], suite_filter=r"^(?!FixtureTests\.First$)")
 run_case("success", 1, [], suite_filter=r"^MissingSuite$")
 run_case("invalid-suite-filter", 1, [], suite_filter="[")
 run_case("host-build-failure", 8, [])
+for timeout in ("0", "-1", "not-a-number", "1.5", "", " 1", "1 ", "+1", "01", "1; touch unexpected"):
+    run_case("invalid-preparation-timeout", 1, [], preparation_timeout=timeout)
+run_case("preparation-timeout-build-bin-path", 124, [], preparation_timeout="1")
+run_case("preparation-timeout-xcrun", 124, [], preparation_timeout="1")
+run_case("preparation-timeout-swiftc", 124, [], preparation_timeout="1")
+
+capture = test_root / "preparation-timeout-list.jsonl"
+with socket.socket(socket.AF_INET) as coordinator:
+    coordinator.bind(("127.0.0.1", 0))
+    coordinator.listen()
+    coordinator.settimeout(5)
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        env=dict(environment, SWIFT_TEST_MODE="preparation-timeout-list", SWIFT_TEST_CAPTURE=str(capture),
+            SWIFT_TEST_PREPARATION_TIMEOUT="1", SWIFT_TEST_COORDINATOR=str(coordinator.getsockname()[1])))
+    connection = None
+    record_stream = None
+    try:
+        connection, _ = coordinator.accept()
+        connection.settimeout(5)
+        record_stream = connection.makefile()
+        record = json.loads(record_stream.readline())
+        output, _ = process.communicate(timeout=12)
+        assert process.returncode == 124, f"Preparation timeout lost its exit status: {output}"
+        assert "Swift test preparation timed out after 1 seconds: swift" in output, output
+        record_stream.close()
+        record_stream = None
+        connection.settimeout(1)
+        assert connection.recv(1) == b"", f"Preparation timeout left child process alive: {record['child_pid']}"
+        check_cleanup([])
+    finally:
+        if record_stream is not None:
+            record_stream.close()
+        if connection is not None:
+            connection.close()
+        if process.poll() is None:
+            process.terminate()
+            process.communicate(timeout=10)
+checks += 1
+
 run_case("success", 0, expected + ["OtherTests.First/test()"], target="FixtureTests,OtherTests")
 run_case("success", 1, [], target="FixtureTests,MissingTests")
 run_case("success", 1, [], target="FixtureTests,")

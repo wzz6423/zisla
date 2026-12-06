@@ -809,6 +809,7 @@ export const en: SiteContent = {
     previewChannelLabel: 'Preview channel',
     tagline: 'Open source, native, and under your control.',
   },
+  pageLoadError: { message: "This page could not be loaded. Reload to try again.", reloadLabel: "Reload" },
   common: {
     copyCommandTitle: 'Copy command',
     copiedAriaLabel: 'Copied',

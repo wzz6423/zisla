@@ -8,20 +8,20 @@ fi
 
 ROOT="${0:A:h:h:h}"
 SCROLL_SOURCE="${1:-$ROOT/Sources/Zisla/ScreenshotLongCaptureAutoScroll.swift}"
+MATCHER_SOURCE="${2:-$ROOT/Sources/Zisla/ScreenshotLongCaptureMatcher.swift}"
 TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/zisla-long-capture-native.XXXXXX")"
 trap 'find "$TEST_ROOT" -depth -delete' EXIT
 
-python3 - "$SCROLL_SOURCE" "$ROOT/Sources/Zisla/ScreenshotEditorView.swift" \
+python3 - "$SCROLL_SOURCE" "$MATCHER_SOURCE" \
   "$ROOT/Sources/Zisla/ScreenshotCapture.swift" "$TEST_ROOT/Native.swift" <<'PYTHON'
 from pathlib import Path
 import sys
 
-scroll, editor, capture = (Path(path).read_text() for path in sys.argv[1:4])
-directions = editor[editor.index('enum ScreenshotLongCaptureDirection:'):editor.index('struct ScreenshotLongCaptureMatch:')]
+scroll, matcher, capture = (Path(path).read_text() for path in sys.argv[1:4])
 start = capture.index('    static func globalPoint(')
 end = capture.index('\n    static func target(', start)
 geometry = 'enum ScreenshotSnapTargetGeometry {\n' + capture[start:end] + '\n}\n'
-Path(sys.argv[4]).write_text('import AppKit\nimport WebKit\nimport Darwin\n' + directions + geometry + scroll + r'''
+Path(sys.argv[4]).write_text('import AppKit\nimport WebKit\nimport Darwin\n' + matcher + geometry + scroll + r'''
 
 func emit(_ value: [String: Any]) {
     let data = try! JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])

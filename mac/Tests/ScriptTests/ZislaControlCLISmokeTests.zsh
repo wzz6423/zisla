@@ -1,0 +1,99 @@
+#!/bin/zsh
+set -euo pipefail
+
+ROOT="${0:A:h:h:h}"
+PACKAGE_ROOT="$ROOT"
+TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/zisla-control-cli-smoke.XXXXXX")"
+trap 'find "$TEST_ROOT" -depth -delete' EXIT
+
+BUILD_ROOT="$TEST_ROOT/build"
+swift build --package-path "$PACKAGE_ROOT" --scratch-path "$BUILD_ROOT" --product zislactl
+BIN_PATH="$(swift build --package-path "$PACKAGE_ROOT" --scratch-path "$BUILD_ROOT" --show-bin-path)"
+CLI="$BIN_PATH/zislactl"
+[[ -x "$CLI" ]] || { print -u2 'zislactl was not built'; exit 1; }
+
+TEST_HOME="$TEST_ROOT/home"
+mkdir -p "$TEST_HOME"
+export HOME="$TEST_HOME"
+export CFFIXED_USER_HOME="$TEST_HOME"
+
+DATABASE_PATH="$TEST_HOME/Library/Application Support/zisla/ai-state.sqlite"
+
+run_success() {
+  local expected="$1"
+  shift
+  if ! "$CLI" "$@" >"$TEST_ROOT/stdout" 2>"$TEST_ROOT/stderr"; then
+    print -u2 "Command failed: $*"
+    cat "$TEST_ROOT/stderr" >&2
+    exit 1
+  fi
+  [[ ! -s "$TEST_ROOT/stderr" ]] || { cat "$TEST_ROOT/stderr" >&2; exit 1; }
+  local actual="$(<"$TEST_ROOT/stdout")"
+  [[ "$actual" == "$expected" ]] || {
+    print -u2 "Unexpected output for: $*"
+    print -u2 "Expected: $expected"
+    print -u2 "Actual:   $actual"
+    exit 1
+  }
+}
+
+run_success '已更新任务 smoke-task（claude）CLI smoke task 35%' \
+  update --id smoke-task --provider claude --title 'CLI smoke task' --progress 35 --detail 'first update'
+[[ -f "$DATABASE_PATH" ]] || { print -u2 'Task update did not create the isolated database'; exit 1; }
+
+run_success '[running] smoke-task claude CLI smoke task 35%' list
+run_success '任务 smoke-task 已标记为完成' finish --id smoke-task
+run_success '[succeeded] smoke-task claude CLI smoke task 100%' list
+
+run_success '已更新状态卡片 smoke-card' \
+  card-update --id smoke-card --title '部署状态 🚀' --value '阶段一/三' --status '进行中' --ttl 300 \
+  --open-https https://example.com/
+"$CLI" card-list >"$TEST_ROOT/cards.jsonl" 2>"$TEST_ROOT/stderr"
+[[ ! -s "$TEST_ROOT/stderr" ]] || { cat "$TEST_ROOT/stderr" >&2; exit 1; }
+python3 - "$TEST_ROOT/cards.jsonl" <<'PY'
+import json
+import sys
+import time
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    cards = [json.loads(line) for line in stream if line.strip()]
+
+assert len(cards) == 1, f"expected one card, found {len(cards)}"
+card = cards[0]
+assert card["id"] == "smoke-card"
+assert card["title"] == "部署状态 🚀"
+assert card["value"] == "阶段一/三"
+assert card["status"] == "进行中"
+assert 0 < card["expiresAt"] - time.time() <= 300
+assert card["action"] == {"openHTTPS": {"_0": "https://example.com/"}}
+PY
+
+if "$CLI" finish --id missing-task >"$TEST_ROOT/stdout" 2>"$TEST_ROOT/stderr"; then
+  print -u2 'Missing-task finish unexpectedly succeeded'
+  exit 1
+else
+  STATUS=$?
+fi
+[[ "$STATUS" == 65 ]] || { print -u2 "Expected exit 65, got $STATUS"; exit 1; }
+[[ ! -s "$TEST_ROOT/stdout" ]] || { print -u2 'Failed finish wrote to stdout'; exit 1; }
+[[ "$(<"$TEST_ROOT/stderr")" == '错误：未找到任务 missing-task' ]] || {
+  print -u2 'Missing-task finish returned unexpected stderr'
+  cat "$TEST_ROOT/stderr" >&2
+  exit 1
+}
+
+if "$CLI" update --id invalid-task --title 'Invalid task' >"$TEST_ROOT/stdout" 2>"$TEST_ROOT/stderr"; then
+  print -u2 'Invalid update unexpectedly succeeded'
+  exit 1
+else
+  STATUS=$?
+fi
+[[ "$STATUS" == 64 ]] || { print -u2 "Expected exit 64, got $STATUS"; exit 1; }
+[[ ! -s "$TEST_ROOT/stdout" ]] || { print -u2 'Invalid update wrote to stdout'; exit 1; }
+[[ "$(<"$TEST_ROOT/stderr")" == '错误：缺少必填参数 --provider。' ]] || {
+  print -u2 'Invalid update returned unexpected stderr'
+  cat "$TEST_ROOT/stderr" >&2
+  exit 1
+}
+
+print 'PASS: isolated zislactl task lifecycle, card JSON persistence, and CLI failures'

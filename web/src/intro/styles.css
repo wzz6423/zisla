@@ -152,3 +152,9 @@ canvas {
   white-space: nowrap;
   border-width: 0;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .chapter-text {
+    transition: none;
+  }
+}

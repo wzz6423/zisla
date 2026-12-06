@@ -797,6 +797,7 @@ export const ko: SiteContent = {
     previewChannelLabel: 'Preview 채널',
     tagline: '오픈 소스, 네이티브, 통제권은 사용자에게.',
   },
+  pageLoadError: { message: "페이지를 불러오지 못했습니다. 다시 불러오세요.", reloadLabel: "새로고침" },
   common: {
     copyCommandTitle: '명령 복사',
     copiedAriaLabel: '복사됨',

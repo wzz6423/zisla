@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { registerHooks, stripTypeScriptTypes } from 'node:module';
+import { stripTypeScriptTypes } from 'node:module';
 import vm from 'node:vm';
 import {
   defaultLocale,
@@ -15,20 +15,11 @@ import {
   siteLocales,
 } from '../src/locales.ts';
 
+import { registerViteSourceResolver } from './helpers/vite-source-resolver.mjs';
+import { registerPageModules } from './helpers/page-modules.mjs';
+
 // Catalog imports use Vite's extensionless resolution; keep the test on that same source path.
-const sourceRoot = new URL('../src/', import.meta.url);
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith('.') && context.parentURL?.startsWith(sourceRoot.href)
-      && !/\.[a-z]+$/i.test(specifier)) {
-      for (const suffix of ['.ts', '/index.ts']) {
-        const candidate = new URL(specifier + suffix, context.parentURL);
-        if (existsSync(candidate)) return nextResolve(candidate.href, context);
-      }
-    }
-    return nextResolve(specifier, context);
-  },
-});
+registerViteSourceResolver(new URL('../src/', import.meta.url));
 
 const site = await import('../src/content.ts');
 for (const locale of siteLocales) await site.loadSiteContent(locale);
@@ -51,6 +42,9 @@ const escapedText = (value) => value.replace(/[&<>"']/g, (character) => ({
 const mainSource = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
 const iconNames = mainSource.match(/const siteIcons = \{([\s\S]*?)\};/)[1].match(/\w+/g);
 const renderSource = stripTypeScriptTypes(mainSource.slice(mainSource.indexOf('const app = ')))
+  .replaceAll("import('./helpPage')", "loadPageModule('helpPage')")
+  .replaceAll("import('./homePage')", "loadPageModule('homePage')")
+  .replaceAll("import('./changelog')", "loadPageModule('changelog')")
   .replace('void showLocale(currentLocale);', '');
 
 const renderInMemory = (locale, releases = site.changelogEntries, runtimeNodes = {}, options = {}) => {
@@ -91,17 +85,97 @@ const renderInMemory = (locale, releases = site.changelogEntries, runtimeNodes =
     defaultLocale, isSiteLocale, localeDirection, localeNativeNames, localeStorageKey,
     openGraphLocales, resolvePreferredLocale, siteLocales,
     changelogEntries: releases,
+    getSiteContent: options.getSiteContent ?? site.getSiteContent,
+    supportedAITools: options.supportedAITools ?? site.supportedAITools,
     document, window, navigator: { languages: [] }, Event, URL, URLSearchParams,
     ...Object.fromEntries(iconNames.map((name) => [name, {}])),
     createIcons() {},
   });
+  registerPageModules(context, new URL('../src/', import.meta.url));
+  context.loadPageModule = (specifier) => Promise.resolve(vm.runInContext({
+    changelog: '({ setupChangelogPagination })',
+    helpPage: '({ renderHelp })',
+    homePage: '({ getZislactlCommand, renderHome })',
+  }[specifier], context));
+  context.pageModules = options.page === 'help'
+    ? { kind: 'help', renderHelp: vm.runInContext('renderHelp', context) }
+    : {
+        kind: 'home',
+        getZislactlCommand: vm.runInContext('getZislactlCommand', context),
+        renderHome: vm.runInContext('renderHome', context),
+        setupChangelogPagination: vm.runInContext('setupChangelogPagination', context),
+      };
   vm.runInContext(renderSource, context);
-  vm.runInContext(`renderSite(${JSON.stringify(locale)})`, context);
+  vm.runInContext(`renderSite(${JSON.stringify(locale)}, pageModules)`, context);
   return { html: app.innerHTML, document, metadata, window, context, navigations };
 };
 
 const renderHelpInMemory = (locale, releases = site.changelogEntries, runtimeNodes = {}, options = {}) =>
   renderInMemory(locale, releases, runtimeNodes, { ...options, page: 'help' });
+
+test('help rendering skips homepage-only content and changelog generation', () => {
+  const homepageOnly = new Set([
+    'hero', 'showcase', 'extensions', 'ai', 'flow', 'download', 'proof', 'faq', 'changelog',
+  ]);
+  const content = new Proxy(site.getSiteContent(defaultLocale), {
+    get(target, key, receiver) {
+      assert.ok(!homepageOnly.has(key), `help page must not read homepage content: ${String(key)}`);
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const releases = new Proxy(site.changelogEntries, {
+    get(target, key, receiver) {
+      assert.ok(!['length', 'map'].includes(key), `help page must not generate changelog content: ${String(key)}`);
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const rendered = renderHelpInMemory(defaultLocale, releases, {}, {
+    getSiteContent: () => content,
+    supportedAITools: () => assert.fail('help page must not build the homepage AI tool list'),
+  });
+
+  assert.match(rendered.html, /class="help-page"/);
+  assert.match(rendered.html, /class="section help-section"/);
+  assert.doesNotMatch(rendered.html, /class="section-progress-nav"|class="workflow-module reveal-step"/);
+});
+
+test('homepage rendering skips help-page content', () => {
+  const content = new Proxy(site.getSiteContent(defaultLocale), {
+    get(target, key, receiver) {
+      assert.notEqual(key, 'help', 'homepage must not construct help-page content');
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const rendered = renderInMemory(defaultLocale, site.changelogEntries, {}, {
+    getSiteContent: () => content,
+  });
+
+  assert.match(rendered.html, /class="hero"/);
+  assert.match(rendered.html, /class="section changelog-section"/);
+  assert.doesNotMatch(rendered.html, /class="help-page"|class="user-guide/);
+});
+
+test('homepage reuses the supported AI tool list for both rendered sections', () => {
+  let calls = 0;
+  const rendered = renderInMemory(defaultLocale, site.changelogEntries, {}, {
+    supportedAITools: () => {
+      calls += 1;
+      return site.supportedAITools();
+    },
+  });
+
+  assert.equal(calls, 1);
+  assert.match(rendered.html, /class="marquee marquee-tools"/);
+  assert.match(rendered.html, /class="tool-list"/);
+});
+
+test('an empty release list renders no page controls or release cards', () => {
+  const { html } = renderInMemory(defaultLocale, []);
+
+  assert.match(html, /class="changelog-timeline reveal-sequence"><\/ol>/);
+  assert.match(html, /<dd>00<\/dd>/);
+  assert.doesNotMatch(html, /class="changelog-pager|class="changelog-release /);
+});
 
 const strings = (value, path) => {
   if (typeof value === 'string') return [[path, value]];
@@ -1482,7 +1556,7 @@ test('language switching preserves the guide and query, and help navigation reta
     selectors: { 'a[href^="#"]': [anchor] }, targets: { 'guide-ai': target },
   });
   handlers.get('change')({ currentTarget: { value: 'ar' } });
-  await vm.runInContext('showLocale("ar", true)', page.context);
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(page.window.location.searchParams.get('lang'), 'ar');
   assert.equal(page.window.location.searchParams.get('campaign'), 'guide');
   assert.equal(page.window.location.hash, '#guide-clipboard');

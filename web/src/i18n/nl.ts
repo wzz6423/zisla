@@ -754,6 +754,7 @@ export const nl = createCatalog({
     previewChannelLabel: 'Previewkanaal',
     tagline: 'Open source, native en onder jouw controle.',
   },
+  pageLoadError: { message: "Deze pagina kan niet worden geladen. Herlaad de pagina om het opnieuw te proberen.", reloadLabel: "Opnieuw laden" },
   common: { copyCommandTitle: 'Opdracht kopiëren', copiedAriaLabel: 'Gekopieerd' },
   toast: { runCommandCopied: 'Startopdracht gekopieerd', zislactlCopied: 'zislactl-opdracht gekopieerd', brewCommandCopied: 'Homebrew-installatieopdracht gekopieerd' },
 });

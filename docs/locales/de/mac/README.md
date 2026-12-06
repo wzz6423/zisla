@@ -150,6 +150,8 @@ Beim Update wechseln unveränderte ältere Belegungen, einschließlich der bishe
 
 ## Schnellstart
 
+Sofern nicht anders angegeben, führe die folgenden SwiftPM- und `Scripts/`-Befehle im Verzeichnis `mac/` aus.
+
 ### Umgebung
 
 - macOS 14 oder neuer zum Ausführen der App

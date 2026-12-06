@@ -701,6 +701,7 @@ export const ar = createCatalog({
     previewChannelLabel: 'قناة Preview',
     tagline: 'مفتوح المصدر، أصلي، وتحت سيطرتك.',
   },
+  pageLoadError: { message: "تعذّر تحميل هذه الصفحة. أعد تحميلها للمحاولة مرة أخرى.", reloadLabel: "إعادة تحميل" },
   common: { copyCommandTitle: 'نسخ الأمر', copiedAriaLabel: 'تم النسخ' },
   toast: { runCommandCopied: 'تم نسخ أمر التشغيل', zislactlCopied: 'تم نسخ أمر zislactl', brewCommandCopied: 'تم نسخ أمر التثبيت عبر Homebrew' },
 });

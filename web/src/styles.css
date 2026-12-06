@@ -405,6 +405,22 @@ svg {
   transform: scale(0.97);
 }
 
+.page-load-error {
+  display: grid;
+  min-height: 100vh;
+  place-content: center;
+  justify-items: center;
+  gap: 24px;
+  padding: var(--section-space) var(--gutter);
+  text-align: center;
+}
+
+.page-load-error p {
+  max-width: 36rem;
+  margin: 0;
+  color: var(--muted);
+}
+
 /* The brand is the poster; the app mark preserves product recognition. */
 .hero {
   position: relative;

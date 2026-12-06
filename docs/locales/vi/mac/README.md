@@ -150,6 +150,8 @@ Khi nâng cấp, bố cục cũ chưa chỉnh, gồm bố cục Pin/Stash trư�
 
 ## Bắt đầu nhanh
 
+Trừ khi có ghi chú khác, hãy chạy các lệnh SwiftPM và `Scripts/` bên dưới từ thư mục `mac/`.
+
 ### Môi trường
 
 - macOS 14 trở lên để chạy ứng dụng

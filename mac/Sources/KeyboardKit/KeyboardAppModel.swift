@@ -8,6 +8,14 @@ enum KeyboardMonitoringState: Equatable {
     case failed(String)
 }
 
+enum SoundPackSelectionID {
+    static func customPackID(from selectionID: String) -> UUID? {
+        let prefix = "custom:"
+        guard selectionID.hasPrefix(prefix) else { return nil }
+        return UUID(uuidString: String(selectionID.dropFirst(prefix.count)))
+    }
+}
+
 @MainActor
 final class KeyboardAppModel: ObservableObject {
     let settings: AppSettings
@@ -540,17 +548,11 @@ final class KeyboardAppModel: ObservableObject {
         for selectionID: String,
         descriptors: [SoundPackDescriptor]
     ) -> String {
-        guard let customID = customPackID(from: selectionID),
+        guard let customID = SoundPackSelectionID.customPackID(from: selectionID),
               let bundled = descriptors.first(where: { $0.bundledPackID == customID }) else {
             return selectionID
         }
         return bundled.id
-    }
-
-    private static func customPackID(from selectionID: String) -> UUID? {
-        let prefix = "custom:"
-        guard selectionID.hasPrefix(prefix) else { return nil }
-        return UUID(uuidString: String(selectionID.dropFirst(prefix.count)))
     }
 
     private func syncAudioError() {

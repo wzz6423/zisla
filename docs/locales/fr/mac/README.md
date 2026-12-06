@@ -150,6 +150,8 @@ Lors d'une mise à niveau, les anciennes dispositions non modifiées, dont celle
 
 ## Démarrage rapide
 
+Sauf indication contraire, exécutez les commandes SwiftPM et `Scripts/` ci-dessous depuis le répertoire `mac/`.
+
 ### Environnement
 
 - macOS 14 ou une version ultérieure pour exécuter l’application

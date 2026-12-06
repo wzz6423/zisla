@@ -21,7 +21,12 @@ final class ScreenRecordingStudioModel: ObservableObject {
     @Published var recordingCameraBorder = false
     @Published var recordingCameraSize = 0.25
     @Published var exportConfiguration = RecordingExportConfiguration()
-    @Published private(set) var project: ScreenRecordingProject? { didSet { clearTimelinePlayback() } }
+    @Published private(set) var project: ScreenRecordingProject? {
+        didSet {
+            cachedLegacyTimeline = nil
+            clearTimelinePlayback()
+        }
+    }
     @Published private(set) var directory: URL? { didSet { clearTimelinePlayback() } }
     @Published var player: AVPlayer?
     @Published private(set) var preview: NSImage?
@@ -54,6 +59,7 @@ final class ScreenRecordingStudioModel: ObservableObject {
     private let outputDirectoryStore: ScreenRecordingOutputDirectoryStore
     private let saveLocations: SaveLocationStore?
     private let renderPreview: (ScreenRecordingProject, URL, Double) async throws -> CGImage
+    private let migrateTimeline: (ScreenRecordingProject) -> RecordingMultitrackTimeline
     private let presentExportPanel: (NSSavePanel, @escaping (URL?) -> Void) -> Void
     private var outputPanel: NSSavePanel?
     private let notices: SideNoticeQueue
@@ -97,7 +103,8 @@ final class ScreenRecordingStudioModel: ObservableObject {
              else { try store.save(project, in: directory) }
          },
          aiCompletion: ((ScreenRecordingProject, String, AIModelConfigurationReference?) async throws -> String)? = nil,
-         onError: ((String) -> Void)? = nil) {
+         onError: ((String) -> Void)? = nil,
+         migrateTimeline: @escaping (ScreenRecordingProject) -> RecordingMultitrackTimeline = RecordingMultitrackTimeline.migrating) {
         self.appModel = appModel
         self.onExportedFile = { [weak appModel] url in appModel?.addToShelf([url]) }
         self.capture = capture
@@ -108,6 +115,7 @@ final class ScreenRecordingStudioModel: ObservableObject {
         self.presentExportPanel = presentExportPanel
         self.notices = notices ?? appModel?.notices ?? SideNoticeQueue()
         self.writeProjectFiles = writeProjectFiles
+        self.migrateTimeline = migrateTimeline
         self.recordingOutputDirectory = projectStore?.root ?? outputDirectoryStore.directory
         self.renderPreview = renderPreview ?? { project, directory, time in
             try await exporter.preview(project: project, directory: directory, sourceTime: time,
@@ -170,7 +178,15 @@ final class ScreenRecordingStudioModel: ObservableObject {
     var canEdit: Bool { project != nil && !isRecording && !isBusy && !isChoosingFile && !exporter.isExporting }
     var canUndo: Bool { !undoHistory.isEmpty && canEdit }
     var canRedo: Bool { !redoHistory.isEmpty && canEdit }
-    var timeline: RecordingMultitrackTimeline? { project.map(RecordingMultitrackTimeline.migrating) }
+    private var cachedLegacyTimeline: RecordingMultitrackTimeline?
+    var timeline: RecordingMultitrackTimeline? {
+        guard let project else { return nil }
+        if let timeline = project.timeline { return timeline }
+        if let cachedLegacyTimeline { return cachedLegacyTimeline }
+        let timeline = migrateTimeline(project)
+        cachedLegacyTimeline = timeline
+        return timeline
+    }
     var mediaAssets: [RecordingMediaAsset] { timeline?.assets.filter { $0.isHiddenFromLibrary != true } ?? [] }
     var selectedTimelineClip: RecordingTimelineClip? { timeline?.clips.first { $0.id == selectedTimelineClipID } }
     var canPasteTimelineClip: Bool { canEdit && timelineClipCopy.map { $0.projectID == project?.id } == true }

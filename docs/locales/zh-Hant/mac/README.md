@@ -151,6 +151,8 @@ Swift target、Bundle ID、本地資料目錄和 `zislactl` 均使用 zisla 標�
 
 ## 快速開始
 
+除非命令另有說明，以下 SwiftPM 和 `Scripts/` 命令均需在 `mac/` 目錄中執行。
+
 ### 環境
 
 - 應用程式支援 macOS 14 及更新版本

@@ -657,6 +657,7 @@ export const tr = createCatalog({
     previewChannelLabel: 'Preview kanalı',
     tagline: 'Açık kaynak, yerel ve kontrol sizin elinizde.',
   },
+  pageLoadError: { message: "Bu sayfa yüklenemedi. Yeniden denemek için sayfayı yenileyin.", reloadLabel: "Yenile" },
   common: { copyCommandTitle: 'Komutu kopyala', copiedAriaLabel: 'Kopyalandı' },
   toast: { runCommandCopied: 'Kaynak çalıştırma komutu kopyalandı', zislactlCopied: 'zislactl komutu kopyalandı', brewCommandCopied: 'Homebrew kurulum komutu kopyalandı' },
 });
