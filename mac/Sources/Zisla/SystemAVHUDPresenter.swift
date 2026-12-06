@@ -18,10 +18,9 @@ struct SystemAVHUDPlacement: Equatable {
         if edge.isVertical {
             frame.size.height = min(screen.height, max(78, anchor.height))
             frame.origin.y = min(max(anchor.midY - frame.height / 2, screen.minY), screen.maxY - frame.height)
-            if expanded {
-                frame.size.width = min(screen.width, anchor.width + VoiceRecordingIslandGeometry.transcriptRowHeight)
-                if edge == .right { frame.origin.x = anchor.maxX - frame.width }
-            }
+            let thickness = max(CompactPillStatusPresentation.minimumThickness, anchor.width)
+            frame.size.width = min(screen.width, thickness + (expanded ? VoiceRecordingIslandGeometry.transcriptRowHeight : 0))
+            if edge == .right { frame.origin.x = anchor.maxX - frame.width }
         } else {
             frame.size.width = min(screen.width, max(112, anchor.width, layout.centerOcclusionWidth + 104))
             frame.origin.x = min(max(anchor.midX - frame.width / 2, screen.minX), screen.maxX - frame.width)
@@ -33,7 +32,7 @@ struct SystemAVHUDPlacement: Equatable {
         let local = CGRect(origin: .zero, size: frame.size)
         if expanded {
             let collapsed = edge.isVertical
-                ? CGSize(width: anchor.width, height: frame.height)
+                ? CGSize(width: frame.width - VoiceRecordingIslandGeometry.transcriptRowHeight, height: frame.height)
                 : CGSize(width: frame.width, height: max(24, anchor.height))
             let geometry = VoiceRecordingIslandGeometry(collapsedSize: collapsed, availableSize: frame.size, edge: edge)
             row = geometry.topRowFrame
@@ -110,7 +109,7 @@ final class SystemAVHUDPresenter {
     }
 }
 
-private struct SystemAVHUDView: View {
+struct SystemAVHUDView: View {
     let value: SystemAVHUD.Value
     let placement: SystemAVHUDPlacement?
     let edge: IslandEdge

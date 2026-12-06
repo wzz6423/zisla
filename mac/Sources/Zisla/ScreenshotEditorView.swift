@@ -1508,30 +1508,28 @@ final class ScreenshotEditorModel: ObservableObject {
         _ text: String,
         mode: ScreenshotRecognitionMode,
         operation: ScreenshotRecognitionOperation,
-        alert: NSAlert = ScreenshotRecognitionAlert(),
+        makePanel: @MainActor (String, String, NSSize) -> ScreenshotRecognitionResultPanel = {
+            ScreenshotRecognitionResultPanel(text: $0, title: $1, viewport: $2)
+        },
         copyText: @escaping @MainActor (String) -> Bool = { ClipboardHistoryPasteboard.write(.text($0)) }
     ) {
         let result = text
-        alert.messageText = AppLocalization.text(mode.title)
         let viewport = WindowPlacement.screenUnderMouse()?.visibleFrame.size ?? NSSize(width: 800, height: 800)
-        let body = ScreenshotRecognitionResultView(text: result, viewport: viewport)
-        alert.accessoryView = body
+        let panel = makePanel(result, AppLocalization.text(mode.title), viewport)
         let copyResult: @MainActor () -> Void = {
             self.statusMessage = copyText(result)
                 ? AppLocalization.text("%@，结果已复制", AppLocalization.text(mode.title))
                 : AppLocalization.text("无法写入剪贴板")
         }
-        ScreenshotDialogPresentation.present(alert, shouldPresent: {
-            self.isCurrentRecognition(operation)
-        }, onPresent: {
-            alert.layout()
-            body.layout(in: alert.window)
-            WindowPlacement.center(alert.window)
-            if case .translate = mode { copyResult() }
-        }) { response in
-            guard response == .alertFirstButtonReturn else { return }
+        panel.onCopy = {
+            guard self.isCurrentRecognition(operation) else { return }
             copyResult()
         }
+        ScreenshotDialogPresentation.present(panel, shouldPresent: {
+            self.isCurrentRecognition(operation)
+        }, onPresent: {
+            if case .translate = mode { copyResult() }
+        })
     }
 
     func cancelRecognition() {

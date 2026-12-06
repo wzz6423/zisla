@@ -8,6 +8,98 @@ import ZislaCore
 @MainActor
 struct SystemAVNoticeTests {
     @Test
+    func systemFeedbackUsesTransientPriorityAndKeepsNewerAndUrgentNotices() {
+        let date = Date(timeIntervalSince1970: 1_000)
+        let media = IslandNotice(id: "media-active-fixture", title: "Music", createdAt: date)
+        let older = IslandNotice(id: "saved", title: "Saved", createdAt: date)
+        let newer = IslandNotice(id: "copied", title: "Copied", createdAt: date.addingTimeInterval(2))
+        let urgent = IslandNotice(id: LowBatteryNoticeController.noticeID, title: "Battery", createdAt: date)
+        var settings = FeatureSettings.default
+        func selected(_ notices: [IslandNotice], systemMonitor: Bool = false) -> Bool {
+            SystemAVHUD.isSelected(createdAt: date.addingTimeInterval(1), notices: notices, settings: settings,
+                                   systemMonitorAvailable: systemMonitor)
+        }
+        #expect(selected([]))
+        #expect(selected([media, older]))
+        #expect(!selected([media, newer]), "Newer transient feedback must replace the volume HUD")
+        #expect(!selected([urgent]), "An existing urgent warning must keep its priority")
+        settings.compactStatusPriority = [.media, .transient]
+        #expect(!selected([media]))
+        #expect(selected([older]), "An unavailable higher-priority category must not hide feedback")
+        settings.compactStatusPriority = [.systemMonitor, .transient]
+        settings.islandLayoutStyle = .pill
+        settings.islandPlacement.mode = .custom
+        settings.systemMonitorEnabled = true
+        settings.statusIconDestination = .island
+        #expect(!selected([], systemMonitor: true))
+        #expect(selected([], systemMonitor: false))
+    }
+
+    @Test(arguments: [IslandEdge.left, .right], SystemAVHUDStyle.allCases)
+    func verticalVolumeHUDKeepsTheCompletePercentageInsideItsPill(edge: IslandEdge, style: SystemAVHUDStyle) throws {
+        let screen = ScreenSnapshot(displayID: 1, frame: CGRect(x: 0, y: 0, width: 1_440, height: 900),
+                                    visibleFrame: CGRect(x: 0, y: 0, width: 1_440, height: 875))
+        let settings = FeatureSettings(islandLayoutStyle: .pill,
+                                       islandPlacement: IslandPlacement(mode: .custom, edge: edge))
+        let layout = ScreenLayoutEngine(configuration: settings.islandScreenConfiguration).layout(for: screen)
+        let placement = SystemAVHUDPlacement(layout: layout, style: style, showsLevel: true)
+        let renderer = ImageRenderer(content: SystemAVHUDView(value: .outputVolume(1, muted: false), placement: placement,
+                                                              edge: edge, layoutStyle: .pill, settings: settings)
+                .environment(\.locale, Locale(identifier: "en_US")).background(.black))
+        renderer.scale = 2
+        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        let reference = ImageRenderer(content: Text(1.0, format: .percent.precision(.fractionLength(0)))
+            .font(.system(size: 11, weight: .semibold, design: .monospaced)).foregroundStyle(.white)
+            .fixedSize().padding(8).background(.black).environment(\.locale, Locale(identifier: "en_US")))
+        reference.scale = 2
+        let referenceBitmap = NSBitmapImageRep(cgImage: try #require(reference.cgImage))
+        let reading = CGRect(x: placement.row.minX, y: placement.row.maxY - 28, width: placement.row.width, height: 20)
+        let actualInk = try whiteInk(in: bitmap, rectangle: reading)
+        let expectedInk = try whiteInk(in: referenceBitmap,
+                                       rectangle: CGRect(x: 0, y: 0, width: referenceBitmap.pixelsWide / 2,
+                                                         height: referenceBitmap.pixelsHigh / 2))
+        #expect(actualInk >= expectedInk * 9 / 10, "The full 100% reading must fit inside the vertical pill mask")
+        #expect(screen.frame.contains(placement.frame))
+    }
+
+    @Test(arguments: IslandEdge.allCases, SystemAVHUDStyle.allCases)
+    func volumePillKeepsItsIconAndMeterVisible(edge: IslandEdge, style: SystemAVHUDStyle) throws {
+        let screen = ScreenSnapshot(displayID: 1, frame: CGRect(x: 0, y: 0, width: 1_440, height: 900),
+                                    visibleFrame: CGRect(x: 0, y: 0, width: 1_440, height: 875))
+        let settings = FeatureSettings(islandLayoutStyle: .pill,
+                                       islandPlacement: IslandPlacement(mode: .custom, edge: edge))
+        let layout = ScreenLayoutEngine(configuration: settings.islandScreenConfiguration).layout(for: screen)
+        let placement = SystemAVHUDPlacement(layout: layout, style: style, showsLevel: true)
+        let progress = try #require(placement.progress)
+        func rendered(_ level: Double) throws -> NSBitmapImageRep {
+            let renderer = ImageRenderer(content: SystemAVHUDView(value: .outputVolume(level, muted: false), placement: placement,
+                                                                  edge: edge, layoutStyle: .pill, settings: settings)
+                    .background(.black))
+            renderer.scale = 2
+            return NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        }
+        let full = try rendered(1)
+        let empty = try rendered(0)
+        let icon = edge.isVertical
+            ? CGRect(x: placement.row.minX, y: placement.row.minY, width: placement.row.width, height: 30)
+            : CGRect(x: placement.row.minX, y: placement.row.minY, width: 35, height: placement.row.height)
+        #expect(try whiteInk(in: full, rectangle: icon) > 50, "The volume icon must remain inside the surface mask")
+        #expect(try whiteInk(in: full, rectangle: progress) > whiteInk(in: empty, rectangle: progress) + 40,
+                "The visible meter must distinguish zero from full volume")
+    }
+
+    private func whiteInk(in bitmap: NSBitmapImageRep, rectangle: CGRect) throws -> Int {
+        var count = 0
+        for y in max(0, Int(rectangle.minY * 2))..<min(bitmap.pixelsHigh, Int(rectangle.maxY * 2)) {
+            for x in max(0, Int(rectangle.minX * 2))..<min(bitmap.pixelsWide, Int(rectangle.maxX * 2)) {
+                let color = try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB))
+                if min(color.redComponent, color.greenComponent, color.blueComponent) > 0.5 { count += 1 }
+            }
+        }
+        return count
+    }
+
+    @Test
     func briefIdleAndUnknownReadingsDoNotRepeatAnExpiredMicrophoneNotice() {
         let fixture = MicrophoneNoticeFixture()
         let service = fixture.service()

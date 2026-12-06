@@ -548,6 +548,7 @@ test('yt-dlp impersonation guidance is authored and rendered in all 17 languages
 test('system audio and video guide and mixer overview are translated and rendered', () => {
   assert.equal(siteLocales.length, 17);
   assert.match(english.help.guides['system-av'].output, /meter fills the available row width.*microphone icon/);
+  assert.match(english.help.guides['system-av'].steps[2], /Temporary tip.*lower-priority.*target display.*restores/s);
   const englishGuide = new Map(strings(english.help.guides['system-av'], 'system-av'));
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale)?.help?.guides?.['system-av'];
@@ -582,6 +583,11 @@ test('system audio and video guide and mixer overview are translated and rendere
       const translated = new RegExp(`^"${key}" = "([^"]+)";$`, 'm').exec(nativeStrings)?.[1];
       assert.ok(translated && authored.steps[2].includes(translated), `${locale} documents feedback triggers`);
       assert.ok(markdown.includes(translated), `${locale} keeps the native guide current`);
+    }
+    for (const key of ['临时提示', '刘海模式', '灵动岛模式']) {
+      const translated = new RegExp(`^"${key}" = "([^"]+)";$`, 'm').exec(nativeStrings)?.[1];
+      assert.ok(translated && authored.steps[2].includes(translated), `${locale} documents feedback priority and modes`);
+      assert.ok(markdown.includes(translated), `${locale} keeps feedback guidance in the native guide`);
     }
     const help = renderHelpInMemory(locale).html;
     assert.ok(help.includes('id="guide-system-av"'));

@@ -98,6 +98,7 @@ struct ScreenshotModalWindowSnapshot {
     @MainActor
     func restore() {
         guard let modalWindow else { return }
+        if let result = modalWindow as? ScreenshotRecognitionResultPanel, result.didFinish { return }
         modalWindow.isReleasedWhenClosed = false
         modalWindow.windowController?.showWindow(nil)
         Self.bindDismissAction(toUpdateCancelButtonIn: modalWindow)
@@ -1034,22 +1035,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         // `showsCompactTransientNotice`: an expanded panel keeps the message as a bottom bar with the
         // wings already suppressed by the expansion, and the mirror and teleprompter swallow it
         // entirely — suppressing anything for a message that never renders would be a regression.
-        model.$transientMessage
-            .combineLatest(model.$isIslandVisible, model.$isMirrorPresented, model.$isTeleprompterPresented)
-            .map { message, islandVisible, mirror, teleprompter in
-                islandVisible || mirror || teleprompter ? nil : message
+        Self.compactTransientNoticePresentations(
+            presentation: model.$transientMessage
+                .combineLatest(model.$isIslandVisible, model.$isMirrorPresented, model.$isTeleprompterPresented)
+                .eraseToAnyPublisher(),
+            sweep: model.aiResultSweep.$current.eraseToAnyPublisher()
+        )
+        .combineLatest(model.$islandScreenLayout.map { $0?.displayID }.removeDuplicates())
+        .sink { [weak self, weak coordinator] presentation, displayID in
+            Task { @MainActor [weak self, weak coordinator] in
+                self?.noticePresenter?.setTransientNoticePresented(presentation.isPresented, message: presentation.message, on: displayID)
+                coordinator?.setTransientNoticePresented(presentation.isPresented)
+                self?.updateSystemAVHUD()
             }
-            .combineLatest(model.aiResultSweep.$current)
-            .map { message, sweep in AIResultSweepController.presentationMessage(message, sweep: sweep) }
-            .removeDuplicates()
-            .combineLatest(model.$islandScreenLayout.map { $0?.displayID }.removeDuplicates())
-            .sink { [weak self, weak coordinator] message, displayID in
-                Task { @MainActor [weak self, weak coordinator] in
-                    self?.noticePresenter?.setTransientNoticePresented(message != nil, message: message, on: displayID)
-                    coordinator?.setTransientNoticePresented(message != nil)
-                }
-            }
-            .store(in: &cancellables)
+        }
+        .store(in: &cancellables)
 
         // Disk-cleanup panels should remain above the collapsed island without becoming a global topmost window.
         model.$islandCollapseRequested
@@ -1135,8 +1135,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     private func observeSystemAVHUD(_ model: AppModel) {
-        model.systemAVControls.canPresentHUD = { [weak self] displayID in
-            self?.systemAVHUDLayout(for: displayID) != nil
+        model.systemAVControls.canPresentHUD = { [weak self, weak model] displayID in
+            guard let self, let model, let layout = self.systemAVHUDLayout(for: displayID) else { return false }
+            return self.noticePresenter?.prefersSystemAVHUD(
+                createdAt: .now, on: layout.displayID, settings: model.settingsStore.settings.islandSettings(for: layout)
+            ) == true
         }
         let updates = [
             model.systemAVControls.$hud.map { _ in () }.eraseToAnyPublisher(),
@@ -1146,6 +1149,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             model.$isMirrorPresented.map { _ in () }.eraseToAnyPublisher(),
             model.$isTeleprompterPresented.map { _ in () }.eraseToAnyPublisher(),
             model.$isFirstLaunchOnboardingActive.map { _ in () }.eraseToAnyPublisher(),
+            model.notices.$left.map { _ in () }.eraseToAnyPublisher(),
+            model.notices.$right.map { _ in () }.eraseToAnyPublisher(),
+            model.settingsStore.$settings.map { _ in () }.eraseToAnyPublisher(),
+            model.aiResultSweep.$current.map { _ in () }.eraseToAnyPublisher(),
+            model.$islandHasSystemMonitorIcons.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
             model.voiceInput.isCapturingInputPublisher.map { _ in () }.eraseToAnyPublisher(),
             NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
                 .map { _ in () }.eraseToAnyPublisher()
@@ -1162,16 +1170,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
               lockScreenOverlayController?.isScreenLocked != true, islandPlacementController?.isSelecting != true,
               !model.voiceInput.isCapturingInput, !model.isMirrorPresented, !model.isTeleprompterPresented,
               !model.isFirstLaunchOnboardingActive else { return nil }
-        let layouts = overlayCoordinator?.isRunning == true ? overlayCoordinator?.layouts ?? []
-            : ScreenLayoutEngine(configuration: model.settingsStore.settings.islandScreenConfiguration)
-            .layouts(for: NSScreen.screens.compactMap(ScreenSnapshot.init(screen:)))
+        let layouts = overlayCoordinator?.layouts(for: NSScreen.screens.compactMap(ScreenSnapshot.init(screen:)),
+                                                  configuration: model.settingsStore.settings.islandScreenConfiguration) ?? []
         if let displayID { return layouts.first { $0.displayID == displayID } }
         let point = NSEvent.mouseLocation
-        return layouts.first { $0.screenFrame.contains(point) } ?? overlayCoordinator?.activeLayout ?? layouts.first
+        return layouts.first { $0.screenFrame.contains(point) }
+            ?? layouts.first { $0.displayID == overlayCoordinator?.activeDisplayID } ?? layouts.first
     }
 
     private func updateSystemAVHUD() {
         guard let model = runningModel else { return }
+        var hudDisplayID: UInt32?
+        defer {
+            noticePresenter?.setSystemAVHUDDisplayID(hudDisplayID)
+            overlayCoordinator?.setSystemAVHUDDisplayID(hudDisplayID)
+        }
         let hud = model.systemAVControls.hud
         let showsMuteMarker = !model.isIslandVisible && model.systemAVControls.input?.isMuted == true
         guard hud != nil || showsMuteMarker,
@@ -1180,12 +1193,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             systemAVHUDPresenter.hide()
             return
         }
+        let settings = model.settingsStore.settings.islandSettings(for: layout)
+        if let hud {
+            guard noticePresenter?.prefersSystemAVHUD(createdAt: hud.createdAt, on: layout.displayID, settings: settings) == true else {
+                systemAVHUDPresenter.hide()
+                return
+            }
+            hudDisplayID = layout.displayID
+        }
         let notices = model.notices.left + model.notices.right
         let screen = NSScreen.screens.compactMap(ScreenSnapshot.init(screen:)).first { $0.displayID == layout.displayID }
         let compact = hud == nil ? screen.flatMap { noticePresenter?.compactFrame(for: $0, notices: notices) } : nil
         systemAVHUDPresenter.show(
             hud, microphoneMuted: showsMuteMarker, layout: layout, compactFrame: compact,
-            settings: model.settingsStore.settings.islandSettings(for: layout), languageStore: model.languageStore
+            settings: settings, languageStore: model.languageStore
         )
     }
 
@@ -1304,6 +1325,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 includesPet: includesPet && layoutStyle == .notch
             )
         )
+    }
+
+    nonisolated static func compactTransientNoticePresentations(
+        presentation: AnyPublisher<(String?, Bool, Bool, Bool), Never>,
+        sweep: AnyPublisher<AIResultSweep?, Never>
+    ) -> AnyPublisher<(message: String?, isPresented: Bool), Never> {
+        presentation.combineLatest(sweep)
+            .map { state, sweep in
+                let (message, islandVisible, mirror, teleprompter) = state
+                let visibleMessage = islandVisible || mirror || teleprompter
+                    ? nil : AIResultSweepController.presentationMessage(message, sweep: sweep)
+                return (message: message, isPresented: visibleMessage != nil)
+            }
+            .removeDuplicates { $0.message == $1.message && $0.isPresented == $1.isPresented }
+            .eraseToAnyPublisher()
     }
 
     nonisolated static func expandedPanelSizes(

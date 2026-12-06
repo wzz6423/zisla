@@ -17,6 +17,17 @@ struct SystemAVHUD: Equatable {
     let value: Value
     let style: SystemAVHUDStyle
     let displayID: CGDirectDisplayID?
+    let createdAt: Date
+
+    static func isSelected(
+        createdAt: Date, notices: [IslandNotice], settings: FeatureSettings, systemMonitorAvailable: Bool
+    ) -> Bool {
+        let notice = IslandNotice(id: "system-av-hud", title: "", createdAt: createdAt)
+        let candidates = notices + [notice]
+        return SideNoticeLayoutEngine.selectedCompactStatusPriority(
+            for: candidates, settings: settings, systemMonitorAvailable: systemMonitorAvailable
+        ) == .transient && SideNoticeLayoutEngine.transientCompactPresentation(for: candidates)?.notice.id == notice.id
+    }
 }
 
 enum SystemAVUsage: CaseIterable {
@@ -454,7 +465,7 @@ final class SystemAVControls: ObservableObject {
 
     private func present(_ value: SystemAVHUD.Value, displayID: CGDirectDisplayID? = nil) {
         guard canPresentHUD(displayID) else { return }
-        update(\.hud, to: SystemAVHUD(value: value, style: settings.hudStyle, displayID: displayID))
+        update(\.hud, to: SystemAVHUD(value: value, style: settings.hudStyle, displayID: displayID, createdAt: now()))
         hudExpiry?.cancel()
         hudExpiry = Task { [weak self, hudSleeper] in
             do {

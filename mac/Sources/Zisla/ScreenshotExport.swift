@@ -20,25 +20,48 @@ enum ScreenshotDialogPresentation {
         onPresent: @escaping @MainActor () -> Void = {},
         completionHandler: @escaping @MainActor (NSApplication.ModalResponse) -> Void
     ) {
+        presentModal(alert.window, shouldPresent: shouldPresent, configure: {
+            for title in buttonTitles {
+                let button = alert.addButton(withTitle: AppLocalization.text(title))
+                if title == "关闭" { button.keyEquivalent = "\u{1b}" }
+            }
+        }, onPresent: onPresent, runModal: { alert.runModal() }, completionHandler: completionHandler)
+    }
+
+    static func present(
+        _ panel: ScreenshotRecognitionResultPanel,
+        shouldPresent: @escaping @MainActor () -> Bool = { true },
+        onPresent: @escaping @MainActor () -> Void = {},
+        completionHandler: @escaping @MainActor (NSApplication.ModalResponse) -> Void = { _ in }
+    ) {
+        presentModal(panel, shouldPresent: shouldPresent, onPresent: onPresent,
+                     runModal: { panel.runModal() }, completionHandler: completionHandler)
+    }
+
+    private static func presentModal(
+        _ window: NSWindow,
+        shouldPresent: @escaping @MainActor () -> Bool,
+        configure: @escaping @MainActor () -> Void = {},
+        onPresent: @escaping @MainActor () -> Void,
+        runModal: @escaping @MainActor () -> NSApplication.ModalResponse,
+        completionHandler: @escaping @MainActor (NSApplication.ModalResponse) -> Void
+    ) {
         // Entering a modal loop from a main-queue callback prevents later main-queue work from running.
         RunLoop.main.perform(inModes: [.common]) {
             MainActor.assumeIsolated {
                 guard shouldPresent() else { return }
-                for title in buttonTitles {
-                    let button = alert.addButton(withTitle: AppLocalization.text(title))
-                    if title == "关闭" { button.keyEquivalent = "\u{1b}" }
-                }
-                prepare(alert.window)
-                // AppKit resets the alert's level while runModal() makes it key.
+                configure()
+                prepare(window)
+                // Native modal presentation can reset the level while making its window key.
                 let observer = NotificationCenter.default.addObserver(
-                    forName: NSWindow.didBecomeKeyNotification, object: alert.window, queue: nil
+                    forName: NSWindow.didBecomeKeyNotification, object: window, queue: nil
                 ) { _ in
-                    MainActor.assumeIsolated { promoteAboveScreenshots(alert.window) }
+                    MainActor.assumeIsolated { promoteAboveScreenshots(window) }
                 }
                 defer { NotificationCenter.default.removeObserver(observer) }
                 NSApp.activate(ignoringOtherApps: true)
                 onPresent()
-                let response = alert.runModal()
+                let response = runModal()
                 guard shouldPresent() else { return }
                 completionHandler(response)
             }

@@ -93,6 +93,7 @@ public final class OverlayCoordinator: NSObject {
     private var isTransientInteractionVisible = false
     private var isVoiceRecording = false
     private var isTransientNoticePresented = false
+    private var systemAVHUDDisplayID: CGDirectDisplayID?
     private var isHoverActivationSuspended = false
     private var hoverSuspendedDisplayID: CGDirectDisplayID?
     private var isScreenshotCaptureInProgress = false
@@ -252,6 +253,7 @@ public final class OverlayCoordinator: NSObject {
         isTransientInteractionVisible = false
         isVoiceRecording = false
         isTransientNoticePresented = false
+        systemAVHUDDisplayID = nil
         isHoverActivationSuspended = false
         hoverSuspendedDisplayID = nil
         isScreenshotCaptureInProgress = false
@@ -266,6 +268,10 @@ public final class OverlayCoordinator: NSObject {
         let snapshots = screenSnapshotProvider()
         lastObservedProviderSnapshots = snapshots
         updateScreens(snapshots)
+    }
+
+    public func layouts(for snapshots: [ScreenSnapshot], configuration: ScreenLayoutConfiguration) -> [ScreenOverlayLayout] {
+        ScreenLayoutEngine(configuration: configuration).layouts(for: snapshots.map(preservingPhysicalNotch))
     }
 
     private func refreshScreensIfNeeded() {
@@ -814,6 +820,18 @@ public final class OverlayCoordinator: NSObject {
         }
     }
 
+    public func setSystemAVHUDDisplayID(_ displayID: CGDirectDisplayID?) {
+        guard systemAVHUDDisplayID != displayID else { return }
+        systemAVHUDDisplayID = displayID
+        let isExpanded = reducer.state.visibility == .expanded || reducer.state.visibility == .pinned
+        if displayID == activeDisplayID, !isExpanded {
+            panel?.orderOut(nil)
+        } else if isTransientNoticePresented || isExpanded {
+            presentCurrentLayout()
+        }
+        updatePersistentPanels()
+    }
+
     public func setAllowsKeyWindow(_ allows: Bool, focusesKeyboardInputSurface: Bool = true) {
         allowsKeyWindow = allows
         self.focusesKeyboardInputSurface = focusesKeyboardInputSurface
@@ -988,6 +1006,9 @@ public final class OverlayCoordinator: NSObject {
                 panel?.ignoresMouseEvents = true
                 applyPanelFocusPolicy()
                 applyPanelLevel()
+                if let systemAVHUDDisplayID, systemAVHUDDisplayID == activeDisplayID {
+                    panel?.orderOut(nil)
+                }
                 updatePersistentPanels(.visibility)
                 if stopsAfterTransientReveal { schedulePanelDismiss() }
             case .hide:
@@ -1182,6 +1203,8 @@ public final class OverlayCoordinator: NSObject {
               !isScreenshotCaptureInProgress,
               !isScreenshotActive,
               let layout = layout(for: activeDisplayID),
+              layout.displayID != systemAVHUDDisplayID
+              || reducer.state.visibility == .expanded || reducer.state.visibility == .pinned,
               !suppressesHover(on: layout.displayID)
         else { return }
         // After repositioning to a different screen, don't let a pending collapse task on the old screen prematurely hide the shared panel.
@@ -1239,7 +1262,8 @@ public final class OverlayCoordinator: NSObject {
         }
         var visibleDisplayIDs: Set<CGDirectDisplayID> = []
         for layout in layouts {
-            guard layout.displayID != interactiveDisplayID, !suppressesHover(on: layout.displayID) else {
+            guard layout.displayID != interactiveDisplayID, layout.displayID != systemAVHUDDisplayID,
+                  !suppressesHover(on: layout.displayID) else {
                 persistentPanels[layout.displayID]?.orderOut(nil)
                 continue
             }

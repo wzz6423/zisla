@@ -23,6 +23,8 @@ final class SideNoticePresenter {
     private var isScreenshotActive = false
     private var isPlacementSelectionActive = false
     private var transientMessage: String?
+    private var transientMessageCreatedAt: Date?
+    private var systemAVHUDDisplayID: UInt32?
     private var statusIcons: [IslandStatusIcon] = []
     private var availableStatusIcons: [IslandStatusIcon] {
         statusIcons.filter { !$0.isSystemMonitor || settingsStore.settings.systemMonitorEnabled }
@@ -169,9 +171,33 @@ final class SideNoticePresenter {
     /// A transient message borrows the collapsed pill the way recording does, so the status wings
     /// give way instead of crowding the row that just replaced them.
     func setTransientNoticePresented(_ presented: Bool, message: String? = nil, on displayID: UInt32? = nil) {
-        transientMessage = presented ? message : nil
+        if transientMessage != message { transientMessageCreatedAt = message.map { _ in now() } }
+        transientMessage = message
         suppression.isTransientNoticePresented = presented
         suppression.transientDisplayID = presented ? displayID : nil
+        updatePanels()
+    }
+
+    func prefersSystemAVHUD(createdAt: Date, on displayID: UInt32, settings: FeatureSettings) -> Bool {
+        let state = panelsByDisplayID[displayID]?.displayState
+        let noticesEnabled = settings.sideNoticesEnabled && state?.noticesEnabled != false
+        let isSweeping = noticesEnabled && resultSweep.current != nil
+        var notices = noticesEnabled && state?.compactStatusHidden != true
+            ? resultSweep.presentationNotices(from: queue.left + queue.right).filter {
+                ($0.id != AIAccountBalanceNoticeController.pinnedID || settings.supportsStatusIconsInIsland)
+                    && (state?.hidesVoiceProcessingIndicator != true || !$0.id.hasPrefix("voice-processing-"))
+            } : []
+        if suppression.isTransientNoticePresented, let transientMessageCreatedAt,
+           suppression.transientDisplayID == nil || suppression.transientDisplayID == displayID {
+            notices.append(IslandNotice(id: "island-transient-message", title: "", createdAt: transientMessageCreatedAt))
+        }
+        return SystemAVHUD.isSelected(createdAt: createdAt, notices: notices, settings: settings,
+                                      systemMonitorAvailable: !isSweeping && availableStatusIcons.contains(where: \.isSystemMonitor))
+    }
+
+    func setSystemAVHUDDisplayID(_ displayID: UInt32?) {
+        guard systemAVHUDDisplayID != displayID else { return }
+        systemAVHUDDisplayID = displayID
         updatePanels()
     }
 
@@ -259,7 +285,8 @@ final class SideNoticePresenter {
             onCompactLayoutChanged?(snapshot.displayID, configuration.expandsForDetailedStatus,
                                     configuration.compactStatusLength, configuration.compactStatusSideWidth,
                                     configuration.statusIconSize)
-            if isScreenshotActive || isPlacementSelectionActive || suppression.scoped(to: snapshot.displayID).hidesNotices {
+            if isScreenshotActive || isPlacementSelectionActive || systemAVHUDDisplayID == snapshot.displayID
+                || suppression.scoped(to: snapshot.displayID).hidesNotices {
                 panels.orderOut()
                 continue
             }

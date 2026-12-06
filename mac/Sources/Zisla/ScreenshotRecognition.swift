@@ -19,24 +19,84 @@ enum ScreenshotRecognitionMode: Sendable {
 }
 
 @MainActor
-class ScreenshotRecognitionAlert: NSAlert {
-    override var accessoryView: NSView? {
-        willSet { (accessoryView as? ScreenshotRecognitionResultView)?.scrollView.removeFromSuperview() }
+class ScreenshotRecognitionResultPanel: NSPanel {
+    static let panelStyle: NSWindow.StyleMask = [.titled, .closable]
+    let resultView: ScreenshotRecognitionResultView
+    var onCopy: (@MainActor () -> Void)?
+    private(set) var didFinish = false
+
+    init(text: String, title: String, viewport: NSSize) {
+        resultView = ScreenshotRecognitionResultView(text: text, title: title, viewport: viewport)
+        super.init(contentRect: resultView.bounds, styleMask: Self.panelStyle, backing: .buffered, defer: false)
+        self.title = title
+        titleVisibility = .hidden
+        titlebarAppearsTransparent = true
+        isReleasedWhenClosed = false
+        hidesOnDeactivate = false
+        contentView = resultView
+        resultView.copyButton.target = self
+        resultView.copyButton.action = #selector(copyResult(_:))
+        resultView.closeButton.target = self
+        resultView.closeButton.action = #selector(closeResult(_:))
     }
 
-    override func layout() {
-        super.layout()
-        (accessoryView as? ScreenshotRecognitionResultView)?.layout(in: window)
+    func runModal() -> NSApplication.ModalResponse {
+        makeKeyAndOrderFront(nil)
+        return NSApp.runModal(for: self)
+    }
+
+    @objc private func copyResult(_ sender: Any?) {
+        finish(.alertFirstButtonReturn, copying: true)
+    }
+
+    @objc private func closeResult(_ sender: Any?) {
+        close()
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        close()
+    }
+
+    override func performClose(_ sender: Any?) {
+        close()
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        // Read-only text views consume Return before the default button sees it.
+        if event.type == .keyDown,
+           event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
+           event.charactersIgnoringModifiers == "\r" {
+            copyResult(nil)
+            return
+        }
+        super.sendEvent(event)
+    }
+
+    override func close() {
+        finish(.alertSecondButtonReturn, copying: false)
+    }
+
+    private func finish(_ response: NSApplication.ModalResponse, copying: Bool) {
+        guard !didFinish else { return }
+        didFinish = true
+        if copying { onCopy?() }
+        onCopy = nil
+        // A screenshot may restore this window after aborting its original modal session.
+        if NSApp.modalWindow === self { NSApp.stopModal(withCode: response) }
+        super.close()
     }
 }
 
 @MainActor
 final class ScreenshotRecognitionResultView: NSView {
     let scrollView: NSScrollView
-    private var bodyConstraints: [NSLayoutConstraint] = []
+    let iconView: NSImageView
+    let titleLabel: NSTextField
+    let copyButton: NSButton
+    let closeButton: NSButton
 
-    init(text: String, viewport: NSSize) {
-        let width: CGFloat = 480
+    init(text: String, title: String, viewport: NSSize) {
+        let width = min(480, viewport.width - 40)
         let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: width, height: 0))
         textView.string = text
         textView.isEditable = false
@@ -51,9 +111,24 @@ final class ScreenshotRecognitionResultView: NSView {
             + textView.textContainerInset.height * 2
         textView.frame.size.height = textHeight
 
+        iconView = NSImageView(image: NSApp.applicationIconImage)
+        iconView.imageScaling = .scaleProportionallyUpOrDown
+        titleLabel = NSTextField(wrappingLabelWithString: title)
+        titleLabel.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        copyButton = NSButton(title: AppLocalization.text("复制"), target: nil, action: nil)
+        closeButton = NSButton(title: AppLocalization.text("关闭"), target: nil, action: nil)
+        copyButton.bezelStyle = .rounded
+        closeButton.bezelStyle = .rounded
+        copyButton.keyEquivalent = "\r"
+        closeButton.keyEquivalent = "\u{1b}"
+        let footerHeight = max(copyButton.fittingSize.height, closeButton.fittingSize.height)
+        let chromeHeight: CGFloat = 20 + 48 + 20 + 20 + footerHeight + 20
+        let decorationHeight = NSWindow.frameRect(forContentRect: .zero,
+                                                  styleMask: ScreenshotRecognitionResultPanel.panelStyle).height
+        let bodyHeight = min(max(textHeight, 120), 400, min(640, viewport.height * 0.8) - decorationHeight - chromeHeight)
         scrollView = NSScrollView(frame: NSRect(
-            x: 0, y: 0, width: width,
-            height: min(max(textHeight, 120), min(400, max(120, viewport.height * 0.75 - 220)))
+            x: 0, y: 0, width: width, height: bodyHeight
         ))
         scrollView.documentView = textView
         scrollView.drawsBackground = false
@@ -63,33 +138,46 @@ final class ScreenshotRecognitionResultView: NSView {
         scrollView.borderType = .noBorder
         scrollView.scrollerStyle = .overlay
         ThinScrollChrome.apply(to: scrollView, scrollerStyle: .overlay)
-        super.init(frame: scrollView.frame)
+        super.init(frame: NSRect(x: 0, y: 0, width: width + 40, height: bodyHeight + chromeHeight))
+
+        let header = NSStackView(views: [iconView, titleLabel])
+        header.orientation = .horizontal
+        header.alignment = .centerY
+        header.spacing = 16
+        let footer = NSStackView(views: [closeButton, copyButton])
+        footer.orientation = .horizontal
+        footer.alignment = .centerY
+        footer.spacing = 8
+        let direction: NSUserInterfaceLayoutDirection = AppLocalization.currentLanguage.isRightToLeft ? .rightToLeft : .leftToRight
+        userInterfaceLayoutDirection = direction
+        header.userInterfaceLayoutDirection = direction
+        footer.userInterfaceLayoutDirection = direction
+        for view in [header, scrollView, footer] {
+            addSubview(view)
+            view.translatesAutoresizingMaskIntoConstraints = false
+        }
+        NSLayoutConstraint.activate([
+            header.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 20),
+            header.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -20),
+            header.topAnchor.constraint(equalTo: topAnchor, constant: 20),
+            header.heightAnchor.constraint(equalToConstant: 48),
+            iconView.widthAnchor.constraint(equalToConstant: 48),
+            iconView.heightAnchor.constraint(equalToConstant: 48),
+            scrollView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 20),
+            scrollView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -20),
+            scrollView.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 20),
+            scrollView.heightAnchor.constraint(equalToConstant: bodyHeight),
+            footer.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 20),
+            footer.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -20),
+            footer.topAnchor.constraint(equalTo: scrollView.bottomAnchor, constant: 20),
+            footer.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -20),
+            footer.heightAnchor.constraint(equalToConstant: footerHeight)
+        ])
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
-    }
-
-    func layout(in window: NSWindow) {
-        let content = window.contentView!
-        // NSAlert's tall layout reserves an icon column and can place its accessory outside the window.
-        NSLayoutConstraint.deactivate(bodyConstraints)
-        content.addSubview(scrollView)
-        scrollView.translatesAutoresizingMaskIntoConstraints = false
-        bodyConstraints = [
-            scrollView.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
-            scrollView.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
-            scrollView.topAnchor.constraint(equalTo: topAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: bottomAnchor)
-        ]
-        NSLayoutConstraint.activate(bodyConstraints)
-        content.layoutSubtreeIfNeeded()
-    }
-
-    override func viewWillMove(toWindow newWindow: NSWindow?) {
-        if newWindow == nil { scrollView.removeFromSuperview() }
-        super.viewWillMove(toWindow: newWindow)
     }
 }
 
