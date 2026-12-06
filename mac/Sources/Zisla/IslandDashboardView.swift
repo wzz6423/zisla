@@ -31,7 +31,7 @@ struct IslandDashboardView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .scrollIndicators(.visible)
-                .thinScrollChrome(visibleWhenScrollable: true)
+                .thinScrollChrome(visibleWhenScrollable: true, softensEdges: true)
             }
         }
     }

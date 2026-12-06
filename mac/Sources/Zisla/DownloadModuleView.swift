@@ -232,7 +232,7 @@ struct DownloadModuleView: View {
                 }
                 .padding(.vertical, 1)
             }
-            .thinScrollChrome()
+            .thinScrollChrome(softensEdges: true)
         } else if model.isLoadingDownloadFormats {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)

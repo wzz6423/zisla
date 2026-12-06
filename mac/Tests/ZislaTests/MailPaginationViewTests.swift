@@ -231,6 +231,21 @@ struct MailPaginationViewTests {
         #expect(scrollView.verticalScrollElasticity == .allowed)
         #expect(host.isEnabled)
         #expect(!window.isVisible)
+        if height > 160 {
+            let blur = try #require(scrollView.contentFilters.compactMap { $0 as? ScrollEdgeBlurFilter }.first)
+            #expect(!blur.geometry.top)
+            #expect(blur.geometry.bottom, "The real inbox must soften only its hidden edge")
+            scrollView.contentView.scroll(to: NSPoint(x: 0, y: 80))
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+            let scrolled = try #require(scrollView.contentFilters.compactMap { $0 as? ScrollEdgeBlurFilter }.first)
+            #expect(scrolled.geometry.top)
+            #expect(scrolled.geometry.bottom)
+            scrollView.contentView.scroll(to: .zero)
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+        } else {
+            #expect(scrollView.contentFilters.compactMap { $0 as? ScrollEdgeBlurFilter }.isEmpty,
+                    "An empty inbox must remain clear and keep its pull target")
+        }
 
         var refreshes = 0
         hosting.rootView = MailRefreshScrollView(isEnabled: false, onRefresh: { refreshes += 1 }) {

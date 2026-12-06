@@ -12,9 +12,10 @@ struct RichNoteEditorTests {
     @Test
     func overflowingNoteKeepsThinScrollbarsWithoutWritingBackOnScroll() async throws {
         var changes = 0
+        let saved = HTMLChangeCapture()
         let hosting = NSHostingView(rootView: RichNoteEditor(
             html: "<div style='height: 1200px'><b>Fixture note</b></div>", command: nil,
-            isEditable: true, onChange: { _, _ in changes += 1 }
+            isEditable: true, onChange: { html, _ in changes += 1; saved.html = html }
         ))
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 320, height: 240),
                               styleMask: .borderless, backing: .buffered, defer: false)
@@ -23,19 +24,67 @@ struct RichNoteEditorTests {
         defer { window.contentView = nil; window.close() }
         let webView = try await waitForWebView(in: hosting)
         try await waitUntilEditorIsReady(in: webView)
+        let initialEdges = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: true, bottomHidden: false)
+        WebScrollEdgeBlurTestSupport.expectProgressiveBlur(initialEdges)
         let result = try #require(await webView.evaluateJavaScript("""
         (() => {
           const root = document.documentElement;
+          const editor = document.getElementById('editor');
+          editor.focus({ preventScroll:true });
+          const range = document.createRange();
+          range.selectNodeContents(editor.querySelector('b'));
+          const selection = window.getSelection();
+          selection.removeAllRanges(); selection.addRange(range);
           const bar = getComputedStyle(root, '::-webkit-scrollbar');
           window.scrollTo(0, 150);
-          return { width: bar.width, offset: window.scrollY,
+          return { width: bar.width, offset: window.scrollY, html:editor.innerHTML,
                    text: document.querySelector('#editor b').textContent };
         })()
         """) as? [String: Any])
         #expect(result["width"] as? String == "3px")
         #expect(result["offset"] as? Double == 150)
         #expect(result["text"] as? String == "Fixture note")
+        _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: false, bottomHidden: false)
+        let preserved = try #require(await webView.evaluateJavaScript("""
+        ({ selection: window.getSelection().toString(), offset:window.scrollY,
+           html:document.getElementById('editor').innerHTML,
+           focused:document.activeElement === document.getElementById('editor') })
+        """) as? [String: Any])
+        #expect(preserved["selection"] as? String == "Fixture note")
+        #expect(preserved["offset"] as? Double == 150)
+        #expect(preserved["focused"] as? Bool == true)
+        #expect(preserved["html"] as? String == result["html"] as? String)
+        _ = try await webView.evaluateJavaScript("window.scrollTo(0, document.documentElement.scrollHeight)")
+        _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: false, bottomHidden: true)
+        _ = try await webView.evaluateJavaScript("window.scrollTo(0, 0)")
+        _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: true, bottomHidden: false)
         #expect(changes == 0, "Scrollbar styling and scrolling must not modify the Notes document")
+        _ = try await webView.evaluateJavaScript("window.zisla.exec('insertText', 'Edited note')")
+        let savedHTML = try await waitForCapturedHTML(in: saved)
+        #expect(savedHTML.contains("Edited note"))
+        #expect(!savedHTML.contains("zisla-scroll-edge-blur"), "Rendering chrome must never enter the saved note")
+        let savedChanges = changes
+        hosting.rootView = RichNoteEditor(html: "<div>Short note</div>", command: nil, isEditable: true,
+                                          onChange: { html, _ in changes += 1; saved.html = html })
+        hosting.layoutSubtreeIfNeeded()
+        try await waitForEditorText("Short note", in: webView)
+        let shortLayout = try #require(await webView.evaluateJavaScript("""
+        (() => {
+          const root = document.documentElement;
+          const range = document.createRange();
+          range.selectNodeContents(document.getElementById('editor'));
+          const text = range.getBoundingClientRect();
+          return { overflows: root.scrollHeight > root.clientHeight, top:text.top,
+                   bottom:text.bottom, clearBottom:innerHeight - 24 };
+        })()
+        """) as? [String: Any])
+        _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(
+            in: webView, topHidden: true, bottomHidden: shortLayout["overflows"] as? Bool != true
+        )
+        #expect(try #require(shortLayout["top"] as? Double) >= 0)
+        #expect(try #require(shortLayout["bottom"] as? Double) < #require(shortLayout["clearBottom"] as? Double),
+                "Short note text must remain clear above the editor's existing bottom margin")
+        #expect(changes == savedChanges, "Displaying a short replacement must update the edge chrome without saving it")
         #expect(!window.isVisible)
     }
 

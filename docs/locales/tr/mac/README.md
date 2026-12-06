@@ -111,7 +111,7 @@ Ayarlar → Kayıt Konumu; indirme, ekran görüntüsü, görüntü araçları, 
 
 ### Ekran görüntüsü kısayolları ve saklama
 
-Metin tanıma sonuçları simgenin altında ve her iki tarafta boşluk bırakır, uzun satırları alt satıra geçirir. İletişim kutusunun yüksekliği sınırlıdır; uzun sonuçlar içinde dikey olarak kaydırılır. Kopyalama metnin tamamını korur.
+Metin tanıma sonuçları simgenin altında ve her iki tarafta boşluk bırakır, uzun satırları alt satıra geçirir. İletişim kutusunun yüksekliği sınırlıdır; uzun sonuçlar içinde dikey olarak kaydırılır. Kopyalama metnin tamamını korur. Sonuç simgesinin köşeleri yuvarlatılmıştır. Metin tanıma sonuçları ve ayarlardaki kaydırma kenarları giderek bulanıklaşır; başa veya sona kaydırıldığında ilk veya son satır net görünür. Dinamik Ada içindeki posta listeleri, not listeleri ve not düzenleyicileri de aynı yumuşak kaydırma kenarlarını kullanır.
 
 Oklar varsayılan olarak “Sivrilen” stilini kullanır. Stil seçicisinde solda “Sivrilen”, sağda “Çizgi” bulunur.
 

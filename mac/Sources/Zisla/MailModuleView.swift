@@ -323,7 +323,7 @@ struct MailModuleView: View {
                                 .padding(10)
                         }
                         .scrollIndicators(.visible)
-                        .thinScrollChrome()
+                        .thinScrollChrome(softensEdges: true)
                     }
                 }
                 .islandGlassSurface(
@@ -729,7 +729,7 @@ private struct MailComposerView: View {
 
     private var bodyEditor: some View {
         TextEditor(text: $messageBody)
-            .thinScrollChrome()
+            .thinScrollChrome(softensEdges: true)
             .font(.system(size: 12))
             .scrollContentBackground(.hidden)
             .padding(8)

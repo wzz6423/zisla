@@ -113,6 +113,9 @@ final class ScreenshotRecognitionResultView: NSView {
 
         iconView = NSImageView(image: NSApp.applicationIconImage)
         iconView.imageScaling = .scaleProportionallyUpOrDown
+        iconView.wantsLayer = true
+        iconView.layer?.cornerRadius = 10
+        iconView.layer?.cornerCurve = .continuous
         titleLabel = NSTextField(wrappingLabelWithString: title)
         titleLabel.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -137,7 +140,7 @@ final class ScreenshotRecognitionResultView: NSView {
         scrollView.autohidesScrollers = true
         scrollView.borderType = .noBorder
         scrollView.scrollerStyle = .overlay
-        ThinScrollChrome.apply(to: scrollView, scrollerStyle: .overlay)
+        ThinScrollChrome.apply(to: scrollView, scrollerStyle: .overlay, softensEdges: true)
         super.init(frame: NSRect(x: 0, y: 0, width: width + 40, height: bodyHeight + chromeHeight))
 
         let header = NSStackView(views: [iconView, titleLabel])

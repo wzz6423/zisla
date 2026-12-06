@@ -1,4 +1,5 @@
 import AppKit
+import CoreImage.CIFilterBuiltins
 import SwiftUI
 
 /// Narrows the native scroller behind SwiftUI's `ScrollView`.
@@ -6,12 +7,14 @@ public extension View {
     func thinScrollChrome(
         visibleWhenScrollable: Bool = true,
         scrollerStyle: NSScroller.Style = .legacy,
-        autohidesScrollers: Bool = true
+        autohidesScrollers: Bool = true,
+        softensEdges: Bool = false
     ) -> some View {
         background(ThinScrollChromeConfigurator(
             visibleWhenScrollable: visibleWhenScrollable,
             scrollerStyle: scrollerStyle,
-            autohidesScrollers: autohidesScrollers
+            autohidesScrollers: autohidesScrollers,
+            softensEdges: softensEdges
         ))
     }
 }
@@ -20,10 +23,11 @@ private struct ThinScrollChromeConfigurator: NSViewRepresentable {
     let visibleWhenScrollable: Bool
     let scrollerStyle: NSScroller.Style
     let autohidesScrollers: Bool
+    let softensEdges: Bool
 
     func makeNSView(context: Context) -> ThinScrollChromeHost {
         ThinScrollChromeHost(visibleWhenScrollable: visibleWhenScrollable, scrollerStyle: scrollerStyle,
-                             autohidesScrollers: autohidesScrollers)
+                             autohidesScrollers: autohidesScrollers, softensEdges: softensEdges)
     }
 
     func updateNSView(_ nsView: ThinScrollChromeHost, context: Context) {
@@ -39,11 +43,14 @@ final class ThinScrollChromeHost: NSView {
     private let visibleWhenScrollable: Bool
     private let scrollerStyle: NSScroller.Style
     private let autohidesScrollers: Bool
+    private let softensEdges: Bool
 
-    init(visibleWhenScrollable: Bool, scrollerStyle: NSScroller.Style = .legacy, autohidesScrollers: Bool = true) {
+    init(visibleWhenScrollable: Bool, scrollerStyle: NSScroller.Style = .legacy, autohidesScrollers: Bool = true,
+         softensEdges: Bool = false) {
         self.visibleWhenScrollable = visibleWhenScrollable
         self.scrollerStyle = scrollerStyle
         self.autohidesScrollers = autohidesScrollers
+        self.softensEdges = softensEdges
         super.init(frame: .zero)
         isHidden = true
     }
@@ -90,7 +97,8 @@ final class ThinScrollChromeHost: NSView {
             to: scrollView,
             visibleWhenScrollable: visibleWhenScrollable,
             scrollerStyle: scrollerStyle,
-            autohidesScrollers: autohidesScrollers
+            autohidesScrollers: autohidesScrollers,
+            softensEdges: softensEdges
         )
         styleObservation = scrollView.observe(\.scrollerStyle) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.scheduleApply() }
@@ -146,11 +154,60 @@ public enum ThinScrollChrome {
     ::-webkit-scrollbar-thumb { background: rgba(128,128,128,0.65); border-radius: 1.5px; }
     """
 
+    // WebKit owns its scrolling surface; decorate it without replacing the editable document or its selection.
+    public nonisolated static let webEdgeBlurScript = #"""
+    (() => {
+      if (document.getElementById('zisla-scroll-edge-blur')) return;
+      const host = document.createElement('span');
+      host.id = 'zisla-scroll-edge-blur';
+      host.setAttribute('aria-hidden', 'true');
+      host.setAttribute('inert', '');
+      // A box after the editor makes WebKit append a newline to selected block text.
+      host.style.cssText = 'all:initial!important;display:contents!important;pointer-events:none!important;';
+      const shadow = host.attachShadow({ mode: 'open' });
+      const style = document.createElement('style');
+      style.textContent = `
+        .edge { position:fixed; z-index:2147483647; left:0; right:3px; height:min(24px, 50vh); }
+        .top { top:0; }
+        .bottom { bottom:0; transform:rotate(180deg); }
+        i { position:absolute; inset:0; }
+        i:nth-child(1) { backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px); mask-image:linear-gradient(#000, transparent); }
+        i:nth-child(2) { backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); mask-image:linear-gradient(#000, transparent 72%); }
+        i:nth-child(3) { backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); mask-image:linear-gradient(#000, transparent 44%); }
+      `;
+      shadow.append(style);
+      const edge = name => {
+        const element = document.createElement('span');
+        element.className = `edge ${name}`;
+        element.hidden = true;
+        for (let index = 0; index < 3; index += 1) element.append(document.createElement('i'));
+        shadow.append(element);
+        return element;
+      };
+      const top = edge('top');
+      const bottom = edge('bottom');
+      document.documentElement.append(host);
+      const update = () => {
+        const root = document.scrollingElement;
+        if (!root) return;
+        top.hidden = root.scrollTop <= 0.5;
+        bottom.hidden = root.scrollTop + root.clientHeight >= root.scrollHeight - 0.5;
+      };
+      window.addEventListener('scroll', update, { passive: true });
+      window.addEventListener('resize', update, { passive: true });
+      const observer = new ResizeObserver(update);
+      observer.observe(document.documentElement, { box: 'border-box' });
+      if (document.body) observer.observe(document.body, { box: 'border-box' });
+      update();
+    })();
+    """#
+
     public static func apply(
         to scrollView: NSScrollView,
         visibleWhenScrollable: Bool = true,
         scrollerStyle: NSScroller.Style = .legacy,
-        autohidesScrollers: Bool = true
+        autohidesScrollers: Bool = true,
+        softensEdges: Bool = false
     ) {
         if visibleWhenScrollable {
             scrollView.scrollerStyle = scrollerStyle
@@ -172,6 +229,161 @@ public enum ThinScrollChrome {
 
         scrollView.verticalScroller?.controlSize = .mini
         scrollView.horizontalScroller?.controlSize = .mini
+        if softensEdges { ScrollEdgeBlur.install(on: scrollView) }
+    }
+}
+
+// Core Image can rasterize at a different scale; use its actual extent rather than the display scale.
+final class ScrollEdgeBlurFilter: CIFilter {
+    struct Geometry: Equatable {
+        let viewSize: CGSize
+        let contentRect: CGRect
+        let top: Bool
+        let bottom: Bool
+    }
+
+    @objc dynamic var inputImage: CIImage?
+    let geometry: Geometry
+
+    init(geometry: Geometry) {
+        self.geometry = geometry
+        super.init()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func copy(with zone: NSZone? = nil) -> Any {
+        let copy = ScrollEdgeBlurFilter(geometry: geometry)
+        copy.inputImage = inputImage
+        return copy
+    }
+
+    override var outputImage: CIImage? {
+        guard let inputImage else { return nil }
+        let extent = inputImage.extent
+        let scale = extent.width / geometry.viewSize.width
+        let contentRect = geometry.contentRect.applying(CGAffineTransform(
+            a: scale, b: 0, c: 0, d: extent.height / geometry.viewSize.height,
+            tx: extent.minX, ty: extent.minY
+        ))
+        let edgeHeight = min(24 * scale, contentRect.height / 2)
+        let top = CIFilter.linearGradient()
+        top.point0 = CGPoint(x: 0, y: contentRect.maxY - edgeHeight)
+        top.point1 = CGPoint(x: 0, y: contentRect.maxY)
+        top.color0 = .black
+        top.color1 = geometry.top ? .white : .black
+        let bottom = CIFilter.linearGradient()
+        bottom.point0 = CGPoint(x: 0, y: contentRect.minY + edgeHeight)
+        bottom.point1 = CGPoint(x: 0, y: contentRect.minY)
+        bottom.color0 = .black
+        bottom.color1 = geometry.bottom ? .white : .black
+        let mask = CIFilter.maximumCompositing()
+        mask.inputImage = top.outputImage
+        mask.backgroundImage = bottom.outputImage
+        let blur = CIFilter.maskedVariableBlur()
+        blur.inputImage = inputImage
+        blur.mask = mask.outputImage!.cropped(to: contentRect)
+        blur.radius = Float(8 * scale)
+        return blur.outputImage
+    }
+}
+
+@MainActor
+final class ScrollEdgeBlur: NSView {
+    private(set) var filter: ScrollEdgeBlurFilter?
+    private weak var scrollView: NSScrollView?
+    private var documentObservation: NSKeyValueObservation?
+
+    static func install(on scrollView: NSScrollView) {
+        if let installed = scrollView.subviews.first(where: { $0 is ScrollEdgeBlur }) as? ScrollEdgeBlur {
+            installed.update()
+        } else {
+            scrollView.addSubview(ScrollEdgeBlur(scrollView: scrollView))
+        }
+    }
+
+    private init(scrollView: NSScrollView) {
+        self.scrollView = scrollView
+        super.init(frame: .zero)
+        isHidden = true
+        documentObservation = scrollView.contentView.observe(\.documentView) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.observeDocument() }
+        }
+        observeDocument()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        if superview == nil {
+            removeFilter()
+            NotificationCenter.default.removeObserver(self)
+            documentObservation = nil
+        }
+    }
+
+    private func observeDocument() {
+        let center = NotificationCenter.default
+        center.removeObserver(self)
+        guard let scrollView else { return }
+        // NSView's native scrolling and sizing methods post notifications rather than KVO changes.
+        let clip = scrollView.contentView
+        clip.postsBoundsChangedNotifications = true
+        clip.postsFrameChangedNotifications = true
+        center.addObserver(self, selector: #selector(geometryDidChange), name: NSView.boundsDidChangeNotification, object: clip)
+        center.addObserver(self, selector: #selector(geometryDidChange), name: NSView.frameDidChangeNotification, object: clip)
+        if let document = scrollView.documentView {
+            document.postsFrameChangedNotifications = true
+            center.addObserver(self, selector: #selector(geometryDidChange), name: NSView.frameDidChangeNotification, object: document)
+        }
+        update()
+    }
+
+    @objc private func geometryDidChange(_ notification: Notification) {
+        update()
+    }
+
+    private func removeFilter() {
+        guard let filter else { return }
+        scrollView?.contentFilters.removeAll { $0 === filter }
+        self.filter = nil
+    }
+
+    func update() {
+        guard let scrollView, let document = scrollView.documentView,
+              scrollView.bounds.width > 0, scrollView.contentView.bounds.height > 0 else {
+            removeFilter()
+            return
+        }
+        let visible = scrollView.documentVisibleRect
+        let hiddenBefore = visible.minY > document.bounds.minY + 0.5
+        let hiddenAfter = visible.maxY < document.bounds.maxY - 0.5
+        let hiddenTop = document.isFlipped ? hiddenBefore : hiddenAfter
+        let hiddenBottom = document.isFlipped ? hiddenAfter : hiddenBefore
+        guard hiddenTop || hiddenBottom else {
+            removeFilter()
+            return
+        }
+        var contentRect = scrollView.convert(scrollView.contentView.bounds, from: scrollView.contentView)
+        contentRect.origin.x -= scrollView.bounds.minX
+        contentRect.origin.y = scrollView.isFlipped
+            ? scrollView.bounds.maxY - contentRect.maxY
+            : contentRect.minY - scrollView.bounds.minY
+        let geometry = ScrollEdgeBlurFilter.Geometry(
+            viewSize: scrollView.bounds.size, contentRect: contentRect, top: hiddenTop, bottom: hiddenBottom
+        )
+        if filter?.geometry == geometry, scrollView.contentFilters.contains(where: { $0 === filter }) { return }
+        removeFilter()
+        let replacement = ScrollEdgeBlurFilter(geometry: geometry)
+        filter = replacement
+        scrollView.contentFilters.append(replacement)
     }
 }
 

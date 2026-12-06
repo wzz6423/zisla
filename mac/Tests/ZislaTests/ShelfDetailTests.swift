@@ -195,6 +195,41 @@ struct ShelfDetailTests {
     }
 
     @Test
+    func scrollingLongContextNoteSoftensItsContentWithoutChangingSelectionOrDraft() async throws {
+        let draft = ContextNoteDraft(location: Self.location)
+        draft.text = String(repeating: "A complete editable note line\n", count: 100)
+        var saves = 0
+        let fixture = DetailHost(ContextNoteDetailView(draft: draft, onCopy: {}, onNavigate: {},
+                                                       onSave: { saves += 1 }, onClose: {}, onCopyScreenshot: { _ in }, onOpenScreenshot: { _ in })
+                .frame(width: 436, height: 270))
+        defer { fixture.panel.close() }
+        await fixture.settle()
+        func findEditor(in view: NSView) -> NSTextView? {
+            if let text = view as? NSTextView { return text }
+            return view.subviews.lazy.compactMap { findEditor(in: $0) }.first
+        }
+        let editor = try #require(findEditor(in: fixture.host))
+        let scroll = try #require(editor.enclosingScrollView?.superview?.enclosingScrollView)
+        let document = try #require(scroll.documentView)
+        #expect(document.bounds.height > scroll.contentView.bounds.height + 100)
+        let originalText = editor.string
+        let selection = NSRange(location: 4, length: 8)
+        #expect(fixture.panel.makeFirstResponder(editor))
+        editor.setSelectedRange(selection)
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: 100))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        await fixture.settle()
+        let filter = try #require(scroll.contentFilters.compactMap { $0 as? ScrollEdgeBlurFilter }.first)
+        #expect(filter.geometry.top && filter.geometry.bottom,
+                "The note's scrolling content must soften while its fixed controls stay outside the filter")
+        #expect(editor.selectedRange() == selection)
+        #expect(fixture.panel.firstResponder === editor)
+        #expect(abs(scroll.contentView.bounds.minY - 100) < 1)
+        #expect(editor.string == originalText && draft.text == originalText)
+        #expect(saves == 0)
+    }
+
+    @Test
     func renderedNoteScreenshotCopiesAndDispatchesItsOriginalPNGToTheIndependentWindow() async throws {
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }

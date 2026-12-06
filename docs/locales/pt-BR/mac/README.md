@@ -111,7 +111,7 @@ Ajustes → Local de salvamento seleciona pastas separadas para downloads, captu
 
 ### Atalhos e armazenamento de capturas
 
-Os resultados do reconhecimento de texto deixam espaço abaixo do ícone e dos dois lados, e quebram linhas longas. A janela tem uma altura máxima; resultados longos podem ser rolados verticalmente dentro dela. A cópia preserva o texto completo.
+Os resultados do reconhecimento de texto deixam espaço abaixo do ícone e dos dois lados, e quebram linhas longas. A janela tem uma altura máxima; resultados longos podem ser rolados verticalmente dentro dela. A cópia preserva o texto completo. O ícone do resultado tem cantos arredondados. As bordas de rolagem dos resultados do reconhecimento e dos ajustes ficam desfocadas gradualmente; ao chegar ao início ou ao fim, a primeira ou a última linha fica nítida. As listas de e-mails e notas e os editores de notas da Ilha Dinâmica usam as mesmas bordas suaves de rolagem.
 
 As setas usam o estilo “Afunilado” por padrão. O seletor de estilo mostra “Afunilado” à esquerda e “Linha” à direita.
 

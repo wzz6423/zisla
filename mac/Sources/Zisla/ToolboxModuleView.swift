@@ -321,7 +321,7 @@ struct ToolboxTimerPanel: View {
 
     var body: some View {
         TimerList(service: service)
-            .thinScrollChrome()
+            .thinScrollChrome(softensEdges: true)
             .accessibilityIdentifier("toolbox.timers")
             .frame(width: 236)
             .overlay(alignment: .topTrailing) {
@@ -344,7 +344,7 @@ struct ToolboxTimerPanel: View {
             scroll.contentView = TimerClipView()
             scroll.drawsBackground = false
             scroll.horizontalScrollElasticity = .none
-            ThinScrollChrome.apply(to: scroll)
+            ThinScrollChrome.apply(to: scroll, softensEdges: true)
             let hosting = NSHostingView(rootView: rows(environment: context.environment))
             hosting.translatesAutoresizingMaskIntoConstraints = false
             scroll.documentView = hosting

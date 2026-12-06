@@ -828,6 +828,9 @@ struct ScreenshotRecognitionTests {
         let panel = ScreenshotRecognitionResultPanel(text: text, title: AppLocalization.text("识图完成"), viewport: viewport)
         let body = panel.resultView
         defer { panel.close() }
+        let iconLayer = try #require(body.iconView.layer)
+        #expect(iconLayer.cornerRadius == 10 && iconLayer.cornerCurve == .continuous)
+        #expect(iconLayer.masksToBounds, "The application icon must clip its square artwork to the rounded header shape")
         var previousConstraintCount: Int?
         for _ in 0..<2 {
             body.layoutSubtreeIfNeeded()

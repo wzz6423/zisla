@@ -111,7 +111,7 @@ Pengaturan → Lokasi Simpan memilih folder terpisah untuk unduhan, tangkapan, g
 
 ### Pintasan dan penyimpanan tangkapan
 
-Hasil pengenalan teks menyisakan ruang di bawah ikon dan di kedua sisi, serta membungkus baris panjang. Dialog memiliki batas tinggi; hasil yang panjang dapat digulir secara vertikal di dalamnya. Penyalinan mempertahankan teks lengkap.
+Hasil pengenalan teks menyisakan ruang di bawah ikon dan di kedua sisi, serta membungkus baris panjang. Dialog memiliki batas tinggi; hasil yang panjang dapat digulir secara vertikal di dalamnya. Penyalinan mempertahankan teks lengkap. Ikon hasil memiliki sudut membulat. Tepi gulir pada hasil pengenalan teks dan pengaturan menjadi buram secara bertahap; gulir ke awal atau akhir agar baris pertama atau terakhir terlihat jelas. Daftar email, daftar catatan, dan editor catatan di Dynamic Island menggunakan tepi gulir lembut yang sama.
 
 Panah menggunakan gaya “Meruncing” secara bawaan. Pemilih gaya menampilkan “Meruncing” di kiri dan “Garis” di kanan.
 

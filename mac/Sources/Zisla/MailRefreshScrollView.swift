@@ -14,7 +14,7 @@ struct MailRefreshScrollView<Content: View>: View {
                     .background(MailPullToRefresh(isEnabled: isEnabled, onRefresh: onRefresh))
             }
             .scrollIndicators(.visible)
-            .thinScrollChrome()
+            .thinScrollChrome(softensEdges: true)
         }
     }
 }

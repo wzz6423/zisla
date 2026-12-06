@@ -69,7 +69,7 @@ struct SettingsSearchScrollView<Content: View>: View {
                     .coordinateSpace(name: "settings-search-content")
             }
             .id(resetID)
-            .thinScrollChrome()
+            .thinScrollChrome(softensEdges: true)
             .environment(\.settingsSearchTarget, target)
             .onPreferenceChange(SettingsSearchLayoutKey.self) { frames in
                 guard let target, let frame = frames[target], frame.height > 0 else { return }

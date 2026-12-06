@@ -255,7 +255,7 @@ struct ClipboardHistoryModuleView: View {
                     .padding(8)
                 }
                 .scrollIndicators(.visible)
-                .thinScrollChrome()
+                .thinScrollChrome(softensEdges: true)
             }
 
             if !store.isShowingHistoryPreview, store.pageCount > 1 {
@@ -434,7 +434,7 @@ struct ClipboardHistoryModuleView: View {
 
             ZStack(alignment: .topLeading) {
                 TextEditor(text: $draftText)
-                    .thinScrollChrome()
+                    .thinScrollChrome(softensEdges: true)
                     .font(.system(size: 12))
                     .scrollContentBackground(.hidden)
                     .focused($isDraftTextFocused)

@@ -109,7 +109,7 @@ struct WiFiNetworkPanelView: View {
                     .font(.callout.weight(.semibold))
                 }
             }
-            .thinScrollChrome()
+            .thinScrollChrome(softensEdges: true)
             .frame(maxHeight: 240)
             .fixedSize(horizontal: false, vertical: true)
         }

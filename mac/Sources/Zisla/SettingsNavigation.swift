@@ -325,7 +325,7 @@ struct SettingsSidebar: View {
                 .background(SidebarDocumentWidth().frame(width: 0, height: 0))
             }
             .scrollIndicators(.visible)
-            .thinScrollChrome(visibleWhenScrollable: true)
+            .thinScrollChrome(visibleWhenScrollable: true, softensEdges: true)
             .padding(.top, 18)
             .animation(reduceMotion ? nil : ZislaMotion.selection, value: input.selection)
 

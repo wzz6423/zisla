@@ -254,7 +254,7 @@ struct ShelfModuleView: View {
                             .padding(.vertical, 7)
                         }
                         .scrollIndicators(.visible)
-                        .thinScrollChrome()
+                        .thinScrollChrome(softensEdges: true)
                     }
                 }
                 .shelfDropTarget(isTargeted: $dropState.shelfTargeted) {

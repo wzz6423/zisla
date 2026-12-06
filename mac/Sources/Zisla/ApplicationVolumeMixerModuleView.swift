@@ -20,7 +20,7 @@ struct ApplicationVolumeMixerModuleView: View {
             }
             .padding(12)
         }
-        .thinScrollChrome()
+        .thinScrollChrome(softensEdges: true)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 

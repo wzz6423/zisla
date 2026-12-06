@@ -111,7 +111,7 @@ Einstellungen → Speicherort wählt separate Ordner für Downloads, Screenshots
 
 ### Screenshot-Kurzbefehle und Ablage
 
-Ergebnisse der Texterkennung haben Abstand unter dem Symbol und an beiden Seiten; lange Zeilen werden umgebrochen. Die Höhe des Dialogs ist begrenzt, längere Ergebnisse lassen sich darin vertikal scrollen. Beim Kopieren bleibt der vollständige Text erhalten.
+Ergebnisse der Texterkennung haben Abstand unter dem Symbol und an beiden Seiten; lange Zeilen werden umgebrochen. Die Höhe des Dialogs ist begrenzt, längere Ergebnisse lassen sich darin vertikal scrollen. Beim Kopieren bleibt der vollständige Text erhalten. Das Ergebnissymbol hat abgerundete Ecken. Die Scrollränder der Texterkennung und der Einstellungen werden allmählich unscharf; am Anfang oder Ende ist die erste beziehungsweise letzte Zeile wieder klar lesbar. Auch Mail- und Notizlisten sowie Notizeditoren in der Dynamic Island verwenden diese weichen Scrollränder.
 
 Pfeile verwenden standardmäßig „Zulaufend“. Die Stilauswahl zeigt „Zulaufend“ links und „Linie“ rechts.
 

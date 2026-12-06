@@ -132,6 +132,9 @@ struct QuickNoteNavigationShortcutTests {
         defer { panel.contentView = nil; panel.close() }
         await layout(host)
         let scrollView = try #require(self.scrollView(in: host))
+        let initialBlur = try #require(scrollView.contentFilters.compactMap { $0 as? ScrollEdgeBlurFilter }.first)
+        #expect(!initialBlur.geometry.top)
+        #expect(initialBlur.geometry.bottom, "The actual note list must soften its hidden rows")
         let initialOrigin = scrollView.contentView.bounds.origin.y
         let down = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero,
                                                  modifierFlags: [.command, .numericPad, .function], timestamp: 0,
@@ -144,12 +147,17 @@ struct QuickNoteNavigationShortcutTests {
         }
         let bottomOrigin = scrollView.contentView.bounds.origin.y
         #expect(bottomOrigin > initialOrigin, "Navigating past the viewport must reveal the selected row")
+        let bottomBlur = try #require(scrollView.contentFilters.compactMap { $0 as? ScrollEdgeBlurFilter }.first)
+        #expect(bottomBlur.geometry.top)
+        #expect(!bottomBlur.geometry.bottom, "The final selected note must remain clear")
         #expect(panel.performKeyEquivalent(with: down))
         #expect(service.selectedID == welcomeID, "Command-down must wrap the last note to the welcome row")
 
         await layout(host)
         let wrappedTopOrigin = scrollView.contentView.bounds.origin.y
         #expect(wrappedTopOrigin < bottomOrigin, "Wrapping to the welcome row must scroll toward the top")
+        let wrappedBlur = try #require(scrollView.contentFilters.compactMap { $0 as? ScrollEdgeBlurFilter }.first)
+        #expect(!wrappedBlur.geometry.top, "Returning to the first note must clear the top edge")
         let up = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero,
                                                modifierFlags: [.command, .numericPad, .function], timestamp: 0,
                                                windowNumber: panel.windowNumber, context: nil, characters: "\u{F700}",

@@ -304,6 +304,8 @@ test('studio editing shortcuts and mail scrolling guidance are translated, rende
   assert.match(english.help.guides.capture.shortcuts, /Editing shortcuts act on text while a text field has focus/);
   assert.match(english.help.guides.capture.steps[0], /space below the icon and on both sides/);
   assert.match(english.help.guides.capture.steps[0], /wrap long lines\. The dialog has a maximum height; longer results scroll vertically inside it\. Copy preserves the complete text/);
+  assert.match(english.help.guides.capture.steps[0], /icon has rounded corners.*Scroll edges in OCR results and settings blur progressively/);
+  assert.match(english.help.guides.capture.steps[0], /Dynamic Island mail lists, note lists and note editors use the same soft scroll edges/);
   assert.match(english.showcase.modules.mail.caption, /mail list scrolls vertically only/);
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale);
