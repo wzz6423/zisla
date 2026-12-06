@@ -119,7 +119,7 @@ export const nl = createCatalog({
       mail: {
         name: 'Mail',
         caption:
-          'Leest de accounts die in Mail zijn ingeschakeld. Bekijk de inbox, markeer één bericht of alle berichten die in de lijst staan als gelezen, antwoord, schrijf en verplaats berichten naar de prullenmand vanuit het eiland. Kies bijlagen tijdens het schrijven; ontbrekende rechten worden duidelijk uitgelegd. De inbox wordt elke 5 minuten op de achtergrond vernieuwd.',
+          'Leest de accounts die in Mail zijn ingeschakeld. Bekijk de inbox, markeer één bericht of alle berichten die in de lijst staan als gelezen, antwoord, schrijf en verplaats berichten naar de prullenmand vanuit het eiland. Kies bijlagen tijdens het schrijven; ontbrekende rechten worden duidelijk uitgelegd. De inbox wordt elke 5 minuten op de achtergrond vernieuwd. De maillijst scrolt alleen verticaal; lange afzenders, onderwerpen en voorbeelden worden aan het regeleinde afgekapt.',
         points: ['Mail-accounts', 'Antwoorden en opstellen in het eiland', 'Heldere machtigingsuitleg'],
       },
       quickNotes: {
@@ -370,12 +370,12 @@ export const nl = createCatalog({
         "summary": "Bewerk een schermafbeelding of opname en exporteer het resultaat.",
         "entry": "Menubalk → Schermafbeelding/Opname; Instellingen → Opname → Studio.",
         "steps": [
-          "Leg een gebied of venster vast; bewerk, kopieer, bewaar of zet het op de plank. Pijlen gebruiken standaard de stijl ‘Taps’. De stijlkiezer toont ‘Taps’ links en ‘Lijn’ rechts.",
+          "Leg een gebied of venster vast; bewerk, kopieer, bewaar of zet het op de plank. Pijlen gebruiken standaard de stijl ‘Taps’. De stijlkiezer toont ‘Taps’ links en ‘Lijn’ rechts. Resultaten van tekstherkenning houden aan beide kanten ruimte en laten lange regels doorlopen op een nieuwe regel. Kopiëren behoudt de volledige tekst.",
           "‘Bewaarde schermafbeeldingen bewerkbaar houden’ staat standaard aan. Kies ‘Verder bewerken’ op de kaart van de schermafbeelding op de plank. ‘Bewerkingen toepassen’ werkt hetzelfde item bij en laat de editor open. Wanneer de optie aanstaat, blijven de oorspronkelijke afbeelding en de annotaties op deze Mac. Verwijder je de afbeelding van de legplank, dan worden beide verwijderd. Kopiëren en exporteren gebruiken de afgewerkte PNG. Als je de optie uitschakelt, worden nieuwe schermafbeeldingen alleen als PNG bewaard. Eerder bewaarde originelen blijven behouden. Gebruik ‘Pipet’ om een kleur te kiezen en de HEX-code te kopiëren. Het Dynamic Island toont ‘Naar het klembord gekopieerd’ nadat je de afbeelding of een kleur hebt gekopieerd.",
           "Kies scherm, venster of gebied en schakel alleen benodigde audio-/camerabronnen in.",
           "Stop, bewerk en bekijk in de studio, en exporteer het gekozen formaat."
         ],
-        "shortcuts": "Control+1 schermafbeelding; Control+2 lange afbeelding. Control+Shift+1/2/3 nemen scherm/venster/gebied op; Control+Shift+6 opent de studio. Aanpasbaar in instellingen. Wijs tijdens het selecteren van een schermafbeelding een kleur aan en druk op C om de HEX-waarde te kopiëren; de kleuraanduiding toont de sneltoets. Na het kopiëren vervangt ‘Gekopieerd’ de hint kort; daarna verschijnt de hint weer.",
+        "shortcuts": "Control+1 schermafbeelding; Control+2 lange afbeelding. Control+Shift+1/2/3 nemen scherm/venster/gebied op; Control+Shift+6 opent de studio. Aanpasbaar in instellingen. Wijs tijdens het selecteren van een schermafbeelding een kleur aan en druk op C om de HEX-waarde te kopiëren; de kleuraanduiding toont de sneltoets. Na het kopiëren vervangt ‘Gekopieerd’ de hint kort; daarna verschijnt de hint weer. In de tijdlijn van de studio verwijdert Delete/Forward Delete de geselecteerde clips; Command+A selecteert alles, Command+C kopieert, Command+X knipt, Command+V plakt, Command+Z maakt ongedaan en Command+Shift+Z voert opnieuw uit. Command+S slaat het project op. Als een tekstveld focus heeft, werken de bewerkingssneltoetsen op de tekst. Command-klik schakelt de selectie van een clip in of uit.",
         "permissions": "Schermopname vereist. Microfoon en camera vereisen hun eigen rechten, ook voor cameravoorbeeld.",
         "output": "Nieuwe paden: ~/Downloads/picture voor beelden, ~/Downloads/video voor opnamen/projecten. Apart instelbaar. Sommige exports vereisen FFmpeg. De MP4-export wordt ook voltooid wanneer de audio eerder eindigt dan de video, met behoud van de volledige bewerkte duur en stille gedeelten."
       },

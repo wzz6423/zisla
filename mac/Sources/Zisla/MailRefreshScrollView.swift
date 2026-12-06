@@ -38,6 +38,7 @@ final class MailPullToRefreshHost: NSView {
     var isEnabled: Bool
     var onRefresh: @MainActor () -> Void
     private var monitor: Any?
+    private var viewportObservation: NSKeyValueObservation?
     private var gesture = MailPullToRefreshGesture()
 
     init(isEnabled: Bool, onRefresh: @escaping @MainActor () -> Void) {
@@ -53,8 +54,19 @@ final class MailPullToRefreshHost: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        viewportObservation = nil
         stopMonitoring()
         guard window != nil else { return }
+        if let scrollView = enclosingScrollView, let document = scrollView.documentView {
+            // Legacy scrollbars consume width after SwiftUI has proposed the row width.
+            viewportObservation = scrollView.contentView.observe(\.frame, options: [.initial]) { [weak document] clip, _ in
+                MainActor.assumeIsolated {
+                    if let document {
+                        document.setFrameSize(NSSize(width: clip.bounds.width, height: document.frame.height))
+                    }
+                }
+            }
+        }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
             MainActor.assumeIsolated { self?.handle(event) }
             return event

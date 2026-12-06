@@ -730,9 +730,10 @@ struct ScreenshotRecognitionTests {
         #expect(alert.messageText == AppLocalization.text(mode.title))
         #expect(alert.buttons.map(\.title) == [AppLocalization.text("复制"), AppLocalization.text("关闭")])
         #expect(alert.buttons[1].keyEquivalent == "\u{1b}")
-        let scroll = try #require(alert.accessoryView as? NSScrollView)
+        let body = try #require(alert.accessoryView as? ScreenshotRecognitionResultView)
+        let scroll = body.scrollView
         let textView = try #require(scroll.documentView as? NSTextView)
-        #expect(scroll.frame.width == 480)
+        #expect(scroll.frame.width <= 480)
         #expect(!scroll.drawsBackground && !scroll.contentView.drawsBackground && !textView.drawsBackground)
         #expect(textView.string == text)
         #expect(textView.isSelectable && !textView.isEditable)
@@ -777,9 +778,8 @@ struct ScreenshotRecognitionTests {
             RunLoop.main.perform(inModes: [.common]) { continuation.resume() }
         }
         alert.layout()
-        let accessory = try #require(alert.accessoryView)
-        let scroll = try #require((accessory as? NSScrollView)
-            ?? accessory.subviews.compactMap { $0 as? NSScrollView }.first)
+        let accessory = try #require(alert.accessoryView as? ScreenshotRecognitionResultView)
+        let scroll = accessory.scrollView
         let textView = try #require(scroll.documentView as? NSTextView)
         #expect(!(accessory is NSVisualEffectView), "The result must use the surrounding dialog background")
         #expect(accessory.appearance == nil && scroll.appearance == nil && textView.appearance == nil)
@@ -808,6 +808,89 @@ struct ScreenshotRecognitionTests {
         }
     }
 
+    @Test(arguments: ["empty", "short", "english", "chinese", "tabs"], [
+        NSSize(width: 640, height: 600), NSSize(width: 1512, height: 900), NSSize(width: 768, height: 1400)
+    ])
+    func resultBodiesUseBalancedMarginsAndFitNarrowAndTallViewports(content: String, viewport: NSSize) async throws {
+        _ = NSApplication.shared
+        let text = switch content {
+        case "empty": ""
+        case "short": "Short result"
+        case "english": String(repeating: "Every recognized word must remain readable within the result dialog. ", count: 120)
+        case "chinese": String(repeating: "识图结果必须保留完整中文正文并且在可见宽度内自然换行。", count: 120)
+        default: String(repeating: "\t", count: 30) + String(repeating: "lastColumn", count: 100)
+        }
+        let alert = ScreenshotRecognitionAlert()
+        alert.messageText = AppLocalization.text("识图完成")
+        let body = ScreenshotRecognitionResultView(text: text, viewport: viewport)
+        alert.accessoryView = body
+        alert.addButton(withTitle: AppLocalization.text("复制"))
+        alert.addButton(withTitle: AppLocalization.text("关闭")).keyEquivalent = "\u{1b}"
+        alert.window.isReleasedWhenClosed = false
+        defer { alert.window.close() }
+        var previousConstraintCount: Int?
+        for _ in 0..<2 {
+            alert.layout()
+            await withCheckedContinuation { continuation in
+                RunLoop.main.perform(inModes: [.common]) { continuation.resume() }
+            }
+            let root = try #require(alert.window.contentView)
+            let scroll = body.scrollView
+            let frame = root.convert(scroll.bounds, from: scroll)
+            #expect(abs(frame.minX - (root.bounds.maxX - frame.maxX)) <= 0.5)
+            #expect(frame.minX >= 16 && frame.maxX <= root.bounds.maxX - 16)
+            #expect(alert.window.frame.width <= viewport.width && alert.window.frame.height <= viewport.height)
+            let constraintCount = root.constraints.filter {
+                ($0.firstItem as? NSView) === scroll || ($0.secondItem as? NSView) === scroll
+            }.count
+            if let previousConstraintCount { #expect(constraintCount == previousConstraintCount) }
+            previousConstraintCount = constraintCount
+            for button in alert.buttons {
+                let buttonFrame = root.convert(button.bounds, from: button)
+                #expect(buttonFrame.minX >= 0 && buttonFrame.maxX <= root.bounds.maxX)
+                #expect(buttonFrame.maxY <= frame.minY, "Actions must remain below the scrolling body")
+            }
+            try Self.expectCompleteRecognitionLayout(text, in: scroll)
+            if text.utf16.count > 1000 {
+                let textView = try #require(scroll.documentView as? NSTextView)
+                textView.scrollRangeToVisible(NSRange(location: text.utf16.count - 1, length: 1))
+                #expect(scroll.contentView.bounds.maxY >= textView.frame.height - 1)
+            }
+        }
+        #expect(alert.messageText == AppLocalization.text("识图完成") && alert.icon != nil)
+        #expect(alert.buttons[1].keyEquivalent == "\u{1b}")
+        let root = try #require(alert.window.contentView)
+        alert.accessoryView = nil
+        #expect(body.scrollView.superview == nil)
+        #expect(!root.constraints.contains { ($0.firstItem as? NSView) === body.scrollView
+                || ($0.secondItem as? NSView) === body.scrollView
+        })
+    }
+
+    @Test(arguments: [false, true])
+    func removingOrReleasingAResultBodyReleasesItsScrollView(removeFromWindow: Bool) {
+        _ = NSApplication.shared
+        weak var releasedAlert: ScreenshotRecognitionAlert?
+        weak var releasedBody: ScreenshotRecognitionResultView?
+        weak var releasedScroll: NSScrollView?
+        autoreleasepool {
+            let alert = ScreenshotRecognitionAlert()
+            let body = ScreenshotRecognitionResultView(text: "Synthetic result", viewport: NSSize(width: 800, height: 800))
+            alert.accessoryView = body
+            alert.window.isReleasedWhenClosed = false
+            releasedAlert = alert
+            releasedBody = body
+            releasedScroll = body.scrollView
+            alert.layout()
+            if removeFromWindow {
+                body.removeFromSuperview()
+                #expect(body.scrollView.superview == nil)
+            }
+            alert.window.close()
+        }
+        #expect(releasedAlert == nil && releasedBody == nil && releasedScroll == nil)
+    }
+
     private static func expectCompleteRecognitionLayout(_ text: String, in scroll: NSScrollView) throws {
         let textView = try #require(scroll.documentView as? NSTextView)
         let container = try #require(textView.textContainer)
@@ -830,7 +913,8 @@ struct ScreenshotRecognitionTests {
                 #expect(bounds.maxY <= textView.frame.height + 1, "Every line must have reachable document space")
             }
         }
-        #expect(lineCount > 1)
+        #expect(text.isEmpty || lineCount > 0)
+        if text.utf16.count > 1000 { #expect(lineCount > 1) }
         #expect(scroll.hasVerticalScroller && !scroll.hasHorizontalScroller)
     }
 
@@ -842,7 +926,8 @@ struct ScreenshotRecognitionTests {
         alert.window.alphaValue = 0
         defer { alert.window.close() }
         let text = "  Full result\nLine two + & <text>\n/Users/"
-            + String(repeating: "directory/", count: 120) + String(repeating: "X", count: 600) + "  "
+            + String(repeating: "directory/", count: 120) + String(repeating: "X", count: 600)
+            + String(repeating: "\nCopied paragraph", count: 120) + "  "
         var copies: [String] = []
         let task = try #require(model.recognize(mode,
                                                 translationService: .init(providers: [{ text, _ in text }]),
@@ -858,6 +943,11 @@ struct ScreenshotRecognitionTests {
         }
         #expect(copies == Array(repeating: text, count: mode == .translate ? 2 : 1))
         #expect(model.statusMessage == AppLocalization.text("%@，结果已复制", AppLocalization.text(mode.title)))
+        let body = try #require(alert.accessoryView as? ScreenshotRecognitionResultView)
+        let root = try #require(alert.window.contentView)
+        let frame = root.convert(body.scrollView.bounds, from: body.scrollView)
+        #expect(frame.minX >= 16 && abs(frame.minX - (root.bounds.maxX - frame.maxX)) <= 0.5)
+        try Self.expectCompleteRecognitionLayout(text, in: body.scrollView)
     }
 
     @Test(arguments: [ScreenshotRecognitionMode.text, .translate])

@@ -19,6 +19,81 @@ enum ScreenshotRecognitionMode: Sendable {
 }
 
 @MainActor
+class ScreenshotRecognitionAlert: NSAlert {
+    override var accessoryView: NSView? {
+        willSet { (accessoryView as? ScreenshotRecognitionResultView)?.scrollView.removeFromSuperview() }
+    }
+
+    override func layout() {
+        super.layout()
+        (accessoryView as? ScreenshotRecognitionResultView)?.layout(in: window)
+    }
+}
+
+@MainActor
+final class ScreenshotRecognitionResultView: NSView {
+    let scrollView: NSScrollView
+    private var bodyConstraints: [NSLayoutConstraint] = []
+
+    init(text: String, viewport: NSSize) {
+        let width: CGFloat = 480
+        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: width, height: 0))
+        textView.string = text
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.drawsBackground = false
+        textView.textColor = .labelColor
+        textView.isHorizontallyResizable = false
+        textView.textContainer!.containerSize = NSSize(width: width, height: .greatestFiniteMagnitude)
+        textView.textContainer!.widthTracksTextView = true
+        textView.layoutManager!.ensureLayout(for: textView.textContainer!)
+        let textHeight = textView.layoutManager!.usedRect(for: textView.textContainer!).height
+            + textView.textContainerInset.height * 2
+        textView.frame.size.height = textHeight
+
+        scrollView = NSScrollView(frame: NSRect(
+            x: 0, y: 0, width: width,
+            height: min(max(textHeight, 120), max(120, viewport.height - 220))
+        ))
+        scrollView.documentView = textView
+        scrollView.drawsBackground = false
+        scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = false
+        scrollView.autohidesScrollers = true
+        scrollView.borderType = .noBorder
+        scrollView.scrollerStyle = .overlay
+        ThinScrollChrome.apply(to: scrollView, scrollerStyle: .overlay)
+        super.init(frame: scrollView.frame)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func layout(in window: NSWindow) {
+        let content = window.contentView!
+        // NSAlert's tall layout reserves an icon column and can place its accessory outside the window.
+        NSLayoutConstraint.deactivate(bodyConstraints)
+        content.addSubview(scrollView)
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        bodyConstraints = [
+            scrollView.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
+            scrollView.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+            scrollView.topAnchor.constraint(equalTo: topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: bottomAnchor)
+        ]
+        NSLayoutConstraint.activate(bodyConstraints)
+        content.layoutSubtreeIfNeeded()
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil { scrollView.removeFromSuperview() }
+        super.viewWillMove(toWindow: newWindow)
+    }
+}
+
+@MainActor
 final class ScreenshotRecognitionWarmUp {
     static let shared = ScreenshotRecognitionWarmUp()
     private(set) var task: Task<Void, any Error>?

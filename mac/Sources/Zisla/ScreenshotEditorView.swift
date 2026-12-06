@@ -1508,49 +1508,14 @@ final class ScreenshotEditorModel: ObservableObject {
         _ text: String,
         mode: ScreenshotRecognitionMode,
         operation: ScreenshotRecognitionOperation,
-        alert: NSAlert = NSAlert(),
+        alert: NSAlert = ScreenshotRecognitionAlert(),
         copyText: @escaping @MainActor (String) -> Bool = { ClipboardHistoryPasteboard.write(.text($0)) }
     ) {
         let result = text
         alert.messageText = AppLocalization.text(mode.title)
-        let contentWidth: CGFloat = 480
-        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: contentWidth, height: 0))
-        textView.string = result
-        textView.isEditable = false
-        textView.isSelectable = true
-        textView.drawsBackground = false
-        textView.textColor = .labelColor
-        textView.isHorizontallyResizable = false
-        textView.textContainer?.containerSize = NSSize(
-            width: contentWidth,
-            height: .greatestFiniteMagnitude
-        )
-        textView.textContainer?.widthTracksTextView = true
-
-        let textContainer = textView.textContainer
-        textView.layoutManager?.ensureLayout(for: textContainer!)
-        let textHeight = (textView.layoutManager?.usedRect(for: textContainer!).height ?? 0)
-            + textView.textContainerInset.height * 2
-        textView.frame.size.height = textHeight
-
-        let visibleHeight = NSApp.keyWindow?.screen?.visibleFrame.height
-            ?? NSScreen.main?.visibleFrame.height
-            ?? 800
-        let scrollView = NSScrollView(frame: NSRect(
-            x: 0,
-            y: 0,
-            width: contentWidth,
-            height: min(max(textHeight, 120), max(120, visibleHeight - 220))
-        ))
-        scrollView.documentView = textView
-        scrollView.drawsBackground = false
-        scrollView.hasVerticalScroller = true
-        scrollView.hasHorizontalScroller = false
-        scrollView.autohidesScrollers = true
-        scrollView.borderType = .noBorder
-        scrollView.scrollerStyle = .overlay
-        ThinScrollChrome.apply(to: scrollView, scrollerStyle: .overlay)
-        alert.accessoryView = scrollView
+        let viewport = WindowPlacement.screenUnderMouse()?.visibleFrame.size ?? NSSize(width: 800, height: 800)
+        let body = ScreenshotRecognitionResultView(text: result, viewport: viewport)
+        alert.accessoryView = body
         let copyResult: @MainActor () -> Void = {
             self.statusMessage = copyText(result)
                 ? AppLocalization.text("%@，结果已复制", AppLocalization.text(mode.title))
@@ -1559,6 +1524,9 @@ final class ScreenshotEditorModel: ObservableObject {
         ScreenshotDialogPresentation.present(alert, shouldPresent: {
             self.isCurrentRecognition(operation)
         }, onPresent: {
+            alert.layout()
+            body.layout(in: alert.window)
+            WindowPlacement.center(alert.window)
             if case .translate = mode { copyResult() }
         }) { response in
             guard response == .alertFirstButtonReturn else { return }

@@ -119,7 +119,7 @@ export const ptBR = createCatalog({
       mail: {
         name: 'Mail',
         caption:
-          'Lê as contas ativadas no Mail. Veja a caixa de entrada, marque uma mensagem ou todas as mensagens exibidas na lista como lidas, responda, escreva e mova mensagens para o Lixo dentro da ilha. Escolha anexos ao escrever; permissões ausentes têm orientação clara. A caixa de entrada é atualizada em segundo plano a cada 5 minutos.',
+          'Lê as contas ativadas no Mail. Veja a caixa de entrada, marque uma mensagem ou todas as mensagens exibidas na lista como lidas, responda, escreva e mova mensagens para o Lixo dentro da ilha. Escolha anexos ao escrever; permissões ausentes têm orientação clara. A caixa de entrada é atualizada em segundo plano a cada 5 minutos. A lista de e-mails rola apenas na vertical; remetentes, assuntos e prévias longos são truncados no fim da linha.',
         points: ['Contas do Mail', 'Responder e redigir na ilha', 'Permissões transparentes'],
       },
       quickNotes: {
@@ -383,12 +383,12 @@ export const ptBR = createCatalog({
         "summary": "Edite uma captura ou gravação e exporte o resultado.",
         "entry": "Barra de menus → Captura/Gravação; Ajustes → Gravação → Estúdio.",
         "steps": [
-          "Capture uma região ou janela e edite, copie, salve ou guarde na prateleira. As setas usam o estilo “Afunilado” por padrão. O seletor de estilo mostra “Afunilado” à esquerda e “Linha” à direita.",
+          "Capture uma região ou janela e edite, copie, salve ou guarde na prateleira. As setas usam o estilo “Afunilado” por padrão. O seletor de estilo mostra “Afunilado” à esquerda e “Linha” à direita. Os resultados do reconhecimento de texto mantêm margens dos dois lados e quebram linhas longas. A cópia preserva o texto completo.",
           "A opção “Manter capturas guardadas editáveis” vem ativada por padrão. Escolha “Continuar editando” no cartão da captura na prateleira. “Aplicar edições” atualiza o mesmo item e mantém o editor aberto. Quando o ajuste está ativado, a imagem original e as anotações ficam neste Mac. Excluir a captura guardada também exclui esses dados. A cópia e a exportação usam o PNG final. Ao desativar o ajuste, novas capturas são guardadas apenas em PNG. Os originais já guardados são mantidos. Use “Conta-gotas” para capturar uma cor e copiar seu código HEX. A Ilha Dinâmica mostra “Copiado para a área de transferência” após a cópia da imagem ou da cor.",
           "Escolha tela, janela ou região e ative só as fontes de áudio/câmera necessárias.",
           "Pare, edite e visualize no estúdio, depois exporte o formato escolhido."
         ],
-        "shortcuts": "Control+1 captura; Control+2 captura longa. Control+Shift+1/2/3 gravam tela/janela/região; Control+Shift+6 abre o estúdio. Ajustáveis nas configurações. Ao selecionar uma captura de tela, aponte para uma cor e pressione C para copiar seu valor HEX; o indicador de cor mostra o atalho. Após a cópia, “Copiado” substitui a dica por alguns instantes; depois, ela reaparece.",
+        "shortcuts": "Control+1 captura; Control+2 captura longa. Control+Shift+1/2/3 gravam tela/janela/região; Control+Shift+6 abre o estúdio. Ajustáveis nas configurações. Ao selecionar uma captura de tela, aponte para uma cor e pressione C para copiar seu valor HEX; o indicador de cor mostra o atalho. Após a cópia, “Copiado” substitui a dica por alguns instantes; depois, ela reaparece. Na linha do tempo do estúdio, Delete/Forward Delete exclui os clipes selecionados; Command+A seleciona tudo, Command+C copia, Command+X recorta, Command+V cola, Command+Z desfaz e Command+Shift+Z refaz. Command+S salva o projeto. Quando um campo de texto está em foco, os atalhos de edição atuam no texto. Clique com Command para alternar a seleção de um clipe.",
         "permissions": "Gravação de Tela necessária. Microfone e câmera precisam de suas permissões, inclusive a prévia da câmera.",
         "output": "Novos padrões: ~/Downloads/picture para capturas e ~/Downloads/video para gravações/projetos. Pastas independentes. Alguns formatos precisam de FFmpeg. A exportação MP4 é concluída mesmo quando o áudio termina antes do vídeo, mantendo toda a duração editada e os intervalos de silêncio."
       },

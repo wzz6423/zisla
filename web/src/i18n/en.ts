@@ -118,7 +118,7 @@ export const en: SiteContent = {
       mail: {
         name: 'Mail',
         caption:
-          'Reads the accounts enabled in Mail. Check the inbox, mark one message or all messages shown in the list as read, reply, compose and move messages to Trash inside the island. Choose attachments while composing, with clear guidance when a permission is missing. The inbox refreshes in the background every 5 minutes.',
+          'Reads the accounts enabled in Mail. Check the inbox, mark one message or all messages shown in the list as read, reply, compose and move messages to Trash inside the island. Choose attachments while composing, with clear guidance when a permission is missing. The inbox refreshes in the background every 5 minutes. The mail list scrolls vertically only; long senders, subjects, and previews are truncated at the end.',
         points: ['Mail accounts', 'Reply and compose in the island', 'Transparent permission guidance'],
       },
       quickNotes: {
@@ -383,12 +383,12 @@ export const en: SiteContent = {
         "summary": "Make a screenshot or a recording, then export the result.",
         "entry": "Menu bar → Screenshot/Recording; Settings → Screenshot/Recording → Recording studio.",
         "steps": [
-          "Take a screenshot and select a region or window; edit, copy, save or stash it. Arrows default to Tapered. The style picker shows Tapered on the left and Line on the right.",
+          "Take a screenshot and select a region or window; edit, copy, save or stash it. Arrows default to Tapered. The style picker shows Tapered on the left and Line on the right. Text recognition results keep space on both sides and wrap long lines. Copy preserves the complete text.",
           "“Keep stashed screenshots editable” is on by default. Choose “Continue editing” on the screenshot’s shelf card. “Apply edits” updates the same item and keeps the editor open. When enabled, the original image and annotations stay on this Mac. Deleting the stashed screenshot also deletes them. Copy and export use the rendered PNG. Turning the setting off limits new stashes to PNG and keeps existing originals. Use “Eyedropper” to sample a color and copy its HEX code. The Dynamic Island shows “Copied to the clipboard” after copying an image or color.",
           "For recording, select display, window or region and enable only the audio/camera sources you need.",
           "Stop recording, edit and preview in the studio, then export the chosen format."
         ],
-        "shortcuts": "Control+1 screenshot; Control+2 scrolling screenshot. Control+Shift+1/2/3 record display/window/region; Control+Shift+6 opens the studio. Settings can change them. When selecting a screenshot, point to a color and press C to copy its HEX value; the color badge shows the shortcut. After copying, “Copied” temporarily replaces the hint, which then returns.",
+        "shortcuts": "Control+1 screenshot; Control+2 scrolling screenshot. Control+Shift+1/2/3 record display/window/region; Control+Shift+6 opens the studio. Settings can change them. When selecting a screenshot, point to a color and press C to copy its HEX value; the color badge shows the shortcut. After copying, “Copied” temporarily replaces the hint, which then returns. In the studio timeline, Delete/Forward Delete removes selected clips; Command+A selects all, Command+C copies, Command+X cuts, Command+V pastes, Command+Z undoes, and Command+Shift+Z redoes. Command+S saves the project. Editing shortcuts act on text while a text field has focus. Command-click toggles a clip’s selection.",
         "permissions": "Screen Recording is needed. Enable microphone/camera access for those sources; the studio camera preview also uses camera access.",
         "output": "New defaults: screenshots ~/Downloads/picture, recordings/projects ~/Downloads/video. Change each in Save Location. Stashed screenshots stay on the shelf; some exports need FFmpeg. MP4 export completes when audio ends before the video, preserving the full edited duration and silent gaps."
       },

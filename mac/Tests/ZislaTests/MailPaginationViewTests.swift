@@ -220,37 +220,14 @@ struct MailPaginationViewTests {
             window.contentView = nil
             window.close()
         }
-        var pullHost: MailPullToRefreshHost?
-        let deadline = Date().addingTimeInterval(2)
-        repeat {
-            hosting.layoutSubtreeIfNeeded()
-            var pending = [hosting as NSView]
-            while let view = pending.popLast() {
-                if let host = view as? MailPullToRefreshHost { pullHost = host }
-                pending.append(contentsOf: view.subviews)
-            }
-            if pullHost?.enclosingScrollView != nil { break }
-            await withCheckedContinuation { continuation in
-                DispatchQueue.main.async { continuation.resume() }
-            }
-        } while Date() < deadline
-        let host = try #require(pullHost, "SwiftUI must mount the native pull handler inside the mail list")
-        let scrollView = try #require(host.enclosingScrollView)
-        let styleDeadline = Date().addingTimeInterval(2)
-        while Date() < styleDeadline {
-            hosting.layoutSubtreeIfNeeded()
-            if scrollView.verticalScroller is ThinScroller,
-               scrollView.scrollerStyle == .legacy {
-                break
-            }
-            await withCheckedContinuation { continuation in
-                DispatchQueue.main.async { continuation.resume() }
-            }
-        }
+        let (host, scrollView) = try await layOutRefreshScrollView(in: hosting)
         #expect(scrollView.verticalScroller is ThinScroller)
         #expect(scrollView.scrollerStyle == .legacy)
         let document = try #require(scrollView.documentView)
         #expect(document.frame.height >= 160, "Empty inboxes must still offer a full-height pull target")
+        #expect(abs(document.frame.width - scrollView.contentView.bounds.width) < 0.5,
+                "Empty and populated inboxes must fit the native viewport")
+        #expect(scrollView.horizontalScrollElasticity == .none)
         #expect(scrollView.verticalScrollElasticity == .allowed)
         #expect(host.isEnabled)
         #expect(!window.isVisible)
@@ -274,6 +251,123 @@ struct MailPaginationViewTests {
         let inside = scrollView.convert(NSPoint(x: 20, y: 20), to: nil)
         host.handle(MailRefreshTestEvent(window: window, location: inside))
         #expect(refreshes == 1, "The mounted handler must call the updated refresh action")
+    }
+
+    @Test(arguments: [String(repeating: "UnbrokenSenderSubjectPreview", count: 100),
+                      String(repeating: "邮件موضوعRésuméお知らせ", count: 100)])
+    func longMailRowsFitTheViewportAndOnlyMoveVerticallyAfterResizing(text: String) async throws {
+        var refreshes = 0
+        func content(for text: String) -> some View {
+            MailRefreshScrollView(isEnabled: true, onRefresh: { refreshes += 1 }) {
+                LazyVStack(spacing: 0) {
+                    ForEach(0..<24) { _ in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(text).font(.system(size: 10.5)).fitsSingleLine()
+                            Text(text).font(.islandMicro()).fitsSingleLine()
+                            Text(text).font(.islandMicro()).fitsSingleLine()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                    }
+                }
+            }
+        }
+        let hosting = NSHostingView(rootView: content(for: text))
+        hosting.sizingOptions = []
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 224, height: 160),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        defer {
+            window.contentView = nil
+            window.close()
+        }
+
+        for width: CGFloat in [224, 160, 360, 160] {
+            window.setContentSize(NSSize(width: width, height: 160))
+            let (host, scrollView) = try await layOutRefreshScrollView(in: hosting)
+            let document = try #require(scrollView.documentView)
+            let clip = scrollView.contentView
+            #expect(abs(document.frame.width - clip.bounds.width) < 0.5,
+                    "Long mail rows must use the clip width after resizing to \(width)pt")
+            #expect(document.frame.height > clip.bounds.height)
+            #expect(scrollView.horizontalScrollElasticity == .none)
+            #expect(scrollView.verticalScrollElasticity == .allowed)
+
+            clip.scroll(to: .zero)
+            for deltaX: CGFloat in [-80, 80] {
+                let target = clip.constrainBoundsRect(clip.bounds.offsetBy(dx: deltaX, dy: 60))
+                clip.scroll(to: target.origin)
+                scrollView.reflectScrolledClipView(clip)
+                #expect(abs(clip.bounds.minX) < 0.5,
+                        "Horizontal input must not shift the mail list at \(width)pt")
+            }
+            #expect(clip.bounds.minY > 0, "Additional messages must remain vertically reachable")
+            let inside = scrollView.convert(NSPoint(x: 20, y: 20), to: nil)
+            let beforeRefresh = refreshes
+            host.handle(MailRefreshTestEvent(window: window, location: inside))
+            #expect(refreshes == beforeRefresh, "Scrolling within the list must not refresh it")
+            clip.scroll(to: .zero)
+            host.handle(MailRefreshTestEvent(window: window, location: inside))
+            #expect(refreshes == beforeRefresh + 1, "A pull from the top must still refresh after resizing")
+        }
+        hosting.rootView = content(for: "Updated " + text)
+        let (_, updatedScrollView) = try await layOutRefreshScrollView(in: hosting)
+        let updatedDocument = try #require(updatedScrollView.documentView)
+        #expect(abs(updatedDocument.frame.width - updatedScrollView.contentView.bounds.width) < 0.5,
+                "Updating message content must preserve the viewport width without a window resize")
+        #expect(!window.isVisible)
+    }
+
+    @Test
+    func movingThePullHostReleasesThePreviousViewportWidthBinding() throws {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 480, height: 160),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer {
+            window.contentView = nil
+            window.close()
+        }
+        let first = NSScrollView(frame: NSRect(x: 0, y: 0, width: 240, height: 160))
+        let second = NSScrollView(frame: NSRect(x: 240, y: 0, width: 190, height: 160))
+        let firstDocument = MailRefreshTestDocument(frame: NSRect(x: 0, y: 0, width: 400, height: 500))
+        let secondDocument = MailRefreshTestDocument(frame: NSRect(x: 0, y: 0, width: 330, height: 500))
+        first.documentView = firstDocument
+        second.documentView = secondDocument
+        let container = try #require(window.contentView)
+        container.addSubview(first)
+        container.addSubview(second)
+        let host = MailPullToRefreshHost(isEnabled: true, onRefresh: {})
+        firstDocument.addSubview(host)
+        container.layoutSubtreeIfNeeded()
+        #expect(firstDocument.frame.width == first.contentView.bounds.width)
+
+        host.removeFromSuperview()
+        let detachedWidth = firstDocument.frame.width
+        first.setFrameSize(NSSize(width: 180, height: 160))
+        container.layoutSubtreeIfNeeded()
+        #expect(firstDocument.frame.width == detachedWidth,
+                "Removing the pull host must release the old document width")
+
+        firstDocument.addSubview(host)
+        container.layoutSubtreeIfNeeded()
+        #expect(firstDocument.frame.width == first.contentView.bounds.width)
+        secondDocument.addSubview(host)
+        let previousWidth = firstDocument.frame.width
+        first.setFrameSize(NSSize(width: 120, height: 160))
+        second.setFrameSize(NSSize(width: 160, height: 160))
+        container.layoutSubtreeIfNeeded()
+        #expect(host.enclosingScrollView === second)
+        #expect(firstDocument.frame.width == previousWidth,
+                "Moving the host within one window must release its previous scroll container")
+        #expect(secondDocument.frame.width == second.contentView.bounds.width,
+                "The moved host must bind the new document to its own viewport")
+        #expect(!window.isVisible)
     }
 
     @Test
@@ -553,6 +647,31 @@ struct MailPaginationViewTests {
             accountName: "personal", messageID: 1, sender: "sender@example.com",
             subject: "Fixture", body: body, receivedAt: .distantPast, isRead: true
         )
+    }
+
+    private func layOutRefreshScrollView(in hosting: NSView) async throws -> (MailPullToRefreshHost, NSScrollView) {
+        var pullHost: MailPullToRefreshHost?
+        let deadline = Date().addingTimeInterval(2)
+        repeat {
+            hosting.layoutSubtreeIfNeeded()
+            var pending = [hosting]
+            while let view = pending.popLast() {
+                if let host = view as? MailPullToRefreshHost { pullHost = host }
+                pending.append(contentsOf: view.subviews)
+            }
+            if let scrollView = pullHost?.enclosingScrollView,
+               scrollView.verticalScroller is ThinScroller,
+               scrollView.scrollerStyle == .legacy,
+               let document = scrollView.documentView,
+               abs(document.frame.width - scrollView.contentView.bounds.width) < 0.5 {
+                break
+            }
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+        } while Date() < deadline
+        let host = try #require(pullHost, "SwiftUI must mount the native pull handler inside the mail list")
+        return (host, try #require(host.enclosingScrollView))
     }
 
     private func nextCompletion(of mail: MailService) -> (XCTestExpectation, AnyCancellable) {

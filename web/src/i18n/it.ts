@@ -119,7 +119,7 @@ export const it = createCatalog({
       mail: {
         name: 'Mail',
         caption:
-          'Legge gli account attivati in Mail. Controlla la posta in arrivo, segna un messaggio o tutti i messaggi mostrati nell’elenco come letti, rispondi, scrivi e sposta messaggi nel Cestino dall’isola. Scegli gli allegati durante la composizione; le autorizzazioni mancanti sono spiegate chiaramente. La posta in arrivo si aggiorna in background ogni 5 minuti.',
+          'Legge gli account attivati in Mail. Controlla la posta in arrivo, segna un messaggio o tutti i messaggi mostrati nell’elenco come letti, rispondi, scrivi e sposta messaggi nel Cestino dall’isola. Scegli gli allegati durante la composizione; le autorizzazioni mancanti sono spiegate chiaramente. La posta in arrivo si aggiorna in background ogni 5 minuti. L’elenco delle email scorre solo in verticale; mittenti, oggetti e anteprime lunghi vengono troncati a fine riga.',
         points: ['Account Mail', 'Rispondi e componi nell’isola', 'Permessi trasparenti'],
       },
       quickNotes: {
@@ -383,12 +383,12 @@ export const it = createCatalog({
         "summary": "Modifica una cattura o registrazione ed esportala.",
         "entry": "Barra dei menu → Cattura/Registrazione; Impostazioni → Registrazione → Studio.",
         "steps": [
-          "Cattura una regione o finestra; modifica, copia, salva o metti nel vassoio. Le frecce usano lo stile «Rastremato» per impostazione predefinita. Il selettore mostra «Rastremato» a sinistra e «Linea» a destra.",
+          "Cattura una regione o finestra; modifica, copia, salva o metti nel vassoio. Le frecce usano lo stile «Rastremato» per impostazione predefinita. Il selettore mostra «Rastremato» a sinistra e «Linea» a destra. I risultati del riconoscimento del testo mantengono un margine su entrambi i lati e mandano a capo le righe lunghe. La copia conserva il testo completo.",
           "L’opzione «Mantieni modificabili le istantanee conservate» è attiva per impostazione predefinita. Scegli «Continua a modificare» sulla scheda dell’istantanea nello scaffale. «Applica modifiche» aggiorna lo stesso elemento e lascia aperto l’editor. Quando l’opzione è attiva, l’immagine originale e le annotazioni restano su questo Mac. Eliminando l’istantanea conservata, elimini anche questi dati. La copia e l’esportazione usano il PNG finale. Disattivando l’opzione, le nuove istantanee vengono conservate solo in PNG. Le immagini originali già archiviate restano sul Mac. Usa «Contagocce» per campionare un colore e copiarne il codice HEX. L’Isola dinamica mostra «Copiato negli appunti» dopo aver copiato l’immagine o un colore.",
           "Scegli schermo, finestra o regione e attiva solo le fonti audio/video necessarie.",
           "Ferma la registrazione, modifica e visualizza nello studio, poi esporta il formato scelto."
         ],
-        "shortcuts": "Control+1 cattura; Control+2 cattura lunga. Control+Shift+1/2/3 registrano schermo/finestra/regione; Control+Shift+6 apre lo studio. Modificabili nelle impostazioni. Durante la selezione di una schermata, punta un colore e premi C per copiarne il valore HEX; l’indicatore del colore mostra la scorciatoia. Dopo la copia, “Copiato” sostituisce brevemente il suggerimento, che poi riappare.",
+        "shortcuts": "Control+1 cattura; Control+2 cattura lunga. Control+Shift+1/2/3 registrano schermo/finestra/regione; Control+Shift+6 apre lo studio. Modificabili nelle impostazioni. Durante la selezione di una schermata, punta un colore e premi C per copiarne il valore HEX; l’indicatore del colore mostra la scorciatoia. Dopo la copia, “Copiato” sostituisce brevemente il suggerimento, che poi riappare. Nella timeline dello studio, Delete/Forward Delete elimina le clip selezionate; Command+A seleziona tutto, Command+C copia, Command+X taglia, Command+V incolla, Command+Z annulla e Command+Shift+Z ripristina. Command+S salva il progetto. Quando un campo di testo ha il focus, le scorciatoie di modifica agiscono sul testo. Fai clic con Command per cambiare lo stato di selezione di una clip.",
         "permissions": "Registrazione schermo necessaria. Microfono e fotocamera richiedono i rispettivi permessi, anche per l’anteprima fotocamera.",
         "output": "Nuovi valori: ~/Downloads/picture per catture, ~/Downloads/video per registrazioni/progetti. Cartelle indipendenti. Alcuni formati richiedono FFmpeg. L’esportazione MP4 si completa anche se l’audio termina prima del video, mantenendo l’intera durata del montaggio e gli intervalli di silenzio."
       },

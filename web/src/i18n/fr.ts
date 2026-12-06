@@ -126,7 +126,7 @@ export const fr: SiteContent = {
       mail: {
         name: 'Mail',
         caption:
-          'Lit les comptes activés dans Mail. Consultez la boîte de réception, marquez un message ou tous les messages affichés dans la liste comme lus, répondez, rédigez et déplacez des messages dans la Corbeille depuis l’île. Choisissez des pièces jointes pendant la rédaction ; les autorisations manquantes sont clairement indiquées. La boîte de réception s’actualise en arrière-plan toutes les 5 minutes.',
+          'Lit les comptes activés dans Mail. Consultez la boîte de réception, marquez un message ou tous les messages affichés dans la liste comme lus, répondez, rédigez et déplacez des messages dans la Corbeille depuis l’île. Choisissez des pièces jointes pendant la rédaction ; les autorisations manquantes sont clairement indiquées. La boîte de réception s’actualise en arrière-plan toutes les 5 minutes. La liste des messages défile uniquement à la verticale ; les expéditeurs, objets et aperçus trop longs sont tronqués en fin de ligne.',
         points: ['Comptes de Mail', 'Répondre et rédiger dans l’île', 'Autorisations expliquées'],
       },
       quickNotes: {
@@ -405,12 +405,12 @@ export const fr: SiteContent = {
         "summary": "Modifiez une capture ou un enregistrement, puis exportez.",
         "entry": "Barre de menus → Capture/Enregistrement ; Réglages → Enregistrement → Studio.",
         "steps": [
-          "Capturez une région ou une fenêtre ; modifiez, copiez, sauvegardez ou rangez-la. Les flèches utilisent le style « Effilé » par défaut. Le sélecteur affiche « Effilé » à gauche et « Ligne » à droite.",
+          "Capturez une région ou une fenêtre ; modifiez, copiez, sauvegardez ou rangez-la. Les flèches utilisent le style « Effilé » par défaut. Le sélecteur affiche « Effilé » à gauche et « Ligne » à droite. Les résultats de reconnaissance de texte gardent une marge de chaque côté et les longues lignes passent à la ligne. La copie conserve le texte intégral.",
           "L’option « Garder les captures mises de côté modifiables » est activée par défaut. Choisissez « Poursuivre l’édition » sur la carte de la capture dans l’étagère. « Appliquer les modifications » met à jour le même élément et laisse l’éditeur ouvert. Si cette option est activée, l’image d’origine et ses annotations restent sur ce Mac. Supprimer la capture mise de côté les supprime aussi. La copie et l’exportation utilisent le PNG final. Une fois l’option désactivée, les nouvelles captures mises de côté sont enregistrées uniquement en PNG. Les images d’origine déjà enregistrées restent disponibles. Utilisez « Pipette » pour prélever une couleur et copier son code HEX. La Dynamic Island affiche « Copié dans le presse-papiers » après la copie de l’image ou d’une couleur.",
           "Choisissez écran, fenêtre ou région et activez uniquement les sources audio/caméra nécessaires.",
           "Arrêtez, montez et prévisualisez dans le studio, puis exportez au format choisi."
         ],
-        "shortcuts": "Control+1 capture ; Control+2 capture longue. Control+Shift+1/2/3 enregistrent écran/fenêtre/région ; Control+Shift+6 ouvre le studio. Modifiables dans les réglages. Pendant la sélection d’une capture, placez le pointeur sur une couleur et appuyez sur C pour copier sa valeur HEX ; l’indicateur de couleur affiche ce raccourci. Après la copie, « Copié » remplace brièvement l’indication, puis celle-ci réapparaît.",
+        "shortcuts": "Control+1 capture ; Control+2 capture longue. Control+Shift+1/2/3 enregistrent écran/fenêtre/région ; Control+Shift+6 ouvre le studio. Modifiables dans les réglages. Pendant la sélection d’une capture, placez le pointeur sur une couleur et appuyez sur C pour copier sa valeur HEX ; l’indicateur de couleur affiche ce raccourci. Après la copie, « Copié » remplace brièvement l’indication, puis celle-ci réapparaît. Dans la timeline du studio, Delete/Forward Delete supprime les clips sélectionnés ; Command+A sélectionne tout, Command+C copie, Command+X coupe, Command+V colle, Command+Z annule et Command+Shift+Z rétablit. Command+S enregistre le projet. Quand un champ de texte a le focus, les raccourcis d’édition agissent sur son texte. Un clic avec Command active ou désactive la sélection d’un clip.",
         "permissions": "Enregistrement de l’écran requis. Microphone et caméra demandent leurs autorisations, y compris l’aperçu caméra.",
         "output": "Nouveaux dossiers : ~/Downloads/picture pour les captures, ~/Downloads/video pour enregistrements/projets. Réglables séparément. Certains exports nécessitent FFmpeg. L’export MP4 se termine même si le son s’arrête avant la vidéo, en conservant toute la durée du montage et les passages silencieux."
       },
