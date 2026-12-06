@@ -930,6 +930,80 @@ struct ScreenshotRecognitionTests {
         #expect(panel.onCopy == nil)
     }
 
+    @Test
+    func resultPanelJoinsActiveSpaceAndFullScreenSpaces() {
+        _ = NSApplication.shared
+        let panel = ScreenshotRecognitionResultPanel(text: "Synthetic result", title: "OCR", viewport: NSSize(width: 640, height: 480))
+        defer { panel.close() }
+        #expect(panel.collectionBehavior.contains(.moveToActiveSpace))
+        #expect(panel.collectionBehavior.contains(.fullScreenAuxiliary))
+    }
+
+    @Test(arguments: ["panel", "alert"], [true, false])
+    func modalPresentationRestoresLevelWhenAppKitDropsItWithoutRefocusing(
+        target: String, hasFullscreenScreenshot: Bool
+    ) async throws {
+        _ = NSApplication.shared
+        let screenshot = ScreenshotEditorWindow(
+            contentRect: CGRect(x: -100_000, y: -100_000, width: 320, height: 200),
+            styleMask: [.borderless], backing: .buffered, defer: false
+        )
+        screenshot.isReleasedWhenClosed = false
+        screenshot.alphaValue = 0
+        screenshot.level = hasFullscreenScreenshot ? .screenSaver : .normal
+        screenshot.orderFrontRegardless()
+        defer { screenshot.close() }
+
+        let expectedFloor = hasFullscreenScreenshot
+            ? screenshot.level.rawValue + 1
+            : WindowPlacement.modalWindowLevel.rawValue
+        var levelObservedInCompletion: NSWindow.Level?
+        let modalWindow: NSWindow
+
+        if target == "panel" {
+            let panel = PresentationProbePanel(text: "Synthetic result", title: "OCR", viewport: NSSize(width: 640, height: 480))
+            panel.alphaValue = 0
+            panel.response = .alertSecondButtonReturn
+            panel.onPresent = {
+                #expect(panel.level.rawValue >= expectedFloor)
+                // Active AppKit apps reset modal windows to `.modalPanel` after key focus without firing didBecomeKey again.
+                panel.level = .modalPanel
+                #expect(panel.level.rawValue >= expectedFloor,
+                        "Modal OCR panel must immediately recover above the screenshot and island when AppKit resets its level")
+            }
+            modalWindow = panel
+            ScreenshotDialogPresentation.present(panel, completionHandler: { _ in
+                panel.level = .normal
+                levelObservedInCompletion = panel.level
+            })
+        } else {
+            let alert = PresentationProbeAlert()
+            alert.window.isReleasedWhenClosed = false
+            alert.window.alphaValue = 0
+            alert.onPresent = {
+                #expect(alert.window.level.rawValue >= expectedFloor)
+                alert.window.level = .modalPanel
+                #expect(alert.window.level.rawValue >= expectedFloor,
+                        "Modal alert must immediately recover above the screenshot and island when AppKit resets its level")
+            }
+            modalWindow = alert.window
+            ScreenshotDialogPresentation.present(alert, buttonTitles: ["关闭"]) { _ in
+                alert.window.level = .normal
+                levelObservedInCompletion = alert.window.level
+            }
+        }
+        defer { modalWindow.close() }
+
+        await withCheckedContinuation { continuation in
+            RunLoop.main.perform(inModes: [.common]) { continuation.resume() }
+        }
+        #expect(levelObservedInCompletion == .normal,
+                "Level observer must be invalidated as soon as runModal finishes")
+        modalWindow.level = .normal
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: modalWindow)
+        #expect(modalWindow.level == .normal, "Completed modal must not keep forcing its window level")
+    }
+
     private static func expectCompleteRecognitionLayout(_ text: String, in scroll: NSScrollView) throws {
         let textView = try #require(scroll.documentView as? NSTextView)
         let container = try #require(textView.textContainer)

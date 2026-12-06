@@ -33,6 +33,7 @@ class ScreenshotRecognitionResultPanel: NSPanel {
         titlebarAppearsTransparent = true
         isReleasedWhenClosed = false
         hidesOnDeactivate = false
+        collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         contentView = resultView
         resultView.copyButton.target = self
         resultView.copyButton.action = #selector(copyResult(_:))
@@ -41,8 +42,7 @@ class ScreenshotRecognitionResultPanel: NSPanel {
     }
 
     func runModal() -> NSApplication.ModalResponse {
-        makeKeyAndOrderFront(nil)
-        return NSApp.runModal(for: self)
+        NSApp.runModal(for: self)
     }
 
     @objc private func copyResult(_ sender: Any?) {

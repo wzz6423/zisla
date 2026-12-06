@@ -52,16 +52,14 @@ enum ScreenshotDialogPresentation {
                 guard shouldPresent() else { return }
                 configure()
                 prepare(window)
-                // Native modal presentation can reset the level while making its window key.
-                let observer = NotificationCenter.default.addObserver(
-                    forName: NSWindow.didBecomeKeyNotification, object: window, queue: nil
-                ) { _ in
+                // Active AppKit apps reset modal windows to `.modalPanel` after key focus without refocusing.
+                let levelObserver = window.observe(\.level, options: [.new]) { window, _ in
                     MainActor.assumeIsolated { promoteAboveScreenshots(window) }
                 }
-                defer { NotificationCenter.default.removeObserver(observer) }
                 NSApp.activate(ignoringOtherApps: true)
                 onPresent()
                 let response = runModal()
+                levelObserver.invalidate()
                 guard shouldPresent() else { return }
                 completionHandler(response)
             }
@@ -75,8 +73,12 @@ enum ScreenshotDialogPresentation {
 
     private static func promoteAboveScreenshots(_ window: NSWindow) {
         // Screenshot overlays stay open above the app's usual modal level, even when another window has focus.
+        var targetLevel = WindowPlacement.modalWindowLevel.rawValue
         for editor in NSApp.windows where editor is ScreenshotEditorWindow && editor.isVisible {
-            window.level = NSWindow.Level(rawValue: max(window.level.rawValue, editor.level.rawValue + 1))
+            targetLevel = max(targetLevel, editor.level.rawValue + 1)
+        }
+        if window.level.rawValue < targetLevel {
+            window.level = NSWindow.Level(rawValue: targetLevel)
         }
     }
 }

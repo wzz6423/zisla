@@ -67,9 +67,14 @@ func require(_ condition: Bool, _ message: String) {
 }
 
 @MainActor func windowServerLayer(_ window: NSWindow) -> Int? {
-    let windows = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(window.windowNumber))
-        as? [[String: Any]]
-    return (windows?.first?[kCGWindowLayer as String] as? NSNumber)?.intValue
+    let id = window.windowNumber
+    if let windows = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(id)) as? [[String: Any]],
+       let layer = (windows.first?[kCGWindowLayer as String] as? NSNumber)?.intValue {
+        return layer
+    }
+    let all = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] ?? []
+    return all.first { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == id }
+        .flatMap { ($0[kCGWindowLayer as String] as? NSNumber)?.intValue }
 }
 
 @MainActor func checkResult(dismissal: String) {
@@ -107,6 +112,9 @@ func require(_ condition: Bool, _ message: String) {
 
             let movedFrame = alert.window.frame.offsetBy(dx: 20, dy: 20)
             alert.window.setFrame(movedFrame, display: false)
+            alert.window.level = .modalPanel
+            require(alert.window.level.rawValue > screenshot.level.rawValue,
+                    "Resetting modal level without refocusing must immediately restore the result level")
             alert.window.resignKey()
             alert.window.level = .modalPanel
             alert.window.becomeKey()
@@ -179,10 +187,20 @@ func require(_ condition: Bool, _ message: String) {
 }
 
 @MainActor func checkOwnedResult(dismissal: String) {
+    let screenshot = ScreenshotEditorWindow(
+        contentRect: CGRect(x: 0, y: 0, width: 320, height: 200),
+        styleMask: .borderless, backing: .buffered, defer: false
+    )
+    screenshot.isReleasedWhenClosed = false
+    screenshot.alphaValue = 0
+    screenshot.level = .screenSaver
+    screenshot.makeKeyAndOrderFront(nil)
     let viewport = NSSize(width: 640, height: 480)
     let text = "  Full result\n" + String(repeating: "识图结果 👨‍👩‍👧‍👦 /directory/abc 1234567890\n", count: 120) + "last line  "
     let panel = ScreenshotRecognitionResultPanel(text: text, title: "Synthetic OCR", viewport: viewport)
     panel.alphaValue = 0
+    require(panel.collectionBehavior.contains([.moveToActiveSpace, .fullScreenAuxiliary]),
+            "The result panel must follow the active Space and full-screen overlays")
     let body = panel.resultView
     let scroll = body.scrollView
     let textView = scroll.documentView as! NSTextView
@@ -237,6 +255,20 @@ func require(_ condition: Bool, _ message: String) {
         let observed = MainActor.assumeIsolated {
             guard NSApp.modalWindow === panel, panel.isVisible, panel.isKeyWindow else { return false }
             progress.observedModal = true
+            require(panel.level.rawValue > screenshot.level.rawValue,
+                    "Visible OCR panel level \(panel.level.rawValue) must exceed screenshot level \(screenshot.level.rawValue)")
+            let panelLayer = windowServerLayer(panel)
+            let screenshotLayer = windowServerLayer(screenshot)
+            progress.alertLayer = panelLayer
+            progress.screenshotLayer = screenshotLayer
+            guard let panelLayer, let screenshotLayer,
+                  panelLayer > screenshotLayer else { return false }
+            let movedFrame = panel.frame.offsetBy(dx: 20, dy: 20)
+            panel.setFrame(movedFrame, display: false)
+            panel.level = .modalPanel
+            require(panel.level.rawValue > screenshot.level.rawValue,
+                    "Resetting OCR panel level without refocusing must immediately keep it above the screenshot")
+            require(panel.frame == movedFrame, "Restoring OCR panel level must not recenter the panel")
             checkGeometry()
             DispatchQueue.main.async {
                 progress.mainQueueRan = true
@@ -261,6 +293,7 @@ func require(_ condition: Bool, _ message: String) {
         probe.invalidate()
         watchdog.invalidate()
         panel.close()
+        screenshot.close()
     }
     DispatchQueue.main.async {
         RunLoop.main.add(probe, forMode: .modalPanel)
@@ -272,6 +305,9 @@ func require(_ condition: Bool, _ message: String) {
         RunLoop.main.run(mode: .default, before: deadline)
     }
     require(progress.observedModal && progress.mainQueueRan, "The actual native panel must allow main-queue work while modal")
+    require(progress.alertLayer != nil && progress.screenshotLayer != nil, "Both windows must exist in WindowServer")
+    require(progress.alertLayer! > progress.screenshotLayer!,
+            "WindowServer must display OCR panel above the screenshot: panel=\(progress.alertLayer!), screenshot=\(progress.screenshotLayer!)")
     if restores {
         require(progress.response == .abort, "Capture must abort the original modal session")
         RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.05))
@@ -325,6 +361,8 @@ func require(_ condition: Bool, _ message: String) {
     panel.performClose(nil)
     require(progress.copies == expectedCopies, "A restored or finished result must respond only once")
     require(panel.onCopy == nil, "A finished panel must release its copy action")
+    panel.level = .normal
+    require(panel.level == .normal, "A finished result panel must release its level observer")
 }
 
 @main struct DialogTests {
