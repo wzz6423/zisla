@@ -23,7 +23,7 @@ subprocess.run([str(swift.parent / "swiftc"), "-swift-version", "6", "-parse-as-
     str(root / "Scripts/SwiftTestingHost.swift"), "-F", str(platform / "Developer/Library/Frameworks"),
     "-sdk", sdk, "-o", str(host)], check=True)
 
-# The injected stall affects only this host, after the last audible composition segment.
+# Injected callbacks and EOF stalls affect only this host.
 source = temporary / "DecoderTail.m"
 source.write_text(r'''#import <AVFoundation/AVFoundation.h>
 #import <objc/runtime.h>
@@ -63,6 +63,14 @@ static BOOL startReading(id reader, SEL command) {
 static CMSampleBufferRef nextSample(id output, SEL command) {
     AVAssetReader *reader = objc_getAssociatedObject(output, readerKey);
     NSNumber *position = objc_getAssociatedObject(output, positionKey);
+    // Keep the main run loop responsive while a synchronous audio read waits for a callback.
+    if (reader && [position longLongValue] == 0) {
+        dispatch_semaphore_t callback = dispatch_semaphore_create(0);
+        dispatch_async(dispatch_get_main_queue(), ^{ dispatch_semaphore_signal(callback); });
+        fputs("Zisla regression: main run loop callback armed\n", stderr);
+        fflush(stderr);
+        dispatch_semaphore_wait(callback, DISPATCH_TIME_FOREVER);
+    }
     // An unbounded reader can stall before returning its final PCM packet.
     if (reader && ([position longLongValue] >= llround(lastAudibleFrame(reader)) ||
         (!CMTIME_IS_NUMERIC(reader.timeRange.duration) && [position longLongValue] > 0 &&
@@ -138,5 +146,7 @@ if result:
     sys.exit(f"Audio decoder-tail regression failed ({result})")
 if "Zisla regression: decoder EOF stall armed" not in text:
     sys.exit("The decoder EOF stall was not armed")
-print("PASS: native audio formats, resampling, MP4 exports, and sample probes finish without waiting for decoder EOF")
+if "Zisla regression: main run loop callback armed" not in text:
+    sys.exit("The main run loop callback was not armed")
+print("PASS: native audio formats, resampling, MP4 exports, and sample probes preserve main run loop callbacks without waiting for decoder EOF")
 PYTHON
