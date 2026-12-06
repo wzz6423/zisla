@@ -81,7 +81,7 @@ Thao tác nhanh cho nội dung đã sao chép tạm dừng trong lúc thu thập
 ### Công cụ độc lập và quy trình
 
 - **Phần bổ trợ cục bộ:** Trong Cài đặt → Khác → Phần bổ trợ, chọn thư mục hoặc tệp ZIP, hoặc kéo vào trang để cài đặt. Chọn Dùng thử để xem thông báo của phần bổ trợ hoặc Xóa để gỡ bỏ. Đặt `plugin.json` ở thư mục gốc. Tệp ZIP có thể chứa tệp kê khai ngay ở gốc hoặc trong một thư mục cấp đầu tiên.
-- **Studio ghi:** Mở thanh menu/Cài đặt. Ghi màn hình, cửa sổ, vùng, âm hệ thống/micrô/camera tùy chọn. Sửa video, âm, ảnh, chữ trên rãnh, gồm phụ đề, thu phóng, chuyển động, chân dung/giọng; xem trước xuất video/GIF/Live Photo/âm. Một số định dạng cần FFmpeg, HDR theo thiết bị. Nhập ảnh/video/âm từ kệ vào thư viện giữ dự án/dòng thời gian. Trong dòng thời gian của studio, Delete/Forward Delete xóa các clip đã chọn; Command+A chọn tất cả, Command+C sao chép, Command+X cắt, Command+V dán, Command+Z hoàn tác và Command+Shift+Z làm lại. Command+S lưu dự án. Khi ô văn bản có tiêu điểm, các phím tắt chỉnh sửa tác động lên văn bản. Giữ Command rồi nhấp để chuyển trạng thái chọn clip.
+- **Studio ghi:** Mở thanh menu/Cài đặt. Ghi màn hình, cửa sổ, vùng, âm hệ thống/micrô/camera tùy chọn. Sửa video, âm, ảnh, chữ trên rãnh, gồm phụ đề, thu phóng, chuyển động, chân dung/giọng; xem trước xuất video/GIF/Live Photo/âm. Một số định dạng cần FFmpeg, HDR theo thiết bị. Nhập ảnh/video/âm từ kệ vào thư viện giữ dự án/dòng thời gian. Trong dòng thời gian của studio, Delete/Forward Delete/Command+Delete xóa các clip đã chọn; Command+A chọn tất cả, Command+C sao chép, Command+X cắt, Command+V dán, Command+Z hoàn tác và Command+Shift+Z làm lại. Command+S lưu dự án. Khi ô văn bản có tiêu điểm, các phím tắt chỉnh sửa tác động lên văn bản. Giữ Command rồi nhấp để chuyển trạng thái chọn clip.
 - **Ảnh, âm và PDF:** Từ Cài đặt. Ảnh 9 thao tác cục bộ và xuất lô/ZIP; âm 27 gồm trộn, chuẩn LUFS, xử lý nhiễu, cần FFmpeg/ffprobe; PDF 14, Office cần LibreOffice/OpenOffice.
 - **Bản tin hằng ngày:** Chọn một trong 8 mẫu và các chỉ số trong Cài đặt, xem trước rồi xuất PNG thủ công hoặc vào giờ hằng ngày. Chỉ số không có dữ liệu không được hiển thị như số 0 đã đo.
 - **Xem trước cửa sổ:** Đưa con trỏ lên Dock hoặc chuyển bằng Command+Tab, rồi nhấp bản xem trước để kích hoạt cửa sổ tương ứng. Quản lý tính năng và quyền trong Cài đặt.
@@ -111,7 +111,7 @@ Cài đặt → Nơi lưu cho phép chọn thư mục riêng cho tải xuống, 
 
 ### Phím tắt và cất ảnh màn hình
 
-Kết quả nhận dạng văn bản có khoảng cách ở hai bên và tự xuống dòng khi dòng quá dài. Sao chép giữ nguyên toàn bộ văn bản.
+Kết quả nhận dạng văn bản có khoảng cách bên dưới biểu tượng và ở hai bên, đồng thời tự xuống dòng khi dòng quá dài. Hộp thoại có giới hạn chiều cao; kết quả dài có thể cuộn lên xuống bên trong. Sao chép giữ nguyên toàn bộ văn bản.
 
 Mũi tên mặc định dùng kiểu “Thuôn dần”. Bộ chọn kiểu hiển thị “Thuôn dần” bên trái và “Đường thẳng” bên phải.
 

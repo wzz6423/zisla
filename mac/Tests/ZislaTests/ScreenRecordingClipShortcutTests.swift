@@ -9,8 +9,9 @@ import ZislaKit
 
 @Suite(.serialized) @MainActor
 struct ScreenRecordingClipShortcutTests {
-    @Test(arguments: [UInt16(51), UInt16(117)])
-    func deleteKeysRemoveTheSelectedClipAndCommandUndoRedoRestoreOneTransaction(_ keyCode: UInt16) throws {
+    @Test(arguments: [UInt16(51), UInt16(117)], [NSEvent.ModifierFlags(), .command])
+    func deleteKeysRemoveTheSelectedClipAndCommandUndoRedoRestoreOneTransaction(_ keyCode: UInt16,
+                                                                                _ modifiers: NSEvent.ModifierFlags) throws {
         let fixture = try RecordingMultitrackTestFixture()
         let model = try makeModel(fixture)
         defer { model.shutdown(); remove(fixture) }
@@ -18,11 +19,11 @@ struct ScreenRecordingClipShortcutTests {
         let window = makeWindow(model)
         defer { window.close() }
         let original = model.project
-        window.sendEvent(try key(keyCode == 51 ? "\u{7f}" : "\u{f728}", window: window, modifiers: [], keyCode: keyCode))
-        #expect(model.timeline?.clips.isEmpty == true, "Delete and forward Delete must remove the selected timeline clip")
-        #expect(window.performKeyEquivalent(with: try key("z", window: window)))
+        window.sendEvent(try key(keyCode == 51 ? "\u{7f}" : "\u{f728}", window: window, modifiers: modifiers, keyCode: keyCode))
+        #expect(model.timeline?.clips.isEmpty == true, "Delete and forward Delete, with or without Command, must remove the selected timeline clip")
+        window.sendEvent(try key("z", window: window))
         #expect(model.project == original && !model.canUndo && model.canRedo)
-        #expect(window.performKeyEquivalent(with: try key("z", window: window, modifiers: [.command, .shift])))
+        window.sendEvent(try key("z", window: window, modifiers: [.command, .shift]))
         #expect(model.timeline?.clips.isEmpty == true && model.canUndo && !model.canRedo)
     }
 
@@ -142,8 +143,10 @@ struct ScreenRecordingClipShortcutTests {
         #expect(!model.canPasteTimelineClip)
     }
 
-    @Test(arguments: [UInt16(51), UInt16(117)])
-    func nativeTextDeletionDoesNotDeleteTheTimelineClip(_ keyCode: UInt16) throws {
+    @Test(arguments: [(UInt16(51), NSEvent.ModifierFlags(), "ac"), (UInt16(117), NSEvent.ModifierFlags(), "ac"),
+                      (UInt16(51), NSEvent.ModifierFlags.command, "c")])
+    func nativeTextDeletionDoesNotDeleteTheTimelineClip(_ keyCode: UInt16, _ modifiers: NSEvent.ModifierFlags,
+                                                        _ expectedText: String) throws {
         let fixture = try RecordingMultitrackTestFixture()
         let model = try makeModel(fixture)
         defer { model.shutdown(); remove(fixture) }
@@ -157,8 +160,8 @@ struct ScreenRecordingClipShortcutTests {
         try #require(window.makeFirstResponder(field))
         let editor = try #require(window.firstResponder as? NSTextView)
         editor.setSelectedRange(.init(location: keyCode == 51 ? 2 : 1, length: 0))
-        window.sendEvent(try key(keyCode == 51 ? "\u{7f}" : "\u{f728}", window: window, modifiers: [], keyCode: keyCode))
-        #expect(editor.string == "ac" && model.project == project && !model.canUndo && !model.isDirty)
+        window.sendEvent(try key(keyCode == 51 ? "\u{7f}" : "\u{f728}", window: window, modifiers: modifiers, keyCode: keyCode))
+        #expect(editor.string == expectedText && model.project == project && !model.canUndo && !model.isDirty)
     }
 
     @Test(arguments: [false, true])
@@ -184,7 +187,9 @@ struct ScreenRecordingClipShortcutTests {
         for character in ["a", "c", "v", "x", "z", "s"] {
             #expect(!window.performKeyEquivalent(with: try key(character, window: window)))
         }
-        window.sendEvent(try key("\u{7f}", window: window, modifiers: [], keyCode: 51))
+        for modifiers: NSEvent.ModifierFlags in [[], .command] {
+            window.sendEvent(try key("\u{7f}", window: window, modifiers: modifiers, keyCode: 51))
+        }
         #expect(model.project == project && model.selectedTimelineClipIDs == selected && model.canUndo && !model.canRedo)
         #expect(!model.canPasteTimelineClip && model.operationTask == nil && !model.isBusy)
         #expect(try fixture.files().isEmpty)
@@ -212,9 +217,9 @@ struct ScreenRecordingClipShortcutTests {
         let project = fixture.project()
         model.install(project, directory: fixture.directory)
         let selected = model.selectedTimelineClipIDs
-        for character in ["a", "c", "v", "x", "z", "s", ""] {
+        for character in ["a", "c", "v", "x", "z", "s", "\u{7f}", "\u{f728}", ""] {
             #expect(!window.performKeyEquivalent(with: try key(character, window: other)))
-            for modifiers: NSEvent.ModifierFlags in [.option, .control, [.command, .option]] {
+            for modifiers: NSEvent.ModifierFlags in [.option, .control, .shift, [.command, .option], [.command, .shift]] {
                 #expect(!window.performKeyEquivalent(with: try key(character, window: window, modifiers: modifiers)))
             }
         }
@@ -890,7 +895,8 @@ struct ScreenRecordingClipShortcutTests {
                      repeated: Bool = false, keyCode: UInt16? = nil) throws -> NSEvent {
         try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
                                       windowNumber: window.windowNumber, context: nil, characters: characters, charactersIgnoringModifiers: characters,
-                                      isARepeat: repeated, keyCode: keyCode ?? [" ": 49, "c": 8, "\r": 36, "\u{1b}": 53, "\t": 48][characters.lowercased()] ?? 9))
+                                      isARepeat: repeated, keyCode: keyCode ?? [" ": 49, "a": 0, "c": 8, "s": 1, "v": 9, "x": 7, "z": 6,
+                                                                                "\u{7f}": 51, "\u{f728}": 117, "\r": 36, "\u{1b}": 53, "\t": 48][characters.lowercased()] ?? 9))
     }
 
     private final class ForwardingKeyView: NSView {

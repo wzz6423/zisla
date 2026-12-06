@@ -81,7 +81,7 @@ Le Azioni rapide per i contenuti copiati restano in pausa durante la raccolta e 
 ### Strumenti indipendenti e flussi
 
 - **Plugin locali:** In Impostazioni → Altri → Plugin, scegli una cartella o un file ZIP oppure trascinalo sulla pagina per installarlo. Usa Prova per vedere il messaggio del plugin ed Elimina per rimuoverlo. Metti `plugin.json` nella radice della cartella. Nel file ZIP il manifesto può trovarsi nella radice o all’interno di una sola cartella.
-- **Studio di registrazione:** aprilo dalla barra dei menu o dalle impostazioni. Registra schermo, finestra o area con audio di sistema, microfono e camera facoltativi. Modifica video, audio, immagini e testo su più tracce, con sottotitoli, zoom, animazioni ed effetti ritratto/voce; anteprima ed esportazione video, GIF, Live Photo o audio. Alcuni formati richiedono FFmpeg; HDR dipende dal dispositivo. Importa media dallo scaffale nella libreria conservando progetto e timeline correnti. Nella timeline dello studio, Delete/Forward Delete elimina le clip selezionate; Command+A seleziona tutto, Command+C copia, Command+X taglia, Command+V incolla, Command+Z annulla e Command+Shift+Z ripristina. Command+S salva il progetto. Quando un campo di testo ha il focus, le scorciatoie di modifica agiscono sul testo. Fai clic con Command per cambiare lo stato di selezione di una clip.
+- **Studio di registrazione:** aprilo dalla barra dei menu o dalle impostazioni. Registra schermo, finestra o area con audio di sistema, microfono e camera facoltativi. Modifica video, audio, immagini e testo su più tracce, con sottotitoli, zoom, animazioni ed effetti ritratto/voce; anteprima ed esportazione video, GIF, Live Photo o audio. Alcuni formati richiedono FFmpeg; HDR dipende dal dispositivo. Importa media dallo scaffale nella libreria conservando progetto e timeline correnti. Nella timeline dello studio, Delete/Forward Delete/Command+Delete elimina le clip selezionate; Command+A seleziona tutto, Command+C copia, Command+X taglia, Command+V incolla, Command+Z annulla e Command+Shift+Z ripristina. Command+S salva il progetto. Quando un campo di testo ha il focus, le scorciatoie di modifica agiscono sul testo. Fai clic con Command per cambiare lo stato di selezione di una clip.
 - **Immagini, audio e PDF:** accesso dalle impostazioni. Immagini: 9 operazioni locali ed export batch/ZIP. Audio: 27 operazioni, tra cui mixer, normalizzazione LUFS ed elaborazione rumore, con FFmpeg e ffprobe. PDF: 14 operazioni; Office richiede LibreOffice o OpenOffice.
 - **Riepilogo giornaliero:** scegli 8 modelli e statistiche, visualizza l'anteprima ed esporta PNG manualmente o a un orario giornaliero. I dati indisponibili non diventano zero misurato.
 - **Anteprime finestre:** passa sul Dock o usa Command+Tab e fai clic sull'anteprima per attivare la finestra. Gestisci funzione e autorizzazioni nelle impostazioni.
@@ -111,7 +111,7 @@ Impostazioni → Posizione di salvataggio separa download, screenshot, immagini,
 
 ### Screenshot: scorciatoie e conservazione
 
-I risultati del riconoscimento del testo mantengono un margine su entrambi i lati e mandano a capo le righe lunghe. La copia conserva il testo completo.
+I risultati del riconoscimento del testo lasciano spazio sotto l’icona e su entrambi i lati e mandano a capo le righe lunghe. La finestra ha un’altezza massima; i risultati lunghi scorrono verticalmente al suo interno. La copia conserva il testo completo.
 
 Le frecce usano lo stile «Rastremato» per impostazione predefinita. Il selettore mostra «Rastremato» a sinistra e «Linea» a destra.
 

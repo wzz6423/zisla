@@ -81,7 +81,7 @@ Kopyalanan içerik için Hızlı Eylemler toplama sırasında duraklatılır ve 
 ### Bağımsız araçlar ve iş akışları
 
 - **Yerel eklentiler:** Ayarlar → Diğer → Eklentiler bölümünde bir klasör veya ZIP dosyası seçin ya da yüklemek için sayfaya sürükleyin. Eklentinin mesajını görmek için Dene’yi, eklentiyi kaldırmak için Sil’i seçin. `plugin.json` dosyasını klasörün köküne koyun. ZIP, manifesti kökte veya tek bir üst klasörün içinde barındırabilir.
-- **Kayıt stüdyosu:** Menü çubuğu veya Ayarlar'dan açın. Ekran, pencere veya bölgeyi sistem sesi, mikrofon ve kamerayla isteğe bağlı kaydedin. Video, ses, görüntü ve metni altyazı, zoom, animasyon, portre ve ses efektleriyle kanallarda düzenleyin; video, GIF, Live Photo veya ses aktarımından önce önizleyin. Bazı biçimler FFmpeg gerektirir; HDR cihaz desteğine bağlıdır. Raftan görüntü, video ve sesi mevcut proje ve zaman çizelgesini koruyarak medya kitaplığına aktarın. Stüdyonun zaman çizelgesinde Delete/Forward Delete seçili klipleri siler; Command+A tümünü seçer, Command+C kopyalar, Command+X keser, Command+V yapıştırır, Command+Z geri alır ve Command+Shift+Z yineler. Command+S projeyi kaydeder. Bir metin alanı odaktayken düzenleme kısayolları metne uygulanır. Command tuşunu basılı tutarak tıklamak klibin seçim durumunu değiştirir.
+- **Kayıt stüdyosu:** Menü çubuğu veya Ayarlar'dan açın. Ekran, pencere veya bölgeyi sistem sesi, mikrofon ve kamerayla isteğe bağlı kaydedin. Video, ses, görüntü ve metni altyazı, zoom, animasyon, portre ve ses efektleriyle kanallarda düzenleyin; video, GIF, Live Photo veya ses aktarımından önce önizleyin. Bazı biçimler FFmpeg gerektirir; HDR cihaz desteğine bağlıdır. Raftan görüntü, video ve sesi mevcut proje ve zaman çizelgesini koruyarak medya kitaplığına aktarın. Stüdyonun zaman çizelgesinde Delete/Forward Delete/Command+Delete seçili klipleri siler; Command+A tümünü seçer, Command+C kopyalar, Command+X keser, Command+V yapıştırır, Command+Z geri alır ve Command+Shift+Z yineler. Command+S projeyi kaydeder. Bir metin alanı odaktayken düzenleme kısayolları metne uygulanır. Command tuşunu basılı tutarak tıklamak klibin seçim durumunu değiştirir.
 - **Görüntü, ses ve PDF:** Ayarlar'dan açın. Görüntüde 9 yerel işlem ve toplu/ZIP aktarım; seste karıştırma, LUFS normalleştirme ve gürültü dahil 27 işlem vardır, FFmpeg/ffprobe gerekir. PDF'de 14 işlem; Office dönüşümü LibreOffice/OpenOffice gerektirir.
 - **Günlük özet:** 8 şablon ve Ayarlar'dan ölçüm seçin, önizleyin, PNG'yi elle veya günlük saatte aktarın. Eksik ölçümler ölçülmüş sıfır olarak sunulmaz.
 - **Pencere önizlemeleri:** Dock üzerinde bekleyin veya Command+Tab ile değiştirin, önizlemeye tıklayarak pencereyi etkinleştirin. İşlev ve izinleri Ayarlar'da yönetin.
@@ -111,7 +111,7 @@ Ayarlar → Kayıt Konumu; indirme, ekran görüntüsü, görüntü araçları, 
 
 ### Ekran görüntüsü kısayolları ve saklama
 
-Metin tanıma sonuçları her iki tarafta boşluk bırakır ve uzun satırları alt satıra geçirir. Kopyalama metnin tamamını korur.
+Metin tanıma sonuçları simgenin altında ve her iki tarafta boşluk bırakır, uzun satırları alt satıra geçirir. İletişim kutusunun yüksekliği sınırlıdır; uzun sonuçlar içinde dikey olarak kaydırılır. Kopyalama metnin tamamını korur.
 
 Oklar varsayılan olarak “Sivrilen” stilini kullanır. Stil seçicisinde solda “Sivrilen”, sağda “Çizgi” bulunur.
 

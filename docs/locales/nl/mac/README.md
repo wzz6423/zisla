@@ -81,7 +81,7 @@ Snelle acties voor gekopieerde inhoud pauzeren tijdens het verzamelen en worden 
 ### Afzonderlijk gereedschap en werkstromen
 
 - **Lokale plug-ins:** Kies in Instellingen → Overig → Plug-ins een map of ZIP, of sleep het bestand naar de pagina om de plug-in te installeren. Kies Uitproberen voor het bericht van de plug-in en Verwijder om de plug-in weg te halen. Plaats `plugin.json` in de hoofdmap van de plug-in. In een ZIP kan het manifest direct of in één bovenliggende map staan.
-- **Opnamestudio:** open via menubalk of Instellingen. Neem scherm, venster of gebied met optionele systeemaudio, microfoon en camera op. Bewerk video, audio, afbeeldingen en tekst op meerdere sporen met ondertitels, zoom, animaties en portret-/stemeffecten. Bekijk en exporteer video, GIF, Live Photo of audio. Sommige formaten vereisen FFmpeg; HDR hangt van hardware af. Importeer plankmedia in de bibliotheek met behoud van project en tijdlijn. In de tijdlijn van de studio verwijdert Delete/Forward Delete de geselecteerde clips; Command+A selecteert alles, Command+C kopieert, Command+X knipt, Command+V plakt, Command+Z maakt ongedaan en Command+Shift+Z voert opnieuw uit. Command+S slaat het project op. Als een tekstveld focus heeft, werken de bewerkingssneltoetsen op de tekst. Command-klik schakelt de selectie van een clip in of uit.
+- **Opnamestudio:** open via menubalk of Instellingen. Neem scherm, venster of gebied met optionele systeemaudio, microfoon en camera op. Bewerk video, audio, afbeeldingen en tekst op meerdere sporen met ondertitels, zoom, animaties en portret-/stemeffecten. Bekijk en exporteer video, GIF, Live Photo of audio. Sommige formaten vereisen FFmpeg; HDR hangt van hardware af. Importeer plankmedia in de bibliotheek met behoud van project en tijdlijn. In de tijdlijn van de studio verwijdert Delete/Forward Delete/Command+Delete de geselecteerde clips; Command+A selecteert alles, Command+C kopieert, Command+X knipt, Command+V plakt, Command+Z maakt ongedaan en Command+Shift+Z voert opnieuw uit. Command+S slaat het project op. Als een tekstveld focus heeft, werken de bewerkingssneltoetsen op de tekst. Command-klik schakelt de selectie van een clip in of uit.
 - **Afbeelding-, audio- en PDF-tools:** via Instellingen. Afbeeldingen bieden 9 lokale bewerkingen en batch/ZIP-export. Audio biedt 27 bewerkingen, waaronder mixen, LUFS-normalisatie en ruisverwerking, en vereist FFmpeg/ffprobe. PDF biedt 14 bewerkingen; Office-conversie vereist LibreOffice/OpenOffice.
 - **Dagoverzicht:** kies uit 8 sjablonen en statistieken, bekijk voorvertoning en exporteer PNG handmatig of dagelijks. Ontbrekende gegevens worden geen gemeten nul.
 - **Venstervoorbeelden:** wijs Dock aan of gebruik Command+Tab en klik een voorbeeld om het venster te activeren. Beheer functie en rechten in Instellingen.
@@ -111,7 +111,7 @@ Instellingen → Opslaglocatie biedt afzonderlijke mappen voor downloads, scherm
 
 ### Schermafbeeldingstoetsen en bewaren
 
-Resultaten van tekstherkenning houden aan beide kanten ruimte en laten lange regels doorlopen op een nieuwe regel. Kopiëren behoudt de volledige tekst.
+Resultaten van tekstherkenning houden ruimte onder het pictogram en aan beide kanten, en laten lange regels doorlopen op een nieuwe regel. Het venster heeft een maximale hoogte; langere resultaten kunnen daarin verticaal worden gescrold. Kopiëren behoudt de volledige tekst.
 
 Pijlen gebruiken standaard de stijl ‘Taps’. De stijlkiezer toont ‘Taps’ links en ‘Lijn’ rechts.
 

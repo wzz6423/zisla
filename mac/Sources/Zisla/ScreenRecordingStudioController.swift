@@ -32,7 +32,7 @@ final class ScreenRecordingStudioWindow: NSWindow {
         if key == "z", modifiers == .command, model.canUndo { model.undo(); return true }
         if key == "z", modifiers == [.command, .shift], model.canRedo { model.redo(); return true }
         guard model.isTimelineFocused || firstResponder is RecordingCanvasEditorView else { return super.performKeyEquivalent(with: event) }
-        if modifiers.isEmpty, event.keyCode == 51 || event.keyCode == 117 {
+        if modifiers.isEmpty || modifiers == .command, event.keyCode == 51 || event.keyCode == 117 {
             return model.deleteTimelineClips(model.selectedTimelineClipIDs) || super.performKeyEquivalent(with: event)
         }
         guard modifiers == .command else { return super.performKeyEquivalent(with: event) }

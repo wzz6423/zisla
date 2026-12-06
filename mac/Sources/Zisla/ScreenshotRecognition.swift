@@ -53,7 +53,7 @@ final class ScreenshotRecognitionResultView: NSView {
 
         scrollView = NSScrollView(frame: NSRect(
             x: 0, y: 0, width: width,
-            height: min(max(textHeight, 120), max(120, viewport.height - 220))
+            height: min(max(textHeight, 120), min(400, max(120, viewport.height * 0.75 - 220)))
         ))
         scrollView.documentView = textView
         scrollView.drawsBackground = false

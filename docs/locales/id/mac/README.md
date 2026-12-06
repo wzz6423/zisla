@@ -81,7 +81,7 @@ Tindakan Cepat untuk konten yang disalin dijeda selama pengumpulan dan aktif kem
 ### Alat mandiri dan alur kerja
 
 - **Plugin lokal:** Di Pengaturan → Lainnya → Plugin, pilih folder atau ZIP, atau seret item ke halaman untuk memasang plugin. Pilih Coba untuk melihat pesan plugin atau Hapus untuk mencopotnya. Letakkan `plugin.json` di akar folder. ZIP dapat memuat manifes di akarnya atau di dalam satu folder pembungkus.
-- **Studio rekaman:** Buka dari bilah menu atau Pengaturan. Rekam layar, jendela, atau area dengan audio sistem, mikrofon, dan kamera opsional. Sunting video, audio, gambar, dan teks lintas trek, termasuk teks, zoom, animasi, efek potret dan suara; pratinjau sebelum ekspor video, GIF, Live Photo, atau audio. Sebagian format perlu FFmpeg; HDR bergantung dukungan perangkat. Impor gambar, video, dan audio dari rak ke pustaka media sambil mempertahankan proyek dan linimasa saat ini. Di lini masa studio, Delete/Forward Delete menghapus klip terpilih; Command+A memilih semua, Command+C menyalin, Command+X memotong, Command+V menempel, Command+Z mengurungkan, dan Command+Shift+Z mengulangi. Command+S menyimpan proyek. Saat kolom teks mendapat fokus, pintasan penyuntingan berlaku pada teks. Klik sambil menekan Command untuk mengubah status pilihan klip.
+- **Studio rekaman:** Buka dari bilah menu atau Pengaturan. Rekam layar, jendela, atau area dengan audio sistem, mikrofon, dan kamera opsional. Sunting video, audio, gambar, dan teks lintas trek, termasuk teks, zoom, animasi, efek potret dan suara; pratinjau sebelum ekspor video, GIF, Live Photo, atau audio. Sebagian format perlu FFmpeg; HDR bergantung dukungan perangkat. Impor gambar, video, dan audio dari rak ke pustaka media sambil mempertahankan proyek dan linimasa saat ini. Di lini masa studio, Delete/Forward Delete/Command+Delete menghapus klip terpilih; Command+A memilih semua, Command+C menyalin, Command+X memotong, Command+V menempel, Command+Z mengurungkan, dan Command+Shift+Z mengulangi. Command+S menyimpan proyek. Saat kolom teks mendapat fokus, pintasan penyuntingan berlaku pada teks. Klik sambil menekan Command untuk mengubah status pilihan klip.
 - **Alat gambar, audio, dan PDF:** Buka dari Pengaturan. Gambar memiliki 9 operasi lokal dan ekspor batch/ZIP. Audio memiliki 27 operasi termasuk mixing, normalisasi LUFS, dan pengolahan derau serta memerlukan FFmpeg dan ffprobe. PDF memiliki 14 operasi; konversi Office memerlukan LibreOffice atau OpenOffice.
 - **Ringkasan harian:** Pilih satu dari 8 templat dan metrik di Pengaturan, pratinjau, lalu ekspor PNG manual atau pada waktu harian. Metrik tidak tersedia tidak ditampilkan sebagai angka nol hasil pengukuran.
 - **Pratinjau jendela:** Arahkan ke Dock atau beralih dengan Command+Tab, lalu klik pratinjau untuk mengaktifkan jendela. Kelola fitur dan izin di Pengaturan.
@@ -111,7 +111,7 @@ Pengaturan → Lokasi Simpan memilih folder terpisah untuk unduhan, tangkapan, g
 
 ### Pintasan dan penyimpanan tangkapan
 
-Hasil pengenalan teks menyisakan ruang di kedua sisi dan membungkus baris panjang. Penyalinan mempertahankan teks lengkap.
+Hasil pengenalan teks menyisakan ruang di bawah ikon dan di kedua sisi, serta membungkus baris panjang. Dialog memiliki batas tinggi; hasil yang panjang dapat digulir secara vertikal di dalamnya. Penyalinan mempertahankan teks lengkap.
 
 Panah menggunakan gaya “Meruncing” secara bawaan. Pemilih gaya menampilkan “Meruncing” di kiri dan “Garis” di kanan.
 

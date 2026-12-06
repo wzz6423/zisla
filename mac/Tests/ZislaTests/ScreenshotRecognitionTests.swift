@@ -809,7 +809,8 @@ struct ScreenshotRecognitionTests {
     }
 
     @Test(arguments: ["empty", "short", "english", "chinese", "tabs"], [
-        NSSize(width: 640, height: 600), NSSize(width: 1512, height: 900), NSSize(width: 768, height: 1400)
+        NSSize(width: 640, height: 480), NSSize(width: 640, height: 600),
+        NSSize(width: 1512, height: 900), NSSize(width: 768, height: 1400)
     ])
     func resultBodiesUseBalancedMarginsAndFitNarrowAndTallViewports(content: String, viewport: NSSize) async throws {
         _ = NSApplication.shared
@@ -840,6 +841,12 @@ struct ScreenshotRecognitionTests {
             #expect(abs(frame.minX - (root.bounds.maxX - frame.maxX)) <= 0.5)
             #expect(frame.minX >= 16 && frame.maxX <= root.bounds.maxX - 16)
             #expect(alert.window.frame.width <= viewport.width && alert.window.frame.height <= viewport.height)
+            #expect(alert.window.frame.height <= min(640, viewport.height * 0.8),
+                    "The result dialog must leave visible space above and below it")
+            let icon = try #require(root.subviews.compactMap { $0 as? NSImageView }.first)
+            let iconFrame = root.convert(icon.bounds, from: icon)
+            #expect(iconFrame.minY - frame.maxY >= 16,
+                    "The scrolling result must leave space below the alert icon")
             let constraintCount = root.constraints.filter {
                 ($0.firstItem as? NSView) === scroll || ($0.secondItem as? NSView) === scroll
             }.count
@@ -853,6 +860,8 @@ struct ScreenshotRecognitionTests {
             try Self.expectCompleteRecognitionLayout(text, in: scroll)
             if text.utf16.count > 1000 {
                 let textView = try #require(scroll.documentView as? NSTextView)
+                #expect(textView.frame.height > scroll.contentSize.height,
+                        "Long results must scroll inside the bounded body")
                 textView.scrollRangeToVisible(NSRange(location: text.utf16.count - 1, length: 1))
                 #expect(scroll.contentView.bounds.maxY >= textView.frame.height - 1)
             }

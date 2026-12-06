@@ -298,11 +298,12 @@ test('color copy guidance is authored and rendered in all 17 languages', () => {
 
 test('studio editing shortcuts and mail scrolling guidance are translated, rendered and documented', () => {
   const commands = [
-    'Delete/Forward Delete', 'Command+A', 'Command+C', 'Command+X', 'Command+V',
+    'Delete/Forward Delete', 'Command+Delete', 'Command+A', 'Command+C', 'Command+X', 'Command+V',
     'Command+Z', 'Command+Shift+Z', 'Command+S',
   ];
   assert.match(english.help.guides.capture.shortcuts, /Editing shortcuts act on text while a text field has focus/);
-  assert.match(english.help.guides.capture.steps[0], /wrap long lines\. Copy preserves the complete text/);
+  assert.match(english.help.guides.capture.steps[0], /space below the icon and on both sides/);
+  assert.match(english.help.guides.capture.steps[0], /wrap long lines\. The dialog has a maximum height; longer results scroll vertically inside it\. Copy preserves the complete text/);
   assert.match(english.showcase.modules.mail.caption, /mail list scrolls vertically only/);
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale);
@@ -320,6 +321,8 @@ test('studio editing shortcuts and mail scrolling guidance are translated, rende
       `${locale}: mac README retains the shortcut scope and text-focus guidance`);
     assert.equal(capture.shortcuts, content.help.guides.capture.shortcuts, `${locale}: no shortcut fallback`);
     assert.equal(capture.steps[0], content.help.guides.capture.steps[0], `${locale}: no recognition fallback`);
+    assert.ok(markdown.split('\n\n').some((paragraph) => paragraph.trim() && capture.steps[0].endsWith(paragraph.trim())),
+      `${locale}: mac README retains the complete recognition layout guidance`);
     assert.equal(mail, content.showcase.modules.mail.caption, `${locale}: no mail fallback`);
     const help = renderHelpInMemory(locale).html;
     assert.ok(help.includes(escapedText(capture.shortcuts)), `${locale}: renders editing shortcuts`);

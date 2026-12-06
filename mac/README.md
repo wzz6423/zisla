@@ -81,7 +81,7 @@ Quick Actions for copied content pause during collection and resume with the nex
 ### Standalone tools and workflows
 
 - **Local plugins:** Open Settings → Other → Plugins. Choose a folder or ZIP, or drag it into the page to install. Use Try to see the plugin’s message or Delete to remove it. Place `plugin.json` at the root of the folder. A ZIP can contain the manifest at its root or inside one enclosing folder.
-- **Recording studio:** Open it from the menu bar or Settings. Record a display, window, or region with optional system audio, microphone, and camera. Edit video, audio, images, and text across tracks, including captions, zooms, animations, portrait and voice effects; preview before exporting video, GIF, Live Photo, or audio. Some formats require FFmpeg; HDR recording depends on device support. Import images, video and audio from the shelf into the media library while keeping the current project and timeline. In the studio timeline, Delete/Forward Delete removes selected clips; Command+A selects all, Command+C copies, Command+X cuts, Command+V pastes, Command+Z undoes, and Command+Shift+Z redoes. Command+S saves the project. Editing shortcuts act on text while a text field has focus. Command-click toggles a clip’s selection.
+- **Recording studio:** Open it from the menu bar or Settings. Record a display, window, or region with optional system audio, microphone, and camera. Edit video, audio, images, and text across tracks, including captions, zooms, animations, portrait and voice effects; preview before exporting video, GIF, Live Photo, or audio. Some formats require FFmpeg; HDR recording depends on device support. Import images, video and audio from the shelf into the media library while keeping the current project and timeline. In the studio timeline, Delete/Forward Delete/Command+Delete removes selected clips; Command+A selects all, Command+C copies, Command+X cuts, Command+V pastes, Command+Z undoes, and Command+Shift+Z redoes. Command+S saves the project. Editing shortcuts act on text while a text field has focus. Command-click toggles a clip’s selection.
 - **Image, audio, and PDF tools:** Open the standalone tools from Settings. Images have 9 local operations and batch/ZIP export. Audio has 27 operations including mixing, LUFS normalization, and noise processing, and requires FFmpeg and ffprobe. PDF has 14 operations; Office conversion requires LibreOffice or OpenOffice.
 - **Daily briefing:** Choose among 8 templates and select metrics in Settings, preview, then export PNG manually or at a daily time. Unavailable metrics are not presented as measured zero.
 - **Window previews:** Hover the Dock or switch with Command+Tab, then click a preview to activate its window. Manage the feature and permissions in Settings.
@@ -111,7 +111,7 @@ Settings → Save Location selects separate folders for downloads, screenshots, 
 
 ### Screenshot shortcuts and stashing
 
-Text recognition results keep space on both sides and wrap long lines. Copy preserves the complete text.
+Text recognition results leave space below the icon and on both sides, and wrap long lines. The dialog has a maximum height; longer results scroll vertically inside it. Copy preserves the complete text.
 
 Arrows default to Tapered. The style picker shows Tapered on the left and Line on the right.
 
