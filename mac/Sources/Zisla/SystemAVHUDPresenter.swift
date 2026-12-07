@@ -159,7 +159,7 @@ struct SystemAVHUDView: View {
         if let level = value.level {
             Text(level, format: .percent.precision(.fractionLength(0)))
         } else {
-            Text(AppLocalization.string(value == .capsLock(true) || value == .microphoneMuted(true) ? "已开启" : "已关闭", locale: locale))
+            Text(AppLocalization.string(value == .capsLock(true) || value == .microphoneMuted(false) ? "已开启" : "已关闭", locale: locale))
         }
     }
 
@@ -221,7 +221,7 @@ extension SystemAVHUD.Value {
         case .outputVolume: "系统输出音量"
         case .displayBrightness: "屏幕亮度"
         case .keyboardBacklight: "键盘背光"
-        case .microphoneMuted: "麦克风静音"
+        case .microphoneMuted: "麦克风"
         case .capsLock: "大写锁定"
         }
     }

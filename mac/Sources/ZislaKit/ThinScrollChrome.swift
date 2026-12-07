@@ -245,6 +245,7 @@ public enum ThinScrollChrome {
 struct ScrollEdgeBlurGeometry: Equatable {
     let viewSize: CGSize
     let contentRect: CGRect
+    let scrollerColumn: CGRect?
     let top: Bool
     let bottom: Bool
 
@@ -266,8 +267,11 @@ struct ScrollEdgeBlurGeometry: Equatable {
         let edges = CIFilter.maximumCompositing()
         edges.inputImage = top.outputImage
         edges.backgroundImage = bottom.outputImage
-        let mask = edges.outputImage!.cropped(to: contentRect)
+        var mask = edges.outputImage!.cropped(to: contentRect)
             .composited(over: CIImage(color: .black)).cropped(to: extent)
+        if let scrollerColumn {
+            mask = CIImage(color: .black).cropped(to: scrollerColumn).composited(over: mask)
+        }
         // Fade alone preserves the original Retina text and line sampling in the viewport center.
         let fade = CIFilter.blendWithMask()
         fade.backgroundImage = CIImage(color: .clear).cropped(to: extent)
@@ -293,6 +297,17 @@ struct ScrollEdgeBlurGeometry: Equatable {
             mask.colors = [NSColor.black.cgColor, NSColor.clear.cgColor]
             mask.startPoint = CGPoint(x: 0, y: top == isFlipped ? 0 : 1)
             mask.endPoint = CGPoint(x: 0, y: top == isFlipped ? 1 : 0)
+            if let scrollerColumn {
+                let cutout = CAShapeLayer()
+                cutout.frame = mask.bounds
+                let path = CGMutablePath()
+                path.addRect(mask.bounds)
+                path.addRect(CGRect(x: scrollerColumn.minX - frame.minX, y: 0,
+                                    width: scrollerColumn.width, height: frame.height))
+                cutout.path = path
+                cutout.fillRule = .evenOdd
+                mask.mask = cutout
+            }
             layer.mask = mask
             return layer
         }
@@ -384,18 +399,21 @@ final class ScrollEdgeBlur: NSView {
             return
         }
         var contentRect = scrollView.convert(scrollView.contentView.bounds, from: scrollView.contentView)
-        // Overlay scrollers share the viewport but must remain outside the content's fade and blur.
-        if let scroller = scrollView.verticalScroller {
-            let overlap = contentRect.intersection(scrollView.convert(scroller.bounds, from: scroller))
-            contentRect = contentRect.divided(atDistance: overlap.width,
-                                              from: overlap.midX < contentRect.midX ? .minXEdge : .maxXEdge).remainder
-        }
         contentRect.origin.x -= scrollView.bounds.minX
         contentRect.origin.y = scrollView.isFlipped
             ? contentRect.minY - scrollView.bounds.minY
             : scrollView.bounds.maxY - contentRect.maxY
+        var scrollerColumn: CGRect?
+        if let scroller = scrollView.verticalScroller as? ThinScroller {
+            let knob = scrollView.convert(scroller.thinKnobRect, from: scroller)
+            // Only the painted knob needs protection; excluding its full native frame leaves cards with a hard edge.
+            let overlap = contentRect.intersection(CGRect(x: knob.minX - scrollView.bounds.minX, y: contentRect.minY,
+                                                         width: knob.width, height: contentRect.height))
+            if !overlap.isEmpty { scrollerColumn = overlap }
+        }
         let geometry = ScrollEdgeBlurGeometry(
-            viewSize: scrollView.bounds.size, contentRect: contentRect, top: hiddenTop, bottom: hiddenBottom
+            viewSize: scrollView.bounds.size, contentRect: contentRect, scrollerColumn: scrollerColumn,
+            top: hiddenTop, bottom: hiddenBottom
         )
         if self.geometry == geometry,
            filters.allSatisfy({ filter in scrollView.contentFilters.contains { $0 === filter } }),
@@ -415,7 +433,7 @@ final class ScrollEdgeBlur: NSView {
 final class ThinScroller: NSScroller {
     override class var isCompatibleWithOverlayScrollers: Bool { true }
 
-    override func drawKnob() {
+    var thinKnobRect: CGRect {
         // Keep native layout metrics: shrinking the control clips AppKit's backing layers.
         var knob = rect(for: .knob)
         if bounds.height > bounds.width {
@@ -425,9 +443,13 @@ final class ThinScroller: NSScroller {
             knob.origin.y = floor(knob.midY - ThinScrollChrome.width / 2)
             knob.size.height = ThinScrollChrome.width
         }
+        return knob
+    }
+
+    override func drawKnob() {
         NSColor.secondaryLabelColor.setFill()
         NSBezierPath(
-            roundedRect: knob,
+            roundedRect: thinKnobRect,
             xRadius: ThinScrollChrome.width / 2,
             yRadius: ThinScrollChrome.width / 2
         ).fill()

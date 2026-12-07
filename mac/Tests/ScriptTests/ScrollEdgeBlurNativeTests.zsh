@@ -76,6 +76,21 @@ final class FixtureSolid: NSView {
     }
 }
 
+final class FixtureCards: NSView {
+    override var isFlipped: Bool { true }
+
+    override func draw(_ dirtyRect: CGRect) {
+        NSColor.black.setFill()
+        dirtyRect.fill()
+        for frame in [CGRect(x: 0, y: -24, width: bounds.width, height: 304),
+                      CGRect(x: 0, y: 300, width: bounds.width, height: 324)] {
+            let card = NSBezierPath(roundedRect: frame, xRadius: 10, yRadius: 10)
+            NSColor(white: 0.24, alpha: 1).setFill()
+            card.fill()
+        }
+    }
+}
+
 struct HostedChecker: NSViewRepresentable {
     func makeNSView(context: Context) -> FixtureChecker { FixtureChecker(frame: .zero) }
     func updateNSView(_ nsView: FixtureChecker, context: Context) {}
@@ -110,7 +125,7 @@ final class NativeEdgeScene {
     var scrolls: [NSScrollView] = []
     var fixedControls: [NSView] = []
 
-    init(inset: Bool = false, hosted: Bool = false, text: Bool = false, solid: Bool = false,
+    init(inset: Bool = false, hosted: Bool = false, text: Bool = false, solid: Bool = false, cards: Bool = false,
          scrollerStyle: NSScroller.Style = .legacy) async throws {
         let height: CGFloat = 200
         let size = CGSize(width: 400, height: height + 64)
@@ -118,7 +133,7 @@ final class NativeEdgeScene {
                           styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.hasShadow = false
-        window.backgroundColor = .white
+        window.backgroundColor = cards ? .black : .white
         window.appearance = NSAppearance(named: .aqua)
         if hosted {
             let host = NSHostingView(rootView: VStack(spacing: 8) {
@@ -143,7 +158,8 @@ final class NativeEdgeScene {
                 scroll.wantsLayer = true
                 let documentFrame = CGRect(x: 0, y: 0, width: 176, height: 600)
                 scroll.documentView = text ? FixtureText(frame: documentFrame)
-                    : solid ? FixtureSolid(frame: documentFrame) : FixtureChecker(frame: documentFrame)
+                    : solid ? FixtureSolid(frame: documentFrame)
+                    : cards ? FixtureCards(frame: documentFrame) : FixtureChecker(frame: documentFrame)
                 root.addSubview(scroll)
                 ThinScrollChrome.apply(to: scroll, scrollerStyle: scrollerStyle, autohidesScrollers: false, softensEdges: index == 1)
                 scroll.tile()
@@ -303,6 +319,39 @@ struct PixelRows {
         }
     }
 
+    func checkCards(_ scene: NativeEdgeScene, name: String, position: String) throws {
+        let rects = scene.scrolls.map { $0.contentView.convert($0.contentView.bounds, to: root) }
+        let columns = scene.scrolls.map { scroll in
+            let scroller = scroll.verticalScroller!
+            let thinX = floor(scroller.rect(for: .knob).midX - ThinScrollChrome.width / 2)
+            let thin = scroller.convert(CGRect(x: thinX, y: 0, width: ThinScrollChrome.width, height: 1), to: root)
+            return [scroll.contentView.convert(scroll.contentView.bounds, to: root).midX,
+                    thin.minX - 2, thin.maxX + 2]
+        }
+        for top in [true, false] {
+            let active = position == "middle" || (top ? position == "bottom" : position == "top")
+            for column in 0..<columns[0].count {
+                let values = [CGFloat(2), 24, 40].map { distance -> CGFloat in
+                    @MainActor func brightness(_ index: Int) -> CGFloat {
+                        red(x: columns[index][column],
+                            y: top != root.isFlipped ? rects[index].maxY - distance : rects[index].minY + distance)
+                    }
+                    return brightness(1) / brightness(0)
+                }
+                print("\(name) \(top ? "top" : "bottom") column=\(column): cardOpacity=\(values)")
+                if active {
+                    try require(values[0] < 0.12 && values[1] > 0.3 && values[1] < 0.7
+                                && values[2] > 0.65 && values[2] < 0.95,
+                                "\(name) must dissolve gray card backgrounds on both sides of the 3pt knob")
+                } else {
+                    try require(abs(values[0] - 1) < 0.03,
+                                "\(name) reached card endpoint must retain its original background")
+                }
+            }
+        }
+        try checkCenter(scene, name: name)
+    }
+
     func check(_ scene: NativeEdgeScene, name: String, position: String) throws {
         let markerRect = scene.marker.convert(scene.marker.bounds, to: root)
         let marker = color(x: markerRect.midX, y: markerRect.midY)
@@ -377,6 +426,14 @@ struct NativeEdgeTests {
                 alarm(30)
                 try require(CGPreflightScreenCaptureAccess(), "This opt-in test requires existing screen-capture permission; it never requests permission")
                 let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+                let cardScene = try await NativeEdgeScene(cards: true, scrollerStyle: .overlay)
+                defer { cardScene.window.close() }
+                for (index, position) in ["middle", "top", "middle", "bottom"].enumerated() {
+                    cardScene.position(position)
+                    let name = "native-cards-\(index)-" + position
+                    let bitmap = try await cardScene.capture(name: name, directory: directory)
+                    try PixelRows(bitmap: bitmap, root: cardScene.root).checkCards(cardScene, name: name, position: position)
+                }
                 for mode in ["native", "inset", "hosted", "overlay"] {
                     let scene = try await NativeEdgeScene(inset: mode == "inset", hosted: mode == "hosted",
                                                           scrollerStyle: mode == "overlay" ? .overlay : .legacy)
@@ -407,7 +464,7 @@ struct NativeEdgeTests {
                 solidScene.position("top")
                 let fittingBitmap = try await solidScene.capture(name: "native-solid-fitting", directory: directory)
                 try PixelRows(bitmap: fittingBitmap, root: solidScene.root).checkCenter(solidScene, name: "native-solid-fitting", entireViewport: true)
-                print("PASS: 18 synthetic native window composites preserve Retina text, fine lines, blur, fade, endpoint transitions, fitting content, fixed controls, and scrollers")
+                print("PASS: 22 synthetic native window composites preserve gray card fades, Retina text, fine lines, blur, fade, endpoint transitions, fitting content, fixed controls, and scrollers")
                 exit(0)
             } catch {
                 FileHandle.standardError.write(Data("FAIL: \(error)\n".utf8))

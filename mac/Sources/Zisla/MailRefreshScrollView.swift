@@ -6,12 +6,17 @@ struct MailRefreshScrollView<Content: View>: View {
     let onRefresh: @MainActor () -> Void
     @ViewBuilder var content: () -> Content
 
+    @State private var viewportWidth: CGFloat?
+
     var body: some View {
         GeometryReader { geometry in
             ScrollView(.vertical) {
                 content()
-                    .frame(maxWidth: .infinity, minHeight: geometry.size.height)
-                    .background(MailPullToRefresh(isEnabled: isEnabled, onRefresh: onRefresh))
+                    .frame(maxWidth: viewportWidth)
+                    .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .leading)
+                    .background(MailPullToRefresh(isEnabled: isEnabled, onRefresh: onRefresh) {
+                        viewportWidth = $0
+                    })
             }
             .scrollIndicators(.visible)
             .thinScrollChrome(softensEdges: true)
@@ -22,14 +27,17 @@ struct MailRefreshScrollView<Content: View>: View {
 private struct MailPullToRefresh: NSViewRepresentable {
     let isEnabled: Bool
     let onRefresh: @MainActor () -> Void
+    let onViewportWidthChange: @MainActor (CGFloat) -> Void
 
     func makeNSView(context: Context) -> MailPullToRefreshHost {
-        MailPullToRefreshHost(isEnabled: isEnabled, onRefresh: onRefresh)
+        MailPullToRefreshHost(isEnabled: isEnabled, onRefresh: onRefresh,
+                              onViewportWidthChange: onViewportWidthChange)
     }
 
     func updateNSView(_ nsView: MailPullToRefreshHost, context: Context) {
         nsView.isEnabled = isEnabled
         nsView.onRefresh = onRefresh
+        nsView.onViewportWidthChange = onViewportWidthChange
     }
 }
 
@@ -37,13 +45,16 @@ private struct MailPullToRefresh: NSViewRepresentable {
 final class MailPullToRefreshHost: NSView {
     var isEnabled: Bool
     var onRefresh: @MainActor () -> Void
+    var onViewportWidthChange: @MainActor (CGFloat) -> Void
     private var monitor: Any?
     private var viewportObservation: NSKeyValueObservation?
     private var gesture = MailPullToRefreshGesture()
 
-    init(isEnabled: Bool, onRefresh: @escaping @MainActor () -> Void) {
+    init(isEnabled: Bool, onRefresh: @escaping @MainActor () -> Void,
+         onViewportWidthChange: @escaping @MainActor (CGFloat) -> Void = { _ in }) {
         self.isEnabled = isEnabled
         self.onRefresh = onRefresh
+        self.onViewportWidthChange = onViewportWidthChange
         super.init(frame: .zero)
     }
 
@@ -59,10 +70,15 @@ final class MailPullToRefreshHost: NSView {
         guard window != nil else { return }
         if let scrollView = enclosingScrollView, let document = scrollView.documentView {
             // Legacy scrollbars consume width after SwiftUI has proposed the row width.
-            viewportObservation = scrollView.contentView.observe(\.frame, options: [.initial]) { [weak document] clip, _ in
+            viewportObservation = scrollView.contentView.observe(\.frame, options: [.initial]) { [weak self, weak document] clip, _ in
                 MainActor.assumeIsolated {
                     if let document {
                         document.setFrameSize(NSSize(width: clip.bounds.width, height: document.frame.height))
+                    }
+                    // Update SwiftUI's row proposal after AppKit finishes changing the scrollbar gutter.
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, let viewport = self.enclosingScrollView?.contentView else { return }
+                        self.onViewportWidthChange(viewport.bounds.width)
                     }
                 }
             }

@@ -118,7 +118,7 @@ export const en: SiteContent = {
       mail: {
         name: 'Mail',
         caption:
-          'Reads the accounts enabled in Mail. Check the inbox, mark one message or all messages shown in the list as read, reply, compose and move messages to Trash inside the island. Choose attachments while composing, with clear guidance when a permission is missing. The inbox refreshes in the background every 5 minutes. The mail list scrolls vertically only; long senders, subjects, and previews are truncated at the end.',
+          'Reads the accounts enabled in Mail. Check the inbox, mark one message or all messages shown in the list as read, reply, compose and move messages to Trash inside the island. Choose attachments while composing, with clear guidance when a permission is missing. The inbox refreshes in the background every 5 minutes. The mail list scrolls vertically only; long senders, subjects, and previews are truncated at the end. Mail rows follow the list width when resized, keeping long text truncated within each row.',
         points: ['Mail accounts', 'Reply and compose in the island', 'Transparent permission guidance'],
       },
       quickNotes: {
@@ -546,7 +546,7 @@ export const en: SiteContent = {
         ],
         "shortcuts": "Press Control–Option–Command–X to toggle microphone mute. Record a new shortcut in the same settings section. Saved shortcuts are preserved.",
         "permissions": "Replacing the system volume and brightness HUD requires Input Monitoring and Accessibility. Keyboard feedback requires Input Monitoring. App volume mixing uses System Audio Recording. View permission status and open System Settings from Settings → Permissions.",
-        "output": "Device-use alerts read only activity state. A red slashed microphone shows confirmed mute on the default input. With the mixer open and microphone mute control enabled, existing microphone permission enables a horizontal volume meter that fills with speech loudness and keeps unreached ticks gray. Capture stops when the page closes, the control is disabled, the microphone is muted, the screen locks, or permission is revoked. No audio is saved. The meter fills the available row width with narrow ticks. Use the microphone icon to mute or unmute. The microphone-use alert shows a white icon on the left and only “In Use” on the right, without a close button. Brief activity-state interruptions do not repeat the alert. When the island is expanded, mute and unmute feedback appears inside it."
+        "output": "Device-use alerts read only activity state. A red slashed microphone shows confirmed mute on the default input. With the mixer open and microphone mute control enabled, existing microphone permission enables a horizontal volume meter that fills with speech loudness and keeps unreached ticks gray. Capture stops when the page closes, the control is disabled, the microphone is muted, the screen locks, or permission is revoked. No audio is saved. The meter fills the available row width with narrow ticks. Use the microphone icon to mute or unmute. The microphone-use alert shows a white icon on the left and only “In Use” on the right, without a close button. Brief activity-state interruptions do not repeat the alert. When the island is expanded, mute and unmute feedback appears inside it. The microphone indicator shows input status: off when muted and on when unmuted."
       }
     },
     "workflowsTitle": "Short workflow demonstrations",

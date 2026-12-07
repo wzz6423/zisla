@@ -48,19 +48,61 @@ struct ScrollEdgeBlurTests {
         #expect(effect.isHidden, "The rendering observer must not intercept text or scrollbar input")
     }
 
-    @Test(arguments: [CGFloat(0), 112])
-    func overlappingScrollersStayOutsideTheEffectWithoutResizingTheViewport(x: CGFloat) throws {
-        let scroll = makeScroll(height: 500)
+    @Test(arguments: [CGFloat(0), 112], [false, true])
+    func overlappingScrollersProtectOnlyTheirPaintedColumnWithoutResizingTheViewport(x: CGFloat, flipped: Bool) throws {
+        let scroll = makeScroll(height: 500, scrollFlipped: flipped)
         ThinScrollChrome.apply(to: scroll, scrollerStyle: .overlay, autohidesScrollers: false, softensEdges: true)
         let effect = try #require(scroll.subviews.compactMap { $0 as? ScrollEdgeBlur }.first)
-        let scroller = try #require(scroll.verticalScroller)
+        let scroller = try #require(scroll.verticalScroller as? ThinScroller)
         scroller.frame = CGRect(x: x, y: 0, width: 16, height: 100)
         effect.update()
         let geometry = try #require(effect.geometry)
-        #expect(geometry.contentRect == CGRect(x: x == 0 ? 16 : 0, y: 0, width: 112, height: 100))
+        let column = try #require(geometry.scrollerColumn)
+        let knob = scroll.convert(scroller.thinKnobRect, from: scroller)
+        #expect(geometry.contentRect == CGRect(x: 0, y: 0, width: 128, height: 100))
+        #expect(column == CGRect(x: knob.minX, y: 0, width: 3, height: 100))
         #expect(scroll.contentSize == CGSize(width: 128, height: 100))
         #expect(scroll.contentView.bounds.origin == .zero)
         #expect(scroll.documentView?.frame.size == CGSize(width: 128, height: 500))
+
+        let extent = CGRect(origin: .zero, size: geometry.viewSize)
+        let rendered = try geometry.makeFilters().reduce(CIImage(color: .white).cropped(to: extent)) { image, filter in
+            filter.setValue(image, forKey: kCIInputImageKey)
+            return try #require(filter.outputImage)
+        }
+        let context = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull()])
+        func alpha(at x: CGFloat) -> UInt8 {
+            var pixel = [UInt8](repeating: 0, count: 4)
+            context.render(rendered, toBitmap: &pixel, rowBytes: 4,
+                           bounds: CGRect(x: x, y: 98, width: 1, height: 1), format: .RGBA8, colorSpace: nil)
+            return pixel[3]
+        }
+        #expect(alpha(at: column.midX) == 255, "The painted knob column must retain its opacity")
+        for x in [CGFloat(0), column.minX - 1, column.maxX, 127] {
+            #expect(alpha(at: x) < 50, "Card backgrounds must fade on both sides of the 3pt knob through the viewport edge")
+        }
+        for layer in geometry.makeBlurLayers(isFlipped: flipped) {
+            let gradient = try #require(layer.mask as? CAGradientLayer)
+            let cutout = try #require(gradient.mask as? CAShapeLayer)
+            let path = try #require(cutout.path)
+            #expect(cutout.fillRule == .evenOdd)
+            #expect(!path.contains(CGPoint(x: column.midX - layer.frame.minX, y: layer.bounds.midY), using: .evenOdd))
+            for x in [column.minX - 1, column.maxX + 1] {
+                #expect(path.contains(CGPoint(x: x - layer.frame.minX, y: layer.bounds.midY), using: .evenOdd),
+                        "Backdrop blur must cover the content immediately beside the knob")
+            }
+        }
+        scroll.tile()
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: 100))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        let middleGeometry = effect.geometry
+        let filter = scroll.contentFilters.first
+        let layers = scroll.layer?.sublayers?.filter { $0.backgroundFilters != nil } ?? []
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: 200))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        #expect(effect.geometry == middleGeometry, "Moving the knob must not rebuild the stationary edge masks")
+        #expect(scroll.contentFilters.first === filter)
+        #expect(layers.allSatisfy { $0.superlayer === scroll.layer })
     }
 
     @Test
@@ -112,6 +154,7 @@ struct ScrollEdgeBlurTests {
         let geometry = ScrollEdgeBlurGeometry(
             viewSize: CGSize(width: 256, height: 256),
             contentRect: CGRect(x: 64, y: 128 - height / 2, width: 128, height: height),
+            scrollerColumn: nil,
             top: true, bottom: true
         )
         let checker = CIFilter.checkerboardGenerator()
@@ -159,7 +202,7 @@ struct ScrollEdgeBlurTests {
         }
         for (top, bottom) in [(false, true), (true, false)] {
             let endpoint = ScrollEdgeBlurGeometry(
-                viewSize: geometry.viewSize, contentRect: geometry.contentRect, top: top, bottom: bottom
+                viewSize: geometry.viewSize, contentRect: geometry.contentRect, scrollerColumn: nil, top: top, bottom: bottom
             )
             let reached = try output(for: endpoint)
             let y = top ? geometry.contentRect.maxY - 2 : geometry.contentRect.minY + 2

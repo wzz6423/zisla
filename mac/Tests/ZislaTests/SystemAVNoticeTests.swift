@@ -186,6 +186,65 @@ struct SystemAVNoticeTests {
         #expect(fixture.reads == stoppedReads)
     }
 
+    @Test(arguments: [AppLanguage.simplifiedChinese, .english, .arabic], [IslandEdge.top, .right])
+    func toggleHUDKeepsItsVisibleReadingConsistentWithTheVerifiedState(
+        language: AppLanguage, edge: IslandEdge
+    ) throws {
+        let fixture = MicrophoneNoticeFixture()
+        let service = fixture.service()
+        defer { service.stop() }
+        var controls = fixture.settings
+        controls.capsLockHUDEnabled = true
+        service.configure(controls)
+        let settings = FeatureSettings(islandLayoutStyle: .pill,
+                                       islandPlacement: IslandPlacement(mode: .custom, edge: edge))
+        let screen = ScreenSnapshot(displayID: 1, frame: CGRect(x: 0, y: 0, width: 1_440, height: 900),
+                                    visibleFrame: CGRect(x: 0, y: 0, width: 1_440, height: 875))
+        let layout = ScreenLayoutEngine(configuration: settings.islandScreenConfiguration).layout(for: screen)
+        let placement = SystemAVHUDPlacement(layout: layout, style: .collapsed, showsLevel: false)
+        let transitions: [(SystemAVHUD.Value, String, String, String)] = [
+            (.microphoneMuted(true), "已关闭", "麦克风", "mic.slash.fill"),
+            (.microphoneMuted(false), "已开启", "麦克风", "mic.fill"),
+            (.microphoneMuted(true), "已关闭", "麦克风", "mic.slash.fill"),
+            (.microphoneMuted(false), "已开启", "麦克风", "mic.fill"),
+            (.capsLock(true), "已开启", "大写锁定", "capslock.fill"),
+            (.capsLock(false), "已关闭", "大写锁定", "capslock")
+        ]
+        for (value, readingKey, labelKey, symbol) in transitions {
+            if case .microphoneMuted(let muted) = value {
+                #expect(service.toggleMicrophone())
+                #expect(service.input?.isMuted == muted)
+            } else if case .capsLock(let enabled) = value {
+                _ = service.handle(.capsLock(enabled), filtering: false)
+            }
+            let hud = try #require(service.hud)
+            #expect(hud.value == value)
+            #expect(hud.value.symbol == symbol)
+            #expect(hud.value.label == labelKey)
+            let content = SystemAVHUDView(value: hud.value, placement: placement, edge: edge,
+                                          layoutStyle: .pill, settings: settings)
+                .environment(\.locale, language.locale).background(.black)
+            let expectedReading = AppLocalization.string(readingKey, locale: language.locale)
+            let renderer = ImageRenderer(content: content)
+            renderer.scale = 2
+            let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+            let reference = ImageRenderer(content: Text(expectedReading)
+                .font(.system(size: 11, weight: .semibold, design: .monospaced)).foregroundStyle(.white)
+                .fixedSize().padding(8).background(.black).environment(\.locale, language.locale))
+            reference.scale = 2
+            let referenceBitmap = NSBitmapImageRep(cgImage: try #require(reference.cgImage))
+            let readingFrame = edge.isVertical
+                ? CGRect(x: 0, y: placement.row.midY, width: placement.row.width, height: placement.row.height / 2)
+                : CGRect(x: placement.row.midX, y: 0, width: placement.row.width / 2, height: placement.row.height)
+            let actualInk = try whiteInk(in: bitmap, rectangle: readingFrame)
+            let expectedInk = try whiteInk(in: referenceBitmap,
+                                          rectangle: CGRect(x: 0, y: 0, width: referenceBitmap.pixelsWide / 2,
+                                                            height: referenceBitmap.pixelsHigh / 2))
+            #expect(actualInk >= expectedInk * 9 / 10 && actualInk <= expectedInk * 11 / 10,
+                    "The visible HUD reading must match \(expectedReading) for \(value)")
+        }
+    }
+
     @Test
     func expandedMicrophoneFeedbackReplacesTheHUDAndFailedWritesGiveNoSuccessFeedback() {
         let fixture = MicrophoneNoticeFixture()
@@ -374,6 +433,7 @@ private final class MicrophoneNoticeFixture {
         }
         hardware.microphoneInUse = { self.reads += 1; return self.active }
         hardware.microphoneAuthorized = { false }
+        hardware.capsLock = { false }
         let service = SystemAVControls(
             hardware: hardware,
             keys: .init(canListen: { false }, canFilter: { false }, setTap: { _, _ in false },

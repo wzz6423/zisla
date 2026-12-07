@@ -241,6 +241,10 @@ struct MailPaginationViewTests {
             let scrolled = try #require(effect.geometry)
             #expect(scrolled.top)
             #expect(scrolled.bottom)
+            scrollView.contentView.scroll(to: NSPoint(x: 0, y: document.frame.height - scrollView.contentView.bounds.height))
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+            let bottom = try #require(effect.geometry)
+            #expect(bottom.top && !bottom.bottom, "The final messages must remain clear at the bottom endpoint")
             scrollView.contentView.scroll(to: .zero)
             scrollView.reflectScrolledClipView(scrollView.contentView)
         } else {
@@ -285,6 +289,7 @@ struct MailPaginationViewTests {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 6)
+                        .background(MailRefreshTestRowBounds())
                     }
                 }
             }
@@ -309,6 +314,20 @@ struct MailPaginationViewTests {
             let clip = scrollView.contentView
             #expect(abs(document.frame.width - clip.bounds.width) < 0.5,
                     "Long mail rows must use the clip width after resizing to \(width)pt")
+            #expect(abs(scrollView.frame.width - hosting.bounds.width) < 0.5,
+                    "The scroll container must keep filling the mail column after resizing")
+            var pending = [document]
+            var rows: [NSView] = []
+            while let view = pending.popLast() {
+                if view is MailRefreshTestRowView { rows.append(view) }
+                pending.append(contentsOf: view.subviews)
+            }
+            #expect(!rows.isEmpty, "The fixture must measure the laid-out message rows")
+            for row in rows {
+                let frame = document.convert(row.bounds, from: row)
+                #expect(frame.minX >= -0.5 && frame.maxX <= clip.bounds.width + 0.5,
+                        "The row and selection background must fit the viewport at \(width)pt: \(frame)")
+            }
             #expect(document.frame.height > clip.bounds.height)
             #expect(scrollView.horizontalScrollElasticity == .none)
             #expect(scrollView.verticalScrollElasticity == .allowed)
@@ -339,7 +358,7 @@ struct MailPaginationViewTests {
     }
 
     @Test
-    func movingThePullHostReleasesThePreviousViewportWidthBinding() throws {
+    func movingThePullHostReleasesThePreviousViewportWidthBinding() async throws {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 480, height: 160),
             styleMask: .borderless, backing: .buffered, defer: false
@@ -358,7 +377,10 @@ struct MailPaginationViewTests {
         let container = try #require(window.contentView)
         container.addSubview(first)
         container.addSubview(second)
-        let host = MailPullToRefreshHost(isEnabled: true, onRefresh: {})
+        var viewportWidths: [CGFloat] = []
+        let host = MailPullToRefreshHost(isEnabled: true, onRefresh: {}, onViewportWidthChange: {
+            viewportWidths.append($0)
+        })
         firstDocument.addSubview(host)
         container.layoutSubtreeIfNeeded()
         #expect(firstDocument.frame.width == first.contentView.bounds.width)
@@ -367,6 +389,10 @@ struct MailPaginationViewTests {
         let detachedWidth = firstDocument.frame.width
         first.setFrameSize(NSSize(width: 180, height: 160))
         container.layoutSubtreeIfNeeded()
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        #expect(viewportWidths.isEmpty, "A detached list must discard pending viewport notifications")
         #expect(firstDocument.frame.width == detachedWidth,
                 "Removing the pull host must release the old document width")
 
@@ -671,15 +697,21 @@ struct MailPaginationViewTests {
         repeat {
             hosting.layoutSubtreeIfNeeded()
             var pending = [hosting]
+            var rows: [NSView] = []
             while let view = pending.popLast() {
                 if let host = view as? MailPullToRefreshHost { pullHost = host }
+                if view is MailRefreshTestRowView { rows.append(view) }
                 pending.append(contentsOf: view.subviews)
             }
             if let scrollView = pullHost?.enclosingScrollView,
                scrollView.verticalScroller is ThinScroller,
                scrollView.scrollerStyle == .legacy,
                let document = scrollView.documentView,
-               abs(document.frame.width - scrollView.contentView.bounds.width) < 0.5 {
+               abs(document.frame.width - scrollView.contentView.bounds.width) < 0.5,
+               rows.allSatisfy({
+                   let frame = document.convert($0.bounds, from: $0)
+                   return frame.minX >= -0.5 && frame.maxX <= scrollView.contentView.bounds.width + 0.5
+               }) {
                 break
             }
             await withCheckedContinuation { continuation in
@@ -726,6 +758,13 @@ struct MailPaginationViewTests {
         window.contentView = nil
     }
 }
+
+private struct MailRefreshTestRowBounds: NSViewRepresentable {
+    func makeNSView(context: Context) -> MailRefreshTestRowView { MailRefreshTestRowView() }
+    func updateNSView(_ nsView: MailRefreshTestRowView, context: Context) {}
+}
+
+private final class MailRefreshTestRowView: NSView {}
 
 @MainActor
 private final class MailPaginationTestControls: ObservableObject {
