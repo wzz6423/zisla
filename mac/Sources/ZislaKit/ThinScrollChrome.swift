@@ -242,72 +242,68 @@ public enum ThinScrollChrome {
     }
 }
 
-// Core Image can rasterize at a different scale; use its actual extent rather than the display scale.
-final class ScrollEdgeBlurFilter: CIFilter {
-    struct Geometry: Equatable {
-        let viewSize: CGSize
-        let contentRect: CGRect
-        let top: Bool
-        let bottom: Bool
-    }
+struct ScrollEdgeBlurGeometry: Equatable {
+    let viewSize: CGSize
+    let contentRect: CGRect
+    let top: Bool
+    let bottom: Bool
 
-    @objc dynamic var inputImage: CIImage?
-    let geometry: Geometry
-
-    init(geometry: Geometry) {
-        self.geometry = geometry
-        super.init()
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    override func copy(with zone: NSZone? = nil) -> Any {
-        let copy = ScrollEdgeBlurFilter(geometry: geometry)
-        copy.inputImage = inputImage
-        return copy
-    }
-
-    override var outputImage: CIImage? {
-        guard let inputImage else { return nil }
-        let extent = inputImage.extent
-        let scale = extent.width / geometry.viewSize.width
-        let contentRect = geometry.contentRect.applying(CGAffineTransform(
-            a: scale, b: 0, c: 0, d: extent.height / geometry.viewSize.height,
-            tx: extent.minX, ty: extent.minY
-        ))
-        let edgeHeight = min(48 * scale, contentRect.height / 2)
+    func makeFilters() -> [CIFilter] {
+        // AppKit serializes built-in filters to the render server; custom CIFilter outputImage overrides are not executed there.
+        let extent = CGRect(origin: .zero, size: viewSize)
+        let edgeHeight = min(48, contentRect.height / 2)
+        // AppKit content-filter masks use physical top-down viewport coordinates.
         let top = CIFilter.linearGradient()
-        top.point0 = CGPoint(x: 0, y: contentRect.maxY - edgeHeight)
-        top.point1 = CGPoint(x: 0, y: contentRect.maxY)
+        top.point0 = CGPoint(x: 0, y: contentRect.minY + edgeHeight)
+        top.point1 = CGPoint(x: 0, y: contentRect.minY)
         top.color0 = .black
-        top.color1 = geometry.top ? .white : .black
+        top.color1 = self.top ? .white : .black
         let bottom = CIFilter.linearGradient()
-        bottom.point0 = CGPoint(x: 0, y: contentRect.minY + edgeHeight)
-        bottom.point1 = CGPoint(x: 0, y: contentRect.minY)
+        bottom.point0 = CGPoint(x: 0, y: contentRect.maxY - edgeHeight)
+        bottom.point1 = CGPoint(x: 0, y: contentRect.maxY)
         bottom.color0 = .black
-        bottom.color1 = geometry.bottom ? .white : .black
-        let mask = CIFilter.maximumCompositing()
-        mask.inputImage = top.outputImage
-        mask.backgroundImage = bottom.outputImage
-        let blur = CIFilter.maskedVariableBlur()
-        blur.inputImage = inputImage
-        blur.mask = mask.outputImage!.cropped(to: contentRect)
-        blur.radius = Float(8 * scale)
-        // Blur alone leaves an opaque strip where the viewport clips text and row backgrounds.
+        bottom.color1 = self.bottom ? .white : .black
+        let edges = CIFilter.maximumCompositing()
+        edges.inputImage = top.outputImage
+        edges.backgroundImage = bottom.outputImage
+        let mask = edges.outputImage!.cropped(to: contentRect)
+            .composited(over: CIImage(color: .black)).cropped(to: extent)
+        // Fade alone preserves the original Retina text and line sampling in the viewport center.
         let fade = CIFilter.blendWithMask()
-        fade.inputImage = CIImage(color: .clear).cropped(to: extent)
-        fade.backgroundImage = blur.outputImage
-        fade.maskImage = blur.mask
-        return fade.outputImage?.cropped(to: extent)
+        fade.backgroundImage = CIImage(color: .clear).cropped(to: extent)
+        fade.maskImage = mask.applyingFilter("CIColorInvert")
+        return [fade]
+    }
+
+    func makeBlurLayers(isFlipped: Bool) -> [CALayer] {
+        // A whole-viewport variable blur resamples even its zero-mask center; restrict backdrop sampling to the edges.
+        let depth = min(48, contentRect.height / 2)
+        return [(top, true), (bottom, false)].compactMap { enabled, top in
+            guard enabled else { return nil }
+            var frame = CGRect(x: contentRect.minX, y: top ? contentRect.minY : contentRect.maxY - depth,
+                               width: contentRect.width, height: depth)
+            if !isFlipped { frame.origin.y = viewSize.height - frame.maxY }
+            let layer = CALayer()
+            layer.frame = frame
+            let blur = CIFilter.gaussianBlur()
+            blur.radius = 8
+            layer.backgroundFilters = [blur]
+            let mask = CAGradientLayer()
+            mask.frame = layer.bounds
+            mask.colors = [NSColor.black.cgColor, NSColor.clear.cgColor]
+            mask.startPoint = CGPoint(x: 0, y: top == isFlipped ? 0 : 1)
+            mask.endPoint = CGPoint(x: 0, y: top == isFlipped ? 1 : 0)
+            layer.mask = mask
+            return layer
+        }
     }
 }
 
 @MainActor
 final class ScrollEdgeBlur: NSView {
-    private(set) var filter: ScrollEdgeBlurFilter?
+    private(set) var geometry: ScrollEdgeBlurGeometry?
+    private var filters: [CIFilter] = []
+    private var blurLayers: [CALayer] = []
     private weak var scrollView: NSScrollView?
     private var documentObservation: NSKeyValueObservation?
 
@@ -365,9 +361,11 @@ final class ScrollEdgeBlur: NSView {
     }
 
     private func removeFilter() {
-        guard let filter else { return }
-        scrollView?.contentFilters.removeAll { $0 === filter }
-        self.filter = nil
+        scrollView?.contentFilters.removeAll { filter in filters.contains { $0 === filter } }
+        filters = []
+        blurLayers.forEach { $0.removeFromSuperlayer() }
+        blurLayers = []
+        geometry = nil
     }
 
     func update() {
@@ -386,20 +384,30 @@ final class ScrollEdgeBlur: NSView {
             return
         }
         var contentRect = scrollView.convert(scrollView.contentView.bounds, from: scrollView.contentView)
+        // Overlay scrollers share the viewport but must remain outside the content's fade and blur.
+        if let scroller = scrollView.verticalScroller {
+            let overlap = contentRect.intersection(scrollView.convert(scroller.bounds, from: scroller))
+            contentRect = contentRect.divided(atDistance: overlap.width,
+                                              from: overlap.midX < contentRect.midX ? .minXEdge : .maxXEdge).remainder
+        }
         contentRect.origin.x -= scrollView.bounds.minX
         contentRect.origin.y = scrollView.isFlipped
-            ? scrollView.bounds.maxY - contentRect.maxY
-            : contentRect.minY - scrollView.bounds.minY
-        let geometry = ScrollEdgeBlurFilter.Geometry(
+            ? contentRect.minY - scrollView.bounds.minY
+            : scrollView.bounds.maxY - contentRect.maxY
+        let geometry = ScrollEdgeBlurGeometry(
             viewSize: scrollView.bounds.size, contentRect: contentRect, top: hiddenTop, bottom: hiddenBottom
         )
-        if filter?.geometry == geometry, scrollView.contentFilters.contains(where: { $0 === filter }) { return }
+        if self.geometry == geometry,
+           filters.allSatisfy({ filter in scrollView.contentFilters.contains { $0 === filter } }),
+           blurLayers.allSatisfy({ $0.superlayer === scrollView.layer }) { return }
         removeFilter()
-        let replacement = ScrollEdgeBlurFilter(geometry: geometry)
-        filter = replacement
+        self.geometry = geometry
+        filters = geometry.makeFilters()
         // NSView stores contentFilters without creating a rendering layer for an unbacked scroll view.
         scrollView.wantsLayer = true
-        scrollView.contentFilters.append(replacement)
+        scrollView.contentFilters.append(contentsOf: filters)
+        blurLayers = geometry.makeBlurLayers(isFlipped: scrollView.layer!.isGeometryFlipped)
+        blurLayers.forEach { scrollView.layer!.addSublayer($0) }
     }
 }
 

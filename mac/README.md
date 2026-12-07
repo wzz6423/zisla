@@ -113,7 +113,7 @@ Settings → Save Location selects separate folders for downloads, screenshots, 
 
 ### Screenshot shortcuts and stashing
 
-Text recognition results leave space below the icon and on both sides, and wrap long lines. The dialog has a maximum height; longer results scroll vertically inside it. Copy preserves the complete text. The result icon has rounded corners. Scroll edges in OCR results and settings blur progressively; scroll to either end to read the first or last line clearly. Dynamic Island mail lists, note lists and note editors use the same soft scroll edges. Blurred text also fades smoothly into the background, without a visible divider or hard clipping. The transition is wider in note editors and also covers the top of every Dynamic Island page and both settings panes. OCR result windows open in the center of the current screen’s usable area.
+Text recognition results leave space below the icon and on both sides, and wrap long lines. The dialog has a maximum height; longer results scroll vertically inside it. Copy preserves the complete text. The result icon has rounded corners. Scroll edges in OCR results and settings blur progressively; scroll to either end to read the first or last line clearly. Dynamic Island mail lists, note lists and note editors use the same soft scroll edges. Blurred text also fades smoothly into the background, without a visible divider or hard clipping. The transition is wider in note editors and also covers the top of every Dynamic Island page and both settings panes. OCR result windows open in the center of the current screen’s usable area. Screenshot window snapping also includes the zisla Settings window.
 
 Arrows default to Tapered. The style picker shows Tapered on the left and Line on the right.
 

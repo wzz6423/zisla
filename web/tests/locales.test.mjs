@@ -307,6 +307,7 @@ test('studio editing shortcuts and mail scrolling guidance are translated, rende
   assert.match(english.help.guides.capture.steps[0], /icon has rounded corners.*Scroll edges in OCR results and settings blur progressively/);
   assert.match(english.help.guides.capture.steps[0], /Dynamic Island mail lists, note lists and note editors use the same soft scroll edges/);
   assert.match(english.help.guides.capture.steps[0], /fades smoothly into the background, without a visible divider or hard clipping/);
+  assert.match(english.help.guides.capture.steps[0], /Screenshot window snapping also includes the zisla Settings window/);
   assert.match(english.showcase.modules.mail.caption, /mail list scrolls vertically only/);
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale);
@@ -1037,7 +1038,7 @@ test('current release describes source grouping, cleanup, HDR and saved preferen
   assert.match(english.showcase.modules.aiMonitor.caption, /account regions independently.*daily usage records/i);
   assert.match(english.extensions.features.recording.description, /HDR on compatible devices.*media imports from the shelf/);
   assert.match(english.extensions.features.permissions.description, /status refreshes after access is granted/);
-  assert.match(english.extensions.features.capture.description, /Screenshot window snapping excludes zisla’s own windows, including Settings/);
+  assert.match(english.extensions.features.capture.description, /Window snapping includes the settings window/);
   assert.match(english.extensions.features.windowPreviews.description, /duplicate windows.*context menus/);
   assert.match(english.extensions.features.copyAssistant.description, /here-documents/);
   assert.match(english.extensions.features.copyAssistant.description, /Quick Notes and clipboard history.*Match Priority.*Quick Notes First or Clipboard First/);

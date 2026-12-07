@@ -219,8 +219,9 @@ struct ShelfDetailTests {
         scroll.contentView.scroll(to: NSPoint(x: 0, y: 100))
         scroll.reflectScrolledClipView(scroll.contentView)
         await fixture.settle()
-        let filter = try #require(scroll.contentFilters.compactMap { $0 as? ScrollEdgeBlurFilter }.first)
-        #expect(filter.geometry.top && filter.geometry.bottom,
+        let effect = try #require(scroll.subviews.compactMap { $0 as? ScrollEdgeBlur }.first)
+        let geometry = try #require(effect.geometry)
+        #expect(geometry.top && geometry.bottom,
                 "The note's scrolling content must soften while its fixed controls stay outside the filter")
         #expect(editor.selectedRange() == selection)
         #expect(fixture.panel.firstResponder === editor)
