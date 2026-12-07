@@ -338,7 +338,7 @@ struct SettingsSidebar: View {
                     .fitsSingleLine(0.7)
                 Spacer(minLength: 0)
                 Button {
-                    NSApp.terminate(nil)
+                    ApplicationTermination.request()
                 } label: {
                     HStack(spacing: 6) {
                         IconButtonLabel(

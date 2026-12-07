@@ -10,6 +10,8 @@ Target Swift, ID del bundle, directory dei dati locali e `zislactl` usano tutti 
 
 Sono supportati macOS 14 e successivi. macOS 26 usa Liquid Glass; macOS 14/15 usano il materiale di sistema nativo.
 
+Scegli Esci in fondo alla barra laterale delle impostazioni. Le statistiche di digitazione e le attività del riepilogo giornaliero in attesa vengono salvate prima della chiusura. Se il salvataggio non riesce, l’app resta aperta per consentire un nuovo tentativo.
+
 ## Funzioni
 
 ### 12 moduli dell'isola
@@ -111,7 +113,7 @@ Impostazioni → Posizione di salvataggio separa download, screenshot, immagini,
 
 ### Screenshot: scorciatoie e conservazione
 
-I risultati del riconoscimento del testo lasciano spazio sotto l’icona e su entrambi i lati e mandano a capo le righe lunghe. La finestra ha un’altezza massima; i risultati lunghi scorrono verticalmente al suo interno. La copia conserva il testo completo. L’icona del risultato ha angoli arrotondati. I bordi di scorrimento dei risultati del riconoscimento e delle impostazioni diventano gradualmente sfocati; all’inizio o alla fine, la prima o l’ultima riga torna nitida. Gli elenchi di posta e note e gli editor di note nell’Isola dinamica usano gli stessi bordi di scorrimento sfumati.
+I risultati del riconoscimento del testo lasciano spazio sotto l’icona e su entrambi i lati e mandano a capo le righe lunghe. La finestra ha un’altezza massima; i risultati lunghi scorrono verticalmente al suo interno. La copia conserva il testo completo. L’icona del risultato ha angoli arrotondati. I bordi di scorrimento dei risultati del riconoscimento e delle impostazioni diventano gradualmente sfocati; all’inizio o alla fine, la prima o l’ultima riga torna nitida. Gli elenchi di posta e note e gli editor di note nell’Isola dinamica usano gli stessi bordi di scorrimento sfumati. Il testo sfocato sfuma anche gradualmente nello sfondo, senza linee di separazione visibili o tagli netti.
 
 Le frecce usano lo stile «Rastremato» per impostazione predefinita. Il selettore mostra «Rastremato» a sinistra e «Linea» a destra.
 

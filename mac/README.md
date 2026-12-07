@@ -10,6 +10,8 @@ Swift targets, the bundle ID, local data directory, and `zislactl` all use the z
 
 macOS 14 and later are supported. macOS 26 uses Liquid Glass; macOS 14/15 fall back to the native system material.
 
+Choose Quit at the bottom of the Settings sidebar. Pending typing statistics and Daily Briefing activity are saved before closing. If saving fails, the app stays open so you can retry.
+
 ## Features
 
 ### 12 island modules
@@ -111,7 +113,7 @@ Settings → Save Location selects separate folders for downloads, screenshots, 
 
 ### Screenshot shortcuts and stashing
 
-Text recognition results leave space below the icon and on both sides, and wrap long lines. The dialog has a maximum height; longer results scroll vertically inside it. Copy preserves the complete text. The result icon has rounded corners. Scroll edges in OCR results and settings blur progressively; scroll to either end to read the first or last line clearly. Dynamic Island mail lists, note lists and note editors use the same soft scroll edges.
+Text recognition results leave space below the icon and on both sides, and wrap long lines. The dialog has a maximum height; longer results scroll vertically inside it. Copy preserves the complete text. The result icon has rounded corners. Scroll edges in OCR results and settings blur progressively; scroll to either end to read the first or last line clearly. Dynamic Island mail lists, note lists and note editors use the same soft scroll edges. Blurred text also fades smoothly into the background, without a visible divider or hard clipping.
 
 Arrows default to Tapered. The style picker shows Tapered on the left and Line on the right.
 

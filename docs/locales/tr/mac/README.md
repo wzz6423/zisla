@@ -10,6 +10,8 @@ Swift hedefleri, paket kimliği, yerel veri dizini ve `zislactl`, zisla adını 
 
 macOS 14 ve sonrası desteklenir. macOS 26 Liquid Glass kullanır; macOS 14/15 yerel sistem malzemesine döner.
 
+Ayarlar kenar çubuğunun altından Çık’ı seçin. Bekleyen yazma istatistikleri ve Günlük Özet etkinlikleri kapatmadan önce kaydedilir. Kaydetme başarısız olursa yeniden deneyebilmeniz için uygulama açık kalır.
+
 ## Özellikler
 
 ### Adanın 12 modülü
@@ -111,7 +113,7 @@ Ayarlar → Kayıt Konumu; indirme, ekran görüntüsü, görüntü araçları, 
 
 ### Ekran görüntüsü kısayolları ve saklama
 
-Metin tanıma sonuçları simgenin altında ve her iki tarafta boşluk bırakır, uzun satırları alt satıra geçirir. İletişim kutusunun yüksekliği sınırlıdır; uzun sonuçlar içinde dikey olarak kaydırılır. Kopyalama metnin tamamını korur. Sonuç simgesinin köşeleri yuvarlatılmıştır. Metin tanıma sonuçları ve ayarlardaki kaydırma kenarları giderek bulanıklaşır; başa veya sona kaydırıldığında ilk veya son satır net görünür. Dinamik Ada içindeki posta listeleri, not listeleri ve not düzenleyicileri de aynı yumuşak kaydırma kenarlarını kullanır.
+Metin tanıma sonuçları simgenin altında ve her iki tarafta boşluk bırakır, uzun satırları alt satıra geçirir. İletişim kutusunun yüksekliği sınırlıdır; uzun sonuçlar içinde dikey olarak kaydırılır. Kopyalama metnin tamamını korur. Sonuç simgesinin köşeleri yuvarlatılmıştır. Metin tanıma sonuçları ve ayarlardaki kaydırma kenarları giderek bulanıklaşır; başa veya sona kaydırıldığında ilk veya son satır net görünür. Dinamik Ada içindeki posta listeleri, not listeleri ve not düzenleyicileri de aynı yumuşak kaydırma kenarlarını kullanır. Bulanık metin, belirgin bir ayırıcı çizgi veya keskin bir kesilme olmadan arka plana doğru yumuşakça kaybolur.
 
 Oklar varsayılan olarak “Sivrilen” stilini kullanır. Stil seçicisinde solda “Sivrilen”, sağda “Çizgi” bulunur.
 

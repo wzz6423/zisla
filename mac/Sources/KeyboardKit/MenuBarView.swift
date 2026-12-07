@@ -327,7 +327,7 @@ private struct MenuBarFooter: View {
             Button(AppLocalization.text("收起"), action: onDismiss)
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
-            Button(AppLocalization.text("退出")) { NSApplication.shared.terminate(nil) }
+            Button(AppLocalization.text("退出")) { ApplicationTermination.request() }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
         }

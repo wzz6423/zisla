@@ -8,6 +8,27 @@ import XCTest
 @MainActor
 @Suite(.serialized)
 struct MailHTMLViewTests {
+    @Test
+    func liveMailBodyFadesBothClippedEdgesAndKeepsReachedEdgesClear() async throws {
+        let webView = makeWebView()
+        let window = NSWindow(contentRect: webView.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = webView
+        defer { webView.stopLoading(); window.contentView = nil; window.close() }
+        try await load("<div style='height: 1200px; background: #f0d9b5'>Fixture message</div>", in: webView)
+        _ = try await webView.evaluateJavaScript("window.scrollTo(0, 150)")
+        _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: false, bottomHidden: false)
+        try await WebScrollEdgeBlurTestSupport.expectPaintedFade(in: webView, topFaded: true, bottomFaded: true)
+
+        _ = try await webView.evaluateJavaScript("window.scrollTo(0, 0)")
+        _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: true, bottomHidden: false)
+        try await WebScrollEdgeBlurTestSupport.expectPaintedFade(in: webView, topFaded: false, bottomFaded: true)
+
+        _ = try await webView.evaluateJavaScript("window.scrollTo(0, document.documentElement.scrollHeight)")
+        _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: false, bottomHidden: true)
+        try await WebScrollEdgeBlurTestSupport.expectPaintedFade(in: webView, topFaded: true, bottomFaded: false)
+    }
+
     @Test(arguments: ["", "<p>Short message</p>", "<div style='height: 1200px'>Long message</div>"])
     func messageScrollbarsStayThinWithoutChangingContentOrScrollPosition(html: String) async throws {
         let webView = makeWebView()

@@ -362,6 +362,28 @@ struct ScreenshotCaptureCoordinateTests {
     }
 
     @Test
+    func defaultWindowFilteringExcludesThisApplicationAndKeepsExternalWindows() {
+        let ownProcessIdentifier = ProcessInfo.processInfo.processIdentifier
+        let externalWindow = CGRect(x: 20, y: 20, width: 200, height: 120)
+        let candidates = [
+            ScreenshotWindowCandidate(
+                rect: CGRect(x: 0, y: 0, width: 800, height: 600),
+                layer: 0,
+                alpha: 1,
+                ownerProcessIdentifier: ownProcessIdentifier
+            ),
+            ScreenshotWindowCandidate(
+                rect: externalWindow,
+                layer: 0,
+                alpha: 1,
+                ownerProcessIdentifier: pid_t.max
+            ),
+        ]
+
+        #expect(ScreenshotSnapTargetProvider.filteredWindowRects(candidates) == [externalWindow])
+    }
+
+    @Test
     func windowCandidatesRejectNearFullDisplayWindowsWhenFilteringForSnapping() {
         let displayBounds = CGRect(x: 0, y: 0, width: 1_920, height: 1_080)
         let candidates = [

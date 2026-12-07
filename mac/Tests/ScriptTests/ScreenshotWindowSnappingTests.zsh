@@ -56,7 +56,7 @@ func window(_ rect: CGRect, layer: Int = 0, alpha: Double = 1, owner: pid_t) -> 
         }
         let bounds = CGDisplayBounds(display)
         let settings = CGRect(x: bounds.minX + 100, y: bounds.minY + 100, width: 320, height: 200)
-        let external = CGRect(x: bounds.minX + 60, y: bounds.minY + 60, width: 480, height: 320)
+        let external = CGRect(x: bounds.minX + 500, y: bounds.minY + 400, width: 480, height: 320)
         let ownProcess = ProcessInfo.processInfo.processIdentifier
         let query: (NSScreen) -> [CGRect] = ''' + default_query + r'''
         let localSettings = ScreenshotSnapTargetGeometry.localRect(settings, in: bounds)!
@@ -66,27 +66,36 @@ func window(_ rect: CGRect, layer: Int = 0, alpha: Double = 1, owner: pid_t) -> 
         let rects = query(screen)
         require(ScreenshotSnapTargetGeometry.target(
             at: CGPoint(x: localSettings.midX, y: localSettings.midY), in: rects
-        ) == localSettings, "Default selection must snap to its own settings window instead of the window behind it")
-        require(rects == [localSettings, localExternal], "Both local and external regular windows must be selectable")
-        print("PASS: default selection includes the settings window and external windows")
+        ) == nil, "The settings window must not become its own screenshot snap target")
+        require(ScreenshotSnapTargetGeometry.target(
+            at: CGPoint(x: localExternal.midX, y: localExternal.midY), in: rects
+        ) == localExternal, "An external regular window must remain selectable")
+        require(rects == [localExternal], "Only external regular windows must be selectable")
+        print("PASS: settings is excluded and external windows remain selectable")
 
         windowInfo = [
             window(bounds, layer: NSWindow.Level.screenSaver.rawValue, owner: ownProcess),
             window(settings, layer: NSWindow.Level.floating.rawValue, owner: ownProcess),
-            window(bounds, owner: ownProcess),
-            window(settings, alpha: 0.01, owner: ownProcess),
-            window(CGRect(x: bounds.minX + 10, y: bounds.minY + 10, width: 39, height: 30), owner: ownProcess),
-            window(CGRect(x: bounds.minX + 10, y: bounds.minY + 10, width: 40, height: 29), owner: ownProcess),
+            window(bounds, owner: ownProcess + 1),
+            window(settings, alpha: 0.01, owner: ownProcess + 1),
+            window(CGRect(x: bounds.minX + 10, y: bounds.minY + 10, width: 39, height: 30), owner: ownProcess + 1),
+            window(CGRect(x: bounds.minX + 10, y: bounds.minY + 10, width: 40, height: 29), owner: ownProcess + 1),
             window(settings, owner: ownProcess),
+            window(external, owner: ownProcess + 1),
         ]
-        require(query(screen) == [localSettings], "Selection/island overlays, invisible, full-display and tiny windows must stay excluded")
+        require(query(screen) == [localExternal], "Selection/island overlays, invisible, full-display and tiny windows must stay excluded")
         require(ScreenshotSnapTargetGeometry.target(at: .zero, in: query(screen)) == nil,
-            "A point outside the settings window must not snap to an overlay")
+            "A point outside a regular window must not snap to an overlay")
         print("PASS: overlay and visibility filters remain effective")
 
-        windowInfo = [window(settings, owner: ownProcess), window(external, owner: ownProcess + 1)]
-        require(ScreenshotSnapTargetProvider.windowRects(on: screen, excludingProcessIdentifier: ownProcess)
-            == [localExternal], "Explicit process exclusion must remain available")
+        let candidates = [
+            ScreenshotWindowCandidate(rect: settings, layer: 0, alpha: 1, ownerProcessIdentifier: ownProcess),
+            ScreenshotWindowCandidate(rect: external, layer: 0, alpha: 1, ownerProcessIdentifier: ownProcess + 1),
+        ]
+        require(ScreenshotSnapTargetProvider.filteredWindowRects(
+            candidates,
+            excludingProcessIdentifier: ownProcess
+        ) == [external], "Explicit process exclusion must remain available")
         print("PASS: explicit process exclusion is preserved")
 
         windowInfo = [[:], [kCGWindowBounds as String: "invalid"]]

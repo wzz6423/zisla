@@ -306,6 +306,7 @@ test('studio editing shortcuts and mail scrolling guidance are translated, rende
   assert.match(english.help.guides.capture.steps[0], /wrap long lines\. The dialog has a maximum height; longer results scroll vertically inside it\. Copy preserves the complete text/);
   assert.match(english.help.guides.capture.steps[0], /icon has rounded corners.*Scroll edges in OCR results and settings blur progressively/);
   assert.match(english.help.guides.capture.steps[0], /Dynamic Island mail lists, note lists and note editors use the same soft scroll edges/);
+  assert.match(english.help.guides.capture.steps[0], /fades smoothly into the background, without a visible divider or hard clipping/);
   assert.match(english.showcase.modules.mail.caption, /mail list scrolls vertically only/);
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale);
@@ -335,6 +336,22 @@ test('studio editing shortcuts and mail scrolling guidance are translated, rende
       assert.notEqual(capture.steps[0], english.help.guides.capture.steps[0], `${locale}: translated recognition`);
       assert.notEqual(mail, english.showcase.modules.mail.caption, `${locale}: translated mail`);
     }
+  }
+});
+
+test('settings quit persistence guidance is authored, rendered and documented in every language', () => {
+  const englishQuit = english.help.preferences.at(-1);
+  assert.match(englishQuit, /Choose Quit.*typing statistics and Daily Briefing.*If saving fails, the app stays open/);
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale)?.help?.preferences?.at(-1);
+    assert.equal(typeof authored, 'string', `${locale}: authors quit guidance`);
+    assert.equal(authored, site.getSiteContent(locale).help.preferences.at(-1), `${locale}: no quit guidance fallback`);
+    if (locale !== 'en') assert.notEqual(authored, englishQuit, `${locale}: translates quit guidance`);
+    const path = locale === 'en' ? 'mac/README.md' : locale === 'zh-Hans' ? 'mac/README.zh-CN.md'
+      : `docs/locales/${locale}/mac/README.md`;
+    const markdown = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+    assert.ok(markdown.includes(authored), `${locale}: documents quit persistence`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(authored)), `${locale}: renders quit guidance`);
   }
 });
 
@@ -1020,7 +1037,7 @@ test('current release describes source grouping, cleanup, HDR and saved preferen
   assert.match(english.showcase.modules.aiMonitor.caption, /account regions independently.*daily usage records/i);
   assert.match(english.extensions.features.recording.description, /HDR on compatible devices.*media imports from the shelf/);
   assert.match(english.extensions.features.permissions.description, /status refreshes after access is granted/);
-  assert.match(english.extensions.features.capture.description, /settings window/);
+  assert.match(english.extensions.features.capture.description, /Screenshot window snapping excludes zisla’s own windows, including Settings/);
   assert.match(english.extensions.features.windowPreviews.description, /duplicate windows.*context menus/);
   assert.match(english.extensions.features.copyAssistant.description, /here-documents/);
   assert.match(english.extensions.features.copyAssistant.description, /Quick Notes and clipboard history.*Match Priority.*Quick Notes First or Clipboard First/);

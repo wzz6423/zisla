@@ -190,8 +190,16 @@ public enum ThinScrollChrome {
       const update = () => {
         const root = document.scrollingElement;
         if (!root) return;
-        top.hidden = root.scrollTop <= 0.5;
-        bottom.hidden = root.scrollTop + root.clientHeight >= root.scrollHeight - 0.5;
+        const hasContentAbove = root.scrollTop > 0.5;
+        const hasContentBelow = root.scrollTop + root.clientHeight < root.scrollHeight - 0.5;
+        top.hidden = !hasContentAbove;
+        bottom.hidden = !hasContentBelow;
+        const topStops = hasContentAbove ? 'transparent 0px, black 24px' : 'black 0px';
+        const bottomStops = hasContentBelow ? 'transparent 100%' : 'black 100%';
+        root.style.webkitMaskImage = `linear-gradient(to bottom, ${topStops}, black calc(100% - 24px), ${bottomStops})`;
+        root.style.webkitMaskSize = `100% ${root.clientHeight}px`;
+        root.style.webkitMaskPosition = `0 ${root.scrollTop}px`;
+        root.style.webkitMaskRepeat = 'no-repeat';
       };
       window.addEventListener('scroll', update, { passive: true });
       window.addEventListener('resize', update, { passive: true });
@@ -287,7 +295,12 @@ final class ScrollEdgeBlurFilter: CIFilter {
         blur.inputImage = inputImage
         blur.mask = mask.outputImage!.cropped(to: contentRect)
         blur.radius = Float(8 * scale)
-        return blur.outputImage
+        // Blur alone leaves an opaque strip where the viewport clips text and row backgrounds.
+        let fade = CIFilter.blendWithMask()
+        fade.inputImage = CIImage(color: .clear).cropped(to: extent)
+        fade.backgroundImage = blur.outputImage
+        fade.maskImage = blur.mask
+        return fade.outputImage?.cropped(to: extent)
     }
 }
 

@@ -10,6 +10,8 @@ Les cibles Swift, l'identifiant du paquet, le dossier de données locales et `zi
 
 macOS 14 et versions ultérieures sont pris en charge. macOS 26 utilise Liquid Glass ; macOS 14/15 utilisent le matériau natif du système.
 
+Choisissez Quitter en bas de la barre latérale des réglages. Les statistiques de frappe et les activités du bilan quotidien en attente sont enregistrées avant la fermeture. Si l’enregistrement échoue, l’application reste ouverte pour vous permettre de réessayer.
+
 ## Fonctionnalités
 
 ### 12 modules de l'îlot
@@ -111,7 +113,7 @@ Réglages → Emplacement d'enregistrement sélectionne des dossiers distincts p
 
 ### Raccourcis et conservation des captures d'écran
 
-Les résultats de reconnaissance de texte gardent un espace sous l’icône et de chaque côté, avec un retour à la ligne pour les longues lignes. La hauteur de la fenêtre est limitée ; les résultats longs défilent verticalement à l’intérieur. La copie conserve le texte intégral. L’icône du résultat a des coins arrondis. Les bords de défilement des résultats de reconnaissance et des réglages deviennent progressivement flous ; au début ou à la fin, la première ou la dernière ligne redevient nette. Les listes de courriels et de notes ainsi que les éditeurs de notes de l’îlot dynamique utilisent les mêmes bords de défilement doux.
+Les résultats de reconnaissance de texte gardent un espace sous l’icône et de chaque côté, avec un retour à la ligne pour les longues lignes. La hauteur de la fenêtre est limitée ; les résultats longs défilent verticalement à l’intérieur. La copie conserve le texte intégral. L’icône du résultat a des coins arrondis. Les bords de défilement des résultats de reconnaissance et des réglages deviennent progressivement flous ; au début ou à la fin, la première ou la dernière ligne redevient nette. Les listes de courriels et de notes ainsi que les éditeurs de notes de l’îlot dynamique utilisent les mêmes bords de défilement doux. Le texte flouté s’estompe aussi progressivement dans le fond, sans séparation visible ni coupure nette.
 
 Les flèches utilisent le style « Effilé » par défaut. Le sélecteur affiche « Effilé » à gauche et « Ligne » à droite.
 

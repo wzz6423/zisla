@@ -14,7 +14,7 @@ struct RichNoteEditorTests {
         var changes = 0
         let saved = HTMLChangeCapture()
         let hosting = NSHostingView(rootView: RichNoteEditor(
-            html: "<div style='height: 1200px'><b>Fixture note</b></div>", command: nil,
+            html: "<div style='height: 1200px; background: white'><b>Fixture note</b></div>", command: nil,
             isEditable: true, onChange: { html, _ in changes += 1; saved.html = html }
         ))
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 320, height: 240),
@@ -26,6 +26,7 @@ struct RichNoteEditorTests {
         try await waitUntilEditorIsReady(in: webView)
         let initialEdges = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: true, bottomHidden: false)
         WebScrollEdgeBlurTestSupport.expectProgressiveBlur(initialEdges)
+        try await WebScrollEdgeBlurTestSupport.expectPaintedFade(in: webView, topFaded: false, bottomFaded: true)
         let result = try #require(await webView.evaluateJavaScript("""
         (() => {
           const root = document.documentElement;
@@ -45,6 +46,7 @@ struct RichNoteEditorTests {
         #expect(result["offset"] as? Double == 150)
         #expect(result["text"] as? String == "Fixture note")
         _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: false, bottomHidden: false)
+        try await WebScrollEdgeBlurTestSupport.expectPaintedFade(in: webView, topFaded: true, bottomFaded: true)
         let preserved = try #require(await webView.evaluateJavaScript("""
         ({ selection: window.getSelection().toString(), offset:window.scrollY,
            html:document.getElementById('editor').innerHTML,
@@ -58,6 +60,7 @@ struct RichNoteEditorTests {
         _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: false, bottomHidden: true)
         _ = try await webView.evaluateJavaScript("window.scrollTo(0, 0)")
         _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: true, bottomHidden: false)
+        try await WebScrollEdgeBlurTestSupport.expectPaintedFade(in: webView, topFaded: false, bottomFaded: true)
         #expect(changes == 0, "Scrollbar styling and scrolling must not modify the Notes document")
         _ = try await webView.evaluateJavaScript("window.zisla.exec('insertText', 'Edited note')")
         let savedHTML = try await waitForCapturedHTML(in: saved)

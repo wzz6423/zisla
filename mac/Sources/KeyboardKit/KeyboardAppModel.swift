@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import ZislaKit
 
 enum KeyboardMonitoringState: Equatable {
     case stopped
@@ -427,7 +428,7 @@ final class KeyboardAppModel: ObservableObject {
             guard let self, let application else { return }
             let persisted = await flushTypingStatsBeforeTermination()
             isPreparingStatsTermination = false
-            application.reply(toApplicationShouldTerminate: persisted)
+            ApplicationTermination.reply(toApplicationShouldTerminate: application, shouldTerminate: persisted)
         }
         return .terminateLater
     }

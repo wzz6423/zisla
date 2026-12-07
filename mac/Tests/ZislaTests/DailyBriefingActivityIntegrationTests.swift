@@ -208,7 +208,7 @@ struct DailyBriefingActivityIntegrationTests {
         let application = try String(contentsOf: root.appendingPathComponent("Sources/Zisla/ZislaApp.swift"), encoding: .utf8)
         #expect(application.contains("model.dailyBriefing.setScreenLocked(locked)"))
         let keyboard = try String(contentsOf: root.appendingPathComponent("Sources/KeyboardKit/KeyboardAppModel.swift"), encoding: .utf8)
-        #expect(keyboard.contains("application.reply(toApplicationShouldTerminate: persisted)"))
+        #expect(keyboard.contains("ApplicationTermination.reply(toApplicationShouldTerminate: application, shouldTerminate: persisted)"))
         let editor = try String(contentsOf: root.appendingPathComponent("Sources/KeyboardKit/SoundPackEditorWindowController.swift"), encoding: .utf8)
         #expect(editor.contains("cleaned = await self.appModel?.flushTypingStatsBeforeTermination() ?? true"))
         #expect(editor.contains("if !cleaned {\n                    self.allowsNextClose = true\n                    self.window?.performClose(nil)"))

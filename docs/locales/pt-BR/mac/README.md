@@ -10,6 +10,8 @@ Os targets Swift, o identificador do pacote, o diretório de dados locais e `zis
 
 O macOS 14 e versões posteriores são compatíveis. O macOS 26 usa Liquid Glass; o macOS 14/15 usa o material nativo do sistema como alternativa.
 
+Escolha Sair na parte inferior da barra lateral dos Ajustes. As estatísticas de digitação e as atividades do resumo diário pendentes são salvas antes de fechar. Se não for possível salvar, o app permanece aberto para você tentar novamente.
+
 ## Recursos
 
 ### 12 módulos da ilha
@@ -111,7 +113,7 @@ Ajustes → Local de salvamento seleciona pastas separadas para downloads, captu
 
 ### Atalhos e armazenamento de capturas
 
-Os resultados do reconhecimento de texto deixam espaço abaixo do ícone e dos dois lados, e quebram linhas longas. A janela tem uma altura máxima; resultados longos podem ser rolados verticalmente dentro dela. A cópia preserva o texto completo. O ícone do resultado tem cantos arredondados. As bordas de rolagem dos resultados do reconhecimento e dos ajustes ficam desfocadas gradualmente; ao chegar ao início ou ao fim, a primeira ou a última linha fica nítida. As listas de e-mails e notas e os editores de notas da Ilha Dinâmica usam as mesmas bordas suaves de rolagem.
+Os resultados do reconhecimento de texto deixam espaço abaixo do ícone e dos dois lados, e quebram linhas longas. A janela tem uma altura máxima; resultados longos podem ser rolados verticalmente dentro dela. A cópia preserva o texto completo. O ícone do resultado tem cantos arredondados. As bordas de rolagem dos resultados do reconhecimento e dos ajustes ficam desfocadas gradualmente; ao chegar ao início ou ao fim, a primeira ou a última linha fica nítida. As listas de e-mails e notas e os editores de notas da Ilha Dinâmica usam as mesmas bordas suaves de rolagem. O texto desfocado também desaparece suavemente no fundo, sem uma linha divisória visível ou corte abrupto.
 
 As setas usam o estilo “Afunilado” por padrão. O seletor de estilo mostra “Afunilado” à esquerda e “Linha” à direita.
 

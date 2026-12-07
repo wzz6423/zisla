@@ -1,3 +1,4 @@
+import AppKit
 import Testing
 import WebKit
 
@@ -16,6 +17,9 @@ enum WebScrollEdgeBlurTestSupport {
               return { topHidden: top.hidden, bottomHidden: bottom.hidden,
                        topY: top.getBoundingClientRect().top, bottomY: bottom.getBoundingClientRect().bottom,
                        viewport: innerHeight, offset: scrollY, height: document.documentElement.scrollHeight,
+                       mask: getComputedStyle(document.documentElement).webkitMaskImage,
+                       maskSize: parseFloat(getComputedStyle(document.documentElement).webkitMaskSize.split(' ').pop()),
+                       maskPosition: parseFloat(getComputedStyle(document.documentElement).webkitMaskPosition.split(' ').pop()),
                        pointerEvents: getComputedStyle(host).pointerEvents,
                        edgePointerEvents: [top, ...top.children].map(layer => getComputedStyle(layer).pointerEvents),
                        outsideEditor: !host.closest('#editor'),
@@ -25,6 +29,13 @@ enum WebScrollEdgeBlurTestSupport {
             """) as? [String: Any] {
                 lastState = String(describing: state)
                 if state["topHidden"] as? Bool == topHidden, state["bottomHidden"] as? Bool == bottomHidden {
+                    let mask = try #require(state["mask"] as? String)
+                    #expect(mask.contains("linear-gradient"))
+                    let transparentStops = mask.components(separatedBy: "rgba(0, 0, 0, 0)").count - 1
+                    #expect(transparentStops == (topHidden ? 0 : 1) + (bottomHidden ? 0 : 1),
+                            "Only clipped edges must receive a transparent fade stop")
+                    #expect(state["maskSize"] as? Double == state["viewport"] as? Double)
+                    #expect(state["maskPosition"] as? Double == state["offset"] as? Double)
                     if !topHidden { #expect(state["topY"] as? Double == 0) }
                     if !bottomHidden { #expect(state["bottomY"] as? Double == state["viewport"] as? Double) }
                     return state
@@ -33,6 +44,36 @@ enum WebScrollEdgeBlurTestSupport {
             try await Task.sleep(for: .milliseconds(10))
         }
         throw EdgeStateError.didNotSettle(topHidden: topHidden, bottomHidden: bottomHidden, actual: lastState)
+    }
+
+    static func expectPaintedFade(in webView: WKWebView, topFaded: Bool, bottomFaded: Bool) async throws {
+        let image = try await webView.takeSnapshot(configuration: nil)
+        let bitmap = try #require(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
+        let scale = CGFloat(bitmap.pixelsHigh) / webView.bounds.height
+        let x = bitmap.pixelsWide / 2
+        func alpha(at distanceFromTop: CGFloat) throws -> CGFloat {
+            let y = min(bitmap.pixelsHigh - 1, max(0, Int((distanceFromTop * scale).rounded())))
+            return try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB)?.alphaComponent)
+        }
+        let center = try alpha(at: webView.bounds.height / 2)
+        let topEdge = try alpha(at: 14)
+        let topMiddle = try alpha(at: 20)
+        let bottomEdge = try alpha(at: webView.bounds.height - 14)
+        let bottomMiddle = try alpha(at: webView.bounds.height - 20)
+        if topFaded {
+            #expect(topEdge + 0.1 < topMiddle && topMiddle + 0.1 < center,
+                    "The live scroll surface must fade the clipped top content progressively: \(topEdge), \(topMiddle), \(center)")
+        } else {
+            #expect(topEdge > 0.95 && center > 0.95,
+                    "The reached top edge must remain fully clear: \(topEdge), \(center)")
+        }
+        if bottomFaded {
+            #expect(bottomEdge + 0.1 < bottomMiddle && bottomMiddle + 0.1 < center,
+                    "The live scroll surface must fade the clipped bottom content progressively: \(bottomEdge), \(bottomMiddle), \(center)")
+        } else {
+            #expect(bottomEdge > 0.95 && center > 0.95,
+                    "The reached bottom edge must remain fully clear: \(bottomEdge), \(center)")
+        }
     }
 
     static func expectProgressiveBlur(_ state: [String: Any]) {

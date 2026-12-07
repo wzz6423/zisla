@@ -10,6 +10,8 @@ Target Swift, ID bundle, direktori data lokal, dan `zislactl` memakai pengenal z
 
 macOS 14 dan lebih baru didukung. macOS 26 memakai Liquid Glass; macOS 14/15 memakai material sistem native sebagai alternatif.
 
+Pilih Keluar di bagian bawah bilah samping Pengaturan. Statistik pengetikan dan aktivitas ringkasan harian yang tertunda disimpan sebelum aplikasi ditutup. Jika penyimpanan gagal, aplikasi tetap terbuka agar Anda dapat mencoba lagi.
+
 ## Fitur
 
 ### 12 modul pulau
@@ -111,7 +113,7 @@ Pengaturan → Lokasi Simpan memilih folder terpisah untuk unduhan, tangkapan, g
 
 ### Pintasan dan penyimpanan tangkapan
 
-Hasil pengenalan teks menyisakan ruang di bawah ikon dan di kedua sisi, serta membungkus baris panjang. Dialog memiliki batas tinggi; hasil yang panjang dapat digulir secara vertikal di dalamnya. Penyalinan mempertahankan teks lengkap. Ikon hasil memiliki sudut membulat. Tepi gulir pada hasil pengenalan teks dan pengaturan menjadi buram secara bertahap; gulir ke awal atau akhir agar baris pertama atau terakhir terlihat jelas. Daftar email, daftar catatan, dan editor catatan di Dynamic Island menggunakan tepi gulir lembut yang sama.
+Hasil pengenalan teks menyisakan ruang di bawah ikon dan di kedua sisi, serta membungkus baris panjang. Dialog memiliki batas tinggi; hasil yang panjang dapat digulir secara vertikal di dalamnya. Penyalinan mempertahankan teks lengkap. Ikon hasil memiliki sudut membulat. Tepi gulir pada hasil pengenalan teks dan pengaturan menjadi buram secara bertahap; gulir ke awal atau akhir agar baris pertama atau terakhir terlihat jelas. Daftar email, daftar catatan, dan editor catatan di Dynamic Island menggunakan tepi gulir lembut yang sama. Teks yang diburamkan juga memudar dengan halus ke latar belakang, tanpa garis pemisah yang jelas atau potongan tajam.
 
 Panah menggunakan gaya “Meruncing” secara bawaan. Pemilih gaya menampilkan “Meruncing” di kiri dan “Garis” di kanan.
 

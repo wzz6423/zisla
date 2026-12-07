@@ -107,12 +107,14 @@ struct ScrollEdgeBlurTests {
                 var pixels = [UInt8](repeating: 0, count: Int(16 * scale) * 4)
                 let rowBytes = pixels.count
                 context.render(output, toBitmap: &pixels, rowBytes: rowBytes, bounds: CGRect(
-                    x: origin.x + 100 * scale, y: origin.y + height * scale, width: 16 * scale, height: 1
+                    x: origin.x + 100 * scale, y: origin.y + height * scale - 0.5, width: 16 * scale, height: 1
                 ), format: .RGBA8, colorSpace: nil)
                 return pixels
             }
             func contrast(_ pixels: [UInt8]) -> Double {
-                let intensities = stride(from: 0, to: pixels.count, by: 4).map { Double(pixels[$0]) / 255 }
+                let intensities = stride(from: 0, to: pixels.count, by: 4).map {
+                    Double(pixels[$0]) / max(1, Double(pixels[$0 + 3]))
+                }
                 return intensities.max()! - intensities.min()!
             }
             let center = row(at: 128)
@@ -121,12 +123,37 @@ struct ScrollEdgeBlurTests {
             #expect(contrast(center) > 0.9, "The center must retain its original detail")
             #expect(contrast(transition) < contrast(center) - 0.1)
             #expect(contrast(edge) < contrast(transition) - 0.02,
-                    "The edge must become more blurred, not merely change opacity")
+                    "Detail must blur progressively even after accounting for the edge fade")
             #expect(contrast(row(at: 32)) > 0.9, "Pixels outside the content viewport must not blur")
-            for pixels in [center, transition, edge] {
-                #expect(stride(from: 3, to: pixels.count, by: 4).allSatisfy { pixels[$0] >= 250 },
-                        "The detail loss must come from blur rather than a transparency mask")
+            #expect(center[3] >= 240, "The center must remain fully visible")
+            #expect(transition[3] < center[3] && transition[3] > edge[3])
+            #expect(edge[3] < 50, "Clipped text and row backgrounds must disappear before the viewport boundary")
+            #expect(row(at: 32)[3] >= 250, "The fade must not affect pixels outside the viewport")
+            let oppositeEdge = row(at: 128 - height / 2 + 2)
+            #expect(oppositeEdge[3] < 50, "The bottom edge must blend out as smoothly as the top edge")
+            let topOnly = ScrollEdgeBlurFilter(geometry: .init(
+                viewSize: geometry.viewSize, contentRect: geometry.contentRect, top: false, bottom: true
+            ))
+            topOnly.inputImage = filter.inputImage
+            let clearTop = try #require(topOnly.outputImage)
+            func alpha(_ image: CIImage, at y: CGFloat) -> UInt8 {
+                var pixel = [UInt8](repeating: 0, count: 4)
+                context.render(image, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(
+                    x: origin.x + 100 * scale, y: origin.y + y * scale - 0.5, width: 1, height: 1
+                ), format: .RGBA8, colorSpace: nil)
+                return pixel[3]
             }
+            #expect(alpha(clearTop, at: 128 + height / 2 - 2) >= 240,
+                    "The top must become fully clear when scrolling reaches it")
+            #expect(alpha(clearTop, at: 128 + height / 2 - min(24, height / 2) / 2) >= 240,
+                    "Reaching the top must remove its fade band without changing center opacity")
+            let bottomOnly = ScrollEdgeBlurFilter(geometry: .init(
+                viewSize: geometry.viewSize, contentRect: geometry.contentRect, top: true, bottom: false
+            ))
+            bottomOnly.inputImage = filter.inputImage
+            let clearBottom = try #require(bottomOnly.outputImage)
+            #expect(alpha(clearBottom, at: 128 - height / 2 + 2) >= 240,
+                    "The bottom must become fully clear when scrolling reaches it")
             let copy = try #require(filter.copy() as? ScrollEdgeBlurFilter)
             #expect(copy.geometry == geometry && copy.inputImage?.extent == filter.inputImage?.extent)
         }
@@ -140,7 +167,21 @@ struct ScrollEdgeBlurTests {
         )
         defer { panel.close() }
         panel.resultView.layoutSubtreeIfNeeded()
-        #expect(panel.resultView.scrollView.contentFilters.contains { $0 is ScrollEdgeBlurFilter })
+        let resultScroll = panel.resultView.scrollView
+        let resultText = try #require(resultScroll.documentView as? NSTextView)
+        let selection = NSRange(location: 2, length: 8)
+        resultText.setSelectedRange(selection)
+        let lastOffset = resultText.bounds.height - resultScroll.contentView.bounds.height
+        #expect(lastOffset > 0)
+        for (offset, top, bottom) in [(CGFloat.zero, false, true), (lastOffset / 2, true, true), (lastOffset, true, false)] {
+            resultScroll.contentView.scroll(to: CGPoint(x: 0, y: offset))
+            resultScroll.reflectScrolledClipView(resultScroll.contentView)
+            let filter = try #require(resultScroll.contentFilters.compactMap { $0 as? ScrollEdgeBlurFilter }.first)
+            #expect(filter.geometry.top == top && filter.geometry.bottom == bottom,
+                    "The actual OCR result must soften only the clipped edge and clear its reached endpoint")
+            #expect(resultText.selectedRange() == selection)
+            #expect(resultText.string == String(repeating: "A complete selectable result\n", count: 120))
+        }
         let host = NSHostingView(rootView: HStack {
             Sidebar().frame(width: 250)
             SettingsSearchScrollView(target: nil, resetID: "fixture") {
@@ -164,9 +205,50 @@ struct ScrollEdgeBlurTests {
             pending.append(contentsOf: view.subviews)
         }
         #expect(scrolls.count == 2)
+        let context = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull()])
         for scroll in scrolls {
-            #expect(scroll.contentFilters.contains { $0 is ScrollEdgeBlurFilter },
-                    "Both settings content and its independently scrolling sidebar must opt in")
+            let document = try #require(scroll.documentView)
+            let middle = max(0, document.bounds.midY - scroll.contentView.bounds.height / 2)
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: middle))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            let installed = try #require(scroll.contentFilters.compactMap { $0 as? ScrollEdgeBlurFilter }.first)
+            let geometry = installed.geometry
+            #expect(geometry.top && geometry.bottom,
+                    "Both settings content and its independently scrolling sidebar must track both clipped edges")
+            let checker = CIFilter.checkerboardGenerator()
+            checker.center = .zero
+            checker.color0 = .black
+            checker.color1 = .white
+            checker.width = 4
+            checker.sharpness = 1
+            let filter = ScrollEdgeBlurFilter(geometry: geometry)
+            filter.inputImage = try #require(checker.outputImage).cropped(to: CGRect(origin: .zero, size: geometry.viewSize))
+            let output = try #require(filter.outputImage)
+            let sourceExtent = try #require(filter.inputImage).extent
+            #expect(output.extent == sourceExtent, "The softened content must keep its original viewport bounds")
+            let scale = sourceExtent.width / geometry.viewSize.width
+            func alpha(at y: CGFloat) -> Double {
+                let pixelWidth = Int(16 * scale)
+                var pixels = [UInt8](repeating: 0, count: pixelWidth * 4)
+                context.render(output, toBitmap: &pixels, rowBytes: pixelWidth * 4, bounds: CGRect(
+                    x: sourceExtent.minX + (geometry.contentRect.midX - 8) * scale,
+                    y: sourceExtent.minY + y * scale - 0.5,
+                    width: CGFloat(pixelWidth),
+                    height: 1
+                ), format: .RGBA8, colorSpace: nil)
+                return stride(from: 3, to: pixels.count, by: 4).map { Double(pixels[$0]) }.reduce(0, +)
+                    / Double(pixelWidth * 255)
+            }
+            let fadeDepth = min(24, geometry.contentRect.height / 2)
+            let topEdge = alpha(at: geometry.contentRect.maxY - 2)
+            let topMiddle = alpha(at: geometry.contentRect.maxY - fadeDepth / 2)
+            let center = alpha(at: geometry.contentRect.midY)
+            let bottomMiddle = alpha(at: geometry.contentRect.minY + fadeDepth / 2)
+            let bottomEdge = alpha(at: geometry.contentRect.minY + 2)
+            #expect(topEdge + 0.05 < topMiddle && topMiddle + 0.05 < center,
+                    "Settings top fade must increase progressively: \(topEdge), \(topMiddle), \(center), \(output.extent), \(geometry)")
+            #expect(bottomEdge + 0.05 < bottomMiddle && bottomMiddle + 0.05 < center,
+                    "Settings bottom fade must increase progressively: \(bottomEdge), \(bottomMiddle), \(center), \(output.extent), \(geometry)")
         }
         #expect(!window.isVisible && !panel.isVisible)
     }

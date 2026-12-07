@@ -644,13 +644,6 @@ struct ScreenshotWindowCandidate: Equatable {
 
 enum ScreenshotSnapTargetProvider {
     static func windowRects(on screen: NSScreen) -> [CGRect] {
-        windowRects(on: screen, excludingProcessIdentifier: nil)
-    }
-
-    static func windowRects(
-        on screen: NSScreen,
-        excludingProcessIdentifier processIdentifier: pid_t?
-    ) -> [CGRect] {
         guard let displayID = ScreenshotCaptureService.displayID(for: screen),
               let windows = CGWindowListCopyWindowInfo(
                   [.optionOnScreenOnly, .excludeDesktopElements],
@@ -673,7 +666,6 @@ enum ScreenshotSnapTargetProvider {
         let localBounds = CGRect(origin: .zero, size: displayBounds.size)
         return filteredWindowRects(
             candidates,
-            excludingProcessIdentifier: processIdentifier,
             within: displayBounds
         )
         .compactMap { ScreenshotSnapTargetGeometry.localRect($0, in: displayBounds) }
@@ -682,7 +674,7 @@ enum ScreenshotSnapTargetProvider {
 
     static func filteredWindowRects(
         _ candidates: [ScreenshotWindowCandidate],
-        excludingProcessIdentifier processIdentifier: pid_t?,
+        excludingProcessIdentifier processIdentifier: pid_t? = ProcessInfo.processInfo.processIdentifier,
         within displayBounds: CGRect? = nil
     ) -> [CGRect] {
         candidates.compactMap { candidate in

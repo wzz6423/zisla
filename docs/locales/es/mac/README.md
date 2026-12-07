@@ -10,6 +10,8 @@ Los destinos Swift, el identificador del paquete, el directorio local y `zislact
 
 Se admite macOS 14 y posteriores. macOS 26 usa Liquid Glass; macOS 14/15 recurren al material nativo del sistema.
 
+Elige Salir en la parte inferior de la barra lateral de Ajustes. Las estadísticas de escritura y la actividad del informe diario pendientes se guardan antes de cerrar. Si el guardado falla, la app permanece abierta para que puedas reintentarlo.
+
 ## Funciones
 
 ### 12 módulos de la isla
@@ -111,7 +113,7 @@ Ajustes → Ubicación de guardado elige carpetas independientes para descargas,
 
 ### Atajos y almacenamiento de capturas
 
-Los resultados del reconocimiento de texto dejan espacio debajo del icono y a ambos lados, y ajustan las líneas largas. El diálogo tiene una altura máxima; los resultados largos se desplazan verticalmente dentro de él. La copia conserva el texto completo. El icono del resultado tiene esquinas redondeadas. Los bordes de desplazamiento de los resultados de reconocimiento y de los ajustes se desenfocan gradualmente; al llegar al principio o al final, la primera o la última línea se ve con claridad. Las listas de correo y de notas y los editores de notas de la Isla Dinámica usan los mismos bordes de desplazamiento suaves.
+Los resultados del reconocimiento de texto dejan espacio debajo del icono y a ambos lados, y ajustan las líneas largas. El diálogo tiene una altura máxima; los resultados largos se desplazan verticalmente dentro de él. La copia conserva el texto completo. El icono del resultado tiene esquinas redondeadas. Los bordes de desplazamiento de los resultados de reconocimiento y de los ajustes se desenfocan gradualmente; al llegar al principio o al final, la primera o la última línea se ve con claridad. Las listas de correo y de notas y los editores de notas de la Isla Dinámica usan los mismos bordes de desplazamiento suaves. El texto desenfocado también se desvanece suavemente hacia el fondo, sin una línea divisoria visible ni cortes bruscos.
 
 Las flechas usan «Cónico» de forma predeterminada. El selector de estilo muestra «Cónico» a la izquierda y «Línea» a la derecha.
 

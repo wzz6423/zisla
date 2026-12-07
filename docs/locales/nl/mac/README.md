@@ -10,6 +10,8 @@ Swift-targets, bundle-ID, lokale gegevensmap en `zislactl` gebruiken de zisla-id
 
 macOS 14 en later zijn ondersteund. macOS 26 gebruikt Liquid Glass; macOS 14/15 gebruiken het native systeemmateriaal.
 
+Kies Stop onderaan de zijbalk van Instellingen. Openstaande typestatistieken en activiteiten voor het dagoverzicht worden opgeslagen voordat de app sluit. Als het opslaan mislukt, blijft de app open zodat je het opnieuw kunt proberen.
+
 ## Functies
 
 ### 12 eilandmodules
@@ -111,7 +113,7 @@ Instellingen → Opslaglocatie biedt afzonderlijke mappen voor downloads, scherm
 
 ### Schermafbeeldingstoetsen en bewaren
 
-Resultaten van tekstherkenning houden ruimte onder het pictogram en aan beide kanten, en laten lange regels doorlopen op een nieuwe regel. Het venster heeft een maximale hoogte; langere resultaten kunnen daarin verticaal worden gescrold. Kopiëren behoudt de volledige tekst. Het resultaatpictogram heeft afgeronde hoeken. De scrollranden van tekstherkenningsresultaten en instellingen vervagen geleidelijk; aan het begin of einde is de eerste of laatste regel weer scherp leesbaar. Maillijsten, notitielijsten en notitie-editors in het Dynamic Island gebruiken dezelfde zachte scrollranden.
+Resultaten van tekstherkenning houden ruimte onder het pictogram en aan beide kanten, en laten lange regels doorlopen op een nieuwe regel. Het venster heeft een maximale hoogte; langere resultaten kunnen daarin verticaal worden gescrold. Kopiëren behoudt de volledige tekst. Het resultaatpictogram heeft afgeronde hoeken. De scrollranden van tekstherkenningsresultaten en instellingen vervagen geleidelijk; aan het begin of einde is de eerste of laatste regel weer scherp leesbaar. Maillijsten, notitielijsten en notitie-editors in het Dynamic Island gebruiken dezelfde zachte scrollranden. De vervaagde tekst vloeit ook geleidelijk over in de achtergrond, zonder zichtbare scheidslijn of harde afsnijding.
 
 Pijlen gebruiken standaard de stijl ‘Taps’. De stijlkiezer toont ‘Taps’ links en ‘Lijn’ rechts.
 

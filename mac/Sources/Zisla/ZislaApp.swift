@@ -361,7 +361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func applicationDidFinishLaunching(_ notification: Notification) {
         LegacyAppDataMigration.migrateUserDefaults()
         guard acquireSingleInstance() else {
-            NSApp.terminate(nil)
+            ApplicationTermination.request()
             return
         }
         NSApp.setActivationPolicy(.accessory)
@@ -1085,9 +1085,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func applicationShouldTerminate(
         _ application: NSApplication
     ) -> NSApplication.TerminateReply {
-        if let screenRecordingController, !screenRecordingController.prepareToTerminate() { return .terminateCancel }
-        guard let runningModel else { return .terminateNow }
-        return runningModel.keyboardSound.applicationShouldTerminate(application)
+        let reply: NSApplication.TerminateReply
+        if let screenRecordingController, !screenRecordingController.prepareToTerminate() {
+            reply = .terminateCancel
+        } else if let runningModel {
+            reply = runningModel.keyboardSound.applicationShouldTerminate(application)
+        } else {
+            reply = .terminateNow
+        }
+        ApplicationTermination.receivedTerminationReply(reply)
+        return reply
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -2423,7 +2430,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc private func quit() {
-        NSApp.terminate(nil)
+        ApplicationTermination.request()
     }
 
     /// A menu-bar app can otherwise be launched repeatedly from Xcode or
