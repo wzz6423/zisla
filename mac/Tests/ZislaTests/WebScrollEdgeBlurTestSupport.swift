@@ -58,9 +58,12 @@ enum WebScrollEdgeBlurTestSupport {
         let center = try alpha(at: webView.bounds.height / 2)
         let topEdge = try alpha(at: 14)
         let topMiddle = try alpha(at: 20)
+        let topInner = try alpha(at: 32)
         let bottomEdge = try alpha(at: webView.bounds.height - 14)
         let bottomMiddle = try alpha(at: webView.bounds.height - 20)
+        let bottomInner = try alpha(at: webView.bounds.height - 32)
         if topFaded {
+            #expect(topInner + 0.1 < center, "The painted top transition must extend beyond the old 24-point strip")
             #expect(topEdge + 0.1 < topMiddle && topMiddle + 0.1 < center,
                     "The live scroll surface must fade the clipped top content progressively: \(topEdge), \(topMiddle), \(center)")
         } else {
@@ -68,6 +71,7 @@ enum WebScrollEdgeBlurTestSupport {
                     "The reached top edge must remain fully clear: \(topEdge), \(center)")
         }
         if bottomFaded {
+            #expect(bottomInner + 0.1 < center, "The painted bottom transition must extend beyond the old 24-point strip")
             #expect(bottomEdge + 0.1 < bottomMiddle && bottomMiddle + 0.1 < center,
                     "The live scroll surface must fade the clipped bottom content progressively: \(bottomEdge), \(bottomMiddle), \(center)")
         } else {

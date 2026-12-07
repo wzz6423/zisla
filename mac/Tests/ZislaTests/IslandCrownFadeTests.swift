@@ -51,6 +51,14 @@ struct IslandCrownFadeTests {
         #expect(steepestSlope > linearSlope * 1.15)
     }
 
+    @Test
+    func adjacentBlendSegmentsDoNotCreateVisibleDensityBands() {
+        let slopes = Self.segmentSlopes()
+        let largestJump = zip(slopes, slopes.dropFirst()).map { abs($0 - $1) }.max() ?? 0
+        #expect(largestJump < Self.overallSlope() * 0.2,
+                "Coarse straight gradient segments must not introduce horizontal slope breaks")
+    }
+
     @MainActor
     @Test(arguments: CrownConfiguration.allCases, [1.0, 2.0])
     func renderedCrownPreservesItsSolidAndBlendHeights(configuration: CrownConfiguration, scale: CGFloat) throws {

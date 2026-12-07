@@ -92,6 +92,29 @@ struct RichNoteEditorTests {
     }
 
     @Test
+    func shortViewportKeepsAClearCenterBetweenItsWiderEdgeFades() async throws {
+        let hosting = NSHostingView(rootView: RichNoteEditor(
+            html: "<div style='height: 1200px; background: white'>Fixture note</div>", command: nil,
+            isEditable: true, onChange: { _, _ in }
+        ))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 320, height: 64),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        defer { window.contentView = nil; window.close() }
+        let webView = try await waitForWebView(in: hosting)
+        try await waitUntilEditorIsReady(in: webView)
+        _ = try await webView.evaluateJavaScript("window.scrollTo(0, 150)")
+        _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: false, bottomHidden: false)
+        let image = try await webView.takeSnapshot(configuration: nil)
+        let bitmap = try #require(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
+        let center = try #require(bitmap.colorAt(x: bitmap.pixelsWide / 2, y: bitmap.pixelsHigh / 2)?.usingColorSpace(.deviceRGB))
+        #expect(center.alphaComponent > 0.95,
+                "The wider top and bottom fades must not overlap and dim a short editor's center")
+        #expect(!window.isVisible)
+    }
+
+    @Test
     func inputMethodReportsIslandWindowLevelWithoutChangingPanelOrdering() async throws {
         let hostingView = NSHostingView(rootView:
             RichNoteEditor(html: "<div><br></div>", command: nil, isEditable: true, onChange: { _, _ in })

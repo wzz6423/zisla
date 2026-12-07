@@ -34,7 +34,8 @@ enum ScreenshotDialogPresentation {
         onPresent: @escaping @MainActor () -> Void = {},
         completionHandler: @escaping @MainActor (NSApplication.ModalResponse) -> Void = { _ in }
     ) {
-        presentModal(panel, shouldPresent: shouldPresent, onPresent: onPresent,
+        // AppKit repositions an OCR panel on first display; center only after that initial placement.
+        presentModal(panel, shouldPresent: shouldPresent, configure: { panel.orderFront(nil) }, onPresent: onPresent,
                      runModal: { panel.runModal() }, completionHandler: completionHandler)
     }
 

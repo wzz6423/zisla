@@ -113,7 +113,7 @@ Cài đặt → Nơi lưu cho phép chọn thư mục riêng cho tải xuống, 
 
 ### Phím tắt và cất ảnh màn hình
 
-Kết quả nhận dạng văn bản có khoảng cách bên dưới biểu tượng và ở hai bên, đồng thời tự xuống dòng khi dòng quá dài. Hộp thoại có giới hạn chiều cao; kết quả dài có thể cuộn lên xuống bên trong. Sao chép giữ nguyên toàn bộ văn bản. Biểu tượng kết quả có các góc bo tròn. Mép cuộn trong kết quả nhận dạng văn bản và phần cài đặt mờ dần; khi cuộn đến đầu hoặc cuối, dòng đầu hoặc dòng cuối sẽ hiển thị rõ nét. Danh sách thư, danh sách ghi chú và trình sửa ghi chú trong Đảo Động cũng dùng hiệu ứng mép cuộn mềm tương tự. Văn bản làm mờ cũng nhạt dần vào nền một cách mượt mà, không có đường phân cách rõ hoặc mép cắt đột ngột.
+Kết quả nhận dạng văn bản có khoảng cách bên dưới biểu tượng và ở hai bên, đồng thời tự xuống dòng khi dòng quá dài. Hộp thoại có giới hạn chiều cao; kết quả dài có thể cuộn lên xuống bên trong. Sao chép giữ nguyên toàn bộ văn bản. Biểu tượng kết quả có các góc bo tròn. Mép cuộn trong kết quả nhận dạng văn bản và phần cài đặt mờ dần; khi cuộn đến đầu hoặc cuối, dòng đầu hoặc dòng cuối sẽ hiển thị rõ nét. Danh sách thư, danh sách ghi chú và trình sửa ghi chú trong Đảo Động cũng dùng hiệu ứng mép cuộn mềm tương tự. Văn bản làm mờ cũng nhạt dần vào nền một cách mượt mà, không có đường phân cách rõ hoặc mép cắt đột ngột. Vùng chuyển tiếp trong trình sửa ghi chú được mở rộng và cũng áp dụng cho phần trên của mỗi trang Đảo Động cùng cả hai ngăn cài đặt. Cửa sổ kết quả nhận dạng văn bản mở ở giữa vùng khả dụng của màn hình hiện tại.
 
 Mũi tên mặc định dùng kiểu “Thuôn dần”. Bộ chọn kiểu hiển thị “Thuôn dần” bên trái và “Đường thẳng” bên phải.
 

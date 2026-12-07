@@ -167,7 +167,7 @@ public enum ThinScrollChrome {
       const shadow = host.attachShadow({ mode: 'open' });
       const style = document.createElement('style');
       style.textContent = `
-        .edge { position:fixed; z-index:2147483647; left:0; right:3px; height:min(24px, 50vh); }
+        .edge { position:fixed; z-index:2147483647; left:0; right:3px; height:min(48px, 50vh); }
         .top { top:0; }
         .bottom { bottom:0; transform:rotate(180deg); }
         i { position:absolute; inset:0; }
@@ -194,9 +194,10 @@ public enum ThinScrollChrome {
         const hasContentBelow = root.scrollTop + root.clientHeight < root.scrollHeight - 0.5;
         top.hidden = !hasContentAbove;
         bottom.hidden = !hasContentBelow;
-        const topStops = hasContentAbove ? 'transparent 0px, black 24px' : 'black 0px';
+        const depth = Math.min(48, root.clientHeight / 2);
+        const topStops = hasContentAbove ? `transparent 0px, black ${depth}px` : 'black 0px';
         const bottomStops = hasContentBelow ? 'transparent 100%' : 'black 100%';
-        root.style.webkitMaskImage = `linear-gradient(to bottom, ${topStops}, black calc(100% - 24px), ${bottomStops})`;
+        root.style.webkitMaskImage = `linear-gradient(to bottom, ${topStops}, black calc(100% - ${depth}px), ${bottomStops})`;
         root.style.webkitMaskSize = `100% ${root.clientHeight}px`;
         root.style.webkitMaskPosition = `0 ${root.scrollTop}px`;
         root.style.webkitMaskRepeat = 'no-repeat';
@@ -277,7 +278,7 @@ final class ScrollEdgeBlurFilter: CIFilter {
             a: scale, b: 0, c: 0, d: extent.height / geometry.viewSize.height,
             tx: extent.minX, ty: extent.minY
         ))
-        let edgeHeight = min(24 * scale, contentRect.height / 2)
+        let edgeHeight = min(48 * scale, contentRect.height / 2)
         let top = CIFilter.linearGradient()
         top.point0 = CGPoint(x: 0, y: contentRect.maxY - edgeHeight)
         top.point1 = CGPoint(x: 0, y: contentRect.maxY)
@@ -396,6 +397,8 @@ final class ScrollEdgeBlur: NSView {
         removeFilter()
         let replacement = ScrollEdgeBlurFilter(geometry: geometry)
         filter = replacement
+        // NSView stores contentFilters without creating a rendering layer for an unbacked scroll view.
+        scrollView.wantsLayer = true
         scrollView.contentFilters.append(replacement)
     }
 }

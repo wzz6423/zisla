@@ -9,6 +9,7 @@ python3 - "$ROOT" "$TEST_ROOT" <<'PYTHON'
 from pathlib import Path
 import json
 import os
+import re
 import select
 import shlex
 import signal
@@ -82,6 +83,10 @@ if mode == "workflow":
         "ZislaTests.FutureAppKitTests/test()",
         "ZislaTests.FutureAppKitTests/Nested/test()",
         "ZislaTests.FutureAppKitTestsExtra/test()",
+        "ZislaTests.ScreenshotRecognitionTests/test()",
+        "ZislaTests.ScreenRecordingAudioDetachmentTests/test()",
+        "ZislaTests.ScreenRecordingAudioDetachmentTests/Nested/test()",
+        "ZislaTests.ScreenRecordingAudioDetachmentTestsExtra/test()",
         "ZislaTests.topLevel()/Tests.swift:1:1",
     ]
 if mode == "long-budget":
@@ -627,7 +632,29 @@ commands = [
     for line in workflow.splitlines()
     if line.strip().startswith(("swift build --build-tests", "zsh Scripts/swift-test.sh ", "zsh Scripts/swift-test-suites.sh "))
 ]
+compatibility = re.search(r"^      SWIFT_TEST_COMPATIBILITY_SUITES: '([^']+)'$", workflow, re.MULTILINE).group(1)
+assert re.fullmatch(compatibility, "ZislaTests.ScreenRecordingAudioDetachmentTests"), \
+    "The full audio-detachment suite must run on the compatibility runner"
+compatible_filter, primary_filter = re.findall(r"format\('([^']+)', env.SWIFT_TEST_COMPATIBILITY_SUITES\)", workflow)
 for entry in commands:
+    if entry[:2] == ["zsh", "Scripts/swift-test-suites.sh"]:
+        for shard in range(4):
+            compatible = shard == 3
+            shard_capture = test_root / f"workflow-shard-{shard}.jsonl"
+            subprocess.run(entry, cwd=root, check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                env=dict(environment, SWIFT_TEST_MODE="workflow", SWIFT_TEST_CAPTURE=str(shard_capture),
+                    SWIFT_TEST_WORKERS="3", SWIFT_TEST_SHARD_COUNT="1" if compatible else "3",
+                    SWIFT_TEST_SHARD_INDEX="0" if compatible else str(shard),
+                    SWIFT_TEST_SUITE_FILTER=(compatible_filter if compatible else primary_filter).format(compatibility)))
+            records = read_records(shard_capture)
+            for record in records:
+                for test in record["selected"]:
+                    assert bool(re.fullmatch(compatibility, test.split("/")[0])) == compatible, \
+                        f"Suite ran on the wrong runner: shard={shard}, test={test}"
+            check_cleanup(records)
+            with capture.open("a") as combined:
+                combined.write(shard_capture.read_text())
+        continue
     subprocess.run(entry, cwd=root, check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         env=dict(environment, SWIFT_TEST_MODE="workflow", SWIFT_TEST_CAPTURE=str(capture), SWIFT_TEST_WORKERS="3"))
 assert (test_root / "builds").read_text().splitlines() == ["build"], "Workflow rebuilt tests during discovery or execution"
@@ -639,6 +666,10 @@ assert actual == sorted([
     "ZislaTests.FutureAppKitTests/test()",
     "ZislaTests.FutureAppKitTests/Nested/test()",
     "ZislaTests.FutureAppKitTestsExtra/test()",
+    "ZislaTests.ScreenshotRecognitionTests/test()",
+    "ZislaTests.ScreenRecordingAudioDetachmentTests/test()",
+    "ZislaTests.ScreenRecordingAudioDetachmentTests/Nested/test()",
+    "ZislaTests.ScreenRecordingAudioDetachmentTestsExtra/test()",
     "ZislaTests.topLevel()/Tests.swift:1:1",
 ]), f"Workflow missed or duplicated tests: {actual}"
 check_cleanup(read_records(capture))

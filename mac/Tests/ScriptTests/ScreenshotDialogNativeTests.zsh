@@ -77,6 +77,42 @@ func require(_ condition: Bool, _ message: String) {
         .flatMap { ($0[kCGWindowLayer as String] as? NSNumber)?.intValue }
 }
 
+@MainActor func checkCenteredResult(text: String) {
+    let screenFrame = WindowPlacement.screenUnderMouse()!.visibleFrame
+    let panel = ScreenshotRecognitionResultPanel(
+        text: text, title: "Synthetic OCR", viewport: screenFrame.size
+    )
+    panel.alphaValue = 0
+    let progress = ModalProgress()
+    let probe = Timer(timeInterval: 0.01, repeats: true) { timer in
+        let observed = MainActor.assumeIsolated {
+            guard NSApp.modalWindow === panel, panel.isVisible else { return false }
+            progress.observedModal = true
+            require(abs(panel.frame.midX - screenFrame.midX) <= 1
+                && abs(panel.frame.midY - screenFrame.midY) <= 1,
+                "The visible OCR result must remain centered after its first native layout: panel=\(panel.frame), screen=\(screenFrame)")
+            require(screenFrame.contains(panel.frame), "The centered OCR panel must fit its screen")
+            panel.close()
+            return true
+        }
+        if observed { timer.invalidate() }
+    }
+    let watchdog = Timer(timeInterval: 2, repeats: false) { _ in
+        MainActor.assumeIsolated { NSApp.stopModal(withCode: .abort) }
+    }
+    defer { probe.invalidate(); watchdog.invalidate(); panel.close() }
+    RunLoop.main.add(probe, forMode: .modalPanel)
+    RunLoop.main.add(watchdog, forMode: .modalPanel)
+    ScreenshotDialogPresentation.present(panel, completionHandler: { progress.response = $0 })
+    let deadline = Date(timeIntervalSinceNow: 3)
+    while progress.response == nil, Date() < deadline {
+        RunLoop.main.run(mode: .default, before: deadline)
+    }
+    require(progress.observedModal, "Centering must be checked after the real OCR modal becomes visible")
+    require(progress.response == .alertSecondButtonReturn && !panel.isVisible,
+            "The centered OCR panel must close without the watchdog")
+}
+
 @MainActor func checkResult(dismissal: String) {
     let screenshot = ScreenshotEditorWindow(
         contentRect: CGRect(x: 0, y: 0, width: 320, height: 200),
@@ -373,7 +409,11 @@ func require(_ condition: Bool, _ message: String) {
         WindowPlacement.installTransientWindowPromotion()
         let dismissal = CommandLine.arguments[1]
         for _ in 0..<2 {
-            if dismissal.hasPrefix("panel-") { checkOwnedResult(dismissal: dismissal) }
+            if dismissal == "panel-center" {
+                for text in ["", String(repeating: "Synthetic OCR line\n", count: 120)] {
+                    checkCenteredResult(text: text)
+                }
+            } else if dismissal.hasPrefix("panel-") { checkOwnedResult(dismissal: dismissal) }
             else { checkResult(dismissal: dismissal) }
         }
         print("PASS: native OCR \(dismissal)")
@@ -390,7 +430,7 @@ xcrun swiftc -parse-as-library -swift-version 6 -target "$(uname -m)-apple-macos
 
 DISMISSALS=("${@:3}")
 if (( ${#DISMISSALS} == 0 )); then
-  DISMISSALS=(copy close escape panel-copy panel-close panel-return panel-escape \
+  DISMISSALS=(copy close escape panel-center panel-copy panel-close panel-return panel-escape \
     panel-restore-copy panel-restore-close panel-restore-return panel-restore-escape panel-restore-other-close)
 fi
 for dismissal in "${DISMISSALS[@]}"; do

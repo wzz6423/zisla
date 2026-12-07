@@ -43,6 +43,8 @@ struct ScrollEdgeBlurTests {
             #expect(abs(scroll.contentView.bounds.minY - offset) < 0.5)
             #expect(filter.geometry.contentRect.width == scroll.contentSize.width)
             #expect(scroll.contentFilters.count == 1)
+            #expect(scroll.layer?.filters?.contains(where: { $0 as AnyObject === filter }) == true,
+                    "The effect must reach the actual rendered layer, not just NSView's stored filter array")
         }
         #expect(scroll.documentView === document)
         #expect(scroll.contentSize.width == 128)
@@ -118,13 +120,17 @@ struct ScrollEdgeBlurTests {
                 return intensities.max()! - intensities.min()!
             }
             let center = row(at: 128)
-            let transition = row(at: 128 + height / 2 - min(24, height / 2) * 0.75)
+            let transition = row(at: 128 + height / 2 - min(48, height / 2) * 0.75)
             let edge = row(at: 128 + height / 2 - 2)
             #expect(contrast(center) > 0.9, "The center must retain its original detail")
             #expect(contrast(transition) < contrast(center) - 0.1)
             #expect(contrast(edge) < contrast(transition) - 0.02,
                     "Detail must blur progressively even after accounting for the edge fade")
             #expect(contrast(row(at: 32)) > 0.9, "Pixels outside the content viewport must not blur")
+            if height >= 96 {
+                #expect(row(at: 128 + height / 2 - 32)[3] < 210,
+                        "The transition must extend beyond the former 24-point strip")
+            }
             #expect(center[3] >= 240, "The center must remain fully visible")
             #expect(transition[3] < center[3] && transition[3] > edge[3])
             #expect(edge[3] < 50, "Clipped text and row backgrounds must disappear before the viewport boundary")
@@ -177,6 +183,8 @@ struct ScrollEdgeBlurTests {
             resultScroll.contentView.scroll(to: CGPoint(x: 0, y: offset))
             resultScroll.reflectScrolledClipView(resultScroll.contentView)
             let filter = try #require(resultScroll.contentFilters.compactMap { $0 as? ScrollEdgeBlurFilter }.first)
+            #expect(resultScroll.layer?.filters?.contains(where: { $0 as AnyObject === filter }) == true,
+                    "The OCR text must reach the native layer's Core Image rendering path")
             #expect(filter.geometry.top == top && filter.geometry.bottom == bottom,
                     "The actual OCR result must soften only the clipped edge and clear its reached endpoint")
             #expect(resultText.selectedRange() == selection)
@@ -213,6 +221,8 @@ struct ScrollEdgeBlurTests {
             scroll.reflectScrolledClipView(scroll.contentView)
             let installed = try #require(scroll.contentFilters.compactMap { $0 as? ScrollEdgeBlurFilter }.first)
             let geometry = installed.geometry
+            #expect(scroll.layer?.filters?.contains(where: { $0 as AnyObject === installed }) == true,
+                    "Both settings columns must install the effect in their native rendering layer")
             #expect(geometry.top && geometry.bottom,
                     "Both settings content and its independently scrolling sidebar must track both clipped edges")
             let checker = CIFilter.checkerboardGenerator()
@@ -239,7 +249,7 @@ struct ScrollEdgeBlurTests {
                 return stride(from: 3, to: pixels.count, by: 4).map { Double(pixels[$0]) }.reduce(0, +)
                     / Double(pixelWidth * 255)
             }
-            let fadeDepth = min(24, geometry.contentRect.height / 2)
+            let fadeDepth = min(48, geometry.contentRect.height / 2)
             let topEdge = alpha(at: geometry.contentRect.maxY - 2)
             let topMiddle = alpha(at: geometry.contentRect.maxY - fadeDepth / 2)
             let center = alpha(at: geometry.contentRect.midY)
