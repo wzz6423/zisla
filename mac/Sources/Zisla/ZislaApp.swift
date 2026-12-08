@@ -1163,7 +1163,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         let updates = [
             model.systemAVControls.$hud.map { _ in () }.eraseToAnyPublisher(),
-            model.systemAVControls.$input.map { _ in () }.eraseToAnyPublisher(),
             model.$isIslandVisible.map { _ in () }.eraseToAnyPublisher(),
             model.$islandScreenLayout.map { _ in () }.eraseToAnyPublisher(),
             model.$isMirrorPresented.map { _ in () }.eraseToAnyPublisher(),
@@ -1207,33 +1206,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             noticePresenter?.setSystemAVHUDDisplayID(hudDisplayID, microphoneMutedOn: muteBubbleDisplayID)
             overlayCoordinator?.setSystemAVHUDDisplayID(hudDisplayID)
         }
-        let hud = model.systemAVControls.hud
-        let showsMuteMarker = !model.isIslandVisible && model.systemAVControls.input?.isMuted == true
-        guard hud != nil || showsMuteMarker,
-              let layout = systemAVHUDLayout(for: hud?.displayID) else {
-            if hud != nil { model.systemAVControls.clearHUD() }
+        guard let hud = model.systemAVControls.hud else {
+            systemAVHUDPresenter.hide()
+            return
+        }
+        guard let layout = systemAVHUDLayout(for: hud.displayID) else {
+            model.systemAVControls.clearHUD()
             systemAVHUDPresenter.hide()
             return
         }
         let settings = model.settingsStore.settings.islandSettings(for: layout)
-        if showsMuteMarker, noticePresenter != nil,
+        guard noticePresenter?.prefersSystemAVHUD(createdAt: hud.createdAt, on: layout.displayID, settings: settings) == true else {
+            systemAVHUDPresenter.hide()
+            return
+        }
+        if hud.value == .microphoneMuted(true),
            CollapsedIslandBubbles.isEnabled(in: CollapsedIslandBubbleDebug.settings(settings)) {
             muteBubbleDisplayID = layout.displayID
+            systemAVHUDPresenter.hide()
+            return
         }
-        if let hud {
-            guard noticePresenter?.prefersSystemAVHUD(createdAt: hud.createdAt, on: layout.displayID, settings: settings) == true else {
-                systemAVHUDPresenter.hide()
-                return
-            }
-            hudDisplayID = layout.displayID
-        }
-        let showsStandaloneMute = showsMuteMarker && muteBubbleDisplayID == nil
-        let compact = hud == nil && showsStandaloneMute ? NSScreen.screens.compactMap(ScreenSnapshot.init(screen:))
-            .first { $0.displayID == layout.displayID }
-            .flatMap { noticePresenter?.compactFrame(for: $0, notices: model.notices.left + model.notices.right) } : nil
+        hudDisplayID = layout.displayID
         systemAVHUDPresenter.show(
-            hud, microphoneMuted: showsStandaloneMute, layout: layout, compactFrame: compact,
-            settings: settings, languageStore: model.languageStore
+            hud, layout: layout, settings: settings, languageStore: model.languageStore
         )
     }
 

@@ -33,6 +33,19 @@ struct ScreenshotCollapsedIslandLifecycleTests {
         #expect(releaseBody.contains("if !active { updateSystemAVHUD() }"), "Capture completion and failure must refresh system feedback")
     }
 
+    @Test
+    func microphoneMutePresentationRequiresALiveTransientAndItsPriority() throws {
+        let source = try appSource()
+        let update = try #require(source.range(of: "private func updateSystemAVHUD()"))
+        let nextMethod = try #require(source.range(of: "private func ", range: update.upperBound..<source.endIndex))
+        let body = String(source[update.upperBound..<nextMethod.lowerBound])
+        let hud = try #require(body.range(of: "guard let hud = model.systemAVControls.hud"))
+        let priority = try #require(body.range(of: "prefersSystemAVHUD(createdAt: hud.createdAt"))
+        let bubble = try #require(body.range(of: "hud.value == .microphoneMuted(true)"))
+        #expect(hud.lowerBound < priority.lowerBound && priority.lowerBound < bubble.lowerBound)
+        #expect(!body.contains("model.systemAVControls.input"), "Muted hardware must not recreate an expired transient hint")
+    }
+
     private func appSource() throws -> String {
         let source = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

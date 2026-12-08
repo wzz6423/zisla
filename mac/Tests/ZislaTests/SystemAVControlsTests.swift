@@ -344,6 +344,53 @@ struct SystemAVControlsTests {
         #expect(fake.lastTapMode == nil)
     }
 
+    @Test(arguments: [false, true])
+    func microphoneMuteUsesTheTransientCategoryPriority(aiFirst: Bool) {
+        var settings = FeatureSettings(collapsedIslandBubblesEnabled: true)
+        settings.compactStatusPriority = aiFirst ? [.aiActivity, .transient] : [.transient, .aiActivity]
+        let notice = IslandNotice(id: "ai-active-mute-priority", title: "AI")
+        #expect(SystemAVHUD.isSelected(createdAt: .now, notices: [notice], settings: settings,
+                                       systemMonitorAvailable: false) == !aiFirst)
+    }
+
+    @Test
+    func microphoneMuteHintExpiresWithoutUnmutingOrReappearingOnRefresh() async throws {
+        let fake = AVFixture()
+        let clock = AVHUDClock()
+        let service = fake.service(hudSleeper: { await clock.sleep() })
+        let fixture = try StatusIconDestinationIntegrationTests.IconFixture(edge: .top)
+        defer { fixture.close() }
+        fixture.reducesMotion = true
+        fixture.settings.settings.islandPlacement.mode = .camera
+        fixture.settings.settings.collapsedIslandBubblesEnabled = true
+        fixture.presenter.setScreenLocked(false)
+        var settings = SystemAVControlSettings(enabled: false)
+        settings.microphoneMuteEnabled = true
+        service.configure(settings)
+        let binding = service.$hud.sink { hud in
+            let mutedDisplayID = hud?.value == .microphoneMuted(true) ? fixture.screen.displayID : nil
+            fixture.presenter.setSystemAVHUDDisplayID(nil, microphoneMutedOn: mutedDisplayID)
+        }
+        defer { binding.cancel(); service.clearHUD() }
+
+        #expect(service.hud == nil)
+        #expect(service.toggleMicrophone())
+        await clock.waitForSleepCount(1)
+        let host = try #require(NSApp.windows.compactMap {
+            $0.contentView as? NSHostingView<AppLanguageEnvironment<CompactStatusBarView>>
+        }.first { $0.rootView.content.settingsStore === fixture.settings })
+        let state = host.rootView.content.displayState
+        #expect(service.input?.isMuted == true && state.bubbles.map(\.id) == [CollapsedIslandBubbles.microphoneMuteID])
+        #expect(state.bubbles.first?.presentation.priority == .transient)
+        await clock.resume(0)
+        let deadline = ContinuousClock.now + .seconds(1)
+        while service.hud != nil, ContinuousClock.now < deadline { await Task.yield() }
+        #expect(service.hud == nil && state.bubbles.isEmpty)
+        #expect(service.input?.isMuted == true)
+        service.refresh()
+        #expect(service.hud == nil && state.bubbles.isEmpty)
+    }
+
     @Test
     func microphoneSwitchesTheActualDefaultDeviceAndNeverReportsFailedWritesAsMuted() {
         let fake = AVFixture()
@@ -498,9 +545,6 @@ struct SystemAVControlsTests {
         #expect(expanded.frame.height == collapsed.frame.height + VoiceRecordingIslandGeometry.transcriptRowHeight)
         #expect(expanded.row.maxY == expanded.progress?.minY)
         #expect(expanded.frame.maxY == collapsed.frame.maxY)
-        let marker = SystemAVHUDPlacement.microphoneMarker(layout: layout, collapsedFrame: collapsed.frame)
-        #expect(!marker.intersects(collapsed.frame))
-        #expect(frame.contains(marker))
     }
 
     @Test(arguments: [IslandLayoutStyle.notch, .pill])
