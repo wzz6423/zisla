@@ -154,7 +154,7 @@ struct SystemCleanupRecoveryTests {
         let (files, file) = fixture()
         files.existingPaths = []
         files.itemAttributeErrors[file.path] = NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError,
-            userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(ENOENT))])
+                                                       userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(ENOENT))])
         let result = clean(file, files: files, useCandidates: true)
         #expect(result.failures.first?.isPermissionDenied == true && result.alreadyAbsentCount == 0)
         #expect(files.trashedURLs.isEmpty)
@@ -168,7 +168,7 @@ struct SystemCleanupRecoveryTests {
             files.fileAttributes[url.path] = nil
         }
         files.trashResults[file] = .failure(NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError,
-                                                   userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(ENOENT))]))
+                                                    userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(ENOENT))]))
         let result = clean(file, files: files, useCandidates: false)
         #expect(result.failures.first?.isPermissionDenied == true && result.alreadyAbsentCount == 0)
         #expect(files.trashedURLs == [file])
