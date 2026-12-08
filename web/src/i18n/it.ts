@@ -119,7 +119,7 @@ export const it = createCatalog({
       mail: {
         name: 'Mail',
         caption:
-          'Legge gli account attivati in Mail. Controlla la posta in arrivo, segna un messaggio o tutti i messaggi mostrati nell’elenco come letti, rispondi, scrivi e sposta messaggi nel Cestino dall’isola. Scegli gli allegati durante la composizione; le autorizzazioni mancanti sono spiegate chiaramente. La posta in arrivo si aggiorna in background ogni 5 minuti. L’elenco delle email scorre solo in verticale; mittenti, oggetti e anteprime lunghi vengono troncati a fine riga. Le righe delle email si adattano alla larghezza dell’elenco durante il ridimensionamento, mantenendo il testo lungo troncato entro ogni riga.',
+          'Legge gli account attivati in Mail. Controlla la posta in arrivo, segna un messaggio o tutti i messaggi mostrati nell’elenco come letti, rispondi, scrivi e sposta messaggi nel Cestino dall’isola. Scegli gli allegati durante la composizione; le autorizzazioni mancanti sono spiegate chiaramente. La posta in arrivo si aggiorna in background ogni 5 minuti. L’elenco delle email scorre solo in verticale; mittenti, oggetti e anteprime lunghi vengono troncati a fine riga. Quando l’elenco può scorrere, la barra di scorrimento resta visibile senza cambiare la larghezza delle righe. Quando riapri l’isola, ritrovi il messaggio selezionato se è ancora nell’elenco.',
         points: ['Account Mail', 'Rispondi e componi nell’isola', 'Permessi trasparenti'],
       },
       quickNotes: {

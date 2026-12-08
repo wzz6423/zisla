@@ -118,7 +118,7 @@ export const en: SiteContent = {
       mail: {
         name: 'Mail',
         caption:
-          'Reads the accounts enabled in Mail. Check the inbox, mark one message or all messages shown in the list as read, reply, compose and move messages to Trash inside the island. Choose attachments while composing, with clear guidance when a permission is missing. The inbox refreshes in the background every 5 minutes. The mail list scrolls vertically only; long senders, subjects, and previews are truncated at the end. Mail rows follow the list width when resized, keeping long text truncated within each row.',
+          'Reads the accounts enabled in Mail. Check the inbox, mark one message or all messages shown in the list as read, reply, compose and move messages to Trash inside the island. Choose attachments while composing, with clear guidance when a permission is missing. The inbox refreshes in the background every 5 minutes. The mail list scrolls vertically only; long senders, subjects, and previews are truncated at the end. The scrollbar stays visible when the list can scroll, without changing row widths. If the selected message is still in the list, reopening the island returns to it.',
         points: ['Mail accounts', 'Reply and compose in the island', 'Transparent permission guidance'],
       },
       quickNotes: {

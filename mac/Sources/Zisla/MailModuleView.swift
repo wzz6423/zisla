@@ -6,12 +6,11 @@ import UniformTypeIdentifiers
 
 struct MailModuleView: View {
     @ObservedObject var model: AppModel
+    @Binding var selection: MailSelection
     /// Holds the island open while the composer is up so an unfinished draft survives the pointer
     /// leaving the island.
     var onTransientInteractionChanged: (Bool) -> Void = { _ in }
 
-    @State private var selectedMessageID: String?
-    @State private var selectedAccountName: String?
     @State private var isComposing = false
     @State private var replyTarget: MailMessage?
     @State private var composeRecipient = ""
@@ -20,17 +19,16 @@ struct MailModuleView: View {
     private var mail: MailService { model.mail }
 
     private var selectedAccount: MailAccount? {
-        guard let selectedAccountName else { return nil }
-        return mail.activeAccounts.first { $0.id == selectedAccountName }
+        guard let accountName = selection.accountName else { return nil }
+        return mail.activeAccounts.first { $0.id == accountName }
     }
 
     private var visibleMessages: [MailMessage] {
-        mail.loadedMessages(for: selectedAccountName)
+        mail.loadedMessages(for: selection.accountName)
     }
 
     private var selectedMessage: MailMessage? {
-        guard let selectedMessageID else { return visibleMessages.first }
-        return visibleMessages.first { $0.id == selectedMessageID } ?? visibleMessages.first
+        selection.selectedMessage(in: visibleMessages)
     }
 
     var body: some View {
@@ -41,20 +39,10 @@ struct MailModuleView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onAppear {
-            selectFirstMessageIfNeeded()
             consumeMailComposeRequest()
         }
         .onChange(of: model.mailComposeRequest) { _, _ in
             consumeMailComposeRequest()
-        }
-        .onChange(of: mail.messages) { _, _ in
-            selectFirstMessageIfNeeded()
-        }
-        .onChange(of: mail.activeAccounts) { _, accounts in
-            if let selectedAccountName, !accounts.contains(where: { $0.id == selectedAccountName }) {
-                self.selectedAccountName = nil
-            }
-            selectFirstMessageIfNeeded()
         }
         .onChange(of: isComposing) { _, composing in
             onTransientInteractionChanged(composing)
@@ -136,8 +124,8 @@ struct MailModuleView: View {
                     .padding(.horizontal, 4)
             }
 
-            MailPaginationContainer(mail: mail, accountName: selectedAccountName) { loadMore in
-                MailRefreshScrollView(isEnabled: !mail.isLoading, onRefresh: {
+            MailPaginationContainer(mail: mail, accountName: selection.accountName) { loadMore in
+                MailSelectionScrollView(mail: mail, selection: $selection, onRefresh: {
                     Task { await model.refreshMail() }
                 }) {
                     if mail.isLoading && visibleMessages.isEmpty {
@@ -207,7 +195,7 @@ struct MailModuleView: View {
             Button {
                 selectAccount(nil)
             } label: {
-                if selectedAccountName == nil {
+                if selection.accountName == nil {
                     Label(AppLocalization.text("全部已启用账户"), systemImage: "checkmark")
                 } else {
                     Text(AppLocalization.text("全部已启用账户"))
@@ -217,7 +205,7 @@ struct MailModuleView: View {
                 Button {
                     selectAccount(account.id)
                 } label: {
-                    if selectedAccountName == account.id {
+                    if selection.accountName == account.id {
                         Label(account.displayName, systemImage: "checkmark")
                     } else {
                         Text(account.displayName)
@@ -227,7 +215,7 @@ struct MailModuleView: View {
         } label: {
             IconButtonLabel(
                 symbol: "line.3.horizontal.decrease.circle",
-                isActive: selectedAccountName != nil,
+                isActive: selection.accountName != nil,
                 size: .compact
             )
         }
@@ -246,7 +234,7 @@ struct MailModuleView: View {
                     finishComposing()
                 }
             }
-            selectedMessageID = message.id
+            selection.messageID = message.id
             if !message.isRead && !message.isFromLocalIndex {
                 mail.markReadLocally(message)
                 Task { await model.markMailRead(message) }
@@ -382,8 +370,7 @@ struct MailModuleView: View {
     }
 
     private func selectAccount(_ accountName: String?) {
-        selectedAccountName = accountName
-        selectedMessageID = visibleMessages.first?.id
+        selection.selectAccount(accountName, mail: mail)
     }
 
     private func consumeMailComposeRequest() {
@@ -415,11 +402,6 @@ struct MailModuleView: View {
         composeRequestID = nil
     }
 
-    private func selectFirstMessageIfNeeded() {
-        guard !visibleMessages.contains(where: { $0.id == selectedMessageID }) else { return }
-        selectedMessageID = visibleMessages.first?.id
-    }
-
     private func confirmDelete(_ message: MailMessage) {
         let alert = NSAlert()
         alert.alertStyle = .warning
@@ -430,6 +412,49 @@ struct MailModuleView: View {
         WindowPlacement.prepareModal(alert.window, on: WindowPlacement.screenUnderMouse())
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         Task { await model.deleteMail(message) }
+    }
+}
+
+struct MailSelection {
+    var messageID: String?
+    var accountName: String?
+
+    func selectedMessage(in messages: [MailMessage]) -> MailMessage? {
+        messages.first { $0.id == messageID } ?? messages.first
+    }
+
+    @MainActor
+    mutating func selectAccount(_ accountName: String?, mail: MailService) {
+        self.accountName = accountName
+        messageID = mail.loadedMessages(for: accountName).first?.id
+    }
+
+    @MainActor
+    mutating func reconcile(mail: MailService) {
+        if let accountName, !mail.activeAccounts.contains(where: { $0.id == accountName }) {
+            selectAccount(nil, mail: mail)
+            return
+        }
+        guard messageID == nil || (!mail.isLoading && mail.errorDescription == nil && !mail.canLoadMore) else { return }
+        messageID = selectedMessage(in: mail.loadedMessages(for: accountName))?.id
+    }
+}
+
+struct MailSelectionScrollView<Content: View>: View {
+    @ObservedObject var mail: MailService
+    @Binding var selection: MailSelection
+    let onRefresh: @MainActor () -> Void
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            MailRefreshScrollView(isEnabled: !mail.isLoading, onRefresh: onRefresh, content: content)
+                .onChange(of: mail.paginationGeneration, initial: true) { _, _ in selection.reconcile(mail: mail) }
+                .onChange(of: mail.activeAccounts) { _, _ in selection.reconcile(mail: mail) }
+                .task { [messageID = selection.messageID] in
+                    if let messageID { proxy.scrollTo(messageID) }
+                }
+        }
     }
 }
 

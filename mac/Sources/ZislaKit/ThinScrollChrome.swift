@@ -249,6 +249,38 @@ struct ScrollEdgeBlurGeometry: Equatable {
     let top: Bool
     let bottom: Bool
 
+    func makeFadeMask(isFlipped: Bool) -> CALayer {
+        let mask = CALayer()
+        mask.frame = CGRect(origin: .zero, size: viewSize)
+        var frame = contentRect
+        if !isFlipped { frame.origin.y = viewSize.height - frame.maxY }
+        let gradient = CAGradientLayer()
+        gradient.frame = frame
+        gradient.colors = [top ? NSColor.clear.cgColor : NSColor.black.cgColor, NSColor.black.cgColor,
+                           NSColor.black.cgColor, bottom ? NSColor.clear.cgColor : NSColor.black.cgColor]
+        let depth = min(48, contentRect.height / 2) / contentRect.height
+        gradient.locations = [0, NSNumber(value: depth), NSNumber(value: 1 - depth), 1]
+        gradient.startPoint = CGPoint(x: 0, y: isFlipped ? 0 : 1)
+        gradient.endPoint = CGPoint(x: 0, y: isFlipped ? 1 : 0)
+        mask.addSublayer(gradient)
+        let outside = CAShapeLayer()
+        outside.frame = mask.bounds
+        let path = CGMutablePath()
+        path.addRect(mask.bounds)
+        path.addRect(frame)
+        outside.path = path
+        outside.fillRule = .evenOdd
+        mask.addSublayer(outside)
+        if let scrollerColumn {
+            let column = CALayer()
+            column.frame = CGRect(x: scrollerColumn.minX, y: frame.minY,
+                                  width: scrollerColumn.width, height: frame.height)
+            column.backgroundColor = NSColor.black.cgColor
+            mask.addSublayer(column)
+        }
+        return mask
+    }
+
     func makeFilters() -> [CIFilter] {
         // AppKit serializes built-in filters to the render server; custom CIFilter outputImage overrides are not executed there.
         let extent = CGRect(origin: .zero, size: viewSize)
@@ -318,6 +350,8 @@ struct ScrollEdgeBlurGeometry: Equatable {
 final class ScrollEdgeBlur: NSView {
     private(set) var geometry: ScrollEdgeBlurGeometry?
     private var filters: [CIFilter] = []
+    private var fadeMask: CALayer?
+    private weak var maskedLayer: CALayer?
     private var blurLayers: [CALayer] = []
     private weak var scrollView: NSScrollView?
     private var documentObservation: NSKeyValueObservation?
@@ -378,6 +412,9 @@ final class ScrollEdgeBlur: NSView {
     private func removeFilter() {
         scrollView?.contentFilters.removeAll { filter in filters.contains { $0 === filter } }
         filters = []
+        if let fadeMask, maskedLayer?.mask === fadeMask { maskedLayer?.mask = nil }
+        fadeMask = nil
+        maskedLayer = nil
         blurLayers.forEach { $0.removeFromSuperlayer() }
         blurLayers = []
         geometry = nil
@@ -408,7 +445,7 @@ final class ScrollEdgeBlur: NSView {
             let knob = scrollView.convert(scroller.thinKnobRect, from: scroller)
             // Only the painted knob needs protection; excluding its full native frame leaves cards with a hard edge.
             let overlap = contentRect.intersection(CGRect(x: knob.minX - scrollView.bounds.minX, y: contentRect.minY,
-                                                         width: knob.width, height: contentRect.height))
+                                                          width: knob.width, height: contentRect.height))
             if !overlap.isEmpty { scrollerColumn = overlap }
         }
         let geometry = ScrollEdgeBlurGeometry(
@@ -417,15 +454,28 @@ final class ScrollEdgeBlur: NSView {
         )
         if self.geometry == geometry,
            filters.allSatisfy({ filter in scrollView.contentFilters.contains { $0 === filter } }),
+           (fadeMask != nil
+               ? maskedLayer === scrollView.layer && maskedLayer?.mask === fadeMask && fadeMask?.frame == maskedLayer?.bounds
+               : scrollView.layer?.mask != nil),
            blurLayers.allSatisfy({ $0.superlayer === scrollView.layer }) { return }
         removeFilter()
         self.geometry = geometry
-        filters = geometry.makeFilters()
-        // NSView stores contentFilters without creating a rendering layer for an unbacked scroll view.
         scrollView.wantsLayer = true
-        scrollView.contentFilters.append(contentsOf: filters)
-        blurLayers = geometry.makeBlurLayers(isFlipped: scrollView.layer!.isGeometryFlipped)
-        blurLayers.forEach { scrollView.layer!.addSublayer($0) }
+        let layer = scrollView.layer!
+        if layer.mask == nil {
+            // A compositor mask avoids filtering the entire settings viewport on every scroll frame.
+            let mask = geometry.makeFadeMask(isFlipped: layer.isGeometryFlipped)
+            mask.frame = layer.bounds
+            fadeMask = mask
+            maskedLayer = layer
+            layer.mask = mask
+        } else {
+            // Preserve masks owned by AppKit or another decorator without nesting unsupported layer masks.
+            filters = geometry.makeFilters()
+            scrollView.contentFilters.append(contentsOf: filters)
+        }
+        blurLayers = geometry.makeBlurLayers(isFlipped: layer.isGeometryFlipped)
+        blurLayers.forEach { layer.addSublayer($0) }
     }
 }
 

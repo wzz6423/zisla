@@ -731,7 +731,6 @@ struct ScreenshotRecognitionTests {
         let body = panel.resultView
         #expect(body.copyButton.title == AppLocalization.text("复制"))
         #expect(body.closeButton.title == AppLocalization.text("关闭"))
-        #expect(body.copyButton.keyEquivalent == "\r" && body.closeButton.keyEquivalent == "\u{1b}")
         let scroll = body.scrollView
         let textView = try #require(scroll.documentView as? NSTextView)
         #expect(scroll.frame.width <= 480)
@@ -747,6 +746,29 @@ struct ScreenshotRecognitionTests {
             #expect(copies.isEmpty)
             #expect(model.statusMessage == nil)
         }
+    }
+
+    @Test(arguments: [true, false])
+    func focusedRecognitionResultCopiesOnReturnAndClosesOnEscape(copiesResult: Bool) throws {
+        _ = NSApplication.shared
+        let panel = ScreenshotRecognitionResultPanel(text: "Synthetic result", title: "OCR", viewport: NSSize(width: 640, height: 480))
+        defer { panel.close() }
+        let textView = try #require(panel.resultView.scrollView.documentView as? NSTextView)
+        try #require(panel.makeFirstResponder(textView))
+        panel.resultView.copyButton.keyEquivalent = ""
+        var copies = 0
+        panel.onCopy = { copies += 1 }
+
+        let key = copiesResult ? "\r" : "\u{1b}"
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: panel.windowNumber, context: nil, characters: key,
+            charactersIgnoringModifiers: key, isARepeat: false, keyCode: copiesResult ? 36 : 53
+        ))
+        panel.sendEvent(event)
+
+        #expect(panel.didFinish)
+        #expect(copies == (copiesResult ? 1 : 0))
     }
 
     @Test(arguments: ["short", "path", "unspaced", "tabs", "unicode", "multiline"],

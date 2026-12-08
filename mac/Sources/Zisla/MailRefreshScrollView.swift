@@ -6,20 +6,17 @@ struct MailRefreshScrollView<Content: View>: View {
     let onRefresh: @MainActor () -> Void
     @ViewBuilder var content: () -> Content
 
-    @State private var viewportWidth: CGFloat?
-
     var body: some View {
         GeometryReader { geometry in
+            let gutter = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
             ScrollView(.vertical) {
                 content()
-                    .frame(maxWidth: viewportWidth)
+                    .frame(width: max(0, geometry.size.width - gutter), alignment: .leading)
                     .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .leading)
-                    .background(MailPullToRefresh(isEnabled: isEnabled, onRefresh: onRefresh) {
-                        viewportWidth = $0
-                    })
+                    .background(MailPullToRefresh(isEnabled: isEnabled, onRefresh: onRefresh))
             }
             .scrollIndicators(.visible)
-            .thinScrollChrome(softensEdges: true)
+            .thinScrollChrome(autohidesScrollers: false, softensEdges: true)
         }
     }
 }
@@ -27,17 +24,14 @@ struct MailRefreshScrollView<Content: View>: View {
 private struct MailPullToRefresh: NSViewRepresentable {
     let isEnabled: Bool
     let onRefresh: @MainActor () -> Void
-    let onViewportWidthChange: @MainActor (CGFloat) -> Void
 
     func makeNSView(context: Context) -> MailPullToRefreshHost {
-        MailPullToRefreshHost(isEnabled: isEnabled, onRefresh: onRefresh,
-                              onViewportWidthChange: onViewportWidthChange)
+        MailPullToRefreshHost(isEnabled: isEnabled, onRefresh: onRefresh)
     }
 
     func updateNSView(_ nsView: MailPullToRefreshHost, context: Context) {
         nsView.isEnabled = isEnabled
         nsView.onRefresh = onRefresh
-        nsView.onViewportWidthChange = onViewportWidthChange
     }
 }
 
@@ -45,16 +39,12 @@ private struct MailPullToRefresh: NSViewRepresentable {
 final class MailPullToRefreshHost: NSView {
     var isEnabled: Bool
     var onRefresh: @MainActor () -> Void
-    var onViewportWidthChange: @MainActor (CGFloat) -> Void
     private var monitor: Any?
-    private var viewportObservation: NSKeyValueObservation?
     private var gesture = MailPullToRefreshGesture()
 
-    init(isEnabled: Bool, onRefresh: @escaping @MainActor () -> Void,
-         onViewportWidthChange: @escaping @MainActor (CGFloat) -> Void = { _ in }) {
+    init(isEnabled: Bool, onRefresh: @escaping @MainActor () -> Void) {
         self.isEnabled = isEnabled
         self.onRefresh = onRefresh
-        self.onViewportWidthChange = onViewportWidthChange
         super.init(frame: .zero)
     }
 
@@ -65,27 +55,33 @@ final class MailPullToRefreshHost: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        viewportObservation = nil
         stopMonitoring()
+        let notifications = NotificationCenter.default
+        notifications.removeObserver(self, name: NSView.frameDidChangeNotification, object: nil)
         guard window != nil else { return }
         if let scrollView = enclosingScrollView, let document = scrollView.documentView {
-            // Legacy scrollbars consume width after SwiftUI has proposed the row width.
-            viewportObservation = scrollView.contentView.observe(\.frame, options: [.initial]) { [weak self, weak document] clip, _ in
-                MainActor.assumeIsolated {
-                    if let document {
-                        document.setFrameSize(NSSize(width: clip.bounds.width, height: document.frame.height))
-                    }
-                    // Update SwiftUI's row proposal after AppKit finishes changing the scrollbar gutter.
-                    DispatchQueue.main.async { [weak self] in
-                        guard let self, let viewport = self.enclosingScrollView?.contentView else { return }
-                        self.onViewportWidthChange(viewport.bounds.width)
-                    }
-                }
+            for view in [scrollView.contentView, document] {
+                view.postsFrameChangedNotifications = true
+                notifications.addObserver(self, selector: #selector(resizeDocument(_:)),
+                                          name: NSView.frameDidChangeNotification, object: view)
             }
+            synchronizeDocumentWidth()
         }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
             MainActor.assumeIsolated { self?.handle(event) }
             return event
+        }
+    }
+
+    @objc private func resizeDocument(_ notification: Notification) {
+        synchronizeDocumentWidth()
+    }
+
+    private func synchronizeDocumentWidth() {
+        guard let scrollView = enclosingScrollView, let document = scrollView.documentView else { return }
+        let width = scrollView.contentSize.width
+        if document.frame.width != width {
+            document.setFrameSize(NSSize(width: width, height: document.frame.height))
         }
     }
 

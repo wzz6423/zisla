@@ -119,7 +119,7 @@ export const ptBR = createCatalog({
       mail: {
         name: 'Mail',
         caption:
-          'Lê as contas ativadas no Mail. Veja a caixa de entrada, marque uma mensagem ou todas as mensagens exibidas na lista como lidas, responda, escreva e mova mensagens para o Lixo dentro da ilha. Escolha anexos ao escrever; permissões ausentes têm orientação clara. A caixa de entrada é atualizada em segundo plano a cada 5 minutos. A lista de e-mails rola apenas na vertical; remetentes, assuntos e prévias longos são truncados no fim da linha. As linhas dos e-mails acompanham a largura da lista ao redimensionar, mantendo textos longos truncados dentro de cada linha.',
+          'Lê as contas ativadas no Mail. Veja a caixa de entrada, marque uma mensagem ou todas as mensagens exibidas na lista como lidas, responda, escreva e mova mensagens para o Lixo dentro da ilha. Escolha anexos ao escrever; permissões ausentes têm orientação clara. A caixa de entrada é atualizada em segundo plano a cada 5 minutos. A lista de e-mails rola apenas na vertical; remetentes, assuntos e prévias longos são truncados no fim da linha. Quando a lista pode rolar, a barra de rolagem permanece visível sem alterar a largura das linhas. Se a mensagem selecionada ainda estiver na lista, ela volta a ser exibida ao reabrir a ilha.',
         points: ['Contas do Mail', 'Responder e redigir na ilha', 'Permissões transparentes'],
       },
       quickNotes: {

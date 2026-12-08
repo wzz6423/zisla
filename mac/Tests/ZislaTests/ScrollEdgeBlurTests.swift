@@ -20,6 +20,7 @@ struct ScrollEdgeBlurTests {
         #expect(scroll.subviews.allSatisfy { !($0 is ScrollEdgeBlur) })
         ThinScrollChrome.apply(to: scroll, scrollerStyle: .overlay, softensEdges: true)
         #expect(scroll.contentFilters.isEmpty, "Content that fits must not be rasterized through an unnecessary blur")
+        #expect(scroll.layer?.mask == nil)
         #expect(scroll.documentView === document && scroll.contentView === clip)
         #expect(scroll.contentSize.width == width)
         #expect(scroll.contentView.bounds.origin == .zero)
@@ -42,7 +43,8 @@ struct ScrollEdgeBlurTests {
                     "Only an edge with additional content beyond it must blur")
             #expect(abs(scroll.contentView.bounds.minY - offset) < 0.5)
             #expect(scroll.contentSize.width == 128)
-            #expect(scroll.contentFilters.count == 1)
+            #expect(scroll.contentFilters.isEmpty, "Scrolling must not filter the whole viewport")
+            #expect(scroll.layer?.mask != nil)
         }
         #expect(scroll.documentView === document)
         #expect(effect.isHidden, "The rendering observer must not intercept text or scrollbar input")
@@ -96,30 +98,36 @@ struct ScrollEdgeBlurTests {
         scroll.contentView.scroll(to: CGPoint(x: 0, y: 100))
         scroll.reflectScrolledClipView(scroll.contentView)
         let middleGeometry = effect.geometry
-        let filter = scroll.contentFilters.first
+        let mask = scroll.layer?.mask
         let layers = scroll.layer?.sublayers?.filter { $0.backgroundFilters != nil } ?? []
         scroll.contentView.scroll(to: CGPoint(x: 0, y: 200))
         scroll.reflectScrolledClipView(scroll.contentView)
         #expect(effect.geometry == middleGeometry, "Moving the knob must not rebuild the stationary edge masks")
-        #expect(scroll.contentFilters.first === filter)
+        #expect(scroll.contentFilters.isEmpty)
+        #expect(scroll.layer?.mask === mask)
         #expect(layers.allSatisfy { $0.superlayer === scroll.layer })
     }
 
-    @Test
-    func resizingReplacingAndDetachingReleasesOnlyTheOwnedFilter() throws {
+    @Test(arguments: [false, true])
+    func resizingReplacingAndDetachingReleasesOnlyTheOwnedEffect(hasForeignMask: Bool) throws {
         let scroll = makeScroll(height: 500)
         let original = CIFilter.colorControls()
         scroll.contentFilters = [original]
+        scroll.wantsLayer = true
+        let originalMask = hasForeignMask ? CALayer() : nil
+        scroll.layer?.mask = originalMask
         ThinScrollChrome.apply(to: scroll, scrollerStyle: .overlay, softensEdges: true)
         let effect = try #require(scroll.subviews.compactMap { $0 as? ScrollEdgeBlur }.first)
         let originalLayer = CALayer()
         scroll.layer?.addSublayer(originalLayer)
         let edgeLayers = scroll.layer?.sublayers?.filter { $0.backgroundFilters != nil } ?? []
         let first = Array(scroll.contentFilters.dropFirst())
+        let firstMask = scroll.layer?.mask
         ThinScrollChrome.apply(to: scroll, scrollerStyle: .overlay, softensEdges: true)
         #expect(zip(scroll.contentFilters.dropFirst(), first).allSatisfy { $0 === $1 },
                 "Scrolling within the same edge state must reuse the installed filters")
-        #expect(scroll.contentFilters.count == 2)
+        #expect(scroll.contentFilters.count == (hasForeignMask ? 2 : 1))
+        #expect(scroll.layer?.mask === firstMask)
         #expect(edgeLayers.allSatisfy { $0.superlayer === scroll.layer },
                 "Unchanged geometry must reuse its edge layers")
         scroll.contentView.setFrameOrigin(CGPoint(x: 4, y: 6))
@@ -133,6 +141,7 @@ struct ScrollEdgeBlurTests {
         scroll.tile()
         #expect(effect.geometry == nil)
         #expect(scroll.contentFilters.count == 1 && scroll.contentFilters.first === original)
+        #expect(scroll.layer?.mask === originalMask)
         #expect(edgeLayers.allSatisfy { $0.superlayer == nil })
         #expect(originalLayer.superlayer === scroll.layer)
         scroll.documentView = Document(frame: CGRect(x: 0, y: 0, width: 180, height: 700), flipped: true)
@@ -143,10 +152,130 @@ struct ScrollEdgeBlurTests {
         scroll.documentView = Document(frame: CGRect(x: 0, y: 0, width: 180, height: 700), flipped: true)
         effect.removeFromSuperview()
         #expect(scroll.contentFilters.count == 1 && scroll.contentFilters.first === original)
+        #expect(scroll.layer?.mask === originalMask)
         #expect(scroll.layer?.sublayers?.contains(where: { $0.backgroundFilters != nil }) == false)
         #expect(originalLayer.superlayer === scroll.layer)
         scroll.documentView?.setFrameSize(CGSize(width: 180, height: 900))
         #expect(scroll.contentFilters.count == 1, "Detached observation must not restore the removed filter")
+    }
+
+    @Test
+    func replacingTheBackingLayerOrItsMaskPreservesExternalOwnership() throws {
+        let scroll = makeScroll(height: 500)
+        ThinScrollChrome.apply(to: scroll, scrollerStyle: .overlay, softensEdges: true)
+        let effect = try #require(scroll.subviews.compactMap { $0 as? ScrollEdgeBlur }.first)
+        let oldLayer = try #require(scroll.layer)
+        let oldMask = try #require(oldLayer.mask)
+        let oldEdges = oldLayer.sublayers?.filter { $0.backgroundFilters != nil } ?? []
+        scroll.layer = CALayer()
+        effect.update()
+        #expect(oldLayer.mask == nil, "Replacing the root layer must release the mask on the old layer")
+        #expect(oldEdges.allSatisfy { $0.superlayer == nil })
+        #expect(scroll.layer?.mask != nil && scroll.layer?.mask !== oldMask)
+        let foreignMask = CALayer()
+        scroll.layer?.mask = foreignMask
+        effect.update()
+        #expect(scroll.layer?.mask === foreignMask, "An external mask must retain ownership during decoration")
+        #expect(scroll.contentFilters.count == 1, "Existing masks must use the compatible fade filter")
+        scroll.layer?.mask = nil
+        effect.update()
+        #expect(scroll.layer?.mask != nil && scroll.layer?.mask !== foreignMask)
+        #expect(scroll.contentFilters.isEmpty, "Removing an external mask must restore compositor-only fading")
+        effect.removeFromSuperview()
+        #expect(scroll.layer?.mask == nil && scroll.contentFilters.isEmpty)
+    }
+
+    @Test
+    func nonzeroBackingBoundsDoNotClipTheViewport() throws {
+        let scroll = makeScroll(height: 500)
+        scroll.setBoundsOrigin(CGPoint(x: 8, y: 12))
+        ThinScrollChrome.apply(to: scroll, scrollerStyle: .overlay, softensEdges: true)
+        let effect = try #require(scroll.subviews.compactMap { $0 as? ScrollEdgeBlur }.first)
+        let layer = try #require(scroll.layer)
+        func pixels(mask: CALayer, bounds: CGRect) throws -> [UInt8] {
+            let parent = CALayer()
+            parent.bounds = bounds
+            parent.backgroundColor = NSColor.white.cgColor
+            parent.mask = mask
+            defer { parent.mask = nil }
+            let bitmap = try #require(CGContext(
+                data: nil, width: 128, height: 100, bitsPerComponent: 8, bytesPerRow: 512,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            bitmap.translateBy(x: -bounds.minX, y: -bounds.minY)
+            parent.render(in: bitmap)
+            return Array(UnsafeBufferPointer(start: try #require(bitmap.data).assumingMemoryBound(to: UInt8.self), count: 512 * 100))
+        }
+        for origin in [CGPoint(x: 8, y: 12), CGPoint(x: -6, y: 4), .zero] {
+            layer.bounds.origin = origin
+            effect.update()
+            let geometry = try #require(effect.geometry)
+            let mask = try #require(layer.mask)
+            #expect(mask.frame == layer.bounds)
+            layer.mask = nil
+            defer { layer.mask = mask }
+            let actual = try pixels(mask: mask, bounds: layer.bounds)
+            let expected = try pixels(mask: geometry.makeFadeMask(isFlipped: layer.isGeometryFlipped),
+                                      bounds: CGRect(origin: .zero, size: layer.bounds.size))
+            #expect(actual == expected, "Changing backing bounds must preserve every viewport and scrollbar pixel")
+        }
+    }
+
+    @Test(arguments: [false, true], [CGFloat(1), 2])
+    func compositorMaskPreservesTheFadeAndProtectedPixels(isFlipped: Bool, scale: CGFloat) throws {
+        let extent = CGRect(x: 0, y: 0, width: 160, height: 200)
+        for height in [CGFloat(32), 128] {
+            for (top, bottom) in [(true, true), (false, true), (true, false)] {
+                let geometry = ScrollEdgeBlurGeometry(
+                    viewSize: extent.size, contentRect: CGRect(x: 8, y: 24, width: 144, height: height),
+                    scrollerColumn: CGRect(x: 140, y: 24, width: 3, height: height), top: top, bottom: bottom
+                )
+                let mask = geometry.makeFadeMask(isFlipped: isFlipped)
+                let bitmap = try #require(CGContext(
+                    data: nil, width: Int(extent.width * scale), height: Int(extent.height * scale),
+                    bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ))
+                bitmap.scaleBy(x: scale, y: scale)
+                mask.render(in: bitmap)
+                var actual = CIImage(cgImage: try #require(bitmap.makeImage()), options: [.colorSpace: NSNull()])
+                    .transformed(by: CGAffineTransform(scaleX: 1 / scale, y: 1 / scale))
+                if !isFlipped {
+                    actual = actual.transformed(by: CGAffineTransform(translationX: 0, y: -extent.height))
+                        .transformed(by: CGAffineTransform(scaleX: 1, y: -1))
+                }
+                let context = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull()])
+                func alpha(x: CGFloat, y: CGFloat) -> Int {
+                    var pixel = [UInt8](repeating: 0, count: 4)
+                    context.render(actual, toBitmap: &pixel, rowBytes: 4,
+                                   bounds: CGRect(x: x, y: y, width: 1, height: 1), format: .RGBA8, colorSpace: nil)
+                    return Int(pixel[3])
+                }
+                for y in [CGFloat(0), 24, 32, 48, 72, 100, 148, 160, 199] {
+                    for x in [CGFloat(0), 140, 142, 159] {
+                        #expect(alpha(x: x, y: y) == 255, "Fixed controls and the painted 3pt knob must remain opaque")
+                    }
+                }
+                let depth = min(48, height / 2)
+                for x in [CGFloat(8), 139, 143, 151] {
+                    #expect(alpha(x: x, y: geometry.contentRect.midY) >= 235)
+                    for (enabled, edge, transition) in [
+                        (top, geometry.contentRect.minY + 1, geometry.contentRect.minY + depth / 2),
+                        (bottom, geometry.contentRect.maxY - 2, geometry.contentRect.maxY - depth / 2),
+                    ] {
+                        let edgeAlpha = alpha(x: x, y: edge)
+                        let transitionAlpha = alpha(x: x, y: transition)
+                        if enabled {
+                            #expect(edgeAlpha < 50 && transitionAlpha > 80 && transitionAlpha < 180,
+                                    "The gradient must span 48pt, or half of a short viewport, on both sides of the knob")
+                        } else {
+                            #expect(edgeAlpha == 255 && transitionAlpha == 255,
+                                    "Reaching an endpoint must restore its original opacity")
+                        }
+                    }
+                }
+            }
+        }
     }
 
     @Test(arguments: [CGFloat(32), 128])
@@ -242,7 +371,7 @@ struct ScrollEdgeBlurTests {
             resultScroll.reflectScrolledClipView(resultScroll.contentView)
             let effect = try #require(resultScroll.subviews.compactMap { $0 as? ScrollEdgeBlur }.first)
             let geometry = try #require(effect.geometry)
-            #expect(resultScroll.contentFilters.count == 1)
+            #expect(resultScroll.contentFilters.isEmpty && resultScroll.layer?.mask != nil)
             #expect(geometry.top == top && geometry.bottom == bottom,
                     "The actual OCR result must soften only the clipped edge and clear its reached endpoint")
             #expect(resultText.selectedRange() == selection)
@@ -278,7 +407,7 @@ struct ScrollEdgeBlurTests {
             scroll.reflectScrolledClipView(scroll.contentView)
             let effect = try #require(scroll.subviews.compactMap { $0 as? ScrollEdgeBlur }.first)
             let geometry = try #require(effect.geometry)
-            #expect(scroll.contentFilters.count == 1)
+            #expect(scroll.contentFilters.isEmpty && scroll.layer?.mask != nil)
             #expect(geometry.top && geometry.bottom,
                     "Both settings content and its independently scrolling sidebar must track both clipped edges")
         }

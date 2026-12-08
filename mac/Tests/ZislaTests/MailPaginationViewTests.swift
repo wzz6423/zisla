@@ -223,6 +223,7 @@ struct MailPaginationViewTests {
         let (host, scrollView) = try await layOutRefreshScrollView(in: hosting)
         #expect(scrollView.verticalScroller is ThinScroller)
         #expect(scrollView.scrollerStyle == .legacy)
+        #expect(!scrollView.autohidesScrollers)
         let document = try #require(scrollView.documentView)
         #expect(document.frame.height >= 160, "Empty inboxes must still offer a full-height pull target")
         #expect(abs(document.frame.width - scrollView.contentView.bounds.width) < 0.5,
@@ -271,6 +272,92 @@ struct MailPaginationViewTests {
         let inside = scrollView.convert(NSPoint(x: 20, y: 20), to: nil)
         host.handle(MailRefreshTestEvent(window: window, location: inside))
         #expect(refreshes == 1, "The mounted handler must call the updated refresh action")
+    }
+
+    @Test
+    func scrollbarStaysVisibleWhileScrollingWithoutChangingMailRowWidth() async throws {
+        func content(count: Int) -> some View {
+            MailRefreshScrollView(isEnabled: true, onRefresh: {}) {
+                LazyVStack(spacing: 0) {
+                    ForEach(0..<count, id: \.self) { _ in
+                        Color.clear.frame(height: 50)
+                            .background(MailRefreshTestRowBounds())
+                    }
+                }
+            }
+            .frame(width: 240, height: 160)
+            .background(.black)
+        }
+        let hosting = NSHostingView(rootView: content(count: 0))
+        hosting.sizingOptions = []
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 240, height: 160),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = hosting
+        defer {
+            window.contentView = nil
+            window.close()
+        }
+
+        var viewportWidth: CGFloat?
+        var rowWidth: CGFloat?
+        for count in [0, 1, 12, 1, 0, 24] {
+            hosting.rootView = content(count: count)
+            let (_, scrollView) = try await layOutRefreshScrollView(in: hosting)
+            let clip = scrollView.contentView
+            scrollView.tile()
+            scrollView.reflectScrolledClipView(clip)
+            let document = try #require(scrollView.documentView)
+            let scroller = try #require(scrollView.verticalScroller)
+            let maximumOffset = max(0, document.bounds.height - clip.bounds.height)
+            #expect((maximumOffset > 0) == (count > 1), "The fixture must cross the scrollable threshold")
+            if viewportWidth == nil { viewportWidth = clip.bounds.width }
+            #expect(clip.bounds.width == viewportWidth, "The viewport width must not depend on message count")
+            #expect(scrollView.frame.width == 240)
+
+            for offset in maximumOffset == 0 ? [0] : [0, maximumOffset / 2, maximumOffset] {
+                let target = clip.constrainBoundsRect(clip.bounds.offsetBy(dx: 60, dy: offset - clip.bounds.minY))
+                #expect(abs(target.minX) < 0.5, "A mail list must not move horizontally")
+                clip.scroll(to: target.origin)
+                scrollView.reflectScrolledClipView(clip)
+                #expect(abs(clip.bounds.minY - offset) < 0.5)
+
+                hosting.layoutSubtreeIfNeeded()
+                var pending = [document]
+                var foundRow = false
+                while let view = pending.popLast() {
+                    if view is MailRefreshTestRowView {
+                        foundRow = true
+                        if rowWidth == nil { rowWidth = view.bounds.width }
+                        #expect(view.bounds.width == rowWidth, "Rows must not shrink when the scrollbar appears")
+                    }
+                    pending.append(contentsOf: view.subviews)
+                }
+                if count > 0 { #expect(foundRow) }
+
+                let bitmap = try #require(hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds))
+                hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
+                let track = scroller.convert(scroller.bounds, to: hosting)
+                let scale = CGFloat(bitmap.pixelsWide) / hosting.bounds.width
+                let columns = max(0, Int(track.minX * scale))..<min(bitmap.pixelsWide, Int(track.maxX * scale))
+                let painted = columns.filter { column in
+                    (0..<bitmap.pixelsHigh).contains { row in
+                        (bitmap.colorAt(x: column, y: row)?.usingColorSpace(.deviceRGB)?.redComponent ?? 0) > 0.1
+                    }
+                }
+                #expect(painted.count == (maximumOffset > 0 ? Int(3 * scale) : 0),
+                        "A scrollable inbox must paint a three-point knob at offset \(offset)")
+                if maximumOffset > 0 {
+                    let knob = scroller.rect(for: .knob)
+                    let location = scroller.convert(CGPoint(x: knob.midX, y: knob.midY), to: nil)
+                    #expect(scroller.testPart(location) == .knob, "The visible knob must remain draggable")
+                }
+            }
+            #expect(!window.isVisible)
+        }
     }
 
     @Test(arguments: [String(repeating: "UnbrokenSenderSubjectPreview", count: 100),
@@ -377,10 +464,7 @@ struct MailPaginationViewTests {
         let container = try #require(window.contentView)
         container.addSubview(first)
         container.addSubview(second)
-        var viewportWidths: [CGFloat] = []
-        let host = MailPullToRefreshHost(isEnabled: true, onRefresh: {}, onViewportWidthChange: {
-            viewportWidths.append($0)
-        })
+        let host = MailPullToRefreshHost(isEnabled: true, onRefresh: {})
         firstDocument.addSubview(host)
         container.layoutSubtreeIfNeeded()
         #expect(firstDocument.frame.width == first.contentView.bounds.width)
@@ -392,7 +476,6 @@ struct MailPaginationViewTests {
         await withCheckedContinuation { continuation in
             DispatchQueue.main.async { continuation.resume() }
         }
-        #expect(viewportWidths.isEmpty, "A detached list must discard pending viewport notifications")
         #expect(firstDocument.frame.width == detachedWidth,
                 "Removing the pull host must release the old document width")
 
@@ -706,6 +789,7 @@ struct MailPaginationViewTests {
             if let scrollView = pullHost?.enclosingScrollView,
                scrollView.verticalScroller is ThinScroller,
                scrollView.scrollerStyle == .legacy,
+               !scrollView.autohidesScrollers,
                let document = scrollView.documentView,
                abs(document.frame.width - scrollView.contentView.bounds.width) < 0.5,
                rows.allSatisfy({

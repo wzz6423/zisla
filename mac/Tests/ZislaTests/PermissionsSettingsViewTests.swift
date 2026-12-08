@@ -32,6 +32,32 @@ struct PermissionsSettingsViewTests {
     }
 
     @Test
+    func notificationCardRefreshesAuthorizationAfterReturningFromSystemSettings() async throws {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        fixture.statuses[.notifications] = .denied
+        await fixture.layout()
+        #expect(fixture.status(.notifications) == .denied)
+        let button = try #require(fixture.button(.notifications))
+        #expect(button.value(forKey: "accessibilityLabel") as? String
+            == AppLocalization.string("onboarding.open_settings", language: .english) + " · "
+            + AppLocalization.string(OnboardingPermissionID.notifications.titleKey, language: .english))
+        try await fixture.press(.notifications)
+        #expect(fixture.opened == [OnboardingPermissionID.notifications.settingsURL])
+
+        for expected in [OnboardingPermissionStatus.granted, .denied, .granted] {
+            fixture.statuses[.notifications] = expected
+            NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+            await fixture.layout()
+            #expect(fixture.status(.notifications) == expected)
+            #expect((fixture.button(.notifications) == nil) == (expected == .granted),
+                    "An authorized notification card must not keep the Open System Settings action")
+        }
+        #expect(fixture.requests.isEmpty, "Reading notification authorization must not request access")
+        #expect(fixture.opened == [OnboardingPermissionID.notifications.settingsURL])
+    }
+
+    @Test
     func grantedSystemPermissionsRefreshAfterRevocationAndRecovery() async throws {
         let fixture = Fixture()
         defer { fixture.close() }

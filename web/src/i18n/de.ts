@@ -125,7 +125,7 @@ export const de: SiteContent = {
       mail: {
         name: 'Mail',
         caption:
-          'Liest die in Mail aktivierten Konten. Prüfen Sie den Posteingang, markieren Sie eine oder alle in der Liste angezeigten Nachrichten als gelesen, antworten Sie, verfassen Sie Nachrichten oder verschieben Sie sie in den Papierkorb. Anhänge lassen sich beim Schreiben auswählen; fehlende Berechtigungen werden klar erklärt. Der Posteingang wird alle 5 Minuten im Hintergrund aktualisiert. Die Mailliste scrollt nur vertikal; lange Absender, Betreffzeilen und Vorschauen werden am Zeilenende gekürzt. Die Mailzeilen passen sich beim Ändern der Listenbreite an; lange Texte bleiben innerhalb der jeweiligen Zeile gekürzt.',
+          'Liest die in Mail aktivierten Konten. Prüfen Sie den Posteingang, markieren Sie eine oder alle in der Liste angezeigten Nachrichten als gelesen, antworten Sie, verfassen Sie Nachrichten oder verschieben Sie sie in den Papierkorb. Anhänge lassen sich beim Schreiben auswählen; fehlende Berechtigungen werden klar erklärt. Der Posteingang wird alle 5 Minuten im Hintergrund aktualisiert. Die Mailliste scrollt nur vertikal; lange Absender, Betreffzeilen und Vorschauen werden am Zeilenende gekürzt. Ist die Liste scrollbar, bleibt die Bildlaufleiste sichtbar, ohne die Zeilenbreite zu ändern. Ist die ausgewählte Nachricht noch in der Liste, wird sie beim erneuten Öffnen der Insel wieder angezeigt.',
         points: ['Accounts aus Mail', 'Antworten und verfassen', 'Nachvollziehbare Hinweise'],
       },
       quickNotes: {

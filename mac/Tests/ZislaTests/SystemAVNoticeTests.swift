@@ -238,8 +238,8 @@ struct SystemAVNoticeTests {
                 : CGRect(x: placement.row.midX, y: 0, width: placement.row.width / 2, height: placement.row.height)
             let actualInk = try whiteInk(in: bitmap, rectangle: readingFrame)
             let expectedInk = try whiteInk(in: referenceBitmap,
-                                          rectangle: CGRect(x: 0, y: 0, width: referenceBitmap.pixelsWide / 2,
-                                                            height: referenceBitmap.pixelsHigh / 2))
+                                           rectangle: CGRect(x: 0, y: 0, width: referenceBitmap.pixelsWide / 2,
+                                                             height: referenceBitmap.pixelsHigh / 2))
             #expect(actualInk >= expectedInk * 9 / 10 && actualInk <= expectedInk * 11 / 10,
                     "The visible HUD reading must match \(expectedReading) for \(value)")
         }
