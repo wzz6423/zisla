@@ -15,8 +15,8 @@
     "still": "remotion still ZislaLaunchFilm"
   },
   "dependencies": {
-    "@remotion/cli": "4.0.542",
-    "@remotion/tailwind-v4": "4.0.542",
+    "@remotion/cli": "4.0.549",
+    "@remotion/tailwind-v4": "4.0.549",
     "lucide-react": "1.71.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
