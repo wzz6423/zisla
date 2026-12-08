@@ -24,6 +24,10 @@ final class SideNoticeDisplayState: ObservableObject {
     @Published var statusIcons: [IslandStatusIcon] = []
     @Published var systemMonitorAvailable = false
     @Published var compactLayout: CompactStatusBarLayout?
+    @Published var bubbles: [CollapsedIslandBubbles.Item] = []
+    @Published var recyclingBubbles: [CollapsedIslandBubbles.Item] = []
+    @Published var isRecyclingIntoExpandedIsland = false
+    var animatesBubbles = false
 
     func update<Value: Equatable>(_ keyPath: ReferenceWritableKeyPath<SideNoticeDisplayState, Value>, to value: Value) {
         if self[keyPath: keyPath] != value { self[keyPath: keyPath] = value }
@@ -112,7 +116,7 @@ struct CompactStatusBarView: View {
     }
 
     private var settings: FeatureSettings {
-        var settings = settingsStore.settings
+        var settings = CollapsedIslandBubbleDebug.settings(settingsStore.settings)
         if let style = displayState.islandLayoutStyle {
             settings.islandLayoutStyle = style
             settings.islandPlacement.mode = displayState.placementMode
@@ -140,16 +144,28 @@ struct CompactStatusBarView: View {
                 panelFrame: CGRect(origin: .zero, size: geometry.size), animation: nil
             )
             CompactStatusBarSurface(frame: layout.frame, panelFrame: layout.panelFrame) { size in
-                if displayState.isIdleNotch {
-                    compactStatusBackground(cornerRadius: nil)
-                        .frame(width: size.width, height: size.height)
-                        .clipShape(CompactIslandShape(layoutStyle: settings.islandLayoutStyle))
-                        .environment(\.colorScheme, .dark)
-                        .ignoresSafeArea(edges: .top)
-                } else {
-                    compactSurfaceContent(size: size, at: date, animatesLogo: animatesLogo)
-                        .environmentObject(pomodoro)
-                        .environment(\.layoutDirection, layoutDirection)
+                ZStack {
+                    ForEach([NoticeSide.left, .right], id: \.self) { side in
+                        let active = displayState.bubbles.first { $0.side == side }
+                        let retained = displayState.recyclingBubbles.first { $0.side == side }
+                        CollapsedIslandBubbleSlot(progress: active == nil ? 0 : 1, side: side, mainSize: size,
+                                                  item: active ?? retained, settings: settings, queue: queue)
+                            .animation(reduceMotion || !displayState.animatesBubbles ? nil : ZislaMotion.islandBubble,
+                                       value: active != nil)
+                    }
+                    if !displayState.isRecyclingIntoExpandedIsland {
+                        if displayState.isIdleNotch {
+                            compactStatusBackground(cornerRadius: nil)
+                                .frame(width: size.width, height: size.height)
+                                .clipShape(CompactIslandShape(layoutStyle: settings.islandLayoutStyle))
+                                .environment(\.colorScheme, .dark)
+                                .ignoresSafeArea(edges: .top)
+                        } else {
+                            compactSurfaceContent(size: size, at: date, animatesLogo: animatesLogo)
+                                .environmentObject(pomodoro)
+                                .environment(\.layoutDirection, layoutDirection)
+                        }
+                    }
                 }
             }
             .animation(reduceMotion ? nil : layout.animation, value: layout.frame)
@@ -370,11 +386,15 @@ struct CompactStatusBarView: View {
 
     private var presentationNotices: [IslandNotice] {
         guard displayState.noticesEnabled else { return [] }
-        let notices = resultSweep.presentationNotices(from: queue.left + queue.right).filter {
+        let notices = CollapsedIslandBubbleDebug.notices(
+            resultSweep.presentationNotices(from: queue.left + queue.right), settings: settings, showBubbles: false
+        ).filter {
             $0.id != AIAccountBalanceNoticeController.pinnedID || settings.supportsStatusIconsInIsland
+                || settings.collapsedIslandBubblesEnabled
         }
-        return displayState.hidesVoiceProcessingIndicator
+        let scoped = displayState.hidesVoiceProcessingIndicator
             ? notices.filter { !$0.id.hasPrefix("voice-processing-") } : notices
+        return CollapsedIslandBubbles.mainNotices(from: scoped, settings: settings)
     }
 
     private var mediaNotice: IslandNotice? {

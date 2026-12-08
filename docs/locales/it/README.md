@@ -16,7 +16,7 @@ Musica: “Funkorama” di Kevin MacLeod · [CC BY 4.0](https://creativecommons.
 
 ## Perché tenerlo nella parte superiore dello schermo
 
-- **Disponibile quando serve, senza sottrarre il focus.** Espandilo dal bordo superiore, fissalo se necessario e continua a lavorare nell'app corrente.
+- **Disponibile quando serve, senza sottrarre il focus.** Espandilo dal bordo superiore, fissalo se necessario e continua a lavorare nell'app corrente. «Isole fluttuanti in modalità ridotta» è disattivato per impostazione predefinita e, una volta attivato, mostra avvisi temporanei, quote e avanzamento dei download ai lati del notch o della fotocamera.
 - **Un unico posto per le attività in corso.** Consulta riproduzione, attività AI, download, timer, posta, stato del sistema e batteria senza aprire una dashboard completa.
 - **Attività AI senza accesso alle conversazioni.** zisla legge solo gli eventi strutturati e i metadati locali necessari a determinare lo stato delle attività. Non legge mai prompt o contenuti delle risposte.
 - **Controlli locali.** Moduli, cronologia degli appunti e Azioni rapide hanno interruttori indipendenti; le autorizzazioni vengono richieste solo al primo utilizzo della funzione.

@@ -12,6 +12,10 @@ Als meerdere schermen zijn aangesloten, kun je onder Instellingen → Algemeen �
 
 Zet in Instellingen → Meldingen en welzijn ‘Toon eiland in rust’ aan om tussen activiteiten een eiland met het gekozen materiaal voor de ingeklapte toestand te zien in de inkepingsmodus of op de camerapositie. Zet de optie uit om het eiland in rust te verbergen. Eilanden op een eigen positie blijven zichtbaar. Bij verschillende indelingen toont de instelling de schermen waarop ze van toepassing is.
 
+‘Zwevende eilanden in ingeklapte stand’ staat standaard uit. Bij de notch of camerapositie verschijnen tijdelijke meldingen, quota en downloadvoortgang in capsules aan weerszijden. Elke kant heeft maximaal één capsule. Als de dempcapsule zichtbaar is, neemt die de rechterplek in. Alle capsules zijn even hoog als de dempcapsule. Langlopende AI-taken en media blijven in het hoofdeiland. Beide quotaweergaven tonen het pictogram van de aanbieder in het midden van de ring. Compact toont alleen de ring en het pictogram; gedetailleerd toont ook de waarden. De breedte van de gedetailleerde capsule past zich aan de inhoud aan. Het huisdier schuift aan zijn eigen kant naar buiten. In de animatie in iPhone-stijl beweegt de capsule van het hoofdeiland weg. De verbinding rekt uit, wordt dunner en breekt. In rust is de capsule volledig los. Bij het verdwijnen loopt de beweging achteruit en sluit de capsule weer aan op het hoofdeiland. De capsules blijven zichtbaar in schermafbeeldingen.
+
+In debugbuilds voegt `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` gesimuleerde AI-activiteit, quota en downloads toe. Gebruik `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` voor gedetailleerde quotawaarden. `make run` en `make update` geven deze omgevingsvariabele alleen aan debugbuilds door. Gebruik `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` om dezelfde in- en uitbeweging te herhalen, met een pauze tussen de fasen. Combineer dit met `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` om quotawaarden te tonen. Deze animatie verandert de macOS-instelling voor minder beweging niet.
+
 ## Venster
 
 Het hoofdeiland heeft één `.borderless + .nonactivatingPanel`:

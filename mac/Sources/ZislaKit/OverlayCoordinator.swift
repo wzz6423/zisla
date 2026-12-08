@@ -758,6 +758,8 @@ public final class OverlayCoordinator: NSObject {
             // Replay presentations deferred until the captured frame is complete.
             if reducer.state.visibility == .expanded || reducer.state.visibility == .pinned || isTransientNoticePresented {
                 presentCurrentLayout()
+            } else {
+                updatePersistentPanels()
             }
             handlePointer(at: pointerLocationProvider())
         }
@@ -1239,6 +1241,7 @@ public final class OverlayCoordinator: NSObject {
     }
 
     private func updatePersistentPanels(_ update: PersistentPanelUpdate = .layout) {
+        guard !isScreenshotCaptureInProgress else { return }
         guard !isScreenLocked,
               !isScreenshotActive,
               isPersistentContentVisible,

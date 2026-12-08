@@ -1636,6 +1636,97 @@ struct SideNoticePresenterPillTests {
         }
     }
 
+    @Test(arguments: [false, true])
+    func lastBubbleRecyclesAcrossUnrelatedUpdatesBeforeThePanelHides(reducesMotion: Bool) async throws {
+        let fixture = try Fixture(edge: .top)
+        defer { fixture.close() }
+        fixture.reducesMotion = reducesMotion
+        fixture.settings.settings.islandLayoutStyle = .notch
+        fixture.settings.settings.sideNoticesEnabled = true
+        fixture.settings.settings.collapsedIslandBubblesEnabled = true
+        fixture.settings.settings.idleIslandVisible = false
+        let notice = IslandNotice(id: "repeating-bubble", title: "Alert")
+        fixture.queue.enqueue(notice, expiresAfter: nil)
+        fixture.presenter.setScreenLocked(false)
+        let host = try #require(NSApp.windows.compactMap {
+            $0.contentView as? NSHostingView<AppLanguageEnvironment<CompactStatusBarView>>
+        }.first { $0.rootView.content.settingsStore === fixture.settings })
+        let state = host.rootView.content.displayState
+        #expect(state.bubbles.map(\.id) == [notice.id])
+        fixture.resizeClock.expectedDelay = ZislaMotion.islandBubbleSettleDelay
+        fixture.queue.removeAll()
+        fixture.presenter.setStatusIcons([])
+        fixture.presenter.setStatusIcons([])
+        #expect(state.bubbles.isEmpty)
+        #expect(state.recyclingBubbles.map(\.id) == (reducesMotion ? [] : [notice.id]))
+        if !reducesMotion {
+            #expect(host.window?.isVisible == true)
+            try await fixture.resizeClock.finishPendingResize()
+        }
+        #expect(state.recyclingBubbles.isEmpty && host.window?.isVisible == false)
+        fixture.queue.enqueue(notice, expiresAfter: nil)
+        fixture.presenter.setStatusIcons([])
+        #expect(host.window?.isVisible == true && state.bubbles.map(\.id) == [notice.id])
+    }
+
+    @Test func narrowingABubbleRefreshesThePetAnchorAfterTheCanvasShrinks() async throws {
+        let fixture = try Fixture(edge: .top)
+        defer { fixture.close() }
+        fixture.reducesMotion = true
+        fixture.settings.settings.islandPlacement.mode = .camera
+        fixture.settings.settings.sideNoticesEnabled = true
+        fixture.settings.settings.collapsedIslandBubblesEnabled = true
+        var notice = IslandNotice(id: "changing-bubble", title: "A longer temporary message", side: .right)
+        fixture.queue.enqueue(notice, expiresAfter: nil)
+        fixture.presenter.setScreenLocked(false)
+        let displayID = fixture.screen.displayID
+        let initial = try #require(fixture.presenter.occupiedCompactFrame(on: displayID))
+        var updatedFrames: [CGRect] = []
+        fixture.presenter.onBubbleLayoutChanged = {
+            if let frame = fixture.presenter.occupiedCompactFrame(on: displayID) { updatedFrames.append(frame) }
+        }
+        defer { fixture.presenter.onBubbleLayoutChanged = nil }
+        fixture.reducesMotion = false
+        notice.title = "Alert"
+        fixture.queue.updateIfPresent(notice)
+        fixture.presenter.setStatusIcons([])
+        #expect(fixture.presenter.occupiedCompactFrame(on: displayID) == initial)
+        try await fixture.resizeClock.finishPendingResize()
+        let final = try #require(fixture.presenter.occupiedCompactFrame(on: displayID))
+        #expect(final.maxX < initial.maxX)
+        #expect(updatedFrames.last == final)
+    }
+
+    @Test(arguments: [false, true])
+    func expandingKeepsBubblesThatHaveAlreadyStartedReturning(otherBubbleRemains: Bool) async throws {
+        let fixture = try Fixture(edge: .top)
+        defer { fixture.close() }
+        fixture.reducesMotion = true
+        fixture.settings.settings.islandPlacement.mode = .camera
+        fixture.settings.settings.sideNoticesEnabled = true
+        fixture.settings.settings.collapsedIslandBubblesEnabled = true
+        let left = IslandNotice(id: "returning-bubble", title: "Left", side: .left)
+        let right = IslandNotice(id: "active-bubble", title: "Right", side: .right)
+        fixture.queue.enqueue(left, expiresAfter: nil)
+        if otherBubbleRemains { fixture.queue.enqueue(right, expiresAfter: nil) }
+        fixture.presenter.setScreenLocked(false)
+        let host = try #require(NSApp.windows.compactMap {
+            $0.contentView as? NSHostingView<AppLanguageEnvironment<CompactStatusBarView>>
+        }.first { $0.rootView.content.settingsStore === fixture.settings })
+        let state = host.rootView.content.displayState
+        fixture.reducesMotion = false
+        fixture.resizeClock.expectedDelay = ZislaMotion.islandBubbleSettleDelay
+        fixture.queue.remove(id: left.id)
+        fixture.presenter.setStatusIcons([])
+        #expect(state.recyclingBubbles.map(\.id) == [left.id])
+        fixture.presenter.setExpandedIslandDisplayID(fixture.screen.displayID)
+        fixture.presenter.setStatusIcons([])
+        #expect(host.window?.isVisible == true && state.bubbles.isEmpty)
+        #expect(state.recyclingBubbles.map(\.id) == (otherBubbleRemains ? [left.id, right.id] : [left.id]))
+        try await fixture.resizeClock.finishPendingResize()
+        #expect(state.recyclingBubbles.isEmpty && host.window?.isVisible == false)
+    }
+
     private static let notchedScreen = ScreenSnapshot(displayID: 7,
                                                       frame: CGRect(x: 20_000, y: 0, width: 1800, height: 1100),
                                                       visibleFrame: CGRect(x: 20_000, y: 0, width: 1800, height: 1056),
@@ -1701,10 +1792,11 @@ struct SideNoticePresenterPillTests {
     @MainActor
     private final class ResizeClock {
         var waiters: [CheckedContinuation<Void, Error>] = []
+        var expectedDelay = ZislaMotion.islandRecycleSettleDelay
 
         func wait(for duration: Duration) async throws {
             try Task.checkCancellation()
-            #expect(duration == ZislaMotion.islandRecycleSettleDelay)
+            #expect(duration == expectedDelay)
             try await withCheckedThrowingContinuation { waiters.append($0) }
         }
 

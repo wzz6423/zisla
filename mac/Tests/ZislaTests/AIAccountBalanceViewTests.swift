@@ -58,6 +58,66 @@ struct AIAccountBalanceViewTests {
         #expect(changedPixels == 0, "The AI icon must render the transparent brand logo even when an installed app icon is cached")
     }
 
+    @Test(arguments: MediaCompactStyle.allCases, [AIProvider.codex, .gpt])
+    func collapsedQuotaBubbleRendersProviderAndOnlyDetailedText(style: MediaCompactStyle, provider: AIProvider) throws {
+        let height: CGFloat = 24
+        var notice = CollapsedIslandBubbleDebug.quotaNotice
+        if provider == .gpt { notice.metadata?["quotaProviderID"] = provider.rawValue }
+        let presentation = CompactPillStatusPresentation(priority: .aiAccountBalance, notice: notice, text: "")
+        let width = presentation.accountBalanceBubbleWidth(height: height, style: style)
+        let compact = style == .compact
+        let renderer = ImageRenderer(content: CompactAIAccountBalanceBar(notice: notice, height: height,
+                                                                          ringOnly: compact, isBubble: true)
+            .frame(width: width, height: height).background(.black)
+            .environment(\.colorScheme, .light).environment(\.layoutDirection, .rightToLeft)
+            .environment(\._accessibilityReduceMotion, true))
+        renderer.scale = 3
+        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        let scale = CGFloat(bitmap.pixelsHigh) / height
+        let centerX: CGFloat = compact ? width / 2 : 14
+        var logoPixels = 0
+        var summaryPixels = [0, 0]
+        var rightmostSummary: CGFloat = 0
+        for row in 0..<bitmap.pixelsHigh {
+            for column in 0..<bitmap.pixelsWide {
+                let x = (CGFloat(column) + 0.5) / scale
+                let y = (CGFloat(row) + 0.5) / scale
+                let color = try #require(bitmap.colorAt(x: column, y: row)?.usingColorSpace(.sRGB))
+                if hypot(x - centerX, y - height / 2) < 5 {
+                    let (red, green, blue) = (color.redComponent, color.greenComponent, color.blueComponent)
+                    let isLogo = provider == .codex ? blue > 0.45 && blue > red * 1.2 && blue > green * 1.1
+                        : min(red, green, blue) > 0.65
+                    if isLogo { logoPixels += 1 }
+                } else if x > centerX + 10, color.greenComponent > 0.45,
+                          color.greenComponent > color.redComponent * 1.4, color.greenComponent > color.blueComponent * 1.15 {
+                    summaryPixels[y < height / 2 ? 0 : 1] += 1
+                    rightmostSummary = max(rightmostSummary, x)
+                }
+            }
+        }
+        #expect(logoPixels > 20, "The two quota tracks must leave room for the visible provider logo on a black bubble")
+        if compact {
+            #expect(summaryPixels == [0, 0])
+        } else {
+            #expect(summaryPixels.allSatisfy { $0 > 10 }, "Both quota rows must be visible")
+            #expect(width - rightmostSummary < 7, "Detailed quota must not reserve the custom island's trailing space")
+        }
+    }
+
+    @Test(arguments: [[], ["٥ ساعات ٦٢٪"], ["5h 62%", "الحصة الأسبوعية ٨٥٪"]])
+    func collapsedQuotaBubbleWidthFitsLocalizedRows(lines: [String]) {
+        let height: CGFloat = 24
+        var notice = CollapsedIslandBubbleDebug.quotaNotice
+        notice.metadata?["quotaLine0"] = lines.first
+        notice.metadata?["quotaLine1"] = lines.dropFirst().first
+        let presentation = CompactPillStatusPresentation(priority: .aiAccountBalance, notice: notice, text: "")
+        let font = NSFont.monospacedDigitSystemFont(ofSize: lines.count > 1 ? 9 : 11,
+                                                    weight: lines.count > 1 ? .medium : .semibold)
+        let summaryWidth = lines.map { ceil(($0 as NSString).size(withAttributes: [.font: font]).width) }.max() ?? 0
+        #expect(presentation.accountBalanceBubbleWidth(height: height, style: .compact) == height)
+        #expect(presentation.accountBalanceBubbleWidth(height: height, style: .detailed) == (lines.isEmpty ? height : 32 + summaryWidth))
+    }
+
     @Test(arguments: [CGFloat(32), 52])
     func concentricQuotaRingsKeepFiveHoursInsideAndWeekOutside(diameter: CGFloat) throws {
         func render(_ inner: Double?, _ innerSeverity: AIAccountQuotaSeverity?, _ outer: Double?,

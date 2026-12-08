@@ -16,7 +16,7 @@ Muziek: “Funkorama” van Kevin MacLeod · [CC BY 4.0](https://creativecommons
 
 ## Waarom het bovenaan je scherm past
 
-- **Op aanvraag, zonder de focus over te nemen.** Klap het eiland uit vanaf de bovenrand, zet het zo nodig vast en werk verder in je huidige app.
+- **Op aanvraag, zonder de focus over te nemen.** Klap het eiland uit vanaf de bovenrand, zet het zo nodig vast en werk verder in je huidige app. ‘Zwevende eilanden in ingeklapte stand’ staat standaard uit en toont na inschakelen tijdelijke meldingen, quota en downloadvoortgang naast de notch of camera.
 - **Eén plek voor lopend werk.** Bekijk afspelen, AI-taken, downloads, timers, mail, systeemstatus en batterijgegevens zonder een volledig dashboard te openen.
 - **AI-activiteit zonder gesprekken te lezen.** zisla leest alleen gestructureerde gebeurtenissen en lokale activiteitsmetadata die nodig zijn om de taakstatus te bepalen. Het leest nooit prompts of antwoordteksten.
 - **Lokale bediening.** Modules, klembordgeschiedenis en Snelle acties hebben onafhankelijke schakelaars; rechten worden pas gevraagd wanneer een functie voor het eerst wordt gebruikt.

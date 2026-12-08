@@ -1,6 +1,8 @@
 /* Localizable.strings - Turkish localization for Zisla macOS */
 
 /* AI account balances */
+"收起态浮岛" = "Daraltılmış durumda yüzen adalar";
+"在刘海和摄像头位置用两侧浮岛显示临时提示、额度和下载进度" = "Geçici bildirimleri, kotaları ve indirme ilerlemesini çentik veya kameranın iki yanındaki yüzen adalarda göster";
 "%@ 积分" = "%@ kredi";
 "%@ 重置" = "%@ tarihinde sıfırlanır";
 "Codex 账户额度" = "Codex hesap kotası";

@@ -7,6 +7,8 @@ public struct CompactPillStatusPresentation: Equatable, Sendable {
     public static let maximumTextLength: CGFloat = 168
     public static let accountBalanceScrollSpeed: Double = 32
     public static let accountBalanceSideInset: CGFloat = 6
+    package static let accountBalanceBubbleInset: CGFloat = 4
+    package static let accountBalanceBubbleGap: CGFloat = 4
     public static let pomodoroControlsLength: CGFloat = 54
     public static let dismissButtonLength: CGFloat = 24
 
@@ -91,6 +93,20 @@ public struct CompactPillStatusPresentation: Equatable, Sendable {
                             font: accountBalanceHorizontalFont)
         }.max() ?? 0
         return max(max(0, thickness - 8), min(Self.maximumTextLength, valueWidth)) + Self.accountBalanceSideInset * 2
+    }
+
+    package static func accountBalanceBubbleRingDiameter(height: CGFloat) -> CGFloat {
+        max(0, height - 4)
+    }
+
+    public func accountBalanceBubbleWidth(height: CGFloat, style: MediaCompactStyle) -> CGFloat {
+        let lines = accountBalanceLines
+        guard style == .detailed, !lines.isEmpty else { return height }
+        let font = accountBalanceHorizontalFont
+        let valueWidth = lines.map { Self.textLength($0, availableWidth: height, edge: .top, font: font) }.max() ?? 0
+        let frameWidth = Self.accountBalanceBubbleRingDiameter(height: height)
+            + Self.accountBalanceBubbleGap + Self.accountBalanceBubbleInset * 2
+        return max(height, min(200, frameWidth + valueWidth))
     }
 
     /// A one-pass summary must reach its tail before either expiry or the next pinned account.

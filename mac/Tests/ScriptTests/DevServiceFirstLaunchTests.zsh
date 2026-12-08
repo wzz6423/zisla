@@ -2,6 +2,7 @@
 set -euo pipefail
 unset ZISLA_FRESH_START ZISLA_DEBUG_BUNDLE_ID CFFIXED_USER_HOME ZISLA_DEBUG_AI_MODEL_USAGE ZISLA_DEBUG_AI_ACCOUNT_BALANCE ZISLA_DEBUG_SHOW_CHARGE_TO_FULL ZISLA_DEBUG_IGNORE_KEYBOARD_STATS ZISLA_DEBUG_RECOMMENDED_TOOL_ERRORS
 unset ZISLA_DEBUG_PET_ROTATION_SECONDS
+unset ZISLA_DEBUG_COLLAPSED_BUBBLES ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP
 
 MAC_ROOT="${0:A:h:h:h}"
 TEMPORARY_ROOT="$(mktemp -d "${TMPDIR%/}/zisla-first-launch-tests.XXXXXX")"
@@ -64,6 +65,12 @@ if home != "none":
     assert bundle == "dev.wzz.zisla.debug.fresh." + Path(home).suffix[1:], "Preferences and home must identify the same fresh launch"
     assert not any(Path(home).iterdir()), "Fresh launch must not copy existing data"
 assert agent["KeepAlive"] is True, "Automatic restarts must keep the same launch environment"
+if "TEST_EXPECT_COLLAPSED_BUBBLES" in os.environ:
+    expected_bubbles = os.environ["TEST_EXPECT_COLLAPSED_BUBBLES"] or None
+    assert agent["EnvironmentVariables"].get("ZISLA_DEBUG_COLLAPSED_BUBBLES") == expected_bubbles, "Bubble fixtures must reach launchd and clear when removed"
+if "TEST_EXPECT_BUBBLE_LOOP" in os.environ:
+    expected_loop = os.environ["TEST_EXPECT_BUBBLE_LOOP"] or None
+    assert agent["EnvironmentVariables"].get("ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP") == expected_loop, "Only an explicitly enabled debug bubble loop must reach launchd"
 if "TEST_EXPECT_PET_ROTATION" in os.environ:
     expected_interval = os.environ["TEST_EXPECT_PET_ROTATION"] or None
     assert agent["EnvironmentVariables"].get("ZISLA_DEBUG_PET_ROTATION_SECONDS") == expected_interval, "Pet rotation seconds must reach launchd and clear on the next normal launch"
@@ -175,7 +182,20 @@ expect_fixture_launch TEST_EXPECT_PET_ROTATION "update replaces the pet rotation
 expect_fixture_launch TEST_EXPECT_PET_ROTATION "update clears the previous pet rotation interval" '' \
   env -u MAKEFLAGS -u MFLAGS make -C "$TEST_ROOT" update
 
+expect_fixture_launch TEST_EXPECT_BUBBLE_LOOP "release ignores the debug bubble loop" '' \
+  env -u MAKEFLAGS -u MFLAGS ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make -C "$TEST_ROOT" release
+
 for target in run update; do
+  expect_fixture_launch TEST_EXPECT_BUBBLE_LOOP "$target forwards the debug bubble loop" '1' \
+    env -u MAKEFLAGS -u MFLAGS make -C "$TEST_ROOT" "$target" ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1
+  expect_fixture_launch TEST_EXPECT_BUBBLE_LOOP "$target clears the debug bubble loop by default" '' \
+    env -u MAKEFLAGS -u MFLAGS -u ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP make -C "$TEST_ROOT" "$target"
+  expect_fixture_launch TEST_EXPECT_COLLAPSED_BUBBLES "$target forwards bubble fixtures" '1' \
+    env -u MAKEFLAGS -u MFLAGS ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make -C "$TEST_ROOT" "$target"
+  expect_fixture_launch TEST_EXPECT_COLLAPSED_BUBBLES "$target forwards detailed bubble fixtures" 'detailed' \
+    env -u MAKEFLAGS -u MFLAGS make -C "$TEST_ROOT" "$target" ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed
+  expect_fixture_launch TEST_EXPECT_COLLAPSED_BUBBLES "$target clears bubble fixtures" '' \
+    env -u MAKEFLAGS -u MFLAGS -u ZISLA_DEBUG_COLLAPSED_BUBBLES make -C "$TEST_ROOT" "$target"
   expect_fixture_launch TEST_EXPECT_AI_BALANCE "$target forwards environment quota" 'codex:20:10,claude:0' \
     env -u MAKEFLAGS -u MFLAGS ZISLA_DEBUG_AI_ACCOUNT_BALANCE=codex:20:10,claude:0 make -C "$TEST_ROOT" "$target"
   expect_fixture_launch TEST_EXPECT_AI_BALANCE "$target forwards make quota" 'codex:10:70' \

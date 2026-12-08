@@ -47,7 +47,7 @@ struct SystemAVHUDPlacement: Equatable {
     }
 
     static func microphoneMarker(layout: ScreenOverlayLayout, collapsedFrame: CGRect) -> CGRect {
-        let size: CGFloat = 24
+        let size = CollapsedIslandBubbles.height
         let gap: CGFloat = 4
         let screen = layout.screenFrame
         if layout.edge.isVertical {
@@ -142,10 +142,8 @@ struct SystemAVHUDView: View {
             .accessibilityLabel(AppLocalization.text(value.label))
             .accessibilityValue(reading)
         } else {
-            glyph
-                .frame(width: 24, height: 24)
+            MicrophoneMuteMarker()
                 .background(.black, in: Capsule())
-                .accessibilityLabel(AppLocalization.text("麦克风已静音"))
         }
     }
 
@@ -204,6 +202,16 @@ struct SystemAVHUDView: View {
             }
         }
         .frame(width: size.width, height: size.height)
+    }
+}
+
+struct MicrophoneMuteMarker: View {
+    var body: some View {
+        Image(systemName: SystemAVHUD.Value.microphoneMuted(true).symbol)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(Color.zislaError)
+            .frame(width: CollapsedIslandBubbles.height, height: CollapsedIslandBubbles.height)
+            .accessibilityLabel(AppLocalization.text("麦克风已静音"))
     }
 }
 

@@ -12,6 +12,10 @@ When multiple displays are connected, Settings → General → Display Modes let
 
 In Settings → Notifications and Wellbeing, turn on “Show Island When Idle” for an island using the selected collapsed material between activities in Notch Mode or at Camera Position. Turn it off to hide the idle island. Custom-position islands stay visible. In a mixed setup, the switch names the displays it affects.
 
+“Collapsed Floating Islands” is off by default. At the notch or camera position, temporary tips, quotas and download progress appear in side capsules. Each side holds at most one capsule; the mute capsule takes the right slot when visible. All capsules match the height of the mute capsule. Long-running AI tasks and media stay in the main island. Both quota styles center the provider’s own icon inside the ring. Compact shows the ring and icon; Detailed adds values. The detailed capsule adjusts its width to fit its contents. The pet moves outward on its occupied side. In the iPhone-style animation, a capsule pulls away from the main island, stretching a bridge that narrows and pinches off. It rests fully detached and reverses the motion to rejoin the main island when it disappears. Capsules remain visible in screenshots.
+
+In debug builds, `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` injects synthetic AI, quota and download activity. Use `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` for detailed quota values. `make run` and `make update` forward this environment variable only for debug builds. Use `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` to repeat the same entrance and exit sequence with a pause between phases. Combine it with `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` to show quota values. The animation does not change the macOS Reduce Motion setting.
+
 ## Window
 
 The main island keeps one `.borderless + .nonactivatingPanel`:
