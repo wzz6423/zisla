@@ -91,7 +91,7 @@ struct CollapsedIslandBubblesTests {
             IslandNotice(id: "video-download-right", title: "Video", side: .right, progress: 0.8),
         ]
         let bubbles = CollapsedIslandBubbles(notices: downloads, settings: enabledSettings(),
-                                            browserDownloadCount: browserCount)
+                                             browserDownloadCount: browserCount)
         let item = try #require(bubbles.items.first)
         #expect(bubbles.items.count == 1 && bubbles.mainNotices.isEmpty)
         #expect(item.width == 44)

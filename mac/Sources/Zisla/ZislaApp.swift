@@ -488,7 +488,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 voiceDisplayID: self?.voiceRecordingDisplayID, displayID: layout.displayID,
                 noticesEnabled: model.settingsStore.settings.resolvedActivityNoticeDisplayIDs(
                     from: Set(NSScreen.screens.compactMap(ScreenSnapshot.init(screen:)).map(\.displayID))
-                ).contains(layout.displayID))
+                ).contains(layout.displayID)
+            )
             return PersistentPetNoticePolicy.compactFrame(for: layout, notices: notices, settings: settings,
                                                           browserDownloadCount: model.browserDownloads.snapshots.count)
         }

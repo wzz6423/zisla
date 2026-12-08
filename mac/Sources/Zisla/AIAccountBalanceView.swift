@@ -219,7 +219,7 @@ struct AIAccountQuotaRing: View {
         .overlay {
             if let provider {
                 let mascot = AIMascotView(identity: AIMascotIdentity(provider: provider, taskID: ""),
-                                         size: diameter * (isBubble || innerSeverity == nil ? 0.48 : 0.36))
+                                          size: diameter * (isBubble || innerSeverity == nil ? 0.48 : 0.36))
                 if isBubble {
                     mascot.clipShape(Circle()).environment(\.colorScheme, .dark)
                 } else {

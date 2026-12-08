@@ -14,7 +14,7 @@ struct CollapsedIslandBubbleView: View {
                 MicrophoneMuteMarker()
             } else if item.presentation.isAccountBalance {
                 CompactAIAccountBalanceBar(notice: item.presentation.notice, height: height,
-                                          ringOnly: settings.aiAccountBalanceCompactStyle == .compact, isBubble: true)
+                                           ringOnly: settings.aiAccountBalanceCompactStyle == .compact, isBubble: true)
             } else if item.presentation.priority == .browserDownload || item.presentation.priority == .videoDownload {
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.down")

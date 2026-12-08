@@ -522,8 +522,8 @@ final class SideNoticePresenter {
         microphoneMuted: Bool
     ) -> CompactBarPresentation? {
         let bubbles = CollapsedIslandBubbles(notices: notices, settings: settings,
-                                            browserDownloadCount: browserDownloads.snapshots.count,
-                                            microphoneMuted: microphoneMuted)
+                                             browserDownloadCount: browserDownloads.snapshots.count,
+                                             microphoneMuted: microphoneMuted)
         let notices = bubbles.mainNotices
         if layout.style == .pill {
             if !settings.supportsHidingIdleIsland || isSweeping || configuration.compactStatusLength != nil {
@@ -594,7 +594,7 @@ final class SideNoticePresenter {
         let noticesEnabled = resolvedDisplayIDs(from: Set(snapshots.map(\.displayID))).contains(displayID)
             || configuredDisplayIDs.isEmpty
         var notices = CollapsedIslandBubbleDebug.notices(resultSweep.presentationNotices(from: queue.left + queue.right),
-                                                        settings: settings, showBubbles: debugBubblesVisible)
+                                                         settings: settings, showBubbles: debugBubblesVisible)
         if hidesVoiceProcessingIndicator(on: displayID) {
             notices = Self.noticesWithoutVoiceProcessing(notices)
         }
@@ -660,8 +660,8 @@ final class SideNoticePresenter {
         )
         panel.ignoresMouseEvents = !showsCompactBar || (bubbles.allSatisfy { $0.id == CollapsedIslandBubbles.microphoneMuteID }
             && (isIdleNotch || Self.compactPanelIgnoresMouseEvents(
-            statusIcons: displayState.statusIcons, information: information
-        )))
+                statusIcons: displayState.statusIcons, information: information
+            )))
         panel.level = isScreenshotActive ? IslandPanel.onBottomLevel : IslandPanel.onTopLevel
         if settings.islandLayoutStyle == .pill && !settings.islandCollapsedOnTop {
             panel.level = IslandPanel.onBottomLevel

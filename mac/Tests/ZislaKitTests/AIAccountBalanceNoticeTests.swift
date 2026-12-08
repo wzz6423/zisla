@@ -20,8 +20,8 @@ struct AIAccountBalanceNoticeTests {
                                        aiAccountBalanceMonitoredProviders: [.codex], aiAccountBalanceDisplayedProviders: [.codex],
                                        islandLayoutStyle: .pill,
                                        islandDisplaySettings: [
-                                        "one": IslandDisplaySettings(mode: .pill, placement: placement),
-                                        "two": IslandDisplaySettings(mode: .hidden),
+                                           "one": IslandDisplaySettings(mode: .pill, placement: placement),
+                                           "two": IslandDisplaySettings(mode: .hidden),
                                        ], islandPlacement: IslandPlacement(mode: cameraOverride ? .custom : .camera))
         let first = balance(70, provider: .codex)
         var second = first

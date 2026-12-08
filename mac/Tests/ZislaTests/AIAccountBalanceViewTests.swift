@@ -67,10 +67,10 @@ struct AIAccountBalanceViewTests {
         let width = presentation.accountBalanceBubbleWidth(height: height, style: style)
         let compact = style == .compact
         let renderer = ImageRenderer(content: CompactAIAccountBalanceBar(notice: notice, height: height,
-                                                                          ringOnly: compact, isBubble: true)
-            .frame(width: width, height: height).background(.black)
-            .environment(\.colorScheme, .light).environment(\.layoutDirection, .rightToLeft)
-            .environment(\._accessibilityReduceMotion, true))
+                                                                         ringOnly: compact, isBubble: true)
+                .frame(width: width, height: height).background(.black)
+                .environment(\.colorScheme, .light).environment(\.layoutDirection, .rightToLeft)
+                .environment(\._accessibilityReduceMotion, true))
         renderer.scale = 3
         let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
         let scale = CGFloat(bitmap.pixelsHigh) / height

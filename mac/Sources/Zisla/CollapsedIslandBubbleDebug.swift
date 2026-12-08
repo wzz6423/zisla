@@ -5,17 +5,17 @@ import ZislaKit
 enum CollapsedIslandBubbleDebug {
     static let mode: String? = {
         #if DEBUG
-        enabledMode(environment: ProcessInfo.processInfo.environment, isDebugBuild: true)
+            enabledMode(environment: ProcessInfo.processInfo.environment, isDebugBuild: true)
         #else
-        nil
+            nil
         #endif
     }()
 
     static let loops: Bool = {
         #if DEBUG
-        loopEnabled(environment: ProcessInfo.processInfo.environment, isDebugBuild: true)
+            loopEnabled(environment: ProcessInfo.processInfo.environment, isDebugBuild: true)
         #else
-        false
+            false
         #endif
     }()
 

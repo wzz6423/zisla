@@ -137,7 +137,7 @@ struct CollapsedIslandBubbleIntegrationTests {
         let bubbles = CollapsedIslandBubbles(notices: notices, settings: settings)
         let baseline = try #require(CollapsedPetLayout.petFrame(for: layout, side: side))
         let moved = try #require(CollapsedPetLayout.petFrame(for: layout,
-                                                           compactBarFrame: bubbles.contentFrame(around: layout.collapsedFrame), side: side))
+                                                             compactBarFrame: bubbles.contentFrame(around: layout.collapsedFrame), side: side))
         #expect(moved.size == baseline.size)
         #expect(abs(moved.midX - baseline.midX) == bubbles.overflow(on: side == .left ? .left : .right))
     }
@@ -150,10 +150,11 @@ struct CollapsedIslandBubbleIntegrationTests {
             let notice = IslandNotice(id: "video-download-render", title: "Download", progress: progress)
             let presentation = CompactPillStatusPresentation(priority: .videoDownload, notice: notice, text: "")
             let item = CollapsedIslandBubbles.Item(id: notice.id, presentation: presentation,
-                                                  side: .right, count: 3, width: 44)
+                                                   side: .right, count: 3, width: 44)
             let bitmap = try await renderer.renderOffscreen(
                 CollapsedIslandBubbleView(item: item, settings: .default, queue: fixture.queue),
-                size: CGSize(width: 44, height: 24))
+                size: CGSize(width: 44, height: 24)
+            )
             var pixels = 0
             for row in 0..<bitmap.pixelsHigh {
                 for column in 0..<bitmap.pixelsWide {
