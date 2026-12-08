@@ -479,7 +479,9 @@ export const vi = createCatalog({
       "Tổng kết hằng ngày có 8 mẫu, xem trước và xuất PNG thủ công hoặc mỗi ngày vào thư mục riêng.",
       "Trong Cài đặt → Thông tin hệ thống, bật “Riêng biệt”, “Gộp” (hai hàng) hoặc cả hai. “Biểu tượng trạng thái gộp” gộp pin, Wi-Fi và một chỉ số trực tiếp; nhấp để mở giám sát hệ thống. Đảo ở vị trí tùy chỉnh cũng có thể hiển thị các biểu tượng này.",
       "Trong Cài đặt → Mạng, bật proxy http, https, socks5 hoặc socks5h cho lệnh và kiểm tra cập nhật CLI AI, quản lý thành phần phụ thuộc và công cụ đề xuất, cùng tải nội dung đa phương tiện. Trạng thái kết nối kiểm tra máy chủ và cổng proxy.",
-      "Chọn Thoát ở cuối thanh bên Cài đặt. Số liệu gõ phím và hoạt động bản tin hằng ngày đang chờ sẽ được lưu trước khi đóng. Nếu lưu thất bại, ứng dụng vẫn mở để bạn thử lại."
+      "Chọn Thoát ở cuối thanh bên Cài đặt. Số liệu gõ phím và hoạt động bản tin hằng ngày đang chờ sẽ được lưu trước khi đóng. Nếu lưu thất bại, ứng dụng vẫn mở để bạn thử lại.",
+      "Giám sát hoạt động AI giải phóng bộ nhớ tạm sau mỗi lượt chạy bộ phát hiện, kể cả khi thất bại.",
+      "Nếu quá trình dọn dẹp gặp lỗi truy cập, ứng dụng kiểm tra trạng thái Quyền truy cập toàn bộ ổ đĩa hiện tại trước khi hiển thị trợ lý cấp quyền. Quyền đã cấp sẽ không bị yêu cầu lại; lỗi tệp vẫn xuất hiện trong kết quả dọn dẹp."
     ]
   },
   download: {

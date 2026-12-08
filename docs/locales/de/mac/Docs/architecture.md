@@ -34,6 +34,9 @@ Die Übergabeablage öffnet den HTTP-Listener erst beim Start der Freigabe. Er b
 ## Status und Nebenläufigkeit
 
 - AppKit, SwiftUI-Status und Fenstersteuerung bleiben auf `MainActor`.
+- `CodexSessionActivityDetector` prüft jeden gemeinsamen Vorfahrenprozess einmal pro Scan. Ergebnisse werden nicht in den nächsten Scan übernommen, sodass Prozessänderungen erneut geprüft werden.
+- Nach einem Dateizugriffsfehler prüft die Bereinigung den aktuellen Festplattenvollzugriff. Nur verweigerter oder noch nicht angefragter Zugriff öffnet den Berechtigungsassistenten; bei vorhandener Freigabe oder unbekanntem Status bleibt der Dateifehler ohne neue Anfrage erhalten.
+- `AIStateMonitor` gibt temporäre Foundation-Objekte nach jedem Durchlauf eines Aktivitätsdetektors frei, auch bei Fehlern. Erkennungsergebnisse und überwachte Pfade bleiben danach verfügbar.
 - Downloads, Wetter und GitHub-Anfragen verwenden Actors.
 - `VideoDownloadFaviconStore` teilt die laufende Anfrage je normalisiertem Host. Das Abbrechen eines Wartenden beendet die gemeinsame Anfrage nicht; nach Abschluss wird ihr Eintrag entfernt. Cache und Reihenfolge der Ausweichversuche bleiben erhalten.
 - `FocusModeStatusStore.Reader` verwendet geparstes JSON erneut, solange Dateiidentität, Größe sowie Änderungszeiten für Inhalt und Status unverändert bleiben. Jeder Abruf bewertet den Ablauf weiterhin anhand der aktuellen Zeit. Während der Abfrage wird die Verfügbarkeit nur bei Änderungen veröffentlicht, sodass unveränderte Abfragen keine Aktualisierung der App-Ansichten auslösen.

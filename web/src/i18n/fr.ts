@@ -611,7 +611,9 @@ export const fr: SiteContent = {
       "Le bilan quotidien propose 8 modèles, une prévisualisation et un export PNG manuel ou journalier, avec un dossier indépendant.",
       "Dans Réglages → Informations système, activez “Séparée”, “Fusionnée” (sur deux lignes), ou les deux. “Icône d’état combinée” réunit batterie, Wi-Fi et mesure en direct ; un clic ouvre le suivi système. Une île placée librement peut aussi afficher ces icônes.",
       "Dans Réglages → Réseau, activez un proxy http, https, socks5 ou socks5h pour les commandes et vérifications de mise à jour des CLI IA, la gestion des dépendances et outils recommandés, et les téléchargements multimédias. L’état de connexion vérifie l’hôte et le port du proxy.",
-      "Choisissez Quitter en bas de la barre latérale des réglages. Les statistiques de frappe et les activités du bilan quotidien en attente sont enregistrées avant la fermeture. Si l’enregistrement échoue, l’application reste ouverte pour vous permettre de réessayer."
+      "Choisissez Quitter en bas de la barre latérale des réglages. Les statistiques de frappe et les activités du bilan quotidien en attente sont enregistrées avant la fermeture. Si l’enregistrement échoue, l’application reste ouverte pour vous permettre de réessayer.",
+      "La surveillance de l’activité IA libère la mémoire temporaire après chaque passage d’un détecteur, même en cas d’échec.",
+      "Si le nettoyage rencontre une erreur d’accès, l’application vérifie l’accès complet au disque avant d’afficher l’assistant d’autorisation. Un accès déjà accordé ne déclenche pas de nouvelle demande ; les erreurs de fichiers restent visibles dans les résultats."
     ]
   },
   download: {

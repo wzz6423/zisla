@@ -34,6 +34,9 @@ Kệ mở trình lắng nghe HTTP khi người dùng bắt đầu chia sẻ. Tr�
 ## Trạng thái và đồng thời
 
 - AppKit, trạng thái SwiftUI, điều khiển cửa sổ ở `MainActor`.
+- `CodexSessionActivityDetector` chỉ truy vấn mỗi tiến trình tổ tiên dùng chung một lần trong mỗi lượt quét. Kết quả không được giữ sang lượt tiếp theo để kiểm tra lại thay đổi của tiến trình.
+- Sau lỗi truy cập tệp, quá trình dọn dẹp kiểm tra Quyền truy cập toàn bộ ổ đĩa hiện tại. Trợ lý chỉ mở khi quyền bị từ chối hoặc chưa được yêu cầu; quyền đã cấp và trạng thái không rõ giữ lại lỗi mà không yêu cầu lại.
+- `AIStateMonitor` giải phóng các đối tượng Foundation tạm thời sau mỗi lượt chạy bộ phát hiện hoạt động, kể cả khi thất bại. Kết quả phát hiện và các đường dẫn theo dõi vẫn dùng được sau khi giải phóng.
 - Tải, thời tiết và yêu cầu GitHub dùng actor.
 - `VideoDownloadFaviconStore` chia sẻ yêu cầu đang chạy cho từng máy chủ đã chuẩn hóa. Hủy một bên đang chờ không hủy yêu cầu chung; khi hoàn tất, bản ghi yêu cầu được xóa, còn bộ nhớ đệm và thứ tự phương án dự phòng được giữ nguyên.
 - `FocusModeStatusStore.Reader` dùng lại JSON đã phân tích khi định danh, kích thước, thời gian sửa nội dung và thay đổi trạng thái của tệp không đổi. Mỗi lần thăm dò vẫn kiểm tra hết hạn theo thời gian hiện tại. Trong quá trình thăm dò, trạng thái khả dụng chỉ được phát khi thay đổi, nên việc thăm dò không có thay đổi sẽ không làm mới giao diện ứng dụng.

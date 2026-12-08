@@ -480,7 +480,9 @@ export const tr = createCatalog({
       "Günlük özet 8 şablon, önizleme ve bağımsız klasöre elle veya günlük PNG aktarımı sunar.",
       "Ayarlar → Sistem Bilgileri bölümünde “Ayrı”, “Birleştirilmiş” (iki satır) veya ikisini birden açın. “Birleşik Durum Simgesi”, pil, Wi-Fi ve canlı bir ölçümü birleştirir; tıklayınca sistem izleme açılır. Özel konumlu adalar da bu simgeleri gösterebilir.",
       "Ayarlar → Ağ bölümünde AI CLI komutları ve güncelleme denetimleri, bağımlılık bileşenleri ve önerilen araçların yönetimi ile medya indirmeleri için http, https, socks5 veya socks5h vekil sunucusunu açın. Bağlantı durumu, vekil sunucunun ana makinesini ve bağlantı noktasını denetler.",
-      "Ayarlar kenar çubuğunun altından Çık’ı seçin. Bekleyen yazma istatistikleri ve Günlük Özet etkinlikleri kapatmadan önce kaydedilir. Kaydetme başarısız olursa yeniden deneyebilmeniz için uygulama açık kalır."
+      "Ayarlar kenar çubuğunun altından Çık’ı seçin. Bekleyen yazma istatistikleri ve Günlük Özet etkinlikleri kapatmadan önce kaydedilir. Kaydetme başarısız olursa yeniden deneyebilmeniz için uygulama açık kalır.",
+      "Yapay zekâ etkinlik izleme, başarısız olanlar da dahil her algılayıcı çalışmasından sonra geçici belleği serbest bırakır.",
+      "Temizlik sırasında erişim hatası oluşursa yetkilendirme yardımcısını göstermeden önce mevcut Tam Disk Erişimi durumunu kontrol eder. Verilmiş bir izin yeniden istenmez; dosya hataları temizlik sonuçlarında görünür kalır."
     ]
   },
   download: {

@@ -34,6 +34,9 @@ Raf, kullanıcı paylaşımı başlatınca HTTP dinleyicisini açar. Dinleyici W
 ## Durum ve eşzamanlılık
 
 - AppKit, SwiftUI durumu ve pencere denetimi `MainActor` üzerinde kalır.
+- `CodexSessionActivityDetector`, her ortak üst süreci tarama başına bir kez sorgular. Sonuçlar sonraki taramaya taşınmaz; böylece süreç değişiklikleri yeniden kontrol edilir.
+- Dosya erişimi başarısız olunca temizlik mevcut Tam Disk Erişimi durumunu kontrol eder. Yardımcı yalnızca erişim reddedilmişse veya henüz istenmemişse açılır; verilmiş izinler ve bilinmeyen durumlar yeni istek olmadan dosya hatasını korur.
+- `AIStateMonitor`, başarısız olanlar da dahil her etkinlik algılayıcısı çalışmasından sonra geçici Foundation nesnelerini serbest bırakır. Algılama sonuçları ve izlenen yollar serbest bırakma sonrasında kullanılabilir kalır.
 - İndirmeler, hava durumu ve GitHub istekleri actors kullanır.
 - `VideoDownloadFaviconStore`, normalleştirilmiş her ana makine için devam eden isteği paylaşır. Bir bekleyenin iptali ortak isteği iptal etmez; tamamlanınca istek kaydı silinir. Önbellek ve yedek seçenek sırası korunur.
 - `FocusModeStatusStore.Reader`, dosya kimliği, boyutu, içerik değişiklik zamanı ve durum değişiklik zamanı aynı kaldıkça ayrıştırılmış JSON’u yeniden kullanır. Her yoklama, süre dolumunu yine güncel zamana göre değerlendirir. Sorgulama sırasında kullanılabilirlik yalnızca değiştiğinde yayımlanır; durumu değiştirmeyen sorgular uygulama görünümlerinin yenilenmesini tetiklemez.

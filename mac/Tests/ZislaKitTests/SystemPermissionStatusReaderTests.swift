@@ -214,6 +214,16 @@ struct SystemPermissionStatusReaderTests {
         #expect(closed == [42])
     }
 
+    @Test
+    func absentProbePathsStayUnknownWithoutOpeningOrClosingFiles() {
+        let status = SystemPermissionStatusReader.fullDiskAccessStatus(
+            paths: [],
+            openFile: { _, _ in Issue.record("No paths must not probe a file"); return -1 },
+            closeFile: { _ in Issue.record("No paths must not close a descriptor") }
+        )
+        #expect(status == .unknown)
+    }
+
     @Test(arguments: [Int32(0), 42])
     func fullDiskAccessProbeClosesItsReadOnlyDescriptorWithoutReading(descriptor: Int32) {
         var closed: [Int32] = []

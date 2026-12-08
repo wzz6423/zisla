@@ -589,7 +589,9 @@ export const en: SiteContent = {
       "Use Daily Briefing in Settings to preview one of 8 templates and export PNG manually or daily; its folder is independent in Save Location.",
       "In Settings → System Information, enable “Separate”, “Merged” (two rows), or both. “Combined Status Icon” groups battery, Wi-Fi and a live metric; click it to open system monitoring. Custom-position islands can show these icons instead of the menu bar.",
       "In Settings → Network, enable an http, https, socks5 or socks5h proxy for AI CLI commands and update checks, dependency components and recommended-tool management, and media downloads. Connection status tests the proxy host and port.",
-      "Choose Quit at the bottom of the Settings sidebar. Pending typing statistics and Daily Briefing activity are saved before closing. If saving fails, the app stays open so you can retry."
+      "Choose Quit at the bottom of the Settings sidebar. Pending typing statistics and Daily Briefing activity are saved before closing. If saving fails, the app stays open so you can retry.",
+      "AI activity monitoring releases temporary memory after each detector pass, including failed passes.",
+      "If cleanup encounters an access error, it checks the current Full Disk Access status before showing the authorization helper. An existing grant does not trigger another request; file errors remain visible in cleanup results."
     ]
   },
   download: {

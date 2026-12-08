@@ -34,6 +34,9 @@ Baki membuka listener HTTP saat pengguna mulai berbagi. Listener terikat ke alam
 ## Status dan konkurensi
 
 - AppKit, status SwiftUI, dan kontrol jendela tetap pada `MainActor`.
+- `CodexSessionActivityDetector` memeriksa setiap proses leluhur bersama satu kali per pemindaian. Hasil tidak dibawa ke pemindaian berikutnya agar perubahan proses diperiksa kembali.
+- Setelah akses berkas gagal, pembersihan memeriksa status Akses Disk Penuh saat ini. Asisten izin hanya dibuka jika akses ditolak atau belum pernah diminta; izin yang sudah diberikan dan status tidak diketahui mempertahankan kesalahan tanpa permintaan baru.
+- `AIStateMonitor` melepaskan objek Foundation sementara setelah setiap proses detektor aktivitas, termasuk saat gagal. Hasil deteksi dan jalur yang dipantau tetap tersedia setelah pelepasan.
 - Unduhan, cuaca, dan permintaan GitHub memakai actor.
 - `VideoDownloadFaviconStore` berbagi permintaan yang sedang berjalan untuk setiap host yang dinormalisasi. Membatalkan satu penunggu tidak membatalkan permintaan bersama; catatannya dihapus saat selesai, sementara cache dan urutan alternatif tetap sama.
 - `FocusModeStatusStore.Reader` memakai ulang JSON yang telah diurai selama identitas, ukuran, serta waktu perubahan isi dan status berkas tetap sama. Setiap polling tetap menilai kedaluwarsa berdasarkan waktu saat ini. Selama pemeriksaan berkala, status ketersediaan hanya dipublikasikan saat berubah, sehingga pemeriksaan tanpa perubahan tidak memicu pembaruan tampilan aplikasi.

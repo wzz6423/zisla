@@ -479,7 +479,9 @@ export const id = createCatalog({
       "Ringkasan harian menawarkan 8 templat, pratinjau, serta ekspor PNG manual atau harian dengan folder terpisah.",
       "Di Pengaturan → Informasi Sistem, aktifkan “Terpisah”, “Gabungan” (dua baris), atau keduanya. “Ikon Status Gabungan” menyatukan baterai, Wi-Fi, dan metrik langsung; klik untuk membuka pemantauan sistem. Pulau dengan posisi khusus juga dapat menampilkan ikon ini.",
       "Di Pengaturan → Jaringan, aktifkan proksi http, https, socks5, atau socks5h untuk perintah dan pemeriksaan pembaruan CLI AI, pengelolaan dependensi dan alat rekomendasi, serta unduhan media. Status koneksi memeriksa host dan port proksi.",
-      "Pilih Keluar di bagian bawah bilah samping Pengaturan. Statistik pengetikan dan aktivitas ringkasan harian yang tertunda disimpan sebelum aplikasi ditutup. Jika penyimpanan gagal, aplikasi tetap terbuka agar Anda dapat mencoba lagi."
+      "Pilih Keluar di bagian bawah bilah samping Pengaturan. Statistik pengetikan dan aktivitas ringkasan harian yang tertunda disimpan sebelum aplikasi ditutup. Jika penyimpanan gagal, aplikasi tetap terbuka agar Anda dapat mencoba lagi.",
+      "Pemantauan aktivitas AI melepaskan memori sementara setelah setiap proses detektor, termasuk saat gagal.",
+      "Jika pembersihan menemui kesalahan akses, aplikasi memeriksa status Akses Disk Penuh saat ini sebelum menampilkan asisten izin. Izin yang sudah diberikan tidak memicu permintaan ulang; kesalahan berkas tetap terlihat dalam hasil pembersihan."
     ]
   },
   download: {

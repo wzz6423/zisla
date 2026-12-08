@@ -589,7 +589,9 @@ export const es = createCatalog({
       "El resumen diario ofrece 8 plantillas, vista previa y exportación PNG manual o diaria con carpeta independiente.",
       "En Ajustes → Información del sistema, activa “Separado”, “Combinado” (dos filas) o ambos. “Icono de estado combinado” reúne batería, Wi-Fi y una métrica en directo; al pulsarlo se abre la monitorización del sistema. Las islas con posición personalizada también pueden mostrar estos iconos.",
       "En Ajustes → Red, activa un proxy http, https, socks5 o socks5h para comandos y comprobaciones de actualizaciones de CLI de IA, gestión de dependencias y herramientas recomendadas, y descargas multimedia. El estado de conexión comprueba el host y el puerto del proxy.",
-      "Elige Salir en la parte inferior de la barra lateral de Ajustes. Las estadísticas de escritura y la actividad del informe diario pendientes se guardan antes de cerrar. Si el guardado falla, la app permanece abierta para que puedas reintentarlo."
+      "Elige Salir en la parte inferior de la barra lateral de Ajustes. Las estadísticas de escritura y la actividad del informe diario pendientes se guardan antes de cerrar. Si el guardado falla, la app permanece abierta para que puedas reintentarlo.",
+      "La supervisión de actividad de IA libera la memoria temporal tras cada ejecución de un detector, incluso si falla.",
+      "Si la limpieza encuentra un error de acceso, comprueba el estado actual del acceso total al disco antes de mostrar el asistente de autorización. Un permiso ya concedido no genera otra solicitud; los errores de archivos siguen visibles en los resultados."
     ]
   },
   download: {

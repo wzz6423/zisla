@@ -34,6 +34,9 @@ Le plateau ouvre une écoute HTTP au démarrage du partage. Elle se lie à une a
 ## État et concurrence
 
 - AppKit, l'état SwiftUI et le contrôle des fenêtres restent sur `MainActor`.
+- `CodexSessionActivityDetector` interroge chaque processus ancêtre commun une fois par analyse. Les résultats ne sont pas conservés pour l’analyse suivante, qui vérifie à nouveau les changements de processus.
+- Après un échec d’accès à un fichier, le nettoyage vérifie l’accès complet au disque actuel. Seul un accès refusé ou non encore demandé ouvre l’assistant ; un accès accordé ou un état inconnu conserve l’erreur sans nouvelle demande.
+- `AIStateMonitor` libère les objets Foundation temporaires après chaque passage d’un détecteur d’activité, même en cas d’échec. Les résultats et les chemins surveillés restent disponibles après cette libération.
 - Les téléchargements, la météo et les requêtes GitHub utilisent des actors.
 - `VideoDownloadFaviconStore` partage la requête en cours pour chaque hôte normalisé. Annuler une attente n’annule pas la requête commune ; celle-ci est retirée à la fin, avec le cache et l’ordre des solutions de repli inchangés.
 - `FocusModeStatusStore.Reader` réutilise le JSON analysé tant que l’identité, la taille et les dates de modification et de changement du fichier restent identiques. Chaque interrogation vérifie toujours l’expiration avec l’heure actuelle. Pendant les interrogations, la disponibilité est publiée uniquement lorsqu’elle change ; les interrogations sans changement ne déclenchent donc pas de rafraîchissement des vues de l’application.

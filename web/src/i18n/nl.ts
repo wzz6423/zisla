@@ -576,7 +576,9 @@ export const nl = createCatalog({
       "Het dagoverzicht biedt 8 sjablonen, voorbeeld en handmatige of dagelijkse PNG-export met eigen map.",
       "Schakel bij Instellingen → Systeeminformatie “Afzonderlijk”, “Samengevoegd” (twee rijen) of beide in. “Gecombineerd statuspictogram” bundelt batterij, wifi en een actuele meetwaarde; klik erop om systeembewaking te openen. Eilanden op een aangepaste positie kunnen deze pictogrammen ook tonen.",
       "Schakel bij Instellingen → Netwerk een http-, https-, socks5- of socks5h-proxy in voor AI-CLI-opdrachten en updatecontroles, beheer van afhankelijkheden en aanbevolen hulpmiddelen, en mediadownloads. De verbindingsstatus controleert de host en poort van de proxy.",
-      "Kies Stop onderaan de zijbalk van Instellingen. Openstaande typestatistieken en activiteiten voor het dagoverzicht worden opgeslagen voordat de app sluit. Als het opslaan mislukt, blijft de app open zodat je het opnieuw kunt proberen."
+      "Kies Stop onderaan de zijbalk van Instellingen. Openstaande typestatistieken en activiteiten voor het dagoverzicht worden opgeslagen voordat de app sluit. Als het opslaan mislukt, blijft de app open zodat je het opnieuw kunt proberen.",
+      "AI-activiteitsbewaking geeft tijdelijk geheugen vrij na elke uitvoering van een detector, ook bij fouten.",
+      "Bij een toegangsfout tijdens het opschonen controleert de app de huidige volledige schijftoegang voordat de machtigingsassistent verschijnt. Bestaande toestemming leidt niet tot een nieuwe aanvraag; bestandsfouten blijven zichtbaar in de resultaten."
     ]
   },
   download: {

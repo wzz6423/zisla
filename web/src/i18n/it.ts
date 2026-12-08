@@ -589,7 +589,9 @@ export const it = createCatalog({
       "Il riepilogo giornaliero offre 8 modelli, anteprima ed esportazione PNG manuale o giornaliera con cartella indipendente.",
       "In Impostazioni → Informazioni di sistema, attiva “Separato”, “Combinato” (due righe) o entrambi. “Icona di stato combinata” riunisce batteria, Wi-Fi e una metrica in tempo reale; un clic apre il monitoraggio del sistema. Anche le isole in posizione personalizzata possono mostrare queste icone.",
       "In Impostazioni → Rete, attiva un proxy http, https, socks5 o socks5h per comandi e controlli degli aggiornamenti dei CLI IA, gestione delle dipendenze e degli strumenti consigliati, e download multimediali. Lo stato della connessione verifica host e porta del proxy.",
-      "Scegli Esci in fondo alla barra laterale delle impostazioni. Le statistiche di digitazione e le attività del riepilogo giornaliero in attesa vengono salvate prima della chiusura. Se il salvataggio non riesce, l’app resta aperta per consentire un nuovo tentativo."
+      "Scegli Esci in fondo alla barra laterale delle impostazioni. Le statistiche di digitazione e le attività del riepilogo giornaliero in attesa vengono salvate prima della chiusura. Se il salvataggio non riesce, l’app resta aperta per consentire un nuovo tentativo.",
+      "Il monitoraggio delle attività IA rilascia la memoria temporanea dopo ogni esecuzione di un rilevatore, anche in caso di errore.",
+      "Se la pulizia incontra un errore di accesso, controlla lo stato attuale dell’accesso completo al disco prima di mostrare l’assistente di autorizzazione. Un’autorizzazione già concessa non genera un’altra richiesta; gli errori dei file restano visibili nei risultati."
     ]
   },
   download: {

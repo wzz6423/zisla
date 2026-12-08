@@ -34,6 +34,9 @@ A bandeja abre a escuta HTTP quando o usuário inicia o compartilhamento. A escu
 ## Estado e concorrência
 
 - AppKit, o estado SwiftUI e o controle de janelas permanecem em `MainActor`.
+- `CodexSessionActivityDetector` consulta cada processo ancestral compartilhado uma vez por varredura. Os resultados não passam para a próxima varredura, que verifica novamente as mudanças de processos.
+- Após uma falha de acesso a arquivo, a limpeza verifica o Acesso Total ao Disco atual. Apenas acesso negado ou ainda não solicitado abre o assistente; permissões concedidas e estados desconhecidos mantêm o erro sem outra solicitação.
+- `AIStateMonitor` libera os objetos temporários de Foundation após cada execução de um detector de atividade, inclusive em caso de falha. Os resultados e os caminhos monitorados continuam disponíveis após a liberação.
 - Downloads, clima e requisições GitHub usam actors.
 - `VideoDownloadFaviconStore` compartilha a solicitação em andamento por host normalizado. Cancelar uma espera não cancela a solicitação compartilhada; seu registro é removido ao concluir, preservando o cache e a ordem das alternativas.
 - `FocusModeStatusStore.Reader` reutiliza o JSON analisado enquanto identidade, tamanho e datas de modificação e alteração de estado do arquivo não mudam. Cada consulta continua avaliando a expiração com a hora atual. Durante as consultas, a disponibilidade só é publicada quando muda, para que consultas sem alterações não provoquem atualizações das telas do aplicativo.

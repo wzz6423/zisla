@@ -64,7 +64,8 @@ struct ImmediateCleanupTests {
         var requests: [OnboardingPermissionID] = []
         let controller = ImmediateCleanupController(operation: { _ in
             .init(didSucceed: true, errors: ["fixture file: permission denied"], permissions: [.fullDiskAccess])
-        }, onMessage: { notices.append($0) }, requestPermission: { permission in requests.append(permission); return opened })
+        }, onMessage: { notices.append($0) }, requestPermission: { permission in requests.append(permission); return opened },
+        fullDiskAccessStatus: { .denied })
         controller.start(settings: FeatureSettings(systemCleanupPolicy: .sevenDays))
         await (try #require(controller.task)).value
         #expect(requests == [.fullDiskAccess])
@@ -97,7 +98,7 @@ struct ImmediateCleanupTests {
                                                                               request: { _, _ in Issue.record("Full Disk Access uses System Settings") }, cancel: {}, openSettings: { assistant.openSettings($0) }))
         let controller = ImmediateCleanupController(operation: { _ in
             .init(didSucceed: false, errors: ["fixture permission failure"], permissions: [.fullDiskAccess])
-        }, onMessage: { _ in }, requestPermission: { permissions.openSettings(for: $0) })
+        }, onMessage: { _ in }, requestPermission: { permissions.openSettings(for: $0) }, fullDiskAccessStatus: { .denied })
         controller.start(settings: FeatureSettings(systemCleanupPolicy: .sevenDays))
         await (try #require(controller.task)).value
         #expect(opened == [OnboardingPermissionID.fullDiskAccess.settingsURL])
@@ -129,6 +130,53 @@ struct ImmediateCleanupTests {
         await task.value
         #expect(notices == [AppLocalization.text("正在清理"), nil])
         #expect(!controller.isRunning && controller.task == nil)
+    }
+
+    @Test(arguments: [OnboardingPermissionStatus.granted, .denied, .notDetermined, .unknown, .restricted, .unavailable])
+    func cleanupPermissionErrorsOnlyOpenSettingsForConfirmedMissingAccess(status: OnboardingPermissionStatus) async throws {
+        var requests: [OnboardingPermissionID] = []
+        let controller = ImmediateCleanupController(operation: { _ in
+            .init(didSucceed: false, errors: ["fixture: access denied"], permissions: [.fullDiskAccess])
+        }, onMessage: { _ in }, requestPermission: { requests.append($0); return true }, fullDiskAccessStatus: { status })
+        controller.start(settings: FeatureSettings(systemCleanupPolicy: .sevenDays))
+        await (try #require(controller.task)).value
+        #expect(requests == (status == .denied || status == .notDetermined ? [.fullDiskAccess] : []))
+        #expect(controller.errors == ["fixture: access denied"])
+        #expect(!controller.isRunning && controller.task == nil)
+    }
+
+    @Test
+    func cleanupRechecksPermissionAfterGrantAndRevocation() async throws {
+        var status = OnboardingPermissionStatus.denied
+        var requests: [OnboardingPermissionID] = []
+        let controller = ImmediateCleanupController(operation: { _ in
+            .init(didSucceed: false, errors: ["fixture: access denied"], permissions: [.fullDiskAccess])
+        }, onMessage: { _ in }, requestPermission: { requests.append($0); return true }, fullDiskAccessStatus: { status })
+        for current in [OnboardingPermissionStatus.denied, .granted, .unknown, .denied] {
+            status = current
+            controller.start(settings: FeatureSettings(systemCleanupPolicy: .sevenDays))
+            await (try #require(controller.task)).value
+        }
+        #expect(requests == [.fullDiskAccess, .fullDiskAccess])
+    }
+
+    @Test
+    func cancellationDuringPermissionCheckKeepsTheTaskCancellableAndDoesNotOpenSettings() async throws {
+        let gate = ImmediateCleanupGate()
+        var notices: [String?] = []
+        let controller = ImmediateCleanupController(operation: { _ in
+            .init(didSucceed: false, errors: ["fixture: access denied"], permissions: [.fullDiskAccess])
+        }, onMessage: { notices.append($0) }, requestPermission: { _ in Issue.record("Cancelled cleanup opened settings"); return true },
+        fullDiskAccessStatus: { await gate.wait(); return .denied })
+        controller.start(settings: FeatureSettings(systemCleanupPolicy: .sevenDays))
+        let task = try #require(controller.task)
+        await gate.waitUntilStarted()
+        #expect(controller.isRunning && controller.task != nil)
+        controller.cancel()
+        await gate.release()
+        await task.value
+        #expect(!controller.isRunning && controller.task == nil)
+        #expect(notices.last == .some(nil))
     }
 
     @Test(arguments: [0, 1])

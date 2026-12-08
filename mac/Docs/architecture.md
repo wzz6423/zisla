@@ -34,6 +34,9 @@ The shelf opens an incoming HTTP listener only when the user starts sharing. It 
 ## State and concurrency
 
 - AppKit, SwiftUI state, and window control stay on `MainActor`.
+- `CodexSessionActivityDetector` resolves each shared process ancestor once per scan. Results do not survive into the next scan, so process changes are checked again.
+- Cleanup checks the current Full Disk Access status after a file access failure. Only denied or not-yet-requested access opens the authorization helper; existing grants and unknown states retain the file error without another request.
+- `AIStateMonitor` releases temporary Foundation objects after each activity detector pass, including failed passes. Detector results and watched paths remain available after the release.
 - Downloads, weather, and GitHub requests use actors.
 - `VideoDownloadFaviconStore` shares an in-flight request for each normalized host. A canceled waiter does not cancel the shared request; completion removes it while retaining the existing cache and fallback order.
 - `FocusModeStatusStore.Reader` reuses parsed JSON while the file identity, size and modification/change times stay unchanged. Every poll still evaluates expiry against the current time. During polling, availability is published only when it changes, so unchanged polls do not trigger application view refreshes.

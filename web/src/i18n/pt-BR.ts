@@ -589,7 +589,9 @@ export const ptBR = createCatalog({
       "O resumo diário oferece 8 modelos, prévia e exportação PNG manual ou diária, com pasta própria.",
       "Em Ajustes → Informações do sistema, ative “Separado”, “Combinado” (duas linhas) ou ambos. “Ícone de status combinado” reúne bateria, Wi-Fi e uma métrica ao vivo; clique para abrir o monitoramento do sistema. Ilhas com posição personalizada também podem mostrar esses ícones.",
       "Em Ajustes → Rede, ative um proxy http, https, socks5 ou socks5h para comandos e verificações de atualização dos CLIs de IA, gerenciamento de dependências e ferramentas recomendadas, e downloads de mídia. O status da conexão verifica o host e a porta do proxy.",
-      "Escolha Sair na parte inferior da barra lateral dos Ajustes. As estatísticas de digitação e as atividades do resumo diário pendentes são salvas antes de fechar. Se não for possível salvar, o app permanece aberto para você tentar novamente."
+      "Escolha Sair na parte inferior da barra lateral dos Ajustes. As estatísticas de digitação e as atividades do resumo diário pendentes são salvas antes de fechar. Se não for possível salvar, o app permanece aberto para você tentar novamente.",
+      "O monitoramento de atividade de IA libera a memória temporária após cada execução de um detector, inclusive em caso de falha.",
+      "Se a limpeza encontrar um erro de acesso, o app verifica o estado atual do Acesso Total ao Disco antes de mostrar o assistente de autorização. Uma permissão já concedida não gera outra solicitação; os erros de arquivos continuam visíveis nos resultados."
     ]
   },
   download: {

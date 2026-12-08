@@ -34,6 +34,9 @@ La vaschetta apre il listener HTTP all'avvio della condivisione. Il listener si 
 ## Stato e concorrenza
 
 - AppKit, stato SwiftUI e gestione delle finestre restano su `MainActor`.
+- `CodexSessionActivityDetector` interroga ogni processo antenato condiviso una volta per scansione. I risultati non passano alla scansione successiva, che verifica nuovamente i cambiamenti dei processi.
+- Dopo un errore di accesso a un file, la pulizia verifica l’accesso completo al disco attuale. Solo un accesso negato o non ancora richiesto apre l’assistente; un’autorizzazione concessa o uno stato sconosciuto mantiene l’errore senza una nuova richiesta.
+- `AIStateMonitor` rilascia gli oggetti Foundation temporanei dopo ogni esecuzione di un rilevatore di attività, anche in caso di errore. I risultati e i percorsi monitorati restano disponibili dopo il rilascio.
 - Download, meteo e richieste GitHub usano actor.
 - `VideoDownloadFaviconStore` condivide la richiesta in corso per ogni host normalizzato. Annullare un’attesa non annulla la richiesta condivisa; al termine ne rimuove il riferimento, mantenendo cache e ordine dei tentativi alternativi.
 - `FocusModeStatusStore.Reader` riutilizza il JSON analizzato finché identità, dimensione e date di modifica e cambiamento di stato del file restano invariate. Ogni controllo valuta comunque la scadenza rispetto all’ora attuale. Durante i controlli periodici, la disponibilità viene pubblicata solo quando cambia, così i controlli senza variazioni non aggiornano le viste dell’applicazione.

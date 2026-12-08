@@ -34,6 +34,9 @@ De overdrachtsbak opent de HTTP-listener bij het starten van delen. De listener 
 ## Toestand en gelijktijdigheid
 
 - AppKit, SwiftUI-toestand en vensterbediening blijven op `MainActor`.
+- `CodexSessionActivityDetector` controleert elk gedeeld voorouderproces eenmaal per scan. Resultaten gaan niet mee naar de volgende scan, zodat proceswijzigingen opnieuw worden gecontroleerd.
+- Na een fout bij bestandstoegang controleert de opschoning de huidige volledige schijftoegang. Alleen geweigerde of nog niet aangevraagde toegang opent de machtigingsassistent; bij verleende toegang of onbekende status blijft de fout zonder nieuwe aanvraag behouden.
+- `AIStateMonitor` geeft tijdelijke Foundation-objecten vrij na elke uitvoering van een activiteitsdetector, ook bij fouten. Detectieresultaten en bewaakte paden blijven daarna beschikbaar.
 - Downloads, weer en GitHub-verzoeken gebruiken actors.
 - `VideoDownloadFaviconStore` deelt de lopende aanvraag per genormaliseerde host. Het annuleren van één wachtende stopt de gedeelde aanvraag niet; na voltooiing verdwijnt de registratie. De cache en terugvalvolgorde blijven behouden.
 - `FocusModeStatusStore.Reader` hergebruikt verwerkte JSON zolang bestandsidentiteit, grootte en wijzigingstijden voor inhoud en status gelijk blijven. Elke controle beoordeelt het verlopen nog steeds op basis van de huidige tijd. Tijdens controles wordt de beschikbaarheid alleen bij wijzigingen gepubliceerd, zodat controles zonder wijzigingen de appweergaven niet vernieuwen.
