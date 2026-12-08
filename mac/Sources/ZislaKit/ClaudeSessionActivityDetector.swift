@@ -214,7 +214,7 @@ public final class ClaudeSessionActivityDetector: AIActivityDetecting {
                     state.isVSCode = true
                 }
 
-                let timestamp = Self.parseTimestamp(root["timestamp"])
+                let timestamp = ISO8601TimestampParser.parse(root["timestamp"])
                     ?? candidate.modificationDate
                 if let model = Self.extractModel(root) {
                     state.model = model
@@ -496,21 +496,4 @@ public final class ClaudeSessionActivityDetector: AIActivityDetecting {
         return AppLocalization.text("API 请求失败，未提供详细原因")
     }
 
-    private static func parseTimestamp(_ value: Any?) -> Date? {
-        if let string = value as? String {
-            if let date = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(string) {
-                return date
-            }
-            return try? Date.ISO8601FormatStyle().parse(string)
-        }
-        if let number = value as? NSNumber {
-            let double = number.doubleValue
-            // Heuristic: ms vs s
-            if double > 1_000_000_000_000 {
-                return Date(timeIntervalSince1970: double / 1000)
-            }
-            return Date(timeIntervalSince1970: double)
-        }
-        return nil
-    }
 }

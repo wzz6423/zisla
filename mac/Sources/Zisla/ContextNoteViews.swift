@@ -252,7 +252,7 @@ struct ContextNoteDetailView: View {
                 .accessibilityLabel(AppLocalization.string("主动提醒", locale: locale))
             }
             TextEditor(text: $draft.text)
-                .thinScrollChrome()
+                .thinScrollChrome(softensEdges: true)
                 .font(.system(size: 12))
                 .scrollContentBackground(.hidden)
                 .padding(6)
@@ -391,7 +391,7 @@ struct ShelfDetailView<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
             }
-            .thinScrollChrome()
+            .thinScrollChrome(softensEdges: true)
         }
         .font(.system(size: 11))
         .padding(10)

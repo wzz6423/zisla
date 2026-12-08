@@ -139,7 +139,7 @@ final class SoundPackEditorWindowController: NSWindowController, NSWindowDelegat
                 case .alertThirdButtonReturn:
                     self.finishTerminating(application, saveFirst: false)
                 default:
-                    application.reply(toApplicationShouldTerminate: false)
+                    ApplicationTermination.reply(toApplicationShouldTerminate: application, shouldTerminate: false)
                 }
             }
         }
@@ -186,7 +186,7 @@ final class SoundPackEditorWindowController: NSWindowController, NSWindowDelegat
                 await self.editor.save(enableAfterSaving: false)
                 guard !self.editor.isDirty else {
                     self.isPreparingTermination = false
-                    application.reply(toApplicationShouldTerminate: false)
+                    ApplicationTermination.reply(toApplicationShouldTerminate: application, shouldTerminate: false)
                     return
                 }
             }
@@ -200,7 +200,7 @@ final class SoundPackEditorWindowController: NSWindowController, NSWindowDelegat
                 }
             }
             self.isPreparingTermination = false
-            application.reply(toApplicationShouldTerminate: cleaned)
+            ApplicationTermination.reply(toApplicationShouldTerminate: application, shouldTerminate: cleaned)
         }
     }
 

@@ -325,8 +325,8 @@ struct ScreenRecordingMultitrackUITests {
         #expect(!window.isKeyWindow && NSScreen.screens.allSatisfy { !$0.frame.intersects(window.frame) })
     }
 
-    @Test
-    func selectingATimelineClipAfterEditingTextMovesCopyPasteFocusToTheTimeline() async throws {
+    @Test(arguments: [NSEvent.ModifierFlags(), .command])
+    func selectingATimelineClipAfterEditingTextMovesEditingShortcutsToTheTimeline(_ deleteModifiers: NSEvent.ModifierFlags) async throws {
         let fixture = try RecordingMultitrackTestFixture()
         let model = try fixture.model()
         defer { model.shutdown(); fixture.remove() }
@@ -350,7 +350,8 @@ struct ScreenRecordingMultitrackUITests {
         let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
                                                 windowNumber: window.windowNumber, context: nil, characters: "c", charactersIgnoringModifiers: "c",
                                                 isARepeat: false, keyCode: 8))
-        #expect(window.performKeyEquivalent(with: key) && editor.copies == 1 && !model.canPasteTimelineClip)
+        #expect(TextEditingCommands.handle(key) == nil)
+        #expect(editor.copies == 1 && !model.canPasteTimelineClip)
         let clip = try #require(model.selectedTimelineClip)
         let clipElement = try #require(element("screenRecording.multitrackClip." + clip.id, in: host))
         let frame = window.convertFromScreen(clipElement.accessibilityFrame())
@@ -363,8 +364,21 @@ struct ScreenRecordingMultitrackUITests {
         await settle(host)
         #expect(!(window.firstResponder is NSTextView), "Selecting a clip must end input focus before copying the clip")
         #expect(model.selectedTimelineClipID == clip.id, "The click must select the clip rather than the surrounding track")
-        #expect(window.performKeyEquivalent(with: key) && model.canPasteTimelineClip && editor.copies == 1)
+        window.sendEvent(try #require(TextEditingCommands.handle(key)))
+        #expect(model.canPasteTimelineClip && editor.copies == 1)
         #expect(model.project == original && !model.canUndo && !window.isKeyWindow)
+        let deletion = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: deleteModifiers, timestamp: 0,
+                                                     windowNumber: window.windowNumber, context: nil, characters: "\u{7f}",
+                                                     charactersIgnoringModifiers: "\u{7f}", isARepeat: false, keyCode: 51))
+        window.sendEvent(try #require(TextEditingCommands.handle(deletion)))
+        #expect(model.timeline?.clips.isEmpty == true && model.canUndo,
+                "Deleting after a real clip click must reach the selected timeline clip")
+        let undo = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                                                 windowNumber: window.windowNumber, context: nil, characters: "z",
+                                                 charactersIgnoringModifiers: "z", isARepeat: false, keyCode: 6))
+        window.sendEvent(try #require(TextEditingCommands.handle(undo)))
+        #expect(model.project == original && !model.canUndo && model.canRedo,
+                "Native Command+Z dispatch must restore the deleted clip in one transaction")
         try #require(window.makeFirstResponder(editor))
         try press(try #require(element("screenRecording.multitrackAddTrack", in: host)))
         await settle(host)

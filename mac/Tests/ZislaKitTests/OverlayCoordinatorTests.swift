@@ -5,6 +5,83 @@ import Testing
 
 struct OverlayCoordinatorTests {
     @Test @MainActor
+    func systemFeedbackRestoresOnlyAStillCurrentCollapsedNoticeOnItsDisplay() throws {
+        let content = NSView()
+        let coordinator = OverlayCoordinator(contentView: content)
+        let first = ScreenSnapshot(displayID: 101, frame: CGRect(x: -100_000, y: -100_000, width: 1_440, height: 900),
+                                   visibleFrame: CGRect(x: -100_000, y: -100_000, width: 1_440, height: 875))
+        let second = ScreenSnapshot(displayID: 102, frame: first.frame.offsetBy(dx: 2_000, dy: 0),
+                                    visibleFrame: first.visibleFrame.offsetBy(dx: 2_000, dy: 0))
+        coordinator.screenSnapshotProvider = { [first, second] }
+        defer { coordinator.stop() }
+        coordinator.updateScreens([first, second], repositionVisiblePanel: false)
+        let point = CGPoint(x: first.frame.midX, y: first.frame.midY)
+        coordinator.setTransientNoticePresented(true, at: point)
+        let panel = try #require(content.window)
+        panel.alphaValue = 0
+        #expect(panel.isVisible && !coordinator.isVisible)
+        coordinator.setSystemAVHUDDisplayID(first.displayID)
+        #expect(!panel.isVisible, "The collapsed main notice must give way to volume feedback")
+        coordinator.setTransientNoticePresented(true, at: point)
+        #expect(!panel.isVisible, "Refreshing the main notice must preserve HUD ownership")
+        coordinator.setSystemAVHUDDisplayID(second.displayID)
+        #expect(panel.isVisible, "Feedback on another display must restore this display's notice")
+        coordinator.setSystemAVHUDDisplayID(first.displayID)
+        coordinator.setTransientNoticePresented(false)
+        coordinator.setSystemAVHUDDisplayID(nil)
+        #expect(!panel.isVisible, "An expired notice must not reappear after HUD expiry")
+        coordinator.setTransientNoticePresented(true, at: point)
+        coordinator.setSystemAVHUDDisplayID(first.displayID)
+        coordinator.setSystemAVHUDDisplayID(nil)
+        #expect(panel.isVisible && !coordinator.isVisible)
+        coordinator.showExpanded(at: point)
+        #expect(coordinator.activeDisplayID == first.displayID)
+        coordinator.setSystemAVHUDDisplayID(first.displayID)
+        #expect(panel.isVisible && coordinator.isVisible, "Volume feedback must preserve an expanded workspace")
+        coordinator.collapseImmediately()
+        #expect(!panel.isVisible, "Folding an expanded workspace must preserve HUD ownership")
+        coordinator.setSystemAVHUDDisplayID(nil)
+        #expect(panel.isVisible, "A still-current notice must return after the HUD")
+        coordinator.setSystemAVHUDDisplayID(first.displayID)
+        #expect(!panel.isVisible, "A previously expanded island must also yield when collapsed")
+        coordinator.updateScreens([first, second])
+        #expect(!panel.isVisible, "A screen refresh must not reveal collapsed content over feedback")
+        coordinator.setTransientNoticePresented(false)
+        coordinator.setSystemAVHUDDisplayID(nil)
+        #expect(!panel.isVisible, "An expired notice must stay hidden after a prior expansion")
+        coordinator.setTransientNoticePresented(true, at: point)
+        coordinator.showExpanded(at: point)
+        coordinator.setSystemAVHUDDisplayID(second.displayID)
+        coordinator.collapseImmediately()
+        #expect(panel.isVisible, "Feedback on another display must not hide this display's collapsed notice")
+    }
+
+    @Test @MainActor
+    func systemFeedbackFoldsOnlyItsDisplaysPetAndRestoresItAfterExpiry() {
+        let coordinator = OverlayCoordinator(contentView: NSView(), persistentContentViewProvider: { _ in NSView() },
+                                             persistentPanelFrameProvider: { $0.collapsedFrame })
+        defer { coordinator.stop() }
+        let first = ScreenSnapshot(displayID: 101, frame: CGRect(x: -100_000, y: -100_000, width: 1_440, height: 900),
+                                   visibleFrame: CGRect(x: -100_000, y: -100_000, width: 1_440, height: 875))
+        let second = ScreenSnapshot(displayID: 102, frame: first.frame.offsetBy(dx: 2_000, dy: 0),
+                                    visibleFrame: first.visibleFrame.offsetBy(dx: 2_000, dy: 0))
+        coordinator.updateScreens([first, second], repositionVisiblePanel: false)
+        #expect(coordinator.persistentPanelDisplayIDs == [101, 102])
+        coordinator.setSystemAVHUDDisplayID(102)
+        #expect(coordinator.persistentPanelDisplayIDs == [101])
+        coordinator.refreshPersistentPanels()
+        #expect(coordinator.persistentPanelDisplayIDs == [101])
+        coordinator.setSystemAVHUDDisplayID(101)
+        #expect(coordinator.persistentPanelDisplayIDs == [102])
+        coordinator.setSystemAVHUDDisplayID(nil)
+        #expect(coordinator.persistentPanelDisplayIDs == [101, 102])
+        coordinator.setSystemAVHUDDisplayID(101)
+        coordinator.setPersistentContentVisible(false)
+        coordinator.setSystemAVHUDDisplayID(nil)
+        #expect(coordinator.persistentPanelDisplayIDs.isEmpty)
+    }
+
+    @Test @MainActor
     func tutorialPresentsIdleIslandAndKeepsHoverInteractionWithTemporaryLevel() throws {
         let content = NSView()
         let screen = ScreenSnapshot(

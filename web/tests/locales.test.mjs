@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { registerHooks, stripTypeScriptTypes } from 'node:module';
+import { stripTypeScriptTypes } from 'node:module';
 import vm from 'node:vm';
 import {
   defaultLocale,
@@ -15,20 +15,11 @@ import {
   siteLocales,
 } from '../src/locales.ts';
 
+import { registerViteSourceResolver } from './helpers/vite-source-resolver.mjs';
+import { registerPageModules } from './helpers/page-modules.mjs';
+
 // Catalog imports use Vite's extensionless resolution; keep the test on that same source path.
-const sourceRoot = new URL('../src/', import.meta.url);
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith('.') && context.parentURL?.startsWith(sourceRoot.href)
-      && !/\.[a-z]+$/i.test(specifier)) {
-      for (const suffix of ['.ts', '/index.ts']) {
-        const candidate = new URL(specifier + suffix, context.parentURL);
-        if (existsSync(candidate)) return nextResolve(candidate.href, context);
-      }
-    }
-    return nextResolve(specifier, context);
-  },
-});
+registerViteSourceResolver(new URL('../src/', import.meta.url));
 
 const site = await import('../src/content.ts');
 for (const locale of siteLocales) await site.loadSiteContent(locale);
@@ -51,6 +42,9 @@ const escapedText = (value) => value.replace(/[&<>"']/g, (character) => ({
 const mainSource = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
 const iconNames = mainSource.match(/const siteIcons = \{([\s\S]*?)\};/)[1].match(/\w+/g);
 const renderSource = stripTypeScriptTypes(mainSource.slice(mainSource.indexOf('const app = ')))
+  .replaceAll("import('./helpPage')", "loadPageModule('helpPage')")
+  .replaceAll("import('./homePage')", "loadPageModule('homePage')")
+  .replaceAll("import('./changelog')", "loadPageModule('changelog')")
   .replace('void showLocale(currentLocale);', '');
 
 const renderInMemory = (locale, releases = site.changelogEntries, runtimeNodes = {}, options = {}) => {
@@ -91,17 +85,97 @@ const renderInMemory = (locale, releases = site.changelogEntries, runtimeNodes =
     defaultLocale, isSiteLocale, localeDirection, localeNativeNames, localeStorageKey,
     openGraphLocales, resolvePreferredLocale, siteLocales,
     changelogEntries: releases,
+    getSiteContent: options.getSiteContent ?? site.getSiteContent,
+    supportedAITools: options.supportedAITools ?? site.supportedAITools,
     document, window, navigator: { languages: [] }, Event, URL, URLSearchParams,
     ...Object.fromEntries(iconNames.map((name) => [name, {}])),
     createIcons() {},
   });
+  registerPageModules(context, new URL('../src/', import.meta.url));
+  context.loadPageModule = (specifier) => Promise.resolve(vm.runInContext({
+    changelog: '({ setupChangelogPagination })',
+    helpPage: '({ renderHelp })',
+    homePage: '({ getZislactlCommand, renderHome })',
+  }[specifier], context));
+  context.pageModules = options.page === 'help'
+    ? { kind: 'help', renderHelp: vm.runInContext('renderHelp', context) }
+    : {
+        kind: 'home',
+        getZislactlCommand: vm.runInContext('getZislactlCommand', context),
+        renderHome: vm.runInContext('renderHome', context),
+        setupChangelogPagination: vm.runInContext('setupChangelogPagination', context),
+      };
   vm.runInContext(renderSource, context);
-  vm.runInContext(`renderSite(${JSON.stringify(locale)})`, context);
+  vm.runInContext(`renderSite(${JSON.stringify(locale)}, pageModules)`, context);
   return { html: app.innerHTML, document, metadata, window, context, navigations };
 };
 
 const renderHelpInMemory = (locale, releases = site.changelogEntries, runtimeNodes = {}, options = {}) =>
   renderInMemory(locale, releases, runtimeNodes, { ...options, page: 'help' });
+
+test('help rendering skips homepage-only content and changelog generation', () => {
+  const homepageOnly = new Set([
+    'hero', 'showcase', 'extensions', 'ai', 'flow', 'download', 'proof', 'faq', 'changelog',
+  ]);
+  const content = new Proxy(site.getSiteContent(defaultLocale), {
+    get(target, key, receiver) {
+      assert.ok(!homepageOnly.has(key), `help page must not read homepage content: ${String(key)}`);
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const releases = new Proxy(site.changelogEntries, {
+    get(target, key, receiver) {
+      assert.ok(!['length', 'map'].includes(key), `help page must not generate changelog content: ${String(key)}`);
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const rendered = renderHelpInMemory(defaultLocale, releases, {}, {
+    getSiteContent: () => content,
+    supportedAITools: () => assert.fail('help page must not build the homepage AI tool list'),
+  });
+
+  assert.match(rendered.html, /class="help-page"/);
+  assert.match(rendered.html, /class="section help-section"/);
+  assert.doesNotMatch(rendered.html, /class="section-progress-nav"|class="workflow-module reveal-step"/);
+});
+
+test('homepage rendering skips help-page content', () => {
+  const content = new Proxy(site.getSiteContent(defaultLocale), {
+    get(target, key, receiver) {
+      assert.notEqual(key, 'help', 'homepage must not construct help-page content');
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const rendered = renderInMemory(defaultLocale, site.changelogEntries, {}, {
+    getSiteContent: () => content,
+  });
+
+  assert.match(rendered.html, /class="hero"/);
+  assert.match(rendered.html, /class="section changelog-section"/);
+  assert.doesNotMatch(rendered.html, /class="help-page"|class="user-guide/);
+});
+
+test('homepage reuses the supported AI tool list for both rendered sections', () => {
+  let calls = 0;
+  const rendered = renderInMemory(defaultLocale, site.changelogEntries, {}, {
+    supportedAITools: () => {
+      calls += 1;
+      return site.supportedAITools();
+    },
+  });
+
+  assert.equal(calls, 1);
+  assert.match(rendered.html, /class="marquee marquee-tools"/);
+  assert.match(rendered.html, /class="tool-list"/);
+});
+
+test('an empty release list renders no page controls or release cards', () => {
+  const { html } = renderInMemory(defaultLocale, []);
+
+  assert.match(html, /class="changelog-timeline reveal-sequence"><\/ol>/);
+  assert.match(html, /<dd>00<\/dd>/);
+  assert.doesNotMatch(html, /class="changelog-pager|class="changelog-release /);
+});
 
 const strings = (value, path) => {
   if (typeof value === 'string') return [[path, value]];
@@ -219,6 +293,66 @@ test('color copy guidance is authored and rendered in all 17 languages', () => {
     const markdown = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
     assert.match(markdown, /`C`[^\n]*HEX|HEX[^\n]*`C`/, `${locale} documents the color shortcut`);
     assert.ok(markdown.includes(copied), `${locale} documents the copied feedback`);
+  }
+});
+
+test('studio editing shortcuts and mail scrolling guidance are translated, rendered and documented', () => {
+  const commands = [
+    'Delete/Forward Delete', 'Command+Delete', 'Command+A', 'Command+C', 'Command+X', 'Command+V',
+    'Command+Z', 'Command+Shift+Z', 'Command+S',
+  ];
+  assert.match(english.help.guides.capture.shortcuts, /Editing shortcuts act on text while a text field has focus/);
+  assert.match(english.help.guides.capture.steps[0], /space below the icon and on both sides/);
+  assert.match(english.help.guides.capture.steps[0], /wrap long lines\. The dialog has a maximum height; longer results scroll vertically inside it\. Copy preserves the complete text/);
+  assert.match(english.help.guides.capture.steps[0], /icon has rounded corners.*Scroll edges in OCR results and settings blur progressively/);
+  assert.match(english.help.guides.capture.steps[0], /Dynamic Island mail lists, note lists and note editors use the same soft scroll edges/);
+  assert.match(english.help.guides.capture.steps[0], /fades smoothly into the background, without a visible divider or hard clipping/);
+  assert.match(english.help.guides.capture.steps[0], /Screenshot window snapping also includes the zisla Settings window/);
+  assert.match(english.showcase.modules.mail.caption, /mail list scrolls vertically only/);
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale);
+    const content = site.getSiteContent(locale);
+    const capture = authored?.help?.guides?.capture;
+    const mail = authored?.showcase?.modules?.mail?.caption;
+    const path = locale === 'en' ? 'mac/README.md' : locale === 'zh-Hans' ? 'mac/README.zh-CN.md'
+      : `docs/locales/${locale}/mac/README.md`;
+    const markdown = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+    for (const command of commands) {
+      assert.ok(capture?.shortcuts.includes(command), `${locale}: documents ${command} in help`);
+      assert.ok(markdown.includes(command), `${locale}: documents ${command} in mac README`);
+    }
+    assert.ok(markdown.includes(capture.shortcuts.slice(capture.shortcuts.indexOf(commands[0]))),
+      `${locale}: mac README retains the shortcut scope and text-focus guidance`);
+    assert.equal(capture.shortcuts, content.help.guides.capture.shortcuts, `${locale}: no shortcut fallback`);
+    assert.equal(capture.steps[0], content.help.guides.capture.steps[0], `${locale}: no recognition fallback`);
+    assert.ok(markdown.split('\n\n').some((paragraph) => paragraph.trim() && capture.steps[0].endsWith(paragraph.trim())),
+      `${locale}: mac README retains the complete recognition layout guidance`);
+    assert.equal(mail, content.showcase.modules.mail.caption, `${locale}: no mail fallback`);
+    const help = renderHelpInMemory(locale).html;
+    assert.ok(help.includes(escapedText(capture.shortcuts)), `${locale}: renders editing shortcuts`);
+    assert.ok(help.includes(escapedText(capture.steps[0])), `${locale}: renders recognition guidance`);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(mail)), `${locale}: renders mail guidance`);
+    if (locale !== 'en') {
+      assert.notEqual(capture.shortcuts, english.help.guides.capture.shortcuts, `${locale}: translated shortcuts`);
+      assert.notEqual(capture.steps[0], english.help.guides.capture.steps[0], `${locale}: translated recognition`);
+      assert.notEqual(mail, english.showcase.modules.mail.caption, `${locale}: translated mail`);
+    }
+  }
+});
+
+test('settings quit persistence guidance is authored, rendered and documented in every language', () => {
+  const englishQuit = english.help.preferences.at(-1);
+  assert.match(englishQuit, /Choose Quit.*typing statistics and Daily Briefing.*If saving fails, the app stays open/);
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale)?.help?.preferences?.at(-1);
+    assert.equal(typeof authored, 'string', `${locale}: authors quit guidance`);
+    assert.equal(authored, site.getSiteContent(locale).help.preferences.at(-1), `${locale}: no quit guidance fallback`);
+    if (locale !== 'en') assert.notEqual(authored, englishQuit, `${locale}: translates quit guidance`);
+    const path = locale === 'en' ? 'mac/README.md' : locale === 'zh-Hans' ? 'mac/README.zh-CN.md'
+      : `docs/locales/${locale}/mac/README.md`;
+    const markdown = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+    assert.ok(markdown.includes(authored), `${locale}: documents quit persistence`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(authored)), `${locale}: renders quit guidance`);
   }
 });
 
@@ -434,6 +568,7 @@ test('yt-dlp impersonation guidance is authored and rendered in all 17 languages
 test('system audio and video guide and mixer overview are translated and rendered', () => {
   assert.equal(siteLocales.length, 17);
   assert.match(english.help.guides['system-av'].output, /meter fills the available row width.*microphone icon/);
+  assert.match(english.help.guides['system-av'].steps[2], /Temporary tip.*lower-priority.*target display.*restores/s);
   const englishGuide = new Map(strings(english.help.guides['system-av'], 'system-av'));
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale)?.help?.guides?.['system-av'];
@@ -468,6 +603,11 @@ test('system audio and video guide and mixer overview are translated and rendere
       const translated = new RegExp(`^"${key}" = "([^"]+)";$`, 'm').exec(nativeStrings)?.[1];
       assert.ok(translated && authored.steps[2].includes(translated), `${locale} documents feedback triggers`);
       assert.ok(markdown.includes(translated), `${locale} keeps the native guide current`);
+    }
+    for (const key of ['临时提示', '刘海模式', '灵动岛模式']) {
+      const translated = new RegExp(`^"${key}" = "([^"]+)";$`, 'm').exec(nativeStrings)?.[1];
+      assert.ok(translated && authored.steps[2].includes(translated), `${locale} documents feedback priority and modes`);
+      assert.ok(markdown.includes(translated), `${locale} keeps feedback guidance in the native guide`);
     }
     const help = renderHelpInMemory(locale).html;
     assert.ok(help.includes('id="guide-system-av"'));
@@ -898,7 +1038,7 @@ test('current release describes source grouping, cleanup, HDR and saved preferen
   assert.match(english.showcase.modules.aiMonitor.caption, /account regions independently.*daily usage records/i);
   assert.match(english.extensions.features.recording.description, /HDR on compatible devices.*media imports from the shelf/);
   assert.match(english.extensions.features.permissions.description, /status refreshes after access is granted/);
-  assert.match(english.extensions.features.capture.description, /settings window/);
+  assert.match(english.extensions.features.capture.description, /Window snapping includes the settings window/);
   assert.match(english.extensions.features.windowPreviews.description, /duplicate windows.*context menus/);
   assert.match(english.extensions.features.copyAssistant.description, /here-documents/);
   assert.match(english.extensions.features.copyAssistant.description, /Quick Notes and clipboard history.*Match Priority.*Quick Notes First or Clipboard First/);
@@ -1482,7 +1622,7 @@ test('language switching preserves the guide and query, and help navigation reta
     selectors: { 'a[href^="#"]': [anchor] }, targets: { 'guide-ai': target },
   });
   handlers.get('change')({ currentTarget: { value: 'ar' } });
-  await vm.runInContext('showLocale("ar", true)', page.context);
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(page.window.location.searchParams.get('lang'), 'ar');
   assert.equal(page.window.location.searchParams.get('campaign'), 'guide');
   assert.equal(page.window.location.hash, '#guide-clipboard');

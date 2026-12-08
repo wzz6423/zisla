@@ -209,7 +209,7 @@ final class SoundPackEditorModel: ObservableObject {
         guard manifest == nil, !isWorking else { return }
         await performWork(status: "正在载入 DIY 音色…") {
             try await reloadLibraryContents()
-            if let packID = Self.customPackID(from: initialSelectionID),
+            if let packID = SoundPackSelectionID.customPackID(from: initialSelectionID),
                customPacks.contains(where: { $0.customPackID == packID }) {
                 try await loadPackIntoEditor(id: packID)
                 statusMessage = nil
@@ -720,7 +720,7 @@ final class SoundPackEditorModel: ObservableObject {
     }
 
     private func createDraftBasedOnInitialSelection() async throws {
-        if let sourceID = Self.customPackID(from: initialSelectionID) {
+        if let sourceID = SoundPackSelectionID.customPackID(from: initialSelectionID) {
             do {
                 let document = try await library.loadCustomPack(id: sourceID)
                 try Task.checkCancellation()
@@ -816,12 +816,6 @@ final class SoundPackEditorModel: ObservableObject {
             title: L10n.tr(title),
             message: L10n.tr(message)
         )
-    }
-
-    private static func customPackID(from selectionID: String) -> UUID? {
-        let prefix = "custom:"
-        guard selectionID.hasPrefix(prefix) else { return nil }
-        return UUID(uuidString: String(selectionID.dropFirst(prefix.count)))
     }
 
     private static func bundledURL(

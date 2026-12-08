@@ -74,7 +74,7 @@ struct SystemMonitorView: View {
             }
             .padding(12)
         }
-        .thinScrollChrome(scrollerStyle: .overlay)
+        .thinScrollChrome(scrollerStyle: .overlay, softensEdges: true)
         .onPreferenceChange(SystemColumnHeightPreferenceKey.self) { height in
             guard systemColumnHeight != height else { return }
             systemColumnHeight = height
@@ -1075,7 +1075,7 @@ private struct SystemCleanupSheet: View {
                         }
                     }
                     .listStyle(.inset)
-                    .thinScrollChrome()
+                    .thinScrollChrome(softensEdges: true)
                 }
             }
             .frame(minHeight: 235)

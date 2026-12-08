@@ -185,7 +185,7 @@ public final class CopilotSessionActivityDetector: AIActivityDetecting {
                 }
                 let type = (root["type"] as? String)?.lowercased() ?? ""
                 let eventData = root["data"] as? [String: Any] ?? [:]
-                let timestamp = Self.parseTimestamp(root["timestamp"]) ?? candidate.modificationDate
+                let timestamp = ISO8601TimestampParser.parse(root["timestamp"]) ?? candidate.modificationDate
 
                 if let sessionID = Self.nonEmptyString(eventData["sessionId"]), state.sessionID == nil {
                     state.sessionID = sessionID
@@ -195,7 +195,7 @@ public final class CopilotSessionActivityDetector: AIActivityDetecting {
                 switch type {
                 case "session.start":
                     state.sessionID = Self.nonEmptyString(eventData["sessionId"]) ?? state.sessionID
-                    state.startedAt = Self.parseTimestamp(eventData["startTime"]) ?? timestamp
+                    state.startedAt = ISO8601TimestampParser.parse(eventData["startTime"]) ?? timestamp
                 case "user.message":
                     state.isActive = true
                     state.hasError = false
@@ -303,8 +303,8 @@ public final class CopilotSessionActivityDetector: AIActivityDetecting {
         return CLISession(
             id: id,
             workingDirectory: Self.nonEmptyString(values["cwd"]),
-            startedAt: Self.parseTimestamp(values["created_at"]),
-            updatedAt: Self.parseTimestamp(values["updated_at"]) ?? fallbackDate
+            startedAt: ISO8601TimestampParser.parse(values["created_at"]),
+            updatedAt: ISO8601TimestampParser.parse(values["updated_at"]) ?? fallbackDate
         )
     }
 
@@ -314,19 +314,4 @@ public final class CopilotSessionActivityDetector: AIActivityDetecting {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    private static func parseTimestamp(_ value: Any?) -> Date? {
-        if let string = value as? String {
-            if let date = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(string) {
-                return date
-            }
-            return try? Date.ISO8601FormatStyle().parse(string)
-        }
-        if let number = value as? NSNumber {
-            let seconds = number.doubleValue > 1_000_000_000_000
-                ? number.doubleValue / 1_000
-                : number.doubleValue
-            return Date(timeIntervalSince1970: seconds)
-        }
-        return nil
-    }
 }

@@ -119,7 +119,7 @@ export const ptBR = createCatalog({
       mail: {
         name: 'Mail',
         caption:
-          'Lê as contas ativadas no Mail. Veja a caixa de entrada, marque uma mensagem ou todas as mensagens exibidas na lista como lidas, responda, escreva e mova mensagens para o Lixo dentro da ilha. Escolha anexos ao escrever; permissões ausentes têm orientação clara. A caixa de entrada é atualizada em segundo plano a cada 5 minutos.',
+          'Lê as contas ativadas no Mail. Veja a caixa de entrada, marque uma mensagem ou todas as mensagens exibidas na lista como lidas, responda, escreva e mova mensagens para o Lixo dentro da ilha. Escolha anexos ao escrever; permissões ausentes têm orientação clara. A caixa de entrada é atualizada em segundo plano a cada 5 minutos. A lista de e-mails rola apenas na vertical; remetentes, assuntos e prévias longos são truncados no fim da linha. Quando a lista pode rolar, a barra de rolagem permanece visível sem alterar a largura das linhas. Se a mensagem selecionada ainda estiver na lista, ela volta a ser exibida ao reabrir a ilha.',
         points: ['Contas do Mail', 'Responder e redigir na ilha', 'Permissões transparentes'],
       },
       quickNotes: {
@@ -383,12 +383,12 @@ export const ptBR = createCatalog({
         "summary": "Edite uma captura ou gravação e exporte o resultado.",
         "entry": "Barra de menus → Captura/Gravação; Ajustes → Gravação → Estúdio.",
         "steps": [
-          "Capture uma região ou janela e edite, copie, salve ou guarde na prateleira. As setas usam o estilo “Afunilado” por padrão. O seletor de estilo mostra “Afunilado” à esquerda e “Linha” à direita.",
+          "Capture uma região ou janela e edite, copie, salve ou guarde na prateleira. As setas usam o estilo “Afunilado” por padrão. O seletor de estilo mostra “Afunilado” à esquerda e “Linha” à direita. Os resultados do reconhecimento de texto deixam espaço abaixo do ícone e dos dois lados, e quebram linhas longas. A janela tem uma altura máxima; resultados longos podem ser rolados verticalmente dentro dela. A cópia preserva o texto completo. O ícone do resultado tem cantos arredondados. As bordas de rolagem dos resultados do reconhecimento e dos ajustes ficam desfocadas gradualmente; ao chegar ao início ou ao fim, a primeira ou a última linha fica nítida. As listas de e-mails e notas e os editores de notas da Ilha Dinâmica usam as mesmas bordas suaves de rolagem. O texto desfocado também desaparece suavemente no fundo, sem uma linha divisória visível ou corte abrupto. A transição é mais ampla nos editores de notas e também cobre o topo de cada página da Ilha Dinâmica e os dois painéis de ajustes. As janelas de resultados do reconhecimento de texto abrem no centro da área útil da tela atual. O alinhamento de capturas com janelas também inclui a janela de ajustes do zisla.",
           "A opção “Manter capturas guardadas editáveis” vem ativada por padrão. Escolha “Continuar editando” no cartão da captura na prateleira. “Aplicar edições” atualiza o mesmo item e mantém o editor aberto. Quando o ajuste está ativado, a imagem original e as anotações ficam neste Mac. Excluir a captura guardada também exclui esses dados. A cópia e a exportação usam o PNG final. Ao desativar o ajuste, novas capturas são guardadas apenas em PNG. Os originais já guardados são mantidos. Use “Conta-gotas” para capturar uma cor e copiar seu código HEX. A Ilha Dinâmica mostra “Copiado para a área de transferência” após a cópia da imagem ou da cor.",
           "Escolha tela, janela ou região e ative só as fontes de áudio/câmera necessárias.",
           "Pare, edite e visualize no estúdio, depois exporte o formato escolhido."
         ],
-        "shortcuts": "Control+1 captura; Control+2 captura longa. Control+Shift+1/2/3 gravam tela/janela/região; Control+Shift+6 abre o estúdio. Ajustáveis nas configurações. Ao selecionar uma captura de tela, aponte para uma cor e pressione C para copiar seu valor HEX; o indicador de cor mostra o atalho. Após a cópia, “Copiado” substitui a dica por alguns instantes; depois, ela reaparece.",
+        "shortcuts": "Control+1 captura; Control+2 captura longa. Control+Shift+1/2/3 gravam tela/janela/região; Control+Shift+6 abre o estúdio. Ajustáveis nas configurações. Ao selecionar uma captura de tela, aponte para uma cor e pressione C para copiar seu valor HEX; o indicador de cor mostra o atalho. Após a cópia, “Copiado” substitui a dica por alguns instantes; depois, ela reaparece. Na linha do tempo do estúdio, Delete/Forward Delete/Command+Delete exclui os clipes selecionados; Command+A seleciona tudo, Command+C copia, Command+X recorta, Command+V cola, Command+Z desfaz e Command+Shift+Z refaz. Command+S salva o projeto. Quando um campo de texto está em foco, os atalhos de edição atuam no texto. Clique com Command para alternar a seleção de um clipe.",
         "permissions": "Gravação de Tela necessária. Microfone e câmera precisam de suas permissões, inclusive a prévia da câmera.",
         "output": "Novos padrões: ~/Downloads/picture para capturas e ~/Downloads/video para gravações/projetos. Pastas independentes. Alguns formatos precisam de FFmpeg. A exportação MP4 é concluída mesmo quando o áudio termina antes do vídeo, mantendo toda a duração editada e os intervalos de silêncio."
       },
@@ -542,11 +542,11 @@ export const ptBR = createCatalog({
         "steps": [
           "Os interruptores vêm ativados. Use «Ajustes → Recursos → Mixer de volume de apps» para ativar ou desativar o recurso inteiro. Nesta página, gerencie cada controle, inclusive o volume dos apps.",
           "Ative DDC/CI no menu do monitor externo. O mixer mostra apenas os controles de brilho e volume dos alto-falantes compatíveis com o monitor e a conexão.",
-          "Em «Estilo de exibição», escolha «Recolhido» ou «Expandido Compacto» para o indicador de volume e brilho. A luz do teclado e o Caps Lock têm interruptores separados. Quando a ilha não pode mostrar o indicador, o macOS processa as teclas. Ao ajustar a iluminação do teclado, a ilha mostra o brilho. Requer um teclado cujo nível possa ser lido. Ao alternar Caps Lock, a ilha mostra o estado ativado ou desativado."
+          "Em «Estilo de exibição», escolha «Recolhido» ou «Expandido Compacto» para o indicador de volume e brilho. A luz do teclado e o Caps Lock têm interruptores separados. Quando a ilha não pode mostrar o indicador, o macOS processa as teclas. Ao ajustar a iluminação do teclado, a ilha mostra o brilho. Requer um teclado cujo nível possa ser lido. Ao alternar Caps Lock, a ilha mostra o estado ativado ou desativado. Os indicadores de volume e brilho seguem a prioridade «Aviso temporário». Eles substituem temporariamente o conteúdo recolhido de menor prioridade na tela correspondente e o restauram ao terminar. Há suporte para o Modo de recorte e o Modo Dynamic Island."
         ],
         "shortcuts": "Pressione Control–Option–Command–X para silenciar ou reativar o microfone. Grave um novo atalho na mesma seção. Os atalhos salvos são preservados.",
         "permissions": "Trocar o indicador de volume e brilho exige Monitoramento de Entrada e Acessibilidade. Os indicadores do teclado usam Monitoramento de Entrada. O mixer por app usa Gravação de Áudio do Sistema. Confira as permissões e abra os Ajustes do Sistema em Ajustes → Permissões.",
-        "output": "Os alertas leem apenas o estado de atividade. Um microfone vermelho riscado confirma que a entrada padrão está silenciada. Com o mixer aberto e o controle de silenciamento do microfone ativado, a permissão de microfone já concedida permite ver um medidor horizontal que acende conforme o volume da voz e mantém cinzas as marcas não alcançadas. A captura para ao fechar a página, desativar o controle, silenciar o microfone, bloquear a tela ou revogar a permissão. Nenhum áudio é salvo. O medidor preenche a largura disponível da linha com marcas estreitas. Use o ícone do microfone para silenciar ou reativar o som. O alerta de uso do microfone mostra um ícone branco à esquerda e apenas “Em uso” à direita, sem botão de fechar. Breves interrupções no estado de atividade não repetem o alerta. Quando a ilha está expandida, a confirmação de silenciar ou reativar o microfone aparece dentro dela."
+        "output": "Os alertas leem apenas o estado de atividade. Um microfone vermelho riscado confirma que a entrada padrão está silenciada. Com o mixer aberto e o controle de silenciamento do microfone ativado, a permissão de microfone já concedida permite ver um medidor horizontal que acende conforme o volume da voz e mantém cinzas as marcas não alcançadas. A captura para ao fechar a página, desativar o controle, silenciar o microfone, bloquear a tela ou revogar a permissão. Nenhum áudio é salvo. O medidor preenche a largura disponível da linha com marcas estreitas. Use o ícone do microfone para silenciar ou reativar o som. O alerta de uso do microfone mostra um ícone branco à esquerda e apenas “Em uso” à direita, sem botão de fechar. Breves interrupções no estado de atividade não repetem o alerta. Quando a ilha está expandida, a confirmação de silenciar ou reativar o microfone aparece dentro dela. O indicador do microfone mostra o estado da entrada: desligada quando silenciada e ligada quando reativada."
       }
     },
     "workflowsTitle": "Demonstrações curtas",
@@ -588,7 +588,8 @@ export const ptBR = createCatalog({
       "Sons e estatísticas do teclado são independentes e usam Monitoramento de Entrada. O mixer exige macOS 14.4+ e Gravação de Áudio do Sistema.",
       "O resumo diário oferece 8 modelos, prévia e exportação PNG manual ou diária, com pasta própria.",
       "Em Ajustes → Informações do sistema, ative “Separado”, “Combinado” (duas linhas) ou ambos. “Ícone de status combinado” reúne bateria, Wi-Fi e uma métrica ao vivo; clique para abrir o monitoramento do sistema. Ilhas com posição personalizada também podem mostrar esses ícones.",
-      "Em Ajustes → Rede, ative um proxy http, https, socks5 ou socks5h para comandos e verificações de atualização dos CLIs de IA, gerenciamento de dependências e ferramentas recomendadas, e downloads de mídia. O status da conexão verifica o host e a porta do proxy."
+      "Em Ajustes → Rede, ative um proxy http, https, socks5 ou socks5h para comandos e verificações de atualização dos CLIs de IA, gerenciamento de dependências e ferramentas recomendadas, e downloads de mídia. O status da conexão verifica o host e a porta do proxy.",
+      "Escolha Sair na parte inferior da barra lateral dos Ajustes. As estatísticas de digitação e as atividades do resumo diário pendentes são salvas antes de fechar. Se não for possível salvar, o app permanece aberto para você tentar novamente."
     ]
   },
   download: {
@@ -788,6 +789,7 @@ export const ptBR = createCatalog({
     previewChannelLabel: 'Canal Preview',
     tagline: 'Código aberto, nativo e sob seu controle.',
   },
+  pageLoadError: { message: "Não foi possível carregar esta página. Recarregue-a para tentar novamente.", reloadLabel: "Recarregar" },
   common: {
     copyCommandTitle: 'Copiar comando',
     copiedAriaLabel: 'Copiado',

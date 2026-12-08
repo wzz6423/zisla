@@ -50,7 +50,7 @@ public final class DatabaseAIAgentSecretStore: AIAgentSecretStoring, @unchecked 
             try bind(reference, to: statement, index: 1, database: database)
             switch sqlite3_step(statement) {
             case SQLITE_ROW:
-                return textColumn(statement, index: 0)
+                return SQLiteTextColumn.string(from: statement, at: 0)
             case SQLITE_DONE:
                 return nil
             default:
@@ -190,14 +190,6 @@ public final class DatabaseAIAgentSecretStore: AIAgentSecretStoring, @unchecked 
         guard result == SQLITE_OK else {
             throw databaseError(database, fallback: AppLocalization.text("无法写入私有 SQLite 数据"))
         }
-    }
-
-    private func textColumn(_ statement: OpaquePointer, index: Int32) -> String? {
-        guard sqlite3_column_type(statement, index) != SQLITE_NULL,
-              let text = sqlite3_column_text(statement, index) else {
-            return nil
-        }
-        return String(cString: text)
     }
 
     private func execute(_ sql: String, database: OpaquePointer) throws {

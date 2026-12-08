@@ -704,20 +704,19 @@ struct ScreenshotRecognitionTests {
     ) async throws {
         _ = NSApplication.shared
         let model = ScreenshotEditorModel(image: try makeImage())
-        let alert = PresentationProbeAlert()
-        alert.response = .alertSecondButtonReturn
-        alert.window.isReleasedWhenClosed = false
-        alert.window.alphaValue = 0
-        defer { alert.window.close() }
+        var presentedPanel: PresentationProbePanel?
         let text = "  Complete result\nSecond line  "
         var copies: [String] = []
-        alert.onPresent = {
-            #expect(copies == (mode == .translate ? [text] : []))
-        }
         let task = try #require(model.recognize(mode,
                                                 translationService: .init(providers: [{ _, _ in text }]),
                                                 recognizeImage: { _, _ in Self.fragments(text) }) { result, operation in
-                model.presentRecognitionResult(result, mode: mode, operation: operation, alert: alert) {
+                model.presentRecognitionResult(result, mode: mode, operation: operation, makePanel: {
+                    let panel = PresentationProbePanel(text: $0, title: $1, viewport: $2)
+                    panel.response = .alertSecondButtonReturn
+                    panel.onPresent = { #expect(copies == (mode == .translate ? [text] : [])) }
+                    presentedPanel = panel
+                    return panel
+                }) {
                     copies.append($0)
                     return copiesSuccessfully
                 }
@@ -726,13 +725,15 @@ struct ScreenshotRecognitionTests {
         await withCheckedContinuation { continuation in
             RunLoop.main.perform(inModes: [.common]) { continuation.resume() }
         }
-        #expect(alert.wasPresented)
-        #expect(alert.messageText == AppLocalization.text(mode.title))
-        #expect(alert.buttons.map(\.title) == [AppLocalization.text("复制"), AppLocalization.text("关闭")])
-        #expect(alert.buttons[1].keyEquivalent == "\u{1b}")
-        let scroll = try #require(alert.accessoryView as? NSScrollView)
+        let panel = try #require(presentedPanel)
+        #expect(panel.wasPresented)
+        #expect(panel.title == AppLocalization.text(mode.title))
+        let body = panel.resultView
+        #expect(body.copyButton.title == AppLocalization.text("复制"))
+        #expect(body.closeButton.title == AppLocalization.text("关闭"))
+        let scroll = body.scrollView
         let textView = try #require(scroll.documentView as? NSTextView)
-        #expect(scroll.frame.width == 480)
+        #expect(scroll.frame.width <= 480)
         #expect(!scroll.drawsBackground && !scroll.contentView.drawsBackground && !textView.drawsBackground)
         #expect(textView.string == text)
         #expect(textView.isSelectable && !textView.isEditable)
@@ -747,6 +748,29 @@ struct ScreenshotRecognitionTests {
         }
     }
 
+    @Test(arguments: [true, false])
+    func focusedRecognitionResultCopiesOnReturnAndClosesOnEscape(copiesResult: Bool) throws {
+        _ = NSApplication.shared
+        let panel = ScreenshotRecognitionResultPanel(text: "Synthetic result", title: "OCR", viewport: NSSize(width: 640, height: 480))
+        defer { panel.close() }
+        let textView = try #require(panel.resultView.scrollView.documentView as? NSTextView)
+        try #require(panel.makeFirstResponder(textView))
+        panel.resultView.copyButton.keyEquivalent = ""
+        var copies = 0
+        panel.onCopy = { copies += 1 }
+
+        let key = copiesResult ? "\r" : "\u{1b}"
+        let event = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: panel.windowNumber, context: nil, characters: key,
+            charactersIgnoringModifiers: key, isARepeat: false, keyCode: copiesResult ? 36 : 53
+        ))
+        panel.sendEvent(event)
+
+        #expect(panel.didFinish)
+        #expect(copies == (copiesResult ? 1 : 0))
+    }
+
     @Test(arguments: ["short", "path", "unspaced", "tabs", "unicode", "multiline"],
           [NSAppearance.Name.aqua, .darkAqua])
     func recognitionResultsWrapWithinTheViewportAndInheritTheDialogAppearance(
@@ -754,12 +778,7 @@ struct ScreenshotRecognitionTests {
     ) async throws {
         _ = NSApplication.shared
         let model = ScreenshotEditorModel(image: try makeImage())
-        let alert = PresentationProbeAlert()
-        alert.response = .alertSecondButtonReturn
-        alert.window.isReleasedWhenClosed = false
-        alert.window.alphaValue = 0
-        alert.window.appearance = NSAppearance(named: appearanceName)
-        defer { alert.window.close() }
+        var presentedPanel: PresentationProbePanel?
         let text = switch content {
         case "short": "  Short result\nSecond line  "
         case "path": "/Users/" + String(repeating: "directory/", count: 300) + "file.txt"
@@ -770,19 +789,25 @@ struct ScreenshotRecognitionTests {
         }
         let task = try #require(model.recognize(.text, recognizeImage: { _, _ in Self.fragments(text) }) {
             result, operation in
-            model.presentRecognitionResult(result, mode: .text, operation: operation, alert: alert)
+            model.presentRecognitionResult(result, mode: .text, operation: operation, makePanel: {
+                let panel = PresentationProbePanel(text: $0, title: $1, viewport: $2)
+                panel.response = .alertSecondButtonReturn
+                panel.appearance = NSAppearance(named: appearanceName)
+                presentedPanel = panel
+                return panel
+            })
         })
         await task.value
         await withCheckedContinuation { continuation in
             RunLoop.main.perform(inModes: [.common]) { continuation.resume() }
         }
-        alert.layout()
-        let accessory = try #require(alert.accessoryView)
-        let scroll = try #require((accessory as? NSScrollView)
-            ?? accessory.subviews.compactMap { $0 as? NSScrollView }.first)
+        let panel = try #require(presentedPanel)
+        let body = panel.resultView
+        body.layoutSubtreeIfNeeded()
+        let scroll = body.scrollView
         let textView = try #require(scroll.documentView as? NSTextView)
-        #expect(!(accessory is NSVisualEffectView), "The result must use the surrounding dialog background")
-        #expect(accessory.appearance == nil && scroll.appearance == nil && textView.appearance == nil)
+        #expect(!(body is NSVisualEffectView), "The result must use the surrounding dialog background")
+        #expect(body.appearance == nil && scroll.appearance == nil && textView.appearance == nil)
         #expect(!scroll.drawsBackground && !scroll.contentView.drawsBackground && !textView.drawsBackground)
         #expect(textView.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == appearanceName)
         textView.effectiveAppearance.performAsCurrentDrawingAppearance {
@@ -800,12 +825,208 @@ struct ScreenshotRecognitionTests {
             #expect(textView.frame.height <= scroll.contentSize.height + 1)
         } else if content == "multiline" {
             #expect(textView.frame.height > scroll.contentSize.height, "Long results must scroll vertically")
-            let screenHeight = alert.window.screen?.visibleFrame.height ?? 800
-            #expect(alert.window.frame.height <= screenHeight, "The result and its buttons must fit on screen")
+            let screenHeight = panel.screen?.visibleFrame.height ?? 800
+            #expect(panel.frame.height <= screenHeight, "The result and its buttons must fit on screen")
             textView.scrollRangeToVisible(NSRange(location: text.utf16.count - 1, length: 1))
             #expect(scroll.contentView.bounds.maxY >= textView.frame.height - 1,
                     "The final line must remain reachable by vertical scrolling")
         }
+    }
+
+    @Test(arguments: ["empty", "short", "english", "chinese", "tabs"], [
+        NSSize(width: 640, height: 480), NSSize(width: 640, height: 600),
+        NSSize(width: 1512, height: 900), NSSize(width: 768, height: 1400)
+    ])
+    func resultBodiesUseBalancedMarginsAndFitNarrowAndTallViewports(content: String, viewport: NSSize) async throws {
+        _ = NSApplication.shared
+        let text = switch content {
+        case "empty": ""
+        case "short": "Short result"
+        case "english": String(repeating: "Every recognized word must remain readable within the result dialog. ", count: 120)
+        case "chinese": String(repeating: "识图结果必须保留完整中文正文并且在可见宽度内自然换行。", count: 120)
+        default: String(repeating: "\t", count: 30) + String(repeating: "lastColumn", count: 300)
+            + String(repeating: "\n\tLast column after a tab", count: 40)
+        }
+        let panel = ScreenshotRecognitionResultPanel(text: text, title: AppLocalization.text("识图完成"), viewport: viewport)
+        let body = panel.resultView
+        defer { panel.close() }
+        let iconLayer = try #require(body.iconView.layer)
+        #expect(iconLayer.cornerRadius == 10 && iconLayer.cornerCurve == .continuous)
+        #expect(iconLayer.masksToBounds, "The application icon must clip its square artwork to the rounded header shape")
+        var previousConstraintCount: Int?
+        for _ in 0..<2 {
+            body.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in
+                RunLoop.main.perform(inModes: [.common]) { continuation.resume() }
+            }
+            let root = try #require(panel.contentView)
+            let scroll = body.scrollView
+            #expect(scroll.isDescendant(of: body), "The result body must own its scroll view")
+            let frame = root.convert(scroll.bounds, from: scroll)
+            #expect(abs(frame.minX - 20) <= 0.5 && abs(root.bounds.maxX - frame.maxX - 20) <= 0.5)
+            #expect(panel.frame.width <= viewport.width && panel.frame.height <= viewport.height)
+            #expect(panel.frame.height <= min(640, viewport.height * 0.8),
+                    "The result dialog must leave visible space above and below it")
+            #expect(scroll.frame.height <= 400, "Long results must not expand the body beyond its cap")
+            let iconFrame = root.convert(body.iconView.bounds, from: body.iconView)
+            #expect(iconFrame.minY - frame.maxY >= 16,
+                    "The scrolling result must leave space below the application icon")
+            let constraintCount = root.constraints.filter {
+                ($0.firstItem as? NSView) === scroll || ($0.secondItem as? NSView) === scroll
+            }.count
+            if let previousConstraintCount { #expect(constraintCount == previousConstraintCount) }
+            previousConstraintCount = constraintCount
+            for button in [body.copyButton, body.closeButton] {
+                let buttonFrame = root.convert(button.bounds, from: button)
+                #expect(buttonFrame.minX >= 0 && buttonFrame.maxX <= root.bounds.maxX)
+                #expect(buttonFrame.maxY <= frame.minY, "Actions must remain below the scrolling body")
+            }
+            try Self.expectCompleteRecognitionLayout(text, in: scroll)
+            if text.utf16.count > 1000 {
+                let textView = try #require(scroll.documentView as? NSTextView)
+                #expect(textView.frame.height > scroll.contentSize.height,
+                        "Long results must scroll inside the bounded body")
+                textView.scrollRangeToVisible(NSRange(location: text.utf16.count - 1, length: 1))
+                #expect(scroll.contentView.bounds.maxY >= textView.frame.height - 1)
+            }
+        }
+        #expect(body.titleLabel.stringValue == AppLocalization.text("识图完成") && body.iconView.image != nil)
+        #expect(body.closeButton.keyEquivalent == "\u{1b}")
+    }
+
+    @Test
+    func releasingAResultPanelReleasesItsContentAndCopyAction() {
+        _ = NSApplication.shared
+        weak var releasedPanel: ScreenshotRecognitionResultPanel?
+        weak var releasedBody: ScreenshotRecognitionResultView?
+        weak var releasedScroll: NSScrollView?
+        autoreleasepool {
+            let panel = ScreenshotRecognitionResultPanel(text: "Synthetic result", title: "OCR", viewport: NSSize(width: 800, height: 800))
+            releasedPanel = panel
+            releasedBody = panel.resultView
+            releasedScroll = panel.resultView.scrollView
+            panel.resultView.layoutSubtreeIfNeeded()
+            panel.onCopy = { Issue.record("Closing must not copy the result") }
+            panel.close()
+            #expect(panel.onCopy == nil)
+        }
+        #expect(releasedPanel == nil && releasedBody == nil && releasedScroll == nil)
+    }
+
+    @Test(arguments: AppLanguage.allCases)
+    func resultPanelKeepsLocalizedHeaderAndActionsInsideItsBounds(language: AppLanguage) {
+        _ = NSApplication.shared
+        let previous = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        var arguments = previous
+        arguments[AppLocalization.defaultsKey] = language.rawValue
+        UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        defer { UserDefaults.standard.setVolatileDomain(previous, forName: UserDefaults.argumentDomain) }
+        let title = AppLocalization.text(ScreenshotRecognitionMode.translate.title)
+        let panel = ScreenshotRecognitionResultPanel(text: "Synthetic result", title: title, viewport: NSSize(width: 320, height: 480))
+        defer { panel.close() }
+        let body = panel.resultView
+        body.layoutSubtreeIfNeeded()
+        #expect(body.titleLabel.stringValue == AppLocalization.string("翻译完成", language: language))
+        #expect(body.copyButton.title == AppLocalization.string("复制", language: language))
+        #expect(body.closeButton.title == AppLocalization.string("关闭", language: language))
+        #expect(body.userInterfaceLayoutDirection == (language.isRightToLeft ? .rightToLeft : .leftToRight))
+        for view in [body.iconView, body.titleLabel, body.copyButton, body.closeButton] {
+            let frame = body.convert(view.bounds, from: view)
+            #expect(frame.minX >= 20 && frame.maxX <= body.bounds.maxX - 20)
+            #expect(frame.minY >= 0 && frame.maxY <= body.bounds.maxY)
+            #expect(view.fittingSize.width <= frame.width + 1, "Localized labels and actions must not clip")
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func resultPanelCompletesOnlyOnceWhenItsCopyActionReenters(copyFirst: Bool) {
+        _ = NSApplication.shared
+        let panel = ScreenshotRecognitionResultPanel(text: "Synthetic result", title: "OCR", viewport: NSSize(width: 640, height: 480))
+        var copies = 0
+        panel.onCopy = {
+            copies += 1
+            if copies == 1 { panel.resultView.copyButton.performClick(nil) }
+            panel.close()
+        }
+        if copyFirst { panel.resultView.copyButton.performClick(nil) }
+        else { panel.performClose(nil) }
+        panel.resultView.copyButton.performClick(nil)
+        #expect(copies == (copyFirst ? 1 : 0))
+        #expect(panel.onCopy == nil)
+    }
+
+    @Test
+    func resultPanelJoinsActiveSpaceAndFullScreenSpaces() {
+        _ = NSApplication.shared
+        let panel = ScreenshotRecognitionResultPanel(text: "Synthetic result", title: "OCR", viewport: NSSize(width: 640, height: 480))
+        defer { panel.close() }
+        #expect(panel.collectionBehavior.contains(.moveToActiveSpace))
+        #expect(panel.collectionBehavior.contains(.fullScreenAuxiliary))
+    }
+
+    @Test(arguments: ["panel", "alert"], [true, false])
+    func modalPresentationRestoresLevelWhenAppKitDropsItWithoutRefocusing(
+        target: String, hasFullscreenScreenshot: Bool
+    ) async throws {
+        _ = NSApplication.shared
+        let screenshot = ScreenshotEditorWindow(
+            contentRect: CGRect(x: -100_000, y: -100_000, width: 320, height: 200),
+            styleMask: [.borderless], backing: .buffered, defer: false
+        )
+        screenshot.isReleasedWhenClosed = false
+        screenshot.alphaValue = 0
+        screenshot.level = hasFullscreenScreenshot ? .screenSaver : .normal
+        screenshot.orderFrontRegardless()
+        defer { screenshot.close() }
+
+        let expectedFloor = hasFullscreenScreenshot
+            ? screenshot.level.rawValue + 1
+            : WindowPlacement.modalWindowLevel.rawValue
+        var levelObservedInCompletion: NSWindow.Level?
+        let modalWindow: NSWindow
+
+        if target == "panel" {
+            let panel = PresentationProbePanel(text: "Synthetic result", title: "OCR", viewport: NSSize(width: 640, height: 480))
+            panel.alphaValue = 0
+            panel.response = .alertSecondButtonReturn
+            panel.onPresent = {
+                #expect(panel.level.rawValue >= expectedFloor)
+                // Active AppKit apps reset modal windows to `.modalPanel` after key focus without firing didBecomeKey again.
+                panel.level = .modalPanel
+                #expect(panel.level.rawValue >= expectedFloor,
+                        "Modal OCR panel must immediately recover above the screenshot and island when AppKit resets its level")
+            }
+            modalWindow = panel
+            ScreenshotDialogPresentation.present(panel, completionHandler: { _ in
+                panel.level = .normal
+                levelObservedInCompletion = panel.level
+            })
+        } else {
+            let alert = PresentationProbeAlert()
+            alert.window.isReleasedWhenClosed = false
+            alert.window.alphaValue = 0
+            alert.onPresent = {
+                #expect(alert.window.level.rawValue >= expectedFloor)
+                alert.window.level = .modalPanel
+                #expect(alert.window.level.rawValue >= expectedFloor,
+                        "Modal alert must immediately recover above the screenshot and island when AppKit resets its level")
+            }
+            modalWindow = alert.window
+            ScreenshotDialogPresentation.present(alert, buttonTitles: ["关闭"]) { _ in
+                alert.window.level = .normal
+                levelObservedInCompletion = alert.window.level
+            }
+        }
+        defer { modalWindow.close() }
+
+        await withCheckedContinuation { continuation in
+            RunLoop.main.perform(inModes: [.common]) { continuation.resume() }
+        }
+        #expect(levelObservedInCompletion == .normal,
+                "Level observer must be invalidated as soon as runModal finishes")
+        modalWindow.level = .normal
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: modalWindow)
+        #expect(modalWindow.level == .normal, "Completed modal must not keep forcing its window level")
     }
 
     private static func expectCompleteRecognitionLayout(_ text: String, in scroll: NSScrollView) throws {
@@ -830,24 +1051,27 @@ struct ScreenshotRecognitionTests {
                 #expect(bounds.maxY <= textView.frame.height + 1, "Every line must have reachable document space")
             }
         }
-        #expect(lineCount > 1)
+        #expect(text.isEmpty || lineCount > 0)
+        if text.utf16.count > 1000 { #expect(lineCount > 1) }
         #expect(scroll.hasVerticalScroller && !scroll.hasHorizontalScroller)
     }
 
     @Test(arguments: [ScreenshotRecognitionMode.text, .translate])
     func theSharedCopyButtonWritesTheCompleteResult(mode: ScreenshotRecognitionMode) async throws {
         let model = ScreenshotEditorModel(image: try makeImage())
-        let alert = PresentationProbeAlert()
-        alert.window.isReleasedWhenClosed = false
-        alert.window.alphaValue = 0
-        defer { alert.window.close() }
+        var presentedPanel: PresentationProbePanel?
         let text = "  Full result\nLine two + & <text>\n/Users/"
-            + String(repeating: "directory/", count: 120) + String(repeating: "X", count: 600) + "  "
+            + String(repeating: "directory/", count: 120) + String(repeating: "X", count: 600)
+            + String(repeating: "\nCopied paragraph", count: 120) + "  "
         var copies: [String] = []
         let task = try #require(model.recognize(mode,
                                                 translationService: .init(providers: [{ text, _ in text }]),
                                                 recognizeImage: { _, _ in Self.fragments(text) }) { text, operation in
-                model.presentRecognitionResult(text, mode: mode, operation: operation, alert: alert) {
+                model.presentRecognitionResult(text, mode: mode, operation: operation, makePanel: {
+                    let panel = PresentationProbePanel(text: $0, title: $1, viewport: $2)
+                    presentedPanel = panel
+                    return panel
+                }) {
                     copies.append($0)
                     return true
                 }
@@ -858,28 +1082,47 @@ struct ScreenshotRecognitionTests {
         }
         #expect(copies == Array(repeating: text, count: mode == .translate ? 2 : 1))
         #expect(model.statusMessage == AppLocalization.text("%@，结果已复制", AppLocalization.text(mode.title)))
+        let panel = try #require(presentedPanel)
+        let body = panel.resultView
+        let root = try #require(panel.contentView)
+        body.layoutSubtreeIfNeeded()
+        body.copyButton.performClick(nil)
+        panel.cancelOperation(nil)
+        #expect(copies.count == (mode == .translate ? 2 : 1), "A finished result must respond only once")
+        let frame = root.convert(body.scrollView.bounds, from: body.scrollView)
+        #expect(frame.minX >= 16 && abs(frame.minX - (root.bounds.maxX - frame.maxX)) <= 0.5)
+        try Self.expectCompleteRecognitionLayout(text, in: body.scrollView)
     }
 
-    @Test(arguments: [ScreenshotRecognitionMode.text, .translate])
-    func cancelledResultsCannotCopyOrOpenTheSharedDialog(mode: ScreenshotRecognitionMode) async throws {
+    @Test(arguments: [ScreenshotRecognitionMode.text, .translate], [false, true])
+    func cancelledResultsCannotCopyOrOpenTheSharedDialog(
+        mode: ScreenshotRecognitionMode, cancelAfterPresentation: Bool
+    ) async throws {
         let model = ScreenshotEditorModel(image: try makeImage())
-        let alert = PresentationProbeAlert()
-        alert.window.isReleasedWhenClosed = false
-        defer { alert.window.close() }
+        var presentedPanel: PresentationProbePanel?
+        var copies: [String] = []
         let task = try #require(model.recognize(mode,
                                                 translationService: .init(providers: [{ text, _ in text }]),
                                                 recognizeImage: { _, _ in Self.fragments("stale result") }) { text, operation in
-                model.presentRecognitionResult(text, mode: mode, operation: operation, alert: alert) { _ in
-                    Issue.record("A result invalidated before presentation must not change the clipboard")
+                model.presentRecognitionResult(text, mode: mode, operation: operation, makePanel: {
+                    let panel = PresentationProbePanel(text: $0, title: $1, viewport: $2)
+                    if cancelAfterPresentation { panel.onPresent = { model.cancelRecognition() } }
+                    presentedPanel = panel
+                    return panel
+                }) {
+                    copies.append($0)
                     return true
                 }
-                model.cancelRecognition()
+                if !cancelAfterPresentation { model.cancelRecognition() }
             })
         await task.value
         await withCheckedContinuation { continuation in
             RunLoop.main.perform(inModes: [.common]) { continuation.resume() }
         }
-        #expect(!alert.wasPresented)
+        #expect(presentedPanel?.wasPresented == cancelAfterPresentation)
+        #expect(copies == (cancelAfterPresentation && mode == .translate ? ["stale result"] : []),
+                "Invalidation must suppress presentation and all later copy actions")
+        presentedPanel?.close()
     }
 
     @Test
@@ -1427,6 +1670,24 @@ struct ScreenshotRecognitionTests {
                 if case let .cpu(device) = $0 { return device }
                 return nil
             } : []]
+        }
+    }
+
+    private final class PresentationProbePanel: ScreenshotRecognitionResultPanel {
+        var wasPresented = false
+        var onPresent: (() -> Void)?
+        var response = NSApplication.ModalResponse.alertFirstButtonReturn
+
+        override func runModal() -> NSApplication.ModalResponse {
+            wasPresented = true
+            resultView.layoutSubtreeIfNeeded()
+            onPresent?()
+            if response == .alertFirstButtonReturn {
+                resultView.copyButton.performClick(nil)
+            } else {
+                resultView.closeButton.performClick(nil)
+            }
+            return response
         }
     }
 

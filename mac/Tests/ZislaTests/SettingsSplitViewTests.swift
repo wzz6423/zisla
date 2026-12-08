@@ -24,6 +24,9 @@ struct SettingsSplitViewTests {
         #expect(separator.splitView === split.splitView)
         #expect(separator.dividerIndex == 0)
         #expect(split.splitView.isVertical)
+        #expect(split.splitViewItems.allSatisfy { $0.titlebarSeparatorStyle == .none },
+                "Both settings panes must meet the toolbar without a hard titlebar rule")
+        #expect(fixture.window.titlebarSeparatorStyle == .none)
         #expect(split.splitViewItems[0].behavior == .sidebar)
         let navigation = try fixture.navigationButtons()
         #expect(navigation.back.bezelStyle == .texturedRounded)

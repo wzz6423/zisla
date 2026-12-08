@@ -120,6 +120,8 @@ struct ScreenRecordingMultitrackTimelineView: View {
             .disabled(!model.canEdit)
             .focusable()
             .focused($isTimelineFocused)
+            .onChange(of: isTimelineFocused) { _, focused in model.isTimelineFocused = focused }
+            .onDisappear { model.isTimelineFocused = false }
             .environment(\.layoutDirection, .leftToRight)
             .onChange(of: model.project) { _, _ in drag?.isCancelled = true }
             .onChange(of: isEnabled) { _, enabled in if !enabled { drag?.isCancelled = true } }
@@ -143,13 +145,13 @@ struct ScreenRecordingMultitrackTimelineView: View {
                 .accessibilityLabel(AppLocalization.text("在播放头处分割"))
                 .accessibilityIdentifier("screenRecording.multitrackSplit")
                 .disabled(!canSplit(model.selectedTimelineClip))
-            Button(role: .destructive) { if let id = model.selectedTimelineClipID { model.deleteTimelineClip(id) } } label: {
+            Button(role: .destructive) { model.deleteTimelineClips(model.selectedTimelineClipIDs) } label: {
                 Image(systemName: "trash")
             }
             .help(AppLocalization.text("删除片段"))
             .accessibilityLabel(AppLocalization.text("删除片段"))
             .accessibilityIdentifier("screenRecording.multitrackDelete")
-            .disabled(model.selectedTimelineClip == nil)
+            .disabled(model.selectedTimelineClipIDs.isEmpty)
             Spacer(minLength: 0)
             Button { zoom = max(1, zoom / 2) } label: { Image(systemName: "minus.magnifyingglass") }
                 .help(AppLocalization.text("缩小")).accessibilityLabel(AppLocalization.text("缩小")).disabled(zoom <= 1)
@@ -265,7 +267,8 @@ struct ScreenRecordingMultitrackTimelineView: View {
     private func clipView(_ clip: RecordingTimelineClip, timeline: RecordingMultitrackTimeline,
                           geometry: ScreenRecordingTimelineStripGeometry) -> some View {
         let displayed = drag?.original.id == clip.id ? replacement(for: drag!, timeline: timeline) ?? clip : clip
-        let selected = clip.id == model.selectedTimelineClipID
+        let selected = model.selectedTimelineClipIDs.contains(clip.id)
+        let primary = clip.id == model.selectedTimelineClipID
         let rows = Array(timeline.tracks.reversed()).map(\.id)
         let shift = CGFloat((rows.firstIndex(of: displayed.trackID) ?? 0) - (rows.firstIndex(of: clip.trackID) ?? 0)) * rowHeight
         let width = max(2, displayed.duration * geometry.pointsPerSecond)
@@ -281,15 +284,16 @@ struct ScreenRecordingMultitrackTimelineView: View {
             .frame(width: width, height: rowHeight - 6)
             .contentShape(Rectangle())
             .onTapGesture { location in
-                model.selectTimelineClip(clip.id)
+                isTimelineFocused = true
+                model.selectTimelineClip(clip.id, extendingSelection: NSEvent.modifierFlags.contains(.command))
                 model.seekTimeline(to: clip.start + location.x / geometry.pointsPerSecond)
             }
             .gesture(dragGesture(clip, mode: .move, timeline: timeline, geometry: geometry))
             .overlay(alignment: .leading) {
-                if selected { trimHandle(clip, mode: .trimStart, timeline: timeline, geometry: geometry) }
+                if primary { trimHandle(clip, mode: .trimStart, timeline: timeline, geometry: geometry) }
             }
             .overlay(alignment: .trailing) {
-                if selected { trimHandle(clip, mode: .trimEnd, timeline: timeline, geometry: geometry) }
+                if primary { trimHandle(clip, mode: .trimEnd, timeline: timeline, geometry: geometry) }
             }
             .offset(x: displayed.start * geometry.pointsPerSecond, y: 3 + shift)
             .zIndex(drag?.original.id == clip.id ? 1 : 0)

@@ -1,5 +1,30 @@
 import Foundation
 
+enum MarkdownRegexReplacement {
+    /// Replaces regex matches from back to front so the original `NSRange` values remain valid.
+    static func replace(
+        _ string: String,
+        pattern: String,
+        _ handler: ([String]) -> String
+    ) -> String {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return string }
+        let ns = string as NSString
+        let matches = regex.matches(in: string, range: NSRange(string.startIndex..., in: string))
+        var result = string
+        for match in matches.reversed() {
+            let whole = ns.substring(with: match.range)
+            var groups: [String] = [whole]
+            for i in 1..<match.numberOfRanges {
+                let range = match.range(at: i)
+                groups.append(range.location == NSNotFound ? "" : ns.substring(with: range))
+            }
+            let replacement = handler(groups)
+            result = (result as NSString).replacingCharacters(in: match.range, with: replacement)
+        }
+        return result
+    }
+}
+
 /// Renders Markdown source text to a styled HTML string for display in a `WKWebView` (`MarkdownWebView`).
 /// Unlike `MarkdownRenderer`'s `AttributedString`, HTML correctly renders **images** and
 /// **GFM pipe tables**, and preserves rich-text structures such as code blocks, blockquotes,
@@ -68,42 +93,42 @@ public enum MarkdownHTMLRenderer {
 
         // 1. Inline code `code` → placeholder (protects inner content)
         var codeStore: [(token: String, html: String)] = []
-        result = replace(result, pattern: "`([^`]+)`") { match, _ in
+        result = MarkdownRegexReplacement.replace(result, pattern: "`([^`]+)`") { match in
             let token = "%%ZISLACODE\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))%%"
             codeStore.append((token, "<code>\(match[1])</code>"))
             return token
         }
 
         // The block parser uses a private marker so leading whitespace survives paragraph joining.
-        result = replace(result, pattern: "%%ZISLA_INDENT:([0-9]+)%%") { match, _ in
+        result = MarkdownRegexReplacement.replace(result, pattern: "%%ZISLA_INDENT:([0-9]+)%%") { match in
             guard let count = Int(match[1]), count <= 4096 else { return match[0] }
             return String(repeating: "&nbsp;", count: count)
         }
 
         // 2. Image ![alt](url)
-        result = replace(result, pattern: "!\\[([^\\[]*)\\]\\(([^\\)]+)\\)") { match, _ in
+        result = MarkdownRegexReplacement.replace(result, pattern: "!\\[([^\\[]*)\\]\\(([^\\)]+)\\)") { match in
             let alt = match[1]
             let url = match[2].trimmingCharacters(in: .whitespaces)
             return "<img src=\"\(attributeEscape(url))\" alt=\"\(attributeEscape(alt))\">"
         }
 
         // 3. Link [text](url)
-        result = replace(result, pattern: "\\[([^\\[]+)\\]\\(([^\\)]+)\\)") { match, _ in
+        result = MarkdownRegexReplacement.replace(result, pattern: "\\[([^\\[]+)\\]\\(([^\\)]+)\\)") { match in
             let title = match[1]
             let url = match[2].trimmingCharacters(in: .whitespaces)
             return "<a href=\"\(attributeEscape(url))\">\(title)</a>"
         }
 
         // 4. Bold **x** / __x__
-        result = replace(result, pattern: "\\*\\*([^*]+)\\*\\*") { match, _ in "<strong>\(match[1])</strong>" }
-        result = replace(result, pattern: "__([^_]+)__") { match, _ in "<strong>\(match[1])</strong>" }
+        result = MarkdownRegexReplacement.replace(result, pattern: "\\*\\*([^*]+)\\*\\*") { match in "<strong>\(match[1])</strong>" }
+        result = MarkdownRegexReplacement.replace(result, pattern: "__([^_]+)__") { match in "<strong>\(match[1])</strong>" }
 
         // 5. Italic *x* / _x_
-        result = replace(result, pattern: "\\*([^*]+)\\*") { match, _ in "<em>\(match[1])</em>" }
-        result = replace(result, pattern: "_([^_]+)_") { match, _ in "<em>\(match[1])</em>" }
+        result = MarkdownRegexReplacement.replace(result, pattern: "\\*([^*]+)\\*") { match in "<em>\(match[1])</em>" }
+        result = MarkdownRegexReplacement.replace(result, pattern: "_([^_]+)_") { match in "<em>\(match[1])</em>" }
 
         // 6. Strikethrough ~~x~~
-        result = replace(result, pattern: "~~([^~]+)~~") { match, _ in "<del>\(match[1])</del>" }
+        result = MarkdownRegexReplacement.replace(result, pattern: "~~([^~]+)~~") { match in "<del>\(match[1])</del>" }
 
         // Restore inline code placeholders
         for code in codeStore.reversed() {
@@ -130,30 +155,6 @@ public enum MarkdownHTMLRenderer {
             .replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: "\"", with: "&quot;")
-    }
-
-    /// Regex replacement (reversed iteration keeps original `NSRange` values valid).
-    /// `handler` receives a `groups` array and the full match; `groups[0]` is the full match, `groups[1]` onward are capture groups.
-    private static func replace(
-        _ string: String,
-        pattern: String,
-        _ handler: ([String], String) -> String
-    ) -> String {
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return string }
-        let ns = string as NSString
-        let matches = regex.matches(in: string, range: NSRange(string.startIndex..., in: string))
-        var result = string
-        for match in matches.reversed() {
-            let whole = ns.substring(with: match.range)
-            var groups: [String] = [whole]
-            for i in 1..<match.numberOfRanges {
-                let range = match.range(at: i)
-                groups.append(range.location == NSNotFound ? "" : ns.substring(with: range))
-            }
-            let replacement = handler(groups, whole)
-            result = (result as NSString).replacingCharacters(in: match.range, with: replacement)
-        }
-        return result
     }
 
     // MARK: - Document shell

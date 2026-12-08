@@ -1,11 +1,20 @@
 import AppKit
 import Combine
+import ZislaKit
 
 enum KeyboardMonitoringState: Equatable {
     case stopped
     case waitingForPermission
     case running
     case failed(String)
+}
+
+enum SoundPackSelectionID {
+    static func customPackID(from selectionID: String) -> UUID? {
+        let prefix = "custom:"
+        guard selectionID.hasPrefix(prefix) else { return nil }
+        return UUID(uuidString: String(selectionID.dropFirst(prefix.count)))
+    }
 }
 
 @MainActor
@@ -419,7 +428,7 @@ final class KeyboardAppModel: ObservableObject {
             guard let self, let application else { return }
             let persisted = await flushTypingStatsBeforeTermination()
             isPreparingStatsTermination = false
-            application.reply(toApplicationShouldTerminate: persisted)
+            ApplicationTermination.reply(toApplicationShouldTerminate: application, shouldTerminate: persisted)
         }
         return .terminateLater
     }
@@ -540,17 +549,11 @@ final class KeyboardAppModel: ObservableObject {
         for selectionID: String,
         descriptors: [SoundPackDescriptor]
     ) -> String {
-        guard let customID = customPackID(from: selectionID),
+        guard let customID = SoundPackSelectionID.customPackID(from: selectionID),
               let bundled = descriptors.first(where: { $0.bundledPackID == customID }) else {
             return selectionID
         }
         return bundled.id
-    }
-
-    private static func customPackID(from selectionID: String) -> UUID? {
-        let prefix = "custom:"
-        guard selectionID.hasPrefix(prefix) else { return nil }
-        return UUID(uuidString: String(selectionID.dropFirst(prefix.count)))
     }
 
     private func syncAudioError() {

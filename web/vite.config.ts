@@ -6,9 +6,9 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       input: {
-        main: resolve(__dirname, 'index.html'),
-        help: resolve(__dirname, 'help.html'),
-        intro: resolve(__dirname, 'intro.html'),
+        main: resolve(import.meta.dirname, 'index.html'),
+        help: resolve(import.meta.dirname, 'help.html'),
+        intro: resolve(import.meta.dirname, 'intro.html'),
       },
     },
   },

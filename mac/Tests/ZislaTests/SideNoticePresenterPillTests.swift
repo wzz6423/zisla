@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 import SwiftUI
 import Testing
@@ -11,6 +12,169 @@ import ZislaKit
 // Pixel velocity sampling needs an uncontended AppKit run loop, beyond MainActor isolation.
 @Suite(.serialized)
 struct SideNoticePresenterPillTests {
+    @Test(arguments: ["expanded", "mirror", "teleprompter"])
+    func hiddenMainMessagesKeepTheirOriginalAgeWhenTheirPresentationReturns(hiddenBy: String) throws {
+        let fixture = try Fixture(edge: .top)
+        defer { fixture.close() }
+        let source = CurrentValueSubject<(String?, Bool, Bool, Bool), Never>((nil, false, false, false))
+        let subscription = AppDelegate.compactTransientNoticePresentations(
+            presentation: source.eraseToAnyPublisher(), sweep: fixture.sweep.$current.eraseToAnyPublisher()
+        ).sink { presentation in
+            fixture.presenter.setTransientNoticePresented(presentation.isPresented, message: presentation.message,
+                                                          on: fixture.screen.displayID)
+        }
+        defer { subscription.cancel() }
+        source.send(("Earlier message", false, false, false))
+        let hudDate = fixture.date.addingTimeInterval(1)
+        #expect(fixture.presenter.prefersSystemAVHUD(createdAt: hudDate, on: fixture.screen.displayID,
+                                                     settings: fixture.settings.settings))
+        fixture.date = fixture.date.addingTimeInterval(2)
+        source.send(("Earlier message", hiddenBy == "expanded", hiddenBy == "mirror", hiddenBy == "teleprompter"))
+        #expect(fixture.presenter.prefersSystemAVHUD(createdAt: fixture.date.addingTimeInterval(-10),
+                                                     on: fixture.screen.displayID, settings: fixture.settings.settings),
+                "A hidden main message must not compete for the collapsed row")
+        fixture.date = fixture.date.addingTimeInterval(1)
+        source.send(("Earlier message", false, false, false))
+        #expect(fixture.presenter.prefersSystemAVHUD(createdAt: hudDate, on: fixture.screen.displayID,
+                                                     settings: fixture.settings.settings),
+                "Returning to the collapsed row must not make an old message newer than the HUD")
+        let task = AIProgressTask(id: "age-result", provider: .codex, title: "Task", progress: nil,
+                                  status: .succeeded, updatedAt: fixture.date)
+        fixture.sweep.receive(previous: .running, task: task, observedSince: .distantPast, settings: fixture.settings.settings)
+        #expect(fixture.sweep.current != nil)
+        fixture.date = fixture.date.addingTimeInterval(1)
+        fixture.sweep.cancel()
+        #expect(fixture.presenter.prefersSystemAVHUD(createdAt: hudDate, on: fixture.screen.displayID,
+                                                     settings: fixture.settings.settings),
+                "Finishing a result sweep must preserve the original message age")
+        source.send((nil, false, false, false))
+        source.send(("Earlier message", false, false, false))
+        #expect(!fixture.presenter.prefersSystemAVHUD(createdAt: hudDate, on: fixture.screen.displayID,
+                                                      settings: fixture.settings.settings),
+                "A new occurrence after dismissal must receive its own timestamp")
+    }
+
+    @Test
+    func feedbackRespectsTheOtherDisplaysMonitorWhileAResultSweepUsesTheNoticeDisplay() throws {
+        let fixture = try Fixture(edge: .top)
+        defer { fixture.close() }
+        let other = ScreenSnapshot(displayID: 8, frame: fixture.screen.frame.offsetBy(dx: 2_000, dy: 0),
+                                   visibleFrame: fixture.screen.visibleFrame.offsetBy(dx: 2_000, dy: 0))
+        fixture.additionalScreens = [other]
+        fixture.settings.settings.compactStatusPriority = [.systemMonitor, .transient]
+        fixture.presenter.setDisplayIDs([fixture.screen.displayID])
+        fixture.presenter.setStatusIcons([
+            IslandStatusIcon(id: "cpu", content: .metric(.cpu, text: "20%", image: nil, style: .detailed), tooltip: "CPU"),
+        ])
+        #expect(!fixture.presenter.prefersSystemAVHUD(createdAt: fixture.date, on: other.displayID,
+                                                      settings: fixture.settings.settings))
+        let task = AIProgressTask(id: "result", provider: .codex, title: "Task", progress: nil,
+                                  status: .succeeded, updatedAt: fixture.date)
+        fixture.sweep.receive(previous: .running, task: task, observedSince: .distantPast, settings: fixture.settings.settings)
+        #expect(fixture.sweep.current != nil)
+        fixture.presenter.setStatusIcons([
+            IslandStatusIcon(id: "cpu", content: .metric(.cpu, text: "20%", image: nil, style: .detailed), tooltip: "CPU"),
+        ])
+        #expect(fixture.presenter.prefersSystemAVHUD(createdAt: fixture.date, on: fixture.screen.displayID,
+                                                     settings: fixture.settings.settings),
+                "The notice display hides its monitor while playing a result sweep")
+        #expect(!fixture.presenter.prefersSystemAVHUD(createdAt: fixture.date, on: other.displayID,
+                                                      settings: fixture.settings.settings),
+                "Another display's visible monitor must retain its higher priority")
+        fixture.sweep.cancel()
+        #expect(!fixture.presenter.prefersSystemAVHUD(createdAt: fixture.date, on: other.displayID,
+                                                      settings: fixture.settings.settings))
+    }
+
+    @Test(arguments: [IslandLayoutStyle.notch, .pill])
+    func systemFeedbackIgnoresQuotaThatOnlyAnotherDisplaysCustomIslandCanShow(style: IslandLayoutStyle) throws {
+        let fixture = try Fixture(edge: .top)
+        defer { fixture.close() }
+        fixture.additionalScreens = [ScreenSnapshot(displayID: 8, frame: fixture.screen.frame.offsetBy(dx: 2_000, dy: 0),
+                                                    visibleFrame: fixture.screen.visibleFrame.offsetBy(dx: 2_000, dy: 0))]
+        fixture.settings.settings.compactStatusPriority = [.aiAccountBalance, .transient]
+        fixture.queue.enqueue(IslandNotice(id: AIAccountBalanceNoticeController.pinnedID, title: "Quota", createdAt: fixture.date),
+                              expiresAfter: nil)
+        let custom = fixture.settings.settings
+        var target = custom
+        target.islandLayoutStyle = style
+        target.islandPlacement.mode = .camera
+        #expect(!target.supportsStatusIconsInIsland && custom.supportsStatusIconsInIsland)
+        #expect(fixture.presenter.prefersSystemAVHUD(createdAt: fixture.date.addingTimeInterval(1),
+                                                     on: fixture.screen.displayID, settings: target),
+                "Quota hidden on this display must not block its volume feedback")
+        #expect(!fixture.presenter.prefersSystemAVHUD(createdAt: fixture.date.addingTimeInterval(1),
+                                                      on: 8, settings: custom),
+                "The custom island must retain its higher-priority quota")
+    }
+
+    @Test
+    func systemFeedbackSharesTransientOrderingAndScopeWithTheMainNotice() throws {
+        let fixture = try Fixture(edge: .top)
+        defer { fixture.close() }
+        let hudDate = fixture.date.addingTimeInterval(1)
+        fixture.presenter.setTransientNoticePresented(true, message: "Earlier message", on: fixture.screen.displayID)
+        #expect(fixture.presenter.prefersSystemAVHUD(createdAt: hudDate, on: fixture.screen.displayID,
+                                                     settings: fixture.settings.settings))
+        #expect(!fixture.presenter.prefersSystemAVHUD(createdAt: fixture.date.addingTimeInterval(-1),
+                                                      on: fixture.screen.displayID, settings: fixture.settings.settings))
+        #expect(fixture.presenter.prefersSystemAVHUD(createdAt: fixture.date.addingTimeInterval(-1),
+                                                     on: 8, settings: fixture.settings.settings))
+        fixture.date = fixture.date.addingTimeInterval(2)
+        fixture.presenter.setTransientNoticePresented(true, message: "Earlier message", on: fixture.screen.displayID)
+        #expect(fixture.presenter.prefersSystemAVHUD(createdAt: hudDate, on: fixture.screen.displayID,
+                                                     settings: fixture.settings.settings),
+                "A layout refresh must not make an old message newer than the HUD")
+        fixture.presenter.setTransientNoticePresented(true, message: "Newer message", on: fixture.screen.displayID)
+        #expect(!fixture.presenter.prefersSystemAVHUD(createdAt: hudDate, on: fixture.screen.displayID,
+                                                      settings: fixture.settings.settings),
+                "A new main-island message must replace older volume feedback")
+        fixture.presenter.setTransientNoticePresented(false)
+        #expect(fixture.presenter.prefersSystemAVHUD(createdAt: hudDate, on: fixture.screen.displayID,
+                                                     settings: fixture.settings.settings))
+    }
+
+    @Test
+    func systemFeedbackTemporarilyOwnsOnlyItsDisplayAndPreservesOtherSuppression() throws {
+        let fixture = try Fixture(edge: .top)
+        defer { fixture.close() }
+        fixture.screen.frame.origin.x = 20_000
+        fixture.screen.visibleFrame.origin.x = 20_000
+        let other = ScreenSnapshot(displayID: 8, frame: fixture.screen.frame.offsetBy(dx: 2_000, dy: 0),
+                                   visibleFrame: fixture.screen.visibleFrame.offsetBy(dx: 2_000, dy: 0))
+        fixture.additionalScreens = [other]
+        fixture.reducesMotion = true
+        fixture.queue.enqueue(IslandNotice(id: "media-active-fixture", title: "Music", createdAt: fixture.date), expiresAfter: nil)
+        fixture.presenter.setScreenLocked(false)
+        let panels = NSApp.windows.filter {
+            ($0.contentView as? NSHostingView<AppLanguageEnvironment<CompactStatusBarView>>)?.rootView.content.settingsStore === fixture.settings
+        }
+        let first = try #require(panels.first { fixture.screen.frame.contains($0.frame) })
+        let second = try #require(panels.first { other.frame.contains($0.frame) })
+        let previousFrame = first.frame
+        let previousQueue = fixture.queue.left + fixture.queue.right
+        #expect(first.isVisible && second.isVisible)
+        #expect(fixture.presenter.prefersSystemAVHUD(createdAt: fixture.date.addingTimeInterval(1),
+                                                     on: fixture.screen.displayID, settings: fixture.settings.settings))
+        fixture.presenter.setSystemAVHUDDisplayID(fixture.screen.displayID)
+        #expect(!first.isVisible && second.isVisible, "Only the HUD's display must yield its compact row")
+        fixture.presenter.setStatusIcons([])
+        #expect(!first.isVisible && second.isVisible, "An unrelated update must not re-show the covered status")
+        fixture.presenter.setSystemAVHUDDisplayID(nil)
+        #expect(first.isVisible && first.frame == previousFrame && second.isVisible)
+        #expect(fixture.queue.left + fixture.queue.right == previousQueue, "Feedback must preserve the previous status")
+
+        fixture.settings.settings.compactStatusPriority = [.media, .transient]
+        #expect(!fixture.presenter.prefersSystemAVHUD(createdAt: fixture.date.addingTimeInterval(1),
+                                                      on: fixture.screen.displayID, settings: fixture.settings.settings))
+        fixture.presenter.setSystemAVHUDDisplayID(fixture.screen.displayID)
+        fixture.presenter.setClipboardAssistantVisible(true, on: fixture.screen.displayID)
+        fixture.presenter.setSystemAVHUDDisplayID(nil)
+        #expect(!first.isVisible && second.isVisible, "HUD expiry must not clear another presentation's ownership")
+        fixture.presenter.setClipboardAssistantVisible(false)
+        #expect(first.isVisible && second.isVisible)
+    }
+
     @Test(arguments: IslandEdge.allCases)
     func turningOffNoticesRestoresTheIdleIslandEvenWithAQueuedReminder(edge: IslandEdge) throws {
         let fixture = try Fixture(edge: edge)
@@ -1501,7 +1665,7 @@ struct SideNoticePresenterPillTests {
         let downloads = BrowserDownloadMonitor()
         let queue = SideNoticeQueue()
         let sweep = AIResultSweepController(now: { Date(timeIntervalSince1970: 100) })
-        let date = Date(timeIntervalSince1970: 100)
+        var date = Date(timeIntervalSince1970: 100)
         var reducesMotion = false
         let resizeClock = ResizeClock()
         var additionalScreens: [ScreenSnapshot] = []

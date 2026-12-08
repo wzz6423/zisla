@@ -18,10 +18,9 @@ struct SystemAVHUDPlacement: Equatable {
         if edge.isVertical {
             frame.size.height = min(screen.height, max(78, anchor.height))
             frame.origin.y = min(max(anchor.midY - frame.height / 2, screen.minY), screen.maxY - frame.height)
-            if expanded {
-                frame.size.width = min(screen.width, anchor.width + VoiceRecordingIslandGeometry.transcriptRowHeight)
-                if edge == .right { frame.origin.x = anchor.maxX - frame.width }
-            }
+            let thickness = max(CompactPillStatusPresentation.minimumThickness, anchor.width)
+            frame.size.width = min(screen.width, thickness + (expanded ? VoiceRecordingIslandGeometry.transcriptRowHeight : 0))
+            if edge == .right { frame.origin.x = anchor.maxX - frame.width }
         } else {
             frame.size.width = min(screen.width, max(112, anchor.width, layout.centerOcclusionWidth + 104))
             frame.origin.x = min(max(anchor.midX - frame.width / 2, screen.minX), screen.maxX - frame.width)
@@ -33,7 +32,7 @@ struct SystemAVHUDPlacement: Equatable {
         let local = CGRect(origin: .zero, size: frame.size)
         if expanded {
             let collapsed = edge.isVertical
-                ? CGSize(width: anchor.width, height: frame.height)
+                ? CGSize(width: frame.width - VoiceRecordingIslandGeometry.transcriptRowHeight, height: frame.height)
                 : CGSize(width: frame.width, height: max(24, anchor.height))
             let geometry = VoiceRecordingIslandGeometry(collapsedSize: collapsed, availableSize: frame.size, edge: edge)
             row = geometry.topRowFrame
@@ -110,7 +109,7 @@ final class SystemAVHUDPresenter {
     }
 }
 
-private struct SystemAVHUDView: View {
+struct SystemAVHUDView: View {
     let value: SystemAVHUD.Value
     let placement: SystemAVHUDPlacement?
     let edge: IslandEdge
@@ -160,7 +159,7 @@ private struct SystemAVHUDView: View {
         if let level = value.level {
             Text(level, format: .percent.precision(.fractionLength(0)))
         } else {
-            Text(AppLocalization.string(value == .capsLock(true) || value == .microphoneMuted(true) ? "已开启" : "已关闭", locale: locale))
+            Text(AppLocalization.string(value == .capsLock(true) || value == .microphoneMuted(false) ? "已开启" : "已关闭", locale: locale))
         }
     }
 
@@ -222,7 +221,7 @@ extension SystemAVHUD.Value {
         case .outputVolume: "系统输出音量"
         case .displayBrightness: "屏幕亮度"
         case .keyboardBacklight: "键盘背光"
-        case .microphoneMuted: "麦克风静音"
+        case .microphoneMuted: "麦克风"
         case .capsLock: "大写锁定"
         }
     }

@@ -9,29 +9,42 @@ final class ScreenRecordingStudioWindow: NSWindow {
     weak var studioModel: ScreenRecordingStudioModel?
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard event.window === self else { return super.performKeyEquivalent(with: event) }
+        guard event.type == .keyDown, event.window === self, attachedSheet == nil, NSApp.modalWindow == nil else {
+            return super.performKeyEquivalent(with: event)
+        }
+        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            .subtracting([.capsLock, .numericPad, .function])
+        let key = event.charactersIgnoringModifiers?.lowercased()
+        if modifiers == .command, key == "s", let model = studioModel, model.canEdit {
+            model.saveProject()
+            return true
+        }
         if firstResponder is NSTextView {
             return TextEditingCommands.performKeyEquivalent(with: event, in: self) || super.performKeyEquivalent(with: event)
         }
         if event.charactersIgnoringModifiers == " ",
            event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock).isEmpty,
-           attachedSheet == nil, NSApp.modalWindow == nil,
            let model = studioModel, model.canExport {
             if !event.isARepeat { model.playTimeline() }
             return true
         }
-        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            .subtracting([.capsLock, .numericPad, .function])
-        if modifiers == .command, let model = studioModel, model.canEdit {
-            switch event.charactersIgnoringModifiers?.lowercased() {
-            case "c":
-                if let id = model.selectedTimelineClipID, model.copyTimelineClip(id) { return true }
-            case "v":
-                if model.pasteTimelineClip() != nil { return true }
-            default: break
-            }
+        guard let model = studioModel, model.canEdit else { return super.performKeyEquivalent(with: event) }
+        if key == "z", modifiers == .command, model.canUndo { model.undo(); return true }
+        if key == "z", modifiers == [.command, .shift], model.canRedo { model.redo(); return true }
+        guard model.isTimelineFocused || firstResponder is RecordingCanvasEditorView else { return super.performKeyEquivalent(with: event) }
+        if modifiers.isEmpty || modifiers == .command, event.keyCode == 51 || event.keyCode == 117 {
+            return model.deleteTimelineClips(model.selectedTimelineClipIDs) || super.performKeyEquivalent(with: event)
         }
-        return super.performKeyEquivalent(with: event)
+        guard modifiers == .command else { return super.performKeyEquivalent(with: event) }
+        switch key {
+        case "a": model.selectAllTimelineClips(); return true
+        case "c": return model.copyTimelineClips(model.selectedTimelineClipIDs) || super.performKeyEquivalent(with: event)
+        case "v": return model.pasteTimelineClip() != nil || super.performKeyEquivalent(with: event)
+        case "x":
+            guard model.copyTimelineClips(model.selectedTimelineClipIDs) else { return super.performKeyEquivalent(with: event) }
+            return model.deleteTimelineClips(model.selectedTimelineClipIDs) || super.performKeyEquivalent(with: event)
+        default: return super.performKeyEquivalent(with: event)
+        }
     }
 }
 

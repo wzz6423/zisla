@@ -22,6 +22,7 @@ struct IslandRootView: View {
     @StateObject private var dropState = IslandDropState()
     @StateObject private var cleanupPanelPresentation = SystemCleanupPanelPresentationState()
     @StateObject private var historyPanelPresentation = SystemMetricsHistoryPanelPresentationState()
+    @State private var mailSelection = MailSelection()
 
     private var islandLayoutStyle: IslandLayoutStyle {
         model.islandScreenLayout?.style ?? settingsStore.settings.islandLayoutStyle
@@ -256,6 +257,7 @@ struct IslandRootView: View {
                                                     case .mail:
                                                         MailModuleView(
                                                             model: model,
+                                                            selection: $mailSelection,
                                                             onTransientInteractionChanged: onTransientInteractionChanged
                                                         )
                                                     case .quickNotes:

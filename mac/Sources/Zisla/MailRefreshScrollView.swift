@@ -8,13 +8,15 @@ struct MailRefreshScrollView<Content: View>: View {
 
     var body: some View {
         GeometryReader { geometry in
+            let gutter = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
             ScrollView(.vertical) {
                 content()
-                    .frame(maxWidth: .infinity, minHeight: geometry.size.height)
+                    .frame(width: max(0, geometry.size.width - gutter), alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .leading)
                     .background(MailPullToRefresh(isEnabled: isEnabled, onRefresh: onRefresh))
             }
             .scrollIndicators(.visible)
-            .thinScrollChrome()
+            .thinScrollChrome(autohidesScrollers: false, softensEdges: true)
         }
     }
 }
@@ -54,10 +56,32 @@ final class MailPullToRefreshHost: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         stopMonitoring()
+        let notifications = NotificationCenter.default
+        notifications.removeObserver(self, name: NSView.frameDidChangeNotification, object: nil)
         guard window != nil else { return }
+        if let scrollView = enclosingScrollView, let document = scrollView.documentView {
+            for view in [scrollView.contentView, document] {
+                view.postsFrameChangedNotifications = true
+                notifications.addObserver(self, selector: #selector(resizeDocument(_:)),
+                                          name: NSView.frameDidChangeNotification, object: view)
+            }
+            synchronizeDocumentWidth()
+        }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
             MainActor.assumeIsolated { self?.handle(event) }
             return event
+        }
+    }
+
+    @objc private func resizeDocument(_ notification: Notification) {
+        synchronizeDocumentWidth()
+    }
+
+    private func synchronizeDocumentWidth() {
+        guard let scrollView = enclosingScrollView, let document = scrollView.documentView else { return }
+        let width = scrollView.contentSize.width
+        if document.frame.width != width {
+            document.setFrameSize(NSSize(width: width, height: document.frame.height))
         }
     }
 

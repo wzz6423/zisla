@@ -6,6 +6,64 @@ import Testing
 
 struct AudioPlaybackMonitorTests {
     @Test @MainActor
+    func slowSystemQueriesLeaveTheMainThreadFreeAndCoalesceRefreshes() async {
+        let reader = AudioPlaybackProcessReaderFixture()
+        let fixture = AudioPlaybackMonitorFixture()
+        let monitor = fixture.makeMonitor(readProcesses: { reader.read() })
+        defer { monitor.stop(); reader.release() }
+        var started = reader.started.makeAsyncIterator()
+        var applied = fixture.processesApplied.makeAsyncIterator()
+        monitor.start()
+        #expect(await started.next() == 1)
+
+        for _ in 0..<20 { monitor.refresh() }
+        #expect(!reader.readOnMainThread)
+        #expect(fixture.observedObjects == [AudioObjectID(kAudioObjectSystemObject)])
+        reader.release()
+        #expect(await applied.next() == 11)
+        #expect(await started.next() == 2)
+        #expect(reader.readCount == 2)
+        reader.release()
+        #expect(await applied.next() == 12)
+        #expect(reader.readCount == 2)
+    }
+
+    @Test @MainActor
+    func aStoppedSystemQueryCannotPublishIntoTheNextSession() async {
+        let reader = AudioPlaybackProcessReaderFixture()
+        let fixture = AudioPlaybackMonitorFixture()
+        let monitor = fixture.makeMonitor(readProcesses: { reader.read() })
+        defer { monitor.stop(); reader.release() }
+        var started = reader.started.makeAsyncIterator()
+        var applied = fixture.processesApplied.makeAsyncIterator()
+        monitor.start()
+        #expect(await started.next() == 1)
+        monitor.stop()
+        monitor.start()
+        reader.release()
+        #expect(await started.next() == 2)
+        reader.release()
+        #expect(await applied.next() == 12)
+        #expect(!fixture.observedObjects.contains(11))
+        #expect(fixture.observedObjects == [AudioObjectID(kAudioObjectSystemObject), 12])
+    }
+
+    @Test @MainActor
+    func aBlockedSystemQueryDoesNotRetainTheStoppedMonitor() async {
+        let reader = AudioPlaybackProcessReaderFixture()
+        let fixture = AudioPlaybackMonitorFixture()
+        var monitor: AudioPlaybackMonitor? = fixture.makeMonitor(readProcesses: { reader.read() })
+        var started = reader.started.makeAsyncIterator()
+        monitor?.start()
+        #expect(await started.next() == 1)
+        weak let released = monitor
+        monitor = nil
+        #expect(released == nil)
+        #expect(fixture.observedObjects.isEmpty)
+        reader.release()
+    }
+
+    @Test @MainActor
     func stoppedOutputDisappearsWithoutAPropertyNotification() {
         let fixture = AudioPlaybackMonitorFixture()
         defer { fixture.monitor.stop() }
@@ -233,17 +291,31 @@ private final class AudioPlaybackMonitorFixture {
     var propertyEvents: [(AudioObjectPropertyAddress, AudioObjectPropertyListenerBlock)] = []
     var refreshEvents: [@MainActor @Sendable () -> Void] = []
     var cancelledRefreshes: Set<Int> = []
+    let processesApplied: AsyncStream<AudioObjectID>
+    private let appliedContinuation: AsyncStream<AudioObjectID>.Continuation
+
+    init() {
+        (processesApplied, appliedContinuation) = AsyncStream.makeStream()
+    }
 
     lazy var monitor = makeMonitor()
 
-    func makeMonitor() -> AudioPlaybackMonitor {
-        AudioPlaybackMonitor(
-            readSources: { [unowned self] in (objects, sources) },
+    func makeMonitor(readProcesses: AudioPlaybackMonitor.ProcessReading? = nil) -> AudioPlaybackMonitor {
+        let readSources: AudioPlaybackMonitor.SourceReading?
+        if readProcesses == nil {
+            readSources = { [unowned self] in (objects, sources) }
+        } else {
+            readSources = nil
+        }
+        return AudioPlaybackMonitor(
+            readSources: readSources,
+            readProcesses: readProcesses ?? { ([], []) },
             registerProperty: { [unowned self] object, address, event, adding in
                 if adding {
                     guard !refusesProperties else { return kAudioHardwareBadObjectError }
                     observedObjects.insert(object)
                     propertyEvents.append((address, event))
+                    if object != AudioObjectID(kAudioObjectSystemObject) { appliedContinuation.yield(object) }
                 } else {
                     observedObjects.remove(object)
                 }
@@ -266,4 +338,33 @@ private final class AudioPlaybackMonitorFixture {
         var address = CoreAudioVolumeHardware.address(kAudioHardwarePropertyProcessObjectList)
         withUnsafePointer(to: &address) { event?(1, $0) }
     }
+}
+
+private final class AudioPlaybackProcessReaderFixture: @unchecked Sendable {
+    let started: AsyncStream<Int>
+    private let continuation: AsyncStream<Int>.Continuation
+    private let gate = DispatchSemaphore(value: 0)
+    private let lock = NSLock()
+    private var count = 0
+    private var usedMainThread = false
+
+    init() {
+        (started, continuation) = AsyncStream.makeStream()
+    }
+
+    var readCount: Int { lock.withLock { count } }
+    var readOnMainThread: Bool { lock.withLock { usedMainThread } }
+
+    func read() -> (objects: [AudioObjectID], pids: [pid_t]) {
+        let index = lock.withLock {
+            count += 1
+            usedMainThread = usedMainThread || Thread.isMainThread
+            return count
+        }
+        continuation.yield(index)
+        _ = gate.wait(timeout: .now() + 3)
+        return ([AudioObjectID(10 + index)], [])
+    }
+
+    func release() { gate.signal() }
 }

@@ -20,7 +20,10 @@ final class RecordingMultitrackTestFixture {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
-    func remove() { try? FileManager.default.removeItem(at: root) }
+    func remove() {
+        UserDefaults(suiteName: root.lastPathComponent)?.removePersistentDomain(forName: root.lastPathComponent)
+        try? FileManager.default.removeItem(at: root)
+    }
     func files() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted() }
 
     func project() -> ScreenRecordingProject {
@@ -33,7 +36,10 @@ final class RecordingMultitrackTestFixture {
 
     func model() throws -> ScreenRecordingStudioModel {
         let image = try #require(CIContext().createCGImage(CIImage(color: .black), from: CGRect(x: 0, y: 0, width: 64, height: 48)))
-        return ScreenRecordingStudioModel(projectStore: store, renderPreview: { _, _, _ in image })
+        let defaults = try #require(UserDefaults(suiteName: root.lastPathComponent))
+        defaults.set(root.path, forKey: "screen-recording-directory-path")
+        return ScreenRecordingStudioModel(projectStore: store, outputDirectoryStore: ScreenRecordingOutputDirectoryStore(defaults: defaults),
+                                          renderPreview: { _, _, _ in image })
     }
 
     func createImage(_ name: String = "picture.png", size: CGSize = .init(width: 64, height: 48),

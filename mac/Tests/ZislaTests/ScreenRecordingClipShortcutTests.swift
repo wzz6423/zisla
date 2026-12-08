@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import CoreImage
+import SwiftUI
 import Testing
 import ZislaCore
 import ZislaKit
@@ -8,6 +9,338 @@ import ZislaKit
 
 @Suite(.serialized) @MainActor
 struct ScreenRecordingClipShortcutTests {
+    @Test(arguments: [UInt16(51), UInt16(117)], [NSEvent.ModifierFlags(), .command])
+    func deleteKeysRemoveTheSelectedClipAndCommandUndoRedoRestoreOneTransaction(_ keyCode: UInt16,
+                                                                                _ modifiers: NSEvent.ModifierFlags) throws {
+        let fixture = try RecordingMultitrackTestFixture()
+        let model = try makeModel(fixture)
+        defer { model.shutdown(); remove(fixture) }
+        model.install(fixture.project(), directory: fixture.directory)
+        let window = makeWindow(model)
+        defer { window.close() }
+        let original = model.project
+        window.sendEvent(try key(keyCode == 51 ? "\u{7f}" : "\u{f728}", window: window, modifiers: modifiers, keyCode: keyCode))
+        #expect(model.timeline?.clips.isEmpty == true, "Delete and forward Delete, with or without Command, must remove the selected timeline clip")
+        window.sendEvent(try key("z", window: window))
+        #expect(model.project == original && !model.canUndo && model.canRedo)
+        window.sendEvent(try key("z", window: window, modifiers: [.command, .shift]))
+        #expect(model.timeline?.clips.isEmpty == true && model.canUndo && !model.canRedo)
+    }
+
+    @Test
+    func commandSaveCommitsPendingCanvasTextWhileAFieldEditorHasFocusAndReloadsTheProject() async throws {
+        let fixture = try RecordingMultitrackTestFixture()
+        let model = try makeModel(fixture)
+        defer { model.shutdown(); remove(fixture) }
+        try Data([1]).write(to: fixture.directory.appendingPathComponent("screen.mp4"))
+        model.install(fixture.project(), directory: fixture.directory)
+        let window = makeWindow(model)
+        defer { window.close() }
+        let editor = TextActionProbe(frame: CGRect(x: 0, y: 0, width: 200, height: 60))
+        editor.isFieldEditor = true
+        editor.string = "Inspector text"
+        window.contentView?.addSubview(editor)
+        try #require(window.makeFirstResponder(editor))
+        model.commitPendingCanvasText = { [weak model] in
+            model?.commitPendingCanvasText = nil
+            model?.update { $0.name = "Committed canvas text" }
+        }
+        #expect(window.performKeyEquivalent(with: try key("s", window: window)))
+        await model.operationTask?.value
+        #expect(model.project?.name == "Committed canvas text" && !model.isDirty && !model.isBusy)
+        #expect(try fixture.store.load(from: fixture.directory) == model.project)
+        #expect(editor.actions.isEmpty && window.firstResponder === editor)
+    }
+
+    @Test
+    func commandSelectAllCopiesAndDeletesEveryTimelineClipInOneUndoTransaction() throws {
+        let fixture = try RecordingMultitrackTestFixture()
+        let model = try makeModel(fixture)
+        defer { model.shutdown(); remove(fixture) }
+        var project = fixture.project()
+        project.edits.segments = [.init(start: 0, end: 1), .init(start: 1, end: 2)]
+        model.install(project, directory: fixture.directory)
+        let window = makeWindow(model)
+        defer { window.close() }
+        #expect(window.performKeyEquivalent(with: try key("a", window: window)))
+        #expect(window.performKeyEquivalent(with: try key("c", window: window)))
+        #expect(model.project == project && !model.canUndo && !model.isDirty)
+        #expect(window.performKeyEquivalent(with: try key("x", window: window)))
+        #expect(model.timeline?.clips.isEmpty == true)
+        #expect(window.performKeyEquivalent(with: try key("z", window: window)))
+        #expect(model.project == project && !model.canUndo)
+        model.seekTimeline(to: 1)
+        #expect(window.performKeyEquivalent(with: try key("v", window: window)))
+        #expect(model.timeline?.clips.count == 4, "Pasting all selected clips must preserve the complete selection")
+        #expect(model.timeline?.clips.suffix(2).map(\.start) == [1, 2])
+        #expect(window.performKeyEquivalent(with: try key("z", window: window)))
+        #expect(model.project == project && !model.canUndo && model.canRedo)
+    }
+
+    @Test
+    func timelineCommandsRequireTimelineOrCanvasFocusAndNeverUseAnUnrelatedControlsStaleSelection() throws {
+        let fixture = try RecordingMultitrackTestFixture()
+        let model = try makeModel(fixture)
+        defer { model.shutdown(); remove(fixture) }
+        let project = fixture.project()
+        model.install(project, directory: fixture.directory)
+        let window = makeWindow(model)
+        defer { window.close() }
+        #expect(model.copyTimelineClip(try #require(model.selectedTimelineClipID)))
+        model.isTimelineFocused = false
+        let control = ForwardingKeyView(frame: .init(x: 0, y: 0, width: 100, height: 100))
+        window.contentView?.addSubview(control)
+        try #require(window.makeFirstResponder(control))
+        for character in ["a", "c", "v", "x"] {
+            #expect(!window.performKeyEquivalent(with: try key(character, window: window)))
+        }
+        window.sendEvent(try key("\u{7f}", window: window, modifiers: [], keyCode: 51))
+        #expect(model.project == project && !model.canUndo && !model.isDirty)
+        let canvas = RecordingCanvasEditorView(frame: .init(x: 0, y: 0, width: 100, height: 100))
+        let image = try #require(CIContext().createCGImage(CIImage(color: .black), from: .init(x: 0, y: 0, width: 64, height: 48)))
+        canvas.configure(project: project, sourceTime: 0, baseImage: image, selection: nil, editable: true)
+        window.contentView?.addSubview(canvas)
+        try #require(window.makeFirstResponder(canvas))
+        #expect(window.performKeyEquivalent(with: try key("a", window: window)))
+        window.sendEvent(try key("\u{7f}", window: window, modifiers: [], keyCode: 51))
+        #expect(model.timeline?.clips.isEmpty == true && model.canUndo)
+        try #require(window.makeFirstResponder(control))
+        #expect(window.performKeyEquivalent(with: try key("z", window: window)))
+        #expect(model.project == project && !model.canUndo)
+    }
+
+    @Test(arguments: [false, true])
+    func textEditorsKeepSelectAllCutAndTheirOwnUndoRedoWithoutChangingTheProject(_ fieldEditor: Bool) throws {
+        let fixture = try RecordingMultitrackTestFixture()
+        let model = try makeModel(fixture)
+        defer { model.shutdown(); remove(fixture) }
+        model.install(fixture.project(), directory: fixture.directory)
+        model.update { $0.name = "An existing project edit" }
+        let project = model.project
+        let window = makeWindow(model)
+        defer { window.close() }
+        let editor = TextActionProbe(frame: .init(x: 0, y: 0, width: 200, height: 60))
+        editor.isFieldEditor = fieldEditor
+        editor.allowsUndo = true
+        editor.string = "Text"
+        window.contentView?.addSubview(editor)
+        try #require(window.makeFirstResponder(editor))
+        editor.insertText("!", replacementRange: .init(location: 4, length: 0))
+        #expect(editor.string == "Text!")
+        #expect(window.performKeyEquivalent(with: try key("z", window: window)))
+        #expect(editor.string == "Text" && model.project == project && model.canUndo && !model.canRedo)
+        #expect(window.performKeyEquivalent(with: try key("z", window: window, modifiers: [.command, .shift])))
+        #expect(editor.string == "Text!")
+        #expect(window.performKeyEquivalent(with: try key("a", window: window)))
+        #expect(editor.selectedRange() == NSRange(location: 0, length: 5))
+        for character in ["c", "v", "x"] {
+            #expect(window.performKeyEquivalent(with: try key(character, window: window)))
+        }
+        #expect(editor.actions == ["copy", "paste", "cut"])
+        editor.isEditable = false
+        #expect(window.performKeyEquivalent(with: try key("z", window: window)))
+        #expect(editor.string == "Text!" && model.project == project && model.canUndo && !model.canRedo)
+        #expect(!model.canPasteTimelineClip)
+    }
+
+    @Test(arguments: [(UInt16(51), NSEvent.ModifierFlags(), "ac"), (UInt16(117), NSEvent.ModifierFlags(), "ac"),
+                      (UInt16(51), NSEvent.ModifierFlags.command, "c")])
+    func nativeTextDeletionDoesNotDeleteTheTimelineClip(_ keyCode: UInt16, _ modifiers: NSEvent.ModifierFlags,
+                                                        _ expectedText: String) throws {
+        let fixture = try RecordingMultitrackTestFixture()
+        let model = try makeModel(fixture)
+        defer { model.shutdown(); remove(fixture) }
+        let project = fixture.project()
+        model.install(project, directory: fixture.directory)
+        let window = makeWindow(model)
+        defer { window.close() }
+        let field = NSTextField(string: "abc")
+        field.frame = .init(x: 0, y: 0, width: 200, height: 30)
+        window.contentView?.addSubview(field)
+        try #require(window.makeFirstResponder(field))
+        let editor = try #require(window.firstResponder as? NSTextView)
+        editor.setSelectedRange(.init(location: keyCode == 51 ? 2 : 1, length: 0))
+        window.sendEvent(try key(keyCode == 51 ? "\u{7f}" : "\u{f728}", window: window, modifiers: modifiers, keyCode: keyCode))
+        #expect(editor.string == expectedText && model.project == project && !model.canUndo && !model.isDirty)
+    }
+
+    @Test(arguments: [false, true])
+    func sheetAndModalSessionsRejectClipEditsUndoAndProjectSave(_ sheet: Bool) throws {
+        let fixture = try RecordingMultitrackTestFixture()
+        let model = try makeModel(fixture)
+        defer { model.shutdown(); remove(fixture) }
+        model.install(fixture.project(), directory: fixture.directory)
+        model.update { $0.name = "Pending edit" }
+        let project = model.project
+        let selected = model.selectedTimelineClipIDs
+        let window = makeWindow(model)
+        let dialog = makeWindow(nil)
+        defer { window.close(); dialog.close() }
+        var session: NSApplication.ModalSession?
+        if sheet { window.beginSheet(dialog) }
+        else { session = NSApplication.shared.beginModalSession(for: dialog) }
+        defer {
+            if sheet { window.endSheet(dialog) }
+            if let session { NSApplication.shared.endModalSession(session) }
+            dialog.orderOut(nil)
+        }
+        for character in ["a", "c", "v", "x", "z", "s"] {
+            #expect(!window.performKeyEquivalent(with: try key(character, window: window)))
+        }
+        for modifiers: NSEvent.ModifierFlags in [[], .command] {
+            window.sendEvent(try key("\u{7f}", window: window, modifiers: modifiers, keyCode: 51))
+        }
+        #expect(model.project == project && model.selectedTimelineClipIDs == selected && model.canUndo && !model.canRedo)
+        #expect(!model.canPasteTimelineClip && model.operationTask == nil && !model.isBusy)
+        #expect(try fixture.files().isEmpty)
+    }
+
+    @Test
+    func emptySelectionsInvalidEventsAndFilePanelsCannotEditTheProjectOrCreateUndoEntries() throws {
+        let fixture = try RecordingMultitrackTestFixture()
+        let model = ScreenRecordingStudioModel(projectStore: fixture.store,
+                                               outputDirectoryStore: try outputDirectoryStore(for: fixture),
+                                               renderPreview: { _, _, _ in throw ScreenRecordingExportError.cannotRender },
+                                               presentExportPanel: { _, _ in })
+        defer { model.shutdown(); remove(fixture) }
+        let window = makeWindow(model)
+        let other = makeWindow(nil)
+        defer { window.close(); other.close() }
+        for character in ["a", "c", "v", "x", "z", "s"] {
+            #expect(!window.performKeyEquivalent(with: try key(character, window: window)))
+        }
+        var empty = fixture.project()
+        empty.timeline = .init()
+        model.install(empty, directory: fixture.directory)
+        #expect(window.performKeyEquivalent(with: try key("a", window: window)))
+        #expect(model.selectedTimelineClipIDs.isEmpty && model.selectedTimelineClipID == nil && model.project == empty)
+        let project = fixture.project()
+        model.install(project, directory: fixture.directory)
+        let selected = model.selectedTimelineClipIDs
+        for character in ["a", "c", "v", "x", "z", "s", "\u{7f}", "\u{f728}", ""] {
+            #expect(!window.performKeyEquivalent(with: try key(character, window: other)))
+            for modifiers: NSEvent.ModifierFlags in [.option, .control, .shift, [.command, .option], [.command, .shift]] {
+                #expect(!window.performKeyEquivalent(with: try key(character, window: window, modifiers: modifiers)))
+            }
+        }
+        let release = try #require(NSEvent.keyEvent(with: .keyUp, location: .zero, modifierFlags: .command, timestamp: 0,
+                                                    windowNumber: window.windowNumber, context: nil, characters: "x",
+                                                    charactersIgnoringModifiers: "x", isARepeat: false, keyCode: 7))
+        #expect(!window.performKeyEquivalent(with: release))
+        #expect(model.project == project && model.selectedTimelineClipIDs == selected && !model.canUndo && !model.isDirty)
+        model.selectTimelineTrack(try #require(model.selectedTimelineTrackID))
+        for character in ["c", "v", "x", "z"] {
+            #expect(!window.performKeyEquivalent(with: try key(character, window: window)))
+        }
+        window.sendEvent(try key("\u{7f}", window: window, modifiers: [], keyCode: 51))
+        model.selectAllTimelineClips()
+        model.export()
+        try #require(model.isChoosingFile)
+        for character in ["a", "c", "v", "x", "z", "s"] {
+            #expect(!window.performKeyEquivalent(with: try key(character, window: window)))
+        }
+        window.sendEvent(try key("\u{7f}", window: window, modifiers: [], keyCode: 51))
+        #expect(model.project == project && !model.canUndo && !model.isDirty && !model.canPasteTimelineClip)
+        #expect(model.operationTask == nil && !model.isBusy)
+        #expect(try fixture.files().isEmpty)
+    }
+
+    @Test
+    func commandSaveFailurePreservesTheDirtyEditAndThePreviouslySavedManifest() async throws {
+        let fixture = try RecordingMultitrackTestFixture()
+        let model = ScreenRecordingStudioModel(projectStore: fixture.store,
+                                               outputDirectoryStore: try outputDirectoryStore(for: fixture),
+                                               renderPreview: { _, _, _ in throw ScreenRecordingExportError.cannotRender },
+                                               writeProjectFiles: { _, _, _ in throw CocoaError(.fileWriteOutOfSpace) })
+        defer { model.shutdown(); remove(fixture) }
+        try Data([1]).write(to: fixture.directory.appendingPathComponent("screen.mp4"))
+        let original = fixture.project()
+        try fixture.store.save(original, in: fixture.directory)
+        model.install(original, directory: fixture.directory)
+        model.update { $0.name = "Unsaved change" }
+        let changed = model.project
+        let window = makeWindow(model)
+        defer { window.close() }
+        #expect(window.performKeyEquivalent(with: try key("s", window: window)))
+        #expect(!window.performKeyEquivalent(with: try key("s", window: window)))
+        await model.operationTask?.value
+        #expect(model.project == changed && model.isDirty && !model.isBusy && model.canUndo && model.errorMessage != nil)
+        #expect(try fixture.store.load(from: fixture.directory) == original)
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func clickingAnAlreadySelectedCanvasOverlayNarrowsDeletionToThatOverlayInLegacyAndMultitrackProjects(_ multitrack: Bool, _ caption: Bool) async throws {
+        let fixture = try RecordingMultitrackTestFixture()
+        let model = try makeModel(fixture)
+        defer { model.shutdown(); remove(fixture) }
+        _ = try await fixture.createVideo()
+        var project = fixture.project()
+        let content: RecordingTimelineContent
+        let selection: RecordingCanvasSelection
+        if caption {
+            let value = RecordingCaption(start: 0, end: 2, text: "Selected caption")
+            project.captions = [value]
+            content = .caption(value.id)
+            selection = .caption(value.id)
+        } else {
+            let value = RecordingAnnotation(kind: .text, start: 0, end: 2, text: "Selected annotation")
+            project.edits.annotations = [value]
+            content = .annotation(value.id)
+            selection = .annotation(value.id)
+        }
+        if multitrack { project.timeline = .migrating(project) }
+        model.install(project, directory: fixture.directory)
+        await model.previewTask?.value
+        let clipID = try #require(model.timeline?.clips.first { $0.content == content }?.id)
+        let window = makeWindow(model)
+        let host = NSHostingView(rootView: ScreenRecordingCanvasEditor(model: model, selection: .constant(selection)))
+        host.sizingOptions = []
+        host.frame = .init(x: 0, y: 0, width: 400, height: 300)
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+        for _ in 0..<4 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+        func canvas(in view: NSView) -> RecordingCanvasEditorView? {
+            (view as? RecordingCanvasEditorView) ?? view.subviews.lazy.compactMap { canvas(in: $0) }.first
+        }
+        let editor = try #require(canvas(in: host))
+        let element = try #require(RecordingCanvasElement.visible(in: project, at: 0).first { $0.selection == selection })
+        let box = element.bounds(canvas: editor.canvasSize)
+        let handle = try #require(RecordingCanvasGeometry.handles(for: element, canvas: editor.canvasSize).first).1
+        let points = [CGPoint(x: box.midX, y: box.midY), handle].map {
+            CGPoint(x: editor.canvasRect.minX + $0.x * editor.canvasRect.width / editor.canvasSize.width,
+                    y: editor.canvasRect.minY + $0.y * editor.canvasRect.height / editor.canvasSize.height)
+        }
+        func mouseDown(at point: CGPoint) throws {
+            let click = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: editor.convert(point, to: nil), modifierFlags: [],
+                                                        timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                                                        eventNumber: 0, clickCount: 1, pressure: 1))
+            editor.mouseDown(with: click)
+        }
+        #expect(model.selectedTimelineClip?.content == .recording(project.id))
+        try mouseDown(at: points[0])
+        #expect(model.selectedTimelineClipID == clipID && model.selectedTimelineClipIDs == [clipID],
+                "The first canvas selection must resolve a legacy overlay instead of keeping the recording clip")
+        for point in points {
+            model.selectAllTimelineClips()
+            model.selectTimelineClip(clipID, extendingSelection: true)
+            model.selectTimelineClip(clipID, extendingSelection: true)
+            #expect(model.selectedTimelineClipID == clipID && model.selectedTimelineClipIDs.count == 2)
+            model.isTimelineFocused = false
+            try mouseDown(at: point)
+            #expect(window.firstResponder === editor && model.selectedTimelineClipID == clipID)
+            #expect(model.selectedTimelineClipIDs == [clipID], "Clicking the same canvas object must replace the timeline selection even when its binding does not change")
+        }
+        #expect(window.performKeyEquivalent(with: try key("c", window: window)) && model.isTimelineClipCopied(clipID))
+        window.sendEvent(try key("\u{7f}", window: window, modifiers: [], keyCode: 51))
+        #expect(model.timeline?.clips.count == 1 && model.timeline?.clips.first?.content == .recording(project.id))
+        #expect(caption ? model.project?.captions.isEmpty == true : model.project?.edits.annotations?.isEmpty == true)
+        #expect(window.performKeyEquivalent(with: try key("z", window: window)))
+        #expect(model.project == project && !model.canUndo && model.canRedo)
+    }
+
     @Test
     func commandCopyDoesNotDuplicateUntilCommandPasteAndOneUndoRestoresTheProject() throws {
         let fixture = try RecordingMultitrackTestFixture()
@@ -545,7 +878,6 @@ struct ScreenRecordingClipShortcutTests {
     }
 
     private func remove(_ fixture: RecordingMultitrackTestFixture) {
-        UserDefaults(suiteName: fixture.root.lastPathComponent)?.removePersistentDomain(forName: fixture.root.lastPathComponent)
         fixture.remove()
     }
 
@@ -554,15 +886,17 @@ struct ScreenRecordingClipShortcutTests {
                                                  styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.studioModel = model
+        model?.isTimelineFocused = true
         window.contentView = NSView(frame: CGRect(x: 0, y: 0, width: 400, height: 300))
         return window
     }
 
     private func key(_ characters: String, window: NSWindow, modifiers: NSEvent.ModifierFlags = .command,
-                     repeated: Bool = false) throws -> NSEvent {
+                     repeated: Bool = false, keyCode: UInt16? = nil) throws -> NSEvent {
         try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
                                       windowNumber: window.windowNumber, context: nil, characters: characters, charactersIgnoringModifiers: characters,
-                                      isARepeat: repeated, keyCode: [" ": 49, "c": 8, "\r": 36, "\u{1b}": 53, "\t": 48][characters.lowercased()] ?? 9))
+                                      isARepeat: repeated, keyCode: keyCode ?? [" ": 49, "a": 0, "c": 8, "s": 1, "v": 9, "x": 7, "z": 6,
+                                                                                "\u{7f}": 51, "\u{f728}": 117, "\r": 36, "\u{1b}": 53, "\t": 48][characters.lowercased()] ?? 9))
     }
 
     private final class ForwardingKeyView: NSView {
@@ -602,5 +936,6 @@ struct ScreenRecordingClipShortcutTests {
         var actions: [String] = []
         override func copy(_ sender: Any?) { actions.append("copy") }
         override func paste(_ sender: Any?) { actions.append("paste") }
+        override func cut(_ sender: Any?) { actions.append("cut") }
     }
 }

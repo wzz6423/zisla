@@ -40,6 +40,10 @@ struct ScreenshotCaptureCoordinateTests {
             at: CGPoint(x: 120, y: 100),
             in: [front, back]
         ) == front)
+        #expect(ScreenshotSnapTargetGeometry.target(
+            at: CGPoint(x: 120, y: 100),
+            in: [back, front]
+        ) == back)
     }
 
     @Test
@@ -362,7 +366,120 @@ struct ScreenshotCaptureCoordinateTests {
     }
 
     @Test
-    func windowCandidatesRejectNearFullDisplayWindowsWhenFilteringForSnapping() {
+    func defaultWindowFilteringKeepsSettingsFromThisApplicationAndExternalWindows() {
+        let ownProcessIdentifier = ProcessInfo.processInfo.processIdentifier
+        let settingsWindow = CGRect(x: 0, y: 0, width: 800, height: 600)
+        let externalWindow = CGRect(x: 20, y: 20, width: 200, height: 120)
+        let unknownOwnerWindow = CGRect(x: 100, y: 100, width: 400, height: 300)
+        let candidates = [
+            ScreenshotWindowCandidate(
+                rect: settingsWindow,
+                layer: 0,
+                alpha: 1,
+                ownerProcessIdentifier: ownProcessIdentifier
+            ),
+            ScreenshotWindowCandidate(
+                rect: externalWindow,
+                layer: 0,
+                alpha: 1,
+                ownerProcessIdentifier: pid_t.max
+            ),
+            ScreenshotWindowCandidate(
+                rect: unknownOwnerWindow,
+                layer: 0,
+                alpha: 1,
+                ownerProcessIdentifier: nil
+            ),
+        ]
+
+        #expect(ScreenshotSnapTargetProvider.filteredWindowRects(candidates) == [settingsWindow, externalWindow, unknownOwnerWindow])
+    }
+
+    @Test
+    func accessibilityProcessFollowsWindowOrderAndStopsAtAnUnknownOwner() {
+        let displayBounds = CGRect(x: 0, y: 0, width: 1_920, height: 1_080)
+        let point = CGPoint(x: 120, y: 100)
+        let settings = ScreenshotWindowCandidate(
+            rect: CGRect(x: 0, y: 0, width: 800, height: 600),
+            layer: 0,
+            alpha: 1,
+            ownerProcessIdentifier: 42
+        )
+        let external = ScreenshotWindowCandidate(
+            rect: CGRect(x: 20, y: 20, width: 200, height: 120),
+            layer: 0,
+            alpha: 1,
+            ownerProcessIdentifier: 99
+        )
+        let unknown = ScreenshotWindowCandidate(
+            rect: settings.rect,
+            layer: 0,
+            alpha: 1,
+            ownerProcessIdentifier: nil
+        )
+
+        #expect(ScreenshotSnapTargetProvider.frontmostWindowProcessIdentifier(
+            at: point, in: [settings, external], within: displayBounds
+        ) == 42)
+        #expect(ScreenshotSnapTargetProvider.frontmostWindowProcessIdentifier(
+            at: point, in: [external, settings], within: displayBounds
+        ) == 99)
+        #expect(ScreenshotSnapTargetProvider.frontmostWindowProcessIdentifier(
+            at: point, in: [unknown, external], within: displayBounds
+        ) == nil)
+    }
+
+    @Test
+    func accessibilityProcessUsesDisplayCoordinatesAndIgnoresOverlays() {
+        for displayBounds in [
+            CGRect(x: -1_920, y: -1_080, width: 1_920, height: 1_080),
+            CGRect(x: 1_440, y: -900, width: 1_920, height: 1_080),
+        ] {
+            let window = ScreenshotWindowCandidate(
+                rect: CGRect(x: displayBounds.minX + 40, y: displayBounds.minY + 60, width: 400, height: 300),
+                layer: 0,
+                alpha: 1,
+                ownerProcessIdentifier: 99
+            )
+            let overlays = [NSWindow.Level.screenSaver, .statusBar, .floating].map { level in
+                ScreenshotWindowCandidate(
+                    rect: window.rect,
+                    layer: level.rawValue,
+                    alpha: 1,
+                    ownerProcessIdentifier: ProcessInfo.processInfo.processIdentifier
+                )
+            }
+            #expect(ScreenshotSnapTargetProvider.frontmostWindowProcessIdentifier(
+                at: CGPoint(x: 120, y: 100), in: overlays + [window], within: displayBounds
+            ) == 99)
+            #expect(ScreenshotSnapTargetProvider.frontmostWindowProcessIdentifier(
+                at: .zero, in: overlays + [window], within: displayBounds
+            ) == nil)
+        }
+    }
+
+    @Test
+    func accessibilityProcessIncludesExternalFloatingAndSmallWindows() {
+        let displayBounds = CGRect(x: 0, y: 0, width: 1_920, height: 1_080)
+        let point = CGPoint(x: 120, y: 100)
+        let ownProcess = ProcessInfo.processInfo.processIdentifier
+        let externalProcess = ownProcess + 1
+        let background = ScreenshotWindowCandidate(
+            rect: displayBounds, layer: 0, alpha: 1, ownerProcessIdentifier: ownProcess
+        )
+        for level in [NSWindow.Level.floating, .modalPanel, .popUpMenu] {
+            let external = ScreenshotWindowCandidate(
+                rect: CGRect(x: 110, y: 90, width: 20, height: 20),
+                layer: level.rawValue, alpha: 1, ownerProcessIdentifier: externalProcess
+            )
+            #expect(ScreenshotSnapTargetProvider.frontmostWindowProcessIdentifier(
+                at: point, in: [external, background], within: displayBounds
+            ) == externalProcess)
+        }
+    }
+
+    @Test
+    func fullDisplayWindowsKeepForegroundOwnershipWithoutBecomingWindowTargets() {
         let displayBounds = CGRect(x: 0, y: 0, width: 1_920, height: 1_080)
         let candidates = [
             ScreenshotWindowCandidate(
@@ -386,6 +503,9 @@ struct ScreenshotCaptureCoordinateTests {
         )
 
         #expect(filtered == [CGRect(x: 30, y: 40, width: 720, height: 480)])
+        #expect(ScreenshotSnapTargetProvider.frontmostWindowProcessIdentifier(
+            at: CGPoint(x: 120, y: 100), in: candidates, within: displayBounds
+        ) == 42, "A full-display foreground window must still own its accessibility components")
     }
 
     @Test

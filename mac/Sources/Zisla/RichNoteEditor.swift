@@ -215,6 +215,12 @@ struct RichNoteEditor: NSViewRepresentable {
         let configuration = WKWebViewConfiguration()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: ThinScrollChrome.webEdgeBlurScript,
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: true,
+            in: .defaultClient
+        ))
         configuration.userContentController.add(context.coordinator, name: "richNoteChanged")
         configuration.userContentController.add(context.coordinator, name: "richNoteCopied")
 

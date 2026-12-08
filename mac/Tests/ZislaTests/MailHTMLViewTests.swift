@@ -8,11 +8,37 @@ import XCTest
 @MainActor
 @Suite(.serialized)
 struct MailHTMLViewTests {
+    @Test
+    func liveMailBodyFadesBothClippedEdgesAndKeepsReachedEdgesClear() async throws {
+        let webView = makeWebView()
+        let window = NSWindow(contentRect: webView.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = webView
+        defer { webView.stopLoading(); window.contentView = nil; window.close() }
+        try await load("<div style='height: 1200px; background: #f0d9b5'>Fixture message</div>", in: webView)
+        _ = try await webView.evaluateJavaScript("window.scrollTo(0, 150)")
+        _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: false, bottomHidden: false)
+        try await WebScrollEdgeBlurTestSupport.expectPaintedFade(in: webView, topFaded: true, bottomFaded: true)
+
+        _ = try await webView.evaluateJavaScript("window.scrollTo(0, 0)")
+        _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: true, bottomHidden: false)
+        try await WebScrollEdgeBlurTestSupport.expectPaintedFade(in: webView, topFaded: false, bottomFaded: true)
+
+        _ = try await webView.evaluateJavaScript("window.scrollTo(0, document.documentElement.scrollHeight)")
+        _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: false, bottomHidden: true)
+        try await WebScrollEdgeBlurTestSupport.expectPaintedFade(in: webView, topFaded: true, bottomFaded: false)
+    }
+
     @Test(arguments: ["", "<p>Short message</p>", "<div style='height: 1200px'>Long message</div>"])
     func messageScrollbarsStayThinWithoutChangingContentOrScrollPosition(html: String) async throws {
         let webView = makeWebView()
         defer { webView.stopLoading() }
         try await load(html, in: webView)
+        let hasLongBody = html.contains("1200px")
+        let initialEdges = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: true, bottomHidden: !hasLongBody)
+        WebScrollEdgeBlurTestSupport.expectProgressiveBlur(initialEdges)
+        #expect(!webView.configuration.defaultWebpagePreferences.allowsContentJavaScript,
+                "The edge decoration must not enable scripts from the email")
         let result = try #require(await webView.evaluateJavaScript("""
         (() => {
           const root = document.documentElement;
@@ -31,8 +57,39 @@ struct MailHTMLViewTests {
         #expect(result["radius"] as? String == "1.5px")
         let overflows = result["overflows"] as? Bool == true
         #expect(result["offset"] as? Double == (overflows ? 150 : 0))
+        _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: !overflows, bottomHidden: !overflows)
         webView.setHTML(html)
         #expect(try await webView.evaluateJavaScript("window.scrollY") as? Double == (overflows ? 150 : 0))
+        if overflows {
+            _ = try await webView.evaluateJavaScript("window.scrollTo(0, document.documentElement.scrollHeight)")
+            _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: false, bottomHidden: true)
+            _ = try await webView.evaluateJavaScript("window.scrollTo(0, 0)")
+            _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: true, bottomHidden: false)
+        } else {
+            _ = try await webView.evaluateJavaScript("document.documentElement.style.paddingBottom = '1200px'")
+            _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: true, bottomHidden: false)
+            _ = try await webView.evaluateJavaScript("document.documentElement.style.paddingBottom = '0px'")
+            _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: true, bottomHidden: true)
+        }
+    }
+
+    @Test
+    func fixedHeightMessageTracksBodyGrowthWithoutScrollingOrResizing() async throws {
+        let webView = makeWebView()
+        defer { webView.stopLoading() }
+        try await load("<p>Short message</p>", in: webView)
+        _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: true, bottomHidden: true)
+        _ = try await webView.callAsyncJavaScript("""
+        document.documentElement.style.height = '240px';
+        await new Promise(resolve => {
+          const observer = new ResizeObserver(() => { observer.disconnect(); resolve(); });
+          observer.observe(document.documentElement);
+        });
+        document.body.style.minHeight = '1200px';
+        """, arguments: [:], in: nil, contentWorld: .page)
+        _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: true, bottomHidden: false)
+        _ = try await webView.evaluateJavaScript("document.body.style.minHeight = '0px'")
+        _ = try await WebScrollEdgeBlurTestSupport.waitForEdges(in: webView, topHidden: true, bottomHidden: true)
     }
 
     @Test
@@ -183,6 +240,8 @@ struct MailHTMLViewTests {
         #expect(opened.isEmpty)
         #expect(!webView.configuration.websiteDataStore.isPersistent)
         #expect(!webView.configuration.defaultWebpagePreferences.allowsContentJavaScript)
+        #expect(try await webView.evaluateJavaScript("Boolean(document.getElementById('zisla-scroll-edge-blur')?.shadowRoot)") as? Bool == true,
+                "The application decoration must still run when sender scripts are blocked")
     }
 
     @Test(arguments: ["https://127.0.0.1:1/run", "http://127.0.0.1:1/run", "mailto:fixture@example.com"])

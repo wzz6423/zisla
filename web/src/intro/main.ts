@@ -29,6 +29,8 @@ const MODULE_COLORS: Record<ChapterId, string> = {
   4: '#a78bfa', // System (purple)
 };
 
+const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
 // Scene setup
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x09090b);
@@ -142,10 +144,11 @@ for (let i = 0; i < 4; i++) {
 const state: AnimationState = {
   phase: 'intro',
   progress: 0,
-  isPlaying: true,
+  isPlaying: !reducedMotionQuery.matches,
 };
 
 let lastTime = performance.now();
+let animationFrame: number | null = null;
 const phaseTimings: Record<Phase, number> = {
   intro: PHASE_DURATION,
   1: PHASE_DURATION,
@@ -170,12 +173,20 @@ overlay.appendChild(controls);
 
 const playPauseBtn = document.createElement('button');
 playPauseBtn.className = 'btn';
-playPauseBtn.innerHTML = `<span class="sr-only">Pause</span>⏸`;
+playPauseBtn.innerHTML = state.isPlaying
+  ? `<span class="sr-only">${en.ui.pause}</span>⏸`
+  : `<span class="sr-only">${en.ui.play}</span>▶`;
 playPauseBtn.addEventListener('click', () => {
   state.isPlaying = !state.isPlaying;
   playPauseBtn.innerHTML = state.isPlaying
-    ? `<span class="sr-only">Pause</span>⏸`
-    : `<span class="sr-only">Play</span>▶`;
+    ? `<span class="sr-only">${en.ui.pause}</span>⏸`
+    : `<span class="sr-only">${en.ui.play}</span>▶`;
+  if (state.isPlaying) {
+    lastTime = performance.now();
+    scheduleAnimation();
+  } else {
+    stopAnimation();
+  }
 });
 controls.appendChild(playPauseBtn);
 
@@ -221,11 +232,15 @@ function updateChapterText(phase: Phase) {
 
   // Fade in
   chapterText.classList.remove('visible');
-  requestAnimationFrame(() => {
+  if (reducedMotionQuery.matches) {
+    chapterText.classList.add('visible');
+  } else {
     requestAnimationFrame(() => {
-      chapterText.classList.add('visible');
+      requestAnimationFrame(() => {
+        chapterText.classList.add('visible');
+      });
     });
-  });
+  }
 
   // Update dots
   chapterDots.querySelectorAll('.dot').forEach((dot) => {
@@ -286,23 +301,22 @@ function advancePhase() {
 
 // Animation loop
 function animate(time: number) {
-  requestAnimationFrame(animate);
+  animationFrame = null;
+  if (!state.isPlaying || document.hidden) return;
 
-  if (state.isPlaying) {
-    const delta = time - lastTime;
-    state.progress += delta / phaseTimings[state.phase];
+  const delta = time - lastTime;
+  state.progress += delta / phaseTimings[state.phase];
 
-    if (state.progress >= 1) {
-      advancePhase();
-    }
+  if (state.progress >= 1) {
+    advancePhase();
+  }
 
-    updateIslandMorph(state.progress);
+  updateIslandMorph(state.progress);
 
-    if (typeof state.phase === 'number') {
-      highlightModule(state.phase);
-    } else {
-      highlightModule(null);
-    }
+  if (typeof state.phase === 'number') {
+    highlightModule(state.phase);
+  } else {
+    highlightModule(null);
   }
 
   lastTime = time;
@@ -312,7 +326,37 @@ function animate(time: number) {
   island.rotation.y = Math.cos(time * 0.0002) * 0.1;
 
   renderer.render(scene, camera);
+  scheduleAnimation();
 }
+
+function scheduleAnimation() {
+  if (animationFrame === null && state.isPlaying && !document.hidden) {
+    animationFrame = requestAnimationFrame(animate);
+  }
+}
+
+function stopAnimation() {
+  if (animationFrame !== null) {
+    cancelAnimationFrame(animationFrame);
+    animationFrame = null;
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    stopAnimation();
+  } else if (state.isPlaying) {
+    lastTime = performance.now();
+    scheduleAnimation();
+  }
+});
+
+reducedMotionQuery.addEventListener('change', () => {
+  if (!reducedMotionQuery.matches || !state.isPlaying) return;
+  state.isPlaying = false;
+  playPauseBtn.innerHTML = `<span class="sr-only">${en.ui.play}</span>▶`;
+  stopAnimation();
+});
 
 // Handle resize
 window.addEventListener('resize', () => {
@@ -323,4 +367,5 @@ window.addEventListener('resize', () => {
 
 // Start
 updateChapterText('intro');
-animate(performance.now());
+if (state.isPlaying) animate(performance.now());
+else renderer.render(scene, camera);

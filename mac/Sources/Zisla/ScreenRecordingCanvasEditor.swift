@@ -27,7 +27,16 @@ struct ScreenRecordingCanvasEditor: NSViewRepresentable {
     }
 
     func updateNSView(_ view: RecordingCanvasEditorView, context: Context) {
-        view.onSelect = { selection = $0 }
+        view.onSelect = { selected in
+            selection = selected
+            switch selected {
+            case let .annotation(id): model.selectCanvasTimelineContent(.annotation(id))
+            case let .caption(id): model.selectCanvasTimelineContent(.caption(id))
+            case let .image(id), let .video(id): model.selectedTimelineClipID = id
+            case nil: model.selectedTimelineClipID = nil
+            }
+            model.selectCanvasTimelineClip(model.selectedTimelineClipID)
+        }
         view.onCommit = { original, replacement in
             model.update { replacement.write(to: &$0, replacing: original) }
         }
@@ -168,6 +177,7 @@ final class RecordingCanvasEditorView: NSView, NSTextViewDelegate {
                let pointOnView = viewPoint($0.1)
                return hypot(pointOnView.x - point.x, pointOnView.y - point.y) <= 9
            })?.0 {
+            onSelect(element.selection)
             beginGesture(element, point: canvasPoint, handle: handle)
             return
         }

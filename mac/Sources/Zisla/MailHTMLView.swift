@@ -48,6 +48,12 @@ final class MailBodyWebView: WKWebView, WKNavigationDelegate {
             forMainFrameOnly: true,
             in: .defaultClient
         ))
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: ThinScrollChrome.webEdgeBlurScript,
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: true,
+            in: .defaultClient
+        ))
         super.init(frame: .zero, configuration: configuration)
         configuration.userContentController.add(
             linkMessageHandler,

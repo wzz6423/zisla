@@ -364,7 +364,7 @@ struct QuickNoteListView<Row: View>: View {
                 }
             }
             .scrollIndicators(.visible)
-            .thinScrollChrome()
+            .thinScrollChrome(softensEdges: true)
             .onChange(of: service.selectedID) { _, selectedID in
                 if let selectedID {
                     proxy.scrollTo(selectedID)

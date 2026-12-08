@@ -305,6 +305,116 @@ struct ScreenRecordingMultitrackEditingTests {
     }
 
     @Test
+    func selectionTogglesAndSingleSelectionStayConsistentThroughCanvasEchoAndProjectReplacement() throws {
+        let fixture = try RecordingMultitrackTestFixture()
+        let model = try fixture.model()
+        defer { model.shutdown(); fixture.remove() }
+        var project = fixture.project()
+        project.edits.segments = [.init(start: 0, end: 1), .init(start: 1, end: 2)]
+        model.install(project, directory: fixture.directory)
+        let clips = try #require(model.timeline?.clips)
+        model.selectAllTimelineClips()
+        #expect(model.selectedTimelineClipIDs == Set(clips.map(\.id)) && model.project == project && !model.isDirty && !model.canUndo)
+        model.selectedTimelineClipID = clips[0].id
+        #expect(model.selectedTimelineClipIDs == Set(clips.map(\.id)), "A canvas binding echo must not collapse a multiple selection")
+        model.selectTimelineClip(clips[0].id)
+        #expect(model.selectedTimelineClipIDs == [clips[0].id])
+        model.selectTimelineClip(clips[1].id, extendingSelection: true)
+        #expect(model.selectedTimelineClipIDs == Set(clips.map(\.id)) && model.selectedTimelineClipID == clips[1].id)
+        model.selectTimelineClip(clips[1].id, extendingSelection: true)
+        #expect(model.selectedTimelineClipIDs == [clips[0].id] && model.selectedTimelineClipID == clips[0].id)
+        model.selectTimelineClip(clips[0].id, extendingSelection: true)
+        #expect(model.selectedTimelineClipIDs.isEmpty && model.selectedTimelineClipID == nil)
+        model.selectTimelineClip("missing", extendingSelection: true)
+        #expect(model.selectedTimelineClipIDs.isEmpty)
+        model.selectAllTimelineClips()
+        #expect(model.copyTimelineClips(model.selectedTimelineClipIDs))
+        var replacement = fixture.project()
+        replacement.id = UUID()
+        model.install(replacement, directory: fixture.directory)
+        #expect(model.selectedTimelineClipIDs == [try #require(model.timeline?.clips.first?.id)])
+        #expect(!model.canPasteTimelineClip && !model.canUndo && !model.isDirty)
+        model.selectTimelineTrack(try #require(model.selectedTimelineTrackID))
+        #expect(model.selectedTimelineClipIDs.isEmpty && model.selectedTimelineClipID == nil)
+    }
+
+    @Test
+    func deletingThePrimaryClipKeepsRemainingSelectionsAndSingleContextActionsOnlyAffectTheirClip() throws {
+        let fixture = try RecordingMultitrackTestFixture()
+        let model = try fixture.model()
+        defer { model.shutdown(); fixture.remove() }
+        var project = fixture.project()
+        project.captions = [.init(start: 0, end: 1, text: "Caption")]
+        project.timeline = .migrating(project)
+        model.install(project, directory: fixture.directory)
+        let clips = try #require(model.timeline?.clips)
+        model.selectAllTimelineClips()
+        #expect(model.copyTimelineClip(clips[1].id))
+        let copied = try #require(model.pasteTimelineClip(at: 1))
+        #expect(model.timeline?.clips.count == 3 && model.selectedTimelineClipIDs == [copied])
+        model.undo()
+        model.selectAllTimelineClips()
+        model.deleteTimelineClip(clips[0].id)
+        #expect(model.timeline?.clips.map(\.id) == [clips[1].id])
+        #expect(model.selectedTimelineClipIDs == [clips[1].id] && model.selectedTimelineClipID == clips[1].id)
+        #expect(model.selectedTimelineTrackID == clips[1].trackID)
+        model.undo()
+        #expect(model.project == project && model.selectedTimelineClipIDs == [clips[1].id])
+        model.redo()
+        #expect(model.timeline?.clips.map(\.id) == [clips[1].id] && model.selectedTimelineClipIDs == [clips[1].id])
+        let before = model.project
+        #expect(!model.deleteTimelineClips(["missing"]) && !model.copyTimelineClips([]))
+        #expect(model.project == before && model.selectedTimelineClipIDs == [clips[1].id])
+        model.undo()
+        #expect(model.project == project && !model.canUndo)
+        model.selectTimelineTrack(clips[1].trackID)
+        model.deleteTimelineClip(clips[0].id)
+        #expect(model.selectedTimelineClipIDs.isEmpty && model.selectedTimelineClipID == nil)
+    }
+
+    @Test
+    func batchCopiesKeepOverlaySnapshotsTrackPositionsAndTimeOffsetsAndRejectInvalidPastesAtomically() throws {
+        let fixture = try RecordingMultitrackTestFixture()
+        let model = try fixture.model()
+        defer { model.shutdown(); fixture.remove() }
+        var project = fixture.project()
+        project.edits.annotations = [.init(kind: .text, start: 0, end: 1, text: "Annotation snapshot")]
+        project.captions = [.init(start: 0.5, end: 1.5, text: "Caption snapshot")]
+        project.timeline = .migrating(project)
+        project.timeline?.clips[0].start = 1
+        model.install(project, directory: fixture.directory)
+        let clips = try #require(model.timeline?.clips)
+        model.selectAllTimelineClips()
+        #expect(model.copyTimelineClips(model.selectedTimelineClipIDs))
+        for clip in clips { #expect(model.isTimelineClipCopied(clip.id)) }
+        #expect(!model.copyTimelineClips(["missing"]) && model.canPasteTimelineClip)
+        #expect(model.deleteTimelineClips(model.selectedTimelineClipIDs))
+        let deleted = model.project
+        #expect(model.timeline?.clips.isEmpty == true && model.project?.edits.annotations?.isEmpty == true && model.project?.captions.isEmpty == true)
+        model.undo()
+        #expect(model.project == project && model.canRedo && !model.canUndo)
+        for time in [Double.nan, .infinity, -1, 604_800] { #expect(model.pasteTimelineClip(at: time) == nil) }
+        #expect(model.pasteTimelineClip(at: 1, trackID: "missing") == nil)
+        #expect(model.project == project && model.canRedo && !model.canUndo)
+        model.redo()
+        #expect(model.project == deleted)
+        _ = try #require(model.pasteTimelineClip(at: 0))
+        let pasted = try #require(model.timeline?.clips)
+        #expect(pasted.map(\.start) == [1, 0, 0.5] && pasted.map(\.trackID) == clips.map(\.trackID))
+        #expect(Set(pasted.map(\.id)).isDisjoint(with: clips.map(\.id)))
+        #expect(model.selectedTimelineClipIDs == Set(pasted.map(\.id)))
+        #expect(model.project?.edits.annotations?.first?.text == "Annotation snapshot")
+        #expect(model.project?.captions.first?.text == "Caption snapshot")
+        #expect(model.project?.edits.annotations?.first?.id != project.edits.annotations?.first?.id)
+        #expect(model.project?.captions.first?.id != project.captions.first?.id)
+        let afterPaste = model.project
+        model.undo()
+        #expect(model.project == deleted && model.selectedTimelineClipIDs.isEmpty && model.selectedTimelineClipID == nil)
+        model.redo()
+        #expect(model.project == afterPaste)
+    }
+
+    @Test
     func copyingAndRejectedPastesPreserveRedoAndClipboardIsClearedWhenAProjectIsInstalled() throws {
         let fixture = try RecordingMultitrackTestFixture()
         let model = try fixture.model()

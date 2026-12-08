@@ -964,7 +964,7 @@ public final class CodexSessionActivityDetector {
               let payload = root["payload"] as? [String: Any],
               let payloadType = payload["type"] as? String,
               let timestampValue = root["timestamp"] as? String,
-              let timestamp = Self.parseTimestamp(timestampValue) else {
+              let timestamp = ISO8601TimestampParser.parse(timestampValue) else {
             return nil
         }
 
@@ -1026,13 +1026,6 @@ public final class CodexSessionActivityDetector {
         return nil
     }
 
-    private static func parseTimestamp(_ value: String) -> Date? {
-        if let date = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value) {
-            return date
-        }
-        return try? Date.ISO8601FormatStyle().parse(value)
-    }
-
     private func parseRecordType(_ data: Data) -> String? {
         try? JSONDecoder().decode(RecordEnvelope.self, from: data).type
     }
@@ -1043,7 +1036,7 @@ public final class CodexSessionActivityDetector {
               let kind = Event.Kind(rawValue: envelope.payload.type),
               let turnID = envelope.payload.turnID,
               !turnID.isEmpty,
-              let timestamp = Self.parseTimestamp(envelope.timestamp) else {
+              let timestamp = ISO8601TimestampParser.parse(envelope.timestamp) else {
             return nil
         }
         return Event(kind: kind, turnID: turnID, timestamp: timestamp, ordinal: ordinal)

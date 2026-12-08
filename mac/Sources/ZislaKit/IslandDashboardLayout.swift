@@ -60,15 +60,10 @@ public enum IslandCrownGeometry: Sendable {
 public enum IslandCrownFade: Sendable {
     /// `(location, alpha)` samples of the fade, normalised so the head is 1 and the tail is 0.
     /// Callers scale `alpha` by the peak opacity of their own crown variant.
-    public static let curve: [(location: CGFloat, alpha: CGFloat)] = [
-        (0.00, 1.000),
-        (0.15, 0.939),
-        (0.30, 0.784),
-        (0.50, 0.500),
-        (0.70, 0.216),
-        (0.85, 0.061),
-        (1.00, 0.000),
-    ]
+    public static let curve: [(location: CGFloat, alpha: CGFloat)] = (0...32).map { index in
+        let location = CGFloat(index) / 32
+        return (location, 1 - location * location * (3 - 2 * location))
+    }
 }
 
 /// Derives the dashboard's expanded height from what `IslandDashboardView` actually renders.

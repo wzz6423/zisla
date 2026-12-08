@@ -273,11 +273,11 @@ struct SystemAVControlsTests {
 
         #expect(service.handle(.volumeUp, filtering: true))
         #expect(fake.volume?.level == 0.5625)
-        #expect(service.hud == SystemAVHUD(value: .outputVolume(0.5625, muted: false), style: style, displayID: nil))
+        #expect(service.hud == SystemAVHUD(value: .outputVolume(0.5625, muted: false), style: style, displayID: nil, createdAt: fake.now))
 
         #expect(service.handle(.brightnessDown, filtering: true))
         #expect(fake.brightness?.level == 0.4375)
-        #expect(service.hud == SystemAVHUD(value: .displayBrightness(0.4375), style: style, displayID: 7))
+        #expect(service.hud == SystemAVHUD(value: .displayBrightness(0.4375), style: style, displayID: 7, createdAt: fake.now))
 
         #expect(service.handle(.outputMute, filtering: true))
         #expect(service.hud?.value.level == 0)
@@ -501,6 +501,38 @@ struct SystemAVControlsTests {
         let marker = SystemAVHUDPlacement.microphoneMarker(layout: layout, collapsedFrame: collapsed.frame)
         #expect(!marker.intersects(collapsed.frame))
         #expect(frame.contains(marker))
+    }
+
+    @Test(arguments: [IslandLayoutStyle.notch, .pill])
+    func feedbackKeepsPhysicalNotchClearDuringFullscreenGapsWithoutBorrowingStatusSize(style: IslandLayoutStyle) throws {
+        let complete = ScreenSnapshot(
+            displayID: 42, frame: CGRect(x: 0, y: 0, width: 1_512, height: 982),
+            visibleFrame: CGRect(x: 0, y: 0, width: 1_512, height: 950), safeAreaInsets: ScreenInsets(top: 32),
+            auxiliaryTopLeftArea: CGRect(x: 0, y: 950, width: 716, height: 32),
+            auxiliaryTopRightArea: CGRect(x: 796, y: 950, width: 716, height: 32)
+        )
+        var configuration = ScreenLayoutConfiguration(layoutStyle: style)
+        configuration.placement.mode = .camera
+        let coordinator = OverlayCoordinator(contentView: NSView(), layoutEngine: ScreenLayoutEngine(configuration: configuration))
+        coordinator.screenSnapshotProvider = { [complete] }
+        defer { coordinator.stop() }
+        coordinator.updateScreens([complete], repositionVisiblePanel: false)
+        coordinator.updateCompactStatus(for: complete.displayID, expandsForDetailedStatus: true,
+                                        compactStatusLength: 500, compactStatusSideWidth: 180,
+                                        statusIconSize: CGSize(width: 600, height: 60))
+        let expectedLayout = ScreenLayoutEngine(configuration: configuration).layout(for: complete)
+        let expected = SystemAVHUDPlacement(layout: expectedLayout, style: .collapsed, showsLevel: true)
+        var gap = complete
+        gap.visibleFrame = gap.frame
+        gap.safeAreaInsets = ScreenInsets()
+        gap.auxiliaryTopLeftArea = nil
+        gap.auxiliaryTopRightArea = nil
+        let layout = try #require(coordinator.layouts(for: [gap], configuration: configuration).first)
+        let feedback = SystemAVHUDPlacement(layout: layout, style: .collapsed, showsLevel: true)
+        #expect(layout.physicalOcclusionFrame == expectedLayout.physicalOcclusionFrame && layout.physicalOcclusionFrame != nil,
+                "Fullscreen transitions must retain the hardware exclusion area in both island modes")
+        #expect(feedback.notchGap == expected.notchGap && feedback.notchGap != nil)
+        #expect(feedback.frame == expected.frame, "The HUD must use its own size, independent of compact content")
     }
 
     @Test

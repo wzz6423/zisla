@@ -243,8 +243,8 @@ public final class GeminiSessionActivityDetector: AIActivityDetecting {
         }
 
         let type = (root["type"] as? String)?.lowercased() ?? ""
-        let timestamp = Self.parseTimestamp(root["timestamp"])
-            ?? Self.parseTimestamp(root["lastUpdated"])
+        let timestamp = ISO8601TimestampParser.parse(root["timestamp"])
+            ?? ISO8601TimestampParser.parse(root["lastUpdated"])
             ?? fallbackDate
         switch type {
         case "user":
@@ -296,8 +296,8 @@ public final class GeminiSessionActivityDetector: AIActivityDetecting {
             state.sessionID = sessionID
         }
         if state.startedAt == nil {
-            state.startedAt = Self.parseTimestamp(root["startTime"])
-                ?? Self.parseTimestamp(root["start_time"])
+            state.startedAt = ISO8601TimestampParser.parse(root["startTime"])
+                ?? ISO8601TimestampParser.parse(root["start_time"])
         }
     }
 
@@ -316,18 +316,4 @@ public final class GeminiSessionActivityDetector: AIActivityDetecting {
         }
     }
 
-    private static func parseTimestamp(_ value: Any?) -> Date? {
-        if let string = value as? String {
-            if let date = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true)
-                .parse(string) {
-                return date
-            }
-            return try? Date.ISO8601FormatStyle().parse(string)
-        }
-        if let number = value as? NSNumber {
-            let raw = number.doubleValue
-            return Date(timeIntervalSince1970: raw > 1_000_000_000_000 ? raw / 1000 : raw)
-        }
-        return nil
-    }
 }

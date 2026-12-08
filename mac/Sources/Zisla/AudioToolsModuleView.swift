@@ -40,6 +40,7 @@ struct AudioToolsModuleView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
+            .thinScrollChrome(softensEdges: true)
         }
         .textFieldStyle(.roundedBorder)
         .controlSize(.regular)

@@ -96,7 +96,7 @@ struct AgendaModuleView: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 WeatherList(snapshots: snapshots, date: date)
-                    .thinScrollChrome()
+                    .thinScrollChrome(softensEdges: true)
                 HStack(spacing: 4) {
                     ForEach(Array(sources.enumerated()), id: \.offset) { _, source in
                         Link(source.name, destination: source.url)
@@ -121,7 +121,7 @@ struct AgendaModuleView: View {
             let scroll = NSScrollView()
             scroll.drawsBackground = false
             scroll.horizontalScrollElasticity = .none
-            ThinScrollChrome.apply(to: scroll)
+            ThinScrollChrome.apply(to: scroll, softensEdges: true)
             let hosting = NSHostingView(rootView: rows(environment: context.environment))
             hosting.translatesAutoresizingMaskIntoConstraints = false
             scroll.documentView = hosting
@@ -354,7 +354,7 @@ struct AgendaModuleView: View {
                     }
                 }
                 .scrollIndicators(.visible)
-                .thinScrollChrome()
+                .thinScrollChrome(softensEdges: true)
             }
         }
     }

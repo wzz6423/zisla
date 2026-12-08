@@ -634,41 +634,53 @@ struct ScreenRecordingAudioDetachmentTests {
     private static func audioSamples(_ asset: AVAsset, mix: AVAudioMix? = nil) async throws -> [Float] {
         let duration = try await asset.load(.duration).seconds
         let tracks = try await asset.loadTracks(withMediaType: .audio)
-        let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 2,
-            AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false,
-        ])
-        output.audioMix = mix
-        output.audioTimePitchAlgorithm = .spectral
-        reader.add(output)
-        var samples = [Float](repeating: 0, count: Int((duration * 48_000).rounded(.up)))
-        let readEnd = min(samples.count, tracks.flatMap(\.segments).filter { !$0.isEmpty }
-            .map { Int(($0.timeMapping.target.end.seconds * 48_000).rounded(.down)) }.max() ?? 0)
-        reader.timeRange = .init(start: .zero, duration: CMTime(value: Int64(readEnd), timescale: 48_000))
-        #expect(reader.startReading())
-        defer { reader.cancelReading() }
-        var position = 0
-        while position < readEnd, let buffer = output.copyNextSampleBuffer() {
-            let block = try #require(buffer.dataBuffer)
-            let count = CMBlockBufferGetDataLength(block) / MemoryLayout<Float>.size
-            var values = [Float](repeating: 0, count: count)
-            let result = values.withUnsafeMutableBytes {
-                CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: count * 4, destination: $0.baseAddress!)
-            }
-            #expect(result == kCMBlockBufferNoErr)
-            let description = try #require(buffer.formatDescription.flatMap(CMAudioFormatDescriptionGetStreamBasicDescription))
-            let channels = Int(description.pointee.mChannelsPerFrame)
-            try #require(channels > 0)
-            let start = Int((buffer.presentationTimeStamp.seconds * 48_000).rounded())
-            for frame in 0..<(count / channels) where samples.indices.contains(start + frame) {
-                let offset = frame * channels
-                samples[start + frame] = values[offset..<(offset + channels)].reduce(0, +) / Float(channels)
-            }
-            position = max(position, start + count / channels)
+        return try await withCheckedThrowingContinuation { continuation in
+            Self.readAudioSamples(asset, mix: mix, duration: duration, tracks: tracks, continuation: continuation)
         }
-        #expect(reader.status == .completed || (position >= readEnd && reader.status == .reading))
-        return samples
+    }
+
+    private nonisolated static func readAudioSamples(_ asset: AVAsset, mix: AVAudioMix?, duration: Double,
+                                                     tracks: [AVAssetTrack], continuation: CheckedContinuation<[Float], any Error>) {
+        // Decoder callbacks must not wait for the executor that is blocked reading samples.
+        DispatchQueue(label: "zisla-test-detached-audio-decode").async(execute: DispatchWorkItem {
+            do {
+                let reader = try AVAssetReader(asset: asset)
+                let output = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [
+                    AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 2,
+                    AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false,
+                ])
+                output.audioMix = mix
+                output.audioTimePitchAlgorithm = .spectral
+                reader.add(output)
+                var samples = [Float](repeating: 0, count: Int((duration * 48_000).rounded(.up)))
+                let readEnd = min(samples.count, tracks.flatMap(\.segments).filter { !$0.isEmpty }
+                    .map { Int(($0.timeMapping.target.end.seconds * 48_000).rounded(.down)) }.max() ?? 0)
+                reader.timeRange = .init(start: .zero, duration: CMTime(value: Int64(readEnd), timescale: 48_000))
+                #expect(reader.startReading())
+                defer { reader.cancelReading() }
+                var position = 0
+                while position < readEnd, let buffer = output.copyNextSampleBuffer() {
+                    let block = try #require(buffer.dataBuffer)
+                    let count = CMBlockBufferGetDataLength(block) / MemoryLayout<Float>.size
+                    var values = [Float](repeating: 0, count: count)
+                    let result = values.withUnsafeMutableBytes {
+                        CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: count * 4, destination: $0.baseAddress!)
+                    }
+                    #expect(result == kCMBlockBufferNoErr)
+                    let description = try #require(buffer.formatDescription.flatMap(CMAudioFormatDescriptionGetStreamBasicDescription))
+                    let channels = Int(description.pointee.mChannelsPerFrame)
+                    try #require(channels > 0)
+                    let start = Int((buffer.presentationTimeStamp.seconds * 48_000).rounded())
+                    for frame in 0..<(count / channels) where samples.indices.contains(start + frame) {
+                        let offset = frame * channels
+                        samples[start + frame] = values[offset..<(offset + channels)].reduce(0, +) / Float(channels)
+                    }
+                    position = max(position, start + count / channels)
+                }
+                #expect(reader.status == .completed || (position >= readEnd && reader.status == .reading))
+                continuation.resume(returning: samples)
+            } catch { continuation.resume(throwing: error) }
+        })
     }
 
     private static func toneEnergy(_ samples: [Float], frequency: Double, range: Range<Double>) -> Double {

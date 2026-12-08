@@ -611,13 +611,7 @@ enum ScreenshotSnapTargetGeometry {
         in rects: [CGRect]
     ) -> CGRect? {
         if let component, component.contains(point) { return component }
-        return rects
-            .filter { $0.contains(point) }
-            .min { lhs, rhs in
-                let lhsArea = max(0, lhs.width) * max(0, lhs.height)
-                let rhsArea = max(0, rhs.width) * max(0, rhs.height)
-                return lhsArea < rhsArea
-            }
+        return rects.first { $0.contains(point) }
     }
 }
 
@@ -644,22 +638,24 @@ struct ScreenshotWindowCandidate: Equatable {
 
 enum ScreenshotSnapTargetProvider {
     static func windowRects(on screen: NSScreen) -> [CGRect] {
-        windowRects(on: screen, excludingProcessIdentifier: nil)
+        guard let displayID = ScreenshotCaptureService.displayID(for: screen) else { return [] }
+        let displayBounds = CGDisplayBounds(displayID)
+        let localBounds = CGRect(origin: .zero, size: displayBounds.size)
+        return filteredWindowRects(
+            windowCandidates(),
+            within: displayBounds
+        )
+        .compactMap { ScreenshotSnapTargetGeometry.localRect($0, in: displayBounds) }
+        .filter { !isFullDisplayWindow($0, within: localBounds) }
     }
 
-    static func windowRects(
-        on screen: NSScreen,
-        excludingProcessIdentifier processIdentifier: pid_t?
-    ) -> [CGRect] {
-        guard let displayID = ScreenshotCaptureService.displayID(for: screen),
-              let windows = CGWindowListCopyWindowInfo(
-                  [.optionOnScreenOnly, .excludeDesktopElements],
-                  kCGNullWindowID
-              ) as? [[String: Any]]
-        else { return [] }
+    private static func windowCandidates() -> [ScreenshotWindowCandidate] {
+        guard let windows = CGWindowListCopyWindowInfo(
+            [.optionOnScreenOnly, .excludeDesktopElements],
+            kCGNullWindowID
+        ) as? [[String: Any]] else { return [] }
 
-        let displayBounds = CGDisplayBounds(displayID)
-        let candidates = windows.compactMap { window -> ScreenshotWindowCandidate? in
+        return windows.compactMap { window -> ScreenshotWindowCandidate? in
             guard let bounds = window[kCGWindowBounds as String] as? NSDictionary,
                   let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary)
             else { return nil }
@@ -670,19 +666,11 @@ enum ScreenshotSnapTargetProvider {
                 ownerProcessIdentifier: (window[kCGWindowOwnerPID as String] as? NSNumber).map { $0.int32Value }
             )
         }
-        let localBounds = CGRect(origin: .zero, size: displayBounds.size)
-        return filteredWindowRects(
-            candidates,
-            excludingProcessIdentifier: processIdentifier,
-            within: displayBounds
-        )
-        .compactMap { ScreenshotSnapTargetGeometry.localRect($0, in: displayBounds) }
-        .filter { !isFullDisplayWindow($0, within: localBounds) }
     }
 
     static func filteredWindowRects(
         _ candidates: [ScreenshotWindowCandidate],
-        excludingProcessIdentifier processIdentifier: pid_t?,
+        excludingProcessIdentifier processIdentifier: pid_t? = nil,
         within displayBounds: CGRect? = nil
     ) -> [CGRect] {
         candidates.compactMap { candidate in
@@ -690,7 +678,7 @@ enum ScreenshotSnapTargetProvider {
                   candidate.alpha > 0.01,
                   candidate.rect.width >= 40,
                   candidate.rect.height >= 30,
-                  candidate.ownerProcessIdentifier != processIdentifier
+                  processIdentifier == nil || candidate.ownerProcessIdentifier != processIdentifier
             else { return nil }
             if let displayBounds,
                isFullDisplayWindow(candidate.rect, within: displayBounds) {
@@ -698,6 +686,21 @@ enum ScreenshotSnapTargetProvider {
             }
             return candidate.rect
         }
+    }
+
+    static func frontmostWindowProcessIdentifier(
+        at localPoint: CGPoint,
+        in candidates: [ScreenshotWindowCandidate],
+        within displayBounds: CGRect
+    ) -> pid_t? {
+        let point = ScreenshotSnapTargetGeometry.globalPoint(localPoint, in: displayBounds)
+        let currentProcess = ProcessInfo.processInfo.processIdentifier
+        return candidates.first {
+            // Our capture overlays cover the screen without owning the application underneath.
+            $0.alpha > 0.01
+                && ($0.layer == 0 || $0.ownerProcessIdentifier != currentProcess)
+                && $0.rect.contains(point)
+        }?.ownerProcessIdentifier
     }
 
     private static func isFullDisplayWindow(_ rect: CGRect, within displayBounds: CGRect) -> Bool {
@@ -713,6 +716,12 @@ enum ScreenshotSnapTargetProvider {
         displayBounds: CGRect
     ) -> CGRect? {
         guard AXIsProcessTrusted(), processIdentifier > 0 else { return nil }
+        // Per-application AX queries can hit elements behind another application's window.
+        guard frontmostWindowProcessIdentifier(
+            at: localPoint,
+            in: windowCandidates(),
+            within: displayBounds
+        ) == processIdentifier else { return nil }
         let application = AXUIElementCreateApplication(processIdentifier)
         AXUIElementSetMessagingTimeout(application, 0.05)
         let point = ScreenshotSnapTargetGeometry.globalPoint(localPoint, in: displayBounds)

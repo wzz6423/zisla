@@ -55,7 +55,7 @@ struct AIProgressModuleView: View {
             .padding(.trailing, NSScroller.scrollerWidth(for: .mini, scrollerStyle: .overlay) + 1)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
-        .thinScrollChrome(scrollerStyle: .overlay)
+        .thinScrollChrome(scrollerStyle: .overlay, softensEdges: true)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
@@ -122,7 +122,7 @@ struct AIProgressModuleView: View {
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
                 .scrollIndicators(.visible)
-                .thinScrollChrome(visibleWhenScrollable: false)
+                .thinScrollChrome(visibleWhenScrollable: false, softensEdges: true)
                 .environment(\.defaultMinListRowHeight, 38)
             }
         }

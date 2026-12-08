@@ -278,6 +278,69 @@ struct ScreenRecordingTimelineEditingTests {
         #expect(model.playbackTime == 3 && model.currentTime == time)
     }
 
+    @Test
+    func legacyTimelineMigrationIsCachedAndRefreshesAcrossEditsUndoAndRedo() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-legacy-timeline-\(UUID())", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        try Data([1]).write(to: root.appendingPathComponent("screen.mp4"))
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let segment = RecordingSegment(start: 0, end: 10)
+        let annotation = RecordingAnnotation(kind: .text, start: 2, end: 4, text: "Before")
+        let caption = RecordingCaption(start: 5, end: 7, text: "Before")
+        var legacyProject = ScreenRecordingProject(name: "Legacy", videoFile: "screen.mp4", duration: 10,
+                                                   width: 64, height: 48, captions: [caption])
+        legacyProject.edits.segments = [segment]
+        legacyProject.edits.annotations = [annotation]
+        var migrationCount = 0
+        let model = ScreenRecordingStudioModel(
+            projectStore: ScreenRecordingProjectStore(root: root),
+            renderPreview: { _, _, _ in throw ScreenRecordingExportError.cannotRender },
+            aiCompletion: { _, _, _ in throw CancellationError() },
+            migrateTimeline: { project in
+                migrationCount += 1
+                return RecordingMultitrackTimeline.migrating(project)
+            }
+        )
+        defer { model.shutdown() }
+
+        model.install(legacyProject, directory: root)
+        let originalTimeline = try #require(model.timeline)
+        #expect(model.timeline == originalTimeline)
+        #expect(model.timeline == originalTimeline)
+        #expect(migrationCount == 1)
+        #expect(originalTimeline.clips.first(where: { $0.content == .annotation(annotation.id) })?.sourceStart == 2)
+        #expect(originalTimeline.clips.first(where: { $0.content == .caption(caption.id) })?.sourceStart == 5)
+
+        let editedAnnotation = RecordingAnnotation(id: annotation.id, kind: .text, start: 2.5, end: 3.5, text: "After")
+        let editedCaption = RecordingCaption(id: caption.id, start: 6, end: 8, text: "After")
+        model.update {
+            $0.edits.segments = [RecordingSegment(id: segment.id, start: 1, end: 9, speed: 2)]
+            $0.edits.annotations = [editedAnnotation]
+            $0.captions = [editedCaption]
+        }
+        let editedTimeline = try #require(model.timeline)
+        #expect(migrationCount == 2)
+        #expect(editedTimeline.clips.first(where: { $0.content == .recording(legacyProject.id) })?.sourceStart == 1)
+        #expect(editedTimeline.clips.first(where: { $0.content == .annotation(annotation.id) })?.sourceStart == 2.5)
+        #expect(editedTimeline.clips.first(where: { $0.content == .caption(caption.id) })?.sourceStart == 6)
+        #expect(editedTimeline.clips.first(where: { $0.content == .caption(caption.id) })?.speed == 2)
+        #expect(model.timeline == editedTimeline && migrationCount == 2)
+
+        model.undo()
+        let undoneTimeline = try #require(model.timeline)
+        #expect(migrationCount == 3)
+        #expect(undoneTimeline.clips == originalTimeline.clips)
+        #expect(model.project == legacyProject)
+
+        model.redo()
+        let redoneTimeline = try #require(model.timeline)
+        #expect(migrationCount == 4)
+        #expect(redoneTimeline.clips == editedTimeline.clips)
+        #expect(model.project?.edits.annotations == [editedAnnotation])
+        #expect(model.project?.captions == [editedCaption])
+    }
+
     private func fixture(_ segments: [RecordingSegment]) throws -> (ScreenRecordingStudioModel, URL, ScreenRecordingProject) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-timeline-edit-\(UUID())", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)

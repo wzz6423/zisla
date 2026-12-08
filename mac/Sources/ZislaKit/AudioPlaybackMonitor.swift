@@ -193,6 +193,7 @@ final class ApplicationIconDataCache {
 @MainActor
 final class AudioPlaybackMonitor {
     typealias SourceReading = @MainActor () -> (objects: [AudioObjectID], sources: [AudioPlaybackSource])
+    typealias ProcessReading = @Sendable () -> (objects: [AudioObjectID], pids: [pid_t])
     typealias PropertyRegistration = @MainActor (
         AudioObjectID, AudioObjectPropertyAddress, @escaping AudioObjectPropertyListenerBlock, Bool
     ) -> OSStatus
@@ -212,7 +213,11 @@ final class AudioPlaybackMonitor {
     private var observedProcesses: Set<AudioObjectID> = []
     private var applicationActivationObserver: NSObjectProtocol?
     private var preferredSourceID: String?
-    private let readSources: SourceReading
+    private let readSources: SourceReading?
+    private let readProcesses: ProcessReading
+    private let processQueue = DispatchQueue(label: "dev.wzz.zisla.audio-playback.processes", qos: .utility)
+    private var isReadingProcesses = false
+    private var refreshRequested = false
     private let registerProperty: PropertyRegistration
     private let applicationNotifications: NotificationCenter
     private let scheduleRefresh: RefreshScheduling
@@ -221,7 +226,8 @@ final class AudioPlaybackMonitor {
     private var session: UInt64 = 0
 
     init(
-        readSources: @escaping SourceReading = AudioPlaybackMonitor.currentSources,
+        readSources: SourceReading? = nil,
+        readProcesses: @escaping ProcessReading = AudioPlaybackMonitor.currentProcesses,
         registerProperty: @escaping PropertyRegistration = { object, address, listener, adding in
             var address = address
             if adding { return AudioObjectAddPropertyListenerBlock(object, &address, .main, listener) }
@@ -237,6 +243,7 @@ final class AudioPlaybackMonitor {
         }
     ) {
         self.readSources = readSources
+        self.readProcesses = readProcesses
         self.registerProperty = registerProperty
         self.applicationNotifications = applicationNotifications
         self.scheduleRefresh = scheduleRefresh
@@ -283,6 +290,8 @@ final class AudioPlaybackMonitor {
     func stop() {
         guard let listener, #available(macOS 14.4, *) else { return }
         isRunning = false
+        isReadingProcesses = false
+        refreshRequested = false
         cancelRefresh?()
         cancelRefresh = nil
 
@@ -302,15 +311,42 @@ final class AudioPlaybackMonitor {
     }
 
     func refresh() {
-        guard #available(macOS 14.4, *) else { return }
-        let (objects, current) = readSources()
+        guard isRunning, #available(macOS 14.4, *) else { return }
+        if let readSources {
+            let (objects, current) = readSources()
+            apply(objects: objects, sources: current)
+            return
+        }
+        guard !isReadingProcesses else {
+            refreshRequested = true
+            return
+        }
+        isReadingProcesses = true
+        let currentSession = session
+        let readProcesses = readProcesses
+        processQueue.async { [weak self] in
+            let snapshot = readProcesses()
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.isRunning, self.session == currentSession else { return }
+                self.isReadingProcesses = false
+                self.apply(objects: snapshot.objects, sources: Self.resolveSources(for: snapshot.pids))
+                if self.refreshRequested {
+                    self.refreshRequested = false
+                    self.refresh()
+                }
+            }
+        }
+    }
+
+    @available(macOS 14.4, *)
+    private func apply(objects: [AudioObjectID], sources current: [AudioPlaybackSource]) {
         if let listener { rebuildListeners(for: Set(objects), listener: listener) }
         var resolved = current
         applyPreferredSource(to: &resolved)
         updateSources(resolved)
     }
 
-    private static func currentSources() -> (objects: [AudioObjectID], sources: [AudioPlaybackSource]) {
+    nonisolated private static func currentProcesses() -> (objects: [AudioObjectID], pids: [pid_t]) {
         guard #available(macOS 14.4, *) else { return ([], []) }
         let objects = processList()
         let ownPID = ProcessInfo.processInfo.processIdentifier
@@ -318,7 +354,7 @@ final class AudioPlaybackMonitor {
             guard isRunningOutput(object), let pid = pid(of: object), pid != ownPID else { return nil }
             return pid
         }
-        return (objects, resolveSources(for: activePIDs))
+        return (objects, activePIDs)
     }
 
     private func prioritizeSource(for application: NSRunningApplication?) {
@@ -432,7 +468,7 @@ final class AudioPlaybackMonitor {
     }
 
     @available(macOS 14.4, *)
-    private static func isRunningOutput(_ object: AudioObjectID) -> Bool {
+    nonisolated private static func isRunningOutput(_ object: AudioObjectID) -> Bool {
         var address = Self.address(kAudioProcessPropertyIsRunningOutput)
         guard AudioObjectHasProperty(object, &address) else { return false }
         var value: UInt32 = 0

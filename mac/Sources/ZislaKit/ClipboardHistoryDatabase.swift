@@ -168,7 +168,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
                             return
                         default:
                             throw ClipboardHistoryDatabaseError(
-                                message: sqliteMessage(db, fallback: AppLocalization.text("无法读取剪贴板数据库"))
+                                message: SQLiteErrorMessage.string(for: db, fallback: AppLocalization.text("无法读取剪贴板数据库"))
                             )
                         }
                     }
@@ -225,7 +225,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
                     switch sqlite3_step(statement) {
                     case SQLITE_ROW: continuation.resume(returning: sqlite3_column_int(statement, 0) != 0)
                     case SQLITE_DONE: continuation.resume(returning: nil)
-                    default: throw ClipboardHistoryDatabaseError(message: sqliteMessage(database, fallback: AppLocalization.text("无法读取剪贴板数据库")))
+                    default: throw ClipboardHistoryDatabaseError(message: SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法读取剪贴板数据库")))
                     }
                 } catch {
                     continuation.resume(throwing: error)
@@ -252,7 +252,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
                     case SQLITE_DONE:
                         continuation.resume(returning: nil)
                     default:
-                        throw ClipboardHistoryDatabaseError(message: sqliteMessage(database, fallback: AppLocalization.text("无法读取剪贴板数据库")))
+                        throw ClipboardHistoryDatabaseError(message: SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法读取剪贴板数据库")))
                     }
                 } catch {
                     continuation.resume(throwing: error)
@@ -318,7 +318,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
             nil
         )
         guard result == SQLITE_OK, let opened else {
-            let message = sqliteMessage(opened, fallback: AppLocalization.text("无法打开剪贴板数据库"))
+            let message = SQLiteErrorMessage.string(for: opened, fallback: AppLocalization.text("无法打开剪贴板数据库"))
             sqlite3_close(opened)
             throw ClipboardHistoryDatabaseError(message: message)
         }
@@ -335,7 +335,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
             try restrictDatabaseFilePermissions()
             guard sqlite3_busy_timeout(opened, 1_000) == SQLITE_OK else {
                 throw ClipboardHistoryDatabaseError(
-                    message: sqliteMessage(opened, fallback: AppLocalization.text("无法配置剪贴板数据库"))
+                    message: SQLiteErrorMessage.string(for: opened, fallback: AppLocalization.text("无法配置剪贴板数据库"))
                 )
             }
             try execute("PRAGMA journal_mode = WAL", on: opened)
@@ -632,7 +632,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
                 return result
             default:
                 throw ClipboardHistoryDatabaseError(
-                    message: sqliteMessage(database, fallback: AppLocalization.text("无法重新分类文本"))
+                    message: SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法重新分类文本"))
                 )
             }
         }
@@ -678,7 +678,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
                 return result
             default:
                 throw ClipboardHistoryDatabaseError(
-                    message: sqliteMessage(database, fallback: AppLocalization.text("无法迁移剪贴板分类"))
+                    message: SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法迁移剪贴板分类"))
                 )
             }
         }
@@ -696,7 +696,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
                 return names
             default:
                 throw ClipboardHistoryDatabaseError(
-                    message: sqliteMessage(database, fallback: AppLocalization.text("无法读取剪贴板表结构"))
+                    message: SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法读取剪贴板表结构"))
                 )
             }
         }
@@ -720,7 +720,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
         try bind(query.values, to: countStatement, database: database)
         guard sqlite3_step(countStatement) == SQLITE_ROW else {
             throw ClipboardHistoryDatabaseError(
-                message: sqliteMessage(database, fallback: AppLocalization.text("无法统计剪贴板记录"))
+                message: SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法统计剪贴板记录"))
             )
         }
         let totalCount = Int(sqlite3_column_int64(countStatement, 0))
@@ -773,7 +773,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
                 )
             default:
                 throw ClipboardHistoryDatabaseError(
-                    message: sqliteMessage(database, fallback: AppLocalization.text("无法读取剪贴板数据库"))
+                    message: SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法读取剪贴板数据库"))
                 )
             }
         }
@@ -790,7 +790,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
         defer { sqlite3_finalize(countStatement) }
         guard sqlite3_step(countStatement) == SQLITE_ROW else {
             throw ClipboardHistoryDatabaseError(
-                message: sqliteMessage(database, fallback: AppLocalization.text("无法统计剪贴板记录"))
+                message: SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法统计剪贴板记录"))
             )
         }
         let totalCount = Int(sqlite3_column_int64(countStatement, 0))
@@ -834,7 +834,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
                 )
             default:
                 throw ClipboardHistoryDatabaseError(
-                    message: sqliteMessage(database, fallback: AppLocalization.text("无法读取最近剪贴板记录"))
+                    message: SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法读取最近剪贴板记录"))
                 )
             }
         }
@@ -870,7 +870,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
                 return counts
             default:
                 throw ClipboardHistoryDatabaseError(
-                    message: sqliteMessage(database, fallback: AppLocalization.text("无法统计剪贴板分类"))
+                    message: SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法统计剪贴板分类"))
                 )
             }
         }
@@ -1037,7 +1037,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
             return (sqlite3_column_int(statement, 0) != 0, textColumn(statement, index: 1))
         default:
             throw ClipboardHistoryDatabaseError(
-                message: sqliteMessage(database, fallback: AppLocalization.text("无法检查重复剪贴板记录"))
+                message: SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法检查重复剪贴板记录"))
             )
         }
     }
@@ -1223,7 +1223,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
         guard result == SQLITE_OK, let statement else {
             sqlite3_finalize(statement)
             throw ClipboardHistoryDatabaseError(
-                message: sqliteMessage(database, fallback: AppLocalization.text("无法准备剪贴板数据库操作"))
+                message: SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法准备剪贴板数据库操作"))
             )
         }
         return statement
@@ -1235,7 +1235,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
         defer { sqlite3_free(errorMessage) }
         guard result == SQLITE_OK else {
             let message = errorMessage.map { String(cString: $0) }
-                ?? sqliteMessage(database, fallback: AppLocalization.text("剪贴板数据库操作失败"))
+                ?? SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("剪贴板数据库操作失败"))
             throw ClipboardHistoryDatabaseError(message: message)
         }
     }
@@ -1281,7 +1281,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
     ) throws {
         guard result == expected else {
             throw ClipboardHistoryDatabaseError(
-                message: sqliteMessage(database, fallback: AppLocalization.text("剪贴板数据库操作失败"))
+                message: SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("剪贴板数据库操作失败"))
             )
         }
     }
@@ -1298,11 +1298,6 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
         let count = Int(sqlite3_column_bytes(statement, index))
         guard count > 0, let bytes = sqlite3_column_blob(statement, index) else { return Data() }
         return Data(bytes: bytes, count: count)
-    }
-
-    private func sqliteMessage(_ database: OpaquePointer?, fallback: String) -> String {
-        guard let database, let message = sqlite3_errmsg(database) else { return fallback }
-        return String(cString: message)
     }
 
     private func closeConnection() {

@@ -17,6 +17,7 @@ const createScene = (height, t) => {
   const window = {
     innerWidth: 1440, innerHeight: 900, devicePixelRatio: 1,
     addEventListener: (_type, callback) => { onResize = callback; },
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
   };
   const context = vm.createContext({
     THREE: {
@@ -28,7 +29,7 @@ const createScene = (height, t) => {
       },
     },
     window,
-    document: { getElementById: () => ({ appendChild() {} }) },
+    document: { getElementById: () => ({ appendChild() {} }), addEventListener() {} },
   });
   // Exercise both heights through the production factory without invoking the morph lifecycle.
   vm.runInContext(sceneSource.replace('ISLAND_WIDTH, ISLAND_HEIGHT_COLLAPSED', `ISLAND_WIDTH, ${height}`), context);

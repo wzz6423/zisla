@@ -21,17 +21,30 @@ final class ScreenRecordingStudioModel: ObservableObject {
     @Published var recordingCameraBorder = false
     @Published var recordingCameraSize = 0.25
     @Published var exportConfiguration = RecordingExportConfiguration()
-    @Published private(set) var project: ScreenRecordingProject? { didSet { clearTimelinePlayback() } }
+    @Published private(set) var project: ScreenRecordingProject? {
+        didSet {
+            cachedLegacyTimeline = nil
+            clearTimelinePlayback()
+        }
+    }
     @Published private(set) var directory: URL? { didSet { clearTimelinePlayback() } }
     @Published var player: AVPlayer?
     @Published private(set) var preview: NSImage?
     @Published private(set) var canvasPreview: CGImage?
     @Published private(set) var multitrackPreviewScene: RecordingMultitrackPreviewScene?
-    @Published var selectedTimelineClipID: String?
+    @Published var selectedTimelineClipID: String? {
+        didSet {
+            if oldValue != selectedTimelineClipID {
+                selectedTimelineClipIDs = Set(selectedTimelineClipID.map { [$0] } ?? [])
+            }
+        }
+    }
+    @Published private(set) var selectedTimelineClipIDs: Set<String> = []
     @Published var selectedTimelineTrackID: String?
+    var isTimelineFocused = false
     @Published var inspectorTab = 0
-    @Published private var timelineClipCopy: (projectID: UUID, clip: RecordingTimelineClip,
-                                              annotation: RecordingAnnotation?, caption: RecordingCaption?)?
+    @Published private var timelineClipCopy: (projectID: UUID, clips: [(clip: RecordingTimelineClip,
+                                                                        annotation: RecordingAnnotation?, caption: RecordingCaption?)])?
     @Published private(set) var selectedMediaAssetID: UUID?
     @Published private(set) var currentTime = 0.0
     @Published private(set) var playbackTime = 0.0
@@ -54,6 +67,7 @@ final class ScreenRecordingStudioModel: ObservableObject {
     private let outputDirectoryStore: ScreenRecordingOutputDirectoryStore
     private let saveLocations: SaveLocationStore?
     private let renderPreview: (ScreenRecordingProject, URL, Double) async throws -> CGImage
+    private let migrateTimeline: (ScreenRecordingProject) -> RecordingMultitrackTimeline
     private let presentExportPanel: (NSSavePanel, @escaping (URL?) -> Void) -> Void
     private var outputPanel: NSSavePanel?
     private let notices: SideNoticeQueue
@@ -97,7 +111,8 @@ final class ScreenRecordingStudioModel: ObservableObject {
              else { try store.save(project, in: directory) }
          },
          aiCompletion: ((ScreenRecordingProject, String, AIModelConfigurationReference?) async throws -> String)? = nil,
-         onError: ((String) -> Void)? = nil) {
+         onError: ((String) -> Void)? = nil,
+         migrateTimeline: @escaping (ScreenRecordingProject) -> RecordingMultitrackTimeline = RecordingMultitrackTimeline.migrating) {
         self.appModel = appModel
         self.onExportedFile = { [weak appModel] url in appModel?.addToShelf([url]) }
         self.capture = capture
@@ -108,6 +123,7 @@ final class ScreenRecordingStudioModel: ObservableObject {
         self.presentExportPanel = presentExportPanel
         self.notices = notices ?? appModel?.notices ?? SideNoticeQueue()
         self.writeProjectFiles = writeProjectFiles
+        self.migrateTimeline = migrateTimeline
         self.recordingOutputDirectory = projectStore?.root ?? outputDirectoryStore.directory
         self.renderPreview = renderPreview ?? { project, directory, time in
             try await exporter.preview(project: project, directory: directory, sourceTime: time,
@@ -170,11 +186,21 @@ final class ScreenRecordingStudioModel: ObservableObject {
     var canEdit: Bool { project != nil && !isRecording && !isBusy && !isChoosingFile && !exporter.isExporting }
     var canUndo: Bool { !undoHistory.isEmpty && canEdit }
     var canRedo: Bool { !redoHistory.isEmpty && canEdit }
-    var timeline: RecordingMultitrackTimeline? { project.map(RecordingMultitrackTimeline.migrating) }
+    private var cachedLegacyTimeline: RecordingMultitrackTimeline?
+    var timeline: RecordingMultitrackTimeline? {
+        guard let project else { return nil }
+        if let timeline = project.timeline { return timeline }
+        if let cachedLegacyTimeline { return cachedLegacyTimeline }
+        let timeline = migrateTimeline(project)
+        cachedLegacyTimeline = timeline
+        return timeline
+    }
     var mediaAssets: [RecordingMediaAsset] { timeline?.assets.filter { $0.isHiddenFromLibrary != true } ?? [] }
     var selectedTimelineClip: RecordingTimelineClip? { timeline?.clips.first { $0.id == selectedTimelineClipID } }
     var canPasteTimelineClip: Bool { canEdit && timelineClipCopy.map { $0.projectID == project?.id } == true }
-    func isTimelineClipCopied(_ id: String) -> Bool { timelineClipCopy?.clip.id == id && timelineClipCopy?.projectID == project?.id }
+    func isTimelineClipCopied(_ id: String) -> Bool {
+        timelineClipCopy?.projectID == project?.id && timelineClipCopy?.clips.contains { $0.clip.id == id } == true
+    }
     var selectedRemovedMediaAsset: RecordingMediaAsset? {
         let id = selectedTimelineClip?.content.assetID
         return timeline?.assets.first { $0.id == id && $0.isHiddenFromLibrary == true }
@@ -646,12 +672,23 @@ final class ScreenRecordingStudioModel: ObservableObject {
         }
     }
 
-    func selectTimelineClip(_ id: String) {
+    func selectTimelineClip(_ id: String, extendingSelection: Bool = false) {
         guard let clip = timeline?.clips.first(where: { $0.id == id }) else { return }
-        selectedTimelineClipID = id
-        selectedTimelineTrackID = clip.trackID
+        var selection = extendingSelection ? selectedTimelineClipIDs : []
+        if extendingSelection, selection.contains(id) { selection.remove(id) }
+        else { selection.insert(id) }
+        selectedTimelineClipID = selection.contains(id) ? id : timeline?.clips.first { selection.contains($0.id) }?.id
+        selectedTimelineClipIDs = selection
+        selectedTimelineTrackID = selectedTimelineClip?.trackID ?? clip.trackID
         if let assetID = clip.content.assetID, selectedMediaAssetID != assetID { selectMediaAsset(assetID) }
         seekTimeline(to: clip.start)
+    }
+
+    func selectAllTimelineClips() {
+        guard canEdit, let timeline else { return }
+        selectedTimelineClipID = timeline.clips.first?.id
+        selectedTimelineClipIDs = Set(timeline.clips.map(\.id))
+        selectedTimelineTrackID = timeline.clips.first?.trackID ?? selectedTimelineTrackID
     }
 
     func selectTimelineTrack(_ id: String) {
@@ -661,10 +698,14 @@ final class ScreenRecordingStudioModel: ObservableObject {
 
     private func reconcileTimelineSelection() {
         guard let timeline else { return }
+        let selection = selectedTimelineClipIDs.intersection(timeline.clips.map(\.id))
         if let clip = timeline.clips.first(where: { $0.id == selectedTimelineClipID }) {
             selectedTimelineTrackID = clip.trackID
+            selectedTimelineClipIDs = selection
         } else {
-            selectedTimelineClipID = nil
+            selectedTimelineClipID = timeline.clips.first { selection.contains($0.id) }?.id
+            selectedTimelineClipIDs = selection
+            selectedTimelineTrackID = selectedTimelineClip?.trackID ?? selectedTimelineTrackID
             if !timeline.tracks.contains(where: { $0.id == selectedTimelineTrackID }) {
                 selectedTimelineClipID = timeline.clips.first?.id
                 selectedTimelineTrackID = timeline.clips.first?.trackID ?? timeline.tracks.first?.id
@@ -697,9 +738,15 @@ final class ScreenRecordingStudioModel: ObservableObject {
     }
 
     func selectCanvasTimelineContent(_ content: RecordingTimelineContent) {
-        guard project?.timeline != nil, selectedTimelineClip?.content != content else { return }
+        guard selectedTimelineClip?.content != content else { return }
         let matching = timeline?.clips.filter { $0.content == content } ?? []
         selectedTimelineClipID = (matching.first { $0.contains(playbackTime) } ?? matching.first)?.id
+        reconcileTimelineSelection()
+    }
+
+    func selectCanvasTimelineClip(_ id: String?) {
+        selectedTimelineClipID = id
+        selectedTimelineClipIDs = Set(id.map { [$0] } ?? [])
         reconcileTimelineSelection()
     }
 
@@ -847,38 +894,49 @@ final class ScreenRecordingStudioModel: ObservableObject {
 
     @discardableResult
     func copyTimelineClip(_ id: String) -> Bool {
+        copyTimelineClips([id])
+    }
+
+    @discardableResult
+    func copyTimelineClips(_ ids: Set<String>) -> Bool {
         commitPendingCanvasText?()
-        guard canEdit, let project, let clip = timeline?.clips.first(where: { $0.id == id }) else { return false }
-        let annotation: RecordingAnnotation?
-        let caption: RecordingCaption?
-        if case let .annotation(id) = clip.content { annotation = project.edits.annotations?.first { $0.id == id } }
-        else { annotation = nil }
-        if case let .caption(id) = clip.content { caption = project.captions.first { $0.id == id } }
-        else { caption = nil }
-        timelineClipCopy = (project.id, clip, annotation, caption)
+        guard canEdit, let project, let clips = timeline?.clips.filter({ ids.contains($0.id) }), !clips.isEmpty else { return false }
+        timelineClipCopy = (project.id, clips.map { clip in
+            let annotation: RecordingAnnotation?
+            let caption: RecordingCaption?
+            if case let .annotation(id) = clip.content { annotation = project.edits.annotations?.first { $0.id == id } }
+            else { annotation = nil }
+            if case let .caption(id) = clip.content { caption = project.captions.first { $0.id == id } }
+            else { caption = nil }
+            return (clip, annotation, caption)
+        })
         return true
     }
 
     @discardableResult
     func pasteTimelineClip(at time: Double? = nil, trackID: String? = nil) -> String? {
         guard canPasteTimelineClip, let copied = timelineClipCopy else { return nil }
-        let copyID = UUID().uuidString
+        let copies = copied.clips.map { (id: UUID().uuidString, snapshot: $0) }
         let start = time ?? playbackTime
-        let destination = trackID ?? selectedTimelineTrackID ?? selectedTimelineClip?.trackID ?? copied.clip.trackID
+        let origin = copied.clips.map(\.clip.start).min()!
+        let destination = trackID ?? (copies.count == 1 ? selectedTimelineTrackID : nil)
         update { project in
             var timeline = RecordingMultitrackTimeline.migrating(project)
-            var clip = copied.clip
-            clip.id = copyID
-            clip.start = start
-            clip.trackID = destination
-            Self.copyOverlay(for: &clip, project: &project, annotation: copied.annotation, caption: copied.caption)
-            timeline.clips.append(clip)
+            for copy in copies {
+                var clip = copy.snapshot.clip
+                clip.id = copy.id
+                clip.start = start + clip.start - origin
+                if let destination { clip.trackID = destination }
+                Self.copyOverlay(for: &clip, project: &project, annotation: copy.snapshot.annotation, caption: copy.snapshot.caption)
+                timeline.clips.append(clip)
+            }
             project.version = ScreenRecordingProject.currentVersion
             project.timeline = timeline
         }
-        guard project?.timeline?.clips.contains(where: { $0.id == copyID }) == true else { return nil }
-        selectTimelineClip(copyID)
-        return copyID
+        guard project?.timeline?.clips.contains(where: { $0.id == copies[0].id }) == true else { return nil }
+        selectTimelineClip(copies[0].id)
+        selectedTimelineClipIDs = Set(copies.map(\.id))
+        return copies[0].id
     }
 
     @discardableResult
@@ -921,21 +979,30 @@ final class ScreenRecordingStudioModel: ObservableObject {
     }
 
     func deleteTimelineClip(_ id: String) {
+        deleteTimelineClips([id])
+    }
+
+    @discardableResult
+    func deleteTimelineClips(_ ids: Set<String>) -> Bool {
+        let original = project
         update { project in
             var timeline = RecordingMultitrackTimeline.migrating(project)
-            guard let clip = timeline.clips.first(where: { $0.id == id }) else { return }
-            timeline.clips.removeAll { $0.id == id }
-            if !timeline.clips.contains(where: { $0.content == clip.content }) {
+            let clips = timeline.clips.filter { ids.contains($0.id) }
+            guard !clips.isEmpty else { return }
+            timeline.clips.removeAll { ids.contains($0.id) }
+            for clip in clips where !timeline.clips.contains(where: { $0.content == clip.content }) {
                 if case let .annotation(id) = clip.content { project.edits.annotations?.removeAll { $0.id == id } }
                 if case let .caption(id) = clip.content { project.captions.removeAll { $0.id == id } }
             }
             project.version = ScreenRecordingProject.currentVersion
             project.timeline = timeline
         }
-        if selectedTimelineClipID == id {
+        guard project != original else { return false }
+        if !selectedTimelineClipIDs.isEmpty, selectedTimelineClipIDs.isSubset(of: ids) {
             selectedTimelineClipID = timeline?.clips.first?.id
-            reconcileTimelineSelection()
         }
+        reconcileTimelineSelection()
+        return true
     }
 
     func detachTimelineAudio(_ id: String, probe: @escaping ScreenRecordingAudioDetachment.AudioProbe = ScreenRecordingAudioDetachment.audioRanges) {

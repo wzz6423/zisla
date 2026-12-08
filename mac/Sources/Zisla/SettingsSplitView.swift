@@ -56,7 +56,9 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
         sidebarItem.minimumThickness = 250
         sidebarItem.titlebarSeparatorStyle = .none
         addSplitViewItem(sidebarItem)
-        addSplitViewItem(NSSplitViewItem(viewController: detailHost))
+        let detailItem = NSSplitViewItem(viewController: detailHost)
+        detailItem.titlebarSeparatorStyle = .none
+        addSplitViewItem(detailItem)
         configureNavigationButton(backButton, symbol: "chevron.backward", identifier: "settings-history-back", action: #selector(goBack(_:)))
         configureNavigationButton(forwardButton, symbol: "chevron.forward", identifier: "settings-history-forward", action: #selector(goForward(_:)))
         settingsToolbar.delegate = self
@@ -83,6 +85,7 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
         detachToolbar()
         toolbarWindow = window
         window?.toolbar = settingsToolbar
+        window?.titlebarSeparatorStyle = .none
         updateToolbar()
     }
 

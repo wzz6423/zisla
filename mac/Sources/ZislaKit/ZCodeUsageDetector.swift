@@ -30,7 +30,7 @@ public final class ZCodeUsageDetector: AIUsageDetecting {
             nil
         )
         guard openResult == SQLITE_OK, let database else {
-            let message = sqliteMessage(database, fallback: AppLocalization.text("无法打开 ZCode 数据库"))
+            let message = SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法打开 ZCode 数据库"))
             sqlite3_close(database)
             throw AIStateRepositoryError.storageFailure(message)
         }
@@ -49,7 +49,7 @@ public final class ZCodeUsageDetector: AIUsageDetecting {
         var statement: OpaquePointer?
         let prepareResult = sqlite3_prepare_v2(database, sql, -1, &statement, nil)
         guard prepareResult == SQLITE_OK, let statement else {
-            let message = sqliteMessage(database, fallback: AppLocalization.text("无法查询 ZCode 用量"))
+            let message = SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法查询 ZCode 用量"))
             sqlite3_finalize(statement)
             throw AIStateRepositoryError.storageFailure(message)
         }
@@ -59,8 +59,8 @@ public final class ZCodeUsageDetector: AIUsageDetecting {
         readRows: while true {
             switch sqlite3_step(statement) {
             case SQLITE_ROW:
-                guard let requestID = stringColumn(statement, 0),
-                      let model = stringColumn(statement, 1),
+                guard let requestID = SQLiteTextColumn.string(from: statement, at: 0),
+                      let model = SQLiteTextColumn.string(from: statement, at: 1),
                       let startedAtMilliseconds = optionalInt64Column(statement, 2),
                       let inputTokens = optionalInt64Column(statement, 3),
                       let outputTokens = optionalInt64Column(statement, 4) else {
@@ -78,7 +78,7 @@ public final class ZCodeUsageDetector: AIUsageDetecting {
                 break readRows
             default:
                 throw AIStateRepositoryError.storageFailure(
-                    sqliteMessage(database, fallback: AppLocalization.text("无法读取 ZCode 用量"))
+                    SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法读取 ZCode 用量"))
                 )
             }
         }
@@ -96,21 +96,9 @@ public final class ZCodeUsageDetector: AIUsageDetecting {
         home.appendingPathComponent(".zcode/cli/db/db.sqlite", isDirectory: false)
     }
 
-    private func stringColumn(_ statement: OpaquePointer?, _ index: Int32) -> String? {
-        guard sqlite3_column_type(statement, index) != SQLITE_NULL,
-              let value = sqlite3_column_text(statement, index) else {
-            return nil
-        }
-        return String(cString: value)
-    }
-
     private func optionalInt64Column(_ statement: OpaquePointer?, _ index: Int32) -> Int64? {
         guard sqlite3_column_type(statement, index) != SQLITE_NULL else { return nil }
         return sqlite3_column_int64(statement, index)
     }
 
-    private func sqliteMessage(_ database: OpaquePointer?, fallback: String) -> String {
-        guard let database, let message = sqlite3_errmsg(database) else { return fallback }
-        return String(cString: message)
-    }
 }
