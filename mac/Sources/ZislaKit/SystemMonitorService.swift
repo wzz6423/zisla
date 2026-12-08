@@ -21,6 +21,7 @@ public protocol SystemMonitorFileManaging: Sendable {
     ) throws -> [URL]
     func attributesOfFileSystem(forPath path: String) throws -> [FileAttributeKey: Any]
     func attributesOfItem(atPath path: String) throws -> [FileAttributeKey: Any]
+    func cleanupItemMetadata(atPath path: String) throws -> (flags: UInt32, isSpecialFile: Bool, owner: UInt32?, isInaccessibleDirectory: Bool)
     func enumerator(
         at url: URL,
         includingPropertiesForKeys keys: [URLResourceKey]?,
@@ -40,6 +41,15 @@ public protocol SystemMonitorFileManaging: Sendable {
 }
 
 public extension SystemMonitorFileManaging {
+    func cleanupItemMetadata(atPath path: String) throws -> (flags: UInt32, isSpecialFile: Bool, owner: UInt32?, isInaccessibleDirectory: Bool) {
+        let attributes = try attributesOfItem(atPath: path)
+        let flags = (attributes[.immutable] as? NSNumber == true ? UInt32(UF_IMMUTABLE) : 0)
+            | (attributes[.appendOnly] as? NSNumber == true ? UInt32(UF_APPEND) : 0)
+        let type = attributes[.type] as? FileAttributeType
+        return (flags, type != nil && type != .typeRegular && type != .typeDirectory,
+                (attributes[.ownerAccountID] as? NSNumber)?.uint32Value, false)
+    }
+
     func applicationExecutablePaths() -> Set<String>? { nil }
 
     func readPrefix(at url: URL, maximumBytes: Int) -> Data? {
@@ -130,6 +140,16 @@ final class DefaultSystemMonitorFileManager: SystemMonitorFileManaging, @uncheck
 
     func attributesOfItem(atPath path: String) throws -> [FileAttributeKey: Any] {
         try fileManager.attributesOfItem(atPath: path)
+    }
+
+    func cleanupItemMetadata(atPath path: String) throws -> (flags: UInt32, isSpecialFile: Bool, owner: UInt32?, isInaccessibleDirectory: Bool) {
+        var metadata = stat()
+        guard lstat(path, &metadata) == 0 else {
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        }
+        let type = metadata.st_mode & S_IFMT
+        return (metadata.st_flags, type != S_IFREG && type != S_IFDIR, metadata.st_uid,
+                type == S_IFDIR && access(path, R_OK | X_OK) != 0)
     }
 
     func enumerator(
@@ -1613,7 +1633,8 @@ public enum SystemDiskCleanup {
             tasks,
             workerLimit: scanWorkerLimit(requested: maxConcurrentScans)
         )
-        return sessionWorkspaces.filterCandidates(deduplicateCandidates(result)).sorted { $0.byteSize > $1.byteSize }
+        return filterProtectedCandidates(sessionWorkspaces.filterCandidates(deduplicateCandidates(result)), fileManager: fileManager)
+            .sorted { $0.byteSize > $1.byteSize }
     }
 
     /// Publishes an accumulated candidate snapshot as each scan category completes.
@@ -1704,9 +1725,12 @@ public enum SystemDiskCleanup {
         let result = executeScanTasksWithProgress(
             tasks,
             workerLimit: scanWorkerLimit(requested: maxConcurrentScans),
-            onProgress: { onProgress(sessionWorkspaces.filterCandidates($0)) }
+            onProgress: { candidates in
+                onProgress(filterProtectedCandidates(sessionWorkspaces.filterCandidates(candidates), fileManager: fileManager))
+            }
         )
-        return sessionWorkspaces.filterCandidates(deduplicateCandidates(result)).sorted { $0.byteSize > $1.byteSize }
+        return filterProtectedCandidates(sessionWorkspaces.filterCandidates(deduplicateCandidates(result)), fileManager: fileManager)
+            .sorted { $0.byteSize > $1.byteSize }
     }
 
     private static func scanApplicationCaches(
@@ -1720,6 +1744,7 @@ public enum SystemDiskCleanup {
                 .filter { $0.kind != .appCache }
                 .map { SystemMonitorPathSafety.standardizedPath($0.url) }
         )
+        var ancestorCache: [String: Bool] = [:]
         var result: [DiskCleanupCandidate] = []
 
         for root in roots {
@@ -1742,6 +1767,7 @@ public enum SystemDiskCleanup {
                     guard kinds.contains(kind),
                           !isSymbolicLink(cacheURL),
                           SystemMonitorPathSafety.isURL(cacheURL, withinAllowedRoots: allowed),
+                          (try? cleanupItemIsProtected(at: cacheURL, fileManager: fileManager, ancestorCache: &ancestorCache)) == false,
                           !dedicatedRootPaths.contains(SystemMonitorPathSafety.standardizedPath(cacheURL))
                     else {
                         continue
@@ -1755,7 +1781,8 @@ public enum SystemDiskCleanup {
                     ))
                 }
             case .applicationSupport, .sandboxContainer, .groupContainer:
-                guard kinds.contains(.appCache) else { continue }
+                guard kinds.contains(.appCache),
+                      (try? cleanupItemIsProtected(at: root.url, fileManager: fileManager, ancestorCache: &ancestorCache)) == false else { continue }
                 result.append(applicationCacheCandidate(
                     at: root.url,
                     identifier: root.identifier,
@@ -1807,6 +1834,56 @@ public enum SystemDiskCleanup {
         return Array(bestByPath.values)
     }
 
+    private static func cleanupItemIsProtected(
+        at url: URL, fileManager: SystemMonitorFileManaging, ancestorCache: inout [String: Bool]
+    ) throws -> Bool {
+        let protectedFlags = UInt32(SF_NOUNLINK | SF_IMMUTABLE | SF_APPEND | UF_IMMUTABLE | UF_APPEND)
+        let temporaryRoots = [fileManager.temporaryDirectoryForCurrentUser(),
+                              URL(fileURLWithPath: "/tmp"), URL(fileURLWithPath: "/private/tmp")]
+        let temporaryRoot = temporaryRoots.first {
+            SystemMonitorPathSafety.isURL(url, withinAllowedRoots: [$0])
+        }
+        let boundaries = Set((temporaryRoots + [fileManager.homeDirectoryForCurrentUser()]).map { $0.standardizedFileURL.path })
+        var current = url.standardizedFileURL
+        var visited: [String] = []
+        var protected = false
+        while current.path != "/" {
+            let isBoundary = current != url.standardizedFileURL && boundaries.contains(current.path)
+            if current != url.standardizedFileURL, let cached = ancestorCache[current.path] {
+                protected = cached
+                break
+            }
+            let metadataPath = isBoundary && current.path == "/tmp" ? "/private/tmp" : current.path
+            let metadata = try fileManager.cleanupItemMetadata(atPath: metadataPath)
+            visited.append(current.path)
+            let flags = isBoundary ? protectedFlags & ~UInt32(SF_NOUNLINK) : protectedFlags
+            if metadata.flags & flags != 0 { protected = true; break }
+            if metadata.isSpecialFile { protected = true; break }
+            if isBoundary { break }
+            if let owner = metadata.owner, owner != geteuid() {
+                if metadata.isInaccessibleDirectory { protected = true; break }
+                if let temporaryRoot,
+                   SystemMonitorPathSafety.isURL(current, withinAllowedRoots: [temporaryRoot]),
+                   SystemMonitorPathSafety.standardizedPath(current) != SystemMonitorPathSafety.standardizedPath(temporaryRoot) {
+                    protected = true
+                    break
+                }
+            }
+            current = current.deletingLastPathComponent()
+        }
+        for path in visited { ancestorCache[path] = protected }
+        return protected
+    }
+
+    private static func filterProtectedCandidates(
+        _ candidates: [DiskCleanupCandidate], fileManager: SystemMonitorFileManaging
+    ) -> [DiskCleanupCandidate] {
+        var ancestorCache: [String: Bool] = [:]
+        return candidates.filter {
+            (try? cleanupItemIsProtected(at: $0.url, fileManager: fileManager, ancestorCache: &ancestorCache)) == false
+        }
+    }
+
     /// Directory scan: list direct children of known root directories (safe candidates).
     private static func scanDirectoryChildren(
         fileManager: SystemMonitorFileManaging,
@@ -1821,6 +1898,7 @@ public enum SystemDiskCleanup {
         // Paths that are already dedicated scan roots: do not list them as direct children of a coarser parent root to avoid double-counting
         let dedicatedRootPaths = Set(allRoots.map { $0.url.path })
         let runningProcesses = runningProcessNames(fileManager: fileManager)
+        var ancestorCache: [String: Bool] = [:]
         var result: [DiskCleanupCandidate] = []
 
         for (kind, root) in roots {
@@ -1836,6 +1914,7 @@ public enum SystemDiskCleanup {
                 fileManager: fileManager,
                 allowedRootPaths: allowedRootPaths,
                 dedicatedRootPaths: dedicatedRootPaths,
+                ancestorCache: &ancestorCache,
                 remainingDepth: maxDepthChildrenOnly ? 1 : 4,
                 referenceDate: referenceDate
             ))
@@ -1849,6 +1928,7 @@ public enum SystemDiskCleanup {
         fileManager: SystemMonitorFileManaging,
         allowedRootPaths: [String],
         dedicatedRootPaths: Set<String>,
+        ancestorCache: inout [String: Bool],
         remainingDepth: Int,
         referenceDate: Date?
     ) -> [DiskCleanupCandidate] {
@@ -1866,6 +1946,7 @@ public enum SystemDiskCleanup {
         for child in children {
             let childCandidates: [DiskCleanupCandidate] = autoreleasepool {
                 guard !isSymbolicLink(child),
+                      (try? cleanupItemIsProtected(at: child, fileManager: fileManager, ancestorCache: &ancestorCache)) == false,
                       isURL(child, withinStandardizedRootPaths: allowedRootPaths)
                 else {
                     return []
@@ -1901,6 +1982,7 @@ public enum SystemDiskCleanup {
                     fileManager: fileManager,
                     allowedRootPaths: allowedRootPaths,
                     dedicatedRootPaths: dedicatedRootPaths,
+                    ancestorCache: &ancestorCache,
                     remainingDepth: remainingDepth - 1,
                     referenceDate: referenceDate
                 )
@@ -2893,9 +2975,11 @@ public enum SystemDiskCleanup {
             return
         }
 
+        var ancestorCache: [String: Bool] = [:]
         for child in children {
             autoreleasepool {
-                guard !isSymbolicLink(child) else { return }
+                guard !isSymbolicLink(child),
+                      (try? cleanupItemIsProtected(at: child, fileManager: fileManager, ancestorCache: &ancestorCache)) == false else { return }
                 let standardized = child.standardizedFileURL
                 guard ![".git", ".svn", ".hg"].contains(standardized.lastPathComponent) else { return }
                 guard SystemMonitorPathSafety.isURL(standardized, withinAllowedRoots: allowed) else { return }
@@ -2945,6 +3029,7 @@ public enum SystemDiskCleanup {
         let roots = allowedRoots ?? SystemMonitorPathSafety.defaultAllowedRoots(fileManager: fileManager)
         var success = 0
         var freed: UInt64 = 0
+        var alreadyAbsent = 0
         var failures: [DiskCleanupFailure] = []
 
         for url in urls {
@@ -2955,9 +3040,10 @@ public enum SystemDiskCleanup {
             )
             success += result.successCount
             freed += result.freedBytes
+            alreadyAbsent += result.alreadyAbsentCount
             failures.append(contentsOf: result.failures)
         }
-        return DiskCleanupResult(successCount: success, freedBytes: freed, failures: failures)
+        return DiskCleanupResult(successCount: success, freedBytes: freed, failures: failures, alreadyAbsentCount: alreadyAbsent)
     }
 
     /// Moves verified scan candidates to the Trash. Analysis-only candidates are rejected explicitly.
@@ -2975,6 +3061,7 @@ public enum SystemDiskCleanup {
             : Set<String>()
         var success = 0
         var freed: UInt64 = 0
+        var alreadyAbsent = 0
         var failures: [DiskCleanupFailure] = []
 
         for candidate in candidates {
@@ -2989,13 +3076,29 @@ public enum SystemDiskCleanup {
                 continue
             }
             let sessionWorkspaces = AISessionWorkspaceCleanup(fileManager: fileManager, checking: [candidate.url])
+            let isInstallation = candidate.kind == .applicationResidual
+                && (candidate.url.pathExtension.lowercased() == "app"
+                    || candidate.url.deletingLastPathComponent().lastPathComponent == "Versions")
+            if !fileManager.fileExists(atPath: candidate.url.path) {
+                let home = fileManager.homeDirectoryForCurrentUser()
+                var roots = SystemMonitorPathSafety.defaultAllowedRoots(fileManager: fileManager) + sessionWorkspaces.roots.map(\.url)
+                if AIAgentArtifactCleanup(fileManager: fileManager).canTrash(candidate.url) != nil {
+                    roots.append(home)
+                }
+                if isInstallation {
+                    roots += [URL(fileURLWithPath: "/Applications"), home.appendingPathComponent("Applications")]
+                }
+                if SystemMonitorPathSafety.isURL(candidate.url, withinAllowedRoots: roots),
+                   let missing = missingItemResult(at: candidate.url.standardizedFileURL, fileManager: fileManager) {
+                    alreadyAbsent += missing.alreadyAbsentCount
+                    failures.append(contentsOf: missing.failures)
+                    continue
+                }
+            }
             guard sessionWorkspaces.canTrash(candidate.url, wholeWorkspaceOnly: candidate.kind == .aiSessionWorkspace) else {
                 failures.append(DiskCleanupFailure(url: candidate.url, message: DiskCleanupError.sessionWorkspaceProtected.localizedDescription))
                 continue
             }
-            let isInstallation = candidate.kind == .applicationResidual
-                && (candidate.url.pathExtension.lowercased() == "app"
-                    || candidate.url.deletingLastPathComponent().lastPathComponent == "Versions")
             let eligible = isInstallation
                 ? ApplicationInstallationCleanup(fileManager: fileManager).candidates().contains { $0.url == candidate.url }
                 : candidatePathIsEligibleForTrash(candidate, fileManager: fileManager, installedResidualOwners: installedResidualOwners)
@@ -3013,13 +3116,23 @@ public enum SystemDiskCleanup {
                 fileManager: fileManager,
                 allowedRoots: [candidate.url],
                 sizeProvider: sizeProvider,
-                sessionWorkspaces: sessionWorkspaces
+                sessionWorkspaces: sessionWorkspaces,
+                revalidate: {
+                    if isInstallation {
+                        return ApplicationInstallationCleanup(fileManager: fileManager).candidates().contains { $0.url == candidate.url }
+                    }
+                    let owners = candidate.kind == .applicationResidual
+                        ? installedBundleIdentifiers(fileManager: fileManager, home: fileManager.homeDirectoryForCurrentUser())
+                        : Set<String>()
+                    return candidatePathIsEligibleForTrash(candidate, fileManager: fileManager, installedResidualOwners: owners)
+                }
             )
             success += result.successCount
             freed += result.freedBytes
+            alreadyAbsent += result.alreadyAbsentCount
             failures.append(contentsOf: result.failures)
         }
-        return DiskCleanupResult(successCount: success, freedBytes: freed, failures: failures)
+        return DiskCleanupResult(successCount: success, freedBytes: freed, failures: failures, alreadyAbsentCount: alreadyAbsent)
     }
 
     private static func trashSelected(
@@ -3027,7 +3140,10 @@ public enum SystemDiskCleanup {
         fileManager: SystemMonitorFileManaging,
         allowedRoots: [URL],
         sizeProvider: ((URL) -> UInt64)?,
-        sessionWorkspaces: AISessionWorkspaceCleanup
+        sessionWorkspaces: AISessionWorkspaceCleanup,
+        retryInterrupted: Bool = true,
+        revalidate: () -> Bool = { true },
+        retryIdentity: (device: NSNumber, inode: NSNumber, created: Date, path: String, error: NSError)? = nil
     ) -> DiskCleanupResult {
         func failure(_ url: URL, message: String) -> DiskCleanupResult {
             DiskCleanupResult(successCount: 0, freedBytes: 0, failures: [DiskCleanupFailure(url: url, message: message)])
@@ -3036,37 +3152,92 @@ public enum SystemDiskCleanup {
             return failure(url, message: DiskCleanupError.notAFileURL.localizedDescription)
         }
         let standardized = url.standardizedFileURL
-        guard sessionWorkspaces.canTrash(standardized) else {
-            return failure(standardized, message: DiskCleanupError.sessionWorkspaceProtected.localizedDescription)
-        }
         guard SystemMonitorPathSafety.isURL(standardized, withinAllowedRoots: allowedRoots) else {
             return failure(standardized, message: DiskCleanupError.pathOutsideAllowedRoots.localizedDescription)
         }
-        guard fileManager.fileExists(atPath: standardized.path) else {
-            return failure(standardized, message: "文件不存在")
+        func fileFailure(_ error: NSError) -> DiskCleanupResult {
+            DiskCleanupResult(successCount: 0, freedBytes: 0, failures: [DiskCleanupFailure(
+                url: standardized, message: error.localizedDescription,
+                isPermissionDenied: isPermissionDenied(error)
+            )])
         }
+        if !fileManager.fileExists(atPath: standardized.path),
+           let missing = missingItemResult(at: standardized, fileManager: fileManager) { return missing }
+        guard sessionWorkspaces.canTrash(standardized) else {
+            return failure(standardized, message: DiskCleanupError.sessionWorkspaceProtected.localizedDescription)
+        }
+        let identity = retryIdentity.map {
+            [.systemNumber: $0.device, .systemFileNumber: $0.inode, .creationDate: $0.created] as [FileAttributeKey: Any]
+        } ?? (try? fileManager.attributesOfItem(atPath: standardized.path))
+        let resolvedPath = retryIdentity?.path ?? SystemMonitorPathSafety.standardizedPath(standardized)
         let size = sizeProvider?(standardized) ?? allocatedByteSize(of: standardized, fileManager: fileManager)
+        if let retryIdentity {
+            guard let current = try? fileManager.attributesOfItem(atPath: standardized.path),
+                  current[.systemNumber] as? NSNumber == retryIdentity.device,
+                  current[.systemFileNumber] as? NSNumber == retryIdentity.inode,
+                  current[.creationDate] as? Date == retryIdentity.created,
+                  SystemMonitorPathSafety.standardizedPath(standardized) == retryIdentity.path else {
+                return fileFailure(retryIdentity.error)
+            }
+            guard !Task.isCancelled else { return fileFailure(retryIdentity.error) }
+        }
         do {
+            var ancestorCache: [String: Bool] = [:]
+            if try cleanupItemIsProtected(at: standardized, fileManager: fileManager, ancestorCache: &ancestorCache) {
+                return failure(standardized, message: NSError(domain: NSPOSIXErrorDomain, code: Int(EPERM)).localizedDescription)
+            }
             _ = try fileManager.trashItem(at: standardized)
             return DiskCleanupResult(successCount: 1, freedBytes: size, failures: [])
         } catch {
-            return DiskCleanupResult(successCount: 0, freedBytes: 0, failures: [DiskCleanupFailure(
-                url: standardized, message: error.localizedDescription,
-                isPermissionDenied: isPermissionDenied(error as NSError)
-            )])
+            let error = error as NSError
+            guard !isPermissionDenied(error) else { return fileFailure(error) }
+            let interrupted = isFileError(error, posix: [EINTR])
+            if interrupted || isFileError(error, cocoa: [NSFileNoSuchFileError, NSFileReadNoSuchFileError], posix: [ENOENT]),
+               let missing = missingItemResult(at: standardized, fileManager: fileManager) { return missing }
+            if interrupted, retryInterrupted, !Task.isCancelled,
+               let device = identity?[.systemNumber] as? NSNumber,
+               let inode = identity?[.systemFileNumber] as? NSNumber,
+               let created = identity?[.creationDate] as? Date,
+               revalidate() {
+                return trashSelected(
+                    url: standardized, fileManager: fileManager, allowedRoots: allowedRoots, sizeProvider: sizeProvider,
+                    sessionWorkspaces: AISessionWorkspaceCleanup(fileManager: fileManager, checking: [standardized]),
+                    retryInterrupted: false, revalidate: revalidate,
+                    retryIdentity: (device, inode, created, resolvedPath, error)
+                )
+            }
+            return fileFailure(error)
         }
     }
 
+    private static func missingItemResult(at url: URL, fileManager: SystemMonitorFileManaging) -> DiskCleanupResult? {
+        do {
+            _ = try fileManager.attributesOfItem(atPath: url.path)
+        } catch {
+            if !isPermissionDenied(error as NSError),
+               isFileError(error as NSError, cocoa: [NSFileNoSuchFileError, NSFileReadNoSuchFileError], posix: [ENOENT]) {
+                return DiskCleanupResult(successCount: 0, freedBytes: 0, failures: [], alreadyAbsentCount: 1)
+            }
+            return DiskCleanupResult(successCount: 0, freedBytes: 0, failures: [DiskCleanupFailure(
+                url: url, message: error.localizedDescription, isPermissionDenied: isPermissionDenied(error as NSError)
+            )])
+        }
+        return nil
+    }
+
     private static func isPermissionDenied(_ error: NSError) -> Bool {
-        if error.domain == NSCocoaErrorDomain,
-           error.code == NSFileReadNoPermissionError || error.code == NSFileWriteNoPermissionError {
+        isFileError(error, cocoa: [NSFileReadNoPermissionError, NSFileWriteNoPermissionError], posix: [EACCES, EPERM])
+    }
+
+    private static func isFileError(_ error: NSError, cocoa: [Int] = [], posix: [Int32]) -> Bool {
+        if error.domain == NSCocoaErrorDomain, cocoa.contains(error.code) {
             return true
         }
-        if error.domain == NSPOSIXErrorDomain, error.code == Int(EACCES) || error.code == Int(EPERM) {
+        if error.domain == NSPOSIXErrorDomain, posix.contains(where: { Int($0) == error.code }) {
             return true
         }
         guard let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError else { return false }
-        return isPermissionDenied(underlying)
+        return isFileError(underlying, cocoa: cocoa, posix: posix)
     }
 
     private static func candidatePathIsEligibleForTrash(

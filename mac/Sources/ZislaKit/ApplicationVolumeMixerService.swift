@@ -67,7 +67,7 @@ protocol ApplicationVolumeMixing: AnyObject {
     var onControlFailure: (@MainActor (String, ApplicationVolumeFailure) -> Void)? { get set }
     var onPlaybackChanged: (@MainActor (Set<String>) -> Void)? { get set }
     func start()
-    func stop()
+    func stop(waitForHardware: Bool)
     func apply(
         _ requests: [ApplicationVolumeRequest], retryingApplication: String?,
         completion: @escaping @MainActor ([String: ApplicationVolumeFailure]) -> Void
@@ -142,11 +142,15 @@ public final class ApplicationVolumeMixerService: ObservableObject {
     }
 
     public func stop() {
+        stop(waitForHardware: true)
+    }
+
+    package func stop(waitForHardware: Bool) {
         guard isRunning else { return }
         isRunning = false
         generation &+= 1
         monitor.stop()
-        backend.stop()
+        backend.stop(waitForHardware: waitForHardware)
         preferences = preferences.filter { !$0.key.hasPrefix("pid:") }
         sources = []
         applications = []

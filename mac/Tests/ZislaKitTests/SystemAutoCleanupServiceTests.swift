@@ -235,6 +235,18 @@ struct SystemAutoCleanupServiceTests {
     }
 
     @Test
+    func immediateCleanupPreservesAlreadyAbsentItemsSeparatelyFromFailures() async throws {
+        let fixture = try SystemAutoCleanupFixture()
+        fixture.candidates = [fixture.candidate("stale-cache", kind: .appCache)]
+        fixture.result = DiskCleanupResult(successCount: 0, freedBytes: 0, failures: [], alreadyAbsentCount: 1)
+        let service = fixture.makeService()
+        defer { service.stop() }
+        let result = await service.runNow(settings: FeatureSettings(systemCleanupPolicy: .sevenDays))
+        #expect(result.system == fixture.result)
+        #expect(result.trash == nil)
+    }
+
+    @Test
     func aDeadlineReachedDuringImmediateCleanupStillRunsItsScheduledOperation() async throws {
         let fixture = try SystemAutoCleanupFixture()
         let gate = CleanupScanGate()

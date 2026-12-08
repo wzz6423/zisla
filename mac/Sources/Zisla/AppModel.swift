@@ -1152,7 +1152,6 @@ final class AppModel: ObservableObject {
         scriptStatusMonitor.setEnabled(false)
         aiAgent.stop()
         media.stop()
-        applicationVolumes.stop()
         systemAVControls.stop()
         clearHeadphoneTransient()
         audioOutput.stop()
@@ -1179,6 +1178,7 @@ final class AppModel: ObservableObject {
         sharingPickerDismissesClipboardAssistant = false
         isSharingPickerVisible = false
         picker?.close()
+        applicationVolumes.stop(waitForHardware: false)
     }
 
     func startScreenCleaning() {

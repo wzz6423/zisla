@@ -92,7 +92,7 @@ jobs:
         if: matrix.shard == 0
         run: zsh Tests/CooperativePoolTests.zsh
       - name: Check audio exports with a stalled decoder EOF
-        if: matrix.shard == 0
+        if: matrix.shard == 'compatibility'
         run: zsh Tests/AudioDecoderTailTests.zsh
       - name: Run isolated Swift suites
         env:

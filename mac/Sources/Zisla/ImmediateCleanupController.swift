@@ -24,15 +24,18 @@ final class ImmediateCleanupController: ObservableObject {
     private let operation: (FeatureSettings) async -> Outcome?
     private let onMessage: (String?) -> Void
     private let requestPermission: (OnboardingPermissionID) -> Bool
+    private let fullDiskAccessStatus: () async -> OnboardingPermissionStatus
 
     init(
         operation: @escaping (FeatureSettings) async -> Outcome?,
         onMessage: @escaping (String?) -> Void,
-        requestPermission: @escaping (OnboardingPermissionID) -> Bool
+        requestPermission: @escaping (OnboardingPermissionID) -> Bool,
+        fullDiskAccessStatus: @escaping () async -> OnboardingPermissionStatus = { await FullDiskAccess.status() }
     ) {
         self.operation = operation
         self.onMessage = onMessage
         self.requestPermission = requestPermission
+        self.fullDiskAccessStatus = fullDiskAccessStatus
     }
 
     static func canCleanNow(settings: FeatureSettings) -> Bool {
@@ -48,12 +51,19 @@ final class ImmediateCleanupController: ObservableObject {
         errors = []
         onMessage(AppLocalization.text("正在清理"))
         task = Task {
+            defer {
+                isRunning = false
+                task = nil
+            }
             let outcome = await operation(settings)
-            isRunning = false
-            task = nil
             guard !Task.isCancelled, let outcome else { onMessage(nil); return }
             errors = outcome.errors
             for permission in outcome.permissions {
+                if permission == .fullDiskAccess {
+                    let status = await fullDiskAccessStatus()
+                    guard !Task.isCancelled else { onMessage(nil); return }
+                    guard status == .denied || status == .notDetermined else { continue }
+                }
                 if !requestPermission(permission) {
                     errors.append(AppLocalization.text("无法打开系统设置，请手动打开。"))
                 }

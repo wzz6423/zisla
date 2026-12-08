@@ -3,6 +3,14 @@ import ApplicationServices
 import Darwin
 import Foundation
 
+public enum FullDiskAccess {
+    public static func status() async -> OnboardingPermissionStatus {
+        await Task.detached(priority: .userInitiated) {
+            SystemPermissionStatusReader().read(.fullDiskAccess)
+        }.value
+    }
+}
+
 struct SystemPermissionStatusReader: Sendable {
     private let preflight: @Sendable (String) -> Int?
     private let automation: @Sendable (String, Bool) -> OSStatus

@@ -83,10 +83,8 @@ struct SystemAVHardwareTests {
 
     @Test
     func microphoneActivitySkipsSelfAndKeepsUnknownDistinctFromIdle() {
-        var reads = [UInt32]()
         let microphoneInUse: ([UInt32], [UInt32: Bool]) -> Bool? = { objects, activity in
             SystemAVHardware.otherMicrophoneIsInUse(objects, currentPID: 42, pid: { $0 == 1 ? 42 : 101 }) { id in
-                reads.append(id)
                 return activity[id]
             }
         }
@@ -94,7 +92,28 @@ struct SystemAVHardwareTests {
         #expect(microphoneInUse([1, 2], [2: false]) == false)
         #expect(microphoneInUse([1, 2], [:]) == nil)
         #expect(microphoneInUse([1, 2, 3], [3: true]) == true)
-        #expect(!reads.contains(1))
+    }
+
+    @Test
+    func idleMicrophoneProcessesDoNotNeedIdentityQueries() {
+        var identityReads = 0
+        var stateReads = 0
+        let objects = Array(UInt32(1)...100)
+        for _ in 0..<120 {
+            #expect(SystemAVHardware.otherMicrophoneIsInUse(objects, currentPID: 42, pid: { _ in
+                identityReads += 1
+                return 101
+            }, running: { _ in
+                stateReads += 1
+                return false
+            }) == false)
+        }
+        #expect(stateReads == 12_000)
+        #expect(identityReads == 0, "Idle audio objects need no PID IPC during microphone polling")
+        #expect(SystemAVHardware.otherMicrophoneIsInUse([1], currentPID: 42,
+                                                        pid: { _ in nil }, running: { _ in true }) == nil)
+        #expect(SystemAVHardware.otherMicrophoneIsInUse([1], currentPID: 42,
+                                                        pid: { _ in 42 }, running: { _ in nil }) == false)
     }
 
     @Test

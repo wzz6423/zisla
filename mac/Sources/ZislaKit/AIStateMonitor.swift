@@ -1092,8 +1092,10 @@ public final class AIStateMonitor: ObservableObject {
             var activities: [Int: ActivityDetection] = [:]
             for index in detectorIndices.sorted() {
                 let detector = dependencies.activityDetectors[index]
-                activities[index] = ActivityDetection(tasks: try? detector.taskUpdates(changedFileURLs: changedFileURLs),
-                                                      fileURLs: detector.activityFileURLs)
+                activities[index] = autoreleasepool {
+                    ActivityDetection(tasks: try? detector.taskUpdates(changedFileURLs: changedFileURLs),
+                                      fileURLs: detector.activityFileURLs)
+                }
             }
             var usageChanged = false
             if !automaticUsage.isEmpty {

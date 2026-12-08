@@ -6,6 +6,90 @@ import Testing
 
 struct AudioPlaybackMonitorTests {
     @Test @MainActor
+    func consumersShareOnePollingAndListenerLifecycleWithoutStoppingEachOther() {
+        let fixture = AudioPlaybackMonitorFixture()
+        let backend = fixture.monitor
+        let media = AudioPlaybackMonitor(sharedMonitor: backend)
+        var mixer: AudioPlaybackMonitor? = AudioPlaybackMonitor(sharedMonitor: backend)
+        defer { media.stop(); mixer?.stop() }
+        let playing = source(id: "music", pids: [101], bundleIdentifier: "fixture.music")
+        fixture.sources = [playing]
+        fixture.objects = [11]
+        media.start()
+        mixer?.start()
+        media.start()
+        #expect(fixture.refreshEvents.count == 1)
+        #expect(fixture.sourceReads == 1)
+        #expect(fixture.propertyEvents.count == 2)
+        #expect(media.sources == [playing])
+        #expect(mixer?.sources == [playing])
+
+        for _ in 0..<60 { fixture.fireRefresh() }
+        #expect(fixture.sourceReads == 61, "Two consumers must share one reconciliation per second")
+        media.stop()
+        #expect(fixture.cancelledRefreshes.isEmpty)
+        fixture.sources = []
+        fixture.fireRefresh()
+        #expect(mixer?.sources.isEmpty == true)
+        #expect(media.sources.isEmpty)
+        fixture.sources = [playing]
+        mixer?.refresh()
+        #expect(mixer?.sources == [playing])
+
+        weak let released = mixer
+        mixer = nil
+        #expect(released == nil)
+        #expect(fixture.observedObjects.isEmpty)
+        #expect(fixture.cancelledRefreshes == [0])
+        fixture.sources = []
+        media.start()
+        #expect(media.sources.isEmpty, "Restart cannot restore a stopped backend's old sources")
+        #expect(fixture.refreshEvents.count == 2)
+    }
+
+    @Test @MainActor
+    func aConsumerStoppedDuringPublicationCannotReceiveTheSameSnapshot() {
+        let fixture = AudioPlaybackMonitorFixture()
+        let first = AudioPlaybackMonitor(sharedMonitor: fixture.monitor)
+        let second = AudioPlaybackMonitor(sharedMonitor: fixture.monitor)
+        defer { first.stop(); second.stop() }
+        first.start()
+        second.start()
+        var publications = 0
+        first.onSourcesChanged = { if !$0.isEmpty { publications += 1; second.stop() } }
+        second.onSourcesChanged = { if !$0.isEmpty { publications += 1; first.stop() } }
+        fixture.sources = [source(id: "music", pids: [101], bundleIdentifier: "fixture.music")]
+        fixture.fireRefresh()
+        #expect(first.sources.isEmpty != second.sources.isEmpty,
+                "The first consumer to receive playback stops the other before its queued publication")
+        #expect(publications == 1, "A stopped consumer must reject the backend's already queued snapshot")
+    }
+
+    @Test @MainActor
+    func sharedConsumersRecoverMissedEventsWhenPropertyRegistrationFails() {
+        let fixture = AudioPlaybackMonitorFixture()
+        fixture.refusesProperties = true
+        fixture.sources = [source(id: "music", pids: [101], bundleIdentifier: "fixture.music")]
+        let media = AudioPlaybackMonitor(sharedMonitor: fixture.monitor)
+        let mixer = AudioPlaybackMonitor(sharedMonitor: fixture.monitor)
+        defer { media.stop(); mixer.stop() }
+        media.start()
+        mixer.start()
+        #expect(media.sources == fixture.sources && mixer.sources == fixture.sources)
+        #expect(fixture.refreshEvents.count == 1)
+        fixture.sources = []
+        fixture.fireRefresh()
+        #expect(media.sources.isEmpty && mixer.sources.isEmpty)
+        media.stop()
+        fixture.sources = [source(id: "video", pids: [202], bundleIdentifier: "fixture.video")]
+        fixture.fireRefresh()
+        #expect(mixer.sources == fixture.sources && media.sources.isEmpty)
+        mixer.stop()
+        #expect(fixture.cancelledRefreshes == [0])
+        #expect(fixture.observedObjects.isEmpty)
+    }
+
+    @Test @MainActor
     func slowSystemQueriesLeaveTheMainThreadFreeAndCoalesceRefreshes() async {
         let reader = AudioPlaybackProcessReaderFixture()
         let fixture = AudioPlaybackMonitorFixture()
@@ -268,7 +352,7 @@ private final class AudioPlaybackMixerBackendStub: ApplicationVolumeMixing {
     var requests: [ApplicationVolumeRequest] = []
 
     func start() {}
-    func stop() { requests = []; playingApplications = [] }
+    func stop(waitForHardware: Bool) { requests = []; playingApplications = [] }
     func apply(
         _ requests: [ApplicationVolumeRequest], retryingApplication: String?,
         completion: @escaping @MainActor ([String: ApplicationVolumeFailure]) -> Void
@@ -291,6 +375,7 @@ private final class AudioPlaybackMonitorFixture {
     var propertyEvents: [(AudioObjectPropertyAddress, AudioObjectPropertyListenerBlock)] = []
     var refreshEvents: [@MainActor @Sendable () -> Void] = []
     var cancelledRefreshes: Set<Int> = []
+    var sourceReads = 0
     let processesApplied: AsyncStream<AudioObjectID>
     private let appliedContinuation: AsyncStream<AudioObjectID>.Continuation
 
@@ -303,7 +388,10 @@ private final class AudioPlaybackMonitorFixture {
     func makeMonitor(readProcesses: AudioPlaybackMonitor.ProcessReading? = nil) -> AudioPlaybackMonitor {
         let readSources: AudioPlaybackMonitor.SourceReading?
         if readProcesses == nil {
-            readSources = { [unowned self] in (objects, sources) }
+            readSources = { [unowned self] in
+                sourceReads += 1
+                return (objects, sources)
+            }
         } else {
             readSources = nil
         }

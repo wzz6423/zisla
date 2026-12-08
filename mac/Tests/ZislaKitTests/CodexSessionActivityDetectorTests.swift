@@ -5,6 +5,39 @@ import Testing
 @testable import ZislaKit
 
 struct CodexSessionActivityDetectorTests {
+    @Test(arguments: ["codex", "gpt", "unrecognized", "unreadable"])
+    func sharedClientAncestorsAreReadOncePerScan(classification: String) {
+        let identifiers = Set(Int32(2_000)..<Int32(2_100))
+        var reads: [Int32: Int] = [:]
+        var rootPath = classification == "codex"
+            ? "/Applications/Codex.app/Contents/MacOS/Codex"
+            : classification == "gpt" ? "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT" : "/sbin/launchd"
+        let lookup: (Int32) -> (parentIdentifier: Int32, path: String)? = { identifier in
+            reads[identifier, default: 0] += 1
+            if identifiers.contains(identifier) { return (1_000, "/usr/bin/codex") }
+            if identifier == 1_000 { return (900, "/bin/zsh") }
+            if identifier == 900, classification != "unreadable" { return (0, rootPath) }
+            return nil
+        }
+
+        let providers = CodexSessionActivityDetector.clientProviders(for: identifiers, lookup: lookup)
+        let expected: AIProvider? = classification == "codex" ? .codex : classification == "gpt" ? .gpt : nil
+        #expect(providers == Dictionary(uniqueKeysWithValues: identifiers.compactMap { identifier in
+            expected.map { (identifier, $0) }
+        }))
+        #expect(reads.values.reduce(0, +) == 102, "One scan must query each shared ancestor only once")
+        #expect(reads.values.allSatisfy { $0 == 1 })
+
+        if classification == "codex" {
+            reads.removeAll()
+            rootPath = "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT"
+            let refreshed = CodexSessionActivityDetector.clientProviders(for: identifiers, lookup: lookup)
+            #expect(refreshed.count == identifiers.count)
+            #expect(Set(refreshed.values) == [.gpt], "Ancestor results must not survive into the next scan")
+            #expect(reads.values.reduce(0, +) == 102)
+        }
+    }
+
     @Test
     func detectsUnpairedTaskStartedAsRunningCodexTask() throws {
         let root = makeSessionsRoot()

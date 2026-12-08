@@ -16,6 +16,9 @@ final class MockFileManager: SystemMonitorFileManaging, @unchecked Sendable {
     var directoryErrors: [String: CocoaError.Code] = [:]
     var fileSystemAttributes: [String: [FileAttributeKey: Any]] = [:]
     var fileAttributes: [String: [FileAttributeKey: Any]] = [:]
+    var itemAttributeErrors: [String: NSError] = [:]
+    var cleanupFlags: [String: UInt32] = [:]
+    private var cleanupMetadataReads: [String: Int] = [:]
     var volumeCapacities: [String: (total: UInt64, available: UInt64)] = [:]
     var trashResults: [URL: Result<URL, Error>] = [:]
     var beforeTrash: (@Sendable (URL) -> Void)?
@@ -70,10 +73,29 @@ final class MockFileManager: SystemMonitorFileManaging, @unchecked Sendable {
     }
 
     func attributesOfItem(atPath path: String) throws -> [FileAttributeKey: Any] {
+        if let error = itemAttributeErrors[path] { throw error }
         guard let attrs = fileAttributes[path] else {
             throw NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError, userInfo: nil)
         }
         return attrs
+    }
+
+    func cleanupItemMetadata(atPath path: String) throws -> (flags: UInt32, isSpecialFile: Bool, owner: UInt32?, isInaccessibleDirectory: Bool) {
+        directoryReadLock.lock()
+        cleanupMetadataReads[path, default: 0] += 1
+        directoryReadLock.unlock()
+        if let error = itemAttributeErrors[path] { throw error }
+        let attributes = fileAttributes[path] ?? [:]
+        let type = attributes[.type] as? FileAttributeType
+        return (cleanupFlags[path] ?? 0, type != nil && type != .typeRegular && type != .typeDirectory,
+                (attributes[.ownerAccountID] as? NSNumber)?.uint32Value,
+                type == .typeDirectory && (attributes[.posixPermissions] as? NSNumber)?.intValue == 0o700)
+    }
+
+    func cleanupMetadataReadCount(atPath path: String) -> Int {
+        directoryReadLock.lock()
+        defer { directoryReadLock.unlock() }
+        return cleanupMetadataReads[path, default: 0]
     }
     func enumerator(
         at url: URL,
@@ -2279,6 +2301,7 @@ struct SystemMonitorServiceTests {
             let mock = MockFileManager()
             let file = mock.homeDirectory.appendingPathComponent("Library/Caches/com.example.cache")
             mock.existingPaths = [file.path]
+            mock.fileAttributes[file.path] = [.type: FileAttributeType.typeRegular]
             mock.trashResults[file] = .failure(error)
             let result: DiskCleanupResult
             if useCandidates {
@@ -2352,7 +2375,7 @@ struct SystemMonitorServiceTests {
     }
 
     @Test
-    func trashSelectedRecordsMissingFileFailure() {
+    func trashSelectedRecordsAnAlreadyAbsentFileWithoutClaimingFreedSpace() {
         let mock = MockFileManager()
         let missing = URL(fileURLWithPath: "/Users/test/Library/Caches/missing")
         mock.homeDirectory = URL(fileURLWithPath: "/Users/test")
@@ -2364,8 +2387,9 @@ struct SystemMonitorServiceTests {
         )
 
         #expect(result.successCount == 0)
-        #expect(result.failures.first?.message.contains("不存在") == true)
-        #expect(result.failures.first?.isPermissionDenied == false)
+        #expect(result.freedBytes == 0)
+        #expect(result.failures.isEmpty)
+        #expect(result.alreadyAbsentCount == 1)
     }
 
     // MARK: SystemMonitorService

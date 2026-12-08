@@ -7,6 +7,24 @@ import Testing
 struct AIStateMonitorActivityDetectorTests {
     private static let testPeriodicRefreshInterval: TimeInterval = 24 * 60 * 60
 
+    @Test(arguments: [false, true]) @MainActor
+    func activityScansReleaseTemporaryObjectsBeforePublishing(fails: Bool) {
+        let directory = monitorTempDirectory("autorelease-bound")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let detector = AutoreleasingActivityDetector(fails: fails)
+        let monitor = AIStateMonitor(directoryURL: directory, activityDetectors: [detector])
+
+        autoreleasepool {
+            for _ in 0..<100 {
+                monitor.reload(includeUsageSamples: false)
+                #expect(detector.counter.live == 0, "Each activity scan must release its temporary Foundation objects")
+                #expect(monitor.state.tasks.isEmpty)
+                #expect(monitor.errorDescription == nil)
+            }
+            #expect(detector.counter.peak == 256, "Temporary object lifetime must stay bounded to one detector pass")
+        }
+    }
+
     @Test @MainActor
     func defaultActivityRefreshAvoidsHighFrequencyDirectoryScans() {
         #expect(AIStateMonitor.defaultDetectorRefreshInterval == 60)
@@ -763,6 +781,38 @@ struct AIStateMonitorActivityDetectorTests {
                 "A growing log must publish updates while writes continue")
         writer.cancel()
         _ = await writer.result
+    }
+}
+
+private final class ActivityObjectLifetimeCounter {
+    var live = 0
+    var peak = 0
+}
+
+private final class ActivityTemporaryObject: NSObject {
+    private let counter: ActivityObjectLifetimeCounter
+
+    init(_ counter: ActivityObjectLifetimeCounter) {
+        self.counter = counter
+        counter.live += 1
+        counter.peak = max(counter.peak, counter.live)
+    }
+
+    deinit { counter.live -= 1 }
+}
+
+private final class AutoreleasingActivityDetector: AIActivityDetecting {
+    let counter = ActivityObjectLifetimeCounter()
+    let fails: Bool
+
+    init(fails: Bool) { self.fails = fails }
+
+    func activeTasks() throws -> [AIProgressTask] {
+        for _ in 0..<256 {
+            _ = Unmanaged.passRetained(ActivityTemporaryObject(counter)).autorelease()
+        }
+        if fails { throw CocoaError(.fileReadNoPermission) }
+        return []
     }
 }
 
