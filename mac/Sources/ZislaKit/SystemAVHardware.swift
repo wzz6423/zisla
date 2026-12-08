@@ -259,9 +259,11 @@ public enum SystemAVHardware {
     ) -> Bool? {
         var unknown = false
         for object in objects {
+            let isRunning = running(object)
+            if isRunning == false { continue }
             let process = pid(object)
             if process == currentPID { continue }
-            guard process != nil, let isRunning = running(object) else {
+            guard process != nil, let isRunning else {
                 unknown = true
                 continue
             }

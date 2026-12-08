@@ -34,6 +34,11 @@ De overdrachtsbak opent de HTTP-listener bij het starten van delen. De listener 
 ## Toestand en gelijktijdigheid
 
 - AppKit, SwiftUI-toestand en vensterbediening blijven op `MainActor`.
+- Opschoning sluit tegen verwijderen beschermde items, communicatiebestanden zoals sockets en ontoegankelijke mappen van andere accounts uit. Volledige schijftoegang heft deze beperkingen niet op. Beschermde mappen worden niet recursief geleegd; echte toegangsfouten blijven zichtbaar.
+- Bij afsluiten worden typestatistieken en activiteiten van het dagoverzicht opgeslagen zonder te wachten op een geblokkeerde hardwarestop van de app-mixer. Mixing uitschakelen terwijl zisla open blijft herstelt de weergave voordat de handeling terugkeert.
+- Achtergrondbewaking opent de dekselsensor en maakt de animatielaag alleen als de dekselanimatie aanstaat; uitschakelen of sessiepauze stopt het pollen. Mediadetectie en app-mixing delen één afspeelmonitor. Inactieve audioprocessen slaan microfoon-PID-opvragingen over.
+- Opschoning registreert bevestigde ontbrekende items zonder het aantal verplaatste items of vrijgemaakte bytes te verhogen. Een onderbroken verplaatsing naar de prullenmand wordt eenmaal herhaald na controle van de oorspronkelijke bestandsidentiteit en geschiktheid. Machtigingsfouten blijven fouten.
+- De debug-LaunchAgent start met `make run` of `make update`, herstart na abnormaal afsluiten en blijft gestopt na succesvol afsluiten. `make stop` verwijdert nog steeds de beheerde runtimebronnen.
 - `CodexSessionActivityDetector` controleert elk gedeeld voorouderproces eenmaal per scan. Resultaten gaan niet mee naar de volgende scan, zodat proceswijzigingen opnieuw worden gecontroleerd.
 - Na een fout bij bestandstoegang controleert de opschoning de huidige volledige schijftoegang. Alleen geweigerde of nog niet aangevraagde toegang opent de machtigingsassistent; bij verleende toegang of onbekende status blijft de fout zonder nieuwe aanvraag behouden.
 - `AIStateMonitor` geeft tijdelijke Foundation-objecten vrij na elke uitvoering van een activiteitsdetector, ook bij fouten. Detectieresultaten en bewaakte paden blijven daarna beschikbaar.

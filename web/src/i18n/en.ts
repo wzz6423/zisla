@@ -590,8 +590,11 @@ export const en: SiteContent = {
       "In Settings → System Information, enable “Separate”, “Merged” (two rows), or both. “Combined Status Icon” groups battery, Wi-Fi and a live metric; click it to open system monitoring. Custom-position islands can show these icons instead of the menu bar.",
       "In Settings → Network, enable an http, https, socks5 or socks5h proxy for AI CLI commands and update checks, dependency components and recommended-tool management, and media downloads. Connection status tests the proxy host and port.",
       "Choose Quit at the bottom of the Settings sidebar. Pending typing statistics and Daily Briefing activity are saved before closing. If saving fails, the app stays open so you can retry.",
-      "AI activity monitoring releases temporary memory after each detector pass, including failed passes.",
-      "If cleanup encounters an access error, it checks the current Full Disk Access status before showing the authorization helper. An existing grant does not trigger another request; file errors remain visible in cleanup results."
+      "AI activity monitoring releases temporary memory after each detector pass, including failed passes. Disabled lid animations stop sensor polling; media detection and the application mixer share playback monitoring.",
+      "Cleanup skips confirmed missing items and retries an interrupted Trash move once after safety checks. Access failures remain visible.",
+      "Cleanup excludes deletion-protected items, communication files such as sockets, and inaccessible directories owned by another account. Full Disk Access does not remove these restrictions. Protected directories are not emptied recursively; actual access failures remain visible.",
+      "If cleanup encounters an access error, it checks the current Full Disk Access status before showing the authorization helper. An existing grant does not trigger another request; file errors remain visible in cleanup results.",
+      "Quit saves typing statistics and Daily Briefing activity before closing, without waiting for a blocked application-mixer hardware stop. Turning off mixing while zisla stays open still restores playback before returning."
     ]
   },
   download: {

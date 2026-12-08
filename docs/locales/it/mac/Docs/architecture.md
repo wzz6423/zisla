@@ -34,6 +34,11 @@ La vaschetta apre il listener HTTP all'avvio della condivisione. Il listener si 
 ## Stato e concorrenza
 
 - AppKit, stato SwiftUI e gestione delle finestre restano su `MainActor`.
+- La pulizia esclude elementi protetti dalla cancellazione, file di comunicazione come socket e cartelle inaccessibili di altri account. L’accesso completo al disco non elimina queste restrizioni. Le cartelle protette non vengono svuotate ricorsivamente; gli errori di accesso reali restano visibili.
+- All’uscita vengono salvate le statistiche di digitazione e le attività del riepilogo giornaliero senza attendere un arresto hardware bloccato del mixer. Disattivare il mixaggio mentre zisla resta aperto ripristina comunque la riproduzione prima del termine dell’operazione.
+- Il monitoraggio in background apre il sensore del coperchio e crea il livello di animazione solo quando l’animazione è attiva; disattivarla o sospendere la sessione interrompe il polling. Rilevamento multimediale e mixaggio delle app condividono un monitor di riproduzione. I processi audio inattivi saltano le richieste PID del microfono.
+- La pulizia registra gli elementi di cui è confermata l’assenza senza aumentare il numero di elementi spostati o i byte liberati. Uno spostamento interrotto nel Cestino viene ritentato una sola volta dopo la verifica dell’identità originale del file e dell’idoneità alla pulizia. Gli errori di autorizzazione restano errori.
+- Il LaunchAgent di debug parte con `make run` o `make update`, riparte dopo uscite anomale e resta fermo dopo un’uscita riuscita. `make stop` continua a rimuovere le risorse gestite.
 - `CodexSessionActivityDetector` interroga ogni processo antenato condiviso una volta per scansione. I risultati non passano alla scansione successiva, che verifica nuovamente i cambiamenti dei processi.
 - Dopo un errore di accesso a un file, la pulizia verifica l’accesso completo al disco attuale. Solo un accesso negato o non ancora richiesto apre l’assistente; un’autorizzazione concessa o uno stato sconosciuto mantiene l’errore senza una nuova richiesta.
 - `AIStateMonitor` rilascia gli oggetti Foundation temporanei dopo ogni esecuzione di un rilevatore di attività, anche in caso di errore. I risultati e i percorsi monitorati restano disponibili dopo il rilascio.

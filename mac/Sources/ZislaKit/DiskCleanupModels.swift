@@ -185,11 +185,13 @@ public struct DiskCleanupResult: Equatable, Sendable {
     public var successCount: Int
     public var freedBytes: UInt64
     public var failures: [DiskCleanupFailure]
+    public var alreadyAbsentCount: Int
 
-    public init(successCount: Int, freedBytes: UInt64, failures: [DiskCleanupFailure]) {
+    public init(successCount: Int, freedBytes: UInt64, failures: [DiskCleanupFailure], alreadyAbsentCount: Int = 0) {
         self.successCount = successCount
         self.freedBytes = freedBytes
         self.failures = failures
+        self.alreadyAbsentCount = alreadyAbsentCount
     }
 }
 

@@ -63,7 +63,7 @@ if home != "none":
     assert Path(home).parent == Path(sys.argv[4]) / "cache", "Profile must use the controlled cache directory"
     assert bundle == "dev.wzz.zisla.debug.fresh." + Path(home).suffix[1:], "Preferences and home must identify the same fresh launch"
     assert not any(Path(home).iterdir()), "Fresh launch must not copy existing data"
-assert agent["KeepAlive"] is True, "Automatic restarts must keep the same launch environment"
+assert agent["KeepAlive"] == {"SuccessfulExit": False}, "Only abnormal exits must restart with the same launch environment"
 if "TEST_EXPECT_PET_ROTATION" in os.environ:
     expected_interval = os.environ["TEST_EXPECT_PET_ROTATION"] or None
     assert agent["EnvironmentVariables"].get("ZISLA_DEBUG_PET_ROTATION_SECONDS") == expected_interval, "Pet rotation seconds must reach launchd and clear on the next normal launch"

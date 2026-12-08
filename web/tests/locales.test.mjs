@@ -358,15 +358,24 @@ test('settings quit persistence guidance is authored, rendered and documented in
 
 test('background memory and cleanup permission guidance is authored and rendered in every language', () => {
   assert.match(english.help.preferences[9], /releases temporary memory.*failed passes/);
-  assert.match(english.help.preferences[10], /current Full Disk Access.*existing grant.*file errors/);
+  assert.match(english.help.preferences[10], /confirmed missing items.*interrupted Trash move once.*Access failures/);
+  assert.match(english.help.preferences[11], /deletion-protected items.*Full Disk Access.*not emptied recursively/);
+  assert.match(english.help.preferences[12], /current Full Disk Access.*existing grant.*file errors/);
+  assert.match(english.help.preferences[13], /saves typing statistics.*without waiting.*still restores playback/);
   for (const locale of siteLocales) {
-    for (const index of [9, 10]) {
+    for (const index of [9, 10, 11, 12, 13]) {
       const authored = authoredCatalogs.get(locale)?.help?.preferences?.[index];
       assert.equal(typeof authored, 'string', `${locale}: authors preference ${index}`);
       assert.ok(authored.trim(), `${locale}: nonempty preference ${index}`);
       assert.equal(authored, site.getSiteContent(locale).help.preferences[index], `${locale}: no preference fallback`);
       if (locale !== 'en') assert.notEqual(authored, english.help.preferences[index], `${locale}: translated preference`);
       assert.ok(renderHelpInMemory(locale).html.includes(escapedText(authored)), `${locale}: renders preference`);
+      if (index === 11 || index === 13) {
+        const architecture = locale === 'en' ? 'mac/Docs/architecture.md'
+          : locale === 'zh-Hans' ? 'mac/Docs/architecture.zh-CN.md' : `docs/locales/${locale}/mac/Docs/architecture.md`;
+        assert.ok(readFileSync(new URL(`../../${architecture}`, import.meta.url), 'utf8').includes(authored),
+          `${locale}: documents quit hardware handling`);
+      }
     }
   }
 });

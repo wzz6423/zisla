@@ -34,6 +34,11 @@ The shelf opens an incoming HTTP listener only when the user starts sharing. It 
 ## State and concurrency
 
 - AppKit, SwiftUI state, and window control stay on `MainActor`.
+- Cleanup excludes deletion-protected items, communication files such as sockets, and inaccessible directories owned by another account. Full Disk Access does not remove these restrictions. Protected directories are not emptied recursively; actual access failures remain visible.
+- Quit saves typing statistics and Daily Briefing activity before closing, without waiting for a blocked application-mixer hardware stop. Turning off mixing while zisla stays open still restores playback before returning.
+- Background monitoring opens the lid sensor and creates the animation overlay only when the lid animation is enabled; disabling it or suspending the session stops polling. Media detection and application mixing share one playback monitor, and inactive audio processes skip microphone PID lookups.
+- Cleanup treats a confirmed missing item as already absent, without adding to moved-item counts or freed bytes. An interrupted Trash move retries once only after rechecking the original file identity and cleanup eligibility. Permission failures remain failures.
+- The debug LaunchAgent starts with `make run` or `make update`, restarts after abnormal exits, and stays stopped after a successful Quit. `make stop` still removes its managed runtime resources.
 - `CodexSessionActivityDetector` resolves each shared process ancestor once per scan. Results do not survive into the next scan, so process changes are checked again.
 - Cleanup checks the current Full Disk Access status after a file access failure. Only denied or not-yet-requested access opens the authorization helper; existing grants and unknown states retain the file error without another request.
 - `AIStateMonitor` releases temporary Foundation objects after each activity detector pass, including failed passes. Detector results and watched paths remain available after the release.

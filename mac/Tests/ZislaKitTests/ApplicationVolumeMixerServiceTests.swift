@@ -530,7 +530,7 @@ private final class ApplicationVolumeBackendStub: ApplicationVolumeMixing {
     private var completions: [@MainActor ([String: ApplicationVolumeFailure]) -> Void] = []
 
     func start() { startCount += 1 }
-    func stop() { stopCount += 1; playingApplications = [] }
+    func stop(waitForHardware: Bool) { stopCount += 1; playingApplications = [] }
     func apply(
         _ requests: [ApplicationVolumeRequest], retryingApplication: String?,
         completion: @escaping @MainActor ([String: ApplicationVolumeFailure]) -> Void

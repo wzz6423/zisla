@@ -34,6 +34,11 @@ Die Übergabeablage öffnet den HTTP-Listener erst beim Start der Freigabe. Er b
 ## Status und Nebenläufigkeit
 
 - AppKit, SwiftUI-Status und Fenstersteuerung bleiben auf `MainActor`.
+- Die Bereinigung schließt löschgeschützte Elemente, Kommunikationsdateien wie Sockets und unzugängliche Verzeichnisse anderer Konten aus. Festplattenvollzugriff hebt diese Einschränkungen nicht auf. Geschützte Verzeichnisse werden nicht rekursiv geleert; tatsächliche Zugriffsfehler bleiben sichtbar.
+- Beim Beenden werden Tippstatistiken und Aktivitäten des Tagesberichts gespeichert, ohne auf einen blockierten Hardware-Stopp des App-Mixers zu warten. Wird das Mixing bei laufendem zisla ausgeschaltet, wird die Wiedergabe weiterhin vor der Rückkehr wiederhergestellt.
+- Die Hintergrundüberwachung öffnet den Deckelsensor und erstellt die Animationsebene nur bei aktivierter Deckelanimation; Deaktivierung oder Sitzungspause stoppt die Abfragen. Medienerkennung und App-Mixing teilen einen Wiedergabemonitor. Inaktive Audioprozesse überspringen Mikrofon-PID-Abfragen.
+- Die Bereinigung erfasst nachweislich fehlende Elemente, ohne die Anzahl verschobener Elemente oder freigegebener Bytes zu erhöhen. Ein unterbrochener Papierkorbvorgang wird einmal wiederholt, nachdem die ursprüngliche Dateiidentität und Bereinigungsberechtigung erneut geprüft wurden. Berechtigungsfehler bleiben Fehler.
+- Der Debug-LaunchAgent startet mit `make run` oder `make update`, startet nach abnormalem Beenden neu und bleibt nach erfolgreichem Beenden gestoppt. `make stop` entfernt weiterhin die verwalteten Laufzeitressourcen.
 - `CodexSessionActivityDetector` prüft jeden gemeinsamen Vorfahrenprozess einmal pro Scan. Ergebnisse werden nicht in den nächsten Scan übernommen, sodass Prozessänderungen erneut geprüft werden.
 - Nach einem Dateizugriffsfehler prüft die Bereinigung den aktuellen Festplattenvollzugriff. Nur verweigerter oder noch nicht angefragter Zugriff öffnet den Berechtigungsassistenten; bei vorhandener Freigabe oder unbekanntem Status bleibt der Dateifehler ohne neue Anfrage erhalten.
 - `AIStateMonitor` gibt temporäre Foundation-Objekte nach jedem Durchlauf eines Aktivitätsdetektors frei, auch bei Fehlern. Erkennungsergebnisse und überwachte Pfade bleiben danach verfügbar.

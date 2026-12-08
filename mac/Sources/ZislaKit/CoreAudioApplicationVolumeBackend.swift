@@ -250,7 +250,7 @@ final class CoreAudioApplicationVolumeBackend: ApplicationVolumeMixing {
         }
     }
 
-    func stop() {
+    func stop(waitForHardware: Bool = true) {
         guard isRunning else { return }
         isRunning = false
         generation &+= 1
@@ -268,8 +268,11 @@ final class CoreAudioApplicationVolumeBackend: ApplicationVolumeMixing {
         wakeObserver = nil
         rebuildRequested = false
         let store = self.store
-        // This dedicated serial queue drains pending controls before playback is restored.
-        queue.sync { store.stop() }
+        if waitForHardware {
+            queue.sync { store.stop() }
+        } else {
+            queue.async { store.stop() }
+        }
         playingApplications = []
     }
 

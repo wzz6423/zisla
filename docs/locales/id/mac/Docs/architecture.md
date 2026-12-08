@@ -34,6 +34,11 @@ Baki membuka listener HTTP saat pengguna mulai berbagi. Listener terikat ke alam
 ## Status dan konkurensi
 
 - AppKit, status SwiftUI, dan kontrol jendela tetap pada `MainActor`.
+- Pembersihan mengecualikan item terlindung dari penghapusan, berkas komunikasi seperti soket, dan direktori tidak dapat diakses milik akun lain. Akses Disk Penuh tidak menghapus batasan ini. Direktori terlindung tidak dikosongkan secara rekursif; kegagalan akses nyata tetap terlihat.
+- Saat keluar, statistik pengetikan dan aktivitas ringkasan harian disimpan tanpa menunggu penghentian perangkat keras mixer aplikasi yang macet. Menonaktifkan mixer saat zisla tetap terbuka masih memulihkan pemutaran sebelum operasi selesai.
+- Pemantauan latar belakang membuka sensor tutup dan membuat lapisan animasi hanya saat animasi tutup aktif; menonaktifkannya atau menangguhkan sesi menghentikan polling. Deteksi media dan pencampuran aplikasi berbagi satu pemantau pemutaran. Proses audio tidak aktif melewati kueri PID mikrofon.
+- Pembersihan mencatat item yang dipastikan tidak ada tanpa menambah jumlah item dipindahkan atau byte dibebaskan. Pemindahan ke Sampah yang terinterupsi dicoba ulang sekali setelah identitas berkas asli dan kelayakan pembersihan diperiksa kembali. Kegagalan izin tetap dilaporkan sebagai kegagalan.
+- LaunchAgent debug dimulai dengan `make run` atau `make update`, memulai ulang setelah keluar tidak normal, dan tetap berhenti setelah keluar berhasil. `make stop` tetap menghapus sumber daya terkelola.
 - `CodexSessionActivityDetector` memeriksa setiap proses leluhur bersama satu kali per pemindaian. Hasil tidak dibawa ke pemindaian berikutnya agar perubahan proses diperiksa kembali.
 - Setelah akses berkas gagal, pembersihan memeriksa status Akses Disk Penuh saat ini. Asisten izin hanya dibuka jika akses ditolak atau belum pernah diminta; izin yang sudah diberikan dan status tidak diketahui mempertahankan kesalahan tanpa permintaan baru.
 - `AIStateMonitor` melepaskan objek Foundation sementara setelah setiap proses detektor aktivitas, termasuk saat gagal. Hasil deteksi dan jalur yang dipantau tetap tersedia setelah pelepasan.

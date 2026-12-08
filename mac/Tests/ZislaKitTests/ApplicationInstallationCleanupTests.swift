@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Testing
 
@@ -256,6 +257,39 @@ struct ApplicationInstallationCleanupTests {
         #expect(result.freedBytes == 0)
         #expect(result.failures.map(\.url) == [old])
         #expect(fixture.files.existingPaths.contains(old.path))
+    }
+
+    @Test
+    func interruptedTrashDoesNotRetryAnApplicationThatStartedRunning() throws {
+        let fixture = try InstallationCleanupFixture()
+        defer { fixture.remove() }
+        _ = try fixture.application(name: "Google Chrome.app", version: "10.0")
+        let old = try fixture.application(name: "Google Chrome 2.app", version: "9.0")
+        let candidates = SystemDiskCleanup.scanCandidates(fileManager: fixture.files, kinds: [.applicationResidual])
+        fixture.files.fileAttributes[old.path]?[.systemNumber] = NSNumber(value: 1)
+        fixture.files.fileAttributes[old.path]?[.systemFileNumber] = NSNumber(value: 42)
+        fixture.files.fileAttributes[old.path]?[.creationDate] = Date(timeIntervalSince1970: 100)
+        let files = fixture.files
+        let executable = old.appendingPathComponent("Contents/MacOS/Chrome")
+        files.beforeTrash = { _ in files.applicationProcesses = [executable.path] }
+        fixture.files.trashResults[old] = .failure(NSError(domain: NSPOSIXErrorDomain, code: Int(EINTR)))
+        let result = SystemDiskCleanup.trashSelected(candidates: candidates, fileManager: fixture.files)
+        #expect(result.successCount == 0 && result.failures.count == 1)
+        #expect(fixture.files.trashedURLs == [old] && fixture.files.existingPaths.contains(old.path))
+    }
+
+    @Test
+    func disappearedApplicationCopyIsCountedBeforeInstallationRescan() throws {
+        let fixture = try InstallationCleanupFixture()
+        defer { fixture.remove() }
+        _ = try fixture.application(name: "Google Chrome.app", version: "10.0")
+        let old = try fixture.application(name: "Google Chrome 2.app", version: "9.0")
+        let candidates = SystemDiskCleanup.scanCandidates(fileManager: fixture.files, kinds: [.applicationResidual])
+        fixture.files.existingPaths.remove(old.path)
+        fixture.files.fileAttributes[old.path] = nil
+        let result = SystemDiskCleanup.trashSelected(candidates: candidates, fileManager: fixture.files)
+        #expect(result.alreadyAbsentCount == 1 && result.failures.isEmpty)
+        #expect(result.successCount == 0 && result.freedBytes == 0 && fixture.files.trashedURLs.isEmpty)
     }
 
     @Test

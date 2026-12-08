@@ -34,6 +34,11 @@ Le plateau ouvre une écoute HTTP au démarrage du partage. Elle se lie à une a
 ## État et concurrence
 
 - AppKit, l'état SwiftUI et le contrôle des fenêtres restent sur `MainActor`.
+- Le nettoyage exclut les éléments protégés contre la suppression, les fichiers de communication tels que les sockets et les dossiers inaccessibles d’autres comptes. L’accès complet au disque ne lève pas ces restrictions. Les dossiers protégés ne sont pas vidés récursivement ; les erreurs d’accès réelles restent visibles.
+- Quitter enregistre les statistiques de frappe et les activités du bilan quotidien sans attendre un arrêt matériel bloqué du mixeur d’applications. Désactiver le mixage pendant que zisla reste ouvert rétablit toujours la lecture avant la fin de l’opération.
+- La surveillance en arrière-plan ouvre le capteur du couvercle et crée la couche d’animation uniquement si l’animation est activée ; sa désactivation ou la suspension de session arrête les sondages. La détection multimédia et le mixage des applications partagent un moniteur de lecture. Les processus audio inactifs ignorent les requêtes PID du microphone.
+- Le nettoyage signale les éléments dont l’absence est confirmée sans augmenter le nombre d’éléments déplacés ni les octets libérés. Un déplacement interrompu vers la corbeille est retenté une seule fois après vérification de l’identité originale du fichier et de son admissibilité. Les erreurs d’autorisation restent des erreurs.
+- Le LaunchAgent de débogage démarre avec `make run` ou `make update`, redémarre après une sortie anormale et reste arrêté après une fermeture réussie. `make stop` supprime toujours les ressources gérées.
 - `CodexSessionActivityDetector` interroge chaque processus ancêtre commun une fois par analyse. Les résultats ne sont pas conservés pour l’analyse suivante, qui vérifie à nouveau les changements de processus.
 - Après un échec d’accès à un fichier, le nettoyage vérifie l’accès complet au disque actuel. Seul un accès refusé ou non encore demandé ouvre l’assistant ; un accès accordé ou un état inconnu conserve l’erreur sans nouvelle demande.
 - `AIStateMonitor` libère les objets Foundation temporaires après chaque passage d’un détecteur d’activité, même en cas d’échec. Les résultats et les chemins surveillés restent disponibles après cette libération.

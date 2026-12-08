@@ -34,6 +34,11 @@ Raf, kullanıcı paylaşımı başlatınca HTTP dinleyicisini açar. Dinleyici W
 ## Durum ve eşzamanlılık
 
 - AppKit, SwiftUI durumu ve pencere denetimi `MainActor` üzerinde kalır.
+- Temizlik, silmeye karşı korunan öğeleri, soket gibi iletişim dosyalarını ve başka hesapların erişilemeyen dizinlerini dışlar. Tam Disk Erişimi bu kısıtlamaları kaldırmaz. Korunan dizinler özyinelemeli olarak boşaltılmaz; gerçek erişim hataları görünür kalır.
+- Çıkışta yazma istatistikleri ve Günlük Özet etkinlikleri kaydedilir; uygulama mikserinin takılan donanım durdurması beklenmez. zisla açıkken miksajı kapatmak, işlem dönmeden önce oynatmayı geri yüklemeye devam eder.
+- Arka plan izleme, kapak sensörünü ve animasyon katmanını yalnızca kapak animasyonu açıkken oluşturur; kapatmak veya oturumu askıya almak sorgulamayı durdurur. Medya algılama ve uygulama miksajı tek oynatma izleyicisini paylaşır. Etkin olmayan ses süreçleri mikrofon PID sorgularını atlar.
+- Temizlik, yokluğu doğrulanan öğeleri taşınan öğe sayısına veya boşaltılan baytlara eklemeden kaydeder. Kesintiye uğrayan Çöp Kutusu taşıması, özgün dosya kimliği ve temizleme uygunluğu yeniden denetlendikten sonra bir kez yinelenir. İzin hataları hata olarak kalır.
+- Debug LaunchAgent `make run` veya `make update` ile başlar, anormal çıkışlardan sonra yeniden başlar ve başarılı çıkıştan sonra durur. `make stop` yönetilen çalışma kaynaklarını kaldırmaya devam eder.
 - `CodexSessionActivityDetector`, her ortak üst süreci tarama başına bir kez sorgular. Sonuçlar sonraki taramaya taşınmaz; böylece süreç değişiklikleri yeniden kontrol edilir.
 - Dosya erişimi başarısız olunca temizlik mevcut Tam Disk Erişimi durumunu kontrol eder. Yardımcı yalnızca erişim reddedilmişse veya henüz istenmemişse açılır; verilmiş izinler ve bilinmeyen durumlar yeni istek olmadan dosya hatasını korur.
 - `AIStateMonitor`, başarısız olanlar da dahil her etkinlik algılayıcısı çalışmasından sonra geçici Foundation nesnelerini serbest bırakır. Algılama sonuçları ve izlenen yollar serbest bırakma sonrasında kullanılabilir kalır.

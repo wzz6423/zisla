@@ -34,6 +34,11 @@ La bandeja abre la escucha HTTP al iniciar el uso compartido. Vincula una direcc
 ## Estado y concurrencia
 
 - AppKit, estado SwiftUI y control de ventanas permanecen en `MainActor`.
+- La limpieza excluye elementos protegidos contra el borrado, archivos de comunicación como sockets y directorios inaccesibles de otras cuentas. El acceso total al disco no elimina estas restricciones. Los directorios protegidos no se vacían recursivamente; los errores de acceso reales siguen visibles.
+- Al salir se guardan las estadísticas de escritura y las actividades del informe diario sin esperar una detención bloqueada del hardware del mezclador. Si se desactiva la mezcla mientras zisla sigue abierto, la reproducción se restaura antes de finalizar la operación.
+- La supervisión en segundo plano abre el sensor de tapa y crea la capa de animación solo cuando la animación está activada; desactivarla o suspender la sesión detiene el sondeo. La detección multimedia y la mezcla de aplicaciones comparten un monitor de reproducción. Los procesos de audio inactivos omiten las consultas PID del micrófono.
+- La limpieza registra los elementos cuya ausencia está confirmada sin aumentar el número de elementos movidos ni los bytes liberados. Un traslado interrumpido a la papelera se reintenta una sola vez después de verificar la identidad original del archivo y su elegibilidad. Los errores de permisos siguen siendo errores.
+- El LaunchAgent de depuración se inicia con `make run` o `make update`, reinicia tras salidas anormales y permanece detenido tras una salida correcta. `make stop` sigue eliminando los recursos administrados.
 - `CodexSessionActivityDetector` consulta cada proceso antecesor compartido una vez por análisis. Los resultados no pasan al siguiente análisis, que vuelve a comprobar los cambios de procesos.
 - Tras un fallo de acceso a un archivo, la limpieza comprueba el acceso total al disco actual. Solo un permiso denegado o aún no solicitado abre el asistente; los permisos concedidos y los estados desconocidos conservan el error sin otra solicitud.
 - `AIStateMonitor` libera los objetos temporales de Foundation tras cada ejecución de un detector de actividad, incluso si falla. Los resultados y las rutas vigiladas siguen disponibles después.

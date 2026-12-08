@@ -563,6 +563,37 @@ struct CoreAudioApplicationVolumeBackendTests {
     }
 
     @Test
+    func quittingDoesNotWaitForBlockedAudioHardware() {
+        let fixture = ApplicationVolumeBackendFixture()
+        let defaults = ApplicationVolumePlaybackDefaultsFixture()
+        defaults.store.set(["music": ["volume": 0.5, "isMuted": false]],
+                           forKey: ApplicationVolumeMixerService.preferencesKey)
+        let service = Self.service(fixture, sources: [Self.source("music", pids: [101])], defaults: defaults.store)
+        let enteredStop = DispatchSemaphore(value: 0)
+        let releaseStop = DispatchSemaphore(value: 0)
+        fixture.hardware.beforeStopIO = {
+            enteredStop.signal()
+            _ = releaseStop.wait(timeout: .now() + .seconds(3))
+        }
+        service.start()
+        fixture.flush()
+
+        service.stop(waitForHardware: false)
+        #expect(enteredStop.wait(timeout: .now() + .seconds(3)) == .success)
+        #expect(fixture.hardware.liveIO.count == 1, "Quit must return while AudioDeviceStop is still blocked")
+        #expect(fixture.properties.active.isEmpty)
+        #expect(!fixture.watchdog.entries.isEmpty && !fixture.playback.entries.isEmpty)
+        #expect(fixture.watchdog.entries.allSatisfy { $0.cancelled })
+        #expect(fixture.playback.entries.allSatisfy { $0.cancelled })
+
+        service.stop(waitForHardware: false)
+        releaseStop.signal()
+        fixture.flush()
+        #expect(fixture.hardware.events.filter { $0.hasPrefix("stopIO:") }.count == 1)
+        #expect(fixture.hardware.liveTaps.isEmpty && fixture.hardware.liveAggregates.isEmpty && fixture.hardware.liveIO.isEmpty)
+    }
+
+    @Test
     func anOldWatchdogFailureCannotOverwriteASuccessfulUserRetry() {
         let fixture = ApplicationVolumeBackendFixture()
         defer { fixture.stop() }
