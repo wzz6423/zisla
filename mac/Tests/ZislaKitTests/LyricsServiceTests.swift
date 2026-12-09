@@ -203,8 +203,8 @@ struct LyricsServiceArtistMetadataTests {
         LyricsServiceStubURLProtocol.reset()
         LyricsServiceStubURLProtocol.responsesByPath = [
             "/api/search": (200, Data("[]".utf8)),
-            "/api/search/get/web": (200, Data(#"{"result":"encrypted"}"#.utf8)),
-            "/soso/fcgi-bin/client_search_cp": (
+            "/api/cloudsearch/pc": (200, Data(#"{"result":{"songs":[]}}"#.utf8)),
+            "/soso/fcgi-bin/search_for_qq_cp": (
                 200,
                 Data(#"{"code":0,"data":{"song":{"list":[{"songname":"遗书 (Live)","songmid":"002h3U6X3MIY09","interval":277,"singer":[{"name":"张碧晨"},{"name":"周震南"}]}]}}}"#.utf8)
             ),
@@ -274,8 +274,8 @@ struct LyricsServiceArtistMetadataTests {
         LyricsServiceStubURLProtocol.reset()
         LyricsServiceStubURLProtocol.responsesByPath = [
             "/api/search": (200, Data("[]".utf8)),
-            "/api/search/get/web": (200, Data(#"{"result":"encrypted"}"#.utf8)),
-            "/soso/fcgi-bin/client_search_cp": (status, Data("invalid JSON".utf8)),
+            "/api/cloudsearch/pc": (200, Data(#"{"result":{"songs":[]}}"#.utf8)),
+            "/soso/fcgi-bin/search_for_qq_cp": (status, Data("invalid JSON".utf8)),
         ]
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [LyricsServiceStubURLProtocol.self]
@@ -303,12 +303,57 @@ struct LyricsServiceArtistMetadataTests {
     }
 
     @Test
+    func selectsQQMusicTrackWhenQueryAlreadyIncludesMultipleArtists() throws {
+        let data = Data(
+            #"{"code":0,"data":{"song":{"list":[{"songname":"遗书 (Live)","songmid":"002h3U6X3MIY09","interval":277,"singer":[{"name":"张碧晨"},{"name":"周震南"}]}]}}}"#.utf8
+        )
+
+        let selection = try LyricsService.selectQQMusicTrack(
+            from: data,
+            title: "遗书 (Live)",
+            artist: "张碧晨 / 周震南",
+            duration: 277
+        )
+
+        #expect(selection?.songID == "002h3U6X3MIY09")
+        #expect(selection?.artistName == "张碧晨, 周震南")
+    }
+
+    @Test
+    func loadsFullArtistAndLyricsFromNetEaseCloudSearchSchemaWhenQQMusicFails() async {
+        LyricsServiceStubURLProtocol.reset()
+        LyricsServiceStubURLProtocol.responsesByPath = [
+            "/api/search": (200, Data("[]".utf8)),
+            "/api/cloudsearch/pc": (
+                200,
+                Data(#"{"result":{"songs":[{"id":3392551011,"name":"遗书(Live)","dt":277724,"ar":[{"name":"张碧晨"},{"name":"周震南"}]}]}}"#.utf8)
+            ),
+            "/api/song/lyric": (
+                200,
+                Data(#"{"code":200,"lrc":{"lyric":"[00:24.16]平常不过的夜晚"}}"#.utf8)
+            ),
+            "/soso/fcgi-bin/search_for_qq_cp": (500, Data()),
+        ]
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [LyricsServiceStubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+
+        let result = await LyricsService(session: session).lyrics(
+            title: "遗书 (Live)", artist: "张碧晨", duration: 277
+        )
+
+        #expect(result.artistName == "张碧晨, 周震南")
+        #expect(result.lyrics?.currentLine(at: 25) == "平常不过的夜晚")
+    }
+
+    @Test
     func loadsSynchronizedLyricsAndFullArtistFromQQMusicWhenOtherProvidersMiss() async throws {
         LyricsServiceStubURLProtocol.reset()
         LyricsServiceStubURLProtocol.responsesByPath = [
             "/api/search": (200, Data("[]".utf8)),
-            "/api/search/get/web": (200, Data(#"{"result":"encrypted"}"#.utf8)),
-            "/soso/fcgi-bin/client_search_cp": (
+            "/api/cloudsearch/pc": (200, Data(#"{"result":{"songs":[]}}"#.utf8)),
+            "/soso/fcgi-bin/search_for_qq_cp": (
                 200,
                 Data(
                     #"{"code":0,"data":{"song":{"list":[{"songname":"遗书 (Live)","songmid":"002h3U6X3MIY09","interval":277,"singer":[{"name":"张碧晨"},{"name":"周震南"}]}]}}}"#.utf8
@@ -340,8 +385,8 @@ struct LyricsServiceArtistMetadataTests {
         LyricsServiceStubURLProtocol.reset()
         LyricsServiceStubURLProtocol.responsesByPath = [
             "/api/search": (200, Data("[]".utf8)),
-            "/api/search/get/web": (200, Data(#"{"result":"encrypted"}"#.utf8)),
-            "/soso/fcgi-bin/client_search_cp": (
+            "/api/cloudsearch/pc": (200, Data(#"{"result":{"songs":[]}}"#.utf8)),
+            "/soso/fcgi-bin/search_for_qq_cp": (
                 200,
                 Data(#"{"code":0,"data":{"song":{"list":[{"songname":"遗书 (Live)","songmid":"002h3U6X3MIY09","interval":277,"singer":[{"name":"张碧晨"},{"name":"周震南"}]}]}}}"#.utf8)
             ),
@@ -372,8 +417,8 @@ struct LyricsServiceArtistMetadataTests {
                     """.utf8
                 )
             ),
-            "/api/search/get/web": (200, Data(#"{"result":{"songs":[]}}"#.utf8)),
-            "/soso/fcgi-bin/client_search_cp": (503, Data("{}".utf8)),
+            "/api/cloudsearch/pc": (200, Data(#"{"result":{"songs":[]}}"#.utf8)),
+            "/soso/fcgi-bin/search_for_qq_cp": (503, Data("{}".utf8)),
         ]
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [LyricsServiceStubURLProtocol.self]
@@ -384,7 +429,7 @@ struct LyricsServiceArtistMetadataTests {
         #expect(result.lyrics == nil)
         #expect(result.artistName == "张碧晨, 周震南")
         #expect(LyricsServiceStubURLProtocol.requestedPaths() == [
-            "/api/search", "/api/search/get/web", "/soso/fcgi-bin/client_search_cp",
+            "/api/search", "/api/cloudsearch/pc", "/soso/fcgi-bin/search_for_qq_cp",
         ])
     }
 }

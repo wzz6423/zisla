@@ -1888,6 +1888,7 @@ public final class NowPlayingService: ObservableObject {
             lyricsTask = nil
             lyricsIdentity = identity
             resolvedLyrics = embedded
+            resolvedArtist = nil
             return
         }
 

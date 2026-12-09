@@ -109,7 +109,12 @@ actor LyricsService {
             var id: Int
             var name: String
             var duration: Double?
-            var artists: [Artist]
+            var dt: Double?
+            var artists: [Artist]?
+            var ar: [Artist]?
+
+            var durationMilliseconds: Double? { duration ?? dt }
+            var resolvedArtists: [Artist] { artists ?? ar ?? [] }
         }
 
         var result: Result?
@@ -214,7 +219,7 @@ actor LyricsService {
         artist: String,
         duration: Double?
     ) async -> LyricsSearchResult? {
-        var components = URLComponents(string: "https://c.y.qq.com/soso/fcgi-bin/client_search_cp")
+        var components = URLComponents(string: "https://c.y.qq.com/soso/fcgi-bin/search_for_qq_cp")
         components?.queryItems = [
             URLQueryItem(name: "w", value: "\(title) \(artist)"),
             URLQueryItem(name: "format", value: "json"),
@@ -284,8 +289,11 @@ actor LyricsService {
         let normalizedTitle = normalized(title)
         let normalizedArtist = normalized(artist)
         let matches = (response.data?.song?.list ?? []).filter { song in
-            normalized(song.songname) == normalizedTitle
-                && song.singer.contains { normalized($0.name) == normalizedArtist }
+            let artistNames = song.singer.map(\.name)
+            let artistMatches = normalized(artistNames.joined()) == normalizedArtist
+                || artistNames.contains { normalized($0) == normalizedArtist }
+            return normalized(song.songname) == normalizedTitle
+                && artistMatches
                 && durationMatches(song.interval, expected: duration)
         }
         let selected = matches.min { lhs, rhs in
@@ -306,7 +314,7 @@ actor LyricsService {
         artist: String,
         duration: Double?
     ) async -> LyricsSearchResult {
-        var search = URLComponents(string: "https://music.163.com/api/search/get/web")
+        var search = URLComponents(string: "https://music.163.com/api/cloudsearch/pc")
         search?.queryItems = [
             URLQueryItem(name: "s", value: "\(title) \(artist)"),
             URLQueryItem(name: "type", value: "1"),
@@ -423,19 +431,19 @@ actor LyricsService {
         let normalizedTitle = normalized(title)
         let normalizedArtist = normalized(artist)
         let matches = (response.result?.songs ?? []).filter { song in
-            let artistNames = song.artists.map(\.name)
+            let artistNames = song.resolvedArtists.map(\.name)
             let artistMatches = normalized(artistNames.joined()) == normalizedArtist
                 || artistNames.contains { normalized($0) == normalizedArtist }
             return normalized(song.name) == normalizedTitle
                 && artistMatches
-                && durationMatches(song.duration.map { $0 / 1_000 }, expected: duration)
+                && durationMatches(song.durationMilliseconds.map { $0 / 1_000 }, expected: duration)
         }
         guard let selected = matches.min(by: { lhs, rhs in
-            durationDistance(lhs.duration.map { $0 / 1_000 }, expected: duration)
-                < durationDistance(rhs.duration.map { $0 / 1_000 }, expected: duration)
+            durationDistance(lhs.durationMilliseconds.map { $0 / 1_000 }, expected: duration)
+                < durationDistance(rhs.durationMilliseconds.map { $0 / 1_000 }, expected: duration)
         }) else { return nil }
 
-        let artistName = selected.artists.map(\.name)
+        let artistName = selected.resolvedArtists.map(\.name)
             .joined(separator: ", ")
         return NetEaseSongSelection(
             songID: selected.id,

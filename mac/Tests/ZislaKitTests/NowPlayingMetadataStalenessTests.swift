@@ -847,6 +847,90 @@ struct NowPlayingMetadataStalenessTests {
         #expect(service.snapshot?.lyrics == nil)
     }
 
+    @Test
+    func switchingTracksClearsPreviousResolvedArtistAndLyricsImmediatelyAndLoadsNextTrack() async throws {
+        var first = snapshot(
+            sourceBundleIdentifier: "com.tencent.QQMusicMac",
+            sourcePID: 2_000_101,
+            sourceIconData: nil
+        )
+        first.title = "遗书 (Live)"
+        first.artist = "张碧晨"
+        first.duration = 277
+        let service = NowPlayingService(loadLyrics: { title, _, _ in
+            if title == "遗书 (Live)" {
+                return LyricsSearchResult(
+                    lyrics: SyncedLyrics(lines: [.init(time: 24, text: "平常不过的夜晚")]),
+                    artistName: "张碧晨, 周震南"
+                )
+            }
+            return LyricsSearchResult(
+                lyrics: SyncedLyrics(lines: [.init(time: 10, text: "新歌曲歌词")]),
+                artistName: "新歌手A, 新歌手B"
+            )
+        }, initialRemoteSnapshot: first, iconCache: emptyIconCache())
+        defer { service.stop() }
+
+        service.resolveSnapshot(from: [])
+        let firstTask = try #require(service.lyricsTask)
+        await firstTask.value
+        #expect(service.snapshot?.artist == "张碧晨, 周震南")
+        #expect(service.snapshot?.lyrics?.currentLine(at: 25) == "平常不过的夜晚")
+
+        let next = try #require(MediaRemoteAdapterClient.decodeNowPlayingInfo(Data("""
+        {"title":"下一首","artist":"新歌手A","duration":210,"playing":true,
+         "processIdentifier":2000101,"bundleIdentifier":"com.tencent.QQMusicMac"}
+        """.utf8)))
+        service.consumeAdapterPayload(next, from: [])
+
+        #expect(service.snapshot?.title == "下一首")
+        #expect(service.snapshot?.artist == "新歌手A")
+        #expect(service.snapshot?.lyrics == nil)
+
+        let nextTask = try #require(service.lyricsTask)
+        await nextTask.value
+        #expect(service.snapshot?.artist == "新歌手A, 新歌手B")
+        #expect(service.snapshot?.lyrics?.currentLine(at: 12) == "新歌曲歌词")
+    }
+
+    @Test
+    func switchingToEmbeddedLyricsClearsPreviousResolvedArtist() async throws {
+        var first = snapshot(
+            sourceBundleIdentifier: "com.tencent.QQMusicMac",
+            sourcePID: 2_000_101,
+            sourceIconData: nil
+        )
+        first.title = "遗书 (Live)"
+        first.artist = "张碧晨"
+        first.duration = 277
+        let service = NowPlayingService(loadLyrics: { _, _, _ in
+            LyricsSearchResult(lyrics: nil, artistName: "张碧晨, 周震南")
+        }, initialRemoteSnapshot: first, iconCache: emptyIconCache())
+        defer { service.stop() }
+
+        service.resolveSnapshot(from: [])
+        let firstTask = try #require(service.lyricsTask)
+        await firstTask.value
+        #expect(service.snapshot?.artist == "张碧晨, 周震南")
+
+        var embeddedTrack = snapshot(
+            sourceBundleIdentifier: "com.apple.Music",
+            sourcePID: 2_000_102,
+            sourceIconData: nil,
+            lyrics: SyncedLyrics(lines: [.init(time: 0, text: "内嵌歌词")])
+        )
+        embeddedTrack.title = "本地曲目"
+        embeddedTrack.artist = "本地歌手"
+        service.applyLyrics(to: &embeddedTrack)
+
+        var sameTrackWithoutEmbedded = embeddedTrack
+        sameTrackWithoutEmbedded.lyrics = nil
+        service.applyLyrics(to: &sameTrackWithoutEmbedded)
+
+        #expect(sameTrackWithoutEmbedded.artist == "本地歌手")
+        #expect(sameTrackWithoutEmbedded.lyrics?.currentLine(at: 1) == "内嵌歌词")
+    }
+
     private func audioFallback() -> NowPlayingSnapshot {
         NowPlayingSnapshot(
             title: "Google Chrome",
