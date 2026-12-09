@@ -675,7 +675,7 @@ struct ToolboxTimerCard: View {
 
     @ViewBuilder
     private var mechanicalTimerControls: some View {
-        let startIconColor: Color = engine.phase == .running ? .primary : Color.zislaSuccess
+        let startIconColor: Color = engine.phase == .running ? Color.zislaWarning : Color.zislaSuccess
         if compact {
             let buttonShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
             HStack(spacing: 6) {
@@ -686,7 +686,7 @@ struct ToolboxTimerCard: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 28)
                         .contentShape(buttonShape)
-                        .background { IslandButtonSurface(shape: buttonShape, fill: Color.fillControl) }
+                        .background(Color.fillControl, in: buttonShape)
                 }
                 .buttonStyle(IslandPlainButtonStyle())
                 .clipShape(buttonShape)
@@ -696,12 +696,12 @@ struct ToolboxTimerCard: View {
 
                 Button(action: cancel) {
                     Image(systemName: "xmark")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.zislaError)
                         .font(.system(size: 10, weight: .semibold))
                         .frame(maxWidth: .infinity)
                         .frame(height: 28)
                         .contentShape(buttonShape)
-                        .background { IslandButtonSurface(shape: buttonShape, fill: Color.fillControl) }
+                        .background(Color.fillControl, in: buttonShape)
                 }
                 .buttonStyle(IslandPlainButtonStyle())
                 .clipShape(buttonShape)
@@ -727,7 +727,7 @@ struct ToolboxTimerCard: View {
                     .frame(maxWidth: .infinity)
                     .frame(height: 30)
                     .contentShape(leftShape)
-                    .background { IslandButtonSurface(shape: leftShape, fill: Color.fillControl) }
+                    .background(Color.fillControl, in: leftShape)
                 }
                 .buttonStyle(IslandPlainButtonStyle())
                 .clipShape(leftShape)
@@ -740,14 +740,14 @@ struct ToolboxTimerCard: View {
                         HStack(spacing: 4) {
                             Image(systemName: "xmark")
                                 .font(.system(size: 9.5, weight: .bold))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.zislaError)
                             Text(AppLocalization.text("取消"))
                         }
                         .font(.system(size: 11, weight: .semibold))
                         .frame(maxWidth: .infinity)
                         .frame(height: 30)
                         .contentShape(rightShape)
-                        .background { IslandButtonSurface(shape: rightShape, fill: Color.fillControl) }
+                        .background(Color.fillControl, in: rightShape)
                     }
                     .buttonStyle(IslandPlainButtonStyle())
                     .clipShape(rightShape)
