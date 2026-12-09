@@ -742,7 +742,7 @@ export const es = createCatalog({
       },
       network: {
         question: '¿zisla se conecta a Internet?',
-        answer: 'El tiempo, las actualizaciones firmadas, las descargas que inicias y la limpieza de voz remota opcional usan la red cuando hace falta. La detección de enlaces es local. El modelo local corrige el texto después de la transcripción; el reconocimiento de voz de Apple puede seguir usando la red, según el idioma y la compatibilidad del sistema. Al activar el seguimiento de cuotas de IA también se consultan los servicios de los proveedores elegidos.',
+        answer: 'El tiempo, las actualizaciones firmadas, las descargas que inicias y la limpieza de voz remota opcional usan la red cuando hace falta. Si faltan letras sincronizadas, se envían el título y el artista actuales a LRCLIB; si no hay coincidencias, también se consulta NetEase Cloud Music, Kuwo Music, Kugou Music y QQ Music para obtener letras y los créditos completos de artistas. La detección de enlaces es local. El modelo local corrige el texto después de la transcripción; el reconocimiento de voz de Apple puede seguir usando la red, según el idioma y la compatibilidad del sistema. Al activar el seguimiento de cuotas de IA también se consultan los servicios de los proveedores elegidos.',
       },
       multiDisplay: {
         question: '¿zisla admite varias pantallas?',

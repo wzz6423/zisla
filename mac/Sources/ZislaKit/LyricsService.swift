@@ -1,7 +1,8 @@
+import CryptoKit
 import Foundation
 
 public struct SyncedLyrics: Equatable, Sendable {
-    public struct Line: Equatable, Sendable {
+    public struct Line: Codable, Equatable, Sendable {
         public var time: Double
         public var text: String
 
@@ -109,7 +110,12 @@ actor LyricsService {
             var id: Int
             var name: String
             var duration: Double?
-            var artists: [Artist]
+            var dt: Double?
+            var artists: [Artist]?
+            var ar: [Artist]?
+
+            var durationMilliseconds: Double? { duration ?? dt }
+            var resolvedArtists: [Artist] { artists ?? ar ?? [] }
         }
 
         var result: Result?
@@ -124,9 +130,119 @@ actor LyricsService {
         var lrc: Lyrics?
     }
 
-    private let session: URLSession
+    private struct KuwoSearchResponse: Decodable, Sendable {
+        struct Song: Decodable, Sendable {
+            enum CodingKeys: String, CodingKey {
+                case songName = "SONGNAME"
+                case artist = "ARTIST"
+                case duration = "DURATION"
+                case musicRID = "MUSICRID"
+            }
 
-    init(session: URLSession? = nil) {
+            var songName: String?
+            var artist: String?
+            var duration: String?
+            var musicRID: String?
+        }
+
+        var abslist: [Song]?
+    }
+
+    private struct KuwoLyricsResponse: Decodable, Sendable {
+        struct Payload: Decodable, Sendable {
+            struct Entry: Decodable, Sendable {
+                var time: String
+                var lineLyric: String
+            }
+
+            var lrclist: [Entry]?
+        }
+
+        var code: Int?
+        var data: Payload?
+    }
+
+    struct KuwoTrackSelection: Sendable {
+        var musicID: String
+        var artistName: String
+    }
+
+    private struct KugouSearchResponse: Decodable, Sendable {
+        struct Candidate: Decodable, Sendable {
+            var id: String
+            var accesskey: String
+            var song: String?
+            var singer: String?
+            var duration: Double?
+        }
+
+        var candidates: [Candidate]?
+    }
+
+    private struct KugouDownloadResponse: Decodable, Sendable {
+        var content: String?
+    }
+
+    struct KugouTrackSelection: Sendable {
+        var id: String
+        var accessKey: String
+        var artistName: String?
+    }
+
+    private struct QQMusicSearchResponse: Decodable, Sendable {
+        struct Payload: Decodable, Sendable {
+            struct Song: Decodable, Sendable {
+                struct Artist: Decodable, Sendable {
+                    var name: String
+                }
+
+                var songname: String
+                var songmid: String
+                var singer: [Artist]
+                var interval: Double?
+            }
+
+            struct SongList: Decodable, Sendable {
+                var list: [Song]?
+            }
+
+            var song: SongList?
+        }
+
+        var code: Int
+        var data: Payload?
+    }
+
+    private struct QQMusicLyricsResponse: Decodable, Sendable {
+        var code: Int?
+        var retcode: Int?
+        var lyric: String?
+    }
+
+    struct QQMusicTrackSelection: Sendable {
+        var songID: String
+        var artistName: String
+    }
+
+    private struct CachedLyricsRecord: Codable, Sendable {
+        var artistName: String?
+        var lines: [SyncedLyrics.Line]
+    }
+
+    typealias LocalLookup = @Sendable (String, String, String?) async -> LyricsSearchResult?
+
+    private static let maxLocalLRCBytes = 512 * 1024
+
+    private let session: URLSession
+    private let cacheDirectory: URL?
+    private let localLookup: LocalLookup
+    private var memoryCache: [String: LyricsSearchResult] = [:]
+
+    init(
+        session: URLSession? = nil,
+        cacheDirectory: URL? = AppPaths.lyricsCache,
+        localLookup: LocalLookup? = nil
+    ) {
         if let session {
             self.session = session
         } else {
@@ -135,35 +251,491 @@ actor LyricsService {
             configuration.timeoutIntervalForResource = 12
             self.session = URLSession(configuration: configuration)
         }
+        self.cacheDirectory = cacheDirectory
+        self.localLookup = localLookup ?? Self.readLocalPlayerLyrics
     }
 
-    func lyrics(title: String, artist: String, duration: Double?) async -> LyricsSearchResult {
+    func lyrics(
+        title: String,
+        artist: String,
+        duration: Double?,
+        sourceBundleIdentifier: String? = nil
+    ) async -> LyricsSearchResult {
+        let cacheKey = Self.cacheKey(title: title, artist: artist, duration: duration)
+        if let cached = cachedResult(forKey: cacheKey) {
+            return cached
+        }
+
+        let localResult = await localLookup(title, artist, sourceBundleIdentifier)
+        if let localResult, localResult.lyrics != nil {
+            storeCache(localResult, forKey: cacheKey)
+            return localResult
+        }
+
         var components = URLComponents(string: "https://lrclib.net/api/search")
         components?.queryItems = [
             URLQueryItem(name: "track_name", value: title),
             URLQueryItem(name: "artist_name", value: artist),
         ]
-        guard let url = components?.url else {
-            return await netEaseLyrics(title: title, artist: artist, duration: duration)
+
+        var lrclibSelection: LyricsSearchResult?
+        if let url = components?.url {
+            do {
+                let (data, response) = try await session.data(from: url)
+                if let http = response as? HTTPURLResponse,
+                   http.statusCode == 200 {
+                    let selection = try Self.selectLyricsTrack(
+                        from: data,
+                        title: title,
+                        artist: artist,
+                        duration: duration
+                    )
+                    if selection.lyrics != nil {
+                        let resolved = LyricsSearchResult(
+                            lyrics: selection.lyrics,
+                            artistName: selection.artistName ?? localResult?.artistName
+                        )
+                        storeCache(resolved, forKey: cacheKey)
+                        return resolved
+                    }
+                    lrclibSelection = selection
+                }
+            } catch {}
         }
 
+        async let kuwoResult = kuwoLyrics(title: title, artist: artist, duration: duration)
+        async let netEaseResult = netEaseLyrics(title: title, artist: artist, duration: duration)
+        async let kugouResult = kugouLyrics(title: title, artist: artist, duration: duration)
+        async let qqMusicResult = qqMusicLyrics(title: title, artist: artist, duration: duration)
+        let (kuwo, netEase, kugou, qqMusic) = await (kuwoResult, netEaseResult, kugouResult, qqMusicResult)
+
+        let resolved = LyricsSearchResult(
+            lyrics: kuwo?.lyrics ?? netEase.lyrics ?? kugou?.lyrics ?? qqMusic?.lyrics,
+            artistName: kuwo?.artistName
+                ?? netEase.artistName
+                ?? qqMusic?.artistName
+                ?? lrclibSelection?.artistName
+                ?? kugou?.artistName
+                ?? localResult?.artistName
+        )
+        if resolved.lyrics != nil {
+            storeCache(resolved, forKey: cacheKey)
+        }
+        return resolved
+    }
+
+    private func cachedResult(forKey key: String) -> LyricsSearchResult? {
+        if let cached = memoryCache[key] {
+            return cached
+        }
+        guard let cacheDirectory else { return nil }
+        let fileURL = cacheDirectory.appendingPathComponent("\(key).json", isDirectory: false)
+        guard let data = try? Data(contentsOf: fileURL),
+              let record = try? JSONDecoder().decode(CachedLyricsRecord.self, from: data),
+              !record.lines.isEmpty else { return nil }
+        let result = LyricsSearchResult(
+            lyrics: SyncedLyrics(lines: record.lines),
+            artistName: record.artistName
+        )
+        memoryCache[key] = result
+        return result
+    }
+
+    private func storeCache(_ result: LyricsSearchResult, forKey key: String) {
+        guard let lyrics = result.lyrics, !lyrics.lines.isEmpty else { return }
+        memoryCache[key] = result
+        guard let cacheDirectory else { return }
+        let record = CachedLyricsRecord(artistName: result.artistName, lines: lyrics.lines)
+        guard let data = try? JSONEncoder().encode(record) else { return }
+        try? FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
+        let fileURL = cacheDirectory.appendingPathComponent("\(key).json", isDirectory: false)
+        try? data.write(to: fileURL, options: .atomic)
+    }
+
+    nonisolated static func cacheKey(title: String, artist: String, duration: Double?) -> String {
+        let roundedDuration = duration.map { String(Int($0.rounded())) } ?? "nil"
+        let raw = "\(normalized(title))|\(normalized(artist))|\(roundedDuration)"
+        return SHA256.hash(data: Data(raw.utf8))
+            .map { String(format: "%02x", $0) }
+            .joined()
+    }
+
+    nonisolated static func readLocalLRCFile(nextToAudioPath audioPath: String) -> SyncedLyrics? {
+        let trimmed = audioPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let lrcURL = URL(fileURLWithPath: trimmed)
+            .deletingPathExtension()
+            .appendingPathExtension("lrc")
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: lrcURL.path),
+              (attributes[.type] as? FileAttributeType) == .typeRegular,
+              let size = attributes[.size] as? Int,
+              size > 0, size <= maxLocalLRCBytes,
+              let data = try? Data(contentsOf: lrcURL),
+              let content = String(data: data, encoding: .utf8) else { return nil }
+        return SyncedLyrics.parse(content)
+    }
+
+    nonisolated static func parseLocalPlayerOutput(
+        _ output: String,
+        expectedTitle: String,
+        readSidecar: (String) -> SyncedLyrics? = readLocalLRCFile(nextToAudioPath:)
+    ) -> LyricsSearchResult? {
+        let fields = output.components(separatedBy: "\u{001F}")
+        guard fields.count >= 2 else { return nil }
+        let trackTitle = fields[0].trimmingCharacters(in: .whitespacesAndNewlines)
+        guard normalized(trackTitle) == normalized(expectedTitle) else { return nil }
+        let artistText = fields[1].trimmingCharacters(in: .whitespacesAndNewlines)
+        let artistName = artistText.isEmpty ? nil : artistText
+        let embeddedLyrics = fields.count >= 3 ? SyncedLyrics.parse(fields[2]) : nil
+        let sidecarLyrics = embeddedLyrics ?? (fields.count >= 4 ? readSidecar(fields[3]) : nil)
+        guard sidecarLyrics != nil || artistName != nil else { return nil }
+        return LyricsSearchResult(lyrics: sidecarLyrics, artistName: artistName)
+    }
+
+    nonisolated private static func readLocalPlayerLyrics(
+        title: String,
+        artist _: String,
+        bundleIdentifier: String?
+    ) async -> LyricsSearchResult? {
+        let scriptSource: String
+        switch bundleIdentifier {
+        case "com.apple.Music":
+            scriptSource = """
+            tell application "Music"
+                if player state is not playing then return ""
+                set t to current track
+                set sep to ASCII character 31
+                set locPath to ""
+                try
+                    set locPath to POSIX path of (get location of t)
+                end try
+                set lrcText to ""
+                try
+                    set lrcText to (get lyrics of t)
+                end try
+                return (get name of t) & sep & (get artist of t) & sep & lrcText & sep & locPath
+            end tell
+            """
+        case "com.spotify.client":
+            scriptSource = """
+            tell application "Spotify"
+                if player state is not playing then return ""
+                set t to current track
+                set sep to ASCII character 31
+                return (get name of t) & sep & (get artist of t)
+            end tell
+            """
+        default:
+            return nil
+        }
+
+        let output = await Task.detached(priority: .utility) { () -> String? in
+            var error: NSDictionary?
+            return NSAppleScript(source: scriptSource)?.executeAndReturnError(&error).stringValue
+        }.value
+        guard let output, !output.isEmpty else { return nil }
+        return parseLocalPlayerOutput(output, expectedTitle: title)
+    }
+
+    private func kuwoLyrics(
+        title: String,
+        artist: String,
+        duration: Double?
+    ) async -> LyricsSearchResult? {
+        var components = URLComponents(string: "https://search.kuwo.cn/r.s")
+        components?.queryItems = [
+            URLQueryItem(name: "client", value: "kt"),
+            URLQueryItem(name: "all", value: "\(title) \(artist)"),
+            URLQueryItem(name: "pn", value: "0"),
+            URLQueryItem(name: "rn", value: "10"),
+            URLQueryItem(name: "vipver", value: "1"),
+            URLQueryItem(name: "show_copyright_off", value: "1"),
+            URLQueryItem(name: "newver", value: "1"),
+            URLQueryItem(name: "ft", value: "music"),
+            URLQueryItem(name: "cluster", value: "0"),
+            URLQueryItem(name: "strategy", value: "2012"),
+            URLQueryItem(name: "encoding", value: "utf8"),
+            URLQueryItem(name: "rformat", value: "json"),
+            URLQueryItem(name: "vermerge", value: "1"),
+            URLQueryItem(name: "mobi", value: "1"),
+        ]
+        guard let url = components?.url else { return nil }
+
+        let selection: KuwoTrackSelection
         do {
             let (data, response) = try await session.data(from: url)
-            if let http = response as? HTTPURLResponse,
-               http.statusCode == 200 {
-                let selection = try Self.selectLyricsTrack(
-                    from: data,
-                    title: title,
-                    artist: artist,
-                    duration: duration
-                )
-                if selection.lyrics != nil {
-                    return selection
-                }
-            }
-        } catch {}
+            guard let http = response as? HTTPURLResponse,
+                  http.statusCode == 200,
+                  let selected = try Self.selectKuwoTrack(
+                      from: data,
+                      title: title,
+                      artist: artist,
+                      duration: duration
+                  ) else { return nil }
+            selection = selected
+        } catch {
+            return nil
+        }
 
-        return await netEaseLyrics(title: title, artist: artist, duration: duration)
+        var lyricComponents = URLComponents(
+            string: "https://kuwo.cn/openapi/v1/www/lyric/getlyric"
+        )
+        lyricComponents?.queryItems = [
+            URLQueryItem(name: "musicId", value: selection.musicID),
+        ]
+        guard let lyricURL = lyricComponents?.url else {
+            return LyricsSearchResult(lyrics: nil, artistName: selection.artistName)
+        }
+        do {
+            let (lyricData, lyricResponse) = try await session.data(from: lyricURL)
+            guard let lyricHTTP = lyricResponse as? HTTPURLResponse,
+                  lyricHTTP.statusCode == 200 else {
+                return LyricsSearchResult(lyrics: nil, artistName: selection.artistName)
+            }
+            let lyrics = try Self.parseKuwoLyrics(from: lyricData)
+            return LyricsSearchResult(lyrics: lyrics, artistName: selection.artistName)
+        } catch {
+            return LyricsSearchResult(lyrics: nil, artistName: selection.artistName)
+        }
+    }
+
+    nonisolated static func selectKuwoTrack(
+        from data: Data,
+        title: String,
+        artist: String,
+        duration: Double?
+    ) throws -> KuwoTrackSelection? {
+        let response = try JSONDecoder().decode(KuwoSearchResponse.self, from: data)
+        let normalizedTitle = normalized(title)
+        let normalizedArtist = normalized(artist)
+        let matches = (response.abslist ?? []).compactMap { song -> (musicID: String, artistName: String, duration: Double?)? in
+            guard let songName = song.songName,
+                  let artistText = song.artist,
+                  let rawRID = song.musicRID else { return nil }
+            let musicID = rawRID.hasPrefix("MUSIC_") ? String(rawRID.dropFirst(6)) : rawRID
+            let songDuration = song.duration.flatMap(Double.init)
+            guard !musicID.isEmpty,
+                  normalized(songName) == normalizedTitle,
+                  artistMatches(artistText, query: normalizedArtist),
+                  durationMatches(songDuration, expected: duration) else { return nil }
+            let artistName = artistText
+                .split(separator: "&")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+                .joined(separator: ", ")
+            guard !artistName.isEmpty else { return nil }
+            return (musicID: musicID, artistName: artistName, duration: songDuration)
+        }
+        guard let selected = matches.min(by: { lhs, rhs in
+            durationDistance(lhs.duration, expected: duration)
+                < durationDistance(rhs.duration, expected: duration)
+        }) else { return nil }
+        return KuwoTrackSelection(musicID: selected.musicID, artistName: selected.artistName)
+    }
+
+    nonisolated static func parseKuwoLyrics(from data: Data) throws -> SyncedLyrics? {
+        let response = try JSONDecoder().decode(KuwoLyricsResponse.self, from: data)
+        guard response.code == nil || response.code == 200 else { return nil }
+        let lines = (response.data?.lrclist ?? []).compactMap { entry -> SyncedLyrics.Line? in
+            guard let time = Double(entry.time), time.isFinite, time >= 0 else { return nil }
+            let text = entry.lineLyric.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { return nil }
+            return SyncedLyrics.Line(time: time, text: text)
+        }
+        guard !lines.isEmpty else { return nil }
+        return SyncedLyrics(lines: lines)
+    }
+
+    private func kugouLyrics(
+        title: String,
+        artist: String,
+        duration: Double?
+    ) async -> LyricsSearchResult? {
+        var components = URLComponents(string: "https://lyrics.kugou.com/search")
+        var queryItems = [
+            URLQueryItem(name: "ver", value: "1"),
+            URLQueryItem(name: "man", value: "yes"),
+            URLQueryItem(name: "client", value: "mobi"),
+            URLQueryItem(name: "keyword", value: "\(artist) - \(title)"),
+        ]
+        if let duration, duration > 0 {
+            queryItems.append(URLQueryItem(name: "duration", value: "\(Int((duration * 1_000).rounded()))"))
+        }
+        components?.queryItems = queryItems
+        guard let url = components?.url else { return nil }
+
+        let selection: KugouTrackSelection
+        do {
+            let (data, response) = try await session.data(from: url)
+            guard let http = response as? HTTPURLResponse,
+                  http.statusCode == 200,
+                  let selected = try Self.selectKugouCandidate(
+                      from: data,
+                      title: title,
+                      artist: artist,
+                      duration: duration
+                  ) else { return nil }
+            selection = selected
+        } catch {
+            return nil
+        }
+
+        var downloadComponents = URLComponents(string: "https://lyrics.kugou.com/download")
+        downloadComponents?.queryItems = [
+            URLQueryItem(name: "ver", value: "1"),
+            URLQueryItem(name: "client", value: "pc"),
+            URLQueryItem(name: "id", value: selection.id),
+            URLQueryItem(name: "accesskey", value: selection.accessKey),
+            URLQueryItem(name: "fmt", value: "lrc"),
+            URLQueryItem(name: "charset", value: "utf8"),
+        ]
+        guard let downloadURL = downloadComponents?.url else {
+            return LyricsSearchResult(lyrics: nil, artistName: selection.artistName)
+        }
+        do {
+            let (lyricData, lyricResponse) = try await session.data(from: downloadURL)
+            guard let lyricHTTP = lyricResponse as? HTTPURLResponse,
+                  lyricHTTP.statusCode == 200 else {
+                return LyricsSearchResult(lyrics: nil, artistName: selection.artistName)
+            }
+            let lyrics = try Self.parseKugouLyrics(from: lyricData)
+            return LyricsSearchResult(lyrics: lyrics, artistName: selection.artistName)
+        } catch {
+            return LyricsSearchResult(lyrics: nil, artistName: selection.artistName)
+        }
+    }
+
+    nonisolated static func selectKugouCandidate(
+        from data: Data,
+        title: String,
+        artist: String,
+        duration: Double?
+    ) throws -> KugouTrackSelection? {
+        let response = try JSONDecoder().decode(KugouSearchResponse.self, from: data)
+        let normalizedTitle = normalized(title)
+        let normalizedArtist = normalized(artist)
+        let matches = (response.candidates ?? []).filter { candidate in
+            guard !candidate.id.isEmpty,
+                  !candidate.accesskey.isEmpty,
+                  let song = candidate.song,
+                  let singer = candidate.singer else { return false }
+            return normalized(song) == normalizedTitle
+                && artistMatches(singer, query: normalizedArtist)
+                && durationMatches(candidate.duration.map { $0 / 1_000 }, expected: duration)
+        }
+        guard let selected = matches.min(by: { lhs, rhs in
+            durationDistance(lhs.duration.map { $0 / 1_000 }, expected: duration)
+                < durationDistance(rhs.duration.map { $0 / 1_000 }, expected: duration)
+        }) else { return nil }
+        let trimmedSinger = selected.singer?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return KugouTrackSelection(
+            id: selected.id,
+            accessKey: selected.accesskey,
+            artistName: trimmedSinger?.isEmpty == false ? trimmedSinger : nil
+        )
+    }
+
+    nonisolated static func parseKugouLyrics(from data: Data) throws -> SyncedLyrics? {
+        let response = try JSONDecoder().decode(KugouDownloadResponse.self, from: data)
+        guard let encoded = response.content,
+              let decoded = Data(base64Encoded: encoded, options: .ignoreUnknownCharacters),
+              let text = String(data: decoded, encoding: .utf8) else { return nil }
+        return SyncedLyrics.parse(text)
+    }
+
+    private func qqMusicLyrics(
+        title: String,
+        artist: String,
+        duration: Double?
+    ) async -> LyricsSearchResult? {
+        var components = URLComponents(string: "https://c.y.qq.com/soso/fcgi-bin/search_for_qq_cp")
+        components?.queryItems = [
+            URLQueryItem(name: "w", value: "\(title) \(artist)"),
+            URLQueryItem(name: "format", value: "json"),
+            URLQueryItem(name: "p", value: "1"),
+            URLQueryItem(name: "n", value: "10"),
+        ]
+        guard let url = components?.url else { return nil }
+
+        var request = URLRequest(url: url)
+        request.setValue("https://y.qq.com/", forHTTPHeaderField: "Referer")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let selection: QQMusicTrackSelection
+        do {
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse,
+                  http.statusCode == 200,
+                  let selected = try Self.selectQQMusicTrack(
+                      from: data,
+                      title: title,
+                      artist: artist,
+                      duration: duration
+                  ) else { return nil }
+            selection = selected
+        } catch {
+            return nil
+        }
+
+        var lyricComponents = URLComponents(
+            string: "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg"
+        )
+        lyricComponents?.queryItems = [
+            URLQueryItem(name: "songmid", value: selection.songID),
+            URLQueryItem(name: "format", value: "json"),
+            URLQueryItem(name: "nobase64", value: "1"),
+        ]
+        guard let lyricURL = lyricComponents?.url else {
+            return LyricsSearchResult(lyrics: nil, artistName: selection.artistName)
+        }
+        var lyricRequest = URLRequest(url: lyricURL)
+        lyricRequest.setValue("https://y.qq.com/", forHTTPHeaderField: "Referer")
+        lyricRequest.setValue("application/json", forHTTPHeaderField: "Accept")
+        do {
+            let (lyricData, lyricResponse) = try await session.data(for: lyricRequest)
+            guard let lyricHTTP = lyricResponse as? HTTPURLResponse,
+                  lyricHTTP.statusCode == 200 else {
+                return LyricsSearchResult(lyrics: nil, artistName: selection.artistName)
+            }
+            let lyricPayload = try JSONDecoder().decode(QQMusicLyricsResponse.self, from: lyricData)
+            let lyrics = (lyricPayload.code == nil || lyricPayload.code == 0)
+                && (lyricPayload.retcode == nil || lyricPayload.retcode == 0)
+                ? SyncedLyrics.parse(lyricPayload.lyric)
+                : nil
+            return LyricsSearchResult(lyrics: lyrics, artistName: selection.artistName)
+        } catch {
+            return LyricsSearchResult(lyrics: nil, artistName: selection.artistName)
+        }
+    }
+
+    nonisolated static func selectQQMusicTrack(
+        from data: Data,
+        title: String,
+        artist: String,
+        duration: Double?
+    ) throws -> QQMusicTrackSelection? {
+        let response = try JSONDecoder().decode(QQMusicSearchResponse.self, from: data)
+        guard response.code == 0 else { return nil }
+        let normalizedTitle = normalized(title)
+        let normalizedArtist = normalized(artist)
+        let matches = (response.data?.song?.list ?? []).filter { song in
+            let artistNames = song.singer.map(\.name)
+            let artistMatches = normalized(artistNames.joined()) == normalizedArtist
+                || artistNames.contains { normalized($0) == normalizedArtist }
+            return normalized(song.songname) == normalizedTitle
+                && artistMatches
+                && durationMatches(song.interval, expected: duration)
+        }
+        let selected = matches.min { lhs, rhs in
+            durationDistance(lhs.interval, expected: duration)
+                < durationDistance(rhs.interval, expected: duration)
+        }
+        guard let selected,
+              !selected.songmid.isEmpty,
+              !selected.singer.isEmpty else { return nil }
+        return QQMusicTrackSelection(
+            songID: selected.songmid,
+            artistName: selected.singer.map(\.name).joined(separator: ", ")
+        )
     }
 
     private func netEaseLyrics(
@@ -171,7 +743,7 @@ actor LyricsService {
         artist: String,
         duration: Double?
     ) async -> LyricsSearchResult {
-        var search = URLComponents(string: "https://music.163.com/api/search/get/web")
+        var search = URLComponents(string: "https://music.163.com/api/cloudsearch/pc")
         search?.queryItems = [
             URLQueryItem(name: "s", value: "\(title) \(artist)"),
             URLQueryItem(name: "type", value: "1"),
@@ -239,10 +811,12 @@ actor LyricsService {
             normalized(candidate.trackName) == normalizedTitle
                 && artistMatches(candidate.artistName, query: normalizedArtist)
                 && durationMatches(candidate.duration, expected: duration)
-                && SyncedLyrics.parse(candidate.syncedLyrics) != nil
         }
         let selected = matches.min { lhs, rhs in
-            durationDistance(lhs.duration, expected: duration)
+            let lhsHasLyrics = SyncedLyrics.parse(lhs.syncedLyrics) != nil
+            let rhsHasLyrics = SyncedLyrics.parse(rhs.syncedLyrics) != nil
+            if lhsHasLyrics != rhsHasLyrics { return lhsHasLyrics }
+            return durationDistance(lhs.duration, expected: duration)
                 < durationDistance(rhs.duration, expected: duration)
         }
         return LyricsSearchResult(
@@ -286,19 +860,19 @@ actor LyricsService {
         let normalizedTitle = normalized(title)
         let normalizedArtist = normalized(artist)
         let matches = (response.result?.songs ?? []).filter { song in
-            let artistNames = song.artists.map(\.name)
+            let artistNames = song.resolvedArtists.map(\.name)
             let artistMatches = normalized(artistNames.joined()) == normalizedArtist
                 || artistNames.contains { normalized($0) == normalizedArtist }
             return normalized(song.name) == normalizedTitle
                 && artistMatches
-                && durationMatches(song.duration.map { $0 / 1_000 }, expected: duration)
+                && durationMatches(song.durationMilliseconds.map { $0 / 1_000 }, expected: duration)
         }
         guard let selected = matches.min(by: { lhs, rhs in
-            durationDistance(lhs.duration.map { $0 / 1_000 }, expected: duration)
-                < durationDistance(rhs.duration.map { $0 / 1_000 }, expected: duration)
+            durationDistance(lhs.durationMilliseconds.map { $0 / 1_000 }, expected: duration)
+                < durationDistance(rhs.durationMilliseconds.map { $0 / 1_000 }, expected: duration)
         }) else { return nil }
 
-        let artistName = selected.artists.map(\.name)
+        let artistName = selected.resolvedArtists.map(\.name)
             .joined(separator: ", ")
         return NetEaseSongSelection(
             songID: selected.id,
