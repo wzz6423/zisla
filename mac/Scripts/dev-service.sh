@@ -214,7 +214,8 @@ function start_service() {
   fi
   plutil -insert ProcessType -string Interactive "$LAUNCH_AGENT"
   plutil -insert RunAtLoad -bool true "$LAUNCH_AGENT"
-  plutil -insert KeepAlive -bool true "$LAUNCH_AGENT"
+  plutil -insert KeepAlive -dictionary "$LAUNCH_AGENT"
+  plutil -insert KeepAlive.SuccessfulExit -bool false "$LAUNCH_AGENT"
   plutil -insert ThrottleInterval -integer 10 "$LAUNCH_AGENT"
   plutil -insert StandardOutPath -string "$OUT_LOG" "$LAUNCH_AGENT"
   plutil -insert StandardErrorPath -string "$ERROR_LOG" "$LAUNCH_AGENT"

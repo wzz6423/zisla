@@ -635,6 +635,12 @@ commands = [
 compatibility = re.search(r"^      SWIFT_TEST_COMPATIBILITY_SUITES: '([^']+)'$", workflow, re.MULTILINE).group(1)
 assert re.fullmatch(compatibility, "ZislaTests.ScreenRecordingAudioDetachmentTests"), \
     "The full audio-detachment suite must run on the compatibility runner"
+decoder_step = re.search(r"^      - name: Check audio exports with a stalled decoder EOF\n((?:        [^\n]*\n)+)",
+    workflow, re.MULTILINE).group(1)
+assert re.search(r"^        if: matrix\.shard == 'compatibility'$", decoder_step, re.MULTILINE), \
+    "The injected audio-detachment tests must also run on the compatibility runner"
+assert "        run: zsh Tests/AudioDecoderTailTests.zsh\n" in decoder_step, \
+    "The compatibility runner must execute the complete decoder-tail regression"
 compatible_filter, primary_filter = re.findall(r"format\('([^']+)', env.SWIFT_TEST_COMPATIBILITY_SUITES\)", workflow)
 for entry in commands:
     if entry[:2] == ["zsh", "Scripts/swift-test-suites.sh"]:

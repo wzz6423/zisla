@@ -53,8 +53,8 @@ final class LidCloseController: NSObject {
     }
 
     private let settingsStore: FeatureSettingsStore
-    private let sensor = LidAngleSensor()
-    private let overlay = LidCloseOverlay()
+    private lazy var sensor = LidAngleSensor()
+    private var overlay: LidCloseOverlay?
 
     private var pollTimer: Timer?
     private var displayLink: CADisplayLink?
@@ -69,6 +69,7 @@ final class LidCloseController: NSObject {
     private var isEffectActive = false
     private var isSuspended = false
     private var isStarted = false
+    private var animationEnabled = false
     private var consecutiveFailedReads = 0
     private var preview: PreviewRun?
 
@@ -81,9 +82,8 @@ final class LidCloseController: NSObject {
         guard !isStarted else { return }
         isStarted = true
         isSuspended = false
-        resetMotionState()
-        observeSettings()
         observeSystemEvents()
+        observeSettings()
         applicationNotificationObservers.append(
             NotificationCenter.default.addObserver(
                 forName: .lidCloseAnimationPreview, object: nil, queue: .main
@@ -91,14 +91,6 @@ final class LidCloseController: NSObject {
                 MainActor.assumeIsolated { self?.runPreview() }
             }
         )
-        guard sensor.isAvailable else { return }
-        // Compiling the fragment shader at the trigger angle would delay the
-        // first frame, so the pipeline is built while the lid is still open.
-        if settingsStore.settings.lidCloseAnimationEnabled {
-            overlay.warmUp()
-        }
-        poll()
-        schedulePolling(interval: Tuning.idlePollInterval)
     }
 
     func stop() {
@@ -109,7 +101,8 @@ final class LidCloseController: NSObject {
         stopDisplayLink()
         captureTask?.cancel()
         captureTask = nil
-        overlay.dismiss(animated: false)
+        overlay?.dismiss(animated: false)
+        overlay = nil
         isEffectActive = false
         isSuspended = false
         resetMotionState()
@@ -127,10 +120,25 @@ final class LidCloseController: NSObject {
             .removeDuplicates()
             .sink { [weak self] enabled in
                 guard let self else { return }
-                if !enabled {
-                    self.endEffect(animated: true)
-                }
+                self.animationEnabled = enabled
+                self.reconcilePolling()
             }
+    }
+
+    private func reconcilePolling() {
+        guard isStarted, !isSuspended, animationEnabled else {
+            pollTimer?.invalidate()
+            pollTimer = nil
+            endEffect(animated: !isSuspended)
+            resetMotionState()
+            return
+        }
+        guard pollTimer == nil, sensor.isAvailable else { return }
+        resetMotionState()
+        if overlay == nil { overlay = LidCloseOverlay() }
+        overlay?.warmUp()
+        schedulePolling(interval: Tuning.idlePollInterval)
+        poll()
     }
 
     private func observeSystemEvents() {
@@ -173,11 +181,7 @@ final class LidCloseController: NSObject {
     }
 
     private func poll() {
-        guard !isSuspended, sensor.isAvailable else { return }
-        guard settingsStore.settings.lidCloseAnimationEnabled else {
-            endEffect(animated: true)
-            return
-        }
+        guard isStarted, !isSuspended, animationEnabled, sensor.isAvailable else { return }
         guard let angle = sensor.angle() else {
             consecutiveFailedReads += 1
             if isEffectActive, consecutiveFailedReads >= Tuning.failedReadLimit {
@@ -213,6 +217,10 @@ final class LidCloseController: NSObject {
     func runPreview() {
         guard isStarted, !isEffectActive, !isSuspended else { return }
         guard settingsStore.settings.lidCloseAnimationEnabled else { return }
+        if overlay == nil {
+            overlay = LidCloseOverlay()
+            overlay?.warmUp()
+        }
         let threshold = motion.tuning.thresholdAngle
         preview = PreviewRun(
             startedAt: CACurrentMediaTime(),
@@ -223,14 +231,14 @@ final class LidCloseController: NSObject {
     }
 
     /// Whether the overlay is on screen right now.
-    var isOverlayVisible: Bool { overlay.isVisible }
+    var isOverlayVisible: Bool { overlay?.isVisible == true }
 
     /// Hides the overlay once the screenshot frame is in, so the selection
     /// panels can present at once instead of waiting underneath it for the
     /// effect to end. The effect keeps running and the overlay returns when
     /// the screenshot session ends.
     func setOverlayHiddenForScreenshotSession(_ hidden: Bool) {
-        overlay.setHiddenForScreenshotSession(hidden)
+        overlay?.setHiddenForScreenshotSession(hidden)
     }
 
     private func beginEffect() {
@@ -252,7 +260,7 @@ final class LidCloseController: NSObject {
                 // The sweep starts once the picture is up, so the capture
                 // latency does not eat into it.
                 self.preview?.startedAt = CACurrentMediaTime()
-                self.overlay.present(
+                self.overlay?.present(
                     image: frame.cgImage,
                     on: screen,
                     startAngle: self.motion.tuning.thresholdAngle
@@ -273,7 +281,7 @@ final class LidCloseController: NSObject {
 
     private func startDisplayLink() {
         stopDisplayLink()
-        guard let window = overlay.hostWindow else { return }
+        guard let window = overlay?.hostWindow else { return }
         let link = window.displayLink(target: self, selector: #selector(step(_:)))
         link.add(to: .main, forMode: .common)
         lastFrameTime = CACurrentMediaTime()
@@ -308,31 +316,31 @@ final class LidCloseController: NSObject {
         let threshold = motion.tuning.thresholdAngle
         let progress = min(max((threshold - visualAngle) / Tuning.fullEffectSpan, 0), 1)
         // The geometry takes the lid angle itself, so only the blur saturates.
-        overlay.update(progress: progress, currentAngle: visualAngle)
+        overlay?.update(progress: progress, currentAngle: visualAngle)
     }
 
     private func endEffect(animated: Bool) {
-        guard isEffectActive || overlay.isVisible else { return }
+        guard isEffectActive || overlay?.isVisible == true else { return }
         isEffectActive = false
         preview = nil
         captureTask?.cancel()
         captureTask = nil
         stopDisplayLink()
-        overlay.dismiss(animated: animated)
+        overlay?.dismiss(animated: animated)
     }
 
     private func suspend() {
         isSuspended = true
-        endEffect(animated: false)
+        reconcilePolling()
     }
 
     private func resume() {
         isSuspended = false
-        resetMotionState()
+        reconcilePolling()
     }
 
     private func resetMotionState() {
-        let angle = sensor.angle()
+        let angle = isStarted && !isSuspended && animationEnabled ? sensor.angle() : nil
         motion.reset(angle: angle)
         consecutiveFailedReads = 0
         if let angle {

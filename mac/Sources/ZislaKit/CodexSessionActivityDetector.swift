@@ -633,11 +633,16 @@ public final class CodexSessionActivityDetector {
         lookup: (Int32) -> (parentIdentifier: Int32, path: String)?
     ) -> [Int32: AIProvider] {
         var providers: [Int32: AIProvider] = [:]
+        var resolvedAncestors: [Int32: AIProvider?] = [:]
         for processIdentifier in processIdentifiers {
             var currentIdentifier = processIdentifier
             var visited = Set<Int32>()
-            while visited.insert(currentIdentifier).inserted,
-                  let entry = lookup(currentIdentifier) {
+            while visited.insert(currentIdentifier).inserted {
+                if let resolved = resolvedAncestors[currentIdentifier] {
+                    providers[processIdentifier] = resolved
+                    break
+                }
+                guard let entry = lookup(currentIdentifier) else { break }
                 let command = entry.path.lowercased()
                 if command.contains("/chatgpt.app/") {
                     providers[processIdentifier] = .gpt
@@ -652,6 +657,9 @@ public final class CodexSessionActivityDetector {
                     break
                 }
                 currentIdentifier = entry.parentIdentifier
+            }
+            for ancestor in visited {
+                resolvedAncestors.updateValue(providers[processIdentifier], forKey: ancestor)
             }
         }
         return providers

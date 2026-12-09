@@ -38,6 +38,14 @@ De overdrachtsbak opent de HTTP-listener bij het starten van delen. De listener 
 ## Toestand en gelijktijdigheid
 
 - AppKit, SwiftUI-toestand en vensterbediening blijven op `MainActor`.
+- Opschoning sluit tegen verwijderen beschermde items, communicatiebestanden zoals sockets en ontoegankelijke mappen van andere accounts uit. Volledige schijftoegang heft deze beperkingen niet op. Beschermde mappen worden niet recursief geleegd; echte toegangsfouten blijven zichtbaar.
+- Bij afsluiten worden typestatistieken en activiteiten van het dagoverzicht opgeslagen zonder te wachten op een geblokkeerde hardwarestop van de app-mixer. Mixing uitschakelen terwijl zisla open blijft herstelt de weergave voordat de handeling terugkeert.
+- Achtergrondbewaking opent de dekselsensor en maakt de animatielaag alleen als de dekselanimatie aanstaat; uitschakelen of sessiepauze stopt het pollen. Mediadetectie en app-mixing delen één afspeelmonitor. Inactieve audioprocessen slaan microfoon-PID-opvragingen over.
+- Opschoning registreert bevestigde ontbrekende items zonder het aantal verplaatste items of vrijgemaakte bytes te verhogen. Een onderbroken verplaatsing naar de prullenmand wordt eenmaal herhaald na controle van de oorspronkelijke bestandsidentiteit en geschiktheid. Machtigingsfouten blijven fouten.
+- De debug-LaunchAgent start met `make run` of `make update`, herstart na abnormaal afsluiten en blijft gestopt na succesvol afsluiten. `make stop` verwijdert nog steeds de beheerde runtimebronnen.
+- `CodexSessionActivityDetector` controleert elk gedeeld voorouderproces eenmaal per scan. Resultaten gaan niet mee naar de volgende scan, zodat proceswijzigingen opnieuw worden gecontroleerd.
+- Na een fout bij bestandstoegang controleert de opschoning de huidige volledige schijftoegang. Alleen geweigerde of nog niet aangevraagde toegang opent de machtigingsassistent; bij verleende toegang of onbekende status blijft de fout zonder nieuwe aanvraag behouden.
+- `AIStateMonitor` geeft tijdelijke Foundation-objecten vrij na elke uitvoering van een activiteitsdetector, ook bij fouten. Detectieresultaten en bewaakte paden blijven daarna beschikbaar.
 - Downloads, weer en GitHub-verzoeken gebruiken actors.
 - `VideoDownloadFaviconStore` deelt de lopende aanvraag per genormaliseerde host. Het annuleren van één wachtende stopt de gedeelde aanvraag niet; na voltooiing verdwijnt de registratie. De cache en terugvalvolgorde blijven behouden.
 - `FocusModeStatusStore.Reader` hergebruikt verwerkte JSON zolang bestandsidentiteit, grootte en wijzigingstijden voor inhoud en status gelijk blijven. Elke controle beoordeelt het verlopen nog steeds op basis van de huidige tijd. Tijdens controles wordt de beschikbaarheid alleen bij wijzigingen gepubliceerd, zodat controles zonder wijzigingen de appweergaven niet vernieuwen.

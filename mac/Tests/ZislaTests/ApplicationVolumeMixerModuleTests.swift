@@ -489,7 +489,7 @@ private final class VolumeLayoutBackend: ApplicationVolumeMixing {
 
     init(isSupported: Bool) { self.isSupported = isSupported }
     func start() {}
-    func stop() { playingApplications = [] }
+    func stop(waitForHardware: Bool) { playingApplications = [] }
     func apply(
         _ requests: [ApplicationVolumeRequest], retryingApplication: String?,
         completion: @escaping @MainActor ([String: ApplicationVolumeFailure]) -> Void

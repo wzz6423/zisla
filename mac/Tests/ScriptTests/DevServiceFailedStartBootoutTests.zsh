@@ -23,9 +23,9 @@ print -r -- 0 > "$LOADED_FILE"
 REAL_AGENT="$HOME/Library/LaunchAgents/dev.wzz.zisla.debug.plist"
 REAL_ERROR_LOG="$HOME/Library/Logs/zisla-debug-error.log"
 function snapshot() {
-  local path="$1"
-  if [[ -e "$path" ]]; then
-    stat -f '%i %m %z' "$path"
+  local file_path="$1"
+  if [[ -e "$file_path" ]]; then
+    stat -f '%i %m %z' "$file_path"
   else
     print -r -- missing
   fi
@@ -141,7 +141,7 @@ for TEST_BOOTOUT_MODE in success failure-loaded already-unloaded; do
   [[ -f "$ERROR_LOG" && "$(<"$ERROR_LOG")" == "simulated crash" ]] || fail_test "the crash log must remain after the failed start"
   [[ -x "$APP_BINARY" ]] || fail_test "the built debug app must remain after the failed start"
   [[ -f "$AGENT_PLIST" ]] || fail_test "the launch agent plist must remain for the developer to inspect"
-  [[ "$(plutil -extract KeepAlive raw -o - "$AGENT_PLIST")" == true ]] || fail_test "a failed start must not disable KeepAlive"
+  [[ "$(plutil -extract KeepAlive.SuccessfulExit raw -o - "$AGENT_PLIST")" == false ]] || fail_test "a failed start must retain abnormal-exit restart policy"
   [[ "$(plutil -extract ThrottleInterval raw -o - "$AGENT_PLIST")" == 10 ]] || fail_test "a failed start must not change the launchd throttle"
   [[ "$(plutil -extract StandardErrorPath raw -o - "$AGENT_PLIST")" == "$ERROR_LOG" ]] || fail_test "the retained log must be the plist error path"
   [[ "$(<"$STDOUT_FILE")" == "$expected_stdout" ]] || fail_test "the failed start must not stop the service again or report success"

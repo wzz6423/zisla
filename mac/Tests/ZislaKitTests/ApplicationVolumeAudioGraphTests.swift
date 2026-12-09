@@ -663,6 +663,7 @@ final class ApplicationVolumeHardwareStub: ApplicationVolumeAudioHardware, @unch
     var failTapForProcesses: Set<[AudioObjectID]> = []
     var inputAtStart: ApplicationVolumeBufferFixture?
     var outputAtStart: ApplicationVolumeBufferFixture?
+    var beforeStopIO: (@Sendable () -> Void)?
 
     private let lock = NSLock()
     private var nextID: AudioObjectID = 100
@@ -761,6 +762,7 @@ final class ApplicationVolumeHardwareStub: ApplicationVolumeAudioHardware, @unch
 
     func stopIO(_ device: AudioObjectID, _ proc: AudioDeviceIOProcID) {
         lock.withLock { recordedEvents.append("stopIO:\(device)") }
+        beforeStopIO?()
     }
 
     func destroyIO(_ device: AudioObjectID, _ proc: AudioDeviceIOProcID) {

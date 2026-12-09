@@ -341,18 +341,42 @@ test('studio editing shortcuts and mail scrolling guidance are translated, rende
 });
 
 test('settings quit persistence guidance is authored, rendered and documented in every language', () => {
-  const englishQuit = english.help.preferences.at(-1);
+  const englishQuit = english.help.preferences[8];
   assert.match(englishQuit, /Choose Quit.*typing statistics and Daily Briefing.*If saving fails, the app stays open/);
   for (const locale of siteLocales) {
-    const authored = authoredCatalogs.get(locale)?.help?.preferences?.at(-1);
+    const authored = authoredCatalogs.get(locale)?.help?.preferences?.[8];
     assert.equal(typeof authored, 'string', `${locale}: authors quit guidance`);
-    assert.equal(authored, site.getSiteContent(locale).help.preferences.at(-1), `${locale}: no quit guidance fallback`);
+    assert.equal(authored, site.getSiteContent(locale).help.preferences[8], `${locale}: no quit guidance fallback`);
     if (locale !== 'en') assert.notEqual(authored, englishQuit, `${locale}: translates quit guidance`);
     const path = locale === 'en' ? 'mac/README.md' : locale === 'zh-Hans' ? 'mac/README.zh-CN.md'
       : `docs/locales/${locale}/mac/README.md`;
     const markdown = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
     assert.ok(markdown.includes(authored), `${locale}: documents quit persistence`);
     assert.ok(renderHelpInMemory(locale).html.includes(escapedText(authored)), `${locale}: renders quit guidance`);
+  }
+});
+
+test('background memory and cleanup permission guidance is authored and rendered in every language', () => {
+  assert.match(english.help.preferences[9], /releases temporary memory.*failed passes/);
+  assert.match(english.help.preferences[10], /confirmed missing items.*interrupted Trash move once.*Access failures/);
+  assert.match(english.help.preferences[11], /deletion-protected items.*Full Disk Access.*not emptied recursively/);
+  assert.match(english.help.preferences[12], /current Full Disk Access.*existing grant.*file errors/);
+  assert.match(english.help.preferences[13], /saves typing statistics.*without waiting.*still restores playback/);
+  for (const locale of siteLocales) {
+    for (const index of [9, 10, 11, 12, 13]) {
+      const authored = authoredCatalogs.get(locale)?.help?.preferences?.[index];
+      assert.equal(typeof authored, 'string', `${locale}: authors preference ${index}`);
+      assert.ok(authored.trim(), `${locale}: nonempty preference ${index}`);
+      assert.equal(authored, site.getSiteContent(locale).help.preferences[index], `${locale}: no preference fallback`);
+      if (locale !== 'en') assert.notEqual(authored, english.help.preferences[index], `${locale}: translated preference`);
+      assert.ok(renderHelpInMemory(locale).html.includes(escapedText(authored)), `${locale}: renders preference`);
+      if (index === 11 || index === 13) {
+        const architecture = locale === 'en' ? 'mac/Docs/architecture.md'
+          : locale === 'zh-Hans' ? 'mac/Docs/architecture.zh-CN.md' : `docs/locales/${locale}/mac/Docs/architecture.md`;
+        assert.ok(readFileSync(new URL(`../../${architecture}`, import.meta.url), 'utf8').includes(authored),
+          `${locale}: documents quit hardware handling`);
+      }
+    }
   }
 });
 

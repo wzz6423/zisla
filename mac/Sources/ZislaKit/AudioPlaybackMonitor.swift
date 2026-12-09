@@ -192,6 +192,7 @@ final class ApplicationIconDataCache {
 
 @MainActor
 final class AudioPlaybackMonitor {
+    private static let sharedBackend = AudioPlaybackMonitor(readSources: nil)
     typealias SourceReading = @MainActor () -> (objects: [AudioObjectID], sources: [AudioPlaybackSource])
     typealias ProcessReading = @Sendable () -> (objects: [AudioObjectID], pids: [pid_t])
     typealias PropertyRegistration = @MainActor (
@@ -228,6 +229,18 @@ final class AudioPlaybackMonitor {
     private var listener: AudioObjectPropertyListenerBlock?
     private var cancelRefresh: (@MainActor () -> Void)?
     private var session: UInt64 = 0
+    private var sharedMonitor: AudioPlaybackMonitor?
+    private let consumerID = UUID()
+    private var consumers: [UUID: @MainActor ([AudioPlaybackSource]) -> Void] = [:]
+
+    convenience init() {
+        self.init(sharedMonitor: Self.sharedBackend)
+    }
+
+    convenience init(sharedMonitor: AudioPlaybackMonitor) {
+        self.init(readSources: nil)
+        self.sharedMonitor = sharedMonitor
+    }
 
     init(
         readSources: SourceReading? = nil,
@@ -260,6 +273,15 @@ final class AudioPlaybackMonitor {
     func start() {
         guard !isRunning, #available(macOS 14.4, *) else { return }
         isRunning = true
+        if let sharedMonitor {
+            sharedMonitor.consumers[consumerID] = { [weak self] sources in
+                guard let self, self.isRunning else { return }
+                self.updateSources(sources)
+            }
+            sharedMonitor.start()
+            updateSources(sharedMonitor.sources)
+            return
+        }
         session &+= 1
         let currentSession = session
         let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
@@ -298,6 +320,13 @@ final class AudioPlaybackMonitor {
     }
 
     func stop() {
+        if let sharedMonitor {
+            isRunning = false
+            sharedMonitor.consumers[consumerID] = nil
+            if sharedMonitor.consumers.isEmpty { sharedMonitor.stop() }
+            updateSources([])
+            return
+        }
         guard let listener, #available(macOS 14.4, *) else { return }
         isRunning = false
         session &+= 1
@@ -327,6 +356,10 @@ final class AudioPlaybackMonitor {
 
     func refresh() {
         guard isRunning, #available(macOS 14.4, *) else { return }
+        if let sharedMonitor {
+            sharedMonitor.refresh()
+            return
+        }
         if let readSources {
             let (objects, current) = readSources()
             apply(objects: objects, sources: current)
@@ -439,6 +472,7 @@ final class AudioPlaybackMonitor {
         guard next != sources else { return }
         sources = next
         onSourcesChanged?(next)
+        for consumer in Array(consumers.values) { consumer(next) }
     }
 
     @available(macOS 14.4, *)

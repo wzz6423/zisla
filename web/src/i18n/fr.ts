@@ -611,7 +611,12 @@ export const fr: SiteContent = {
       "Le bilan quotidien propose 8 modèles, une prévisualisation et un export PNG manuel ou journalier, avec un dossier indépendant.",
       "Dans Réglages → Informations système, activez “Séparée”, “Fusionnée” (sur deux lignes), ou les deux. “Icône d’état combinée” réunit batterie, Wi-Fi et mesure en direct ; un clic ouvre le suivi système. Une île placée librement peut aussi afficher ces icônes.",
       "Dans Réglages → Réseau, activez un proxy http, https, socks5 ou socks5h pour les commandes et vérifications de mise à jour des CLI IA, la gestion des dépendances et outils recommandés, et les téléchargements multimédias. L’état de connexion vérifie l’hôte et le port du proxy.",
-      "Choisissez Quitter en bas de la barre latérale des réglages. Les statistiques de frappe et les activités du bilan quotidien en attente sont enregistrées avant la fermeture. Si l’enregistrement échoue, l’application reste ouverte pour vous permettre de réessayer."
+      "Choisissez Quitter en bas de la barre latérale des réglages. Les statistiques de frappe et les activités du bilan quotidien en attente sont enregistrées avant la fermeture. Si l’enregistrement échoue, l’application reste ouverte pour vous permettre de réessayer.",
+      "La surveillance de l’activité IA libère la mémoire temporaire après chaque passage d’un détecteur, même en cas d’échec. Désactiver l’animation du couvercle arrête les sondages ; détection multimédia et mixage des applications partagent la surveillance de lecture.",
+      "Le nettoyage ignore les éléments dont l’absence est confirmée et retente une fois un déplacement interrompu vers la corbeille après vérification de sécurité. Les erreurs d’accès restent visibles.",
+      "Le nettoyage exclut les éléments protégés contre la suppression, les fichiers de communication tels que les sockets et les dossiers inaccessibles d’autres comptes. L’accès complet au disque ne lève pas ces restrictions. Les dossiers protégés ne sont pas vidés récursivement ; les erreurs d’accès réelles restent visibles.",
+      "Si le nettoyage rencontre une erreur d’accès, l’application vérifie l’accès complet au disque avant d’afficher l’assistant d’autorisation. Un accès déjà accordé ne déclenche pas de nouvelle demande ; les erreurs de fichiers restent visibles dans les résultats.",
+      "Quitter enregistre les statistiques de frappe et les activités du bilan quotidien sans attendre un arrêt matériel bloqué du mixeur d’applications. Désactiver le mixage pendant que zisla reste ouvert rétablit toujours la lecture avant la fin de l’opération."
     ]
   },
   download: {

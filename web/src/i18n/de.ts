@@ -606,7 +606,12 @@ export const de: SiteContent = {
       "Der Tagesbericht bietet 8 Vorlagen, Vorschau und manuelle oder tägliche PNG-Ausgabe mit eigenem Ordner.",
       "Aktivieren Sie unter Einstellungen → Systeminformationen “Einzeln”, “Zusammengeführt” (zwei Zeilen) oder beides. “Kombiniertes Statussymbol” bündelt Akku, WLAN und einen Live-Messwert; ein Klick öffnet die Systemüberwachung. Diese Symbole können auch auf einer frei platzierten Insel erscheinen.",
       "Aktivieren Sie unter Einstellungen → Netzwerk einen http-, https-, socks5- oder socks5h-Proxy für KI-CLI-Befehle und Updateprüfungen, die Verwaltung von Abhängigkeiten und empfohlenen Werkzeugen sowie Mediendownloads. Der Verbindungsstatus prüft Host und Port des Proxys.",
-      "Wählen Sie unten in der Seitenleiste der Einstellungen „Beenden“. Ausstehende Tippstatistiken und Aktivitäten des Tagesberichts werden vor dem Schließen gespeichert. Schlägt das Speichern fehl, bleibt die App für einen erneuten Versuch geöffnet."
+      "Wählen Sie unten in der Seitenleiste der Einstellungen „Beenden“. Ausstehende Tippstatistiken und Aktivitäten des Tagesberichts werden vor dem Schließen gespeichert. Schlägt das Speichern fehl, bleibt die App für einen erneuten Versuch geöffnet.",
+      "Die KI-Aktivitätsüberwachung gibt temporären Speicher nach jedem Detektordurchlauf frei, auch bei Fehlern. Deaktivierte Deckelanimationen stoppen Sensorabfragen; Medienerkennung und App-Mixer teilen die Wiedergabeüberwachung.",
+      "Die Bereinigung überspringt nachweislich fehlende Elemente und wiederholt unterbrochene Papierkorbvorgänge einmal nach Sicherheitsprüfungen. Zugriffsfehler bleiben sichtbar.",
+      "Die Bereinigung schließt löschgeschützte Elemente, Kommunikationsdateien wie Sockets und unzugängliche Verzeichnisse anderer Konten aus. Festplattenvollzugriff hebt diese Einschränkungen nicht auf. Geschützte Verzeichnisse werden nicht rekursiv geleert; tatsächliche Zugriffsfehler bleiben sichtbar.",
+      "Bei einem Zugriffsfehler während der Bereinigung wird der aktuelle Festplattenvollzugriff geprüft, bevor der Berechtigungsassistent erscheint. Eine vorhandene Freigabe löst keine erneute Anfrage aus; Dateifehler bleiben im Bereinigungsergebnis sichtbar.",
+      "Beim Beenden werden Tippstatistiken und Aktivitäten des Tagesberichts gespeichert, ohne auf einen blockierten Hardware-Stopp des App-Mixers zu warten. Wird das Mixing bei laufendem zisla ausgeschaltet, wird die Wiedergabe weiterhin vor der Rückkehr wiederhergestellt."
     ]
   },
   download: {

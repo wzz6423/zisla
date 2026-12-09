@@ -64,7 +64,7 @@ if home != "none":
     assert Path(home).parent == Path(sys.argv[4]) / "cache", "Profile must use the controlled cache directory"
     assert bundle == "dev.wzz.zisla.debug.fresh." + Path(home).suffix[1:], "Preferences and home must identify the same fresh launch"
     assert not any(Path(home).iterdir()), "Fresh launch must not copy existing data"
-assert agent["KeepAlive"] is True, "Automatic restarts must keep the same launch environment"
+assert agent["KeepAlive"] == {"SuccessfulExit": False}, "Only abnormal exits must restart with the same launch environment"
 if "TEST_EXPECT_COLLAPSED_BUBBLES" in os.environ:
     expected_bubbles = os.environ["TEST_EXPECT_COLLAPSED_BUBBLES"] or None
     assert agent["EnvironmentVariables"].get("ZISLA_DEBUG_COLLAPSED_BUBBLES") == expected_bubbles, "Bubble fixtures must reach launchd and clear when removed"
