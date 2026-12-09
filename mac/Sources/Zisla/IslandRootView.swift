@@ -797,6 +797,7 @@ struct CollapsedPetView: View {
     @ObservedObject var petController: IslandPetController
     var isOnPhysicalNotch: Bool
     var screenLayout: ScreenOverlayLayout? = nil
+    var compactBarFrame: CGRect? = nil
 
     var body: some View {
         GeometryReader { proxy in
@@ -804,7 +805,7 @@ struct CollapsedPetView: View {
                let sprite = petController.sprite {
                 if let screenLayout, screenLayout.style == .pill {
                     Self.pillPet(sprite: sprite, behavior: petController.behavior, layout: screenLayout,
-                                 compactBarFrame: screenLayout.collapsedFrame, side: model.settingsStore.settings.petSide)
+                                 compactBarFrame: compactBarFrame ?? screenLayout.collapsedFrame, side: model.settingsStore.settings.petSide)
                 } else {
                     let horizontalInset = CollapsedPetLayout.outerGap
                     let verticalInset = min(4, max(2, proxy.size.height * 0.1))

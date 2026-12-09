@@ -16,7 +16,7 @@ Musik: „Funkorama“ von Kevin MacLeod · [CC BY 4.0](https://creativecommons.
 
 ## Warum es an den oberen Bildschirmrand gehört
 
-- **Bei Bedarf, ohne den Fokus zu übernehmen.** Klappen Sie den Bereich vom oberen Rand aus auf, heften Sie ihn bei Bedarf an und arbeiten Sie in der aktuellen App weiter.
+- **Bei Bedarf, ohne den Fokus zu übernehmen.** Klappen Sie den Bereich vom oberen Rand aus auf, heften Sie ihn bei Bedarf an und arbeiten Sie in der aktuellen App weiter. „Schwebende Inseln im eingeklappten Zustand“ ist standardmäßig deaktiviert und zeigt nach dem Einschalten kurzzeitige Hinweise, Kontingente und Downloadfortschritt neben Notch oder Kamera.
 - **Ein Ort für laufende Arbeit.** Sehen Sie Wiedergabe, KI-Aufgaben, Downloads, Timer, E-Mails, Systemstatus und Batteriedetails, ohne ein vollständiges Dashboard zu öffnen.
 - **KI-Aktivität ohne Zugriff auf Gespräche.** zisla liest ausschließlich strukturierte Ereignisse und lokale Aktivitätsmetadaten, die zur Ermittlung des Aufgabenstatus nötig sind. Prompts und Antwortinhalte werden niemals gelesen.
 - **Die Steuerung bleibt lokal.** Module, Zwischenablageverlauf und Schnellaktionen besitzen unabhängige Schalter; Berechtigungen werden erst bei der ersten Nutzung einer Funktion angefordert.

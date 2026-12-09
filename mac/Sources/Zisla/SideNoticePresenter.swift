@@ -21,16 +21,20 @@ final class SideNoticePresenter {
     private var configuredDisplayIDs: Set<UInt32>
     private var suppression = SideNoticeSuppression()
     private var isScreenshotActive = false
+    private var isScreenshotCaptureInProgress = false
     private var isPlacementSelectionActive = false
     private var transientMessage: String?
     private var transientMessageCreatedAt: Date?
     private var systemAVHUDDisplayID: UInt32?
+    private var microphoneMutedDisplayID: UInt32?
+    private var debugBubblesVisible = !CollapsedIslandBubbleDebug.loops
     private var statusIcons: [IslandStatusIcon] = []
     private var availableStatusIcons: [IslandStatusIcon] {
         statusIcons.filter { !$0.isSystemMonitor || settingsStore.settings.systemMonitorEnabled }
     }
     var onCompactLayoutChanged: ((CGDirectDisplayID, Bool, CGFloat?, CGFloat?, CGSize?) -> Void)?
     var onJoinMeeting: ((String) -> Void)?
+    var onBubbleLayoutChanged: (() -> Void)?
     private var isStopped = false
     private let now: () -> Date
     private let reduceMotion: () -> Bool
@@ -109,6 +113,17 @@ final class SideNoticePresenter {
             name: NSWorkspace.activeSpaceDidChangeNotification,
             object: NSWorkspace.shared
         )
+        if CollapsedIslandBubbleDebug.loops {
+            Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
+                .sink { [weak self] _ in
+                    Task { @MainActor [weak self] in
+                        guard let self, !isStopped, !isScreenshotCaptureInProgress else { return }
+                        debugBubblesVisible.toggle()
+                        updatePanels()
+                    }
+                }
+                .store(in: &cancellables)
+        }
     }
 
     func setDisplayIDs(_ displayIDs: Set<UInt32>) {
@@ -152,7 +167,27 @@ final class SideNoticePresenter {
         guard previousDisplayID != displayID else { return }
         suppression.islandDisplayID = displayID
         suppression.isIslandExpanded = displayID != nil
-        if let displayID { panelsByDisplayID[displayID]?.orderOut() }
+        guard !isScreenshotCaptureInProgress else { return }
+        if let displayID, let panels = panelsByDisplayID[displayID] {
+            let displayState = panels.displayState
+            let returning = displayState.recyclingBubbles + displayState.bubbles
+            if !reduceMotion(), !returning.isEmpty {
+                panels.cancelCompactResize()
+                displayState.animatesBubbles = true
+                displayState.isRecyclingIntoExpandedIsland = true
+                displayState.update(\.recyclingBubbles, to: returning)
+                displayState.update(\.bubbles, to: [])
+                panels.compactBar?.ignoresMouseEvents = true
+                panels.compactBar?.level = NSWindow.Level(rawValue: IslandPanel.onTopLevel.rawValue + 1)
+                panels.bubbleDismissTask = Task { @MainActor [weak panels, waitForCompactResize] in
+                    try? await waitForCompactResize(ZislaMotion.islandBubbleSettleDelay)
+                    guard !Task.isCancelled else { return }
+                    panels?.orderOut()
+                }
+            } else {
+                panels.orderOut()
+            }
+        }
         if let previousDisplayID { updatePanels(on: previousDisplayID) }
     }
 
@@ -184,7 +219,8 @@ final class SideNoticePresenter {
         let isSweeping = noticesEnabled && resultSweep.current != nil
         var notices = noticesEnabled && state?.compactStatusHidden != true
             ? resultSweep.presentationNotices(from: queue.left + queue.right).filter {
-                ($0.id != AIAccountBalanceNoticeController.pinnedID || settings.supportsStatusIconsInIsland)
+                ($0.id != AIAccountBalanceNoticeController.pinnedID || settings.supportsStatusIconsInIsland
+                    || settings.collapsedIslandBubblesEnabled)
                     && (state?.hidesVoiceProcessingIndicator != true || !$0.id.hasPrefix("voice-processing-"))
             } : []
         if suppression.isTransientNoticePresented, let transientMessageCreatedAt,
@@ -195,10 +231,15 @@ final class SideNoticePresenter {
                                       systemMonitorAvailable: !isSweeping && availableStatusIcons.contains(where: \.isSystemMonitor))
     }
 
-    func setSystemAVHUDDisplayID(_ displayID: UInt32?) {
-        guard systemAVHUDDisplayID != displayID else { return }
+    func setSystemAVHUDDisplayID(_ displayID: UInt32?, microphoneMutedOn muteDisplayID: UInt32? = nil) {
+        guard systemAVHUDDisplayID != displayID || microphoneMutedDisplayID != muteDisplayID else { return }
         systemAVHUDDisplayID = displayID
+        microphoneMutedDisplayID = muteDisplayID
         updatePanels()
+    }
+
+    func occupiedCompactFrame(on displayID: CGDirectDisplayID) -> CGRect? {
+        panelsByDisplayID[displayID]?.occupiedFrame
     }
 
     /// The clipboard assistant takes over the notch row, so notices give way while it is up.
@@ -231,8 +272,26 @@ final class SideNoticePresenter {
         }
     }
 
+    func setScreenshotCaptureInProgress(_ active: Bool) {
+        guard isScreenshotCaptureInProgress != active else { return }
+        isScreenshotCaptureInProgress = active
+        if active {
+            for panels in panelsByDisplayID.values {
+                panels.cancelCompactResize()
+                panels.bubbleDismissTask?.cancel()
+                panels.bubbleDismissTask = nil
+            }
+        } else {
+            updatePanels()
+        }
+    }
+
     private func updatePanels(on displayID: CGDirectDisplayID? = nil, rejoiningActiveSpace: Bool = false) {
         guard !isStopped else { return }
+        if isScreenshotCaptureInProgress {
+            if suppression.isScreenLocked { hideAllPanels() }
+            return
+        }
         let snapshots = screenSnapshotProvider()
         guard !snapshots.isEmpty else {
             hideAllPanels()
@@ -251,7 +310,8 @@ final class SideNoticePresenter {
 
         for currentSnapshot in snapshots where visibleDisplayIDs.contains(UInt32(currentSnapshot.displayID)) {
             if let displayID, currentSnapshot.displayID != displayID { continue }
-            guard let settings = settingsStore.settings.islandSettings(for: currentSnapshot, displayCount: snapshots.count) else { continue }
+            guard let resolvedSettings = settingsStore.settings.islandSettings(for: currentSnapshot, displayCount: snapshots.count) else { continue }
+            let settings = CollapsedIslandBubbleDebug.settings(resolvedSettings)
             let panels = panels(for: currentSnapshot.displayID)
             let snapshot = Self.snapshotPreservingPhysicalNotch(
                 currentSnapshot,
@@ -266,8 +326,11 @@ final class SideNoticePresenter {
             displayState.update(\.hidesVoiceProcessingIndicator, to: hidesVoiceProcessingIndicator(
                 on: snapshot.displayID
             ))
-            var compactNotices = (noticesEnabled ? resultSweep.presentationNotices(from: queue.left + queue.right) : []).filter {
+            var compactNotices = (noticesEnabled ? CollapsedIslandBubbleDebug.notices(
+                resultSweep.presentationNotices(from: queue.left + queue.right), settings: settings, showBubbles: debugBubblesVisible
+            ) : []).filter {
                 $0.id != AIAccountBalanceNoticeController.pinnedID || settings.supportsStatusIconsInIsland
+                    || settings.collapsedIslandBubblesEnabled
             }
             if displayState.hidesVoiceProcessingIndicator {
                 compactNotices = Self.noticesWithoutVoiceProcessing(compactNotices)
@@ -285,9 +348,15 @@ final class SideNoticePresenter {
             onCompactLayoutChanged?(snapshot.displayID, configuration.expandsForDetailedStatus,
                                     configuration.compactStatusLength, configuration.compactStatusSideWidth,
                                     configuration.statusIconSize)
+            let scopedSuppression = suppression.scoped(to: snapshot.displayID)
             if isScreenshotActive || isPlacementSelectionActive || systemAVHUDDisplayID == snapshot.displayID
-                || suppression.scoped(to: snapshot.displayID).hidesNotices {
+                || scopedSuppression.isScreenLocked || scopedSuppression.isVoiceRecording
+                || scopedSuppression.isClipboardAssistantVisible || scopedSuppression.isTransientNoticePresented {
                 panels.orderOut()
+                continue
+            }
+            if scopedSuppression.isIslandExpanded {
+                if panels.bubbleDismissTask == nil { panels.orderOut() }
                 continue
             }
             displayState.update(\.islandEdge, to: screenLayout.edge)
@@ -301,7 +370,8 @@ final class SideNoticePresenter {
             let presentation = compactBarPresentation(
                 for: snapshot, layout: screenLayout, configuration: configuration, settings: settings,
                 notices: displayState.compactStatusHidden && !isSweeping ? [] : compactNotices,
-                isSweeping: isSweeping, displayCount: snapshots.count
+                isSweeping: isSweeping, displayCount: snapshots.count,
+                microphoneMuted: microphoneMutedDisplayID == snapshot.displayID
             )
             let compactBarFrame = presentation?.frame
                 ?? (screenLayout.style == .pill ? screenLayout.collapsedFrame : layoutEngine.compactBarFrame(for: snapshot))
@@ -355,9 +425,11 @@ final class SideNoticePresenter {
     ) -> ScreenLayoutConfiguration {
         let settings = settings ?? settingsStore.settings
         let suppression = displayID.map { self.suppression.scoped(to: $0) } ?? self.suppression
-        let notices = (settings.sideNoticesEnabled && noticesEnabled ? notices : []).filter {
+        let candidates = (settings.sideNoticesEnabled && noticesEnabled ? notices : []).filter {
             $0.id != AIAccountBalanceNoticeController.pinnedID || settings.supportsStatusIconsInIsland
+                || settings.collapsedIslandBubblesEnabled
         }
+        let notices = CollapsedIslandBubbles.mainNotices(from: candidates, settings: settings)
         let isSweeping = settings.sideNoticesEnabled && noticesEnabled && resultSweep.current != nil
         var configuration = settings.islandScreenConfiguration
         if configuration.layoutStyle == .pill, configuration.placement.mode == .custom,
@@ -412,35 +484,50 @@ final class SideNoticePresenter {
         statusHidden: Bool = false
     ) -> CGRect? {
         let snapshots = screenSnapshotProvider()
-        guard let settings = settingsStore.settings.islandSettings(for: snapshot, displayCount: snapshots.count) else { return nil }
+        guard let resolved = settingsStore.settings.islandSettings(for: snapshot, displayCount: snapshots.count) else { return nil }
+        let settings = CollapsedIslandBubbleDebug.settings(resolved)
         let onNoticeDisplay = resolvedDisplayIDs(from: Set(snapshots.map(\.displayID))).contains(snapshot.displayID)
             || configuredDisplayIDs.isEmpty
         let noticesEnabled = settings.sideNoticesEnabled && onNoticeDisplay
-        let notices = (noticesEnabled ? notices : []).filter {
+        let notices = (noticesEnabled ? CollapsedIslandBubbleDebug.notices(
+            notices, settings: settings, showBubbles: debugBubblesVisible
+        ) : []).filter {
             $0.id != AIAccountBalanceNoticeController.pinnedID || settings.supportsStatusIconsInIsland
+                || settings.collapsedIslandBubblesEnabled
         }
         let configuration = compactConfiguration(for: notices, at: date, statusHidden: statusHidden, settings: settings,
                                                  displayID: snapshot.displayID, noticesEnabled: noticesEnabled)
         let layout = ScreenLayoutEngine(configuration: configuration).layout(for: snapshot)
         let isSweeping = noticesEnabled && resultSweep.current != nil
-        return compactBarPresentation(
+        let presentation = compactBarPresentation(
             for: snapshot, layout: layout, configuration: configuration, settings: settings,
-            notices: statusHidden && !isSweeping ? [] : notices, isSweeping: isSweeping, displayCount: snapshots.count
-        )?.frame
+            notices: statusHidden && !isSweeping ? [] : notices,
+            isSweeping: isSweeping, displayCount: snapshots.count,
+            microphoneMuted: microphoneMutedDisplayID == snapshot.displayID
+        )
+        return presentation?.occupiedFrame
     }
 
     private struct CompactBarPresentation {
         let frame: CGRect
         let isIdleNotch: Bool
+        let bubbles: CollapsedIslandBubbles
+
+        var occupiedFrame: CGRect { bubbles.contentFrame(around: frame) }
     }
 
     private func compactBarPresentation(
         for snapshot: ScreenSnapshot, layout: ScreenOverlayLayout, configuration: ScreenLayoutConfiguration,
-        settings: FeatureSettings, notices: [IslandNotice], isSweeping: Bool, displayCount: Int
+        settings: FeatureSettings, notices: [IslandNotice], isSweeping: Bool, displayCount: Int,
+        microphoneMuted: Bool
     ) -> CompactBarPresentation? {
+        let bubbles = CollapsedIslandBubbles(notices: notices, settings: settings,
+                                             browserDownloadCount: browserDownloads.snapshots.count,
+                                             microphoneMuted: microphoneMuted)
+        let notices = bubbles.mainNotices
         if layout.style == .pill {
             if !settings.supportsHidingIdleIsland || isSweeping || configuration.compactStatusLength != nil {
-                return CompactBarPresentation(frame: layout.collapsedFrame, isIdleNotch: false)
+                return CompactBarPresentation(frame: layout.collapsedFrame, isIdleNotch: false, bubbles: bubbles)
             }
         } else {
             let statusFrame = layoutEngine.compactBarFrame(
@@ -453,11 +540,11 @@ final class SideNoticePresenter {
                 hasPhysicalNotch: layout.topology.hasPhysicalNotch,
                 isSweeping: isSweeping
             ) {
-                return CompactBarPresentation(frame: frame, isIdleNotch: false)
+                return CompactBarPresentation(frame: frame, isIdleNotch: false, bubbles: bubbles)
             }
         }
-        guard settings.showsIdleIsland(displayCount: displayCount) else { return nil }
-        return CompactBarPresentation(frame: layout.collapsedFrame, isIdleNotch: true)
+        guard !bubbles.items.isEmpty || settings.showsIdleIsland(displayCount: displayCount) else { return nil }
+        return CompactBarPresentation(frame: layout.collapsedFrame, isIdleNotch: true, bubbles: bubbles)
     }
 
     static func resultSweepFrame(
@@ -495,17 +582,19 @@ final class SideNoticePresenter {
 
     func publishCompactLayout(on displayID: CGDirectDisplayID) {
         let snapshots = screenSnapshotProvider()
-        let settings: FeatureSettings
+        let resolvedSettings: FeatureSettings
         if let snapshot = snapshots.first(where: { $0.displayID == displayID }) {
             guard let resolved = settingsStore.settings.islandSettings(for: snapshot, displayCount: snapshots.count) else { return }
-            settings = resolved
+            resolvedSettings = resolved
         } else {
-            settings = settingsStore.settings
+            resolvedSettings = settingsStore.settings
         }
+        let settings = CollapsedIslandBubbleDebug.settings(resolvedSettings)
         let displayState = panelsByDisplayID[displayID]?.displayState
         let noticesEnabled = resolvedDisplayIDs(from: Set(snapshots.map(\.displayID))).contains(displayID)
             || configuredDisplayIDs.isEmpty
-        var notices = resultSweep.presentationNotices(from: queue.left + queue.right)
+        var notices = CollapsedIslandBubbleDebug.notices(resultSweep.presentationNotices(from: queue.left + queue.right),
+                                                         settings: settings, showBubbles: debugBubblesVisible)
         if hidesVoiceProcessingIndicator(on: displayID) {
             notices = Self.noticesWithoutVoiceProcessing(notices)
         }
@@ -529,28 +618,42 @@ final class SideNoticePresenter {
         at date: Date
     ) {
         let displayState = panels.displayState
+        panels.bubbleDismissTask?.cancel()
+        panels.bubbleDismissTask = nil
+        displayState.update(\.isRecyclingIntoExpandedIsland, to: false)
         let showsCompactBar = presentation != nil
-        guard showsCompactBar || (panels.compactBar?.isVisible == true && !displayState.isIdleNotch) else {
-            panels.hideCompactBar()
-            return
+        if !showsCompactBar {
+            if panels.targetCompactFrame == nil, panels.compactResizeTask != nil { return }
+            guard panels.compactBar?.isVisible == true,
+                  !displayState.isIdleNotch || !displayState.bubbles.isEmpty || !displayState.recyclingBubbles.isEmpty else {
+                panels.hideCompactBar()
+                return
+            }
         }
-        let isIdleNotch = presentation?.isIdleNotch == true
+        let isIdleNotch = presentation?.isIdleNotch ?? displayState.isIdleNotch
         displayState.update(\.isIdleNotch, to: isIdleNotch)
-        let visibilityChanged = panels.showsCompactBar != showsCompactBar
-        panels.showsCompactBar = showsCompactBar
         let configuration = settings.islandScreenConfiguration
         let layout = ScreenLayoutEngine(configuration: configuration).layout(for: snapshot)
         let frame = presentation?.frame ?? layout.collapsedFrame
-        let targetPanelFrame = frame.integral
+        let desiredFrame = presentation?.occupiedFrame.integral
+        let targetOccupiedFrame = desiredFrame ?? frame.integral
+        let targetPanelFrame = CollapsedIslandBubbles.isEnabled(in: settings)
+            ? CGRect(x: snapshot.frame.minX, y: frame.minY, width: snapshot.frame.width, height: frame.height).integral
+            : targetOccupiedFrame
+        let bubbles = presentation?.bubbles.items ?? []
+        let previousBubbles = displayState.bubbles
+        let reducesMotion = reduceMotion()
         if layout.topology.hasPhysicalNotch {
             displayState.update(\.compactBarCenterInset, to: layout.topology.anchorFrame.width)
         }
         let panel = ensureCompactBarPanel(in: panels)
+        let previousCanvas = displayState.compactLayout?.panelFrame
+        let previousOccupiedFrame = panels.occupiedFrame
         if !panel.isVisible {
             let anchor = layout.collapsedFrame
-            let canvas = reduceMotion() ? targetPanelFrame : anchor.union(frame).integral
+            let canvas = reducesMotion ? targetPanelFrame : anchor.union(targetPanelFrame).integral
             displayState.compactLayout = CompactStatusBarLayout(frame: anchor, panelFrame: canvas, animation: nil)
-            panel.setFrame(canvas, display: true)
+            panel.resize(to: canvas, animated: false)
             panel.contentView?.layoutSubtreeIfNeeded()
             panels.compactConfiguration = configuration
             panels.compactScreenFrame = snapshot.frame
@@ -559,26 +662,34 @@ final class SideNoticePresenter {
             notices: displayState.compactStatusHidden ? [] : notices, icons: displayState.statusIcons,
             settings: settings, item: media.snapshot, at: date
         )
-        panel.ignoresMouseEvents = isIdleNotch || Self.compactPanelIgnoresMouseEvents(
-            statusIcons: displayState.statusIcons, information: information
-        )
+        panel.ignoresMouseEvents = !showsCompactBar || (bubbles.allSatisfy { $0.id == CollapsedIslandBubbles.microphoneMuteID }
+            && (isIdleNotch || Self.compactPanelIgnoresMouseEvents(
+                statusIcons: displayState.statusIcons, information: information
+            )))
         panel.level = isScreenshotActive ? IslandPanel.onBottomLevel : IslandPanel.onTopLevel
         if settings.islandLayoutStyle == .pill && !settings.islandCollapsedOnTop {
             panel.level = IslandPanel.onBottomLevel
         }
-        if displayState.compactLayout?.frame != frame
+        let removedBubbles = previousBubbles.filter { previous in !bubbles.contains { $0.side == previous.side } }
+        if displayState.compactLayout?.frame != frame || panels.targetCompactFrame != desiredFrame
             || panels.compactConfiguration != configuration || panels.compactScreenFrame != snapshot.frame
-            || presentsNewCompactStatus || visibilityChanged {
-            panels.compactResizeTask?.cancel()
-            panels.compactResizeTask = nil
-            let animated = !reduceMotion()
+            || (panels.compactResizeTask == nil && (panel.frame != targetPanelFrame || !displayState.recyclingBubbles.isEmpty)) {
+            panels.cancelCompactResize()
+            panels.targetCompactFrame = desiredFrame
+            let animated = !reducesMotion
                 && panels.compactConfiguration == configuration
                 && panels.compactScreenFrame == snapshot.frame
+            let nextRetained = animated ? (displayState.recyclingBubbles + removedBubbles).filter { removed in
+                !bubbles.contains { $0.side == removed.side }
+            } : []
             if !showsCompactBar && !animated {
                 panels.hideCompactBar()
+                if !previousBubbles.isEmpty { onBubbleLayoutChanged?() }
                 return
             }
-            let panelFrame = animated ? panel.frame.union(frame).integral : targetPanelFrame
+            let panelFrame = animated ? panel.frame.union(targetPanelFrame).integral : targetPanelFrame
+            panels.occupiedFrame = animated ? (previousOccupiedFrame ?? targetOccupiedFrame).union(targetOccupiedFrame)
+                : targetOccupiedFrame
             let previous = displayState.compactLayout?.frame ?? panel.frame
             let isGrowing = displayState.islandEdge.isVertical
                 ? frame.height > previous.height : frame.width > previous.width
@@ -588,29 +699,45 @@ final class SideNoticePresenter {
             )
             panels.compactConfiguration = configuration
             panels.compactScreenFrame = snapshot.frame
-            if panel.frame != panelFrame { panel.setFrame(panelFrame, display: true) }
-            if panelFrame != targetPanelFrame || !showsCompactBar {
-                panels.compactResizeTask = Task { @MainActor [weak panels, weak panel, waitForCompactResize] in
-                    try? await waitForCompactResize(ZislaMotion.islandRecycleSettleDelay)
+            panel.resize(to: panelFrame, animated: false)
+            displayState.update(\.recyclingBubbles, to: nextRetained)
+            displayState.animatesBubbles = animated
+            if panelFrame != targetPanelFrame || !showsCompactBar || !nextRetained.isEmpty
+                || panels.occupiedFrame != targetOccupiedFrame {
+                let delay = nextRetained.isEmpty ? ZislaMotion.islandRecycleSettleDelay : ZislaMotion.islandBubbleSettleDelay
+                let refreshesBubbleLayout = !bubbles.isEmpty || !nextRetained.isEmpty
+                panels.compactResizeTask = Task { @MainActor [weak self, weak panels, weak panel, waitForCompactResize] in
+                    try? await waitForCompactResize(delay)
                     guard !Task.isCancelled, let panels, let panel else { return }
-                    guard showsCompactBar else {
-                        panels.hideCompactBar()
-                        return
-                    }
-                    panels.displayState.compactLayout = CompactStatusBarLayout(
-                        frame: frame, panelFrame: targetPanelFrame, animation: nil
-                    )
-                    panel.setFrame(targetPanelFrame, display: true)
                     panels.compactResizeTask = nil
+                    panels.displayState.update(\.recyclingBubbles, to: [])
+                    if showsCompactBar {
+                        panels.occupiedFrame = targetOccupiedFrame
+                        panels.displayState.compactLayout = CompactStatusBarLayout(
+                            frame: frame, panelFrame: targetPanelFrame, animation: nil
+                        )
+                        panel.resize(to: targetPanelFrame, animated: false)
+                    } else {
+                        panels.hideCompactBar()
+                    }
+                    if refreshesBubbleLayout { self?.onBubbleLayoutChanged?() }
                 }
             }
         }
+        displayState.update(\.recyclingBubbles, to: displayState.recyclingBubbles.filter { removed in
+            !bubbles.contains { $0.side == removed.side }
+        })
+        displayState.update(\.bubbles, to: bubbles)
         if Self.shouldOrderPanelFront(
             isVisible: panel.isVisible,
             rejoiningActiveSpace: rejoiningActiveSpace,
             presentsNewCompactStatus: presentsNewCompactStatus
         ) {
             panel.orderFrontRegardless()
+        }
+        if (previousCanvas != displayState.compactLayout?.panelFrame || previousOccupiedFrame != panels.occupiedFrame)
+            && (!previousBubbles.isEmpty || !bubbles.isEmpty) {
+            onBubbleLayoutChanged?()
         }
     }
 
@@ -718,18 +845,30 @@ private final class DisplayPanels {
     var compactBar: IslandPanel?
     var compactConfiguration: ScreenLayoutConfiguration?
     var compactScreenFrame: CGRect?
-    var showsCompactBar = false
+    var targetCompactFrame: CGRect?
+    var occupiedFrame: CGRect?
     var compactResizeTask: Task<Void, Never>?
+    var bubbleDismissTask: Task<Void, Never>?
 
-    func hideCompactBar() {
+    func cancelCompactResize() {
         compactResizeTask?.cancel()
         compactResizeTask = nil
-        showsCompactBar = false
+    }
+
+    func hideCompactBar() {
+        cancelCompactResize()
+        targetCompactFrame = nil
+        occupiedFrame = nil
         compactBar?.orderOut(nil)
-        displayState.compactLayout = nil
+        displayState.update(\.compactLayout, to: nil)
+        displayState.update(\.bubbles, to: [])
+        displayState.update(\.recyclingBubbles, to: [])
+        displayState.update(\.isRecyclingIntoExpandedIsland, to: false)
     }
 
     func orderOut() {
+        bubbleDismissTask?.cancel()
+        bubbleDismissTask = nil
         hideCompactBar()
     }
 }

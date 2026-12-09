@@ -1470,6 +1470,8 @@ struct SettingsView: View {
                     rowDivider
                     featureToggle(AppLocalization.text("提示条进度光效"), detail: AppLocalization.text("在收起态提示条边沿显示播放、下载和自动关闭进度"), symbol: "chart.bar.fill", keyPath: \.collapsedProgressGlowEnabled)
                     rowDivider
+                    featureToggle("收起态浮岛", detail: "在刘海和摄像头位置用两侧浮岛显示临时提示、额度和下载进度", symbol: "capsule.lefthalf.filled", keyPath: \.collapsedIslandBubblesEnabled)
+                    rowDivider
                     featureToggle("浏览器下载进度", detail: "", symbol: "arrow.down.circle.fill", keyPath: \.browserDownloadIslandEnabled)
                         .disabled(!model.settingsStore.settings.sideNoticesEnabled)
                     rowDivider

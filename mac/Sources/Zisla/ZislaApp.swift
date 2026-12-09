@@ -279,6 +279,14 @@ enum SystemMonitorMenuBarPresentation {
 }
 
 enum PersistentPetNoticePolicy {
+    static func compactFrame(for layout: ScreenOverlayLayout, notices: [IslandNotice],
+                             settings: FeatureSettings, browserDownloadCount: Int) -> CGRect {
+        layout.style == .pill ? layout.collapsedFrame : SideNoticeLayoutEngine().compactBarFrame(
+            for: layout, notices: CollapsedIslandBubbles.mainNotices(from: notices, settings: settings), settings: settings,
+            browserDownloadCount: settings.showsBrowserDownloadProgress ? browserDownloadCount : 0
+        ) ?? layout.collapsedFrame
+    }
+
     static func notices(
         _ notices: [IslandNotice],
         isVoiceRecording: Bool,
@@ -339,6 +347,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var recordingHotkeyManagers: [RecordingShortcutAction: GlobalHotkeyManager] = [:]
     private var pendingScreenshotPin = false
     private var isScreenshotSessionActive = false
+    private var isScreenshotLiveCaptureActive = false
     private var screenshotSnapTargetProcessTracker = ScreenshotSnapTargetProcessTracker()
     private var lastExternalScreenshotApplication: NSRunningApplication?
     private var systemScreenshotMonitor: SystemScreenshotMonitor?
@@ -467,10 +476,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             edgeInset: model.settingsStore.settings.islandEdgeInset,
             displaySettings: model.settingsStore.settings.islandDisplaySettings
         ))
+        let persistentCompactFrame = { [weak self] (layout: ScreenOverlayLayout) -> CGRect in
+            let settings = CollapsedIslandBubbleDebug.settings(model.settingsStore.settings.islandSettings(for: layout))
+            if CollapsedIslandBubbles.isEnabled(in: settings),
+               let occupied = self?.noticePresenter?.occupiedCompactFrame(on: layout.displayID) {
+                return occupied
+            }
+            let notices = PersistentPetNoticePolicy.notices(
+                model.aiResultSweep.presentationNotices(from: model.notices.left + model.notices.right),
+                isVoiceRecording: model.voiceInput.isCapturingInput,
+                voiceDisplayID: self?.voiceRecordingDisplayID, displayID: layout.displayID,
+                noticesEnabled: model.settingsStore.settings.resolvedActivityNoticeDisplayIDs(
+                    from: Set(NSScreen.screens.compactMap(ScreenSnapshot.init(screen:)).map(\.displayID))
+                ).contains(layout.displayID)
+            )
+            return PersistentPetNoticePolicy.compactFrame(for: layout, notices: notices, settings: settings,
+                                                          browserDownloadCount: model.browserDownloads.snapshots.count)
+        }
         let persistentPetRootView = { (layout: ScreenOverlayLayout) in
             AppLanguageEnvironment(languageStore: model.languageStore, content: CollapsedPetView(
                 model: model, petController: petController,
-                isOnPhysicalNotch: layout.topology.hasPhysicalNotch, screenLayout: layout
+                isOnPhysicalNotch: layout.topology.hasPhysicalNotch, screenLayout: layout,
+                compactBarFrame: persistentCompactFrame(layout)
             ))
         }
         let coordinator = OverlayCoordinator(
@@ -481,25 +508,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 persistentPetHostingView.sizingOptions = []
                 return persistentPetHostingView
             },
-            persistentPanelFrameProvider: { [weak self, weak petController] layout in
-                let notices = PersistentPetNoticePolicy.notices(
-                    model.aiResultSweep.presentationNotices(from: model.notices.left + model.notices.right),
-                    isVoiceRecording: model.voiceInput.isCapturingInput,
-                    voiceDisplayID: self?.voiceRecordingDisplayID,
-                    displayID: layout.displayID,
-                    noticesEnabled: model.settingsStore.settings.resolvedActivityNoticeDisplayIDs(
-                        from: Set(NSScreen.screens.compactMap(ScreenSnapshot.init(screen:)).map(\.displayID))
-                    ).contains(layout.displayID)
-                )
+            persistentPanelFrameProvider: { [weak petController] layout in
                 return CollapsedPetLayout.frame(
                     for: layout,
-                    compactBarFrame: layout.style == .pill ? layout.collapsedFrame : SideNoticeLayoutEngine().compactBarFrame(
-                        for: layout,
-                        notices: notices,
-                        settings: model.settingsStore.settings.islandSettings(for: layout),
-                        browserDownloadCount: model.settingsStore.settings.showsBrowserDownloadProgress
-                            ? model.browserDownloads.snapshots.count : 0
-                    ),
+                    compactBarFrame: persistentCompactFrame(layout),
                     petAspectRatio: petController?.sprite.map { $0.frameSize.width / $0.frameSize.height } ?? 1
                 )
             },
@@ -714,6 +726,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         )
         if model.isIslandVisible { noticePresenter?.setExpandedIslandDisplayID(coordinator.activeDisplayID) }
         noticePresenter?.onJoinMeeting = { model.joinMeetingNotice($0) }
+        noticePresenter?.onBubbleLayoutChanged = { [weak coordinator] in coordinator?.refreshPersistentPanels() }
         coordinator.collapsedControlContainsPoint = { [weak self] point in
             self?.noticePresenter?.containsCompactControl(at: point) == true
         }
@@ -1150,7 +1163,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         let updates = [
             model.systemAVControls.$hud.map { _ in () }.eraseToAnyPublisher(),
-            model.systemAVControls.$input.map { _ in () }.eraseToAnyPublisher(),
             model.$isIslandVisible.map { _ in () }.eraseToAnyPublisher(),
             model.$islandScreenLayout.map { _ in () }.eraseToAnyPublisher(),
             model.$isMirrorPresented.map { _ in () }.eraseToAnyPublisher(),
@@ -1186,34 +1198,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     private func updateSystemAVHUD() {
+        guard !isScreenshotLiveCaptureActive else { return }
         guard let model = runningModel else { return }
         var hudDisplayID: UInt32?
+        var muteBubbleDisplayID: UInt32?
         defer {
-            noticePresenter?.setSystemAVHUDDisplayID(hudDisplayID)
+            noticePresenter?.setSystemAVHUDDisplayID(hudDisplayID, microphoneMutedOn: muteBubbleDisplayID)
             overlayCoordinator?.setSystemAVHUDDisplayID(hudDisplayID)
         }
-        let hud = model.systemAVControls.hud
-        let showsMuteMarker = !model.isIslandVisible && model.systemAVControls.input?.isMuted == true
-        guard hud != nil || showsMuteMarker,
-              let layout = systemAVHUDLayout(for: hud?.displayID) else {
-            if hud != nil { model.systemAVControls.clearHUD() }
+        guard let hud = model.systemAVControls.hud else {
+            systemAVHUDPresenter.hide()
+            return
+        }
+        guard let layout = systemAVHUDLayout(for: hud.displayID) else {
+            model.systemAVControls.clearHUD()
             systemAVHUDPresenter.hide()
             return
         }
         let settings = model.settingsStore.settings.islandSettings(for: layout)
-        if let hud {
-            guard noticePresenter?.prefersSystemAVHUD(createdAt: hud.createdAt, on: layout.displayID, settings: settings) == true else {
-                systemAVHUDPresenter.hide()
-                return
-            }
-            hudDisplayID = layout.displayID
+        guard noticePresenter?.prefersSystemAVHUD(createdAt: hud.createdAt, on: layout.displayID, settings: settings) == true else {
+            systemAVHUDPresenter.hide()
+            return
         }
-        let notices = model.notices.left + model.notices.right
-        let screen = NSScreen.screens.compactMap(ScreenSnapshot.init(screen:)).first { $0.displayID == layout.displayID }
-        let compact = hud == nil ? screen.flatMap { noticePresenter?.compactFrame(for: $0, notices: notices) } : nil
+        if hud.value == .microphoneMuted(true),
+           CollapsedIslandBubbles.isEnabled(in: CollapsedIslandBubbleDebug.settings(settings)) {
+            muteBubbleDisplayID = layout.displayID
+            systemAVHUDPresenter.hide()
+            return
+        }
+        hudDisplayID = layout.displayID
         systemAVHUDPresenter.show(
-            hud, microphoneMuted: showsMuteMarker, layout: layout, compactFrame: compact,
-            settings: settings, languageStore: model.languageStore
+            hud, layout: layout, settings: settings, languageStore: model.languageStore
         )
     }
 
@@ -2044,11 +2059,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
 
         let modalWindowSnapshot = ScreenshotModalWindowSnapshot.capture()
+        setScreenshotLiveCaptureActive(true)
         ScreenshotModalSession.dismissForSelectionPresentation()
         modalWindowSnapshot?.restoreAfterModalDismissal()
         setScreenshotSessionActive(true)
         updateScreenshotHotkeyContext(selecting: true)
-        setScreenshotLiveCaptureActive(true)
         let clipboardAssistantSnapshot = ScreenshotModalWindowSnapshot.capture(
             from: AppModel.shared.clipboardAssistant.windowForFrameUpdate
         )
@@ -2159,7 +2174,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     private func setScreenshotLiveCaptureActive(_ active: Bool) {
+        isScreenshotLiveCaptureActive = active
         overlayCoordinator?.setScreenshotCaptureInProgress(active)
+        noticePresenter?.setScreenshotCaptureInProgress(active)
+        if !active { updateSystemAVHUD() }
     }
 
     private func setScreenshotFrozenPresentationActive(_ active: Bool) {

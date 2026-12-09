@@ -1,6 +1,8 @@
 /* Localizable.strings - English localization for Zisla macOS */
 
 /* AI account balances */
+"收起态浮岛" = "Schwebende Inseln im eingeklappten Zustand";
+"在刘海和摄像头位置用两侧浮岛显示临时提示、额度和下载进度" = "Kurzzeitige Hinweise, Kontingente und Downloadfortschritt in schwebenden Inseln neben Notch oder Kamera anzeigen";
 "%@ 积分" = "%@ Guthabenpunkte";
 "%@ 重置" = "Zurücksetzung: %@";
 "Codex 账户额度" = "Codex-Kontokontingent";

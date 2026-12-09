@@ -1,6 +1,8 @@
 /* Localizable.strings - English localization for Zisla macOS */
 
 /* AI account balances */
+"收起态浮岛" = "Collapsed Floating Islands";
+"在刘海和摄像头位置用两侧浮岛显示临时提示、额度和下载进度" = "Show temporary tips, quotas, and download progress in floating islands beside the notch or camera";
 "%@ 积分" = "%@ credits";
 "%@ 重置" = "Resets %@";
 "Codex 账户额度" = "Codex account quota";

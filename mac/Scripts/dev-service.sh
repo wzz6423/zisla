@@ -192,6 +192,12 @@ function start_service() {
   if [[ -n "${ZISLA_DEBUG_AI_ACCOUNT_BALANCE:-}" ]]; then
     plutil -insert EnvironmentVariables.ZISLA_DEBUG_AI_ACCOUNT_BALANCE -string "$ZISLA_DEBUG_AI_ACCOUNT_BALANCE" "$LAUNCH_AGENT"
   fi
+  if [[ -n "${ZISLA_DEBUG_COLLAPSED_BUBBLES:-}" ]]; then
+    plutil -insert EnvironmentVariables.ZISLA_DEBUG_COLLAPSED_BUBBLES -string "$ZISLA_DEBUG_COLLAPSED_BUBBLES" "$LAUNCH_AGENT"
+  fi
+  if [[ "${CONFIGURATION:-debug}" == debug && "${ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP:-}" == 1 ]]; then
+    plutil -insert EnvironmentVariables.ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP -string 1 "$LAUNCH_AGENT"
+  fi
   if [[ -n "${ZISLA_DEBUG_AI_MODEL_USAGE:-}" ]]; then
     plutil -insert EnvironmentVariables.ZISLA_DEBUG_AI_MODEL_USAGE -string "$ZISLA_DEBUG_AI_MODEL_USAGE" "$LAUNCH_AGENT"
   fi

@@ -1,6 +1,8 @@
 /* Localizable.strings - Indonesian localization for Zisla macOS */
 
 /* AI account balances */
+"收起态浮岛" = "Pulau mengambang saat diciutkan";
+"在刘海和摄像头位置用两侧浮岛显示临时提示、额度和下载进度" = "Tampilkan pemberitahuan sementara, kuota, dan progres unduhan di pulau mengambang pada kedua sisi notch atau kamera";
 "%@ 积分" = "%@ kredit";
 "%@ 重置" = "Direset pada %@";
 "Codex 账户额度" = "Kuota akun Codex";

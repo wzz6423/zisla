@@ -4456,6 +4456,8 @@ final class AppModel: ObservableObject {
             taskStatuses[task.id] = task.status
             aiResultSweep.receive(previous: previous, task: task, observedSince: launchDate, settings: settings)
         }
+        accountBalanceNotice.update(balances: aiMonitor.accountBalances, settings: settings,
+                                    language: languageStore.language)
     }
 
     private func syncAIActivityPowerAssertion(_ state: AIState) {
