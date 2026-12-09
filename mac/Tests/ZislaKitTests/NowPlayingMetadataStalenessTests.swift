@@ -824,6 +824,29 @@ struct NowPlayingMetadataStalenessTests {
         #expect(service.resolvedLyrics == lyrics)
     }
 
+    @Test
+    func publishesResolvedFullArtistEvenWhenLyricsAreUnavailable() async throws {
+        var current = snapshot(
+            sourceBundleIdentifier: "com.tencent.QQMusicMac",
+            sourcePID: 2_000_101,
+            sourceIconData: nil
+        )
+        current.title = "遗书 (Live)"
+        current.artist = "张碧晨"
+        current.duration = 277
+        let service = NowPlayingService(loadLyrics: { _, _, _ in
+            LyricsSearchResult(lyrics: nil, artistName: "张碧晨, 周震南")
+        }, initialRemoteSnapshot: current, iconCache: emptyIconCache())
+        defer { service.stop() }
+
+        service.resolveSnapshot(from: [])
+        let request = try #require(service.lyricsTask)
+        await request.value
+
+        #expect(service.snapshot?.artist == "张碧晨, 周震南")
+        #expect(service.snapshot?.lyrics == nil)
+    }
+
     private func audioFallback() -> NowPlayingSnapshot {
         NowPlayingSnapshot(
             title: "Google Chrome",

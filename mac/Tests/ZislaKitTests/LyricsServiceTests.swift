@@ -197,6 +197,169 @@ struct LyricsServiceTests {
 
 @Suite(.serialized)
 struct LyricsServiceArtistMetadataTests {
+    @MainActor
+    @Test
+    func publishesQQMusicArtistAndLyricsToTheNowPlayingSnapshot() async throws {
+        LyricsServiceStubURLProtocol.reset()
+        LyricsServiceStubURLProtocol.responsesByPath = [
+            "/api/search": (200, Data("[]".utf8)),
+            "/api/search/get/web": (200, Data(#"{"result":"encrypted"}"#.utf8)),
+            "/soso/fcgi-bin/client_search_cp": (
+                200,
+                Data(#"{"code":0,"data":{"song":{"list":[{"songname":"遗书 (Live)","songmid":"002h3U6X3MIY09","interval":277,"singer":[{"name":"张碧晨"},{"name":"周震南"}]}]}}}"#.utf8)
+            ),
+            "/lyric/fcgi-bin/fcg_query_lyric_new.fcg": (
+                200,
+                Data(#"{"retcode":0,"code":0,"lyric":"[00:24.16]平常不过的夜晚\n[00:29.42]这是我最后一次"}"#.utf8)
+            ),
+        ]
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [LyricsServiceStubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        let lyricsService = LyricsService(session: session)
+        let current = NowPlayingSnapshot(
+            title: "遗书 (Live)",
+            artist: "张碧晨",
+            album: nil,
+            artworkData: nil,
+            duration: 277,
+            elapsedTime: 25,
+            isPlaying: true,
+            sourceBundleIdentifier: "com.tencent.QQMusicMac"
+        )
+        let iconCache = ApplicationIconDataCache(
+            genericIcons: [],
+            waitForRetry: { throw CancellationError() },
+            applicationURL: { _ in nil },
+            fileIcon: { _ in nil },
+            runningApplication: { _ in nil }
+        )
+        let service = NowPlayingService(
+            loadLyrics: { title, artist, duration in
+                await lyricsService.lyrics(title: title, artist: artist, duration: duration)
+            },
+            initialRemoteSnapshot: current,
+            iconCache: iconCache
+        )
+        defer {
+            service.stop()
+            session.invalidateAndCancel()
+        }
+
+        service.resolveSnapshot(from: [])
+        let request = try #require(service.lyricsTask)
+        await request.value
+
+        #expect(service.snapshot?.artist == "张碧晨, 周震南")
+        #expect(service.snapshot?.lyrics?.currentLine(at: 25) == "平常不过的夜晚")
+    }
+
+    @Test
+    func prefersAvailableLRCLIBLyricsOverACloserMetadataOnlyMatch() throws {
+        let data = Data(#"[{"trackName":"Song","artistName":"A, B","duration":277,"syncedLyrics":null},{"trackName":"Song","artistName":"A, B","duration":278,"syncedLyrics":"[00:01.00]Lyrics"}]"#.utf8)
+        let result = try LyricsService.selectLyricsTrack(from: data, title: "Song", artist: "A", duration: 277)
+        #expect(result.lyrics?.currentLine(at: 2) == "Lyrics")
+        #expect(result.artistName == "A, B")
+    }
+
+    @Test(arguments: ["{}", "{", "{\"code\":0}", "{\"code\":0,\"data\":{\"song\":{\"list\":[]}}}",
+                      #"{"code":1,"data":{"song":{"list":[{"songname":"Song","songmid":"song-mid","interval":277,"singer":[{"name":"A"},{"name":"B"}]}]}}}"#])
+    func unavailableQQMusicMetadataLeavesArtistUnresolved(body: String) throws {
+        let result = try? LyricsService.selectQQMusicTrack(from: Data(body.utf8), title: "Song", artist: "A", duration: 277)
+        #expect(result == nil)
+    }
+
+    @Test(arguments: [200, 503])
+    func failedQQMusicLookupPreservesAnEmptyResult(status: Int) async {
+        LyricsServiceStubURLProtocol.reset()
+        LyricsServiceStubURLProtocol.responsesByPath = [
+            "/api/search": (200, Data("[]".utf8)),
+            "/api/search/get/web": (200, Data(#"{"result":"encrypted"}"#.utf8)),
+            "/soso/fcgi-bin/client_search_cp": (status, Data("invalid JSON".utf8)),
+        ]
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [LyricsServiceStubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let result = await LyricsService(session: session).lyrics(title: "Song", artist: "A", duration: 277)
+        #expect(result.artistName == nil)
+        #expect(result.lyrics == nil)
+    }
+
+    @Test
+    func rejectsQQMusicTracksWithDifferentTitleArtistOrDuration() throws {
+        let data = Data(
+            #"{"code":0,"data":{"song":{"list":[{"songname":"遗书","songmid":"wrong-title","interval":277,"singer":[{"name":"张碧晨"},{"name":"周震南"}]},{"songname":"遗书 (Live)","songmid":"wrong-artist","interval":277,"singer":[{"name":"其他歌手"}]},{"songname":"遗书 (Live)","songmid":"wrong-duration","interval":200,"singer":[{"name":"张碧晨"},{"name":"周震南"}]}]}}}"#.utf8
+        )
+
+        let selection = try LyricsService.selectQQMusicTrack(
+            from: data,
+            title: "遗书 (Live)",
+            artist: "张碧晨",
+            duration: 277
+        )
+
+        #expect(selection == nil)
+    }
+
+    @Test
+    func loadsSynchronizedLyricsAndFullArtistFromQQMusicWhenOtherProvidersMiss() async throws {
+        LyricsServiceStubURLProtocol.reset()
+        LyricsServiceStubURLProtocol.responsesByPath = [
+            "/api/search": (200, Data("[]".utf8)),
+            "/api/search/get/web": (200, Data(#"{"result":"encrypted"}"#.utf8)),
+            "/soso/fcgi-bin/client_search_cp": (
+                200,
+                Data(
+                    #"{"code":0,"data":{"song":{"list":[{"songname":"遗书 (Live)","songmid":"002h3U6X3MIY09","interval":277,"singer":[{"name":"张碧晨"},{"name":"周震南"}]}]}}}"#.utf8
+                )
+            ),
+            "/lyric/fcgi-bin/fcg_query_lyric_new.fcg": (
+                200,
+                Data(#"{"retcode":0,"code":0,"lyric":"[00:24.16]平常不过的夜晚\n[00:29.42]这是我最后一次"}"#.utf8)
+            ),
+        ]
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [LyricsServiceStubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let service = LyricsService(session: session)
+
+        let result = await service.lyrics(title: "遗书 (Live)", artist: "张碧晨", duration: 277)
+        let request = try #require(LyricsServiceStubURLProtocol.lastRequest(path: "/lyric/fcgi-bin/fcg_query_lyric_new.fcg"))
+        let query = try #require(URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems)
+
+        #expect(result.artistName == "张碧晨, 周震南")
+        #expect(result.lyrics?.currentLine(at: 25) == "平常不过的夜晚")
+        #expect(result.lyrics?.currentLine(at: 30) == "这是我最后一次")
+        #expect(query.contains(where: { $0.name == "songmid" && $0.value == "002h3U6X3MIY09" }))
+    }
+
+    @Test
+    func unavailableQQMusicLyricsKeepsTheMatchedArtistCredits() async {
+        LyricsServiceStubURLProtocol.reset()
+        LyricsServiceStubURLProtocol.responsesByPath = [
+            "/api/search": (200, Data("[]".utf8)),
+            "/api/search/get/web": (200, Data(#"{"result":"encrypted"}"#.utf8)),
+            "/soso/fcgi-bin/client_search_cp": (
+                200,
+                Data(#"{"code":0,"data":{"song":{"list":[{"songname":"遗书 (Live)","songmid":"002h3U6X3MIY09","interval":277,"singer":[{"name":"张碧晨"},{"name":"周震南"}]}]}}}"#.utf8)
+            ),
+            "/lyric/fcgi-bin/fcg_query_lyric_new.fcg": (503, Data("{}".utf8)),
+        ]
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [LyricsServiceStubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+
+        let result = await LyricsService(session: session).lyrics(
+            title: "遗书 (Live)", artist: "张碧晨", duration: 277
+        )
+
+        #expect(result.artistName == "张碧晨, 周震南")
+        #expect(result.lyrics == nil)
+    }
+
     @Test
     func retainsFullArtistWhenMatchingTrackHasNoSyncedLyrics() async {
         LyricsServiceStubURLProtocol.reset()
@@ -210,6 +373,7 @@ struct LyricsServiceArtistMetadataTests {
                 )
             ),
             "/api/search/get/web": (200, Data(#"{"result":{"songs":[]}}"#.utf8)),
+            "/soso/fcgi-bin/client_search_cp": (503, Data("{}".utf8)),
         ]
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [LyricsServiceStubURLProtocol.self]
@@ -219,15 +383,17 @@ struct LyricsServiceArtistMetadataTests {
 
         #expect(result.lyrics == nil)
         #expect(result.artistName == "张碧晨, 周震南")
-        #expect(LyricsServiceStubURLProtocol.requestedPaths == [
-            "/api/search", "/api/search/get/web",
+        #expect(LyricsServiceStubURLProtocol.requestedPaths() == [
+            "/api/search", "/api/search/get/web", "/soso/fcgi-bin/client_search_cp",
         ])
     }
 }
 
 private final class LyricsServiceStubURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var responsesByPath: [String: (Int, Data)] = [:]
-    nonisolated(unsafe) static var requestedPaths: [String] = []
+    nonisolated(unsafe) private static var recordedPaths: [String] = []
+    nonisolated(unsafe) private static var recordedRequests: [URLRequest] = []
+    private static let lock = NSLock()
 
     nonisolated static override func canInit(with request: URLRequest) -> Bool { true }
 
@@ -239,7 +405,10 @@ private final class LyricsServiceStubURLProtocol: URLProtocol, @unchecked Sendab
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
         }
-        Self.requestedPaths.append(url.path)
+        Self.lock.lock()
+        Self.recordedPaths.append(url.path)
+        Self.recordedRequests.append(request)
+        Self.lock.unlock()
         let response = HTTPURLResponse(
             url: url,
             statusCode: responseData.0,
@@ -255,6 +424,21 @@ private final class LyricsServiceStubURLProtocol: URLProtocol, @unchecked Sendab
 
     nonisolated static func reset() {
         responsesByPath = [:]
-        requestedPaths = []
+        lock.lock()
+        recordedPaths = []
+        recordedRequests = []
+        lock.unlock()
+    }
+
+    nonisolated static func requestedPaths() -> [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return recordedPaths
+    }
+
+    nonisolated static func lastRequest(path: String) -> URLRequest? {
+        lock.lock()
+        defer { lock.unlock() }
+        return recordedRequests.last(where: { $0.url?.path == path })
     }
 }

@@ -765,7 +765,7 @@ export const de: SiteContent = {
       network: {
         question: 'Geht zisla ins Netz?',
         answer:
-          'Wetter, signierte Update-Prüfungen, von dir gestartete Downloads und die optionale entfernte Sprachaufbereitung nutzen das Netz nach Bedarf. Die Linkerkennung in der Zwischenablage läuft rein lokal und startet nie selbst einen Download. Ein lokales Modell bereitet den Text nach der Transkription auf. Die Spracherkennung von Apple kann je nach Sprache und Systemunterstützung weiterhin das Netzwerk nutzen. Die aktivierte KI-Kontingentüberwachung fragt auch die Dienste der ausgewählten Anbieter ab.',
+          'Wetter, signierte Update-Prüfungen, von dir gestartete Downloads und die optionale entfernte Sprachaufbereitung nutzen das Netz nach Bedarf. Wenn synchronisierte Liedtexte fehlen, sendet die App Titel und Interpret an LRCLIB; ohne Treffer fragt sie zusätzlich NetEase Cloud Music und QQ Music nach Liedtexten und vollständigen Interpretenangaben. Die Linkerkennung in der Zwischenablage läuft rein lokal und startet nie selbst einen Download. Ein lokales Modell bereitet den Text nach der Transkription auf. Die Spracherkennung von Apple kann je nach Sprache und Systemunterstützung weiterhin das Netzwerk nutzen. Die aktivierte KI-Kontingentüberwachung fragt auch die Dienste der ausgewählten Anbieter ab.',
       },
       multiDisplay: {
         question: 'Unterstützt zisla mehrere Displays?',

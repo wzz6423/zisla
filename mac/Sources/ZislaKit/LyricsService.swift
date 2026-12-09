@@ -124,6 +124,41 @@ actor LyricsService {
         var lrc: Lyrics?
     }
 
+    private struct QQMusicSearchResponse: Decodable, Sendable {
+        struct Payload: Decodable, Sendable {
+            struct Song: Decodable, Sendable {
+                struct Artist: Decodable, Sendable {
+                    var name: String
+                }
+
+                var songname: String
+                var songmid: String
+                var singer: [Artist]
+                var interval: Double?
+            }
+
+            var song: SongList?
+
+            struct SongList: Decodable, Sendable {
+                var list: [Song]?
+            }
+        }
+
+        var code: Int
+        var data: Payload?
+    }
+
+    private struct QQMusicLyricsResponse: Decodable, Sendable {
+        var code: Int?
+        var retcode: Int?
+        var lyric: String?
+    }
+
+    struct QQMusicTrackSelection: Sendable {
+        var songID: String
+        var artistName: String
+    }
+
     private let session: URLSession
 
     init(session: URLSession? = nil) {
@@ -165,10 +200,104 @@ actor LyricsService {
             }
         } catch {}
 
-        let fallback = await netEaseLyrics(title: title, artist: artist, duration: duration)
+        async let fallback = netEaseLyrics(title: title, artist: artist, duration: duration)
+        async let qqMusicResult = qqMusicLyrics(title: title, artist: artist, duration: duration)
+        let (fallbackResult, qqResult) = await (fallback, qqMusicResult)
         return LyricsSearchResult(
-            lyrics: fallback.lyrics,
-            artistName: lrclibSelection?.artistName ?? fallback.artistName
+            lyrics: qqResult?.lyrics ?? fallbackResult.lyrics,
+            artistName: qqResult?.artistName ?? lrclibSelection?.artistName ?? fallbackResult.artistName
+        )
+    }
+
+    private func qqMusicLyrics(
+        title: String,
+        artist: String,
+        duration: Double?
+    ) async -> LyricsSearchResult? {
+        var components = URLComponents(string: "https://c.y.qq.com/soso/fcgi-bin/client_search_cp")
+        components?.queryItems = [
+            URLQueryItem(name: "w", value: "\(title) \(artist)"),
+            URLQueryItem(name: "format", value: "json"),
+            URLQueryItem(name: "p", value: "1"),
+            URLQueryItem(name: "n", value: "10"),
+        ]
+        guard let url = components?.url else { return nil }
+
+        var request = URLRequest(url: url)
+        request.setValue("https://y.qq.com/", forHTTPHeaderField: "Referer")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let selection: QQMusicTrackSelection
+        do {
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse,
+                  http.statusCode == 200,
+                  let selected = try Self.selectQQMusicTrack(
+                      from: data,
+                      title: title,
+                      artist: artist,
+                      duration: duration
+                  ) else { return nil }
+            selection = selected
+        } catch {
+            return nil
+        }
+
+        var lyricComponents = URLComponents(
+            string: "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg"
+        )
+        lyricComponents?.queryItems = [
+            URLQueryItem(name: "songmid", value: selection.songID),
+            URLQueryItem(name: "format", value: "json"),
+            URLQueryItem(name: "nobase64", value: "1"),
+        ]
+        guard let lyricURL = lyricComponents?.url else {
+            return LyricsSearchResult(lyrics: nil, artistName: selection.artistName)
+        }
+        var lyricRequest = URLRequest(url: lyricURL)
+        lyricRequest.setValue("https://y.qq.com/", forHTTPHeaderField: "Referer")
+        lyricRequest.setValue("application/json", forHTTPHeaderField: "Accept")
+        do {
+            let (lyricData, lyricResponse) = try await session.data(for: lyricRequest)
+            guard let lyricHTTP = lyricResponse as? HTTPURLResponse,
+                  lyricHTTP.statusCode == 200 else {
+                return LyricsSearchResult(lyrics: nil, artistName: selection.artistName)
+            }
+            let lyricPayload = try JSONDecoder().decode(QQMusicLyricsResponse.self, from: lyricData)
+            let lyrics = (lyricPayload.code == nil || lyricPayload.code == 0)
+                && (lyricPayload.retcode == nil || lyricPayload.retcode == 0)
+                ? SyncedLyrics.parse(lyricPayload.lyric)
+                : nil
+            return LyricsSearchResult(lyrics: lyrics, artistName: selection.artistName)
+        } catch {
+            return LyricsSearchResult(lyrics: nil, artistName: selection.artistName)
+        }
+    }
+
+    nonisolated static func selectQQMusicTrack(
+        from data: Data,
+        title: String,
+        artist: String,
+        duration: Double?
+    ) throws -> QQMusicTrackSelection? {
+        let response = try JSONDecoder().decode(QQMusicSearchResponse.self, from: data)
+        guard response.code == 0 else { return nil }
+        let normalizedTitle = normalized(title)
+        let normalizedArtist = normalized(artist)
+        let matches = (response.data?.song?.list ?? []).filter { song in
+            normalized(song.songname) == normalizedTitle
+                && song.singer.contains { normalized($0.name) == normalizedArtist }
+                && durationMatches(song.interval, expected: duration)
+        }
+        let selected = matches.min { lhs, rhs in
+            durationDistance(lhs.interval, expected: duration)
+                < durationDistance(rhs.interval, expected: duration)
+        }
+        guard let selected,
+              !selected.songmid.isEmpty,
+              !selected.singer.isEmpty else { return nil }
+        return QQMusicTrackSelection(
+            songID: selected.songmid,
+            artistName: selected.singer.map(\.name).joined(separator: ", ")
         )
     }
 
@@ -247,7 +376,10 @@ actor LyricsService {
                 && durationMatches(candidate.duration, expected: duration)
         }
         let selected = matches.min { lhs, rhs in
-            durationDistance(lhs.duration, expected: duration)
+            let lhsHasLyrics = SyncedLyrics.parse(lhs.syncedLyrics) != nil
+            let rhsHasLyrics = SyncedLyrics.parse(rhs.syncedLyrics) != nil
+            if lhsHasLyrics != rhsHasLyrics { return lhsHasLyrics }
+            return durationDistance(lhs.duration, expected: duration)
                 < durationDistance(rhs.duration, expected: duration)
         }
         return LyricsSearchResult(
