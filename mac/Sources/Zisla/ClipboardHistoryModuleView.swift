@@ -266,7 +266,10 @@ struct ClipboardHistoryModuleView: View {
                         store.loadPreviousPage()
                     } label: {
                         Image(systemName: "chevron.left")
+                            .skeuomorphicSymbolMotion("chevron.left")
                             .frame(width: 24, height: 22)
+                            .contentShape(Rectangle())
+                            .skeuomorphicHoverGroup()
                     }
                     .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                     .disabled(!store.canLoadPreviousPage)
@@ -288,7 +291,10 @@ struct ClipboardHistoryModuleView: View {
                         store.loadNextPage()
                     } label: {
                         Image(systemName: "chevron.right")
+                            .skeuomorphicSymbolMotion("chevron.right")
                             .frame(width: 24, height: 22)
+                            .contentShape(Rectangle())
+                            .skeuomorphicHoverGroup()
                     }
                     .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                     .disabled(!store.canLoadNextPage)
@@ -476,12 +482,17 @@ struct ClipboardHistoryModuleView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Label(title, systemImage: symbol)
-                .font(.system(size: 11, weight: .medium))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .skeuomorphicSymbolMotion(symbol)
+                Text(title)
+            }
+            .font(.system(size: 11, weight: .medium))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .skeuomorphicHoverGroup()
         }
         .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
     }
@@ -765,11 +776,13 @@ private struct ClipboardHistoryItemRow: View, Equatable {
                 HStack(spacing: 3) {
                     Image(systemName: "note.text")
                         .font(.system(size: 10))
+                        .skeuomorphicSymbolMotion("note.text")
                     Text(AppLocalization.text("随记"))
                         .font(.system(size: 10, weight: .medium))
                 }
                 .padding(.horizontal, 6)
                 .padding(.vertical, 4)
+                .skeuomorphicHoverGroup()
             }
             .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
             .foregroundStyle(.secondary)
@@ -779,14 +792,17 @@ private struct ClipboardHistoryItemRow: View, Equatable {
             Button {
                 onSetPinned(!item.isPinned)
             } label: {
+                let starSymbol = item.isPinned ? "star.fill" : "star"
                 HStack(spacing: 3) {
-                    Image(systemName: item.isPinned ? "star.fill" : "star")
+                    Image(systemName: starSymbol)
                         .font(.system(size: 10))
+                        .skeuomorphicSymbolMotion(starSymbol)
                     Text(AppLocalization.text("常用"))
                         .font(.system(size: 10, weight: .medium))
                 }
                 .padding(.horizontal, 6)
                 .padding(.vertical, 4)
+                .skeuomorphicHoverGroup()
             }
             .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
             .foregroundStyle(item.isPinned ? Color.accentColor : .secondary)
@@ -798,11 +814,13 @@ private struct ClipboardHistoryItemRow: View, Equatable {
                 HStack(spacing: 3) {
                     Image(systemName: "xmark")
                         .font(.system(size: 10))
+                        .skeuomorphicSymbolMotion("xmark")
                     Text(AppLocalization.text("删除"))
                         .font(.system(size: 10, weight: .medium))
                 }
                 .padding(.horizontal, 6)
                 .padding(.vertical, 4)
+                .skeuomorphicHoverGroup()
             }
             .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
             .foregroundStyle(.secondary)

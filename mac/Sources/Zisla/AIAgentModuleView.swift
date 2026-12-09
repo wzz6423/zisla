@@ -215,9 +215,12 @@ struct AIAgentModuleView: View {
                                 .controlSize(.small)
                         } else {
                             Image(systemName: "arrow.clockwise")
+                                .skeuomorphicSymbolMotion("arrow.clockwise")
                         }
                     }
                     .frame(width: 16, height: 16)
+                    .contentShape(Rectangle())
+                    .skeuomorphicHoverGroup()
                 }
                 .buttonStyle(.borderless)
                 .help(AppLocalization.text("重新检测本机 CLI"))

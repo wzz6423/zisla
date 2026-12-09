@@ -320,10 +320,12 @@ struct DownloadModuleView: View {
                         Button {
                             model.retryDownloadWithBrowserCookies()
                         } label: {
-                            Label(
-                                AppLocalization.text("选择浏览器 Cookies 后重试"),
-                                systemImage: "arrow.clockwise"
-                            )
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.clockwise")
+                                    .skeuomorphicSymbolMotion("arrow.clockwise")
+                                Text(AppLocalization.text("选择浏览器 Cookies 后重试"))
+                            }
+                            .skeuomorphicHoverGroup()
                         }
                         .buttonStyle(IslandBorderedButtonStyle())
                         .controlSize(.mini)

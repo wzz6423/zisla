@@ -48,15 +48,20 @@ struct ImageToolsModuleView: View {
                     Button {
                         operation = item
                     } label: {
-                        Label(AppLocalization.text(item.title), systemImage: item.symbol)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(operation == item ? Color.accentColor : Color.primary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .frame(minHeight: 36)
-                            .padding(.horizontal, 10)
-                            .background {
-                                if operation == item { SettingsTintedBackground(cornerRadius: 8) }
-                            }
+                        HStack(spacing: 6) {
+                            Image(systemName: item.symbol)
+                                .skeuomorphicSymbolMotion(item.symbol)
+                            Text(AppLocalization.text(item.title))
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(operation == item ? Color.accentColor : Color.primary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(minHeight: 36)
+                        .padding(.horizontal, 10)
+                        .background {
+                            if operation == item { SettingsTintedBackground(cornerRadius: 8) }
+                        }
+                        .skeuomorphicHoverGroup()
                     }
                     .buttonStyle(PressableStyle(hoverScale: 1.018, pressedScale: 0.965))
                     .accessibilityAddTraits(operation == item ? .isSelected : [])

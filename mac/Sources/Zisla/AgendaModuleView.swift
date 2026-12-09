@@ -437,7 +437,9 @@ struct AgendaModuleView: View {
                 Button { model.joinMeeting(event) } label: {
                     Image(systemName: "video.fill")
                         .font(.system(size: 11, weight: .semibold))
+                        .skeuomorphicSymbolMotion("video.fill")
                         .frame(width: 20, height: 20)
+                        .skeuomorphicHoverGroup()
                 }
                 .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                 .help(AppLocalization.text("加入会议"))
@@ -450,11 +452,12 @@ struct AgendaModuleView: View {
                 Button {
                     toggleCompletion(event)
                 } label: {
-                    Image(systemName: event.isCompleted
-                        ? "checkmark.circle.fill"
-                        : "checkmark.circle")
+                    let checkSymbol = event.isCompleted ? "checkmark.circle.fill" : "checkmark.circle"
+                    Image(systemName: checkSymbol)
                         .font(.system(size: 11, weight: .semibold))
+                        .skeuomorphicSymbolMotion(checkSymbol)
                         .frame(width: 20, height: 20)
+                        .skeuomorphicHoverGroup()
                 }
                 .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                 .foregroundStyle(Color.zislaSuccess)
@@ -466,7 +469,9 @@ struct AgendaModuleView: View {
                 } label: {
                     Image(systemName: "trash")
                         .font(.system(size: 10, weight: .semibold))
+                        .skeuomorphicSymbolMotion("trash")
                         .frame(width: 20, height: 20)
+                        .skeuomorphicHoverGroup()
                 }
                 .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                 .foregroundStyle(.secondary)

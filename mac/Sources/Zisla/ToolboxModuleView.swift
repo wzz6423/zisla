@@ -90,7 +90,7 @@ struct ToolboxModuleView: View {
                             .frame(height: rowHeight)
                             .contentShape(keyShape)
                             .background {
-                                IslandButtonSurface(shape: keyShape, fill: Color.fillCard)
+                                keyShape.fill(Color.fillCard)
                             }
                     }
                     .buttonStyle(IslandPlainButtonStyle())
@@ -114,7 +114,7 @@ struct ToolboxModuleView: View {
                         .frame(height: rowHeight)
                         .contentShape(keyShape)
                         .background {
-                            IslandButtonSurface(shape: keyShape, fill: Color.fillCard)
+                            keyShape.fill(Color.fillCard)
                         }
                     }
                     .buttonStyle(IslandPlainButtonStyle())
@@ -354,8 +354,8 @@ struct ToolboxModuleView: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: Metrics.controlHeight(for: controlStyle))
                         .background {
-                            IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 8, style: .continuous),
-                                                fill: isOn ? Color.accentColor.opacity(0.2) : Color.fillControl)
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(isOn ? Color.accentColor.opacity(0.2) : Color.fillControl)
                         }
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -426,7 +426,7 @@ struct ToolboxModuleView: View {
                         .frame(height: Metrics.controlHeight(for: controlStyle))
                         .contentShape(shape)
                         .background {
-                            IslandButtonSurface(shape: shape, fill: Color.fillCard)
+                            shape.fill(Color.fillCard)
                         }
                 }
                 .buttonStyle(IslandPlainButtonStyle())
@@ -566,9 +566,10 @@ struct ToolboxTimerCard: View {
                             .frame(height: 40)
                             .contentShape(Rectangle())
                             .background {
-                                IslandButtonSurface(shape: IslandSurfaceGeometry.moduleContentShape(
+                                IslandSurfaceGeometry.moduleContentShape(
                                     bottomLeadingRadius: IslandSurfaceGeometry.nestedBottomCornerRadius(inset: 10)
-                                ), fill: Color.fillCard)
+                                )
+                                .fill(Color.fillCard)
                             }
                     }
                     .buttonStyle(IslandPlainButtonStyle())
@@ -585,7 +586,8 @@ struct ToolboxTimerCard: View {
                             .frame(height: 40)
                             .contentShape(Rectangle())
                             .background {
-                                IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 8, style: .continuous), fill: Color.fillControl)
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(Color.fillControl)
                             }
                     }
                     .buttonStyle(IslandPlainButtonStyle())

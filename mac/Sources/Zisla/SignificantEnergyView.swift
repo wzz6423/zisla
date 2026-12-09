@@ -22,7 +22,10 @@ struct SignificantEnergyView: View {
                     } label: {
                         Image(systemName: "arrow.clockwise")
                             .font(.system(size: 11, weight: .semibold))
+                            .skeuomorphicSymbolMotion("arrow.clockwise")
                             .frame(width: 24, height: 24)
+                            .contentShape(Rectangle())
+                            .skeuomorphicHoverGroup()
                     }
                     .buttonStyle(.plain)
                     .help(localized("刷新"))

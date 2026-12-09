@@ -1,10 +1,12 @@
 import SwiftUI
+import ZislaCore
 import ZislaKit
 
 struct NetworkSwitchButton<Content: View>: View {
     @StateObject private var controller = SystemWiFiPanelController()
     @StateObject private var region = WiFiPopoverRegionTracker()
     @Environment(\.islandTransientWindowChanged) private var onTransientWindowChanged
+    @Environment(\.islandControlStyle) private var controlStyle
     private let content: (@escaping () -> Void) -> Content
 
     init(@ViewBuilder content: @escaping (@escaping () -> Void) -> Content) {
@@ -23,6 +25,7 @@ struct NetworkSwitchButton<Content: View>: View {
                 arrowEdge: .top
             ) {
                 WiFiNetworkPanelView(controller: controller)
+                    .environment(\.islandControlStyle, controlStyle)
                     .background(WiFiPopoverRegionProbe(tracker: region, role: .popover, onChange: onTransientWindowChanged))
             }
             .onChange(of: controller.isPresented) { _, presented in

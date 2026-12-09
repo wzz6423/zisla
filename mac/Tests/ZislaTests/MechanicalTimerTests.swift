@@ -751,6 +751,12 @@ struct MechanicalTimerTests {
         #expect(MechanicalMicroAnimationMath.oneShotPhase(elapsed: 0.25, duration: 0.5) == 0.5)
         #expect(MechanicalMicroAnimationMath.oneShotPhase(elapsed: 0.60, duration: 0.5) == 0,
                 "Elapsed time past one cycle must return 0 instead of looping indefinitely")
+        #expect(SkeuomorphicSymbolBehavior.behavior(for: "arrow.clockwise") == .spin360)
+        #expect(SkeuomorphicSymbolBehavior.behavior(for: "arrowshape.turn.up.left") == .nudgeHorizontal)
+        #expect(SkeuomorphicSymbolBehavior.behavior(for: "paperclip") == .wiggleTilt)
+        #expect(SkeuomorphicSymbolBehavior.behavior(for: "paperplane.fill") == .liftBounce)
+        #expect(SkeuomorphicSymbolBehavior.behavior(for: "arrow.left.arrow.right.square") == .nudgeHorizontal)
+        #expect(SkeuomorphicSymbolBehavior.behavior(for: "chevron.left") == .nudgeHorizontal)
 
         // Verify Background Sound soundwave icon lifts its mute slash and turns green when hovered.
         let waveStopped = try render(MechanicalSoundWaveIcon(isPlaying: false, isHovered: false), size: CGSize(width: 24, height: 24))

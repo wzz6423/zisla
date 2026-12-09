@@ -123,14 +123,14 @@ enum SkeuomorphicSymbolBehavior: Equatable {
              "lock", "lock.shield", "line.3.horizontal.decrease.circle", "line.3.horizontal.decrease",
              "pawprint.fill", "wrench.and.screwdriver", "wrench.and.screwdriver.fill",
              "hammer", "puzzlepiece.extension", "hand.tap", "hand.draw.fill",
-             "pin", "pin.fill", "pin.slash", "link", "trash", "trash.fill":
+             "pin", "pin.fill", "pin.slash", "link", "paperclip", "trash", "trash.fill":
             .wiggleTilt
         case "square.and.arrow.up", "arrow.up.circle", "arrow.down", "arrow.down.circle",
              "arrow.down.circle.fill", "arrow.down.square.fill", "square.and.arrow.down",
              "tray.and.arrow.down", "tray.full", "tray.full.fill",
              "doc.on.clipboard", "doc.on.doc", "clipboard", "clipboard.fill",
-             "folder", "folder.fill", "folder.badge.plus",
-             "photo", "photo.stack.fill", "video", "film.fill", "shippingbox.fill":
+             "folder", "folder.fill", "folder.badge.plus", "paperplane", "paperplane.fill",
+             "photo", "photo.stack.fill", "video", "video.fill", "film.fill", "shippingbox.fill":
             .liftBounce
         case "plus", "plus.circle", "square.grid.2x2", "sun.max.fill":
             .quarterTurnPop
@@ -145,6 +145,7 @@ enum SkeuomorphicSymbolBehavior: Equatable {
              "terminal", "terminal.fill", "character.bubble":
             .nudgeWrite
         case "backward.fill", "forward.fill", "arrowshape.turn.up.left", "arrow.triangle.branch",
+             "arrow.left.arrow.right.square", "chevron.left", "chevron.right",
              "slider.horizontal.3", "switch.2":
             .nudgeHorizontal
         default:

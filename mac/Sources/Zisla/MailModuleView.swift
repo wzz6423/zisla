@@ -337,8 +337,13 @@ struct MailModuleView: View {
             Button {
                 beginReply(to: message)
             } label: {
-                Label(AppLocalization.text("回复"), systemImage: "arrowshape.turn.up.left")
-                    .font(.islandMicro(weight: .semibold))
+                HStack(spacing: 4) {
+                    Image(systemName: "arrowshape.turn.up.left")
+                        .skeuomorphicSymbolMotion("arrowshape.turn.up.left")
+                    Text(AppLocalization.text("回复"))
+                }
+                .font(.islandMicro(weight: .semibold))
+                .skeuomorphicHoverGroup()
             }
             .buttonStyle(IslandBorderedButtonStyle())
             .controlSize(.mini)
@@ -357,8 +362,13 @@ struct MailModuleView: View {
                     Label(AppLocalization.text("移到废纸篓"), systemImage: "trash")
                 }
             } label: {
-                Label(AppLocalization.text("其他操作"), systemImage: "ellipsis.circle")
-                    .font(.islandMicro(weight: .semibold))
+                HStack(spacing: 4) {
+                    Image(systemName: "ellipsis.circle")
+                        .skeuomorphicSymbolMotion("ellipsis.circle")
+                    Text(AppLocalization.text("其他操作"))
+                }
+                .font(.islandMicro(weight: .semibold))
+                .skeuomorphicHoverGroup()
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -633,6 +643,8 @@ private struct MailComposerView: View {
                 Image(systemName: "xmark.circle.fill")
                     .font(.system(size: 16))
                     .foregroundStyle(.secondary)
+                    .skeuomorphicSymbolMotion("xmark.circle.fill")
+                    .skeuomorphicHoverGroup()
             }
             .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
             .help(AppLocalization.text("关闭"))
@@ -802,8 +814,13 @@ private struct MailComposerView: View {
                 Button {
                     chooseAttachments(title: "添加附件", allowedContentTypes: [.item])
                 } label: {
-                    Label(AppLocalization.text("添加文件"), systemImage: "paperclip")
-                        .font(.system(size: 10.5))
+                    HStack(spacing: 4) {
+                        Image(systemName: "paperclip")
+                            .skeuomorphicSymbolMotion("paperclip")
+                        Text(AppLocalization.text("添加文件"))
+                    }
+                    .font(.system(size: 10.5))
+                    .skeuomorphicHoverGroup()
                 }
                 .buttonStyle(IslandBorderedButtonStyle())
                 .controlSize(.small)
@@ -813,8 +830,13 @@ private struct MailComposerView: View {
                 Button {
                     chooseAttachments(title: "添加图片", allowedContentTypes: [.image])
                 } label: {
-                    Label(AppLocalization.text("添加图片"), systemImage: "photo")
-                        .font(.system(size: 10.5))
+                    HStack(spacing: 4) {
+                        Image(systemName: "photo")
+                            .skeuomorphicSymbolMotion("photo")
+                        Text(AppLocalization.text("添加图片"))
+                    }
+                    .font(.system(size: 10.5))
+                    .skeuomorphicHoverGroup()
                 }
                 .buttonStyle(IslandBorderedButtonStyle())
                 .controlSize(.small)
@@ -844,7 +866,12 @@ private struct MailComposerView: View {
                     if isSending {
                         ProgressView().controlSize(.small)
                     } else {
-                        Label(AppLocalization.text("发送"), systemImage: "paperplane.fill")
+                        HStack(spacing: 4) {
+                            Image(systemName: "paperplane.fill")
+                                .skeuomorphicSymbolMotion("paperplane.fill")
+                            Text(AppLocalization.text("发送"))
+                        }
+                        .skeuomorphicHoverGroup()
                     }
                 }
                 .buttonStyle(IslandBorderedButtonStyle(prominent: true))
