@@ -474,7 +474,7 @@ struct IslandRootView: View {
             .foregroundStyle(.primary)
             .padding(.horizontal, 10)
             .frame(height: 28)
-            .background { IslandButtonSurface(shape: Capsule(), fill: Color.fillControl) }
+            .background(Color.fillControl, in: Capsule())
         }
         .buttonStyle(PressableStyle())
         .help(AppLocalization.text("按时间范围查看 CPU、GPU、内存、硬盘、风扇与网络的趋势"))
@@ -1074,8 +1074,8 @@ private struct BackgroundSoundControl: View {
         .padding(.trailing, 6)
         .frame(height: 28)
         .background(
-            IslandButtonSurface(shape: Capsule(),
-                                fill: service.isPlaying ? Color.accentColor.opacity(0.16) : Color.fillControl)
+            Capsule()
+                .fill(service.isPlaying ? Color.accentColor.opacity(0.16) : Color.fillControl)
         )
         .animation(ZislaMotion.selection, value: service.isPlaying)
     }
@@ -1115,10 +1115,10 @@ private struct NavMonitorStrip: View {
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 4)
-            .background { IslandButtonSurface(shape: Capsule(), fill: Color.fillControl) }
+            .background(Color.fillControl)
             .clipShape(Capsule())
         }
-        .buttonStyle(IslandPlainButtonStyle())
+        .buttonStyle(.plain)
         .help(AppLocalization.text("系统监控实时读数 — 点按查看详情"))
     }
 

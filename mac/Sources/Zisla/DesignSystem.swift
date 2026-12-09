@@ -450,11 +450,7 @@ struct IconButtonLabel: View {
                 isActive ? (activeColor ?? Color.accentColor) : (dimmedWhenInactive ? .secondary : .primary)
             )
             .frame(width: size.dimension, height: size.dimension)
-            .background {
-                if isActive ? showsActiveBackground : showsInactiveBackground {
-                    IslandButtonSurface(shape: Circle(), fill: backgroundFill)
-                }
-            }
+            .background(backgroundFill, in: Circle())
             .clipShape(Circle())
             .contentShape(Circle())
             .clipped()

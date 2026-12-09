@@ -100,18 +100,17 @@ struct IslandControlStyleTests {
     }
 
     @Test
-    func sharedIconsUseTheStyleWithoutAddingSurfacesToUnfilledNavigationGlyphs() throws {
+    func sharedIconsPreserveCleanCircularFillsAcrossStyles() throws {
         func icon(_ style: IslandControlStyle, filled: Bool) throws -> NSBitmapImageRep {
             try render(IconButtonLabel(symbol: "play.fill", showsInactiveBackground: filled)
                 .environment(\.islandControlStyle, style))
         }
-        let flat = try icon(.flat, filled: true)
-        let raised = try icon(.skeuomorphic, filled: true)
-        #expect(abs(try brightness(flat, (40, 4)) - brightness(raised, (40, 4))) > 0.01,
-                "The shared icon label must consume the island style")
-        #expect(abs(try brightness(icon(.flat, filled: false), (40, 4))
-                    - brightness(icon(.skeuomorphic, filled: false), (40, 4))) < 0.005,
-        "Unfilled navigation glyphs must not acquire an extra button surface")
+        for filled in [false, true] {
+            let flat = try icon(.flat, filled: filled)
+            let skeuo = try icon(.skeuomorphic, filled: filled)
+            #expect(abs(try brightness(flat, (40, 4)) - brightness(skeuo, (40, 4))) < 0.005,
+                    "Circular header and toolbar icon buttons must retain their clean pre-PR fill")
+        }
     }
 
     @Test(arguments: AppLanguage.allCases, [1, 2])

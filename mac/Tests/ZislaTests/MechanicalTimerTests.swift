@@ -109,8 +109,17 @@ struct MechanicalTimerTests {
                 #expect(dial.frame.height == 38)
                 #expect(dial.isEditable)
                 if let output = ProcessInfo.processInfo.environment["ZISLA_VISUAL_OUTPUT"] {
-                    let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    let preview = ToolboxTimerCard(service: service, timerID: nil, compact: false)
+                        .padding(10)
+                        .background(Color(white: 0.10))
+                        .environment(\.islandControlStyle, .skeuomorphic)
+                        .environment(\.colorScheme, .dark)
+                        .frame(width: 256, height: 180)
+                    let previewHost = NSHostingView(rootView: preview)
+                    previewHost.frame = CGRect(x: 0, y: 0, width: 256, height: 180)
+                    previewHost.layoutSubtreeIfNeeded()
+                    let bitmap = try #require(previewHost.bitmapImageRepForCachingDisplay(in: previewHost.bounds))
+                    previewHost.cacheDisplay(in: previewHost.bounds, to: bitmap)
                     let data = try #require(bitmap.representation(using: .png, properties: [:]))
                     try FileManager.default.createDirectory(at: URL(fileURLWithPath: output, isDirectory: true),
                                                             withIntermediateDirectories: true)
@@ -187,13 +196,21 @@ struct MechanicalTimerTests {
             MechanicalPowerSwitch(title: "保持亮屏", isOn: true, isEnabled: true, height: 48) {},
             size: CGSize(width: 170, height: 48)
         )
-        let offRight = try #require(switchOff.colorAt(x: 136, y: 24))
-        let onRight = try #require(switchOn.colorAt(x: 136, y: 24))
+        let offRight = try #require(switchOff.colorAt(x: 118, y: 24))
+        let onRight = try #require(switchOn.colorAt(x: 118, y: 24))
         #expect(onRight.redComponent > onRight.blueComponent + 0.10,
                 "Enabled Keep Display Awake must emit warm golden illumination on the right")
         #expect(onRight.greenComponent > onRight.blueComponent + 0.04)
         #expect(abs(offRight.redComponent - offRight.blueComponent) < 0.04,
                 "Keep Display Awake must stay neutral dark when off")
+        // Verify the recessed physical toggle track slides its bright knob from left to right when turned on.
+        let offKnobLeft = try #require(switchOff.colorAt(x: 138, y: 24))
+        let onKnobRight = try #require(switchOn.colorAt(x: 151, y: 24))
+        let offKnobRight = try #require(switchOff.colorAt(x: 151, y: 24))
+        #expect(onKnobRight.redComponent > offKnobRight.redComponent + 0.15,
+                "Turning Keep Display Awake on must slide the physical switch knob to the right")
+        #expect(offKnobLeft.redComponent > offKnobRight.redComponent + 0.08,
+                "Turning Keep Display Awake off must park the physical switch knob on the left")
 
         let toggleOff = try render(
             LuminousToggleCard(title: "防止空闲休眠", symbol: "moon.zzz.fill", isOn: false, isDisabled: false, accentColor: .blue, height: 48) {},
@@ -203,8 +220,8 @@ struct MechanicalTimerTests {
             LuminousToggleCard(title: "防止空闲休眠", symbol: "moon.zzz.fill", isOn: true, isDisabled: false, accentColor: .blue, height: 48) {},
             size: CGSize(width: 170, height: 48)
         )
-        let offGlow = try #require(toggleOff.colorAt(x: 142, y: 24))
-        let onGlow = try #require(toggleOn.colorAt(x: 142, y: 24))
+        let offGlow = try #require(toggleOff.colorAt(x: 118, y: 24))
+        let onGlow = try #require(toggleOn.colorAt(x: 118, y: 24))
         #expect(onGlow.blueComponent > onGlow.redComponent + 0.08,
                 "Enabled luminous toggle card must emit its semantic accent glow on the right")
         #expect(abs(offGlow.blueComponent - offGlow.redComponent) < 0.04,
@@ -233,7 +250,8 @@ struct MechanicalTimerTests {
         #expect(LuminousGlowGeometry.focusPoint(pointer: nil, size: cardSize,
                                                 restingNormalized: CGPoint(x: 0.5, y: 0.5)) == CGPoint(x: 85, y: 24))
 
-        func renderGlow(pointer: CGPoint?, isActive: Bool = false, isEnabled: Bool = true) throws -> NSBitmapImageRep {
+        func renderGlow(pointer: CGPoint?, isActive: Bool = false, isEnabled: Bool = true,
+                        driftOffset: CGSize = .zero) throws -> NSBitmapImageRep {
             try render(
                 LuminousGlowOverlay(
                     shape: cardShape,
@@ -244,24 +262,33 @@ struct MechanicalTimerTests {
                     isActive: isActive,
                     isEnabled: isEnabled,
                     restingNormalized: CGPoint(x: 0.86, y: 0.50),
-                    driftOffset: 0
+                    driftOffset: driftOffset
                 ),
                 size: cardSize
             )
         }
-        let leftHover = try renderGlow(pointer: CGPoint(x: 24, y: 24), isActive: true)
-        let rightHover = try renderGlow(pointer: CGPoint(x: 146, y: 24), isActive: true)
-        let disabledHover = try renderGlow(pointer: CGPoint(x: 24, y: 24), isActive: true, isEnabled: false)
+        // Inactive hover follows the mouse pointer across the card.
+        let leftHover = try renderGlow(pointer: CGPoint(x: 24, y: 24), isActive: false)
+        let rightHover = try renderGlow(pointer: CGPoint(x: 146, y: 24), isActive: false)
         let leftAtLeft = try #require(leftHover.colorAt(x: 24, y: 24))
         let rightAtLeft = try #require(leftHover.colorAt(x: 146, y: 24))
         let leftAtRight = try #require(rightHover.colorAt(x: 24, y: 24))
         let rightAtRight = try #require(rightHover.colorAt(x: 146, y: 24))
+        #expect(leftAtLeft.redComponent > rightAtLeft.redComponent + 0.08,
+                "Inactive hover on the left must move the luminous glow to the left side")
+        #expect(rightAtRight.redComponent > leftAtRight.redComponent + 0.08,
+                "Inactive hover on the right must move the luminous glow to the right side")
+
+        // Active state ignores mouse chasing and stays gently drifting on its resting side.
+        let activeWithLeftPointer = try renderGlow(pointer: CGPoint(x: 24, y: 24), isActive: true)
+        let activeLeftPixel = try #require(activeWithLeftPointer.colorAt(x: 24, y: 24))
+        let activeRightPixel = try #require(activeWithLeftPointer.colorAt(x: 146, y: 24))
+        #expect(activeRightPixel.redComponent > activeLeftPixel.redComponent + 0.15,
+                "Active controls must stay anchored to their gentle ambient zone instead of chasing the mouse")
+
+        let disabledHover = try renderGlow(pointer: CGPoint(x: 24, y: 24), isActive: true, isEnabled: false)
         let disabledAtLeft = try #require(disabledHover.colorAt(x: 24, y: 24))
         let disabledAtRight = try #require(disabledHover.colorAt(x: 146, y: 24))
-        #expect(leftAtLeft.redComponent > rightAtLeft.redComponent + 0.15,
-                "Hovering on the left must move the luminous glow to the left side")
-        #expect(rightAtRight.redComponent > leftAtRight.redComponent + 0.15,
-                "Hovering on the right must move the luminous glow to the right side")
         #expect(disabledAtLeft.redComponent < 0.05 && disabledAtRight.redComponent < 0.05,
                 "Disabled controls must not illuminate anywhere")
 
@@ -289,6 +316,344 @@ struct MechanicalTimerTests {
             let dir = URL(fileURLWithPath: output, isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             try data.write(to: dir.appendingPathComponent("skeuomorphic-switches-preview.png"))
+        }
+    }
+
+    @Test
+    func mechanicalTimerKeepsHalfWidthSplitButtonsAndAllowsClosingIdleCountdowns() async throws {
+        let suite = "MechanicalTimerTests.SplitButtons.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let service = PomodoroService(
+            notificationRequestHandler: { _ in },
+            defaults: defaults,
+            completionSoundHandler: {},
+            now: { Date(timeIntervalSince1970: 10_000) }
+        )
+        defer { service.stop() }
+
+        func element(_ identifier: String, in host: NSView) -> NSObject? {
+            func descendants(_ object: NSObject) -> [NSObject] {
+                let children = object.responds(to: NSSelectorFromString("accessibilityChildren"))
+                    ? object.value(forKey: "accessibilityChildren") as? [NSObject] ?? [] : []
+                return [object] + children.flatMap(descendants)
+            }
+            return descendants(host).first {
+                $0.responds(to: NSSelectorFromString("accessibilityIdentifier"))
+                    && $0.value(forKey: "accessibilityIdentifier") as? String == identifier
+            }
+        }
+
+        let content = ToolboxTimerPanel(service: service)
+            .environment(\.islandControlStyle, .skeuomorphic)
+            .environment(\.colorScheme, .dark)
+            .frame(width: 236, height: 160)
+        let host = NSHostingView(rootView: content)
+        let panel = NSPanel(contentRect: CGRect(x: -10000, y: -10000, width: 236, height: 160),
+                            styleMask: .borderless, backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        defer { panel.contentView = nil; panel.close() }
+
+        func layout() async {
+            for _ in 0..<4 {
+                host.layoutSubtreeIfNeeded()
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            }
+        }
+
+        await layout()
+        let idleToggle = try #require(element("toolbox.toggleTimer.pomodoro", in: host) as? any NSAccessibilityElementProtocol).accessibilityFrame()
+        let idleCancel = try #require(element("toolbox.cancelTimer.pomodoro", in: host) as? any NSAccessibilityElementProtocol).accessibilityFrame()
+        #expect(abs(idleToggle.width - idleCancel.width) < 1.0,
+                "Single mechanical timer toggle and cancel buttons must split the width 50/50 when idle")
+
+        service.toggleStartPause()
+        await layout()
+        let runningToggle = try #require(element("toolbox.toggleTimer.pomodoro", in: host) as? any NSAccessibilityElementProtocol).accessibilityFrame()
+        let runningCancel = try #require(element("toolbox.cancelTimer.pomodoro", in: host) as? any NSAccessibilityElementProtocol).accessibilityFrame()
+        #expect(abs(runningToggle.width - runningCancel.width) < 1.0,
+                "Single mechanical timer toggle and cancel buttons must stay 50/50 while running")
+        #expect(abs(runningToggle.width - idleToggle.width) < 1.0,
+                "Button widths must not jump between idle and running phases")
+
+        service.reset()
+        let addedID = service.addCountdown(name: "Tea", duration: 300)
+        await layout()
+        #expect(service.countdowns.first { $0.id == addedID }?.engine.phase == .idle)
+        let compactToggleObj = try #require(element("toolbox.toggleTimer.\(addedID.uuidString)", in: host))
+        let compactCancelObj = try #require(element("toolbox.cancelTimer.\(addedID.uuidString)", in: host))
+        let compactToggle = try #require(compactToggleObj as? any NSAccessibilityElementProtocol).accessibilityFrame()
+        let compactCancel = try #require(compactCancelObj as? any NSAccessibilityElementProtocol).accessibilityFrame()
+        #expect(abs(compactToggle.width - compactCancel.width) < 1.0,
+                "Compact mechanical timer cards must keep equal half-width toggle and close buttons")
+
+        _ = compactCancelObj.perform(NSSelectorFromString("accessibilityPerformPress"))
+        await layout()
+        #expect(service.countdowns.isEmpty,
+                "Newly added idle mechanical timers must be closable directly without starting first")
+    }
+
+    @Test
+    func mechanicalRotaryKnobRotatesClampsAndHandlesAccessibilityAndDisabledInput() throws {
+        #expect(abs(MechanicalRotaryKnobView.indicatorAngleRadians(for: 0) - 135 * .pi / 180) < 0.001)
+        #expect(abs(MechanicalRotaryKnobView.indicatorAngleRadians(for: 0.5) - 270 * .pi / 180) < 0.001)
+        #expect(abs(MechanicalRotaryKnobView.indicatorAngleRadians(for: 1) - 405 * .pi / 180) < 0.001)
+        #expect(MechanicalRotaryKnobView.adjustedValue(0.5, deltaX: 0, deltaY: -70) == 1.0)
+        #expect(MechanicalRotaryKnobView.adjustedValue(0.5, deltaX: 0, deltaY: 70) == 0.0)
+        #expect(MechanicalRotaryKnobView.adjustedValue(0.5, deltaX: 35, deltaY: 0) == 0.75)
+
+        let knob = MechanicalRotaryKnobView(frame: CGRect(x: 0, y: 0, width: 48, height: 48))
+        knob.value = 0.5
+        knob.accentColor = NSColor(calibratedRed: 0.24, green: 0.78, blue: 0.98, alpha: 1)
+        var changes: [Double] = []
+        knob.onChange = { changes.append($0) }
+
+        func mouse(_ type: NSEvent.EventType, point: CGPoint) throws -> NSEvent {
+            try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                                            timestamp: 0, windowNumber: 0, context: nil, eventNumber: 1,
+                                            clickCount: 1, pressure: 1))
+        }
+        knob.mouseDown(with: try mouse(.leftMouseDown, point: CGPoint(x: 24, y: 24)))
+        knob.mouseDragged(with: try mouse(.leftMouseDragged, point: CGPoint(x: 24, y: 38)))
+        knob.mouseUp(with: try mouse(.leftMouseUp, point: CGPoint(x: 24, y: 38)))
+        #expect(knob.value > 0.5 && !changes.isEmpty)
+
+        let afterDrag = knob.value
+        #expect(knob.accessibilityPerformIncrement())
+        #expect(abs(knob.value - min(1, afterDrag + 0.05)) < 0.011)
+        #expect(knob.accessibilityPerformDecrement())
+        #expect(abs(knob.value - afterDrag) < 0.011)
+
+        knob.mouseDown(with: try mouse(.leftMouseDown, point: CGPoint(x: 24, y: 24)))
+        knob.isEnabled = false
+        let locked = knob.value
+        let lockedChanges = changes
+        knob.mouseDragged(with: try mouse(.leftMouseDragged, point: CGPoint(x: 24, y: 44)))
+        knob.mouseUp(with: try mouse(.leftMouseUp, point: CGPoint(x: 24, y: 44)))
+        knob.mouseDown(with: try mouse(.leftMouseDown, point: CGPoint(x: 24, y: 24)))
+        knob.mouseDragged(with: try mouse(.leftMouseDragged, point: CGPoint(x: 24, y: 44)))
+        #expect(!knob.accessibilityPerformIncrement())
+        #expect(!knob.accessibilityPerformDecrement())
+        #expect(knob.value == locked && changes == lockedChanges,
+                "Disabled rotary knobs must reject mid-drag, fresh drag, and accessibility mutations")
+
+        // Verify lit progress arc & muted dimming change rendered output at top-center (12 o'clock).
+        func snapshot(value: Double, isMuted: Bool) throws -> NSBitmapImageRep {
+            let view = MechanicalRotaryKnobView(frame: CGRect(x: 0, y: 0, width: 48, height: 48))
+            view.value = value
+            view.isMuted = isMuted
+            view.accentColor = NSColor(calibratedRed: 0.24, green: 0.78, blue: 0.98, alpha: 1)
+            let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            return try #require(bitmap.converting(to: .sRGB, renderingIntent: .default))
+        }
+        let lowArc = try snapshot(value: 0.0, isMuted: false)
+        let highArc = try snapshot(value: 0.95, isMuted: false)
+        let mutedArc = try snapshot(value: 0.95, isMuted: true)
+        let scale = CGFloat(highArc.pixelsWide) / 48.0
+        let sampleX = Int((24.0 * scale).rounded())
+        let sampleY = Int((5.0 * scale).rounded())
+        let lowTop = try #require(lowArc.colorAt(x: sampleX, y: sampleY))
+        let highTop = try #require(highArc.colorAt(x: sampleX, y: sampleY))
+        let mutedTop = try #require(mutedArc.colorAt(x: sampleX, y: sampleY))
+        #expect(highTop.blueComponent > lowTop.blueComponent + 0.25,
+                "High level must illuminate the top progress arc of the rotary knob")
+        #expect(highTop.blueComponent > mutedTop.blueComponent + 0.15,
+                "Muted rotary knob must dim its luminous progress arc")
+    }
+
+    @Test
+    func mechanicalMuteButtonAndMicrophoneMeterDistinguishActiveStates() throws {
+        func render(_ view: some View, size: CGSize) throws -> NSBitmapImageRep {
+            let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height)
+                .background(.black)
+                .environment(\.colorScheme, .dark)
+                .environment(\.islandControlStyle, .skeuomorphic))
+            renderer.scale = 1
+            let image = try #require(renderer.cgImage)
+            return try #require(NSBitmapImageRep(cgImage: image).converting(to: .sRGB, renderingIntent: .default))
+        }
+
+        let unmutedButton = try render(
+            MechanicalMuteButton(
+                isMuted: false,
+                mutedSymbol: "speaker.slash.fill",
+                unmutedSymbol: "speaker.wave.2.fill",
+                isEnabled: true,
+                helpText: "静音",
+                accessibilityLabelText: "静音"
+            ) {},
+            size: CGSize(width: 34, height: 28)
+        )
+        let mutedButton = try render(
+            MechanicalMuteButton(
+                isMuted: true,
+                mutedSymbol: "speaker.slash.fill",
+                unmutedSymbol: "speaker.wave.2.fill",
+                isEnabled: true,
+                helpText: "取消静音",
+                accessibilityLabelText: "取消静音"
+            ) {},
+            size: CGSize(width: 34, height: 28)
+        )
+        let unmutedCenter = try #require(unmutedButton.colorAt(x: 10, y: 14))
+        let mutedCenter = try #require(mutedButton.colorAt(x: 10, y: 14))
+        #expect(mutedCenter.redComponent > unmutedCenter.redComponent + 0.12,
+                "Muted tactile button must glow with warm amber warning light")
+
+        let silentMeter = try render(
+            MechanicalMicrophoneMeterBar(rootMeanSquare: 0, isMuted: false),
+            size: CGSize(width: 240, height: 22)
+        )
+        let speakingMeter = try render(
+            MechanicalMicrophoneMeterBar(rootMeanSquare: 0.25, isMuted: false),
+            size: CGSize(width: 240, height: 22)
+        )
+        let mutedMeter = try render(
+            MechanicalMicrophoneMeterBar(rootMeanSquare: 0.25, isMuted: true),
+            size: CGSize(width: 240, height: 22)
+        )
+        func maxGreen(in bitmap: NSBitmapImageRep) throws -> CGFloat {
+            try (8..<36).map { x in
+                try #require(bitmap.colorAt(x: x, y: 11)).greenComponent
+            }.max() ?? 0
+        }
+        let silentLED = try maxGreen(in: silentMeter)
+        let speakingLED = try maxGreen(in: speakingMeter)
+        let mutedLED = try maxGreen(in: mutedMeter)
+        #expect(speakingLED > silentLED + 0.20,
+                "Active speech must illuminate emerald LEDs in the skeuomorphic VU meter")
+        #expect(speakingLED > mutedLED + 0.20,
+                "Muted microphone must suppress illuminated LEDs in the VU meter")
+
+        if let output = ProcessInfo.processInfo.environment["ZISLA_VISUAL_OUTPUT"] {
+            let avPreview = VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    HStack(spacing: 12) {
+                        MechanicalRotaryKnob(
+                            value: 0.49,
+                            isEnabled: true,
+                            isMuted: false,
+                            accentColor: NSColor(calibratedRed: 0.24, green: 0.78, blue: 0.98, alpha: 1),
+                            accessibilityLabelText: "系统输出音量"
+                        ) { _ in }
+                        .frame(width: 48, height: 48)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 6) {
+                                Label("系统输出音量", systemImage: "speaker.wave.2.fill")
+                                    .font(.system(size: 12, weight: .medium))
+                                Spacer(minLength: 4)
+                                Text("49%")
+                                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                                MechanicalMuteButton(
+                                    isMuted: false,
+                                    mutedSymbol: "speaker.slash.fill",
+                                    unmutedSymbol: "speaker.wave.2.fill",
+                                    isEnabled: true,
+                                    size: CGSize(width: 30, height: 22),
+                                    helpText: "静音",
+                                    accessibilityLabelText: "静音"
+                                ) {}
+                            }
+                            MechanicalFaderSlider(title: "系统输出音量", value: 0.49, isEnabled: true, accentColor: .cyan) { _ in }
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                    HStack(spacing: 12) {
+                        MechanicalRotaryKnob(
+                            value: 0.99,
+                            isEnabled: true,
+                            isMuted: false,
+                            accentColor: NSColor(calibratedRed: 0.98, green: 0.74, blue: 0.22, alpha: 1),
+                            accessibilityLabelText: "屏幕亮度"
+                        ) { _ in }
+                        .frame(width: 48, height: 48)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 6) {
+                                Label("屏幕亮度", systemImage: "sun.max.fill")
+                                    .font(.system(size: 12, weight: .medium))
+                                Spacer(minLength: 4)
+                                Text("99%")
+                                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
+                            MechanicalFaderSlider(
+                                title: "屏幕亮度",
+                                value: 0.99,
+                                isEnabled: true,
+                                accentColor: Color(red: 0.98, green: 0.74, blue: 0.22)
+                            ) { _ in }
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+
+                HStack(spacing: 12) {
+                    Label("麦克风静音", systemImage: "mic.fill")
+                        .font(.system(size: 12, weight: .medium))
+                        .frame(width: 140, alignment: .leading)
+                    MechanicalMicrophoneMeterBar(rootMeanSquare: 0.35, isMuted: false)
+                    MechanicalMuteButton(
+                        isMuted: true,
+                        mutedSymbol: "mic.slash.fill",
+                        unmutedSymbol: "mic.fill",
+                        isEnabled: true,
+                        size: CGSize(width: 34, height: 24),
+                        helpText: "取消静音",
+                        accessibilityLabelText: "取消静音"
+                    ) {}
+                }
+                .padding(12)
+                .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                HStack(spacing: 10) {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(Color.green.opacity(0.8))
+                        .frame(width: 32, height: 32)
+                    Text("QQ音乐")
+                        .font(.system(size: 12, weight: .medium))
+                        .frame(width: 90, alignment: .leading)
+                    MechanicalFaderSlider(title: "QQ音乐", value: 0.92, isEnabled: true, accentColor: .cyan) { _ in }
+                    Text("92%")
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 36, alignment: .trailing)
+                    MechanicalMuteButton(
+                        isMuted: false,
+                        mutedSymbol: "speaker.slash.fill",
+                        unmutedSymbol: "speaker.wave.2.fill",
+                        isEnabled: true,
+                        size: CGSize(width: 34, height: 28),
+                        helpText: "静音",
+                        accessibilityLabelText: "静音"
+                    ) {}
+                }
+                .padding(12)
+                .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .padding(14)
+            let host = NSHostingView(rootView: avPreview
+                .frame(width: 720, height: 224)
+                .background(Color(white: 0.14))
+                .environment(\.colorScheme, .dark)
+                .environment(\.islandControlStyle, .skeuomorphic))
+            host.frame = CGRect(x: 0, y: 0, width: 720, height: 224)
+            host.layoutSubtreeIfNeeded()
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let data = try #require(bitmap.representation(using: .png, properties: [:]))
+            let dir = URL(fileURLWithPath: output, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try data.write(to: dir.appendingPathComponent("skeuomorphic-av-controls-preview.png"))
         }
     }
 }

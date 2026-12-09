@@ -654,30 +654,9 @@ struct ToolboxTimerCard: View {
             .frame(height: compact ? 32 : 38)
             .accessibilityIdentifier("toolbox.timerDial.\(identifier)")
             Spacer(minLength: 2)
-            HStack(spacing: 6) {
-                Button(action: toggle) {
-                    HStack(spacing: 4) {
-                        Image(systemName: engine.phase == .running ? "pause.fill" : "play.fill")
-                            .foregroundStyle(engine.phase == .running ? Color.primary : Color.zislaWarning)
-                        if !compact { Text(toggleTitle) }
-                    }
-                    .font(.system(size: 10, weight: .semibold))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 30)
-                    .background { IslandButtonSurface(shape: Capsule(), fill: Color.fillControl) }
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(IslandPlainButtonStyle())
-                .accessibilityLabel(toggleTitle)
-                .accessibilityIdentifier("toolbox.toggleTimer.\(identifier)")
-                if engine.phase != .idle {
-                    IconButton(symbol: "stop.fill", help: AppLocalization.text("取消"), size: .compact, action: cancel)
-                        .accessibilityIdentifier("toolbox.cancelTimer.\(identifier)")
-                }
-            }
-            .animation(reduceMotion ? nil : ZislaMotion.selection, value: engine.phase)
+            mechanicalTimerControls
         }
-        .padding(10)
+        .padding(compact ? 8 : 10)
         .frame(maxWidth: .infinity)
         .frame(height: 160)
         .background(Color.fillCard)
@@ -687,6 +666,82 @@ struct ToolboxTimerCard: View {
         .accessibilityIdentifier("toolbox.timer.\(identifier)")
         .onReceive(service.$name) { _ in
             if timerID == nil { isEditingName = false }
+        }
+    }
+
+    @ViewBuilder
+    private var mechanicalTimerControls: some View {
+        if compact {
+            let buttonShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+            HStack(spacing: 6) {
+                Button(action: toggle) {
+                    Image(systemName: engine.phase == .running ? "pause.fill" : "play.fill")
+                        .foregroundStyle(engine.phase == .running ? Color.primary : Color.zislaWarning)
+                        .font(.system(size: 10, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 28)
+                        .contentShape(buttonShape)
+                        .background { IslandButtonSurface(shape: buttonShape, fill: Color.fillControl) }
+                }
+                .buttonStyle(IslandPlainButtonStyle())
+                .clipShape(buttonShape)
+                .help(toggleTitle)
+                .accessibilityLabel(toggleTitle)
+                .accessibilityIdentifier("toolbox.toggleTimer.\(identifier)")
+
+                Button(action: cancel) {
+                    Image(systemName: "xmark")
+                        .foregroundStyle(.secondary)
+                        .font(.system(size: 10, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 28)
+                        .contentShape(buttonShape)
+                        .background { IslandButtonSurface(shape: buttonShape, fill: Color.fillControl) }
+                }
+                .buttonStyle(IslandPlainButtonStyle())
+                .clipShape(buttonShape)
+                .help(AppLocalization.text("取消"))
+                .accessibilityLabel(AppLocalization.text("取消"))
+                .accessibilityIdentifier("toolbox.cancelTimer.\(identifier)")
+            }
+        } else {
+            let leftShape = IslandSurfaceGeometry.moduleContentShape(
+                bottomLeadingRadius: IslandSurfaceGeometry.nestedBottomCornerRadius(inset: 10)
+            )
+            let rightShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+            HStack(spacing: 8) {
+                Button(action: toggle) {
+                    HStack(spacing: 4) {
+                        Image(systemName: engine.phase == .running ? "pause.fill" : "play.fill")
+                            .foregroundStyle(engine.phase == .running ? Color.primary : Color.zislaWarning)
+                        Text(toggleTitle)
+                    }
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 30)
+                    .contentShape(leftShape)
+                    .background { IslandButtonSurface(shape: leftShape, fill: Color.fillControl) }
+                }
+                .buttonStyle(IslandPlainButtonStyle())
+                .clipShape(leftShape)
+                .help(toggleTitle)
+                .accessibilityLabel(toggleTitle)
+                .accessibilityIdentifier("toolbox.toggleTimer.\(identifier)")
+
+                Button(action: cancel) {
+                    Text(AppLocalization.text("取消"))
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 30)
+                        .contentShape(rightShape)
+                        .background { IslandButtonSurface(shape: rightShape, fill: Color.fillControl) }
+                }
+                .buttonStyle(IslandPlainButtonStyle())
+                .clipShape(rightShape)
+                .help(AppLocalization.text("取消"))
+                .accessibilityLabel(AppLocalization.text("取消"))
+                .accessibilityIdentifier("toolbox.cancelTimer.\(identifier)")
+            }
         }
     }
 
