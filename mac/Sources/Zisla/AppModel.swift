@@ -4832,7 +4832,7 @@ final class AppModel: ObservableObject {
     @discardableResult
     func presentUserCareMessage(_ reminder: UserCareReminder, throttlesNoteUpdates: Bool = false) -> Bool {
         let uptime = ProcessInfo.processInfo.systemUptime
-        guard let message = userCareFeedback.message(
+        guard let presentation = userCareFeedback.presentation(
             for: reminder,
             settings: settingsStore.settings,
             presentationAllowed: canPresentUserCareMessage,
@@ -4841,9 +4841,9 @@ final class AppModel: ObservableObject {
             language: languageStore.language,
             throttlesNoteUpdates: throttlesNoteUpdates
         ) else { return false }
-        transientMessage = message
+        transientMessage = presentation.message
         // The shared setter revokes ownership even when another message repeats the same text.
-        userCareFeedback.didPresent(reminder, at: uptime)
+        userCareFeedback.didPresent(reminder, variantIndex: presentation.variantIndex, at: uptime)
         return true
     }
 

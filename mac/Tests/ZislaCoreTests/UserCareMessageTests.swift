@@ -5,12 +5,22 @@ import Testing
 struct UserCareMessageTests {
     @Test(arguments: UserCareReminder.allCases, [false, true])
     func displayedMessageKeepsTheLocalizedBodyAndAddsOneSharedDecoration(reminder: UserCareReminder, petEnabled: Bool) {
-        let body = AppLocalization.string(reminder.localizationKey(petEnabled: petEnabled), language: .english)
-        let message = reminder.localizedMessage(petEnabled: petEnabled, language: .english)
-        #expect(message.hasPrefix(body + " "))
-        let decoration = String(message.dropFirst(body.count + 1))
-        #expect(!decoration.isEmpty && !decoration.contains(" "))
-        #expect(!message.contains("%"))
+        let keys = reminder.localizationKeys(petEnabled: petEnabled)
+        #expect(keys.count >= 2)
+        #expect(Set(keys).count == keys.count)
+        #expect(keys.count == reminder.localizationKeys(petEnabled: !petEnabled).count)
+        #expect(reminder.localizationKey(petEnabled: petEnabled) == keys[0])
+        for (index, key) in keys.enumerated() {
+            let body = AppLocalization.string(key, language: .english)
+            let message = reminder.localizedMessage(petEnabled: petEnabled, language: .english, variantIndex: index)
+            #expect(message.hasPrefix(body + " "))
+            let decoration = String(message.dropFirst(body.count + 1))
+            #expect(!decoration.isEmpty && !decoration.contains(" "))
+            #expect(!message.contains("%"))
+        }
+        let primary = reminder.localizedMessage(petEnabled: petEnabled, language: .english)
+        #expect(reminder.localizedMessage(petEnabled: petEnabled, language: .english, variantIndex: -1) == primary)
+        #expect(reminder.localizedMessage(petEnabled: petEnabled, language: .english, variantIndex: keys.count) == primary)
     }
 
     @Test

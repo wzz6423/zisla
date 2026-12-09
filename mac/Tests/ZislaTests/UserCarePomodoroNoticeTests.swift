@@ -13,7 +13,8 @@ struct UserCarePomodoroNoticeTests {
         for reminder in [UserCareReminder.focusCompleted, .restCompleted, .noteCreated, .noteUpdated] {
             fixture.uptime += 30
             #expect(fixture.present(reminder))
-            #expect(fixture.message == reminder.localizedMessage(petEnabled: petEnabled, language: language))
+            #expect(reminder.localizedMessages(petEnabled: petEnabled, language: language)
+                .contains(fixture.message ?? ""))
         }
     }
 
@@ -32,7 +33,8 @@ struct UserCarePomodoroNoticeTests {
         let fixture = UserCareFeedbackFixture()
         #expect(fixture.present(.rest))
         #expect(fixture.present(.focusCompleted))
-        #expect(fixture.message == UserCareReminder.focusCompleted.localizedMessage(petEnabled: true, language: .english))
+        #expect(UserCareReminder.focusCompleted.localizedMessages(petEnabled: true, language: .english)
+            .contains(fixture.message ?? ""))
         #expect(fixture.present(.restCompleted))
         fixture.message = "A system error"
         #expect(!fixture.present(.focusCompleted))

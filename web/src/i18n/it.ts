@@ -170,7 +170,7 @@ export const it = createCatalog({
       },
       userCare: {
         title: 'Promemoria durante il lavoro',
-        description: 'Regola l’intervallo per pause, acqua, movimento e riposo degli occhi. I messaggi seguono l’ora del giorno. Pause naturali, blocco e stop azzerano il conteggio. Completare una sessione o lavorare sulle note può mostrare un breve riscontro. Attiva o disattiva nelle Impostazioni.',
+        description: 'Regola l’intervallo per pause, acqua, movimento e riposo degli occhi. I messaggi variano in base al tema e all’ora del giorno. Pause naturali, blocco e stop azzerano il conteggio. Completare una sessione o lavorare sulle note può mostrare un breve riscontro. Attiva o disattiva nelle Impostazioni.',
         detail: 'Intervallo regolabile · Messaggi in base all’ora · Rispetta inattività e stop',
       },
       contextNotes: {

@@ -8,7 +8,7 @@ import ZislaCore
 @MainActor
 @Suite(.serialized)
 struct UserCareMessageRenderingTests {
-    @Test(arguments: ["🍵", "💧", "🌿", "👀", "🍚", "💤", "🌙", "📝", "📌", "(๑•̀ㅂ•́)و✧"], [CGFloat(1), 2])
+    @Test(arguments: ["🍵", "💧", "🌿", "👀", "🍚", "💤", "🌙", "📝", "📌", "👐", "✨", "🌅", "🥐", "(๑•̀ㅂ•́)و✧"], [CGFloat(1), 2])
     func decorationsKeepTheirCompleteGlyphsInsideTheExistingTwentyPointRow(text: String, scale: CGFloat) async throws {
         let geometry = VoiceRecordingIslandGeometry(collapsedSize: CGSize(width: 240, height: 32),
                                                     availableSize: CGSize(width: 240, height: 52))

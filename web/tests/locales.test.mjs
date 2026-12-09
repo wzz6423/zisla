@@ -1717,3 +1717,15 @@ test('browser download .part handling is authored and rendered in every locale',
     }
   }
 });
+
+test('user care message variations are authored and rendered in every locale', () => {
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale)?.extensions?.features?.userCare?.description;
+    assert.equal(typeof authored, 'string', `${locale} must author its user care description`);
+    assert.ok(authored.length > 0, `${locale} user care description must not be empty`);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(authored)), `${locale} must render its user care description`);
+    if (locale !== 'en') {
+      assert.notEqual(authored, english.extensions.features.userCare.description, `${locale} copied English user care description`);
+    }
+  }
+});

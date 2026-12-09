@@ -91,7 +91,8 @@ struct UserCareNoticeSuppressionTests {
         #expect(fixture.present(.noteCreated))
         fixture.uptime = 1
         #expect(fixture.present(.noteUpdated))
-        #expect(fixture.message == UserCareReminder.noteUpdated.localizedMessage(petEnabled: true, language: .english))
+        #expect(UserCareReminder.noteUpdated.localizedMessages(petEnabled: true, language: .english)
+            .contains(fixture.message ?? ""))
     }
 
     @Test
@@ -105,10 +106,51 @@ struct UserCareNoticeSuppressionTests {
         fixture.allowed = true
         #expect(fixture.present(.noteUpdated, throttlesNoteUpdates: true))
     }
+
+    @Test(arguments: [UserCareReminder.rest, .focusCompleted, .noteCreated, .noteUpdated, .morning])
+    func repeatedPresentationsOfTheSameReminderAvoidAdjacentDuplicateCopy(reminder: UserCareReminder) {
+        let fixture = UserCareFeedbackFixture(chooseVariant: { $0.lowerBound })
+        let expected = reminder.localizedMessages(petEnabled: true, language: .english)
+        var previous: String?
+        for step in 0..<6 {
+            fixture.uptime = Double(step * 40)
+            #expect(fixture.present(reminder))
+            let current = fixture.message
+            #expect(current != nil && expected.contains(current ?? ""))
+            #expect(current != previous, "Consecutive displays of \(reminder) must rotate copy")
+            previous = current
+        }
+    }
+
+    @Test
+    func blockedPresentationsDoNotConsumeVariantRotation() {
+        var samples = 0
+        let fixture = UserCareFeedbackFixture(chooseVariant: { range in
+            samples += 1
+            return range.lowerBound
+        })
+        fixture.message = "Existing error"
+        #expect(!fixture.present(.focusCompleted))
+        fixture.message = nil
+        fixture.settings.notificationsMuted = true
+        #expect(!fixture.present(.focusCompleted))
+        #expect(samples == 0)
+        fixture.settings.notificationsMuted = false
+        #expect(fixture.present(.focusCompleted))
+        #expect(samples == 1)
+        #expect(fixture.message == UserCareReminder.focusCompleted.localizedMessage(
+            petEnabled: true, language: .english, variantIndex: 0
+        ))
+        #expect(fixture.present(.focusCompleted))
+        #expect(samples == 2)
+        #expect(fixture.message == UserCareReminder.focusCompleted.localizedMessage(
+            petEnabled: true, language: .english, variantIndex: 1
+        ))
+    }
 }
 
 final class UserCareFeedbackFixture {
-    var feedback = UserCareFeedback()
+    var feedback: UserCareFeedback
     var settings = FeatureSettings(userCareEnabled: true, petEnabled: true)
     var allowed = true
     var uptime: TimeInterval = 0
@@ -117,13 +159,17 @@ final class UserCareFeedbackFixture {
         didSet { feedback.messageDidChange() }
     }
 
+    init(chooseVariant: @escaping (Range<Int>) -> Int = { Int.random(in: $0) }) {
+        feedback = UserCareFeedback(chooseVariant: chooseVariant)
+    }
+
     @discardableResult
     func present(_ reminder: UserCareReminder, throttlesNoteUpdates: Bool = false) -> Bool {
-        guard let message = feedback.message(for: reminder, settings: settings,
-                                             presentationAllowed: allowed, currentMessage: self.message, uptime: uptime, language: language,
-                                             throttlesNoteUpdates: throttlesNoteUpdates) else { return false }
-        self.message = message
-        feedback.didPresent(reminder, at: uptime)
+        guard let presentation = feedback.presentation(for: reminder, settings: settings,
+                                                       presentationAllowed: allowed, currentMessage: self.message, uptime: uptime, language: language,
+                                                       throttlesNoteUpdates: throttlesNoteUpdates) else { return false }
+        self.message = presentation.message
+        feedback.didPresent(reminder, variantIndex: presentation.variantIndex, at: uptime)
         return true
     }
 

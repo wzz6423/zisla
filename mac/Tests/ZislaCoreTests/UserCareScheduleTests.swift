@@ -88,23 +88,31 @@ struct UserCareScheduleTests {
         let first = schedule.update(at: 2_700, isActive: true, idleSeconds: 0, localHour: hour, chooseIndex: { $0.lowerBound })
         let second = schedule.update(at: 5_400, isActive: true, idleSeconds: 0, localHour: hour, chooseIndex: { $0.upperBound - 1 })
         #expect(first == .rest, "General health reminders remain available at every local hour")
-        if (12..<14).contains(hour) {
-            #expect(second == .nap)
-        } else if hour >= 23 || hour < 6 {
-            #expect(second == .tomorrow)
-        } else {
-            #expect(second == .eyeDrops)
+        switch hour {
+        case 6..<10: #expect(second == .breakfast)
+        case 10..<12: #expect(second == .morning)
+        case 12..<14: #expect(second == .nap)
+        case 14..<18: #expect(second == .afternoon)
+        case 18..<23: #expect(second == .evening)
+        default: #expect(second == .tomorrow)
         }
         #expect(first != second)
     }
 
     @Test(arguments: Array(0..<24))
     func everyAllowedIndexSelectsItsHealthOrLocalTimeTopicAndExcludesEventMessages(hour: Int) {
-        var expected: [UserCareReminder] = [.rest, .water, .walk, .eyes, .posture, .stretch, .breathe, .blink, .eyeDrops]
-        if (12..<14).contains(hour) {
-            expected += [.lunch, .nap]
-        } else if hour >= 23 || hour < 6 {
-            expected += [.bedtime, .tomorrow]
+        var expected: [UserCareReminder] = [
+            .rest, .water, .walk, .eyes, .posture, .stretch, .breathe, .blink, .eyeDrops,
+            .wrists, .window, .relaxFace, .praise,
+        ]
+        switch hour {
+        case 6..<10: expected += [.morning, .breakfast]
+        case 10..<12: expected += [.morning]
+        case 12..<14: expected += [.lunch, .nap]
+        case 14..<18: expected += [.afternoon]
+        case 18..<20: expected += [.dinner, .evening]
+        case 20..<23: expected += [.evening]
+        default: expected += [.bedtime, .tomorrow]
         }
         for index in expected.indices {
             var schedule = UserCareSchedule(interval: 1)
@@ -117,6 +125,15 @@ struct UserCareScheduleTests {
         }
     }
 
+    @Test(arguments: [-1, 24])
+    func outOfRangeHoursFallBackToGeneralTopicsWithoutTimeSpecificCopy(hour: Int) {
+        let expected: [UserCareReminder] = [
+            .rest, .water, .walk, .eyes, .posture, .stretch, .breathe, .blink, .eyeDrops,
+            .wrists, .window, .relaxFace, .praise,
+        ]
+        #expect(UserCareSchedule.scheduledReminders(for: hour) == expected)
+    }
+
     @Test(arguments: [false, true])
     func repeatedExtremeChoicesNeverRepeatThePreviousTopic(chooseLast: Bool) {
         var schedule = UserCareSchedule(interval: 1)
@@ -124,7 +141,7 @@ struct UserCareScheduleTests {
         var previous: UserCareReminder?
         for tick in 1...100 {
             let reminder = schedule.update(at: Double(tick), isActive: true, idleSeconds: 0, localHour: 10) { range in
-                #expect(range.count == (previous == nil ? 9 : 8))
+                #expect(range.count == (previous == nil ? 14 : 13))
                 return chooseLast ? range.upperBound - 1 : range.lowerBound
             }
             #expect(reminder != nil)
@@ -176,9 +193,15 @@ struct UserCareScheduleTests {
     func periodChangesUseTheHourAtDeliveryTime() {
         var schedule = UserCareSchedule()
         _ = schedule.update(at: 0, isActive: true, idleSeconds: 0, localHour: 11)
-        #expect(schedule.update(at: 2_700, isActive: true, idleSeconds: 0, localHour: 12,
+        #expect(schedule.update(at: 2_700, isActive: true, idleSeconds: 0, localHour: 8,
+                                chooseIndex: { $0.upperBound - 1 }) == .breakfast)
+        #expect(schedule.update(at: 5_400, isActive: true, idleSeconds: 0, localHour: 12,
                                 chooseIndex: { $0.upperBound - 2 }) == .lunch)
-        #expect(schedule.update(at: 5_400, isActive: true, idleSeconds: 0, localHour: 23,
+        #expect(schedule.update(at: 8_100, isActive: true, idleSeconds: 0, localHour: 15,
+                                chooseIndex: { $0.upperBound - 1 }) == .afternoon)
+        #expect(schedule.update(at: 10_800, isActive: true, idleSeconds: 0, localHour: 19,
+                                chooseIndex: { $0.upperBound - 2 }) == .dinner)
+        #expect(schedule.update(at: 13_500, isActive: true, idleSeconds: 0, localHour: 23,
                                 chooseIndex: { $0.upperBound - 1 }) == .tomorrow)
     }
 }

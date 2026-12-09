@@ -30,14 +30,22 @@ struct UserCareLocalizationTests {
             }
         }
         for reminder in UserCareReminder.allCases {
-            let ordinary = reminder.localizedMessage(petEnabled: false, language: language)
-            let pet = reminder.localizedMessage(petEnabled: true, language: language)
-            #expect(ordinary != pet, "Pet and ordinary voices must differ in \(language.rawValue)")
+            let ordinaryMessages = reminder.localizedMessages(petEnabled: false, language: language)
+            let petMessages = reminder.localizedMessages(petEnabled: true, language: language)
+            #expect(ordinaryMessages.count == petMessages.count)
+            #expect(Set(ordinaryMessages).count == ordinaryMessages.count,
+                    "Ordinary variants must be distinct in \(language.rawValue) for \(reminder)")
+            #expect(Set(petMessages).count == petMessages.count,
+                    "Pet variants must be distinct in \(language.rawValue) for \(reminder)")
+            #expect(Set(ordinaryMessages).isDisjoint(with: petMessages),
+                    "Pet and ordinary voices must differ in \(language.rawValue) for \(reminder)")
             for petEnabled in [false, true] {
-                let body = try #require(table[reminder.localizationKey(petEnabled: petEnabled)])
-                let message = reminder.localizedMessage(petEnabled: petEnabled, language: language)
-                #expect(message.hasPrefix(body + " "), "The displayed message must use the selected locale and tone")
-                #expect(message.count > body.count + 1 && !message.contains("%"))
+                for (index, key) in reminder.localizationKeys(petEnabled: petEnabled).enumerated() {
+                    let body = try #require(table[key])
+                    let message = reminder.localizedMessage(petEnabled: petEnabled, language: language, variantIndex: index)
+                    #expect(message.hasPrefix(body + " "), "The displayed message must use the selected locale and tone")
+                    #expect(message.count > body.count + 1 && !message.contains("%"))
+                }
             }
         }
     }
@@ -68,8 +76,12 @@ struct UserCareLocalizationTests {
         #expect(UserCareReminder.noteUpdated.localizedMessage(petEnabled: false, language: .japanese)
             == "更新したよ。また見に来てね。 📌")
         for reminder in UserCareReminder.allCases {
-            #expect(reminder.localizationKey(petEnabled: true).hasPrefix("人，"))
-            #expect(!reminder.localizationKey(petEnabled: false).hasPrefix("人，"))
+            for key in reminder.localizationKeys(petEnabled: true) {
+                #expect(key.hasPrefix("人，"))
+            }
+            for key in reminder.localizationKeys(petEnabled: false) {
+                #expect(!key.hasPrefix("人，"))
+            }
         }
     }
 
@@ -84,20 +96,21 @@ struct UserCareLocalizationTests {
         let availableWidth = rowWidth - TransientNoticeMetrics.rowHorizontalPadding * 2
         for reminder in UserCareReminder.allCases {
             for petEnabled in [false, true] {
-                let value = reminder.localizedMessage(petEnabled: petEnabled, language: language)
-                let travel = max(0, TransientNoticeMetrics.textWidth(of: value) - availableWidth)
-                let pass = Duration.seconds(Double(travel) / TransientNoticeMetrics.pointsPerSecond)
-                let duration = TransientNoticeMetrics.displayDuration(for: value, rowWidth: rowWidth)
-                #expect(duration > pass, "\(language.rawValue) message must finish scrolling before dismissal: \(value)")
-                #expect(duration >= .seconds(TransientNoticeMetrics.minimumSeconds))
-                #expect(duration <= .seconds(TransientNoticeMetrics.maximumSeconds))
+                for value in reminder.localizedMessages(petEnabled: petEnabled, language: language) {
+                    let travel = max(0, TransientNoticeMetrics.textWidth(of: value) - availableWidth)
+                    let pass = Duration.seconds(Double(travel) / TransientNoticeMetrics.pointsPerSecond)
+                    let duration = TransientNoticeMetrics.displayDuration(for: value, rowWidth: rowWidth)
+                    #expect(duration > pass, "\(language.rawValue) message must finish scrolling before dismissal: \(value)")
+                    #expect(duration >= .seconds(TransientNoticeMetrics.minimumSeconds))
+                    #expect(duration <= .seconds(TransientNoticeMetrics.maximumSeconds))
+                }
             }
         }
     }
 
     private static var reminderKeys: [String] {
         UserCareReminder.allCases.flatMap { reminder in
-            [false, true].map { reminder.localizationKey(petEnabled: $0) }
+            [false, true].flatMap { reminder.localizationKeys(petEnabled: $0) }
         }
     }
 
