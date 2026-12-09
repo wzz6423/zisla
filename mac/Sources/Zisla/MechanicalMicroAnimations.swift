@@ -93,6 +93,12 @@ enum MechanicalMicroAnimationMath {
         let lift = 0.14 * sin(phase * .pi * 2 - Double(index) * 0.8)
         return min(0.96, max(0.24, base + lift))
     }
+    /// Returns a strictly one-shot normalized phase in `(0, 1)` during a single playback window,
+    /// returning `0` before start or once one full cycle has elapsed so animations never loop endlessly.
+    static func oneShotPhase(elapsed: TimeInterval, duration: TimeInterval) -> Double {
+        guard duration > 0, elapsed > 0, elapsed < duration else { return 0 }
+        return elapsed / duration
+    }
 }
 
 /// Semantic micro-motion families for universal living SF Symbol icons in skeuomorphic mode.
@@ -111,7 +117,7 @@ enum SkeuomorphicSymbolBehavior: Equatable {
         switch symbol {
         case "arrow.clockwise", "arrow.triangle.2.circlepath", "arrow.3.trianglepath", "arrow.uturn.backward":
             .spin360
-        case "gearshape", "gearshape.fill", "slider.horizontal.3", "switch.2":
+        case "gearshape", "gearshape.fill":
             .gearTurn
         case "bell", "bell.fill", "bell.badge.fill", "bell.slash.fill",
              "lock", "lock.shield", "line.3.horizontal.decrease.circle", "line.3.horizontal.decrease",
@@ -126,9 +132,7 @@ enum SkeuomorphicSymbolBehavior: Equatable {
              "folder", "folder.fill", "folder.badge.plus",
              "photo", "photo.stack.fill", "video", "film.fill", "shippingbox.fill":
             .liftBounce
-        case "plus", "plus.circle", "sparkles", "sparkle", "sparkles.rectangle.stack",
-             "square.grid.2x2", "sun.max.fill", "cloud.sun.fill",
-             "camera.viewfinder", "camera.fill":
+        case "plus", "plus.circle", "square.grid.2x2", "sun.max.fill":
             .quarterTurnPop
         case "heart", "heart.fill", "waveform", "waveform.circle.fill", "waveform.path.ecg",
              "speaker.wave.2", "speaker.wave.2.fill", "mic.fill", "record.circle",
@@ -140,46 +144,58 @@ enum SkeuomorphicSymbolBehavior: Equatable {
              "calendar", "calendar.badge.clock", "keyboard", "keyboard.badge.ellipsis",
              "terminal", "terminal.fill", "character.bubble":
             .nudgeWrite
-        case "backward.fill", "forward.fill", "arrowshape.turn.up.left", "arrow.triangle.branch":
+        case "backward.fill", "forward.fill", "arrowshape.turn.up.left", "arrow.triangle.branch",
+             "slider.horizontal.3", "switch.2":
             .nudgeHorizontal
         default:
             .springPop
         }
     }
 
-    /// Pure transform snapshot (degrees, offsetX, offsetY, scale) at normalized phase (0...1).
+    var duration: TimeInterval {
+        switch self {
+        case .spin360: 0.56
+        case .gearTurn: 0.52
+        case .wiggleTilt: 0.54
+        case .liftBounce: 0.46
+        case .quarterTurnPop: 0.44
+        case .heartbeatPulse: 0.58
+        case .nudgeWrite: 0.54
+        case .nudgeHorizontal: 0.44
+        case .springPop: 0.40
+        }
+    }
+
+    /// Pure one-shot transform snapshot (degrees, offsetX, offsetY, scale) across a single cycle `0...1`.
     func transform(at phase: Double) -> (degrees: Double, offsetX: CGFloat, offsetY: CGFloat, scale: CGFloat) {
-        guard phase > 0.0001 else { return (0, 0, 0, 1) }
-        let t = phase - floor(phase)
+        guard phase > 0.0001, phase < 0.9999 else { return (0, 0, 0, 1) }
+        let t = phase
+        let eased = 0.5 - 0.5 * cos(t * .pi)
+        let bell = sin(t * .pi)
         switch self {
         case .spin360:
-            let eased = 0.5 - 0.5 * cos(t * .pi * 2)
-            return (eased * 360, 0, 0, 1 + sin(t * .pi) * 0.06)
+            return (eased * 360, 0, 0, 1 + bell * 0.06)
         case .gearTurn:
-            return (t * 180, 0, 0, 1 + sin(t * .pi) * 0.05)
+            return (eased * 90, 0, 0, 1 + bell * 0.05)
         case .wiggleTilt:
-            let angle = sin(t * .pi * 4) * 14 * (1 - t * 0.25)
-            return (angle, 0, -sin(t * .pi) * 0.8, 1 + sin(t * .pi) * 0.06)
+            return (sin(t * .pi * 3) * 14 * bell, 0, -bell * 0.8, 1 + bell * 0.06)
         case .liftBounce:
-            let lift = sin(t * .pi * 2)
-            return (sin(t * .pi * 2) * 4, 0, -abs(lift) * 2.2, 1 + abs(lift) * 0.08)
+            return (sin(t * .pi * 2) * 3.5, 0, -bell * 2.2, 1 + bell * 0.08)
         case .quarterTurnPop:
-            let twist = sin(t * .pi) * 90
-            return (twist, 0, 0, 1 + sin(t * .pi) * 0.14)
+            return (eased * 90, 0, 0, 1 + bell * 0.12)
         case .heartbeatPulse:
-            let pulse = max(0, sin(t * .pi * 4)) * (t < 0.5 ? 0.16 : 0.10)
-            return (0, 0, 0, 1 + pulse)
+            let beat = t < 0.5
+                ? sin(t * .pi * 2) * 0.16
+                : sin((t - 0.5) * .pi * 2) * 0.10
+            return (0, 0, 0, 1 + max(0, beat))
         case .nudgeWrite:
-            let dx = sin(t * .pi * 4) * 1.4
-            let dy = -abs(cos(t * .pi * 4)) * 1.0
-            let tilt = -8 + sin(t * .pi * 4) * 8
-            return (tilt, dx, dy, 1.05)
+            let dx = sin(t * .pi * 4) * 1.4 * bell
+            let dy = -abs(sin(t * .pi * 2)) * 0.9 * bell
+            return (-9 * bell, dx, dy, 1 + bell * 0.05)
         case .nudgeHorizontal:
-            let dx = sin(t * .pi * 2) * 2.2
-            return (0, dx, 0, 1 + abs(sin(t * .pi * 2)) * 0.06)
+            return (0, sin(t * .pi * 2) * 2.2, 0, 1 + bell * 0.05)
         case .springPop:
-            let bump = sin(t * .pi)
-            return (bump * 8, 0, -bump * 1.0, 1 + bump * 0.12)
+            return (bell * 7, 0, -bell * 1.0, 1 + bell * 0.12)
         }
     }
 }
@@ -216,34 +232,50 @@ private struct SkeuomorphicSymbolMotionModifier: ViewModifier {
     @Environment(\.skeuomorphicControlHovered) private var groupHovered
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
-    @State private var burstDeadline: Date = .distantPast
+    @State private var isPlayingOnce = false
     @State private var animationOrigin: Date = .now
+    @State private var playGeneration = 0
 
     private var isHovered: Bool { externalHovered || groupHovered }
 
     private var isAnimating: Bool {
-        controlStyle == .skeuomorphic && !reduceMotion && isEnabled && (isHovered || burstDeadline > .now)
+        controlStyle == .skeuomorphic && !reduceMotion && isEnabled && isPlayingOnce
     }
 
     func body(content: Content) -> some View {
         let behavior = SkeuomorphicSymbolBehavior.behavior(for: symbol)
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimating)) { context in
-            let active = controlStyle == .skeuomorphic && !reduceMotion && isEnabled
-                && (isHovered || context.date < burstDeadline)
-            let phase = active ? max(0, context.date.timeIntervalSince(animationOrigin)) / 0.85 : 0
+            let elapsed = isAnimating ? context.date.timeIntervalSince(animationOrigin) : 0
+            let phase = isAnimating
+                ? MechanicalMicroAnimationMath.oneShotPhase(elapsed: elapsed, duration: behavior.duration)
+                : 0
             let tf = behavior.transform(at: phase)
             content
                 .rotationEffect(.degrees(tf.degrees))
                 .offset(x: tf.offsetX, y: tf.offsetY)
                 .scaleEffect(tf.scale)
         }
-        .onChange(of: isHovered) { _, hovered in
-            if hovered { animationOrigin = .now }
+        .onChange(of: isHovered) { wasHovered, hovered in
+            if hovered && !wasHovered {
+                triggerOnce(duration: behavior.duration)
+            }
         }
         .onChange(of: burstToken) { _, _ in
-            guard controlStyle == .skeuomorphic, !reduceMotion, isEnabled else { return }
-            animationOrigin = .now
-            burstDeadline = .now.addingTimeInterval(0.85)
+            triggerOnce(duration: behavior.duration)
+        }
+    }
+
+    private func triggerOnce(duration: TimeInterval) {
+        guard controlStyle == .skeuomorphic, !reduceMotion, isEnabled else { return }
+        playGeneration += 1
+        let generation = playGeneration
+        animationOrigin = .now
+        isPlayingOnce = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(duration + 0.04))
+            if playGeneration == generation {
+                isPlayingOnce = false
+            }
         }
     }
 }
@@ -258,8 +290,8 @@ extension View {
     }
 }
 
-/// Renders a miniature skeuomorphic animated icon that stays calm at rest (zero idle frames)
-/// and animates smoothly while hovered, active, or briefly triggered by a click burst.
+/// Renders a miniature skeuomorphic animated icon that plays ONE clean cycle on hover enter,
+/// activation, or click, then settles calmly back to rest with zero idle frames.
 struct MechanicalActionIcon: View {
     let kind: MechanicalActionIconKind
     let accentColor: Color
@@ -269,33 +301,48 @@ struct MechanicalActionIcon: View {
     var size: CGFloat = 16
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var burstDeadline: Date = .distantPast
+    @State private var isPlayingOnce = false
     @State private var animationOrigin: Date = .now
+    @State private var playGeneration = 0
 
     private var isAnimatingNow: Bool {
-        !reduceMotion && (isHovered || isActive || burstDeadline > .now)
+        !reduceMotion && isPlayingOnce
     }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimatingNow)) { context in
-            let active = !reduceMotion && (isHovered || isActive || context.date < burstDeadline)
-            let elapsed = active ? max(0, context.date.timeIntervalSince(animationOrigin)) : 0
-            let phase = active ? elapsed / cycleDuration : 0
-            iconCanvas(phase: phase, highlighted: isHovered || isActive || context.date < burstDeadline)
+            let elapsed = isAnimatingNow ? context.date.timeIntervalSince(animationOrigin) : 0
+            let phase = isAnimatingNow
+                ? MechanicalMicroAnimationMath.oneShotPhase(elapsed: elapsed, duration: cycleDuration)
+                : 0
+            iconCanvas(phase: phase, highlighted: isHovered || isActive || isPlayingOnce)
         }
         .frame(width: size, height: size)
-        .onChange(of: isHovered) { _, hovered in
-            if hovered { animationOrigin = .now }
+        .onChange(of: isHovered) { wasHovered, hovered in
+            if hovered && !wasHovered { triggerOnce() }
         }
-        .onChange(of: isActive) { _, active in
-            if active { animationOrigin = .now }
+        .onChange(of: isActive) { wasActive, active in
+            if active && !wasActive { triggerOnce() }
         }
         .onChange(of: burstToken) { _, _ in
-            guard !reduceMotion else { return }
-            animationOrigin = .now
-            burstDeadline = .now.addingTimeInterval(0.95)
+            triggerOnce()
         }
         .accessibilityHidden(true)
+    }
+
+    private func triggerOnce() {
+        guard !reduceMotion else { return }
+        playGeneration += 1
+        let generation = playGeneration
+        animationOrigin = .now
+        isPlayingOnce = true
+        let duration = cycleDuration
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(duration + 0.04))
+            if playGeneration == generation {
+                isPlayingOnce = false
+            }
+        }
     }
 
     private var cycleDuration: Double {
@@ -1043,22 +1090,38 @@ private struct ReportChartCanvas: View {
 }
 
 /// Live animated soundwave equalizer for Background Sound in skeuomorphic mode:
-/// dances smoothly when playing OR when hovered, and stays quietly slashed at rest when stopped.
+/// dances continuously while playing audio, plays one crisp soundwave ripple on hover enter
+/// when stopped, and stays quietly slashed at rest.
 struct MechanicalSoundWaveIcon: View {
     let isPlaying: Bool
     let isHovered: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var animationOrigin: Date = .now
+    @State private var isPlayingHoverOnce = false
+    @State private var hoverGeneration = 0
+
+    private static let hoverRippleDuration: TimeInterval = 0.85
 
     private var isDancing: Bool {
-        !reduceMotion && (isPlaying || isHovered)
+        !reduceMotion && (isPlaying || isPlayingHoverOnce)
+    }
+
+    private func waveState(at date: Date) -> (active: Bool, phase: Double) {
+        let elapsed = isDancing ? date.timeIntervalSince(animationOrigin) : 0
+        if !reduceMotion && isPlaying {
+            return (true, max(0, elapsed))
+        }
+        if !reduceMotion && isPlayingHoverOnce {
+            let p = MechanicalMicroAnimationMath.oneShotPhase(elapsed: elapsed, duration: Self.hoverRippleDuration)
+            return (p > 0, p)
+        }
+        return (false, 0)
     }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isDancing)) { context in
-            let active = !reduceMotion && (isPlaying || isHovered)
-            let phase = active ? max(0, context.date.timeIntervalSince(animationOrigin)) / 1.0 : 0
+            let state = waveState(at: context.date)
             Canvas { context, size in
                 let s = min(size.width, size.height)
                 let barCount = 5
@@ -1073,8 +1136,8 @@ struct MechanicalSoundWaveIcon: View {
                     : (isHovered ? Color.zislaSuccess : Color.primary.opacity(0.82))
 
                 for i in 0..<barCount {
-                    let ratio = active
-                        ? MechanicalMicroAnimationMath.soundWaveBarHeight(index: i, phase: phase)
+                    let ratio = state.active
+                        ? MechanicalMicroAnimationMath.soundWaveBarHeight(index: i, phase: state.phase)
                         : staticHeights[i]
                     let h = max(2.2, maxH * CGFloat(ratio))
                     let x = startX + CGFloat(i) * (barW + gap)
@@ -1096,11 +1159,25 @@ struct MechanicalSoundWaveIcon: View {
             }
         }
         .frame(width: 24, height: 24)
-        .onChange(of: isHovered) { _, hovered in
-            if hovered { animationOrigin = .now }
+        .onChange(of: isHovered) { wasHovered, hovered in
+            if hovered && !wasHovered && !isPlaying && !reduceMotion {
+                hoverGeneration += 1
+                let generation = hoverGeneration
+                animationOrigin = .now
+                isPlayingHoverOnce = true
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(Self.hoverRippleDuration + 0.04))
+                    if hoverGeneration == generation {
+                        isPlayingHoverOnce = false
+                    }
+                }
+            }
         }
         .onChange(of: isPlaying) { _, playing in
-            if playing { animationOrigin = .now }
+            if playing {
+                animationOrigin = .now
+                isPlayingHoverOnce = false
+            }
         }
         .accessibilityHidden(true)
     }
