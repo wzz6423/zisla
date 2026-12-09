@@ -62,7 +62,12 @@ struct QuickNoteModuleView: View {
                 IconButton(symbol: "arrow.clockwise", help: AppLocalization.text("刷新备忘录"), size: .compact) {
                     Task { await service.refresh() }
                 }
-                IconButton(symbol: "plus", help: AppLocalization.text("新建随记"), size: .compact) {
+                MechanicalCircularActionButton(
+                    flatSymbol: "plus",
+                    iconAnimation: .penOnPaper,
+                    accentColor: Color(red: 0.98, green: 0.74, blue: 0.22),
+                    help: AppLocalization.text("新建随记")
+                ) {
                     Task { await createNew() }
                 }
             }

@@ -66,11 +66,11 @@ struct IslandControlStyleTests {
     }
 
     @Test
-    func selectionButtonsUseTheSameRestrainedSurface() throws {
+    func selectionButtonsPreserveCleanFlatAppearanceAcrossStyles() throws {
         let flat = try render(SelectionGlassBackground().environment(\.islandControlStyle, .flat))
-        let raised = try render(SelectionGlassBackground().environment(\.islandControlStyle, .skeuomorphic))
-        #expect(abs(try brightness(flat, (40, 4)) - brightness(raised, (40, 4))) > 0.01)
-        #expect(try brightness(raised, (40, 4)) < 0.55)
+        let skeuo = try render(SelectionGlassBackground().environment(\.islandControlStyle, .skeuomorphic))
+        #expect(abs(try brightness(flat, (40, 4)) - brightness(skeuo, (40, 4))) < 0.005,
+                "Selection chips and rows must stay cleanly flat without extra skeuomorphic bevel chrome")
     }
 
     @Test

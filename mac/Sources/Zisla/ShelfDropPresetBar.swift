@@ -74,11 +74,7 @@ private struct ShelfDropPresetTarget: View {
         .padding(.horizontal, 8)
         .frame(height: ShelfDropPresetBar.chipHeight)
         .background {
-            if canApplyToSelection {
-                IslandButtonSurface(shape: shape, fill: targeted && !busy ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.09))
-            } else {
-                shape.fill(targeted && !busy ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.09))
-            }
+            shape.fill(targeted && !busy ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.09))
         }
         .contentShape(shape)
     }

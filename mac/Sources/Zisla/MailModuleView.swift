@@ -98,7 +98,12 @@ struct MailModuleView: View {
                 MailMarkAllReadButton(mail: mail, messages: visibleMessages) { messages in
                     await model.markAllMailRead(messages)
                 }
-                IconButton(symbol: "square.and.pencil", help: AppLocalization.text("发邮件"), size: .compact) {
+                MechanicalCircularActionButton(
+                    flatSymbol: "square.and.pencil",
+                    iconAnimation: .penOnEnvelope,
+                    accentColor: .accentColor,
+                    help: AppLocalization.text("发邮件")
+                ) {
                     beginNewMessage()
                 }
                 if mail.isLoading {
@@ -473,14 +478,19 @@ struct MailMarkAllReadButton: View {
 
     var body: some View {
         let label = AppLocalization.string("将列表中的邮件标记为已读", locale: locale)
-        IconButton(symbol: "checkmark.circle", help: label, size: .compact) {
+        MechanicalCircularActionButton(
+            flatSymbol: "checkmark.circle",
+            iconAnimation: .envelopeStack,
+            accentColor: .zislaSuccess,
+            help: label,
+            isDisabled: isDisabled
+        ) {
             isSubmitting = true
             Task {
                 await action(messages)
                 isSubmitting = false
             }
         }
-        .disabled(isDisabled)
         .opacity(isDisabled ? 0.4 : 1)
         .accessibilityLabel(label)
     }
@@ -917,7 +927,7 @@ private struct AttachmentChip: View {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 11))
                         .foregroundStyle(.white)
-                        .background { IslandButtonSurface(shape: Circle(), fill: Color.black.opacity(0.5)) }
+                        .background(Color.black.opacity(0.5), in: Circle())
                 }
                 .buttonStyle(IslandPlainButtonStyle())
                 .offset(x: 4, y: -4)

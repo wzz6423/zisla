@@ -210,9 +210,8 @@ private struct MechanicalPowerSwitchBody: View {
                             : AnyShapeStyle(isHovering ? Color.primary : Color.secondary)
                     )
                     .fitsSingleLine()
-
-                Spacer(minLength: 0)
             }
+            .frame(maxWidth: .infinity, alignment: isOn ? .leading : .center)
             .padding(.horizontal, 12)
         }
         .frame(maxWidth: .infinity)
@@ -330,9 +329,8 @@ private struct LuminousToggleCardBody: View {
                             : (isOn ? .primary : (isHovering ? .primary : .secondary))
                     )
                     .fitsSingleLine()
-
-                Spacer(minLength: 0)
             }
+            .frame(maxWidth: .infinity, alignment: isOn ? .leading : .center)
             .padding(.horizontal, 12)
         }
         .frame(maxWidth: .infinity)

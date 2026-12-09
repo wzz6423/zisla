@@ -9,6 +9,10 @@ enum MechanicalActionIconKind: Equatable {
     case keyboardSweep
     case teleprompterScroll
     case mirrorReflect
+    case ethernetPlug
+    case penOnEnvelope
+    case envelopeStack
+    case penOnPaper
 }
 
 /// Pure normalized motion helpers for miniature skeuomorphic action icons.
@@ -40,6 +44,37 @@ enum MechanicalMicroAnimationMath {
     static func keyBounce(index: Int, phase: Double) -> Double {
         let wave = sin(phase * .pi * 2 - Double(index) * 0.85)
         return max(0, wave)
+    }
+
+    /// Returns normalized unplug gap (0 = plugged in, 1 = pulled out) for an RJ45 Ethernet plug.
+    static func ethernetPlugGap(phase: Double) -> Double {
+        let t = phase - floor(phase)
+        return 0.5 - 0.5 * cos(t * .pi * 2)
+    }
+
+    /// Returns the active line index (0 or 1) and horizontal stroke progress (0...1) for pen writing.
+    static func penWriteProgress(phase: Double) -> (lineIndex: Int, progress: Double) {
+        let t = phase - floor(phase)
+        if t < 0.5 {
+            return (0, t * 2)
+        }
+        return (1, (t - 0.5) * 2)
+    }
+
+    /// Returns drop offset (0 = seated, 1 = raised above stack) and opacity for stacked envelope `index` (0...2).
+    static func stackedEnvelopeDrop(index: Int, phase: Double) -> (drop: Double, opacity: Double) {
+        let t = phase - floor(phase)
+        let start = Double(index) * 0.22
+        let duration = 0.28
+        if t <= start {
+            return (1, 0)
+        }
+        if t >= start + duration {
+            return (0, 1)
+        }
+        let local = (t - start) / duration
+        let eased = 1 - pow(1 - local, 3)
+        return (1 - eased, min(1, local * 2.2))
     }
 }
 
@@ -91,6 +126,10 @@ struct MechanicalActionIcon: View {
         case .keyboardSweep: 0.85
         case .teleprompterScroll: 1.25
         case .mirrorReflect: 1.05
+        case .ethernetPlug: 1.05
+        case .penOnEnvelope: 1.15
+        case .envelopeStack: 1.20
+        case .penOnPaper: 1.15
         }
     }
 
@@ -109,6 +148,14 @@ struct MechanicalActionIcon: View {
             TeleprompterScrollCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted)
         case .mirrorReflect:
             MirrorReflectCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted)
+        case .ethernetPlug:
+            EthernetPlugCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted)
+        case .penOnEnvelope:
+            PenOnEnvelopeCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted)
+        case .envelopeStack:
+            EnvelopeStackCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted)
+        case .penOnPaper:
+            PenOnPaperCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted)
         }
     }
 }
@@ -484,5 +531,272 @@ struct SystemMonitorMiniActionButton: View {
             isHovered = hovering
         }
         .help(help)
+    }
+}
+
+private struct EthernetPlugCanvas: View {
+    let phase: Double
+    let accentColor: Color
+    let highlighted: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let s = min(size.width, size.height)
+            let gap = phase > 0.001 ? CGFloat(MechanicalMicroAnimationMath.ethernetPlugGap(phase: phase)) : 0
+            let slide = gap * s * 0.22
+            let midY = s * 0.52
+
+            // Left RJ45 wall/router socket housing.
+            let socket = CGRect(x: s * 0.04, y: midY - s * 0.28, width: s * 0.30, height: s * 0.56)
+            let socketPath = Path(roundedRect: socket, cornerRadius: s * 0.08)
+            context.fill(socketPath, with: .color(Color(white: 0.34)))
+            context.stroke(socketPath, with: .color(.white.opacity(0.32)), lineWidth: 0.7)
+
+            // Link status LED on top-left of port: emerald when plugged, amber when unplugged.
+            let ledColor: Color = gap < 0.25 ? Color.zislaSuccess : Color.zislaWarning
+            let led = CGRect(x: socket.minX + s * 0.07, y: socket.minY + s * 0.09, width: s * 0.13, height: s * 0.13)
+            context.fill(Path(ellipseIn: led), with: .color(ledColor))
+
+            // Sliding RJ45 plug + latch tab + gold contact pins + cyan cable.
+            let plugX = s * 0.36 + slide
+            if gap > 0.08 {
+                for pin in 0..<3 {
+                    let py = midY - s * 0.10 + CGFloat(pin) * s * 0.09
+                    let pinRect = CGRect(x: plugX - s * 0.10, y: py, width: s * 0.11, height: s * 0.05)
+                    context.fill(Path(pinRect), with: .color(Color(red: 0.98, green: 0.82, blue: 0.34)))
+                }
+            }
+
+            // Network cable exiting plug right side.
+            var cable = Path()
+            cable.move(to: CGPoint(x: plugX + s * 0.26, y: midY))
+            cable.addLine(to: CGPoint(x: s * 0.96, y: midY + gap * s * 0.08))
+            context.stroke(
+                cable,
+                with: .color(highlighted ? accentColor : Color(white: 0.74)),
+                style: StrokeStyle(lineWidth: s * 0.14, lineCap: .round)
+            )
+
+            // Translucent RJ45 plug body & top latch clip.
+            let plugRect = CGRect(x: plugX, y: midY - s * 0.18, width: s * 0.28, height: s * 0.36)
+            context.fill(
+                Path(roundedRect: plugRect, cornerRadius: s * 0.06),
+                with: .color(highlighted ? Color(white: 0.88) : Color(white: 0.76))
+            )
+            var clip = Path()
+            clip.move(to: CGPoint(x: plugX + s * 0.05, y: plugRect.minY))
+            clip.addLine(to: CGPoint(x: plugX + s * 0.24, y: plugRect.minY - s * 0.10))
+            context.stroke(clip, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 0.95, lineCap: .round))
+        }
+    }
+}
+
+private struct PenOnEnvelopeCanvas: View {
+    let phase: Double
+    let accentColor: Color
+    let highlighted: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let s = min(size.width, size.height)
+            let env = CGRect(x: s * 0.08, y: s * 0.24, width: s * 0.78, height: s * 0.58)
+            let envPath = Path(roundedRect: env, cornerRadius: s * 0.09)
+            context.fill(envPath, with: .color(Color(white: highlighted ? 0.90 : 0.78)))
+            context.stroke(envPath, with: .color(.white.opacity(0.35)), lineWidth: 0.6)
+
+            // Envelope flap crease.
+            var flap = Path()
+            flap.move(to: CGPoint(x: env.minX + s * 0.04, y: env.minY + s * 0.04))
+            flap.addLine(to: CGPoint(x: env.midX, y: env.minY + s * 0.24))
+            flap.addLine(to: CGPoint(x: env.maxX - s * 0.04, y: env.minY + s * 0.04))
+            context.stroke(flap, with: .color(.black.opacity(0.28)), style: StrokeStyle(lineWidth: 0.8, lineCap: .round, lineJoin: .round))
+
+            // Tiny stamp on top-right.
+            let stamp = CGRect(x: env.maxX - s * 0.18, y: env.minY + s * 0.08, width: s * 0.11, height: s * 0.12)
+            context.fill(Path(roundedRect: stamp, cornerRadius: 0.6), with: .color(Color.zislaError.opacity(0.85)))
+
+            // Live writing lines across the envelope front.
+            let write = phase > 0.001 ? MechanicalMicroAnimationMath.penWriteProgress(phase: phase) : (lineIndex: 0, progress: 0.65)
+            let line1End = write.lineIndex > 0 ? 1.0 : write.progress
+            let line2End = write.lineIndex > 0 ? write.progress : 0.0
+            let lineStartX = env.minX + s * 0.12
+            let lineWidth = env.width * 0.56
+            let line1Y = env.minY + s * 0.34
+            let line2Y = env.minY + s * 0.46
+
+            if line1End > 0.02 {
+                var stroke1 = Path()
+                stroke1.move(to: CGPoint(x: lineStartX, y: line1Y))
+                stroke1.addLine(to: CGPoint(x: lineStartX + lineWidth * CGFloat(line1End), y: line1Y))
+                context.stroke(stroke1, with: .color(Color(white: 0.22)), style: StrokeStyle(lineWidth: 1.0, lineCap: .round))
+            }
+            if line2End > 0.02 {
+                var stroke2 = Path()
+                stroke2.move(to: CGPoint(x: lineStartX, y: line2Y))
+                stroke2.addLine(to: CGPoint(x: lineStartX + lineWidth * 0.8 * CGFloat(line2End), y: line2Y))
+                context.stroke(stroke2, with: .color(Color(white: 0.22)), style: StrokeStyle(lineWidth: 1.0, lineCap: .round))
+            }
+
+            // Angled fountain pen gliding over the active ink tip.
+            let tipX = lineStartX + lineWidth * CGFloat(write.lineIndex == 0 ? line1End : line2End * 0.8)
+            let tipY = write.lineIndex == 0 ? line1Y : line2Y
+            var pen = Path()
+            pen.move(to: CGPoint(x: tipX, y: tipY))
+            pen.addLine(to: CGPoint(x: tipX + s * 0.30, y: tipY - s * 0.34))
+            context.stroke(pen, with: .color(accentColor), style: StrokeStyle(lineWidth: s * 0.13, lineCap: .round))
+            // Gold nib tip.
+            let nib = CGRect(x: tipX - s * 0.04, y: tipY - s * 0.04, width: s * 0.08, height: s * 0.08)
+            context.fill(Path(ellipseIn: nib), with: .color(Color(red: 0.98, green: 0.82, blue: 0.34)))
+        }
+    }
+}
+
+private struct EnvelopeStackCanvas: View {
+    let phase: Double
+    let accentColor: Color
+    let highlighted: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let s = min(size.width, size.height)
+            for idx in 0..<3 {
+                let motion = phase > 0.001
+                    ? MechanicalMicroAnimationMath.stackedEnvelopeDrop(index: idx, phase: phase)
+                    : (drop: 0.0, opacity: 1.0)
+                guard motion.opacity > 0.01 else { continue }
+                let baseY = s * (0.52 - CGFloat(idx) * 0.14) - CGFloat(motion.drop) * s * 0.28
+                let baseX = s * (0.14 + CGFloat(idx) * 0.05)
+                let rect = CGRect(x: baseX, y: baseY, width: s * 0.64, height: s * 0.34)
+                let card = Path(roundedRect: rect, cornerRadius: s * 0.06)
+                let shade = 0.64 + Double(idx) * 0.12
+                context.fill(card, with: .color(Color(white: shade).opacity(motion.opacity)))
+                context.stroke(card, with: .color(.black.opacity(0.35 * motion.opacity)), lineWidth: 0.65)
+                var flap = Path()
+                flap.move(to: CGPoint(x: rect.minX + s * 0.04, y: rect.minY + s * 0.04))
+                flap.addLine(to: CGPoint(x: rect.midX, y: rect.minY + s * 0.16))
+                flap.addLine(to: CGPoint(x: rect.maxX - s * 0.04, y: rect.minY + s * 0.04))
+                context.stroke(
+                    flap,
+                    with: .color(.black.opacity(0.32 * motion.opacity)),
+                    style: StrokeStyle(lineWidth: 0.7, lineCap: .round, lineJoin: .round)
+                )
+            }
+
+            // Crisp emerald read-check badge once stack settles (or at rest).
+            let showCheck = phase <= 0.001 || (phase - floor(phase)) > 0.68
+            if showCheck {
+                var check = Path()
+                check.move(to: CGPoint(x: s * 0.68, y: s * 0.22))
+                check.addLine(to: CGPoint(x: s * 0.76, y: s * 0.30))
+                check.addLine(to: CGPoint(x: s * 0.90, y: s * 0.12))
+                context.stroke(
+                    check,
+                    with: .color(highlighted ? accentColor : Color.zislaSuccess),
+                    style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
+                )
+            }
+        }
+    }
+}
+
+private struct PenOnPaperCanvas: View {
+    let phase: Double
+    let accentColor: Color
+    let highlighted: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let s = min(size.width, size.height)
+            let sheet = CGRect(x: s * 0.12, y: s * 0.10, width: s * 0.62, height: s * 0.80)
+            let sheetPath = Path(roundedRect: sheet, cornerRadius: s * 0.08)
+            context.fill(sheetPath, with: .color(Color(white: highlighted ? 0.92 : 0.82)))
+            context.stroke(sheetPath, with: .color(.white.opacity(0.35)), lineWidth: 0.6)
+
+            // Faint ruled guide lines on the paper.
+            let lineStartX = sheet.minX + s * 0.10
+            let lineEndX = sheet.maxX - s * 0.10
+            let lineYs = [sheet.minY + s * 0.26, sheet.minY + s * 0.44, sheet.minY + s * 0.62]
+            for ly in lineYs {
+                var guide = Path()
+                guide.move(to: CGPoint(x: lineStartX, y: ly))
+                guide.addLine(to: CGPoint(x: lineEndX, y: ly))
+                context.stroke(guide, with: .color(.black.opacity(0.14)), lineWidth: 0.65)
+            }
+
+            // Active written ink strokes appearing behind the pen nib.
+            let write = phase > 0.001 ? MechanicalMicroAnimationMath.penWriteProgress(phase: phase) : (lineIndex: 1, progress: 0.55)
+            let w1 = write.lineIndex > 0 ? 1.0 : write.progress
+            let w2 = write.lineIndex > 0 ? write.progress : 0.0
+            let span = lineEndX - lineStartX
+            if w1 > 0.02 {
+                var ink1 = Path()
+                ink1.move(to: CGPoint(x: lineStartX, y: lineYs[0]))
+                ink1.addLine(to: CGPoint(x: lineStartX + span * CGFloat(w1), y: lineYs[0]))
+                context.stroke(ink1, with: .color(Color(white: 0.18)), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+            }
+            if w2 > 0.02 {
+                var ink2 = Path()
+                ink2.move(to: CGPoint(x: lineStartX, y: lineYs[1]))
+                ink2.addLine(to: CGPoint(x: lineStartX + span * 0.85 * CGFloat(w2), y: lineYs[1]))
+                context.stroke(ink2, with: .color(Color(white: 0.18)), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+            }
+
+            // Tilted amber/gold pen gliding across the paper.
+            let tipX = lineStartX + span * CGFloat(write.lineIndex == 0 ? w1 : w2 * 0.85)
+            let tipY = write.lineIndex == 0 ? lineYs[0] : lineYs[1]
+            var pen = Path()
+            pen.move(to: CGPoint(x: tipX, y: tipY))
+            pen.addLine(to: CGPoint(x: tipX + s * 0.30, y: tipY - s * 0.30))
+            context.stroke(pen, with: .color(accentColor), style: StrokeStyle(lineWidth: s * 0.13, lineCap: .round))
+            let nib = CGRect(x: tipX - s * 0.04, y: tipY - s * 0.04, width: s * 0.08, height: s * 0.08)
+            context.fill(Path(ellipseIn: nib), with: .color(Color(white: 0.18)))
+        }
+    }
+}
+
+/// Compact circular toolbar icon button matching `IconButton(size: .compact)` in Flat mode,
+/// and substituting a miniature skeuomorphic animated icon in Skeuomorphic mode.
+struct MechanicalCircularActionButton: View {
+    let flatSymbol: String
+    let iconAnimation: MechanicalActionIconKind
+    let accentColor: Color
+    let help: String
+    var isDisabled = false
+    let action: () -> Void
+
+    @Environment(\.islandControlStyle) private var controlStyle
+    @State private var isHovered = false
+    @State private var burstToken = 0
+
+    var body: some View {
+        if controlStyle == .skeuomorphic {
+            Button {
+                burstToken += 1
+                action()
+            } label: {
+                MechanicalActionIcon(
+                    kind: iconAnimation,
+                    accentColor: accentColor,
+                    isHovered: isHovered && !isDisabled,
+                    isActive: false,
+                    burstToken: burstToken,
+                    size: 15
+                )
+                .frame(width: 24, height: 24)
+                .background(Color.fillControl, in: Circle())
+                .clipShape(Circle())
+                .contentShape(Circle())
+            }
+            .buttonStyle(PressableStyle())
+            .disabled(isDisabled)
+            .help(help)
+            .accessibilityLabel(help)
+            .onHover { hovering in
+                isHovered = hovering
+            }
+        } else {
+            IconButton(symbol: flatSymbol, help: help, size: .compact, action: action)
+                .disabled(isDisabled)
+        }
     }
 }

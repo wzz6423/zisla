@@ -203,11 +203,18 @@ struct MechanicalTimerTests {
         #expect(onRight.greenComponent > onRight.blueComponent + 0.04)
         #expect(abs(offRight.redComponent - offRight.blueComponent) < 0.04,
                 "Keep Display Awake must stay neutral dark when off")
-        // Verify inactive toolbox cards preserve the exact flat fill with no extra bevel border or switch track.
+        // Verify inactive toolbox cards preserve the exact flat fill with no extra bevel border or switch track,
+        // and center their label when off (leaving the far-left margin at flat fill while ON slides left).
         let offTopEdge = try #require(switchOff.colorAt(x: 140, y: 0))
         let offBody = try #require(switchOff.colorAt(x: 140, y: 24))
         #expect(abs(offTopEdge.redComponent - offBody.redComponent) < 0.02,
                 "Inactive Keep Display Awake must match the flat background without extra top bevel chrome or a switch track")
+        let offLeftMargin = try #require(switchOff.colorAt(x: 20, y: 24))
+        let onLeftIcon = try #require(switchOn.colorAt(x: 20, y: 24))
+        #expect(abs(offLeftMargin.redComponent - offBody.redComponent) < 0.02,
+                "Inactive Keep Display Awake must center its icon and label instead of pinning them to the left edge")
+        #expect(onLeftIcon.redComponent > offLeftMargin.redComponent + 0.15,
+                "Active Keep Display Awake must align its sun icon to the left to clear room for the right glow")
 
         let toggleOff = try render(
             LuminousToggleCard(title: "防止空闲休眠", symbol: "moon.zzz.fill", isOn: false, isDisabled: false, accentColor: .blue, height: 48) {},
@@ -708,16 +715,28 @@ struct MechanicalTimerTests {
         #expect(dumpMid.lidOpen > 0.9 && dumpMid.tiltDegrees < -20)
         #expect(MechanicalMicroAnimationMath.screenWipeProgress(phase: 0.5) > 0.99)
         #expect(MechanicalMicroAnimationMath.keyBounce(index: 0, phase: 0.25) > 0.95)
+        #expect(MechanicalMicroAnimationMath.ethernetPlugGap(phase: 0.0) < 0.01)
+        #expect(MechanicalMicroAnimationMath.ethernetPlugGap(phase: 0.5) > 0.99)
+        let writeLine1 = MechanicalMicroAnimationMath.penWriteProgress(phase: 0.25)
+        let writeLine2 = MechanicalMicroAnimationMath.penWriteProgress(phase: 0.75)
+        #expect(writeLine1.lineIndex == 0 && abs(writeLine1.progress - 0.5) < 0.01)
+        #expect(writeLine2.lineIndex == 1 && abs(writeLine2.progress - 0.5) < 0.01)
+        let stackFirst = MechanicalMicroAnimationMath.stackedEnvelopeDrop(index: 0, phase: 0.30)
+        let stackThirdEarly = MechanicalMicroAnimationMath.stackedEnvelopeDrop(index: 2, phase: 0.30)
+        let stackThirdSettled = MechanicalMicroAnimationMath.stackedEnvelopeDrop(index: 2, phase: 0.85)
+        #expect(stackFirst.drop < 0.01 && stackFirst.opacity == 1)
+        #expect(stackThirdEarly.opacity == 0)
+        #expect(stackThirdSettled.drop < 0.01 && stackThirdSettled.opacity == 1)
 
         if let output = ProcessInfo.processInfo.environment["ZISLA_VISUAL_OUTPUT"] {
             let preview = VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
                     SystemMonitorMiniActionButton(title: "释放", help: "释放", iconAnimation: .broomSweep, accentColor: .zislaSuccess) {}
                     SystemMonitorMiniActionButton(title: "清理", help: "清理", iconAnimation: .trashDump, accentColor: .zislaWarning) {}
-                    MechanicalMicPlugGraphic(unplugProgress: 0, isEnabled: true, isHovering: false)
-                        .frame(width: 66, height: 24)
-                    MechanicalMicPlugGraphic(unplugProgress: 1, isEnabled: true, isHovering: false)
-                        .frame(width: 66, height: 24)
+                    SystemMonitorMiniActionButton(title: "切换网络", help: "切换网络", iconAnimation: .ethernetPlug, accentColor: .cyan) {}
+                    MechanicalCircularActionButton(flatSymbol: "square.and.pencil", iconAnimation: .penOnEnvelope, accentColor: .accentColor, help: "发邮件") {}
+                    MechanicalCircularActionButton(flatSymbol: "checkmark.circle", iconAnimation: .envelopeStack, accentColor: .zislaSuccess, help: "全部已读") {}
+                    MechanicalCircularActionButton(flatSymbol: "plus", iconAnimation: .penOnPaper, accentColor: Color(red: 0.98, green: 0.74, blue: 0.22), help: "新建随记") {}
                 }
                 HStack(spacing: 8) {
                     ForEach([

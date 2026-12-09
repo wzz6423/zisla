@@ -280,6 +280,8 @@ struct SystemMonitorView: View {
                             miniActionButton(
                                 AppLocalization.text("切换网络"),
                                 help: AppLocalization.text("打开 Wi-Fi 面板以切换网络"),
+                                iconAnimation: .ethernetPlug,
+                                accentColor: .cyan,
                                 action: action
                             )
                         }

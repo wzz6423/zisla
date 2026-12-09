@@ -475,11 +475,9 @@ struct ShelfModuleView: View {
                         .frame(height: ShelfDropPresetBar.chipHeight)
                         .background {
                             if isSelected {
-                                IslandButtonSurface(
-                                    shape: RoundedRectangle(cornerRadius: Self.categorySelectionCornerRadius, style: .continuous),
-                                    fill: Color.fillCard
-                                )
-                                .shadow(color: Color.black.opacity(controlStyle == .flat ? 0.15 : 0), radius: 2, x: 0, y: 1)
+                                RoundedRectangle(cornerRadius: Self.categorySelectionCornerRadius, style: .continuous)
+                                    .fill(Color.fillCard)
+                                    .shadow(color: Color.black.opacity(0.15), radius: 2, x: 0, y: 1)
                             }
                         }
                         .contentShape(RoundedRectangle(cornerRadius: Self.categorySelectionCornerRadius, style: .continuous))
@@ -542,9 +540,7 @@ struct ShelfModuleView: View {
                     .labelStyle(.titleAndIcon)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
-                    .background {
-                        IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 6, style: .continuous), fill: Color.fillCard)
-                    }
+                    .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
             .buttonStyle(IslandPlainButtonStyle())
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -825,12 +821,10 @@ struct ShelfItemView: View {
                                 .lineLimit(1)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)
-                                .background {
-                                    IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 4, style: .continuous), fill: Color.fillCard)
-                                }
+                                .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                        .strokeBorder(controlStyle == .flat ? Color.strokeCard : .clear, lineWidth: 0.5)
+                                        .strokeBorder(Color.strokeCard, lineWidth: 0.5)
                                 )
                         }
                         .buttonStyle(IslandPlainButtonStyle())

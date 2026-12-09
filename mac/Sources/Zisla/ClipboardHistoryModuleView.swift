@@ -640,9 +640,9 @@ struct ClipboardHistoryModuleView: View {
         .padding(.vertical, 4)
         .background {
             if isSelected {
-                IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 999, style: .continuous),
-                                    fill: Color.fillCard)
-                    .shadow(color: Color.black.opacity(controlStyle == .flat ? 0.15 : 0), radius: 2, x: 0, y: 1)
+                RoundedRectangle(cornerRadius: 999, style: .continuous)
+                    .fill(Color.fillCard)
+                    .shadow(color: Color.black.opacity(0.15), radius: 2, x: 0, y: 1)
             }
         }
     }
@@ -689,8 +689,9 @@ private struct ClipboardFilterSegmentedControl: View {
                     .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                     .background {
                         if isActive {
-                            IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 5, style: .continuous), fill: Color.fillCard)
-                                .shadow(color: Color.black.opacity(controlStyle == .flat ? 0.15 : 0), radius: 2, x: 0, y: 1)
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .fill(Color.fillCard)
+                                .shadow(color: Color.black.opacity(0.15), radius: 2, x: 0, y: 1)
                                 .matchedGeometryEffect(
                                     id: "clipboard-filter-selection",
                                     in: selectionNamespace

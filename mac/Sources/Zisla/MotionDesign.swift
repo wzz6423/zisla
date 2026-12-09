@@ -173,31 +173,25 @@ struct DeferredMount<Content: View>: View {
 /// Shared across Quick Notes rows, PDF tool navigation, and outlined pickers.
 struct SelectionGlassBackground: View {
     var cornerRadius: CGFloat = 7
-    @Environment(\.islandControlStyle) private var controlStyle
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         ZStack {
-            if controlStyle == .skeuomorphic {
-                IslandButtonSurface(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous),
-                                    fill: fillColor)
-            } else {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(fillColor)
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            stops: [
-                                .init(color: edgeColor.opacity(0.10), location: 0),
-                                .init(color: edgeColor.opacity(0.03), location: 1),
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.5
-                    )
-            }
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .fill(fillColor)
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        stops: [
+                            .init(color: edgeColor.opacity(0.10), location: 0),
+                            .init(color: edgeColor.opacity(0.03), location: 1),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 0.5
+                )
         }
         .shadow(color: .black.opacity(0.025), radius: 1, y: 0.5)
     }
