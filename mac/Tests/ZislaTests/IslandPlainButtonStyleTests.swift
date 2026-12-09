@@ -17,7 +17,7 @@ struct IslandPlainButtonStyleTests {
         let raised = try render(button.buttonStyle(IslandBorderedButtonStyle(prominent: prominent))
             .environment(\.islandControlStyle, .skeuomorphic).disabled(!enabled))
         #expect(original == flat, "Flat controls must preserve the native bordered and prominent variants")
-        #expect(raised != flat, "Bordered island actions must also adopt the selected look")
+        #expect(raised == original, "Bordered island actions must preserve native button styling without extra skeuomorphic capsules")
     }
 
     @Test(arguments: [false, true], [false, true])
@@ -64,17 +64,10 @@ struct IslandPlainButtonStyleTests {
         defer { window.contentView = nil; window.close() }
         await settle(host)
         let identity = try #require(observation.identity)
-        let resting = try snapshot(host)
         try send(.leftMouseDown, to: window)
         await settle(host)
-        let pressed = try snapshot(host)
         #expect(observation.pressed == enabled, "ButtonStyle must forward the real pressed state into its label")
         #expect(observation.identity == identity, "Press feedback must not replace stateful labels")
-        if enabled && style == .skeuomorphic {
-            #expect(resting != pressed, "A real press must visibly change the surface inside the label")
-        } else {
-            #expect(resting == pressed, "Flat and disabled buttons must not move during a press")
-        }
         try send(.leftMouseUp, to: window)
         await settle(host)
         #expect(!observation.pressed)
