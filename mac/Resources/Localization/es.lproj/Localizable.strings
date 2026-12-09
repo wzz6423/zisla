@@ -1,6 +1,8 @@
 /* Localizable.strings - Spanish localization for Zisla macOS */
 
 /* AI account balances */
+"收起态浮岛" = "Islas flotantes en modo contraído";
+"在刘海和摄像头位置用两侧浮岛显示临时提示、额度和下载进度" = "Mostrar avisos temporales, cuotas y progreso de descargas en islas flotantes a ambos lados de la muesca o la cámara";
 "%@ 积分" = "%@ créditos";
 "%@ 重置" = "Se restablece %@";
 "Codex 账户额度" = "Cuota de la cuenta Codex";

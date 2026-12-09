@@ -6,6 +6,131 @@ import Testing
 
 @MainActor
 struct AIAccountBalanceNoticeTests {
+    @Test(arguments: [false, true])
+    func cameraQuotaResolvesEachConnectedDisplayInsteadOfTheGlobalPlacement(cameraOverride: Bool) {
+        let queue = SideNoticeQueue(), controller = AIAccountBalanceNoticeController(queue: queue)
+        defer { queue.removeAll() }
+        controller.screenSnapshotProvider = { [
+            ScreenSnapshot(displayID: 1, frame: .zero, visibleFrame: .zero, persistentID: "one"),
+            ScreenSnapshot(displayID: 2, frame: .zero, visibleFrame: .zero, persistentID: "two"),
+        ] }
+        queue.enqueue(IslandNotice(id: "ai-active-multi", title: "AI"), expiresAfter: nil)
+        let placement = IslandPlacement(mode: cameraOverride ? .camera : .custom)
+        let settings = FeatureSettings(collapsedIslandBubblesEnabled: true, aiAccountBalanceNoticeEnabled: false,
+                                       aiAccountBalanceMonitoredProviders: [.codex], aiAccountBalanceDisplayedProviders: [.codex],
+                                       islandLayoutStyle: .pill,
+                                       islandDisplaySettings: [
+                                           "one": IslandDisplaySettings(mode: .pill, placement: placement),
+                                           "two": IslandDisplaySettings(mode: .hidden),
+                                       ], islandPlacement: IslandPlacement(mode: cameraOverride ? .custom : .camera))
+        let first = balance(70, provider: .codex)
+        var second = first
+        second.id = "second-account"
+        controller.update(balances: [first, second], settings: settings, language: .english,
+                          at: Date(timeIntervalSince1970: 100))
+        #expect((queue.left + queue.right).contains { $0.id == AIAccountBalanceNoticeController.pinnedID } == cameraOverride)
+        if cameraOverride {
+            let firstAccount = queue.left.first?.metadata?["quotaAccountID"]
+            controller.updatePinned(at: Date(timeIntervalSince1970: 1_000))
+            #expect(queue.left.first?.metadata?["quotaAccountID"] != firstAccount)
+        }
+    }
+
+    @Test(arguments: [IslandLayoutStyle.notch, .pill])
+    func cameraBubbleQuotaRequiresActiveAIAndExplicitProviderSelection(style: IslandLayoutStyle) throws {
+        let queue = SideNoticeQueue(), controller = AIAccountBalanceNoticeController(queue: queue)
+        defer { queue.removeAll() }
+        controller.screenSnapshotProvider = { [] }
+        let ai = IslandNotice(id: "ai-active-codex", title: "AI", side: .right)
+        let reading = balance(70, provider: .codex)
+        var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false,
+                                       aiAccountBalanceMonitoredProviders: [.codex], aiAccountBalanceDisplayedProviders: [.codex],
+                                       islandLayoutStyle: style)
+        settings.collapsedIslandBubblesEnabled = true
+        controller.update(balances: [reading], settings: settings, language: .english)
+        #expect(queue.left.isEmpty && queue.right.isEmpty)
+        queue.enqueue(ai, expiresAfter: nil)
+        controller.update(balances: [reading], settings: settings, language: .english)
+        let pinned = try #require(queue.left.first)
+        #expect(pinned.id == AIAccountBalanceNoticeController.pinnedID)
+        #expect(pinned.metadata?["quotaAccountID"] == reading.id)
+        #expect(!settings.aiAccountBalancePinnedInCustomIsland,
+                "Camera bubbles use the bubble setting independently of custom pinning")
+        #expect(queue.right == [ai])
+        settings.aiAccountBalanceDisplayedProviders = []
+        controller.update(balances: [reading], settings: settings, language: .english)
+        #expect(queue.left.isEmpty)
+        settings.aiAccountBalanceDisplayedProviders = [.codex]
+        settings.aiAccountBalanceMonitoredProviders = []
+        controller.update(balances: [reading], settings: settings, language: .english)
+        #expect(queue.left.isEmpty)
+        settings.aiAccountBalanceMonitoredProviders = [.codex]
+        controller.update(balances: [reading], settings: settings, language: .english)
+        #expect(queue.left.first?.id == AIAccountBalanceNoticeController.pinnedID)
+        queue.remove(id: ai.id)
+        controller.updatePinned(at: Date())
+        #expect(queue.left.isEmpty && queue.right.isEmpty)
+    }
+
+    @Test(arguments: ["bubbles", "progress", "notices", "custom-pill"])
+    func cameraBubbleQuotaClearsWhenItsGateCloses(gate: String) {
+        let queue = SideNoticeQueue(), controller = AIAccountBalanceNoticeController(queue: queue)
+        defer { queue.removeAll() }
+        controller.screenSnapshotProvider = { [] }
+        let ai = IslandNotice(id: "ai-active-codex", title: "AI", side: .right)
+        queue.enqueue(ai, expiresAfter: nil)
+        let reading = balance(70, provider: .codex)
+        var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false,
+                                       aiAccountBalanceMonitoredProviders: [.codex], aiAccountBalanceDisplayedProviders: [.codex])
+        settings.collapsedIslandBubblesEnabled = true
+        controller.update(balances: [reading], settings: settings, language: .english)
+        #expect(queue.left.first?.id == AIAccountBalanceNoticeController.pinnedID)
+        switch gate {
+        case "bubbles": settings.collapsedIslandBubblesEnabled = false
+        case "progress": settings.aiProgressEnabled = false
+        case "notices": settings.sideNoticesEnabled = false
+        default:
+            settings.islandLayoutStyle = .pill
+            settings.islandPlacement.mode = .custom
+        }
+        controller.update(balances: [reading], settings: settings, language: .english)
+        #expect(queue.left.isEmpty && queue.right == [ai])
+    }
+
+    @Test func auxiliaryCameraQuotaRotatesOnlyWhileACapsuleIsAvailable() throws {
+        let queue = SideNoticeQueue(capacityPerSide: 4), controller = AIAccountBalanceNoticeController(queue: queue)
+        defer { queue.removeAll() }
+        controller.screenSnapshotProvider = { [] }
+        let ai = IslandNotice(id: "ai-active-codex", title: "AI", side: .right)
+        queue.enqueue(ai, expiresAfter: nil)
+        let rows = [balance(70), balance(80, provider: .codex)]
+        var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false,
+                                       aiAccountBalanceMonitoredProviders: [.claude, .codex],
+                                       aiAccountBalanceDisplayedProviders: [.claude, .codex])
+        settings.collapsedIslandBubblesEnabled = true
+        settings.compactStatusPriority = [.aiActivity] + CompactStatusPriority.defaultOrder.filter { $0 != .aiActivity }
+        controller.update(balances: rows, settings: settings, language: .english, at: Date(timeIntervalSince1970: 100))
+        #expect(queue.left.first?.metadata?["quotaAccountID"] == "claude")
+        controller.updatePinned(at: Date(timeIntervalSince1970: 105))
+        #expect(queue.left.first?.metadata?["quotaAccountID"] == "codex",
+                "Visible auxiliary quota must rotate even while AI owns the main island")
+        let first = IslandNotice(id: "alert-first", title: "First", createdAt: Date(timeIntervalSince1970: 200))
+        let second = IslandNotice(id: "alert-second", title: "Second", createdAt: Date(timeIntervalSince1970: 201))
+        queue.enqueue(first, expiresAfter: nil)
+        queue.enqueue(second, expiresAfter: nil)
+        controller.updatePinned(at: Date(timeIntervalSince1970: 106))
+        controller.updatePinned(at: Date(timeIntervalSince1970: 120))
+        #expect(queue.left.first?.metadata?["quotaAccountID"] == "codex")
+        queue.remove(id: first.id)
+        queue.remove(id: second.id)
+        controller.updatePinned(at: Date(timeIntervalSince1970: 121))
+        controller.updatePinned(at: Date(timeIntervalSince1970: 125))
+        #expect(queue.left.first?.metadata?["quotaAccountID"] == "codex")
+        controller.updatePinned(at: Date(timeIntervalSince1970: 126))
+        #expect(queue.left.first?.metadata?["quotaAccountID"] == "claude")
+        #expect(queue.right == [ai])
+    }
+
     @Test func geminiSourceNoticesAreIndependentAndDisabledSourceClearsItsEpisode() {
         let queue = SideNoticeQueue()
         let controller = AIAccountBalanceNoticeController(queue: queue)

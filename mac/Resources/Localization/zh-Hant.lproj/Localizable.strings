@@ -1,6 +1,8 @@
 /* Localizable.strings - Traditional Chinese localization for Zisla macOS */
 
 /* AI account balances */
+"收起态浮岛" = "收合狀態浮島";
+"在刘海和摄像头位置用两侧浮岛显示临时提示、额度和下载进度" = "在瀏海和相機位置用兩側浮島顯示暫時提示、額度和下載進度";
 "%@ 积分" = "%@ 點數";
 "%@ 重置" = "%@ 重設";
 "Codex 账户额度" = "Codex 帳戶額度";

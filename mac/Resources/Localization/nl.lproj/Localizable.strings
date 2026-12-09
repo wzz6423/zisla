@@ -1,6 +1,8 @@
 /* Localizable.strings - Dutch localization for Zisla macOS */
 
 /* AI account balances */
+"收起态浮岛" = "Zwevende eilanden in ingeklapte stand";
+"在刘海和摄像头位置用两侧浮岛显示临时提示、额度和下载进度" = "Toon tijdelijke meldingen, quota en downloadvoortgang in zwevende eilanden naast de notch of camera";
 "%@ 积分" = "%@ credits";
 "%@ 重置" = "Herstelt op %@";
 "Codex 账户额度" = "Codex-accountquotum";

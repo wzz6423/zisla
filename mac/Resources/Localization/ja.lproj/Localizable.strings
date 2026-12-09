@@ -1,6 +1,8 @@
 /* Localizable.strings - Japanese localization for Zisla macOS */
 
 /* AI account balances */
+"收起态浮岛" = "折りたたみ時のフローティングアイランド";
+"在刘海和摄像头位置用两侧浮岛显示临时提示、额度和下载进度" = "ノッチやカメラの両側に、一時的な通知、利用枠、ダウンロードの進捗を表示";
 "%@ 积分" = "%@ クレジット";
 "%@ 重置" = "%@ にリセット";
 "Codex 账户额度" = "Codex アカウントの利用枠";

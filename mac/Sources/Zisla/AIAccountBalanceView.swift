@@ -207,15 +207,24 @@ struct AIAccountQuotaRing: View {
     let diameter: CGFloat
     var innerFraction: Double?
     var innerSeverity: AIAccountQuotaSeverity?
+    var isBubble = false
 
     var body: some View {
         ZStack {
             if let severity { arc(fraction: fraction, severity: severity, diameter: diameter) }
-            if let innerSeverity { arc(fraction: innerFraction, severity: innerSeverity, diameter: diameter * 0.7) }
+            if let innerSeverity {
+                arc(fraction: innerFraction, severity: innerSeverity, diameter: diameter * (isBubble ? 0.75 : 0.7))
+            }
         }
         .overlay {
             if let provider {
-                AIMascotView(identity: AIMascotIdentity(provider: provider, taskID: ""), size: diameter * (innerSeverity == nil ? 0.48 : 0.36))
+                let mascot = AIMascotView(identity: AIMascotIdentity(provider: provider, taskID: ""),
+                                          size: diameter * (isBubble || innerSeverity == nil ? 0.48 : 0.36))
+                if isBubble {
+                    mascot.clipShape(Circle()).environment(\.colorScheme, .dark)
+                } else {
+                    mascot
+                }
             }
         }
         .frame(width: diameter, height: diameter)
@@ -278,6 +287,8 @@ struct CompactAIAccountBalanceBar: View {
     var centerInset: CGFloat = 0
     var edge: IslandEdge = .top
     var leadingInset: CGFloat = CompactPillStatusPresentation.trailingInset
+    var ringOnly: Bool = false
+    var isBubble: Bool = false
     @Environment(\.layoutDirection) private var direction
 
     private var lines: [String] { (0..<2).compactMap { notice.metadata?["quotaLine\($0)"] } }
@@ -286,7 +297,9 @@ struct CompactAIAccountBalanceBar: View {
     }
     private var provider: AIProvider? { notice.metadata?["quotaProviderID"].flatMap(AIProvider.init(rawValue:)) }
     private var fraction: Double? { notice.metadata?["quotaRemainingFraction"].flatMap(Double.init) }
-    private var ringDiameter: CGFloat { max(0, height - 8) }
+    private var ringDiameter: CGFloat {
+        isBubble ? CompactPillStatusPresentation.accountBalanceBubbleRingDiameter(height: height) : max(0, height - 8)
+    }
 
     private var ring: some View {
         let hasCanonical = notice.metadata?["quota5hSeverity"] != nil || notice.metadata?["quota7dSeverity"] != nil
@@ -294,12 +307,14 @@ struct CompactAIAccountBalanceBar: View {
                                   fraction: hasCanonical ? notice.metadata?["quota7dFraction"].flatMap(Double.init) : fraction,
                                   severity: hasCanonical ? quotaSeverity(key: "quota7dSeverity") : severity,
                                   diameter: ringDiameter, innerFraction: notice.metadata?["quota5hFraction"].flatMap(Double.init),
-                                  innerSeverity: quotaSeverity(key: "quota5hSeverity"))
+                                  innerSeverity: quotaSeverity(key: "quota5hSeverity"), isBubble: isBubble)
     }
 
     var body: some View {
         GeometryReader { geometry in
-            if !edge.isVertical, centerInset > 0 {
+            if ringOnly || (isBubble && lines.isEmpty) {
+                ring.frame(width: geometry.size.width, height: geometry.size.height)
+            } else if !isBubble, !edge.isVertical, centerInset > 0 {
                 let center = min(centerInset, geometry.size.width)
                 let sideWidth = max(0, (geometry.size.width - center) / 2)
                 HStack(spacing: 0) {
@@ -312,7 +327,7 @@ struct CompactAIAccountBalanceBar: View {
                 }
                 .environment(\.layoutDirection, .leftToRight)
                 .frame(width: geometry.size.width, height: geometry.size.height)
-            } else if edge.isVertical {
+            } else if !isBubble, edge.isVertical {
                 let valueHeight = max(0, geometry.size.height - leadingInset
                     - CompactPillStatusPresentation.trailingInset - ringDiameter - 6)
                 let valueWidth = max(0, (geometry.size.width - 8 - CGFloat(max(0, lines.count - 1)) * 2)
@@ -334,18 +349,20 @@ struct CompactAIAccountBalanceBar: View {
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 .clipped()
             } else {
-                HStack(spacing: 6) {
+                let bubbleInset = CompactPillStatusPresentation.accountBalanceBubbleInset
+                HStack(spacing: isBubble ? CompactPillStatusPresentation.accountBalanceBubbleGap : 6) {
                     ring
                     horizontalValues
                         .environment(\.layoutDirection, direction)
                 }
-                .padding(.leading, leadingInset).padding(.trailing, CompactPillStatusPresentation.trailingInset)
+                .padding(.leading, isBubble ? bubbleInset : leadingInset)
+                .padding(.trailing, isBubble ? bubbleInset : CompactPillStatusPresentation.trailingInset)
                 .environment(\.layoutDirection, .leftToRight)
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 .clipped()
             }
         }
-        .frame(height: edge.isVertical ? nil : height)
+        .frame(height: !isBubble && edge.isVertical ? nil : height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(notice.title + " " + lines.joined(separator: " "))
         .help(notice.title + " " + lines.joined(separator: " "))

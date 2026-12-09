@@ -16,7 +16,7 @@ Nhạc: “Funkorama” của Kevin MacLeod · [CC BY 4.0](https://creativecommo
 
 ## Vì sao phù hợp với mép trên màn hình
 
-- **Mở khi cần, không chiếm tiêu điểm.** Mở rộng từ mép trên, ghim khi cần và tiếp tục làm việc trong ứng dụng hiện tại.
+- **Mở khi cần, không chiếm tiêu điểm.** Mở rộng từ mép trên, ghim khi cần và tiếp tục làm việc trong ứng dụng hiện tại. “Đảo nổi khi thu gọn” mặc định tắt. Bật để xem thông báo tạm thời, hạn mức và tiến độ tải xuống hai bên phần khuyết hoặc camera.
 - **Một nơi cho công việc đang diễn ra.** Xem nội dung đang phát, tác vụ AI, tải xuống, bộ hẹn giờ, thư, trạng thái hệ thống và pin mà không mở bảng điều khiển đầy đủ.
 - **Hoạt động AI không cần truy cập hội thoại.** zisla chỉ đọc sự kiện có cấu trúc và siêu dữ liệu hoạt động cục bộ cần để xác định trạng thái tác vụ. Không đọc lời nhắc hay nội dung câu trả lời.
 - **Quyền điều khiển ở máy của bạn.** Mô-đun, lịch sử bảng nhớ tạm và Thao tác nhanh có công tắc riêng; quyền được yêu cầu khi dùng tính năng lần đầu.

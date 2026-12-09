@@ -12,6 +12,10 @@ Birden çok ekran bağlıyken Ayarlar → Genel → Ekran Modları bölümünde 
 
 Ayarlar → Bildirimler ve Sağlık bölümünde “Boştayken adayı göster” seçeneğini açın. Etkinlik olmadığında çentik modunda veya kamera konumunda daraltılmış durum için seçilen malzemeyle bir ada görünür. Boştaki adayı gizlemek için seçeneği kapatın. Özel konumdaki adalar görünür kalır. Ekranlar farklı modlar kullanıyorsa ayar, hangi ekranlarda geçerli olduğunu gösterir.
 
+“Daraltılmış durumda yüzen adalar” varsayılan olarak kapalıdır. Çentik veya kamera konumunda geçici bildirimler, kotalar ve indirme ilerlemesi yan kapsüllerde gösterilir. Her yanda en fazla bir kapsül bulunur. Mikrofonu sessize alma, geçici hatırlatıcıların önceliğini izleyen geçici bir bildirimdir ve mevcut geri bildirim süresi sonunda otomatik olarak geri çekilir. Sessize alınmış cihaz için kalıcı bir simge gösterilmez. Tüm kapsüller sessize alma kapsülüyle aynı yüksekliktedir. Uzun süren AI görevleri ve medya ana adada kalır. Her iki kota stilinde de sağlayıcının kendi simgesi halkanın ortasında yer alır. Kompakt stil yalnız halkayı ve simgeyi gösterir; ayrıntılı stil değerleri de gösterir. Ayrıntılı kapsülün genişliği içeriğine göre ayarlanır. Evcil hayvan bulunduğu tarafta dışa kayar. iPhone tarzı animasyonda kapsül ana adadan uzaklaşır. Aradaki köprü uzar, ana ada tarafında kalın kalıp kapsüle doğru incelir ve iki yanda ayna simetrisi oluşturur; ardından daralıp kopar. Kapsül durduğunda tamamen ayrıdır. Kaybolurken hareket tersine döner ve kapsül ana adayla yeniden birleşir. Kapsüller ekran görüntülerinde görünür kalır. Tüm yüzen adalar ve geçici köprüler, ekran başına seçim dahil, seçili daraltılmış ada malzemesini — siyah, buzlu cam veya Liquid Glass — kullanır.
+
+Hata ayıklama derlemelerinde `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` yapay AI, kota ve indirme etkinliği ekler. Ayrıntılı kota değerleri için `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` kullanın. `make run` ve `make update` bu ortam değişkenini yalnızca hata ayıklama derlemelerine iletir. Giriş ve çıkış yolunu aşamalar arasında duraklayarak tekrarlamak için `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` komutunu kullanın. Kota değerlerini göstermek için `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` ile birlikte çalıştırabilirsiniz. Bu animasyon macOS Hareketi Azalt ayarını değiştirmez.
+
 ## Pencere
 
 Ana ada tek bir `.borderless + .nonactivatingPanel` kullanır:
@@ -54,7 +58,7 @@ Raf, kullanıcı paylaşımı başlatınca HTTP dinleyicisini açar. Dinleyici W
 
 ## Medya algılama
 
-MediaRemote başlık, kapak, ilerleme ve oynatma denetimlerini sağlar. Core Audio 14.4+ süreç nesnesi özellikleri, uygulamanın etkin bir çıkış akışı olduğunu doğrular ve meta veri yoksa alternatif kaynak uygulamayı belirler. Süreç listeleri ve çıkış durumu, özellik dinleyicileri ile sınırlandırılmış periyodik doğrulamayı birlikte kullanır. Ses içeriği hiçbir zaman yakalanmaz; Ekran Kaydı veya Erişilebilirlik izni istenmez. Duraklatılmış, durdurulmuş ve sessize alınmış kaynaklar medya alanında tutulmaz.
+MediaRemote başlık, kapak, ilerleme ve oynatma denetimlerini sağlar. Core Audio 14.4+ süreç nesnesi özellikleri, uygulamanın etkin bir çıkış akışı olduğunu doğrular ve meta veri yoksa alternatif kaynak uygulamayı belirler. Süreç listeleri ve çıkış durumu, özellik dinleyicileri ile sınırlandırılmış periyodik doğrulamayı birlikte kullanır. Ses içeriği hiçbir zaman yakalanmaz; Ekran Kaydı veya Erişilebilirlik izni istenmez. Duraklatılmış, durdurulmuş ve sessize alınmış kaynaklar medya alanında tutulmaz. Süreç listesi ve çıkış için Core Audio dinleyicileri ana iş parçacığı dışında sırayla kaydedilip kaldırılır ve eski oturumların sonuçları atılır.
 
 ## Kayıt ve uygulama karıştırma
 

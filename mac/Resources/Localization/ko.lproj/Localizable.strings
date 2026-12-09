@@ -1,6 +1,8 @@
 /* Localizable.strings - Korean localization for Zisla macOS */
 
 /* AI account balances */
+"收起态浮岛" = "접힌 상태의 플로팅 아일랜드";
+"在刘海和摄像头位置用两侧浮岛显示临时提示、额度和下载进度" = "노치나 카메라 양쪽의 플로팅 아일랜드에 임시 알림, 할당량, 다운로드 진행률 표시";
 "%@ 积分" = "%@ 크레딧";
 "%@ 重置" = "%@에 초기화";
 "Codex 账户额度" = "Codex 계정 한도";

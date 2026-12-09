@@ -1,6 +1,8 @@
 /* Localizable.strings - Vietnamese localization for Zisla macOS */
 
 /* AI account balances */
+"收起态浮岛" = "Đảo nổi khi thu gọn";
+"在刘海和摄像头位置用两侧浮岛显示临时提示、额度和下载进度" = "Hiển thị thông báo tạm thời, hạn mức và tiến độ tải xuống trong các đảo nổi hai bên phần khuyết hoặc camera";
 "%@ 积分" = "%@ tín dụng";
 "%@ 重置" = "Đặt lại lúc %@";
 "Codex 账户额度" = "Hạn mức tài khoản Codex";

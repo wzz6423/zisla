@@ -43,6 +43,8 @@ enum ZislaMotion {
     /// and its fade, because the module panel reserves a pet slot that re-offsets the surface from
     /// the panel center and would drag the still-visible pill sideways.
     static let islandRecycleSettleDelay: Duration = .milliseconds(280)
+    static let islandBubble: Animation = .easeInOut(duration: 0.38)
+    static let islandBubbleSettleDelay: Duration = .milliseconds(440)
 }
 
 // MARK: - Pressable button style
