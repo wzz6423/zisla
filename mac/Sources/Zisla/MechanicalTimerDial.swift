@@ -140,7 +140,7 @@ final class MechanicalTimerDialView: NSView {
             let position = bounds.midX + CGFloat(tick / 10 - centerMinute) * Self.pointsPerMinute
             let major = tick.truncatingRemainder(dividingBy: 10) == 0
             let mid = tick.truncatingRemainder(dividingBy: 5) == 0
-            let tickHeight: CGFloat = major ? 13 : mid ? 9 : 5.5
+            let tickHeight: CGFloat = major ? 10.5 : mid ? 7.5 : 4.5
             NSColor(white: 0.08, alpha: major ? 0.85 : 0.65).setStroke()
             let stroke = NSBezierPath()
             stroke.move(to: CGPoint(x: position, y: drum.maxY - 4.5))
@@ -154,7 +154,7 @@ final class MechanicalTimerDialView: NSView {
                     .foregroundColor: NSColor(white: 0.08, alpha: 0.92),
                 ]
                 let size = label.size(withAttributes: attributes)
-                label.draw(at: CGPoint(x: position - size.width / 2, y: drum.minY + 3.5), withAttributes: attributes)
+                label.draw(at: CGPoint(x: position - size.width / 2, y: drum.minY + 2.5), withAttributes: attributes)
             }
         }
         // Knurled bottom rim rotates with the dial so fine motion reads as a physical metal roller.

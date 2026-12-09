@@ -87,10 +87,10 @@ struct MechanicalTimerTests {
             let content = ToolboxTimerCard(service: service, timerID: nil, compact: false)
                 .environment(\.islandControlStyle, style)
                 .environment(\.colorScheme, .dark)
-                .frame(width: 236, height: style == .flat ? 136 : 196)
+                .frame(width: 236, height: style == .flat ? 136 : 160)
             let host = NSHostingView(rootView: content)
             let panel = NSPanel(contentRect: CGRect(x: -10000, y: -10000, width: 236,
-                                                    height: style == .flat ? 136 : 196),
+                                                    height: style == .flat ? 136 : 160),
                                 styleMask: .borderless, backing: .buffered, defer: false)
             panel.isReleasedWhenClosed = false
             panel.contentView = host
@@ -106,7 +106,7 @@ struct MechanicalTimerTests {
                 #expect(findDial(host) == nil)
             } else {
                 let dial = try #require(findDial(host))
-                #expect(dial.frame.height == 43)
+                #expect(dial.frame.height == 38)
                 #expect(dial.isEditable)
                 if let output = ProcessInfo.processInfo.environment["ZISLA_VISUAL_OUTPUT"] {
                     let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
@@ -146,9 +146,9 @@ struct MechanicalTimerTests {
         let content = ToolboxTimerCard(service: service, timerID: nil, compact: false)
             .environment(\.islandControlStyle, .skeuomorphic)
             .environment(\.colorScheme, .dark)
-            .frame(width: 236, height: 196)
+            .frame(width: 236, height: 160)
         let host = NSHostingView(rootView: content)
-        let panel = NSPanel(contentRect: CGRect(x: -10000, y: -10000, width: 236, height: 196),
+        let panel = NSPanel(contentRect: CGRect(x: -10000, y: -10000, width: 236, height: 160),
                             styleMask: .borderless, backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
         panel.contentView = host
@@ -168,7 +168,7 @@ struct MechanicalTimerTests {
     }
 
     @Test
-    func mechanicalPowerSwitchShowsGoldenGlowOnlyWhenOnAndRecessedToggleIlluminatesWhenActive() throws {
+    func luminousCardsEmitColoredGlowOnlyWhenActive() throws {
         func render(_ view: some View, size: CGSize) throws -> NSBitmapImageRep {
             let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height)
                 .background(.black)
@@ -180,63 +180,72 @@ struct MechanicalTimerTests {
         }
 
         let switchOff = try render(
-            MechanicalPowerSwitch(title: "保持亮屏", isOn: false, isEnabled: true, height: 60) {},
-            size: CGSize(width: 220, height: 60)
+            MechanicalPowerSwitch(title: "保持亮屏", isOn: false, isEnabled: true, height: 48) {},
+            size: CGSize(width: 170, height: 48)
         )
         let switchOn = try render(
-            MechanicalPowerSwitch(title: "保持亮屏", isOn: true, isEnabled: true, height: 60) {},
-            size: CGSize(width: 220, height: 60)
+            MechanicalPowerSwitch(title: "保持亮屏", isOn: true, isEnabled: true, height: 48) {},
+            size: CGSize(width: 170, height: 48)
         )
-        let offRight = try #require(switchOff.colorAt(x: 160, y: 30))
-        let onRight = try #require(switchOn.colorAt(x: 160, y: 30))
+        let offRight = try #require(switchOff.colorAt(x: 136, y: 24))
+        let onRight = try #require(switchOn.colorAt(x: 136, y: 24))
         #expect(onRight.redComponent > onRight.blueComponent + 0.10,
                 "Enabled Keep Display Awake must emit warm golden illumination on the right")
         #expect(onRight.greenComponent > onRight.blueComponent + 0.04)
         #expect(abs(offRight.redComponent - offRight.blueComponent) < 0.04,
-                "Disabled Keep Display Awake must stay neutral dark when off")
+                "Keep Display Awake must stay neutral dark when off")
 
         let toggleOff = try render(
-            MechanicalRecessedToggle(title: "防止空闲休眠", symbol: "moon.zzz.fill", isOn: false, isDisabled: false, height: 60) {},
-            size: CGSize(width: 220, height: 60)
+            LuminousToggleCard(title: "防止空闲休眠", symbol: "moon.zzz.fill", isOn: false, isDisabled: false, accentColor: .blue, height: 48) {},
+            size: CGSize(width: 170, height: 48)
         )
         let toggleOn = try render(
-            MechanicalRecessedToggle(title: "防止空闲休眠", symbol: "moon.zzz.fill", isOn: true, isDisabled: false, height: 60) {},
-            size: CGSize(width: 220, height: 60)
+            LuminousToggleCard(title: "防止空闲休眠", symbol: "moon.zzz.fill", isOn: true, isDisabled: false, accentColor: .blue, height: 48) {},
+            size: CGSize(width: 170, height: 48)
         )
-        let offLeft = try #require(toggleOff.colorAt(x: 183, y: 30))
-        let offRightBead = try #require(toggleOff.colorAt(x: 199, y: 30))
-        let onLeft = try #require(toggleOn.colorAt(x: 183, y: 30))
-        let onRightBead = try #require(toggleOn.colorAt(x: 199, y: 30))
-        func luma(_ c: NSColor) -> CGFloat { (c.redComponent + c.greenComponent + c.blueComponent) / 3 }
-        #expect(luma(onRightBead) > luma(offRightBead) + 0.15,
-                "Enabled recessed toggle must visibly illuminate its carved trough and move its bead to the right")
-        #expect(luma(onRightBead) > luma(onLeft) + 0.15,
-                "Active bead must sit on the right end of the recessed trough")
-        #expect(luma(offLeft) > luma(offRightBead) + 0.05,
-                "Inactive bead must rest on the left end of the recessed trough")
+        let offGlow = try #require(toggleOff.colorAt(x: 142, y: 24))
+        let onGlow = try #require(toggleOn.colorAt(x: 142, y: 24))
+        #expect(onGlow.blueComponent > onGlow.redComponent + 0.08,
+                "Enabled luminous toggle card must emit its semantic accent glow on the right")
+        #expect(abs(offGlow.blueComponent - offGlow.redComponent) < 0.04,
+                "Inactive luminous toggle card must stay neutral")
 
-        let ledOff = try render(MechanicalStatusLED(isActive: false, activeColor: .orange), size: CGSize(width: 16, height: 16))
-        let ledOn = try render(MechanicalStatusLED(isActive: true, activeColor: .orange), size: CGSize(width: 16, height: 16))
-        let ledOffCenter = try #require(ledOff.colorAt(x: 8, y: 8))
-        let ledOnCenter = try #require(ledOn.colorAt(x: 8, y: 8))
-        let ledOffLuma = (ledOffCenter.redComponent + ledOffCenter.greenComponent + ledOffCenter.blueComponent) / 3
-        let ledOnLuma = (ledOnCenter.redComponent + ledOnCenter.greenComponent + ledOnCenter.blueComponent) / 3
-        #expect(ledOnLuma > 0.5 && ledOffLuma < 0.30,
-                "Hardware status LED must distinguish lit and unlit states")
+        let cardShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        let actionIdle = try render(
+            LuminousActionCard(title: "清理键盘", symbol: "keyboard", shape: cardShape, accentColor: .orange, isActive: false, height: 48) {},
+            size: CGSize(width: 240, height: 48)
+        )
+        let actionActive = try render(
+            LuminousActionCard(title: "结束清洁", symbol: "keyboard", shape: cardShape, accentColor: .orange, isActive: true, height: 48) {},
+            size: CGSize(width: 240, height: 48)
+        )
+        let idleBottom = try #require(actionIdle.colorAt(x: 120, y: 40))
+        let activeBottom = try #require(actionActive.colorAt(x: 120, y: 40))
+        #expect(activeBottom.redComponent > activeBottom.blueComponent + 0.08,
+                "Active luminous action card must emit a warm subsurface bottom glow")
+        #expect(abs(idleBottom.redComponent - idleBottom.blueComponent) < 0.04,
+                "Idle luminous action card must stay neutral")
 
         if let output = ProcessInfo.processInfo.environment["ZISLA_VISUAL_OUTPUT"] {
-            let sheet = VStack(spacing: 12) {
-                HStack(spacing: 10) {
-                    MechanicalPowerSwitch(title: "保持亮屏", isOn: false, isEnabled: true, height: 60) {}
-                    MechanicalPowerSwitch(title: "保持亮屏", isOn: true, isEnabled: true, height: 60) {}
+            let toolboxPreview = VStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    MechanicalPowerSwitch(title: "保持亮屏", isOn: true, isEnabled: true, height: 48) {}
+                    LuminousToggleCard(title: "防止空闲休眠", symbol: "moon.zzz.fill", isOn: true, isDisabled: false, accentColor: .indigo, height: 48) {}
+                    LuminousToggleCard(title: "限时亮屏防休眠", symbol: "timer", isOn: false, isDisabled: false, accentColor: .cyan, height: 48) {}
                 }
-                HStack(spacing: 10) {
-                    MechanicalRecessedToggle(title: "防止空闲休眠", symbol: "moon.zzz.fill", isOn: false, isDisabled: false, height: 60) {}
-                    MechanicalRecessedToggle(title: "防止空闲休眠", symbol: "moon.zzz.fill", isOn: true, isDisabled: false, height: 60) {}
+                HStack(spacing: 8) {
+                    LuminousActionCard(title: "清理屏幕", symbol: "rectangle.dashed", shape: cardShape, accentColor: .cyan, isActive: false, height: 48) {}
+                    LuminousActionCard(title: "结束清洁", symbol: "keyboard", shape: cardShape, accentColor: .orange, isActive: true, height: 48) {}
+                }
+                HStack(spacing: 8) {
+                    LuminousActionCard(title: "提词器", symbol: "text.viewfinder", shape: cardShape, accentColor: .cyan, height: 48) {}
+                    LuminousActionCard(title: "镜子", symbol: "camera.viewfinder", shape: cardShape, accentColor: .indigo, height: 48) {}
+                    LuminousActionCard(title: "清理垃圾", symbol: "arrow.3.trianglepath", shape: cardShape, accentColor: .green, height: 48) {}
+                    LuminousActionCard(title: "废纸篓", symbol: "trash", shape: cardShape, accentColor: .orange, height: 48) {}
                 }
             }
-            .padding(16)
-            let sheetBitmap = try render(sheet, size: CGSize(width: 520, height: 168))
+            .padding(14)
+            let sheetBitmap = try render(toolboxPreview, size: CGSize(width: 560, height: 188))
             let data = try #require(sheetBitmap.representation(using: .png, properties: [:]))
             let dir = URL(fileURLWithPath: output, isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

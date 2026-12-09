@@ -387,10 +387,12 @@ struct AgendaModuleView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .frame(height: 26)
-                    .background(
-                        IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 6, style: .continuous),
-                                            fill: dayBackground(isSelected: isSelected, isToday: isToday))
-                    )
+                    .background {
+                        if isSelected || isToday {
+                            IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 6, style: .continuous),
+                                                fill: dayBackground(isSelected: isSelected, isToday: isToday))
+                        }
+                    }
                     .overlay {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .strokeBorder(

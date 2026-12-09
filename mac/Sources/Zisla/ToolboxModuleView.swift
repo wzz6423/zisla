@@ -11,11 +11,11 @@ struct ToolboxModuleView: View {
 
     private enum Metrics {
         static func controlHeight(for style: IslandControlStyle) -> CGFloat {
-            style == .skeuomorphic ? 60 : 40
+            style == .skeuomorphic ? 48 : 40
         }
 
         static func contentHeight(for style: IslandControlStyle) -> CGFloat {
-            style == .skeuomorphic ? 196 : 136
+            style == .skeuomorphic ? 160 : 136
         }
     }
 
@@ -44,76 +44,85 @@ struct ToolboxModuleView: View {
 
             HStack(spacing: 8) {
                 let rowHeight = Metrics.controlHeight(for: controlStyle)
-                let keyShape = RoundedRectangle(cornerRadius: controlStyle == .skeuomorphic ? 10 : 8, style: .continuous)
-                Button {
-                    model.startScreenCleaning(from: NSEvent.mouseLocation)
-                } label: {
-                    HStack(spacing: 6) {
-                        Label(AppLocalization.text("清理屏幕"), systemImage: "rectangle.dashed")
-                            .font(.system(size: 11, weight: .semibold))
-                            .fitsSingleLine()
-                        if controlStyle == .skeuomorphic {
-                            Spacer(minLength: 0)
-                            MechanicalStatusLED(isActive: model.screenCleaning.isScreenCleaning, activeColor: .cyan)
+                let keyShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+                if controlStyle == .skeuomorphic {
+                    LuminousActionCard(
+                        title: AppLocalization.text("清理屏幕"),
+                        symbol: "rectangle.dashed",
+                        shape: keyShape,
+                        accentColor: .cyan,
+                        isActive: model.screenCleaning.isScreenCleaning,
+                        height: rowHeight
+                    ) {
+                        model.startScreenCleaning(from: NSEvent.mouseLocation)
+                    }
+                    .help(AppLocalization.text("全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出"))
+
+                    let isKeyboardCleaning = model.screenCleaning.isKeyboardCleaning
+                    LuminousActionCard(
+                        title: isKeyboardCleaning ? AppLocalization.text("结束清洁") : AppLocalization.text("清理键盘"),
+                        symbol: "keyboard",
+                        shape: keyShape,
+                        accentColor: Color.zislaWarning,
+                        isActive: isKeyboardCleaning,
+                        height: rowHeight
+                    ) {
+                        if isKeyboardCleaning {
+                            model.screenCleaning.endKeyboardCleaning()
+                        } else {
+                            model.startKeyboardCleaning()
                         }
                     }
-                    .padding(.horizontal, controlStyle == .skeuomorphic ? 12 : 0)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: rowHeight)
-                    .contentShape(keyShape)
-                    .background {
-                        IslandButtonSurface(shape: keyShape, fill: Color.fillCard)
+                    .help(
+                        isKeyboardCleaning
+                            ? AppLocalization.text("恢复键盘输入")
+                            : AppLocalization.text("吞掉键盘输入；再次点击结束")
+                    )
+                } else {
+                    Button {
+                        model.startScreenCleaning(from: NSEvent.mouseLocation)
+                    } label: {
+                        Label(AppLocalization.text("清理屏幕"), systemImage: "rectangle.dashed")
+                            .font(.system(size: 11, weight: .semibold))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: rowHeight)
+                            .contentShape(keyShape)
+                            .background {
+                                IslandButtonSurface(shape: keyShape, fill: Color.fillCard)
+                            }
                     }
-                }
-                .buttonStyle(IslandPlainButtonStyle())
-                .clipShape(keyShape)
-                .help(AppLocalization.text("全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出"))
+                    .buttonStyle(IslandPlainButtonStyle())
+                    .clipShape(keyShape)
+                    .help(AppLocalization.text("全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出"))
 
-                let isKeyboardCleaning = model.screenCleaning.isKeyboardCleaning
-                Button {
-                    if isKeyboardCleaning {
-                        model.screenCleaning.endKeyboardCleaning()
-                    } else {
-                        model.startKeyboardCleaning()
-                    }
-                } label: {
-                    HStack(spacing: 6) {
+                    let isKeyboardCleaning = model.screenCleaning.isKeyboardCleaning
+                    Button {
+                        if isKeyboardCleaning {
+                            model.screenCleaning.endKeyboardCleaning()
+                        } else {
+                            model.startKeyboardCleaning()
+                        }
+                    } label: {
                         Label(
                             isKeyboardCleaning ? AppLocalization.text("结束清洁") : AppLocalization.text("清理键盘"),
                             systemImage: "keyboard"
                         )
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(
-                            controlStyle == .skeuomorphic && isKeyboardCleaning
-                                ? Color.zislaWarning : .primary
-                        )
-                        .fitsSingleLine()
-                        if controlStyle == .skeuomorphic {
-                            Spacer(minLength: 0)
-                            MechanicalStatusLED(isActive: isKeyboardCleaning, activeColor: Color.zislaWarning)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: rowHeight)
+                        .contentShape(keyShape)
+                        .background {
+                            IslandButtonSurface(shape: keyShape, fill: Color.fillCard)
                         }
                     }
-                    .padding(.horizontal, controlStyle == .skeuomorphic ? 12 : 0)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: rowHeight)
-                    .contentShape(keyShape)
-                    .background {
-                        IslandButtonSurface(
-                            shape: keyShape,
-                            fill: controlStyle == .skeuomorphic && isKeyboardCleaning
-                                ? Color.zislaWarning.opacity(0.16)
-                                : Color.fillCard
-                        )
-                    }
+                    .buttonStyle(IslandPlainButtonStyle())
+                    .clipShape(keyShape)
+                    .help(
+                        isKeyboardCleaning
+                            ? AppLocalization.text("恢复键盘输入")
+                            : AppLocalization.text("吞掉键盘输入；再次点击结束")
+                    )
                 }
-                .buttonStyle(IslandPlainButtonStyle())
-                .clipShape(keyShape)
-                .help(
-                    isKeyboardCleaning
-                        ? AppLocalization.text("恢复键盘输入")
-                        : AppLocalization.text("吞掉键盘输入；再次点击结束")
-                )
-
             }
 
             HStack(spacing: 8) {
@@ -139,7 +148,8 @@ struct ToolboxModuleView: View {
                     title: AppLocalization.text("清理垃圾"),
                     symbol: "arrow.3.trianglepath",
                     help: AppLocalization.text("立即清理"),
-                    accentColor: Color.zislaSuccess
+                    accentColor: Color.zislaSuccess,
+                    rotatesIconOnHover: true
                 ) {
                     immediateCleanup.start(settings: model.settingsStore.settings)
                 }
@@ -226,10 +236,8 @@ struct ToolboxModuleView: View {
         var body: some View {
             if let deadline = controller.timedIdleSleepDeadline {
                 let cancel = AppLocalization.text("取消限时亮屏防休眠")
+                let cardShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
                 HStack(spacing: 6) {
-                    if controlStyle == .skeuomorphic {
-                        MechanicalStatusLED(isActive: true, activeColor: Color.accentColor)
-                    }
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
                         let remaining = max(.zero, ContinuousClock.now.duration(to: deadline))
                         let seconds = remaining.components.seconds + (remaining.components.attoseconds > 0 ? 1 : 0)
@@ -247,16 +255,17 @@ struct ToolboxModuleView: View {
                     .accessibilityLabel(cancel)
                     .disabled(controller.isChangingDisplayAwake)
                 }
-                .padding(.horizontal, controlStyle == .skeuomorphic ? 10 : 0)
+                .padding(.horizontal, controlStyle == .skeuomorphic ? 8 : 0)
                 .frame(maxWidth: .infinity)
                 .frame(height: Metrics.controlHeight(for: controlStyle))
                 .background {
                     if controlStyle == .skeuomorphic {
-                        IslandButtonSurface(shape: Capsule(), fill: Color.accentColor.opacity(0.2))
+                        IslandButtonSurface(shape: cardShape, fill: Color.accentColor.opacity(0.2))
                     } else {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.accentColor.opacity(0.2))
+                        cardShape.fill(Color.accentColor.opacity(0.2))
                     }
                 }
+                .clipShape(cardShape)
             } else {
                 let title = AppLocalization.text("限时亮屏防休眠")
                 ToolToggleButton(title: title, symbol: "timer", isOn: false, help: title, isDisabled: controller.isChangingDisplayAwake) {
@@ -322,11 +331,12 @@ struct ToolboxModuleView: View {
         @ViewBuilder
         var body: some View {
             if controlStyle == .skeuomorphic {
-                MechanicalRecessedToggle(
+                LuminousToggleCard(
                     title: title,
                     symbol: symbol,
                     isOn: isOn,
                     isDisabled: isDisabled,
+                    accentColor: .accentColor,
                     height: Metrics.controlHeight(for: controlStyle),
                     action: action
                 )
@@ -359,11 +369,11 @@ struct ToolboxModuleView: View {
 
     private struct ToolShortcutButton: View {
         @Environment(\.islandControlStyle) private var controlStyle
-        @State private var isHovering = false
         let title: String
         let symbol: String
         let help: String
         let accentColor: Color
+        let rotatesIconOnHover: Bool
         let bottomTrailingRadius: CGFloat
         let action: () -> Void
 
@@ -372,6 +382,7 @@ struct ToolboxModuleView: View {
             symbol: String,
             help: String,
             accentColor: Color = .accentColor,
+            rotatesIconOnHover: Bool = false,
             bottomTrailingRadius: CGFloat = IslandSurfaceGeometry.moduleInnerCornerRadius,
             action: @escaping () -> Void
         ) {
@@ -379,6 +390,7 @@ struct ToolboxModuleView: View {
             self.symbol = symbol
             self.help = help
             self.accentColor = accentColor
+            self.rotatesIconOnHover = rotatesIconOnHover
             self.bottomTrailingRadius = bottomTrailingRadius
             self.action = action
         }
@@ -387,52 +399,37 @@ struct ToolboxModuleView: View {
             IslandSurfaceGeometry.moduleContentShape(bottomTrailingRadius: bottomTrailingRadius)
         }
 
+        @ViewBuilder
         var body: some View {
-            Button(action: action) {
-                Group {
-                    if controlStyle == .skeuomorphic {
-                        VStack(spacing: 4) {
-                            Image(systemName: symbol)
-                                .font(.system(size: 13.5, weight: .semibold))
-                                .foregroundStyle(isHovering ? accentColor : .primary)
-                            Text(title)
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(.secondary)
-                                .fitsSingleLine()
-                        }
-                        .padding(.horizontal, 6)
+            if controlStyle == .skeuomorphic {
+                LuminousActionCard(
+                    title: title,
+                    symbol: symbol,
+                    shape: shape,
+                    accentColor: accentColor,
+                    height: Metrics.controlHeight(for: controlStyle),
+                    rotatesIconOnHover: rotatesIconOnHover,
+                    action: action
+                )
+                .accessibilityLabel(title)
+                .help(help)
+            } else {
+                Button(action: action) {
+                    Label(title, systemImage: symbol)
+                        .font(.system(size: 11, weight: .semibold))
+                        .fitsSingleLine()
                         .frame(maxWidth: .infinity)
                         .frame(height: Metrics.controlHeight(for: controlStyle))
-                        .overlay(alignment: .topTrailing) {
-                            Circle()
-                                .fill(isHovering ? accentColor.opacity(0.85) : Color.white.opacity(0.12))
-                                .frame(width: 4, height: 4)
-                                .padding(7)
-                                .accessibilityHidden(true)
+                        .contentShape(shape)
+                        .background {
+                            IslandButtonSurface(shape: shape, fill: Color.fillCard)
                         }
-                    } else {
-                        Label(title, systemImage: symbol)
-                            .font(.system(size: 11, weight: .semibold))
-                            .fitsSingleLine()
-                            .frame(maxWidth: .infinity)
-                            .frame(height: Metrics.controlHeight(for: controlStyle))
-                    }
                 }
-                .contentShape(shape)
-                .background {
-                    IslandButtonSurface(
-                        shape: shape,
-                        fill: controlStyle == .skeuomorphic && isHovering
-                            ? accentColor.opacity(0.12)
-                            : Color.fillCard
-                    )
-                }
+                .buttonStyle(IslandPlainButtonStyle())
+                .clipShape(shape)
+                .accessibilityLabel(title)
+                .help(help)
             }
-            .buttonStyle(IslandPlainButtonStyle())
-            .clipShape(shape)
-            .onHover { isHovering = $0 }
-            .accessibilityLabel(title)
-            .help(help)
         }
     }
 }
@@ -611,34 +608,52 @@ struct ToolboxTimerCard: View {
         engine.phase == .idle ? currentDuration : max(0, engine.remaining())
     }
 
+    private var mechanicalClockDisplay: some View {
+        let readout = Text(clock)
+            .font(.system(size: compact ? 22 : 28, weight: .light, design: .rounded))
+            .foregroundStyle(.white)
+            .monospacedDigit()
+            .contentTransition(.numericText(countsDown: engine.phase == .running))
+            .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: clock)
+            .lineLimit(1)
+            .minimumScaleFactor(0.45)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("toolbox.timerClock.\(identifier)")
+        return Group {
+            if engine.phase == .idle {
+                Button { isDurationPickerPresented.toggle() } label: {
+                    readout
+                }
+                .buttonStyle(IslandPlainButtonStyle())
+                .help(AppLocalization.text("设置时长"))
+                .popover(isPresented: $isDurationPickerPresented, arrowEdge: .top) {
+                    HStack(spacing: 8) {
+                        durationInput("小时", value: durationHours)
+                        Text(AppLocalization.text("小时")).foregroundStyle(.secondary)
+                        durationInput("分钟", value: durationMinutes)
+                        Text(AppLocalization.text("分")).foregroundStyle(.secondary)
+                        durationInput("秒", value: durationSeconds)
+                        Text(AppLocalization.text("秒")).foregroundStyle(.secondary)
+                    }
+                    .padding(12)
+                }
+            } else {
+                readout
+            }
+        }
+    }
+
     private var mechanicalTimer: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             nameField
-                .padding(.trailing, 20)
-            Text(clock)
-                .font(.system(size: compact ? 24 : 36, weight: .light, design: .rounded))
-                .foregroundStyle(.white)
-                .monospacedDigit()
-                .contentTransition(.numericText(countsDown: engine.phase == .running))
-                .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: clock)
-                .lineLimit(1)
-                .minimumScaleFactor(0.45)
-                .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("toolbox.timerClock.\(identifier)")
+                .padding(.trailing, 24)
+            mechanicalClockDisplay
             MechanicalTimerDial(duration: dialDuration, isEditable: engine.phase == .idle) { duration in
                 applyDuration(duration)
             }
-            .frame(height: compact ? 35 : 43)
+            .frame(height: compact ? 32 : 38)
             .accessibilityIdentifier("toolbox.timerDial.\(identifier)")
-            HStack(spacing: 5) {
-                MechanicalStatusLED(isActive: engine.phase == .running, activeColor: Color.zislaWarning)
-                Text(AppLocalization.text(engine.phase == .running ? "专注" : engine.phase == .paused ? "暂停" : "设置时长"))
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            Spacer(minLength: 0)
+            Spacer(minLength: 2)
             HStack(spacing: 6) {
                 Button(action: toggle) {
                     HStack(spacing: 4) {
@@ -664,17 +679,23 @@ struct ToolboxTimerCard: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity)
-        .frame(height: 196)
+        .frame(height: 160)
         .background {
-            shape.fill(LinearGradient(colors: [Color(white: 0.105), Color(white: 0.055)],
-                                      startPoint: .top, endPoint: .bottom))
+            shape.fill(Color.fillCard)
+                .overlay {
+                    shape.fill(LinearGradient(
+                        colors: [.black.opacity(0.32), .black.opacity(0.46)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ))
+                }
         }
         .overlay {
             shape.strokeBorder(LinearGradient(
-                colors: [.white.opacity(0.09), .white.opacity(0.02), .black.opacity(0.35)],
+                colors: [.white.opacity(0.10), .white.opacity(0.025), .black.opacity(0.24)],
                 startPoint: .top,
                 endPoint: .bottom
-            ), lineWidth: 0.8)
+            ), lineWidth: 0.75)
         }
         .clipShape(shape)
         .accessibilityElement(children: .contain)

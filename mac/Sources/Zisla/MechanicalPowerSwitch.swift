@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// Skeuomorphic luminous pill switch for Keep Display Awake: sun icon and ambient-lit label on the left,
-/// diffused golden light cavity and physical sliding detent on the right.
+/// Sleek luminous glass card for Keep Display Awake: sun icon and ambient-lit label on the left,
+/// stepped diffused golden light flow inside the right edge when enabled (static with Reduce Motion).
 struct MechanicalPowerSwitch: View {
     let title: String
     let isOn: Bool
     let isEnabled: Bool
-    var height: CGFloat = 60
+    var height: CGFloat = 48
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -37,200 +37,142 @@ private struct MechanicalPowerSwitchBody: View {
     let height: CGFloat
     let reduceMotion: Bool
     @Environment(\.islandControlPressed) private var isPressed
+    @State private var isHovering = false
 
     private var pressed: Bool { isPressed && isEnabled }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 8, style: .continuous) }
 
     var body: some View {
         ZStack {
-            Capsule()
-                .fill(Color.black.opacity(isEnabled ? 0.52 : 0.30))
-                .offset(y: pressed ? 1 : 2)
-                .blur(radius: 1.2)
-            Capsule()
-                .fill(LinearGradient(
-                    colors: [Color(white: 0.13), Color(white: 0.065)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ))
+            IslandButtonSurface(shape: shape, fill: isOn ? Color.black.opacity(0.34) : Color.fillControl)
+
             TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isOn || !isEnabled || reduceMotion)) { context in
                 let phase = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
-                goldenFlowBackdrop(phase: phase)
+                goldenFlowLayers(phase: phase)
             }
             .accessibilityHidden(true)
 
-            HStack(spacing: 7) {
+            HStack(spacing: 6) {
                 ZStack {
-                    if isOn {
+                    if isOn || isHovering {
                         Circle()
-                            .fill(Color(red: 0.98, green: 0.76, blue: 0.24).opacity(0.32))
-                            .frame(width: 22, height: 22)
+                            .fill(Color(red: 1.0, green: 0.78, blue: 0.25).opacity(isOn ? 0.36 : 0.14))
+                            .frame(width: 20, height: 20)
                             .blur(radius: 4)
                     }
                     Image(systemName: "sun.max.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(isOn ? Color(red: 1.0, green: 0.84, blue: 0.38) : .secondary)
-                        .rotationEffect(.degrees(isOn && !reduceMotion ? 45 : 0))
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(
+                            isOn
+                                ? Color(red: 1.0, green: 0.86, blue: 0.42)
+                                : (isHovering ? Color(red: 1.0, green: 0.84, blue: 0.45).opacity(0.85) : .secondary)
+                        )
+                        .rotationEffect(.degrees(isOn && !reduceMotion ? 45 : (isHovering && !reduceMotion ? 15 : 0)))
                 }
-                .frame(width: 18, height: 18)
+                .frame(width: 16, height: 16)
 
                 Text(title)
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(
                         isOn
                             ? AnyShapeStyle(LinearGradient(
-                                colors: [Color(red: 1.0, green: 0.90, blue: 0.62), .white],
+                                colors: [Color(red: 1.0, green: 0.92, blue: 0.68), .white],
                                 startPoint: .leading,
                                 endPoint: .trailing
                             ))
-                            : AnyShapeStyle(Color.secondary)
+                            : AnyShapeStyle(isHovering ? Color.primary : Color.secondary)
                     )
                     .fitsSingleLine()
 
-                Spacer(minLength: 4)
-
-                detentTrack
-                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 10)
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)
-        .clipShape(Capsule())
+        .clipShape(shape)
         .overlay {
-            Capsule().strokeBorder(LinearGradient(
-                stops: [
-                    .init(
-                        color: isOn
-                            ? Color(red: 1.0, green: 0.86, blue: 0.45).opacity(pressed ? 0.14 : 0.26)
-                            : .white.opacity(isEnabled && !pressed ? 0.12 : 0.04),
-                        location: 0
-                    ),
-                    .init(color: .white.opacity(0.02), location: 0.5),
-                    .init(color: .black.opacity(0.45), location: 1),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            ), lineWidth: 1)
-            if isOn && !pressed {
-                Capsule()
-                    .inset(by: 1.5)
-                    .strokeBorder(LinearGradient(
-                        colors: [.clear, Color(red: 1.0, green: 0.95, blue: 0.76).opacity(0.24)],
+            if isOn {
+                shape.strokeBorder(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .white.opacity(0.10), location: 0),
+                            .init(color: Color(red: 1.0, green: 0.86, blue: 0.44).opacity(pressed ? 0.20 : 0.42), location: 1),
+                        ],
                         startPoint: .leading,
                         endPoint: .trailing
-                    ), lineWidth: 0.9)
+                    ),
+                    lineWidth: 0.9
+                )
             }
         }
-        .offset(y: pressed ? 0.8 : 0)
-        .contentShape(Capsule())
+        .scaleEffect(pressed && !reduceMotion ? 0.985 : 1)
+        .offset(y: pressed ? 0.6 : 0)
+        .contentShape(shape)
+        .onHover { isHovering = $0 }
+        .animation(reduceMotion ? nil : ZislaMotion.hover, value: isHovering)
     }
 
-    /// Stepped right-edge golden diffuse glow modeled after layered blurred glass illumination.
+    /// Stepped Gaussian-blurred right-edge golden light flow inspired by layered luminous glass.
     @ViewBuilder
-    private func goldenFlowBackdrop(phase: TimeInterval) -> some View {
-        let wave = reduceMotion ? 0.0 : sin(phase * 2.1)
+    private func goldenFlowLayers(phase: TimeInterval) -> some View {
+        let wave = reduceMotion ? 0.0 : sin(phase * 2.0)
         GeometryReader { proxy in
             let w = proxy.size.width
             let h = proxy.size.height
             ZStack {
                 if isOn {
                     Ellipse()
-                        .fill(Color(red: 0.72, green: 0.42, blue: 0.04).opacity(0.65))
-                        .frame(width: w * 0.68, height: h * 1.4)
-                        .offset(x: w * 0.26 + CGFloat(wave) * 5, y: 0)
-                        .blur(radius: 14)
+                        .fill(Color(red: 0.78, green: 0.44, blue: 0.04).opacity(0.68))
+                        .frame(width: w * 0.68, height: h * 1.45)
+                        .offset(x: w * 0.28 + CGFloat(wave) * 6, y: 0)
+                        .blur(radius: 13)
                     Ellipse()
-                        .fill(Color(red: 0.96, green: 0.66, blue: 0.10).opacity(0.75))
-                        .frame(width: w * 0.42, height: h * 1.05)
-                        .offset(x: w * 0.34 - CGFloat(wave) * 6, y: 0)
+                        .fill(Color(red: 0.98, green: 0.68, blue: 0.12).opacity(0.78))
+                        .frame(width: w * 0.42, height: h * 1.15)
+                        .offset(x: w * 0.36 - CGFloat(wave) * 7, y: 0)
                         .blur(radius: 8)
                     Ellipse()
-                        .fill(Color(red: 1.0, green: 0.91, blue: 0.56).opacity(0.45))
-                        .frame(width: w * 0.22, height: h * 0.65)
-                        .offset(x: w * 0.40 + CGFloat(wave) * 4, y: -h * 0.08)
+                        .fill(Color(red: 1.0, green: 0.92, blue: 0.60).opacity(0.55))
+                        .frame(width: w * 0.22, height: h * 0.72)
+                        .offset(x: w * 0.43 + CGFloat(wave) * 4, y: -h * 0.06)
                         .blur(radius: 5)
+                } else if isHovering {
+                    Ellipse()
+                        .fill(Color(red: 0.98, green: 0.72, blue: 0.18).opacity(0.18))
+                        .frame(width: w * 0.42, height: h * 1.1)
+                        .offset(x: w * 0.38, y: 0)
+                        .blur(radius: 10)
                 }
-                Ellipse()
-                    .fill(RadialGradient(
-                        colors: [.white.opacity(isEnabled && !pressed ? 0.07 : 0.015), .clear],
-                        center: .center,
-                        startRadius: 0,
-                        endRadius: w * 0.55
-                    ))
-                    .frame(width: w * 0.88, height: h * 0.72)
-                    .offset(y: -h * 0.42)
-                    .blur(radius: h * 0.14)
             }
             .frame(width: w, height: h)
         }
         .allowsHitTesting(false)
     }
-
-    private var detentTrack: some View {
-        ZStack {
-            Capsule()
-                .fill(Color.black.opacity(isOn ? 0.34 : 0.72))
-            if isOn {
-                Capsule()
-                    .fill(LinearGradient(
-                        colors: [
-                            Color(red: 0.46, green: 0.26, blue: 0.03).opacity(0.75),
-                            Color(red: 0.95, green: 0.69, blue: 0.16).opacity(0.88),
-                        ],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    ))
-                    .padding(1.2)
-            }
-            Capsule()
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [
-                            .black.opacity(isOn ? 0.35 : 0.75),
-                            .white.opacity(isOn ? 0.26 : 0.09),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 0.75
-                )
-            Circle()
-                .fill(LinearGradient(
-                    colors: isOn
-                        ? [Color(red: 1.0, green: 0.97, blue: 0.88), Color(red: 0.90, green: 0.65, blue: 0.20)]
-                        : [Color(white: 0.44), Color(white: 0.18)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ))
-                .overlay {
-                    Circle().strokeBorder(.white.opacity(isOn ? 0.45 : 0.14), lineWidth: 0.6)
-                }
-                .frame(width: 16, height: 16)
-                .shadow(color: .black.opacity(0.55), radius: 2, y: 1)
-                .offset(x: isOn ? 9 : -9)
-        }
-        .frame(width: 38, height: 22)
-    }
 }
 
-/// Skeuomorphic carved recessed trough toggle inspired by physical dark-mode magnetic switches.
-struct MechanicalRecessedToggle: View {
+/// Sleek luminous glass toggle card that preserves the clean rounded-rect silhouette and adds
+/// localized ambient edge glow and icon illumination when active or hovered.
+struct LuminousToggleCard: View {
     let title: String
     let symbol: String
     let isOn: Bool
     let isDisabled: Bool
-    var height: CGFloat = 60
+    let accentColor: Color
+    var height: CGFloat = 48
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
-            MechanicalRecessedToggleBody(
+            LuminousToggleCardBody(
                 title: title,
                 symbol: symbol,
                 isOn: isOn,
                 isDisabled: isDisabled,
-                height: height
+                accentColor: accentColor,
+                height: height,
+                reduceMotion: reduceMotion
             )
         }
         .buttonStyle(IslandPlainButtonStyle())
@@ -239,137 +181,236 @@ struct MechanicalRecessedToggle: View {
     }
 }
 
-private struct MechanicalRecessedToggleBody: View {
+private struct LuminousToggleCardBody: View {
     let title: String
     let symbol: String
     let isOn: Bool
     let isDisabled: Bool
+    let accentColor: Color
     let height: CGFloat
+    let reduceMotion: Bool
     @Environment(\.islandControlPressed) private var isPressed
+    @State private var isHovering = false
 
-    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 10, style: .continuous) }
+    private var pressed: Bool { isPressed && !isDisabled }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 8, style: .continuous) }
 
     var body: some View {
-        HStack(spacing: 7) {
-            ZStack {
-                if isOn && !isDisabled {
-                    Circle()
-                        .fill(Color.accentColor.opacity(0.35))
-                        .frame(width: 22, height: 22)
-                        .blur(radius: 4)
-                }
-                Image(systemName: symbol)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(
-                        isDisabled
-                            ? Color.secondary.opacity(0.45)
-                            : (isOn ? Color.accentColor : Color.secondary)
-                    )
-            }
-            .frame(width: 18, height: 18)
-            Text(title)
-                .font(.system(size: 10.5, weight: .semibold))
-                .foregroundStyle(
-                    isDisabled
-                        ? Color.secondary.opacity(0.5)
-                        : (isOn ? Color.primary : Color.secondary)
-                )
-                .fitsSingleLine()
-            Spacer(minLength: 4)
-            carvedTrough
-                .accessibilityHidden(true)
-        }
-        .padding(.horizontal, 11)
-        .frame(maxWidth: .infinity)
-        .frame(height: height)
-        .background {
+        ZStack {
             IslandButtonSurface(
                 shape: shape,
-                fill: isOn ? Color.accentColor.opacity(0.16) : Color.fillControl
+                fill: isOn ? Color.black.opacity(0.28) : Color.fillControl
             )
-        }
-        .clipShape(shape)
-        .contentShape(shape)
-        .offset(y: isPressed && !isDisabled ? 0.6 : 0)
-    }
 
-    private var carvedTrough: some View {
-        ZStack {
-            Capsule()
-                .fill(Color.black.opacity(0.80))
-            if isOn {
-                Capsule()
-                    .fill(LinearGradient(
-                        colors: [Color.accentColor.opacity(0.24), Color.accentColor.opacity(0.75)],
+            GeometryReader { proxy in
+                let w = proxy.size.width
+                let h = proxy.size.height
+                ZStack {
+                    if isOn && !isDisabled {
+                        Ellipse()
+                            .fill(accentColor.opacity(0.45))
+                            .frame(width: w * 0.58, height: h * 1.35)
+                            .offset(x: w * 0.30, y: 0)
+                            .blur(radius: 12)
+                        Ellipse()
+                            .fill(accentColor.opacity(0.65))
+                            .frame(width: w * 0.30, height: h * 0.90)
+                            .offset(x: w * 0.38, y: 0)
+                            .blur(radius: 7)
+                        Ellipse()
+                            .fill(Color.white.opacity(0.12))
+                            .frame(width: w * 0.16, height: h * 0.50)
+                            .offset(x: w * 0.43, y: -h * 0.08)
+                            .blur(radius: 5)
+                    } else if isHovering && !isDisabled {
+                        Ellipse()
+                            .fill(accentColor.opacity(0.16))
+                            .frame(width: w * 0.45, height: h * 1.1)
+                            .offset(x: w * 0.36, y: 0)
+                            .blur(radius: 10)
+                    }
+                }
+                .frame(width: w, height: h)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+
+            HStack(spacing: 6) {
+                ZStack {
+                    if isOn && !isDisabled {
+                        Circle()
+                            .fill(accentColor.opacity(0.38))
+                            .frame(width: 18, height: 18)
+                            .blur(radius: 4)
+                    }
+                    Image(systemName: symbol)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(
+                            isDisabled
+                                ? Color.secondary.opacity(0.45)
+                                : (isOn ? accentColor : (isHovering ? .primary : .secondary))
+                        )
+                }
+                .frame(width: 16, height: 16)
+
+                Text(title)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(
+                        isDisabled
+                            ? Color.secondary.opacity(0.5)
+                            : (isOn ? .primary : (isHovering ? .primary : .secondary))
+                    )
+                    .fitsSingleLine()
+
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .clipShape(shape)
+        .overlay {
+            if isOn && !isDisabled {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [.white.opacity(0.08), accentColor.opacity(0.45)],
                         startPoint: .leading,
                         endPoint: .trailing
-                    ))
-                    .blur(radius: 2.5)
-                    .clipShape(Capsule())
-            }
-            Capsule()
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [
-                            .black.opacity(0.85),
-                            isOn ? Color.accentColor.opacity(0.42) : .white.opacity(0.09),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
                     ),
-                    lineWidth: 0.9
+                    lineWidth: 0.85
                 )
-            if isOn {
-                Circle()
-                    .fill(Color.accentColor.opacity(0.55))
-                    .frame(width: 18, height: 18)
-                    .blur(radius: 3)
-                    .offset(x: 8)
             }
-            Circle()
-                .fill(LinearGradient(
-                    colors: isOn
-                        ? [.white, Color.accentColor.opacity(0.85)]
-                        : [Color(white: 0.42), Color(white: 0.16)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ))
-                .overlay {
-                    Circle().strokeBorder(.white.opacity(isOn ? 0.65 : 0.15), lineWidth: 0.6)
-                }
-                .frame(width: 14, height: 14)
-                .shadow(color: .black.opacity(0.70), radius: 2, y: 1)
-                .offset(x: isOn ? 8 : -8)
         }
-        .frame(width: 36, height: 20)
+        .scaleEffect(pressed && !reduceMotion ? 0.985 : 1)
+        .offset(y: pressed ? 0.6 : 0)
+        .contentShape(shape)
+        .onHover { isHovering = $0 }
+        .animation(reduceMotion ? nil : ZislaMotion.hover, value: isHovering)
     }
 }
 
-/// Hardware status LED dot with bright core and soft diffused halo for latched physical keys.
-struct MechanicalStatusLED: View {
+/// Interactive luminous glass action card for Clean Screen / Clean Keyboard and tool shortcuts.
+/// Preserves the clean rounded silhouette while adding playful hover light-sweep and active rim glow.
+struct LuminousActionCard<Surface: InsettableShape>: View {
+    let title: String
+    let symbol: String
+    let shape: Surface
+    let accentColor: Color
+    var isActive: Bool = false
+    var height: CGFloat = 48
+    var rotatesIconOnHover: Bool = false
+    let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            LuminousActionCardBody(
+                title: title,
+                symbol: symbol,
+                shape: shape,
+                accentColor: accentColor,
+                isActive: isActive,
+                height: height,
+                rotatesIconOnHover: rotatesIconOnHover,
+                reduceMotion: reduceMotion
+            )
+        }
+        .buttonStyle(IslandPlainButtonStyle())
+        .clipShape(shape)
+    }
+}
+
+private struct LuminousActionCardBody<Surface: InsettableShape>: View {
+    let title: String
+    let symbol: String
+    let shape: Surface
+    let accentColor: Color
     let isActive: Bool
-    let activeColor: Color
+    let height: CGFloat
+    let rotatesIconOnHover: Bool
+    let reduceMotion: Bool
+    @Environment(\.islandControlPressed) private var isPressed
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovering = false
+
+    private var pressed: Bool { isPressed && isEnabled }
 
     var body: some View {
         ZStack {
-            if isActive {
-                Circle()
-                    .fill(activeColor.opacity(0.45))
-                    .frame(width: 12, height: 12)
-                    .blur(radius: 3)
+            IslandButtonSurface(
+                shape: shape,
+                fill: isActive ? Color.black.opacity(0.28) : Color.fillCard
+            )
+
+            GeometryReader { proxy in
+                let w = proxy.size.width
+                let h = proxy.size.height
+                ZStack {
+                    if isActive {
+                        Ellipse()
+                            .fill(accentColor.opacity(0.38))
+                            .frame(width: w * 0.65, height: h * 1.1)
+                            .offset(x: 0, y: h * 0.35)
+                            .blur(radius: 12)
+                    } else if isHovering && isEnabled {
+                        // Subtle bottom-rim subsurface bloom inspired by roving luminous pills.
+                        Ellipse()
+                            .fill(accentColor.opacity(0.26))
+                            .frame(width: w * 0.58, height: h * 0.9)
+                            .offset(x: 0, y: h * 0.40)
+                            .blur(radius: 10)
+                    }
+                }
+                .frame(width: w, height: h)
             }
-            Circle()
-                .fill(Color.black.opacity(0.65))
-                .frame(width: 7, height: 7)
-            Circle()
-                .fill(isActive ? activeColor : Color(white: 0.24))
-                .frame(width: 5, height: 5)
-            if isActive {
-                Circle()
-                    .fill(Color.white.opacity(0.85))
-                    .frame(width: 2.2, height: 2.2)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+
+            HStack(spacing: 5) {
+                ZStack {
+                    if (isActive || isHovering) && isEnabled {
+                        Circle()
+                            .fill(accentColor.opacity(isActive ? 0.38 : 0.22))
+                            .frame(width: 18, height: 18)
+                            .blur(radius: 4)
+                    }
+                    Image(systemName: symbol)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(
+                            isActive ? accentColor : (isHovering && isEnabled ? accentColor : .primary)
+                        )
+                        .rotationEffect(.degrees(rotatesIconOnHover && isHovering && isEnabled && !reduceMotion ? 32 : 0))
+                        .scaleEffect(isHovering && isEnabled && !reduceMotion ? 1.08 : 1)
+                }
+                .frame(width: 16, height: 16)
+
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(isActive ? accentColor : .primary)
+                    .fitsSingleLine()
+            }
+            .padding(.horizontal, 8)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .clipShape(shape)
+        .overlay {
+            if (isActive || isHovering) && isEnabled {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [.clear, accentColor.opacity(isActive ? 0.45 : 0.28)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 0.85
+                )
             }
         }
-        .accessibilityHidden(true)
+        .scaleEffect(pressed && !reduceMotion ? 0.985 : 1)
+        .offset(y: pressed ? 0.6 : 0)
+        .contentShape(shape)
+        .onHover { isHovering = $0 }
+        .animation(reduceMotion ? nil : ZislaMotion.hover, value: isHovering)
+        .animation(reduceMotion ? nil : ZislaMotion.selection, value: isActive)
     }
 }

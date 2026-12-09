@@ -68,7 +68,7 @@ Xuất MP4 vẫn hoàn tất khi âm thanh kết thúc trước video, giữ ngu
 
 ## Vật liệu
 
-Trong Cài đặt → Chung → Kiểu Dynamic Island, “Phong cách Dynamic Island” có “Mô phỏng vật thật” hoặc “Phẳng” (mặc định); kiểu mô phỏng vật thật có bộ hẹn giờ cơ học với trống kim loại có vạch chia và kim chỉ cố định, đặt thời lượng bằng cách kéo hoặc cuộn, cùng các nút có bề mặt cong, đế nổi và hiệu ứng lõm khi nhấn; điểm sáng được tiết chế. Không thể đổi thời lượng bằng trống khi bộ hẹn giờ đang chạy hoặc tạm dừng. “Làm sạch Màn hình” lan màu đen từ điểm nhấp ra toàn màn hình (đen ngay khi bật Giảm chuyển động); “Giữ Sáng” mô phỏng vật thật giữ mặt trời và chữ bên trái, dòng sáng vàng bên phải, với công tắc trượt như vật thật và luồng sáng khi nhấp, chỉ chảy nhẹ liên tục khi bật và đứng yên khi bật Giảm chuyển động.
+Trong Cài đặt → Chung → Kiểu Dynamic Island, “Phong cách Dynamic Island” có “Mô phỏng vật thật” hoặc “Phẳng” (mặc định); kiểu mô phỏng vật thật có bộ hẹn giờ cơ học với trống kim loại có vạch chia và kim chỉ cố định, đặt thời lượng bằng cách kéo hoặc cuộn, đồng thời giữ dáng nút gọn gàng với lớp bóng kính nhẹ, ánh sáng dịu khi di chuột hoặc bật và hiệu ứng lõm khi nhấn; điểm sáng được tiết chế. Không thể đổi thời lượng bằng trống khi bộ hẹn giờ đang chạy hoặc tạm dừng. “Làm sạch Màn hình” lan màu đen từ điểm nhấp ra toàn màn hình (đen ngay khi bật Giảm chuyển động); “Giữ Sáng” mô phỏng vật thật giữ mặt trời và chữ bên trái cùng dòng sáng vàng dịu bên phải, chỉ chảy nhẹ liên tục khi bật và đứng yên khi bật Giảm chuyển động.
 
 macOS 26 một lớp SwiftUI `glassEffect`, 14/15 một lớp `NSVisualEffectView`. Reduce Transparency đổi nền đục, không chồng nhiều blur/vật liệu.
 

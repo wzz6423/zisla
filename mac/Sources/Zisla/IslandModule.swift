@@ -198,7 +198,7 @@ struct IslandModuleLayout: Equatable {
     }
 
     static let toolbox = compactModule(contentHeight: 136)
-    static let mechanicalToolbox = compactModule(contentHeight: 196)
+    static let mechanicalToolbox = compactModule(contentHeight: 160)
     static let download = compactModule(contentHeight: 170)
     static let agenda = compactModule(contentHeight: 160)
     /// Tall modules share the former CPU monitor height to keep their panel geometry consistent.

@@ -29,17 +29,17 @@ struct IslandPlainButtonStyleTests {
     }
 
     @Test
-    func bareSurfaceChangesOnlyTheOptedInStyleAndHonorsDisabledState() throws {
+    func bareSurfaceStaysBorderlessAtRestAndHonorsDisabledState() throws {
         let flat = try render(button.buttonStyle(IslandPlainButtonStyle(addsSurface: true)))
         let passthrough = try render(button.buttonStyle(IslandPlainButtonStyle())
             .environment(\.islandControlStyle, .skeuomorphic))
-        let raised = try render(button.buttonStyle(IslandPlainButtonStyle(addsSurface: true))
+        let resting = try render(button.buttonStyle(IslandPlainButtonStyle(addsSurface: true))
             .environment(\.islandControlStyle, .skeuomorphic))
         let disabled = try render(button.buttonStyle(IslandPlainButtonStyle(addsSurface: true))
             .environment(\.islandControlStyle, .skeuomorphic).disabled(true))
         #expect(flat == passthrough, "Existing surfaces must not receive a second surface")
-        #expect(raised != flat, "Bare island actions must visibly adopt the selected style")
-        #expect(disabled != raised, "Disabled controls must retain their native feedback")
+        #expect(resting == flat, "Bare inline actions must remain clean and borderless at rest")
+        #expect(disabled != resting, "Disabled controls must retain their native feedback")
     }
 
     @Test(arguments: [IslandControlStyle.flat, .skeuomorphic], [false, true])

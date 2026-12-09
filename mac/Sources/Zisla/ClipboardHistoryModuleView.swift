@@ -639,10 +639,10 @@ struct ClipboardHistoryModuleView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background {
-            if isSelected || controlStyle == .skeuomorphic {
+            if isSelected {
                 IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 999, style: .continuous),
-                                    fill: isSelected ? Color.fillCard : Color.fillControl)
-                    .shadow(color: Color.black.opacity(isSelected && controlStyle == .flat ? 0.15 : 0), radius: 2, x: 0, y: 1)
+                                    fill: Color.fillCard)
+                    .shadow(color: Color.black.opacity(controlStyle == .flat ? 0.15 : 0), radius: 2, x: 0, y: 1)
             }
         }
     }
@@ -695,8 +695,6 @@ private struct ClipboardFilterSegmentedControl: View {
                                     id: "clipboard-filter-selection",
                                     in: selectionNamespace
                                 )
-                        } else if controlStyle == .skeuomorphic {
-                            IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 5, style: .continuous), fill: Color.fillControl)
                         }
                     }
                 }

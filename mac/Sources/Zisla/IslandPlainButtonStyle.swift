@@ -12,19 +12,25 @@ struct IslandPlainButtonStyle: PrimitiveButtonStyle {
         let configuration: Configuration
         let addsSurface: Bool
         @Environment(\.islandControlStyle) private var style
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Environment(\.isEnabled) private var isEnabled
         @GestureState private var isPressed = false
+        @State private var isHovering = false
 
         var body: some View {
+            let activeSurface = addsSurface && style == .skeuomorphic && isEnabled && (isHovering || isPressed)
             Button(configuration)
                 .buttonStyle(.plain)
                 .background {
-                    if addsSurface && style == .skeuomorphic {
+                    if activeSurface {
                         IslandButtonSurface(shape: Capsule(), fill: Color.fillControl)
                     }
                 }
-                .offset(y: addsSurface && style == .skeuomorphic && isEnabled && isPressed ? 1 : 0)
+                .scaleEffect(addsSurface && style == .skeuomorphic && isEnabled && isPressed && !reduceMotion ? 0.96 : 1)
+                .offset(y: addsSurface && style == .skeuomorphic && isEnabled && isPressed ? 0.8 : 0)
                 .environment(\.islandControlPressed, isEnabled && isPressed)
+                .onHover { isHovering = $0 }
+                .animation(reduceMotion ? nil : ZislaMotion.hover, value: isHovering)
                 .simultaneousGesture(DragGesture(minimumDistance: 0).updating($isPressed) { _, pressed, _ in
                     pressed = true
                 })

@@ -474,12 +474,12 @@ struct ShelfModuleView: View {
                         .padding(.horizontal, 8)
                         .frame(height: ShelfDropPresetBar.chipHeight)
                         .background {
-                            if isSelected || controlStyle == .skeuomorphic {
+                            if isSelected {
                                 IslandButtonSurface(
                                     shape: RoundedRectangle(cornerRadius: Self.categorySelectionCornerRadius, style: .continuous),
-                                    fill: isSelected ? Color.fillCard : Color.fillControl
+                                    fill: Color.fillCard
                                 )
-                                .shadow(color: Color.black.opacity(isSelected && controlStyle == .flat ? 0.15 : 0), radius: 2, x: 0, y: 1)
+                                .shadow(color: Color.black.opacity(controlStyle == .flat ? 0.15 : 0), radius: 2, x: 0, y: 1)
                             }
                         }
                         .contentShape(RoundedRectangle(cornerRadius: Self.categorySelectionCornerRadius, style: .continuous))

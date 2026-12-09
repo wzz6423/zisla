@@ -784,17 +784,15 @@ private struct UsageCalendarCell: View {
     var intensity: ContributionIntensity
     var isSelected: Bool
     var select: (Date) -> Void
-    @Environment(\.islandControlStyle) private var controlStyle
 
     var body: some View {
         if let day {
             Button {
                 select(day.date)
             } label: {
-                IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 1), fill: intensity.color)
-                    .overlay { cellSelection }
+                cell
             }
-            .buttonStyle(IslandPlainButtonStyle())
+            .buttonStyle(.plain)
             .help("\(day.date.formatted(date: .long, time: .omitted)) · \(AIUsageAnalytics.formatTokenAxisValue(day.tokens)) Token")
             .accessibilityLabel("\(day.date.formatted(date: .long, time: .omitted))，\(AIUsageAnalytics.formatTokenAxisValue(day.tokens)) Token")
         } else {
@@ -806,18 +804,15 @@ private struct UsageCalendarCell: View {
     private var cell: some View {
         RoundedRectangle(cornerRadius: 1)
             .fill(intensity.color)
-            .overlay { cellSelection }
-    }
-
-    @ViewBuilder
-    private var cellSelection: some View {
-        if isSelected {
-            RoundedRectangle(cornerRadius: 1)
-                .stroke(controlStyle == .flat ? Color.primary.opacity(0.9) : Color.accentColor.opacity(0.5), lineWidth: 1)
-        } else if day != nil, intensity == .none {
-            RoundedRectangle(cornerRadius: 1)
-                .stroke(Color.primary.opacity(0.07), lineWidth: 0.5)
-        }
+            .overlay {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 1)
+                        .stroke(Color.primary.opacity(0.9), lineWidth: 1)
+                } else if day != nil, intensity == .none {
+                    RoundedRectangle(cornerRadius: 1)
+                        .stroke(Color.primary.opacity(0.07), lineWidth: 0.5)
+                }
+            }
     }
 }
 

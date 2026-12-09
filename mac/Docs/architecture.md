@@ -70,7 +70,7 @@ Replacing the system volume and brightness HUD requires Input Monitoring and Acc
 
 ## Materials
 
-In Settings → General → Dynamic Island Style, Dynamic Island Look offers Skeuomorphic or Flat (default); Skeuomorphic provides a mechanical timer with a graduated metal drum and fixed pointer, set by dragging or scrolling, and buttons with curved surfaces, raised bases and a recessed pressed state; highlights remain subdued. The drum cannot change the duration while the timer is running or paused. Clean Screen spreads black from the click to full screen (instant with Reduce Motion); Skeuomorphic Keep Display Awake keeps the sun icon and label on the left and a golden flow on the right, with a physical switch slide and light flow on click, subtle flow only while enabled, and no motion with Reduce Motion.
+In Settings → General → Dynamic Island Style, Dynamic Island Look offers Skeuomorphic or Flat (default); Skeuomorphic provides a mechanical timer with a graduated metal drum and fixed pointer, set by dragging or scrolling, while keeping clean island button shapes with subtle glass shading, hover and active luminous accents, and a recessed pressed state; highlights remain subdued. The drum cannot change the duration while the timer is running or paused. Clean Screen spreads black from the click to full screen (instant with Reduce Motion); Skeuomorphic Keep Display Awake keeps the sun icon and label on the left and a diffused golden light flow on the right, flowing gently only while enabled and staying still with Reduce Motion.
 
 macOS 26 uses a single-layer SwiftUI `glassEffect`; macOS 14/15 use a single-layer `NSVisualEffectView`. Reduce Transparency switches to an opaque background. The island does not stack multiple blur or material layers.
 

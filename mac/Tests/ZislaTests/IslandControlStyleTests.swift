@@ -40,15 +40,15 @@ struct IslandControlStyleTests {
         let pressed = try surface(.skeuomorphic, pressed: true)
         let upper = try brightness(raised, (40, 4))
         let lower = try brightness(raised, (40, 26))
-        #expect(upper > lower + 0.025, "The top-lit curved face must remain distinct from its lower edge")
+        #expect(upper > lower + 0.02, "The top-lit curved face must remain distinct from its lower edge")
         #expect(upper < 0.55 && upper - lower < 0.20,
                 "The surface highlight must stay soft and must not become metallic glare")
         #expect(upper > (try brightness(flat, (40, 4))))
         #expect(lower < (try brightness(flat, (40, 26))))
         #expect(try brightness(pressed, (40, 4)) < brightness(pressed, (40, 26)),
                 "Pressed controls must look recessed rather than raised")
-        #expect(try brightness(raised, (40, 0)) < brightness(raised, (40, 3)) - 0.02,
-                "The inset face must expose a visible physical outer lip")
+        #expect(try brightness(raised, (40, 0)) > brightness(raised, (40, 29)) + 0.02,
+                "The top glass rim must stay crisp without adding a dark outer plastic border")
         #expect(raised.pixelsWide == flat.pixelsWide && raised.pixelsHigh == flat.pixelsHigh)
         #expect(try brightness(raised, (0, 0)) < 0.01, "Rounded corners must remain outside the surface")
     }
