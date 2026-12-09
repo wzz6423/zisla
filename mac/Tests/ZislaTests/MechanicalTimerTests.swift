@@ -196,21 +196,18 @@ struct MechanicalTimerTests {
             MechanicalPowerSwitch(title: "保持亮屏", isOn: true, isEnabled: true, height: 48) {},
             size: CGSize(width: 170, height: 48)
         )
-        let offRight = try #require(switchOff.colorAt(x: 118, y: 24))
-        let onRight = try #require(switchOn.colorAt(x: 118, y: 24))
+        let offRight = try #require(switchOff.colorAt(x: 138, y: 24))
+        let onRight = try #require(switchOn.colorAt(x: 138, y: 24))
         #expect(onRight.redComponent > onRight.blueComponent + 0.10,
                 "Enabled Keep Display Awake must emit warm golden illumination on the right")
         #expect(onRight.greenComponent > onRight.blueComponent + 0.04)
         #expect(abs(offRight.redComponent - offRight.blueComponent) < 0.04,
                 "Keep Display Awake must stay neutral dark when off")
-        // Verify the recessed physical toggle track slides its bright knob from left to right when turned on.
-        let offKnobLeft = try #require(switchOff.colorAt(x: 138, y: 24))
-        let onKnobRight = try #require(switchOn.colorAt(x: 151, y: 24))
-        let offKnobRight = try #require(switchOff.colorAt(x: 151, y: 24))
-        #expect(onKnobRight.redComponent > offKnobRight.redComponent + 0.15,
-                "Turning Keep Display Awake on must slide the physical switch knob to the right")
-        #expect(offKnobLeft.redComponent > offKnobRight.redComponent + 0.08,
-                "Turning Keep Display Awake off must park the physical switch knob on the left")
+        // Verify inactive toolbox cards preserve the exact flat fill with no extra bevel border or switch track.
+        let offTopEdge = try #require(switchOff.colorAt(x: 140, y: 0))
+        let offBody = try #require(switchOff.colorAt(x: 140, y: 24))
+        #expect(abs(offTopEdge.redComponent - offBody.redComponent) < 0.02,
+                "Inactive Keep Display Awake must match the flat background without extra top bevel chrome or a switch track")
 
         let toggleOff = try render(
             LuminousToggleCard(title: "防止空闲休眠", symbol: "moon.zzz.fill", isOn: false, isDisabled: false, accentColor: .blue, height: 48) {},
@@ -220,12 +217,15 @@ struct MechanicalTimerTests {
             LuminousToggleCard(title: "防止空闲休眠", symbol: "moon.zzz.fill", isOn: true, isDisabled: false, accentColor: .blue, height: 48) {},
             size: CGSize(width: 170, height: 48)
         )
-        let offGlow = try #require(toggleOff.colorAt(x: 118, y: 24))
-        let onGlow = try #require(toggleOn.colorAt(x: 118, y: 24))
+        let offGlow = try #require(toggleOff.colorAt(x: 138, y: 24))
+        let onGlow = try #require(toggleOn.colorAt(x: 138, y: 24))
         #expect(onGlow.blueComponent > onGlow.redComponent + 0.08,
                 "Enabled luminous toggle card must emit its semantic accent glow on the right")
         #expect(abs(offGlow.blueComponent - offGlow.redComponent) < 0.04,
                 "Inactive luminous toggle card must stay neutral")
+        let toggleOffTop = try #require(toggleOff.colorAt(x: 140, y: 0))
+        #expect(abs(toggleOffTop.redComponent - offGlow.redComponent) < 0.02,
+                "Inactive luminous toggle card must match the flat background with no bevel border or switch track")
 
         let cardShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         let actionIdle = try render(
@@ -254,7 +254,6 @@ struct MechanicalTimerTests {
                         driftOffset: CGSize = .zero) throws -> NSBitmapImageRep {
             try render(
                 LuminousGlowOverlay(
-                    shape: cardShape,
                     primaryColor: Color(red: 0.98, green: 0.68, blue: 0.12),
                     coreColor: Color(red: 1.0, green: 0.92, blue: 0.60),
                     secondaryColor: Color(red: 0.78, green: 0.44, blue: 0.04),

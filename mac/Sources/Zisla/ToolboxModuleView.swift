@@ -258,13 +258,7 @@ struct ToolboxModuleView: View {
                 .padding(.horizontal, controlStyle == .skeuomorphic ? 8 : 0)
                 .frame(maxWidth: .infinity)
                 .frame(height: Metrics.controlHeight(for: controlStyle))
-                .background {
-                    if controlStyle == .skeuomorphic {
-                        IslandButtonSurface(shape: cardShape, fill: Color.accentColor.opacity(0.2))
-                    } else {
-                        cardShape.fill(Color.accentColor.opacity(0.2))
-                    }
-                }
+                .background(Color.accentColor.opacity(0.2), in: cardShape)
                 .clipShape(cardShape)
             } else {
                 let title = AppLocalization.text("限时亮屏防休眠")

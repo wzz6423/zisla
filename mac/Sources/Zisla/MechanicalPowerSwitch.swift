@@ -22,9 +22,8 @@ enum LuminousGlowGeometry {
 }
 
 /// Shared subsurface glow rendered inside toolbox cards: gently drifts at rest while active,
-/// and follows the pointer on hover while inactive.
-struct LuminousGlowOverlay<Surface: InsettableShape>: View {
-    let shape: Surface
+/// and follows the pointer on hover while inactive, with no extra border chrome over the flat fill.
+struct LuminousGlowOverlay: View {
     let primaryColor: Color
     let coreColor: Color
     let secondaryColor: Color?
@@ -48,8 +47,6 @@ struct LuminousGlowOverlay<Surface: InsettableShape>: View {
                 x: min(max(baseFocus.x + (isActive ? driftOffset.width : 0), 0), max(1, size.width)),
                 y: min(max(baseFocus.y + (isActive ? driftOffset.height : 0), 0), max(1, size.height))
             )
-            let unitFocus = LuminousGlowGeometry.unitPoint(for: focus, in: size)
-            let radius = max(size.width * 0.56, size.height * 1.15)
             ZStack {
                 if visible {
                     if let secondaryColor, isActive {
@@ -75,19 +72,6 @@ struct LuminousGlowOverlay<Surface: InsettableShape>: View {
                         )
                         .position(x: focus.x, y: focus.y)
                         .blur(radius: 5)
-                    shape.strokeBorder(
-                        RadialGradient(
-                            colors: [
-                                primaryColor.opacity(isActive ? 0.55 : 0.36),
-                                primaryColor.opacity(isActive ? 0.18 : 0.08),
-                                .clear,
-                            ],
-                            center: unitFocus,
-                            startRadius: 2,
-                            endRadius: radius
-                        ),
-                        lineWidth: 0.9
-                    )
                 }
             }
             .frame(width: size.width, height: size.height)
@@ -97,58 +81,9 @@ struct LuminousGlowOverlay<Surface: InsettableShape>: View {
     }
 }
 
-/// Compact recessed toggle track integrated inside pre-PR rounded toolbox toggle buttons.
-private struct LuminousToggleTrack: View {
-    let isOn: Bool
-    let isEnabled: Bool
-    let trackTint: Color
-    let knobColors: [Color]
-
-    var body: some View {
-        ZStack {
-            Capsule()
-                .fill(Color.black.opacity(isOn ? 0.28 : 0.45))
-            if isOn && isEnabled {
-                Capsule()
-                    .fill(trackTint.opacity(0.72))
-                    .padding(1)
-            }
-            Capsule()
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [
-                            .black.opacity(isOn ? 0.25 : 0.45),
-                            .white.opacity(isOn ? 0.26 : 0.10),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 0.6
-                )
-            Circle()
-                .fill(LinearGradient(
-                    colors: isOn
-                        ? knobColors
-                        : [Color(white: 0.52), Color(white: 0.28)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ))
-                .overlay {
-                    Circle().strokeBorder(.white.opacity(isOn ? 0.50 : 0.16), lineWidth: 0.5)
-                }
-                .frame(width: 13, height: 13)
-                .shadow(color: .black.opacity(0.40), radius: 1.5, y: 0.8)
-                .offset(x: isOn ? 6.5 : -6.5)
-        }
-        .frame(width: 32, height: 18)
-        .opacity(isEnabled ? 1 : 0.45)
-        .accessibilityHidden(true)
-    }
-}
-
-/// Luminous Keep Display Awake card preserving the pre-PR 8pt corner radius, with sun icon and
-/// label on the left, physical sliding switch and gently flowing golden light on the right when on,
-/// and cursor-following hover glow when off.
+/// Luminous Keep Display Awake card preserving the flat 8pt rounded fill, with sun icon and
+/// label on the left, gently flowing golden light on the right when on, and cursor-following
+/// hover glow when off.
 struct MechanicalPowerSwitch: View {
     let title: String
     let isOn: Bool
@@ -192,13 +127,12 @@ private struct MechanicalPowerSwitchBody: View {
 
     var body: some View {
         ZStack {
-            IslandButtonSurface(shape: shape, fill: Color.fillControl)
+            shape.fill(Color.fillControl)
 
             TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isOn || !isEnabled || reduceMotion)) { context in
                 let t = context.date.timeIntervalSinceReferenceDate
                 let drift = reduceMotion ? CGSize.zero : CGSize(width: sin(t * 2.0) * 7, height: cos(t * 1.4) * 2)
                 LuminousGlowOverlay(
-                    shape: shape,
                     primaryColor: Color(red: 0.98, green: 0.68, blue: 0.12),
                     coreColor: Color(red: 1.0, green: 0.92, blue: 0.60),
                     secondaryColor: Color(red: 0.78, green: 0.44, blue: 0.04),
@@ -242,16 +176,9 @@ private struct MechanicalPowerSwitchBody: View {
                     )
                     .fitsSingleLine()
 
-                Spacer(minLength: 4)
-
-                LuminousToggleTrack(
-                    isOn: isOn,
-                    isEnabled: isEnabled,
-                    trackTint: Color(red: 0.96, green: 0.68, blue: 0.16),
-                    knobColors: [Color(red: 1.0, green: 0.97, blue: 0.88), Color(red: 0.92, green: 0.68, blue: 0.22)]
-                )
+                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 12)
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)
@@ -271,8 +198,8 @@ private struct MechanicalPowerSwitchBody: View {
     }
 }
 
-/// Luminous toggle card preserving the pre-PR 8pt corner radius, with a compact physical switch,
-/// gentle ambient light drift while on, and cursor-following hover glow while off.
+/// Luminous toggle card preserving the flat 8pt rounded fill, with gentle ambient light drift
+/// while on and cursor-following hover glow while off.
 struct LuminousToggleCard: View {
     let title: String
     let symbol: String
@@ -318,13 +245,12 @@ private struct LuminousToggleCardBody: View {
 
     var body: some View {
         ZStack {
-            IslandButtonSurface(shape: shape, fill: Color.fillControl)
+            shape.fill(Color.fillControl)
 
             TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isOn || isDisabled || reduceMotion)) { context in
                 let t = context.date.timeIntervalSinceReferenceDate
                 let drift = reduceMotion ? CGSize.zero : CGSize(width: sin(t * 2.0) * 6, height: cos(t * 1.4) * 2)
                 LuminousGlowOverlay(
-                    shape: shape,
                     primaryColor: accentColor,
                     coreColor: .white,
                     secondaryColor: accentColor.opacity(0.72),
@@ -363,16 +289,9 @@ private struct LuminousToggleCardBody: View {
                     )
                     .fitsSingleLine()
 
-                Spacer(minLength: 4)
-
-                LuminousToggleTrack(
-                    isOn: isOn,
-                    isEnabled: !isDisabled,
-                    trackTint: accentColor,
-                    knobColors: [.white, accentColor.opacity(0.82)]
-                )
+                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 12)
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)
@@ -441,13 +360,12 @@ private struct LuminousActionCardBody<Surface: InsettableShape>: View {
 
     var body: some View {
         ZStack {
-            IslandButtonSurface(shape: shape, fill: Color.fillCard)
+            shape.fill(Color.fillCard)
 
             TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isActive || !isEnabled || reduceMotion)) { context in
                 let t = context.date.timeIntervalSinceReferenceDate
                 let drift = reduceMotion ? CGSize.zero : CGSize(width: sin(t * 2.0) * 10, height: cos(t * 1.4) * 2)
                 LuminousGlowOverlay(
-                    shape: shape,
                     primaryColor: accentColor,
                     coreColor: accentColor.opacity(0.60),
                     secondaryColor: nil,
