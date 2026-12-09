@@ -12,6 +12,10 @@ Als meerdere schermen zijn aangesloten, kun je onder Instellingen → Algemeen �
 
 Zet in Instellingen → Meldingen en welzijn ‘Toon eiland in rust’ aan om tussen activiteiten een eiland met het gekozen materiaal voor de ingeklapte toestand te zien in de inkepingsmodus of op de camerapositie. Zet de optie uit om het eiland in rust te verbergen. Eilanden op een eigen positie blijven zichtbaar. Bij verschillende indelingen toont de instelling de schermen waarop ze van toepassing is.
 
+‘Zwevende eilanden in ingeklapte stand’ staat standaard uit. Bij de notch of camerapositie verschijnen tijdelijke meldingen, quota en downloadvoortgang in capsules aan weerszijden. Elke kant heeft maximaal één capsule. Het dempen van de microfoon is een tijdelijke melding die de prioriteit van tijdelijke herinneringen volgt en na de bestaande feedbackduur automatisch verdwijnt. Een gedempt apparaat krijgt geen permanent pictogram. Alle capsules zijn even hoog als de dempcapsule. Langlopende AI-taken en media blijven in het hoofdeiland. Beide quotaweergaven tonen het pictogram van de aanbieder in het midden van de ring. Compact toont alleen de ring en het pictogram; gedetailleerd toont ook de waarden. De breedte van de gedetailleerde capsule past zich aan de inhoud aan. Het huisdier schuift aan zijn eigen kant naar buiten. In de animatie in iPhone-stijl beweegt de capsule van het hoofdeiland weg. De verbinding rekt uit, is dikker bij het hoofdeiland en loopt dunner toe naar de capsule, gespiegeld aan beide kanten, voordat ze vernauwt en breekt. In rust is de capsule volledig los. Bij het verdwijnen loopt de beweging achteruit en sluit de capsule weer aan op het hoofdeiland. De capsules blijven zichtbaar in schermafbeeldingen. Alle zwevende eilanden en tijdelijke verbindingen nemen het gekozen ingeklapte materiaal over — zwart, matglas of Liquid Glass — inclusief de keuze per scherm.
+
+In debugbuilds voegt `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` gesimuleerde AI-activiteit, quota en downloads toe. Gebruik `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` voor gedetailleerde quotawaarden. `make run` en `make update` geven deze omgevingsvariabele alleen aan debugbuilds door. Gebruik `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` om dezelfde in- en uitbeweging te herhalen, met een pauze tussen de fasen. Combineer dit met `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` om quotawaarden te tonen. Deze animatie verandert de macOS-instelling voor minder beweging niet.
+
 ## Venster
 
 Het hoofdeiland heeft één `.borderless + .nonactivatingPanel`:
@@ -54,7 +58,7 @@ De overdrachtsbak opent de HTTP-listener bij het starten van delen. De listener 
 
 ## Mediadetectie
 
-MediaRemote levert titel, hoes, voortgang en bediening. Procesobjecteigenschappen van Core Audio 14.4+ bevestigen een actieve uitvoerstroom en vinden de bronapp wanneer metadata ontbreken. Proceslijsten en uitvoerstatus gebruiken eigenschapslisteners met begrensde periodieke controle; audio-inhoud wordt niet vastgelegd en Schermopname of Toegankelijkheid wordt niet gevraagd. Gepauzeerde, gestopte en gedempte bronnen blijven niet in het mediagebied staan.
+MediaRemote levert titel, hoes, voortgang en bediening. Procesobjecteigenschappen van Core Audio 14.4+ bevestigen een actieve uitvoerstroom en vinden de bronapp wanneer metadata ontbreken. Proceslijsten en uitvoerstatus gebruiken eigenschapslisteners met begrensde periodieke controle; audio-inhoud wordt niet vastgelegd en Schermopname of Toegankelijkheid wordt niet gevraagd. Gepauzeerde, gestopte en gedempte bronnen blijven niet in het mediagebied staan. Core Audio-listeners voor de proceslijst en uitvoer worden buiten de hoofdthread na elkaar geregistreerd en verwijderd, en resultaten van verouderde sessies worden genegeerd.
 
 ## Opnemen en applicaties mixen
 

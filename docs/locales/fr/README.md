@@ -16,7 +16,7 @@ Musique : « Funkorama » de Kevin MacLeod · [CC BY 4.0](https://creativecommon
 
 ## Pourquoi le haut de votre écran est sa place
 
-- **À la demande, sans prendre le focus.** Déployez l'interface depuis le bord supérieur, épinglez-la si nécessaire et poursuivez votre travail dans l'application actuelle.
+- **À la demande, sans prendre le focus.** Déployez l'interface depuis le bord supérieur, épinglez-la si nécessaire et poursuivez votre travail dans l'application actuelle. L’option « Îlots flottants en mode replié », désactivée par défaut, affiche les messages temporaires, les quotas et la progression des téléchargements de part et d’autre de l’encoche ou de la caméra.
 - **Un seul endroit pour le travail en cours.** Consultez la lecture multimédia, les tâches d'IA, les téléchargements, les minuteurs, les courriels, l'état du système et la batterie sans ouvrir un tableau de bord complet.
 - **L'activité de l'IA sans accès aux conversations.** zisla lit uniquement les événements structurés et les métadonnées d'activité locales nécessaires pour déterminer l'état des tâches. Il ne lit jamais les invites ni le contenu des réponses.
 - **Les commandes restent locales.** Les modules, l'historique du presse-papiers et les actions rapides ont des interrupteurs indépendants ; les autorisations ne sont demandées qu'à la première utilisation d'une fonctionnalité.

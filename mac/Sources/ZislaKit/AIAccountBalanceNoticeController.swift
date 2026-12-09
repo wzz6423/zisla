@@ -87,14 +87,16 @@ public final class AIAccountBalanceNoticeController {
         }
     }
 
-    /// Persistent quota requires custom placement and both monitoring and display selection for an alias.
+    /// Camera quota accompanies active AI work; both placements retain explicit provider selection.
     private var pinnedBalances: [AIAccountBalance] {
         let screens = screenSnapshotProvider()
         let hasCustomPlacement = screens.count > 1 && !settings.islandDisplaySettings.isEmpty
             ? settings.supportsStatusIconsInIsland(on: screens.map(\.persistentID))
             : settings.islandPlacement.mode == .custom
-        guard settings.aiProgressEnabled, settings.sideNoticesEnabled, hasCustomPlacement,
-              settings.aiAccountBalancePinnedInCustomIsland else { return [] }
+        let hasBubblePlacement = !bubbleDisplaySettings.isEmpty
+            && (queue.left + queue.right).contains { $0.id.hasPrefix("ai-active-") }
+        guard settings.aiProgressEnabled, settings.sideNoticesEnabled,
+              (hasCustomPlacement && settings.aiAccountBalancePinnedInCustomIsland) || hasBubblePlacement else { return [] }
         return AIAccountBalanceCatalog.displayedBalances(balances,
                                                          monitoredProviders: settings.aiAccountBalanceMonitoredProviders,
                                                          displayedProviders: settings.aiAccountBalanceDisplayedProviders,
@@ -102,6 +104,16 @@ public final class AIAccountBalanceNoticeController {
                                                          displayedAntigravityGroups: settings.aiAccountBalanceDisplayedAntigravityGroups,
                                                          monitoredGeminiSources: settings.aiAccountBalanceMonitoredGeminiSources,
                                                          displayedGeminiSources: settings.aiAccountBalanceDisplayedGeminiSources).sorted { $0.id < $1.id }
+    }
+
+    private var bubbleDisplaySettings: [FeatureSettings] {
+        let screens = screenSnapshotProvider()
+        let resolved = screens.isEmpty ? [settings] : screens.compactMap {
+            settings.islandSettings(for: $0, displayCount: screens.count)
+        }
+        return resolved.filter {
+            $0.collapsedIslandBubblesEnabled && ($0.islandLayoutStyle == .notch || $0.islandPlacement.mode == .camera)
+        }
     }
 
     /// Polling retains the current account's reading; a changed summary gets time to reach its new tail.
@@ -120,9 +132,14 @@ public final class AIAccountBalanceNoticeController {
                                  language: language, createdAt: date)
         let lines = CompactPillStatusPresentation(priority: .aiAccountBalance, notice: notice, text: "").accountBalanceLines
         let candidates = (queue.left + queue.right).filter { $0.id != Self.pinnedID } + [notice]
-        let isSelected = SideNoticeLayoutEngine.selectedCompactStatusPriority(for: candidates, settings: settings) == .aiAccountBalance
+        let isMainSelected = SideNoticeLayoutEngine.selectedCompactStatusPriority(for: candidates, settings: settings) == .aiAccountBalance
             && !candidates.contains { $0.id.hasPrefix("voice-processing-") }
             && SideNoticeLayoutEngine.screenRecordingOperationNotice(for: candidates, settings: settings) == nil
+        let isBubbleSelected = bubbleDisplaySettings.contains { displaySettings in
+            CollapsedIslandBubbles(notices: candidates, settings: displaySettings)
+                .items.contains { $0.presentation.notice.id == Self.pinnedID }
+        }
+        let isSelected = isMainSelected || isBubbleSelected
         if !isSelected {
             pinnedReadingStart = nil
         } else if currentIndex == nil || pinnedReadingStart == nil || pinnedReadingLines != lines {

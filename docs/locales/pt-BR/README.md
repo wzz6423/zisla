@@ -16,7 +16,7 @@ Música: “Funkorama”, de Kevin MacLeod · [CC BY 4.0](https://creativecommon
 
 ## Por que ele fica no topo da tela
 
-- **Sob demanda, sem roubar o foco.** Expanda pela borda superior, fixe quando necessário e continue na aplicação atual.
+- **Sob demanda, sem roubar o foco.** Expanda pela borda superior, fixe quando necessário e continue na aplicação atual. “Ilhas flutuantes no modo recolhido” vem desativado e, ao ser ativado, mostra avisos temporários, cotas e progresso de downloads dos dois lados do recorte ou da câmera.
 - **Um lugar para o trabalho em andamento.** Veja reprodução, tarefas de IA, downloads, temporizadores, e-mail, status do sistema e bateria sem abrir um painel completo.
 - **Atividade de IA sem acesso às conversas.** zisla lê apenas eventos estruturados e metadados locais necessários para determinar o estado das tarefas. Nunca lê prompts nem o conteúdo das respostas.
 - **O controle permanece local.** Módulos, histórico da área de transferência e Ações rápidas têm controles independentes; permissões são solicitadas no primeiro uso da função.

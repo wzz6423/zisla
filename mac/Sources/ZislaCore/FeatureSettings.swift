@@ -919,6 +919,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     }
     /// Whether collapsed notice bars show their playback, download, or dismissal progress glow.
     public var collapsedProgressGlowEnabled: Bool
+    public var collapsedIslandBubblesEnabled: Bool
     public var aiTaskResultSweepEnabled: Bool
     public var aiAccountBalanceNoticeEnabled: Bool
     public var aiAccountBalanceCompactStyle: MediaCompactStyle
@@ -1144,6 +1145,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         userCareEnabled: Bool = true,
         userCareReminderInterval: TimeInterval = UserCareInterval.defaultSeconds,
         collapsedProgressGlowEnabled: Bool = true,
+        collapsedIslandBubblesEnabled: Bool = false,
         aiTaskResultSweepEnabled: Bool = true,
         aiAccountBalanceNoticeEnabled: Bool = true,
         aiAccountBalanceCompactStyle: MediaCompactStyle = .compact,
@@ -1329,6 +1331,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.userCareEnabled = userCareEnabled
         self.userCareReminderInterval = UserCareInterval.normalized(userCareReminderInterval)
         self.collapsedProgressGlowEnabled = collapsedProgressGlowEnabled
+        self.collapsedIslandBubblesEnabled = collapsedIslandBubblesEnabled
         self.aiTaskResultSweepEnabled = aiTaskResultSweepEnabled
         self.aiAccountBalanceNoticeEnabled = aiAccountBalanceNoticeEnabled
         self.aiAccountBalanceCompactStyle = aiAccountBalanceCompactStyle
@@ -1540,6 +1543,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case userCareEnabled
         case userCareReminderInterval
         case collapsedProgressGlowEnabled
+        case collapsedIslandBubblesEnabled
         case aiTaskResultSweepEnabled
         case aiAccountBalanceNoticeEnabled, aiAccountBalanceCompactStyle, aiAccountBalancePinnedInCustomIsland
         case aiAccountBalanceMonitoredProviders, aiAccountBalanceDisplayedProviders
@@ -1936,6 +1940,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             Bool.self,
             forKey: .collapsedProgressGlowEnabled
         ) ?? defaults.collapsedProgressGlowEnabled
+        collapsedIslandBubblesEnabled = try container.decodeIfPresent(Bool.self, forKey: .collapsedIslandBubblesEnabled)
+            ?? defaults.collapsedIslandBubblesEnabled
         aiTaskResultSweepEnabled = try container.decodeIfPresent(Bool.self, forKey: .aiTaskResultSweepEnabled) ?? defaults.aiTaskResultSweepEnabled
         aiAccountBalanceNoticeEnabled = try container.decodeIfPresent(Bool.self, forKey: .aiAccountBalanceNoticeEnabled) ?? defaults.aiAccountBalanceNoticeEnabled
         aiAccountBalanceCompactStyle = try container.decodeIfPresent(MediaCompactStyle.self, forKey: .aiAccountBalanceCompactStyle) ?? defaults.aiAccountBalanceCompactStyle

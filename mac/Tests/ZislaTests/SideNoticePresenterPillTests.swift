@@ -1636,6 +1636,183 @@ struct SideNoticePresenterPillTests {
         }
     }
 
+    @Test(arguments: [false, true])
+    func lastBubbleRecyclesAcrossUnrelatedUpdatesBeforeThePanelHides(reducesMotion: Bool) async throws {
+        let fixture = try Fixture(edge: .top)
+        defer { fixture.close() }
+        fixture.reducesMotion = reducesMotion
+        fixture.settings.settings.islandLayoutStyle = .notch
+        fixture.settings.settings.sideNoticesEnabled = true
+        fixture.settings.settings.collapsedIslandBubblesEnabled = true
+        fixture.settings.settings.idleIslandVisible = false
+        let notice = IslandNotice(id: "repeating-bubble", title: "Alert")
+        fixture.queue.enqueue(notice, expiresAfter: nil)
+        fixture.presenter.setScreenLocked(false)
+        let host = try #require(NSApp.windows.compactMap {
+            $0.contentView as? NSHostingView<AppLanguageEnvironment<CompactStatusBarView>>
+        }.first { $0.rootView.content.settingsStore === fixture.settings })
+        let state = host.rootView.content.displayState
+        #expect(state.bubbles.map(\.id) == [notice.id])
+        fixture.resizeClock.expectedDelay = ZislaMotion.islandBubbleSettleDelay
+        fixture.queue.removeAll()
+        fixture.presenter.setStatusIcons([])
+        fixture.presenter.setStatusIcons([])
+        #expect(state.bubbles.isEmpty)
+        #expect(state.recyclingBubbles.map(\.id) == (reducesMotion ? [] : [notice.id]))
+        if !reducesMotion {
+            #expect(host.window?.isVisible == true)
+            try await fixture.resizeClock.finishPendingResize()
+        }
+        #expect(state.recyclingBubbles.isEmpty && host.window?.isVisible == false)
+        fixture.queue.enqueue(notice, expiresAfter: nil)
+        fixture.presenter.setStatusIcons([])
+        #expect(host.window?.isVisible == true && state.bubbles.map(\.id) == [notice.id])
+    }
+
+    @Test(arguments: IslandNotchBackground.allCases)
+    func floatingCapsulesRenderTheDisplayMaterialInsteadOfTheGlobalMaterial(material: IslandNotchBackground) async throws {
+        let fixture = try Fixture(edge: .top)
+        defer { fixture.close() }
+        fixture.reducesMotion = true
+        fixture.settings.settings.islandPlacement.mode = .camera
+        fixture.settings.settings.islandNotchBackground = .black
+        fixture.settings.settings.sideNoticesEnabled = true
+        fixture.settings.settings.collapsedIslandBubblesEnabled = true
+        fixture.queue.enqueue(IslandNotice(id: "ai-active-display-material", title: "AI"), expiresAfter: nil)
+        fixture.queue.enqueue(IslandNotice(id: "video-download-display-material", title: "File"), expiresAfter: nil)
+        fixture.presenter.setScreenLocked(false)
+        let originalHost = try #require(NSApp.windows.compactMap {
+            $0.contentView as? NSHostingView<AppLanguageEnvironment<CompactStatusBarView>>
+        }.first { $0.rootView.content.settingsStore === fixture.settings })
+        let view = originalHost.rootView.content
+        view.displayState.notchBackground = material
+        #expect(view.displayState.bubbles.count == 1)
+        let size = try #require(view.displayState.compactLayout?.panelFrame.size)
+        let host = NSHostingView(rootView: view.statusBarContent(at: fixture.date)
+            .environment(\._accessibilityReduceTransparency, false)
+            .environment(\._accessibilityReduceMotion, true))
+        host.sizingOptions = []
+        let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -100_000, y: -100_000), size: size),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.close() }
+        for _ in 0..<3 { await Task.yield() }
+        host.layoutSubtreeIfNeeded()
+        func descendants(_ view: NSView) -> [NSView] {
+            view.subviews.flatMap { [$0] + descendants($0) }
+        }
+        let rendered = descendants(host)
+        let effects = rendered.compactMap { $0 as? NSVisualEffectView }
+        if material == .frosted {
+            #expect(effects.count == 2, "The main island and its capsule must both use the display's frosted material")
+        } else if material == .black {
+            #expect(effects.isEmpty)
+        }
+        if #available(macOS 26.0, *) {
+            let glass = rendered.compactMap { $0 as? NSGlassEffectView }
+            #expect(glass.count == (material == .liquidGlass ? 2 : 0),
+                    "The floating capsule must receive the display material alongside the main island")
+        }
+        #expect(!window.isVisible)
+    }
+
+    @Test(arguments: [IslandLayoutStyle.notch, .pill], [NoticeSide.left, .right])
+    func floatingBubbleRecyclingKeepsTheNativeCanvasStableAcrossSpaceChanges(style: IslandLayoutStyle, side: NoticeSide) async throws {
+        let fixture = try Fixture(edge: .top)
+        defer { fixture.close() }
+        fixture.screen = Self.notchedScreen
+        fixture.reducesMotion = true
+        fixture.settings.settings.islandLayoutStyle = style
+        fixture.settings.settings.islandPlacement.mode = .camera
+        fixture.settings.settings.sideNoticesEnabled = true
+        fixture.settings.settings.collapsedIslandBubblesEnabled = true
+        let ai = IslandNotice(id: "ai-active-stable-canvas", title: "AI")
+        let bubble = IslandNotice(id: "space-bubble", title: "Temporary alert", side: side)
+        for notice in [ai, bubble] { fixture.queue.enqueue(notice, expiresAfter: nil) }
+        fixture.presenter.setScreenLocked(false)
+        let host = try #require(NSApp.windows.compactMap {
+            $0.contentView as? NSHostingView<AppLanguageEnvironment<CompactStatusBarView>>
+        }.first { $0.rootView.content.settingsStore === fixture.settings })
+        let panel = try #require(host.window)
+        let initialCanvas = panel.frame
+        let initialMain = host.rootView.content.displayState.compactLayout?.frame
+        let initialOccupied = try #require(fixture.presenter.occupiedCompactFrame(on: fixture.screen.displayID))
+        fixture.reducesMotion = false
+        fixture.resizeClock.expectedDelay = ZislaMotion.islandBubbleSettleDelay
+        fixture.queue.remove(id: bubble.id)
+        fixture.presenter.setStatusIcons([])
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: NSWorkspace.shared)
+        #expect(panel.frame == initialCanvas)
+        try await fixture.resizeClock.finishPendingResize()
+        #expect(panel.frame == initialCanvas,
+                "Recycling a floating bubble must not resize the native main-island canvas during Space compositing")
+        #expect(host.rootView.content.displayState.compactLayout?.frame == initialMain)
+        let occupied = try #require(fixture.presenter.occupiedCompactFrame(on: fixture.screen.displayID))
+        #expect(occupied.width < initialOccupied.width, "Only the occupied content and pet clearance should shrink")
+        fixture.queue.enqueue(bubble, expiresAfter: nil)
+        fixture.presenter.setStatusIcons([])
+        #expect(panel.frame == initialCanvas)
+    }
+
+    @Test func narrowingABubbleRefreshesThePetAnchorAfterTheCanvasShrinks() async throws {
+        let fixture = try Fixture(edge: .top)
+        defer { fixture.close() }
+        fixture.reducesMotion = true
+        fixture.settings.settings.islandPlacement.mode = .camera
+        fixture.settings.settings.sideNoticesEnabled = true
+        fixture.settings.settings.collapsedIslandBubblesEnabled = true
+        var notice = IslandNotice(id: "changing-bubble", title: "A longer temporary message", side: .right)
+        fixture.queue.enqueue(notice, expiresAfter: nil)
+        fixture.presenter.setScreenLocked(false)
+        let displayID = fixture.screen.displayID
+        let initial = try #require(fixture.presenter.occupiedCompactFrame(on: displayID))
+        var updatedFrames: [CGRect] = []
+        fixture.presenter.onBubbleLayoutChanged = {
+            if let frame = fixture.presenter.occupiedCompactFrame(on: displayID) { updatedFrames.append(frame) }
+        }
+        defer { fixture.presenter.onBubbleLayoutChanged = nil }
+        fixture.reducesMotion = false
+        notice.title = "Alert"
+        fixture.queue.updateIfPresent(notice)
+        fixture.presenter.setStatusIcons([])
+        #expect(fixture.presenter.occupiedCompactFrame(on: displayID) == initial)
+        try await fixture.resizeClock.finishPendingResize()
+        let final = try #require(fixture.presenter.occupiedCompactFrame(on: displayID))
+        #expect(final.maxX < initial.maxX)
+        #expect(updatedFrames.last == final)
+    }
+
+    @Test(arguments: [false, true])
+    func expandingKeepsBubblesThatHaveAlreadyStartedReturning(otherBubbleRemains: Bool) async throws {
+        let fixture = try Fixture(edge: .top)
+        defer { fixture.close() }
+        fixture.reducesMotion = true
+        fixture.settings.settings.islandPlacement.mode = .camera
+        fixture.settings.settings.sideNoticesEnabled = true
+        fixture.settings.settings.collapsedIslandBubblesEnabled = true
+        let left = IslandNotice(id: "returning-bubble", title: "Left", side: .left)
+        let right = IslandNotice(id: "active-bubble", title: "Right", side: .right)
+        fixture.queue.enqueue(left, expiresAfter: nil)
+        if otherBubbleRemains { fixture.queue.enqueue(right, expiresAfter: nil) }
+        fixture.presenter.setScreenLocked(false)
+        let host = try #require(NSApp.windows.compactMap {
+            $0.contentView as? NSHostingView<AppLanguageEnvironment<CompactStatusBarView>>
+        }.first { $0.rootView.content.settingsStore === fixture.settings })
+        let state = host.rootView.content.displayState
+        fixture.reducesMotion = false
+        fixture.resizeClock.expectedDelay = ZislaMotion.islandBubbleSettleDelay
+        fixture.queue.remove(id: left.id)
+        fixture.presenter.setStatusIcons([])
+        #expect(state.recyclingBubbles.map(\.id) == [left.id])
+        fixture.presenter.setExpandedIslandDisplayID(fixture.screen.displayID)
+        fixture.presenter.setStatusIcons([])
+        #expect(host.window?.isVisible == true && state.bubbles.isEmpty)
+        #expect(state.recyclingBubbles.map(\.id) == (otherBubbleRemains ? [left.id, right.id] : [left.id]))
+        try await fixture.resizeClock.finishPendingResize()
+        #expect(state.recyclingBubbles.isEmpty && host.window?.isVisible == false)
+    }
+
     private static let notchedScreen = ScreenSnapshot(displayID: 7,
                                                       frame: CGRect(x: 20_000, y: 0, width: 1800, height: 1100),
                                                       visibleFrame: CGRect(x: 20_000, y: 0, width: 1800, height: 1056),
@@ -1701,10 +1878,11 @@ struct SideNoticePresenterPillTests {
     @MainActor
     private final class ResizeClock {
         var waiters: [CheckedContinuation<Void, Error>] = []
+        var expectedDelay = ZislaMotion.islandRecycleSettleDelay
 
         func wait(for duration: Duration) async throws {
             try Task.checkCancellation()
-            #expect(duration == ZislaMotion.islandRecycleSettleDelay)
+            #expect(duration == expectedDelay)
             try await withCheckedThrowingContinuation { waiters.append($0) }
         }
 

@@ -16,7 +16,7 @@ Müzik: Kevin MacLeod'dan “Funkorama” · [CC BY 4.0](https://creativecommons
 
 ## Neden ekranınızın üstünde yer almalı
 
-- **Gerektiğinde açılır, odağı almaz.** Üst kenardan genişletin, gerektiğinde sabitleyin ve mevcut uygulamada çalışmayı sürdürün.
+- **Gerektiğinde açılır, odağı almaz.** Üst kenardan genişletin, gerektiğinde sabitleyin ve mevcut uygulamada çalışmayı sürdürün. “Daraltılmış durumda yüzen adalar” varsayılan olarak kapalıdır. Açıldığında çentik veya kameranın iki yanında geçici bildirimleri, kotaları ve indirme ilerlemesini gösterir.
 - **Devam eden işler için tek alan.** Tam bir gösterge paneli açmadan oynatılan medyayı, yapay zekâ görevlerini, indirmeleri, sayaçları, postaları, sistem durumunu ve pil bilgilerini görün.
 - **Konuşmalara erişmeden yapay zekâ etkinliği.** zisla yalnızca görev durumunu belirlemek için gereken yapılandırılmış olayları ve yerel etkinlik meta verilerini okur. İstemleri veya yanıtların içeriğini hiçbir zaman okumaz.
 - **Denetimler yerel kalır.** Modüller, pano geçmişi ve Hızlı Eylemler bağımsız anahtarlara sahiptir; izinler yalnızca bir özellik ilk kez kullanıldığında istenir.

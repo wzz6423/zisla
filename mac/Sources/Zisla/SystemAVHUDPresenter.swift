@@ -45,20 +45,6 @@ struct SystemAVHUDPlacement: Equatable {
             notchGap = occlusion.flatMap { $0.isEmpty ? nil : $0.offsetBy(dx: -frame.minX, dy: -frame.minY) }
         }
     }
-
-    static func microphoneMarker(layout: ScreenOverlayLayout, collapsedFrame: CGRect) -> CGRect {
-        let size: CGFloat = 24
-        let gap: CGFloat = 4
-        let screen = layout.screenFrame
-        if layout.edge.isVertical {
-            let below = collapsedFrame.minY - gap - size
-            let y = below >= screen.minY ? below : min(collapsedFrame.maxY + gap, screen.maxY - size)
-            return CGRect(x: collapsedFrame.midX - size / 2, y: y, width: size, height: size)
-        }
-        let right = collapsedFrame.maxX + gap
-        let x = right + size <= screen.maxX ? right : max(screen.minX, collapsedFrame.minX - gap - size)
-        return CGRect(x: x, y: collapsedFrame.midY - size / 2, width: size, height: size)
-    }
 }
 
 @MainActor
@@ -67,24 +53,13 @@ final class SystemAVHUDPresenter {
     private var host: NSHostingView<AppLanguageEnvironment<SystemAVHUDView>>?
 
     func show(
-        _ hud: SystemAVHUD?, microphoneMuted: Bool, layout: ScreenOverlayLayout,
-        compactFrame: CGRect?, settings: FeatureSettings, languageStore: AppLanguageStore
+        _ hud: SystemAVHUD, layout: ScreenOverlayLayout,
+        settings: FeatureSettings, languageStore: AppLanguageStore
     ) {
-        let frame: CGRect
-        let view: SystemAVHUDView
-        if let hud {
-            let placement = SystemAVHUDPlacement(layout: layout, style: hud.style, showsLevel: hud.value.level != nil)
-            frame = placement.frame
-            view = SystemAVHUDView(value: hud.value, placement: placement, edge: layout.edge,
+        let placement = SystemAVHUDPlacement(layout: layout, style: hud.style, showsLevel: hud.value.level != nil)
+        let frame = placement.frame
+        let view = SystemAVHUDView(value: hud.value, placement: placement, edge: layout.edge,
                                    layoutStyle: layout.style, settings: settings)
-        } else if microphoneMuted {
-            frame = SystemAVHUDPlacement.microphoneMarker(layout: layout, collapsedFrame: compactFrame ?? layout.collapsedFrame)
-            view = SystemAVHUDView(value: .microphoneMuted(true), placement: nil, edge: layout.edge,
-                                   layoutStyle: layout.style, settings: settings)
-        } else {
-            hide()
-            return
-        }
 
         let root = AppLanguageEnvironment(languageStore: languageStore, content: view)
         if let panel, let host {
@@ -111,42 +86,35 @@ final class SystemAVHUDPresenter {
 
 struct SystemAVHUDView: View {
     let value: SystemAVHUD.Value
-    let placement: SystemAVHUDPlacement?
+    let placement: SystemAVHUDPlacement
     let edge: IslandEdge
     let layoutStyle: IslandLayoutStyle
     let settings: FeatureSettings
     @Environment(\.locale) private var locale
 
     var body: some View {
-        if let placement {
-            let size = placement.frame.size
-            let expanded = placement.progress.map { $0.height > 4 } == true
-            IslandSurface(isCollapsed: !expanded, collapsedSize: expanded ? placement.row.size : size,
-                          expandedSize: size, visualStyle: settings.islandVisualStyle, notchBackground: settings.islandNotchBackground,
-                          usesCompactGlassSurface: expanded, layoutStyle: layoutStyle,
-                          collapsedFrame: layoutStyle == .pill
-                              ? (expanded ? placement.row : CGRect(origin: .zero, size: size)) : nil, edge: edge) {
-                ZStack(alignment: .topLeading) {
-                    row
-                        .frame(width: placement.row.width, height: placement.row.height)
-                        .position(x: placement.row.midX, y: placement.row.midY)
-                    if let level = value.level, let progress = placement.progress {
-                        meter(level, size: progress.size, gap: placement.notchGap)
-                            .position(x: progress.midX, y: progress.midY)
-                    }
+        let size = placement.frame.size
+        let expanded = placement.progress.map { $0.height > 4 } == true
+        IslandSurface(isCollapsed: !expanded, collapsedSize: expanded ? placement.row.size : size,
+                      expandedSize: size, visualStyle: settings.islandVisualStyle, notchBackground: settings.islandNotchBackground,
+                      usesCompactGlassSurface: expanded, layoutStyle: layoutStyle,
+                      collapsedFrame: layoutStyle == .pill
+                          ? (expanded ? placement.row : CGRect(origin: .zero, size: size)) : nil, edge: edge) {
+            ZStack(alignment: .topLeading) {
+                row
+                    .frame(width: placement.row.width, height: placement.row.height)
+                    .position(x: placement.row.midX, y: placement.row.midY)
+                if let level = value.level, let progress = placement.progress {
+                    meter(level, size: progress.size, gap: placement.notchGap)
+                        .position(x: progress.midX, y: progress.midY)
                 }
             }
-            .frame(width: size.width, height: size.height)
-            .environment(\.layoutDirection, .leftToRight)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(AppLocalization.text(value.label))
-            .accessibilityValue(reading)
-        } else {
-            glyph
-                .frame(width: 24, height: 24)
-                .background(.black, in: Capsule())
-                .accessibilityLabel(AppLocalization.text("麦克风已静音"))
         }
+        .frame(width: size.width, height: size.height)
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(AppLocalization.text(value.label))
+        .accessibilityValue(reading)
     }
 
     private var glyph: some View {
@@ -204,6 +172,16 @@ struct SystemAVHUDView: View {
             }
         }
         .frame(width: size.width, height: size.height)
+    }
+}
+
+struct MicrophoneMuteMarker: View {
+    var body: some View {
+        Image(systemName: SystemAVHUD.Value.microphoneMuted(true).symbol)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(Color.zislaError)
+            .frame(width: CollapsedIslandBubbles.height, height: CollapsedIslandBubbles.height)
+            .accessibilityLabel(AppLocalization.text("麦克风已静音"))
     }
 }
 

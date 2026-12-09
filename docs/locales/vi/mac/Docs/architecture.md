@@ -12,6 +12,10 @@ Khi kết nối nhiều màn hình, Cài đặt → Chung → Chế độ màn h
 
 Trong Cài đặt → Thông báo và chăm sóc, bật «Hiện đảo khi không có hoạt động» để hiện đảo với vật liệu thu gọn đã chọn ở chế độ phần khuyết hoặc vị trí camera khi không có hoạt động. Tắt tùy chọn để ẩn đảo ở trạng thái này. Đảo ở vị trí tùy chỉnh vẫn hiển thị. Khi các màn hình dùng chế độ khác nhau, mục cài đặt sẽ nêu tên màn hình được áp dụng.
 
+“Đảo nổi khi thu gọn” mặc định tắt. Ở phần khuyết hoặc vị trí camera, thông báo tạm thời, hạn mức và tiến độ tải xuống xuất hiện trong các viên nang ở hai bên. Mỗi bên có tối đa một viên nang. Tắt tiếng micrô là thông báo tạm thời theo mức ưu tiên của lời nhắc tạm thời và tự động thu lại sau thời lượng phản hồi hiện có. Thiết bị đang tắt tiếng không có biểu tượng thường trực. Tất cả viên nang có cùng chiều cao với viên nang tắt tiếng. Tác vụ AI chạy lâu và nội dung đa phương tiện vẫn ở đảo chính. Cả hai kiểu hiển thị hạn mức đều đặt biểu tượng của nhà cung cấp ở tâm vòng tròn. Kiểu gọn chỉ hiện vòng tròn và biểu tượng; kiểu chi tiết hiện thêm số liệu. Chiều rộng của viên nang chi tiết thay đổi theo nội dung. Thú cưng dịch ra ngoài ở bên đang đứng. Trong hiệu ứng kiểu iPhone, viên nang kéo ra khỏi đảo chính. Phần nối giãn ra, dày ở phía đảo chính và thuôn mỏng về phía viên nang, đối xứng ở hai bên, rồi thắt lại và đứt. Khi đứng yên, viên nang tách hẳn khỏi đảo chính. Khi viên nang biến mất, chuyển động diễn ra theo chiều ngược lại để nhập vào đảo chính. Các viên nang vẫn hiển thị trong ảnh chụp màn hình. Tất cả đảo nổi và phần nối tạm thời dùng chất liệu thu gọn đã chọn — đen, kính mờ hoặc Liquid Glass — bao gồm lựa chọn riêng cho từng màn hình.
+
+Trong bản dựng gỡ lỗi, `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` chèn hoạt động AI, hạn mức và tải xuống mô phỏng. Dùng `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` để xem số liệu hạn mức chi tiết. `make run` và `make update` chỉ truyền biến môi trường này cho bản dựng gỡ lỗi. Dùng `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` để lặp lại cùng đường chuyển động vào và ra, có tạm dừng giữa các giai đoạn. Có thể kết hợp với `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` để hiện số liệu hạn mức. Hiệu ứng này không thay đổi cài đặt Giảm chuyển động của macOS.
+
 ## Cửa sổ
 
 Đảo chính giữ một `.borderless + .nonactivatingPanel`:
@@ -54,7 +58,7 @@ Kệ mở trình lắng nghe HTTP khi người dùng bắt đầu chia sẻ. Tr�
 
 ## Phát hiện đa phương tiện
 
-MediaRemote cho tiêu đề, bìa, tiến độ và điều khiển. Thuộc tính đối tượng tiến trình Core Audio 14.4+ xác nhận luồng đầu ra đang chạy và ứng dụng nguồn dự phòng khi thiếu metadata. Danh sách/trạng thái dùng lắng nghe thuộc tính cùng xác minh định kỳ có giới hạn; không thu nội dung âm thanh, không xin Screen Recording/Accessibility. Nguồn tạm dừng/dừng/tắt tiếng không giữ ở vùng media.
+MediaRemote cho tiêu đề, bìa, tiến độ và điều khiển. Thuộc tính đối tượng tiến trình Core Audio 14.4+ xác nhận luồng đầu ra đang chạy và ứng dụng nguồn dự phòng khi thiếu metadata. Danh sách/trạng thái dùng lắng nghe thuộc tính cùng xác minh định kỳ có giới hạn; không thu nội dung âm thanh, không xin Screen Recording/Accessibility. Nguồn tạm dừng/dừng/tắt tiếng không giữ ở vùng media. Các bộ lắng nghe Core Audio cho danh sách tiến trình và đầu ra được đăng ký và gỡ bỏ tuần tự ngoài luồng chính, đồng thời loại bỏ kết quả từ các phiên đã cũ.
 
 ## Ghi và trộn ứng dụng
 

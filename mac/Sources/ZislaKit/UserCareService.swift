@@ -26,6 +26,12 @@ public final class UserCareService {
     }
 
     private let onReminder: (UserCareReminder) -> Void
+    private let onPreview: ((UserCareReminder, Int) -> Bool)?
+    private let previewInterval: TimeInterval?
+    private var previewPosition = 0
+    private static let previewMessages = UserCareReminder.allCases.flatMap { reminder in
+        reminder.localizationKeys(petEnabled: false).indices.map { (reminder, $0) }
+    }
     private let onClear: (_ routineOnly: Bool) -> Void
     private let chooseIndex: (Range<Int>) -> Int
     private let uptime: () -> TimeInterval
@@ -45,7 +51,9 @@ public final class UserCareService {
     public convenience init(
         presentationAllowed: @escaping () -> Bool,
         onReminder: @escaping (UserCareReminder) -> Void,
-        onClear: @escaping (_ routineOnly: Bool) -> Void
+        onClear: @escaping (_ routineOnly: Bool) -> Void,
+        previewInterval: TimeInterval? = nil,
+        onPreview: ((UserCareReminder, Int) -> Bool)? = nil
     ) {
         self.init(
             onReminder: onReminder,
@@ -56,7 +64,9 @@ public final class UserCareService {
             activity: Self.currentActivity,
             presentationAllowed: presentationAllowed,
             workspaceCenter: NSWorkspace.shared.notificationCenter,
-            distributedCenter: DistributedNotificationCenter.default()
+            distributedCenter: DistributedNotificationCenter.default(),
+            previewInterval: previewInterval,
+            onPreview: onPreview
         )
     }
 
@@ -71,11 +81,15 @@ public final class UserCareService {
         workspaceCenter: NotificationCenter,
         distributedCenter: NotificationCenter,
         chooseIndex: @escaping (Range<Int>) -> Int = { Int.random(in: $0) },
+        previewInterval: TimeInterval? = nil,
+        onPreview: ((UserCareReminder, Int) -> Bool)? = nil,
         timerFactory: @escaping (TimeInterval, @escaping @Sendable (Timer) -> Void) -> Timer = {
             Timer(timeInterval: $0, repeats: true, block: $1)
         }
     ) {
         self.onReminder = onReminder
+        self.previewInterval = previewInterval.map(UserCareInterval.normalized)
+        self.onPreview = onPreview
         self.onClear = onClear
         self.chooseIndex = chooseIndex
         self.uptime = uptime
@@ -92,13 +106,20 @@ public final class UserCareService {
         stop()
     }
 
+    public static func debugPreviewInterval(environment: [String: String], isDebugBuild: Bool) -> TimeInterval? {
+        guard isDebugBuild, let raw = environment["ZISLA_DEBUG_USER_CARE_SECONDS"],
+              let seconds = UInt64(raw), seconds > 0, seconds <= UInt64(UserCareInterval.maximumSeconds) else { return nil }
+        return TimeInterval(seconds)
+    }
+
     public func apply(settings: FeatureSettings) {
         guard settings.userCareEnabled else {
             stop()
             return
         }
-        if schedule.interval != settings.userCareReminderInterval {
-            schedule.setInterval(settings.userCareReminderInterval)
+        let interval = previewInterval ?? settings.userCareReminderInterval
+        if schedule.interval != interval {
+            schedule.setInterval(interval)
             timer?.invalidate()
             timer = nil
             onClear(true)
@@ -138,6 +159,7 @@ public final class UserCareService {
         observers.removeAll()
         interruptions.removeAll()
         schedule.reset()
+        previewPosition = 0
         onClear(false)
     }
 
@@ -164,7 +186,14 @@ public final class UserCareService {
             return
         }
         guard let reminder else { return }
-        onReminder(reminder)
+        if previewInterval != nil, let onPreview {
+            let (previewReminder, variantIndex) = Self.previewMessages[previewPosition]
+            if onPreview(previewReminder, variantIndex) {
+                previewPosition = (previewPosition + 1) % Self.previewMessages.count
+            }
+        } else {
+            onReminder(reminder)
+        }
     }
 
     private func scheduleNextTick() {

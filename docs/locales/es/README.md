@@ -16,7 +16,7 @@ Música: «Funkorama» de Kevin MacLeod · [CC BY 4.0](https://creativecommons.o
 
 ## Por qué encaja en la parte superior de tu pantalla
 
-- **Cuando lo necesitas, sin quitar el foco.** Despliégalo desde el borde superior, fíjalo cuando haga falta y sigue trabajando en la aplicación actual.
+- **Cuando lo necesitas, sin quitar el foco.** Despliégalo desde el borde superior, fíjalo cuando haga falta y sigue trabajando en la aplicación actual. «Islas flotantes en modo contraído» está desactivado de forma predeterminada y, al activarlo, muestra avisos temporales, cuotas y progreso de descargas a ambos lados de la muesca o la cámara.
 - **Un lugar para el trabajo en curso.** Consulta reproducción, tareas de IA, descargas, temporizadores, correo, estado del sistema y batería sin abrir un panel completo.
 - **Actividad de IA sin acceso a las conversaciones.** zisla solo lee eventos estructurados y metadatos locales necesarios para determinar el estado de las tareas. Nunca lee instrucciones ni el contenido de las respuestas.
 - **El control permanece local.** Los módulos, el historial del portapapeles y Acciones rápidas tienen interruptores independientes; los permisos se solicitan al usar una función por primera vez.

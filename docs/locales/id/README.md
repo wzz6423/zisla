@@ -16,7 +16,7 @@ Musik: “Funkorama” oleh Kevin MacLeod · [CC BY 4.0](https://creativecommons
 
 ## Mengapa cocok di bagian atas layar
 
-- **Sesuai kebutuhan, tanpa mengambil fokus.** Buka dari tepi atas, sematkan bila perlu, dan lanjutkan pekerjaan di aplikasi saat ini.
+- **Sesuai kebutuhan, tanpa mengambil fokus.** Buka dari tepi atas, sematkan bila perlu, dan lanjutkan pekerjaan di aplikasi saat ini. “Pulau mengambang saat diciutkan” nonaktif secara default. Aktifkan untuk menampilkan pemberitahuan sementara, kuota, dan progres unduhan pada kedua sisi notch atau kamera.
 - **Satu tempat untuk pekerjaan aktif.** Lihat media yang diputar, tugas AI, unduhan, timer, surel, status sistem, dan baterai tanpa membuka dasbor penuh.
 - **Aktivitas AI tanpa akses percakapan.** zisla hanya membaca peristiwa terstruktur dan metadata aktivitas lokal yang diperlukan untuk menentukan status tugas. Isi prompt dan jawaban tidak dibaca.
 - **Kendali tetap lokal.** Modul, riwayat papan klip, dan Tindakan Cepat memiliki sakelar terpisah; izin diminta saat fitur pertama kali digunakan.

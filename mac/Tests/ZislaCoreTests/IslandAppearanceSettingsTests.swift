@@ -28,6 +28,14 @@ struct IslandAppearanceSettingsTests {
         }
     }
 
+    @Test func collapsedBubbleSettingPreservesLegacyDefaultsAndRoundTrips() throws {
+        let legacy = try JSONDecoder().decode(FeatureSettings.self, from: Data("{}".utf8))
+        #expect(!legacy.collapsedIslandBubblesEnabled)
+        var settings = legacy
+        settings.collapsedIslandBubblesEnabled = true
+        #expect(try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(settings)) == settings)
+    }
+
     @Test(arguments: IslandEdge.allCases)
     func customPlacementReturnsAfterCameraAndNotchModes(edge: IslandEdge) throws {
         let custom = IslandPlacement(mode: .custom, edge: edge, offset: 0.23, inwardDistance: 37)

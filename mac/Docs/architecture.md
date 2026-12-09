@@ -12,6 +12,10 @@ When multiple displays are connected, Settings → General → Display Modes let
 
 In Settings → Notifications and Wellbeing, turn on “Show Island When Idle” for an island using the selected collapsed material between activities in Notch Mode or at Camera Position. Turn it off to hide the idle island. Custom-position islands stay visible. In a mixed setup, the switch names the displays it affects.
 
+“Collapsed Floating Islands” is off by default. At the notch or camera position, temporary tips, quotas and download progress appear in side capsules. Each side holds at most one capsule; microphone mute is a temporary tip that follows transient-reminder priority and automatically withdraws after the existing feedback duration. A muted device has no permanent icon. All capsules match the height of the mute capsule. Long-running AI tasks and media stay in the main island. Both quota styles center the provider’s own icon inside the ring. Compact shows the ring and icon; Detailed adds values. The detailed capsule adjusts its width to fit its contents. The pet moves outward on its occupied side. In the iPhone-style animation, a capsule pulls away from the main island, stretching a bridge that is thicker at the main island and tapers toward the capsule, mirrored on the left and right, before pinching off. It rests fully detached and reverses the motion to rejoin the main island when it disappears. Capsules remain visible in screenshots. All floating islands and temporary bridges inherit the selected collapsed material—Black, Frosted Glass or Liquid Glass—including each display’s material choice.
+
+In debug builds, `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` injects synthetic AI, quota and download activity. Use `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` for detailed quota values. `make run` and `make update` forward this environment variable only for debug builds. Use `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` to repeat the same entrance and exit sequence with a pause between phases. Combine it with `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` to show quota values. The animation does not change the macOS Reduce Motion setting.
+
 ## Window
 
 The main island keeps one `.borderless + .nonactivatingPanel`:
@@ -56,7 +60,7 @@ The [plugin system design (Simplified Chinese)](plugin-system-design.zh-CN.md) d
 
 ## Media detection
 
-MediaRemote provides the title, artwork, progress, and controls. Process-object properties from Core Audio 14.4+ confirm whether an app has an active output stream and provide a fallback source app when metadata is missing. Process lists and output state use property listeners plus bounded periodic verification; audio content is never captured, and Screen Recording or Accessibility permission is not requested. Paused, stopped, and muted sources are not kept in the media area.
+MediaRemote provides the title, artwork, progress, and controls. Process-object properties from Core Audio 14.4+ confirm whether an app has an active output stream and provide a fallback source app when metadata is missing. Process lists and output state use property listeners plus bounded periodic verification; audio content is never captured, and Screen Recording or Accessibility permission is not requested. Paused, stopped, and muted sources are not kept in the media area. Core Audio process-list and output listeners are added and removed serially off the main thread, and results from stale sessions are discarded.
 
 ## Recording and application mixing
 

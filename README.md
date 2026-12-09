@@ -16,7 +16,7 @@ Music: “Funkorama” by Kevin MacLeod · [CC BY 4.0](https://creativecommons.o
 
 ## Why it belongs at the top of your screen
 
-- **On demand, without stealing focus.** Expand it from the top edge, pin it when needed, and keep working in the current app.
+- **On demand, without stealing focus.** Expand it from the top edge, pin it when needed, and keep working in the current app. Optional “Collapsed Floating Islands” is off by default and shows temporary tips, quotas and download progress beside the notch or camera.
 - **One place for active work.** See now playing, AI tasks, downloads, timers, mail, system status, and battery details without opening a full dashboard.
 - **AI activity without conversation access.** zisla reads only structured events and local activity metadata needed to determine task state. It never reads prompts or answer bodies.
 - **Controls remain local.** Modules, clipboard history, and Quick Actions are independent switches; permissions are requested only when a feature is first used.
