@@ -50,7 +50,7 @@ struct SystemAVControlsView: View {
                         .foregroundStyle(muted ? Color.zislaWarning : .primary)
                         .frame(width: 26, height: 22)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                 .accessibilityLabel(AppLocalization.text(muted ? "取消静音" : "静音"))
                 .help(AppLocalization.text(muted ? "取消静音" : "静音"))
                 .disabled(!output.canSetMute)
@@ -92,7 +92,7 @@ struct SystemAVControlsView: View {
                         .foregroundStyle(input.isMuted ? Color.zislaWarning : .primary)
                         .frame(width: 26, height: 22)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                 .accessibilityLabel(AppLocalization.text(input.isMuted ? "取消静音" : "静音"))
                 .help(AppLocalization.text(input.isMuted ? "取消静音" : "静音"))
                 .disabled(!input.canSetMute)

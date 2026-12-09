@@ -232,6 +232,7 @@ struct CompactStatusBarView: View {
         .ignoresSafeArea(edges: .top)
         .environment(\.colorScheme, .dark)
         .environment(\.mediaVisualizationStyle, settingsStore.settings.mediaVisualizationStyle)
+        .environment(\.islandControlStyle, settingsStore.settings.islandControlStyle)
         .simultaneousGesture(
             DragGesture(minimumDistance: CompactStatusBarSwipeRecognizer.minimumDistance)
                 .onEnded { gesture in

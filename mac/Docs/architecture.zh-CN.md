@@ -70,6 +70,8 @@ MediaRemote 提供曲名、封面、进度和控制；Core Audio 14.4+ 的进程
 
 ## 材质
 
+在「设置 → 通用 → 灵动岛样式」中，「灵动岛风格」可选「拟物」或「扁平」（默认）；拟物仅为岛内按钮添加柔和渐变和浅阴影，高光保持低强度。
+
 macOS 26 使用单层 SwiftUI `glassEffect`；macOS 14/15 使用单层 `NSVisualEffectView`。系统开启“降低透明度”后改用实体背景。岛面不会叠加多层 blur/material。
 
 ## 下载安全边界

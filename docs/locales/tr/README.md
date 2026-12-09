@@ -118,6 +118,7 @@ swift run zisla
 
 ## İşinizi bölmemek için tasarlandı
 
+- Ayarlar → Genel → Dynamic Island Stili bölümündeki “Dynamic Island Görünümü”, “Gerçekçi” veya “Düz” (varsayılan) seçeneklerini sunar; Gerçekçi yalnızca ada düğmelerine yumuşak geçişler, hafif gölgeler ve düşük yoğunluklu parlamalar ekler.
 - Mevcut uygulamayı etkinleştirmeden veya odağını almadan birden çok ekranı, Spaces'ı ve normal tam ekran uygulamalarını destekler.
 - Birden çok ekran bağlıyken Ayarlar → Genel → Ekran Modları bölümünde her ekran için Dynamic Island modu (kamera veya özel konum), çentik modu ya da gizleme seçilebilir. Tek ekranda bu ayar gizlenir ve genel görünüm kullanılır; yeniden bağlanınca her ekranın kayıtlı yapılandırması geri yüklenir. Genişletme, hızlı işlemler, kayıt ve geçici mesajlar yalnızca kendi ekranlarındaki adanın yerini alır. Etkinlik bildirimlerinin görüneceği ekranları ayrıca seçebilirsiniz. Adanın göründüğü her ekran için daraltılmış durumun malzemesini ayrı seçin: siyah, buzlu cam veya Liquid Glass. Ayrı malzeme seçilmeyen ekranlar genel malzemeyi kullanır.
 - Ayarlar → Bildirimler ve Sağlık bölümünde “Boştayken adayı göster” seçeneğini açın. Etkinlik olmadığında çentik modunda veya kamera konumunda daraltılmış durum için seçilen malzemeyle bir ada görünür. Boştaki adayı gizlemek için seçeneği kapatın. Özel konumdaki adalar görünür kalır. Ekranlar farklı modlar kullanıyorsa ayar, hangi ekranlarda geçerli olduğunu gösterir.

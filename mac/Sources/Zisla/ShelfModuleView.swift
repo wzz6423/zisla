@@ -11,6 +11,7 @@ struct ShelfModuleView: View {
     @StateObject private var dropState = FileDropState()
     @State private var searchText = ""
     @State private var selection = FileShelfSelection()
+    @Environment(\.islandControlStyle) private var controlStyle
 
     nonisolated static let categorySelectionCornerRadius: CGFloat = IslandSurfaceGeometry.moduleInnerCornerRadius
 
@@ -54,7 +55,7 @@ struct ShelfModuleView: View {
                         Label(AppLocalization.text("记录便签"), systemImage: "square.and.pencil")
                             .font(.system(size: 10, weight: .medium))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
 
                     Button {
                         model.pasteFilesToShelf()
@@ -66,7 +67,7 @@ struct ShelfModuleView: View {
                                 .font(.system(size: 10, weight: .medium))
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                     .help(AppLocalization.text("粘贴内容到中转站"))
                     .keyboardShortcut(noteEditor.isPresented ? nil : KeyboardShortcut("v", modifiers: .command))
 
@@ -78,7 +79,7 @@ struct ShelfModuleView: View {
                                   systemImage: selection.isSelecting ? "checkmark" : "checkmark.circle")
                                 .font(.system(size: 10, weight: .medium))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                         .accessibilityIdentifier("shelf.selectionMode")
                     }
 
@@ -93,7 +94,7 @@ struct ShelfModuleView: View {
                                     .font(.system(size: 10, weight: .medium))
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                         .help(AppLocalization.text("全部发送到随记"))
 
                         Button {
@@ -106,7 +107,7 @@ struct ShelfModuleView: View {
                                     .font(.system(size: 10, weight: .medium))
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                         .help(AppLocalization.text("复制全部内容"))
 
                         Button {
@@ -119,7 +120,7 @@ struct ShelfModuleView: View {
                                     .font(.system(size: 10, weight: .medium))
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                         .help(AppLocalization.text("系统分享"))
 
                         Button {
@@ -132,7 +133,7 @@ struct ShelfModuleView: View {
                                     .font(.system(size: 10, weight: .medium))
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                         .help(AppLocalization.text("在 Finder 中显示"))
                         .disabled(!model.shelf.items.contains { $0.text == nil })
 
@@ -168,7 +169,7 @@ struct ShelfModuleView: View {
                         Text(AppLocalization.text("正在处理…")).font(.system(size: 10))
                         Spacer()
                         Button(AppLocalization.text("取消"), action: contextActions.cancel)
-                            .buttonStyle(.plain)
+                            .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                             .disabled(!contextActions.isCancellable)
                     }
                     .padding(.horizontal, 10)
@@ -293,7 +294,7 @@ struct ShelfModuleView: View {
                 .fixedSize()
                 .disabled(selection.ids.isEmpty || contextActions.isProcessing)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
         .font(.system(size: 10, weight: .medium))
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
@@ -443,7 +444,7 @@ struct ShelfModuleView: View {
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
             }
         }
         .padding(.horizontal, 10)
@@ -473,15 +474,17 @@ struct ShelfModuleView: View {
                         .padding(.horizontal, 8)
                         .frame(height: ShelfDropPresetBar.chipHeight)
                         .background {
-                            if isSelected {
-                                RoundedRectangle(cornerRadius: Self.categorySelectionCornerRadius, style: .continuous)
-                                    .fill(Color.fillCard)
-                                    .shadow(color: Color.black.opacity(0.15), radius: 2, x: 0, y: 1)
+                            if isSelected || controlStyle == .skeuomorphic {
+                                IslandButtonSurface(
+                                    shape: RoundedRectangle(cornerRadius: Self.categorySelectionCornerRadius, style: .continuous),
+                                    fill: isSelected ? Color.fillCard : Color.fillControl
+                                )
+                                .shadow(color: Color.black.opacity(isSelected && controlStyle == .flat ? 0.15 : 0), radius: 2, x: 0, y: 1)
                             }
                         }
                         .contentShape(RoundedRectangle(cornerRadius: Self.categorySelectionCornerRadius, style: .continuous))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IslandPlainButtonStyle())
                     .disabled(count == 0 && category != .all)
                     .opacity(count == 0 && category != .all ? 0.4 : 1)
                 }
@@ -539,9 +542,11 @@ struct ShelfModuleView: View {
                     .labelStyle(.titleAndIcon)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
+                    .background {
+                        IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 6, style: .continuous), fill: Color.fillCard)
+                    }
             }
-            .buttonStyle(.plain)
-            .background(Color.fillCard)
+            .buttonStyle(IslandPlainButtonStyle())
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             .help(AppLocalization.text("从剪贴板共享（文件或文字）"))
         }
@@ -719,6 +724,7 @@ struct ShelfMenuAction {
 
 struct ShelfItemView: View {
     @Environment(\.islandMenuTracking) private var trackMenu
+    @Environment(\.islandControlStyle) private var controlStyle
     var item: FileShelfItem
     var onOpen: () -> Void
     var onCopy: () -> Void
@@ -819,13 +825,15 @@ struct ShelfItemView: View {
                                 .lineLimit(1)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)
-                                .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                                .background {
+                                    IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 4, style: .continuous), fill: Color.fillCard)
+                                }
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                        .strokeBorder(Color.strokeCard, lineWidth: 0.5)
+                                        .strokeBorder(controlStyle == .flat ? Color.strokeCard : .clear, lineWidth: 0.5)
                                 )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(IslandPlainButtonStyle())
                         .layoutPriority(1)
                         .help(AppLocalization.text("继续编辑"))
                     }
@@ -909,7 +917,7 @@ struct ShelfItemView: View {
                 .frame(width: 24, height: 24)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
         .help(AppLocalization.text("移除"))
     }
 

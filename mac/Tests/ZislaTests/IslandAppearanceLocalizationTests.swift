@@ -5,6 +5,7 @@ import ZislaCore
 
 struct IslandAppearanceLocalizationTests {
     static let keys: Set<String> = [
+        "灵动岛风格", "拟物", "扁平",
         "灵动岛展开材质", "灵动岛收起材质", "选择贴边刘海或悬浮药丸", "刘海模式", "灵动岛模式", "灵动岛位置",
         "摄像头位置居中对齐菜单栏；其他位置可拖动到屏幕四边", "摄像头位置", "其他位置", "调整位置",
         "显示器模式", "在该屏幕不显示",
@@ -50,7 +51,7 @@ struct IslandAppearanceLocalizationTests {
         #expect(AppLocalization.string("摄像头位置", language: .arabic) != "摄像头位置")
         #expect(AppLanguage.arabic.isRightToLeft)
         let items = SettingsSearchIndex.items(settings: .default, displayCount: 1)
-        for title in ["灵动岛样式", "灵动岛展开材质", "灵动岛收起材质", "音乐动效"] {
+        for title in ["灵动岛样式", "灵动岛风格", "灵动岛展开材质", "灵动岛收起材质", "音乐动效"] {
             #expect(items.contains { $0.title == title })
         }
     }

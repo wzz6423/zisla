@@ -8,6 +8,7 @@ struct AgendaModuleView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var calendar: CalendarService
     @StateObject private var selection = AgendaSelectionState()
+    @Environment(\.islandControlStyle) private var controlStyle
 
     init(model: AppModel, calendar: CalendarService) {
         self.model = model
@@ -141,6 +142,7 @@ struct AgendaModuleView: View {
                 }
             }
             .padding(environment.layoutDirection == .rightToLeft ? .leading : .trailing, 2)
+            .environment(\.islandControlStyle, environment.islandControlStyle)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading))
         }
     }
@@ -309,7 +311,7 @@ struct AgendaModuleView: View {
                             .font(.system(size: 9, weight: .bold))
                             .frame(width: 20, height: 20)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                     .help(AppLocalization.text("新增日程或提醒"))
                 }
                 Text(selection.selectedDay, format: .dateTime.month(.abbreviated).day())
@@ -339,7 +341,7 @@ struct AgendaModuleView: View {
                     Button(AppLocalization.text("重新读取")) {
                         Task { await calendar.refresh(referenceDate: selection.selectedDay) }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(IslandBorderedButtonStyle())
                     .controlSize(.mini)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -386,13 +388,13 @@ struct AgendaModuleView: View {
                     .frame(maxWidth: .infinity)
                     .frame(height: 26)
                     .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(dayBackground(isSelected: isSelected, isToday: isToday))
+                        IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 6, style: .continuous),
+                                            fill: dayBackground(isSelected: isSelected, isToday: isToday))
                     )
                     .overlay {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .strokeBorder(
-                                isToday && !isSelected
+                                isToday && !isSelected && controlStyle == .flat
                                     ? Color.primary.opacity(0.28)
                                     : Color.clear,
                                 lineWidth: 1
@@ -400,7 +402,7 @@ struct AgendaModuleView: View {
                     }
                     .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle())
                 .accessibilityLabel(dayAccessibilityLabel(day, isToday: isToday, calendar: calendar))
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
@@ -433,7 +435,7 @@ struct AgendaModuleView: View {
                         .font(.system(size: 11, weight: .semibold))
                         .frame(width: 20, height: 20)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                 .help(AppLocalization.text("加入会议"))
                 .accessibilityLabel(AppLocalization.text("加入会议"))
                 if model.settingsStore.settings.contextNotesEnabled, let identity = event.eventIdentity {
@@ -450,7 +452,7 @@ struct AgendaModuleView: View {
                         .font(.system(size: 11, weight: .semibold))
                         .frame(width: 20, height: 20)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                 .foregroundStyle(Color.zislaSuccess)
                 .help(event.isCompleted ? AppLocalization.text("标记未完成") : AppLocalization.text("标记完成"))
             }
@@ -462,7 +464,7 @@ struct AgendaModuleView: View {
                         .font(.system(size: 10, weight: .semibold))
                         .frame(width: 20, height: 20)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                 .foregroundStyle(.secondary)
                 .help(AppLocalization.text("删除"))
             }

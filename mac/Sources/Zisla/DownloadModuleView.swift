@@ -98,7 +98,7 @@ struct DownloadModuleView: View {
                         .fitsSingleLine()
                         .frame(minWidth: 76)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(IslandBorderedButtonStyle())
                 .controlSize(.small)
                 .frame(height: 28)
                 .disabled(model.downloadURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -141,7 +141,7 @@ struct DownloadModuleView: View {
                 .fitsSingleLine()
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(IslandBorderedButtonStyle())
         .frame(width: 292, height: 28, alignment: .leading)
         .disabled(!model.canSelectDownloadFormats)
         .help(
@@ -170,7 +170,7 @@ struct DownloadModuleView: View {
             Label(browserCookiePickerTitle, systemImage: "lock.shield")
                 .fitsSingleLine()
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(IslandBorderedButtonStyle())
         .fixedSize(horizontal: true, vertical: false)
         .frame(height: 28)
     }
@@ -281,7 +281,7 @@ struct DownloadModuleView: View {
                     Button(AppLocalization.text("在 Finder 中显示")) {
                         NSWorkspace.shared.activateFileViewerSelecting([url])
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(IslandBorderedButtonStyle())
                     .controlSize(.small)
                 }
                 .font(.system(size: 10, weight: .medium))
@@ -308,7 +308,7 @@ struct DownloadModuleView: View {
                                 systemImage: "arrow.clockwise"
                             )
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(IslandBorderedButtonStyle())
                         .controlSize(.mini)
                         .disabled(model.downloadBrowserCookieSource == nil)
                     }

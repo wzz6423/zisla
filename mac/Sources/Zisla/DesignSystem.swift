@@ -112,11 +112,29 @@ private struct IslandVisualStyleKey: EnvironmentKey {
     static let defaultValue: IslandVisualStyle = .frosted
 }
 
+private struct IslandControlStyleKey: EnvironmentKey {
+    static let defaultValue: IslandControlStyle = .flat
+}
+
+private struct IslandControlPressedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 private struct MediaVisualizationStyleKey: EnvironmentKey {
     static let defaultValue: MediaVisualizationStyle = .waveform
 }
 
 extension EnvironmentValues {
+    var islandControlStyle: IslandControlStyle {
+        get { self[IslandControlStyleKey.self] }
+        set { self[IslandControlStyleKey.self] = newValue }
+    }
+
+    var islandControlPressed: Bool {
+        get { self[IslandControlPressedKey.self] }
+        set { self[IslandControlPressedKey.self] = newValue }
+    }
+
     var mediaVisualizationStyle: MediaVisualizationStyle {
         get { self[MediaVisualizationStyleKey.self] }
         set { self[MediaVisualizationStyleKey.self] = newValue }
@@ -323,6 +341,32 @@ struct Hairline: View {
     }
 }
 
+struct IslandButtonSurface<Surface: InsettableShape>: View {
+    let shape: Surface
+    let fill: Color
+    @Environment(\.islandControlStyle) private var style
+    @Environment(\.islandControlPressed) private var isPressed
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        shape.fill(fill)
+            .overlay {
+                if style == .skeuomorphic {
+                    shape.fill(LinearGradient(
+                        colors: isPressed
+                            ? [.black.opacity(0.12), .white.opacity(0.025)]
+                            : [.white.opacity(0.06), .clear, .black.opacity(0.10)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ))
+                    .opacity(isEnabled ? 1 : 0.4)
+                }
+            }
+            .shadow(color: .black.opacity(style == .skeuomorphic && !isPressed && isEnabled ? 0.2 : 0),
+                    radius: 2, y: 1)
+    }
+}
+
 // MARK: - Icon button (unified implementation)
 
 /// Unified visual label for circular icon buttons; can be used directly as `IconButton`'s
@@ -359,7 +403,11 @@ struct IconButtonLabel: View {
                 isActive ? (activeColor ?? Color.accentColor) : (dimmedWhenInactive ? .secondary : .primary)
             )
             .frame(width: size.dimension, height: size.dimension)
-            .background(backgroundFill)
+            .background {
+                if isActive ? showsActiveBackground : showsInactiveBackground {
+                    IslandButtonSurface(shape: Circle(), fill: backgroundFill)
+                }
+            }
             .clipShape(Circle())
             .contentShape(Circle())
             .clipped()

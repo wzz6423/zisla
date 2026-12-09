@@ -6,6 +6,26 @@ import Testing
 
 struct FeatureSettingsStoreTests {
     @Test @MainActor
+    func islandControlStyleSurvivesReloadAndResetWithoutChangingOtherSettings() throws {
+        let suite = "Zisla.IslandControlStyle.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(Data(#"{"mediaEnabled":false}"#.utf8), forKey: "feature-settings-v1")
+        let store = FeatureSettingsStore(defaults: defaults)
+        #expect(store.settings.islandControlStyle == .flat)
+        for style in IslandControlStyle.allCases {
+            store.settings.islandControlStyle = style
+            store.flushPendingChanges()
+            let reopened = FeatureSettingsStore(defaults: defaults)
+            #expect(reopened.settings.islandControlStyle == style)
+            #expect(!reopened.settings.mediaEnabled)
+        }
+        store.reset()
+        store.flushPendingChanges()
+        #expect(FeatureSettingsStore(defaults: defaults).settings.islandControlStyle == .flat)
+    }
+
+    @Test @MainActor
     func commandPaletteDefaultsAndExplicitChoicesSurviveReloadAndReset() throws {
         let suite = "Zisla.CommandPalette.Defaults.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))

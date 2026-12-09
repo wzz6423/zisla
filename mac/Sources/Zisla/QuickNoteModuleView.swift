@@ -99,7 +99,7 @@ struct QuickNoteModuleView: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
             Button(AppLocalization.text("重试")) { Task { await service.refresh() } }
-                .buttonStyle(.bordered)
+                .buttonStyle(IslandBorderedButtonStyle())
                 .controlSize(.mini)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

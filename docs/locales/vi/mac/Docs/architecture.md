@@ -68,6 +68,8 @@ Xuất MP4 vẫn hoàn tất khi âm thanh kết thúc trước video, giữ ngu
 
 ## Vật liệu
 
+Trong Cài đặt → Chung → Kiểu Dynamic Island, “Phong cách Dynamic Island” có “Mô phỏng vật thật” hoặc “Phẳng” (mặc định); kiểu mô phỏng vật thật chỉ thêm chuyển màu nhẹ nhàng, bóng đổ mỏng và điểm sáng cường độ thấp cho các nút trong đảo.
+
 macOS 26 một lớp SwiftUI `glassEffect`, 14/15 một lớp `NSVisualEffectView`. Reduce Transparency đổi nền đục, không chồng nhiều blur/vật liệu.
 
 ## Giới hạn an toàn tải

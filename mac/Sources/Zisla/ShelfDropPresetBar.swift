@@ -56,7 +56,7 @@ private struct ShelfDropPresetTarget: View {
     private var target: some View {
         if canApplyToSelection {
             Button(action: action) { label }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle())
                 .disabled(busy)
         } else {
             label.opacity(busy ? 0.5 : 1)
@@ -73,7 +73,13 @@ private struct ShelfDropPresetTarget: View {
         .font(.system(size: 11, weight: .medium))
         .padding(.horizontal, 8)
         .frame(height: ShelfDropPresetBar.chipHeight)
-        .background(targeted && !busy ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.09), in: shape)
+        .background {
+            if canApplyToSelection {
+                IslandButtonSurface(shape: shape, fill: targeted && !busy ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.09))
+            } else {
+                shape.fill(targeted && !busy ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.09))
+            }
+        }
         .contentShape(shape)
     }
 }

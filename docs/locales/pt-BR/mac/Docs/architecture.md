@@ -68,6 +68,8 @@ Trocar o indicador de volume e brilho exige Monitoramento de Entrada e Acessibil
 
 ## Materiais
 
+Em Ajustes → Geral → Estilo da Dynamic Island, “Aparência da Dynamic Island” oferece “Esqueumórfico” ou “Plano” (padrão); o modo esqueumórfico adiciona apenas aos botões da ilha gradientes suaves, sombras leves e reflexos de baixa intensidade.
+
 macOS 26 usa uma única camada SwiftUI `glassEffect`; macOS 14/15 usa uma única camada `NSVisualEffectView`. Reduzir Transparência muda para um fundo opaco. A ilha não empilha várias camadas de desfoque ou material.
 
 ## Limite de segurança de downloads

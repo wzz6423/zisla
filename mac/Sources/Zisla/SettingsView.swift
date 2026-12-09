@@ -3079,6 +3079,19 @@ struct SettingsView: View {
                     }
                     rowDivider
                 }
+                settingRow(symbol: "circle.lefthalf.filled", title: "灵动岛风格", detail: "") {
+                    IslandOutlinedPicker(
+                        selection: Binding(
+                            get: { settingsStore.settings.islandControlStyle },
+                            set: { settingsStore.settings.islandControlStyle = $0 }
+                        ),
+                        options: IslandControlStyle.allCases,
+                        title: { AppLocalization.string($0.title, locale: locale) },
+                        selectionID: "island-control-style",
+                        width: 220
+                    )
+                }
+                rowDivider
                 settingRow(
                     symbol: "rectangle.on.rectangle.angled",
                     title: "灵动岛展开材质",

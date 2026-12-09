@@ -58,6 +58,7 @@ private enum ClipboardAdditionPresentation: Equatable {
 
 struct ClipboardHistoryModuleView: View {
     @ObservedObject private var store: ClipboardHistoryStore
+    @Environment(\.islandControlStyle) private var controlStyle
     @State private var filter: ClipboardFilter = .all
     @State private var categoryFilter: FileShelfCategory = .all
     @State private var grouping: ClipboardHistoryGrouping = .none
@@ -185,7 +186,7 @@ struct ClipboardHistoryModuleView: View {
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                 }
             }
             .padding(.horizontal, 10)
@@ -267,7 +268,7 @@ struct ClipboardHistoryModuleView: View {
                         Image(systemName: "chevron.left")
                             .frame(width: 24, height: 22)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                     .disabled(!store.canLoadPreviousPage)
                     .help(AppLocalization.text("上一页"))
 
@@ -289,7 +290,7 @@ struct ClipboardHistoryModuleView: View {
                         Image(systemName: "chevron.right")
                             .frame(width: 24, height: 22)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                     .disabled(!store.canLoadNextPage)
                     .help(AppLocalization.text("下一页"))
                 }
@@ -427,7 +428,7 @@ struct ClipboardHistoryModuleView: View {
                         .font(.system(size: 10, weight: .semibold))
                         .frame(width: 22, height: 22)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                 .foregroundStyle(.secondary)
                 .help(AppLocalization.text("取消"))
             }
@@ -457,7 +458,7 @@ struct ClipboardHistoryModuleView: View {
                 Button(AppLocalization.text("取消"), action: dismissAddition)
                     .controlSize(.small)
                 Button(AppLocalization.text("添加"), action: addDraftText)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(IslandBorderedButtonStyle(prominent: true))
                     .controlSize(.small)
                     .disabled(draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
@@ -482,7 +483,7 @@ struct ClipboardHistoryModuleView: View {
                 .padding(.vertical, 6)
                 .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
     }
 
     private func dismissAddition() {
@@ -597,7 +598,7 @@ struct ClipboardHistoryModuleView: View {
                 } label: {
                     filterBarLabel(AppLocalization.text("按应用"), symbol: "app", isSelected: grouping == .sourceApp)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle())
                 .accessibilityIdentifier("clipboardHistory.grouping")
                 .accessibilityLabel(AppLocalization.text("按应用"))
                 .accessibilityValue(AppLocalization.text(grouping.title))
@@ -613,7 +614,7 @@ struct ClipboardHistoryModuleView: View {
                         filterBarLabel(category.title, symbol: category.symbol,
                                        count: category == .all ? nil : count, isSelected: isSelected)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IslandPlainButtonStyle())
                     .foregroundStyle(hasItems ? .primary : .tertiary)
                     .disabled(!hasItems)
                     .accessibilityIdentifier("clipboardHistory.category." + category.rawValue)
@@ -638,10 +639,10 @@ struct ClipboardHistoryModuleView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background {
-            if isSelected {
-                RoundedRectangle(cornerRadius: 999, style: .continuous)
-                    .fill(Color.fillCard)
-                    .shadow(color: Color.black.opacity(0.15), radius: 2, x: 0, y: 1)
+            if isSelected || controlStyle == .skeuomorphic {
+                IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 999, style: .continuous),
+                                    fill: isSelected ? Color.fillCard : Color.fillControl)
+                    .shadow(color: Color.black.opacity(isSelected && controlStyle == .flat ? 0.15 : 0), radius: 2, x: 0, y: 1)
             }
         }
     }
@@ -658,6 +659,7 @@ struct ClipboardHistoryModuleView: View {
 private struct ClipboardFilterSegmentedControl: View {
     @Binding var selection: ClipboardFilter
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandControlStyle) private var controlStyle
     @Namespace private var selectionNamespace
 
     var body: some View {
@@ -687,13 +689,14 @@ private struct ClipboardFilterSegmentedControl: View {
                     .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                     .background {
                         if isActive {
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(Color.fillCard)
-                                .shadow(color: Color.black.opacity(0.15), radius: 2, x: 0, y: 1)
+                            IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 5, style: .continuous), fill: Color.fillCard)
+                                .shadow(color: Color.black.opacity(controlStyle == .flat ? 0.15 : 0), radius: 2, x: 0, y: 1)
                                 .matchedGeometryEffect(
                                     id: "clipboard-filter-selection",
                                     in: selectionNamespace
                                 )
+                        } else if controlStyle == .skeuomorphic {
+                            IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 5, style: .continuous), fill: Color.fillControl)
                         }
                     }
                 }
@@ -764,7 +767,7 @@ private struct ClipboardHistoryItemRow: View, Equatable {
                 .padding(.horizontal, 6)
                 .padding(.vertical, 4)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
             .foregroundStyle(.secondary)
             .help(AppLocalization.text("发送到随记"))
 
@@ -781,7 +784,7 @@ private struct ClipboardHistoryItemRow: View, Equatable {
                 .padding(.horizontal, 6)
                 .padding(.vertical, 4)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
             .foregroundStyle(item.isPinned ? Color.accentColor : .secondary)
             .help(item.isPinned ? AppLocalization.text("移出常用") : AppLocalization.text("设为常用"))
 
@@ -797,7 +800,7 @@ private struct ClipboardHistoryItemRow: View, Equatable {
                 .padding(.horizontal, 6)
                 .padding(.vertical, 4)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
             .foregroundStyle(.secondary)
             .help(AppLocalization.text("删除"))
         }

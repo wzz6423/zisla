@@ -68,6 +68,8 @@ Le remplacement de l’indicateur de volume et de luminosité exige Surveillance
 
 ## Matériaux
 
+Dans Réglages → Général → Style Dynamic Island, « Apparence de Dynamic Island » propose « Skeuomorphique » ou « Plat » (par défaut) ; le mode skeuomorphique ajoute uniquement aux boutons de l’îlot des dégradés doux, des ombres légères et des reflets discrets.
+
 macOS 26 utilise une seule couche SwiftUI `glassEffect` ; macOS 14/15 utilisent une seule couche `NSVisualEffectView`. Réduire la transparence active un fond opaque. L'îlot n'empile pas plusieurs couches de flou ou de matériau.
 
 ## Limite de sécurité des téléchargements

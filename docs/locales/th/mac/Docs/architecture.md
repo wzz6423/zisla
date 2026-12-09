@@ -68,6 +68,8 @@ MediaRemote ให้ชื่อ ปก progress และ controls Core Audio 
 
 ## วัสดุ
 
+ใน การตั้งค่า → ทั่วไป → รูปแบบ Dynamic Island ตัวเลือก “ลักษณะ Dynamic Island” มี “เลียนแบบของจริง” หรือ “แบบแบน” (ค่าเริ่มต้น) โดยแบบเลียนแบบของจริงเพิ่มเฉพาะการไล่สีที่นุ่มนวล เงาบางเบา และไฮไลต์ความเข้มต่ำให้ปุ่มภายในเกาะเท่านั้น
+
 macOS 26 SwiftUI `glassEffect` ชั้นเดียว; 14/15 `NSVisualEffectView` ชั้นเดียว Reduce Transparency เปลี่ยนทึบ ไม่ซ้อน blur/material หลายชั้น
 
 ## ขอบเขตความปลอดภัยดาวน์โหลด

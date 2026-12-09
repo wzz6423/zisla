@@ -540,7 +540,7 @@ struct SystemMonitorView: View {
                             .font(.system(size: 10))
                             .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                     .help(AppLocalization.text("拷贝"))
                 }
             }
@@ -548,15 +548,17 @@ struct SystemMonitorView: View {
     }
 
     private func miniActionButton(_ title: String, help: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .buttonStyle(.plain)
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(Color.fillControl)
-            .clipShape(Capsule())
-            .help(help)
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background { IslandButtonSurface(shape: Capsule(), fill: Color.fillControl) }
+                .clipShape(Capsule())
+        }
+        .buttonStyle(IslandPlainButtonStyle())
+        .help(help)
     }
 
     private func releaseMemory() {

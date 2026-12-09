@@ -68,6 +68,8 @@ Per sostituire l’indicatore di volume e luminosità servono Monitoraggio input
 
 ## Materiali
 
+In Impostazioni → Generale → Stile Dynamic Island, «Aspetto di Dynamic Island» offre «Scheumorfico» o «Piatto» (predefinito); lo stile scheumorfico aggiunge solo ai pulsanti dell’isola sfumature morbide, ombre leggere e riflessi poco intensi.
+
 macOS 26 usa un singolo livello SwiftUI `glassEffect`; macOS 14/15 usano un singolo livello `NSVisualEffectView`. Riduci trasparenza attiva uno sfondo opaco. L'isola non sovrappone più livelli di sfocatura o materiale.
 
 ## Limiti di sicurezza dei download

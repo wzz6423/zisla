@@ -7,8 +7,9 @@ import ZislaKit
 
 @MainActor
 struct ToolboxTimerLayoutTests {
-    @Test(arguments: [0, 1, 2, 4])
-    func timerCountKeepsTheOriginalLeftWidthAndRightActionsPosition(additionalTimers: Int) async throws {
+    @Test(arguments: [0, 1, 2, 4], IslandControlStyle.allCases)
+    func timerCountKeepsTheOriginalLeftWidthAndRightActionsPosition(additionalTimers: Int,
+                                                                    style: IslandControlStyle) async throws {
         let fixture = try Fixture()
         defer { fixture.close() }
         for _ in 0..<additionalTimers { fixture.service.addCountdown() }
@@ -18,7 +19,7 @@ struct ToolboxTimerLayoutTests {
             Text("Tools")
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("toolbox.layout.right")
-        }, size: CGSize(width: 776, height: 136))
+        }.environment(\.islandControlStyle, style), size: CGSize(width: 776, height: 136))
         await fixture.layout()
         let scroll = try #require(Self.scrollView(in: host))
         let right = try #require(Self.element("toolbox.layout.right", in: host) as? any NSAccessibilityElementProtocol)

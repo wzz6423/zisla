@@ -68,6 +68,8 @@ Die Ersatzanzeige für Lautstärke und Helligkeit benötigt Eingabeüberwachung 
 
 ## Materialien
 
+Unter Einstellungen → Allgemein → Dynamic Island-Stil bietet „Dynamic Island-Optik“ die Optionen „Skeuomorph“ und „Flach“ (Standard); „Skeuomorph“ verleiht nur den Insel-Buttons sanfte Verläufe, leichte Schatten und dezente Glanzlichter.
+
 macOS 26 nutzt eine einzelne SwiftUI-`glassEffect`-Ebene; macOS 14/15 nutzen eine einzelne `NSVisualEffectView`. Transparenzreduzierung schaltet auf einen undurchsichtigen Hintergrund um. Die Insel stapelt keine mehreren Unschärfe- oder Materialebenen.
 
 ## Sicherheitsgrenze für Downloads

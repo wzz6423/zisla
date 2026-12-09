@@ -363,6 +363,7 @@ struct IslandRootView: View {
                 .animation(reduceMotion ? nil : ZislaMotion.surfaceResize, value: surfaceSize)
                 .environment(\.colorScheme, .dark)
                 .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
+                .environment(\.islandControlStyle, settingsStore.settings.islandControlStyle)
                 .environment(\.mediaVisualizationStyle, settingsStore.settings.mediaVisualizationStyle)
                 .contentShape(IslandSilhouette(
                     topCornerRadius: islandLayoutStyle == .pill
@@ -473,7 +474,7 @@ struct IslandRootView: View {
             .foregroundStyle(.primary)
             .padding(.horizontal, 10)
             .frame(height: 28)
-            .background(Color.fillControl, in: Capsule())
+            .background { IslandButtonSurface(shape: Capsule(), fill: Color.fillControl) }
         }
         .buttonStyle(PressableStyle())
         .help(AppLocalization.text("按时间范围查看 CPU、GPU、内存、硬盘、风扇与网络的趋势"))
@@ -1072,8 +1073,8 @@ private struct BackgroundSoundControl: View {
         .padding(.trailing, 6)
         .frame(height: 28)
         .background(
-            Capsule()
-                .fill(service.isPlaying ? Color.accentColor.opacity(0.16) : Color.fillControl)
+            IslandButtonSurface(shape: Capsule(),
+                                fill: service.isPlaying ? Color.accentColor.opacity(0.16) : Color.fillControl)
         )
         .animation(ZislaMotion.selection, value: service.isPlaying)
     }
@@ -1176,6 +1177,7 @@ private struct NavMonitorStrip: View {
 
 private struct ModuleSelector: View {
     @ObservedObject var model: AppModel
+    @Environment(\.islandControlStyle) private var controlStyle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var selectionNamespace
 
@@ -1201,8 +1203,15 @@ private struct ModuleSelector: View {
                 .buttonStyle(PressableStyle(hoverScale: 1.08))
                 .background {
                     if isSelected {
-                        MotionFocusLens(cornerRadius: 8)
-                            .matchedGeometryEffect(id: "module-selection", in: selectionNamespace)
+                        Group {
+                            if controlStyle == .skeuomorphic {
+                                IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 8, style: .continuous),
+                                                    fill: Color.fillControl)
+                            } else {
+                                MotionFocusLens(cornerRadius: 8)
+                            }
+                        }
+                        .matchedGeometryEffect(id: "module-selection", in: selectionNamespace)
                     }
                 }
                 .help(AppLocalization.text(module.title))

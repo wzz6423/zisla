@@ -45,9 +45,11 @@ struct ToolboxModuleView: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: Metrics.controlHeight)
                         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .background {
+                            IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 8, style: .continuous), fill: Color.fillCard)
+                        }
                 }
-                .buttonStyle(.plain)
-                .background(Color.fillCard)
+                .buttonStyle(IslandPlainButtonStyle())
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .help(AppLocalization.text("全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出"))
 
@@ -66,9 +68,11 @@ struct ToolboxModuleView: View {
                     .frame(maxWidth: .infinity)
                     .frame(height: Metrics.controlHeight)
                     .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background {
+                        IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 8, style: .continuous), fill: Color.fillCard)
+                    }
                 }
-                .buttonStyle(.plain)
-                .background(Color.fillCard)
+                .buttonStyle(IslandPlainButtonStyle())
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .help(
                     model.screenCleaning.isKeyboardCleaning
@@ -263,11 +267,14 @@ struct ToolboxModuleView: View {
                     .fitsSingleLine()
                     .frame(maxWidth: .infinity)
                     .frame(height: Metrics.controlHeight)
-                    .background(isOn ? Color.accentColor.opacity(0.2) : Color.fillControl)
+                    .background {
+                        IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 8, style: .continuous),
+                                            fill: isOn ? Color.accentColor.opacity(0.2) : Color.fillControl)
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(IslandPlainButtonStyle())
             .disabled(isDisabled)
             .help(help)
         }
@@ -306,9 +313,11 @@ struct ToolboxModuleView: View {
                     .frame(maxWidth: .infinity)
                     .frame(height: Metrics.controlHeight)
                     .contentShape(shape)
+                    .background {
+                        IslandButtonSurface(shape: shape, fill: Color.fillCard)
+                    }
             }
-            .buttonStyle(.plain)
-            .background(Color.fillCard)
+            .buttonStyle(IslandPlainButtonStyle())
             .clipShape(shape)
             .accessibilityLabel(title)
             .help(help)
@@ -369,6 +378,7 @@ struct ToolboxTimerPanel: View {
                 }
             }
             .environment(\.colorScheme, environment.colorScheme)
+            .environment(\.islandControlStyle, environment.islandControlStyle)
             .environment(\.locale, environment.locale)
             .environment(\.layoutDirection, environment.layoutDirection))
         }
@@ -431,9 +441,13 @@ struct ToolboxTimerCard: View {
                             .frame(maxWidth: .infinity)
                             .frame(height: 40)
                             .contentShape(Rectangle())
+                            .background {
+                                IslandButtonSurface(shape: IslandSurfaceGeometry.moduleContentShape(
+                                    bottomLeadingRadius: IslandSurfaceGeometry.nestedBottomCornerRadius(inset: 10)
+                                ), fill: Color.fillCard)
+                            }
                     }
-                    .buttonStyle(.plain)
-                    .background(Color.fillCard)
+                    .buttonStyle(IslandPlainButtonStyle())
                     .clipShape(IslandSurfaceGeometry.moduleContentShape(
                         bottomLeadingRadius: IslandSurfaceGeometry.nestedBottomCornerRadius(inset: 10)
                     ))
@@ -446,9 +460,11 @@ struct ToolboxTimerCard: View {
                             .frame(maxWidth: .infinity)
                             .frame(height: 40)
                             .contentShape(Rectangle())
+                            .background {
+                                IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 8, style: .continuous), fill: Color.fillControl)
+                            }
                     }
-                    .buttonStyle(.plain)
-                    .background(Color.fillControl)
+                    .buttonStyle(IslandPlainButtonStyle())
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .help(AppLocalization.text("取消"))
                     .accessibilityIdentifier("toolbox.cancelTimer.\(identifier)")
@@ -494,7 +510,7 @@ struct ToolboxTimerCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
             .help(AppLocalization.text("计时器名称"))
             .accessibilityIdentifier("toolbox.renameTimer.\(identifier)")
         }
@@ -540,7 +556,7 @@ struct ToolboxTimerCard: View {
                     }
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
             .help(AppLocalization.text("设置时长"))
             .popover(isPresented: $isDurationPickerPresented, arrowEdge: .top) {
                 HStack(spacing: 8) {

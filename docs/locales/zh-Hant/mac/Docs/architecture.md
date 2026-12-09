@@ -68,6 +68,8 @@ MediaRemote 提供曲名、封面、進度和控制；Core Audio 14.4+ 的程序
 
 ## 材質
 
+在「設定 → 一般 → Dynamic Island 樣式」中，「靈動島風格」可選「擬物」或「扁平」（預設）；擬物僅為島內按鈕加入柔和漸層和淺陰影，高光保持低強度。
+
 macOS 26 使用單層 SwiftUI `glassEffect`；macOS 14/15 使用單層 `NSVisualEffectView`。系統開啓“降低透明度”後改用實體背景。島面不會疊加多層 blur/material。
 
 ## 下載安全邊界

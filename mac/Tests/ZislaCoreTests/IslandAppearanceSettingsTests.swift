@@ -3,6 +3,31 @@ import Testing
 @testable import ZislaCore
 
 struct IslandAppearanceSettingsTests {
+    @Test(arguments: IslandControlStyle.allCases)
+    func controlStyleRoundTripsWithoutChangingLayoutOrMaterials(style: IslandControlStyle) throws {
+        var settings = FeatureSettings.default
+        settings.islandControlStyle = style
+        #expect(try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(settings)) == settings)
+        #expect(settings.islandLayoutStyle == FeatureSettings.default.islandLayoutStyle)
+        #expect(settings.islandVisualStyle == FeatureSettings.default.islandVisualStyle)
+        #expect(settings.islandNotchBackground == FeatureSettings.default.islandNotchBackground)
+    }
+
+    @Test(arguments: ["{}", #"{"islandControlStyle":null,"mediaEnabled":false}"#])
+    func missingControlStylePreservesTheFlatAppearance(payload: String) throws {
+        #expect(FeatureSettings.default.islandControlStyle == .flat)
+        let settings = try JSONDecoder().decode(FeatureSettings.self, from: Data(payload.utf8))
+        #expect(settings.islandControlStyle == .flat)
+        #expect(settings.mediaEnabled == (payload == "{}"))
+    }
+
+    @Test(arguments: [#"{"islandControlStyle":"unknown"}"#, #"{"islandControlStyle":1}"#])
+    func malformedControlStyleIsRejected(payload: String) {
+        #expect(throws: DecodingError.self) {
+            _ = try JSONDecoder().decode(FeatureSettings.self, from: Data(payload.utf8))
+        }
+    }
+
     @Test(arguments: IslandEdge.allCases)
     func customPlacementReturnsAfterCameraAndNotchModes(edge: IslandEdge) throws {
         let custom = IslandPlacement(mode: .custom, edge: edge, offset: 0.23, inwardDistance: 37)

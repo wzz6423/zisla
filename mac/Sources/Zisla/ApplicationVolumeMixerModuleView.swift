@@ -7,6 +7,7 @@ struct ApplicationVolumeMixerModuleView: View {
     @ObservedObject var service: ApplicationVolumeMixerService
     var controls: SystemAVControls
     @ObservedObject var settingsStore: FeatureSettingsStore
+    @Environment(\.islandControlStyle) private var controlStyle
 
     var body: some View {
         ScrollView {
@@ -107,8 +108,13 @@ struct ApplicationVolumeMixerModuleView: View {
                     .font(.system(size: 13))
                     .foregroundStyle(application.isMuted ? Color.zislaWarning : .primary)
                     .frame(width: 32, height: 32)
+                    .background {
+                        if controlStyle == .skeuomorphic {
+                            IslandButtonSurface(shape: Circle(), fill: Color.fillControl)
+                        }
+                    }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(IslandPlainButtonStyle())
             .help(AppLocalization.text(application.isMuted ? "取消静音" : "静音"))
             .accessibilityLabel(AppLocalization.text(
                 application.isMuted ? "取消 %@ 的静音" : "将 %@ 静音", application.name

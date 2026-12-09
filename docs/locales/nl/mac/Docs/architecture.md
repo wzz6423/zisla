@@ -68,6 +68,8 @@ Voor het vervangen van de volume- en helderheidsindicator zijn Invoermonitoring 
 
 ## Materialen
 
+Onder Instellingen → Algemeen → Dynamic Island-stijl biedt ‘Dynamic Island-uiterlijk’ de opties ‘Skeuomorf’ en ‘Plat’ (standaard); Skeuomorf geeft alleen de eilandknoppen zachte kleurverlopen, lichte schaduwen en ingetogen glans.
+
 macOS 26 gebruikt één SwiftUI-`glassEffect`-laag; macOS 14/15 gebruiken één `NSVisualEffectView`-laag. Verminder transparantie schakelt een ondoorzichtige achtergrond in. Het eiland stapelt geen meerdere vervagings- of materiaallagen.
 
 ## Veiligheidsgrens voor downloads

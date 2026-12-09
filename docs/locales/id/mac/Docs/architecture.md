@@ -68,6 +68,8 @@ Mengganti HUD volume dan kecerahan memerlukan Pemantauan Input dan Aksesibilitas
 
 ## Material
 
+Di Pengaturan → Umum → Gaya Dynamic Island, “Tampilan Dynamic Island” menawarkan “Menyerupai benda nyata” atau “Datar” (bawaan); pilihan menyerupai benda nyata hanya menambahkan gradasi lembut, bayangan tipis, dan sorotan berintensitas rendah pada tombol pulau.
+
 macOS 26 memakai SwiftUI `glassEffect` satu lapis; macOS 14/15 memakai `NSVisualEffectView` satu lapis. Reduce Transparency mengubah latar menjadi buram. Pulau tidak menumpuk beberapa lapisan blur/material.
 
 ## Batas keamanan unduhan

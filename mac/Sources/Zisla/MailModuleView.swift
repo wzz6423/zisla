@@ -147,7 +147,7 @@ struct MailModuleView: View {
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                             Button(AppLocalization.text("重新读取")) { Task { await model.refreshMail() } }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(IslandBorderedButtonStyle())
                                 .controlSize(.mini)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -335,7 +335,7 @@ struct MailModuleView: View {
                 Label(AppLocalization.text("回复"), systemImage: "arrowshape.turn.up.left")
                     .font(.islandMicro(weight: .semibold))
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(IslandBorderedButtonStyle())
             .controlSize(.mini)
             .help(AppLocalization.text("打开回复编辑器"))
 
@@ -624,7 +624,7 @@ private struct MailComposerView: View {
                     .font(.system(size: 16))
                     .foregroundStyle(.secondary)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
             .help(AppLocalization.text("关闭"))
         }
         .frame(height: 32)
@@ -795,7 +795,7 @@ private struct MailComposerView: View {
                     Label(AppLocalization.text("添加文件"), systemImage: "paperclip")
                         .font(.system(size: 10.5))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(IslandBorderedButtonStyle())
                 .controlSize(.small)
                 .help(AppLocalization.text("添加附件"))
 
@@ -806,7 +806,7 @@ private struct MailComposerView: View {
                     Label(AppLocalization.text("添加图片"), systemImage: "photo")
                         .font(.system(size: 10.5))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(IslandBorderedButtonStyle())
                 .controlSize(.small)
                 .help(AppLocalization.text("插入图片"))
 
@@ -825,7 +825,7 @@ private struct MailComposerView: View {
             // right side: cancel / send
             HStack(spacing: 8) {
                 Button(AppLocalization.text("取消")) { onCancel() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(IslandBorderedButtonStyle())
                     .controlSize(.small)
 
                 Button {
@@ -837,7 +837,7 @@ private struct MailComposerView: View {
                         Label(AppLocalization.text("发送"), systemImage: "paperplane.fill")
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(IslandBorderedButtonStyle(prominent: true))
                 .controlSize(.small)
                 .disabled(isSending || messageBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
@@ -917,9 +917,9 @@ private struct AttachmentChip: View {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 11))
                         .foregroundStyle(.white)
-                        .background(Circle().fill(Color.black.opacity(0.5)))
+                        .background { IslandButtonSurface(shape: Circle(), fill: Color.black.opacity(0.5)) }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle())
                 .offset(x: 4, y: -4)
             }
             Text(url.lastPathComponent)

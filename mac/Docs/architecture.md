@@ -70,6 +70,8 @@ Replacing the system volume and brightness HUD requires Input Monitoring and Acc
 
 ## Materials
 
+In Settings → General → Dynamic Island Style, Dynamic Island Look offers Skeuomorphic or Flat (default); Skeuomorphic adds only gentle gradients and shallow shadows with subdued highlights to island buttons.
+
 macOS 26 uses a single-layer SwiftUI `glassEffect`; macOS 14/15 use a single-layer `NSVisualEffectView`. Reduce Transparency switches to an opaque background. The island does not stack multiple blur or material layers.
 
 ## Download safety boundary
