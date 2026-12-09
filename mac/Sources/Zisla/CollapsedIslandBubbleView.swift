@@ -113,8 +113,8 @@ struct IslandBubbleMorph {
         let rootX = edge - direction * height * 0.48
         let tipX = edge + direction * tipOffset
         let waistX = edge + direction * max(0, nearEdge) / 2
-        let shoulder = height * 0.36 * min(1, (separation - phase) / 0.25)
-        let waist = shoulder * (1 - 0.7 * phase / separation)
+        let shoulder = height * 0.42 * min(1, (separation - phase) / 0.25)
+        let waist = shoulder * (1 - 0.56 * phase / separation)
         bridge = Path { path in
             path.move(to: CGPoint(x: rootX, y: centerY - shoulder))
             path.addQuadCurve(to: CGPoint(x: waistX, y: centerY - waist),

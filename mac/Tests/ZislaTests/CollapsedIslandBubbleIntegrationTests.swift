@@ -39,6 +39,9 @@ struct CollapsedIslandBubbleIntegrationTests {
         #expect(start.contentOpacity == 0 && start.bridge.isEmpty)
         #expect(stretched.bridge.contains(CGPoint(x: edge - direction * 2, y: 16)))
         #expect(stretched.bridge.contains(CGPoint(x: edge + direction * 2, y: 16)))
+        let innerEdge = side == .left ? stretched.capsule.maxX : stretched.capsule.minX
+        #expect(stretched.bridge.contains(CGPoint(x: (edge + innerEdge) / 2, y: 19)),
+                "The stretched connection should retain a three-point half-width before pinching off")
         #expect(pinched.bridge.boundingRect.height < stretched.bridge.boundingRect.height)
         #expect(detached.bridge.isEmpty && detached.contentOpacity == 1)
         #expect(detached.capsule.height == 24)
