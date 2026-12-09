@@ -147,6 +147,7 @@ actor LyricsService {
             return await netEaseLyrics(title: title, artist: artist, duration: duration)
         }
 
+        var lrclibSelection: LyricsSearchResult?
         do {
             let (data, response) = try await session.data(from: url)
             if let http = response as? HTTPURLResponse,
@@ -160,10 +161,15 @@ actor LyricsService {
                 if selection.lyrics != nil {
                     return selection
                 }
+                lrclibSelection = selection
             }
         } catch {}
 
-        return await netEaseLyrics(title: title, artist: artist, duration: duration)
+        let fallback = await netEaseLyrics(title: title, artist: artist, duration: duration)
+        return LyricsSearchResult(
+            lyrics: fallback.lyrics,
+            artistName: lrclibSelection?.artistName ?? fallback.artistName
+        )
     }
 
     private func netEaseLyrics(
@@ -239,7 +245,6 @@ actor LyricsService {
             normalized(candidate.trackName) == normalizedTitle
                 && artistMatches(candidate.artistName, query: normalizedArtist)
                 && durationMatches(candidate.duration, expected: duration)
-                && SyncedLyrics.parse(candidate.syncedLyrics) != nil
         }
         let selected = matches.min { lhs, rhs in
             durationDistance(lhs.duration, expected: duration)

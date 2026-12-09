@@ -194,3 +194,67 @@ struct LyricsServiceTests {
         #expect(lyrics.currentLine(at: 3) == "沉迷手机就过")
     }
 }
+
+@Suite(.serialized)
+struct LyricsServiceArtistMetadataTests {
+    @Test
+    func retainsFullArtistWhenMatchingTrackHasNoSyncedLyrics() async {
+        LyricsServiceStubURLProtocol.reset()
+        LyricsServiceStubURLProtocol.responsesByPath = [
+            "/api/search": (
+                200,
+                Data(
+                    """
+                    [{"trackName":"遗书 (Live)","artistName":"张碧晨, 周震南","duration":240,"syncedLyrics":null}]
+                    """.utf8
+                )
+            ),
+            "/api/search/get/web": (200, Data(#"{"result":{"songs":[]}}"#.utf8)),
+        ]
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [LyricsServiceStubURLProtocol.self]
+        let service = LyricsService(session: URLSession(configuration: configuration))
+
+        let result = await service.lyrics(title: "遗书 (Live)", artist: "张碧晨", duration: 240)
+
+        #expect(result.lyrics == nil)
+        #expect(result.artistName == "张碧晨, 周震南")
+        #expect(LyricsServiceStubURLProtocol.requestedPaths == [
+            "/api/search", "/api/search/get/web",
+        ])
+    }
+}
+
+private final class LyricsServiceStubURLProtocol: URLProtocol, @unchecked Sendable {
+    nonisolated(unsafe) static var responsesByPath: [String: (Int, Data)] = [:]
+    nonisolated(unsafe) static var requestedPaths: [String] = []
+
+    nonisolated static override func canInit(with request: URLRequest) -> Bool { true }
+
+    nonisolated static override func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let url = request.url,
+              let responseData = Self.responsesByPath[url.path] else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            return
+        }
+        Self.requestedPaths.append(url.path)
+        let response = HTTPURLResponse(
+            url: url,
+            statusCode: responseData.0,
+            httpVersion: nil,
+            headerFields: ["Content-Type": "application/json"]
+        )!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: responseData.1)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+
+    nonisolated static func reset() {
+        responsesByPath = [:]
+        requestedPaths = []
+    }
+}
