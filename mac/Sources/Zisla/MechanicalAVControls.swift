@@ -679,3 +679,205 @@ struct MechanicalMicrophoneMeterBar: View {
         .frame(height: 22)
     }
 }
+
+/// Skeuomorphic microphone mute control rendered as a 3.5mm audio jack & plug that physically
+/// unplugs (revealing the gold TRS tip and relaxing the cable) when muted.
+struct MechanicalMicPlugButton: View {
+    let isMuted: Bool
+    let isEnabled: Bool
+    let helpText: String
+    let accessibilityLabelText: String
+    let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            MechanicalMicPlugGraphic(
+                unplugProgress: isMuted ? 1 : 0,
+                isEnabled: isEnabled,
+                isHovering: isHovering
+            )
+            .frame(width: 66, height: 24)
+            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        }
+        .buttonStyle(IslandPlainButtonStyle())
+        .disabled(!isEnabled)
+        .help(helpText)
+        .accessibilityLabel(accessibilityLabelText)
+        .onHover { hovering in
+            isHovering = hovering && isEnabled
+        }
+        .animation(
+            reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.72),
+            value: isMuted
+        )
+    }
+}
+
+struct MechanicalMicPlugGraphic: View, @MainActor Animatable {
+    var unplugProgress: CGFloat
+    let isEnabled: Bool
+    let isHovering: Bool
+
+    var animatableData: CGFloat {
+        get { unplugProgress }
+        set { unplugProgress = newValue }
+    }
+
+    var body: some View {
+        let clamped = min(max(unplugProgress, 0), 1)
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        ZStack {
+            shape
+                .fill(Color.black.opacity(isHovering ? 0.34 : 0.24))
+                .overlay {
+                    shape.strokeBorder(
+                        LinearGradient(
+                            colors: [.black.opacity(0.42), .white.opacity(isHovering ? 0.18 : 0.10)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.6
+                    )
+                }
+
+            Canvas { context, size in
+                let midY = size.height / 2
+                let slide = clamped * 12.0
+                let socketRightX: CGFloat = 19.5
+                let plugBodyX = socketRightX + 1.0 + slide
+                let plugBodyWidth: CGFloat = 17.5
+                let plugBodyHeight: CGFloat = 10.5
+                let strainEndX = plugBodyX + plugBodyWidth + 4.5
+
+                // 1. Flexible cable exiting right edge of strain relief; dips slightly when unplugged.
+                var cable = Path()
+                let cableStart = CGPoint(x: strainEndX - 0.5, y: midY)
+                let cableEnd = CGPoint(x: size.width - 2.5, y: midY + clamped * 4.5)
+                cable.move(to: cableStart)
+                cable.addCurve(
+                    to: cableEnd,
+                    control1: CGPoint(x: cableStart.x + 6, y: midY),
+                    control2: CGPoint(x: cableEnd.x - 5, y: midY + clamped * 5.0)
+                )
+                context.stroke(
+                    cable,
+                    with: .color(Color(white: 0.34)),
+                    style: StrokeStyle(lineWidth: 3.0, lineCap: .round)
+                )
+                context.stroke(
+                    cable,
+                    with: .color(.white.opacity(0.26)),
+                    style: StrokeStyle(lineWidth: 0.85, lineCap: .round)
+                )
+
+                // 2. Gold TRS connector pin (hidden inside socket when plugged, revealed as it pulls out).
+                if slide > 0.4 {
+                    let pinWidth = min(slide + 1.0, 11.5)
+                    let pinX = plugBodyX - pinWidth
+                    let pinRect = CGRect(x: pinX, y: midY - 2.1, width: pinWidth, height: 4.2)
+                    let pinPath = Path(roundedRect: pinRect, cornerRadius: 1.6)
+                    context.fill(
+                        pinPath,
+                        with: .linearGradient(
+                            Gradient(colors: [
+                                Color(red: 1.0, green: 0.90, blue: 0.56),
+                                Color(red: 0.86, green: 0.64, blue: 0.20),
+                                Color(red: 0.66, green: 0.46, blue: 0.12),
+                            ]),
+                            startPoint: CGPoint(x: pinRect.midX, y: pinRect.minY),
+                            endPoint: CGPoint(x: pinRect.midX, y: pinRect.maxY)
+                        )
+                    )
+                    // Two dark TRS insulator rings along the gold shaft.
+                    for offset in [3.2, 6.2] where pinWidth > offset + 1.2 {
+                        let ring = CGRect(x: pinX + offset, y: midY - 2.1, width: 1.1, height: 4.2)
+                        context.fill(Path(ring), with: .color(.black.opacity(0.75)))
+                    }
+                }
+
+                // 3. Machined aluminum jack socket housing on the left.
+                let socketRect = CGRect(x: 3.5, y: midY - 6.5, width: 15.0, height: 13.0)
+                let socketPath = Path(roundedRect: socketRect, cornerRadius: 3.0)
+                context.fill(
+                    socketPath,
+                    with: .linearGradient(
+                        Gradient(colors: [Color(white: 0.46), Color(white: 0.28), Color(white: 0.20)]),
+                        startPoint: CGPoint(x: socketRect.midX, y: socketRect.minY),
+                        endPoint: CGPoint(x: socketRect.midX, y: socketRect.maxY)
+                    )
+                )
+                context.stroke(socketPath, with: .color(.white.opacity(0.24)), lineWidth: 0.6)
+
+                // Metallic hex/flange collar on socket mouth.
+                let collarRect = CGRect(x: 17.5, y: midY - 4.8, width: 2.6, height: 9.6)
+                context.fill(
+                    Path(roundedRect: collarRect, cornerRadius: 1.0),
+                    with: .linearGradient(
+                        Gradient(colors: [Color(white: 0.72), Color(white: 0.36)]),
+                        startPoint: CGPoint(x: collarRect.midX, y: collarRect.minY),
+                        endPoint: CGPoint(x: collarRect.midX, y: collarRect.maxY)
+                    )
+                )
+
+                // Status LED on the socket housing: emerald green when live/plugged, coral red when unplugged.
+                let isLive = clamped < 0.35
+                let ledColor: Color = isEnabled
+                    ? (isLive ? Color.zislaSuccess : Color.zislaError)
+                    : Color.secondary.opacity(0.4)
+                let ledRect = CGRect(x: 8.5, y: midY - 2.2, width: 4.4, height: 4.4)
+                context.drawLayer { layer in
+                    if isEnabled {
+                        layer.addFilter(.shadow(color: ledColor.opacity(0.85), radius: 2.6, x: 0, y: 0))
+                    }
+                    layer.fill(Path(ellipseIn: ledRect), with: .color(ledColor))
+                }
+                context.stroke(Path(ellipseIn: ledRect), with: .color(.white.opacity(0.45)), lineWidth: 0.4)
+
+                // 4. Sliding audio plug barrel + tapered strain relief + knurled grip grooves.
+                let strainRect = CGRect(x: plugBodyX + plugBodyWidth - 0.5, y: midY - 3.0, width: 5.0, height: 6.0)
+                context.fill(
+                    Path(roundedRect: strainRect, cornerRadius: 1.8),
+                    with: .linearGradient(
+                        Gradient(colors: [Color(white: 0.34), Color(white: 0.16)]),
+                        startPoint: CGPoint(x: strainRect.midX, y: strainRect.minY),
+                        endPoint: CGPoint(x: strainRect.midX, y: strainRect.maxY)
+                    )
+                )
+
+                let bodyRect = CGRect(
+                    x: plugBodyX,
+                    y: midY - plugBodyHeight / 2,
+                    width: plugBodyWidth,
+                    height: plugBodyHeight
+                )
+                let bodyPath = Path(roundedRect: bodyRect, cornerRadius: 2.6)
+                context.fill(
+                    bodyPath,
+                    with: .linearGradient(
+                        Gradient(colors: [
+                            Color(white: isHovering ? 0.64 : 0.56),
+                            Color(white: 0.30),
+                            Color(white: 0.22),
+                        ]),
+                        startPoint: CGPoint(x: bodyRect.midX, y: bodyRect.minY),
+                        endPoint: CGPoint(x: bodyRect.midX, y: bodyRect.maxY)
+                    )
+                )
+                context.stroke(bodyPath, with: .color(.white.opacity(0.28)), lineWidth: 0.6)
+
+                // Three knurled grip ridges on the plug barrel.
+                for idx in 0..<3 {
+                    let gx = plugBodyX + 5.0 + CGFloat(idx) * 3.2
+                    let groove = CGRect(x: gx, y: bodyRect.minY + 2.0, width: 1.0, height: bodyRect.height - 4.0)
+                    context.fill(Path(groove), with: .color(.black.opacity(0.45)))
+                    let ridge = CGRect(x: gx + 1.0, y: bodyRect.minY + 2.0, width: 0.7, height: bodyRect.height - 4.0)
+                    context.fill(Path(ridge), with: .color(.white.opacity(0.22)))
+                }
+            }
+        }
+        .opacity(isEnabled ? 1 : 0.45)
+    }
+}

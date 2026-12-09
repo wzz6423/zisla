@@ -180,7 +180,11 @@ struct SystemAVControlsView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .islandGlassSurface(.card, cornerRadius: 12)
+        .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.strokeCard, lineWidth: 1)
+        }
     }
 
     private func levelControl<Content: View>(
@@ -193,7 +197,11 @@ struct SystemAVControlsView: View {
                 .frame(minHeight: 22)
         }
         .padding(12)
-        .islandGlassSurface(.card, cornerRadius: 12)
+        .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.strokeCard, lineWidth: 1)
+        }
     }
 
     private var microphoneRow: some View {
@@ -202,12 +210,9 @@ struct SystemAVControlsView: View {
             MicrophoneLevelMeterView(spectrum: service.microphoneSpectrum, isMuted: muted)
             if let input = service.input {
                 if controlStyle == .skeuomorphic {
-                    MechanicalMuteButton(
+                    MechanicalMicPlugButton(
                         isMuted: input.isMuted,
-                        mutedSymbol: "mic.slash.fill",
-                        unmutedSymbol: "mic.fill",
                         isEnabled: input.canSetMute,
-                        size: CGSize(width: 34, height: 24),
                         helpText: AppLocalization.string(input.isMuted ? "取消静音" : "静音", locale: locale),
                         accessibilityLabelText: AppLocalization.string(input.isMuted ? "取消静音" : "静音", locale: locale)
                     ) {
@@ -301,7 +306,11 @@ struct SystemAVControlsView: View {
             }
         }
         .padding(12)
-        .islandGlassSurface(.card, cornerRadius: 12)
+        .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.strokeCard, lineWidth: 1)
+        }
     }
 
     private func controlRow<Content: View>(
@@ -317,7 +326,11 @@ struct SystemAVControlsView: View {
             content()
         }
         .padding(12)
-        .islandGlassSurface(.card, cornerRadius: 12)
+        .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.strokeCard, lineWidth: 1)
+        }
     }
 
     @ViewBuilder

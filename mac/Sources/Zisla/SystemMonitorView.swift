@@ -204,7 +204,12 @@ struct SystemMonitorView: View {
                         .foregroundStyle(.secondary)
                         .fitsSingleLine()
                     Spacer(minLength: 4)
-                    miniActionButton(AppLocalization.text("释放"), help: AppLocalization.text("整理系统内存，回收非活跃与压缩页面")) {
+                    miniActionButton(
+                        AppLocalization.text("释放"),
+                        help: AppLocalization.text("整理系统内存，回收非活跃与压缩页面"),
+                        iconAnimation: .broomSweep,
+                        accentColor: Color.zislaSuccess
+                    ) {
                         releaseMemory()
                     }
                 }
@@ -244,7 +249,12 @@ struct SystemMonitorView: View {
                         .foregroundStyle(.secondary)
                         .fitsSingleLine()
                     Spacer(minLength: 4)
-                    miniActionButton(AppLocalization.text("清理"), help: AppLocalization.text("扫描可清理的缓存、日志与开发产物")) {
+                    miniActionButton(
+                        AppLocalization.text("清理"),
+                        help: AppLocalization.text("扫描可清理的缓存、日志与开发产物"),
+                        iconAnimation: .trashDump,
+                        accentColor: Color.zislaWarning
+                    ) {
                         onCleanupRequested()
                     }
                 }
@@ -547,18 +557,20 @@ struct SystemMonitorView: View {
         }
     }
 
-    private func miniActionButton(_ title: String, help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background { IslandButtonSurface(shape: Capsule(), fill: Color.fillControl) }
-                .clipShape(Capsule())
-        }
-        .buttonStyle(IslandPlainButtonStyle())
-        .help(help)
+    private func miniActionButton(
+        _ title: String,
+        help: String,
+        iconAnimation: MechanicalActionIconKind? = nil,
+        accentColor: Color = .accentColor,
+        action: @escaping () -> Void
+    ) -> some View {
+        SystemMonitorMiniActionButton(
+            title: title,
+            help: help,
+            iconAnimation: iconAnimation,
+            accentColor: accentColor,
+            action: action
+        )
     }
 
     private func releaseMemory() {

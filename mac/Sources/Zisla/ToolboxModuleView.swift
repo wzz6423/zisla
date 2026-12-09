@@ -52,7 +52,8 @@ struct ToolboxModuleView: View {
                         shape: keyShape,
                         accentColor: .cyan,
                         isActive: model.screenCleaning.isScreenCleaning,
-                        height: rowHeight
+                        height: rowHeight,
+                        iconAnimation: .screenWipe
                     ) {
                         model.startScreenCleaning(from: NSEvent.mouseLocation)
                     }
@@ -65,7 +66,8 @@ struct ToolboxModuleView: View {
                         shape: keyShape,
                         accentColor: Color.zislaWarning,
                         isActive: isKeyboardCleaning,
-                        height: rowHeight
+                        height: rowHeight,
+                        iconAnimation: .keyboardSweep
                     ) {
                         if isKeyboardCleaning {
                             model.screenCleaning.endKeyboardCleaning()
@@ -130,7 +132,8 @@ struct ToolboxModuleView: View {
                     title: AppLocalization.text("提词器"),
                     symbol: "text.viewfinder",
                     help: AppLocalization.text("打开提词器"),
-                    accentColor: .cyan
+                    accentColor: .cyan,
+                    iconAnimation: .teleprompterScroll
                 ) {
                     model.presentTeleprompter()
                 }
@@ -139,7 +142,8 @@ struct ToolboxModuleView: View {
                     title: AppLocalization.text("镜子"),
                     symbol: "camera.viewfinder",
                     help: AppLocalization.text("打开摄像头镜子"),
-                    accentColor: .indigo
+                    accentColor: .indigo,
+                    iconAnimation: .mirrorReflect
                 ) {
                     model.presentMirror()
                 }
@@ -149,7 +153,8 @@ struct ToolboxModuleView: View {
                     symbol: "arrow.3.trianglepath",
                     help: AppLocalization.text("立即清理"),
                     accentColor: Color.zislaSuccess,
-                    rotatesIconOnHover: true
+                    rotatesIconOnHover: true,
+                    iconAnimation: .broomSweep
                 ) {
                     immediateCleanup.start(settings: model.settingsStore.settings)
                 }
@@ -160,6 +165,7 @@ struct ToolboxModuleView: View {
                     symbol: "trash",
                     help: AppLocalization.text("清空废纸篓（不可撤销，会先确认）"),
                     accentColor: Color.zislaWarning,
+                    iconAnimation: .trashDump,
                     bottomTrailingRadius: IslandSurfaceGeometry.moduleOuterBottomCornerRadius
                 ) {
                     model.emptyTrash()
@@ -368,6 +374,7 @@ struct ToolboxModuleView: View {
         let help: String
         let accentColor: Color
         let rotatesIconOnHover: Bool
+        let iconAnimation: MechanicalActionIconKind?
         let bottomTrailingRadius: CGFloat
         let action: () -> Void
 
@@ -377,6 +384,7 @@ struct ToolboxModuleView: View {
             help: String,
             accentColor: Color = .accentColor,
             rotatesIconOnHover: Bool = false,
+            iconAnimation: MechanicalActionIconKind? = nil,
             bottomTrailingRadius: CGFloat = IslandSurfaceGeometry.moduleInnerCornerRadius,
             action: @escaping () -> Void
         ) {
@@ -385,6 +393,7 @@ struct ToolboxModuleView: View {
             self.help = help
             self.accentColor = accentColor
             self.rotatesIconOnHover = rotatesIconOnHover
+            self.iconAnimation = iconAnimation
             self.bottomTrailingRadius = bottomTrailingRadius
             self.action = action
         }
@@ -403,6 +412,7 @@ struct ToolboxModuleView: View {
                     accentColor: accentColor,
                     height: Metrics.controlHeight(for: controlStyle),
                     rotatesIconOnHover: rotatesIconOnHover,
+                    iconAnimation: iconAnimation,
                     action: action
                 )
                 .accessibilityLabel(title)
@@ -665,12 +675,13 @@ struct ToolboxTimerCard: View {
 
     @ViewBuilder
     private var mechanicalTimerControls: some View {
+        let startIconColor: Color = engine.phase == .running ? .primary : Color.zislaSuccess
         if compact {
             let buttonShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
             HStack(spacing: 6) {
                 Button(action: toggle) {
                     Image(systemName: engine.phase == .running ? "pause.fill" : "play.fill")
-                        .foregroundStyle(engine.phase == .running ? Color.primary : Color.zislaWarning)
+                        .foregroundStyle(startIconColor)
                         .font(.system(size: 10, weight: .semibold))
                         .frame(maxWidth: .infinity)
                         .frame(height: 28)
@@ -699,15 +710,17 @@ struct ToolboxTimerCard: View {
                 .accessibilityIdentifier("toolbox.cancelTimer.\(identifier)")
             }
         } else {
+            let showsCancel = engine.phase != .idle
             let leftShape = IslandSurfaceGeometry.moduleContentShape(
-                bottomLeadingRadius: IslandSurfaceGeometry.nestedBottomCornerRadius(inset: 10)
+                bottomLeadingRadius: IslandSurfaceGeometry.nestedBottomCornerRadius(inset: 10),
+                bottomTrailingRadius: IslandSurfaceGeometry.moduleInnerCornerRadius
             )
             let rightShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
             HStack(spacing: 8) {
                 Button(action: toggle) {
                     HStack(spacing: 4) {
                         Image(systemName: engine.phase == .running ? "pause.fill" : "play.fill")
-                            .foregroundStyle(engine.phase == .running ? Color.primary : Color.zislaWarning)
+                            .foregroundStyle(startIconColor)
                         Text(toggleTitle)
                     }
                     .font(.system(size: 11, weight: .semibold))
@@ -722,19 +735,26 @@ struct ToolboxTimerCard: View {
                 .accessibilityLabel(toggleTitle)
                 .accessibilityIdentifier("toolbox.toggleTimer.\(identifier)")
 
-                Button(action: cancel) {
-                    Text(AppLocalization.text("取消"))
+                if showsCancel {
+                    Button(action: cancel) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 9.5, weight: .bold))
+                                .foregroundStyle(.secondary)
+                            Text(AppLocalization.text("取消"))
+                        }
                         .font(.system(size: 11, weight: .semibold))
                         .frame(maxWidth: .infinity)
                         .frame(height: 30)
                         .contentShape(rightShape)
                         .background { IslandButtonSurface(shape: rightShape, fill: Color.fillControl) }
+                    }
+                    .buttonStyle(IslandPlainButtonStyle())
+                    .clipShape(rightShape)
+                    .help(AppLocalization.text("取消"))
+                    .accessibilityLabel(AppLocalization.text("取消"))
+                    .accessibilityIdentifier("toolbox.cancelTimer.\(identifier)")
                 }
-                .buttonStyle(IslandPlainButtonStyle())
-                .clipShape(rightShape)
-                .help(AppLocalization.text("取消"))
-                .accessibilityLabel(AppLocalization.text("取消"))
-                .accessibilityIdentifier("toolbox.cancelTimer.\(identifier)")
             }
         }
     }

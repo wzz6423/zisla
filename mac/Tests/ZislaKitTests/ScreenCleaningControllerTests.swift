@@ -113,6 +113,35 @@ struct ScreenCleaningControllerTests {
         #expect(black.mask == nil, "Reentry without an interactive origin must remain immediate")
     }
 
+    @Test
+    func dismissAnimatesReverseCircleAndHonorsReduceMotion() throws {
+        let root = CleaningOverlayRootView(showsEndControl: true, onClickToDismiss: {})
+        root.frame = CGRect(x: 0, y: 0, width: 800, height: 400)
+        root.startReveal(from: CGPoint(x: 20, y: 20), reduceMotion: false)
+        let origin = CGPoint(x: 320, y: 180)
+        root.startDismiss(to: origin, reduceMotion: false) {}
+        let black = try #require(root.backdropView.layer)
+        let mask = try #require(black.mask as? CAShapeLayer)
+        let dismissAnim = try #require(mask.animation(forKey: "screenCleaningDismiss") as? CABasicAnimation)
+        #expect(dismissAnim.duration == CleaningOverlayRootView.dismissDuration)
+        let finalPath = try #require(mask.path)
+        #expect(finalPath.boundingBoxOfPath.midX == origin.x)
+        #expect(finalPath.boundingBoxOfPath.midY == origin.y)
+        #expect(finalPath.boundingBoxOfPath.width < 1,
+                "Dismiss model path must collapse to the click origin")
+        let exitHit = try #require(root.hitTest(CGPoint(x: 400, y: 200)))
+        let exitFade = try #require(exitHit.layer?.animation(forKey: "screenCleaningExitDismissFade") as? CABasicAnimation)
+        #expect((exitFade.toValue as? Float) == 0)
+        #expect(exitHit.layer?.opacity == 0)
+
+        var completedImmediately = false
+        root.startDismiss(to: origin, reduceMotion: true) {
+            completedImmediately = true
+        }
+        #expect(completedImmediately, "Reduce Motion must finish dismiss immediately without animating")
+        #expect(black.mask == nil)
+    }
+
     private func makeOverlay() -> CleaningOverlayRootView {
         let root = CleaningOverlayRootView(showsEndControl: false, onClickToDismiss: {})
         root.frame = CGRect(x: 0, y: 0, width: 80, height: 40)

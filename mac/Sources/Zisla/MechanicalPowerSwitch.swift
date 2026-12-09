@@ -19,6 +19,34 @@ enum LuminousGlowGeometry {
         guard size.width > 0, size.height > 0 else { return .center }
         return UnitPoint(x: focus.x / size.width, y: focus.y / size.height)
     }
+
+    static func driftSeed(for key: String) -> Double {
+        var hash: UInt64 = 14_695_981_039_346_656_037
+        for byte in key.utf8 {
+            hash ^= UInt64(byte)
+            hash &*= 1_099_511_628_211
+        }
+        return Double(hash % 10_000) / 100.0 + 0.37
+    }
+
+    static func organicDrift(
+        at time: TimeInterval,
+        seed: Double,
+        amplitudeX: CGFloat,
+        amplitudeY: CGFloat
+    ) -> CGSize {
+        // Sum irrational-ratio harmonics with per-control speed and phase offsets so multiple
+        // active cards meander independently instead of oscillating in lockstep.
+        let speed = 0.78 + abs(seed).truncatingRemainder(dividingBy: 0.43)
+        let t = time * speed
+        let p1 = seed * 3.17
+        let p2 = seed * 7.43 + 1.13
+        let p3 = seed * 5.29 + 2.41
+        let p4 = seed * 9.11 + 0.73
+        let nx = sin(t * 1.13 + p1) * 0.62 + sin(t * 0.47 + p2) * 0.38
+        let ny = cos(t * 0.89 + p3) * 0.58 + sin(t * 1.61 + p4) * 0.42
+        return CGSize(width: CGFloat(nx) * amplitudeX, height: CGFloat(ny) * amplitudeY)
+    }
 }
 
 /// Shared subsurface glow rendered inside toolbox cards: gently drifts at rest while active,
@@ -131,7 +159,14 @@ private struct MechanicalPowerSwitchBody: View {
 
             TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isOn || !isEnabled || reduceMotion)) { context in
                 let t = context.date.timeIntervalSinceReferenceDate
-                let drift = reduceMotion ? CGSize.zero : CGSize(width: sin(t * 2.0) * 7, height: cos(t * 1.4) * 2)
+                let drift = reduceMotion
+                    ? CGSize.zero
+                    : LuminousGlowGeometry.organicDrift(
+                        at: t,
+                        seed: LuminousGlowGeometry.driftSeed(for: "keepDisplayAwake.\(title)"),
+                        amplitudeX: 8,
+                        amplitudeY: 3.2
+                    )
                 LuminousGlowOverlay(
                     primaryColor: Color(red: 0.98, green: 0.68, blue: 0.12),
                     coreColor: Color(red: 1.0, green: 0.92, blue: 0.60),
@@ -249,7 +284,14 @@ private struct LuminousToggleCardBody: View {
 
             TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isOn || isDisabled || reduceMotion)) { context in
                 let t = context.date.timeIntervalSinceReferenceDate
-                let drift = reduceMotion ? CGSize.zero : CGSize(width: sin(t * 2.0) * 6, height: cos(t * 1.4) * 2)
+                let drift = reduceMotion
+                    ? CGSize.zero
+                    : LuminousGlowGeometry.organicDrift(
+                        at: t,
+                        seed: LuminousGlowGeometry.driftSeed(for: "toggle.\(symbol).\(title)"),
+                        amplitudeX: 7,
+                        amplitudeY: 3.0
+                    )
                 LuminousGlowOverlay(
                     primaryColor: accentColor,
                     coreColor: .white,
@@ -321,11 +363,16 @@ struct LuminousActionCard<Surface: InsettableShape>: View {
     var isActive: Bool = false
     var height: CGFloat = 48
     var rotatesIconOnHover: Bool = false
+    var iconAnimation: MechanicalActionIconKind?
     let action: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var burstToken = 0
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            burstToken += 1
+            action()
+        } label: {
             LuminousActionCardBody(
                 title: title,
                 symbol: symbol,
@@ -334,6 +381,8 @@ struct LuminousActionCard<Surface: InsettableShape>: View {
                 isActive: isActive,
                 height: height,
                 rotatesIconOnHover: rotatesIconOnHover,
+                iconAnimation: iconAnimation,
+                burstToken: burstToken,
                 reduceMotion: reduceMotion
             )
         }
@@ -350,6 +399,8 @@ private struct LuminousActionCardBody<Surface: InsettableShape>: View {
     let isActive: Bool
     let height: CGFloat
     let rotatesIconOnHover: Bool
+    let iconAnimation: MechanicalActionIconKind?
+    let burstToken: Int
     let reduceMotion: Bool
     @Environment(\.islandControlPressed) private var isPressed
     @Environment(\.isEnabled) private var isEnabled
@@ -364,7 +415,14 @@ private struct LuminousActionCardBody<Surface: InsettableShape>: View {
 
             TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isActive || !isEnabled || reduceMotion)) { context in
                 let t = context.date.timeIntervalSinceReferenceDate
-                let drift = reduceMotion ? CGSize.zero : CGSize(width: sin(t * 2.0) * 10, height: cos(t * 1.4) * 2)
+                let drift = reduceMotion
+                    ? CGSize.zero
+                    : LuminousGlowGeometry.organicDrift(
+                        at: t,
+                        seed: LuminousGlowGeometry.driftSeed(for: "action.\(symbol).\(title)"),
+                        amplitudeX: 11,
+                        amplitudeY: 2.6
+                    )
                 LuminousGlowOverlay(
                     primaryColor: accentColor,
                     coreColor: accentColor.opacity(0.60),
@@ -385,13 +443,24 @@ private struct LuminousActionCardBody<Surface: InsettableShape>: View {
                             .frame(width: 18, height: 18)
                             .blur(radius: 4)
                     }
-                    Image(systemName: symbol)
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(
-                            isActive ? accentColor : (isHovering && isEnabled ? accentColor : .primary)
+                    if let iconAnimation {
+                        MechanicalActionIcon(
+                            kind: iconAnimation,
+                            accentColor: accentColor,
+                            isHovered: isHovering && isEnabled,
+                            isActive: isActive && isEnabled,
+                            burstToken: burstToken,
+                            size: 16
                         )
-                        .rotationEffect(.degrees(rotatesIconOnHover && isHovering && isEnabled && !reduceMotion ? 32 : 0))
-                        .scaleEffect(isHovering && isEnabled && !reduceMotion ? 1.08 : 1)
+                    } else {
+                        Image(systemName: symbol)
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(
+                                isActive ? accentColor : (isHovering && isEnabled ? accentColor : .primary)
+                            )
+                            .rotationEffect(.degrees(rotatesIconOnHover && isHovering && isEnabled && !reduceMotion ? 32 : 0))
+                            .scaleEffect(isHovering && isEnabled && !reduceMotion ? 1.08 : 1)
+                    }
                 }
                 .frame(width: 16, height: 16)
 

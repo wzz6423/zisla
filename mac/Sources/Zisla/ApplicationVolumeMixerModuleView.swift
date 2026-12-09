@@ -43,7 +43,11 @@ struct ApplicationVolumeMixerModuleView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(10)
-                .islandGlassSurface(.card, cornerRadius: 10)
+                .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.strokeCard, lineWidth: 1)
+                }
             }
 
             if service.applications.isEmpty {
@@ -150,7 +154,11 @@ struct ApplicationVolumeMixerModuleView: View {
             }
         }
         .padding(12)
-        .islandGlassSurface(.card, cornerRadius: 12)
+        .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.strokeCard, lineWidth: 1)
+        }
     }
 
     static func controlStatus(for application: ApplicationVolumeApplication, errorMessage: String?) -> String? {

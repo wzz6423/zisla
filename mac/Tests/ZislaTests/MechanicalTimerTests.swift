@@ -285,6 +285,15 @@ struct MechanicalTimerTests {
         #expect(activeRightPixel.redComponent > activeLeftPixel.redComponent + 0.15,
                 "Active controls must stay anchored to their gentle ambient zone instead of chasing the mouse")
 
+        // Verify active drift uses non-uniform independent phase/speed paths across distinct buttons.
+        let seedA = LuminousGlowGeometry.driftSeed(for: "keepDisplayAwake.保持亮屏")
+        let seedB = LuminousGlowGeometry.driftSeed(for: "toggle.laptopcomputer.防止空闲休眠")
+        let driftA = LuminousGlowGeometry.organicDrift(at: 12.5, seed: seedA, amplitudeX: 8, amplitudeY: 3)
+        let driftB = LuminousGlowGeometry.organicDrift(at: 12.5, seed: seedB, amplitudeX: 8, amplitudeY: 3)
+        #expect(seedA != seedB)
+        #expect(abs(driftA.width - driftB.width) > 0.5 || abs(driftA.height - driftB.height) > 0.3,
+                "Distinct active controls must drift independently rather than moving in lockstep")
+
         let disabledHover = try renderGlow(pointer: CGPoint(x: 24, y: 24), isActive: true, isEnabled: false)
         let disabledAtLeft = try #require(disabledHover.colorAt(x: 24, y: 24))
         let disabledAtRight = try #require(disabledHover.colorAt(x: 146, y: 24))
@@ -365,18 +374,24 @@ struct MechanicalTimerTests {
 
         await layout()
         let idleToggle = try #require(element("toolbox.toggleTimer.pomodoro", in: host) as? any NSAccessibilityElementProtocol).accessibilityFrame()
-        let idleCancel = try #require(element("toolbox.cancelTimer.pomodoro", in: host) as? any NSAccessibilityElementProtocol).accessibilityFrame()
-        #expect(abs(idleToggle.width - idleCancel.width) < 1.0,
-                "Single mechanical timer toggle and cancel buttons must split the width 50/50 when idle")
+        #expect(element("toolbox.cancelTimer.pomodoro", in: host) == nil,
+                "A single idle mechanical timer must hide the cancel button until started")
 
         service.toggleStartPause()
         await layout()
         let runningToggle = try #require(element("toolbox.toggleTimer.pomodoro", in: host) as? any NSAccessibilityElementProtocol).accessibilityFrame()
         let runningCancel = try #require(element("toolbox.cancelTimer.pomodoro", in: host) as? any NSAccessibilityElementProtocol).accessibilityFrame()
         #expect(abs(runningToggle.width - runningCancel.width) < 1.0,
-                "Single mechanical timer toggle and cancel buttons must stay 50/50 while running")
-        #expect(abs(runningToggle.width - idleToggle.width) < 1.0,
-                "Button widths must not jump between idle and running phases")
+                "Single mechanical timer toggle and cancel buttons must split 50/50 while running")
+        #expect(idleToggle.width > runningToggle.width * 1.6,
+                "Single idle mechanical timer start button must expand to fill the row without cancel")
+
+        service.toggleStartPause()
+        await layout()
+        let pausedToggle = try #require(element("toolbox.toggleTimer.pomodoro", in: host) as? any NSAccessibilityElementProtocol).accessibilityFrame()
+        let pausedCancel = try #require(element("toolbox.cancelTimer.pomodoro", in: host) as? any NSAccessibilityElementProtocol).accessibilityFrame()
+        #expect(abs(pausedToggle.width - pausedCancel.width) < 1.0,
+                "Paused single mechanical timer must keep 50/50 split buttons")
 
         service.reset()
         let addedID = service.addCountdown(name: "Tea", duration: 300)
@@ -601,15 +616,10 @@ struct MechanicalTimerTests {
                         .font(.system(size: 12, weight: .medium))
                         .frame(width: 140, alignment: .leading)
                     MechanicalMicrophoneMeterBar(rootMeanSquare: 0.35, isMuted: false)
-                    MechanicalMuteButton(
-                        isMuted: true,
-                        mutedSymbol: "mic.slash.fill",
-                        unmutedSymbol: "mic.fill",
-                        isEnabled: true,
-                        size: CGSize(width: 34, height: 24),
-                        helpText: "取消静音",
-                        accessibilityLabelText: "取消静音"
-                    ) {}
+                    MechanicalMicPlugGraphic(unplugProgress: 0, isEnabled: true, isHovering: false)
+                        .frame(width: 66, height: 24)
+                    MechanicalMicPlugGraphic(unplugProgress: 1, isEnabled: true, isHovering: false)
+                        .frame(width: 66, height: 24)
                 }
                 .padding(12)
                 .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -653,6 +663,87 @@ struct MechanicalTimerTests {
             let dir = URL(fileURLWithPath: output, isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             try data.write(to: dir.appendingPathComponent("skeuomorphic-av-controls-preview.png"))
+        }
+    }
+
+    @Test
+    func mechanicalMicPlugAndMicroAnimationsRenderDistinctInteractiveStates() throws {
+        func render(_ view: some View, size: CGSize) throws -> NSBitmapImageRep {
+            let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height)
+                .background(.black)
+                .environment(\.colorScheme, .dark)
+                .environment(\.islandControlStyle, .skeuomorphic))
+            renderer.scale = 1
+            let image = try #require(renderer.cgImage)
+            return try #require(NSBitmapImageRep(cgImage: image).converting(to: .sRGB, renderingIntent: .default))
+        }
+
+        // Plugged vs unplugged mic jack: LED flips green -> red and gold TRS shaft appears in gap.
+        let plugged = try render(
+            MechanicalMicPlugGraphic(unplugProgress: 0, isEnabled: true, isHovering: false),
+            size: CGSize(width: 66, height: 24)
+        )
+        let unplugged = try render(
+            MechanicalMicPlugGraphic(unplugProgress: 1, isEnabled: true, isHovering: false),
+            size: CGSize(width: 66, height: 24)
+        )
+        let pluggedLED = try #require(plugged.colorAt(x: 11, y: 12))
+        let unpluggedLED = try #require(unplugged.colorAt(x: 11, y: 12))
+        #expect(pluggedLED.greenComponent > pluggedLED.redComponent + 0.15,
+                "Plugged microphone jack LED must glow green when live")
+        #expect(unpluggedLED.redComponent > unpluggedLED.greenComponent + 0.15,
+                "Unplugged microphone jack LED must turn coral red when muted")
+
+        let pluggedGap = try #require(plugged.colorAt(x: 24, y: 12))
+        let unpluggedGap = try #require(unplugged.colorAt(x: 24, y: 12))
+        #expect(unpluggedGap.redComponent > unpluggedGap.blueComponent + 0.25,
+                "Unplugging the microphone cable must reveal the warm gold TRS pin in the gap")
+        #expect(abs(pluggedGap.redComponent - pluggedGap.blueComponent) < 0.08,
+                "Plugged microphone must hide the gold TRS pin inside the socket")
+
+        // Verify pure micro-animation motion math.
+        #expect(abs(MechanicalMicroAnimationMath.broomSweepDegrees(phase: 0.25) - 24) < 0.01)
+        #expect(abs(MechanicalMicroAnimationMath.broomSweepDegrees(phase: 0.75) + 24) < 0.01)
+        let dumpMid = MechanicalMicroAnimationMath.trashDumpMotion(phase: 0.5)
+        #expect(dumpMid.lidOpen > 0.9 && dumpMid.tiltDegrees < -20)
+        #expect(MechanicalMicroAnimationMath.screenWipeProgress(phase: 0.5) > 0.99)
+        #expect(MechanicalMicroAnimationMath.keyBounce(index: 0, phase: 0.25) > 0.95)
+
+        if let output = ProcessInfo.processInfo.environment["ZISLA_VISUAL_OUTPUT"] {
+            let preview = VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    SystemMonitorMiniActionButton(title: "释放", help: "释放", iconAnimation: .broomSweep, accentColor: .zislaSuccess) {}
+                    SystemMonitorMiniActionButton(title: "清理", help: "清理", iconAnimation: .trashDump, accentColor: .zislaWarning) {}
+                    MechanicalMicPlugGraphic(unplugProgress: 0, isEnabled: true, isHovering: false)
+                        .frame(width: 66, height: 24)
+                    MechanicalMicPlugGraphic(unplugProgress: 1, isEnabled: true, isHovering: false)
+                        .frame(width: 66, height: 24)
+                }
+                HStack(spacing: 8) {
+                    ForEach([
+                        ("清理屏幕", MechanicalActionIconKind.screenWipe, Color.cyan),
+                        ("清理键盘", MechanicalActionIconKind.keyboardSweep, Color.zislaWarning),
+                        ("提词器", MechanicalActionIconKind.teleprompterScroll, Color.cyan),
+                        ("镜子", MechanicalActionIconKind.mirrorReflect, Color.indigo),
+                        ("清理垃圾", MechanicalActionIconKind.broomSweep, Color.zislaSuccess),
+                        ("废纸篓", MechanicalActionIconKind.trashDump, Color.zislaWarning),
+                    ], id: \.0) { title, kind, color in
+                        HStack(spacing: 4) {
+                            MechanicalActionIcon(kind: kind, accentColor: color, isHovered: true, isActive: false, burstToken: 0, size: 16)
+                            Text(title).font(.system(size: 10, weight: .semibold))
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                        .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                }
+            }
+            .padding(12)
+            let sheet = try render(preview, size: CGSize(width: 560, height: 96))
+            let data = try #require(sheet.representation(using: .png, properties: [:]))
+            let dir = URL(fileURLWithPath: output, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try data.write(to: dir.appendingPathComponent("skeuomorphic-micro-animations-preview.png"))
         }
     }
 }
