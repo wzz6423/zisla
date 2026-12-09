@@ -170,8 +170,8 @@ export const ptBR = createCatalog({
       },
       userCare: {
         title: 'Lembretes durante o trabalho',
-        description: 'Ajuste o intervalo para pausas, água, movimento e descanso dos olhos. As mensagens acompanham o horário do dia. Pausas naturais, bloqueio e repouso reiniciam a contagem. Concluir o foco ou trabalhar com notas pode mostrar um retorno breve. Ative ou desative nos Ajustes.',
-        detail: 'Intervalo ajustável · Mensagens por horário · Respeita inatividade e repouso',
+        description: 'Ajuste o intervalo para pausas, água, movimento e descanso dos olhos. As mensagens variam conforme o tema e o horário do dia. Pausas naturais, bloqueio e repouso reiniciam a contagem. Concluir o foco ou trabalhar com notas pode mostrar um retorno breve. Ative ou desative nos Ajustes.',
+        detail: 'Intervalo ajustável · Mensagens por horário · Emojis e kaomojis aleatórios',
       },
       contextNotes: {
         title: 'Notas ligadas a um lugar',

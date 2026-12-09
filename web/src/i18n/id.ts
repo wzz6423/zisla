@@ -112,8 +112,8 @@ export const id = createCatalog({
       },
       userCare: {
         title: 'Pengingat saat bekerja',
-        description: 'Atur interval untuk istirahat, minum, bergerak dan mengistirahatkan mata. Pesan menyesuaikan waktu. Jeda alami, kunci layar dan tidur mereset waktu. Selesai fokus dan tindakan catatan bisa menampilkan umpan balik singkat. Aktifkan atau matikan di Pengaturan.',
-        detail: 'Interval dapat diatur · Pesan sesuai waktu · Menghormati jeda dan tidur',
+        description: 'Atur interval untuk istirahat, minum, bergerak dan mengistirahatkan mata. Pesan bervariasi menurut topik dan waktu. Jeda alami, kunci layar dan tidur mereset waktu. Selesai fokus dan tindakan catatan bisa menampilkan umpan balik singkat. Aktifkan atau matikan di Pengaturan.',
+        detail: 'Interval dapat diatur · Pesan sesuai waktu · Emoji dan kaomoji acak',
       },
       contextNotes: {
         title: 'Catatan yang terikat tempat',

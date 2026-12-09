@@ -2,6 +2,7 @@
 set -euo pipefail
 unset ZISLA_FRESH_START ZISLA_DEBUG_BUNDLE_ID CFFIXED_USER_HOME ZISLA_DEBUG_AI_MODEL_USAGE ZISLA_DEBUG_AI_ACCOUNT_BALANCE ZISLA_DEBUG_SHOW_CHARGE_TO_FULL ZISLA_DEBUG_IGNORE_KEYBOARD_STATS ZISLA_DEBUG_RECOMMENDED_TOOL_ERRORS
 unset ZISLA_DEBUG_PET_ROTATION_SECONDS
+unset ZISLA_DEBUG_USER_CARE_SECONDS
 unset ZISLA_DEBUG_COLLAPSED_BUBBLES ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP
 
 MAC_ROOT="${0:A:h:h:h}"
@@ -74,6 +75,9 @@ if "TEST_EXPECT_BUBBLE_LOOP" in os.environ:
 if "TEST_EXPECT_PET_ROTATION" in os.environ:
     expected_interval = os.environ["TEST_EXPECT_PET_ROTATION"] or None
     assert agent["EnvironmentVariables"].get("ZISLA_DEBUG_PET_ROTATION_SECONDS") == expected_interval, "Pet rotation seconds must reach launchd and clear on the next normal launch"
+if "TEST_EXPECT_USER_CARE" in os.environ:
+    expected_interval = os.environ["TEST_EXPECT_USER_CARE"] or None
+    assert agent["EnvironmentVariables"].get("ZISLA_DEBUG_USER_CARE_SECONDS") == expected_interval, "User care preview must reach launchd and clear on the next normal launch"
 if "TEST_EXPECT_AI_BALANCE" in os.environ:
     expected_balance = os.environ["TEST_EXPECT_AI_BALANCE"]
     actual_balance = agent["EnvironmentVariables"].get("ZISLA_DEBUG_AI_ACCOUNT_BALANCE")
@@ -180,6 +184,13 @@ expect_fixture_launch TEST_EXPECT_PET_ROTATION "run forwards pet rotation from t
 expect_fixture_launch TEST_EXPECT_PET_ROTATION "update replaces the pet rotation interval" 10 \
   env -u MAKEFLAGS -u MFLAGS make -C "$TEST_ROOT" update ZISLA_DEBUG_PET_ROTATION_SECONDS=10
 expect_fixture_launch TEST_EXPECT_PET_ROTATION "update clears the previous pet rotation interval" '' \
+  env -u MAKEFLAGS -u MFLAGS make -C "$TEST_ROOT" update
+
+expect_fixture_launch TEST_EXPECT_USER_CARE "run forwards the care preview interval" 3 \
+  env -u MAKEFLAGS -u MFLAGS ZISLA_DEBUG_USER_CARE_SECONDS=3 make -C "$TEST_ROOT" run
+expect_fixture_launch TEST_EXPECT_USER_CARE "update replaces the care preview interval" 5 \
+  env -u MAKEFLAGS -u MFLAGS make -C "$TEST_ROOT" update ZISLA_DEBUG_USER_CARE_SECONDS=5
+expect_fixture_launch TEST_EXPECT_USER_CARE "update clears the care preview interval" '' \
   env -u MAKEFLAGS -u MFLAGS make -C "$TEST_ROOT" update
 
 expect_fixture_launch TEST_EXPECT_BUBBLE_LOOP "release ignores the debug bubble loop" '' \

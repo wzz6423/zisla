@@ -112,8 +112,8 @@ export const vi = createCatalog({
       },
       userCare: {
         title: 'Nhắc chăm sóc khi làm việc',
-        description: 'Đặt khoảng nhắc nghỉ, uống nước, vận động và nghỉ mắt. Thông điệp phù hợp thời điểm trong ngày. Nghỉ tự nhiên, khóa và ngủ đặt lại bộ đếm. Hoàn tất tập trung và thao tác ghi chú có thể hiển thị phản hồi ngắn. Bật hoặc tắt trong Cài đặt.',
-        detail: 'Khoảng nhắc tùy chỉnh · Thông điệp theo giờ · Tôn trọng nhàn rỗi và ngủ',
+        description: 'Đặt khoảng nhắc nghỉ, uống nước, vận động và nghỉ mắt. Thông điệp thay đổi theo chủ đề và thời điểm trong ngày. Nghỉ tự nhiên, khóa và ngủ đặt lại bộ đếm. Hoàn tất tập trung và thao tác ghi chú có thể hiển thị phản hồi ngắn. Bật hoặc tắt trong Cài đặt.',
+        detail: 'Khoảng nhắc tùy chỉnh · Thông điệp theo giờ · Emoji và kaomoji ngẫu nhiên',
       },
       contextNotes: {
         title: 'Ghi chú gắn với vị trí',

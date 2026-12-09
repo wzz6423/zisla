@@ -188,8 +188,8 @@ export const fr: SiteContent = {
       },
       userCare: {
         title: 'Des rappels pendant le travail',
-        description: 'Réglez l’intervalle des rappels de pause, d’hydratation, de mouvement et de repos des yeux. Les messages suivent l’heure de la journée ; les pauses naturelles, le verrouillage et la veille réinitialisent le compteur. La fin d’une séance et les actions sur les notes peuvent aussi afficher un bref retour. Activez ou désactivez ces rappels dans les réglages.',
-        detail: 'Intervalle réglable · Messages selon l’heure · Respect de l’inactivité et de la veille',
+        description: 'Réglez l’intervalle des rappels de pause, d’hydratation, de mouvement et de repos des yeux. Les messages varient selon le sujet et l’heure de la journée ; les pauses naturelles, le verrouillage et la veille réinitialisent le compteur. La fin d’une séance et les actions sur les notes peuvent aussi afficher un bref retour. Activez ou désactivez ces rappels dans les réglages.',
+        detail: 'Intervalle réglable · Messages selon l’heure · Emojis et kaomojis aléatoires',
       },
       contextNotes: {
         title: 'Des notes liées à un lieu',
