@@ -3995,6 +3995,14 @@
 "清空队列" = "Xóa hàng đợi";
 
 /* Additional user care messages */
+"暂停一下也没关系，休息后再回来吧。" = "Tạm dừng một chút cũng không sao. Nghỉ rồi hãy quay lại nhé.";
+"人，歇一歇也很好呀，我在这里等你回来。" = "Người ơi, nghỉ ngơi cũng tốt mà. Mình đợi bạn ở đây nhé.";
+"给自己倒杯水，顺便让双手休息一下吧。" = "Rót một ly nước và cho đôi tay nghỉ một chút nhé.";
+"人，去接杯水吧，回来我们再慢慢忙。" = "Người ơi, đi lấy nước nhé. Quay lại rồi mình làm tiếp từ từ.";
+"去房间另一头走一趟，回来再继续吧。" = "Đi sang đầu kia của phòng rồi quay lại làm tiếp nhé.";
+"人，陪我绕屋子走一圈，再回来忙吧。" = "Người ơi, đi một vòng quanh phòng với mình rồi làm tiếp nhé.";
+"暂时没想明白也没关系，给自己一点时间。" = "Chưa hiểu ra cũng không sao. Cho bản thân thêm chút thời gian nhé.";
+"人，卡住了也没关系，我陪你慢慢想。" = "Người ơi, bí ý cũng không sao. Mình cùng nghĩ từ từ nhé.";
 "手头的事先放一放，给自己几分钟空档吧。" = "Tạm gác việc lại vài phút để nghỉ ngơi nhẹ nhàng nhé.";
 "人，先别忙啦，陪我发会儿呆吧。" = "Người ơi, dừng tay một chút rồi thẩn thơ cùng mình nào.";
 "专注了挺久，歇一口气再接着干吧。" = "Bạn đã tập trung khá lâu rồi. Hít thở một chút rồi làm tiếp nhé.";

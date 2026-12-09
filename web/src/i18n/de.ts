@@ -184,7 +184,7 @@ export const de: SiteContent = {
       userCare: {
         title: 'Erinnerungen während der Arbeit',
         description: 'Stellen Sie das Intervall für Pausen, Trinken, Bewegung und Augenruhe ein. Die Meldungen wechseln je nach Thema und Tageszeit. Natürliche Pausen, Sperren und Ruhezustand setzen die Zeitmessung zurück. Fokusabschluss und Notizaktionen können kurze Rückmeldungen zeigen. In den Einstellungen aktivierbar.',
-        detail: 'Einstellbares Intervall · Tageszeitbezogene Meldungen · Beachtet Inaktivität und Ruhe',
+        detail: 'Einstellbares Intervall · Tageszeitbezogene Meldungen · Zufällige Emojis und Kaomojis',
       },
       contextNotes: {
         title: 'Notizen am passenden Ort',

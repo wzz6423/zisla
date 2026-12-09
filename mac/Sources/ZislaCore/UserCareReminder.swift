@@ -38,31 +38,37 @@ public enum UserCareReminder: CaseIterable, Equatable, Sendable {
                 "忙了一阵了，歇一会儿吧。",
                 "手头的事先放一放，给自己几分钟空档吧。",
                 "专注了挺久，歇一口气再接着干吧。",
+                "暂停一下也没关系，休息后再回来吧。",
             ]
         case (.rest, true): [
                 "人，忙了一阵了，陪我歇一会儿吧。",
                 "人，先别忙啦，陪我发会儿呆吧。",
                 "人，辛苦这么久了，靠过来歇歇吧。",
+                "人，歇一歇也很好呀，我在这里等你回来。",
             ]
         case (.water, false): [
                 "喝口水吧，慢慢来。",
                 "顺手补点水，别等口渴了才想起来哦。",
                 "杯子空了吗？去接杯温水润润喉吧。",
+                "给自己倒杯水，顺便让双手休息一下吧。",
             ]
         case (.water, true): [
                 "人，喝口水吧，我等你。",
                 "人，该补充水分啦，去倒杯水吧。",
                 "人，喝口温水润润嗓子，我在这儿守着。",
+                "人，去接杯水吧，回来我们再慢慢忙。",
             ]
         case (.walk, false): [
                 "起来走走，伸展一下身体吧。",
                 "久坐容易僵硬，起身溜达两步吧。",
                 "离开椅子活动几步，让腿脚松快一下吧。",
+                "去房间另一头走一趟，回来再继续吧。",
             ]
         case (.walk, true): [
                 "人，起来走走，带我转一圈吧。",
                 "人，坐太久啦，起来晃悠两步好不好？",
                 "人，站起来走两步吧，别一直黏在椅子上。",
+                "人，陪我绕屋子走一圈，再回来忙吧。",
             ]
         case (.eyes, false): [
                 "看看远处，让眼睛放松一下吧。",
@@ -117,10 +123,12 @@ public enum UserCareReminder: CaseIterable, Equatable, Sendable {
         case (.praise, false): [
                 "已经在稳稳推进了，给自己一点肯定吧。",
                 "不用急着一次做完，现在的节奏刚刚好。",
+                "暂时没想明白也没关系，给自己一点时间。",
             ]
         case (.praise, true): [
                 "人，你已经做得很棒啦，慢慢来就好。",
                 "人，今天也很努力呀，我一直陪着你。",
+                "人，卡住了也没关系，我陪你慢慢想。",
             ]
         case (.morning, false): [
                 "新的一天慢慢开始，先喝杯温水吧。",
@@ -271,11 +279,15 @@ public enum UserCareReminder: CaseIterable, Equatable, Sendable {
         localizedMessage(petEnabled: petEnabled, language: language, variantIndex: 0)
     }
 
-    public func localizedMessage(petEnabled: Bool, language: AppLanguage, variantIndex: Int) -> String {
+    public func localizedMessage(
+        petEnabled: Bool, language: AppLanguage, variantIndex: Int, decorationIndex: Int = 0
+    ) -> String {
         let keys = localizationKeys(petEnabled: petEnabled)
         let key = keys[keys.indices.contains(variantIndex) ? variantIndex : 0]
         let body = AppLocalization.string(key, language: language)
-        return "\(body) \(decoration(petEnabled: petEnabled))"
+        let decorations = decorations(petEnabled: petEnabled)
+        let decoration = decorations[decorations.indices.contains(decorationIndex) ? decorationIndex : 0]
+        return "\(body) \(decoration)"
     }
 
     public func localizedMessages(petEnabled: Bool, language: AppLanguage) -> [String] {
@@ -284,22 +296,29 @@ public enum UserCareReminder: CaseIterable, Equatable, Sendable {
         }
     }
 
-    private func decoration(petEnabled: Bool) -> String {
+    public func decorations(petEnabled: Bool) -> [String] {
         switch self {
-        case .rest, .afternoon, .focusCompleted: "🍵"
-        case .water, .eyeDrops: "💧"
-        case .walk, .posture, .breathe, .window, .relaxFace: "🌿"
-        case .wrists: "👐"
-        case .praise: "✨"
-        case .eyes, .blink: "👀"
-        case .morning: "🌅"
-        case .breakfast: "🥐"
-        case .lunch, .dinner: "🍚"
-        case .nap: "💤"
-        case .evening, .bedtime, .tomorrow: "🌙"
-        case .stretch, .restCompleted: petEnabled ? "(๑•̀ㅂ•́)و✧" : "🌿"
-        case .noteCreated: "📝"
-        case .noteUpdated: "📌"
+        case .rest, .focusCompleted: ["🍵", "🛌", "🛏️", "😌", "😴", "(˘ω˘)", "(｡-ω-｡)"]
+        case .water: ["💧", "☕️", "🍵", "🥛"]
+        case .eyeDrops: ["💧", "👀", "(｡•́‿•̀｡)"]
+        case .walk: ["🌿", "🍃", "🚶", "🚶🏻", "🚶🏼", "🚶🏽", "🚶🏾", "🚶🏿", "٩(ˊᗜˋ*)و"]
+        case .posture: ["🌿", "🍃", "😌", "(๑•̀ㅂ•́)و✧"]
+        case .breathe, .relaxFace: ["🌿", "🍃", "😌", "(˘ω˘)", "(｡-ω-｡)"]
+        case .window: ["🌿", "🍃", "🪟", "(◕‿◕)"]
+        case .wrists: ["👐", "🙌", "٩(ˊᗜˋ*)و"]
+        case .praise: ["✨", "🌟", "💛", "(๑•̀ㅂ•́)و✧", "(｡•̀ᴗ-)✧", "٩(ˊᗜˋ*)و"]
+        case .eyes, .blink: ["👀", "😌", "(◕‿◕)", "(˘ω˘)"]
+        case .morning: ["🌅", "☀️", "🌤️", "(◕‿◕)"]
+        case .breakfast: ["🥐", "🍞", "🥣", "(๑´ڡ`๑)"]
+        case .lunch, .dinner: ["🍚", "🍲", "🥣", "(๑´ڡ`๑)"]
+        case .nap: ["💤", "🛌", "🛏️", "😴", "(˘ω˘)"]
+        case .afternoon: ["🍵", "☕️", "🍃", "(｡•̀ᴗ-)✧"]
+        case .evening, .bedtime, .tomorrow: ["🌙", "🌃", "⭐️", "😌", "(｡-ω-｡)"]
+        case .stretch, .restCompleted: [
+                petEnabled ? "(๑•̀ㅂ•́)و✧" : "🌿", "🙌", "🍃", "٩(ˊᗜˋ*)و", "(｡•̀ᴗ-)✧",
+            ]
+        case .noteCreated: ["📝", "📒", "✍️", "(｡•̀ᴗ-)✧"]
+        case .noteUpdated: ["📌", "📝", "✅", "(๑•̀ㅂ•́)و✧"]
         }
     }
 }

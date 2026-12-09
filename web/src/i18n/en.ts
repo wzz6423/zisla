@@ -169,7 +169,7 @@ export const en: SiteContent = {
       userCare: {
         title: 'Care reminders while you work',
         description: 'Set a reminder interval for breaks, water, movement and eye rest. Messages vary by topic and time of day. Timing resets after natural breaks, locking or sleep. Focus completion and note actions can also show brief feedback in the island. Turn care reminders on or off in Settings.',
-        detail: 'Adjustable interval · Time-aware messages · Respects idle and sleep',
+        detail: 'Adjustable interval · Time-aware messages · Random emoji and kaomoji',
       },
       contextNotes: {
         title: 'Notes tied to where you are',

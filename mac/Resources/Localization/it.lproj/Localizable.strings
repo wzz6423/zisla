@@ -3995,6 +3995,14 @@
 "清空队列" = "Svuota coda";
 
 /* Additional user care messages */
+"暂停一下也没关系，休息后再回来吧。" = "Va bene fare una pausa. Torna dopo un po' di riposo.";
+"人，歇一歇也很好呀，我在这里等你回来。" = "Umano, anche riposare fa bene. Ti aspetto qui.";
+"给自己倒杯水，顺便让双手休息一下吧。" = "Versati un bicchiere d'acqua e fai riposare le mani.";
+"人，去接杯水吧，回来我们再慢慢忙。" = "Umano, vai a prendere dell'acqua. Poi continueremo con calma.";
+"去房间另一头走一趟，回来再继续吧。" = "Cammina fino all'altro lato della stanza e torna prima di continuare.";
+"人，陪我绕屋子走一圈，再回来忙吧。" = "Umano, fai un giro della stanza con me, poi riprendiamo.";
+"暂时没想明白也没关系，给自己一点时间。" = "Va bene non aver ancora capito. Concediti un po' di tempo.";
+"人，卡住了也没关系，我陪你慢慢想。" = "Umano, va bene bloccarsi. Ci penseremo insieme con calma.";
 "手头的事先放一放，给自己几分钟空档吧。" = "Metti da parte il lavoro per qualche minuto di quiete.";
 "人，先别忙啦，陪我发会儿呆吧。" = "Umano, fermati un attimo e sogna a occhi aperti con me.";
 "专注了挺久，歇一口气再接着干吧。" = "Sei stato concentrato a lungo. Riprendi fiato prima di continuare.";

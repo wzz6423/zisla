@@ -3994,6 +3994,14 @@
 "清空队列" = "Clear Queue";
 
 /* Additional user care messages */
+"暂停一下也没关系，休息后再回来吧。" = "It's okay to pause. Come back after a little rest.";
+"人，歇一歇也很好呀，我在这里等你回来。" = "Human, a little rest is good too. I'll wait right here.";
+"给自己倒杯水，顺便让双手休息一下吧。" = "Pour yourself some water and give your hands a break.";
+"人，去接杯水吧，回来我们再慢慢忙。" = "Human, go get some water. We'll take it easy when you're back.";
+"去房间另一头走一趟，回来再继续吧。" = "Walk across the room and back before carrying on.";
+"人，陪我绕屋子走一圈，再回来忙吧。" = "Human, take a lap around the room with me, then come back.";
+"暂时没想明白也没关系，给自己一点时间。" = "It's okay not to have it figured out yet. Give yourself time.";
+"人，卡住了也没关系，我陪你慢慢想。" = "Human, it's okay to be stuck. I'll think it through with you.";
 "手头的事先放一放，给自己几分钟空档吧。" = "Set your tasks aside for a few quiet minutes.";
 "人，先别忙啦，陪我发会儿呆吧。" = "Human, pause for a bit and daydream with me.";
 "专注了挺久，歇一口气再接着干吧。" = "You've focused hard. Catch your breath before continuing.";

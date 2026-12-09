@@ -171,7 +171,7 @@ export const es = createCatalog({
       userCare: {
         title: 'Recordatorios mientras trabajas',
         description: 'Ajusta el intervalo de descansos, agua, movimiento y reposo de la vista. Los mensajes varían según el tema y la hora del día. Las pausas naturales, el bloqueo y el reposo reinician el contador. Al terminar una sesión o editar notas puede aparecer una respuesta breve. Actívalo o desactívalo en Ajustes.',
-        detail: 'Intervalo ajustable · Mensajes según la hora · Respeta inactividad y reposo',
+        detail: 'Intervalo ajustable · Mensajes según la hora · Emojis y kaomojis aleatorios',
       },
       contextNotes: {
         title: 'Notas vinculadas a un lugar',

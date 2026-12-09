@@ -11,9 +11,14 @@ struct UserCareFeedback {
     private var lastNoteFeedbackUptime: TimeInterval?
     private var lastVariantByReminder: [UserCareReminder: Int] = [:]
     private let chooseVariant: (Range<Int>) -> Int
+    private let chooseDecoration: (Range<Int>) -> Int
 
-    init(chooseVariant: @escaping (Range<Int>) -> Int = { Int.random(in: $0) }) {
+    init(
+        chooseVariant: @escaping (Range<Int>) -> Int = { Int.random(in: $0) },
+        chooseDecoration: @escaping (Range<Int>) -> Int = { Int.random(in: $0) }
+    ) {
         self.chooseVariant = chooseVariant
+        self.chooseDecoration = chooseDecoration
     }
 
     func presentation(
@@ -23,19 +28,21 @@ struct UserCareFeedback {
         currentMessage: String?,
         uptime: TimeInterval,
         language: AppLanguage,
-        throttlesNoteUpdates: Bool = false
+        throttlesNoteUpdates: Bool = false,
+        previewVariantIndex: Int? = nil
     ) -> UserCarePresentation? {
         guard settings.userCareEnabled, presentationAllowed,
               currentMessage == nil || ownedReminder != nil else { return nil }
-        if [.focusCompleted, .restCompleted].contains(reminder), settings.notificationsMuted { return nil }
+        if previewVariantIndex == nil, [.focusCompleted, .restCompleted].contains(reminder), settings.notificationsMuted { return nil }
         if throttlesNoteUpdates, reminder == .noteUpdated, let lastNoteFeedbackUptime,
            uptime < lastNoteFeedbackUptime + 30 { return nil }
-        let variantIndex = nextVariantIndex(for: reminder, petEnabled: settings.petEnabled)
+        let variantIndex = previewVariantIndex ?? nextVariantIndex(for: reminder, petEnabled: settings.petEnabled)
         return UserCarePresentation(
             message: reminder.localizedMessage(
                 petEnabled: settings.petEnabled,
                 language: language,
-                variantIndex: variantIndex
+                variantIndex: variantIndex,
+                decorationIndex: chooseDecoration(reminder.decorations(petEnabled: settings.petEnabled).indices)
             ),
             variantIndex: variantIndex
         )

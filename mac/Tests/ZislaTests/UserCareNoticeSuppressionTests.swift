@@ -125,8 +125,12 @@ struct UserCareNoticeSuppressionTests {
     @Test
     func blockedPresentationsDoNotConsumeVariantRotation() {
         var samples = 0
+        var decorationSamples = 0
         let fixture = UserCareFeedbackFixture(chooseVariant: { range in
             samples += 1
+            return range.lowerBound
+        }, chooseDecoration: { range in
+            decorationSamples += 1
             return range.lowerBound
         })
         fixture.message = "Existing error"
@@ -135,6 +139,7 @@ struct UserCareNoticeSuppressionTests {
         fixture.settings.notificationsMuted = true
         #expect(!fixture.present(.focusCompleted))
         #expect(samples == 0)
+        #expect(decorationSamples == 0)
         fixture.settings.notificationsMuted = false
         #expect(fixture.present(.focusCompleted))
         #expect(samples == 1)
@@ -143,9 +148,26 @@ struct UserCareNoticeSuppressionTests {
         ))
         #expect(fixture.present(.focusCompleted))
         #expect(samples == 2)
+        #expect(decorationSamples == 2)
         #expect(fixture.message == UserCareReminder.focusCompleted.localizedMessage(
             petEnabled: true, language: .english, variantIndex: 1
         ))
+    }
+
+    @Test(arguments: UserCareReminder.allCases, [false, true])
+    func everyDecorationCanBeSelectedIndependentlyOfTheText(reminder: UserCareReminder, petEnabled: Bool) {
+        for index in reminder.decorations(petEnabled: petEnabled).indices {
+            let fixture = UserCareFeedbackFixture(chooseVariant: { $0.upperBound - 1 }, chooseDecoration: { range in
+                #expect(range.contains(index))
+                return index
+            })
+            fixture.settings.petEnabled = petEnabled
+            #expect(fixture.present(reminder))
+            #expect(fixture.message == reminder.localizedMessage(
+                petEnabled: petEnabled, language: .english,
+                variantIndex: reminder.localizationKeys(petEnabled: petEnabled).count - 1, decorationIndex: index
+            ))
+        }
     }
 }
 
@@ -159,8 +181,11 @@ final class UserCareFeedbackFixture {
         didSet { feedback.messageDidChange() }
     }
 
-    init(chooseVariant: @escaping (Range<Int>) -> Int = { Int.random(in: $0) }) {
-        feedback = UserCareFeedback(chooseVariant: chooseVariant)
+    init(
+        chooseVariant: @escaping (Range<Int>) -> Int = { Int.random(in: $0) },
+        chooseDecoration: @escaping (Range<Int>) -> Int = { $0.lowerBound }
+    ) {
+        feedback = UserCareFeedback(chooseVariant: chooseVariant, chooseDecoration: chooseDecoration)
     }
 
     @discardableResult

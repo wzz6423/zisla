@@ -3996,6 +3996,14 @@
 "清空队列" = "Warteschlange leeren";
 
 /* Additional user care messages */
+"暂停一下也没关系，休息后再回来吧。" = "Eine Pause ist völlig in Ordnung. Komm danach wieder.";
+"人，歇一歇也很好呀，我在这里等你回来。" = "Mensch, Ruhe tut auch gut. Ich warte hier auf dich.";
+"给自己倒杯水，顺便让双手休息一下吧。" = "Hol dir ein Glas Wasser und gönn deinen Händen Ruhe.";
+"人，去接杯水吧，回来我们再慢慢忙。" = "Mensch, hol etwas Wasser. Danach machen wir ruhig weiter.";
+"去房间另一头走一趟，回来再继续吧。" = "Geh einmal quer durchs Zimmer und zurück, bevor du weitermachst.";
+"人，陪我绕屋子走一圈，再回来忙吧。" = "Mensch, dreh mit mir eine Runde durchs Zimmer, dann geht es weiter.";
+"暂时没想明白也没关系，给自己一点时间。" = "Es ist okay, noch keine Antwort zu haben. Gib dir Zeit.";
+"人，卡住了也没关系，我陪你慢慢想。" = "Mensch, festzustecken ist okay. Wir denken in Ruhe gemeinsam nach.";
 "手头的事先放一放，给自己几分钟空档吧。" = "Leg die Arbeit kurz beiseite und gönn dir ein paar ruhige Minuten.";
 "人，先别忙啦，陪我发会儿呆吧。" = "Mensch, mach kurz Pause und träum ein bisschen mit mir.";
 "专注了挺久，歇一口气再接着干吧。" = "Du warst lange fokussiert. Hol kurz Luft, bevor es weitergeht.";

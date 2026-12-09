@@ -370,7 +370,13 @@ final class AppModel: ObservableObject {
     private lazy var userCare = UserCareService(
         presentationAllowed: { [weak self] in self?.canPresentUserCareMessage == true },
         onReminder: { [weak self] in _ = self?.presentUserCareMessage($0) },
-        onClear: { [weak self] in self?.clearUserCareMessage(routineOnly: $0) }
+        onClear: { [weak self] in self?.clearUserCareMessage(routineOnly: $0) },
+        previewInterval: UserCareService.debugPreviewInterval(
+            environment: ProcessInfo.processInfo.environment, isDebugBuild: LegacyAppDataMigration.isDebugBuild
+        ),
+        onPreview: { [weak self] reminder, index in
+            self?.presentUserCareMessage(reminder, previewVariantIndex: index) == true
+        }
     )
     let networkBattery = NetworkBatteryMonitor()
     let focusMode = FocusModeMonitor()
@@ -4830,7 +4836,9 @@ final class AppModel: ObservableObject {
     }
 
     @discardableResult
-    func presentUserCareMessage(_ reminder: UserCareReminder, throttlesNoteUpdates: Bool = false) -> Bool {
+    func presentUserCareMessage(
+        _ reminder: UserCareReminder, throttlesNoteUpdates: Bool = false, previewVariantIndex: Int? = nil
+    ) -> Bool {
         let uptime = ProcessInfo.processInfo.systemUptime
         guard let presentation = userCareFeedback.presentation(
             for: reminder,
@@ -4839,7 +4847,8 @@ final class AppModel: ObservableObject {
             currentMessage: transientMessage,
             uptime: uptime,
             language: languageStore.language,
-            throttlesNoteUpdates: throttlesNoteUpdates
+            throttlesNoteUpdates: throttlesNoteUpdates,
+            previewVariantIndex: previewVariantIndex
         ) else { return false }
         transientMessage = presentation.message
         // The shared setter revokes ownership even when another message repeats the same text.

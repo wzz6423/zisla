@@ -114,7 +114,7 @@ export const tr = createCatalog({
       userCare: {
         title: 'Çalışırken bakım hatırlatmaları',
         description: 'Mola, su, hareket ve göz dinlendirme aralığını ayarlayın. İletiler konuya ve günün saatine göre değişir. Doğal molalar, kilit ve uyku sayacı sıfırlar. Odak bitişi ve not eylemleri kısa geri bildirim gösterebilir. Ayarlar’dan açıp kapatın.',
-        detail: 'Ayarlanabilir aralık · Saate göre iletiler · Boşta kalma ve uykuya uyar',
+        detail: 'Ayarlanabilir aralık · Saate göre iletiler · Rastgele emoji ve kaomoji',
       },
       contextNotes: {
         title: 'Konuma bağlı notlar',

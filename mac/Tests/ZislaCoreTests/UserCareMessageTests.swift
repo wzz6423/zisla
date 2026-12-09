@@ -56,4 +56,36 @@ struct UserCareMessageTests {
         #expect(UserCareReminder.blink.localizedMessage(petEnabled: false, language: .simplifiedChinese)
             == "轻轻眨眨眼，让眼睛歇一会儿吧。 👀")
     }
+
+    @Test(arguments: UserCareReminder.allCases, [false, true])
+    func decorationPoolsRenderEveryChoiceWithoutChangingTheLocalizedBody(reminder: UserCareReminder, petEnabled: Bool) {
+        let decorations = reminder.decorations(petEnabled: petEnabled)
+        #expect(decorations.count >= 3)
+        #expect(Set(decorations).count == decorations.count)
+        let body = AppLocalization.string(reminder.localizationKey(petEnabled: petEnabled), language: .english)
+        for (index, decoration) in decorations.enumerated() {
+            #expect(!decoration.isEmpty && !decoration.contains(" ") && !decoration.contains("%"))
+            #expect(reminder.localizedMessage(petEnabled: petEnabled, language: .english,
+                                              variantIndex: 0, decorationIndex: index) == "\(body) \(decoration)")
+        }
+        for invalidIndex in [-1, decorations.count] {
+            #expect(reminder.localizedMessage(petEnabled: petEnabled, language: .english,
+                                              variantIndex: 0, decorationIndex: invalidIndex)
+                    == reminder.localizedMessage(petEnabled: petEnabled, language: .english))
+        }
+    }
+
+    @Test
+    func requestedDrinkRestAndWalkingChoicesRemainTopicSpecific() {
+        #expect(UserCareReminder.water.decorations(petEnabled: false) == ["💧", "☕️", "🍵", "🥛"])
+        for decoration in ["🛌", "🛏️", "😌", "😴", "🍵"] {
+            #expect(UserCareReminder.rest.decorations(petEnabled: false).contains(decoration))
+        }
+        for decoration in ["🍃", "🌿", "🚶", "🚶🏻", "🚶🏼", "🚶🏽", "🚶🏾", "🚶🏿"] {
+            #expect(UserCareReminder.walk.decorations(petEnabled: false).contains(decoration))
+        }
+        for decoration in ["☕️", "🍵", "🥛"] {
+            #expect(!UserCareReminder.eyeDrops.decorations(petEnabled: false).contains(decoration))
+        }
+    }
 }

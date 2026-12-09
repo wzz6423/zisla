@@ -96,13 +96,17 @@ struct UserCareLocalizationTests {
         let availableWidth = rowWidth - TransientNoticeMetrics.rowHorizontalPadding * 2
         for reminder in UserCareReminder.allCases {
             for petEnabled in [false, true] {
-                for value in reminder.localizedMessages(petEnabled: petEnabled, language: language) {
-                    let travel = max(0, TransientNoticeMetrics.textWidth(of: value) - availableWidth)
-                    let pass = Duration.seconds(Double(travel) / TransientNoticeMetrics.pointsPerSecond)
-                    let duration = TransientNoticeMetrics.displayDuration(for: value, rowWidth: rowWidth)
-                    #expect(duration > pass, "\(language.rawValue) message must finish scrolling before dismissal: \(value)")
-                    #expect(duration >= .seconds(TransientNoticeMetrics.minimumSeconds))
-                    #expect(duration <= .seconds(TransientNoticeMetrics.maximumSeconds))
+                for variantIndex in reminder.localizationKeys(petEnabled: petEnabled).indices {
+                    for decorationIndex in reminder.decorations(petEnabled: petEnabled).indices {
+                        let value = reminder.localizedMessage(petEnabled: petEnabled, language: language,
+                                                              variantIndex: variantIndex, decorationIndex: decorationIndex)
+                        let travel = max(0, TransientNoticeMetrics.textWidth(of: value) - availableWidth)
+                        let pass = Duration.seconds(Double(travel) / TransientNoticeMetrics.pointsPerSecond)
+                        let duration = TransientNoticeMetrics.displayDuration(for: value, rowWidth: rowWidth)
+                        #expect(duration > pass, "\(language.rawValue) message must finish scrolling before dismissal: \(value)")
+                        #expect(duration >= .seconds(TransientNoticeMetrics.minimumSeconds))
+                        #expect(duration <= .seconds(TransientNoticeMetrics.maximumSeconds))
+                    }
                 }
             }
         }

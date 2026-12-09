@@ -3995,6 +3995,14 @@
 "清空队列" = "Kuyruğu Temizle";
 
 /* Additional user care messages */
+"暂停一下也没关系，休息后再回来吧。" = "Biraz durmak sorun değil. Dinlendikten sonra geri dön.";
+"人，歇一歇也很好呀，我在这里等你回来。" = "İnsan dostum, dinlenmek de iyidir. Burada seni beklerim.";
+"给自己倒杯水，顺便让双手休息一下吧。" = "Kendine bir bardak su doldur, ellerin de biraz dinlensin.";
+"人，去接杯水吧，回来我们再慢慢忙。" = "İnsan dostum, biraz su al. Dönünce sakince devam ederiz.";
+"去房间另一头走一趟，回来再继续吧。" = "Odanın diğer ucuna yürüyüp dön, sonra devam et.";
+"人，陪我绕屋子走一圈，再回来忙吧。" = "İnsan dostum, benimle odada bir tur at, sonra devam edelim.";
+"暂时没想明白也没关系，给自己一点时间。" = "Henüz çözememiş olmak sorun değil. Kendine biraz zaman ver.";
+"人，卡住了也没关系，我陪你慢慢想。" = "İnsan dostum, takılmak sorun değil. Birlikte sakince düşünürüz.";
 "手头的事先放一放，给自己几分钟空档吧。" = "İşini birkaç dakikalığına bırakıp sakin bir nefes al.";
 "人，先别忙啦，陪我发会儿呆吧。" = "İnsan dostum, biraz dur ve benimle hayale dal.";
 "专注了挺久，歇一口气再接着干吧。" = "Uzun süre odaklandın. Devam etmeden biraz soluklan.";

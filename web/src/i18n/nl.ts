@@ -171,7 +171,7 @@ export const nl = createCatalog({
       userCare: {
         title: 'Herinneringen tijdens het werk',
         description: 'Stel een interval in voor pauzes, water, beweging en rust voor de ogen. Berichten verschillen per onderwerp en tijdstip. Natuurlijke pauzes, vergrendelen en sluimerstand resetten de tijdmeting. Voltooide focus en notitiehandelingen kunnen korte feedback tonen. In Instellingen aan of uit te zetten.',
-        detail: 'Instelbaar interval · Berichten per tijdstip · Houdt rekening met inactiviteit en sluimeren',
+        detail: 'Instelbaar interval · Berichten per tijdstip · Willekeurige emoji en kaomoji',
       },
       contextNotes: {
         title: 'Notities op de juiste plek',

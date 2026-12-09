@@ -3995,6 +3995,14 @@
 "清空队列" = "Wachtrij wissen";
 
 /* Additional user care messages */
+"暂停一下也没关系，休息后再回来吧。" = "Even pauzeren is prima. Kom terug na wat rust.";
+"人，歇一歇也很好呀，我在这里等你回来。" = "Mens, rusten is ook goed. Ik wacht hier op je.";
+"给自己倒杯水，顺便让双手休息一下吧。" = "Schenk wat water in en geef je handen even rust.";
+"人，去接杯水吧，回来我们再慢慢忙。" = "Mens, haal wat water. Daarna gaan we rustig verder.";
+"去房间另一头走一趟，回来再继续吧。" = "Loop naar de andere kant van de kamer en terug voordat je doorgaat.";
+"人，陪我绕屋子走一圈，再回来忙吧。" = "Mens, loop een rondje door de kamer met mij, dan gaan we verder.";
+"暂时没想明白也没关系，给自己一点时间。" = "Het is prima als je het nog niet weet. Geef jezelf wat tijd.";
+"人，卡住了也没关系，我陪你慢慢想。" = "Mens, vastlopen is niet erg. We denken er rustig samen over na.";
 "手头的事先放一放，给自己几分钟空档吧。" = "Leg je werk even opzij voor een paar rustige minuten.";
 "人，先别忙啦，陪我发会儿呆吧。" = "Mens, stop heel even en dagdroom met mij mee.";
 "专注了挺久，歇一口气再接着干吧。" = "Je bent lang gefocust geweest. Haal even adem voor je verdergaat.";

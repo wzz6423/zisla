@@ -166,7 +166,7 @@ export const zhHant: SiteContent = {
       userCare: {
         title: '工作中的關懷提醒',
         description: '設定休息、喝水、活動和護眼提醒間隔。提醒會結合時段，從多種關懷文案中隨機選擇。自然休息、鎖定螢幕與睡眠後重設計時；專注完成和便箋操作也可在島內顯示簡短回饋。可在設定中開關。',
-        detail: '自訂間隔 · 結合時段 · 尊重閒置與睡眠',
+        detail: '自訂間隔 · 結合時段 · 隨機表情與顏文字',
       },
       contextNotes: {
         title: '跟隨位置的便箋',
