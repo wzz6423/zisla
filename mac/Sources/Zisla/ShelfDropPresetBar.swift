@@ -56,7 +56,7 @@ private struct ShelfDropPresetTarget: View {
     private var target: some View {
         if canApplyToSelection {
             Button(action: action) { label }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle())
                 .disabled(busy)
         } else {
             label.opacity(busy ? 0.5 : 1)
@@ -65,15 +65,18 @@ private struct ShelfDropPresetTarget: View {
 
     private var label: some View {
         let shape = RoundedRectangle(cornerRadius: ShelfDropPresetBar.chipCornerRadius, style: .continuous)
-        return Label {
-            Text(verbatim: preset.name).lineLimit(1)
-        } icon: {
+        return HStack(spacing: 4) {
             Image(systemName: preset.action.symbol)
+                .skeuomorphicSymbolMotion(preset.action.symbol)
+            Text(verbatim: preset.name).lineLimit(1)
         }
         .font(.system(size: 11, weight: .medium))
         .padding(.horizontal, 8)
         .frame(height: ShelfDropPresetBar.chipHeight)
-        .background(targeted && !busy ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.09), in: shape)
+        .background {
+            shape.fill(targeted && !busy ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.09))
+        }
         .contentShape(shape)
+        .skeuomorphicHoverGroup()
     }
 }

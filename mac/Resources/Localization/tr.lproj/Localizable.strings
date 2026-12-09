@@ -237,6 +237,9 @@
 "外观" = "Görünüm";
 "界面外观" = "Arayüz Görünümü";
 "灵动岛样式" = "Dynamic Island Stili";
+"zisla风格" = "zisla Stili";
+"拟物" = "Gerçekçi";
+"扁平" = "Düz";
 "刘海背景" = "Notch Arka Planı";
 "启动" = "Başlangıç";
 "登录时启动" = "Oturum Açarken Başlat";
@@ -402,6 +405,7 @@
 "重置" = "Sıfırla";
 "重置番茄钟" = "Pomodoro'yu Sıfırla";
 "设置时长" = "Süre Ayarla";
+"拖动或滚动刻度转轮设置时长" = "Süreyi ayarlamak için ölçekli tekerleği sürükleyin veya kaydırın";
 "小时" = "Saat";
 "分钟" = "Dakika";
 "秒" = "Saniye";

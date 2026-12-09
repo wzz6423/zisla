@@ -8,6 +8,7 @@ struct AgendaModuleView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var calendar: CalendarService
     @StateObject private var selection = AgendaSelectionState()
+    @Environment(\.islandControlStyle) private var controlStyle
 
     init(model: AppModel, calendar: CalendarService) {
         self.model = model
@@ -141,6 +142,7 @@ struct AgendaModuleView: View {
                 }
             }
             .padding(environment.layoutDirection == .rightToLeft ? .leading : .trailing, 2)
+            .environment(\.islandControlStyle, environment.islandControlStyle)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading))
         }
     }
@@ -307,9 +309,11 @@ struct AgendaModuleView: View {
                     Button(action: presentNewItemEditor) {
                         Image(systemName: "plus")
                             .font(.system(size: 9, weight: .bold))
+                            .skeuomorphicSymbolMotion("plus")
                             .frame(width: 20, height: 20)
+                            .skeuomorphicHoverGroup()
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                     .help(AppLocalization.text("新增日程或提醒"))
                 }
                 Text(selection.selectedDay, format: .dateTime.month(.abbreviated).day())
@@ -339,7 +343,7 @@ struct AgendaModuleView: View {
                     Button(AppLocalization.text("重新读取")) {
                         Task { await calendar.refresh(referenceDate: selection.selectedDay) }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(IslandBorderedButtonStyle())
                     .controlSize(.mini)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -385,10 +389,12 @@ struct AgendaModuleView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .frame(height: 26)
-                    .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(dayBackground(isSelected: isSelected, isToday: isToday))
-                    )
+                    .background {
+                        if isSelected || isToday {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(dayBackground(isSelected: isSelected, isToday: isToday))
+                        }
+                    }
                     .overlay {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .strokeBorder(
@@ -400,7 +406,7 @@ struct AgendaModuleView: View {
                     }
                     .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle())
                 .accessibilityLabel(dayAccessibilityLabel(day, isToday: isToday, calendar: calendar))
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
@@ -431,9 +437,11 @@ struct AgendaModuleView: View {
                 Button { model.joinMeeting(event) } label: {
                     Image(systemName: "video.fill")
                         .font(.system(size: 11, weight: .semibold))
+                        .skeuomorphicSymbolMotion("video.fill")
                         .frame(width: 20, height: 20)
+                        .skeuomorphicHoverGroup()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                 .help(AppLocalization.text("加入会议"))
                 .accessibilityLabel(AppLocalization.text("加入会议"))
                 if model.settingsStore.settings.contextNotesEnabled, let identity = event.eventIdentity {
@@ -444,13 +452,14 @@ struct AgendaModuleView: View {
                 Button {
                     toggleCompletion(event)
                 } label: {
-                    Image(systemName: event.isCompleted
-                        ? "checkmark.circle.fill"
-                        : "checkmark.circle")
+                    let checkSymbol = event.isCompleted ? "checkmark.circle.fill" : "checkmark.circle"
+                    Image(systemName: checkSymbol)
                         .font(.system(size: 11, weight: .semibold))
+                        .skeuomorphicSymbolMotion(checkSymbol)
                         .frame(width: 20, height: 20)
+                        .skeuomorphicHoverGroup()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                 .foregroundStyle(Color.zislaSuccess)
                 .help(event.isCompleted ? AppLocalization.text("标记未完成") : AppLocalization.text("标记完成"))
             }
@@ -460,9 +469,11 @@ struct AgendaModuleView: View {
                 } label: {
                     Image(systemName: "trash")
                         .font(.system(size: 10, weight: .semibold))
+                        .skeuomorphicSymbolMotion("trash")
                         .frame(width: 20, height: 20)
+                        .skeuomorphicHoverGroup()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                 .foregroundStyle(.secondary)
                 .help(AppLocalization.text("删除"))
             }

@@ -7,6 +7,8 @@ struct SystemAVControlsView: View {
     @ObservedObject var service: SystemAVControls
     let settings: SystemAVControlSettings
     @Environment(\.locale) private var locale
+    @Environment(\.islandControlStyle) private var controlStyle
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -38,7 +40,38 @@ struct SystemAVControlsView: View {
 
     private var outputRow: some View {
         let output = service.output
-        return levelControl("系统输出音量", symbol: "speaker.wave.2.fill") {
+        if controlStyle == .skeuomorphic {
+            return AnyView(skeuomorphicLevelControl(
+                "系统输出音量",
+                symbol: "speaker.wave.2.fill",
+                value: output?.level,
+                writable: output?.canSetLevel == true,
+                isMuted: output?.isMuted == true,
+                accentColor: .cyan,
+                knobAccentColor: NSColor(calibratedRed: 0.24, green: 0.78, blue: 0.98, alpha: 1),
+                knobIdentifier: "systemAV.knob.output",
+                set: { value in
+                    if let output { service.setOutput(value, expected: output.deviceID) }
+                },
+                trailingAccessory: {
+                    if let output, let muted = output.isMuted {
+                        MechanicalMuteButton(
+                            isMuted: muted,
+                            mutedSymbol: "speaker.slash.fill",
+                            unmutedSymbol: "speaker.wave.2.fill",
+                            isEnabled: output.canSetMute,
+                            size: CGSize(width: 30, height: 22),
+                            helpText: AppLocalization.string(muted ? "取消静音" : "静音", locale: locale),
+                            accessibilityLabelText: AppLocalization.string(muted ? "取消静音" : "静音", locale: locale)
+                        ) {
+                            service.toggleOutputMute(expected: output.deviceID)
+                        }
+                        .accessibilityIdentifier("systemAV.mute.output")
+                    }
+                }
+            ))
+        }
+        return AnyView(levelControl("系统输出音量", symbol: "speaker.wave.2.fill") {
             levelSlider("系统输出音量", value: output?.level, writable: output?.canSetLevel == true) { value in
                 if let output { service.setOutput(value, expected: output.deviceID) }
             }
@@ -50,20 +83,107 @@ struct SystemAVControlsView: View {
                         .foregroundStyle(muted ? Color.zislaWarning : .primary)
                         .frame(width: 26, height: 22)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                 .accessibilityLabel(AppLocalization.text(muted ? "取消静音" : "静音"))
                 .help(AppLocalization.text(muted ? "取消静音" : "静音"))
                 .disabled(!output.canSetMute)
             }
-        }
+        })
     }
 
     private var brightnessRow: some View {
         let brightness = service.brightness
-        return levelControl("屏幕亮度", symbol: "sun.max.fill") {
+        if controlStyle == .skeuomorphic {
+            return AnyView(skeuomorphicLevelControl(
+                "屏幕亮度",
+                symbol: "sun.max.fill",
+                value: brightness?.level,
+                writable: brightness?.canSetLevel == true,
+                isMuted: false,
+                accentColor: Color(red: 0.98, green: 0.74, blue: 0.22),
+                knobAccentColor: NSColor(calibratedRed: 0.98, green: 0.74, blue: 0.22, alpha: 1),
+                knobIdentifier: "systemAV.knob.brightness",
+                set: { value in
+                    if let brightness { service.setBrightness(value, expected: brightness.displayID) }
+                },
+                trailingAccessory: { EmptyView() }
+            ))
+        }
+        return AnyView(levelControl("屏幕亮度", symbol: "sun.max.fill") {
             levelSlider("屏幕亮度", value: brightness?.level, writable: brightness?.canSetLevel == true) { value in
                 if let brightness { service.setBrightness(value, expected: brightness.displayID) }
             }
+        })
+    }
+
+    private func skeuomorphicLevelControl<Accessory: View>(
+        _ title: String,
+        symbol: String,
+        value: Double?,
+        writable: Bool,
+        isMuted: Bool,
+        accentColor: Color,
+        knobAccentColor: NSColor,
+        knobIdentifier: String,
+        set: @escaping @MainActor @Sendable (Double) -> Void,
+        @ViewBuilder trailingAccessory: () -> Accessory
+    ) -> some View {
+        HStack(spacing: 12) {
+            if let value {
+                MechanicalRotaryKnob(
+                    value: value,
+                    isEnabled: writable,
+                    isMuted: isMuted,
+                    accentColor: knobAccentColor,
+                    accessibilityLabelText: AppLocalization.string(title, locale: locale)
+                ) { next in
+                    set(next)
+                }
+                .frame(width: 48, height: 48)
+                .accessibilityIdentifier(knobIdentifier)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Label { AppLocalizedText(title) } icon: { Image(systemName: symbol) }
+                        .font(.system(size: 12, weight: .medium))
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    if let value {
+                        Text(value, format: .percent.precision(.fractionLength(0)))
+                            .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(isMuted ? .tertiary : .secondary)
+                            .contentTransition(.numericText())
+                            .animation(reduceMotion ? nil : .snappy(duration: 0.16), value: Int((value * 100).rounded()))
+                            .frame(minWidth: 34, alignment: .trailing)
+                            .accessibilityHidden(true)
+                    }
+                    trailingAccessory()
+                }
+                if let value {
+                    MechanicalFaderSlider(
+                        title: AppLocalization.string(title, locale: locale),
+                        value: value,
+                        isEnabled: writable,
+                        isMuted: isMuted,
+                        accentColor: accentColor
+                    ) { next in
+                        set(next)
+                    }
+                } else {
+                    HStack {
+                        Spacer()
+                        status("当前设备不支持")
+                    }
+                    .frame(minHeight: 22)
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.strokeCard, lineWidth: 1)
         }
     }
 
@@ -77,25 +197,41 @@ struct SystemAVControlsView: View {
                 .frame(minHeight: 22)
         }
         .padding(12)
-        .islandGlassSurface(.card, cornerRadius: 12)
+        .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.strokeCard, lineWidth: 1)
+        }
     }
 
     private var microphoneRow: some View {
         let muted = service.input?.isMuted == true
         return controlRow("麦克风静音", symbol: muted ? "mic.slash.fill" : "mic.fill", tint: muted ? .zislaError : .primary) {
-            MicrophoneLevelMeterView(spectrum: service.microphoneSpectrum)
+            MicrophoneLevelMeterView(spectrum: service.microphoneSpectrum, isMuted: muted)
             if let input = service.input {
-                Button {
-                    service.toggleMicrophone()
-                } label: {
-                    Image(systemName: input.isMuted ? "mic.slash.fill" : "mic.fill")
-                        .foregroundStyle(input.isMuted ? Color.zislaWarning : .primary)
-                        .frame(width: 26, height: 22)
+                if controlStyle == .skeuomorphic {
+                    MechanicalMicPlugButton(
+                        isMuted: input.isMuted,
+                        isEnabled: input.canSetMute,
+                        helpText: AppLocalization.string(input.isMuted ? "取消静音" : "静音", locale: locale),
+                        accessibilityLabelText: AppLocalization.string(input.isMuted ? "取消静音" : "静音", locale: locale)
+                    ) {
+                        service.toggleMicrophone()
+                    }
+                    .accessibilityIdentifier("systemAV.mute.microphone")
+                } else {
+                    Button {
+                        service.toggleMicrophone()
+                    } label: {
+                        Image(systemName: input.isMuted ? "mic.slash.fill" : "mic.fill")
+                            .foregroundStyle(input.isMuted ? Color.zislaWarning : .primary)
+                            .frame(width: 26, height: 22)
+                    }
+                    .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
+                    .accessibilityLabel(AppLocalization.text(input.isMuted ? "取消静音" : "静音"))
+                    .help(AppLocalization.text(input.isMuted ? "取消静音" : "静音"))
+                    .disabled(!input.canSetMute)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(AppLocalization.text(input.isMuted ? "取消静音" : "静音"))
-                .help(AppLocalization.text(input.isMuted ? "取消静音" : "静音"))
-                .disabled(!input.canSetMute)
             } else {
                 status("当前设备不支持")
             }
@@ -128,11 +264,40 @@ struct SystemAVControlsView: View {
                     if let level = service.externalLevel(control, for: display) {
                         let key = control == .volume ? "音量" : "屏幕亮度"
                         HStack(spacing: 8) {
+                            if controlStyle == .skeuomorphic {
+                                MechanicalRotaryKnob(
+                                    value: level,
+                                    isEnabled: true,
+                                    accentColor: control == .volume
+                                        ? NSColor(calibratedRed: 0.24, green: 0.78, blue: 0.98, alpha: 1)
+                                        : NSColor(calibratedRed: 0.98, green: 0.74, blue: 0.22, alpha: 1),
+                                    accessibilityLabelText: AppLocalization.string(key, locale: locale)
+                                ) {
+                                    service.setExternalLevel($0, control: control, for: display)
+                                }
+                                .frame(width: 34, height: 34)
+                            }
                             Image(systemName: control == .volume ? "speaker.wave.2.fill" : "sun.max.fill")
                                 .foregroundStyle(.secondary)
                                 .accessibilityHidden(true)
-                            levelSlider(key, value: level, writable: true) {
-                                service.setExternalLevel($0, control: control, for: display)
+                            if controlStyle == .skeuomorphic {
+                                MechanicalFaderSlider(
+                                    title: AppLocalization.string(key, locale: locale),
+                                    value: level,
+                                    isEnabled: true,
+                                    accentColor: control == .volume ? .cyan : Color(red: 0.98, green: 0.74, blue: 0.22)
+                                ) {
+                                    service.setExternalLevel($0, control: control, for: display)
+                                }
+                                Text(level, format: .percent.precision(.fractionLength(0)))
+                                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 38, alignment: .trailing)
+                                    .accessibilityHidden(true)
+                            } else {
+                                levelSlider(key, value: level, writable: true) {
+                                    service.setExternalLevel($0, control: control, for: display)
+                                }
                             }
                         }
                         .frame(maxWidth: .infinity)
@@ -141,7 +306,11 @@ struct SystemAVControlsView: View {
             }
         }
         .padding(12)
-        .islandGlassSurface(.card, cornerRadius: 12)
+        .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.strokeCard, lineWidth: 1)
+        }
     }
 
     private func controlRow<Content: View>(
@@ -157,7 +326,11 @@ struct SystemAVControlsView: View {
             content()
         }
         .padding(12)
-        .islandGlassSurface(.card, cornerRadius: 12)
+        .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.strokeCard, lineWidth: 1)
+        }
     }
 
     @ViewBuilder
@@ -198,6 +371,8 @@ struct SystemAVControlsView: View {
 
 struct MicrophoneLevelMeterView: View {
     @ObservedObject var spectrum: AudioSpectrumService
+    var isMuted = false
+    @Environment(\.islandControlStyle) private var controlStyle
 
     var body: some View {
         if spectrum.captureFailed {
@@ -206,20 +381,26 @@ struct MicrophoneLevelMeterView: View {
                 .foregroundStyle(Color.zislaWarning)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
-            GeometryReader { geometry in
-                let segmentCount = Int(((geometry.size.width + 3) / 6).rounded(.up))
-                let activeCount = Self.activeSegmentCount(for: spectrum.rootMeanSquare, segmentCount: segmentCount)
-                HStack(spacing: 3) {
-                    ForEach(0..<segmentCount, id: \.self) { index in
-                        RoundedRectangle(cornerRadius: 1)
-                            .fill(index < activeCount ? Color.zislaSuccess : Color.secondary.opacity(0.25))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 14)
+            Group {
+                if controlStyle == .skeuomorphic {
+                    MechanicalMicrophoneMeterBar(rootMeanSquare: spectrum.rootMeanSquare, isMuted: isMuted)
+                } else {
+                    GeometryReader { geometry in
+                        let segmentCount = Int(((geometry.size.width + 3) / 6).rounded(.up))
+                        let activeCount = Self.activeSegmentCount(for: spectrum.rootMeanSquare, segmentCount: segmentCount)
+                        HStack(spacing: 3) {
+                            ForEach(0..<segmentCount, id: \.self) { index in
+                                RoundedRectangle(cornerRadius: 1)
+                                    .fill(index < activeCount ? Color.zislaSuccess : Color.secondary.opacity(0.25))
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 14)
+                            }
+                        }
+                        .frame(height: 22)
                     }
+                    .frame(height: 22)
                 }
-                .frame(height: 22)
             }
-            .frame(height: 22)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(AppLocalization.text("麦克风输入音量"))
             .accessibilityValue(spectrum.rootMeanSquare.formatted(.percent.precision(.fractionLength(0))))

@@ -235,6 +235,9 @@
 "外观" = "Apparence";
 "界面外观" = "Apparence de l'interface";
 "灵动岛样式" = "Style Dynamic Island";
+"zisla风格" = "Style de zisla";
+"拟物" = "Skeuomorphique";
+"扁平" = "Plat";
 "刘海背景" = "Arrière-plan encoche";
 "启动" = "Démarrage";
 "登录时启动" = "Lancer à la connexion";
@@ -398,6 +401,7 @@
 "重置" = "Réinitialiser";
 "重置番茄钟" = "Réinitialiser le Pomodoro";
 "设置时长" = "Définir la durée";
+"拖动或滚动刻度转轮设置时长" = "Faites glisser ou défiler la molette graduée pour régler la durée";
 "小时" = "Heures";
 "分钟" = "Minutes";
 "秒" = "Secondes";

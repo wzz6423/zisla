@@ -241,6 +241,9 @@
 "外观" = "Appearance";
 "界面外观" = "UI Appearance";
 "灵动岛样式" = "Dynamic Island Style";
+"zisla风格" = "zisla Style";
+"拟物" = "Skeuomorphic";
+"扁平" = "Flat";
 "刘海背景" = "Notch Background";
 "启动" = "Startup";
 "登录时启动" = "Launch at Login";
@@ -405,6 +408,7 @@
 "重置" = "Reset";
 "重置番茄钟" = "Reset Pomodoro";
 "设置时长" = "Set Duration";
+"拖动或滚动刻度转轮设置时长" = "Drag or scroll the graduated wheel to set the duration";
 "小时" = "Hours";
 "分钟" = "Minutes";
 "秒" = "Seconds";

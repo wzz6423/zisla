@@ -375,6 +375,7 @@ struct SettingsSidebar: View {
                 Image(systemName: section.symbol)
                     .font(.system(size: section == .keyboardSound ? 13 : 15, weight: .medium))
                     .foregroundStyle(.white)
+                    .skeuomorphicSymbolMotion(section.symbol)
                     .frame(width: 24, height: 24)
                     .background(section.iconColor, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 AppLocalizedText(section.title)
@@ -385,6 +386,7 @@ struct SettingsSidebar: View {
             .padding(.horizontal, 10)
             .frame(minHeight: 38)
             .contentShape(Rectangle())
+            .skeuomorphicHoverGroup()
         }
         .buttonStyle(PressableStyle(hoverScale: 1.018, pressedScale: 0.965))
         .foregroundStyle(input.selection == section ? Color.accentColor : Color.primary)

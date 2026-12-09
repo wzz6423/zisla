@@ -72,6 +72,8 @@ Trocar o indicador de volume e brilho exige Monitoramento de Entrada e Acessibil
 
 ## Materiais
 
+Em Ajustes → Geral → Estilo da Dynamic Island, “Aparência da Dynamic Island” oferece “Esqueumórfico” ou “Plano” (padrão); o modo esqueumórfico inclui um temporizador mecânico com tambor metálico graduado e indicador fixo, ajustável por arraste ou rolagem, preservando o formato limpo dos botões com sombreamento vítreo sutil, realces luminosos ao passar o cursor ou ativar e efeito de afundamento ao pressionar; os reflexos permanecem discretos. O tambor não altera a duração enquanto o temporizador está em execução ou pausado. “Limpar Tela” expande o preto do clique até cobrir toda a tela (instantaneamente com Reduzir movimento); “Manter Tela Acordada” esqueumórfico mantém o sol e o texto à esquerda e um fluxo luminoso dourado difuso à direita, com movimento suave contínuo só enquanto ativado e estático com Reduzir movimento.
+
 macOS 26 usa uma única camada SwiftUI `glassEffect`; macOS 14/15 usa uma única camada `NSVisualEffectView`. Reduzir Transparência muda para um fundo opaco. A ilha não empilha várias camadas de desfoque ou material.
 
 ## Limite de segurança de downloads

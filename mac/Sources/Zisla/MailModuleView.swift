@@ -98,7 +98,12 @@ struct MailModuleView: View {
                 MailMarkAllReadButton(mail: mail, messages: visibleMessages) { messages in
                     await model.markAllMailRead(messages)
                 }
-                IconButton(symbol: "square.and.pencil", help: AppLocalization.text("发邮件"), size: .compact) {
+                MechanicalCircularActionButton(
+                    flatSymbol: "square.and.pencil",
+                    iconAnimation: .penOnEnvelope,
+                    accentColor: .accentColor,
+                    help: AppLocalization.text("发邮件")
+                ) {
                     beginNewMessage()
                 }
                 if mail.isLoading {
@@ -147,7 +152,7 @@ struct MailModuleView: View {
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                             Button(AppLocalization.text("重新读取")) { Task { await model.refreshMail() } }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(IslandBorderedButtonStyle())
                                 .controlSize(.mini)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -332,10 +337,15 @@ struct MailModuleView: View {
             Button {
                 beginReply(to: message)
             } label: {
-                Label(AppLocalization.text("回复"), systemImage: "arrowshape.turn.up.left")
-                    .font(.islandMicro(weight: .semibold))
+                HStack(spacing: 4) {
+                    Image(systemName: "arrowshape.turn.up.left")
+                        .skeuomorphicSymbolMotion("arrowshape.turn.up.left")
+                    Text(AppLocalization.text("回复"))
+                }
+                .font(.islandMicro(weight: .semibold))
+                .skeuomorphicHoverGroup()
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(IslandBorderedButtonStyle())
             .controlSize(.mini)
             .help(AppLocalization.text("打开回复编辑器"))
 
@@ -352,8 +362,13 @@ struct MailModuleView: View {
                     Label(AppLocalization.text("移到废纸篓"), systemImage: "trash")
                 }
             } label: {
-                Label(AppLocalization.text("其他操作"), systemImage: "ellipsis.circle")
-                    .font(.islandMicro(weight: .semibold))
+                HStack(spacing: 4) {
+                    Image(systemName: "ellipsis.circle")
+                        .skeuomorphicSymbolMotion("ellipsis.circle")
+                    Text(AppLocalization.text("其他操作"))
+                }
+                .font(.islandMicro(weight: .semibold))
+                .skeuomorphicHoverGroup()
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -473,14 +488,19 @@ struct MailMarkAllReadButton: View {
 
     var body: some View {
         let label = AppLocalization.string("将列表中的邮件标记为已读", locale: locale)
-        IconButton(symbol: "checkmark.circle", help: label, size: .compact) {
+        MechanicalCircularActionButton(
+            flatSymbol: "checkmark.circle",
+            iconAnimation: .envelopeStack,
+            accentColor: .zislaSuccess,
+            help: label,
+            isDisabled: isDisabled
+        ) {
             isSubmitting = true
             Task {
                 await action(messages)
                 isSubmitting = false
             }
         }
-        .disabled(isDisabled)
         .opacity(isDisabled ? 0.4 : 1)
         .accessibilityLabel(label)
     }
@@ -623,8 +643,10 @@ private struct MailComposerView: View {
                 Image(systemName: "xmark.circle.fill")
                     .font(.system(size: 16))
                     .foregroundStyle(.secondary)
+                    .skeuomorphicSymbolMotion("xmark.circle.fill")
+                    .skeuomorphicHoverGroup()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
             .help(AppLocalization.text("关闭"))
         }
         .frame(height: 32)
@@ -792,10 +814,15 @@ private struct MailComposerView: View {
                 Button {
                     chooseAttachments(title: "添加附件", allowedContentTypes: [.item])
                 } label: {
-                    Label(AppLocalization.text("添加文件"), systemImage: "paperclip")
-                        .font(.system(size: 10.5))
+                    HStack(spacing: 4) {
+                        Image(systemName: "paperclip")
+                            .skeuomorphicSymbolMotion("paperclip")
+                        Text(AppLocalization.text("添加文件"))
+                    }
+                    .font(.system(size: 10.5))
+                    .skeuomorphicHoverGroup()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(IslandBorderedButtonStyle())
                 .controlSize(.small)
                 .help(AppLocalization.text("添加附件"))
 
@@ -803,10 +830,15 @@ private struct MailComposerView: View {
                 Button {
                     chooseAttachments(title: "添加图片", allowedContentTypes: [.image])
                 } label: {
-                    Label(AppLocalization.text("添加图片"), systemImage: "photo")
-                        .font(.system(size: 10.5))
+                    HStack(spacing: 4) {
+                        Image(systemName: "photo")
+                            .skeuomorphicSymbolMotion("photo")
+                        Text(AppLocalization.text("添加图片"))
+                    }
+                    .font(.system(size: 10.5))
+                    .skeuomorphicHoverGroup()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(IslandBorderedButtonStyle())
                 .controlSize(.small)
                 .help(AppLocalization.text("插入图片"))
 
@@ -825,7 +857,7 @@ private struct MailComposerView: View {
             // right side: cancel / send
             HStack(spacing: 8) {
                 Button(AppLocalization.text("取消")) { onCancel() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(IslandBorderedButtonStyle())
                     .controlSize(.small)
 
                 Button {
@@ -834,10 +866,15 @@ private struct MailComposerView: View {
                     if isSending {
                         ProgressView().controlSize(.small)
                     } else {
-                        Label(AppLocalization.text("发送"), systemImage: "paperplane.fill")
+                        HStack(spacing: 4) {
+                            Image(systemName: "paperplane.fill")
+                                .skeuomorphicSymbolMotion("paperplane.fill")
+                            Text(AppLocalization.text("发送"))
+                        }
+                        .skeuomorphicHoverGroup()
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(IslandBorderedButtonStyle(prominent: true))
                 .controlSize(.small)
                 .disabled(isSending || messageBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
@@ -917,9 +954,9 @@ private struct AttachmentChip: View {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 11))
                         .foregroundStyle(.white)
-                        .background(Circle().fill(Color.black.opacity(0.5)))
+                        .background(Color.black.opacity(0.5), in: Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle())
                 .offset(x: 4, y: -4)
             }
             Text(url.lastPathComponent)

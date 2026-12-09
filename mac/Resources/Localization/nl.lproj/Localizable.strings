@@ -237,6 +237,9 @@
 "外观" = "Uiterlijk";
 "界面外观" = "Interface-uiterlijk";
 "灵动岛样式" = "Dynamic Island-stijl";
+"zisla风格" = "zisla-stijl";
+"拟物" = "Skeuomorf";
+"扁平" = "Plat";
 "刘海背景" = "Notch-achtergrond";
 "启动" = "Opstarten";
 "登录时启动" = "Start bij inloggen";
@@ -402,6 +405,7 @@
 "重置" = "Reset";
 "重置番茄钟" = "Reset Pomodoro";
 "设置时长" = "Stel duur in";
+"拖动或滚动刻度转轮设置时长" = "Sleep of scroll het wiel met schaalverdeling om de duur in te stellen";
 "小时" = "Uren";
 "分钟" = "Minuten";
 "秒" = "Seconden";

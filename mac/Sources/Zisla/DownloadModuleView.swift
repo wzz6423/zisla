@@ -81,6 +81,7 @@ struct DownloadModuleView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "folder.fill")
                             .foregroundStyle(Color.cyan)
+                            .skeuomorphicSymbolMotion("folder.fill")
                         Text(model.downloadDirectory.lastPathComponent)
                             .fitsSingleLine()
                         Image(systemName: "chevron.down")
@@ -88,17 +89,23 @@ struct DownloadModuleView: View {
                             .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .skeuomorphicHoverGroup()
                 }
                 .buttonStyle(.plain)
 
                 Button {
                     model.startDownload()
                 } label: {
-                    Label(AppLocalization.text("下载"), systemImage: "arrow.down")
-                        .fitsSingleLine()
-                        .frame(minWidth: 76)
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrow.down")
+                            .skeuomorphicSymbolMotion("arrow.down")
+                        Text(AppLocalization.text("下载"))
+                            .fitsSingleLine()
+                    }
+                    .frame(minWidth: 76)
+                    .skeuomorphicHoverGroup()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(IslandBorderedButtonStyle())
                 .controlSize(.small)
                 .frame(height: 28)
                 .disabled(model.downloadURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -137,11 +144,16 @@ struct DownloadModuleView: View {
                 }
             }
         } label: {
-            Label(downloadFormatPickerTitle, systemImage: "slider.horizontal.3")
-                .fitsSingleLine()
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 5) {
+                Image(systemName: "slider.horizontal.3")
+                    .skeuomorphicSymbolMotion("slider.horizontal.3")
+                Text(downloadFormatPickerTitle)
+                    .fitsSingleLine()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .skeuomorphicHoverGroup()
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(IslandBorderedButtonStyle())
         .frame(width: 292, height: 28, alignment: .leading)
         .disabled(!model.canSelectDownloadFormats)
         .help(
@@ -167,10 +179,15 @@ struct DownloadModuleView: View {
                 }
             }
         } label: {
-            Label(browserCookiePickerTitle, systemImage: "lock.shield")
-                .fitsSingleLine()
+            HStack(spacing: 5) {
+                Image(systemName: "lock.shield")
+                    .skeuomorphicSymbolMotion("lock.shield")
+                Text(browserCookiePickerTitle)
+                    .fitsSingleLine()
+            }
+            .skeuomorphicHoverGroup()
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(IslandBorderedButtonStyle())
         .fixedSize(horizontal: true, vertical: false)
         .frame(height: 28)
     }
@@ -281,7 +298,7 @@ struct DownloadModuleView: View {
                     Button(AppLocalization.text("在 Finder 中显示")) {
                         NSWorkspace.shared.activateFileViewerSelecting([url])
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(IslandBorderedButtonStyle())
                     .controlSize(.small)
                 }
                 .font(.system(size: 10, weight: .medium))
@@ -303,12 +320,14 @@ struct DownloadModuleView: View {
                         Button {
                             model.retryDownloadWithBrowserCookies()
                         } label: {
-                            Label(
-                                AppLocalization.text("选择浏览器 Cookies 后重试"),
-                                systemImage: "arrow.clockwise"
-                            )
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.clockwise")
+                                    .skeuomorphicSymbolMotion("arrow.clockwise")
+                                Text(AppLocalization.text("选择浏览器 Cookies 后重试"))
+                            }
+                            .skeuomorphicHoverGroup()
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(IslandBorderedButtonStyle())
                         .controlSize(.mini)
                         .disabled(model.downloadBrowserCookieSource == nil)
                     }

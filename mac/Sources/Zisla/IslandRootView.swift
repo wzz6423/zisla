@@ -363,6 +363,7 @@ struct IslandRootView: View {
                 .animation(reduceMotion ? nil : ZislaMotion.surfaceResize, value: surfaceSize)
                 .environment(\.colorScheme, .dark)
                 .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
+                .environment(\.islandControlStyle, settingsStore.settings.islandControlStyle)
                 .environment(\.mediaVisualizationStyle, settingsStore.settings.mediaVisualizationStyle)
                 .contentShape(IslandSilhouette(
                     topCornerRadius: islandLayoutStyle == .pill
@@ -462,21 +463,7 @@ struct IslandRootView: View {
     /// thumbnail monitor strip in the shared top rail. The label shrinks with the shared single-line
     /// fit rather than ellipsizing when the rail runs tight, so glyph and full copy coexist.
     private var historyButton: some View {
-        Button(action: historyPanelPresentation.present) {
-            HStack(spacing: 5) {
-                Image(systemName: "chart.xyaxis.line")
-                    .font(.system(size: 11, weight: .semibold))
-                Text(AppLocalization.text("查看历史记录"))
-                    .font(.system(size: 10, weight: .semibold))
-                    .fitsSingleLine(0.7)
-            }
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 10)
-            .frame(height: 28)
-            .background(Color.fillControl, in: Capsule())
-        }
-        .buttonStyle(PressableStyle())
-        .help(AppLocalization.text("按时间范围查看 CPU、GPU、内存、硬盘、风扇与网络的趋势"))
+        HistoryReportButton(action: historyPanelPresentation.present)
     }
 
     private var isIslandCollapsed: Bool {
@@ -686,7 +673,8 @@ struct IslandRootView: View {
             contentTopInset: Self.contentTopInset(
                 layoutStyle: islandLayoutStyle,
                 screenLayout: model.islandScreenLayout
-            )
+            ),
+            controlStyle: settingsStore.settings.islandControlStyle
         )
     }
 
@@ -987,26 +975,77 @@ private final class IslandDropState: ObservableObject {
     @Published var shelfTargeted = false
 }
 
+private struct HistoryReportButton: View {
+    let action: () -> Void
+    @Environment(\.islandControlStyle) private var controlStyle
+    @State private var isHovered = false
+    @State private var burstToken = 0
+
+    var body: some View {
+        Button {
+            burstToken += 1
+            action()
+        } label: {
+            HStack(spacing: 5) {
+                if controlStyle == .skeuomorphic {
+                    MechanicalActionIcon(
+                        kind: .reportChart,
+                        accentColor: .accentColor,
+                        isHovered: isHovered,
+                        isActive: false,
+                        burstToken: burstToken,
+                        size: 15
+                    )
+                } else {
+                    Image(systemName: "chart.xyaxis.line")
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                Text(AppLocalization.text("查看历史记录"))
+                    .font(.system(size: 10, weight: .semibold))
+                    .fitsSingleLine(0.7)
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .background(Color.fillControl, in: Capsule())
+        }
+        .buttonStyle(PressableStyle())
+        .onHover { hovering in
+            isHovered = hovering
+        }
+        .help(AppLocalization.text("按时间范围查看 CPU、GPU、内存、硬盘、风扇与网络的趋势"))
+    }
+}
+
 private struct BackgroundSoundControl: View {
     @ObservedObject var service: SystemBackgroundSoundService
     let selectedSound: SystemBackgroundSound
     let onToggle: () -> Void
     let onSelect: (SystemBackgroundSound) -> Void
+    @Environment(\.islandControlStyle) private var controlStyle
+    @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 0) {
             Button(action: onToggle) {
                 HStack(spacing: 0) {
-                    IconButtonLabel(
-                        symbol: service.isDownloading(selectedSound)
-                            ? "arrow.down.circle"
-                            : (service.isPlaying ? "waveform" : "waveform.slash"),
-                        isActive: service.isPlaying,
-                        size: .compact,
-                        // The shared capsule below provides the control surface.
-                        showsActiveBackground: false,
-                        showsInactiveBackground: false
-                    )
+                    if controlStyle == .skeuomorphic && !service.isDownloading(selectedSound) {
+                        MechanicalSoundWaveIcon(
+                            isPlaying: service.isPlaying,
+                            isHovered: isHovered
+                        )
+                    } else {
+                        IconButtonLabel(
+                            symbol: service.isDownloading(selectedSound)
+                                ? "arrow.down.circle"
+                                : (service.isPlaying ? "waveform" : "waveform.slash"),
+                            isActive: service.isPlaying,
+                            size: .compact,
+                            // The shared capsule below provides the control surface.
+                            showsActiveBackground: false,
+                            showsInactiveBackground: false
+                        )
+                    }
 
                     Text(controlTitle)
                         .font(.islandMicro(weight: .semibold))
@@ -1076,6 +1115,9 @@ private struct BackgroundSoundControl: View {
             Capsule()
                 .fill(service.isPlaying ? Color.accentColor.opacity(0.16) : Color.fillControl)
         )
+        .onHover { hovering in
+            isHovered = hovering
+        }
         .animation(ZislaMotion.selection, value: service.isPlaying)
     }
 

@@ -204,7 +204,12 @@ struct SystemMonitorView: View {
                         .foregroundStyle(.secondary)
                         .fitsSingleLine()
                     Spacer(minLength: 4)
-                    miniActionButton(AppLocalization.text("释放"), help: AppLocalization.text("整理系统内存，回收非活跃与压缩页面")) {
+                    miniActionButton(
+                        AppLocalization.text("释放"),
+                        help: AppLocalization.text("整理系统内存，回收非活跃与压缩页面"),
+                        iconAnimation: .broomSweep,
+                        accentColor: Color.zislaSuccess
+                    ) {
                         releaseMemory()
                     }
                 }
@@ -244,7 +249,12 @@ struct SystemMonitorView: View {
                         .foregroundStyle(.secondary)
                         .fitsSingleLine()
                     Spacer(minLength: 4)
-                    miniActionButton(AppLocalization.text("清理"), help: AppLocalization.text("扫描可清理的缓存、日志与开发产物")) {
+                    miniActionButton(
+                        AppLocalization.text("清理"),
+                        help: AppLocalization.text("扫描可清理的缓存、日志与开发产物"),
+                        iconAnimation: .trashDump,
+                        accentColor: Color.zislaWarning
+                    ) {
                         onCleanupRequested()
                     }
                 }
@@ -270,6 +280,8 @@ struct SystemMonitorView: View {
                             miniActionButton(
                                 AppLocalization.text("切换网络"),
                                 help: AppLocalization.text("打开 Wi-Fi 面板以切换网络"),
+                                iconAnimation: .ethernetPlug,
+                                accentColor: .cyan,
                                 action: action
                             )
                         }
@@ -539,24 +551,30 @@ struct SystemMonitorView: View {
                         Image(systemName: "doc.on.doc")
                             .font(.system(size: 10))
                             .foregroundStyle(.secondary)
+                            .skeuomorphicSymbolMotion("doc.on.doc")
+                            .skeuomorphicHoverGroup()
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                     .help(AppLocalization.text("拷贝"))
                 }
             }
         }
     }
 
-    private func miniActionButton(_ title: String, help: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .buttonStyle(.plain)
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(Color.fillControl)
-            .clipShape(Capsule())
-            .help(help)
+    private func miniActionButton(
+        _ title: String,
+        help: String,
+        iconAnimation: MechanicalActionIconKind? = nil,
+        accentColor: Color = .accentColor,
+        action: @escaping () -> Void
+    ) -> some View {
+        SystemMonitorMiniActionButton(
+            title: title,
+            help: help,
+            iconAnimation: iconAnimation,
+            accentColor: accentColor,
+            action: action
+        )
     }
 
     private func releaseMemory() {
@@ -963,10 +981,13 @@ private struct SystemCleanupSheet: View {
                     guard !confirmationPresented else { return }
                     toggleSelectAll()
                 } label: {
-                    Label(
-                        allCandidatesSelected ? AppLocalization.text("取消全选") : AppLocalization.text("全选"),
-                        systemImage: allCandidatesSelected ? "checkmark.square.fill" : "checkmark.square"
-                    )
+                    let selectSymbol = allCandidatesSelected ? "checkmark.square.fill" : "checkmark.square"
+                    HStack(spacing: 4) {
+                        Image(systemName: selectSymbol)
+                            .skeuomorphicSymbolMotion(selectSymbol)
+                        Text(allCandidatesSelected ? AppLocalization.text("取消全选") : AppLocalization.text("全选"))
+                    }
+                    .skeuomorphicHoverGroup()
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
@@ -977,7 +998,12 @@ private struct SystemCleanupSheet: View {
                     guard !confirmationPresented else { return }
                     invertSelection()
                 } label: {
-                    Label(AppLocalization.text("反选"), systemImage: "arrow.left.arrow.right.square")
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.left.arrow.right.square")
+                            .skeuomorphicSymbolMotion("arrow.left.arrow.right.square")
+                        Text(AppLocalization.text("反选"))
+                    }
+                    .skeuomorphicHoverGroup()
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
@@ -990,6 +1016,8 @@ private struct SystemCleanupSheet: View {
                     Task { await scan() }
                 } label: {
                     Image(systemName: "arrow.clockwise")
+                        .skeuomorphicSymbolMotion("arrow.clockwise")
+                        .skeuomorphicHoverGroup()
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)

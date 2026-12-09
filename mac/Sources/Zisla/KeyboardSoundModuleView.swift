@@ -55,7 +55,7 @@ struct KeyboardSoundModuleView: View {
             scroll.drawsBackground = false
             scroll.horizontalScrollElasticity = .none
             ThinScrollChrome.apply(to: scroll, autohidesScrollers: false, softensEdges: true)
-            let hosting = NSHostingView(rootView: content)
+            let hosting = NSHostingView(rootView: content(environment: context.environment))
             hosting.translatesAutoresizingMaskIntoConstraints = false
             scroll.documentView = hosting
             hosting.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor).isActive = true
@@ -64,11 +64,12 @@ struct KeyboardSoundModuleView: View {
 
         func updateNSView(_ scroll: NSScrollView, context: Context) {
             let hosting = scroll.documentView as! NSHostingView<AnyView>
-            hosting.rootView = content
+            hosting.rootView = content(environment: context.environment)
         }
 
-        private var content: AnyView {
+        private func content(environment: EnvironmentValues) -> AnyView {
             AnyView(KeyboardTypingStatsDashboardView(summary: summary, voiceStatistics: voiceStatistics)
+                .environment(\.islandControlStyle, environment.islandControlStyle)
                 .padding(12))
         }
     }

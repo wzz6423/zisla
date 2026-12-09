@@ -237,6 +237,9 @@
 "外观" = "Aspetto";
 "界面外观" = "Aspetto Interfaccia";
 "灵动岛样式" = "Stile Dynamic Island";
+"zisla风格" = "Stile di zisla";
+"拟物" = "Scheumorfico";
+"扁平" = "Piatto";
 "刘海背景" = "Sfondo Notch";
 "启动" = "Avvio";
 "登录时启动" = "Avvia al Login";
@@ -402,6 +405,7 @@
 "重置" = "Ripristina";
 "重置番茄钟" = "Ripristina Pomodoro";
 "设置时长" = "Imposta Durata";
+"拖动或滚动刻度转轮设置时长" = "Trascina la rotella graduata o usa lo scorrimento per impostare la durata";
 "小时" = "Ore";
 "分钟" = "Minuti";
 "秒" = "Secondi";

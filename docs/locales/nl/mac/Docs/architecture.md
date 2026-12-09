@@ -72,6 +72,8 @@ Voor het vervangen van de volume- en helderheidsindicator zijn Invoermonitoring 
 
 ## Materialen
 
+Onder Instellingen → Algemeen → Dynamic Island-stijl biedt ‘Dynamic Island-uiterlijk’ de opties ‘Skeuomorf’ en ‘Plat’ (standaard); Skeuomorf biedt een mechanische timer met een metalen trommel met schaalverdeling en een vaste wijzer, instelbaar door slepen of scrollen, terwijl knoppen hun strakke vorm behouden met subtiele glasschaduw, zachte lichtaccenten bij aanwijzen of activeren en een ingedrukt uiterlijk bij indrukken; de glans blijft ingetogen. Met de trommel kan de duur niet worden gewijzigd terwijl de timer loopt of gepauzeerd is. ‘Scherm schoonmaken’ verspreidt zwart vanaf de klik over het hele scherm (direct bij Verminder beweging); ‘Houd scherm wakker’ behoudt skeuomorf de zon en tekst links en een diffuse gouden lichtstroom rechts, met subtiele doorlopende beweging alleen wanneer ingeschakeld en stilstand bij Verminder beweging.
+
 macOS 26 gebruikt één SwiftUI-`glassEffect`-laag; macOS 14/15 gebruiken één `NSVisualEffectView`-laag. Verminder transparantie schakelt een ondoorzichtige achtergrond in. Het eiland stapelt geen meerdere vervagings- of materiaallagen.
 
 ## Veiligheidsgrens voor downloads

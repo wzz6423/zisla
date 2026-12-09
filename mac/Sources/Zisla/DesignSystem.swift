@@ -112,11 +112,29 @@ private struct IslandVisualStyleKey: EnvironmentKey {
     static let defaultValue: IslandVisualStyle = .frosted
 }
 
+private struct IslandControlStyleKey: EnvironmentKey {
+    static let defaultValue: IslandControlStyle = .flat
+}
+
+private struct IslandControlPressedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 private struct MediaVisualizationStyleKey: EnvironmentKey {
     static let defaultValue: MediaVisualizationStyle = .waveform
 }
 
 extension EnvironmentValues {
+    var islandControlStyle: IslandControlStyle {
+        get { self[IslandControlStyleKey.self] }
+        set { self[IslandControlStyleKey.self] = newValue }
+    }
+
+    var islandControlPressed: Bool {
+        get { self[IslandControlPressedKey.self] }
+        set { self[IslandControlPressedKey.self] = newValue }
+    }
+
     var mediaVisualizationStyle: MediaVisualizationStyle {
         get { self[MediaVisualizationStyleKey.self] }
         set { self[MediaVisualizationStyleKey.self] = newValue }
@@ -323,6 +341,79 @@ struct Hairline: View {
     }
 }
 
+struct IslandButtonSurface<Surface: InsettableShape>: View {
+    let shape: Surface
+    let fill: Color
+    @Environment(\.islandControlStyle) private var style
+    @Environment(\.islandControlPressed) private var isPressed
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Group {
+            if style == .skeuomorphic {
+                mechanicalSurface
+            } else {
+                shape.fill(fill)
+            }
+        }
+    }
+
+    private func surfaceGradientStops(pressed: Bool) -> [Gradient.Stop] {
+        if pressed {
+            return [
+                .init(color: .black.opacity(0.16), location: 0),
+                .init(color: .black.opacity(0.03), location: 0.45),
+                .init(color: .white.opacity(0.035), location: 1),
+            ]
+        }
+        if isEnabled {
+            return [
+                .init(color: .white.opacity(0.065), location: 0),
+                .init(color: .white.opacity(0.015), location: 0.40),
+                .init(color: .clear, location: 0.62),
+                .init(color: .black.opacity(0.08), location: 1),
+            ]
+        }
+        return [
+            .init(color: .white.opacity(0.015), location: 0),
+            .init(color: .clear, location: 0.48),
+            .init(color: .black.opacity(0.04), location: 1),
+        ]
+    }
+
+    private var mechanicalSurface: some View {
+        let pressed = isPressed && isEnabled
+
+        return shape.fill(fill)
+            .overlay {
+                shape.fill(LinearGradient(
+                    stops: surfaceGradientStops(pressed: pressed),
+                    startPoint: .top,
+                    endPoint: .bottom
+                ))
+            }
+            .overlay {
+                shape.strokeBorder(LinearGradient(
+                    stops: pressed
+                        ? [
+                            .init(color: .black.opacity(0.22), location: 0),
+                            .init(color: .black.opacity(0.05), location: 0.45),
+                            .init(color: .white.opacity(0.055), location: 1),
+                        ]
+                        : [
+                            .init(color: .white.opacity(isEnabled ? 0.14 : 0.035), location: 0),
+                            .init(color: .white.opacity(0.02), location: 0.45),
+                            .init(color: .black.opacity(0.12), location: 1),
+                        ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ), lineWidth: 0.6)
+            }
+            .shadow(color: .black.opacity(isEnabled && !pressed ? 0.08 : 0), radius: 1.5, y: 0.75)
+            .offset(y: pressed ? 0.8 : 0)
+    }
+}
+
 // MARK: - Icon button (unified implementation)
 
 /// Unified visual label for circular icon buttons; can be used directly as `IconButton`'s
@@ -352,14 +443,20 @@ struct IconButtonLabel: View {
     /// Selected navigation glyphs get a small positional emphasis while their focus surface moves.
     var emphasizesSelection = false
 
+    var isHovered = false
+    var burstToken = 0
+
+    @State private var localHovered = false
+
     var body: some View {
         Image(systemName: symbol)
             .font(.system(size: size.symbolSize, weight: .semibold))
             .foregroundStyle(
                 isActive ? (activeColor ?? Color.accentColor) : (dimmedWhenInactive ? .secondary : .primary)
             )
+            .skeuomorphicSymbolMotion(symbol, isHovered: isHovered || localHovered, burstToken: burstToken)
             .frame(width: size.dimension, height: size.dimension)
-            .background(backgroundFill)
+            .background(backgroundFill, in: Circle())
             .clipShape(Circle())
             .contentShape(Circle())
             .clipped()
@@ -367,6 +464,9 @@ struct IconButtonLabel: View {
             .opacity(emphasizesSelection && !isActive ? 0.58 : 1)
             .rotationEffect(.degrees(emphasizesSelection && !isActive ? -2 : 0))
             .animation(ZislaMotion.selection, value: isActive)
+            .onHover { hovering in
+                localHovered = hovering
+            }
     }
 
     private var backgroundFill: Color {
@@ -384,15 +484,20 @@ struct IconButton: View {
     var size: IconButtonLabel.Size = .regular
     var dimmedWhenInactive = false
     var action: () -> Void
+    @State private var burstToken = 0
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            burstToken += 1
+            action()
+        } label: {
             IconButtonLabel(
                 symbol: symbol,
                 isActive: isActive,
                 activeColor: activeColor,
                 size: size,
-                dimmedWhenInactive: dimmedWhenInactive
+                dimmedWhenInactive: dimmedWhenInactive,
+                burstToken: burstToken
             )
         }
         .buttonStyle(PressableStyle())

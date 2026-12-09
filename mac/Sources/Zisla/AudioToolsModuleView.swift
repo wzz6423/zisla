@@ -77,16 +77,21 @@ struct AudioToolsModuleView: View {
                 Button {
                     operation = item
                 } label: {
-                    Label(AppLocalization.text(item.title), systemImage: item.symbol)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(operation == item ? Color.accentColor : Color.primary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 10)
-                        .contentShape(RoundedRectangle(cornerRadius: 8))
-                        .background {
-                            if operation == item { SettingsTintedBackground(cornerRadius: 8) }
-                        }
+                    HStack(spacing: 6) {
+                        Image(systemName: item.symbol)
+                            .skeuomorphicSymbolMotion(item.symbol)
+                        Text(AppLocalization.text(item.title))
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(operation == item ? Color.accentColor : Color.primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 10)
+                    .contentShape(RoundedRectangle(cornerRadius: 8))
+                    .background {
+                        if operation == item { SettingsTintedBackground(cornerRadius: 8) }
+                    }
+                    .skeuomorphicHoverGroup()
                 }
                 .buttonStyle(.plain)
                 .disabled(controller.isProcessing || controller.isInspecting)

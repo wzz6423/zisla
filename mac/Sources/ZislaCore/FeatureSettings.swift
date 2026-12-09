@@ -205,6 +205,18 @@ public enum MailCompactStyle: String, Codable, CaseIterable, Sendable, Equatable
     }
 }
 
+public enum IslandControlStyle: String, Codable, CaseIterable, Sendable, Equatable, Hashable {
+    case skeuomorphic
+    case flat
+
+    public var title: String {
+        switch self {
+        case .skeuomorphic: "拟物"
+        case .flat: "扁平"
+        }
+    }
+}
+
 /// Visual style of the Dynamic Island surface.
 public enum IslandVisualStyle: String, Codable, CaseIterable, Sendable, Equatable, Hashable {
     /// Existing smoky frosted glass; preserves the historical default look.
@@ -990,6 +1002,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     }
     /// Visual style of the Dynamic Island surface.
     public var islandVisualStyle: IslandVisualStyle
+    public var islandControlStyle: IslandControlStyle
     /// Background of the collapsed notch surface.
     public var islandNotchBackground: IslandNotchBackground
     /// Whether the collapsed Dynamic Island floats above other windows; when off, it is covered by other windows and menu bar icons.
@@ -1174,6 +1187,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         islandPillHeight: Double = 32,
         islandEdgeInset: Double = 8,
         islandVisualStyle: IslandVisualStyle = .transparent,
+        islandControlStyle: IslandControlStyle = .flat,
         islandNotchBackground: IslandNotchBackground = .black,
         islandCollapsedOnTop: Bool = true,
         voiceInputEnabled: Bool = true,
@@ -1360,6 +1374,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.islandPillHeight = 24
         self.islandEdgeInset = Self.islandDimension(islandEdgeInset, range: 0...64, fallback: 8)
         self.islandVisualStyle = islandVisualStyle
+        self.islandControlStyle = islandControlStyle
         self.islandNotchBackground = islandNotchBackground
         self.islandCollapsedOnTop = islandCollapsedOnTop
         self.voiceInputEnabled = voiceInputEnabled
@@ -1566,6 +1581,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case islandPillHeight
         case islandEdgeInset
         case islandVisualStyle
+        case islandControlStyle
         case islandNotchBackground
         case islandCollapsedOnTop
         case voiceInputEnabled
@@ -2025,6 +2041,10 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             IslandVisualStyle.self,
             forKey: .islandVisualStyle
         ) ?? defaults.islandVisualStyle
+        islandControlStyle = try container.decodeIfPresent(
+            IslandControlStyle.self,
+            forKey: .islandControlStyle
+        ) ?? defaults.islandControlStyle
         islandNotchBackground = try container.decodeIfPresent(
             IslandNotchBackground.self,
             forKey: .islandNotchBackground

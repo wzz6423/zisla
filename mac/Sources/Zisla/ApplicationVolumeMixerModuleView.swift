@@ -7,6 +7,7 @@ struct ApplicationVolumeMixerModuleView: View {
     @ObservedObject var service: ApplicationVolumeMixerService
     var controls: SystemAVControls
     @ObservedObject var settingsStore: FeatureSettingsStore
+    @Environment(\.islandControlStyle) private var controlStyle
 
     var body: some View {
         ScrollView {
@@ -42,7 +43,11 @@ struct ApplicationVolumeMixerModuleView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(10)
-                .islandGlassSurface(.card, cornerRadius: 10)
+                .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.strokeCard, lineWidth: 1)
+                }
             }
 
             if service.applications.isEmpty {
@@ -88,34 +93,72 @@ struct ApplicationVolumeMixerModuleView: View {
                     .help(AppLocalization.text(statusKey))
                     .accessibilityLabel(AppLocalization.text(statusKey))
             }
-            Slider(
-                value: Binding(
-                    get: { application.volume },
-                    set: { service.setVolume($0, for: application.id) }
-                ),
-                in: 0...1,
-                step: 0.01
-            )
-            .accessibilityLabel(AppLocalization.text("%@ 的音量", application.name))
-            .accessibilityValue(application.volume.formatted(.percent.precision(.fractionLength(0))))
-            .frame(minWidth: 50)
+            if controlStyle == .skeuomorphic {
+                MechanicalFaderSlider(
+                    title: AppLocalization.text("%@ 的音量", application.name),
+                    value: application.volume,
+                    isEnabled: true,
+                    isMuted: application.isMuted,
+                    accentColor: .cyan
+                ) {
+                    service.setVolume($0, for: application.id)
+                }
+                .frame(minWidth: 50)
 
-            Button {
-                service.toggleMute(for: application.id)
-            } label: {
-                Image(systemName: application.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                    .font(.system(size: 13))
-                    .foregroundStyle(application.isMuted ? Color.zislaWarning : .primary)
-                    .frame(width: 32, height: 32)
+                Text(application.volume, format: .percent.precision(.fractionLength(0)))
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundStyle(application.isMuted ? .tertiary : .secondary)
+                    .frame(width: 36, alignment: .trailing)
+                    .accessibilityHidden(true)
+
+                MechanicalMuteButton(
+                    isMuted: application.isMuted,
+                    mutedSymbol: "speaker.slash.fill",
+                    unmutedSymbol: "speaker.wave.2.fill",
+                    isEnabled: true,
+                    size: CGSize(width: 34, height: 28),
+                    helpText: AppLocalization.text(application.isMuted ? "取消静音" : "静音"),
+                    accessibilityLabelText: AppLocalization.text(
+                        application.isMuted ? "取消 %@ 的静音" : "将 %@ 静音",
+                        application.name
+                    )
+                ) {
+                    service.toggleMute(for: application.id)
+                }
+            } else {
+                Slider(
+                    value: Binding(
+                        get: { application.volume },
+                        set: { service.setVolume($0, for: application.id) }
+                    ),
+                    in: 0...1,
+                    step: 0.01
+                )
+                .accessibilityLabel(AppLocalization.text("%@ 的音量", application.name))
+                .accessibilityValue(application.volume.formatted(.percent.precision(.fractionLength(0))))
+                .frame(minWidth: 50)
+
+                Button {
+                    service.toggleMute(for: application.id)
+                } label: {
+                    Image(systemName: application.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(application.isMuted ? Color.zislaWarning : .primary)
+                        .frame(width: 32, height: 32)
+                }
+                .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
+                .help(AppLocalization.text(application.isMuted ? "取消静音" : "静音"))
+                .accessibilityLabel(AppLocalization.text(
+                    application.isMuted ? "取消 %@ 的静音" : "将 %@ 静音", application.name
+                ))
             }
-            .buttonStyle(.plain)
-            .help(AppLocalization.text(application.isMuted ? "取消静音" : "静音"))
-            .accessibilityLabel(AppLocalization.text(
-                application.isMuted ? "取消 %@ 的静音" : "将 %@ 静音", application.name
-            ))
         }
         .padding(12)
-        .islandGlassSurface(.card, cornerRadius: 12)
+        .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.strokeCard, lineWidth: 1)
+        }
     }
 
     static func controlStatus(for application: ApplicationVolumeApplication, errorMessage: String?) -> String? {

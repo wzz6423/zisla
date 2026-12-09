@@ -663,7 +663,7 @@ struct UsageHeatmap: View {
                                     .foregroundStyle(.secondary)
                                     .fixedSize()
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                             .accessibilityHidden(true)
                         }
                         .frame(maxWidth: .infinity)

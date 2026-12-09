@@ -237,6 +237,9 @@
 "外观" = "Giao diện";
 "界面外观" = "Giao diện UI";
 "灵动岛样式" = "Kiểu Dynamic Island";
+"zisla风格" = "Phong cách zisla";
+"拟物" = "Mô phỏng vật thật";
+"扁平" = "Phẳng";
 "刘海背景" = "Nền Notch";
 "启动" = "Khởi động";
 "登录时启动" = "Khởi chạy khi Đăng nhập";
@@ -402,6 +405,7 @@
 "重置" = "Đặt lại";
 "重置番茄钟" = "Đặt lại Pomodoro";
 "设置时长" = "Đặt Thời lượng";
+"拖动或滚动刻度转轮设置时长" = "Kéo hoặc cuộn bánh xe có vạch chia để đặt thời lượng";
 "小时" = "Giờ";
 "分钟" = "Phút";
 "秒" = "Giây";

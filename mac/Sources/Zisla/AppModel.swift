@@ -1187,10 +1187,10 @@ final class AppModel: ObservableObject {
         applicationVolumes.stop(waitForHardware: false)
     }
 
-    func startScreenCleaning() {
+    func startScreenCleaning(from point: CGPoint? = nil) {
         guard settingsStore.settings.toolboxEnabled else { return }
         enablePowerAssertionsForCleaning()
-        screenCleaning.startScreenCleaning()
+        screenCleaning.startScreenCleaning(from: point)
         refreshFocusCountdownNotice()
         refreshToolboxReminderNotice()
     }

@@ -53,6 +53,9 @@ struct WiFiNetworkPanelView: View {
                     controller.refresh()
                 } label: {
                     Image(systemName: "arrow.clockwise")
+                        .skeuomorphicSymbolMotion("arrow.clockwise")
+                        .contentShape(Rectangle())
+                        .skeuomorphicHoverGroup()
                 }
                 .buttonStyle(.plain)
                 .help(AppLocalization.text("刷新"))

@@ -237,6 +237,9 @@
 "外观" = "Tampilan";
 "界面外观" = "Tampilan UI";
 "灵动岛样式" = "Gaya Dynamic Island";
+"zisla风格" = "Gaya zisla";
+"拟物" = "Menyerupai benda nyata";
+"扁平" = "Datar";
 "刘海背景" = "Latar Notch";
 "启动" = "Mulai";
 "登录时启动" = "Luncurkan saat Login";
@@ -402,6 +405,7 @@
 "重置" = "Reset";
 "重置番茄钟" = "Reset Pomodoro";
 "设置时长" = "Atur Durasi";
+"拖动或滚动刻度转轮设置时长" = "Seret atau gulir roda berskala untuk mengatur durasi";
 "小时" = "Jam";
 "分钟" = "Menit";
 "秒" = "Detik";

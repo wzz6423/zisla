@@ -58,6 +58,7 @@ private enum ClipboardAdditionPresentation: Equatable {
 
 struct ClipboardHistoryModuleView: View {
     @ObservedObject private var store: ClipboardHistoryStore
+    @Environment(\.islandControlStyle) private var controlStyle
     @State private var filter: ClipboardFilter = .all
     @State private var categoryFilter: FileShelfCategory = .all
     @State private var grouping: ClipboardHistoryGrouping = .none
@@ -185,7 +186,7 @@ struct ClipboardHistoryModuleView: View {
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                 }
             }
             .padding(.horizontal, 10)
@@ -265,9 +266,12 @@ struct ClipboardHistoryModuleView: View {
                         store.loadPreviousPage()
                     } label: {
                         Image(systemName: "chevron.left")
+                            .skeuomorphicSymbolMotion("chevron.left")
                             .frame(width: 24, height: 22)
+                            .contentShape(Rectangle())
+                            .skeuomorphicHoverGroup()
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                     .disabled(!store.canLoadPreviousPage)
                     .help(AppLocalization.text("上一页"))
 
@@ -287,9 +291,12 @@ struct ClipboardHistoryModuleView: View {
                         store.loadNextPage()
                     } label: {
                         Image(systemName: "chevron.right")
+                            .skeuomorphicSymbolMotion("chevron.right")
                             .frame(width: 24, height: 22)
+                            .contentShape(Rectangle())
+                            .skeuomorphicHoverGroup()
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                     .disabled(!store.canLoadNextPage)
                     .help(AppLocalization.text("下一页"))
                 }
@@ -427,7 +434,7 @@ struct ClipboardHistoryModuleView: View {
                         .font(.system(size: 10, weight: .semibold))
                         .frame(width: 22, height: 22)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                 .foregroundStyle(.secondary)
                 .help(AppLocalization.text("取消"))
             }
@@ -457,7 +464,7 @@ struct ClipboardHistoryModuleView: View {
                 Button(AppLocalization.text("取消"), action: dismissAddition)
                     .controlSize(.small)
                 Button(AppLocalization.text("添加"), action: addDraftText)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(IslandBorderedButtonStyle(prominent: true))
                     .controlSize(.small)
                     .disabled(draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
@@ -475,14 +482,19 @@ struct ClipboardHistoryModuleView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Label(title, systemImage: symbol)
-                .font(.system(size: 11, weight: .medium))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .skeuomorphicSymbolMotion(symbol)
+                Text(title)
+            }
+            .font(.system(size: 11, weight: .medium))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .skeuomorphicHoverGroup()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
     }
 
     private func dismissAddition() {
@@ -597,7 +609,7 @@ struct ClipboardHistoryModuleView: View {
                 } label: {
                     filterBarLabel(AppLocalization.text("按应用"), symbol: "app", isSelected: grouping == .sourceApp)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(IslandPlainButtonStyle())
                 .accessibilityIdentifier("clipboardHistory.grouping")
                 .accessibilityLabel(AppLocalization.text("按应用"))
                 .accessibilityValue(AppLocalization.text(grouping.title))
@@ -613,7 +625,7 @@ struct ClipboardHistoryModuleView: View {
                         filterBarLabel(category.title, symbol: category.symbol,
                                        count: category == .all ? nil : count, isSelected: isSelected)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(IslandPlainButtonStyle())
                     .foregroundStyle(hasItems ? .primary : .tertiary)
                     .disabled(!hasItems)
                     .accessibilityIdentifier("clipboardHistory.category." + category.rawValue)
@@ -627,6 +639,7 @@ struct ClipboardHistoryModuleView: View {
         HStack(spacing: 4) {
             Image(systemName: symbol)
                 .font(.system(size: 10, weight: .medium))
+                .skeuomorphicSymbolMotion(symbol)
             Text(title)
                 .font(.system(size: 10, weight: .medium))
             if let count {
@@ -637,6 +650,7 @@ struct ClipboardHistoryModuleView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
+        .skeuomorphicHoverGroup()
         .background {
             if isSelected {
                 RoundedRectangle(cornerRadius: 999, style: .continuous)
@@ -658,6 +672,7 @@ struct ClipboardHistoryModuleView: View {
 private struct ClipboardFilterSegmentedControl: View {
     @Binding var selection: ClipboardFilter
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandControlStyle) private var controlStyle
     @Namespace private var selectionNamespace
 
     var body: some View {
@@ -675,8 +690,10 @@ private struct ClipboardFilterSegmentedControl: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: isActive ? filter.activeIcon : filter.icon)
+                        let icon = isActive ? filter.activeIcon : filter.icon
+                        Image(systemName: icon)
                             .font(.system(size: 11, weight: .semibold))
+                            .skeuomorphicSymbolMotion(icon)
                         Text(AppLocalization.text(filter.title))
                     }
                     .font(.system(size: 10, weight: .semibold))
@@ -684,6 +701,7 @@ private struct ClipboardFilterSegmentedControl: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
                     .contentShape(Rectangle())
+                    .skeuomorphicHoverGroup()
                     .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                     .background {
                         if isActive {
@@ -758,13 +776,15 @@ private struct ClipboardHistoryItemRow: View, Equatable {
                 HStack(spacing: 3) {
                     Image(systemName: "note.text")
                         .font(.system(size: 10))
+                        .skeuomorphicSymbolMotion("note.text")
                     Text(AppLocalization.text("随记"))
                         .font(.system(size: 10, weight: .medium))
                 }
                 .padding(.horizontal, 6)
                 .padding(.vertical, 4)
+                .skeuomorphicHoverGroup()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
             .foregroundStyle(.secondary)
             .help(AppLocalization.text("发送到随记"))
 
@@ -772,16 +792,19 @@ private struct ClipboardHistoryItemRow: View, Equatable {
             Button {
                 onSetPinned(!item.isPinned)
             } label: {
+                let starSymbol = item.isPinned ? "star.fill" : "star"
                 HStack(spacing: 3) {
-                    Image(systemName: item.isPinned ? "star.fill" : "star")
+                    Image(systemName: starSymbol)
                         .font(.system(size: 10))
+                        .skeuomorphicSymbolMotion(starSymbol)
                     Text(AppLocalization.text("常用"))
                         .font(.system(size: 10, weight: .medium))
                 }
                 .padding(.horizontal, 6)
                 .padding(.vertical, 4)
+                .skeuomorphicHoverGroup()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
             .foregroundStyle(item.isPinned ? Color.accentColor : .secondary)
             .help(item.isPinned ? AppLocalization.text("移出常用") : AppLocalization.text("设为常用"))
 
@@ -791,13 +814,15 @@ private struct ClipboardHistoryItemRow: View, Equatable {
                 HStack(spacing: 3) {
                     Image(systemName: "xmark")
                         .font(.system(size: 10))
+                        .skeuomorphicSymbolMotion("xmark")
                     Text(AppLocalization.text("删除"))
                         .font(.system(size: 10, weight: .medium))
                 }
                 .padding(.horizontal, 6)
                 .padding(.vertical, 4)
+                .skeuomorphicHoverGroup()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
             .foregroundStyle(.secondary)
             .help(AppLocalization.text("删除"))
         }

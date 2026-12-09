@@ -72,6 +72,7 @@ struct SettingsView: View {
         } detail: {
             detail
         }
+        .environment(\.islandControlStyle, settingsStore.settings.islandControlStyle)
         .frame(
             width: input.selection.prefersWideLayout ? 1120 : 960,
             height: 680
@@ -3081,6 +3082,19 @@ struct SettingsView: View {
                     }
                     rowDivider
                 }
+                settingRow(symbol: "circle.lefthalf.filled", title: "zisla风格", detail: "") {
+                    IslandOutlinedPicker(
+                        selection: Binding(
+                            get: { settingsStore.settings.islandControlStyle },
+                            set: { settingsStore.settings.islandControlStyle = $0 }
+                        ),
+                        options: IslandControlStyle.allCases,
+                        title: { AppLocalization.string($0.title, locale: locale) },
+                        selectionID: "island-control-style",
+                        width: 220
+                    )
+                }
+                rowDivider
                 settingRow(
                     symbol: "rectangle.on.rectangle.angled",
                     title: "灵动岛展开材质",
@@ -4629,6 +4643,7 @@ struct SettingsView: View {
                 Image(systemName: symbol)
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(.white)
+                    .skeuomorphicSymbolMotion(symbol)
                     .frame(width: 32, height: 32)
                     .background(input.selection.iconColor(for: symbol), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
@@ -4655,6 +4670,7 @@ struct SettingsView: View {
         .padding(.leading, isNested || symbol == nil ? 46 : 4)
         .padding(.trailing, 4)
         .frame(maxWidth: .infinity, minHeight: 56)
+        .skeuomorphicHoverGroup()
         .settingsSearchAnchor(SettingsSearchAnchor.row(AppLocalization.string(title, locale: locale)))
     }
 
@@ -4674,6 +4690,7 @@ struct SettingsView: View {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(input.selection.iconColor(for: symbol))
+                .skeuomorphicSymbolMotion(symbol)
                 .frame(width: 24)
             AppLocalizedText(title)
                 .font(.system(size: 11, weight: .medium))
@@ -4682,6 +4699,7 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, minHeight: 48)
+        .skeuomorphicHoverGroup()
     }
 
     private func repositoryLink(
