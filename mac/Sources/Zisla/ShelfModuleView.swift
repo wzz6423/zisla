@@ -52,8 +52,14 @@ struct ShelfModuleView: View {
                     Button {
                         if !noteEditor.resumeNew() { model.onBeginContextNote?() }
                     } label: {
-                        Label(AppLocalization.text("记录便签"), systemImage: "square.and.pencil")
-                            .font(.system(size: 10, weight: .medium))
+                        HStack(spacing: 4) {
+                            Image(systemName: "square.and.pencil")
+                                .font(.system(size: 11, weight: .medium))
+                                .skeuomorphicSymbolMotion("square.and.pencil")
+                            Text(AppLocalization.text("记录便签"))
+                                .font(.system(size: 10, weight: .medium))
+                        }
+                        .skeuomorphicHoverGroup()
                     }
                     .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
 
@@ -63,9 +69,11 @@ struct ShelfModuleView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "doc.on.clipboard")
                                 .font(.system(size: 11, weight: .medium))
+                                .skeuomorphicSymbolMotion("doc.on.clipboard")
                             Text(AppLocalization.text("粘贴"))
                                 .font(.system(size: 10, weight: .medium))
                         }
+                        .skeuomorphicHoverGroup()
                     }
                     .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                     .help(AppLocalization.text("粘贴内容到中转站"))
@@ -75,9 +83,15 @@ struct ShelfModuleView: View {
                         Button {
                             selection.toggleMode()
                         } label: {
-                            Label(AppLocalization.text(selection.isSelecting ? "完成" : "多选"),
-                                  systemImage: selection.isSelecting ? "checkmark" : "checkmark.circle")
-                                .font(.system(size: 10, weight: .medium))
+                            let symbol = selection.isSelecting ? "checkmark" : "checkmark.circle"
+                            HStack(spacing: 4) {
+                                Image(systemName: symbol)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .skeuomorphicSymbolMotion(symbol)
+                                Text(AppLocalization.text(selection.isSelecting ? "完成" : "多选"))
+                                    .font(.system(size: 10, weight: .medium))
+                            }
+                            .skeuomorphicHoverGroup()
                         }
                         .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                         .accessibilityIdentifier("shelf.selectionMode")
@@ -90,9 +104,11 @@ struct ShelfModuleView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "note.text")
                                     .font(.system(size: 11, weight: .medium))
+                                    .skeuomorphicSymbolMotion("note.text")
                                 Text(AppLocalization.text("随记"))
                                     .font(.system(size: 10, weight: .medium))
                             }
+                            .skeuomorphicHoverGroup()
                         }
                         .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                         .help(AppLocalization.text("全部发送到随记"))
@@ -103,9 +119,11 @@ struct ShelfModuleView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "doc.on.doc")
                                     .font(.system(size: 11, weight: .medium))
+                                    .skeuomorphicSymbolMotion("doc.on.doc")
                                 Text(AppLocalization.text("复制"))
                                     .font(.system(size: 10, weight: .medium))
                             }
+                            .skeuomorphicHoverGroup()
                         }
                         .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                         .help(AppLocalization.text("复制全部内容"))
@@ -116,9 +134,11 @@ struct ShelfModuleView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "square.and.arrow.up")
                                     .font(.system(size: 11, weight: .medium))
+                                    .skeuomorphicSymbolMotion("square.and.arrow.up")
                                 Text(AppLocalization.text("分享"))
                                     .font(.system(size: 10, weight: .medium))
                             }
+                            .skeuomorphicHoverGroup()
                         }
                         .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                         .help(AppLocalization.text("系统分享"))
@@ -129,19 +149,26 @@ struct ShelfModuleView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "folder")
                                     .font(.system(size: 11, weight: .medium))
+                                    .skeuomorphicSymbolMotion("folder")
                                 Text(AppLocalization.text("显示"))
                                     .font(.system(size: 10, weight: .medium))
                             }
+                            .skeuomorphicHoverGroup()
                         }
                         .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                         .help(AppLocalization.text("在 Finder 中显示"))
                         .disabled(!model.shelf.items.contains { $0.text == nil })
 
-                        IconButton(symbol: "trash", help: AppLocalization.text("清空中转站"), size: .compact,
-                                   action: confirmClearShelf)
-                            .accessibilityLabel(AppLocalization.text("清空中转站"))
-                            .accessibilityIdentifier("shelf.clear")
-                            .disabled(contextActions.isProcessing)
+                        MechanicalCircularActionButton(
+                            flatSymbol: "trash",
+                            iconAnimation: .trashDump,
+                            accentColor: Color.zislaWarning,
+                            help: AppLocalization.text("清空中转站"),
+                            isDisabled: contextActions.isProcessing,
+                            action: confirmClearShelf
+                        )
+                        .accessibilityLabel(AppLocalization.text("清空中转站"))
+                        .accessibilityIdentifier("shelf.clear")
                     }
                 }
                 .frame(height: 30)
@@ -463,6 +490,7 @@ struct ShelfModuleView: View {
                         HStack(spacing: 4) {
                             Image(systemName: category.symbol)
                                 .font(.system(size: 10, weight: .medium))
+                                .skeuomorphicSymbolMotion(category.symbol)
                             Text(category.title)
                                 .font(.system(size: 10, weight: .medium))
                             if category != .all {
@@ -473,6 +501,7 @@ struct ShelfModuleView: View {
                         }
                         .padding(.horizontal, 8)
                         .frame(height: ShelfDropPresetBar.chipHeight)
+                        .skeuomorphicHoverGroup()
                         .background {
                             if isSelected {
                                 RoundedRectangle(cornerRadius: Self.categorySelectionCornerRadius, style: .continuous)
@@ -527,20 +556,29 @@ struct ShelfModuleView: View {
 
     private var shareShoulder: some View {
         return VStack(spacing: 6) {
-            Image(systemName: "square.and.arrow.up")
-                .font(.system(size: 20, weight: .medium))
-                .symbolRenderingMode(.hierarchical)
-            Text(AppLocalization.text("共享"))
-                .font(.system(size: 11, weight: .semibold))
+            VStack(spacing: 6) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 20, weight: .medium))
+                    .symbolRenderingMode(.hierarchical)
+                    .skeuomorphicSymbolMotion("square.and.arrow.up")
+                Text(AppLocalization.text("共享"))
+                    .font(.system(size: 11, weight: .semibold))
+            }
+            .skeuomorphicHoverGroup()
             Button {
                 model.shareFromPasteboard()
             } label: {
-                Label(AppLocalization.text("粘贴"), systemImage: "doc.on.clipboard")
-                    .font(.system(size: 10, weight: .medium))
-                    .labelStyle(.titleAndIcon)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-                    .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                HStack(spacing: 4) {
+                    Image(systemName: "doc.on.clipboard")
+                        .font(.system(size: 10, weight: .medium))
+                        .skeuomorphicSymbolMotion("doc.on.clipboard")
+                    Text(AppLocalization.text("粘贴"))
+                        .font(.system(size: 10, weight: .medium))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+                .background(Color.fillCard, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .skeuomorphicHoverGroup()
             }
             .buttonStyle(IslandPlainButtonStyle())
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))

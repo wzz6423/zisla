@@ -13,6 +13,7 @@ enum MechanicalActionIconKind: Equatable {
     case penOnEnvelope
     case envelopeStack
     case penOnPaper
+    case reportChart
 }
 
 /// Pure normalized motion helpers for miniature skeuomorphic action icons.
@@ -76,6 +77,185 @@ enum MechanicalMicroAnimationMath {
         let eased = 1 - pow(1 - local, 3)
         return (1 - eased, min(1, local * 2.2))
     }
+
+    /// Returns normalized animated bar height (0.18...1.0) for a report chart bar or sound wave bar.
+    static func soundWaveBarHeight(index: Int, phase: Double) -> Double {
+        let wave = 0.5 + 0.5 * sin(phase * .pi * 2 * 1.4 + Double(index) * 1.15)
+        let secondary = 0.5 + 0.5 * cos(phase * .pi * 2 * 0.8 - Double(index) * 0.72)
+        return 0.22 + (wave * 0.65 + secondary * 0.35) * 0.78
+    }
+
+    /// Returns normalized report chart bar height (0.25...1.0) with staggered rising wave.
+    static func reportBarHeight(index: Int, phase: Double) -> Double {
+        let bases = [0.38, 0.66, 0.52, 0.88]
+        let base = bases[index % bases.count]
+        guard phase > 0.001 else { return base }
+        let lift = 0.14 * sin(phase * .pi * 2 - Double(index) * 0.8)
+        return min(0.96, max(0.24, base + lift))
+    }
+}
+
+/// Semantic micro-motion families for universal living SF Symbol icons in skeuomorphic mode.
+enum SkeuomorphicSymbolBehavior: Equatable {
+    case spin360
+    case gearTurn
+    case wiggleTilt
+    case liftBounce
+    case quarterTurnPop
+    case heartbeatPulse
+    case nudgeWrite
+    case nudgeHorizontal
+    case springPop
+
+    static func behavior(for symbol: String) -> Self {
+        switch symbol {
+        case "arrow.clockwise", "arrow.triangle.2.circlepath", "arrow.3.trianglepath", "arrow.uturn.backward":
+            .spin360
+        case "gearshape", "gearshape.fill", "slider.horizontal.3", "switch.2":
+            .gearTurn
+        case "bell", "bell.fill", "bell.badge.fill", "bell.slash.fill",
+             "lock", "lock.shield", "line.3.horizontal.decrease.circle", "line.3.horizontal.decrease",
+             "pawprint.fill", "wrench.and.screwdriver", "wrench.and.screwdriver.fill",
+             "hammer", "puzzlepiece.extension", "hand.tap", "hand.draw.fill",
+             "pin", "pin.fill", "pin.slash", "link", "trash", "trash.fill":
+            .wiggleTilt
+        case "square.and.arrow.up", "arrow.up.circle", "arrow.down", "arrow.down.circle",
+             "arrow.down.circle.fill", "arrow.down.square.fill", "square.and.arrow.down",
+             "tray.and.arrow.down", "tray.full", "tray.full.fill",
+             "doc.on.clipboard", "doc.on.doc", "clipboard", "clipboard.fill",
+             "folder", "folder.fill", "folder.badge.plus",
+             "photo", "photo.stack.fill", "video", "film.fill", "shippingbox.fill":
+            .liftBounce
+        case "plus", "plus.circle", "sparkles", "sparkle", "sparkles.rectangle.stack",
+             "square.grid.2x2", "sun.max.fill", "cloud.sun.fill",
+             "camera.viewfinder", "camera.fill":
+            .quarterTurnPop
+        case "heart", "heart.fill", "waveform", "waveform.circle.fill", "waveform.path.ecg",
+             "speaker.wave.2", "speaker.wave.2.fill", "mic.fill", "record.circle",
+             "cpu", "network", "globe", "gauge.with.dots.needle.67percent",
+             "chart.bar.fill", "chart.bar.xaxis", "chart.xyaxis.line", "power", "power.circle.fill":
+            .heartbeatPulse
+        case "square.and.pencil", "note.text", "doc.text", "doc.text.fill", "doc.text.image",
+             "doc.richtext", "doc.viewfinder", "text.alignleft", "envelope", "envelope.fill",
+             "calendar", "calendar.badge.clock", "keyboard", "keyboard.badge.ellipsis",
+             "terminal", "terminal.fill", "character.bubble":
+            .nudgeWrite
+        case "backward.fill", "forward.fill", "arrowshape.turn.up.left", "arrow.triangle.branch":
+            .nudgeHorizontal
+        default:
+            .springPop
+        }
+    }
+
+    /// Pure transform snapshot (degrees, offsetX, offsetY, scale) at normalized phase (0...1).
+    func transform(at phase: Double) -> (degrees: Double, offsetX: CGFloat, offsetY: CGFloat, scale: CGFloat) {
+        guard phase > 0.0001 else { return (0, 0, 0, 1) }
+        let t = phase - floor(phase)
+        switch self {
+        case .spin360:
+            let eased = 0.5 - 0.5 * cos(t * .pi * 2)
+            return (eased * 360, 0, 0, 1 + sin(t * .pi) * 0.06)
+        case .gearTurn:
+            return (t * 180, 0, 0, 1 + sin(t * .pi) * 0.05)
+        case .wiggleTilt:
+            let angle = sin(t * .pi * 4) * 14 * (1 - t * 0.25)
+            return (angle, 0, -sin(t * .pi) * 0.8, 1 + sin(t * .pi) * 0.06)
+        case .liftBounce:
+            let lift = sin(t * .pi * 2)
+            return (sin(t * .pi * 2) * 4, 0, -abs(lift) * 2.2, 1 + abs(lift) * 0.08)
+        case .quarterTurnPop:
+            let twist = sin(t * .pi) * 90
+            return (twist, 0, 0, 1 + sin(t * .pi) * 0.14)
+        case .heartbeatPulse:
+            let pulse = max(0, sin(t * .pi * 4)) * (t < 0.5 ? 0.16 : 0.10)
+            return (0, 0, 0, 1 + pulse)
+        case .nudgeWrite:
+            let dx = sin(t * .pi * 4) * 1.4
+            let dy = -abs(cos(t * .pi * 4)) * 1.0
+            let tilt = -8 + sin(t * .pi * 4) * 8
+            return (tilt, dx, dy, 1.05)
+        case .nudgeHorizontal:
+            let dx = sin(t * .pi * 2) * 2.2
+            return (0, dx, 0, 1 + abs(sin(t * .pi * 2)) * 0.06)
+        case .springPop:
+            let bump = sin(t * .pi)
+            return (bump * 8, 0, -bump * 1.0, 1 + bump * 0.12)
+        }
+    }
+}
+
+private struct SkeuomorphicControlHoveredKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var skeuomorphicControlHovered: Bool {
+        get { self[SkeuomorphicControlHoveredKey.self] }
+        set { self[SkeuomorphicControlHoveredKey.self] = newValue }
+    }
+}
+
+private struct SkeuomorphicHoverGroupModifier: ViewModifier {
+    @State private var isHovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.skeuomorphicControlHovered, isHovered)
+            .onHover { hovering in
+                isHovered = hovering
+            }
+    }
+}
+
+private struct SkeuomorphicSymbolMotionModifier: ViewModifier {
+    let symbol: String
+    let externalHovered: Bool
+    let burstToken: Int
+
+    @Environment(\.islandControlStyle) private var controlStyle
+    @Environment(\.skeuomorphicControlHovered) private var groupHovered
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var burstDeadline: Date = .distantPast
+    @State private var animationOrigin: Date = .now
+
+    private var isHovered: Bool { externalHovered || groupHovered }
+
+    private var isAnimating: Bool {
+        controlStyle == .skeuomorphic && !reduceMotion && isEnabled && (isHovered || burstDeadline > .now)
+    }
+
+    func body(content: Content) -> some View {
+        let behavior = SkeuomorphicSymbolBehavior.behavior(for: symbol)
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimating)) { context in
+            let active = controlStyle == .skeuomorphic && !reduceMotion && isEnabled
+                && (isHovered || context.date < burstDeadline)
+            let phase = active ? max(0, context.date.timeIntervalSince(animationOrigin)) / 0.85 : 0
+            let tf = behavior.transform(at: phase)
+            content
+                .rotationEffect(.degrees(tf.degrees))
+                .offset(x: tf.offsetX, y: tf.offsetY)
+                .scaleEffect(tf.scale)
+        }
+        .onChange(of: isHovered) { _, hovered in
+            if hovered { animationOrigin = .now }
+        }
+        .onChange(of: burstToken) { _, _ in
+            guard controlStyle == .skeuomorphic, !reduceMotion, isEnabled else { return }
+            animationOrigin = .now
+            burstDeadline = .now.addingTimeInterval(0.85)
+        }
+    }
+}
+
+extension View {
+    func skeuomorphicHoverGroup() -> some View {
+        modifier(SkeuomorphicHoverGroupModifier())
+    }
+
+    func skeuomorphicSymbolMotion(_ symbol: String, isHovered: Bool = false, burstToken: Int = 0) -> some View {
+        modifier(SkeuomorphicSymbolMotionModifier(symbol: symbol, externalHovered: isHovered, burstToken: burstToken))
+    }
 }
 
 /// Renders a miniature skeuomorphic animated icon that stays calm at rest (zero idle frames)
@@ -130,6 +310,7 @@ struct MechanicalActionIcon: View {
         case .penOnEnvelope: 1.15
         case .envelopeStack: 1.20
         case .penOnPaper: 1.15
+        case .reportChart: 1.05
         }
     }
 
@@ -156,6 +337,8 @@ struct MechanicalActionIcon: View {
             EnvelopeStackCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted)
         case .penOnPaper:
             PenOnPaperCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted)
+        case .reportChart:
+            ReportChartCanvas(phase: phase, accentColor: accentColor, highlighted: highlighted)
         }
     }
 }
@@ -798,5 +981,127 @@ struct MechanicalCircularActionButton: View {
             IconButton(symbol: flatSymbol, help: help, size: .compact, action: action)
                 .disabled(isDisabled)
         }
+    }
+}
+
+private struct ReportChartCanvas: View {
+    let phase: Double
+    let accentColor: Color
+    let highlighted: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let s = min(size.width, size.height)
+            let sheet = CGRect(x: s * 0.08, y: s * 0.08, width: s * 0.84, height: s * 0.84)
+            let sheetPath = Path(roundedRect: sheet, cornerRadius: s * 0.14)
+            context.fill(sheetPath, with: .color(Color.black.opacity(0.28)))
+            context.stroke(
+                sheetPath,
+                with: .color(highlighted ? accentColor.opacity(0.85) : Color.white.opacity(0.45)),
+                lineWidth: 0.9
+            )
+
+            // Four rising miniature colored report bars.
+            let barColors: [Color] = [.cyan, Color.zislaSuccess, Color.zislaWarning, accentColor]
+            let barW = s * 0.11
+            let gap = s * 0.055
+            let baselineY = sheet.maxY - s * 0.14
+            let maxBarH = sheet.height * 0.56
+            var trendPoints: [CGPoint] = []
+
+            for i in 0..<4 {
+                let ratio = MechanicalMicroAnimationMath.reportBarHeight(index: i, phase: phase)
+                let h = maxBarH * CGFloat(ratio)
+                let x = sheet.minX + s * 0.11 + CGFloat(i) * (barW + gap)
+                let rect = CGRect(x: x, y: baselineY - h, width: barW, height: h)
+                context.fill(
+                    Path(roundedRect: rect, cornerRadius: 1.0),
+                    with: .color(barColors[i].opacity(highlighted ? 0.95 : 0.78))
+                )
+                trendPoints.append(CGPoint(x: rect.midX, y: rect.minY - s * 0.05))
+            }
+
+            // Crisp polyline trend curve floating above the report bars.
+            if trendPoints.count >= 2 {
+                var line = Path()
+                line.move(to: trendPoints[0])
+                for pt in trendPoints.dropFirst() {
+                    line.addLine(to: pt)
+                }
+                context.stroke(
+                    line,
+                    with: .color(.white.opacity(highlighted ? 0.95 : 0.72)),
+                    style: StrokeStyle(lineWidth: 1.0, lineCap: .round, lineJoin: .round)
+                )
+                if let tip = trendPoints.last {
+                    let dot = CGRect(x: tip.x - 1.3, y: tip.y - 1.3, width: 2.6, height: 2.6)
+                    context.fill(Path(ellipseIn: dot), with: .color(.white))
+                }
+            }
+        }
+    }
+}
+
+/// Live animated soundwave equalizer for Background Sound in skeuomorphic mode:
+/// dances smoothly when playing OR when hovered, and stays quietly slashed at rest when stopped.
+struct MechanicalSoundWaveIcon: View {
+    let isPlaying: Bool
+    let isHovered: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var animationOrigin: Date = .now
+
+    private var isDancing: Bool {
+        !reduceMotion && (isPlaying || isHovered)
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isDancing)) { context in
+            let active = !reduceMotion && (isPlaying || isHovered)
+            let phase = active ? max(0, context.date.timeIntervalSince(animationOrigin)) / 1.0 : 0
+            Canvas { context, size in
+                let s = min(size.width, size.height)
+                let barCount = 5
+                let barW: CGFloat = 1.8
+                let gap: CGFloat = 1.6
+                let totalW = CGFloat(barCount) * barW + CGFloat(barCount - 1) * gap
+                let startX = (size.width - totalW) / 2
+                let maxH = s * 0.74
+                let staticHeights: [Double] = [0.34, 0.70, 0.92, 0.56, 0.30]
+                let barColor: Color = isPlaying
+                    ? Color.accentColor
+                    : (isHovered ? Color.zislaSuccess : Color.primary.opacity(0.82))
+
+                for i in 0..<barCount {
+                    let ratio = active
+                        ? MechanicalMicroAnimationMath.soundWaveBarHeight(index: i, phase: phase)
+                        : staticHeights[i]
+                    let h = max(2.2, maxH * CGFloat(ratio))
+                    let x = startX + CGFloat(i) * (barW + gap)
+                    let rect = CGRect(x: x, y: (size.height - h) / 2, width: barW, height: h)
+                    context.fill(Path(roundedRect: rect, cornerRadius: 0.9), with: .color(barColor))
+                }
+
+                // Show mute slash only when stopped and NOT hovered so hovering wakes the wave cleanly.
+                if !isPlaying && !isHovered {
+                    var slash = Path()
+                    slash.move(to: CGPoint(x: size.width * 0.20, y: size.height * 0.20))
+                    slash.addLine(to: CGPoint(x: size.width * 0.80, y: size.height * 0.80))
+                    context.stroke(
+                        slash,
+                        with: .color(Color.primary.opacity(0.90)),
+                        style: StrokeStyle(lineWidth: 1.35, lineCap: .round)
+                    )
+                }
+            }
+        }
+        .frame(width: 24, height: 24)
+        .onChange(of: isHovered) { _, hovered in
+            if hovered { animationOrigin = .now }
+        }
+        .onChange(of: isPlaying) { _, playing in
+            if playing { animationOrigin = .now }
+        }
+        .accessibilityHidden(true)
     }
 }

@@ -728,24 +728,75 @@ struct MechanicalTimerTests {
         #expect(stackThirdEarly.opacity == 0)
         #expect(stackThirdSettled.drop < 0.01 && stackThirdSettled.opacity == 1)
 
+        // Verify report chart, soundwave equalizer, and universal living icon motion math.
+        #expect(MechanicalMicroAnimationMath.reportBarHeight(index: 0, phase: 0) < MechanicalMicroAnimationMath.reportBarHeight(index: 3, phase: 0))
+        #expect(abs(MechanicalMicroAnimationMath.reportBarHeight(index: 1, phase: 0.25) - MechanicalMicroAnimationMath.reportBarHeight(index: 1, phase: 0.75)) > 0.05)
+        let waveA = MechanicalMicroAnimationMath.soundWaveBarHeight(index: 0, phase: 0.2)
+        let waveB = MechanicalMicroAnimationMath.soundWaveBarHeight(index: 2, phase: 0.2)
+        #expect(waveA >= 0.20 && waveA <= 1.0 && abs(waveA - waveB) > 0.02)
+
+        #expect(SkeuomorphicSymbolBehavior.behavior(for: "arrow.clockwise") == .spin360)
+        #expect(SkeuomorphicSymbolBehavior.behavior(for: "gearshape.fill") == .gearTurn)
+        #expect(SkeuomorphicSymbolBehavior.behavior(for: "lock.shield") == .wiggleTilt)
+        #expect(SkeuomorphicSymbolBehavior.behavior(for: "doc.on.clipboard") == .liftBounce)
+        #expect(SkeuomorphicSymbolBehavior.behavior(for: "plus") == .quarterTurnPop)
+        #expect(SkeuomorphicSymbolBehavior.behavior(for: "heart.fill") == .heartbeatPulse)
+        #expect(SkeuomorphicSymbolBehavior.behavior(for: "square.and.pencil") == .nudgeWrite)
+        let restTf = SkeuomorphicSymbolBehavior.spin360.transform(at: 0)
+        let midSpin = SkeuomorphicSymbolBehavior.spin360.transform(at: 0.5)
+        #expect(restTf.degrees == 0 && restTf.scale == 1)
+        #expect(abs(midSpin.degrees - 360) < 0.01)
+
+        // Verify Background Sound soundwave icon lifts its mute slash and turns green when hovered.
+        let waveStopped = try render(MechanicalSoundWaveIcon(isPlaying: false, isHovered: false), size: CGSize(width: 24, height: 24))
+        let waveHovered = try render(MechanicalSoundWaveIcon(isPlaying: false, isHovered: true), size: CGSize(width: 24, height: 24))
+        let stoppedCenter = try #require(waveStopped.colorAt(x: 12, y: 12))
+        let hoveredCenter = try #require(waveHovered.colorAt(x: 12, y: 12))
+        #expect(hoveredCenter.greenComponent > hoveredCenter.redComponent + 0.15,
+                "Hovering Background Sound must wake the soundwave bars in lively green")
+        #expect(abs(stoppedCenter.greenComponent - stoppedCenter.redComponent) < 0.05,
+                "Stopped non-hovered Background Sound must stay neutral")
+
         if let output = ProcessInfo.processInfo.environment["ZISLA_VISUAL_OUTPUT"] {
             let preview = VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
+                    HStack(spacing: 5) {
+                        MechanicalActionIcon(kind: .reportChart, accentColor: .accentColor, isHovered: true, isActive: false, burstToken: 0, size: 15)
+                        Text("查看历史记录").font(.system(size: 10, weight: .semibold))
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+                    .background(Color.fillControl, in: Capsule())
+
+                    HStack(spacing: 2) {
+                        MechanicalSoundWaveIcon(isPlaying: false, isHovered: false)
+                        Text("背景音").font(.system(size: 10, weight: .semibold))
+                    }
+                    .padding(.horizontal, 6)
+                    .frame(height: 28)
+                    .background(Color.fillControl, in: Capsule())
+
+                    HStack(spacing: 2) {
+                        MechanicalSoundWaveIcon(isPlaying: false, isHovered: true)
+                        Text("背景音").font(.system(size: 10, weight: .semibold))
+                    }
+                    .padding(.horizontal, 6)
+                    .frame(height: 28)
+                    .background(Color.fillControl, in: Capsule())
+
                     SystemMonitorMiniActionButton(title: "释放", help: "释放", iconAnimation: .broomSweep, accentColor: .zislaSuccess) {}
                     SystemMonitorMiniActionButton(title: "清理", help: "清理", iconAnimation: .trashDump, accentColor: .zislaWarning) {}
                     SystemMonitorMiniActionButton(title: "切换网络", help: "切换网络", iconAnimation: .ethernetPlug, accentColor: .cyan) {}
+                }
+                HStack(spacing: 8) {
                     MechanicalCircularActionButton(flatSymbol: "square.and.pencil", iconAnimation: .penOnEnvelope, accentColor: .accentColor, help: "发邮件") {}
                     MechanicalCircularActionButton(flatSymbol: "checkmark.circle", iconAnimation: .envelopeStack, accentColor: .zislaSuccess, help: "全部已读") {}
                     MechanicalCircularActionButton(flatSymbol: "plus", iconAnimation: .penOnPaper, accentColor: Color(red: 0.98, green: 0.74, blue: 0.22), help: "新建随记") {}
-                }
-                HStack(spacing: 8) {
                     ForEach([
                         ("清理屏幕", MechanicalActionIconKind.screenWipe, Color.cyan),
                         ("清理键盘", MechanicalActionIconKind.keyboardSweep, Color.zislaWarning),
                         ("提词器", MechanicalActionIconKind.teleprompterScroll, Color.cyan),
                         ("镜子", MechanicalActionIconKind.mirrorReflect, Color.indigo),
-                        ("清理垃圾", MechanicalActionIconKind.broomSweep, Color.zislaSuccess),
-                        ("废纸篓", MechanicalActionIconKind.trashDump, Color.zislaWarning),
                     ], id: \.0) { title, kind, color in
                         HStack(spacing: 4) {
                             MechanicalActionIcon(kind: kind, accentColor: color, isHovered: true, isActive: false, burstToken: 0, size: 16)
@@ -758,7 +809,7 @@ struct MechanicalTimerTests {
                 }
             }
             .padding(12)
-            let sheet = try render(preview, size: CGSize(width: 560, height: 96))
+            let sheet = try render(preview, size: CGSize(width: 580, height: 104))
             let data = try #require(sheet.representation(using: .png, properties: [:]))
             let dir = URL(fileURLWithPath: output, isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

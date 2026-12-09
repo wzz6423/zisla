@@ -464,7 +464,8 @@ private struct LuminousActionCardBody<Surface: InsettableShape>: View {
 
                 Text(title)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(isActive ? accentColor : .primary)
+                    .foregroundStyle(isActive ? Color.white : Color.primary)
+                    .shadow(color: isActive ? .black.opacity(0.38) : .clear, radius: 1.2, y: 0.5)
                     .fitsSingleLine()
             }
             .padding(.horizontal, 8)

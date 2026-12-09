@@ -628,6 +628,7 @@ struct ClipboardHistoryModuleView: View {
         HStack(spacing: 4) {
             Image(systemName: symbol)
                 .font(.system(size: 10, weight: .medium))
+                .skeuomorphicSymbolMotion(symbol)
             Text(title)
                 .font(.system(size: 10, weight: .medium))
             if let count {
@@ -638,6 +639,7 @@ struct ClipboardHistoryModuleView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
+        .skeuomorphicHoverGroup()
         .background {
             if isSelected {
                 RoundedRectangle(cornerRadius: 999, style: .continuous)
@@ -677,8 +679,10 @@ private struct ClipboardFilterSegmentedControl: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: isActive ? filter.activeIcon : filter.icon)
+                        let icon = isActive ? filter.activeIcon : filter.icon
+                        Image(systemName: icon)
                             .font(.system(size: 11, weight: .semibold))
+                            .skeuomorphicSymbolMotion(icon)
                         Text(AppLocalization.text(filter.title))
                     }
                     .font(.system(size: 10, weight: .semibold))
@@ -686,6 +690,7 @@ private struct ClipboardFilterSegmentedControl: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
                     .contentShape(Rectangle())
+                    .skeuomorphicHoverGroup()
                     .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                     .background {
                         if isActive {

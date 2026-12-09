@@ -366,7 +366,9 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
     private func optionLabel(_ option: Option, isSelected: Bool) -> some View {
         HStack(spacing: 4) {
             if let symbol {
-                Image(systemName: symbol(option))
+                let name = symbol(option)
+                Image(systemName: name)
+                    .skeuomorphicSymbolMotion(name)
             }
             AppLocalizedText(title(option))
                 .fitsSingleLine()
@@ -374,6 +376,7 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
         .font(.system(size: fontSize, weight: isSelected ? .semibold : .medium))
         .frame(maxWidth: .infinity, minHeight: height - 6)
         .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .skeuomorphicHoverGroup()
     }
 }
 

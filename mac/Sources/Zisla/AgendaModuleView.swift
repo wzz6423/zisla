@@ -309,7 +309,9 @@ struct AgendaModuleView: View {
                     Button(action: presentNewItemEditor) {
                         Image(systemName: "plus")
                             .font(.system(size: 9, weight: .bold))
+                            .skeuomorphicSymbolMotion("plus")
                             .frame(width: 20, height: 20)
+                            .skeuomorphicHoverGroup()
                     }
                     .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
                     .help(AppLocalization.text("新增日程或提醒"))

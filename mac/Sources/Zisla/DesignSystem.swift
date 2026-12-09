@@ -443,12 +443,18 @@ struct IconButtonLabel: View {
     /// Selected navigation glyphs get a small positional emphasis while their focus surface moves.
     var emphasizesSelection = false
 
+    var isHovered = false
+    var burstToken = 0
+
+    @State private var localHovered = false
+
     var body: some View {
         Image(systemName: symbol)
             .font(.system(size: size.symbolSize, weight: .semibold))
             .foregroundStyle(
                 isActive ? (activeColor ?? Color.accentColor) : (dimmedWhenInactive ? .secondary : .primary)
             )
+            .skeuomorphicSymbolMotion(symbol, isHovered: isHovered || localHovered, burstToken: burstToken)
             .frame(width: size.dimension, height: size.dimension)
             .background(backgroundFill, in: Circle())
             .clipShape(Circle())
@@ -458,6 +464,9 @@ struct IconButtonLabel: View {
             .opacity(emphasizesSelection && !isActive ? 0.58 : 1)
             .rotationEffect(.degrees(emphasizesSelection && !isActive ? -2 : 0))
             .animation(ZislaMotion.selection, value: isActive)
+            .onHover { hovering in
+                localHovered = hovering
+            }
     }
 
     private var backgroundFill: Color {
@@ -475,15 +484,20 @@ struct IconButton: View {
     var size: IconButtonLabel.Size = .regular
     var dimmedWhenInactive = false
     var action: () -> Void
+    @State private var burstToken = 0
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            burstToken += 1
+            action()
+        } label: {
             IconButtonLabel(
                 symbol: symbol,
                 isActive: isActive,
                 activeColor: activeColor,
                 size: size,
-                dimmedWhenInactive: dimmedWhenInactive
+                dimmedWhenInactive: dimmedWhenInactive,
+                burstToken: burstToken
             )
         }
         .buttonStyle(PressableStyle())
