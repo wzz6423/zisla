@@ -1,5 +1,8 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 reviews:
+  review_progress: false
+  commit_status: false
+  review_status: false
   high_level_summary_instructions: >-
     Write the summary in English under one heading, ## Summary by CodeRabbit.
     Below that heading, include only bullets describing changed code and one
@@ -12,6 +15,7 @@ reviews:
     description and all seven template sections. Keep test execution statuses
     and evidence exclusively in the author's original ## Validation section.
   auto_review:
+    enabled: false
     drafts: true
     base_branches:
       - "^publish-v.*$"
