@@ -1178,7 +1178,6 @@ private struct NavMonitorStrip: View {
 
 private struct ModuleSelector: View {
     @ObservedObject var model: AppModel
-    @Environment(\.islandControlStyle) private var controlStyle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var selectionNamespace
 
@@ -1204,15 +1203,8 @@ private struct ModuleSelector: View {
                 .buttonStyle(PressableStyle(hoverScale: 1.08))
                 .background {
                     if isSelected {
-                        Group {
-                            if controlStyle == .skeuomorphic {
-                                IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 8, style: .continuous),
-                                                    fill: Color.fillControl)
-                            } else {
-                                MotionFocusLens(cornerRadius: 8)
-                            }
-                        }
-                        .matchedGeometryEffect(id: "module-selection", in: selectionNamespace)
+                        MotionFocusLens(cornerRadius: 8)
+                            .matchedGeometryEffect(id: "module-selection", in: selectionNamespace)
                     }
                 }
                 .help(AppLocalization.text(module.title))

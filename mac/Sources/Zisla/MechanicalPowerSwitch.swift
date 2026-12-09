@@ -1,7 +1,103 @@
 import SwiftUI
 
+enum LuminousGlowGeometry {
+    static func focusPoint(pointer: CGPoint?, size: CGSize, restingNormalized: CGPoint) -> CGPoint {
+        guard size.width > 0, size.height > 0 else { return .zero }
+        if let pointer {
+            return CGPoint(
+                x: min(max(pointer.x, 0), size.width),
+                y: min(max(pointer.y, 0), size.height)
+            )
+        }
+        return CGPoint(
+            x: size.width * restingNormalized.x,
+            y: size.height * restingNormalized.y
+        )
+    }
+
+    static func unitPoint(for focus: CGPoint, in size: CGSize) -> UnitPoint {
+        guard size.width > 0, size.height > 0 else { return .center }
+        return UnitPoint(x: focus.x / size.width, y: focus.y / size.height)
+    }
+}
+
+/// Shared subsurface glow and cursor-following rim illumination rendered inside luminous glass cards.
+struct LuminousGlowOverlay<Surface: InsettableShape>: View {
+    let shape: Surface
+    let primaryColor: Color
+    let coreColor: Color
+    let secondaryColor: Color?
+    let pointer: CGPoint?
+    let isActive: Bool
+    let isEnabled: Bool
+    let restingNormalized: CGPoint
+    let driftOffset: CGFloat
+
+    var body: some View {
+        let isHovering = pointer != nil && isEnabled
+        let visible = (isActive || isHovering) && isEnabled
+        GeometryReader { proxy in
+            let size = proxy.size
+            let baseFocus = LuminousGlowGeometry.focusPoint(
+                pointer: isHovering ? pointer : nil,
+                size: size,
+                restingNormalized: restingNormalized
+            )
+            let focus = CGPoint(
+                x: min(max(baseFocus.x + (isHovering ? 0 : driftOffset), 0), max(1, size.width)),
+                y: baseFocus.y
+            )
+            let unitFocus = LuminousGlowGeometry.unitPoint(for: focus, in: size)
+            let radius = max(size.width * 0.56, size.height * 1.15)
+            ZStack {
+                if visible {
+                    if let secondaryColor, isActive {
+                        Ellipse()
+                            .fill(secondaryColor.opacity(0.62))
+                            .frame(width: size.width * 0.68, height: size.height * 1.45)
+                            .position(x: focus.x, y: focus.y)
+                            .blur(radius: 13)
+                    }
+                    Ellipse()
+                        .fill(primaryColor.opacity(isActive ? 0.72 : 0.30))
+                        .frame(
+                            width: size.width * (isActive ? 0.46 : 0.42),
+                            height: size.height * (isActive ? 1.15 : 1.0)
+                        )
+                        .position(x: focus.x, y: focus.y)
+                        .blur(radius: isActive ? 9 : 10)
+                    Ellipse()
+                        .fill(coreColor.opacity(isActive ? 0.45 : 0.16))
+                        .frame(
+                            width: size.width * (isActive ? 0.22 : 0.20),
+                            height: size.height * (isActive ? 0.65 : 0.55)
+                        )
+                        .position(x: focus.x, y: focus.y)
+                        .blur(radius: 5)
+                    shape.strokeBorder(
+                        RadialGradient(
+                            colors: [
+                                primaryColor.opacity(isActive ? 0.55 : 0.36),
+                                primaryColor.opacity(isActive ? 0.18 : 0.08),
+                                .clear,
+                            ],
+                            center: unitFocus,
+                            startRadius: 2,
+                            endRadius: radius
+                        ),
+                        lineWidth: 0.9
+                    )
+                }
+            }
+            .frame(width: size.width, height: size.height)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /// Sleek luminous glass card for Keep Display Awake: sun icon and ambient-lit label on the left,
-/// stepped diffused golden light flow inside the right edge when enabled (static with Reduce Motion).
+/// stepped diffused golden light flow on the right that smoothly follows the pointer on hover.
 struct MechanicalPowerSwitch: View {
     let title: String
     let isOn: Bool
@@ -37,20 +133,30 @@ private struct MechanicalPowerSwitchBody: View {
     let height: CGFloat
     let reduceMotion: Bool
     @Environment(\.islandControlPressed) private var isPressed
-    @State private var isHovering = false
+    @State private var pointerLocation: CGPoint?
 
     private var pressed: Bool { isPressed && isEnabled }
+    private var isHovering: Bool { pointerLocation != nil && isEnabled }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 8, style: .continuous) }
 
     var body: some View {
         ZStack {
-            IslandButtonSurface(shape: shape, fill: isOn ? Color.black.opacity(0.34) : Color.fillControl)
+            IslandButtonSurface(shape: shape, fill: Color.fillControl)
 
-            TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isOn || !isEnabled || reduceMotion)) { context in
-                let phase = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
-                goldenFlowLayers(phase: phase)
+            TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isOn || !isEnabled || reduceMotion || isHovering)) { context in
+                let drift = reduceMotion ? 0 : CGFloat(sin(context.date.timeIntervalSinceReferenceDate * 2.0)) * 7
+                LuminousGlowOverlay(
+                    shape: shape,
+                    primaryColor: Color(red: 0.98, green: 0.68, blue: 0.12),
+                    coreColor: Color(red: 1.0, green: 0.92, blue: 0.60),
+                    secondaryColor: Color(red: 0.78, green: 0.44, blue: 0.04),
+                    pointer: pointerLocation,
+                    isActive: isOn,
+                    isEnabled: isEnabled,
+                    restingNormalized: CGPoint(x: 0.86, y: 0.50),
+                    driftOffset: drift
+                )
             }
-            .accessibilityHidden(true)
 
             HStack(spacing: 6) {
                 ZStack {
@@ -91,68 +197,23 @@ private struct MechanicalPowerSwitchBody: View {
         .frame(maxWidth: .infinity)
         .frame(height: height)
         .clipShape(shape)
-        .overlay {
-            if isOn {
-                shape.strokeBorder(
-                    LinearGradient(
-                        stops: [
-                            .init(color: .white.opacity(0.10), location: 0),
-                            .init(color: Color(red: 1.0, green: 0.86, blue: 0.44).opacity(pressed ? 0.20 : 0.42), location: 1),
-                        ],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    ),
-                    lineWidth: 0.9
-                )
-            }
-        }
         .scaleEffect(pressed && !reduceMotion ? 0.985 : 1)
         .offset(y: pressed ? 0.6 : 0)
         .contentShape(shape)
-        .onHover { isHovering = $0 }
-        .animation(reduceMotion ? nil : ZislaMotion.hover, value: isHovering)
-    }
-
-    /// Stepped Gaussian-blurred right-edge golden light flow inspired by layered luminous glass.
-    @ViewBuilder
-    private func goldenFlowLayers(phase: TimeInterval) -> some View {
-        let wave = reduceMotion ? 0.0 : sin(phase * 2.0)
-        GeometryReader { proxy in
-            let w = proxy.size.width
-            let h = proxy.size.height
-            ZStack {
-                if isOn {
-                    Ellipse()
-                        .fill(Color(red: 0.78, green: 0.44, blue: 0.04).opacity(0.68))
-                        .frame(width: w * 0.68, height: h * 1.45)
-                        .offset(x: w * 0.28 + CGFloat(wave) * 6, y: 0)
-                        .blur(radius: 13)
-                    Ellipse()
-                        .fill(Color(red: 0.98, green: 0.68, blue: 0.12).opacity(0.78))
-                        .frame(width: w * 0.42, height: h * 1.15)
-                        .offset(x: w * 0.36 - CGFloat(wave) * 7, y: 0)
-                        .blur(radius: 8)
-                    Ellipse()
-                        .fill(Color(red: 1.0, green: 0.92, blue: 0.60).opacity(0.55))
-                        .frame(width: w * 0.22, height: h * 0.72)
-                        .offset(x: w * 0.43 + CGFloat(wave) * 4, y: -h * 0.06)
-                        .blur(radius: 5)
-                } else if isHovering {
-                    Ellipse()
-                        .fill(Color(red: 0.98, green: 0.72, blue: 0.18).opacity(0.18))
-                        .frame(width: w * 0.42, height: h * 1.1)
-                        .offset(x: w * 0.38, y: 0)
-                        .blur(radius: 10)
-                }
+        .onContinuousHover(coordinateSpace: .local) { phase in
+            switch phase {
+            case let .active(location):
+                pointerLocation = location
+            case .ended:
+                pointerLocation = nil
             }
-            .frame(width: w, height: h)
         }
-        .allowsHitTesting(false)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: pointerLocation)
     }
 }
 
 /// Sleek luminous glass toggle card that preserves the clean rounded-rect silhouette and adds
-/// localized ambient edge glow and icon illumination when active or hovered.
+/// cursor-following ambient edge glow and icon illumination when active or hovered.
 struct LuminousToggleCard: View {
     let title: String
     let symbol: String
@@ -190,56 +251,33 @@ private struct LuminousToggleCardBody: View {
     let height: CGFloat
     let reduceMotion: Bool
     @Environment(\.islandControlPressed) private var isPressed
-    @State private var isHovering = false
+    @State private var pointerLocation: CGPoint?
 
     private var pressed: Bool { isPressed && !isDisabled }
+    private var isHovering: Bool { pointerLocation != nil && !isDisabled }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 8, style: .continuous) }
 
     var body: some View {
         ZStack {
-            IslandButtonSurface(
-                shape: shape,
-                fill: isOn ? Color.black.opacity(0.28) : Color.fillControl
-            )
+            IslandButtonSurface(shape: shape, fill: Color.fillControl)
 
-            GeometryReader { proxy in
-                let w = proxy.size.width
-                let h = proxy.size.height
-                ZStack {
-                    if isOn && !isDisabled {
-                        Ellipse()
-                            .fill(accentColor.opacity(0.45))
-                            .frame(width: w * 0.58, height: h * 1.35)
-                            .offset(x: w * 0.30, y: 0)
-                            .blur(radius: 12)
-                        Ellipse()
-                            .fill(accentColor.opacity(0.65))
-                            .frame(width: w * 0.30, height: h * 0.90)
-                            .offset(x: w * 0.38, y: 0)
-                            .blur(radius: 7)
-                        Ellipse()
-                            .fill(Color.white.opacity(0.12))
-                            .frame(width: w * 0.16, height: h * 0.50)
-                            .offset(x: w * 0.43, y: -h * 0.08)
-                            .blur(radius: 5)
-                    } else if isHovering && !isDisabled {
-                        Ellipse()
-                            .fill(accentColor.opacity(0.16))
-                            .frame(width: w * 0.45, height: h * 1.1)
-                            .offset(x: w * 0.36, y: 0)
-                            .blur(radius: 10)
-                    }
-                }
-                .frame(width: w, height: h)
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            LuminousGlowOverlay(
+                shape: shape,
+                primaryColor: accentColor,
+                coreColor: .white,
+                secondaryColor: accentColor.opacity(0.72),
+                pointer: pointerLocation,
+                isActive: isOn,
+                isEnabled: !isDisabled,
+                restingNormalized: CGPoint(x: 0.86, y: 0.50),
+                driftOffset: 0
+            )
 
             HStack(spacing: 6) {
                 ZStack {
-                    if isOn && !isDisabled {
+                    if (isOn || isHovering) && !isDisabled {
                         Circle()
-                            .fill(accentColor.opacity(0.38))
+                            .fill(accentColor.opacity(isOn ? 0.38 : 0.16))
                             .frame(width: 18, height: 18)
                             .blur(radius: 4)
                     }
@@ -269,28 +307,23 @@ private struct LuminousToggleCardBody: View {
         .frame(maxWidth: .infinity)
         .frame(height: height)
         .clipShape(shape)
-        .overlay {
-            if isOn && !isDisabled {
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: [.white.opacity(0.08), accentColor.opacity(0.45)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    ),
-                    lineWidth: 0.85
-                )
-            }
-        }
         .scaleEffect(pressed && !reduceMotion ? 0.985 : 1)
         .offset(y: pressed ? 0.6 : 0)
         .contentShape(shape)
-        .onHover { isHovering = $0 }
-        .animation(reduceMotion ? nil : ZislaMotion.hover, value: isHovering)
+        .onContinuousHover(coordinateSpace: .local) { phase in
+            switch phase {
+            case let .active(location):
+                pointerLocation = location
+            case .ended:
+                pointerLocation = nil
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: pointerLocation)
     }
 }
 
 /// Interactive luminous glass action card for Clean Screen / Clean Keyboard and tool shortcuts.
-/// Preserves the clean rounded silhouette while adding playful hover light-sweep and active rim glow.
+/// Preserves the clean rounded silhouette while tracking the pointer with a soft luminous glow.
 struct LuminousActionCard<Surface: InsettableShape>: View {
     let title: String
     let symbol: String
@@ -331,40 +364,26 @@ private struct LuminousActionCardBody<Surface: InsettableShape>: View {
     let reduceMotion: Bool
     @Environment(\.islandControlPressed) private var isPressed
     @Environment(\.isEnabled) private var isEnabled
-    @State private var isHovering = false
+    @State private var pointerLocation: CGPoint?
 
     private var pressed: Bool { isPressed && isEnabled }
+    private var isHovering: Bool { pointerLocation != nil && isEnabled }
 
     var body: some View {
         ZStack {
-            IslandButtonSurface(
-                shape: shape,
-                fill: isActive ? Color.black.opacity(0.28) : Color.fillCard
-            )
+            IslandButtonSurface(shape: shape, fill: Color.fillCard)
 
-            GeometryReader { proxy in
-                let w = proxy.size.width
-                let h = proxy.size.height
-                ZStack {
-                    if isActive {
-                        Ellipse()
-                            .fill(accentColor.opacity(0.38))
-                            .frame(width: w * 0.65, height: h * 1.1)
-                            .offset(x: 0, y: h * 0.35)
-                            .blur(radius: 12)
-                    } else if isHovering && isEnabled {
-                        // Subtle bottom-rim subsurface bloom inspired by roving luminous pills.
-                        Ellipse()
-                            .fill(accentColor.opacity(0.26))
-                            .frame(width: w * 0.58, height: h * 0.9)
-                            .offset(x: 0, y: h * 0.40)
-                            .blur(radius: 10)
-                    }
-                }
-                .frame(width: w, height: h)
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            LuminousGlowOverlay(
+                shape: shape,
+                primaryColor: accentColor,
+                coreColor: .white,
+                secondaryColor: nil,
+                pointer: pointerLocation,
+                isActive: isActive,
+                isEnabled: isEnabled,
+                restingNormalized: CGPoint(x: 0.50, y: 0.85),
+                driftOffset: 0
+            )
 
             HStack(spacing: 5) {
                 ZStack {
@@ -394,23 +413,18 @@ private struct LuminousActionCardBody<Surface: InsettableShape>: View {
         .frame(maxWidth: .infinity)
         .frame(height: height)
         .clipShape(shape)
-        .overlay {
-            if (isActive || isHovering) && isEnabled {
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: [.clear, accentColor.opacity(isActive ? 0.45 : 0.28)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ),
-                    lineWidth: 0.85
-                )
-            }
-        }
         .scaleEffect(pressed && !reduceMotion ? 0.985 : 1)
         .offset(y: pressed ? 0.6 : 0)
         .contentShape(shape)
-        .onHover { isHovering = $0 }
-        .animation(reduceMotion ? nil : ZislaMotion.hover, value: isHovering)
+        .onContinuousHover(coordinateSpace: .local) { phase in
+            switch phase {
+            case let .active(location):
+                pointerLocation = location
+            case .ended:
+                pointerLocation = nil
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: pointerLocation)
         .animation(reduceMotion ? nil : ZislaMotion.selection, value: isActive)
     }
 }

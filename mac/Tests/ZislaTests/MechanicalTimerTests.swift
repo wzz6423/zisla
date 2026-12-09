@@ -226,6 +226,45 @@ struct MechanicalTimerTests {
         #expect(abs(idleBottom.redComponent - idleBottom.blueComponent) < 0.04,
                 "Idle luminous action card must stay neutral")
 
+        // Verify pointer-following glow tracks mouse position inside the card and hides when disabled or idle without hover.
+        let cardSize = CGSize(width: 170, height: 48)
+        #expect(LuminousGlowGeometry.focusPoint(pointer: CGPoint(x: -10, y: 80), size: cardSize,
+                                                restingNormalized: CGPoint(x: 0.86, y: 0.5)) == CGPoint(x: 0, y: 48))
+        #expect(LuminousGlowGeometry.focusPoint(pointer: nil, size: cardSize,
+                                                restingNormalized: CGPoint(x: 0.5, y: 0.5)) == CGPoint(x: 85, y: 24))
+
+        func renderGlow(pointer: CGPoint?, isActive: Bool = false, isEnabled: Bool = true) throws -> NSBitmapImageRep {
+            try render(
+                LuminousGlowOverlay(
+                    shape: cardShape,
+                    primaryColor: Color(red: 0.98, green: 0.68, blue: 0.12),
+                    coreColor: Color(red: 1.0, green: 0.92, blue: 0.60),
+                    secondaryColor: Color(red: 0.78, green: 0.44, blue: 0.04),
+                    pointer: pointer,
+                    isActive: isActive,
+                    isEnabled: isEnabled,
+                    restingNormalized: CGPoint(x: 0.86, y: 0.50),
+                    driftOffset: 0
+                ),
+                size: cardSize
+            )
+        }
+        let leftHover = try renderGlow(pointer: CGPoint(x: 24, y: 24), isActive: true)
+        let rightHover = try renderGlow(pointer: CGPoint(x: 146, y: 24), isActive: true)
+        let disabledHover = try renderGlow(pointer: CGPoint(x: 24, y: 24), isActive: true, isEnabled: false)
+        let leftAtLeft = try #require(leftHover.colorAt(x: 24, y: 24))
+        let rightAtLeft = try #require(leftHover.colorAt(x: 146, y: 24))
+        let leftAtRight = try #require(rightHover.colorAt(x: 24, y: 24))
+        let rightAtRight = try #require(rightHover.colorAt(x: 146, y: 24))
+        let disabledAtLeft = try #require(disabledHover.colorAt(x: 24, y: 24))
+        let disabledAtRight = try #require(disabledHover.colorAt(x: 146, y: 24))
+        #expect(leftAtLeft.redComponent > rightAtLeft.redComponent + 0.15,
+                "Hovering on the left must move the luminous glow to the left side")
+        #expect(rightAtRight.redComponent > leftAtRight.redComponent + 0.15,
+                "Hovering on the right must move the luminous glow to the right side")
+        #expect(disabledAtLeft.redComponent < 0.05 && disabledAtRight.redComponent < 0.05,
+                "Disabled controls must not illuminate anywhere")
+
         if let output = ProcessInfo.processInfo.environment["ZISLA_VISUAL_OUTPUT"] {
             let toolboxPreview = VStack(spacing: 8) {
                 HStack(spacing: 8) {

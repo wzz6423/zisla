@@ -611,7 +611,7 @@ struct ToolboxTimerCard: View {
     private var mechanicalClockDisplay: some View {
         let readout = Text(clock)
             .font(.system(size: compact ? 22 : 28, weight: .light, design: .rounded))
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
             .monospacedDigit()
             .contentTransition(.numericText(countsDown: engine.phase == .running))
             .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: clock)
@@ -680,24 +680,9 @@ struct ToolboxTimerCard: View {
         .padding(10)
         .frame(maxWidth: .infinity)
         .frame(height: 160)
-        .background {
-            shape.fill(Color.fillCard)
-                .overlay {
-                    shape.fill(LinearGradient(
-                        colors: [.black.opacity(0.32), .black.opacity(0.46)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ))
-                }
-        }
-        .overlay {
-            shape.strokeBorder(LinearGradient(
-                colors: [.white.opacity(0.10), .white.opacity(0.025), .black.opacity(0.24)],
-                startPoint: .top,
-                endPoint: .bottom
-            ), lineWidth: 0.75)
-        }
+        .background(Color.fillCard)
         .clipShape(shape)
+        .overlay { shape.strokeBorder(Color.strokeCard, lineWidth: 1) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("toolbox.timer.\(identifier)")
         .onReceive(service.$name) { _ in
