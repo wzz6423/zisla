@@ -149,7 +149,8 @@ struct CompactStatusBarView: View {
                         let active = displayState.bubbles.first { $0.side == side }
                         let retained = displayState.recyclingBubbles.first { $0.side == side }
                         CollapsedIslandBubbleSlot(progress: active == nil ? 0 : 1, side: side, mainSize: size,
-                                                  item: active ?? retained, settings: settings, queue: queue)
+                                                  item: active ?? retained, settings: settings, queue: queue,
+                                                  notchBackground: notchBackground)
                             .animation(reduceMotion || !displayState.animatesBubbles ? nil : ZislaMotion.islandBubble,
                                        value: active != nil)
                     }

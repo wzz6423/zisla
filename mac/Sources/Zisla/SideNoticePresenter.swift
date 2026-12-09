@@ -239,7 +239,7 @@ final class SideNoticePresenter {
     }
 
     func occupiedCompactFrame(on displayID: CGDirectDisplayID) -> CGRect? {
-        panelsByDisplayID[displayID]?.displayState.compactLayout?.panelFrame
+        panelsByDisplayID[displayID]?.occupiedFrame
     }
 
     /// The clipboard assistant takes over the notch row, so notices give way while it is up.
@@ -636,7 +636,10 @@ final class SideNoticePresenter {
         let layout = ScreenLayoutEngine(configuration: configuration).layout(for: snapshot)
         let frame = presentation?.frame ?? layout.collapsedFrame
         let desiredFrame = presentation?.occupiedFrame.integral
-        let targetPanelFrame = desiredFrame ?? frame.integral
+        let targetOccupiedFrame = desiredFrame ?? frame.integral
+        let targetPanelFrame = CollapsedIslandBubbles.isEnabled(in: settings)
+            ? CGRect(x: snapshot.frame.minX, y: frame.minY, width: snapshot.frame.width, height: frame.height).integral
+            : targetOccupiedFrame
         let bubbles = presentation?.bubbles.items ?? []
         let previousBubbles = displayState.bubbles
         let reducesMotion = reduceMotion()
@@ -645,11 +648,12 @@ final class SideNoticePresenter {
         }
         let panel = ensureCompactBarPanel(in: panels)
         let previousCanvas = displayState.compactLayout?.panelFrame
+        let previousOccupiedFrame = panels.occupiedFrame
         if !panel.isVisible {
             let anchor = layout.collapsedFrame
             let canvas = reducesMotion ? targetPanelFrame : anchor.union(targetPanelFrame).integral
             displayState.compactLayout = CompactStatusBarLayout(frame: anchor, panelFrame: canvas, animation: nil)
-            panel.setFrame(canvas, display: true)
+            panel.resize(to: canvas, animated: false)
             panel.contentView?.layoutSubtreeIfNeeded()
             panels.compactConfiguration = configuration
             panels.compactScreenFrame = snapshot.frame
@@ -684,6 +688,8 @@ final class SideNoticePresenter {
                 return
             }
             let panelFrame = animated ? panel.frame.union(targetPanelFrame).integral : targetPanelFrame
+            panels.occupiedFrame = animated ? (previousOccupiedFrame ?? targetOccupiedFrame).union(targetOccupiedFrame)
+                : targetOccupiedFrame
             let previous = displayState.compactLayout?.frame ?? panel.frame
             let isGrowing = displayState.islandEdge.isVertical
                 ? frame.height > previous.height : frame.width > previous.width
@@ -693,10 +699,11 @@ final class SideNoticePresenter {
             )
             panels.compactConfiguration = configuration
             panels.compactScreenFrame = snapshot.frame
-            if panel.frame != panelFrame { panel.setFrame(panelFrame, display: true) }
+            panel.resize(to: panelFrame, animated: false)
             displayState.update(\.recyclingBubbles, to: nextRetained)
             displayState.animatesBubbles = animated
-            if panelFrame != targetPanelFrame || !showsCompactBar || !nextRetained.isEmpty {
+            if panelFrame != targetPanelFrame || !showsCompactBar || !nextRetained.isEmpty
+                || panels.occupiedFrame != targetOccupiedFrame {
                 let delay = nextRetained.isEmpty ? ZislaMotion.islandRecycleSettleDelay : ZislaMotion.islandBubbleSettleDelay
                 let refreshesBubbleLayout = !bubbles.isEmpty || !nextRetained.isEmpty
                 panels.compactResizeTask = Task { @MainActor [weak self, weak panels, weak panel, waitForCompactResize] in
@@ -705,10 +712,11 @@ final class SideNoticePresenter {
                     panels.compactResizeTask = nil
                     panels.displayState.update(\.recyclingBubbles, to: [])
                     if showsCompactBar {
+                        panels.occupiedFrame = targetOccupiedFrame
                         panels.displayState.compactLayout = CompactStatusBarLayout(
                             frame: frame, panelFrame: targetPanelFrame, animation: nil
                         )
-                        panel.setFrame(targetPanelFrame, display: true)
+                        panel.resize(to: targetPanelFrame, animated: false)
                     } else {
                         panels.hideCompactBar()
                     }
@@ -727,7 +735,8 @@ final class SideNoticePresenter {
         ) {
             panel.orderFrontRegardless()
         }
-        if previousCanvas != displayState.compactLayout?.panelFrame && (!previousBubbles.isEmpty || !bubbles.isEmpty) {
+        if (previousCanvas != displayState.compactLayout?.panelFrame || previousOccupiedFrame != panels.occupiedFrame)
+            && (!previousBubbles.isEmpty || !bubbles.isEmpty) {
             onBubbleLayoutChanged?()
         }
     }
@@ -837,6 +846,7 @@ private final class DisplayPanels {
     var compactConfiguration: ScreenLayoutConfiguration?
     var compactScreenFrame: CGRect?
     var targetCompactFrame: CGRect?
+    var occupiedFrame: CGRect?
     var compactResizeTask: Task<Void, Never>?
     var bubbleDismissTask: Task<Void, Never>?
 
@@ -848,6 +858,7 @@ private final class DisplayPanels {
     func hideCompactBar() {
         cancelCompactResize()
         targetCompactFrame = nil
+        occupiedFrame = nil
         compactBar?.orderOut(nil)
         displayState.update(\.compactLayout, to: nil)
         displayState.update(\.bubbles, to: [])
