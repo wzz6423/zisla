@@ -399,6 +399,7 @@
 "重置" = "Réinitialiser";
 "重置番茄钟" = "Réinitialiser le Pomodoro";
 "设置时长" = "Définir la durée";
+"拖动或滚动刻度转轮设置时长" = "Faites glisser ou défiler la molette graduée pour régler la durée";
 "小时" = "Heures";
 "分钟" = "Minutes";
 "秒" = "Secondes";

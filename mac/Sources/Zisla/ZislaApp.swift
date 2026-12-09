@@ -458,7 +458,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 isTeleprompterPresented: model.isTeleprompterPresented,
                 dashboardCardCount: model.dashboardCardCount,
                 includesPet: model.settingsStore.settings.petEnabled,
-                layoutStyle: model.settingsStore.settings.islandLayoutStyle
+                layoutStyle: model.settingsStore.settings.islandLayoutStyle,
+                controlStyle: model.settingsStore.settings.islandControlStyle
             ).panelSize,
             horizontalMargin: 12,
             layoutStyle: model.settingsStore.settings.islandLayoutStyle,
@@ -996,7 +997,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                             contentTopInset: IslandRootView.contentTopInset(
                                 layoutStyle: model.islandScreenLayout?.style ?? model.settingsStore.settings.islandLayoutStyle,
                                 screenLayout: model.islandScreenLayout
-                            )
+                            ),
+                            controlStyle: model.settingsStore.settings.islandControlStyle
                         ).panelSize
                         // Direct resize (no two-phase): recording swaps layout instantly by design.
                         self.expandedSizeUpdateTask?.cancel()
@@ -1316,14 +1318,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         dashboardCardCount: Int,
         includesPet: Bool,
         layoutStyle: IslandLayoutStyle = .notch,
-        contentTopInset: CGFloat = IslandDashboardLayout.contentTopInset
+        contentTopInset: CGFloat = IslandDashboardLayout.contentTopInset,
+        controlStyle: IslandControlStyle = .flat
     ) -> IslandModuleLayout {
         if isMirrorPresented { return .mirror }
         if isTeleprompterPresented { return .teleprompter }
         let layout = IslandModuleLayout.resolved(
             for: module,
             dashboardCardCount: dashboardCardCount,
-            contentTopInset: contentTopInset
+            contentTopInset: contentTopInset,
+            controlStyle: controlStyle
         )
         return IslandModuleLayout(
             islandSize: layout.islandSize,
@@ -1363,7 +1367,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                     includesPet: settings.petEnabled, layoutStyle: layout?.style ?? settings.islandLayoutStyle,
                     contentTopInset: IslandRootView.contentTopInset(
                         layoutStyle: layout?.style ?? settings.islandLayoutStyle, screenLayout: layout
-                    )
+                    ),
+                    controlStyle: settings.islandControlStyle
                 ).panelSize
             }
             .removeDuplicates()

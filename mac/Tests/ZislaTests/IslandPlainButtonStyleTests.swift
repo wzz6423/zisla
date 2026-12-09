@@ -49,9 +49,8 @@ struct IslandPlainButtonStyleTests {
         let host = NSHostingView(rootView: Button { observation.actions += 1 } label: {
             PressProbe(observation: observation)
                 .frame(width: 80, height: 30)
-                .background { IslandButtonSurface(shape: Capsule(), fill: .white.opacity(0.16)) }
         }
-        .buttonStyle(IslandPlainButtonStyle())
+        .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
         .environment(\.islandControlStyle, style)
         .disabled(!enabled)
         .padding(20)
@@ -73,6 +72,8 @@ struct IslandPlainButtonStyleTests {
         #expect(observation.identity == identity, "Press feedback must not replace stateful labels")
         if enabled && style == .skeuomorphic {
             #expect(resting != pressed, "A real press must visibly change the surface inside the label")
+        } else {
+            #expect(resting == pressed, "Flat and disabled buttons must not move during a press")
         }
         try send(.leftMouseUp, to: window)
         await settle(host)

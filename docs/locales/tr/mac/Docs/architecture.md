@@ -68,7 +68,7 @@ Ses ve parlaklık göstergesini değiştirmek için Giriş İzleme ve Erişilebi
 
 ## Malzemeler
 
-Ayarlar → Genel → Dynamic Island Stili bölümündeki “Dynamic Island Görünümü”, “Gerçekçi” veya “Düz” (varsayılan) seçeneklerini sunar; Gerçekçi yalnızca ada düğmelerine yumuşak geçişler, hafif gölgeler ve düşük yoğunluklu parlamalar ekler.
+Ayarlar → Genel → Dynamic Island Stili bölümündeki “Dynamic Island Görünümü”, “Gerçekçi” veya “Düz” (varsayılan) seçeneklerini sunar; Gerçekçi, sürükleme veya kaydırmayla ayarlanan ölçekli metal tamburlu ve sabit göstergeli mekanik zamanlayıcının yanı sıra kavisli yüzeyleri, yükseltilmiş tabanları ve basıldığında çökme efekti olan düğmeler içerir; parlamalar ölçülü tutulur. Zamanlayıcı çalışırken veya duraklatılmışken tamburla süre değiştirilemez. “Ekranı Temizle” tıklama noktasından tüm ekrana siyah yayar (Hareketi Azalt açıkken anında); gerçekçi “Uyanık Tut” solda güneş ve metni, sağda altın renkli ışık akışını korur, tıklamada fiziksel anahtar kayması ve ışık akışı gösterir, yalnızca etkinken hafifçe akmayı sürdürür ve Hareketi Azalt açıkken sabit kalır.
 
 macOS 26 tek katmanlı SwiftUI `glassEffect`; macOS 14/15 tek katmanlı `NSVisualEffectView` kullanır. Saydamlığı Azalt, opak arka plana geçer. Ada birden fazla bulanıklık veya malzeme katmanını üst üste koymaz.
 

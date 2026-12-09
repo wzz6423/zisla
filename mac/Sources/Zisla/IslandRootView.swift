@@ -687,7 +687,8 @@ struct IslandRootView: View {
             contentTopInset: Self.contentTopInset(
                 layoutStyle: islandLayoutStyle,
                 screenLayout: model.islandScreenLayout
-            )
+            ),
+            controlStyle: settingsStore.settings.islandControlStyle
         )
     }
 
@@ -1114,10 +1115,10 @@ private struct NavMonitorStrip: View {
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 4)
-            .background(Color.fillControl)
+            .background { IslandButtonSurface(shape: Capsule(), fill: Color.fillControl) }
             .clipShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(IslandPlainButtonStyle())
         .help(AppLocalization.text("系统监控实时读数 — 点按查看详情"))
     }
 
@@ -1215,6 +1216,24 @@ private struct ModuleSelector: View {
                     }
                 }
                 .help(AppLocalization.text(module.title))
+            }
+        }
+        .padding(controlStyle == .skeuomorphic ? 2 : 0)
+        .background {
+            if controlStyle == .skeuomorphic {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.black.opacity(0.32))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [.black.opacity(0.55), .white.opacity(0.08)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 0.75
+                            )
+                    }
             }
         }
         .animation(reduceMotion ? nil : ZislaMotion.selection, value: model.selectedModule)

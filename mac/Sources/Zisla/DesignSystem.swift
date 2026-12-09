@@ -349,21 +349,74 @@ struct IslandButtonSurface<Surface: InsettableShape>: View {
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        shape.fill(fill)
-            .overlay {
-                if style == .skeuomorphic {
-                    shape.fill(LinearGradient(
-                        colors: isPressed
-                            ? [.black.opacity(0.12), .white.opacity(0.025)]
-                            : [.white.opacity(0.06), .clear, .black.opacity(0.10)],
+        Group {
+            if style == .skeuomorphic {
+                mechanicalSurface
+            } else {
+                shape.fill(fill)
+            }
+        }
+    }
+
+    private var surfaceGradientStops: [Gradient.Stop] {
+        if isPressed && isEnabled {
+            return [
+                .init(color: .black.opacity(0.28), location: 0),
+                .init(color: .black.opacity(0.06), location: 0.45),
+                .init(color: .white.opacity(0.045), location: 1),
+            ]
+        }
+        if isEnabled {
+            return [
+                .init(color: .white.opacity(0.085), location: 0),
+                .init(color: .white.opacity(0.025), location: 0.36),
+                .init(color: .black.opacity(0.05), location: 0.68),
+                .init(color: .black.opacity(0.20), location: 1),
+            ]
+        }
+        return [
+            .init(color: .white.opacity(0.022), location: 0),
+            .init(color: .clear, location: 0.45),
+            .init(color: .black.opacity(0.10), location: 1),
+        ]
+    }
+
+    private var mechanicalSurface: some View {
+        let face = shape.inset(by: 1.2)
+        let pressed = isPressed && isEnabled
+
+        return ZStack {
+            shape.fill(.black.opacity(isEnabled ? 0.52 : 0.30))
+                .offset(y: pressed ? 0.5 : 2)
+                .blur(radius: pressed ? 0.6 : 1.2)
+            shape.fill(.black.opacity(isEnabled ? 0.32 : 0.22))
+            face.fill(fill)
+                .overlay {
+                    face.fill(LinearGradient(
+                        stops: surfaceGradientStops,
                         startPoint: .top,
                         endPoint: .bottom
                     ))
-                    .opacity(isEnabled ? 1 : 0.4)
                 }
-            }
-            .shadow(color: .black.opacity(style == .skeuomorphic && !isPressed && isEnabled ? 0.2 : 0),
-                    radius: 2, y: 1)
+                .overlay {
+                    face.strokeBorder(LinearGradient(
+                        stops: pressed
+                            ? [
+                                .init(color: .black.opacity(0.42), location: 0),
+                                .init(color: .black.opacity(0.12), location: 0.45),
+                                .init(color: .white.opacity(0.065), location: 1),
+                            ]
+                            : [
+                                .init(color: .white.opacity(isEnabled ? 0.12 : 0.03), location: 0),
+                                .init(color: .white.opacity(0.018), location: 0.42),
+                                .init(color: .black.opacity(0.32), location: 1),
+                            ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ), lineWidth: 1)
+                }
+        }
+        .offset(y: pressed ? 0.8 : 0)
     }
 }
 

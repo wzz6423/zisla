@@ -23,6 +23,7 @@ struct IslandPlainButtonStyle: PrimitiveButtonStyle {
                         IslandButtonSurface(shape: Capsule(), fill: Color.fillControl)
                     }
                 }
+                .offset(y: addsSurface && style == .skeuomorphic && isEnabled && isPressed ? 1 : 0)
                 .environment(\.islandControlPressed, isEnabled && isPressed)
                 .simultaneousGesture(DragGesture(minimumDistance: 0).updating($isPressed) { _, pressed, _ in
                     pressed = true

@@ -403,6 +403,7 @@
 "重置" = "Sıfırla";
 "重置番茄钟" = "Pomodoro'yu Sıfırla";
 "设置时长" = "Süre Ayarla";
+"拖动或滚动刻度转轮设置时长" = "Süreyi ayarlamak için ölçekli tekerleği sürükleyin veya kaydırın";
 "小时" = "Saat";
 "分钟" = "Dakika";
 "秒" = "Saniye";

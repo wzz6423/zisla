@@ -2,6 +2,7 @@ import AppKit
 @preconcurrency import ApplicationServices
 import Combine
 import Foundation
+import QuartzCore
 
 public enum KeyboardCleaningStartResult: Equatable, Sendable {
     case started
@@ -58,6 +59,7 @@ public final class ScreenCleaningController: ObservableObject {
 
     isolated deinit {
         for window in overlayWindows {
+            (window.contentView as? CleaningOverlayRootView)?.finishReveal()
             window.orderOut(nil)
         }
         removeKeyboardEventTap()
@@ -66,10 +68,10 @@ public final class ScreenCleaningController: ObservableObject {
         }
     }
 
-    public func startScreenCleaning() {
+    public func startScreenCleaning(from point: CGPoint? = nil) {
         guard !isScreenCleaning else { return }
         endKeyboardCleaning(notify: false)
-        presentBlackOverlays()
+        presentBlackOverlays(from: point)
         isScreenCleaning = true
     }
 
@@ -130,14 +132,14 @@ public final class ScreenCleaningController: ObservableObject {
         endKeyboardCleaning()
     }
 
-    private func presentBlackOverlays() {
+    private func presentBlackOverlays(from point: CGPoint?) {
         if savedPresentationOptions == nil {
             // Hide the Dock so it doesn't float above the overlay when the cursor moves to the bottom.
             savedPresentationOptions = NSApp.presentationOptions
             NSApp.presentationOptions.insert(.hideDock)
         }
 
-        updateOverlayWindows(for: NSScreen.screens)
+        updateOverlayWindows(for: NSScreen.screens, revealFrom: point)
         overlayWindows.first?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         startObservingScreenChanges()
@@ -162,31 +164,35 @@ public final class ScreenCleaningController: ObservableObject {
         updateOverlayWindows(for: NSScreen.screens)
     }
 
-    private func updateOverlayWindows(for screens: [NSScreen]) {
+    private func updateOverlayWindows(for screens: [NSScreen], revealFrom point: CGPoint? = nil) {
         for index in Self.overlayWindowIndicesToUpdate(
             existingCount: overlayWindows.count,
             screenCount: screens.count
         ) {
             let window = overlayWindows[index]
+            (window.contentView as? CleaningOverlayRootView)?.finishReveal()
             window.setFrame(screens[index].frame, display: true)
             window.orderFrontRegardless()
         }
 
         while overlayWindows.count > screens.count {
             let window = overlayWindows.removeLast()
+            (window.contentView as? CleaningOverlayRootView)?.finishReveal()
             window.orderOut(nil)
             window.contentView = nil
         }
 
         while overlayWindows.count < screens.count {
             let index = overlayWindows.count
-            let window = makeOverlayWindow(for: screens[index])
+            let window = makeOverlayWindow(for: screens[index], revealFrom: point)
             overlayWindows.append(window)
             window.orderFrontRegardless()
         }
     }
 
-    private func makeOverlayWindow(for screen: NSScreen) -> NSWindow {
+    private func makeOverlayWindow(for screen: NSScreen, revealFrom point: CGPoint?) -> NSWindow {
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let animatesReveal = point != nil && !reduceMotion
         let window = CleaningOverlayWindow(
             contentRect: screen.frame,
             styleMask: .borderless,
@@ -197,8 +203,9 @@ public final class ScreenCleaningController: ObservableObject {
         window.isReleasedWhenClosed = false
         window.level = .screenSaver
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        window.backgroundColor = .black
-        window.isOpaque = true
+        // A nonzero backing alpha keeps unrevealed pixels in the window server's hit region.
+        window.backgroundColor = animatesReveal ? NSColor.black.withAlphaComponent(0.01) : .black
+        window.isOpaque = !animatesReveal
         window.hasShadow = false
         window.ignoresMouseEvents = false
         window.acceptsMouseMovedEvents = false
@@ -206,18 +213,21 @@ public final class ScreenCleaningController: ObservableObject {
         let root = CleaningOverlayRootView(
             showsEndControl: true,
             onClickToDismiss: { [weak self] in
-                Task { @MainActor [weak self] in
-                    self?.endScreenCleaning()
-                }
+                self?.endScreenCleaning()
             }
         )
         window.contentView = root
         window.setFrame(screen.frame, display: true)
+        root.startReveal(
+            from: point.map { ScreenCleaningRevealGeometry.localOrigin(from: $0, screenFrame: screen.frame) },
+            reduceMotion: reduceMotion
+        )
         return window
     }
 
     private func tearDownOverlays() {
         for window in overlayWindows {
+            (window.contentView as? CleaningOverlayRootView)?.finishReveal()
             window.orderOut(nil)
             window.contentView = nil
         }
@@ -298,8 +308,24 @@ private final class CleaningOverlayWindow: NSWindow {
     override var canBecomeMain: Bool { false }
 }
 
+enum ScreenCleaningRevealGeometry {
+    static func localOrigin(from point: CGPoint, screenFrame: CGRect) -> CGPoint {
+        CGPoint(
+            x: min(max(point.x - screenFrame.minX, 0), screenFrame.width),
+            y: min(max(point.y - screenFrame.minY, 0), screenFrame.height)
+        )
+    }
+
+    static func coveringRadius(from origin: CGPoint, size: CGSize) -> CGFloat {
+        hypot(max(origin.x, size.width - origin.x), max(origin.y, size.height - origin.y)) + 1
+    }
+}
+
 @MainActor
-private final class CleaningOverlayRootView: NSView {
+final class CleaningOverlayRootView: NSView {
+    static let revealDuration: CFTimeInterval = 0.45
+    let backdropView = CleaningBackdropView()
+    private var exitControl: CleaningExitControl?
     private let onClickToDismiss: () -> Void
 
     init(
@@ -309,13 +335,16 @@ private final class CleaningOverlayRootView: NSView {
         self.onClickToDismiss = onClickToDismiss
         super.init(frame: .zero)
         wantsLayer = true
-        layer?.backgroundColor = NSColor.black.cgColor
+        backdropView.wantsLayer = true
+        backdropView.layer?.backgroundColor = NSColor.black.cgColor
+        addSubview(backdropView)
 
         if showsEndControl {
             let button = CleaningExitControl(
                 title: "退出清洁屏幕",
                 onClick: onClickToDismiss
             )
+            button.wantsLayer = true
             button.autoresizingMask = [
                 .minXMargin,
                 .maxXMargin,
@@ -323,6 +352,7 @@ private final class CleaningOverlayRootView: NSView {
                 .maxYMargin,
             ]
             button.frame = exitButtonFrame(in: bounds)
+            exitControl = button
             addSubview(button)
         }
     }
@@ -334,9 +364,48 @@ private final class CleaningOverlayRootView: NSView {
 
     override func layout() {
         super.layout()
+        if backdropView.frame != bounds {
+            finishReveal()
+            backdropView.frame = bounds
+        }
         for case let button as CleaningExitControl in subviews {
             button.frame = exitButtonFrame(in: bounds)
         }
+    }
+
+    func startReveal(from origin: CGPoint?, reduceMotion: Bool) {
+        layout()
+        finishReveal()
+        guard let origin, !reduceMotion, let backdropLayer = backdropView.layer else { return }
+        let radius = ScreenCleaningRevealGeometry.coveringRadius(from: origin, size: bounds.size)
+        let mask = CAShapeLayer()
+        mask.frame = backdropLayer.bounds
+        mask.contentsScale = backdropLayer.contentsScale
+        let finalPath = CGPath(ellipseIn: CGRect(x: origin.x - radius, y: origin.y - radius,
+                                              width: radius * 2, height: radius * 2), transform: nil)
+        mask.path = finalPath
+        backdropLayer.mask = mask
+        let animation = CABasicAnimation(keyPath: "path")
+        animation.fromValue = CGPath(ellipseIn: CGRect(x: origin.x - 0.01, y: origin.y - 0.01,
+                                                     width: 0.02, height: 0.02), transform: nil)
+        animation.toValue = finalPath
+        animation.duration = Self.revealDuration
+        animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        mask.add(animation, forKey: "screenCleaningReveal")
+        if let exitLayer = exitControl?.layer {
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = Float(0)
+            fade.toValue = Float(1)
+            fade.duration = Self.revealDuration
+            fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            exitLayer.add(fade, forKey: "screenCleaningExitFade")
+        }
+    }
+
+    func finishReveal() {
+        backdropView.layer?.mask?.removeAllAnimations()
+        backdropView.layer?.mask = nil
+        exitControl?.layer?.removeAnimation(forKey: "screenCleaningExitFade")
     }
 
     private func exitButtonFrame(in bounds: CGRect) -> CGRect {
@@ -354,6 +423,11 @@ private final class CleaningOverlayRootView: NSView {
     }
 
     override var acceptsFirstResponder: Bool { true }
+}
+
+@MainActor
+final class CleaningBackdropView: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
 @MainActor

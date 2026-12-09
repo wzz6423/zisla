@@ -4,13 +4,19 @@ import ZislaKit
 import SwiftUI
 
 struct ToolboxModuleView: View {
+    @Environment(\.islandControlStyle) private var controlStyle
     @ObservedObject var model: AppModel
     @ObservedObject private var pomodoro: PomodoroService
     @ObservedObject private var immediateCleanup: ImmediateCleanupController
 
     private enum Metrics {
-        static let controlHeight: CGFloat = 40
-        static let toolContentHeight: CGFloat = 136
+        static func controlHeight(for style: IslandControlStyle) -> CGFloat {
+            style == .skeuomorphic ? 60 : 40
+        }
+
+        static func contentHeight(for style: IslandControlStyle) -> CGFloat {
+            style == .skeuomorphic ? 196 : 136
+        }
     }
 
     init(model: AppModel) {
@@ -29,7 +35,7 @@ struct ToolboxModuleView: View {
 
     private var timerPanel: some View {
         ToolboxTimerPanel(service: pomodoro)
-            .frame(height: Metrics.toolContentHeight)
+            .frame(height: Metrics.contentHeight(for: controlStyle))
     }
 
     private var toolActions: some View {
@@ -37,45 +43,73 @@ struct ToolboxModuleView: View {
             toolTogglesRow
 
             HStack(spacing: 8) {
+                let rowHeight = Metrics.controlHeight(for: controlStyle)
+                let keyShape = RoundedRectangle(cornerRadius: controlStyle == .skeuomorphic ? 10 : 8, style: .continuous)
                 Button {
-                    model.startScreenCleaning()
+                    model.startScreenCleaning(from: NSEvent.mouseLocation)
                 } label: {
-                    Label(AppLocalization.text("清理屏幕"), systemImage: "rectangle.dashed")
-                        .font(.system(size: 11, weight: .semibold))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: Metrics.controlHeight)
-                        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .background {
-                            IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 8, style: .continuous), fill: Color.fillCard)
+                    HStack(spacing: 6) {
+                        Label(AppLocalization.text("清理屏幕"), systemImage: "rectangle.dashed")
+                            .font(.system(size: 11, weight: .semibold))
+                            .fitsSingleLine()
+                        if controlStyle == .skeuomorphic {
+                            Spacer(minLength: 0)
+                            MechanicalStatusLED(isActive: model.screenCleaning.isScreenCleaning, activeColor: .cyan)
                         }
+                    }
+                    .padding(.horizontal, controlStyle == .skeuomorphic ? 12 : 0)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: rowHeight)
+                    .contentShape(keyShape)
+                    .background {
+                        IslandButtonSurface(shape: keyShape, fill: Color.fillCard)
+                    }
                 }
                 .buttonStyle(IslandPlainButtonStyle())
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .clipShape(keyShape)
                 .help(AppLocalization.text("全屏黑色遮罩；点击中央「退出清屏」按钮或任意处退出"))
 
+                let isKeyboardCleaning = model.screenCleaning.isKeyboardCleaning
                 Button {
-                    if model.screenCleaning.isKeyboardCleaning {
+                    if isKeyboardCleaning {
                         model.screenCleaning.endKeyboardCleaning()
                     } else {
                         model.startKeyboardCleaning()
                     }
                 } label: {
-                    Label(
-                        model.screenCleaning.isKeyboardCleaning ? AppLocalization.text("结束清洁") : AppLocalization.text("清理键盘"),
-                        systemImage: "keyboard"
-                    )
-                    .font(.system(size: 11, weight: .semibold))
+                    HStack(spacing: 6) {
+                        Label(
+                            isKeyboardCleaning ? AppLocalization.text("结束清洁") : AppLocalization.text("清理键盘"),
+                            systemImage: "keyboard"
+                        )
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(
+                            controlStyle == .skeuomorphic && isKeyboardCleaning
+                                ? Color.zislaWarning : .primary
+                        )
+                        .fitsSingleLine()
+                        if controlStyle == .skeuomorphic {
+                            Spacer(minLength: 0)
+                            MechanicalStatusLED(isActive: isKeyboardCleaning, activeColor: Color.zislaWarning)
+                        }
+                    }
+                    .padding(.horizontal, controlStyle == .skeuomorphic ? 12 : 0)
                     .frame(maxWidth: .infinity)
-                    .frame(height: Metrics.controlHeight)
-                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .frame(height: rowHeight)
+                    .contentShape(keyShape)
                     .background {
-                        IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 8, style: .continuous), fill: Color.fillCard)
+                        IslandButtonSurface(
+                            shape: keyShape,
+                            fill: controlStyle == .skeuomorphic && isKeyboardCleaning
+                                ? Color.zislaWarning.opacity(0.16)
+                                : Color.fillCard
+                        )
                     }
                 }
                 .buttonStyle(IslandPlainButtonStyle())
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .clipShape(keyShape)
                 .help(
-                    model.screenCleaning.isKeyboardCleaning
+                    isKeyboardCleaning
                         ? AppLocalization.text("恢复键盘输入")
                         : AppLocalization.text("吞掉键盘输入；再次点击结束")
                 )
@@ -86,7 +120,8 @@ struct ToolboxModuleView: View {
                 ToolShortcutButton(
                     title: AppLocalization.text("提词器"),
                     symbol: "text.viewfinder",
-                    help: AppLocalization.text("打开提词器")
+                    help: AppLocalization.text("打开提词器"),
+                    accentColor: .cyan
                 ) {
                     model.presentTeleprompter()
                 }
@@ -94,7 +129,8 @@ struct ToolboxModuleView: View {
                 ToolShortcutButton(
                     title: AppLocalization.text("镜子"),
                     symbol: "camera.viewfinder",
-                    help: AppLocalization.text("打开摄像头镜子")
+                    help: AppLocalization.text("打开摄像头镜子"),
+                    accentColor: .indigo
                 ) {
                     model.presentMirror()
                 }
@@ -102,7 +138,8 @@ struct ToolboxModuleView: View {
                 ToolShortcutButton(
                     title: AppLocalization.text("清理垃圾"),
                     symbol: "arrow.3.trianglepath",
-                    help: AppLocalization.text("立即清理")
+                    help: AppLocalization.text("立即清理"),
+                    accentColor: Color.zislaSuccess
                 ) {
                     immediateCleanup.start(settings: model.settingsStore.settings)
                 }
@@ -112,6 +149,7 @@ struct ToolboxModuleView: View {
                     title: AppLocalization.text("废纸篓"),
                     symbol: "trash",
                     help: AppLocalization.text("清空废纸篓（不可撤销，会先确认）"),
+                    accentColor: Color.zislaWarning,
                     bottomTrailingRadius: IslandSurfaceGeometry.moduleOuterBottomCornerRadius
                 ) {
                     model.emptyTrash()
@@ -136,15 +174,29 @@ struct ToolboxModuleView: View {
 
     private var toolTogglesRow: some View {
         HStack(spacing: 8) {
-            ToolToggleButton(
-                title: AppLocalization.text(model.powerAssertions.isChangingDisplayAwake ? "正在处理…" : "保持亮屏"),
-                symbol: ToolboxReminder.displayAwakeSymbol,
-                isOn: model.powerAssertions.keepDisplayAwake,
-                help: AppLocalization.text("包括合盖时保持亮屏。需要管理员授权。保持亮屏开启时退出 zisla，系统仍禁止休眠。重开 zisla 后，先开启再关闭保持亮屏，即可恢复正常休眠。"),
-                isDisabled: model.powerAssertions.isChangingDisplayAwake
-            ) {
-                Task {
-                    await model.powerAssertions.setKeepDisplayAwakeIncludingLidClose(!model.powerAssertions.keepDisplayAwake)
+            if controlStyle == .skeuomorphic {
+                MechanicalPowerSwitch(
+                    title: AppLocalization.text(model.powerAssertions.isChangingDisplayAwake ? "正在处理…" : "保持亮屏"),
+                    isOn: model.powerAssertions.keepDisplayAwake,
+                    isEnabled: !model.powerAssertions.isChangingDisplayAwake,
+                    height: Metrics.controlHeight(for: controlStyle)
+                ) {
+                    Task {
+                        await model.powerAssertions.setKeepDisplayAwakeIncludingLidClose(!model.powerAssertions.keepDisplayAwake)
+                    }
+                }
+                .help(AppLocalization.text("包括合盖时保持亮屏。需要管理员授权。保持亮屏开启时退出 zisla，系统仍禁止休眠。重开 zisla 后，先开启再关闭保持亮屏，即可恢复正常休眠。"))
+            } else {
+                ToolToggleButton(
+                    title: AppLocalization.text(model.powerAssertions.isChangingDisplayAwake ? "正在处理…" : "保持亮屏"),
+                    symbol: ToolboxReminder.displayAwakeSymbol,
+                    isOn: model.powerAssertions.keepDisplayAwake,
+                    help: AppLocalization.text("包括合盖时保持亮屏。需要管理员授权。保持亮屏开启时退出 zisla，系统仍禁止休眠。重开 zisla 后，先开启再关闭保持亮屏，即可恢复正常休眠。"),
+                    isDisabled: model.powerAssertions.isChangingDisplayAwake
+                ) {
+                    Task {
+                        await model.powerAssertions.setKeepDisplayAwakeIncludingLidClose(!model.powerAssertions.keepDisplayAwake)
+                    }
                 }
             }
 
@@ -164,6 +216,7 @@ struct ToolboxModuleView: View {
     }
 
     private struct TimedIdleSleepControl: View {
+        @Environment(\.islandControlStyle) private var controlStyle
         @ObservedObject var controller: PowerAssertionController
         @Environment(\.locale) private var locale
         @State private var showsDurationPicker = false
@@ -174,6 +227,9 @@ struct ToolboxModuleView: View {
             if let deadline = controller.timedIdleSleepDeadline {
                 let cancel = AppLocalization.text("取消限时亮屏防休眠")
                 HStack(spacing: 6) {
+                    if controlStyle == .skeuomorphic {
+                        MechanicalStatusLED(isActive: true, activeColor: Color.accentColor)
+                    }
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
                         let remaining = max(.zero, ContinuousClock.now.duration(to: deadline))
                         let seconds = remaining.components.seconds + (remaining.components.attoseconds > 0 ? 1 : 0)
@@ -191,9 +247,16 @@ struct ToolboxModuleView: View {
                     .accessibilityLabel(cancel)
                     .disabled(controller.isChangingDisplayAwake)
                 }
+                .padding(.horizontal, controlStyle == .skeuomorphic ? 10 : 0)
                 .frame(maxWidth: .infinity)
-                .frame(height: Metrics.controlHeight)
-                .background(Color.accentColor.opacity(0.2), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .frame(height: Metrics.controlHeight(for: controlStyle))
+                .background {
+                    if controlStyle == .skeuomorphic {
+                        IslandButtonSurface(shape: Capsule(), fill: Color.accentColor.opacity(0.2))
+                    } else {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.accentColor.opacity(0.2))
+                    }
+                }
             } else {
                 let title = AppLocalization.text("限时亮屏防休眠")
                 ToolToggleButton(title: title, symbol: "timer", isOn: false, help: title, isDisabled: controller.isChangingDisplayAwake) {
@@ -232,6 +295,7 @@ struct ToolboxModuleView: View {
     }
 
     private struct ToolToggleButton: View {
+        @Environment(\.islandControlStyle) private var controlStyle
         let title: String
         let symbol: String
         let isOn: Bool
@@ -255,35 +319,51 @@ struct ToolboxModuleView: View {
             self.action = action
         }
 
+        @ViewBuilder
         var body: some View {
-            Button(action: action) {
-                Label(title, systemImage: symbol)
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(
-                        isDisabled
-                            ? Color.secondary.opacity(0.5)
-                            : (isOn ? Color.primary : Color.secondary)
-                    )
-                    .fitsSingleLine()
-                    .frame(maxWidth: .infinity)
-                    .frame(height: Metrics.controlHeight)
-                    .background {
-                        IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 8, style: .continuous),
-                                            fill: isOn ? Color.accentColor.opacity(0.2) : Color.fillControl)
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            if controlStyle == .skeuomorphic {
+                MechanicalRecessedToggle(
+                    title: title,
+                    symbol: symbol,
+                    isOn: isOn,
+                    isDisabled: isDisabled,
+                    height: Metrics.controlHeight(for: controlStyle),
+                    action: action
+                )
+                .help(help)
+            } else {
+                Button(action: action) {
+                    Label(title, systemImage: symbol)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(
+                            isDisabled
+                                ? Color.secondary.opacity(0.5)
+                                : (isOn ? Color.primary : Color.secondary)
+                        )
+                        .fitsSingleLine()
+                        .frame(maxWidth: .infinity)
+                        .frame(height: Metrics.controlHeight(for: controlStyle))
+                        .background {
+                            IslandButtonSurface(shape: RoundedRectangle(cornerRadius: 8, style: .continuous),
+                                                fill: isOn ? Color.accentColor.opacity(0.2) : Color.fillControl)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(IslandPlainButtonStyle())
+                .disabled(isDisabled)
+                .help(help)
             }
-            .buttonStyle(IslandPlainButtonStyle())
-            .disabled(isDisabled)
-            .help(help)
         }
     }
 
     private struct ToolShortcutButton: View {
+        @Environment(\.islandControlStyle) private var controlStyle
+        @State private var isHovering = false
         let title: String
         let symbol: String
         let help: String
+        let accentColor: Color
         let bottomTrailingRadius: CGFloat
         let action: () -> Void
 
@@ -291,12 +371,14 @@ struct ToolboxModuleView: View {
             title: String,
             symbol: String,
             help: String,
+            accentColor: Color = .accentColor,
             bottomTrailingRadius: CGFloat = IslandSurfaceGeometry.moduleInnerCornerRadius,
             action: @escaping () -> Void
         ) {
             self.title = title
             self.symbol = symbol
             self.help = help
+            self.accentColor = accentColor
             self.bottomTrailingRadius = bottomTrailingRadius
             self.action = action
         }
@@ -307,18 +389,48 @@ struct ToolboxModuleView: View {
 
         var body: some View {
             Button(action: action) {
-                Label(title, systemImage: symbol)
-                    .font(.system(size: 11, weight: .semibold))
-                    .fitsSingleLine()
-                    .frame(maxWidth: .infinity)
-                    .frame(height: Metrics.controlHeight)
-                    .contentShape(shape)
-                    .background {
-                        IslandButtonSurface(shape: shape, fill: Color.fillCard)
+                Group {
+                    if controlStyle == .skeuomorphic {
+                        VStack(spacing: 4) {
+                            Image(systemName: symbol)
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(isHovering ? accentColor : .primary)
+                            Text(title)
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                                .fitsSingleLine()
+                        }
+                        .padding(.horizontal, 6)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: Metrics.controlHeight(for: controlStyle))
+                        .overlay(alignment: .topTrailing) {
+                            Circle()
+                                .fill(isHovering ? accentColor.opacity(0.85) : Color.white.opacity(0.12))
+                                .frame(width: 4, height: 4)
+                                .padding(7)
+                                .accessibilityHidden(true)
+                        }
+                    } else {
+                        Label(title, systemImage: symbol)
+                            .font(.system(size: 11, weight: .semibold))
+                            .fitsSingleLine()
+                            .frame(maxWidth: .infinity)
+                            .frame(height: Metrics.controlHeight(for: controlStyle))
                     }
+                }
+                .contentShape(shape)
+                .background {
+                    IslandButtonSurface(
+                        shape: shape,
+                        fill: controlStyle == .skeuomorphic && isHovering
+                            ? accentColor.opacity(0.12)
+                            : Color.fillCard
+                    )
+                }
             }
             .buttonStyle(IslandPlainButtonStyle())
             .clipShape(shape)
+            .onHover { isHovering = $0 }
             .accessibilityLabel(title)
             .help(help)
         }
@@ -401,6 +513,8 @@ struct ToolboxTimerPanel: View {
 }
 
 struct ToolboxTimerCard: View {
+    @Environment(\.islandControlStyle) private var controlStyle
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var service: PomodoroService
     let timerID: UUID?
     let compact: Bool
@@ -422,7 +536,16 @@ struct ToolboxTimerCard: View {
         )
     }
 
+    @ViewBuilder
     var body: some View {
+        if controlStyle == .skeuomorphic {
+            mechanicalTimer
+        } else {
+            flatTimer
+        }
+    }
+
+    private var flatTimer: some View {
         VStack(alignment: .leading, spacing: 0) {
             nameField
                 .padding(.trailing, 24)
@@ -484,6 +607,83 @@ struct ToolboxTimerCard: View {
         }
     }
 
+    private var dialDuration: TimeInterval {
+        engine.phase == .idle ? currentDuration : max(0, engine.remaining())
+    }
+
+    private var mechanicalTimer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            nameField
+                .padding(.trailing, 20)
+            Text(clock)
+                .font(.system(size: compact ? 24 : 36, weight: .light, design: .rounded))
+                .foregroundStyle(.white)
+                .monospacedDigit()
+                .contentTransition(.numericText(countsDown: engine.phase == .running))
+                .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: clock)
+                .lineLimit(1)
+                .minimumScaleFactor(0.45)
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("toolbox.timerClock.\(identifier)")
+            MechanicalTimerDial(duration: dialDuration, isEditable: engine.phase == .idle) { duration in
+                applyDuration(duration)
+            }
+            .frame(height: compact ? 35 : 43)
+            .accessibilityIdentifier("toolbox.timerDial.\(identifier)")
+            HStack(spacing: 5) {
+                MechanicalStatusLED(isActive: engine.phase == .running, activeColor: Color.zislaWarning)
+                Text(AppLocalization.text(engine.phase == .running ? "专注" : engine.phase == .paused ? "暂停" : "设置时长"))
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                Button(action: toggle) {
+                    HStack(spacing: 4) {
+                        Image(systemName: engine.phase == .running ? "pause.fill" : "play.fill")
+                            .foregroundStyle(engine.phase == .running ? Color.primary : Color.zislaWarning)
+                        if !compact { Text(toggleTitle) }
+                    }
+                    .font(.system(size: 10, weight: .semibold))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 30)
+                    .background { IslandButtonSurface(shape: Capsule(), fill: Color.fillControl) }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(IslandPlainButtonStyle())
+                .accessibilityLabel(toggleTitle)
+                .accessibilityIdentifier("toolbox.toggleTimer.\(identifier)")
+                if engine.phase != .idle {
+                    IconButton(symbol: "stop.fill", help: AppLocalization.text("取消"), size: .compact, action: cancel)
+                        .accessibilityIdentifier("toolbox.cancelTimer.\(identifier)")
+                }
+            }
+            .animation(reduceMotion ? nil : ZislaMotion.selection, value: engine.phase)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity)
+        .frame(height: 196)
+        .background {
+            shape.fill(LinearGradient(colors: [Color(white: 0.105), Color(white: 0.055)],
+                                      startPoint: .top, endPoint: .bottom))
+        }
+        .overlay {
+            shape.strokeBorder(LinearGradient(
+                colors: [.white.opacity(0.09), .white.opacity(0.02), .black.opacity(0.35)],
+                startPoint: .top,
+                endPoint: .bottom
+            ), lineWidth: 0.8)
+        }
+        .clipShape(shape)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("toolbox.timer.\(identifier)")
+        .onReceive(service.$name) { _ in
+            if timerID == nil { isEditingName = false }
+        }
+    }
+
     @ViewBuilder
     private var nameField: some View {
         if isEditingName {
@@ -510,7 +710,7 @@ struct ToolboxTimerCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
+            .buttonStyle(IslandPlainButtonStyle())
             .help(AppLocalization.text("计时器名称"))
             .accessibilityIdentifier("toolbox.renameTimer.\(identifier)")
         }
@@ -642,6 +842,11 @@ struct ToolboxTimerCard: View {
             minutes: minutes,
             seconds: seconds
         ))
+        applyDuration(duration)
+    }
+
+    private func applyDuration(_ duration: TimeInterval) {
+        guard engine.phase == .idle else { return }
         if let timerID {
             service.setCountdownDuration(id: timerID, duration: duration)
         } else if engine.mode == .focus {

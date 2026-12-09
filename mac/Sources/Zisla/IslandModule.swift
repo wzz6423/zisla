@@ -198,6 +198,7 @@ struct IslandModuleLayout: Equatable {
     }
 
     static let toolbox = compactModule(contentHeight: 136)
+    static let mechanicalToolbox = compactModule(contentHeight: 196)
     static let download = compactModule(contentHeight: 170)
     static let agenda = compactModule(contentHeight: 160)
     /// Tall modules share the former CPU monitor height to keep their panel geometry consistent.
@@ -254,7 +255,8 @@ struct IslandModuleLayout: Equatable {
     nonisolated static func resolved(
         for module: IslandModule,
         dashboardCardCount: Int,
-        contentTopInset: CGFloat = IslandDashboardLayout.contentTopInset
+        contentTopInset: CGFloat = IslandDashboardLayout.contentTopInset,
+        controlStyle: IslandControlStyle = .flat
     ) -> IslandModuleLayout {
         let layout: IslandModuleLayout
         if module == .dashboard {
@@ -270,6 +272,8 @@ struct IslandModuleLayout: Equatable {
                 islandSize: CGSize(width: unifiedIslandWidth, height: islandHeight),
                 panelSize: CGSize(width: unifiedPanelWidth, height: islandHeight + 4)
             )
+        } else if module == .toolbox && controlStyle == .skeuomorphic {
+            layout = .mechanicalToolbox
         } else {
             layout = module.layout
         }
