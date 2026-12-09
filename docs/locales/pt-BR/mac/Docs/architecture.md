@@ -50,7 +50,7 @@ A bandeja abre a escuta HTTP quando o usuário inicia o compartilhamento. A escu
 
 ## Detecção de mídia
 
-MediaRemote fornece título, capa, progresso e controles. As propriedades de objetos de processo do Core Audio 14.4+ confirmam se uma aplicação tem um fluxo de saída ativo e fornecem uma aplicação alternativa quando os metadados estão ausentes. As listas de processos e o estado de saída usam observadores de propriedades junto com verificação periódica limitada; o conteúdo de áudio nunca é capturado, e nenhuma permissão de Gravação de Tela ou Acessibilidade é solicitada. Fontes pausadas, paradas ou silenciadas não permanecem na área de mídia.
+MediaRemote fornece título, capa, progresso e controles. As propriedades de objetos de processo do Core Audio 14.4+ confirmam se uma aplicação tem um fluxo de saída ativo e fornecem uma aplicação alternativa quando os metadados estão ausentes. As listas de processos e o estado de saída usam observadores de propriedades junto com verificação periódica limitada; o conteúdo de áudio nunca é capturado, e nenhuma permissão de Gravação de Tela ou Acessibilidade é solicitada. Fontes pausadas, paradas ou silenciadas não permanecem na área de mídia. Os observadores do Core Audio para a lista de processos e a saída são registrados e removidos em série fora da thread principal, e os resultados de sessões antigas são descartados.
 
 ## Gravação e mixagem de aplicações
 

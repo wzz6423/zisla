@@ -50,7 +50,7 @@ Die Übergabeablage öffnet den HTTP-Listener erst beim Start der Freigabe. Er b
 
 ## Medienerkennung
 
-MediaRemote liefert Titel, Cover, Fortschritt und Steuerung. Prozessobjekteigenschaften von Core Audio 14.4+ bestätigen aktive Ausgabestreams und liefern bei fehlenden Metadaten eine Ersatzquell-App. Prozesslisten und Ausgabestatus verwenden Eigenschaftsbeobachter und begrenzte regelmäßige Überprüfung; Audioinhalte werden niemals aufgenommen, und Bildschirmaufnahme- oder Bedienungshilfenberechtigung wird nicht angefordert. Pausierte, gestoppte und stumme Quellen bleiben nicht im Medienbereich.
+MediaRemote liefert Titel, Cover, Fortschritt und Steuerung. Prozessobjekteigenschaften von Core Audio 14.4+ bestätigen aktive Ausgabestreams und liefern bei fehlenden Metadaten eine Ersatzquell-App. Prozesslisten und Ausgabestatus verwenden Eigenschaftsbeobachter und begrenzte regelmäßige Überprüfung; Audioinhalte werden niemals aufgenommen, und Bildschirmaufnahme- oder Bedienungshilfenberechtigung wird nicht angefordert. Pausierte, gestoppte und stumme Quellen bleiben nicht im Medienbereich. Core-Audio-Listener für Prozessliste und Ausgabe werden außerhalb des Hauptthreads seriell registriert und entfernt; Ergebnisse veralteter Sitzungen werden verworfen.
 
 ## Aufnahme und Anwendungsmixing
 

@@ -50,7 +50,7 @@
 
 ## ตรวจสื่อ
 
-MediaRemote ให้ชื่อ ปก progress และ controls Core Audio 14.4+ process properties ยืนยัน output active และแอปสำรองเมื่อไม่มี metadata รายการ/สถานะใช้ property listeners พร้อมตรวจยืนยันเป็นช่วงจำกัด ไม่เก็บเนื้อหาเสียง ไม่ขอ Screen Recording/Accessibility แหล่งพัก/หยุด/เงียบไม่คงพื้นที่สื่อ
+MediaRemote ให้ชื่อ ปก progress และ controls Core Audio 14.4+ process properties ยืนยัน output active และแอปสำรองเมื่อไม่มี metadata รายการ/สถานะใช้ property listeners พร้อมตรวจยืนยันเป็นช่วงจำกัด ไม่เก็บเนื้อหาเสียง ไม่ขอ Screen Recording/Accessibility แหล่งพัก/หยุด/เงียบไม่คงพื้นที่สื่อ การลงทะเบียนและนำตัวรับฟังรายการกระบวนการและเอาต์พุตของ Core Audio ออกทำตามลำดับนอกเธรดหลัก และทิ้งผลลัพธ์จากเซสชันที่หมดอายุ
 
 ## บันทึกและมิกซ์แอป
 

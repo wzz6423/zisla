@@ -6,6 +6,112 @@ import Testing
 
 struct AudioPlaybackMonitorTests {
     @Test @MainActor
+    func blockedListenerSetupDoesNotBlockStartupOrAccumulateRefreshTasks() async throws {
+        let registration = AudioPlaybackRegistrationFixture(blocksFirstAdd: true)
+        let current = source(id: "audio", pids: [101], bundleIdentifier: "fixture.audio")
+        let monitor = AudioPlaybackMonitor(readSources: { ([11], [current]) },
+                                           workerRegisterProperty: { registration.register($0, $1, $2, $3) },
+                                           applicationNotifications: NotificationCenter(), scheduleRefresh: { _ in {} })
+        defer { monitor.stop(); registration.release() }
+        monitor.start()
+        try await registration.wait { $0.count == 1 }
+        #expect(!registration.calledOnMainThread)
+        for _ in 0..<20 { monitor.refresh() }
+        #expect(monitor.sources == [current])
+        registration.release()
+        try await registration.wait { $0.filter(\.adding).count == 2 }
+        #expect(registration.events.filter(\.adding).count == 2)
+        #expect(Set(registration.events.filter(\.adding).map(\.object)) == [AudioObjectID(kAudioObjectSystemObject), 11])
+    }
+
+    @Test @MainActor
+    func stoppingDuringListenerSetupReleasesTheMonitorAndCleansTheLateRegistration() async throws {
+        let registration = AudioPlaybackRegistrationFixture(blocksFirstAdd: true)
+        var monitor: AudioPlaybackMonitor? = AudioPlaybackMonitor(readSources: { ([], []) },
+                                                                  workerRegisterProperty: { registration.register($0, $1, $2, $3) },
+                                                                  applicationNotifications: NotificationCenter(), scheduleRefresh: { _ in {} })
+        defer { monitor?.stop(); registration.release() }
+        monitor?.start()
+        try await registration.wait { $0.count == 1 }
+        weak let releasedMonitor = monitor
+        monitor = nil
+        #expect(releasedMonitor == nil)
+        registration.release()
+        try await registration.wait { $0.count == 2 }
+        #expect(registration.events.map(\.adding) == [true, false])
+        #expect(registration.events.allSatisfy { $0.object == AudioObjectID(kAudioObjectSystemObject) })
+        #expect(!registration.calledOnMainThread)
+    }
+
+    @Test @MainActor
+    func failedListenerRegistrationRetriesOnRefreshAndRecoveryStillPublishesSources() async throws {
+        let registration = AudioPlaybackRegistrationFixture()
+        registration.refusesAdds = true
+        var current: [AudioPlaybackSource] = []
+        let monitor = AudioPlaybackMonitor(readSources: { ([11], current) },
+                                           workerRegisterProperty: { registration.register($0, $1, $2, $3) },
+                                           applicationNotifications: NotificationCenter(), scheduleRefresh: { _ in {} })
+        defer { monitor.stop() }
+        monitor.start()
+        try await registration.wait { $0.count >= 2 }
+        #expect(monitor.sources.isEmpty)
+        registration.refusesAdds = false
+        current = [source(id: "recovered-audio", pids: [101], bundleIdentifier: "fixture.audio")]
+        monitor.refresh()
+        try await registration.wait {
+            Set($0.filter { $0.adding && $0.result == noErr }.map(\.object)) == [AudioObjectID(kAudioObjectSystemObject), 11]
+        }
+        #expect(monitor.sources == current)
+        let successfulAdds = registration.events.filter { $0.adding && $0.result == noErr }
+        #expect(Set(successfulAdds.map(\.object)) == [AudioObjectID(kAudioObjectSystemObject), 11])
+        monitor.stop()
+        try await registration.wait { $0.filter { !$0.adding }.count == 2 }
+        #expect(registration.events.filter { !$0.adding }.allSatisfy { $0.result == noErr })
+    }
+
+    @Test @MainActor
+    func oldListenerCallbacksDoNotRefreshAReplacedSession() async throws {
+        let registration = AudioPlaybackRegistrationFixture()
+        var reads = 0
+        let monitor = AudioPlaybackMonitor(readSources: { reads += 1; return ([], []) },
+                                           workerRegisterProperty: { registration.register($0, $1, $2, $3) },
+                                           applicationNotifications: NotificationCenter(), scheduleRefresh: { _ in {} })
+        defer { monitor.stop() }
+        monitor.start()
+        try await registration.wait { $0.count == 1 }
+        let old = try #require(registration.listener)
+        monitor.stop()
+        monitor.start()
+        try await registration.wait { $0.count == 3 }
+        let before = reads
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyProcessObjectList,
+                                                 mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        withUnsafePointer(to: &address) { old(1, $0) }
+        #expect(reads == before)
+        let latest = try #require(registration.listener)
+        withUnsafePointer(to: &address) { latest(1, $0) }
+        #expect(reads == before + 1)
+    }
+
+    @Test @MainActor
+    func failedRemovalKeepsItsCleanupResponsibilityAfterTheMonitorIsReleased() async throws {
+        let registration = AudioPlaybackRegistrationFixture()
+        var monitor: AudioPlaybackMonitor? = AudioPlaybackMonitor(readSources: { ([], []) },
+                                                                  workerRegisterProperty: { registration.register($0, $1, $2, $3) },
+                                                                  applicationNotifications: NotificationCenter(), scheduleRefresh: { _ in {} })
+        monitor?.start()
+        try await registration.wait { $0.count == 1 }
+        registration.failedRemovalsRemaining = 1
+        weak let released = monitor
+        monitor = nil
+        #expect(released == nil)
+        try await registration.wait { $0.filter { !$0.adding && $0.result == noErr }.count == 1 }
+        let removals = registration.events.filter { !$0.adding }
+        #expect(removals.map(\.result) == [kAudioHardwareUnspecifiedError, noErr])
+        #expect(!registration.calledOnMainThread)
+    }
+
+    @Test @MainActor
     func slowSystemQueriesLeaveTheMainThreadFreeAndCoalesceRefreshes() async {
         let reader = AudioPlaybackProcessReaderFixture()
         let fixture = AudioPlaybackMonitorFixture()
@@ -337,6 +443,66 @@ private final class AudioPlaybackMonitorFixture {
     func fireProperty(_ event: AudioObjectPropertyListenerBlock?) {
         var address = CoreAudioVolumeHardware.address(kAudioHardwarePropertyProcessObjectList)
         withUnsafePointer(to: &address) { event?(1, $0) }
+    }
+}
+
+private final class AudioPlaybackRegistrationFixture: @unchecked Sendable {
+    struct Event {
+        let object: AudioObjectID
+        let adding: Bool
+        let result: OSStatus
+    }
+
+    private let lock = NSLock()
+    private let gate = DispatchSemaphore(value: 0)
+    private let blocksFirstAdd: Bool
+    private var recorded: [Event] = []
+    private var usedMainThread = false
+    private var refuses = false
+    private var failedRemovals = 0
+    private var savedListener: AudioObjectPropertyListenerBlock?
+
+    init(blocksFirstAdd: Bool = false) { self.blocksFirstAdd = blocksFirstAdd }
+
+    var events: [Event] { lock.withLock { recorded } }
+    var calledOnMainThread: Bool { lock.withLock { usedMainThread } }
+    var listener: AudioObjectPropertyListenerBlock? { lock.withLock { savedListener } }
+    var refusesAdds: Bool {
+        get { lock.withLock { refuses } }
+        set { lock.withLock { refuses = newValue } }
+    }
+    var failedRemovalsRemaining: Int {
+        get { lock.withLock { failedRemovals } }
+        set { lock.withLock { failedRemovals = newValue } }
+    }
+
+    func register(_ object: AudioObjectID, _ address: AudioObjectPropertyAddress,
+                  _ listener: @escaping AudioObjectPropertyListenerBlock, _ adding: Bool) -> OSStatus {
+        let (shouldBlock, result) = lock.withLock {
+            usedMainThread = usedMainThread || Thread.isMainThread
+            let block = blocksFirstAdd && recorded.isEmpty && adding
+            let result: OSStatus
+            if !adding && failedRemovals > 0 {
+                failedRemovals -= 1
+                result = kAudioHardwareUnspecifiedError
+            } else {
+                result = adding && refuses ? kAudioHardwareBadObjectError : noErr
+            }
+            if adding && result == noErr { savedListener = listener }
+            recorded.append(Event(object: object, adding: adding, result: result))
+            return (block, result)
+        }
+        if shouldBlock { _ = gate.wait(timeout: .now() + 3) }
+        return result
+    }
+
+    func release() { gate.signal() }
+
+    @MainActor
+    func wait(_ predicate: ([Event]) -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !predicate(events), ContinuousClock.now < deadline { await Task.yield() }
+        try #require(predicate(events), "The serialized property worker must complete the expected operation")
     }
 }
 

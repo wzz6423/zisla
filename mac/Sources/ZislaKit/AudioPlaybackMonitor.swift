@@ -197,6 +197,9 @@ final class AudioPlaybackMonitor {
     typealias PropertyRegistration = @MainActor (
         AudioObjectID, AudioObjectPropertyAddress, @escaping AudioObjectPropertyListenerBlock, Bool
     ) -> OSStatus
+    typealias WorkerPropertyRegistration = @Sendable (
+        AudioObjectID, AudioObjectPropertyAddress, @escaping AudioObjectPropertyListenerBlock, Bool
+    ) -> OSStatus
     typealias RefreshScheduling = @MainActor (
         @escaping @MainActor @Sendable () -> Void
     ) -> @MainActor () -> Void
@@ -216,9 +219,10 @@ final class AudioPlaybackMonitor {
     private let readSources: SourceReading?
     private let readProcesses: ProcessReading
     private let processQueue = DispatchQueue(label: "dev.wzz.zisla.audio-playback.processes", qos: .utility)
+    private let propertyWorker: AudioPlaybackPropertyWorker?
     private var isReadingProcesses = false
     private var refreshRequested = false
-    private let registerProperty: PropertyRegistration
+    private let registerProperty: PropertyRegistration?
     private let applicationNotifications: NotificationCenter
     private let scheduleRefresh: RefreshScheduling
     private var listener: AudioObjectPropertyListenerBlock?
@@ -228,11 +232,8 @@ final class AudioPlaybackMonitor {
     init(
         readSources: SourceReading? = nil,
         readProcesses: @escaping ProcessReading = AudioPlaybackMonitor.currentProcesses,
-        registerProperty: @escaping PropertyRegistration = { object, address, listener, adding in
-            var address = address
-            if adding { return AudioObjectAddPropertyListenerBlock(object, &address, .main, listener) }
-            return AudioObjectRemovePropertyListenerBlock(object, &address, .main, listener)
-        },
+        registerProperty: PropertyRegistration? = nil,
+        workerRegisterProperty: WorkerPropertyRegistration? = nil,
         applicationNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter,
         scheduleRefresh: @escaping RefreshScheduling = { refresh in
             let timer = Timer(timeInterval: 1, repeats: true) { _ in
@@ -245,6 +246,11 @@ final class AudioPlaybackMonitor {
         self.readSources = readSources
         self.readProcesses = readProcesses
         self.registerProperty = registerProperty
+        if #available(macOS 14.4, *), registerProperty == nil {
+            propertyWorker = AudioPlaybackPropertyWorker(register: workerRegisterProperty ?? Self.registerRealProperty)
+        } else {
+            propertyWorker = nil
+        }
         self.applicationNotifications = applicationNotifications
         self.scheduleRefresh = scheduleRefresh
     }
@@ -264,10 +270,14 @@ final class AudioPlaybackMonitor {
         }
         self.listener = listener
 
-        _ = registerProperty(
-            AudioObjectID(kAudioObjectSystemObject),
-            Self.address(kAudioHardwarePropertyProcessObjectList), listener, true
-        )
+        if let registerProperty {
+            _ = registerProperty(
+                AudioObjectID(kAudioObjectSystemObject),
+                Self.address(kAudioHardwarePropertyProcessObjectList), listener, true
+            )
+        } else {
+            propertyWorker?.update(session: currentSession, systemEnabled: true, objects: [], listener: listener)
+        }
         applicationActivationObserver = applicationNotifications.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification,
             object: nil,
@@ -290,16 +300,21 @@ final class AudioPlaybackMonitor {
     func stop() {
         guard let listener, #available(macOS 14.4, *) else { return }
         isRunning = false
+        session &+= 1
         isReadingProcesses = false
         refreshRequested = false
         cancelRefresh?()
         cancelRefresh = nil
 
-        _ = registerProperty(
-            AudioObjectID(kAudioObjectSystemObject),
-            Self.address(kAudioHardwarePropertyProcessObjectList), listener, false
-        )
-        for object in observedProcesses { removeListener(from: object, listener: listener) }
+        if let registerProperty {
+            _ = registerProperty(
+                AudioObjectID(kAudioObjectSystemObject),
+                Self.address(kAudioHardwarePropertyProcessObjectList), listener, false
+            )
+            for object in observedProcesses { removeListener(from: object, listener: listener) }
+        } else {
+            propertyWorker?.update(session: session, systemEnabled: false, objects: [], listener: listener)
+        }
         self.listener = nil
         if let applicationActivationObserver {
             applicationNotifications.removeObserver(applicationActivationObserver)
@@ -340,10 +355,28 @@ final class AudioPlaybackMonitor {
 
     @available(macOS 14.4, *)
     private func apply(objects: [AudioObjectID], sources current: [AudioPlaybackSource]) {
-        if let listener { rebuildListeners(for: Set(objects), listener: listener) }
+        if let listener {
+            if let registerProperty {
+                rebuildListeners(for: Set(objects), listener: listener, registerProperty: registerProperty)
+            } else {
+                propertyWorker?.update(session: session, systemEnabled: true, objects: Set(objects), listener: listener)
+            }
+        }
         var resolved = current
         applyPreferredSource(to: &resolved)
         updateSources(resolved)
+    }
+
+    @available(macOS 14.4, *)
+    private nonisolated static func registerRealProperty(
+        _ object: AudioObjectID,
+        _ address: AudioObjectPropertyAddress,
+        _ listener: @escaping AudioObjectPropertyListenerBlock,
+        _ adding: Bool
+    ) -> OSStatus {
+        var address = address
+        if adding { return AudioObjectAddPropertyListenerBlock(object, &address, .main, listener) }
+        return AudioObjectRemovePropertyListenerBlock(object, &address, .main, listener)
     }
 
     nonisolated private static func currentProcesses() -> (objects: [AudioObjectID], pids: [pid_t]) {
@@ -409,7 +442,8 @@ final class AudioPlaybackMonitor {
     }
 
     @available(macOS 14.4, *)
-    private func rebuildListeners(for current: Set<AudioObjectID>, listener: @escaping AudioObjectPropertyListenerBlock) {
+    private func rebuildListeners(for current: Set<AudioObjectID>, listener: @escaping AudioObjectPropertyListenerBlock,
+                                  registerProperty: PropertyRegistration) {
         for object in current.subtracting(observedProcesses) {
             if registerProperty(object, Self.address(kAudioProcessPropertyIsRunningOutput), listener, true) == noErr {
                 observedProcesses.insert(object)
@@ -423,7 +457,7 @@ final class AudioPlaybackMonitor {
 
     @available(macOS 14.4, *)
     private func removeListener(from object: AudioObjectID, listener: @escaping AudioObjectPropertyListenerBlock) {
-        _ = registerProperty(object, Self.address(kAudioProcessPropertyIsRunningOutput), listener, false)
+        _ = registerProperty?(object, Self.address(kAudioProcessPropertyIsRunningOutput), listener, false)
     }
 
     @available(macOS 14.4, *)

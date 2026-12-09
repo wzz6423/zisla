@@ -50,7 +50,7 @@ La vaschetta apre il listener HTTP all'avvio della condivisione. Il listener si 
 
 ## Rilevamento dei media
 
-MediaRemote fornisce titolo, copertina, avanzamento e controlli. Le proprietà degli oggetti processo di Core Audio 14.4+ confermano un flusso di uscita attivo e identificano l'app sorgente quando mancano i metadati. Elenco dei processi e stato di uscita usano listener delle proprietà con verifiche periodiche limitate; non acquisiscono contenuti audio e non richiedono Registrazione schermo o Accessibilità. Sorgenti in pausa, ferme o silenziate non restano nell'area media.
+MediaRemote fornisce titolo, copertina, avanzamento e controlli. Le proprietà degli oggetti processo di Core Audio 14.4+ confermano un flusso di uscita attivo e identificano l'app sorgente quando mancano i metadati. Elenco dei processi e stato di uscita usano listener delle proprietà con verifiche periodiche limitate; non acquisiscono contenuti audio e non richiedono Registrazione schermo o Accessibilità. Sorgenti in pausa, ferme o silenziate non restano nell'area media. I listener Core Audio per l’elenco dei processi e l’uscita vengono registrati e rimossi in serie fuori dal thread principale, scartando i risultati delle sessioni obsolete.
 
 ## Registrazione e mixer delle applicazioni
 

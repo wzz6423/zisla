@@ -50,7 +50,7 @@ Le plateau ouvre une écoute HTTP au démarrage du partage. Elle se lie à une a
 
 ## Détection des médias
 
-MediaRemote fournit le titre, la pochette, la progression et les commandes. Les propriétés d'objets de processus de Core Audio 14.4+ confirment l'existence d'un flux de sortie actif et fournissent une application source de repli si les métadonnées manquent. Les listes de processus et l'état de sortie utilisent des observateurs de propriétés et une vérification périodique bornée ; aucun contenu audio n'est capturé et aucune autorisation d'enregistrement d'écran ou d'accessibilité n'est demandée. Les sources en pause, arrêtées ou muettes ne restent pas dans la zone multimédia.
+MediaRemote fournit le titre, la pochette, la progression et les commandes. Les propriétés d'objets de processus de Core Audio 14.4+ confirment l'existence d'un flux de sortie actif et fournissent une application source de repli si les métadonnées manquent. Les listes de processus et l'état de sortie utilisent des observateurs de propriétés et une vérification périodique bornée ; aucun contenu audio n'est capturé et aucune autorisation d'enregistrement d'écran ou d'accessibilité n'est demandée. Les sources en pause, arrêtées ou muettes ne restent pas dans la zone multimédia. Les observateurs Core Audio de la liste des processus et de la sortie sont ajoutés et retirés en série hors du thread principal, et les résultats des sessions périmées sont ignorés.
 
 ## Enregistrement et mixage des applications
 

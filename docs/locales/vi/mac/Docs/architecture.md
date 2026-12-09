@@ -50,7 +50,7 @@ Kệ mở trình lắng nghe HTTP khi người dùng bắt đầu chia sẻ. Tr�
 
 ## Phát hiện đa phương tiện
 
-MediaRemote cho tiêu đề, bìa, tiến độ và điều khiển. Thuộc tính đối tượng tiến trình Core Audio 14.4+ xác nhận luồng đầu ra đang chạy và ứng dụng nguồn dự phòng khi thiếu metadata. Danh sách/trạng thái dùng lắng nghe thuộc tính cùng xác minh định kỳ có giới hạn; không thu nội dung âm thanh, không xin Screen Recording/Accessibility. Nguồn tạm dừng/dừng/tắt tiếng không giữ ở vùng media.
+MediaRemote cho tiêu đề, bìa, tiến độ và điều khiển. Thuộc tính đối tượng tiến trình Core Audio 14.4+ xác nhận luồng đầu ra đang chạy và ứng dụng nguồn dự phòng khi thiếu metadata. Danh sách/trạng thái dùng lắng nghe thuộc tính cùng xác minh định kỳ có giới hạn; không thu nội dung âm thanh, không xin Screen Recording/Accessibility. Nguồn tạm dừng/dừng/tắt tiếng không giữ ở vùng media. Các bộ lắng nghe Core Audio cho danh sách tiến trình và đầu ra được đăng ký và gỡ bỏ tuần tự ngoài luồng chính, đồng thời loại bỏ kết quả từ các phiên đã cũ.
 
 ## Ghi và trộn ứng dụng
 

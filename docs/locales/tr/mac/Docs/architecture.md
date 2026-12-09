@@ -50,7 +50,7 @@ Raf, kullanıcı paylaşımı başlatınca HTTP dinleyicisini açar. Dinleyici W
 
 ## Medya algılama
 
-MediaRemote başlık, kapak, ilerleme ve oynatma denetimlerini sağlar. Core Audio 14.4+ süreç nesnesi özellikleri, uygulamanın etkin bir çıkış akışı olduğunu doğrular ve meta veri yoksa alternatif kaynak uygulamayı belirler. Süreç listeleri ve çıkış durumu, özellik dinleyicileri ile sınırlandırılmış periyodik doğrulamayı birlikte kullanır. Ses içeriği hiçbir zaman yakalanmaz; Ekran Kaydı veya Erişilebilirlik izni istenmez. Duraklatılmış, durdurulmuş ve sessize alınmış kaynaklar medya alanında tutulmaz.
+MediaRemote başlık, kapak, ilerleme ve oynatma denetimlerini sağlar. Core Audio 14.4+ süreç nesnesi özellikleri, uygulamanın etkin bir çıkış akışı olduğunu doğrular ve meta veri yoksa alternatif kaynak uygulamayı belirler. Süreç listeleri ve çıkış durumu, özellik dinleyicileri ile sınırlandırılmış periyodik doğrulamayı birlikte kullanır. Ses içeriği hiçbir zaman yakalanmaz; Ekran Kaydı veya Erişilebilirlik izni istenmez. Duraklatılmış, durdurulmuş ve sessize alınmış kaynaklar medya alanında tutulmaz. Süreç listesi ve çıkış için Core Audio dinleyicileri ana iş parçacığı dışında sırayla kaydedilip kaldırılır ve eski oturumların sonuçları atılır.
 
 ## Kayıt ve uygulama karıştırma
 
