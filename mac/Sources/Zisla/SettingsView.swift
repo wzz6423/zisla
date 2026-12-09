@@ -3080,7 +3080,7 @@ struct SettingsView: View {
                     }
                     rowDivider
                 }
-                settingRow(symbol: "circle.lefthalf.filled", title: "灵动岛风格", detail: "") {
+                settingRow(symbol: "circle.lefthalf.filled", title: "zisla风格", detail: "") {
                     IslandOutlinedPicker(
                         selection: Binding(
                             get: { settingsStore.settings.islandControlStyle },

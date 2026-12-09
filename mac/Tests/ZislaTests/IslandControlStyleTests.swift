@@ -115,11 +115,11 @@ struct IslandControlStyleTests {
 
     @Test(arguments: AppLanguage.allCases, [1, 2])
     func styleAndOptionSearchLocateTheSameSettingsRow(language: AppLanguage, displayCount: Int) {
-        for key in ["灵动岛风格", "拟物", "扁平"] {
+        for key in ["zisla风格", "拟物", "扁平"] {
             let query = AppLocalization.string(key, language: language)
             let matches = SettingsSearchIndex.results(for: query, settings: .default, locale: language.locale,
                                                       displayCount: displayCount)
-            #expect(matches.contains { $0.section == .general && $0.anchor == .row("灵动岛风格") },
+            #expect(matches.contains { $0.section == .general && $0.anchor == .row("zisla风格") },
                     "Both single-display and multi-display settings must expose the style entry")
         }
     }
