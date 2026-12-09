@@ -218,7 +218,7 @@ public final class NowPlayingService: ObservableObject {
 
     private let audioMonitor = AudioPlaybackMonitor()
     private let iconCache: ApplicationIconDataCache
-    private let loadLyrics: @Sendable (String, String, Double?) async -> LyricsSearchResult
+    private let loadLyrics: @Sendable (String, String, Double?, String?) async -> LyricsSearchResult
     private let adapterClient = MediaRemoteAdapterClient()
     private let specialist = MediaAppSpecialist.shared
     private let prepareQQMusicPlaybackCommand: PrepareQQMusicPlaybackCommand
@@ -280,12 +280,17 @@ public final class NowPlayingService: ObservableObject {
 
     public convenience init() {
         let lyricsService = LyricsService()
-        self.init(loadLyrics: { title, artist, duration in
-            await lyricsService.lyrics(title: title, artist: artist, duration: duration)
+        self.init(loadLyricsWithSource: { title, artist, duration, sourceBundleIdentifier in
+            await lyricsService.lyrics(
+                title: title,
+                artist: artist,
+                duration: duration,
+                sourceBundleIdentifier: sourceBundleIdentifier
+            )
         })
     }
 
-    init(
+    convenience init(
         loadLyrics: @escaping @Sendable (String, String, Double?) async -> LyricsSearchResult,
         initialRemoteSnapshot: NowPlayingSnapshot? = nil,
         initialRemotePID: pid_t? = nil,
@@ -294,7 +299,29 @@ public final class NowPlayingService: ObservableObject {
         sendCommand: SendCommandFunction? = nil,
         prepareQQMusicPlaybackCommand: @escaping PrepareQQMusicPlaybackCommand = MediaAppSpecialist.shared.prepareQQMusicPlaybackCommand
     ) {
-        self.loadLyrics = loadLyrics
+        self.init(
+            loadLyricsWithSource: { title, artist, duration, _ in
+                await loadLyrics(title, artist, duration)
+            },
+            initialRemoteSnapshot: initialRemoteSnapshot,
+            initialRemotePID: initialRemotePID,
+            systemAudioIsAudible: systemAudioIsAudible,
+            iconCache: iconCache,
+            sendCommand: sendCommand,
+            prepareQQMusicPlaybackCommand: prepareQQMusicPlaybackCommand
+        )
+    }
+
+    init(
+        loadLyricsWithSource: @escaping @Sendable (String, String, Double?, String?) async -> LyricsSearchResult,
+        initialRemoteSnapshot: NowPlayingSnapshot? = nil,
+        initialRemotePID: pid_t? = nil,
+        systemAudioIsAudible: Bool = false,
+        iconCache: ApplicationIconDataCache = .shared,
+        sendCommand: SendCommandFunction? = nil,
+        prepareQQMusicPlaybackCommand: @escaping PrepareQQMusicPlaybackCommand = MediaAppSpecialist.shared.prepareQQMusicPlaybackCommand
+    ) {
+        loadLyrics = loadLyricsWithSource
         self.iconCache = iconCache
         sendCommandFunction = sendCommand
         self.prepareQQMusicPlaybackCommand = prepareQQMusicPlaybackCommand
@@ -1907,8 +1934,9 @@ public final class NowPlayingService: ObservableObject {
         let title = snapshot.title
         let artist = snapshot.artist
         let duration = snapshot.duration
+        let sourceBundleIdentifier = snapshot.sourceBundleIdentifier
         lyricsTask = Task { [weak self, loadLyrics] in
-            let result = await loadLyrics(title, artist, duration)
+            let result = await loadLyrics(title, artist, duration, sourceBundleIdentifier)
             guard !Task.isCancelled, let self, self.lyricsIdentity == identity else { return }
             self.resolvedLyrics = result.lyrics
             self.resolvedArtist = result.artistName

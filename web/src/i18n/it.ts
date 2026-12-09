@@ -742,7 +742,7 @@ export const it = createCatalog({
       },
       network: {
         question: 'zisla va online?',
-        answer: 'Meteo, aggiornamenti firmati, download avviati da te e pulizia vocale remota opzionale usano la rete quando serve. Se mancano i testi sincronizzati, il titolo e l’artista correnti vengono inviati a LRCLIB; se non trova una corrispondenza, l’app consulta anche NetEase Cloud Music e QQ Music per i testi e i crediti completi degli artisti. Il rilevamento dei link è locale. Il modello locale corregge il testo dopo la trascrizione; il riconoscimento vocale Apple può ancora usare la rete, a seconda della lingua e del supporto del sistema. Il monitoraggio attivo delle quote IA consulta anche i servizi dei fornitori selezionati.',
+        answer: 'Meteo, aggiornamenti firmati, download avviati da te e pulizia vocale remota opzionale usano la rete quando serve. Se mancano i testi sincronizzati, il titolo e l’artista correnti vengono inviati a LRCLIB; se non trova una corrispondenza, l’app consulta anche NetEase Cloud Music, Kuwo Music, Kugou Music e QQ Music per i testi e i crediti completi degli artisti. Il rilevamento dei link è locale. Il modello locale corregge il testo dopo la trascrizione; il riconoscimento vocale Apple può ancora usare la rete, a seconda della lingua e del supporto del sistema. Il monitoraggio attivo delle quote IA consulta anche i servizi dei fornitori selezionati.',
       },
       multiDisplay: {
         question: 'zisla supporta più schermi?',

@@ -197,26 +197,40 @@ struct LyricsServiceTests {
 
 @Suite(.serialized)
 struct LyricsServiceArtistMetadataTests {
+    private func makeService(
+        session: URLSession,
+        cacheDirectory: URL? = nil,
+        localLookup: @escaping LyricsService.LocalLookup = { _, _, _ in nil }
+    ) -> LyricsService {
+        LyricsService(session: session, cacheDirectory: cacheDirectory, localLookup: localLookup)
+    }
+
+    private func makeStubSession() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [LyricsServiceStubURLProtocol.self]
+        return URLSession(configuration: configuration)
+    }
+
     @MainActor
     @Test
-    func publishesQQMusicArtistAndLyricsToTheNowPlayingSnapshot() async throws {
+    func publishesKuwoArtistAndLyricsToTheNowPlayingSnapshot() async throws {
         LyricsServiceStubURLProtocol.reset()
         LyricsServiceStubURLProtocol.responsesByPath = [
             "/api/search": (200, Data("[]".utf8)),
             "/api/cloudsearch/pc": (200, Data(#"{"result":{"songs":[]}}"#.utf8)),
-            "/soso/fcgi-bin/search_for_qq_cp": (
+            "/r.s": (
                 200,
-                Data(#"{"code":0,"data":{"song":{"list":[{"songname":"遗书 (Live)","songmid":"002h3U6X3MIY09","interval":277,"singer":[{"name":"张碧晨"},{"name":"周震南"}]}]}}}"#.utf8)
+                Data(#"{"abslist":[{"SONGNAME":"遗书 (Live)","ARTIST":"张碧晨&周震南","DURATION":"277","MUSICRID":"MUSIC_594285822"}]}"#.utf8)
             ),
-            "/lyric/fcgi-bin/fcg_query_lyric_new.fcg": (
+            "/openapi/v1/www/lyric/getlyric": (
                 200,
-                Data(#"{"retcode":0,"code":0,"lyric":"[00:24.16]平常不过的夜晚\n[00:29.42]这是我最后一次"}"#.utf8)
+                Data(#"{"code":200,"data":{"lrclist":[{"time":"24.16","lineLyric":"平常不过的夜晚"},{"time":"29.42","lineLyric":"这是我最后一次"}]}}"#.utf8)
             ),
+            "/search": (503, Data()),
+            "/soso/fcgi-bin/search_for_qq_cp": (500, Data()),
         ]
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [LyricsServiceStubURLProtocol.self]
-        let session = URLSession(configuration: configuration)
-        let lyricsService = LyricsService(session: session)
+        let session = makeStubSession()
+        let lyricsService = makeService(session: session)
         let current = NowPlayingSnapshot(
             title: "遗书 (Live)",
             artist: "张碧晨",
@@ -235,8 +249,13 @@ struct LyricsServiceArtistMetadataTests {
             runningApplication: { _ in nil }
         )
         let service = NowPlayingService(
-            loadLyrics: { title, artist, duration in
-                await lyricsService.lyrics(title: title, artist: artist, duration: duration)
+            loadLyricsWithSource: { title, artist, duration, source in
+                await lyricsService.lyrics(
+                    title: title,
+                    artist: artist,
+                    duration: duration,
+                    sourceBundleIdentifier: source
+                )
             },
             initialRemoteSnapshot: current,
             iconCache: iconCache
@@ -255,6 +274,144 @@ struct LyricsServiceArtistMetadataTests {
     }
 
     @Test
+    func localPlayerSyncedLyricsShortCircuitsAllNetworkRequestsAndPopulatesDiskCache() async throws {
+        LyricsServiceStubURLProtocol.reset()
+        let cacheDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-lyrics-cache-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: cacheDir) }
+
+        let session = makeStubSession()
+        defer { session.invalidateAndCancel() }
+        let localLyrics = SyncedLyrics(lines: [.init(time: 12, text: "本地同步歌词")])
+        let service = makeService(session: session, cacheDirectory: cacheDir) { _, _, bundle in
+            #expect(bundle == "com.apple.Music")
+            return LyricsSearchResult(lyrics: localLyrics, artistName: "张碧晨, 周震南")
+        }
+
+        let first = await service.lyrics(
+            title: "遗书 (Live)",
+            artist: "张碧晨",
+            duration: 277,
+            sourceBundleIdentifier: "com.apple.Music"
+        )
+        #expect(first.artistName == "张碧晨, 周震南")
+        #expect(first.lyrics == localLyrics)
+        #expect(LyricsServiceStubURLProtocol.requestedPaths().isEmpty)
+
+        // A new service instance reads directly from disk cache without local lookup or network.
+        let coldService = makeService(session: session, cacheDirectory: cacheDir) { _, _, _ in
+            Issue.record("Disk cache hit should not call local player lookup")
+            return nil
+        }
+        let cached = await coldService.lyrics(title: "遗书 (Live)", artist: "张碧晨", duration: 277)
+        #expect(cached.artistName == "张碧晨, 周震南")
+        #expect(cached.lyrics == localLyrics)
+        #expect(LyricsServiceStubURLProtocol.requestedPaths().isEmpty)
+    }
+
+    @Test
+    func corruptedDiskCacheFallsThroughToNetworkAndRecovers() async throws {
+        LyricsServiceStubURLProtocol.reset()
+        LyricsServiceStubURLProtocol.responsesByPath = [
+            "/api/search": (
+                200,
+                Data(#"[{"trackName":"Song","artistName":"A, B","duration":200,"syncedLyrics":"[00:05.00]线上恢复歌词"}]"#.utf8)
+            ),
+        ]
+        let cacheDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-lyrics-corrupt-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: cacheDir) }
+        try FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+        let key = LyricsService.cacheKey(title: "Song", artist: "A", duration: 200)
+        try Data("{corrupt json".utf8).write(to: cacheDir.appendingPathComponent("\(key).json"))
+
+        let session = makeStubSession()
+        defer { session.invalidateAndCancel() }
+        let service = makeService(session: session, cacheDirectory: cacheDir)
+
+        let result = await service.lyrics(title: "Song", artist: "A", duration: 200)
+        #expect(result.artistName == "A, B")
+        #expect(result.lyrics?.currentLine(at: 6) == "线上恢复歌词")
+
+        // Recovered entry is now persisted cleanly and served offline on next read.
+        LyricsServiceStubURLProtocol.reset()
+        let second = await makeService(session: session, cacheDirectory: cacheDir)
+            .lyrics(title: "Song", artist: "A", duration: 200)
+        #expect(second.lyrics?.currentLine(at: 6) == "线上恢复歌词")
+        #expect(LyricsServiceStubURLProtocol.requestedPaths().isEmpty)
+    }
+
+    @Test
+    func localPlayerArtistWithoutLyricsPreservesArtistAndFallsBackOnlineForLyrics() async {
+        LyricsServiceStubURLProtocol.reset()
+        LyricsServiceStubURLProtocol.responsesByPath = [
+            "/api/search": (200, Data("[]".utf8)),
+            "/api/cloudsearch/pc": (503, Data()),
+            "/r.s": (503, Data()),
+            "/search": (503, Data()),
+            "/soso/fcgi-bin/search_for_qq_cp": (500, Data()),
+        ]
+        let session = makeStubSession()
+        defer { session.invalidateAndCancel() }
+        let service = makeService(session: session) { _, _, _ in
+            LyricsSearchResult(lyrics: nil, artistName: "本地歌手A, 本地歌手B")
+        }
+
+        let result = await service.lyrics(
+            title: "Song",
+            artist: "本地歌手A",
+            duration: 200,
+            sourceBundleIdentifier: "com.spotify.client"
+        )
+
+        #expect(result.artistName == "本地歌手A, 本地歌手B")
+        #expect(result.lyrics == nil)
+    }
+
+    @Test
+    func localLRCSidecarReadsRegularFilesAndRejectsSymlinksAndOversizedFiles() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("zisla-lrc-sidecar-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+
+        let audioFile = dir.appendingPathComponent("track.m4a")
+        let lrcFile = dir.appendingPathComponent("track.lrc")
+        try Data("[00:10.00]本地LRC歌词\n".utf8).write(to: lrcFile)
+
+        let parsed = try #require(LyricsService.readLocalLRCFile(nextToAudioPath: audioFile.path))
+        #expect(parsed.currentLine(at: 11) == "本地LRC歌词")
+
+        // Reject mismatched track titles in local player output.
+        let mismatched = LyricsService.parseLocalPlayerOutput(
+            "Other Song\u{001F}Artist A, Artist B\u{001F}\u{001F}\(audioFile.path)",
+            expectedTitle: "Target Song"
+        )
+        #expect(mismatched == nil)
+
+        // Matching title parses sidecar LRC when embedded lyrics are plain text.
+        let matched = try #require(LyricsService.parseLocalPlayerOutput(
+            "Target Song\u{001F}Artist A, Artist B\u{001F}plain text lyrics\u{001F}\(audioFile.path)",
+            expectedTitle: "Target Song"
+        ))
+        #expect(matched.artistName == "Artist A, Artist B")
+        #expect(matched.lyrics?.currentLine(at: 11) == "本地LRC歌词")
+
+        // Security negative case: reject symlink sidecar.
+        let symlinkAudio = dir.appendingPathComponent("linked.m4a")
+        let symlinkLRC = dir.appendingPathComponent("linked.lrc")
+        try FileManager.default.createSymbolicLink(at: symlinkLRC, withDestinationURL: lrcFile)
+        #expect(LyricsService.readLocalLRCFile(nextToAudioPath: symlinkAudio.path) == nil)
+
+        // Security negative case: reject oversized sidecar (> 512 KB).
+        let hugeAudio = dir.appendingPathComponent("huge.m4a")
+        let hugeLRC = dir.appendingPathComponent("huge.lrc")
+        let oversized = String(repeating: "[00:01.00]line\n", count: 40_000)
+        try Data(oversized.utf8).write(to: hugeLRC)
+        #expect(LyricsService.readLocalLRCFile(nextToAudioPath: hugeAudio.path) == nil)
+    }
+
+    @Test
     func prefersAvailableLRCLIBLyricsOverACloserMetadataOnlyMatch() throws {
         let data = Data(#"[{"trackName":"Song","artistName":"A, B","duration":277,"syncedLyrics":null},{"trackName":"Song","artistName":"A, B","duration":278,"syncedLyrics":"[00:01.00]Lyrics"}]"#.utf8)
         let result = try LyricsService.selectLyricsTrack(from: data, title: "Song", artist: "A", duration: 277)
@@ -262,37 +419,37 @@ struct LyricsServiceArtistMetadataTests {
         #expect(result.artistName == "A, B")
     }
 
-    @Test(arguments: ["{}", "{", "{\"code\":0}", "{\"code\":0,\"data\":{\"song\":{\"list\":[]}}}",
-                      #"{"code":1,"data":{"song":{"list":[{"songname":"Song","songmid":"song-mid","interval":277,"singer":[{"name":"A"},{"name":"B"}]}]}}}"#])
-    func unavailableQQMusicMetadataLeavesArtistUnresolved(body: String) throws {
-        let result = try? LyricsService.selectQQMusicTrack(from: Data(body.utf8), title: "Song", artist: "A", duration: 277)
+    @Test(arguments: ["{}", "{", "{\"abslist\":[]}",
+                      #"{"abslist":[{"SONGNAME":"Song","ARTIST":"A&B","DURATION":"277","MUSICRID":"MUSIC_"}]}"#])
+    func unavailableKuwoMetadataLeavesArtistUnresolved(body: String) {
+        let result = try? LyricsService.selectKuwoTrack(from: Data(body.utf8), title: "Song", artist: "A", duration: 277)
         #expect(result == nil)
     }
 
     @Test(arguments: [200, 503])
-    func failedQQMusicLookupPreservesAnEmptyResult(status: Int) async {
+    func failedFallbackLookupsPreserveAnEmptyResult(status: Int) async {
         LyricsServiceStubURLProtocol.reset()
         LyricsServiceStubURLProtocol.responsesByPath = [
             "/api/search": (200, Data("[]".utf8)),
             "/api/cloudsearch/pc": (200, Data(#"{"result":{"songs":[]}}"#.utf8)),
+            "/r.s": (status, Data("invalid JSON".utf8)),
+            "/search": (status, Data("invalid JSON".utf8)),
             "/soso/fcgi-bin/search_for_qq_cp": (status, Data("invalid JSON".utf8)),
         ]
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [LyricsServiceStubURLProtocol.self]
-        let session = URLSession(configuration: configuration)
+        let session = makeStubSession()
         defer { session.invalidateAndCancel() }
-        let result = await LyricsService(session: session).lyrics(title: "Song", artist: "A", duration: 277)
+        let result = await makeService(session: session).lyrics(title: "Song", artist: "A", duration: 277)
         #expect(result.artistName == nil)
         #expect(result.lyrics == nil)
     }
 
     @Test
-    func rejectsQQMusicTracksWithDifferentTitleArtistOrDuration() throws {
+    func rejectsKuwoTracksWithDifferentTitleArtistOrDuration() throws {
         let data = Data(
-            #"{"code":0,"data":{"song":{"list":[{"songname":"遗书","songmid":"wrong-title","interval":277,"singer":[{"name":"张碧晨"},{"name":"周震南"}]},{"songname":"遗书 (Live)","songmid":"wrong-artist","interval":277,"singer":[{"name":"其他歌手"}]},{"songname":"遗书 (Live)","songmid":"wrong-duration","interval":200,"singer":[{"name":"张碧晨"},{"name":"周震南"}]}]}}}"#.utf8
+            #"{"abslist":[{"SONGNAME":"遗书","ARTIST":"张碧晨&周震南","DURATION":"277","MUSICRID":"MUSIC_1"},{"SONGNAME":"遗书 (Live)","ARTIST":"其他歌手","DURATION":"277","MUSICRID":"MUSIC_2"},{"SONGNAME":"遗书 (Live)","ARTIST":"张碧晨&周震南","DURATION":"200","MUSICRID":"MUSIC_3"}]}"#.utf8
         )
 
-        let selection = try LyricsService.selectQQMusicTrack(
+        let selection = try LyricsService.selectKuwoTrack(
             from: data,
             title: "遗书 (Live)",
             artist: "张碧晨",
@@ -303,24 +460,36 @@ struct LyricsServiceArtistMetadataTests {
     }
 
     @Test
-    func selectsQQMusicTrackWhenQueryAlreadyIncludesMultipleArtists() throws {
+    func selectsKuwoTrackWhenQueryAlreadyIncludesMultipleArtists() throws {
         let data = Data(
-            #"{"code":0,"data":{"song":{"list":[{"songname":"遗书 (Live)","songmid":"002h3U6X3MIY09","interval":277,"singer":[{"name":"张碧晨"},{"name":"周震南"}]}]}}}"#.utf8
+            #"{"abslist":[{"SONGNAME":"遗书 (Live)","ARTIST":"张碧晨&周震南","DURATION":"277","MUSICRID":"MUSIC_594285822"}]}"#.utf8
         )
 
-        let selection = try LyricsService.selectQQMusicTrack(
+        let selection = try LyricsService.selectKuwoTrack(
             from: data,
             title: "遗书 (Live)",
             artist: "张碧晨 / 周震南",
             duration: 277
         )
 
-        #expect(selection?.songID == "002h3U6X3MIY09")
+        #expect(selection?.musicID == "594285822")
         #expect(selection?.artistName == "张碧晨, 周震南")
     }
 
     @Test
-    func loadsFullArtistAndLyricsFromNetEaseCloudSearchSchemaWhenQQMusicFails() async {
+    func parseKuwoLyricsRejectsNon200StatusAndSkipsMalformedEntries() throws {
+        let errorPayload = Data(#"{"code":500,"data":{"lrclist":[{"time":"1.0","lineLyric":"Ignored"}]}}"#.utf8)
+        #expect(try LyricsService.parseKuwoLyrics(from: errorPayload) == nil)
+
+        let mixedPayload = Data(
+            #"{"code":200,"data":{"lrclist":[{"time":"bad","lineLyric":"Invalid time"},{"time":"-1","lineLyric":"Negative"},{"time":"2.0","lineLyric":"   "},{"time":"24.16","lineLyric":" 平常不过的夜晚 "}]}}"#.utf8
+        )
+        let parsed = try #require(try LyricsService.parseKuwoLyrics(from: mixedPayload))
+        #expect(parsed.lines == [.init(time: 24.16, text: "平常不过的夜晚")])
+    }
+
+    @Test
+    func loadsFullArtistAndLyricsFromNetEaseCloudSearchSchemaWhenKuwoFails() async {
         LyricsServiceStubURLProtocol.reset()
         LyricsServiceStubURLProtocol.responsesByPath = [
             "/api/search": (200, Data("[]".utf8)),
@@ -332,14 +501,14 @@ struct LyricsServiceArtistMetadataTests {
                 200,
                 Data(#"{"code":200,"lrc":{"lyric":"[00:24.16]平常不过的夜晚"}}"#.utf8)
             ),
+            "/r.s": (500, Data()),
+            "/search": (503, Data()),
             "/soso/fcgi-bin/search_for_qq_cp": (500, Data()),
         ]
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [LyricsServiceStubURLProtocol.self]
-        let session = URLSession(configuration: configuration)
+        let session = makeStubSession()
         defer { session.invalidateAndCancel() }
 
-        let result = await LyricsService(session: session).lyrics(
+        let result = await makeService(session: session).lyrics(
             title: "遗书 (Live)", artist: "张碧晨", duration: 277
         )
 
@@ -348,56 +517,113 @@ struct LyricsServiceArtistMetadataTests {
     }
 
     @Test
-    func loadsSynchronizedLyricsAndFullArtistFromQQMusicWhenOtherProvidersMiss() async throws {
+    func fallsBackToKugouBase64LyricsWhenLRCLIBKuwoAndNetEaseMiss() async {
+        LyricsServiceStubURLProtocol.reset()
+        let encodedLRC = Data("[00:07.06]喜欢孤独\n".utf8).base64EncodedString()
+        LyricsServiceStubURLProtocol.responsesByPath = [
+            "/api/search": (200, Data("[]".utf8)),
+            "/api/cloudsearch/pc": (503, Data()),
+            "/r.s": (503, Data()),
+            "/search": (
+                200,
+                Data(#"{"candidates":[{"id":"123","accesskey":"abc","song":"国际孤独等级","singer":"Gareth.T","duration":193000}]}"#.utf8)
+            ),
+            "/download": (
+                200,
+                Data("{\"content\":\"\(encodedLRC)\"}".utf8)
+            ),
+            "/soso/fcgi-bin/search_for_qq_cp": (500, Data()),
+        ]
+        let session = makeStubSession()
+        defer { session.invalidateAndCancel() }
+
+        let result = await makeService(session: session).lyrics(
+            title: "国际孤独等级", artist: "Gareth.T", duration: 193
+        )
+
+        #expect(result.artistName == "Gareth.T")
+        #expect(result.lyrics?.currentLine(at: 8) == "喜欢孤独")
+    }
+
+    @Test
+    func fallsBackToQQMusicWhenAllOtherProvidersMissAndMatchesMultiArtistQueries() async throws {
+        LyricsServiceStubURLProtocol.reset()
+        LyricsServiceStubURLProtocol.responsesByPath = [
+            "/api/search": (200, Data("[]".utf8)),
+            "/api/cloudsearch/pc": (503, Data()),
+            "/r.s": (503, Data()),
+            "/search": (503, Data()),
+            "/soso/fcgi-bin/search_for_qq_cp": (
+                200,
+                Data(#"{"code":0,"data":{"song":{"list":[{"songname":"遗书 (Live)","songmid":"002h3U6X3MIY09","interval":277,"singer":[{"name":"张碧晨"},{"name":"周震南"}]}]}}}"#.utf8)
+            ),
+            "/lyric/fcgi-bin/fcg_query_lyric_new.fcg": (
+                200,
+                Data(#"{"retcode":0,"code":0,"lyric":"[00:24.16]平常不过的夜晚"}"#.utf8)
+            ),
+        ]
+        let session = makeStubSession()
+        defer { session.invalidateAndCancel() }
+
+        let result = await makeService(session: session).lyrics(
+            title: "遗书 (Live)", artist: "张碧晨 / 周震南", duration: 277
+        )
+
+        #expect(result.artistName == "张碧晨, 周震南")
+        #expect(result.lyrics?.currentLine(at: 25) == "平常不过的夜晚")
+    }
+
+    @Test
+    func loadsSynchronizedLyricsAndFullArtistFromKuwoWhenOtherProvidersMiss() async throws {
         LyricsServiceStubURLProtocol.reset()
         LyricsServiceStubURLProtocol.responsesByPath = [
             "/api/search": (200, Data("[]".utf8)),
             "/api/cloudsearch/pc": (200, Data(#"{"result":{"songs":[]}}"#.utf8)),
-            "/soso/fcgi-bin/search_for_qq_cp": (
+            "/r.s": (
                 200,
                 Data(
-                    #"{"code":0,"data":{"song":{"list":[{"songname":"遗书 (Live)","songmid":"002h3U6X3MIY09","interval":277,"singer":[{"name":"张碧晨"},{"name":"周震南"}]}]}}}"#.utf8
+                    #"{"abslist":[{"SONGNAME":"遗书 (Live)","ARTIST":"张碧晨&周震南","DURATION":"277","MUSICRID":"MUSIC_594285822"}]}"#.utf8
                 )
             ),
-            "/lyric/fcgi-bin/fcg_query_lyric_new.fcg": (
+            "/openapi/v1/www/lyric/getlyric": (
                 200,
-                Data(#"{"retcode":0,"code":0,"lyric":"[00:24.16]平常不过的夜晚\n[00:29.42]这是我最后一次"}"#.utf8)
+                Data(#"{"code":200,"data":{"lrclist":[{"time":"24.16","lineLyric":"平常不过的夜晚"},{"time":"29.42","lineLyric":"这是我最后一次"}]}}"#.utf8)
             ),
+            "/search": (503, Data()),
+            "/soso/fcgi-bin/search_for_qq_cp": (500, Data()),
         ]
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [LyricsServiceStubURLProtocol.self]
-        let session = URLSession(configuration: configuration)
+        let session = makeStubSession()
         defer { session.invalidateAndCancel() }
-        let service = LyricsService(session: session)
+        let service = makeService(session: session)
 
         let result = await service.lyrics(title: "遗书 (Live)", artist: "张碧晨", duration: 277)
-        let request = try #require(LyricsServiceStubURLProtocol.lastRequest(path: "/lyric/fcgi-bin/fcg_query_lyric_new.fcg"))
+        let request = try #require(LyricsServiceStubURLProtocol.lastRequest(path: "/openapi/v1/www/lyric/getlyric"))
         let query = try #require(URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems)
 
         #expect(result.artistName == "张碧晨, 周震南")
         #expect(result.lyrics?.currentLine(at: 25) == "平常不过的夜晚")
         #expect(result.lyrics?.currentLine(at: 30) == "这是我最后一次")
-        #expect(query.contains(where: { $0.name == "songmid" && $0.value == "002h3U6X3MIY09" }))
+        #expect(query.contains(where: { $0.name == "musicId" && $0.value == "594285822" }))
     }
 
     @Test
-    func unavailableQQMusicLyricsKeepsTheMatchedArtistCredits() async {
+    func unavailableKuwoLyricsKeepsTheMatchedArtistCredits() async {
         LyricsServiceStubURLProtocol.reset()
         LyricsServiceStubURLProtocol.responsesByPath = [
             "/api/search": (200, Data("[]".utf8)),
             "/api/cloudsearch/pc": (200, Data(#"{"result":{"songs":[]}}"#.utf8)),
-            "/soso/fcgi-bin/search_for_qq_cp": (
+            "/r.s": (
                 200,
-                Data(#"{"code":0,"data":{"song":{"list":[{"songname":"遗书 (Live)","songmid":"002h3U6X3MIY09","interval":277,"singer":[{"name":"张碧晨"},{"name":"周震南"}]}]}}}"#.utf8)
+                Data(#"{"abslist":[{"SONGNAME":"遗书 (Live)","ARTIST":"张碧晨&周震南","DURATION":"277","MUSICRID":"MUSIC_594285822"}]}"#.utf8)
             ),
-            "/lyric/fcgi-bin/fcg_query_lyric_new.fcg": (503, Data("{}".utf8)),
+            "/openapi/v1/www/lyric/getlyric": (503, Data("{}".utf8)),
+            "/search": (503, Data()),
+            "/soso/fcgi-bin/search_for_qq_cp": (500, Data()),
         ]
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [LyricsServiceStubURLProtocol.self]
-        let session = URLSession(configuration: configuration)
+        let session = makeStubSession()
         defer { session.invalidateAndCancel() }
 
-        let result = await LyricsService(session: session).lyrics(
+        let result = await makeService(session: session).lyrics(
             title: "遗书 (Live)", artist: "张碧晨", duration: 277
         )
 
@@ -418,19 +644,21 @@ struct LyricsServiceArtistMetadataTests {
                 )
             ),
             "/api/cloudsearch/pc": (200, Data(#"{"result":{"songs":[]}}"#.utf8)),
+            "/r.s": (503, Data("{}".utf8)),
+            "/search": (503, Data("{}".utf8)),
             "/soso/fcgi-bin/search_for_qq_cp": (503, Data("{}".utf8)),
         ]
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [LyricsServiceStubURLProtocol.self]
-        let service = LyricsService(session: URLSession(configuration: configuration))
+        let session = makeStubSession()
+        defer { session.invalidateAndCancel() }
+        let service = makeService(session: session)
 
         let result = await service.lyrics(title: "遗书 (Live)", artist: "张碧晨", duration: 240)
 
         #expect(result.lyrics == nil)
         #expect(result.artistName == "张碧晨, 周震南")
-        #expect(LyricsServiceStubURLProtocol.requestedPaths() == [
-            "/api/search", "/api/cloudsearch/pc", "/soso/fcgi-bin/search_for_qq_cp",
-        ])
+        #expect(Set(LyricsServiceStubURLProtocol.requestedPaths()) == Set([
+            "/api/search", "/api/cloudsearch/pc", "/r.s", "/search", "/soso/fcgi-bin/search_for_qq_cp",
+        ]))
     }
 }
 

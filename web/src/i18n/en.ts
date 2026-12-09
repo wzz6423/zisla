@@ -748,7 +748,7 @@ export const en: SiteContent = {
       network: {
         question: 'Does zisla go online?',
         answer:
-          'Weather, signed update checks, downloads you start and the optional remote voice cleanup use the network on demand. When synced lyrics are missing, the current track title and artist are sent to LRCLIB; if no match is found, NetEase Cloud Music and QQ Music are also queried for lyrics and full artist credits. Clipboard link detection runs entirely on your Mac and never starts a download on its own. A local model handles the text cleanup after transcription; Apple speech recognition may still use the network, depending on the language and system support. Enabled AI account quota checks also contact the selected providers’ services.',
+          'Weather, signed update checks, downloads you start and the optional remote voice cleanup use the network on demand. When synced lyrics are missing, the current track title and artist are sent to LRCLIB; if no match is found, NetEase Cloud Music, Kuwo Music, Kugou Music, and QQ Music are also queried for lyrics and full artist credits. Clipboard link detection runs entirely on your Mac and never starts a download on its own. A local model handles the text cleanup after transcription; Apple speech recognition may still use the network, depending on the language and system support. Enabled AI account quota checks also contact the selected providers’ services.',
       },
       multiDisplay: {
         question: 'Does zisla support multiple displays?',
