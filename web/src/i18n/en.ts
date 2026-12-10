@@ -450,7 +450,8 @@ export const en: SiteContent = {
           "Read the sampling/reset time and low-quota notice; view usage history or export it as .xlsx.",
           "AI monitoring shows running Rakazo Desktop bots. Zisla imports the native installation’s saved token usage under Pi even when the desktop app is closed. Grok Build imports completed turns from ~/.grok/sessions. Both retain original dates and models without counting repeated scans again.",
           "Status cards pushed via zislactl appear directly on the island’s Home tab, with an optional quick action. Use card-update to replace the card with the same ID, card-list to list active cards, and card-remove to remove a card. Each card stays visible until its optional expiry or removal.",
-          "In Settings → AI → CLI and Skills, enable auto-updates for installed CLIs with supported version checks as needed. In Skills, select sync destinations and choose “Symlink” or “File copy”; use “Sync Skills Now” to refresh copies. CLI auto-updates and sync destinations are off in new configurations."
+          "In Settings → AI → CLI and Skills, enable auto-updates for installed CLIs with supported version checks as needed. In Skills, select sync destinations and choose “Symlink” or “File copy”; use “Sync Skills Now” to refresh copies. CLI auto-updates and sync destinations are off in new configurations.",
+          "Skills sync targets cover every managed Agent’s default user directory and remain off by default. GLM Coding shares Claude Code (~/.claude/skills). Grok uses ~/.grok/skills; OpenCode uses ~/.config/opencode/skills; Pi uses ~/.pi/agent/skills."
         ],
         "shortcuts": "Use the AI monitor or Settings; no fixed global shortcut is required. zislactl accepts the documented command-line options.",
         "permissions": "Local activity detection reads structured state. Allowance checks contact the provider; optional AI text/recording edits use the model or CLI you select.",

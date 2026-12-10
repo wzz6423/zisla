@@ -99,6 +99,7 @@ Swift target、Bundle ID、本地数据目录和 `zislactl` 均使用 zisla 标�
 - 命令面板默认开启。在「设置 → 功能 → 窗口」管理总开关；在「设置 → 信息 → 其他」配置快捷键和 Apple 快捷指令，「其他」位于信息分组最下方。已保存的开关选择和快捷键保持不变。 默认用 ⇧⌘S 打开。也可以录制 ⌘K 或其他全局快捷键。再次按此快捷键或按 Esc 可关闭命令面板。用 ↑ 和 ↓ 移动，回车选择。 可以用任一支持语言搜索，也可以输入中文全拼 baochiliangping、bao chi liang ping，或首字母 bclp。搜索「亮」并选择「保持亮屏」，可打开小工具内的开关。 点击 × 清空搜索框并恢复完整列表。 面板跟随灵动岛的磨砂玻璃或 Liquid Glass 设置，上方为黑色，下方向透明过渡。 要截取打开的面板，按 Zisla 截图快捷键，再拖动选择面板所在区域。 [命令面板](https://wzz6423.github.io/zisla/help.html?lang=zh-Hans#guide-command-palette) 搜索框为空时，× 按钮仍显示。清空后，焦点保留在搜索框。 在「设置 → 信息 → 其他」开启「Apple 快捷指令」，显示这台 Mac 上已有的快捷指令。选中一条即可运行。
 
 - 在「设置 → AI → CLI 与 Skills」为支持版本检测的已安装 CLI 按需开启自动更新。在 Skills 中选择同步目标与「软链接」或「文件复制」，使用「立即同步 Skills」刷新副本。新配置默认关闭 CLI 自动更新和同步目标。
+- Skills 同步目标覆盖所有受管 Agent 的默认用户目录，各目标默认关闭。GLM Coding 共用 Claude Code（~/.claude/skills）。Grok 使用 ~/.grok/skills，OpenCode 使用 ~/.config/opencode/skills，Pi 使用 ~/.pi/agent/skills。
 - 在「设置 → 系统信息」开启「独立」、「合并」（上下两行），或同时开启两者。「合并状态图标」将电量、Wi-Fi 和实时指标放在一个图标中，点击即可打开系统监控。自定义位置的灵动岛也可以承载这些图标。
 - 在「设置 → 网络」开启 http、https、socks5 或 socks5h 代理，供 AI CLI 命令及更新检查、依赖组件与推荐工具管理、媒体下载使用。连接状态检测代理主机和端口。
 - 复制 Shell 命令后，选择「前台执行」在 Terminal 或 iTerm 中运行，或选择「后台执行」静默运行。仅复制不会执行命令。前台执行可能请求自动化权限。

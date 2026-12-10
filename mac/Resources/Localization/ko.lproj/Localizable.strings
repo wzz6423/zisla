@@ -4101,3 +4101,14 @@
 "人，已经按新的改好啦，我替你记着～" = "인간아, 새 내용으로 바꿔뒀어. 내가 기억할게.";
 "改动收好啦，需要时一眼就能找到～" = "수정 사항을 잘 담아뒀어요. 필요할 때 바로 찾을 수 있어요.";
 "人，新内容记牢啦，回头随时来翻看～" = "인간아, 새 내용도 꽉 기억했어. 나중에 또 보러 와.";
+"Claude Code / GLM Coding" = "Claude Code / GLM Coding";
+"Agents" = "Agents";
+"Gemini CLI" = "Gemini CLI";
+"Grok" = "Grok";
+"OpenCode" = "OpenCode";
+"Kimi Code" = "Kimi Code";
+"Qwen Code" = "Qwen Code";
+"Qoder CLI" = "Qoder CLI";
+"GitHub Copilot" = "GitHub Copilot";
+"DeepSeek Harness" = "DeepSeek Harness";
+"Pi" = "Pi";

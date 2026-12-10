@@ -29,6 +29,10 @@ struct AIAgentSkillSynchronizationSystemTests {
         let workspace = AIAgentWorkspace(store: store)
         let destinations = AgentSkillSyncDestination.allCases
         let roots = destinations.map { workspace.managedSkillDestinationDirectory(for: $0) }
+        workspace.synchronizeManagedSkills()
+        try #require(workspace.lastError == nil)
+        #expect(roots.allSatisfy { !fileManager.fileExists(atPath: $0.path) })
+        #expect(!fileManager.fileExists(atPath: workspace.managedSkillsDirectory.path))
         let fixtures = home.appendingPathComponent(".fixture-skills", isDirectory: true)
         try fileManager.createDirectory(at: fixtures, withIntermediateDirectories: true)
         for root in roots {
@@ -55,7 +59,7 @@ struct AIAgentSkillSynchronizationSystemTests {
             if !(["plain"] + failureLayouts).contains(layout) {
                 let references = installed.appendingPathComponent("references")
                 try fileManager.removeItem(at: references)
-                try fileManager.createSymbolicLink(atPath: references.path, withDestinationPath: "../../../.fixture-skills/\(name)/references")
+                try fileManager.createSymbolicLink(atPath: references.path, withDestinationPath: relativePath(from: installed, to: fixture.appendingPathComponent("references")))
                 let script = installed.appendingPathComponent("scripts/run.sh")
                 try fileManager.removeItem(at: script)
                 try fileManager.createSymbolicLink(at: script, withDestinationURL: fixture.appendingPathComponent("scripts/run.sh"))
@@ -64,7 +68,7 @@ struct AIAgentSkillSynchronizationSystemTests {
                 for other in roots.indices where other != owner {
                     let target = layout == "chain" && other == 0 ? 1 : owner
                     let link = roots[other].appendingPathComponent(name)
-                    let relative = "../../.\(destinations[target].rawValue)/skills/\(name)"
+                    let relative = relativePath(from: roots[other], to: roots[target].appendingPathComponent(name))
                     let absolute = roots[target].appendingPathComponent(name).path
                     try fileManager.createSymbolicLink(
                         atPath: link.path,
@@ -78,7 +82,7 @@ struct AIAgentSkillSynchronizationSystemTests {
             for index in roots.indices where index != owner {
                 let root = roots[index]
                 try fileManager.removeItem(at: root)
-                try fileManager.createSymbolicLink(atPath: root.path, withDestinationPath: "../.\(destinations[owner].rawValue)/skills")
+                try fileManager.createSymbolicLink(atPath: root.path, withDestinationPath: relativePath(from: root.deletingLastPathComponent(), to: roots[owner]))
             }
         }
         if ["broken", "cycle"].contains(layout) {
@@ -158,8 +162,12 @@ struct AIAgentSkillSynchronizationSystemTests {
             #expect(process.terminationStatus == 0)
             #expect(String(data: output.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) == "skill 0\n")
         }
-        for destination in destinations {
+        for (index, destination) in destinations.enumerated() {
             workspace.setManagedSkillDestination(destination, enabled: false)
+            try #require(workspace.lastError == nil)
+            for remaining in destinations.dropFirst(index + 1) {
+                try expectManifest(expected, at: workspace.managedSkillDestinationDirectory(for: remaining).resolvingSymlinksInPath())
+            }
         }
         try #require(workspace.lastError == nil)
         #expect(try manifest(at: workspace.managedSkillsDirectory) == expected)
@@ -169,6 +177,26 @@ struct AIAgentSkillSynchronizationSystemTests {
             try fileManager.moveItem(at: originals[index], to: root)
         }
         #expect(try roots.map { try manifest(at: $0) } == originalTrees)
+        workspace.synchronizeManagedSkills()
+        try #require(workspace.lastError == nil)
+        #expect(try roots.map { try manifest(at: $0) } == originalTrees)
+        for (index, destination) in destinations.enumerated() {
+            let backupDirectory = workspace.managedSkillBackupDirectory(for: destination)
+            let priorBackups = Set(try fileManager.contentsOfDirectory(at: backupDirectory, includingPropertiesForKeys: nil))
+            workspace.setManagedSkillDestination(destination, enabled: true)
+            try #require(workspace.lastError == nil)
+            #expect(store.state.skillSyncConfiguration.enabledDestinations == [destination])
+            let backups = try fileManager.contentsOfDirectory(at: backupDirectory, includingPropertiesForKeys: nil)
+            let original = try #require(backups.first { !priorBackups.contains($0) })
+            #expect(try manifest(at: original) == originalTrees[index])
+            try expectManifest(expected, at: roots[index].resolvingSymlinksInPath())
+            for other in roots.indices where other != index {
+                #expect(try manifest(at: roots[other]) == originalTrees[other])
+            }
+            workspace.setManagedSkillDestination(destination, enabled: false)
+            try #require(workspace.lastError == nil)
+            try fileManager.moveItem(at: original, to: roots[index])
+        }
         for root in roots {
             for name in try fileManager.contentsOfDirectory(atPath: root.path) {
                 for suffix in ["SKILL.md", "scripts/run.sh", "references/deep/guide.txt", ".resource"] {
@@ -187,6 +215,13 @@ struct AIAgentSkillSynchronizationSystemTests {
         let permissions: Int
         let digest: String?
         let link: String?
+    }
+
+    private func relativePath(from directory: URL, to target: URL) -> String {
+        let sourceComponents = directory.pathComponents
+        let targetComponents = target.pathComponents
+        let sharedCount = zip(sourceComponents, targetComponents).prefix { $0 == $1 }.count
+        return (Array(repeating: "..", count: sourceComponents.count - sharedCount) + targetComponents.dropFirst(sharedCount)).joined(separator: "/")
     }
 
     private func digest(at url: URL) throws -> String {

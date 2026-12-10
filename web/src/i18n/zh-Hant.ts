@@ -444,7 +444,8 @@ export const zhHant: SiteContent = {
           "查看取樣/重設時間和低額度提醒，瀏覽用量歷史或匯出 .xlsx。",
           "AI 監控顯示執行中的 Rakazo 桌面版機器人。即使桌面應用程式已關閉，Zisla 也會從本機原生安裝匯入已記錄的 token 用量，歸入 Pi。Grok Build 從 ~/.grok/sessions 匯入已完成輪次。兩者保留原日期和模型，重複掃描不重複計數。",
           "透過 zislactl 推送的狀態卡片會直接顯示在動態島的「首頁」，並可附帶快捷動作。使用 card-update 更新相同 ID 的卡片、card-list 列出有效卡片，或使用 card-remove 移除卡片。卡片會持續顯示，直到到期或移除。",
-          "在「設定 → AI → CLI 與 Skills」為支援版本檢查的已安裝 CLI 依需要開啟自動更新。在 Skills 中選擇同步目標與「符號連結」或「檔案複製」，使用「立即同步 Skills」更新副本。新設定預設關閉 CLI 自動更新和同步目標。"
+          "在「設定 → AI → CLI 與 Skills」為支援版本檢查的已安裝 CLI 依需要開啟自動更新。在 Skills 中選擇同步目標與「符號連結」或「檔案複製」，使用「立即同步 Skills」更新副本。新設定預設關閉 CLI 自動更新和同步目標。",
+          "Skills 同步目標涵蓋所有受管 Agent 的預設使用者目錄，各目標預設關閉。GLM Coding 共用 Claude Code（~/.claude/skills）。Grok 使用 ~/.grok/skills，OpenCode 使用 ~/.config/opencode/skills，Pi 使用 ~/.pi/agent/skills。"
         ],
         "shortcuts": "使用 AI 監控或設定，沒有固定全域快捷鍵。zislactl 使用文件中的命令列參數。",
         "permissions": "本機活動偵測讀取結構化狀態。額度檢查連接供應商；可選文字/錄影 AI 編輯使用所選模型或 CLI。",

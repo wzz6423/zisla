@@ -340,7 +340,8 @@ export const vi = createCatalog({
           "Xem thời điểm lấy mẫu/đặt lại và cảnh báo; mở lịch sử hoặc xuất .xlsx.",
           "Mục theo dõi AI hiển thị các bot Rakazo Desktop đang chạy. Zisla nhập lịch sử token đã lưu từ bản cài đặt gốc trên máy vào Pi kể cả khi đóng ứng dụng. Grok Build nhập các lượt hoàn tất từ ~/.grok/sessions. Ngày và mô hình gốc được giữ nguyên, không tính trùng khi quét lại.",
           "Thẻ trạng thái gửi qua zislactl hiển thị trực tiếp trên Trang chủ của đảo, kèm thao tác nhanh tùy chọn. Dùng card-update để cập nhật thẻ có cùng ID, card-list để liệt kê thẻ còn hiệu lực và card-remove để xóa thẻ. Thẻ hiển thị đến khi hết hạn hoặc bị xóa.",
-          "Trong Cài đặt → AI → CLI và Skills, bật tự động cập nhật cho các CLI đã cài có hỗ trợ kiểm tra phiên bản khi cần. Trong Skills, chọn đích đồng bộ và “Liên kết tượng trưng” hoặc “Sao chép tệp”; dùng “Đồng bộ Skills Ngay” để cập nhật các bản sao. Cấu hình mới tắt tự động cập nhật CLI và các đích đồng bộ."
+          "Trong Cài đặt → AI → CLI và Skills, bật tự động cập nhật cho các CLI đã cài có hỗ trợ kiểm tra phiên bản khi cần. Trong Skills, chọn đích đồng bộ và “Liên kết tượng trưng” hoặc “Sao chép tệp”; dùng “Đồng bộ Skills Ngay” để cập nhật các bản sao. Cấu hình mới tắt tự động cập nhật CLI và các đích đồng bộ.",
+          "Đích đồng bộ Skills bao gồm thư mục người dùng mặc định của mọi Agent được quản lý và mặc định đều tắt. GLM Coding dùng chung Claude Code (~/.claude/skills). Grok dùng ~/.grok/skills; OpenCode dùng ~/.config/opencode/skills; Pi dùng ~/.pi/agent/skills."
         ],
         "shortcuts": "Dùng bảng theo dõi hoặc Cài đặt, không cần phím toàn cục cố định. zislactl nhận tham số theo tài liệu.",
         "permissions": "Phát hiện cục bộ đọc trạng thái có cấu trúc. Hạn mức truy vấn nhà cung cấp; sửa bằng AI tùy chọn dùng mô hình hoặc CLI đã chọn.",
