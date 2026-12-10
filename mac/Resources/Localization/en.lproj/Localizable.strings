@@ -181,6 +181,7 @@
 /* Settings - AI */
 "AI 监控" = "AI Monitoring";
 "AI 进度与用量" = "AI Progress and Usage";
+"活动与用量监控" = "Activity and Usage Monitoring";
 "汇总桌面端与 CLI 工具的运行状态" = "Summarize desktop and CLI tool running status";
 "语音输入" = "Voice Input";
 "开启后可通过全局快捷键触发语音输入" = "Enable voice input via global hotkey";
@@ -4106,3 +4107,14 @@
 "人，已经按新的改好啦，我替你记着～" = "Human, updated and saved. I'll remember the new version.";
 "改动收好啦，需要时一眼就能找到～" = "Edits tucked away where you can spot them fast.";
 "人，新内容记牢啦，回头随时来翻看～" = "Human, got the new note locked in. Come look anytime.";
+"Claude Code / GLM Coding" = "Claude Code / GLM Coding";
+"Agents" = "Agents";
+"Gemini CLI" = "Gemini CLI";
+"Grok" = "Grok";
+"OpenCode" = "OpenCode";
+"Kimi Code" = "Kimi Code";
+"Qwen Code" = "Qwen Code";
+"Qoder CLI" = "Qoder CLI";
+"GitHub Copilot" = "GitHub Copilot";
+"DeepSeek Harness" = "DeepSeek Harness";
+"Pi" = "Pi";

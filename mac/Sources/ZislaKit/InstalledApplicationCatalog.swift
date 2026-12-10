@@ -30,11 +30,12 @@ public final class InstalledApplicationCatalog: @unchecked Sendable {
     private var directorySignatures: [String: DirectorySignature] = [:]
     private var updateHandler: (@MainActor ([InstalledApplication]) -> Void)?
     private var monitorTimer: DispatchSourceTimer?
+    private var generation: UInt64 = 0
     private let scanDirectories: [URL]
     private let scanQueue: DispatchQueue
 
     /// Interval between cheap directory-signature checks.
-    static let monitorInterval: TimeInterval = 30
+    static let monitorInterval: TimeInterval = 180
 
     struct DirectorySignature: Equatable {
         var modificationDate: Date?
@@ -81,17 +82,41 @@ public final class InstalledApplicationCatalog: @unchecked Sendable {
     public func start(onUpdate: @escaping @MainActor ([InstalledApplication]) -> Void) {
         lock.lock()
         updateHandler = onUpdate
+        guard monitorTimer == nil else {
+            lock.unlock()
+            return
+        }
+        let generation = generation
+        let timer = DispatchSource.makeTimerSource(queue: scanQueue)
+        timer.schedule(deadline: .now() + Self.monitorInterval + 45, repeating: Self.monitorInterval,
+                       leeway: .seconds(18))
+        timer.setEventHandler { [weak self] in
+            self?.scanIfNeeded(force: false, generation: generation)
+        }
+        timer.resume()
+        monitorTimer = timer
         lock.unlock()
-        startMonitorIfNeeded()
         scanQueue.async { [weak self] in
-            self?.scanIfNeeded(force: true)
+            self?.scanIfNeeded(force: true, generation: generation)
+        }
+    }
+
+    public func stop() {
+        lock.withLock {
+            generation &+= 1
+            monitorTimer?.cancel()
+            monitorTimer = nil
+            updateHandler = nil
+            applications.removeAll()
+            directorySignatures.removeAll()
         }
     }
 
     /// Requests a scan that skips work when the watched directories are unchanged.
     public func refresh() {
+        let generation = lock.withLock { self.generation }
         scanQueue.async { [weak self] in
-            self?.scanIfNeeded(force: false)
+            self?.scanIfNeeded(force: false, generation: generation)
         }
     }
 
@@ -114,23 +139,8 @@ public final class InstalledApplicationCatalog: @unchecked Sendable {
 
     // MARK: - Scanning
 
-    private func startMonitorIfNeeded() {
-        lock.lock()
-        guard monitorTimer == nil else {
-            lock.unlock()
-            return
-        }
-        let timer = DispatchSource.makeTimerSource(queue: scanQueue)
-        timer.schedule(deadline: .now() + Self.monitorInterval, repeating: Self.monitorInterval)
-        timer.setEventHandler { [weak self] in
-            self?.scanIfNeeded(force: false)
-        }
-        timer.resume()
-        monitorTimer = timer
-        lock.unlock()
-    }
-
-    private func scanIfNeeded(force: Bool) {
+    private func scanIfNeeded(force: Bool, generation: UInt64) {
+        guard lock.withLock({ self.generation == generation && monitorTimer != nil }) else { return }
         let directories = scanDirectories
         let signatures = Self.directorySignatures(for: directories)
         lock.lock()
@@ -140,12 +150,19 @@ public final class InstalledApplicationCatalog: @unchecked Sendable {
 
         let applications = Self.scanApplications(directories: directories)
         lock.lock()
+        guard self.generation == generation, monitorTimer != nil else {
+            lock.unlock()
+            return
+        }
         directorySignatures = signatures
         self.applications = applications
-        let handler = updateHandler
         lock.unlock()
-        if let handler {
-            Task { @MainActor in handler(applications) }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let handler = self.lock.withLock {
+                self.generation == generation && self.monitorTimer != nil ? self.updateHandler : nil
+            }
+            handler?(applications)
         }
     }
 

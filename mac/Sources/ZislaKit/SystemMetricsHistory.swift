@@ -179,6 +179,8 @@ public struct SystemMetricsHistoryStats: Equatable, Sendable {
 public protocol SystemMetricsHistoryPersisting: Sendable {
     /// Every stored sample, oldest first.
     func loadRecords() -> [SystemMetricsRecord]
+    /// Retained samples within inclusive bounds, oldest first, without pruning stored history.
+    func loadRecords(since start: Date?, through end: Date?, capacity: Int?) -> [SystemMetricsRecord]
     func loadStats(capacity: Int?) -> SystemMetricsHistoryStats?
     /// Stores one sample; a `nil` capacity keeps all samples.
     func appendRecord(_ record: SystemMetricsRecord, capacity: Int?)
@@ -186,6 +188,15 @@ public protocol SystemMetricsHistoryPersisting: Sendable {
 }
 
 extension SystemMetricsHistoryPersisting {
+    public func loadRecords(since start: Date?, through end: Date?, capacity: Int?) -> [SystemMetricsRecord] {
+        let records = loadRecords().sorted { $0.timestamp < $1.timestamp }
+        return records.suffix(capacity.map { max(1, $0) } ?? records.count).filter {
+            if let start, $0.timestamp < start { return false }
+            if let end, $0.timestamp > end { return false }
+            return true
+        }
+    }
+
     public func loadStats(capacity: Int?) -> SystemMetricsHistoryStats? {
         let records = loadRecords().sorted { $0.timestamp < $1.timestamp }
         let retained = records.suffix(capacity.map { max(1, $0) } ?? records.count)
@@ -238,6 +249,13 @@ public final class SystemMetricsHistoryDatabase: SystemMetricsHistoryPersisting,
         queue.sync {
             guard let database = connectionOrNil() else { return [] }
             return (try? readRecords(from: database)) ?? []
+        }
+    }
+
+    public func loadRecords(since start: Date?, through end: Date?, capacity: Int?) -> [SystemMetricsRecord] {
+        queue.sync {
+            guard let database = connectionOrNil() else { return [] }
+            return (try? readRecords(from: database, since: start, through: end, capacity: capacity)) ?? []
         }
     }
 
@@ -470,8 +488,27 @@ public final class SystemMetricsHistoryDatabase: SystemMetricsHistoryPersisting,
         )
     }
 
-    private func readRecords(from database: OpaquePointer) throws -> [SystemMetricsRecord] {
-        let fans = try readFans(from: database)
+    private func readRecords(
+        from database: OpaquePointer,
+        since start: Date? = nil,
+        through end: Date? = nil,
+        capacity: Int? = nil
+    ) throws -> [SystemMetricsRecord] {
+        var clauses: [String] = []
+        var bounds: [Double] = []
+        if let start {
+            clauses.append("timestamp >= ?")
+            bounds.append(start.timeIntervalSince1970)
+        }
+        if let end {
+            clauses.append("timestamp <= ?")
+            bounds.append(end.timeIntervalSince1970)
+        }
+        if let capacity {
+            clauses.append("timestamp IN (SELECT timestamp FROM metrics ORDER BY timestamp DESC LIMIT \(max(1, capacity)))")
+        }
+        let predicate = clauses.isEmpty ? "" : " WHERE " + clauses.joined(separator: " AND ")
+        let fans = try readFans(from: database, predicate: predicate, bounds: bounds)
         let statement = try prepare(
             """
             SELECT timestamp, cpu_usage, cpu_user, cpu_system, cpu_idle, cpu_temperature,
@@ -482,11 +519,15 @@ public final class SystemMetricsHistoryDatabase: SystemMetricsHistoryPersisting,
                    network_receive_bytes_per_second, network_send_bytes_per_second,
                    network_received_bytes, network_sent_bytes, battery_level, system_power_watts
             FROM metrics
+            \(predicate)
             ORDER BY timestamp ASC
             """,
             on: database
         )
         defer { sqlite3_finalize(statement) }
+        for (index, bound) in bounds.enumerated() {
+            try bind(bound, to: statement, index: Int32(index + 1), database: database)
+        }
 
         var records: [SystemMetricsRecord] = []
         rows: while true {
@@ -533,12 +574,19 @@ public final class SystemMetricsHistoryDatabase: SystemMetricsHistoryPersisting,
         return records
     }
 
-    private func readFans(from database: OpaquePointer) throws -> [Double: [Double]] {
+    private func readFans(
+        from database: OpaquePointer,
+        predicate: String,
+        bounds: [Double]
+    ) throws -> [Double: [Double]] {
         let statement = try prepare(
-            "SELECT timestamp, fan_index, rpm FROM metric_fans ORDER BY timestamp ASC, fan_index ASC",
+            "SELECT timestamp, fan_index, rpm FROM metric_fans\(predicate) ORDER BY timestamp ASC, fan_index ASC",
             on: database
         )
         defer { sqlite3_finalize(statement) }
+        for (index, bound) in bounds.enumerated() {
+            try bind(bound, to: statement, index: Int32(index + 1), database: database)
+        }
 
         var fans: [Double: [Double]] = [:]
         rows: while true {
@@ -772,6 +820,10 @@ public final class LazySystemMetricsHistoryPersistence: SystemMetricsHistoryPers
         database().loadRecords()
     }
 
+    public func loadRecords(since start: Date?, through end: Date?, capacity: Int?) -> [SystemMetricsRecord] {
+        database().loadRecords(since: start, through: end, capacity: capacity)
+    }
+
     public func loadStats(capacity: Int?) -> SystemMetricsHistoryStats? {
         database().loadStats(capacity: capacity)
     }
@@ -814,13 +866,13 @@ public final class SystemMetricsHistoryStore: @unchecked Sendable {
     }
 
     public var records: [SystemMetricsRecord] {
+        records(since: nil, through: nil)
+    }
+
+    public func records(since start: Date?, through end: Date?) -> [SystemMetricsRecord] {
         lock.lock()
         defer { lock.unlock() }
-        let loaded = persistence.loadRecords().sorted { $0.timestamp < $1.timestamp }
-        if let capacity {
-            return Array(loaded.suffix(capacity))
-        }
-        return loaded
+        return persistence.loadRecords(since: start, through: end, capacity: capacity)
     }
 
     public var stats: SystemMetricsHistoryStats {
@@ -1002,6 +1054,13 @@ public enum SystemMetricsHistorySeriesBuilder {
                 return record.timestamp >= start
             }
             .sorted { $0.timestamp < $1.timestamp }
+        return sections(sortedRecords: relevant, maximumPoints: maximumPoints)
+    }
+
+    static func sections(
+        sortedRecords relevant: [SystemMetricsRecord],
+        maximumPoints: Int
+    ) -> [SystemMetricsChartSection] {
         guard !relevant.isEmpty else { return [] }
 
         let buckets = makeBuckets(relevant, maximumPoints: max(2, maximumPoints))

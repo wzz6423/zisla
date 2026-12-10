@@ -7,6 +7,58 @@ import zstd
 @testable import ZislaKit
 
 struct AIUsageLogDetectorTests {
+    @Test
+    func monitorProviderConfigurationCannotEnableUnconfiguredLogRoots() throws {
+        let root = temporaryDirectory(named: "usage-provider-boundary")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let codex = root.appendingPathComponent("codex")
+        let claude = root.appendingPathComponent("claude")
+        try writeJSONL([codexTokenLine(timestamp: "2026-11-10T00:00:00Z", input: 100, output: 20)],
+                       to: codex.appendingPathComponent("session.jsonl"))
+        try writeJSONL([
+            #"{"type":"assistant","timestamp":"2026-11-10T00:00:00Z","message":{"id":"disabled","usage":{"input_tokens":40,"output_tokens":10}}}"#,
+        ], to: claude.appendingPathComponent("session.jsonl"))
+        let detector = AIUsageLogDetector(codexSessionsDirectory: codex, claudeProjectsDirectory: claude,
+                                          scanInterval: 0, enabledProviders: [.codex])
+        detector.configureEnabledProviders(Set(AIProvider.allCases))
+        #expect(try detector.usageSamples().map(\.provider) == [.codex])
+        detector.configureEnabledProviders([])
+        #expect(try detector.usageSamples().isEmpty)
+        detector.configureEnabledProviders(Set(AIProvider.allCases))
+        #expect(try detector.usageSamples().map(\.totalTokens) == [120])
+    }
+
+    @Test
+    func acknowledgedUsageReleasesSamplesAndRetainsIncrementalAndRewriteAccounting() throws {
+        let root = temporaryDirectory(named: "usage-acknowledgement")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("sessions/rollout-ack.jsonl")
+        let firstLine = codexTokenLine(timestamp: "2026-11-10T00:00:00Z", input: 100, output: 20)
+        try writeJSONL([firstLine], to: file)
+        let repository = AIStateRepository(directoryURL: root.appendingPathComponent("state"))
+        let detector = AIUsageLogDetector(codexSessionsDirectory: file.deletingLastPathComponent(), scanInterval: 0, enabledProviders: [.codex])
+        let first = try detector.usageSamples()
+        #expect(try detector.usageSamples() == first, "A failed persistence attempt must leave samples available for retry")
+        _ = try repository.recordDetectedUsage(first)
+        detector.usageDidPersist()
+        #expect(try detector.usageSamples().isEmpty)
+        try appendJSONL(codexTokenLine(timestamp: "2026-11-10T00:01:00Z", input: 150, output: 30), to: file)
+        let incremental = try detector.usageSamples()
+        #expect(incremental.map(\.totalTokens) == [60], "Acknowledgement must retain the previous cumulative token counters")
+        _ = try repository.recordDetectedUsage(incremental)
+        detector.usageDidPersist()
+        try writeJSONL([firstLine, codexTokenLine(timestamp: "2026-11-10T00:01:00Z", input: 180, output: 40)], to: file)
+        _ = try repository.recordDetectedUsage(detector.usageSamples())
+        detector.usageDidPersist()
+        let restarted = AIUsageLogDetector(codexSessionsDirectory: file.deletingLastPathComponent(), scanInterval: 0, enabledProviders: [.codex])
+        #expect(try repository.recordDetectedUsage(restarted.usageSamples()) == 0)
+        #expect(try repository.loadUsageHistory().usageSamples.reduce(0) { $0 + $1.totalTokens } == 220)
+        detector.configureEnabledProviders([])
+        #expect(try detector.usageSamples().isEmpty)
+        detector.configureEnabledProviders([.codex])
+        #expect(try repository.recordDetectedUsage(detector.usageSamples()) == 0)
+    }
+
     @Test(arguments: [false, true])
     func usageFilteringPreservesEscapedTypesAndIgnoresPayloadLookalikes(compressed: Bool) throws {
         let root = temporaryDirectory(named: "usage-record-filter")

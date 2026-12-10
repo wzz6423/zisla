@@ -101,20 +101,21 @@ struct IslandBubbleMorphTests {
     }
 
     @Test(arguments: IslandNotchBackground.allCases,
-          [(false, 0.72), (false, 1), (true, 0.72), (true, 1)] as [(Bool, CGFloat)])
+          [(NoticeSide.left, false, 0.72), (.left, false, 1), (.left, true, 0.72), (.left, true, 1),
+           (.right, false, 0.72), (.right, false, 1), (.right, true, 0.72), (.right, true, 1)] as [(NoticeSide, Bool, CGFloat)])
     func slotRendersSingleSharedMaterialWithReduceTransparencyFallback(
-        style: IslandNotchBackground, configuration: (Bool, CGFloat)
+        style: IslandNotchBackground, configuration: (NoticeSide, Bool, CGFloat)
     ) async {
-        let (reduceTransparency, progress) = configuration
+        let (side, reduceTransparency, progress) = configuration
         let size = CGSize(width: 120, height: 32)
         let notice = IslandNotice(id: "video-download-material", title: "Download", progress: 0.4)
         let presentation = CompactPillStatusPresentation(priority: .videoDownload, notice: notice, text: "")
-        let item = CollapsedIslandBubbles.Item(id: notice.id, presentation: presentation, side: .left, count: 2, width: 44)
+        let item = CollapsedIslandBubbles.Item(id: notice.id, presentation: presentation, side: side, count: 2, width: 44)
         let queue = SideNoticeQueue()
         var settings = FeatureSettings.default
         settings.islandNotchBackground = .black
 
-        let slot = CollapsedIslandBubbleSlot(progress: progress, side: .left, mainSize: size, item: item,
+        let slot = CollapsedIslandBubbleSlot(progress: progress, side: side, mainSize: size, item: item,
                                              settings: settings, queue: queue, notchBackground: style)
             .environment(\._accessibilityReduceTransparency, reduceTransparency)
             .frame(width: 230, height: 32)
@@ -130,6 +131,20 @@ struct IslandBubbleMorphTests {
 
         let views = descendants(host)
         let effects = views.compactMap { $0 as? NSVisualEffectView }
+        let expectedSurface = IslandBubbleMorph(side: side, mainSize: size, width: item.width, progress: progress)
+            .surfaceBounds.offsetBy(dx: 55, dy: 0)
+        let materialViews: [NSView]
+        if #available(macOS 26.0, *) {
+            materialViews = effects + views.compactMap { $0 as? NSGlassEffectView }
+        } else {
+            materialViews = effects
+        }
+        for material in materialViews {
+            let frame = material.convert(material.bounds, to: host)
+            #expect(abs(frame.minX - expectedSurface.minX) <= 0.5 && abs(frame.minY - expectedSurface.minY) <= 0.5
+                && abs(frame.width - expectedSurface.width) <= 0.5 && abs(frame.height - expectedSurface.height) <= 0.5,
+                "The native material must cover the capsule and bridge outside either edge of the main island")
+        }
         #expect(!window.isVisible, "The material fixture must remain offscreen")
         if reduceTransparency || style == .black {
             #expect(effects.isEmpty)

@@ -99,7 +99,7 @@ struct SettingsSearchTests {
         let settings = FeatureSettings(islandDisplaySettings: [
             "external": IslandDisplaySettings(mode: .pill, placement: IslandPlacement(mode: .custom)),
         ])
-        let titles: Set<String> = ["显示应用标识", "展示更多信息", "机器监控状态显示位置", "常驻额度信息"]
+        let titles: Set<String> = ["显示应用标识", "展示更多信息", "机器监控状态显示位置"]
         let connected = SettingsSearchIndex.items(settings: settings, displayCount: 2, displayIDs: ["built-in", "external"])
         #expect(titles.isSubset(of: Set(connected.map(\.title))))
         let disconnected = SettingsSearchIndex.items(settings: settings, displayCount: 2, displayIDs: ["built-in", "another"])
@@ -132,6 +132,7 @@ struct SettingsSearchTests {
         let settings = FeatureSettings(aiProgressEnabled: aiEnabled,
                                        aiAccountBalanceMonitoredProviders: [.coder, .trae, .zed], aiAccountBalanceQoderRegions: [.global, .china])
         let destinations: [(String, SettingsSearchAnchor)] = [
+            ("活动与用量监控", .group("活动与用量监控")),
             ("低额度提醒", .row("低额度提醒")),
             ("收起态额度样式", .row("收起态额度样式")),
             ("各供应商额度", .group("各供应商额度")),
@@ -187,20 +188,54 @@ struct SettingsSearchTests {
         }
     }
 
-    @Test(arguments: IslandLayoutStyle.allCases, IslandPlacementMode.allCases)
-    func pinnedQuotaSearchFollowsTheEffectiveIslandPlacement(style: IslandLayoutStyle, mode: IslandPlacementMode) {
-        var settings = FeatureSettings(aiAccountBalancePinnedInCustomIsland: true,
+    @Test(arguments: [(IslandLayoutStyle.notch, IslandPlacementMode.camera), (.notch, .custom), (.pill, .camera), (.pill, .custom)],
+          [false, true])
+    func pinnedQuotaSearchFollowsTheEffectiveIslandPlacement(placement: (IslandLayoutStyle, IslandPlacementMode),
+                                                             bubblesEnabled: Bool) {
+        let (style, mode) = placement
+        var settings = FeatureSettings(collapsedIslandBubblesEnabled: bubblesEnabled, aiAccountBalancePinnedInCustomIsland: true,
                                        aiAccountBalanceMonitoredProviders: [.codex], aiAccountBalanceDisplayedProviders: [.codex])
         settings.islandLayoutStyle = style
         settings.islandPlacement = IslandPlacement(mode: mode, edge: .left)
         let saved = settings
-        let visible = style == .pill && mode == .custom
+        let visible = (style == .pill && mode == .custom) || (bubblesEnabled && (style == .notch || mode == .camera))
         for key in ["常驻额度信息", "其他位置常驻额度"] {
             let matches = results(key, settings: settings)
-            #expect(matches.count == (visible ? 1 : 0), "Persistent quota settings require the selected custom pill placement")
+            #expect(matches.count == (visible ? 1 : 0), "Persistent quota settings require a supported island surface")
             #expect(matches.allSatisfy { $0.section == .ai && $0.anchor == .row("常驻额度信息") })
         }
         #expect(settings == saved)
+    }
+
+    @Test(arguments: [IslandDisplayMode.notch, .pill, .hidden], IslandPlacementMode.allCases)
+    func pinnedQuotaSearchUsesAnyConnectedSupportedDisplay(mode: IslandDisplayMode, placementMode: IslandPlacementMode) {
+        var settings = FeatureSettings(collapsedIslandBubblesEnabled: true, aiAccountBalancePinnedInCustomIsland: true,
+                                       islandLayoutStyle: .pill, islandDisplaySettings: [
+                                           "quota-display": IslandDisplaySettings(mode: mode,
+                                                                                  placement: IslandPlacement(mode: placementMode)),
+                                           "hidden-display": IslandDisplaySettings(mode: .hidden),
+                                       ], islandPlacement: IslandPlacement(mode: .custom))
+        let visible = mode == .notch || (mode == .pill && placementMode == .camera) || (mode == .pill && placementMode == .custom)
+        let items = SettingsSearchIndex.items(settings: settings, displayCount: 2,
+                                              displayIDs: ["quota-display", "hidden-display"])
+        #expect(items.contains { $0.title == "常驻额度信息" } == visible,
+                "A supported connected island exposes the quota setting, while hidden displays do not")
+        settings.islandDisplaySettings["quota-display"]?.mode = .hidden
+        #expect(!SettingsSearchIndex.items(settings: settings, displayCount: 2,
+                                           displayIDs: ["quota-display", "hidden-display"])
+                .contains { $0.title == "常驻额度信息" })
+    }
+
+    @Test(arguments: [false, true])
+    func pinnedQuotaSearchUsesGlobalSettingsForOneConnectedDisplay(supported: Bool) {
+        let settings = FeatureSettings(collapsedIslandBubblesEnabled: false, islandLayoutStyle: .pill,
+                                       islandDisplaySettings: ["saved-display": IslandDisplaySettings(
+                                           mode: .pill, placement: IslandPlacement(mode: supported ? .camera : .custom)
+                                       )],
+                                       islandPlacement: IslandPlacement(mode: supported ? .custom : .camera))
+        #expect(SettingsSearchIndex.items(settings: settings, displayCount: 1, displayIDs: ["saved-display"])
+            .contains { $0.title == "常驻额度信息" } == supported,
+            "One connected display must use the global placement instead of a saved multi-display override")
     }
 
     @Test(arguments: AppLanguage.allCases) @MainActor
@@ -442,7 +477,7 @@ struct SettingsSearchTests {
         #expect(results("界面语言", locale: .init(identifier: "en")).map(\.title) == ["界面语言"])
         #expect(results("general", locale: .init(identifier: "fr")).allSatisfy { $0.section == .general })
         #expect(Set(results("general", locale: .init(identifier: "fr")).map(\.title))
-            == ["界面语言", "界面外观", "显示器模式", "灵动岛展开材质", "灵动岛收起材质", "登录时启动"])
+            == ["界面语言", "界面外观", "显示器模式", "灵动岛展开材质", "灵动岛收起材质", "zisla风格", "登录时启动"])
     }
 
     @Test(arguments: AppLanguage.allCases)

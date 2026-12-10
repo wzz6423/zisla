@@ -766,6 +766,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     public var shelfDropPresetsEnabled: Bool
     public var shelfDropPresets: [ShelfDropPreset]
     public var aiProgressEnabled: Bool
+    public var aiMonitoredProviders: Set<AIProvider>
     public var downloaderEnabled: Bool
     public var calendarEnabled: Bool
     public var toolboxEnabled: Bool
@@ -1062,6 +1063,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         shelfDropPresetsEnabled: Bool = true,
         shelfDropPresets: [ShelfDropPreset] = [],
         aiProgressEnabled: Bool = true,
+        aiMonitoredProviders: Set<AIProvider> = Set(AIProvider.allCases),
         downloaderEnabled: Bool = true,
         calendarEnabled: Bool = true,
         toolboxEnabled: Bool = true,
@@ -1229,6 +1231,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.shelfDropPresetsEnabled = shelfDropPresetsEnabled
         self.shelfDropPresets = shelfDropPresets
         self.aiProgressEnabled = aiProgressEnabled
+        self.aiMonitoredProviders = aiMonitoredProviders
         self.downloaderEnabled = downloaderEnabled
         self.calendarEnabled = calendarEnabled
         self.toolboxEnabled = toolboxEnabled
@@ -1454,6 +1457,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case shelfDropPresetsEnabled
         case shelfDropPresets
         case aiProgressEnabled
+        case aiMonitoredProviders
         case downloaderEnabled
         case calendarEnabled
         case toolboxEnabled
@@ -1635,6 +1639,8 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         shelfDropPresetsEnabled = (try? container.decode(Bool.self, forKey: .shelfDropPresetsEnabled)) ?? defaults.shelfDropPresetsEnabled
         shelfDropPresets = (try? container.decode([ShelfDropPreset].self, forKey: .shelfDropPresets)) ?? defaults.shelfDropPresets
         aiProgressEnabled = try container.decodeIfPresent(Bool.self, forKey: .aiProgressEnabled) ?? defaults.aiProgressEnabled
+        aiMonitoredProviders = try container.decodeIfPresent([String].self, forKey: .aiMonitoredProviders)
+            .map { Set($0.compactMap(AIProvider.init(rawValue:))) } ?? defaults.aiMonitoredProviders
         downloaderEnabled = try container.decodeIfPresent(Bool.self, forKey: .downloaderEnabled) ?? defaults.downloaderEnabled
         calendarEnabled = try container.decodeIfPresent(Bool.self, forKey: .calendarEnabled) ?? defaults.calendarEnabled
         toolboxEnabled = try container.decodeIfPresent(Bool.self, forKey: .toolboxEnabled) ?? defaults.toolboxEnabled

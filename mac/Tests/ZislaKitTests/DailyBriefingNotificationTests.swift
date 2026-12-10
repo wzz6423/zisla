@@ -70,6 +70,37 @@ struct DailyBriefingNotificationTests {
         }
     }
 
+    @Test
+    func indexedDayCountDoesNotScanOlderReceiptHistory() throws {
+        try withDatabase { _, database in
+            let timestamp = start.timeIntervalSinceReferenceDate
+            try execute("""
+            CREATE INDEX notification_dates ON ZOBJECT (ZSTREAMNAME, ZVALUESTRING, ZSTARTDATE);
+            WITH RECURSIVE samples(sample) AS (
+                SELECT 1 UNION ALL SELECT sample + 1 FROM samples WHERE sample < 10000
+            )
+            INSERT INTO ZOBJECT
+            SELECT 'Receive', \(timestamp) - sample, NULL, '/notification/usage', 1 FROM samples;
+            INSERT INTO ZOBJECT VALUES
+                ('Receive', \(timestamp), NULL, '/notification/usage', 1),
+                ('Receive', \(timestamp + 30), NULL, '/notification/usage', 1),
+                ('Receive', \(timestamp + 60), NULL, '/notification/usage', 2);
+            """, in: database)
+            var remainingSteps = 5
+            try withUnsafeMutablePointer(to: &remainingSteps) { budget in
+                sqlite3_progress_handler(database, 1000, { context in
+                    let remaining = context!.assumingMemoryBound(to: Int.self)
+                    remaining.pointee -= 1
+                    return remaining.pointee < 0 ? 1 : 0
+                }, budget)
+                defer { sqlite3_progress_handler(database, 0, nil, nil) }
+
+                let count = try DailyBriefingScreenTimeReader.readNotificationCount(database, within: DateInterval(start: start, duration: 120))
+                #expect(count == 2)
+            }
+        }
+    }
+
     @Test(arguments: ["", "Click", "Clear"])
     func missingReceiptEvidenceStaysUnavailable(event: String) throws {
         try withDatabase { library, database in

@@ -461,11 +461,10 @@ public struct AIAgentSkillService: Sendable {
 
     public static var defaultRoots: [URL] {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        return [
-            home.appendingPathComponent(".codex/skills", isDirectory: true),
-            home.appendingPathComponent(".agents/skills", isDirectory: true),
-            home.appendingPathComponent(".claude/skills", isDirectory: true),
+        let destinations: [AgentSkillSyncDestination] = [
+            .codex, .agents, .claude, .gemini, .grok, .opencode, .kimi, .qwen, .qoder, .copilot, .dsh, .pi,
         ]
+        return destinations.map { home.appendingPathComponent($0.relativeDirectoryPath, isDirectory: true) }
     }
 }
 
@@ -1186,8 +1185,13 @@ public struct AIAgentCLIService: Sendable {
             standardInput: Data(prompt.utf8),
             environment: commandEnvironment,
             workingDirectoryURL: homeDirectory,
-            timeout: 300
+            timeout: 300,
+            maximumOutputBytes: 8 * 1_024 * 1_024,
+            maximumErrorBytes: 128 * 1_024
         )
+        guard !output.standardOutputTruncated else {
+            throw AIAgentCLIRelayError.failed(URLError(.dataLengthExceedsMaximum).localizedDescription)
+        }
         guard output.status == 0 else {
             throw AIAgentCLIRelayError.failed(AppLocalization.text("退出状态 %ld", Int(output.status)))
         }
@@ -1401,6 +1405,8 @@ public struct AIAgentProcessOutput: Sendable {
     public var standardOutput: Data
     public var standardError: String
     public var didTimeout: Bool
+    public var standardOutputTruncated = false
+    public var standardErrorTruncated = false
 }
 
 private struct InstalledNPMPackageMetadata: Decodable {
@@ -1446,16 +1452,20 @@ private final class AIAgentProcessCapture: @unchecked Sendable {
     private var error = Data()
     private var didTimeout = false
     private var cancelled = false
+    private var outputTruncated = false
+    private var errorTruncated = false
 
-    func setOutput(_ data: Data) {
+    func setOutput(_ value: (data: Data, truncated: Bool)) {
         lock.lock()
-        output = data
+        output = value.data
+        outputTruncated = value.truncated
         lock.unlock()
     }
 
-    func setError(_ data: Data) {
+    func setError(_ value: (data: Data, truncated: Bool)) {
         lock.lock()
-        error = data
+        error = value.data
+        errorTruncated = value.truncated
         lock.unlock()
     }
 
@@ -1477,10 +1487,14 @@ private final class AIAgentProcessCapture: @unchecked Sendable {
         return cancelled
     }
 
-    func values() -> (Data, Data, Bool) {
+    func takeValues() -> (Data, Data, Bool, Bool, Bool) {
         lock.lock()
-        defer { lock.unlock() }
-        return (output, error, didTimeout)
+        defer {
+            output = Data()
+            error = Data()
+            lock.unlock()
+        }
+        return (output, error, didTimeout, outputTruncated, errorTruncated)
     }
 }
 
@@ -1653,13 +1667,15 @@ public enum AIAgentProcessRunner {
         }
 
         guard !capture.wasCancelled() else { throw CancellationError() }
-        let (standardOutput, standardErrorData, didTimeout) = capture.values()
+        let (standardOutput, standardErrorData, didTimeout, outputTruncated, errorTruncated) = capture.takeValues()
         return AIAgentProcessOutput(
             status: channels.process.terminationStatus,
             standardOutput: standardOutput,
             standardError: String(decoding: standardErrorData, as: UTF8.self)
                 .trimmingCharacters(in: .whitespacesAndNewlines),
-            didTimeout: didTimeout
+            didTimeout: didTimeout,
+            standardOutputTruncated: outputTruncated,
+            standardErrorTruncated: errorTruncated
         )
     }
 
@@ -1682,22 +1698,24 @@ public enum AIAgentProcessRunner {
         try? channels.error.fileHandleForReading.close()
     }
 
-    private static func readLimited(_ handle: FileHandle, maximumBytes: Int, maximumTailBytes: Int = 0) -> Data {
+    private static func readLimited(_ handle: FileHandle, maximumBytes: Int, maximumTailBytes: Int = 0) -> (data: Data, truncated: Bool) {
         let limit = max(1, maximumBytes)
         let tailLimit = max(0, maximumTailBytes)
         var result = Data()
         var tail = Data()
+        var discarded = false
         while let chunk = try? handle.read(upToCount: 64 * 1024),
               !chunk.isEmpty {
             let prefixCount = min(chunk.count, limit - result.count)
             result.append(chunk.prefix(prefixCount))
+            if chunk.count > prefixCount { discarded = true }
             if tailLimit > 0 {
                 tail.append(chunk.dropFirst(prefixCount))
                 if tail.count > tailLimit { tail.removeFirst(tail.count - tailLimit) }
             }
         }
         result.append(tail)
-        return result
+        return (result, discarded)
     }
 }
 

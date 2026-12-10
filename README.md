@@ -36,7 +36,7 @@ Music: “Funkorama” by Kevin MacLeod · [CC BY 4.0](https://creativecommons.o
 
 ### Make AI work visible
 
-zisla monitors local activity from Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI, and other supported sources. It shows tasks, status, token trends, contribution heatmaps, and side notices.
+zisla monitors local activity from Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI, and other supported sources. It shows tasks, status, token trends, contribution heatmaps, and side notices. Provider activity and usage switches apply only to detected local agents. Turning off a provider stops its activity and usage collection; turning off AI monitoring stops its background work. Cursor usage uses an incremental 24-hour overlap, and bounded caches release temporary data.
 
 For tools without a stable local activity source, `zislactl` lets scripts, CI, and tool hooks report progress, usage, and notifications while keeping protocol state on this Mac. Settings can also detect, install, update, and remove common AI CLIs and manage local Skills. See the [CLI integration reference](mac/Docs/cli-reference.md) for providers and commands.
 
@@ -48,7 +48,7 @@ Status cards pushed via zislactl appear directly on the island’s Home tab, wit
 | --- | --- |
 | Downloads and documents | Video and audio downloads through `yt-dlp`; local PDF merge, split, rotate, crop, conversion, rendering, text export, watermarks, page numbers, encryption, unlock, and metadata editing. |
 | Focus and presentation | Pomodoro timer with one audible alert and a local notification when a session ends, keep-awake mode, idle-sleep prevention, screen and keyboard cleaning, teleprompter, and camera mirror. Timer names apply only to the current session and return to the default when it ends or is canceled. In the collapsed island, a sun means the display stays on and a laptop means idle sleep is blocked. Keep Display Awake disables the system sleep setting when turned on and re-enables it when turned off and no Timed Keep Awake session is active. When you quit zisla with this feature on, system sleep remains disabled. To restore normal sleep after reopening zisla, turn the feature on and then off. Settings → Features → Tools and monitoring. Turn on “Toolbox” if needed. “Timed Keep Awake” is on by default. Open Toolbox and click “Timed Keep Awake”. Set the duration and click “Start”. The default is 30 minutes. Check the time left in Toolbox. When you turn off “Keep Display Awake”, the timer still keeps the display on and prevents sleep while idle or with the lid closed. Click × to end it early, or wait for it to expire. Grant administrator approval if asked. The built-in display may turn off when the lid is closed. The timer restores any sleep setting it changed when it expires, is canceled, is switched off, or when you quit zisla if Keep Display Awake is off. |
-| System and battery | CPU, GPU, memory, disk, network, fan, and battery information, plus cleanup of caches and logs that are safe to remove. |
+| System and battery | CPU, GPU, memory, disk, network, fan, and battery information, plus cleanup of caches and logs that are safe to remove. History charts load the selected date range; exports retain the complete archive. |
 | Voice input | Global shortcuts for recording and transcription, optional local or remote transcript organization, and local voice history. |
 
 ### Current entry points and workflows
@@ -58,8 +58,8 @@ The island has 12 modules: Home, Handoff, Clipboard, AI monitoring, Keyboard sou
 - **Recording and creation:** Record a display, window, or region with optional system audio, microphone, and camera. Edit captions, zooms, portrait and voice effects across tracks, preview, then export video, GIF, Live Photo, or audio. Image tools offer 9 local operations; audio tools offer 27.
 - **Mixing and playback:** macOS 14.4+ supports per-app volume and mute. Choose audio output in the media area and player preferences in Settings.
 - **Desktop and meetings:** Dock and Command+Tab window previews, webpage/window/desktop context notes, a 10-minute meeting countdown, joining and linked notes. Shake while dragging files to reveal the shelf drop target.
-- **Daily briefing:** 8 templates, preview, manual or scheduled PNG export, selected metrics, and an independent save folder.
-- **AI accounts:** View supported account allowances, reset times, low-quota notices, and sampling times; export local token history as `.xlsx`. Antigravity’s Gemini and Claude/GPT pools have independent monitoring, display and alerts. Gemini App chat allowances use a web Cookie for the same Google account; Gemini CLI remains separate. AI monitoring shows running Rakazo Desktop bots. Zisla imports the native installation’s saved token usage under Pi even when the desktop app is closed. Grok Build imports completed turns from ~/.grok/sessions. Both retain original dates and models without counting repeated scans again.
+- **Daily briefing:** 8 templates, preview, manual or scheduled PNG export, selected metrics, and an independent save folder. Automatic export runs at the configured time and reuses existing system sampling events.
+- **AI accounts:** View supported account allowances, reset times, low-quota notices, and sampling times; export local token history as `.xlsx`. Antigravity’s Gemini and Claude/GPT pools have independent monitoring, display and alerts. Gemini App chat allowances use a web Cookie for the same Google account; Gemini CLI remains separate. AI monitoring shows running Rakazo Desktop bots. Zisla imports the native installation’s saved token usage under Pi even when the desktop app is closed. Grok Build imports completed turns from ~/.grok/sessions. Both retain original dates and models without counting repeated scans again. “Low quota alerts” are temporary and close automatically. To keep quota visible, enable “Persistent quota information” in Settings → AI. This option is available for custom-position islands, and for Notch Mode or Camera Position with “Collapsed Floating Islands” enabled. Persistent quota remains enabled when AI tasks finish.
 - **Quick Actions:** Popup actions use `Command+1` through `Command+0` in order. The additional default trigger for new configurations is `Command+N` for the first action. Upgrades retain saved shortcuts and cleared triggers. The default search engine is Yuanbao Search when the macOS region is mainland China and Google elsewhere. “Notify When macOS Cannot Open an App” is on by default and requires Accessibility permission.
 - **Drop Presets** — Drop Presets are on by default. Configure them in Settings → Info → Other → Shelf. Name a preset and choose Copy to Folder, Move to Folder, Move to Trash, ZIP, image conversion, image resizing, audio conversion, or LAN Transfer. Choose a destination folder for file output. Drop files onto the preset in the shelf or shake window, or select shelf files and click the preset. Move and Trash accept original files only. Trash asks for confirmation, and successful moves or trash operations remove the shelf references. Resizing reduces images proportionally to the chosen longest edge, keeps smaller images at their original size, and saves PNG. Audio conversion uses the selected format, with M4A as the default. LAN Transfer opens its sharing window. Click Start Sharing there to create the link. Existing destination files are preserved by numbering new filenames. Image conversion and resizing require libvips from Dependency Components. Audio conversion requires FFmpeg and ffprobe.
 - Click “Clear Shelf” on the shelf toolbar and confirm to remove all entries. Your original files stay in Finder.
@@ -68,7 +68,8 @@ The island has 12 modules: Home, Handoff, Clipboard, AI monitoring, Keyboard sou
 
 - Search island modules, feature switches, settings and tools from the keyboard. Command Palette is on by default. Manage its switch in Settings → Features → Window. Configure its shortcut and Apple Shortcuts on the last page in Settings → Info → Other. Saved choices and shortcuts are kept. The palette follows the island’s frosted or Liquid Glass setting, with a black top and a translucent bottom. [Command Palette](https://wzz6423.github.io/zisla/help.html?lang=en#guide-command-palette)
 
-- In Settings → AI → CLI and Skills, enable auto-updates for installed CLIs with supported version checks as needed. In Skills, select sync destinations and choose “Symlink” or “File copy”; use “Sync Skills Now” to refresh copies. CLI auto-updates and sync destinations are off in new configurations.
+- In Settings → AI → CLI and Skills, enable auto-updates for installed CLIs with supported version checks as needed. In Skills, select sync destinations and choose “Symlink” or “File copy”; use “Sync Skills Now” to refresh copies. CLI auto-updates and sync destinations are off in new configurations. The switches for sync destinations and discovered Skills are at the right edge of each row.
+- Skills sync targets cover every managed Agent’s default user directory and remain off by default. GLM Coding shares Claude Code (~/.claude/skills). Grok uses ~/.grok/skills; OpenCode uses ~/.config/opencode/skills; Pi uses ~/.pi/agent/skills.
 - In Settings → System Information, enable “Separate”, “Merged” (two rows), or both. “Combined Status Icon” groups battery, Wi-Fi and a live metric; click it to open system monitoring. Custom-position islands can show these icons instead of the menu bar.
 - In Settings → Network, enable an http, https, socks5 or socks5h proxy for AI CLI commands and update checks, dependency components and recommended-tool management, and media downloads. Connection status tests the proxy host and port.
 - After copying a shell command, choose “Run in Foreground” for Terminal or iTerm, or “Run in Background” for silent execution. Copying alone does not execute it. Foreground execution may request Automation access.
@@ -97,7 +98,7 @@ xattr -d com.apple.quarantine /Applications/zisla.app
 
 ### Update the app
 
-zisla updates itself through Sparkle however you installed it. A Homebrew install is the one case worth a note: `brew upgrade` replaces the app only when the installed copy really is older than the version in the tap, because Homebrew 5.1.6 and later read the version inside the app bundle — so Homebrew stays out of Sparkle's way without leaving a stale install behind. Naming the cask goes by the Homebrew install records instead, so it can put a Sparkle-updated app back on the tap version:
+zisla updates itself through Sparkle however you installed it. Automatic app and CLI version checks run daily through one shared CLI schedule. A Homebrew install is the one case worth a note: `brew upgrade` replaces the app only when the installed copy really is older than the version in the tap, because Homebrew 5.1.6 and later read the version inside the app bundle — so Homebrew stays out of Sparkle's way without leaving a stale install behind. Naming the cask goes by the Homebrew install records instead, so it can put a Sparkle-updated app back on the tap version:
 
 ```bash
 brew upgrade --cask zisla
@@ -115,6 +116,9 @@ swift run zisla
 ```
 
 The downloader requires `yt-dlp`; `ffmpeg` is optional. Office-to-PDF conversion requires LibreOffice or OpenOffice. Build, test, and packaging instructions are in the [macOS development guide](mac/README.md).
+
+
+Accessory batteries, the application catalog and calendars refresh every 180 seconds on staggered schedules. Care reminders use your chosen interval, 45 minutes by default, with wake and lock events instead of 30-second polling.
 
 ## Designed to stay out of the way
 
@@ -168,7 +172,7 @@ The [macOS guide](mac/README.md#permissions-and-privacy) documents the complete 
 
 | Document | Purpose |
 | --- | --- |
-| [macOS development guide](mac/README.md) | Modules, AI integration, dependencies, build, test, permissions, and system limitations. |
+| [macOS development guide](mac/README.md) | Modules, AI integration, builds, tests, debug/release performance recording to JSONL, permissions, and system limitations. |
 | [Website guide](web/README.md) | Local development, production builds, and current download links. |
 | [Launch film guide](promo/README.md) | Remotion preview, rendering, compositions, soundtracks, and asset licenses. |
 | [Architecture and performance design](mac/Docs/architecture.md) | Top-edge triggering, window behavior, concurrency, media, and download safety. |

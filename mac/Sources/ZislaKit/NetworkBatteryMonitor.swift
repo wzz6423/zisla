@@ -178,7 +178,8 @@ public final class NetworkBatteryMonitor: NSObject, ObservableObject {
     @Published public private(set) var devices: [NetworkBatteryDevice] = []
     @Published public private(set) var isScanning = false
 
-    nonisolated private static let refreshInterval: Duration = .seconds(60)
+    nonisolated static let refreshInterval: Duration = .seconds(180)
+    nonisolated private static let initialRefreshDelay: Duration = .seconds(15)
 
     private let accessoryReader: @Sendable () async -> [NetworkBatteryDevice]
     private var localDevices: [NetworkBatteryDevice] = []
@@ -215,16 +216,16 @@ public final class NetworkBatteryMonitor: NSObject, ObservableObject {
     public func start() {
         guard !isMonitoring else { return }
         isMonitoring = true
-        refresh()
         refreshLoop = Task { [weak self] in
+            do { try await Task.sleep(for: Self.initialRefreshDelay) } catch { return }
             while !Task.isCancelled {
+                guard self?.isMonitoring == true else { return }
+                self?.refresh()
                 do {
                     try await Task.sleep(for: Self.refreshInterval)
                 } catch {
                     return
                 }
-                guard !Task.isCancelled else { return }
-                self?.refresh()
             }
         }
     }

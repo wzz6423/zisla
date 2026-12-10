@@ -144,13 +144,19 @@ public struct DailyBriefingScreenTimeReader: Sendable {
         return ScreenTimeUsageInterval.normalized(intervals, within: range)
     }
 
-    private static func readNotificationCount(_ database: OpaquePointer?, within range: DateInterval) throws -> Int? {
-        // SUM preserves NULL when there is no local receipt history to establish coverage.
+    static func readNotificationCount(_ database: OpaquePointer?, within range: DateInterval) throws -> Int? {
         let query = """
-        SELECT SUM(CASE WHEN o.ZSTARTDATE >= ? AND o.ZSTARTDATE < ? THEN 1 ELSE 0 END)
+        SELECT COUNT(*),
+               EXISTS (
+                   SELECT 1
+                   FROM ZOBJECT receipt LEFT JOIN ZSOURCE source ON source.Z_PK = receipt.ZSOURCE
+                   WHERE receipt.ZSTREAMNAME = '/notification/usage' AND receipt.ZVALUESTRING = 'Receive'
+                     AND source.ZDEVICEID IS NULL AND typeof(receipt.ZSTARTDATE) IN ('integer', 'real')
+               )
         FROM ZOBJECT o LEFT JOIN ZSOURCE s ON s.Z_PK = o.ZSOURCE
         WHERE o.ZSTREAMNAME = '/notification/usage' AND o.ZVALUESTRING = 'Receive'
           AND s.ZDEVICEID IS NULL AND typeof(o.ZSTARTDATE) IN ('integer', 'real')
+          AND o.ZSTARTDATE >= ? AND o.ZSTARTDATE < ?
         """
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(database, query, -1, &statement, nil) == SQLITE_OK else {
@@ -160,7 +166,7 @@ public struct DailyBriefingScreenTimeReader: Sendable {
         sqlite3_bind_double(statement, 1, range.start.timeIntervalSinceReferenceDate)
         sqlite3_bind_double(statement, 2, range.end.timeIntervalSinceReferenceDate)
         guard sqlite3_step(statement) == SQLITE_ROW else { throw CocoaError(.fileReadCorruptFile) }
-        return sqlite3_column_type(statement, 0) == SQLITE_NULL ? nil : Int(sqlite3_column_int64(statement, 0))
+        return sqlite3_column_int(statement, 1) == 0 ? nil : Int(sqlite3_column_int64(statement, 0))
     }
 
     func readRemote(within range: DateInterval) throws -> [ScreenTimeUsageInterval] {

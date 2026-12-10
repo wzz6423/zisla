@@ -92,6 +92,8 @@ public final class AIAgentWorkspace: ObservableObject {
     private var cliRefreshTask: Task<Void, Never>?
     private var pendingCLICommandRuns: [CLICommandRun] = []
     private var runtimeEnabled = false
+    private var backgroundChecksEnabled = false
+    private var cliRefreshGeneration: UInt64 = 0
     private var skillRefreshGeneration = 0
     private var cancellables: Set<AnyCancellable> = []
 
@@ -131,18 +133,17 @@ public final class AIAgentWorkspace: ObservableObject {
     }
 
     /// Starts background work used by CLI management.
-    public func start() {
-        guard !runtimeEnabled else { return }
+    public func start(checksEnabled: Bool = false) {
         runtimeEnabled = true
-        Task { [weak self] in
-            await self?.refreshCLIs()
-        }
+        backgroundChecksEnabled = checksEnabled
         updateCLIAutoUpdateLoop()
     }
 
     /// Stops CLI management work while preserving user configuration.
     public func stop() {
         runtimeEnabled = false
+        backgroundChecksEnabled = false
+        cliRefreshGeneration &+= 1
         cliAutoUpdateTask?.cancel()
         cliAutoUpdateTask = nil
         cliCommandTask?.cancel()
@@ -261,25 +262,30 @@ public final class AIAgentWorkspace: ObservableObject {
         }
 
         isCheckingCLIs = true
+        cliRefreshGeneration &+= 1
+        let generation = cliRefreshGeneration
         let refreshTask = Task { [weak self] in
             guard let self else { return }
-            await self.performCLIRefresh()
+            await self.performCLIRefresh(generation: generation)
         }
         cliRefreshTask = refreshTask
         await refreshTask.value
+        guard generation == cliRefreshGeneration else { return }
         cliRefreshTask = nil
         isCheckingCLIs = false
         startNextCLICommandRunIfNeeded()
     }
 
-    private func performCLIRefresh() async {
+    private func performCLIRefresh(generation: UInt64) async {
         let statuses = await cliService.statuses()
+        guard !Task.isCancelled, generation == cliRefreshGeneration else { return }
         store.replaceCLIStatuses(statuses)
         async let registryUpdates = cliUpdateService.availableUpdates(for: statuses)
         async let managedUpdates = cliService.homebrewUpdates(for: statuses)
         async let checkedGrokUpdateState = cliService.grokUpdateState()
         var updates = await registryUpdates + managedUpdates
         let checkedState = await checkedGrokUpdateState
+        guard !Task.isCancelled, generation == cliRefreshGeneration else { return }
         if case let .updateAvailable(update) = checkedState {
             updates.append(update)
         }
@@ -343,17 +349,8 @@ public final class AIAgentWorkspace: ObservableObject {
     }
 
     public func managedSkillDestinationDirectory(for destination: AgentSkillSyncDestination) -> URL {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let root: URL
-        switch destination {
-        case .codex:
-            root = home.appendingPathComponent(".codex/skills", isDirectory: true)
-        case .claude:
-            root = home.appendingPathComponent(".claude/skills", isDirectory: true)
-        case .agents:
-            root = home.appendingPathComponent(".agents/skills", isDirectory: true)
-        }
-        return root
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(destination.relativeDirectoryPath, isDirectory: true)
     }
 
     @discardableResult
@@ -713,9 +710,13 @@ public final class AIAgentWorkspace: ObservableObject {
 
     private func updateCLIAutoUpdateLoop() {
         guard runtimeEnabled,
-              AgentCLIKind.managedCases.contains(where: { store.state.isCLIAutoUpdateEnabled(for: $0) }) else {
+              backgroundChecksEnabled || AgentCLIKind.managedCases.contains(where: { store.state.isCLIAutoUpdateEnabled(for: $0) }) else {
             cliAutoUpdateTask?.cancel()
             cliAutoUpdateTask = nil
+            cliRefreshGeneration &+= 1
+            cliRefreshTask?.cancel()
+            cliRefreshTask = nil
+            isCheckingCLIs = false
             return
         }
         guard cliAutoUpdateTask == nil else { return }
@@ -723,7 +724,7 @@ public final class AIAgentWorkspace: ObservableObject {
             while !Task.isCancelled {
                 await self?.refreshCLIs()
                 do {
-                    try await cliAutoUpdateSleep(.seconds(600))
+                    try await cliAutoUpdateSleep(.seconds(24 * 60 * 60))
                 } catch {
                     return
                 }

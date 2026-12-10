@@ -701,12 +701,38 @@ public enum AgentSkillSyncDestination: String, Codable, CaseIterable, Sendable {
     case codex
     case claude
     case agents
+    case gemini
+    case grok
+    case opencode
+    case kimi
+    case qwen
+    case qoder
+    case copilot
+    case dsh
+    case pi
 
     public var displayName: String {
         switch self {
         case .codex: "Codex"
-        case .claude: "Claude Code"
+        case .claude: "Claude Code / GLM Coding"
         case .agents: "Agents"
+        case .gemini: "Gemini CLI"
+        case .grok: "Grok"
+        case .opencode: "OpenCode"
+        case .kimi: "Kimi Code"
+        case .qwen: "Qwen Code"
+        case .qoder: "Qoder CLI"
+        case .copilot: "GitHub Copilot"
+        case .dsh: "DeepSeek Harness"
+        case .pi: "Pi"
+        }
+    }
+
+    public var relativeDirectoryPath: String {
+        switch self {
+        case .opencode: ".config/opencode/skills"
+        case .pi: ".pi/agent/skills"
+        default: ".\(rawValue)/skills"
         }
     }
 }

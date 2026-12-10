@@ -2,10 +2,79 @@ import CryptoKit
 import Foundation
 import SQLite3
 import Testing
+import ZislaCore
 
 @testable import ZislaKit
 
 struct ClipboardHistoryDatabaseDedupTests {
+    @Test(arguments: [ClipboardHistoryScope.all, .pinned, .history], [FileShelfCategory.all, .text, .image, .document])
+    func pageCountsShareOneScanWithoutChangingSearchScopeOrCategory(scope: ClipboardHistoryScope, category: FileShelfCategory) async throws {
+        let directory = try makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let trace = DedupQueryTrace()
+        let database = ClipboardHistoryDatabase(
+            storageURL: directory.appendingPathComponent("history.sqlite"),
+            connectionObserver: { trace.attach(to: $0) }
+        )
+        let matching = [
+            item(.text("first text"), time: 1),
+            item(.text("pinned text"), time: 2, pinned: true),
+            item(.image(Data([1])), time: 3),
+            item(.image(Data([2])), time: 4, pinned: true),
+        ].map { sample in
+            var sample = sample
+            sample.sourceApp = ClipboardSourceApp(bundleIdentifier: "test.needle", name: "Needle")
+            return sample
+        }
+        try await database.apply((matching + [item(.text("excluded"), time: 5)]).map { .upsert($0, capacity: nil) })
+        let scoped = matching.filter { sample in
+            switch scope {
+            case .all: true
+            case .pinned: sample.isPinned
+            case .history: !sample.isPinned
+            }
+        }
+        let expected = scoped.filter { category == .all || $0.category == category }.sorted {
+            $0.isPinned != $1.isPinned ? $0.isPinned : $0.lastCopiedAt > $1.lastCopiedAt
+        }
+        trace.reset()
+
+        let page = try await database.loadPage(scope: scope, searchText: " NEEDLE ", category: category, offset: 1, limit: 1)
+
+        #expect(page.items == Array(expected.dropFirst().prefix(1)))
+        #expect(page.totalCount == expected.count)
+        #expect(page.categoryCounts == Dictionary(grouping: scoped, by: \.category).mapValues(\.count))
+        #expect(trace.countQueries.count == 1, "A page must derive its total and all category counts from one scan")
+
+        trace.reset()
+        let empty = try await database.loadPage(scope: scope, searchText: "missing ' OR 1=1 --", category: category, offset: 0, limit: 1)
+        #expect(empty.items.isEmpty && empty.totalCount == 0 && empty.categoryCounts.isEmpty)
+        #expect(trace.countQueries.count == 1)
+    }
+
+    @Test
+    func previewTotalsIncludeUnknownStoredCategoriesWithoutLoadingEveryItem() async throws {
+        let directory = try makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("history.sqlite")
+        let trace = DedupQueryTrace()
+        let database = ClipboardHistoryDatabase(storageURL: url, connectionObserver: { trace.attach(to: $0) })
+        let oldest = item(.text("older value"), time: 1)
+        let newest = item(.text("newer value"), time: 2)
+        try await database.apply([oldest, newest].map { .upsert($0, capacity: nil) })
+        try execute("UPDATE clipboard_history SET content_category = 'future-category' WHERE id = '\(oldest.id.uuidString)'", at: url)
+        trace.reset()
+
+        let preview = try await database.loadRecentHistoryPreview(limit: 1)
+
+        #expect(preview.items == [newest])
+        #expect(preview.totalCount == 2)
+        #expect(preview.categoryCounts == [.text: 1])
+        #expect(trace.countQueries.count == 1)
+        let page = try await database.loadPage(scope: .all, searchText: "", category: .all, offset: 0, limit: 1)
+        #expect(page.totalCount == 2 && page.items == [newest])
+    }
+
     @Test(arguments: ["UTF-8", "UTF-16le", "UTF-16be"])
     func nullTextKeepsDistinctBytesIdentityAndPinAcrossRestart(encoding: String) async throws {
         let directory = try makeDirectory()
@@ -846,14 +915,17 @@ private final class DedupQueryTrace: @unchecked Sendable {
     private let lock = NSLock()
     private var captured: [Query] = []
     private var backfills: [Query] = []
+    private var counts: [Query] = []
     private var activeCursorUpdates = 0
     var queries: [Query] { lock.withLock { captured } }
     var backfillQueries: [Query] { lock.withLock { backfills } }
+    var countQueries: [Query] { lock.withLock { counts } }
     var activeCursorDigestUpdates: Int { lock.withLock { activeCursorUpdates } }
     func reset() {
         lock.withLock {
             captured.removeAll()
             backfills.removeAll()
+            counts.removeAll()
             activeCursorUpdates = 0
         }
     }
@@ -880,7 +952,8 @@ private final class DedupQueryTrace: @unchecked Sendable {
                 return 0
             }
             let isBackfill = sql.contains("WHERE content_type IN (0, 1, 2) AND content_digest IS NULL")
-            guard isBackfill || sql.contains("WHERE id <> ?") else { return 0 }
+            let isCount = sql.hasPrefix("SELECT") && sql.contains("COUNT(*)") && sql.contains("FROM clipboard_history")
+            guard isBackfill || isCount || sql.contains("WHERE id <> ?") else { return 0 }
             let query = Query(
                 sql: sql,
                 fullScanSteps: sqlite3_stmt_status(statement, SQLITE_STMTSTATUS_FULLSCAN_STEP, 1),
@@ -888,6 +961,7 @@ private final class DedupQueryTrace: @unchecked Sendable {
             )
             trace.lock.withLock {
                 if isBackfill { trace.backfills.append(query) }
+                else if isCount { trace.counts.append(query) }
                 else { trace.captured.append(query) }
             }
             return 0

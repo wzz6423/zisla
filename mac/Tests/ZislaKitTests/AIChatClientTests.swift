@@ -7,6 +7,23 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct AIChatClientTests {
+    @Test
+    func oversizedResponsesFailWithoutReturningPartialMessageText() async throws {
+        StubURLProtocol.reset()
+        StubURLProtocol.nextResponseBody = #"{"choices":[{"message":{"content":""#
+            + String(repeating: "x", count: 8 * 1_024 * 1_024) + #""}}]}"#
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel(); StubURLProtocol.reset() }
+        await #expect(throws: AIChatClientError.invalidResponse) {
+            try await AIChatClient(session: session).complete(
+                endpoint: .init(name: "Fixture", baseURL: "https://fixture.test/v1"),
+                model: "fixture", systemPrompt: "", messages: []
+            )
+        }
+    }
+
     @Test(arguments: AIEndpointKind.allCases)
     func localInferenceAllowsColdLoadingWithoutRequiringAKey(kind: AIEndpointKind) async throws {
         StubURLProtocol.reset()

@@ -37,25 +37,29 @@ struct AIProgressModuleView: View {
     }
 
     var body: some View {
-        ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 16) {
-                AIProgressUpperSectionLayout {
-                    runningTasks
-                    Hairline()
-                    usageSummary(endingAt: .now)
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
+        let balances = AIAccountBalanceSection(balances: monitor.accountBalances,
+                                               displayedProviders: displayedBalanceProviders, monitoredProviders: monitoredBalanceProviders,
+                                               language: language, monitoredAntigravityGroups: monitoredAntigravityGroups,
+                                               displayedAntigravityGroups: displayedAntigravityGroups,
+                                               monitoredGeminiSources: monitoredGeminiSources,
+                                               displayedGeminiSources: displayedGeminiSources)
+        GeometryReader { geometry in
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 16) {
+                    AIProgressUpperSectionLayout(maximumTaskHeight: balances.displayedBalances.isEmpty && selectedUsageDate == nil
+                                                 ? geometry.size.height : nil) {
+                        runningTasks
+                        Hairline()
+                        usageSummary(endingAt: .now)
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                    }
+                    balances
                 }
-                AIAccountBalanceSection(balances: monitor.accountBalances,
-                                        displayedProviders: displayedBalanceProviders, monitoredProviders: monitoredBalanceProviders,
-                                        language: language, monitoredAntigravityGroups: monitoredAntigravityGroups,
-                                        displayedAntigravityGroups: displayedAntigravityGroups,
-                                        monitoredGeminiSources: monitoredGeminiSources,
-                                        displayedGeminiSources: displayedGeminiSources)
+                .padding(.trailing, NSScroller.scrollerWidth(for: .mini, scrollerStyle: .overlay) + 1)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            .padding(.trailing, NSScroller.scrollerWidth(for: .mini, scrollerStyle: .overlay) + 1)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .thinScrollChrome(scrollerStyle: .overlay, softensEdges: true)
         }
-        .thinScrollChrome(scrollerStyle: .overlay, softensEdges: true)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
@@ -124,6 +128,7 @@ struct AIProgressModuleView: View {
                 .scrollIndicators(.visible)
                 .thinScrollChrome(visibleWhenScrollable: false, softensEdges: true)
                 .environment(\.defaultMinListRowHeight, 38)
+                .frame(idealHeight: CGFloat(activeTasks.count) * TaskProgressRow.height)
             }
         }
     }
@@ -131,6 +136,8 @@ struct AIProgressModuleView: View {
 }
 
 private struct AIProgressUpperSectionLayout: Layout {
+    var maximumTaskHeight: CGFloat?
+
     static var layoutProperties: LayoutProperties {
         var properties = LayoutProperties()
         properties.stackOrientation = .horizontal
@@ -141,8 +148,11 @@ private struct AIProgressUpperSectionLayout: Layout {
         let dividerWidth = subviews[1].sizeThatFits(.unspecified).width
         let width = proposal.replacingUnspecifiedDimensions().width
         let contentWidth = width - 24 - dividerWidth
-        return CGSize(width: width,
-                      height: subviews[2].sizeThatFits(ProposedViewSize(width: contentWidth * 0.52, height: nil)).height)
+        let usageHeight = subviews[2].sizeThatFits(ProposedViewSize(width: contentWidth * 0.52, height: nil)).height
+        let taskHeight = maximumTaskHeight.map {
+            min($0, subviews[0].sizeThatFits(ProposedViewSize(width: contentWidth * 0.48, height: nil)).height)
+        } ?? usageHeight
+        return CGSize(width: width, height: max(usageHeight, taskHeight))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -421,6 +431,7 @@ private extension AIUsageAnalytics.TokenAxisScale {
 }
 
 private struct TaskProgressRow: View {
+    static let height: CGFloat = 54
     var task: AIProgressTask
 
     var body: some View {
@@ -481,7 +492,7 @@ private struct TaskProgressRow: View {
                 statusContent
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 54, maxHeight: 54, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
         .padding(.horizontal, 2)
         .contentShape(Rectangle())
     }

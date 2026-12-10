@@ -87,16 +87,10 @@ public final class AIAccountBalanceNoticeController {
         }
     }
 
-    /// Camera quota accompanies active AI work; both placements retain explicit provider selection.
     private var pinnedBalances: [AIAccountBalance] {
         let screens = screenSnapshotProvider()
-        let hasCustomPlacement = screens.count > 1 && !settings.islandDisplaySettings.isEmpty
-            ? settings.supportsStatusIconsInIsland(on: screens.map(\.persistentID))
-            : settings.islandPlacement.mode == .custom
-        let hasBubblePlacement = !bubbleDisplaySettings.isEmpty
-            && (queue.left + queue.right).contains { $0.id.hasPrefix("ai-active-") }
-        guard settings.aiProgressEnabled, settings.sideNoticesEnabled,
-              (hasCustomPlacement && settings.aiAccountBalancePinnedInCustomIsland) || hasBubblePlacement else { return [] }
+        guard settings.aiProgressEnabled, settings.sideNoticesEnabled, settings.aiAccountBalancePinnedInCustomIsland,
+              settings.supportsPersistentAIAccountBalance(on: screens.map(\.persistentID)) else { return [] }
         return AIAccountBalanceCatalog.displayedBalances(balances,
                                                          monitoredProviders: settings.aiAccountBalanceMonitoredProviders,
                                                          displayedProviders: settings.aiAccountBalanceDisplayedProviders,
@@ -111,9 +105,7 @@ public final class AIAccountBalanceNoticeController {
         let resolved = screens.isEmpty ? [settings] : screens.compactMap {
             settings.islandSettings(for: $0, displayCount: screens.count)
         }
-        return resolved.filter {
-            $0.collapsedIslandBubblesEnabled && ($0.islandLayoutStyle == .notch || $0.islandPlacement.mode == .camera)
-        }
+        return resolved.filter { CollapsedIslandBubbles.isEnabled(in: $0) }
     }
 
     /// Polling retains the current account's reading; a changed summary gets time to reach its new tail.

@@ -68,7 +68,8 @@ public final class AIUsageLogDetector: AIUsageDetecting {
     public let maxBytesPerFile: Int
     public let maxSamplesPerFile: Int
 
-    private let enabledProviders: Set<AIProvider>
+    private var enabledProviders: Set<AIProvider>
+    private let initiallyEnabledProviders: Set<AIProvider>
     private let additionalLogFiles: [AIProvider: [URL]]
     private let fileManager: FileManager
     private let scanInterval: TimeInterval
@@ -131,7 +132,7 @@ public final class AIUsageLogDetector: AIUsageDetecting {
             ?? home.appendingPathComponent(".pi/agent/sessions", isDirectory: true)
         self.museSessionsDirectory = museSessionsDirectory ?? MuseUsageParser.defaultSessionsDirectory(home: home)
         self.qoderRoots = qoderRoots
-            ?? QoderSessionActivityDetector.defaultConfigRoots(home: home, fileManager: fileManager)
+            ?? (enabledProviders.contains(.coder) ? QoderSessionActivityDetector.defaultConfigRoots(home: home, fileManager: fileManager) : [])
         self.copilotUsageLogRoots = copilotUsageLogRoots ?? [
             home.appendingPathComponent(".copilot/logs", isDirectory: true),
             home.appendingPathComponent(".copilot/diagnostics", isDirectory: true),
@@ -149,6 +150,7 @@ public final class AIUsageLogDetector: AIUsageDetecting {
         self.maxSamplesPerFile = max(1, maxSamplesPerFile)
         self.scanInterval = max(0, scanInterval)
         self.enabledProviders = enabledProviders
+        self.initiallyEnabledProviders = enabledProviders
         self.additionalLogFiles = additionalLogFiles
         self.fileManager = fileManager
     }
@@ -190,6 +192,20 @@ public final class AIUsageLogDetector: AIUsageDetecting {
         }
 
         return uniqueSamples(samples)
+    }
+
+    public func usageDidPersist() {
+        for key in cache.keys {
+            cache[key]?.samples.removeAll(keepingCapacity: false)
+        }
+        lastScanAt = .distantPast
+    }
+
+    public func configureEnabledProviders(_ providers: Set<AIProvider>) {
+        let narrowed = initiallyEnabledProviders.intersection(providers)
+        guard enabledProviders != narrowed else { return }
+        enabledProviders = narrowed
+        lastScanAt = .distantPast
     }
 
     private func uniqueSamples(_ samples: [AIUsageSample]) -> [AIUsageSample] {

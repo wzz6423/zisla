@@ -5,6 +5,7 @@ import ZislaKit
 
 struct SkillManagementView: View {
     @ObservedObject var agent: AIAgentWorkspace
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var syncModeSelectionNamespace
     @State private var pendingUninstallSkill: AgentSkill?
@@ -154,12 +155,6 @@ struct SkillManagementView: View {
 
     private func destinationRow(_ destination: AgentSkillSyncDestination) -> some View {
         HStack(spacing: 7) {
-            Toggle("", isOn: Binding(
-                get: { agent.store.state.skillSyncConfiguration.enabledDestinations.contains(destination) },
-                set: { agent.setManagedSkillDestination(destination, enabled: $0) }
-            ))
-            .labelsHidden()
-            .toggleStyle(.switch)
             VStack(alignment: .leading, spacing: 1) {
                 Text(AppLocalization.text(destination.displayName))
                     .font(.system(size: 10, weight: .medium))
@@ -169,8 +164,16 @@ struct SkillManagementView: View {
                     .fitsSingleLine()
                     .truncationMode(.middle)
             }
+            .environment(\.layoutDirection, layoutDirection)
             Spacer(minLength: 0)
+            Toggle("", isOn: Binding(
+                get: { agent.store.state.skillSyncConfiguration.enabledDestinations.contains(destination) },
+                set: { agent.setManagedSkillDestination(destination, enabled: $0) }
+            ))
+            .labelsHidden()
+            .toggleStyle(.switch)
         }
+        .environment(\.layoutDirection, .leftToRight)
         .padding(.vertical, 4)
     }
 
@@ -182,9 +185,6 @@ struct SkillManagementView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(agent.store.state.skills) { skill in
                     HStack(spacing: 7) {
-                        Toggle("", isOn: skillEnabledBinding(skill.path))
-                            .labelsHidden()
-                            .toggleStyle(.switch)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(skill.name)
                                 .font(.system(size: 10))
@@ -196,6 +196,7 @@ struct SkillManagementView: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .environment(\.layoutDirection, layoutDirection)
                         Text(skill.path)
                             .font(.system(size: 9, design: .monospaced))
                             .foregroundStyle(.tertiary)
@@ -210,7 +211,11 @@ struct SkillManagementView: View {
                         .buttonStyle(.borderless)
                         .foregroundStyle(.secondary)
                         .help(AppLocalization.text("卸载 Skill"))
+                        Toggle("", isOn: skillEnabledBinding(skill.path))
+                            .labelsHidden()
+                            .toggleStyle(.switch)
                     }
+                    .environment(\.layoutDirection, .leftToRight)
                     .padding(.vertical, 2)
                 }
             }

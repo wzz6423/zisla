@@ -22,7 +22,10 @@ struct AIAgentModuleViewRefreshTests {
         let store = AIAgentStore(storageURL: directory.appendingPathComponent("state.json"),
                                  secretStore: DatabaseAIAgentSecretStore(storageURL: secretURL))
         defer { store.flushPendingChanges() }
-        store.replaceSkills([AgentSkill(name: "Fixture skill", path: directory.appendingPathComponent("SKILL.md").path,
+        let skillName = "مهارة"
+        let skillDescription = "وصف المهارة لاختبار محاذاة النص"
+        store.replaceSkills([AgentSkill(name: skillName, description: skillDescription,
+                                        path: directory.appendingPathComponent("SKILL.md").path,
                                         source: "fixture")])
         store.flushPendingChanges()
         let initialState = store.state
@@ -64,7 +67,20 @@ struct AIAgentModuleViewRefreshTests {
                 "Both destination rows and discovered skill entries must expose their native switches")
         for control in switches {
             #expect(abs(control.accessibilityFrame().height - reference.accessibilityFrame().height) < 0.5)
+            let frame = host.convert(panel.convertFromScreen(control.accessibilityFrame()), from: nil)
+            #expect(frame.maxX >= host.bounds.maxX - 12,
+                    "Skill switches must stay at the row's right edge in every layout direction")
         }
+        func textFrame(_ text: String) throws -> CGRect {
+            let object = try #require(controls.first { value($0, "accessibilityValue") as? String == text })
+            let element = try #require(object as? any NSAccessibilityElementProtocol)
+            return element.accessibilityFrame()
+        }
+        let nameFrame = try textFrame(skillName)
+        let descriptionFrame = try textFrame(skillDescription)
+        let alignmentDifference = language.isRightToLeft
+            ? nameFrame.maxX - descriptionFrame.maxX : nameFrame.minX - descriptionFrame.minX
+        #expect(abs(alignmentDifference) < 0.5, "Skill text must retain its language's natural leading alignment")
         #expect(store.state == initialState)
         #expect(!workspace.isCheckingCLIs && !workspace.isRunningCLICommands)
         #expect(!FileManager.default.fileExists(atPath: secretURL.path))

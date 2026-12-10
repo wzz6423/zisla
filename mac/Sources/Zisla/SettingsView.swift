@@ -8,6 +8,7 @@ struct SettingsView: View {
     @ObservedObject var model: AppModel
     private let petController: IslandPetController
     @ObservedObject private var settingsStore: FeatureSettingsStore
+    @ObservedObject private var aiMonitor: AIStateMonitor
     @ObservedObject private var clipboardAssistant: ClipboardAssistantController
     @ObservedObject private var immediateCleanup: ImmediateCleanupController
     @StateObject private var input: SettingsInput
@@ -52,6 +53,7 @@ struct SettingsView: View {
         self.petController = petController
         _input = StateObject(wrappedValue: input)
         _settingsStore = ObservedObject(wrappedValue: model.settingsStore)
+        _aiMonitor = ObservedObject(wrappedValue: model.aiMonitor)
         _clipboardAssistant = ObservedObject(wrappedValue: model.clipboardAssistant)
         _immediateCleanup = ObservedObject(wrappedValue: model.immediateCleanup)
         _aiUsageHistory = StateObject(wrappedValue: AIUsageHistoryController(monitor: model.aiMonitor))
@@ -90,6 +92,7 @@ struct SettingsView: View {
             launchAtLogin.refresh()
             model.refreshVoiceInputInputMonitoringAccess()
             model.refreshAssistantAccessibility()
+            model.aiMonitor.refreshAvailableProviders()
             ensureSelectionIsVisible()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -1817,10 +1820,29 @@ struct SettingsView: View {
     }
 
     private var aiAccountBalanceSettings: some View {
-        let websites = AIAccountBalanceWebsite.selected(for: settingsStore.settings.aiAccountBalanceMonitoredProviders,
+        let websites = AIAccountBalanceWebsite.selected(for: settingsStore.settings.aiAccountBalanceMonitoredProviders.intersection(aiMonitor.availableProviders),
                                                         qoderRegions: settingsStore.settings.aiAccountBalanceQoderRegions,
                                                         geminiSources: settingsStore.settings.aiAccountBalanceMonitoredGeminiSources)
         return settingsGroup("AI 进度与用量") {
+            DisclosureGroup(AppLocalization.text("活动与用量监控")) {
+                ForEach(AIProvider.allCases.filter { aiMonitor.availableProviders.contains($0) }, id: \.self) { provider in
+                    Toggle(AIAccountBalanceCatalog.providerName(provider), isOn: Binding(
+                        get: { settingsStore.settings.aiMonitoredProviders.contains(provider) },
+                        set: { enabled in
+                            if enabled {
+                                settingsStore.settings.aiMonitoredProviders.insert(provider)
+                            } else {
+                                settingsStore.settings.aiMonitoredProviders.remove(provider)
+                            }
+                        }
+                    ))
+                    .toggleStyle(.switch)
+                }
+            }
+            .padding(.leading, 30).padding(.trailing, 4).padding(.vertical, 10)
+            .settingsSearchAnchor(SettingsSearchAnchor.group(AppLocalization.string("活动与用量监控", locale: locale)))
+            .disabled(!settingsStore.settings.aiProgressEnabled)
+            rowDivider
             featureToggle("低额度提醒", detail: "", symbol: "gauge.with.dots.needle.67percent", keyPath: \.aiAccountBalanceNoticeEnabled)
                 .disabled(!model.settingsStore.settings.aiProgressEnabled
                     || !model.settingsStore.settings.sideNoticesEnabled)
@@ -1834,7 +1856,7 @@ struct SettingsView: View {
                 }
                 .labelsHidden().pickerStyle(.menu).keepsIntrinsicWidth()
             }
-            if supportsCustomIsland {
+            if settingsStore.settings.supportsPersistentAIAccountBalance(on: activityNoticeDisplays.map(\.persistentID)) {
                 rowDivider
                 featureToggle("常驻额度信息", detail: "", symbol: "pin", keyPath: \.aiAccountBalancePinnedInCustomIsland)
                     .disabled(!model.settingsStore.settings.aiProgressEnabled
@@ -1842,7 +1864,7 @@ struct SettingsView: View {
             }
             rowDivider
             DisclosureGroup(AppLocalization.text("各供应商额度")) {
-                ForEach(AIProvider.allCases, id: \.self) { provider in
+                ForEach(AIProvider.allCases.filter { aiMonitor.availableProviders.contains($0) }, id: \.self) { provider in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 14) {
                             if provider == .coder || provider == .antigravity || provider == .gemini {

@@ -51,7 +51,7 @@
 - `FocusModeStatusStore.Reader` 在文件标识、大小、修改时间和状态变更时间不变时复用已解析的 JSON。每次轮询仍按当前时间判断失效。 轮询期间，仅在可用状态改变时发布通知，状态不变的轮询不会触发应用界面刷新。
 - hook 写入的 AI 状态使用目录文件系统事件监听；各 AI 会话源定期比较最近本地会话或活动文件的 mtime/size，未变化时复用解析缓存。
 - 自动检测只读取判断任务状态所需的结构化事件、固定状态 marker 或活动元数据，不读取 prompt/answer 正文；任一 Provider 解析失败不会阻断其他 Provider。
-- AI 账户额度来自供应商独立采样。Antigravity 的 Gemini 与 Claude/GPT 额度保留各自的重置窗口和低额度提醒。Gemini App 普通对话额度使用同一 Google 账号保存的网站 Cookie 查询；Gemini CLI 保留本地 OAuth 来源。缺失额度不得估算。
+- AI 账户额度来自供应商独立采样。Antigravity 的 Gemini 与 Claude/GPT 额度保留各自的重置窗口和低额度提醒。Gemini App 普通对话额度使用同一 Google 账号保存的网站 Cookie 查询；Gemini CLI 保留本地 OAuth 来源。缺失额度不得估算。 「低额度提醒」是临时提示，到期自动收回。在「设置 → AI」主动开启「常驻额度信息」后，额度才会持续显示。此选项支持自定义位置的灵动岛，也支持开启「收起态浮岛」的刘海模式和摄像头位置。AI 任务结束后，常驻额度仍然启用。
 - 折叠延迟使用可取消 `Task` 和 generation token，旧任务不能隐藏重新展开的岛。
 - 隐藏态没有 `TimelineView`、60 Hz Timer 或持续动画提交。
 - 快捷操作的随记与剪贴板匹配（`ClipboardAssistantSavedContentMatcher`）仅在没有更高优先级识别类型命中时延迟执行，按设定优先级检索随记与 SQLite 剪贴板历史并排除完全相同的自匹配条目；后台静默访问系统「备忘录」前先校验已有自动化权限，避免后台复制触发授权弹窗或拉起备忘录，复制匹配结果时通过剪贴板 `changeCount` 抑制循环触发。

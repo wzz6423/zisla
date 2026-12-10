@@ -111,10 +111,17 @@ public struct AIChatClient: Sendable {
             body["reasoning_effort"] = localThinkingEnabled ? (effort ?? .medium).rawValue : "none"
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, response) = try await session.data(for: request)
+        let (bytes, response) = try await session.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw AIChatClientError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else {
             throw AIChatClientError.http(statusCode: http.statusCode)
+        }
+        let limit = 8 * 1_024 * 1_024
+        guard response.expectedContentLength <= limit else { throw AIChatClientError.invalidResponse }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < limit else { throw AIChatClientError.invalidResponse }
+            data.append(byte)
         }
         let content = try responseContent(data, protocolKind: protocolKind)
         let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)

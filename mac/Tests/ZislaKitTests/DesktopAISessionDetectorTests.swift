@@ -201,9 +201,49 @@ struct DesktopAISessionDetectorTests {
         #expect(samples.count == 1)
         #expect(samples[0].provider == .claude)
         #expect(samples[0].inputTokens == 80)
+        let gated = OrcaSessionActivityDetector(dataRoots: [root])
+        gated.configureEnabledProviders([])
+        #expect(try gated.usageSamples().isEmpty)
+        gated.configureEnabledProviders([.orca])
+        #expect(try gated.usageSamples() == samples)
         let repository = AIStateRepository(directoryURL: root.appendingPathComponent("zisla"))
         #expect(try repository.recordDetectedUsage(samples + direct) == 1)
         #expect(try repository.recordDetectedUsage(samples + direct) == 0)
+    }
+
+    @Test @MainActor
+    func orcaOnlyMonitorPersistsCustomAccountUsageWithOriginalProviderAndReleasesTheBatch() throws {
+        let root = try fixtureRoot(); defer { try? FileManager.default.removeItem(at: root) }
+        let home = root.appendingPathComponent("custom")
+        let transcript = home.appendingPathComponent("projects/example/session.jsonl")
+        try FileManager.default.createDirectory(at: transcript.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try (Data(#"{"type":"assistant","timestamp":"2030-07-10T12:00:00Z","message":{"id":"orca-only","model":"fixture-model","usage":{"input_tokens":10,"output_tokens":20}}}"#.utf8) + Data([10]))
+            .write(to: transcript)
+        let database = root.appendingPathComponent("agent-session-journal.db")
+        try execute("CREATE TABLE agent_session_records (session_id TEXT, record_json TEXT)", at: database)
+        var pinned = record()
+        pinned["accountHome"] = ["variable": "CLAUDE_CONFIG_DIR", "path": home.path]
+        try insertRecord(pinned, at: database)
+        let detector = OrcaSessionActivityDetector(dataRoots: [root])
+        let repository = AIStateRepository(directoryURL: root.appendingPathComponent("zisla"))
+        let monitor = AIStateMonitor(directoryURL: repository.directoryURL, activityDetectors: [],
+                                     usageDetectors: [detector], availableProviders: [.orca], environment: [:])
+        defer { monitor.stop() }
+        monitor.configureMonitoredProviders([])
+        monitor.reload(includeUsageSamples: false)
+        #expect(try repository.loadUsageHistory().usageSamples.isEmpty)
+
+        monitor.configureMonitoredProviders([.orca])
+        monitor.reload(includeUsageSamples: false)
+        let history = try repository.loadUsageHistory()
+        #expect(history.modelUsageSamples.map(\.provider) == [.claude])
+        #expect(history.usageSamples.map(\.totalTokens) == [30])
+        #expect(try detector.usageSamples().isEmpty, "The Orca source must forward acknowledgement to its log readers")
+        monitor.reload(includeUsageSamples: false)
+        #expect(try repository.loadUsageHistory() == history)
+        monitor.configureMonitoredProviders([])
+        monitor.reload(includeUsageSamples: false)
+        #expect(try repository.loadUsageHistory() == history, "Disabling the source must preserve recorded history")
     }
 
     @Test func explicitTranscriptFilesHonorProviderFilterOutsideDefaultTree() throws {

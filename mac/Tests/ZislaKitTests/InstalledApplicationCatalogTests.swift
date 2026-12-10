@@ -118,6 +118,7 @@ struct InstalledApplicationCatalogTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         try Self.makeBundle(named: "Hello", bundleIdentifier: "com.example.hello", in: directory)
         let catalog = InstalledApplicationCatalog(scanDirectories: [directory])
+        defer { catalog.stop() }
         let counter = SnapshotCounter()
 
         catalog.start { applications in
@@ -132,6 +133,31 @@ struct InstalledApplicationCatalogTests {
         #expect(InstalledApplicationCatalog.application(
             named: "hello", in: catalog.currentApplications
         )?.bundleIdentifier == "com.example.hello")
+    }
+
+    @Test @MainActor
+    func stopClearsPublishedStateAndRejectsQueuedScanUntilRestart() async throws {
+        let directory = try Self.makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try Self.makeBundle(named: "Restart", bundleIdentifier: "com.example.restart", in: directory)
+        let queue = DispatchQueue(label: "zisla-app-catalog-lifecycle-test")
+        let catalog = InstalledApplicationCatalog(scanDirectories: [directory], scanQueue: queue)
+        defer { catalog.stop() }
+        queue.suspend()
+        catalog.start { _ in Issue.record("Stopped catalog published an obsolete scan") }
+        catalog.stop()
+        #expect(catalog.currentApplications.isEmpty)
+        queue.resume()
+        var snapshots: [[InstalledApplication]] = []
+        catalog.start { snapshots.append($0) }
+        await withCheckedContinuation { continuation in queue.async { continuation.resume() } }
+        for _ in 0..<100 where snapshots.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(snapshots.count == 1)
+        #expect(snapshots.first?.map(\.bundleIdentifier) == ["com.example.restart"])
+        catalog.stop()
+        #expect(catalog.currentApplications.isEmpty)
     }
 
     private actor SnapshotCounter {

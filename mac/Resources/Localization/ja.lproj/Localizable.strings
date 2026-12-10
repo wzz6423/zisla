@@ -172,6 +172,7 @@
 /* Settings - AI */
 "AI 监控" = "AIモニタリング";
 "AI 进度与用量" = "AI進捗と使用量";
+"活动与用量监控" = "アクティビティと使用量の監視";
 "汇总桌面端与 CLI 工具的运行状态" = "デスクトップとCLIツールの実行状態を集約";
 "语音输入" = "音声入力";
 "开启后可通过全局快捷键触发语音输入" = "グローバルショートカットで音声入力をトリガー";
@@ -4105,3 +4106,14 @@
 "未找到可识别区域" = "認識できる領域が見つかりません";
 "已识别 %ld 个区域" = "%ld 個の領域を検出しました";
 "区域识别失败：%@" = "領域の検出に失敗しました：%@";
+"Claude Code / GLM Coding" = "Claude Code / GLM Coding";
+"Agents" = "Agents";
+"Gemini CLI" = "Gemini CLI";
+"Grok" = "Grok";
+"OpenCode" = "OpenCode";
+"Kimi Code" = "Kimi Code";
+"Qwen Code" = "Qwen Code";
+"Qoder CLI" = "Qoder CLI";
+"GitHub Copilot" = "GitHub Copilot";
+"DeepSeek Harness" = "DeepSeek Harness";
+"Pi" = "Pi";

@@ -184,6 +184,7 @@ public struct HeadphoneConnection: Equatable, Sendable, Identifiable {
 
 @MainActor
 public final class AudioOutputDeviceService: ObservableObject {
+    nonisolated static let batteryRefreshInterval: Duration = .seconds(180)
     @Published public private(set) var devices: [AudioOutputDevice] = []
     @Published public private(set) var selectedDeviceID: UInt32?
     @Published public private(set) var selectedDevice: AudioOutputDevice?
@@ -209,7 +210,7 @@ public final class AudioOutputDeviceService: ObservableObject {
         await AudioOutputDeviceService.readBluetoothConnection(for: $0)
     }
     private var batteryRefreshDelay: @Sendable () async throws -> Void = {
-        try await Task.sleep(for: .seconds(60))
+        try await Task.sleep(for: AudioOutputDeviceService.batteryRefreshInterval)
     }
 
     public init() {}
@@ -218,7 +219,7 @@ public final class AudioOutputDeviceService: ObservableObject {
         outputSnapshot: @escaping () -> (devices: [AudioOutputDevice], selectedID: UInt32?),
         bluetoothConnectionReader: @escaping @Sendable ([String]) async -> [String: HeadphoneBluetoothProfile],
         batteryRefreshDelay: @escaping @Sendable () async throws -> Void = {
-            try await Task.sleep(for: .seconds(60))
+            try await Task.sleep(for: AudioOutputDeviceService.batteryRefreshInterval)
         }
     ) {
         self.outputSnapshot = outputSnapshot

@@ -14,8 +14,8 @@ struct UserCareServiceTests {
         defer { service.stop() }
         service.apply(settings: FeatureSettings(userCareEnabled: true, userCareReminderInterval: interval))
         let timer = try #require(fixture.timers.first)
-        #expect(timer.timeInterval == min(30, interval))
-        #expect(timer.tolerance == (interval <= 30 ? 0 : 5))
+        #expect(timer.timeInterval == interval)
+        #expect(timer.tolerance == 0)
         fixture.uptime = interval - 0.001
         service.refresh()
         #expect(fixture.presentedReminder == nil)
@@ -64,7 +64,8 @@ struct UserCareServiceTests {
         defer { service.stop() }
         service.apply(settings: FeatureSettings(userCareEnabled: true, userCareReminderInterval: 31))
         let timer = try #require(fixture.timers.first)
-        #expect(timer.tolerance == 1)
+        #expect(timer.timeInterval == 31)
+        #expect(timer.tolerance == 0)
         fixture.uptime = 30
         let before = Date()
         fixture.callbacks[0](timer)
@@ -165,7 +166,7 @@ struct UserCareServiceTests {
         service.apply(settings: FeatureSettings(userCareEnabled: true, petEnabled: false))
         #expect(fixture.presentedReminder == nil)
         #expect(fixture.timers.count == 1)
-        #expect(fixture.timers[0].timeInterval == 30)
+        #expect(fixture.timers[0].timeInterval == UserCareInterval.defaultSeconds)
         #expect(fixture.workspace.handlers.count == 6)
         #expect(fixture.distributed.handlers.count == 2)
         fixture.uptime += 2_699
@@ -478,6 +479,59 @@ struct UserCareServiceTests {
         #expect(fixture.presentedReminder == nil)
     }
 
+    @Test
+    func naturalIdleBoundaryUsesOneTimerAndInputStartsANewFullInterval() throws {
+        let fixture = UserCareFixture()
+        let service = fixture.makeService()
+        defer { service.stop() }
+        service.apply(settings: FeatureSettings(userCareEnabled: true))
+        let timer = try #require(fixture.timers.first)
+        let before = Date()
+        service.recordInteraction()
+        let after = Date()
+        assertDeadline(timer, delay: 300, before: before, after: after)
+        let reads = fixture.reads
+        fixture.uptime = 60
+        for _ in 0..<1_000 { fixture.inputHandlers[0]() }
+        #expect(fixture.reads == reads, "Mouse movement must only update the idle deadline")
+        #expect(fixture.timers.count == 1)
+        fixture.uptime = 360
+        fixture.activity?.idleSeconds = 300
+        fixture.callbacks[0](timer)
+        #expect(fixture.presentedReminder == nil)
+        #expect(timer.fireDate.timeIntervalSinceNow > UserCareInterval.maximumSeconds)
+        fixture.uptime = 1_000
+        fixture.activity?.idleSeconds = 0
+        fixture.inputHandlers[0]()
+        fixture.uptime = 2_700
+        fixture.callbacks[0](timer)
+        #expect(fixture.presentedReminder == nil, "A natural break must erase the original work deadline")
+        fixture.uptime = 3_700
+        fixture.callbacks[0](timer)
+        #expect(fixture.presentedReminder != nil)
+        #expect(fixture.timers.count == 1)
+    }
+
+    @Test
+    func disabledInputObservationCannotReadOrRearmTheService() {
+        let fixture = UserCareFixture()
+        let service = fixture.makeService()
+        service.apply(settings: FeatureSettings(userCareEnabled: true))
+        service.apply(settings: FeatureSettings(userCareEnabled: false))
+        #expect(fixture.inputCancellations == 1)
+        let reads = fixture.reads
+        fixture.uptime = 10_000
+        fixture.inputHandlers[0]()
+        #expect(fixture.reads == reads)
+        #expect(fixture.timers.count == 1)
+        service.apply(settings: FeatureSettings(userCareEnabled: true))
+        let restartedReads = fixture.reads
+        fixture.inputHandlers[0]()
+        #expect(fixture.reads == restartedReads)
+        service.stop()
+        #expect(fixture.inputCancellations == 2)
+    }
+
     private func assertDeadline(_ timer: Timer, delay: TimeInterval, before: Date, after: Date) {
         #expect(timer.fireDate.timeIntervalSince(before) >= delay - 0.000_01)
         #expect(timer.fireDate.timeIntervalSince(after) <= delay + 0.000_01)
@@ -504,6 +558,8 @@ private final class UserCareFixture {
     var timers: [Timer] = []
     var callbacks: [@Sendable (Timer) -> Void] = []
     var timerSetupDelay: TimeInterval = 0
+    var inputHandlers: [() -> Void] = []
+    var inputCancellations = 0
     var timeZone = TimeZone(secondsFromGMT: 0)!
     var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -540,6 +596,10 @@ private final class UserCareFixture {
                 self.callbacks.append(callback)
                 self.uptime += self.timerSetupDelay
                 return timer
+            },
+            observeInput: { handler in
+                self.inputHandlers.append(handler)
+                return { self.inputCancellations += 1 }
             }
         )
     }

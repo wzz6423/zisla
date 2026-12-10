@@ -171,6 +171,7 @@
 /* Settings - AI */
 "AI 监控" = "مراقبة AI";
 "AI 进度与用量" = "تقدم واستخدام AI";
+"活动与用量监控" = "مراقبة النشاط والاستخدام";
 "汇总桌面端与 CLI 工具的运行状态" = "ملخص حالة تشغيل العميل المكتبي وأدوات CLI";
 "语音输入" = "الإدخال الصوتي";
 "开启后可通过全局快捷键触发语音输入" = "تفعيل الإدخال الصوتي عبر اختصار لوحة المفاتيح العام";
@@ -4103,3 +4104,14 @@
 "未找到可识别区域" = "لم يتم العثور على مناطق قابلة للتعرّف";
 "已识别 %ld 个区域" = "تم التعرّف على %ld منطقة";
 "区域识别失败：%@" = "فشل التعرّف على المناطق: %@";
+"Claude Code / GLM Coding" = "Claude Code / GLM Coding";
+"Agents" = "Agents";
+"Gemini CLI" = "Gemini CLI";
+"Grok" = "Grok";
+"OpenCode" = "OpenCode";
+"Kimi Code" = "Kimi Code";
+"Qwen Code" = "Qwen Code";
+"Qoder CLI" = "Qoder CLI";
+"GitHub Copilot" = "GitHub Copilot";
+"DeepSeek Harness" = "DeepSeek Harness";
+"Pi" = "Pi";

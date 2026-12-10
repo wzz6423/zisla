@@ -20,6 +20,7 @@ struct DailyBriefingActivityIntegrationTests {
                                     return .init(date: date, applicationID: "fixture", applicationName: "Fixture", category: .work, isActive: false, isListening: false)
                                 },
                                 typing: { _ in nil }, readScreenTime: { _ in .init() },
+                                observeInput: { _ in {} }, idleSeconds: { 0 },
                                 export: { report, _, _, directory in export(report); return directory.appendingPathComponent("fixture.png") })
     }
 

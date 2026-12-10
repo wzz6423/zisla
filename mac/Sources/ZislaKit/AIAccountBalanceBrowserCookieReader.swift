@@ -103,6 +103,7 @@ struct AIAccountBalanceBrowserCookieReader: Sendable {
         guard !firefox || (0...17).contains(version) else { throw AIAccountBalanceBrowserCookieError.invalidData }
         var cookies: [AIAccountBalanceBrowserCookie] = []
         var count = 0
+        var chromiumPassword: String?
         while true {
             let result = sqlite3_step(statement)
             if result == SQLITE_DONE { return cookies }
@@ -123,10 +124,17 @@ struct AIAccountBalanceBrowserCookieReader: Sendable {
             guard cookie.applies(to: website, now: time) else { continue }
             let encryptedIndex = firefox ? nil : index("encrypted_value")
             if let encryptedIndex, sqlite3_column_bytes(statement, encryptedIndex) > 0 {
-                guard let account = source.keychainAccount else { throw AIAccountBalanceBrowserCookieError.unsupportedBrowser }
-                guard let data = try keychainRead(account + " Safe Storage", account),
-                      let password = String(data: data, encoding: .utf8), !password.isEmpty else {
-                    throw AIAccountBalanceBrowserCookieError.accessFailed
+                let password: String
+                if let cachedPassword = chromiumPassword {
+                    password = cachedPassword
+                } else {
+                    guard let account = source.keychainAccount else { throw AIAccountBalanceBrowserCookieError.unsupportedBrowser }
+                    guard let data = try keychainRead(account + " Safe Storage", account),
+                          let credential = String(data: data, encoding: .utf8), !credential.isEmpty else {
+                        throw AIAccountBalanceBrowserCookieError.accessFailed
+                    }
+                    chromiumPassword = credential
+                    password = credential
                 }
                 let size = Int(sqlite3_column_bytes(statement, encryptedIndex))
                 guard size <= 32 * 1_024, let bytes = sqlite3_column_blob(statement, encryptedIndex),

@@ -107,9 +107,9 @@
 	<key>SURequireSignedFeed</key>
 	<true/>
 	<key>SUScheduledCheckInterval</key>
-	<integer>600</integer>
+	<integer>86400</integer>
 	<key>SUScheduledImpatientCheckInterval</key>
-	<integer>3600</integer>
+	<integer>86400</integer>
 	<key>SUVerifyUpdateBeforeExtraction</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>

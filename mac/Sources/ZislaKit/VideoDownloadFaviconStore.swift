@@ -18,9 +18,15 @@ public struct VideoDownloadFaviconURLSessionFetcher: VideoDownloadFaviconFetchin
         var request = URLRequest(url: url)
         request.timeoutInterval = 8
         request.httpShouldHandleCookies = false
-        let (data, response) = try await session.data(for: request)
+        let (bytes, response) = try await session.bytes(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw VideoDownloadFaviconError.badResponse
+        }
+        guard response.expectedContentLength <= 512 * 1024 else { throw VideoDownloadFaviconError.tooLarge }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < 512 * 1024 else { throw VideoDownloadFaviconError.tooLarge }
+            data.append(byte)
         }
         return data
     }
@@ -63,28 +69,51 @@ public actor VideoDownloadFaviconStore {
     private let fetcher: any VideoDownloadFaviconFetching
     private let directory: URL
     private let fileManager: FileManager
+    private let maximumMemoryEntries: Int
+    private let maximumDiskEntries: Int
+    private let missLifetime: TimeInterval
+    private let now: @Sendable () -> Date
     private var memoryCache: [String: Data] = [:]
+    private var accessOrder: [String] = []
     private(set) var pendingRequests: [String: Task<Data?, Never>] = [:]
     /// Records domains with no icon in a negative cache to avoid three failed requests on every download.
-    private var knownMisses: Set<String> = []
+    private var knownMisses: [String: Date] = [:]
 
     public init(
         fetcher: any VideoDownloadFaviconFetching = VideoDownloadFaviconURLSessionFetcher(),
         directory: URL = AppPaths.favicons,
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
+        maximumMemoryEntries: Int = 128,
+        maximumDiskEntries: Int = 512,
+        missLifetime: TimeInterval = 300,
+        now: @escaping @Sendable () -> Date = Date.init
     ) {
         self.fetcher = fetcher
         self.directory = directory
         self.fileManager = fileManager
+        self.maximumMemoryEntries = max(1, maximumMemoryEntries)
+        self.maximumDiskEntries = max(1, maximumDiskEntries)
+        self.missLifetime = missLifetime
+        self.now = now
     }
 
     public func icon(forHost host: String) async -> Data? {
         let key = host.lowercased()
-        guard !key.isEmpty, !knownMisses.contains(key) else { return nil }
-        if let cached = memoryCache[key] { return cached }
+        guard !key.isEmpty else { return nil }
+        knownMisses = knownMisses.filter { now().timeIntervalSince($0.value) < missLifetime }
+        guard knownMisses[key] == nil else { return nil }
+        if let cached = memoryCache[key] {
+            remember(cached, forHost: key)
+            return cached
+        }
         if let pending = pendingRequests[key] { return await pending.value }
-        if let onDisk = try? Data(contentsOf: cacheURL(forHost: key)) {
-            memoryCache[key] = onDisk
+        let fileURL = cacheURL(forHost: key)
+        if let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+           values.isRegularFile == true,
+           let size = values.fileSize, size > 0, size <= Self.maximumByteCount,
+           let onDisk = try? Data(contentsOf: fileURL), Self.looksLikeImage(onDisk) {
+            remember(onDisk, forHost: key)
+            try? fileManager.setAttributes([.modificationDate: now()], ofItemAtPath: fileURL.path)
             return onDisk
         }
 
@@ -103,18 +132,43 @@ public actor VideoDownloadFaviconStore {
                   data.count <= Self.maximumByteCount,
                   Self.looksLikeImage(data)
             else { continue }
-            memoryCache[key] = data
+            remember(data, forHost: key)
             persist(data, forHost: key)
             return data
         }
 
-        knownMisses.insert(key)
+        knownMisses[key] = now()
+        if knownMisses.count > maximumMemoryEntries,
+           let oldest = knownMisses.min(by: { $0.value < $1.value })?.key {
+            knownMisses[oldest] = nil
+        }
         return nil
+    }
+
+    private func remember(_ data: Data, forHost key: String) {
+        memoryCache[key] = data
+        accessOrder.removeAll { $0 == key }
+        accessOrder.append(key)
+        if accessOrder.count > maximumMemoryEntries {
+            memoryCache[accessOrder.removeFirst()] = nil
+        }
     }
 
     private func persist(_ data: Data, forHost host: String) {
         try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         try? data.write(to: cacheURL(forHost: host), options: .atomic)
+        guard let files = try? fileManager.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey]
+        ) else { return }
+        let entries = files.compactMap { url -> (URL, Date)? in
+            guard url.pathExtension == "icon",
+                  let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey]),
+                  values.isRegularFile == true else { return nil }
+            return (url, values.contentModificationDate ?? .distantPast)
+        }.sorted { $0.1 < $1.1 }
+        for entry in entries.prefix(max(0, entries.count - maximumDiskEntries)) {
+            try? fileManager.removeItem(at: entry.0)
+        }
     }
 
     /// Using the hostname directly as a filename would introduce path-separator characters; replace them with safe characters.
