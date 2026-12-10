@@ -64,6 +64,7 @@ enum SettingsSearchIndex {
         var items: [SettingsSearchItem] = []
         let supportsCustomIsland = displayIDs.map { settings.supportsStatusIconsInIsland(on: $0) }
             ?? settings.supportsStatusIconsInIsland
+        let supportsPersistentAIAccountBalance = settings.supportsPersistentAIAccountBalance(on: displayIDs ?? [])
 
         func rows(_ section: SettingsSection, _ titles: [String]) {
             items += titles.map {
@@ -241,7 +242,7 @@ enum SettingsSearchIndex {
 
         rows(.ai, ["低额度提醒", "收起态额度样式", "AI 任务结果扫光"])
         entry(.ai, "活动与用量监控", anchor: .group("活动与用量监控"))
-        if supportsCustomIsland {
+        if supportsPersistentAIAccountBalance {
             entry(.ai, "常驻额度信息", anchor: .row("常驻额度信息"), keywords: ["其他位置常驻额度"])
         }
         entry(.ai, "各供应商额度", anchor: .group("各供应商额度"),

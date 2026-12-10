@@ -312,6 +312,34 @@ test('all locales document managed Agent skill directories without fallback', ()
   }
 });
 
+test('temporary quota alerts and explicit persistent quota are documented in every language', () => {
+  const baseline = english.help.guides.ai.steps[7];
+  assert.match(baseline ?? '', /temporary.*close automatically/);
+  assert.match(baseline, /enable “Persistent quota information” in Settings → AI/);
+  assert.match(baseline, /custom-position islands.*Notch Mode or Camera Position.*“Collapsed Floating Islands” enabled/);
+  assert.match(baseline, /when AI tasks finish/);
+  for (const locale of siteLocales) {
+    const guidance = authoredCatalogs.get(locale)?.help?.guides?.ai?.steps?.[7];
+    assert.equal(typeof guidance, 'string', `${locale}: authors quota visibility guidance`);
+    assert.equal(guidance, site.getSiteContent(locale).help.guides.ai.steps[7], `${locale}: no quota guidance fallback`);
+    if (locale !== 'en') assert.notEqual(guidance, baseline, `${locale}: translates quota visibility guidance`);
+    const localization = readFileSync(new URL(
+      `../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url
+    ), 'utf8');
+    for (const key of ['低额度提醒', '常驻额度信息', '收起态浮岛', '刘海模式', '摄像头位置']) {
+      const label = localization.match(new RegExp('^"' + key + '" = "([^"]+)";', 'm'))?.[1];
+      assert.ok(label && guidance.includes(label), `${locale}: uses the app's ${key} label`);
+    }
+    const root = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
+    const suffix = locale === 'zh-Hans' ? '.zh-CN' : '';
+    for (const path of [`${root}README${suffix}.md`, `${root}mac/README${suffix}.md`, `${root}mac/Docs/architecture${suffix}.md`]) {
+      assert.ok(readFileSync(new URL('../../' + path, import.meta.url), 'utf8').includes(guidance),
+        `${locale}: ${path} documents temporary alerts and opt-in persistent quota`);
+    }
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(guidance)), `${locale}: renders quota visibility guidance`);
+  }
+});
+
 test('color copy guidance is authored and rendered in all 17 languages', () => {
   assert.equal(siteLocales.length, 17);
   for (const locale of siteLocales) {

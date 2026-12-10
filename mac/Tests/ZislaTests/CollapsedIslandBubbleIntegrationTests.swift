@@ -94,6 +94,19 @@ struct CollapsedIslandBubbleIntegrationTests {
             connected = try bridgePixels().allSatisfy { $0 < 0.3 }
         } while !connected && Date() < deadline
         #expect(connected, "An intermediate frame must connect the capsule to the main island instead of snapping")
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let scale = CGFloat(bitmap.pixelsWide) / canvas.width
+        let capsule = IslandBubbleMorph(side: side, mainSize: main.size, width: bubble.width, progress: 0.72)
+            .capsule.offsetBy(dx: main.minX, dy: 0)
+        for point in [CGPoint(x: capsule.midX, y: capsule.minY + 0.75),
+                      CGPoint(x: capsule.minX + 0.75, y: capsule.midY),
+                      CGPoint(x: capsule.maxX - 0.75, y: capsule.midY)] {
+            let fill = try #require(bitmap.colorAt(x: Int(point.x * scale), y: Int(point.y * scale))?.usingColorSpace(.sRGB))
+            #expect(fill.redComponent < 0.3 && fill.greenComponent < 0.3 && fill.blueComponent < 0.3,
+                    "The intermediate capsule must keep its solid background while the bridge animates")
+        }
+        #expect(!window.isVisible)
     }
 
     private struct SampledBubbleAnimation: CustomAnimation {
@@ -102,6 +115,134 @@ struct CollapsedIslandBubbleIntegrationTests {
         func animate<Value: VectorArithmetic>(value: Value, time: TimeInterval, context: inout AnimationContext<Value>) -> Value? {
             value.scaled(by: fraction)
         }
+    }
+
+    @Test(arguments: [NoticeSide.left, .right],
+          [(IslandNotchBackground.black, false), (.frosted, false), (.liquidGlass, false),
+           (.frosted, true), (.liquidGlass, true)] as [(IslandNotchBackground, Bool)])
+    func quotaCapsulePaintsItsSurfaceOutsideTheMainNotchInATransparentPanel(
+        side: NoticeSide, configuration: (IslandNotchBackground, Bool)
+    ) async throws {
+        let (style, reduceTransparency) = configuration
+        let fixture = try StatusIconDestinationIntegrationTests.IconFixture(edge: .top)
+        defer { fixture.close() }
+        fixture.reducesMotion = true
+        fixture.settings.settings.islandLayoutStyle = .notch
+        fixture.settings.settings.islandPlacement = IslandPlacement(mode: .camera)
+        fixture.settings.settings.collapsedIslandBubblesEnabled = true
+        fixture.settings.settings.sideNoticesEnabled = true
+        fixture.settings.settings.aiAccountBalanceCompactStyle = .compact
+        fixture.settings.settings.islandNotchBackground = style
+        for provider in [AIProvider.codex, .claude, .gemini] {
+            fixture.queue.enqueue(IslandNotice(id: "ai-active-\(provider.rawValue)-surface", title: provider.rawValue),
+                                  expiresAfter: nil)
+        }
+        let notice = IslandNotice(id: AIAccountBalanceNoticeController.pinnedID, title: "Quota", side: side,
+                                  metadata: ["quotaProviderID": "gpt", "quotaRemainingFraction": "1",
+                                             "quotaLine0": "5h 100%"])
+        fixture.queue.enqueue(notice, expiresAfter: nil)
+        let download = IslandNotice(id: "video-download-surface", title: "Download", side: side == .left ? .right : .left,
+                                    progress: 0.5)
+        fixture.queue.enqueue(download, expiresAfter: nil)
+        fixture.presenter.setScreenLocked(false)
+        let presentedHost = try #require(NSApp.windows.compactMap {
+            $0.contentView as? NSHostingView<AppLanguageEnvironment<CompactStatusBarView>>
+        }.first { $0.rootView.content.settingsStore === fixture.settings })
+        let view = presentedHost.rootView.content
+        let layout = try #require(view.displayState.compactLayout)
+        let bubble = try #require(view.displayState.bubbles.first { $0.id == notice.id })
+        let downloadBubble = try #require(view.displayState.bubbles.first { $0.presentation.priority == .videoDownload })
+        #expect(bubble.side == side && bubble.width == 24)
+        #expect(downloadBubble.side != bubble.side && downloadBubble.width == 44)
+        let canvas = layout.panelFrame
+        let main = layout.frame
+        let host: NSView
+        let panel: NSWindow
+        if reduceTransparency {
+            let fallbackHost = NSHostingView(rootView: view.statusBarContent(at: Date(timeIntervalSince1970: 100))
+                .environment(\._accessibilityReduceTransparency, true)
+                .environment(\._accessibilityReduceMotion, true)
+                .frame(width: canvas.width, height: canvas.height))
+            fallbackHost.sizingOptions = []
+            panel = NSWindow(contentRect: CGRect(origin: CGPoint(x: -100_000, y: -100_000), size: canvas.size),
+                             styleMask: [.borderless], backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
+            panel.contentView = fallbackHost
+            host = fallbackHost
+        } else {
+            panel = try #require(presentedHost.window as? IslandPanel)
+            host = presentedHost
+        }
+        defer { if reduceTransparency { panel.close() } }
+        for _ in 0..<3 { await Task.yield() }
+        host.layoutSubtreeIfNeeded()
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let scale = CGFloat(bitmap.pixelsWide) / canvas.width
+        func color(at point: CGPoint) throws -> NSColor {
+            try #require(bitmap.colorAt(x: Int(point.x * scale), y: Int(point.y * scale))?.usingColorSpace(.sRGB))
+        }
+        let capsules = [bubble, downloadBubble].map { item in
+            CGRect(x: item.side == .left ? main.minX - item.width - 6 - canvas.minX : main.maxX + 6 - canvas.minX,
+                   y: (canvas.height - 24) / 2, width: item.width, height: 24)
+        }
+        for capsule in capsules {
+            let surfacePoints = [CGPoint(x: capsule.midX, y: capsule.minY + 0.75),
+                                 CGPoint(x: capsule.minX + 0.75, y: capsule.midY),
+                                 CGPoint(x: capsule.maxX - 0.75, y: capsule.midY)]
+            for point in surfacePoints {
+                let fill = try color(at: point)
+                #expect(fill.alphaComponent > 0.7,
+                        "Real presenter capsules must paint their surfaces outside the main island at \(point)")
+            }
+            let background = try color(at: surfacePoints[0])
+            if reduceTransparency || style == .black {
+                #expect(background.redComponent < 0.1 && background.greenComponent < 0.1 && background.blueComponent < 0.1)
+            }
+        }
+        let quotaCapsule = capsules[0]
+        let mainEdge = side == .left ? main.minX - canvas.minX : main.maxX - canvas.minX
+        let capsuleEdge = side == .left ? quotaCapsule.maxX : quotaCapsule.minX
+        #expect(try color(at: CGPoint(x: (mainEdge + capsuleEdge) / 2, y: quotaCapsule.midY)).alphaComponent < 0.1,
+                "The resting capsule must retain its transparent six-point separation")
+        #expect(try color(at: CGPoint(x: quotaCapsule.minX + 0.5, y: quotaCapsule.minY + 0.5)).alphaComponent < 0.1,
+                "The quota background must retain its capsule corners")
+        var ringBounds = CGRect.null
+        var providerBounds = CGRect.null
+        var outsideCapsule = 0
+        let mainInCanvas = main.offsetBy(dx: -canvas.minX, dy: -canvas.minY)
+        for row in 0..<bitmap.pixelsHigh {
+            for column in 0..<bitmap.pixelsWide {
+                let point = CGPoint(x: (CGFloat(column) + 0.5) / scale, y: (CGFloat(row) + 0.5) / scale)
+                guard !mainInCanvas.contains(point) else { continue }
+                let pixel = try #require(bitmap.colorAt(x: column, y: row)?.usingColorSpace(.sRGB))
+                guard pixel.alphaComponent > 0.5 else { continue }
+                let green = pixel.greenComponent > 0.45 && pixel.greenComponent > pixel.redComponent * 1.4
+                    && pixel.greenComponent > pixel.blueComponent * 1.15
+                let white = min(pixel.redComponent, pixel.greenComponent, pixel.blueComponent) > 0.65
+                guard green || white else { continue }
+                if !capsules.contains(where: { $0.contains(point) }) { outsideCapsule += 1 }
+                let pixelFrame = CGRect(origin: point, size: CGSize(width: 1 / scale, height: 1 / scale))
+                if green && quotaCapsule.contains(point) { ringBounds = ringBounds.union(pixelFrame) }
+                if white, hypot(point.x - quotaCapsule.midX, point.y - quotaCapsule.midY) < 6 {
+                    providerBounds = providerBounds.union(pixelFrame)
+                }
+            }
+        }
+        #expect(outsideCapsule == 0, "Quota pixels must stay inside their capsule instead of inheriting the full-panel proposal")
+        #expect(!ringBounds.isNull && ringBounds.width > 16 && ringBounds.height > 16,
+                "The real quota ring must remain visible on the transparent panel")
+        #expect(!providerBounds.isNull && providerBounds.width > 3 && providerBounds.height > 3,
+                "The real provider glyph must remain visible inside the quota ring")
+        for bounds in [ringBounds, providerBounds] where !bounds.isNull {
+            #expect(abs(bounds.midX - quotaCapsule.midX) < 1 && abs(bounds.midY - quotaCapsule.midY) < 1,
+                    "The quota ring, provider glyph and capsule background must share one center: \(bounds) vs \(quotaCapsule)")
+        }
+        #expect(!panel.isKeyWindow && !panel.isOpaque && panel.backgroundColor == .clear)
+        #expect(NSScreen.screens.allSatisfy { !$0.frame.intersects(panel.frame) },
+                "The presenter fixture must stay outside the user's displays")
     }
 
     @Test func aDismissibleBubbleStaysInteractiveBesideTheSharedMuteSlot() throws {

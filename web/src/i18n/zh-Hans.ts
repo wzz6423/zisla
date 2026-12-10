@@ -444,8 +444,9 @@ export const zhHans: SiteContent = {
           "查看采样/重置时间和低额度提醒，浏览用量历史或导出 .xlsx。",
           "AI 监控显示运行中的 Rakazo 桌面版机器人。即使桌面应用已关闭，Zisla 也会从本机原生安装导入已记录的 token 用量，归入 Pi。Grok Build 从 ~/.grok/sessions 导入已完成轮次。两者保留原日期和模型，重复扫描不重复计数。",
           "通过 zislactl 推送的状态卡片会直接显示在灵动岛的「首页」，并可附带快捷操作。使用 card-update 更新同一 ID 的卡片，使用 card-list 列出有效卡片，使用 card-remove 移除卡片。卡片会持续显示，到期或移除时消失。",
-          "在「设置 → AI → CLI 与 Skills」为支持版本检测的已安装 CLI 按需开启自动更新。在 Skills 中选择同步目标与「软链接」或「文件复制」，使用「立即同步 Skills」刷新副本。新配置默认关闭 CLI 自动更新和同步目标。",
-          "Skills 同步目标覆盖所有受管 Agent 的默认用户目录，各目标默认关闭。GLM Coding 共用 Claude Code（~/.claude/skills）。Grok 使用 ~/.grok/skills，OpenCode 使用 ~/.config/opencode/skills，Pi 使用 ~/.pi/agent/skills。"
+          "在「设置 → AI → CLI 与 Skills」为支持版本检测的已安装 CLI 按需开启自动更新。在 Skills 中选择同步目标与「软链接」或「文件复制」，使用「立即同步 Skills」刷新副本。新配置默认关闭 CLI 自动更新和同步目标。同步目标和已发现 Skills 的开关位于每行右侧。",
+          "Skills 同步目标覆盖所有受管 Agent 的默认用户目录，各目标默认关闭。GLM Coding 共用 Claude Code（~/.claude/skills）。Grok 使用 ~/.grok/skills，OpenCode 使用 ~/.config/opencode/skills，Pi 使用 ~/.pi/agent/skills。",
+          "「低额度提醒」是临时提示，到期自动收回。在「设置 → AI」主动开启「常驻额度信息」后，额度才会持续显示。此选项支持自定义位置的灵动岛，也支持开启「收起态浮岛」的刘海模式和摄像头位置。AI 任务结束后，常驻额度仍然启用。"
         ],
         "shortcuts": "使用 AI 监控或设置，无固定全局快捷键。zislactl 使用文档中的命令行参数。",
         "permissions": "本机活动检测读取结构化状态。额度检查访问 Provider；可选文字/录屏 AI 编辑使用所选模型或 CLI。",

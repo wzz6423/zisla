@@ -447,8 +447,9 @@ export const ko: SiteContent = {
           "샘플링/재설정 시간과 부족 알림을 확인하고 사용 기록을 보거나 .xlsx로 내보냅니다.",
           "AI 모니터는 실행 중인 Rakazo Desktop 봇을 표시합니다. 데스크톱 앱을 닫아도 로컬 네이티브 설치에 저장된 토큰 사용량을 Pi로 가져옵니다. Grok Build는 ~/.grok/sessions에서 완료된 턴을 가져옵니다. 원래 날짜와 모델을 유지하며 반복 스캔으로 중복 집계하지 않습니다.",
           "zislactl로 보낸 상태 카드는 아일랜드의 홈에 바로 표시되며, 선택적 빠른 동작을 함께 붙일 수 있습니다. 같은 ID의 카드를 갱신하려면 card-update를, 활성 카드를 확인하려면 card-list를, 카드를 제거하려면 card-remove를 사용합니다. 카드는 만료되거나 제거될 때까지 표시됩니다.",
-          "설정 → AI → CLI 및 Skills에서 버전 확인을 지원하는 설치된 CLI의 자동 업데이트를 켤 수 있습니다. Skills에서 동기화 대상과 “심볼릭 링크” 또는 “파일 복사”를 선택하고 “지금 Skills 동기화”로 복사본을 갱신하세요. 새 설정에서는 CLI 자동 업데이트와 동기화 대상이 꺼져 있습니다.",
-          "Skills 동기화 대상은 모든 관리 대상 Agent의 기본 사용자 디렉터리를 포함하며 기본적으로 꺼져 있습니다. GLM Coding은 Claude Code(~/.claude/skills)를 공유합니다. Grok은 ~/.grok/skills를, OpenCode는 ~/.config/opencode/skills를, Pi는 ~/.pi/agent/skills를 사용합니다."
+          "설정 → AI → CLI 및 Skills에서 버전 확인을 지원하는 설치된 CLI의 자동 업데이트를 켤 수 있습니다. Skills에서 동기화 대상과 “심볼릭 링크” 또는 “파일 복사”를 선택하고 “지금 Skills 동기화”로 복사본을 갱신하세요. 새 설정에서는 CLI 자동 업데이트와 동기화 대상이 꺼져 있습니다. 동기화 대상과 발견된 Skills의 스위치는 각 행의 끝에 있습니다.",
+          "Skills 동기화 대상은 모든 관리 대상 Agent의 기본 사용자 디렉터리를 포함하며 기본적으로 꺼져 있습니다. GLM Coding은 Claude Code(~/.claude/skills)를 공유합니다. Grok은 ~/.grok/skills를, OpenCode는 ~/.config/opencode/skills를, Pi는 ~/.pi/agent/skills를 사용합니다.",
+          "“한도 부족 알림”은 일시적으로 표시된 뒤 자동으로 사라집니다. 한도를 계속 표시하려면 설정 → AI에서 “한도 정보 상시 표시”를 직접 켜세요. 이 옵션은 사용자 지정 위치의 아일랜드와 “접힌 상태의 플로팅 아일랜드”를 켠 노치 모드 또는 카메라 위치에서 사용할 수 있습니다. AI 작업이 끝나도 한도 상시 표시는 계속 켜져 있습니다."
         ],
         "shortcuts": "AI 모니터나 설정을 사용합니다. 고정 전역 단축키는 필요하지 않습니다. zislactl은 문서의 명령행 인수를 사용합니다.",
         "permissions": "로컬 활동은 구조화된 상태를 읽습니다. 한도 확인은 제공자에 접속하고 선택적 AI 편집은 선택한 모델이나 CLI를 사용합니다.",
