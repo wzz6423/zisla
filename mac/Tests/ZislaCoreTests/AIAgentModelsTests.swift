@@ -4,6 +4,15 @@ import Testing
 
 struct AIAgentModelsTests {
     @Test
+    func skillSyncDestinationsCoverEveryManagedCLI() {
+        let dedicatedDestinations = AgentCLIKind.managedCases
+            .filter { $0 != .glm }
+            .map(\.rawValue)
+
+        #expect(Set(AgentSkillSyncDestination.allCases.map(\.rawValue)) == Set(dedicatedDestinations + ["agents"]))
+    }
+
+    @Test
     func skillSyncConfigurationDefaultsOffForNewState() throws {
         let state = AIAgentState()
         let roundTripped = try JSONDecoder().decode(
@@ -36,6 +45,7 @@ struct AIAgentModelsTests {
         [], [.codex], [.claude], [.agents],
         [.codex, .claude], [.codex, .agents], [.claude, .agents],
         [.codex, .claude, .agents],
+        AgentSkillSyncDestination.allCases,
     ] as [[AgentSkillSyncDestination]])
     func savedSkillSyncPreferencesSurviveLoadingAndRoundTrip(
         mode: AgentSkillSyncMode,

@@ -343,17 +343,8 @@ public final class AIAgentWorkspace: ObservableObject {
     }
 
     public func managedSkillDestinationDirectory(for destination: AgentSkillSyncDestination) -> URL {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let root: URL
-        switch destination {
-        case .codex:
-            root = home.appendingPathComponent(".codex/skills", isDirectory: true)
-        case .claude:
-            root = home.appendingPathComponent(".claude/skills", isDirectory: true)
-        case .agents:
-            root = home.appendingPathComponent(".agents/skills", isDirectory: true)
-        }
-        return root
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(destination.relativeDirectoryPath, isDirectory: true)
     }
 
     @discardableResult

@@ -85,7 +85,7 @@ struct AIAgentServicesTests {
     }
 
     @Test
-    func managedSkillDestinationsUseEntireSkillsRoots() {
+    func managedSkillDestinationsUseEntireSkillsRoots() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("zisla-managed-skill-paths-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -94,9 +94,28 @@ struct AIAgentServicesTests {
         )
         let home = FileManager.default.homeDirectoryForCurrentUser
 
-        #expect(workspace.managedSkillDestinationDirectory(for: .codex) == home.appendingPathComponent(".codex/skills", isDirectory: true))
-        #expect(workspace.managedSkillDestinationDirectory(for: .claude) == home.appendingPathComponent(".claude/skills", isDirectory: true))
-        #expect(workspace.managedSkillDestinationDirectory(for: .agents) == home.appendingPathComponent(".agents/skills", isDirectory: true))
+        let paths = [
+            "codex": ".codex/skills",
+            "claude": ".claude/skills",
+            "agents": ".agents/skills",
+            "gemini": ".gemini/skills",
+            "grok": ".grok/skills",
+            "opencode": ".config/opencode/skills",
+            "kimi": ".kimi/skills",
+            "qwen": ".qwen/skills",
+            "qoder": ".qoder/skills",
+            "copilot": ".copilot/skills",
+            "dsh": ".dsh/skills",
+            "pi": ".pi/agent/skills",
+        ]
+        #expect(Set(AgentSkillSyncDestination.allCases.map(\.rawValue)) == Set(paths.keys))
+        for destination in AgentSkillSyncDestination.allCases {
+            let path = try #require(paths[destination.rawValue])
+            #expect(workspace.managedSkillDestinationDirectory(for: destination) == home.appendingPathComponent(path, isDirectory: true))
+            #expect(workspace.managedSkillBackupDirectory(for: destination) == workspace.managedSkillBackupRootDirectory.appendingPathComponent(destination.rawValue, isDirectory: true))
+        }
+        #expect(Set(AIAgentSkillService.defaultRoots) == Set(paths.values.map { home.appendingPathComponent($0, isDirectory: true) }))
+        #expect(Array(AIAgentSkillService.defaultRoots.prefix(3)) == [".codex/skills", ".agents/skills", ".claude/skills"].map { home.appendingPathComponent($0, isDirectory: true) })
         #expect(workspace.managedSkillBackupRootDirectory == home.appendingPathComponent(".zisla/skill-backups", isDirectory: true))
         #expect(workspace.managedSkillBackupDirectory(for: .codex) == home.appendingPathComponent(".zisla/skill-backups/codex", isDirectory: true))
         #expect(workspace.managedSkillBackupDirectory(for: .claude) == home.appendingPathComponent(".zisla/skill-backups/claude", isDirectory: true))
