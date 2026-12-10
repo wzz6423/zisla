@@ -444,7 +444,13 @@ final class AppModel: ObservableObject {
     @Published private(set) var assistantAccessibilityGranted = AccessibilityPermission.isTrusted
     private let weatherService = WeatherService()
     private let weatherLocationService = WeatherLocationService()
+    #if DEBUG
+        private var updateMotionPreviewTask: Task<Void, Never>?
+    #endif
     private lazy var sparkleUpdateController: SparkleUpdateController? = {
+        #if DEBUG
+            guard MotionPreview.selected != .updates else { return nil }
+        #endif
         let controller = SparkleUpdateController(languageStore: languageStore, historyStore: updateHistory)
         controller?.onUpdateFound = { [weak self] in
             guard let self else { return }
@@ -1145,6 +1151,9 @@ final class AppModel: ObservableObject {
         weatherExpiryTask?.cancel()
         weatherExpiryTask = nil
         updateFeedResolver.cancel()
+        #if DEBUG
+            updateMotionPreviewTask?.cancel()
+        #endif
         voiceRecordingCleanupTask?.cancel()
         voiceRecordingCleanupTask = nil
         appliedVoiceRecordingCleanupPolicy = nil
@@ -1607,6 +1616,12 @@ final class AppModel: ObservableObject {
     }
 
     func checkForUpdates(manual: Bool) {
+        #if DEBUG
+            if MotionPreview.selected == .updates {
+                if manual { runUpdateMotionPreview() }
+                return
+            }
+        #endif
         guard manual || settingsStore.settings.updateChecksEnabled else { return }
         guard let sparkleUpdateController else {
             if manual { updateState = .failed(AppLocalization.text("无法启动自动更新服务")) }
@@ -1638,6 +1653,30 @@ final class AppModel: ObservableObject {
             }
         }
     }
+
+    #if DEBUG
+        private func runUpdateMotionPreview() {
+            guard updateMotionPreviewTask == nil else { return }
+            let willDownload = productUpdateAvailable
+            if !willDownload { updateState = .checking }
+            updateMotionPreviewTask = Task { [weak self] in
+                guard let self else { return }
+                defer { updateMotionPreviewTask = nil }
+                do {
+                    if willDownload {
+                        try await MotionPreview.simulateDownload(in: updateHistory)
+                    } else {
+                        try await Task.sleep(for: .milliseconds(450))
+                        MotionPreview.revealUpdate(in: updateHistory, language: languageStore.language)
+                        updateState = .available
+                        productUpdateAvailable = true
+                    }
+                } catch {
+                    if !willDownload { updateState = .idle }
+                }
+            }
+        }
+    #endif
 
     func selectSystemMonitor() {
         guard settingsStore.settings.systemMonitorEnabled else { return }
@@ -3919,6 +3958,9 @@ final class AppModel: ObservableObject {
     }
 
     private func configureUpdatePolling(enabled: Bool) {
+        #if DEBUG
+            guard MotionPreview.selected != .updates else { return }
+        #endif
         let settings = settingsStore.settings
         let configuration = AutomaticUpdateSettings(
             channel: settings.updateChannel,

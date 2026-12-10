@@ -3671,7 +3671,7 @@ struct SettingsView: View {
                     )
                 }
                 .padding(.horizontal, 4)
-                .padding(.top, 8)
+                .padding(.vertical, 8)
 
                 rowDivider
                 settingRow(

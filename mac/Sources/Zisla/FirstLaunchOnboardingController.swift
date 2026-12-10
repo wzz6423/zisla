@@ -252,12 +252,21 @@ final class FirstLaunchOnboardingController: NSObject, NSWindowDelegate {
     convenience init(onEnd: @escaping (Bool) -> Void) {
         let audio = FirstLaunchOnboardingAudio()
         let languageStore = AppLanguageStore()
+        #if DEBUG
+            let previewsPermissions = MotionPreview.selected == .onboarding
+            let permissions = previewsPermissions ? MotionPreview.onboardingPermissions() : OnboardingPermissionCoordinator()
+        #else
+            let permissions = OnboardingPermissionCoordinator()
+        #endif
         let session = FirstLaunchOnboardingSession(
-            permissions: OnboardingPermissionCoordinator(),
+            permissions: permissions,
             audio: .init(play: { audio.play() }, stop: { audio.stop() }, setMuted: { audio.isMuted = $0 }),
             preferredLanguage: languageStore.language,
             onEnd: onEnd
         )
+        #if DEBUG
+            if previewsPermissions { session.skipIntroduction() }
+        #endif
         self.init(session: session, languageStore: languageStore)
     }
 

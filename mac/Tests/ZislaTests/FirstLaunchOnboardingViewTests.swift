@@ -57,6 +57,31 @@ private final class OnboardingViewFixture {
 
 @MainActor
 struct FirstLaunchOnboardingViewTests {
+    #if DEBUG
+        @Test
+        func motionPreviewGrantsPermissionsInMemoryAndRetainsThemOnRefresh() throws {
+            let permissions = MotionPreview.onboardingPermissions()
+            let session = FirstLaunchOnboardingSession(
+                permissions: permissions,
+                audio: .init(play: { false }, stop: {}, setMuted: { _ in }),
+                onEnd: { _ in }
+            )
+            defer { session.close() }
+            session.skipIntroduction()
+
+            let item = try #require(permissions.permissions.first { $0.id == .automation })
+            #expect(item.status == .notDetermined)
+            session.performPermissionAction(item)
+            permissions.refresh()
+            #expect(permissions.permissions.filter { $0.status == .granted }.map(\.id) == [.automation])
+            #expect(!permissions.openSettings(for: .automation))
+
+            let newPreview = MotionPreview.onboardingPermissions()
+            newPreview.refresh()
+            #expect(newPreview.permissions.allSatisfy { $0.status == .notDetermined })
+        }
+    #endif
+
     @Test(arguments: [OnboardingPermissionStatus.unknown, .partiallyGranted])
     func undeterminedAndPartialPermissionsOpenSettingsWithoutRequesting(status: OnboardingPermissionStatus) {
         let fake = OnboardingViewFixture()

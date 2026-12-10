@@ -116,4 +116,42 @@ struct UpdateHistoryTests {
         #expect(releases.allSatisfy { !$0.notes(for: .english).isEmpty })
         #expect(releases.filter { $0.translations["zh-Hans"] != nil }.count == 7)
     }
+
+    #if DEBUG
+        @Test
+        func motionPreviewRevealsLocalizedSampleAndSimulatesDownload() async throws {
+            let store = UpdateHistoryStore(releases: [
+                UpdateHistoryRelease(version: "v1.2.3", date: "", baseNotes: ["Sample note"], translations: ["fr": ["Note de test"]]),
+            ])
+
+            MotionPreview.revealUpdate(in: store, language: .french)
+            #expect(store.availableVersion == "0.0.0-debug")
+            #expect(store.releases.first?.baseNotes == ["Note de test"])
+            #expect(store.releases.count == 2)
+
+            var fractions: [Double] = []
+            try await MotionPreview.simulateDownload(in: store) { _ in
+                if store.downloadPhase == .downloading, let fraction = store.downloadFraction {
+                    fractions.append(fraction)
+                } else {
+                    #expect(store.downloadPhase == .extracting)
+                    #expect(store.downloadFraction == 1)
+                }
+            }
+            #expect(fractions == (0..<10).map { Double($0) / 10 })
+            #expect(store.downloadPhase == .ready)
+            #expect(store.downloadFraction == 1)
+            #expect(store.installedVersion == nil)
+        }
+
+        @Test
+        func cancelledMotionPreviewResetsDownload() async {
+            let store = UpdateHistoryStore(releases: [])
+            await #expect(throws: CancellationError.self) {
+                try await MotionPreview.simulateDownload(in: store) { _ in throw CancellationError() }
+            }
+            #expect(store.downloadPhase == .idle)
+            #expect(store.downloadFraction == nil)
+        }
+    #endif
 }

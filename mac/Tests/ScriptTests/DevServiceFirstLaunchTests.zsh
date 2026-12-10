@@ -4,6 +4,7 @@ unset ZISLA_FRESH_START ZISLA_DEBUG_BUNDLE_ID CFFIXED_USER_HOME ZISLA_DEBUG_AI_M
 unset ZISLA_DEBUG_PET_ROTATION_SECONDS
 unset ZISLA_DEBUG_USER_CARE_SECONDS
 unset ZISLA_DEBUG_COLLAPSED_BUBBLES ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP
+unset ZISLA_DEBUG_MOTION
 
 MAC_ROOT="${0:A:h:h:h}"
 TEMPORARY_ROOT="$(mktemp -d "${TMPDIR%/}/zisla-first-launch-tests.XXXXXX")"
@@ -66,6 +67,9 @@ if home != "none":
     assert bundle == "dev.wzz.zisla.debug.fresh." + Path(home).suffix[1:], "Preferences and home must identify the same fresh launch"
     assert not any(Path(home).iterdir()), "Fresh launch must not copy existing data"
 assert agent["KeepAlive"] == {"SuccessfulExit": False}, "Only abnormal exits must restart with the same launch environment"
+if "TEST_EXPECT_DEBUG_MOTION" in os.environ:
+    expected_motion = os.environ["TEST_EXPECT_DEBUG_MOTION"] or None
+    assert agent["EnvironmentVariables"].get("ZISLA_DEBUG_MOTION") == expected_motion, "Motion previews must reach only the requested debug launch"
 if "TEST_EXPECT_COLLAPSED_BUBBLES" in os.environ:
     expected_bubbles = os.environ["TEST_EXPECT_COLLAPSED_BUBBLES"] or None
     assert agent["EnvironmentVariables"].get("ZISLA_DEBUG_COLLAPSED_BUBBLES") == expected_bubbles, "Bubble fixtures must reach launchd and clear when removed"
@@ -162,6 +166,17 @@ TEST_EXPECT_CONFIGURATION=release expect_launch "release uses optimized compilat
   env -u MAKEFLAGS -u MFLAGS -u ZISLA_FIRST make -C "$TEST_ROOT" release
 expect_launch "update returns to debug compilation with the same local identity and home" 0 0 \
   env -u MAKEFLAGS -u MFLAGS -u ZISLA_FIRST make -C "$TEST_ROOT" update
+
+TEST_EXPECT_DEBUG_MOTION=updates expect_launch "run forwards the update motion preview" 0 0 \
+  env -u MAKEFLAGS -u MFLAGS -u ZISLA_FIRST ZISLA_DEBUG_MOTION=updates make -C "$TEST_ROOT" run
+TEST_EXPECT_DEBUG_MOTION=onboarding expect_launch "update opens the onboarding motion preview" 0 1 \
+  env -u MAKEFLAGS -u MFLAGS -u ZISLA_FIRST make -C "$TEST_ROOT" update ZISLA_DEBUG_MOTION=onboarding
+TEST_EXPECT_DEBUG_MOTION='' expect_launch "update clears the previous motion preview" 0 0 \
+  env -u MAKEFLAGS -u MFLAGS -u ZISLA_FIRST make -C "$TEST_ROOT" update
+TEST_EXPECT_DEBUG_MOTION='' expect_launch "update ignores an unknown motion preview" 0 0 \
+  env -u MAKEFLAGS -u MFLAGS -u ZISLA_FIRST make -C "$TEST_ROOT" update ZISLA_DEBUG_MOTION=invalid
+TEST_EXPECT_DEBUG_MOTION='' TEST_EXPECT_CONFIGURATION=release expect_launch "release ignores motion previews" 0 0 \
+  env -u MAKEFLAGS -u MFLAGS -u ZISLA_FIRST ZISLA_DEBUG_MOTION=onboarding make -C "$TEST_ROOT" release
 
 function expect_fixture_launch() {
   local expectation_variable="$1"

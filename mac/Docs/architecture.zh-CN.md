@@ -84,6 +84,12 @@ Swift 使用 `Process.executableURL` 和参数数组启动 `yt-dlp`，URL 永远
 
 只有退出码为 0、完成路径存在、解析符号链接后仍位于授权目录内时任务才成功。每个任务只清理自己的 UUID 临时目录。
 
+## 更新和引导动效调试
+
+- 在仓库根目录运行 `ZISLA_DEBUG_MOTION=updates make update`。打开「设置 → 反馈与更新」。点击「检查更新」显示样例版本，再点击「下载更新」查看模拟百分比和完成水波。
+- 运行 `ZISLA_DEBUG_MOTION=onboarding make update` 打开引导权限页。点击授权按钮改变内存中的权限状态，查看圆环动画。
+- 运行 `make update` 恢复正常模式。
+
 ## 检查和下载更新
 
 当前选择的更新通道会在本次运行中解析一次公网出口国家码，再由 Sparkle 读取该安装包对应的已签名 appcast，经 HTTPS 下载其中引用的 ZIP，并在解压前验证 EdDSA 归档与 feed 签名，随后替换并重启应用。`CN` 先读取 Gitee（Release 为 `update-release`，Preview 为 `preview`），再回退一次对应 GitHub feed；其他国家码先读取 GitHub，再回退一次 Gitee。无法获取国家码时保留 Gitee 优先；两份 appcast 分别只引用本站已签名的 ZIP。每次发布在共享的 `appcast.xml` 旁再发布每个架构各自的 appcast，单架构安装只请求自己 slice 对应的那份（Rosetta 下的 x86_64 slice 按 `arm64` 请求），因此不会被 Universal 包替换；Universal 安装按自身可执行文件里的 slice 数判定，继续请求 `appcast.xml`，这一份同时服务于按架构更新之前发布的版本。切换设置同时影响自动和手动检查，并重置 Sparkle 的下一次检查周期。内置公钥不含账户信息；私钥仅保存在维护者的 macOS 钥匙串或受保护的私钥文件中。

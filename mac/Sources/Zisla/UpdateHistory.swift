@@ -171,7 +171,7 @@ struct UpdateHistorySection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let featuredRelease {
-                UpdateHistoryCard(
+                UpdateHistoryRow(
                     release: featuredRelease,
                     language: language,
                     isNew: store.availableVersion == featuredRelease.id,
@@ -190,7 +190,7 @@ struct UpdateHistorySection: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(visibleReleases) { release in
-                    UpdateHistoryCard(
+                    UpdateHistoryRow(
                         release: release,
                         language: language,
                         isNew: store.availableVersion == release.id,
@@ -249,7 +249,7 @@ struct UpdateHistorySection: View {
     }
 }
 
-private struct UpdateHistoryCard: View {
+private struct UpdateHistoryRow: View {
     let release: UpdateHistoryRelease
     let language: AppLanguage
     let isNew: Bool
@@ -258,7 +258,6 @@ private struct UpdateHistoryCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var nodeScale: CGFloat = 0.5
     @State private var sweep: CGFloat = -1
-    @State private var isHovering = false
 
     private var notes: [String] {
         release.notes(for: language)
@@ -309,16 +308,7 @@ private struct UpdateHistoryCard: View {
                     }
                 }
             }
-            .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                Color.primary.opacity(isHovering ? 0.055 : 0.035),
-                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(isHovering ? 0.14 : 0.08), lineWidth: 0.6)
-            }
             .overlay {
                 if isNew && !reduceMotion {
                     LinearGradient(
@@ -332,9 +322,6 @@ private struct UpdateHistoryCard: View {
                     .allowsHitTesting(false)
                 }
             }
-            .scaleEffect(isHovering && !reduceMotion ? 1.006 : 1)
-            .animation(reduceMotion ? nil : ZislaMotion.hover, value: isHovering)
-            .onHover { isHovering = $0 }
         }
         .onAppear {
             guard !reduceMotion else {
