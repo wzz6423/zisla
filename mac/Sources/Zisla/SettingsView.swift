@@ -1849,7 +1849,7 @@ struct SettingsView: View {
                 }
                 .labelsHidden().pickerStyle(.menu).keepsIntrinsicWidth()
             }
-            if supportsCustomIsland {
+            if settingsStore.settings.supportsPersistentAIAccountBalance(on: activityNoticeDisplays.map(\.persistentID)) {
                 rowDivider
                 featureToggle("常驻额度信息", detail: "", symbol: "pin", keyPath: \.aiAccountBalancePinnedInCustomIsland)
                     .disabled(!model.settingsStore.settings.aiProgressEnabled

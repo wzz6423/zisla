@@ -1710,15 +1710,17 @@ struct StatusIconDestinationIntegrationTests {
         let media = NowPlayingService(loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) })
         let downloads = BrowserDownloadMonitor(directories: [], eventPaths: [])
         var reducesMotion = false
-        let screen = ScreenSnapshot(displayID: 7, frame: CGRect(x: 20000, y: 0, width: 1440, height: 900),
-                                    visibleFrame: CGRect(x: 20000, y: 0, width: 1440, height: 876))
+        let screen: ScreenSnapshot
         lazy var presenter = SideNoticePresenter(queue: queue, resultSweep: sweep, media: media,
                                                  pomodoro: PomodoroService(notificationRequestHandler: { _ in }, defaults: defaults),
                                                  browserDownloads: downloads, settingsStore: settings, languageStore: language, isScreenLocked: true,
                                                  reduceMotion: { [unowned self] in reducesMotion },
                                                  screenSnapshotProvider: { [unowned self] in [screen] })
 
-        init(edge: IslandEdge) throws {
+        init(edge: IslandEdge, screen: ScreenSnapshot = ScreenSnapshot(displayID: 7,
+                                                                       frame: CGRect(x: 20000, y: 0, width: 1440, height: 900),
+                                                                       visibleFrame: CGRect(x: 20000, y: 0, width: 1440, height: 876))) throws {
+            self.screen = screen
             defaults = try #require(UserDefaults(suiteName: suite))
             settings = FeatureSettingsStore(defaults: defaults)
             language = AppLanguageStore(defaults: defaults)

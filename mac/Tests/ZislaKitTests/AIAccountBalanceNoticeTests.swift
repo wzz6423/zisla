@@ -6,8 +6,8 @@ import Testing
 
 @MainActor
 struct AIAccountBalanceNoticeTests {
-    @Test(arguments: [false, true])
-    func cameraQuotaResolvesEachConnectedDisplayInsteadOfTheGlobalPlacement(cameraOverride: Bool) {
+    @Test(arguments: [false, true], IslandDisplayMode.allCases)
+    func cameraQuotaResolvesEachConnectedDisplayInsteadOfTheGlobalPlacement(pinned: Bool, mode: IslandDisplayMode) {
         let queue = SideNoticeQueue(), controller = AIAccountBalanceNoticeController(queue: queue)
         defer { queue.removeAll() }
         controller.screenSnapshotProvider = { [
@@ -15,48 +15,48 @@ struct AIAccountBalanceNoticeTests {
             ScreenSnapshot(displayID: 2, frame: .zero, visibleFrame: .zero, persistentID: "two"),
         ] }
         queue.enqueue(IslandNotice(id: "ai-active-multi", title: "AI"), expiresAfter: nil)
-        let placement = IslandPlacement(mode: cameraOverride ? .camera : .custom)
         let settings = FeatureSettings(collapsedIslandBubblesEnabled: true, aiAccountBalanceNoticeEnabled: false,
+                                       aiAccountBalancePinnedInCustomIsland: pinned,
                                        aiAccountBalanceMonitoredProviders: [.codex], aiAccountBalanceDisplayedProviders: [.codex],
                                        islandLayoutStyle: .pill,
                                        islandDisplaySettings: [
-                                           "one": IslandDisplaySettings(mode: .pill, placement: placement),
+                                           "one": IslandDisplaySettings(mode: mode),
                                            "two": IslandDisplaySettings(mode: .hidden),
-                                       ], islandPlacement: IslandPlacement(mode: cameraOverride ? .custom : .camera))
+                                       ], islandPlacement: IslandPlacement(mode: .custom))
         let first = balance(70, provider: .codex)
         var second = first
         second.id = "second-account"
         controller.update(balances: [first, second], settings: settings, language: .english,
                           at: Date(timeIntervalSince1970: 100))
-        #expect((queue.left + queue.right).contains { $0.id == AIAccountBalanceNoticeController.pinnedID } == cameraOverride)
-        if cameraOverride {
+        #expect(queue.left.contains { $0.id == AIAccountBalanceNoticeController.pinnedID } == (pinned && mode != .hidden))
+        if pinned && mode != .hidden {
             let firstAccount = queue.left.first?.metadata?["quotaAccountID"]
             controller.updatePinned(at: Date(timeIntervalSince1970: 1_000))
             #expect(queue.left.first?.metadata?["quotaAccountID"] != firstAccount)
         }
     }
 
-    @Test(arguments: [IslandLayoutStyle.notch, .pill])
-    func cameraBubbleQuotaRequiresActiveAIAndExplicitProviderSelection(style: IslandLayoutStyle) throws {
+    @Test(arguments: [IslandLayoutStyle.notch, .pill], [false, true])
+    func cameraBubbleQuotaRequiresPinningButNotActiveAI(style: IslandLayoutStyle, activeAI: Bool) throws {
         let queue = SideNoticeQueue(), controller = AIAccountBalanceNoticeController(queue: queue)
         defer { queue.removeAll() }
         controller.screenSnapshotProvider = { [] }
         let ai = IslandNotice(id: "ai-active-codex", title: "AI", side: .right)
+        if activeAI { queue.enqueue(ai, expiresAfter: nil) }
         let reading = balance(70, provider: .codex)
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false,
                                        aiAccountBalanceMonitoredProviders: [.codex], aiAccountBalanceDisplayedProviders: [.codex],
                                        islandLayoutStyle: style)
         settings.collapsedIslandBubblesEnabled = true
         controller.update(balances: [reading], settings: settings, language: .english)
-        #expect(queue.left.isEmpty && queue.right.isEmpty)
-        queue.enqueue(ai, expiresAfter: nil)
+        #expect(!queue.left.contains { $0.id == AIAccountBalanceNoticeController.pinnedID },
+                "AI activity must not implicitly enable persistent quota")
+        settings.aiAccountBalancePinnedInCustomIsland = true
         controller.update(balances: [reading], settings: settings, language: .english)
         let pinned = try #require(queue.left.first)
         #expect(pinned.id == AIAccountBalanceNoticeController.pinnedID)
         #expect(pinned.metadata?["quotaAccountID"] == reading.id)
-        #expect(!settings.aiAccountBalancePinnedInCustomIsland,
-                "Camera bubbles use the bubble setting independently of custom pinning")
-        #expect(queue.right == [ai])
+        #expect(queue.right == (activeAI ? [ai] : []))
         settings.aiAccountBalanceDisplayedProviders = []
         controller.update(balances: [reading], settings: settings, language: .english)
         #expect(queue.left.isEmpty)
@@ -69,10 +69,14 @@ struct AIAccountBalanceNoticeTests {
         #expect(queue.left.first?.id == AIAccountBalanceNoticeController.pinnedID)
         queue.remove(id: ai.id)
         controller.updatePinned(at: Date())
+        #expect(queue.left.first?.id == AIAccountBalanceNoticeController.pinnedID,
+                "Enabled persistent quota must survive the end of AI activity")
+        settings.aiAccountBalancePinnedInCustomIsland = false
+        controller.update(balances: [reading], settings: settings, language: .english)
         #expect(queue.left.isEmpty && queue.right.isEmpty)
     }
 
-    @Test(arguments: ["bubbles", "progress", "notices", "custom-pill"])
+    @Test(arguments: ["bubbles", "progress", "notices", "pinning"])
     func cameraBubbleQuotaClearsWhenItsGateCloses(gate: String) {
         let queue = SideNoticeQueue(), controller = AIAccountBalanceNoticeController(queue: queue)
         defer { queue.removeAll() }
@@ -81,6 +85,7 @@ struct AIAccountBalanceNoticeTests {
         queue.enqueue(ai, expiresAfter: nil)
         let reading = balance(70, provider: .codex)
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false,
+                                       aiAccountBalancePinnedInCustomIsland: true,
                                        aiAccountBalanceMonitoredProviders: [.codex], aiAccountBalanceDisplayedProviders: [.codex])
         settings.collapsedIslandBubblesEnabled = true
         controller.update(balances: [reading], settings: settings, language: .english)
@@ -89,9 +94,7 @@ struct AIAccountBalanceNoticeTests {
         case "bubbles": settings.collapsedIslandBubblesEnabled = false
         case "progress": settings.aiProgressEnabled = false
         case "notices": settings.sideNoticesEnabled = false
-        default:
-            settings.islandLayoutStyle = .pill
-            settings.islandPlacement.mode = .custom
+        default: settings.aiAccountBalancePinnedInCustomIsland = false
         }
         controller.update(balances: [reading], settings: settings, language: .english)
         #expect(queue.left.isEmpty && queue.right == [ai])
@@ -105,6 +108,7 @@ struct AIAccountBalanceNoticeTests {
         queue.enqueue(ai, expiresAfter: nil)
         let rows = [balance(70), balance(80, provider: .codex)]
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false,
+                                       aiAccountBalancePinnedInCustomIsland: true,
                                        aiAccountBalanceMonitoredProviders: [.claude, .codex],
                                        aiAccountBalanceDisplayedProviders: [.claude, .codex])
         settings.collapsedIslandBubblesEnabled = true
@@ -129,6 +133,38 @@ struct AIAccountBalanceNoticeTests {
         controller.updatePinned(at: Date(timeIntervalSince1970: 126))
         #expect(queue.left.first?.metadata?["quotaAccountID"] == "claude")
         #expect(queue.right == [ai])
+    }
+
+    @Test(arguments: [IslandLayoutStyle.notch, .pill], [(false, false), (false, true), (true, false), (true, true)])
+    func lowQuotaExpiresWithoutLeavingImplicitPersistentQuota(style: IslandLayoutStyle, state: (Bool, Bool)) async throws {
+        let (pinned, activeAI) = state
+        let expiry = BalanceExpiryClock()
+        let queue = SideNoticeQueue(capacityPerSide: 3, expirySleeper: { try await expiry.wait($0) })
+        let controller = AIAccountBalanceNoticeController(queue: queue)
+        defer { queue.removeAll() }
+        controller.screenSnapshotProvider = { [] }
+        let ai = IslandNotice(id: "ai-active-codex", title: "AI", side: .right)
+        if activeAI { queue.enqueue(ai, expiresAfter: nil) }
+        let reading = balance(10, provider: .codex)
+        let settings = FeatureSettings(collapsedIslandBubblesEnabled: true, aiAccountBalancePinnedInCustomIsland: pinned,
+                                       aiAccountBalanceMonitoredProviders: [.codex], aiAccountBalanceDisplayedProviders: [.codex],
+                                       islandLayoutStyle: style)
+        controller.update(balances: [reading], settings: settings, language: .english)
+        let lowNotice = try #require(queue.left.first { $0.id == reading.noticeID })
+        let expectedReadingSeconds = CompactPillStatusPresentation(priority: .aiAccountBalance, notice: lowNotice, text: "")
+            .accountBalanceReadingSeconds(thickness: max(32, CGFloat(settings.islandPillHeight)), edge: settings.islandPlacement.edge)
+        for _ in 0..<400 { if await expiry.duration != nil { break }; await Task.yield() }
+        try #require(await expiry.duration != nil)
+        #expect(await expiry.duration == .seconds(max(6, expectedReadingSeconds)),
+                "Low-quota expiry must preserve the existing reading budget")
+        await expiry.release()
+        for _ in 0..<400 { if !queue.left.contains(where: { $0.id == reading.noticeID }) { break }; await Task.yield() }
+        #expect(!queue.left.contains { $0.id == reading.noticeID }, "Low-quota alerts must expire")
+        controller.update(balances: [reading], settings: settings, language: .english)
+        #expect(!queue.left.contains { $0.id == reading.noticeID }, "Polling must not restart the expired low-quota episode")
+        let quotaItems = CollapsedIslandBubbles(notices: queue.left + queue.right, settings: settings).items.map(\.id)
+        #expect(quotaItems.contains(AIAccountBalanceNoticeController.pinnedID) == pinned)
+        #expect(queue.right == (activeAI ? [ai] : []))
     }
 
     @Test func geminiSourceNoticesAreIndependentAndDisabledSourceClearsItsEpisode() {
@@ -198,7 +234,7 @@ struct AIAccountBalanceNoticeTests {
     @Test func defaultProviderSelectionCannotCreateLowOrPinnedBalanceNotices() {
         let queue = SideNoticeQueue(), controller = AIAccountBalanceNoticeController(queue: queue)
         defer { queue.removeAll() }
-        var settings = FeatureSettings(aiAccountBalancePinnedInCustomIsland: true)
+        var settings = FeatureSettings(aiAccountBalancePinnedInCustomIsland: true, islandLayoutStyle: .pill)
         settings.islandPlacement.mode = .custom
         controller.update(balances: [balance(0)], settings: settings, language: .english)
         #expect(queue.left.isEmpty && queue.right.isEmpty,
@@ -235,7 +271,7 @@ struct AIAccountBalanceNoticeTests {
         defer { queue.removeAll() }
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false, aiAccountBalancePinnedInCustomIsland: true,
                                        aiAccountBalanceMonitoredProviders: [.coder], aiAccountBalanceDisplayedProviders: [.coder],
-                                       aiAccountBalanceQoderRegions: [.global, .china])
+                                       aiAccountBalanceQoderRegions: [.global, .china], islandLayoutStyle: .pill)
         settings.islandPlacement.mode = .custom
         let rows = AIAccountBalanceQoderRegion.allCases.map { region in
             var row = AIAccountBalanceCatalog.placeholder(for: [.coder], qoderRegion: region)
@@ -259,7 +295,8 @@ struct AIAccountBalanceNoticeTests {
         let reading = AIAccountBalance(id: "shared", providers: providers, status: .available,
                                        windows: [.init(id: "weekly", kind: .weekly, remainingPercent: 10)])
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: !pinned, aiAccountBalancePinnedInCustomIsland: pinned,
-                                       aiAccountBalanceMonitoredProviders: Set(providers), aiAccountBalanceDisplayedProviders: Set(providers))
+                                       aiAccountBalanceMonitoredProviders: Set(providers), aiAccountBalanceDisplayedProviders: Set(providers),
+                                       islandLayoutStyle: .pill)
         settings.islandPlacement.mode = .custom
         controller.update(balances: [reading], settings: settings, language: .english)
         let notice = try #require(queue.left.first)
@@ -293,7 +330,7 @@ struct AIAccountBalanceNoticeTests {
         let reading = AIAccountBalance(id: "shared", providers: [.gpt], status: .available,
                                        windows: weeklyOnly ? [weekly] : [short, weekly])
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false, aiAccountBalancePinnedInCustomIsland: true,
-                                       aiAccountBalanceMonitoredProviders: [.gpt], aiAccountBalanceDisplayedProviders: [.gpt])
+                                       aiAccountBalanceMonitoredProviders: [.gpt], aiAccountBalanceDisplayedProviders: [.gpt], islandLayoutStyle: .pill)
         settings.islandPlacement.mode = .custom
         controller.update(balances: [reading], settings: settings, language: language)
         let notice = try #require(queue.left.first)
@@ -392,7 +429,8 @@ struct AIAccountBalanceNoticeTests {
                                      windows: [.init(id: "weekly", kind: .weekly, remainingPercent: 10)]
                                          + (0..<3).map { .init(id: "additional:\($0)", kind: .model, remainingPercent: 70, name: "Codex additional \($0)") })
         var settings = FeatureSettings(aiAccountBalanceCompactStyle: .detailed, aiAccountBalancePinnedInCustomIsland: true,
-                                       aiAccountBalanceMonitoredProviders: [.claude, .codex], aiAccountBalanceDisplayedProviders: [.claude, .codex])
+                                       aiAccountBalanceMonitoredProviders: [.claude, .codex], aiAccountBalanceDisplayedProviders: [.claude, .codex],
+                                       islandLayoutStyle: .pill)
         settings.islandPlacement = IslandPlacement(mode: .custom, edge: .left)
         controller.update(balances: [claude, codex], settings: settings, language: .english, at: Date(timeIntervalSince1970: 100))
         let pinned = try #require(queue.left.first { $0.id == AIAccountBalanceNoticeController.pinnedID })
@@ -415,7 +453,8 @@ struct AIAccountBalanceNoticeTests {
         let queue = SideNoticeQueue(), controller = AIAccountBalanceNoticeController(queue: queue)
         defer { queue.removeAll() }
         var settings = FeatureSettings(aiAccountBalanceCompactStyle: .detailed, aiAccountBalancePinnedInCustomIsland: true,
-                                       aiAccountBalanceMonitoredProviders: [.claude, .codex], aiAccountBalanceDisplayedProviders: [.claude, .codex])
+                                       aiAccountBalanceMonitoredProviders: [.claude, .codex], aiAccountBalanceDisplayedProviders: [.claude, .codex],
+                                       islandLayoutStyle: .pill)
         settings.islandPlacement = IslandPlacement(mode: .custom, edge: .left)
         let rows = [balance(70), balance(10, provider: .codex)]
         controller.update(balances: rows, settings: settings, language: .english, at: Date(timeIntervalSince1970: 100))
@@ -438,7 +477,8 @@ struct AIAccountBalanceNoticeTests {
         let queue = SideNoticeQueue(), controller = AIAccountBalanceNoticeController(queue: queue)
         defer { queue.removeAll() }
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false, aiAccountBalancePinnedInCustomIsland: true,
-                                       aiAccountBalanceMonitoredProviders: [.claude, .codex], aiAccountBalanceDisplayedProviders: [.claude, .codex])
+                                       aiAccountBalanceMonitoredProviders: [.claude, .codex], aiAccountBalanceDisplayedProviders: [.claude, .codex],
+                                       islandLayoutStyle: .pill)
         settings.islandPlacement = IslandPlacement(mode: .custom, edge: .left)
         controller.update(balances: [balance(70), balance(70, provider: .codex)], settings: settings,
                           language: .english, at: Date(timeIntervalSince1970: 100))
@@ -462,7 +502,7 @@ struct AIAccountBalanceNoticeTests {
         let rows = [AIProvider.claude, .codex].map { AIAccountBalance(id: $0.rawValue, providers: [$0], status: .available, windows: windows) }
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false, aiAccountBalanceCompactStyle: .detailed,
                                        aiAccountBalancePinnedInCustomIsland: true, aiAccountBalanceMonitoredProviders: [.claude, .codex],
-                                       aiAccountBalanceDisplayedProviders: [.claude, .codex])
+                                       aiAccountBalanceDisplayedProviders: [.claude, .codex], islandLayoutStyle: .pill)
         settings.islandPlacement = IslandPlacement(mode: .custom, edge: .left)
         controller.update(balances: rows, settings: settings, language: .english, at: Date(timeIntervalSince1970: 100))
         let first = try #require(queue.left.first)
@@ -479,7 +519,8 @@ struct AIAccountBalanceNoticeTests {
         let queue = SideNoticeQueue(), controller = AIAccountBalanceNoticeController(queue: queue)
         defer { queue.removeAll() }
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false, aiAccountBalancePinnedInCustomIsland: true,
-                                       aiAccountBalanceMonitoredProviders: [.claude, .gemini], aiAccountBalanceDisplayedProviders: [.claude, .gemini])
+                                       aiAccountBalanceMonitoredProviders: [.claude, .gemini], aiAccountBalanceDisplayedProviders: [.claude, .gemini],
+                                       islandLayoutStyle: .pill)
         settings.islandPlacement.mode = .custom
         let claude = balance(70), gemini = balance(80, provider: .gemini)
         controller.update(balances: [claude, gemini], settings: settings, language: .english,
@@ -504,7 +545,7 @@ struct AIAccountBalanceNoticeTests {
                                        windows: [.init(id: "weekly", kind: .weekly, remainingPercent: 10)])
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: !pinned,
                                        aiAccountBalancePinnedInCustomIsland: pinned, aiAccountBalanceMonitoredProviders: [provider],
-                                       aiAccountBalanceDisplayedProviders: [provider])
+                                       aiAccountBalanceDisplayedProviders: [provider], islandLayoutStyle: .pill)
         settings.islandPlacement.mode = .custom
         controller.update(balances: [reading], settings: settings, language: .simplifiedChinese)
         let notice = try #require(queue.left.first)
@@ -523,7 +564,7 @@ struct AIAccountBalanceNoticeTests {
                                        windows: [.init(id: "quota", kind: .all, remainingPercent: 0)], isDebug: true)
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: !pinned,
                                        aiAccountBalancePinnedInCustomIsland: pinned, aiAccountBalanceMonitoredProviders: [],
-                                       aiAccountBalanceDisplayedProviders: [])
+                                       aiAccountBalanceDisplayedProviders: [], islandLayoutStyle: .pill)
         settings.islandPlacement.mode = .custom
         controller.update(balances: [reading], settings: settings, language: .english)
         let notice = try #require(queue.left.first)
@@ -552,7 +593,8 @@ struct AIAccountBalanceNoticeTests {
                                            + (0..<7).map { .init(id: "model\($0)", kind: .model, remainingPercent: 70, name: "claude-opus-long-model-\($0)") }
                                            + [.init(id: "extra", kind: .budget, remaining: 0, unit: .usd)])
         var settings = FeatureSettings(aiAccountBalanceCompactStyle: .detailed, aiAccountBalancePinnedInCustomIsland: true,
-                                       aiAccountBalanceMonitoredProviders: [.claude, .gemini], aiAccountBalanceDisplayedProviders: [.claude, .gemini])
+                                       aiAccountBalanceMonitoredProviders: [.claude, .gemini], aiAccountBalanceDisplayedProviders: [.claude, .gemini],
+                                       islandLayoutStyle: .pill)
         settings.islandPlacement = IslandPlacement(mode: .custom, edge: .left)
         controller.update(balances: [reading, balance(70, provider: .gemini)], settings: settings,
                           language: .english, at: Date(timeIntervalSinceReferenceDate: 119))
@@ -606,7 +648,7 @@ struct AIAccountBalanceNoticeTests {
                                        windows: [.init(id: "5h", kind: .fiveHours, remainingPercent: 70, durationSeconds: 18_000),
                                                  .init(id: "weekly", kind: .weekly, remainingPercent: 10)])
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false, aiAccountBalancePinnedInCustomIsland: true,
-                                       aiAccountBalanceMonitoredProviders: [.claude], aiAccountBalanceDisplayedProviders: [.claude])
+                                       aiAccountBalanceMonitoredProviders: [.claude], aiAccountBalanceDisplayedProviders: [.claude], islandLayoutStyle: .pill)
         settings.islandPlacement.mode = .custom
         for style in MediaCompactStyle.allCases {
             settings.aiAccountBalanceCompactStyle = style
@@ -624,7 +666,7 @@ struct AIAccountBalanceNoticeTests {
         let queue = SideNoticeQueue(), controller = AIAccountBalanceNoticeController(queue: queue)
         defer { queue.removeAll() }
         var settings = FeatureSettings(aiAccountBalancePinnedInCustomIsland: true,
-                                       aiAccountBalanceMonitoredProviders: [.qwen], aiAccountBalanceDisplayedProviders: [.qwen])
+                                       aiAccountBalanceMonitoredProviders: [.qwen], aiAccountBalanceDisplayedProviders: [.qwen], islandLayoutStyle: .pill)
         settings.islandPlacement.mode = .custom
         controller.update(balances: [balance(0, provider: .qwen)], settings: settings, language: .english)
         #expect(queue.left.isEmpty)
@@ -740,7 +782,8 @@ struct AIAccountBalanceNoticeTests {
         defer { queue.removeAll() }
         let rows = [balance(70), balance(50, provider: .gemini), balance(10, provider: .gpt)]
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false, aiAccountBalancePinnedInCustomIsland: true,
-                                       aiAccountBalanceMonitoredProviders: [.claude, .gemini, .gpt], aiAccountBalanceDisplayedProviders: [.claude, .gemini, .gpt])
+                                       aiAccountBalanceMonitoredProviders: [.claude, .gemini, .gpt], aiAccountBalanceDisplayedProviders: [.claude, .gemini, .gpt],
+                                       islandLayoutStyle: .pill)
         controller.update(balances: rows, settings: settings, language: .english)
         #expect(queue.left.isEmpty)
         settings.islandPlacement.mode = .custom
@@ -785,7 +828,8 @@ struct AIAccountBalanceNoticeTests {
         queue.enqueue(ordinary, expiresAfter: nil)
         var controller: AIAccountBalanceNoticeController? = AIAccountBalanceNoticeController(queue: queue, sleep: { _ in try await clock.wait() })
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false, aiAccountBalancePinnedInCustomIsland: true,
-                                       aiAccountBalanceMonitoredProviders: [.claude, .gemini], aiAccountBalanceDisplayedProviders: [.claude, .gemini])
+                                       aiAccountBalanceMonitoredProviders: [.claude, .gemini], aiAccountBalanceDisplayedProviders: [.claude, .gemini],
+                                       islandLayoutStyle: .pill)
         settings.islandPlacement.mode = .custom
         controller?.update(balances: [balance(70), balance(80, provider: .gemini)], settings: settings, language: .english)
         for _ in 0..<400 {

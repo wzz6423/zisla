@@ -176,7 +176,7 @@ struct AIAccountBalanceViewTests {
                                                  .init(id: "weekly", kind: .weekly, remainingPercent: 51, durationSeconds: 604_800)])
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false, aiAccountBalanceCompactStyle: .detailed,
                                        aiAccountBalancePinnedInCustomIsland: true, aiAccountBalanceMonitoredProviders: [.gpt],
-                                       aiAccountBalanceDisplayedProviders: [.gpt])
+                                       aiAccountBalanceDisplayedProviders: [.gpt], islandLayoutStyle: .pill)
         settings.islandPlacement = IslandPlacement(mode: .custom, edge: edge)
         controller.update(balances: [reading], settings: settings, language: .english)
         let notice = try #require(queue.left.first)
@@ -249,7 +249,7 @@ struct AIAccountBalanceViewTests {
                                                  .init(id: "weekly", kind: .weekly, remainingPercent: 80, durationSeconds: 604_800)])
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false, aiAccountBalanceCompactStyle: .detailed,
                                        aiAccountBalancePinnedInCustomIsland: true, aiAccountBalanceMonitoredProviders: [.gpt],
-                                       aiAccountBalanceDisplayedProviders: [.gpt])
+                                       aiAccountBalanceDisplayedProviders: [.gpt], islandLayoutStyle: .pill)
         settings.islandPlacement = IslandPlacement(mode: .custom, edge: edge)
         controller.update(balances: [reading], settings: settings, language: .english)
         let notice = try #require(queue.left.first)
@@ -294,7 +294,7 @@ struct AIAccountBalanceViewTests {
                                        windows: windows)
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false, aiAccountBalanceCompactStyle: .detailed,
                                        aiAccountBalancePinnedInCustomIsland: true, aiAccountBalanceMonitoredProviders: [.gpt],
-                                       aiAccountBalanceDisplayedProviders: [.gpt])
+                                       aiAccountBalanceDisplayedProviders: [.gpt], islandLayoutStyle: .pill)
         settings.islandPlacement = IslandPlacement(mode: .custom, edge: edge)
         controller.update(balances: [reading], settings: settings, language: .english)
         let notice = try #require(queue.left.first)
@@ -435,7 +435,7 @@ struct AIAccountBalanceViewTests {
             let weekly = AIAccountQuotaWindow(id: "weekly", kind: .weekly, remainingPercent: 59, durationSeconds: 604_800)
             let short = AIAccountQuotaWindow(id: "5h", kind: .fiveHours, remainingPercent: 10, durationSeconds: 18_000)
             var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false, aiAccountBalancePinnedInCustomIsland: true,
-                                           aiAccountBalanceMonitoredProviders: [.codex], aiAccountBalanceDisplayedProviders: [.codex])
+                                           aiAccountBalanceMonitoredProviders: [.codex], aiAccountBalanceDisplayedProviders: [.codex], islandLayoutStyle: .pill)
             settings.islandPlacement.mode = .custom
             controller.update(balances: [.init(id: "chatgpt", providers: [.codex], status: .available,
                                                windows: weeklyOnly ? [weekly] : [short, weekly])], settings: settings, language: .english)
@@ -498,7 +498,7 @@ struct AIAccountBalanceViewTests {
         let weekly = AIAccountQuotaWindow(id: "weekly", kind: .weekly, remainingPercent: 59, durationSeconds: 604_800)
         let short = AIAccountQuotaWindow(id: "5h", kind: .fiveHours, remainingPercent: 10, durationSeconds: 18_000)
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false, aiAccountBalancePinnedInCustomIsland: true,
-                                       aiAccountBalanceMonitoredProviders: [.codex], aiAccountBalanceDisplayedProviders: [.codex])
+                                       aiAccountBalanceMonitoredProviders: [.codex], aiAccountBalanceDisplayedProviders: [.codex], islandLayoutStyle: .pill)
         settings.islandPlacement.mode = .custom
         controller.update(balances: [.init(id: "quota", providers: [.codex], status: .available,
                                            windows: weeklyOnly ? [weekly] : [short, weekly])], settings: settings, language: .english)
@@ -539,7 +539,7 @@ struct AIAccountBalanceViewTests {
                                          name: language == .arabic ? "خُطَّة مُمَيَّزَة" : "Édition Ångström")
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false, aiAccountBalanceCompactStyle: .detailed,
                                        aiAccountBalancePinnedInCustomIsland: true, aiAccountBalanceMonitoredProviders: [.codex],
-                                       aiAccountBalanceDisplayedProviders: [.codex])
+                                       aiAccountBalanceDisplayedProviders: [.codex], islandLayoutStyle: .pill)
         settings.islandPlacement.mode = .custom
         controller.update(balances: [.init(id: "quota", providers: [.codex], status: .available,
                                            windows: [.init(id: "5h", kind: .fiveHours, remainingPercent: 10, durationSeconds: 18_000), model])],
@@ -913,7 +913,7 @@ struct AIAccountBalanceViewTests {
         }
         var settings = FeatureSettings(aiAccountBalanceNoticeEnabled: false, aiAccountBalanceCompactStyle: .detailed,
                                        aiAccountBalancePinnedInCustomIsland: true, aiAccountBalanceMonitoredProviders: [.claude, .codex],
-                                       aiAccountBalanceDisplayedProviders: [.claude, .codex])
+                                       aiAccountBalanceDisplayedProviders: [.claude, .codex], islandLayoutStyle: .pill)
         settings.islandPlacement = IslandPlacement(mode: .custom, edge: .left)
         controller.update(balances: rows, settings: settings, language: .english, at: Date(timeIntervalSince1970: 100))
         let first = try #require(queue.left.first)

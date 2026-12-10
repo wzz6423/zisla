@@ -2,6 +2,19 @@ import CoreGraphics
 import ZislaCore
 
 extension FeatureSettings {
+    public func supportsPersistentAIAccountBalance(on displayIDs: [String]) -> Bool {
+        func isSupported(_ display: IslandDisplaySettings) -> Bool {
+            display.mode == .pill && display.placement.mode == .custom
+                || (collapsedIslandBubblesEnabled && display.mode != .hidden
+                    && (display.mode == .notch || display.placement.mode == .camera))
+        }
+        if displayIDs.count > 1 {
+            return displayIDs.contains { isSupported(islandDisplaySettings(for: $0)) }
+        }
+        return isSupported(IslandDisplaySettings(mode: islandLayoutStyle == .notch ? .notch : .pill,
+                                                 placement: islandPlacement))
+    }
+
     public var islandScreenConfiguration: ScreenLayoutConfiguration {
         ScreenLayoutConfiguration(
             layoutStyle: islandLayoutStyle,
