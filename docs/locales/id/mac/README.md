@@ -191,7 +191,9 @@ python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop
 python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
 ```
 
-Hilangkan `--variant` untuk kedua versi atau gunakan `--pid 12345` untuk satu PID dan turunannya. Interval bawaan satu detik; `--samples` membatasi jumlah jendela. `Ctrl+C` atau `SIGTERM` menghentikan perekaman. Folder induk dibuat, file yang sudah ada ditolak, dan log baru hanya dapat diakses pemilik (`0600`).
+Hilangkan `--variant` untuk merekam kedua versi. Hanya pemilihan berdasarkan versi yang mengikuti peluncuran ulang. `--pid 12345` merekam proses yang sedang berjalan dan datanya dapat dibaca, beserta proses turunannya. Perekaman berhenti saat proses berakhir atau PID-nya digunakan kembali. Interval bawaan satu detik; `--samples` membatasi jumlah jendela. `Ctrl+C` atau `SIGTERM` menghentikan perekaman. Folder induk dibuat, file yang sudah ada ditolak, dan log baru hanya dapat diakses pemilik (`0600`).
+
+Kolom metadata `total_fields` mencantumkan metrik yang dirangkum dalam `totals`.
 
 JSONL berisi metadata dan sampel bertanda waktu yang langsung ditulis, dengan data per proses dan total: penggunaan CPU (100% = satu inti), waktu CPU, siklus, instruksi, CPI interval (siklus per instruksi), memori residen/fisik/terkunci/virtual/puncak, total dan laju baca/tulis disk, penulisan logis, selisih dan laju TCP/UDP, thread/thread aktif, prioritas, kesalahan halaman/page-in, pergantian konteks, panggilan Mach/Unix, pesan IPC dan bangun. `libproc` menyediakan metrik proses dan tick CPU Mach dikonversi ke detik; `nettop` menyediakan selisih jaringan selama interval yang diatur.
 

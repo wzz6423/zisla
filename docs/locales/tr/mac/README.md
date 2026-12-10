@@ -191,7 +191,9 @@ python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop
 python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
 ```
 
-İki sürüm için `--variant` seçeneğini atlayın veya bir PID ve alt süreçleri için `--pid 12345` kullanın. Varsayılan aralık bir saniyedir; `--samples` pencere sayısını sınırlar. `Ctrl+C` veya `SIGTERM` kaydı durdurur. Üst klasörler oluşturulur, mevcut dosyalar reddedilir ve yeni günlükler yalnızca sahibine açıktır (`0600`).
+İki sürümü de kaydetmek için `--variant` seçeneğini atlayın. Yalnızca sürüme göre seçim yeniden başlatmaları izler. `--pid 12345`, verileri okunabilen bir çalışan süreci ve alt süreçlerini kaydeder. Süreç sona ererse veya PID yeniden kullanılırsa kayıt durur. Varsayılan aralık bir saniyedir; `--samples` pencere sayısını sınırlar. `Ctrl+C` veya `SIGTERM` kaydı durdurur. Üst klasörler oluşturulur, mevcut dosyalar reddedilir ve yeni günlükler yalnızca sahibine açıktır (`0600`).
+
+`total_fields` meta veri alanı, `totals` içindeki toplu ölçümleri listeler.
 
 JSONL meta veriler ve hemen yazılan zaman damgalı süreç verileri ile toplamları içerir: CPU kullanımı (%100 = bir çekirdek), CPU süresi, döngüler, komutlar, aralık CPI değeri (komut başına döngü), yerleşik/fiziksel/kilitli/sanal/tepe bellek, disk okuma/yazma toplamları ve hızları, mantıksal yazmalar, TCP/UDP farkları ve hızları, iş parçacıkları/çalışan iş parçacıkları, öncelik, sayfa hataları/sayfa girişleri, bağlam değişimleri, Mach/Unix sistem çağrıları, IPC mesajları ve uyanmalar. `libproc` süreç ölçümlerini sağlar ve Mach CPU tikleri saniyeye dönüştürülür; `nettop` ayarlanan aralıktaki ağ farklarını sağlar.
 

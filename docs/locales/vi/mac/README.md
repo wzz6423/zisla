@@ -191,7 +191,9 @@ python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop
 python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
 ```
 
-Bỏ `--variant` để ghi cả hai bản hoặc dùng `--pid 12345` cho một PID và các tiến trình con. Chu kỳ mặc định là một giây; `--samples` giới hạn số khoảng. `Ctrl+C` hoặc `SIGTERM` dừng ghi. Thư mục cha được tạo, tệp có sẵn bị từ chối và tệp mới chỉ chủ sở hữu được truy cập (`0600`).
+Bỏ `--variant` để ghi cả hai bản. Chỉ cách chọn theo phiên bản mới theo dõi các lần khởi động lại. `--pid 12345` ghi một tiến trình đang chạy có dữ liệu đọc được và các tiến trình con. Việc ghi dừng khi tiến trình kết thúc hoặc PID được dùng lại. Chu kỳ mặc định là một giây; `--samples` giới hạn số khoảng. `Ctrl+C` hoặc `SIGTERM` dừng ghi. Thư mục cha được tạo, tệp có sẵn bị từ chối và tệp mới chỉ chủ sở hữu được truy cập (`0600`).
+
+Trường siêu dữ liệu `total_fields` liệt kê các chỉ số tổng hợp trong `totals`.
 
 JSONL gồm siêu dữ liệu và các mẫu có thời gian được ghi ngay, kèm dữ liệu từng tiến trình và tổng: mức dùng CPU (100% = một lõi), thời gian CPU, chu kỳ, lệnh, CPI theo khoảng (chu kỳ trên lệnh), bộ nhớ thường trú/vật lý/khóa/ảo/đỉnh, tổng và tốc độ đọc/ghi đĩa, ghi logic, chênh lệch và tốc độ TCP/UDP, luồng/luồng đang chạy, ưu tiên, lỗi trang/nạp trang, chuyển ngữ cảnh, lời gọi Mach/Unix, thông điệp IPC và đánh thức. `libproc` cung cấp chỉ số tiến trình và đổi nhịp CPU Mach ra giây; `nettop` cung cấp chênh lệch mạng trong khoảng đã đặt.
 

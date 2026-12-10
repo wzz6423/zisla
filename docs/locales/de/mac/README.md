@@ -191,7 +191,9 @@ python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop
 python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
 ```
 
-Ohne `--variant` werden beide Versionen erfasst. `--pid 12345` verfolgt eine PID samt Unterprozessen. Das Standardintervall beträgt eine Sekunde; `--samples` begrenzt die Anzahl der Fenster. `Ctrl+C` oder `SIGTERM` beendet die Aufzeichnung. Übergeordnete Ordner werden erstellt, vorhandene Dateien abgelehnt und neue Protokolle mit Eigentümerrechten `0600` angelegt.
+Ohne `--variant` werden beide Versionen erfasst. Nur die Auswahl nach Version verfolgt Neustarts. `--pid 12345` erfasst einen laufenden, lesbaren Prozess und seine Unterprozesse. Die Aufzeichnung endet, wenn der Prozess endet oder seine PID erneut vergeben wird. Das Standardintervall beträgt eine Sekunde; `--samples` begrenzt die Anzahl der Fenster. `Ctrl+C` oder `SIGTERM` beendet die Aufzeichnung. Übergeordnete Ordner werden erstellt, vorhandene Dateien abgelehnt und neue Protokolle mit Eigentümerrechten `0600` angelegt.
+
+Das Metadatenfeld `total_fields` listet die in `totals` zusammengefassten Messwerte auf.
 
 JSONL enthält Metadaten und sofort geschriebene Messungen mit Zeitstempel, Prozessdaten und Summen: CPU-Auslastung (100 % = ein Kern), CPU-Zeit, Zyklen, Befehle, Intervall-CPI (Zyklen pro Befehl), residenter/physischer/gesperrter/virtueller/maximaler Speicher, kumulierte Datenträgerzugriffe und Raten, logische Schreibvorgänge, TCP/UDP-Differenzen und Raten, Threads/laufende Threads, Priorität, Seitenfehler/eingelesene Seiten, Kontextwechsel, Mach-/Unix-Systemaufrufe, IPC-Nachrichten und Aufweckereignisse. `libproc` liefert Prozesswerte; Mach-CPU-Ticks werden in Sekunden umgerechnet. `nettop` liefert Netzwerkdifferenzen über das eingestellte Intervall.
 

@@ -191,7 +191,9 @@ python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop
 python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
 ```
 
-Omite `--variant` para ambas versiones o usa `--pid 12345` para un PID y sus descendientes. El intervalo predeterminado es un segundo; `--samples` limita las ventanas. `Ctrl+C` o `SIGTERM` detiene la captura. Se crean las carpetas superiores, se rechazan los archivos existentes y los nuevos registros tienen permisos exclusivos del propietario (`0600`).
+Omite `--variant` para registrar ambas versiones. Solo la selección por versión sigue los reinicios. `--pid 12345` registra un proceso en ejecución cuyos datos se pueden leer y sus descendientes. La captura se detiene cuando ese proceso termina o se reutiliza su PID. El intervalo predeterminado es un segundo; `--samples` limita las ventanas. `Ctrl+C` o `SIGTERM` detiene la captura. Se crean las carpetas superiores, se rechazan los archivos existentes y los nuevos registros tienen permisos exclusivos del propietario (`0600`).
+
+El campo `total_fields` de los metadatos enumera las métricas agregadas en `totals`.
 
 JSONL contiene metadatos y muestras con fecha y hora, escritas inmediatamente, con datos por proceso y totales: uso de CPU (100 % = un núcleo), tiempo de CPU, ciclos, instrucciones, CPI del intervalo (ciclos por instrucción), memoria residente/física/bloqueada/virtual/máxima, totales y velocidades de lectura/escritura de disco, escrituras lógicas, incrementos y velocidades TCP/UDP, hilos/hilos activos, prioridad, fallos de página/entradas de páginas, cambios de contexto, llamadas Mach/Unix, mensajes IPC y despertares. `libproc` proporciona las métricas del proceso y convierte los ticks CPU Mach a segundos; `nettop` proporciona los incrementos de red durante el intervalo configurado.
 

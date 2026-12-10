@@ -191,7 +191,9 @@ python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop
 python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
 ```
 
-`--variant` を省略すると両方を記録します。`--pid 12345` は指定 PID と子プロセスを追跡します。既定は1秒間隔で、`--samples` は区間数を制限します。`Ctrl+C` または `SIGTERM` で停止します。親フォルダーを作成し、既存ファイルの上書きを拒否します。新しいログの権限は所有者専用の `0600` です。
+`--variant` を省略すると両方を記録します。再起動を追跡するのはバージョンで選択した場合だけです。`--pid 12345` は実行中で情報を読み取れるプロセスとその子プロセスを記録し、対象の終了や PID の再利用で停止します。既定は1秒間隔で、`--samples` は区間数を制限します。`Ctrl+C` または `SIGTERM` で停止します。親フォルダーを作成し、既存ファイルの上書きを拒否します。新しいログの権限は所有者専用の `0600` です。
+
+メタデータの `total_fields` に `totals` の集計項目を示します。
 
 JSONL はメタデータと、時刻付きで逐次書き出すプロセス別サンプルと合計を含みます。CPU 使用率（100% は1コア）、CPU 時間、サイクル数、命令数、区間 CPI（命令当たりのサイクル数）、常駐/物理/固定/仮想/ピークメモリ、ディスク読み書きの累計と速度、論理書き込み、TCP/UDP の差分と速度、スレッド数/実行中の数、優先度、ページフォールト/ページイン、コンテキストスイッチ、Mach/Unix システムコール、IPC メッセージ、ウェイクアップを記録します。プロセス指標は `libproc` を使い、Mach CPU 時間を秒に換算します。通信は `nettop` による設定区間の差分です。
 

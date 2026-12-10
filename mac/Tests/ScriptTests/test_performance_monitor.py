@@ -125,10 +125,23 @@ class PerformanceMonitorTests(unittest.TestCase):
 
     def test_initial_read_failure_remains_visible_after_recovery(self):
         before = metrics(start=None, errors=["proc_pid_rusage: denied"])
-        after = metrics(sampled_at=2)
+        after = metrics(sampled_at=2, resident_bytes=9000, threads=8)
         sample = monitor.process_sample(process(10, 1, "zisla"), before, after, {}, 1)
         self.assertIn("proc_pid_rusage: denied", sample["errors"])
         self.assertIsNone(sample["cpu_percent"])
+        self.assertIsNone(sample["resident_bytes"])
+        self.assertIsNone(sample["threads"])
+
+    def test_replacement_process_metrics_do_not_leak_into_sample_or_totals(self):
+        target = process(10, 1, "zisla")
+        before = metrics(resident_bytes=3000, threads=2)
+        after = metrics(start=200, sampled_at=2, resident_bytes=9000, threads=8, disk_read_bytes=500)
+        sample = monitor.process_sample(target, before, after, {"network_in_bytes_delta": 400}, 1)
+        for field in ("resident_bytes", "threads", "disk_read_bytes", "network_in_bytes_delta"):
+            self.assertIsNone(sample[field], field)
+        self.assertIsNone(monitor.totals([sample])["threads"])
+        after["start_abstime"] = before["start_abstime"]
+        self.assertEqual(monitor.process_sample(target, before, after, {}, 1)["threads"], 8)
 
     def test_totals_do_not_hide_partial_data_and_weight_cpi(self):
         first = dict.fromkeys(monitor.TOTAL_FIELDS, 1)
@@ -218,6 +231,7 @@ class PerformanceMonitorTests(unittest.TestCase):
              patch.object(monitor.time, "sleep"):
             monitor.monitor(options, output, native)
         rows = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual(set(rows[0]["total_fields"]), set(rows[-1]["totals"]))
         self.assertEqual([row["state"] for row in rows[1:]], ["waiting", "running", "waiting", "running"])
         self.assertEqual(rows[-1]["processes"][0]["pid"], 20)
         self.assertEqual(rows[-1]["errors"], ["nettop: denied"])
@@ -229,6 +243,38 @@ class PerformanceMonitorTests(unittest.TestCase):
         metadata = json.loads(output.getvalue())
         self.assertEqual(metadata["variant"], "pid")
         self.assertEqual(metadata["pid"], 42)
+
+    def test_pid_recording_stops_on_exit_or_reuse_between_windows(self):
+        options = argparse.Namespace(samples=2, interval=1, variant="all", pid=42)
+        original = {42: process(42, 1, "/tmp/target")}
+        replacement = {42: process(42, 1, "/tmp/replacement"), 43: process(43, 42, "/tmp/helper")}
+        for next_table in ({}, replacement):
+            native = unittest.mock.Mock()
+            native.read.side_effect = [
+                metrics(), metrics(sampled_at=2), metrics(start=200), metrics(start=201),
+                metrics(start=200, sampled_at=2), metrics(start=201, sampled_at=2),
+            ]
+            output = io.StringIO()
+            with self.subTest(next_table=next_table), \
+                 patch.object(monitor, "process_table", side_effect=[original, next_table]), \
+                 patch.object(monitor, "network_sample", return_value=({}, None)), \
+                 patch.object(monitor.time, "sleep"), patch("sys.stderr", io.StringIO()) as error:
+                monitor.monitor(options, output, native)
+                rows = [json.loads(line) for line in output.getvalue().splitlines()]
+                self.assertEqual(len(rows), 2)
+                self.assertEqual(rows[1]["processes"][0]["executable"], "/tmp/target")
+                self.assertNotIn(unittest.mock.call(43), native.read.call_args_list)
+                self.assertIn("PID 42", error.getvalue())
+
+    def test_pid_recording_rejects_missing_or_unreadable_initial_identity(self):
+        options = argparse.Namespace(samples=1, interval=1, variant="all", pid=42)
+        native = unittest.mock.Mock()
+        native.read.return_value = metrics(start=None, errors=["permission denied"])
+        for table in ({}, {42: process(42, 1, "/tmp/target")}):
+            with self.subTest(table=table), patch.object(monitor, "process_table", return_value=table), \
+                 patch.object(monitor, "network_sample", return_value=({}, None)), \
+                 patch.object(monitor.time, "sleep"), self.assertRaisesRegex(RuntimeError, "PID 42"):
+                monitor.monitor(options, io.StringIO(), native)
 
     def test_cli_rejects_invalid_numbers_and_conflicting_selection(self):
         for arguments in (["--interval", "0"], ["--samples", "-1"], ["--interval", "nan"],

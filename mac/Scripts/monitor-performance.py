@@ -77,7 +77,7 @@ TASK_FIELDS = {
 TOTAL_FIELDS = """
 cpu_percent resident_bytes footprint_bytes wired_bytes virtual_bytes threads
 running_threads disk_read_bytes_per_second disk_write_bytes_per_second
-network_in_bytes_per_second network_out_bytes_per_second
+network_in_bytes_per_second network_out_bytes_per_second cycles_delta instructions_delta
 """.split()
 
 
@@ -181,9 +181,13 @@ def network_sample(pids, interval):
 
 
 def process_sample(process, before, after, network, network_interval):
-    result = dict(process, **{key: value for key, value in after.items() if key != "sampled_at"})
     seconds = after["sampled_at"] - before["sampled_at"]
     same_process = after["start_abstime"] is not None and after["start_abstime"] == before["start_abstime"]
+    result = dict(process, **{
+        key: value if same_process else None
+        for key, value in after.items() if key not in ("sampled_at", "errors")
+    })
+    result["errors"] = before["errors"] + after["errors"]
 
     def delta(field):
         previous, current = before.get(field), after.get(field)
@@ -207,14 +211,13 @@ def process_sample(process, before, after, network, network_interval):
     if not network:
         result["errors"].append("nettop: no process row; network metrics unavailable")
     if not same_process:
-        result["errors"].append("process identity changed or unavailable; interval metrics unavailable")
-    result["errors"] = before["errors"] + result["errors"]
+        result["errors"].append("process identity changed or unavailable; metrics unavailable")
     return result
 
 
 def totals(processes):
     result = {}
-    for field in (*TOTAL_FIELDS, "cycles_delta", "instructions_delta"):
+    for field in TOTAL_FIELDS:
         values = [process.get(field) for process in processes]
         result[field] = sum(values) if values and all(value is not None for value in values) else None
     result["cpi"] = result["cycles_delta"] / result["instructions_delta"] if result["instructions_delta"] and result["cycles_delta"] is not None else None
@@ -222,20 +225,35 @@ def totals(processes):
 
 
 def monitor(options, output, native):
+    target_pid = options.pid
     output.write(json.dumps({
         "type": "metadata", "schema_version": 1,
-        "variant": "pid" if options.pid else options.variant, "pid": options.pid,
+        "variant": "pid" if target_pid is not None else options.variant, "pid": target_pid,
         "interval_seconds": options.interval, "cpu_count": os.cpu_count(),
+        "total_fields": [*TOTAL_FIELDS, "cpi"],
         "sources": {"process": "libproc RUSAGE_INFO_V4 / PROC_PIDTASKINFO", "network": "nettop TCP+UDP process deltas"},
         "units": "bytes, seconds, bytes/second; CPU 100% = one logical core; CPI = interval cycles/instructions",
         "limitations": "null means unavailable; hardware counters depend on macOS/hardware; network needs a nettop row; descendants are discovered at each interval; detached/XPC services and processes exiting between samples are not attributed; GPU/FPS and power in watts are not exposed by these APIs",
     }, ensure_ascii=False) + "\n")
     output.flush()
     count = 0
+    target_start = None
     while options.samples is None or count < options.samples:
         started = time.monotonic()
-        selected = select_processes(process_table(), options.variant, options.pid)
-        before = {pid: native.read(pid) for pid in selected}
+        selected = select_processes(process_table(), options.variant, target_pid)
+        before = {}
+        if target_pid is not None:
+            if target_pid in selected:
+                before[target_pid] = native.read(target_pid)
+            current_start = before.get(target_pid, {}).get("start_abstime")
+            if current_start is None or (target_start is not None and current_start != target_start):
+                message = f"PID {target_pid} is absent, unreadable, or has changed"
+                if target_start is None:
+                    raise RuntimeError(message)
+                print(f"{message}; recording stopped.", file=sys.stderr)
+                break
+            target_start = current_start
+        before.update((pid, native.read(pid)) for pid in selected if pid != target_pid)
         network, error = network_sample(selected, options.interval) if selected else ({}, None)
         time.sleep(max(0, options.interval - (time.monotonic() - started)))
         processes = [
@@ -263,7 +281,7 @@ def main(argv=None):
     parser.add_argument("--output", required=True, type=Path, help="new output file; parent directories are created; existing files are never overwritten")
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--variant", choices=("all", "debug", "release"), default="all", help="app bundle to discover (default: both)")
-    selection.add_argument("--pid", type=positive_integer, help="track this PID and descendants instead of discovering app bundles")
+    selection.add_argument("--pid", type=positive_integer, help="track this running process and descendants until the process exits or changes")
     parser.add_argument("--interval", type=positive_integer, default=1, help="sampling window in seconds (default: 1)")
     parser.add_argument("--samples", type=positive_integer, help="stop after this many sampling windows (default: until interrupted)")
     options = parser.parse_args(argv)
@@ -279,7 +297,7 @@ def main(argv=None):
         options.output.parent.mkdir(parents=True, exist_ok=True)
         descriptor = os.open(options.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as output:
-            print(f"Recording to {options.output}; Ctrl+C stops. Waiting for matching processes when absent.", file=sys.stderr)
+            print(f"Recording to {options.output}; Ctrl+C stops.", file=sys.stderr)
             try:
                 monitor(options, output, native)
             except KeyboardInterrupt:

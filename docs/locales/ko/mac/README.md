@@ -191,7 +191,9 @@ python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop
 python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
 ```
 
-`--variant`를 생략하면 두 버전을 기록합니다. `--pid 12345`는 지정 PID와 자식 프로세스를 추적합니다. 기본 간격은 1초이며 `--samples`로 구간 수를 제한합니다. `Ctrl+C` 또는 `SIGTERM`으로 중지합니다. 상위 폴더를 만들고 기존 파일 덮어쓰기를 거부합니다. 새 로그 권한은 소유자 전용 `0600`입니다.
+`--variant`를 생략하면 두 버전을 기록합니다. 버전으로 선택할 때만 재시작을 추적합니다. `--pid 12345`는 실행 중이고 정보를 읽을 수 있는 프로세스와 그 자식 프로세스를 기록합니다. 대상이 종료되거나 PID가 재사용되면 기록을 중지합니다. 기본 간격은 1초이며 `--samples`로 구간 수를 제한합니다. `Ctrl+C` 또는 `SIGTERM`으로 중지합니다. 상위 폴더를 만들고 기존 파일 덮어쓰기를 거부합니다. 새 로그 권한은 소유자 전용 `0600`입니다.
+
+메타데이터의 `total_fields`에 `totals`의 합계 항목을 표시합니다.
 
 JSONL은 메타데이터와 시각이 포함된 프로세스별 샘플 및 합계를 즉시 기록합니다. CPU 사용률(100%는 코어 하나), CPU 시간, 사이클 수, 명령 수, 구간 CPI(명령당 사이클), 상주/물리/고정/가상/최대 메모리, 디스크 읽기·쓰기 누계와 속도, 논리 쓰기, TCP/UDP 증분과 속도, 스레드 수/실행 중 스레드 수, 우선순위, 페이지 폴트/페이지 인, 문맥 전환, Mach/Unix 시스템 호출, IPC 메시지와 깨우기 횟수를 기록합니다. 프로세스에는 `libproc`을 사용하며 Mach CPU 시간을 초로 변환합니다. 네트워크는 설정 구간에 대한 `nettop` 증분입니다.
 

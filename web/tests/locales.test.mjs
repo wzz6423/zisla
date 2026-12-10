@@ -288,7 +288,7 @@ test('performance recorder guidance is authored and rendered in all 17 languages
     const overview = locale === 'en' ? '../../README.md' : locale === 'zh-Hans'
       ? '../../README.zh-CN.md' : `../../docs/locales/${locale}/README.md`;
     assert.ok(readFileSync(new URL(overview, import.meta.url), 'utf8').includes('JSONL'), `${locale}: overview links to recorder guidance`);
-    for (const term of ['monitor-performance.py', '--variant debug', '--variant release', '--pid', '--samples', 'CPI', 'null', '0600', 'SIGTERM']) {
+    for (const term of ['monitor-performance.py', '--variant debug', '--variant release', '--pid', '--samples', 'CPI', 'null', '0600', 'SIGTERM', 'total_fields']) {
       assert.ok(documentation.includes(term), `${locale}: recorder documentation includes ${term}`);
     }
   }

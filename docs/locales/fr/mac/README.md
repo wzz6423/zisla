@@ -191,7 +191,9 @@ python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop
 python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
 ```
 
-Sans `--variant`, les deux versions sont suivies. `--pid 12345` suit un PID et ses descendants. L’intervalle par défaut est d’une seconde ; `--samples` limite le nombre de fenêtres. `Ctrl+C` ou `SIGTERM` arrête la capture. Les dossiers parents sont créés, les fichiers existants refusés et les nouveaux journaux réservés au propriétaire (`0600`).
+Sans `--variant`, les deux versions sont suivies. Seule la sélection par version suit les redémarrages. `--pid 12345` suit un processus en cours d’exécution dont les données sont lisibles, ainsi que ses descendants. La capture s’arrête si ce processus se termine ou si son PID est réutilisé. L’intervalle par défaut est d’une seconde ; `--samples` limite le nombre de fenêtres. `Ctrl+C` ou `SIGTERM` arrête la capture. Les dossiers parents sont créés, les fichiers existants refusés et les nouveaux journaux réservés au propriétaire (`0600`).
+
+La clé `total_fields` des métadonnées répertorie les mesures agrégées dans `totals`.
 
 Le JSONL contient les métadonnées et des échantillons horodatés, écrits immédiatement, par processus et avec des totaux : utilisation CPU (100 % = un cœur), temps CPU, cycles, instructions, CPI par intervalle (cycles par instruction), mémoire résidente/physique/verrouillée/virtuelle/maximale, lectures/écritures disque cumulées et débits, écritures logiques, variations et débits TCP/UDP, threads/threads actifs, priorité, défauts de page/entrées de pages, changements de contexte, appels Mach/Unix, messages IPC et réveils. `libproc` fournit les mesures des processus ; les ticks CPU Mach sont convertis en secondes. `nettop` fournit les variations réseau sur l’intervalle configuré.
 
