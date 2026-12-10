@@ -68,7 +68,7 @@ zisla 可监控 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Gr
 
 - 用键盘搜索岛内模块、功能开关、设置项和工具。 命令面板默认开启。在「设置 → 功能 → 窗口」管理总开关；在「设置 → 信息 → 其他」配置快捷键和 Apple 快捷指令，「其他」位于信息分组最下方。已保存的开关选择和快捷键保持不变。 面板跟随灵动岛的磨砂玻璃或 Liquid Glass 设置，上方为黑色，下方向透明过渡。 [命令面板](https://wzz6423.github.io/zisla/help.html?lang=zh-Hans#guide-command-palette)
 
-- 在「设置 → AI → CLI 与 Skills」为支持版本检测的已安装 CLI 按需开启自动更新。在 Skills 中选择同步目标与「软链接」或「文件复制」，使用「立即同步 Skills」刷新副本。新配置默认关闭 CLI 自动更新和同步目标。 同步目标和已发现 Skills 的开关位于每行右侧。
+- 在「设置 → AI → CLI 与 Skills」为支持版本检测的已安装 CLI 按需开启自动更新。在 Skills 中选择同步目标与「软链接」或「文件复制」，使用「立即同步 Skills」刷新副本。新配置默认关闭 CLI 自动更新和同步目标。同步目标和已发现 Skills 的开关位于每行右侧。
 - Skills 同步目标覆盖所有受管 Agent 的默认用户目录，各目标默认关闭。GLM Coding 共用 Claude Code（~/.claude/skills）。Grok 使用 ~/.grok/skills，OpenCode 使用 ~/.config/opencode/skills，Pi 使用 ~/.pi/agent/skills。
 - 在「设置 → 系统信息」开启「独立」、「合并」（上下两行），或同时开启两者。「合并状态图标」将电量、Wi-Fi 和实时指标放在一个图标中，点击即可打开系统监控。自定义位置的灵动岛也可以承载这些图标。
 - 在「设置 → 网络」开启 http、https、socks5 或 socks5h 代理，供 AI CLI 命令及更新检查、依赖组件与推荐工具管理、媒体下载使用。连接状态检测代理主机和端口。
