@@ -126,7 +126,7 @@ A opção “Manter capturas guardadas editáveis” vem ativada por padrão. Es
 
 Ao selecionar uma captura de tela, aponte para uma cor e pressione `C` para copiar seu valor HEX; o indicador de cor mostra o atalho. Após a cópia, “Copiado” substitui a dica por alguns instantes; depois, ela reaparece.
 
-No editor de capturas ou imagens, escolha **Região inteligente** (`Control+C` no editor) para detectar texto, links e áreas retangulares neste Mac. Passe o ponteiro sobre um candidato para visualizá-lo e clique para contorná-lo; também é possível escolher no menu ou desenhar qualquer retângulo. Ajuste o **Raio dos cantos da anotação** de Região inteligente ou Retângulo separadamente dos cantos da captura. Um **Comentário (opcional)** aparece em um balão da mesma cor abaixo do retângulo ou acima quando não há espaço. Sem comentário, apenas o contorno permanece. Retângulo e comentário se movem juntos e permitem desfazer, refazer, exportar PNG e guardar para edição posterior.
+No editor de capturas ou imagens, escolha Retângulo ou Marca-texto. Pressione `Control+C` para ativar ou desativar Seleção inteligente de regiões. Passe o ponteiro sobre textos, links ou áreas retangulares detectados neste Mac para ver a prévia. Clique em um resultado. Arraste de uma linha de texto para outra para acompanhar as quebras de linha. Sem uma seleção de texto, você pode desenhar um retângulo manualmente. Nas opções de Retângulo, Raio dos cantos fica na mesma linha de cor e espessura. Os cantos são retos por padrão. A forma é preservada ao exportar PNG e ao guardar para editar depois. Após selecionar texto com a seleção inteligente, arraste as duas alças nas extremidades para ajustar o intervalo; elas se encaixam nos limites do texto.
 
 | Contexto | Ação | Atalho padrão |
 | --- | --- | --- |
@@ -144,7 +144,7 @@ No editor de capturas ou imagens, escolha **Região inteligente** (`Control+C` n
 | Editor de captura | Desfocar | `Control+0` |
 | Editor de captura | Extração | `Control+A` |
 | Editor de captura | Captura rolável | `Control+B` |
-| Editor de captura | Região inteligente | `Control+C` |
+| Editor de captura | Seleção inteligente de regiões | `Control+C` |
 | Editor de captura | Copiar | `Enter` |
 | Editor de captura | Salvar | `Command+S` |
 | Editor de captura | Desfazer | `Command+Z` |

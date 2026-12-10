@@ -4,8 +4,8 @@ import ZislaCore
 
 struct ScreenshotRegionLocalizationTests {
     private static let keys = [
-        "区域", "智能框选", "标注圆角", "批注（可选）", "识别区域", "正在识别区域",
-        "未找到可识别区域", "已识别 %ld 个区域", "区域识别失败：%@", "识别候选",
+        "智能框选", "正在识别区域",
+        "未找到可识别区域", "已识别 %ld 个区域", "区域识别失败：%@",
     ]
 
     @Test(arguments: AppLanguage.allCases)
@@ -34,9 +34,8 @@ struct ScreenshotRegionLocalizationTests {
 
     @Test
     func regionActionsUseTheRequestedLocaleAndPreserveFormatting() {
-        #expect(AppLocalization.string("区域", language: .english) == "Smart region")
-        #expect(AppLocalization.string("批注（可选）", language: .traditionalChinese) == "批註（選填）")
-        #expect(AppLocalization.string("识别区域", language: .arabic) == "التعرّف على المناطق")
+        #expect(AppLocalization.string("智能框选", language: .english) == "Smart region selection")
+        #expect(AppLocalization.string("圆角", language: .traditionalChinese) == "圓角")
         #expect(AppLocalization.format("已识别 %ld 个区域", locale: AppLanguage.english.locale, [3]) == "Detected 3 regions")
     }
 

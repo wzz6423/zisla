@@ -126,7 +126,7 @@ Tùy chọn “Cho phép chỉnh sửa lại ảnh chụp đã lưu tạm” đ�
 
 Khi chọn vùng chụp màn hình, trỏ vào một màu và nhấn `C` để sao chép giá trị HEX; bảng màu hiển thị phím tắt này. Sau khi sao chép, “Đã sao chép” tạm thay gợi ý, sau đó gợi ý xuất hiện trở lại.
 
-Chọn **Vùng thông minh** trong trình sửa ảnh chụp màn hình hoặc hình ảnh (`Control+C` trong trình sửa) để nhận diện văn bản, liên kết và vùng chữ nhật trên máy Mac này. Di chuột để xem trước rồi nhấp để tạo khung; bạn cũng có thể chọn ứng viên từ menu hoặc tự kéo một hình chữ nhật bất kỳ. Đặt **Bán kính góc chú thích** cho Vùng thông minh hoặc Hình chữ nhật riêng với góc ảnh chụp màn hình. **Bình luận (không bắt buộc)** xuất hiện trong bong bóng cùng màu bên dưới khung, hoặc phía trên khi thiếu chỗ. Để trống sẽ chỉ giữ khung. Khung và bình luận di chuyển cùng nhau, hỗ trợ hoàn tác, làm lại, xuất PNG và lưu để sửa tiếp.
+Trong trình sửa ảnh chụp màn hình hoặc hình ảnh, chọn Hình chữ nhật hoặc Bút tô sáng. Nhấn `Control+C` để bật hoặc tắt Chọn vùng thông minh. Di chuột để xem trước văn bản, liên kết hoặc vùng chữ nhật được nhận diện trên máy Mac này. Nhấp vào kết quả. Kéo từ dòng này sang dòng khác để vùng chọn bám theo chỗ xuống dòng. Khi không chọn một đoạn văn bản, bạn vẫn có thể tự kéo khung chữ nhật. Trong tùy chọn Hình chữ nhật, Bán kính góc nằm cùng hàng với màu và độ dày nét. Góc mặc định là góc vuông. Hình dạng được giữ khi xuất PNG và khi lưu để sửa tiếp. Sau khi chọn văn bản bằng Chọn vùng thông minh, kéo hai tay nắm ở đầu và cuối để điều chỉnh phạm vi; các tay nắm sẽ tự căn theo ranh giới văn bản.
 
 | Ngữ cảnh | Thao tác | Phím mặc định |
 | --- | --- | --- |
@@ -144,7 +144,7 @@ Chọn **Vùng thông minh** trong trình sửa ảnh chụp màn hình hoặc h
 | Trình sửa ảnh | Làm mờ | `Control+0` |
 | Trình sửa ảnh | Trích xuất | `Control+A` |
 | Trình sửa ảnh | Chụp cuộn | `Control+B` |
-| Trình sửa ảnh | Vùng thông minh | `Control+C` |
+| Trình sửa ảnh | Chọn vùng thông minh | `Control+C` |
 | Trình sửa ảnh | Sao chép | `Enter` |
 | Trình sửa ảnh | Lưu | `Command+S` |
 | Trình sửa ảnh | Hoàn tác | `Command+Z` |

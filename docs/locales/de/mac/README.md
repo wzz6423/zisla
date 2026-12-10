@@ -126,7 +126,7 @@ Die Aktion **Ablegen** in der Screenshot-Leiste steht zwischen **Anheften** und 
 
 Bewege bei der Auswahl eines Bildschirmbereichs den Zeiger über eine Farbe und drücke `C`, um ihren HEX-Wert zu kopieren; die Farbanzeige zeigt das Tastenkürzel. Nach dem Kopieren ersetzt „Kopiert“ den Hinweis kurz; danach erscheint er wieder.
 
-Wählen Sie im Screenshot- oder Bildeditor **Intelligenter Bereich** (`Control+C` im Editor), um Text, Links und rechteckige Bereiche auf diesem Mac zu erkennen. Zeigen Sie auf einen Vorschlag und klicken Sie, um ihn einzurahmen. Alternativ wählen Sie einen Vorschlag im Menü oder ziehen ein beliebiges Rechteck auf. Der **Eckenradius der Markierung** gilt für Intelligenter Bereich und Rechteck unabhängig von den Screenshot-Ecken. Ein **Kommentar (optional)** erscheint in einer gleichfarbigen Sprechblase unter dem Rechteck oder bei Platzmangel darüber. Ohne Kommentar bleibt nur der Rahmen. Rechteck und Kommentar bewegen sich gemeinsam und unterstützen Rückgängig, Wiederholen, PNG-Export und bearbeitbare Ablage.
+Wählen Sie im Screenshot- oder Bildeditor „Rechteck“ oder „Textmarker“. Drücken Sie `Control+C`, um „Intelligente Bereichsauswahl“ ein- oder auszuschalten. Zeigen Sie auf lokal erkannte Texte, Links oder rechteckige Bereiche, um sie in der Vorschau zu sehen. Klicken Sie auf einen Vorschlag. Ziehen Sie über mehrere Textzeilen, folgt die Markierung den Zeilenumbrüchen. Ohne Textauswahl können Sie frei ein Rechteck aufziehen. In den Optionen für „Rechteck“ steht „Eckenradius“ in derselben Zeile wie Farbe und Strichstärke. Die Ecken sind standardmäßig rechtwinklig. Die Form bleibt beim PNG-Export und beim bearbeitbaren Ablegen erhalten. Nach der intelligenten Textauswahl können Sie den Bereich mit den beiden Griffen am Anfang und Ende anpassen; die Griffe rasten an Textgrenzen ein.
 
 | Kontext | Aktion | Standardkurzbefehl |
 | --- | --- | --- |
@@ -144,7 +144,7 @@ Wählen Sie im Screenshot- oder Bildeditor **Intelligenter Bereich** (`Control+C
 | Screenshot-Editor | Weichzeichnen | `Control+0` |
 | Screenshot-Editor | Extraktion | `Control+A` |
 | Screenshot-Editor | Scroll-Aufnahme | `Control+B` |
-| Screenshot-Editor | Intelligenter Bereich | `Control+C` |
+| Screenshot-Editor | Intelligente Bereichsauswahl | `Control+C` |
 | Screenshot-Editor | Kopieren | `Enter` |
 | Screenshot-Editor | Speichern | `Command+S` |
 | Screenshot-Editor | Rückgängig | `Command+Z` |

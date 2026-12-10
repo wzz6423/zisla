@@ -9,7 +9,7 @@ import ZislaKit
 @MainActor
 @Suite(.serialized)
 struct ScreenshotToolAttributesLayoutTests {
-    @Test(arguments: [ScreenshotTool.rectangle, .region, .ellipse, .brush, .highlighter, .arrow, .number, .text],
+    @Test(arguments: [ScreenshotTool.rectangle, .ellipse, .brush, .highlighter, .arrow, .number, .text],
           AppLanguage.allCases)
     func toolAttributesKeepCompleteLabelsInOneRow(tool: ScreenshotTool, language: AppLanguage) async throws {
         let previousArguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
@@ -43,9 +43,9 @@ struct ScreenshotToolAttributesLayoutTests {
             host.layoutSubtreeIfNeeded()
             await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
         }
-        let rowCount = tool == .rectangle ? 2 : tool == .region ? 3 : 1
-        #expect(host.fittingSize.height == ScreenshotToolbarLayout.height * CGFloat(rowCount))
-        var frames: [String: CGRect] = [:]
+        #expect(host.fittingSize.height == ScreenshotToolbarLayout.height)
+        if tool.supportsSmartRegion { #expect(host.fittingSize.width <= 720) }
+        var frames: [String: [CGRect]] = [:]
         func visit(_ object: NSObject) {
             func value(_ key: String) -> Any? {
                 object.responds(to: NSSelectorFromString(key)) ? object.value(forKey: key) : nil
@@ -53,12 +53,13 @@ struct ScreenshotToolAttributesLayoutTests {
             let label = ["accessibilityTitle", "accessibilityLabel", "accessibilityValue"]
                 .compactMap { value($0) as? String }.first { !$0.isEmpty }
             if let element = object as? any NSAccessibilityElementProtocol, let label {
-                frames[label] = host.convert(window.convertFromScreen(element.accessibilityFrame()), from: nil)
+                frames[label, default: []].append(host.convert(window.convertFromScreen(element.accessibilityFrame()), from: nil))
             }
             for child in value("accessibilityChildren") as? [NSObject] ?? [] { visit(child) }
         }
         visit(host)
         let keys = switch tool {
+        case .rectangle: ["颜色", "粗细", "圆角"]
         case .highlighter: ["颜色", "粗细", "保留左右标记"]
         case .number: ["颜色", "大小"]
         case .text: ["颜色", "字号"]
@@ -66,14 +67,23 @@ struct ScreenshotToolAttributesLayoutTests {
         }
         for key in keys {
             let text = AppLocalization.string(key, language: language)
-            let frame = try #require(frames[text], "Missing \(language.rawValue) label: \(text)")
+            let frame = try #require(frames[text]?.max { $0.width < $1.width }, "Missing \(language.rawValue) label: \(text)")
             let font = NSFont.systemFont(ofSize: 12, weight: key == "保留左右标记" ? .regular : .semibold)
             let naturalWidth = (text as NSString).size(withAttributes: [.font: font]).width
             #expect(frame.width + 1 >= naturalWidth,
                     "\(tool.rawValue) \(language.rawValue) \(text) requires \(naturalWidth)pt but receives \(frame.width)pt")
             #expect(host.bounds.insetBy(dx: -1, dy: -1).contains(frame),
                     "\(tool.rawValue) \(language.rawValue) \(text) must remain inside the 38pt toolbar")
+            #expect(abs(frame.midY - host.bounds.midY) <= 1,
+                    "\(tool.rawValue) \(language.rawValue) \(text) must stay on the same row")
         }
+        if tool.supportsSmartRegion {
+            let label = AppLocalization.string("智能框选", language: language)
+            let controls = try #require(frames[label])
+            #expect(controls.contains { host.bounds.insetBy(dx: -1, dy: -1).contains($0) })
+            #expect(controls.contains { abs($0.midY - host.bounds.midY) <= 1 })
+        }
+        #expect(frames[AppLocalization.string("批注（可选）", language: language)] == nil)
         #expect(model.image === image && model.annotations.isEmpty && !model.canUndo)
         #expect(model.highlighterShowsMarkers)
         #expect(!window.isVisible && !window.isKeyWindow)

@@ -6,6 +6,16 @@ import ZislaKit
 @testable import Zisla
 
 struct SettingsSearchTests {
+    @Test(arguments: AppLanguage.allCases, [false, true])
+    func editableScreenshotStashSearchFollowsScreenshotVisibility(language: AppLanguage, screenshotEnabled: Bool) {
+        var settings = Self.enabledSettings
+        settings.screenshotEnabled = screenshotEnabled
+        let title = "允许继续编辑暂存截图"
+        let matches = results(AppLocalization.string(title, language: language), settings: settings, locale: language.locale)
+            .filter { $0.section == .screenshot && $0.anchor == .row(title) }
+        #expect(matches.count == (screenshotEnabled ? 1 : 0))
+    }
+
     @Test(arguments: AppLanguage.allCases, [false, true]) @MainActor
     func systemAudioAndVideoSearchLocatesMainSettingsRows(language: AppLanguage, mixerEnabled: Bool) throws {
         let settings = FeatureSettings(volumeMixerEnabled: mixerEnabled)

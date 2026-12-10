@@ -562,6 +562,7 @@ public enum SystemCleanupScope: String, Codable, CaseIterable, Sendable, Equatab
 
 public enum ScreenshotHotkeyDefaults {
     public static let currentVersion = 3
+    public static let smartRegionID = "region"
     public static let capture = VoiceInputHotkeyPreset(
         keyCode: 18,
         carbonModifiers: 0x1000,
@@ -591,7 +592,7 @@ public enum ScreenshotHotkeyDefaults {
         "text": .init(keyCode: 25, carbonModifiers: 0x1000, keyDisplayName: "9"),
         "mosaic": .init(keyCode: 29, carbonModifiers: 0x1000, keyDisplayName: "0"),
         "extraction": .init(keyCode: 0, carbonModifiers: 0x1000, keyDisplayName: "A"),
-        "region": .init(keyCode: 8, carbonModifiers: 0x1000, keyDisplayName: "C"),
+        smartRegionID: .init(keyCode: 8, carbonModifiers: 0x1000, keyDisplayName: "C"),
     ]
     static let versionOneTools: [String: VoiceInputHotkeyPreset] = [
         "rectangle": .init(keyCode: 20, carbonModifiers: 0x1000, keyDisplayName: "3"),
@@ -2164,8 +2165,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         }
         screenshotEditorLongHotkey = savedEditorLongHotkey ?? available(defaults.screenshotEditorLongHotkey)
         occupied.append(screenshotEditorLongHotkey)
-        if version < 3, screenshotToolHotkeys["region"] == nil {
-            screenshotToolHotkeys["region"] = available(ScreenshotHotkeyDefaults.tools["region"]!)
+        let smartRegion = ScreenshotHotkeyDefaults.smartRegionID
+        if version < 3, screenshotToolHotkeys[smartRegion] == nil {
+            screenshotToolHotkeys[smartRegion] = available(ScreenshotHotkeyDefaults.tools[smartRegion]!)
         }
         screenshotHotkeyVersion = ScreenshotHotkeyDefaults.currentVersion
         screenshotPinnedToolbarVisible = try container.decodeIfPresent(

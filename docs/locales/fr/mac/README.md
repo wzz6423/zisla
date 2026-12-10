@@ -126,7 +126,7 @@ L’option « Garder les captures mises de côté modifiables » est activée pa
 
 Pendant la sélection d’une capture, placez le pointeur sur une couleur et appuyez sur `C` pour copier sa valeur HEX ; l’indicateur de couleur affiche ce raccourci. Après la copie, « Copié » remplace brièvement l’indication, puis celle-ci réapparaît.
 
-Dans l’éditeur de capture ou d’image, choisissez **Zone intelligente** (`Control+C` dans l’éditeur) pour détecter localement du texte, des liens et des zones rectangulaires. Survolez un résultat pour le prévisualiser, puis cliquez pour l’encadrer ; vous pouvez aussi choisir un résultat dans le menu ou tracer un rectangle. Réglez le **Rayon des coins de l’annotation** de Zone intelligente ou Rectangle indépendamment des coins de la capture. Un **Commentaire (facultatif)** apparaît dans une bulle de même couleur sous le rectangle, ou au-dessus si l’espace manque. Un commentaire vide ne garde que le cadre. Le rectangle et son commentaire se déplacent ensemble et sont conservés par l’annulation, le rétablissement, l’export PNG et le stockage modifiable.
+Dans l’éditeur de capture ou d’image, choisissez « Rectangle » ou « Surligneur ». Appuyez sur `Control+C` pour activer ou désactiver « Sélection intelligente de zone ». Survolez le texte, les liens ou les zones rectangulaires détectés sur ce Mac pour les prévisualiser. Cliquez sur un résultat. Faites glisser le pointeur d’une ligne à l’autre pour épouser les retours à la ligne. Sans sélection de texte, vous pouvez tracer un rectangle à la main. Dans les options de « Rectangle », le réglage « Rayon des coins » est sur la même ligne que la couleur et l’épaisseur du trait. Les coins restent droits par défaut. La forme est conservée à l’export PNG et dans les captures mises de côté modifiables. Après avoir sélectionné du texte avec la sélection intelligente de zone, faites glisser les deux poignées aux extrémités pour ajuster la sélection ; elles s’alignent automatiquement sur les limites du texte.
 
 | Contexte | Action | Raccourci par défaut |
 | --- | --- | --- |
@@ -144,7 +144,7 @@ Dans l’éditeur de capture ou d’image, choisissez **Zone intelligente** (`Co
 | Éditeur de capture | Flouter | `Control+0` |
 | Éditeur de capture | Extraction | `Control+A` |
 | Éditeur de capture | Capture défilante | `Control+B` |
-| Éditeur de capture | Zone intelligente | `Control+C` |
+| Éditeur de capture | Sélection intelligente de zone | `Control+C` |
 | Éditeur de capture | Copier | `Enter` |
 | Éditeur de capture | Enregistrer | `Command+S` |
 | Éditeur de capture | Annuler | `Command+Z` |

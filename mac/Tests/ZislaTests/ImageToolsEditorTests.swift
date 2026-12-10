@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 import Testing
 import ZislaCore
@@ -333,7 +334,7 @@ struct ImageToolsEditorTests {
         let fixture = Fixture(editor, size: CGSize(width: 1_600, height: 38))
         defer { fixture.close() }
         await fixture.settle()
-        #expect(editor.toolbarControlCount == (mode == .screenshot ? 18 : 15))
+        #expect(editor.toolbarControlCount == (mode == .screenshot ? 17 : 14))
         #expect(fixture.controls.count == editor.toolbarControlCount)
         let copy = try #require(fixture.control(label: AppLocalization.text("复制")))
         let copyHelp = fixture.help(copy)
@@ -350,15 +351,15 @@ struct ImageToolsEditorTests {
         model.add(ScreenshotAnnotation(kind: .rectangle, rect: CGRect(x: 24, y: 20, width: 30, height: 20)))
         model.undo()
         await fixture.settle()
-        #expect(editor.toolbarControlCount == (mode == .screenshot ? 20 : 17))
+        #expect(editor.toolbarControlCount == (mode == .screenshot ? 19 : 16))
         #expect(fixture.controls.count == editor.toolbarControlCount)
         model.beginLongCapturePreview()
         await fixture.settle()
-        #expect(editor.toolbarControlCount == (mode == .screenshot ? 22 : 17))
+        #expect(editor.toolbarControlCount == (mode == .screenshot ? 21 : 16))
         #expect(fixture.controls.count == editor.toolbarControlCount)
         model.completeLongCapturePreview()
         await fixture.settle()
-        #expect(editor.toolbarControlCount == (mode == .screenshot ? 22 : 17))
+        #expect(editor.toolbarControlCount == (mode == .screenshot ? 21 : 16))
         #expect(fixture.controls.count == editor.toolbarControlCount)
         #expect(!fixture.window.isVisible)
     }
@@ -430,6 +431,26 @@ struct ImageToolsEditorTests {
         } else { #expect(applied == nil) }
         #expect(try rgba(pixels(source)) == original)
         #expect(!fixture.window.isVisible)
+    }
+
+    @Test
+    func localSmartRegionShortcutUsesTheSelectedToolAndLeavesTextFocusAlone() async throws {
+        let settings = isolatedSettings()
+        defer { settings.remove() }
+        let fixture = Fixture(ImageToolsEditorView(image: try image(), settingsStore: settings.store, initialTool: .highlighter) { _ in },
+                              size: CGSize(width: 800, height: 480))
+        defer { fixture.close() }
+        await fixture.settle()
+        let keyboard = try #require(fixture.keyboard)
+        let session = keyboard.session
+        let shortcut = try keyEvent(window: fixture.window, code: UInt16(kVK_ANSI_C), flags: .control)
+        session.selectionState.isInlineTextEditing = true
+        #expect(!keyboard.handle(shortcut))
+        session.selectionState.isInlineTextEditing = false
+        #expect(keyboard.handle(shortcut))
+        #expect(session.model.tool == .highlighter && session.model.isSmartRegionEnabled)
+        #expect(keyboard.handle(shortcut))
+        #expect(!session.model.isSmartRegionEnabled)
     }
 
     @Test(arguments: [UInt16(51), UInt16(117)])

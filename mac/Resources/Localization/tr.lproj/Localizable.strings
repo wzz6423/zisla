@@ -4101,13 +4101,8 @@
 "人，已经按新的改好啦，我替你记着～" = "İnsan dostum, yenisiyle güncelledim. Ben aklımda tutarım.";
 "改动收好啦，需要时一眼就能找到～" = "Değişiklikler düzenli duruyor, gerektiğinde hemen bulunur.";
 "人，新内容记牢啦，回头随时来翻看～" = "İnsan dostum, yeni hali aklımda. Sonra yine gel bak.";
-"区域" = "Akıllı bölge";
 "智能框选" = "Akıllı bölge seçimi";
-"标注圆角" = "Açıklama köşe yarıçapı";
-"批注（可选）" = "Yorum (isteğe bağlı)";
-"识别区域" = "Bölgeleri algıla";
 "正在识别区域" = "Bölgeler algılanıyor";
 "未找到可识别区域" = "Tanınabilir bölge bulunamadı";
 "已识别 %ld 个区域" = "%ld bölge algılandı";
 "区域识别失败：%@" = "Bölge algılama başarısız: %@";
-"识别候选" = "Algılanan bölgeler";

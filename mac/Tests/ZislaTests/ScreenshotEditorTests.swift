@@ -129,7 +129,7 @@ struct ScreenshotEditorTests {
 
     @Test
     func toolbarUsesCompactControlsAndDragPositionStaysOnScreen() {
-        #expect(ScreenshotToolbarLayout.controlCount == 20)
+        #expect(ScreenshotToolbarLayout.controlCount == 19)
         #expect(ScreenshotToolbarLayout.cornerRadius == 10)
         #expect(ScreenshotToolbarLayout.borderOpacity == 0.08)
         #expect(ScreenshotToolbarLayout.dragHandleColumns == 2)
@@ -146,6 +146,10 @@ struct ScreenshotEditorTests {
         #expect(ScreenshotToolbarLayout.viewportWidth(availableWidth: 2_000) == expectedWidth)
         #expect(ScreenshotToolbarLayout.viewportWidth(availableWidth: 1_200) == 1176)
         #expect(ScreenshotToolbarLayout.controlWidth <= 60)
+        #expect(ScreenshotToolbarLayout.hdrButtonWidth < ScreenshotToolbarLayout.controlWidth)
+        #expect(ScreenshotToolbarLayout.contentWidth(forControlCount: 3, compactControlCount: 1)
+            == ScreenshotToolbarLayout.contentWidth(forControlCount: 3)
+            - ScreenshotToolbarLayout.controlWidth + ScreenshotToolbarLayout.hdrButtonWidth)
         #expect(ScreenshotToolbarLayout.height <= 38)
 
         let clamped = ScreenshotToolbarLayout.clampedCenter(
@@ -860,6 +864,7 @@ struct ScreenshotEditorTests {
             (.pin, settings.screenshotPinHotkey),
             (.stash, settings.screenshotStashHotkey),
             (.editorLongCapture, settings.screenshotEditorLongHotkey),
+            (.smartRegion, try #require(settings.screenshotToolHotkeys[ScreenshotHotkeyDefaults.smartRegionID])),
         ]
         for (action, hotkey) in editorHotkeys {
             #expect(SettingsView.conflictingScreenshotAction(
