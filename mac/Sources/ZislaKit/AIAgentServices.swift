@@ -461,11 +461,10 @@ public struct AIAgentSkillService: Sendable {
 
     public static var defaultRoots: [URL] {
         let home = FileManager.default.homeDirectoryForCurrentUser
-        return [
-            home.appendingPathComponent(".codex/skills", isDirectory: true),
-            home.appendingPathComponent(".agents/skills", isDirectory: true),
-            home.appendingPathComponent(".claude/skills", isDirectory: true),
+        let destinations: [AgentSkillSyncDestination] = [
+            .codex, .agents, .claude, .gemini, .grok, .opencode, .kimi, .qwen, .qoder, .copilot, .dsh, .pi,
         ]
+        return destinations.map { home.appendingPathComponent($0.relativeDirectoryPath, isDirectory: true) }
     }
 }
 

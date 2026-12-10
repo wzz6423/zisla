@@ -4098,3 +4098,14 @@
 "人，已经按新的改好啦，我替你记着～" = "มนุษย์ แก้เป็นอันใหม่ให้เรียบร้อยแล้ว ฉันจำไว้ให้เอง";
 "改动收好啦，需要时一眼就能找到～" = "เก็บการแก้ไขไว้ให้แล้ว ต้องการเมื่อไหร่ก็หาง่ายเลย";
 "人，新内容记牢啦，回头随时来翻看～" = "มนุษย์ จำเวอร์ชันใหม่แม่นแล้ว แวะกลับมาดูได้เสมอ";
+"Claude Code / GLM Coding" = "Claude Code / GLM Coding";
+"Agents" = "Agents";
+"Gemini CLI" = "Gemini CLI";
+"Grok" = "Grok";
+"OpenCode" = "OpenCode";
+"Kimi Code" = "Kimi Code";
+"Qwen Code" = "Qwen Code";
+"Qoder CLI" = "Qoder CLI";
+"GitHub Copilot" = "GitHub Copilot";
+"DeepSeek Harness" = "DeepSeek Harness";
+"Pi" = "Pi";

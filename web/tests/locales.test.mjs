@@ -274,6 +274,24 @@ test('source coverage and advanced settings are authored across all 17 locales',
   }
 });
 
+test('all locales document managed Agent skill directories without fallback', () => {
+  for (const locale of siteLocales) {
+    const guidance = authoredCatalogs.get(locale)?.help?.guides?.ai?.steps?.[6];
+    assert.equal(typeof guidance, 'string', `${locale}: authors skill destination guidance`);
+    for (const value of ['Grok', '~/.grok/skills', 'GLM Coding', 'Claude Code', '~/.claude/skills', '~/.config/opencode/skills', '~/.pi/agent/skills']) {
+      assert.ok(guidance.includes(value), `${locale}: documents ${value}`);
+    }
+    assert.equal(site.getSiteContent(locale).help.guides.ai.steps[6], guidance, `${locale}: avoids English fallback`);
+    if (locale !== 'en') assert.notEqual(guidance, english.help.guides.ai.steps[6], `${locale}: translates guidance`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(guidance)), `${locale}: renders guidance`);
+    const root = ['en', 'zh-Hans'].includes(locale) ? '' : `docs/locales/${locale}/`;
+    const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
+    for (const path of [root + readme, root + 'mac/' + readme]) {
+      assert.ok(readFileSync(new URL('../../' + path, import.meta.url), 'utf8').includes(guidance), `${locale}: ${path} matches help`);
+    }
+  }
+});
+
 test('color copy guidance is authored and rendered in all 17 languages', () => {
   assert.equal(siteLocales.length, 17);
   for (const locale of siteLocales) {

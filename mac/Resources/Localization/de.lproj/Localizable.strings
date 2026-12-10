@@ -4102,3 +4102,14 @@
 "人，已经按新的改好啦，我替你记着～" = "Mensch, auf den neuesten Stand gebracht. Ich merk es mir.";
 "改动收好啦，需要时一眼就能找到～" = "Änderung sicher verstaut und schnell wieder zur Hand.";
 "人，新内容记牢啦，回头随时来翻看～" = "Mensch, die neue Fassung sitzt. Schau später gern wieder rein.";
+"Claude Code / GLM Coding" = "Claude Code / GLM Coding";
+"Agents" = "Agents";
+"Gemini CLI" = "Gemini CLI";
+"Grok" = "Grok";
+"OpenCode" = "OpenCode";
+"Kimi Code" = "Kimi Code";
+"Qwen Code" = "Qwen Code";
+"Qoder CLI" = "Qoder CLI";
+"GitHub Copilot" = "GitHub Copilot";
+"DeepSeek Harness" = "DeepSeek Harness";
+"Pi" = "Pi";
