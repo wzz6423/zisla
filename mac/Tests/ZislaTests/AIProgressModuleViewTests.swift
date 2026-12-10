@@ -3,7 +3,7 @@ import Foundation
 import SwiftUI
 import Testing
 import ZislaCore
-import ZislaKit
+@testable import ZislaKit
 
 @testable import Zisla
 
@@ -62,17 +62,18 @@ struct AIProgressModuleViewTests {
     }
 
     /// Native geometry keeps the full usage content in the outer document while tasks retain independent scrolling.
-    @Test(arguments: [(CGFloat(560), 12, true), (CGFloat(752), 12, true), (CGFloat(980), 12, true),
-                      (CGFloat(752), 96, true), (CGFloat(752), 1, false),
-                      (CGFloat(752), 12, false), (CGFloat(752), 0, false)],
+    @Test(arguments: [(CGFloat(560), 12, true, false), (CGFloat(752), 12, true, false), (CGFloat(980), 12, true, false),
+                      (CGFloat(752), 96, true, false), (CGFloat(752), 1, false, false),
+                      (CGFloat(752), 12, false, false), (CGFloat(752), 0, false, false),
+                      (CGFloat(752), 6, true, false), (CGFloat(752), 12, true, true)],
           [AppLanguage.simplifiedChinese, .english, .arabic])
     @MainActor
     func upperSectionUsesTheFullUsageHeightWithOuterScrolling(
-        scenario: (width: CGFloat, taskCount: Int, hasUsage: Bool), language: AppLanguage
+        scenario: (width: CGFloat, taskCount: Int, hasUsage: Bool, showsQuota: Bool), language: AppLanguage
     ) async throws {
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }
-        let (width, taskCount, hasUsage) = scenario
+        let (width, taskCount, hasUsage, showsQuota) = scenario
         let previousArguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
         var arguments = previousArguments
         arguments[AppLocalization.defaultsKey] = language.rawValue
@@ -95,12 +96,19 @@ struct AIProgressModuleViewTests {
             }
             try repository.recordUsage(samples)
         }
-        let monitor = AIStateMonitor(directoryURL: directory, activityDetectors: [], now: { now })
+        let balance = AIAccountBalance(id: "layout", providers: [.gpt], status: .available,
+                                       windows: [.init(id: "weekly", kind: .weekly, remainingPercent: 80)])
+        let detector = AIAccountBalanceService(credentials: { _, _, _ in nil }, debugBalances: { [balance] })
+        let monitor = AIStateMonitor(directoryURL: directory, activityDetectors: [], accountBalanceDetector: detector,
+                                     accountBalanceNotificationCenter: NotificationCenter(), environment: [:], now: { now })
         defer { monitor.stop() }
         monitor.reload()
+        monitor.configureAccountBalanceProviders([.gpt])
+        monitor.start()
         let initialState = monitor.state
         let host = NSHostingView(rootView: AIProgressModuleView(monitor: monitor,
-                                                                displayedBalanceProviders: [], monitoredBalanceProviders: [], language: language)
+                                                                displayedBalanceProviders: showsQuota ? [.gpt] : [],
+                                                                monitoredBalanceProviders: [.gpt], language: language)
                 .environment(\.locale, language.locale)
                 .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight))
         host.sizingOptions = []
@@ -118,6 +126,7 @@ struct AIProgressModuleViewTests {
             }
         }
         await settle()
+        #expect(monitor.accountBalances == [balance], "The fixture must distinguish hidden quota data from visible cards")
         let allScrolls = descendants(in: host).compactMap { $0 as? NSScrollView }
         let outer = try #require(allScrolls.max { $0.frame.width < $1.frame.width })
         let scrolls = allScrolls.filter { $0 !== outer }
@@ -148,8 +157,13 @@ struct AIProgressModuleViewTests {
                 "The usage panel must follow the task column in the language's reading direction")
         #expect(heatmap.maxY > 160,
                 "The fixture must require scrolling the outer module to reach the whole heatmap")
-        #expect(abs(document.bounds.maxY - heatmap.maxY) < 1,
-                "The full usage content must determine upper height without fixed blank space or clipping")
+        if showsQuota {
+            #expect(try frame("账户剩余额度", role: .staticText).minY > heatmap.maxY,
+                    "Visible quota cards must remain below the compact upper section")
+        } else {
+            #expect(abs(document.bounds.maxY - heatmap.maxY) < 1,
+                    "The full usage content must determine upper height without fixed blank space or clipping")
+        }
         #expect(heatmap.minX >= -0.5 && heatmap.maxX <= document.bounds.maxX + 0.5,
                 "The heatmap must fit horizontally in both layout directions")
         #expect(outer.hasVerticalScroller && outer.frame.height <= 160.5)
@@ -224,8 +238,22 @@ struct AIProgressModuleViewTests {
         #expect(abs(tallerHeatmap.maxY - heatmap.maxY) < 1,
                 "Changing the outer viewport height must not add fixed space to the upper section")
         if let tasks = scrolls.first {
-            #expect(abs(document.convert(tasks.bounds, from: tasks).maxY - tallerHeatmap.maxY) < 1,
-                    "More available outer space must not expand the task viewport beyond the usage content")
+            let taskBottom = document.convert(tasks.bounds, from: tasks).maxY
+            if taskCount >= 12 && !showsQuota {
+                #expect(abs(taskBottom - outer.contentView.bounds.height) < 1,
+                        "Without quota cards or a selected date, more tasks must use the available module height")
+                #expect(abs(document.bounds.maxY - taskBottom) < 1,
+                        "The expanded task list must not add empty space below the module")
+            } else if taskCount == 6 {
+                let table = try #require(tasks.documentView as? NSTableView)
+                #expect(taskBottom > tallerHeatmap.maxY && taskBottom < outer.contentView.bounds.height,
+                        "A task list that fits must grow only as far as its content")
+                #expect(table.frame.height <= tasks.contentView.bounds.height + 1,
+                        "A task list that fits must expose every row without unnecessary inner scrolling")
+            } else {
+                #expect(abs(taskBottom - tallerHeatmap.maxY) < 1,
+                        "A short task list or visible quota cards must keep the compact usage height")
+            }
         }
 
         outer.scrollerStyle = .legacy
@@ -237,6 +265,23 @@ struct AIProgressModuleViewTests {
         #expect(resizedHeatmap.minX >= -0.5 && resizedHeatmap.maxX <= document.bounds.maxX + 0.5)
         if let tasks = scrolls.first {
             #expect(abs(document.convert(tasks.bounds, from: tasks).maxY - resizedHeatmap.maxY) < 1)
+            if taskCount >= 12 && !showsQuota {
+                window.setContentSize(NSSize(width: width, height: 500))
+                await settle()
+                let cell = try #require(accessibilityObjects(host).first {
+                    value($0, "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue
+                        && (value($0, "accessibilityLabel") as? String)?.contains("Token") == true
+                })
+                let press = NSSelectorFromString("accessibilityPerformPress")
+                try #require(cell.responds(to: press))
+                _ = cell.perform(press)
+                await settle()
+                #expect(try frame("每日模型用量", role: .staticText).minY > heatmap.minY,
+                        "Selecting a calendar date must reveal its model usage details")
+                let taskBottom = document.convert(tasks.bounds, from: tasks).maxY
+                #expect(abs(taskBottom - document.bounds.maxY) < 1 && taskBottom < 499,
+                        "Selecting a date must restore the usage-driven height even with a long task list")
+            }
         }
         #expect(monitor.state == initialState, "Laying out the panel must not alter AI state")
         #expect(!window.isVisible, "Layout tests must not show a window")
