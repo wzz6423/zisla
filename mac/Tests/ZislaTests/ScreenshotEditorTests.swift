@@ -129,7 +129,7 @@ struct ScreenshotEditorTests {
 
     @Test
     func toolbarUsesCompactControlsAndDragPositionStaysOnScreen() {
-        #expect(ScreenshotToolbarLayout.controlCount == 19)
+        #expect(ScreenshotToolbarLayout.controlCount == 20)
         #expect(ScreenshotToolbarLayout.cornerRadius == 10)
         #expect(ScreenshotToolbarLayout.borderOpacity == 0.08)
         #expect(ScreenshotToolbarLayout.dragHandleColumns == 2)

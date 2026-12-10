@@ -1,5 +1,16 @@
 /* Localizable.strings - English localization for Zisla macOS */
 
+"区域" = "Smart region";
+"智能框选" = "Smart region selection";
+"标注圆角" = "Annotation corner radius";
+"批注（可选）" = "Comment (optional)";
+"识别区域" = "Detect regions";
+"正在识别区域" = "Detecting regions";
+"未找到可识别区域" = "No recognizable regions found";
+"已识别 %ld 个区域" = "Detected %ld regions";
+"区域识别失败：%@" = "Region detection failed: %@";
+"识别候选" = "Detected regions";
+
 /* AI account balances */
 "收起态浮岛" = "Collapsed Floating Islands";
 "在刘海和摄像头位置用两侧浮岛显示临时提示、额度和下载进度" = "Show temporary tips, quotas, and download progress in floating islands beside the notch or camera";

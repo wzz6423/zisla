@@ -126,6 +126,8 @@ Opsi “Simpan tangkapan layar agar bisa diedit lagi” aktif secara default. Pi
 
 Saat memilih tangkapan layar, arahkan penunjuk ke warna dan tekan `C` untuk menyalin nilai HEX-nya; indikator warna menampilkan pintasan ini. Setelah menyalin, “Disalin” menggantikan petunjuk sejenak, lalu petunjuk muncul kembali.
 
+Pilih **Area cerdas** di editor tangkapan layar atau gambar (`Control+C` di editor) untuk mendeteksi teks, tautan, dan area persegi panjang di Mac ini. Arahkan penunjuk untuk melihat kandidat, lalu klik untuk membuat bingkai; Anda juga dapat memilih kandidat dari menu atau menyeret persegi panjang sendiri. Atur **Radius sudut anotasi** untuk Area cerdas atau Persegi panjang secara terpisah dari sudut tangkapan layar. **Komentar (opsional)** ditampilkan dalam gelembung berwarna sama di bawah bingkai, atau di atas jika ruang tidak cukup. Komentar kosong menyisakan bingkai saja. Bingkai dan komentar bergerak bersama serta mendukung urungkan, ulangi, ekspor PNG, dan penyimpanan yang dapat diedit kembali.
+
 | Konteks | Tindakan | Pintasan default |
 | --- | --- | --- |
 | Global | Tangkapan layar | `Control+1` |
@@ -142,6 +144,7 @@ Saat memilih tangkapan layar, arahkan penunjuk ke warna dan tekan `C` untuk meny
 | Editor tangkapan | Kaburkan | `Control+0` |
 | Editor tangkapan | Ekstraksi | `Control+A` |
 | Editor tangkapan | Tangkapan gulir | `Control+B` |
+| Editor tangkapan | Area cerdas | `Control+C` |
 | Editor tangkapan | Salin | `Enter` |
 | Editor tangkapan | Simpan | `Command+S` |
 | Editor tangkapan | Urungkan | `Command+Z` |

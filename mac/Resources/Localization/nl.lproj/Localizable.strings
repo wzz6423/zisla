@@ -4101,3 +4101,13 @@
 "人，已经按新的改好啦，我替你记着～" = "Mens, bijgewerkt en bewaard. Ik onthoud de nieuwe versie.";
 "改动收好啦，需要时一眼就能找到～" = "Aanpassingen netjes opgeborgen en zo weer gevonden.";
 "人，新内容记牢啦，回头随时来翻看～" = "Mens, de nieuwe versie zit vast. Kom later maar kijken.";
+"区域" = "Slim gebied";
+"智能框选" = "Slimme gebiedsselectie";
+"标注圆角" = "Hoekradius van annotatie";
+"批注（可选）" = "Opmerking (optioneel)";
+"识别区域" = "Gebieden detecteren";
+"正在识别区域" = "Gebieden worden gedetecteerd";
+"未找到可识别区域" = "Geen herkenbare gebieden gevonden";
+"已识别 %ld 个区域" = "%ld gebieden gedetecteerd";
+"区域识别失败：%@" = "Gebiedsdetectie mislukt: %@";
+"识别候选" = "Gedetecteerde gebieden";

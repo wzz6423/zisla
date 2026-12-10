@@ -126,6 +126,8 @@ La acción **Guardar en bandeja** está entre **Fijar** y **Copiar**. Conserva l
 
 Al seleccionar una captura, sitúa el puntero sobre un color y pulsa `C` para copiar su valor HEX; el indicador de color muestra el atajo. Al copiar, «Copiado» sustituye brevemente el aviso y después este vuelve a aparecer.
 
+En el editor de capturas o imágenes, elige **Región inteligente** (`Control+C` dentro del editor) para detectar texto, enlaces y áreas rectangulares en este Mac. Pasa el puntero sobre un candidato para verlo y haz clic para enmarcarlo; también puedes seleccionarlo en el menú o dibujar cualquier rectángulo. Ajusta el **Radio de esquina de la anotación** de Región inteligente o Rectángulo por separado de las esquinas de la captura. Un **Comentario (opcional)** aparece en una burbuja del mismo color debajo del rectángulo, o encima si falta espacio. Si está vacío, solo queda el marco. El rectángulo y el comentario se mueven juntos y admiten deshacer, rehacer, exportación PNG y almacenamiento editable.
+
 | Contexto | Acción | Atajo predeterminado |
 | --- | --- | --- |
 | Global | Captura de pantalla | `Control+1` |
@@ -142,6 +144,7 @@ Al seleccionar una captura, sitúa el puntero sobre un color y pulsa `C` para co
 | Editor de captura | Desenfocar | `Control+0` |
 | Editor de captura | Extracción | `Control+A` |
 | Editor de captura | Captura con desplazamiento | `Control+B` |
+| Editor de captura | Región inteligente | `Control+C` |
 | Editor de captura | Copiar | `Enter` |
 | Editor de captura | Guardar | `Command+S` |
 | Editor de captura | Deshacer | `Command+Z` |

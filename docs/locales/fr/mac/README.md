@@ -126,6 +126,8 @@ L’option « Garder les captures mises de côté modifiables » est activée pa
 
 Pendant la sélection d’une capture, placez le pointeur sur une couleur et appuyez sur `C` pour copier sa valeur HEX ; l’indicateur de couleur affiche ce raccourci. Après la copie, « Copié » remplace brièvement l’indication, puis celle-ci réapparaît.
 
+Dans l’éditeur de capture ou d’image, choisissez **Zone intelligente** (`Control+C` dans l’éditeur) pour détecter localement du texte, des liens et des zones rectangulaires. Survolez un résultat pour le prévisualiser, puis cliquez pour l’encadrer ; vous pouvez aussi choisir un résultat dans le menu ou tracer un rectangle. Réglez le **Rayon des coins de l’annotation** de Zone intelligente ou Rectangle indépendamment des coins de la capture. Un **Commentaire (facultatif)** apparaît dans une bulle de même couleur sous le rectangle, ou au-dessus si l’espace manque. Un commentaire vide ne garde que le cadre. Le rectangle et son commentaire se déplacent ensemble et sont conservés par l’annulation, le rétablissement, l’export PNG et le stockage modifiable.
+
 | Contexte | Action | Raccourci par défaut |
 | --- | --- | --- |
 | Global | Capture d'écran | `Control+1` |
@@ -142,6 +144,7 @@ Pendant la sélection d’une capture, placez le pointeur sur une couleur et app
 | Éditeur de capture | Flouter | `Control+0` |
 | Éditeur de capture | Extraction | `Control+A` |
 | Éditeur de capture | Capture défilante | `Control+B` |
+| Éditeur de capture | Zone intelligente | `Control+C` |
 | Éditeur de capture | Copier | `Enter` |
 | Éditeur de capture | Enregistrer | `Command+S` |
 | Éditeur de capture | Annuler | `Command+Z` |

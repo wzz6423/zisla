@@ -1505,7 +1505,7 @@ struct FeatureSettingsCompatibilityTests {
         #expect(decoded.screenshotLongHotkey.keyCode == 19)
         #expect(decoded.screenshotLongHotkey.carbonModifiers == 0x1000)
         #expect(decoded.screenshotToolHotkeys == ScreenshotHotkeyDefaults.tools)
-        #expect(decoded.screenshotToolHotkeys.count == 9)
+        #expect(decoded.screenshotToolHotkeys.count == 10)
     }
 
     @Test
@@ -1671,6 +1671,7 @@ struct FeatureSettingsCompatibilityTests {
             ("text", 25, "9"),
             ("mosaic", 29, "0"),
             ("extraction", 0, "A"),
+            ("region", 8, "C"),
         ]
         #expect(ScreenshotHotkeyDefaults.tools.count == expected.count)
         for (tool, keyCode, displayName) in expected {
@@ -1694,7 +1695,7 @@ struct FeatureSettingsCompatibilityTests {
             FeatureSettings.self,
             from: Data(#"{"screenshotToolHotkeys":{}}"#.utf8)
         )
-        #expect(Set(emptyTools.screenshotToolHotkeys.keys) == ["highlighter", "extraction"])
+        #expect(Set(emptyTools.screenshotToolHotkeys.keys) == ["highlighter", "extraction", "region"])
 
         for json in [
             #"{"screenshotLongHotkey":"unknown"}"#,

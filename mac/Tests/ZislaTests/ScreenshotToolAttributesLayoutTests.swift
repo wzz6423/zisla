@@ -9,7 +9,7 @@ import ZislaKit
 @MainActor
 @Suite(.serialized)
 struct ScreenshotToolAttributesLayoutTests {
-    @Test(arguments: [ScreenshotTool.rectangle, .ellipse, .brush, .highlighter, .arrow, .number, .text],
+    @Test(arguments: [ScreenshotTool.rectangle, .region, .ellipse, .brush, .highlighter, .arrow, .number, .text],
           AppLanguage.allCases)
     func toolAttributesKeepCompleteLabelsInOneRow(tool: ScreenshotTool, language: AppLanguage) async throws {
         let previousArguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
@@ -43,7 +43,8 @@ struct ScreenshotToolAttributesLayoutTests {
             host.layoutSubtreeIfNeeded()
             await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
         }
-        #expect(host.fittingSize.height == ScreenshotToolbarLayout.height)
+        let rowCount = tool == .rectangle ? 2 : tool == .region ? 3 : 1
+        #expect(host.fittingSize.height == ScreenshotToolbarLayout.height * CGFloat(rowCount))
         var frames: [String: CGRect] = [:]
         func visit(_ object: NSObject) {
             func value(_ key: String) -> Any? {

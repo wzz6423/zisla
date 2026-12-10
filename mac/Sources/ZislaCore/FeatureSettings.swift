@@ -561,7 +561,7 @@ public enum SystemCleanupScope: String, Codable, CaseIterable, Sendable, Equatab
 }
 
 public enum ScreenshotHotkeyDefaults {
-    public static let currentVersion = 2
+    public static let currentVersion = 3
     public static let capture = VoiceInputHotkeyPreset(
         keyCode: 18,
         carbonModifiers: 0x1000,
@@ -591,6 +591,7 @@ public enum ScreenshotHotkeyDefaults {
         "text": .init(keyCode: 25, carbonModifiers: 0x1000, keyDisplayName: "9"),
         "mosaic": .init(keyCode: 29, carbonModifiers: 0x1000, keyDisplayName: "0"),
         "extraction": .init(keyCode: 0, carbonModifiers: 0x1000, keyDisplayName: "A"),
+        "region": .init(keyCode: 8, carbonModifiers: 0x1000, keyDisplayName: "C"),
     ]
     static let versionOneTools: [String: VoiceInputHotkeyPreset] = [
         "rectangle": .init(keyCode: 20, carbonModifiers: 0x1000, keyDisplayName: "3"),
@@ -2119,7 +2120,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             || screenshotToolHotkeys == ScreenshotHotkeyDefaults.previousTools
         let isCompleteLegacyDefault = version == 0 && screenshotHotkey == ScreenshotHotkeyDefaults.capture
             && screenshotPinHotkey == legacyPin && screenshotLongHotkey == legacyLong && hasLegacyTools
-        let isCompleteVersionOneDefault = version < ScreenshotHotkeyDefaults.currentVersion
+        let isCompleteVersionOneDefault = version < 2
             && screenshotHotkey == defaults.screenshotHotkey && screenshotPinHotkey == defaults.screenshotPinHotkey
             && screenshotLongHotkey == defaults.screenshotLongHotkey
             && screenshotToolHotkeys == ScreenshotHotkeyDefaults.versionOneTools
@@ -2145,9 +2146,9 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
             // Q/M/N/W are omitted because a mistaken Command press can quit, minimize, open, or close a window.
             let candidates: [(UInt32, String)] = [
                 (18, "1"), (19, "2"), (20, "3"), (21, "4"), (23, "5"), (22, "6"), (26, "7"), (28, "8"), (25, "9"), (29, "0"),
-                (0, "A"), (11, "B"), (8, "C"), (2, "D"),
+                (0, "A"), (11, "B"), (8, "C"), (2, "D"), (14, "E"),
             ]
-            // At most 13 distinct bindings occupy keys while filling a gap, so one of these 14 keys is free.
+            // At most 14 distinct bindings occupy keys while filling a gap, so one of these 15 keys is free.
             return candidates.map { VoiceInputHotkeyPreset(keyCode: $0.0, carbonModifiers: 0x1000, keyDisplayName: $0.1) }
                 .first { candidate in !occupied.contains { candidate.conflicts(with: $0) } }!
         }
@@ -2155,13 +2156,17 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         occupied.append(screenshotStashHotkey)
         let toolIDs = migratesCompleteDefault
             ? ["rectangle", "ellipse", "brush", "highlighter", "arrow", "number", "text", "mosaic", "extraction"]
-            : version < ScreenshotHotkeyDefaults.currentVersion ? ["highlighter", "extraction"] : []
+            : version < 2 ? ["highlighter", "extraction"] : []
         for id in toolIDs where screenshotToolHotkeys[id] == nil {
             let hotkey = available(ScreenshotHotkeyDefaults.tools[id]!)
             screenshotToolHotkeys[id] = hotkey
             occupied.append(hotkey)
         }
         screenshotEditorLongHotkey = savedEditorLongHotkey ?? available(defaults.screenshotEditorLongHotkey)
+        occupied.append(screenshotEditorLongHotkey)
+        if version < 3, screenshotToolHotkeys["region"] == nil {
+            screenshotToolHotkeys["region"] = available(ScreenshotHotkeyDefaults.tools["region"]!)
+        }
         screenshotHotkeyVersion = ScreenshotHotkeyDefaults.currentVersion
         screenshotPinnedToolbarVisible = try container.decodeIfPresent(
             Bool.self,

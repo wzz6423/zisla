@@ -126,6 +126,8 @@ Araç çubuğundaki **Sakla**, **Sabitle** ile **Kopyala** arasındadır. Açık
 
 Ekran görüntüsü alanını seçerken işaretçiyi bir rengin üzerine getirip HEX değerini kopyalamak için `C` tuşuna basın; renk göstergesi bu kısayolu gösterir. Kopyalamadan sonra “Kopyalandı” kısa süreyle ipucunun yerine geçer, ardından ipucu geri gelir.
 
+Ekran görüntüsü veya resim düzenleyicisinde **Akıllı bölge** (`Control+C`) seçerek bu Mac üzerinde metinleri, bağlantıları ve dikdörtgen alanları algılayın. Önizlemek için bir adayın üzerine gelin ve çerçevelemek için tıklayın; menüden aday seçebilir veya elle bir dikdörtgen çizebilirsiniz. Akıllı bölge ve Dikdörtgen araçlarının **Açıklama köşe yarıçapı**, ekran görüntüsünün köşelerinden bağımsızdır. **Yorum (isteğe bağlı)** aynı renkli bir balonda çerçevenin altında, yer yoksa üstünde görünür. Boş yorum yalnızca çerçeveyi bırakır. Dikdörtgen ve yorum birlikte taşınır; geri alma, yineleme, PNG dışa aktarma ve düzenlenebilir saklama desteklenir.
+
 | Bağlam | İşlem | Varsayılan kısayol |
 | --- | --- | --- |
 | Genel | Ekran görüntüsü | `Control+1` |
@@ -142,6 +144,7 @@ Ekran görüntüsü alanını seçerken işaretçiyi bir rengin üzerine getirip
 | Görüntü düzenleyicisi | Bulanıklaştır | `Control+0` |
 | Görüntü düzenleyicisi | Çıkarma | `Control+A` |
 | Görüntü düzenleyicisi | Kaydırmalı yakalama | `Control+B` |
+| Görüntü düzenleyicisi | Akıllı bölge | `Control+C` |
 | Görüntü düzenleyicisi | Kopyala | `Enter` |
 | Görüntü düzenleyicisi | Kaydet | `Command+S` |
 | Görüntü düzenleyicisi | Geri al | `Command+Z` |

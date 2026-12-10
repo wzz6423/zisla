@@ -4102,3 +4102,13 @@
 "人，已经按新的改好啦，我替你记着～" = "Mensch, auf den neuesten Stand gebracht. Ich merk es mir.";
 "改动收好啦，需要时一眼就能找到～" = "Änderung sicher verstaut und schnell wieder zur Hand.";
 "人，新内容记牢啦，回头随时来翻看～" = "Mensch, die neue Fassung sitzt. Schau später gern wieder rein.";
+"区域" = "Intelligenter Bereich";
+"智能框选" = "Intelligente Bereichsauswahl";
+"标注圆角" = "Eckenradius der Markierung";
+"批注（可选）" = "Kommentar (optional)";
+"识别区域" = "Bereiche erkennen";
+"正在识别区域" = "Bereiche werden erkannt";
+"未找到可识别区域" = "Keine erkennbaren Bereiche gefunden";
+"已识别 %ld 个区域" = "%ld Bereiche erkannt";
+"区域识别失败：%@" = "Bereichserkennung fehlgeschlagen: %@";
+"识别候选" = "Erkannte Bereiche";

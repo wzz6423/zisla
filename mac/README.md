@@ -126,6 +126,8 @@ The screenshot toolbar's **Stash** action sits between **Pin** and **Copy**. It 
 
 When selecting a screenshot, point to a color and press `C` to copy its HEX value; the color badge shows the shortcut. After copying, “Copied” temporarily replaces the hint, which then returns.
 
+Choose **Smart region** (`Control+C` in the editor) to detect text, links and rectangular areas on this Mac. Hover to preview a candidate, then click to outline it; choose a candidate from the menu or drag any rectangle manually. Set **Annotation corner radius** for Smart region or Rectangle independently of screenshot corners. Add a **Comment (optional)** to attach a matching-color bubble below the rectangle, or above when space is limited. An empty comment keeps only the outline. The rectangle and comment move together and support undo, redo, PNG export and editable stashing.
+
 | Context | Action | Default shortcut |
 | --- | --- | --- |
 | Global | Screenshot | `Control+1` |
@@ -142,6 +144,7 @@ When selecting a screenshot, point to a color and press `C` to copy its HEX valu
 | Screenshot editor | Blur | `Control+0` |
 | Screenshot editor | Extraction | `Control+A` |
 | Screenshot editor | Scrolling capture | `Control+B` |
+| Screenshot editor | Smart region | `Control+C` |
 | Screenshot editor | Copy | `Enter` |
 | Screenshot editor | Save | `Command+S` |
 | Screenshot editor | Undo | `Command+Z` |

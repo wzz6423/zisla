@@ -126,6 +126,8 @@ Pijlen gebruiken standaard de stijl ‘Taps’. De stijlkiezer toont ‘Taps’ 
 
 Wijs tijdens het selecteren van een schermafbeelding een kleur aan en druk op `C` om de HEX-waarde te kopiëren; de kleuraanduiding toont de sneltoets. Na het kopiëren vervangt ‘Gekopieerd’ de hint kort; daarna verschijnt de hint weer.
 
+Kies in de screenshot- of afbeeldingseditor **Slim gebied** (`Control+C` in de editor) om tekst, links en rechthoekige gebieden op deze Mac te herkennen. Wijs een kandidaat aan voor een voorbeeld en klik om deze te omlijnen. Je kunt ook een kandidaat uit het menu kiezen of zelf een rechthoek slepen. De **Hoekradius van annotatie** voor Slim gebied en Rechthoek staat los van de screenshothoeken. Een **Opmerking (optioneel)** verschijnt in een tekstballon met dezelfde kleur onder de rechthoek, of erboven als er te weinig ruimte is. Zonder tekst blijft alleen de omlijning staan. Rechthoek en opmerking bewegen samen en ondersteunen ongedaan maken, opnieuw uitvoeren, PNG-export en bewerkbaar bewaren.
+
 | Context | Actie | Standaardtoets |
 | --- | --- | --- |
 | Globaal | Schermafbeelding | `Control+1` |
@@ -142,6 +144,7 @@ Wijs tijdens het selecteren van een schermafbeelding een kleur aan en druk op `C
 | Editor | Vervagen | `Control+0` |
 | Editor | Uitsnijden | `Control+A` |
 | Editor | Scrollopname | `Control+B` |
+| Editor | Slim gebied | `Control+C` |
 | Editor | Kopiëren | `Enter` |
 | Editor | Opslaan | `Command+S` |
 | Editor | Ongedaan maken | `Command+Z` |

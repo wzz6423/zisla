@@ -126,6 +126,8 @@ L’opzione «Mantieni modificabili le istantanee conservate» è attiva per imp
 
 Durante la selezione di una schermata, punta un colore e premi `C` per copiarne il valore HEX; l’indicatore del colore mostra la scorciatoia. Dopo la copia, “Copiato” sostituisce brevemente il suggerimento, che poi riappare.
 
+Nell’editor di screenshot o immagini, scegli **Area intelligente** (`Control+C` nell’editor) per rilevare testo, link e aree rettangolari su questo Mac. Passa il puntatore su un risultato per visualizzarlo e fai clic per incorniciarlo; puoi anche sceglierlo dal menu o trascinare un rettangolo qualsiasi. Il **Raggio degli angoli dell’annotazione** di Area intelligente e Rettangolo è separato dagli angoli dello screenshot. Un **Commento (facoltativo)** compare in una bolla dello stesso colore sotto il rettangolo, oppure sopra se manca spazio. Se è vuoto, resta solo il bordo. Rettangolo e commento si spostano insieme e supportano annulla, ripeti, esportazione PNG e conservazione modificabile.
+
 | Contesto | Azione | Scorciatoia |
 | --- | --- | --- |
 | Globale | Screenshot | `Control+1` |
@@ -142,6 +144,7 @@ Durante la selezione di una schermata, punta un colore e premi `C` per copiarne 
 | Editor | Sfoca | `Control+0` |
 | Editor | Estrai | `Control+A` |
 | Editor | Cattura scorrevole | `Control+B` |
+| Editor | Area intelligente | `Control+C` |
 | Editor | Copia | `Enter` |
 | Editor | Salva | `Command+S` |
 | Editor | Annulla | `Command+Z` |

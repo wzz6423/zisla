@@ -4101,3 +4101,13 @@
 "人，已经按新的改好啦，我替你记着～" = "Manusia, sudah kuperbarui dan simpan. Aku ingat versi barunya.";
 "改动收好啦，需要时一眼就能找到～" = "Perubahan tersimpan rapi dan mudah ditemukan lagi.";
 "人，新内容记牢啦，回头随时来翻看～" = "Manusia, catatan baru sudah aman. Mampir lagi nanti ya.";
+"区域" = "Area cerdas";
+"智能框选" = "Pemilihan area cerdas";
+"标注圆角" = "Radius sudut anotasi";
+"批注（可选）" = "Komentar (opsional)";
+"识别区域" = "Deteksi area";
+"正在识别区域" = "Mendeteksi area";
+"未找到可识别区域" = "Tidak ditemukan area yang dapat dikenali";
+"已识别 %ld 个区域" = "%ld area terdeteksi";
+"区域识别失败：%@" = "Deteksi area gagal: %@";
+"识别候选" = "Area terdeteksi";
