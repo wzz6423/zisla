@@ -124,7 +124,12 @@ struct CollapsedIslandBubbleIntegrationTests {
         side: NoticeSide, configuration: (IslandNotchBackground, Bool)
     ) async throws {
         let (style, reduceTransparency) = configuration
-        let fixture = try StatusIconDestinationIntegrationTests.IconFixture(edge: .top)
+        let screen = ScreenSnapshot(displayID: 7, frame: CGRect(x: 20_000, y: 0, width: 1512, height: 982),
+                                    visibleFrame: CGRect(x: 20_000, y: 0, width: 1512, height: 950),
+                                    safeAreaInsets: ScreenInsets(top: 32),
+                                    auxiliaryTopLeftArea: CGRect(x: 20_000, y: 950, width: 716, height: 32),
+                                    auxiliaryTopRightArea: CGRect(x: 20_796, y: 950, width: 716, height: 32))
+        let fixture = try StatusIconDestinationIntegrationTests.IconFixture(edge: .top, screen: screen)
         defer { fixture.close() }
         fixture.reducesMotion = true
         fixture.settings.settings.islandLayoutStyle = .notch
@@ -149,6 +154,7 @@ struct CollapsedIslandBubbleIntegrationTests {
             $0.contentView as? NSHostingView<AppLanguageEnvironment<CompactStatusBarView>>
         }.first { $0.rootView.content.settingsStore === fixture.settings })
         let view = presentedHost.rootView.content
+        #expect(view.displayState.compactBarCenterInset == 80)
         let layout = try #require(view.displayState.compactLayout)
         let bubble = try #require(view.displayState.bubbles.first { $0.id == notice.id })
         let downloadBubble = try #require(view.displayState.bubbles.first { $0.presentation.priority == .videoDownload })
