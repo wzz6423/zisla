@@ -127,6 +127,8 @@ L’opzione «Mantieni modificabili le istantanee conservate» è attiva per imp
 
 Durante la selezione di una schermata, punta un colore e premi `C` per copiarne il valore HEX; l’indicatore del colore mostra la scorciatoia. Dopo la copia, “Copiato” sostituisce brevemente il suggerimento, che poi riappare.
 
+Nell’editor di screenshot o immagini, scegli Rettangolo o Evidenziatore. Premi `Control+C` per attivare o disattivare «Selezione intelligente delle aree». Passa il puntatore su testo, link o aree rettangolari rilevati su questo Mac per vederne l’anteprima. Fai clic su un risultato. Trascina da una riga all’altra per seguire gli a capo. Se non selezioni il testo, puoi comunque tracciare un rettangolo a mano. Nelle opzioni di Rettangolo, «Raggio degli angoli» è sulla stessa riga di colore e spessore. Gli angoli sono retti per impostazione predefinita. La forma viene conservata nell’esportazione PNG e negli screenshot salvati per la modifica. Dopo aver selezionato il testo con la selezione intelligente, trascina le due maniglie alle estremità per regolare la selezione; si agganciano ai limiti del testo.
+
 | Contesto | Azione | Scorciatoia |
 | --- | --- | --- |
 | Globale | Screenshot | `Control+1` |
@@ -143,6 +145,7 @@ Durante la selezione di una schermata, punta un colore e premi `C` per copiarne 
 | Editor | Sfoca | `Control+0` |
 | Editor | Estrai | `Control+A` |
 | Editor | Cattura scorrevole | `Control+B` |
+| Editor | Selezione intelligente delle aree | `Control+C` |
 | Editor | Copia | `Enter` |
 | Editor | Salva | `Command+S` |
 | Editor | Annulla | `Command+Z` |

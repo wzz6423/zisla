@@ -109,7 +109,7 @@ struct ImageToolsEditorView: View {
             onPinToggle: { _ in },
             onLongCapture: {}
         )
-        .background(ImageToolsEditorKeyboardView(session: session))
+        .background(ImageToolsEditorKeyboardView(session: session, settingsStore: settingsStore))
         .disabled(session.isSaving)
         .onDisappear { session.close() }
     }
@@ -117,9 +117,10 @@ struct ImageToolsEditorView: View {
 
 private struct ImageToolsEditorKeyboardView: NSViewRepresentable {
     let session: ImageToolsEditorSession
+    let settingsStore: FeatureSettingsStore
 
     func makeNSView(context: Context) -> ImageToolsEditorKeyboardHost {
-        ImageToolsEditorKeyboardHost(session: session)
+        ImageToolsEditorKeyboardHost(session: session, settingsStore: settingsStore)
     }
 
     func updateNSView(_ nsView: ImageToolsEditorKeyboardHost, context: Context) {}
@@ -128,10 +129,12 @@ private struct ImageToolsEditorKeyboardView: NSViewRepresentable {
 @MainActor
 final class ImageToolsEditorKeyboardHost: NSView {
     let session: ImageToolsEditorSession
+    private let settingsStore: FeatureSettingsStore
     private var monitor: Any?
 
-    init(session: ImageToolsEditorSession) {
+    init(session: ImageToolsEditorSession, settingsStore: FeatureSettingsStore) {
         self.session = session
+        self.settingsStore = settingsStore
         super.init(frame: .zero)
     }
 
@@ -151,10 +154,20 @@ final class ImageToolsEditorKeyboardHost: NSView {
 
     func handle(_ event: NSEvent) -> Bool {
         guard let window, event.window === window,
-              event.keyCode == 51 || event.keyCode == 117,
-              event.modifierFlags.subtracting([.capsLock, .numericPad, .function]).isEmpty,
               !(window.firstResponder is NSTextView), !(window.firstResponder is NSTextField),
-              !session.isClosed, !session.isSaving,
+              !session.isClosed, !session.isSaving else { return false }
+        let keyCode = UInt32(event.keyCode)
+        let modifiers = GlobalHotkeyManager.carbonModifiers(from: event.modifierFlags)
+        if let shortcut = settingsStore.settings.screenshotToolHotkeys[ScreenshotHotkeyDefaults.smartRegionID],
+           keyCode == shortcut.keyCode, modifiers == shortcut.carbonModifiers {
+            guard !session.selectionState.isInlineTextEditing else { return false }
+            if shortcut.requiresInputMonitoring, !shortcut.matches(keyCode: keyCode, modifierSides: GlobalHotkeyManager.modifierSides(
+                from: CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))
+            )) { return false }
+            return session.model.toggleSmartRegion(isRepeat: event.isARepeat)
+        }
+        guard event.keyCode == 51 || event.keyCode == 117,
+              event.modifierFlags.subtracting([.capsLock, .numericPad, .function]).isEmpty,
               !session.model.isExtracting, !session.model.isRecognizing else { return false }
         return session.selectionState.deleteSelectedAnnotation(from: session.model)
     }

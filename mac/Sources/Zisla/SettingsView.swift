@@ -1399,6 +1399,10 @@ struct SettingsView: View {
                     ) {
                         EmptyView()
                     }
+                    rowDivider
+                    featureToggle("允许继续编辑暂存截图",
+                                  detail: "开启后，原图和标注保存在本机。删除暂存截图会一并删除。",
+                                  symbol: "square.and.pencil", keyPath: \.screenshotEditableStashEnabled)
                     if let message = screenshotHotkeyValidationMessage ?? currentScreenshotHotkeyConflict {
                         rowDivider
                         Label(message, systemImage: "exclamationmark.triangle.fill")
@@ -1422,10 +1426,6 @@ struct SettingsView: View {
                         ))
                     }
                     rowDivider
-                    featureToggle("允许继续编辑暂存截图",
-                                  detail: "开启后，原图和标注保存在本机。删除暂存截图会一并删除。",
-                                  symbol: "square.and.pencil", keyPath: \.screenshotEditableStashEnabled)
-                    rowDivider
                     ForEach(ScreenshotTool.allCases) { tool in
                         settingRow(
                             symbol: tool.symbol,
@@ -1445,6 +1445,13 @@ struct SettingsView: View {
                         if tool != ScreenshotTool.allCases.last {
                             rowDivider
                         }
+                    }
+                    rowDivider
+                    settingRow(symbol: "viewfinder", title: "智能框选", detail: "") {
+                        HotkeyRecorder(hotkey: Binding(
+                            get: { model.settingsStore.settings.screenshotToolHotkeys[ScreenshotHotkeyDefaults.smartRegionID] },
+                            set: { if let value = $0 { updateScreenshotHotkey(value, action: .smartRegion) } }
+                        ))
                     }
                     rowDivider
                     settingRow(symbol: "rectangle.on.rectangle", title: "长截图", detail: "") {
@@ -2805,6 +2812,7 @@ struct SettingsView: View {
         case longCapture
         case stash
         case editorLongCapture
+        case smartRegion
         case tool(ScreenshotTool)
 
         var isGlobal: Bool { self == .capture || self == .longCapture }
@@ -2816,6 +2824,7 @@ struct SettingsView: View {
             case .longCapture: "长截图"
             case .stash: "暂存"
             case .editorLongCapture: "长截图"
+            case .smartRegion: "智能框选"
             case .tool(let tool): tool.title
             }
         }
@@ -2830,7 +2839,7 @@ struct SettingsView: View {
             (.editorLongCapture, settings.screenshotEditorLongHotkey),
         ] + ScreenshotTool.allCases.compactMap { tool in
             settings.screenshotToolHotkeys[tool.rawValue].map { (.tool(tool), $0) }
-        }
+        } + (settings.screenshotToolHotkeys[ScreenshotHotkeyDefaults.smartRegionID].map { [(.smartRegion, $0)] } ?? [])
     }
 
     static func conflictingScreenshotAction(
@@ -2975,6 +2984,8 @@ struct SettingsView: View {
             settings.screenshotStashHotkey = hotkey
         case .editorLongCapture:
             settings.screenshotEditorLongHotkey = hotkey
+        case .smartRegion:
+            settings.screenshotToolHotkeys[ScreenshotHotkeyDefaults.smartRegionID] = hotkey
         case .tool(let tool):
             settings.screenshotToolHotkeys[tool.rawValue] = hotkey
         }

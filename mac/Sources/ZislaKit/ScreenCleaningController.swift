@@ -444,12 +444,12 @@ final class CleaningOverlayRootView: NSView {
         mask.frame = backdropLayer.bounds
         mask.contentsScale = backdropLayer.contentsScale
         let finalPath = CGPath(ellipseIn: CGRect(x: origin.x - radius, y: origin.y - radius,
-                                              width: radius * 2, height: radius * 2), transform: nil)
+                                                 width: radius * 2, height: radius * 2), transform: nil)
         mask.path = finalPath
         backdropLayer.mask = mask
         let animation = CABasicAnimation(keyPath: "path")
         animation.fromValue = CGPath(ellipseIn: CGRect(x: origin.x - 0.01, y: origin.y - 0.01,
-                                                     width: 0.02, height: 0.02), transform: nil)
+                                                       width: 0.02, height: 0.02), transform: nil)
         animation.toValue = finalPath
         animation.duration = Self.revealDuration
         animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)

@@ -127,6 +127,8 @@ The screenshot toolbar's **Stash** action sits between **Pin** and **Copy**. It 
 
 When selecting a screenshot, point to a color and press `C` to copy its HEX value; the color badge shows the shortcut. After copying, “Copied” temporarily replaces the hint, which then returns.
 
+In the screenshot or image editor, select Rectangle or Highlighter. Press `Control+C` to toggle Smart region selection. Hover to preview text, links or rectangular areas detected on this Mac. Click a candidate. Drag from one line of text to another to follow the line breaks. Drag on the image to draw a simple rectangle when no text range is selected. The Corner radius control sits in the same row as color and line width in the Rectangle options. The default is square corners. The shape stays intact in PNG exports and editable stashes. After smart-selecting text, drag the two endpoint handles to adjust the range; they snap to text boundaries.
+
 | Context | Action | Default shortcut |
 | --- | --- | --- |
 | Global | Screenshot | `Control+1` |
@@ -143,6 +145,7 @@ When selecting a screenshot, point to a color and press `C` to copy its HEX valu
 | Screenshot editor | Blur | `Control+0` |
 | Screenshot editor | Extraction | `Control+A` |
 | Screenshot editor | Scrolling capture | `Control+B` |
+| Screenshot editor | Smart region selection | `Control+C` |
 | Screenshot editor | Copy | `Enter` |
 | Screenshot editor | Save | `Command+S` |
 | Screenshot editor | Undo | `Command+Z` |

@@ -127,6 +127,8 @@ Opsi “Simpan tangkapan layar agar bisa diedit lagi” aktif secara default. Pi
 
 Saat memilih tangkapan layar, arahkan penunjuk ke warna dan tekan `C` untuk menyalin nilai HEX-nya; indikator warna menampilkan pintasan ini. Setelah menyalin, “Disalin” menggantikan petunjuk sejenak, lalu petunjuk muncul kembali.
 
+Di editor tangkapan layar atau gambar, pilih Persegi panjang atau Pena penyorot. Tekan `Control+C` untuk mengaktifkan atau menonaktifkan Pemilihan area cerdas. Arahkan penunjuk untuk melihat pratinjau teks, tautan, atau area persegi panjang yang terdeteksi di Mac ini. Klik hasil. Seret dari satu baris ke baris lain untuk mengikuti jeda baris teks. Jika tidak memilih teks, Anda tetap bisa menggambar persegi panjang secara manual. Kontrol Radius sudut sebaris dengan warna dan ketebalan garis di opsi Persegi panjang. Sudutnya siku-siku secara default. Bentuk dipertahankan saat mengekspor PNG atau menyimpan untuk diedit kembali. Setelah memilih teks dengan Pemilihan area cerdas, seret kedua gagang di awal dan akhir untuk menyesuaikan rentang; gagang akan menempel pada batas teks.
+
 | Konteks | Tindakan | Pintasan default |
 | --- | --- | --- |
 | Global | Tangkapan layar | `Control+1` |
@@ -143,6 +145,7 @@ Saat memilih tangkapan layar, arahkan penunjuk ke warna dan tekan `C` untuk meny
 | Editor tangkapan | Kaburkan | `Control+0` |
 | Editor tangkapan | Ekstraksi | `Control+A` |
 | Editor tangkapan | Tangkapan gulir | `Control+B` |
+| Editor tangkapan | Pemilihan area cerdas | `Control+C` |
 | Editor tangkapan | Salin | `Enter` |
 | Editor tangkapan | Simpan | `Command+S` |
 | Editor tangkapan | Urungkan | `Command+Z` |

@@ -253,8 +253,7 @@ final class MechanicalRotaryKnobView: NSView {
         NSGradient(colorsAndLocations:
             (NSColor(white: 0.56, alpha: 1), 0),
             (NSColor(white: 0.28, alpha: 1), 0.52),
-            (NSColor(white: 0.16, alpha: 1), 1)
-        )?.draw(in: knobRect, angle: 90)
+            (NSColor(white: 0.16, alpha: 1), 1))?.draw(in: knobRect, angle: 90)
         NSGraphicsContext.restoreGraphicsState()
 
         // Rotating knurled edge notches along the bevel so rotation is visibly tactile.
@@ -284,8 +283,7 @@ final class MechanicalRotaryKnobView: NSView {
         NSGradient(colorsAndLocations:
             (NSColor(white: 0.36, alpha: 1), 0),
             (NSColor(white: 0.24, alpha: 1), 0.55),
-            (NSColor(white: 0.17, alpha: 1), 1)
-        )?.draw(in: capRect, angle: 90)
+            (NSColor(white: 0.17, alpha: 1), 1))?.draw(in: capRect, angle: 90)
 
         // Subtle radial metallic sheen near the top-left.
         NSGradient(starting: NSColor.white.withAlphaComponent(0.16), ending: .clear)?

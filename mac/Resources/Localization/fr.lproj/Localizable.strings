@@ -4098,6 +4098,11 @@
 "人，已经按新的改好啦，我替你记着～" = "Humain, c'est mis à jour. Je garde la nouvelle version.";
 "改动收好啦，需要时一眼就能找到～" = "Modifications bien rangées et faciles à retrouver.";
 "人，新内容记牢啦，回头随时来翻看～" = "Humain, nouvelle note mémorisée. Passe la revoir quand tu veux.";
+"智能框选" = "Sélection intelligente de zone";
+"正在识别区域" = "Détection des zones";
+"未找到可识别区域" = "Aucune zone reconnaissable trouvée";
+"已识别 %ld 个区域" = "%ld zones détectées";
+"区域识别失败：%@" = "Échec de la détection des zones : %@";
 "Claude Code / GLM Coding" = "Claude Code / GLM Coding";
 "Agents" = "Agents";
 "Gemini CLI" = "Gemini CLI";

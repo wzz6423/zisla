@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 import Testing
 import ZislaCore
@@ -430,6 +431,26 @@ struct ImageToolsEditorTests {
         } else { #expect(applied == nil) }
         #expect(try rgba(pixels(source)) == original)
         #expect(!fixture.window.isVisible)
+    }
+
+    @Test
+    func localSmartRegionShortcutUsesTheSelectedToolAndLeavesTextFocusAlone() async throws {
+        let settings = isolatedSettings()
+        defer { settings.remove() }
+        let fixture = Fixture(ImageToolsEditorView(image: try image(), settingsStore: settings.store, initialTool: .highlighter) { _ in },
+                              size: CGSize(width: 800, height: 480))
+        defer { fixture.close() }
+        await fixture.settle()
+        let keyboard = try #require(fixture.keyboard)
+        let session = keyboard.session
+        let shortcut = try keyEvent(window: fixture.window, code: UInt16(kVK_ANSI_C), flags: .control)
+        session.selectionState.isInlineTextEditing = true
+        #expect(!keyboard.handle(shortcut))
+        session.selectionState.isInlineTextEditing = false
+        #expect(keyboard.handle(shortcut))
+        #expect(session.model.tool == .highlighter && session.model.isSmartRegionEnabled)
+        #expect(keyboard.handle(shortcut))
+        #expect(!session.model.isSmartRegionEnabled)
     }
 
     @Test(arguments: [UInt16(51), UInt16(117)])

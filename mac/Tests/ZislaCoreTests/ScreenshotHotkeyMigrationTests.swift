@@ -21,9 +21,9 @@ struct ScreenshotHotkeyMigrationTests {
         let toolIDs = ["rectangle", "ellipse", "brush", "highlighter", "arrow", "number", "text", "mosaic", "extraction"]
         let editor = try [settings.screenshotPinHotkey, settings.screenshotStashHotkey]
             + toolIDs.map { try #require(settings.screenshotToolHotkeys[$0]) }
-            + [settings.screenshotEditorLongHotkey]
-        #expect(editor.map(\.keyDisplayName) == ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "A", "B"])
-        #expect(editor.map(\.keyCode) == [18, 19, 20, 21, 23, 22, 26, 28, 25, 29, 0, 11])
+            + [settings.screenshotEditorLongHotkey, try #require(settings.screenshotToolHotkeys["region"])]
+        #expect(editor.map(\.keyDisplayName) == ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "A", "B", "C"])
+        #expect(editor.map(\.keyCode) == [18, 19, 20, 21, 23, 22, 26, 28, 25, 29, 0, 11, 8])
         #expect(editor.allSatisfy { $0.carbonModifiers == 0x1000 })
         expectNoCollisions(editor)
     }
@@ -73,7 +73,7 @@ struct ScreenshotHotkeyMigrationTests {
         for (id, hotkey) in oldTools {
             #expect(migrated.screenshotToolHotkeys[id] == hotkey, "Changed an existing shortcut for \(id)")
         }
-        #expect(migrated.screenshotToolHotkeys.count == oldTools.count + 2)
+        #expect(migrated.screenshotToolHotkeys.count == oldTools.count + 3)
         let occupied = [migrated.screenshotPinHotkey] + Array(oldTools.values)
         for key in ["screenshotStashHotkey", "screenshotEditorLongHotkey"] {
             let actual = key == "screenshotStashHotkey" ? migrated.screenshotStashHotkey : migrated.screenshotEditorLongHotkey
@@ -86,7 +86,7 @@ struct ScreenshotHotkeyMigrationTests {
             }
         }
         let allExisting = occupied + [migrated.screenshotStashHotkey, migrated.screenshotEditorLongHotkey]
-        let newTools = try ["highlighter", "extraction"].map { try #require(migrated.screenshotToolHotkeys[$0]) }
+        let newTools = try ["highlighter", "extraction", "region"].map { try #require(migrated.screenshotToolHotkeys[$0]) }
         for hotkey in newTools {
             #expect(!allExisting.contains { hotkey.conflicts(with: $0) })
             #expect(hotkey.carbonModifiers == 0x1000)
@@ -120,9 +120,9 @@ struct ScreenshotHotkeyMigrationTests {
             .init(keyCode: 11, carbonModifiers: 0x1000, keyDisplayName: "B")
         ))
         let migrated = try decode(object)
-        let newTools = try ["highlighter", "extraction"].map { try #require(migrated.screenshotToolHotkeys[$0]) }
-        let expected = voiceEnabled ? (assistantEnabled ? ["C", "D"] : ["B", "C"])
-            : (assistantEnabled ? ["A", "C"] : ["A", "B"])
+        let newTools = try ["highlighter", "extraction", "region"].map { try #require(migrated.screenshotToolHotkeys[$0]) }
+        let expected = voiceEnabled ? (assistantEnabled ? ["C", "D", "E"] : ["B", "C", "D"])
+            : (assistantEnabled ? ["A", "C", "D"] : ["A", "B", "C"])
         #expect(newTools.map(\.keyDisplayName) == expected)
         #expect(newTools.allSatisfy { $0.carbonModifiers == 0x1000 })
         expectNoCollisions([migrated.screenshotPinHotkey, migrated.screenshotStashHotkey,
@@ -150,6 +150,7 @@ struct ScreenshotHotkeyMigrationTests {
         }
         #expect(migrated.screenshotToolHotkeys["highlighter"]?.keyDisplayName == "6")
         #expect(migrated.screenshotToolHotkeys["extraction"]?.keyDisplayName == (voiceEnabled ? (assistantEnabled ? "C" : "B") : "A"))
+        #expect(migrated.screenshotToolHotkeys["region"]?.keyDisplayName == (voiceEnabled && assistantEnabled ? "E" : voiceEnabled || assistantEnabled ? "D" : "C"))
         #expect(migrated.screenshotEditorLongHotkey.keyDisplayName == (voiceEnabled && assistantEnabled ? "D"
                 : voiceEnabled || assistantEnabled ? "C" : "B"))
         #expect(editor.allSatisfy { $0.carbonModifiers == 0x1000 })
@@ -165,9 +166,9 @@ struct ScreenshotHotkeyMigrationTests {
         let toolIDs = ["rectangle", "ellipse", "brush", "highlighter", "arrow", "number", "text", "mosaic", "extraction"]
         let editor = try [migrated.screenshotPinHotkey, migrated.screenshotStashHotkey]
             + toolIDs.map { try #require(migrated.screenshotToolHotkeys[$0]) }
-            + [migrated.screenshotEditorLongHotkey]
+            + [migrated.screenshotEditorLongHotkey, try #require(migrated.screenshotToolHotkeys["region"])]
         #expect(migrated.voiceInputHotkeyPreset == voice)
-        #expect(editor.map(\.keyDisplayName) == ["1", "2", "3", "5", "6", "7", "8", "9", "0", "A", "B", "C"])
+        #expect(editor.map(\.keyDisplayName) == ["1", "2", "3", "5", "6", "7", "8", "9", "0", "A", "B", "C", "D"])
         #expect(editor.allSatisfy { !$0.conflicts(with: voice) })
         expectNoCollisions(editor)
         #expect(try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(migrated)) == migrated)
@@ -180,7 +181,10 @@ struct ScreenshotHotkeyMigrationTests {
         tools["highlighter"] = .init(keyCode: 15, carbonModifiers: 0x0800, keyDisplayName: "R")
         tools["extraction"] = .init(keyCode: 17, carbonModifiers: 0x0800, keyDisplayName: "T")
         object["screenshotToolHotkeys"] = try encoded(tools)
-        #expect(try decode(object).screenshotToolHotkeys == tools)
+        let migrated = try decode(object)
+        for (id, hotkey) in tools { #expect(migrated.screenshotToolHotkeys[id] == hotkey) }
+        #expect(migrated.screenshotToolHotkeys["region"] == ScreenshotHotkeyDefaults.tools["region"])
+        #expect(migrated.screenshotToolHotkeys.count == tools.count + 1)
     }
 
     @Test
@@ -201,7 +205,7 @@ struct ScreenshotHotkeyMigrationTests {
         #expect(migrated.screenshotToolHotkeys["extraction"]?.keyDisplayName == "B")
         #expect(migrated.screenshotEditorLongHotkey.modifierSides == [.rightControl])
         #expect(migrated.screenshotToolHotkeys["rectangle"]?.modifierSides == [.leftControl])
-        for id in ["highlighter", "extraction"] {
+        for id in ["highlighter", "extraction", "region"] {
             let newHotkey = try #require(migrated.screenshotToolHotkeys[id])
             #expect(!newHotkey.conflicts(with: migrated.screenshotEditorLongHotkey))
             #expect(!newHotkey.conflicts(with: try #require(tools["rectangle"])))
@@ -211,20 +215,91 @@ struct ScreenshotHotkeyMigrationTests {
     }
 
     @Test
-    func oldEmptyToolsOnlyReceiveTheTwoNewTools() throws {
+    func oldEmptyToolsOnlyReceiveNewTools() throws {
         var object = try oldObject(layout: "version1")
         object["screenshotToolHotkeys"] = [String: Any]()
         let migrated = try decode(object)
-        #expect(Set(migrated.screenshotToolHotkeys.keys) == ["highlighter", "extraction"])
+        #expect(Set(migrated.screenshotToolHotkeys.keys) == ["highlighter", "extraction", "region"])
         #expect(try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(migrated)) == migrated)
     }
 
-    @Test(arguments: [true, false])
-    func currentVersionKeepsEmptyAndPartiallyDisabledToolHotkeys(empty: Bool) throws {
+    @Test(arguments: ["all", "highlighter", "region"])
+    func currentVersionKeepsEmptyAndPartiallyDisabledToolHotkeys(disabled: String) throws {
         var settings = FeatureSettings.default
-        if empty { settings.screenshotToolHotkeys = [:] }
-        else { settings.screenshotToolHotkeys.removeValue(forKey: "highlighter") }
+        if disabled == "all" { settings.screenshotToolHotkeys = [:] }
+        else { settings.screenshotToolHotkeys.removeValue(forKey: disabled) }
         #expect(try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(settings)) == settings)
+    }
+
+    @Test(arguments: ["defaults", "custom", "disabled", "version1"])
+    func versionTwoAddsOnlyRegionAndPreservesEveryStoredBinding(layout: String) throws {
+        var settings = FeatureSettings.default
+        settings.screenshotToolHotkeys.removeValue(forKey: "region")
+        if layout == "custom" {
+            settings.screenshotToolHotkeys["rectangle"] = .init(keyCode: 15, carbonModifiers: 0x0800, keyDisplayName: "R")
+            settings.screenshotEditorLongHotkey = .init(keyCode: 17, carbonModifiers: 0x0800, keyDisplayName: "T")
+        } else if layout == "disabled" {
+            settings.screenshotToolHotkeys = [:]
+        } else if layout == "version1" {
+            settings.screenshotToolHotkeys = Self.versionOneTools
+            settings.screenshotEditorLongHotkey = .init(keyCode: 29, carbonModifiers: 0x1000, keyDisplayName: "0")
+        }
+        var object = try #require(try encoded(settings) as? [String: Any])
+        object["screenshotHotkeyVersion"] = 2
+
+        let migrated = try decode(object)
+        for (id, hotkey) in settings.screenshotToolHotkeys {
+            #expect(migrated.screenshotToolHotkeys[id] == hotkey)
+        }
+        #expect(migrated.screenshotToolHotkeys.count == settings.screenshotToolHotkeys.count + 1)
+        #expect(migrated.screenshotToolHotkeys["region"] == ScreenshotHotkeyDefaults.tools["region"])
+        #expect(migrated.screenshotPinHotkey == settings.screenshotPinHotkey)
+        #expect(migrated.screenshotStashHotkey == settings.screenshotStashHotkey)
+        #expect(migrated.screenshotEditorLongHotkey == settings.screenshotEditorLongHotkey)
+        #expect(migrated.screenshotHotkey == settings.screenshotHotkey)
+        #expect(migrated.screenshotLongHotkey == settings.screenshotLongHotkey)
+        #expect(try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(migrated)) == migrated)
+        if layout == "defaults" { #expect(migrated == FeatureSettings.default) }
+    }
+
+    @Test
+    func versionTwoRegionAvoidsAllSavedEditorAndEnabledGlobalKeys() throws {
+        var settings = FeatureSettings.default
+        settings.screenshotToolHotkeys.removeValue(forKey: "region")
+        settings.voiceInputEnabled = true
+        settings.voiceInputHotkeyPreset = .init(keyCode: 8, carbonModifiers: 0x1000, keyDisplayName: "C", modifierSides: [.leftControl])
+        settings.clipboardAssistantEnabled = true
+        settings.clipboardAssistantTriggerConfiguration = .hotkey(
+            .init(keyCode: 2, carbonModifiers: 0x1000, keyDisplayName: "D", modifierSides: [.rightControl])
+        )
+        var object = try #require(try encoded(settings) as? [String: Any])
+        object["screenshotHotkeyVersion"] = 2
+
+        let migrated = try decode(object)
+        let region = try #require(migrated.screenshotToolHotkeys["region"])
+        #expect(region.keyDisplayName == "E")
+        #expect(region.keyCode == 14)
+        #expect(region.carbonModifiers == 0x1000)
+        #expect(migrated.voiceInputHotkeyPreset == settings.voiceInputHotkeyPreset)
+        #expect(migrated.clipboardAssistantTriggerConfiguration == settings.clipboardAssistantTriggerConfiguration)
+        expectNoCollisions([migrated.screenshotPinHotkey, migrated.screenshotStashHotkey,
+                            migrated.screenshotEditorLongHotkey, migrated.voiceInputHotkeyPreset,
+                            try #require(migrated.clipboardAssistantTriggerConfiguration.hotkey)]
+                + Array(migrated.screenshotToolHotkeys.values))
+        #expect(try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(migrated)) == migrated)
+    }
+
+    @Test
+    func upgradingVersionTwoKeepsAnAlreadyRecordedRegionShortcut() throws {
+        var settings = FeatureSettings.default
+        let region = VoiceInputHotkeyPreset(keyCode: 15, carbonModifiers: 0x0800, keyDisplayName: "R")
+        settings.screenshotToolHotkeys["region"] = region
+        var object = try #require(try encoded(settings) as? [String: Any])
+        object["screenshotHotkeyVersion"] = 2
+
+        let migrated = try decode(object)
+        #expect(migrated.screenshotToolHotkeys == settings.screenshotToolHotkeys)
+        #expect(try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(migrated)) == migrated)
     }
 
     @Test
@@ -245,6 +320,7 @@ struct ScreenshotHotkeyMigrationTests {
         let migrated = try decode(object)
         #expect(migrated.screenshotToolHotkeys["highlighter"]?.keyDisplayName == "3")
         #expect(migrated.screenshotToolHotkeys["extraction"]?.keyDisplayName == "A")
+        #expect(migrated.screenshotToolHotkeys["region"]?.keyDisplayName == "C")
     }
 
     @Test(arguments: [(UInt32(12), "Q"), (46, "M"), (45, "N"), (13, "W")])

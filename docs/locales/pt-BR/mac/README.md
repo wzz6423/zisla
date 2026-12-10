@@ -127,6 +127,8 @@ A opção “Manter capturas guardadas editáveis” vem ativada por padrão. Es
 
 Ao selecionar uma captura de tela, aponte para uma cor e pressione `C` para copiar seu valor HEX; o indicador de cor mostra o atalho. Após a cópia, “Copiado” substitui a dica por alguns instantes; depois, ela reaparece.
 
+No editor de capturas ou imagens, escolha Retângulo ou Marca-texto. Pressione `Control+C` para ativar ou desativar Seleção inteligente de regiões. Passe o ponteiro sobre textos, links ou áreas retangulares detectados neste Mac para ver a prévia. Clique em um resultado. Arraste de uma linha de texto para outra para acompanhar as quebras de linha. Sem uma seleção de texto, você pode desenhar um retângulo manualmente. Nas opções de Retângulo, Raio dos cantos fica na mesma linha de cor e espessura. Os cantos são retos por padrão. A forma é preservada ao exportar PNG e ao guardar para editar depois. Após selecionar texto com a seleção inteligente, arraste as duas alças nas extremidades para ajustar o intervalo; elas se encaixam nos limites do texto.
+
 | Contexto | Ação | Atalho padrão |
 | --- | --- | --- |
 | Global | Captura de tela | `Control+1` |
@@ -143,6 +145,7 @@ Ao selecionar uma captura de tela, aponte para uma cor e pressione `C` para copi
 | Editor de captura | Desfocar | `Control+0` |
 | Editor de captura | Extração | `Control+A` |
 | Editor de captura | Captura rolável | `Control+B` |
+| Editor de captura | Seleção inteligente de regiões | `Control+C` |
 | Editor de captura | Copiar | `Enter` |
 | Editor de captura | Salvar | `Command+S` |
 | Editor de captura | Desfazer | `Command+Z` |

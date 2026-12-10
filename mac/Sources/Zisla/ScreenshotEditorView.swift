@@ -21,6 +21,7 @@ enum ScreenshotTool: String, CaseIterable, Identifiable {
     case extraction
 
     var id: Self { self }
+    var supportsSmartRegion: Bool { self == .rectangle || self == .highlighter }
 
     var symbol: String {
         switch self {
@@ -333,8 +334,9 @@ enum ScreenshotInlineTextLayout {
 enum ScreenshotHighlighterGeometry {
     static let opacity: CGFloat = 0.3
 
-    static func markersPath(in rect: CGRect, lineWidth: CGFloat) -> Path {
+    static func markersPath(in rect: CGRect, lineWidth: CGFloat, endingAt lastRow: CGRect? = nil) -> Path {
         guard !rect.isEmpty else { return Path() }
+        let end = lastRow ?? rect
         let radius = lineWidth * 2
         return Path { path in
             path.addRect(CGRect(
@@ -344,10 +346,10 @@ enum ScreenshotHighlighterGeometry {
                 height: rect.height + radius
             ))
             path.addRect(CGRect(
-                x: rect.maxX - lineWidth / 2,
-                y: rect.minY,
+                x: end.maxX - lineWidth / 2,
+                y: end.minY,
                 width: lineWidth,
-                height: rect.height + radius
+                height: end.height + radius
             ))
             path.addEllipse(in: CGRect(
                 x: rect.minX - radius,
@@ -356,8 +358,8 @@ enum ScreenshotHighlighterGeometry {
                 height: radius * 2
             ))
             path.addEllipse(in: CGRect(
-                x: rect.maxX - radius,
-                y: rect.maxY,
+                x: end.maxX - radius,
+                y: end.maxY,
                 width: radius * 2,
                 height: radius * 2
             ))
@@ -400,6 +402,25 @@ struct ScreenshotAnnotation: Identifiable, Equatable, Codable {
     /// `obscureStrength`, so the default only ever applies to pixelate.
     var obscureBlurStrength: CGFloat = 0
     var rotation: CGFloat = 0
+    var cornerRadius: CGFloat? = nil
+    var relativeOutlineRows: [CGRect]? = nil
+    var textSelection: ScreenshotTextSelection? = nil
+
+    var outlineRows: [CGRect] {
+        let bounds = rect.standardized
+        return relativeOutlineRows?.map { row in
+            CGRect(x: bounds.minX + row.minX * bounds.width, y: bounds.minY + row.minY * bounds.height,
+                   width: row.width * bounds.width, height: row.height * bounds.height)
+        } ?? [bounds]
+    }
+
+    mutating func setOutlineRows(_ rows: [CGRect]) {
+        rect = rows.reduce(CGRect.null) { $0.union($1) }
+        relativeOutlineRows = rows.map { row in
+            CGRect(x: (row.minX - rect.minX) / rect.width, y: (row.minY - rect.minY) / rect.height,
+                   width: row.width / rect.width, height: row.height / rect.height)
+        }
+    }
 
     /// The strength each effect drives itself with: block size for pixelate, radius for blur. A
     /// mosaic keeps how far its blocks refract in `obscureBlurStrength`, so the two knobs move
@@ -435,7 +456,8 @@ struct ScreenshotAnnotation: Identifiable, Equatable, Codable {
         obscureEffect: ScreenshotObscureEffect = .blur,
         obscureStrength: CGFloat = 3,
         obscureBlurStrength: CGFloat? = nil,
-        rotation: CGFloat = 0
+        rotation: CGFloat = 0,
+        cornerRadius: CGFloat? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -451,6 +473,7 @@ struct ScreenshotAnnotation: Identifiable, Equatable, Codable {
         self.obscureShape = obscureShape
         self.obscureEffect = obscureEffect
         self.rotation = rotation
+        self.cornerRadius = cornerRadius
         self.obscureStrength = obscureStrength
         if let obscureBlurStrength { self.obscureBlurStrength = obscureBlurStrength }
     }
@@ -554,6 +577,8 @@ enum ScreenshotAnnotationEditHandle: Equatable {
     case bottomLeft
     case left
     case rotation
+    case textStart
+    case textEnd
 }
 
 enum ScreenshotAnnotationGeometry {
@@ -679,6 +704,11 @@ enum ScreenshotAnnotationGeometry {
     }
 
     static func contains(_ point: CGPoint, in annotation: ScreenshotAnnotation) -> Bool {
+        if annotation.relativeOutlineRows != nil {
+            let local = localPoint(point, in: annotation.rect, rotation: annotation.rotation)
+            return ScreenshotRegionOutline.path(for: annotation.outlineRows, cornerRadius: annotation.cornerRadius ?? 0)
+                .contains(local)
+        }
         if usesPathGeometry(annotation) {
             let hitPoint = annotation.rotation == 0
                 ? point
@@ -731,6 +761,18 @@ enum ScreenshotAnnotationGeometry {
         let rect = bounds(for: annotation)
         let local = localPoint(point, in: rect, rotation: annotation.rotation)
         let hitRadius = handleHitRadius(for: annotation)
+        if annotation.textSelection != nil {
+            let rows = annotation.outlineRows
+            let first = rows[0]
+            let last = rows[rows.count - 1]
+            let candidates: [(ScreenshotAnnotationEditHandle, CGPoint)] = [
+                (.textStart, CGPoint(x: first.minX, y: first.minY)),
+                (.textEnd, CGPoint(x: last.maxX, y: last.maxY)),
+                (.rotation, CGPoint(x: rect.midX, y: rect.minY - rotationOffset)),
+            ]
+            return candidates.min { local.distance(to: $0.1) < local.distance(to: $1.1) }
+                .flatMap { local.distance(to: $0.1) <= hitRadius ? $0.0 : nil }
+        }
         var candidates: [(ScreenshotAnnotationEditHandle, CGPoint)] = [
             (.topLeft, CGPoint(x: rect.minX, y: rect.minY)),
             (.topRight, CGPoint(x: rect.maxX, y: rect.minY)),
@@ -794,6 +836,27 @@ enum ScreenshotAnnotationGeometry {
             )
         }
 
+        if handle == .textStart || handle == .textEnd {
+            guard var selection = annotation.textSelection, current.x.isFinite, current.y.isFinite else { return annotation }
+            let local = localPoint(current, in: rect, rotation: annotation.rotation)
+            let normalized = CGPoint(x: (local.x - rect.minX) / rect.width, y: (local.y - rect.minY) / rect.height)
+            let boundary = selection.boundary(at: normalized)
+            if handle == .textStart { selection.start = min(boundary, selection.end - 1) }
+            else { selection.end = max(boundary, selection.start + 1) }
+            guard selection != annotation.textSelection else { return annotation }
+            let selectedRows = selection.outlineRows.map { row in
+                CGRect(x: rect.minX + row.minX * rect.width, y: rect.minY + row.minY * rect.height,
+                       width: row.width * rect.width, height: row.height * rect.height)
+            }
+            var result = annotation
+            result.setOutlineRows(selectedRows)
+            let rotatedCenter = rotatedPoint(result.rect.center, around: rect.center, by: annotation.rotation)
+            selection.rebase(from: rect, to: result.rect)
+            result.rect = result.rect.offsetBy(dx: rotatedCenter.x - result.rect.midX, dy: rotatedCenter.y - result.rect.midY)
+            result.textSelection = selection
+            return result
+        }
+
         let localCurrent = localPoint(current, in: rect, rotation: annotation.rotation)
         if annotation.kind == .number {
             let oppositeCorner: CGPoint
@@ -806,7 +869,7 @@ enum ScreenshotAnnotationGeometry {
                 oppositeCorner = CGPoint(x: rect.minX, y: rect.minY)
             case .bottomLeft:
                 oppositeCorner = CGPoint(x: rect.maxX, y: rect.minY)
-            case .top, .right, .bottom, .left, .rotation:
+            case .top, .right, .bottom, .left, .rotation, .textStart, .textEnd:
                 return annotation
             }
             let diameter = max(
@@ -839,7 +902,7 @@ enum ScreenshotAnnotationGeometry {
                     width: diameter,
                     height: diameter
                 )
-            case .top, .right, .bottom, .left, .rotation:
+            case .top, .right, .bottom, .left, .rotation, .textStart, .textEnd:
                 return annotation
             }
             var result = annotation
@@ -873,7 +936,7 @@ enum ScreenshotAnnotationGeometry {
             maxY = max(localCurrent.y, minY + minimumSize)
         case .left:
             minX = min(localCurrent.x, maxX - minimumSize)
-        case .rotation:
+        case .rotation, .textStart, .textEnd:
             break
         }
         let oppositeCorner: CGPoint
@@ -894,7 +957,7 @@ enum ScreenshotAnnotationGeometry {
             oppositeCorner = CGPoint(x: rect.maxX, y: rect.minY)
         case .left:
             oppositeCorner = CGPoint(x: rect.maxX, y: rect.midY)
-        case .rotation:
+        case .rotation, .textStart, .textEnd:
             return annotation
         }
         var resizedRect = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
@@ -998,6 +1061,7 @@ final class ScreenshotEditorModel: ObservableObject {
 
     @Published var image: NSImage {
         didSet {
+            let refreshSmartRegion = isSmartRegionEnabled
             cancelRecognition()
             cancelExtraction()
             extractionMode = nil
@@ -1008,6 +1072,7 @@ final class ScreenshotEditorModel: ObservableObject {
             sdrImage = nil
             cornerRadius = ScreenshotRoundedCornerGeometry.clampedRadius(cornerRadius, in: image.size)
             cornerRadiusAdjustmentHasUndoPoint = nil
+            if refreshSmartRegion { recognizeRegions() }
         }
     }
     private(set) var sdrImage: NSImage?
@@ -1033,10 +1098,12 @@ final class ScreenshotEditorModel: ObservableObject {
             guard tool != oldValue else { return }
             cancelExtraction()
             pendingExtractionRegion = []
+            if isSmartRegionEnabled, !tool.supportsSmartRegion { cancelRecognition() }
         }
     }
     @Published var color = ScreenshotRGBA.accent
     @Published var lineWidth: CGFloat = 3
+    @Published var annotationCornerRadius: CGFloat = 0
     @Published var highlighterShowsMarkers = true
     @Published private(set) var cornerRadius: CGFloat = 0
     @Published var arrowStyle: ScreenshotArrowStyle = .tapered
@@ -1049,6 +1116,8 @@ final class ScreenshotEditorModel: ObservableObject {
     @Published var mosaicBlurStrength: CGFloat = 0
     @Published var statusMessage: String?
     @Published private(set) var isRecognizing = false
+    @Published private(set) var isSmartRegionEnabled = false
+    @Published private(set) var detectedRegions: [ScreenshotDetectedRegion] = []
     let systemTranslation = ClipboardSystemTranslationBridge()
     @Published private(set) var isExtracting = false
     @Published private(set) var hasExtractedImage = false
@@ -1056,7 +1125,12 @@ final class ScreenshotEditorModel: ObservableObject {
     @Published private(set) var extractionRegions: [[CGPoint]] = []
     @Published private(set) var pendingExtractionRegion: [CGPoint] = []
     @Published var isPinned = false {
-        didSet { if isPinned { cancelExtraction() } }
+        didSet {
+            if isPinned {
+                cancelExtraction()
+                if isSmartRegionEnabled { cancelRecognition() }
+            }
+        }
     }
     @Published private(set) var isLongCapturePreviewing = false
     @Published private(set) var hasLongCaptureResult = false
@@ -1105,6 +1179,7 @@ final class ScreenshotEditorModel: ObservableObject {
     private var extractionOperation: ScreenshotExtractionOperation?
     private var extractionSource: ExtractionSource?
     private var cornerRadiusAdjustmentHasUndoPoint: Bool?
+    private var annotationCornerRadiusAdjustmentHasUndoPoint: Bool?
 
     struct PendingTextDraft: Equatable {
         let id: UUID
@@ -1155,6 +1230,12 @@ final class ScreenshotEditorModel: ObservableObject {
               state.imageSize.height > 0, state.imageSize.height <= CGFloat(Int32.max),
               state.nextNumber > 0, state.nextNumber < Int.max else {
             throw CocoaError(.fileReadCorruptFile)
+        }
+        for annotation in state.annotations where annotation.textSelection != nil {
+            guard annotation.rect.width > 0, annotation.rect.height > 0, !annotation.outlineRows.isEmpty,
+                  annotation.outlineRows.allSatisfy({
+                      $0.minX.isFinite && $0.minY.isFinite && $0.width.isFinite && $0.height.isFinite && $0.width > 0 && $0.height > 0
+                  }) else { throw CocoaError(.fileReadCorruptFile) }
         }
         func image(from png: Data) throws -> NSImage {
             guard let source = CGImageSourceCreateWithData(png as CFData, nil),
@@ -1217,6 +1298,14 @@ final class ScreenshotEditorModel: ObservableObject {
 
     func endCornerRadiusAdjustment() {
         cornerRadiusAdjustmentHasUndoPoint = nil
+    }
+
+    func beginAnnotationCornerRadiusAdjustment() {
+        annotationCornerRadiusAdjustmentHasUndoPoint = false
+    }
+
+    func endAnnotationCornerRadiusAdjustment() {
+        annotationCornerRadiusAdjustmentHasUndoPoint = nil
     }
 
     @discardableResult
@@ -1413,6 +1502,7 @@ final class ScreenshotEditorModel: ObservableObject {
         presentText: @escaping @MainActor (String, ScreenshotRecognitionOperation) -> Void
     ) -> Task<Void, Never>? {
         guard !isRecognizing else { return nil }
+        if isSmartRegionEnabled { cancelRecognition() }
         let operation = ScreenshotRecognitionOperation()
         recognitionOperation = operation
         isRecognizing = true
@@ -1491,6 +1581,80 @@ final class ScreenshotEditorModel: ObservableObject {
         return recognitionTask
     }
 
+    @discardableResult
+    func toggleSmartRegion(isRepeat: Bool = false) -> Bool {
+        guard tool.supportsSmartRegion, !isLongCapturePreviewing, !isPinned else { return false }
+        if !isRepeat {
+            if isSmartRegionEnabled { cancelRecognition() }
+            else { recognizeRegions() }
+        }
+        return true
+    }
+
+    @discardableResult
+    func recognizeRegions(
+        detectRegions: @escaping @Sendable (CGImage, CGSize, ScreenshotRecognitionOperation) async throws -> [ScreenshotDetectedRegion] = {
+            try await ScreenshotRegionDetection.detect($0, imageSize: $1, operation: $2)
+        }
+    ) -> Task<Void, Never>? {
+        guard tool.supportsSmartRegion, !isRecognizing, !isLongCapturePreviewing, !isPinned else { return nil }
+        let operation = ScreenshotRecognitionOperation()
+        recognitionOperation = operation
+        isSmartRegionEnabled = true
+        isRecognizing = true
+        detectedRegions = []
+        statusMessage = AppLocalization.text("正在识别区域")
+        recognitionTask = Task {
+            defer {
+                if isCurrentRecognition(operation) { isRecognizing = false }
+            }
+            guard isCurrentRecognition(operation) else { return }
+            guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+                statusMessage = AppLocalization.text("无法读取图片")
+                return
+            }
+            do {
+                let regions = try await detectRegions(cgImage, image.size, operation)
+                try operation.checkCancellation()
+                guard isCurrentRecognition(operation) else { return }
+                detectedRegions = regions
+                statusMessage = regions.isEmpty
+                    ? AppLocalization.text("未找到可识别区域")
+                    : AppLocalization.text("已识别 %ld 个区域", regions.count)
+            } catch {
+                guard isCurrentRecognition(operation) else { return }
+                statusMessage = AppLocalization.text("区域识别失败：%@", error.localizedDescription)
+            }
+        }
+        return recognitionTask
+    }
+
+    func outlineAnnotation(in rows: [CGRect] = [], padding: CGFloat = 0, textSelection: ScreenshotTextSelection? = nil) -> ScreenshotAnnotation? {
+        guard tool.supportsSmartRegion else { return nil }
+        let imageBounds = CGRect(origin: .zero, size: image.size)
+        var textSelection = textSelection
+        textSelection?.padding = CGSize(width: padding, height: padding / 2)
+        textSelection?.clipBounds = imageBounds
+        let boundedRows = (textSelection?.outlineRows ?? rows.map {
+            $0.standardized.insetBy(dx: -padding, dy: -padding / 2).intersection(imageBounds)
+        }).filter { $0.width > 2 && $0.height > 2 }
+        let bounds = boundedRows.reduce(CGRect.null) { $0.union($1) }
+        guard !bounds.isNull else { return nil }
+        let isRectangle = tool == .rectangle
+        var annotation = ScreenshotAnnotation(
+            kind: isRectangle ? .rectangle : .highlighter,
+            rect: bounds,
+            color: color,
+            lineWidth: lineWidth,
+            highlighterShowsMarkers: highlighterShowsMarkers,
+            cornerRadius: isRectangle ? ScreenshotRoundedCornerGeometry.clampedRadius(annotationCornerRadius, in: bounds.size) : nil
+        )
+        if boundedRows.count > 1 || textSelection != nil { annotation.setOutlineRows(boundedRows) }
+        textSelection?.rebase(to: bounds)
+        annotation.textSelection = textSelection
+        return annotation
+    }
+
     func presentTranslationFailure(
         _ error: any Error,
         operation: ScreenshotRecognitionOperation,
@@ -1536,8 +1700,10 @@ final class ScreenshotEditorModel: ObservableObject {
         recognitionOperation?.cancel()
         recognitionOperation = nil
         recognitionTask?.cancel()
-        if isRecognizing { statusMessage = nil }
+        if isRecognizing || isSmartRegionEnabled { statusMessage = nil }
         isRecognizing = false
+        isSmartRegionEnabled = false
+        detectedRegions = []
     }
 
     func isCurrentRecognition(_ operation: ScreenshotRecognitionOperation) -> Bool {
@@ -1573,6 +1739,7 @@ final class ScreenshotEditorModel: ObservableObject {
         to annotationID: UUID,
         color: ScreenshotRGBA? = nil,
         lineWidth: CGFloat? = nil,
+        cornerRadius: CGFloat? = nil,
         highlighterShowsMarkers: Bool? = nil,
         arrowStyle: ScreenshotArrowStyle? = nil,
         fontSize: CGFloat? = nil,
@@ -1591,6 +1758,13 @@ final class ScreenshotEditorModel: ObservableObject {
             if let lineWidth, annotation.lineWidth != lineWidth {
                 updated.lineWidth = lineWidth
                 changed = true
+            }
+            if annotation.kind == .rectangle, let cornerRadius {
+                let radius = ScreenshotRoundedCornerGeometry.clampedRadius(cornerRadius, in: annotation.rect.size)
+                if (updated.cornerRadius ?? 0) != radius {
+                    updated.cornerRadius = radius
+                    changed = true
+                }
             }
             if annotation.kind == .highlighter,
                let highlighterShowsMarkers,
@@ -1625,7 +1799,12 @@ final class ScreenshotEditorModel: ObservableObject {
             break
         }
         guard changed else { return }
-        update(updated)
+        if cornerRadius != nil, let hasUndoPoint = annotationCornerRadiusAdjustmentHasUndoPoint {
+            update(updated, saveUndo: !hasUndoPoint)
+            annotationCornerRadiusAdjustmentHasUndoPoint = true
+        } else {
+            update(updated)
+        }
     }
 
     func remove(id: UUID, saveUndo: Bool = true) {
@@ -1793,6 +1972,7 @@ final class ScreenshotEditorModel: ObservableObject {
 
     func beginLongCapturePreview() {
         cancelExtraction()
+        if isSmartRegionEnabled { cancelRecognition() }
         longCaptureAutoScroll = ScreenshotLongCaptureAutoScroll()
         isLongCapturePreviewing = true
         hasLongCaptureResult = false
@@ -2216,7 +2396,7 @@ final class ScreenshotEditorModel: ObservableObject {
     }
 
     private func restore(_ snapshot: Snapshot) {
-        image = snapshot.image
+        if image !== snapshot.image { image = snapshot.image }
         sdrImage = snapshot.sdrImage
         annotations = snapshot.annotations
         nextNumber = snapshot.nextNumber
@@ -2267,15 +2447,16 @@ final class ScreenshotEditorModel: ObservableObject {
             imageHeight: imageSize.height
         )
         context?.translateBy(x: center.x, y: center.y)
-        context?.rotate(by: annotation.kind == .highlighter ? -annotation.rotation : annotation.rotation)
+        context?.rotate(by: annotation.kind == .highlighter || annotation.kind == .rectangle ? -annotation.rotation : annotation.rotation)
         context?.translateBy(x: -center.x, y: -center.y)
 
         switch annotation.kind {
         case .rectangle:
-            let rect = appKitRect(annotation.rect, imageHeight: imageSize.height)
-            let path = NSBezierPath(rect: rect)
-            path.lineWidth = annotation.lineWidth
-            path.stroke()
+            context?.translateBy(x: 0, y: imageSize.height)
+            context?.scaleBy(x: 1, y: -1)
+            context?.setLineWidth(annotation.lineWidth)
+            context?.addPath(ScreenshotRegionOutline.path(for: annotation.outlineRows, cornerRadius: annotation.cornerRadius ?? 0))
+            context?.strokePath()
         case .ellipse:
             let rect = appKitRect(annotation.rect, imageHeight: imageSize.height)
             let path = NSBezierPath(ovalIn: rect)
@@ -2286,15 +2467,18 @@ final class ScreenshotEditorModel: ObservableObject {
         case .highlighter:
             context?.translateBy(x: 0, y: imageSize.height)
             context?.scaleBy(x: 1, y: -1)
+            let rows = annotation.outlineRows
             context?.setFillColor(color.withAlphaComponent(
                 annotation.color.alpha * ScreenshotHighlighterGeometry.opacity
             ).cgColor)
-            context?.fill(annotation.rect.standardized)
-            if annotation.highlighterShowsMarkers {
+            context?.addPath(ScreenshotRegionOutline.path(for: rows))
+            context?.fillPath()
+            if annotation.highlighterShowsMarkers, let first = rows.first {
                 context?.setFillColor(color.cgColor)
                 context?.addPath(ScreenshotHighlighterGeometry.markersPath(
-                    in: annotation.rect,
-                    lineWidth: annotation.lineWidth
+                    in: first,
+                    lineWidth: annotation.lineWidth,
+                    endingAt: rows.last
                 ).cgPath)
                 context?.fillPath()
             }
@@ -2984,6 +3168,7 @@ enum ScreenshotToolbarLayout {
     /// the viewport and clip tools away. Those languages drop to icons only —
     /// every button already carries the full wording in `.help`.
     static var controlWidth: CGFloat { showsControlTitles ? 60 : 34 }
+    static let hdrButtonWidth: CGFloat = 32
     static let controlHeight: CGFloat = 28
     static let dragHandleWidth: CGFloat = 28
     static let dragHandleColumns = 2
@@ -3004,12 +3189,15 @@ enum ScreenshotToolbarLayout {
     static func contentWidth(
         forControlCount count: Int,
         statusMessage: String? = nil,
-        includesDragHandle: Bool = true
+        includesDragHandle: Bool = true,
+        compactControlCount: Int = 0
     ) -> CGFloat {
+        let compactCount = min(max(0, compactControlCount), count)
         let itemCount = (includesDragHandle ? 1 : 0) + count + (statusMessage == nil ? 0 : 1)
         return horizontalPadding * 2
             + (includesDragHandle ? dragHandleWidth : 0)
-            + CGFloat(count) * controlWidth
+            + CGFloat(count - compactCount) * controlWidth
+            + CGFloat(compactCount) * hdrButtonWidth
             + (statusMessage.map(statusWidth(for:)) ?? 0)
             + CGFloat(max(0, itemCount - 1)) * spacing
     }
@@ -3023,9 +3211,14 @@ enum ScreenshotToolbarLayout {
     static func viewportWidth(
         availableWidth: CGFloat,
         controlCount: Int = controlCount,
-        statusMessage: String? = nil
+        statusMessage: String? = nil,
+        compactControlCount: Int = 0
     ) -> CGFloat {
-        min(contentWidth(forControlCount: controlCount, statusMessage: statusMessage), max(0, availableWidth - 24))
+        min(contentWidth(
+            forControlCount: controlCount,
+            statusMessage: statusMessage,
+            compactControlCount: compactControlCount
+        ), max(0, availableWidth - 24))
     }
 
     /// Every label the 60pt cells host, in the same order `toolbar(viewportWidth:popoverEdge:)` builds
@@ -3354,10 +3547,11 @@ struct ScreenshotTransparencyBackground: View {
 }
 
 struct ScreenshotToolAttributesRow<Content: View>: View {
+    var spacing: CGFloat = 10
     @ViewBuilder var content: Content
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: spacing) {
             content
         }
         .keepsIntrinsicWidth()
@@ -3456,6 +3650,7 @@ struct ScreenshotEditorView: View {
 
     @State private var draftPoints: [CGPoint] = []
     @State private var draftRect = CGRect.zero
+    @State private var smartRegionDraft: ScreenshotAnnotation?
     @State private var textDraft = ""
     @State private var inlineTextPlaceholderColor = ScreenshotRGBA.black
     @State private var inlineTextID: UUID?
@@ -3472,6 +3667,7 @@ struct ScreenshotEditorView: View {
     @State private var toolbarCenter: CGPoint?
     @State private var canvasZoom: CGFloat = 1
     @State private var canvasOffset = CGSize.zero
+    @State private var regionPointer: CGPoint?
 
     private static let canvasZoomRange: ClosedRange<CGFloat> = 0.5...4
 
@@ -3572,6 +3768,10 @@ struct ScreenshotEditorView: View {
             model.commitPendingAnnotationDraft()
             draftPoints.removeAll(keepingCapacity: true)
             draftRect = .zero
+            smartRegionDraft = nil
+        }
+        .onChange(of: model.isSmartRegionEnabled) { _, enabled in
+            if !enabled { regionPointer = nil }
         }
         .onChange(of: model.image) { _, _ in
             selectionState.deselect()
@@ -3582,6 +3782,7 @@ struct ScreenshotEditorView: View {
             textDraft = ""
             draftPoints.removeAll(keepingCapacity: true)
             draftRect = .zero
+            smartRegionDraft = nil
         }
         .onChange(of: selectionState.selectedAnnotationID) { _, newValue in
             guard let newValue else {
@@ -3594,6 +3795,9 @@ struct ScreenshotEditorView: View {
             switch annotation.kind {
             case .rectangle, .ellipse:
                 model.lineWidth = annotation.lineWidth
+                if annotation.kind == .rectangle {
+                    model.annotationCornerRadius = annotation.cornerRadius ?? 0
+                }
             case .highlighter:
                 model.lineWidth = annotation.lineWidth
                 model.highlighterShowsMarkers = annotation.highlighterShowsMarkers
@@ -3630,11 +3834,15 @@ struct ScreenshotEditorView: View {
                 guard let annotationID = selectionState.selectedAnnotationID else { return }
                 model.applySelectedStyle(to: annotationID, highlighterShowsMarkers: newValue)
             }
-            .onChange(of: model.annotations) { _, newValue in
-                guard let selectedID = selectionState.selectedAnnotationID,
-                      let annotation = newValue.first(where: { $0.id == selectedID && $0.kind == .highlighter })
-                else { return }
-                model.highlighterShowsMarkers = annotation.highlighterShowsMarkers
+            .onReceive(model.$annotations) { newValue in
+                guard let selectedID = selectionState.selectedAnnotationID else { return }
+                guard let annotation = newValue.first(where: { $0.id == selectedID }) else {
+                    selectionState.deselect()
+                    return
+                }
+                if annotation.kind == .highlighter {
+                    model.highlighterShowsMarkers = annotation.highlighterShowsMarkers
+                }
             }
     }
 
@@ -3686,7 +3894,8 @@ struct ScreenshotEditorView: View {
                 width: ScreenshotToolbarLayout.viewportWidth(
                     availableWidth: proxy.size.width,
                     controlCount: toolbarControlCount,
-                    statusMessage: model.statusMessage
+                    statusMessage: model.statusMessage,
+                    compactControlCount: model.canPreserveHDR ? 1 : 0
                 ),
                 height: ScreenshotToolbarLayout.height
             )
@@ -3857,6 +4066,18 @@ struct ScreenshotEditorView: View {
                     extractionSelectionOverlay(geometry: geometry)
                 }
 
+                if model.isSmartRegionEnabled, draftRect == .zero, activeAnnotationEdit == nil,
+                   let regionPointer, geometry.canvasRect(from: CGRect(origin: .zero, size: model.image.size)).contains(regionPointer),
+                   let candidate = ScreenshotDetectedRegionGeometry.preferredRegion(
+                       at: geometry.imagePoint(from: regionPointer), in: model.detectedRegions
+                   ), let preview = model.outlineAnnotation(in: candidate.rows, padding: 4) {
+                    let path = Path(ScreenshotRegionOutline.path(for: preview.outlineRows.map(geometry.canvasRect(from:)),
+                                                                 cornerRadius: (preview.cornerRadius ?? 0) * geometry.scale))
+                    path.fill(model.color.swiftUIColor.opacity(0.12))
+                        .overlay(path.stroke(model.color.swiftUIColor, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                        .allowsHitTesting(false)
+                }
+
                 ScreenshotPointerInteractionView(
                     onDrag: { start, current, isComplete in
                         handleCanvasDrag(
@@ -3875,6 +4096,7 @@ struct ScreenshotEditorView: View {
                         }
                         draftPoints.removeAll(keepingCapacity: true)
                         draftRect = .zero
+                        smartRegionDraft = nil
                     },
                     onDoubleClick: { location in
                         guard model.tool != .extraction else { return }
@@ -3894,6 +4116,9 @@ struct ScreenshotEditorView: View {
                             width: canvasOffset.width + delta.width,
                             height: canvasOffset.height + delta.height
                         ))
+                    },
+                    onPointerMove: { location in
+                        if model.isSmartRegionEnabled { regionPointer = location }
                     }
                 )
 
@@ -4044,15 +4269,25 @@ struct ScreenshotEditorView: View {
     ) -> some View {
         let color = annotation.color.swiftUIColor
         switch annotation.kind {
-        case .rectangle:
-            Rectangle()
-                .stroke(color, lineWidth: max(1, annotation.lineWidth * geometry.scale))
-                .frame(
-                    width: geometry.canvasRect(from: annotation.rect).width,
-                    height: geometry.canvasRect(from: annotation.rect).height
-                )
-                .rotationEffect(.radians(Double(annotation.rotation)))
-                .position(geometry.canvasPoint(from: annotation.rect.standardized.center))
+        case .rectangle, .highlighter:
+            let canvasRect = geometry.canvasRect(from: annotation.rect)
+            let rows = annotation.outlineRows.map { geometry.canvasRect(from: $0).offsetBy(dx: -canvasRect.minX, dy: -canvasRect.minY) }
+            let outline = Path(ScreenshotRegionOutline.path(for: rows, cornerRadius: (annotation.cornerRadius ?? 0) * geometry.scale))
+            ZStack {
+                if annotation.kind == .rectangle {
+                    outline.stroke(color, lineWidth: max(1, annotation.lineWidth * geometry.scale))
+                } else {
+                    outline.fill(color.opacity(Double(ScreenshotHighlighterGeometry.opacity)))
+                    if annotation.highlighterShowsMarkers, let first = rows.first {
+                        ScreenshotHighlighterGeometry.markersPath(
+                            in: first, lineWidth: annotation.lineWidth * geometry.scale, endingAt: rows.last
+                        ).fill(color)
+                    }
+                }
+            }
+            .frame(width: canvasRect.width, height: canvasRect.height)
+            .rotationEffect(.radians(Double(annotation.rotation)))
+            .position(canvasRect.center)
         case .ellipse:
             Ellipse()
                 .stroke(color, lineWidth: max(1, annotation.lineWidth * geometry.scale))
@@ -4069,20 +4304,6 @@ struct ScreenshotEditorView: View {
                 color: color,
                 lineWidth: annotation.lineWidth
             )
-        case .highlighter:
-            let canvasRect = geometry.canvasRect(from: annotation.rect)
-            ZStack {
-                Rectangle().fill(color.opacity(Double(ScreenshotHighlighterGeometry.opacity)))
-                if annotation.highlighterShowsMarkers {
-                    ScreenshotHighlighterGeometry.markersPath(
-                        in: CGRect(origin: .zero, size: canvasRect.size),
-                        lineWidth: annotation.lineWidth * geometry.scale
-                    ).fill(color)
-                }
-            }
-            .frame(width: canvasRect.width, height: canvasRect.height)
-            .rotationEffect(.radians(Double(annotation.rotation)))
-            .position(geometry.canvasPoint(from: annotation.rect.standardized.center))
         case .arrow:
             let bounds = ScreenshotAnnotationGeometry.bounds(for: annotation)
             arrowView(
@@ -4144,7 +4365,12 @@ struct ScreenshotEditorView: View {
             || annotation.kind == .text
             || annotation.kind == .arrow
         let rotationDistance = ScreenshotAnnotationGeometry.rotationOffset * geometry.scale
-        let handlePoints = [
+        let handlePoints = annotation.textSelection != nil ? [
+            CGPoint(x: (annotation.outlineRows[0].minX - rect.minX) * geometry.scale,
+                    y: (annotation.outlineRows[0].minY - rect.minY) * geometry.scale),
+            CGPoint(x: (annotation.outlineRows.last!.maxX - rect.minX) * geometry.scale,
+                    y: (annotation.outlineRows.last!.maxY - rect.minY) * geometry.scale),
+        ] : [
             CGPoint(x: 0, y: 0),
             CGPoint(x: canvasRect.width, y: 0),
             CGPoint(x: canvasRect.width, y: canvasRect.height),
@@ -4156,8 +4382,15 @@ struct ScreenshotEditorView: View {
             CGPoint(x: 0, y: canvasRect.height / 2),
         ] : [])
         return ZStack {
-            Rectangle()
-                .stroke(Color.accentColor, lineWidth: 1)
+            if annotation.relativeOutlineRows != nil {
+                let rows = annotation.outlineRows.map {
+                    geometry.canvasRect(from: $0).offsetBy(dx: -canvasRect.minX, dy: -canvasRect.minY)
+                }
+                Path(ScreenshotRegionOutline.path(for: rows, cornerRadius: (annotation.cornerRadius ?? 0) * geometry.scale))
+                    .stroke(Color.accentColor, lineWidth: 1)
+            } else {
+                Rectangle().stroke(Color.accentColor, lineWidth: 1)
+            }
             ForEach(Array(handlePoints.enumerated()), id: \.offset) { _, point in
                 Circle()
                     .fill(Color.accentColor)
@@ -4310,20 +4543,27 @@ struct ScreenshotEditorView: View {
 
     @ViewBuilder
     private func draftAnnotation(geometry: ScreenshotCanvasGeometry) -> some View {
-        if model.tool == .rectangle || model.tool == .ellipse,
-           draftRect.width > 1, draftRect.height > 1 {
+        if model.isSmartRegionEnabled, let smartRegionDraft {
+            annotationView(smartRegionDraft, geometry: geometry)
+        } else if model.tool == .rectangle || model.tool == .ellipse,
+                  draftRect.width > 1, draftRect.height > 1 {
             let rect = geometry.canvasRect(from: draftRect)
             if model.tool == .rectangle {
-                Rectangle()
-                    .stroke(
-                        model.color.swiftUIColor,
-                        style: StrokeStyle(
-                            lineWidth: max(1, model.lineWidth * geometry.scale),
-                            dash: ScreenshotCanvasStyle.draftDashPattern
-                        )
+                RoundedRectangle(
+                    cornerRadius: ScreenshotRoundedCornerGeometry.clampedRadius(
+                        model.annotationCornerRadius, in: draftRect.size
+                    ) * geometry.scale,
+                    style: .circular
+                )
+                .stroke(
+                    model.color.swiftUIColor,
+                    style: StrokeStyle(
+                        lineWidth: max(1, model.lineWidth * geometry.scale),
+                        dash: ScreenshotCanvasStyle.draftDashPattern
                     )
-                    .frame(width: rect.width, height: rect.height)
-                    .position(geometry.canvasPoint(from: draftRect.standardized.center))
+                )
+                .frame(width: rect.width, height: rect.height)
+                .position(geometry.canvasPoint(from: draftRect.standardized.center))
             } else {
                 Ellipse()
                     .stroke(
@@ -4585,6 +4825,17 @@ struct ScreenshotEditorView: View {
             break
         }
 
+        if model.isSmartRegionEnabled {
+            if let selection = ScreenshotDetectedRegionGeometry.dragTextSelection(from: start, to: point, in: model.detectedRegions) {
+                smartRegionDraft = model.outlineAnnotation(padding: 4, textSelection: selection)
+            } else {
+                let rows = ScreenshotDetectedRegionGeometry.dragRows(from: start, to: point, in: model.detectedRegions)
+                smartRegionDraft = rows.flatMap { model.outlineAnnotation(in: $0, padding: 4) }
+            }
+        } else {
+            smartRegionDraft = nil
+        }
+
         guard isComplete else {
             model.updatePendingAnnotationDraft(committableDraftAnnotation(at: point))
             return
@@ -4593,12 +4844,20 @@ struct ScreenshotEditorView: View {
         defer {
             draftPoints.removeAll(keepingCapacity: true)
             draftRect = .zero
+            smartRegionDraft = nil
         }
 
+        if model.isSmartRegionEnabled, startLocation.distance(to: currentLocation) < 3,
+           geometry.canvasRect(from: CGRect(origin: .zero, size: model.image.size)).contains(currentLocation),
+           let candidate = ScreenshotDetectedRegionGeometry.preferredRegion(at: point, in: model.detectedRegions) {
+            addDetectedRegion(candidate)
+            return
+        }
         switch model.tool {
         case .rectangle, .ellipse, .highlighter, .mosaic, .brush, .arrow, .number:
             guard let annotation = committableDraftAnnotation(at: point) else { return }
             model.add(annotation)
+            if smartRegionDraft != nil { selectionState.selectedAnnotationID = annotation.id }
         case .text:
             let placeholderColor: ScreenshotRGBA
             if let cgImage = model.image.cgImage(forProposedRect: nil, context: nil, hints: nil),
@@ -4644,14 +4903,8 @@ struct ScreenshotEditorView: View {
     /// as a finished annotation.
     private func committableDraftAnnotation(at point: CGPoint) -> ScreenshotAnnotation? {
         switch model.tool {
-        case .rectangle:
-            guard draftRect.width > 2, draftRect.height > 2 else { return nil }
-            return ScreenshotAnnotation(
-                kind: .rectangle,
-                rect: draftRect,
-                color: model.color,
-                lineWidth: model.lineWidth
-            )
+        case .rectangle, .highlighter:
+            return smartRegionDraft ?? model.outlineAnnotation(in: [draftRect])
         case .ellipse:
             guard draftRect.width > 2, draftRect.height > 2 else { return nil }
             return ScreenshotAnnotation(
@@ -4659,15 +4912,6 @@ struct ScreenshotEditorView: View {
                 rect: draftRect,
                 color: model.color,
                 lineWidth: model.lineWidth
-            )
-        case .highlighter:
-            guard draftRect.width > 2, draftRect.height > 2 else { return nil }
-            return ScreenshotAnnotation(
-                kind: .highlighter,
-                rect: draftRect,
-                color: model.color,
-                lineWidth: model.lineWidth,
-                highlighterShowsMarkers: model.highlighterShowsMarkers
             )
         case .mosaic:
             switch model.obscureShape {
@@ -4723,6 +4967,10 @@ struct ScreenshotEditorView: View {
         case .mosaic: [.mosaic]
         case .extraction: []
         }
+        if let selected = model.annotations.first(where: { $0.id == selectionState.selectedAnnotationID }),
+           expectedKinds.contains(selected.kind), ScreenshotAnnotationGeometry.handle(at: point, in: selected) != nil {
+            return selected
+        }
         return model.annotations.reversed().first {
             guard expectedKinds.contains($0.kind) else { return false }
             return ScreenshotAnnotationGeometry.contains(point, in: $0)
@@ -4734,6 +4982,14 @@ struct ScreenshotEditorView: View {
         if draftPoints.last != point {
             draftPoints.append(point)
         }
+    }
+
+    private func addDetectedRegion(_ region: ScreenshotDetectedRegion) {
+        let textSelection = ScreenshotDetectedRegionGeometry.textSelection(for: region, in: model.detectedRegions)
+        guard let annotation = model.outlineAnnotation(in: region.rows, padding: 4, textSelection: textSelection) else { return }
+        model.add(annotation)
+        selectionState.selectedAnnotationID = annotation.id
+        regionPointer = nil
     }
 
     private func extractionSelectionOverlay(geometry: ScreenshotCanvasGeometry) -> some View {
@@ -4761,7 +5017,8 @@ struct ScreenshotEditorView: View {
         let contentWidth = ScreenshotToolbarLayout.contentWidth(
             forControlCount: toolbarControlCount,
             statusMessage: model.statusMessage,
-            includesDragHandle: showsDragHandle
+            includesDragHandle: showsDragHandle,
+            compactControlCount: model.canPreserveHDR ? 1 : 0
         )
         // Separate trailing actions only when the docked bar has enough slack for Spacer plus one HStack gap.
         let splitsTrailingActions = !isFloating
@@ -4966,6 +5223,7 @@ struct ScreenshotEditorView: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(.primary)
+        .accessibilityLabel(AppLocalization.text(tool.title))
         .help(shortcutHelp(tool.title, hotkey: shortcutSettings.settings.screenshotToolHotkeys[tool.rawValue]))
         .popover(isPresented: Binding(
             get: { activeToolMenuID == tool },
@@ -4977,20 +5235,26 @@ struct ScreenshotEditorView: View {
 
     @ViewBuilder
     func toolAttributesMenu(for tool: ScreenshotTool) -> some View {
-        ScreenshotToolAttributesRow {
-            if tool == .rectangle || tool == .ellipse || tool == .brush {
-                colorPicker
+        ScreenshotToolAttributesRow(spacing: tool.supportsSmartRegion ? 4 : 10) {
+            switch tool {
+            case .rectangle, .highlighter:
+                colorPicker(compact: true)
                 Divider().frame(height: 24)
-                lineWidthSlider
-            } else if tool == .highlighter {
-                colorPicker
+                lineWidthSlider(compact: true)
                 Divider().frame(height: 24)
-                lineWidthSlider
+                if tool == .rectangle {
+                    annotationCornerRadiusSlider
+                } else {
+                    Toggle(AppLocalization.text("保留左右标记"), isOn: $model.highlighterShowsMarkers)
+                        .toggleStyle(.checkbox)
+                }
+                smartRegionControl
+            case .ellipse, .brush:
+                colorPicker()
                 Divider().frame(height: 24)
-                Toggle(AppLocalization.text("保留左右标记"), isOn: $model.highlighterShowsMarkers)
-                    .toggleStyle(.checkbox)
-            } else if tool == .arrow {
-                colorPicker
+                lineWidthSlider()
+            case .arrow:
+                colorPicker()
                 Divider().frame(height: 24)
                 Picker(AppLocalization.text("样式"), selection: $model.arrowStyle) {
                     ForEach(ScreenshotArrowStyle.allCases) { style in
@@ -5002,9 +5266,9 @@ struct ScreenshotEditorView: View {
                 .keepsIntrinsicWidth()
                 .help(AppLocalization.text("箭头样式：%@", AppLocalization.text(model.arrowStyle.title)))
                 Divider().frame(height: 24)
-                lineWidthSlider
-            } else if tool == .number {
-                colorPicker
+                lineWidthSlider()
+            case .number:
+                colorPicker()
                 Divider().frame(height: 24)
                 HStack(spacing: 8) {
                     Text(AppLocalization.text("大小")).font(.system(size: 12, weight: .semibold))
@@ -5014,16 +5278,74 @@ struct ScreenshotEditorView: View {
                         .font(.system(size: 12, design: .monospaced))
                         .frame(width: 18, alignment: .trailing)
                 }
-            } else if tool == .text {
-                colorPicker
+            case .text:
+                colorPicker()
                 Divider().frame(height: 24)
                 fontSizeSlider
+            case .mosaic, .extraction:
+                EmptyView()
             }
         }
     }
 
-    private var colorPicker: some View {
+    private var smartRegionControl: some View {
+        let title = AppLocalization.text("智能框选")
+        return Button {
+            model.toggleSmartRegion()
+        } label: {
+            toolbarControlLabel(
+                symbol: model.isSmartRegionEnabled ? "viewfinder.circle.fill" : "viewfinder",
+                title: title
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(model.isLongCapturePreviewing)
+        .accessibilityLabel(title)
+        .help(shortcutHelp("智能框选", hotkey: shortcutSettings.settings.screenshotToolHotkeys[ScreenshotHotkeyDefaults.smartRegionID]))
+    }
+
+    private var annotationCornerRadiusSlider: some View {
         HStack(spacing: 8) {
+            Text(AppLocalization.text("圆角"))
+                .font(.system(size: 12, weight: .semibold))
+            Slider(value: annotationCornerRadiusBinding, in: 0...annotationMaximumRadius, step: 1,
+                   onEditingChanged: { editing in
+                       if editing { model.beginAnnotationCornerRadiusAdjustment() }
+                       else { model.endAnnotationCornerRadiusAdjustment() }
+                   })
+                   .frame(width: 64)
+                   .accessibilityLabel(AppLocalization.text("圆角"))
+                   .onDisappear { model.endAnnotationCornerRadiusAdjustment() }
+            Text("\(Int(annotationCornerRadiusBinding.wrappedValue.rounded()))")
+                .font(.system(size: 12, design: .monospaced))
+                .frame(minWidth: 24, alignment: .trailing)
+        }
+    }
+
+    private var annotationMaximumRadius: CGFloat {
+        let size = selectionState.selectedAnnotationID.flatMap { selectedID in
+            model.annotations.first { $0.id == selectedID && $0.kind == .rectangle }?.rect.standardized.size
+        } ?? model.image.size
+        return max(model.annotationCornerRadius, ScreenshotRoundedCornerGeometry.maximumRadius(for: size))
+    }
+
+    private var annotationCornerRadiusBinding: Binding<CGFloat> {
+        Binding(get: {
+            if let selectedID = selectionState.selectedAnnotationID,
+               let annotation = model.annotations.first(where: { $0.id == selectedID && $0.kind == .rectangle }) {
+                return ScreenshotRoundedCornerGeometry.clampedRadius(annotation.cornerRadius ?? 0, in: annotation.rect.standardized.size)
+            }
+            return model.annotationCornerRadius
+        }, set: { radius in
+            model.annotationCornerRadius = radius
+            if let selectedID = selectionState.selectedAnnotationID {
+                model.applySelectedStyle(to: selectedID, cornerRadius: radius)
+            }
+        })
+    }
+
+    private func colorPicker(compact: Bool = false) -> some View {
+        HStack(spacing: compact ? 2 : 8) {
             Text(AppLocalization.text("颜色")).font(.system(size: 12, weight: .semibold))
             ForEach(Array(Self.colorPresets.enumerated()), id: \.offset) { _, preset in
                 Button {
@@ -5043,12 +5365,18 @@ struct ScreenshotEditorView: View {
             Button {
                 sampleColor { model.color = ScreenshotRGBA($0) }
             } label: {
-                Label(model.color.hex, systemImage: "eyedropper")
-                    .font(.system(size: 11, weight: .medium))
+                if compact {
+                    Image(systemName: "eyedropper")
+                        .font(.system(size: 11, weight: .medium))
+                } else {
+                    Label(model.color.hex, systemImage: "eyedropper")
+                        .font(.system(size: 11, weight: .medium))
+                }
             }
             .buttonStyle(.plain)
             .accessibilityLabel(AppLocalization.text("取色"))
             .accessibilityValue(model.color.hex)
+            .help(model.color.hex)
         }
     }
 
@@ -5070,11 +5398,11 @@ struct ScreenshotEditorView: View {
         }
     }
 
-    private var lineWidthSlider: some View {
-        HStack(spacing: 8) {
+    private func lineWidthSlider(compact: Bool = false) -> some View {
+        HStack(spacing: compact ? 6 : 8) {
             Text(AppLocalization.text("粗细")).font(.system(size: 12, weight: .semibold))
             Slider(value: $model.lineWidth, in: 1...12, step: 1)
-                .frame(width: 130)
+                .frame(width: compact ? 64 : 130)
             Text("\(Int(model.lineWidth.rounded()))")
                 .font(.system(size: 12, design: .monospaced))
                 .frame(width: 18, alignment: .trailing)
@@ -5320,7 +5648,7 @@ struct ScreenshotEditorView: View {
         } label: {
             Text("HDR")
                 .font(.system(size: 11, weight: .semibold))
-                .frame(width: ScreenshotToolbarLayout.controlWidth, height: ScreenshotToolbarLayout.controlHeight)
+                .frame(width: ScreenshotToolbarLayout.hdrButtonWidth, height: ScreenshotToolbarLayout.controlHeight)
                 .background { toolbarSelectionBackground(isSelected: model.preservesHDR, cornerRadius: 6) }
                 .contentShape(Rectangle())
         }
@@ -5480,6 +5808,7 @@ struct ScreenshotPointerInteractionView: NSViewRepresentable {
     var onResize: ((ScreenshotPinnedResizeCorner, CGPoint, CGPoint, Bool) -> Void)? = nil
     var onPointerFocusChange: ((Bool) -> Void)? = nil
     var onPointerClick: (() -> Void)? = nil
+    var onPointerMove: ((CGPoint?) -> Void)? = nil
 
     func makeNSView(context: Context) -> ScreenshotPointerInteractionNSView {
         ScreenshotPointerInteractionNSView()
@@ -5496,6 +5825,7 @@ struct ScreenshotPointerInteractionView: NSViewRepresentable {
         nsView.onResize = onResize
         nsView.onPointerFocusChange = onPointerFocusChange
         nsView.onPointerClick = onPointerClick
+        nsView.onPointerMove = onPointerMove
         nsView.window?.invalidateCursorRects(for: nsView)
     }
 }
@@ -5512,6 +5842,7 @@ final class ScreenshotPointerInteractionNSView: NSView {
     var onResize: ((ScreenshotPinnedResizeCorner, CGPoint, CGPoint, Bool) -> Void)?
     var onPointerFocusChange: ((Bool) -> Void)?
     var onPointerClick: (() -> Void)?
+    var onPointerMove: ((CGPoint?) -> Void)?
 
     private var dragStart: CGPoint?
     private var resizeCorner: ScreenshotPinnedResizeCorner?
@@ -5528,7 +5859,7 @@ final class ScreenshotPointerInteractionNSView: NSView {
         if let trackingArea { removeTrackingArea(trackingArea) }
         let area = NSTrackingArea(
             rect: bounds,
-            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
             owner: self,
             userInfo: nil
         )
@@ -5634,10 +5965,16 @@ final class ScreenshotPointerInteractionNSView: NSView {
 
     override func mouseEntered(with event: NSEvent) {
         onPointerFocusChange?(true)
+        onPointerMove?(convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        onPointerMove?(convert(event.locationInWindow, from: nil))
     }
 
     override func mouseExited(with event: NSEvent) {
         onPointerFocusChange?(false)
+        onPointerMove?(nil)
     }
 
     override func magnify(with event: NSEvent) {
@@ -6582,7 +6919,8 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
                 modifiers: GlobalHotkeyManager.carbonModifiers(from: event.modifierFlags),
                 modifierSides: GlobalHotkeyManager.modifierSides(
                     from: CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue))
-                )
+                ),
+                isRepeat: event.type == .keyDown && event.isARepeat
             )
         }
         configureOverlayView(in: window)
@@ -6610,7 +6948,8 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
                   onCopyFeedback: onCopyFeedback, onClose: onClose)
     }
 
-    func performEditorShortcut(keyCode: UInt32, modifiers: UInt32, modifierSides: Set<VoiceInputModifier>? = nil) -> Bool {
+    func performEditorShortcut(keyCode: UInt32, modifiers: UInt32, modifierSides: Set<VoiceInputModifier>? = nil,
+                               isRepeat: Bool = false) -> Bool {
         guard !isClosed else { return false }
         let settings = shortcutSettings.settings
         func matches(_ hotkey: VoiceInputHotkeyPreset) -> Bool {
@@ -6638,10 +6977,14 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
             if isLongCaptureInProgress { finishLongCapture() } else { captureNextScreen() }
             return true
         }
-        guard !isPinnedImagePresentation,
-              let tool = ScreenshotTool.allCases.first(where: {
-                  settings.screenshotToolHotkeys[$0.rawValue].map(matches) ?? false
-              })
+        guard !isPinnedImagePresentation else { return false }
+        if settings.screenshotToolHotkeys[ScreenshotHotkeyDefaults.smartRegionID].map(matches) == true {
+            guard !annotationSelectionState.isInlineTextEditing else { return false }
+            return model.toggleSmartRegion(isRepeat: isRepeat)
+        }
+        guard let tool = ScreenshotTool.allCases.first(where: {
+            settings.screenshotToolHotkeys[$0.rawValue].map(matches) ?? false
+        })
         else { return false }
         model.commitPendingTextDraft()
         model.commitPendingAnnotationDraft()
@@ -7274,7 +7617,8 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
         let width = ScreenshotToolbarLayout.viewportWidth(
             availableWidth: screen.visibleFrame.width,
             controlCount: controlCount,
-            statusMessage: model.statusMessage
+            statusMessage: model.statusMessage,
+            compactControlCount: model.canPreserveHDR ? 1 : 0
         )
         let selectionFrame = ScreenshotLongCaptureRangeGeometry.windowFrame(
             selection: captureRect,

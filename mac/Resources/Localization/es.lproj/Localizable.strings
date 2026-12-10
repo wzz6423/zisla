@@ -4102,6 +4102,11 @@
 "人，已经按新的改好啦，我替你记着～" = "Humano, ya la actualicé. Yo me encargo de recordarlo.";
 "改动收好啦，需要时一眼就能找到～" = "Cambios bien guardados y listos para encontrarlos rápido.";
 "人，新内容记牢啦，回头随时来翻看～" = "Humano, nueva versión memorizada. Pasa a verla luego.";
+"智能框选" = "Selección inteligente de regiones";
+"正在识别区域" = "Detectando regiones";
+"未找到可识别区域" = "No se encontraron regiones reconocibles";
+"已识别 %ld 个区域" = "%ld regiones detectadas";
+"区域识别失败：%@" = "Error al detectar regiones: %@";
 "Claude Code / GLM Coding" = "Claude Code / GLM Coding";
 "Agents" = "Agents";
 "Gemini CLI" = "Gemini CLI";

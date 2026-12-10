@@ -127,6 +127,8 @@ L’option « Garder les captures mises de côté modifiables » est activée pa
 
 Pendant la sélection d’une capture, placez le pointeur sur une couleur et appuyez sur `C` pour copier sa valeur HEX ; l’indicateur de couleur affiche ce raccourci. Après la copie, « Copié » remplace brièvement l’indication, puis celle-ci réapparaît.
 
+Dans l’éditeur de capture ou d’image, choisissez « Rectangle » ou « Surligneur ». Appuyez sur `Control+C` pour activer ou désactiver « Sélection intelligente de zone ». Survolez le texte, les liens ou les zones rectangulaires détectés sur ce Mac pour les prévisualiser. Cliquez sur un résultat. Faites glisser le pointeur d’une ligne à l’autre pour épouser les retours à la ligne. Sans sélection de texte, vous pouvez tracer un rectangle à la main. Dans les options de « Rectangle », le réglage « Rayon des coins » est sur la même ligne que la couleur et l’épaisseur du trait. Les coins restent droits par défaut. La forme est conservée à l’export PNG et dans les captures mises de côté modifiables. Après avoir sélectionné du texte avec la sélection intelligente de zone, faites glisser les deux poignées aux extrémités pour ajuster la sélection ; elles s’alignent automatiquement sur les limites du texte.
+
 | Contexte | Action | Raccourci par défaut |
 | --- | --- | --- |
 | Global | Capture d'écran | `Control+1` |
@@ -143,6 +145,7 @@ Pendant la sélection d’une capture, placez le pointeur sur une couleur et app
 | Éditeur de capture | Flouter | `Control+0` |
 | Éditeur de capture | Extraction | `Control+A` |
 | Éditeur de capture | Capture défilante | `Control+B` |
+| Éditeur de capture | Sélection intelligente de zone | `Control+C` |
 | Éditeur de capture | Copier | `Enter` |
 | Éditeur de capture | Enregistrer | `Command+S` |
 | Éditeur de capture | Annuler | `Command+Z` |

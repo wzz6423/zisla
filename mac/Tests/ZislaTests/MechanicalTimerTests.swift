@@ -37,8 +37,8 @@ struct MechanicalTimerTests {
         #expect(dial.accessibilityPerformDecrement())
         #expect(dial.duration == 1440)
         let key = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
-                                               windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
-                                               isARepeat: false, keyCode: 126))
+                                                windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
+                                                isARepeat: false, keyCode: 126))
         dial.keyDown(with: key)
         #expect(dial.duration == 1500)
         dial.isEditable = false
@@ -55,7 +55,7 @@ struct MechanicalTimerTests {
     func scrollMovesThePhysicalDrumAndLocksWithoutLosingTime() throws {
         let dial = MechanicalTimerDialView(frame: CGRect(x: 0, y: 0, width: 216, height: 43))
         let scroll = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line,
-                                         wheelCount: 1, wheel1: 1, wheel2: 0, wheel3: 0))
+                                          wheelCount: 1, wheel1: 1, wheel2: 0, wheel3: 0))
         let event = try #require(NSEvent(cgEvent: scroll))
         dial.scrollWheel(with: event)
         #expect(dial.duration != 1500)
@@ -561,7 +561,7 @@ struct MechanicalTimerTests {
                             accentColor: NSColor(calibratedRed: 0.24, green: 0.78, blue: 0.98, alpha: 1),
                             accessibilityLabelText: "系统输出音量"
                         ) { _ in }
-                        .frame(width: 48, height: 48)
+                            .frame(width: 48, height: 48)
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 6) {
                                 Label("系统输出音量", systemImage: "speaker.wave.2.fill")
@@ -595,7 +595,7 @@ struct MechanicalTimerTests {
                             accentColor: NSColor(calibratedRed: 0.98, green: 0.74, blue: 0.22, alpha: 1),
                             accessibilityLabelText: "屏幕亮度"
                         ) { _ in }
-                        .frame(width: 48, height: 48)
+                            .frame(width: 48, height: 48)
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 6) {
                                 Label("屏幕亮度", systemImage: "sun.max.fill")

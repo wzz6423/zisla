@@ -411,14 +411,14 @@ struct FeatureSettingsStoreTests {
             for (id, hotkey) in old.screenshotToolHotkeys {
                 #expect(store.settings.screenshotToolHotkeys[id] == hotkey)
             }
-            #expect(store.settings.screenshotToolHotkeys.count == 9)
+            #expect(store.settings.screenshotToolHotkeys.count == 10)
         } else if layout == "previousWithVoiceShortcut" {
             #expect(store.settings.voiceInputHotkeyPreset == old.voiceInputHotkeyPreset)
             let editor = [store.settings.screenshotPinHotkey, store.settings.screenshotStashHotkey,
                           store.settings.screenshotEditorLongHotkey] + Array(store.settings.screenshotToolHotkeys.values)
             #expect(editor.allSatisfy { !$0.conflicts(with: old.voiceInputHotkeyPreset) })
             #expect(store.settings.screenshotToolHotkeys["ellipse"]?.keyDisplayName == "5")
-            #expect(store.settings.screenshotToolHotkeys.count == 9)
+            #expect(store.settings.screenshotToolHotkeys.count == 10)
         } else {
             #expect(store.settings == FeatureSettings.default)
         }

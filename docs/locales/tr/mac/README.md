@@ -127,6 +127,8 @@ Araç çubuğundaki **Sakla**, **Sabitle** ile **Kopyala** arasındadır. Açık
 
 Ekran görüntüsü alanını seçerken işaretçiyi bir rengin üzerine getirip HEX değerini kopyalamak için `C` tuşuna basın; renk göstergesi bu kısayolu gösterir. Kopyalamadan sonra “Kopyalandı” kısa süreyle ipucunun yerine geçer, ardından ipucu geri gelir.
 
+Ekran görüntüsü veya resim düzenleyicisinde Dikdörtgen ya da Fosforlu kalem aracını seçin. Akıllı bölge seçimi modunu açmak veya kapatmak için `Control+C` tuşlarına basın. Bu Mac üzerinde algılanan metin, bağlantı veya dikdörtgen alanı önizlemek için imleci üzerine getirin. Adaya tıklayın. Satır sonlarını izlemek için bir metin satırından diğerine sürükleyin. Metin aralığı seçilmediğinde elle dikdörtgen çizebilirsiniz. Dikdörtgen seçeneklerinde Köşe yarıçapı, renk ve çizgi kalınlığıyla aynı satırdadır. Köşeler varsayılan olarak diktir. PNG dışa aktarımında ve düzenlenebilir saklamada şekil korunur. Akıllı bölge seçimiyle metni seçtikten sonra aralığı ayarlamak için başlangıç ve bitişteki iki tutamacı sürükleyin; tutamaçlar metin sınırlarına oturur.
+
 | Bağlam | İşlem | Varsayılan kısayol |
 | --- | --- | --- |
 | Genel | Ekran görüntüsü | `Control+1` |
@@ -143,6 +145,7 @@ Ekran görüntüsü alanını seçerken işaretçiyi bir rengin üzerine getirip
 | Görüntü düzenleyicisi | Bulanıklaştır | `Control+0` |
 | Görüntü düzenleyicisi | Çıkarma | `Control+A` |
 | Görüntü düzenleyicisi | Kaydırmalı yakalama | `Control+B` |
+| Görüntü düzenleyicisi | Akıllı bölge seçimi | `Control+C` |
 | Görüntü düzenleyicisi | Kopyala | `Enter` |
 | Görüntü düzenleyicisi | Kaydet | `Command+S` |
 | Görüntü düzenleyicisi | Geri al | `Command+Z` |

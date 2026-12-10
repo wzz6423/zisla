@@ -181,6 +181,52 @@ struct ScreenshotShortcutContextTests {
         }
     }
 
+    @Test
+    func smartRegionShortcutTogglesTheCurrentToolAndPreservesCustomizedBindings() throws {
+        let suiteName = "Zisla.SmartRegionShortcut.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        let store = FeatureSettingsStore(defaults: defaults)
+        defer {
+            store.flushPendingChanges()
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let controller = try syntheticEditor(settingsStore: store)
+        defer { controller.close() }
+        let window = try #require(controller.window as? ScreenshotEditorWindow)
+        let host = try #require(window.contentView as? NSHostingView<AppLanguageEnvironment<ScreenshotEditorView>>)
+        let model = host.rootView.content.model
+        let controlC = try event(window: window, key: "c", code: UInt16(kVK_ANSI_C), flags: .control)
+        #expect(window.performKeyEquivalent(with: controlC))
+        #expect(model.tool == .rectangle && model.isSmartRegionEnabled)
+        #expect(controller.performEditorShortcut(keyCode: UInt32(kVK_ANSI_C), modifiers: UInt32(controlKey), isRepeat: true))
+        #expect(model.isSmartRegionEnabled)
+        #expect(window.performKeyEquivalent(with: controlC))
+        #expect(!model.isSmartRegionEnabled)
+
+        let highlighter = try #require(store.settings.screenshotToolHotkeys[ScreenshotTool.highlighter.rawValue])
+        #expect(controller.performEditorShortcut(keyCode: highlighter.keyCode, modifiers: highlighter.carbonModifiers))
+        #expect(window.performKeyEquivalent(with: controlC))
+        #expect(model.tool == .highlighter && model.isSmartRegionEnabled)
+        model.tool = .arrow
+        #expect(!model.isSmartRegionEnabled)
+        #expect(!controller.performEditorShortcut(keyCode: UInt32(kVK_ANSI_C), modifiers: UInt32(controlKey)))
+
+        let custom = VoiceInputHotkeyPreset(keyCode: UInt32(kVK_ANSI_R), carbonModifiers: UInt32(optionKey), keyDisplayName: "R")
+        store.settings.screenshotToolHotkeys[ScreenshotHotkeyDefaults.smartRegionID] = custom
+        model.tool = .highlighter
+        #expect(!controller.performEditorShortcut(keyCode: UInt32(kVK_ANSI_C), modifiers: UInt32(controlKey)))
+        #expect(controller.performEditorShortcut(keyCode: custom.keyCode, modifiers: custom.carbonModifiers))
+        #expect(model.tool == .highlighter && model.isSmartRegionEnabled)
+        model.beginLongCapturePreview()
+        #expect(!model.isSmartRegionEnabled)
+        #expect(!controller.performEditorShortcut(keyCode: custom.keyCode, modifiers: custom.carbonModifiers))
+        model.completeLongCapturePreview()
+        #expect(controller.performEditorShortcut(keyCode: custom.keyCode, modifiers: custom.carbonModifiers))
+        controller.setPinned(true)
+        #expect(!model.isSmartRegionEnabled)
+        #expect(!controller.performEditorShortcut(keyCode: custom.keyCode, modifiers: custom.carbonModifiers))
+    }
+
     @Test(arguments: [
         (global: "capture", local: "pin", defaults: true),
         (global: "long", local: "stash", defaults: true),

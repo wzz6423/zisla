@@ -362,6 +362,46 @@ test('color copy guidance is authored and rendered in all 17 languages', () => {
   }
 });
 
+test('smart region annotations are authored, rendered and documented in all 17 languages', () => {
+  const englishStep = english.help.guides.capture.steps.at(-1);
+  assert.match(englishStep, /Rectangle or Highlighter.*Control\+C.*toggle Smart region selection.*Click a candidate.*follow the line breaks.*same row.*default is square corners.*PNG.*two endpoint handles.*adjust the range.*snap to text boundaries/);
+  assert.match(english.extensions.features.capture.description, /Smart region selection.*Rectangle and Highlighter.*line breaks.*corner radius/);
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale);
+    const content = site.getSiteContent(locale);
+    const step = authored?.help?.guides?.capture?.steps?.at(-1);
+    const description = authored?.extensions?.features?.capture?.description;
+    assert.equal(typeof step, 'string', `${locale}: authors smart region instructions`);
+    assert.equal(typeof description, 'string', `${locale}: authors smart region feature text`);
+    assert.match(step, /Control\+C/, `${locale}: documents the editor shortcut`);
+    assert.match(step, /PNG/, `${locale}: documents export`);
+    const localization = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+    const label = key => localization.match(new RegExp(`^"${key}"\\s*=\\s*"([^"]+)";`, 'm'))?.[1];
+    const title = label('智能框选');
+    assert.ok(title && description.includes(title), `${locale}: names the localized smart selection mode`);
+    for (const key of ['智能框选', '矩形', '荧光笔', '圆角']) {
+      const text = label(key);
+      assert.ok(text && step.includes(text), `${locale}: documents ${key} using its editor label`);
+    }
+    assert.equal(label('批注（可选）'), undefined, `${locale}: removes the retired comment field`);
+    assert.equal(label('识别候选'), undefined, `${locale}: removes the retired region menu`);
+    assert.equal(step, content.help.guides.capture.steps.at(-1), `${locale}: no help fallback`);
+    assert.equal(description, content.extensions.features.capture.description, `${locale}: no feature fallback`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)), `${locale}: renders smart region guidance`);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(description)), `${locale}: renders feature guidance`);
+    const path = locale === 'en' ? 'mac/README.md' : locale === 'zh-Hans' ? 'mac/README.zh-CN.md'
+      : `docs/locales/${locale}/mac/README.md`;
+    const markdown = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+    assert.ok(markdown.includes(`| ${title} | \`Control+C\` |`), `${locale}: documents the smart selection shortcut`);
+    assert.ok(markdown.includes(step.replace('Control+C', '`Control+C`')), `${locale}: documents the same workflow`);
+    if (locale !== 'en') {
+      assert.notEqual(step, englishStep, `${locale}: translates smart region instructions`);
+      assert.notEqual(description, english.extensions.features.capture.description, `${locale}: translates feature text`);
+    }
+  }
+});
+
 test('studio editing shortcuts and mail scrolling guidance are translated, rendered and documented', () => {
   const commands = [
     'Delete/Forward Delete', 'Command+Delete', 'Command+A', 'Command+C', 'Command+X', 'Command+V',

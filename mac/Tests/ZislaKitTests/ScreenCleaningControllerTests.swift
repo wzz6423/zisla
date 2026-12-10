@@ -84,8 +84,8 @@ struct ScreenCleaningControllerTests {
         #expect(centerHit.layer?.animation(forKey: "screenCleaningExitFade") == nil,
                 "Reduce Motion must show the exit control immediately without fading")
         let event = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: .zero,
-            modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
-            eventNumber: 0, clickCount: 1, pressure: 1))
+                                                    modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                                                    eventNumber: 0, clickCount: 1, pressure: 1))
         unrevealedHit.mouseDown(with: event)
         centerHit.mouseDown(with: event)
         #expect(dismissals == 2)
@@ -150,8 +150,8 @@ struct ScreenCleaningControllerTests {
 
     private func expectBlackPixels(_ layer: CALayer) throws {
         let context = try #require(CGContext(data: nil, width: Int(layer.bounds.width), height: Int(layer.bounds.height),
-            bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                                             bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         layer.render(in: context)
         let bytes = try #require(context.data?.assumingMemoryBound(to: UInt8.self))
         var isOpaqueBlack = true
