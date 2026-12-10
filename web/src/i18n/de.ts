@@ -791,7 +791,7 @@ export const de: SiteContent = {
     docs: {
       macos: {
         title: 'macOS-Entwicklungsleitfaden',
-        description: 'Funktionen, Build, Tests und Systemgrenzen',
+        description: 'Funktionen, Build, Tests und JSONL-Aufzeichnung von CPU/CPI, Speicher, Netzwerk, Datenträger und Threads für Debug/Release',
       },
       architecture: {
         title: 'Architektur und Leistung',

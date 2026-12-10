@@ -168,7 +168,7 @@ Pencabutan izin hanya mematikan fitur terkait. Jika fitur masih tidak tersedia s
 
 | Dokumen | Tujuan |
 | --- | --- |
-| [Panduan pengembangan macOS](mac/README.md) | Modul, integrasi AI, dependensi, build, tes, izin, keterbatasan sistem. |
+| [Panduan pengembangan macOS](mac/README.md) | Modul, AI, build, tes, rekaman performa JSONL untuk debug/rilis, izin dan batas sistem. |
 | [Panduan situs — Inggris](../../../web/README.md) | Pengembangan lokal, build produksi, tautan unduhan saat ini. |
 | [Panduan film peluncuran — Inggris](../../../promo/README.md) | Pratinjau Remotion, rendering, komposisi, musik, lisensi aset. |
 | [Desain arsitektur dan kinerja](mac/Docs/architecture.md) | Pemicu tepi atas, perilaku jendela, konkurensi, media, keamanan unduhan. |

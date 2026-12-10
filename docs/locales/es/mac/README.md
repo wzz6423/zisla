@@ -182,6 +182,21 @@ La aplicación inicia como accesorio de la barra de menús. Mueve el puntero a l
 
 Para probar un intervalo de 5 segundos en la versión de depuración, ejecuta `ZISLA_DEBUG_PET_ROTATION_SECONDS=5 make run` desde la raíz del repositorio. Activa «Rotación aleatoria» y selecciona al menos dos mascotas. Ejecuta `make update` sin la variable para recuperar el intervalo guardado.
 
+### Registrar el rendimiento
+
+Ejecuta desde la raíz del repositorio en macOS con Python 3. Inicia la versión de depuración con `make run` o abre la versión oficial instalada. Si no hay procesos coincidentes, se registra `waiting` y se siguen los inicios y reinicios posteriores.
+
+```bash
+python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop/zisla-debug.jsonl
+python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
+```
+
+Omite `--variant` para ambas versiones o usa `--pid 12345` para un PID y sus descendientes. El intervalo predeterminado es un segundo; `--samples` limita las ventanas. `Ctrl+C` o `SIGTERM` detiene la captura. Se crean las carpetas superiores, se rechazan los archivos existentes y los nuevos registros tienen permisos exclusivos del propietario (`0600`).
+
+JSONL contiene metadatos y muestras con fecha y hora, escritas inmediatamente, con datos por proceso y totales: uso de CPU (100 % = un núcleo), tiempo de CPU, ciclos, instrucciones, CPI del intervalo (ciclos por instrucción), memoria residente/física/bloqueada/virtual/máxima, totales y velocidades de lectura/escritura de disco, escrituras lógicas, incrementos y velocidades TCP/UDP, hilos/hilos activos, prioridad, fallos de página/entradas de páginas, cambios de contexto, llamadas Mach/Unix, mensajes IPC y despertares. `libproc` proporciona las métricas del proceso y convierte los ticks CPU Mach a segundos; `nettop` proporciona los incrementos de red durante el intervalo configurado.
+
+Los contadores no disponibles, las filas de red ausentes y los totales incompletos son `null`; se conservan los errores. CPI depende del hardware y macOS. Los descendientes se descubren en cada intervalo; los servicios separados/XPC y los procesos que terminan entre muestras no se atribuyen por completo. GPU, FPS y potencia en vatios no están disponibles. La captura añade carga. Los registros incluyen rutas ejecutables, sin argumentos ni direcciones de red.
+
 ### Compilar una `.app`
 
 ```bash

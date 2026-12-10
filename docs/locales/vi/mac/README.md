@@ -182,6 +182,21 @@ swift run zisla
 
 Để thử khoảng thời gian 5 giây trong bản gỡ lỗi, chạy `ZISLA_DEBUG_PET_ROTATION_SECONDS=5 make run` tại thư mục gốc của kho mã, bật “Luân phiên ngẫu nhiên” và chọn ít nhất hai thú cưng. Chạy `make update` mà không đặt biến để khôi phục khoảng thời gian đã lưu.
 
+### Ghi hiệu năng ứng dụng
+
+Chạy từ thư mục gốc kho mã trên macOS với Python 3. Khởi động bản gỡ lỗi bằng `make run` hoặc mở bản chính thức đã cài. Khi không có tiến trình phù hợp, tập lệnh ghi `waiting` và theo dõi các lần mở, khởi động lại sau đó.
+
+```bash
+python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop/zisla-debug.jsonl
+python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
+```
+
+Bỏ `--variant` để ghi cả hai bản hoặc dùng `--pid 12345` cho một PID và các tiến trình con. Chu kỳ mặc định là một giây; `--samples` giới hạn số khoảng. `Ctrl+C` hoặc `SIGTERM` dừng ghi. Thư mục cha được tạo, tệp có sẵn bị từ chối và tệp mới chỉ chủ sở hữu được truy cập (`0600`).
+
+JSONL gồm siêu dữ liệu và các mẫu có thời gian được ghi ngay, kèm dữ liệu từng tiến trình và tổng: mức dùng CPU (100% = một lõi), thời gian CPU, chu kỳ, lệnh, CPI theo khoảng (chu kỳ trên lệnh), bộ nhớ thường trú/vật lý/khóa/ảo/đỉnh, tổng và tốc độ đọc/ghi đĩa, ghi logic, chênh lệch và tốc độ TCP/UDP, luồng/luồng đang chạy, ưu tiên, lỗi trang/nạp trang, chuyển ngữ cảnh, lời gọi Mach/Unix, thông điệp IPC và đánh thức. `libproc` cung cấp chỉ số tiến trình và đổi nhịp CPU Mach ra giây; `nettop` cung cấp chênh lệch mạng trong khoảng đã đặt.
+
+Bộ đếm không có, dòng mạng bị thiếu và tổng không đầy đủ là `null`; lỗi vẫn nằm trong mẫu. CPI tùy phần cứng và macOS. Tiến trình con được tìm lại mỗi khoảng; dịch vụ tách rời/XPC và tiến trình ngắn kết thúc giữa các mẫu không được quy hết. Không có GPU, FPS hay công suất theo watt. Ghi dữ liệu tăng tải. Nhật ký chứa đường dẫn tệp thực thi, không chứa đối số hay địa chỉ mạng.
+
 ### Xây `.app`
 
 ```bash

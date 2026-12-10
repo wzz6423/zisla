@@ -168,7 +168,7 @@ La [guía de macOS](mac/README.md) documenta todos los permisos y el comportamie
 
 | Documento | Propósito |
 | --- | --- |
-| [Guía de desarrollo macOS](mac/README.md) | Módulos, integración de IA, dependencias, compilación, pruebas, permisos y límites del sistema. |
+| [Guía de desarrollo macOS](mac/README.md) | Módulos, IA, compilación, pruebas, registro de rendimiento en JSONL para depuración/versión oficial, permisos y límites. |
 | [Guía del sitio web (inglés)](../../../web/README.md) | Desarrollo local, compilación de producción y enlaces de descarga actuales. |
 | [Guía del vídeo de presentación (inglés)](../../../promo/README.md) | Vista previa Remotion, renderizado, composiciones, música y licencias. |
 | [Diseño de arquitectura y rendimiento](mac/Docs/architecture.md) | Activación superior, comportamiento de ventanas, concurrencia, multimedia y seguridad de descargas. |

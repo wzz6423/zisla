@@ -182,6 +182,21 @@ Die App startet als Menüleistenzubehör. Bewegen Sie den Zeiger in den 6 px hoh
 
 Um im Debug-Build alle 5 Sekunden zu wechseln, führen Sie im Stammverzeichnis des Repositorys `ZISLA_DEBUG_PET_ROTATION_SECONDS=5 make run` aus. Aktivieren Sie „Zufälliger Wechsel“ und wählen Sie mindestens zwei Tiere aus. Mit `make update` ohne die Variable gilt wieder das gespeicherte Intervall.
 
+### App-Leistung aufzeichnen
+
+Im Stammverzeichnis des Repositorys unter macOS mit Python 3 ausführen. Die Debug-App mit `make run` oder die installierte offizielle Version starten. Ohne passenden Prozess schreibt das Skript `waiting` und erfasst spätere Starts und Neustarts.
+
+```bash
+python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop/zisla-debug.jsonl
+python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
+```
+
+Ohne `--variant` werden beide Versionen erfasst. `--pid 12345` verfolgt eine PID samt Unterprozessen. Das Standardintervall beträgt eine Sekunde; `--samples` begrenzt die Anzahl der Fenster. `Ctrl+C` oder `SIGTERM` beendet die Aufzeichnung. Übergeordnete Ordner werden erstellt, vorhandene Dateien abgelehnt und neue Protokolle mit Eigentümerrechten `0600` angelegt.
+
+JSONL enthält Metadaten und sofort geschriebene Messungen mit Zeitstempel, Prozessdaten und Summen: CPU-Auslastung (100 % = ein Kern), CPU-Zeit, Zyklen, Befehle, Intervall-CPI (Zyklen pro Befehl), residenter/physischer/gesperrter/virtueller/maximaler Speicher, kumulierte Datenträgerzugriffe und Raten, logische Schreibvorgänge, TCP/UDP-Differenzen und Raten, Threads/laufende Threads, Priorität, Seitenfehler/eingelesene Seiten, Kontextwechsel, Mach-/Unix-Systemaufrufe, IPC-Nachrichten und Aufweckereignisse. `libproc` liefert Prozesswerte; Mach-CPU-Ticks werden in Sekunden umgerechnet. `nettop` liefert Netzwerkdifferenzen über das eingestellte Intervall.
+
+Nicht verfügbare Zähler, fehlende Netzwerkzeilen und unvollständige Summen sind `null`; Fehler bleiben im Datensatz. CPI hängt von Hardware und macOS ab. Unterprozesse werden je Intervall neu erkannt. Abgekoppelte/XPC-Dienste und zwischen Messungen beendete Prozesse lassen sich nicht vollständig zuordnen. GPU, FPS und Leistung in Watt sind nicht verfügbar. Aufzeichnen erhöht die Last. Protokolle enthalten Programmpfade, aber keine Argumente oder Netzwerkadressen.
+
 ### Eine `.app` bauen
 
 ```bash

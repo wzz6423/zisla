@@ -769,7 +769,7 @@ export const ko: SiteContent = {
     title: '개발자 리소스.',
     lede: 'PolyForm Noncommercial 1.0.0 라이선스. 비상업적 용도로만, 그대로 쓰거나 소스에서 빌드할 수 있습니다.',
     docs: {
-      macos: { title: 'macOS 개발 가이드', description: '기능, 빌드, 테스트, 시스템 제약' },
+      macos: { title: 'macOS 개발 가이드', description: '기능, 빌드, 테스트와 디버그/정식 버전 CPU/CPI·메모리·네트워크·디스크·스레드 JSONL 기록' },
       architecture: { title: '아키텍처와 성능 설계', description: '상단 트리거, 창, 성능 설계' },
       cli: { title: 'CLI 연동 설계', description: 'zislactl 명령과 필드' },
       releasing: { title: '서명과 배포 설계', description: '서명, 공증, 배포 절차' },

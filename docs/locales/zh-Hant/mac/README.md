@@ -183,6 +183,21 @@ swift run zisla
 
 若要在除錯版中測試每 5 秒輪替一次，請在儲存庫根目錄執行 `ZISLA_DEBUG_PET_ROTATION_SECONDS=5 make run`，接著選取「隨機輪替」並勾選至少兩隻寵物。不帶該變數執行 `make update` 即可恢復已儲存的間隔。
 
+### 記錄應用程式效能
+
+在 macOS 上使用 Python 3，從儲存庫根目錄執行。使用 `make run` 啟動除錯版，或開啟已安裝的正式版。沒有符合的程序時記錄 `waiting`，並追蹤後續啟動與重新啟動。
+
+```bash
+python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop/zisla-debug.jsonl
+python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
+```
+
+省略 `--variant` 同時採集兩個版本；`--pid 12345` 指定程序及其子程序。預設每秒採集；`--samples` 限制採集視窗數。`Ctrl+C` 或 `SIGTERM` 停止。自動建立父目錄，拒絕覆寫既有檔案，新日誌僅擁有者可讀寫（`0600`）。
+
+JSONL 包含中繼資料與逐行寫入的時間戳記樣本，提供程序明細及總計：CPU 使用率（100% 為一個核心）、CPU 時間、週期數、指令數、區間 CPI（每條指令的週期數）、常駐/實體/鎖定/虛擬/峰值記憶體、磁碟讀寫累計與速率、邏輯寫入、TCP/UDP 增量與速率、執行緒數/執行中執行緒數、優先順序、分頁錯誤/頁面調入、上下文切換、Mach/Unix 系統呼叫、IPC 訊息與喚醒次數。程序指標使用 `libproc`，Mach CPU 時鐘換算為秒；網路使用 `nettop` 在設定間隔內的增量。
+
+不可用計數器、缺失網路列及不完整總計寫為 `null`；樣本保留錯誤。CPI 依硬體與 macOS 支援而定。每個區間重新探索子程序；脫離父程序的服務、XPC 與區間內結束的短程序無法完整歸屬。無法取得 GPU、FPS 與瓦特功耗。採集會增加負擔。日誌包含執行檔路徑，不含命令參數或網路位址。
+
 ### 構建 `.app`
 
 ```bash

@@ -631,7 +631,7 @@ export const id = createCatalog({
     title: 'Sumber daya pengembang.',
     lede: 'Berlisensi PolyForm Noncommercial 1.0.0—hanya untuk penggunaan nonkomersial, apa adanya atau di-build dari kode sumber.',
     docs: {
-      macos: { title: 'Panduan pengembangan macOS', description: 'Fitur, build, pengujian, dan batas sistem' },
+      macos: { title: 'Panduan pengembangan macOS', description: 'Fitur, build, pengujian dan rekaman CPU/CPI, memori, jaringan, disk serta thread ke JSONL untuk debug/rilis' },
       architecture: { title: 'Arsitektur dan performa', description: 'Pemicu atas layar, jendela, dan desain performa' },
       cli: { title: 'Integrasi CLI', description: 'Perintah dan bidang zislactl' },
       releasing: { title: 'Penandatanganan dan rilis', description: 'Tanda tangan, notarization, dan proses rilis' },

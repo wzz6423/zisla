@@ -632,7 +632,7 @@ export const tr = createCatalog({
     title: 'Geliştirici kaynakları.',
     lede: 'PolyForm Noncommercial 1.0.0 lisanslıdır — yalnızca ticari olmayan kullanım için; olduğu gibi kullanın veya kaynak koddan derleyin.',
     docs: {
-      macos: { title: 'macOS geliştirme kılavuzu', description: 'Özellikler, derleme, testler ve sistem sınırları' },
+      macos: { title: 'macOS geliştirme kılavuzu', description: 'Özellikler, derleme, testler ve hata ayıklama/resmî sürüm için CPU/CPI, bellek, ağ, disk ve iş parçacıklarını JSONL kaydı' },
       architecture: { title: 'Mimari ve performans', description: 'Ekran üstü tetikleme, pencereler ve performans tasarımı' },
       cli: { title: 'CLI entegrasyonu', description: 'zislactl komutları ve alanları' },
       releasing: { title: 'İmzalama ve yayınlama', description: 'İmzalama, noterleme ve yayın süreci' },

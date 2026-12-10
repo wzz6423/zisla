@@ -676,7 +676,7 @@ export const ar = createCatalog({
     title: 'موارد المطورين.',
     lede: 'مرخص بموجب PolyForm Noncommercial 1.0.0؛ للاستخدام غير التجاري فقط: استخدمه كما هو أو ابنِه من المصدر.',
     docs: {
-      macos: { title: 'دليل تطوير macOS', description: 'الميزات والبناء والاختبارات وحدود النظام' },
+      macos: { title: 'دليل تطوير macOS', description: 'الميزات والبناء والاختبارات وتسجيل CPU/CPI والذاكرة والشبكة والقرص والخيوط إلى JSONL لنسختي التصحيح والإصدار' },
       architecture: { title: 'البنية والأداء', description: 'المشغل العلوي والنوافذ وتصميم الأداء' },
       cli: { title: 'تكامل CLI', description: 'أوامر وحقول zislactl' },
       releasing: { title: 'التوقيع والإصدار', description: 'التوقيع والتوثيق ومسار الإصدار' },

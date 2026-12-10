@@ -182,6 +182,21 @@ L'app parte come accessorio della barra dei menu. Entra con il puntatore nei 6 p
 
 Per provare un intervallo di 5 secondi nella build di debug, esegui `ZISLA_DEBUG_PET_ROTATION_SECONDS=5 make run` dalla radice del repository, attiva «Rotazione casuale» e scegli almeno due animali. Esegui `make update` senza la variabile per ripristinare l’intervallo salvato.
 
+### Registrare le prestazioni
+
+Esegui dalla radice del repository su macOS con Python 3. Avvia la versione di debug con `make run` oppure apri la versione ufficiale installata. Se non ci sono processi corrispondenti, lo script registra `waiting` e segue gli avvii e riavvii successivi.
+
+```bash
+python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop/zisla-debug.jsonl
+python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
+```
+
+Ometti `--variant` per entrambe le versioni oppure usa `--pid 12345` per un PID e i suoi discendenti. L’intervallo predefinito è un secondo; `--samples` limita le finestre. `Ctrl+C` o `SIGTERM` interrompe la registrazione. Le cartelle superiori vengono create, i file esistenti rifiutati e i nuovi registri riservati al proprietario (`0600`).
+
+JSONL contiene metadati e campioni con data e ora, scritti subito, per processo e con totali: uso CPU (100% = un core), tempo CPU, cicli, istruzioni, CPI dell’intervallo (cicli per istruzione), memoria residente/fisica/bloccata/virtuale/massima, totali e velocità di lettura/scrittura disco, scritture logiche, incrementi e velocità TCP/UDP, thread/thread attivi, priorità, errori di pagina/pagine caricate, cambi di contesto, chiamate Mach/Unix, messaggi IPC e risvegli. `libproc` fornisce le metriche e converte i tick CPU Mach in secondi; `nettop` fornisce gli incrementi di rete nell’intervallo configurato.
+
+Contatori non disponibili, righe di rete mancanti e totali incompleti valgono `null`; gli errori restano nel campione. CPI dipende da hardware e macOS. I discendenti sono rilevati a ogni intervallo; servizi separati/XPC e processi terminati tra i campioni non sono attribuiti completamente. GPU, FPS e potenza in watt non sono disponibili. La registrazione aggiunge carico. I registri includono i percorsi eseguibili, senza argomenti o indirizzi di rete.
+
 ### Compilare una `.app`
 
 ```bash

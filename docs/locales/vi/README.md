@@ -168,7 +168,7 @@ Thu hồi quyền chỉ tắt tính năng tương ứng. Nếu chưa dùng đư�
 
 | Tài liệu | Mục đích |
 | --- | --- |
-| [Phát triển macOS](mac/README.md) | Mô-đun, AI, phụ thuộc, xây dựng, kiểm thử, quyền, giới hạn. |
+| [Phát triển macOS](mac/README.md) | Mô-đun, AI, build, kiểm thử, ghi hiệu năng ra JSONL cho bản gỡ lỗi/chính thức, quyền và giới hạn. |
 | [Hướng dẫn website — tiếng Anh](../../../web/README.md) | Phát triển tại máy, bản sản xuất, liên kết tải hiện tại. |
 | [Hướng dẫn phim — tiếng Anh](../../../promo/README.md) | Remotion, xem trước, kết xuất, bố cục, nhạc, giấy phép. |
 | [Kiến trúc và hiệu năng](mac/Docs/architecture.md) | Mép trên, cửa sổ, đồng thời, đa phương tiện, an toàn tải. |

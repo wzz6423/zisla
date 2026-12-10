@@ -796,7 +796,7 @@ export const fr: SiteContent = {
     docs: {
       macos: {
         title: 'Guide de développement macOS',
-        description: 'Fonctions, compilation, tests et limites système',
+        description: 'Fonctions, compilation, tests et capture CPU/CPI, mémoire, réseau, disque et threads en JSONL pour débogage/version officielle',
       },
       architecture: {
         title: 'Architecture et performances',

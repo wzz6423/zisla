@@ -182,6 +182,21 @@ swift run zisla
 
 디버그 빌드에서 5초 간격을 시험하려면 저장소 루트에서 `ZISLA_DEBUG_PET_ROTATION_SECONDS=5 make run`을 실행한 뒤 ‘무작위 교체’를 선택하고 펫을 두 마리 이상 포함하세요. 변수 없이 `make update`를 실행하면 저장된 간격으로 돌아갑니다.
 
+### 앱 성능 기록
+
+macOS와 Python 3에서 저장소 루트를 기준으로 실행합니다. `make run`으로 디버그 앱을 시작하거나 설치된 정식 앱을 엽니다. 대상이 없으면 `waiting`을 기록하며 이후 시작과 재시작을 추적합니다.
+
+```bash
+python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop/zisla-debug.jsonl
+python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
+```
+
+`--variant`를 생략하면 두 버전을 기록합니다. `--pid 12345`는 지정 PID와 자식 프로세스를 추적합니다. 기본 간격은 1초이며 `--samples`로 구간 수를 제한합니다. `Ctrl+C` 또는 `SIGTERM`으로 중지합니다. 상위 폴더를 만들고 기존 파일 덮어쓰기를 거부합니다. 새 로그 권한은 소유자 전용 `0600`입니다.
+
+JSONL은 메타데이터와 시각이 포함된 프로세스별 샘플 및 합계를 즉시 기록합니다. CPU 사용률(100%는 코어 하나), CPU 시간, 사이클 수, 명령 수, 구간 CPI(명령당 사이클), 상주/물리/고정/가상/최대 메모리, 디스크 읽기·쓰기 누계와 속도, 논리 쓰기, TCP/UDP 증분과 속도, 스레드 수/실행 중 스레드 수, 우선순위, 페이지 폴트/페이지 인, 문맥 전환, Mach/Unix 시스템 호출, IPC 메시지와 깨우기 횟수를 기록합니다. 프로세스에는 `libproc`을 사용하며 Mach CPU 시간을 초로 변환합니다. 네트워크는 설정 구간에 대한 `nettop` 증분입니다.
+
+사용할 수 없는 카운터, 없는 네트워크 행, 불완전한 합계는 `null`이며 오류를 샘플에 남깁니다. CPI는 하드웨어와 macOS 지원에 따라 다릅니다. 자식 프로세스는 구간마다 다시 찾습니다. 분리된 서비스, XPC, 구간 사이에 종료되는 짧은 프로세스는 완전히 집계할 수 없습니다. GPU, FPS, 와트 단위 전력은 제공하지 않습니다. 기록은 부하를 늘립니다. 로그에는 실행 파일 경로만 포함되며 명령 인수와 네트워크 주소는 포함하지 않습니다.
+
 ### `.app` 빌드
 
 ```bash

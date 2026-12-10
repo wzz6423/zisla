@@ -182,6 +182,21 @@ The app starts as a menu-bar accessory. Move the pointer into the 6 px area at t
 
 To test a 5-second interval in a debug build, run `ZISLA_DEBUG_PET_ROTATION_SECONDS=5 make run` from the repository root, choose Random Rotation and include at least two pets. Run `make update` without the variable to restore the saved interval.
 
+### Record app performance
+
+Run from the repository root on macOS with Python 3. Start the debug app with `make run`, or open the installed release. The recorder writes `waiting` samples when absent and follows later launches and restarts.
+
+```bash
+python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop/zisla-debug.jsonl
+python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
+```
+
+Omit `--variant` for both builds; `--pid 12345` selects one PID and its descendants. The default interval is one second; `--samples` limits the number of windows. Stop with `Ctrl+C` or `SIGTERM`. Parent folders are created, existing files are rejected, and new logs have owner-only permissions (`0600`).
+
+JSONL contains metadata and flushed timestamped samples with per-process values and totals: CPU usage (100% = one core), CPU times, cycles, instructions, interval CPI (cycles per instruction), resident/physical/wired/virtual/peak memory, disk read/write totals and rates, logical writes, TCP/UDP deltas and rates, threads/running threads, priority, page faults/page-ins, context switches, Mach/Unix syscalls, IPC messages and wakeups. `libproc` supplies process metrics, with Mach CPU ticks converted to seconds; `nettop` supplies network deltas over the configured interval.
+
+Unavailable counters, absent network rows and incomplete totals are `null`; samples retain errors. CPI depends on hardware/macOS support. Descendants are discovered each interval; detached/XPC services and processes exiting between samples are not fully attributed. GPU/FPS and power in watts are unavailable. Recording adds overhead. Logs include executable paths, without command arguments or network addresses.
+
 ### Build an `.app`
 
 ```bash

@@ -774,7 +774,7 @@ export const en: SiteContent = {
     docs: {
       macos: {
         title: 'macOS development guide',
-        description: 'Features, building, testing and system limits',
+        description: 'Features, builds, tests and debug/release CPU/CPI, memory, network, disk and thread recording to JSONL',
       },
       architecture: {
         title: 'Architecture and performance',

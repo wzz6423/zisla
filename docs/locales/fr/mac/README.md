@@ -182,6 +182,21 @@ L'application démarre comme accessoire de barre des menus. Déplacez le pointeu
 
 Pour tester un intervalle de 5 secondes en mode débogage, lancez `ZISLA_DEBUG_PET_ROTATION_SECONDS=5 make run` à la racine du dépôt, activez la rotation aléatoire et sélectionnez au moins deux compagnons. Lancez `make update` sans la variable pour rétablir l’intervalle enregistré.
 
+### Enregistrer les performances
+
+Depuis la racine du dépôt, utilisez macOS et Python 3. Lancez la version de débogage avec `make run` ou ouvrez la version officielle installée. Sans processus correspondant, le script écrit `waiting` et suit les lancements et redémarrages suivants.
+
+```bash
+python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop/zisla-debug.jsonl
+python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
+```
+
+Sans `--variant`, les deux versions sont suivies. `--pid 12345` suit un PID et ses descendants. L’intervalle par défaut est d’une seconde ; `--samples` limite le nombre de fenêtres. `Ctrl+C` ou `SIGTERM` arrête la capture. Les dossiers parents sont créés, les fichiers existants refusés et les nouveaux journaux réservés au propriétaire (`0600`).
+
+Le JSONL contient les métadonnées et des échantillons horodatés, écrits immédiatement, par processus et avec des totaux : utilisation CPU (100 % = un cœur), temps CPU, cycles, instructions, CPI par intervalle (cycles par instruction), mémoire résidente/physique/verrouillée/virtuelle/maximale, lectures/écritures disque cumulées et débits, écritures logiques, variations et débits TCP/UDP, threads/threads actifs, priorité, défauts de page/entrées de pages, changements de contexte, appels Mach/Unix, messages IPC et réveils. `libproc` fournit les mesures des processus ; les ticks CPU Mach sont convertis en secondes. `nettop` fournit les variations réseau sur l’intervalle configuré.
+
+Les compteurs indisponibles, lignes réseau absentes et totaux incomplets valent `null` ; les erreurs sont conservées. Le CPI dépend du matériel et de macOS. Les descendants sont redétectés à chaque intervalle ; les services détachés/XPC et les processus terminés entre deux captures ne sont pas entièrement attribués. GPU, FPS et puissance en watts sont indisponibles. L’enregistrement ajoute une charge. Les journaux contiennent les chemins exécutables, sans arguments ni adresses réseau.
+
 ### Construire une `.app`
 
 ```bash

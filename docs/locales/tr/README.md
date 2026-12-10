@@ -168,7 +168,7 @@ zisla gerekli yetkiyi ilk kullanımda ister. Önceden erişimi reddettiyseniz **
 
 | Belge | Amaç |
 | --- | --- |
-| [macOS geliştirme kılavuzu](mac/README.md) | Modüller, yapay zekâ, bağımlılıklar, derleme, test, izinler ve sistem sınırları. |
+| [macOS geliştirme kılavuzu](mac/README.md) | Modüller, yapay zekâ, derleme, test, hata ayıklama/resmî sürüm performansının JSONL kaydı, izinler ve sınırlar. |
 | [Web sitesi kılavuzu (İngilizce)](../../../web/README.md) | Yerel geliştirme, üretim derlemeleri ve güncel indirme bağlantıları. |
 | [Tanıtım filmi kılavuzu (İngilizce)](../../../promo/README.md) | Remotion önizleme, işleme, kompozisyonlar, müzik ve kaynak lisansları. |
 | [Mimari ve performans tasarımı](mac/Docs/architecture.md) | Üst kenar tetikleme, pencereler, eşzamanlılık, medya ve indirme güvenliği. |

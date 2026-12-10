@@ -168,7 +168,7 @@ Le [guide macOS](mac/README.md) décrit l'ensemble des autorisations et du compo
 
 | Document | Objectif |
 | --- | --- |
-| [Guide de développement macOS](mac/README.md) | Modules, intégration de l'IA, dépendances, compilation, tests, autorisations et limites du système. |
+| [Guide de développement macOS](mac/README.md) | Modules, IA, compilation, tests, capture des performances en JSONL pour débogage/version officielle, autorisations et limites. |
 | [Guide du site web (anglais)](../../../web/README.md) | Développement local, compilations de production et liens de téléchargement actuels. |
 | [Guide du film de lancement (anglais)](../../../promo/README.md) | Aperçu Remotion, rendu, compositions, bandes sonores et licences des ressources. |
 | [Conception de l'architecture et des performances](mac/Docs/architecture.md) | Déclenchement au bord supérieur, comportement des fenêtres, concurrence, médias et sécurité des téléchargements. |
