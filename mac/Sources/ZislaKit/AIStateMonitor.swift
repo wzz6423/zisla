@@ -13,19 +13,33 @@ public enum AIUsageHistoryState: Equatable, Sendable {
 
 @MainActor
 public final class AIStateMonitor: ObservableObject {
+    private final class RefreshCancellation: @unchecked Sendable {
+        private let lock = NSLock()
+        private var cancelled = false
+
+        var isCancelled: Bool { lock.withLock { cancelled } }
+        func cancel() { lock.withLock { cancelled = true } }
+    }
+
     private final class RefreshDependencies: @unchecked Sendable {
         let repository: AIStateRepository
         let activityDetectors: [any AIActivityDetecting]
         let usageDetectors: [any AIUsageDetecting]
+        let providers: Set<AIProvider>
+        let cancellation: RefreshCancellation
 
         init(
             repository: AIStateRepository,
             activityDetectors: [any AIActivityDetecting],
-            usageDetectors: [any AIUsageDetecting]
+            usageDetectors: [any AIUsageDetecting],
+            providers: Set<AIProvider>,
+            cancellation: RefreshCancellation
         ) {
             self.repository = repository
             self.activityDetectors = activityDetectors
             self.usageDetectors = usageDetectors
+            self.providers = providers
+            self.cancellation = cancellation
         }
     }
 
@@ -76,10 +90,15 @@ public final class AIStateMonitor: ObservableObject {
     @Published public private(set) var isRefreshingAccountBalances = false
     @Published public private(set) var usageHistoryRevision: UInt64 = 0
     @Published public private(set) var isClearingUsageHistory = false
+    @Published public private(set) var availableProviders: Set<AIProvider> = []
 
     private let repository: AIStateRepository
-    private let activityDetectors: [any AIActivityDetecting]
-    private let usageDetectors: [any AIUsageDetecting]
+    private var activityDetectors: [any AIActivityDetecting]
+    private var usageDetectors: [any AIUsageDetecting]
+    private var usesDefaultDetectors = false
+    private var monitoredProviders = Set(AIProvider.allCases)
+    private var configuredDefaultProviders: Set<AIProvider> = []
+    private var refreshCancellation = RefreshCancellation()
     private let subscriptionUsageDetector: (any AISubscriptionUsageDetecting)?
     private let accountBalanceDetector: (any AIAccountBalanceDetecting)?
     private let accountBalanceNotificationCenter: NotificationCenter
@@ -93,6 +112,8 @@ public final class AIStateMonitor: ObservableObject {
     private var lastAccountBalanceRefreshAt = Date.distantPast
     private var accountBalanceSuspended = false
     private var subscriptionUsageTask: Task<Void, Never>?
+    private var subscriptionUsageCancellation: RefreshCancellation?
+    private var subscriptionUsageGeneration: UInt64 = 0
     private var lastSubscriptionRefreshAt = Date.distantPast
     private var source: DispatchSourceFileSystemObject?
     private var databaseSource: DispatchSourceFileSystemObject?
@@ -149,13 +170,15 @@ public final class AIStateMonitor: ObservableObject {
     ) {
         self.init(
             directoryURL: directoryURL,
-            activityDetectors: Self.defaultActivityDetectors(),
-            usageDetectors: Self.defaultUsageDetectors(),
+            activityDetectors: [],
+            usageDetectors: [],
             subscriptionUsageDetector: AISubscriptionUsageService(),
             accountBalanceDetector: AIAccountBalanceService(),
             activeTaskTTL: activeTaskTTL,
             now: now
         )
+        usesDefaultDetectors = true
+        availableProviders = []
     }
 
     public convenience init(
@@ -186,10 +209,12 @@ public final class AIStateMonitor: ObservableObject {
         activeTaskTTL: TimeInterval = AIStateMonitor.defaultActiveTaskTTL,
         detectorRefreshInterval: TimeInterval = AIStateMonitor.defaultDetectorRefreshInterval,
         usageRefreshInterval: TimeInterval = AIStateMonitor.defaultUsageRefreshInterval,
+        availableProviders: Set<AIProvider> = Set(AIProvider.allCases),
         environment: [String: String] = ProcessInfo.processInfo.environment,
         now: @escaping () -> Date = Date.init
     ) {
         repository = AIStateRepository(directoryURL: directoryURL)
+        self.availableProviders = availableProviders
         self.activityDetectors = activityDetectors
         self.usageDetectors = usageDetectors
         self.subscriptionUsageDetector = subscriptionUsageDetector
@@ -204,57 +229,177 @@ public final class AIStateMonitor: ObservableObject {
         #endif
     }
 
-    static func defaultActivityDetectors() -> [any AIActivityDetecting] {
-        [
-            CodexSessionActivityDetector(),
-            ClaudeSessionActivityDetector(maxTranscriptFiles: 12, initialTailBytes: 256 * 1_024),
-            CopilotSessionActivityDetector(maxTranscriptFiles: 4, maxCLISessions: 4),
-            KimiSessionActivityDetector(maxSessionFiles: 4, initialTailBytes: 256 * 1_024),
-            GeminiSessionActivityDetector(
+    static func defaultActivityDetectors(providers: Set<AIProvider> = Set(AIProvider.allCases)) -> [any AIActivityDetecting] {
+        let factories: [(AIProvider, () -> any AIActivityDetecting)] = [
+            (.codex, { CodexSessionActivityDetector() }),
+            (.claude, { ClaudeSessionActivityDetector(maxTranscriptFiles: 12, initialTailBytes: 256 * 1_024) }),
+            (.copilot, { CopilotSessionActivityDetector(maxTranscriptFiles: 4, maxCLISessions: 4) }),
+            (.kimi, { KimiSessionActivityDetector(maxSessionFiles: 4, initialTailBytes: 256 * 1_024) }),
+            (.gemini, { GeminiSessionActivityDetector(
                 maxSessionFiles: 4,
                 initialTailBytes: 256 * 1_024,
                 maximumLegacyJSONBytes: 256 * 1_024
-            ),
-            GeminiDesktopSessionActivityDetector(maxChats: 4),
-            GrokSessionActivityDetector(maxSessionFiles: 4, initialTailBytes: 256 * 1_024),
-            CursorSessionActivityDetector(),
-            QwenSessionActivityDetector(maxRuntimeFiles: 4, initialTailBytes: 256 * 1_024),
-            QoderSessionActivityDetector(maxLogFiles: 4, initialTailBytes: 256 * 1_024),
-            ZCodeSessionActivityDetector(),
-            ZedSessionActivityDetector(),
-            DeltaSessionActivityDetector(),
-            OrcaSessionActivityDetector(),
-            TraeSessionActivityDetector(maxLogFiles: 4, tailBytes: 256 * 1_024),
-            OpenCodeSessionActivityDetector(maxSessions: 4),
-            PiSessionActivityDetector(maxSessionFiles: 4),
-            RakazoActivityDetector(),
-            HarnessSessionActivityDetector(maxFiles: 4),
-            HarnessSessionActivityDetector(
+            ) }),
+            (.gemini, { GeminiDesktopSessionActivityDetector(maxChats: 4) }),
+            (.grok, { GrokSessionActivityDetector(maxSessionFiles: 4, initialTailBytes: 256 * 1_024) }),
+            (.cursor, { CursorSessionActivityDetector() }),
+            (.qwen, { QwenSessionActivityDetector(maxRuntimeFiles: 4, initialTailBytes: 256 * 1_024) }),
+            (.coder, { QoderSessionActivityDetector(maxLogFiles: 4, initialTailBytes: 256 * 1_024) }),
+            (.zcode, { ZCodeSessionActivityDetector() }),
+            (.zed, { ZedSessionActivityDetector() }),
+            (.delta, { DeltaSessionActivityDetector() }),
+            (.orca, { OrcaSessionActivityDetector() }),
+            (.trae, { TraeSessionActivityDetector(maxLogFiles: 4, tailBytes: 256 * 1_024) }),
+            (.opencode, { OpenCodeSessionActivityDetector(maxSessions: 4) }),
+            (.pi, { PiSessionActivityDetector(maxSessionFiles: 4) }),
+            (.pi, { RakazoActivityDetector() }),
+            (.harness, { HarnessSessionActivityDetector(maxFiles: 4) }),
+            (.harness, { HarnessSessionActivityDetector(
                 dataRoot: HarnessSessionActivityDetector.deepSeekDataRoot(),
                 sourceName: HarnessSessionActivityDetector.deepSeekSourceName,
                 maxFiles: 4
-            ),
-            WorkBuddySessionActivityDetector(),
-            WorkBuddyAISessionActivityDetector(),
+            ) }),
+            (.workbuddy, { WorkBuddySessionActivityDetector() }),
+            (.workbuddyAI, { WorkBuddyAISessionActivityDetector() }),
         ]
+        return factories.filter { providers.contains($0.0) || $0.0 == .codex && providers.contains(.gpt) }.map { $0.1() }
     }
 
-    static func defaultUsageDetectors() -> [any AIUsageDetecting] {
-        [
-            AIUsageLogDetector(),
-            RakazoUsageDetector(),
-            AntigravityUsageDetector(),
-            ZedUsageLogDetector(),
-            DeltaSessionActivityDetector(),
-            OrcaSessionActivityDetector(),
-            ZCodeUsageDetector(),
+    static func defaultUsageDetectors(providers: Set<AIProvider> = Set(AIProvider.allCases)) -> [any AIUsageDetecting] {
+        var detectors: [any AIUsageDetecting] = []
+        if !providers.intersection([.codex, .claude, .gemini, .grok, .qwen, .pi, .muse, .coder, .copilot]).isEmpty {
+            detectors.append(AIUsageLogDetector(qoderRoots: providers.contains(.coder) ? nil : [], enabledProviders: providers))
+        }
+        if providers.contains(.pi) { detectors.append(RakazoUsageDetector()) }
+        if providers.contains(.antigravity) { detectors.append(AntigravityUsageDetector()) }
+        if providers.contains(.zed) { detectors.append(ZedUsageLogDetector()) }
+        if providers.contains(.delta) { detectors.append(DeltaSessionActivityDetector()) }
+        if providers.contains(.orca) { detectors.append(OrcaSessionActivityDetector()) }
+        if providers.contains(.zcode) { detectors.append(ZCodeUsageDetector()) }
+        return detectors
+    }
+
+    public func configureMonitoredProviders(_ providers: Set<AIProvider>) {
+        let available = usesDefaultDetectors ? Self.locallyAvailableProviders() : availableProviders
+        guard monitoredProviders != providers || availableProviders != available else { return }
+        let wasRunning = source != nil
+        stop()
+        monitoredProviders = providers
+        availableProviders = available
+        let tasks = mergedTasks()
+        if tasks != state.tasks { state.tasks = tasks }
+        if wasRunning { start() }
+    }
+
+    public func refreshAvailableProviders() {
+        guard usesDefaultDetectors else { return }
+        updateAvailableProviders(Self.locallyAvailableProviders())
+    }
+
+    func updateAvailableProviders(_ available: Set<AIProvider>) {
+        guard availableProviders != available else { return }
+        let wasRunning = source != nil
+        stop()
+        availableProviders = available
+        let tasks = mergedTasks()
+        if tasks != state.tasks { state.tasks = tasks }
+        if wasRunning { start() }
+    }
+
+    private var activeActivityDetectorIndices: Set<Int> {
+        let providers = monitoredProviders.intersection(availableProviders)
+        guard !providers.isEmpty else { return [] }
+        return Set(activityDetectors.indices.filter { index in
+            let provider = Self.detectorProviders(activityDetectors[index])
+            return provider == nil || !provider!.isDisjoint(with: providers)
+        })
+    }
+
+    private nonisolated static func detectorProviders(_ detector: Any) -> Set<AIProvider>? {
+        switch detector {
+        case is CodexSessionActivityDetector: [.codex, .gpt]
+        case is ClaudeSessionActivityDetector: [.claude]
+        case is CopilotSessionActivityDetector: [.copilot]
+        case is KimiSessionActivityDetector: [.kimi]
+        case is GeminiSessionActivityDetector, is GeminiDesktopSessionActivityDetector: [.gemini]
+        case is GrokSessionActivityDetector: [.grok]
+        case is CursorSessionActivityDetector: [.cursor]
+        case is QwenSessionActivityDetector: [.qwen]
+        case is QoderSessionActivityDetector: [.coder]
+        case is ZCodeSessionActivityDetector, is ZCodeUsageDetector: [.zcode]
+        case is ZedSessionActivityDetector, is ZedUsageLogDetector: [.zed]
+        case is DeltaSessionActivityDetector: [.delta]
+        case is OrcaSessionActivityDetector: [.orca]
+        case is TraeSessionActivityDetector: [.trae]
+        case is OpenCodeSessionActivityDetector: [.opencode]
+        case is PiSessionActivityDetector, is RakazoActivityDetector, is RakazoUsageDetector: [.pi]
+        case is HarnessSessionActivityDetector: [.harness]
+        case is WorkBuddySessionActivityDetector: [.workbuddy]
+        case is WorkBuddyAISessionActivityDetector: [.workbuddyAI]
+        case is AntigravityUsageDetector: [.antigravity]
+        default: nil
+        }
+    }
+
+    private func prepareDefaultDetectors() {
+        guard usesDefaultDetectors else { return }
+        let providers = monitoredProviders.intersection(availableProviders)
+        guard providers != configuredDefaultProviders || activityDetectors.isEmpty && usageDetectors.isEmpty else { return }
+        activityDetectors.removeAll()
+        usageDetectors.removeAll()
+        activityDetectors = Self.defaultActivityDetectors(providers: providers)
+        usageDetectors = Self.defaultUsageDetectors(providers: providers)
+        configuredDefaultProviders = providers
+    }
+
+    static func locallyAvailableProviders(
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        fileExists: (String) -> Bool = FileManager.default.fileExists(atPath:)
+    ) -> Set<AIProvider> {
+        let roots: [AIProvider: [String]] = [
+            .codex: [".codex"], .claude: [".claude"], .gemini: [".gemini", "Library/Caches/com.google.GeminiMacOS"],
+            .antigravity: [".gemini/antigravity", ".gemini/antigravity-ide", ".gemini/antigravity-cli"],
+            .grok: [".grok"], .gpt: ["Library/Application Support/com.openai.chat"],
+            .copilot: [".copilot"] + ["Code", "Code - Insiders", "VSCodium", "Cursor", "Windsurf"].map {
+                "Library/Application Support/\($0)/User/globalStorage/github.copilot-chat"
+            },
+            .kimi: [".kimi-code"], .qwen: [".qwen"],
+            .coder: [".qoder", ".qoderwork", ".qoderwake", "Library/Application Support/Qoder"],
+            .zcode: [".zcode"], .zed: ["Library/Application Support/Zed"],
+            .trae: ["Library/Application Support/TRAE SOLO CN", "Library/Application Support/TRAE"],
+            .opencode: [".local/share/opencode"], .harness: [".harnext", ".dsh"],
+            .pi: [".pi", "Library/Application Support/Rakazo"],
+            .delta: ["Library/Application Support/Delta"],
+            .orca: ["Library/Application Support/orca", "Library/Application Support/Orca", "Library/Application Support/orca-dev"],
+            .workbuddy: [".workbuddy"], .workbuddyAI: [".workbuddy-ai"],
+            .cursor: ["Library/Application Support/Cursor"], .muse: [".local/share/muse"],
         ]
+        var providers = Set(roots.compactMap { provider, paths in
+            paths.contains { fileExists(home.appendingPathComponent($0).path) } ? provider : nil
+        })
+        for (provider, key) in [(AIProvider.codex, "CODEX_HOME"), (.claude, "CLAUDE_CONFIG_DIR"),
+                                (.kimi, "KIMI_CODE_HOME"), (.gemini, "GEMINI_CLI_HOME"), (.qwen, "QWEN_HOME"),
+                                (.muse, "MUSE_SESSIONS_DIR")] {
+            if let path = environment[key], path.hasPrefix("/"), fileExists(path) { providers.insert(provider) }
+        }
+        let applications: [AIProvider: [String]] = [
+            .codex: ["Codex"], .claude: ["Claude"], .gemini: ["Gemini"], .gpt: ["ChatGPT"],
+            .antigravity: ["Antigravity"], .cursor: ["Cursor"], .zed: ["Zed"], .zcode: ["ZCode"],
+            .delta: ["Delta"], .orca: ["Orca"], .coder: ["Qoder", "QoderWork"], .pi: ["Rakazo"],
+            .trae: ["TRAE", "TRAE SOLO CN"], .workbuddy: ["WorkBuddy"], .workbuddyAI: ["WorkBuddy AI"],
+        ]
+        for (provider, names) in applications where names.contains(where: { name in
+            fileExists("/Applications/\(name).app") || fileExists(home.appendingPathComponent("Applications/\(name).app").path)
+        }) { providers.insert(provider) }
+        return providers
     }
 
     /// Establishes one watcher lifecycle; persisted tasks load before their first activity-detector refresh.
     public func start() {
         guard source == nil else { return }
         stop()
+        prepareDefaultDetectors()
         do {
             try FileManager.default.createDirectory(
                 at: repository.directoryURL,
@@ -302,14 +447,15 @@ public final class AIStateMonitor: ObservableObject {
             memoryPressureSource = memoryPressure
             memoryPressure.resume()
 
-            if !activityDetectors.isEmpty {
-                let slotInterval = detectorRefreshInterval / Double(activityDetectors.count)
+            let activeIndices = activeActivityDetectorIndices.sorted()
+            if !activeIndices.isEmpty {
+                let slotInterval = detectorRefreshInterval / Double(activeIndices.count)
                 let timer = Timer(timeInterval: slotInterval, repeats: true) { [weak self] _ in
                     Task { @MainActor [weak self] in
                         guard let self, self.refreshGeneration == watcherGeneration else { return }
-                        let index = self.nextActivityDetectorIndex
-                        self.nextActivityDetectorIndex = (index + 1) % self.activityDetectors.count
-                        self.scheduleDetectorRefresh(detectorIndices: [index], allowUsageScan: false)
+                        let slot = self.nextActivityDetectorIndex
+                        self.nextActivityDetectorIndex = (slot + 1) % activeIndices.count
+                        self.scheduleDetectorRefresh(detectorIndices: [activeIndices[slot]], allowUsageScan: false)
                     }
                 }
                 timer.tolerance = slotInterval * 0.1
@@ -344,6 +490,8 @@ public final class AIStateMonitor: ObservableObject {
 
     /// Invalidates pending refresh generations before releasing observers, watchers, and timers.
     public func stop() {
+        refreshCancellation.cancel()
+        refreshCancellation = RefreshCancellation()
         cancelAccountBalanceRefresh()
         accountBalanceObservers.forEach { accountBalanceNotificationCenter.removeObserver($0) }
         accountBalanceObservers.removeAll()
@@ -351,6 +499,9 @@ public final class AIStateMonitor: ObservableObject {
         lastAccountBalanceRefreshAt = .distantPast
         accountBalances = []
         refreshGeneration &+= 1
+        subscriptionUsageGeneration &+= 1
+        subscriptionUsageCancellation?.cancel()
+        subscriptionUsageCancellation = nil
         subscriptionUsageTask?.cancel()
         subscriptionUsageTask = nil
         lastSubscriptionRefreshAt = .distantPast
@@ -376,6 +527,8 @@ public final class AIStateMonitor: ObservableObject {
         detectorRefreshPendingFileURLs = nil
         detectorRefreshPendingAllowsUsageScan = false
         lastUsageRefreshAt = .distantPast
+        persistedTasks.removeAll()
+        persistedStorageChangeToken = nil
         usageHistoryGeneration &+= 1
         usageHistoryLoadInFlight = false
         usageHistoryLoadPending = false
@@ -394,9 +547,15 @@ public final class AIStateMonitor: ObservableObject {
         usageTimer?.invalidate()
         usageTimer = nil
         nextActivityDetectorIndex = 0
+        if usesDefaultDetectors {
+            activityDetectors.removeAll()
+            usageDetectors.removeAll()
+            configuredDefaultProviders.removeAll()
+        }
     }
 
     public func reload(includeUsageSamples: Bool = true) {
+        prepareDefaultDetectors()
         usageHistoryGeneration &+= 1
         usageHistoryLoadInFlight = false
         usageHistoryLoadPending = false
@@ -416,8 +575,8 @@ public final class AIStateMonitor: ObservableObject {
         applyDetector(refreshQueue.sync {
             Self.detectState(
                 using: dependencies,
-                detectorIndices: Set(activityDetectors.indices),
-                detectsUsage: !usageDetectors.isEmpty,
+                detectorIndices: activeActivityDetectorIndices,
+                detectsUsage: !dependencies.usageDetectors.isEmpty,
                 loadsUsageHistory: includeUsageSamples
             )
         })
@@ -478,6 +637,12 @@ public final class AIStateMonitor: ObservableObject {
         usageHistoryGeneration &+= 1
         usageHistoryLoadInFlight = false
         usageHistoryLoadPending = false
+        subscriptionUsageTask?.cancel()
+        subscriptionUsageTask = nil
+        subscriptionUsageGeneration &+= 1
+        subscriptionUsageCancellation?.cancel()
+        subscriptionUsageCancellation = nil
+        lastSubscriptionRefreshAt = .distantPast
         do {
             #if DEBUG
                 if debugUsageHistory() != nil { debugUsageHistoryCleared = true }
@@ -521,6 +686,7 @@ public final class AIStateMonitor: ObservableObject {
 
     /// Schedules a background refresh for interactive paths, avoiding a full decode of large state files on the main thread.
     public func refresh() {
+        prepareDefaultDetectors()
         scheduleAccountBalanceRefresh()
         scheduleSubscriptionUsageRefresh()
         schedulePersistedReload(
@@ -600,7 +766,8 @@ public final class AIStateMonitor: ObservableObject {
     /// Queries only while running, awake, selected, and past the throttle, with one quota task in flight.
     /// Cancellation reaches detached work; only the captured configuration generation may publish ephemeral balances.
     private func scheduleAccountBalanceRefresh() {
-        var providers = accountBalanceQoderRegions.isEmpty ? accountBalanceProviders.subtracting([.coder]) : accountBalanceProviders
+        var providers = accountBalanceProviders.intersection(availableProviders)
+        if accountBalanceQoderRegions.isEmpty { providers.remove(.coder) }
         if accountBalanceAntigravityGroups.isEmpty { providers.remove(.antigravity) }
         if accountBalanceGeminiSources.isEmpty { providers.remove(.gemini) }
         guard source != nil, !accountBalanceSuspended, !providers.isEmpty,
@@ -645,39 +812,56 @@ public final class AIStateMonitor: ObservableObject {
 
     /// Refreshes loaded history for metadata-only writes while rejecting results from an obsolete generation.
     private func scheduleSubscriptionUsageRefresh() {
-        guard let detector = subscriptionUsageDetector, subscriptionUsageTask == nil,
+        guard monitoredProviders.intersection(availableProviders).contains(.cursor), !isClearingUsageHistory,
+              let detector = subscriptionUsageDetector, subscriptionUsageTask == nil,
               now().timeIntervalSince(lastSubscriptionRefreshAt) >= usageRefreshInterval else { return }
         lastSubscriptionRefreshAt = now()
-        let generation = refreshGeneration
+        subscriptionUsageGeneration &+= 1
+        let generation = subscriptionUsageGeneration
+        let cancellation = RefreshCancellation()
+        subscriptionUsageCancellation = cancellation
         let repository = repository
+        let queue = refreshQueue
         subscriptionUsageTask = Task { [weak self] in
             guard !Task.isCancelled else { return }
             let work = Task.detached(priority: .utility) { await detector.subscriptionUsage() }
             let result = await withTaskCancellationHandler {
                 await work.value
             } onCancel: { work.cancel() }
-            guard !Task.isCancelled, let self, self.refreshGeneration == generation else { return }
-            defer { if self.refreshGeneration == generation { self.subscriptionUsageTask = nil } }
+            guard !Task.isCancelled, let self, self.subscriptionUsageGeneration == generation else { return }
+            defer { if self.subscriptionUsageGeneration == generation { self.subscriptionUsageTask = nil } }
             self.failedUsageProviders = result.failedUsageProviders
             if !result.usageSamples.isEmpty {
                 do {
-                    let changed = try await Task.detached(priority: .utility) {
-                        let previous = repository.storageChangeToken()
-                        let count = try repository.recordDetectedUsage(result.usageSamples, scanIsComplete: false)
-                        return count > 0 || previous != repository.storageChangeToken()
-                    }.value
-                    guard self.refreshGeneration == generation else { return }
+                    let changed = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Bool, any Error>) in
+                        queue.async {
+                            do {
+                                guard !cancellation.isCancelled else { throw CancellationError() }
+                                let previous = repository.storageChangeToken()
+                                let count = try repository.recordDetectedUsage(result.usageSamples, scanIsComplete: false)
+                                continuation.resume(returning: count > 0 || previous != repository.storageChangeToken())
+                            } catch { continuation.resume(throwing: error) }
+                        }
+                    }
+                    guard !Task.isCancelled, self.subscriptionUsageGeneration == generation else { return }
+                    guard result.failedUsageProviders.isEmpty else { return }
+                    await detector.usageDidPersist(result)
+                    guard !Task.isCancelled, self.subscriptionUsageGeneration == generation else { return }
                     if changed, self.usageHistoryRequested { self.requestUsageHistoryLoad(force: true) }
                 } catch {
-                    guard self.refreshGeneration == generation else { return }
+                    guard !Task.isCancelled, self.subscriptionUsageGeneration == generation else { return }
                     self.errorDescription = error.localizedDescription
                 }
+            } else if result.failedUsageProviders.isEmpty,
+                      !Task.isCancelled, self.subscriptionUsageGeneration == generation {
+                await detector.usageDidPersist(result)
             }
         }
     }
 
     /// Refreshes only currently active sessions. Historical usage logs are deliberately excluded.
     public func refreshActiveTasks() {
+        prepareDefaultDetectors()
         scheduleDetectorRefresh(allowUsageScan: false)
     }
 
@@ -959,7 +1143,7 @@ public final class AIStateMonitor: ObservableObject {
     private func scheduleDetectorRefresh(
         detectorIndices: Set<Int>? = nil, allowUsageScan: Bool, changedFileURLs: Set<URL>? = nil
     ) {
-        let indices = detectorIndices ?? Set(activityDetectors.indices)
+        let indices = (detectorIndices ?? activeActivityDetectorIndices).intersection(activeActivityDetectorIndices)
         guard !detectorRefreshInFlight else {
             if detectorRefreshPendingIndices.isEmpty {
                 detectorRefreshPendingFileURLs = changedFileURLs
@@ -973,7 +1157,7 @@ public final class AIStateMonitor: ObservableObject {
                 detectorRefreshPendingAllowsUsageScan || allowUsageScan
             return
         }
-        let detectsUsage = allowUsageScan && !usageDetectors.isEmpty
+        let detectsUsage = allowUsageScan && !isClearingUsageHistory && !monitoredProviders.isEmpty && !usageDetectors.isEmpty
             && now().timeIntervalSince(lastUsageRefreshAt) >= usageRefreshInterval
         guard !indices.isEmpty || detectsUsage else {
             let tasks = mergedTasks()
@@ -1026,10 +1210,15 @@ public final class AIStateMonitor: ObservableObject {
     }
 
     private func refreshDependencies() -> RefreshDependencies {
-        RefreshDependencies(
+        let providers = monitoredProviders.intersection(availableProviders)
+        return RefreshDependencies(
             repository: repository,
             activityDetectors: activityDetectors,
-            usageDetectors: usageDetectors
+            usageDetectors: providers.isEmpty ? [] : usageDetectors.filter {
+                Self.detectorProviders($0).map { !$0.isDisjoint(with: providers) } ?? true
+            },
+            providers: providers,
+            cancellation: refreshCancellation
         )
     }
 
@@ -1068,7 +1257,7 @@ public final class AIStateMonitor: ObservableObject {
         }
     }
 
-    /// Persists a complete usage scan and detects metadata writes before deciding whether loaded history is stale.
+    /// Releases each detected batch only after persistence; incremental batches retain source high-water marks.
     private nonisolated static func detectState(
         using dependencies: RefreshDependencies,
         detectorIndices: Set<Int>,
@@ -1077,37 +1266,40 @@ public final class AIStateMonitor: ObservableObject {
         changedFileURLs: Set<URL>? = nil
     ) -> DetectorRefreshResult {
         do {
-            var automaticUsage: [AIUsageSample] = []
-            var usageScanComplete = true
+            var usageChanged = false
             if detectsUsage {
                 for detector in dependencies.usageDetectors {
-                    let samples = autoreleasepool { try? detector.usageSamples() }
-                    guard let samples else {
-                        usageScanComplete = false
-                        continue
+                    guard !dependencies.cancellation.isCancelled else { return .tasks([:], usageChanged: usageChanged) }
+                    let changed = try autoreleasepool { () throws -> Bool in
+                        detector.configureEnabledProviders(dependencies.providers)
+                        guard let samples = try? detector.usageSamples(), !dependencies.cancellation.isCancelled else { return false }
+                        let previous = dependencies.repository.storageChangeToken()
+                        let sourceProviders = Self.detectorProviders(detector)
+                        let persistedSamples = sourceProviders == [.orca]
+                            ? samples
+                            : samples.filter { dependencies.providers.contains($0.provider) }
+                        let count = try dependencies.repository.recordDetectedUsage(
+                            persistedSamples, scanIsComplete: false
+                        )
+                        guard !dependencies.cancellation.isCancelled else { return false }
+                        detector.usageDidPersist()
+                        return count > 0 || previous != dependencies.repository.storageChangeToken()
                     }
-                    automaticUsage.append(contentsOf: samples)
+                    usageChanged = usageChanged || changed
                 }
             }
             var activities: [Int: ActivityDetection] = [:]
             for index in detectorIndices.sorted() {
+                guard !dependencies.cancellation.isCancelled else { return .tasks([:], usageChanged: usageChanged) }
                 let detector = dependencies.activityDetectors[index]
                 activities[index] = autoreleasepool {
                     ActivityDetection(tasks: try? detector.taskUpdates(changedFileURLs: changedFileURLs),
                                       fileURLs: detector.activityFileURLs)
                 }
             }
-            var usageChanged = false
-            if !automaticUsage.isEmpty {
-                let previous = dependencies.repository.storageChangeToken()
-                let count = try dependencies.repository.recordDetectedUsage(automaticUsage, scanIsComplete: usageScanComplete)
-                usageChanged = count > 0 || previous != dependencies.repository.storageChangeToken()
-                if loadsUsageHistory {
-                    if usageChanged {
-                        let next = try dependencies.repository.load(includeUsageSamples: true)
-                        return .state(next, activities: activities)
-                    }
-                }
+            if loadsUsageHistory, usageChanged {
+                let next = try dependencies.repository.load(includeUsageSamples: true)
+                return .state(next, activities: activities)
             }
             return .tasks(activities, usageChanged: usageChanged)
         } catch AIStateRepositoryError.corruptedState {
@@ -1131,7 +1323,9 @@ public final class AIStateMonitor: ObservableObject {
         }
 
         let currentTime = now()
+        let providers = monitoredProviders.intersection(availableProviders)
         tasks.removeAll { task in
+            guard providers.contains(task.provider) else { return true }
             guard task.status.isActive else { return false }
             return currentTime.timeIntervalSince(task.updatedAt) > activeTaskTTL
         }

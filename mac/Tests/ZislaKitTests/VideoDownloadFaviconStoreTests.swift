@@ -74,6 +74,78 @@ private let pngData = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A] + [U
 private let icoData = Data([0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x20, 0x20] + [UInt8](repeating: 0, count: 8))
 
 struct VideoDownloadFaviconStoreTests {
+    @Test(arguments: ["declared-limit", "stream-limit", "http-error", "valid"])
+    func networkFetcherBoundsBothDeclaredAndStreamedResponses(path: String) async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [FaviconBoundaryURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let fetcher = VideoDownloadFaviconURLSessionFetcher(session: session)
+        let url = try #require(URL(string: "https://fixture.test/\(path)"))
+        if path == "valid" {
+            #expect(try await fetcher.data(from: url) == pngData)
+        } else {
+            await #expect(throws: path == "http-error" ? VideoDownloadFaviconError.badResponse : .tooLarge) {
+                try await fetcher.data(from: url)
+            }
+        }
+    }
+
+    @Test
+    func boundedMemoryAndDiskCachesEvictOldHostsAndKeepRecentHits() async throws {
+        let directory = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fetcher = RecordingFetcher(responses: [
+            "https://a.example/apple-touch-icon.png": pngData,
+            "https://b.example/apple-touch-icon.png": icoData,
+            "https://c.example/apple-touch-icon.png": pngData,
+        ])
+        let store = VideoDownloadFaviconStore(fetcher: fetcher, directory: directory,
+                                              maximumMemoryEntries: 1, maximumDiskEntries: 2)
+        _ = await store.icon(forHost: "a.example")
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1)],
+                                               ofItemAtPath: directory.appendingPathComponent("a.example.icon").path)
+        _ = await store.icon(forHost: "b.example")
+        _ = await store.icon(forHost: "c.example")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).count == 2)
+        #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent("a.example.icon").path))
+        #expect(await store.icon(forHost: "a.example") == pngData)
+        #expect(await fetcher.urls().filter { $0.contains("a.example") }.count == 2)
+    }
+
+    @Test
+    func negativeCacheExpiresAndRetainsOnlyItsConfiguredCapacity() async {
+        let directory = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let clock = FaviconTestClock()
+        let fetcher = RecordingFetcher(responses: [:])
+        let store = VideoDownloadFaviconStore(fetcher: fetcher, directory: directory,
+                                              maximumMemoryEntries: 1, missLifetime: 300, now: { clock.now() })
+        _ = await store.icon(forHost: "a.example")
+        _ = await store.icon(forHost: "a.example")
+        #expect(await fetcher.urls().count == 3)
+        clock.advance(301)
+        _ = await store.icon(forHost: "a.example")
+        #expect(await fetcher.urls().count == 6)
+        clock.advance(1)
+        _ = await store.icon(forHost: "b.example")
+        clock.advance(1)
+        _ = await store.icon(forHost: "a.example")
+        #expect(await fetcher.urls().count == 12)
+    }
+
+    @Test(arguments: [false, true])
+    func invalidAndOversizedDiskIconsAreRefetched(oversized: Bool) async throws {
+        let directory = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let invalid = oversized ? pngData + Data(repeating: 0, count: 512 * 1_024) : Data("invalid".utf8)
+        try invalid.write(to: directory.appendingPathComponent("example.com.icon"))
+        let fetcher = RecordingFetcher(responses: ["https://example.com/apple-touch-icon.png": pngData])
+        let store = VideoDownloadFaviconStore(fetcher: fetcher, directory: directory)
+        #expect(await store.icon(forHost: "example.com") == pngData)
+        #expect(await fetcher.urls().count == 1)
+    }
+
     @Test
     @available(macOS 26.0, *)
     func concurrentLookupsShareOneRequestForTheNormalizedHost() async {
@@ -329,4 +401,26 @@ struct VideoDownloadFaviconStoreTests {
             .appendingPathComponent("escape.icon")
         #expect(!FileManager.default.fileExists(atPath: escaped.path))
     }
+}
+
+private final class FaviconTestClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var date = Date(timeIntervalSince1970: 1_900_000_000)
+    func now() -> Date { lock.withLock { date } }
+    func advance(_ interval: TimeInterval) { lock.withLock { date.addTimeInterval(interval) } }
+}
+
+private final class FaviconBoundaryURLProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let path = request.url!.lastPathComponent
+        let response = HTTPURLResponse(url: request.url!, statusCode: path == "http-error" ? 503 : 200,
+                                       httpVersion: nil,
+                                       headerFields: path == "declared-limit" ? ["Content-Length": "524289"] : [:])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: path == "stream-limit" ? Data(repeating: 0, count: 512 * 1_024 + 1) : pngData)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
 }

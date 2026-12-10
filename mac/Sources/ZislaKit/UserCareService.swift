@@ -16,8 +16,6 @@ struct UserCareActivity {
 
 @MainActor
 public final class UserCareService {
-    static let pollingInterval: TimeInterval = 30
-
     private enum Interruption: Hashable, Sendable {
         case sleep
         case displaySleep
@@ -42,6 +40,9 @@ public final class UserCareService {
     private let workspaceCenter: NotificationCenter
     private let distributedCenter: NotificationCenter
     private let timerFactory: (TimeInterval, @escaping @Sendable (Timer) -> Void) -> Timer
+    private let observeInput: (@escaping @MainActor @Sendable () -> Void) -> () -> Void
+    private var cancelInputObservation: (() -> Void)?
+    private var lastInteractionUptime: TimeInterval?
     private var timer: Timer?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var interruptions: Set<Interruption> = []
@@ -66,7 +67,8 @@ public final class UserCareService {
             workspaceCenter: NSWorkspace.shared.notificationCenter,
             distributedCenter: DistributedNotificationCenter.default(),
             previewInterval: previewInterval,
-            onPreview: onPreview
+            onPreview: onPreview,
+            observeInput: { UserActivityObserver.shared.observe($0) }
         )
     }
 
@@ -85,7 +87,8 @@ public final class UserCareService {
         onPreview: ((UserCareReminder, Int) -> Bool)? = nil,
         timerFactory: @escaping (TimeInterval, @escaping @Sendable (Timer) -> Void) -> Timer = {
             Timer(timeInterval: $0, repeats: true, block: $1)
-        }
+        },
+        observeInput: @escaping (@escaping @MainActor @Sendable () -> Void) -> () -> Void = { _ in {} }
     ) {
         self.onReminder = onReminder
         self.previewInterval = previewInterval.map(UserCareInterval.normalized)
@@ -100,6 +103,7 @@ public final class UserCareService {
         self.workspaceCenter = workspaceCenter
         self.distributedCenter = distributedCenter
         self.timerFactory = timerFactory
+        self.observeInput = observeInput
     }
 
     isolated deinit {
@@ -126,6 +130,11 @@ public final class UserCareService {
         }
         if observationID == nil {
             observationID = UUID()
+            let currentObservation = observationID
+            cancelInputObservation = observeInput { [weak self] in
+                guard let self, self.observationID == currentObservation else { return }
+                self.recordInteraction()
+            }
             observe(workspaceCenter, name: NSWorkspace.willSleepNotification, interruption: .sleep, began: true)
             observe(workspaceCenter, name: NSWorkspace.didWakeNotification, interruption: .sleep, began: false)
             observe(workspaceCenter, name: NSWorkspace.screensDidSleepNotification, interruption: .displaySleep, began: true)
@@ -138,7 +147,7 @@ public final class UserCareService {
 
         guard timer == nil else { return }
         refresh()
-        let timer = timerFactory(min(Self.pollingInterval, schedule.interval)) { [weak self] timer in
+        let timer = timerFactory(schedule.interval) { [weak self] timer in
             let timerID = ObjectIdentifier(timer)
             MainActor.assumeIsolated {
                 guard let self, let activeTimer = self.timer,
@@ -153,6 +162,9 @@ public final class UserCareService {
 
     public func stop() {
         observationID = nil
+        cancelInputObservation?()
+        cancelInputObservation = nil
+        lastInteractionUptime = nil
         timer?.invalidate()
         timer = nil
         for (center, observer) in observers { center.removeObserver(observer) }
@@ -172,9 +184,11 @@ public final class UserCareService {
             return
         }
         let date = now()
+        let currentUptime = uptime()
+        lastInteractionUptime = activity.idleSeconds.flatMap { $0.isFinite && $0 >= 0 ? currentUptime - $0 : nil }
         let active = activity.allowsTiming && interruptions.isEmpty
         let reminder = schedule.update(
-            at: uptime(),
+            at: currentUptime,
             isActive: active,
             idleSeconds: activity.idleSeconds,
             localHour: calendar().component(.hour, from: date),
@@ -196,12 +210,29 @@ public final class UserCareService {
         }
     }
 
+    public func recordInteraction() {
+        guard observationID != nil, interruptions.isEmpty else { return }
+        let currentUptime = uptime()
+        if let lastInteractionUptime, currentUptime - lastInteractionUptime >= UserCareSchedule.naturalBreakInterval {
+            schedule.reset()
+            onClear(true)
+        }
+        lastInteractionUptime = currentUptime
+        if !schedule.isWorking { refresh() }
+        else { scheduleNextTick() }
+    }
+
     private func scheduleNextTick() {
         guard let timer else { return }
-        let remaining = schedule.timeUntilReminder(at: uptime())
-        let delay = min(Self.pollingInterval, remaining)
-        timer.fireDate = Date(timeIntervalSinceNow: delay)
-        timer.tolerance = min(5, remaining - delay)
+        guard interruptions.isEmpty, schedule.isWorking, let lastInteractionUptime else {
+            timer.fireDate = .distantFuture
+            return
+        }
+        let currentUptime = uptime()
+        let remaining = min(schedule.timeUntilReminder(at: currentUptime),
+                            max(0, lastInteractionUptime + UserCareSchedule.naturalBreakInterval - currentUptime))
+        timer.fireDate = Date(timeIntervalSinceNow: remaining)
+        timer.tolerance = 0
     }
 
     private func observe(

@@ -16,7 +16,7 @@ public actor DailyBriefingStore {
         self.fileURL = fileURL
     }
 
-    public func observe(_ observation: DailyBriefingObservation, calendar: Calendar) throws {
+    public func observe(_ observation: DailyBriefingObservation, calendar: Calendar, continuingPrevious: Bool = false) throws {
         try load()
         if let previousObservation, observation.date <= previousObservation.date { return }
         guard let index = dayIndex(for: observation.date, calendar: calendar) else { return }
@@ -24,13 +24,15 @@ public actor DailyBriefingStore {
             archive!.days[index].recordKeyPressAvailability(hour: calendar.component(.hour, from: observation.date))
         }
         if let previous = previousObservation,
-           observation.date.timeIntervalSince(previous.date) <= 90 {
+           continuingPrevious || observation.date.timeIntervalSince(previous.date) <= 90 {
             var cursor = previous.date
             while cursor < observation.date {
-                let end = min(calendar.dateInterval(of: .hour, for: cursor)!.end, observation.date)
+                let end = min(calendar.dateInterval(of: .hour, for: cursor)!.end, observation.date, cursor.addingTimeInterval(90))
                 var interval = previous
-                interval.isActive = previous.isActive && observation.isActive
-                interval.recordsKeyPresses = previous.recordsKeyPresses && observation.recordsKeyPresses
+                if !continuingPrevious {
+                    interval.isActive = previous.isActive && observation.isActive
+                    interval.recordsKeyPresses = previous.recordsKeyPresses && observation.recordsKeyPresses
+                }
                 if let target = dayIndex(for: cursor, calendar: calendar) {
                     archive!.days[target].record(from: cursor, to: end, observation: interval, calendar: calendar)
                 }
@@ -55,10 +57,23 @@ public actor DailyBriefingStore {
     }
 
     public func recordExpansion(at date: Date, calendar: Calendar) throws {
+        try recordExpansions([date], calendar: calendar)
+    }
+
+    public func recordExpansions(_ dates: [Date], calendar: Calendar) throws {
+        guard !dates.isEmpty else { return }
         try load()
-        guard let index = dayIndex(for: date, calendar: calendar) else { return }
-        archive!.days[index].expansionCount += 1
-        try flush()
+        let previous = archive!
+        do {
+            for date in dates {
+                guard let index = dayIndex(for: date, calendar: calendar) else { continue }
+                archive!.days[index].expansionCount += 1
+            }
+            try flush()
+        } catch {
+            archive = previous
+            throw error
+        }
     }
 
     public func recordActivities(_ batches: [DailyBriefingActivityBatch], calendar: Calendar) throws {

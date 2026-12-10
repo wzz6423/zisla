@@ -236,12 +236,24 @@ actor LyricsService {
     private let session: URLSession
     private let cacheDirectory: URL?
     private let localLookup: LocalLookup
+    private let maximumMemoryEntries: Int
+    private let maximumDiskEntries: Int
     private var memoryCache: [String: LyricsSearchResult] = [:]
+    private var accessOrder: [String] = []
+    private struct PendingRequest {
+        let id: UUID
+        let task: Task<Void, Never>
+        var waiters: [UUID: CheckedContinuation<LyricsSearchResult, Never>]
+    }
+    private var pendingRequests: [String: PendingRequest] = [:]
+    private var didPruneDiskCache = false
 
     init(
         session: URLSession? = nil,
         cacheDirectory: URL? = AppPaths.lyricsCache,
-        localLookup: LocalLookup? = nil
+        localLookup: LocalLookup? = nil,
+        maximumMemoryEntries: Int = 128,
+        maximumDiskEntries: Int = 512
     ) {
         if let session {
             self.session = session
@@ -253,6 +265,8 @@ actor LyricsService {
         }
         self.cacheDirectory = cacheDirectory
         self.localLookup = localLookup ?? Self.readLocalPlayerLyrics
+        self.maximumMemoryEntries = max(1, maximumMemoryEntries)
+        self.maximumDiskEntries = max(1, maximumDiskEntries)
     }
 
     func lyrics(
@@ -261,12 +275,54 @@ actor LyricsService {
         duration: Double?,
         sourceBundleIdentifier: String? = nil
     ) async -> LyricsSearchResult {
+        guard !Task.isCancelled else { return LyricsSearchResult(lyrics: nil, artistName: nil) }
         let cacheKey = Self.cacheKey(title: title, artist: artist, duration: duration)
         if let cached = cachedResult(forKey: cacheKey) {
             return cached
         }
+        let waiterID = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if var pending = pendingRequests[cacheKey] {
+                    pending.waiters[waiterID] = continuation
+                    pendingRequests[cacheKey] = pending
+                    return
+                }
+                let requestID = UUID()
+                let task = Task {
+                    let result = await lookupLyrics(title: title, artist: artist, duration: duration,
+                                                    sourceBundleIdentifier: sourceBundleIdentifier, cacheKey: cacheKey)
+                    finishLyricsRequest(key: cacheKey, requestID: requestID, result: result)
+                }
+                pendingRequests[cacheKey] = PendingRequest(id: requestID, task: task, waiters: [waiterID: continuation])
+            }
+        } onCancel: {
+            Task { await self.cancelLyricsWaiter(key: cacheKey, waiterID: waiterID) }
+        }
+    }
+
+    private func cancelLyricsWaiter(key: String, waiterID: UUID) {
+        guard var pending = pendingRequests[key], let continuation = pending.waiters.removeValue(forKey: waiterID) else { return }
+        if pending.waiters.isEmpty {
+            pending.task.cancel()
+            pendingRequests[key] = nil
+        } else {
+            pendingRequests[key] = pending
+        }
+        continuation.resume(returning: LyricsSearchResult(lyrics: nil, artistName: nil))
+    }
+
+    private func finishLyricsRequest(key: String, requestID: UUID, result: LyricsSearchResult) {
+        guard let pending = pendingRequests[key], pending.id == requestID else { return }
+        pendingRequests[key] = nil
+        for continuation in pending.waiters.values { continuation.resume(returning: result) }
+    }
+
+    private func lookupLyrics(title: String, artist: String, duration: Double?,
+                              sourceBundleIdentifier: String?, cacheKey: String) async -> LyricsSearchResult {
 
         let localResult = await localLookup(title, artist, sourceBundleIdentifier)
+        guard !Task.isCancelled else { return LyricsSearchResult(lyrics: nil, artistName: nil) }
         if let localResult, localResult.lyrics != nil {
             storeCache(localResult, forKey: cacheKey)
             return localResult
@@ -281,7 +337,7 @@ actor LyricsService {
         var lrclibSelection: LyricsSearchResult?
         if let url = components?.url {
             do {
-                let (data, response) = try await session.data(from: url)
+                let (data, response) = try await responseData(for: URLRequest(url: url))
                 if let http = response as? HTTPURLResponse,
                    http.statusCode == 200 {
                     let selection = try Self.selectLyricsTrack(
@@ -291,6 +347,7 @@ actor LyricsService {
                         duration: duration
                     )
                     if selection.lyrics != nil {
+                        guard !Task.isCancelled else { return LyricsSearchResult(lyrics: nil, artistName: nil) }
                         let resolved = LyricsSearchResult(
                             lyrics: selection.lyrics,
                             artistName: selection.artistName ?? localResult?.artistName
@@ -302,6 +359,7 @@ actor LyricsService {
                 }
             } catch {}
         }
+        guard !Task.isCancelled else { return LyricsSearchResult(lyrics: nil, artistName: nil) }
 
         async let kuwoResult = kuwoLyrics(title: title, artist: artist, duration: duration)
         async let netEaseResult = netEaseLyrics(title: title, artist: artist, duration: duration)
@@ -318,6 +376,7 @@ actor LyricsService {
                 ?? kugou?.artistName
                 ?? localResult?.artistName
         )
+        guard !Task.isCancelled else { return LyricsSearchResult(lyrics: nil, artistName: nil) }
         if resolved.lyrics != nil {
             storeCache(resolved, forKey: cacheKey)
         }
@@ -325,31 +384,79 @@ actor LyricsService {
     }
 
     private func cachedResult(forKey key: String) -> LyricsSearchResult? {
+        if !didPruneDiskCache {
+            pruneDiskCache()
+            didPruneDiskCache = true
+        }
         if let cached = memoryCache[key] {
+            remember(cached, forKey: key)
             return cached
         }
         guard let cacheDirectory else { return nil }
         let fileURL = cacheDirectory.appendingPathComponent("\(key).json", isDirectory: false)
-        guard let data = try? Data(contentsOf: fileURL),
+        guard let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+              values.isRegularFile == true,
+              let size = values.fileSize, size > 0, size <= Self.maxLocalLRCBytes,
+              let data = try? Data(contentsOf: fileURL),
               let record = try? JSONDecoder().decode(CachedLyricsRecord.self, from: data),
               !record.lines.isEmpty else { return nil }
         let result = LyricsSearchResult(
             lyrics: SyncedLyrics(lines: record.lines),
             artistName: record.artistName
         )
-        memoryCache[key] = result
+        remember(result, forKey: key)
+        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: fileURL.path)
         return result
     }
 
     private func storeCache(_ result: LyricsSearchResult, forKey key: String) {
         guard let lyrics = result.lyrics, !lyrics.lines.isEmpty else { return }
-        memoryCache[key] = result
-        guard let cacheDirectory else { return }
         let record = CachedLyricsRecord(artistName: result.artistName, lines: lyrics.lines)
-        guard let data = try? JSONEncoder().encode(record) else { return }
+        guard let data = try? JSONEncoder().encode(record), data.count <= Self.maxLocalLRCBytes else { return }
+        remember(result, forKey: key)
+        guard let cacheDirectory else { return }
         try? FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
         let fileURL = cacheDirectory.appendingPathComponent("\(key).json", isDirectory: false)
         try? data.write(to: fileURL, options: .atomic)
+        pruneDiskCache()
+    }
+
+    private func remember(_ result: LyricsSearchResult, forKey key: String) {
+        memoryCache[key] = result
+        accessOrder.removeAll { $0 == key }
+        accessOrder.append(key)
+        if accessOrder.count > maximumMemoryEntries {
+            memoryCache[accessOrder.removeFirst()] = nil
+        }
+    }
+
+    private func pruneDiskCache() {
+        guard let cacheDirectory,
+              let files = try? FileManager.default.contentsOfDirectory(
+                  at: cacheDirectory, includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey]
+              ) else { return }
+        let entries = files.compactMap { url -> (URL, Date)? in
+            guard url.pathExtension == "json",
+                  let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey]),
+                  values.isRegularFile == true else { return nil }
+            return (url, values.contentModificationDate ?? .distantPast)
+        }.sorted { $0.1 < $1.1 }
+        for entry in entries.prefix(max(0, entries.count - maximumDiskEntries)) {
+            try? FileManager.default.removeItem(at: entry.0)
+        }
+    }
+
+    private func responseData(for request: URLRequest) async throws -> (Data, URLResponse) {
+        try Task.checkCancellation()
+        let limit = 1_024 * 1_024
+        let (bytes, response) = try await session.bytes(for: request)
+        guard response.expectedContentLength <= limit else { throw URLError(.dataLengthExceedsMaximum) }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < limit else { throw URLError(.dataLengthExceedsMaximum) }
+            data.append(byte)
+        }
+        return (data, response)
     }
 
     nonisolated static func cacheKey(title: String, artist: String, duration: Double?) -> String {
@@ -463,7 +570,7 @@ actor LyricsService {
 
         let selection: KuwoTrackSelection
         do {
-            let (data, response) = try await session.data(from: url)
+            let (data, response) = try await responseData(for: URLRequest(url: url))
             guard let http = response as? HTTPURLResponse,
                   http.statusCode == 200,
                   let selected = try Self.selectKuwoTrack(
@@ -487,7 +594,7 @@ actor LyricsService {
             return LyricsSearchResult(lyrics: nil, artistName: selection.artistName)
         }
         do {
-            let (lyricData, lyricResponse) = try await session.data(from: lyricURL)
+            let (lyricData, lyricResponse) = try await responseData(for: URLRequest(url: lyricURL))
             guard let lyricHTTP = lyricResponse as? HTTPURLResponse,
                   lyricHTTP.statusCode == 200 else {
                 return LyricsSearchResult(lyrics: nil, artistName: selection.artistName)
@@ -566,7 +673,7 @@ actor LyricsService {
 
         let selection: KugouTrackSelection
         do {
-            let (data, response) = try await session.data(from: url)
+            let (data, response) = try await responseData(for: URLRequest(url: url))
             guard let http = response as? HTTPURLResponse,
                   http.statusCode == 200,
                   let selected = try Self.selectKugouCandidate(
@@ -593,7 +700,7 @@ actor LyricsService {
             return LyricsSearchResult(lyrics: nil, artistName: selection.artistName)
         }
         do {
-            let (lyricData, lyricResponse) = try await session.data(from: downloadURL)
+            let (lyricData, lyricResponse) = try await responseData(for: URLRequest(url: downloadURL))
             guard let lyricHTTP = lyricResponse as? HTTPURLResponse,
                   lyricHTTP.statusCode == 200 else {
                 return LyricsSearchResult(lyrics: nil, artistName: selection.artistName)
@@ -662,7 +769,7 @@ actor LyricsService {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let selection: QQMusicTrackSelection
         do {
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = try await responseData(for: request)
             guard let http = response as? HTTPURLResponse,
                   http.statusCode == 200,
                   let selected = try Self.selectQQMusicTrack(
@@ -691,7 +798,7 @@ actor LyricsService {
         lyricRequest.setValue("https://y.qq.com/", forHTTPHeaderField: "Referer")
         lyricRequest.setValue("application/json", forHTTPHeaderField: "Accept")
         do {
-            let (lyricData, lyricResponse) = try await session.data(for: lyricRequest)
+            let (lyricData, lyricResponse) = try await responseData(for: lyricRequest)
             guard let lyricHTTP = lyricResponse as? HTTPURLResponse,
                   lyricHTTP.statusCode == 200 else {
                 return LyricsSearchResult(lyrics: nil, artistName: selection.artistName)
@@ -780,7 +887,7 @@ actor LyricsService {
         request.setValue("zisla/1.0", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         do {
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = try await responseData(for: request)
             guard let http = response as? HTTPURLResponse,
                   http.statusCode == 200 else { return nil }
             return data

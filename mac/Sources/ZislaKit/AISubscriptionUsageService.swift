@@ -5,15 +5,22 @@ import ZislaCore
 public struct AISubscriptionUsageRefresh: Sendable {
     public var usageSamples: [AIUsageSample]
     public var failedUsageProviders: Set<AIProvider>
+    var persistenceID: UUID?
 
     public init(usageSamples: [AIUsageSample] = [], failedUsageProviders: Set<AIProvider> = []) {
         self.usageSamples = usageSamples
         self.failedUsageProviders = failedUsageProviders
+        self.persistenceID = nil
     }
 }
 
 public protocol AISubscriptionUsageDetecting: Sendable {
     func subscriptionUsage() async -> AISubscriptionUsageRefresh
+    func usageDidPersist(_ refresh: AISubscriptionUsageRefresh) async
+}
+
+extension AISubscriptionUsageDetecting {
+    public func usageDidPersist(_ refresh: AISubscriptionUsageRefresh) async {}
 }
 
 enum AISubscriptionUsageError: Error, Equatable {
@@ -24,15 +31,28 @@ enum AISubscriptionUsageError: Error, Equatable {
 }
 
 /// Native adaptation of CodexBar's Cursor usage fetcher (MIT).
-public final class AISubscriptionUsageService: AISubscriptionUsageDetecting {
+public actor AISubscriptionUsageService: AISubscriptionUsageDetecting {
+    private struct Checkpoint: Codable {
+        var accountHash: String
+        var timestamp: Date
+    }
+
+    private struct PendingCheckpoint {
+        var id: UUID
+        var value: Checkpoint
+    }
+
     private let cursorCookie: @Sendable () throws -> String?
     private let session: URLSession
     private let now: @Sendable () -> Date
     private let maximumHistoryPages: Int
     private let pageSize: Int
     private let maximumHistoryDuration: Duration
+    private let checkpointURL: URL?
+    private var checkpoint: Checkpoint?
+    private var pendingCheckpoint: PendingCheckpoint?
 
-    public convenience init(
+    public init(
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
         configuration: URLSessionConfiguration = .ephemeral,
         now: @escaping @Sendable () -> Date = Date.init
@@ -40,7 +60,8 @@ public final class AISubscriptionUsageService: AISubscriptionUsageDetecting {
         let credentials = AISubscriptionCredentials(home: home)
         self.init(
             cursorCookie: { try credentials.cursorCookie(now: now()) },
-            configuration: configuration, now: now
+            configuration: configuration,
+            checkpointURL: AppPaths.applicationSupport.appendingPathComponent("cursor-usage-checkpoint.json"), now: now
         )
     }
 
@@ -50,6 +71,7 @@ public final class AISubscriptionUsageService: AISubscriptionUsageDetecting {
         maximumHistoryPages: Int = 200,
         pageSize: Int = 1_000,
         maximumHistoryDuration: Duration = .seconds(60),
+        checkpointURL: URL? = nil,
         now: @escaping @Sendable () -> Date = Date.init
     ) {
         self.cursorCookie = cursorCookie
@@ -59,10 +81,16 @@ public final class AISubscriptionUsageService: AISubscriptionUsageDetecting {
         configuration.timeoutIntervalForRequest = 15
         configuration.timeoutIntervalForResource = 15
         session = URLSession(configuration: configuration, delegate: SubscriptionRedirectBlocker(), delegateQueue: nil)
-        self.maximumHistoryPages = maximumHistoryPages
-        self.pageSize = pageSize
+        self.maximumHistoryPages = max(1, maximumHistoryPages)
+        self.pageSize = max(1, pageSize)
         self.maximumHistoryDuration = maximumHistoryDuration
         self.now = now
+        self.checkpointURL = checkpointURL
+        if let checkpointURL,
+           let size = try? checkpointURL.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 4_096,
+           let data = try? Data(contentsOf: checkpointURL) {
+            checkpoint = try? JSONDecoder().decode(Checkpoint.self, from: data)
+        }
     }
 
     deinit { session.invalidateAndCancel() }
@@ -70,8 +98,34 @@ public final class AISubscriptionUsageService: AISubscriptionUsageDetecting {
     public func subscriptionUsage() async -> AISubscriptionUsageRefresh {
         do {
             guard let cookie = try cursorCookie() else { return .init() }
-            return .init(usageSamples: try await cursorHistory(cookie: cookie))
+            let accountID = cookie.components(separatedBy: "%3A%3A")[0]
+            let accountHash = DesktopAIStorage.identity([accountID])
+            let previous = checkpoint.flatMap { value in
+                value.accountHash == accountHash && value.timestamp.timeIntervalSince1970.isFinite
+                    && value.timestamp <= now() ? value.timestamp : nil
+            }
+            let samples = try await cursorHistory(cookie: cookie, accountID: accountID, checkpoint: previous)
+            try Task.checkCancellation()
+            var refresh = AISubscriptionUsageRefresh(usageSamples: samples)
+            if let timestamp = samples.map(\.timestamp).max() {
+                let id = UUID()
+                pendingCheckpoint = PendingCheckpoint(id: id, value: Checkpoint(accountHash: accountHash, timestamp: max(timestamp, previous ?? .distantPast)))
+                refresh.persistenceID = id
+            }
+            return refresh
         } catch { return .init(failedUsageProviders: [.cursor]) }
+    }
+
+    public func usageDidPersist(_ refresh: AISubscriptionUsageRefresh) async {
+        guard !Task.isCancelled, let pendingCheckpoint, refresh.persistenceID == pendingCheckpoint.id else { return }
+        if let checkpointURL {
+            do {
+                try FileManager.default.createDirectory(at: checkpointURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try JSONEncoder().encode(pendingCheckpoint.value).write(to: checkpointURL, options: .atomic)
+            } catch { return }
+        }
+        checkpoint = pendingCheckpoint.value
+        self.pendingCheckpoint = nil
     }
 
     private func request(_ endpoint: String, cookie: String, body: [String: Any]) async throws -> Data {
@@ -85,20 +139,31 @@ public final class AISubscriptionUsageService: AISubscriptionUsageDetecting {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, response) = try await session.data(for: request)
+        let (bytes, response) = try await session.bytes(for: request)
         try Task.checkCancellation()
         guard let response = response as? HTTPURLResponse, response.url == request.url else {
             throw AISubscriptionUsageError.invalidResponse
         }
         guard response.statusCode == 200 else { throw AISubscriptionUsageError.httpStatus(response.statusCode) }
+        let limit = 8 * 1_024 * 1_024
+        guard response.expectedContentLength <= limit else { throw AISubscriptionUsageError.invalidResponse }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < limit else { throw AISubscriptionUsageError.invalidResponse }
+            data.append(byte)
+        }
         return data
     }
 
-    private func cursorHistory(cookie: String) async throws -> [AIUsageSample] {
+    private func cursorHistory(cookie: String, accountID: String, checkpoint: Date?) async throws -> [AIUsageSample] {
         let end = now()
-        let start = end.addingTimeInterval(-168 * 86_400)
+        let oldest = end.addingTimeInterval(-168 * 86_400)
+        let start = max(oldest, checkpoint.map { $0.addingTimeInterval(-86_400) } ?? oldest)
         let deadline = ContinuousClock.now.advanced(by: maximumHistoryDuration)
-        var pages: [[[String: Any]]] = []
+        var samples: [String: AIUsageSample] = [:]
+        var previousFingerprints: [Data] = []
+        var overlaps: [(sample: AIUsageSample?, count: Int)] = []
+        var recordCount = 0
         var expectedCount: Int?
         for page in 1...maximumHistoryPages {
             guard ContinuousClock.now < deadline else { throw AISubscriptionUsageError.historyLimitExceeded }
@@ -121,43 +186,51 @@ public final class AISubscriptionUsageService: AISubscriptionUsageDetecting {
             if let values = root["usageEventsDisplay"] as? [[String: Any]] { rows = values }
             else if root.isEmpty || (root.count == 1 && count != nil) { rows = [] }
             else { throw AISubscriptionUsageError.invalidResponse }
-            pages.append(rows)
+            let fingerprints = try rows.map { try JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
+            let limit = min(previousFingerprints.count, fingerprints.count)
+            let overlap = limit > 0 ? stride(from: limit, through: 1, by: -1).first { count in
+                previousFingerprints.suffix(count).elementsEqual(fingerprints.prefix(count))
+            } ?? 0 : 0
+            for (index, row) in rows.enumerated() {
+                let values = try Self.cursorSamples([row], startingAt: start, endingAt: end, accountID: accountID)
+                if index < overlap {
+                    if !overlaps.isEmpty, overlaps.last?.sample == values.first { overlaps[overlaps.count - 1].count += 1 }
+                    else { overlaps.append((values.first, 1)) }
+                }
+                guard let sample = values.first, let key = sample.sourceID else { continue }
+                if var existing = samples[key] {
+                    let input = existing.inputTokens.addingReportingOverflow(sample.inputTokens)
+                    let output = existing.outputTokens.addingReportingOverflow(sample.outputTokens)
+                    guard !input.overflow, !output.overflow else { throw AISubscriptionUsageError.invalidResponse }
+                    existing.inputTokens = input.partialValue
+                    existing.outputTokens = output.partialValue
+                    samples[key] = existing
+                } else { samples[key] = sample }
+            }
+            recordCount += rows.count
+            previousFingerprints = fingerprints
             if rows.count < pageSize {
-                let records = try Self.reconcileCursorPages(pages, expectedCount: expectedCount)
-                let accountID = cookie.components(separatedBy: "%3A%3A")[0]
-                return try Self.cursorSamples(records, startingAt: start, endingAt: end, accountID: accountID)
+                if let expectedCount {
+                    guard recordCount >= expectedCount else { throw AISubscriptionUsageError.invalidResponse }
+                    var excess = recordCount - expectedCount
+                    for overlap in overlaps where excess > 0 {
+                        let count = min(overlap.count, excess)
+                        if let duplicate = overlap.sample, let key = duplicate.sourceID, var sample = samples[key] {
+                            sample.inputTokens -= duplicate.inputTokens * count
+                            sample.outputTokens -= duplicate.outputTokens * count
+                            samples[key] = sample
+                        }
+                        excess -= count
+                    }
+                    guard excess == 0 else { throw AISubscriptionUsageError.invalidResponse }
+                }
+                return samples.values.sorted { ($0.sourceID ?? "") < ($1.sourceID ?? "") }
             }
         }
         throw AISubscriptionUsageError.historyLimitExceeded
     }
 
-    static func reconcileCursorPages(_ pages: [[[String: Any]]], expectedCount: Int?) throws -> [[String: Any]] {
-        let records = pages.flatMap { $0 }
-        guard let expectedCount else { return records }
-        guard records.count >= expectedCount else { throw AISubscriptionUsageError.invalidResponse }
-        guard records.count > expectedCount else { return records }
-        // The API has no event ID. Remove only boundary overlap proven by its authoritative count.
-        let fingerprints = try pages.map { page in
-            try page.map { try JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
-        }
-        var excess = records.count - expectedCount
-        var reconciled = pages[0]
-        for index in pages.indices.dropFirst() {
-            let previous = fingerprints[index - 1]
-            let current = fingerprints[index]
-            let limit = min(previous.count, current.count)
-            let overlap = stride(from: limit, through: 1, by: -1).first { count in
-                previous.suffix(count).elementsEqual(current.prefix(count))
-            } ?? 0
-            let removed = min(overlap, excess)
-            reconciled += pages[index].dropFirst(removed)
-            excess -= removed
-        }
-        guard excess == 0 else { throw AISubscriptionUsageError.invalidResponse }
-        return reconciled
-    }
-
-    static func cursorSamples(_ rows: [[String: Any]], startingAt start: Date, endingAt end: Date,
+    nonisolated static func cursorSamples(_ rows: [[String: Any]], startingAt start: Date, endingAt end: Date,
                               accountID: String = "") throws -> [AIUsageSample] {
         var samples: [String: AIUsageSample] = [:]
         for row in rows {
@@ -189,7 +262,7 @@ public final class AISubscriptionUsageService: AISubscriptionUsageDetecting {
         return samples.values.sorted { ($0.sourceID ?? "") < ($1.sourceID ?? "") }
     }
 
-    private static func number(_ value: Any?) -> Double? {
+    private nonisolated static func number(_ value: Any?) -> Double? {
         if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
             return number.doubleValue.isFinite && number.doubleValue >= 0 ? number.doubleValue : nil
         }
@@ -197,7 +270,7 @@ public final class AISubscriptionUsageService: AISubscriptionUsageDetecting {
         return nil
     }
 
-    private static func integer(_ value: Any?) -> Int? {
+    private nonisolated static func integer(_ value: Any?) -> Int? {
         number(value).flatMap { $0 < Double(Int.max) ? Int(exactly: $0) : nil }
     }
 }

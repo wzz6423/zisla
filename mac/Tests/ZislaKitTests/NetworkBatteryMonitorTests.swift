@@ -5,6 +5,11 @@ import Testing
 
 struct NetworkBatteryMonitorTests {
     @Test
+    func periodicRefreshUsesThreeMinuteCadence() {
+        #expect(NetworkBatteryMonitor.refreshInterval == .seconds(180))
+    }
+
+    @Test
     func parsesConnectedBluetoothBatteryDevices() throws {
         let data = try #require(bluetoothFixture.data(using: .utf8))
         let devices = NetworkBatteryMonitor.devices(

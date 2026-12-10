@@ -51,6 +51,10 @@ public actor DownloadService {
     private let bilibiliDownloader: any BilibiliDownloading
     private let browserCookieSourceProvider: @Sendable () -> [DownloadBrowserCookieSource]
     private let browserCookieDirectoryAccess: @Sendable (URL) throws -> Void
+    private let maximumConcurrentOperations: Int
+    private var runningOperationIDs: Set<UUID> = []
+    private(set) var waitingOperationIDs: [UUID] = []
+    private var waitingOperations: [UUID: CheckedContinuation<Void, Error>] = [:]
     private var activeTaskIDs: Set<UUID> = []
     private var activeProcesses: [UUID: ProcessBox] = [:]
     private var activeNativeDownloadTasks: [UUID: Task<[DownloadedMediaComponent], Error>] = [:]
@@ -71,7 +75,8 @@ public actor DownloadService {
         },
         browserCookieDirectoryAccess: @escaping @Sendable (URL) throws -> Void = {
             _ = try FileManager.default.contentsOfDirectory(atPath: $0.path)
-        }
+        },
+        maximumConcurrentOperations: Int = 3
     ) {
         self.resolver = resolver
         self.temporaryRootDirectory = temporaryRootDirectory.standardizedFileURL
@@ -79,6 +84,7 @@ public actor DownloadService {
         self.bilibiliDownloader = bilibiliDownloader
         self.browserCookieSourceProvider = browserCookieSourceProvider
         self.browserCookieDirectoryAccess = browserCookieDirectoryAccess
+        self.maximumConcurrentOperations = max(1, maximumConcurrentOperations)
     }
 
     public func availableBrowserCookieSources() -> [DownloadBrowserCookieSource] {
@@ -101,6 +107,10 @@ public actor DownloadService {
         guard let url = HTTPURLParser.url(from: urlString) else {
             throw DownloadRequestError.unsupportedURL
         }
+        let operationID = UUID()
+        try await acquireOperationSlot(operationID)
+        defer { releaseOperationSlot(operationID) }
+        try Task.checkCancellation()
 
         let tools = try resolver.resolve()
         let probeDirectory = temporaryRootDirectory
@@ -224,7 +234,11 @@ public actor DownloadService {
             activeProcesses.removeValue(forKey: taskID)
             explicitlyCancelledTasks.remove(taskID)
             activeTaskIDs.remove(taskID)
+            releaseOperationSlot(taskID)
         }
+
+        try await acquireOperationSlot(taskID)
+        try throwIfCancelled(taskID: taskID)
 
         let fileManager = FileManager.default
         let taskTemporaryDirectory = temporaryRootDirectory
@@ -759,6 +773,7 @@ public actor DownloadService {
     public func cancel(taskID: UUID) {
         guard activeTaskIDs.contains(taskID) else { return }
         explicitlyCancelledTasks.insert(taskID)
+        cancelWaitingOperation(taskID)
         activeProcesses[taskID]?.terminate()
         activeNativeDownloadTasks[taskID]?.cancel()
         activeNativeMuxTasks[taskID]?.cancel()
@@ -767,10 +782,41 @@ public actor DownloadService {
     public func cancelAll() {
         for taskID in activeTaskIDs {
             explicitlyCancelledTasks.insert(taskID)
+            cancelWaitingOperation(taskID)
             activeProcesses[taskID]?.terminate()
             activeNativeDownloadTasks[taskID]?.cancel()
             activeNativeMuxTasks[taskID]?.cancel()
         }
+    }
+
+    private func acquireOperationSlot(_ operationID: UUID) async throws {
+        try Task.checkCancellation()
+        if runningOperationIDs.count < maximumConcurrentOperations {
+            runningOperationIDs.insert(operationID)
+            return
+        }
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                waitingOperationIDs.append(operationID)
+                waitingOperations[operationID] = continuation
+            }
+        } onCancel: {
+            Task { await self.cancelWaitingOperation(operationID) }
+        }
+    }
+
+    private func cancelWaitingOperation(_ operationID: UUID) {
+        guard let continuation = waitingOperations.removeValue(forKey: operationID) else { return }
+        waitingOperationIDs.removeAll { $0 == operationID }
+        continuation.resume(throwing: CancellationError())
+    }
+
+    private func releaseOperationSlot(_ operationID: UUID) {
+        guard runningOperationIDs.remove(operationID) != nil else { return }
+        guard !waitingOperationIDs.isEmpty else { return }
+        let nextID = waitingOperationIDs.removeFirst()
+        runningOperationIDs.insert(nextID)
+        waitingOperations.removeValue(forKey: nextID)?.resume()
     }
 
     private func isCancelled(taskID: UUID) -> Bool {
@@ -798,18 +844,31 @@ public actor DownloadService {
     ) async -> String {
         await Task.detached(priority: .utility) {
             var pending = Data()
+            var discardingLine = false
             var diagnostic = BoundedData(limit: 128 * 1_024)
             do {
                 while let chunk = try await fileHandle.read(upToCount: 32 * 1_024), !chunk.isEmpty {
                     diagnostic.append(chunk)
-                    pending.append(chunk)
+                    var remainingChunk = chunk
+                    if discardingLine {
+                        guard let newline = remainingChunk.firstIndex(of: 0x0A) else { continue }
+                        remainingChunk = Data(remainingChunk.suffix(from: remainingChunk.index(after: newline)))
+                        discardingLine = false
+                    }
+                    pending.append(remainingChunk)
                     while let newline = pending.firstIndex(of: 0x0A) {
                         let lineData = pending[..<newline]
                         pending.removeSubrange(...newline)
-                        let line = String(decoding: lineData, as: UTF8.self)
-                        if let event = YTDLPOutputParser.parse(line) {
-                            await collector.accept(event)
+                        if lineData.count <= 128 * 1_024 {
+                            let line = String(decoding: lineData, as: UTF8.self)
+                            if let event = YTDLPOutputParser.parse(line) {
+                                await collector.accept(event)
+                            }
                         }
+                    }
+                    if pending.count > 128 * 1_024 {
+                        pending.removeAll(keepingCapacity: false)
+                        discardingLine = true
                     }
                 }
                 if !pending.isEmpty,

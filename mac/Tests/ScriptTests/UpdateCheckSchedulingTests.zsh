@@ -11,9 +11,11 @@ ruby - "$ROOT" "$TEST_ROOT" <<'RUBY'
 root, temporary_root = ARGV
 source = File.read(File.join(root, 'Sources/Zisla/AppModel.swift'))
 check = source[/^[ \t]*func checkForUpdates\(manual:.*?(?=^[ \t]*func selectSystemMonitor)/m]
-polling = source[/^[ \t]*private func configureUpdatePolling\(enabled:.*?(?=^[ \t]*guard isUpdatePollingEnabled)/m]
+polling = source[/^[ \t]*private func configureUpdatePolling\(enabled:.*?(?=^[ \t]*private func configureVoiceRecordingCleanup)/m]
 abort 'Missing production update entry points' unless check && polling
 resolver = File.read(File.join(root, 'Sources/Zisla/UpdateFeedResolver.swift')).sub("import ZislaCore\n", '')
+configuration = source[/^private struct AutomaticUpdateSettings:.*?(?=^@MainActor)/m]
+abort 'Missing automatic update configuration' unless configuration
 
 support = <<'SWIFT'
 import Foundation
@@ -75,6 +77,7 @@ struct Settings {
     let sparkleUpdateController: SparkleUpdateController? = SparkleUpdateController()
     let updateFeedResolver: UpdateFeedResolver
     var updateState = UpdateState.idle
+    private var appliedAutomaticUpdateSettings: AutomaticUpdateSettings?
     init(gate: LookupGate) {
         updateFeedResolver = UpdateFeedResolver { await gate.load() }
     }
@@ -124,7 +127,7 @@ probe = <<'SWIFT'
 }
 SWIFT
 
-File.write(File.join(temporary_root, 'UpdateSchedulingProbe.swift'), support + check + polling + "  }\n}\n" + resolver + probe)
+File.write(File.join(temporary_root, 'UpdateSchedulingProbe.swift'), "import Foundation\n" + configuration + support + check + polling + "}\n" + resolver + probe)
 RUBY
 
 xcrun swiftc -swift-version 6 -parse-as-library \

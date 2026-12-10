@@ -24,6 +24,13 @@ extension AIActivityDetecting {
 /// Extracts completed token usage from local session logs.
 public protocol AIUsageDetecting {
     func usageSamples() throws -> [AIUsageSample]
+    func usageDidPersist()
+    func configureEnabledProviders(_ providers: Set<AIProvider>)
+}
+
+extension AIUsageDetecting {
+    public func usageDidPersist() {}
+    public func configureEnabledProviders(_ providers: Set<AIProvider>) {}
 }
 
 extension CodexSessionActivityDetector: AIActivityDetecting {}

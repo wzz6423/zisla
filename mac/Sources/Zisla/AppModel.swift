@@ -65,6 +65,12 @@ struct MailComposeRequest: Equatable {
     let recipient: String
 }
 
+private struct AutomaticUpdateSettings: Equatable {
+    let channel: UpdateChannel
+    let checksEnabled: Bool
+    let automaticDownloadEnabled: Bool
+}
+
 @MainActor
 enum BrowserDownloadQuickActionPresenter {
     static func present(
@@ -167,9 +173,9 @@ final class AppModel: ObservableObject {
             case .agenda:
                 refreshAgendaIfEnabled()
             case .quickNotes:
-                Task { await quickNotes.refresh() }
+                if settingsStore.settings.quickNotesEnabled { Task { await quickNotes.refresh() } }
             case .aiMonitor:
-                aiMonitor.loadUsageHistory()
+                if settingsStore.settings.aiProgressEnabled { aiMonitor.loadUsageHistory() }
             default:
                 break
             }
@@ -480,7 +486,6 @@ final class AppModel: ObservableObject {
     private var cancellables: Set<AnyCancellable> = []
     private var weatherTask: Task<Void, Never>?
     private var weatherExpiryTask: Task<Void, Never>?
-    private var updatePollingTask: Task<Void, Never>?
     private let updateFeedResolver = UpdateFeedResolver {
         UpdateFeedPreference(countryCode: await AppModel.countryCodeForCurrentIP())
     }
@@ -510,7 +515,7 @@ final class AppModel: ObservableObject {
     private var hasLoadedMail = false
     private var knownMailMessageIDs: Set<String> = []
     private var lastActivityNoticeDisplayDuration: ActivityNoticeDisplayDuration?
-    private var isUpdatePollingEnabled = false
+    private var appliedAutomaticUpdateSettings: AutomaticUpdateSettings?
     private let mediaNoticeIDs: Set<String> = [
         "media-active-left",
         "media-active-right",
@@ -559,7 +564,6 @@ final class AppModel: ObservableObject {
         aiAgent.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         managedTools.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled)
         Task { await downloadService.setNetworkProxy(url: networkProxyURL, enabled: networkProxyEnabled) }
-        startInstalledApplicationCatalog()
         sharingPickerDelegate.onCompletion = { [weak self] picker in
             self?.sharingPickerDidComplete(picker)
         }
@@ -624,7 +628,9 @@ final class AppModel: ObservableObject {
             }
             .store(in: &cancellables)
         let recordActivity: DailyBriefingActivityHandler = { [weak self] activity, count, seconds, date in
-            self?.dailyBriefing.recordActivity(activity, count: count, focusSeconds: seconds, at: date)
+            guard let self else { return }
+            self.userCare.recordInteraction()
+            self.dailyBriefing.recordActivity(activity, count: count, focusSeconds: seconds, at: date)
         }
         shelf.onDailyBriefingActivity = recordActivity
         pomodoro.onDailyBriefingActivity = recordActivity
@@ -815,6 +821,20 @@ final class AppModel: ObservableObject {
                 }
             }
             .store(in: &cancellables)
+
+        Publishers.MergeMany(
+            systemMonitor.$snapshot.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            media.$snapshot.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
+                .map { _ in () }.eraseToAnyPublisher(),
+            NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+                .map { _ in () }.eraseToAnyPublisher()
+        )
+        .throttle(for: .seconds(30), scheduler: RunLoop.main, latest: true)
+        .sink { [weak self] _ in
+            Task { @MainActor [weak self] in self?.dailyBriefing.recordObservation() }
+        }
+        .store(in: &cancellables)
 
         media.$snapshot
             .sink { [weak self] snapshot in
@@ -1116,7 +1136,6 @@ final class AppModel: ObservableObject {
         weatherTask?.cancel()
         weatherExpiryTask?.cancel()
         weatherExpiryTask = nil
-        updatePollingTask?.cancel()
         updateFeedResolver.cancel()
         voiceRecordingCleanupTask?.cancel()
         voiceRecordingCleanupTask = nil
@@ -1157,6 +1176,8 @@ final class AppModel: ObservableObject {
         aiMonitor.stop()
         scriptStatusMonitor.setEnabled(false)
         aiAgent.stop()
+        InstalledApplicationCatalog.shared.stop()
+        installedApplications.removeAll(keepingCapacity: false)
         media.stop()
         systemAVControls.stop()
         clearHeadphoneTransient()
@@ -3669,7 +3690,8 @@ final class AppModel: ObservableObject {
         clipboardHistory.configureCleanup(policy: settings.clipboardHistoryCleanupPolicy)
         scriptStatusMonitor.setEnabled(true)
         if settings.aiProgressEnabled {
-            aiMonitor.configureAccountBalanceProviders(settings.aiAccountBalanceMonitoredProviders,
+            aiMonitor.configureMonitoredProviders(settings.aiMonitoredProviders)
+            aiMonitor.configureAccountBalanceProviders(settings.aiAccountBalanceMonitoredProviders.intersection(aiMonitor.availableProviders),
                                                        qoderRegions: settings.aiAccountBalanceQoderRegions,
                                                        antigravityGroups: settings.aiAccountBalanceMonitoredAntigravityGroups,
                                                        geminiSources: settings.aiAccountBalanceMonitoredGeminiSources)
@@ -3683,9 +3705,9 @@ final class AppModel: ObservableObject {
             powerAssertions.setAIActivityActive(false)
         }
         accountBalanceNotice.update(balances: aiMonitor.accountBalances, settings: settings, language: languageStore.language)
-        aiAgent.start()
+        aiAgent.start(checksEnabled: settings.updateChecksEnabled)
         syncAIActivityPowerAssertion(aiMonitor.state)
-        if settings.mediaEnabled || settings.dailyBriefing.enabled {
+        if settings.mediaEnabled {
             media.start()
             updateSpectrumMonitoring()
             consumeMediaSnapshot(media.snapshot)
@@ -3700,13 +3722,17 @@ final class AppModel: ObservableObject {
         }
         if !settings.weatherEnabled {
             weatherTask?.cancel()
+            weatherTask = nil
+            weatherExpiryTask?.cancel()
+            weatherExpiryTask = nil
             weatherSnapshotsByLocationID = [:]
+            weatherLocationState = .idle
         }
         systemMonitor.setHistoryRecordingEnabled(
             settings.systemMonitorEnabled && settings.systemMetricsHistoryEnabled
         )
         systemAutoCleanup.apply(settings: settings)
-        if settings.systemMonitorEnabled || settings.dailyBriefing.enabled {
+        if settings.systemMonitorEnabled {
             systemMonitor.start()
         } else {
             systemMonitor.stop()
@@ -3753,7 +3779,7 @@ final class AppModel: ObservableObject {
             browserDownloads.stop()
             clearBrowserDownloadNotices()
         }
-        if settings.lockScreenInfoEnabled || settings.systemMonitorEnabled || settings.dailyBriefing.enabled {
+        if settings.lockScreenInfoEnabled || settings.systemMonitorEnabled {
             battery.start()
         } else {
             battery.stop()
@@ -3791,6 +3817,14 @@ final class AppModel: ObservableObject {
         clipboardMonitor.setEnabled(
             settings.clipboardAssistantEnabled
         )
+        let indexesApplications = settings.clipboardAssistantEnabled
+            && settings.clipboardAssistantEnabledKinds.contains(.app)
+        if indexesApplications {
+            startInstalledApplicationCatalog()
+        } else {
+            InstalledApplicationCatalog.shared.stop()
+            installedApplications.removeAll(keepingCapacity: false)
+        }
         clipboardHistory.setImageRecognitionEnabled(settings.clipboardHistoryEnabled)
         clipboardPasteQueue.setEnabled(settings.clipboardPasteQueueEnabled)
         clipboardHistoryMonitor.setEnabled(
@@ -3877,36 +3911,33 @@ final class AppModel: ObservableObject {
     }
 
     private func configureUpdatePolling(enabled: Bool) {
-        if enabled {
-            checkForUpdates(manual: false)
-        } else {
+        let settings = settingsStore.settings
+        let configuration = AutomaticUpdateSettings(
+            channel: settings.updateChannel,
+            checksEnabled: enabled,
+            automaticDownloadEnabled: settings.automaticDownloadEnabled
+        )
+        guard appliedAutomaticUpdateSettings != configuration else { return }
+        appliedAutomaticUpdateSettings = configuration
+
+        guard enabled else {
             updateFeedResolver.cancelAutomaticConfiguration()
             _ = sparkleUpdateController?.configure(
-                channel: settingsStore.settings.updateChannel,
+                channel: settings.updateChannel,
                 checksEnabled: false,
-                automaticDownloadEnabled: settingsStore.settings.automaticDownloadEnabled,
+                automaticDownloadEnabled: settings.automaticDownloadEnabled,
                 feedPreference: updateFeedResolver.preference ?? .giteeFirst
             ) == true
-        }
-        guard isUpdatePollingEnabled != enabled else { return }
-        isUpdatePollingEnabled = enabled
-        updatePollingTask?.cancel()
-        updatePollingTask = nil
-        guard enabled else {
             return
         }
-
-        updatePollingTask = Task { [weak self] in
-            while !Task.isCancelled {
-                guard let self else { return }
-                await self.aiAgent.refreshCLIs()
-                guard !Task.isCancelled else { return }
-                do {
-                    try await Task.sleep(for: .seconds(600))
-                } catch {
-                    return
-                }
-            }
+        updateFeedResolver.resolve(manual: false) { [weak self] preference in
+            guard let self, self.appliedAutomaticUpdateSettings == configuration else { return }
+            _ = self.sparkleUpdateController?.configure(
+                channel: configuration.channel,
+                checksEnabled: configuration.checksEnabled,
+                automaticDownloadEnabled: configuration.automaticDownloadEnabled,
+                feedPreference: preference
+            )
         }
     }
 

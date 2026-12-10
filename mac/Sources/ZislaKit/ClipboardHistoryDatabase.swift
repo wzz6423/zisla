@@ -712,23 +712,12 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
         limit: Int
     ) throws -> ClipboardHistoryPage {
         let query = queryClause(scope: scope, searchText: searchText, category: category)
-        let countStatement = try prepare(
-            "SELECT COUNT(*) FROM clipboard_history\(query.sql)",
-            on: database
-        )
-        defer { sqlite3_finalize(countStatement) }
-        try bind(query.values, to: countStatement, database: database)
-        guard sqlite3_step(countStatement) == SQLITE_ROW else {
-            throw ClipboardHistoryDatabaseError(
-                message: SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法统计剪贴板记录"))
-            )
-        }
-        let totalCount = Int(sqlite3_column_int64(countStatement, 0))
-        let categoryCounts = try readCategoryCounts(
+        let counts = try readCategoryCounts(
             from: database,
             scope: scope,
             searchText: searchText
         )
+        let totalCount = category == .all ? counts.totalCount : counts.categories[category, default: 0]
         let order: String
         switch grouping {
         case .none:
@@ -769,7 +758,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
                 return ClipboardHistoryPage(
                     items: items,
                     totalCount: totalCount,
-                    categoryCounts: categoryCounts
+                    categoryCounts: counts.categories
                 )
             default:
                 throw ClipboardHistoryDatabaseError(
@@ -783,18 +772,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
         from database: OpaquePointer,
         limit: Int
     ) throws -> ClipboardHistoryPage {
-        let countStatement = try prepare(
-            "SELECT COUNT(*) FROM clipboard_history",
-            on: database
-        )
-        defer { sqlite3_finalize(countStatement) }
-        guard sqlite3_step(countStatement) == SQLITE_ROW else {
-            throw ClipboardHistoryDatabaseError(
-                message: SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法统计剪贴板记录"))
-            )
-        }
-        let totalCount = Int(sqlite3_column_int64(countStatement, 0))
-        let categoryCounts = try readCategoryCounts(
+        let counts = try readCategoryCounts(
             from: database,
             scope: .all,
             searchText: ""
@@ -829,8 +807,8 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
             case SQLITE_DONE:
                 return ClipboardHistoryPage(
                     items: items,
-                    totalCount: totalCount,
-                    categoryCounts: categoryCounts
+                    totalCount: counts.totalCount,
+                    categoryCounts: counts.categories
                 )
             default:
                 throw ClipboardHistoryDatabaseError(
@@ -844,7 +822,7 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
         from database: OpaquePointer,
         scope: ClipboardHistoryScope,
         searchText: String
-    ) throws -> [FileShelfCategory: Int] {
+    ) throws -> (totalCount: Int, categories: [FileShelfCategory: Int]) {
         let query = queryClause(scope: scope, searchText: searchText, category: .all)
         let statement = try prepare(
             """
@@ -858,16 +836,19 @@ final class ClipboardHistoryDatabase: @unchecked Sendable {
         defer { sqlite3_finalize(statement) }
         try bind(query.values, to: statement, database: database)
 
+        var totalCount = 0
         var counts: [FileShelfCategory: Int] = [:]
         while true {
             switch sqlite3_step(statement) {
             case SQLITE_ROW:
+                let count = Int(sqlite3_column_int64(statement, 1))
+                totalCount += count
                 if let rawValue = textColumn(statement, index: 0),
                    let category = FileShelfCategory(rawValue: rawValue) {
-                    counts[category] = Int(sqlite3_column_int64(statement, 1))
+                    counts[category] = count
                 }
             case SQLITE_DONE:
-                return counts
+                return (totalCount, counts)
             default:
                 throw ClipboardHistoryDatabaseError(
                     message: SQLiteErrorMessage.string(for: database, fallback: AppLocalization.text("无法统计剪贴板分类"))

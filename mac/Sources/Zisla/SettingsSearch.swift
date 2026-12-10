@@ -240,6 +240,7 @@ enum SettingsSearchIndex {
         rows(.recording, ["恢复默认快捷键"])
 
         rows(.ai, ["低额度提醒", "收起态额度样式", "AI 任务结果扫光"])
+        entry(.ai, "活动与用量监控", anchor: .group("活动与用量监控"))
         if supportsCustomIsland {
             entry(.ai, "常驻额度信息", anchor: .row("常驻额度信息"), keywords: ["其他位置常驻额度"])
         }

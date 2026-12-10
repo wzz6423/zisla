@@ -659,7 +659,7 @@ struct CalendarMeetingServiceTests {
         #expect(fixture.store.queries.count == 1)
         #expect(fixture.store.queries[0].duration == 86_400)
         #expect(fixture.timer?.timeInterval == 60)
-        #expect(fixture.timer?.tolerance == 10)
+        #expect(fixture.timer?.tolerance == 18)
         fixture.timer?.fire()
         fixture.callbacks.deliver()
         await service.pendingMeetingRefresh?.value

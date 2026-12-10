@@ -108,6 +108,7 @@ public final class MailService: ObservableObject {
     private var pollingTask: Task<Void, Never>?
     private var selectedAccountNames: Set<String> = []
     private var refreshGeneration: UInt64 = 0
+    private var lifecycleGeneration: UInt64 = 0
     private var messageOffset = 0
     private let pageSize = 10
 
@@ -156,10 +157,6 @@ public final class MailService: ObservableObject {
         selectedAccountNames = accountNames
         guard pollingTask == nil || didChangeSelection else { return }
         stop()
-        if didChangeSelection {
-            messageOffset = 0
-            canLoadMore = false
-        }
         pollingTask = Task { [weak self, sleepBetweenPolls] in
             while !Task.isCancelled {
                 await self?.refresh(checkForNewMail: false)
@@ -174,9 +171,14 @@ public final class MailService: ObservableObject {
 
     public func stop() {
         refreshGeneration &+= 1
+        lifecycleGeneration &+= 1
         pollingTask?.cancel()
         pollingTask = nil
         isLoading = false
+        messages = []
+        accounts = []
+        messageOffset = 0
+        canLoadMore = false
     }
 
     public func refresh(checkForNewMail: Bool = true) async {
@@ -584,7 +586,11 @@ public final class MailService: ObservableObject {
         guard mailRunning() else {
             return .failed(Self.mailUnavailableMessage(isRunning: false) ?? AppLocalization.text("Mail.app 当前未运行"))
         }
+        let lifecycle = lifecycleGeneration
         return await mutationQueue.enqueue { [self] in
+            guard lifecycle == lifecycleGeneration else {
+                return .failed(AppLocalization.text("已取消操作"))
+            }
             let generation = refreshGeneration
             let result = await self.commandRunner(script, false)
             let shouldRefresh: Bool
@@ -594,7 +600,7 @@ public final class MailService: ObservableObject {
             case .failure:
                 shouldRefresh = refreshOnFailure
             }
-            if shouldRefresh, generation == refreshGeneration {
+            if shouldRefresh, generation == refreshGeneration, lifecycle == lifecycleGeneration {
                 if case .success = result, !markReadIDs.isEmpty { setReadLocally(markReadIDs, isRead: true) }
                 refreshGeneration &+= 1
                 isLoading = false

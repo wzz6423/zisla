@@ -3916,14 +3916,12 @@ public final class SystemMonitorService: ObservableObject {
         let generation = historyGeneration
         let records = await withCheckedContinuation { continuation in
             historyQueue.async {
-                continuation.resume(returning: store.records)
+                continuation.resume(returning: store.records(since: range.startDate(relativeTo: now), through: now))
             }
         }
         let sections = await Task.detached(priority: .utility) {
             SystemMetricsHistorySeriesBuilder.sections(
-                records: records,
-                range: range,
-                now: now,
+                sortedRecords: records,
                 maximumPoints: maximumPoints
             )
         }.value

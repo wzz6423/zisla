@@ -223,7 +223,7 @@ struct CalendarServiceEnvironment {
         Task { @MainActor in action() }
     }
     var makeTimer: (@escaping @Sendable () -> Void) -> Timer = { action in
-        Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in action() }
+        Timer.scheduledTimer(withTimeInterval: 180, repeats: true) { _ in action() }
     }
     var sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     var authorizationPromptHost: () -> NSWindow? = { WindowPlacement.authorizationPromptHost() }
@@ -384,7 +384,8 @@ public final class CalendarService: ObservableObject {
                 self.refreshMeetings()
             }
         }
-        meetingRefreshTimer?.tolerance = 10
+        meetingRefreshTimer?.fireDate = Date(timeIntervalSinceNow: 120)
+        meetingRefreshTimer?.tolerance = 18
         refreshMeetings()
     }
 
@@ -514,10 +515,10 @@ public final class CalendarService: ObservableObject {
         }
     }
 
-    /// Returns true if the calendar data is stale (older than 60 seconds or never loaded).
+    /// Returns true if the calendar data is stale (older than three minutes or never loaded).
     public var isDataStale: Bool {
         guard let lastRefreshFinishedAt else { return true }
-        return Date().timeIntervalSince(lastRefreshFinishedAt) > 60
+        return environment.now().timeIntervalSince(lastRefreshFinishedAt) > 180
     }
 
     public func events(on day: Date, calendar: Calendar = .current) -> [CalendarEventSnapshot] {
@@ -734,7 +735,7 @@ public final class CalendarService: ObservableObject {
         events = Self.preparedAgendaItems(authorizedItems)
         self.errorDescription = errorDescription
         if errorDescription == nil {
-            lastRefreshFinishedAt = Date()
+            lastRefreshFinishedAt = environment.now()
         }
     }
 

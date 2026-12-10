@@ -197,6 +197,160 @@ struct LyricsServiceTests {
 
 @Suite(.serialized)
 struct LyricsServiceArtistMetadataTests {
+    @Test
+    func memoryCacheEvictsTheLeastRecentlyUsedTrackWithoutChangingLyrics() async throws {
+        let recorder = LyricsLookupRecorder()
+        let session = makeStubSession()
+        defer { session.invalidateAndCancel() }
+        let service = LyricsService(session: session, cacheDirectory: nil, localLookup: { title, _, _ in
+            await recorder.lookup(title)
+        }, maximumMemoryEntries: 2)
+        for title in ["A", "B", "A", "C", "A", "B"] {
+            let result = await service.lyrics(title: title, artist: "Fixture", duration: 100)
+            #expect(result.lyrics?.lines.first?.text == title)
+        }
+        #expect(await recorder.titles == ["A", "B", "C", "B"])
+    }
+
+    @Test
+    func oversizedLocalLyricsRemainAvailableWithoutEnteringTheCache() async {
+        let recorder = LyricsLookupRecorder()
+        let session = makeStubSession()
+        defer { session.invalidateAndCancel() }
+        let text = String(repeating: "x", count: 512 * 1_024 + 1)
+        let service = LyricsService(session: session, cacheDirectory: nil, localLookup: { title, _, _ in
+            _ = await recorder.lookup(title)
+            return .init(lyrics: SyncedLyrics(lines: [.init(time: 1, text: text)]), artistName: "Fixture")
+        })
+        for _ in 0..<2 {
+            let result = await service.lyrics(title: "Huge", artist: "Fixture", duration: 100)
+            #expect(result.lyrics?.lines.first?.text == text)
+        }
+        #expect(await recorder.titles == ["Huge", "Huge"])
+    }
+
+    @Test
+    func diskCacheRetainsItsConfiguredCapacityAndRejectsOversizedEntries() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("lyrics-bounded-disk-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let recorder = LyricsLookupRecorder()
+        let session = makeStubSession()
+        defer { session.invalidateAndCancel() }
+        let service = LyricsService(session: session, cacheDirectory: directory, localLookup: { title, _, _ in
+            await recorder.lookup(title)
+        }, maximumMemoryEntries: 1, maximumDiskEntries: 2)
+        for title in ["A", "B", "C"] {
+            _ = await service.lyrics(title: title, artist: "Fixture", duration: 100)
+            let key = LyricsService.cacheKey(title: title, artist: "Fixture", duration: 100)
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: title == "A" ? 1 : 2)],
+                                                   ofItemAtPath: directory.appendingPathComponent("\(key).json").path)
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).count == 2)
+        let key = LyricsService.cacheKey(title: "Huge", artist: "Fixture", duration: 100)
+        try Data(repeating: 0x20, count: 512 * 1_024 + 1).write(to: directory.appendingPathComponent("\(key).json"))
+        let cold = LyricsService(session: session, cacheDirectory: directory, localLookup: { title, _, _ in
+            await recorder.lookup(title)
+        }, maximumDiskEntries: 2)
+        let recovered = await cold.lyrics(title: "Huge", artist: "Fixture", duration: 100)
+        #expect(recovered.lyrics?.lines.first?.text == "Huge")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).count == 2)
+    }
+
+    @Test
+    @available(macOS 26.0, *)
+    func concurrentLyricsLookupsShareTheSameLocalAndNetworkWork() async {
+        let recorder = LyricsLookupRecorder(blocked: true)
+        let session = makeStubSession()
+        defer { session.invalidateAndCancel() }
+        let service = LyricsService(session: session, cacheDirectory: nil, localLookup: { title, _, _ in
+            await recorder.lookup(title)
+        })
+        let tasks = await startLyricsLookups(service: service)
+        await recorder.release()
+        for task in tasks { #expect(await task.value.lyrics?.lines.first?.text == "Shared") }
+        #expect(await recorder.titles == ["Shared"])
+    }
+
+    @Test
+    func cancellingTheLastLyricsWaiterCancelsSharedLookupButAnotherWaiterKeepsItAlive() async {
+        let recorder = LyricsLookupRecorder(blocked: true)
+        let session = makeStubSession()
+        defer { session.invalidateAndCancel() }
+        let service = LyricsService(session: session, cacheDirectory: nil, localLookup: { title, _, _ in
+            await recorder.lookup(title)
+        })
+
+        let first = Task { await service.lyrics(title: "Cancelled", artist: "Fixture", duration: 100) }
+        await recorder.waitUntilCalled()
+        first.cancel()
+        _ = await first.value
+        await recorder.release()
+        let retry = await service.lyrics(title: "Cancelled", artist: "Fixture", duration: 100)
+        #expect(retry.lyrics?.lines.first?.text == "Cancelled")
+        #expect(await recorder.titles == ["Cancelled", "Cancelled"])
+
+        let sharedRecorder = LyricsLookupRecorder(blocked: true)
+        let sharedService = LyricsService(session: session, cacheDirectory: nil, localLookup: { title, _, _ in
+            await sharedRecorder.lookup(title)
+        })
+        let kept = Task { await sharedService.lyrics(title: "Shared Cancel", artist: "Fixture", duration: 100) }
+        await sharedRecorder.waitUntilCalled()
+        let cancelled = Task { await sharedService.lyrics(title: "Shared Cancel", artist: "Fixture", duration: 100) }
+        for _ in 0..<8 { await Task.yield() }
+        cancelled.cancel()
+        _ = await cancelled.value
+        await sharedRecorder.release()
+        #expect((await kept.value).lyrics?.lines.first?.text == "Shared Cancel")
+        #expect(await sharedRecorder.titles == ["Shared Cancel"])
+    }
+
+    @Test
+    func lateCancelledLookupCannotRemoveItsReplacementOrCacheItsResult() async {
+        let gate = LyricsLookupGate()
+        let session = makeStubSession()
+        defer { session.invalidateAndCancel() }
+        let service = LyricsService(session: session, cacheDirectory: nil, localLookup: { title, _, _ in
+            await gate.lookup(title)
+        })
+
+        let cancelled = Task { await service.lyrics(title: "Replacement", artist: "Fixture", duration: 100) }
+        await gate.waitForCalls(1)
+        cancelled.cancel()
+        #expect((await cancelled.value).lyrics == nil)
+
+        let replacement = Task { await service.lyrics(title: "Replacement", artist: "Fixture", duration: 100) }
+        await gate.waitForCalls(2)
+        await gate.release(0)
+        let coalesced = Task { await service.lyrics(title: "Replacement", artist: "Fixture", duration: 100) }
+        #expect(await gate.keepsCallCount(2), "A late completion must not evict the replacement request")
+        await gate.release(1)
+        #expect((await replacement.value).lyrics?.lines.first?.text == "Replacement")
+        #expect((await coalesced.value).lyrics?.lines.first?.text == "Replacement")
+        #expect(await gate.callCount == 2)
+        let cached = await service.lyrics(title: "Replacement", artist: "Fixture", duration: 100)
+        #expect(cached.lyrics?.lines.first?.text == "Replacement")
+        #expect(await gate.callCount == 2)
+    }
+
+    @Test
+    func oversizedSearchResponseFallsBackWithoutCachingTruncatedLyrics() async {
+        LyricsServiceStubURLProtocol.reset()
+        defer { LyricsServiceStubURLProtocol.reset() }
+        LyricsServiceStubURLProtocol.responsesByPath = [
+            "/api/search": (200, Data(repeating: 0x20, count: 1_024 * 1_024 + 1)),
+            "/api/cloudsearch/pc": (503, Data()), "/r.s": (503, Data()),
+            "/search": (503, Data()), "/soso/fcgi-bin/search_for_qq_cp": (503, Data()),
+        ]
+        let session = makeStubSession()
+        defer { session.invalidateAndCancel() }
+        let service = makeService(session: session)
+        for _ in 0..<2 {
+            let result = await service.lyrics(title: "Fixture", artist: "Artist", duration: 100)
+            #expect(result.lyrics == nil)
+        }
+        #expect(LyricsServiceStubURLProtocol.requestedPaths().filter { $0 == "/api/search" }.count == 2)
+    }
+
     private func makeService(
         session: URLSession,
         cacheDirectory: URL? = nil,
@@ -660,6 +814,61 @@ struct LyricsServiceArtistMetadataTests {
             "/api/search", "/api/cloudsearch/pc", "/r.s", "/search", "/soso/fcgi-bin/search_for_qq_cp",
         ]))
     }
+}
+
+private actor LyricsLookupRecorder {
+    private(set) var titles: [String] = []
+    private var blocked: Bool
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    init(blocked: Bool = false) { self.blocked = blocked }
+
+    func lookup(_ title: String) async -> LyricsSearchResult {
+        titles.append(title)
+        while blocked && !Task.isCancelled { await Task.yield() }
+        return .init(lyrics: SyncedLyrics(lines: [.init(time: 1, text: title)]), artistName: "Fixture")
+    }
+
+    func waitUntilCalled() async {
+        while titles.isEmpty { await Task.yield() }
+    }
+
+    func release() {
+        blocked = false
+        continuation?.resume()
+        continuation = nil
+    }
+}
+
+private actor LyricsLookupGate {
+    private var continuations: [Int: CheckedContinuation<Void, Never>] = [:]
+    private(set) var callCount = 0
+
+    func lookup(_ title: String) async -> LyricsSearchResult {
+        let index = callCount
+        callCount += 1
+        await withCheckedContinuation { continuations[index] = $0 }
+        return .init(lyrics: SyncedLyrics(lines: [.init(time: 1, text: title)]), artistName: "Fixture")
+    }
+
+    func waitForCalls(_ count: Int) async {
+        while callCount < count { await Task.yield() }
+    }
+
+    func release(_ index: Int) { continuations.removeValue(forKey: index)?.resume() }
+
+    func keepsCallCount(_ count: Int) async -> Bool {
+        for _ in 0..<64 {
+            if callCount != count { return false }
+            await Task.yield()
+        }
+        return callCount == count
+    }
+}
+
+@available(macOS 26.0, *)
+private func startLyricsLookups(service: isolated LyricsService) -> [Task<LyricsSearchResult, Never>] {
+    (0..<16).map { _ in Task.immediate { await service.lyrics(title: "Shared", artist: "Fixture", duration: 100) } }
 }
 
 private final class LyricsServiceStubURLProtocol: URLProtocol, @unchecked Sendable {

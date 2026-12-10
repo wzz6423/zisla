@@ -171,6 +171,7 @@
 /* Settings - AI */
 "AI 监控" = "Giám sát AI";
 "AI 进度与用量" = "Tiến độ và Sử dụng AI";
+"活动与用量监控" = "Giám sát hoạt động và mức dùng";
 "汇总桌面端与 CLI 工具的运行状态" = "Tóm tắt trạng thái desktop và công cụ CLI đang chạy";
 "语音输入" = "Nhập Giọng nói";
 "开启后可通过全局快捷键触发语音输入" = "Bật nhập giọng nói qua phím tắt toàn cục";

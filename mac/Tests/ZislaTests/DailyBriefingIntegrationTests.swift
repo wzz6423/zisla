@@ -8,6 +8,18 @@ import ZislaKit
 @Suite(.serialized)
 @MainActor
 struct DailyBriefingIntegrationTests {
+    @Test
+    func nextScheduledExportUsesLocalWallClockAndAdvancesAfterTheConfiguredTime() {
+        let calendar = DailyBriefingDay.calendar
+        let settings = DailyBriefingSettings(enabled: true, minuteOfDay: 22 * 60 + 15)
+        let morning = calendar.date(from: DateComponents(year: 2026, month: 11, day: 4, hour: 9))!
+        let late = calendar.date(from: DateComponents(year: 2026, month: 11, day: 4, hour: 23))!
+        #expect(DailyBriefingController.nextExportDate(after: morning, settings: settings, calendar: calendar)
+                == settings.exportDate(on: morning, calendar: calendar))
+        #expect(DailyBriefingController.nextExportDate(after: late, settings: settings, calendar: calendar)
+                == settings.exportDate(on: calendar.date(byAdding: .day, value: 1, to: late)!, calendar: calendar))
+    }
+
     private func temporaryDirectory() throws -> URL {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-briefing-integration-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
