@@ -8,6 +8,11 @@ import Testing
 @MainActor
 struct AudioOutputDeviceServiceTests {
     @Test
+    func headphoneBatteryRefreshUsesThreeMinuteCadence() {
+        #expect(AudioOutputDeviceService.batteryRefreshInterval == .seconds(180))
+    }
+
+    @Test
     func recognizesCommonHeadphoneNames() {
         #expect(AudioOutputDevice(id: 1, name: "AirPods Pro", isBluetoothAudio: true).isHeadphones)
         #expect(AudioOutputDevice(id: 2, name: "Beats Studio Buds", isBluetoothAudio: true).isHeadphones)

@@ -43,6 +43,48 @@ struct DailyBriefingStoreTests {
     }
 
     @Test
+    func explicitEventIntervalsCrossHoursButAResumedObservationDoesNotFillTheBreak() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("history.json")
+        let store = DailyBriefingStore(fileURL: file)
+        let start = calendar.date(from: DateComponents(year: 2026, month: 11, day: 4, hour: 23, minute: 55))!
+        try await store.observe(observation(start), calendar: calendar)
+        try await store.observe(observation(start.addingTimeInterval(600), active: false), calendar: calendar, continuingPrevious: true)
+        try await store.suspend()
+        try await store.observe(observation(start.addingTimeInterval(7_200)), calendar: calendar)
+        let restored = DailyBriefingStore(fileURL: file)
+        let beforeMidnight = try await restored.day(at: start, calendar: calendar)
+        let afterMidnight = try await restored.day(at: start.addingTimeInterval(600), calendar: calendar)
+        #expect(beforeMidnight.activeSeconds == 300)
+        #expect(beforeMidnight.hourlySeconds[23] == 300)
+        #expect(afterMidnight.activeSeconds == 300)
+        #expect(afterMidnight.hourlySeconds[0] == 300)
+        #expect(afterMidnight.hourlySeconds[1] == 0)
+    }
+
+    @Test
+    func failedExpansionBatchCanRetryWithoutCountingCommittedPrefixesTwice() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let folder = directory.appendingPathComponent("archive")
+        let file = folder.appendingPathComponent("history.json")
+        let store = DailyBriefingStore(fileURL: file)
+        let date = calendar.date(from: DateComponents(year: 2026, month: 11, day: 4, hour: 9))!
+        try await store.recordExpansions([date], calendar: calendar)
+        let backup = directory.appendingPathComponent("backup")
+        try FileManager.default.moveItem(at: folder, to: backup)
+        try Data("blocked".utf8).write(to: folder)
+        await #expect(throws: (any Error).self) { try await store.recordExpansions([date, date], calendar: calendar) }
+        #expect(try await store.day(at: date, calendar: calendar).expansionCount == 1)
+        try FileManager.default.removeItem(at: folder)
+        try FileManager.default.moveItem(at: backup, to: folder)
+        try await store.recordExpansions([date, date], calendar: calendar)
+        let restored = try await DailyBriefingStore(fileURL: file).day(at: date, calendar: calendar)
+        #expect(restored.expansionCount == 3)
+    }
+
+    @Test
     func suspensionGapsAndInactiveEndpointsDoNotBecomeUsage() async throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

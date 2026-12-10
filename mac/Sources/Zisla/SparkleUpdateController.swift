@@ -453,6 +453,7 @@ final class SparkleUpdateController {
         let wasStarted = didStart
         guard startIfNeeded() else { return false }
         updater.automaticallyChecksForUpdates = checksEnabled
+        updater.updateCheckInterval = 24 * 60 * 60
         updater.automaticallyDownloadsUpdates = checksEnabled && automaticDownloadEnabled
         userDriver.feedPreference = feedPreference
         if wasStarted && didChangeFeed {

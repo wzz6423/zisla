@@ -31,6 +31,24 @@ struct AIStateMonitorActivityDetectorTests {
     }
 
     @Test @MainActor
+    func defaultActivityDetectorsOnlyConstructSelectedProviders() {
+        let claude = AIStateMonitor.defaultActivityDetectors(providers: [.claude])
+        #expect(claude.count == 1 && claude[0] is ClaudeSessionActivityDetector)
+        let cursor = AIStateMonitor.defaultActivityDetectors(providers: [.cursor])
+        #expect(cursor.count == 1 && cursor[0] is CursorSessionActivityDetector)
+    }
+
+    @Test @MainActor
+    func availableProvidersUseOnlyConfiguredFilesystemRootsAndAppPaths() {
+        let home = URL(fileURLWithPath: "/fixtures/home")
+        let existing = Set([home.appendingPathComponent(".codex").path, "/Applications/Claude.app"])
+        let providers = AIStateMonitor.locallyAvailableProviders(home: home, environment: [:]) {
+            existing.contains($0)
+        }
+        #expect(providers == [.codex, .claude])
+    }
+
+    @Test @MainActor
     func defaultUsageRefreshChecksEveryFiveMinutes() {
         #expect(AIStateMonitor.defaultUsageRefreshInterval == 5 * 60)
     }
@@ -340,6 +358,31 @@ struct AIStateMonitorActivityDetectorTests {
     }
 
     @Test @MainActor
+    func usageDetectorsReleaseOnlyPersistedBatches() throws {
+        let directory = monitorTempDirectory("usage-ack")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let timestamp = Date(timeIntervalSince1970: 1_910_000_000)
+        let persisted = CountingUsageDetector(samples: [
+            AIUsageSample(sourceID: "persisted", provider: .claude, timestamp: timestamp,
+                          inputTokens: 12, outputTokens: 4),
+        ])
+        let failed = CountingUsageDetector(samples: [
+            AIUsageSample(sourceID: "not-persisted", provider: .claude, timestamp: timestamp,
+                          inputTokens: 8, outputTokens: 2),
+        ], fails: true)
+        let empty = CountingUsageDetector()
+        let monitor = AIStateMonitor(directoryURL: directory, activityDetectors: [],
+                                     usageDetectors: [persisted, failed, empty], now: { timestamp })
+
+        monitor.reload()
+
+        #expect(persisted.persistedCount == 1)
+        #expect(failed.persistedCount == 0)
+        #expect(empty.persistedCount == 1)
+        #expect(try AIStateRepository(directoryURL: directory).load().usageSamples.reduce(0) { $0 + $1.totalTokens } == 16)
+    }
+
+    @Test @MainActor
     func activityFileChangeRefreshesOnlyItsDetectorAndPreservesOtherTasks() async throws {
         let directory = monitorTempDirectory("targeted-log-watch")
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -448,6 +491,7 @@ struct AIStateMonitorActivityDetectorTests {
             (try? repository.load().usageSamples.reduce(0) { $0 + $1.totalTokens }) == 15
         })
         #expect(usage.callCount == 1)
+        #expect(usage.persistedCount == 1)
         #expect(monitor.state.usageSamples.isEmpty && monitor.usageHistoryState == .idle)
     }
 
@@ -900,15 +944,20 @@ private final class MutableActivityDetector: AIActivityDetecting, @unchecked Sen
 final class CountingUsageDetector: AIUsageDetecting {
     private let lock = NSLock()
     private var calls = 0
+    private var persisted = 0
     private let samples: [AIUsageSample]
+    private let fails: Bool
 
-    init(samples: [AIUsageSample] = []) {
+    init(samples: [AIUsageSample] = [], fails: Bool = false) {
         self.samples = samples
+        self.fails = fails
     }
 
     var callCount: Int {
         lock.withLock { calls }
     }
+
+    var persistedCount: Int { lock.withLock { persisted } }
 
     func reset() {
         lock.withLock { calls = 0 }
@@ -916,8 +965,11 @@ final class CountingUsageDetector: AIUsageDetecting {
 
     func usageSamples() throws -> [AIUsageSample] {
         lock.withLock { calls += 1 }
+        if fails { throw CocoaError(.fileReadCorruptFile) }
         return samples
     }
+
+    func usageDidPersist() { lock.withLock { persisted += 1 } }
 }
 
 @MainActor

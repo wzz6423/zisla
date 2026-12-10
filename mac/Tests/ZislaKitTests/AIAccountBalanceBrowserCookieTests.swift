@@ -198,6 +198,24 @@ struct AIAccountBalanceBrowserCookieTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: temporary.path).isEmpty)
     }
 
+    @Test func chromiumSnapshotReadsSafeStorageOnceAndDoesNotReuseItAcrossReads() throws {
+        let fixture = try BalanceBrowserFixture()
+        defer { fixture.remove() }
+        let database = try fixture.chromium()
+        try fixture.insertChrome(database, host: ".qoder.com", name: "first", encrypted: Data(base64Encoded: encrypted)!)
+        try fixture.insertChrome(database, host: ".qoder.com", name: "second", encrypted: Data(base64Encoded: encrypted)!)
+        let count = BrowserCookieKeychainCounter()
+        let reader = AIAccountBalanceBrowserCookieReader(temporaryDirectory: fixture.root, now: { [now] in now }, keychainRead: { _, _ in
+            count.record()
+            return Data("fixture-cookie-password".utf8)
+        })
+        let source = AIAccountBalanceBrowserCookieSource(browser: .chrome, databaseURL: database, keychainAccount: "Chrome")
+        #expect(try reader.header(from: source, website: .qoder) == "first=fixture-imported; second=fixture-imported")
+        #expect(count.value == 1)
+        #expect(try reader.header(from: source, website: .qoder) == "first=fixture-imported; second=fixture-imported")
+        #expect(count.value == 2, "A later import must observe current credentials instead of keeping secret material in a persistent cache")
+    }
+
     @Test func independentLegacyCryptoFixtureAndDomainHashMismatchFailClosed() throws {
         let fixture = try BalanceBrowserFixture()
         defer { fixture.remove() }
@@ -682,6 +700,13 @@ struct AIAccountBalanceBrowserCookieTests {
         for _ in 0..<count { page += record }
         return Data(Array("cook".utf8) + integer(1, bigEndian: true) + integer(UInt32(page.count), bigEndian: true) + page)
     }
+}
+
+private final class BrowserCookieKeychainCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func record() { lock.withLock { count += 1 } }
+    var value: Int { lock.withLock { count } }
 }
 
 private struct BalanceBrowserFixture: @unchecked Sendable {

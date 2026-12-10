@@ -171,6 +171,7 @@
 /* Settings - AI */
 "AI 监控" = "AI-monitoring";
 "AI 进度与用量" = "AI-voortgang en gebruik";
+"活动与用量监控" = "Activiteits- en gebruiksmonitoring";
 "汇总桌面端与 CLI 工具的运行状态" = "Samenvatting van uitvoeringsstatus van desktop en CLI-hulpmiddelen";
 "语音输入" = "Spraakinvoer";
 "开启后可通过全局快捷键触发语音输入" = "Schakel spraakinvoer in via globale sneltoets";

@@ -172,6 +172,7 @@
 /* Settings - AI */
 "AI 监控" = "KI-Überwachung";
 "AI 进度与用量" = "KI-Fortschritt und Nutzung";
+"活动与用量监控" = "Aktivitäts- und Nutzungsüberwachung";
 "汇总桌面端与 CLI 工具的运行状态" = "Betriebsstatus von Desktop und CLI-Tools zusammenfassen";
 "语音输入" = "Spracheingabe";
 "开启后可通过全局快捷键触发语音输入" = "Nach Aktivierung Spracheingabe über globalen Shortcut auslösen";

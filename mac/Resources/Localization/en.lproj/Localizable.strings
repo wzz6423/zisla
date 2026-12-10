@@ -175,6 +175,7 @@
 /* Settings - AI */
 "AI 监控" = "AI Monitoring";
 "AI 进度与用量" = "AI Progress and Usage";
+"活动与用量监控" = "Activity and Usage Monitoring";
 "汇总桌面端与 CLI 工具的运行状态" = "Summarize desktop and CLI tool running status";
 "语音输入" = "Voice Input";
 "开启后可通过全局快捷键触发语音输入" = "Enable voice input via global hotkey";

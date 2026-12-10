@@ -10,6 +10,7 @@ public final class OrcaSessionActivityDetector: AIActivityDetecting, AIUsageDete
     private let fileManager: FileManager
     private let now: () -> Date
     private var usageReaders: [String: AIUsageLogDetector] = [:]
+    private var usageEnabled = true
 
     public init(
         dataRoots: [URL]? = nil,
@@ -219,6 +220,7 @@ public final class OrcaSessionActivityDetector: AIActivityDetecting, AIUsageDete
     }
 
     public func usageSamples() throws -> [AIUsageSample] {
+        guard usageEnabled else { return [] }
         var bindings: [String: (AIProvider, URL)] = [:]
         for database in journalFiles {
             for record in records(at: database) {
@@ -272,5 +274,13 @@ public final class OrcaSessionActivityDetector: AIActivityDetecting, AIUsageDete
         }
         var seen: Set<String> = []
         return (exactSamples + boundSamples).filter { seen.insert($0.sourceID ?? "").inserted }
+    }
+
+    public func configureEnabledProviders(_ providers: Set<AIProvider>) {
+        usageEnabled = providers.contains(.orca)
+    }
+
+    public func usageDidPersist() {
+        for reader in usageReaders.values { reader.usageDidPersist() }
     }
 }

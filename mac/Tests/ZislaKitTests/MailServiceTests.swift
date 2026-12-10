@@ -312,7 +312,6 @@ struct MailServiceTests {
             mailRunning: { true }
         )
         await service.refresh(checkForNewMail: false)
-        let messages = service.messages
         let operation = Task { await service.markAllRead(service.messages.filter { $0.accountName == "work" }) }
         await writeStarted.wait()
         var current: Task<Void, Never>?
@@ -327,7 +326,8 @@ struct MailServiceTests {
 
         await releaseWrite.signal()
         #expect(await operation.value == (writeFails ? .failed("Old write failure") : .success))
-        #expect(service.messages == messages, "A completed old write must not update stopped or newly selected state")
+        #expect(service.messages.isEmpty, "A completed old write must not repopulate stopped or newly selected state")
+        #expect(service.accounts.isEmpty)
         #expect(service.isLoading == changesAccounts)
         #expect(service.paginationGeneration == 1)
         #expect(service.errorDescription == nil)
@@ -1489,7 +1489,8 @@ struct MailServiceTests {
         service.stop()
         await releaseFirst.signal()
         await first.value
-        #expect(service.messages.map(\.messageID) == [2])
+        #expect(service.messages.isEmpty)
+        #expect(service.accounts.isEmpty)
     }
 
     @Test @MainActor
@@ -1550,7 +1551,7 @@ struct MailServiceTests {
     }
 
     @Test @MainActor
-    func failedRefreshRetainsPaginationUntilRetrySucceeds() async {
+    func failedRefreshAfterRestartKeepsReleasedMessagesEmptyUntilRetrySucceeds() async {
         var scripts: [String] = []
         let service = MailService(
             commandRunner: { script, _ in
@@ -1568,22 +1569,22 @@ struct MailServiceTests {
         )
         service.start(accountNames: ["current"])
         await service.refresh()
-        let messages = service.messages
-        let accounts = service.accounts
         service.stop()
         service.start(accountNames: ["current"])
         await service.refresh()
 
-        #expect(service.messages == messages)
-        #expect(service.accounts == accounts)
+        #expect(service.messages.isEmpty)
+        #expect(service.accounts.isEmpty)
         #expect(service.paginationGeneration == 1)
-        #expect(service.canLoadMore)
+        #expect(!service.canLoadMore)
         #expect(service.errorDescription == "Refresh failed")
         #expect(!service.isLoading)
 
         await service.loadMore()
-        #expect(scripts.last?.contains("set remainingOffset to 10") == true)
-        #expect(service.messages.map(\.messageID).sorted() == [1, 2])
+        #expect(scripts.count == 2, "A restarted service must not skip its first page after a failed refresh")
+        await service.refresh(checkForNewMail: false)
+        #expect(scripts.last?.contains("set remainingOffset to 0") == true)
+        #expect(service.messages.map(\.messageID) == [2])
         #expect(service.paginationGeneration == 2)
         #expect(!service.canLoadMore)
         #expect(service.errorDescription == nil)
@@ -1709,9 +1710,99 @@ struct MailServiceTests {
 
         await release.signal()
         await refresh.value
-        service.stop()
         #expect(service.messages.map(\.messageID) == [1])
+        service.stop()
+        #expect(service.messages.isEmpty)
+        #expect(service.accounts.isEmpty)
         #expect(!service.isLoading)
+    }
+
+    @Test @MainActor
+    func stoppingReleasesLoadedPagesAndDiscardsAnInFlightPageBeforeRestart() async {
+        let pageStarted = MailOperationQueueTestGate()
+        let releasePage = MailOperationQueueTestGate()
+        var requests: [(offset: Int, limit: Int)] = []
+        let service = MailService(
+            commandRunner: { source, _ in
+                guard let bounds = mailServiceRequestBounds(source) else {
+                    return .failure(.failed("Missing pagination bounds"))
+                }
+                requests.append(bounds)
+                if requests.count == 3 {
+                    await pageStarted.signal()
+                    await releasePage.wait()
+                }
+                return .success(.snapshot(makeMailServiceSnapshot(account: "work", messageID: requests.count, hasMore: true)))
+            },
+            indexReader: MailIndexReader(databaseURL: URL(fileURLWithPath: "/does/not/exist")),
+            mailRunning: { true }
+        )
+        await service.refresh(checkForNewMail: false)
+        await service.loadMore()
+        #expect(service.messages.count == 2 && !service.accounts.isEmpty)
+        let pending = Task { await service.loadMore() }
+        await pageStarted.wait()
+
+        service.stop()
+        #expect(service.messages.isEmpty && service.accounts.isEmpty)
+        #expect(!service.canLoadMore && !service.isLoading)
+        await releasePage.signal()
+        await pending.value
+        #expect(service.messages.isEmpty && service.accounts.isEmpty)
+        await service.loadMore()
+        #expect(requests.count == 3)
+
+        await service.refresh(checkForNewMail: false)
+        #expect(requests.last?.offset == 0 && requests.last?.limit == 10)
+        #expect(service.messages.map(\.messageID) == [4])
+        #expect(service.canLoadMore)
+        service.stop()
+    }
+
+    @Test(arguments: [false, true]) @MainActor
+    func stoppingMailCancelsQueuedWriteWithoutInterruptingSubmittedWrite(fails: Bool) async throws {
+        let firstStarted = MailOperationQueueTestGate()
+        let releaseFirst = MailOperationQueueTestGate()
+        var snapshotRequests = 0
+        var mutationRequests = 0
+        let service = MailService(
+            commandRunner: { _, expectsSnapshot in
+                if expectsSnapshot {
+                    snapshotRequests += 1
+                    return .success(.snapshot(makeMailServiceSnapshot(account: "work", messageID: 1)))
+                }
+                mutationRequests += 1
+                if mutationRequests == 1 {
+                    await firstStarted.signal()
+                    await releaseFirst.wait()
+                    return fails ? .failure(.failed("Submitted write failure")) : .success(.succeeded)
+                }
+                return .success(.succeeded)
+            },
+            indexReader: MailIndexReader(databaseURL: URL(fileURLWithPath: "/does/not/exist")),
+            mailRunning: { true }
+        )
+        await service.refresh(checkForNewMail: false)
+        let message = try #require(service.messages.first)
+        let first = Task { await service.markJunk(message) }
+        await firstStarted.wait()
+        let enqueued = AsyncStream<Void>.makeStream()
+        let observation = service.$isMutating.dropFirst().filter { $0 }.prefix(1).sink { _ in
+            enqueued.continuation.yield(())
+            enqueued.continuation.finish()
+        }
+        defer { observation.cancel() }
+        let second = Task { await service.markAllRead([message]) }
+        for await _ in enqueued.stream { break }
+
+        service.stop()
+        await releaseFirst.signal()
+        #expect(await first.value == (fails ? .failed("Submitted write failure") : .success))
+        #expect(await second.value == .failed(AppLocalization.text("已取消操作")))
+        #expect(service.messages.isEmpty && service.accounts.isEmpty)
+        #expect(snapshotRequests == 1, "Queued writes submitted before stop must not reload released mail content")
+        #expect(mutationRequests == 1)
+        #expect(!service.isMutating && !service.isLoading && !service.canLoadMore)
     }
 
     @Test @MainActor

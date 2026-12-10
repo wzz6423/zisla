@@ -122,6 +122,7 @@ struct SettingsSearchTests {
         let settings = FeatureSettings(aiProgressEnabled: aiEnabled,
                                        aiAccountBalanceMonitoredProviders: [.coder, .trae, .zed], aiAccountBalanceQoderRegions: [.global, .china])
         let destinations: [(String, SettingsSearchAnchor)] = [
+            ("活动与用量监控", .group("活动与用量监控")),
             ("低额度提醒", .row("低额度提醒")),
             ("收起态额度样式", .row("收起态额度样式")),
             ("各供应商额度", .group("各供应商额度")),
@@ -432,7 +433,7 @@ struct SettingsSearchTests {
         #expect(results("界面语言", locale: .init(identifier: "en")).map(\.title) == ["界面语言"])
         #expect(results("general", locale: .init(identifier: "fr")).allSatisfy { $0.section == .general })
         #expect(Set(results("general", locale: .init(identifier: "fr")).map(\.title))
-            == ["界面语言", "界面外观", "显示器模式", "灵动岛展开材质", "灵动岛收起材质", "登录时启动"])
+            == ["界面语言", "界面外观", "zisla风格", "显示器模式", "灵动岛展开材质", "灵动岛收起材质", "登录时启动"])
     }
 
     @Test(arguments: AppLanguage.allCases)

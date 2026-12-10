@@ -83,6 +83,58 @@ struct YTDLPResolverTests {
 @Suite(.serialized)
 struct DownloadServiceTests {
     @Test
+    @available(macOS 26.0, *)
+    func downloadCapacityQueuesRequestsAndCancellationReleasesTheWaitingSlot() async throws {
+        let directory = kitTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let backend = RecordingBilibiliDownloader(pausesFirstDownload: true)
+        let service = DownloadService(
+            temporaryRootDirectory: directory.appendingPathComponent("Tasks"),
+            mediaMuxer: RecordingMediaMuxer(), bilibiliDownloader: backend,
+            browserCookieSourceProvider: { [] }, maximumConcurrentOperations: 1
+        )
+        let request = try DownloadRequest(urlString: "https://www.bilibili.com/video/BV1d2N16KEh6", mode: .video,
+                                           outputDirectory: directory.appendingPathComponent("Downloads"))
+        let first = Task { try await service.download(request) }
+        await backend.waitUntilFirstDownloadStarts()
+        let queuedIDs = [UUID(), UUID()]
+        let queued = await startQueuedDownloads(request, ids: queuedIDs, service: service)
+        #expect(await service.waitingOperationIDs == queuedIDs)
+        #expect(await backend.invocationCount == 1)
+        await service.cancel(taskID: queuedIDs[0])
+        await #expect(throws: CancellationError.self) { try await queued[0].value }
+        #expect(await service.waitingOperationIDs == [queuedIDs[1]])
+        await backend.releaseFirstDownload()
+        _ = try await first.value
+        _ = try await queued[1].value
+        #expect(await backend.invocationCount == 2)
+        #expect(await service.waitingOperationIDs.isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.appendingPathComponent("Tasks").path).isEmpty)
+    }
+
+    @Test
+    @available(macOS 26.0, *)
+    func cancellingAQueuedTaskDoesNotLaunchItsDownload() async throws {
+        let directory = kitTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let backend = RecordingBilibiliDownloader(pausesFirstDownload: true)
+        let service = DownloadService(temporaryRootDirectory: directory.appendingPathComponent("Tasks"),
+                                      mediaMuxer: RecordingMediaMuxer(), bilibiliDownloader: backend,
+                                      maximumConcurrentOperations: 1)
+        let request = try DownloadRequest(urlString: "https://www.bilibili.com/video/BV1d2N16KEh6", mode: .video,
+                                           outputDirectory: directory.appendingPathComponent("Downloads"))
+        let first = Task { try await service.download(request) }
+        await backend.waitUntilFirstDownloadStarts()
+        let queued = await startQueuedDownloads(request, ids: [UUID()], service: service)
+        queued[0].cancel()
+        await #expect(throws: CancellationError.self) { try await queued[0].value }
+        #expect(await service.waitingOperationIDs.isEmpty)
+        await backend.releaseFirstDownload()
+        _ = try await first.value
+        #expect(await backend.invocationCount == 1)
+    }
+
+    @Test
     func nativeMuxerRejectsInputWithoutMediaTracks() async throws {
         let directory = kitTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -130,8 +182,8 @@ struct DownloadServiceTests {
         #expect(environment.keys.allSatisfy { !$0.hasPrefix("PYTHON") })
     }
 
-    @Test
-    func serviceReturnsExistingFileReportedBySuccessfulProcess() async throws {
+    @Test(arguments: [0, 256 * 1_024])
+    func serviceReturnsExistingFileReportedBySuccessfulProcess(afterDiagnosticBytes: Int) async throws {
         let directory = kitTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let executable = directory.appendingPathComponent("tools/yt-dlp")
@@ -144,6 +196,8 @@ struct DownloadServiceTests {
         #!/bin/sh
         /bin/mkdir -p \(shellSingleQuoted(outputDirectory.path))
         /usr/bin/touch \(escapedOutputPath)
+        /usr/bin/head -c \(afterDiagnosticBytes) /dev/zero | /usr/bin/tr '\\000' x
+        /usr/bin/printf '\\n'
         /usr/bin/printf '%s\\n' '\(YTDLPOutputParser.sentinel){"event":"completed","filepath":"\(jsonPath)"}'
         """
         try writeExecutable(script, to: executable)
@@ -1180,6 +1234,7 @@ private actor RecordingBilibiliDownloader: BilibiliDownloading {
     private(set) var invocationCount = 0
     private(set) var observedCancellation = false
     private var firstDownloadContinuation: CheckedContinuation<Void, Never>?
+    private var startedContinuations: [CheckedContinuation<Void, Never>] = []
 
     init(
         pausesFirstDownload: Bool = false,
@@ -1195,6 +1250,9 @@ private actor RecordingBilibiliDownloader: BilibiliDownloading {
         if pausesFirstDownload, invocationCount == 1 {
             await withCheckedContinuation { continuation in
                 firstDownloadContinuation = continuation
+                let started = startedContinuations
+                startedContinuations.removeAll()
+                for continuation in started { continuation.resume() }
             }
             observedCancellation = Task.isCancelled
             if throwsGenericErrorAfterCancellation {
@@ -1218,6 +1276,16 @@ private actor RecordingBilibiliDownloader: BilibiliDownloading {
         firstDownloadContinuation?.resume()
         firstDownloadContinuation = nil
     }
+
+    func waitUntilFirstDownloadStarts() async {
+        if invocationCount > 0 { return }
+        await withCheckedContinuation { startedContinuations.append($0) }
+    }
+}
+
+@available(macOS 26.0, *)
+private func startQueuedDownloads(_ request: DownloadRequest, ids: [UUID], service: isolated DownloadService) -> [Task<DownloadResult, Error>] {
+    ids.map { id in Task.immediate { try await service.download(request, taskID: id) } }
 }
 
 private enum DownloadServiceTestError: Error, Sendable {

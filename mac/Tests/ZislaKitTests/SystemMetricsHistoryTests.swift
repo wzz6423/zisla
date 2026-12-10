@@ -12,6 +12,7 @@ final class MemoryHistoryPersistence: SystemMetricsHistoryPersisting, @unchecked
     private(set) var appendedCapacities: [Int?] = []
     private(set) var removeAllCount = 0
     var allowsRecordLoading = true
+    var expectedRecordBounds: (start: Date?, end: Date?)?
 
     init(seed: [SystemMetricsRecord] = []) {
         stored = seed
@@ -22,6 +23,22 @@ final class MemoryHistoryPersistence: SystemMetricsHistoryPersisting, @unchecked
         defer { lock.unlock() }
         #expect(allowsRecordLoading, "Background recording and summaries must not load the full archive")
         return stored
+    }
+
+    func loadRecords(since start: Date?, through end: Date?, capacity: Int?) -> [SystemMetricsRecord] {
+        lock.lock()
+        defer { lock.unlock() }
+        if let expectedRecordBounds {
+            #expect(start == expectedRecordBounds.start && end == expectedRecordBounds.end,
+                    "Charts must bound their storage read to the requested date range")
+        }
+        if start == nil && end == nil {
+            #expect(allowsRecordLoading, "Background recording and summaries must not load the full archive")
+        }
+        let sorted = stored.sorted { $0.timestamp < $1.timestamp }
+        return sorted.suffix(capacity.map { max(1, $0) } ?? sorted.count).filter {
+            (start == nil || $0.timestamp >= start!) && (end == nil || $0.timestamp <= end!)
+        }
     }
 
     func loadStats(capacity: Int?) -> SystemMetricsHistoryStats? {
@@ -173,6 +190,22 @@ private func record(
 }
 
 struct SystemMetricsHistoryStoreTests {
+    @Test(arguments: [nil, 2, 8] as [Int?])
+    func rangeReadsKeepTheArchiveCapacityBeforeFiltering(capacity: Int?) {
+        let seed = [180.0, 60, 240, 120].map { record(at: $0) }
+        let persistence = BlockingHistoryPersistence(seed: seed)
+        persistence.release()
+        let store = SystemMetricsHistoryStore(persistence: persistence, capacity: capacity)
+        let expected = [60.0, 120, 180, 240]
+            .suffix(capacity ?? seed.count).filter { $0 >= 60 && $0 <= 180 }
+
+        let records = store.records(since: Date(timeIntervalSince1970: 60), through: Date(timeIntervalSince1970: 180))
+
+        #expect(records.map(\.timestamp.timeIntervalSince1970) == expected)
+        #expect(persistence.persistedRecords == seed, "A date range read must never prune the archive")
+        #expect(store.records(since: Date(timeIntervalSince1970: 300), through: nil).isEmpty)
+    }
+
     @Test
     func backgroundRecordingKeepsTheArchiveLazyEvenAfterAnExplicitRead() {
         let seed = (0..<64_000).map { record(at: Double($0) * 60) }
@@ -345,6 +378,26 @@ struct SystemMetricsHistoryRecorderTests {
 
 struct SystemMetricsHistorySeriesBuilderTests {
     private let now = Date(timeIntervalSince1970: 1_000_000)
+
+    @Test(arguments: SystemMetricsHistoryRange.allCases) @MainActor
+    func serviceChartsReadTheRequestedWindowWithoutLoadingTheFullArchive(range: SystemMetricsHistoryRange) async {
+        let records = [
+            record(at: now.timeIntervalSince1970 - 31 * 86_400, fanRPMs: [900]),
+            record(at: now.timeIntervalSince1970 - 7 * 86_400, gpuUsage: 0.5, fanRPMs: [1_000, 1_200]),
+            record(at: now.timeIntervalSince1970 - 86_400, batteryLevel: 0.8, systemPowerWatts: 20),
+            record(at: now.timeIntervalSince1970 - 60),
+            record(at: now.timeIntervalSince1970, batteryLevel: 0, systemPowerWatts: 0),
+            record(at: now.timeIntervalSince1970 + 60, systemPowerWatts: 99),
+        ]
+        let persistence = MemoryHistoryPersistence(seed: Array(records.reversed()))
+        persistence.allowsRecordLoading = false
+        persistence.expectedRecordBounds = (range.startDate(relativeTo: now), now)
+        let clock = now
+        let service = SystemMonitorService(dateProvider: { clock }, historyPersistence: persistence)
+
+        #expect(await service.historySections(range: range, maximumPoints: 2)
+            == SystemMetricsHistorySeriesBuilder.sections(records: records, range: range, now: now, maximumPoints: 2))
+    }
 
     @Test
     func batteryAndSystemPowerKeepUnitsZerosAndMissingSegments() throws {
@@ -745,6 +798,25 @@ struct SystemMetricsHistoryExportTests {
 }
 
 struct SystemMetricsHistoryDatabaseTests {
+    @Test(arguments: [nil, 0, 2, 8] as [Int?])
+    func dateRangeReadsKeepFansOrderingAndFullExportRecords(capacity: Int?) throws {
+        let url = try temporaryDatabaseURL()
+        defer { removeDatabase(at: url) }
+        let database = SystemMetricsHistoryDatabase(databaseURL: url)
+        let records = [60.0, 120, 180, 240].map { timestamp in
+            record(at: timestamp, fanRPMs: [timestamp, timestamp + 10])
+        }
+        for sample in records.reversed() { database.appendRecord(sample, capacity: nil) }
+        let persistence = LazySystemMetricsHistoryPersistence(makeDatabase: { database })
+        let retained = records.suffix(capacity.map { max(1, $0) } ?? records.count)
+        let expected = retained.filter { $0.timestamp.timeIntervalSince1970 <= 180 }
+
+        #expect(persistence.loadRecords(since: Date(timeIntervalSince1970: 60), through: Date(timeIntervalSince1970: 180), capacity: capacity) == expected)
+        #expect(persistence.loadRecords(since: nil, through: nil, capacity: capacity) == Array(retained))
+        #expect(persistence.loadRecords(since: Date(timeIntervalSince1970: 300), through: nil, capacity: capacity).isEmpty)
+        #expect(database.loadRecords() == records, "Chart reads must preserve every row and fan for full exports")
+    }
+
     @Test(arguments: [nil, -1, 0, 1, 2, 8] as [Int?])
     func summariesMatchRetainedRecordsWithoutPruningTheArchive(capacity: Int?) throws {
         let url = try temporaryDatabaseURL()
@@ -782,6 +854,7 @@ struct SystemMetricsHistoryDatabaseTests {
         #expect(sqlite3_exec(inspection, "ALTER TABLE metric_fans RENAME TO unavailable_fans", nil, nil, nil) == SQLITE_OK)
 
         #expect(persistence.loadRecords().isEmpty)
+        #expect(persistence.loadRecords(since: nil, through: Date(timeIntervalSince1970: 120), capacity: nil).isEmpty)
         #expect(persistence.loadStats(capacity: nil) == SystemMetricsHistoryStats(
             count: 1,
             oldest: Date(timeIntervalSince1970: 60),

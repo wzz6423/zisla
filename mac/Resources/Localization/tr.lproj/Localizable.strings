@@ -171,6 +171,7 @@
 /* Settings - AI */
 "AI 监控" = "AI İzleme";
 "AI 进度与用量" = "AI İlerlemesi ve Kullanımı";
+"活动与用量监控" = "Etkinlik ve Kullanım İzleme";
 "汇总桌面端与 CLI 工具的运行状态" = "Masaüstü ve CLI araç çalışma durumunu özetle";
 "语音输入" = "Sesli Giriş";
 "开启后可通过全局快捷键触发语音输入" = "Global kısayol tuşu ile sesli girişi etkinleştir";

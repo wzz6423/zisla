@@ -7,6 +7,37 @@ import Testing
 
 @MainActor
 struct AIAccountBalanceMonitorTests {
+    @Test func unavailableProvidersSkipQuotaAndInstallationChangesCancelOldQueries() async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let detector = BalanceDetectorGate()
+        let monitor = AIStateMonitor(directoryURL: root, activityDetectors: [], accountBalanceDetector: detector,
+                                     accountBalanceNotificationCenter: NotificationCenter(), detectorRefreshInterval: 3_600,
+                                     availableProviders: [], environment: [:])
+        defer { monitor.stop() }
+        monitor.configureMonitoredProviders([])
+        monitor.configureAccountBalanceProviders([.claude])
+        monitor.start()
+        #expect(!monitor.isRefreshingAccountBalances)
+        #expect(await detector.calls.isEmpty)
+
+        monitor.updateAvailableProviders([.claude])
+        try #require(await waitFor { await detector.calls.count == 1 })
+        #expect(await detector.calls.first?.providers == [.claude], "Quota collection must remain independent of activity collection")
+        await detector.release(0, result: .success([balance(.claude, percent: 70)]))
+        try #require(await waitFor { !monitor.accountBalances.isEmpty })
+        monitor.refreshAccountBalancesAfterCredentialChange()
+        try #require(await waitFor { await detector.calls.count == 2 })
+        monitor.updateAvailableProviders([])
+        #expect(monitor.accountBalances.isEmpty && !monitor.isRefreshingAccountBalances)
+        await detector.release(1, result: .success([balance(.claude, percent: 10)]))
+        try #require(await waitFor { await detector.completed.contains(1) })
+        #expect(await detector.cancelled.contains(1))
+        monitor.refreshAccountBalancesAfterCredentialChange()
+        #expect(await detector.calls.count == 2)
+        #expect(monitor.accountBalances.isEmpty && !monitor.isRefreshingAccountBalances)
+    }
+
     @Test func geminiSourceChangesDiscardLateResultsAndNeverRefreshDisabledSources() async throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }

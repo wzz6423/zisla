@@ -312,7 +312,7 @@ struct AIAgentServicesTests {
     func cliAutoUpdateSchedulerFollowsTheCombinedCLIPreferences() async throws {
         let clock = CLIAutoUpdateClock()
         let (workspace, directory, argumentsFile) = try makeCLIAutoUpdateWorkspace(sleep: { duration in
-            #expect(duration == .seconds(600))
+            #expect(duration == .seconds(86_400))
             try await clock.sleep()
         })
         defer {
@@ -374,9 +374,58 @@ struct AIAgentServicesTests {
         resume.finish()
         await refresh.value
 
-        #expect(workspace.cliUpdates.map(\.kind) == [.codex])
+        #expect(workspace.cliUpdates.isEmpty)
         #expect(workspace.cliCommandProgress == nil)
         #expect(!FileManager.default.fileExists(atPath: argumentsFile.path))
+    }
+
+    @Test
+    func stoppedWorkspaceRejectsLateVersionChecks() async throws {
+        let (lookupStarted, started) = AsyncStream<Void>.makeStream()
+        let (resumeLookup, resume) = AsyncStream<Void>.makeStream()
+        let (workspace, directory, argumentsFile) = try makeCLIAutoUpdateWorkspace(latestVersion: { kind in
+            guard kind == .codex else { return nil }
+            started.finish()
+            for await _ in resumeLookup {}
+            return "1.1.0"
+        })
+        defer {
+            resume.finish()
+            workspace.stop()
+            workspace.store.flushPendingChanges()
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let refresh = Task { await workspace.refreshCLIs() }
+        for await _ in lookupStarted {}
+        workspace.stop()
+        resume.finish()
+        await refresh.value
+
+        #expect(workspace.cliUpdates.isEmpty)
+        #expect(!workspace.isCheckingCLIs)
+        #expect(workspace.cliCommandProgress == nil)
+        #expect(!FileManager.default.fileExists(atPath: argumentsFile.path))
+    }
+
+    @Test
+    func automaticChecksShareOneDailyLoopAndStopWhenDisabled() async throws {
+        let clock = CLIAutoUpdateClock()
+        let (workspace, directory, _) = try makeCLIAutoUpdateWorkspace(latestVersion: { _ in nil }, sleep: { duration in
+            #expect(duration == .seconds(86_400))
+            try await clock.sleep()
+        })
+        defer {
+            workspace.stop()
+            workspace.store.flushPendingChanges()
+            try? FileManager.default.removeItem(at: directory)
+        }
+        workspace.start(checksEnabled: true)
+        await clock.waitForSleeps(1)
+        workspace.start(checksEnabled: true)
+        #expect(await clock.sleepCount == 1)
+        workspace.start(checksEnabled: false)
+        await clock.waitForCancellations(1)
+        #expect(!workspace.isCheckingCLIs)
     }
 
     @Test
@@ -677,6 +726,7 @@ struct AIAgentServicesTests {
 
         #expect(output.status == 0)
         #expect(output.standardOutput == Data("abc".utf8))
+        #expect(output.standardOutputTruncated)
     }
 
     @Test(arguments: ["ab", "abcdef", "abcdefghijkl", String(repeating: "x", count: 70_000) + "end"], [0, 3])
@@ -705,10 +755,40 @@ struct AIAgentServicesTests {
             timeout: 10
         )
 
-        #expect(AIAgentProcessRunner.defaultMaximumOutputBytes == .max)
-        #expect(AIAgentProcessRunner.defaultMaximumErrorBytes == .max)
+        #expect(AIAgentProcessRunner.defaultMaximumOutputBytes == Int.max)
+        #expect(AIAgentProcessRunner.defaultMaximumErrorBytes == Int.max)
         #expect(output.status == 0)
         #expect(output.standardOutput.count == byteCount)
+        #expect(!output.standardOutputTruncated)
+    }
+
+    @Test
+    func explicitProcessOutputLimitsDoNotBlockTheChild() async throws {
+        let limit = 8 * 1_024 * 1_024
+        let output = try await AIAgentProcessRunner.run(
+            executableURL: URL(fileURLWithPath: "/bin/sh"),
+            arguments: ["-c", "/usr/bin/yes x | /usr/bin/head -c \(limit + 1); /usr/bin/yes e | /usr/bin/head -c 131073 >&2"],
+            timeout: 10,
+            maximumOutputBytes: limit,
+            maximumErrorBytes: 128 * 1_024
+        )
+        #expect(output.status == 0)
+        #expect(output.standardOutput.count == limit)
+        #expect(output.standardOutputTruncated)
+        #expect(output.standardError.utf8.count <= 128 * 1_024)
+        #expect(output.standardErrorTruncated)
+    }
+
+    @Test
+    func relayRejectsOversizedResponseInsteadOfReturningTruncatedVoiceText() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("zisla-relay-limit-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let executable = root.appendingPathComponent("bin/codex")
+        try writeExecutable(at: executable, contents: "#!/bin/sh\n/usr/bin/yes x | /usr/bin/head -c \(8 * 1_024 * 1_024 + 1)\n")
+        let service = AIAgentCLIService(environment: ["PATH": executable.deletingLastPathComponent().path], homeDirectory: root)
+        await #expect(throws: AIAgentCLIRelayError.self) {
+            try await service.relay(messages: [.init(role: .user, content: "fixture")], to: .codex)
+        }
     }
 
     @Test

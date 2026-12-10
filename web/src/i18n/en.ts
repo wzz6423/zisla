@@ -94,7 +94,7 @@ export const en: SiteContent = {
       aiMonitor: {
         name: 'AI monitor',
         caption:
-          'Aggregates AI tasks and status from CLIs, desktop apps and IDEs. Numeric usage powers token trends and a contribution heatmap; select a date for input, output and total tokens by provider and model. View, export all history as .xlsx or clear it in Settings. Check real account allowances, reset times and low-quota notices, including 5h/7d windows and Cursor USD budgets when available. Prompt and reply text is not read. Remaining-quota rings also appear across compact island layouts. Choose account regions independently; daily usage records and remaining-quota colours stay consistent across layouts. Antigravity’s Gemini and Claude/GPT pools have independent monitoring, display and alerts. Gemini App chat allowances use a web Cookie for the same Google account; Gemini CLI remains separate. Token history includes usage saved in Antigravity’s local conversation databases.',
+          'Aggregates AI tasks and status from CLIs, desktop apps and IDEs. Numeric usage powers token trends and a contribution heatmap; select a date for input, output and total tokens by provider and model. View, export all history as .xlsx or clear it in Settings. Check real account allowances, reset times and low-quota notices, including 5h/7d windows and Cursor USD budgets when available. Prompt and reply text is not read. Remaining-quota rings also appear across compact island layouts. Choose account regions independently; daily usage records and remaining-quota colours stay consistent across layouts. Antigravity’s Gemini and Claude/GPT pools have independent monitoring, display and alerts. Gemini App chat allowances use a web Cookie for the same Google account; Gemini CLI remains separate. Token history includes usage saved in Antigravity’s local conversation databases. Cursor initially imports up to 168 days of usage, then reads incrementally with a 24-hour overlap.',
         points: ['Tasks across AI tools', 'Model history and .xlsx export', 'Account allowances and reset times'],
       },
       keyboardSound: {
@@ -141,7 +141,7 @@ export const en: SiteContent = {
       system: {
         name: 'System status',
         caption:
-          "Monitor CPU, GPU, memory, disk, network, fans and available NVMe SMART temperature. View minute-level history for any date range, export .xlsx or clear it in Settings. Check battery health, cycle count, temperature, capacity and nearby device levels, plus public IPv4 and IPv6. Choose automatic power modes for plugged-in and battery use, with optional Low Power Mode at 20% or below. Charge to 100% immediately when macOS offers it. Review caches, logs, preference leftovers and orphaned AI workspaces before moving them to Trash; optional cleanup runs every 7, 15 or 30 days. Scheduled cleanup is off by default; choose trusted items only or all actionable items, including those needing review. Run cleanup in the background with island progress and results. Find duplicate application installations and leftovers from application updates. Monitor icons support Separate, Merged and Combined Status Icon layouts.",
+          "Monitor CPU, GPU, memory, disk, network, fans and available NVMe SMART temperature. View minute-level history for any date range, export .xlsx or clear it in Settings. Check battery health, cycle count, temperature, capacity and nearby device levels, plus public IPv4 and IPv6. Choose automatic power modes for plugged-in and battery use, with optional Low Power Mode at 20% or below. Charge to 100% immediately when macOS offers it. Review caches, logs, preference leftovers and orphaned AI workspaces before moving them to Trash; optional cleanup runs every 7, 15 or 30 days. Scheduled cleanup is off by default; choose trusted items only or all actionable items, including those needing review. Run cleanup in the background with island progress and results. Find duplicate application installations and leftovers from application updates. Monitor icons support Separate, Merged and Combined Status Icon layouts. History charts load the selected date range; exports retain the complete archive.",
         points: ['Chip-level monitoring', 'History charts and .xlsx export', 'Review before moving to Trash'],
       },
     },
@@ -163,7 +163,7 @@ export const en: SiteContent = {
       },
       dailyBriefing: {
         title: 'Your day, in a daily briefing',
-        description: "Choose from eight templates, select usage, typing, system and zisla activity metrics, and preview the layout. Export a PNG manually or at a chosen daily time. System Screen Time history is used when enabled and available. Choose a separate export folder in Settings → Save Location. Optionally include real account allowances and their sampling times.",
+        description: "Choose from eight templates, select usage, typing, system and zisla activity metrics, and preview the layout. Export a PNG manually or at a chosen daily time. System Screen Time history is used when enabled and available. Choose a separate export folder in Settings → Save Location. Optionally include real account allowances and their sampling times. Automatic export is scheduled for the chosen time and reuses existing system samples.",
         detail: '8 templates · Select content · Preview and scheduled PNG export',
       },
       userCare: {
@@ -445,7 +445,7 @@ export const en: SiteContent = {
         "summary": "Monitor tasks, recorded usage and available account quotas.",
         "entry": "Settings → AI; island → AI monitor.",
         "steps": [
-          "Enable a supported local tool, or send a task with zislactl using the CLI reference.",
+          "Settings → AI → Activity and Usage Monitoring lists detected agents only and reads their existing local paths. Each provider switch stops or starts its activity and token-usage collection; account-allowance monitoring has separate controls. Turning off AI monitoring stops its background work.",
           "Enable monitoring for the desired provider. Set Antigravity Gemini and Claude/GPT monitoring and display separately. For Gemini App, sign in to the same Google account at gemini.google.com/usage and save its Cookie under Website quota credentials; select Gemini CLI separately.",
           "Read the sampling/reset time and low-quota notice; view usage history or export it as .xlsx.",
           "AI monitoring shows running Rakazo Desktop bots. Zisla imports the native installation’s saved token usage under Pi even when the desktop app is closed. Grok Build imports completed turns from ~/.grok/sessions. Both retain original dates and models without counting repeated scans again.",
@@ -591,7 +591,7 @@ export const en: SiteContent = {
       "In Settings → System Information, enable “Separate”, “Merged” (two rows), or both. “Combined Status Icon” groups battery, Wi-Fi and a live metric; click it to open system monitoring. Custom-position islands can show these icons instead of the menu bar.",
       "In Settings → Network, enable an http, https, socks5 or socks5h proxy for AI CLI commands and update checks, dependency components and recommended-tool management, and media downloads. Connection status tests the proxy host and port.",
       "Choose Quit at the bottom of the Settings sidebar. Pending typing statistics and Daily Briefing activity are saved before closing. If saving fails, the app stays open so you can retry.",
-      "AI activity monitoring releases temporary memory after each detector pass, including failed passes. Disabled lid animations stop sensor polling; media detection and the application mixer share playback monitoring.",
+      "AI activity monitoring releases temporary memory after each detector pass, including failed passes. Disabled lid animations stop sensor polling; media detection and the application mixer share playback monitoring. Accessory batteries, the application catalog and calendars refresh every 180 seconds at staggered times. Care reminders follow your interval, 45 minutes by default, and respond to wake and lock events.",
       "Cleanup skips confirmed missing items and retries an interrupted Trash move once after safety checks. Access failures remain visible.",
       "Cleanup excludes deletion-protected items, communication files such as sockets, and inaccessible directories owned by another account. Full Disk Access does not remove these restrictions. Protected directories are not emptied recursively; actual access failures remain visible.",
       "If cleanup encounters an access error, it checks the current Full Disk Access status before showing the authorization helper. An existing grant does not trigger another request; file errors remain visible in cleanup results.",

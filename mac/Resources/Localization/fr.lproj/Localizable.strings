@@ -170,6 +170,7 @@
 /* Settings - AI */
 "AI 监控" = "Surveillance IA";
 "AI 进度与用量" = "Progression et utilisation IA";
+"活动与用量监控" = "Suivi de l’activité et de l’utilisation";
 "汇总桌面端与 CLI 工具的运行状态" = "Résumer l'état d'exécution des outils bureau et CLI";
 "语音输入" = "Entrée vocale";
 "开启后可通过全局快捷键触发语音输入" = "Activer l'entrée vocale via raccourci global";

@@ -36,7 +36,7 @@ Müzik: Kevin MacLeod'dan “Funkorama” · [CC BY 4.0](https://creativecommons
 
 ### Yapay zekâ çalışmalarını görünür kılın
 
-zisla; Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI ve diğer desteklenen kaynakların yerel etkinliğini izler. Görevleri, durumları, token eğilimlerini, katkı ısı haritalarını ve yan bildirimleri gösterir.
+zisla; Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI ve diğer desteklenen kaynakların yerel etkinliğini izler. Görevleri, durumları, token eğilimlerini, katkı ısı haritalarını ve yan bildirimleri gösterir. Sağlayıcı etkinliği ve kullanım anahtarları yalnızca algılanan yerel aracılara uygulanır. Bir sağlayıcıyı kapatmak etkinlik ve kullanım toplamayı durdurur; AI izlemeyi kapatmak arka plan çalışmasını durdurur. Cursor kullanımı 24 saatlik örtüşmeyle artımlı okunur ve sınırlı önbellekler geçici verileri serbest bırakır.
 
 Kararlı bir yerel etkinlik kaynağı olmayan araçlarda `zislactl`, betiklerin, CI işlemlerinin ve araç kancalarının ilerleme, kullanım ve bildirim göndermesini sağlar; protokol durumu bu Mac'te kalır. Ayarlar yaygın yapay zekâ CLI'larını algılayabilir, kurabilir, güncelleyebilir ve kaldırabilir; yerel Skills öğelerini yönetebilir. Sağlayıcılar ve komutlar için [CLI entegrasyon başvurusuna](mac/Docs/cli-reference.md) bakın.
 
@@ -48,7 +48,7 @@ zislactl ile gönderilen durum kartları, isteğe bağlı bir hızlı eylemle bi
 | --- | --- |
 | İndirmeler ve belgeler | `yt-dlp` ile video ve ses indirme; yerel PDF birleştirme, bölme, döndürme, kırpma, dönüştürme, görüntü oluşturma, metin dışa aktarma, filigran, sayfa numarası, şifreleme, kilit açma ve meta veri düzenleme. |
 | Odaklanma ve sunum | Oturum bittiğinde bir sesli uyarı ve yerel bildirim veren Pomodoro sayacı, uyanık tutma, boşta uykuya geçmeyi önleme, ekran ve klavye temizliği, teleprompter ve kamera aynası. Zamanlayıcı adı yalnızca geçerli oturum için kullanılır ve oturum bittiğinde veya iptal edildiğinde varsayılan ada döner. Ada daraltıldığında güneş simgesi ekranın açık kaldığını, dizüstü bilgisayar simgesi ise Mac’in boşta kaldığında uyumasının engellendiğini gösterir. Uyanık Tut özelliği açıldığında sistemin uyku ayarı devre dışı kalır. Özellik kapatıldığında, Mac ve ekranı uyanık tutan sayaç çalışmıyorsa ayar yeniden etkinleşir. Bu özellik açıkken zisla’dan çıkarsanız sistem uykusu devre dışı kalır. Normal uykuya dönmek için zisla’yı yeniden açıp özelliği önce açın, sonra kapatın. Ayarlar → Özellikler → Araçlar ve izleme. Kapalıysa “Araç Kutusu” seçeneğini açın. “Mac ve ekran uyanık kalsın (süreli)” varsayılan olarak açıktır. Araç Kutusu’nu açıp “Mac ve ekran uyanık kalsın (süreli)” seçeneğine tıklayın. Süreyi seçip “Başlat” düğmesine tıklayın. Varsayılan süre 30 dakikadır. Kalan süreyi Araç Kutusu’nda görün. “Uyanık Tut” seçeneğini kapattığınızda sayaç ekranı açık tutmaya ve Mac’in boştayken ya da kapağı kapalıyken uykuya geçmesini önlemeye devam eder. Erken bitirmek için × düğmesine tıklayın veya sürenin dolmasını bekleyin. İstenirse yönetici izni verin. Kapak kapalıyken yerleşik ekran kapanabilir. Süre dolduğunda, sayacı iptal ettiğinizde, özelliği kapattığınızda veya zisla’dan çıktığınızda sayaç değiştirdiği uyku ayarını geri yükler, ancak “Uyanık Tut” seçeneği kapalıysa. |
-| Sistem ve pil | CPU, GPU, bellek, disk, ağ, fan ve pil bilgileri; güvenle kaldırılabilen önbellekleri ve günlükleri temizleme. |
+| Sistem ve pil ||
 | Sesli giriş | Kayıt ve yazıya dökme için genel kısayollar, isteğe bağlı yerel veya uzak transkript düzenleme ve yerel ses geçmişi. |
 
 ### Güncel giriş noktaları ve iş akışları
@@ -58,7 +58,7 @@ Adada 12 modül vardır: Ana Sayfa, Aktarım, Pano, Yapay Zekâ İzleme, Klavye 
 - **Kayıt ve üretim:** Ekran, pencere veya bölgeyi isteğe bağlı sistem sesi, mikrofon ve kamerayla kaydedin. Birden çok kanalda altyazıları, yakınlaştırmaları, portre ve ses efektlerini düzenleyin, önizleyin ve video, GIF, Live Photo veya ses dışa aktarın. Görüntü araçlarında 9 yerel işlem, ses araçlarında 27 işlem vardır.
 - **Karıştırma ve oynatma:** macOS 14.4+ uygulama başına ses düzeyi ve sessize alma sunar. Ses çıkışını medya alanından, oynatıcı tercihlerini Ayarlar'dan seçin.
 - **Masaüstü ve toplantılar:** Dock ve Command+Tab pencere önizlemeleri, web sayfası/pencere/masaüstü bağlam notları, 10 dakikalık toplantı geri sayımı, toplantıya katılma ve bağlı notlar. Raf bırakma hedefini göstermek için dosya sürüklerken işaretçiyi sallayın.
-- **Günlük özet:** 8 şablon, önizleme, elle veya zamanlanmış PNG dışa aktarma, seçilen ölçümler ve bağımsız kayıt klasörü.
+- **Günlük özet:** 8 şablon, önizleme, elle veya zamanlanmış PNG dışa aktarma, seçilen ölçümler ve bağımsız kayıt klasörü. Günlük brifing yalnızca ayarlanan saatte dışa aktarılır ve mevcut sistem örnekleme olaylarını yeniden kullanır.
 - **Yapay zekâ hesapları:** Desteklenen hesapların kotalarını, yenilenme zamanlarını, düşük kota bildirimlerini ve örnekleme zamanlarını görün; yerel token geçmişini `.xlsx` olarak dışa aktarın. Antigravity Gemini ve Claude/GPT kotalarının izleme, gösterim ve uyarıları ayrıdır. Gemini App sohbet kotası aynı Google hesabının web Cookie bilgisiyle sorgulanır; Gemini CLI ayrı izlenir. Yapay zekâ izleme, çalışan Rakazo Desktop botlarını gösterir. Zisla, masaüstü uygulaması kapalıyken de yerel kurulumdaki kayıtlı token kullanımını Pi altında içe aktarır. Grok Build, tamamlanan turları ~/.grok/sessions dizininden içe aktarır. Özgün tarihler ve modeller korunur; tekrar taramalar kullanımı iki kez saymaz.
 - **Hızlı İşlemler:** Açılır penceredeki işlemler sırasıyla `Command+1` ile `Command+0` kullanır. Yeni yapılandırmalarda ilk işlem için ek varsayılan tetikleyici `Command+N`'dir. Yükseltmeler kayıtlı kısayolları ve temizlenmiş tetikleyicileri korur. macOS bölgesi Çin anakarası olduğunda varsayılan motor Yuanbao Arama’dır. Diğer bölgelerde Google kullanılır. “macOS Bir Uygulamayı Açamadığında Bildir” varsayılan olarak açıktır ve Erişilebilirlik izni gerektirir.
 - **Bırakma Ön Ayarları** — Bırakma Ön Ayarları varsayılan olarak açıktır. Ayarlar → Bilgi → Diğer → Raf bölümünde yapılandırın. Bir ad verin ve klasöre kopyalama, klasöre taşıma, Çöp Sepeti, ZIP, görüntü dönüştürme, görüntü boyutlandırma, ses dönüştürme veya Yerel Ağ Aktarımı işlemini seçin. Dosya üreten işlemler için hedef klasör seçin. Dosyaları raftaki veya sallamayla açılan penceredeki ön ayara bırakın ya da rafta dosyaları seçip ön ayara tıklayın. Taşı ve Çöp Sepeti yalnızca orijinal dosyaları kabul eder. Çöp Sepeti’ne taşıma onay ister. Başarılı taşımadan sonra raf başvuruları kaldırılır. Görseller seçilen en uzun kenara göre orantılı küçültülür, küçük görsellerin boyutu korunur ve sonuç PNG olarak kaydedilir. Ses seçilen biçime dönüştürülür, varsayılan M4A’dır. Yerel Ağ Aktarımı paylaşım penceresini açar. Bağlantıyı oluşturmak için Paylaşımı Başlat’a tıklayın. Mevcut hedef dosyalar korunur ve yeni dosya adlarına numara eklenir. Görüntü dönüştürme ve boyutlandırma, bağımlılık bileşenlerindeki libvips’i gerektirir. Ses dönüştürme FFmpeg ve ffprobe gerektirir.
@@ -98,7 +98,7 @@ xattr -d com.apple.quarantine /Applications/zisla.app
 
 ### Uygulamayı güncelleyin
 
-zisla, kurulum yönteminden bağımsız olarak Sparkle ile güncellenir. Homebrew için bir ayrıntı vardır: Homebrew 5.1.6 ve sonrası uygulama paketindeki sürümü okuduğundan `brew upgrade`, yalnızca kurulu kopya gerçekten tap sürümünden eskiyse uygulamayı değiştirir. Böylece Sparkle'a engel olmaz ve eski kurulumu da bırakmaz. Cask adını açıkça belirtmek Homebrew kurulum kayıtlarını kullanır; bu nedenle Sparkle ile güncellenmiş uygulamayı tap sürümüne geri döndürebilir:
+zisla, kurulum yönteminden bağımsız olarak Sparkle ile güncellenir. Homebrew için bir ayrıntı vardır: Homebrew 5.1.6 ve sonrası uygulama paketindeki sürümü okuduğundan `brew upgrade`, yalnızca kurulu kopya gerçekten tap sürümünden eskiyse uygulamayı değiştirir. Böylece Sparkle'a engel olmaz ve eski kurulumu da bırakmaz. Cask adını açıkça belirtmek Homebrew kurulum kayıtlarını kullanır; bu nedenle Sparkle ile güncellenmiş uygulamayı tap sürümüne geri döndürebilir:  Güncelleme ve CLI sürüm denetimleri günde en fazla bir kez çalışır ve yinelenen CLI döngülerini birleştirir.
 
 ```bash
 brew upgrade --cask zisla
@@ -116,6 +116,9 @@ swift run zisla
 ```
 
 İndirici `yt-dlp` gerektirir; `ffmpeg` isteğe bağlıdır. Office'ten PDF'ye dönüştürme LibreOffice veya OpenOffice gerektirir. Derleme, test ve paketleme yönergeleri [macOS geliştirme kılavuzundadır](mac/README.md).
+
+
+Aksesuar pilleri, uygulama kataloğu ve takvimler farklı zamanlarda 180 saniyede bir yenilenir. Bakım hatırlatmaları seçilen aralığı, varsayılan 45 dakikayı, 30 saniyelik sorgulama yerine uyanma ve kilit olaylarıyla kullanır.
 
 ## İşinizi bölmemek için tasarlandı
 

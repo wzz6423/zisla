@@ -36,7 +36,7 @@ Nhạc: “Funkorama” của Kevin MacLeod · [CC BY 4.0](https://creativecommo
 
 ### Hiển thị công việc AI
 
-zisla theo dõi hoạt động cục bộ của Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI và các nguồn khác được hỗ trợ. Ứng dụng hiện tác vụ, trạng thái, xu hướng token, bản đồ nhiệt đóng góp và thông báo bên.
+zisla theo dõi hoạt động cục bộ của Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI và các nguồn khác được hỗ trợ. Ứng dụng hiện tác vụ, trạng thái, xu hướng token, bản đồ nhiệt đóng góp và thông báo bên. Công tắc hoạt động và mức dùng theo nhà cung cấp chỉ áp dụng cho tác nhân cục bộ đã phát hiện. Tắt một nhà cung cấp sẽ dừng thu thập hoạt động và mức dùng của nhà cung cấp đó; tắt giám sát AI sẽ dừng tác vụ nền. Mức dùng Cursor được đọc tăng dần với phần chồng lấn 24 giờ, còn bộ nhớ đệm có giới hạn sẽ giải phóng dữ liệu tạm thời.
 
 Với công cụ không có nguồn hoạt động cục bộ ổn định, `zislactl` cho phép tập lệnh, CI và hook công cụ báo tiến độ, mức sử dụng, thông báo, trong khi trạng thái giao thức vẫn ở Mac này. Cài đặt cũng phát hiện, cài, cập nhật, gỡ CLI AI phổ biến và quản lý Skills cục bộ. Xem nhà cung cấp và lệnh trong [tham chiếu tích hợp CLI](mac/Docs/cli-reference.md).
 
@@ -48,7 +48,7 @@ Thẻ trạng thái gửi qua zislactl hiển thị trực tiếp trên Trang ch
 | --- | --- |
 | Tải xuống và tài liệu | Tải video, âm thanh qua `yt-dlp`; gộp, tách, xoay, cắt, chuyển đổi, kết xuất, xuất chữ, thêm hình mờ/số trang, mã hóa, mở khóa và sửa siêu dữ liệu PDF tại máy. |
 | Tập trung và trình bày | Pomodoro phát một âm báo và thông báo cục bộ khi hết phiên, giữ máy thức, ngăn ngủ khi nhàn rỗi, vệ sinh màn hình/bàn phím, máy nhắc chữ và gương camera. Tên bộ hẹn giờ chỉ áp dụng cho phiên hiện tại và trở về tên mặc định khi phiên kết thúc hoặc bị hủy. Khi đảo thu gọn, biểu tượng mặt trời cho biết màn hình được giữ sáng, còn biểu tượng máy tính xách tay cho biết máy được ngăn chuyển sang chế độ ngủ khi không sử dụng. Bật Giữ Sáng sẽ tắt cài đặt ngủ của hệ thống. Tắt tính năng này sẽ bật lại cài đặt đó nếu bộ hẹn giờ giữ Mac và màn hình bật không chạy. Nếu thoát zisla khi tính năng này đang bật, hệ thống vẫn không chuyển sang chế độ ngủ. Để khôi phục chế độ ngủ bình thường, hãy mở lại zisla, bật rồi tắt tính năng này. Cài đặt → Tính năng → Công cụ và theo dõi. Bật “Hộp công cụ” nếu mục này đang tắt. “Hẹn giờ giữ Mac và màn hình bật” mặc định bật. Mở Hộp công cụ và bấm “Hẹn giờ giữ Mac và màn hình bật”. Đặt thời lượng rồi bấm “Bắt đầu”. Thời lượng mặc định là 30 phút. Xem thời gian còn lại trong Hộp công cụ. Sau khi tắt “Giữ Sáng”, bộ hẹn giờ vẫn giữ màn hình sáng và ngăn máy Mac ngủ khi không hoạt động hoặc khi đóng nắp. Bấm × để kết thúc sớm hoặc chờ hết giờ. Cấp quyền quản trị viên nếu được hỏi. Màn hình tích hợp có thể tắt khi đóng nắp. Bộ hẹn giờ khôi phục cài đặt chế độ ngủ mà nó đã thay đổi khi hết giờ, khi bạn hủy, khi tắt tính năng hoặc khi thoát zisla nếu “Giữ Sáng” đang tắt. |
-| Hệ thống và pin | CPU, GPU, bộ nhớ, đĩa, mạng, quạt, pin và dọn bộ đệm/nhật ký có thể xóa an toàn. |
+| Hệ thống và pin ||
 | Nhập giọng nói | Phím tắt toàn hệ thống để ghi và chuyển giọng nói thành chữ, tùy chọn xử lý bản chép cục bộ/từ xa và lịch sử giọng nói tại máy. |
 
 ### Lối vào và quy trình hiện tại
@@ -58,7 +58,7 @@ Thẻ trạng thái gửi qua zislactl hiển thị trực tiếp trên Trang ch
 - **Ghi và tạo:** Ghi màn hình, cửa sổ hoặc vùng với âm hệ thống, micrô, camera tùy chọn. Sửa phụ đề, thu phóng, hiệu ứng chân dung/giọng nói trên các rãnh, xem trước rồi xuất video, GIF, Live Photo hoặc âm thanh. Công cụ ảnh có 9 thao tác cục bộ; âm thanh có 27.
 - **Trộn và phát:** macOS 14.4+ hỗ trợ âm lượng và tắt tiếng theo ứng dụng. Chọn đầu ra ở vùng đa phương tiện, tùy chọn trình phát trong Cài đặt.
 - **Máy tính và họp:** Xem trước cửa sổ Dock/Command+Tab, ghi chú theo trang/cửa sổ/màn hình, đếm ngược họp 10 phút, tham gia và liên kết ghi chú. Lắc con trỏ khi kéo tệp để hiện đích thả trên kệ.
-- **Bản tin hằng ngày:** 8 mẫu, xem trước, xuất PNG thủ công hoặc theo lịch, chỉ số được chọn và thư mục riêng.
+- **Bản tin hằng ngày:** 8 mẫu, xem trước, xuất PNG thủ công hoặc theo lịch, chỉ số được chọn và thư mục riêng. Bản tóm tắt hằng ngày chỉ xuất vào thời điểm đã đặt và dùng lại các sự kiện lấy mẫu hệ thống hiện có.
 - **Tài khoản AI:** Xem hạn mức hỗ trợ, giờ đặt lại, cảnh báo sắp hết và giờ lấy mẫu; xuất lịch sử token tại máy sang `.xlsx`. Hạn mức Gemini và Claude/GPT của Antigravity có theo dõi, hiển thị và cảnh báo riêng. Hạn mức trò chuyện Gemini App dùng Cookie web của cùng tài khoản Google; Gemini CLI được theo dõi riêng. Mục theo dõi AI hiển thị các bot Rakazo Desktop đang chạy. Zisla nhập lịch sử token đã lưu từ bản cài đặt gốc trên máy vào Pi kể cả khi đóng ứng dụng. Grok Build nhập các lượt hoàn tất từ ~/.grok/sessions. Ngày và mô hình gốc được giữ nguyên, không tính trùng khi quét lại.
 - **Thao tác Nhanh:** Hành động trong cửa sổ dùng `Command+1` đến `Command+0` theo thứ tự. Phím kích hoạt mặc định bổ sung cho cấu hình mới là `Command+N` để thực hiện hành động đầu tiên. Nâng cấp giữ phím đã lưu và trạng thái xóa phím kích hoạt. Nếu vùng của macOS là Trung Quốc đại lục, công cụ mặc định là Tìm kiếm Yuanbao. Các vùng khác dùng Google. Tùy chọn “Thông báo khi macOS không mở được ứng dụng” được bật theo mặc định và cần quyền Trợ năng.
 - **Cấu hình thả tệp** — Cấu hình thả tệp được bật mặc định. Thiết lập trong Cài đặt → Thông tin → Khác → Kệ tạm. Đặt tên và chọn sao chép vào thư mục, di chuyển vào thư mục, Thùng rác, ZIP, chuyển đổi ảnh, đổi kích thước ảnh, chuyển đổi âm thanh hoặc Chuyển qua mạng nội bộ. Chọn thư mục đích cho thao tác xuất tệp. Thả tệp vào cấu hình trên kệ hoặc cửa sổ mở khi lắc con trỏ, hoặc chọn tệp trên kệ rồi bấm cấu hình. Di chuyển và Thùng rác chỉ nhận tệp gốc. Thao tác chuyển vào Thùng rác yêu cầu xác nhận. Tham chiếu trên kệ sẽ được xóa sau khi di chuyển thành công. Ảnh được thu nhỏ theo tỷ lệ tới cạnh dài nhất đã chọn, ảnh nhỏ giữ nguyên kích thước và kết quả được lưu dưới dạng PNG. Âm thanh được chuyển sang định dạng đã chọn, mặc định là M4A. Chuyển qua mạng nội bộ mở cửa sổ chia sẻ. Bấm Bắt đầu chia sẻ để tạo liên kết. Tệp có sẵn ở đích được giữ nguyên và tên tệp mới được đánh số. Chuyển đổi và đổi kích thước ảnh cần libvips trong mục thành phần phụ thuộc. Chuyển đổi âm thanh cần FFmpeg và ffprobe.
@@ -98,7 +98,7 @@ xattr -d com.apple.quarantine /Applications/zisla.app
 
 ### Cập nhật ứng dụng
 
-zisla tự cập nhật qua Sparkle bất kể cách cài. Với Homebrew, `brew upgrade` chỉ thay ứng dụng khi bản hiện có thực sự cũ hơn tap vì Homebrew 5.1.6 trở lên đọc phiên bản trong gói ứng dụng. Homebrew do đó không cản Sparkle hoặc bỏ lại bản cũ. Chỉ định cask theo tên lại dựa trên hồ sơ cài Homebrew, có thể đưa bản Sparkle đã cập nhật về phiên bản tap:
+zisla tự cập nhật qua Sparkle bất kể cách cài. Với Homebrew, `brew upgrade` chỉ thay ứng dụng khi bản hiện có thực sự cũ hơn tap vì Homebrew 5.1.6 trở lên đọc phiên bản trong gói ứng dụng. Homebrew do đó không cản Sparkle hoặc bỏ lại bản cũ. Chỉ định cask theo tên lại dựa trên hồ sơ cài Homebrew, có thể đưa bản Sparkle đã cập nhật về phiên bản tap:  Kiểm tra cập nhật và phiên bản CLI chạy tối đa một lần mỗi ngày và gộp các vòng lặp CLI trùng lặp.
 
 ```bash
 brew upgrade --cask zisla
@@ -116,6 +116,9 @@ swift run zisla
 ```
 
 Trình tải cần `yt-dlp`; `ffmpeg` tùy chọn. Office sang PDF cần LibreOffice hoặc OpenOffice. Hướng dẫn xây dựng, kiểm thử và đóng gói trong [hướng dẫn phát triển macOS](mac/README.md).
+
+
+Pin phụ kiện, danh mục ứng dụng và lịch được làm mới mỗi 180 giây theo thời điểm so le. Lời nhắc chăm sóc dùng khoảng đã chọn, mặc định 45 phút, cùng sự kiện đánh thức và khóa màn hình thay cho thăm dò mỗi 30 giây.
 
 ## Thiết kế không gây cản trở
 
