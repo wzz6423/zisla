@@ -1233,6 +1233,53 @@ test('current release describes source grouping, cleanup, HDR and saved preferen
   assert.match(english.faq.items.storage.answer, /Restore all save folders to their defaults/);
 });
 
+test('feedback, update history and completion guidance match current behavior in all 17 languages', () => {
+  assert.match(english.download.copy, /Settings → Feedback & Updates.*GitHub.*Gitee.*update policy.*version.*actions/);
+  assert.match(english.download.copy, /timeline.*3 versions per page.*17 languages/);
+  assert.match(english.download.copy, /brief notification.*no release-notes window opens automatically at startup/);
+  assert.doesNotMatch(english.download.copy, /Read release notes before installing an update and after restarting/);
+  assert.match(english.showcase.modules.download.caption, /percentage.*water-ripple/);
+  assert.match(english.extensions.features.pet.description, /first-frame preview before importing/);
+  assert.match(english.help.preferences[1], /first-frame preview before importing/);
+  assert.match(english.extensions.features.permissions.description, /ring.*granted permissions.*total/);
+
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale);
+    const content = site.getSiteContent(locale);
+    const homeHtml = renderInMemory(locale).html;
+    const helpHtml = renderHelpInMemory(locale).html;
+    const entries = [
+      ['update guidance', authored.download.copy, content.download.copy, english.download.copy, homeHtml],
+      ['download progress', authored.showcase.modules.download.caption, content.showcase.modules.download.caption, english.showcase.modules.download.caption, homeHtml],
+      ['pet import', authored.extensions.features.pet.description, content.extensions.features.pet.description, english.extensions.features.pet.description, homeHtml],
+      ['permission summary', authored.extensions.features.permissions.description, content.extensions.features.permissions.description, english.extensions.features.permissions.description, homeHtml],
+      ['pet import help', authored.help.preferences[1], content.help.preferences[1], english.help.preferences[1], helpHtml],
+    ];
+    for (const [name, value, resolved, baseline, html] of entries) {
+      assert.equal(typeof value, 'string', `${locale}: authors ${name}`);
+      assert.ok(value.trim(), `${locale}: nonempty ${name}`);
+      assert.equal(resolved, value, `${locale}: no English fallback for ${name}`);
+      if (locale !== 'en') assert.notEqual(value, baseline, `${locale}: translates ${name}`);
+      assert.ok(html.includes(escapedText(value)), `${locale}: renders ${name}`);
+    }
+    for (const term of ['GitHub', 'Gitee', '3', '17']) {
+      assert.ok(authored.download.copy.includes(term), `${locale}: update guidance includes ${term}`);
+    }
+    const localization = readFileSync(new URL(
+      `../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url
+    ), 'utf8');
+    const label = localization.match(/^"反馈与更新" = "([^"]+)";/m)?.[1];
+    assert.ok(label && authored.download.copy.includes(label), `${locale}: uses the app's feedback and updates label`);
+    const guidance = authored.download.copy.slice(authored.download.copy.indexOf(label));
+    const root = ['en', 'zh-Hans'].includes(locale) ? '' : `docs/locales/${locale}/`;
+    const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
+    for (const path of [root + readme, root + 'mac/' + readme]) {
+      const markdown = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+      assert.ok(markdown.includes(guidance), `${locale}: ${path} matches current update guidance`);
+    }
+  }
+});
+
 test('system app-open alerts are documented in all 17 languages', () => {
   assert.equal(siteLocales.length, 17);
   for (const locale of siteLocales) {

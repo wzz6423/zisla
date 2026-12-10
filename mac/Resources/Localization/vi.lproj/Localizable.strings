@@ -4122,3 +4122,8 @@
 "GitHub Copilot" = "GitHub Copilot";
 "DeepSeek Harness" = "DeepSeek Harness";
 "Pi" = "Pi";
+"正在下载更新" = "Đang tải bản cập nhật";
+"下载更新" = "Tải bản cập nhật";
+"新" = "Mới";
+"已更新至 %@，可在反馈与更新中查看更新日志" = "Đã cập nhật lên %@. Xem ghi chú phát hành trong «Phản hồi và cập nhật».";
+"第 %ld 页，共 %ld 页" = "Trang %ld / %ld";

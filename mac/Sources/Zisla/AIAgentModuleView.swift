@@ -211,8 +211,7 @@ struct AIAgentModuleView: View {
                 } label: {
                     Group {
                         if agent.isCheckingCLIs {
-                            ProgressView()
-                                .controlSize(.small)
+                            SpinningProgressRing(lineWidth: 1.8, size: 16)
                         } else {
                             Image(systemName: "arrow.clockwise")
                                 .skeuomorphicSymbolMotion("arrow.clockwise")
@@ -340,8 +339,7 @@ struct AIAgentModuleView: View {
                                 let update = agent.commandsForCLIInstallation([kind], update: true)
                                 let availableUpdate = agent.cliUpdates.first { $0.kind == kind }
                                 if agent.isCheckingCLIs {
-                                    ProgressView()
-                                        .controlSize(.small)
+                                    SpinningProgressRing(lineWidth: 1.8, size: 16)
                                         .frame(width: 16, height: 16)
                                         .help(AppLocalization.text("正在检查 %@ 更新", kind.displayName))
                                 } else if let availableUpdate {
@@ -472,9 +470,9 @@ struct AIAgentModuleView: View {
         HStack(spacing: 6) {
             switch progress.state {
             case .running:
-                Image(systemName: "clock")
+                SpinningProgressRing(lineWidth: 2, size: 18)
             case .succeeded:
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                WaterRippleCompletion(size: 18)
             case .failed:
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             }
@@ -483,9 +481,11 @@ struct AIAgentModuleView: View {
                     .font(.system(size: 10, weight: .medium))
             }
             Spacer(minLength: 6)
-            ProgressView(value: progress.fractionCompleted)
-                .progressViewStyle(.linear)
-                .frame(width: 72)
+            ProgressRing(progress: progress.fractionCompleted, lineWidth: 2, size: 18)
+            Text("\(Int((progress.fractionCompleted * 100).rounded()))%")
+                .font(.system(size: 9, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
             Text("\(progress.completedCount)/\(progress.totalCount)")
                 .font(.system(size: 9, design: .monospaced))
                 .foregroundStyle(.secondary)

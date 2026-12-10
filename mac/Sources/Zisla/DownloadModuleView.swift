@@ -5,6 +5,7 @@ import SwiftUI
 
 struct DownloadModuleView: View {
     @ObservedObject var model: AppModel
+    @State private var completionEffectID = UUID()
 
     var body: some View {
         VStack(spacing: 8) {
@@ -123,6 +124,9 @@ struct DownloadModuleView: View {
         }
         .frame(height: 170)
         .onAppear { model.refreshDownloadBrowserCookieSources() }
+        .onChange(of: model.downloadState) { _, state in
+            if case .completed = state { completionEffectID = UUID() }
+        }
     }
 
     private var formatPicker: some View {
@@ -291,7 +295,9 @@ struct DownloadModuleView: View {
                 }
             case let .completed(url):
                 HStack {
-                    Label(url.lastPathComponent, systemImage: "checkmark.circle.fill")
+                    WaterRippleCompletion(size: 20)
+                        .id(completionEffectID)
+                    Text(url.lastPathComponent)
                         .foregroundStyle(Color.zislaSuccess)
                         .fitsSingleLine()
                     Spacer()

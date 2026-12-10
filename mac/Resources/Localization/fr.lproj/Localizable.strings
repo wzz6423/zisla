@@ -4118,3 +4118,8 @@
 "GitHub Copilot" = "GitHub Copilot";
 "DeepSeek Harness" = "DeepSeek Harness";
 "Pi" = "Pi";
+"正在下载更新" = "Téléchargement de la mise à jour";
+"下载更新" = "Télécharger la mise à jour";
+"新" = "Nouveau";
+"已更新至 %@，可在反馈与更新中查看更新日志" = "Mise à jour vers %@. Consultez les notes de version dans « Commentaires et mises à jour ».";
+"第 %ld 页，共 %ld 页" = "Page %ld sur %ld";

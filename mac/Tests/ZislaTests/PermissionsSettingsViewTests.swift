@@ -32,6 +32,23 @@ struct PermissionsSettingsViewTests {
     }
 
     @Test
+    func progressRingTracksAuthorizationChangesAfterReturningFromSettings() async {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        fixture.statuses[.microphone] = .granted
+        fixture.statuses[.camera] = .granted
+        await fixture.layout()
+        #expect(fixture.displayedText().contains { $0.hasSuffix("2/\(OnboardingPermissionID.allCases.count)") })
+
+        fixture.statuses[.microphone] = .denied
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        await fixture.layout()
+
+        #expect(fixture.displayedText().contains { $0.hasSuffix("1/\(OnboardingPermissionID.allCases.count)") })
+        #expect(fixture.requests.isEmpty && fixture.opened.isEmpty)
+    }
+
+    @Test
     func notificationCardRefreshesAuthorizationAfterReturningFromSystemSettings() async throws {
         let fixture = Fixture()
         defer { fixture.close() }

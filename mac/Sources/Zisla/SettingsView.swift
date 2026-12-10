@@ -3303,11 +3303,12 @@ struct SettingsView: View {
         ) {
             HStack(spacing: 8) {
                 if case .downloading(let fraction) = state.phase, fraction > 0 {
-                    ProgressView(value: fraction)
-                        .frame(width: 52)
-                        .controlSize(.small)
+                    ProgressRing(progress: fraction, lineWidth: 2, size: 18)
+                    Text("\(Int((min(1, fraction) * 100).rounded()))%")
+                        .monospacedDigit()
+                        .font(.system(size: 9))
                 } else if state.isBusy {
-                    ProgressView().controlSize(.small)
+                    SpinningProgressRing(lineWidth: 2, size: 18)
                 } else if state.isInstalled {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(Color.zislaSuccess)
@@ -3447,11 +3448,12 @@ struct SettingsView: View {
         ) {
             HStack(spacing: 8) {
                 if case .downloading(let fraction) = state.phase, fraction > 0 {
-                    ProgressView(value: fraction)
-                        .frame(width: 52)
-                        .controlSize(.small)
+                    ProgressRing(progress: fraction, lineWidth: 2, size: 18)
+                    Text("\(Int((min(1, fraction) * 100).rounded()))%")
+                        .monospacedDigit()
+                        .font(.system(size: 9))
                 } else if state.isBusy {
-                    ProgressView().controlSize(.small)
+                    SpinningProgressRing(lineWidth: 2, size: 18)
                 } else if state.isInstalled {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(Color.zislaSuccess)
@@ -3643,19 +3645,38 @@ struct SettingsView: View {
 
     private var updatesContent: some View {
         VStack(alignment: .leading, spacing: 20) {
-            repositoryLink(
-                "反馈问题",
-                symbol: "exclamationmark.bubble.fill",
-                tint: .secondary,
-                destination: ZislaKitInfo.newIssueURL
-            )
-            .settingsSearchAnchor(SettingsSearchAnchor.row("settings-search-feedback"))
-            .padding(.horizontal, 4)
+            settingsGroup("反馈与更新") {
+                repositoryLink(
+                    "反馈问题",
+                    symbol: "exclamationmark.bubble.fill",
+                    tint: .secondary,
+                    destination: ZislaKitInfo.newIssueURL
+                )
+                .settingsSearchAnchor(SettingsSearchAnchor.row("settings-search-feedback"))
+                .padding(.horizontal, 4)
 
-            settingsGroup("更新策略") {
+                HStack(spacing: 8) {
+                    repositoryLink(
+                        "GitHub",
+                        symbol: "chevron.left.forwardslash.chevron.right",
+                        tint: .primary,
+                        destination: ZislaKitInfo.repositoryURL,
+                        brandIconAsset: "github-mark.svg"
+                    )
+                    repositoryLink(
+                        "Gitee",
+                        symbol: "g.circle.fill",
+                        tint: Color(red: 0.83, green: 0.20, blue: 0.14),
+                        destination: ZislaKitInfo.giteeRepositoryURL
+                    )
+                }
+                .padding(.horizontal, 4)
+                .padding(.top, 8)
+
+                rowDivider
                 settingRow(
                     symbol: "arrow.triangle.branch",
-                    title: "更新通道",
+                    title: "更新策略",
                     detail: AppLocalization.text(model.settingsStore.settings.updateChannel.detail)
                 ) {
                     IslandOutlinedPicker(
@@ -3671,9 +3692,8 @@ struct SettingsView: View {
                         height: SettingsControlMetrics.height(for: .regular)
                     )
                 }
-            }
 
-            settingsGroup("版本") {
+                rowDivider
                 settingRow(
                     symbol: "checkmark.seal.fill",
                     title: "zisla \(appVersion)",
@@ -3681,39 +3701,14 @@ struct SettingsView: View {
                 ) {
                     updateStatusAccessory
                 }
-                rowDivider
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Spacer()
-                        Button {
-                            model.checkForUpdates(manual: true)
-                        } label: {
-                            Label(
-                                AppLocalization.text("检查 %@", AppLocalization.text(model.settingsStore.settings.updateChannel.menuTitle)),
-                                systemImage: "arrow.clockwise"
-                            )
-                        }
-                        .buttonStyle(SettingsTintedButtonStyle())
-                    }
+            }
 
-                    HStack(spacing: 8) {
-                        repositoryLink(
-                            "GitHub",
-                            symbol: "chevron.left.forwardslash.chevron.right",
-                            tint: .primary,
-                            destination: ZislaKitInfo.repositoryURL,
-                            brandIconAsset: "github-mark.svg"
-                        )
-                        repositoryLink(
-                            "Gitee",
-                            symbol: "g.circle.fill",
-                            tint: Color(red: 0.83, green: 0.20, blue: 0.14),
-                            destination: ZislaKitInfo.giteeRepositoryURL
-                        )
-                    }
-                }
-                .padding(.horizontal, 4)
-                .padding(.vertical, 6)
+            settingsGroup("更新日志") {
+                UpdateHistorySection(
+                    store: model.updateHistory,
+                    language: model.languageStore.language
+                )
+                .padding(.vertical, 4)
             }
         }
     }
@@ -4803,35 +4798,50 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var updateStatusAccessory: some View {
-        if model.productUpdateAvailable {
-            IconButton(
-                symbol: "arrow.up.circle",
-                help: AppLocalization.text("查看更新"),
-                isActive: true,
-                size: .compact
-            ) {
-                model.checkForUpdates(manual: true)
-            }
-        } else {
-            switch model.updateState {
-            case .checking:
-                ProgressView().controlSize(.small)
-            case .current:
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Color.zislaSuccess)
-            case .available:
-                Image(systemName: "arrow.up.circle.fill")
-                    .foregroundStyle(Color.zislaInfo)
-            case .failed:
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(Color.zislaWarning)
+        HStack(spacing: 8) {
+            switch model.updateHistory.downloadPhase {
+            case .downloading:
+                if let fraction = model.updateHistory.downloadFraction {
+                    ProgressRing(progress: fraction, lineWidth: 2, size: 18)
+                    Text("\(Int((fraction * 100).rounded()))%")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .contentTransition(.numericText())
+                } else {
+                    SpinningProgressRing(lineWidth: 1.8, size: 16)
+                }
+            case .extracting, .ready:
+                WaterRippleCompletion(size: 20)
             case .idle:
-                EmptyView()
+                if model.updateState == .checking {
+                    SpinningProgressRing(lineWidth: 1.8, size: 16)
+                }
             }
+            Button {
+                model.checkForUpdates(manual: true)
+            } label: {
+                Label(
+                    AppLocalization.text(model.productUpdateAvailable ? "下载更新" : "检查更新"),
+                    systemImage: model.productUpdateAvailable ? "arrow.down.circle.fill" : "arrow.clockwise"
+                )
+            }
+            .buttonStyle(SettingsTintedButtonStyle())
+            .disabled(model.updateState == .checking && model.updateHistory.downloadPhase == .idle)
         }
+        .frame(height: SettingsControlMetrics.height(for: .regular))
     }
 
     private var updateStatusText: String {
+        if model.updateHistory.downloadPhase == .extracting {
+            return AppLocalization.text("正在安装…")
+        }
+        if model.updateHistory.downloadPhase == .ready {
+            return AppLocalization.text("安装并重新启动")
+        }
+        if model.updateHistory.downloadPhase == .downloading {
+            return AppLocalization.text("正在下载更新")
+        }
         if model.productUpdateAvailable { return "发现可用新版本" }
         return switch model.updateState {
         case .idle: "尚未检查更新"

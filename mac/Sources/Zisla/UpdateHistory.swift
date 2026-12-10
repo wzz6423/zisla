@@ -1,0 +1,379 @@
+import SwiftUI
+import ZislaCore
+import ZislaKit
+
+@MainActor
+final class UpdateHistoryStore: ObservableObject {
+    enum DownloadPhase: Equatable {
+        case idle, downloading, extracting, ready
+    }
+
+    @Published private(set) var releases: [UpdateHistoryRelease]
+    @Published private(set) var availableVersion: String?
+    @Published private(set) var installedVersion: String?
+    @Published private(set) var downloadFraction: Double?
+    @Published private(set) var downloadPhase: DownloadPhase = .idle
+
+    private var expectedBytes: UInt64 = 0
+    private var receivedBytes: Double = 0
+
+    init(releases: [UpdateHistoryRelease] = UpdateHistoryCatalog.load()) {
+        self.releases = releases
+    }
+
+    func markAvailable(_ release: UpdateRelease, notes: UpdateReleaseNotes?) {
+        availableVersion = merge(release, parsedNotes: notes.map { Self.notes(from: $0.markdown) } ?? [])
+        if installedVersion == availableVersion {
+            availableVersion = nil
+        }
+    }
+
+    func markInstalled(_ release: UpdateRelease, notes: UpdateReleaseNotes?) {
+        installedVersion = merge(release, parsedNotes: notes.map { Self.notes(from: $0.markdown) } ?? [])
+        if availableVersion == installedVersion {
+            availableVersion = nil
+        }
+    }
+
+    func setAvailableNotes(_ notes: UpdateReleaseNotes, for release: UpdateRelease) {
+        merge(release, parsedNotes: Self.notes(from: notes.markdown))
+    }
+
+    func beginDownload() {
+        resetDownload()
+        downloadPhase = .downloading
+    }
+
+    func setExpectedLength(_ expectedLength: UInt64) {
+        if downloadPhase == .idle { downloadPhase = .downloading }
+        expectedBytes = expectedLength
+        downloadFraction = expectedLength > 0
+            ? min(1, receivedBytes / Double(expectedLength))
+            : nil
+    }
+
+    func receiveDownloaded(bytes: UInt64) {
+        if downloadPhase == .idle { downloadPhase = .downloading }
+        guard downloadPhase == .downloading else { return }
+        receivedBytes += Double(bytes)
+        guard expectedBytes > 0 else {
+            downloadFraction = nil
+            return
+        }
+        downloadFraction = min(1, receivedBytes / Double(expectedBytes))
+    }
+
+    func beginExtracting() {
+        downloadPhase = .extracting
+        downloadFraction = 1
+    }
+
+    func markDownloadReady() {
+        downloadPhase = .ready
+        downloadFraction = 1
+    }
+
+    func resetDownload() {
+        expectedBytes = 0
+        receivedBytes = 0
+        downloadFraction = nil
+        downloadPhase = .idle
+    }
+
+    func clearAvailable() {
+        availableVersion = nil
+        resetDownload()
+    }
+
+    @discardableResult
+    private func merge(_ release: UpdateRelease, parsedNotes: [String]) -> String {
+        let incoming = UpdateHistoryRelease(
+            version: release.version,
+            date: "",
+            baseNotes: parsedNotes,
+            translations: [:]
+        )
+        if let index = releases.firstIndex(where: { $0.id == incoming.id }) {
+            let existing = releases[index]
+            if !parsedNotes.isEmpty {
+                releases[index] = UpdateHistoryRelease(
+                    version: existing.version,
+                    date: existing.date,
+                    baseNotes: parsedNotes,
+                    translations: existing.translations
+                )
+            }
+        } else {
+            releases.insert(incoming, at: 0)
+        }
+        return incoming.id
+    }
+
+    static func notes(from markdown: String) -> [String] {
+        let lines = markdown.split(separator: "\n").map {
+            $0.trimmingCharacters(in: .whitespaces)
+        }
+        let bullets = lines.compactMap { line -> String? in
+            guard line.hasPrefix("- "), line.count > 2 else { return nil }
+            return plainText(String(line.dropFirst(2)))
+        }
+        if !bullets.isEmpty { return bullets }
+        return lines.filter { !$0.isEmpty && !$0.hasPrefix("#") }.map(plainText)
+    }
+
+    private static func plainText(_ value: String) -> String {
+        value
+            .replacingOccurrences(of: "**", with: "")
+            .replacingOccurrences(of: "`", with: "")
+            .replacingOccurrences(
+                of: #"\[([^\]]+)\]\([^)]+\)"#,
+                with: "$1",
+                options: .regularExpression
+            )
+            .trimmingCharacters(in: .whitespaces)
+    }
+}
+
+struct UpdateHistorySection: View {
+    @ObservedObject var store: UpdateHistoryStore
+    let language: AppLanguage
+    @State private var page = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var pageSize: Int { 3 }
+
+    private var featuredRelease: UpdateHistoryRelease? {
+        if let availableVersion = store.availableVersion,
+           let release = store.releases.first(where: { $0.id == availableVersion }) {
+            return release
+        }
+        if let installedVersion = store.installedVersion,
+           let release = store.releases.first(where: { $0.id == installedVersion }) {
+            return release
+        }
+        return nil
+    }
+
+    private var timelineReleases: [UpdateHistoryRelease] {
+        guard let featuredRelease else { return store.releases }
+        return store.releases.filter { $0.id != featuredRelease.id }
+    }
+
+    private var pageCount: Int {
+        max(1, Int(ceil(Double(timelineReleases.count) / Double(pageSize))))
+    }
+
+    private var visibleReleases: [UpdateHistoryRelease] {
+        let start = min(page, pageCount - 1) * pageSize
+        return Array(timelineReleases.dropFirst(start).prefix(pageSize))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let featuredRelease {
+                UpdateHistoryCard(
+                    release: featuredRelease,
+                    language: language,
+                    isNew: store.availableVersion == featuredRelease.id,
+                    isInstalled: store.installedVersion == featuredRelease.id
+                )
+                .id(featuredRelease.id)
+                .transition(
+                    reduceMotion
+                        ? .opacity
+                        : .asymmetric(
+                            insertion: .scale(scale: 0.9, anchor: .top).combined(with: .opacity),
+                            removal: .opacity
+                        )
+                )
+            }
+
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(visibleReleases) { release in
+                    UpdateHistoryCard(
+                        release: release,
+                        language: language,
+                        isNew: store.availableVersion == release.id,
+                        isInstalled: store.installedVersion == release.id
+                    )
+                    .transition(
+                        reduceMotion
+                            ? .opacity
+                            : .asymmetric(
+                                insertion: .offset(x: 12).combined(with: .opacity),
+                                removal: .offset(x: -8).combined(with: .opacity)
+                            )
+                    )
+                }
+            }
+            .animation(reduceMotion ? nil : ZislaMotion.settingsPageSwitch, value: page)
+
+            if pageCount > 1 {
+                pager
+            }
+        }
+        .animation(reduceMotion ? nil : ZislaMotion.selection, value: store.availableVersion)
+        .animation(reduceMotion ? nil : ZislaMotion.selection, value: store.installedVersion)
+        .onChange(of: pageCount) { _, count in
+            page = min(page, max(0, count - 1))
+        }
+    }
+
+    private var pager: some View {
+        HStack(spacing: 10) {
+            Spacer()
+            IconButton(
+                symbol: "chevron.left",
+                help: AppLocalization.string("上一页", language: language),
+                size: .compact
+            ) {
+                page = max(0, page - 1)
+            }
+            .disabled(page == 0)
+
+            AppLocalizedFormatText("第 %ld 页，共 %ld 页", page + 1, pageCount)
+                .font(.system(size: 9, weight: .medium, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .contentTransition(.numericText())
+
+            IconButton(
+                symbol: "chevron.right",
+                help: AppLocalization.string("下一页", language: language),
+                size: .compact
+            ) {
+                page = min(pageCount - 1, page + 1)
+            }
+            .disabled(page >= pageCount - 1)
+            Spacer()
+        }
+    }
+}
+
+private struct UpdateHistoryCard: View {
+    let release: UpdateHistoryRelease
+    let language: AppLanguage
+    let isNew: Bool
+    let isInstalled: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var nodeScale: CGFloat = 0.5
+    @State private var sweep: CGFloat = -1
+    @State private var isHovering = false
+
+    private var notes: [String] {
+        release.notes(for: language)
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(spacing: 0) {
+                node
+                Rectangle()
+                    .fill(Color.primary.opacity(0.10))
+                    .frame(width: 1)
+                    .frame(maxHeight: .infinity)
+            }
+            .frame(width: 16)
+
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 7) {
+                    Text("v\(release.id)")
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                    if isNew { badge("新", color: .accentColor) }
+                    if isInstalled { badge("已安装", color: .zislaSuccess) }
+                    Spacer(minLength: 4)
+                    if !release.date.isEmpty {
+                        Text(release.date)
+                            .font(.system(size: 9, weight: .medium, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if notes.isEmpty {
+                    Link(destination: URL(string: "https://github.com/wzz6423/zisla/releases/tag/v\(release.id)")!) {
+                        AppLocalizedText("查看发布页面")
+                    }
+                    .font(.system(size: 10))
+                } else {
+                    VStack(alignment: .leading, spacing: 5) {
+                        ForEach(Array(notes.enumerated()), id: \.offset) { _, note in
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Circle()
+                                    .fill(Color.accentColor.opacity(0.72))
+                                    .frame(width: 3, height: 3)
+                                Text(note)
+                                    .font(.system(size: 10.5))
+                                    .foregroundStyle(.primary.opacity(0.88))
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                Color.primary.opacity(isHovering ? 0.055 : 0.035),
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(isHovering ? 0.14 : 0.08), lineWidth: 0.6)
+            }
+            .overlay {
+                if isNew && !reduceMotion {
+                    LinearGradient(
+                        colors: [.clear, Color.accentColor.opacity(0.16), .clear],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .scaleEffect(x: 0.45, anchor: .center)
+                    .offset(x: sweep * 420)
+                    .mask(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .allowsHitTesting(false)
+                }
+            }
+            .scaleEffect(isHovering && !reduceMotion ? 1.006 : 1)
+            .animation(reduceMotion ? nil : ZislaMotion.hover, value: isHovering)
+            .onHover { isHovering = $0 }
+        }
+        .onAppear {
+            guard !reduceMotion else {
+                nodeScale = 1
+                return
+            }
+            withAnimation(ZislaMotion.selection) { nodeScale = 1 }
+            guard isNew else { return }
+            withAnimation(.easeInOut(duration: 1.05).delay(0.12)) { sweep = 1 }
+        }
+    }
+
+    private var node: some View {
+        ZStack {
+            if isNew {
+                Circle()
+                    .stroke(Color.accentColor.opacity(0.30), lineWidth: 1)
+                    .frame(width: 16, height: 16)
+                    .scaleEffect(nodeScale)
+            }
+            Circle()
+                .fill(isNew ? Color.accentColor : (isInstalled ? Color.zislaSuccess : Color.primary.opacity(0.22)))
+                .frame(width: 8, height: 8)
+                .scaleEffect(nodeScale)
+                .shadow(
+                    color: isNew ? Color.accentColor.opacity(0.45) : .clear,
+                    radius: 4
+                )
+        }
+        .frame(width: 16, height: 16)
+        .accessibilityHidden(true)
+    }
+
+    private func badge(_ key: String, color: Color) -> some View {
+        AppLocalizedText(key)
+            .font(.system(size: 8, weight: .bold))
+            .foregroundStyle(color)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 2)
+            .background(color.opacity(0.13), in: Capsule())
+    }
+}

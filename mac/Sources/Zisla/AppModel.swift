@@ -289,6 +289,7 @@ final class AppModel: ObservableObject {
 
     let settingsStore = FeatureSettingsStore()
     let languageStore = AppLanguageStore()
+    let updateHistory = UpdateHistoryStore()
     let aiMonitor = AIStateMonitor()
     let scriptStatusMonitor = ScriptStatusMonitor()
     let aiAccountBalanceCookieInputs = AppModel.makeAccountBalanceCookieInputs()
@@ -444,7 +445,7 @@ final class AppModel: ObservableObject {
     private let weatherService = WeatherService()
     private let weatherLocationService = WeatherLocationService()
     private lazy var sparkleUpdateController: SparkleUpdateController? = {
-        let controller = SparkleUpdateController(languageStore: languageStore)
+        let controller = SparkleUpdateController(languageStore: languageStore, historyStore: updateHistory)
         controller?.onUpdateFound = { [weak self] in
             guard let self else { return }
             self.updateState = .available
@@ -741,6 +742,7 @@ final class AppModel: ObservableObject {
             voiceHistory.objectWillChange,
             aiAgent.objectWillChange,
             managedTools.objectWillChange,
+            updateHistory.objectWillChange,
             keyboardSound.objectWillChange,
             dailyBriefing.objectWillChange,
             saveLocations.objectWillChange,
@@ -989,8 +991,14 @@ final class AppModel: ObservableObject {
         backgroundSounds.startLifecycleMonitoring()
         apply(settings: settingsStore.settings)
         LegacyAlarmNotificationCleanup.removeScheduledNotifications()
-        sparkleUpdateController?.showInstalledReleaseNotes(hasExistingInstallation: hasExistingInstallation) { [weak self] in
-            await self?.updateFeedResolver.resolvedPreference()
+        if let installed = sparkleUpdateController?.takeInstalledRelease(
+            hasExistingInstallation: hasExistingInstallation
+        ) {
+            updateHistory.markInstalled(installed.release, notes: installed.notes)
+            transientMessage = AppLocalization.text(
+                "已更新至 %@，可在反馈与更新中查看更新日志",
+                installed.release.version
+            )
         }
     }
 

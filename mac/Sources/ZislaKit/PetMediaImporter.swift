@@ -27,17 +27,21 @@ public enum PetMediaImporter {
     static let frameRate: Double = 12
     static let maximumDimension = 128
 
+    private static func validateSourceFile(at url: URL) throws {
+        let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard values.isRegularFile == true else { throw PetMediaImportError.unsupportedMedia }
+        guard let bytes = values.fileSize, bytes <= maximumFileBytes else { throw PetMediaImportError.tooLarge }
+    }
+
     public static func importPet(
         from url: URL, name: String, directory: URL = PetLibrary.userPetsDirectory
     ) async throws -> PetLibrary.Entry {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (1...80).contains(name.count) else { throw PetMediaImportError.invalidName }
+        guard url.isFileURL else { throw PetMediaImportError.unsupportedMedia }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        guard url.isFileURL else { throw PetMediaImportError.unsupportedMedia }
-        let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-        guard values.isRegularFile == true else { throw PetMediaImportError.unsupportedMedia }
-        guard let bytes = values.fileSize, bytes <= maximumFileBytes else { throw PetMediaImportError.tooLarge }
+        try validateSourceFile(at: url)
 
         let id = "user-" + UUID().uuidString.lowercased()
         let staging = directory.appendingPathComponent(".import-" + id, isDirectory: true)
@@ -49,7 +53,7 @@ public enum PetMediaImporter {
         let result: (image: CGImage, frames: Int, fps: Double)
         // ImageIO can return an untyped placeholder source for movie files.
         if let source = CGImageSourceCreateWithURL(original as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
-           CGImageSourceGetType(source) != nil {
+           let type = CGImageSourceGetType(source), UTType(type as String)?.conforms(to: .image) == true {
             result = try await imageSprite(from: source)
         } else {
             result = try await videoSprite(from: original)
@@ -68,6 +72,71 @@ public enum PetMediaImporter {
         try Task.checkCancellation()
         try fm.moveItem(at: staging, to: directory.appendingPathComponent(id, isDirectory: true))
         return PetLibrary.Entry(manifest: manifest, origin: .imported)
+    }
+
+    public static func previewImage(from url: URL) async throws -> CGImage {
+        try Task.checkCancellation()
+        guard url.isFileURL else { throw PetMediaImportError.unsupportedMedia }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        try validateSourceFile(at: url)
+
+        let imageTask = Task.detached(priority: .userInitiated) { try Self.imagePreview(at: url) }
+        let image = try await withTaskCancellationHandler {
+            try await imageTask.value
+        } onCancel: {
+            imageTask.cancel()
+        }
+        try Task.checkCancellation()
+        if let image {
+            return image
+        }
+
+        let asset = AVURLAsset(url: url)
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 512, height: 512)
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        let cancellation = PetPreviewCancellation(asset: asset, generator: generator)
+        return try await withTaskCancellationHandler {
+            do {
+                guard try await !asset.loadTracks(withMediaType: .video).isEmpty else {
+                    throw PetMediaImportError.unsupportedMedia
+                }
+                try Task.checkCancellation()
+                let image = try await generator.image(at: .zero).image
+                try Task.checkCancellation()
+                return image
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                if Task.isCancelled { throw CancellationError() }
+                throw PetMediaImportError.unsupportedMedia
+            }
+        } onCancel: {
+            cancellation.cancel()
+        }
+    }
+
+    private static func imagePreview(at url: URL) throws -> CGImage? {
+        try Task.checkCancellation()
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let type = CGImageSourceGetType(source), UTType(type as String)?.conforms(to: .image) == true else {
+            return nil
+        }
+        guard CGImageSourceGetStatus(source) == .statusComplete,
+              CGImageSourceGetCount(source) > 0,
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+                  kCGImageSourceShouldCacheImmediately: true,
+                  kCGImageSourceThumbnailMaxPixelSize: 512,
+              ] as CFDictionary) else {
+            throw PetMediaImportError.unsupportedMedia
+        }
+        try Task.checkCancellation()
+        return image
     }
 
     private static func imageSprite(from source: CGImageSource) async throws -> (image: CGImage, frames: Int, fps: Double) {
@@ -163,5 +232,20 @@ public enum PetMediaImporter {
         }
         guard let image = context.makeImage() else { throw PetMediaImportError.unsupportedMedia }
         return (image, count, fps)
+    }
+}
+
+private final class PetPreviewCancellation: @unchecked Sendable {
+    private let asset: AVURLAsset
+    private let generator: AVAssetImageGenerator
+
+    init(asset: AVURLAsset, generator: AVAssetImageGenerator) {
+        self.asset = asset
+        self.generator = generator
+    }
+
+    func cancel() {
+        generator.cancelAllCGImageGeneration()
+        asset.cancelLoading()
     }
 }

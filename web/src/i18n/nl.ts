@@ -107,7 +107,7 @@ export const nl = createCatalog({
       download: {
         name: 'Downloader',
         caption:
-          "Plak een link of laat zisla links uit het klembord herkennen zodra de functie is ingeschakeld. Kies video of audio en download naar de standaardmap of een map naar keuze. Ondersteunde links tonen bron, live voortgang en voltooiingsstatus. Kies de downloadmap onder Instellingen → Opslaglocatie, los van schermafbeeldingen en opnamen. Bilibili-links downloaden het gekozen videodeel. Beheer onderdelen via Instellingen → Vereiste componenten en kies desgewenst dagelijkse updates voor al geïnstalleerde onderdelen. De officiële yt-dlp-component bevat browserimitatie. Zisla controleert dit offline vóór installatie of vervanging; curl-impersonate hoeft niet apart te worden geïnstalleerd. Een optionele proxy ondersteunt mediadownloads, AI-CLI-verzoeken en beheerde hulpmiddelen.",
+          "Plak een link of laat zisla links uit het klembord herkennen zodra de functie is ingeschakeld. Kies video of audio en download naar de standaardmap of een map naar keuze. Ondersteunde links tonen bron, voortgang in procenten en een golfanimatie bij voltooiing. Kies de downloadmap onder Instellingen → Opslaglocatie, los van schermafbeeldingen en opnamen. Bilibili-links downloaden het gekozen videodeel. Beheer onderdelen via Instellingen → Vereiste componenten en kies desgewenst dagelijkse updates voor al geïnstalleerde onderdelen. De officiële yt-dlp-component bevat browserimitatie. Zisla controleert dit offline vóór installatie of vervanging; curl-impersonate hoeft niet apart te worden geïnstalleerd. Een optionele proxy ondersteunt mediadownloads, AI-CLI-verzoeken en beheerde hulpmiddelen.",
         points: ['Video- / audiomodi', 'Standaard- of eigen map', 'Bron en live voortgang'],
       },
       agenda: {
@@ -185,7 +185,7 @@ export const nl = createCatalog({
       },
       permissions: {
         title: 'Systeemtoestemmingen op één plek',
-        description: "Bekijk status in Instellingen → Toestemmingen, start ondersteunde aanvragen of open de juiste systeempagina. De status van machtigingen wordt vernieuwd nadat toegang is verleend. Een sleephulp helpt bij machtigingen waarvoor de app moet worden toegevoegd.",
+        description: "Bekijk status in Instellingen → Toestemmingen, start ondersteunde aanvragen of open de juiste systeempagina. De status van machtigingen wordt vernieuwd nadat toegang is verleend. Een sleephulp helpt bij machtigingen waarvoor de app moet worden toegevoegd. De ring onder Instellingen → Toestemmingen toont het aantal verleende toestemmingen ten opzichte van het totaal.",
         detail: "Toestemmingsstatus · Aanvragen en links",
       },
       imageTools: {
@@ -248,7 +248,7 @@ export const nl = createCatalog({
       },
       pet: {
         title: 'Huisdier in het eiland',
-        description: 'Kies uit de uitgebreide dieren- en personagecatalogus of importeer een ondersteunde afbeelding, animatie of video met een eigen naam. Bekijk de huisdieren vooraf en houd er één, of laat zisla om middernacht lokale tijd of met een eigen interval een dier uit je selectie loten. Plaats het dier aan een kant van het eiland en verwijder geïmporteerde dieren in Instellingen. Animaties tot 30 seconden en bestanden tot 100 MB. Als je het eiland op één scherm uitklapt, blijven de huisdieren op de andere schermen op hun plek.',
+        description: 'Kies uit de uitgebreide dieren- en personagecatalogus of importeer een ondersteunde afbeelding, animatie of video met een eigen naam. Bekijk de huisdieren vooraf en houd er één, of laat zisla om middernacht lokale tijd of met een eigen interval een dier uit je selectie loten. Plaats het dier aan een kant van het eiland en verwijder geïmporteerde dieren in Instellingen. Animaties tot 30 seconden en bestanden tot 100 MB. Als je het eiland op één scherm uitklapt, blijven de huisdieren op de andere schermen op hun plek. Bekijk een voorbeeld van het eerste frame voordat je een huisdier importeert.',
         detail: 'Voorvertoning en willekeurig wisselen · Afbeeldingen en video importeren · Eigen dieren verwijderen',
       },
       lockScreen: {
@@ -573,7 +573,7 @@ export const nl = createCatalog({
     "preferencesTitle": "Handige voorkeuren",
     "preferences": [
       "Zet in Instellingen → Meldingen en welzijn ‘Toon eiland in rust’ aan om tussen activiteiten een eiland met het gekozen materiaal voor de ingeklapte toestand te zien in de inkepingsmodus of op de camerapositie. Zet de optie uit om het eiland in rust te verbergen. Eilanden op een eigen positie blijven zichtbaar. Bij verschillende indelingen toont de instelling de schermen waarop ze van toepassing is.",
-      "Bekijk ingebouwde en geïmporteerde dieren via Instellingen → Huisdier. ‘Vast huisdier’ toont steeds hetzelfde dier. ‘Willekeurig wisselen’ loot standaard uit alle dieren. Beperk de selectie via ‘Huisdieren voor de loting’. Standaard wisselt het dier om middernacht lokale tijd. Kies bij ‘Wisselinterval’ voor ‘Aangepast’ om een duur van 1 seconde tot 99:59:59 in te stellen. De beginwaarde is 1 uur.",
+      "Bekijk ingebouwde en geïmporteerde dieren via Instellingen → Huisdier. ‘Vast huisdier’ toont steeds hetzelfde dier. ‘Willekeurig wisselen’ loot standaard uit alle dieren. Beperk de selectie via ‘Huisdieren voor de loting’. Standaard wisselt het dier om middernacht lokale tijd. Kies bij ‘Wisselinterval’ voor ‘Aangepast’ om een duur van 1 seconde tot 99:59:59 in te stellen. De beginwaarde is 1 uur. Bekijk een voorbeeld van het eerste frame voordat je een huisdier importeert.",
       "Schakel schudden tijdens slepen in om de plank te tonen. Contextnotities gebruiken een eigen vastgehouden toets.",
       "Kies audio-uitvoer in het mediagebied en automatische bron of favoriete speler in instellingen. Dit wijst apps geen aparte apparaten toe.",
       "Toetsgeluiden en typstatistiek zijn onafhankelijk en gebruiken Invoercontrole. De appmixer vereist macOS 14.4+ en systeemaudio-opname.",
@@ -592,7 +592,7 @@ export const nl = createCatalog({
     eyebrow: 'KLAAR WANNEER JIJ KLAAR BENT',
     title: 'zisla downloaden',
     copy:
-      'Voor Macs met Apple Silicon. Versies, andere architecturen en checksums staan op de releasepagina. Na installatie controleert Sparkle eerst de handtekening en downloadt, installeert en herstart het handmatig of automatisch volgens je instellingen; updates behouden de al verleende machtigingen. Sla je een versie over, dan wordt die niet meer gemeld. Lees versienotities vóór installatie en na het herstarten.',
+      'Voor Macs met Apple Silicon. Versies, andere architecturen en checksums staan op de releasepagina. Na installatie controleert Sparkle eerst de handtekening en downloadt, installeert en herstart het handmatig of automatisch volgens je instellingen; updates behouden de al verleende machtigingen. Sla je een versie over, dan wordt die niet meer gemeld. Instellingen → Feedback en updates brengt feedback, GitHub- en Gitee-links, het updatebeleid, versiegegevens en updateacties samen. De tijdlijn met versieopmerkingen op deze pagina toont 3 versies per pagina, met tekst in de gekozen taal uit alle 17 talen. Na een update verschijnt alleen een korte melding; open deze pagina om de opmerkingen te lezen, zonder dat bij het opstarten automatisch een venster verschijnt.',
     primaryCta: 'Download',
     primaryCtaAriaLabel: 'zisla downloaden',
     releaseCta: 'Release bekijken',

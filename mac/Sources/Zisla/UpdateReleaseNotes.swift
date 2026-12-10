@@ -122,6 +122,7 @@ final class UpdateReleaseNotesModel: ObservableObject {
     @Published private(set) var loadFailed = false
     var onNotesLoaded: ((UpdateReleaseNotes) -> Void)?
     private let client: UpdateReleaseNotesClient
+    private var isLoading = false
 
     init(
         release: UpdateRelease,
@@ -136,7 +137,9 @@ final class UpdateReleaseNotesModel: ObservableObject {
     }
 
     func load() async {
-        guard notes == nil else { return }
+        guard notes == nil, !isLoading else { return }
+        isLoading = true
+        defer { isLoading = false }
         loadFailed = false
         do {
             let loaded = try await client.fetch(tagName: release.tagName, preference: preference)

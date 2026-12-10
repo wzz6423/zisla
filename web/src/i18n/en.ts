@@ -106,7 +106,7 @@ export const en: SiteContent = {
       download: {
         name: 'Downloader',
         caption:
-          "Paste a link, or let zisla pick links up from the clipboard once enabled. Choose an available video or audio format, and use Cookies from an installed browser when a Douyin download needs them. Download to the default or a folder of your choice, with a source icon, live progress and a completion state. Set the download folder in Settings → Save Location independently of screenshots and recordings. Bilibili links download the selected part. Manage required components in Settings → Dependency Components, with optional daily updates for installed components. The official yt-dlp component includes browser impersonation. Zisla checks it offline before installation or replacement; curl-impersonate needs no separate installation. An optional proxy supports media downloads, AI CLI requests and managed tools.",
+          "Paste a link, or let zisla pick links up from the clipboard once enabled. Choose an available video or audio format, and use Cookies from an installed browser when a Douyin download needs them. Download to the default or a folder of your choice, with a source icon, percentage progress and a water-ripple animation on completion. Set the download folder in Settings → Save Location independently of screenshots and recordings. Bilibili links download the selected part. Manage required components in Settings → Dependency Components, with optional daily updates for installed components. The official yt-dlp component includes browser impersonation. Zisla checks it offline before installation or replacement; curl-impersonate needs no separate installation. An optional proxy supports media downloads, AI CLI requests and managed tools.",
         points: ['Choose video or audio formats', 'Douyin browser Cookies', 'Source icon and live progress'],
       },
       agenda: {
@@ -183,7 +183,7 @@ export const en: SiteContent = {
       },
       permissions: {
         title: 'System permissions in one place',
-        description: "Review permission status in Settings → Permissions, start supported requests or open the relevant System Settings page. Permission status refreshes after access is granted. An application drag helper assists permissions that require adding the app.",
+        description: "Review permission status in Settings → Permissions, start supported requests or open the relevant System Settings page. Permission status refreshes after access is granted. An application drag helper assists permissions that require adding the app. The ring in Settings → Permissions shows granted permissions out of the total.",
         detail: "Permission status · Requests and settings links",
       },
       imageTools: {
@@ -247,7 +247,7 @@ export const en: SiteContent = {
       pet: {
         title: 'Island pet',
         description:
-          'Choose from the expanded built-in animal and character catalogue, or import a supported image, animated image or video as a named pet. Preview pets and keep one, or let zisla draw from your selection at local midnight or at a custom interval. Place it on either side of the island and remove imported pets in Settings. Imports support animations up to 30 seconds and files up to 100 MB. When you expand the island on one display, pets on the other displays stay in place.',
+          'Choose from the expanded built-in animal and character catalogue, or import a supported image, animated image or video as a named pet. Preview pets and keep one, or let zisla draw from your selection at local midnight or at a custom interval. Place it on either side of the island and remove imported pets in Settings. Imports support animations up to 30 seconds and files up to 100 MB. When you expand the island on one display, pets on the other displays stay in place. Review a first-frame preview before importing a pet.',
         detail: 'Pet previews and random rotation · Image and video import · Remove custom pets',
       },
       lockScreen: {
@@ -586,7 +586,7 @@ export const en: SiteContent = {
     "preferencesTitle": "Useful preferences",
     "preferences": [
       "In Settings → Notifications and Wellbeing, turn on “Show Island When Idle” for an island using the selected collapsed material between activities in Notch Mode or at Camera Position. Turn it off to hide the idle island. Custom-position islands stay visible. In a mixed setup, the switch names the displays it affects.",
-      "In Settings → Pet, preview built-in or imported pets. Fixed Pet keeps one pet. Random Rotation draws from all pets unless you narrow the Random Pool. By default it picks at local midnight. Set Rotation Interval to Custom for a timer from 1 second to 99:59:59, initially set to 1 hour.",
+      "In Settings → Pet, preview built-in or imported pets. Fixed Pet keeps one pet. Random Rotation draws from all pets unless you narrow the Random Pool. By default it picks at local midnight. Set Rotation Interval to Custom for a timer from 1 second to 99:59:59, initially set to 1 hour. Review a first-frame preview before importing a pet.",
       "Enable Shake to Drop in Settings to reveal a shelf target while dragging files. Context-note shaking uses its own configured hold key.",
       "Choose an audio output device from the media area. In Settings, choose automatic media source or a preferred player; this does not route each app to a different device.",
       "Keyboard sounds and typing statistics have independent switches and use Input Monitoring. The application volume mixer needs macOS 14.4+ and System Audio Recording permission.",
@@ -604,7 +604,7 @@ export const en: SiteContent = {
   download: {
     eyebrow: 'READY WHEN YOU ARE',
     title: 'Download zisla',
-    copy: 'For Apple silicon Macs. Versions, other architectures and checksums are on the release page. After installing, zisla can check for new versions on your chosen update channel: Sparkle verifies the signature first, then downloads, installs and restarts manually or automatically according to your settings, and updates keep the permissions you have already granted. The Updates settings also link directly to the issue tracker for feedback. If a release does not concern you, skip it and zisla will not bring it up again. Read release notes before installing an update and after restarting.',
+    copy: 'For Apple silicon Macs. Versions, other architectures and checksums are on the release page. After installing, zisla can check for new versions on your chosen update channel: Sparkle verifies the signature first, then downloads, installs and restarts manually or automatically according to your settings, and updates keep the permissions you have already granted. If a release does not concern you, skip it and zisla will not bring it up again. Settings → Feedback & Updates brings feedback, GitHub and Gitee links, update policy, version information and update actions together. Read the release-notes timeline on this page, with 3 versions per page and text in the selected language from all 17 languages. A completed update gives a brief notification; open this page to read the notes, and no release-notes window opens automatically at startup.',
     primaryCta: 'Download',
     primaryCtaAriaLabel: 'Download',
     releaseCta: 'View release',

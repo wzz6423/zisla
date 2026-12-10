@@ -77,6 +77,7 @@ let package = Package(
             resources: [
                 .copy("../../Resources/Emoji"),
                 .copy("../../Resources/Pomodoro"),
+                .copy("../../Resources/UpdateHistory"),
             ],
             linkerSettings: [
                 .linkedFramework("WeatherKit"),

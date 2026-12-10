@@ -11,12 +11,20 @@ struct PermissionsSettingsView: View {
     }
 
     var body: some View {
-        PermissionListView(performAction: performAction, coordinator: coordinator, settingsOpenFailure: settingsOpenFailure)
-            .onAppear { coordinator.refresh() }
-            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                coordinator.refresh()
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .center) {
+                AppLocalizedText("权限")
+                    .font(.system(size: 15, weight: .semibold))
+                Spacer()
+                PermissionProgressRing(coordinator: coordinator)
             }
-            .onDisappear { coordinator.cancelCurrentRequest() }
+            PermissionListView(performAction: performAction, coordinator: coordinator, settingsOpenFailure: settingsOpenFailure)
+        }
+        .onAppear { coordinator.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            coordinator.refresh()
+        }
+        .onDisappear { coordinator.cancelCurrentRequest() }
     }
 
     private func performAction(_ item: OnboardingPermissionItem) {

@@ -393,6 +393,11 @@ struct SettingsSidebar: View {
         .background {
             if input.selection == section {
                 SettingsTintedBackground(cornerRadius: 8)
+                    .overlay {
+                        MotionFocusLens(cornerRadius: 8)
+                            .opacity(0.16)
+                    }
+                    .id(section)
                     .matchedGeometryEffect(id: "settings-section-selection", in: sectionSelectionNamespace)
             }
         }

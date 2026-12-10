@@ -4122,3 +4122,8 @@
 "GitHub Copilot" = "GitHub Copilot";
 "DeepSeek Harness" = "DeepSeek Harness";
 "Pi" = "Pi";
+"正在下载更新" = "Güncelleme indiriliyor";
+"下载更新" = "Güncellemeyi indir";
+"新" = "Yeni";
+"已更新至 %@，可在反馈与更新中查看更新日志" = "%@ sürümüne güncellendi. Sürüm notlarını «Geri bildirim ve güncellemeler» bölümünde görebilirsiniz.";
+"第 %ld 页，共 %ld 页" = "Sayfa %ld / %ld";

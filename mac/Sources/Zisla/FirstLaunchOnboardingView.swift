@@ -96,7 +96,11 @@ struct FirstLaunchOnboardingView: View {
 
     private var permissions: some View {
         VStack(alignment: .leading, spacing: 20) {
-            heading("onboarding.permissions.title", body: "onboarding.permissions.body")
+            HStack(alignment: .top, spacing: 20) {
+                heading("onboarding.permissions.title", body: "onboarding.permissions.body")
+                Spacer(minLength: 12)
+                PermissionProgressRing(coordinator: session.permissions)
+            }
             PermissionListView(performAction: session.performPermissionAction, coordinator: session.permissions)
         }
     }
