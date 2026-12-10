@@ -771,7 +771,7 @@ export const ja: SiteContent = {
     title: '開発者向けリソース。',
     lede: 'PolyForm Noncommercial 1.0.0 ライセンス。非商用利用に限り、そのまま使うこともソースからビルドすることもできます。',
     docs: {
-      macos: { title: 'macOS 開発ガイド', description: '機能、ビルド、テスト、システムの制約' },
+      macos: { title: 'macOS 開発ガイド', description: '機能、ビルド、テスト、デバッグ/正式版の CPU/CPI・メモリ・通信・ディスク・スレッドを JSONL に記録' },
       architecture: {
         title: 'アーキテクチャと性能設計',
         description: '上部トリガー、ウインドウ、性能の設計',

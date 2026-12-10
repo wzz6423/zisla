@@ -167,7 +167,7 @@ swift run zisla
 
 | 文書 | 内容 |
 | --- | --- |
-| [macOS ガイド](mac/README.md) | モジュール、AI、依存、ビルド、テスト、権限、制限。 |
+| [macOS ガイド](mac/README.md) | モジュール、AI、ビルド、テスト、デバッグ/正式版の性能を JSONL に記録、権限、制限。 |
 | [Web 開発](../../../web/README.md) | 開発と本番ビルド、現在のダウンロード先（英語）。 |
 | [紹介映像](../../../promo/README.md) | Remotion、レンダリング、音源と資産ライセンス（英語）。 |
 | [アーキテクチャ](mac/Docs/architecture.md) | 入口、ウィンドウ、並行処理、メディアと安全性。 |

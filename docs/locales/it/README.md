@@ -169,7 +169,7 @@ La [guida macOS](mac/README.md#autorizzazioni-e-privacy) descrive tutte le autor
 
 | Documento | Scopo |
 | --- | --- |
-| [Guida di sviluppo macOS](mac/README.md) | Moduli, integrazione AI, dipendenze, compilazione, test, autorizzazioni e limiti di sistema. |
+| [Guida di sviluppo macOS](mac/README.md) | Moduli, AI, build, test, prestazioni in JSONL per debug/versione ufficiale, autorizzazioni e limiti. |
 | [Guida del sito](../../../web/README.md) | Sviluppo locale, build di produzione e download correnti. |
 | [Guida del video di lancio](../../../promo/README.md) | Anteprima e rendering Remotion, composizioni, musica e licenze degli asset. |
 | [Architettura e prestazioni](mac/Docs/architecture.md) | Bordo superiore, finestre, concorrenza, media e sicurezza dei download. |

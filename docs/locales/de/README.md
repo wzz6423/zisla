@@ -169,7 +169,7 @@ Der [macOS-Leitfaden](mac/README.md) beschreibt das vollständige Berechtigungs-
 
 | Dokument | Zweck |
 | --- | --- |
-| [macOS-Entwicklungsleitfaden](mac/README.md) | Module, KI-Integration, Abhängigkeiten, Build, Tests, Berechtigungen und Systemgrenzen. |
+| [macOS-Entwicklungsleitfaden](mac/README.md) | Module, KI, Build, Tests, JSONL-Leistungsaufzeichnung für Debug/Release, Berechtigungen und Systemgrenzen. |
 | [Website-Leitfaden (Englisch)](../../../web/README.md) | Lokale Entwicklung, Produktionsbuilds und aktuelle Downloadlinks. |
 | [Einführungsfilm-Leitfaden (Englisch)](../../../promo/README.md) | Remotion-Vorschau, Rendering, Kompositionen, Musik und Ressourcenlizenzen. |
 | [Architektur- und Leistungsplanung](mac/Docs/architecture.md) | Auslösung am oberen Rand, Fensterverhalten, Nebenläufigkeit, Medien und Downloadsicherheit. |

@@ -764,7 +764,7 @@ export const es = createCatalog({
     title: 'Recursos para desarrolladores.',
     lede: 'Con licencia PolyForm Noncommercial 1.0.0: solo uso no comercial, tal cual o compilado desde el código fuente.',
     docs: {
-      macos: { title: 'Guía de desarrollo para macOS', description: 'Funciones, compilación, pruebas y límites del sistema' },
+      macos: { title: 'Guía de desarrollo para macOS', description: 'Funciones, compilación, pruebas y registro CPU/CPI, memoria, red, disco e hilos en JSONL para depuración/versión oficial' },
       architecture: { title: 'Arquitectura y rendimiento', description: 'Activación superior, ventanas y diseño de rendimiento' },
       cli: { title: 'Integración CLI', description: 'Comandos y campos de zislactl' },
       releasing: { title: 'Firma y publicación', description: 'Firma, notarización y proceso de publicación' },

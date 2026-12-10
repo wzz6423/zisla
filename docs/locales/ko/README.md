@@ -165,7 +165,7 @@ yt-dlp 필요, ffmpeg 선택, Office-to-PDF는 LibreOffice/OpenOffice가 필요�
 
 | 문서 | 목적 |
 | --- | --- |
-| [macOS](mac/README.md) | 기능·AI·빌드·권한·제한. |
+| [macOS](mac/README.md) | 기능·AI·빌드·테스트·디버그/정식 버전 성능 JSONL 기록·권한·제한. |
 | [웹](../../../web/README.md) | 개발·빌드·다운로드, 영어. |
 | [소개 영상](../../../promo/README.md) | Remotion·렌더·음원·라이선스, 영어. |
 | [아키텍처](mac/Docs/architecture.md) | 이벤트·창·동시성·안전. |

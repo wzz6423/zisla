@@ -183,6 +183,23 @@ A aplicação inicia como um acessório da barra de menus. Mova o ponteiro para 
 
 Para testar um intervalo de 5 segundos na compilação de depuração, execute `ZISLA_DEBUG_PET_ROTATION_SECONDS=5 make run` na raiz do repositório, ative “Rotação aleatória” e selecione pelo menos dois mascotes. Execute `make update` sem a variável para restaurar o intervalo salvo.
 
+### Registrar o desempenho
+
+Execute na raiz do repositório no macOS com Python 3. Inicie a versão de depuração com `make run` ou abra a versão oficial instalada. Sem processos correspondentes, o script registra `waiting` e acompanha os próximos inícios e reinícios.
+
+```bash
+python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop/zisla-debug.jsonl
+python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
+```
+
+Omita `--variant` para registrar as duas versões. Só a seleção por versão acompanha reinicializações. `--pid 12345` registra um processo em execução cujos dados podem ser lidos e seus descendentes. A captura termina se o processo encerrar ou se seu PID for reutilizado. O intervalo padrão é um segundo; `--samples` limita as janelas. `Ctrl+C` ou `SIGTERM` encerra a captura. As pastas superiores são criadas, arquivos existentes são recusados e novos registros têm acesso exclusivo do proprietário (`0600`).
+
+O campo `total_fields` nos metadados lista as métricas agregadas em `totals`.
+
+O JSONL contém metadados e amostras com data e hora, gravadas imediatamente, por processo e com totais: uso de CPU (100% = um núcleo), tempo de CPU, ciclos, instruções, CPI do intervalo (ciclos por instrução), memória residente/física/bloqueada/virtual/máxima, totais e taxas de leitura/escrita em disco, escritas lógicas, variações e taxas TCP/UDP, threads/threads ativas, prioridade, falhas de página/entradas de páginas, trocas de contexto, chamadas Mach/Unix, mensagens IPC e despertares. `libproc` fornece as métricas dos processos e converte os ticks CPU Mach em segundos; `nettop` fornece as variações de rede no intervalo configurado.
+
+Contadores indisponíveis, linhas de rede ausentes e totais incompletos usam `null`; os erros são mantidos. CPI depende do hardware e do macOS. Descendentes são redescobertos a cada intervalo; serviços separados/XPC e processos que terminam entre amostras não são totalmente atribuídos. GPU, FPS e potência em watts não estão disponíveis. A captura adiciona carga. Os registros contêm caminhos dos executáveis, sem argumentos nem endereços de rede.
+
 ### Compilar uma `.app`
 
 ```bash

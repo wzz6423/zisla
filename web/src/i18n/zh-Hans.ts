@@ -760,7 +760,7 @@ export const zhHans: SiteContent = {
     title: '开发者资源。',
     lede: 'PolyForm Noncommercial 1.0.0 许可，仅限非商业用途，可直接使用或从源码构建。',
     docs: {
-      macos: { title: 'macOS 开发指南', description: '功能、构建、测试与系统限制' },
+      macos: { title: 'macOS 开发指南', description: '功能、构建、测试与 debug/正式版 CPU/CPI、内存、网络、磁盘、线程采集到 JSONL' },
       architecture: { title: '架构与性能设计', description: '顶部触发、窗口和性能设计' },
       cli: { title: 'CLI 接入设计', description: 'zislactl 命令与字段' },
       releasing: { title: '签名与发布设计', description: '签名、公证与发布流程' },

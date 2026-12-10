@@ -632,7 +632,7 @@ export const vi = createCatalog({
     title: 'Tài nguyên cho nhà phát triển.',
     lede: 'Giấy phép PolyForm Noncommercial 1.0.0 — chỉ dùng cho mục đích phi thương mại, dùng nguyên trạng hoặc build từ mã nguồn.',
     docs: {
-      macos: { title: 'Hướng dẫn phát triển macOS', description: 'Tính năng, build, kiểm thử và giới hạn hệ thống' },
+      macos: { title: 'Hướng dẫn phát triển macOS', description: 'Tính năng, build, kiểm thử và ghi CPU/CPI, bộ nhớ, mạng, đĩa, luồng ra JSONL cho bản gỡ lỗi/chính thức' },
       architecture: { title: 'Kiến trúc và hiệu năng', description: 'Kích hoạt trên cùng, cửa sổ và thiết kế hiệu năng' },
       cli: { title: 'Tích hợp CLI', description: 'Lệnh và trường của zislactl' },
       releasing: { title: 'Ký và phát hành', description: 'Ký, công chứng và quy trình phát hành' },

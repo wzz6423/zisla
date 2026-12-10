@@ -184,6 +184,21 @@ swift run zisla
 
 要在调试版中测试每 5 秒轮换一次，请在仓库根目录运行 `ZISLA_DEBUG_PET_ROTATION_SECONDS=5 make run`，再选择「随机轮换」并勾选至少两只宠物。不带该变量运行 `make update` 即可恢复已保存的间隔。
 
+### 记录应用性能
+
+在 macOS 上使用 Python 3，从仓库根目录运行。使用 `make run` 启动调试版，或打开已安装的正式版。按版本采集时，没有匹配进程则记录 `waiting`，并跟踪后续启动和重启。
+
+```bash
+python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop/zisla-debug.jsonl
+python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
+```
+
+省略 `--variant` 同时采集两个版本。`--pid 12345` 指定正在运行且可读取的进程及其子进程。进程退出或 PID 被复用时停止采集。默认每秒采集；`--samples` 限制采集窗口数。`Ctrl+C` 或 `SIGTERM` 停止。自动创建父目录，拒绝覆盖已有文件，新日志仅所有者可读写（`0600`）。
+
+JSONL 包含元数据和逐行刷新的时间戳样本。进程指标包括 CPU 使用率（100% 为一个核心）、CPU 时间、周期数、指令数、区间 CPI（每条指令的周期数）、常驻/物理占用/锁定/虚拟/峰值内存、磁盘读写累计值与速率、逻辑写入、TCP/UDP 增量与速率、线程数/运行线程数、优先级、缺页/页面调入、上下文切换、Mach/Unix 系统调用、IPC 消息和唤醒次数。元数据中的 `total_fields` 列出 `totals` 汇总字段。进程指标使用 `libproc`，Mach CPU 时钟换算为秒；网络使用 `nettop` 在配置间隔内的增量。
+
+不可用计数器、缺失网络记录和不完整汇总写为 `null`；样本保留错误。CPI 依赖硬件与 macOS 支持。每个区间重新发现子进程；脱离父进程的服务、XPC 服务和区间内退出的短进程无法完整归属。GPU、FPS 和瓦特功耗不可用。采集会增加开销。日志包含可执行文件路径，不含命令参数或网络地址。
+
 ### 构建 `.app`
 
 ```bash

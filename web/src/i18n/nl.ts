@@ -730,7 +730,7 @@ export const nl = createCatalog({
     title: 'Bronnen voor ontwikkelaars.',
     lede: 'PolyForm Noncommercial 1.0.0-licentie: alleen niet-commercieel gebruik, zoals het is of gebouwd vanuit de broncode.',
     docs: {
-      macos: { title: 'macOS-ontwikkelgids', description: 'Functies, bouwen, testen en systeemgrenzen' },
+      macos: { title: 'macOS-ontwikkelgids', description: 'Functies, bouwen, testen en CPU/CPI, geheugen, netwerk, schijf en threads vastleggen in JSONL voor debug/release' },
       architecture: { title: 'Architectuur en prestaties', description: 'Triggers, vensters en prestatieontwerp bovenaan' },
       cli: { title: 'CLI-integratie', description: 'zislactl-opdrachten en velden' },
       releasing: { title: 'Ondertekenen en releasen', description: 'Ondertekening, notarization en releaseproces' },

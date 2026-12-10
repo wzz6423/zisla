@@ -169,7 +169,7 @@ De [macOS-gids](mac/README.md#rechten-en-privacy) beschrijft alle rechten en het
 
 | Document | Doel |
 | --- | --- |
-| [macOS-ontwikkelgids](mac/README.md) | Modules, AI-integratie, afhankelijkheden, bouwen, testen, rechten en systeemgrenzen. |
+| [macOS-ontwikkelgids](mac/README.md) | Modules, AI, bouwen, testen, prestaties in JSONL voor debug/release, rechten en systeemgrenzen. |
 | [Websitegids](../../../web/README.md) | Lokale ontwikkeling, productiebuilds en huidige downloadlinks. |
 | [Introductiefilmgids](../../../promo/README.md) | Remotion-voorvertoning, rendering, composities, muziek en assetlicenties. |
 | [Architectuur en prestaties](mac/Docs/architecture.md) | Bovenrand, vensters, gelijktijdigheid, media en downloadveiligheid. |

@@ -761,7 +761,7 @@ export const zhHant: SiteContent = {
     title: '開發者資源。',
     lede: 'PolyForm Noncommercial 1.0.0 授權，僅限非商業用途，可直接使用或從原始碼建置。',
     docs: {
-      macos: { title: 'macOS 開發指南', description: '功能、建置、測試與系統限制' },
+      macos: { title: 'macOS 開發指南', description: '功能、建置、測試與除錯/正式版 CPU/CPI、記憶體、網路、磁碟、執行緒記錄至 JSONL' },
       architecture: { title: '架構與效能設計', description: '頂端觸發、視窗與效能設計' },
       cli: { title: 'CLI 接入設計', description: 'zislactl 指令與欄位' },
       releasing: { title: '簽章與發佈設計', description: '簽章、公證與發佈流程' },

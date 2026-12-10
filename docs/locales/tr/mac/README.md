@@ -183,6 +183,23 @@ Uygulama menü çubuğu aksesuarı olarak açılır. Üst ortadaki 6 px alana i�
 
 Hata ayıklama derlemesinde 5 saniyelik aralığı denemek için depo kökünde `ZISLA_DEBUG_PET_ROTATION_SECONDS=5 make run` komutunu çalıştırın. “Rastgele değişim” modunu açın ve en az iki hayvan seçin. Kayıtlı aralığa dönmek için `make update` komutunu değişkeni belirtmeden çalıştırın.
 
+### Uygulama performansını kaydetme
+
+macOS ve Python 3 ile depo kökünden çalıştırın. `make run` ile hata ayıklama sürümünü başlatın veya kurulu resmî sürümü açın. Eşleşen süreç yoksa betik `waiting` yazar ve sonraki başlatma ile yeniden başlatmaları izler.
+
+```bash
+python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop/zisla-debug.jsonl
+python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
+```
+
+İki sürümü de kaydetmek için `--variant` seçeneğini atlayın. Yalnızca sürüme göre seçim yeniden başlatmaları izler. `--pid 12345`, verileri okunabilen bir çalışan süreci ve alt süreçlerini kaydeder. Süreç sona ererse veya PID yeniden kullanılırsa kayıt durur. Varsayılan aralık bir saniyedir; `--samples` pencere sayısını sınırlar. `Ctrl+C` veya `SIGTERM` kaydı durdurur. Üst klasörler oluşturulur, mevcut dosyalar reddedilir ve yeni günlükler yalnızca sahibine açıktır (`0600`).
+
+`total_fields` meta veri alanı, `totals` içindeki toplu ölçümleri listeler.
+
+JSONL meta veriler ve hemen yazılan zaman damgalı süreç verileri ile toplamları içerir: CPU kullanımı (%100 = bir çekirdek), CPU süresi, döngüler, komutlar, aralık CPI değeri (komut başına döngü), yerleşik/fiziksel/kilitli/sanal/tepe bellek, disk okuma/yazma toplamları ve hızları, mantıksal yazmalar, TCP/UDP farkları ve hızları, iş parçacıkları/çalışan iş parçacıkları, öncelik, sayfa hataları/sayfa girişleri, bağlam değişimleri, Mach/Unix sistem çağrıları, IPC mesajları ve uyanmalar. `libproc` süreç ölçümlerini sağlar ve Mach CPU tikleri saniyeye dönüştürülür; `nettop` ayarlanan aralıktaki ağ farklarını sağlar.
+
+Kullanılamayan sayaçlar, eksik ağ satırları ve tamamlanmamış toplamlar `null` olur; hatalar tutulur. CPI donanım ve macOS desteğine bağlıdır. Alt süreçler her aralıkta yeniden bulunur; ayrılmış/XPC hizmetleri ve örnekler arasında biten kısa süreçler tamamen ilişkilendirilmez. GPU, FPS ve watt cinsinden güç yoktur. Kayıt ek yük oluşturur. Günlüklerde çalıştırılabilir dosya yolları bulunur; komut argümanları ve ağ adresleri bulunmaz.
+
 ### `.app` derleme
 
 ```bash

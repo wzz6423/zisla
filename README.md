@@ -169,7 +169,7 @@ The [macOS guide](mac/README.md#permissions-and-privacy) documents the complete 
 
 | Document | Purpose |
 | --- | --- |
-| [macOS development guide](mac/README.md) | Modules, AI integration, dependencies, build, test, permissions, and system limitations. |
+| [macOS development guide](mac/README.md) | Modules, AI integration, builds, tests, debug/release performance recording to JSONL, permissions, and system limitations. |
 | [Website guide](web/README.md) | Local development, production builds, and current download links. |
 | [Launch film guide](promo/README.md) | Remotion preview, rendering, compositions, soundtracks, and asset licenses. |
 | [Architecture and performance design](mac/Docs/architecture.md) | Top-edge triggering, window behavior, concurrency, media, and download safety. |

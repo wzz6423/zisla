@@ -274,6 +274,26 @@ test('source coverage and advanced settings are authored across all 17 locales',
   }
 });
 
+test('performance recorder guidance is authored and rendered in all 17 languages', () => {
+  for (const locale of siteLocales) {
+    const description = authoredCatalogs.get(locale)?.developers?.docs?.macos?.description;
+    assert.equal(typeof description, 'string', `${locale}: authored recorder description`);
+    for (const term of ['CPU/CPI', 'JSONL']) {
+      assert.ok(description.includes(term), `${locale}: recorder description includes ${term}`);
+    }
+    assert.ok(renderInMemory(locale).html.includes(escapedText(description)), `${locale}: renders recorder guidance`);
+    const reference = locale === 'en' ? '../../mac/README.md' : locale === 'zh-Hans'
+      ? '../../mac/README.zh-CN.md' : `../../docs/locales/${locale}/mac/README.md`;
+    const documentation = readFileSync(new URL(reference, import.meta.url), 'utf8');
+    const overview = locale === 'en' ? '../../README.md' : locale === 'zh-Hans'
+      ? '../../README.zh-CN.md' : `../../docs/locales/${locale}/README.md`;
+    assert.ok(readFileSync(new URL(overview, import.meta.url), 'utf8').includes('JSONL'), `${locale}: overview links to recorder guidance`);
+    for (const term of ['monitor-performance.py', '--variant debug', '--variant release', '--pid', '--samples', 'CPI', 'null', '0600', 'SIGTERM', 'total_fields']) {
+      assert.ok(documentation.includes(term), `${locale}: recorder documentation includes ${term}`);
+    }
+  }
+});
+
 test('all locales document managed Agent skill directories without fallback', () => {
   for (const locale of siteLocales) {
     const guidance = authoredCatalogs.get(locale)?.help?.guides?.ai?.steps?.[6];

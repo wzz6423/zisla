@@ -183,6 +183,23 @@ Start als menubalkaccessoire. Beweeg binnen de bovenste centrale 6 px van het hu
 
 Voer vanuit de hoofdmap van de repository `ZISLA_DEBUG_PET_ROTATION_SECONDS=5 make run` uit om in een debugbuild een interval van 5 seconden te testen. Kies ‘Willekeurig wisselen’ en selecteer minstens twee dieren. Voer `make update` zonder de variabele uit om het opgeslagen interval te herstellen.
 
+### App-prestaties vastleggen
+
+Voer dit uit vanuit de hoofdmap van de repository op macOS met Python 3. Start de debugversie via `make run` of open de geïnstalleerde officiële versie. Zonder passend proces schrijft het script `waiting` en volgt het latere starts en herstarts.
+
+```bash
+python3 -B mac/Scripts/monitor-performance.py --variant debug --output ~/Desktop/zisla-debug.jsonl
+python3 -B mac/Scripts/monitor-performance.py --variant release --interval 2 --samples 60 --output ~/Desktop/zisla-release.jsonl
+```
+
+Laat `--variant` weg om beide versies vast te leggen. Alleen selectie op versie volgt herstarts. `--pid 12345` volgt een actief proces waarvan de gegevens leesbaar zijn, inclusief afstammelingen. De opname stopt zodra het proces eindigt of de PID opnieuw wordt gebruikt. Het standaardinterval is één seconde; `--samples` beperkt het aantal vensters. `Ctrl+C` of `SIGTERM` stopt de opname. Bovenliggende mappen worden gemaakt, bestaande bestanden geweigerd en nieuwe logs krijgen eigenaarsrechten `0600`.
+
+In de metadata staat onder `total_fields` welke metingen in `totals` worden samengevat.
+
+JSONL bevat metagegevens en direct geschreven metingen met tijdstempel, procesgegevens en totalen: CPU-gebruik (100% = één kern), CPU-tijd, cycli, instructies, interval-CPI (cycli per instructie), resident/fysiek/vergrendeld/virtueel/piekgeheugen, totale schijflezingen en -schrijfacties en snelheden, logische schrijfacties, TCP/UDP-verschillen en snelheden, threads/actieve threads, prioriteit, paginafouten/ingelezen pagina’s, contextwissels, Mach-/Unix-systeemaanroepen, IPC-berichten en ontwaakacties. `libproc` levert procesmetingen en rekent Mach-CPU-ticks om naar seconden; `nettop` levert netwerkverschillen over het ingestelde interval.
+
+Niet-beschikbare tellers, ontbrekende netwerkrijen en onvolledige totalen zijn `null`; fouten blijven staan. CPI hangt af van hardware en macOS. Afstammelingen worden elk interval opnieuw gezocht; losgekoppelde/XPC-diensten en tussentijds beëindigde processen worden niet volledig toegerekend. GPU, FPS en vermogen in watt zijn niet beschikbaar. Opnemen verhoogt de belasting. Logs bevatten programmapaden, zonder argumenten of netwerkadressen.
+
 ### Een `.app` bouwen
 
 ```bash
