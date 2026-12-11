@@ -684,6 +684,16 @@ struct SettingsSearchTests {
     }
 
     @Test(arguments: AppLanguage.allCases)
+    func bothPDFWatermarkTypesResolveToTheCombinedPage(language: AppLanguage) {
+        for key in ["文字水印", "图片水印"] {
+            let query = AppLocalization.string(key, language: language)
+            #expect(results(query, locale: language.locale).contains {
+                $0.section == .pdfTools && $0.anchor == .pdfOperation(.watermark)
+            })
+        }
+    }
+
+    @Test(arguments: AppLanguage.allCases)
     func localizedPDFSearchRetainsTypedDestinations(language: AppLanguage) {
         for operation in PDFToolOperation.allCases {
             let title = AppLocalization.string(operation.title, language: language)

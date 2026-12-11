@@ -3553,6 +3553,10 @@
 "已识别 %ld 张图片，失败 %ld 项" = "%ld imágenes reconocidas, %ld errores";
 "已导出 %ld 份文字" = "%ld archivos de texto exportados";
 "水印位置" = "Posición de la marca de agua";
+"水印布局" = "Disposición de la marca de agua";
+"单个水印" = "Una marca de agua";
+"全页平铺" = "Repetir en toda la página";
+"水印间距" = "Espaciado de las marcas de agua";
 "居中" = "Centrado";
 
 "应用无法打开" = "No se puede abrir la aplicación";

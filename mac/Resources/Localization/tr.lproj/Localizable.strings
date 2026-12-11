@@ -3553,6 +3553,10 @@
 "已识别 %ld 张图片，失败 %ld 项" = "%ld görüntü tanındı, %ld işlem başarısız";
 "已导出 %ld 份文字" = "%ld metin dosyası dışa aktarıldı";
 "水印位置" = "Filigran konumu";
+"水印布局" = "Filigran düzeni";
+"单个水印" = "Tek filigran";
+"全页平铺" = "Sayfa boyunca tekrarla";
+"水印间距" = "Filigran aralığı";
 "居中" = "Ortada";
 
 "应用无法打开" = "Uygulama açılamıyor";

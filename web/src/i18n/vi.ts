@@ -132,7 +132,7 @@ export const vi = createCatalog({
       },
       imageTools: {
         title: 'Công cụ hình ảnh',
-        description: 'Chín công cụ cục bộ trong Cài đặt: nén; chuyển PNG, JPEG, WebP, AVIF và JPEG XL; đổi kích thước và cắt; so sánh định dạng nhỏ nhất; xoay và lật; hình mờ; khảm và làm mờ; nhận dạng chữ và bảng; xóa nền. Xuất hàng loạt hoặc ZIP với thư mục riêng trong Cài đặt → Vị trí lưu.',
+        description: 'Chín công cụ cục bộ trong Cài đặt: nén; chuyển PNG, JPEG, WebP, AVIF và JPEG XL; đổi kích thước và cắt; so sánh định dạng nhỏ nhất; xoay và lật; hình mờ; khảm và làm mờ; nhận dạng chữ và bảng; xóa nền. Xuất hàng loạt hoặc ZIP với thư mục riêng trong Cài đặt → Vị trí lưu. Hình mờ chữ hoặc ảnh có thể đặt một lần hoặc lặp trên toàn trang, với màu (chỉ chữ), vị trí (đặt một lần), kích thước, độ mờ, góc xoay và khoảng cách (lặp toàn trang) tùy chỉnh.',
         detail: '9 công cụ cục bộ · Năm định dạng · Xuất hàng loạt và ZIP',
       },
       audioTools: {
@@ -142,8 +142,8 @@ export const vi = createCatalog({
       },
       pdf: {
         title: 'Công cụ PDF',
-        description: "Có trong Cài đặt. Mười bốn thao tác ngay trên máy: hợp nhất, tách, xoay, cắt, chuyển đổi ảnh và tệp Office, kết xuất ảnh, trích xuất văn bản, thêm watermark và số trang, mã hóa, xóa mật khẩu và sửa metadata.",
-        detail: '14 công cụ trên máy · Hợp nhất theo thứ tự bạn muốn · Không có dữ liệu rời khỏi Mac',
+        description: "Có trong Cài đặt. 13 thao tác ngay trên máy: hợp nhất, tách, xoay, cắt, chuyển đổi ảnh và tệp Office, kết xuất ảnh, trích xuất văn bản, thêm hình mờ và số trang, mã hóa, xóa mật khẩu và sửa siêu dữ liệu. Chữ và ảnh dùng chung một trang thêm hình mờ, đặt một lần hoặc lặp trên toàn trang, với màu (chỉ chữ), vị trí (đặt một lần), kích thước, độ mờ, góc xoay và khoảng cách (lặp toàn trang) tùy chỉnh. Văn bản tài liệu vẫn chọn được.",
+        detail: '13 công cụ trên máy · Hợp nhất theo thứ tự bạn muốn · Không có dữ liệu rời khỏi Mac',
       },
 
       windowPreviews: {

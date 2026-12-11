@@ -3558,6 +3558,10 @@
 "已识别 %ld 张图片，失败 %ld 项" = "Recognized %ld images, %ld failures";
 "已导出 %ld 份文字" = "Exported %ld text files";
 "水印位置" = "Watermark position";
+"水印布局" = "Watermark layout";
+"单个水印" = "Single watermark";
+"全页平铺" = "Tile across page";
+"水印间距" = "Watermark spacing";
 "居中" = "Center";
 
 "应用无法打开" = "App Cannot Be Opened";

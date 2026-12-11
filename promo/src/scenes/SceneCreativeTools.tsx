@@ -13,7 +13,7 @@ export const creativeGroups = [
   {id: 'recording', from: 360, duration: 720, title: 'Screen Recording Studio.', caption: 'HDR capture · Portrait & voice polish · Multi-track edit · Captions & AI cut', features: ['recording']},
   {id: 'image', from: 1080, duration: 420, title: 'Nine local image tools.', caption: 'Format size comparison · Table recognition · Freehand extraction', features: ['imageTools']},
   {id: 'audio', from: 1500, duration: 360, title: 'Twenty-seven local audio tools.', caption: 'Trim, LUFS loudness normalization, effects & test tones via FFmpeg', features: ['audioTools']},
-  {id: 'pdf', from: 1860, duration: 300, title: 'Fourteen offline PDF tools.', caption: 'Merge in order, split, watermark, or password-protect locally', features: ['pdf']},
+  {id: 'pdf', from: 1860, duration: 300, title: 'Thirteen offline PDF tools.', caption: 'Merge in order, split, watermark, or password-protect locally', features: ['pdf']},
 ] as const;
 
 export const creativeTourAt = (frame: number, duration = CREATIVE_TOUR_DURATION) => {

@@ -3554,6 +3554,10 @@
 "已识别 %ld 张图片，失败 %ld 项" = "%ld Bilder erkannt, %ld Fehler";
 "已导出 %ld 份文字" = "%ld Textdateien exportiert";
 "水印位置" = "Wasserzeichenposition";
+"水印布局" = "Wasserzeichenanordnung";
+"单个水印" = "Einzelnes Wasserzeichen";
+"全页平铺" = "Auf ganzer Seite wiederholen";
+"水印间距" = "Wasserzeichenabstand";
 "居中" = "Zentriert";
 
 "应用无法打开" = "App kann nicht geöffnet werden";

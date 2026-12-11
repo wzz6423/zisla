@@ -154,7 +154,8 @@ enum SettingsSearchIndex {
               keywords: ["按所选周期删除过期音频，文字记录继续保留"] + VoiceRecordingCleanupPolicy.allCases.map(\.menuTitle))
 
         for operation in PDFToolOperation.allCases {
-            entry(.pdfTools, operation.title, anchor: .pdfOperation(operation), keywords: [operation.detail])
+            entry(.pdfTools, operation.title, anchor: .pdfOperation(operation),
+                  keywords: [operation.detail] + (operation == .watermark ? ["文字水印", "图片水印"] : []))
         }
         for operation in ImageToolOperation.allCases {
             entry(.imageTools, operation.title, anchor: .imageOperation(operation),
