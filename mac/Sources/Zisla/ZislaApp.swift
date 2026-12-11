@@ -546,17 +546,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 self?.islandClipboardHandoffTask?.cancel()
                 self?.islandClipboardHandoffTask = nil
                 model.islandDidReexpand()
+                self?.noticePresenter?.setExpandedIslandDisplayID(model.islandScreenLayout?.displayID)
             } else if wasVisible {
+                // Dismiss any expanded-island bottom bar notice so collapsing plays the normal
+                // recycle fold instead of snapping straight into a compact transient notice.
+                if model.transientMessage != nil {
+                    model.transientMessage = nil
+                }
                 model.islandDidBeginRecycling()
                 self?.islandClipboardHandoffTask?.cancel()
                 self?.islandClipboardHandoffTask = Task { @MainActor [weak self] in
                     try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
                     guard !Task.isCancelled else { return }
                     model.islandDidFinishRecycling()
+                    self?.noticePresenter?.setExpandedIslandDisplayID(nil)
                     self?.islandClipboardHandoffTask = nil
                 }
+            } else {
+                self?.noticePresenter?.setExpandedIslandDisplayID(nil)
             }
-            self?.noticePresenter?.setExpandedIslandDisplayID(visible ? model.islandScreenLayout?.displayID : nil)
             if visible {
                 self?.flushVoiceRecordingPanelRestore()
                 model.clipboardAssistant.dismiss(animated: false)

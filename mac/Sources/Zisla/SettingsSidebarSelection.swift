@@ -46,6 +46,7 @@ struct SettingsSelectionGlass<ShapeType: Shape>: View {
     var selected = false
     var glowColor: Color?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.islandVisualStyle) private var visualStyle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -54,7 +55,7 @@ struct SettingsSelectionGlass<ShapeType: Shape>: View {
         ZStack {
             if reduceTransparency {
                 shape.fill(Color(nsColor: .controlBackgroundColor))
-            } else if #available(macOS 26, *) {
+            } else if visualStyle == .transparent, #available(macOS 26, *) {
                 Color.clear.glassEffect(.regular.interactive(!reduceMotion), in: shape)
             } else {
                 shape.fill(.thinMaterial)
@@ -75,6 +76,7 @@ struct SettingsSelectionGlass<ShapeType: Shape>: View {
                 shape.fill(SettingsSidebarSelectionStyle.neutralTint(colorScheme: colorScheme))
             }
         }
+        .clipShape(shape)
         .shadow(color: showsShadow ? .black.opacity(colorScheme == .dark ? 0.14 : 0.05) : .clear, radius: 4, y: 2)
         .allowsHitTesting(false)
         .accessibilityHidden(true)

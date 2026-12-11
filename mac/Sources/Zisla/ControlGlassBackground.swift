@@ -1,10 +1,12 @@
 import SwiftUI
+import ZislaCore
 
 struct ControlGlassBackground: View {
     var cornerRadius: CGFloat = 6
     var isCapsule = false
     var selected = false
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.islandVisualStyle) private var visualStyle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -25,14 +27,16 @@ struct ControlGlassBackground: View {
         ZStack {
             if reduceTransparency {
                 shape.fill(Color(nsColor: .controlBackgroundColor))
-            } else if #available(macOS 26, *) {
+            } else if visualStyle == .transparent, #available(macOS 26, *) {
                 Color.clear.glassEffect(.regular.interactive(!reduceMotion), in: shape)
             } else {
                 shape.fill(.thinMaterial)
+                shape.stroke(Color.primary.opacity(dark ? 0.14 : 0.10), lineWidth: 0.5)
             }
             if selected {
                 shape.fill(Color.accentColor.opacity(dark ? 0.18 : 0.11))
             }
         }
+        .clipShape(shape)
     }
 }

@@ -349,7 +349,7 @@ struct IslandRootView: View {
                     )
                 }
                 .modifier(IslandSurfacePlacement(
-                    surfaceSize: surfaceSize,
+                    surfaceSize: renderedSurfaceSize,
                     panelSize: panelSize,
                     alignment: islandContainerAlignment,
                     offsetX: notchCenterOffsetX,

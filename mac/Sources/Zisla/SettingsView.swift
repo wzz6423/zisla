@@ -76,6 +76,7 @@ struct SettingsView: View {
             detail
         }
         .environment(\.islandControlStyle, settingsStore.settings.islandControlStyle)
+        .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
         .frame(
             width: input.selection.prefersWideLayout ? 1120 : 960,
             height: 680
