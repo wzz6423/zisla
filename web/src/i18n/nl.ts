@@ -200,7 +200,7 @@ export const nl = createCatalog({
       },
       pdf: {
         title: 'PDF-tools',
-        description: "Beschikbaar in Instellingen. 13 bewerkingen op je Mac: samenvoegen, splitsen, draaien, bijsnijden, afbeeldingen en Office-bestanden converteren, renderen, tekst exporteren, watermerken en paginanummers toevoegen, versleutelen, wachtwoord verwijderen en metadata bewerken. Tekst en afbeeldingen delen één watermerkpagina voor enkele plaatsing of herhaling over de hele pagina, met instelbare kleur (alleen tekst), positie (eenmalige plaatsing), grootte, dekking, draaihoek en tussenruimte (herhaling). De documenttekst blijft selecteerbaar.",
+        description: "Beschikbaar in Instellingen. 13 bewerkingen op je Mac: samenvoegen, splitsen, draaien, bijsnijden, afbeeldingen en Office-bestanden converteren, renderen, tekst exporteren, watermerken en paginanummers toevoegen, versleutelen, wachtwoord verwijderen en metadata bewerken. Tekst en afbeeldingen delen één watermerkpagina voor enkele plaatsing of herhaling over de hele pagina, met instelbare kleur (alleen tekst), positie (eenmalige plaatsing), grootte, dekking, draaihoek en tussenruimte (herhaling). De documenttekst blijft selecteerbaar. Export met een watermerk behoudt de doelpagina, positie en zoom van interne PDF-links.",
         detail: '13 lokale tools · Samenvoegen in eigen volgorde · Niets verlaat je Mac',
       },
 

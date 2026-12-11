@@ -142,7 +142,7 @@ export const vi = createCatalog({
       },
       pdf: {
         title: 'Công cụ PDF',
-        description: "Có trong Cài đặt. 13 thao tác ngay trên máy: hợp nhất, tách, xoay, cắt, chuyển đổi ảnh và tệp Office, kết xuất ảnh, trích xuất văn bản, thêm hình mờ và số trang, mã hóa, xóa mật khẩu và sửa siêu dữ liệu. Chữ và ảnh dùng chung một trang thêm hình mờ, đặt một lần hoặc lặp trên toàn trang, với màu (chỉ chữ), vị trí (đặt một lần), kích thước, độ mờ, góc xoay và khoảng cách (lặp toàn trang) tùy chỉnh. Văn bản tài liệu vẫn chọn được.",
+        description: "Có trong Cài đặt. 13 thao tác ngay trên máy: hợp nhất, tách, xoay, cắt, chuyển đổi ảnh và tệp Office, kết xuất ảnh, trích xuất văn bản, thêm hình mờ và số trang, mã hóa, xóa mật khẩu và sửa siêu dữ liệu. Chữ và ảnh dùng chung một trang thêm hình mờ, đặt một lần hoặc lặp trên toàn trang, với màu (chỉ chữ), vị trí (đặt một lần), kích thước, độ mờ, góc xoay và khoảng cách (lặp toàn trang) tùy chỉnh. Văn bản tài liệu vẫn chọn được. Xuất có hình mờ giữ nguyên trang đích, vị trí và mức thu phóng của liên kết nội bộ PDF.",
         detail: '13 công cụ trên máy · Hợp nhất theo thứ tự bạn muốn · Không có dữ liệu rời khỏi Mac',
       },
 

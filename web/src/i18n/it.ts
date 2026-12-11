@@ -200,7 +200,7 @@ export const it = createCatalog({
       },
       pdf: {
         title: 'Strumenti PDF',
-        description: "Disponibile nelle Impostazioni. 13 operazioni sul Mac: unisci, dividi, ruota, ritaglia, converti immagini e file Office, renderizza immagini, estrai testo, aggiungi filigrane e numeri di pagina, cifra, rimuovi password e modifica metadati. Testo e immagini condividono una pagina per le filigrane, singole o ripetute su tutta la pagina, con colore (solo testo), posizione (filigrana singola), dimensione, opacità, rotazione e spaziatura (ripetizione) regolabili. Il testo del documento resta selezionabile.",
+        description: "Disponibile nelle Impostazioni. 13 operazioni sul Mac: unisci, dividi, ruota, ritaglia, converti immagini e file Office, renderizza immagini, estrai testo, aggiungi filigrane e numeri di pagina, cifra, rimuovi password e modifica metadati. Testo e immagini condividono una pagina per le filigrane, singole o ripetute su tutta la pagina, con colore (solo testo), posizione (filigrana singola), dimensione, opacità, rotazione e spaziatura (ripetizione) regolabili. Il testo del documento resta selezionabile. L’esportazione con filigrana conserva pagina di destinazione, posizione e zoom dei collegamenti interni del PDF.",
         detail: '13 strumenti sul dispositivo · Unisci nell’ordine che vuoi · Nulla lascia il Mac',
       },
 

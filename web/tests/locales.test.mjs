@@ -1071,7 +1071,7 @@ test('image and audio capabilities describe the native operation counts and expo
   }
 });
 
-test('every authored catalog documents unified PDF watermarks and full-page image tiling', () => {
+test('every authored catalog documents unified PDF watermarks, full-page tiling and preserved internal links', () => {
   const source = readFileSync(new URL('../../mac/Sources/Zisla/PDFToolsModuleView.swift', import.meta.url), 'utf8');
   const operations = source.match(/enum PDFToolOperation[^\{]*\{([\s\S]*?)var id/)[1];
   const count = [...operations.matchAll(/^\s*case (\w+)/gm)].length;
@@ -1083,6 +1083,25 @@ test('every authored catalog documents unified PDF watermarks and full-page imag
     ru: 'по всей странице', ar: 'على كامل الصفحة', th: 'ซ้ำเต็มหน้า',
     id: 'di seluruh halaman', vi: 'lặp trên toàn trang', tr: 'tüm sayfaya tekrarlı',
   };
+  const internalLinkTerms = {
+    'zh-Hans': 'PDF 内部链接的目标页、位置和缩放比例',
+    'zh-Hant': 'PDF 內部連結的目標頁、位置與縮放比例',
+    en: 'links within the PDF, including their target page, position and zoom',
+    ja: 'PDF 内部リンクの移動先ページ、位置、ズーム倍率',
+    ko: 'PDF 내부 링크의 대상 페이지, 위치와 확대 비율',
+    fr: 'la page cible, la position et le zoom des liens internes du PDF',
+    de: 'Zielseite, Position und Zoom interner PDF-Links',
+    es: 'la página de destino, la posición y el zoom de los enlaces internos del PDF',
+    'pt-BR': 'a página de destino, a posição e o zoom dos links internos do PDF',
+    it: 'pagina di destinazione, posizione e zoom dei collegamenti interni del PDF',
+    nl: 'de doelpagina, positie en zoom van interne PDF-links',
+    ru: 'целевую страницу, позицию и масштаб внутренних ссылок PDF',
+    ar: 'صفحة الوجهة وموضعها ومستوى التكبير للروابط الداخلية في PDF',
+    th: 'หน้าปลายทาง ตำแหน่ง และระดับการซูมของลิงก์ภายใน PDF',
+    id: 'halaman tujuan, posisi, dan tingkat zoom tautan internal PDF',
+    vi: 'trang đích, vị trí và mức thu phóng của liên kết nội bộ PDF',
+    tr: 'PDF iç bağlantılarının hedef sayfasını, konumunu ve yakınlaştırma düzeyini',
+  };
   for (const locale of siteLocales) {
     const features = authoredCatalogs.get(locale)?.extensions?.features;
     for (const id of ['imageTools', 'pdf']) {
@@ -1093,6 +1112,11 @@ test('every authored catalog documents unified PDF watermarks and full-page imag
     for (const field of ['description', 'detail']) {
       assert.match(features.pdf[field], new RegExp(`\\b${count}\\b`), `${locale}: native PDF operation count in ${field}`);
     }
+    assert.ok(features.pdf.description.includes(internalLinkTerms[locale]), `${locale}: preserve PDF link destinations`);
+    const readme = locale === 'en' ? '../../mac/README.md'
+      : locale === 'zh-Hans' ? '../../mac/README.zh-CN.md' : `../../docs/locales/${locale}/mac/README.md`;
+    assert.ok(readFileSync(new URL(readme, import.meta.url), 'utf8').includes(internalLinkTerms[locale]),
+      `${locale}: document preserved PDF link destinations`);
   }
 });
 

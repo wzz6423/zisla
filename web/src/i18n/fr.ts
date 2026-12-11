@@ -218,7 +218,7 @@ export const fr: SiteContent = {
       },
       pdf: {
         title: 'Outils PDF',
-        description: "Accessible dans les réglages. 13 opérations entièrement locales : fusionner, diviser, faire pivoter, recadrer, convertir des images et fichiers Office, convertir en images, exporter le texte, ajouter un filigrane texte ou image, numéroter les pages, chiffrer, supprimer un mot de passe et modifier les métadonnées. Une seule page d’ajout de filigrane réunit texte et image. Choisissez une position unique ou une répétition sur toute la page et réglez la couleur (texte uniquement), la position (placement unique), la taille, l’opacité, la rotation et l’espacement (répétition). Le texte du document reste sélectionnable.",
+        description: "Accessible dans les réglages. 13 opérations entièrement locales : fusionner, diviser, faire pivoter, recadrer, convertir des images et fichiers Office, convertir en images, exporter le texte, ajouter un filigrane texte ou image, numéroter les pages, chiffrer, supprimer un mot de passe et modifier les métadonnées. Une seule page d’ajout de filigrane réunit texte et image. Choisissez une position unique ou une répétition sur toute la page et réglez la couleur (texte uniquement), la position (placement unique), la taille, l’opacité, la rotation et l’espacement (répétition). Le texte du document reste sélectionnable. L’export avec filigrane conserve la page cible, la position et le zoom des liens internes du PDF.",
         detail: '13 outils locaux · Fusion dans votre ordre · Rien ne quitte votre Mac',
       },
 

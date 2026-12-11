@@ -200,7 +200,7 @@ export const ptBR = createCatalog({
       },
       pdf: {
         title: 'Ferramentas de PDF',
-        description: "Disponível nos Ajustes. 13 operações no próprio Mac: unir, dividir, girar, recortar, converter imagens e arquivos Office, renderizar imagens, extrair texto, adicionar marcas d’água e números de página, criptografar, remover senha e editar metadados. Uma única página de marcas d’água reúne texto e imagens, com posição única ou repetição em toda a página e ajustes de cor (apenas texto), posição (marca única), tamanho, opacidade, rotação e espaçamento (repetição). O texto do documento continua selecionável.",
+        description: "Disponível nos Ajustes. 13 operações no próprio Mac: unir, dividir, girar, recortar, converter imagens e arquivos Office, renderizar imagens, extrair texto, adicionar marcas d’água e números de página, criptografar, remover senha e editar metadados. Uma única página de marcas d’água reúne texto e imagens, com posição única ou repetição em toda a página e ajustes de cor (apenas texto), posição (marca única), tamanho, opacidade, rotação e espaçamento (repetição). O texto do documento continua selecionável. A exportação com marca d’água preserva a página de destino, a posição e o zoom dos links internos do PDF.",
         detail: '13 ferramentas no dispositivo · Una na ordem que quiser · Nada sai do seu Mac',
       },
 

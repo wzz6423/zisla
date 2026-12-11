@@ -200,7 +200,7 @@ export const es = createCatalog({
       },
       pdf: {
         title: 'Herramientas PDF',
-        description: "Disponible en Ajustes. 13 operaciones locales: unir, dividir, girar, recortar, convertir imágenes y Office, renderizar a imágenes, extraer texto, añadir marcas de agua y números de página, cifrar, quitar contraseñas y editar metadatos. Una sola página de marcas de agua reúne texto e imágenes, con colocación única o repetida en toda la página y ajustes de color (solo texto), posición (colocación única), tamaño, opacidad, rotación y separación (repetición). El texto del documento sigue siendo seleccionable.",
+        description: "Disponible en Ajustes. 13 operaciones locales: unir, dividir, girar, recortar, convertir imágenes y Office, renderizar a imágenes, extraer texto, añadir marcas de agua y números de página, cifrar, quitar contraseñas y editar metadatos. Una sola página de marcas de agua reúne texto e imágenes, con colocación única o repetida en toda la página y ajustes de color (solo texto), posición (colocación única), tamaño, opacidad, rotación y separación (repetición). El texto del documento sigue siendo seleccionable. La exportación con marca de agua conserva la página de destino, la posición y el zoom de los enlaces internos del PDF.",
         detail: '13 herramientas en el dispositivo · Une en el orden que quieras · Nada sale de tu Mac',
       },
 

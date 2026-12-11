@@ -198,7 +198,7 @@ export const en: SiteContent = {
       },
       pdf: {
         title: 'PDF tools',
-        description: "Available in Settings. 13 operations that all run on your Mac: merge, split, rotate, crop, convert images and Office files, render to images, extract text, add text or image watermarks, add page numbers, encrypt, remove a password and edit metadata. Use one Add watermark page for text or images, with single placement or full-page tiling and colour (text only), position (single placement), size, opacity, rotation and spacing (tiling) controls. The document text remains selectable.",
+        description: "Available in Settings. 13 operations that all run on your Mac: merge, split, rotate, crop, convert images and Office files, render to images, extract text, add text or image watermarks, add page numbers, encrypt, remove a password and edit metadata. Use one Add watermark page for text or images, with single placement or full-page tiling and colour (text only), position (single placement), size, opacity, rotation and spacing (tiling) controls. The document text remains selectable. Watermark export preserves links within the PDF, including their target page, position and zoom.",
         detail: '13 on-device tools · Merge in your own order · Nothing leaves your Mac',
       },
 

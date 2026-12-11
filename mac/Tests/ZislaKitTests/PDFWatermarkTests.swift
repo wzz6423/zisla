@@ -83,15 +83,15 @@ struct PDFWatermarkTests {
         #expect(results[0] != results[3])
     }
 
-    @Test(arguments: [0, 90, 180, 270])
-    func rotatedCroppedPagesKeepTheirOriginalGeometryAndBody(rotation: Int) throws {
-        let mediaBox = CGRect(x: 10, y: 20, width: 200, height: 120)
+    @Test(arguments: [0, 90, 180, 270], [CGPoint(x: 10, y: 20), CGPoint(x: -10, y: -20)])
+    func rotatedCroppedPagesKeepTheirOriginalGeometryAndBody(rotation: Int, origin: CGPoint) throws {
+        let mediaBox = CGRect(origin: origin, size: CGSize(width: 200, height: 120))
         let secondBox = CGRect(x: 0, y: 0, width: 300, height: 180)
         let fixture = try Fixture(mediaBox: mediaBox, secondBox: secondBox)
         defer { fixture.remove() }
         let source = try #require(PDFDocument(url: fixture.source))
         let first = try #require(source.page(at: 0))
-        first.setBounds(CGRect(x: 20, y: 30, width: 160, height: 100), for: .cropBox)
+        first.setBounds(CGRect(x: origin.x + 10, y: origin.y + 10, width: 160, height: 100), for: .cropBox)
         first.rotation = rotation
         let link = PDFAnnotation(bounds: CGRect(x: 60, y: 40, width: 40, height: 20), forType: .link, withProperties: nil)
         link.url = URL(string: "https://example.test/source")
@@ -118,6 +118,36 @@ struct PDFWatermarkTests {
             pixels[offset] < 10 && pixels[offset + 1] < 10 && pixels[offset + 2] > 240
         }
         #expect(containsBlueBody)
+    }
+
+    @Test(arguments: [CGRect(x: 0, y: 0, width: 1_200, height: 1_400),
+                      CGRect(x: -1_200, y: -1_400, width: 1_200, height: 1_400)])
+    func bodyOutsideDefaultPageBoundsSurvivesWatermarkExport(mediaBox: CGRect) throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        var bounds = mediaBox
+        let context = try #require(CGContext(fixture.source as CFURL, mediaBox: &bounds, nil))
+        context.beginPDFPage(nil)
+        let marker = CGRect(x: mediaBox.minX + 850, y: mediaBox.minY + 1_000, width: 100, height: 100)
+        context.setFillColor(CGColor(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, components: [0, 0, 1, 1])!)
+        context.fill(marker)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: "Original body", attributes: [
+            .font: NSFont.systemFont(ofSize: 20), .foregroundColor: NSColor.black,
+        ]))
+        context.textPosition = CGPoint(x: marker.minX, y: marker.minY - 40)
+        CTLineDraw(line, context)
+        context.endPDFPage()
+        context.closePDF()
+        try PDFProcessingService().addWatermark(to: fixture.source,
+                                                options: .init(content: .text("COPY"), color: "#FF0000"), outputURL: fixture.output)
+        let document = try #require(PDFDocument(url: fixture.output))
+        let page = try #require(document.page(at: 0))
+        #expect(page.bounds(for: .mediaBox) == mediaBox)
+        #expect(page.string?.contains("Original body") == true)
+        let rendered = try fixture.pixels(visible: true)
+        #expect(stride(from: 0, to: rendered.count, by: 4).contains { offset in
+            rendered[offset] < 10 && rendered[offset + 1] < 10 && rendered[offset + 2] > 240
+        })
     }
 
     @Test(arguments: ["empty", "opacity", "scale", "color", "rotation", "spacing", "broken image"])

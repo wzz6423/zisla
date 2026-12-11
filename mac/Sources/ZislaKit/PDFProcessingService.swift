@@ -558,26 +558,60 @@ public struct PDFProcessingService: Sendable {
                 context.endPDFPage()
             }
         }
-        let output = try loadDocument(at: stagedOutput)
+        let rendered = try loadDocument(at: stagedOutput)
+        let output = PDFDocument()
+        for pageIndex in 0..<rendered.pageCount {
+            guard let reference = rendered.page(at: pageIndex)?.pageRef else {
+                throw PDFProcessingError.cannotRenderPage(pageIndex)
+            }
+            output.insert(WatermarkContentPage(reference: reference), at: pageIndex)
+        }
         output.documentAttributes = document.documentAttributes
         for pageIndex in 0..<document.pageCount {
             guard let original = document.page(at: pageIndex), let page = output.page(at: pageIndex) else {
+                throw PDFProcessingError.cannotRenderPage(pageIndex)
+            }
+            for annotation in original.annotations {
+                let copy = annotation.copy() as! PDFAnnotation
+                copy.url = annotation.url
+                if let destination = annotation.destination, let targetPage = destination.page,
+                   let outputPage = output.page(at: document.index(for: targetPage)) {
+                    let mapped = PDFDestination(page: outputPage, at: destination.point)
+                    mapped.zoom = destination.zoom
+                    copy.destination = mapped
+                }
+                page.addAnnotation(copy)
+            }
+        }
+        let linkedOutput = staging.appendingPathComponent("linked.pdf")
+        try write(output, to: linkedOutput)
+        let final = try loadDocument(at: linkedOutput)
+        for pageIndex in 0..<document.pageCount {
+            guard let original = document.page(at: pageIndex), let page = final.page(at: pageIndex) else {
                 throw PDFProcessingError.cannotRenderPage(pageIndex)
             }
             page.rotation = original.rotation
             for box in [PDFDisplayBox.mediaBox, .cropBox, .bleedBox, .trimBox, .artBox] {
                 page.setBounds(original.bounds(for: box), for: box)
             }
-            for annotation in original.annotations {
-                let copy = annotation.copy() as! PDFAnnotation
-                copy.url = annotation.url
-                page.addAnnotation(copy)
-            }
         }
         let finalOutput = staging.appendingPathComponent("final.pdf")
-        try write(output, to: finalOutput)
+        try write(final, to: finalOutput)
         try checkCancellation()
         try FileManager.default.moveItem(at: finalOutput, to: outputURL)
+    }
+
+    private final class WatermarkContentPage: PDFPage {
+        let reference: CGPDFPage
+
+        init(reference: CGPDFPage) {
+            self.reference = reference
+            super.init()
+        }
+
+        override func draw(with _: PDFDisplayBox, to context: CGContext) {
+            context.drawPDFPage(reference)
+        }
     }
 
     /// Draws the text directly onto each page's content, avoiding reliance on a removable annotation overlay.
