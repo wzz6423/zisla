@@ -115,6 +115,8 @@ Pengaturan → Lokasi Simpan memilih folder terpisah untuk unduhan, tangkapan, g
 
 ### Pintasan dan penyimpanan tangkapan
 
+Setelah menyematkan gambar, mulai tangkapan layar baru dan arahkan penunjuk ke gambar yang disematkan agar area pilihan mengikuti jendelanya.
+
 Hasil pengenalan teks menyisakan ruang di bawah ikon dan di kedua sisi, serta membungkus baris panjang. Dialog memiliki batas tinggi; hasil yang panjang dapat digulir secara vertikal di dalamnya. Penyalinan mempertahankan teks lengkap. Ikon hasil memiliki sudut membulat. Tepi gulir pada hasil pengenalan teks dan pengaturan menjadi buram secara bertahap; gulir ke awal atau akhir agar baris pertama atau terakhir terlihat jelas. Daftar email, daftar catatan, dan editor catatan di Dynamic Island menggunakan tepi gulir lembut yang sama. Teks yang diburamkan juga memudar dengan halus ke latar belakang, tanpa garis pemisah yang jelas atau potongan tajam. Area transisi pada editor catatan diperlebar dan juga mencakup bagian atas setiap halaman Dynamic Island serta kedua panel pengaturan. Jendela hasil pengenalan teks terbuka di tengah area yang dapat digunakan pada layar saat ini. Penyelarasan tangkapan layar ke jendela juga mencakup jendela pengaturan zisla.
 
 Panah menggunakan gaya “Meruncing” secara bawaan. Pemilih gaya menampilkan “Meruncing” di kiri dan “Garis” di kanan.

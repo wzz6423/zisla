@@ -634,9 +634,11 @@ struct ScreenshotWindowCandidate: Equatable {
     let layer: Int
     let alpha: Double
     let ownerProcessIdentifier: pid_t?
+    var isPinnedScreenshot = false
 }
 
 enum ScreenshotSnapTargetProvider {
+    @MainActor
     static func windowRects(on screen: NSScreen) -> [CGRect] {
         guard let displayID = ScreenshotCaptureService.displayID(for: screen) else { return [] }
         let displayBounds = CGDisplayBounds(displayID)
@@ -649,6 +651,7 @@ enum ScreenshotSnapTargetProvider {
         .filter { !isFullDisplayWindow($0, within: localBounds) }
     }
 
+    @MainActor
     private static func windowCandidates() -> [ScreenshotWindowCandidate] {
         guard let windows = CGWindowListCopyWindowInfo(
             [.optionOnScreenOnly, .excludeDesktopElements],
@@ -659,11 +662,15 @@ enum ScreenshotSnapTargetProvider {
             guard let bounds = window[kCGWindowBounds as String] as? NSDictionary,
                   let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary)
             else { return nil }
+            let controller = (window[kCGWindowNumber as String] as? NSNumber).flatMap {
+                NSApp?.window(withWindowNumber: $0.intValue)?.windowController as? ScreenshotEditorWindowController
+            }
             return ScreenshotWindowCandidate(
                 rect: rect,
                 layer: (window[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0,
                 alpha: (window[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1,
-                ownerProcessIdentifier: (window[kCGWindowOwnerPID as String] as? NSNumber).map { $0.int32Value }
+                ownerProcessIdentifier: (window[kCGWindowOwnerPID as String] as? NSNumber).map { $0.int32Value },
+                isPinnedScreenshot: controller?.isPinnedPresentation == true
             )
         }
     }
@@ -674,7 +681,7 @@ enum ScreenshotSnapTargetProvider {
         within displayBounds: CGRect? = nil
     ) -> [CGRect] {
         candidates.compactMap { candidate in
-            guard candidate.layer == 0,
+            guard candidate.layer == 0 || candidate.isPinnedScreenshot,
                   candidate.alpha > 0.01,
                   candidate.rect.width >= 40,
                   candidate.rect.height >= 30,
@@ -698,7 +705,7 @@ enum ScreenshotSnapTargetProvider {
         return candidates.first {
             // Our capture overlays cover the screen without owning the application underneath.
             $0.alpha > 0.01
-                && ($0.layer == 0 || $0.ownerProcessIdentifier != currentProcess)
+                && ($0.layer == 0 || $0.isPinnedScreenshot || $0.ownerProcessIdentifier != currentProcess)
                 && $0.rect.contains(point)
         }?.ownerProcessIdentifier
     }
@@ -710,6 +717,7 @@ enum ScreenshotSnapTargetProvider {
             && local.height >= displayBounds.height * 0.98
     }
 
+    @MainActor
     static func accessibilityRect(
         at localPoint: CGPoint,
         processIdentifier: pid_t,

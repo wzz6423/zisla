@@ -115,6 +115,8 @@ Instellingen → Opslaglocatie biedt afzonderlijke mappen voor downloads, scherm
 
 ### Schermafbeeldingstoetsen en bewaren
 
+Start na het vastzetten van een afbeelding een nieuwe schermafbeelding en beweeg de aanwijzer over de vastgezette afbeelding om de selectie op het venster te laten aansluiten.
+
 Resultaten van tekstherkenning houden ruimte onder het pictogram en aan beide kanten, en laten lange regels doorlopen op een nieuwe regel. Het venster heeft een maximale hoogte; langere resultaten kunnen daarin verticaal worden gescrold. Kopiëren behoudt de volledige tekst. Het resultaatpictogram heeft afgeronde hoeken. De scrollranden van tekstherkenningsresultaten en instellingen vervagen geleidelijk; aan het begin of einde is de eerste of laatste regel weer scherp leesbaar. Maillijsten, notitielijsten en notitie-editors in het Dynamic Island gebruiken dezelfde zachte scrollranden. De vervaagde tekst vloeit ook geleidelijk over in de achtergrond, zonder zichtbare scheidslijn of harde afsnijding. De overgang in notitie-editors is breder en geldt ook voor de bovenkant van elke Dynamic Island-pagina en beide instellingenpanelen. Vensters met tekstherkenningsresultaten openen in het midden van het bruikbare deel van het huidige scherm. Screenshots uitlijnen op vensters omvat ook het instellingenvenster van zisla.
 
 Pijlen gebruiken standaard de stijl ‘Taps’. De stijlkiezer toont ‘Taps’ links en ‘Lijn’ rechts.

@@ -402,6 +402,30 @@ test('smart region annotations are authored, rendered and documented in all 17 l
   }
 });
 
+test('pinned screenshot snapping is authored, rendered and documented in all 17 languages', () => {
+  const englishStep = 'After pinning an image, start another screenshot and hover over the pin to snap the selection to its window.';
+  assert.equal(siteLocales.length, 17);
+  assert.equal(english.help.guides.capture.steps.at(-2), englishStep);
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale);
+    const content = site.getSiteContent(locale);
+    const step = authored?.help?.guides?.capture?.steps.at(-2);
+    const description = authored?.extensions?.features?.capture?.description;
+    assert.ok(step && description?.includes(step), `${locale}: authors pinned screenshot guidance`);
+    assert.equal(step, content.help.guides.capture.steps.at(-2), `${locale}: no help fallback`);
+    assert.equal(description, content.extensions.features.capture.description, `${locale}: no feature fallback`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)), `${locale}: renders capture instructions`);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(description)), `${locale}: renders feature instructions`);
+    const base = locale === 'en' || locale === 'zh-Hans' ? '../../' : `../../docs/locales/${locale}/`;
+    const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
+    for (const relative of [readme, `mac/${readme}`]) {
+      const markdown = readFileSync(new URL(base + relative, import.meta.url), 'utf8');
+      assert.ok(markdown.includes(step), `${locale}: documents pinned snapping in ${relative}`);
+    }
+    if (locale !== 'en') assert.notEqual(step, englishStep, `${locale}: translates pinned screenshot guidance`);
+  }
+});
+
 test('studio editing shortcuts and mail scrolling guidance are translated, rendered and documented', () => {
   const commands = [
     'Delete/Forward Delete', 'Command+Delete', 'Command+A', 'Command+C', 'Command+X', 'Command+V',
