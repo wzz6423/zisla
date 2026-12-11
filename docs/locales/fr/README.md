@@ -23,6 +23,8 @@ Musique : « Funkorama » de Kevin MacLeod · [CC BY 4.0](https://creativecommon
 
 ## Ce qu'il peut faire
 
+Comme le miroir, le prompteur se ferme avec le bouton × en haut à droite.
+
 ### Faciliter le travail sur le bureau
 
 | Fonctionnalité | Description |

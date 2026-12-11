@@ -1,12 +1,66 @@
 import AppKit
 import SwiftUI
 import Testing
+import ZislaCore
 
 @testable import Zisla
 
 @MainActor
 @Suite(.serialized)
 struct TeleprompterViewTests {
+    @Test(arguments: [NSSize(width: 480, height: 360), NSSize(width: 760, height: 640)])
+    func closeButtonUsesTopRightCornerAndDismissesOnce(size: NSSize) async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let key = "toolbox.teleprompterScript"
+        let defaults = UserDefaults.standard
+        let previousValue = defaults.object(forKey: key)
+        defaults.set("", forKey: key)
+        defer {
+            if let previousValue {
+                defaults.set(previousValue, forKey: key)
+            } else {
+                defaults.removeObject(forKey: key)
+            }
+        }
+
+        var closeCount = 0
+        let host = NSHostingView(rootView: TeleprompterView(onClose: { closeCount += 1 })
+            .environment(\.layoutDirection, .leftToRight)
+            .frame(width: size.width, height: size.height))
+        let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -100_000, y: -100_000), size: size),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+        for _ in 0..<3 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+
+        func closeButton(in object: NSObject) -> NSObject? {
+            if object.responds(to: NSSelectorFromString("accessibilityHelp")),
+               object.value(forKey: "accessibilityHelp") as? String == AppLocalization.text("关闭提词器") {
+                return object
+            }
+            guard object.responds(to: NSSelectorFromString("accessibilityChildren")) else { return nil }
+            return (object.value(forKey: "accessibilityChildren") as? [NSObject] ?? [])
+                .lazy.compactMap { closeButton(in: $0) }.first
+        }
+        let button = try #require(closeButton(in: host), "The empty teleprompter must expose its close button")
+        let element = try #require(button as? any NSAccessibilityElementProtocol)
+        let frame = element.accessibilityFrame()
+        let bounds = window.convertToScreen(host.convert(host.bounds, to: nil))
+        #expect(abs(bounds.maxX - frame.maxX - 8) < 1, "Close must match the mirror's right inset")
+        #expect(abs(bounds.maxY - frame.maxY - 8) < 1, "Close must match the mirror's top inset")
+        func press() {
+            button.performSelector(onMainThread: NSSelectorFromString("accessibilityPerformPress"), with: nil, waitUntilDone: true)
+        }
+        press()
+        #expect(closeCount == 1)
+        #expect(defaults.string(forKey: key) == "", "Closing must preserve the script")
+    }
+
     @Test
     func editingTextViewPersistsScript() async throws {
         let key = "toolbox.teleprompterScript"

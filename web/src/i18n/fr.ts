@@ -151,7 +151,7 @@ export const fr: SiteContent = {
         points: [
           'Minuteur de concentration',
           'Bloque F1-F12 pendant le nettoyage',
-          'Téléprompteur et miroir',
+          'Téléprompteur et miroir · fermeture avec × en haut à droite',
         ],
       },
       system: {

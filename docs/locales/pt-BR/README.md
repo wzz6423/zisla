@@ -23,6 +23,8 @@ Música: “Funkorama”, de Kevin MacLeod · [CC BY 4.0](https://creativecommon
 
 ## O que ele faz
 
+Assim como o espelho, o teleprompter fecha pelo botão × no canto superior direito.
+
 ### Manter o trabalho da área de trabalho em movimento
 
 | Recurso | Descrição |

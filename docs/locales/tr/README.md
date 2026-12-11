@@ -23,6 +23,8 @@ Müzik: Kevin MacLeod'dan “Funkorama” · [CC BY 4.0](https://creativecommons
 
 ## Neler yapabilir
 
+Ayna gibi teleprompter da sağ üst köşedeki × düğmesiyle kapatılır.
+
 ### Masaüstü işlerini akıcı tutun
 
 | Özellik | İşlevi |

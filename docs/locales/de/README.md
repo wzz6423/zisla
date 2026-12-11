@@ -23,6 +23,8 @@ Musik: „Funkorama“ von Kevin MacLeod · [CC BY 4.0](https://creativecommons.
 
 ## Was es kann
 
+Wie der Spiegel lässt sich der Teleprompter über die Schaltfläche × oben rechts schließen.
+
 ### Desktop-Arbeit in Bewegung halten
 
 | Funktion | Beschreibung |

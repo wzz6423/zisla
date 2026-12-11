@@ -23,6 +23,8 @@ Muziek: “Funkorama” van Kevin MacLeod · [CC BY 4.0](https://creativecommons
 
 ## Wat het kan
 
+Net als de spiegel sluit je de teleprompter met de knop × rechtsboven.
+
 ### Desktopwerk voortzetten
 
 | Mogelijkheid | Werking |

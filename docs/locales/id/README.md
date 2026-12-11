@@ -23,6 +23,8 @@ Musik: “Funkorama” oleh Kevin MacLeod · [CC BY 4.0](https://creativecommons
 
 ## Kemampuannya
 
+Seperti cermin, teleprompter ditutup dengan tombol × di sudut kanan atas.
+
 ### Menjaga pekerjaan desktop berjalan
 
 | Kemampuan | Fungsinya |

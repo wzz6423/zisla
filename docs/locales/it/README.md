@@ -23,6 +23,8 @@ Musica: “Funkorama” di Kevin MacLeod · [CC BY 4.0](https://creativecommons.
 
 ## Cosa può fare
 
+Come lo specchio, il suggeritore si chiude con il pulsante × in alto a destra.
+
 ### Continuare il lavoro sul desktop
 
 | Funzione | Comportamento |

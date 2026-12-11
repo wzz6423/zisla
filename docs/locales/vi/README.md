@@ -23,6 +23,8 @@ Nhạc: “Funkorama” của Kevin MacLeod · [CC BY 4.0](https://creativecommo
 
 ## Có thể làm gì
 
+Giống như gương, máy nhắc chữ đóng bằng nút × ở góc trên bên phải.
+
 ### Giúp công việc trên máy tính tiếp tục
 
 | Khả năng | Chức năng |

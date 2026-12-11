@@ -41,6 +41,12 @@ struct TeleprompterView: View {
                 .allowsHitTesting(isHovering || script.isEmpty)
                 .animation(.easeInOut(duration: 0.15), value: isHovering)
         }
+        .overlay(alignment: .topTrailing) {
+            closeButton
+                .opacity(isHovering || script.isEmpty ? 1 : 0)
+                .allowsHitTesting(isHovering || script.isEmpty)
+                .animation(.easeInOut(duration: 0.15), value: isHovering)
+        }
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
         .onDrop(
@@ -117,21 +123,25 @@ struct TeleprompterView: View {
             }
             .buttonStyle(.plain)
             .help(AppLocalization.text("从剪贴板粘贴"))
-
-            Spacer(minLength: 0)
-
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .frame(width: 28, height: 28)
-            }
-            .buttonStyle(.plain)
-            .help(AppLocalization.text("关闭提词器"))
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(.black.opacity(0.7), in: Capsule())
         .padding(18)
+    }
+
+    private var closeButton: some View {
+        Button(action: onClose) {
+            Image(systemName: "xmark")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 24, height: 24)
+                .background(.black.opacity(0.55), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .help(AppLocalization.text("关闭提词器"))
+        .padding(8)
     }
 
     private func pasteFromClipboard() {

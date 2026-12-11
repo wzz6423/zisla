@@ -136,7 +136,7 @@ export const en: SiteContent = {
         name: 'Utilities',
         caption:
           'Focus countdown, keep the display awake, screen cleaning, keyboard cleaning that blocks keys including F1-F12, a teleprompter, a mirror and the Trash, all on one page. Pause, resume or reset the Pomodoro timer and follow its progress in compact horizontal and vertical layouts. Start junk cleanup from Utilities using your system cleanup settings, and follow progress and results in the island. Timer names apply only to the current session and return to the default when it ends or is canceled. In the collapsed island, a sun means the display stays on and a laptop means idle sleep is blocked. Run several named countdowns alongside Pomodoro. Pause, resume or cancel each one, and see the countdown due soonest in the notch or up to two rows in a floating layout. Keep Display Awake disables the system sleep setting when turned on and re-enables it when turned off and no Timed Keep Awake session is active. When you quit zisla with this feature on, system sleep remains disabled. To restore normal sleep after reopening zisla, turn the feature on and then off. Timed Keep Awake is on by default. Set a duration to keep the display on and prevent sleep while idle or with the lid closed. The default is 30 minutes. Grant administrator approval if asked. Check the time left or cancel early.',
-        points: ['Focus countdown', 'Blocks F1-F12 while cleaning', 'Teleprompter and mirror'],
+        points: ['Focus countdown', 'Blocks F1-F12 while cleaning', 'Teleprompter and mirror · close with × at top right'],
       },
       system: {
         name: 'System status',

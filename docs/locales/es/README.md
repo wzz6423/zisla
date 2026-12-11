@@ -23,6 +23,8 @@ Música: «Funkorama» de Kevin MacLeod · [CC BY 4.0](https://creativecommons.o
 
 ## Qué puede hacer
 
+Al igual que el espejo, el teleprompter se cierra con el botón × de la esquina superior derecha.
+
 ### Mantener en marcha el trabajo del escritorio
 
 | Función | Descripción |

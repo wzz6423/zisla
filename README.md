@@ -23,6 +23,8 @@ Music: “Funkorama” by Kevin MacLeod · [CC BY 4.0](https://creativecommons.o
 
 ## What it can do
 
+The teleprompter closes with the × button in the top-right corner, like the mirror.
+
 ### Keep desktop work moving
 
 | Capability | What it does |
