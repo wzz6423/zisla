@@ -133,7 +133,7 @@ export const tr = createCatalog({
       },
       imageTools: {
         title: 'Görsel Araçları',
-        description: 'Ayarlar’da dokuz yerel araç: sıkıştırma; PNG, JPEG, WebP, AVIF ve JPEG XL dönüştürme; boyutlandırma ve kırpma; en küçük biçimi karşılaştırma; döndürme ve yansıtma; filigran; mozaik ve bulanıklaştırma; metin ve tablo tanıma; arka plan kaldırma. Toplu veya ZIP dışa aktarın; Ayarlar → Kayıt Konumu’nda ayrı görsel klasörü seçebilirsiniz.',
+        description: 'Ayarlar’da dokuz yerel araç: sıkıştırma; PNG, JPEG, WebP, AVIF ve JPEG XL dönüştürme; boyutlandırma ve kırpma; en küçük biçimi karşılaştırma; döndürme ve yansıtma; filigran; mozaik ve bulanıklaştırma; metin ve tablo tanıma; arka plan kaldırma. Toplu veya ZIP dışa aktarın; Ayarlar → Kayıt Konumu’nda ayrı görsel klasörü seçebilirsiniz. Metin veya görsel filigranını tek konuma ya da tüm sayfaya tekrarlı yerleştirin; renk, konum, boyut, opaklık, dönme açısı ve aralığı ayarlayın.',
         detail: '9 yerel araç · Beş biçim · Toplu ve ZIP dışa aktarma',
       },
       audioTools: {
@@ -143,8 +143,8 @@ export const tr = createCatalog({
       },
       pdf: {
         title: 'PDF araçları',
-        description: "Ayarlar’da kullanılabilir. Mac'inizde çalışan on dört işlem: birleştirme, bölme, döndürme, kırpma, görüntü ve Office dosyalarını dönüştürme, görüntü olarak oluşturma, metin çıkarma, metin veya görüntü filigranı ekleme, sayfa numarası ekleme, şifreleme, parolayı kaldırma ve meta verileri düzenleme.",
-        detail: 'Cihazda çalışan 14 araç · Kendi sıranızla birleştirin · Hiçbir şey Mac\'inizden çıkmaz',
+        description: "Ayarlar’da kullanılabilir. Mac'inizde çalışan 13 işlem: birleştirme, bölme, döndürme, kırpma, görüntü ve Office dosyalarını dönüştürme, görüntü olarak oluşturma, metin çıkarma, metin veya görüntü filigranı ekleme, sayfa numarası ekleme, şifreleme, parolayı kaldırma ve meta verileri düzenleme. Metin ve görseller tek bir filigran ekleme sayfasını paylaşır; tek konuma ya da tüm sayfaya tekrarlı yerleştirme, renk, konum, boyut, opaklık, dönme açısı ve aralık ayarları sunulur. Belge metni seçilebilir kalır.",
+        detail: 'Cihazda çalışan 13 araç · Kendi sıranızla birleştirin · Hiçbir şey Mac\'inizden çıkmaz',
       },
 
       windowPreviews: {

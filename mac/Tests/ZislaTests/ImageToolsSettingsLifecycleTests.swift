@@ -178,7 +178,8 @@ struct ImageToolsSettingsLifecycleTests {
         input.imageOptions.preserveMetadata = true
         input.imageOptions.background = "#112233"
         input.imageOptions.transform = .init(rotation: .clockwise90, flipHorizontal: true, flipVertical: true)
-        input.imageOptions.watermark = .init(content: .text("Retained watermark"))
+        input.imageOptions.watermark = .init(content: .text("Retained watermark"), layout: .tiled,
+                                             rotationDegrees: -35, spacing: 0.25)
         input.imageOptions.extractionMode = .lasso
         await fixture.layout()
         try await fixture.editTextField("宽度（像素）", value: "640")

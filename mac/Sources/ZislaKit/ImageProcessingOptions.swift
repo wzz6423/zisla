@@ -177,6 +177,19 @@ public enum ImageWatermarkContent: Equatable, Sendable {
     case image(URL)
 }
 
+public enum ImageWatermarkLayout: String, CaseIterable, Identifiable, Sendable {
+    case single
+    case tiled
+
+    public var id: Self { self }
+    public var title: String {
+        switch self {
+        case .single: "单个水印"
+        case .tiled: "全页平铺"
+        }
+    }
+}
+
 public enum ImageWatermarkPosition: String, CaseIterable, Identifiable, Sendable {
     case center
     case topLeft
@@ -203,18 +216,26 @@ public struct ImageWatermarkOptions: Equatable, Sendable {
     public var scale: Double
     public var position: ImageWatermarkPosition
     public var color: String
+    public var layout: ImageWatermarkLayout
+    public var rotationDegrees: Double
+    public var spacing: Double
 
     public init(content: ImageWatermarkContent, opacity: Double = 0.35, scale: Double = 0.3,
-                position: ImageWatermarkPosition = .bottomRight, color: String = "#FFFFFF") {
+                position: ImageWatermarkPosition = .bottomRight, color: String = "#FFFFFF",
+                layout: ImageWatermarkLayout = .single, rotationDegrees: Double = 0, spacing: Double = 0.1) {
         self.content = content
         self.opacity = opacity
         self.scale = scale
         self.position = position
         self.color = color
+        self.layout = layout
+        self.rotationDegrees = rotationDegrees
+        self.spacing = spacing
     }
 
     public var isValid: Bool {
-        guard (0...1).contains(opacity), (0.01...1).contains(scale) else { return false }
+        guard (0...1).contains(opacity), (0.01...1).contains(scale),
+              (-180...180).contains(rotationDegrees), (0...1).contains(spacing) else { return false }
         switch content {
         case let .text(text):
             return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

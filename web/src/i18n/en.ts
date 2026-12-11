@@ -188,7 +188,7 @@ export const en: SiteContent = {
       },
       imageTools: {
         title: 'Image tools',
-        description: 'Nine local tools in Settings: compress; convert PNG, JPEG, WebP, AVIF and JPEG XL; resize and crop; compare the smallest format; rotate and mirror; add watermarks; mosaic and blur; recognise text and tables; and remove backgrounds. Export batches or ZIP files, with a separate image-tools folder in Settings → Save Location.',
+        description: 'Nine local tools in Settings: compress; convert PNG, JPEG, WebP, AVIF and JPEG XL; resize and crop; compare the smallest format; rotate and mirror; add watermarks; mosaic and blur; recognise text and tables; and remove backgrounds. Export batches or ZIP files, with a separate image-tools folder in Settings → Save Location. Text and image watermarks support single placement or full-page tiling, with colour, position, size, opacity, rotation and spacing controls.',
         detail: '9 local tools · Five formats · Batch and ZIP export',
       },
       audioTools: {
@@ -198,8 +198,8 @@ export const en: SiteContent = {
       },
       pdf: {
         title: 'PDF tools',
-        description: "Available in Settings. Fourteen operations that all run on your Mac: merge, split, rotate, crop, convert images and Office files, render to images, extract text, add text or image watermarks, add page numbers, encrypt, remove a password and edit metadata.",
-        detail: '14 on-device tools · Merge in your own order · Nothing leaves your Mac',
+        description: "Available in Settings. 13 operations that all run on your Mac: merge, split, rotate, crop, convert images and Office files, render to images, extract text, add text or image watermarks, add page numbers, encrypt, remove a password and edit metadata. Use one Add watermark page for text or images, with single placement or full-page tiling and colour, position, size, opacity, rotation and spacing controls. The document text remains selectable.",
+        detail: '13 on-device tools · Merge in your own order · Nothing leaves your Mac',
       },
 
       windowPreviews: {

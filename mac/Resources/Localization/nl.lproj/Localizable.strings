@@ -3553,6 +3553,10 @@
 "已识别 %ld 张图片，失败 %ld 项" = "%ld afbeeldingen herkend, %ld fouten";
 "已导出 %ld 份文字" = "%ld tekstbestanden geëxporteerd";
 "水印位置" = "Watermerkpositie";
+"水印布局" = "Watermerkindeling";
+"单个水印" = "Eén watermerk";
+"全页平铺" = "Herhalen over de hele pagina";
+"水印间距" = "Watermerkafstand";
 "居中" = "Gecentreerd";
 
 "应用无法打开" = "App kan niet worden geopend";

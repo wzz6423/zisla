@@ -1071,6 +1071,31 @@ test('image and audio capabilities describe the native operation counts and expo
   }
 });
 
+test('every authored catalog documents unified PDF watermarks and full-page image tiling', () => {
+  const source = readFileSync(new URL('../../mac/Sources/Zisla/PDFToolsModuleView.swift', import.meta.url), 'utf8');
+  const operations = source.match(/enum PDFToolOperation[^\{]*\{([\s\S]*?)var id/)[1];
+  const count = [...operations.matchAll(/^\s*case (\w+)/gm)].length;
+  const tilingTerms = {
+    'zh-Hans': '全页平铺', 'zh-Hant': '全頁平鋪', en: 'full-page tiling',
+    ja: 'ページ全体への繰り返し配置', ko: '전체 페이지에 반복 배치',
+    fr: 'sur toute la page', de: 'auf der ganzen Seite', es: 'en toda la página',
+    'pt-BR': 'em toda a página', it: 'su tutta la pagina', nl: 'over de hele pagina',
+    ru: 'по всей странице', ar: 'على كامل الصفحة', th: 'ซ้ำเต็มหน้า',
+    id: 'di seluruh halaman', vi: 'lặp trên toàn trang', tr: 'tüm sayfaya tekrarlı',
+  };
+  for (const locale of siteLocales) {
+    const features = authoredCatalogs.get(locale)?.extensions?.features;
+    for (const id of ['imageTools', 'pdf']) {
+      assert.equal(typeof features?.[id]?.description, 'string', `${locale}: author ${id} watermark instructions`);
+      assert.ok(features[id].description.includes(tilingTerms[locale]), `${locale}: ${id} full-page tiling`);
+      if (locale !== 'en') assert.notEqual(features[id].description, english.extensions.features[id].description);
+    }
+    for (const field of ['description', 'detail']) {
+      assert.match(features.pdf[field], new RegExp(`\\b${count}\\b`), `${locale}: native PDF operation count in ${field}`);
+    }
+  }
+});
+
 test('Rakazo activity and token imports are documented in every locale', () => {
   assert.match(english.help.guides.ai.steps[3], /running Rakazo Desktop bots/);
   assert.match(english.help.guides.ai.steps[3], /saved token usage under Pi even when the desktop app is closed/);

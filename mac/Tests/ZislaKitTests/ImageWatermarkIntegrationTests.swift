@@ -15,6 +15,41 @@ struct ImageWatermarkIntegrationTests {
     private var service: ImageProcessingService { ImageProcessingService(executableURL: executable,
                                                                          avifExecutableURL: executable.deletingLastPathComponent().appendingPathComponent("avifenc")) }
 
+    @Test(arguments: [false, true])
+    func tiledWatermarksRepeatAcrossEveryAnimationFrame(text: Bool) async throws {
+        let fixture = try ImageProcessingServiceTests.Fixture()
+        defer { fixture.remove() }
+        let input = try fixture.png(width: 80, height: 40, delays: [0.08, 0.25])
+        let watermark = fixture.root.appendingPathComponent("mark.png")
+        try ImageTransformTests.Pixels.write(ImageWatermarkTests.Pixels.solid(width: 12, height: 6, red: 255), to: watermark)
+        let original = try Data(contentsOf: input)
+        let options = ImageWatermarkOptions(content: text ? .text("Zisla") : .image(watermark),
+                                            opacity: 0.5, scale: 0.2, color: "#FF0000", layout: .tiled,
+                                            rotationDegrees: 30, spacing: 0.1)
+        let batch = try await service.process([input], options: .init(quality: 100, watermark: options))
+        defer { try? FileManager.default.removeItem(at: batch.directoryURL) }
+        #expect(batch.failures.isEmpty, "\(batch.failures)")
+        let output = try #require(batch.items.first?.outputs.first)
+        #expect(output.summary.width == 80 && output.summary.height == 40 && output.summary.frameCount == 2)
+        for (index, delay) in [0.08, 0.25].enumerated() {
+            let frame = try ImageWatermarkTests.Pixels.load(output.url, index: index)
+            let bytes = try ImageTransformTests.Pixels.bytes(frame)
+            for quadrantY in 0..<2 {
+                for quadrantX in 0..<2 {
+                    #expect((quadrantY * 20..<(quadrantY + 1) * 20).contains { row in
+                        (quadrantX * 40..<(quadrantX + 1) * 40).contains { column in bytes[(row * 80 + column) * 4] > 0 }
+                    })
+                }
+            }
+            let decoded = try #require(CGImageSourceCreateWithURL(output.url as CFURL, nil))
+            let properties = try #require(CGImageSourceCopyPropertiesAtIndex(decoded, index, nil) as? [CFString: Any])
+            let png = try #require(properties[kCGImagePropertyPNGDictionary] as? [CFString: Any])
+            #expect(abs(try #require(png[kCGImagePropertyAPNGUnclampedDelayTime] as? Double) - delay) < 0.001)
+        }
+        #expect(try Data(contentsOf: input) == original)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: output.url.deletingLastPathComponent().path).sorted() == ["output.png", "source.png"])
+    }
+
     @Test(arguments: ImageWatermarkPosition.allCases)
     func imageWatermarkCompositesAfterTransformAndResizeWithoutChangingTheSource(position: ImageWatermarkPosition) async throws {
         let fixture = try ImageProcessingServiceTests.Fixture()

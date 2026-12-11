@@ -15,9 +15,11 @@ struct ImageWatermarkTests {
         #expect(ImageWatermarkOptions(content: .text("Zisla")).isValid)
         #expect(ImageWatermarkOptions(content: .text("Zisla"), opacity: 0, scale: 1).isValid)
         #expect(ImageWatermarkOptions(content: .text("Zisla"), opacity: 1, scale: 0.01).isValid)
+        let defaults = ImageWatermarkOptions(content: .text("Zisla"))
+        #expect(defaults.layout == .single && defaults.rotationDegrees == 0 && defaults.spacing == 0.1)
     }
 
-    @Test(arguments: ["empty", "whitespace", "overlength", "control", "invalid-color", "invalid-opacity", "nan-opacity", "invalid-scale", "infinite-scale", "remote"])
+    @Test(arguments: ["empty", "whitespace", "overlength", "control", "invalid-color", "invalid-opacity", "nan-opacity", "invalid-scale", "infinite-scale", "invalid-rotation", "nan-rotation", "invalid-spacing", "infinite-spacing", "remote"])
     func invalidOptionsAreRejectedBeforeCallingAnyExternalTool(fault: String) async throws {
         var options = ImageWatermarkOptions(content: .text("Zisla"))
         switch fault {
@@ -30,6 +32,10 @@ struct ImageWatermarkTests {
         case "nan-opacity": options.opacity = .nan
         case "invalid-scale": options.scale = 1.01
         case "infinite-scale": options.scale = .infinity
+        case "invalid-rotation": options.rotationDegrees = 181
+        case "nan-rotation": options.rotationDegrees = .nan
+        case "invalid-spacing": options.spacing = -0.01
+        case "infinite-spacing": options.spacing = .infinity
         default: options.content = .image(URL(string: "https://example.com/private.png")!)
         }
         #expect(!options.isValid)
@@ -38,6 +44,114 @@ struct ImageWatermarkTests {
         await #expect(throws: ImageProcessingError.invalidOptions) {
             try await ImageProcessingService(executableURL: nil).process([URL(fileURLWithPath: "/missing.png")], options: processing)
         }
+    }
+
+    @Test(arguments: [false, true], [0.0, 35.0])
+    func tiledWatermarksCoverEveryQuadrantWithoutIncreasingOpacity(text: Bool, rotation: Double) throws {
+        let fixture = try ImageProcessingServiceTests.Fixture()
+        defer { fixture.remove() }
+        let mark = try Pixels.solid(width: 20, height: 10, red: 255)
+        let options = ImageWatermarkOptions(content: text ? .text("水印") : .image(fixture.root.appendingPathComponent("mark.png")),
+                                            opacity: 0.5, scale: 0.2, color: "#FF0000", layout: .tiled,
+                                            rotationDegrees: rotation, spacing: 0.1)
+        let overlay = try ImageWatermarkRenderer(options: options, content: text ? .text("水印") : .image(mark))
+            .render(width: 180, height: 120, to: fixture.root.appendingPathComponent("overlay.png"))
+        let image = try Pixels.load(overlay.url)
+        #expect(overlay.x == 0 && overlay.y == 0)
+        #expect(image.width == 180 && image.height == 120)
+        let bytes = try ImageTransformTests.Pixels.bytes(image)
+        for quadrantY in 0..<2 {
+            for quadrantX in 0..<2 {
+                let alphas = (quadrantY * 60..<(quadrantY + 1) * 60).flatMap { row in
+                    (quadrantX * 90..<(quadrantX + 1) * 90).map { column in bytes[(row * 180 + column) * 4 + 3] }
+                }
+                #expect(alphas.contains { $0 > 0 })
+            }
+        }
+        #expect(stride(from: 3, to: bytes.count, by: 4).allSatisfy { bytes[$0] <= 128 })
+    }
+
+    @Test
+    func spacingAndRotationChangeTheRenderedWatermark() throws {
+        let fixture = try ImageProcessingServiceTests.Fixture()
+        defer { fixture.remove() }
+        let mark = try Pixels.solid(width: 20, height: 10, red: 255)
+        var options = ImageWatermarkOptions(content: .image(fixture.root.appendingPathComponent("mark.png")),
+                                            opacity: 1, scale: 0.2, layout: .tiled, spacing: 0)
+        func pixels(_ name: String) throws -> [UInt8] {
+            let overlay = try ImageWatermarkRenderer(options: options, content: .image(mark))
+                .render(width: 180, height: 120, to: fixture.root.appendingPathComponent(name))
+            return try ImageTransformTests.Pixels.bytes(Pixels.load(overlay.url))
+        }
+        let dense = try pixels("dense.png")
+        options.spacing = 0.5
+        let sparse = try pixels("sparse.png")
+        #expect(dense.filter { $0 > 0 }.count > sparse.filter { $0 > 0 }.count)
+        options.rotationDegrees = 45
+        #expect(try pixels("rotated.png") != sparse)
+        options.layout = .single
+        let singleRotated = try pixels("single-rotated.png")
+        options.rotationDegrees = 0
+        let single = try ImageWatermarkRenderer(options: options, content: .image(mark))
+            .render(width: 180, height: 120, to: fixture.root.appendingPathComponent("single.png"))
+        #expect(try Pixels.load(single.url).width < 180)
+        #expect(singleRotated.contains { $0 > 0 })
+    }
+
+    @Test(arguments: ImageWatermarkPosition.allCases)
+    func rotatedSingleWatermarkFitsAtItsRequestedPosition(position: ImageWatermarkPosition) throws {
+        let fixture = try ImageProcessingServiceTests.Fixture()
+        defer { fixture.remove() }
+        let mark = try Pixels.solid(width: 20, height: 10, red: 255)
+        let options = ImageWatermarkOptions(content: .image(fixture.root.appendingPathComponent("mark.png")),
+                                            opacity: 1, scale: 0.25, position: position, rotationDegrees: 90)
+        let overlay = try ImageWatermarkRenderer(options: options, content: .image(mark))
+            .render(width: 100, height: 60, to: fixture.root.appendingPathComponent("overlay.png"))
+        let bytes = try ImageTransformTests.Pixels.bytes(Pixels.load(overlay.url))
+        let painted = (0..<6_000).filter { bytes[$0 * 4 + 3] > 0 }
+        let columns = painted.map { $0 % 100 }
+        let rows = painted.map { $0 / 100 }
+        let expected: (Int, Int)
+        switch position {
+        case .center: expected = (43, 17)
+        case .topLeft: expected = (1, 1)
+        case .topRight: expected = (86, 1)
+        case .bottomLeft: expected = (1, 34)
+        case .bottomRight: expected = (86, 34)
+        }
+        #expect(abs(try #require(columns.min()) - expected.0) <= 1)
+        #expect(abs(try #require(rows.min()) - expected.1) <= 1)
+        #expect(try #require(columns.max()) - #require(columns.min()) <= 14)
+        #expect(try #require(rows.max()) - #require(rows.min()) <= 26)
+    }
+
+    @Test
+    func rotatedSingleWatermarkShrinksToFitANarrowCanvas() throws {
+        let fixture = try ImageProcessingServiceTests.Fixture()
+        defer { fixture.remove() }
+        let mark = try Pixels.solid(width: 20, height: 10, red: 255)
+        let options = ImageWatermarkOptions(content: .image(fixture.root.appendingPathComponent("mark.png")),
+                                            opacity: 1, scale: 1, position: .center, rotationDegrees: 90)
+        let overlay = try ImageWatermarkRenderer(options: options, content: .image(mark))
+            .render(width: 100, height: 3, to: fixture.root.appendingPathComponent("overlay.png"))
+        let bytes = try ImageTransformTests.Pixels.bytes(Pixels.load(overlay.url))
+        #expect((0..<300).filter { bytes[$0 * 4 + 3] > 0 }.count <= 6)
+        #expect(bytes.contains { $0 > 0 })
+    }
+
+    @Test(arguments: [(1, 1), (3, 100), (100, 3)])
+    func rotatedTilingHandlesTinyAndNarrowCanvases(dimensions: (Int, Int)) throws {
+        let fixture = try ImageProcessingServiceTests.Fixture()
+        defer { fixture.remove() }
+        let mark = try Pixels.solid(width: 2, height: 100, red: 255)
+        let options = ImageWatermarkOptions(content: .image(fixture.root.appendingPathComponent("mark.png")),
+                                            opacity: 1, scale: 0.01, layout: .tiled, rotationDegrees: 45, spacing: 0)
+        let overlay = try ImageWatermarkRenderer(options: options, content: .image(mark))
+            .render(width: dimensions.0, height: dimensions.1, to: fixture.root.appendingPathComponent("overlay.png"))
+        let image = try Pixels.load(overlay.url)
+        #expect(image.width == dimensions.0 && image.height == dimensions.1)
+        #expect(overlay.x == 0 && overlay.y == 0)
+        #expect(try ImageTransformTests.Pixels.bytes(image).contains { $0 > 0 })
     }
 
     @Test(arguments: ["latin-cjk", "rtl-indic", "multiline", "maximum"])
@@ -80,11 +194,11 @@ struct ImageWatermarkTests {
         #expect(stride(from: 0, to: bytes.count, by: 4).contains { bytes[$0 + 1] > 1 || bytes[$0 + 2] > 1 })
     }
 
-    @Test
-    func rendererCancellationAndUnavailableOutputNeverLeaveAFile() async throws {
+    @Test(arguments: ImageWatermarkLayout.allCases)
+    func rendererCancellationAndUnavailableOutputNeverLeaveAFile(layout: ImageWatermarkLayout) async throws {
         let fixture = try ImageProcessingServiceTests.Fixture()
         defer { fixture.remove() }
-        let renderer = ImageWatermarkRenderer(options: .init(content: .text("Zisla")), content: .text("Zisla"))
+        let renderer = ImageWatermarkRenderer(options: .init(content: .text("Zisla"), layout: layout), content: .text("Zisla"))
         let missingParent = fixture.root.appendingPathComponent("missing/overlay.png")
         #expect(throws: ImageProcessingError.invalidOutput) { try renderer.render(width: 100, height: 80, to: missingParent) }
         #expect(!FileManager.default.fileExists(atPath: missingParent.path))
@@ -96,11 +210,11 @@ struct ImageWatermarkTests {
         #expect(!FileManager.default.fileExists(atPath: fixture.root.appendingPathComponent("cancel.png").path))
     }
 
-    @Test
-    func imageDestinationFailureCannotReturnAnUnfinishedOverlay() throws {
+    @Test(arguments: ImageWatermarkLayout.allCases)
+    func imageDestinationFailureCannotReturnAnUnfinishedOverlay(layout: ImageWatermarkLayout) throws {
         let fixture = try ImageProcessingServiceTests.Fixture()
         defer { fixture.remove() }
-        let renderer = ImageWatermarkRenderer(options: .init(content: .text("Zisla")), content: .text("Zisla"))
+        let renderer = ImageWatermarkRenderer(options: .init(content: .text("Zisla"), layout: layout), content: .text("Zisla"))
         let output = fixture.root.appendingPathComponent("overlay.png")
         var callbacks = CGDataConsumerCallbacks(putBytes: { _, _, _ in 0 }, releaseConsumer: nil)
         let consumer = try #require(CGDataConsumer(info: nil, cbks: &callbacks))
@@ -110,6 +224,34 @@ struct ImageWatermarkTests {
             })
         }
         #expect(!FileManager.default.fileExists(atPath: output.path))
+    }
+
+    @Test
+    func unreasonableTileCountsFailBeforeWritingOutput() throws {
+        let fixture = try ImageProcessingServiceTests.Fixture()
+        defer { fixture.remove() }
+        let output = fixture.root.appendingPathComponent("overlay.png")
+        let mark = try Pixels.solid(width: 100, height: 1, red: 255)
+        let options = ImageWatermarkOptions(content: .image(fixture.root.appendingPathComponent("mark.png")),
+                                            scale: 0.01, layout: .tiled, spacing: 0)
+        #expect(throws: ImageProcessingError.resourceLimit) {
+            try ImageWatermarkRenderer(options: options, content: .image(mark))
+                .render(width: 3, height: 100_000, to: output)
+        }
+        #expect(!FileManager.default.fileExists(atPath: output.path))
+    }
+
+    @Test(arguments: [CGRect(x: 0, y: 0, width: CGFloat.infinity, height: 100),
+                      CGRect(x: 0, y: 0, width: CGFloat.nan, height: 100),
+                      CGRect(x: 0, y: 0, width: 0, height: 100),
+                      CGRect(x: CGFloat.infinity, y: 0, width: 100, height: 100),
+                      CGRect(x: 0, y: 0, width: 1, height: CGFloat.greatestFiniteMagnitude)])
+    func invalidPageBoundsFailWithoutPainting(bounds: CGRect) throws {
+        let context = try #require(CGContext(data: nil, width: 10, height: 10, bitsPerComponent: 8, bytesPerRow: 0,
+                                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let renderer = ImageWatermarkRenderer(options: .init(content: .text("Zisla"), layout: .tiled, spacing: 0), content: .text("Zisla"))
+        #expect(throws: ImageProcessingError.resourceLimit) { try renderer.draw(in: bounds, context: context) }
+        #expect(try ImageTransformTests.Pixels.bytes(#require(context.makeImage())).allSatisfy { $0 == 0 })
     }
 
     @Test(arguments: ImageWatermarkPosition.allCases)

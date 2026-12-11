@@ -502,6 +502,84 @@ public struct PDFProcessingService: Sendable {
         return outputs
     }
 
+    public func addWatermark(
+        to inputURL: URL,
+        options: ImageWatermarkOptions,
+        outputURL: URL,
+        checkCancellation: @Sendable () throws -> Void = { try Task.checkCancellation() }
+    ) throws {
+        guard options.isValid else { throw ImageProcessingError.invalidOptions }
+        try checkCancellation()
+        let document = try loadDocument(at: inputURL)
+        let content: ImageWatermarkRenderer.Content
+        let inputs: [URL]
+        switch options.content {
+        case let .text(text):
+            content = .text(text)
+            inputs = [inputURL]
+        case let .image(url):
+            content = .image(try loadImage(at: url))
+            inputs = [inputURL, url]
+        }
+        try prepareOutput(outputURL, inputURLs: inputs)
+        let renderer = ImageWatermarkRenderer(options: options, content: content)
+        let staging = outputURL.deletingLastPathComponent().appendingPathComponent(".zisla-pdf-watermark-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: false,
+                                                attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let stagedOutput = staging.appendingPathComponent("watermarked.pdf")
+        do {
+            guard let context = CGContext(stagedOutput as CFURL, mediaBox: nil, nil) else {
+                throw PDFProcessingError.cannotWriteOutput(outputURL)
+            }
+            defer { context.closePDF() }
+            for pageIndex in 0..<document.pageCount {
+                try checkCancellation()
+                guard let page = document.page(at: pageIndex), let pageReference = page.pageRef else {
+                    throw PDFProcessingError.invalidPageIndex(pageIndex)
+                }
+                var mediaBox = page.bounds(for: .mediaBox)
+                var cropBox = page.bounds(for: .cropBox)
+                let pageInfo = [
+                    kCGPDFContextMediaBox as String: Data(bytes: &mediaBox, count: MemoryLayout<CGRect>.size),
+                    kCGPDFContextCropBox as String: Data(bytes: &cropBox, count: MemoryLayout<CGRect>.size),
+                ] as CFDictionary
+                context.beginPDFPage(pageInfo)
+                context.drawPDFPage(pageReference)
+                let sideways = normalizedRotation(page.rotation) == 90 || normalizedRotation(page.rotation) == 270
+                let visibleBounds = CGRect(origin: .zero, size: sideways
+                    ? CGSize(width: cropBox.height, height: cropBox.width) : cropBox.size)
+                context.saveGState()
+                // Position controls refer to the visible page, including its crop and rotation.
+                context.concatenate(pageReference.getDrawingTransform(.cropBox, rect: visibleBounds,
+                    rotate: 0, preserveAspectRatio: true).inverted())
+                try renderer.draw(in: visibleBounds, context: context)
+                context.restoreGState()
+                context.endPDFPage()
+            }
+        }
+        let output = try loadDocument(at: stagedOutput)
+        output.documentAttributes = document.documentAttributes
+        for pageIndex in 0..<document.pageCount {
+            guard let original = document.page(at: pageIndex), let page = output.page(at: pageIndex) else {
+                throw PDFProcessingError.cannotRenderPage(pageIndex)
+            }
+            page.rotation = original.rotation
+            for box in [PDFDisplayBox.mediaBox, .cropBox, .bleedBox, .trimBox, .artBox] {
+                page.setBounds(original.bounds(for: box), for: box)
+            }
+            for annotation in original.annotations {
+                let copy = annotation.copy() as! PDFAnnotation
+                copy.url = annotation.url
+                page.addAnnotation(copy)
+            }
+        }
+        let finalOutput = staging.appendingPathComponent("final.pdf")
+        try write(output, to: finalOutput)
+        try checkCancellation()
+        try FileManager.default.moveItem(at: finalOutput, to: outputURL)
+    }
+
     /// Draws the text directly onto each page's content, avoiding reliance on a removable annotation overlay.
     public func addTextWatermark(
         to inputURL: URL,

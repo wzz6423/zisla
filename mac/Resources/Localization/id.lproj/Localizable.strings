@@ -3553,6 +3553,10 @@
 "已识别 %ld 张图片，失败 %ld 项" = "%ld gambar dikenali, %ld gagal";
 "已导出 %ld 份文字" = "%ld berkas teks diekspor";
 "水印位置" = "Posisi tanda air";
+"水印布局" = "Tata letak tanda air";
+"单个水印" = "Satu tanda air";
+"全页平铺" = "Ulangi di seluruh halaman";
+"水印间距" = "Jarak tanda air";
 "居中" = "Tengah";
 
 "应用无法打开" = "Aplikasi tidak dapat dibuka";

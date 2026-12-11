@@ -3553,6 +3553,10 @@
 "已识别 %ld 张图片，失败 %ld 项" = "Đã nhận dạng %ld ảnh, thất bại %ld mục";
 "已导出 %ld 份文字" = "Đã xuất %ld tệp văn bản";
 "水印位置" = "Vị trí dấu mờ";
+"水印布局" = "Bố cục dấu mờ";
+"单个水印" = "Một dấu mờ";
+"全页平铺" = "Lặp trên toàn trang";
+"水印间距" = "Khoảng cách dấu mờ";
 "居中" = "Ở giữa";
 
 "应用无法打开" = "Không thể mở ứng dụng";

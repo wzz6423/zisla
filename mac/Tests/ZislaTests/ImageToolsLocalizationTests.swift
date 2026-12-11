@@ -37,7 +37,8 @@ struct ImageToolsLocalizationTests {
             #expect(markers(value) == markers(key))
             #expect(AppLocalization.string(key, locale: language.locale) == value)
             if language != .english && language != .simplifiedChinese,
-               ([SettingsSection.imageTools.title, SettingsSection.imageTools.subtitle] + ImageToolOperation.allCases.map(\.detail)).contains(key) {
+               ([SettingsSection.imageTools.title, SettingsSection.imageTools.subtitle,
+                 "水印布局", "单个水印", "全页平铺", "水印间距"] + ImageToolOperation.allCases.map(\.detail)).contains(key) {
                 #expect(value != english[key], "\(language.rawValue) copied the English text for \(key)")
             }
         }

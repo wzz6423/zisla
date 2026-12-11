@@ -12,9 +12,10 @@ struct PDFToolsModuleView: View {
     @State private var operation: PDFToolOperation
     @State private var inputURLs: [URL] = []
     @State private var inputSummary = ""
-    @State private var watermarkImageURL: URL?
     @State private var pageSelection = ""
-    @State private var watermarkText = "CONFIDENTIAL"
+    @State private var watermarkOptions = ImageWatermarkOptions(content: .text("CONFIDENTIAL"), opacity: 0.22,
+                                                               position: .center, color: "#000000", rotationDegrees: -35)
+    @StateObject private var watermarkDraft = ImageWatermarkControls.Draft(content: .text("CONFIDENTIAL"))
     @State private var pagePrefix = ""
     @State private var pageSuffix = ""
     @State private var rotationDegrees = 90
@@ -69,7 +70,6 @@ struct PDFToolsModuleView: View {
                     }
                     inputURLs = []
                     inputSummary = ""
-                    watermarkImageURL = nil
                     statusMessage = nil
                     // A password entered for encryption must not silently pre-fill the password-removal field.
                     password = ""
@@ -168,19 +168,8 @@ struct PDFToolsModuleView: View {
                 }
                 .pickerStyle(.menu)
                 .labelsHidden()
-            case .textWatermark:
-                TextField(AppLocalization.text("水印文字"), text: $watermarkText)
-            case .imageWatermark:
-                HStack(spacing: 8) {
-                    Button(watermarkImageURL == nil ? AppLocalization.text("选择水印图片") : AppLocalization.text("更换水印图片")) {
-                        chooseWatermarkImage()
-                    }
-                    .buttonStyle(.bordered)
-                    Text(watermarkImageURL?.lastPathComponent ?? AppLocalization.text("未选择"))
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
+            case .watermark:
+                ImageWatermarkControls(options: $watermarkOptions, draft: watermarkDraft, imageContentTypes: [.image])
             case .pageNumbers:
                 HStack(spacing: 8) {
                     TextField(AppLocalization.text("前缀"), text: $pagePrefix)
@@ -247,10 +236,8 @@ struct PDFToolsModuleView: View {
 
     private var configurationIsValid: Bool {
         switch operation {
-        case .textWatermark:
-            !watermarkText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        case .imageWatermark:
-            watermarkImageURL != nil
+        case .watermark:
+            watermarkOptions.isValid
         case .crop:
             Double(cropX) != nil && Double(cropY) != nil && Double(cropWidth) != nil && Double(cropHeight) != nil
         case .protect:
@@ -278,16 +265,6 @@ struct PDFToolsModuleView: View {
         guard panel.runModal() == .OK else { return }
         inputURLs = panel.urls.map(\.standardizedFileURL)
         updateInputSummary()
-    }
-
-    private func chooseWatermarkImage() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowedContentTypes = [.image]
-        WindowPlacement.prepareModal(panel, on: WindowPlacement.screenUnderMouse())
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        watermarkImageURL = url.standardizedFileURL
     }
 
     private func updateInputSummary() {
@@ -344,17 +321,12 @@ struct PDFToolsModuleView: View {
                 let indexes = try selectedPageIndexes(for: input)
                 runTask { try service.exportText(from: input, pageIndexes: indexes, outputURL: output); return AppLocalization.text("已导出 %@", output.lastPathComponent) }
             } catch { presentFailure(error) }
-        case .textWatermark:
+        case .watermark:
             guard let input = inputURLs.first,
                   let output = saveOutput(for: input, suffix: AppLocalization.text("水印"), type: .pdf)
             else { return }
-            let text = watermarkText
-            runTask { try service.addTextWatermark(to: input, watermark: PDFTextWatermark(text: text), outputURL: output); return AppLocalization.text("已保存 %@", output.lastPathComponent) }
-        case .imageWatermark:
-            guard let input = inputURLs.first, let image = watermarkImageURL,
-                  let output = saveOutput(for: input, suffix: AppLocalization.text("图片水印"), type: .pdf)
-            else { return }
-            runTask { try service.addImageWatermark(to: input, imageURL: image, outputURL: output); return AppLocalization.text("已保存 %@", output.lastPathComponent) }
+            let options = watermarkOptions
+            runTask { try service.addWatermark(to: input, options: options, outputURL: output); return AppLocalization.text("已保存 %@", output.lastPathComponent) }
         case .pageNumbers:
             guard let input = inputURLs.first,
                   let output = saveOutput(for: input, suffix: AppLocalization.text("页码"), type: .pdf)
@@ -457,8 +429,7 @@ enum PDFToolOperation: String, CaseIterable, Identifiable {
     case officeToPDF
     case render
     case extractText
-    case textWatermark
-    case imageWatermark
+    case watermark
     case pageNumbers
     case crop
     case protect
@@ -476,8 +447,7 @@ enum PDFToolOperation: String, CaseIterable, Identifiable {
         case .officeToPDF: "Office 转 PDF"
         case .render: "PDF 转图片"
         case .extractText: "导出文字"
-        case .textWatermark: "文字水印"
-        case .imageWatermark: "图片水印"
+        case .watermark: "添加水印"
         case .pageNumbers: "添加页码"
         case .crop: "裁剪页面"
         case .protect: "加密 PDF"
@@ -495,8 +465,7 @@ enum PDFToolOperation: String, CaseIterable, Identifiable {
         case .officeToPDF: "doc.richtext"
         case .render: "photo.stack"
         case .extractText: "text.page"
-        case .textWatermark: "textformat"
-        case .imageWatermark: "seal"
+        case .watermark: "seal"
         case .pageNumbers: "number"
         case .crop: "crop"
         case .protect: "lock"
@@ -514,8 +483,7 @@ enum PDFToolOperation: String, CaseIterable, Identifiable {
         case .officeToPDF: "使用本机 LibreOffice 转换"
         case .render: "导出 PNG 页面图片"
         case .extractText: "导出可提取的文本层"
-        case .textWatermark: "直接写入页面内容"
-        case .imageWatermark: "在每页叠加图片"
+        case .watermark: "直接写入页面内容"
         case .pageNumbers: "在每页底部写入页码"
         case .crop: "设置页面裁剪区域"
         case .protect: "写入本地 PDF 密码"

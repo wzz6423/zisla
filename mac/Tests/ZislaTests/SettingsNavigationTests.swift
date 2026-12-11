@@ -460,10 +460,10 @@ struct SettingsNavigationTests {
     }
 
     @Test
-    func pdfMigrationPreservesAllFourteenOperationsInSettings() {
+    func pdfToolsUseOneWatermarkOperationForTextAndImages() {
         #expect(PDFToolOperation.allCases.map(\.rawValue) == [
             "merge", "split", "rotate", "imagesToPDF", "officeToPDF", "render", "extractText",
-            "textWatermark", "imageWatermark", "pageNumbers", "crop", "protect", "unlock", "metadata",
+            "watermark", "pageNumbers", "crop", "protect", "unlock", "metadata",
         ])
         #expect(!IslandModule.allCases.map(\.rawValue).contains("pdf"))
     }

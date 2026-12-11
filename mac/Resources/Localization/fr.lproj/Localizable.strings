@@ -3549,6 +3549,10 @@
 "已识别 %ld 张图片，失败 %ld 项" = "%ld images reconnues, %ld échecs";
 "已导出 %ld 份文字" = "%ld fichiers texte exportés";
 "水印位置" = "Position du filigrane";
+"水印布局" = "Disposition du filigrane";
+"单个水印" = "Filigrane unique";
+"全页平铺" = "Répéter sur toute la page";
+"水印间距" = "Espacement des filigranes";
 "居中" = "Centré";
 
 "应用无法打开" = "Impossible d’ouvrir l’application";

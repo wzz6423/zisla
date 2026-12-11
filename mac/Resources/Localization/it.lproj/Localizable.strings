@@ -3553,6 +3553,10 @@
 "已识别 %ld 张图片，失败 %ld 项" = "%ld immagini riconosciute, %ld errori";
 "已导出 %ld 份文字" = "%ld file di testo esportati";
 "水印位置" = "Posizione della filigrana";
+"水印布局" = "Disposizione della filigrana";
+"单个水印" = "Filigrana singola";
+"全页平铺" = "Ripeti su tutta la pagina";
+"水印间距" = "Spaziatura delle filigrane";
 "居中" = "Al centro";
 
 "应用无法打开" = "Impossibile aprire l’app";
