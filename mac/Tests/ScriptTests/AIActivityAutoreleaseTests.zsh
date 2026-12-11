@@ -51,16 +51,33 @@ struct ActivityDetection {
     let fileURLs: [URL]
 }
 
+struct CancellationFlag: Sendable {
+    let isCancelled = false
+}
+
+enum ScanOutcome {
+    case tasks([Int: ActivityDetection], usageChanged: Bool)
+}
+
 struct Dependencies: Sendable {
     let activityDetectors: [Detector]
+    let cancellation = CancellationFlag()
+}
+
+func detectOutcome(_ dependencies: Dependencies) -> ScanOutcome {
+    let detectorIndices = Set(dependencies.activityDetectors.indices)
+    let changedFileURLs: Set<URL>? = nil
+    let usageChanged = false
+    var activities: [Int: ActivityDetection] = [:]
+    PRODUCTION_LOOP
+    return .tasks(activities, usageChanged: usageChanged)
 }
 
 func detect(_ dependencies: Dependencies) -> [Int: ActivityDetection] {
-    let detectorIndices = Set(dependencies.activityDetectors.indices)
-    let changedFileURLs: Set<URL>? = nil
-    var activities: [Int: ActivityDetection] = [:]
-    PRODUCTION_LOOP
-    return activities
+    switch detectOutcome(dependencies) {
+    case let .tasks(activities, _):
+        return activities
+    }
 }
 
 @main
@@ -107,7 +124,7 @@ import sys
 source, probe = map(Path, sys.argv[1:])
 text = source.read_text()
 start = text.index("            for index in detectorIndices.sorted() {")
-end = text.index("            var usageChanged = false", start)
+end = text.index("            if loadsUsageHistory, usageChanged {", start)
 probe.write_text(probe.read_text().replace("    PRODUCTION_LOOP\n", text[start:end]))
 PYTHON
 

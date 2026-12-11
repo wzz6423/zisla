@@ -15,6 +15,8 @@ lid = (source / "Zisla/LidCloseController.swift").read_text().replace("import Zi
 (temporary / "Lid.swift").write_text(lid)
 audio = (source / "ZislaKit/AudioPlaybackMonitor.swift").read_text()
 (temporary / "Audio.swift").write_text(audio)
+worker = (source / "ZislaKit/AudioPlaybackPropertyWorker.swift").read_text()
+(temporary / "AudioPropertyWorker.swift").write_text(worker)
 consumers = "let media = AudioPlaybackMonitor(sharedMonitor: backend)\nlet mixer = AudioPlaybackMonitor(sharedMonitor: backend)"
 if "sharedMonitor:" not in audio:
     consumers = "let media = makeBackend()\nlet mixer = makeBackend()"
@@ -283,7 +285,7 @@ PYTHON
 if [[ "${PROBE:-all}" == all || "${PROBE:-all}" == audio ]]; then
 xcrun swiftc -swift-version 6 -parse-as-library \
   -module-cache-path "$TEST_ROOT/ModuleCache" \
-  "$TEST_ROOT/Audio.swift" "$TEST_ROOT/AudioFixture.swift" -o "$TEST_ROOT/AudioProbe"
+  "$TEST_ROOT/Audio.swift" "$TEST_ROOT/AudioPropertyWorker.swift" "$TEST_ROOT/AudioFixture.swift" -o "$TEST_ROOT/AudioProbe"
 "$TEST_ROOT/AudioProbe"
 fi
 

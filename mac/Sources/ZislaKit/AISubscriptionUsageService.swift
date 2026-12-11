@@ -231,7 +231,7 @@ public actor AISubscriptionUsageService: AISubscriptionUsageDetecting {
     }
 
     nonisolated static func cursorSamples(_ rows: [[String: Any]], startingAt start: Date, endingAt end: Date,
-                              accountID: String = "") throws -> [AIUsageSample] {
+                                          accountID: String = "") throws -> [AIUsageSample] {
         var samples: [String: AIUsageSample] = [:]
         for row in rows {
             guard let timestamp = integer(row["timestamp"]), timestamp > 0, timestamp < 253_402_300_800_000,

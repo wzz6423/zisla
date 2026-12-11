@@ -352,7 +352,10 @@ struct IslandRootView: View {
                     surfaceSize: surfaceSize,
                     panelSize: panelSize,
                     alignment: islandContainerAlignment,
-                    offsetX: notchCenterOffsetX
+                    offsetX: notchCenterOffsetX,
+                    // Avoid animating from the full module size down to a compact notice or voice
+                    // row while collapsed; compact reveals should grow out of the collapsed pill.
+                    animation: isIslandCollapsed ? nil : ZislaMotion.surfaceResize
                 ))
                 .environment(\.colorScheme, .dark)
                 .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)

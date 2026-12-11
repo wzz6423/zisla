@@ -217,7 +217,7 @@ struct SettingsView: View {
         ) {
             VStack(alignment: .leading, spacing: 22) {
                 if input.isSearching {
-                    searchResultsContent
+                    AnyView(searchResultsContent)
                 } else {
                     AppLocalizedText(input.selection.title)
                         .font(.system(size: 23, weight: .semibold))

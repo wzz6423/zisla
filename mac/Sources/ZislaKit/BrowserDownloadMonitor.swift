@@ -1404,7 +1404,7 @@ public final class BrowserDownloadMonitor: ObservableObject {
 
     private func startTimerIfNeeded() {
         guard timer == nil else { return }
-        timer = Timer.publish(every: pollInterval, on: .main, in: .common)
+        timer = Timer.publish(every: pollInterval, tolerance: min(0.2, pollInterval * 0.2), on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] now in
                 MainActor.assumeIsolated { self?.poll(at: now) }

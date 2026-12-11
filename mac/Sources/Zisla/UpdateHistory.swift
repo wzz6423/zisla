@@ -293,8 +293,8 @@ private struct UpdateHistoryRow: View {
                     Text("v\(release.id)")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .accessibilityValue(Text(verbatim: isNew
-                            ? AppLocalization.string("新", language: language)
-                            : (isInstalled ? AppLocalization.string("已安装", language: language) : "")))
+                                ? AppLocalization.string("新", language: language)
+                                : (isInstalled ? AppLocalization.string("已安装", language: language) : "")))
                     Spacer(minLength: 4)
                     if !release.date.isEmpty {
                         Text(release.date)

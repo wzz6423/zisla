@@ -1843,7 +1843,10 @@ public enum SystemDiskCleanup {
         let temporaryRoot = temporaryRoots.first {
             SystemMonitorPathSafety.isURL(url, withinAllowedRoots: [$0])
         }
-        let boundaries = Set((temporaryRoots + [fileManager.homeDirectoryForCurrentUser()]).map { $0.standardizedFileURL.path })
+        let configuredHome = fileManager.homeDirectoryForCurrentUser()
+        let configuredHomePath = configuredHome.standardizedFileURL.path
+        let resolvedHomePath = configuredHome.resolvingSymlinksInPath().standardizedFileURL.path
+        let boundaries = Set(temporaryRoots.map { $0.standardizedFileURL.path } + [configuredHomePath, resolvedHomePath])
         var current = url.standardizedFileURL
         var visited: [String] = []
         var protected = false
@@ -1853,7 +1856,14 @@ public enum SystemDiskCleanup {
                 protected = cached
                 break
             }
-            let metadataPath = isBoundary && current.path == "/tmp" ? "/private/tmp" : current.path
+            let metadataPath: String
+            if isBoundary, current.path == "/tmp" {
+                metadataPath = "/private/tmp"
+            } else if isBoundary, current.path == configuredHomePath, configuredHomePath != resolvedHomePath {
+                metadataPath = resolvedHomePath
+            } else {
+                metadataPath = current.path
+            }
             let metadata = try fileManager.cleanupItemMetadata(atPath: metadataPath)
             visited.append(current.path)
             let flags = isBoundary ? protectedFlags & ~UInt32(SF_NOUNLINK) : protectedFlags

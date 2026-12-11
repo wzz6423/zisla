@@ -126,10 +126,16 @@ struct CompactStatusBarView: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: reduceMotion ? 1 : 1.0 / 30.0,
+        TimelineView(.animation(minimumInterval: compactTimelineInterval,
                                 paused: pausesCompactTimeline)) { context in
             statusBarContent(at: context.date, animatesLogo: true)
         }
+    }
+
+    // Progress glow advances slowly (<1pt/s), so 2Hz is sufficient unless synced lyrics are scrolling.
+    var compactTimelineInterval: TimeInterval {
+        if reduceMotion { return 1 }
+        return showsCustomLyrics ? 1.0 / 30.0 : 0.5
     }
 
     var pausesCompactTimeline: Bool {
@@ -328,7 +334,7 @@ struct CompactStatusBarView: View {
             || (settingsStore.settings.islandShowMoreInformation && mediaNotice != nil))
             && settingsStore.settings.mediaCompactStyle == .detailed
             && settingsStore.settings.mediaShowLyricsAndInfo
-            && media.snapshot?.isPlaying == true
+            && media.snapshot?.hasActiveTimedLyrics == true
     }
 
     @ViewBuilder
@@ -895,7 +901,7 @@ struct HeadphoneGlyph: View {
             if !reduceMotion, let animationURL = asset.animationURL {
                 HeadphoneConnectionAnimation(url: animationURL)
                     .aspectRatio(1, contentMode: .fit)
-            } else if let image = NSImage(contentsOf: asset.imageURL) {
+            } else if let image = CompactIconCache.image(at: asset.imageURL) {
                 Image(nsImage: image)
                     .resizable()
                     .interpolation(.high)
@@ -1124,11 +1130,7 @@ struct MessageAppIcon: View {
     }
 
     private var resolvedIcon: NSImage? {
-        guard let bundleIdentifier, !bundleIdentifier.isEmpty,
-              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) else {
-            return nil
-        }
-        return NSWorkspace.shared.icon(forFile: url.path)
+        CompactIconCache.applicationIcon(forBundleIdentifier: bundleIdentifier)
     }
 }
 
@@ -1528,7 +1530,7 @@ struct DetailedMediaBar: View {
     /// Advances lyrics with playback; freezes on the current line when paused.
     @ViewBuilder
     private var lyricLine: some View {
-        if item.isPlaying {
+        if item.isPlaying, !item.isVideo, let lyrics, !lyrics.lines.isEmpty {
             TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { context in
                 lyricMarquee(at: context.date)
             }
@@ -1927,9 +1929,7 @@ private struct CompactBrowserDownloadWing: View {
     private var stackIconSize: CGFloat { max(14, min(16, height * 0.54)) }
 
     private func browserIcon(for agent: BrowserDownloadAgent) -> NSImage? {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: agent.bundleIdentifier)
-        else { return nil }
-        return NSWorkspace.shared.icon(forFile: url.path)
+        CompactIconCache.applicationIcon(forBundleIdentifier: agent.bundleIdentifier)
     }
 
     private var accessibilityLabel: String {
@@ -2049,7 +2049,7 @@ private struct CompactVideoDownloadWing: View {
             )
         }
         guard let data = notice.artworkData, !data.isEmpty else { return nil }
-        return NSImage(data: data)
+        return MediaArtworkImageCache.image(from: data)
     }
 
     private var accessibilityLabel: String {
@@ -2072,6 +2072,42 @@ private final class VideoDownloadIconCache {
         if let value = values[key] { return value }
         let image = NSImage(contentsOf: url)
         values[key] = image
+        return image
+    }
+}
+
+/// Caches LaunchServices icon lookups and static file images away from repeated SwiftUI body passes.
+@MainActor
+enum CompactIconCache {
+    private static let applicationIcons: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 48
+        return cache
+    }()
+
+    private static let fileImages: NSCache<NSURL, NSImage> = {
+        let cache = NSCache<NSURL, NSImage>()
+        cache.countLimit = 24
+        return cache
+    }()
+
+    static func applicationIcon(forBundleIdentifier bundleIdentifier: String?) -> NSImage? {
+        guard let bundleIdentifier, !bundleIdentifier.isEmpty else { return nil }
+        let key = bundleIdentifier as NSString
+        if let cached = applicationIcons.object(forKey: key) { return cached }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) else {
+            return nil
+        }
+        let icon = NSWorkspace.shared.icon(forFile: url.path)
+        applicationIcons.setObject(icon, forKey: key)
+        return icon
+    }
+
+    static func image(at url: URL) -> NSImage? {
+        let key = url as NSURL
+        if let cached = fileImages.object(forKey: key) { return cached }
+        guard let image = NSImage(contentsOf: url) else { return nil }
+        fileImages.setObject(image, forKey: key)
         return image
     }
 }

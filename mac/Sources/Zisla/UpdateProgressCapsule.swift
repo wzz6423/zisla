@@ -321,12 +321,12 @@ struct UpdateProgressCapsule: View {
                         ),
                         lineWidth: 3.4
                     )
-                        .blur(radius: 2.0)
-                        .mask {
-                            EllipticalGradient(colors: [.white, .white.opacity(0.6), .clear], endRadiusFraction: 0.58)
-                                .frame(width: width * 2.6, height: height * 3.0)
-                                .position(x: x - direction * width * 0.35, y: height * 0.5)
-                        }
+                    .blur(radius: 2.0)
+                    .mask {
+                        EllipticalGradient(colors: [.white, .white.opacity(0.6), .clear], endRadiusFraction: 0.58)
+                            .frame(width: width * 2.6, height: height * 3.0)
+                            .position(x: x - direction * width * 0.35, y: height * 0.5)
+                    }
 
                     ZStack {
                         Rectangle().fill(Color(white: dark ? 0.16 : 0.98).opacity(0.9))
@@ -378,7 +378,7 @@ struct UpdateProgressCapsule: View {
         let outline: Outline
 
         var body: some View {
-            TimelineView(.animation(paused: reduceMotion)) { context in
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { context in
                 let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
                 let angle = Angle.degrees((t.truncatingRemainder(dividingBy: 4.8) / 4.8) * 360)
                 let breathe = reduceMotion ? 0.85 : 0.70 + 0.24 * (0.5 + 0.5 * sin(t * 1.9))

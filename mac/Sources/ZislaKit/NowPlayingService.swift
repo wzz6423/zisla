@@ -92,6 +92,11 @@ public struct NowPlayingSnapshot: Equatable, Sendable {
         self.playbackModeIsApproximate = playbackModeIsApproximate
     }
 
+    /// True only when time-synced lyrics need periodic updates during playback.
+    public var hasActiveTimedLyrics: Bool {
+        isPlaying && !isVideo && !(lyrics?.lines.isEmpty ?? true)
+    }
+
     public func elapsedTime(at date: Date) -> Double? {
         guard let elapsedTime else { return nil }
         guard isPlaying, let timestamp else { return elapsedTime }

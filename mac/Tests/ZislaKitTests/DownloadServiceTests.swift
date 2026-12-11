@@ -94,7 +94,7 @@ struct DownloadServiceTests {
             browserCookieSourceProvider: { [] }, maximumConcurrentOperations: 1
         )
         let request = try DownloadRequest(urlString: "https://www.bilibili.com/video/BV1d2N16KEh6", mode: .video,
-                                           outputDirectory: directory.appendingPathComponent("Downloads"))
+                                          outputDirectory: directory.appendingPathComponent("Downloads"))
         let first = Task { try await service.download(request) }
         await backend.waitUntilFirstDownloadStarts()
         let queuedIDs = [UUID(), UUID()]
@@ -122,7 +122,7 @@ struct DownloadServiceTests {
                                       mediaMuxer: RecordingMediaMuxer(), bilibiliDownloader: backend,
                                       maximumConcurrentOperations: 1)
         let request = try DownloadRequest(urlString: "https://www.bilibili.com/video/BV1d2N16KEh6", mode: .video,
-                                           outputDirectory: directory.appendingPathComponent("Downloads"))
+                                          outputDirectory: directory.appendingPathComponent("Downloads"))
         let first = Task { try await service.download(request) }
         await backend.waitUntilFirstDownloadStarts()
         let queued = await startQueuedDownloads(request, ids: [UUID()], service: service)
