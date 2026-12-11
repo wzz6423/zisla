@@ -213,7 +213,7 @@ export const de: SiteContent = {
       },
       pdf: {
         title: 'PDF-Werkzeuge',
-        description: "In den Einstellungen verfügbar. 13 Vorgänge, die vollständig auf deinem Mac laufen: zusammenführen, aufteilen, drehen, beschneiden, Bilder und Office-Dateien umwandeln, in Bilder umwandeln, Text exportieren, Text- oder Bildwasserzeichen setzen, Seitenzahlen ergänzen, verschlüsseln, Passwort entfernen und Metadaten bearbeiten. Eine gemeinsame Seite zum Hinzufügen von Wasserzeichen bietet Text und Bild, einzeln oder wiederholt auf der ganzen Seite. Farbe (nur Text), Position (Einzelplatzierung), Größe, Deckkraft, Drehwinkel und Abstand (Kacheln) sind einstellbar. Der Dokumenttext bleibt auswählbar.",
+        description: "In den Einstellungen verfügbar. 13 Vorgänge, die vollständig auf deinem Mac laufen: zusammenführen, aufteilen, drehen, beschneiden, Bilder und Office-Dateien umwandeln, in Bilder umwandeln, Text exportieren, Text- oder Bildwasserzeichen setzen, Seitenzahlen ergänzen, verschlüsseln, Passwort entfernen und Metadaten bearbeiten. Eine gemeinsame Seite zum Hinzufügen von Wasserzeichen bietet Text und Bild, einzeln oder wiederholt auf der ganzen Seite. Farbe (nur Text), Position (Einzelplatzierung), Größe, Deckkraft, Drehwinkel und Abstand (Kacheln) sind einstellbar. Der Dokumenttext bleibt auswählbar. Beim Wasserzeichenexport bleiben Zielseite, Position und Zoom interner PDF-Links erhalten.",
         detail: '13 lokale Werkzeuge · Reihenfolge selbst bestimmen · Nichts verlässt den Mac',
       },
 

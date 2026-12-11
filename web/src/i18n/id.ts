@@ -142,7 +142,7 @@ export const id = createCatalog({
       },
       pdf: {
         title: 'Alat PDF',
-        description: "Tersedia di Pengaturan. 13 operasi di perangkat: gabungkan, pisahkan, putar, pangkas, konversi gambar dan Office, render ke gambar, ekstrak teks, tambahkan tanda air dan nomor halaman, enkripsi, hapus kata sandi, dan edit metadata. Teks dan gambar berbagi satu halaman penambahan tanda air untuk penempatan tunggal atau pengulangan di seluruh halaman, dengan pengaturan warna (hanya teks), posisi (penempatan tunggal), ukuran, opasitas, rotasi, dan jarak (pengulangan). Teks dokumen tetap dapat dipilih.",
+        description: "Tersedia di Pengaturan. 13 operasi di perangkat: gabungkan, pisahkan, putar, pangkas, konversi gambar dan Office, render ke gambar, ekstrak teks, tambahkan tanda air dan nomor halaman, enkripsi, hapus kata sandi, dan edit metadata. Teks dan gambar berbagi satu halaman penambahan tanda air untuk penempatan tunggal atau pengulangan di seluruh halaman, dengan pengaturan warna (hanya teks), posisi (penempatan tunggal), ukuran, opasitas, rotasi, dan jarak (pengulangan). Teks dokumen tetap dapat dipilih. Ekspor dengan tanda air mempertahankan halaman tujuan, posisi, dan tingkat zoom tautan internal PDF.",
         detail: '13 alat di perangkat · Gabungkan sesuai urutan Anda · Tidak ada yang meninggalkan Mac',
       },
 

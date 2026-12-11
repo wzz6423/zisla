@@ -143,7 +143,7 @@ export const tr = createCatalog({
       },
       pdf: {
         title: 'PDF araçları',
-        description: "Ayarlar’da kullanılabilir. Mac'inizde çalışan 13 işlem: birleştirme, bölme, döndürme, kırpma, görüntü ve Office dosyalarını dönüştürme, görüntü olarak oluşturma, metin çıkarma, metin veya görüntü filigranı ekleme, sayfa numarası ekleme, şifreleme, parolayı kaldırma ve meta verileri düzenleme. Metin ve görseller tek bir filigran ekleme sayfasını paylaşır; tek konuma ya da tüm sayfaya tekrarlı yerleştirme, renk (yalnızca metin), konum (tek yerleştirme), boyut, opaklık, dönme açısı ve aralık (tekrarlı yerleştirme) ayarları sunulur. Belge metni seçilebilir kalır.",
+        description: "Ayarlar’da kullanılabilir. Mac'inizde çalışan 13 işlem: birleştirme, bölme, döndürme, kırpma, görüntü ve Office dosyalarını dönüştürme, görüntü olarak oluşturma, metin çıkarma, metin veya görüntü filigranı ekleme, sayfa numarası ekleme, şifreleme, parolayı kaldırma ve meta verileri düzenleme. Metin ve görseller tek bir filigran ekleme sayfasını paylaşır; tek konuma ya da tüm sayfaya tekrarlı yerleştirme, renk (yalnızca metin), konum (tek yerleştirme), boyut, opaklık, dönme açısı ve aralık (tekrarlı yerleştirme) ayarları sunulur. Belge metni seçilebilir kalır. Filigranlı dışa aktarma, PDF iç bağlantılarının hedef sayfasını, konumunu ve yakınlaştırma düzeyini korur.",
         detail: 'Cihazda çalışan 13 araç · Kendi sıranızla birleştirin · Hiçbir şey Mac\'inizden çıkmaz',
       },
 
