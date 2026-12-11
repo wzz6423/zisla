@@ -552,7 +552,7 @@ public struct PDFProcessingService: Sendable {
                 context.saveGState()
                 // Position controls refer to the visible page, including its crop and rotation.
                 context.concatenate(pageReference.getDrawingTransform(.cropBox, rect: visibleBounds,
-                    rotate: 0, preserveAspectRatio: true).inverted())
+                                                                      rotate: 0, preserveAspectRatio: true).inverted())
                 try renderer.draw(in: visibleBounds, context: context)
                 context.restoreGState()
                 context.endPDFPage()

@@ -14,7 +14,7 @@ struct PDFToolsModuleView: View {
     @State private var inputSummary = ""
     @State private var pageSelection = ""
     @State private var watermarkOptions = ImageWatermarkOptions(content: .text("CONFIDENTIAL"), opacity: 0.22,
-                                                               position: .center, color: "#000000", rotationDegrees: -35)
+                                                                position: .center, color: "#000000", rotationDegrees: -35)
     @StateObject private var watermarkDraft = ImageWatermarkControls.Draft(content: .text("CONFIDENTIAL"))
     @State private var pagePrefix = ""
     @State private var pageSuffix = ""

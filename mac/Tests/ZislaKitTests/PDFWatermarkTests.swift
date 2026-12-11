@@ -47,7 +47,7 @@ struct PDFWatermarkTests {
         let image = try fixture.watermarkImage(type: format)
         let imageBefore = try Data(contentsOf: image)
         try PDFProcessingService().addWatermark(to: fixture.source,
-            options: .init(content: .image(image), opacity: 0.5, scale: 0.2, position: position), outputURL: fixture.output)
+                                                options: .init(content: .image(image), opacity: 0.5, scale: 0.2, position: position), outputURL: fixture.output)
         let sample: (Int, Int)
         switch position {
         case .center: sample = (100, 60)
@@ -73,8 +73,8 @@ struct PDFWatermarkTests {
         for (index, values) in [(0.15, 0.0, 0.1), (0.15, 0.0, 0.4), (0.15, 45.0, 0.1), (0.35, 0.0, 0.1)].enumerated() {
             let output = fixture.root.appendingPathComponent("variant-\(index).pdf")
             try PDFProcessingService().addWatermark(to: fixture.source,
-                options: .init(content: .image(image), opacity: 1, scale: values.0,
-                               layout: .tiled, rotationDegrees: values.1, spacing: values.2), outputURL: output)
+                                                    options: .init(content: .image(image), opacity: 1, scale: values.0,
+                                                                   layout: .tiled, rotationDegrees: values.1, spacing: values.2), outputURL: output)
             results.append(try fixture.pixels(url: output))
         }
         let redCount = { (pixels: [UInt8]) in stride(from: 0, to: pixels.count, by: 4).filter { pixels[$0] > 240 && pixels[$0 + 1] < 20 }.count }
@@ -101,7 +101,7 @@ struct PDFWatermarkTests {
         try #require(source.write(to: modified))
         let image = try fixture.watermarkImage()
         try PDFProcessingService().addWatermark(to: modified,
-            options: .init(content: .image(image), opacity: 1, scale: 0.2, position: .topLeft), outputURL: fixture.output)
+                                                options: .init(content: .image(image), opacity: 1, scale: 0.2, position: .topLeft), outputURL: fixture.output)
         let output = try #require(PDFDocument(url: fixture.output))
         #expect(output.page(at: 0)?.rotation == rotation)
         #expect(output.page(at: 0)?.bounds(for: .cropBox) == first.bounds(for: .cropBox))
@@ -153,7 +153,7 @@ struct PDFWatermarkTests {
         let probe = Probe(actionAt: stopAt) { throw CancellationError() }
         #expect(throws: CancellationError.self) {
             try PDFProcessingService().addWatermark(to: fixture.source, options: .init(content: .text("COPY")),
-                outputURL: fixture.output, checkCancellation: probe.check)
+                                                    outputURL: fixture.output, checkCancellation: probe.check)
         }
         #expect(try Data(contentsOf: fixture.source) == original)
         #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.root.path) == ["source.pdf"])
@@ -177,7 +177,7 @@ struct PDFWatermarkTests {
         let probe = Probe(actionAt: 4) { try data.write(to: fixture.output) }
         #expect(throws: (any Error).self) {
             try PDFProcessingService().addWatermark(to: fixture.source, options: options,
-                outputURL: fixture.output, checkCancellation: probe.check)
+                                                    outputURL: fixture.output, checkCancellation: probe.check)
         }
         #expect(try Data(contentsOf: fixture.output) == data)
         #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.root.path).sorted() == ["output.pdf", "source.pdf"])
@@ -227,8 +227,8 @@ struct PDFWatermarkTests {
             let height = visible ? Int(sideways ? crop.width : crop.height) : 120
             let bounds = CGRect(x: 0, y: 0, width: width, height: height)
             let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
-                bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
+                                                 bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
             context.setFillColor(CGColor(gray: 1, alpha: 1))
             context.fill(bounds)
             if visible { context.concatenate(page.getDrawingTransform(.cropBox, rect: bounds, rotate: 0, preserveAspectRatio: true)) }

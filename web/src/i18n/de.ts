@@ -203,7 +203,7 @@ export const de: SiteContent = {
       },
       imageTools: {
         title: 'Bildwerkzeuge',
-        description: 'Neun lokale Werkzeuge in den Einstellungen: Komprimieren; PNG, JPEG, WebP, AVIF und JPEG XL umwandeln; Skalieren und Zuschneiden; das kleinste Format vergleichen; Drehen und Spiegeln; Wasserzeichen; Mosaik und Weichzeichnen; Text- und Tabellenerkennung; Freistellen. Exportieren Sie Stapel oder ZIP-Dateien mit eigenem Bildordner unter Einstellungen → Speicherort. Text- und Bildwasserzeichen lassen sich einzeln oder wiederholt auf der ganzen Seite platzieren; Farbe, Position, Größe, Deckkraft, Drehwinkel und Abstand sind einstellbar.',
+        description: 'Neun lokale Werkzeuge in den Einstellungen: Komprimieren; PNG, JPEG, WebP, AVIF und JPEG XL umwandeln; Skalieren und Zuschneiden; das kleinste Format vergleichen; Drehen und Spiegeln; Wasserzeichen; Mosaik und Weichzeichnen; Text- und Tabellenerkennung; Freistellen. Exportieren Sie Stapel oder ZIP-Dateien mit eigenem Bildordner unter Einstellungen → Speicherort. Text- und Bildwasserzeichen lassen sich einzeln oder wiederholt auf der ganzen Seite platzieren; Farbe (nur Text), Position (Einzelplatzierung), Größe, Deckkraft, Drehwinkel und Abstand (Kacheln) sind einstellbar.',
         detail: '9 lokale Werkzeuge · Fünf Formate · Stapel- und ZIP-Export',
       },
       audioTools: {
@@ -213,7 +213,7 @@ export const de: SiteContent = {
       },
       pdf: {
         title: 'PDF-Werkzeuge',
-        description: "In den Einstellungen verfügbar. 13 Vorgänge, die vollständig auf deinem Mac laufen: zusammenführen, aufteilen, drehen, beschneiden, Bilder und Office-Dateien umwandeln, in Bilder umwandeln, Text exportieren, Text- oder Bildwasserzeichen setzen, Seitenzahlen ergänzen, verschlüsseln, Passwort entfernen und Metadaten bearbeiten. Eine gemeinsame Seite zum Hinzufügen von Wasserzeichen bietet Text und Bild, einzeln oder wiederholt auf der ganzen Seite. Farbe, Position, Größe, Deckkraft, Drehwinkel und Abstand sind einstellbar. Der Dokumenttext bleibt auswählbar.",
+        description: "In den Einstellungen verfügbar. 13 Vorgänge, die vollständig auf deinem Mac laufen: zusammenführen, aufteilen, drehen, beschneiden, Bilder und Office-Dateien umwandeln, in Bilder umwandeln, Text exportieren, Text- oder Bildwasserzeichen setzen, Seitenzahlen ergänzen, verschlüsseln, Passwort entfernen und Metadaten bearbeiten. Eine gemeinsame Seite zum Hinzufügen von Wasserzeichen bietet Text und Bild, einzeln oder wiederholt auf der ganzen Seite. Farbe (nur Text), Position (Einzelplatzierung), Größe, Deckkraft, Drehwinkel und Abstand (Kacheln) sind einstellbar. Der Dokumenttext bleibt auswählbar.",
         detail: '13 lokale Werkzeuge · Reihenfolge selbst bestimmen · Nichts verlässt den Mac',
       },
 

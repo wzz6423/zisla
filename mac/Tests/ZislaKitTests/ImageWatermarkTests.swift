@@ -248,7 +248,7 @@ struct ImageWatermarkTests {
                       CGRect(x: 0, y: 0, width: 1, height: CGFloat.greatestFiniteMagnitude)])
     func invalidPageBoundsFailWithoutPainting(bounds: CGRect) throws {
         let context = try #require(CGContext(data: nil, width: 10, height: 10, bitsPerComponent: 8, bytesPerRow: 0,
-                                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         let renderer = ImageWatermarkRenderer(options: .init(content: .text("Zisla"), layout: .tiled, spacing: 0), content: .text("Zisla"))
         #expect(throws: ImageProcessingError.resourceLimit) { try renderer.draw(in: bounds, context: context) }
         #expect(try ImageTransformTests.Pixels.bytes(#require(context.makeImage())).allSatisfy { $0 == 0 })

@@ -24,7 +24,7 @@ export const audioOperations = [
 export const pdfOperations = [
   ['merge', 'Merge PDFs'], ['split', 'Split pages'], ['rotate', 'Rotate pages'],
   ['imagesToPDF', 'Images to PDF'], ['officeToPDF', 'Office to PDF'], ['render', 'PDF to images'],
-  ['extractText', 'Export text'], ['textWatermark', 'Text watermark'], ['imageWatermark', 'Image watermark'],
+  ['extractText', 'Export text'], ['watermark', 'Add text or image watermark'],
   ['pageNumbers', 'Page numbers'], ['crop', 'Crop pages'], ['protect', 'Encrypt PDF'],
   ['unlock', 'Remove password'], ['metadata', 'Document metadata'],
 ] as const;

@@ -132,7 +132,7 @@ struct ImageWatermarkRenderer {
             for row in -Int(rows)...Int(rows) {
                 for column in -Int(columns)...Int(columns) {
                     stamp(layout, at: CGPoint(x: bounds.midX + CGFloat(column) * step.width,
-                                               y: bounds.midY + CGFloat(row) * step.height), context: context)
+                                              y: bounds.midY + CGFloat(row) * step.height), context: context)
                 }
             }
         } else {

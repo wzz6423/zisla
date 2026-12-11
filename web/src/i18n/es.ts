@@ -190,7 +190,7 @@ export const es = createCatalog({
       },
       imageTools: {
         title: 'Herramientas de imagen',
-        description: 'Nueve herramientas locales en Ajustes: comprimir; convertir PNG, JPEG, WebP, AVIF y JPEG XL; redimensionar y recortar; comparar el formato más pequeño; girar y reflejar; marcas de agua; mosaico y desenfoque; reconocer texto y tablas; quitar fondos. Exporta por lotes o en ZIP, con una carpeta propia en Ajustes → Ubicación de guardado. Coloca una marca de texto o imagen una sola vez o repetida en toda la página y ajusta color, posición, tamaño, opacidad, rotación y separación.',
+        description: 'Nueve herramientas locales en Ajustes: comprimir; convertir PNG, JPEG, WebP, AVIF y JPEG XL; redimensionar y recortar; comparar el formato más pequeño; girar y reflejar; marcas de agua; mosaico y desenfoque; reconocer texto y tablas; quitar fondos. Exporta por lotes o en ZIP, con una carpeta propia en Ajustes → Ubicación de guardado. Coloca una marca de texto o imagen una sola vez o repetida en toda la página y ajusta color (solo texto), posición (colocación única), tamaño, opacidad, rotación y separación (repetición).',
         detail: '9 herramientas locales · Cinco formatos · Exportación por lotes y ZIP',
       },
       audioTools: {
@@ -200,7 +200,7 @@ export const es = createCatalog({
       },
       pdf: {
         title: 'Herramientas PDF',
-        description: "Disponible en Ajustes. 13 operaciones locales: unir, dividir, girar, recortar, convertir imágenes y Office, renderizar a imágenes, extraer texto, añadir marcas de agua y números de página, cifrar, quitar contraseñas y editar metadatos. Una sola página de marcas de agua reúne texto e imágenes, con colocación única o repetida en toda la página y ajustes de color, posición, tamaño, opacidad, rotación y separación. El texto del documento sigue siendo seleccionable.",
+        description: "Disponible en Ajustes. 13 operaciones locales: unir, dividir, girar, recortar, convertir imágenes y Office, renderizar a imágenes, extraer texto, añadir marcas de agua y números de página, cifrar, quitar contraseñas y editar metadatos. Una sola página de marcas de agua reúne texto e imágenes, con colocación única o repetida en toda la página y ajustes de color (solo texto), posición (colocación única), tamaño, opacidad, rotación y separación (repetición). El texto del documento sigue siendo seleccionable.",
         detail: '13 herramientas en el dispositivo · Une en el orden que quieras · Nada sale de tu Mac',
       },
 

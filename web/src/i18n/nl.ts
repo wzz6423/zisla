@@ -190,7 +190,7 @@ export const nl = createCatalog({
       },
       imageTools: {
         title: 'Afbeeldingstools',
-        description: 'Negen lokale tools in Instellingen: comprimeren; PNG, JPEG, WebP, AVIF en JPEG XL omzetten; schalen en bijsnijden; het kleinste formaat vergelijken; draaien en spiegelen; watermerken; mozaïek en vervaging; tekst en tabellen herkennen; achtergronden verwijderen. Exporteer batches of ZIP-bestanden, met een eigen map in Instellingen → Opslaglocatie. Plaats een tekst- of afbeeldingswatermerk één keer of herhaald over de hele pagina, met instelbare kleur, positie, grootte, dekking, draaihoek en tussenruimte.',
+        description: 'Negen lokale tools in Instellingen: comprimeren; PNG, JPEG, WebP, AVIF en JPEG XL omzetten; schalen en bijsnijden; het kleinste formaat vergelijken; draaien en spiegelen; watermerken; mozaïek en vervaging; tekst en tabellen herkennen; achtergronden verwijderen. Exporteer batches of ZIP-bestanden, met een eigen map in Instellingen → Opslaglocatie. Plaats een tekst- of afbeeldingswatermerk één keer of herhaald over de hele pagina, met instelbare kleur (alleen tekst), positie (eenmalige plaatsing), grootte, dekking, draaihoek en tussenruimte (herhaling).',
         detail: '9 lokale tools · Vijf formaten · Batch- en ZIP-export',
       },
       audioTools: {
@@ -200,7 +200,7 @@ export const nl = createCatalog({
       },
       pdf: {
         title: 'PDF-tools',
-        description: "Beschikbaar in Instellingen. 13 bewerkingen op je Mac: samenvoegen, splitsen, draaien, bijsnijden, afbeeldingen en Office-bestanden converteren, renderen, tekst exporteren, watermerken en paginanummers toevoegen, versleutelen, wachtwoord verwijderen en metadata bewerken. Tekst en afbeeldingen delen één watermerkpagina voor enkele plaatsing of herhaling over de hele pagina, met instelbare kleur, positie, grootte, dekking, draaihoek en tussenruimte. De documenttekst blijft selecteerbaar.",
+        description: "Beschikbaar in Instellingen. 13 bewerkingen op je Mac: samenvoegen, splitsen, draaien, bijsnijden, afbeeldingen en Office-bestanden converteren, renderen, tekst exporteren, watermerken en paginanummers toevoegen, versleutelen, wachtwoord verwijderen en metadata bewerken. Tekst en afbeeldingen delen één watermerkpagina voor enkele plaatsing of herhaling over de hele pagina, met instelbare kleur (alleen tekst), positie (eenmalige plaatsing), grootte, dekking, draaihoek en tussenruimte (herhaling). De documenttekst blijft selecteerbaar.",
         detail: '13 lokale tools · Samenvoegen in eigen volgorde · Niets verlaat je Mac',
       },
 
