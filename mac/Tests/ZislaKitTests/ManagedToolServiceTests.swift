@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Testing
 import ZislaCore
@@ -965,6 +966,9 @@ struct ManagedToolServiceTests {
         esac
         """.utf8)
         ManagedToolDownloadURLProtocol.responseData = candidate
+        let receivedProgress = DispatchSemaphore(value: 0)
+        ManagedToolDownloadURLProtocol.receivedProgress = receivedProgress
+        defer { ManagedToolDownloadURLProtocol.receivedProgress = nil }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [ManagedToolDownloadURLProtocol.self]
         let service = ManagedToolService(
@@ -974,7 +978,16 @@ struct ManagedToolServiceTests {
         )
         await service.refreshInstalledVersions()
 
+        var fractions: [Double] = []
+        let subscription = service.$states.sink { states in
+            if case .downloading(let fraction) = states[.ytDLP]?.phase, fraction > 0 && fraction < 1 {
+                fractions.append(fraction)
+                receivedProgress.signal()
+            }
+        }
         await service.install(.ytDLP)
+        subscription.cancel()
+        #expect(fractions.contains(Double(candidate.count / 2) / Double(candidate.count)))
 
         if provider == "available" {
             #expect(try Data(contentsOf: executable) == candidate)
@@ -1103,6 +1116,7 @@ struct ManagedToolServiceTests {
 
 private final class ManagedToolDownloadURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var responseData = Data()
+    nonisolated(unsafe) static var receivedProgress: DispatchSemaphore?
 
     nonisolated override class func canInit(with request: URLRequest) -> Bool { true }
     nonisolated override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -1112,10 +1126,13 @@ private final class ManagedToolDownloadURLProtocol: URLProtocol, @unchecked Send
             url: request.url!,
             statusCode: 200,
             httpVersion: nil,
-            headerFields: ["Content-Type": "application/octet-stream"]
+            headerFields: ["Content-Type": "application/octet-stream", "Content-Length": String(Self.responseData.count)]
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Self.responseData)
+        let middle = Self.responseData.count / 2
+        client?.urlProtocol(self, didLoad: Self.responseData.prefix(middle))
+        _ = Self.receivedProgress?.wait(timeout: .now() + 2)
+        client?.urlProtocol(self, didLoad: Self.responseData.dropFirst(middle))
         client?.urlProtocolDidFinishLoading(self)
     }
 

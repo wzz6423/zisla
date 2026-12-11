@@ -243,6 +243,91 @@ struct PetMediaImporterTests {
     }
 
     @Test
+    func previewReturnsBoundedFirstFrameForSupportedImage() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let source = try fixture.image(type: .gif, delays: [0.25, 0.75])
+
+        let preview = try await PetMediaImporter.previewImage(from: source)
+
+        #expect(preview.width == 256)
+        #expect(preview.height == 128)
+        let firstFrame = try fixture.pixel(NSImage(cgImage: preview, size: CGSize(width: 256, height: 128)), x: 64, y: 32)
+        #expect(firstFrame.redComponent > 0.9 && firstFrame.blueComponent < 0.1)
+        #expect(FileManager.default.fileExists(atPath: source.path))
+    }
+
+    @Test
+    func previewCapsLargeStillImages() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let source = try fixture.image(type: .png, size: CGSize(width: 1_024, height: 512))
+
+        let preview = try await PetMediaImporter.previewImage(from: source)
+
+        #expect(preview.width == 512)
+        #expect(preview.height == 256)
+        #expect(FileManager.default.fileExists(atPath: source.path))
+    }
+
+    @Test(arguments: ["not media", "GIF89a", "ftypmp42"])
+    func previewRejectsMalformedMedia(content: String) async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let source = fixture.root.appendingPathComponent("broken.gif")
+        try Data(content.utf8).write(to: source)
+
+        await #expect(throws: PetMediaImportError.unsupportedMedia) {
+            try await PetMediaImporter.previewImage(from: source)
+        }
+        #expect(try String(contentsOf: source, encoding: .utf8) == content)
+    }
+
+    @Test
+    func previewRejectsNonFileURLsAndDirectories() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+
+        await #expect(throws: PetMediaImportError.unsupportedMedia) {
+            try await PetMediaImporter.previewImage(from: URL(string: "https://example.invalid/pet.gif")!)
+        }
+        await #expect(throws: PetMediaImportError.unsupportedMedia) {
+            try await PetMediaImporter.previewImage(from: fixture.root)
+        }
+    }
+
+    @Test
+    func oversizedFilesFailPreviewBeforeDecoding() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let source = fixture.root.appendingPathComponent("oversized.gif")
+        try Data().write(to: source)
+        let handle = try FileHandle(forWritingTo: source)
+        defer { try? handle.close() }
+        try handle.truncate(atOffset: UInt64(PetMediaImporter.maximumFileBytes + 1))
+
+        await #expect(throws: PetMediaImportError.tooLarge) {
+            try await PetMediaImporter.previewImage(from: source)
+        }
+        #expect(try source.resourceValues(forKeys: [.fileSizeKey]).fileSize == PetMediaImporter.maximumFileBytes + 1)
+    }
+
+    @Test
+    func cancelledPreviewPreservesTheSourceAndCreatesNoImports() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let source = try fixture.image()
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await PetMediaImporter.previewImage(from: source)
+        }
+
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(FileManager.default.fileExists(atPath: source.path))
+        #expect(!FileManager.default.fileExists(atPath: fixture.pets.path))
+    }
+
+    @Test
     func cancelledImportAndUnwritableDestinationPreserveTheSource() async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }

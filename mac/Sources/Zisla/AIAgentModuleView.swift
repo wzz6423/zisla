@@ -87,19 +87,19 @@ struct AIAgentModuleView: View {
                 }
             }
             .labelsHidden()
-            .pickerStyle(.menu)
+            .settingsGlassMenuPicker()
             .frame(width: 92)
             .accessibilityLabel(AppLocalization.text("协议"))
             TextField("URL", text: channelURLBinding(channel.id))
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(SettingsGlassTextFieldStyle())
                 .font(.system(.body, design: .monospaced))
                 .frame(minWidth: 140)
                 .layoutPriority(1)
             SecureField("Key", text: channelSecretBinding(channel.id))
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(SettingsGlassTextFieldStyle())
                 .frame(width: 125)
             TextField(AppLocalization.text("模型名"), text: channelModelBinding(channel.id))
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(SettingsGlassTextFieldStyle())
                 .frame(width: 125)
             Picker("Effort", selection: channelEffortBinding(channel.id)) {
                 ForEach(AgentModelEffort.allCases, id: \.self) { effort in
@@ -107,7 +107,7 @@ struct AIAgentModuleView: View {
                 }
             }
             .labelsHidden()
-            .pickerStyle(.menu)
+            .settingsGlassMenuPicker()
             .frame(width: 84)
             .accessibilityLabel("Effort")
             Button {
@@ -211,8 +211,7 @@ struct AIAgentModuleView: View {
                 } label: {
                     Group {
                         if agent.isCheckingCLIs {
-                            ProgressView()
-                                .controlSize(.small)
+                            SpinningProgressRing(lineWidth: 1.8, size: 16)
                         } else {
                             Image(systemName: "arrow.clockwise")
                                 .skeuomorphicSymbolMotion("arrow.clockwise")
@@ -330,7 +329,7 @@ struct AIAgentModuleView: View {
                                 set: { agent.setCLIAutoUpdateEnabled($0, for: kind) }
                             ))
                             .labelsHidden()
-                            .toggleStyle(.checkbox)
+                            .toggleStyle(GlassCheckboxStyle(iconOnly: true))
                             .controlSize(.small)
                             .frame(width: 16)
                             .help(AppLocalization.text("自动更新 %@", kind.displayName))
@@ -340,8 +339,7 @@ struct AIAgentModuleView: View {
                                 let update = agent.commandsForCLIInstallation([kind], update: true)
                                 let availableUpdate = agent.cliUpdates.first { $0.kind == kind }
                                 if agent.isCheckingCLIs {
-                                    ProgressView()
-                                        .controlSize(.small)
+                                    SpinningProgressRing(lineWidth: 1.8, size: 16)
                                         .frame(width: 16, height: 16)
                                         .help(AppLocalization.text("正在检查 %@ 更新", kind.displayName))
                                 } else if let availableUpdate {
@@ -471,21 +469,19 @@ struct AIAgentModuleView: View {
     private func cliCommandProgressView(_ progress: AIAgentCLICommandProgress) -> some View {
         HStack(spacing: 6) {
             switch progress.state {
-            case .running:
-                Image(systemName: "clock")
-            case .succeeded:
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+            case .running, .succeeded:
+                UpdateProgressCapsule(
+                    title: cliCommandProgressTitle(progress),
+                    symbol: "arrow.down",
+                    phase: progress.state == .succeeded ? .completed : .working(progress.fractionCompleted),
+                    compact: true
+                )
             case .failed:
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-            }
-            VStack(alignment: .leading, spacing: 1) {
                 Text(cliCommandProgressTitle(progress))
                     .font(.system(size: 10, weight: .medium))
             }
             Spacer(minLength: 6)
-            ProgressView(value: progress.fractionCompleted)
-                .progressViewStyle(.linear)
-                .frame(width: 72)
             Text("\(progress.completedCount)/\(progress.totalCount)")
                 .font(.system(size: 9, design: .monospaced))
                 .foregroundStyle(.secondary)
@@ -686,14 +682,14 @@ private struct AILocalModelConfigurationRow: View {
                     }
                 }
                 .labelsHidden()
-                .pickerStyle(.menu)
+                .settingsGlassMenuPicker()
                 .frame(width: 105)
                 .accessibilityLabel(AppLocalization.text("本地服务"))
                 TextField(AppLocalization.text("URL / IP:端口"), text: Binding(
                     get: { model.endpoint.baseURL },
                     set: { value in update { $0.endpoint.baseURL = value } }
                 ))
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(SettingsGlassTextFieldStyle())
                 .font(.system(.body, design: .monospaced))
                 .frame(minWidth: 140, maxWidth: 180)
                 .accessibilityLabel(AppLocalization.text("URL / IP:端口"))
@@ -711,7 +707,7 @@ private struct AILocalModelConfigurationRow: View {
                         }
                     }
                 ))
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(SettingsGlassTextFieldStyle())
                 .frame(width: 100)
                 .accessibilityLabel(AppLocalization.text("API Key（可选）"))
                 .help(AppLocalization.text("默认无需 API Key；仅在本地服务启用认证时填写。"))
@@ -733,7 +729,7 @@ private struct AILocalModelConfigurationRow: View {
                             }
                         }
                         .labelsHidden()
-                        .pickerStyle(.menu)
+                        .settingsGlassMenuPicker()
                         .frame(maxWidth: .infinity)
                         .accessibilityLabel(AppLocalization.text("选择已发现的模型"))
                     } else {
@@ -741,7 +737,7 @@ private struct AILocalModelConfigurationRow: View {
                             get: { model.modelName },
                             set: { value in update { $0.modelName = value } }
                         ))
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(SettingsGlassTextFieldStyle())
                         .accessibilityLabel(AppLocalization.text("模型名"))
                     }
                 }
@@ -751,7 +747,7 @@ private struct AILocalModelConfigurationRow: View {
                     get: { model.thinkingEnabled },
                     set: { value in update { $0.thinkingEnabled = value } }
                 ))
-                .toggleStyle(.checkbox)
+                .toggleStyle(GlassCheckboxStyle())
                 .controlSize(.mini)
                 .font(.system(size: 10))
                 .keepsIntrinsicWidth()
@@ -782,7 +778,7 @@ private struct AILocalModelConfigurationRow: View {
                     Button(AppLocalization.text("启动 LM Studio 服务")) {
                         discoverModels(action: .startServer)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SettingsTintedButtonStyle())
                     .disabled(!model.isEnabled || discovery.isLoading || credentialError != nil)
                 }
             }

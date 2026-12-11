@@ -109,7 +109,7 @@ export const de: SiteContent = {
       download: {
         name: 'Downloader',
         caption:
-          "Füge einen Link ein oder lass zisla nach dem Aktivieren Links aus der Zwischenablage erkennen. Wähle ein verfügbares Video- oder Audioformat und nutze Cookies eines installierten Browsers, wenn ein Douyin-Download sie benötigt. Speichere im Standardordner oder einem eigenen, mit Quellsymbol, Fortschritt in Echtzeit und Abschlussstatus. Wähle den Downloadordner unter Einstellungen → Speicherort unabhängig von Screenshots und Aufnahmen. Bilibili-Links laden den ausgewählten Videoteil. Verwalte Komponenten unter Einstellungen → Benötigte Komponenten und aktiviere bei Bedarf tägliche Updates für bereits installierte Komponenten. Die offizielle yt-dlp-Komponente enthält Browser-Imitation. Zisla prüft sie offline vor der Installation oder dem Ersetzen; curl-impersonate muss nicht separat installiert werden. Ein optionaler Proxy unterstützt Mediendownloads, KI-CLI-Anfragen und verwaltete Werkzeuge.",
+          "Füge einen Link ein oder lass zisla nach dem Aktivieren Links aus der Zwischenablage erkennen. Wähle ein verfügbares Video- oder Audioformat und nutze Cookies eines installierten Browsers, wenn ein Douyin-Download sie benötigt. Speichere im Standardordner oder einem eigenen, mit Quellsymbol, Fortschritt in Prozent und einer Wellenanimation beim Abschluss. Wähle den Downloadordner unter Einstellungen → Speicherort unabhängig von Screenshots und Aufnahmen. Bilibili-Links laden den ausgewählten Videoteil. Verwalte Komponenten unter Einstellungen → Benötigte Komponenten und aktiviere bei Bedarf tägliche Updates für bereits installierte Komponenten. Die offizielle yt-dlp-Komponente enthält Browser-Imitation. Zisla prüft sie offline vor der Installation oder dem Ersetzen; curl-impersonate muss nicht separat installiert werden. Ein optionaler Proxy unterstützt Mediendownloads, KI-CLI-Anfragen und verwaltete Werkzeuge.",
         points: [
           'Verfügbare Video- oder Audioformate wählen',
           'Browser-Cookies für Douyin',
@@ -198,7 +198,7 @@ export const de: SiteContent = {
       },
       permissions: {
         title: 'Systemberechtigungen an einem Ort',
-        description: "Prüfen Sie den Status unter Einstellungen → Berechtigungen, starten Sie unterstützte Anfragen oder öffnen Sie die zuständige Systemseite. Nach erteilter Freigabe wird der Berechtigungsstatus aktualisiert. Eine Ziehhilfe erleichtert das Hinzufügen der Anwendung bei entsprechenden Berechtigungen.",
+        description: "Prüfen Sie den Status unter Einstellungen → Berechtigungen, starten Sie unterstützte Anfragen oder öffnen Sie die zuständige Systemseite. Nach erteilter Freigabe wird der Berechtigungsstatus aktualisiert. Eine Ziehhilfe erleichtert das Hinzufügen der Anwendung bei entsprechenden Berechtigungen. Der Ring unter Einstellungen → Berechtigungen zeigt die Anzahl erteilter Berechtigungen im Verhältnis zur Gesamtzahl.",
         detail: "Berechtigungsstatus · Anfragen und Links",
       },
       imageTools: {
@@ -262,7 +262,7 @@ export const de: SiteContent = {
       pet: {
         title: 'Maskottchen in der Island',
         description:
-          'Wählen Sie aus dem erweiterten Tier- und Figurenkatalog oder importieren Sie ein unterstütztes Bild, eine Animation oder ein Video mit eigenem Namen. Sehen Sie sich die Tiere in der Vorschau an. Behalten Sie eines oder lassen Sie zisla um Mitternacht nach Ortszeit oder in einem eigenen Intervall ein Tier aus Ihrer Auswahl auslosen. Platzieren Sie das Tier auf einer Seite der Insel und entfernen Sie importierte Tiere in den Einstellungen. Animationen dürfen höchstens 30 Sekunden, Dateien höchstens 100 MB umfassen. Wenn Sie die Insel auf einem Bildschirm ausklappen, bleiben die Haustiere auf den anderen Bildschirmen an ihrem Platz.',
+          'Wählen Sie aus dem erweiterten Tier- und Figurenkatalog oder importieren Sie ein unterstütztes Bild, eine Animation oder ein Video mit eigenem Namen. Sehen Sie sich die Tiere in der Vorschau an. Behalten Sie eines oder lassen Sie zisla um Mitternacht nach Ortszeit oder in einem eigenen Intervall ein Tier aus Ihrer Auswahl auslosen. Platzieren Sie das Tier auf einer Seite der Insel und entfernen Sie importierte Tiere in den Einstellungen. Animationen dürfen höchstens 30 Sekunden, Dateien höchstens 100 MB umfassen. Wenn Sie die Insel auf einem Bildschirm ausklappen, bleiben die Haustiere auf den anderen Bildschirmen an ihrem Platz. Prüfen Sie vor dem Import eines Haustiers die Vorschau des ersten Bildes.',
         detail: 'Tiervorschau und zufälliger Wechsel · Bilder und Videos importieren · Eigene Tiere entfernen',
       },
       lockScreen: {
@@ -603,7 +603,7 @@ export const de: SiteContent = {
     "preferencesTitle": "Nützliche Einstellungen",
     "preferences": [
       "Aktiviere unter Einstellungen → Mitteilungen und Wohlbefinden die Option „Insel im Leerlauf anzeigen“. Im Aussparungsmodus und an der Kameraposition erscheint die Insel ohne Aktivität mit dem gewählten Material für den eingeklappten Zustand. Schalte die Option aus, um die Insel im Leerlauf auszublenden. Inseln an eigenen Positionen bleiben sichtbar. Bei unterschiedlichen Layouts nennt die Einstellung die betroffenen Bildschirme.",
-      "Unter „Einstellungen → Haustier“ sehen Sie integrierte und importierte Tiere in der Vorschau. „Festes Haustier“ zeigt immer dasselbe Tier. „Zufälliger Wechsel“ lost standardmäßig unter allen Tieren aus. Unter „Haustiere für die Auslosung“ schränken Sie die Auswahl ein. Der Wechsel erfolgt standardmäßig um Mitternacht nach Ortszeit. Wählen Sie beim Wechselintervall „Eigen“, um eine Dauer zwischen 1 Sekunde und 99:59:59 einzustellen. Voreingestellt ist 1 Stunde.",
+      "Unter „Einstellungen → Haustier“ sehen Sie integrierte und importierte Tiere in der Vorschau. „Festes Haustier“ zeigt immer dasselbe Tier. „Zufälliger Wechsel“ lost standardmäßig unter allen Tieren aus. Unter „Haustiere für die Auslosung“ schränken Sie die Auswahl ein. Der Wechsel erfolgt standardmäßig um Mitternacht nach Ortszeit. Wählen Sie beim Wechselintervall „Eigen“, um eine Dauer zwischen 1 Sekunde und 99:59:59 einzustellen. Voreingestellt ist 1 Stunde. Prüfen Sie vor dem Import eines Haustiers die Vorschau des ersten Bildes.",
       "Aktiviere Schütteln beim Ziehen, um die Ablage einzublenden. Kontextnotizen nutzen eine eigene gehaltene Taste.",
       "Wähle die Audioausgabe im Medienbereich und automatische Quelle oder bevorzugten Player in Einstellungen. Diese Wahl weist Apps keine getrennten Geräte zu.",
       "Tastentöne und Tippstatistik sind unabhängig und nutzen Eingabeüberwachung. Der App-Mixer benötigt macOS 14.4+ und Systemaudioaufnahme.",
@@ -621,7 +621,7 @@ export const de: SiteContent = {
   download: {
     eyebrow: 'JEDERZEIT EINSATZBEREIT',
     title: 'zisla laden',
-    copy: 'Für Macs mit Apple Silicon. Versionen, weitere Architekturen und Prüfsummen stehen auf der Release-Seite. Nach der Installation prüft zisla im gewählten Update-Kanal auf neue Versionen: Sparkle verifiziert zuerst die Signatur und lädt, installiert und startet dann je nach Einstellung manuell oder automatisch neu; Updates behalten die bereits erteilten Berechtigungen. Die Update-Einstellungen verlinken außerdem direkt zu GitHub Issues für Feedback. Ein Release, der dich nicht betrifft, lässt sich überspringen und wird nicht mehr gemeldet. Lesen Sie Versionshinweise vor der Installation und nach dem Neustart.',
+    copy: 'Für Macs mit Apple Silicon. Versionen, weitere Architekturen und Prüfsummen stehen auf der Release-Seite. Nach der Installation prüft zisla im gewählten Update-Kanal auf neue Versionen: Sparkle verifiziert zuerst die Signatur und lädt, installiert und startet dann je nach Einstellung manuell oder automatisch neu; Updates behalten die bereits erteilten Berechtigungen. Ein Release, der dich nicht betrifft, lässt sich überspringen und wird nicht mehr gemeldet. Einstellungen → Feedback und Updates bündelt Rückmeldungen, GitHub- und Gitee-Links, die Update-Richtlinie, Versionsinformationen und Update-Aktionen. Die chronologische Liste der Versionshinweise auf dieser Seite zeigt 3 Versionen pro Seite; der Text folgt der gewählten Sprache aus allen 17 Sprachen. Nach einem Update erscheint nur ein kurzer Hinweis. Öffnen Sie diese Seite für die Versionshinweise; beim Start öffnet sich kein Hinweisfenster automatisch. Mit × lässt sich der Download abbrechen. Sobald das Update bereit ist, wählen Sie „Zum Abschließen des Updates neu starten“.',
     primaryCta: 'Laden',
     primaryCtaAriaLabel: 'Laden',
     releaseCta: 'Release ansehen',

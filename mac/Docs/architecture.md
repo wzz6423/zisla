@@ -84,6 +84,13 @@ Swift starts `yt-dlp` with `Process.executableURL` and an argument array; the UR
 
 A task succeeds only when the exit code is 0, the output path exists, and the resolved path remains inside the authorized directory. Each task cleans only its own UUID-named temporary directory.
 
+## Update and onboarding motion previews
+
+- Run `ZISLA_DEBUG_MOTION=updates make update` from the repository root. In Settings → Feedback & Updates, check for an update. A blue wave crosses the button when the sample release appears and again when the simulated download is ready. Click × to cancel or “Restart to finish updating” to reset the preview. Neither action installs software or restarts the app.
+- Run `ZISLA_DEBUG_MOTION=onboarding make update` to open the permissions page. Each simulated grant lights a segment of the green semicircular progress ring. Page changes use a short blue step highlight; Reduce Motion keeps the final page still. After the last grant, the arc reaches the top and the x/xx counter reaches the total. Permissions change only in memory.
+- To preview the import animation, choose a local image, GIF or video in Settings → Pet. The first frame resolves from a dot pattern into a full-color preview. Cancel to leave the library unchanged.
+- Run `make update` to return to normal behavior.
+
 ## Update checks and downloads
 
 The selected update channel resolves the public egress country code once per app run, then uses Sparkle to retrieve the signed appcast for the installed build, download the referenced ZIP over HTTPS, verify the EdDSA archive and feed signatures before extraction, replace the app, and relaunch it. `CN` starts with Gitee (`update-release` for Release, `preview` for Preview) and retries the matching GitHub feed once; other country codes start with GitHub and retry Gitee once. An unavailable lookup preserves the Gitee-first order; each feed points to a signed ZIP on its own host. A release publishes one appcast per architecture next to the shared `appcast.xml`, and a single-architecture install asks for the one matching its own slice (a translated x86_64 slice asks for `arm64`), so it is never replaced by the universal build; a universal install counts the slices in its own executable and stays on `appcast.xml`, which also serves apps released before per-architecture updates. Switching the setting affects automatic and manual checks and resets Sparkle's next update cycle. The embedded public key contains no account information; the private signing key stays in the release maintainer's macOS Keychain or separately secured private key file.

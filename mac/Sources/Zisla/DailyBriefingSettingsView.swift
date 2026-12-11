@@ -72,7 +72,7 @@ struct DailyBriefingSettingsView: View {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), alignment: .leading)], alignment: .leading, spacing: 8) {
                                 ForEach(group.contents) { content in
                                     Toggle(isOn: contentBinding(content)) { AppLocalizedText(content.title) }
-                                        .toggleStyle(.checkbox)
+                                        .toggleStyle(GlassCheckboxStyle())
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                             }
@@ -173,14 +173,18 @@ struct DailyBriefingSettingsView: View {
                 HStack {
                     AppLocalizedText(template.title)
                     Spacer()
-                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                    GlassChoiceMark(kind: .radio, selected: selected)
                 }
                 .font(.caption)
             }
             .padding(9)
-            .background(Color.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: 10))
-            .overlay { RoundedRectangle(cornerRadius: 10).stroke(selected ? Color.accentColor : Color.primary.opacity(0.12), lineWidth: selected ? 2 : 1) }
+            .background {
+                if selected {
+                    ControlGlassBackground(cornerRadius: 10, selected: false)
+                } else {
+                    RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.12))
+                }
+            }
             .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)

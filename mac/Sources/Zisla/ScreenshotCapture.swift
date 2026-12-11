@@ -167,11 +167,24 @@ enum ScreenshotCaptureService {
         let excludedApplications = processIdentifier.map { identifier in
             content.applications.filter { $0.processID == identifier }
         } ?? []
+        let preservedWindowNumbers = Set(
+            NSApp?.windows
+                .filter {
+                    $0.isVisible && (
+                        $0 is CommandPaletteWindow
+                            || ($0.windowController as? ScreenshotEditorWindowController)?.isPinnedPresentation == true
+                    )
+                }
+                .map { CGWindowID($0.windowNumber) } ?? []
+        )
+        let exceptingWindows = excludedApplications.isEmpty
+            ? []
+            : content.windows.filter { preservedWindowNumbers.contains($0.windowID) }
 
         let filter = SCContentFilter(
             display: display,
             excludingApplications: excludedApplications,
-            exceptingWindows: []
+            exceptingWindows: exceptingWindows
         )
         // NSScreen may become stale after display reconfiguration; a zero scale would collapse pixel dimensions.
         let scale = max(screen.backingScaleFactor, 1)
@@ -662,15 +675,16 @@ enum ScreenshotSnapTargetProvider {
             guard let bounds = window[kCGWindowBounds as String] as? NSDictionary,
                   let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary)
             else { return nil }
-            let controller = (window[kCGWindowNumber as String] as? NSNumber).flatMap {
-                NSApp?.window(withWindowNumber: $0.intValue)?.windowController as? ScreenshotEditorWindowController
+            let nsWindow = (window[kCGWindowNumber as String] as? NSNumber).flatMap {
+                NSApp?.window(withWindowNumber: $0.intValue)
             }
+            let controller = nsWindow?.windowController as? ScreenshotEditorWindowController
             return ScreenshotWindowCandidate(
                 rect: rect,
                 layer: (window[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0,
                 alpha: (window[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1,
                 ownerProcessIdentifier: (window[kCGWindowOwnerPID as String] as? NSNumber).map { $0.int32Value },
-                isPinnedScreenshot: controller?.isPinnedPresentation == true
+                isPinnedScreenshot: controller?.isPinnedPresentation == true || nsWindow is CommandPaletteWindow
             )
         }
     }

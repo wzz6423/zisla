@@ -8,6 +8,72 @@ import ZislaKit
 @testable import Zisla
 
 struct SettingsNavigationTests {
+    @Test
+    func sidebarFocusPersistsUntilTheUserScrolls() {
+        var pulse = SettingsSidebarFocusPulse()
+        pulse.observeScrollOffset(0)
+        pulse.select(reduceMotion: false)
+        #expect(pulse.isRaised)
+        pulse.select(reduceMotion: false)
+        #expect(pulse.isRaised)
+        pulse.observeScrollOffset(0)
+        #expect(pulse.isRaised)
+        pulse.observeScrollOffset(-12)
+        #expect(!pulse.isRaised)
+
+        pulse.select(reduceMotion: true)
+        #expect(!pulse.isRaised)
+    }
+
+    @Test
+    func selectedSidebarShapeOpensEarlyAndReturnsNearTheScroller() {
+        let radius: CGFloat = 9
+        #expect(SettingsSidebarSelectionStyle.trailingCornerOffset(radius: radius, opening: 0) == radius)
+        #expect(SettingsSidebarSelectionStyle.trailingCornerOffset(radius: radius, opening: 0.25) < 0)
+        #expect(SettingsSidebarSelectionStyle.trailingCornerOffset(radius: radius, opening: 1) < -20)
+
+        let restingWidth = SettingsSidebarSelectionStyle.restingWidth(viewportWidth: 220, rowWidth: 180)
+        #expect(restingWidth > 180)
+        #expect(220 - restingWidth == 6)
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func selectedGlassTintUsesNeutralSystemColor(colorScheme: ColorScheme) {
+        var environment = EnvironmentValues()
+        environment.colorScheme = colorScheme
+        let color = SettingsSidebarSelectionStyle.neutralTint(colorScheme: colorScheme).resolve(in: environment)
+        #expect(abs(color.red - color.green) < 0.001)
+        #expect(abs(color.green - color.blue) < 0.001)
+    }
+
+    @Test
+    func sidebarFocusFollowsVisibleGroupOrderAndClearsWhenThePulseEnds() {
+        // The Tools group precedes Capture in the sidebar, unlike the enum declaration.
+        let visible: [SettingsSection] = [.general, .features, .info, .screenshot, .recording, .pdfTools, .audioTools, .ai]
+        let active = SettingsSidebarFocus(visible: visible, selection: .audioTools)
+        #expect(active.depth(of: .audioTools) == 0)
+        #expect(active.depth(of: .pdfTools) == active.depth(of: .screenshot))
+        #expect(active.depth(of: .screenshot) > 0)
+        #expect(active.depth(of: .recording) > active.depth(of: .screenshot))
+        #expect(active.depth(of: .general) > active.depth(of: .recording))
+        for selection: SettingsSection? in [nil, .pet] {
+            let resting = SettingsSidebarFocus(visible: visible, selection: selection)
+            #expect(visible.allSatisfy { resting.depth(of: $0) == 0 })
+        }
+    }
+
+    @Test
+    func sidebarHighlightOpensOnlyAtTheDetailEdge() {
+        let bounds = CGRect(x: 0, y: 0, width: 180, height: 38)
+        let resting = SettingsSidebarSelection.Outline(radius: 9, lift: 0).path(in: bounds)
+        let lifted = SettingsSidebarSelection.Outline(radius: 9, lift: 1).path(in: bounds)
+        for y: CGFloat in [-8, 46] {
+            #expect(!resting.contains(CGPoint(x: 179, y: y)))
+            #expect(lifted.contains(CGPoint(x: 179, y: y)))
+            #expect(!lifted.contains(CGPoint(x: 1, y: y)))
+        }
+    }
+
     @Test(arguments: [ColorScheme.light, .dark]) @MainActor
     func categoryIconsUseAppleSystemColors(colorScheme: ColorScheme) throws {
         let appearance = try #require(NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua))

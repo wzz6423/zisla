@@ -14,7 +14,7 @@ struct ScreenRecordingMediaLibraryView: View {
                 Text(AppLocalization.text("素材库")).font(.headline)
                 Spacer()
                 Button(action: model.importVideo) { Image(systemName: "plus") }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(SettingsTintedButtonStyle())
                     .help(AppLocalization.text("导入素材"))
                     .accessibilityLabel(AppLocalization.text("导入素材"))
                     .accessibilityIdentifier("screenRecording.importMedia")
@@ -25,7 +25,7 @@ struct ScreenRecordingMediaLibraryView: View {
                     Text(AppLocalization.text(option.title)).tag(option)
                 }
             }
-            .pickerStyle(.menu)
+            .settingsGlassMenuPicker()
             .accessibilityIdentifier("screenRecording.mediaGrouping")
             if grouping == .importedAt || grouping == .capturedAt {
                 Picker(AppLocalization.text("时间粒度"), selection: $timeGranularity) {
@@ -33,7 +33,7 @@ struct ScreenRecordingMediaLibraryView: View {
                         Text(AppLocalization.text(option.title)).tag(option)
                     }
                 }
-                .pickerStyle(.menu)
+                .settingsGlassMenuPicker()
                 .accessibilityIdentifier("screenRecording.mediaTimeGranularity")
             }
             ScrollView {
@@ -57,6 +57,7 @@ struct ScreenRecordingMediaLibraryView: View {
             .thinScrollChrome()
             if model.mediaAssets.isEmpty {
                 Button(AppLocalization.text("导入素材"), action: model.importVideo)
+                    .buttonStyle(SettingsTintedButtonStyle())
                     .frame(maxWidth: .infinity)
                     .disabled(model.isBusy || model.isChoosingFile || model.isRecording || model.exporter.isExporting)
             }

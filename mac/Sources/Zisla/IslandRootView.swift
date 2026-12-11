@@ -1024,7 +1024,7 @@ private struct HistoryReportButton: View {
             .foregroundStyle(.primary)
             .padding(.horizontal, 10)
             .frame(height: 28)
-            .background(Color.fillControl, in: Capsule())
+            .background { ControlGlassBackground(isCapsule: true) }
         }
         .buttonStyle(PressableStyle())
         .onHover { hovering in
@@ -1128,10 +1128,7 @@ private struct BackgroundSoundControl: View {
         .padding(.leading, 2)
         .padding(.trailing, 6)
         .frame(height: 28)
-        .background(
-            Capsule()
-                .fill(service.isPlaying ? Color.accentColor.opacity(0.16) : Color.fillControl)
-        )
+        .background { ControlGlassBackground(isCapsule: true, selected: service.isPlaying) }
         .onHover { hovering in
             isHovered = hovering
         }
@@ -1173,7 +1170,7 @@ private struct NavMonitorStrip: View {
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 4)
-            .background(Color.fillControl)
+            .background { ControlGlassBackground(isCapsule: true) }
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)

@@ -138,6 +138,7 @@ final class SparkleFeedDelegate: NSObject, SPUUpdaterDelegate {
     var onFallbackRequested: ((SPUUpdateCheck) -> Void)?
     var onCheckFailed: ((Error) -> Void)?
     var onUpdateSkipped: (() -> Void)?
+    var onUpdateDiscovered: ((SUAppcastItem) -> Void)?
     var onUpdatePrepared: ((SUAppcastItem) -> Void)?
 
     private var feeds: SparkleFeedPair
@@ -200,6 +201,10 @@ final class SparkleFeedDelegate: NSObject, SPUUpdaterDelegate {
         fallbackState.didLoadAppcast()
     }
 
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        onUpdateDiscovered?(item)
+    }
+
     func updater(
         _ updater: SPUUpdater,
         failedToDownloadUpdate item: SUAppcastItem,
@@ -253,9 +258,10 @@ class SparkleStandardUserDriver: SPUStandardUserDriver {
     private let shouldSuppressUpdaterError: () -> Bool
     private let languageStore: AppLanguageStore
     let releaseNotesStore: UpdateReleaseNotesStore
+    private let historyStore: UpdateHistoryStore?
     private var releaseNotesWindow: UpdateReleaseNotesWindowController?
-    private var installedReleaseNotesWindow: UpdateReleaseNotesWindowController?
     private var releaseNotesModel: UpdateReleaseNotesModel?
+    private var activeReplyID: UUID?
     var feedPreference: UpdateFeedPreference = .giteeFirst
     var onUpdaterErrorPresented: ((Error) -> Void)?
 
@@ -264,13 +270,26 @@ class SparkleStandardUserDriver: SPUStandardUserDriver {
         shouldSuppressUpdaterError: @escaping () -> Bool,
         onUpdaterErrorPresented: ((Error) -> Void)? = nil,
         languageStore: AppLanguageStore? = nil,
-        releaseNotesStore: UpdateReleaseNotesStore? = nil
+        releaseNotesStore: UpdateReleaseNotesStore? = nil,
+        historyStore: UpdateHistoryStore? = nil
     ) {
         self.shouldSuppressUpdaterError = shouldSuppressUpdaterError
         self.onUpdaterErrorPresented = onUpdaterErrorPresented
         self.languageStore = languageStore ?? AppLanguageStore()
         self.releaseNotesStore = releaseNotesStore ?? UpdateReleaseNotesStore()
+        self.historyStore = historyStore
         super.init(hostBundle: hostBundle, delegate: nil)
+    }
+
+    override func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {
+        // Settings displays check progress inline in UpdateProgressCapsule instead of a separate Sparkle dialog.
+    }
+
+    override func showUpdateNotFoundWithError(
+        _ error: Error,
+        acknowledgement: @escaping () -> Void
+    ) {
+        acknowledgement()
     }
 
     override func showUpdateFound(
@@ -281,15 +300,9 @@ class SparkleStandardUserDriver: SPUStandardUserDriver {
         super.dismissUpdateInstallation()
         releaseNotesWindow?.dismiss()
         let release = UpdateRelease(item: appcastItem)
-        if releaseNotesModel?.release != release || releaseNotesModel?.preference != feedPreference {
-            let model = UpdateReleaseNotesModel(release: release, preference: feedPreference)
-            model.onNotesLoaded = { [weak self] notes in
-                self?.releaseNotesStore.updateNotes(notes, for: release)
-            }
-            releaseNotesModel = model
-        }
+        historyStore?.markAvailable(release, notes: nil)
         releaseNotesWindow = UpdateReleaseNotesWindowController(
-            model: releaseNotesModel!,
+            model: notesModel(for: release),
             presentation: .available(
                 stage: state.stage,
                 critical: appcastItem.isCriticalUpdate && !appcastItem.isMajorUpgrade,
@@ -304,6 +317,68 @@ class SparkleStandardUserDriver: SPUStandardUserDriver {
         releaseNotesWindow?.show()
     }
 
+    func recordAvailableUpdate(_ item: SUAppcastItem) {
+        guard let historyStore else { return }
+        let release = UpdateRelease(item: item)
+        historyStore.markAvailable(release, notes: nil)
+        let model = notesModel(for: release)
+        Task { await model.load() }
+    }
+
+    private func notesModel(for release: UpdateRelease) -> UpdateReleaseNotesModel {
+        if let releaseNotesModel, releaseNotesModel.release == release, releaseNotesModel.preference == feedPreference {
+            return releaseNotesModel
+        }
+        let model = UpdateReleaseNotesModel(release: release, preference: feedPreference)
+        model.onNotesLoaded = { [weak self] notes in
+            self?.releaseNotesStore.updateNotes(notes, for: release)
+            self?.historyStore?.setAvailableNotes(notes, for: release)
+        }
+        releaseNotesModel = model
+        return model
+    }
+
+    override func showDownloadInitiated(cancellation: @escaping () -> Void) {
+        let cancel = sharedReply { (_: Void) in cancellation() }
+        historyStore?.beginDownload { cancel(()) }
+        super.showDownloadInitiated { cancel(()) }
+    }
+
+    override func showDownloadDidReceiveExpectedContentLength(_ expectedContentLength: UInt64) {
+        historyStore?.setExpectedLength(expectedContentLength)
+        super.showDownloadDidReceiveExpectedContentLength(expectedContentLength)
+    }
+
+    override func showDownloadDidReceiveData(ofLength length: UInt64) {
+        historyStore?.receiveDownloaded(bytes: length)
+        super.showDownloadDidReceiveData(ofLength: length)
+    }
+
+    override func showDownloadDidStartExtractingUpdate() {
+        activeReplyID = nil
+        historyStore?.beginExtracting()
+        super.showDownloadDidStartExtractingUpdate()
+    }
+
+    override func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
+        let respond = sharedReply(reply)
+        historyStore?.markDownloadReady { respond(.install) }
+        super.showReady(toInstallAndRelaunch: respond)
+    }
+
+    // Settings and Sparkle can both answer the same prompt. A stale control must never
+    // cancel a later transfer or restart the app after the user chose to defer.
+    private func sharedReply<Choice>(_ reply: @escaping (Choice) -> Void) -> (Choice) -> Void {
+        let id = UUID()
+        activeReplyID = id
+        return { [weak self] choice in
+            guard let self, activeReplyID == id else { return }
+            activeReplyID = nil
+            historyStore?.resetDownload()
+            reply(choice)
+        }
+    }
+
     override func showUpdateInFocus() {
         if let releaseNotesWindow {
             releaseNotesWindow.show()
@@ -313,6 +388,8 @@ class SparkleStandardUserDriver: SPUStandardUserDriver {
     }
 
     override func dismissUpdateInstallation() {
+        activeReplyID = nil
+        historyStore?.resetDownload()
         releaseNotesWindow?.dismiss()
         releaseNotesWindow = nil
         super.dismissUpdateInstallation()
@@ -327,20 +404,17 @@ class SparkleStandardUserDriver: SPUStandardUserDriver {
         )
     }
 
-    func showInstalledReleaseNotes(_ installed: UpdateReleaseNotesStore.InstalledRelease, preference: UpdateFeedPreference) {
-        installedReleaseNotesWindow = UpdateReleaseNotesWindowController(
-            model: UpdateReleaseNotesModel(release: installed.release, preference: preference, notes: installed.notes),
-            presentation: .installed,
-            languageStore: languageStore,
-            reply: { [weak self] _ in self?.installedReleaseNotesWindow = nil }
-        )
-        installedReleaseNotesWindow?.show()
+    func clearAvailableUpdate() {
+        activeReplyID = nil
+        historyStore?.clearAvailable()
     }
 
     override func showUpdaterError(
         _ error: Error,
         acknowledgement: @escaping () -> Void
     ) {
+        activeReplyID = nil
+        historyStore?.resetDownload()
         if shouldSuppressUpdaterError() {
             acknowledgement()
         } else {
@@ -363,13 +437,13 @@ final class SparkleUpdateController {
     private let updater: SPUUpdater
     private var notificationObservers: [NSObjectProtocol] = []
     private var didStart = false
-    private var installedNotesTask: Task<Void, Never>?
 
     init?(
         configuration: SparkleUpdateConfiguration? = SparkleUpdateConfiguration(
             infoDictionary: Bundle.main.infoDictionary ?? [:]
         ),
-        languageStore: AppLanguageStore? = nil
+        languageStore: AppLanguageStore? = nil,
+        historyStore: UpdateHistoryStore? = nil
     ) {
         guard let configuration,
               let releaseFeeds = configuration.feedPair(for: .release) else {
@@ -383,7 +457,8 @@ final class SparkleUpdateController {
             shouldSuppressUpdaterError: { [weak delegate] in
                 delegate?.shouldSuppressUpdaterError == true
             },
-            languageStore: languageStore
+            languageStore: languageStore,
+            historyStore: historyStore
         )
         self.userDriver = userDriver
         updater = SPUUpdater(
@@ -403,7 +478,12 @@ final class SparkleUpdateController {
         }
         updaterDelegate.onUpdateSkipped = { [weak self] in
             self?.userDriver.releaseNotesStore.clear()
+            self?.userDriver.clearAvailableUpdate()
             self?.onUpdateSkipped?()
+        }
+        updaterDelegate.onUpdateDiscovered = { [weak self] item in
+            self?.userDriver.recordAvailableUpdate(item)
+            self?.onUpdateFound?()
         }
         updaterDelegate.onUpdatePrepared = { [weak self] item in
             self?.userDriver.recordPendingUpdate(item)
@@ -411,20 +491,12 @@ final class SparkleUpdateController {
 
         notificationObservers = [
             NotificationCenter.default.addObserver(
-                forName: .SUUpdaterDidFindValidUpdate,
-                object: updater,
-                queue: .main
-            ) { [weak self] _ in
-                Task { @MainActor [weak self] in
-                    self?.onUpdateFound?()
-                }
-            },
-            NotificationCenter.default.addObserver(
                 forName: .SUUpdaterDidNotFindUpdate,
                 object: updater,
                 queue: .main
             ) { [weak self] _ in
                 Task { @MainActor [weak self] in
+                    self?.userDriver.clearAvailableUpdate()
                     self?.onNoUpdateFound?()
                 }
             },
@@ -432,7 +504,6 @@ final class SparkleUpdateController {
     }
 
     deinit {
-        installedNotesTask?.cancel()
         for observer in notificationObservers {
             NotificationCenter.default.removeObserver(observer)
         }
@@ -495,27 +566,16 @@ final class SparkleUpdateController {
         }
     }
 
-    func showInstalledReleaseNotes(
-        hasExistingInstallation: Bool,
-        loadPreference: @escaping () async -> UpdateFeedPreference?
-    ) {
+    func takeInstalledRelease(hasExistingInstallation: Bool) -> UpdateReleaseNotesStore.InstalledRelease? {
         guard let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
-              let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
-              let installed = userDriver.releaseNotesStore.takeInstalledRelease(
-                  version: version,
-                  build: build,
-                  hasExistingInstallation: hasExistingInstallation
-              ) else {
-            return
+              let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String else {
+            return nil
         }
-        if let preference = installed.preference {
-            userDriver.showInstalledReleaseNotes(installed, preference: preference)
-        } else {
-            installedNotesTask = Task { [weak self] in
-                guard let preference = await loadPreference(), !Task.isCancelled else { return }
-                self?.userDriver.showInstalledReleaseNotes(installed, preference: preference)
-            }
-        }
+        return userDriver.releaseNotesStore.takeInstalledRelease(
+            version: version,
+            build: build,
+            hasExistingInstallation: hasExistingInstallation
+        )
     }
 
     private func startIfNeeded() -> Bool {

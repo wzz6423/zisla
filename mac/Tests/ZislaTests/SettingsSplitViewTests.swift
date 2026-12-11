@@ -68,6 +68,40 @@ struct SettingsSplitViewTests {
     }
 
     @Test
+    func removingSidebarReleasesItsDocumentWidthConstraintAndPendingUpdates() async throws {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        fixture.host.view.layoutSubtreeIfNeeded()
+        let sidebar = try fixture.controller().splitViewItems[0].viewController.view
+        let scroll = try #require(fixture.descendants(in: sidebar).compactMap { $0 as? NSScrollView }.first)
+        let document = try #require(scroll.documentView)
+        let clip = scroll.contentView
+        let originalMaskTranslation = document.translatesAutoresizingMaskIntoConstraints
+        await fixture.layout()
+        let widthConstraint = try #require(clip.constraints.first {
+            $0.firstItem === document && $0.secondItem === clip
+                && $0.firstAttribute == .width && $0.secondAttribute == .width
+        })
+        #expect(widthConstraint.isActive)
+        #expect(!document.translatesAutoresizingMaskIntoConstraints)
+
+        fixture.input.select(.features)
+        fixture.host.view.layoutSubtreeIfNeeded()
+        fixture.host.rootView = AnyView(EmptyView())
+        await fixture.layout()
+        #expect(!widthConstraint.isActive, "Removing settings must release the sidebar's width constraint")
+        #expect(document.translatesAutoresizingMaskIntoConstraints == originalMaskTranslation)
+
+        fixture.host.rootView = AnyView(Page(input: fixture.input, state: fixture.state))
+        await fixture.layout()
+        #expect(!widthConstraint.isActive, "An old queued update must not reclaim a detached document")
+        let replacementSidebar = try fixture.controller().splitViewItems[0].viewController.view
+        let replacementScroll = try #require(fixture.descendants(in: replacementSidebar).compactMap { $0 as? NSScrollView }.first)
+        #expect(replacementScroll !== scroll)
+        #expect(!fixture.window.isVisible)
+    }
+
+    @Test
     func nativeHistoryButtonsRestoreSearchAnchorsAndVoicePagesAndSkipDisabledFeatures() async throws {
         let fixture = Fixture()
         defer { fixture.close() }
@@ -216,50 +250,38 @@ struct SettingsSplitViewTests {
             await fixture.layout()
         }
         let scroller = try #require(scroll.verticalScroller as? ThinScroller)
-        #expect(scroll.scrollerStyle == .legacy && !scroller.isHidden)
+        #expect(scroll.scrollerStyle == .overlay)
         #expect(scroller.knobProportion > 0 && scroller.knobProportion < 1)
-        let track = scroller.convert(scroller.bounds, to: sidebarHost)
+        let scrollFrame = scroll.convert(scroll.bounds, to: sidebarHost)
+        #expect(abs(sidebarHost.bounds.maxX - scrollFrame.maxX) <= 1,
+                "The sidebar scroll view must flush to the trailing edge without extra gutter whitespace")
         let bitmap = try #require(sidebarHost.bitmapImageRepForCachingDisplay(in: sidebarHost.bounds))
         sidebarHost.cacheDisplay(in: sidebarHost.bounds, to: bitmap)
         let scale = CGFloat(bitmap.pixelsWide) / sidebarHost.bounds.width
-        var selectedRowColumns = Set<Int>()
-        var selectedRowPixels = Set<Int>()
+        var fullWidthBlueRows = 0
+        var accentTitlePixels = 0
         for y in 0..<bitmap.pixelsHigh {
             var blueColumns = [Int]()
             for x in 0..<bitmap.pixelsWide {
                 let color = try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB))
-                if color.blueComponent > color.redComponent + 0.015,
-                   color.blueComponent > color.greenComponent + 0.01 {
+                if color.blueComponent > color.redComponent + 0.03,
+                   color.blueComponent > color.greenComponent + 0.02 {
                     blueColumns.append(x)
                 }
-            }
-            if let first = blueColumns.first, let last = blueColumns.last,
-               CGFloat(last - first) > sidebarHost.bounds.width * scale / 2 {
-                selectedRowColumns.formUnion(blueColumns)
-                selectedRowPixels.insert(y)
-            }
-        }
-        let rowRightEdge = CGFloat(try #require(selectedRowColumns.max()) + 1) / scale
-        #expect(CGFloat(selectedRowPixels.count) / scale >= 24, "The real selected row must render a visible background")
-        #expect(track.minX - rowRightEdge >= 5, "The selected row must leave a visible gap before the scrollbar track")
-        let sampleX = Int((rowRightEdge - 12) * scale)
-        let rows = selectedRowPixels.sorted()
-        let sample = try #require(bitmap.colorAt(x: sampleX, y: rows[rows.count / 2])?.usingColorSpace(.deviceRGB))
-        #expect(sample.alphaComponent < 0.5 || sample.blueComponent - sample.redComponent < 0.3,
-                "Selection must use a pale tint instead of an opaque accent fill in both appearances")
-        var accentTitlePixels = 0
-        for y in rows.dropFirst(Int(4 * scale)).dropLast(Int(4 * scale)) {
-            for x in Int(60 * scale)..<sampleX {
-                let color = try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB))
-                if color.alphaComponent > sample.alphaComponent + 0.3,
+                if x >= Int(56 * scale), x < Int(160 * scale),
                    color.blueComponent > color.redComponent + 0.3,
                    color.blueComponent > color.greenComponent + 0.2 {
                     accentTitlePixels += 1
                 }
             }
+            if let first = blueColumns.first, let last = blueColumns.last,
+               CGFloat(last - first) > sidebarHost.bounds.width * scale * 0.7 {
+                fullWidthBlueRows += 1
+            }
         }
+        #expect(fullWidthBlueRows == 0, "Selected sidebar rows must stay transparent without a blue fill across the row")
         var categoryColorPixels = 0
-        for y in 0..<bitmap.pixelsHigh where !selectedRowPixels.contains(y) {
+        for y in 0..<bitmap.pixelsHigh {
             for x in Int(22 * scale)..<Int(44 * scale) {
                 let color = try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB))
                 if color.redComponent > color.blueComponent + 0.08 || color.greenComponent > color.blueComponent + 0.08 {
@@ -267,24 +289,8 @@ struct SettingsSplitViewTests {
                 }
             }
         }
-        #expect(accentTitlePixels > 10, "The selected title must render the blue accent color on the pale background")
+        #expect(accentTitlePixels > 10, "The selected title must render the blue accent color")
         #expect(categoryColorPixels > 10, "Unselected category icons must include colors beyond the blue accent")
-
-        if selection == .keyboardSound {
-            var glyphColumns = Set<Int>()
-            for y in rows {
-                for x in Int(20 * scale)..<Int(48 * scale) {
-                    let color = try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB))
-                    if color.redComponent > 0.94 && color.greenComponent > 0.94 && color.blueComponent > 0.94 {
-                        glyphColumns.insert(x)
-                    }
-                }
-            }
-            let glyphLeftEdge = CGFloat(try #require(glyphColumns.min())) / scale
-            let glyphRightEdge = CGFloat(try #require(glyphColumns.max()) + 1) / scale
-            #expect(glyphLeftEdge >= 23 && glyphRightEdge <= 45,
-                    "The keyboard glyph must leave at least one point of space inside its 24-point tile")
-        }
 
         fixture.state.settings.keyboardEnabled = false
         fixture.state.settings.clipboardAssistantEnabled = false

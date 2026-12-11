@@ -1091,7 +1091,7 @@ private struct SystemCleanupSheet: View {
                                                     .foregroundStyle(.secondary)
                                             }
                                         }
-                                        .toggleStyle(.checkbox)
+                                        .toggleStyle(GlassCheckboxStyle())
                                         .disabled(
                                             isCleaning || isScanning || !candidate.isActionable
                                         )

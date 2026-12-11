@@ -57,6 +57,76 @@ private final class OnboardingViewFixture {
 
 @MainActor
 struct FirstLaunchOnboardingViewTests {
+    @Test
+    func stepProgressFollowsForwardBackAndSkippedIntroduction() {
+        let fake = OnboardingViewFixture()
+        let session = fake.session()
+        defer { session.close() }
+
+        #expect(FirstLaunchOnboardingView.stepProgress(for: session.page) == 0.25)
+        session.advance()
+        #expect(FirstLaunchOnboardingView.stepProgress(for: session.page) == 0.5)
+        session.skipIntroduction()
+        #expect(FirstLaunchOnboardingView.stepProgress(for: session.page) == 0.75)
+        session.advance()
+        #expect(FirstLaunchOnboardingView.stepProgress(for: session.page) == 1)
+        session.back()
+        #expect(FirstLaunchOnboardingView.stepProgress(for: session.page) == 0.75)
+        #expect(fake.requests.isEmpty)
+    }
+
+    @Test func pageTransitionDirectionFollowsNavigationOrder() {
+        #expect(
+            FirstLaunchOnboardingView.transitionDirection(from: .greeting, to: .permissions) == 1
+        )
+        #expect(
+            FirstLaunchOnboardingView.transitionDirection(from: .ready, to: .introduction) == -1
+        )
+        #expect(
+            FirstLaunchOnboardingView.transitionDirection(from: .permissions, to: .permissions) == 1
+        )
+    }
+
+    @Test func pageTransitionAccentFadesAndStopsForReduceMotion() {
+        #expect(
+            FirstLaunchOnboardingView.transitionAccentOpacity(progress: 0, reduceMotion: false) == 1
+        )
+        #expect(
+            FirstLaunchOnboardingView.transitionAccentOpacity(progress: 0.5, reduceMotion: false) == 0.5
+        )
+        #expect(
+            FirstLaunchOnboardingView.transitionAccentOpacity(progress: 1, reduceMotion: false) == 0
+        )
+        #expect(
+            FirstLaunchOnboardingView.transitionAccentOpacity(progress: 0, reduceMotion: true) == 0
+        )
+    }
+
+    #if DEBUG
+        @Test
+        func motionPreviewGrantsPermissionsInMemoryAndRetainsThemOnRefresh() throws {
+            let permissions = MotionPreview.onboardingPermissions()
+            let session = FirstLaunchOnboardingSession(
+                permissions: permissions,
+                audio: .init(play: { false }, stop: {}, setMuted: { _ in }),
+                onEnd: { _ in }
+            )
+            defer { session.close() }
+            session.skipIntroduction()
+
+            let item = try #require(permissions.permissions.first { $0.id == .automation })
+            #expect(item.status == .notDetermined)
+            session.performPermissionAction(item)
+            permissions.refresh()
+            #expect(permissions.permissions.filter { $0.status == .granted }.map(\.id) == [.automation])
+            #expect(!permissions.openSettings(for: .automation))
+
+            let newPreview = MotionPreview.onboardingPermissions()
+            newPreview.refresh()
+            #expect(newPreview.permissions.allSatisfy { $0.status == .notDetermined })
+        }
+    #endif
+
     @Test(arguments: [OnboardingPermissionStatus.unknown, .partiallyGranted])
     func undeterminedAndPartialPermissionsOpenSettingsWithoutRequesting(status: OnboardingPermissionStatus) {
         let fake = OnboardingViewFixture()

@@ -114,11 +114,11 @@ extension AnyTransition {
         let d: CGFloat = direction >= 0 ? 1 : -1
         return .asymmetric(
             insertion: .modifier(
-                active: ModulePushModifier(offsetX: 14 * d, blurRadius: 0, scale: 1, opacity: 0),
+                active: ModulePushModifier(offsetX: 26 * d, blurRadius: 3.5, scale: 0.99, opacity: 0),
                 identity: ModulePushModifier(offsetX: 0, blurRadius: 0, scale: 1, opacity: 1)
             ),
             removal: .modifier(
-                active: ModulePushModifier(offsetX: -14 * d, blurRadius: 0, scale: 1, opacity: 0),
+                active: ModulePushModifier(offsetX: -10 * d, blurRadius: 2, scale: 1, opacity: 0),
                 identity: ModulePushModifier(offsetX: 0, blurRadius: 0, scale: 1, opacity: 1)
             )
         )
@@ -199,7 +199,7 @@ struct IslandSurfacePlacement: ViewModifier {
 
         func body(content: Content) -> some View {
             content
-                .frame(width: surfaceSize.width, height: surfaceSize.height)
+                .frame(width: surfaceSize.width, height: surfaceSize.height, alignment: alignment)
                 .frame(width: panelSize.width, height: surfaceSize.height, alignment: alignment)
                 .offset(x: offsetX)
                 .transaction { transaction in
@@ -341,8 +341,7 @@ struct MotionFocusLens: View {
     }
 }
 
-/// A compact text switch with the shared frosted selection background, used by settings
-/// appearance rows and the download format switch.
+/// A compact, draggable text switch used by settings and media tool pages.
 struct IslandOutlinedPicker<Option: Hashable>: View {
     @Binding var selection: Option
     let options: [Option]
@@ -353,8 +352,12 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
     var width: CGFloat = 168
     var height: CGFloat = 34
     var usesGlassSelection = true
+    var optionAccessibilityIdentifier: ((Option) -> String)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var selectionNamespace
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var dragThumbOffset: CGFloat?
+    @State private var isDragging = false
 
     init(
         selection: Binding<Option>,
@@ -365,7 +368,8 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
         fontSize: CGFloat = 9,
         width: CGFloat = 168,
         height: CGFloat = 34,
-        usesGlassSelection: Bool = true
+        usesGlassSelection: Bool = true,
+        optionAccessibilityIdentifier: ((Option) -> String)? = nil
     ) {
         _selection = selection
         self.options = options
@@ -376,49 +380,138 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
         self.width = width
         self.height = height
         self.usesGlassSelection = usesGlassSelection
+        self.optionAccessibilityIdentifier = optionAccessibilityIdentifier
     }
 
     var body: some View {
-        HStack(spacing: 3) {
-            ForEach(options, id: \.self) { option in
-                optionButton(option)
+        let spacing: CGFloat = 3
+        let innerWidth = max(1, width - 6)
+        let count = max(1, options.count)
+        let segmentWidth = max(1, (innerWidth - spacing * CGFloat(count - 1)) / CGFloat(count))
+        let selectedIndex = options.firstIndex(of: selection) ?? 0
+        let restingOffset = CGFloat(selectedIndex) * (segmentWidth + spacing)
+        let maxOffset = max(0, innerWidth - segmentWidth)
+        let activeOffset = min(max(dragThumbOffset ?? restingOffset, 0), maxOffset)
+
+        ZStack(alignment: .leading) {
+            if !options.isEmpty {
+                selectionBackground
+                    .frame(width: segmentWidth, height: max(1, height - 6))
+                    .scaleEffect(!reduceMotion && isDragging ? 1.03 : 1)
+                    .offset(x: layoutDirection == .rightToLeft ? -activeOffset : activeOffset)
+                    .animation(reduceMotion || isDragging ? nil : ZislaMotion.selection, value: activeOffset)
+                    .animation(reduceMotion ? nil : ZislaMotion.press, value: isDragging)
             }
+            HStack(spacing: spacing) {
+                ForEach(options, id: \.self) { option in
+                    optionButton(option)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(3)
         .frame(width: width, height: height)
-        .animation(reduceMotion ? nil : ZislaMotion.selection, value: selection)
+        .background {
+            if usesGlassSelection {
+                Capsule().fill(Color.primary.opacity(0.055))
+            }
+        }
+        .contentShape(Capsule())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 4, coordinateSpace: .local)
+                .onChanged { value in
+                    guard isEnabled, options.count > 1 else { return }
+                    isDragging = true
+                    let localX = value.location.x - 3
+                    dragThumbOffset = Self.dragOffset(
+                        forLocationX: localX, totalWidth: innerWidth,
+                        segmentWidth: segmentWidth, layoutDirection: layoutDirection
+                    )
+                    if let index = Self.segmentIndex(
+                        forLocationX: localX,
+                        totalWidth: innerWidth,
+                        optionCount: options.count,
+                        layoutDirection: layoutDirection
+                    ) {
+                        select(options[index])
+                    }
+                }
+                .onEnded { value in
+                    let localX = value.location.x - 3
+                    if let index = Self.segmentIndex(
+                        forLocationX: localX,
+                        totalWidth: innerWidth,
+                        optionCount: options.count,
+                        layoutDirection: layoutDirection
+                    ) {
+                        select(options[index])
+                    }
+                    isDragging = false
+                    dragThumbOffset = nil
+                }
+        )
+        .animation(reduceMotion || isDragging ? nil : ZislaMotion.selection, value: selection)
+        .accessibilityIdentifier(selectionID)
+        .onChange(of: isEnabled) { _, enabled in
+            if !enabled { isDragging = false; dragThumbOffset = nil }
+        }
+        .onDisappear { isDragging = false; dragThumbOffset = nil }
+    }
+
+    static func dragOffset(
+        forLocationX x: CGFloat,
+        totalWidth: CGFloat,
+        segmentWidth: CGFloat,
+        layoutDirection: LayoutDirection
+    ) -> CGFloat {
+        let directedX = layoutDirection == .rightToLeft ? totalWidth - x : x
+        return min(max(directedX - segmentWidth / 2, 0), max(0, totalWidth - segmentWidth))
+    }
+
+    static func segmentIndex(
+        forLocationX x: CGFloat,
+        totalWidth: CGFloat,
+        optionCount: Int,
+        layoutDirection: LayoutDirection = .leftToRight
+    ) -> Int? {
+        guard optionCount > 0, totalWidth > 0 else { return nil }
+        let normalized = min(max(x / totalWidth, 0), 0.999_999)
+        let directed = layoutDirection == .rightToLeft ? 1 - normalized : normalized
+        return min(max(Int(directed * CGFloat(optionCount)), 0), optionCount - 1)
+    }
+
+    private func select(_ option: Option) {
+        guard isEnabled, selection != option else { return }
+        if reduceMotion || isDragging {
+            selection = option
+        } else {
+            withAnimation(ZislaMotion.selection) {
+                selection = option
+            }
+        }
     }
 
     private func optionButton(_ option: Option) -> some View {
         let isSelected = selection == option
         return Button {
-            guard selection != option else { return }
-            if reduceMotion {
-                selection = option
-            } else {
-                withAnimation(ZislaMotion.selection) {
-                    selection = option
-                }
-            }
+            select(option)
         } label: {
             optionLabel(option, isSelected: isSelected)
         }
         .buttonStyle(PressableStyle(hoverScale: 1.025, pressedScale: 0.95))
         .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-        .background {
-            if isSelected {
-                selectionBackground
-                    .matchedGeometryEffect(id: selectionID, in: selectionNamespace)
-            }
-        }
         .accessibilityLabel(title(option))
+        .accessibilityIdentifier(optionAccessibilityIdentifier?(option) ?? "")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     @ViewBuilder
     private var selectionBackground: some View {
         if usesGlassSelection {
-            SelectionGlassBackground(cornerRadius: 6)
+            SettingsSelectionGlass(shape: RoundedRectangle(
+                cornerRadius: (height - 6) / 2,
+                style: .continuous
+            ))
         } else {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(Color.white.opacity(0.16))

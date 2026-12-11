@@ -164,8 +164,14 @@ function start_service() {
   local first_launch=0
   local profile_directory=""
   local debug_bundle_identifier="$SERVICE_LABEL"
+  local motion_preview="${ZISLA_DEBUG_MOTION:-}"
 
   [[ "${ZISLA_FIRST:-}" == "1" ]] && first_launch=1
+  case "${CONFIGURATION:-debug}:$motion_preview" in
+    debug:updates) ;;
+    debug:onboarding) first_launch=1 ;;
+    *) motion_preview="" ;;
+  esac
 
   dev_identity="$(resolve_dev_code_sign_identity)"
   if [[ "${ZISLA_FRESH_START:-}" == "1" ]]; then
@@ -189,6 +195,9 @@ function start_service() {
   plutil -insert ProgramArguments.0 -string "$APP_BINARY" "$LAUNCH_AGENT"
   plutil -insert EnvironmentVariables -dictionary "$LAUNCH_AGENT"
   plutil -insert EnvironmentVariables.ZISLA_FIRST -string "$first_launch" "$LAUNCH_AGENT"
+  if [[ -n "$motion_preview" ]]; then
+    plutil -insert EnvironmentVariables.ZISLA_DEBUG_MOTION -string "$motion_preview" "$LAUNCH_AGENT"
+  fi
   if [[ -n "${ZISLA_DEBUG_AI_ACCOUNT_BALANCE:-}" ]]; then
     plutil -insert EnvironmentVariables.ZISLA_DEBUG_AI_ACCOUNT_BALANCE -string "$ZISLA_DEBUG_AI_ACCOUNT_BALANCE" "$LAUNCH_AGENT"
   fi

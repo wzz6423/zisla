@@ -18,6 +18,7 @@ struct SettingsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var appearanceSelection
     @FocusState private var searchFieldFocused: Bool
     @FocusState private var settingsSearchFieldFocused: Bool
     @State private var draggedWeatherLocationID: String?
@@ -220,14 +221,12 @@ struct SettingsView: View {
                 } else {
                     AppLocalizedText(input.selection.title)
                         .font(.system(size: 23, weight: .semibold))
+                        .id(input.selection.rawValue)
+                        .transition(.opacity)
                     DeferredMount {
                         AnyView(selectedContent)
                             .id(input.selection)
-                            .transition(
-                                reduceMotion
-                                    ? .opacity
-                                    : .settingsPagePush(direction: sectionSwitchDirection)
-                            )
+                            .transition(.opacity)
                     }
                 }
             }
@@ -235,6 +234,8 @@ struct SettingsView: View {
             .padding(.vertical, 24)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .buttonStyle(SettingsTintedButtonStyle())
+        .textFieldStyle(SettingsGlassTextFieldStyle())
         .animation(reduceMotion ? nil : ZislaMotion.settingsPageSwitch, value: input.selection)
     }
 
@@ -377,7 +378,7 @@ struct SettingsView: View {
                             }
                         }
                         .labelsHidden()
-                        .pickerStyle(.menu)
+                        .settingsGlassMenuPicker()
                         .keepsIntrinsicWidth()
                     }
                     rowDivider
@@ -395,7 +396,7 @@ struct SettingsView: View {
                             }
                         }
                         .labelsHidden()
-                        .pickerStyle(.menu)
+                        .settingsGlassMenuPicker()
                         .keepsIntrinsicWidth()
                     }
                     rowDivider
@@ -423,7 +424,7 @@ struct SettingsView: View {
                             }
                         }
                         .labelsHidden()
-                        .pickerStyle(.menu)
+                        .settingsGlassMenuPicker()
                         .keepsIntrinsicWidth()
                     }
                     rowDivider
@@ -437,7 +438,7 @@ struct SettingsView: View {
                             }
                         }
                         .labelsHidden()
-                        .pickerStyle(.menu)
+                        .settingsGlassMenuPicker()
                         .keepsIntrinsicWidth()
                     }
                     rowDivider
@@ -456,7 +457,7 @@ struct SettingsView: View {
                         }
                     }
                     .labelsHidden()
-                    .pickerStyle(.menu)
+                    .settingsGlassMenuPicker()
                     .keepsIntrinsicWidth()
                 }
                 rowDivider
@@ -477,7 +478,7 @@ struct SettingsView: View {
                         }
                     }
                     .labelsHidden()
-                    .pickerStyle(.menu)
+                    .settingsGlassMenuPicker()
                     .keepsIntrinsicWidth()
                 }
                 .disabled(!model.settingsStore.settings.clipboardHistoryEnabled)
@@ -499,7 +500,7 @@ struct SettingsView: View {
                         }
                     }
                     .labelsHidden()
-                    .pickerStyle(.menu)
+                    .settingsGlassMenuPicker()
                     .keepsIntrinsicWidth()
                 }
             }
@@ -545,7 +546,7 @@ struct SettingsView: View {
                         }
                     }
                     .labelsHidden()
-                    .pickerStyle(.menu)
+                    .settingsGlassMenuPicker()
                     .keepsIntrinsicWidth()
                     .disabled(!model.settingsStore.settings.mediaEnabled)
                 }
@@ -584,7 +585,7 @@ struct SettingsView: View {
                         }
                     }
                     .labelsHidden()
-                    .pickerStyle(.menu)
+                    .settingsGlassMenuPicker()
                     .keepsIntrinsicWidth()
                     .disabled(!model.settingsStore.settings.mediaEnabled)
                 }
@@ -599,7 +600,7 @@ struct SettingsView: View {
                         }
                     }
                     .labelsHidden()
-                    .pickerStyle(.menu)
+                    .settingsGlassMenuPicker()
                     .disabled(!settingsStore.settings.mediaEnabled)
                 }
                 if supportsCustomIsland {
@@ -870,7 +871,7 @@ struct SettingsView: View {
                             }
                         }
                         .labelsHidden()
-                        .pickerStyle(.menu)
+                        .settingsGlassMenuPicker()
                         .keepsIntrinsicWidth()
                     }
                     rowDivider
@@ -911,7 +912,7 @@ struct SettingsView: View {
                             }
                         }
                         .labelsHidden()
-                        .pickerStyle(.menu)
+                        .settingsGlassMenuPicker()
                         .keepsIntrinsicWidth()
                     }
                     rowDivider
@@ -939,7 +940,7 @@ struct SettingsView: View {
                             }
                         }
                         .labelsHidden()
-                        .pickerStyle(.menu)
+                        .settingsGlassMenuPicker()
                         .keepsIntrinsicWidth()
                     }
                     if model.settingsStore.settings.clipboardAssistantSearchEngine == .custom {
@@ -958,7 +959,7 @@ struct SettingsView: View {
                                     set: { model.settingsStore.settings.clipboardAssistantCustomSearchURL = $0 }
                                 )
                             )
-                            .textFieldStyle(.roundedBorder)
+                            .textFieldStyle(SettingsGlassTextFieldStyle())
                             .font(.system(.body, design: .monospaced))
                             .frame(width: 220)
                             .accessibilityLabel(AppLocalization.text("自定义搜索网址"))
@@ -985,6 +986,7 @@ struct SettingsView: View {
                                 AppLocalizedText("添加")
                             }
                         }
+                        .buttonStyle(SettingsTintedButtonStyle())
                         .keepsIntrinsicWidth()
                     }
                     ForEach(assistantBlacklistEntries, id: \.bundleIdentifier) { entry in
@@ -1037,6 +1039,7 @@ struct SettingsView: View {
                                 } label: {
                                     AppLocalizedText("重置")
                                 }
+                                .buttonStyle(SettingsTintedButtonStyle())
                             }
                             .keepsIntrinsicWidth()
                         }
@@ -1077,6 +1080,10 @@ struct SettingsView: View {
                                             )
                                         }
                                     }
+                                    .menuStyle(.borderlessButton)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 3)
+                                    .background { ControlGlassBackground(isCapsule: true) }
                                     .fixedSize()
 
                                     IconButton(
@@ -1325,12 +1332,14 @@ struct SettingsView: View {
                         }
                     }
                     rowDivider
-                    settingRow(title: "恢复默认快捷键", detail: "") {
+                    HStack {
+                        Spacer()
                         Button(AppLocalization.text("恢复默认快捷键")) {
                             model.settingsStore.settings.screenRecordingHotkeys.removeAll()
                             recordingHotkeyValidationMessage = nil
                         }
                     }
+                    .padding(.vertical, 4)
                     if let message = recordingHotkeyValidationMessage ?? currentRecordingHotkeyConflict {
                         rowDivider
                         Label(message, systemImage: "exclamationmark.triangle.fill")
@@ -1518,7 +1527,7 @@ struct SettingsView: View {
                             }
                         }
                         .labelsHidden()
-                        .pickerStyle(.menu)
+                        .settingsGlassMenuPicker()
                         .keepsIntrinsicWidth()
 
                         IconButton(
@@ -1685,7 +1694,7 @@ struct SettingsView: View {
                                 set: { model.settingsStore.settings.lockScreenMessage = $0 }
                             )
                         )
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(SettingsGlassTextFieldStyle())
                         .frame(width: 170)
                     }
                     rowDivider
@@ -1723,7 +1732,7 @@ struct SettingsView: View {
                         }
                     }
                     .labelsHidden()
-                    .pickerStyle(.menu)
+                    .settingsGlassMenuPicker()
                     .keepsIntrinsicWidth()
                     .disabled(!model.settingsStore.settings.sideNoticesEnabled)
                 }
@@ -1746,7 +1755,7 @@ struct SettingsView: View {
                         }
                     }
                     .labelsHidden()
-                    .pickerStyle(.menu)
+                    .settingsGlassMenuPicker()
                     .keepsIntrinsicWidth()
                     .disabled(!model.settingsStore.settings.sideNoticesEnabled)
                 }
@@ -1854,7 +1863,7 @@ struct SettingsView: View {
                 )) {
                     ForEach(MediaCompactStyle.allCases, id: \.self) { style in AppLocalizedText(style.title).tag(style) }
                 }
-                .labelsHidden().pickerStyle(.menu).keepsIntrinsicWidth()
+                .labelsHidden().settingsGlassMenuPicker().keepsIntrinsicWidth()
             }
             if settingsStore.settings.supportsPersistentAIAccountBalance(on: activityNoticeDisplays.map(\.persistentID)) {
                 rowDivider
@@ -1892,7 +1901,7 @@ struct SettingsView: View {
                                         AppLocalizedText(region.title)
                                     }
                                 }
-                                .toggleStyle(.checkbox)
+                                .toggleStyle(GlassCheckboxStyle())
                                 .disabled(!settingsStore.settings.aiAccountBalanceMonitoredProviders.contains(.coder))
                                 .padding(.leading, 16)
                             }
@@ -2044,7 +2053,7 @@ struct SettingsView: View {
                         }
                     }
                     .labelsHidden()
-                    .pickerStyle(.menu)
+                    .settingsGlassMenuPicker()
                     .keepsIntrinsicWidth()
                 }
                 rowDivider
@@ -2083,7 +2092,7 @@ struct SettingsView: View {
                                     Text(AppLocalization.text("测试连接"))
                                 }
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(SettingsTintedButtonStyle())
                             .keepsIntrinsicWidth()
                             .disabled(model.voiceModelDiscoveryState.isTesting)
                         }
@@ -2157,7 +2166,7 @@ struct SettingsView: View {
                 ) {
                     HStack(spacing: 6) {
                         TextField(AppLocalization.text("输入热词"), text: $customVoiceHotword)
-                            .textFieldStyle(.roundedBorder)
+                            .textFieldStyle(SettingsGlassTextFieldStyle())
                             .frame(width: 150)
                             .onSubmit(addCustomVoiceHotword)
                         Button(AppLocalization.text("添加"), action: addCustomVoiceHotword)
@@ -2260,7 +2269,7 @@ struct SettingsView: View {
                                 selectedVoiceHistoryIDs = Set(model.voiceHistory.entries.map(\.id))
                             }
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(SettingsTintedButtonStyle())
                         .controlSize(.small)
 
                         Spacer(minLength: 8)
@@ -2273,7 +2282,7 @@ struct SettingsView: View {
                             Button(AppLocalization.text("删除选中")) {
                                 isVoiceHistoryBatchDeleteConfirmationPresented = true
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(SettingsTintedButtonStyle())
                             .controlSize(.small)
                             .foregroundStyle(.red)
                         }
@@ -2307,19 +2316,15 @@ struct SettingsView: View {
     private func voiceHistoryRow(_ entry: VoiceHistoryEntry) -> some View {
         HStack(alignment: .top, spacing: 10) {
             if voiceHistorySelectionMode {
-                Button {
-                    if selectedVoiceHistoryIDs.contains(entry.id) {
-                        selectedVoiceHistoryIDs.remove(entry.id)
-                    } else {
-                        selectedVoiceHistoryIDs.insert(entry.id)
+                Toggle(entry.createdAt.formatted(date: .abbreviated, time: .shortened), isOn: Binding(
+                    get: { selectedVoiceHistoryIDs.contains(entry.id) },
+                    set: { selected in
+                        if selected { selectedVoiceHistoryIDs.insert(entry.id) }
+                        else { selectedVoiceHistoryIDs.remove(entry.id) }
                     }
-                } label: {
-                    Image(systemName: selectedVoiceHistoryIDs.contains(entry.id) ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(selectedVoiceHistoryIDs.contains(entry.id) ? Color.accentColor : Color.secondary)
-                        .frame(width: 24, height: 24)
-                }
-                .buttonStyle(.plain)
+                ))
+                .toggleStyle(GlassCheckboxStyle(iconOnly: true))
+                .frame(width: 24, height: 24)
             }
 
             VStack(alignment: .leading, spacing: 5) {
@@ -2406,7 +2411,7 @@ struct SettingsView: View {
                             }
                         }
                         .labelsHidden()
-                        .pickerStyle(.menu)
+                        .settingsGlassMenuPicker()
                         .keepsIntrinsicWidth()
                     }
                     rowDivider
@@ -2460,13 +2465,14 @@ struct SettingsView: View {
         return VStack(alignment: .leading, spacing: 20) {
             settingsGroup("宠物") {
                 settingRow(symbol: "arrow.triangle.2.circlepath", title: "宠物模式", detail: "") {
-                    Picker(AppLocalization.text("宠物模式"), selection: $settingsStore.settings.petSelectionMode) {
-                        AppLocalizedText("固定宠物").tag(PetSelectionMode.fixed)
-                        AppLocalizedText("随机轮换").tag(PetSelectionMode.randomRotation)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .keepsIntrinsicWidth()
+                    IslandOutlinedPicker(
+                        selection: $settingsStore.settings.petSelectionMode,
+                        options: [.fixed, .randomRotation],
+                        title: { $0 == .fixed ? "固定宠物" : "随机轮换" },
+                        selectionID: "pet-selection-mode",
+                        fontSize: 11,
+                        width: 220
+                    )
                     .disabled(!settings.petEnabled)
                 }
                 rowDivider
@@ -2493,7 +2499,7 @@ struct SettingsView: View {
                                 }
                             }
                             .labelsHidden()
-                            .pickerStyle(.menu)
+                            .settingsGlassMenuPicker()
                             .keepsIntrinsicWidth()
                             .disabled(!settings.petEnabled)
                         } else {
@@ -2519,7 +2525,7 @@ struct SettingsView: View {
                             AppLocalizedText("自定义").tag(true)
                         }
                         .labelsHidden()
-                        .pickerStyle(.menu)
+                        .settingsGlassMenuPicker()
                         .keepsIntrinsicWidth()
                     }
                     if let interval = settings.petRotationInterval {
@@ -2577,7 +2583,7 @@ struct SettingsView: View {
                         Text(AppLocalization.text("右侧")).tag(PetSide.right)
                     }
                     .labelsHidden()
-                    .pickerStyle(.menu)
+                    .settingsGlassMenuPicker()
                     .keepsIntrinsicWidth()
                     .disabled(!model.settingsStore.settings.petEnabled)
                 }
@@ -2755,7 +2761,7 @@ struct SettingsView: View {
                             AppLocalizedText("在该屏幕不显示").tag(IslandDisplayMode.hidden)
                         }
                         .labelsHidden()
-                        .pickerStyle(.menu)
+                        .settingsGlassMenuPicker()
                         .accessibilityLabel(display.name)
                     }
                     if binding.wrappedValue.mode == .pill {
@@ -2778,7 +2784,7 @@ struct SettingsView: View {
                                 AppLocalizedText("其他位置").tag(IslandPlacementMode.custom)
                             }
                             .labelsHidden()
-                            .pickerStyle(.menu)
+                            .settingsGlassMenuPicker()
                             .accessibilityLabel(Text(display.name) + Text(" ") + Text(AppLocalization.string("灵动岛位置", locale: locale)))
                             if binding.wrappedValue.placement.mode == .custom {
                                 Button(AppLocalization.text("调整位置")) { model.onChooseIslandPlacement?(display.id) }
@@ -3022,7 +3028,7 @@ struct SettingsView: View {
                         Button(AppLocalization.text("打开登录项…")) {
                             launchAtLogin.openLoginItemsSettings()
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(SettingsTintedButtonStyle())
                         .keepsIntrinsicWidth()
                     }
                 }
@@ -3047,7 +3053,7 @@ struct SettingsView: View {
                     detail: ""
                 ) {
                     Picker(
-                        "",
+                        AppLocalization.string("界面语言", locale: locale),
                         selection: Binding(
                             get: { model.languageStore.language },
                             set: { model.languageStore.language = $0 }
@@ -3058,7 +3064,7 @@ struct SettingsView: View {
                         }
                     }
                     .labelsHidden()
-                    .pickerStyle(.menu)
+                    .settingsGlassMenuPicker()
                     .keepsIntrinsicWidth()
                 }
             }
@@ -3070,6 +3076,7 @@ struct SettingsView: View {
                             appearanceButton(mode)
                         }
                     }
+                    .animation(reduceMotion ? nil : ZislaMotion.selection, value: settingsStore.settings.appearanceMode)
                     .settingsSearchAnchor(.row(AppLocalization.string("界面外观", locale: locale)))
                 }
                 .padding(.vertical, 5)
@@ -3078,7 +3085,7 @@ struct SettingsView: View {
             settingsGroup("灵动岛样式") {
                 if activityNoticeDisplays.isEmpty {
                     settingRow(symbol: "capsule", title: "灵动岛样式", detail: "选择贴边刘海或悬浮药丸") {
-                        Picker("", selection: Binding(
+                        Picker(AppLocalization.string("灵动岛样式", locale: locale), selection: Binding(
                             get: { settingsStore.settings.islandLayoutStyle },
                             set: { settingsStore.settings.islandLayoutStyle = $0 }
                         )) {
@@ -3086,13 +3093,13 @@ struct SettingsView: View {
                             AppLocalizedText("灵动岛模式").tag(IslandLayoutStyle.pill)
                         }
                         .labelsHidden()
-                        .pickerStyle(.menu)
+                        .settingsGlassMenuPicker()
                     }
                     if settingsStore.settings.islandLayoutStyle == .pill {
                         rowDivider
                         settingRow(symbol: "viewfinder", title: "灵动岛位置", detail: "摄像头位置居中对齐菜单栏；其他位置可拖动到屏幕四边") {
                             HStack(spacing: 8) {
-                                Picker("", selection: Binding(
+                                Picker(AppLocalization.string("灵动岛位置", locale: locale), selection: Binding(
                                     get: { settingsStore.settings.islandPlacement.mode },
                                     set: { mode in
                                         if let placement = settingsStore.settings.islandPlacement(for: mode) {
@@ -3106,7 +3113,7 @@ struct SettingsView: View {
                                     AppLocalizedText("其他位置").tag(IslandPlacementMode.custom)
                                 }
                                 .labelsHidden()
-                                .pickerStyle(.menu)
+                                .settingsGlassMenuPicker()
                                 if settingsStore.settings.islandPlacement.mode == .custom {
                                     Button(AppLocalization.text("调整位置")) { model.onChooseIslandPlacement?(nil) }
                                 }
@@ -3174,7 +3181,7 @@ struct SettingsView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(isSelected ? Color.blue : Color.primary.opacity(0.16), lineWidth: isSelected ? 2 : 1)
+                            .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
                     }
                 AppLocalizedText(mode.menuTitle)
                     .font(.system(size: 12, weight: .medium))
@@ -3182,11 +3189,16 @@ struct SettingsView: View {
             }
             .padding(9)
             .frame(maxWidth: .infinity)
-            .background(isSelected ? Color.blue.opacity(0.09) : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background {
+                if isSelected {
+                    SettingsSelectionGlass(shape: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .matchedGeometryEffect(id: "appearance", in: appearanceSelection)
+                }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(isSelected ? Color.blue : Color.primary)
+        .buttonStyle(PressableStyle(hoverScale: 1.015, pressedScale: 0.97))
+        .foregroundStyle(Color.primary)
         .accessibilityLabel(AppLocalization.text(mode.menuTitle))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -3243,7 +3255,7 @@ struct SettingsView: View {
             Button(AppLocalization.text("恢复默认位置")) {
                 model.saveLocations.resetToDefaults()
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(SettingsTintedButtonStyle())
             .keepsIntrinsicWidth()
             .padding(.trailing, 4)
             .settingsSearchAnchor(.row(AppLocalization.string("恢复默认位置", locale: locale)))
@@ -3260,7 +3272,7 @@ struct SettingsView: View {
                         do { try Self.chooseSaveDirectory(location, locations: model.saveLocations) }
                         catch { model.transientMessage = error.localizedDescription }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SettingsTintedButtonStyle())
                     .keepsIntrinsicWidth()
                     .accessibilityLabel(AppLocalization.format("更改 %@ 的保存位置", locale: locale,
                                                                [AppLocalization.string(location.title, locale: locale)]))
@@ -3301,31 +3313,36 @@ struct SettingsView: View {
             title: tool.displayName,
             detail: managedToolDetail(tool, state: state)
         ) {
-            HStack(spacing: 8) {
-                if case .downloading(let fraction) = state.phase, fraction > 0 {
-                    ProgressView(value: fraction)
-                        .frame(width: 52)
-                        .controlSize(.small)
-                } else if state.isBusy {
-                    ProgressView().controlSize(.small)
-                } else if state.isInstalled {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(Color.zislaSuccess)
-                }
-
-                Button(state.isInstalled ? AppLocalization.text("更新") : AppLocalization.text("安装")) {
-                    Task { await model.managedTools.install(tool) }
-                }
-                .buttonStyle(.bordered)
-                .keepsIntrinsicWidth()
-                .disabled(state.isBusy)
-                .help(
-                    state.isInstalled
-                        ? tool.updateHelp
-                        : tool.installHelp
-                )
-            }
+            managedToolControl(tool, state: state)
+                .help(state.isInstalled ? tool.updateHelp : tool.installHelp)
         }
+    }
+
+    private func managedToolControl(_ tool: ManagedTool, state: ManagedToolState) -> some View {
+        let phase: UpdateProgressCapsule.Phase
+        let title: String
+        switch state.phase {
+        case .idle:
+            phase = state.isInstalled && state.errorMessage == nil ? .completed : .idle
+            title = state.isInstalled ? "更新" : "安装"
+        case .checking:
+            phase = .idle
+            title = "检查更新"
+        case .downloading(let fraction):
+            phase = .working(fraction > 0 ? fraction : nil)
+            title = "下载"
+        case .installing:
+            phase = .working(nil)
+            title = state.isInstalled ? "更新" : "安装"
+        }
+        return UpdateProgressCapsule(
+            title: AppLocalization.text(title),
+            symbol: state.phase == .checking ? "arrow.clockwise" : "arrow.down",
+            phase: phase,
+            compact: true,
+            action: state.isBusy ? nil : { Task { await model.managedTools.install(tool) } }
+        )
+        .fixedSize()
     }
 
     private func managedToolDetail(_ tool: ManagedTool, state: ManagedToolState) -> String {
@@ -3445,28 +3462,10 @@ struct SettingsView: View {
             detail: detail,
             detailLineLimit: 2
         ) {
-            HStack(spacing: 8) {
-                if case .downloading(let fraction) = state.phase, fraction > 0 {
-                    ProgressView(value: fraction)
-                        .frame(width: 52)
-                        .controlSize(.small)
-                } else if state.isBusy {
-                    ProgressView().controlSize(.small)
-                } else if state.isInstalled {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(Color.zislaSuccess)
-                }
-
-                recommendationActionButton(
-                    symbol: state.isInstalled ? "arrow.up.circle" : "arrow.down.circle",
-                    help: state.isInstalled
-                        ? AppLocalization.text("更新 %@", tool.displayName)
-                        : AppLocalization.text("下载并安装 %@", tool.displayName),
-                    disabled: state.isBusy
-                ) {
-                    Task { await model.managedTools.install(tool) }
-                }
-            }
+            managedToolControl(tool, state: state)
+                .help(state.isInstalled
+                    ? AppLocalization.text("更新 %@", tool.displayName)
+                    : AppLocalization.text("下载并安装 %@", tool.displayName))
         }
         .help(detail)
     }
@@ -3590,7 +3589,7 @@ struct SettingsView: View {
                     } label: {
                         Label(AppLocalization.text("刷新"), systemImage: "arrow.clockwise")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SettingsTintedButtonStyle())
                     .keepsIntrinsicWidth()
                 }
             }
@@ -3643,19 +3642,38 @@ struct SettingsView: View {
 
     private var updatesContent: some View {
         VStack(alignment: .leading, spacing: 20) {
-            repositoryLink(
-                "反馈问题",
-                symbol: "exclamationmark.bubble.fill",
-                tint: .secondary,
-                destination: ZislaKitInfo.newIssueURL
-            )
-            .settingsSearchAnchor(SettingsSearchAnchor.row("settings-search-feedback"))
-            .padding(.horizontal, 4)
+            settingsGroup("反馈与更新") {
+                repositoryLink(
+                    "反馈问题",
+                    symbol: "exclamationmark.bubble.fill",
+                    tint: .secondary,
+                    destination: ZislaKitInfo.newIssueURL
+                )
+                .settingsSearchAnchor(SettingsSearchAnchor.row("settings-search-feedback"))
+                .padding(.horizontal, 4)
 
-            settingsGroup("更新策略") {
+                HStack(spacing: 8) {
+                    repositoryLink(
+                        "GitHub",
+                        symbol: "chevron.left.forwardslash.chevron.right",
+                        tint: .primary,
+                        destination: ZislaKitInfo.repositoryURL,
+                        brandIconAsset: "github-mark.svg"
+                    )
+                    repositoryLink(
+                        "Gitee",
+                        symbol: "g.circle.fill",
+                        tint: Color(red: 0.83, green: 0.20, blue: 0.14),
+                        destination: ZislaKitInfo.giteeRepositoryURL
+                    )
+                }
+                .padding(.horizontal, 4)
+                .padding(.vertical, 8)
+
+                rowDivider
                 settingRow(
                     symbol: "arrow.triangle.branch",
-                    title: "更新通道",
+                    title: "更新策略",
                     detail: AppLocalization.text(model.settingsStore.settings.updateChannel.detail)
                 ) {
                     IslandOutlinedPicker(
@@ -3671,9 +3689,8 @@ struct SettingsView: View {
                         height: SettingsControlMetrics.height(for: .regular)
                     )
                 }
-            }
 
-            settingsGroup("版本") {
+                rowDivider
                 settingRow(
                     symbol: "checkmark.seal.fill",
                     title: "zisla \(appVersion)",
@@ -3681,39 +3698,14 @@ struct SettingsView: View {
                 ) {
                     updateStatusAccessory
                 }
-                rowDivider
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Spacer()
-                        Button {
-                            model.checkForUpdates(manual: true)
-                        } label: {
-                            Label(
-                                AppLocalization.text("检查 %@", AppLocalization.text(model.settingsStore.settings.updateChannel.menuTitle)),
-                                systemImage: "arrow.clockwise"
-                            )
-                        }
-                        .buttonStyle(SettingsTintedButtonStyle())
-                    }
+            }
 
-                    HStack(spacing: 8) {
-                        repositoryLink(
-                            "GitHub",
-                            symbol: "chevron.left.forwardslash.chevron.right",
-                            tint: .primary,
-                            destination: ZislaKitInfo.repositoryURL,
-                            brandIconAsset: "github-mark.svg"
-                        )
-                        repositoryLink(
-                            "Gitee",
-                            symbol: "g.circle.fill",
-                            tint: Color(red: 0.83, green: 0.20, blue: 0.14),
-                            destination: ZislaKitInfo.giteeRepositoryURL
-                        )
-                    }
-                }
-                .padding(.horizontal, 4)
-                .padding(.vertical, 6)
+            settingsGroup("更新日志") {
+                UpdateHistorySection(
+                    store: model.updateHistory,
+                    language: model.languageStore.language
+                )
+                .padding(.vertical, 4)
             }
         }
     }
@@ -3732,7 +3724,7 @@ struct SettingsView: View {
                         set: { model.settingsStore.settings.networkProxyURL = $0 }
                     )
                 )
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(SettingsGlassTextFieldStyle())
                 .frame(width: 220)
             }
             rowDivider
@@ -3892,7 +3884,7 @@ struct SettingsView: View {
     }
 
     private func clipboardPasteQueueShortcutRow(for action: ClipboardPasteQueueShortcutAction) -> some View {
-        settingRow(title: action.title, detail: "", isNested: true) {
+        settingRow(symbol: action.symbol, title: action.title, detail: "") {
             HStack(spacing: 4) {
                 HotkeyRecorder(hotkey: Binding(
                     get: { settingsStore.settings.clipboardPasteQueueHotkey(for: action) },
@@ -4057,7 +4049,7 @@ struct SettingsView: View {
                 }
             }
             .labelsHidden()
-            .pickerStyle(.menu)
+            .settingsGlassMenuPicker()
             .keepsIntrinsicWidth()
             .disabled(!isEnabled)
         }
@@ -4446,7 +4438,7 @@ struct SettingsView: View {
                 }
             }
             .labelsHidden()
-            .pickerStyle(.menu)
+            .settingsGlassMenuPicker()
             .keepsIntrinsicWidth()
         }
         rowDivider
@@ -4465,7 +4457,7 @@ struct SettingsView: View {
                 Button(AppLocalization.text("刷新")) {
                     Task { await model.refreshMail() }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(SettingsTintedButtonStyle())
                 .keepsIntrinsicWidth()
             }
         } else {
@@ -4801,37 +4793,41 @@ struct SettingsView: View {
         Divider().padding(.leading, 46)
     }
 
-    @ViewBuilder
     private var updateStatusAccessory: some View {
-        if model.productUpdateAvailable {
-            IconButton(
-                symbol: "arrow.up.circle",
-                help: AppLocalization.text("查看更新"),
-                isActive: true,
-                size: .compact
-            ) {
-                model.checkForUpdates(manual: true)
-            }
-        } else {
-            switch model.updateState {
-            case .checking:
-                ProgressView().controlSize(.small)
-            case .current:
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(Color.zislaSuccess)
-            case .available:
-                Image(systemName: "arrow.up.circle.fill")
-                    .foregroundStyle(Color.zislaInfo)
-            case .failed:
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(Color.zislaWarning)
-            case .idle:
-                EmptyView()
-            }
+        let history = model.updateHistory
+        let checking = model.updateState == .checking
+        let title: String
+        let phase: UpdateProgressCapsule.Phase
+        switch history.downloadPhase {
+        case .idle:
+            title = checking ? "正在检查更新" : (model.productUpdateAvailable ? "下载更新" : "检查更新")
+            let hasError: Bool = if case .failed = model.updateState { true } else { false }
+            phase = checking ? .working(nil) : (!model.productUpdateAvailable && !hasError ? .completed : .idle)
+        case .downloading:
+            title = "正在下载更新"
+            phase = .working(history.downloadFraction)
+        case .extracting:
+            title = "正在安装…"
+            phase = .working(nil)
+        case .ready:
+            title = "重启以完成升级"
+            phase = .completed
         }
+        return UpdateProgressCapsule(
+            title: AppLocalization.text(title),
+            symbol: model.productUpdateAvailable ? "arrow.down" : "arrow.clockwise",
+            phase: phase,
+            rippleID: history.availableVersion,
+            action: history.downloadPhase == .ready ? history.restartToUpdate : { model.checkForUpdates(manual: true) },
+            cancel: history.cancelDownload
+        )
+        .fixedSize()
     }
 
     private var updateStatusText: String {
+        if let version = model.updateHistory.availableVersion {
+            return AppLocalization.text("发现新版本 %@", version)
+        }
         if model.productUpdateAvailable { return "发现可用新版本" }
         return switch model.updateState {
         case .idle: "尚未检查更新"

@@ -107,7 +107,7 @@ export const ptBR = createCatalog({
       download: {
         name: 'Downloader',
         caption:
-          "Cole um link ou deixe o zisla identificá-lo no clipboard quando ativado. Escolha vídeo ou áudio e baixe para a pasta padrão ou outra de sua escolha. Links compatíveis exibem ícone de origem, progresso ao vivo e estado final. Escolha a pasta de downloads em Ajustes → Local de salvamento, separada de capturas e gravações. Links Bilibili baixam a parte selecionada. Gerencie os componentes em Ajustes → Componentes necessários e escolha atualizar diariamente os que já estão instalados. O componente oficial yt-dlp inclui imitação de navegador. O Zisla a verifica offline antes da instalação ou substituição; curl-impersonate não precisa ser instalado separadamente. Um proxy opcional atende downloads de mídia, solicitações de CLIs de IA e ferramentas gerenciadas.",
+          "Cole um link ou deixe o zisla identificá-lo no clipboard quando ativado. Escolha vídeo ou áudio e baixe para a pasta padrão ou outra de sua escolha. Links compatíveis exibem ícone de origem, progresso em porcentagem e uma animação de ondas ao concluir. Escolha a pasta de downloads em Ajustes → Local de salvamento, separada de capturas e gravações. Links Bilibili baixam a parte selecionada. Gerencie os componentes em Ajustes → Componentes necessários e escolha atualizar diariamente os que já estão instalados. O componente oficial yt-dlp inclui imitação de navegador. O Zisla a verifica offline antes da instalação ou substituição; curl-impersonate não precisa ser instalado separadamente. Um proxy opcional atende downloads de mídia, solicitações de CLIs de IA e ferramentas gerenciadas.",
         points: ['Modos vídeo / áudio', 'Pasta padrão ou personalizada', 'Origem e progresso ao vivo'],
       },
       agenda: {
@@ -185,7 +185,7 @@ export const ptBR = createCatalog({
       },
       permissions: {
         title: 'Permissões do sistema em um lugar',
-        description: "Veja os estados em Ajustes → Permissões, inicie pedidos compatíveis ou abra a página correspondente do sistema. O estado das permissões é atualizado após a concessão do acesso. Uma ajuda para arrastar o aplicativo facilita as permissões que exigem adicioná-lo.",
+        description: "Veja os estados em Ajustes → Permissões, inicie pedidos compatíveis ou abra a página correspondente do sistema. O estado das permissões é atualizado após a concessão do acesso. Uma ajuda para arrastar o aplicativo facilita as permissões que exigem adicioná-lo. O anel em Ajustes → Permissões mostra o número de permissões concedidas em relação ao total.",
         detail: "Estado das permissões · Pedidos e links",
       },
       imageTools: {
@@ -248,7 +248,7 @@ export const ptBR = createCatalog({
       },
       pet: {
         title: 'Mascote da ilha',
-        description: 'Escolha no catálogo ampliado de animais e personagens ou importe uma imagem, animação ou vídeo compatível com um nome próprio. Veja uma prévia dos mascotes e mantenha um fixo ou deixe o zisla sortear um da sua lista à meia-noite no horário local ou em um intervalo personalizado. Posicione o mascote em um lado da ilha e remova os importados nos Ajustes. Animações de até 30 segundos e arquivos de até 100 MB. Ao expandir a ilha em uma tela, os mascotes das outras telas permanecem no lugar.',
+        description: 'Escolha no catálogo ampliado de animais e personagens ou importe uma imagem, animação ou vídeo compatível com um nome próprio. Veja uma prévia dos mascotes e mantenha um fixo ou deixe o zisla sortear um da sua lista à meia-noite no horário local ou em um intervalo personalizado. Posicione o mascote em um lado da ilha e remova os importados nos Ajustes. Animações de até 30 segundos e arquivos de até 100 MB. Ao expandir a ilha em uma tela, os mascotes das outras telas permanecem no lugar. Veja a prévia do primeiro quadro antes de importar um mascote.',
         detail: 'Prévia e rotação aleatória · Importar imagens e vídeos · Remover mascotes personalizados',
       },
       lockScreen: {
@@ -586,7 +586,7 @@ export const ptBR = createCatalog({
     "preferencesTitle": "Preferências úteis",
     "preferences": [
       "Em Ajustes → Notificações e bem-estar, ative “Mostrar ilha quando inativa” para exibir uma ilha com o material escolhido para o estado recolhido no modo de recorte ou na posição da câmera quando não houver atividades. Desative a opção para ocultar a ilha inativa. Ilhas em posições personalizadas continuam visíveis. Se as telas usarem modos diferentes, o ajuste indica onde se aplica.",
-      "Em Ajustes → Pet, veja uma prévia dos mascotes integrados e importados. “Mascote fixo” mantém o mesmo mascote. A rotação aleatória inclui todos por padrão. Escolha quem participa em “Mascotes para o sorteio”. O sorteio ocorre à meia-noite no horário local. Em “Intervalo de troca”, escolha “Personalizado” para definir uma duração de 1 segundo a 99:59:59. O valor inicial é de 1 hora.",
+      "Em Ajustes → Pet, veja uma prévia dos mascotes integrados e importados. “Mascote fixo” mantém o mesmo mascote. A rotação aleatória inclui todos por padrão. Escolha quem participa em “Mascotes para o sorteio”. O sorteio ocorre à meia-noite no horário local. Em “Intervalo de troca”, escolha “Personalizado” para definir uma duração de 1 segundo a 99:59:59. O valor inicial é de 1 hora. Veja a prévia do primeiro quadro antes de importar um mascote.",
       "Ative agitar ao arrastar para revelar a prateleira. Notas de contexto usam sua própria tecla mantida.",
       "Escolha a saída de áudio na área de mídia e fonte automática ou player preferido nos Ajustes. Isso não atribui um dispositivo diferente a cada app.",
       "Sons e estatísticas do teclado são independentes e usam Monitoramento de Entrada. O mixer exige macOS 14.4+ e Gravação de Áudio do Sistema.",
@@ -605,7 +605,7 @@ export const ptBR = createCatalog({
     eyebrow: 'PRONTO QUANDO VOCÊ ESTIVER',
     title: 'Baixar zisla',
     copy:
-      'Para Macs com Apple Silicon. Versões, outras arquiteturas e checksums estão na página de releases. Após instalar, o Sparkle verifica a assinatura primeiro e depois baixa, instala e reinicia manual ou automaticamente conforme seus ajustes, e as atualizações mantêm as permissões já concedidas. Se uma versão não interessa, ignore-a e ela não será lembrada de novo. Leia as notas de versão antes da instalação e depois de reiniciar.',
+      'Para Macs com Apple Silicon. Versões, outras arquiteturas e checksums estão na página de releases. Após instalar, o Sparkle verifica a assinatura primeiro e depois baixa, instala e reinicia manual ou automaticamente conforme seus ajustes, e as atualizações mantêm as permissões já concedidas. Se uma versão não interessa, ignore-a e ela não será lembrada de novo. Ajustes → Feedback e atualizações reúne comentários, links do GitHub e Gitee, política de atualização, informações de versão e ações de atualização. A linha do tempo das notas nesta página mostra 3 versões por página, com o texto no idioma selecionado entre os 17 idiomas. Ao concluir uma atualização, aparece apenas um aviso breve; abra esta página para ler as notas, cuja janela não abre mais automaticamente ao iniciar. Clique em × para cancelar o download. Quando a atualização estiver pronta, escolha “Reiniciar para concluir a atualização”.',
     primaryCta: 'Baixar',
     primaryCtaAriaLabel: 'Baixar o zisla',
     releaseCta: 'Ver release',

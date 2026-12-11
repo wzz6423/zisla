@@ -34,12 +34,15 @@ struct ScreenRecordingStudioView: View {
                 .background(Color.black.opacity(0.05))
                 VStack(spacing: 0) {
                     if model.project != nil {
-                        Picker("", selection: $model.inspectorTab) {
-                            Label(AppLocalization.text("片段"), systemImage: "scissors").labelStyle(.iconOnly).tag(0)
-                            Label(AppLocalization.text("画面效果"), systemImage: "slider.horizontal.3").labelStyle(.iconOnly).tag(1)
-                            Label(AppLocalization.text("字幕"), systemImage: "captions.bubble").labelStyle(.iconOnly).tag(2)
-                            Label(AppLocalization.text("AI 剪辑"), systemImage: "sparkles").labelStyle(.iconOnly).tag(3)
-                        }.pickerStyle(.segmented).padding(12)
+                        IslandOutlinedPicker(
+                            selection: $model.inspectorTab,
+                            options: Array(0...3),
+                            title: { ["片段", "画面效果", "字幕", "AI 剪辑"][$0] },
+                            selectionID: "recording-inspector-tab",
+                            symbol: { ["scissors", "slider.horizontal.3", "captions.bubble", "sparkles"][$0] },
+                            fontSize: 10,
+                            width: 280
+                        ).padding(12)
                             .accessibilityIdentifier("screenRecording.inspectorTabs")
                         Divider()
                     }

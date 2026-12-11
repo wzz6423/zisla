@@ -5246,7 +5246,7 @@ struct ScreenshotEditorView: View {
                     annotationCornerRadiusSlider
                 } else {
                     Toggle(AppLocalization.text("保留左右标记"), isOn: $model.highlighterShowsMarkers)
-                        .toggleStyle(.checkbox)
+                        .toggleStyle(GlassCheckboxStyle())
                 }
                 smartRegionControl
             case .ellipse, .brush:
@@ -5256,14 +5256,16 @@ struct ScreenshotEditorView: View {
             case .arrow:
                 colorPicker()
                 Divider().frame(height: 24)
-                Picker(AppLocalization.text("样式"), selection: $model.arrowStyle) {
-                    ForEach(ScreenshotArrowStyle.allCases) { style in
-                        Label(AppLocalization.text(style.title), systemImage: style.symbol).tag(style)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .keepsIntrinsicWidth()
+                IslandOutlinedPicker(
+                    selection: $model.arrowStyle,
+                    options: ScreenshotArrowStyle.allCases,
+                    title: { AppLocalization.text($0.title) },
+                    selectionID: "screenshot-arrow-style",
+                    symbol: \.symbol,
+                    fontSize: 10,
+                    width: 142,
+                    height: 32
+                )
                 .help(AppLocalization.text("箭头样式：%@", AppLocalization.text(model.arrowStyle.title)))
                 Divider().frame(height: 24)
                 lineWidthSlider()
@@ -5499,14 +5501,16 @@ struct ScreenshotEditorView: View {
             set: { if !$0 { activeToolMenuID = nil } }
         ), arrowEdge: popoverEdge) {
             HStack(spacing: 10) {
-                Picker(AppLocalization.text("作用方式"), selection: $model.obscureShape) {
-                    ForEach(ScreenshotObscureShape.allCases) { shape in
-                        Label(AppLocalization.text(shape.title), systemImage: shape.symbol)
-                            .tag(shape)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                IslandOutlinedPicker(
+                    selection: $model.obscureShape,
+                    options: ScreenshotObscureShape.allCases,
+                    title: { AppLocalization.text($0.title) },
+                    selectionID: "screenshot-obscure-shape",
+                    symbol: \.symbol,
+                    fontSize: 10,
+                    width: 150,
+                    height: 32
+                )
                 .help(AppLocalization.text(model.obscureShape.title))
 
                 Divider().frame(height: 24)
@@ -5516,7 +5520,7 @@ struct ScreenshotEditorView: View {
                         Text(AppLocalization.text(effect.title)).tag(effect)
                     }
                 }
-                .pickerStyle(.menu)
+                .settingsGlassMenuPicker()
                 .labelsHidden()
                 .frame(width: 92)
 

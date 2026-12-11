@@ -64,8 +64,10 @@ struct PetSelectionView: View {
                                     else { draft.selectedIDs.remove(entry.id) }
                                 }
                             ))
-                            .toggleStyle(.checkbox)
+                            .toggleStyle(GlassCheckboxStyle(iconOnly: true))
                             .labelsHidden()
+                        } else {
+                            GlassChoiceMark(kind: .radio, selected: draft.previewID == entry.id)
                         }
                         Text(displayLabel(entry))
                         Spacer()

@@ -11,12 +11,18 @@ struct PermissionsSettingsView: View {
     }
 
     var body: some View {
-        PermissionListView(performAction: performAction, coordinator: coordinator, settingsOpenFailure: settingsOpenFailure)
-            .onAppear { coordinator.refresh() }
-            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                coordinator.refresh()
-            }
-            .onDisappear { coordinator.cancelCurrentRequest() }
+        VStack(alignment: .leading, spacing: 18) {
+            PermissionListView(
+                performAction: performAction,
+                coordinator: coordinator,
+                settingsOpenFailure: settingsOpenFailure
+            )
+        }
+        .onAppear { coordinator.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            coordinator.refresh()
+        }
+        .onDisappear { coordinator.cancelCurrentRequest() }
     }
 
     private func performAction(_ item: OnboardingPermissionItem) {

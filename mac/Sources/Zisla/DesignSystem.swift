@@ -447,6 +447,8 @@ struct IconButtonLabel: View {
     var burstToken = 0
 
     @State private var localHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         Image(systemName: symbol)
@@ -456,7 +458,7 @@ struct IconButtonLabel: View {
             )
             .skeuomorphicSymbolMotion(symbol, isHovered: isHovered || localHovered, burstToken: burstToken)
             .frame(width: size.dimension, height: size.dimension)
-            .background(backgroundFill, in: Circle())
+            .background { backgroundSurface }
             .clipShape(Circle())
             .contentShape(Circle())
             .clipped()
@@ -469,9 +471,21 @@ struct IconButtonLabel: View {
             }
     }
 
-    private var backgroundFill: Color {
-        guard isActive else { return showsInactiveBackground ? Color.fillControl : .clear }
-        return showsActiveBackground ? (activeColor ?? Color.accentColor).opacity(0.16) : .clear
+    @ViewBuilder
+    private var backgroundSurface: some View {
+        if isActive {
+            if showsActiveBackground {
+                Circle().fill((activeColor ?? Color.accentColor).opacity(0.16))
+            }
+        } else if showsInactiveBackground {
+            if reduceTransparency {
+                Circle().fill(Color.fillControl)
+            } else if #available(macOS 26, *) {
+                Color.clear.glassEffect(.regular.interactive(!reduceMotion), in: Circle())
+            } else {
+                Circle().fill(.thinMaterial)
+            }
+        }
     }
 }
 

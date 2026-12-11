@@ -27,7 +27,16 @@ extension VoiceInputHotkeyPreset {
     }
 }
 
-struct HotkeyRecorder: NSViewRepresentable {
+struct HotkeyRecorder: View {
+    @Binding var hotkey: VoiceInputHotkeyPreset?
+
+    var body: some View {
+        HotkeyRecorderRepresentable(hotkey: $hotkey)
+            .background { ControlGlassBackground(isCapsule: true) }
+    }
+}
+
+private struct HotkeyRecorderRepresentable: NSViewRepresentable {
     @Binding var hotkey: VoiceInputHotkeyPreset?
     @Environment(\.locale) private var locale
 
@@ -68,13 +77,13 @@ struct HotkeyRecorder: NSViewRepresentable {
 
     @MainActor
     final class Coordinator {
-        private var parent: HotkeyRecorder
+        private var parent: HotkeyRecorderRepresentable
 
-        init(_ parent: HotkeyRecorder) {
+        init(_ parent: HotkeyRecorderRepresentable) {
             self.parent = parent
         }
 
-        func update(_ parent: HotkeyRecorder) {
+        func update(_ parent: HotkeyRecorderRepresentable) {
             self.parent = parent
         }
 
@@ -122,7 +131,9 @@ final class HotkeyRecorderButton: NSButton {
         self.hotkey = hotkey
         self.locale = locale
         super.init(frame: .zero)
-        bezelStyle = .rounded
+        isBordered = false
+        focusRingType = .none
+        alignment = .center
         font = .monospacedSystemFont(ofSize: 10, weight: .medium)
         lineBreakMode = .byTruncatingTail
         updateTitle()
@@ -256,7 +267,7 @@ final class HotkeyRecorderButton: NSButton {
     /// instead of truncating inside it. The floor keeps every language that fits — Chinese included
     /// — on the field's original width.
     var settledWidth: CGFloat {
-        let bezelWidth = fittingSize.width - textWidth(title)
+        let bezelWidth = max(24, fittingSize.width - textWidth(title))
         let widest = [hotkey?.settingsDisplayName, loc("点击录制"), loc("按下组合键...")]
             .compactMap { $0 }
             .map(textWidth)

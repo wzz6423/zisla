@@ -110,7 +110,7 @@ export const fr: SiteContent = {
       download: {
         name: 'Téléchargeur',
         caption:
-          "Collez un lien ou laissez zisla repérer les liens du presse-papiers une fois l’option activée. Choisissez un format vidéo ou audio disponible et utilisez les Cookies d’un navigateur installé lorsqu’un téléchargement Douyin les nécessite. Enregistrez dans le dossier par défaut ou celui de votre choix, avec l’icône de la source, la progression en temps réel et l’état final. Choisissez le dossier de téléchargement dans Réglages → Emplacement de sauvegarde, indépendamment des captures et enregistrements. Les liens Bilibili téléchargent la partie choisie. Gérez les composants dans Réglages → Composants requis, avec la possibilité de mettre à jour chaque jour ceux déjà installés. Le composant officiel yt-dlp inclut l’imitation du navigateur. Zisla la vérifie hors ligne avant l’installation ou le remplacement ; aucune installation séparée de curl-impersonate n’est nécessaire. Un proxy facultatif prend en charge les téléchargements multimédias, les requêtes CLI IA et les outils gérés.",
+          "Collez un lien ou laissez zisla repérer les liens du presse-papiers une fois l’option activée. Choisissez un format vidéo ou audio disponible et utilisez les Cookies d’un navigateur installé lorsqu’un téléchargement Douyin les nécessite. Enregistrez dans le dossier par défaut ou celui de votre choix, avec l’icône de la source, la progression en pourcentage et une animation d’ondulation à la fin. Choisissez le dossier de téléchargement dans Réglages → Emplacement de sauvegarde, indépendamment des captures et enregistrements. Les liens Bilibili téléchargent la partie choisie. Gérez les composants dans Réglages → Composants requis, avec la possibilité de mettre à jour chaque jour ceux déjà installés. Le composant officiel yt-dlp inclut l’imitation du navigateur. Zisla la vérifie hors ligne avant l’installation ou le remplacement ; aucune installation séparée de curl-impersonate n’est nécessaire. Un proxy facultatif prend en charge les téléchargements multimédias, les requêtes CLI IA et les outils gérés.",
         points: [
           'Choisir les formats vidéo ou audio disponibles',
           'Cookies de navigateur pour Douyin',
@@ -203,7 +203,7 @@ export const fr: SiteContent = {
       },
       permissions: {
         title: 'Les autorisations au même endroit',
-        description: "Consultez les états dans Réglages → Autorisations, lancez les demandes prises en charge ou ouvrez la page système correspondante. L’état des autorisations se met à jour après l’octroi de l’accès. Une aide au glisser-déposer facilite l’ajout de l’application quand il est nécessaire.",
+        description: "Consultez les états dans Réglages → Autorisations, lancez les demandes prises en charge ou ouvrez la page système correspondante. L’état des autorisations se met à jour après l’octroi de l’accès. Une aide au glisser-déposer facilite l’ajout de l’application quand il est nécessaire. L’anneau dans Réglages → Autorisations indique le nombre d’autorisations accordées sur le total.",
         detail: "État des autorisations · Demandes et liens",
       },
       imageTools: {
@@ -267,7 +267,7 @@ export const fr: SiteContent = {
       pet: {
         title: 'Mascotte de l’île',
         description:
-          'Choisissez dans le catalogue enrichi d’animaux et de personnages, ou importez une image, une animation ou une vidéo compatible et nommez votre compagnon. Prévisualisez les compagnons et gardez-en un, ou laissez zisla en tirer un au sort parmi ceux de votre choix à minuit, heure locale, ou à intervalles personnalisés. Placez-le d’un côté de l’île et supprimez les compagnons importés dans les réglages. Animations de 30 secondes maximum, fichiers de 100 MB maximum. Quand vous déployez l’îlot sur un écran, les compagnons des autres écrans restent en place.',
+          'Choisissez dans le catalogue enrichi d’animaux et de personnages, ou importez une image, une animation ou une vidéo compatible et nommez votre compagnon. Prévisualisez les compagnons et gardez-en un, ou laissez zisla en tirer un au sort parmi ceux de votre choix à minuit, heure locale, ou à intervalles personnalisés. Placez-le d’un côté de l’île et supprimez les compagnons importés dans les réglages. Animations de 30 secondes maximum, fichiers de 100 MB maximum. Quand vous déployez l’îlot sur un écran, les compagnons des autres écrans restent en place. Consultez l’aperçu de la première image avant d’importer un compagnon.',
         detail: 'Aperçu et rotation aléatoire · Import d’images et vidéos · Suppression des compagnons personnalisés',
       },
       lockScreen: {
@@ -608,7 +608,7 @@ export const fr: SiteContent = {
     "preferencesTitle": "Préférences utiles",
     "preferences": [
       "Dans Réglages → Notifications et bien-être, activez « Afficher l’îlot au repos » pour afficher un îlot avec le matériau replié choisi en mode encoche ou à la position de la caméra en l’absence d’activité. Désactivez l’option pour masquer l’îlot au repos. Les îlots en position personnalisée restent visibles. Si les écrans utilisent des modes différents, le réglage indique les écrans concernés.",
-      "Dans Réglages → Compagnon, prévisualisez les compagnons intégrés ou importés. « Compagnon fixe » conserve le même compagnon. La rotation aléatoire inclut tous les compagnons par défaut. Limitez la sélection dans « Compagnons du tirage ». Le tirage a lieu à minuit, heure locale. Pour fixer une durée entre 1 seconde et 99:59:59, choisissez « Personnalisé » sous « Intervalle de rotation ». La durée initiale est de 1 heure.",
+      "Dans Réglages → Compagnon, prévisualisez les compagnons intégrés ou importés. « Compagnon fixe » conserve le même compagnon. La rotation aléatoire inclut tous les compagnons par défaut. Limitez la sélection dans « Compagnons du tirage ». Le tirage a lieu à minuit, heure locale. Pour fixer une durée entre 1 seconde et 99:59:59, choisissez « Personnalisé » sous « Intervalle de rotation ». La durée initiale est de 1 heure. Consultez l’aperçu de la première image avant d’importer un compagnon.",
       "Activez le dépôt par secousse dans Réglages. Les notes de contexte utilisent leur propre touche maintenue.",
       "Choisissez la sortie audio dans la zone média, puis la source automatique ou le lecteur préféré dans Réglages. Ce choix ne répartit pas les applications entre appareils.",
       "Sons et statistiques clavier ont des interrupteurs distincts et utilisent Surveillance de l’entrée. Le mélangeur nécessite macOS 14.4+ et Enregistrement audio système.",
@@ -626,7 +626,7 @@ export const fr: SiteContent = {
   download: {
     eyebrow: 'DISPONIBLE QUAND VOUS VOULEZ',
     title: 'Télécharger zisla',
-    copy: 'Pour les Mac Apple silicon. Versions, autres architectures et sommes de contrôle sont sur la page de publication. Après installation, zisla peut chercher les nouvelles versions sur le canal choisi : Sparkle vérifie d’abord la signature, puis télécharge, installe et redémarre manuellement ou automatiquement selon vos réglages, et les mises à jour conservent les permissions déjà accordées. Les réglages de mise à jour proposent aussi un lien direct vers les issues GitHub pour vos retours. Si une version ne vous concerne pas, ignorez-la : zisla ne la rappellera plus. Consultez les notes de version avant l’installation et après le redémarrage.',
+    copy: 'Pour les Mac Apple silicon. Versions, autres architectures et sommes de contrôle sont sur la page de publication. Après installation, zisla peut chercher les nouvelles versions sur le canal choisi : Sparkle vérifie d’abord la signature, puis télécharge, installe et redémarre manuellement ou automatiquement selon vos réglages, et les mises à jour conservent les permissions déjà accordées. Si une version ne vous concerne pas, ignorez-la : zisla ne la rappellera plus. Réglages → Retours et mises à jour réunit les retours, les liens GitHub et Gitee, la politique de mise à jour, les informations de version et les actions de mise à jour. La chronologie des notes sur cette page affiche 3 versions par page, avec le texte dans la langue choisie parmi les 17 langues. Une mise à jour terminée affiche une brève notification ; ouvrez cette page pour lire les notes, sans ouverture automatique de leur fenêtre au démarrage. Cliquez sur × pour annuler le téléchargement. Une fois la mise à jour prête, sélectionnez « Redémarrer pour terminer la mise à jour ».',
     primaryCta: 'Télécharger',
     primaryCtaAriaLabel: 'Télécharger',
     releaseCta: 'Voir la publication',

@@ -13,7 +13,7 @@ struct ImageToolsRecognitionResultsView: View {
         VStack(alignment: .leading, spacing: 12) {
             if !model.results.isEmpty {
                 Button(AppLocalization.text("导出全部文字")) { exportTexts() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SettingsTintedButtonStyle())
                     .disabled(model.isProcessing)
                 ForEach(model.results) { result in
                     VStack(alignment: .leading, spacing: 10) {
@@ -31,7 +31,7 @@ struct ImageToolsRecognitionResultsView: View {
                             HStack { exportButtons(result) }
                             VStack(alignment: .leading) { exportButtons(result) }
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(SettingsTintedButtonStyle())
                         .disabled(model.isProcessing)
                     }
                     .padding(12)

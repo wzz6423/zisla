@@ -26,6 +26,7 @@ struct SettingsTintedBackground: View {
 }
 
 struct SettingsTintedButtonStyle: ButtonStyle {
+    var selected = false
     @Environment(\.controlSize) private var controlSize
     @Environment(\.isEnabled) private var isEnabled
 
@@ -33,10 +34,23 @@ struct SettingsTintedButtonStyle: ButtonStyle {
         PressableStyle(hoverScale: 1.018, pressedScale: 0.965)
             .makeBody(configuration: configuration)
             .font(.system(size: controlSize == .small ? 11 : 13, weight: .medium))
-            .foregroundStyle(Color.accentColor)
-            .padding(.horizontal, 9)
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 11)
             .frame(height: SettingsControlMetrics.height(for: controlSize == .small ? .small : .regular))
-            .background(SettingsTintedBackground())
+            .background { ControlGlassBackground(isCapsule: true, selected: selected) }
+            .opacity(isEnabled ? 1 : 0.5)
+    }
+}
+
+struct SettingsGlassTextFieldStyle: TextFieldStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func _body(configuration: TextField<Self._Label>) -> some View {
+        configuration
+            .textFieldStyle(.plain)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background { ControlGlassBackground(cornerRadius: 6) }
             .opacity(isEnabled ? 1 : 0.5)
     }
 }
