@@ -23,6 +23,7 @@ struct IslandRootView: View {
     @StateObject private var cleanupPanelPresentation = SystemCleanupPanelPresentationState()
     @StateObject private var historyPanelPresentation = SystemMetricsHistoryPanelPresentationState()
     @State private var mailSelection = MailSelection()
+    @State private var wasExpanded = false
 
     private var islandLayoutStyle: IslandLayoutStyle {
         model.islandScreenLayout?.style ?? settingsStore.settings.islandLayoutStyle
@@ -353,9 +354,9 @@ struct IslandRootView: View {
                     panelSize: panelSize,
                     alignment: islandContainerAlignment,
                     offsetX: notchCenterOffsetX,
-                    // Avoid animating from the full module size down to a compact notice or voice
-                    // row while collapsed; compact reveals should grow out of the collapsed pill.
-                    animation: isIslandCollapsed ? nil : ZislaMotion.surfaceResize
+                    // Only animate surface resizes while already expanded (e.g. module switches),
+                    // avoiding two-stage expand/collapse jumps when compact notices are active.
+                    animation: (!isIslandCollapsed && wasExpanded) ? ZislaMotion.surfaceResize : nil
                 ))
                 .environment(\.colorScheme, .dark)
                 .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
@@ -419,6 +420,12 @@ struct IslandRootView: View {
         .clipped()
         .ignoresSafeArea(edges: .top)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: showsTransferHints)
+        .onAppear {
+            wasExpanded = !isIslandCollapsed
+        }
+        .onChange(of: isIslandCollapsed) { _, collapsed in
+            wasExpanded = !collapsed
+        }
     }
 
     private var isIslandToolPresented: Bool {

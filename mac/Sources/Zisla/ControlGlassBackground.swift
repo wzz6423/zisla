@@ -30,8 +30,7 @@ struct ControlGlassBackground: View {
             } else if visualStyle == .transparent, #available(macOS 26, *) {
                 Color.clear.glassEffect(.regular.interactive(!reduceMotion), in: shape)
             } else {
-                shape.fill(.thinMaterial)
-                shape.stroke(Color.primary.opacity(dark ? 0.14 : 0.10), lineWidth: 0.5)
+                shape.fill(Color.fillControl)
             }
             if selected {
                 shape.fill(Color.accentColor.opacity(dark ? 0.18 : 0.11))

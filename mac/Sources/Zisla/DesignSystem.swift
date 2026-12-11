@@ -484,10 +484,7 @@ struct IconButtonLabel: View {
             } else if visualStyle == .transparent, #available(macOS 26, *) {
                 Color.clear.glassEffect(.regular.interactive(!reduceMotion), in: Circle())
             } else {
-                Circle().fill(.thinMaterial)
-                    .overlay {
-                        Circle().stroke(Color.primary.opacity(0.14), lineWidth: 0.5)
-                    }
+                Circle().fill(Color.fillControl)
             }
         }
     }
