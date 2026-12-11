@@ -13,6 +13,8 @@ final class UpdateHistoryStore: ObservableObject {
     @Published private(set) var installedVersion: String?
     @Published private(set) var downloadFraction: Double?
     @Published private(set) var downloadPhase: DownloadPhase = .idle
+    private(set) var cancelDownload: (() -> Void)?
+    private(set) var restartToUpdate: (() -> Void)?
 
     private var expectedBytes: UInt64 = 0
     private var receivedBytes: Double = 0
@@ -39,13 +41,14 @@ final class UpdateHistoryStore: ObservableObject {
         merge(release, parsedNotes: Self.notes(from: notes.markdown))
     }
 
-    func beginDownload() {
+    func beginDownload(cancel: (() -> Void)? = nil) {
         resetDownload()
+        cancelDownload = cancel
         downloadPhase = .downloading
     }
 
     func setExpectedLength(_ expectedLength: UInt64) {
-        if downloadPhase == .idle { downloadPhase = .downloading }
+        guard downloadPhase == .downloading else { return }
         expectedBytes = expectedLength
         downloadFraction = expectedLength > 0
             ? min(1, receivedBytes / Double(expectedLength))
@@ -53,7 +56,6 @@ final class UpdateHistoryStore: ObservableObject {
     }
 
     func receiveDownloaded(bytes: UInt64) {
-        if downloadPhase == .idle { downloadPhase = .downloading }
         guard downloadPhase == .downloading else { return }
         receivedBytes += Double(bytes)
         guard expectedBytes > 0 else {
@@ -64,16 +66,21 @@ final class UpdateHistoryStore: ObservableObject {
     }
 
     func beginExtracting() {
+        cancelDownload = nil
         downloadPhase = .extracting
         downloadFraction = 1
     }
 
-    func markDownloadReady() {
+    func markDownloadReady(restart: @escaping () -> Void) {
+        cancelDownload = nil
+        restartToUpdate = restart
         downloadPhase = .ready
         downloadFraction = 1
     }
 
     func resetDownload() {
+        cancelDownload = nil
+        restartToUpdate = nil
         expectedBytes = 0
         receivedBytes = 0
         downloadFraction = nil
@@ -84,6 +91,13 @@ final class UpdateHistoryStore: ObservableObject {
         availableVersion = nil
         resetDownload()
     }
+
+    #if DEBUG
+        func resetPreview() {
+            releases.removeAll { $0.id == "0.0.0-debug" }
+            clearAvailable()
+        }
+    #endif
 
     @discardableResult
     private func merge(_ release: UpdateRelease, parsedNotes: [String]) -> String {
@@ -188,7 +202,7 @@ struct UpdateHistorySection: View {
                 )
             }
 
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 16) {
                 ForEach(visibleReleases) { release in
                     UpdateHistoryRow(
                         release: release,
@@ -278,8 +292,9 @@ private struct UpdateHistoryRow: View {
                 HStack(spacing: 7) {
                     Text("v\(release.id)")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
-                    if isNew { badge("新", color: .accentColor) }
-                    if isInstalled { badge("已安装", color: .zislaSuccess) }
+                        .accessibilityValue(Text(verbatim: isNew
+                            ? AppLocalization.string("新", language: language)
+                            : (isInstalled ? AppLocalization.string("已安装", language: language) : "")))
                     Spacer(minLength: 4)
                     if !release.date.isEmpty {
                         Text(release.date)
@@ -353,14 +368,5 @@ private struct UpdateHistoryRow: View {
         }
         .frame(width: 16, height: 16)
         .accessibilityHidden(true)
-    }
-
-    private func badge(_ key: String, color: Color) -> some View {
-        AppLocalizedText(key)
-            .font(.system(size: 8, weight: .bold))
-            .foregroundStyle(color)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 2)
-            .background(color.opacity(0.13), in: Capsule())
     }
 }

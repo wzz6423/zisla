@@ -2798,11 +2798,17 @@
 "onboarding.introduction.title" = "zisla kennenlernen";
 "onboarding.introduction.body" = "Häufig benötigte Informationen und Werkzeuge sind jederzeit griffbereit.";
 "onboarding.feature.island.title" = "Ihr Alltagshelfer am oberen Bildschirmrand";
-"onboarding.feature.island.body" = "Sehen Sie Medien, Kalender und Systemstatus in der Dynamic Island.";
+"onboarding.feature.island.body" = "Medienwiedergabe, Kalender, Wetter, Mail und Systemstatus direkt in der Dynamic Island im Blick behalten.";
 "onboarding.feature.tools.title" = "Alltagswerkzeuge, sofort einsatzbereit";
-"onboarding.feature.tools.body" = "Greifen Sie schnell auf Zwischenablage, Screenshots, temporäre Dateiablage und Fokuswerkzeuge zu.";
+"onboarding.feature.tools.body" = "Zwischenablageverlauf, sequenzielles Einfügen, Dateiablage und Schnellaktionen sofort nach dem Kopieren nutzen.";
 "onboarding.feature.ai.title" = "Sich natürlicher ausdrücken und Informationen verarbeiten";
-"onboarding.feature.ai.body" = "Reduzieren Sie wiederkehrende Aufgaben mit Spracheingabe und KI-Werkzeugen.";
+"onboarding.feature.ai.body" = "Per globalem Kurzbefehl diktieren, Texte automatisch ordnen und AI-CLIs, Skills sowie lokale Modelle verwalten.";
+"onboarding.feature.capture.title" = "Screenshots, Anheften & Bildschirmaufnahme";
+"onboarding.feature.capture.body" = "Bildschirmfotos erstellen, am Desktop anheften, Bildschirm aufnehmen, Untertitel erzeugen und direkt exportieren.";
+"onboarding.feature.media.title" = "Lokale Datei- & Medienwerkzeuge";
+"onboarding.feature.media.body" = "PDFs zusammenführen, teilen oder konvertieren sowie Bilder und Audiodateien direkt lokal bearbeiten.";
+"onboarding.feature.companion.title" = "Desktop-Begleiter & Systempflege";
+"onboarding.feature.companion.body" = "Haustiere und Tastaturklänge anpassen sowie tägliche Briefings, Erinnerungen und geplante Bereinigung nutzen.";
 "onboarding.permissions.title" = "Berechtigungen für benötigte Funktionen aktivieren";
 "onboarding.permissions.body" = "Erlauben Sie den Zugriff jetzt oder schließen Sie die Einrichtung später in den Einstellungen ab. Funktionen ohne Berechtigung sind bis dahin nicht verfügbar.";
 "onboarding.permission.accessibility.title" = "Bedienungshilfen";
@@ -4128,3 +4134,4 @@
 "新" = "Neu";
 "已更新至 %@，可在反馈与更新中查看更新日志" = "Auf %@ aktualisiert. Versionshinweise unter „Feedback & Updates“.";
 "第 %ld 页，共 %ld 页" = "Seite %ld von %ld";
+"重启以完成升级" = "Zum Abschließen des Updates neu starten";

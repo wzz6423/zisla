@@ -29,8 +29,6 @@ struct PDFToolsModuleView: View {
     @State private var metadataAuthor = ""
     @State private var isProcessing = false
     @State private var statusMessage: String?
-    @State private var hoveredOperation: PDFToolOperation?
-    @Namespace private var operationSelectionNamespace
 
     private let pdfService = PDFProcessingService()
 
@@ -54,64 +52,33 @@ struct PDFToolsModuleView: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .controlSize(.regular)
-        .textFieldStyle(.roundedBorder)
+        .textFieldStyle(SettingsGlassTextFieldStyle())
     }
 
     private var operationList: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ForEach(PDFToolOperation.allCases) { item in
-                Button {
-                    if reduceMotion {
+        ToolOperationSidebarList(
+            items: Array(PDFToolOperation.allCases),
+            selection: operation,
+            title: \.title,
+            symbol: \.symbol,
+            detail: \.detail,
+            anchor: { .pdfOperation($0) },
+            onSelect: { item in
+                if reduceMotion {
+                    operation = item
+                } else {
+                    withAnimation(ZislaMotion.selection) {
                         operation = item
-                    } else {
-                        withAnimation(ZislaMotion.selection) {
-                            operation = item
-                        }
-                    }
-                    inputURLs = []
-                    inputSummary = ""
-                    statusMessage = nil
-                    // A password entered for encryption must not silently pre-fill the password-removal field.
-                    password = ""
-                    ownerPassword = ""
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: item.symbol)
-                            .skeuomorphicSymbolMotion(item.symbol)
-                        Text(AppLocalization.text(item.title))
-                    }
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(operation == item ? Color.accentColor : Color.primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(minHeight: 36)
-                    .padding(.horizontal, 10)
-                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .background {
-                        if operation == item {
-                            SettingsTintedBackground(cornerRadius: 8)
-                                .matchedGeometryEffect(
-                                    id: "pdf-tool-operation-selection",
-                                    in: operationSelectionNamespace
-                                )
-                        }
-                    }
-                    .skeuomorphicHoverGroup()
-                }
-                .buttonStyle(PressableStyle(hoverScale: 1.018, pressedScale: 0.965))
-                .accessibilityAddTraits(operation == item ? .isSelected : [])
-                .settingsSearchAnchor(.pdfOperation(item))
-                .onHover { isHovering in
-                    if isHovering {
-                        hoveredOperation = item
-                    } else if hoveredOperation == item {
-                        hoveredOperation = nil
                     }
                 }
-                .zIndex(hoveredOperation == item ? 1 : 0)
-                .help(AppLocalization.text(item.detail))
+                inputURLs = []
+                inputSummary = ""
+                statusMessage = nil
+                // A password entered for encryption must not silently pre-fill the password-removal field.
+                password = ""
+                ownerPassword = ""
             }
-        }
-        .animation(reduceMotion ? nil : ZislaMotion.selection, value: operation)
+        )
     }
 
     private var header: some View {
@@ -141,7 +108,7 @@ struct PDFToolsModuleView: View {
             Button(AppLocalization.text(inputURLs.isEmpty ? operation.inputButtonTitle : "重新选择")) {
                 chooseInputs()
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(SettingsTintedButtonStyle())
             .disabled(isProcessing)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -166,7 +133,7 @@ struct PDFToolsModuleView: View {
                     AppLocalizedText("180 度").tag(180)
                     AppLocalizedText("逆时针 90 度").tag(270)
                 }
-                .pickerStyle(.menu)
+                .settingsGlassMenuPicker()
                 .labelsHidden()
             case .watermark:
                 ImageWatermarkControls(options: $watermarkOptions, draft: watermarkDraft, imageContentTypes: [.image])

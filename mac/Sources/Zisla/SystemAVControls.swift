@@ -246,8 +246,10 @@ final class SystemAVControls: ObservableObject {
         update(\.input, to: !suspended && settings.microphoneMuteEnabled ? hardware.readInput() : nil)
         if let hud, case .microphoneMuted(let muted) = hud.value,
            input?.isMuted != muted || previousInputID != input?.deviceID { clearHUD() }
+        let microphoneMuted = (input ?? (settings.microphoneNoticeEnabled ? hardware.readInput() : nil))?.isMuted == true
         refreshUsage(.camera, enabled: !suspended && settings.cameraNoticeEnabled, read: hardware.cameraInUse)
-        refreshUsage(.microphone, enabled: !suspended && settings.microphoneNoticeEnabled, read: hardware.microphoneInUse)
+        refreshUsage(.microphone, enabled: !suspended && settings.microphoneNoticeEnabled && !microphoneMuted,
+                     read: hardware.microphoneInUse)
         refreshMicrophoneMeter()
         if !suspended, settings.keyboardBacklightHUDEnabled {
             let level = hardware.keyboardBacklight()
@@ -397,6 +399,8 @@ final class SystemAVControls: ObservableObject {
             return false
         }
         update(\.input, to: after)
+        refreshUsage(.microphone, enabled: !suspended && settings.microphoneNoticeEnabled && !after.isMuted,
+                     read: hardware.microphoneInUse)
         refreshMicrophoneMeter()
         controlFailed = false
         if presentExpandedMicrophoneFeedback?(after.isMuted) == true {

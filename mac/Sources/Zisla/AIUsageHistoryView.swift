@@ -200,7 +200,7 @@ struct AIUsageHistorySettingsActions: View {
                 if controller.isLoading || controller.isBusy { ProgressView().controlSize(.small) }
                 if controller.action == .export { Button(AppLocalization.text("取消")) { controller.cancelExport() } }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(SettingsTintedButtonStyle())
             .controlSize(.small)
             if case let .failed(message) = controller.loadState {
                 Text(message).font(.system(size: 11)).foregroundStyle(.red)
@@ -248,12 +248,14 @@ struct AIUsageHistoryContent: View {
             .controlSize(.small)
             HStack {
                 Text(AppLocalization.string("时间范围", locale: locale)).font(.system(size: 11)).foregroundStyle(.secondary)
-                Picker("", selection: $range) {
-                    ForEach([SystemMetricsHistoryRange.week, .month, .all], id: \.self) { range in
-                        Text(AppLocalization.string(range.titleKey, locale: locale)).tag(range)
-                    }
-                }
-                .labelsHidden().pickerStyle(.segmented).frame(width: 280)
+                IslandOutlinedPicker(
+                    selection: $range,
+                    options: [.week, .month, .all],
+                    title: { AppLocalization.string($0.titleKey, locale: locale) },
+                    selectionID: "ai-usage-history-range",
+                    fontSize: 10,
+                    width: 280
+                )
                 Spacer()
                 IconButton(symbol: "arrow.clockwise", help: AppLocalization.string("刷新", locale: locale), size: .compact) {
                     Task { await controller.load() }

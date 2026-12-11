@@ -10,6 +10,40 @@ import ZislaKit
 @MainActor
 struct PetSpriteRenderingTests {
     @Test
+    func importPreviewScansFromDitheredMonochromeToTheTransparentFirstFrame() async throws {
+        let size = CGSize(width: 320, height: 160)
+        let original = try image(size: size)
+        let source = try #require(original.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let scan = await PetImportScan(image: source, reduceMotion: false)
+        func bitmap(_ scan: PetImportScan, at progress: CGFloat) throws -> NSBitmapImageRep {
+            let renderer = ImageRenderer(content: scan.image(at: progress).frame(width: size.width, height: size.height))
+            return NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        }
+        func sample(_ bitmap: NSBitmapImageRep, _ x: Int, _ y: Int) throws -> NSColor {
+            try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+        }
+
+        let start = try bitmap(scan, at: 0)
+        let shades = try (0..<80).map { x in try sample(start, x, 16).redComponent }
+        #expect(shades.contains { $0 < 0.05 })
+        #expect(shades.contains { $0 > 0.95 })
+
+        let middle = try bitmap(scan, at: 0.55)
+        let top = try sample(middle, 32, 16)
+        let bottom = try sample(middle, 32, 144)
+        #expect(top.redComponent - top.greenComponent > 0.7)
+        #expect(abs(bottom.redComponent - bottom.greenComponent) < 0.01)
+        #expect(try sample(middle, 160, 80).alphaComponent == 0)
+
+        let reduced = await PetImportScan(image: source, reduceMotion: true)
+        for still in try [bitmap(scan, at: 1), bitmap(reduced, at: 0)] {
+            try expectAspect(still, viewport: size, sourceSize: size)
+            let pixel = try sample(still, 32, 144)
+            #expect(pixel.redComponent - pixel.greenComponent > 0.7)
+        }
+    }
+
+    @Test
     func settingsPreviewKeepsTheDisplayedSpriteUntilThePetChanges() async throws {
         let files = FileManager.default
         let directory = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)

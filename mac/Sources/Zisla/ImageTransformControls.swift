@@ -12,7 +12,7 @@ struct ImageTransformControls: View {
                     AppLocalizedText(rotation.title).tag(rotation)
                 }
             }
-            .pickerStyle(.menu)
+            .settingsGlassMenuPicker()
             Toggle(AppLocalization.text("水平镜像"), isOn: $options.flipHorizontal)
             Toggle(AppLocalization.text("垂直镜像"), isOn: $options.flipVertical)
         }

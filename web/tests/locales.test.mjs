@@ -1270,6 +1270,8 @@ test('feedback, update history and completion guidance match current behavior in
     ), 'utf8');
     const label = localization.match(/^"反馈与更新" = "([^"]+)";/m)?.[1];
     assert.ok(label && authored.download.copy.includes(label), `${locale}: uses the app's feedback and updates label`);
+    const restartLabel = localization.match(/^"重启以完成升级" = "([^"]+)";/m)?.[1];
+    assert.ok(restartLabel && authored.download.copy.includes(restartLabel), `${locale}: uses the app's restart action`);
     const guidance = authored.download.copy.slice(authored.download.copy.indexOf(label));
     const root = ['en', 'zh-Hans'].includes(locale) ? '' : `docs/locales/${locale}/`;
     const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';

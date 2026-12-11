@@ -34,6 +34,9 @@ final class ScreenshotEditorWindowController: NSWindowController {
     var isPinnedPresentation = false
 }
 
+@MainActor
+final class CommandPaletteWindow: NSPanel {}
+
 nonisolated(unsafe) var windowInfo: [[String: Any]]?
 nonisolated(unsafe) var accessibilityQueries = 0
 func CGWindowListCopyWindowInfo(_ options: CGWindowListOption, _ relativeWindow: CGWindowID) -> CFArray? {

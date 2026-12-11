@@ -2,71 +2,13 @@ import SwiftUI
 import ZislaCore
 import ZislaKit
 
-/// Compact completion summary for the onboarding and settings permission lists.
-struct PermissionProgressRing: View {
-    @ObservedObject var coordinator: OnboardingPermissionCoordinator
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var granted: Int {
-        coordinator.permissions.filter { $0.status == .granted }.count
-    }
-
-    private var fraction: Double {
-        guard !coordinator.permissions.isEmpty else { return 0 }
-        return Double(granted) / Double(coordinator.permissions.count)
-    }
-
-    var body: some View {
-        VStack(spacing: 5) {
-            ProgressRing(
-                progress: fraction,
-                tint: fraction == 1 ? .zislaSuccess : .accentColor,
-                lineWidth: 3,
-                size: 46
-            )
-            Text("\(granted)/\(coordinator.permissions.count)")
-                .font(.system(size: 9, weight: .semibold, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .contentTransition(.numericText())
-        }
-        .animation(reduceMotion ? nil : ZislaMotion.selection, value: granted)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            AppLocalization.text("已授权") + " \(granted)/\(coordinator.permissions.count)"
-        )
-    }
-}
-
-/// Determinate progress ring used by onboarding permissions and import flows.
-struct ProgressRing: View {
-    var progress: Double
-    var tint: Color = .accentColor
-    var lineWidth: CGFloat = 3
-    var size: CGFloat = 32
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var fraction: Double { min(max(progress, 0), 1) }
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .stroke(tint.opacity(0.14), lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: max(0.0001, fraction))
-                .stroke(
-                    AngularGradient(
-                        colors: [tint.opacity(0.55), tint],
-                        center: .center,
-                        startAngle: .degrees(-90),
-                        endAngle: .degrees(270)
-                    ),
-                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
-                )
-                .rotationEffect(.degrees(-90))
-                .animation(reduceMotion ? nil : ZislaMotion.selection, value: fraction)
-        }
-        .frame(width: size, height: size)
+struct CompletionCheckmark: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.width * 0.29, y: rect.height * 0.51))
+        path.addLine(to: CGPoint(x: rect.width * 0.45, y: rect.height * 0.66))
+        path.addLine(to: CGPoint(x: rect.width * 0.72, y: rect.height * 0.36))
+        return path
     }
 }
 

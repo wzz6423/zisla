@@ -57,6 +57,51 @@ private final class OnboardingViewFixture {
 
 @MainActor
 struct FirstLaunchOnboardingViewTests {
+    @Test
+    func stepProgressFollowsForwardBackAndSkippedIntroduction() {
+        let fake = OnboardingViewFixture()
+        let session = fake.session()
+        defer { session.close() }
+
+        #expect(FirstLaunchOnboardingView.stepProgress(for: session.page) == 0.25)
+        session.advance()
+        #expect(FirstLaunchOnboardingView.stepProgress(for: session.page) == 0.5)
+        session.skipIntroduction()
+        #expect(FirstLaunchOnboardingView.stepProgress(for: session.page) == 0.75)
+        session.advance()
+        #expect(FirstLaunchOnboardingView.stepProgress(for: session.page) == 1)
+        session.back()
+        #expect(FirstLaunchOnboardingView.stepProgress(for: session.page) == 0.75)
+        #expect(fake.requests.isEmpty)
+    }
+
+    @Test func pageTransitionDirectionFollowsNavigationOrder() {
+        #expect(
+            FirstLaunchOnboardingView.transitionDirection(from: .greeting, to: .permissions) == 1
+        )
+        #expect(
+            FirstLaunchOnboardingView.transitionDirection(from: .ready, to: .introduction) == -1
+        )
+        #expect(
+            FirstLaunchOnboardingView.transitionDirection(from: .permissions, to: .permissions) == 1
+        )
+    }
+
+    @Test func pageTransitionAccentFadesAndStopsForReduceMotion() {
+        #expect(
+            FirstLaunchOnboardingView.transitionAccentOpacity(progress: 0, reduceMotion: false) == 1
+        )
+        #expect(
+            FirstLaunchOnboardingView.transitionAccentOpacity(progress: 0.5, reduceMotion: false) == 0.5
+        )
+        #expect(
+            FirstLaunchOnboardingView.transitionAccentOpacity(progress: 1, reduceMotion: false) == 0
+        )
+        #expect(
+            FirstLaunchOnboardingView.transitionAccentOpacity(progress: 0, reduceMotion: true) == 0
+        )
+    }
+
     #if DEBUG
         @Test
         func motionPreviewGrantsPermissionsInMemoryAndRetainsThemOnRefresh() throws {

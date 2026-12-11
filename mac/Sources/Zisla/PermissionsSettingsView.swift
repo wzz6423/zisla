@@ -12,13 +12,11 @@ struct PermissionsSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .center) {
-                AppLocalizedText("权限")
-                    .font(.system(size: 15, weight: .semibold))
-                Spacer()
-                PermissionProgressRing(coordinator: coordinator)
-            }
-            PermissionListView(performAction: performAction, coordinator: coordinator, settingsOpenFailure: settingsOpenFailure)
+            PermissionListView(
+                performAction: performAction,
+                coordinator: coordinator,
+                settingsOpenFailure: settingsOpenFailure
+            )
         }
         .onAppear { coordinator.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in

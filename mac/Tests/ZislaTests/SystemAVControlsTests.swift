@@ -529,6 +529,30 @@ struct SystemAVControlsTests {
     }
 
     @Test
+    func mutedMicrophoneDoesNotTriggerOrKeepMicrophoneUsageNotice() {
+        let fake = AVFixture()
+        let service = fake.service()
+        var changes = [String]()
+        service.onUsageChange = { use, active in
+            changes.append("\(use.id):\(active)")
+        }
+        var settings = SystemAVControlSettings(enabled: false)
+        settings.microphoneMuteEnabled = true
+        settings.microphoneNoticeEnabled = true
+        fake.microphoneInUse = true
+        fake.microphone = SystemAVInputMute(deviceID: 12, isMuted: true, canSetMute: true)
+        service.configure(settings)
+        #expect(changes.isEmpty)
+
+        fake.microphone = SystemAVInputMute(deviceID: 12, isMuted: false, canSetMute: true)
+        service.refresh()
+        #expect(changes == ["system-av-microphone-in-use:true"])
+
+        #expect(service.toggleMicrophone())
+        #expect(changes == ["system-av-microphone-in-use:true", "system-av-microphone-in-use:false"])
+    }
+
+    @Test
     func collapsedAndExpandedLayoutsKeepAVisibleMeterOutsideTheNotch() {
         let frame = CGRect(x: 0, y: 0, width: 1440, height: 900)
         let screen = ScreenSnapshot(

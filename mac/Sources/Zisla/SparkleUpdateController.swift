@@ -261,6 +261,7 @@ class SparkleStandardUserDriver: SPUStandardUserDriver {
     private let historyStore: UpdateHistoryStore?
     private var releaseNotesWindow: UpdateReleaseNotesWindowController?
     private var releaseNotesModel: UpdateReleaseNotesModel?
+    private var activeReplyID: UUID?
     var feedPreference: UpdateFeedPreference = .giteeFirst
     var onUpdaterErrorPresented: ((Error) -> Void)?
 
@@ -278,6 +279,17 @@ class SparkleStandardUserDriver: SPUStandardUserDriver {
         self.releaseNotesStore = releaseNotesStore ?? UpdateReleaseNotesStore()
         self.historyStore = historyStore
         super.init(hostBundle: hostBundle, delegate: nil)
+    }
+
+    override func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {
+        // Settings displays check progress inline in UpdateProgressCapsule instead of a separate Sparkle dialog.
+    }
+
+    override func showUpdateNotFoundWithError(
+        _ error: Error,
+        acknowledgement: @escaping () -> Void
+    ) {
+        acknowledgement()
     }
 
     override func showUpdateFound(
@@ -327,11 +339,9 @@ class SparkleStandardUserDriver: SPUStandardUserDriver {
     }
 
     override func showDownloadInitiated(cancellation: @escaping () -> Void) {
-        historyStore?.beginDownload()
-        super.showDownloadInitiated { [weak self] in
-            self?.historyStore?.resetDownload()
-            cancellation()
-        }
+        let cancel = sharedReply { (_: Void) in cancellation() }
+        historyStore?.beginDownload { cancel(()) }
+        super.showDownloadInitiated { cancel(()) }
     }
 
     override func showDownloadDidReceiveExpectedContentLength(_ expectedContentLength: UInt64) {
@@ -345,13 +355,28 @@ class SparkleStandardUserDriver: SPUStandardUserDriver {
     }
 
     override func showDownloadDidStartExtractingUpdate() {
+        activeReplyID = nil
         historyStore?.beginExtracting()
         super.showDownloadDidStartExtractingUpdate()
     }
 
     override func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
-        historyStore?.markDownloadReady()
-        super.showReady(toInstallAndRelaunch: reply)
+        let respond = sharedReply(reply)
+        historyStore?.markDownloadReady { respond(.install) }
+        super.showReady(toInstallAndRelaunch: respond)
+    }
+
+    // Settings and Sparkle can both answer the same prompt. A stale control must never
+    // cancel a later transfer or restart the app after the user chose to defer.
+    private func sharedReply<Choice>(_ reply: @escaping (Choice) -> Void) -> (Choice) -> Void {
+        let id = UUID()
+        activeReplyID = id
+        return { [weak self] choice in
+            guard let self, activeReplyID == id else { return }
+            activeReplyID = nil
+            historyStore?.resetDownload()
+            reply(choice)
+        }
     }
 
     override func showUpdateInFocus() {
@@ -363,6 +388,7 @@ class SparkleStandardUserDriver: SPUStandardUserDriver {
     }
 
     override func dismissUpdateInstallation() {
+        activeReplyID = nil
         historyStore?.resetDownload()
         releaseNotesWindow?.dismiss()
         releaseNotesWindow = nil
@@ -379,6 +405,7 @@ class SparkleStandardUserDriver: SPUStandardUserDriver {
     }
 
     func clearAvailableUpdate() {
+        activeReplyID = nil
         historyStore?.clearAvailable()
     }
 
@@ -386,6 +413,7 @@ class SparkleStandardUserDriver: SPUStandardUserDriver {
         _ error: Error,
         acknowledgement: @escaping () -> Void
     ) {
+        activeReplyID = nil
         historyStore?.resetDownload()
         if shouldSuppressUpdaterError() {
             acknowledgement()

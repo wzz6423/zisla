@@ -9,7 +9,7 @@ struct PetImportView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var name: String
     @State private var isImporting = false
-    @State private var preview: CGImage?
+    @State private var preview: PetImportScan?
     @State private var isPreviewLoading = true
     @State private var errorMessage: String?
 
@@ -23,21 +23,15 @@ struct PetImportView: View {
         VStack(alignment: .leading, spacing: 18) {
             AppLocalizedText("导入宠物")
                 .font(.headline)
-            HStack(alignment: .top, spacing: 18) {
-                previewPane
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(sourceURL.lastPathComponent)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .foregroundStyle(.secondary)
-                    TextField(AppLocalization.text("宠物名称"), text: $name)
-                        .textFieldStyle(.roundedBorder)
-                        .disabled(isImporting)
-                    AppLocalizedText("支持图片和视频，动画最长 30 秒，文件最大 100 MB。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            previewPane
+            VStack(alignment: .leading, spacing: 8) {
+                TextField(AppLocalization.text("宠物名称"), text: $name)
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(isImporting)
+                AppLocalizedText("支持图片和视频，动画最长 30 秒，文件最大 100 MB。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let errorMessage {
                 Text(errorMessage)
@@ -62,43 +56,52 @@ struct PetImportView: View {
         .frame(width: 480)
         .interactiveDismissDisabled(isImporting)
         .task {
-            let image = try? await PetMediaImporter.previewImage(from: sourceURL)
-            guard !Task.isCancelled else { return }
-            preview = image
+            if let image = try? await PetMediaImporter.previewImage(from: sourceURL) {
+                let scan = await PetImportScan(image: image, reduceMotion: reduceMotion)
+                guard !Task.isCancelled else { return }
+                preview = scan
+            }
             isPreviewLoading = false
         }
     }
 
     private var previewPane: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.primary.opacity(0.05))
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.6)
-            if let preview {
-                Image(decorative: preview, scale: 1)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .padding(6)
-                    .transition(reduceMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
-            } else if isPreviewLoading {
-                ProgressView()
-                    .controlSize(.small)
-            } else {
-                Image(systemName: "photo")
-                    .foregroundStyle(.secondary)
-            }
-            if isImporting {
-                Color.black.opacity(0.18)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                SpinningProgressRing(lineWidth: 3, size: 42)
-            }
+        KeyframeAnimator(initialValue: CGFloat.zero, trigger: preview != nil) { progress in
+            previewCard(progress: reduceMotion && preview != nil ? 1 : progress)
+        } keyframes: { _ in
+            LinearKeyframe(1, duration: reduceMotion ? 0 : 2.4)
         }
-        .frame(width: 132, height: 132)
-        .animation(reduceMotion ? nil : ZislaMotion.selection, value: preview != nil)
-        .animation(reduceMotion ? nil : ZislaMotion.selection, value: isImporting)
-        .accessibilityHidden(true)
+    }
+
+    private func previewCard(progress: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ZStack {
+                Color.primary.opacity(0.045)
+                if let preview {
+                    preview.image(at: progress)
+                } else if isPreviewLoading {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: "photo").foregroundStyle(.secondary)
+                }
+            }
+            .frame(height: 242)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .accessibilityHidden(true)
+            Text(verbatim: sourceURL.lastPathComponent)
+                .font(.system(.callout, design: .monospaced, weight: .medium))
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Capsule()
+                .fill(Color.primary.opacity(0.1))
+                .overlay(alignment: .leading) {
+                    Capsule().fill(Color.primary.opacity(0.75)).scaleEffect(x: progress, anchor: .leading)
+                }
+                .frame(height: 4)
+                .accessibilityHidden(true)
+        }
+        .padding(12)
+        .background(Color.fillControl, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private func importPet() {

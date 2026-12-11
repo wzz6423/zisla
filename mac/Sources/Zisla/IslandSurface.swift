@@ -155,26 +155,30 @@ struct IslandSurface<Content: View>: View {
     }
 
     var body: some View {
-        ZStack(alignment: .top) {
-            unifiedSurface
-                .allowsHitTesting(false)
-            content()
-                .environment(\.layoutDirection, layoutDirection)
-            if maskIsCollapsed, let resultSweep {
-                if layoutStyle == .pill {
-                    let frame = collapsedFrame ?? CGRect(
-                        x: (expandedSize.width - collapsedSize.width) / 2,
-                        y: 0, width: collapsedSize.width, height: collapsedSize.height
-                    )
-                    AIResultSweepOverlay(controller: resultSweep, edge: edge)
-                        .frame(width: frame.width, height: frame.height)
-                        .position(x: frame.midX, y: frame.midY)
-                } else {
-                    AIResultSweepOverlay(controller: resultSweep, edge: edge)
+        // Lay out the surface from the animated parent frame and place module content in an overlay
+        // so a taller destination page never expands the mask before the height spring runs.
+        unifiedSurface
+            .allowsHitTesting(false)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: edge == .bottom ? .bottom : .top) {
+                content()
+                    .environment(\.layoutDirection, layoutDirection)
+            }
+            .overlay(alignment: .top) {
+                if maskIsCollapsed, let resultSweep {
+                    if layoutStyle == .pill {
+                        let frame = collapsedFrame ?? CGRect(
+                            x: (expandedSize.width - collapsedSize.width) / 2,
+                            y: 0, width: collapsedSize.width, height: collapsedSize.height
+                        )
+                        AIResultSweepOverlay(controller: resultSweep, edge: edge)
+                            .frame(width: frame.width, height: frame.height)
+                            .position(x: frame.midX, y: frame.midY)
+                    } else {
+                        AIResultSweepOverlay(controller: resultSweep, edge: edge)
+                    }
                 }
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Keeps the mask's layout size fixed, redrawing only the outline within its canvas — if the
         // mask view's frame changes during animation, SwiftUI/AppKit layout interpolation briefly shifts the outline leftward.
         .mask {

@@ -43,6 +43,7 @@ struct SystemMonitorMenuBarSettingsView: View {
                             }
                         }
                         .labelsHidden()
+                        .settingsGlassMenuPicker()
                         .controlSize(.regular)
                         .fixedSize()
                     }
@@ -70,6 +71,7 @@ struct SystemMonitorMenuBarSettingsView: View {
                                     }
                                 }
                                 .controlSize(.regular)
+                                .settingsGlassMenuPicker()
                                 .accessibilityIdentifier("system-monitor-row-\(rowIndex)-metric-\(metricIndex)")
                             }
                         }
@@ -98,6 +100,7 @@ struct SystemMonitorMenuBarSettingsView: View {
                             }
                         }
                         .labelsHidden()
+                        .settingsGlassMenuPicker()
                         .controlSize(.regular)
                     }
                     Toggle(isOn: $settingsStore.settings.systemMonitorMenuBarCombinedIconAppearance.showsBatteryPercentage) {
@@ -129,6 +132,7 @@ struct SystemMonitorMenuBarSettingsView: View {
                             }
                         }
                         .labelsHidden()
+                        .settingsGlassMenuPicker()
                         .controlSize(.regular)
                     }
                     HStack {
@@ -140,6 +144,7 @@ struct SystemMonitorMenuBarSettingsView: View {
                             }
                         }
                         .labelsHidden()
+                        .settingsGlassMenuPicker()
                         .controlSize(.regular)
                     }
                     HStack {

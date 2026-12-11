@@ -13,6 +13,14 @@ public enum ClipboardPasteQueueShortcutAction: String, CaseIterable, Identifiabl
         }
     }
 
+    public var symbol: String {
+        switch self {
+        case .toggleCollection: "tray.and.arrow.down"
+        case .pasteNext: "doc.on.clipboard"
+        case .clear: "trash"
+        }
+    }
+
     public var keyPath: WritableKeyPath<FeatureSettings, VoiceInputHotkeyPreset?> {
         switch self {
         case .toggleCollection: \.clipboardPasteQueueToggleHotkey

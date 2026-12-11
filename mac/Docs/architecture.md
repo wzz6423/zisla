@@ -86,8 +86,9 @@ A task succeeds only when the exit code is 0, the output path exists, and the re
 
 ## Update and onboarding motion previews
 
-- Run `ZISLA_DEBUG_MOTION=updates make update` from the repository root. Open Settings → Feedback & Updates. Check for an update to reveal the sample release, then start a simulated download to see the percentage and completion ripple.
-- Run `ZISLA_DEBUG_MOTION=onboarding make update` to open the onboarding permissions page. Click a grant button to animate the ring with an in-memory permission change.
+- Run `ZISLA_DEBUG_MOTION=updates make update` from the repository root. In Settings → Feedback & Updates, check for an update. A blue wave crosses the button when the sample release appears and again when the simulated download is ready. Click × to cancel or “Restart to finish updating” to reset the preview. Neither action installs software or restarts the app.
+- Run `ZISLA_DEBUG_MOTION=onboarding make update` to open the permissions page. Each simulated grant lights a segment of the green semicircular progress ring. Page changes use a short blue step highlight; Reduce Motion keeps the final page still. After the last grant, the arc reaches the top and the x/xx counter reaches the total. Permissions change only in memory.
+- To preview the import animation, choose a local image, GIF or video in Settings → Pet. The first frame resolves from a dot pattern into a full-color preview. Cancel to leave the library unchanged.
 - Run `make update` to return to normal behavior.
 
 ## Update checks and downloads

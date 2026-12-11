@@ -292,42 +292,74 @@ struct SettingsSidebar: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var sectionSelectionNamespace
+    @State private var focusPulse = SettingsSidebarFocusPulse()
 
-    private var visibleSections: [SettingsSection] {
-        SettingsSection.allCases.filter { $0.isVisible(settings: settings) }
+    private struct SelectionBounds: PreferenceKey {
+        static var defaultValue: Anchor<CGRect>? { nil }
+        static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+            value = nextValue() ?? value
+        }
     }
 
     var body: some View {
+        let selection = input.selection
+        let raised = focusPulse.isRaised && !reduceMotion
+        let focus = SettingsSidebarFocus(visible: SettingsSection.allCases.filter { $0.isVisible(settings: settings) },
+                                         selection: raised ? selection : nil)
         VStack(alignment: .leading, spacing: 0) {
             settingsSearchField
+                .padding(.trailing, 12)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     ForEach(SettingsSectionGroup.allCases) { group in
-                        let sections = visibleSections.filter { $0.group == group }
-                        if !sections.isEmpty {
+                        if let sections = focus.groups[group] {
                             VStack(alignment: .leading, spacing: 5) {
                                 AppLocalizedText(group.title)
                                     .font(.system(size: 11, weight: .medium))
                                     .foregroundStyle(.secondary)
                                     .padding(.horizontal, 10)
                                     .padding(.bottom, 2)
+                                    .blur(radius: raised ? 1.6 : 0)
+                                    .opacity(raised ? 0.56 : 1)
                                 ForEach(sections) { section in
-                                    sidebarButton(section)
+                                    sidebarButton(section, depth: focus.depth(of: section))
                                 }
                             }
                         }
                     }
                 }
                 .padding(.vertical, 4)
-                .padding(.trailing, 20)
-                .background(SidebarDocumentWidth().frame(width: 0, height: 0))
+                .padding(.trailing, 6)
+                .background(
+                    SidebarDocumentWidth(scrollersHidden: raised) { offset in
+                        focusPulse.observeScrollOffset(offset)
+                    }
+                    .frame(width: 0, height: 0)
+                )
+                .animation(reduceMotion ? nil : .smooth(duration: raised ? 0.18 : 0.36), value: raised)
             }
+            .coordinateSpace(name: "settings-sidebar-scroll")
             .scrollIndicators(.visible)
-            .thinScrollChrome(visibleWhenScrollable: true, softensEdges: true)
+            .thinScrollChrome(visibleWhenScrollable: true, scrollerStyle: .overlay, softensEdges: true)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .backgroundPreferenceValue(SelectionBounds.self) { anchor in
+                if raised, let anchor {
+                    GeometryReader { geometry in
+                        let row = geometry[anchor]
+                        SettingsSidebarSelection(raised: raised, glowColor: selection.iconColor)
+                            .frame(width: geometry.size.width, height: row.height)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .position(x: geometry.size.width / 2, y: row.midY)
+                            .animation(raised ? ZislaMotion.selection : nil, value: selection)
+                            .animation(reduceMotion ? nil : .smooth(duration: raised ? 0.32 : 0.56), value: raised)
+                    }
+                    .clipped()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
             .padding(.top, 18)
-            .animation(reduceMotion ? nil : ZislaMotion.selection, value: input.selection)
 
             Spacer(minLength: 12)
 
@@ -360,15 +392,19 @@ struct SettingsSidebar: View {
                 .accessibilityLabel(AppLocalization.string("退出应用", locale: locale))
             }
             .frame(maxWidth: .infinity)
+            .padding(.trailing, 12)
         }
-        .padding(12)
+        .padding(.leading, 12)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .background(Color.primary.opacity(colorScheme == .dark ? 0.035 : 0.025))
     }
 
-    private func sidebarButton(_ section: SettingsSection) -> some View {
-        Button {
+    private func sidebarButton(_ section: SettingsSection, depth: CGFloat) -> some View {
+        let selected = input.selection == section
+        return Button {
+            focusPulse.select(reduceMotion: reduceMotion)
             onSelect(section)
         } label: {
             HStack(spacing: 10) {
@@ -389,54 +425,23 @@ struct SettingsSidebar: View {
             .skeuomorphicHoverGroup()
         }
         .buttonStyle(PressableStyle(hoverScale: 1.018, pressedScale: 0.965))
-        .foregroundStyle(input.selection == section ? Color.accentColor : Color.primary)
+        .foregroundStyle(selected ? Color.accentColor : Color.primary)
         .background {
-            if input.selection == section {
-                SettingsTintedBackground(cornerRadius: 8)
-                    .overlay {
-                        MotionFocusLens(cornerRadius: 8)
-                            .opacity(0.16)
-                    }
-                    .id(section)
-                    .matchedGeometryEffect(id: "settings-section-selection", in: sectionSelectionNamespace)
+            if selected && !focusPulse.isRaised {
+                SettingsSelectionGlass(
+                    shape: RoundedRectangle(cornerRadius: 8, style: .continuous),
+                    showsShadow: false,
+                    selected: true,
+                    glowColor: section.iconColor
+                )
             }
         }
+        .blur(radius: depth * 2.9)
+        .opacity(1 - depth * 0.46)
+        .animation(selected || reduceMotion ? nil : ZislaMotion.selection, value: selected)
+        .anchorPreference(key: SelectionBounds.self, value: .bounds) { selected ? $0 : nil }
         .accessibilityLabel(AppLocalization.format("%@设置", locale: locale, [AppLocalization.string(section.title, locale: locale)]))
-        .accessibilityAddTraits(input.selection == section ? .isSelected : [])
-    }
-
-    private struct SidebarDocumentWidth: NSViewRepresentable {
-        func makeNSView(context: Context) -> Marker { Marker() }
-        func updateNSView(_ view: Marker, context: Context) { view.updateWidthConstraint() }
-
-        final class Marker: NSView {
-            private var widthConstraint: NSLayoutConstraint?
-            private var previousAutoresizingMaskTranslation = false
-
-            override func viewDidMoveToWindow() {
-                super.viewDidMoveToWindow()
-                updateWidthConstraint()
-            }
-
-            func updateWidthConstraint() {
-                let scroll = window == nil ? nil : enclosingScrollView
-                let document = scroll?.documentView
-                let clip = scroll?.contentView
-                guard widthConstraint?.firstItem !== document || widthConstraint?.secondItem !== clip else { return }
-
-                if let previous = widthConstraint?.firstItem as? NSView {
-                    widthConstraint?.isActive = false
-                    previous.translatesAutoresizingMaskIntoConstraints = previousAutoresizingMaskTranslation
-                }
-                widthConstraint = nil
-                guard let document, let clip else { return }
-                // The legacy scrollbar occupies part of SwiftUI's proposed document width.
-                previousAutoresizingMaskTranslation = document.translatesAutoresizingMaskIntoConstraints
-                document.translatesAutoresizingMaskIntoConstraints = false
-                widthConstraint = document.widthAnchor.constraint(equalTo: clip.widthAnchor)
-                widthConstraint?.isActive = true
-            }
-        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var settingsSearchField: some View {
@@ -466,13 +471,9 @@ struct SettingsSidebar: View {
             }
         }
         .font(.system(size: 13))
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 12)
         .frame(height: 34)
-        .background(Color.fillControl, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
-        }
+        .background { ControlGlassBackground(isCapsule: true) }
     }
 }
 
@@ -628,6 +629,125 @@ enum VoiceSettingsPage: String, CaseIterable, Identifiable {
         switch self {
         case .settings: "语音设置"
         case .history: "语音记录"
+        }
+    }
+}
+
+struct SidebarDocumentWidth: NSViewRepresentable {
+    let scrollersHidden: Bool
+    let onScrollOffset: (CGFloat) -> Void
+
+    func makeNSView(context: Context) -> Marker {
+        let marker = Marker()
+        marker.scrollersHidden = scrollersHidden
+        marker.onScrollOffset = onScrollOffset
+        return marker
+    }
+
+    func updateNSView(_ view: Marker, context: Context) {
+        view.scrollersHidden = scrollersHidden
+        view.onScrollOffset = onScrollOffset
+        view.scheduleUpdate()
+    }
+
+    static func dismantleNSView(_ view: Marker, coordinator: ()) {
+        view.tearDown()
+    }
+
+    final class Marker: NSView {
+        var scrollersHidden = false
+        var onScrollOffset: ((CGFloat) -> Void)?
+        private weak var configuredScroller: NSScroller?
+        private weak var observedClipView: NSClipView?
+        private var boundsObserver: NSObjectProtocol?
+        private var originalScrollerAlpha: CGFloat = 1
+        private var widthConstraint: NSLayoutConstraint?
+        private var previousAutoresizingMaskTranslation = false
+        private var updateScheduled = false
+        private var isTornDown = false
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            scheduleUpdate()
+        }
+
+        func scheduleUpdate() {
+            guard !isTornDown, !updateScheduled else { return }
+            updateScheduled = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self, !isTornDown else { return }
+                self.updateScheduled = false
+                self.updateWidthConstraint()
+            }
+        }
+
+        func updateWidthConstraint() {
+            let scroll = window == nil ? nil : enclosingScrollView
+            let document = scroll?.documentView
+            let clip = scroll?.contentView
+            let scroller = scroll?.verticalScroller
+            if configuredScroller !== scroller {
+                restoreScrollerAlpha()
+                configuredScroller = scroller
+                originalScrollerAlpha = scroller?.alphaValue ?? 1
+            }
+            scroller?.alphaValue = scrollersHidden ? 0 : originalScrollerAlpha
+            observeClipView(clip)
+            guard widthConstraint?.firstItem !== document || widthConstraint?.secondItem !== clip else { return }
+
+            if let previous = widthConstraint?.firstItem as? NSView {
+                widthConstraint?.isActive = false
+                previous.translatesAutoresizingMaskIntoConstraints = previousAutoresizingMaskTranslation
+            }
+            widthConstraint = nil
+            guard let document, let clip else { return }
+            // The legacy scrollbar occupies part of SwiftUI's proposed document width.
+            previousAutoresizingMaskTranslation = document.translatesAutoresizingMaskIntoConstraints
+            document.translatesAutoresizingMaskIntoConstraints = false
+            widthConstraint = document.widthAnchor.constraint(equalTo: clip.widthAnchor)
+            widthConstraint?.isActive = true
+        }
+
+        private func observeClipView(_ clip: NSClipView?) {
+            guard observedClipView !== clip else { return }
+            if let boundsObserver {
+                NotificationCenter.default.removeObserver(boundsObserver)
+                self.boundsObserver = nil
+            }
+            observedClipView = clip
+            guard let clip else { return }
+            clip.postsBoundsChangedNotifications = true
+            boundsObserver = NotificationCenter.default.addObserver(
+                forName: NSView.boundsDidChangeNotification,
+                object: clip,
+                queue: .main
+            ) { [weak self, weak clip] _ in
+                Task { @MainActor [weak self, weak clip] in
+                    guard let self, let clip, observedClipView === clip else { return }
+                    onScrollOffset?(clip.bounds.origin.y)
+                }
+            }
+        }
+
+        func tearDown() {
+            isTornDown = true
+            onScrollOffset = nil
+            if let boundsObserver {
+                NotificationCenter.default.removeObserver(boundsObserver)
+                self.boundsObserver = nil
+            }
+            observedClipView = nil
+            restoreScrollerAlpha()
+            if let document = widthConstraint?.firstItem as? NSView {
+                widthConstraint?.isActive = false
+                document.translatesAutoresizingMaskIntoConstraints = previousAutoresizingMaskTranslation
+            }
+            widthConstraint = nil
+        }
+
+        func restoreScrollerAlpha() {
+            configuredScroller?.alphaValue = originalScrollerAlpha
+            configuredScroller = nil
         }
     }
 }

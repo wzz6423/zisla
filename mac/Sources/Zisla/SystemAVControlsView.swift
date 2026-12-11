@@ -481,16 +481,15 @@ struct SystemAVSettingsView: View {
             HStack {
                 AppLocalizedText("显示样式")
                 Spacer()
-                Picker(selection: $settingsStore.settings.systemAVControls.hudStyle) {
-                    ForEach(SystemAVHUDStyle.allCases, id: \.self) { style in
-                        AppLocalizedText(style.titleKey).tag(style)
-                    }
-                } label: {
-                    AppLocalizedText("显示样式")
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .fixedSize()
+                IslandOutlinedPicker(
+                    selection: $settingsStore.settings.systemAVControls.hudStyle,
+                    options: SystemAVHUDStyle.allCases,
+                    title: { AppLocalization.text($0.titleKey) },
+                    selectionID: "system-av-hud-style",
+                    fontSize: 10,
+                    width: 180,
+                    height: 32
+                )
             }
             .settingsSearchAnchor(.row(AppLocalization.string("显示样式", locale: locale)))
         }

@@ -10,6 +10,115 @@ import ZislaKit
 @Suite(.serialized)
 struct PermissionsSettingsViewTests {
     @Test
+    func permissionArcRotatesOneStepPerGrantAndReachesTheRightEdge() {
+        let bounds = CGRect(x: 0, y: 0, width: 320, height: 640)
+        let arc = PermissionProgressArcGeometry.arcRect(in: bounds)
+        #expect(arc.midX == bounds.maxX)
+        #expect(arc.midY == bounds.midY)
+        #expect(arc.minX >= 0)
+        #expect(arc.minY >= 0 && arc.maxY <= bounds.maxY)
+        for granted in 0..<15 {
+            let before = PermissionProgressArcGeometry.rotation(grantedCount: granted)
+            let after = PermissionProgressArcGeometry.rotation(grantedCount: granted + 1)
+            #expect(after - before == 90)
+        }
+    }
+
+    @Test(arguments: [0, 1, 7, 15], [false, true])
+    func permissionArcKeepsOnlyItsUpperHalfSegmentGreen(granted: Int, reduceMotion: Bool) throws {
+        let size = CGSize(width: 320, height: 640)
+        let renderer = ImageRenderer(content: PermissionProgressArc(grantedCount: granted, totalCount: 15, locale: AppLanguage.english.locale)
+            .frame(width: size.width, height: size.height)
+            .environment(\.colorScheme, .light)
+            .environment(\._accessibilityReduceMotion, reduceMotion))
+        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        let arc = PermissionProgressArcGeometry.arcRect(in: CGRect(origin: .zero, size: size))
+        func color(at degrees: CGFloat) throws -> NSColor {
+            let angle = degrees * .pi / 180
+            let x = Int((arc.midX + cos(angle) * arc.width / 2).rounded())
+            let y = Int((arc.midY + sin(angle) * arc.height / 2).rounded())
+            return try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+        }
+        for angle: CGFloat in [110, 180] {
+            let gray = try color(at: angle)
+            #expect(abs(gray.redComponent - gray.greenComponent) < 0.05)
+            #expect(gray.alphaComponent > 0)
+        }
+        let upper = try color(at: 250)
+        if granted == 0 {
+            #expect(abs(upper.redComponent - upper.greenComponent) < 0.05)
+        } else {
+            #expect(upper.greenComponent - upper.redComponent > 0.15)
+        }
+        #expect(try color(at: 135).alphaComponent < 0.05)
+        #expect(try color(at: 225).alphaComponent < 0.05)
+    }
+
+    @Test
+    func grantedPermissionsMoveBehindPendingPermissionsWithoutReorderingEitherGroup() async throws {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        fixture.statuses[.camera] = .granted
+        await fixture.layout()
+        let first = PermissionListView.orderedPermissions(fixture.coordinator.permissions, grantedOrder: [.camera])
+        #expect(first.suffix(1).map(\.id) == [.camera])
+        fixture.statuses[.accessibility] = .granted
+        fixture.coordinator.refresh()
+        await fixture.layout()
+        let second = PermissionListView.orderedPermissions(
+            fixture.coordinator.permissions,
+            grantedOrder: [.camera, .accessibility]
+        )
+        #expect(second.suffix(2).map(\.id) == [.camera, .accessibility])
+        fixture.statuses[.camera] = .denied
+        fixture.coordinator.refresh()
+        await fixture.layout()
+        let revoked = PermissionListView.orderedPermissions(
+            fixture.coordinator.permissions,
+            grantedOrder: [.camera, .accessibility]
+        )
+        let cameraIndex = try #require(revoked.firstIndex { $0.id == .camera })
+        let accessibilityIndex = try #require(revoked.firstIndex { $0.id == .accessibility })
+        #expect(cameraIndex < accessibilityIndex)
+        #expect(fixture.requests.isEmpty && fixture.opened.isEmpty)
+    }
+
+    @Test
+    func settingsPermissionsHaveNoProgressArcAndCenterGrantedStatusAtTheRight() async throws {
+        let fixture = Fixture(size: CGSize(width: 640, height: 3000))
+        defer { fixture.close() }
+        fixture.statuses[.microphone] = .granted
+        await fixture.layout()
+        #expect(fixture.accessibilityObject(identifier: "permission-progress-gauge") == nil)
+        let card = try #require(fixture.accessibilityFrame(identifier: "permission-card-microphone"))
+        let status = try #require(fixture.accessibilityFrame(identifier: "permission-status-microphone"))
+        #expect(abs(card.midY - status.midY) <= 2)
+        #expect(card.maxX - status.maxX <= 20)
+        #expect(fixture.button(.microphone) == nil)
+        #expect(fixture.requests.isEmpty && fixture.opened.isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func onboardingProgressArcUsesAvailableRightSideAndKeepsCounter(reduceMotion: Bool) async throws {
+        let fixture = Fixture(onboardingLayout: true, reduceMotion: reduceMotion, size: CGSize(width: 960, height: 640))
+        defer { fixture.close() }
+        fixture.statuses[.microphone] = .granted
+        fixture.statuses[.camera] = .granted
+        await fixture.layout()
+
+        let gauge = try #require(fixture.accessibilityObject(identifier: "permission-progress-gauge"))
+        let frame = try #require(fixture.accessibilityFrame(identifier: "permission-progress-gauge"))
+        #expect(frame.width >= 260, "The onboarding left semicircle must span its right-side radius")
+        #expect(frame.height >= 500, "The onboarding arc must stretch beside the scrollable list")
+        #expect((gauge.value(forKey: "accessibilityLabel") as? String)?.hasSuffix("2/\(OnboardingPermissionID.allCases.count)") == true)
+        let scroll = try #require(fixture.views().compactMap { $0 as? NSScrollView }.first)
+        let document = try #require(scroll.documentView)
+        #expect(document.frame.width <= scroll.contentView.bounds.width + 1)
+        #expect(!scroll.hasHorizontalScroller)
+        #expect(fixture.requests.isEmpty && fixture.opened.isEmpty)
+    }
+
+    @Test
     func openingAndReturningRefreshStatusWithoutRequestingAccess() async throws {
         let fixture = Fixture()
         defer { fixture.close() }
@@ -28,23 +137,6 @@ struct PermissionsSettingsViewTests {
         #expect(fixture.status(.microphone) == .denied)
         #expect(fixture.button(.microphone) != nil)
         #expect(fixture.button(.camera) == nil)
-        #expect(fixture.requests.isEmpty && fixture.opened.isEmpty)
-    }
-
-    @Test
-    func progressRingTracksAuthorizationChangesAfterReturningFromSettings() async {
-        let fixture = Fixture()
-        defer { fixture.close() }
-        fixture.statuses[.microphone] = .granted
-        fixture.statuses[.camera] = .granted
-        await fixture.layout()
-        #expect(fixture.displayedText().contains { $0.hasSuffix("2/\(OnboardingPermissionID.allCases.count)") })
-
-        fixture.statuses[.microphone] = .denied
-        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
-        await fixture.layout()
-
-        #expect(fixture.displayedText().contains { $0.hasSuffix("1/\(OnboardingPermissionID.allCases.count)") })
         #expect(fixture.requests.isEmpty && fixture.opened.isEmpty)
     }
 
@@ -222,13 +314,25 @@ struct PermissionsSettingsViewTests {
         @ObservedObject var input: Input
         let coordinator: OnboardingPermissionCoordinator
         let language: AppLanguage
+        let onboardingLayout: Bool
+        let reduceMotion: Bool
 
         var body: some View {
-            SettingsSearchScrollView(target: input.target, resetID: "") {
-                if input.visible { PermissionsSettingsView(coordinator: coordinator) }
+            Group {
+                if onboardingLayout {
+                    PermissionProgressSection(coordinator: coordinator, performAction: { _ in }, scrollsList: true) {
+                        AppLocalizedText("onboarding.permissions.title")
+                    }
+                    .onAppear { coordinator.refresh() }
+                } else {
+                    SettingsSearchScrollView(target: input.target, resetID: "") {
+                        if input.visible { PermissionsSettingsView(coordinator: coordinator) }
+                    }
+                }
             }
             .environment(\.locale, language.locale)
             .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
+            .environment(\._accessibilityReduceMotion, reduceMotion)
         }
     }
 
@@ -257,14 +361,22 @@ struct PermissionsSettingsViewTests {
             openSettings: { [unowned self] url in self.opened.append(url); return self.canOpenSettings }
         ))
 
-        init(language: AppLanguage = .english) {
+        init(
+            language: AppLanguage = .english,
+            onboardingLayout: Bool = false,
+            reduceMotion: Bool = false,
+            size: CGSize = CGSize(width: 640, height: 600)
+        ) {
             releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
             window = NSPanel(
-                contentRect: NSRect(x: -100_000, y: -100_000, width: 640, height: 600),
+                contentRect: NSRect(x: -100_000, y: -100_000, width: size.width, height: size.height),
                 styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
             )
             window.isReleasedWhenClosed = false
-            let hosting = NSHostingView(rootView: Host(input: input, coordinator: coordinator, language: language))
+            let hosting = NSHostingView(rootView: Host(
+                input: input, coordinator: coordinator, language: language,
+                onboardingLayout: onboardingLayout, reduceMotion: reduceMotion
+            ))
             hosting.sizingOptions = []
             host = hosting
             window.contentView = host
@@ -322,6 +434,18 @@ struct PermissionsSettingsViewTests {
                     return object.value(forKey: key) as? String
                 }
             }
+        }
+
+        func accessibilityObject(identifier: String) -> NSObject? {
+            accessibilityObjects().first { object in
+                object.responds(to: NSSelectorFromString("accessibilityIdentifier"))
+                    && object.value(forKey: "accessibilityIdentifier") as? String == identifier
+            }
+        }
+
+        func accessibilityFrame(identifier: String) -> CGRect? {
+            (accessibilityObject(identifier: identifier)?
+                .value(forKey: "accessibilityFrame") as? NSValue)?.rectValue
         }
 
         func accessibilityObjects() -> [NSObject] {

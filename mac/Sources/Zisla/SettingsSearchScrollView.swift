@@ -50,6 +50,7 @@ struct SettingsSearchScrollView<Content: View>: View {
     let target: SettingsSearchAnchor?
     let resetID: String
     var scrollsContent = true
+    var scrollerStyle: NSScroller.Style = .legacy
     @ViewBuilder var content: () -> Content
 
     @ViewBuilder
@@ -69,7 +70,8 @@ struct SettingsSearchScrollView<Content: View>: View {
                     .coordinateSpace(name: "settings-search-content")
             }
             .id(resetID)
-            .thinScrollChrome(softensEdges: true)
+            .thinScrollChrome(scrollerStyle: scrollerStyle, softensEdges: true)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .environment(\.settingsSearchTarget, target)
             .onPreferenceChange(SettingsSearchLayoutKey.self) { frames in
                 guard let target, let frame = frames[target], frame.height > 0 else { return }

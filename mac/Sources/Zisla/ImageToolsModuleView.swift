@@ -28,6 +28,7 @@ struct ImageToolsModuleView: View {
     @State private var dropTargeted = false
     @State private var comparisonItem: ImageProcessedItem?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(tools: ManagedToolService, saveLocations: SaveLocationStore, settingsStore: FeatureSettingsStore,
          store: ImageToolsModel, recognition: ImageToolsRecognitionModel, operation: Binding<ImageToolOperation>,
@@ -43,32 +44,15 @@ struct ImageToolsModuleView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 20) {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(ImageToolOperation.allCases) { item in
-                    Button {
-                        operation = item
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: item.symbol)
-                                .skeuomorphicSymbolMotion(item.symbol)
-                            Text(AppLocalization.text(item.title))
-                        }
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(operation == item ? Color.accentColor : Color.primary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .frame(minHeight: 36)
-                        .padding(.horizontal, 10)
-                        .background {
-                            if operation == item { SettingsTintedBackground(cornerRadius: 8) }
-                        }
-                        .skeuomorphicHoverGroup()
-                    }
-                    .buttonStyle(PressableStyle(hoverScale: 1.018, pressedScale: 0.965))
-                    .accessibilityAddTraits(operation == item ? .isSelected : [])
-                    .settingsSearchAnchor(.imageOperation(item))
-                    .disabled(isProcessing)
-                }
-            }
+            ToolOperationSidebarList(
+                items: Array(ImageToolOperation.allCases),
+                selection: operation,
+                title: \.title,
+                symbol: \.symbol,
+                anchor: { .imageOperation($0) },
+                isDisabled: isProcessing,
+                onSelect: { operation = $0 }
+            )
             .frame(width: 176)
 
             VStack(alignment: .leading, spacing: 20) {
@@ -91,7 +75,7 @@ struct ImageToolsModuleView: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .controlSize(.regular)
-        .textFieldStyle(.roundedBorder)
+        .textFieldStyle(SettingsGlassTextFieldStyle())
         .onChange(of: pending.extractionMode) { _, _ in
             store.discardResults()
             store.discardEdits()
@@ -146,7 +130,7 @@ struct ImageToolsModuleView: View {
                     }
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(SettingsTintedButtonStyle())
             .disabled(isProcessing)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -167,7 +151,7 @@ struct ImageToolsModuleView: View {
                 Picker(AppLocalization.text("提取方式"), selection: $pending.extractionMode) {
                     ForEach(ScreenshotExtractionMode.allCases) { mode in AppLocalizedText(mode.title).tag(mode) }
                 }
-                .pickerStyle(.menu)
+                .settingsGlassMenuPicker()
             }
             if usesEditor {
                 ForEach(store.inputs, id: \.self) { input in
@@ -179,7 +163,7 @@ struct ImageToolsModuleView: View {
                                 .accessibilityLabel(AppLocalization.text("已编辑"))
                         }
                         Button(AppLocalization.text("编辑")) { store.prepareEditor(input, service: service) }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(SettingsTintedButtonStyle())
                     }
                 }
             }
@@ -193,7 +177,7 @@ struct ImageToolsModuleView: View {
                                     get: { pending.formats.contains(format) },
                                     set: { if $0 { pending.formats.insert(format) } else { pending.formats.remove(format) } }
                                 ))
-                                .toggleStyle(.checkbox)
+                                .toggleStyle(GlassCheckboxStyle())
                             }
                         }
                     }
@@ -208,7 +192,7 @@ struct ImageToolsModuleView: View {
                     Picker(AppLocalization.text("缩放方式"), selection: $pending.resizeMethod) {
                         ForEach(ImageResizeMethod.allCases) { method in AppLocalizedText(method.title).tag(method) }
                     }
-                    .pickerStyle(.menu)
+                    .settingsGlassMenuPicker()
                     HStack {
                         TextField(AppLocalization.text("宽度（像素）"), text: $pending.width)
                         TextField(AppLocalization.text("高度（像素）"), text: $pending.height)
@@ -217,6 +201,7 @@ struct ImageToolsModuleView: View {
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 }
                 Toggle(AppLocalization.text("保留元数据"), isOn: $pending.preserveMetadata)
+                    .toggleStyle(GlassCheckboxStyle())
                     .help(AppLocalization.text("包括版权、拍摄时间和 GPS 位置"))
                 HStack {
                     AppLocalizedText("透明背景填充色")
@@ -256,7 +241,7 @@ struct ImageToolsModuleView: View {
             HStack {
                 Spacer()
                 if isProcessing {
-                    Button(AppLocalization.text("取消")) { store.cancel(); recognition.cancel() }.buttonStyle(.bordered)
+                    Button(AppLocalization.text("取消")) { store.cancel(); recognition.cancel() }.buttonStyle(SettingsTintedButtonStyle())
                 } else {
                     Button(AppLocalization.text("开始处理")) {
                         startProcessing()
@@ -301,7 +286,7 @@ struct ImageToolsModuleView: View {
                         exportButtons(batch.items)
                     }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(SettingsTintedButtonStyle())
                 .disabled(store.isProcessing)
                 ForEach(batch.items) { item in
                     resultItem(item)

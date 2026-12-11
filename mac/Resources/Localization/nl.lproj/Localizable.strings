@@ -2797,11 +2797,17 @@
 "onboarding.introduction.title" = "Maak kennis met zisla";
 "onboarding.introduction.body" = "Houd alledaagse informatie en hulpmiddelen altijd binnen handbereik.";
 "onboarding.feature.island.title" = "Uw dagelijkse assistent bovenaan het scherm";
-"onboarding.feature.island.body" = "Bekijk media, uw agenda en de systeemstatus in het Dynamic Island.";
+"onboarding.feature.island.body" = "Bekijk media, agenda, weer, e-mail en systeemstatus direct in de Dynamic Island.";
 "onboarding.feature.tools.title" = "Alledaagse hulpmiddelen, direct klaar voor gebruik";
-"onboarding.feature.tools.body" = "Gebruik snel het klembord, schermafbeeldingen, tijdelijke bestandsopslag en hulpmiddelen om u te concentreren.";
+"onboarding.feature.tools.body" = "Gebruik klembordgeschiedenis, sequentieel plakken, bestandsplank en snelle acties direct na het kopiëren.";
 "onboarding.feature.ai.title" = "Druk uzelf uit en verwerk informatie op een natuurlijkere manier";
-"onboarding.feature.ai.body" = "Gebruik spraakinvoer en AI-hulpmiddelen om herhaalde handelingen te verminderen.";
+"onboarding.feature.ai.body" = "Dicteer via een globale sneltoets, orden tekst automatisch en beheer AI CLI's, Skills en lokale modellen.";
+"onboarding.feature.capture.title" = "Schermafbeeldingen, vastpinnen & opname";
+"onboarding.feature.capture.body" = "Maak screenshots, pin ze op het bureaublad, neem je scherm op, genereer ondertitels en exporteer.";
+"onboarding.feature.media.title" = "Lokale bestands- en mediatools";
+"onboarding.feature.media.body" = "Voeg PDF's samen of converteer ze, comprimeer afbeeldingen en bewerk of converteer audio lokaal.";
+"onboarding.feature.companion.title" = "Bureaubladmaatje & onderhoud";
+"onboarding.feature.companion.body" = "Pas huisdieren en toetsenbordgeluiden aan, met dagelijkse briefings, herinneringen en geplande opschoning.";
 "onboarding.permissions.title" = "Geef toestemming voor de functies die u nodig hebt";
 "onboarding.permissions.body" = "Sta toegang nu toe of voltooi de configuratie later in de instellingen. Functies zonder toestemming zijn tot die tijd niet beschikbaar.";
 "onboarding.permission.accessibility.title" = "Toegankelijkheid";
@@ -4127,3 +4133,4 @@
 "新" = "Nieuw";
 "已更新至 %@，可在反馈与更新中查看更新日志" = "Bijgewerkt naar %@. Bekijk de releaseopmerkingen in ‘Feedback en updates’.";
 "第 %ld 页，共 %ld 页" = "Pagina %ld van %ld";
+"重启以完成升级" = "Herstart om de update te voltooien";

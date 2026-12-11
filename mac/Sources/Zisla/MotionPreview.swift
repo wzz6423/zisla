@@ -22,18 +22,22 @@
         @MainActor
         static func simulateDownload(
             in history: UpdateHistoryStore,
+            cancel: @escaping () -> Void,
+            restart: @escaping () -> Void,
             pause: @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
         ) async throws {
-            history.beginDownload()
+            history.beginDownload(cancel: cancel)
             history.setExpectedLength(100)
             do {
-                for _ in 0..<10 {
-                    try await pause(.milliseconds(450))
-                    history.receiveDownloaded(bytes: 10)
+                for _ in 0..<100 {
+                    try await pause(.milliseconds(50))
+                    try Task.checkCancellation()
+                    history.receiveDownloaded(bytes: 1)
                 }
                 history.beginExtracting()
-                try await pause(.milliseconds(750))
-                history.markDownloadReady()
+                try await pause(.milliseconds(400))
+                try Task.checkCancellation()
+                history.markDownloadReady(restart: restart)
             } catch {
                 history.resetDownload()
                 throw error

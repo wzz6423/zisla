@@ -95,8 +95,7 @@ struct ScreenRecordingExportSettingsView: View {
                     Button { settings.content = content } label: {
                         Text(AppLocalization.text(content.title))
                     }
-                    .buttonStyle(.bordered)
-                    .tint(settings.content == content ? .accentColor : .secondary)
+                    .buttonStyle(SettingsTintedButtonStyle(selected: settings.content == content))
                     .disabled(!settings.canSelect(content))
                     .accessibilityIdentifier("screenRecording.exportContent." + String(describing: content))
                 }
@@ -111,23 +110,27 @@ struct ScreenRecordingExportSettingsView: View {
                     ForEach(settings.formats, id: \.self) { format in
                         Text(format.title).tag(format)
                     }
-                }.accessibilityIdentifier("screenRecording.exportFormat")
+                }
+                .settingsGlassMenuPicker()
+                .accessibilityIdentifier("screenRecording.exportFormat")
             }
             if settings.showsVideoSettings {
                 Picker(AppLocalization.text("分辨率"), selection: $settings.configuration.resolution) {
                     ForEach(RecordingExportResolution.allCases, id: \.self) { resolution in
                         Text(AppLocalization.text(resolution.title)).tag(resolution)
                     }
-                }.accessibilityIdentifier("screenRecording.exportResolution")
+                }
+                .settingsGlassMenuPicker()
+                .accessibilityIdentifier("screenRecording.exportResolution")
                 Picker(AppLocalization.text("帧率"), selection: $settings.configuration.frameRate) {
                     ForEach(settings.frameRates, id: \.self) { rate in
                         Text("\(rate) FPS").tag(rate)
                     }
                 }
+                .settingsGlassMenuPicker()
                 .accessibilityIdentifier("screenRecording.exportFrameRate")
             }
         }
-        .pickerStyle(.menu)
         .padding(12)
         .frame(width: 380)
         .environment(\.locale, AppLocalization.currentLanguage.locale)

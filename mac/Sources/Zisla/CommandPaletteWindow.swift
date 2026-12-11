@@ -143,8 +143,14 @@ struct CommandPaletteView: View {
                             }
                         }
                         .padding(6)
+                        .padding(.trailing, 4)
+                        .background(
+                            SidebarDocumentWidth(scrollersHidden: false) { _ in }
+                                .frame(width: 0, height: 0)
+                        )
                     }
                     .thinScrollChrome()
+                    .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                     .onChange(of: session.selectedID) { _, id in
                         if let id { proxy.scrollTo(id) }
                     }
@@ -173,7 +179,14 @@ struct CommandPaletteView: View {
             }
             .padding(.horizontal, 9)
             .frame(height: 31)
-            .background(selected ? Color.accentColor.opacity(0.18) : .clear, in: .rect(cornerRadius: 7))
+            .background {
+                if selected {
+                    SettingsSelectionGlass(
+                        shape: RoundedRectangle(cornerRadius: 8, style: .continuous),
+                        showsShadow: false
+                    )
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -195,6 +208,7 @@ struct CommandPaletteView: View {
             HStack {
                 Spacer()
                 Button(AppLocalization.text("运行")) { submit() }
+                    .buttonStyle(SettingsTintedButtonStyle())
                     .disabled(session.submittedPrompt == nil || session.isRunning)
             }
             .padding(.horizontal, 16)

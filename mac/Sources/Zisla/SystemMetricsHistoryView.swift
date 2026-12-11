@@ -208,7 +208,7 @@ struct SystemMetricsHistorySettingsActions: View {
                     ProgressView().controlSize(.small)
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(SettingsTintedButtonStyle())
             .controlSize(.small)
             if let statusMessage {
                 Text(statusMessage)
@@ -323,14 +323,14 @@ struct SystemMetricsHistoryContent: View {
                 Text(AppLocalization.text("时间范围"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
-                Picker("", selection: $range) {
-                    ForEach(SystemMetricsHistoryRange.allCases, id: \.self) { value in
-                        Text(AppLocalization.text(value.titleKey)).tag(value)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .frame(width: 280)
+                IslandOutlinedPicker(
+                    selection: $range,
+                    options: SystemMetricsHistoryRange.allCases,
+                    title: { AppLocalization.text($0.titleKey) },
+                    selectionID: "system-metrics-history-range",
+                    fontSize: 10,
+                    width: 280
+                )
                 Spacer()
                 IconButton(
                     symbol: "arrow.clockwise",

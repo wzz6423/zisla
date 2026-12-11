@@ -1,4 +1,5 @@
 import Foundation
+import os
 import ZislaCore
 
 /// Tool management for the download page: locating, checking for updates, and installing managed components.
@@ -639,7 +640,7 @@ public final class ManagedToolService: ObservableObject {
         }
 
         states[tool]?.phase = .downloading(0)
-        let downloaded = try await download(release.assetURL)
+        let downloaded = try await download(release.assetURL, for: tool)
         defer { try? FileManager.default.removeItem(at: downloaded.deletingLastPathComponent()) }
 
         states[tool]?.phase = .installing
@@ -774,11 +775,16 @@ public final class ManagedToolService: ObservableObject {
         let latestVersionCheckedAt: Date
     }
 
-    private func download(_ url: URL) async throws -> URL {
+    private func download(_ url: URL, for tool: ManagedTool) async throws -> URL {
         try Self.validate(url)
         var request = URLRequest(url: url)
         request.timeoutInterval = 300
-        let (temporaryURL, response) = try await session.download(for: request)
+        let progress = ManagedDownloadProgress { [weak self] fraction in
+            guard let self, case .downloading(let previous) = states[tool]?.phase,
+                  Int(fraction * 100) > Int(previous * 100) else { return }
+            states[tool]?.phase = .downloading(fraction)
+        }
+        let (temporaryURL, response) = try await session.download(for: request, delegate: progress)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw ManagedToolError.downloadFailed(
                 "HTTP \((response as? HTTPURLResponse)?.statusCode ?? -1)"
@@ -954,5 +960,26 @@ public final class ManagedToolService: ObservableObject {
         } catch {
             return .failure(.notExecutable(error.localizedDescription))
         }
+    }
+}
+
+private final class ManagedDownloadProgress: NSObject, URLSessionTaskDelegate {
+    private let observation = OSAllocatedUnfairLock<NSKeyValueObservation?>(uncheckedState: nil)
+    private let report: @MainActor @Sendable (Double) -> Void
+
+    init(report: @escaping @MainActor @Sendable (Double) -> Void) {
+        self.report = report
+    }
+
+    func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+        // URLSession's progress also counts setup. Only the byte counters describe the file.
+        let token = task.progress.observe(\.fractionCompleted) { [weak task, report] _, _ in
+            guard let task else { return }
+            let length = task.countOfBytesExpectedToReceive
+            guard length > 0 else { return }
+            let fraction = min(1, Double(task.countOfBytesReceived) / Double(length))
+            Task { @MainActor in report(fraction) }
+        }
+        observation.withLock { $0 = token }
     }
 }

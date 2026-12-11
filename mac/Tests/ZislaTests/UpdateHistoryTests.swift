@@ -56,10 +56,12 @@ struct UpdateHistoryTests {
         let store = UpdateHistoryStore(releases: [])
         store.markAvailable(UpdateRelease(version: "1.2.3", build: "23", tagName: "v1.2.3"), notes: nil)
 
+        store.beginDownload(cancel: {})
+        #expect(store.cancelDownload != nil)
         store.setExpectedLength(10)
         store.receiveDownloaded(bytes: 4)
         #expect(store.downloadFraction == 0.4)
-        store.beginDownload()
+        store.beginDownload(cancel: {})
         store.receiveDownloaded(bytes: 9)
         #expect(store.downloadFraction == nil)
         store.setExpectedLength(10)
@@ -67,12 +69,17 @@ struct UpdateHistoryTests {
         store.receiveDownloaded(bytes: 20)
         #expect(store.downloadFraction == 1)
         store.beginExtracting()
+        #expect(store.cancelDownload == nil && store.restartToUpdate == nil)
         #expect(store.downloadPhase == .extracting)
         store.receiveDownloaded(bytes: 1)
         #expect(store.downloadFraction == 1)
-        store.markDownloadReady()
+        store.markDownloadReady(restart: {})
+        #expect(store.cancelDownload == nil && store.restartToUpdate != nil)
         #expect(store.downloadPhase == .ready)
         store.resetDownload()
+        store.receiveDownloaded(bytes: 1)
+        store.setExpectedLength(10)
+        #expect(store.cancelDownload == nil && store.restartToUpdate == nil)
         #expect(store.downloadPhase == .idle)
         #expect(store.downloadFraction == nil)
         #expect(store.availableVersion == "1.2.3")
@@ -86,7 +93,7 @@ struct UpdateHistoryTests {
     @Test
     func everyLanguageLocalizesUpdateHistoryControls() throws {
         let keys = [
-            "正在下载更新", "下载更新", "新", "查看发布页面", "正在安装…",
+            "正在下载更新", "下载更新", "新", "查看发布页面", "正在安装…", "重启以完成升级",
             "已更新至 %@，可在反馈与更新中查看更新日志", "第 %ld 页，共 %ld 页",
         ]
         let root = URL(fileURLWithPath: #filePath)
@@ -130,17 +137,23 @@ struct UpdateHistoryTests {
             #expect(store.releases.count == 2)
 
             var fractions: [Double] = []
-            try await MotionPreview.simulateDownload(in: store) { _ in
+            try await MotionPreview.simulateDownload(in: store, cancel: {}, restart: store.resetPreview) { _ in
                 if store.downloadPhase == .downloading, let fraction = store.downloadFraction {
                     fractions.append(fraction)
+                    #expect(store.cancelDownload != nil && store.restartToUpdate == nil)
                 } else {
                     #expect(store.downloadPhase == .extracting)
                     #expect(store.downloadFraction == 1)
+                    #expect(store.cancelDownload == nil && store.restartToUpdate == nil)
                 }
             }
-            #expect(fractions == (0..<10).map { Double($0) / 10 })
+            #expect(fractions == (0..<100).map { Double($0) / 100 })
             #expect(store.downloadPhase == .ready)
             #expect(store.downloadFraction == 1)
+            #expect(store.installedVersion == nil)
+            store.restartToUpdate?()
+            #expect(store.downloadPhase == .idle && store.availableVersion == nil)
+            #expect(store.releases.map(\.id) == ["1.2.3"])
             #expect(store.installedVersion == nil)
         }
 
@@ -148,10 +161,27 @@ struct UpdateHistoryTests {
         func cancelledMotionPreviewResetsDownload() async {
             let store = UpdateHistoryStore(releases: [])
             await #expect(throws: CancellationError.self) {
-                try await MotionPreview.simulateDownload(in: store) { _ in throw CancellationError() }
+                try await MotionPreview.simulateDownload(in: store, cancel: {}, restart: {}) { _ in throw CancellationError() }
             }
             #expect(store.downloadPhase == .idle)
             #expect(store.downloadFraction == nil)
+        }
+
+        @Test(arguments: [UpdateHistoryStore.DownloadPhase.downloading, .extracting])
+        func cancellationDuringPreviewPauseNeverLeavesReadyActions(_ phase: UpdateHistoryStore.DownloadPhase) async {
+            let store = UpdateHistoryStore(releases: [])
+            let task = Task { @MainActor in
+                try await MotionPreview.simulateDownload(in: store, cancel: {}, restart: {}) { _ in
+                    if store.downloadPhase == phase {
+                        withUnsafeCurrentTask { $0?.cancel() }
+                    }
+                }
+            }
+
+            await #expect(throws: CancellationError.self) { try await task.value }
+            #expect(store.downloadPhase == .idle)
+            #expect(store.downloadFraction == nil)
+            #expect(store.cancelDownload == nil && store.restartToUpdate == nil)
         }
     #endif
 }

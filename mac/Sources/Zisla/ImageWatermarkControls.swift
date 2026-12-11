@@ -39,40 +39,41 @@ struct ImageWatermarkControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Picker(AppLocalization.text("类型"), selection: $draft.type) {
-                AppLocalizedText("文字水印").tag(ContentType.text)
-                AppLocalizedText("图片水印").tag(ContentType.image)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            IslandOutlinedPicker(
+                selection: $draft.type, options: [.text, .image],
+                title: { $0 == .text ? "文字水印" : "图片水印" },
+                selectionID: "watermark-content-type", fontSize: 12, width: 240
+            )
             if draft.type == .text {
                 TextField(AppLocalization.text("水印文字"), text: Binding(get: { draft.text }, set: {
                     draft.text = $0
                     options.content = .text($0)
                 }), axis: .vertical)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(SettingsGlassTextFieldStyle())
                     .lineLimit(1...3)
                 HStack {
                     AppLocalizedText("文字颜色")
-                    TextField("#FFFFFF", text: $options.color).textFieldStyle(.roundedBorder)
+                    TextField("#FFFFFF", text: $options.color).textFieldStyle(SettingsGlassTextFieldStyle())
                         .accessibilityLabel(AppLocalization.text("文字颜色"))
                 }
             } else {
                 HStack(spacing: 8) {
                     Button(AppLocalization.text(draft.imageURL == nil ? "选择水印图片" : "更换水印图片")) { chooseImage() }
+                        .buttonStyle(SettingsTintedButtonStyle())
                     Text(draft.imageURL?.lastPathComponent ?? AppLocalization.text("未选择"))
                         .foregroundStyle(.secondary).lineLimit(2)
                 }
             }
-            Picker(AppLocalization.text("水印布局"), selection: $options.layout) {
-                ForEach(ImageWatermarkLayout.allCases) { layout in AppLocalizedText(layout.title).tag(layout) }
-            }
-            .pickerStyle(.segmented)
+            IslandOutlinedPicker(
+                selection: $options.layout, options: ImageWatermarkLayout.allCases,
+                title: { $0.title },
+                selectionID: "watermark-layout", fontSize: 12, width: 240
+            )
             if options.layout == .single {
                 Picker(AppLocalization.text("水印位置"), selection: $options.position) {
                     ForEach(ImageWatermarkPosition.allCases) { position in AppLocalizedText(position.title).tag(position) }
                 }
-                .pickerStyle(.menu)
+                .settingsGlassMenuPicker()
             }
             VStack(alignment: .leading, spacing: 4) {
                 HStack { AppLocalizedText("大小"); Spacer(); Text(options.scale, format: .percent.precision(.fractionLength(0))) }

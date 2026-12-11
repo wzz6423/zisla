@@ -2802,11 +2802,17 @@
 "onboarding.introduction.title" = "Meet zisla";
 "onboarding.introduction.body" = "Keep everyday information and tools within reach.";
 "onboarding.feature.island.title" = "Your everyday assistant at the top of the screen";
-"onboarding.feature.island.body" = "View media, your calendar, and system status in the Dynamic Island.";
+"onboarding.feature.island.body" = "Check media playback, calendar events, weather, mail, and system status right from the Dynamic Island.";
 "onboarding.feature.tools.title" = "Everyday tools, ready when you need them";
-"onboarding.feature.tools.body" = "Quickly access the clipboard, screenshots, temporary file storage, and focus tools.";
+"onboarding.feature.tools.body" = "Use clipboard history, sequential paste, file shelf, and quick actions right after copying or downloading.";
 "onboarding.feature.ai.title" = "Express yourself and work with information more naturally";
-"onboarding.feature.ai.body" = "Use voice input and AI tools to reduce repetitive tasks.";
+"onboarding.feature.ai.body" = "Dictate with a global shortcut, refine text automatically, and manage AI CLIs, Skills, and local models.";
+"onboarding.feature.capture.title" = "Capture, Pin & Screen Recording";
+"onboarding.feature.capture.body" = "Take screenshots, pin clips on desktop, record your screen, generate captions, and export edits in one place.";
+"onboarding.feature.media.title" = "Local File & Media Tools";
+"onboarding.feature.media.body" = "Merge, split, or convert PDFs, compress or watermark images, and trim, denoise, or convert audio locally.";
+"onboarding.feature.companion.title" = "Desktop Companion & Care";
+"onboarding.feature.companion.body" = "Customize island pets and keyboard sounds, with daily briefings, care reminders, and scheduled cleanup.";
 "onboarding.permissions.title" = "Enable permissions for the features you need";
 "onboarding.permissions.body" = "Allow access now or finish setup later in Settings. Features without permission will be unavailable for now.";
 "onboarding.permission.accessibility.title" = "Accessibility";
@@ -4127,3 +4133,4 @@
 "新" = "New";
 "已更新至 %@，可在反馈与更新中查看更新日志" = "Updated to %@. View the release notes in Feedback & Updates.";
 "第 %ld 页，共 %ld 页" = "Page %ld of %ld";
+"重启以完成升级" = "Restart to finish updating";

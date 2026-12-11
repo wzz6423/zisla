@@ -248,7 +248,7 @@ struct ContextNoteDetailView: View {
                         Text(AppLocalization.string(interval.localizationKey, locale: locale)).tag(interval)
                     }
                 }
-                .pickerStyle(.menu)
+                .settingsGlassMenuPicker()
                 .accessibilityLabel(AppLocalization.string("主动提醒", locale: locale))
             }
             TextEditor(text: $draft.text)

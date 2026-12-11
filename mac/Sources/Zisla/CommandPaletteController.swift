@@ -51,20 +51,33 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
         settingsObservation?.cancel()
         hotkeyConfiguration = .disabled
         hotkey.unregister()
-        dismiss()
+        dismiss(animated: false)
     }
 
-    func dismiss() {
+    func dismiss(animated: Bool = true) {
         loadTask?.cancel()
         loadTask = nil
         runTask?.cancel()
         runTask = nil
         shortcuts = nil
         session = nil
-        let closingWindow = window
+        guard let closingWindow = window else { return }
         window = nil
-        closingWindow?.delegate = nil
-        closingWindow?.close()
+        closingWindow.delegate = nil
+        closingWindow.onKey = nil
+        guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            closingWindow.close()
+            return
+        }
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.14
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            closingWindow.animator().alphaValue = 0
+        }, completionHandler: {
+            MainActor.assumeIsolated {
+                closingWindow.close()
+            }
+        })
     }
 
     func windowDidResignKey(_ notification: Notification) {
@@ -143,7 +156,23 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
         self.session = session
         refreshCommands(session, settings: settings)
         WindowPlacement.center(window, on: screen)
-        window.makeKeyAndOrderFront(nil)
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            window.alphaValue = 1
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            let targetFrame = window.frame
+            var startFrame = targetFrame.insetBy(dx: 10, dy: 8)
+            startFrame.origin.y += 6
+            window.alphaValue = 0
+            window.setFrame(startFrame, display: false)
+            window.makeKeyAndOrderFront(nil)
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.18
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                window.animator().alphaValue = 1
+                window.animator().setFrame(targetFrame, display: true)
+            }
+        }
         refreshShortcuts(in: session, enabled: settings.commandPaletteAppleShortcutsEnabled)
     }
 

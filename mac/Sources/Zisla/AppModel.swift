@@ -1664,7 +1664,15 @@ final class AppModel: ObservableObject {
                 defer { updateMotionPreviewTask = nil }
                 do {
                     if willDownload {
-                        try await MotionPreview.simulateDownload(in: updateHistory)
+                        try await MotionPreview.simulateDownload(
+                            in: updateHistory,
+                            cancel: { [weak self] in self?.updateMotionPreviewTask?.cancel() },
+                            restart: { [weak self] in
+                                self?.updateHistory.resetPreview()
+                                self?.productUpdateAvailable = false
+                                self?.updateState = .idle
+                            }
+                        )
                     } else {
                         try await Task.sleep(for: .milliseconds(450))
                         MotionPreview.revealUpdate(in: updateHistory, language: languageStore.language)

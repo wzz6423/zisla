@@ -86,8 +86,9 @@ Swift 使用 `Process.executableURL` 和参数数组启动 `yt-dlp`，URL 永远
 
 ## 更新和引导动效调试
 
-- 在仓库根目录运行 `ZISLA_DEBUG_MOTION=updates make update`。打开「设置 → 反馈与更新」。点击「检查更新」显示样例版本，再点击「下载更新」查看模拟百分比和完成水波。
-- 运行 `ZISLA_DEBUG_MOTION=onboarding make update` 打开引导权限页。点击授权按钮改变内存中的权限状态，查看圆环动画。
+- 在仓库根目录运行 `ZISLA_DEBUG_MOTION=updates make update`。在「设置 → 反馈与更新」点击「检查更新」。样例版本出现时，蓝色波光扫过按钮。点击「下载更新」查看模拟进度，点击「×」可以取消。准备好后再次播放波光。点击「重启以完成升级」会重置预览，不会安装或重启应用。
+- 运行 `ZISLA_DEBUG_MOTION=onboarding make update` 打开引导权限页。每次模拟授权会点亮绿色半圆进度环的一段。页面切换使用短时蓝色 step 高光；减少动态效果时保持最终页面静止。全部授权后，弧线到达顶部，x/xx 计数器达到总数。权限状态仅保存在内存中。
+- 在「设置 → 宠物」选择本地图片、GIF 或视频，查看首帧从点阵变为彩色原图的过程。点击「取消」可以保留原有宠物库。
 - 运行 `make update` 恢复正常模式。
 
 ## 检查和下载更新

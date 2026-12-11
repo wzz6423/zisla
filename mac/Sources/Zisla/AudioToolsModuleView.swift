@@ -11,6 +11,7 @@ struct AudioToolsModuleView: View {
     @State private var numberDrafts: [String: String] = [:]
     @Environment(\.locale) private var locale
     @Environment(\.settingsSearchTarget) private var searchTarget
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(initialOperation: AudioToolOperation = .convert) {
         _operation = State(initialValue: initialOperation)
@@ -18,9 +19,18 @@ struct AudioToolsModuleView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 20) {
-            SettingsSearchScrollView(target: searchTarget, resetID: "") {
-                operationList
-            }
+            ToolOperationSidebarList(
+                items: Array(AudioToolOperation.allCases),
+                selection: operation,
+                title: \.title,
+                symbol: \.symbol,
+                detail: \.detail,
+                anchor: { .audioOperation($0) },
+                isDisabled: controller.isProcessing || controller.isInspecting,
+                scrollable: true,
+                searchTarget: searchTarget,
+                onSelect: { operation = $0 }
+            )
             .frame(width: 184)
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -42,7 +52,7 @@ struct AudioToolsModuleView: View {
             }
             .thinScrollChrome(softensEdges: true)
         }
-        .textFieldStyle(.roundedBorder)
+        .textFieldStyle(SettingsGlassTextFieldStyle())
         .controlSize(.regular)
         .onChange(of: controller.summaries) { previous, summaries in
             guard previous.isEmpty else { return }
@@ -69,37 +79,6 @@ struct AudioToolsModuleView: View {
             if format == .ogg { options.channelMode = .stereo }
         }
         .onDisappear { controller.cancel() }
-    }
-
-    private var operationList: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ForEach(AudioToolOperation.allCases) { item in
-                Button {
-                    operation = item
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: item.symbol)
-                            .skeuomorphicSymbolMotion(item.symbol)
-                        Text(AppLocalization.text(item.title))
-                    }
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(operation == item ? Color.accentColor : Color.primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 10)
-                    .contentShape(RoundedRectangle(cornerRadius: 8))
-                    .background {
-                        if operation == item { SettingsTintedBackground(cornerRadius: 8) }
-                    }
-                    .skeuomorphicHoverGroup()
-                }
-                .buttonStyle(.plain)
-                .disabled(controller.isProcessing || controller.isInspecting)
-                .accessibilityAddTraits(operation == item ? .isSelected : [])
-                .settingsSearchAnchor(.audioOperation(item))
-                .help(AppLocalization.text(item.detail))
-            }
-        }
     }
 
     private var inputs: some View {
@@ -133,7 +112,7 @@ struct AudioToolsModuleView: View {
             }
             HStack(spacing: 8) {
                 Button(AppLocalization.text(controller.inputURLs.isEmpty ? "选择文件" : "重新选择")) { chooseInputs() }
-                    .buttonStyle(.bordered).disabled(controller.isProcessing || !toolsAvailable)
+                    .buttonStyle(SettingsTintedButtonStyle()).disabled(controller.isProcessing || !toolsAvailable)
                 if controller.isInspecting { ProgressView().controlSize(.small) }
             }
         }
@@ -200,6 +179,7 @@ struct AudioToolsModuleView: View {
                     Text($0.title).tag($0)
                 }
             }
+            .settingsGlassMenuPicker()
             if options.format == .ogg {
                 AppLocalizedText("OGG（Vorbis）仅支持立体声输出")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
@@ -210,16 +190,19 @@ struct AudioToolsModuleView: View {
                         Text(AppLocalization.text("%ld 位", $0)).tag($0)
                     }
                 }
+                .settingsGlassMenuPicker()
             } else {
                 Picker(AppLocalization.text("码率"), selection: $options.bitrateKbps) {
                     ForEach([32, 64, 96, 128, 160, 192, 256, 320].filter { $0 <= options.format.maximumBitrateKbps }, id: \.self) {
                         Text("\($0) kbps").tag($0)
                     }
                 }
+                .settingsGlassMenuPicker()
             }
             Picker(AppLocalization.text("采样率"), selection: $options.sampleRate) {
                 ForEach(options.format.sampleRates, id: \.self) { Text("\($0) Hz").tag($0) }
             }
+            .settingsGlassMenuPicker()
             if operation != .splitChannels && operation != .vocalReduction {
                 Picker(AppLocalization.text("声道"), selection: $options.channelMode) {
                     ForEach(AudioChannelMode.allCases.filter {
@@ -229,9 +212,9 @@ struct AudioToolsModuleView: View {
                         AppLocalizedText($0.title).tag($0)
                     }
                 }
+                .settingsGlassMenuPicker()
             }
         }
-        .pickerStyle(.menu)
         .disabled(controller.isProcessing)
     }
 
@@ -244,7 +227,7 @@ struct AudioToolsModuleView: View {
                         : AppLocalization.text("正在处理…"))
                         .font(.system(size: 12)).monospacedDigit()
                     Spacer(minLength: 0)
-                    Button(AppLocalization.text("取消")) { controller.cancel() }.buttonStyle(.bordered)
+                    Button(AppLocalization.text("取消")) { controller.cancel() }.buttonStyle(SettingsTintedButtonStyle())
                 }
             } else if let message = controller.message {
                 Text(message).font(.system(size: 12)).foregroundStyle(controller.failed ? Color.zislaError : Color.secondary)
@@ -255,11 +238,11 @@ struct AudioToolsModuleView: View {
                     Button(AppLocalization.text("在 Finder 中显示")) {
                         NSWorkspace.shared.activateFileViewerSelecting(controller.outputURLs)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SettingsTintedButtonStyle())
                     Button(AppLocalization.text("试听")) {
                         if let first = controller.outputURLs.first { NSWorkspace.shared.open(first) }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SettingsTintedButtonStyle())
                 }
             }
             Button(AppLocalization.text("导出音频")) { startProcessing() }
