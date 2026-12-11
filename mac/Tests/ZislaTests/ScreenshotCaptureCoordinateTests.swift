@@ -395,6 +395,57 @@ struct ScreenshotCaptureCoordinateTests {
         #expect(ScreenshotSnapTargetProvider.filteredWindowRects(candidates) == [settingsWindow, externalWindow, unknownOwnerWindow])
     }
 
+    @Test(arguments: [
+        CGRect(x: 0, y: 0, width: 1_920, height: 1_080),
+        CGRect(x: -1_920, y: -1_080, width: 1_920, height: 1_080),
+        CGRect(x: 1_440, y: -900, width: 1_920, height: 1_080),
+    ])
+    func pinnedScreenshotsSnapAboveTheUnderlyingApplication(displayBounds: CGRect) throws {
+        let ownProcess = ProcessInfo.processInfo.processIdentifier
+        let pinnedRect = CGRect(x: displayBounds.minX + 100, y: displayBounds.minY + 80, width: 320, height: 200)
+        let backgroundRect = pinnedRect.insetBy(dx: -60, dy: -40)
+        let candidates = [
+            ScreenshotWindowCandidate(
+                rect: displayBounds, layer: NSWindow.Level.screenSaver.rawValue,
+                alpha: 1, ownerProcessIdentifier: ownProcess
+            ),
+            ScreenshotWindowCandidate(
+                rect: pinnedRect, layer: NSWindow.Level.screenSaver.rawValue,
+                alpha: 1, ownerProcessIdentifier: ownProcess, isPinnedScreenshot: true
+            ),
+            ScreenshotWindowCandidate(
+                rect: backgroundRect, layer: 0, alpha: 1, ownerProcessIdentifier: ownProcess + 1
+            ),
+        ]
+        let rects = ScreenshotSnapTargetProvider.filteredWindowRects(candidates, within: displayBounds)
+        let localRects = rects.compactMap { ScreenshotSnapTargetGeometry.localRect($0, in: displayBounds) }
+        let localPin = try #require(ScreenshotSnapTargetGeometry.localRect(pinnedRect, in: displayBounds))
+        let point = CGPoint(x: localPin.midX, y: localPin.midY)
+
+        #expect(rects == [pinnedRect, backgroundRect], "Selection overlays must stay excluded while the foreground pin remains selectable")
+        #expect(ScreenshotSnapTargetGeometry.target(at: point, in: localRects) == localPin)
+        #expect(ScreenshotSnapTargetProvider.frontmostWindowProcessIdentifier(
+            at: point, in: candidates, within: displayBounds
+        ) == ownProcess, "A pin must block accessibility components in the application underneath")
+        #expect(ScreenshotSnapTargetProvider.frontmostWindowProcessIdentifier(
+            at: CGPoint(x: localPin.minX - 20, y: localPin.midY), in: candidates, within: displayBounds
+        ) == ownProcess + 1, "Points outside the pin must retain the underlying application's component snapping")
+        #expect(ScreenshotSnapTargetProvider.filteredWindowRects(
+            candidates, excludingProcessIdentifier: ownProcess, within: displayBounds
+        ) == [backgroundRect])
+    }
+
+    @Test(arguments: [0.0, 0.01, 0.2])
+    func pinnedScreenshotFilteringPreservesVisibilityThreshold(alpha: Double) {
+        let rect = CGRect(x: 100, y: 80, width: 320, height: 200)
+        let candidate = ScreenshotWindowCandidate(
+            rect: rect, layer: NSWindow.Level.screenSaver.rawValue,
+            alpha: alpha, ownerProcessIdentifier: ProcessInfo.processInfo.processIdentifier,
+            isPinnedScreenshot: true
+        )
+        #expect(ScreenshotSnapTargetProvider.filteredWindowRects([candidate]) == (alpha > 0.01 ? [rect] : []))
+    }
+
     @Test
     func accessibilityProcessFollowsWindowOrderAndStopsAtAnUnknownOwner() {
         let displayBounds = CGRect(x: 0, y: 0, width: 1_920, height: 1_080)

@@ -115,6 +115,8 @@ Ajustes → Local de salvamento seleciona pastas separadas para downloads, captu
 
 ### Atalhos e armazenamento de capturas
 
+Depois de fixar uma imagem, inicie outra captura e passe o ponteiro sobre a imagem fixada para ajustar a seleção à janela dela.
+
 Os resultados do reconhecimento de texto deixam espaço abaixo do ícone e dos dois lados, e quebram linhas longas. A janela tem uma altura máxima; resultados longos podem ser rolados verticalmente dentro dela. A cópia preserva o texto completo. O ícone do resultado tem cantos arredondados. As bordas de rolagem dos resultados do reconhecimento e dos ajustes ficam desfocadas gradualmente; ao chegar ao início ou ao fim, a primeira ou a última linha fica nítida. As listas de e-mails e notas e os editores de notas da Ilha Dinâmica usam as mesmas bordas suaves de rolagem. O texto desfocado também desaparece suavemente no fundo, sem uma linha divisória visível ou corte abrupto. A transição é mais ampla nos editores de notas e também cobre o topo de cada página da Ilha Dinâmica e os dois painéis de ajustes. As janelas de resultados do reconhecimento de texto abrem no centro da área útil da tela atual. O alinhamento de capturas com janelas também inclui a janela de ajustes do zisla.
 
 As setas usam o estilo “Afunilado” por padrão. O seletor de estilo mostra “Afunilado” à esquerda e “Linha” à direita.

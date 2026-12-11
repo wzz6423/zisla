@@ -29,6 +29,11 @@ enum ScreenshotCaptureService {
     }
 }
 
+@MainActor
+final class ScreenshotEditorWindowController: NSWindowController {
+    var isPinnedPresentation = false
+}
+
 nonisolated(unsafe) var windowInfo: [[String: Any]]?
 nonisolated(unsafe) var accessibilityQueries = 0
 func CGWindowListCopyWindowInfo(_ options: CGWindowListOption, _ relativeWindow: CGWindowID) -> CFArray? {
@@ -52,11 +57,12 @@ func require(_ condition: Bool, _ message: String) {
     }
 }
 
-func window(_ rect: CGRect, layer: Int = 0, alpha: Double = 1, owner: pid_t?) -> [String: Any] {
+func window(_ rect: CGRect, layer: Int = 0, alpha: Double = 1, owner: pid_t?, number: Int? = nil) -> [String: Any] {
     var info: [String: Any] = [kCGWindowBounds as String: rect.dictionaryRepresentation,
                              kCGWindowLayer as String: layer,
                              kCGWindowAlpha as String: alpha]
     if let owner { info[kCGWindowOwnerPID as String] = owner }
+    if let number { info[kCGWindowNumber as String] = number }
     return info
 }
 ''' + provider + r'''
@@ -95,7 +101,34 @@ func window(_ rect: CGRect, layer: Int = 0, alpha: Double = 1, owner: pid_t?) ->
             "A verified foreground AX component must retain precedence over its window")
         print("PASS: foreground window order and component precedence are preserved")
 
+        let pinWindow = NSWindow(contentRect: settings, styleMask: [.borderless], backing: .buffered, defer: false)
+        pinWindow.isReleasedWhenClosed = false
+        pinWindow.level = .screenSaver
+        let pinController = ScreenshotEditorWindowController(window: pinWindow)
+        pinController.isPinnedPresentation = true
+        defer { pinController.close() }
+        let pinnedRecord = window(settings, layer: pinWindow.level.rawValue, owner: ownProcess, number: pinWindow.windowNumber)
+        windowInfo = [
+            window(bounds, layer: NSWindow.Level.screenSaver.rawValue, owner: ownProcess),
+            pinnedRecord,
+            window(settings, owner: externalProcess),
+        ]
+        require(query(screen) == [localSettings, localSettings], "A pinned image must remain a whole-window target above the underlying app")
+        accessibilityQueries = 0
+        _ = ScreenshotSnapTargetProvider.accessibilityRect(
+            at: localPoint, processIdentifier: externalProcess, displayBounds: bounds
+        )
+        require(accessibilityQueries == 0, "A pinned image must block AX snapping through to the application underneath")
+        pinController.isPinnedPresentation = false
+        require(query(screen) == [localSettings], "An unpinned editor overlay must not become a snap target")
+        _ = ScreenshotSnapTargetProvider.accessibilityRect(
+            at: localPoint, processIdentifier: externalProcess, displayBounds: bounds
+        )
+        require(accessibilityQueries == 1, "An unpinned overlay must not block the captured application")
+        print("PASS: pinned image identity controls whole-window snapping and accessibility ownership")
+
         windowInfo = [window(settings, owner: ownProcess), window(settings, owner: externalProcess)]
+        accessibilityQueries = 0
         _ = ScreenshotSnapTargetProvider.accessibilityRect(
             at: localPoint, processIdentifier: externalProcess, displayBounds: bounds
         )
