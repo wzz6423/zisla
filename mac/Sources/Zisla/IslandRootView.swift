@@ -60,39 +60,35 @@ struct IslandRootView: View {
                 layoutStyle: islandLayoutStyle,
                 screenLayout: model.islandScreenLayout
             )
-            let surfaceSize = IslandSurfaceTransform.fittingSize(
+            let fittedSurfaceSize = IslandSurfaceTransform.fittingSize(
                 contentSize: layout.panelSize,
                 availableSize: proxy.size
             )
             let usesCompactSurface = voiceInput.isCapturingInput
                 || (showsCompactTransientNotice && customTransientPresentation == nil)
-            // The slot stays reserved while the island is collapsed: dropping it would shift the
-            // surface back to the panel center at the exact frame the recycle fold starts, so the
-            // fold would jump sideways before it ever reached the notch.
-            //
-            // Compact surfaces are the exception — they replace the pill's own row and belong on the
-            // notch center. Recording gets that for free by resizing its panel down to the compact
-            // width, leaving no slack for a slot; a notice keeps the module panel, whose reserved
-            // slot would push the row half a slot off the notch.
-            let reservesPetSlot = !model.isMirrorPresented
-                && !model.isTeleprompterPresented
+            let reservesPetSlot = !isIslandToolPresented
                 && model.settingsStore.settings.petEnabled
                 && !usesCompactSurface
                 && islandLayoutStyle == .notch
             let petSlotWidth = reservesPetSlot
                 ? min(
                     ExpandedPetLayout.sideSlotWidth,
-                    max(0, proxy.size.width - surfaceSize.width)
+                    max(0, proxy.size.width - fittedSurfaceSize.width)
                 )
                 : 0
             let panelSize = CGSize(
-                width: surfaceSize.width + petSlotWidth,
-                height: surfaceSize.height
+                width: fittedSurfaceSize.width + petSlotWidth,
+                height: fittedSurfaceSize.height
             )
-            // The reserved slot pushes the surface off the panel center, but the pill still belongs
-            // on the notch — the mask converges there instead of on the surface's own middle.
-            let collapsedCenterOffsetX = petSlotWidth / 2
+            let petCenterOffsetX = petSlotWidth / 2
                 * (settingsStore.settings.petSide == .right ? 1 : -1)
+            let notchCenterOffsetX = islandLayoutStyle == .notch ? model.islandScreenLayout.map {
+                $0.collapsedFrame.midX - $0.expandedFrame.midX
+            } ?? -petCenterOffsetX : 0
+            let surfaceSize = Self.notchSurfaceSize(
+                fittedSurfaceSize, panelWidth: panelSize.width, petSlotWidth: petSlotWidth,
+                petSide: settingsStore.settings.petSide, notchCenterOffsetX: notchCenterOffsetX
+            )
             let voiceRecordingGeometry = VoiceRecordingIslandGeometry(
                 collapsedSize: model.collapsedIslandSize,
                 availableSize: surfaceSize,
@@ -160,207 +156,204 @@ struct IslandRootView: View {
                     visualStyle: settingsStore.settings.islandVisualStyle,
                     notchBackground: model.islandScreenLayout?.notchBackground ?? settingsStore.settings.islandNotchBackground,
                     usesCompactGlassSurface: usesCompactSurface,
-                    collapsedCenterOffsetX: collapsedCenterOffsetX,
                     resultSweep: model.aiResultSweep,
                     layoutStyle: islandLayoutStyle,
                     collapsedFrame: pillCollapsedFrame(in: renderedSurfaceSize, panelSize: proxy.size, direction: .leftToRight),
                     edge: model.islandEdge,
                     contentTopInset: contentTopInset
                 ) {
-                    if model.isMirrorPresented {
-                        DeferredMount {
-                            CameraMirrorView(onClose: model.dismissMirror)
-                                .frame(
-                                    width: surfaceSize.width,
-                                    height: surfaceSize.height
-                                )
-                        }
-                    } else if model.isTeleprompterPresented {
-                        DeferredMount {
-                            TeleprompterView(onClose: model.dismissTeleprompter)
-                                .frame(
-                                    width: surfaceSize.width,
-                                    height: surfaceSize.height
-                                )
-                        }
-                    } else {
-                        ZStack(alignment: .top) {
-                            VStack(spacing: 0) {
-                                if voiceInput.isCapturingInput {
-                                    VoiceTranscriptionView(
-                                        isRecording: voiceInput.isRecording,
-                                        transcript: voiceInput.transcript,
-                                        errorDescription: voiceInput.errorDescription,
-                                        geometry: voiceRecordingGeometry,
-                                        keepsIconsAdjacent: islandLayoutStyle == .pill
-                                            && islandPlacementMode == .custom
-                                    )
-                                    .frame(height: layout.islandSize.height, alignment: .top)
-                                } else if showsCompactTransientNotice, let notice = model.transientMessage {
-                                    if let presentation = customTransientPresentation {
-                                        if let frame = pillCollapsedFrame(in: renderedSurfaceSize, panelSize: proxy.size, direction: layoutDirection) {
-                                            CompactPillStatusContent(presentation: presentation, text: presentation.text,
-                                                                     edge: model.islandEdge, visualizationStyle: settingsStore.settings.mediaVisualizationStyle,
-                                                                     item: nil, date: .now)
-                                                .frame(width: frame.width, height: frame.height)
-                                                .position(x: frame.midX, y: frame.midY)
-                                        }
-                                    } else {
-                                        TransientNoticeView(message: notice, geometry: voiceRecordingGeometry)
-                                            .frame(height: layout.islandSize.height, alignment: .top)
+                    IslandToolContentTransition(
+                        isToolPresented: isIslandToolPresented,
+                        toolContent: {
+                            Group {
+                                if model.isMirrorPresented {
+                                    DeferredMount {
+                                        CameraMirrorView(onClose: model.dismissMirror)
+                                            .frame(width: surfaceSize.width, height: surfaceSize.height)
                                     }
-                                } else if !isIslandCollapsed {
-                                    // Keep the top shell fixed so module changes replace only the functional area below.
-                                    NowPlayingHeader(model: model)
-                                        .padding(.horizontal, 14)
-                                        .padding(.top, contentTopInset)
-                                        .padding(.bottom, 4)
-                                        .environment(\.colorScheme, .dark)
-
-                                    toolRail
-                                        .transaction { transaction in
-                                            transaction.animation = nil
-                                        }
-                                        .padding(.horizontal, 12)
-                                        .padding(.bottom, 7)
-                                        .environment(\.colorScheme, .dark)
-                                        .background {
-                                            IslandModuleNavigationShortcuts { direction in
-                                                model.selectAdjacentModule(in: direction, isRightToLeft: layoutDirection == .rightToLeft)
-                                            }
-                                        }
-
-                                    ZStack {
-                                        Group {
-                                            if let activeModule {
-                                                DeferredMount(animation: ZislaMotion.moduleSwitch) {
-                                                    switch activeModule {
-                                                    case .dashboard:
-                                                        IslandDashboardView(model: model)
-                                                    case .shelf:
-                                                        ShelfModuleView(model: model)
-                                                    case .clipboard:
-                                                        ClipboardHistoryModuleView(model: model)
-                                                    case .aiMonitor:
-                                                        AIProgressModuleView(monitor: model.aiMonitor,
-                                                                             displayedBalanceProviders: model.settingsStore.settings.aiAccountBalanceDisplayedProviders,
-                                                                             monitoredBalanceProviders: model.settingsStore.settings.aiAccountBalanceMonitoredProviders,
-                                                                             monitoredAntigravityGroups: model.settingsStore.settings.aiAccountBalanceMonitoredAntigravityGroups,
-                                                                             displayedAntigravityGroups: model.settingsStore.settings.aiAccountBalanceDisplayedAntigravityGroups,
-                                                                             monitoredGeminiSources: model.settingsStore.settings.aiAccountBalanceMonitoredGeminiSources,
-                                                                             displayedGeminiSources: model.settingsStore.settings.aiAccountBalanceDisplayedGeminiSources,
-                                                                             language: model.languageStore.language)
-                                                    case .download:
-                                                        DownloadModuleView(model: model)
-                                                    case .agenda:
-                                                        AgendaModuleView(model: model, calendar: model.calendar)
-                                                    case .mail:
-                                                        MailModuleView(
-                                                            model: model,
-                                                            selection: $mailSelection,
-                                                            onTransientInteractionChanged: onTransientInteractionChanged
-                                                        )
-                                                    case .quickNotes:
-                                                        QuickNoteModuleView(model: model)
-                                                    case .volumeMixer:
-                                                        ApplicationVolumeMixerModuleView(
-                                                            service: model.applicationVolumes,
-                                                            controls: model.systemAVControls,
-                                                            settingsStore: model.settingsStore
-                                                        )
-                                                    case .toolbox:
-                                                        ToolboxModuleView(model: model)
-                                                    case .system, .battery:
-                                                        SystemMonitorView(
-                                                            service: model.systemMonitor,
-                                                            batteryMonitor: model.battery,
-                                                            networkMonitor: model.networkBattery,
-                                                            showsSystemMonitor: settingsStore.settings.systemMonitorEnabled,
-                                                            showsBatteryMonitor: settingsStore.settings.systemMonitorEnabled,
-                                                            onCleanupRequested: cleanupPanelPresentation.present,
-                                                            onTransientMessage: { model.transientMessage = $0 }
-                                                        )
-                                                    case .lockScreen:
-                                                        LockScreenModuleView(model: model)
-                                                    case .keyboardSound:
-                                                        KeyboardSoundModuleView(model: model)
-                                                    }
-                                                }
-                                            } else {
-                                                ContentUnavailableView {
-                                                    Label(AppLocalization.text("没有启用模块"), systemImage: "rectangle.slash")
-                                                }
-                                            }
-                                        }
-                                        .padding(.horizontal, IslandSurfaceGeometry.moduleInset)
-                                        .padding(.top, IslandSurfaceGeometry.moduleInset)
-                                        .padding(.bottom, IslandSurfaceGeometry.moduleInset)
-                                        .frame(
-                                            maxWidth: .infinity,
-                                            maxHeight: .infinity,
-                                            alignment: .top
-                                        )
-                                        .clipShape(
-                                            UnevenRoundedRectangle(
-                                                cornerRadii: .init(
-                                                    topLeading: 0,
-                                                    bottomLeading: IslandSurfaceGeometry.moduleOuterBottomCornerRadius,
-                                                    bottomTrailing: IslandSurfaceGeometry.moduleOuterBottomCornerRadius,
-                                                    topTrailing: 0
-                                                ),
-                                                style: .continuous
-                                            )
-                                        )
-                                        .id(activeModule?.rawValue)
-                                        .transition(
-                                            reduceMotion
-                                                ? .identity
-                                                : .asymmetric(insertion: .identity, removal: .opacity)
-                                        )
+                                } else {
+                                    DeferredMount {
+                                        TeleprompterView(onClose: model.dismissTeleprompter)
+                                            .frame(width: surfaceSize.width, height: surfaceSize.height)
                                     }
-                                    .animation(reduceMotion ? nil : ZislaMotion.moduleSwitch, value: activeModule)
-                                    // Lower modules sit on dark frosted glass, so force dark mode for legible light text.
-                                    .environment(\.colorScheme, .dark)
                                 }
                             }
+                        },
+                        islandContent: {
+                            ZStack(alignment: .top) {
+                                VStack(spacing: 0) {
+                                    if voiceInput.isCapturingInput {
+                                        VoiceTranscriptionView(
+                                            isRecording: voiceInput.isRecording,
+                                            transcript: voiceInput.transcript,
+                                            errorDescription: voiceInput.errorDescription,
+                                            geometry: voiceRecordingGeometry,
+                                            keepsIconsAdjacent: islandLayoutStyle == .pill
+                                                && islandPlacementMode == .custom
+                                        )
+                                        .frame(height: layout.islandSize.height, alignment: .top)
+                                    } else if showsCompactTransientNotice, let notice = model.transientMessage {
+                                        if let presentation = customTransientPresentation {
+                                            if let frame = pillCollapsedFrame(in: renderedSurfaceSize, panelSize: proxy.size, direction: layoutDirection) {
+                                                CompactPillStatusContent(presentation: presentation, text: presentation.text,
+                                                                         edge: model.islandEdge, visualizationStyle: settingsStore.settings.mediaVisualizationStyle,
+                                                                         item: nil, date: .now)
+                                                    .frame(width: frame.width, height: frame.height)
+                                                    .position(x: frame.midX, y: frame.midY)
+                                            }
+                                        } else {
+                                            TransientNoticeView(message: notice, geometry: voiceRecordingGeometry)
+                                                .frame(height: layout.islandSize.height, alignment: .top)
+                                        }
+                                    } else if !isIslandCollapsed {
+                                        // Keep the top shell fixed so module changes replace only the functional area below.
+                                        NowPlayingHeader(model: model)
+                                            .padding(.horizontal, 14)
+                                            .padding(.top, contentTopInset)
+                                            .padding(.bottom, 4)
+                                            .environment(\.colorScheme, .dark)
 
-                            if !isIslandCollapsed {
-                                uptimeIndicator
+                                        toolRail
+                                            .transaction { transaction in
+                                                transaction.animation = nil
+                                            }
+                                            .padding(.horizontal, 12)
+                                            .padding(.bottom, 7)
+                                            .environment(\.colorScheme, .dark)
+                                            .background {
+                                                IslandModuleNavigationShortcuts { direction in
+                                                    model.selectAdjacentModule(in: direction, isRightToLeft: layoutDirection == .rightToLeft)
+                                                }
+                                            }
+
+                                        ZStack {
+                                            Group {
+                                                if let activeModule {
+                                                    DeferredMount(animation: ZislaMotion.moduleSwitch) {
+                                                        switch activeModule {
+                                                        case .dashboard:
+                                                            IslandDashboardView(model: model)
+                                                        case .shelf:
+                                                            ShelfModuleView(model: model)
+                                                        case .clipboard:
+                                                            ClipboardHistoryModuleView(model: model)
+                                                        case .aiMonitor:
+                                                            AIProgressModuleView(monitor: model.aiMonitor,
+                                                                                 displayedBalanceProviders: model.settingsStore.settings.aiAccountBalanceDisplayedProviders,
+                                                                                 monitoredBalanceProviders: model.settingsStore.settings.aiAccountBalanceMonitoredProviders,
+                                                                                 monitoredAntigravityGroups: model.settingsStore.settings.aiAccountBalanceMonitoredAntigravityGroups,
+                                                                                 displayedAntigravityGroups: model.settingsStore.settings.aiAccountBalanceDisplayedAntigravityGroups,
+                                                                                 monitoredGeminiSources: model.settingsStore.settings.aiAccountBalanceMonitoredGeminiSources,
+                                                                                 displayedGeminiSources: model.settingsStore.settings.aiAccountBalanceDisplayedGeminiSources,
+                                                                                 language: model.languageStore.language)
+                                                        case .download:
+                                                            DownloadModuleView(model: model)
+                                                        case .agenda:
+                                                            AgendaModuleView(model: model, calendar: model.calendar)
+                                                        case .mail:
+                                                            MailModuleView(
+                                                                model: model,
+                                                                selection: $mailSelection,
+                                                                onTransientInteractionChanged: onTransientInteractionChanged
+                                                            )
+                                                        case .quickNotes:
+                                                            QuickNoteModuleView(model: model)
+                                                        case .volumeMixer:
+                                                            ApplicationVolumeMixerModuleView(
+                                                                service: model.applicationVolumes,
+                                                                controls: model.systemAVControls,
+                                                                settingsStore: model.settingsStore
+                                                            )
+                                                        case .toolbox:
+                                                            ToolboxModuleView(model: model)
+                                                        case .system, .battery:
+                                                            SystemMonitorView(
+                                                                service: model.systemMonitor,
+                                                                batteryMonitor: model.battery,
+                                                                networkMonitor: model.networkBattery,
+                                                                showsSystemMonitor: settingsStore.settings.systemMonitorEnabled,
+                                                                showsBatteryMonitor: settingsStore.settings.systemMonitorEnabled,
+                                                                onCleanupRequested: cleanupPanelPresentation.present,
+                                                                onTransientMessage: { model.transientMessage = $0 }
+                                                            )
+                                                        case .lockScreen:
+                                                            LockScreenModuleView(model: model)
+                                                        case .keyboardSound:
+                                                            KeyboardSoundModuleView(model: model)
+                                                        }
+                                                    }
+                                                } else {
+                                                    ContentUnavailableView {
+                                                        Label(AppLocalization.text("没有启用模块"), systemImage: "rectangle.slash")
+                                                    }
+                                                }
+                                            }
+                                            .padding(.horizontal, IslandSurfaceGeometry.moduleInset)
+                                            .padding(.top, IslandSurfaceGeometry.moduleInset)
+                                            .padding(.bottom, IslandSurfaceGeometry.moduleInset)
+                                            .frame(
+                                                maxWidth: .infinity,
+                                                maxHeight: .infinity,
+                                                alignment: .top
+                                            )
+                                            .clipShape(
+                                                UnevenRoundedRectangle(
+                                                    cornerRadii: .init(
+                                                        topLeading: 0,
+                                                        bottomLeading: IslandSurfaceGeometry.moduleOuterBottomCornerRadius,
+                                                        bottomTrailing: IslandSurfaceGeometry.moduleOuterBottomCornerRadius,
+                                                        topTrailing: 0
+                                                    ),
+                                                    style: .continuous
+                                                )
+                                            )
+                                            .id(activeModule?.rawValue)
+                                            .transition(
+                                                reduceMotion
+                                                    ? .identity
+                                                    : .asymmetric(insertion: .identity, removal: .opacity)
+                                            )
+                                        }
+                                        .animation(reduceMotion ? nil : ZislaMotion.moduleSwitch, value: activeModule)
+                                        // Lower modules sit on dark frosted glass, so force dark mode for legible light text.
+                                        .environment(\.colorScheme, .dark)
+                                    }
+                                }
+
+                                if !isIslandCollapsed {
+                                    uptimeIndicator
+                                }
                             }
-                        }
-                        // Must be top-aligned: module pages carry incompressible minimum heights, so
-                        // while the panel is still at the previous module's smaller size this stack is
-                        // taller than `surfaceSize`. Default centering would push the whole chrome above
-                        // the surface (-87pt for dashboard → mail) and slide it back down as the resize
-                        // spring runs — read as the page dropping in from the top. Top alignment keeps
-                        // the crown at y=0 and lets only the module region below overflow into the mask.
-                        .frame(width: surfaceSize.width, height: surfaceSize.height, alignment: .top)
-                        .overlay(alignment: .bottom) {
-                            if showsTransientNotice, !isIslandCollapsed, let notice = model.transientMessage {
-                                transientNoticeBar(notice)
-                                    .transition(
-                                        reduceMotion
-                                            ? .opacity
-                                            : .move(edge: .bottom).combined(with: .opacity)
-                                    )
+                            // Must be top-aligned: module pages carry incompressible minimum heights, so
+                            // while the panel is still at the previous module's smaller size this stack is
+                            // taller than `surfaceSize`. Default centering would push the whole chrome above
+                            // the surface (-87pt for dashboard → mail) and slide it back down as the resize
+                            // spring runs — read as the page dropping in from the top. Top alignment keeps
+                            // the crown at y=0 and lets only the module region below overflow into the mask.
+                            .frame(width: surfaceSize.width, height: surfaceSize.height, alignment: .top)
+                            .overlay(alignment: .bottom) {
+                                if showsTransientNotice, !isIslandCollapsed, let notice = model.transientMessage {
+                                    transientNoticeBar(notice)
+                                        .transition(
+                                            reduceMotion
+                                                ? .opacity
+                                                : .move(edge: .bottom).combined(with: .opacity)
+                                        )
+                                }
                             }
+                            .animation(
+                                reduceMotion ? nil : .snappy(duration: 0.22),
+                                value: model.transientMessage
+                            )
                         }
-                        .animation(
-                            reduceMotion ? nil : .snappy(duration: 0.22),
-                            value: model.transientMessage
-                        )
-                    }
+                    )
                 }
-                .frame(width: surfaceSize.width, height: surfaceSize.height)
-                .frame(
-                    width: panelSize.width,
-                    height: surfaceSize.height,
-                    alignment: islandSurfaceAlignment
-                )
-                // Springs the surface between module layout sizes; the NSPanel itself snaps
-                // (two-phase, see scheduleExpandedSizeUpdate) while all visible motion is drawn here.
-                // With the top-aligned frame above, this resize only moves the island's bottom edge.
-                .animation(reduceMotion ? nil : ZislaMotion.surfaceResize, value: surfaceSize)
+                .modifier(IslandSurfacePlacement(
+                    surfaceSize: surfaceSize,
+                    panelSize: panelSize,
+                    alignment: islandContainerAlignment,
+                    offsetX: notchCenterOffsetX
+                ))
                 .environment(\.colorScheme, .dark)
                 .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
                 .environment(\.islandControlStyle, settingsStore.settings.islandControlStyle)
@@ -388,6 +381,7 @@ struct IslandRootView: View {
                             height: surfaceSize.height,
                             alignment: expandedPetAlignment
                         )
+                        .environment(\.layoutDirection, .leftToRight)
                         .zIndex(2)
                 }
 
@@ -405,7 +399,7 @@ struct IslandRootView: View {
                 height: surfaceSize.height,
                 alignment: islandSurfaceAlignment
             )
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: islandSurfaceAlignment)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: islandContainerAlignment)
         }
         .background(
             SystemCleanupPanelPresenter(
@@ -422,6 +416,10 @@ struct IslandRootView: View {
         .clipped()
         .ignoresSafeArea(edges: .top)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: showsTransferHints)
+    }
+
+    private var isIslandToolPresented: Bool {
+        model.isMirrorPresented || model.isTeleprompterPresented
     }
 
     private var toolRail: some View {
@@ -603,15 +601,34 @@ struct IslandRootView: View {
             } ?? true
             return Self.pillAlignment(edge: model.islandEdge, direction: layoutDirection, sideAnchorsAtTop: sideAnchorsAtTop)
         }
-        guard model.settingsStore.settings.petEnabled,
-              !model.isMirrorPresented,
-              !model.isTeleprompterPresented else {
-            return .top
-        }
+        guard model.settingsStore.settings.petEnabled, !isIslandToolPresented else { return .top }
         return Self.notchAlignment(
             petSide: model.settingsStore.settings.petSide,
             usesCompactSurface: voiceInput.isCapturingInput || showsCompactTransientNotice
         )
+    }
+
+    nonisolated static func notchSurfaceSize(
+        _ size: CGSize, panelWidth: CGFloat, petSlotWidth: CGFloat,
+        petSide: PetSide, notchCenterOffsetX: CGFloat
+    ) -> CGSize {
+        let occupiedSideOffset = petSide == .right ? notchCenterOffsetX : -notchCenterOffsetX
+        let availableWidth = petSlotWidth > 0
+            ? panelWidth - 2 * (petSlotWidth + occupiedSideOffset) : size.width
+        return IslandSurfaceTransform.fittingSize(
+            contentSize: size, availableSize: CGSize(width: availableWidth, height: size.height)
+        )
+    }
+
+    nonisolated static func containerAlignment(
+        layoutStyle: IslandLayoutStyle,
+        surfaceAlignment: Alignment
+    ) -> Alignment {
+        layoutStyle == .pill ? surfaceAlignment : .top
+    }
+
+    private var islandContainerAlignment: Alignment {
+        Self.containerAlignment(layoutStyle: islandLayoutStyle, surfaceAlignment: islandSurfaceAlignment)
     }
 
     nonisolated static func notchAlignment(petSide: PetSide, usesCompactSurface: Bool) -> Alignment {

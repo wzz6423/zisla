@@ -359,11 +359,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var islandClipboardHandoffTask: Task<Void, Never>?
     /// Last panel size actually applied to the coordinator; basis for the two-phase
     /// (union → target) resize that keeps the SwiftUI surface spring unclipped.
-    private var lastAppliedPanelSize: CGSize?
+    private var lastAppliedPanelGeometry: ExpandedPanelGeometry?
     /// Latest module size held while voice recording uses its compact surface.
-    private(set) var voiceRecordingSavedPanelSize: CGSize?
+    private(set) var voiceRecordingSavedPanelGeometry: ExpandedPanelGeometry?
     /// Module panel size waiting for the post-recording fold to finish before it is applied.
-    private var pendingVoiceRecordingPanelRestore: CGSize?
+    private var pendingVoiceRecordingPanelRestore: ExpandedPanelGeometry?
     /// Display where the last voice recording happened; scopes the post-recording processing indicator.
     private var voiceRecordingDisplayID: UInt32?
 
@@ -459,17 +459,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             self?.overlayCoordinator?.endAttachedMenuTracking(menu)
         }
         hostingView.sizingOptions = []
+        let initialPanelGeometry = Self.expandedPanelGeometry(
+            module: model.selectedModule,
+            isMirrorPresented: model.isMirrorPresented,
+            isTeleprompterPresented: model.isTeleprompterPresented,
+            dashboardCardCount: model.dashboardCardCount,
+            includesPet: model.settingsStore.settings.petEnabled,
+            petSide: model.settingsStore.settings.petSide,
+            layoutStyle: model.settingsStore.settings.islandLayoutStyle,
+            controlStyle: model.settingsStore.settings.islandControlStyle
+        )
+        lastAppliedPanelGeometry = initialPanelGeometry
         let engine = ScreenLayoutEngine(configuration: ScreenLayoutConfiguration(
             simulatedIslandSize: CGSize(width: 240, height: 34),
-            expandedSize: Self.expandedPanelSize(
-                module: model.selectedModule,
-                isMirrorPresented: model.isMirrorPresented,
-                isTeleprompterPresented: model.isTeleprompterPresented,
-                dashboardCardCount: model.dashboardCardCount,
-                includesPet: model.settingsStore.settings.petEnabled,
-                layoutStyle: model.settingsStore.settings.islandLayoutStyle,
-                controlStyle: model.settingsStore.settings.islandControlStyle
-            ).panelSize,
+            expandedSize: initialPanelGeometry.size,
+            expandedCenterOffsetX: initialPanelGeometry.centerOffsetX,
             horizontalMargin: 12,
             layoutStyle: model.settingsStore.settings.islandLayoutStyle,
             placement: model.settingsStore.settings.islandPlacement,
@@ -599,7 +603,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 }
             )
         }
-        Self.expandedPanelSizes(
+        Self.expandedPanelGeometries(
             presentation: Publishers.CombineLatest4(
                 model.$selectedModule,
                 model.$isMirrorPresented,
@@ -610,9 +614,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 .removeDuplicates().eraseToAnyPublisher(),
             screenLayout: model.$islandScreenLayout.eraseToAnyPublisher()
         )
-        .sink { [weak self, weak coordinator] size in
+        .sink { [weak self, weak coordinator] geometry in
             self?.updateExpandedPanelSize(
-                size, duringVoiceRecording: model.voiceInput.isCapturingInput, coordinator: coordinator
+                geometry, duringVoiceRecording: model.voiceInput.isCapturingInput, coordinator: coordinator
             )
         }
         .store(in: &cancellables)
@@ -1000,19 +1004,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                     if recording {
                         self.commandPalette?.dismiss()
                         let model = AppModel.shared
-                        self.voiceRecordingSavedPanelSize = Self.expandedPanelSize(
+                        self.voiceRecordingSavedPanelGeometry = Self.expandedPanelGeometry(
                             module: model.selectedModule,
                             isMirrorPresented: model.isMirrorPresented,
                             isTeleprompterPresented: model.isTeleprompterPresented,
                             dashboardCardCount: model.dashboardCardCount,
                             includesPet: model.settingsStore.settings.petEnabled,
+                            petSide: model.settingsStore.settings.petSide,
                             layoutStyle: model.islandScreenLayout?.style ?? model.settingsStore.settings.islandLayoutStyle,
                             contentTopInset: IslandRootView.contentTopInset(
                                 layoutStyle: model.islandScreenLayout?.style ?? model.settingsStore.settings.islandLayoutStyle,
                                 screenLayout: model.islandScreenLayout
                             ),
                             controlStyle: model.settingsStore.settings.islandControlStyle
-                        ).panelSize
+                        )
                         // Direct resize (no two-phase): recording swaps layout instantly by design.
                         self.expandedSizeUpdateTask?.cancel()
                         self.pendingVoiceRecordingPanelRestore = nil
@@ -1030,12 +1035,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                             edge: model.islandEdge
                         ).panelSize
                         self.overlayCoordinator?.updateExpandedSize(recordingSize)
-                        self.lastAppliedPanelSize = recordingSize
+                        self.lastAppliedPanelGeometry = ExpandedPanelGeometry(size: recordingSize)
                     } else {
                         let model = AppModel.shared
                         self.overlayCoordinator?.setVoiceRecording(false)
-                        if let saved = self.voiceRecordingSavedPanelSize {
-                            self.voiceRecordingSavedPanelSize = nil
+                        if let saved = self.voiceRecordingSavedPanelGeometry {
+                            self.voiceRecordingSavedPanelGeometry = nil
                             self.scheduleVoiceRecordingPanelRestore(saved)
                         }
                         self.overlayCoordinator?.setPinned(model.isPinned)
@@ -1261,8 +1266,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// reveal mask's collapsed center offset — but the two run on different clocks (`surfaceResize`
     /// for the layout, `islandRecycle` for the fold), so applying it while the fold is on screen
     /// drags the pill sideways before it reaches the notch.
-    private func scheduleVoiceRecordingPanelRestore(_ size: CGSize) {
-        pendingVoiceRecordingPanelRestore = size
+    private func scheduleVoiceRecordingPanelRestore(_ geometry: ExpandedPanelGeometry) {
+        pendingVoiceRecordingPanelRestore = geometry
         expandedSizeUpdateTask?.cancel()
         expandedSizeUpdateTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
@@ -1275,24 +1280,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// Applies the deferred size early: whatever just expanded the island needs the full panel frame
     /// now, and there is no fold left to protect.
     private func flushVoiceRecordingPanelRestore() {
-        guard let size = pendingVoiceRecordingPanelRestore else { return }
+        guard let geometry = pendingVoiceRecordingPanelRestore else { return }
         pendingVoiceRecordingPanelRestore = nil
-        overlayCoordinator?.updateExpandedSize(size)
-        lastAppliedPanelSize = size
+        overlayCoordinator?.updateExpandedSize(geometry.size, centerOffsetX: geometry.centerOffsetX)
+        lastAppliedPanelGeometry = geometry
     }
 
     func updateExpandedPanelSize(
-        _ size: CGSize, duringVoiceRecording recording: Bool, coordinator: OverlayCoordinator?
+        _ geometry: ExpandedPanelGeometry, duringVoiceRecording recording: Bool, coordinator: OverlayCoordinator?
     ) {
         if recording {
-            voiceRecordingSavedPanelSize = size
+            voiceRecordingSavedPanelGeometry = geometry
             return
         }
-        scheduleExpandedSizeUpdate(size, coordinator: coordinator)
+        scheduleExpandedSizeUpdate(geometry, coordinator: coordinator)
     }
 
     private func scheduleExpandedSizeUpdate(
-        _ size: CGSize,
+        _ geometry: ExpandedPanelGeometry,
         coordinator: OverlayCoordinator?
     ) {
         expandedSizeUpdateTask?.cancel()
@@ -1307,20 +1312,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             // so first grow it to the union of current and target sizes, giving the SwiftUI
             // surface spring full drawing room in both directions. Once the spring has settled,
             // tighten the panel down to the exact target so pointer tracking stays accurate.
-            let current = self?.lastAppliedPanelSize
-            let union = CGSize(
-                width: max(size.width, current?.width ?? 0),
-                height: max(size.height, current?.height ?? 0)
+            let current = self?.lastAppliedPanelGeometry
+            let union = ExpandedPanelGeometry(
+                size: CGSize(
+                    width: max(geometry.size.width, current?.size.width ?? 0),
+                    height: max(geometry.size.height, current?.size.height ?? 0)
+                ),
+                centerOffsetX: geometry.centerOffsetX
             )
             if union != current {
-                coordinator.updateExpandedSize(union)
-                self?.lastAppliedPanelSize = union
+                coordinator.updateExpandedSize(union.size, centerOffsetX: union.centerOffsetX)
+                self?.lastAppliedPanelGeometry = union
             }
-            if union != size {
+            if union != geometry {
                 try? await Task.sleep(for: ZislaMotion.surfaceResizeSettleDelay)
                 guard !Task.isCancelled else { return }
-                coordinator.updateExpandedSize(size)
-                self?.lastAppliedPanelSize = size
+                coordinator.updateExpandedSize(geometry.size, centerOffsetX: geometry.centerOffsetX)
+                self?.lastAppliedPanelGeometry = geometry
             }
             self?.expandedSizeUpdateTask = nil
         }
@@ -1368,23 +1376,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             .eraseToAnyPublisher()
     }
 
-    nonisolated static func expandedPanelSizes(
+    struct ExpandedPanelGeometry: Equatable {
+        let size: CGSize
+        var centerOffsetX: CGFloat = 0
+    }
+
+    nonisolated static func expandedPanelGeometry(
+        module: IslandModule,
+        isMirrorPresented: Bool,
+        isTeleprompterPresented: Bool,
+        dashboardCardCount: Int,
+        includesPet: Bool,
+        petSide: PetSide,
+        layoutStyle: IslandLayoutStyle = .notch,
+        contentTopInset: CGFloat = IslandDashboardLayout.contentTopInset,
+        controlStyle: IslandControlStyle = .flat
+    ) -> ExpandedPanelGeometry {
+        let layout = expandedPanelSize(
+            module: module, isMirrorPresented: isMirrorPresented,
+            isTeleprompterPresented: isTeleprompterPresented, dashboardCardCount: dashboardCardCount,
+            includesPet: includesPet, layoutStyle: layoutStyle,
+            contentTopInset: contentTopInset, controlStyle: controlStyle
+        )
+        return ExpandedPanelGeometry(
+            size: layout.panelSize,
+            centerOffsetX: (layout.panelSize.width - layout.islandSize.width) / 2
+                * (petSide == .right ? 1 : -1)
+        )
+    }
+
+    nonisolated static func expandedPanelGeometries(
         presentation: AnyPublisher<(IslandModule, Bool, Bool, Int), Never>,
         settings: AnyPublisher<FeatureSettings, Never>,
         screenLayout: AnyPublisher<ScreenOverlayLayout?, Never>
-    ) -> AnyPublisher<CGSize, Never> {
+    ) -> AnyPublisher<ExpandedPanelGeometry, Never> {
         Publishers.CombineLatest3(presentation, settings, screenLayout)
             .map { state, settings, layout in
                 let (module, mirror, teleprompter, cardCount) = state
-                return Self.expandedPanelSize(
+                return Self.expandedPanelGeometry(
                     module: module, isMirrorPresented: mirror,
                     isTeleprompterPresented: teleprompter, dashboardCardCount: cardCount,
-                    includesPet: settings.petEnabled, layoutStyle: layout?.style ?? settings.islandLayoutStyle,
+                    includesPet: settings.petEnabled, petSide: settings.petSide,
+                    layoutStyle: layout?.style ?? settings.islandLayoutStyle,
                     contentTopInset: IslandRootView.contentTopInset(
                         layoutStyle: layout?.style ?? settings.islandLayoutStyle, screenLayout: layout
                     ),
                     controlStyle: settings.islandControlStyle
-                ).panelSize
+                )
             }
             .removeDuplicates()
             .eraseToAnyPublisher()

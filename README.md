@@ -23,6 +23,8 @@ Music: “Funkorama” by Kevin MacLeod · [CC BY 4.0](https://creativecommons.o
 
 ## What it can do
 
+The teleprompter closes with the × button in the top-right corner, like the mirror. Closing either tool fades its content out and the island content in while the surface stays horizontally centered as its width and height change. With Reduce Motion enabled, the content switches immediately.
+
 ### Keep desktop work moving
 
 | Capability | What it does |

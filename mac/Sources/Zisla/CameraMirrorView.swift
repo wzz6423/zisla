@@ -11,6 +11,7 @@ import ZislaKit
 /// Permission denied/restricted, no device, and configuration failures all fall through to a concise error state; the normal state shows no extra UI.
 struct CameraMirrorView: View {
     var onClose: () -> Void
+    @Environment(\.layoutDirection) private var layoutDirection
 
     @StateObject private var controller = CameraMirrorController()
     @State private var isHovering = false
@@ -24,7 +25,7 @@ struct CameraMirrorView: View {
             Color.black
             content
         }
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: layoutDirection == .rightToLeft ? .topLeading : .topTrailing) {
             closeButton
                 .opacity(isHovering ? 1 : 0)
                 .allowsHitTesting(isHovering)

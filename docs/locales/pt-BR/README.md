@@ -23,6 +23,8 @@ Música: “Funkorama”, de Kevin MacLeod · [CC BY 4.0](https://creativecommon
 
 ## O que ele faz
 
+Assim como o espelho, o teleprompter fecha pelo botão × no canto superior direito. Ao fechar o espelho ou o teleprompter, o conteúdo da ferramenta desaparece gradualmente e o da ilha aparece. A superfície permanece centralizada na horizontal enquanto a largura e a altura mudam. Com Reduzir movimento ativado, o conteúdo muda imediatamente.
+
 ### Manter o trabalho da área de trabalho em movimento
 
 | Recurso | Descrição |

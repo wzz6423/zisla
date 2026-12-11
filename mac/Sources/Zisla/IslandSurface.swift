@@ -199,7 +199,7 @@ struct IslandSurface<Content: View>: View {
                 value: maskIsCollapsed
             )
         }
-        .environment(\.layoutDirection, layoutStyle == .pill ? .leftToRight : layoutDirection)
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     // MARK: - Island surface
@@ -312,6 +312,7 @@ struct IslandSurface<Content: View>: View {
                 }
             }
             .frame(width: collapsedSize.width, height: collapsedSize.height)
+            .offset(x: collapsedCenterOffsetX)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }

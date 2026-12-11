@@ -843,10 +843,18 @@ test('clipboard search engine instructions are authored and rendered in every lo
 test('keep-awake recovery instructions are authored and rendered in every locale', () => {
   for (const locale of siteLocales) {
     const caption = authoredCatalogs.get(locale)?.showcase?.modules?.toolbox?.caption;
+    const closeButton = authoredCatalogs.get(locale)?.showcase?.modules?.toolbox?.points?.[2];
     assert.equal(typeof caption, 'string', `${locale} must author its keep-awake instructions`);
+    assert.equal(typeof closeButton, 'string', `${locale} must author the teleprompter close-button location`);
+    assert.ok(closeButton.includes('×'), `${locale} must describe the close button`);
     assert.equal(site.getSiteContent(locale).showcase.modules.toolbox.caption, caption);
-    if (locale !== 'en') assert.notEqual(caption, english.showcase.modules.toolbox.caption);
+    assert.equal(site.getSiteContent(locale).showcase.modules.toolbox.points[2], closeButton);
+    if (locale !== 'en') {
+      assert.notEqual(caption, english.showcase.modules.toolbox.caption);
+      assert.notEqual(closeButton, english.showcase.modules.toolbox.points[2]);
+    }
     assert.ok(renderInMemory(locale).html.includes(escapedText(caption)), `${locale} must render its keep-awake instructions`);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(closeButton)), `${locale} must render the teleprompter close-button location`);
   }
   assert.match(english.showcase.modules.toolbox.caption, /disables the system sleep setting when turned on and re-enables it when turned off and no Timed Keep Awake session is active/);
   assert.match(english.showcase.modules.toolbox.caption, /When you quit zisla with this feature on, system sleep remains disabled/);

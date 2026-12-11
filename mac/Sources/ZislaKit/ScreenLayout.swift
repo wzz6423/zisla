@@ -134,6 +134,7 @@ public struct ScreenLayoutConfiguration: Equatable, Sendable {
     /// depth is unavailable.
     public var simulatedIslandSize: CGSize
     public var expandedSize: CGSize
+    public var expandedCenterOffsetX: CGFloat
     public var transferDragTriggerSize: CGSize
     public var horizontalMargin: CGFloat
     public var notchTriggerHorizontalPadding: CGFloat
@@ -151,6 +152,7 @@ public struct ScreenLayoutConfiguration: Equatable, Sendable {
     public init(
         simulatedIslandSize: CGSize = CGSize(width: 240, height: 34),
         expandedSize: CGSize = CGSize(width: 420, height: 180),
+        expandedCenterOffsetX: CGFloat = 0,
         transferDragTriggerSize: CGSize = CGSize(width: 320, height: 48),
         horizontalMargin: CGFloat = 12,
         notchTriggerHorizontalPadding: CGFloat = 24,
@@ -165,6 +167,7 @@ public struct ScreenLayoutConfiguration: Equatable, Sendable {
     ) {
         self.simulatedIslandSize = simulatedIslandSize
         self.expandedSize = expandedSize
+        self.expandedCenterOffsetX = expandedCenterOffsetX
         self.transferDragTriggerSize = transferDragTriggerSize
         self.horizontalMargin = horizontalMargin
         self.notchTriggerHorizontalPadding = notchTriggerHorizontalPadding
@@ -333,7 +336,10 @@ public struct ScreenLayoutEngine: Equatable, Sendable {
             max(0, expandedTop - screen.frame.minY)
         )
         let expandedFrame = CGRect(
-            x: screen.frame.midX - expandedWidth / 2,
+            x: clampedOrigin(
+                screen.frame.midX - expandedWidth / 2 + configuration.expandedCenterOffsetX,
+                length: expandedWidth, minimum: screen.frame.minX + margin, maximum: screen.frame.maxX - margin
+            ),
             y: expandedTop - expandedHeight,
             width: expandedWidth,
             height: expandedHeight

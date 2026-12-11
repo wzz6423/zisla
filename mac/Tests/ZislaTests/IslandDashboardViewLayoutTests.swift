@@ -8,6 +8,43 @@ import ZislaCore
 @testable import Zisla
 
 struct IslandDashboardViewLayoutTests {
+    @Test @MainActor
+    func petSideChangesUpdateTheWindowOffsetWithoutChangingItsSize() {
+        let presentation = CurrentValueSubject<(IslandModule, Bool, Bool, Int), Never>((.toolbox, true, false, 0))
+        var featureSettings = FeatureSettings.default
+        featureSettings.petEnabled = true
+        featureSettings.petSide = .right
+        featureSettings.islandLayoutStyle = .notch
+        let settings = CurrentValueSubject<FeatureSettings, Never>(featureSettings)
+        let screen = CurrentValueSubject<ScreenOverlayLayout?, Never>(nil)
+        let coordinator = OverlayCoordinator(contentView: NSView(), layoutEngine: ScreenLayoutEngine())
+        coordinator.screenSnapshotProvider = { [cameraScreen] }
+        coordinator.onActiveLayoutChanged = { screen.send($0) }
+        var geometries: [AppDelegate.ExpandedPanelGeometry] = []
+        let subscription = AppDelegate.expandedPanelGeometries(
+            presentation: presentation.eraseToAnyPublisher(), settings: settings.eraseToAnyPublisher(),
+            screenLayout: screen.eraseToAnyPublisher()
+        ).sink { geometry in
+            geometries.append(geometry)
+            coordinator.updateExpandedSize(geometry.size, centerOffsetX: geometry.centerOffsetX)
+        }
+        defer { subscription.cancel(); coordinator.stop() }
+        coordinator.updateScreens([cameraScreen], repositionVisiblePanel: false, refreshPersistentPanels: false)
+        coordinator.selectActiveDisplay(at: CGPoint(x: cameraScreen.frame.midX, y: cameraScreen.frame.midY))
+        #expect(geometries.last?.centerOffsetX == 0)
+        presentation.send((.toolbox, false, false, 0))
+        #expect(geometries.last?.size.width == 820)
+        #expect(geometries.last?.centerOffsetX == 22)
+        #expect(coordinator.activeLayout?.expandedFrame.midX == cameraScreen.frame.midX + 22)
+        featureSettings.petSide = .left
+        settings.send(featureSettings)
+        #expect(geometries.last?.size.width == 820)
+        #expect(geometries.last?.centerOffsetX == -22)
+        #expect(coordinator.activeLayout?.expandedFrame.midX == cameraScreen.frame.midX - 22,
+                "An offset change must reach the window even when its size is unchanged")
+        #expect(geometries.count == 3, "Window-frame feedback must converge without duplicate updates")
+    }
+
     @Test
     func dashboardCapsHeightAtKeyboardSurfaceHeight() {
         let layout = IslandModuleLayout.resolved(for: .dashboard, dashboardCardCount: 100)
@@ -123,10 +160,10 @@ struct IslandDashboardViewLayoutTests {
         let settings = CurrentValueSubject<FeatureSettings, Never>(pillSettings)
         let screen = CurrentValueSubject<ScreenOverlayLayout?, Never>(nil)
         var sizes: [CGSize] = []
-        let subscription = AppDelegate.expandedPanelSizes(
+        let subscription = AppDelegate.expandedPanelGeometries(
             presentation: presentation.eraseToAnyPublisher(), settings: settings.eraseToAnyPublisher(),
             screenLayout: screen.eraseToAnyPublisher()
-        ).sink { sizes.append($0) }
+        ).sink { sizes.append($0.size) }
         defer { subscription.cancel() }
         #expect(sizes == [CGSize(width: 776, height: 512)])
         let camera = cameraLayout(thickness: 24)
@@ -174,12 +211,12 @@ struct IslandDashboardViewLayoutTests {
         coordinator.screenSnapshotProvider = { [cameraScreen, other] }
         coordinator.onActiveLayoutChanged = { screen.send($0) }
         var sizes: [CGSize] = []
-        let subscription = AppDelegate.expandedPanelSizes(
+        let subscription = AppDelegate.expandedPanelGeometries(
             presentation: presentation.eraseToAnyPublisher(), settings: settings.eraseToAnyPublisher(),
             screenLayout: screen.eraseToAnyPublisher()
-        ).sink { size in
-            sizes.append(size)
-            coordinator.updateExpandedSize(size)
+        ).sink { geometry in
+            sizes.append(geometry.size)
+            coordinator.updateExpandedSize(geometry.size, centerOffsetX: geometry.centerOffsetX)
         }
         defer { subscription.cancel(); coordinator.stop() }
         coordinator.updateScreens([cameraScreen, other], repositionVisiblePanel: false, refreshPersistentPanels: false)
@@ -213,14 +250,15 @@ struct IslandDashboardViewLayoutTests {
         let compact = try #require(coordinator.activeLayout?.expandedFrame.size)
         for height: CGFloat in [532, 540, 512] {
             delegate?.updateExpandedPanelSize(
-                CGSize(width: 776, height: height), duringVoiceRecording: true, coordinator: coordinator
+                AppDelegate.ExpandedPanelGeometry(size: CGSize(width: 776, height: height)),
+                duringVoiceRecording: true, coordinator: coordinator
             )
             for _ in 0..<6 { await Task.yield() }
-            #expect(delegate?.voiceRecordingSavedPanelSize == CGSize(width: 776, height: height))
+            #expect(delegate?.voiceRecordingSavedPanelGeometry?.size == CGSize(width: 776, height: height))
             #expect(coordinator.activeLayout?.expandedFrame.size == compact,
                     "Camera and screen changes must reserve the future budget without disturbing dictation")
         }
-        let restored = try #require(delegate?.voiceRecordingSavedPanelSize)
+        let restored = try #require(delegate?.voiceRecordingSavedPanelGeometry)
         let layouts = AsyncStream<CGSize>.makeStream()
         coordinator.onActiveLayoutChanged = { layout in
             if let layout { layouts.continuation.yield(layout.expandedFrame.size) }
@@ -228,8 +266,8 @@ struct IslandDashboardViewLayoutTests {
         defer { layouts.continuation.finish() }
         var updates = layouts.stream.makeAsyncIterator()
         delegate?.updateExpandedPanelSize(restored, duringVoiceRecording: false, coordinator: coordinator)
-        #expect(await updates.next() == restored)
-        #expect(coordinator.activeLayout?.expandedFrame.size == restored)
+        #expect(await updates.next() == restored.size)
+        #expect(coordinator.activeLayout?.expandedFrame.size == restored.size)
         delegate = nil
         #expect(weakDelegate == nil, "A queued panel update cannot retain the application owner")
     }

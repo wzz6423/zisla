@@ -23,6 +23,8 @@ Musique : « Funkorama » de Kevin MacLeod · [CC BY 4.0](https://creativecommon
 
 ## Ce qu'il peut faire
 
+Comme le miroir, le prompteur se ferme avec le bouton × en haut à droite. À la fermeture du miroir ou du prompteur, le contenu de l’outil s’estompe et celui de l’îlot apparaît progressivement. La surface reste centrée horizontalement lorsque sa largeur et sa hauteur changent. Avec Réduire les animations activé, le contenu change immédiatement.
+
 ### Faciliter le travail sur le bureau
 
 | Fonctionnalité | Description |
