@@ -8,8 +8,9 @@ import ZislaCore
 @MainActor
 @Suite(.serialized)
 struct TeleprompterViewTests {
-    @Test(arguments: [NSSize(width: 480, height: 360), NSSize(width: 760, height: 640)])
-    func closeButtonUsesTopRightCornerAndDismissesOnce(size: NSSize) async throws {
+    @Test(arguments: [NSSize(width: 480, height: 360), NSSize(width: 760, height: 640)],
+          [LayoutDirection.leftToRight, .rightToLeft])
+    func closeButtonUsesTopRightCornerAndDismissesOnce(size: NSSize, direction: LayoutDirection) async throws {
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }
         let key = "toolbox.teleprompterScript"
@@ -26,7 +27,7 @@ struct TeleprompterViewTests {
 
         var closeCount = 0
         let host = NSHostingView(rootView: TeleprompterView(onClose: { closeCount += 1 })
-            .environment(\.layoutDirection, .leftToRight)
+            .environment(\.layoutDirection, direction)
             .frame(width: size.width, height: size.height))
         let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -100_000, y: -100_000), size: size),
                               styleMask: .borderless, backing: .buffered, defer: false)

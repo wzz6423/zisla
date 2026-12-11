@@ -23,7 +23,7 @@ Musik: „Funkorama“ von Kevin MacLeod · [CC BY 4.0](https://creativecommons.
 
 ## Was es kann
 
-Wie der Spiegel lässt sich der Teleprompter über die Schaltfläche × oben rechts schließen.
+Wie der Spiegel lässt sich der Teleprompter über die Schaltfläche × oben rechts schließen. Beim Schließen des Spiegels oder Teleprompters wird der Werkzeuginhalt aus- und der Inselinhalt eingeblendet. Die Oberfläche bleibt bei Änderungen von Breite und Höhe horizontal zentriert. Bei aktivierter Option „Bewegung reduzieren“ wechselt der Inhalt sofort.
 
 ### Desktop-Arbeit in Bewegung halten
 

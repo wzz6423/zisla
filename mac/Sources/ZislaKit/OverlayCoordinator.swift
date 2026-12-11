@@ -386,9 +386,11 @@ public final class OverlayCoordinator: NSObject {
         }
     }
 
-    public func updateExpandedSize(_ size: CGSize) {
-        guard layoutEngine.configuration.expandedSize != size else { return }
+    public func updateExpandedSize(_ size: CGSize, centerOffsetX: CGFloat = 0) {
+        guard layoutEngine.configuration.expandedSize != size
+            || layoutEngine.configuration.expandedCenterOffsetX != centerOffsetX else { return }
         layoutEngine.configuration.expandedSize = size
+        layoutEngine.configuration.expandedCenterOffsetX = centerOffsetX
         let snapshots = screenSnapshotProvider()
         lastObservedProviderSnapshots = snapshots
         updateScreens(

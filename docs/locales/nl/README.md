@@ -23,7 +23,7 @@ Muziek: “Funkorama” van Kevin MacLeod · [CC BY 4.0](https://creativecommons
 
 ## Wat het kan
 
-Net als de spiegel sluit je de teleprompter met de knop × rechtsboven.
+Net als de spiegel sluit je de teleprompter met de knop × rechtsboven. Bij het sluiten van de spiegel of teleprompter vervaagt de inhoud van het hulpmiddel en verschijnt de eilandinhoud geleidelijk. Het oppervlak blijft horizontaal gecentreerd terwijl de breedte en hoogte veranderen. Als Verminder beweging aanstaat, wisselt de inhoud direct.
 
 ### Desktopwerk voortzetten
 

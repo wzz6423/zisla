@@ -23,7 +23,7 @@ Musik: “Funkorama” oleh Kevin MacLeod · [CC BY 4.0](https://creativecommons
 
 ## Kemampuannya
 
-Seperti cermin, teleprompter ditutup dengan tombol × di sudut kanan atas.
+Seperti cermin, teleprompter ditutup dengan tombol × di sudut kanan atas. Saat cermin atau teleprompter ditutup, konten alat memudar dan konten pulau muncul perlahan. Permukaan tetap terpusat secara horizontal saat lebar dan tingginya berubah. Jika Kurangi Gerakan diaktifkan, konten langsung berganti.
 
 ### Menjaga pekerjaan desktop berjalan
 

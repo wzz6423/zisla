@@ -159,7 +159,7 @@ struct IslandPillAnimationTests {
 
     @Test
     @MainActor
-    func theNotchKeepsItsExistingRTLRenderingForAnOffsetPetSlot() throws {
+    func theNotchKeepsItsPhysicalOffsetWhenTheInterfaceUsesArabic() throws {
         let size = CGSize(width: 240, height: 80)
         let renderer = ImageRenderer(content: IslandSurface(isCollapsed: true,
                                                             collapsedSize: CGSize(width: 60, height: 24), expandedSize: size,
@@ -169,9 +169,10 @@ struct IslandPillAnimationTests {
                 .environment(\.layoutDirection, .rightToLeft))
         renderer.scale = 1
         let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
-        #expect(try #require(bitmap.colorAt(x: 100, y: 12)).alphaComponent > 0.95)
-        #expect(try #require(bitmap.colorAt(x: 140, y: 12)).alphaComponent == 0,
-                "Physical pill coordinates must not change the existing notch and pet-slot direction")
+        #expect(try #require(bitmap.colorAt(x: 130, y: 12)).alphaComponent > 0.95)
+        #expect(try #require(bitmap.colorAt(x: 180, y: 12)).alphaComponent > 0.95)
+        #expect(try #require(bitmap.colorAt(x: 100, y: 12)).alphaComponent == 0,
+                "The notch background and mask must share the same physical offset in Arabic")
     }
 
     @Test(arguments: [false, true])

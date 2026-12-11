@@ -23,7 +23,7 @@ Müzik: Kevin MacLeod'dan “Funkorama” · [CC BY 4.0](https://creativecommons
 
 ## Neler yapabilir
 
-Ayna gibi teleprompter da sağ üst köşedeki × düğmesiyle kapatılır.
+Ayna gibi teleprompter da sağ üst köşedeki × düğmesiyle kapatılır. Ayna veya teleprompter kapatıldığında araç içeriği yavaşça kaybolur ve ada içeriği belirir. Genişlik ve yükseklik değişirken yüzey yatay olarak ortalanmış kalır. Hareketi Azalt açıkken içerik anında değişir.
 
 ### Masaüstü işlerini akıcı tutun
 

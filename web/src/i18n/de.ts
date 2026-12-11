@@ -146,7 +146,7 @@ export const de: SiteContent = {
         points: [
           'Fokus-Timer',
           'Blockiert F1-F12 beim Reinigen',
-          'Teleprompter und Spiegel · mit × oben rechts schließen',
+          'Teleprompter und Spiegel · mit × oben rechts schließen · beim Schließen zentrierte Größenänderung und Inselinhalt einblenden',
         ],
       },
       system: {

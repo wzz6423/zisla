@@ -169,6 +169,67 @@ struct DeferredMount<Content: View>: View {
     }
 }
 
+struct IslandSurfacePlacement: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var layoutDirection
+    let surfaceSize: CGSize
+    let panelSize: CGSize
+    let alignment: Alignment
+    let offsetX: CGFloat
+    var animation = ZislaMotion.surfaceResize
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(SurfaceFrame(surfaceSize: surfaceSize, panelSize: panelSize,
+                                   alignment: alignment,
+                                   offsetX: layoutDirection == .rightToLeft ? -offsetX : offsetX))
+            .animation(reduceMotion ? nil : animation, value: surfaceSize)
+    }
+
+    private struct SurfaceFrame: AnimatableModifier {
+        var surfaceSize: CGSize
+        let panelSize: CGSize
+        let alignment: Alignment
+        let offsetX: CGFloat
+
+        nonisolated var animatableData: AnimatablePair<CGFloat, CGFloat> {
+            get { AnimatablePair(surfaceSize.width, surfaceSize.height) }
+            set { surfaceSize = CGSize(width: newValue.first, height: newValue.second) }
+        }
+
+        func body(content: Content) -> some View {
+            content
+                .frame(width: surfaceSize.width, height: surfaceSize.height)
+                .frame(width: panelSize.width, height: surfaceSize.height, alignment: alignment)
+                .offset(x: offsetX)
+                .transaction { transaction in
+                    transaction.animation = nil
+                }
+        }
+    }
+}
+
+struct IslandToolContentTransition<ToolContent: View, IslandContent: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let isToolPresented: Bool
+    var animation = ZislaMotion.moduleSwitch
+    @ViewBuilder let toolContent: () -> ToolContent
+    @ViewBuilder let islandContent: () -> IslandContent
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            if isToolPresented {
+                toolContent()
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity))
+            } else {
+                islandContent()
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
+            }
+        }
+        .animation(reduceMotion ? nil : animation, value: isToolPresented)
+    }
+}
+
 // MARK: - Selection glass background
 
 /// Unified selection state background: subtle frosted glass with soft highlight and shadow.

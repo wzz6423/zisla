@@ -23,7 +23,7 @@ Nhạc: “Funkorama” của Kevin MacLeod · [CC BY 4.0](https://creativecommo
 
 ## Có thể làm gì
 
-Giống như gương, máy nhắc chữ đóng bằng nút × ở góc trên bên phải.
+Giống như gương, máy nhắc chữ đóng bằng nút × ở góc trên bên phải. Khi đóng gương hoặc máy nhắc chữ, nội dung công cụ mờ dần và nội dung đảo hiện dần. Bề mặt vẫn được căn giữa theo chiều ngang khi chiều rộng và chiều cao thay đổi. Khi bật Giảm chuyển động, nội dung chuyển ngay lập tức.
 
 ### Giúp công việc trên máy tính tiếp tục
 

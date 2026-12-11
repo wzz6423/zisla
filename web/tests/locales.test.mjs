@@ -825,7 +825,10 @@ test('keep-awake recovery instructions are authored and rendered in every locale
     assert.ok(closeButton.includes('×'), `${locale} must describe the close button`);
     assert.equal(site.getSiteContent(locale).showcase.modules.toolbox.caption, caption);
     assert.equal(site.getSiteContent(locale).showcase.modules.toolbox.points[2], closeButton);
-    if (locale !== 'en') assert.notEqual(caption, english.showcase.modules.toolbox.caption);
+    if (locale !== 'en') {
+      assert.notEqual(caption, english.showcase.modules.toolbox.caption);
+      assert.notEqual(closeButton, english.showcase.modules.toolbox.points[2]);
+    }
     assert.ok(renderInMemory(locale).html.includes(escapedText(caption)), `${locale} must render its keep-awake instructions`);
     assert.ok(renderInMemory(locale).html.includes(escapedText(closeButton)), `${locale} must render the teleprompter close-button location`);
   }

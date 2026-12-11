@@ -23,7 +23,7 @@ Musica: “Funkorama” di Kevin MacLeod · [CC BY 4.0](https://creativecommons.
 
 ## Cosa può fare
 
-Come lo specchio, il suggeritore si chiude con il pulsante × in alto a destra.
+Come lo specchio, il suggeritore si chiude con il pulsante × in alto a destra. Quando si chiude lo specchio o il suggeritore, il contenuto dello strumento scompare gradualmente e quello dell’isola appare. La superficie resta centrata orizzontalmente mentre cambiano larghezza e altezza. Con Riduci movimento attivo, il contenuto cambia subito.
 
 ### Continuare il lavoro sul desktop
 

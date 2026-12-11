@@ -5,6 +5,7 @@ import ZislaKit
 
 struct TeleprompterView: View {
     var onClose: () -> Void
+    @Environment(\.layoutDirection) private var layoutDirection
 
     @AppStorage("toolbox.teleprompterScript") private var script = ""
     @AppStorage("toolbox.teleprompterScrollSpeed") private var scrollSpeed = 45.0
@@ -41,7 +42,7 @@ struct TeleprompterView: View {
                 .allowsHitTesting(isHovering || script.isEmpty)
                 .animation(.easeInOut(duration: 0.15), value: isHovering)
         }
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: layoutDirection == .rightToLeft ? .topLeading : .topTrailing) {
             closeButton
                 .opacity(isHovering || script.isEmpty ? 1 : 0)
                 .allowsHitTesting(isHovering || script.isEmpty)
