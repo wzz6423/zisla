@@ -1062,7 +1062,7 @@ public final class OverlayCoordinator: NSObject {
         let token = panelCollapseGeneration.advance()
         panelCollapseTask = Task { @MainActor [weak self] in
             do {
-                try await Task.sleep(for: .milliseconds(190))
+                try await Task.sleep(for: .milliseconds(340))
             } catch {
                 return
             }

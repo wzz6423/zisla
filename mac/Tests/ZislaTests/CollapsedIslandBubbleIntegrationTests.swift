@@ -275,6 +275,12 @@ struct CollapsedIslandBubbleIntegrationTests {
         let occupied = try #require(fixture.presenter.occupiedCompactFrame(on: fixture.screen.displayID))
         #expect(occupied.maxX == frame.maxX + 24 + 6)
         #expect(occupied.minX == frame.minX - bubble.width - 6)
+        let panel = try #require(host.window as? IslandPanel)
+        #expect(panel.frame == occupied.integral,
+                "The SkyLight compact bar must stay bounded to the occupied island frame so it never blocks the macOS menu bar")
+        #expect(panel.frame.minX > fixture.screen.frame.minX + 100)
+        #expect(panel.frame.maxX < fixture.screen.frame.maxX - 100)
+        #expect(panel.avoidsAppActivation)
     }
 
     @Test(arguments: [PetSide.left, .right])

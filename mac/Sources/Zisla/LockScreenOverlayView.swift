@@ -211,7 +211,7 @@ struct LockScreenOverlayView: View {
     /// Current lyrics line, scrolling horizontally when too long (marquee); advances with playback progress.
     @ViewBuilder
     private func currentLyrics(_ item: NowPlayingSnapshot) -> some View {
-        if item.isPlaying {
+        if item.hasActiveTimedLyrics {
             TimelineView(.periodic(from: .now, by: 0.25)) { context in
                 lyricMarquee(currentLyricText(item, date: context.date))
             }

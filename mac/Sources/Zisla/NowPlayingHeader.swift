@@ -329,7 +329,7 @@ struct NowPlayingHeader: View {
     /// Advances with playback progress whether or not the island is expanded (scrolls in collapsed state too).
     @ViewBuilder
     private func currentLyrics(_ item: NowPlayingSnapshot) -> some View {
-        if item.isPlaying {
+        if item.hasActiveTimedLyrics {
             TimelineView(.periodic(from: .now, by: 0.25)) { context in
                 lyricMarquee(currentLyricText(item, date: context.date))
             }

@@ -5,8 +5,8 @@ import CoreGraphics
 public final class UserActivityObserver {
     public static let shared = UserActivityObserver { callback in
         let pointerMask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .rightMouseDown, .otherMouseDown,
-                                           .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
-                                           .scrollWheel]
+                                                  .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
+                                                  .scrollWheel]
         let globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: pointerMask) { _ in
             MainActor.assumeIsolated { callback() }
         }

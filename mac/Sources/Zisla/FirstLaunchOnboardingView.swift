@@ -278,10 +278,10 @@ struct FirstLaunchOnboardingView: View {
                                     selected: true,
                                     glowColor: .accentColor
                                 )
-                                    .matchedGeometryEffect(
-                                        id: "onboarding-feature-category-selection",
-                                        in: categorySelectionNamespace
-                                    )
+                                .matchedGeometryEffect(
+                                    id: "onboarding-feature-category-selection",
+                                    in: categorySelectionNamespace
+                                )
                             }
                         }
                         .contentShape(Capsule())

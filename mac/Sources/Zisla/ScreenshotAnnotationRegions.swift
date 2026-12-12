@@ -39,7 +39,7 @@ struct ScreenshotTextSelection: Codable, Equatable, Sendable {
                 Self.isValidRect(glyph) && (clipBounds.map { Self.isValidRect(glyph.intersection($0)) } ?? true)
             }
         }), start >= 0, end > start, end <= rows.reduce(0, { $0 + $1.count }),
-        padding.width.isFinite, padding.height.isFinite, padding.width >= 0, padding.height >= 0 else { return nil }
+              padding.width.isFinite, padding.height.isFinite, padding.width >= 0, padding.height >= 0 else { return nil }
         self.rows = rows
         self.start = start
         self.end = end

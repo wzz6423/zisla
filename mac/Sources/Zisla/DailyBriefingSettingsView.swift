@@ -30,12 +30,6 @@ struct DailyBriefingSettingsView: View {
     var body: some View {
         let request = PreviewRequest(language: language, selectedContent: selectedContent)
         VStack(alignment: .leading, spacing: 16) {
-            Toggle(isOn: $settingsStore.settings.dailyBriefing.enabled) {
-                AppLocalizedText("每日简报")
-            }
-            .toggleStyle(.switch)
-            .settingsSearchAnchor(.row(AppLocalization.string("每日简报", locale: locale)))
-
             HStack {
                 AppLocalizedText("导出时间")
                 Spacer()
@@ -44,6 +38,7 @@ struct DailyBriefingSettingsView: View {
                     .accessibilityLabel(AppLocalization.string("导出时间", locale: locale))
             }
             .disabled(!settingsStore.settings.dailyBriefing.enabled)
+            .settingsSearchAnchor(.row(AppLocalization.string("导出时间", locale: locale)))
 
             Toggle(isOn: $settingsStore.settings.dailyBriefing.readsSystemScreenTime) {
                 AppLocalizedText("读取系统屏幕使用时间")

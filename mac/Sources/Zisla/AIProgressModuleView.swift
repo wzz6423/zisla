@@ -47,12 +47,12 @@ struct AIProgressModuleView: View {
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 16) {
                     AIProgressUpperSectionLayout(maximumTaskHeight: balances.displayedBalances.isEmpty && selectedUsageDate == nil
-                                                 ? geometry.size.height : nil) {
-                        runningTasks
-                        Hairline()
-                        usageSummary(endingAt: .now)
-                            .frame(maxWidth: .infinity, alignment: .topLeading)
-                    }
+                        ? geometry.size.height : nil) {
+                            runningTasks
+                            Hairline()
+                            usageSummary(endingAt: .now)
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
+                        }
                     balances
                 }
                 .padding(.trailing, NSScroller.scrollerWidth(for: .mini, scrollerStyle: .overlay) + 1)

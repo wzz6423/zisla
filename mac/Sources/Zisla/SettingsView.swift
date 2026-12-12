@@ -5,12 +5,12 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
-    @ObservedObject var model: AppModel
+    let model: AppModel
     private let petController: IslandPetController
     @ObservedObject private var settingsStore: FeatureSettingsStore
-    @ObservedObject private var aiMonitor: AIStateMonitor
-    @ObservedObject private var clipboardAssistant: ClipboardAssistantController
-    @ObservedObject private var immediateCleanup: ImmediateCleanupController
+    private let aiMonitor: AIStateMonitor
+    private let clipboardAssistant: ClipboardAssistantController
+    private let immediateCleanup: ImmediateCleanupController
     @StateObject private var input: SettingsInput
     @StateObject private var launchAtLogin = LaunchAtLoginController()
     @StateObject private var networkProxyMonitor = NetworkProxyAvailabilityMonitor()
@@ -54,9 +54,9 @@ struct SettingsView: View {
         self.petController = petController
         _input = StateObject(wrappedValue: input)
         _settingsStore = ObservedObject(wrappedValue: model.settingsStore)
-        _aiMonitor = ObservedObject(wrappedValue: model.aiMonitor)
-        _clipboardAssistant = ObservedObject(wrappedValue: model.clipboardAssistant)
-        _immediateCleanup = ObservedObject(wrappedValue: model.immediateCleanup)
+        aiMonitor = model.aiMonitor
+        clipboardAssistant = model.clipboardAssistant
+        immediateCleanup = model.immediateCleanup
         _aiUsageHistory = StateObject(wrappedValue: AIUsageHistoryController(monitor: model.aiMonitor))
     }
 
@@ -76,6 +76,7 @@ struct SettingsView: View {
             detail
         }
         .environment(\.islandControlStyle, settingsStore.settings.islandControlStyle)
+        .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
         .frame(
             width: input.selection.prefersWideLayout ? 1120 : 960,
             height: 680
@@ -171,6 +172,7 @@ struct SettingsView: View {
         return VStack(alignment: .leading, spacing: 16) {
             AppLocalizedText("搜索结果")
                 .font(.system(size: 20, weight: .semibold))
+                .settingsScrollTopRecede(topZone: SettingsScrollTopRecede.headingTopZone, exitMargin: 32, anchor: .leading)
             if results.isEmpty {
                 AppLocalizedText("未找到设置项")
                     .font(.system(size: 11))
@@ -203,6 +205,7 @@ struct SettingsView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(PressableStyle(hoverScale: 1.018, pressedScale: 0.965))
+                        .settingsScrollTopRecede(topZone: 60)
                     }
                 }
             }
@@ -217,12 +220,19 @@ struct SettingsView: View {
         ) {
             VStack(alignment: .leading, spacing: 22) {
                 if input.isSearching {
-                    searchResultsContent
+                    AnyView(searchResultsContent)
                 } else {
-                    AppLocalizedText(input.selection.title)
-                        .font(.system(size: 23, weight: .semibold))
-                        .id(input.selection.rawValue)
-                        .transition(.opacity)
+                    HStack(alignment: .center, spacing: 12) {
+                        AppLocalizedText(input.selection.title)
+                            .font(.system(size: 23, weight: .semibold))
+                            .id(input.selection.rawValue)
+                            .transition(.opacity)
+                        if input.selection == .updates {
+                            Spacer(minLength: 8)
+                            githubStarGuideButton
+                        }
+                    }
+                    .settingsScrollTopRecede(topZone: SettingsScrollTopRecede.headingTopZone, exitMargin: 32, anchor: .leading)
                     DeferredMount {
                         AnyView(selectedContent)
                             .id(input.selection)
@@ -269,10 +279,20 @@ struct SettingsView: View {
         case .general:
             generalContent
         case .features:
-            featuresContent
+            LiveObservedSection(model.powerAssertions) {
+                featuresContent
+            }
         case .keyboardSound:
-            keyboardSoundContent
-        case .clipboardAssistant, .screenshot, .recording:
+            LiveObservedSection(model.keyboardSound) {
+                keyboardSoundContent
+            }
+        case .clipboardAssistant:
+            LiveObservedSection(model) {
+                LiveObservedSection(clipboardAssistant) {
+                    featuresContent
+                }
+            }
+        case .screenshot, .recording:
             featuresContent
         case .pdfTools:
             PDFToolsModuleView(model: model, initialOperation: input.selectedPDFOperation)
@@ -287,7 +307,11 @@ struct SettingsView: View {
             AudioToolsModuleView(initialOperation: input.selectedAudioOperation)
                 .id(input.selectedAudioOperation)
         case .info:
-            infoContent
+            LiveObservedSection(model) {
+                LiveObservedSection(aiMonitor) {
+                    infoContent
+                }
+            }
         case .dailyBriefing:
             dailyBriefingContent
         case .notifications:
@@ -299,37 +323,61 @@ struct SettingsView: View {
                 service: model.systemAVControls, mixer: model.applicationVolumes, settingsStore: settingsStore
             )
         case .mail:
-            mailContent
+            LiveObservedSection(model) {
+                mailContent
+            }
         case .ai:
-            aiContent
+            LiveObservedSection(model) {
+                LiveObservedSection(aiMonitor) {
+                    aiContent
+                }
+            }
         case .voice:
-            voiceContent
+            LiveObservedSection(model) {
+                voiceContent
+            }
         case .pet:
             petContent
         case .download:
-            downloadContent
+            LiveObservedSection(model.managedTools) {
+                downloadContent
+            }
         case .saveLocations:
-            saveLocationsContent
+            LiveObservedSection(model) {
+                saveLocationsContent
+            }
         case .scheduledCleanup:
-            scheduledCleanupContent
+            LiveObservedSection(immediateCleanup) {
+                scheduledCleanupContent
+            }
         case .networkProxy:
             networkProxyContent
         case .weather:
-            weatherContent
+            LiveObservedSection(model) {
+                weatherContent
+            }
         case .informationOthers:
-            VStack(alignment: .leading, spacing: 20) {
-                otherSettingsContent
-                commandPaletteSettings
-                clipboardPasteQueueControls
+            LiveObservedSection(clipboardAssistant) {
+                VStack(alignment: .leading, spacing: 20) {
+                    otherSettingsContent
+                    commandPaletteSettings
+                    clipboardPasteQueueControls
+                }
             }
         case .permissions:
             PermissionsSettingsView()
         case .updates:
-            updatesContent
+            LiveObservedSection(model) {
+                LiveObservedSection(model.updateHistory) {
+                    updatesContent
+                }
+            }
         case .plugins:
             PluginSettingsView(library: pluginLibrary)
         case .recommendations:
-            recommendationsContent
+            LiveObservedSection(model.managedTools) {
+                recommendationsContent
+            }
         }
     }
 
@@ -1661,9 +1709,13 @@ struct SettingsView: View {
     }
 
     private var dailyBriefingContent: some View {
-        settingsGroup("每日简报") {
-            DailyBriefingSettingsView(model: model)
-        }
+        DailyBriefingSettingsView(model: model)
+            .padding(16)
+            .background(
+                Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            )
+            .settingsSearchAnchor(SettingsSearchAnchor.group(AppLocalization.string("每日简报", locale: locale)))
     }
 
     private var notificationsContent: some View {
@@ -3915,14 +3967,142 @@ struct SettingsView: View {
         keyPath: WritableKeyPath<FeatureSettings, Bool>,
         isNested: Bool = false
     ) -> some View {
-        settingRow(symbol: symbol, title: title, detail: detail, isNested: isNested) {
-            Toggle("", isOn: Binding(
-                get: { model.settingsStore.settings[keyPath: keyPath] },
-                set: { model.settingsStore.settings[keyPath: keyPath] = $0 }
-            ))
-            .labelsHidden()
-            .toggleStyle(.switch)
+        let jumpDestination = input.selection == .features
+            ? Self.featureSettingsDestination(for: keyPath, settings: model.settingsStore.settings)
+            : nil
+        return settingRow(symbol: symbol, title: title, detail: detail, isNested: isNested) {
+            VStack(alignment: .trailing, spacing: 6) {
+                Toggle("", isOn: Binding(
+                    get: { model.settingsStore.settings[keyPath: keyPath] },
+                    set: { model.settingsStore.settings[keyPath: keyPath] = $0 }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                if let jumpDestination {
+                    featureSettingsJumpButton(destination: jumpDestination)
+                }
+            }
+            .padding(.vertical, jumpDestination == nil ? 0 : 8)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: jumpDestination != nil)
         }
+    }
+
+    struct FeatureSettingsDestination: Equatable {
+        let section: SettingsSection
+        let anchor: SettingsSearchAnchor
+
+        func anchorTitle(locale: Locale) -> String? {
+            switch anchor {
+            case .row(let key), .group(let key):
+                AppLocalization.string(key, locale: locale)
+            case .pdfOperation(let operation):
+                AppLocalization.string(operation.title, locale: locale)
+            case .imageOperation(let operation):
+                AppLocalization.string(operation.title, locale: locale)
+            case .audioOperation(let operation):
+                AppLocalization.string(operation.title, locale: locale)
+            }
+        }
+    }
+
+    static func featureSettingsDestination(
+        for keyPath: KeyPath<FeatureSettings, Bool>,
+        settings: FeatureSettings
+    ) -> FeatureSettingsDestination? {
+        guard settings[keyPath: keyPath] else { return nil }
+        let destination: FeatureSettingsDestination? = switch keyPath {
+        case \.recommendedToolsEnabled, \.recommendedToolsAutomaticUpdatesEnabled:
+            settings.recommendedToolsEnabled
+                ? FeatureSettingsDestination(section: .recommendations, anchor: .group("一键管理"))
+                : nil
+        case \.dependencyToolsAutomaticUpdatesEnabled:
+            FeatureSettingsDestination(section: .download, anchor: .group("组件"))
+        case \.dailyBriefing.enabled:
+            FeatureSettingsDestination(section: .dailyBriefing, anchor: .row("导出时间"))
+        case \.mediaEnabled:
+            FeatureSettingsDestination(section: .workflow, anchor: .row("播放来源"))
+        case \.fileShelfEnabled:
+            FeatureSettingsDestination(section: .informationOthers, anchor: .group("中转站"))
+        case \.downloaderEnabled:
+            FeatureSettingsDestination(section: .download, anchor: .row(ManagedTool.ytDLP.displayName))
+        case \.clipboardHistoryEnabled:
+            FeatureSettingsDestination(section: .scheduledCleanup, anchor: .row("自动删除剪贴板历史"))
+        case \.clipboardPasteQueueEnabled:
+            FeatureSettingsDestination(section: .informationOthers, anchor: .group("剪贴板顺序粘贴"))
+        case \.clipboardAssistantEnabled:
+            FeatureSettingsDestination(section: .clipboardAssistant, anchor: .row("快速触发快捷键"))
+        case \.weatherEnabled:
+            FeatureSettingsDestination(section: .weather, anchor: .group("地点"))
+        case \.mailEnabled:
+            FeatureSettingsDestination(section: .mail, anchor: .row("新邮件展示"))
+        case \.sideNoticesEnabled:
+            FeatureSettingsDestination(section: .notifications, anchor: .row("活动展示"))
+        case \.lockScreenInfoEnabled:
+            FeatureSettingsDestination(section: .notifications, anchor: .row("锁屏文字"))
+        case \.userCareEnabled:
+            FeatureSettingsDestination(section: .notifications, anchor: .row("关怀提醒间隔"))
+        case \.aiProgressEnabled:
+            FeatureSettingsDestination(section: .ai, anchor: .group("活动与用量监控"))
+        case \.voiceInputEnabled:
+            FeatureSettingsDestination(section: .voice, anchor: .row("录音模式"))
+        case \.commandPaletteEnabled:
+            FeatureSettingsDestination(section: .informationOthers, anchor: .group("命令面板"))
+        case \.pdfToolsEnabled:
+            FeatureSettingsDestination(section: .pdfTools, anchor: .pdfOperation(.merge))
+        case \.imageToolsEnabled:
+            FeatureSettingsDestination(section: .imageTools, anchor: .imageOperation(.compress))
+        case \.audioToolsEnabled:
+            FeatureSettingsDestination(section: .audioTools, anchor: .audioOperation(.convert))
+        case \.systemMonitorEnabled:
+            FeatureSettingsDestination(section: .scheduledCleanup, anchor: .row("自动清理系统垃圾"))
+        case \.automaticPowerModeEnabled:
+            settings.systemMonitorEnabled
+                ? FeatureSettingsDestination(section: .scheduledCleanup, anchor: .group("电源模式"))
+                : nil
+        case \.keyboardEnabled:
+            FeatureSettingsDestination(section: .keyboardSound, anchor: .row("键盘音色"))
+        case \.volumeMixerEnabled:
+            FeatureSettingsDestination(section: .systemAV, anchor: .row("应用音量"))
+        case \.screenshotEnabled:
+            FeatureSettingsDestination(section: .screenshot, anchor: .row("截图快捷键"))
+        case \.screenRecordingEnabled:
+            FeatureSettingsDestination(section: .recording, anchor: .row("录制 Zisla 灵动岛"))
+        case \.petEnabled:
+            FeatureSettingsDestination(section: .pet, anchor: .row("宠物模式"))
+        case \.updateChecksEnabled, \.automaticDownloadEnabled:
+            settings.updateChecksEnabled
+                ? FeatureSettingsDestination(section: .updates, anchor: .row("更新策略"))
+                : nil
+        default:
+            nil
+        }
+        guard let destination, destination.section.isVisible(settings: settings) else { return nil }
+        return destination
+    }
+
+    private func featureSettingsJumpHelp(for destination: FeatureSettingsDestination) -> String {
+        let sectionTitle = AppLocalization.string(destination.section.title, locale: locale)
+        guard let anchorTitle = destination.anchorTitle(locale: locale), anchorTitle != sectionTitle else {
+            return sectionTitle
+        }
+        return "\(sectionTitle) › \(anchorTitle)"
+    }
+
+    private func featureSettingsJumpButton(destination: FeatureSettingsDestination) -> some View {
+        Button {
+            selectSettingsSection(destination.section, searchTarget: destination.anchor)
+        } label: {
+            HStack(spacing: 4) {
+                AppLocalizedText("打开设置")
+                Image(systemName: "chevron.forward")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(SettingsTintedButtonStyle())
+        .controlSize(.small)
+        .keepsIntrinsicWidth()
+        .help(featureSettingsJumpHelp(for: destination))
     }
 
     /// Keeps monitoring independent of display selection so hiding a row does not silently disable its alerts.
@@ -4699,6 +4879,7 @@ struct SettingsView: View {
         .padding(.trailing, 4)
         .frame(maxWidth: .infinity, minHeight: 56)
         .skeuomorphicHoverGroup()
+        .settingsScrollTopRecede()
         .settingsSearchAnchor(SettingsSearchAnchor.row(AppLocalization.string(title, locale: locale)))
     }
 
@@ -4728,6 +4909,7 @@ struct SettingsView: View {
         .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, minHeight: 48)
         .skeuomorphicHoverGroup()
+        .settingsScrollTopRecede()
     }
 
     private func repositoryLink(
@@ -4741,13 +4923,8 @@ struct SettingsView: View {
             NSWorkspace.shared.open(destination)
         } label: {
             HStack(spacing: 6) {
-                if let brandIconAsset,
-                   let image = brandIcon(named: brandIconAsset) {
-                    Image(nsImage: image)
-                        .resizable()
-                        .renderingMode(.template)
-                        .scaledToFit()
-                        .frame(width: 14, height: 14)
+                if let brandIconAsset {
+                    brandIconView(named: brandIconAsset, fallbackSymbol: symbol, size: 14)
                         .frame(width: 16)
                 } else {
                     Image(systemName: symbol)
@@ -4771,6 +4948,48 @@ struct SettingsView: View {
         .accessibilityLabel(AppLocalization.text("在浏览器中打开 %@", AppLocalization.text(title)))
     }
 
+    private var githubStarGuideButton: some View {
+        Button {
+            NSWorkspace.shared.open(ZislaKitInfo.repositoryURL)
+        } label: {
+            HStack(spacing: 6) {
+                brandIconView(named: "github-mark.svg", fallbackSymbol: "star.fill", size: 13)
+                Image(systemName: "star.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Color.orange)
+                AppLocalizedText("给项目点 Star")
+                    .font(.system(size: 11, weight: .medium))
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(SettingsTintedButtonStyle())
+        .controlSize(.small)
+        .keepsIntrinsicWidth()
+        .help(AppLocalization.text("觉得好用？在 GitHub 为 zisla 点个 Star 支持一下"))
+        .accessibilityLabel(AppLocalization.text("给项目点 Star"))
+    }
+
+    @ViewBuilder
+    private func brandIconView(named name: String, fallbackSymbol: String, size: CGFloat) -> some View {
+        if let image = brandIcon(named: name) {
+            Image(nsImage: image)
+                .renderingMode(.template)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(width: size, height: size)
+        } else if name == "github-mark.svg" {
+            GitHubMarkShape()
+                .fill(.primary)
+                .frame(width: size, height: size)
+        } else {
+            Image(systemName: fallbackSymbol)
+                .font(.system(size: max(11, size - 3), weight: .semibold))
+        }
+    }
+
     private func settingsGroup<HeaderAction: View, Content: View>(
         _ title: String,
         @ViewBuilder headerAction: () -> HeaderAction = { EmptyView() },
@@ -4783,6 +5002,7 @@ struct SettingsView: View {
                 Spacer()
                 headerAction()
             }
+            .settingsScrollTopRecede()
             VStack(spacing: 0) {
                 content()
             }
@@ -4868,14 +5088,62 @@ struct SettingsView: View {
             .deletingLastPathComponent()
         let candidates = [
             Bundle.main.resourceURL,
+            Bundle.main.bundleURL.appendingPathComponent("zisla_Zisla.bundle", isDirectory: true),
             sourceRoot.appendingPathComponent("Resources", isDirectory: true),
         ].compactMap { $0 }
 
-        return candidates
-            .map { $0.appendingPathComponent("BrandIcons/\(name)", isDirectory: false) }
+        guard let loaded = candidates
+            .map({ $0.appendingPathComponent("BrandIcons/\(name)", isDirectory: false) })
             .lazy
             .compactMap(NSImage.init(contentsOf:))
-            .first
+            .first,
+            let bitmap = loaded.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            return nil
+        }
+        let rasterized = NSImage(cgImage: bitmap, size: loaded.size)
+        rasterized.isTemplate = true
+        return rasterized
+    }
+}
+
+/// Vector fallback for GitHub's Invertocat silhouette so the icon never degrades to a code glyph.
+private struct GitHubMarkShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let scale = min(rect.width, rect.height) / 24
+        let offsetX = rect.minX + (rect.width - 24 * scale) / 2
+        let offsetY = rect.minY + (rect.height - 24 * scale) / 2
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: offsetX + x * scale, y: offsetY + y * scale)
+        }
+        var path = Path()
+        path.move(to: point(12, 0.297))
+        path.addCurve(to: point(0, 12.297), control1: point(5.37, 0.297), control2: point(0, 5.67))
+        path.addCurve(to: point(8.205, 23.682), control1: point(0, 17.6), control2: point(3.438, 22.097))
+        path.addCurve(to: point(9.025, 23.105), control1: point(8.805, 23.795), control2: point(9.025, 23.424))
+        path.addCurve(to: point(9.01, 21.065), control1: point(9.025, 22.82), control2: point(9.015, 22.065))
+        path.addCurve(to: point(4.968, 19.455), control1: point(5.672, 21.789), control2: point(4.968, 19.455))
+        path.addCurve(to: point(3.633, 17.7), control1: point(4.422, 18.07), control2: point(3.633, 17.7))
+        path.addCurve(to: point(3.717, 16.971), control1: point(2.546, 16.956), control2: point(3.717, 16.971))
+        path.addCurve(to: point(5.555, 18.207), control1: point(4.922, 17.055), control2: point(5.555, 18.207))
+        path.addCurve(to: point(9.05, 19.205), control1: point(6.625, 20.042), control2: point(8.364, 19.512))
+        path.addCurve(to: point(9.81, 17.6), control1: point(9.158, 18.429), control2: point(9.467, 17.9))
+        path.addCurve(to: point(4.344, 11.67), control1: point(7.145, 17.3), control2: point(4.344, 16.268))
+        path.addCurve(to: point(5.579, 8.45), control1: point(4.344, 10.36), control2: point(4.809, 9.29))
+        path.addCurve(to: point(5.684, 5.274), control1: point(5.444, 8.147), control2: point(5.039, 6.927))
+        path.addCurve(to: point(8.984, 6.504), control1: point(5.684, 5.274), control2: point(6.689, 4.952))
+        path.addCurve(to: point(11.984, 6.099), control1: point(9.944, 6.237), control2: point(10.964, 6.105))
+        path.addCurve(to: point(14.984, 6.504), control1: point(13.004, 6.105), control2: point(14.024, 6.237))
+        path.addCurve(to: point(18.269, 5.274), control1: point(17.264, 4.952), control2: point(18.269, 5.274))
+        path.addCurve(to: point(18.389, 8.45), control1: point(18.914, 6.927), control2: point(18.509, 8.147))
+        path.addCurve(to: point(19.619, 11.67), control1: point(19.154, 9.29), control2: point(19.619, 10.36))
+        path.addCurve(to: point(14.144, 17.59), control1: point(19.619, 16.28), control2: point(16.814, 17.295))
+        path.addCurve(to: point(14.954, 19.81), control1: point(14.564, 17.95), control2: point(14.954, 18.686))
+        path.addCurve(to: point(14.939, 23.096), control1: point(14.954, 21.416), control2: point(14.939, 22.706))
+        path.addCurve(to: point(15.764, 23.666), control1: point(14.939, 23.411), control2: point(15.149, 23.786))
+        path.addCurve(to: point(24, 12.297), control1: point(20.565, 22.092), control2: point(24, 17.592))
+        path.addCurve(to: point(12, 0.297), control1: point(24, 5.67), control2: point(18.627, 0.297))
+        path.closeSubpath()
+        return path
     }
 }
 
@@ -4943,19 +5211,37 @@ private struct SettingsAppearancePreview: View {
             SettingsAppearanceWindowPreview(isDark: mode == .dark)
             if mode == .system {
                 SettingsAppearanceWindowPreview(isDark: true)
-                    .mask {
-                        GeometryReader { geometry in
-                            Path { path in
-                                path.move(to: CGPoint(x: geometry.size.width, y: 0))
-                                path.addLine(to: CGPoint(x: geometry.size.width, y: geometry.size.height))
-                                path.addLine(to: CGPoint(x: 0, y: geometry.size.height))
-                                path.closeSubpath()
-                            }
-                        }
-                    }
+                    .clipShape(SettingsAppearanceDiagonalMask())
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// Scopes `ObservableObject` invalidations to the active settings section so background monitor
+/// ticks never rebuild unrelated pages (such as General) or interrupt trackpad scrolling.
+private struct LiveObservedSection<Object: ObservableObject, Content: View>: View {
+    @ObservedObject var object: Object
+    @ViewBuilder var content: () -> Content
+
+    init(_ object: Object, @ViewBuilder content: @escaping () -> Content) {
+        self.object = object
+        self.content = content
+    }
+
+    var body: some View {
+        content()
+    }
+}
+
+private struct SettingsAppearanceDiagonalMask: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.maxX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.closeSubpath()
+        }
     }
 }
 

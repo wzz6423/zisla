@@ -223,7 +223,9 @@ struct CalendarServiceEnvironment {
         Task { @MainActor in action() }
     }
     var makeTimer: (@escaping @Sendable () -> Void) -> Timer = { action in
-        Timer.scheduledTimer(withTimeInterval: 180, repeats: true) { _ in action() }
+        let timer = Timer.scheduledTimer(withTimeInterval: 180, repeats: true) { _ in action() }
+        timer.tolerance = 18
+        return timer
     }
     var sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     var authorizationPromptHost: () -> NSWindow? = { WindowPlacement.authorizationPromptHost() }

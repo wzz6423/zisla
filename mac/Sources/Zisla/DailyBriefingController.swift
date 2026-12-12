@@ -200,7 +200,7 @@ final class DailyBriefingController: ObservableObject {
 
     static func nextExportDate(after date: Date, settings: DailyBriefingSettings, calendar: Calendar = DailyBriefingDay.calendar) -> Date {
         calendar.nextDate(after: date, matching: DateComponents(hour: settings.minuteOfDay / 60,
-                                                               minute: settings.minuteOfDay % 60, second: 0),
+                                                                minute: settings.minuteOfDay % 60, second: 0),
                           matchingPolicy: .nextTime, repeatedTimePolicy: .first)!
     }
 

@@ -4167,3 +4167,5 @@
 "第 %ld 页，共 %ld 页" = "Page %ld sur %ld";
 "重启以完成升级" = "Redémarrer pour terminer la mise à jour";
 "录制 Zisla 灵动岛" = "Enregistrer la Dynamic Island Zisla";
+"给项目点 Star" = "Mettre une étoile";
+"觉得好用？在 GitHub 为 zisla 点个 Star 支持一下" = "Vous aimez zisla ? Soutenez le projet avec une étoile sur GitHub";

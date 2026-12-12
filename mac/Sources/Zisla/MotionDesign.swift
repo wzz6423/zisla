@@ -32,17 +32,17 @@ enum ZislaMotion {
     /// Island reveal: the surface grows out of the collapsed pill, with a hint of bounce at the end.
     /// Duration matches `islandRecycle` so growing and shrinking take the same time; only the
     /// curve differs (spring with bounce vs. bounce-free ease).
-    static let islandReveal: Animation = .snappy(duration: 0.22, extraBounce: 0.05)
+    static let islandReveal: Animation = .snappy(duration: 0.28, extraBounce: 0.05)
     /// Island recycle: the pointer left, so the surface folds straight back into the pill it grew
     /// from. No bounce — a fold that overshoots reads as the island hesitating to leave.
-    static let islandRecycle: Animation = .smooth(duration: 0.22)
+    static let islandRecycle: Animation = .smooth(duration: 0.28)
     /// The surface and its content dissolve on the same clock as the fold, weighted to its end, so
     /// the eye follows the island being drawn back into the notch instead of a blink-out.
-    static let islandRecycleFade: Animation = .easeIn(duration: 0.22)
+    static let islandRecycleFade: Animation = .easeIn(duration: 0.28)
     /// Delay before the panel returns to its module size after a voice take — must outlast the fold
     /// and its fade, because the module panel reserves a pet slot that re-offsets the surface from
     /// the panel center and would drag the still-visible pill sideways.
-    static let islandRecycleSettleDelay: Duration = .milliseconds(280)
+    static let islandRecycleSettleDelay: Duration = .milliseconds(340)
     static let islandBubble: Animation = .easeInOut(duration: 0.38)
     static let islandBubbleSettleDelay: Duration = .milliseconds(440)
 }
@@ -176,7 +176,7 @@ struct IslandSurfacePlacement: ViewModifier {
     let panelSize: CGSize
     let alignment: Alignment
     let offsetX: CGFloat
-    var animation = ZislaMotion.surfaceResize
+    var animation: Animation? = ZislaMotion.surfaceResize
 
     func body(content: Content) -> some View {
         content

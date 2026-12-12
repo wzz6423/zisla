@@ -15,9 +15,9 @@ struct DailyBriefingIntegrationTests {
         let morning = calendar.date(from: DateComponents(year: 2026, month: 11, day: 4, hour: 9))!
         let late = calendar.date(from: DateComponents(year: 2026, month: 11, day: 4, hour: 23))!
         #expect(DailyBriefingController.nextExportDate(after: morning, settings: settings, calendar: calendar)
-                == settings.exportDate(on: morning, calendar: calendar))
+            == settings.exportDate(on: morning, calendar: calendar))
         #expect(DailyBriefingController.nextExportDate(after: late, settings: settings, calendar: calendar)
-                == settings.exportDate(on: calendar.date(byAdding: .day, value: 1, to: late)!, calendar: calendar))
+            == settings.exportDate(on: calendar.date(byAdding: .day, value: 1, to: late)!, calendar: calendar))
     }
 
     private func temporaryDirectory() throws -> URL {

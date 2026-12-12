@@ -309,6 +309,11 @@ struct PermissionsSettingsViewTests {
         await fixture.layout()
         let scroll = try #require(fixture.views().compactMap { $0 as? NSScrollView }.first)
         #expect(scroll.contentView.bounds.minY > 100)
+        // Once scrolled to the search target, user scrolling away must not be snapped back.
+        scroll.contentView.scroll(to: .zero)
+        scroll.reflectScrolledClipView(scroll.contentView)
+        await fixture.layout()
+        #expect(scroll.contentView.bounds.minY < 20)
     }
 
     @MainActor

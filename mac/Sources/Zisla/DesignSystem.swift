@@ -449,6 +449,7 @@ struct IconButtonLabel: View {
     @State private var localHovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.islandVisualStyle) private var visualStyle
 
     var body: some View {
         Image(systemName: symbol)
@@ -480,10 +481,10 @@ struct IconButtonLabel: View {
         } else if showsInactiveBackground {
             if reduceTransparency {
                 Circle().fill(Color.fillControl)
-            } else if #available(macOS 26, *) {
+            } else if visualStyle == .transparent, #available(macOS 26, *) {
                 Color.clear.glassEffect(.regular.interactive(!reduceMotion), in: Circle())
             } else {
-                Circle().fill(.thinMaterial)
+                Circle().fill(Color.fillControl)
             }
         }
     }

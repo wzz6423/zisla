@@ -104,7 +104,7 @@ struct VideoDownloadFaviconStoreTests {
                                               maximumMemoryEntries: 1, maximumDiskEntries: 2)
         _ = await store.icon(forHost: "a.example")
         try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1)],
-                                               ofItemAtPath: directory.appendingPathComponent("a.example.icon").path)
+                                              ofItemAtPath: directory.appendingPathComponent("a.example.icon").path)
         _ = await store.icon(forHost: "b.example")
         _ = await store.icon(forHost: "c.example")
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).count == 2)

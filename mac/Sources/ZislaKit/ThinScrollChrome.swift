@@ -62,17 +62,24 @@ final class ThinScrollChromeHost: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        invalidateCachedScrollView()
         scheduleApply()
     }
 
     override func viewDidMoveToSuperview() {
         super.viewDidMoveToSuperview()
+        invalidateCachedScrollView()
         scheduleApply()
     }
 
     override func layout() {
         super.layout()
         scheduleApply()
+    }
+
+    private func invalidateCachedScrollView() {
+        configuredScrollView = nil
+        styleObservation = nil
     }
 
     func scheduleApply() {
@@ -85,6 +92,13 @@ final class ThinScrollChromeHost: NSView {
     }
 
     func applyIfNeeded() {
+        if let scrollView = configuredScrollView, scrollView.window != nil,
+           isThinScroller(scrollView.verticalScroller),
+           isThinScroller(scrollView.horizontalScroller),
+           !visibleWhenScrollable || (scrollView.scrollerStyle == scrollerStyle
+               && scrollView.autohidesScrollers == autohidesScrollers && scrollView.hasVerticalScroller) {
+            return
+        }
         guard let scrollView = nearestScrollView() else { return }
         if configuredScrollView === scrollView,
            isThinScroller(scrollView.verticalScroller),
@@ -351,8 +365,11 @@ final class ScrollEdgeBlur: NSView {
     private(set) var geometry: ScrollEdgeBlurGeometry?
     private var filters: [CIFilter] = []
     private var fadeMask: CALayer?
+    private var fadeGradient: CAGradientLayer?
     private weak var maskedLayer: CALayer?
     private var blurLayers: [CALayer] = []
+    private var topBlurLayer: CALayer?
+    private var bottomBlurLayer: CALayer?
     private weak var scrollView: NSScrollView?
     private var documentObservation: NSKeyValueObservation?
 
@@ -414,9 +431,12 @@ final class ScrollEdgeBlur: NSView {
         filters = []
         if let fadeMask, maskedLayer?.mask === fadeMask { maskedLayer?.mask = nil }
         fadeMask = nil
+        fadeGradient = nil
         maskedLayer = nil
         blurLayers.forEach { $0.removeFromSuperlayer() }
         blurLayers = []
+        topBlurLayer = nil
+        bottomBlurLayer = nil
         geometry = nil
     }
 
@@ -458,6 +478,35 @@ final class ScrollEdgeBlur: NSView {
                ? maskedLayer === scrollView.layer && maskedLayer?.mask === fadeMask && fadeMask?.frame == maskedLayer?.bounds
                : scrollView.layer?.mask != nil),
            blurLayers.allSatisfy({ $0.superlayer === scrollView.layer }) { return }
+        if let previous = self.geometry,
+           previous.viewSize == geometry.viewSize,
+           previous.contentRect == geometry.contentRect,
+           previous.scrollerColumn == geometry.scrollerColumn,
+           let fadeMask,
+           let fadeGradient,
+           maskedLayer === scrollView.layer,
+           maskedLayer?.mask === fadeMask,
+           fadeMask.frame == maskedLayer?.bounds,
+           let topBlurLayer,
+           let bottomBlurLayer,
+           topBlurLayer.superlayer === scrollView.layer,
+           bottomBlurLayer.superlayer === scrollView.layer {
+            // Update edge visibility in place so short trackpad swipes never tear down and
+            // reallocate CoreImage gaussian blur layers synchronously during scrolling.
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            fadeGradient.colors = [
+                geometry.top ? NSColor.clear.cgColor : NSColor.black.cgColor,
+                NSColor.black.cgColor,
+                NSColor.black.cgColor,
+                geometry.bottom ? NSColor.clear.cgColor : NSColor.black.cgColor,
+            ]
+            topBlurLayer.isHidden = !geometry.top
+            bottomBlurLayer.isHidden = !geometry.bottom
+            CATransaction.commit()
+            self.geometry = geometry
+            return
+        }
         removeFilter()
         self.geometry = geometry
         scrollView.wantsLayer = true
@@ -467,6 +516,7 @@ final class ScrollEdgeBlur: NSView {
             let mask = geometry.makeFadeMask(isFlipped: layer.isGeometryFlipped)
             mask.frame = layer.bounds
             fadeMask = mask
+            fadeGradient = mask.sublayers?.first as? CAGradientLayer
             maskedLayer = layer
             layer.mask = mask
         } else {
@@ -474,7 +524,21 @@ final class ScrollEdgeBlur: NSView {
             filters = geometry.makeFilters()
             scrollView.contentFilters.append(contentsOf: filters)
         }
-        blurLayers = geometry.makeBlurLayers(isFlipped: layer.isGeometryFlipped)
+        let bothEdges = ScrollEdgeBlurGeometry(
+            viewSize: geometry.viewSize,
+            contentRect: geometry.contentRect,
+            scrollerColumn: geometry.scrollerColumn,
+            top: true,
+            bottom: true
+        )
+        let created = bothEdges.makeBlurLayers(isFlipped: layer.isGeometryFlipped)
+        if created.count == 2 {
+            created[0].isHidden = !geometry.top
+            created[1].isHidden = !geometry.bottom
+            topBlurLayer = created[0]
+            bottomBlurLayer = created[1]
+        }
+        blurLayers = created
         blurLayers.forEach { layer.addSublayer($0) }
     }
 }
@@ -487,10 +551,12 @@ final class ThinScroller: NSScroller {
         // Keep native layout metrics: shrinking the control clips AppKit's backing layers.
         var knob = rect(for: .knob)
         if bounds.height > bounds.width {
-            knob.origin.x = floor(knob.midX - ThinScrollChrome.width / 2)
+            let centerX = knob.width > 0 ? knob.midX : bounds.midX
+            knob.origin.x = floor(centerX - ThinScrollChrome.width / 2)
             knob.size.width = ThinScrollChrome.width
         } else {
-            knob.origin.y = floor(knob.midY - ThinScrollChrome.width / 2)
+            let centerY = knob.height > 0 ? knob.midY : bounds.midY
+            knob.origin.y = floor(centerY - ThinScrollChrome.width / 2)
             knob.size.height = ThinScrollChrome.width
         }
         return knob

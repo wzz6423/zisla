@@ -187,10 +187,10 @@ struct ScreenshotRegionAnnotationTests {
         let selection = try #require(ScreenshotTextSelection(rows: [glyphs], start: 0, end: 2))
         let original = try #require(model.outlineAnnotation(in: selection.selectedRows, padding: 4, textSelection: selection))
         let shortened = ScreenshotAnnotationGeometry.transform(original, handle: .textStart, from: .zero,
-                                                                 to: CGPoint(x: 1000, y: 1000))
+                                                               to: CGPoint(x: 1000, y: 1000))
         #expect(shortened.textSelection?.start == 1 && shortened.textSelection?.end == 2)
         let expanded = ScreenshotAnnotationGeometry.transform(shortened, handle: .textStart, from: .zero,
-                                                                to: CGPoint(x: -1000, y: -1000))
+                                                              to: CGPoint(x: -1000, y: -1000))
         #expect(expanded.textSelection?.start == 0 && expanded.textSelection?.end == 2)
         #expect(ScreenshotAnnotationGeometry.transform(original, handle: .textEnd, from: .zero,
                                                        to: CGPoint(x: CGFloat.nan, y: 0)) == original)
@@ -230,7 +230,7 @@ struct ScreenshotRegionAnnotationTests {
     }
 
     @Test(arguments: ["empty", "empty-row", "negative-start", "empty-range", "past-end", "nonfinite", "negative-padding",
-                       "nonfinite-glyph", "zero-glyph", "invalid-clip", "disjoint-clip", "empty-outline", "zero-rect"])
+                      "nonfinite-glyph", "zero-glyph", "invalid-clip", "disjoint-clip", "empty-outline", "zero-rect"])
     func editableStashRejectsMalformedTextSelectionMetadata(fault: String) throws {
         let model = ScreenshotEditorModel(image: try solidImage(width: 80, height: 60))
         let row = CGRect(x: 10, y: 10, width: 30, height: 12)

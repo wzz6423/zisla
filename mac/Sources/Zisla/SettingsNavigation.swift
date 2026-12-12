@@ -293,6 +293,7 @@ struct SettingsSidebar: View {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var focusPulse = SettingsSidebarFocusPulse()
+    @State private var hasScrolledSidebar = false
 
     private struct SelectionBounds: PreferenceKey {
         static var defaultValue: Anchor<CGRect>? { nil }
@@ -322,6 +323,11 @@ struct SettingsSidebar: View {
                                     .padding(.bottom, 2)
                                     .blur(radius: raised ? 1.6 : 0)
                                     .opacity(raised ? 0.56 : 1)
+                                    .settingsScrollTopRecede(
+                                        topZone: hasScrolledSidebar ? 64 : 0,
+                                        bottomZone: 68,
+                                        anchor: .leading
+                                    )
                                 ForEach(sections) { section in
                                     sidebarButton(section, depth: focus.depth(of: section))
                                 }
@@ -334,15 +340,21 @@ struct SettingsSidebar: View {
                 .background(
                     SidebarDocumentWidth(scrollersHidden: raised) { offset in
                         focusPulse.observeScrollOffset(offset)
+                        let scrolled = offset > 0.5
+                        if hasScrolledSidebar != scrolled {
+                            hasScrolledSidebar = scrolled
+                        }
                     }
                     .frame(width: 0, height: 0)
                 )
                 .animation(reduceMotion ? nil : .smooth(duration: raised ? 0.18 : 0.36), value: raised)
             }
             .coordinateSpace(name: "settings-sidebar-scroll")
+            .coordinateSpace(name: SettingsScrollTopRecede.coordinateSpaceName)
             .scrollIndicators(.visible)
             .thinScrollChrome(visibleWhenScrollable: true, scrollerStyle: .overlay, softensEdges: true)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .environment(\.settingsScrollTopRecedeEnabled, true)
             .backgroundPreferenceValue(SelectionBounds.self) { anchor in
                 if raised, let anchor {
                     GeometryReader { geometry in
@@ -383,7 +395,7 @@ struct SettingsSidebar: View {
                             .fitsSingleLine(0.7)
                     }
                     .padding(.trailing, 7)
-                    .background(Color.fillControl)
+                    .background { ControlGlassBackground(isCapsule: true) }
                     .clipShape(Capsule())
                     .contentShape(Capsule())
                 }
@@ -438,6 +450,11 @@ struct SettingsSidebar: View {
         }
         .blur(radius: depth * 2.9)
         .opacity(1 - depth * 0.46)
+        .settingsScrollTopRecede(
+            topZone: hasScrolledSidebar ? 64 : 0,
+            bottomZone: 68,
+            anchor: .center
+        )
         .animation(selected || reduceMotion ? nil : ZislaMotion.selection, value: selected)
         .anchorPreference(key: SelectionBounds.self, value: .bounds) { selected ? $0 : nil }
         .accessibilityLabel(AppLocalization.format("%@设置", locale: locale, [AppLocalization.string(section.title, locale: locale)]))
@@ -645,9 +662,12 @@ struct SidebarDocumentWidth: NSViewRepresentable {
     }
 
     func updateNSView(_ view: Marker, context: Context) {
+        let changed = view.scrollersHidden != scrollersHidden
         view.scrollersHidden = scrollersHidden
         view.onScrollOffset = onScrollOffset
-        view.scheduleUpdate()
+        if changed || view.needsConfiguration {
+            view.scheduleUpdate()
+        }
     }
 
     static func dismantleNSView(_ view: Marker, coordinator: ()) {
@@ -665,6 +685,10 @@ struct SidebarDocumentWidth: NSViewRepresentable {
         private var previousAutoresizingMaskTranslation = false
         private var updateScheduled = false
         private var isTornDown = false
+
+        var needsConfiguration: Bool {
+            observedClipView == nil || widthConstraint == nil
+        }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
@@ -722,9 +746,17 @@ struct SidebarDocumentWidth: NSViewRepresentable {
                 object: clip,
                 queue: .main
             ) { [weak self, weak clip] _ in
-                Task { @MainActor [weak self, weak clip] in
-                    guard let self, let clip, observedClipView === clip else { return }
-                    onScrollOffset?(clip.bounds.origin.y)
+                MainActor.assumeIsolated {
+                    guard let self, let clip, self.observedClipView === clip else { return }
+                    let distanceFromTop: CGFloat
+                    if let document = clip.enclosingScrollView?.documentView {
+                        distanceFromTop = document.isFlipped
+                            ? max(0, clip.bounds.origin.y)
+                            : max(0, document.bounds.height - clip.bounds.maxY)
+                    } else {
+                        distanceFromTop = max(0, clip.bounds.origin.y)
+                    }
+                    self.onScrollOffset?(distanceFromTop)
                 }
             }
         }

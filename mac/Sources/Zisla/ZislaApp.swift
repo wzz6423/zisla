@@ -328,8 +328,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var monitorStatusItems: [SystemMonitorMenuBarMetric: NSStatusItem] = [:]
     private var monitorStatusItemStyles: [SystemMonitorMenuBarMetric: SystemMonitorMenuBarDisplayStyle] = [:]
     private var monitorStatusTitles: [SystemMonitorMenuBarMetric: String] = [:]
+    private struct MergedMonitorRenderKey: Equatable {
+        let rows: [String]
+        let style: SystemMonitorMenuBarDisplayStyle
+    }
+    private struct CombinedMonitorRenderKey: Equatable {
+        let status: MenuBarIconStatus
+        let usesWhiteForeground: Bool
+        let configuration: SystemMonitorCombinedIconAppearance
+    }
     private var mergedMonitorStatusItem: NSStatusItem?
+    private var lastMergedMonitorRenderKey: MergedMonitorRenderKey?
     private var combinedMonitorStatusItem: NSStatusItem?
+    private var lastCombinedMonitorRenderKey: CombinedMonitorRenderKey?
     private var combinedIconLevels = MenuBarSystemLevels()
     private var combinedIconReadTask: Task<Void, Never>?
     private var lastMonitorStatusRefreshAt = Date.distantPast
@@ -535,6 +546,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 self?.islandClipboardHandoffTask?.cancel()
                 self?.islandClipboardHandoffTask = nil
                 model.islandDidReexpand()
+                self?.noticePresenter?.setExpandedIslandDisplayID(model.islandScreenLayout?.displayID)
             } else if wasVisible {
                 model.islandDidBeginRecycling()
                 self?.islandClipboardHandoffTask?.cancel()
@@ -542,10 +554,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                     try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
                     guard !Task.isCancelled else { return }
                     model.islandDidFinishRecycling()
+                    self?.noticePresenter?.setExpandedIslandDisplayID(nil)
                     self?.islandClipboardHandoffTask = nil
                 }
+            } else if self?.islandClipboardHandoffTask == nil {
+                self?.noticePresenter?.setExpandedIslandDisplayID(nil)
             }
-            self?.noticePresenter?.setExpandedIslandDisplayID(visible ? model.islandScreenLayout?.displayID : nil)
             if visible {
                 self?.flushVoiceRecordingPanelRestore()
                 model.clipboardAssistant.dismiss(animated: false)
@@ -553,23 +567,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             }
         }
         coordinator.onDraggingChanged = { dragging in
-            model.isExternalDragging = dragging
+            if model.isExternalDragging != dragging {
+                model.isExternalDragging = dragging
+            }
             if dragging, model.settingsStore.settings.fileShelfEnabled {
                 model.selectModule(.shelf)
             }
         }
         coordinator.onCollapsedSizeChanged = { size in
-            model.collapsedIslandSize = size
+            if model.collapsedIslandSize != size {
+                model.collapsedIslandSize = size
+            }
         }
         coordinator.onActiveDisplayHasPhysicalNotchChanged = { hasPhysicalNotch in
-            model.isIslandOnPhysicalNotch = hasPhysicalNotch
+            if model.isIslandOnPhysicalNotch != hasPhysicalNotch {
+                model.isIslandOnPhysicalNotch = hasPhysicalNotch
+            }
         }
         coordinator.onActiveLayoutChanged = { [weak self] layout in
             model.islandScreenLayout = layout
             if model.isIslandVisible { self?.noticePresenter?.setExpandedIslandDisplayID(layout?.displayID) }
             if let displayID = layout?.displayID { self?.noticePresenter?.publishCompactLayout(on: displayID) }
         }
-        coordinator.onPinnedChanged = { pinned in model.isPinned = pinned }
+        coordinator.onPinnedChanged = { pinned in
+            if model.isPinned != pinned {
+                model.isPinned = pinned
+            }
+        }
         model.onChooseIslandPlacement = { [weak self, weak coordinator] displayID in
             guard let self else { return }
             let target = displayID.flatMap { id in
@@ -1690,7 +1714,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                                                    application: statusItem, metrics: metrics, stacked: mergedMonitorStatusItem, readings: readings,
                                                    combined: combinedMonitorStatusItem, style: settings.systemMonitorMenuBarDisplayStyle,
                                                    islandAppIconEnabled: settings.islandAppIconEnabled)
-        AppModel.shared.islandHasSystemMonitorIcons = icons.contains(where: \.isSystemMonitor)
+        let hasSystemMonitorIcons = icons.contains(where: \.isSystemMonitor)
+        if AppModel.shared.islandHasSystemMonitorIcons != hasSystemMonitorIcons {
+            AppModel.shared.islandHasSystemMonitorIcons = hasSystemMonitorIcons
+        }
         noticePresenter?.setStatusIcons(icons)
     }
 
@@ -1700,6 +1727,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 NSStatusBar.system.removeStatusItem(item)
                 mergedMonitorStatusItem = nil
             }
+            lastMergedMonitorRenderKey = nil
             return
         }
         if mergedMonitorStatusItem == nil {
@@ -1709,6 +1737,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             item.button?.imagePosition = .imageOnly
             item.button?.imageScaling = .scaleNone
             mergedMonitorStatusItem = item
+            lastMergedMonitorRenderKey = nil
         }
         let rows = SystemMonitorCombinedMenuBarPresentation.rows(
             top: settings.systemMonitorMenuBarTopRow,
@@ -1716,9 +1745,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             snapshot: AppModel.shared.systemMonitor.snapshot,
             style: settings.systemMonitorMenuBarDisplayStyle
         )
-        let image = SystemMonitorMenuBarImageRenderer.stacked(rows: rows, style: settings.systemMonitorMenuBarDisplayStyle)
-        mergedMonitorStatusItem?.length = (image?.size.width ?? 24) + 2
-        mergedMonitorStatusItem?.button?.image = image
+        let renderKey = MergedMonitorRenderKey(rows: rows, style: settings.systemMonitorMenuBarDisplayStyle)
+        if lastMergedMonitorRenderKey != renderKey {
+            if let image = SystemMonitorMenuBarImageRenderer.stacked(rows: rows, style: settings.systemMonitorMenuBarDisplayStyle) {
+                mergedMonitorStatusItem?.length = image.size.width + 2
+                mergedMonitorStatusItem?.button?.image = image
+                lastMergedMonitorRenderKey = renderKey
+            }
+        }
         let detailedRows = SystemMonitorCombinedMenuBarPresentation.rows(
             top: settings.systemMonitorMenuBarTopRow,
             bottom: settings.systemMonitorMenuBarBottomRow,
@@ -1734,6 +1768,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 NSStatusBar.system.removeStatusItem(item)
                 combinedMonitorStatusItem = nil
             }
+            lastCombinedMonitorRenderKey = nil
             combinedIconReadTask?.cancel()
             combinedIconReadTask = nil
             combinedIconLevels = MenuBarSystemLevels()
@@ -1745,6 +1780,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             item.button?.action = #selector(showSystemMonitor)
             item.button?.imagePosition = .imageOnly
             combinedMonitorStatusItem = item
+            lastCombinedMonitorRenderKey = nil
         }
         updateCombinedMonitorStatusImage(metric: settings.systemMonitorMenuBarCombinedIconMetric)
         guard combinedIconReadTask == nil else { return }
@@ -1783,13 +1819,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let level = SystemMonitorCombinedMenuBarPresentation.level(
             metric: metric, snapshot: AppModel.shared.systemMonitor.snapshot, levels: combinedIconLevels
         )
-        button.image = SystemMonitorMenuBarImageRenderer.combinedIcon(
-            battery: battery, wifi: combinedIconLevels.wifi, level: level,
-            foreground: settings.effectiveStatusIconDestination == .island ? .white : nil,
-            configuration: settings.systemMonitorMenuBarCombinedIconAppearance,
-            headphones: headphones,
-            headphoneOptions: headphoneOptions
+        let usesWhiteForeground = settings.effectiveStatusIconDestination == .island
+        let renderKey = CombinedMonitorRenderKey(
+            status: MenuBarIconStatus(
+                battery: battery, wifi: combinedIconLevels.wifi, level: level,
+                headphones: headphones, headphoneOptions: headphoneOptions
+            ),
+            usesWhiteForeground: usesWhiteForeground,
+            configuration: settings.systemMonitorMenuBarCombinedIconAppearance
         )
+        if lastCombinedMonitorRenderKey != renderKey {
+            if let image = SystemMonitorMenuBarImageRenderer.combinedIcon(
+                battery: battery, wifi: combinedIconLevels.wifi, level: level,
+                foreground: usesWhiteForeground ? .white : nil,
+                configuration: settings.systemMonitorMenuBarCombinedIconAppearance,
+                headphones: headphones,
+                headphoneOptions: headphoneOptions
+            ) {
+                button.image = image
+                lastCombinedMonitorRenderKey = renderKey
+            }
+        }
         let wifiValue: String
         switch combinedIconLevels.wifi {
         case .unavailable: wifiValue = localized("不可用")
@@ -1914,6 +1964,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         syncAppStatusItem()
         monitorStatusItemStyles.removeAll()
         monitorStatusTitles.removeAll()
+        lastMergedMonitorRenderKey = nil
+        lastCombinedMonitorRenderKey = nil
         syncMonitorStatusItems(force: true)
         settingsWindowController?.window?.title = localized("zisla 设置")
         quickNotesEditorController?.window?.title = localized("随记 · 编辑")

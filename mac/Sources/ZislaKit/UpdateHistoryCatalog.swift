@@ -31,12 +31,12 @@ public enum UpdateHistoryCatalog {
     public static func load(bundle: Bundle? = nil) -> [UpdateHistoryRelease] {
         let bundle = bundle ?? .module
         guard let url = bundle.url(
-            forResource: "release-notes",
-            withExtension: "json",
-            subdirectory: "UpdateHistory"
-        ),
-            let data = try? Data(contentsOf: url),
-            let catalog = try? JSONDecoder().decode(Container.self, from: data) else {
+                  forResource: "release-notes",
+                  withExtension: "json",
+                  subdirectory: "UpdateHistory"
+              ),
+              let data = try? Data(contentsOf: url),
+              let catalog = try? JSONDecoder().decode(Container.self, from: data) else {
             return []
         }
         return catalog.releases

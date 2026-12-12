@@ -100,6 +100,19 @@ struct IslandSurface<Content: View>: View {
     private let collapsedFrame: CGRect?
     private let edge: IslandEdge
     private let contentTopInset: CGFloat
+    private let revealAnimation: Animation
+    private let recycleAnimation: Animation
+    private let materialReleaseWait: (@Sendable () async -> Void)?
+    @State private var holdsExpandedMaterial: Bool
+    @State private var heldCrownMode: HeldCrownMode
+    @State private var collapseExpandedSize: CGSize?
+    @State private var collapseMaterialReleaseTask: Task<Void, Never>?
+
+    private enum HeldCrownMode: Equatable {
+        case none
+        case full
+        case compact
+    }
 
     init(
         isCollapsed: Bool = false,
@@ -116,6 +129,9 @@ struct IslandSurface<Content: View>: View {
         collapsedFrame: CGRect? = nil,
         edge: IslandEdge = .top,
         contentTopInset: CGFloat = IslandDashboardLayout.contentTopInset,
+        revealAnimation: Animation = ZislaMotion.islandReveal,
+        recycleAnimation: Animation = ZislaMotion.islandRecycle,
+        materialReleaseWait: (@Sendable () async -> Void)? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.isCollapsed = isCollapsed
@@ -132,7 +148,23 @@ struct IslandSurface<Content: View>: View {
         self.collapsedFrame = collapsedFrame
         self.edge = edge
         self.contentTopInset = contentTopInset
+        self.revealAnimation = revealAnimation
+        self.recycleAnimation = recycleAnimation
+        self.materialReleaseWait = materialReleaseWait
         self.content = content
+        let policy = IslandSurfaceRenderingPolicy(
+            isCollapsed: isCollapsed,
+            usesCompactGlassSurface: usesCompactGlassSurface
+        )
+        _holdsExpandedMaterial = State(initialValue: policy.usesExpandedMaterial)
+        let initialCrown: HeldCrownMode = if policy.showsCrown {
+            .full
+        } else if usesCompactGlassSurface {
+            .compact
+        } else {
+            .none
+        }
+        _heldCrownMode = State(initialValue: initialCrown)
     }
 
     private var renderingPolicy: IslandSurfaceRenderingPolicy {
@@ -154,37 +186,74 @@ struct IslandSurface<Content: View>: View {
         isCollapsed && !usesCompactGlassSurface
     }
 
+    private var showsExpandedMaterial: Bool {
+        renderingPolicy.usesExpandedMaterial || (!reduceMotion && holdsExpandedMaterial)
+    }
+
+    private var currentCrownMode: HeldCrownMode {
+        if renderingPolicy.showsCrown {
+            return .full
+        }
+        if usesCompactGlassSurface {
+            return .compact
+        }
+        return .none
+    }
+
+    private var effectiveCrownMode: HeldCrownMode {
+        let current = currentCrownMode
+        if current != .none {
+            return current
+        }
+        if !reduceMotion, holdsExpandedMaterial {
+            return heldCrownMode
+        }
+        return .none
+    }
+
+    private var effectiveExpandedSize: CGSize {
+        if maskIsCollapsed, !reduceMotion, holdsExpandedMaterial, let collapseExpandedSize {
+            return collapseExpandedSize
+        }
+        return expandedSize
+    }
+
     var body: some View {
         // Lay out the surface from the animated parent frame and place module content in an overlay
         // so a taller destination page never expands the mask before the height spring runs.
-        unifiedSurface
-            .allowsHitTesting(false)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay(alignment: edge == .bottom ? .bottom : .top) {
-                content()
-                    .environment(\.layoutDirection, layoutDirection)
-            }
-            .overlay(alignment: .top) {
-                if maskIsCollapsed, let resultSweep {
-                    if layoutStyle == .pill {
-                        let frame = collapsedFrame ?? CGRect(
-                            x: (expandedSize.width - collapsedSize.width) / 2,
-                            y: 0, width: collapsedSize.width, height: collapsedSize.height
-                        )
-                        AIResultSweepOverlay(controller: resultSweep, edge: edge)
-                            .frame(width: frame.width, height: frame.height)
-                            .position(x: frame.midX, y: frame.midY)
-                    } else {
-                        AIResultSweepOverlay(controller: resultSweep, edge: edge)
-                    }
+        // Keep `unifiedSurface` inside a concrete container so switching between collapsed and
+        // expanded materials does not reset the structural identity of `.mask` and drop the
+        // expand/collapse reveal animation.
+        ZStack(alignment: .top) {
+            unifiedSurface
+        }
+        .allowsHitTesting(false)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: edge == .bottom ? .bottom : .top) {
+            content()
+                .environment(\.layoutDirection, layoutDirection)
+        }
+        .overlay(alignment: .top) {
+            if maskIsCollapsed, let resultSweep {
+                if layoutStyle == .pill {
+                    let frame = collapsedFrame ?? CGRect(
+                        x: (expandedSize.width - collapsedSize.width) / 2,
+                        y: 0, width: collapsedSize.width, height: collapsedSize.height
+                    )
+                    AIResultSweepOverlay(controller: resultSweep, edge: edge)
+                        .frame(width: frame.width, height: frame.height)
+                        .position(x: frame.midX, y: frame.midY)
+                } else {
+                    AIResultSweepOverlay(controller: resultSweep, edge: edge)
                 }
             }
+        }
         // Keeps the mask's layout size fixed, redrawing only the outline within its canvas — if the
         // mask view's frame changes during animation, SwiftUI/AppKit layout interpolation briefly shifts the outline leftward.
         .mask {
             IslandRevealMask(
                 collapsedSize: collapsedSize,
-                expandedSize: expandedSize,
+                expandedSize: effectiveExpandedSize,
                 isCollapsed: maskIsCollapsed,
                 collapsedTopCornerRadius: collapsedTopCornerRadius,
                 expandedBottomCornerRadius: rimBottomCornerRadius,
@@ -198,10 +267,53 @@ struct IslandSurface<Content: View>: View {
                     // Collapse folds straight back into the pill; expand gets a spring with a hint
                     // of bounce, matching the iOS Dynamic Island reveal feel.
                     : maskIsCollapsed
-                    ? ZislaMotion.islandRecycle
-                    : ZislaMotion.islandReveal,
+                    ? recycleAnimation
+                    : revealAnimation,
                 value: maskIsCollapsed
             )
+        }
+        .onChange(of: renderingPolicy.usesExpandedMaterial) { _, usesExpanded in
+            collapseMaterialReleaseTask?.cancel()
+            collapseMaterialReleaseTask = nil
+            if usesExpanded {
+                collapseExpandedSize = expandedSize
+                holdsExpandedMaterial = true
+                heldCrownMode = currentCrownMode
+            } else if reduceMotion {
+                collapseExpandedSize = nil
+                holdsExpandedMaterial = false
+                heldCrownMode = .none
+            } else {
+                let wait = materialReleaseWait
+                collapseMaterialReleaseTask = Task { @MainActor in
+                    if let wait {
+                        await wait()
+                    } else {
+                        try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
+                    }
+                    guard !Task.isCancelled else { return }
+                    holdsExpandedMaterial = false
+                    heldCrownMode = .none
+                    collapseExpandedSize = nil
+                    collapseMaterialReleaseTask = nil
+                }
+            }
+        }
+        .onChange(of: currentCrownMode) { _, mode in
+            if mode != .none {
+                heldCrownMode = mode
+            } else if reduceMotion {
+                heldCrownMode = .none
+            }
+        }
+        .onChange(of: expandedSize) { _, newSize in
+            if renderingPolicy.usesExpandedMaterial {
+                collapseExpandedSize = newSize
+            }
+        }
+        .onDisappear {
+            collapseMaterialReleaseTask?.cancel()
+            collapseMaterialReleaseTask = nil
         }
         .environment(\.layoutDirection, .leftToRight)
     }
@@ -210,8 +322,8 @@ struct IslandSurface<Content: View>: View {
 
     @ViewBuilder
     private var unifiedSurface: some View {
-        if renderingPolicy.usesExpandedMaterial {
-            if usesCompactGlassSurface, layoutStyle == .pill, edge.isVertical {
+        if showsExpandedMaterial {
+            if effectiveCrownMode == .compact, layoutStyle == .pill, edge.isVertical {
                 compactSideSurface
             } else {
                 switch visualStyle {
@@ -258,9 +370,9 @@ struct IslandSurface<Content: View>: View {
                 // Solid-black crown on top + smoked transition. Deliberately no ambient light
                 // overlays: their additive plusLighter white reads as blurry line-shaped patches
                 // on the smoked glass rather than ambience, so the surface stays a smooth gradient.
-                if renderingPolicy.showsCrown {
+                if effectiveCrownMode == .full {
                     crown
-                } else if usesCompactGlassSurface {
+                } else if effectiveCrownMode == .compact {
                     compactCrown
                 }
             } else {
@@ -281,9 +393,9 @@ struct IslandSurface<Content: View>: View {
             ZStack(alignment: .top) {
                 transparentLiquidGlassShell
                 // Same reasoning as `frostedSurface`: no additive white overlays on the glass.
-                if renderingPolicy.showsCrown {
+                if effectiveCrownMode == .full {
                     transparentCrown
-                } else if usesCompactGlassSurface {
+                } else if effectiveCrownMode == .compact {
                     compactCrown
                 }
             }

@@ -341,6 +341,39 @@ struct ThinScrollChromeTests {
         #expect(first.documentView === firstDocument && second.documentView === secondDocument)
     }
 
+    @Test @MainActor
+    func movingTheConfiguratorBetweenWindowAttachedScrollViewsReconfiguresTheNewTarget() throws {
+        let firstWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 120),
+                                   styleMask: .borderless, backing: .buffered, defer: false)
+        let secondWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 120),
+                                    styleMask: .borderless, backing: .buffered, defer: false)
+        firstWindow.isReleasedWhenClosed = false
+        secondWindow.isReleasedWhenClosed = false
+        defer {
+            firstWindow.contentView = nil
+            secondWindow.contentView = nil
+            firstWindow.close()
+            secondWindow.close()
+        }
+        let first = NSScrollView(frame: NSRect(x: 0, y: 0, width: 160, height: 80))
+        let second = NSScrollView(frame: first.frame)
+        first.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 140, height: 400))
+        second.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 140, height: 400))
+        firstWindow.contentView = first
+        secondWindow.contentView = second
+
+        let host = ThinScrollChromeHost(visibleWhenScrollable: true)
+        try #require(first.documentView).addSubview(host)
+        host.applyIfNeeded()
+        #expect(first.verticalScroller is ThinScroller)
+
+        try #require(second.documentView).addSubview(host)
+        host.applyIfNeeded()
+        #expect(second.verticalScroller is ThinScroller,
+                "Moving the host while the old scroll view stays in a window must configure the new scroll view")
+        host.removeFromSuperview()
+    }
+
     @Test(arguments: [false, true]) @MainActor
     func independentListOrTextEditorAndSummaryPanesKeepTheirOwnThinScrollbars(usesTextEditor: Bool) async throws {
         let text = (0..<80).map { "Fixture line \($0)" }.joined(separator: "\n")

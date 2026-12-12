@@ -252,6 +252,7 @@ final class AudioPlaybackMonitor {
             let timer = Timer(timeInterval: 1, repeats: true) { _ in
                 MainActor.assumeIsolated { refresh() }
             }
+            timer.tolerance = 0.2
             RunLoop.main.add(timer, forMode: .common)
             return { timer.invalidate() }
         }

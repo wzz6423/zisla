@@ -35,6 +35,9 @@ struct ScrollEdgeBlurTests {
         let height = scroll.contentSize.height
         let topOffset = documentFlipped ? CGFloat(0) : document.bounds.height - height
         let bottomOffset = documentFlipped ? document.bounds.height - height : 0
+        scroll.tile()
+        effect.update()
+        var previousMask: CALayer?
         for (offset, top, bottom) in [(topOffset, false, true), (CGFloat(200), true, true), (bottomOffset, true, false)] {
             scroll.contentView.scroll(to: CGPoint(x: 0, y: offset))
             scroll.reflectScrolledClipView(scroll.contentView)
@@ -45,6 +48,11 @@ struct ScrollEdgeBlurTests {
             #expect(scroll.contentSize.width == 128)
             #expect(scroll.contentFilters.isEmpty, "Scrolling must not filter the whole viewport")
             #expect(scroll.layer?.mask != nil)
+            if let previousMask {
+                #expect(scroll.layer?.mask === previousMask,
+                        "Crossing top/bottom scroll boundaries must update edge layers in place without reallocating masks")
+            }
+            previousMask = scroll.layer?.mask
         }
         #expect(scroll.documentView === document)
         #expect(effect.isHidden, "The rendering observer must not intercept text or scrollbar input")

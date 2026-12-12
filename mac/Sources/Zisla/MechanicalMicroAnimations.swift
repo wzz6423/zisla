@@ -245,16 +245,20 @@ private struct SkeuomorphicSymbolMotionModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let behavior = SkeuomorphicSymbolBehavior.behavior(for: symbol)
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimating)) { context in
-            let elapsed = isAnimating ? context.date.timeIntervalSince(animationOrigin) : 0
-            let phase = isAnimating
-                ? MechanicalMicroAnimationMath.oneShotPhase(elapsed: elapsed, duration: behavior.duration)
-                : 0
-            let tf = behavior.transform(at: phase)
-            content
-                .rotationEffect(.degrees(tf.degrees))
-                .offset(x: tf.offsetX, y: tf.offsetY)
-                .scaleEffect(tf.scale)
+        Group {
+            if isAnimating {
+                TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+                    let elapsed = context.date.timeIntervalSince(animationOrigin)
+                    let phase = MechanicalMicroAnimationMath.oneShotPhase(elapsed: elapsed, duration: behavior.duration)
+                    let tf = behavior.transform(at: phase)
+                    content
+                        .rotationEffect(.degrees(tf.degrees))
+                        .offset(x: tf.offsetX, y: tf.offsetY)
+                        .scaleEffect(tf.scale)
+                }
+            } else {
+                content
+            }
         }
         .onChange(of: isHovered) { wasHovered, hovered in
             if hovered && !wasHovered {
@@ -432,10 +436,12 @@ private struct BroomSweepCanvas: View {
                 layer.stroke(
                     handle,
                     with: .linearGradient(
-                        Gradient(colors: [
-                            Color(red: 0.88, green: 0.70, blue: 0.44),
-                            Color(red: 0.66, green: 0.46, blue: 0.24),
-                        ]),
+                        Gradient(colors: highlighted
+                            ? [
+                                Color(red: 0.88, green: 0.70, blue: 0.44),
+                                Color(red: 0.66, green: 0.46, blue: 0.24),
+                            ]
+                            : [Color.white.opacity(0.92), Color.white.opacity(0.76)]),
                         startPoint: CGPoint(x: s * 0.68, y: s * 0.10),
                         endPoint: CGPoint(x: s * 0.44, y: s * 0.56)
                     ),
@@ -454,7 +460,7 @@ private struct BroomSweepCanvas: View {
                     with: .linearGradient(
                         Gradient(colors: highlighted
                             ? [Color(red: 1.0, green: 0.86, blue: 0.44), accentColor.opacity(0.9)]
-                            : [Color(red: 0.92, green: 0.78, blue: 0.44), Color(red: 0.74, green: 0.56, blue: 0.24)]),
+                            : [Color.white.opacity(0.94), Color.white.opacity(0.74)]),
                         startPoint: CGPoint(x: s * 0.44, y: s * 0.55),
                         endPoint: CGPoint(x: s * 0.28, y: s * 0.88)
                     )
@@ -464,7 +470,11 @@ private struct BroomSweepCanvas: View {
                 var band = Path()
                 band.move(to: CGPoint(x: s * 0.35, y: s * 0.54))
                 band.addLine(to: CGPoint(x: s * 0.53, y: s * 0.61))
-                layer.stroke(band, with: .color(.white.opacity(0.75)), style: StrokeStyle(lineWidth: s * 0.08, lineCap: .round))
+                layer.stroke(
+                    band,
+                    with: .color(highlighted ? .white.opacity(0.75) : .black.opacity(0.32)),
+                    style: StrokeStyle(lineWidth: s * 0.08, lineCap: .round)
+                )
             }
         }
     }
@@ -512,7 +522,7 @@ private struct TrashDumpCanvas: View {
                     with: .linearGradient(
                         Gradient(colors: highlighted
                             ? [Color(white: 0.84), Color(white: 0.52)]
-                            : [Color(white: 0.74), Color(white: 0.44)]),
+                            : [Color.white.opacity(0.90), Color.white.opacity(0.74)]),
                         startPoint: CGPoint(x: s * 0.26, y: s * 0.36),
                         endPoint: CGPoint(x: s * 0.74, y: s * 0.88)
                     )
@@ -537,12 +547,12 @@ private struct TrashDumpCanvas: View {
                     let lidRect = CGRect(x: s * 0.20, y: s * 0.24, width: s * 0.60, height: s * 0.10)
                     lidLayer.fill(
                         Path(roundedRect: lidRect, cornerRadius: s * 0.04),
-                        with: .color(highlighted ? accentColor : Color(white: 0.86))
+                        with: .color(highlighted ? accentColor : Color.white.opacity(0.94))
                     )
                     let handleRect = CGRect(x: s * 0.40, y: s * 0.14, width: s * 0.20, height: s * 0.10)
                     lidLayer.stroke(
                         Path(roundedRect: handleRect, cornerRadius: s * 0.04),
-                        with: .color(highlighted ? accentColor : Color(white: 0.86)),
+                        with: .color(highlighted ? accentColor : Color.white.opacity(0.94)),
                         lineWidth: 1.1
                     )
                 }
@@ -566,7 +576,7 @@ private struct ScreenWipeCanvas: View {
             context.fill(framePath, with: .color(Color.black.opacity(0.35)))
             context.stroke(
                 framePath,
-                with: .color(highlighted ? accentColor : Color.primary.opacity(0.85)),
+                with: .color(highlighted ? accentColor : Color.white.opacity(0.90)),
                 lineWidth: 1.25
             )
 
@@ -581,14 +591,19 @@ private struct ScreenWipeCanvas: View {
                 sheen.addLine(to: CGPoint(x: wipeX + s * 0.04, y: frameRect.minY))
                 sheen.addLine(to: CGPoint(x: wipeX - s * 0.14, y: frameRect.maxY))
                 sheen.closeSubpath()
-                clipLayer.fill(sheen, with: .color(accentColor.opacity(phase > 0.001 ? 0.45 : 0.24)))
+                clipLayer.fill(
+                    sheen,
+                    with: .color(highlighted
+                        ? accentColor.opacity(phase > 0.001 ? 0.45 : 0.24)
+                        : Color.white.opacity(0.18))
+                )
                 // Mini wiper blade bar gliding left-to-right.
                 var blade = Path()
                 blade.move(to: CGPoint(x: wipeX, y: frameRect.minY + 1.5))
                 blade.addLine(to: CGPoint(x: wipeX - s * 0.12, y: frameRect.maxY - 1.5))
                 clipLayer.stroke(
                     blade,
-                    with: .color(highlighted ? .white : accentColor.opacity(0.85)),
+                    with: .color(highlighted ? .white : Color.white.opacity(0.88)),
                     style: StrokeStyle(lineWidth: 1.5, lineCap: .round)
                 )
             }
@@ -685,7 +700,9 @@ private struct MirrorReflectCanvas: View {
             context.fill(
                 circle,
                 with: .linearGradient(
-                    Gradient(colors: [Color(white: 0.40), Color(white: 0.16)]),
+                    Gradient(colors: highlighted
+                        ? [Color(white: 0.40), Color(white: 0.16)]
+                        : [Color.white.opacity(0.24), Color.white.opacity(0.10)]),
                     startPoint: CGPoint(x: ring.minX, y: ring.minY),
                     endPoint: CGPoint(x: ring.maxX, y: ring.maxY)
                 )
@@ -703,7 +720,7 @@ private struct MirrorReflectCanvas: View {
             }
             context.stroke(
                 circle,
-                with: .color(highlighted ? accentColor : Color.white.opacity(0.75)),
+                with: .color(highlighted ? accentColor : Color.white.opacity(0.88)),
                 lineWidth: 1.25
             )
             // Subtle inner camera iris ring.
@@ -711,7 +728,7 @@ private struct MirrorReflectCanvas: View {
             let iris = ring.insetBy(dx: s * 0.21 - pulse, dy: s * 0.21 - pulse)
             context.stroke(
                 Path(ellipseIn: iris),
-                with: .color(accentColor.opacity(highlighted ? 0.85 : 0.45)),
+                with: .color(highlighted ? accentColor.opacity(0.85) : Color.white.opacity(0.55)),
                 lineWidth: 0.85
             )
         }
@@ -729,6 +746,7 @@ struct SystemMonitorMiniActionButton: View {
     let action: () -> Void
 
     @Environment(\.islandControlStyle) private var controlStyle
+    @Environment(\.isEnabled) private var isEnabled
     @State private var isHovered = false
     @State private var burstToken = 0
 
@@ -742,7 +760,7 @@ struct SystemMonitorMiniActionButton: View {
                     MechanicalActionIcon(
                         kind: iconAnimation,
                         accentColor: accentColor,
-                        isHovered: isHovered,
+                        isHovered: isHovered && isEnabled,
                         isActive: false,
                         burstToken: burstToken,
                         size: 13
@@ -754,7 +772,7 @@ struct SystemMonitorMiniActionButton: View {
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(Color.fillControl, in: Capsule())
+            .background { ControlGlassBackground(isCapsule: true) }
             .clipShape(Capsule())
         }
         .buttonStyle(IslandPlainButtonStyle())
@@ -780,11 +798,13 @@ private struct EthernetPlugCanvas: View {
             // Left RJ45 wall/router socket housing.
             let socket = CGRect(x: s * 0.04, y: midY - s * 0.28, width: s * 0.30, height: s * 0.56)
             let socketPath = Path(roundedRect: socket, cornerRadius: s * 0.08)
-            context.fill(socketPath, with: .color(Color(white: 0.34)))
-            context.stroke(socketPath, with: .color(.white.opacity(0.32)), lineWidth: 0.7)
+            context.fill(socketPath, with: .color(highlighted ? Color(white: 0.34) : Color.white.opacity(0.34)))
+            context.stroke(socketPath, with: .color(.white.opacity(highlighted ? 0.32 : 0.78)), lineWidth: 0.7)
 
             // Link status LED on top-left of port: emerald when plugged, amber when unplugged.
-            let ledColor: Color = gap < 0.25 ? Color.zislaSuccess : Color.zislaWarning
+            let ledColor: Color = highlighted
+                ? (gap < 0.25 ? Color.zislaSuccess : Color.zislaWarning)
+                : Color.white.opacity(0.92)
             let led = CGRect(x: socket.minX + s * 0.07, y: socket.minY + s * 0.09, width: s * 0.13, height: s * 0.13)
             context.fill(Path(ellipseIn: led), with: .color(ledColor))
 
@@ -794,7 +814,10 @@ private struct EthernetPlugCanvas: View {
                 for pin in 0..<3 {
                     let py = midY - s * 0.10 + CGFloat(pin) * s * 0.09
                     let pinRect = CGRect(x: plugX - s * 0.10, y: py, width: s * 0.11, height: s * 0.05)
-                    context.fill(Path(pinRect), with: .color(Color(red: 0.98, green: 0.82, blue: 0.34)))
+                    context.fill(
+                        Path(pinRect),
+                        with: .color(highlighted ? Color(red: 0.98, green: 0.82, blue: 0.34) : Color.white.opacity(0.90))
+                    )
                 }
             }
 
@@ -804,7 +827,7 @@ private struct EthernetPlugCanvas: View {
             cable.addLine(to: CGPoint(x: s * 0.96, y: midY + gap * s * 0.08))
             context.stroke(
                 cable,
-                with: .color(highlighted ? accentColor : Color(white: 0.74)),
+                with: .color(highlighted ? accentColor : Color.white.opacity(0.86)),
                 style: StrokeStyle(lineWidth: s * 0.14, lineCap: .round)
             )
 
@@ -812,7 +835,7 @@ private struct EthernetPlugCanvas: View {
             let plugRect = CGRect(x: plugX, y: midY - s * 0.18, width: s * 0.28, height: s * 0.36)
             context.fill(
                 Path(roundedRect: plugRect, cornerRadius: s * 0.06),
-                with: .color(highlighted ? Color(white: 0.88) : Color(white: 0.76))
+                with: .color(highlighted ? Color(white: 0.88) : Color.white.opacity(0.90))
             )
             var clip = Path()
             clip.move(to: CGPoint(x: plugX + s * 0.05, y: plugRect.minY))
@@ -844,7 +867,10 @@ private struct PenOnEnvelopeCanvas: View {
 
             // Tiny stamp on top-right.
             let stamp = CGRect(x: env.maxX - s * 0.18, y: env.minY + s * 0.08, width: s * 0.11, height: s * 0.12)
-            context.fill(Path(roundedRect: stamp, cornerRadius: 0.6), with: .color(Color.zislaError.opacity(0.85)))
+            context.fill(
+                Path(roundedRect: stamp, cornerRadius: 0.6),
+                with: .color(highlighted ? Color.zislaError.opacity(0.85) : Color.black.opacity(0.28))
+            )
 
             // Live writing lines across the envelope front.
             let write = phase > 0.001 ? MechanicalMicroAnimationMath.penWriteProgress(phase: phase) : (lineIndex: 0, progress: 0.65)
@@ -874,10 +900,20 @@ private struct PenOnEnvelopeCanvas: View {
             var pen = Path()
             pen.move(to: CGPoint(x: tipX, y: tipY))
             pen.addLine(to: CGPoint(x: tipX + s * 0.30, y: tipY - s * 0.34))
-            context.stroke(pen, with: .color(accentColor), style: StrokeStyle(lineWidth: s * 0.13, lineCap: .round))
+            if !highlighted {
+                context.stroke(pen, with: .color(Color.black.opacity(0.42)), style: StrokeStyle(lineWidth: s * 0.21, lineCap: .round))
+            }
+            context.stroke(
+                pen,
+                with: .color(highlighted ? accentColor : Color.white),
+                style: StrokeStyle(lineWidth: s * 0.13, lineCap: .round)
+            )
             // Gold nib tip.
             let nib = CGRect(x: tipX - s * 0.04, y: tipY - s * 0.04, width: s * 0.08, height: s * 0.08)
-            context.fill(Path(ellipseIn: nib), with: .color(Color(red: 0.98, green: 0.82, blue: 0.34)))
+            context.fill(
+                Path(ellipseIn: nib),
+                with: .color(highlighted ? Color(red: 0.98, green: 0.82, blue: 0.34) : Color(white: 0.22))
+            )
         }
     }
 }
@@ -899,7 +935,7 @@ private struct EnvelopeStackCanvas: View {
                 let baseX = s * (0.14 + CGFloat(idx) * 0.05)
                 let rect = CGRect(x: baseX, y: baseY, width: s * 0.64, height: s * 0.34)
                 let card = Path(roundedRect: rect, cornerRadius: s * 0.06)
-                let shade = 0.64 + Double(idx) * 0.12
+                let shade = highlighted ? (0.64 + Double(idx) * 0.12) : (0.74 + Double(idx) * 0.10)
                 context.fill(card, with: .color(Color(white: shade).opacity(motion.opacity)))
                 context.stroke(card, with: .color(.black.opacity(0.35 * motion.opacity)), lineWidth: 0.65)
                 var flap = Path()
@@ -922,7 +958,7 @@ private struct EnvelopeStackCanvas: View {
                 check.addLine(to: CGPoint(x: s * 0.90, y: s * 0.12))
                 context.stroke(
                     check,
-                    with: .color(highlighted ? accentColor : Color.zislaSuccess),
+                    with: .color(highlighted ? accentColor : Color.white.opacity(0.95)),
                     style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
                 )
             }
@@ -978,7 +1014,14 @@ private struct PenOnPaperCanvas: View {
             var pen = Path()
             pen.move(to: CGPoint(x: tipX, y: tipY))
             pen.addLine(to: CGPoint(x: tipX + s * 0.30, y: tipY - s * 0.30))
-            context.stroke(pen, with: .color(accentColor), style: StrokeStyle(lineWidth: s * 0.13, lineCap: .round))
+            if !highlighted {
+                context.stroke(pen, with: .color(Color.black.opacity(0.42)), style: StrokeStyle(lineWidth: s * 0.21, lineCap: .round))
+            }
+            context.stroke(
+                pen,
+                with: .color(highlighted ? accentColor : Color.white),
+                style: StrokeStyle(lineWidth: s * 0.13, lineCap: .round)
+            )
             let nib = CGRect(x: tipX - s * 0.04, y: tipY - s * 0.04, width: s * 0.08, height: s * 0.08)
             context.fill(Path(ellipseIn: nib), with: .color(Color(white: 0.18)))
         }
@@ -1014,7 +1057,7 @@ struct MechanicalCircularActionButton: View {
                     size: 15
                 )
                 .frame(width: 24, height: 24)
-                .background(Color.fillControl, in: Circle())
+                .background { ControlGlassBackground(isCapsule: true) }
                 .clipShape(Circle())
                 .contentShape(Circle())
             }
@@ -1051,6 +1094,7 @@ private struct ReportChartCanvas: View {
 
             // Four rising miniature colored report bars.
             let barColors: [Color] = [.cyan, Color.zislaSuccess, Color.zislaWarning, accentColor]
+            let monoOpacities: [Double] = [0.58, 0.70, 0.82, 0.94]
             let barW = s * 0.11
             let gap = s * 0.055
             let baselineY = sheet.maxY - s * 0.14
@@ -1064,7 +1108,7 @@ private struct ReportChartCanvas: View {
                 let rect = CGRect(x: x, y: baselineY - h, width: barW, height: h)
                 context.fill(
                     Path(roundedRect: rect, cornerRadius: 1.0),
-                    with: .color(barColors[i].opacity(highlighted ? 0.95 : 0.78))
+                    with: .color(highlighted ? barColors[i].opacity(0.95) : Color.white.opacity(monoOpacities[i]))
                 )
                 trendPoints.append(CGPoint(x: rect.midX, y: rect.minY - s * 0.05))
             }

@@ -1745,11 +1745,11 @@ struct SideNoticePresenterPillTests {
         NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: NSWorkspace.shared)
         #expect(panel.frame == initialCanvas)
         try await fixture.resizeClock.finishPendingResize()
-        #expect(panel.frame == initialCanvas,
-                "Recycling a floating bubble must not resize the native main-island canvas during Space compositing")
         #expect(host.rootView.content.displayState.compactLayout?.frame == initialMain)
         let occupied = try #require(fixture.presenter.occupiedCompactFrame(on: fixture.screen.displayID))
         #expect(occupied.width < initialOccupied.width, "Only the occupied content and pet clearance should shrink")
+        #expect(panel.frame == occupied.integral,
+                "After recycling finishes, the SkyLight compact bar must tighten to the occupied frame so it never covers the macOS menu bar")
         fixture.queue.enqueue(bubble, expiresAfter: nil)
         fixture.presenter.setStatusIcons([])
         #expect(panel.frame == initialCanvas)

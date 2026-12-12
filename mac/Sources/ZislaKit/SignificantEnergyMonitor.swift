@@ -48,7 +48,7 @@ public final class SignificantEnergyMonitor: ObservableObject {
 
     init(
         reader: @escaping @Sendable () async throws -> [SignificantEnergyProcess],
-        refreshEvents: AnyPublisher<Date, Never> = Timer.publish(every: 30, on: .main, in: .common)
+        refreshEvents: AnyPublisher<Date, Never> = Timer.publish(every: 30, tolerance: 3, on: .main, in: .common)
             .autoconnect()
             .eraseToAnyPublisher()
     ) {
@@ -89,7 +89,9 @@ public final class SignificantEnergyMonitor: ObservableObject {
             self.refreshTask = nil
             self.refreshID = nil
             if !Task.isCancelled {
-                self.state = result
+                if self.state != result {
+                    self.state = result
+                }
             } else if case .loading = self.state {
                 self.state = .idle
             }

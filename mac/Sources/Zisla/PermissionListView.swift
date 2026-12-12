@@ -52,8 +52,10 @@ struct PermissionListView: View {
                             Spacer(minLength: 8)
                             status(item)
                         }
+                        .settingsScrollTopRecede()
                     } else {
                         permissionDescription(item)
+                            .settingsScrollTopRecede()
                         HStack {
                             status(item)
                             Spacer()

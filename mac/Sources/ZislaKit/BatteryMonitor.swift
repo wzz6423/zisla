@@ -193,6 +193,7 @@ public final class BatteryMonitor: ObservableObject {
             let timer = timerFactory(Self.trendSamplingInterval) { [weak self] _ in
                 MainActor.assumeIsolated { self?.refresh() }
             }
+            timer.tolerance = min(10, Self.trendSamplingInterval * 0.1)
             refreshTimer = timer
             RunLoop.main.add(timer, forMode: .common)
         }
@@ -251,7 +252,9 @@ public final class BatteryMonitor: ObservableObject {
         let previous = snapshot
         let current = snapshotProvider()
         detectStateTransitions(from: previous, to: current)
-        snapshot = current
+        if snapshot != current {
+            snapshot = current
+        }
         recordTrend(current, at: now())
     }
 

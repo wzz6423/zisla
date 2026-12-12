@@ -243,7 +243,7 @@ struct LyricsServiceArtistMetadataTests {
             _ = await service.lyrics(title: title, artist: "Fixture", duration: 100)
             let key = LyricsService.cacheKey(title: title, artist: "Fixture", duration: 100)
             try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: title == "A" ? 1 : 2)],
-                                                   ofItemAtPath: directory.appendingPathComponent("\(key).json").path)
+                                                  ofItemAtPath: directory.appendingPathComponent("\(key).json").path)
         }
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).count == 2)
         let key = LyricsService.cacheKey(title: "Huge", artist: "Fixture", duration: 100)
