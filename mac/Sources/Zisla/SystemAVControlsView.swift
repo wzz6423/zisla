@@ -419,97 +419,180 @@ struct SystemAVSettingsView: View {
     @ObservedObject var mixer: ApplicationVolumeMixerService
     @ObservedObject var settingsStore: FeatureSettingsStore
     @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
     @State private var invalidShortcut = false
 
     private var settings: SystemAVControlSettings { settingsStore.settings.systemAVControls }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            setting("应用音量", \.applicationVolumeMixingEnabled)
-                .disabled(!mixer.isSupported)
-            if let error = mixer.errorMessage {
-                HStack {
-                    Label(error, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(Color.zislaWarning)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer()
-                    Button { mixer.retry() } label: { AppLocalizedText("重试") }
+        VStack(alignment: .leading, spacing: 20) {
+            settingsCard {
+                setting("应用音量", symbol: "slider.horizontal.3", \.applicationVolumeMixingEnabled)
+                    .disabled(!mixer.isSupported)
+                if let error = mixer.errorMessage {
+                    rowDivider
+                    HStack(spacing: 8) {
+                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color.zislaWarning)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        Button { mixer.retry() } label: { AppLocalizedText("重试") }
+                            .buttonStyle(SettingsTintedButtonStyle())
+                            .controlSize(.small)
+                            .keepsIntrinsicWidth()
+                    }
+                    .padding(.leading, 46)
+                    .padding(.trailing, 4)
+                    .padding(.vertical, 8)
+                    .settingsScrollTopRecede()
                 }
             }
-            Divider()
-            setting("系统输出音量", \.systemAVControls.outputVolumeEnabled)
-            setting("屏幕亮度", \.systemAVControls.displayBrightnessEnabled)
-            setting("外接显示器亮度与音量", \.systemAVControls.externalDisplayControlsEnabled,
-                    detail: "在显示器菜单中开启 DDC/CI，即可调节支持的亮度和扬声器音量。")
-            setting("麦克风静音", \.systemAVControls.microphoneMuteEnabled)
-            if settings.microphoneMuteEnabled {
-                HStack {
-                    AppLocalizedText("快捷键")
-                    Spacer()
-                    HotkeyRecorder(hotkey: Binding(
-                        get: { settings.microphoneMuteShortcut },
-                        set: { hotkey in
-                            guard let hotkey else { return }
-                            invalidShortcut = hotkey.carbonModifiers == 0
-                            if !invalidShortcut { settingsStore.settings.systemAVControls.microphoneMuteShortcut = hotkey }
+
+            settingsCard {
+                setting("系统输出音量", symbol: "speaker.wave.2", \.systemAVControls.outputVolumeEnabled)
+                rowDivider
+                setting("屏幕亮度", symbol: "sun.max.fill", \.systemAVControls.displayBrightnessEnabled)
+                rowDivider
+                setting("外接显示器亮度与音量", symbol: "display", \.systemAVControls.externalDisplayControlsEnabled,
+                        detail: "在显示器菜单中开启 DDC/CI，即可调节支持的亮度和扬声器音量。")
+                rowDivider
+                setting("麦克风静音", symbol: "mic.slash.fill", \.systemAVControls.microphoneMuteEnabled)
+                if settings.microphoneMuteEnabled {
+                    rowDivider
+                    settingRow(symbol: "keyboard", title: "快捷键", isNested: true) {
+                        HotkeyRecorder(hotkey: Binding(
+                            get: { settings.microphoneMuteShortcut },
+                            set: { hotkey in
+                                guard let hotkey else { return }
+                                invalidShortcut = hotkey.carbonModifiers == 0
+                                if !invalidShortcut { settingsStore.settings.systemAVControls.microphoneMuteShortcut = hotkey }
+                            }
+                        ))
+                    }
+                    if invalidShortcut {
+                        warning("快捷键需包含修饰键")
+                    }
+                    if service.shortcutResult == .registrationFailed {
+                        warning("无法注册麦克风静音快捷键")
+                    }
+                }
+                rowDivider
+                setting("摄像头占用提醒", symbol: "camera.fill", \.systemAVControls.cameraNoticeEnabled)
+                rowDivider
+                settingRow(symbol: "mic.fill", title: "麦克风占用提醒") {
+                    HStack(spacing: 8) {
+                        if !SystemAVHardware.microphoneUsageAvailable {
+                            Text(verbatim: "macOS 14.4+")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
                         }
-                    ))
+                        Toggle(isOn: Binding(
+                            get: { settingsStore.settings.systemAVControls.microphoneNoticeEnabled },
+                            set: { settingsStore.settings.systemAVControls.microphoneNoticeEnabled = $0 }
+                        )) {
+                            AppLocalizedText("麦克风占用提醒")
+                        }
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .accessibilityIdentifier("麦克风占用提醒")
+                    }
                 }
-                if invalidShortcut {
-                    warning("快捷键需包含修饰键")
+                .disabled(!SystemAVHardware.microphoneUsageAvailable)
+            }
+
+            settingsCard {
+                setting("在灵动岛显示音量和亮度", symbol: "rectangle.topthird.inset.filled",
+                        \.systemAVControls.replacesSystemHUD,
+                        detail: "按音量键或亮度键时显示当前数值。需要输入监控和辅助功能权限。")
+                rowDivider
+                setting("键盘背光反馈", symbol: "light.max", \.systemAVControls.keyboardBacklightHUDEnabled,
+                        detail: "调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。")
+                rowDivider
+                setting("大写锁定反馈", symbol: "capslock.fill", \.systemAVControls.capsLockHUDEnabled,
+                        detail: "切换 Caps Lock 时，在灵动岛显示开启或关闭状态。")
+                if service.keyAccess == .unavailable {
+                    warning("无法接收系统按键")
                 }
-                if service.shortcutResult == .registrationFailed {
-                    warning("无法注册麦克风静音快捷键")
+                rowDivider
+                settingRow(symbol: "sparkles.rectangle.stack", title: "显示样式") {
+                    IslandOutlinedPicker(
+                        selection: $settingsStore.settings.systemAVControls.hudStyle,
+                        options: SystemAVHUDStyle.allCases,
+                        title: { AppLocalization.text($0.titleKey) },
+                        selectionID: "system-av-hud-style",
+                        fontSize: 9,
+                        width: 180,
+                        height: SettingsControlMetrics.height(for: .regular)
+                    )
                 }
             }
-            setting("摄像头占用提醒", \.systemAVControls.cameraNoticeEnabled)
-            HStack {
-                setting("麦克风占用提醒", \.systemAVControls.microphoneNoticeEnabled)
-                    .disabled(!SystemAVHardware.microphoneUsageAvailable)
-                if !SystemAVHardware.microphoneUsageAvailable {
-                    Text(verbatim: "macOS 14.4+").foregroundStyle(.secondary)
-                }
-            }
-            Divider()
-            setting("在灵动岛显示音量和亮度", \.systemAVControls.replacesSystemHUD,
-                    detail: "按音量键或亮度键时显示当前数值。需要输入监控和辅助功能权限。")
-            setting("键盘背光反馈", \.systemAVControls.keyboardBacklightHUDEnabled,
-                    detail: "调节键盘背光时，在灵动岛显示亮度。仅支持可读取背光的键盘。")
-            setting("大写锁定反馈", \.systemAVControls.capsLockHUDEnabled,
-                    detail: "切换 Caps Lock 时，在灵动岛显示开启或关闭状态。")
-            if service.keyAccess == .unavailable { warning("无法接收系统按键") }
-            HStack {
-                AppLocalizedText("显示样式")
-                Spacer()
-                IslandOutlinedPicker(
-                    selection: $settingsStore.settings.systemAVControls.hudStyle,
-                    options: SystemAVHUDStyle.allCases,
-                    title: { AppLocalization.text($0.titleKey) },
-                    selectionID: "system-av-hud-style",
-                    fontSize: 10,
-                    width: 180,
-                    height: 32
-                )
-            }
-            .settingsSearchAnchor(.row(AppLocalization.string("显示样式", locale: locale)))
         }
-        .font(.system(size: 13))
-        .padding(.horizontal, 4)
         .settingsSearchAnchor(.group(AppLocalization.string("系统音视频设置", locale: locale)))
     }
 
-    private func setting(_ title: String, _ keyPath: WritableKeyPath<FeatureSettings, Bool>, detail: String? = nil) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 3) {
-                AppLocalizedText(title)
-                if let detail {
+    private func settingsCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(spacing: 0) {
+            content()
+        }
+        .padding(16)
+        .background(
+            Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+        )
+    }
+
+    private var rowDivider: some View {
+        Divider().padding(.leading, 46)
+    }
+
+    private func settingRow<Trailing: View>(
+        symbol: String? = nil,
+        title: String,
+        detail: String? = nil,
+        isNested: Bool = false,
+        @ViewBuilder trailing: () -> Trailing
+    ) -> some View {
+        HStack(spacing: 10) {
+            if !isNested, let symbol {
+                Image(systemName: symbol)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.white)
+                    .skeuomorphicSymbolMotion(symbol)
+                    .frame(width: 32, height: 32)
+                    .background(SettingsSection.systemAV.iconColor(for: symbol), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(AppLocalization.string(title, locale: locale))
+                    .font(.system(size: 13, weight: .medium))
+                    .fitsLines(2)
+                    .truncationMode(.tail)
+                if let detail, !detail.isEmpty {
                     AppLocalizedText(detail)
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Spacer()
+            .layoutPriority(1)
+            Spacer(minLength: 8)
+            trailing()
+        }
+        .padding(.leading, isNested || symbol == nil ? 46 : 4)
+        .padding(.trailing, 4)
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .skeuomorphicHoverGroup()
+        .settingsScrollTopRecede()
+        .settingsSearchAnchor(.row(AppLocalization.string(title, locale: locale)))
+    }
+
+    private func setting(
+        _ title: String,
+        symbol: String,
+        _ keyPath: WritableKeyPath<FeatureSettings, Bool>,
+        detail: String? = nil
+    ) -> some View {
+        settingRow(symbol: symbol, title: title, detail: detail) {
             Toggle(isOn: Binding(
                 get: { settingsStore.settings[keyPath: keyPath] },
                 set: { settingsStore.settings[keyPath: keyPath] = $0 }
@@ -520,12 +603,14 @@ struct SystemAVSettingsView: View {
             .toggleStyle(.switch)
             .accessibilityIdentifier(title)
         }
-        .settingsSearchAnchor(.row(AppLocalization.string(title, locale: locale)))
     }
 
     private func warning(_ title: String) -> some View {
-        AppLocalizedText(title)
+        Label(AppLocalization.string(title, locale: locale), systemImage: "exclamationmark.triangle.fill")
+            .font(.system(size: 10))
             .foregroundStyle(Color.zislaWarning)
-            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+            .padding(.leading, 46)
+            .padding(.trailing, 4)
     }
 }

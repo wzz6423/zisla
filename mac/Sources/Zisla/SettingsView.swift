@@ -1709,9 +1709,13 @@ struct SettingsView: View {
     }
 
     private var dailyBriefingContent: some View {
-        settingsGroup("每日简报") {
-            DailyBriefingSettingsView(model: model)
-        }
+        DailyBriefingSettingsView(model: model)
+            .padding(16)
+            .background(
+                Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025),
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            )
+            .settingsSearchAnchor(SettingsSearchAnchor.group(AppLocalization.string("每日简报", locale: locale)))
     }
 
     private var notificationsContent: some View {
@@ -4014,7 +4018,7 @@ struct SettingsView: View {
         case \.dependencyToolsAutomaticUpdatesEnabled:
             FeatureSettingsDestination(section: .download, anchor: .group("组件"))
         case \.dailyBriefing.enabled:
-            FeatureSettingsDestination(section: .dailyBriefing, anchor: .row("每日简报"))
+            FeatureSettingsDestination(section: .dailyBriefing, anchor: .row("导出时间"))
         case \.mediaEnabled:
             FeatureSettingsDestination(section: .workflow, anchor: .row("播放来源"))
         case \.fileShelfEnabled:

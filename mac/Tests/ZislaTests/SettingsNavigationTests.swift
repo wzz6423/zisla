@@ -787,7 +787,7 @@ struct SettingsNavigationTests {
             (\.recommendedToolsEnabled, .recommendations, .group("一键管理")),
             (\.recommendedToolsAutomaticUpdatesEnabled, .recommendations, .group("一键管理")),
             (\.dependencyToolsAutomaticUpdatesEnabled, .download, .group("组件")),
-            (\.dailyBriefing.enabled, .dailyBriefing, .row("每日简报")),
+            (\.dailyBriefing.enabled, .dailyBriefing, .row("导出时间")),
             (\.mediaEnabled, .workflow, .row("播放来源")),
             (\.fileShelfEnabled, .informationOthers, .group("中转站")),
             (\.downloaderEnabled, .download, .row(ManagedTool.ytDLP.displayName)),
