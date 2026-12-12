@@ -32,10 +32,9 @@ export const tr = createCatalog({
     themeModes: { auto: 'Otomatik (sistem)', light: 'Açık mod', dark: 'Koyu mod' },
   },
   hero: {
-    eyebrow: 'YEREL MACOS ÇALIŞMA ALANI',
+    eyebrow: 'macOS’a özgü çalışma alanı',
     title: 'zisla<br><em>Olan biteni,<br>tam da görebileceğiniz yerde.</em>',
-    lede:
-      'AI görevlerini, medyayı, dosyaları ve gündeminizi ekranın üst kısmında toplayın. Bir şeyi kopyaladıktan sonra ayrı bir hızlı eylem çubuğu içeriği orada önizler ve sonraki adımı önerir. Gerektiğinde görünür, işiniz bittiğinde kenara çekilir.',
+    lede: 'Mac ekranının üst kısmında yapay zekâ görevlerini takip edin, parça değiştirin, dosyaları geçici olarak saklayın ve sıradaki toplantınızı görün.',
     downloadCta: 'İndir',
     downloadCtaAriaLabel: 'zisla indir',
     sourceCta: 'Kaynak kodunu görüntüle',
@@ -45,6 +44,41 @@ export const tr = createCatalog({
       'Kopyaladıktan sonra akıllı sonraki adım için Command+N tuşlarına basın',
       'İşinizi bölmeden kendiliğinden kapanır',
     ],
+    stage: {
+      ariaLabel: "Etkileşimli zisla Dinamik Ada önizlemesi",
+      statusLabel: "Canlı etkileşimli önizleme · yapay örnek veriler",
+      waveButton: "Sonraki sahneyi göster",
+      styleLabel: "zisla Stili",
+      styleFlat: "Düz",
+      styleSkeuomorphic: "Gerçekçi",
+      modes: {
+        capsules: {
+          label: "Yan kapsüller",
+          title: "Daraltılmış Kayan Adalar",
+          summary: "Yan kapsüller kota halkaları, indirme durumu ve kısa ipuçları için çentikten akıcı bir köprüyle ayrılıp geri birleşir.",
+        },
+        ai: {
+          label: "AI İzleyici",
+          title: "Görevler, tokenlar ve canlı kotalar",
+          summary: "20’den fazla AI aracındaki işleri, token eğilimlerini ve kalan kotaları istem veya yanıt metnini okumadan izleyin.",
+        },
+        media: {
+          label: "Şimdi çalınıyor",
+          title: "Kapak parıltısı ve senkron şarkı sözü",
+          summary: "Oynatmayı yönetin, akan sözleri izleyin, ses çıkışını değiştirin ve macOS 14.4+ üzerinde uygulama bazlı ses ayarlayın.",
+        },
+        focus: {
+          label: "Odak ve tambur",
+          title: "Mekanik zamanlayıcı ve altın ışık akışı",
+          summary: "Gerçekçi stilde ölçekli metal zamanlayıcı tamburunu, cam gölgelendirmeyi ve Ekranı Açık Tut altın ışık akışını deneyin.",
+        },
+        quickActions: {
+          label: "Hızlı Eylemler",
+          title: "Kopyalar kopyalamaz akıllı adım",
+          summary: "Önizleme için metin, bağlantı veya dosya kopyalayın. Önerilen işlem için Command+N, komut paletini açmak için ⇧⌘S tuşlarına basın.",
+        },
+      },
+    },
   },
   proof: {
     ariaLabel: 'Ürün özeti',
@@ -65,6 +99,7 @@ export const tr = createCatalog({
     summaryLede: "Bu özellikler, henüz yayımlanmamış çalışmalar dahil güncel kaynak kodunu yansıtır. Kullanılabilirlik için kurulu sürümünüzün sürüm notlarını kontrol edin.",
     summaryNote:
       'Ekranın üstünde {modules} modül ve pencere önizlemeleri ile çekimden AI yönetimine ve önerilen uygulamalara uzanan {features} bağımsız özellik.',
+    filterAllLabel: "Tümü",
     groupNames: {
       island: 'Ekran üstü iş akışları',
       ai: 'AI iş akışı',
@@ -100,6 +135,14 @@ export const tr = createCatalog({
     summaryMono: 'ADANIN ÖTESİNDE',
     summaryLede: 'Sık kullanılan özellikler, her biri doğal yerinde.',
     summaryNote: 'Pencere önizlemeleri, çekim ve Hızlı Eylemler elinizin altında; önerilen uygulamalarla daha fazla masaüstü aracı keşfedin.',
+    filterAriaLabel: "Masaüstü yeteneklerini kategoriye göre filtrele",
+    categories: {
+      all: "Tümü",
+      desktop: "Masaüstü ve Ada",
+      ai: "AI ve Ses",
+      media: "Medya ve Kayıt",
+      system: "Sistem ve Eklentiler",
+    },
     features: {
       floatingIsland: {
         title: 'Düzene uyum sağlayan yüzen ada',
@@ -123,7 +166,7 @@ export const tr = createCatalog({
       },
       recording: {
         title: 'Stüdyoda kaydedin ve düzenleyin',
-        description: "Ekran, pencere veya alanı kaydedin; izleri, altyazıları ve görüntü/ses efektlerini düzenleyip aktarın. Uyumlu aygıtlarda HDR ve raftan medya aktarımı.",
+        description: "Ekran, pencere veya alanı kaydedin; izleri, altyazıları ve görüntü/ses efektlerini düzenleyip aktarın. Uyumlu aygıtlarda HDR ve raftan medya aktarımı. Ekran ve bölge kayıtlarına adayı eklemek için Kayıt ayarlarında veya yakalama çubuğunda “Zisla Dinamik Ada’yı kaydet” seçeneğini açın.",
         detail: 'Portre ve ses efektleri · Renkli imleç izleri · Çoklu iz oynatma ve aktarma',
       },
       permissions: {
@@ -276,7 +319,7 @@ export const tr = createCatalog({
         "steps": [
           "Bölge veya pencere yakalayın; düzenleyin, kopyalayın, kaydedin veya rafa koyun. Oklar varsayılan olarak “Sivrilen” stilini kullanır. Stil seçicisinde solda “Sivrilen”, sağda “Çizgi” bulunur. Metin tanıma sonuçları simgenin altında ve her iki tarafta boşluk bırakır, uzun satırları alt satıra geçirir. İletişim kutusunun yüksekliği sınırlıdır; uzun sonuçlar içinde dikey olarak kaydırılır. Kopyalama metnin tamamını korur. Sonuç simgesinin köşeleri yuvarlatılmıştır. Metin tanıma sonuçları ve ayarlardaki kaydırma kenarları giderek bulanıklaşır; başa veya sona kaydırıldığında ilk veya son satır net görünür. Dinamik Ada içindeki posta listeleri, not listeleri ve not düzenleyicileri de aynı yumuşak kaydırma kenarlarını kullanır. Bulanık metin, belirgin bir ayırıcı çizgi veya keskin bir kesilme olmadan arka plana doğru yumuşakça kaybolur. Not düzenleyicilerindeki geçiş alanı genişletildi; efekt, Dinamik Ada’nın her sayfasının üst kısmına ve her iki ayarlar paneline de uygulanır. Metin tanıma sonucu pencereleri, geçerli ekranın kullanılabilir alanının ortasında açılır. Ekran görüntülerini pencerelere hizalama, zisla ayarlar penceresini de kapsar.",
           "“Saklanan ekran görüntüleri düzenlenebilir kalsın” seçeneği varsayılan olarak açıktır. Raftaki ekran görüntüsü kartında “Düzenlemeye devam et” seçeneğini seçin. “Düzenlemeleri uygula” aynı öğeyi günceller ve düzenleyiciyi açık bırakır. Bu seçenek açıkken özgün görüntü ve açıklamalar bu Mac’te kalır. Saklanan ekran görüntüsü silinince bu veriler de silinir. Kopyalama ve dışa aktarma, düzenlemeleri içeren PNG’yi kullanır. Seçeneği kapattığınızda yeni görüntüler yalnızca PNG olarak saklanır. Önceden saklanan özgün görüntüler korunur. Bir renk örneği alıp HEX kodunu kopyalamak için “Damlalık” aracını kullanın. Görüntü veya renk kopyalanınca Dinamik Ada üzerinde “Panoya kopyalandı” bildirimi görünür.",
-          "Ekran, pencere veya bölge seçin; yalnızca gereken ses/kamera kaynaklarını açın.",
+          "Ekran, pencere veya bölge seçin; yalnızca gereken ses/kamera kaynaklarını açın. Ekran ve bölge kayıtlarına adayı eklemek için Kayıt ayarlarında veya yakalama çubuğunda “Zisla Dinamik Ada’yı kaydet” seçeneğini açın.",
           "Kaydı durdurun, stüdyoda düzenleyip önizleyin ve istediğiniz biçimde dışa aktarın.",
           "Bir görüntüyü sabitledikten sonra yeni bir ekran görüntüsü başlatın ve seçim alanını sabitlenmiş görüntünün penceresine hizalamak için imleci görüntünün üzerine getirin.",
           "Ekran görüntüsü veya resim düzenleyicisinde Dikdörtgen ya da Fosforlu kalem aracını seçin. Akıllı bölge seçimi modunu açmak veya kapatmak için Control+C tuşlarına basın. Bu Mac üzerinde algılanan metin, bağlantı veya dikdörtgen alanı önizlemek için imleci üzerine getirin. Adaya tıklayın. Satır sonlarını izlemek için bir metin satırından diğerine sürükleyin. Metin aralığı seçilmediğinde elle dikdörtgen çizebilirsiniz. Dikdörtgen seçeneklerinde Köşe yarıçapı, renk ve çizgi kalınlığıyla aynı satırdadır. Köşeler varsayılan olarak diktir. PNG dışa aktarımında ve düzenlenebilir saklamada şekil korunur. Akıllı bölge seçimiyle metni seçtikten sonra aralığı ayarlamak için başlangıç ve bitişteki iki tutamacı sürükleyin; tutamaçlar metin sınırlarına oturur."
@@ -475,6 +518,9 @@ export const tr = createCatalog({
     "guideLinkLabel": "Kılavuzu oku",
     "videoNotice": "Mevcut özellik turundan, gösterim verili kesitler. Video yazıları İngilizce; buradaki adımlar seçtiğiniz dilde. Tam 2:40 tur ve müzik bilgileri aşağıdadır.",
     "preferencesTitle": "Yararlı tercihler",
+    "searchPlaceholder": "Özellik, kısayol veya izne göre kılavuz ara…",
+    "searchClearLabel": "Aramayı temizle",
+    "searchEmpty": "Eşleşen kılavuz bulunamadı. Başka bir anahtar sözcük deneyin.",
     "preferences": [
       "Ayarlar → Bildirimler ve Sağlık bölümünde “Boştayken adayı göster” seçeneğini açın. Etkinlik olmadığında çentik modunda veya kamera konumunda daraltılmış durum için seçilen malzemeyle bir ada görünür. Boştaki adayı gizlemek için seçeneği kapatın. Özel konumdaki adalar görünür kalır. Ekranlar farklı modlar kullanıyorsa ayar, hangi ekranlarda geçerli olduğunu gösterir.",
       "Ayarlar → Evcil Hayvan bölümünde yerleşik ve içe aktarılmış hayvanların önizlemesine bakabilirsiniz. “Sabit evcil hayvan” seçtiğiniz hayvanı gösterir. “Rastgele değişim” varsayılan olarak yerel saatle gece yarısında tüm hayvanlar arasından seçim yapar. Adayları “Rastgele seçim listesi” ile sınırlandırabilirsiniz. “Değişim aralığı” altında “Özel” seçeneğiyle 1 saniye ile 99:59:59 arasında bir süre belirleyebilirsiniz. Başlangıç değeri 1 saattir. Evcil hayvanı içe aktarmadan önce ilk karenin önizlemesini inceleyin.",

@@ -113,6 +113,122 @@ const renderInMemory = (locale, releases = site.changelogEntries, runtimeNodes =
 const renderHelpInMemory = (locale, releases = site.changelogEntries, runtimeNodes = {}, options = {}) =>
   renderInMemory(locale, releases, runtimeNodes, { ...options, page: 'help' });
 
+test('the island preview and both directories start with one active option in every language', () => {
+  for (const locale of siteLocales) {
+    const { html } = renderInMemory(locale);
+    for (const [group, choices] of [
+      ['island-mode', site.islandStageModeIds],
+      ['island-style', ['flat', 'skeuomorphic']],
+      ['showcase-filter', ['all', ...site.showcaseGroupKeys]],
+      ['extension-filter', site.extensionCategoryKeys],
+    ]) {
+      const markup = html.split('data-pill-group="' + group + '"')[1]?.split('</div>')[0] ?? '';
+      const buttons = [...markup.matchAll(/<button [^>]*value="([^"]+)" aria-pressed="(true|false)"/g)];
+      assert.deepEqual(buttons.map(([, id]) => id), choices, locale + ': ' + group);
+      assert.deepEqual(buttons.filter(([, , pressed]) => pressed === 'true').map(([, id]) => id), [choices[0]]);
+    }
+    for (const mode of site.islandStageModeIds) {
+      assert.ok(html.includes('data-stage-caption="' + mode + '"'));
+    }
+    assert.doesNotMatch(html.split('id="islandStage"')[1].split('</section>')[0], /Local metadata only|Build release|Synced lyrics|⌘N Run/);
+    assert.ok(html.includes('<code>' + site.brewInstallCommand + '</code>'));
+    const recording = site.getSiteContent(locale).help.guides.capture.steps[2];
+    assert.match(recording, /[Zz]isla/, locale + ': capture guide explains recording the island');
+  }
+});
+
+const choiceGroup = (values) => {
+  const buttons = values.map((value, index) => Object.assign(new EventTarget(), {
+    value, 'aria-pressed': String(index === 0),
+    getAttribute(key) { return this[key]; },
+    setAttribute(key, next) { this[key] = next; },
+    click() { this.dispatchEvent(new Event('click')); },
+  }));
+  return { buttons, querySelectorAll: () => buttons, querySelector: () => buttons.find((b) => b['aria-pressed'] === 'true') };
+};
+
+test('the island cycles through its captions and keeps the chosen appearance with motion reduced', () => {
+  const modes = choiceGroup(site.islandStageModeIds);
+  const styles = choiceGroup(['flat', 'skeuomorphic']);
+  const next = new EventTarget();
+  const captions = site.islandStageModeIds.map((stageCaption) => ({
+    dataset: { stageCaption },
+    setAttribute(key, value) { this[key] = value; },
+  }));
+  const stage = {
+    dataset: { mode: 'capsules', style: 'flat' },
+    querySelector: () => null,
+    querySelectorAll: (selector) => ({
+      '[data-stage-caption]': captions,
+      '[data-pill-group="island-mode"] button': modes.buttons,
+      '[data-next-mode]': [next],
+    })[selector],
+  };
+  renderInMemory('en', [], {
+    '#islandStage': stage,
+    '[data-pill-group="island-mode"]': modes,
+    '[data-pill-group="island-style"]': styles,
+  });
+  styles.buttons[1].click();
+  for (const expected of [...site.islandStageModeIds.slice(1), 'capsules']) {
+    next.dispatchEvent(new Event('click'));
+    assert.equal(stage.dataset.mode, expected);
+    assert.equal(stage.dataset.style, 'skeuomorphic');
+    assert.equal(modes.querySelector().value, expected);
+    assert.deepEqual(captions.filter((c) => c['aria-hidden'] === 'false').map((c) => c.dataset.stageCaption), [expected]);
+  }
+});
+
+test('workflow and feature filters operate independently and restore the full directories', () => {
+  const workflows = site.showcaseGroupKeys.map((group) => ({ dataset: { group }, hidden: false }));
+  const features = site.crossModuleFeatureIds.map((id) => ({ dataset: { category: site.crossModuleFeatureCategory[id] }, hidden: false }));
+  const groups = choiceGroup(['all', ...site.showcaseGroupKeys]);
+  const categories = choiceGroup(site.extensionCategoryKeys);
+  renderInMemory('zh-Hans', [], {
+    '[data-pill-group="showcase-filter"]': groups,
+    '[data-pill-group="extension-filter"]': categories,
+  }, { selectors: { '.workflow-group[data-group]': workflows, '.extension-item[data-category]': features } });
+  groups.buttons[1].click();
+  for (const button of categories.buttons.slice(1)) {
+    button.click();
+    const shown = features.filter((item) => !item.hidden);
+    assert.ok(shown.length && shown.every((item) => item.dataset.category === button.value));
+    assert.deepEqual(workflows.filter((item) => !item.hidden), [workflows[0]]);
+  }
+  groups.buttons[0].click();
+  categories.buttons[0].click();
+  assert.ok([...workflows, ...features].every((item) => !item.hidden));
+});
+
+test('guide search matches localized details, hides dead links and recovers from no results', () => {
+  const input = new EventTarget();
+  const clear = new EventTarget();
+  const empty = {};
+  const guides = [{ id: 'guide-a', textContent: 'Ekran IŞIK' }, { id: 'guide-b', textContent: 'Command+N' }];
+  const links = guides.map(({ id }) => ({ hash: '#' + id }));
+  input.focus = () => { input.focused = true; };
+  renderHelpInMemory('tr', [], { '#helpSearch': input, '#helpSearchClear': clear, '#helpSearchEmpty': empty }, {
+    selectors: { '.user-guide': guides, '.guide-nav a': links },
+    targets: Object.fromEntries(guides.map((guide) => [guide.id, guide])),
+  });
+  const search = (query, hidden) => {
+    input.value = query;
+    input.dispatchEvent(new Event('input'));
+    assert.deepEqual(guides.map((guide) => guide.hidden), hidden);
+    assert.deepEqual(links.map((link) => link.hidden), hidden);
+    assert.equal(empty.hidden, !hidden.every(Boolean));
+    assert.equal(clear.hidden, !query.trim());
+  };
+  search('  ışık ', [false, true]);
+  search('command+n', [true, false]);
+  search('<input>', [true, true]);
+  clear.dispatchEvent(new Event('click'));
+  assert.equal(input.value, '');
+  assert.ok(input.focused && clear.hidden && empty.hidden);
+  assert.ok(guides.every((guide) => !guide.hidden));
+  search('   ', [false, false]);
+});
+
 test('help rendering skips homepage-only content and changelog generation', () => {
   const homepageOnly = new Set([
     'hero', 'showcase', 'extensions', 'ai', 'flow', 'download', 'proof', 'faq', 'changelog',
@@ -183,6 +299,10 @@ const strings = (value, path) => {
 };
 
 const updatedStrings = (content) => [
+  ...strings(content.hero.stage, 'hero.stage'),
+  ['showcase.filterAllLabel', content.showcase.filterAllLabel],
+  ['extensions.filterAriaLabel', content.extensions.filterAriaLabel],
+  ...strings(content.extensions.categories, 'extensions.categories'),
   ['showcase.summaryLede', content.showcase.summaryLede],
   ['extensions.features.aiManagement.description', content.extensions.features.aiManagement.description],
   ...changedFeatureIds.flatMap((id) => strings(content.extensions.features[id], `extensions.features.${id}`)),

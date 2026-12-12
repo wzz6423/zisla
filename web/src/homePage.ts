@@ -1,8 +1,9 @@
 import {
-  brewInstallCommand, crossModuleFeatureIcons, crossModuleFeatureIds, documentationCardIds,
-  documentationLink, downloadLinks, downloadNoteIds, faqIds, flowStepIds, format,
-  latestRelease, proofIds, repositoryLinks, runCommand, showcaseGroupKeys, showcaseModuleGroups,
-  supportedAITools, zislactlCommandTemplate, type ChangelogEntry, type SiteContent,
+  brewInstallCommand, crossModuleFeatureCategory, crossModuleFeatureIcons, crossModuleFeatureIds,
+  documentationCardIds, documentationLink, downloadLinks, downloadNoteIds, extensionCategoryKeys,
+  faqIds, flowStepIds, format, islandStageModeIds, launchFilmMedia, latestRelease, proofIds, repositoryLinks,
+  runCommand, showcaseGroupKeys, showcaseModuleGroups, supportedAITools, zislactlCommandTemplate,
+  type ChangelogEntry, type SiteContent,
 } from './content';
 import type { SiteLocale } from './locales';
 import { escapeHtml, icon } from './markup';
@@ -10,6 +11,73 @@ import { renderChangelog } from './changelog';
 
 export const getZislactlCommand = (content: SiteContent) =>
   zislactlCommandTemplate.replace('{title}', content.ai.zislactlTaskTitle);
+
+const renderCopyButton = (id: string, ariaLabel: string, title: string) =>
+  '<button class="code-copy" id="' + id + '" type="button" aria-label="' + escapeHtml(ariaLabel) +
+  '" title="' + escapeHtml(title) + '">' +
+  '<span class="code-copy-icon icon-copy" aria-hidden="true">' + icon('copy', 15) + '</span>' +
+  '<span class="code-copy-icon icon-check" aria-hidden="true">' + icon('check', 15) + '</span>' +
+  '</button>';
+
+const renderChoices = (group: string, label: string, choices: [string, string][]) =>
+  '<div class="pill-tabs" role="group" data-pill-group="' + group + '" aria-label="' + escapeHtml(label) + '">' +
+  choices.map(([id, title], index) =>
+    '<button type="button" value="' + id + '" aria-pressed="' + (index === 0) + '">' + escapeHtml(title) + '</button>',
+  ).join('') + '</div>';
+
+const renderIslandStage = (stage: SiteContent['hero']['stage']) => {
+  const captions = islandStageModeIds.map((id, index) => {
+    const mode = stage.modes[id];
+    return '<div data-stage-caption="' + id + '" aria-hidden="' + (index !== 0) + '"><strong>' +
+      escapeHtml(mode.title) + '</strong><p>' + escapeHtml(mode.summary) + '</p></div>';
+  }).join('');
+  const next = escapeHtml(stage.waveButton);
+  const bars = '<span class="level-bars"><i></i><i></i><i></i><i></i><i></i></span>';
+
+  return `<section class="island-stage" id="islandStage" data-mode="capsules" data-style="flat" aria-label="${escapeHtml(stage.ariaLabel)}">
+    <div class="stage-viewport">
+      <div class="stage-wallpaper" aria-hidden="true"></div>
+      <div class="wave-field" aria-hidden="true"></div>
+      <div class="stage-menubar" dir="ltr" aria-hidden="true">
+        <strong>zisla</strong><span>${icon('wifi', 15)}${icon('battery-full', 19)} 9:41</span>
+      </div>
+      <div class="island-assembly" dir="ltr">
+        <span class="side-capsule quota" aria-hidden="true"><i></i>78%</span>
+        <button class="island-shell" type="button" data-next-mode aria-label="${next}" title="${next}">
+          <span class="island-view island-capsules" aria-hidden="true">
+            <i class="luminous-dot"></i>zisla${bars}
+          </span>
+          <span class="island-view island-ai" aria-hidden="true">
+            <span>${icon('bot')} Codex <b>68%</b></span><i class="track" style="--progress: 68%"></i>
+            <span>${icon('command')} Claude Code <b>92%</b></span><i class="track" style="--progress: 92%"></i>
+          </span>
+          <span class="island-view island-media" aria-hidden="true">
+            <i class="album"></i><span><strong>${escapeHtml(launchFilmMedia.music.title)}</strong>${escapeHtml(launchFilmMedia.music.artist)}<i class="track" style="--progress: 56%"></i></span>${bars}
+          </span>
+          <span class="island-view island-focus" aria-hidden="true">
+            <span><strong>25:00</strong>${icon('sun', 17)}</span><i class="timer-dial"></i>
+          </span>
+          <span class="island-view island-quickActions" aria-hidden="true">
+            <code>${escapeHtml(brewInstallCommand)}</code>
+            <span>${icon('command', 14)}N <i></i> ${icon('copy', 14)} <i></i> ⇧⌘S</span>
+          </span>
+        </button>
+        <span class="side-capsule transfer" aria-hidden="true">${icon('arrow-down-to-line', 14)}64%</span>
+      </div>
+      <div class="stage-toolbar">
+        <span class="stage-status"><i class="luminous-dot" aria-hidden="true"></i>${escapeHtml(stage.statusLabel)}</span>
+        ${renderChoices('island-style', stage.styleLabel, [['flat', stage.styleFlat], ['skeuomorphic', stage.styleSkeuomorphic]])}
+      </div>
+    </div>
+    <div class="stage-footer">
+      ${renderChoices('island-mode', stage.ariaLabel, islandStageModeIds.map((id) => [id, stage.modes[id].label]))}
+      <div class="stage-description">
+        <div class="stage-captions" aria-live="polite" aria-atomic="true">${captions}</div>
+        <button class="stage-next" type="button" data-next-mode aria-label="${next}" title="${next}">${icon('waves', 19)}</button>
+      </div>
+    </div>
+  </section>`;
+};
 
 export function renderHome(content: SiteContent, locale: SiteLocale, headerMarkup: string,
   filmSectionMarkup: string, releases: readonly ChangelogEntry[],
@@ -36,6 +104,11 @@ export function renderHome(content: SiteContent, locale: SiteLocale, headerMarku
     return '<div class="marquee marquee-' + variant + '" aria-hidden="true"><div class="marquee-track">' +
       '<div class="marquee-group">' + group + '</div><div class="marquee-group">' + group + '</div></div></div>';
   };
+  const showcaseFilterMarkup = renderChoices('showcase-filter', content.showcase.ariaLabel, [
+    ['all', content.showcase.filterAllLabel],
+    ...showcaseGroupKeys.map((id): [string, string] => [id, content.showcase.groupNames[id]]),
+  ]);
+
   const workflowMarkup = showcaseGroupKeys
     .map((group, groupIndex) => {
       const modules = showcaseModuleGroups.filter((module) => module.group === group);
@@ -62,7 +135,7 @@ export function renderHome(content: SiteContent, locale: SiteLocale, headerMarku
         })
         .join('');
       return (
-        '<section class="workflow-group reveal-sequence"><header class="workflow-group-head reveal-step" style="--reveal-index: 0">' +
+        '<section class="workflow-group reveal-sequence" data-group="' + group + '"><header class="workflow-group-head reveal-step" style="--reveal-index: 0">' +
         '<span class="workflow-group-order">' +
         String(groupIndex + 1).padStart(2, '0') +
         '</span><h3>' +
@@ -81,11 +154,15 @@ export function renderHome(content: SiteContent, locale: SiteLocale, headerMarku
     .map((tool) => '<li class="tool-chip"><span class="tool-chip-dot" aria-hidden="true"></span>' + escapeHtml(tool) + '</li>')
     .join('');
 
+  const extensionFilterMarkup = renderChoices('extension-filter', content.extensions.filterAriaLabel,
+    extensionCategoryKeys.map((id) => [id, content.extensions.categories[id]]));
+
   const crossModuleMarkup = crossModuleFeatureIds
     .map((featureId, index) => {
       const feature = content.extensions.features[featureId];
+      const category = crossModuleFeatureCategory[featureId];
       return (
-        '<article class="extension-item reveal-step" style="--reveal-index: ' +
+        '<article class="extension-item reveal-step" data-category="' + category + '" style="--reveal-index: ' +
         index +
         '"><header class="extension-item-head"><span class="extension-item-order">' +
         String(index + 1).padStart(2, '0') +
@@ -190,14 +267,12 @@ export function renderHome(content: SiteContent, locale: SiteLocale, headerMarku
   return (
     '<nav class="section-progress-nav" aria-label="' + escapeHtml(content.header.navAriaLabel) + '">' +
     sectionProgressMarkup + '</nav><main><section class="hero" id="top">' +
-    headerMarkup + '<div class="section-wrap hero-inner"><div class="hero-copy"><p class="eyebrow">' +
+    headerMarkup + '<div class="section-wrap hero-inner"><div class="hero-copy"><p class="eyebrow eyebrow-pill"><span class="luminous-dot" aria-hidden="true"></span><span>' +
     escapeHtml(content.hero.eyebrow) +
-    '</p><h1 class="hero-title">' +
+    '</span><span class="eyebrow-version">' + escapeHtml(latestRelease.version) + '</span></p><h1 class="hero-title">' +
     heroTitle +
-    '</h1></div><div class="hero-identity"><img class="hero-identity-mark" src="./assets/zisla-icon.png" alt="" /><span class="hero-version">' +
-    escapeHtml(latestRelease.version) + '</span></div><div class="hero-bottom"><p class="hero-lede">' +
-    escapeHtml(content.hero.lede) +
-    '</p><div class="hero-actions"><a class="button button-primary" href="' +
+    '</h1><p class="hero-lede">' + escapeHtml(content.hero.lede) +
+    '</p><div class="hero-actions"><a class="button button-primary button-luminous" href="' +
     latestRelease.dmg +
     '" download aria-label="' +
     escapeHtml(content.hero.downloadCtaAriaLabel) +
@@ -211,9 +286,9 @@ export function renderHome(content: SiteContent, locale: SiteLocale, headerMarku
     '">' +
     icon('code-2', 15) +
     escapeHtml(content.hero.sourceCta) +
-    '</a></div><ul class="hero-hints">' +
+    '</a></div></div>' + renderIslandStage(content.hero.stage) + '<ul class="hero-hints">' +
     content.hero.hints.map((hint) => '<li>' + icon('check', 13) + '<span>' + escapeHtml(hint) + '</span></li>').join('') +
-    '</ul></div></div></section>' +
+    '</ul></div></section>' +
     renderMarquee(showcaseModuleGroups.map((module) => content.showcase.modules[module.id].name), 'features') +
     '<section class="proof-band" aria-label="' +
     escapeHtml(content.proof.ariaLabel) +
@@ -225,10 +300,10 @@ export function renderHome(content: SiteContent, locale: SiteLocale, headerMarku
     content.showcase.title +
     '</h2></div><p class="section-lede">' +
     escapeHtml(content.showcase.lede) +
-    '</p></div><div class="workflow-overview" aria-label="' +
+    '</p></div>' + showcaseFilterMarkup + '<div class="workflow-overview" aria-label="' +
     escapeHtml(content.showcase.ariaLabel) +
     '"><aside class="workflow-summary reveal"><span class="summary-number" aria-hidden="true">' + showcaseModuleGroups.length + '</span><span class="mono-label">' +
-    escapeHtml(format(content.showcase.summaryMono, { modules: showcaseModuleGroups.length, groups: 4 })) +
+    escapeHtml(format(content.showcase.summaryMono, { modules: showcaseModuleGroups.length, groups: showcaseGroupKeys.length })) +
     '</span><p>' +
     escapeHtml(content.showcase.summaryLede) +
     '</p><span>' +
@@ -241,7 +316,7 @@ export function renderHome(content: SiteContent, locale: SiteLocale, headerMarku
     content.extensions.title +
     '</h2></div><p class="section-lede">' +
     escapeHtml(content.extensions.lede) +
-    '</p></div><div class="extension-overview" aria-label="' +
+    '</p></div>' + extensionFilterMarkup + '<div class="extension-overview" aria-label="' +
     escapeHtml(content.extensions.ariaLabel) +
     '"><aside class="extension-summary reveal"><span class="mono-label">' +
     escapeHtml(content.extensions.summaryMono) +
@@ -279,13 +354,8 @@ export function renderHome(content: SiteContent, locale: SiteLocale, headerMarku
     escapeHtml(content.ai.bridgeLede) +
     '</p><div class="command-box"><code>' +
     escapeHtml(getZislactlCommand(content)) +
-    '</code><button id="copyZislactl" type="button" aria-label="' +
-    escapeHtml(content.ai.copyZislactlAriaLabel) +
-    '" title="' +
-    escapeHtml(content.common.copyCommandTitle) +
-    '">' +
-    icon('copy', 15) +
-    '</button></div></div></article></div></div></div></section><section class="section flow-section" id="how-it-works"><div class="section-wrap"><div class="section-heading reveal"><div><p class="eyebrow">' +
+    '</code>' + renderCopyButton('copyZislactl', content.ai.copyZislactlAriaLabel, content.common.copyCommandTitle) +
+    '</div></div></article></div></div></div></section><section class="section flow-section" id="how-it-works"><div class="section-wrap"><div class="section-heading reveal"><div><p class="eyebrow">' +
     escapeHtml(content.flow.eyebrow) +
     '</p><h2 class="section-title">' +
     content.flow.title +
@@ -325,13 +395,8 @@ export function renderHome(content: SiteContent, locale: SiteLocale, headerMarku
     escapeHtml(content.download.brewMono) +
     '</span><div class="command-box"><code>' +
     escapeHtml(brewInstallCommand) +
-    '</code><button id="copyBrewCommand" type="button" aria-label="' +
-    escapeHtml(content.download.copyBrewCommandAriaLabel) +
-    '" title="' +
-    escapeHtml(content.common.copyCommandTitle) +
-    '">' +
-    icon('copy', 15) +
-    '</button></div><p>' +
+    '</code>' + renderCopyButton('copyBrewCommand', content.download.copyBrewCommandAriaLabel, content.common.copyCommandTitle) +
+    '</div><p>' +
     escapeHtml(content.download.brewNote) +
     '</p></div></div><dl class="download-notes reveal-step" style="--reveal-index: 1">' +
     downloadNoteIds.map(renderDownloadNote).join('') +
@@ -358,13 +423,8 @@ export function renderHome(content: SiteContent, locale: SiteLocale, headerMarku
     escapeHtml(content.developers.quickStartHeading) +
     '</h3><div class="command-box"><code>' +
     escapeHtml(runCommand) +
-    '</code><button id="copyCommand" type="button" aria-label="' +
-    escapeHtml(content.developers.copyRunCommandAriaLabel) +
-    '" title="' +
-    escapeHtml(content.common.copyCommandTitle) +
-    '">' +
-    icon('copy', 15) +
-    '</button></div><div class="developer-actions"><a href="' +
+    '</code>' + renderCopyButton('copyCommand', content.developers.copyRunCommandAriaLabel, content.common.copyCommandTitle) +
+    '</div><div class="developer-actions"><a href="' +
     repositoryLinks.github +
     '" target="_blank" rel="noreferrer">' +
     icon('code-2', 14) +

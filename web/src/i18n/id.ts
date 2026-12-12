@@ -32,10 +32,9 @@ export const id = createCatalog({
     themeModes: { auto: 'Otomatis (sistem)', light: 'Mode terang', dark: 'Mode gelap' },
   },
   hero: {
-    eyebrow: 'RUANG KERJA MACOS NATIVE',
+    eyebrow: 'Ruang kerja bawaan macOS',
     title: 'zisla<br><em>Letakkan yang terjadi<br>tepat di tempat yang dapat Anda lihat.</em>',
-    lede:
-      'Kumpulkan tugas AI, media, berkas, dan agenda di bagian atas layar. Setelah menyalin sesuatu, bilah tindakan cepat terpisah menampilkan pratinjau dan menyarankan langkah berikutnya. Muncul saat dibutuhkan lalu menyingkir setelah selesai.',
+    lede: 'Pantau tugas AI, ganti lagu, titipkan file sementara, dan lihat rapat berikutnya di bagian atas layar Mac.',
     downloadCta: 'Unduh',
     downloadCtaAriaLabel: 'Unduh',
     sourceCta: 'Lihat kode sumber',
@@ -45,6 +44,41 @@ export const id = createCatalog({
       'Setelah menyalin, tekan Command+N untuk langkah cerdas berikutnya',
       'Menutup sendiri tanpa mengganggu pekerjaan',
     ],
+    stage: {
+      ariaLabel: "Pratinjau interaktif Pulau Dinamis zisla",
+      statusLabel: "Pratinjau interaktif · data contoh sintetis",
+      waveButton: "Tampilkan adegan berikutnya",
+      styleLabel: "Gaya zisla",
+      styleFlat: "Datar",
+      styleSkeuomorphic: "Menyerupai benda nyata",
+      modes: {
+        capsules: {
+          label: "Kapsul samping",
+          title: "Pulau Melayang Saat Ciut",
+          summary: "Kapsul samping terlepas halus dari notch atau kamera untuk menampilkan kuota, progres unduhan, dan tip singkat.",
+        },
+        ai: {
+          label: "Monitor AI",
+          title: "Tugas, token & kuota langsung",
+          summary: "Pantau proses CLI dan IDE AI, tren token, serta sisa kuota akun tanpa membaca isi prompt atau balasan.",
+        },
+        media: {
+          label: "Sedang diputar",
+          title: "Pendar sampul & lirik sinkron",
+          summary: "Atur pemutaran, ikuti lirik berjalan, ganti perangkat audio, dan atur volume per aplikasi di macOS 14.4+.",
+        },
+        focus: {
+          label: "Fokus & dial",
+          title: "Drum mekanis & cahaya keemasan",
+          summary: "Beralih ke gaya realistis untuk drum pengatur waktu logam berskala, bayangan kaca halus, dan pendar emas Layar Tetap Menyala.",
+        },
+        quickActions: {
+          label: "Tindakan Cepat",
+          title: "Langkah cerdas tepat setelah menyalin",
+          summary: "Salin teks, tautan, atau berkas untuk melihat pratinjau. Tekan Command+N untuk tindakan yang disarankan atau ⇧⌘S untuk membuka palet perintah.",
+        },
+      },
+    },
   },
   proof: {
     ariaLabel: 'Ringkasan produk',
@@ -64,6 +98,7 @@ export const id = createCatalog({
     summaryMono: '{modules} MODUL / {groups} ALUR KERJA',
     summaryLede: "Fitur ini mengikuti kode sumber saat ini, termasuk implementasi yang belum dirilis. Lihat catatan versi yang terpasang untuk mengetahui ketersediaannya.",
     summaryNote: '{modules} modul di bagian atas dan {features} kemampuan mandiri, dari pratinjau jendela dan tangkapan layar hingga pengelolaan AI dan aplikasi rekomendasi.',
+    filterAllLabel: "Semua",
     groupNames: {
       island: 'Alur kerja atas layar',
       ai: 'Alur kerja AI',
@@ -99,6 +134,14 @@ export const id = createCatalog({
     summaryMono: 'MELAMPAUI PULAU',
     summaryLede: 'Kemampuan yang sering dipakai, masing-masing di tempat yang alami.',
     summaryNote: 'Pratinjau jendela, tangkapan layar, dan Tindakan Cepat mudah dijangkau; aplikasi rekomendasi membantu Anda menemukan lebih banyak alat desktop.',
+    filterAriaLabel: "Saring kemampuan desktop menurut kategori",
+    categories: {
+      all: "Semua",
+      desktop: "Desktop & Pulau",
+      ai: "AI & Suara",
+      media: "Media & Rekam",
+      system: "Sistem & Plugin",
+    },
     features: {
       floatingIsland: {
         title: 'Pulau mengambang yang menyesuaikan tata letak',
@@ -122,7 +165,7 @@ export const id = createCatalog({
       },
       recording: {
         title: 'Rekam dan edit di studio',
-        description: "Rekam layar, jendela, atau area, edit trek, takarir serta efek potret/suara, lalu ekspor. Mendukung HDR pada perangkat yang sesuai dan impor dari rak.",
+        description: "Rekam layar, jendela, atau area, edit trek, takarir serta efek potret/suara, lalu ekspor. Mendukung HDR pada perangkat yang sesuai dan impor dari rak. Aktifkan “Rekam Pulau Dinamis Zisla” di pengaturan perekaman atau bilah tangkap untuk menyertakan pulau saat merekam layar dan area.",
         detail: 'Efek potret dan suara · Jejak kursor berwarna · Pemutaran dan ekspor multitrek',
       },
       permissions: {
@@ -275,7 +318,7 @@ export const id = createCatalog({
         "steps": [
           "Tangkap area atau jendela; edit, salin, simpan, atau taruh di rak. Panah menggunakan gaya “Meruncing” secara bawaan. Pemilih gaya menampilkan “Meruncing” di kiri dan “Garis” di kanan. Hasil pengenalan teks menyisakan ruang di bawah ikon dan di kedua sisi, serta membungkus baris panjang. Dialog memiliki batas tinggi; hasil yang panjang dapat digulir secara vertikal di dalamnya. Penyalinan mempertahankan teks lengkap. Ikon hasil memiliki sudut membulat. Tepi gulir pada hasil pengenalan teks dan pengaturan menjadi buram secara bertahap; gulir ke awal atau akhir agar baris pertama atau terakhir terlihat jelas. Daftar email, daftar catatan, dan editor catatan di Dynamic Island menggunakan tepi gulir lembut yang sama. Teks yang diburamkan juga memudar dengan halus ke latar belakang, tanpa garis pemisah yang jelas atau potongan tajam. Area transisi pada editor catatan diperlebar dan juga mencakup bagian atas setiap halaman Dynamic Island serta kedua panel pengaturan. Jendela hasil pengenalan teks terbuka di tengah area yang dapat digunakan pada layar saat ini. Penyelarasan tangkapan layar ke jendela juga mencakup jendela pengaturan zisla.",
           "Opsi “Simpan tangkapan layar agar bisa diedit lagi” aktif secara default. Pilih “Lanjutkan edit” pada kartu tangkapan layar di rak. “Terapkan edit” memperbarui item yang sama dan membiarkan editor tetap terbuka. Saat opsi aktif, gambar asli dan anotasi disimpan di Mac ini. Menghapus tangkapan layar juga menghapus keduanya. Penyalinan dan ekspor menggunakan PNG hasil edit. Jika opsi dinonaktifkan, tangkapan layar baru hanya disimpan sebagai PNG. Gambar asli yang sudah tersimpan tetap ada. Gunakan “Pipet warna” untuk mengambil sampel warna dan menyalin kode HEX-nya. Pulau Dinamis menampilkan “Disalin ke clipboard” setelah gambar atau warna disalin.",
-          "Pilih layar, jendela, atau area dan aktifkan hanya sumber audio/kamera yang perlu.",
+          "Pilih layar, jendela, atau area dan aktifkan hanya sumber audio/kamera yang perlu. Aktifkan “Rekam Pulau Dinamis Zisla” di pengaturan perekaman atau bilah tangkap untuk menyertakan pulau saat merekam layar dan area.",
           "Hentikan, edit dan pratinjau di studio, lalu ekspor format pilihan.",
           "Setelah menyematkan gambar, mulai tangkapan layar baru dan arahkan penunjuk ke gambar yang disematkan agar area pilihan mengikuti jendelanya.",
           "Di editor tangkapan layar atau gambar, pilih Persegi panjang atau Pena penyorot. Tekan Control+C untuk mengaktifkan atau menonaktifkan Pemilihan area cerdas. Arahkan penunjuk untuk melihat pratinjau teks, tautan, atau area persegi panjang yang terdeteksi di Mac ini. Klik hasil. Seret dari satu baris ke baris lain untuk mengikuti jeda baris teks. Jika tidak memilih teks, Anda tetap bisa menggambar persegi panjang secara manual. Kontrol Radius sudut sebaris dengan warna dan ketebalan garis di opsi Persegi panjang. Sudutnya siku-siku secara default. Bentuk dipertahankan saat mengekspor PNG atau menyimpan untuk diedit kembali. Setelah memilih teks dengan Pemilihan area cerdas, seret kedua gagang di awal dan akhir untuk menyesuaikan rentang; gagang akan menempel pada batas teks."
@@ -474,6 +517,9 @@ export const id = createCatalog({
     "guideLinkLabel": "Baca panduan",
     "videoNotice": "Cuplikan dari tur fitur yang sudah ada dengan data demo. Teks dalam video berbahasa Inggris; langkah di sini memakai bahasa pilihan. Tur lengkap 2:40 dan kredit musik ada di bawah.",
     "preferencesTitle": "Preferensi berguna",
+    "searchPlaceholder": "Cari panduan berdasarkan fitur, pintasan, atau izin…",
+    "searchClearLabel": "Hapus pencarian",
+    "searchEmpty": "Panduan yang cocok tidak ditemukan. Coba kata kunci lain.",
     "preferences": [
       "Di Pengaturan → Notifikasi dan Kesehatan, aktifkan “Tampilkan island saat tidak aktif” agar island dengan material tampilan ciut yang dipilih muncul saat tidak ada aktivitas dalam mode takik atau di posisi kamera. Nonaktifkan opsi ini untuk menyembunyikannya saat tidak aktif. Island di posisi khusus tetap terlihat. Jika tata letak layar berbeda, pengaturan mencantumkan layar tempat opsi ini berlaku.",
       "Di Pengaturan → Pet, lihat pratinjau peliharaan bawaan dan yang diimpor. Mode Peliharaan tetap menampilkan satu peliharaan. Rotasi acak mengundi dari semua peliharaan kecuali Anda membatasi Daftar undian. Secara bawaan, undian berlangsung pada tengah malam waktu setempat. Pilih Kustom pada Interval pergantian untuk mengatur durasi dari 1 detik hingga 99:59:59. Nilai awalnya 1 jam. Lihat pratinjau bingkai pertama sebelum mengimpor peliharaan.",

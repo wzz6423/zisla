@@ -32,10 +32,10 @@ export const fr: SiteContent = {
     themeModes: { auto: 'Automatique (système)', light: 'Mode clair', dark: 'Mode sombre' },
   },
   hero: {
-    eyebrow: 'ESPACE DE TRAVAIL MACOS NATIF',
+    eyebrow: 'Espace de travail natif pour macOS',
     title:
       'zisla<br><em>Ce qui se passe,<br>là où vous pouvez le voir.</em>',
-    lede: 'Regroupez tâches IA, médias, fichiers et agenda en haut de l’écran. Après une copie, une barre d’actions rapides distincte en affiche un aperçu et propose l’étape suivante. Elle apparaît quand il faut et s’efface ensuite.',
+    lede: 'En haut de l’écran du Mac, suivez vos tâches IA, changez de morceau, déposez des fichiers et consultez votre prochaine réunion.',
     downloadCta: 'Télécharger',
     downloadCtaAriaLabel: 'Télécharger',
     sourceCta: 'Voir le code',
@@ -45,6 +45,41 @@ export const fr: SiteContent = {
       'Après une copie, Command+N lance l’étape suivante',
       'Se referme toute seule, sans interrompre votre travail',
     ],
+    stage: {
+      ariaLabel: "Aperçu interactif de la Dynamic Island zisla",
+      statusLabel: "Aperçu interactif · données d’exemple synthétiques",
+      waveButton: "Afficher la scène suivante",
+      styleLabel: "Style zisla",
+      styleFlat: "Plat",
+      styleSkeuomorphic: "Skeuomorphique",
+      modes: {
+        capsules: {
+          label: "Capsules latérales",
+          title: "Îlots flottants repliés",
+          summary: "Des capsules latérales s’étirent depuis l’encoche ou la caméra pour afficher quotas, téléchargements et alertes brèves.",
+        },
+        ai: {
+          label: "Suivi IA",
+          title: "Tâches, jetons et quotas en direct",
+          summary: "Suivez vos CLI et IDE IA, les courbes de jetons et vos quotas restants sans jamais lire les prompts ni les réponses.",
+        },
+        media: {
+          label: "Lecture",
+          title: "Halo de pochette et paroles synchronisées",
+          summary: "Pilotez la lecture, suivez les paroles, changez de sortie audio et ajustez le volume par application sur macOS 14.4+.",
+        },
+        focus: {
+          label: "Focus & cadran",
+          title: "Tambour mécanique et flux lumineux",
+          summary: "En style skeuomorphique, réglez le minuteur au tambour gradué et profitez du flux doré discret du mode écran éveillé.",
+        },
+        quickActions: {
+          label: "Actions rapides",
+          title: "Étape suivante dès la copie",
+          summary: "Copiez du texte, un lien ou un fichier pour en voir un aperçu. Command+N lance l’action suggérée et ⇧⌘S ouvre la palette de commandes.",
+        },
+      },
+    },
   },
   proof: {
     ariaLabel: 'Aperçu du produit',
@@ -65,6 +100,7 @@ export const fr: SiteContent = {
       "Ces fonctions reflètent le code source actuel, y compris des développements non encore publiés. Consultez les notes de votre version installée pour connaître leur disponibilité.",
     summaryNote:
       '{modules} modules en haut de l’écran et {features} fonctions indépendantes, des aperçus de fenêtres et captures à la gestion de l’IA et aux apps recommandées.',
+    filterAllLabel: "Tout",
     groupNames: {
       island: 'Flux en haut de l’écran',
       ai: 'Flux IA',
@@ -175,6 +211,14 @@ export const fr: SiteContent = {
     summaryLede: 'Les fonctions les plus utilisées, chacune à sa place naturelle.',
     summaryNote:
       'Aperçus de fenêtres, captures et actions rapides restent à portée de main ; les apps recommandées permettent de découvrir d’autres outils de bureau.',
+    filterAriaLabel: "Filtrer les capacités de bureau par catégorie",
+    categories: {
+      all: "Tout",
+      desktop: "Bureau & îlot",
+      ai: "IA & voix",
+      media: "Médias & capture",
+      system: "Système & extensions",
+    },
     features: {
       floatingIsland: {
         title: 'Une île flottante adaptée à votre disposition',
@@ -198,7 +242,7 @@ export const fr: SiteContent = {
       },
       recording: {
         title: 'Enregistrer et monter dans le studio',
-        description: "Enregistrez écran, fenêtre ou zone, montez les pistes et sous-titres avec effets portrait/voix, puis exportez. HDR compatible et import depuis l’étagère.",
+        description: "Enregistrez écran, fenêtre ou zone, montez les pistes et sous-titres avec effets portrait/voix, puis exportez. HDR compatible et import depuis l’étagère. Activez « Enregistrer la Dynamic Island Zisla » dans les réglages ou la barre de capture pour inclure l’îlot lors d’un enregistrement d’écran ou de zone.",
         detail: 'Effets de portrait et de voix · Traînées colorées du curseur · Lecture et export multipistes',
       },
       permissions: {
@@ -407,7 +451,7 @@ export const fr: SiteContent = {
         "steps": [
           "Capturez une région ou une fenêtre ; modifiez, copiez, sauvegardez ou rangez-la. Les flèches utilisent le style « Effilé » par défaut. Le sélecteur affiche « Effilé » à gauche et « Ligne » à droite. Les résultats de reconnaissance de texte gardent un espace sous l’icône et de chaque côté, avec un retour à la ligne pour les longues lignes. La hauteur de la fenêtre est limitée ; les résultats longs défilent verticalement à l’intérieur. La copie conserve le texte intégral. L’icône du résultat a des coins arrondis. Les bords de défilement des résultats de reconnaissance et des réglages deviennent progressivement flous ; au début ou à la fin, la première ou la dernière ligne redevient nette. Les listes de courriels et de notes ainsi que les éditeurs de notes de l’îlot dynamique utilisent les mêmes bords de défilement doux. Le texte flouté s’estompe aussi progressivement dans le fond, sans séparation visible ni coupure nette. La transition est plus large dans les éditeurs de notes et couvre aussi le haut de chaque page de l’îlot dynamique ainsi que les deux volets des réglages. Les fenêtres de résultats de reconnaissance de texte s’ouvrent au centre de la zone utile de l’écran actuel. L’alignement des captures inclut aussi la fenêtre des réglages de zisla.",
           "L’option « Garder les captures mises de côté modifiables » est activée par défaut. Choisissez « Poursuivre l’édition » sur la carte de la capture dans l’étagère. « Appliquer les modifications » met à jour le même élément et laisse l’éditeur ouvert. Si cette option est activée, l’image d’origine et ses annotations restent sur ce Mac. Supprimer la capture mise de côté les supprime aussi. La copie et l’exportation utilisent le PNG final. Une fois l’option désactivée, les nouvelles captures mises de côté sont enregistrées uniquement en PNG. Les images d’origine déjà enregistrées restent disponibles. Utilisez « Pipette » pour prélever une couleur et copier son code HEX. La Dynamic Island affiche « Copié dans le presse-papiers » après la copie de l’image ou d’une couleur.",
-          "Choisissez écran, fenêtre ou région et activez uniquement les sources audio/caméra nécessaires.",
+          "Choisissez écran, fenêtre ou région et activez uniquement les sources audio/caméra nécessaires. Activez « Enregistrer la Dynamic Island Zisla » dans les réglages ou la barre de capture pour inclure l’îlot lors d’un enregistrement d’écran ou de zone.",
           "Arrêtez, montez et prévisualisez dans le studio, puis exportez au format choisi.",
           "Après avoir épinglé une image, lancez une nouvelle capture et survolez l’image épinglée pour ajuster la sélection à sa fenêtre.",
           "Dans l’éditeur de capture ou d’image, choisissez « Rectangle » ou « Surligneur ». Appuyez sur Control+C pour activer ou désactiver « Sélection intelligente de zone ». Survolez le texte, les liens ou les zones rectangulaires détectés sur ce Mac pour les prévisualiser. Cliquez sur un résultat. Faites glisser le pointeur d’une ligne à l’autre pour épouser les retours à la ligne. Sans sélection de texte, vous pouvez tracer un rectangle à la main. Dans les options de « Rectangle », le réglage « Rayon des coins » est sur la même ligne que la couleur et l’épaisseur du trait. Les coins restent droits par défaut. La forme est conservée à l’export PNG et dans les captures mises de côté modifiables. Après avoir sélectionné du texte avec la sélection intelligente de zone, faites glisser les deux poignées aux extrémités pour ajuster la sélection ; elles s’alignent automatiquement sur les limites du texte."
@@ -606,6 +650,9 @@ export const fr: SiteContent = {
     "guideLinkLabel": "Lire le guide",
     "videoNotice": "Extraits de la présentation existante, avec données de démonstration. Les sous-titres vidéo sont en anglais ; les étapes suivent votre langue. La présentation complète de 2 min 40 et les crédits musicaux sont plus bas.",
     "preferencesTitle": "Préférences utiles",
+    "searchPlaceholder": "Rechercher un guide par fonction, raccourci ou autorisation…",
+    "searchClearLabel": "Effacer la recherche",
+    "searchEmpty": "Aucun guide correspondant. Essayez un autre mot-clé.",
     "preferences": [
       "Dans Réglages → Notifications et bien-être, activez « Afficher l’îlot au repos » pour afficher un îlot avec le matériau replié choisi en mode encoche ou à la position de la caméra en l’absence d’activité. Désactivez l’option pour masquer l’îlot au repos. Les îlots en position personnalisée restent visibles. Si les écrans utilisent des modes différents, le réglage indique les écrans concernés.",
       "Dans Réglages → Compagnon, prévisualisez les compagnons intégrés ou importés. « Compagnon fixe » conserve le même compagnon. La rotation aléatoire inclut tous les compagnons par défaut. Limitez la sélection dans « Compagnons du tirage ». Le tirage a lieu à minuit, heure locale. Pour fixer une durée entre 1 seconde et 99:59:59, choisissez « Personnalisé » sous « Intervalle de rotation ». La durée initiale est de 1 heure. Consultez l’aperçu de la première image avant d’importer un compagnon.",

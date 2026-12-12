@@ -32,9 +32,9 @@ export const de: SiteContent = {
     themeModes: { auto: 'Automatisch (System)', light: 'Heller Modus', dark: 'Dunkler Modus' },
   },
   hero: {
-    eyebrow: 'NATIVER MACOS-ARBEITSBEREICH',
+    eyebrow: 'Nativer macOS-Arbeitsbereich',
     title: 'zisla<br><em>Was gerade<br>passiert, dort,<br>wo du es siehst.</em>',
-    lede: 'Sammle KI-Aufgaben, Medien, Dateien und Termine am oberen Bildschirmrand. Nach dem Kopieren zeigt eine eigene Aktionsleiste dort oben eine Vorschau und schlägt den nächsten Schritt vor. Sie erscheint bei Bedarf und tritt danach zurück.',
+    lede: 'Behalte KI-Aufgaben und deinen nächsten Termin im Blick, wechsle den Titel oder lege Dateien ab – direkt am oberen Bildschirmrand deines Mac.',
     downloadCta: 'Laden',
     downloadCtaAriaLabel: 'Laden',
     sourceCta: 'Quellcode ansehen',
@@ -44,6 +44,41 @@ export const de: SiteContent = {
       'Nach dem Kopieren führt Command+N den nächsten Schritt aus',
       'Klappt von selbst zu und unterbricht die Arbeit nicht',
     ],
+    stage: {
+      ariaLabel: "Interaktive Vorschau der zisla Dynamic Island",
+      statusLabel: "Interaktive Vorschau · synthetische Beispieldaten",
+      waveButton: "Nächste Szene anzeigen",
+      styleLabel: "zisla-Stil",
+      styleFlat: "Flach",
+      styleSkeuomorphic: "Skeuomorph",
+      modes: {
+        capsules: {
+          label: "Seitenkapseln",
+          title: "Schwebende Kapseln im eingeklappten Zustand",
+          summary: "Seitliche Kapseln ziehen sich per Brücke aus Notch oder Kameraleiste für Kontingentringe, Downloads und kurze Hinweise.",
+        },
+        ai: {
+          label: "AI-Monitor",
+          title: "Aufgaben, Token & Live-Kontingente",
+          summary: "Verfolge aktive CLI- und IDE-Läufe, Token-Verläufe und Kontingente – ohne je Prompts oder Antworten zu lesen.",
+        },
+        media: {
+          label: "Wiedergabe",
+          title: "Cover-Leuchten & synchrone Liedtexte",
+          summary: "Steuere Wiedergabe, scrollende Texte, Ausgabegeräte und den App-Lautstärkemixer ab macOS 14.4 direkt oben.",
+        },
+        focus: {
+          label: "Fokus & Skala",
+          title: "Mechanische Walze & Wachhalte-Lichtfluss",
+          summary: "Im skeuomorphen Stil warten eine metallene Zeitskala, feine Glas-Schattierung und goldenes Licht für „Bildschirm wach halten“.",
+        },
+        quickActions: {
+          label: "Schnellaktionen",
+          title: "Intelligenter nächster Schritt beim Kopieren",
+          summary: "Kopiere Text, Links oder Dateien für eine Vorschau. Command+N führt die vorgeschlagene Aktion aus, ⇧⌘S öffnet die Befehlspalette.",
+        },
+      },
+    },
   },
   proof: {
     ariaLabel: 'Produktübersicht',
@@ -64,6 +99,7 @@ export const de: SiteContent = {
       "Diese Funktionen entsprechen dem aktuellen Quellcode und umfassen noch nicht veröffentlichte Entwicklungen. Die Versionshinweise Ihrer installierten Version nennen die verfügbaren Funktionen.",
     summaryNote:
       '{modules} Module am oberen Bildschirmrand und {features} eigenständige Funktionen: von Fenstervorschauen und Aufnahmen bis zur KI-Verwaltung und empfohlenen Apps.',
+    filterAllLabel: "Alle",
     groupNames: {
       island: 'Abläufe oben am Bildschirm',
       ai: 'KI-Ablauf',
@@ -170,6 +206,14 @@ export const de: SiteContent = {
     summaryLede: 'Häufig genutzte Funktionen, jede an ihrem natürlichen Platz.',
     summaryNote:
       'Fenstervorschauen, Aufnahmen und Schnellaktionen bleiben griffbereit; empfohlene Apps helfen dir, weitere Desktop-Werkzeuge zu entdecken.',
+    filterAriaLabel: "Desktop-Funktionen nach Kategorie filtern",
+    categories: {
+      all: "Alle",
+      desktop: "Schreibtisch & Insel",
+      ai: "AI & Sprache",
+      media: "Medien & Aufnahme",
+      system: "System & Erweiterungen",
+    },
     features: {
       floatingIsland: {
         title: 'Eine schwebende Insel für Ihre Anordnung',
@@ -193,7 +237,7 @@ export const de: SiteContent = {
       },
       recording: {
         title: 'Aufnehmen und bearbeiten im Studio',
-        description: "Bildschirm, Fenster oder Bereich aufnehmen, Spuren, Untertitel und Bild-/Stimmeffekte bearbeiten und exportieren. Mit HDR auf unterstützten Geräten und Medienimport aus der Ablage.",
+        description: "Bildschirm, Fenster oder Bereich aufnehmen, Spuren, Untertitel und Bild-/Stimmeffekte bearbeiten und exportieren. Mit HDR auf unterstützten Geräten und Medienimport aus der Ablage. Aktiviere „Zisla Dynamic Island aufnehmen“ in den Aufnahmeeinstellungen oder der Aufnahmeleiste, um die Island bei Bildschirm- und Bereichsaufnahmen einzubeziehen.",
         detail: 'Porträt- und Stimmeffekte · Farbige Cursorspuren · Mehrspurwiedergabe und Export',
       },
       permissions: {
@@ -402,7 +446,7 @@ export const de: SiteContent = {
         "steps": [
           "Wähle einen Bereich oder ein Fenster für ein Bildschirmfoto und bearbeite, kopiere, speichere oder parke es. Pfeile verwenden standardmäßig „Zulaufend“. Die Stilauswahl zeigt „Zulaufend“ links und „Linie“ rechts. Ergebnisse der Texterkennung haben Abstand unter dem Symbol und an beiden Seiten; lange Zeilen werden umgebrochen. Die Höhe des Dialogs ist begrenzt, längere Ergebnisse lassen sich darin vertikal scrollen. Beim Kopieren bleibt der vollständige Text erhalten. Das Ergebnissymbol hat abgerundete Ecken. Die Scrollränder der Texterkennung und der Einstellungen werden allmählich unscharf; am Anfang oder Ende ist die erste beziehungsweise letzte Zeile wieder klar lesbar. Auch Mail- und Notizlisten sowie Notizeditoren in der Dynamic Island verwenden diese weichen Scrollränder. Der weichgezeichnete Text blendet zudem sanft in den Hintergrund aus, ohne sichtbare Trennlinie oder harte Schnittkante. Der Übergang in Notizeditoren ist breiter und umfasst auch den oberen Rand jeder Dynamic-Island-Seite sowie beide Einstellungsbereiche. Fenster mit Texterkennungsergebnissen öffnen sich mittig im nutzbaren Bereich des aktuellen Bildschirms. Das Einrasten von Screenshots berücksichtigt auch das Einstellungsfenster von zisla.",
           "„Zwischengelagerte Screenshots bearbeitbar halten“ ist standardmäßig aktiviert. Wählen Sie auf der Screenshotkarte in der Ablage „Weiter bearbeiten“. „Änderungen anwenden“ aktualisiert denselben Eintrag und lässt den Editor geöffnet. Wenn die Option aktiv ist, bleiben das Originalbild und die Anmerkungen auf diesem Mac. Beim Löschen des Screenshots werden beide entfernt. Kopieren und Exportieren verwenden das fertige PNG. Nach dem Ausschalten werden neue Bilder nur als PNG abgelegt. Vorhandene Originale bleiben erhalten. Wählen Sie mit „Pipette“ eine Farbe aus und kopieren Sie so ihren HEX-Code. Nach dem Kopieren eines Bildes oder einer Farbe zeigt die Dynamic Island „In die Zwischenablage kopiert“ an.",
-          "Wähle Bildschirm, Fenster oder Bereich für die Aufnahme und aktiviere nur benötigte Audio-/Kameraquellen.",
+          "Wähle Bildschirm, Fenster oder Bereich für die Aufnahme und aktiviere nur benötigte Audio-/Kameraquellen. Aktiviere „Zisla Dynamic Island aufnehmen“ in den Aufnahmeeinstellungen oder der Aufnahmeleiste, um die Island bei Bildschirm- und Bereichsaufnahmen einzubeziehen.",
           "Stoppe die Aufnahme, bearbeite und prüfe sie im Studio, dann exportiere das gewünschte Format.",
           "Starten Sie nach dem Anheften eines Bildes eine weitere Bildschirmaufnahme und bewegen Sie den Zeiger über das angeheftete Bild, damit sich die Auswahl an dessen Fenster ausrichtet.",
           "Wählen Sie im Screenshot- oder Bildeditor „Rechteck“ oder „Textmarker“. Drücken Sie Control+C, um „Intelligente Bereichsauswahl“ ein- oder auszuschalten. Zeigen Sie auf lokal erkannte Texte, Links oder rechteckige Bereiche, um sie in der Vorschau zu sehen. Klicken Sie auf einen Vorschlag. Ziehen Sie über mehrere Textzeilen, folgt die Markierung den Zeilenumbrüchen. Ohne Textauswahl können Sie frei ein Rechteck aufziehen. In den Optionen für „Rechteck“ steht „Eckenradius“ in derselben Zeile wie Farbe und Strichstärke. Die Ecken sind standardmäßig rechtwinklig. Die Form bleibt beim PNG-Export und beim bearbeitbaren Ablegen erhalten. Nach der intelligenten Textauswahl können Sie den Bereich mit den beiden Griffen am Anfang und Ende anpassen; die Griffe rasten an Textgrenzen ein."
@@ -601,6 +645,9 @@ export const de: SiteContent = {
     "guideLinkLabel": "Anleitung lesen",
     "videoNotice": "Ausschnitte der vorhandenen Produkttour mit Demodaten. Video-Untertitel sind Englisch, die Schritte folgen deiner Sprache. Die vollständige 2:40-Tour und Musikangaben stehen weiter unten.",
     "preferencesTitle": "Nützliche Einstellungen",
+    "searchPlaceholder": "Anleitungen nach Funktion, Kurzbefehl oder Berechtigung suchen…",
+    "searchClearLabel": "Suche leeren",
+    "searchEmpty": "Keine passende Anleitung gefunden. Versuche ein anderes Stichwort.",
     "preferences": [
       "Aktiviere unter Einstellungen → Mitteilungen und Wohlbefinden die Option „Insel im Leerlauf anzeigen“. Im Aussparungsmodus und an der Kameraposition erscheint die Insel ohne Aktivität mit dem gewählten Material für den eingeklappten Zustand. Schalte die Option aus, um die Insel im Leerlauf auszublenden. Inseln an eigenen Positionen bleiben sichtbar. Bei unterschiedlichen Layouts nennt die Einstellung die betroffenen Bildschirme.",
       "Unter „Einstellungen → Haustier“ sehen Sie integrierte und importierte Tiere in der Vorschau. „Festes Haustier“ zeigt immer dasselbe Tier. „Zufälliger Wechsel“ lost standardmäßig unter allen Tieren aus. Unter „Haustiere für die Auslosung“ schränken Sie die Auswahl ein. Der Wechsel erfolgt standardmäßig um Mitternacht nach Ortszeit. Wählen Sie beim Wechselintervall „Eigen“, um eine Dauer zwischen 1 Sekunde und 99:59:59 einzustellen. Voreingestellt ist 1 Stunde. Prüfen Sie vor dem Import eines Haustiers die Vorschau des ersten Bildes.",

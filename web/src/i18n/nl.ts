@@ -32,10 +32,9 @@ export const nl = createCatalog({
     themeModes: { auto: 'Automatisch (systeem)', light: 'Lichte modus', dark: 'Donkere modus' },
   },
   hero: {
-    eyebrow: 'NATIVE MACOS-WERKRUIMTE',
+    eyebrow: 'Native macOS-werkruimte',
     title: 'zisla<br><em>Wat er gebeurt,<br>precies waar je het ziet.</em>',
-    lede:
-      'Verzamel AI-taken, media, bestanden en je agenda bovenaan het scherm. Na het kopiëren toont een aparte balk met snelle acties een voorbeeld en stelt de volgende stap voor. Ze verschijnt wanneer nodig en verdwijnt daarna weer.',
+    lede: 'Volg AI-taken, wissel van nummer, leg bestanden tijdelijk opzij en bekijk je volgende vergadering bovenaan je Mac-scherm.',
     downloadCta: 'Download',
     downloadCtaAriaLabel: 'Download',
     sourceCta: 'Broncode bekijken',
@@ -45,6 +44,41 @@ export const nl = createCatalog({
       'Druk na het kopiëren op Command+N voor de slimme volgende stap',
       'Klapt vanzelf in zonder je werk te onderbreken',
     ],
+    stage: {
+      ariaLabel: "Interactieve voorvertoning van het zisla Dynamic Island",
+      statusLabel: "Interactieve voorvertoning · synthetische voorbeelddata",
+      waveButton: "Volgende scène tonen",
+      styleLabel: "zisla-stijl",
+      styleFlat: "Plat",
+      styleSkeuomorphic: "Skeuomorf",
+      modes: {
+        capsules: {
+          label: "Zijcapsules",
+          title: "Zwevende capsules bij inklappen",
+          summary: "Zijcapsules trekken met een vloeiende brug los van notch of camera voor quota, downloads en korte meldingen.",
+        },
+        ai: {
+          label: "AI-monitor",
+          title: "Taken, tokens en live quota",
+          summary: "Volg actieve AI-CLI’s en IDE’s, tokentrends en resterende limieten zonder prompts of antwoorden te lezen.",
+        },
+        media: {
+          label: "Nu speelt",
+          title: "Hoesgloed en synchrone songtekst",
+          summary: "Bedien weergave, volg songteksten, kies uitvoerapparaten en stel per app het volume in op macOS 14.4+.",
+        },
+        focus: {
+          label: "Focus & wiel",
+          title: "Mechanische trommel en gouden gloed",
+          summary: "Kies Skeuomorf voor de metalen timerrol, subtiele glasschaduw en zachte gouden lichtstroom bij Scherm wakker houden.",
+        },
+        quickActions: {
+          label: "Snelle acties",
+          title: "Slimme vervolgstap na kopiëren",
+          summary: "Kopieer tekst, links of bestanden voor een voorvertoning. Command+N voert de voorgestelde actie uit en ⇧⌘S opent het opdrachtenpalet.",
+        },
+      },
+    },
   },
   proof: {
     ariaLabel: 'Productoverzicht',
@@ -66,6 +100,7 @@ export const nl = createCatalog({
       "Deze functies weerspiegelen de huidige broncode, inclusief nog niet uitgebrachte ontwikkelingen. Raadpleeg de uitgaveopmerkingen van je geïnstalleerde versie voor de beschikbaarheid.",
     summaryNote:
       '{modules} modules bovenaan en {features} zelfstandige functies, van venstervoorbeelden en opnamen tot AI-beheer en aanbevolen apps.',
+    filterAllLabel: "Alles",
     groupNames: {
       island: 'Workflows bovenaan',
       ai: 'AI-workflow',
@@ -157,6 +192,14 @@ export const nl = createCatalog({
     summaryLede: 'Veelgebruikte functies, elk op een natuurlijke plek.',
     summaryNote:
       'Venstervoorbeelden, opnamen en snelle acties zijn binnen handbereik; aanbevolen apps helpen je meer hulpmiddelen voor je bureaublad te ontdekken.',
+    filterAriaLabel: "Filter bureaubladfuncties op categorie",
+    categories: {
+      all: "Alles",
+      desktop: "Bureaublad & eiland",
+      ai: "AI & spraak",
+      media: "Media & opname",
+      system: "Systeem & plugins",
+    },
     features: {
       floatingIsland: {
         title: 'Een zwevend eiland dat zich aanpast',
@@ -180,7 +223,7 @@ export const nl = createCatalog({
       },
       recording: {
         title: 'Opnemen en bewerken in de studio',
-        description: "Neem scherm, venster of gebied op, bewerk sporen, ondertitels en portret-/stemeffecten en exporteer. Met HDR op geschikte apparaten en media-import van de plank.",
+        description: "Neem scherm, venster of gebied op, bewerk sporen, ondertitels en portret-/stemeffecten en exporteer. Met HDR op geschikte apparaten en media-import van de plank. Schakel “Zisla Dynamic Island opnemen” in via de opname-instellingen of opnamebalk om het eiland mee te nemen in scherm- en gebiedsopnamen.",
         detail: 'Portret- en stemeffecten · Gekleurde cursorsporen · Meersporenweergave en export',
       },
       permissions: {
@@ -372,7 +415,7 @@ export const nl = createCatalog({
         "steps": [
           "Leg een gebied of venster vast; bewerk, kopieer, bewaar of zet het op de plank. Pijlen gebruiken standaard de stijl ‘Taps’. De stijlkiezer toont ‘Taps’ links en ‘Lijn’ rechts. Resultaten van tekstherkenning houden ruimte onder het pictogram en aan beide kanten, en laten lange regels doorlopen op een nieuwe regel. Het venster heeft een maximale hoogte; langere resultaten kunnen daarin verticaal worden gescrold. Kopiëren behoudt de volledige tekst. Het resultaatpictogram heeft afgeronde hoeken. De scrollranden van tekstherkenningsresultaten en instellingen vervagen geleidelijk; aan het begin of einde is de eerste of laatste regel weer scherp leesbaar. Maillijsten, notitielijsten en notitie-editors in het Dynamic Island gebruiken dezelfde zachte scrollranden. De vervaagde tekst vloeit ook geleidelijk over in de achtergrond, zonder zichtbare scheidslijn of harde afsnijding. De overgang in notitie-editors is breder en geldt ook voor de bovenkant van elke Dynamic Island-pagina en beide instellingenpanelen. Vensters met tekstherkenningsresultaten openen in het midden van het bruikbare deel van het huidige scherm. Screenshots uitlijnen op vensters omvat ook het instellingenvenster van zisla.",
           "‘Bewaarde schermafbeeldingen bewerkbaar houden’ staat standaard aan. Kies ‘Verder bewerken’ op de kaart van de schermafbeelding op de plank. ‘Bewerkingen toepassen’ werkt hetzelfde item bij en laat de editor open. Wanneer de optie aanstaat, blijven de oorspronkelijke afbeelding en de annotaties op deze Mac. Verwijder je de afbeelding van de legplank, dan worden beide verwijderd. Kopiëren en exporteren gebruiken de afgewerkte PNG. Als je de optie uitschakelt, worden nieuwe schermafbeeldingen alleen als PNG bewaard. Eerder bewaarde originelen blijven behouden. Gebruik ‘Pipet’ om een kleur te kiezen en de HEX-code te kopiëren. Het Dynamic Island toont ‘Naar het klembord gekopieerd’ nadat je de afbeelding of een kleur hebt gekopieerd.",
-          "Kies scherm, venster of gebied en schakel alleen benodigde audio-/camerabronnen in.",
+          "Kies scherm, venster of gebied en schakel alleen benodigde audio-/camerabronnen in. Schakel “Zisla Dynamic Island opnemen” in via de opname-instellingen of opnamebalk om het eiland mee te nemen in scherm- en gebiedsopnamen.",
           "Stop, bewerk en bekijk in de studio, en exporteer het gekozen formaat.",
           "Start na het vastzetten van een afbeelding een nieuwe schermafbeelding en beweeg de aanwijzer over de vastgezette afbeelding om de selectie op het venster te laten aansluiten.",
           "Kies in de screenshot- of afbeeldingseditor Rechthoek of Markeerstift. Druk op Control+C om Slimme gebiedsselectie in of uit te schakelen. Wijs tekst, links of rechthoekige gebieden aan die op deze Mac zijn herkend om een voorbeeld te bekijken. Klik op een kandidaat. Sleep van de ene tekstregel naar de andere om de regelafbrekingen te volgen. Zonder tekstselectie kun je zelf een rechthoek tekenen. Bij Rechthoek staat Hoekradius op dezelfde regel als kleur en lijndikte. Standaard blijven de hoeken recht. De vorm blijft behouden bij PNG-export en bewerkbaar bewaren. Na het slim selecteren van tekst kun je de twee grepen aan de uiteinden verslepen om het bereik aan te passen; ze klikken vast op tekstgrenzen."
@@ -571,6 +614,9 @@ export const nl = createCatalog({
     "guideLinkLabel": "Lees de gids",
     "videoNotice": "Fragmenten uit de bestaande rondleiding met demogegevens. Video-onderschriften zijn Engels; deze stappen volgen je taal. De volledige 2:40-rondleiding en muziekvermelding staan hieronder.",
     "preferencesTitle": "Handige voorkeuren",
+    "searchPlaceholder": "Zoek gidsen op functie, sneltoets of toestemming…",
+    "searchClearLabel": "Zoekopdracht wissen",
+    "searchEmpty": "Geen overeenkomende gids gevonden. Probeer een ander trefwoord.",
     "preferences": [
       "Zet in Instellingen → Meldingen en welzijn ‘Toon eiland in rust’ aan om tussen activiteiten een eiland met het gekozen materiaal voor de ingeklapte toestand te zien in de inkepingsmodus of op de camerapositie. Zet de optie uit om het eiland in rust te verbergen. Eilanden op een eigen positie blijven zichtbaar. Bij verschillende indelingen toont de instelling de schermen waarop ze van toepassing is.",
       "Bekijk ingebouwde en geïmporteerde dieren via Instellingen → Huisdier. ‘Vast huisdier’ toont steeds hetzelfde dier. ‘Willekeurig wisselen’ loot standaard uit alle dieren. Beperk de selectie via ‘Huisdieren voor de loting’. Standaard wisselt het dier om middernacht lokale tijd. Kies bij ‘Wisselinterval’ voor ‘Aangepast’ om een duur van 1 seconde tot 99:59:59 in te stellen. De beginwaarde is 1 uur. Bekijk een voorbeeld van het eerste frame voordat je een huisdier importeert.",

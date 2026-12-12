@@ -32,10 +32,9 @@ export const it = createCatalog({
     themeModes: { auto: 'Automatico (sistema)', light: 'Modalità chiara', dark: 'Modalità scura' },
   },
   hero: {
-    eyebrow: 'SPAZIO DI LAVORO NATIVO PER MACOS',
+    eyebrow: 'Spazio di lavoro nativo per macOS',
     title: 'zisla<br><em>Ciò che accade,<br>proprio dove puoi vederlo.</em>',
-    lede:
-      'Riunisci attività IA, media, file e agenda nella parte superiore dello schermo. Dopo una copia, una barra delle azioni rapide separata mostra un’anteprima e suggerisce il passo successivo. Appare quando serve e si fa da parte quando hai finito.',
+    lede: 'Nella parte alta dello schermo del Mac puoi seguire le attività IA, cambiare brano, mettere da parte file e vedere la prossima riunione.',
     downloadCta: 'Scarica',
     downloadCtaAriaLabel: 'Scarica',
     sourceCta: 'Vedi il codice',
@@ -45,6 +44,41 @@ export const it = createCatalog({
       'Dopo una copia, premi Command+N per il passo intelligente successivo',
       'Si richiude da sola senza interrompere il lavoro',
     ],
+    stage: {
+      ariaLabel: "Anteprima interattiva dell’Isola dinamica zisla",
+      statusLabel: "Anteprima interattiva · dati di esempio sintetici",
+      waveButton: "Mostra la scena successiva",
+      styleLabel: "Stile zisla",
+      styleFlat: "Piatto",
+      styleSkeuomorphic: "Scheumorfico",
+      modes: {
+        capsules: {
+          label: "Capsule laterali",
+          title: "Isole mobili compresse",
+          summary: "Capsule laterali si staccano da notch o fotocamera con un ponte elastico per quote, download e avvisi brevi.",
+        },
+        ai: {
+          label: "Monitor IA",
+          title: "Attività, token e quote dal vivo",
+          summary: "Segui CLI e IDE IA, andamenti token e quote account senza mai leggere prompt o risposte.",
+        },
+        media: {
+          label: "In riproduzione",
+          title: "Alone copertina e testi sincronizzati",
+          summary: "Controlla la riproduzione, segui i testi, cambia uscita audio e regola il volume per app su macOS 14.4+.",
+        },
+        focus: {
+          label: "Focus e ghiera",
+          title: "Tamburo meccanico e flusso dorato",
+          summary: "Passa allo stile scheumorfico per la ghiera metallica graduata, ombreggiature vetro e luce dorata di Schermo attivo.",
+        },
+        quickActions: {
+          label: "Azioni rapide",
+          title: "Prossimo passo appena copi",
+          summary: "Copia testo, link o file per visualizzare un’anteprima. Command+N avvia l’azione suggerita e ⇧⌘S apre la tavolozza dei comandi.",
+        },
+      },
+    },
   },
   proof: {
     ariaLabel: 'Panoramica del prodotto',
@@ -66,6 +100,7 @@ export const it = createCatalog({
       "Queste funzioni rispecchiano il codice sorgente attuale e includono implementazioni non ancora pubblicate. Consulta le note della versione installata per verificarne la disponibilità.",
     summaryNote:
       '{modules} moduli superiori e {features} funzioni indipendenti, dalle anteprime delle finestre e catture alla gestione IA e alle app consigliate.',
+    filterAllLabel: "Tutto",
     groupNames: {
       island: 'Flussi superiori',
       ai: 'Flusso IA',
@@ -157,6 +192,14 @@ export const it = createCatalog({
     summaryLede: 'Funzioni frequenti, ognuna nel suo posto naturale.',
     summaryNote:
       'Anteprime delle finestre, catture e azioni rapide sono a portata di mano; le app consigliate aiutano a scoprire altri strumenti per il desktop.',
+    filterAriaLabel: "Filtra le funzioni desktop per categoria",
+    categories: {
+      all: "Tutto",
+      desktop: "Desktop e Isola",
+      ai: "IA e voce",
+      media: "Media e cattura",
+      system: "Sistema e plugin",
+    },
     features: {
       floatingIsland: {
         title: 'Un’isola fluttuante che si adatta',
@@ -180,7 +223,7 @@ export const it = createCatalog({
       },
       recording: {
         title: 'Registra e monta nello studio',
-        description: "Registra schermo, finestra o area, modifica tracce, sottotitoli ed effetti ritratto/voce ed esporta. HDR sui dispositivi compatibili e importazione dallo scaffale.",
+        description: "Registra schermo, finestra o area, modifica tracce, sottotitoli ed effetti ritratto/voce ed esporta. HDR sui dispositivi compatibili e importazione dallo scaffale. Attiva «Registra l’Isola dinamica di Zisla» nelle impostazioni o nella barra di cattura per includere l’isola nelle registrazioni di schermo o area.",
         detail: 'Effetti ritratto e voce · Scie colorate del cursore · Riproduzione ed export multitraccia',
       },
       permissions: {
@@ -385,7 +428,7 @@ export const it = createCatalog({
         "steps": [
           "Cattura una regione o finestra; modifica, copia, salva o metti nel vassoio. Le frecce usano lo stile «Rastremato» per impostazione predefinita. Il selettore mostra «Rastremato» a sinistra e «Linea» a destra. I risultati del riconoscimento del testo lasciano spazio sotto l’icona e su entrambi i lati e mandano a capo le righe lunghe. La finestra ha un’altezza massima; i risultati lunghi scorrono verticalmente al suo interno. La copia conserva il testo completo. L’icona del risultato ha angoli arrotondati. I bordi di scorrimento dei risultati del riconoscimento e delle impostazioni diventano gradualmente sfocati; all’inizio o alla fine, la prima o l’ultima riga torna nitida. Gli elenchi di posta e note e gli editor di note nell’Isola dinamica usano gli stessi bordi di scorrimento sfumati. Il testo sfocato sfuma anche gradualmente nello sfondo, senza linee di separazione visibili o tagli netti. La transizione è più ampia negli editor di note e copre anche la parte superiore di ogni pagina dell’Isola dinamica e i due pannelli delle impostazioni. Le finestre dei risultati del riconoscimento del testo si aprono al centro dell’area utilizzabile dello schermo corrente. L’aggancio delle schermate include anche la finestra delle impostazioni di zisla.",
           "L’opzione «Mantieni modificabili le istantanee conservate» è attiva per impostazione predefinita. Scegli «Continua a modificare» sulla scheda dell’istantanea nello scaffale. «Applica modifiche» aggiorna lo stesso elemento e lascia aperto l’editor. Quando l’opzione è attiva, l’immagine originale e le annotazioni restano su questo Mac. Eliminando l’istantanea conservata, elimini anche questi dati. La copia e l’esportazione usano il PNG finale. Disattivando l’opzione, le nuove istantanee vengono conservate solo in PNG. Le immagini originali già archiviate restano sul Mac. Usa «Contagocce» per campionare un colore e copiarne il codice HEX. L’Isola dinamica mostra «Copiato negli appunti» dopo aver copiato l’immagine o un colore.",
-          "Scegli schermo, finestra o regione e attiva solo le fonti audio/video necessarie.",
+          "Scegli schermo, finestra o regione e attiva solo le fonti audio/video necessarie. Attiva «Registra l’Isola dinamica di Zisla» nelle impostazioni o nella barra di cattura per includere l’isola nelle registrazioni di schermo o area.",
           "Ferma la registrazione, modifica e visualizza nello studio, poi esporta il formato scelto.",
           "Dopo aver fissato un’immagine, avvia un’altra cattura e passa il puntatore sull’immagine fissata per adattare la selezione alla sua finestra.",
           "Nell’editor di screenshot o immagini, scegli Rettangolo o Evidenziatore. Premi Control+C per attivare o disattivare «Selezione intelligente delle aree». Passa il puntatore su testo, link o aree rettangolari rilevati su questo Mac per vederne l’anteprima. Fai clic su un risultato. Trascina da una riga all’altra per seguire gli a capo. Se non selezioni il testo, puoi comunque tracciare un rettangolo a mano. Nelle opzioni di Rettangolo, «Raggio degli angoli» è sulla stessa riga di colore e spessore. Gli angoli sono retti per impostazione predefinita. La forma viene conservata nell’esportazione PNG e negli screenshot salvati per la modifica. Dopo aver selezionato il testo con la selezione intelligente, trascina le due maniglie alle estremità per regolare la selezione; si agganciano ai limiti del testo."
@@ -584,6 +627,9 @@ export const it = createCatalog({
     "guideLinkLabel": "Leggi la guida",
     "videoNotice": "Estratti della presentazione esistente con dati dimostrativi. I sottotitoli del video sono in inglese; i passaggi seguono la tua lingua. Il video completo di 2:40 e i crediti musicali sono sotto.",
     "preferencesTitle": "Preferenze utili",
+    "searchPlaceholder": "Cerca guide per funzione, scorciatoia o permesso…",
+    "searchClearLabel": "Cancella ricerca",
+    "searchEmpty": "Nessuna guida trovata. Prova un’altra parola chiave.",
     "preferences": [
       "In Impostazioni → Notifiche e benessere, attiva «Mostra l’isola quando è inattiva» per vedere un’isola con il materiale scelto per lo stato compresso in modalità tacca o nella posizione della fotocamera quando non ci sono attività. Disattiva l’opzione per nasconderla quando è inattiva. Le isole in posizione personalizzata restano visibili. Se gli schermi usano modalità diverse, l’impostazione indica quelli interessati.",
       "In Impostazioni → Pet puoi vedere in anteprima gli animali integrati e importati. «Animale fisso» mantiene lo stesso animale. «Rotazione casuale» include tutti gli animali per impostazione predefinita. Limita la scelta in «Animali per il sorteggio». Il sorteggio avviene a mezzanotte, ora locale. In «Intervallo di cambio», seleziona «Personalizzato» per impostare una durata da 1 secondo a 99:59:59. Il valore iniziale è di 1 ora. Controlla l’anteprima del primo fotogramma prima di importare un animale.",
