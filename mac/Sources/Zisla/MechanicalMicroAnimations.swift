@@ -245,16 +245,20 @@ private struct SkeuomorphicSymbolMotionModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let behavior = SkeuomorphicSymbolBehavior.behavior(for: symbol)
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimating)) { context in
-            let elapsed = isAnimating ? context.date.timeIntervalSince(animationOrigin) : 0
-            let phase = isAnimating
-                ? MechanicalMicroAnimationMath.oneShotPhase(elapsed: elapsed, duration: behavior.duration)
-                : 0
-            let tf = behavior.transform(at: phase)
-            content
-                .rotationEffect(.degrees(tf.degrees))
-                .offset(x: tf.offsetX, y: tf.offsetY)
-                .scaleEffect(tf.scale)
+        Group {
+            if isAnimating {
+                TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+                    let elapsed = context.date.timeIntervalSince(animationOrigin)
+                    let phase = MechanicalMicroAnimationMath.oneShotPhase(elapsed: elapsed, duration: behavior.duration)
+                    let tf = behavior.transform(at: phase)
+                    content
+                        .rotationEffect(.degrees(tf.degrees))
+                        .offset(x: tf.offsetX, y: tf.offsetY)
+                        .scaleEffect(tf.scale)
+                }
+            } else {
+                content
+            }
         }
         .onChange(of: isHovered) { wasHovered, hovered in
             if hovered && !wasHovered {

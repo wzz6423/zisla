@@ -662,9 +662,12 @@ struct SidebarDocumentWidth: NSViewRepresentable {
     }
 
     func updateNSView(_ view: Marker, context: Context) {
+        let changed = view.scrollersHidden != scrollersHidden
         view.scrollersHidden = scrollersHidden
         view.onScrollOffset = onScrollOffset
-        view.scheduleUpdate()
+        if changed || view.needsConfiguration {
+            view.scheduleUpdate()
+        }
     }
 
     static func dismantleNSView(_ view: Marker, coordinator: ()) {
@@ -682,6 +685,10 @@ struct SidebarDocumentWidth: NSViewRepresentable {
         private var previousAutoresizingMaskTranslation = false
         private var updateScheduled = false
         private var isTornDown = false
+
+        var needsConfiguration: Bool {
+            observedClipView == nil || widthConstraint == nil
+        }
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
@@ -739,8 +746,8 @@ struct SidebarDocumentWidth: NSViewRepresentable {
                 object: clip,
                 queue: .main
             ) { [weak self, weak clip] _ in
-                Task { @MainActor [weak self, weak clip] in
-                    guard let self, let clip, observedClipView === clip else { return }
+                MainActor.assumeIsolated {
+                    guard let self, let clip, self.observedClipView === clip else { return }
                     let distanceFromTop: CGFloat
                     if let document = clip.enclosingScrollView?.documentView {
                         distanceFromTop = document.isFlipped
@@ -749,7 +756,7 @@ struct SidebarDocumentWidth: NSViewRepresentable {
                     } else {
                         distanceFromTop = max(0, clip.bounds.origin.y)
                     }
-                    onScrollOffset?(distanceFromTop)
+                    self.onScrollOffset?(distanceFromTop)
                 }
             }
         }

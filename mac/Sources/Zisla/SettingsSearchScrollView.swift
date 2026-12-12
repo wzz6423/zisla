@@ -159,6 +159,7 @@ struct SettingsSearchScrollView<Content: View>: View {
     var scrollsContent = true
     var scrollerStyle: NSScroller.Style = .legacy
     @ViewBuilder var content: () -> Content
+    @State private var scrolledTarget: SettingsSearchAnchor?
 
     @ViewBuilder
     var body: some View {
@@ -182,8 +183,16 @@ struct SettingsSearchScrollView<Content: View>: View {
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .environment(\.settingsSearchTarget, target)
             .environment(\.settingsScrollTopRecedeEnabled, true)
+            .onChange(of: target) { _, _ in
+                scrolledTarget = nil
+            }
+            .onChange(of: resetID) { _, _ in
+                scrolledTarget = nil
+            }
             .onPreferenceChange(SettingsSearchLayoutKey.self) { frames in
-                guard let target, let frame = frames[target], frame.height > 0 else { return }
+                guard let target, scrolledTarget != target, let frame = frames[target], frame.height > 0 else { return }
+                // Scroll once per target so subsequent scrolling or background updates never snap the viewport back.
+                scrolledTarget = target
                 // A mounted page can still have no scrollable layout; wait for the destination's geometry.
                 var transaction = Transaction(animation: nil)
                 transaction.disablesAnimations = true

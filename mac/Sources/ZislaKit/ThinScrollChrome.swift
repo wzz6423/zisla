@@ -85,6 +85,13 @@ final class ThinScrollChromeHost: NSView {
     }
 
     func applyIfNeeded() {
+        if let scrollView = configuredScrollView, scrollView.window != nil,
+           isThinScroller(scrollView.verticalScroller),
+           isThinScroller(scrollView.horizontalScroller),
+           !visibleWhenScrollable || (scrollView.scrollerStyle == scrollerStyle
+               && scrollView.autohidesScrollers == autohidesScrollers && scrollView.hasVerticalScroller) {
+            return
+        }
         guard let scrollView = nearestScrollView() else { return }
         if configuredScrollView === scrollView,
            isThinScroller(scrollView.verticalScroller),
@@ -441,12 +448,15 @@ final class ScrollEdgeBlur: NSView {
             ? contentRect.minY - scrollView.bounds.minY
             : scrollView.bounds.maxY - contentRect.maxY
         var scrollerColumn: CGRect?
-        if let scroller = scrollView.verticalScroller as? ThinScroller {
-            let knob = scrollView.convert(scroller.thinKnobRect, from: scroller)
-            // Only the painted knob needs protection; excluding its full native frame leaves cards with a hard edge.
-            let overlap = contentRect.intersection(CGRect(x: knob.minX - scrollView.bounds.minX, y: contentRect.minY,
-                                                          width: knob.width, height: contentRect.height))
-            if !overlap.isEmpty { scrollerColumn = overlap }
+        if let scroller = scrollView.verticalScroller as? ThinScroller, !scroller.isHidden {
+            let rawKnob = scroller.thinKnobRect
+            if rawKnob.height > 0 {
+                let knob = scrollView.convert(rawKnob, from: scroller)
+                // Only the painted knob needs protection; excluding its full native frame leaves cards with a hard edge.
+                let overlap = contentRect.intersection(CGRect(x: knob.minX - scrollView.bounds.minX, y: contentRect.minY,
+                                                              width: knob.width, height: contentRect.height))
+                if !overlap.isEmpty { scrollerColumn = overlap }
+            }
         }
         let geometry = ScrollEdgeBlurGeometry(
             viewSize: scrollView.bounds.size, contentRect: contentRect, scrollerColumn: scrollerColumn,

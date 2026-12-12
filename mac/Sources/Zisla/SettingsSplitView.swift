@@ -14,9 +14,25 @@ struct SettingsSplitView<Sidebar: View, Detail: View>: NSViewControllerRepresent
     }
 
     func updateNSViewController(_ controller: SettingsSplitViewController, context: Context) {
+        let env = context.environment
+        let sidebarKey = SettingsSplitViewController.SidebarRenderKey(
+            settings: settings,
+            locale: env.locale,
+            layoutDirection: env.layoutDirection,
+            colorScheme: env.colorScheme,
+            isEnabled: env.isEnabled,
+            reduceMotion: env.accessibilityReduceMotion,
+            reduceTransparency: env.accessibilityReduceTransparency,
+            selection: input.selection,
+            settingsQuery: input.settingsQuery,
+            isSidebarVisible: input.isSidebarVisible,
+            visualStyle: env.islandVisualStyle,
+            controlStyle: env.islandControlStyle
+        )
         controller.update(
-            sidebar: AnyView(sidebar().environment(\.self, context.environment)),
-            detail: AnyView(detail().environment(\.self, context.environment)),
+            sidebarKey: sidebarKey,
+            sidebar: { AnyView(sidebar().environment(\.self, env)) },
+            detail: AnyView(detail().environment(\.self, env)),
             settings: settings, locale: context.environment.locale, onNavigate: onNavigate
         )
     }
@@ -41,6 +57,30 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
     private var settings: FeatureSettings
     private var locale: Locale
     private var onNavigate: (Bool) -> Void
+    private var lastSidebarKey: SidebarRenderKey?
+    private var lastToolbarKey: ToolbarRenderKey?
+
+    struct SidebarRenderKey: Equatable {
+        let settings: FeatureSettings
+        let locale: Locale
+        let layoutDirection: LayoutDirection
+        let colorScheme: ColorScheme
+        let isEnabled: Bool
+        let reduceMotion: Bool
+        let reduceTransparency: Bool
+        let selection: SettingsSection
+        let settingsQuery: String
+        let isSidebarVisible: Bool
+        let visualStyle: IslandVisualStyle
+        let controlStyle: IslandControlStyle
+    }
+
+    private struct ToolbarRenderKey: Equatable {
+        let locale: Locale
+        let isSidebarVisible: Bool
+        let canGoBack: Bool
+        let canGoForward: Bool
+    }
 
     init(input: SettingsInput, settings: FeatureSettings, locale: Locale, onNavigate: @escaping (Bool) -> Void) {
         self.input = input
@@ -52,6 +92,9 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
         split.isVertical = true
         split.settingsController = self
         splitView = split
+        // Keep hosting controllers from recomputing split constraints during scroll/background ticks.
+        sidebarHost.sizingOptions = []
+        detailHost.sizingOptions = []
         let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebarHost)
         sidebarItem.minimumThickness = 250
         sidebarItem.titlebarSeparatorStyle = .none
@@ -71,13 +114,26 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
         fatalError("init(coder:) has not been implemented")
     }
 
-    func update(sidebar: AnyView, detail: AnyView, settings: FeatureSettings, locale: Locale, onNavigate: @escaping (Bool) -> Void) {
+    func update(
+        sidebarKey: SidebarRenderKey,
+        sidebar: () -> AnyView,
+        detail: AnyView,
+        settings: FeatureSettings,
+        locale: Locale,
+        onNavigate: @escaping (Bool) -> Void
+    ) {
         self.settings = settings
         self.locale = locale
         self.onNavigate = onNavigate
-        sidebarHost.rootView = sidebar
+        if lastSidebarKey != sidebarKey {
+            lastSidebarKey = sidebarKey
+            sidebarHost.rootView = sidebar()
+        }
         detailHost.rootView = detail
-        splitViewItems[0].isCollapsed = !input.isSidebarVisible
+        let shouldCollapse = !input.isSidebarVisible
+        if splitViewItems[0].isCollapsed != shouldCollapse {
+            splitViewItems[0].isCollapsed = shouldCollapse
+        }
         updateToolbar()
     }
 
@@ -86,6 +142,7 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
         toolbarWindow = window
         window?.toolbar = settingsToolbar
         window?.titlebarSeparatorStyle = .none
+        lastToolbarKey = nil
         updateToolbar()
     }
 
@@ -99,7 +156,9 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
     override func splitViewDidResizeSubviews(_ notification: Notification) {
         super.splitViewDidResizeSubviews(notification)
         let isVisible = !splitViewItems[0].isCollapsed
-        input.isSidebarVisible = isVisible
+        if input.isSidebarVisible != isVisible {
+            input.isSidebarVisible = isVisible
+        }
         updateToolbar()
     }
 
@@ -151,9 +210,19 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
     }
 
     private func updateToolbar() {
+        let canGoBack = input.canNavigate(backward: true, settings: settings)
+        let canGoForward = input.canNavigate(backward: false, settings: settings)
+        let key = ToolbarRenderKey(
+            locale: locale,
+            isSidebarVisible: input.isSidebarVisible,
+            canGoBack: canGoBack,
+            canGoForward: canGoForward
+        )
+        guard lastToolbarKey != key else { return }
+        lastToolbarKey = key
         toolbarWindow?.title = AppLocalization.string("zisla 设置", locale: locale)
-        backButton.isEnabled = input.canNavigate(backward: true, settings: settings)
-        forwardButton.isEnabled = input.canNavigate(backward: false, settings: settings)
+        backButton.isEnabled = canGoBack
+        forwardButton.isEnabled = canGoForward
         for (button, key) in [(backButton, "后退"), (forwardButton, "前进")] {
             let label = AppLocalization.string(key, locale: locale)
             button.toolTip = label
