@@ -94,7 +94,7 @@ public struct NowPlayingSnapshot: Equatable, Sendable {
 
     /// True only when time-synced lyrics need periodic updates during playback.
     public var hasActiveTimedLyrics: Bool {
-        isPlaying && !isVideo && !(lyrics?.lines.isEmpty ?? true)
+        isPlaying && !(lyrics?.lines.isEmpty ?? true)
     }
 
     public func elapsedTime(at date: Date) -> Double? {

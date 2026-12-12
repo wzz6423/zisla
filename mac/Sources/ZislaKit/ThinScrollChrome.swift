@@ -62,17 +62,24 @@ final class ThinScrollChromeHost: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        invalidateCachedScrollView()
         scheduleApply()
     }
 
     override func viewDidMoveToSuperview() {
         super.viewDidMoveToSuperview()
+        invalidateCachedScrollView()
         scheduleApply()
     }
 
     override func layout() {
         super.layout()
         scheduleApply()
+    }
+
+    private func invalidateCachedScrollView() {
+        configuredScrollView = nil
+        styleObservation = nil
     }
 
     func scheduleApply() {

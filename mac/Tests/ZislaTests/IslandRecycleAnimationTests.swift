@@ -65,6 +65,8 @@ struct IslandRecycleAnimationTests {
         #expect(try fixture.alpha(x: 120, y: 130) < 0.05,
                 "Collapsing must fold past the expanded bottom edge at the midpoint")
         #expect(!fixture.window.isVisible)
+        await fixture.releaseGate.release()
+        await fixture.drain()
     }
 
     @Test
@@ -105,6 +107,7 @@ struct IslandRecycleAnimationTests {
     private struct SurfaceHarness: View {
         @ObservedObject var input: Input
         let layoutStyle: IslandLayoutStyle
+        let releaseGate: ReleaseGate
         private let collapsedSize = CGSize(width: 80, height: 24)
         private let expandedSize = CGSize(width: 240, height: 160)
 
@@ -118,7 +121,8 @@ struct IslandRecycleAnimationTests {
                     layoutStyle: layoutStyle,
                     collapsedFrame: CGRect(x: 80, y: 0, width: 80, height: 24),
                     revealAnimation: Animation(FrozenProgress(progress: 0.5)),
-                    recycleAnimation: Animation(FrozenProgress(progress: 0.5))
+                    recycleAnimation: Animation(FrozenProgress(progress: 0.5)),
+                    materialReleaseWait: { await releaseGate.wait() }
                 ) {
                     if !input.isCollapsed {
                         Color(.sRGB, red: 0.2, green: 0.4, blue: 0.9, opacity: 1)
@@ -146,13 +150,14 @@ struct IslandRecycleAnimationTests {
     @MainActor
     private final class SurfaceMotionFixture {
         let input: Input
+        let releaseGate = ReleaseGate()
         let host: NSHostingView<SurfaceHarness>
         let window: NSWindow
 
         init(isCollapsed: Bool, layoutStyle: IslandLayoutStyle, reduceMotion: Bool = false) {
             _ = NSApplication.shared
             input = Input(isCollapsed: isCollapsed, reduceMotion: reduceMotion)
-            host = NSHostingView(rootView: SurfaceHarness(input: input, layoutStyle: layoutStyle))
+            host = NSHostingView(rootView: SurfaceHarness(input: input, layoutStyle: layoutStyle, releaseGate: releaseGate))
             host.sizingOptions = []
             window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 240, height: 160),
                               styleMask: .borderless, backing: .buffered, defer: false)
@@ -160,7 +165,11 @@ struct IslandRecycleAnimationTests {
             window.contentView = host
         }
 
-        func close() { window.contentView = nil; window.close() }
+        func close() {
+            Task { await releaseGate.release() }
+            window.contentView = nil
+            window.close()
+        }
 
         func drain() async {
             for _ in 0..<12 {
@@ -179,6 +188,28 @@ struct IslandRecycleAnimationTests {
             let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
             let bitmapY = host.isFlipped ? y : host.bounds.height - y
             return try #require(bitmap.colorAt(x: Int(x * scale), y: Int(bitmapY * scale))).alphaComponent
+        }
+    }
+
+    private actor ReleaseGate {
+        private var released = false
+        private var waiters: [CheckedContinuation<Void, Never>] = []
+
+        func wait() async {
+            guard !released else { return }
+            await withCheckedContinuation { continuation in
+                waiters.append(continuation)
+            }
+        }
+
+        func release() {
+            guard !released else { return }
+            released = true
+            let pending = waiters
+            waiters.removeAll()
+            for waiter in pending {
+                waiter.resume()
+            }
         }
     }
 }

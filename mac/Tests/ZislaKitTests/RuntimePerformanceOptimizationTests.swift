@@ -84,7 +84,7 @@ struct RuntimePerformanceOptimizationTests {
         #expect(changeCount == countAfterFirstLoad, "Identical energy results must not emit objectWillChange")
     }
 
-    @Test("NowPlayingSnapshot.hasActiveTimedLyrics requires playing audio with timed lyric lines")
+    @Test("NowPlayingSnapshot.hasActiveTimedLyrics requires active playback with timed lyric lines")
     func activeTimedLyricsGate() {
         let timedLyrics = SyncedLyrics(lines: [.init(time: 0, text: "Line 1")])
         let playingWithLyrics = NowPlayingSnapshot(
@@ -97,9 +97,13 @@ struct RuntimePerformanceOptimizationTests {
         paused.isPlaying = false
         #expect(!paused.hasActiveTimedLyrics)
 
-        var video = playingWithLyrics
-        video.isVideo = true
-        #expect(!video.hasActiveTimedLyrics)
+        var videoWithLyrics = playingWithLyrics
+        videoWithLyrics.isVideo = true
+        #expect(videoWithLyrics.hasActiveTimedLyrics)
+
+        var videoWithoutLyrics = videoWithLyrics
+        videoWithoutLyrics.lyrics = nil
+        #expect(!videoWithoutLyrics.hasActiveTimedLyrics)
 
         var noLyrics = playingWithLyrics
         noLyrics.lyrics = nil

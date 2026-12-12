@@ -557,7 +557,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                     self?.noticePresenter?.setExpandedIslandDisplayID(nil)
                     self?.islandClipboardHandoffTask = nil
                 }
-            } else {
+            } else if self?.islandClipboardHandoffTask == nil {
                 self?.noticePresenter?.setExpandedIslandDisplayID(nil)
             }
             if visible {
@@ -1747,10 +1747,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         )
         let renderKey = MergedMonitorRenderKey(rows: rows, style: settings.systemMonitorMenuBarDisplayStyle)
         if lastMergedMonitorRenderKey != renderKey {
-            lastMergedMonitorRenderKey = renderKey
-            let image = SystemMonitorMenuBarImageRenderer.stacked(rows: rows, style: settings.systemMonitorMenuBarDisplayStyle)
-            mergedMonitorStatusItem?.length = (image?.size.width ?? 24) + 2
-            mergedMonitorStatusItem?.button?.image = image
+            if let image = SystemMonitorMenuBarImageRenderer.stacked(rows: rows, style: settings.systemMonitorMenuBarDisplayStyle) {
+                mergedMonitorStatusItem?.length = image.size.width + 2
+                mergedMonitorStatusItem?.button?.image = image
+                lastMergedMonitorRenderKey = renderKey
+            }
         }
         let detailedRows = SystemMonitorCombinedMenuBarPresentation.rows(
             top: settings.systemMonitorMenuBarTopRow,
@@ -1828,14 +1829,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             configuration: settings.systemMonitorMenuBarCombinedIconAppearance
         )
         if lastCombinedMonitorRenderKey != renderKey {
-            lastCombinedMonitorRenderKey = renderKey
-            button.image = SystemMonitorMenuBarImageRenderer.combinedIcon(
+            if let image = SystemMonitorMenuBarImageRenderer.combinedIcon(
                 battery: battery, wifi: combinedIconLevels.wifi, level: level,
                 foreground: usesWhiteForeground ? .white : nil,
                 configuration: settings.systemMonitorMenuBarCombinedIconAppearance,
                 headphones: headphones,
                 headphoneOptions: headphoneOptions
-            )
+            ) {
+                button.image = image
+                lastCombinedMonitorRenderKey = renderKey
+            }
         }
         let wifiValue: String
         switch combinedIconLevels.wifi {

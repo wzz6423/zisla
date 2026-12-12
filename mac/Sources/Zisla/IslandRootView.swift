@@ -25,6 +25,7 @@ struct IslandRootView: View {
     @State private var mailSelection = MailSelection()
     @State private var wasExpanded = false
     @State private var wasCompactSurface = false
+    @State private var lastCompactSurfaceSize: CGSize?
     @State private var recyclingCompactSurfaceSize: CGSize?
     @State private var compactRecycleTask: Task<Void, Never>?
 
@@ -103,7 +104,7 @@ struct IslandRootView: View {
             let renderedSurfaceSize: CGSize = if usesCompactSurface {
                 voiceRecordingGeometry.surfaceSize
             } else if isRecyclingCompactSurface {
-                recyclingCompactSurfaceSize ?? voiceRecordingGeometry.surfaceSize
+                recyclingCompactSurfaceSize ?? lastCompactSurfaceSize ?? voiceRecordingGeometry.surfaceSize
             } else {
                 surfaceSize
             }
@@ -424,21 +425,32 @@ struct IslandRootView: View {
                 wasCompactSurface = newCompact
                 compactRecycleTask?.cancel()
                 compactRecycleTask = nil
-                if !newCompact, oldCompact, isIslandCollapsed, !reduceMotion {
-                    recyclingCompactSurfaceSize = voiceRecordingGeometry.surfaceSize
+                if newCompact {
+                    lastCompactSurfaceSize = voiceRecordingGeometry.surfaceSize
+                    recyclingCompactSurfaceSize = nil
+                } else if oldCompact, isIslandCollapsed, !reduceMotion {
+                    recyclingCompactSurfaceSize = lastCompactSurfaceSize ?? voiceRecordingGeometry.surfaceSize
                     compactRecycleTask = Task { @MainActor in
                         try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
                         guard !Task.isCancelled else { return }
                         recyclingCompactSurfaceSize = nil
                         compactRecycleTask = nil
                     }
-                } else if newCompact || !isIslandCollapsed {
+                } else if !isIslandCollapsed {
                     recyclingCompactSurfaceSize = nil
+                }
+            }
+            .onChange(of: voiceRecordingGeometry.surfaceSize) { _, newSize in
+                if usesCompactSurface {
+                    lastCompactSurfaceSize = newSize
                 }
             }
             .onAppear {
                 wasExpanded = !isIslandCollapsed
                 wasCompactSurface = usesCompactSurface
+                if usesCompactSurface {
+                    lastCompactSurfaceSize = voiceRecordingGeometry.surfaceSize
+                }
             }
             .onDisappear {
                 compactRecycleTask?.cancel()

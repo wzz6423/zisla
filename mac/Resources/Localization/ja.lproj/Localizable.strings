@@ -4170,3 +4170,5 @@
 "第 %ld 页，共 %ld 页" = "%ld / %ld ページ";
 "重启以完成升级" = "再起動してアップデートを完了";
 "录制 Zisla 灵动岛" = "Zisla ダイナミックアイランドを収録";
+"给项目点 Star" = "GitHub で Star";
+"觉得好用？在 GitHub 为 zisla 点个 Star 支持一下" = "zisla を気に入ったら GitHub で Star を付けて応援してください";

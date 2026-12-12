@@ -28,7 +28,7 @@ kept unchanged and rendered as a template to adapt to the compact island surface
 and logos remain trademarks of their respective owners.
 
 `copilot.svg` is the GitHub Copilot Codicon distributed with VS Code under the MIT License.
-`github-mark.svg` is GitHub's official mark from `primer/octicons`, distributed under the MIT License.
+`github-mark.svg` is GitHub's mark from `simple-icons/simple-icons`, distributed under CC0-1.0.
 `kimi.png` is the official Kimi Code extension icon published by Moonshot AI on Open VSX.
 `deepseek.svg` is from `simple-icons/simple-icons`, distributed under CC0-1.0.
 
