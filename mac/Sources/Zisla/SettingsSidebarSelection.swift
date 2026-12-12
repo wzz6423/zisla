@@ -58,7 +58,7 @@ struct SettingsSelectionGlass<ShapeType: Shape>: View {
             } else if visualStyle == .transparent, #available(macOS 26, *) {
                 Color.clear.glassEffect(.regular.interactive(!reduceMotion), in: shape)
             } else {
-                shape.fill(.thinMaterial)
+                shape.fill(Color.fillControl)
             }
             if let glowColor {
                 RadialGradient(

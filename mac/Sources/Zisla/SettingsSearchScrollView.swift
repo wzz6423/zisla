@@ -24,9 +24,11 @@ extension EnvironmentValues {
 enum SettingsScrollTopRecede {
     static let coordinateSpaceName = "settings-scroll-viewport"
     static let defaultTopZone: CGFloat = 76
+    static let defaultBottomZone: CGFloat = 76
     static let headingTopZone: CGFloat = 24
     static let defaultExitMargin: CGFloat = 24
     static let defaultMinimumScale: CGFloat = 0.93
+    static let defaultMaximumScale: CGFloat = 1.03
 
     nonisolated static func scale(
         minY: CGFloat,
@@ -34,16 +36,50 @@ enum SettingsScrollTopRecede {
         exitMargin: CGFloat = defaultExitMargin,
         minimumScale: CGFloat = defaultMinimumScale
     ) -> CGFloat {
-        guard minY < topZone else { return 1 }
-        let span = max(1, topZone + exitMargin)
-        let progress = min(1, max(0, (topZone - minY) / span))
-        let eased = progress * progress
-        return 1 - (1 - minimumScale) * eased
+        scale(
+            minY: minY,
+            maxY: minY,
+            viewportHeight: nil,
+            topZone: topZone,
+            bottomZone: 0,
+            exitMargin: exitMargin,
+            minimumScale: minimumScale,
+            maximumScale: 1
+        )
+    }
+
+    nonisolated static func scale(
+        minY: CGFloat,
+        maxY: CGFloat,
+        viewportHeight: CGFloat?,
+        topZone: CGFloat = defaultTopZone,
+        bottomZone: CGFloat = defaultBottomZone,
+        exitMargin: CGFloat = defaultExitMargin,
+        minimumScale: CGFloat = defaultMinimumScale,
+        maximumScale: CGFloat = defaultMaximumScale
+    ) -> CGFloat {
+        if topZone > 0, minY < topZone {
+            let span = max(1, topZone + exitMargin)
+            let progress = min(1, max(0, (topZone - minY) / span))
+            let eased = progress * progress
+            return 1 - (1 - minimumScale) * eased
+        }
+        if bottomZone > 0, let viewportHeight, viewportHeight > 0 {
+            let bottomStart = viewportHeight - bottomZone
+            if maxY > bottomStart {
+                let span = max(1, bottomZone + exitMargin)
+                let progress = min(1, max(0, (maxY - bottomStart) / span))
+                let eased = progress * progress
+                return 1 + (maximumScale - 1) * eased
+            }
+        }
+        return 1
     }
 }
 
 private struct SettingsScrollTopRecedeModifier: ViewModifier {
     let topZone: CGFloat
+    let bottomZone: CGFloat
     let exitMargin: CGFloat
     let anchor: UnitPoint
     @Environment(\.settingsScrollTopRecedeEnabled) private var isEnabled
@@ -52,17 +88,22 @@ private struct SettingsScrollTopRecedeModifier: ViewModifier {
     func body(content: Content) -> some View {
         let active = isEnabled && !reduceMotion
         let zone = topZone
+        let bottom = bottomZone
         let margin = exitMargin
         let scaleAnchor = anchor
         content.visualEffect { effect, proxy in
-            let factor: CGFloat = if active {
-                SettingsScrollTopRecede.scale(
-                    minY: proxy.frame(in: .named(SettingsScrollTopRecede.coordinateSpaceName)).minY,
+            var factor: CGFloat = 1
+            if active {
+                let frame = proxy.frame(in: .named(SettingsScrollTopRecede.coordinateSpaceName))
+                let viewportHeight = proxy.bounds(of: .named(SettingsScrollTopRecede.coordinateSpaceName))?.height
+                factor = SettingsScrollTopRecede.scale(
+                    minY: frame.minY,
+                    maxY: frame.maxY,
+                    viewportHeight: viewportHeight,
                     topZone: zone,
+                    bottomZone: bottom,
                     exitMargin: margin
                 )
-            } else {
-                1
             }
             return effect.scaleEffect(factor, anchor: scaleAnchor)
         }
@@ -104,10 +145,11 @@ extension View {
 
     func settingsScrollTopRecede(
         topZone: CGFloat = SettingsScrollTopRecede.defaultTopZone,
+        bottomZone: CGFloat = SettingsScrollTopRecede.defaultBottomZone,
         exitMargin: CGFloat = SettingsScrollTopRecede.defaultExitMargin,
         anchor: UnitPoint = .center
     ) -> some View {
-        modifier(SettingsScrollTopRecedeModifier(topZone: topZone, exitMargin: exitMargin, anchor: anchor))
+        modifier(SettingsScrollTopRecedeModifier(topZone: topZone, bottomZone: bottomZone, exitMargin: exitMargin, anchor: anchor))
     }
 }
 

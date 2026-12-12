@@ -769,6 +769,16 @@ struct SettingsNavigationTests {
         #expect(atTopEdge > exited)
         #expect(abs(exited - SettingsScrollTopRecede.defaultMinimumScale) < 0.0001)
         #expect(abs(farPast - SettingsScrollTopRecede.defaultMinimumScale) < 0.0001)
+
+        let viewportHeight: CGFloat = 500
+        let middle = SettingsScrollTopRecede.scale(minY: 200, maxY: 256, viewportHeight: viewportHeight)
+        let nearBottom = SettingsScrollTopRecede.scale(minY: 420, maxY: 476, viewportHeight: viewportHeight)
+        let atBottomEdge = SettingsScrollTopRecede.scale(minY: 460, maxY: 500, viewportHeight: viewportHeight)
+        let pastBottom = SettingsScrollTopRecede.scale(minY: 490, maxY: 540, viewportHeight: viewportHeight)
+        #expect(middle == 1)
+        #expect(nearBottom > 1 && nearBottom < atBottomEdge)
+        #expect(atBottomEdge < pastBottom)
+        #expect(abs(pastBottom - SettingsScrollTopRecede.defaultMaximumScale) < 0.0001)
     }
 
     private static var settingsViewSourceURL: URL {

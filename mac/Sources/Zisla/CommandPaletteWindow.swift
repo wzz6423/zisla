@@ -68,6 +68,7 @@ struct CommandPaletteView: View {
                 content
             }
         }
+        .environment(\.islandVisualStyle, visualStyle)
         .environment(\.colorScheme, .dark)
         .onAppear { focusedField = preferredFocus }
         .onChange(of: preferredFocus) { _, field in focusedField = field }

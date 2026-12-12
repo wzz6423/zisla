@@ -24,6 +24,9 @@ struct IslandRootView: View {
     @StateObject private var historyPanelPresentation = SystemMetricsHistoryPanelPresentationState()
     @State private var mailSelection = MailSelection()
     @State private var wasExpanded = false
+    @State private var wasCompactSurface = false
+    @State private var recyclingCompactSurfaceSize: CGSize?
+    @State private var compactRecycleTask: Task<Void, Never>?
 
     private var islandLayoutStyle: IslandLayoutStyle {
         model.islandScreenLayout?.style ?? settingsStore.settings.islandLayoutStyle
@@ -95,9 +98,24 @@ struct IslandRootView: View {
                 availableSize: surfaceSize,
                 edge: model.islandEdge
             )
-            let renderedSurfaceSize = usesCompactSurface
-                ? voiceRecordingGeometry.surfaceSize
-                : surfaceSize
+            let isRecyclingCompactSurface = isIslandCollapsed && !usesCompactSurface
+                && !reduceMotion && (wasCompactSurface || recyclingCompactSurfaceSize != nil)
+            let renderedSurfaceSize: CGSize = if usesCompactSurface {
+                voiceRecordingGeometry.surfaceSize
+            } else if isRecyclingCompactSurface {
+                recyclingCompactSurfaceSize ?? voiceRecordingGeometry.surfaceSize
+            } else {
+                surfaceSize
+            }
+            let surfacePlacementAnimation: Animation? = if !isIslandCollapsed {
+                wasCompactSurface
+                    ? ZislaMotion.islandReveal
+                    : (wasExpanded ? ZislaMotion.surfaceResize : nil)
+            } else if usesCompactSurface && wasExpanded {
+                ZislaMotion.islandRecycle
+            } else {
+                nil
+            }
 
             ZStack(alignment: .top) {
                 if showsTransferHints {
@@ -354,10 +372,7 @@ struct IslandRootView: View {
                     panelSize: panelSize,
                     alignment: islandContainerAlignment,
                     offsetX: notchCenterOffsetX,
-                    // Animate resizes when already expanded (module switches, or collapsing into
-                    // an active compact notice), while keeping collapsed-to-compact and
-                    // compact-to-expanded transitions single-stage.
-                    animation: (wasExpanded && (!isIslandCollapsed || usesCompactSurface)) ? ZislaMotion.surfaceResize : nil
+                    animation: surfacePlacementAnimation
                 ))
                 .environment(\.colorScheme, .dark)
                 .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
@@ -405,6 +420,30 @@ struct IslandRootView: View {
                 alignment: islandSurfaceAlignment
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: islandContainerAlignment)
+            .onChange(of: usesCompactSurface) { oldCompact, newCompact in
+                wasCompactSurface = newCompact
+                compactRecycleTask?.cancel()
+                compactRecycleTask = nil
+                if !newCompact, oldCompact, isIslandCollapsed, !reduceMotion {
+                    recyclingCompactSurfaceSize = voiceRecordingGeometry.surfaceSize
+                    compactRecycleTask = Task { @MainActor in
+                        try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
+                        guard !Task.isCancelled else { return }
+                        recyclingCompactSurfaceSize = nil
+                        compactRecycleTask = nil
+                    }
+                } else if newCompact || !isIslandCollapsed {
+                    recyclingCompactSurfaceSize = nil
+                }
+            }
+            .onAppear {
+                wasExpanded = !isIslandCollapsed
+                wasCompactSurface = usesCompactSurface
+            }
+            .onDisappear {
+                compactRecycleTask?.cancel()
+                compactRecycleTask = nil
+            }
         }
         .background(
             SystemCleanupPanelPresenter(
@@ -421,11 +460,13 @@ struct IslandRootView: View {
         .clipped()
         .ignoresSafeArea(edges: .top)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: showsTransferHints)
-        .onAppear {
-            wasExpanded = !isIslandCollapsed
-        }
         .onChange(of: isIslandCollapsed) { _, collapsed in
             wasExpanded = !collapsed
+            if !collapsed {
+                compactRecycleTask?.cancel()
+                compactRecycleTask = nil
+                recyclingCompactSurfaceSize = nil
+            }
         }
     }
 

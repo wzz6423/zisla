@@ -293,6 +293,7 @@ struct SettingsSidebar: View {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var focusPulse = SettingsSidebarFocusPulse()
+    @State private var hasScrolledSidebar = false
 
     private struct SelectionBounds: PreferenceKey {
         static var defaultValue: Anchor<CGRect>? { nil }
@@ -322,6 +323,11 @@ struct SettingsSidebar: View {
                                     .padding(.bottom, 2)
                                     .blur(radius: raised ? 1.6 : 0)
                                     .opacity(raised ? 0.56 : 1)
+                                    .settingsScrollTopRecede(
+                                        topZone: hasScrolledSidebar ? 52 : 0,
+                                        bottomZone: 56,
+                                        anchor: .leading
+                                    )
                                 ForEach(sections) { section in
                                     sidebarButton(section, depth: focus.depth(of: section))
                                 }
@@ -334,15 +340,21 @@ struct SettingsSidebar: View {
                 .background(
                     SidebarDocumentWidth(scrollersHidden: raised) { offset in
                         focusPulse.observeScrollOffset(offset)
+                        let scrolled = offset > 0.5
+                        if hasScrolledSidebar != scrolled {
+                            hasScrolledSidebar = scrolled
+                        }
                     }
                     .frame(width: 0, height: 0)
                 )
                 .animation(reduceMotion ? nil : .smooth(duration: raised ? 0.18 : 0.36), value: raised)
             }
             .coordinateSpace(name: "settings-sidebar-scroll")
+            .coordinateSpace(name: SettingsScrollTopRecede.coordinateSpaceName)
             .scrollIndicators(.visible)
             .thinScrollChrome(visibleWhenScrollable: true, scrollerStyle: .overlay, softensEdges: true)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .environment(\.settingsScrollTopRecedeEnabled, true)
             .backgroundPreferenceValue(SelectionBounds.self) { anchor in
                 if raised, let anchor {
                     GeometryReader { geometry in
@@ -383,7 +395,7 @@ struct SettingsSidebar: View {
                             .fitsSingleLine(0.7)
                     }
                     .padding(.trailing, 7)
-                    .background(Color.fillControl)
+                    .background { ControlGlassBackground(isCapsule: true) }
                     .clipShape(Capsule())
                     .contentShape(Capsule())
                 }
@@ -423,6 +435,11 @@ struct SettingsSidebar: View {
             .frame(minHeight: 38)
             .contentShape(Rectangle())
             .skeuomorphicHoverGroup()
+            .settingsScrollTopRecede(
+                topZone: hasScrolledSidebar ? 52 : 0,
+                bottomZone: 56,
+                anchor: .leading
+            )
         }
         .buttonStyle(PressableStyle(hoverScale: 1.018, pressedScale: 0.965))
         .foregroundStyle(selected ? Color.accentColor : Color.primary)

@@ -768,7 +768,7 @@ struct SystemMonitorMiniActionButton: View {
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(Color.fillControl, in: Capsule())
+            .background { ControlGlassBackground(isCapsule: true) }
             .clipShape(Capsule())
         }
         .buttonStyle(IslandPlainButtonStyle())
@@ -1053,7 +1053,7 @@ struct MechanicalCircularActionButton: View {
                     size: 15
                 )
                 .frame(width: 24, height: 24)
-                .background(Color.fillControl, in: Circle())
+                .background { ControlGlassBackground(isCapsule: true) }
                 .clipShape(Circle())
                 .contentShape(Circle())
             }
