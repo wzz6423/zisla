@@ -763,6 +763,7 @@ final class SideNoticePresenter {
             contentView: hostingView,
             frame: CGRect(x: 0, y: 0, width: 240, height: 34)
         )
+        panel.isDynamicIsland = true
         SkyLightOperator.shared.delegateWindow(panel)
         panels.compactBar = panel
         return panel

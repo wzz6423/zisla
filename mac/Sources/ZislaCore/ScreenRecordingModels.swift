@@ -78,13 +78,14 @@ public struct RecordingCaptureConfiguration: Equatable, Sendable {
     public var voiceEffects: RecordingVoiceEffects
     public var monitorMicrophone: Bool
     public var preservesHDR: Bool
+    public var includesIsland: Bool
 
     public init(mode: RecordingCaptureMode = .display, sourceID: UInt32 = 0,
                 region: RecordingRect? = nil, systemAudio: Bool = true,
                 microphone: Bool = false, camera: Bool = false,
                 microphoneID: String? = nil, cameraID: String? = nil, frameRate: Int = 30,
                 portraitEffects: RecordingPortraitEffects = .init(), voiceEffects: RecordingVoiceEffects = .init(),
-                monitorMicrophone: Bool = false, preservesHDR: Bool = false) {
+                monitorMicrophone: Bool = false, preservesHDR: Bool = false, includesIsland: Bool = false) {
         self.mode = mode
         self.sourceID = sourceID
         self.region = region
@@ -98,6 +99,7 @@ public struct RecordingCaptureConfiguration: Equatable, Sendable {
         self.voiceEffects = voiceEffects
         self.monitorMicrophone = monitorMicrophone
         self.preservesHDR = preservesHDR
+        self.includesIsland = includesIsland
     }
 }
 

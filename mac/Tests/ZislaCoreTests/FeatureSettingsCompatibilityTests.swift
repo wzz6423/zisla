@@ -18,6 +18,20 @@ struct FeatureSettingsCompatibilityTests {
         }
     }
 
+    @Test func screenRecordingIncludesIslandDefaultsOffAndRoundTrips() throws {
+        #expect(!FeatureSettings.default.screenRecordingIncludesIsland)
+        let decoder = JSONDecoder()
+        for json in ["{}", #"{"screenRecordingEnabled":true}"#, #"{"screenRecordingIncludesIsland":null}"#] {
+            let legacy = try decoder.decode(FeatureSettings.self, from: Data(json.utf8))
+            #expect(!legacy.screenRecordingIncludesIsland)
+        }
+        for includesIsland in [false, true] {
+            let explicit = FeatureSettings(screenRecordingIncludesIsland: includesIsland)
+            let restored = try decoder.decode(FeatureSettings.self, from: JSONEncoder().encode(explicit))
+            #expect(restored.screenRecordingIncludesIsland == includesIsland)
+        }
+    }
+
     @Test(arguments: [false, true], [false, true])
     func legacyBatteryChoiceDoesNotOverrideTheSystemMonitorToggle(systemEnabled: Bool, batteryEnabled: Bool) throws {
         let data = try JSONSerialization.data(withJSONObject: [

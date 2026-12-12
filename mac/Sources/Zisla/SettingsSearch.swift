@@ -238,6 +238,7 @@ enum SettingsSearchIndex {
         entry(.screenshot, "截图快捷键", anchor: .row("截图快捷键"), keywords: ["输入监控"])
         rows(.screenshot, ["钉图快捷键", "长截图", "智能框选", "显示钉图控制条", "鼠标操作", "触控板手势", "允许继续编辑暂存截图"])
         rows(.screenshot, ScreenshotTool.allCases.map(\.title))
+        entry(.recording, "录制 Zisla 灵动岛", anchor: .row("录制 Zisla 灵动岛"), keywords: ["灵动岛"])
         rows(.recording, RecordingShortcutAction.allCases.map(\.title))
         rows(.recording, ["恢复默认快捷键"])
 

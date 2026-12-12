@@ -6,6 +6,7 @@ import Combine
 import Foundation
 import Testing
 import ZislaCore
+import ZislaKit
 
 @testable import Zisla
 
@@ -1325,6 +1326,102 @@ struct ScreenRecordingCaptureTests {
                                           sampleCount: 480, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
                                           sampleSizeEntryCount: 1, sampleSizeArray: &sampleSize, sampleBufferOut: &sample) == noErr)
         return ScreenRecordingCaptureSample(buffer: try #require(sample), kind: kind, hostTime: time)
+    }
+
+    @Test
+    func exceptedWindowIDsIncludeOnlyDynamicIslandPanelsWhenEnabled() {
+        let islandPanel = IslandPanel(contentView: NSView(), frame: CGRect(x: 0, y: 0, width: 120, height: 32))
+        islandPanel.isDynamicIsland = true
+        let nonIslandPanel = IslandPanel(contentView: NSView(), frame: CGRect(x: 0, y: 0, width: 120, height: 32))
+        let regularWindow = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 200, height: 120),
+                                     styleMask: [.titled], backing: .buffered, defer: false)
+        regularWindow.isReleasedWhenClosed = false
+        defer {
+            islandPanel.close()
+            nonIslandPanel.close()
+            regularWindow.close()
+        }
+        let windows: [NSWindow] = [islandPanel, nonIslandPanel, regularWindow]
+        #expect(ScreenRecordingNativeCapture.exceptedWindowIDs(includesIsland: false, windows: windows).isEmpty)
+        #expect(ScreenRecordingNativeCapture.exceptedWindowIDs(includesIsland: true, windows: windows) == [
+            CGWindowID(islandPanel.windowNumber),
+        ])
+    }
+
+    @Test
+    func islandWindowFactoriesMarkOnlyDynamicIslandSurfaces() {
+        let clipboardPanel = ClipboardAssistantController.makeWindow(
+            contentView: NSView(),
+            frame: CGRect(x: 0, y: 0, width: 200, height: 36)
+        )
+        let notePanel = ContextNoteController.makeWindow(
+            contentView: NSView(),
+            frame: CGRect(x: 0, y: 0, width: 220, height: 80),
+            fieldEditor: ContextNoteFieldEditor()
+        )
+        let shakePanel = FileShelfShakeController.makeWindow(
+            contentView: NSView(),
+            frame: CGRect(x: 0, y: 0, width: 180, height: 120)
+        )
+        defer {
+            clipboardPanel.close()
+            notePanel.close()
+            shakePanel.close()
+        }
+        #expect(clipboardPanel.isDynamicIsland)
+        #expect(!notePanel.isDynamicIsland)
+        #expect(!shakePanel.isDynamicIsland)
+    }
+
+    @Test
+    func studioModelSyncsIncludesIslandBidirectionallyWithSettingsStore() throws {
+        let suiteName = "dev.wzz.zisla.tests.recording-island.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = FeatureSettingsStore(defaults: defaults)
+        store.settings.screenRecordingIncludesIsland = true
+
+        let system = CaptureTestSystem()
+        let model = ScreenRecordingStudioModel(
+            capture: ScreenRecordingService(dependencies: system.dependencies()),
+            settingsStore: store
+        )
+        defer { model.shutdown() }
+
+        #expect(model.configuration.includesIsland)
+        store.settings.screenRecordingIncludesIsland = false
+        #expect(!model.configuration.includesIsland)
+        model.configuration.includesIsland = true
+        #expect(store.settings.screenRecordingIncludesIsland)
+    }
+
+    @Test
+    func dynamicIslandPanelNotificationPostsOnlyForDynamicIslandPanels() {
+        let islandPanel = IslandPanel(contentView: NSView(), frame: CGRect(x: -10_000, y: -10_000, width: 80, height: 24))
+        islandPanel.isDynamicIsland = true
+        let nonIslandPanel = IslandPanel(contentView: NSView(), frame: CGRect(x: -10_000, y: -10_000, width: 80, height: 24))
+        defer {
+            islandPanel.close()
+            nonIslandPanel.close()
+        }
+        var notified: [ObjectIdentifier] = []
+        let observer = NotificationCenter.default.addObserver(
+            forName: IslandPanel.didOrderFrontNotification,
+            object: nil,
+            queue: nil
+        ) { notification in
+            let identifier = (notification.object as? IslandPanel).map(ObjectIdentifier.init)
+            MainActor.assumeIsolated {
+                if let identifier {
+                    notified.append(identifier)
+                }
+            }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        nonIslandPanel.orderFrontRegardless()
+        #expect(notified.isEmpty)
+        islandPanel.orderFrontRegardless()
+        #expect(notified == [ObjectIdentifier(islandPanel)])
     }
 }
 

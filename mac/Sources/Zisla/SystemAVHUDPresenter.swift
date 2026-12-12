@@ -70,6 +70,7 @@ final class SystemAVHUDPresenter {
             let host = NSHostingView(rootView: root)
             host.sizingOptions = []
             let panel = IslandPanel(contentView: host, frame: frame)
+            panel.isDynamicIsland = true
             panel.avoidsAppActivation = true
             panel.ignoresMouseEvents = true
             panel.level = NSWindow.Level(rawValue: IslandPanel.onTopLevel.rawValue + 1)

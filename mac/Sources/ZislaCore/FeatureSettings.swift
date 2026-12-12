@@ -1040,6 +1040,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
     /// Whether the pinned screenshot shows its bottom control bar.
     public var screenshotPinnedToolbarVisible: Bool
     public var screenRecordingEnabled: Bool
+    public var screenRecordingIncludesIsland: Bool
     public var screenRecordingHotkeys: [String: VoiceInputHotkeyPreset]
     /// Whether the integrated keyboard sounds are enabled.
     public var keyboardEnabled: Bool
@@ -1213,6 +1214,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         screenshotToolHotkeys: [String: VoiceInputHotkeyPreset] = ScreenshotHotkeyDefaults.tools,
         screenshotPinnedToolbarVisible: Bool = true,
         screenRecordingEnabled: Bool = true,
+        screenRecordingIncludesIsland: Bool = false,
         screenRecordingHotkeys: [String: VoiceInputHotkeyPreset] = [:],
         keyboardEnabled: Bool = true,
         keyboardSelectedProfileID: String = "holypanda",
@@ -1402,6 +1404,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         self.screenshotToolHotkeys = screenshotToolHotkeys.filter { ScreenshotHotkeyDefaults.tools[$0.key] != nil }
         self.screenshotPinnedToolbarVisible = screenshotPinnedToolbarVisible
         self.screenRecordingEnabled = screenRecordingEnabled
+        self.screenRecordingIncludesIsland = screenRecordingIncludesIsland
         self.screenRecordingHotkeys = screenRecordingHotkeys
         self.keyboardEnabled = keyboardEnabled
         self.keyboardSelectedProfileID = keyboardSelectedProfileID
@@ -1610,6 +1613,7 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         case screenshotToolHotkeys
         case screenshotPinnedToolbarVisible
         case screenRecordingEnabled
+        case screenRecordingIncludesIsland
         case screenRecordingHotkeys
         case keyboardEnabled
         case keyboardSelectedProfileID
@@ -2094,6 +2098,10 @@ public struct FeatureSettings: Codable, Equatable, Sendable {
         ) ?? defaults.screenshotEnabled
         screenRecordingEnabled = try container.decodeIfPresent(Bool.self, forKey: .screenRecordingEnabled)
             ?? defaults.screenRecordingEnabled
+        screenRecordingIncludesIsland = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .screenRecordingIncludesIsland
+        ) ?? defaults.screenRecordingIncludesIsland
         let decodedRecordingHotkeys = try container.decodeIfPresent(
             [String: VoiceInputHotkeyPreset].self, forKey: .screenRecordingHotkeys
         ) ?? defaults.screenRecordingHotkeys

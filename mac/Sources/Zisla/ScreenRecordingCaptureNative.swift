@@ -5,6 +5,7 @@ import CoreVideo
 import CoreImage
 import ScreenCaptureKit
 import ZislaCore
+import ZislaKit
 
 @MainActor
 final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
@@ -26,11 +27,23 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
     private var width = 0
     private var height = 0
     private var onMonitoringFailure: @Sendable (Error) -> Void = { _ in }
+    private var displayStream: SCStream?
+    private var captureDisplayID: CGDirectDisplayID?
+    private var exceptedIslandWindowIDs: Set<CGWindowID> = []
+    private nonisolated(unsafe) var islandWindowObserver: NSObjectProtocol?
+    private var filterUpdateTask: Task<Void, Never>?
+    private var filterUpdatePending = false
 
     init(configuration: RecordingCaptureConfiguration, directory: URL, onFailure: @escaping @Sendable (Error) -> Void) {
         self.configuration = configuration
         self.directory = directory
         self.onFailure = onFailure
+    }
+
+    deinit {
+        if let observer = islandWindowObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
     }
 
     static func sources() async throws -> [RecordingCaptureSource] {
@@ -180,7 +193,10 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
     }
 
     private func prepareAndStart() async throws -> Double {
-        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: configuration.mode != .window)
+        let content = try await SCShareableContent.excludingDesktopWindows(
+            false,
+            onScreenWindowsOnly: configuration.mode != .window && !configuration.includesIsland
+        )
         try requireActive()
         let filter: SCContentFilter
         let captureFrame: CGRect
@@ -191,9 +207,15 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
             guard let display = content.displays.first(where: { $0.displayID == configuration.sourceID }) else {
                 throw ScreenRecordingCaptureError.invalidSource
             }
-            filter = SCContentFilter(display: display,
-                                     excludingApplications: content.applications.filter { $0.processID == getpid() },
-                                     exceptingWindows: [])
+            let built = Self.displayFilter(
+                for: display,
+                content: content,
+                includesIsland: configuration.includesIsland,
+                windows: NSApp?.windows ?? []
+            )
+            filter = built.filter
+            exceptedIslandWindowIDs = built.exceptedWindowIDs
+            captureDisplayID = display.displayID
             if configuration.mode == .region {
                 guard let region = configuration.region else { throw ScreenRecordingCaptureError.invalidRegion }
                 captureFrame = try ScreenRecordingCaptureGeometry.region(region, in: display.frame)
@@ -207,6 +229,8 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
             filter = SCContentFilter(desktopIndependentWindow: window)
             captureFrame = window.frame
             sourceRect = nil
+            exceptedIslandWindowIDs = []
+            captureDisplayID = nil
             systemAudioDisplay = configuration.systemAudio ? content.displays.max(by: {
                 $0.frame.intersection(window.frame).size.area < $1.frame.intersection(window.frame).size.area
             }) : nil
@@ -229,6 +253,7 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
         streamConfiguration.capturesAudio = configuration.systemAudio && systemAudioDisplay == nil
         if let sourceRect { streamConfiguration.sourceRect = sourceRect }
         let stream = SCStream(filter: filter, configuration: streamConfiguration, delegate: bridge)
+        displayStream = configuration.mode == .window ? nil : stream
         try stream.addStreamOutput(bridge, type: .screen, sampleHandlerQueue: bridge.sampleQueue)
         if streamConfiguration.capturesAudio {
             try stream.addStreamOutput(bridge, type: .audio, sampleHandlerQueue: bridge.sampleQueue)
@@ -255,6 +280,12 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
             runningStreams.append(stream)
             try requireActive()
         }
+        if configuration.mode != .window && configuration.includesIsland {
+            startObservingDynamicIslandWindows()
+            if !Self.dynamicIslandWindowIDs(in: NSApp?.windows ?? []).isSubset(of: exceptedIslandWindowIDs) {
+                scheduleIslandFilterUpdate()
+            }
+        }
         let epoch = try await writer.waitForFirstFrame()
         try requireActive()
         let pointer = ScreenRecordingCapturePointer(frame: captureFrame, windowID: configuration.mode == .window ? configuration.sourceID : nil,
@@ -270,6 +301,16 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
     }
 
     private func stopInputs() async -> Error? {
+        if let observer = islandWindowObserver {
+            NotificationCenter.default.removeObserver(observer)
+            islandWindowObserver = nil
+        }
+        filterUpdatePending = false
+        filterUpdateTask?.cancel()
+        filterUpdateTask = nil
+        displayStream = nil
+        captureDisplayID = nil
+        exceptedIslandWindowIDs.removeAll()
         bridge?.deactivate()
         let inputs = runningStreams
         runningStreams.removeAll()
@@ -281,6 +322,90 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
         await hardware?.stop()
         await camera?.stop()
         return error
+    }
+
+    static func dynamicIslandWindowIDs(in windows: [NSWindow]) -> Set<CGWindowID> {
+        Set(windows.compactMap { window in
+            guard let panel = window as? IslandPanel, panel.isDynamicIsland, window.windowNumber > 0 else {
+                return nil
+            }
+            return CGWindowID(window.windowNumber)
+        })
+    }
+
+    static func exceptedWindowIDs(includesIsland: Bool, windows: [NSWindow]) -> Set<CGWindowID> {
+        includesIsland ? dynamicIslandWindowIDs(in: windows) : []
+    }
+
+    private static func displayFilter(
+        for display: SCDisplay,
+        content: SCShareableContent,
+        includesIsland: Bool,
+        windows: [NSWindow]
+    ) -> (filter: SCContentFilter, exceptedWindowIDs: Set<CGWindowID>) {
+        let excludedApplications = content.applications.filter { $0.processID == getpid() }
+        let targetIDs = exceptedWindowIDs(includesIsland: includesIsland, windows: windows)
+        let exceptingWindows = targetIDs.isEmpty
+            ? []
+            : content.windows.filter { targetIDs.contains($0.windowID) }
+        let filter = SCContentFilter(
+            display: display,
+            excludingApplications: excludedApplications,
+            exceptingWindows: exceptingWindows
+        )
+        return (filter, Set(exceptingWindows.map(\.windowID)))
+    }
+
+    private func startObservingDynamicIslandWindows() {
+        guard islandWindowObserver == nil else { return }
+        islandWindowObserver = NotificationCenter.default.addObserver(
+            forName: IslandPanel.didOrderFrontNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let panel = notification.object as? IslandPanel
+            Task { @MainActor [weak self, weak panel] in
+                guard let self, let panel, panel.isDynamicIsland, panel.windowNumber > 0 else { return }
+                let windowID = CGWindowID(panel.windowNumber)
+                guard !self.exceptedIslandWindowIDs.contains(windowID) else { return }
+                self.scheduleIslandFilterUpdate()
+            }
+        }
+    }
+
+    private func scheduleIslandFilterUpdate() {
+        guard !cancelled, configuration.includesIsland, displayStream != nil, captureDisplayID != nil else { return }
+        if filterUpdateTask != nil {
+            filterUpdatePending = true
+            return
+        }
+        filterUpdateTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.filterUpdateTask = nil }
+            repeat {
+                self.filterUpdatePending = false
+                guard !self.cancelled, !Task.isCancelled,
+                      let stream = self.displayStream,
+                      let displayID = self.captureDisplayID else { return }
+                do {
+                    let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+                    guard !self.cancelled, !Task.isCancelled, self.displayStream === stream,
+                          let display = content.displays.first(where: { $0.displayID == displayID }) else { return }
+                    let built = Self.displayFilter(
+                        for: display,
+                        content: content,
+                        includesIsland: true,
+                        windows: NSApp?.windows ?? []
+                    )
+                    guard built.exceptedWindowIDs != self.exceptedIslandWindowIDs else { continue }
+                    try await stream.updateContentFilter(built.filter)
+                    guard !self.cancelled, !Task.isCancelled, self.displayStream === stream else { return }
+                    self.exceptedIslandWindowIDs = built.exceptedWindowIDs
+                } catch {
+                    if Task.isCancelled || self.cancelled { return }
+                }
+            } while self.filterUpdatePending
+        }
     }
 
     static func streamConfiguration(width: Int, height: Int, frameRate: Int, includeHDR: Bool = false) -> SCStreamConfiguration {

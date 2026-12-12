@@ -413,6 +413,8 @@ struct ScreenRecordingCaptureBar: View {
             Picker(AppLocalization.text("帧率"), selection: $model.configuration.frameRate) {
                 ForEach([30, 60], id: \.self) { rate in Text("\(rate) FPS").tag(rate) }
             }
+            Toggle(AppLocalization.text("录制 Zisla 灵动岛"), isOn: $model.configuration.includesIsland)
+                .accessibilityIdentifier("screenRecording.includesIsland")
             Divider()
             Button(AppLocalization.text("刷新来源")) { Task { await model.loadSources() } }
                 .accessibilityIdentifier("screenRecording.refreshCaptureSources")
