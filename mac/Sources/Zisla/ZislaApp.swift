@@ -548,11 +548,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 model.islandDidReexpand()
                 self?.noticePresenter?.setExpandedIslandDisplayID(model.islandScreenLayout?.displayID)
             } else if wasVisible {
-                // Dismiss any expanded-island bottom bar notice so collapsing plays the normal
-                // recycle fold instead of snapping straight into a compact transient notice.
-                if model.transientMessage != nil {
-                    model.transientMessage = nil
-                }
                 model.islandDidBeginRecycling()
                 self?.islandClipboardHandoffTask?.cancel()
                 self?.islandClipboardHandoffTask = Task { @MainActor [weak self] in

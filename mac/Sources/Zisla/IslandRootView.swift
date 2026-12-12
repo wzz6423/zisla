@@ -354,9 +354,10 @@ struct IslandRootView: View {
                     panelSize: panelSize,
                     alignment: islandContainerAlignment,
                     offsetX: notchCenterOffsetX,
-                    // Only animate surface resizes while already expanded (e.g. module switches),
-                    // avoiding two-stage expand/collapse jumps when compact notices are active.
-                    animation: (!isIslandCollapsed && wasExpanded) ? ZislaMotion.surfaceResize : nil
+                    // Animate resizes when already expanded (module switches, or collapsing into
+                    // an active compact notice), while keeping collapsed-to-compact and
+                    // compact-to-expanded transitions single-stage.
+                    animation: (wasExpanded && (!isIslandCollapsed || usesCompactSurface)) ? ZislaMotion.surfaceResize : nil
                 ))
                 .environment(\.colorScheme, .dark)
                 .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
