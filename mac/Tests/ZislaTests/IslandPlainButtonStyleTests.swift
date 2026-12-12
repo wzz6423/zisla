@@ -85,6 +85,8 @@ struct IslandPlainButtonStyleTests {
     private func render(_ content: some View) throws -> Data {
         let renderer = ImageRenderer(content: content.padding(8).background(.black)
             .environment(\.colorScheme, .dark))
+        // Nonlinear rendering can round the same native button differently across successive snapshots.
+        renderer.colorMode = .linear
         renderer.scale = 1
         let image = try #require(renderer.cgImage)
         return try #require(NSBitmapImageRep(cgImage: image)
