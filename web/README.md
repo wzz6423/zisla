@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-This directory contains the repository's TypeScript website, built with Vite. The homepage keeps concise feature introductions, downloads and the full feature tour; detailed instructions and limits are in Help. Copy supports 17 languages; download links and the changelog match v0.1.26 (2026-11-29).
+This directory contains the repository's TypeScript website, built with Vite. The homepage keeps concise feature introductions, downloads and the full feature tour; detailed instructions and limits are in Help. Copy supports 17 languages; download links and the changelog match v0.1.27 (2026-12-12).
 
 ## User help
 
@@ -27,10 +27,10 @@ npm run build
 Links currently used by the website:
 
 - Source: https://github.com/wzz6423/zisla
-- Release v0.1.26: https://github.com/wzz6423/zisla/releases/tag/v0.1.26
-- Apple Silicon DMG: https://github.com/wzz6423/zisla/releases/download/v0.1.26/zisla-v0.1.26-macOS-arm64.dmg
-- Apple Silicon ZIP: https://github.com/wzz6423/zisla/releases/download/v0.1.26/zisla-v0.1.26-macOS-arm64.zip
-- Universal DMG: https://github.com/wzz6423/zisla/releases/download/v0.1.26/zisla-v0.1.26-macOS-universal.dmg
-- Universal ZIP: https://github.com/wzz6423/zisla/releases/download/v0.1.26/zisla-v0.1.26-macOS-universal.zip
-- Intel DMG: https://github.com/wzz6423/zisla/releases/download/v0.1.26/zisla-v0.1.26-macOS-x86_64.dmg
-- Intel ZIP: https://github.com/wzz6423/zisla/releases/download/v0.1.26/zisla-v0.1.26-macOS-x86_64.zip
+- Release v0.1.27: https://github.com/wzz6423/zisla/releases/tag/v0.1.27
+- Apple Silicon DMG: https://github.com/wzz6423/zisla/releases/download/v0.1.27/zisla-v0.1.27-macOS-arm64.dmg
+- Apple Silicon ZIP: https://github.com/wzz6423/zisla/releases/download/v0.1.27/zisla-v0.1.27-macOS-arm64.zip
+- Universal DMG: https://github.com/wzz6423/zisla/releases/download/v0.1.27/zisla-v0.1.27-macOS-universal.dmg
+- Universal ZIP: https://github.com/wzz6423/zisla/releases/download/v0.1.27/zisla-v0.1.27-macOS-universal.zip
+- Intel DMG: https://github.com/wzz6423/zisla/releases/download/v0.1.27/zisla-v0.1.27-macOS-x86_64.dmg
+- Intel ZIP: https://github.com/wzz6423/zisla/releases/download/v0.1.27/zisla-v0.1.27-macOS-x86_64.zip

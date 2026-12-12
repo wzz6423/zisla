@@ -180,7 +180,7 @@ export const es = createCatalog({
       },
       recording: {
         title: 'Graba y edita en el estudio',
-        description: "Graba pantalla, ventana o región, edita pistas, subtítulos y efectos de retrato/voz y exporta. HDR en equipos compatibles e importación desde la bandeja. Puedes incluir la Isla dinámica al grabar la pantalla o una región.",
+        description: "Graba pantalla, ventana o región, edita pistas, subtítulos y efectos de retrato/voz y exporta. HDR en equipos compatibles e importación desde la bandeja. Puedes incluir la Isla dinámica al grabar la pantalla o una región. Esta opción está desactivada por defecto y no afecta a la grabación de una sola ventana.",
         detail: 'Efectos de retrato y voz · Estelas de cursor en color · Reproducción y exportación multipista',
       },
       permissions: {
@@ -225,7 +225,7 @@ export const es = createCatalog({
       media: {
         title: 'Medios y sonidos ambientales del sistema',
         description:
-          'Controla lo que se reproduce desde la parte superior de la isla o elige un sonido ambiental de macOS. Puede detenerse al bloquear la pantalla, iniciar el salvapantallas o dormir el monitor. Elige una onda o un brillo de portada; el progreso también aparece en los diseños compactos y flotantes.',
+          'Controla lo que se reproduce desde la parte superior de la isla o elige un sonido ambiental de macOS. Puede detenerse al bloquear la pantalla, iniciar el salvapantallas o dormir el monitor. Elige una onda o un brillo de portada; el progreso también aparece en los diseños compactos y flotantes. Consulta todos los artistas de la canción y sigue la letra al ritmo de la música.',
         detail: 'Control de reproducción · Letras sincronizadas · Parada automática',
       },
       browserDownloads: {
@@ -623,6 +623,19 @@ export const es = createCatalog({
   },
   changelog: {
     releaseNotes: {
+      'v0.1.27': [
+        'Pulsa ⇧⌘S para buscar módulos, ajustes y herramientas. La paleta de comandos también ejecuta atajos de Apple y envía preguntas a una CLI de IA configurada.',
+        'Comparte archivos de la bandeja en la misma red con un código QR o un enlace válido de 1 a 60 minutos. Arrastra archivos a un preajuste para moverlos, comprimirlos o convertirlos.',
+        'Pega texto, imágenes y archivos en el orden de copia, incluidos los duplicados. Las acciones rápidas buscan las palabras copiadas en las notas rápidas y el historial del portapapeles.',
+        'Elige el material de la isla contraída en cada pantalla. Junto a la muesca o la cámara, oculta la isla inactiva o muestra las descargas y cuotas a los lados. El estilo esceuomórfico incluye un temporizador mecánico.',
+        'Sigue editando capturas guardadas o ajusta el área a una imagen fijada. Usa flechas de grosor variable o pulsa Control+C con el rectángulo o el resaltador para seleccionar varias líneas. El cuentagotas muestra el atajo de copia.',
+        'Repite marcas de agua de texto o imagen en fotos y PDF. Los enlaces internos del PDF conservan su destino. Las grabaciones de pantalla o de una zona pueden incluir la isla.',
+        'Ajusta el volumen y el brillo o silencia el micrófono predeterminado desde el mezclador. Mantén el Mac activo por un tiempo. El reproductor muestra todos los artistas y la letra sincronizada.',
+        'Instala complementos locales desde carpetas o ZIP. Publica tarjetas de estado con acciones en Inicio mediante zislactl. Sincroniza Skills con todos los agentes gestionados.',
+        'Elige si las cuotas permanecen visibles. El monitor de IA recupera el consumo de Rakazo y Grok Build y deja más espacio para las tareas.',
+        'La primera vez verás las funciones bajo un cielo que cambia del amanecer a la noche. Los recordatorios varían según la hora. Hay un historial multilingüe y un breve aviso tras actualizar.',
+        'La isla se abre y se cierra con mayor fluidez. Se reducen las consultas en segundo plano y el uso de memoria. Los desarrolladores pueden guardar métricas de CPU, memoria, disco, red e hilos en JSONL.',
+      ],
       'v0.1.26': [
         'Fija en el escritorio elementos de la bandeja, del historial del portapapeles, de las notas rápidas o del calendario. Mueve o redimensiona las tarjetas, edita el texto compatible o mantén una tarjeta por encima de las ventanas.',
         'Encuentra imágenes del portapapeles por el texto que reconoce tu Mac. Comprime los elementos seleccionados de la bandeja en un ZIP, cambia el tamaño o formato de las imágenes o envía archivos multimedia al estudio de grabación.',

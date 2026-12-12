@@ -2,7 +2,7 @@
 
 [English](README.md) | **简体中文**
 
-这是仓库的 TypeScript 官网，使用 Vite 构建。首页保留简洁的功能介绍、下载和完整功能导览；详细步骤与使用限制在帮助页查看。文案覆盖 17 种语言，下载入口与更新日志对应 v0.1.26（2026-11-29）。
+这是仓库的 TypeScript 官网，使用 Vite 构建。首页保留简洁的功能介绍、下载和完整功能导览；详细步骤与使用限制在帮助页查看。文案覆盖 17 种语言，下载入口与更新日志对应 v0.1.27（2026-12-12）。
 
 ## 用户帮助
 
@@ -27,10 +27,10 @@ npm run build
 当前官网使用的链接：
 
 - 源码：https://github.com/wzz6423/zisla
-- Release v0.1.26：https://github.com/wzz6423/zisla/releases/tag/v0.1.26
-- Apple 芯片 DMG：https://github.com/wzz6423/zisla/releases/download/v0.1.26/zisla-v0.1.26-macOS-arm64.dmg
-- Apple 芯片 ZIP：https://github.com/wzz6423/zisla/releases/download/v0.1.26/zisla-v0.1.26-macOS-arm64.zip
-- Universal DMG：https://github.com/wzz6423/zisla/releases/download/v0.1.26/zisla-v0.1.26-macOS-universal.dmg
-- Universal ZIP：https://github.com/wzz6423/zisla/releases/download/v0.1.26/zisla-v0.1.26-macOS-universal.zip
-- Intel DMG：https://github.com/wzz6423/zisla/releases/download/v0.1.26/zisla-v0.1.26-macOS-x86_64.dmg
-- Intel ZIP：https://github.com/wzz6423/zisla/releases/download/v0.1.26/zisla-v0.1.26-macOS-x86_64.zip
+- Release v0.1.27：https://github.com/wzz6423/zisla/releases/tag/v0.1.27
+- Apple 芯片 DMG：https://github.com/wzz6423/zisla/releases/download/v0.1.27/zisla-v0.1.27-macOS-arm64.dmg
+- Apple 芯片 ZIP：https://github.com/wzz6423/zisla/releases/download/v0.1.27/zisla-v0.1.27-macOS-arm64.zip
+- Universal DMG：https://github.com/wzz6423/zisla/releases/download/v0.1.27/zisla-v0.1.27-macOS-universal.dmg
+- Universal ZIP：https://github.com/wzz6423/zisla/releases/download/v0.1.27/zisla-v0.1.27-macOS-universal.zip
+- Intel DMG：https://github.com/wzz6423/zisla/releases/download/v0.1.27/zisla-v0.1.27-macOS-x86_64.dmg
+- Intel ZIP：https://github.com/wzz6423/zisla/releases/download/v0.1.27/zisla-v0.1.27-macOS-x86_64.zip

@@ -198,7 +198,7 @@ export const fr: SiteContent = {
       },
       recording: {
         title: 'Enregistrer et monter dans le studio',
-        description: "Enregistrez écran, fenêtre ou zone, montez les pistes et sous-titres avec effets portrait/voix, puis exportez. HDR compatible et import depuis l’étagère. Vous pouvez inclure la Dynamic Island en enregistrant tout ou partie de l’écran.",
+        description: "Enregistrez écran, fenêtre ou zone, montez les pistes et sous-titres avec effets portrait/voix, puis exportez. HDR compatible et import depuis l’étagère. Vous pouvez inclure la Dynamic Island en enregistrant tout ou partie de l’écran. Cette option est désactivée par défaut et ne concerne pas l’enregistrement d’une seule fenêtre.",
         detail: 'Effets de portrait et de voix · Traînées colorées du curseur · Lecture et export multipistes',
       },
       permissions: {
@@ -243,7 +243,7 @@ export const fr: SiteContent = {
       media: {
         title: 'Médias et sons d’ambiance du système',
         description:
-          'Pilotez la lecture en cours depuis le haut de l’île, ou choisissez un son d’ambiance macOS. La lecture peut s’arrêter d’elle-même au verrouillage, au lancement de l’économiseur d’écran ou à la veille de l’écran. Choisissez une forme d’onde ou une lueur autour de la pochette ; la progression est aussi visible dans les présentations compactes et flottantes.',
+          'Pilotez la lecture en cours depuis le haut de l’île, ou choisissez un son d’ambiance macOS. La lecture peut s’arrêter d’elle-même au verrouillage, au lancement de l’économiseur d’écran ou à la veille de l’écran. Choisissez une forme d’onde ou une lueur autour de la pochette ; la progression est aussi visible dans les présentations compactes et flottantes. Retrouvez tous les artistes du morceau et suivez les paroles au rythme de la musique.',
         detail: 'Contrôle de lecture · Paroles synchronisées · Arrêt automatique',
       },
       browserDownloads: {
@@ -647,6 +647,19 @@ export const fr: SiteContent = {
   },
   changelog: {
     releaseNotes: {
+      'v0.1.27': [
+        'Avec ⇧⌘S, cherchez un module, un réglage ou un outil. La palette de commandes peut aussi lancer un raccourci Apple ou interroger une CLI d’IA configurée.',
+        'Partagez les fichiers de l’étagère sur le réseau local par code QR ou par lien valable de 1 à 60 minutes. Déposez les fichiers sur un préréglage pour les déplacer, les compresser ou les convertir.',
+        'Collez textes, images et fichiers dans l’ordre de copie, doublons compris. Les actions rapides recherchent les mots copiés dans les notes rapides et l’historique du presse-papiers.',
+        'Choisissez le matériau de l’îlot replié par écran. Près de l’encoche ou de la caméra, masquez l’îlot inactif ou affichez téléchargements et quotas sur les côtés. Le style skeuomorphe inclut une minuterie mécanique.',
+        'Reprenez une capture mise de côté ou cadrez la suivante sur une image épinglée. Utilisez des flèches effilées ou Control+C avec le rectangle ou le surligneur pour suivre plusieurs lignes. La pipette indique le raccourci de copie.',
+        'Répétez un filigrane de texte ou d’image sur les photos et PDF. Les liens internes du PDF conservent leur cible. Vous pouvez inclure l’îlot dans les enregistrements d’écran ou de zone.',
+        'Réglez le volume et la luminosité ou coupez le micro par défaut dans le mixeur. Gardez le Mac éveillé pour une durée définie. Le lecteur affiche tous les artistes et les paroles synchronisées.',
+        'Installez des modules locaux depuis un dossier ou un ZIP. Publiez des cartes d’état avec actions sur l’accueil via zislactl. Synchronisez les Skills avec tous les agents gérés.',
+        'Choisissez d’afficher les quotas en permanence. Le moniteur d’IA retrouve les données de Rakazo et Grok Build et laisse plus de place aux tâches.',
+        'Au premier lancement, le ciel passe du matin à la nuit. Les rappels varient selon l’heure. Consultez l’historique multilingue des versions et recevez un bref avis après chaque mise à jour.',
+        'L’îlot s’ouvre et se ferme plus facilement. Les vérifications en arrière-plan et la consommation de mémoire diminuent. Les développeurs peuvent enregistrer les mesures du processeur, de la mémoire, du disque, du réseau et des threads en JSONL.',
+      ],
       'v0.1.26': [
         'Épinglez sur le bureau des éléments du casier, de l’historique du presse-papiers, des notes rapides ou du calendrier. Déplacez ou redimensionnez les cartes, modifiez le texte pris en charge ou gardez une carte au-dessus des fenêtres.',
         'Retrouvez une image copiée grâce au texte reconnu sur votre Mac. Compressez les éléments sélectionnés dans le casier en ZIP, redimensionnez ou convertissez des images, ou envoyez des médias au studio d’enregistrement.',

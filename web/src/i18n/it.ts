@@ -180,7 +180,7 @@ export const it = createCatalog({
       },
       recording: {
         title: 'Registra e monta nello studio',
-        description: "Registra schermo, finestra o area, modifica tracce, sottotitoli ed effetti ritratto/voce ed esporta. HDR sui dispositivi compatibili e importazione dallo scaffale. Puoi includere l’Isola dinamica quando registri lo schermo o un’area.",
+        description: "Registra schermo, finestra o area, modifica tracce, sottotitoli ed effetti ritratto/voce ed esporta. HDR sui dispositivi compatibili e importazione dallo scaffale. Puoi includere l’Isola dinamica quando registri lo schermo o un’area. Questa opzione è disattivata di default e non si applica alla registrazione di una singola finestra.",
         detail: 'Effetti ritratto e voce · Scie colorate del cursore · Riproduzione ed export multitraccia',
       },
       permissions: {
@@ -225,7 +225,7 @@ export const it = createCatalog({
       media: {
         title: 'Media e suoni ambientali di sistema',
         description:
-          'Controlla ciò che ascolti dalla parte superiore dell’isola oppure scegli un suono ambientale di macOS. Può fermarsi quando lo schermo si blocca, parte il salvaschermo o il monitor va in stop. Scegli una forma d’onda o il bagliore della copertina; l’avanzamento compare anche nei layout compatti e fluttuanti.',
+          'Controlla ciò che ascolti dalla parte superiore dell’isola oppure scegli un suono ambientale di macOS. Può fermarsi quando lo schermo si blocca, parte il salvaschermo o il monitor va in stop. Scegli una forma d’onda o il bagliore della copertina; l’avanzamento compare anche nei layout compatti e fluttuanti. Vedi tutti gli artisti del brano e segui il testo a tempo di musica.',
         detail: 'Controllo riproduzione · Testi sincronizzati · Stop automatico',
       },
       browserDownloads: {
@@ -623,6 +623,19 @@ export const it = createCatalog({
   },
   changelog: {
     releaseNotes: {
+      'v0.1.27': [
+        'Premi ⇧⌘S per cercare moduli, impostazioni e strumenti. La palette dei comandi può anche avviare le azioni di Comandi Rapidi e inviare domande a una CLI di IA configurata.',
+        'Condividi i file del ripiano sulla stessa rete con un codice QR o un link valido da 1 a 60 minuti. Trascinali su un preset per spostarli, comprimerli o convertirli.',
+        'Incolla testo, immagini e file nell’ordine di copia, inclusi i duplicati. Le azioni rapide cercano le parole copiate nelle note rapide e nella cronologia degli appunti.',
+        'Scegli il materiale dell’isola chiusa per ogni schermo. Accanto alla tacca o alla fotocamera puoi nascondere l’isola inattiva o mostrare download e quote ai lati. Lo stile scheumorfico include un timer meccanico.',
+        'Riprendi la modifica di una schermata salvata o allinea la selezione a un’immagine fissata. Usa frecce a spessore variabile o Control+C con rettangolo ed evidenziatore per seguire più righe. Il contagocce mostra la scorciatoia di copia.',
+        'Ripeti una filigrana di testo o immagine su foto e PDF. I collegamenti interni dei PDF mantengono la destinazione. Puoi includere l’isola nelle registrazioni dello schermo o di un’area.',
+        'Regola volume e luminosità o disattiva il microfono predefinito nel mixer. Impedisci lo stop del Mac per un periodo stabilito. Il lettore mostra tutti gli artisti e il testo sincronizzato.',
+        'Installa plugin locali da cartelle o ZIP. Pubblica schede di stato con azioni nella Home tramite zislactl. Sincronizza le Skills con tutti gli agenti gestiti.',
+        'Scegli se tenere sempre visibili le quote. Il monitor IA recupera i consumi di Rakazo e Grok Build e lascia più spazio alle attività.',
+        'Al primo avvio il cielo cambia dal mattino alla notte. I promemoria variano con l’ora. Consulta la cronologia multilingue delle versioni e ricevi un breve avviso dopo l’aggiornamento.',
+        'L’isola si apre e si chiude in modo più fluido. Diminuiscono i controlli in background e l’uso di memoria. Gli sviluppatori possono registrare le metriche di CPU, memoria, disco, rete e thread in JSONL.',
+      ],
       'v0.1.26': [
         'Fissa sulla scrivania gli elementi dello scaffale, della cronologia degli appunti, delle note rapide o del calendario. Sposta le schede, ridimensionale, modifica il testo supportato o tieni una scheda sopra le finestre.',
         'Cerca le immagini degli appunti usando il testo riconosciuto sul Mac. Comprimi gli elementi selezionati sullo scaffale in un file ZIP, ridimensiona o converti le immagini, oppure invia i contenuti multimediali allo studio di registrazione.',

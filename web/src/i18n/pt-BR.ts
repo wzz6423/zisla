@@ -180,7 +180,7 @@ export const ptBR = createCatalog({
       },
       recording: {
         title: 'Grave e edite no estúdio',
-        description: "Grave tela, janela ou região, edite faixas, legendas e efeitos de retrato/voz e exporte. HDR em aparelhos compatíveis e importação da prateleira. É possível incluir a Ilha Dinâmica ao gravar a tela ou uma região.",
+        description: "Grave tela, janela ou região, edite faixas, legendas e efeitos de retrato/voz e exporte. HDR em aparelhos compatíveis e importação da prateleira. É possível incluir a Ilha Dinâmica ao gravar a tela ou uma região. A opção vem desativada e não se aplica à gravação de uma única janela.",
         detail: 'Efeitos de retrato e voz · Rastros coloridos do cursor · Reprodução e exportação multifaixa',
       },
       permissions: {
@@ -225,7 +225,7 @@ export const ptBR = createCatalog({
       media: {
         title: 'Mídia e sons ambientes do sistema',
         description:
-          'Controle o que está tocando no topo da ilha ou escolha um som ambiente do macOS. Ele pode parar ao bloquear a tela, iniciar o protetor ou suspender o monitor. Escolha uma onda ou brilho da capa; o progresso também aparece nos layouts compactos e flutuantes.',
+          'Controle o que está tocando no topo da ilha ou escolha um som ambiente do macOS. Ele pode parar ao bloquear a tela, iniciar o protetor ou suspender o monitor. Escolha uma onda ou brilho da capa; o progresso também aparece nos layouts compactos e flutuantes. Confira todos os artistas da faixa e acompanhe a letra no ritmo da música.',
         detail: 'Controle de reprodução · Letras sincronizadas · Parada automática',
       },
       browserDownloads: {
@@ -623,6 +623,19 @@ export const ptBR = createCatalog({
   },
   changelog: {
     releaseNotes: {
+      'v0.1.27': [
+        'Pressione ⇧⌘S para buscar módulos, ajustes e ferramentas. A paleta de comandos também executa atalhos da Apple e envia perguntas a uma CLI de IA configurada.',
+        'Compartilhe arquivos da bandeja na mesma rede por código QR ou link válido por 1 a 60 minutos. Arraste arquivos para uma predefinição para mover, compactar ou converter.',
+        'Cole texto, imagens e arquivos na ordem em que foram copiados, inclusive os repetidos. As ações rápidas buscam as palavras copiadas nas notas rápidas e no histórico da área de transferência.',
+        'Escolha o material da ilha recolhida por tela. No recorte ou na câmera, oculte a ilha quando ociosa ou veja downloads e cotas nas laterais. O estilo esqueumórfico inclui um temporizador mecânico.',
+        'Volte a editar uma captura guardada ou ajuste a seleção a uma imagem fixada. Use setas de espessura variável ou Control+C com o retângulo ou o marca-texto para selecionar várias linhas. O conta-gotas mostra o atalho de cópia.',
+        'Repita marcas d’água de texto ou imagem em fotos e PDFs. Os links internos do PDF preservam seus destinos. Inclua a ilha ao gravar a tela ou uma região.',
+        'Ajuste volume e brilho ou silencie o microfone padrão no mixer. Mantenha o Mac ativo por um período definido. O reprodutor mostra todos os artistas e a letra sincronizada.',
+        'Instale plugins locais de pastas ou arquivos ZIP. Publique cartões de status com ações na tela inicial via zislactl. Sincronize Skills com todos os agentes gerenciados.',
+        'Escolha se as cotas ficam sempre visíveis. O monitor de IA recupera o uso do Rakazo e do Grok Build e exibe mais tarefas.',
+        'Na primeira abertura, conheça os recursos sob um céu que muda da manhã à noite. Os lembretes variam conforme a hora. Consulte o histórico multilíngue e receba um breve aviso após atualizar.',
+        'A ilha abre e fecha com mais fluidez. Há menos consultas em segundo plano e menor consumo de memória. Desenvolvedores podem registrar métricas de CPU, memória, disco, rede e threads em JSONL.',
+      ],
       'v0.1.26': [
         'Fixe na mesa itens da prateleira, do histórico da área de transferência, das notas rápidas ou do calendário. Mova os cartões, ajuste seu tamanho, edite textos compatíveis ou deixe um cartão acima das janelas dos apps.',
         'Encontre imagens da área de transferência pelo texto reconhecido no Mac. Crie um ZIP com os itens selecionados da prateleira, redimensione ou converta imagens ou envie mídias ao estúdio de gravação.',

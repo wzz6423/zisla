@@ -180,7 +180,7 @@ export const nl = createCatalog({
       },
       recording: {
         title: 'Opnemen en bewerken in de studio',
-        description: "Neem scherm, venster of gebied op, bewerk sporen, ondertitels en portret-/stemeffecten en exporteer. Met HDR op geschikte apparaten en media-import van de plank. Bij opnamen van het scherm of een deel ervan kun je ook het Dynamic Island opnemen.",
+        description: "Neem scherm, venster of gebied op, bewerk sporen, ondertitels en portret-/stemeffecten en exporteer. Met HDR op geschikte apparaten en media-import van de plank. Bij opnamen van het scherm of een deel ervan kun je ook het Dynamic Island opnemen. Deze optie staat standaard uit en geldt niet voor opnamen van één venster.",
         detail: 'Portret- en stemeffecten · Gekleurde cursorsporen · Meersporenweergave en export',
       },
       permissions: {
@@ -225,7 +225,7 @@ export const nl = createCatalog({
       media: {
         title: 'Media en omgevingsgeluiden',
         description:
-          'Bedien wat er speelt bovenaan het eiland of kies een omgevingsgeluid van macOS. Het kan stoppen wanneer het scherm vergrendelt, de schermbeveiliging start of het scherm slaapt. Kies een golfvorm of hoesgloed; de afspeelvoortgang staat ook in compacte en zwevende weergaven.',
+          'Bedien wat er speelt bovenaan het eiland of kies een omgevingsgeluid van macOS. Het kan stoppen wanneer het scherm vergrendelt, de schermbeveiliging start of het scherm slaapt. Kies een golfvorm of hoesgloed; de afspeelvoortgang staat ook in compacte en zwevende weergaven. Bekijk alle artiesten van het nummer en lees de songtekst mee op de maat van de muziek.',
         detail: 'Afspeelbediening · Gesynchroniseerde songteksten · Automatisch stoppen',
       },
       browserDownloads: {
@@ -610,6 +610,19 @@ export const nl = createCatalog({
   },
   changelog: {
     releaseNotes: {
+      'v0.1.27': [
+        'Zoek met ⇧⌘S naar modules, instellingen en hulpmiddelen. Het commandopalet kan ook Apple-opdrachten uitvoeren en vragen naar een ingestelde AI-CLI sturen.',
+        'Deel bestanden van de plank op hetzelfde netwerk met een QR-code of een link die 1–60 minuten geldig is. Sleep bestanden naar een voorinstelling om ze te verplaatsen, comprimeren of converteren.',
+        'Plak tekst, afbeeldingen en bestanden in de gekopieerde volgorde, ook bij herhalingen. Snelle acties zoeken gekopieerde trefwoorden in snelle notities en de klembordgeschiedenis.',
+        'Kies per scherm het materiaal van het ingeklapte eiland. Verberg het inactieve eiland bij de inkeping of camera, of toon downloads en quota aan de zijkanten. De skeuomorfe stijl heeft een mechanische timer.',
+        'Bewerk bewaarde schermafbeeldingen verder of lijn de selectie uit met een vastgezette afbeelding. Gebruik taps toelopende pijlen of selecteer meerdere regels met Control+C bij de rechthoek of markeerstift. De pipet toont de kopieertoets.',
+        'Herhaal een tekst- of afbeeldingswatermerk op afbeeldingen en pdf’s. Interne pdf-links behouden hun bestemming. Neem het eiland desgewenst mee bij scherm- of gebiedsopnamen.',
+        'Pas volume en helderheid aan of demp de standaardmicrofoon in de mixer. Houd de Mac een ingestelde tijd wakker. De speler toont alle artiesten en gesynchroniseerde songteksten.',
+        'Installeer lokale plug-ins uit mappen of ZIP-bestanden. Publiceer met zislactl statuskaarten met acties op het beginscherm. Synchroniseer Skills met alle beheerde agents.',
+        'Kies of quota zichtbaar blijven. De AI-monitor toont het verbruik van Rakazo en Grok Build weer en biedt meer ruimte voor taken.',
+        'Bij de eerste start verandert de lucht van ochtend naar nacht. Herinneringen volgen het tijdstip. Bekijk de meertalige versiegeschiedenis en krijg na de update een korte melding.',
+        'Het eiland opent en sluit vloeiender. Er zijn minder achtergrondcontroles en het geheugengebruik daalt. Ontwikkelaars kunnen CPU-, geheugen-, schijf-, netwerk- en threadgegevens in JSONL vastleggen.',
+      ],
       'v0.1.26': [
         'Zet items van de plank, klembordgeschiedenis, snelle notities of agenda vast op het bureaublad. Verplaats of vergroot de kaarten, bewerk ondersteunde tekst of houd een kaart boven toepassingsvensters.',
         'Zoek klembordafbeeldingen op tekst die je Mac lokaal herkent. Comprimeer geselecteerde items van de plank tot een ZIP, wijzig het formaat of de afmetingen van afbeeldingen of stuur media naar de opnamestudio.',

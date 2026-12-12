@@ -178,7 +178,7 @@ export const en: SiteContent = {
       },
       recording: {
         title: 'Record and edit in the recording studio',
-        description: "Record a display, window or region, edit tracks, captions and portrait/voice effects, then preview and export. Supports HDR on compatible devices and media imports from the shelf. You can include the Dynamic Island when recording a display or a region.",
+        description: "Record a display, window or region, edit tracks, captions and portrait/voice effects, then preview and export. Supports HDR on compatible devices and media imports from the shelf. You can include the Dynamic Island when recording a display or a region. This option is off by default and does not affect single-window recordings.",
         detail: 'Portrait and voice effects · Coloured cursor trails · Multitrack playback and export',
       },
       permissions: {
@@ -223,7 +223,7 @@ export const en: SiteContent = {
       media: {
         title: 'Media and system ambient sounds',
         description:
-          'Control what is playing from the top of the island, or pick a macOS system ambient sound. It can stop by itself when the screen locks, the screen saver starts or the display sleeps. Choose a waveform or artwork glow; playback progress also appears in compact and floating layouts.',
+          'Control what is playing from the top of the island, or pick a macOS system ambient sound. It can stop by itself when the screen locks, the screen saver starts or the display sleeps. Choose a waveform or artwork glow; playback progress also appears in compact and floating layouts. When a track has several artists, you can see the full credits and follow the lyrics in time with the music.',
         detail: 'Playback control · Synced lyrics · Ambient sound stops automatically',
       },
       browserDownloads: {
@@ -625,6 +625,19 @@ export const en: SiteContent = {
   },
   changelog: {
     releaseNotes: {
+      'v0.1.27': [
+        'Press ⇧⌘S to find modules, settings and tools. The Command Palette can also run Apple Shortcuts and send a question to a configured AI CLI.',
+        'Share files from the Shelf on the same network with a QR code or a link that expires in 1–60 minutes. Drop presets can move, compress or convert files.',
+        'Paste text, images and files in copy order, including duplicates. Quick Actions can find copied keywords in Quick Notes and clipboard history.',
+        'Choose a collapsed material per display, hide the idle island at the notch or camera, or show side capsules for downloads and quotas. The new skeuomorphic style includes a mechanical timer.',
+        'Resume editing a stashed screenshot or snap a new capture to a pinned image. Use tapered arrows or press Control+C with Rectangle or Highlighter to follow text across lines. The colour picker shows the copy shortcut.',
+        'Tile text or image watermarks across images and PDFs. PDF links keep their destinations. Display and region recordings can include the island.',
+        'Adjust system volume and brightness or mute the default microphone in the mixer. Keep the Mac awake for a set time. Now Playing shows full artist credits and synced lyrics when available.',
+        'Install local plugins from folders or ZIPs. Use zislactl to publish status cards with actions on Home. Sync Skills to any managed agent.',
+        'Choose whether quotas stay visible. AI Monitor restores Rakazo and Grok Build usage and gives task lists more space.',
+        'Explore features against a changing sky on first launch. Care reminders vary by time of day. Feedback & Updates adds a multilingual release timeline and a brief notice after installation.',
+        'The island opens and closes more smoothly. Background checks use less memory and run less often. Developers can record CPU, memory, disk, network and thread metrics to JSONL.',
+      ],
       'v0.1.26': [
         'Pin Shelf items, Clipboard history, Quick Notes, and Calendar Events to the desktop. Move and resize cards, edit supported text, or keep a card above app windows.',
         'Search clipboard images by text recognised on-device. Create a ZIP from selected Shelf items, resize or convert images, or send media to Recording Studio.',

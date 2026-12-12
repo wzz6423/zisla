@@ -193,7 +193,7 @@ export const de: SiteContent = {
       },
       recording: {
         title: 'Aufnehmen und bearbeiten im Studio',
-        description: "Bildschirm, Fenster oder Bereich aufnehmen, Spuren, Untertitel und Bild-/Stimmeffekte bearbeiten und exportieren. Mit HDR auf unterstützten Geräten und Medienimport aus der Ablage. Bei Bildschirm- und Bereichsaufnahmen kannst du die Dynamic Island mit aufnehmen.",
+        description: "Bildschirm, Fenster oder Bereich aufnehmen, Spuren, Untertitel und Bild-/Stimmeffekte bearbeiten und exportieren. Mit HDR auf unterstützten Geräten und Medienimport aus der Ablage. Bei Bildschirm- und Bereichsaufnahmen kannst du die Dynamic Island mit aufnehmen. Die Option ist standardmäßig aus und gilt nicht für Aufnahmen einzelner Fenster.",
         detail: 'Porträt- und Stimmeffekte · Farbige Cursorspuren · Mehrspurwiedergabe und Export',
       },
       permissions: {
@@ -238,7 +238,7 @@ export const de: SiteContent = {
       media: {
         title: 'Medien und Systemklänge',
         description:
-          'Steuere die laufende Wiedergabe oben in der Island oder wähle einen Hintergrundklang von macOS. Beim Sperren, beim Bildschirmschoner oder im Ruhezustand des Displays kann er sich automatisch beenden. Wählen Sie Wellenform oder Cover-Leuchten; der Wiedergabefortschritt erscheint auch in kompakten und schwebenden Ansichten.',
+          'Steuere die laufende Wiedergabe oben in der Island oder wähle einen Hintergrundklang von macOS. Beim Sperren, beim Bildschirmschoner oder im Ruhezustand des Displays kann er sich automatisch beenden. Wählen Sie Wellenform oder Cover-Leuchten; der Wiedergabefortschritt erscheint auch in kompakten und schwebenden Ansichten. Sieh alle beteiligten Künstler und lies den Liedtext im Takt der Musik mit.',
         detail: 'Wiedergabesteuerung · Songtexte synchron · Klang endet automatisch',
       },
       browserDownloads: {
@@ -642,6 +642,19 @@ export const de: SiteContent = {
   },
   changelog: {
     releaseNotes: {
+      'v0.1.27': [
+        'Mit ⇧⌘S findest du Module, Einstellungen und Werkzeuge. Die Befehlspalette führt auch Apple-Kurzbefehle aus und sendet Fragen an eine eingerichtete KI-CLI.',
+        'Teile Dateien aus der Ablage im selben Netzwerk per QR-Code oder Link mit 1–60 Minuten Gültigkeit. Ziehe Dateien auf eine Vorlage, um sie zu verschieben, zu komprimieren oder umzuwandeln.',
+        'Füge Text, Bilder und Dateien in Kopierreihenfolge ein, auch doppelte Einträge. Schnellaktionen suchen kopierte Begriffe in Kurznotizen und im Zwischenablageverlauf.',
+        'Wähle das Material der eingeklappten Insel pro Display. An Notch oder Kamera kannst du die inaktive Insel ausblenden und Downloads oder Kontingente seitlich anzeigen. Der neue plastische Stil bietet einen mechanischen Timer.',
+        'Bearbeite abgelegte Aufnahmen weiter oder richte den Ausschnitt an einem angehefteten Bild aus. Neu sind Pfeile mit variabler Breite, mehrzeilige Textauswahl mit Control+C bei Rechteck und Textmarker sowie ein Kopierhinweis beim Farbwähler.',
+        'Wiederhole Text- oder Bildwasserzeichen auf Bildern und PDFs. Interne PDF-Links behalten ihre Ziele. Bildschirm- und Bereichsaufnahmen können die Insel enthalten.',
+        'Regle Lautstärke und Helligkeit im Mixer oder schalte das Standardmikrofon stumm. Halte den Mac auf Zeit wach. Die Wiedergabe zeigt alle Mitwirkenden und synchronisierte Liedtexte.',
+        'Installiere lokale Plugins aus Ordnern oder ZIP-Dateien. Mit zislactl erscheinen Statuskarten mit Aktionen auf der Startseite. Synchronisiere Skills mit allen verwalteten Agenten.',
+        'Blende Kontingente auf Wunsch dauerhaft ein. Der KI-Monitor erfasst wieder den Verbrauch von Rakazo und Grok Build und bietet Aufgabenlisten mehr Platz.',
+        'Beim ersten Start wechselt der Himmel von morgens bis nachts. Erinnerungen passen sich der Tageszeit an. Die neue mehrsprachige Versionsübersicht ergänzt ein kurzer Hinweis nach der Installation.',
+        'Die Insel öffnet und schließt flüssiger. Hintergrundprüfungen und Speicherbedarf nehmen ab. Das Entwicklertool zeichnet CPU-, Speicher-, Datenträger-, Netzwerk- und Thread-Messwerte als JSONL auf.',
+      ],
       'v0.1.26': [
         'Heften Sie Einträge aus Ablage, Zwischenablageverlauf, Schnellnotizen oder Kalender auf dem Schreibtisch an. Verschieben und skalieren Sie die Karten, bearbeiten Sie unterstützten Text oder halten Sie eine Karte über anderen Fenstern.',
         'Finden Sie Bilder der Zwischenablage anhand des auf Ihrem Mac erkannten Texts. Erstellen Sie eine ZIP-Datei aus der Auswahl in der Ablage, ändern Sie Bildgröße oder Format oder senden Sie Medien an das Aufnahmestudio.',
