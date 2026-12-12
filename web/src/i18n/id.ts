@@ -32,9 +32,10 @@ export const id = createCatalog({
     themeModes: { auto: 'Otomatis (sistem)', light: 'Mode terang', dark: 'Mode gelap' },
   },
   hero: {
-    eyebrow: 'Ruang kerja bawaan macOS',
+    eyebrow: 'RUANG KERJA MACOS NATIVE',
     title: 'zisla<br><em>Letakkan yang terjadi<br>tepat di tempat yang dapat Anda lihat.</em>',
-    lede: 'Pantau tugas AI, ganti lagu, titipkan file sementara, dan lihat rapat berikutnya di bagian atas layar Mac.',
+    lede:
+      'Kumpulkan tugas AI, media, berkas, dan agenda di bagian atas layar. Setelah menyalin sesuatu, bilah tindakan cepat terpisah menampilkan pratinjau dan menyarankan langkah berikutnya. Muncul saat dibutuhkan lalu menyingkir setelah selesai.',
     downloadCta: 'Unduh',
     downloadCtaAriaLabel: 'Unduh',
     sourceCta: 'Lihat kode sumber',
@@ -44,41 +45,6 @@ export const id = createCatalog({
       'Setelah menyalin, tekan Command+N untuk langkah cerdas berikutnya',
       'Menutup sendiri tanpa mengganggu pekerjaan',
     ],
-    stage: {
-      ariaLabel: "Pratinjau interaktif Pulau Dinamis zisla",
-      statusLabel: "Pratinjau interaktif · data contoh sintetis",
-      waveButton: "Tampilkan adegan berikutnya",
-      styleLabel: "Gaya zisla",
-      styleFlat: "Datar",
-      styleSkeuomorphic: "Menyerupai benda nyata",
-      modes: {
-        capsules: {
-          label: "Kapsul samping",
-          title: "Pulau Melayang Saat Ciut",
-          summary: "Kapsul samping terlepas halus dari notch atau kamera untuk menampilkan kuota, progres unduhan, dan tip singkat.",
-        },
-        ai: {
-          label: "Monitor AI",
-          title: "Tugas, token & kuota langsung",
-          summary: "Pantau proses CLI dan IDE AI, tren token, serta sisa kuota akun tanpa membaca isi prompt atau balasan.",
-        },
-        media: {
-          label: "Sedang diputar",
-          title: "Pendar sampul & lirik sinkron",
-          summary: "Atur pemutaran, ikuti lirik berjalan, ganti perangkat audio, dan atur volume per aplikasi di macOS 14.4+.",
-        },
-        focus: {
-          label: "Fokus & dial",
-          title: "Drum mekanis & cahaya keemasan",
-          summary: "Beralih ke gaya realistis untuk drum pengatur waktu logam berskala, bayangan kaca halus, dan pendar emas Layar Tetap Menyala.",
-        },
-        quickActions: {
-          label: "Tindakan Cepat",
-          title: "Langkah cerdas tepat setelah menyalin",
-          summary: "Salin teks, tautan, atau berkas untuk melihat pratinjau. Tekan Command+N untuk tindakan yang disarankan atau ⇧⌘S untuk membuka palet perintah.",
-        },
-      },
-    },
   },
   proof: {
     ariaLabel: 'Ringkasan produk',
@@ -98,7 +64,6 @@ export const id = createCatalog({
     summaryMono: '{modules} MODUL / {groups} ALUR KERJA',
     summaryLede: "Fitur ini mengikuti kode sumber saat ini, termasuk implementasi yang belum dirilis. Lihat catatan versi yang terpasang untuk mengetahui ketersediaannya.",
     summaryNote: '{modules} modul di bagian atas dan {features} kemampuan mandiri, dari pratinjau jendela dan tangkapan layar hingga pengelolaan AI dan aplikasi rekomendasi.',
-    filterAllLabel: "Semua",
     groupNames: {
       island: 'Alur kerja atas layar',
       ai: 'Alur kerja AI',
@@ -134,14 +99,6 @@ export const id = createCatalog({
     summaryMono: 'MELAMPAUI PULAU',
     summaryLede: 'Kemampuan yang sering dipakai, masing-masing di tempat yang alami.',
     summaryNote: 'Pratinjau jendela, tangkapan layar, dan Tindakan Cepat mudah dijangkau; aplikasi rekomendasi membantu Anda menemukan lebih banyak alat desktop.',
-    filterAriaLabel: "Saring kemampuan desktop menurut kategori",
-    categories: {
-      all: "Semua",
-      desktop: "Desktop & Pulau",
-      ai: "AI & Suara",
-      media: "Media & Rekam",
-      system: "Sistem & Plugin",
-    },
     features: {
       floatingIsland: {
         title: 'Pulau mengambang yang menyesuaikan tata letak',
@@ -165,7 +122,7 @@ export const id = createCatalog({
       },
       recording: {
         title: 'Rekam dan edit di studio',
-        description: "Rekam layar, jendela, atau area, edit trek, takarir serta efek potret/suara, lalu ekspor. Mendukung HDR pada perangkat yang sesuai dan impor dari rak. Aktifkan “Rekam Pulau Dinamis Zisla” di pengaturan perekaman atau bilah tangkap untuk menyertakan pulau saat merekam layar dan area.",
+        description: "Rekam layar, jendela, atau area, edit trek, takarir serta efek potret/suara, lalu ekspor. Mendukung HDR pada perangkat yang sesuai dan impor dari rak. Pulau Dinamis dapat disertakan saat merekam layar atau area tertentu.",
         detail: 'Efek potret dan suara · Jejak kursor berwarna · Pemutaran dan ekspor multitrek',
       },
       permissions: {
@@ -517,9 +474,6 @@ export const id = createCatalog({
     "guideLinkLabel": "Baca panduan",
     "videoNotice": "Cuplikan dari tur fitur yang sudah ada dengan data demo. Teks dalam video berbahasa Inggris; langkah di sini memakai bahasa pilihan. Tur lengkap 2:40 dan kredit musik ada di bawah.",
     "preferencesTitle": "Preferensi berguna",
-    "searchPlaceholder": "Cari panduan berdasarkan fitur, pintasan, atau izin…",
-    "searchClearLabel": "Hapus pencarian",
-    "searchEmpty": "Panduan yang cocok tidak ditemukan. Coba kata kunci lain.",
     "preferences": [
       "Di Pengaturan → Notifikasi dan Kesehatan, aktifkan “Tampilkan island saat tidak aktif” agar island dengan material tampilan ciut yang dipilih muncul saat tidak ada aktivitas dalam mode takik atau di posisi kamera. Nonaktifkan opsi ini untuk menyembunyikannya saat tidak aktif. Island di posisi khusus tetap terlihat. Jika tata letak layar berbeda, pengaturan mencantumkan layar tempat opsi ini berlaku.",
       "Di Pengaturan → Pet, lihat pratinjau peliharaan bawaan dan yang diimpor. Mode Peliharaan tetap menampilkan satu peliharaan. Rotasi acak mengundi dari semua peliharaan kecuali Anda membatasi Daftar undian. Secara bawaan, undian berlangsung pada tengah malam waktu setempat. Pilih Kustom pada Interval pergantian untuk mengatur durasi dari 1 detik hingga 99:59:59. Nilai awalnya 1 jam. Lihat pratinjau bingkai pertama sebelum mengimpor peliharaan.",

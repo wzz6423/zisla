@@ -32,10 +32,10 @@ export const en: SiteContent = {
     themeModes: { auto: 'Automatic (system)', light: 'Light mode', dark: 'Dark mode' },
   },
   hero: {
-    eyebrow: 'Native macOS workspace',
+    eyebrow: 'NATIVE MACOS WORKSPACE',
     title:
       'zisla<br><em>What is happening,<br>right where you can see it.</em>',
-    lede: 'Check AI tasks, change tracks, stash files and see your next meeting at the top of your Mac screen.',
+    lede: 'Collect AI tasks, media, files and your agenda at the top of the screen. After you copy something, a separate Quick Actions bar previews it up there and suggests the next step. It appears when needed and steps aside when you are done.',
     downloadCta: 'Download',
     downloadCtaAriaLabel: 'Download',
     sourceCta: 'View source',
@@ -45,41 +45,6 @@ export const en: SiteContent = {
       'After copying, press Command+N for the smart next step',
       'Collapses on its own, without interrupting your work',
     ],
-    stage: {
-      ariaLabel: 'Interactive zisla Dynamic Island preview',
-      statusLabel: 'Interactive preview · Sample data',
-      waveButton: 'Show next scene',
-      styleLabel: 'zisla Style',
-      styleFlat: 'Flat',
-      styleSkeuomorphic: 'Skeuomorphic',
-      modes: {
-        capsules: {
-          label: 'Side capsules',
-          title: 'Progress beside the notch',
-          summary: 'Check AI quotas and download progress on either side of the notch. The capsules slip away when the task is done.',
-        },
-        ai: {
-          label: 'AI monitor',
-          title: 'Tasks, tokens & live quotas',
-          summary: 'Track active CLI and IDE runs, token trends and remaining account allowances without reading prompt or reply text.',
-        },
-        media: {
-          label: 'Now playing',
-          title: 'Artwork glow & synced lyrics',
-          summary: 'Control playback, follow synced lyrics and change audio outputs. On macOS 14.4 or later, adjust the volume of individual apps.',
-        },
-        focus: {
-          label: 'Focus',
-          title: 'Mechanical dial & Keep Awake',
-          summary: 'Switch to Skeuomorphic to see the metal timer dial. A soft gold light moves along the edge when Keep Display Awake is on.',
-        },
-        quickActions: {
-          label: 'Quick Actions',
-          title: 'Smart next step on copy',
-          summary: 'Copy a link, file or command to preview it. Press Command+N for the suggested action or ⇧⌘S for the Command Palette.',
-        },
-      },
-    },
   },
   proof: {
     ariaLabel: 'Product overview',
@@ -100,7 +65,6 @@ export const en: SiteContent = {
       "These features reflect the current source, including work not yet released. Check your installed version’s release notes for availability.",
     summaryNote:
       '{modules} top-of-screen modules and {features} standalone capabilities, from window previews and capture to AI management and recommended apps.',
-    filterAllLabel: 'All',
     groupNames: {
       island: 'Top-of-screen workflows',
       ai: 'AI workflow',
@@ -191,14 +155,6 @@ export const en: SiteContent = {
     summaryLede: 'Frequently used capabilities, each where it feels natural.',
     summaryNote:
       'Window previews, capture and Quick Actions each stay within reach; recommended apps help you discover more desktop tools.',
-    filterAriaLabel: 'Filter standalone capabilities by category',
-    categories: {
-      all: 'All',
-      desktop: 'Desktop & Island',
-      ai: 'AI & Voice',
-      media: 'Media & Capture',
-      system: 'System & Plugins',
-    },
     features: {
       floatingIsland: {
         title: 'A floating island that follows your layout',
@@ -222,7 +178,7 @@ export const en: SiteContent = {
       },
       recording: {
         title: 'Record and edit in the recording studio',
-        description: "Record a display, window or region, edit tracks, captions and portrait/voice effects, then preview and export. Supports HDR on compatible devices and media imports from the shelf. Turn on “Record Zisla Dynamic Island” in Recording settings or the capture bar to include the island in display and region recordings.",
+        description: "Record a display, window or region, edit tracks, captions and portrait/voice effects, then preview and export. Supports HDR on compatible devices and media imports from the shelf. You can include the Dynamic Island when recording a display or a region.",
         detail: 'Portrait and voice effects · Coloured cursor trails · Multitrack playback and export',
       },
       permissions: {
@@ -628,9 +584,6 @@ export const en: SiteContent = {
     "guideLinkLabel": "Read the guide",
     "videoNotice": "These are excerpts from the existing feature tour, built with demonstration data. Its embedded captions are English; the steps here follow your language. The complete 2:40 tour and music credits remain below.",
     "preferencesTitle": "Useful preferences",
-    "searchPlaceholder": "Search guides by feature, shortcut or permission…",
-    "searchClearLabel": "Clear search",
-    "searchEmpty": "No matching guide found. Try another keyword.",
     "preferences": [
       "In Settings → Notifications and Wellbeing, turn on “Show Island When Idle” for an island using the selected collapsed material between activities in Notch Mode or at Camera Position. Turn it off to hide the idle island. Custom-position islands stay visible. In a mixed setup, the switch names the displays it affects.",
       "In Settings → Pet, preview built-in or imported pets. Fixed Pet keeps one pet. Random Rotation draws from all pets unless you narrow the Random Pool. By default it picks at local midnight. Set Rotation Interval to Custom for a timer from 1 second to 99:59:59, initially set to 1 hour. Review a first-frame preview before importing a pet.",

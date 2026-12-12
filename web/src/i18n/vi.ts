@@ -32,9 +32,10 @@ export const vi = createCatalog({
     themeModes: { auto: 'Tự động (theo hệ thống)', light: 'Chế độ sáng', dark: 'Chế độ tối' },
   },
   hero: {
-    eyebrow: 'Không gian làm việc gốc của macOS',
+    eyebrow: 'KHÔNG GIAN LÀM VIỆC MACOS NGUYÊN BẢN',
     title: 'zisla<br><em>Điều đang diễn ra,<br>ngay nơi bạn có thể thấy.</em>',
-    lede: 'Theo dõi tác vụ AI, chuyển bài hát, tạm cất tệp và xem cuộc họp tiếp theo ngay trên đầu màn hình Mac.',
+    lede:
+      'Gom tác vụ AI, phương tiện, tệp và lịch ở đầu màn hình. Sau khi bạn sao chép, một thanh thao tác nhanh riêng hiển thị bản xem trước và gợi ý bước tiếp theo. Thanh xuất hiện khi cần rồi thu lại khi xong.',
     downloadCta: 'Tải xuống',
     downloadCtaAriaLabel: 'Tải xuống',
     sourceCta: 'Xem mã nguồn',
@@ -44,41 +45,6 @@ export const vi = createCatalog({
       'Sau khi sao chép, nhấn Command+N cho bước thông minh tiếp theo',
       'Tự thu lại mà không làm gián đoạn công việc',
     ],
-    stage: {
-      ariaLabel: "Xem trước tương tác Đảo động zisla",
-      statusLabel: "Xem trước tương tác · dữ liệu mẫu giả lập",
-      waveButton: "Xem cảnh tiếp theo",
-      styleLabel: "Phong cách zisla",
-      styleFlat: "Phẳng",
-      styleSkeuomorphic: "Mô phỏng vật thật",
-      modes: {
-        capsules: {
-          label: "Viên nang bên",
-          title: "Đảo nổi khi thu gọn",
-          summary: "Các viên nang tách mượt từ tai thỏ hoặc camera kèm cầu nối đàn hồi cho hạn mức AI, tiến độ tải và gợi ý nhanh.",
-        },
-        ai: {
-          label: "Giám sát AI",
-          title: "Tác vụ, token và hạn mức trực tiếp",
-          summary: "Theo dõi hơn 20 công cụ AI, biểu đồ token và hạn mức còn lại mà không bao giờ đọc nội dung hội thoại.",
-        },
-        media: {
-          label: "Đang phát",
-          title: "Quầng ảnh bìa và lời bài hát đồng bộ",
-          summary: "Điều khiển phát nhạc, xem lời chạy, đổi thiết bị phát và chỉnh âm lượng từng ứng dụng trên macOS 14.4+.",
-        },
-        focus: {
-          label: "Tập trung & vòng xoay",
-          title: "Trống hẹn giờ cơ học và luồng sáng vàng",
-          summary: "Chuyển sang phong cách mô phỏng vật thật với trống hẹn giờ vạch kim loại, bóng kính mịn và ánh sáng vàng giữ màn hình sáng.",
-        },
-        quickActions: {
-          label: "Tác vụ nhanh",
-          title: "Bước tiếp theo ngay khi sao chép",
-          summary: "Sao chép văn bản, liên kết hoặc tệp để xem trước. Nhấn Command+N để thực hiện thao tác gợi ý hoặc ⇧⌘S để mở bảng lệnh.",
-        },
-      },
-    },
   },
   proof: {
     ariaLabel: 'Tổng quan sản phẩm',
@@ -98,7 +64,6 @@ export const vi = createCatalog({
     summaryMono: '{modules} MÔ-ĐUN / {groups} QUY TRÌNH',
     summaryLede: "Các tính năng này dựa trên mã nguồn hiện tại, bao gồm cả phần chưa phát hành. Hãy xem ghi chú của phiên bản đã cài để biết tính năng nào khả dụng.",
     summaryNote: '{modules} mô-đun trên cùng và {features} khả năng độc lập, từ xem trước cửa sổ và chụp màn hình đến quản lý AI và ứng dụng đề xuất.',
-    filterAllLabel: "Tất cả",
     groupNames: {
       island: 'Quy trình trên cùng',
       ai: 'Quy trình AI',
@@ -134,14 +99,6 @@ export const vi = createCatalog({
     summaryMono: 'VƯỢT RA NGOÀI ĐẢO',
     summaryLede: 'Các khả năng dùng thường xuyên, mỗi khả năng ở đúng vị trí tự nhiên.',
     summaryNote: 'Xem trước cửa sổ, chụp màn hình và Thao tác nhanh luôn dễ truy cập; ứng dụng đề xuất giúp bạn tìm thêm công cụ cho máy tính.',
-    filterAriaLabel: "Lọc tính năng màn hình theo nhóm",
-    categories: {
-      all: "Tất cả",
-      desktop: "Màn hình & Đảo",
-      ai: "AI & Giọng nói",
-      media: "Đa phương tiện & Ghi hình",
-      system: "Hệ thống & Plugin",
-    },
     features: {
       floatingIsland: {
         title: 'Đảo nổi thích ứng với bố cục',
@@ -165,7 +122,7 @@ export const vi = createCatalog({
       },
       recording: {
         title: 'Ghi và biên tập trong studio',
-        description: "Ghi màn hình, cửa sổ hoặc vùng, sửa các rãnh, phụ đề và hiệu ứng hình/giọng rồi xuất. HDR trên thiết bị phù hợp và nhập từ kệ. Bật “Ghi Đảo động Zisla” trong cài đặt ghi hình hoặc thanh quay để đưa Đảo động vào bản ghi toàn màn hình hoặc vùng chọn.",
+        description: "Ghi màn hình, cửa sổ hoặc vùng, sửa các rãnh, phụ đề và hiệu ứng hình/giọng rồi xuất. HDR trên thiết bị phù hợp và nhập từ kệ. Bạn có thể ghi cả Đảo động khi quay toàn màn hình hoặc một vùng đã chọn.",
         detail: 'Hiệu ứng chân dung và giọng nói · Vệt con trỏ có màu · Phát và xuất nhiều rãnh',
       },
       permissions: {
@@ -517,9 +474,6 @@ export const vi = createCatalog({
     "guideLinkLabel": "Đọc hướng dẫn",
     "videoNotice": "Các đoạn từ video giới thiệu hiện có dùng dữ liệu minh họa. Chữ trong video là tiếng Anh; các bước ở đây theo ngôn ngữ bạn chọn. Video đầy đủ 2:40 và ghi công âm nhạc ở dưới.",
     "preferencesTitle": "Tùy chọn hữu ích",
-    "searchPlaceholder": "Tìm hướng dẫn theo tính năng, phím tắt hoặc quyền…",
-    "searchClearLabel": "Xóa tìm kiếm",
-    "searchEmpty": "Không tìm thấy hướng dẫn phù hợp. Hãy thử từ khóa khác.",
     "preferences": [
       "Trong Cài đặt → Thông báo và chăm sóc, bật «Hiện đảo khi không có hoạt động» để hiện đảo với vật liệu thu gọn đã chọn ở chế độ phần khuyết hoặc vị trí camera khi không có hoạt động. Tắt tùy chọn để ẩn đảo ở trạng thái này. Đảo ở vị trí tùy chỉnh vẫn hiển thị. Khi các màn hình dùng chế độ khác nhau, mục cài đặt sẽ nêu tên màn hình được áp dụng.",
       "Trong Cài đặt → Thú cưng, bạn có thể xem trước thú cưng có sẵn và thú cưng đã nhập. “Thú cưng cố định” luôn hiển thị con bạn chọn. Theo mặc định, “Luân phiên ngẫu nhiên” chọn từ tất cả thú cưng vào nửa đêm theo giờ địa phương. Mở “Danh sách chọn ngẫu nhiên” để thu hẹp danh sách. Chọn “Tùy chỉnh” trong “Khoảng thời gian đổi” để đặt từ 1 giây đến 99:59:59. Giá trị ban đầu là 1 giờ. Xem trước khung hình đầu tiên trước khi nhập thú cưng.",

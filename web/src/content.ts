@@ -43,37 +43,6 @@ export const launchFilmMedia = {
 export const proofIds = ['modules', 'os', 'displays', 'local'] as const;
 export type ProofId = (typeof proofIds)[number];
 
-export const islandStageModeIds = ['capsules', 'ai', 'media', 'focus', 'quickActions'] as const;
-export type IslandStageModeId = (typeof islandStageModeIds)[number];
-
-export const extensionCategoryKeys = ['all', 'desktop', 'ai', 'media', 'system'] as const;
-export type ExtensionCategoryKey = (typeof extensionCategoryKeys)[number];
-export type ExtensionFeatureCategory = Exclude<ExtensionCategoryKey, 'all'>;
-
-export const crossModuleFeatureCategory: Record<CrossModuleFeatureId, ExtensionFeatureCategory> = {
-  floatingIsland: 'desktop',
-  dailyBriefing: 'system',
-  userCare: 'desktop',
-  contextNotes: 'desktop',
-  windowPreviews: 'desktop',
-  capture: 'media',
-  recording: 'media',
-  voice: 'ai',
-  media: 'media',
-  browserDownloads: 'desktop',
-  copyAssistant: 'desktop',
-  aiManagement: 'ai',
-  pet: 'desktop',
-  imageTools: 'media',
-  audioTools: 'media',
-  pdf: 'media',
-  permissions: 'system',
-  lockScreen: 'system',
-  recommendedTools: 'system',
-  localPlugins: 'system',
-  commandPalette: 'desktop',
-};
-
 export const showcaseGroupKeys = ['island', 'ai', 'daily', 'tools'] as const;
 export type ShowcaseGroupKey = (typeof showcaseGroupKeys)[number];
 
@@ -548,12 +517,6 @@ export interface ProofItem {
   desc: string;
 }
 
-export interface IslandStageModeCopy {
-  label: string;
-  title: string;
-  summary: string;
-}
-
 export interface ShowcaseModuleCopy {
   name: string;
   caption: string;
@@ -619,15 +582,6 @@ export interface SiteContent {
     sourceCta: string;
     sourceCtaAriaLabel: string;
     hints: readonly [string, string, string];
-    stage: {
-      ariaLabel: string;
-      statusLabel: string;
-      waveButton: string;
-      styleLabel: string;
-      styleFlat: string;
-      styleSkeuomorphic: string;
-      modes: Record<IslandStageModeId, IslandStageModeCopy>;
-    };
   };
   proof: {
     ariaLabel: string;
@@ -642,7 +596,6 @@ export interface SiteContent {
     summaryMono: string;
     summaryLede: string;
     summaryNote: string;
-    filterAllLabel: string;
     groupNames: Record<ShowcaseGroupKey, string>;
     groupCount: string;
     pointsAriaLabel: string;
@@ -656,8 +609,6 @@ export interface SiteContent {
     summaryMono: string;
     summaryLede: string;
     summaryNote: string;
-    filterAriaLabel: string;
-    categories: Record<ExtensionCategoryKey, string>;
     features: Record<CrossModuleFeatureId, CrossModuleFeatureCopy>;
   };
   ai: {
@@ -698,9 +649,6 @@ export interface SiteContent {
     videoNotice: string;
     preferencesTitle: string;
     preferences: readonly string[];
-    searchPlaceholder: string;
-    searchClearLabel: string;
-    searchEmpty: string;
   };
   download: {
     eyebrow: string;

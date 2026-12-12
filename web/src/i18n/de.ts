@@ -32,9 +32,9 @@ export const de: SiteContent = {
     themeModes: { auto: 'Automatisch (System)', light: 'Heller Modus', dark: 'Dunkler Modus' },
   },
   hero: {
-    eyebrow: 'Nativer macOS-Arbeitsbereich',
+    eyebrow: 'NATIVER MACOS-ARBEITSBEREICH',
     title: 'zisla<br><em>Was gerade<br>passiert, dort,<br>wo du es siehst.</em>',
-    lede: 'Behalte KI-Aufgaben und deinen nächsten Termin im Blick, wechsle den Titel oder lege Dateien ab – direkt am oberen Bildschirmrand deines Mac.',
+    lede: 'Sammle KI-Aufgaben, Medien, Dateien und Termine am oberen Bildschirmrand. Nach dem Kopieren zeigt eine eigene Aktionsleiste dort oben eine Vorschau und schlägt den nächsten Schritt vor. Sie erscheint bei Bedarf und tritt danach zurück.',
     downloadCta: 'Laden',
     downloadCtaAriaLabel: 'Laden',
     sourceCta: 'Quellcode ansehen',
@@ -44,41 +44,6 @@ export const de: SiteContent = {
       'Nach dem Kopieren führt Command+N den nächsten Schritt aus',
       'Klappt von selbst zu und unterbricht die Arbeit nicht',
     ],
-    stage: {
-      ariaLabel: "Interaktive Vorschau der zisla Dynamic Island",
-      statusLabel: "Interaktive Vorschau · synthetische Beispieldaten",
-      waveButton: "Nächste Szene anzeigen",
-      styleLabel: "zisla-Stil",
-      styleFlat: "Flach",
-      styleSkeuomorphic: "Skeuomorph",
-      modes: {
-        capsules: {
-          label: "Seitenkapseln",
-          title: "Schwebende Kapseln im eingeklappten Zustand",
-          summary: "Seitliche Kapseln ziehen sich per Brücke aus Notch oder Kameraleiste für Kontingentringe, Downloads und kurze Hinweise.",
-        },
-        ai: {
-          label: "AI-Monitor",
-          title: "Aufgaben, Token & Live-Kontingente",
-          summary: "Verfolge aktive CLI- und IDE-Läufe, Token-Verläufe und Kontingente – ohne je Prompts oder Antworten zu lesen.",
-        },
-        media: {
-          label: "Wiedergabe",
-          title: "Cover-Leuchten & synchrone Liedtexte",
-          summary: "Steuere Wiedergabe, scrollende Texte, Ausgabegeräte und den App-Lautstärkemixer ab macOS 14.4 direkt oben.",
-        },
-        focus: {
-          label: "Fokus & Skala",
-          title: "Mechanische Walze & Wachhalte-Lichtfluss",
-          summary: "Im skeuomorphen Stil warten eine metallene Zeitskala, feine Glas-Schattierung und goldenes Licht für „Bildschirm wach halten“.",
-        },
-        quickActions: {
-          label: "Schnellaktionen",
-          title: "Intelligenter nächster Schritt beim Kopieren",
-          summary: "Kopiere Text, Links oder Dateien für eine Vorschau. Command+N führt die vorgeschlagene Aktion aus, ⇧⌘S öffnet die Befehlspalette.",
-        },
-      },
-    },
   },
   proof: {
     ariaLabel: 'Produktübersicht',
@@ -99,7 +64,6 @@ export const de: SiteContent = {
       "Diese Funktionen entsprechen dem aktuellen Quellcode und umfassen noch nicht veröffentlichte Entwicklungen. Die Versionshinweise Ihrer installierten Version nennen die verfügbaren Funktionen.",
     summaryNote:
       '{modules} Module am oberen Bildschirmrand und {features} eigenständige Funktionen: von Fenstervorschauen und Aufnahmen bis zur KI-Verwaltung und empfohlenen Apps.',
-    filterAllLabel: "Alle",
     groupNames: {
       island: 'Abläufe oben am Bildschirm',
       ai: 'KI-Ablauf',
@@ -206,14 +170,6 @@ export const de: SiteContent = {
     summaryLede: 'Häufig genutzte Funktionen, jede an ihrem natürlichen Platz.',
     summaryNote:
       'Fenstervorschauen, Aufnahmen und Schnellaktionen bleiben griffbereit; empfohlene Apps helfen dir, weitere Desktop-Werkzeuge zu entdecken.',
-    filterAriaLabel: "Desktop-Funktionen nach Kategorie filtern",
-    categories: {
-      all: "Alle",
-      desktop: "Schreibtisch & Insel",
-      ai: "AI & Sprache",
-      media: "Medien & Aufnahme",
-      system: "System & Erweiterungen",
-    },
     features: {
       floatingIsland: {
         title: 'Eine schwebende Insel für Ihre Anordnung',
@@ -237,7 +193,7 @@ export const de: SiteContent = {
       },
       recording: {
         title: 'Aufnehmen und bearbeiten im Studio',
-        description: "Bildschirm, Fenster oder Bereich aufnehmen, Spuren, Untertitel und Bild-/Stimmeffekte bearbeiten und exportieren. Mit HDR auf unterstützten Geräten und Medienimport aus der Ablage. Aktiviere „Zisla Dynamic Island aufnehmen“ in den Aufnahmeeinstellungen oder der Aufnahmeleiste, um die Island bei Bildschirm- und Bereichsaufnahmen einzubeziehen.",
+        description: "Bildschirm, Fenster oder Bereich aufnehmen, Spuren, Untertitel und Bild-/Stimmeffekte bearbeiten und exportieren. Mit HDR auf unterstützten Geräten und Medienimport aus der Ablage. Bei Bildschirm- und Bereichsaufnahmen kannst du die Dynamic Island mit aufnehmen.",
         detail: 'Porträt- und Stimmeffekte · Farbige Cursorspuren · Mehrspurwiedergabe und Export',
       },
       permissions: {
@@ -645,9 +601,6 @@ export const de: SiteContent = {
     "guideLinkLabel": "Anleitung lesen",
     "videoNotice": "Ausschnitte der vorhandenen Produkttour mit Demodaten. Video-Untertitel sind Englisch, die Schritte folgen deiner Sprache. Die vollständige 2:40-Tour und Musikangaben stehen weiter unten.",
     "preferencesTitle": "Nützliche Einstellungen",
-    "searchPlaceholder": "Anleitungen nach Funktion, Kurzbefehl oder Berechtigung suchen…",
-    "searchClearLabel": "Suche leeren",
-    "searchEmpty": "Keine passende Anleitung gefunden. Versuche ein anderes Stichwort.",
     "preferences": [
       "Aktiviere unter Einstellungen → Mitteilungen und Wohlbefinden die Option „Insel im Leerlauf anzeigen“. Im Aussparungsmodus und an der Kameraposition erscheint die Insel ohne Aktivität mit dem gewählten Material für den eingeklappten Zustand. Schalte die Option aus, um die Insel im Leerlauf auszublenden. Inseln an eigenen Positionen bleiben sichtbar. Bei unterschiedlichen Layouts nennt die Einstellung die betroffenen Bildschirme.",
       "Unter „Einstellungen → Haustier“ sehen Sie integrierte und importierte Tiere in der Vorschau. „Festes Haustier“ zeigt immer dasselbe Tier. „Zufälliger Wechsel“ lost standardmäßig unter allen Tieren aus. Unter „Haustiere für die Auslosung“ schränken Sie die Auswahl ein. Der Wechsel erfolgt standardmäßig um Mitternacht nach Ortszeit. Wählen Sie beim Wechselintervall „Eigen“, um eine Dauer zwischen 1 Sekunde und 99:59:59 einzustellen. Voreingestellt ist 1 Stunde. Prüfen Sie vor dem Import eines Haustiers die Vorschau des ersten Bildes.",

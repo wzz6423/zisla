@@ -2,7 +2,6 @@ import {
   AppWindow,
   ArrowDownToLine,
   ArrowUpRight,
-  BatteryFull,
   Bot,
   Check,
   Code2,
@@ -18,12 +17,10 @@ import {
   Moon,
   Plus,
   Puzzle,
-  Search,
   Shield,
   Sparkles,
   Sun,
   Waves,
-  Wifi,
   X,
   createIcons,
 } from 'lucide';
@@ -95,7 +92,6 @@ const siteIcons = {
   AppWindow,
   ArrowDownToLine,
   ArrowUpRight,
-  BatteryFull,
   Bot,
   Check,
   Code2,
@@ -111,12 +107,10 @@ const siteIcons = {
   Moon,
   Plus,
   Puzzle,
-  Search,
   Shield,
   Sparkles,
   Sun,
   Waves,
-  Wifi,
   X,
 };
 
@@ -167,6 +161,7 @@ applyTheme();
 let currentLocale = readInitialLocale();
 let hasRenderedPage = false;
 let revealObserver: IntersectionObserver | undefined;
+let layoutExtensions: (() => void) | undefined;
 let toastTimer: number | undefined;
 let sectionProgressItems: { section: HTMLElement; link: HTMLAnchorElement }[] = [];
 let sectionAccentRegions: HTMLElement[] = [];
@@ -228,7 +223,6 @@ const setMenuOpen = (isOpen: boolean) => {
   nav?.classList.toggle('is-open', isOpen);
   document.body.classList.toggle('is-locked', isOpen);
   menuToggle?.setAttribute('aria-expanded', String(isOpen));
-  if (isOpen) syncAllPillGroups();
   if (!menuToggle) return;
   menuToggle.setAttribute(
     'aria-label',
@@ -259,9 +253,14 @@ const showCopyFeedback = (button: HTMLButtonElement | null) => {
   button.dataset.copyLabel ??= button.getAttribute('aria-label') ?? content.common.copyCommandTitle;
   button.classList.add('is-copied');
   button.setAttribute('aria-label', content.common.copiedAriaLabel);
+  button.innerHTML = icon('check', 15);
+  createIcons({ icons: siteIcons });
+
   const timer = window.setTimeout(() => {
     button.classList.remove('is-copied');
     button.setAttribute('aria-label', button.dataset.copyLabel ?? content.common.copyCommandTitle);
+    button.innerHTML = icon('copy', 15);
+    createIcons({ icons: siteIcons });
     copyFeedbackTimers.delete(button);
   }, 1600);
   copyFeedbackTimers.set(button, timer);
@@ -292,6 +291,27 @@ const copyText = async (text: string, message: string, button: HTMLButtonElement
     showToast(message);
     showCopyFeedback(button);
   }
+};
+
+const createExtensionLayout = () => {
+  const list = document.querySelector<HTMLElement>('.extension-list');
+  if (!list) return;
+  const cards = Array.from(list.querySelectorAll<HTMLElement>('.extension-item'));
+  const columns = [document.createElement('div'), document.createElement('div')];
+  return () => {
+    // Measure at the current column width before flex distributes the remaining height.
+    if (list.firstElementChild === columns[0]) list.replaceChildren(...cards);
+    if (!desktopQuery.matches) return;
+    const gap = parseFloat(getComputedStyle(list).rowGap);
+    const heights = cards.map((card) => card.offsetHeight);
+    const totals = [0, 0];
+    cards.forEach((card, index) => {
+      const column = totals[0] <= totals[1] ? 0 : 1;
+      columns[column].append(card);
+      totals[column] += heights[index] + gap;
+    });
+    list.replaceChildren(...columns);
+  };
 };
 
 const bindReveals = () => {
@@ -331,9 +351,8 @@ const bindReveals = () => {
 const updateScrollProgress = () => {
   const scrollableHeight = document.documentElement.scrollHeight - window.innerHeight;
   const progress = scrollableHeight > 0 ? window.scrollY / scrollableHeight : 0;
-  const header = document.querySelector<HTMLElement>('.site-header');
-  header?.classList?.toggle('is-scrolled', window.scrollY > 12);
-  const sectionThreshold = (header?.getBoundingClientRect().height ?? 72) + 24;
+  const sectionThreshold =
+    (document.querySelector<HTMLElement>('.site-header')?.getBoundingClientRect().height ?? 80) + 24;
   const accentBounds = sectionAccentRegions.map((region) => region.getBoundingClientRect());
   const itemStates = sectionProgressItems.map(({ section, link }) => {
     const bounds = link.getBoundingClientRect();
@@ -356,135 +375,6 @@ const updateScrollProgress = () => {
     link.classList.toggle('is-over-accent', overAccent);
     if (index === activeIndex) link.setAttribute('aria-current', 'location');
     else link.removeAttribute('aria-current');
-  });
-};
-
-const syncPillGroup = (group: HTMLElement) => {
-  const active = group.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
-  if (!active?.offsetWidth) return;
-  group.style.setProperty('--pill-x', active.offsetLeft + 'px');
-  group.style.setProperty('--pill-y', active.offsetTop + 'px');
-  group.style.setProperty('--pill-width', active.offsetWidth + 'px');
-  group.style.setProperty('--pill-height', active.offsetHeight + 'px');
-};
-
-const syncAllPillGroups = () => {
-  document.querySelectorAll<HTMLElement>('[data-pill-group]').forEach(syncPillGroup);
-};
-
-const bindChoices = (name: string, onChange: (value: string, button: HTMLButtonElement) => void) => {
-  const group = document.querySelector<HTMLElement>('[data-pill-group="' + name + '"]');
-  if (!group) return;
-  const buttons = Array.from(group.querySelectorAll('button'));
-  buttons.forEach((button) => {
-    button.addEventListener('click', () => {
-      if (button.getAttribute('aria-pressed') === 'true') return;
-      buttons.forEach((option) => option.setAttribute('aria-pressed', String(option === button)));
-      syncPillGroup(group);
-      onChange(button.value, button);
-    });
-  });
-};
-
-const setupInteractiveStage = () => {
-  const stage = document.querySelector<HTMLElement>('#islandStage');
-  if (!stage) return;
-  const viewport = stage.querySelector<HTMLElement>('.stage-viewport')!;
-  const captions = stage.querySelectorAll<HTMLElement>('[data-stage-caption]');
-  const modes = Array.from(stage.querySelectorAll<HTMLButtonElement>('[data-pill-group="island-mode"] button'));
-
-  const pulse = (source: HTMLButtonElement) => {
-    if (reducedMotionQuery.matches) return;
-    const area = viewport.getBoundingClientRect();
-    const button = source.getBoundingClientRect();
-    const x = button.left + button.width / 2 - area.left;
-    viewport.style.setProperty('--wave-x', x + 'px');
-    viewport.classList.remove('is-waving');
-    void viewport.offsetWidth;
-    viewport.classList.add('is-waving');
-  };
-
-  bindChoices('island-mode', (mode, button) => {
-    stage.dataset.mode = mode;
-    captions.forEach((caption) => caption.setAttribute('aria-hidden', String(caption.dataset.stageCaption !== mode)));
-    pulse(button);
-  });
-  bindChoices('island-style', (style, button) => {
-    stage.dataset.style = style;
-    pulse(button);
-  });
-  stage.querySelectorAll<HTMLButtonElement>('[data-next-mode]').forEach((trigger) => {
-    trigger.addEventListener('click', () => {
-      const current = modes.findIndex((button) => button.value === stage.dataset.mode);
-      modes[(current + 1) % modes.length].click();
-    });
-  });
-};
-
-const setupSectionFilters = () => {
-  const workflows = document.querySelectorAll<HTMLElement>('.workflow-group[data-group]');
-  const features = document.querySelectorAll<HTMLElement>('.extension-item[data-category]');
-  bindChoices('showcase-filter', (value) => {
-    workflows.forEach((section) => {
-      section.hidden = value !== 'all' && section.dataset.group !== value;
-    });
-    updateScrollProgress();
-  });
-  bindChoices('extension-filter', (value) => {
-    features.forEach((item) => {
-      item.hidden = value !== 'all' && item.dataset.category !== value;
-    });
-    updateScrollProgress();
-  });
-};
-
-const setupHelpSearch = () => {
-  const input = document.querySelector<HTMLInputElement>('#helpSearch');
-  if (!input) return;
-  const clear = document.querySelector<HTMLButtonElement>('#helpSearchClear')!;
-  const empty = document.querySelector<HTMLElement>('#helpSearchEmpty')!;
-  const guides = Array.from(document.querySelectorAll<HTMLElement>('.user-guide'), (guide) => ({
-    guide, text: guide.textContent.toLocaleLowerCase(currentLocale),
-  }));
-  const links = document.querySelectorAll<HTMLAnchorElement>('.guide-nav a');
-  const applyFilter = () => {
-    const query = input.value.trim().toLocaleLowerCase(currentLocale);
-    clear.hidden = !query;
-    const matches = new Set<string>();
-    guides.forEach(({ guide, text }) => {
-      guide.hidden = !text.includes(query);
-      if (!guide.hidden) matches.add('#' + guide.id);
-    });
-    links.forEach((link) => { link.hidden = !matches.has(link.hash); });
-    empty.hidden = matches.size > 0;
-    updateScrollProgress();
-  };
-
-  input.addEventListener('input', applyFilter);
-  clear.addEventListener('click', () => {
-    input.value = '';
-    applyFilter();
-    input.focus();
-  });
-  document.querySelectorAll<HTMLAnchorElement>('.workflow-example a[href^="#guide-"]').forEach((link) => {
-    link.addEventListener('click', () => {
-      if (document.getElementById(link.hash.slice(1))?.hidden) {
-        input.value = '';
-        applyFilter();
-      }
-    });
-  });
-};
-
-const setupCardSpotlight = () => {
-  const cards = document.querySelectorAll<HTMLElement>('.workflow-module, .extension-item, .ai-detail, .flow-step, .doc-link');
-  cards.forEach((card) => {
-    card.addEventListener('pointermove', (event) => {
-      if (reducedMotionQuery.matches || event.pointerType !== 'mouse') return;
-      const rect = card.getBoundingClientRect();
-      card.style.setProperty('--pointer-x', (event.clientX - rect.left) + 'px');
-      card.style.setProperty('--pointer-y', (event.clientY - rect.top) + 'px');
-    });
   });
 };
 
@@ -614,7 +504,7 @@ const renderSite = (locale: SiteLocale, pageModules: PageModules, preserveScroll
     escapeHtml(content.header.languageLabel) +
     '" dir="auto">' +
     languageOptions +
-    '</select></label><div class="theme-picker pill-tabs" role="group" data-pill-group="theme-picker" aria-label="' +
+    '</select></label><div class="theme-picker" role="group" aria-label="' +
     escapeHtml(content.header.themeLabel) +
     '">' +
     themeModes.map((mode) => {
@@ -666,6 +556,8 @@ const renderSite = (locale: SiteLocale, pageModules: PageModules, preserveScroll
   createIcons({ icons: siteIcons });
   setMenuOpen(false);
   applyTheme();
+  layoutExtensions = createExtensionLayout();
+  layoutExtensions?.();
   bindReveals();
   sectionProgressItems = Array.from(
     document.querySelectorAll<HTMLAnchorElement>('.section-progress-link'),
@@ -677,15 +569,7 @@ const renderSite = (locale: SiteLocale, pageModules: PageModules, preserveScroll
     document.querySelectorAll<HTMLElement>('.marquee-features, .download-section, .site-footer'),
   );
 
-  if (pageModules.kind === 'home') {
-    pageModules.setupChangelogPagination(document);
-    setupInteractiveStage();
-    setupSectionFilters();
-    setupCardSpotlight();
-  } else {
-    setupHelpSearch();
-  }
-  syncAllPillGroups();
+  if (pageModules.kind === 'home') pageModules.setupChangelogPagination(document);
 
   const filmError = document.querySelector<HTMLElement>('#filmError');
   document.querySelector<HTMLVideoElement>('#launchFilm')?.addEventListener('error', () => {
@@ -710,7 +594,6 @@ const renderSite = (locale: SiteLocale, pageModules: PageModules, preserveScroll
     document.querySelector<HTMLButtonElement>('[data-theme-mode="' + mode + '"]')?.addEventListener('click', () => {
       currentThemeMode = mode;
       applyTheme();
-      syncAllPillGroups();
       try {
         window.localStorage.setItem(themeStorageKey, mode);
       } catch {
@@ -850,8 +733,8 @@ const updateScrollWithIntro = () => {
 
 window.addEventListener('scroll', updateScrollWithIntro, { passive: true });
 window.addEventListener('resize', () => {
+  layoutExtensions?.();
   updateScrollProgress();
-  syncAllPillGroups();
 });
 window.addEventListener('popstate', () => redirectLegacyHelp() ? undefined : showLocale(readInitialLocale()));
 window.addEventListener('hashchange', redirectLegacyHelp);

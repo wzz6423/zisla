@@ -32,10 +32,10 @@ export const fr: SiteContent = {
     themeModes: { auto: 'Automatique (système)', light: 'Mode clair', dark: 'Mode sombre' },
   },
   hero: {
-    eyebrow: 'Espace de travail natif pour macOS',
+    eyebrow: 'ESPACE DE TRAVAIL MACOS NATIF',
     title:
       'zisla<br><em>Ce qui se passe,<br>là où vous pouvez le voir.</em>',
-    lede: 'En haut de l’écran du Mac, suivez vos tâches IA, changez de morceau, déposez des fichiers et consultez votre prochaine réunion.',
+    lede: 'Regroupez tâches IA, médias, fichiers et agenda en haut de l’écran. Après une copie, une barre d’actions rapides distincte en affiche un aperçu et propose l’étape suivante. Elle apparaît quand il faut et s’efface ensuite.',
     downloadCta: 'Télécharger',
     downloadCtaAriaLabel: 'Télécharger',
     sourceCta: 'Voir le code',
@@ -45,41 +45,6 @@ export const fr: SiteContent = {
       'Après une copie, Command+N lance l’étape suivante',
       'Se referme toute seule, sans interrompre votre travail',
     ],
-    stage: {
-      ariaLabel: "Aperçu interactif de la Dynamic Island zisla",
-      statusLabel: "Aperçu interactif · données d’exemple synthétiques",
-      waveButton: "Afficher la scène suivante",
-      styleLabel: "Style zisla",
-      styleFlat: "Plat",
-      styleSkeuomorphic: "Skeuomorphique",
-      modes: {
-        capsules: {
-          label: "Capsules latérales",
-          title: "Îlots flottants repliés",
-          summary: "Des capsules latérales s’étirent depuis l’encoche ou la caméra pour afficher quotas, téléchargements et alertes brèves.",
-        },
-        ai: {
-          label: "Suivi IA",
-          title: "Tâches, jetons et quotas en direct",
-          summary: "Suivez vos CLI et IDE IA, les courbes de jetons et vos quotas restants sans jamais lire les prompts ni les réponses.",
-        },
-        media: {
-          label: "Lecture",
-          title: "Halo de pochette et paroles synchronisées",
-          summary: "Pilotez la lecture, suivez les paroles, changez de sortie audio et ajustez le volume par application sur macOS 14.4+.",
-        },
-        focus: {
-          label: "Focus & cadran",
-          title: "Tambour mécanique et flux lumineux",
-          summary: "En style skeuomorphique, réglez le minuteur au tambour gradué et profitez du flux doré discret du mode écran éveillé.",
-        },
-        quickActions: {
-          label: "Actions rapides",
-          title: "Étape suivante dès la copie",
-          summary: "Copiez du texte, un lien ou un fichier pour en voir un aperçu. Command+N lance l’action suggérée et ⇧⌘S ouvre la palette de commandes.",
-        },
-      },
-    },
   },
   proof: {
     ariaLabel: 'Aperçu du produit',
@@ -100,7 +65,6 @@ export const fr: SiteContent = {
       "Ces fonctions reflètent le code source actuel, y compris des développements non encore publiés. Consultez les notes de votre version installée pour connaître leur disponibilité.",
     summaryNote:
       '{modules} modules en haut de l’écran et {features} fonctions indépendantes, des aperçus de fenêtres et captures à la gestion de l’IA et aux apps recommandées.',
-    filterAllLabel: "Tout",
     groupNames: {
       island: 'Flux en haut de l’écran',
       ai: 'Flux IA',
@@ -211,14 +175,6 @@ export const fr: SiteContent = {
     summaryLede: 'Les fonctions les plus utilisées, chacune à sa place naturelle.',
     summaryNote:
       'Aperçus de fenêtres, captures et actions rapides restent à portée de main ; les apps recommandées permettent de découvrir d’autres outils de bureau.',
-    filterAriaLabel: "Filtrer les capacités de bureau par catégorie",
-    categories: {
-      all: "Tout",
-      desktop: "Bureau & îlot",
-      ai: "IA & voix",
-      media: "Médias & capture",
-      system: "Système & extensions",
-    },
     features: {
       floatingIsland: {
         title: 'Une île flottante adaptée à votre disposition',
@@ -242,7 +198,7 @@ export const fr: SiteContent = {
       },
       recording: {
         title: 'Enregistrer et monter dans le studio',
-        description: "Enregistrez écran, fenêtre ou zone, montez les pistes et sous-titres avec effets portrait/voix, puis exportez. HDR compatible et import depuis l’étagère. Activez « Enregistrer la Dynamic Island Zisla » dans les réglages ou la barre de capture pour inclure l’îlot lors d’un enregistrement d’écran ou de zone.",
+        description: "Enregistrez écran, fenêtre ou zone, montez les pistes et sous-titres avec effets portrait/voix, puis exportez. HDR compatible et import depuis l’étagère. Vous pouvez inclure la Dynamic Island en enregistrant tout ou partie de l’écran.",
         detail: 'Effets de portrait et de voix · Traînées colorées du curseur · Lecture et export multipistes',
       },
       permissions: {
@@ -650,9 +606,6 @@ export const fr: SiteContent = {
     "guideLinkLabel": "Lire le guide",
     "videoNotice": "Extraits de la présentation existante, avec données de démonstration. Les sous-titres vidéo sont en anglais ; les étapes suivent votre langue. La présentation complète de 2 min 40 et les crédits musicaux sont plus bas.",
     "preferencesTitle": "Préférences utiles",
-    "searchPlaceholder": "Rechercher un guide par fonction, raccourci ou autorisation…",
-    "searchClearLabel": "Effacer la recherche",
-    "searchEmpty": "Aucun guide correspondant. Essayez un autre mot-clé.",
     "preferences": [
       "Dans Réglages → Notifications et bien-être, activez « Afficher l’îlot au repos » pour afficher un îlot avec le matériau replié choisi en mode encoche ou à la position de la caméra en l’absence d’activité. Désactivez l’option pour masquer l’îlot au repos. Les îlots en position personnalisée restent visibles. Si les écrans utilisent des modes différents, le réglage indique les écrans concernés.",
       "Dans Réglages → Compagnon, prévisualisez les compagnons intégrés ou importés. « Compagnon fixe » conserve le même compagnon. La rotation aléatoire inclut tous les compagnons par défaut. Limitez la sélection dans « Compagnons du tirage ». Le tirage a lieu à minuit, heure locale. Pour fixer une durée entre 1 seconde et 99:59:59, choisissez « Personnalisé » sous « Intervalle de rotation ». La durée initiale est de 1 heure. Consultez l’aperçu de la première image avant d’importer un compagnon.",

@@ -32,9 +32,10 @@ export const es = createCatalog({
     themeModes: { auto: 'Automático (sistema)', light: 'Modo claro', dark: 'Modo oscuro' },
   },
   hero: {
-    eyebrow: 'Espacio de trabajo nativo de macOS',
+    eyebrow: 'ESPACIO DE TRABAJO NATIVO PARA MACOS',
     title: 'zisla<br><em>Lo que ocurre,<br>justo donde puedes verlo.</em>',
-    lede: 'Consulta tareas de IA, cambia de canción, guarda archivos temporalmente y revisa tu próxima reunión desde la parte superior de la pantalla del Mac.',
+    lede:
+      'Reúne tareas de IA, medios, archivos y agenda en la parte superior de la pantalla. Después de copiar algo, una barra de acciones rápidas independiente lo previsualiza arriba y sugiere el siguiente paso. Aparece cuando hace falta y se aparta al terminar.',
     downloadCta: 'Descargar',
     downloadCtaAriaLabel: 'Descargar',
     sourceCta: 'Ver código',
@@ -44,41 +45,6 @@ export const es = createCatalog({
       'Después de copiar, pulsa Command+N para el siguiente paso inteligente',
       'Se oculta sola sin interrumpir tu trabajo',
     ],
-    stage: {
-      ariaLabel: "Vista previa interactiva de la Isla dinámica de zisla",
-      statusLabel: "Vista previa interactiva · datos de ejemplo sintéticos",
-      waveButton: "Mostrar la siguiente escena",
-      styleLabel: "Estilo zisla",
-      styleFlat: "Plano",
-      styleSkeuomorphic: "Esqueumórfico",
-      modes: {
-        capsules: {
-          label: "Cápsulas laterales",
-          title: "Islas flotantes plegadas",
-          summary: "Cápsulas laterales se desprenden del notch o la cámara con puente elástico para cuotas, descargas y avisos breves.",
-        },
-        ai: {
-          label: "Monitor de IA",
-          title: "Tareas, tokens y cuotas en vivo",
-          summary: "Supervisa CLI e IDE de IA, tendencias de tokens y cuotas disponibles sin leer jamás tus prompts ni respuestas.",
-        },
-        media: {
-          label: "Reproduciendo",
-          title: "Resplandor de portada y letra sincronizada",
-          summary: "Controla la reproducción, lee la letra, cambia la salida de audio y ajusta el volumen por app en macOS 14.4+.",
-        },
-        focus: {
-          label: "Enfoque y dial",
-          title: "Tambor mecánico y brillo dorado",
-          summary: "Activa el estilo esqueumórfico para usar el temporizador de tambor metálico y el flujo dorado de Mantener pantalla activa.",
-        },
-        quickActions: {
-          label: "Acciones rápidas",
-          title: "Siguiente paso al copiar",
-          summary: "Copia texto, enlaces o archivos para ver una vista previa. Usa Command+N para la acción sugerida y ⇧⌘S para abrir la paleta de comandos.",
-        },
-      },
-    },
   },
   proof: {
     ariaLabel: 'Descripción del producto',
@@ -100,7 +66,6 @@ export const es = createCatalog({
       "Estas funciones reflejan el código fuente actual e incluyen implementaciones aún no publicadas. Consulta las notas de tu versión instalada para comprobar su disponibilidad.",
     summaryNote:
       '{modules} módulos superiores y {features} funciones independientes, desde vistas previas de ventanas y capturas hasta gestión de IA y apps recomendadas.',
-    filterAllLabel: "Todo",
     groupNames: {
       island: 'Flujos superiores',
       ai: 'Flujo de IA',
@@ -192,14 +157,6 @@ export const es = createCatalog({
     summaryLede: 'Capacidades frecuentes, cada una en su lugar natural.',
     summaryNote:
       'Las vistas previas de ventanas, las capturas y las acciones rápidas están a mano; las apps recomendadas te ayudan a descubrir más herramientas de escritorio.',
-    filterAriaLabel: "Filtrar capacidades de escritorio por categoría",
-    categories: {
-      all: "Todo",
-      desktop: "Escritorio e Isla",
-      ai: "IA y voz",
-      media: "Medios y captura",
-      system: "Sistema y plugins",
-    },
     features: {
       floatingIsland: {
         title: 'Una isla flotante que se adapta',
@@ -223,7 +180,7 @@ export const es = createCatalog({
       },
       recording: {
         title: 'Graba y edita en el estudio',
-        description: "Graba pantalla, ventana o región, edita pistas, subtítulos y efectos de retrato/voz y exporta. HDR en equipos compatibles e importación desde la bandeja. Activa «Grabar la Isla dinámica de Zisla» en los ajustes de grabación o en la barra de captura para incluir la isla al grabar pantalla o región.",
+        description: "Graba pantalla, ventana o región, edita pistas, subtítulos y efectos de retrato/voz y exporta. HDR en equipos compatibles e importación desde la bandeja. Puedes incluir la Isla dinámica al grabar la pantalla o una región.",
         detail: 'Efectos de retrato y voz · Estelas de cursor en color · Reproducción y exportación multipista',
       },
       permissions: {
@@ -627,9 +584,6 @@ export const es = createCatalog({
     "guideLinkLabel": "Leer guía",
     "videoNotice": "Fragmentos de la presentación existente con datos de demostración. Los subtítulos del vídeo están en inglés; los pasos usan tu idioma. La presentación completa de 2:40 y los créditos musicales están abajo.",
     "preferencesTitle": "Preferencias útiles",
-    "searchPlaceholder": "Buscar guías por función, atajo o permiso…",
-    "searchClearLabel": "Borrar búsqueda",
-    "searchEmpty": "No se encontró ninguna guía. Prueba con otra palabra clave.",
     "preferences": [
       "En Ajustes → Notificaciones y bienestar, activa «Mostrar la isla cuando está inactiva» para ver una isla con el material elegido para el estado contraído en el modo muesca o en la posición de la cámara cuando no haya actividad. Desactiva la opción para ocultarla en reposo. Las islas en posiciones personalizadas permanecen visibles. Si las pantallas usan distintos modos, el ajuste indica a cuáles se aplica.",
       "En Ajustes → Mascota puedes previsualizar las mascotas integradas e importadas. «Mascota fija» mantiene una sola mascota. «Rotación aleatoria» incluye todas por defecto. Limita la lista en «Mascotas para el sorteo». El cambio se hace a medianoche según la hora local. En «Intervalo de cambio», elige «Personalizado» para indicar una duración entre 1 segundo y 99:59:59. El valor inicial es de 1 hora. Revisa la vista previa del primer fotograma antes de importar una mascota.",

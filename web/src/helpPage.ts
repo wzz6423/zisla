@@ -1,18 +1,12 @@
 import { guideIds, launchFilmMedia, workflowExcerpts, workflowIds, type SiteContent } from './content';
-import { escapeHtml, icon } from './markup';
+import { escapeHtml } from './markup';
 
 export const renderHelp = (content: SiteContent) =>
   '<section class="section help-section" id="help"><div class="section-wrap"><div class="section-heading reveal"><div><h1 class="section-title">' +
     escapeHtml(content.help.title) + '</h1></div><p class="section-lede">' + escapeHtml(content.help.lede) +
-    '</p></div><div class="help-search-bar"><span class="help-search-icon" aria-hidden="true">' + icon('search', 16) +
-    '</span><input class="help-search-input" id="helpSearch" type="search" autocomplete="off" placeholder="' +
-    escapeHtml(content.help.searchPlaceholder) + '" aria-label="' + escapeHtml(content.help.searchPlaceholder) +
-    '" /><button class="help-search-clear" id="helpSearchClear" type="button" hidden aria-label="' +
-    escapeHtml(content.help.searchClearLabel) + '" title="' + escapeHtml(content.help.searchClearLabel) + '">' +
-    icon('x', 14) + '</button></div><nav class="guide-nav" aria-label="' + escapeHtml(content.help.title) + '">' +
+    '</p></div><nav class="guide-nav" aria-label="' + escapeHtml(content.help.title) + '">' +
     guideIds.map((id) => '<a href="#guide-' + id + '">' + escapeHtml(content.help.guides[id].title) + '</a>').join('') +
-    '</nav><p class="help-search-empty" id="helpSearchEmpty" hidden role="status">' +
-    escapeHtml(content.help.searchEmpty) + '</p><div class="guide-list">' + guideIds.map((id) => {
+    '</nav><div class="guide-list">' + guideIds.map((id) => {
       const guide = content.help.guides[id];
       return '<article class="user-guide reveal" id="guide-' + id + '"><h2><a href="#guide-' + id + '">' +
         escapeHtml(guide.title) + '</a></h2><p>' + escapeHtml(guide.summary) + '</p><dl><dt>' +
