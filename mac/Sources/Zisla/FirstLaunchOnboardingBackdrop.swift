@@ -163,13 +163,33 @@ enum FirstLaunchOnboardingAtmosphere {
         }
     }
 
+    enum FlowerKind: CaseIterable, Equatable {
+        case cosmos
+        case hydrangea
+        case bellflower
+        case daisy
+        case tulip
+    }
+
     struct FlowerSpec: Equatable {
+        let kind: FlowerKind
         let anchorX: Double
         let stemHeight: Double
         let lean: Double
         let bloomRadius: Double
         let petalCount: Int
         let usesSecondaryPetal: Bool
+        let depthOpacity: Double
+        let swayAmplitude: Double
+        let swaySpeed: Double
+        let phase: Double
+    }
+
+    struct FoliageBladeSpec: Equatable {
+        let anchorX: Double
+        let height: Double
+        let lean: Double
+        let width: Double
         let depthOpacity: Double
         let swayAmplitude: Double
         let swaySpeed: Double
@@ -187,29 +207,64 @@ enum FirstLaunchOnboardingAtmosphere {
         let usesSecondaryColor: Bool
     }
 
-    // Framed along the lower corners and edges so flowers remain clearly visible without obscuring centered reading content.
+    // Framed across the lower garden and side edges with five distinct flower varieties echoing the reference garden.
     static let flowerSpecs: [FlowerSpec] = [
-        FlowerSpec(anchorX: 0.05, stemHeight: 0.34, lean: 0.045, bloomRadius: 28, petalCount: 6, usesSecondaryPetal: true, depthOpacity: 0.62, swayAmplitude: 0.014, swaySpeed: 0.82, phase: 0.4),
-        FlowerSpec(anchorX: 0.14, stemHeight: 0.25, lean: 0.028, bloomRadius: 24, petalCount: 5, usesSecondaryPetal: false, depthOpacity: 0.72, swayAmplitude: 0.012, swaySpeed: 0.94, phase: 1.5),
-        FlowerSpec(anchorX: 0.86, stemHeight: 0.27, lean: -0.032, bloomRadius: 25, petalCount: 6, usesSecondaryPetal: true, depthOpacity: 0.70, swayAmplitude: 0.013, swaySpeed: 0.88, phase: 2.3),
-        FlowerSpec(anchorX: 0.95, stemHeight: 0.35, lean: -0.048, bloomRadius: 29, petalCount: 7, usesSecondaryPetal: false, depthOpacity: 0.64, swayAmplitude: 0.015, swaySpeed: 0.78, phase: 3.1),
+        // Tall arching outer sprays and hydrangeas framing the left and right edges
+        FlowerSpec(kind: .bellflower, anchorX: 0.04, stemHeight: 0.44, lean: 0.068, bloomRadius: 24, petalCount: 5, usesSecondaryPetal: false, depthOpacity: 0.74, swayAmplitude: 0.016, swaySpeed: 0.78, phase: 0.4),
+        FlowerSpec(kind: .hydrangea, anchorX: 0.11, stemHeight: 0.31, lean: 0.032, bloomRadius: 42, petalCount: 8, usesSecondaryPetal: true, depthOpacity: 0.76, swayAmplitude: 0.012, swaySpeed: 0.86, phase: 1.2),
+        FlowerSpec(kind: .daisy, anchorX: 0.19, stemHeight: 0.26, lean: 0.026, bloomRadius: 24, petalCount: 10, usesSecondaryPetal: false, depthOpacity: 0.72, swayAmplitude: 0.013, swaySpeed: 0.96, phase: 2.1),
+        FlowerSpec(kind: .hydrangea, anchorX: 0.89, stemHeight: 0.33, lean: -0.034, bloomRadius: 44, petalCount: 8, usesSecondaryPetal: false, depthOpacity: 0.78, swayAmplitude: 0.012, swaySpeed: 0.84, phase: 2.6),
+        FlowerSpec(kind: .bellflower, anchorX: 0.96, stemHeight: 0.45, lean: -0.072, bloomRadius: 25, petalCount: 5, usesSecondaryPetal: true, depthOpacity: 0.75, swayAmplitude: 0.017, swaySpeed: 0.76, phase: 3.3),
+        FlowerSpec(kind: .daisy, anchorX: 0.81, stemHeight: 0.28, lean: -0.028, bloomRadius: 25, petalCount: 11, usesSecondaryPetal: true, depthOpacity: 0.73, swayAmplitude: 0.013, swaySpeed: 0.92, phase: 4.1),
 
-        FlowerSpec(anchorX: 0.08, stemHeight: 0.27, lean: 0.034, bloomRadius: 36, petalCount: 6, usesSecondaryPetal: false, depthOpacity: 0.94, swayAmplitude: 0.017, swaySpeed: 0.92, phase: 0.9),
-        FlowerSpec(anchorX: 0.18, stemHeight: 0.19, lean: 0.022, bloomRadius: 31, petalCount: 5, usesSecondaryPetal: true, depthOpacity: 0.92, swayAmplitude: 0.014, swaySpeed: 1.04, phase: 2.0),
-        FlowerSpec(anchorX: 0.28, stemHeight: 0.13, lean: 0.016, bloomRadius: 22, petalCount: 5, usesSecondaryPetal: false, depthOpacity: 0.84, swayAmplitude: 0.011, swaySpeed: 1.12, phase: 3.7),
-        FlowerSpec(anchorX: 0.72, stemHeight: 0.14, lean: -0.018, bloomRadius: 23, petalCount: 5, usesSecondaryPetal: true, depthOpacity: 0.85, swayAmplitude: 0.011, swaySpeed: 1.08, phase: 4.4),
-        FlowerSpec(anchorX: 0.82, stemHeight: 0.21, lean: -0.025, bloomRadius: 33, petalCount: 6, usesSecondaryPetal: false, depthOpacity: 0.93, swayAmplitude: 0.015, swaySpeed: 0.96, phase: 1.2),
-        FlowerSpec(anchorX: 0.91, stemHeight: 0.28, lean: -0.036, bloomRadius: 38, petalCount: 7, usesSecondaryPetal: true, depthOpacity: 0.96, swayAmplitude: 0.018, swaySpeed: 0.86, phase: 2.8),
+        // Midground lush garden blooms across corners and lower horizon
+        FlowerSpec(kind: .cosmos, anchorX: 0.07, stemHeight: 0.28, lean: 0.036, bloomRadius: 36, petalCount: 6, usesSecondaryPetal: false, depthOpacity: 0.95, swayAmplitude: 0.017, swaySpeed: 0.92, phase: 0.9),
+        FlowerSpec(kind: .tulip, anchorX: 0.15, stemHeight: 0.22, lean: 0.018, bloomRadius: 30, petalCount: 5, usesSecondaryPetal: true, depthOpacity: 0.92, swayAmplitude: 0.013, swaySpeed: 1.00, phase: 1.7),
+        FlowerSpec(kind: .daisy, anchorX: 0.24, stemHeight: 0.17, lean: 0.020, bloomRadius: 24, petalCount: 10, usesSecondaryPetal: false, depthOpacity: 0.88, swayAmplitude: 0.012, swaySpeed: 1.08, phase: 2.9),
+        FlowerSpec(kind: .hydrangea, anchorX: 0.34, stemHeight: 0.12, lean: 0.012, bloomRadius: 32, petalCount: 7, usesSecondaryPetal: true, depthOpacity: 0.82, swayAmplitude: 0.010, swaySpeed: 1.04, phase: 3.6),
+        FlowerSpec(kind: .daisy, anchorX: 0.44, stemHeight: 0.10, lean: -0.010, bloomRadius: 21, petalCount: 9, usesSecondaryPetal: false, depthOpacity: 0.78, swayAmplitude: 0.009, swaySpeed: 1.14, phase: 4.7),
+        FlowerSpec(kind: .tulip, anchorX: 0.56, stemHeight: 0.11, lean: 0.012, bloomRadius: 24, petalCount: 5, usesSecondaryPetal: true, depthOpacity: 0.80, swayAmplitude: 0.010, swaySpeed: 1.10, phase: 0.6),
+        FlowerSpec(kind: .hydrangea, anchorX: 0.66, stemHeight: 0.13, lean: -0.014, bloomRadius: 34, petalCount: 7, usesSecondaryPetal: false, depthOpacity: 0.84, swayAmplitude: 0.010, swaySpeed: 1.02, phase: 1.9),
+        FlowerSpec(kind: .daisy, anchorX: 0.75, stemHeight: 0.18, lean: -0.022, bloomRadius: 25, petalCount: 10, usesSecondaryPetal: true, depthOpacity: 0.89, swayAmplitude: 0.012, swaySpeed: 1.06, phase: 4.3),
+        FlowerSpec(kind: .tulip, anchorX: 0.84, stemHeight: 0.23, lean: -0.020, bloomRadius: 32, petalCount: 5, usesSecondaryPetal: false, depthOpacity: 0.94, swayAmplitude: 0.014, swaySpeed: 0.96, phase: 1.4),
+        FlowerSpec(kind: .cosmos, anchorX: 0.92, stemHeight: 0.29, lean: -0.038, bloomRadius: 38, petalCount: 7, usesSecondaryPetal: true, depthOpacity: 0.96, swayAmplitude: 0.018, swaySpeed: 0.86, phase: 2.8),
 
-        FlowerSpec(anchorX: 0.03, stemHeight: 0.16, lean: 0.030, bloomRadius: 30, petalCount: 5, usesSecondaryPetal: true, depthOpacity: 1.00, swayAmplitude: 0.016, swaySpeed: 1.02, phase: 5.0),
-        FlowerSpec(anchorX: 0.97, stemHeight: 0.17, lean: -0.028, bloomRadius: 31, petalCount: 6, usesSecondaryPetal: false, depthOpacity: 1.00, swayAmplitude: 0.016, swaySpeed: 0.98, phase: 0.2),
+        // Foreground crisp blossoms anchoring the bottom garden bed
+        FlowerSpec(kind: .tulip, anchorX: 0.02, stemHeight: 0.18, lean: 0.032, bloomRadius: 32, petalCount: 5, usesSecondaryPetal: true, depthOpacity: 1.00, swayAmplitude: 0.015, swaySpeed: 1.02, phase: 5.0),
+        FlowerSpec(kind: .hydrangea, anchorX: 0.12, stemHeight: 0.14, lean: 0.015, bloomRadius: 38, petalCount: 8, usesSecondaryPetal: false, depthOpacity: 0.98, swayAmplitude: 0.011, swaySpeed: 0.95, phase: 3.1),
+        FlowerSpec(kind: .cosmos, anchorX: 0.29, stemHeight: 0.11, lean: 0.014, bloomRadius: 24, petalCount: 6, usesSecondaryPetal: true, depthOpacity: 0.92, swayAmplitude: 0.011, swaySpeed: 1.12, phase: 0.8),
+        FlowerSpec(kind: .cosmos, anchorX: 0.71, stemHeight: 0.12, lean: -0.016, bloomRadius: 25, petalCount: 6, usesSecondaryPetal: false, depthOpacity: 0.93, swayAmplitude: 0.011, swaySpeed: 1.09, phase: 2.2),
+        FlowerSpec(kind: .hydrangea, anchorX: 0.88, stemHeight: 0.15, lean: -0.018, bloomRadius: 40, petalCount: 8, usesSecondaryPetal: true, depthOpacity: 0.98, swayAmplitude: 0.012, swaySpeed: 0.94, phase: 5.4),
+        FlowerSpec(kind: .bellflower, anchorX: 0.98, stemHeight: 0.22, lean: -0.038, bloomRadius: 22, petalCount: 5, usesSecondaryPetal: false, depthOpacity: 0.98, swayAmplitude: 0.016, swaySpeed: 0.98, phase: 0.2),
+    ]
+
+    static let foliageBlades: [FoliageBladeSpec] = [
+        FoliageBladeSpec(anchorX: 0.02, height: 0.22, lean: 0.035, width: 15, depthOpacity: 0.78, swayAmplitude: 0.014, swaySpeed: 0.90, phase: 0.3),
+        FoliageBladeSpec(anchorX: 0.06, height: 0.19, lean: -0.020, width: 13, depthOpacity: 0.84, swayAmplitude: 0.013, swaySpeed: 1.02, phase: 1.1),
+        FoliageBladeSpec(anchorX: 0.10, height: 0.24, lean: 0.026, width: 16, depthOpacity: 0.74, swayAmplitude: 0.015, swaySpeed: 0.85, phase: 2.0),
+        FoliageBladeSpec(anchorX: 0.15, height: 0.17, lean: -0.018, width: 12, depthOpacity: 0.86, swayAmplitude: 0.011, swaySpeed: 1.08, phase: 2.8),
+        FoliageBladeSpec(anchorX: 0.21, height: 0.16, lean: 0.022, width: 13, depthOpacity: 0.80, swayAmplitude: 0.012, swaySpeed: 0.98, phase: 3.6),
+        FoliageBladeSpec(anchorX: 0.27, height: 0.13, lean: -0.015, width: 11, depthOpacity: 0.78, swayAmplitude: 0.010, swaySpeed: 1.12, phase: 4.2),
+        FoliageBladeSpec(anchorX: 0.35, height: 0.11, lean: 0.014, width: 11, depthOpacity: 0.74, swayAmplitude: 0.009, swaySpeed: 1.16, phase: 0.7),
+        FoliageBladeSpec(anchorX: 0.43, height: 0.10, lean: -0.012, width: 10, depthOpacity: 0.70, swayAmplitude: 0.008, swaySpeed: 1.20, phase: 1.9),
+        FoliageBladeSpec(anchorX: 0.51, height: 0.10, lean: 0.012, width: 10, depthOpacity: 0.72, swayAmplitude: 0.009, swaySpeed: 1.18, phase: 2.9),
+        FoliageBladeSpec(anchorX: 0.59, height: 0.11, lean: -0.014, width: 11, depthOpacity: 0.74, swayAmplitude: 0.009, swaySpeed: 1.14, phase: 3.8),
+        FoliageBladeSpec(anchorX: 0.67, height: 0.13, lean: 0.016, width: 12, depthOpacity: 0.78, swayAmplitude: 0.010, swaySpeed: 1.10, phase: 4.9),
+        FoliageBladeSpec(anchorX: 0.74, height: 0.16, lean: -0.022, width: 13, depthOpacity: 0.82, swayAmplitude: 0.012, swaySpeed: 1.00, phase: 0.5),
+        FoliageBladeSpec(anchorX: 0.80, height: 0.19, lean: 0.020, width: 13, depthOpacity: 0.84, swayAmplitude: 0.013, swaySpeed: 0.96, phase: 1.6),
+        FoliageBladeSpec(anchorX: 0.86, height: 0.23, lean: -0.026, width: 15, depthOpacity: 0.80, swayAmplitude: 0.014, swaySpeed: 0.88, phase: 2.5),
+        FoliageBladeSpec(anchorX: 0.92, height: 0.21, lean: 0.018, width: 14, depthOpacity: 0.88, swayAmplitude: 0.014, swaySpeed: 0.94, phase: 3.4),
+        FoliageBladeSpec(anchorX: 0.97, height: 0.25, lean: -0.034, width: 16, depthOpacity: 0.82, swayAmplitude: 0.016, swaySpeed: 0.84, phase: 4.6),
     ]
 
     static let driftingPetals: [DriftingPetalSpec] = [
         DriftingPetalSpec(baseX: 0.13, baseY: 0.64, length: 13, driftRadiusX: 0.026, driftRadiusY: 0.020, speed: 0.42, phase: 0.3, usesSecondaryColor: false),
         DriftingPetalSpec(baseX: 0.25, baseY: 0.78, length: 11, driftRadiusX: 0.022, driftRadiusY: 0.018, speed: 0.48, phase: 1.9, usesSecondaryColor: true),
+        DriftingPetalSpec(baseX: 0.09, baseY: 0.46, length: 12, driftRadiusX: 0.024, driftRadiusY: 0.019, speed: 0.38, phase: 1.1, usesSecondaryColor: true),
+        DriftingPetalSpec(baseX: 0.38, baseY: 0.84, length: 10, driftRadiusX: 0.028, driftRadiusY: 0.015, speed: 0.46, phase: 3.7, usesSecondaryColor: false),
         DriftingPetalSpec(baseX: 0.76, baseY: 0.74, length: 12, driftRadiusX: 0.025, driftRadiusY: 0.018, speed: 0.44, phase: 3.1, usesSecondaryColor: false),
         DriftingPetalSpec(baseX: 0.87, baseY: 0.60, length: 14, driftRadiusX: 0.028, driftRadiusY: 0.022, speed: 0.39, phase: 4.5, usesSecondaryColor: true),
+        DriftingPetalSpec(baseX: 0.91, baseY: 0.44, length: 11, driftRadiusX: 0.022, driftRadiusY: 0.020, speed: 0.41, phase: 5.2, usesSecondaryColor: false),
         DriftingPetalSpec(baseX: 0.50, baseY: 0.86, length: 10, driftRadiusX: 0.030, driftRadiusY: 0.015, speed: 0.50, phase: 2.6, usesSecondaryColor: false),
     ]
 
@@ -735,6 +790,8 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
     ) {
         let scale = min(max(min(size.width, size.height) / 900, 0.72), 1.35)
 
+        drawFoliageBed(in: &context, size: size, scale: scale, palette: palette, time: time)
+
         for spec in FirstLaunchOnboardingAtmosphere.flowerSpecs {
             let alpha = palette.botanicalOpacity * spec.depthOpacity
             let swayOffset = sin(time * spec.swaySpeed + spec.phase) * size.width * spec.swayAmplitude
@@ -743,9 +800,11 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
                 x: base.x + size.width * spec.lean + swayOffset,
                 y: size.height * (1.0 - spec.stemHeight)
             )
+            let archLift = spec.kind == .bellflower ? 0.64 : 0.48
+            let curvePull: Double = spec.kind == .bellflower ? (spec.lean >= 0 ? -38 : 38) : (spec.lean >= 0 ? -16 : 16)
             let control = CGPoint(
-                x: (base.x + tip.x) * 0.5 + swayOffset * 0.35 + (spec.lean >= 0 ? -16 : 16) * scale,
-                y: base.y - (base.y - tip.y) * 0.48
+                x: (base.x + tip.x) * 0.5 + swayOffset * 0.35 + curvePull * scale,
+                y: base.y - (base.y - tip.y) * archLift
             )
 
             var stem = Path()
@@ -774,16 +833,65 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
                 alpha: alpha
             )
 
-            drawBloom(
-                in: &context,
-                center: tip,
-                radius: spec.bloomRadius * scale,
-                petalCount: spec.petalCount,
-                rotation: spec.phase + sin(time * spec.swaySpeed * 0.9 + spec.phase) * 0.08,
-                usesSecondaryPetal: spec.usesSecondaryPetal,
-                palette: palette,
-                alpha: alpha
-            )
+            let swayRotation = sin(time * spec.swaySpeed * 0.9 + spec.phase) * 0.08
+            switch spec.kind {
+            case .cosmos:
+                drawCosmosBloom(
+                    in: &context,
+                    center: tip,
+                    radius: spec.bloomRadius * scale,
+                    petalCount: spec.petalCount,
+                    rotation: spec.phase + swayRotation,
+                    usesSecondaryPetal: spec.usesSecondaryPetal,
+                    palette: palette,
+                    alpha: alpha
+                )
+            case .hydrangea:
+                drawHydrangeaCluster(
+                    in: &context,
+                    center: tip,
+                    radius: spec.bloomRadius * scale,
+                    floretCount: spec.petalCount,
+                    rotation: spec.phase + swayRotation * 0.6,
+                    usesSecondaryPetal: spec.usesSecondaryPetal,
+                    palette: palette,
+                    alpha: alpha
+                )
+            case .bellflower:
+                drawBellflowerSpray(
+                    in: &context,
+                    base: base,
+                    control: control,
+                    tip: tip,
+                    bellSize: spec.bloomRadius * scale,
+                    leaningRight: spec.lean >= 0,
+                    swayRotation: swayRotation,
+                    usesSecondaryPetal: spec.usesSecondaryPetal,
+                    palette: palette,
+                    alpha: alpha
+                )
+            case .daisy:
+                drawDaisyBloom(
+                    in: &context,
+                    center: tip,
+                    radius: spec.bloomRadius * scale,
+                    petalCount: spec.petalCount,
+                    rotation: spec.phase + swayRotation,
+                    usesSecondaryPetal: spec.usesSecondaryPetal,
+                    palette: palette,
+                    alpha: alpha
+                )
+            case .tulip:
+                drawTulipBloom(
+                    in: &context,
+                    center: tip,
+                    radius: spec.bloomRadius * scale,
+                    tilt: (spec.lean * 2.4) + swayRotation,
+                    usesSecondaryPetal: spec.usesSecondaryPetal,
+                    palette: palette,
+                    alpha: alpha
+                )
+            }
         }
 
         for petal in FirstLaunchOnboardingAtmosphere.driftingPetals {
@@ -813,6 +921,48 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
                 path,
                 with: .color(palette.petalStroke.color(opacity: alpha * 0.45)),
                 lineWidth: 0.75
+            )
+        }
+    }
+
+    private func drawFoliageBed(
+        in context: inout GraphicsContext,
+        size: CGSize,
+        scale: Double,
+        palette: FirstLaunchOnboardingAtmosphere.Palette,
+        time: TimeInterval
+    ) {
+        for blade in FirstLaunchOnboardingAtmosphere.foliageBlades {
+            let alpha = palette.botanicalOpacity * blade.depthOpacity * 0.85
+            let sway = sin(time * blade.swaySpeed + blade.phase) * size.width * blade.swayAmplitude
+            let base = CGPoint(x: size.width * blade.anchorX, y: size.height + 14)
+            let tip = CGPoint(
+                x: base.x + size.width * blade.lean + sway,
+                y: size.height * (1.0 - blade.height)
+            )
+            let midY = base.y - (base.y - tip.y) * 0.52
+            let halfW = blade.width * scale * 0.5
+            var path = Path()
+            path.move(to: CGPoint(x: base.x - halfW, y: base.y))
+            path.addQuadCurve(
+                to: tip,
+                control: CGPoint(x: (base.x + tip.x) * 0.5 - halfW * 1.15, y: midY)
+            )
+            path.addQuadCurve(
+                to: CGPoint(x: base.x + halfW, y: base.y),
+                control: CGPoint(x: (base.x + tip.x) * 0.5 + halfW * 0.85, y: midY)
+            )
+            path.closeSubpath()
+            context.fill(
+                path,
+                with: .linearGradient(
+                    Gradient(colors: [
+                        palette.stemColor.color(opacity: alpha),
+                        palette.leafHighlight.color(opacity: alpha * 0.82),
+                    ]),
+                    startPoint: base,
+                    endPoint: tip
+                )
             )
         }
     }
@@ -859,7 +1009,7 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
         }
     }
 
-    private func drawBloom(
+    private func drawCosmosBloom(
         in context: inout GraphicsContext,
         center: CGPoint,
         radius: Double,
@@ -942,6 +1092,306 @@ private struct FirstLaunchOnboardingAtmosphereCanvas: View, Animatable {
             with: .color(palette.petalStroke.color(opacity: alpha * 0.45)),
             lineWidth: 0.7
         )
+    }
+
+    private func drawHydrangeaCluster(
+        in context: inout GraphicsContext,
+        center: CGPoint,
+        radius: Double,
+        floretCount: Int,
+        rotation: Double,
+        usesSecondaryPetal: Bool,
+        palette: FirstLaunchOnboardingAtmosphere.Palette,
+        alpha: Double
+    ) {
+        let outerRing = max(floretCount, 6)
+        let floretSize = radius * 0.42
+        let ringRadius = radius * 0.52
+        let primary = usesSecondaryPetal ? palette.petalSecondary : palette.petalPrimary
+        let secondary = usesSecondaryPetal ? palette.petalPrimary : palette.petalSecondary
+
+        for index in 0..<outerRing {
+            let angle = rotation + (Double(index) / Double(outerRing)) * Double.pi * 2
+            let offset = CGPoint(
+                x: center.x + cos(angle) * ringRadius,
+                y: center.y + sin(angle) * ringRadius * 0.88
+            )
+            drawHydrangeaFloret(
+                in: &context,
+                center: offset,
+                radius: floretSize,
+                rotation: angle + 0.35,
+                fill: index.isMultiple(of: 2) ? primary : secondary,
+                palette: palette,
+                alpha: alpha * 0.90
+            )
+        }
+
+        let innerOffsets: [(dx: Double, dy: Double, angle: Double)] = [
+            (-0.20, -0.14, 0.2),
+            (0.20, -0.10, 0.8),
+            (0.0, 0.16, 1.3),
+            (0.0, -0.02, 0.5),
+        ]
+        for (idx, item) in innerOffsets.enumerated() {
+            let point = CGPoint(x: center.x + item.dx * radius, y: center.y + item.dy * radius)
+            drawHydrangeaFloret(
+                in: &context,
+                center: point,
+                radius: floretSize * 0.92,
+                rotation: rotation + item.angle,
+                fill: idx.isMultiple(of: 2) ? secondary : primary,
+                palette: palette,
+                alpha: alpha * 0.96
+            )
+        }
+    }
+
+    private func drawHydrangeaFloret(
+        in context: inout GraphicsContext,
+        center: CGPoint,
+        radius: Double,
+        rotation: Double,
+        fill: FirstLaunchOnboardingAtmosphere.RGBColor,
+        palette: FirstLaunchOnboardingAtmosphere.Palette,
+        alpha: Double
+    ) {
+        for petalIndex in 0..<4 {
+            let angle = rotation + Double(petalIndex) * (Double.pi / 2)
+            var floretContext = context
+            floretContext.translateBy(x: center.x, y: center.y)
+            floretContext.rotate(by: .radians(angle))
+            let path = petalPath(length: radius, width: radius * 0.82)
+            floretContext.fill(path, with: .color(fill.color(opacity: alpha)))
+            floretContext.stroke(
+                path,
+                with: .color(palette.petalStroke.color(opacity: alpha * 0.42)),
+                lineWidth: 0.65
+            )
+        }
+        let dotRadius = radius * 0.20
+        let dotRect = CGRect(
+            x: center.x - dotRadius,
+            y: center.y - dotRadius,
+            width: dotRadius * 2,
+            height: dotRadius * 2
+        )
+        context.fill(Path(ellipseIn: dotRect), with: .color(palette.flowerCenter.color(opacity: alpha)))
+    }
+
+    private func drawBellflowerSpray(
+        in context: inout GraphicsContext,
+        base: CGPoint,
+        control: CGPoint,
+        tip: CGPoint,
+        bellSize: Double,
+        leaningRight: Bool,
+        swayRotation: Double,
+        usesSecondaryPetal: Bool,
+        palette: FirstLaunchOnboardingAtmosphere.Palette,
+        alpha: Double
+    ) {
+        let stops: [(t: Double, scale: Double)] = [
+            (0.66, 1.05),
+            (0.79, 0.92),
+            (0.91, 0.78),
+            (1.00, 0.62),
+        ]
+        let primary = usesSecondaryPetal ? palette.petalSecondary : palette.petalPrimary
+        let secondary = usesSecondaryPetal ? palette.petalPrimary : palette.petalSecondary
+        let hangTilt = (leaningRight ? 0.22 : -0.22) + swayRotation * 1.3
+
+        for (idx, stop) in stops.enumerated() {
+            let oneMinus = 1 - stop.t
+            let anchor = CGPoint(
+                x: oneMinus * oneMinus * base.x + 2 * oneMinus * stop.t * control.x + stop.t * stop.t * tip.x,
+                y: oneMinus * oneMinus * base.y + 2 * oneMinus * stop.t * control.y + stop.t * stop.t * tip.y
+            )
+            let size = bellSize * stop.scale
+            let pedicelEnd = CGPoint(
+                x: anchor.x + (leaningRight ? 6 : -6) * stop.scale,
+                y: anchor.y + 7 * stop.scale
+            )
+            var pedicel = Path()
+            pedicel.move(to: anchor)
+            pedicel.addQuadCurve(
+                to: pedicelEnd,
+                control: CGPoint(x: pedicelEnd.x, y: anchor.y)
+            )
+            context.stroke(
+                pedicel,
+                with: .color(palette.leafHighlight.color(opacity: alpha * 0.85)),
+                lineWidth: 1.2
+            )
+
+            var bellContext = context
+            bellContext.translateBy(x: pedicelEnd.x, y: pedicelEnd.y)
+            bellContext.rotate(by: .radians(hangTilt + Double(idx) * 0.04))
+            let bell = bellPath(length: size, width: size * 0.86)
+            bellContext.fill(
+                bell,
+                with: .linearGradient(
+                    Gradient(colors: [
+                        secondary.color(opacity: alpha * 0.95),
+                        primary.color(opacity: alpha * 0.92),
+                    ]),
+                    startPoint: .zero,
+                    endPoint: CGPoint(x: 0, y: size)
+                )
+            )
+            bellContext.stroke(
+                bell,
+                with: .color(palette.petalStroke.color(opacity: alpha * 0.50)),
+                lineWidth: 0.75
+            )
+            let stamenRect = CGRect(x: -size * 0.10, y: size * 0.86, width: size * 0.20, height: size * 0.20)
+            bellContext.fill(Path(ellipseIn: stamenRect), with: .color(palette.flowerCenter.color(opacity: alpha * 0.92)))
+        }
+    }
+
+    private func drawDaisyBloom(
+        in context: inout GraphicsContext,
+        center: CGPoint,
+        radius: Double,
+        petalCount: Int,
+        rotation: Double,
+        usesSecondaryPetal: Bool,
+        palette: FirstLaunchOnboardingAtmosphere.Palette,
+        alpha: Double
+    ) {
+        let count = max(petalCount, 8)
+        let step = (Double.pi * 2) / Double(count)
+        let petalColor = usesSecondaryPetal ? palette.petalSecondary : palette.petalPrimary
+
+        for index in 0..<count {
+            let angle = rotation + Double(index) * step
+            var petalContext = context
+            petalContext.translateBy(x: center.x, y: center.y)
+            petalContext.rotate(by: .radians(angle))
+            let path = petalPath(length: radius, width: radius * 0.28)
+            petalContext.fill(
+                path,
+                with: .linearGradient(
+                    Gradient(colors: [
+                        petalColor.color(opacity: alpha * 0.95),
+                        palette.petalPrimary.color(opacity: alpha * 0.92),
+                    ]),
+                    startPoint: .zero,
+                    endPoint: CGPoint(x: 0, y: -radius)
+                )
+            )
+            petalContext.stroke(
+                path,
+                with: .color(palette.petalStroke.color(opacity: alpha * 0.42)),
+                lineWidth: 0.65
+            )
+        }
+
+        let diskRadius = radius * 0.30
+        let diskRect = CGRect(
+            x: center.x - diskRadius,
+            y: center.y - diskRadius,
+            width: diskRadius * 2,
+            height: diskRadius * 2
+        )
+        context.fill(
+            Path(ellipseIn: diskRect),
+            with: .radialGradient(
+                Gradient(colors: [
+                    palette.flowerCenter.color(opacity: alpha),
+                    palette.flowerCenter.color(opacity: alpha * 0.78),
+                ]),
+                center: center,
+                startRadius: 0,
+                endRadius: diskRadius
+            )
+        )
+    }
+
+    private func drawTulipBloom(
+        in context: inout GraphicsContext,
+        center: CGPoint,
+        radius: Double,
+        tilt: Double,
+        usesSecondaryPetal: Bool,
+        palette: FirstLaunchOnboardingAtmosphere.Palette,
+        alpha: Double
+    ) {
+        let primary = usesSecondaryPetal ? palette.petalSecondary : palette.petalPrimary
+        let secondary = usesSecondaryPetal ? palette.petalPrimary : palette.petalSecondary
+        let cupHeight = radius * 1.28
+        let cupWidth = radius * 0.86
+
+        var tulipContext = context
+        tulipContext.translateBy(x: center.x, y: center.y)
+        tulipContext.rotate(by: .radians(tilt))
+
+        // Center upright petal
+        let centerPetal = petalPath(length: cupHeight, width: cupWidth * 0.92)
+        tulipContext.fill(
+            centerPetal,
+            with: .linearGradient(
+                Gradient(colors: [
+                    secondary.color(opacity: alpha * 0.92),
+                    primary.color(opacity: alpha * 0.96),
+                ]),
+                startPoint: .zero,
+                endPoint: CGPoint(x: 0, y: -cupHeight)
+            )
+        )
+        tulipContext.stroke(
+            centerPetal,
+            with: .color(palette.petalStroke.color(opacity: alpha * 0.45)),
+            lineWidth: 0.75
+        )
+
+        // Left and right cupped petals
+        for side: Double in [-1, 1] {
+            var sideContext = tulipContext
+            sideContext.rotate(by: .degrees(side * 22))
+            let sidePetal = petalPath(length: cupHeight * 0.92, width: cupWidth * 0.74)
+            sideContext.fill(
+                sidePetal,
+                with: .linearGradient(
+                    Gradient(colors: [
+                        primary.color(opacity: alpha * 0.96),
+                        secondary.color(opacity: alpha * 0.88),
+                    ]),
+                    startPoint: .zero,
+                    endPoint: CGPoint(x: 0, y: -cupHeight * 0.92)
+                )
+            )
+            sideContext.stroke(
+                sidePetal,
+                with: .color(palette.petalStroke.color(opacity: alpha * 0.52)),
+                lineWidth: 0.8
+            )
+        }
+    }
+
+    private func bellPath(length: Double, width: Double) -> Path {
+        var path = Path()
+        path.move(to: .zero)
+        path.addCurve(
+            to: CGPoint(x: -width * 0.56, y: length * 0.90),
+            control1: CGPoint(x: -width * 0.46, y: length * 0.14),
+            control2: CGPoint(x: -width * 0.42, y: length * 0.68)
+        )
+        path.addQuadCurve(
+            to: CGPoint(x: 0, y: length),
+            control: CGPoint(x: -width * 0.24, y: length * 0.82)
+        )
+        path.addQuadCurve(
+            to: CGPoint(x: width * 0.56, y: length * 0.90),
+            control: CGPoint(x: width * 0.24, y: length * 0.82)
+        )
+        path.addCurve(
+            to: .zero,
+            control1: CGPoint(x: width * 0.42, y: length * 0.68),
+            control2: CGPoint(x: width * 0.46, y: length * 0.14)
+        )
+        path.closeSubpath()
+        return path
     }
 
     private func petalPath(length: Double, width: Double) -> Path {

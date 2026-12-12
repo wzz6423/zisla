@@ -118,10 +118,13 @@ struct FirstLaunchOnboardingBackdropTests {
 
     @Test func atmosphereBotanicalGardenDefinesClearFramingFlowers() {
         let flowers = FirstLaunchOnboardingAtmosphere.flowerSpecs
-        #expect(flowers.count >= 10)
+        #expect(flowers.count >= 20)
+        #expect(Set(flowers.map(\.kind)) == Set(FirstLaunchOnboardingAtmosphere.FlowerKind.allCases))
         #expect(flowers.allSatisfy { $0.petalCount >= 5 && $0.bloomRadius >= 20 && $0.depthOpacity > 0.5 })
         #expect(flowers.contains { $0.anchorX < 0.2 })
+        #expect(flowers.contains { $0.anchorX > 0.3 && $0.anchorX < 0.7 })
         #expect(flowers.contains { $0.anchorX > 0.8 })
+        #expect(FirstLaunchOnboardingAtmosphere.foliageBlades.count >= 12)
         #expect(!FirstLaunchOnboardingAtmosphere.driftingPetals.isEmpty)
     }
 

@@ -91,8 +91,13 @@ struct PermissionProgressArc: View {
                                 style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                             )
                     }
-                    if grantedCount > 0 {
-                        PermissionProgressArcSegment(centerDegrees: 270 - rotation)
+                    let greenCenters = PermissionProgressArcGeometry.greenSegmentCenters(
+                        grantedCount: grantedCount,
+                        totalCount: totalCount,
+                        rotation: rotation
+                    )
+                    ForEach(Array(greenCenters.enumerated()), id: \.offset) { _, centerDegrees in
+                        PermissionProgressArcSegment(centerDegrees: centerDegrees)
                             .stroke(
                                 Color.zislaSuccess.gradient,
                                 style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
@@ -131,6 +136,19 @@ struct PermissionProgressArcGeometry {
 
     static func rotation(grantedCount: Int) -> CGFloat {
         CGFloat(grantedCount) * 90
+    }
+
+    static func greenSegmentCount(grantedCount: Int, totalCount: Int) -> Int {
+        guard grantedCount > 0, totalCount > 0 else { return 0 }
+        let clampedGranted = min(grantedCount, totalCount)
+        let remaining = totalCount - clampedGranted
+        return min(clampedGranted, max(1, 3 - remaining))
+    }
+
+    static func greenSegmentCenters(grantedCount: Int, totalCount: Int, rotation: CGFloat) -> [CGFloat] {
+        let count = greenSegmentCount(grantedCount: grantedCount, totalCount: totalCount)
+        let visibleTopToBottom: [CGFloat] = [270, 180, 90]
+        return visibleTopToBottom.prefix(count).map { $0 - rotation }
     }
 
     static func arcRect(in bounds: CGRect) -> CGRect {

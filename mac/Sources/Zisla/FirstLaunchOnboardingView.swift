@@ -358,16 +358,7 @@ struct FirstLaunchOnboardingView: View {
     @ViewBuilder
     private var secondaryActions: some View {
         Group {
-            if session.page == .greeting {
-                Button {
-                    session.isMuted.toggle()
-                } label: {
-                    Label(localized(session.isMuted ? "onboarding.unmute" : "onboarding.mute"),
-                          systemImage: session.isMuted ? "speaker.slash" : "speaker.wave.2")
-                }
-                .buttonStyle(SettingsTintedButtonStyle())
-                .onboardingButtonFeedback()
-            } else {
+            if session.page != .greeting {
                 Button(localized("onboarding.back")) {
                     pageTransitionDirection = -1
                     session.back()
@@ -375,6 +366,14 @@ struct FirstLaunchOnboardingView: View {
                 .buttonStyle(SettingsTintedButtonStyle())
                 .onboardingButtonFeedback()
             }
+            Button {
+                session.isMuted.toggle()
+            } label: {
+                Label(localized(session.isMuted ? "onboarding.unmute" : "onboarding.mute"),
+                      systemImage: session.isMuted ? "speaker.slash" : "speaker.wave.2")
+            }
+            .buttonStyle(SettingsTintedButtonStyle())
+            .onboardingButtonFeedback()
             if session.page == .permissions {
                 Button(localized("onboarding.skip_permission")) {
                     pageTransitionDirection = 1
