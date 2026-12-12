@@ -172,6 +172,7 @@ struct SettingsView: View {
         return VStack(alignment: .leading, spacing: 16) {
             AppLocalizedText("搜索结果")
                 .font(.system(size: 20, weight: .semibold))
+                .settingsScrollTopRecede(topZone: SettingsScrollTopRecede.headingTopZone, exitMargin: 32, anchor: .leading)
             if results.isEmpty {
                 AppLocalizedText("未找到设置项")
                     .font(.system(size: 11))
@@ -204,6 +205,7 @@ struct SettingsView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(PressableStyle(hoverScale: 1.018, pressedScale: 0.965))
+                        .settingsScrollTopRecede(topZone: 60)
                     }
                 }
             }
@@ -224,6 +226,7 @@ struct SettingsView: View {
                         .font(.system(size: 23, weight: .semibold))
                         .id(input.selection.rawValue)
                         .transition(.opacity)
+                        .settingsScrollTopRecede(topZone: SettingsScrollTopRecede.headingTopZone, exitMargin: 32, anchor: .leading)
                     DeferredMount {
                         AnyView(selectedContent)
                             .id(input.selection)
@@ -4700,6 +4703,7 @@ struct SettingsView: View {
         .padding(.trailing, 4)
         .frame(maxWidth: .infinity, minHeight: 56)
         .skeuomorphicHoverGroup()
+        .settingsScrollTopRecede()
         .settingsSearchAnchor(SettingsSearchAnchor.row(AppLocalization.string(title, locale: locale)))
     }
 
@@ -4729,6 +4733,7 @@ struct SettingsView: View {
         .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, minHeight: 48)
         .skeuomorphicHoverGroup()
+        .settingsScrollTopRecede()
     }
 
     private func repositoryLink(
@@ -4784,6 +4789,7 @@ struct SettingsView: View {
                 Spacer()
                 headerAction()
             }
+            .settingsScrollTopRecede()
             VStack(spacing: 0) {
                 content()
             }

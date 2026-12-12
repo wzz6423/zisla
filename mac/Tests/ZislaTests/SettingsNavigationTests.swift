@@ -754,6 +754,23 @@ struct SettingsNavigationTests {
         ))
     }
 
+    @Test
+    func scrollTopRecedeStaysFullSizeAtRestAndShrinksSmoothlyAtTheTopEdge() {
+        #expect(SettingsScrollTopRecede.scale(minY: 120) == 1)
+        #expect(SettingsScrollTopRecede.scale(minY: SettingsScrollTopRecede.defaultTopZone) == 1)
+        #expect(SettingsScrollTopRecede.scale(minY: SettingsScrollTopRecede.headingTopZone, topZone: SettingsScrollTopRecede.headingTopZone) == 1)
+
+        let upperMid = SettingsScrollTopRecede.scale(minY: 40)
+        let atTopEdge = SettingsScrollTopRecede.scale(minY: 0)
+        let exited = SettingsScrollTopRecede.scale(minY: -SettingsScrollTopRecede.defaultExitMargin)
+        let farPast = SettingsScrollTopRecede.scale(minY: -200)
+
+        #expect(upperMid < 1 && upperMid > atTopEdge)
+        #expect(atTopEdge > exited)
+        #expect(abs(exited - SettingsScrollTopRecede.defaultMinimumScale) < 0.0001)
+        #expect(abs(farPast - SettingsScrollTopRecede.defaultMinimumScale) < 0.0001)
+    }
+
     private static var settingsViewSourceURL: URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

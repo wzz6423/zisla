@@ -768,6 +768,34 @@ struct MechanicalTimerTests {
         #expect(abs(stoppedCenter.greenComponent - stoppedCenter.redComponent) < 0.05,
                 "Stopped non-hovered Background Sound must stay neutral")
 
+        let allActionKinds: [(MechanicalActionIconKind, Color)] = [
+            (.broomSweep, .zislaSuccess),
+            (.trashDump, .zislaWarning),
+            (.screenWipe, .cyan),
+            (.keyboardSweep, .zislaWarning),
+            (.teleprompterScroll, .cyan),
+            (.mirrorReflect, .indigo),
+            (.ethernetPlug, .cyan),
+            (.penOnEnvelope, .accentColor),
+            (.envelopeStack, .zislaSuccess),
+            (.penOnPaper, Color(red: 0.98, green: 0.74, blue: 0.22)),
+            (.reportChart, .accentColor),
+        ]
+        for (kind, accent) in allActionKinds {
+            let resting = try render(
+                MechanicalActionIcon(kind: kind, accentColor: accent, isHovered: false, isActive: false, burstToken: 0, size: 16),
+                size: CGSize(width: 24, height: 24)
+            )
+            let hovered = try render(
+                MechanicalActionIcon(kind: kind, accentColor: accent, isHovered: true, isActive: false, burstToken: 0, size: 16),
+                size: CGSize(width: 24, height: 24)
+            )
+            let restingMaxChroma = maxChroma(in: resting)
+            let hoveredMaxChroma = maxChroma(in: hovered)
+            #expect(restingMaxChroma < 0.05, "Resting \(kind) icon must stay monochrome white")
+            #expect(hoveredMaxChroma > 0.12, "Hovered \(kind) icon must become colored")
+        }
+
         if let output = ProcessInfo.processInfo.environment["ZISLA_VISUAL_OUTPUT"] {
             let preview = VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
@@ -826,5 +854,19 @@ struct MechanicalTimerTests {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             try data.write(to: dir.appendingPathComponent("skeuomorphic-micro-animations-preview.png"))
         }
+    }
+
+    private func maxChroma(in bitmap: NSBitmapImageRep) -> CGFloat {
+        var peak: CGFloat = 0
+        for y in 0..<bitmap.pixelsHigh {
+            for x in 0..<bitmap.pixelsWide {
+                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+                      color.alphaComponent > 0.1 else { continue }
+                let chroma = max(color.redComponent, color.greenComponent, color.blueComponent)
+                    - min(color.redComponent, color.greenComponent, color.blueComponent)
+                peak = max(peak, chroma)
+            }
+        }
+        return peak
     }
 }

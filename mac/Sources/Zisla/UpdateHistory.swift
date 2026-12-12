@@ -302,11 +302,13 @@ private struct UpdateHistoryRow: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                .settingsScrollTopRecede()
                 if notes.isEmpty {
                     Link(destination: URL(string: "https://github.com/wzz6423/zisla/releases/tag/v\(release.id)")!) {
                         AppLocalizedText("查看发布页面")
                     }
                     .font(.system(size: 10))
+                    .settingsScrollTopRecede()
                 } else {
                     VStack(alignment: .leading, spacing: 5) {
                         ForEach(Array(notes.enumerated()), id: \.offset) { _, note in
@@ -319,6 +321,7 @@ private struct UpdateHistoryRow: View {
                                     .foregroundStyle(.primary.opacity(0.88))
                                     .fixedSize(horizontal: false, vertical: true)
                             }
+                            .settingsScrollTopRecede()
                         }
                     }
                 }

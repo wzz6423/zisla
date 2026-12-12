@@ -637,9 +637,9 @@ final class SideNoticePresenter {
         let frame = presentation?.frame ?? layout.collapsedFrame
         let desiredFrame = presentation?.occupiedFrame.integral
         let targetOccupiedFrame = desiredFrame ?? frame.integral
-        let targetPanelFrame = CollapsedIslandBubbles.isEnabled(in: settings)
-            ? CGRect(x: snapshot.frame.minX, y: frame.minY, width: snapshot.frame.width, height: frame.height).integral
-            : targetOccupiedFrame
+        // Keep the SkyLight-delegated compact bar strictly bounded to the island and active
+        // side capsules so it never covers the macOS menu bar to the left or right.
+        let targetPanelFrame = targetOccupiedFrame
         let bubbles = presentation?.bubbles.items ?? []
         let previousBubbles = displayState.bubbles
         let reducesMotion = reduceMotion()
@@ -662,7 +662,12 @@ final class SideNoticePresenter {
             notices: displayState.compactStatusHidden ? [] : notices, icons: displayState.statusIcons,
             settings: settings, item: media.snapshot, at: date
         )
-        panel.ignoresMouseEvents = !showsCompactBar || (bubbles.allSatisfy { $0.id == CollapsedIslandBubbles.microphoneMuteID }
+        let hasInteractiveBubble = bubbles.contains {
+            !$0.presentation.dismissalIDs.isEmpty
+                || $0.presentation.priority == .focusCountdown
+                || $0.presentation.priority == .meeting
+        }
+        panel.ignoresMouseEvents = !showsCompactBar || (!hasInteractiveBubble
             && (isIdleNotch || Self.compactPanelIgnoresMouseEvents(
                 statusIcons: displayState.statusIcons, information: information
             )))
@@ -764,6 +769,8 @@ final class SideNoticePresenter {
             frame: CGRect(x: 0, y: 0, width: 240, height: 34)
         )
         panel.isDynamicIsland = true
+        panel.ignoresMouseEvents = true
+        panel.avoidsAppActivation = true
         SkyLightOperator.shared.delegateWindow(panel)
         panels.compactBar = panel
         return panel
