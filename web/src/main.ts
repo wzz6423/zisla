@@ -161,6 +161,7 @@ applyTheme();
 let currentLocale = readInitialLocale();
 let hasRenderedPage = false;
 let revealObserver: IntersectionObserver | undefined;
+let layoutExtensions: (() => void) | undefined;
 let toastTimer: number | undefined;
 let sectionProgressItems: { section: HTMLElement; link: HTMLAnchorElement }[] = [];
 let sectionAccentRegions: HTMLElement[] = [];
@@ -290,6 +291,27 @@ const copyText = async (text: string, message: string, button: HTMLButtonElement
     showToast(message);
     showCopyFeedback(button);
   }
+};
+
+const createExtensionLayout = () => {
+  const list = document.querySelector<HTMLElement>('.extension-list');
+  if (!list) return;
+  const cards = Array.from(list.querySelectorAll<HTMLElement>('.extension-item'));
+  const columns = [document.createElement('div'), document.createElement('div')];
+  return () => {
+    // Measure at the current column width before flex distributes the remaining height.
+    if (list.firstElementChild === columns[0]) list.replaceChildren(...cards);
+    if (!desktopQuery.matches) return;
+    const gap = parseFloat(getComputedStyle(list).rowGap);
+    const heights = cards.map((card) => card.offsetHeight);
+    const totals = [0, 0];
+    cards.forEach((card, index) => {
+      const column = totals[0] <= totals[1] ? 0 : 1;
+      columns[column].append(card);
+      totals[column] += heights[index] + gap;
+    });
+    list.replaceChildren(...columns);
+  };
 };
 
 const bindReveals = () => {
@@ -534,6 +556,8 @@ const renderSite = (locale: SiteLocale, pageModules: PageModules, preserveScroll
   createIcons({ icons: siteIcons });
   setMenuOpen(false);
   applyTheme();
+  layoutExtensions = createExtensionLayout();
+  layoutExtensions?.();
   bindReveals();
   sectionProgressItems = Array.from(
     document.querySelectorAll<HTMLAnchorElement>('.section-progress-link'),
@@ -708,7 +732,10 @@ const updateScrollWithIntro = () => {
 };
 
 window.addEventListener('scroll', updateScrollWithIntro, { passive: true });
-window.addEventListener('resize', updateScrollProgress);
+window.addEventListener('resize', () => {
+  layoutExtensions?.();
+  updateScrollProgress();
+});
 window.addEventListener('popstate', () => redirectLegacyHelp() ? undefined : showLocale(readInitialLocale()));
 window.addEventListener('hashchange', redirectLegacyHelp);
 desktopQuery.addEventListener?.('change', () => setMenuOpen(false));

@@ -680,7 +680,8 @@ struct ToolboxTimerCard: View {
         let startIconColor: Color = engine.phase == .running ? Color.zislaWarning : Color.zislaSuccess
         if compact {
             let buttonShape = RoundedRectangle(cornerRadius: 8, style: .continuous)
-            HStack(spacing: 6) {
+            // The compact card has 99 points inside its padding. Leave two whole 47-point buttons at 1x.
+            HStack(spacing: 5) {
                 Button(action: toggle) {
                     Image(systemName: engine.phase == .running ? "pause.fill" : "play.fill")
                         .foregroundStyle(startIconColor)

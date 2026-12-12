@@ -249,6 +249,8 @@ test('source coverage and advanced settings are authored across all 17 locales',
     const localization = readFileSync(new URL(
       `../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url
     ), 'utf8');
+    const recordIsland = localization.match(/^"录制 Zisla 灵动岛" = "([^"]+)";/m)?.[1];
+    assert.ok(recordIsland && authored.help.guides.capture.steps[2].includes(recordIsland), `${locale}: recording guide uses the app label`);
     for (const key of ['独立', '合并', '合并状态图标']) {
       const label = localization.match(new RegExp('^"' + key + '" = "([^"]+)";', 'm'))?.[1];
       assert.ok(label && monitor.includes(label), `${locale}: uses the app's ${key} label`);

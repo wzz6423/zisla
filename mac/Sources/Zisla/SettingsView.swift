@@ -234,7 +234,7 @@ struct SettingsView: View {
                     }
                     .settingsScrollTopRecede(topZone: SettingsScrollTopRecede.headingTopZone, exitMargin: 32, anchor: .leading)
                     DeferredMount {
-                        AnyView(selectedContent)
+                        selectedContent
                             .id(input.selection)
                             .transition(.opacity)
                     }
@@ -273,111 +273,111 @@ struct SettingsView: View {
         selectSettingsSection(.features)
     }
 
-    @ViewBuilder
-    private var selectedContent: some View {
+    // Erase each page before WMO expands the combined SwiftUI type past the substitution limit.
+    private var selectedContent: AnyView {
         switch input.selection {
         case .general:
-            generalContent
+            AnyView(generalContent)
         case .features:
-            LiveObservedSection(model.powerAssertions) {
+            AnyView(LiveObservedSection(model.powerAssertions) {
                 featuresContent
-            }
+            })
         case .keyboardSound:
-            LiveObservedSection(model.keyboardSound) {
+            AnyView(LiveObservedSection(model.keyboardSound) {
                 keyboardSoundContent
-            }
+            })
         case .clipboardAssistant:
-            LiveObservedSection(model) {
+            AnyView(LiveObservedSection(model) {
                 LiveObservedSection(clipboardAssistant) {
                     featuresContent
                 }
-            }
+            })
         case .screenshot, .recording:
-            featuresContent
+            AnyView(featuresContent)
         case .pdfTools:
-            PDFToolsModuleView(model: model, initialOperation: input.selectedPDFOperation)
-                .id(input.selectedPDFOperation)
+            AnyView(PDFToolsModuleView(model: model, initialOperation: input.selectedPDFOperation)
+                .id(input.selectedPDFOperation))
         case .imageTools:
-            ImageToolsModuleView(tools: model.managedTools, saveLocations: model.saveLocations,
-                                 settingsStore: settingsStore, store: input.imageTools,
-                                 recognition: input.imageRecognition,
-                                 operation: Binding(get: { input.selectedImageOperation }, set: { input.selectImageOperation($0) }),
-                                 pending: $input.imageOptions)
+            AnyView(ImageToolsModuleView(tools: model.managedTools, saveLocations: model.saveLocations,
+                                         settingsStore: settingsStore, store: input.imageTools,
+                                         recognition: input.imageRecognition,
+                                         operation: Binding(get: { input.selectedImageOperation }, set: { input.selectImageOperation($0) }),
+                                         pending: $input.imageOptions))
         case .audioTools:
-            AudioToolsModuleView(initialOperation: input.selectedAudioOperation)
-                .id(input.selectedAudioOperation)
+            AnyView(AudioToolsModuleView(initialOperation: input.selectedAudioOperation)
+                .id(input.selectedAudioOperation))
         case .info:
-            LiveObservedSection(model) {
+            AnyView(LiveObservedSection(model) {
                 LiveObservedSection(aiMonitor) {
                     infoContent
                 }
-            }
+            })
         case .dailyBriefing:
-            dailyBriefingContent
+            AnyView(dailyBriefingContent)
         case .notifications:
-            notificationsContent
+            AnyView(notificationsContent)
         case .workflow:
-            workflowContent
+            AnyView(workflowContent)
         case .systemAV:
-            SystemAVSettingsView(
+            AnyView(SystemAVSettingsView(
                 service: model.systemAVControls, mixer: model.applicationVolumes, settingsStore: settingsStore
-            )
+            ))
         case .mail:
-            LiveObservedSection(model) {
+            AnyView(LiveObservedSection(model) {
                 mailContent
-            }
+            })
         case .ai:
-            LiveObservedSection(model) {
+            AnyView(LiveObservedSection(model) {
                 LiveObservedSection(aiMonitor) {
                     aiContent
                 }
-            }
+            })
         case .voice:
-            LiveObservedSection(model) {
+            AnyView(LiveObservedSection(model) {
                 voiceContent
-            }
+            })
         case .pet:
-            petContent
+            AnyView(petContent)
         case .download:
-            LiveObservedSection(model.managedTools) {
+            AnyView(LiveObservedSection(model.managedTools) {
                 downloadContent
-            }
+            })
         case .saveLocations:
-            LiveObservedSection(model) {
+            AnyView(LiveObservedSection(model) {
                 saveLocationsContent
-            }
+            })
         case .scheduledCleanup:
-            LiveObservedSection(immediateCleanup) {
+            AnyView(LiveObservedSection(immediateCleanup) {
                 scheduledCleanupContent
-            }
+            })
         case .networkProxy:
-            networkProxyContent
+            AnyView(networkProxyContent)
         case .weather:
-            LiveObservedSection(model) {
+            AnyView(LiveObservedSection(model) {
                 weatherContent
-            }
+            })
         case .informationOthers:
-            LiveObservedSection(clipboardAssistant) {
+            AnyView(LiveObservedSection(clipboardAssistant) {
                 VStack(alignment: .leading, spacing: 20) {
                     otherSettingsContent
                     commandPaletteSettings
                     clipboardPasteQueueControls
                 }
-            }
+            })
         case .permissions:
-            PermissionsSettingsView()
+            AnyView(PermissionsSettingsView())
         case .updates:
-            LiveObservedSection(model) {
+            AnyView(LiveObservedSection(model) {
                 LiveObservedSection(model.updateHistory) {
                     updatesContent
                 }
-            }
+            })
         case .plugins:
-            PluginSettingsView(library: pluginLibrary)
+            AnyView(PluginSettingsView(library: pluginLibrary))
         case .recommendations:
-            LiveObservedSection(model.managedTools) {
+            AnyView(LiveObservedSection(model.managedTools) {
                 recommendationsContent
-            }
+            })
         }
     }
 

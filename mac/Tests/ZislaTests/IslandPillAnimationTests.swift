@@ -245,7 +245,7 @@ struct IslandPillAnimationTests {
         let app = try String(contentsOf: sourceURL("ZislaApp.swift"), encoding: .utf8)
         #expect(!app.contains("return .side"))
         let surface = try String(contentsOf: sourceURL("IslandSurface.swift"), encoding: .utf8)
-        #expect(surface.contains("if usesCompactGlassSurface, layoutStyle == .pill, edge.isVertical"),
+        #expect(surface.contains("if effectiveCrownMode == .compact, layoutStyle == .pill, edge.isVertical"),
                 "Side crowns belong only to compact recording surfaces; full modules keep their top chrome")
         #expect(source.contains("showsCompactTransientNotice && customTransientPresentation == nil"))
         #expect(source.contains(".position(x: frame.midX, y: frame.midY)"),

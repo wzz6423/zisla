@@ -757,6 +757,25 @@ svg {
   background: var(--background);
 }
 
+.extension-list > .extension-item {
+  align-self: start;
+}
+
+.extension-list > div,
+.extension-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.extension-list > div {
+  gap: inherit;
+}
+
+.extension-item {
+  flex: 1 0 auto;
+  justify-content: space-between;
+}
+
 .workflow-module:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
@@ -2011,6 +2030,25 @@ html[dir="rtl"] :is(.hero-word, .footer-word) {
     transition: transform 220ms var(--ease-out);
   }
 
+  .hero-hints li {
+    animation: appear 420ms var(--ease-out) 300ms both;
+  }
+
+  .hero-hints li:nth-child(2) { animation-delay: 370ms; }
+  .hero-hints li:nth-child(3) { animation-delay: 440ms; }
+
+  :is(.header-cta, .button[download]) svg {
+    transition: transform 220ms var(--ease-out);
+  }
+
+  :is(.header-cta, .button[download]):is(:hover, :focus-visible) svg {
+    transform: translateY(3px);
+  }
+
+  .command-box .is-copied svg {
+    animation: copy-confirm 280ms var(--ease-out);
+  }
+
   .section-progress-link::before {
     transition: transform 180ms var(--ease-out), background-color 180ms ease, opacity 180ms ease;
   }
@@ -2087,6 +2125,11 @@ html[dir="rtl"] :is(.hero-word, .footer-word) {
   to {
     transform: translateX(-50%);
   }
+}
+
+@keyframes copy-confirm {
+  from { transform: scale(0.6); }
+  55% { transform: scale(1.12); }
 }
 
 @keyframes appear {

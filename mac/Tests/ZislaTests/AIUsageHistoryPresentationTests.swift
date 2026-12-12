@@ -160,19 +160,7 @@ struct AIUsageHistoryPresentationTests {
         window.isReleasedWhenClosed = false
         window.contentView = host
         defer { window.contentView = nil; window.close() }
-        func settle() async throws {
-            for _ in 0..<5 {
-                host.layoutSubtreeIfNeeded()
-                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
-            }
-            let scroll = try #require(descendants(host).compactMap { $0 as? NSScrollView }.max(by: { $0.frame.height < $1.frame.height }))
-            let document = try #require(scroll.documentView)
-            scroll.contentView.scroll(to: CGPoint(x: 0, y: max(0, document.frame.height - scroll.contentView.bounds.height)))
-            scroll.reflectScrolledClipView(scroll.contentView)
-            host.layoutSubtreeIfNeeded()
-            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
-        }
-        try await settle()
+        try await settleHistory(host)
         let contentBounds = window.convertToScreen(host.convert(host.bounds, to: nil))
         for key in ["AI 用量历史", "清空", "导出"] {
             let title = AppLocalization.string(key, language: language)
@@ -208,7 +196,7 @@ struct AIUsageHistoryPresentationTests {
         let press = NSSelectorFromString("accessibilityPerformPress")
         try #require(oldCell.responds(to: press))
         _ = oldCell.perform(press)
-        try await settle()
+        try await settleHistory(host)
         #expect(displayedValues().contains { $0.contains("older-model") })
         let detail = try #require(accessibilityObjects(host).first { value($0, "accessibilityValue") as? String == "older-model" }
             as? any NSAccessibilityElementProtocol)
@@ -217,7 +205,7 @@ struct AIUsageHistoryPresentationTests {
                 "The selected day's model values must be reachable by scrolling")
         samples[0].inputTokens += 10
         await controller.load()
-        try await settle()
+        try await settleHistory(host)
         #expect(displayedValues().contains { $0.contains("older-model") }, "Refreshing must preserve the selected older day")
         let allRange = try #require(accessibilityObjects(host).first { object in
             ["accessibilityLabel", "accessibilityTitle", "accessibilityValue"].contains { key in
@@ -226,12 +214,12 @@ struct AIUsageHistoryPresentationTests {
         })
         try #require(allRange.responds(to: press))
         _ = allRange.perform(press)
-        try await settle()
+        try await settleHistory(host)
         let scrolls = descendants(host).compactMap { $0 as? NSScrollView }
         try #require(scrolls.count == 2, "All history must keep a vertical body and a horizontal calendar")
         let vertical = try #require(scrolls.max(by: { $0.frame.height < $1.frame.height }))
         let horizontal = try #require(scrolls.first { $0 !== vertical })
-        try await settle()
+        try await settleHistory(host)
         let viewport = window.convertToScreen(vertical.contentView.convert(vertical.contentView.bounds, to: nil))
         let calendarDocument = try #require(horizontal.documentView)
         let calendarBounds = window.convertToScreen(calendarDocument.convert(calendarDocument.bounds, to: nil))
@@ -289,12 +277,6 @@ struct AIUsageHistoryPresentationTests {
         window.isReleasedWhenClosed = false
         window.contentView = host
         defer { window.contentView = nil; window.close() }
-        func settle() async {
-            for _ in 0..<6 {
-                host.layoutSubtreeIfNeeded()
-                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
-            }
-        }
         func values() -> [String] {
             accessibilityObjects(host).compactMap { value($0, "accessibilityValue") as? String }
         }
@@ -309,7 +291,7 @@ struct AIUsageHistoryPresentationTests {
                 ["accessibilityLabel", "accessibilityTitle", "accessibilityValue"].contains { key in value(object, key) as? String == title }
             }
         }
-        await settle()
+        try await settleHistory(host)
         #expect(rangeControl(.day) == nil, "AI history must not expose a 24-hour range in \(language.rawValue)")
         #expect(SystemMetricsHistoryRange.allCases.filter { rangeControl($0) != nil } == [.week, .month, .all],
                 "The range picker must contain exactly 7 days, 30 days, and All")
@@ -330,7 +312,7 @@ struct AIUsageHistoryPresentationTests {
         #expect((value(todayCell, "accessibilityLabel") as? String)?.contains(empty ? "0 Token" : "34 Token") == true,
                 "The daily total must include midnight and the end of today while excluding tomorrow")
         try press(todayCell)
-        await settle()
+        try await settleHistory(host)
         if empty {
             #expect(values().contains(AppLocalization.string("暂无模型用量", language: language)))
         } else {
@@ -361,25 +343,14 @@ struct AIUsageHistoryPresentationTests {
                                                   clear: {}, write: { history, _ in exported = history })
         await controller.load()
         let host = NSHostingView(rootView: AIUsageHistoryContent(controller: controller, now: { now })
-            .environment(\.locale, AppLanguage.english.locale))
+            .environment(\.locale, AppLanguage.english.locale)
+            .environment(\._accessibilityReduceMotion, true))
         host.sizingOptions = []
         let window = NSWindow(contentRect: CGRect(x: -100_000, y: -100_000, width: 620, height: 480),
                               styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
         defer { window.contentView = nil; window.close() }
-        func settle() async throws {
-            for _ in 0..<6 {
-                host.layoutSubtreeIfNeeded()
-                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
-            }
-            let scroll = try #require(descendants(host).compactMap { $0 as? NSScrollView }.max(by: { $0.frame.height < $1.frame.height }))
-            let document = try #require(scroll.documentView)
-            scroll.contentView.scroll(to: CGPoint(x: 0, y: max(0, document.frame.height - scroll.contentView.bounds.height)))
-            scroll.reflectScrolledClipView(scroll.contentView)
-            host.layoutSubtreeIfNeeded()
-            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
-        }
         func press(label: String, exact: Bool = true) throws {
             let control = try #require(accessibilityObjects(host).first {
                 guard let title = value($0, "accessibilityLabel") as? String else { return false }
@@ -392,35 +363,35 @@ struct AIUsageHistoryPresentationTests {
         func contains(_ text: String) -> Bool {
             accessibilityObjects(host).contains { value($0, "accessibilityValue") as? String == text }
         }
-        try await settle()
+        try await settleHistory(host)
         try press(label: "24 Token", exact: false)
-        try await settle()
+        try await settleHistory(host)
         #expect(contains("recent-model"))
         await controller.load()
-        try await settle()
+        try await settleHistory(host)
         #expect(contains("recent-model"), "Refreshing must preserve a selected date inside the week")
         try press(label: AppLocalization.string(SystemMetricsHistoryRange.month.titleKey, language: .english))
-        try await settle()
+        try await settleHistory(host)
         #expect(contains("recent-model"), "Expanding the range must preserve the selected date")
         try press(label: "36 Token", exact: false)
-        try await settle()
+        try await settleHistory(host)
         #expect(contains("archive-model") && !contains("recent-model"))
         try press(label: AppLocalization.string(SystemMetricsHistoryRange.all.titleKey, language: .english))
-        try await settle()
+        try await settleHistory(host)
         #expect(contains("archive-model"))
         try press(label: AppLocalization.string(SystemMetricsHistoryRange.week.titleKey, language: .english))
-        try await settle()
+        try await settleHistory(host)
         #expect(!contains("archive-model"), "Narrowing the range must clear a date outside the week")
         try press(label: "12 Token", exact: false)
-        try await settle()
+        try await settleHistory(host)
         #expect(contains("week-boundary"))
         now = tomorrow.addingTimeInterval(3600)
         samples.append(AIUsageSample(provider: .claude, timestamp: tomorrow, inputTokens: 40, outputTokens: 8, model: "after-midnight"))
         await controller.load()
-        try await settle()
+        try await settleHistory(host)
         #expect(!contains("week-boundary") && !contains("after-midnight"), "The rolling week must clear an expired date without selecting today")
         try press(label: "48 Token", exact: false)
-        try await settle()
+        try await settleHistory(host)
         #expect(contains("after-midnight") && !contains("week-boundary"))
         await controller.export(to: URL(fileURLWithPath: "/fixture.xlsx"))
         #expect(exported == AIUsageHistory(usageSamples: samples, modelUsageSamples: samples),
@@ -471,6 +442,21 @@ struct AIUsageHistoryPresentationTests {
         let settingsSource = String(source[settingsStart.lowerBound..<contentStart.lowerBound])
         #expect(settingsSource.contains(".task { await controller.load() }"),
                 "Settings reentry must refresh an old empty snapshot before export and clear controls are disabled")
+    }
+
+    // SwiftUI only exposes the lazy model rows to accessibility inside the scroll viewport.
+    @MainActor
+    private func settleHistory(_ host: NSView) async throws {
+        for _ in 0..<6 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+        let scroll = try #require(descendants(host).compactMap { $0 as? NSScrollView }.max(by: { $0.frame.height < $1.frame.height }))
+        let document = try #require(scroll.documentView)
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: max(0, document.frame.height - scroll.contentView.bounds.height)))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        host.layoutSubtreeIfNeeded()
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
     }
 
     @MainActor

@@ -191,9 +191,8 @@ struct SettingsSearchScrollView<Content: View>: View {
             }
             .onPreferenceChange(SettingsSearchLayoutKey.self) { frames in
                 guard let target, scrolledTarget != target, let frame = frames[target], frame.height > 0 else { return }
-                // Scroll once per target so subsequent scrolling or background updates never snap the viewport back.
-                scrolledTarget = target
-                // A mounted page can still have no scrollable layout; wait for the destination's geometry.
+                // A deferred page can report the row at the origin before the preceding content mounts.
+                if frame.minY > 0 { scrolledTarget = target }
                 var transaction = Transaction(animation: nil)
                 transaction.disablesAnimations = true
                 withTransaction(transaction) {
