@@ -324,8 +324,8 @@ struct SettingsSidebar: View {
                                     .blur(radius: raised ? 1.6 : 0)
                                     .opacity(raised ? 0.56 : 1)
                                     .settingsScrollTopRecede(
-                                        topZone: hasScrolledSidebar ? 52 : 0,
-                                        bottomZone: 56,
+                                        topZone: hasScrolledSidebar ? 64 : 0,
+                                        bottomZone: 68,
                                         anchor: .leading
                                     )
                                 ForEach(sections) { section in
@@ -435,11 +435,6 @@ struct SettingsSidebar: View {
             .frame(minHeight: 38)
             .contentShape(Rectangle())
             .skeuomorphicHoverGroup()
-            .settingsScrollTopRecede(
-                topZone: hasScrolledSidebar ? 52 : 0,
-                bottomZone: 56,
-                anchor: .leading
-            )
         }
         .buttonStyle(PressableStyle(hoverScale: 1.018, pressedScale: 0.965))
         .foregroundStyle(selected ? Color.accentColor : Color.primary)
@@ -455,6 +450,11 @@ struct SettingsSidebar: View {
         }
         .blur(radius: depth * 2.9)
         .opacity(1 - depth * 0.46)
+        .settingsScrollTopRecede(
+            topZone: hasScrolledSidebar ? 64 : 0,
+            bottomZone: 68,
+            anchor: .center
+        )
         .animation(selected || reduceMotion ? nil : ZislaMotion.selection, value: selected)
         .anchorPreference(key: SelectionBounds.self, value: .bounds) { selected ? $0 : nil }
         .accessibilityLabel(AppLocalization.format("%@设置", locale: locale, [AppLocalization.string(section.title, locale: locale)]))
@@ -741,7 +741,15 @@ struct SidebarDocumentWidth: NSViewRepresentable {
             ) { [weak self, weak clip] _ in
                 Task { @MainActor [weak self, weak clip] in
                     guard let self, let clip, observedClipView === clip else { return }
-                    onScrollOffset?(clip.bounds.origin.y)
+                    let distanceFromTop: CGFloat
+                    if let document = clip.enclosingScrollView?.documentView {
+                        distanceFromTop = document.isFlipped
+                            ? max(0, clip.bounds.origin.y)
+                            : max(0, document.bounds.height - clip.bounds.maxY)
+                    } else {
+                        distanceFromTop = max(0, clip.bounds.origin.y)
+                    }
+                    onScrollOffset?(distanceFromTop)
                 }
             }
         }

@@ -270,6 +270,7 @@ struct ToolOperationSidebarList<Item: Identifiable & Equatable>: View {
         .disabled(isDisabled)
         .blur(radius: depth * 2.9)
         .opacity(1 - depth * 0.46)
+        .settingsScrollTopRecede(topZone: 56, bottomZone: 64, anchor: .center)
         .anchorPreference(key: SelectionBounds.self, value: .bounds) { selected ? $0 : nil }
         .accessibilityAddTraits(selected ? .isSelected : [])
 

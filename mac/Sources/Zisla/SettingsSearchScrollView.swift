@@ -27,8 +27,8 @@ enum SettingsScrollTopRecede {
     static let defaultBottomZone: CGFloat = 76
     static let headingTopZone: CGFloat = 24
     static let defaultExitMargin: CGFloat = 24
-    static let defaultMinimumScale: CGFloat = 0.93
-    static let defaultMaximumScale: CGFloat = 1.03
+    static let defaultMinimumScale: CGFloat = 0.90
+    static let defaultMaximumScale: CGFloat = 1.04
 
     nonisolated static func scale(
         minY: CGFloat,
@@ -94,8 +94,8 @@ private struct SettingsScrollTopRecedeModifier: ViewModifier {
         content.visualEffect { effect, proxy in
             var factor: CGFloat = 1
             if active {
-                let frame = proxy.frame(in: .named(SettingsScrollTopRecede.coordinateSpaceName))
-                let viewportHeight = proxy.bounds(of: .named(SettingsScrollTopRecede.coordinateSpaceName))?.height
+                let frame = proxy.frame(in: .scrollView(axis: .vertical))
+                let viewportHeight = proxy.bounds(of: .scrollView(axis: .vertical))?.height
                 factor = SettingsScrollTopRecede.scale(
                     minY: frame.minY,
                     maxY: frame.maxY,
