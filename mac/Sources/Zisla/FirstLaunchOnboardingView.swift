@@ -6,8 +6,6 @@ struct FirstLaunchOnboardingView: View {
     @ObservedObject var session: FirstLaunchOnboardingSession
     @ObservedObject var screen: FirstLaunchOnboardingScreen
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @Environment(\.layoutDirection) private var layoutDirection
     @State private var pageTransitionDirection: CGFloat = 1
@@ -143,18 +141,21 @@ struct FirstLaunchOnboardingView: View {
         let progress = Self.stepProgress(for: session.page)
 
         return ZStack {
+            OnboardingLiquidGlassSurface(shape: Circle(), interactive: false, prominence: .subtle)
             Circle()
                 .stroke(Color.primary.opacity(0.14), lineWidth: 2)
+                .padding(3)
             Circle()
                 .trim(from: 0, to: progress)
                 .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                .padding(3)
             Text("\(step)/\(total)")
                 .font(.system(size: 8, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
         }
-        .frame(width: 38, height: 38)
+        .frame(width: 42, height: 42)
         .animation(reduceMotion ? nil : ZislaMotion.selection, value: session.page)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: AppLocalization.format("第 %ld 页，共 %ld 页", locale: locale, [step, total])))
@@ -230,12 +231,17 @@ struct FirstLaunchOnboardingView: View {
                         .accessibilityHidden(true)
                     AppLocalizedText(pillar.titleKey)
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(.primary.opacity(0.86))
+                        .foregroundStyle(.primary.opacity(0.88))
                 }
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 11)
                 .padding(.vertical, 6)
-                .background(surfacePillFill, in: Capsule())
-                .overlay(Capsule().strokeBorder(surfaceBorderColor, lineWidth: 0.75))
+                .background {
+                    OnboardingLiquidGlassSurface(
+                        shape: Capsule(),
+                        interactive: false,
+                        prominence: .subtle
+                    )
+                }
             }
         }
     }
@@ -262,13 +268,16 @@ struct FirstLaunchOnboardingView: View {
                                 .font(.subheadline.weight(isSelected ? .semibold : .medium))
                         }
                         .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 13)
                         .padding(.vertical, 7)
                         .background {
                             if isSelected {
-                                Capsule()
-                                    .fill(selectedCategoryFill)
-                                    .overlay(Capsule().strokeBorder(surfaceBorderColor, lineWidth: 0.75))
+                                SettingsSelectionGlass(
+                                    shape: Capsule(),
+                                    showsShadow: true,
+                                    selected: true,
+                                    glowColor: .accentColor
+                                )
                                     .matchedGeometryEffect(
                                         id: "onboarding-feature-category-selection",
                                         in: categorySelectionNamespace
@@ -283,34 +292,14 @@ struct FirstLaunchOnboardingView: View {
                 }
             }
             .padding(4)
-            .background(surfaceTrackFill, in: Capsule())
-            .overlay(Capsule().strokeBorder(surfaceBorderColor.opacity(0.75), lineWidth: 0.75))
+            .background {
+                OnboardingLiquidGlassSurface(
+                    shape: Capsule(),
+                    interactive: false,
+                    prominence: .track
+                )
+            }
         }
-    }
-
-    private var surfacePillFill: Color {
-        if reduceTransparency {
-            return colorScheme == .dark ? Color(white: 0.19) : Color(white: 0.95)
-        }
-        return colorScheme == .dark ? Color.black.opacity(0.24) : Color.white.opacity(0.46)
-    }
-
-    private var surfaceTrackFill: Color {
-        if reduceTransparency {
-            return colorScheme == .dark ? Color(white: 0.16) : Color(white: 0.91)
-        }
-        return colorScheme == .dark ? Color.black.opacity(0.22) : Color.white.opacity(0.32)
-    }
-
-    private var selectedCategoryFill: Color {
-        if reduceTransparency {
-            return colorScheme == .dark ? Color(white: 0.28) : Color.white
-        }
-        return colorScheme == .dark ? Color.white.opacity(0.16) : Color.white.opacity(0.78)
-    }
-
-    private var surfaceBorderColor: Color {
-        colorScheme == .dark ? Color.white.opacity(0.15) : Color.black.opacity(0.10)
     }
 
     private var permissions: some View {
@@ -558,16 +547,29 @@ private struct OnboardingFeatureCard: View {
     @State private var isHovering = false
 
     var body: some View {
+        let cardShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: item.symbol)
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 38, height: 38)
                     .background(
                         item.accentColor.gradient,
-                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        in: RoundedRectangle(cornerRadius: 11, style: .continuous)
                     )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [.white.opacity(0.55), .white.opacity(0.10)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                lineWidth: 0.8
+                            )
+                    )
+                    .shadow(color: item.accentColor.opacity(0.28), radius: 5, y: 2)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
                     AppLocalizedText(item.titleKey)
@@ -590,26 +592,25 @@ private struct OnboardingFeatureCard: View {
                 ForEach(item.highlightKeys, id: \.self) { key in
                     AppLocalizedText(key)
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(.primary.opacity(0.78))
-                        .padding(.horizontal, 8)
+                        .foregroundStyle(.primary.opacity(0.84))
+                        .padding(.horizontal, 9)
                         .padding(.vertical, 4)
                         .background(chipFill, in: Capsule())
-                        .overlay(Capsule().strokeBorder(chipBorder, lineWidth: 0.5))
+                        .overlay(Capsule().strokeBorder(chipBorder, lineWidth: 0.6))
                 }
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(cardFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(cardBorder, lineWidth: isHovering ? 1.15 : 0.85)
-        )
-        .shadow(
-            color: Color.black.opacity(colorScheme == .dark ? 0.18 : 0.05),
-            radius: isHovering ? 10 : 5,
-            y: isHovering ? 4 : 2
-        )
+        .background {
+            OnboardingLiquidGlassSurface(
+                shape: cardShape,
+                interactive: true,
+                isHighlighted: isHovering,
+                tintGlow: isHovering ? item.accentColor : nil,
+                prominence: .card
+            )
+        }
         .scaleEffect(reduceMotion || !isHovering ? 1 : 1.008)
         .animation(reduceMotion ? nil : ZislaMotion.hover, value: isHovering)
         .onHover { isHovering = $0 }
@@ -618,32 +619,130 @@ private struct OnboardingFeatureCard: View {
         .accessibilityIdentifier("onboarding-feature-\(item.id)")
     }
 
-    private var cardFill: Color {
-        if reduceTransparency {
-            return colorScheme == .dark ? Color(white: 0.17) : Color(white: 0.96)
-        }
-        if colorScheme == .dark {
-            return Color.black.opacity(isHovering ? 0.34 : 0.26)
-        }
-        return Color.white.opacity(isHovering ? 0.68 : 0.54)
-    }
-
-    private var cardBorder: Color {
-        if isHovering {
-            return item.accentColor.opacity(colorScheme == .dark ? 0.55 : 0.42)
-        }
-        return colorScheme == .dark ? Color.white.opacity(0.14) : Color.white.opacity(0.72)
-    }
-
     private var chipFill: Color {
         if reduceTransparency {
             return colorScheme == .dark ? Color(white: 0.24) : Color(white: 0.90)
         }
-        return colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)
+        return colorScheme == .dark ? Color.white.opacity(0.11) : Color.white.opacity(0.34)
     }
 
     private var chipBorder: Color {
-        colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.07)
+        colorScheme == .dark ? Color.white.opacity(0.18) : Color.white.opacity(0.62)
+    }
+}
+
+private struct OnboardingLiquidGlassSurface<ShapeType: InsettableShape>: View {
+    enum Prominence {
+        case card
+        case track
+        case subtle
+    }
+
+    let shape: ShapeType
+    var interactive = true
+    var isHighlighted = false
+    var tintGlow: Color?
+    var prominence: Prominence = .card
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        let dark = colorScheme == .dark
+        ZStack {
+            if reduceTransparency {
+                shape.fill(Color(nsColor: .controlBackgroundColor))
+            } else if #available(macOS 26, *) {
+                Color.clear.glassEffect(
+                    interactive ? .regular.interactive(!reduceMotion) : .regular,
+                    in: shape
+                )
+            } else {
+                shape.fill(.ultraThinMaterial)
+            }
+
+            if !reduceTransparency {
+                shape.fill(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .white.opacity(topGlossOpacity(dark: dark)), location: 0),
+                            .init(color: .white.opacity(0.02), location: 0.48),
+                            .init(color: .clear, location: 1),
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            }
+
+            if let tintGlow {
+                RadialGradient(
+                    colors: [
+                        tintGlow.opacity(dark ? 0.24 : 0.16),
+                        tintGlow.opacity(dark ? 0.08 : 0.05),
+                        .clear,
+                    ],
+                    center: UnitPoint(x: 0.12, y: 0.18),
+                    startRadius: 4,
+                    endRadius: 180
+                )
+                .clipShape(shape)
+            }
+
+            shape.strokeBorder(
+                LinearGradient(
+                    stops: [
+                        .init(color: specularLeading(dark: dark), location: 0),
+                        .init(color: specularMiddle(dark: dark), location: 0.45),
+                        .init(color: specularTrailing(dark: dark), location: 1),
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                lineWidth: isHighlighted ? 1.15 : 0.85
+            )
+        }
+        .shadow(
+            color: Color.black.opacity(shadowOpacity(dark: dark)),
+            radius: isHighlighted ? 14 : (prominence == .card ? 8 : 4),
+            y: isHighlighted ? 6 : (prominence == .card ? 3 : 1.5)
+        )
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func topGlossOpacity(dark: Bool) -> Double {
+        switch prominence {
+        case .card: dark ? (isHighlighted ? 0.14 : 0.09) : (isHighlighted ? 0.42 : 0.30)
+        case .track: dark ? 0.07 : 0.22
+        case .subtle: dark ? 0.08 : 0.26
+        }
+    }
+
+    private func specularLeading(dark: Bool) -> Color {
+        if let tintGlow, isHighlighted {
+            return tintGlow.opacity(dark ? 0.65 : 0.55)
+        }
+        return Color.white.opacity(dark ? (isHighlighted ? 0.40 : 0.26) : (isHighlighted ? 0.92 : 0.78))
+    }
+
+    private func specularMiddle(dark: Bool) -> Color {
+        Color.white.opacity(dark ? 0.08 : 0.28)
+    }
+
+    private func specularTrailing(dark: Bool) -> Color {
+        if let tintGlow, isHighlighted {
+            return tintGlow.opacity(dark ? 0.30 : 0.24)
+        }
+        return Color.white.opacity(dark ? 0.16 : 0.48)
+    }
+
+    private func shadowOpacity(dark: Bool) -> Double {
+        switch prominence {
+        case .card: dark ? (isHighlighted ? 0.26 : 0.16) : (isHighlighted ? 0.10 : 0.06)
+        case .track: dark ? 0.14 : 0.05
+        case .subtle: dark ? 0.12 : 0.04
+        }
     }
 }
 

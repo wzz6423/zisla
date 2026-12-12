@@ -104,6 +104,8 @@ struct FirstLaunchOnboardingBackdropTests {
         #expect(dark.skyTop.luminance < 0.25)
         #expect(dark.skyMiddle.luminance < 0.26)
         #expect(dark.skyBottom.luminance < 0.24)
+        #expect(light.botanicalOpacity >= 0.85)
+        #expect(dark.botanicalOpacity >= 0.85)
 
         if stage == .night {
             #expect(light.starlightOpacity > 0)
@@ -112,6 +114,15 @@ struct FirstLaunchOnboardingBackdropTests {
             #expect(light.starlightOpacity == 0)
             #expect(dark.starlightOpacity == 0)
         }
+    }
+
+    @Test func atmosphereBotanicalGardenDefinesClearFramingFlowers() {
+        let flowers = FirstLaunchOnboardingAtmosphere.flowerSpecs
+        #expect(flowers.count >= 10)
+        #expect(flowers.allSatisfy { $0.petalCount >= 5 && $0.bloomRadius >= 20 && $0.depthOpacity > 0.5 })
+        #expect(flowers.contains { $0.anchorX < 0.2 })
+        #expect(flowers.contains { $0.anchorX > 0.8 })
+        #expect(!FirstLaunchOnboardingAtmosphere.driftingPetals.isEmpty)
     }
 
     @Test func atmosphereInterpolatesSmoothlyAndHonorsAccessibility() {
@@ -142,6 +153,7 @@ struct FirstLaunchOnboardingBackdropTests {
         )
         #expect(highContrast.glowOpacity < golden.glowOpacity)
         #expect(highContrast.shaftOpacity < golden.shaftOpacity)
+        #expect(highContrast.botanicalOpacity < golden.botanicalOpacity)
         #expect(highContrast.skyOpacity > golden.skyOpacity)
     }
 }
