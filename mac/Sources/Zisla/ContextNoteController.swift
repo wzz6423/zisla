@@ -455,6 +455,7 @@ final class ContextNoteController {
 
     static func makeWindow(contentView: NSView, frame: CGRect, fieldEditor: ContextNoteFieldEditor) -> IslandPanel {
         let panel = ClipboardAssistantController.makeWindow(contentView: contentView, frame: frame)
+        panel.isDynamicIsland = false
         panel.allowsKeyWindow = true
         panel.avoidsAppActivation = false
         panel.delegate = fieldEditor

@@ -16,6 +16,16 @@ struct SettingsSearchTests {
         #expect(matches.count == (screenshotEnabled ? 1 : 0))
     }
 
+    @Test(arguments: AppLanguage.allCases, [false, true])
+    func recordingIncludesIslandSearchFollowsRecordingVisibility(language: AppLanguage, recordingEnabled: Bool) {
+        var settings = Self.enabledSettings
+        settings.screenRecordingEnabled = recordingEnabled
+        let title = "录制 Zisla 灵动岛"
+        let matches = results(AppLocalization.string(title, language: language), settings: settings, locale: language.locale)
+            .filter { $0.section == .recording && $0.anchor == .row(title) }
+        #expect(matches.count == (recordingEnabled ? 1 : 0))
+    }
+
     @Test(arguments: AppLanguage.allCases, [false, true]) @MainActor
     func systemAudioAndVideoSearchLocatesMainSettingsRows(language: AppLanguage, mixerEnabled: Bool) throws {
         let settings = FeatureSettings(volumeMixerEnabled: mixerEnabled)

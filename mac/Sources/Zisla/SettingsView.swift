@@ -1319,6 +1319,9 @@ struct SettingsView: View {
                     featureToggle("启用录屏", detail: "",
                                   symbol: "record.circle", keyPath: \.screenRecordingEnabled)
                     rowDivider
+                    featureToggle("录制 Zisla 灵动岛", detail: "",
+                                  symbol: "rectangle.topthird.inset.filled", keyPath: \.screenRecordingIncludesIsland)
+                    rowDivider
                     settingRow(symbol: "rectangle.stack", title: "录屏工作室", detail: "") {
                         Button(AppLocalization.text("打开")) { model.presentScreenRecording() }
                     }

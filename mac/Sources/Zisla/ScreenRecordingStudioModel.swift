@@ -94,6 +94,7 @@ final class ScreenRecordingStudioModel: ObservableObject {
     var beforeCommittingMediaImport: ((RecordingMediaImportResult) async -> Void)?
 
     init(appModel: AppModel? = nil, capture: ScreenRecordingService = ScreenRecordingService(),
+         settingsStore: FeatureSettingsStore? = nil,
          exporter: ScreenRecordingExporter = ScreenRecordingExporter(),
          transcriber: ScreenRecordingTranscriber = ScreenRecordingTranscriber(),
          projectStore: ScreenRecordingProjectStore? = nil,
@@ -149,6 +150,26 @@ final class ScreenRecordingStudioModel: ObservableObject {
         }
         selectedAIModel = appModel?.settingsStore.settings.voiceModelConfiguration
         subtitleLanguage = appModel?.languageStore.language ?? .simplifiedChinese
+        let resolvedSettingsStore = settingsStore ?? appModel?.settingsStore
+        configuration.includesIsland = resolvedSettingsStore?.settings.screenRecordingIncludesIsland ?? false
+        resolvedSettingsStore?.$settings
+            .map(\.screenRecordingIncludesIsland)
+            .removeDuplicates()
+            .sink { [weak self] includesIsland in
+                guard let self, self.configuration.includesIsland != includesIsland else { return }
+                self.configuration.includesIsland = includesIsland
+            }
+            .store(in: &cancellables)
+        $configuration
+            .map(\.includesIsland)
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak resolvedSettingsStore] includesIsland in
+                guard let resolvedSettingsStore,
+                      resolvedSettingsStore.settings.screenRecordingIncludesIsland != includesIsland else { return }
+                resolvedSettingsStore.settings.screenRecordingIncludesIsland = includesIsland
+            }
+            .store(in: &cancellables)
         let notifyError = onError ?? { [weak appModel] message in appModel?.transientMessage = message }
         let directoryPublisher = self.saveLocations?.$directories
             .map { $0[.recording]! }.eraseToAnyPublisher()

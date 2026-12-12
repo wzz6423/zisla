@@ -70,6 +70,7 @@ final class ClipboardAssistantController: ObservableObject {
             frame: frame,
             blocksClicksInTransparentAreas: true
         )
+        panel.isDynamicIsland = true
         panel.level = windowLevel
         // Clipboard actions must leave the source application's caret in place.
         panel.avoidsAppActivation = true

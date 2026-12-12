@@ -9,7 +9,7 @@ struct ScreenRecordingLocalizationTests {
     func recordingKeysUseRequestedLanguage(language: AppLanguage) throws {
         let keys = try Self.runtimeKeys()
         let requiredKeys: Set<String> = [
-            "录屏工作室", "全屏录制", "暂停或继续录制", "启用录屏", "恢复默认快捷键",
+            "录屏工作室", "全屏录制", "暂停或继续录制", "启用录屏", "录制 Zisla 灵动岛", "恢复默认快捷键",
             "录制屏幕、编辑视频与保存项目。", "留白", "起点（秒）",
             "片段 %d · 缩放 %d · 字幕 %d", "录屏项目数据无效", "录屏文件写入超时",
             "AI 未返回有效的剪辑计划，未应用任何修改",
@@ -47,7 +47,8 @@ struct ScreenRecordingLocalizationTests {
                         "入场动画", "出场动画", "转场需要与同轨前一片段重叠", "打字机", "鼠标轨迹", "轨迹颜色",
                         "画布比例", "原始比例",
                         "分组", "时间粒度", "不分组", "按类型", "按导入时间", "按拍摄时间",
-                        "按小时", "按日", "按月", "按年", "未知导入时间", "未知拍摄时间", "已跳过 %d 个重复素材"] {
+                        "按小时", "按日", "按月", "按年", "未知导入时间", "未知拍摄时间", "已跳过 %d 个重复素材",
+                        "录制 Zisla 灵动岛"] {
                 #expect(table[key] != english[key], "\(language.rawValue) copied the English text for \(key)")
             }
         }

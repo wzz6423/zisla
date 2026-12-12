@@ -17,6 +17,8 @@ private final class ClickBlockingContentView: NSView {
 
 @MainActor
 public final class IslandPanel: NSPanel {
+    public static let didOrderFrontNotification = Notification.Name("ZislaIslandPanelDidOrderFront")
+
     internal var applicationActivationHandler: () -> Void = {
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -39,6 +41,7 @@ public final class IslandPanel: NSPanel {
     /// Prevents app activation while recording, preserving focus in the target input.
     public var avoidsAppActivation = false
     public var isPinned = false
+    public var isDynamicIsland = false
     private var transitionGeneration: UInt64 = 0
     private nonisolated(unsafe) var clickMonitor: Any?
 
@@ -161,6 +164,26 @@ public final class IslandPanel: NSPanel {
         if let monitor = clickMonitor {
             NSEvent.removeMonitor(monitor)
         }
+    }
+
+    public override func orderFrontRegardless() {
+        super.orderFrontRegardless()
+        notifyDynamicIslandOrderedFront()
+    }
+
+    public override func orderFront(_ sender: Any?) {
+        super.orderFront(sender)
+        notifyDynamicIslandOrderedFront()
+    }
+
+    public override func makeKeyAndOrderFront(_ sender: Any?) {
+        super.makeKeyAndOrderFront(sender)
+        notifyDynamicIslandOrderedFront()
+    }
+
+    private func notifyDynamicIslandOrderedFront() {
+        guard isDynamicIsland else { return }
+        NotificationCenter.default.post(name: Self.didOrderFrontNotification, object: self)
     }
 
     /// How `present(at:)` reaches a target frame from the panel's current state.

@@ -298,6 +298,7 @@ public final class OverlayCoordinator: NSObject {
             frame: layout.expandedFrame,
             blocksClicksInTransparentAreas: true
         )
+        panel.isDynamicIsland = true
         panel.ignoresMouseEvents = true
         panel.contentView?.layoutSubtreeIfNeeded()
         self.panel = panel
@@ -1225,6 +1226,7 @@ public final class OverlayCoordinator: NSObject {
                 frame: targetFrame,
                 blocksClicksInTransparentAreas: true
             )
+            panel.isDynamicIsland = true
             self.panel = panel
         }
         panel.applicationActivationHandler = applicationActivationHandler
@@ -1290,6 +1292,7 @@ public final class OverlayCoordinator: NSObject {
                     contentView: contentView,
                     frame: persistentPanelFrameProvider(layout)
                 )
+                panel.isDynamicIsland = true
                 persistentPanels[layout.displayID] = panel
                 isNewPanel = true
             }
