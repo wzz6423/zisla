@@ -83,6 +83,7 @@ final class FirstLaunchOnboardingSession: ObservableObject {
     private let audio: Audio
     private let now: () -> Date
     private var greetingHasStarted = false
+    private var audioHasStarted = false
     @Published private(set) var navigationID = UUID()
     private var onEnd: ((Bool) -> Void)?
     private(set) var isClosed = false
@@ -103,11 +104,15 @@ final class FirstLaunchOnboardingSession: ObservableObject {
     }
 
     func start(reduceMotion: Bool) {
-        guard !isClosed, page == .greeting else { return }
+        guard !isClosed else { return }
+        if !audioHasStarted {
+            audioHasStarted = true
+            _ = audio.play()
+        }
+        guard page == .greeting else { return }
         if !greetingHasStarted {
             greetingHasStarted = true
             permissions.refresh()
-            _ = audio.play()
             greetingStartedAt = reduceMotion ? nil : now()
         } else if reduceMotion {
             greetingStartedAt = nil
@@ -166,6 +171,10 @@ final class FirstLaunchOnboardingSession: ObservableObject {
     private func stopGreeting() {
         greetingHasStarted = false
         greetingStartedAt = nil
+    }
+
+    private func stopAudio() {
+        audioHasStarted = false
         audio.stop()
     }
 
@@ -181,6 +190,7 @@ final class FirstLaunchOnboardingSession: ObservableObject {
         isClosed = true
         onEnd = nil
         stopGreeting()
+        stopAudio()
         permissions.close()
     }
 }

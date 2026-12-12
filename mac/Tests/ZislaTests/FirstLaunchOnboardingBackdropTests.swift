@@ -84,4 +84,79 @@ struct FirstLaunchOnboardingBackdropTests {
         #expect(!view.effectView.isAccessibilityElement())
         #expect(view.window == nil)
     }
+
+    @Test func atmosphereMapsEveryOnboardingPageInOrder() {
+        #expect(FirstLaunchOnboardingAtmosphere.Stage(page: .greeting) == .morning)
+        #expect(FirstLaunchOnboardingAtmosphere.Stage(page: .introduction) == .goldenHour)
+        #expect(FirstLaunchOnboardingAtmosphere.Stage(page: .permissions) == .dusk)
+        #expect(FirstLaunchOnboardingAtmosphere.Stage(page: .ready) == .night)
+    }
+
+    @Test(arguments: FirstLaunchOnboardingAtmosphere.Stage.allCases)
+    func atmosphereMaintainsReadableLuminanceAcrossColorSchemes(stage: FirstLaunchOnboardingAtmosphere.Stage) {
+        let light = FirstLaunchOnboardingAtmosphere.palette(for: stage, colorScheme: .light)
+        let dark = FirstLaunchOnboardingAtmosphere.palette(for: stage, colorScheme: .dark)
+
+        #expect(light.skyTop.luminance > 0.70)
+        #expect(light.skyMiddle.luminance > 0.78)
+        #expect(light.skyBottom.luminance > 0.70)
+
+        #expect(dark.skyTop.luminance < 0.25)
+        #expect(dark.skyMiddle.luminance < 0.26)
+        #expect(dark.skyBottom.luminance < 0.24)
+        #expect(light.botanicalOpacity >= 0.85)
+        #expect(dark.botanicalOpacity >= 0.85)
+
+        if stage == .night {
+            #expect(light.starlightOpacity > 0)
+            #expect(dark.starlightOpacity > 0)
+        } else {
+            #expect(light.starlightOpacity == 0)
+            #expect(dark.starlightOpacity == 0)
+        }
+    }
+
+    @Test func atmosphereBotanicalGardenDefinesClearFramingFlowers() {
+        let flowers = FirstLaunchOnboardingAtmosphere.flowerSpecs
+        #expect(flowers.count >= 20)
+        #expect(Set(flowers.map(\.kind)) == Set(FirstLaunchOnboardingAtmosphere.FlowerKind.allCases))
+        #expect(flowers.allSatisfy { $0.petalCount >= 5 && $0.bloomRadius >= 20 && $0.depthOpacity > 0.5 })
+        #expect(flowers.contains { $0.anchorX < 0.2 })
+        #expect(flowers.contains { $0.anchorX > 0.3 && $0.anchorX < 0.7 })
+        #expect(flowers.contains { $0.anchorX > 0.8 })
+        #expect(FirstLaunchOnboardingAtmosphere.foliageBlades.count >= 12)
+        #expect(!FirstLaunchOnboardingAtmosphere.driftingPetals.isEmpty)
+    }
+
+    @Test func atmosphereInterpolatesSmoothlyAndHonorsAccessibility() {
+        let morning = FirstLaunchOnboardingAtmosphere.palette(for: .morning, colorScheme: .light)
+        let golden = FirstLaunchOnboardingAtmosphere.palette(for: .goldenHour, colorScheme: .light)
+        let midpoint = FirstLaunchOnboardingAtmosphere.palette(forProgress: 0.5, colorScheme: .light)
+
+        #expect(midpoint == morning.interpolated(to: golden, t: 0.5))
+        #expect(FirstLaunchOnboardingAtmosphere.palette(forProgress: -1, colorScheme: .light) == morning)
+        #expect(
+            FirstLaunchOnboardingAtmosphere.palette(forProgress: 99, colorScheme: .dark)
+                == FirstLaunchOnboardingAtmosphere.palette(for: .night, colorScheme: .dark)
+        )
+
+        let opaque = FirstLaunchOnboardingAtmosphere.palette(
+            for: .goldenHour,
+            colorScheme: .light,
+            reduceTransparency: true,
+            increasedContrast: false
+        )
+        #expect(opaque.skyOpacity == 1)
+
+        let highContrast = FirstLaunchOnboardingAtmosphere.palette(
+            for: .goldenHour,
+            colorScheme: .light,
+            reduceTransparency: false,
+            increasedContrast: true
+        )
+        #expect(highContrast.glowOpacity < golden.glowOpacity)
+        #expect(highContrast.shaftOpacity < golden.shaftOpacity)
+        #expect(highContrast.botanicalOpacity < golden.botanicalOpacity)
+        #expect(highContrast.skyOpacity > golden.skyOpacity)
+    }
 }

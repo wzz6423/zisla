@@ -150,7 +150,7 @@ struct FirstLaunchOnboardingViewTests {
         #expect(languages.prefix(3).map { AppLocalization.string("onboarding.hello", language: $0) } == ["Hello", "你好", "hallo"])
     }
 
-    @Test func reduceMotionHasNoContinuingTaskAndNavigationStopsAudio() {
+    @Test func reduceMotionHasNoContinuingTaskAndAudioPlaysThroughAllPagesUntilClosed() {
         let fake = OnboardingViewFixture()
         let session = fake.session()
         defer { session.close() }
@@ -162,7 +162,17 @@ struct FirstLaunchOnboardingViewTests {
         #expect(fake.audioIsMuted)
         session.advance()
         #expect(session.page == .introduction)
+        #expect(fake.audioIsPlaying)
+        #expect(fake.stopCount == 0)
+        session.advance()
+        #expect(session.page == .permissions)
+        #expect(fake.audioIsPlaying)
+        session.advance()
+        #expect(session.page == .ready)
+        #expect(fake.audioIsPlaying)
+        session.advance()
         #expect(!fake.audioIsPlaying)
+        #expect(fake.stopCount == 1)
     }
 
     @Test func closingCancelsGreetingAndPermissionResourcesWithoutCompletion() {
@@ -247,13 +257,15 @@ struct FirstLaunchOnboardingViewTests {
         #expect(session.page == .permissions)
         #expect(normalApplicationIsRunning)
         #expect(state.shouldPresent)
-        #expect(!fake.audioIsPlaying)
+        #expect(fake.audioIsPlaying)
         #expect(!fake.permissions.isClosed)
         #expect(fake.requests.isEmpty)
         session.advance()
+        #expect(fake.audioIsPlaying)
         session.advance()
         #expect(normalApplicationIsRunning)
         #expect(!state.shouldPresent)
+        #expect(!fake.audioIsPlaying)
         #expect(fake.permissions.isClosed)
     }
 
@@ -273,7 +285,7 @@ struct FirstLaunchOnboardingViewTests {
         #expect(fake.outcomes.isEmpty)
     }
 
-    @Test func laterPagesCannotRestartGreetingAudio() {
+    @Test func laterPagesKeepSingleAudioPlaybackWithoutRestarting() {
         let fake = OnboardingViewFixture()
         let session = fake.session()
         defer { session.close() }
@@ -283,9 +295,12 @@ struct FirstLaunchOnboardingViewTests {
             session.start(reduceMotion: false)
             #expect(session.page == page)
             #expect(session.greetingStartedAt == nil)
-            #expect(!fake.audioIsPlaying)
+            #expect(fake.audioIsPlaying)
             #expect(fake.playCount == 1)
         }
+        session.close()
+        #expect(!fake.audioIsPlaying)
+        #expect(fake.stopCount == 1)
     }
 
     @Test func unavailableAudioStillWaitsForExplicitContinue() {
@@ -321,6 +336,8 @@ struct FirstLaunchOnboardingViewTests {
         session.advance(from: session.navigationID)
         #expect(session.page == .introduction)
         #expect(session.greetingStartedAt == nil)
+        #expect(fake.audioIsPlaying)
+        session.close()
         #expect(!fake.audioIsPlaying)
     }
 
@@ -333,18 +350,20 @@ struct FirstLaunchOnboardingViewTests {
         session.advance(from: greetingEvent)
         session.advance(from: greetingEvent)
         #expect(session.page == .introduction)
-        #expect(fake.stopCount == 1)
+        #expect(fake.stopCount == 0)
+        #expect(fake.audioIsPlaying)
         session.back()
         session.start(reduceMotion: false)
         session.advance(from: greetingEvent)
         #expect(session.page == .greeting)
-        #expect(fake.playCount == 2)
+        #expect(fake.playCount == 1)
         #expect(fake.audioIsPlaying)
         session.close()
         session.advance(from: session.navigationID)
         session.start(reduceMotion: false)
-        #expect(fake.playCount == 2)
+        #expect(fake.playCount == 1)
         #expect(!fake.audioIsPlaying)
+        #expect(fake.stopCount == 1)
         #expect(fake.outcomes.isEmpty)
     }
 
@@ -362,6 +381,8 @@ struct FirstLaunchOnboardingViewTests {
         #expect(session.greetingStartedAt != nil)
         #expect(fake.playCount == 1)
         session.advance()
+        #expect(fake.audioIsPlaying)
+        session.close()
         #expect(!fake.audioIsPlaying)
     }
 
@@ -400,7 +421,29 @@ struct FirstLaunchOnboardingViewTests {
         #expect(fake.outcomes.isEmpty)
         session.advance(from: navigationID)
         #expect(session.page == .introduction)
+        #expect(fake.audioIsPlaying)
+        controller.close()
         #expect(!fake.audioIsPlaying)
+    }
+
+    @Test func introductionCatalogCoversEveryCategoryAndFeatureHighlights() {
+        let all = OnboardingFeatureCatalog.features(in: .all)
+        #expect(all.count == 8)
+        #expect(Set(all.map(\.id)).count == all.count)
+        #expect(all.allSatisfy { $0.highlightKeys.count == 3 })
+        #expect(OnboardingFeatureCatalog.pillars.count == 3)
+        #expect(FirstLaunchOnboardingView.introductionWidth > FirstLaunchOnboardingPresentation.readingWidth)
+
+        let nonAllCategories = OnboardingFeatureCategory.allCases.filter { $0 != .all }
+        var partitionedIDs: [String] = []
+        for category in nonAllCategories {
+            let items = OnboardingFeatureCatalog.features(in: category)
+            #expect(!items.isEmpty)
+            #expect(items.allSatisfy { $0.category == category })
+            partitionedIDs.append(contentsOf: items.map(\.id))
+        }
+        #expect(Set(partitionedIDs) == Set(all.map(\.id)))
+        #expect(partitionedIDs.count == all.count)
     }
 
 }

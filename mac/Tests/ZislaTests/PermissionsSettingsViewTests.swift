@@ -24,8 +24,8 @@ struct PermissionsSettingsViewTests {
         }
     }
 
-    @Test(arguments: [0, 1, 7, 15], [false, true])
-    func permissionArcKeepsOnlyItsUpperHalfSegmentGreen(granted: Int, reduceMotion: Bool) throws {
+    @Test(arguments: [0, 1, 7, 13, 14, 15], [false, true])
+    func permissionArcHighlightsSegmentsAcrossGrantProgress(granted: Int, reduceMotion: Bool) throws {
         let size = CGSize(width: 320, height: 640)
         let renderer = ImageRenderer(content: PermissionProgressArc(grantedCount: granted, totalCount: 15, locale: AppLanguage.english.locale)
             .frame(width: size.width, height: size.height)
@@ -39,16 +39,23 @@ struct PermissionsSettingsViewTests {
             let y = Int((arc.midY + sin(angle) * arc.height / 2).rounded())
             return try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
         }
-        for angle: CGFloat in [110, 180] {
-            let gray = try color(at: angle)
-            #expect(abs(gray.redComponent - gray.greenComponent) < 0.05)
-            #expect(gray.alphaComponent > 0)
+        let expectedGreenCount: Int = switch granted {
+        case 0: 0
+        case 14: 2
+        case 15: 3
+        default: 1
         }
-        let upper = try color(at: 250)
-        if granted == 0 {
-            #expect(abs(upper.redComponent - upper.greenComponent) < 0.05)
-        } else {
-            #expect(upper.greenComponent - upper.redComponent > 0.15)
+        #expect(PermissionProgressArcGeometry.greenSegmentCount(grantedCount: granted, totalCount: 15) == expectedGreenCount)
+
+        let sampleAnglesTopToBottom: [CGFloat] = [250, 180, 110]
+        for (index, angle) in sampleAnglesTopToBottom.enumerated() {
+            let sample = try color(at: angle)
+            #expect(sample.alphaComponent > 0)
+            if index < expectedGreenCount {
+                #expect(sample.greenComponent - sample.redComponent > 0.15)
+            } else {
+                #expect(abs(sample.redComponent - sample.greenComponent) < 0.05)
+            }
         }
         #expect(try color(at: 135).alphaComponent < 0.05)
         #expect(try color(at: 225).alphaComponent < 0.05)
