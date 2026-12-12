@@ -403,4 +403,24 @@ struct FirstLaunchOnboardingViewTests {
         #expect(!fake.audioIsPlaying)
     }
 
+    @Test func introductionCatalogCoversEveryCategoryAndFeatureHighlights() {
+        let all = OnboardingFeatureCatalog.features(in: .all)
+        #expect(all.count == 8)
+        #expect(Set(all.map(\.id)).count == all.count)
+        #expect(all.allSatisfy { $0.highlightKeys.count == 3 })
+        #expect(OnboardingFeatureCatalog.pillars.count == 3)
+        #expect(FirstLaunchOnboardingView.introductionWidth > FirstLaunchOnboardingPresentation.readingWidth)
+
+        let nonAllCategories = OnboardingFeatureCategory.allCases.filter { $0 != .all }
+        var partitionedIDs: [String] = []
+        for category in nonAllCategories {
+            let items = OnboardingFeatureCatalog.features(in: category)
+            #expect(!items.isEmpty)
+            #expect(items.allSatisfy { $0.category == category })
+            partitionedIDs.append(contentsOf: items.map(\.id))
+        }
+        #expect(Set(partitionedIDs) == Set(all.map(\.id)))
+        #expect(partitionedIDs.count == all.count)
+    }
+
 }
