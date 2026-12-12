@@ -781,6 +781,83 @@ struct SettingsNavigationTests {
         #expect(abs(pastBottom - SettingsScrollTopRecede.defaultMaximumScale) < 0.0001)
     }
 
+    @Test @MainActor
+    func featureSettingsDestinationResolvesOnlyWhenEnabledAndVisible() {
+        let cases: [(WritableKeyPath<FeatureSettings, Bool>, SettingsSection, SettingsSearchAnchor)] = [
+            (\.recommendedToolsEnabled, .recommendations, .group("一键管理")),
+            (\.recommendedToolsAutomaticUpdatesEnabled, .recommendations, .group("一键管理")),
+            (\.dependencyToolsAutomaticUpdatesEnabled, .download, .group("组件")),
+            (\.dailyBriefing.enabled, .dailyBriefing, .row("每日简报")),
+            (\.mediaEnabled, .workflow, .row("播放来源")),
+            (\.fileShelfEnabled, .informationOthers, .group("中转站")),
+            (\.downloaderEnabled, .download, .row(ManagedTool.ytDLP.displayName)),
+            (\.clipboardHistoryEnabled, .scheduledCleanup, .row("自动删除剪贴板历史")),
+            (\.clipboardPasteQueueEnabled, .informationOthers, .group("剪贴板顺序粘贴")),
+            (\.clipboardAssistantEnabled, .clipboardAssistant, .row("快速触发快捷键")),
+            (\.weatherEnabled, .weather, .group("地点")),
+            (\.mailEnabled, .mail, .row("新邮件展示")),
+            (\.sideNoticesEnabled, .notifications, .row("活动展示")),
+            (\.lockScreenInfoEnabled, .notifications, .row("锁屏文字")),
+            (\.userCareEnabled, .notifications, .row("关怀提醒间隔")),
+            (\.aiProgressEnabled, .ai, .group("活动与用量监控")),
+            (\.voiceInputEnabled, .voice, .row("录音模式")),
+            (\.commandPaletteEnabled, .informationOthers, .group("命令面板")),
+            (\.pdfToolsEnabled, .pdfTools, .pdfOperation(.merge)),
+            (\.imageToolsEnabled, .imageTools, .imageOperation(.compress)),
+            (\.audioToolsEnabled, .audioTools, .audioOperation(.convert)),
+            (\.systemMonitorEnabled, .scheduledCleanup, .row("自动清理系统垃圾")),
+            (\.automaticPowerModeEnabled, .scheduledCleanup, .group("电源模式")),
+            (\.keyboardEnabled, .keyboardSound, .row("键盘音色")),
+            (\.volumeMixerEnabled, .systemAV, .row("应用音量")),
+            (\.screenshotEnabled, .screenshot, .row("截图快捷键")),
+            (\.screenRecordingEnabled, .recording, .row("录制 Zisla 灵动岛")),
+            (\.petEnabled, .pet, .row("宠物模式")),
+            (\.updateChecksEnabled, .updates, .row("更新策略")),
+            (\.automaticDownloadEnabled, .updates, .row("更新策略")),
+        ]
+
+        var allEnabled = FeatureSettings.default
+        for (keyPath, _, _) in cases { allEnabled[keyPath: keyPath] = true }
+
+        for (keyPath, expectedSection, expectedAnchor) in cases {
+            var disabled = allEnabled
+            disabled[keyPath: keyPath] = false
+            #expect(SettingsView.featureSettingsDestination(for: keyPath, settings: disabled) == nil)
+
+            let destination = SettingsView.featureSettingsDestination(for: keyPath, settings: allEnabled)
+            #expect(destination == SettingsView.FeatureSettingsDestination(section: expectedSection, anchor: expectedAnchor))
+            #expect(expectedSection.isVisible(settings: allEnabled))
+        }
+
+        var dependentHidden = allEnabled
+        dependentHidden.systemMonitorEnabled = false
+        #expect(SettingsView.featureSettingsDestination(for: \.automaticPowerModeEnabled, settings: dependentHidden) == nil)
+
+        dependentHidden.updateChecksEnabled = false
+        #expect(SettingsView.featureSettingsDestination(for: \.automaticDownloadEnabled, settings: dependentHidden) == nil)
+
+        dependentHidden.recommendedToolsEnabled = false
+        #expect(SettingsView.featureSettingsDestination(for: \.recommendedToolsAutomaticUpdatesEnabled, settings: dependentHidden) == nil)
+
+        dependentHidden.downloaderEnabled = false
+        dependentHidden.pdfToolsEnabled = false
+        dependentHidden.imageToolsEnabled = false
+        #expect(SettingsView.featureSettingsDestination(for: \.dependencyToolsAutomaticUpdatesEnabled, settings: dependentHidden) == nil)
+
+        #expect(SettingsView.featureSettingsDestination(for: \.hoverActivationEnabled, settings: allEnabled) == nil)
+        #expect(SettingsView.featureSettingsDestination(for: \.lidCloseAnimationEnabled, settings: allEnabled) == nil)
+        #expect(SettingsView.featureSettingsDestination(for: \.desktopPinsEnabled, settings: allEnabled) == nil)
+
+        let input = SettingsInput()
+        input.select(.features)
+        input.voicePage = .history
+        let voiceDestination = SettingsView.featureSettingsDestination(for: \.voiceInputEnabled, settings: allEnabled)!
+        input.select(voiceDestination.section, searchTarget: voiceDestination.anchor)
+        #expect(input.selection == .voice)
+        #expect(input.searchTarget == .row("录音模式"))
+        #expect(input.voicePage == .settings)
+    }
+
     private static var settingsViewSourceURL: URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

@@ -157,7 +157,7 @@ struct SettingsSearchScrollView<Content: View>: View {
     let target: SettingsSearchAnchor?
     let resetID: String
     var scrollsContent = true
-    var scrollerStyle: NSScroller.Style = .legacy
+    var scrollerStyle: NSScroller.Style = .overlay
     @ViewBuilder var content: () -> Content
     @State private var scrolledTarget: SettingsSearchAnchor?
 

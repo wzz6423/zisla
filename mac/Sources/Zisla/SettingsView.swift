@@ -5,12 +5,12 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
-    @ObservedObject var model: AppModel
+    let model: AppModel
     private let petController: IslandPetController
     @ObservedObject private var settingsStore: FeatureSettingsStore
-    @ObservedObject private var aiMonitor: AIStateMonitor
-    @ObservedObject private var clipboardAssistant: ClipboardAssistantController
-    @ObservedObject private var immediateCleanup: ImmediateCleanupController
+    private let aiMonitor: AIStateMonitor
+    private let clipboardAssistant: ClipboardAssistantController
+    private let immediateCleanup: ImmediateCleanupController
     @StateObject private var input: SettingsInput
     @StateObject private var launchAtLogin = LaunchAtLoginController()
     @StateObject private var networkProxyMonitor = NetworkProxyAvailabilityMonitor()
@@ -54,9 +54,9 @@ struct SettingsView: View {
         self.petController = petController
         _input = StateObject(wrappedValue: input)
         _settingsStore = ObservedObject(wrappedValue: model.settingsStore)
-        _aiMonitor = ObservedObject(wrappedValue: model.aiMonitor)
-        _clipboardAssistant = ObservedObject(wrappedValue: model.clipboardAssistant)
-        _immediateCleanup = ObservedObject(wrappedValue: model.immediateCleanup)
+        aiMonitor = model.aiMonitor
+        clipboardAssistant = model.clipboardAssistant
+        immediateCleanup = model.immediateCleanup
         _aiUsageHistory = StateObject(wrappedValue: AIUsageHistoryController(monitor: model.aiMonitor))
     }
 
@@ -273,10 +273,20 @@ struct SettingsView: View {
         case .general:
             generalContent
         case .features:
-            featuresContent
+            LiveObservedSection(model.powerAssertions) {
+                featuresContent
+            }
         case .keyboardSound:
-            keyboardSoundContent
-        case .clipboardAssistant, .screenshot, .recording:
+            LiveObservedSection(model.keyboardSound) {
+                keyboardSoundContent
+            }
+        case .clipboardAssistant:
+            LiveObservedSection(model) {
+                LiveObservedSection(clipboardAssistant) {
+                    featuresContent
+                }
+            }
+        case .screenshot, .recording:
             featuresContent
         case .pdfTools:
             PDFToolsModuleView(model: model, initialOperation: input.selectedPDFOperation)
@@ -291,7 +301,11 @@ struct SettingsView: View {
             AudioToolsModuleView(initialOperation: input.selectedAudioOperation)
                 .id(input.selectedAudioOperation)
         case .info:
-            infoContent
+            LiveObservedSection(model) {
+                LiveObservedSection(aiMonitor) {
+                    infoContent
+                }
+            }
         case .dailyBriefing:
             dailyBriefingContent
         case .notifications:
@@ -303,37 +317,61 @@ struct SettingsView: View {
                 service: model.systemAVControls, mixer: model.applicationVolumes, settingsStore: settingsStore
             )
         case .mail:
-            mailContent
+            LiveObservedSection(model) {
+                mailContent
+            }
         case .ai:
-            aiContent
+            LiveObservedSection(model) {
+                LiveObservedSection(aiMonitor) {
+                    aiContent
+                }
+            }
         case .voice:
-            voiceContent
+            LiveObservedSection(model) {
+                voiceContent
+            }
         case .pet:
             petContent
         case .download:
-            downloadContent
+            LiveObservedSection(model.managedTools) {
+                downloadContent
+            }
         case .saveLocations:
-            saveLocationsContent
+            LiveObservedSection(model) {
+                saveLocationsContent
+            }
         case .scheduledCleanup:
-            scheduledCleanupContent
+            LiveObservedSection(immediateCleanup) {
+                scheduledCleanupContent
+            }
         case .networkProxy:
             networkProxyContent
         case .weather:
-            weatherContent
+            LiveObservedSection(model) {
+                weatherContent
+            }
         case .informationOthers:
-            VStack(alignment: .leading, spacing: 20) {
-                otherSettingsContent
-                commandPaletteSettings
-                clipboardPasteQueueControls
+            LiveObservedSection(clipboardAssistant) {
+                VStack(alignment: .leading, spacing: 20) {
+                    otherSettingsContent
+                    commandPaletteSettings
+                    clipboardPasteQueueControls
+                }
             }
         case .permissions:
             PermissionsSettingsView()
         case .updates:
-            updatesContent
+            LiveObservedSection(model) {
+                LiveObservedSection(model.updateHistory) {
+                    updatesContent
+                }
+            }
         case .plugins:
             PluginSettingsView(library: pluginLibrary)
         case .recommendations:
-            recommendationsContent
+            LiveObservedSection(model.managedTools) {
+                recommendationsContent
+            }
         }
     }
 
@@ -3919,14 +3957,142 @@ struct SettingsView: View {
         keyPath: WritableKeyPath<FeatureSettings, Bool>,
         isNested: Bool = false
     ) -> some View {
-        settingRow(symbol: symbol, title: title, detail: detail, isNested: isNested) {
-            Toggle("", isOn: Binding(
-                get: { model.settingsStore.settings[keyPath: keyPath] },
-                set: { model.settingsStore.settings[keyPath: keyPath] = $0 }
-            ))
-            .labelsHidden()
-            .toggleStyle(.switch)
+        let jumpDestination = input.selection == .features
+            ? Self.featureSettingsDestination(for: keyPath, settings: model.settingsStore.settings)
+            : nil
+        return settingRow(symbol: symbol, title: title, detail: detail, isNested: isNested) {
+            VStack(alignment: .trailing, spacing: 6) {
+                Toggle("", isOn: Binding(
+                    get: { model.settingsStore.settings[keyPath: keyPath] },
+                    set: { model.settingsStore.settings[keyPath: keyPath] = $0 }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                if let jumpDestination {
+                    featureSettingsJumpButton(destination: jumpDestination)
+                }
+            }
+            .padding(.vertical, jumpDestination == nil ? 0 : 8)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: jumpDestination != nil)
         }
+    }
+
+    struct FeatureSettingsDestination: Equatable {
+        let section: SettingsSection
+        let anchor: SettingsSearchAnchor
+
+        func anchorTitle(locale: Locale) -> String? {
+            switch anchor {
+            case .row(let key), .group(let key):
+                AppLocalization.string(key, locale: locale)
+            case .pdfOperation(let operation):
+                AppLocalization.string(operation.title, locale: locale)
+            case .imageOperation(let operation):
+                AppLocalization.string(operation.title, locale: locale)
+            case .audioOperation(let operation):
+                AppLocalization.string(operation.title, locale: locale)
+            }
+        }
+    }
+
+    static func featureSettingsDestination(
+        for keyPath: KeyPath<FeatureSettings, Bool>,
+        settings: FeatureSettings
+    ) -> FeatureSettingsDestination? {
+        guard settings[keyPath: keyPath] else { return nil }
+        let destination: FeatureSettingsDestination? = switch keyPath {
+        case \.recommendedToolsEnabled, \.recommendedToolsAutomaticUpdatesEnabled:
+            settings.recommendedToolsEnabled
+                ? FeatureSettingsDestination(section: .recommendations, anchor: .group("一键管理"))
+                : nil
+        case \.dependencyToolsAutomaticUpdatesEnabled:
+            FeatureSettingsDestination(section: .download, anchor: .group("组件"))
+        case \.dailyBriefing.enabled:
+            FeatureSettingsDestination(section: .dailyBriefing, anchor: .row("每日简报"))
+        case \.mediaEnabled:
+            FeatureSettingsDestination(section: .workflow, anchor: .row("播放来源"))
+        case \.fileShelfEnabled:
+            FeatureSettingsDestination(section: .informationOthers, anchor: .group("中转站"))
+        case \.downloaderEnabled:
+            FeatureSettingsDestination(section: .download, anchor: .row(ManagedTool.ytDLP.displayName))
+        case \.clipboardHistoryEnabled:
+            FeatureSettingsDestination(section: .scheduledCleanup, anchor: .row("自动删除剪贴板历史"))
+        case \.clipboardPasteQueueEnabled:
+            FeatureSettingsDestination(section: .informationOthers, anchor: .group("剪贴板顺序粘贴"))
+        case \.clipboardAssistantEnabled:
+            FeatureSettingsDestination(section: .clipboardAssistant, anchor: .row("快速触发快捷键"))
+        case \.weatherEnabled:
+            FeatureSettingsDestination(section: .weather, anchor: .group("地点"))
+        case \.mailEnabled:
+            FeatureSettingsDestination(section: .mail, anchor: .row("新邮件展示"))
+        case \.sideNoticesEnabled:
+            FeatureSettingsDestination(section: .notifications, anchor: .row("活动展示"))
+        case \.lockScreenInfoEnabled:
+            FeatureSettingsDestination(section: .notifications, anchor: .row("锁屏文字"))
+        case \.userCareEnabled:
+            FeatureSettingsDestination(section: .notifications, anchor: .row("关怀提醒间隔"))
+        case \.aiProgressEnabled:
+            FeatureSettingsDestination(section: .ai, anchor: .group("活动与用量监控"))
+        case \.voiceInputEnabled:
+            FeatureSettingsDestination(section: .voice, anchor: .row("录音模式"))
+        case \.commandPaletteEnabled:
+            FeatureSettingsDestination(section: .informationOthers, anchor: .group("命令面板"))
+        case \.pdfToolsEnabled:
+            FeatureSettingsDestination(section: .pdfTools, anchor: .pdfOperation(.merge))
+        case \.imageToolsEnabled:
+            FeatureSettingsDestination(section: .imageTools, anchor: .imageOperation(.compress))
+        case \.audioToolsEnabled:
+            FeatureSettingsDestination(section: .audioTools, anchor: .audioOperation(.convert))
+        case \.systemMonitorEnabled:
+            FeatureSettingsDestination(section: .scheduledCleanup, anchor: .row("自动清理系统垃圾"))
+        case \.automaticPowerModeEnabled:
+            settings.systemMonitorEnabled
+                ? FeatureSettingsDestination(section: .scheduledCleanup, anchor: .group("电源模式"))
+                : nil
+        case \.keyboardEnabled:
+            FeatureSettingsDestination(section: .keyboardSound, anchor: .row("键盘音色"))
+        case \.volumeMixerEnabled:
+            FeatureSettingsDestination(section: .systemAV, anchor: .row("应用音量"))
+        case \.screenshotEnabled:
+            FeatureSettingsDestination(section: .screenshot, anchor: .row("截图快捷键"))
+        case \.screenRecordingEnabled:
+            FeatureSettingsDestination(section: .recording, anchor: .row("录制 Zisla 灵动岛"))
+        case \.petEnabled:
+            FeatureSettingsDestination(section: .pet, anchor: .row("宠物模式"))
+        case \.updateChecksEnabled, \.automaticDownloadEnabled:
+            settings.updateChecksEnabled
+                ? FeatureSettingsDestination(section: .updates, anchor: .row("更新策略"))
+                : nil
+        default:
+            nil
+        }
+        guard let destination, destination.section.isVisible(settings: settings) else { return nil }
+        return destination
+    }
+
+    private func featureSettingsJumpHelp(for destination: FeatureSettingsDestination) -> String {
+        let sectionTitle = AppLocalization.string(destination.section.title, locale: locale)
+        guard let anchorTitle = destination.anchorTitle(locale: locale), anchorTitle != sectionTitle else {
+            return sectionTitle
+        }
+        return "\(sectionTitle) › \(anchorTitle)"
+    }
+
+    private func featureSettingsJumpButton(destination: FeatureSettingsDestination) -> some View {
+        Button {
+            selectSettingsSection(destination.section, searchTarget: destination.anchor)
+        } label: {
+            HStack(spacing: 4) {
+                AppLocalizedText("打开设置")
+                Image(systemName: "chevron.forward")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(SettingsTintedButtonStyle())
+        .controlSize(.small)
+        .keepsIntrinsicWidth()
+        .help(featureSettingsJumpHelp(for: destination))
     }
 
     /// Keeps monitoring independent of display selection so hiding a row does not silently disable its alerts.
@@ -4950,19 +5116,37 @@ private struct SettingsAppearancePreview: View {
             SettingsAppearanceWindowPreview(isDark: mode == .dark)
             if mode == .system {
                 SettingsAppearanceWindowPreview(isDark: true)
-                    .mask {
-                        GeometryReader { geometry in
-                            Path { path in
-                                path.move(to: CGPoint(x: geometry.size.width, y: 0))
-                                path.addLine(to: CGPoint(x: geometry.size.width, y: geometry.size.height))
-                                path.addLine(to: CGPoint(x: 0, y: geometry.size.height))
-                                path.closeSubpath()
-                            }
-                        }
-                    }
+                    .clipShape(SettingsAppearanceDiagonalMask())
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// Scopes `ObservableObject` invalidations to the active settings section so background monitor
+/// ticks never rebuild unrelated pages (such as General) or interrupt trackpad scrolling.
+private struct LiveObservedSection<Object: ObservableObject, Content: View>: View {
+    @ObservedObject var object: Object
+    @ViewBuilder var content: () -> Content
+
+    init(_ object: Object, @ViewBuilder content: @escaping () -> Content) {
+        self.object = object
+        self.content = content
+    }
+
+    var body: some View {
+        content()
+    }
+}
+
+private struct SettingsAppearanceDiagonalMask: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.maxX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.closeSubpath()
+        }
     }
 }
 

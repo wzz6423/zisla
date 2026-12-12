@@ -190,7 +190,7 @@ struct ToolOperationSidebarList<Item: Identifiable & Equatable>: View {
         let raised = focusPulse.isRaised && !reduceMotion
         Group {
             if scrollable {
-                SettingsSearchScrollView(target: searchTarget, resetID: "", scrollerStyle: .legacy) {
+                SettingsSearchScrollView(target: searchTarget, resetID: "", scrollerStyle: .overlay) {
                     rows(raised: raised)
                         .padding(.trailing, 6)
                         .background(
