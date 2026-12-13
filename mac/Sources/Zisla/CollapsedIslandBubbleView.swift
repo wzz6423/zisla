@@ -26,6 +26,7 @@ struct CollapsedIslandBubbleView: View {
                         Capsule().inset(by: 1.5).trim(from: 0, to: min(1, max(0, progress)))
                             .stroke(.green, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                             .frame(width: item.width, height: height)
+                            .rotationEffect(.degrees(180))
                     }
                 }
             } else {

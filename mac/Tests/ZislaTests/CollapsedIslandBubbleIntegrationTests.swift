@@ -203,7 +203,7 @@ struct CollapsedIslandBubbleIntegrationTests {
                 #expect(fill.alphaComponent > 0.7,
                         "Real presenter capsules must paint their surfaces outside the main island at \(point)")
             }
-            let background = try color(at: surfacePoints[0])
+            let background = try color(at: CGPoint(x: capsule.midX, y: capsule.maxY - 0.75))
             if reduceTransparency || style == .black {
                 #expect(background.redComponent < 0.1 && background.greenComponent < 0.1 && background.blueComponent < 0.1)
             }
@@ -298,11 +298,11 @@ struct CollapsedIslandBubbleIntegrationTests {
         #expect(abs(moved.midX - baseline.midX) == bubbles.overflow(on: side == .left ? .left : .right))
     }
 
-    @Test func downloadOutlineRendersIncreasingProgress() async throws {
+    @Test func downloadOutlineFillsClockwiseFromTheLeft() async throws {
         let fixture = try StatusIconDestinationIntegrationTests.IconFixture(edge: .top)
         defer { fixture.close() }
         let renderer = StatusIconDestinationIntegrationTests()
-        func render(progress: Double) async throws -> Int {
+        func render(progress: Double) async throws -> (pixels: Int, edges: Edge.Set) {
             let notice = IslandNotice(id: "video-download-render", title: "Download", progress: progress)
             let presentation = CompactPillStatusPresentation(priority: .videoDownload, notice: notice, text: "")
             let item = CollapsedIslandBubbles.Item(id: notice.id, presentation: presentation,
@@ -311,22 +311,35 @@ struct CollapsedIslandBubbleIntegrationTests {
                 CollapsedIslandBubbleView(item: item, settings: .default, queue: fixture.queue),
                 size: CGSize(width: 44, height: 24)
             )
+            let midX = bitmap.pixelsWide / 2
+            let midY = bitmap.pixelsHigh / 2
+            var edges: Edge.Set = []
             var pixels = 0
             for row in 0..<bitmap.pixelsHigh {
                 for column in 0..<bitmap.pixelsWide {
                     let color = try #require(bitmap.colorAt(x: column, y: row)?.usingColorSpace(.sRGB))
-                    if color.greenComponent > color.redComponent + 0.15,
-                       color.greenComponent > color.blueComponent + 0.1 { pixels += 1 }
+                    guard color.greenComponent > color.redComponent + 0.15,
+                          color.greenComponent > color.blueComponent + 0.1 else { continue }
+                    pixels += 1
+                    if abs(row - midY) <= 1 { edges.insert(column < midX ? .leading : .trailing) }
+                    if abs(column - midX) <= 1 { edges.insert(row < midY ? .top : .bottom) }
                 }
             }
-            return pixels
+            return (pixels, edges)
         }
         let empty = try await render(progress: 0)
+        let start = try await render(progress: 0.05)
+        let quarter = try await render(progress: 0.25)
         let half = try await render(progress: 0.5)
+        let threeQuarters = try await render(progress: 0.75)
         let full = try await render(progress: 1)
-        #expect(empty == 0)
-        #expect(half > 10)
-        #expect(full > half)
+        #expect(empty.pixels == 0)
+        #expect(start.edges == .leading)
+        #expect(quarter.edges == [.leading, .top])
+        #expect(half.edges == [.leading, .top, .trailing])
+        #expect(threeQuarters.edges == .all)
+        #expect(full.edges == .all)
+        #expect(half.pixels > 10 && threeQuarters.pixels > half.pixels && full.pixels > threeQuarters.pixels)
     }
 
     @Test func captureHoldKeepsVisibleBubblesUntilTheFrozenFrameExists() throws {
