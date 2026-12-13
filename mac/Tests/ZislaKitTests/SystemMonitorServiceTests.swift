@@ -2560,6 +2560,7 @@ struct SystemMonitorServiceTests {
             volumeURL: volume,
             dateProvider: { dateProvider.now() },
             publicIPProvider: StubPublicIPProvider(address: nil),
+            privateIPv4AddressProvider: { nil },
             hardwareInfoProvider: { hardwareProvider.read() }
         )
         var publishedSampleDates: [Date] = []
@@ -2590,6 +2591,7 @@ struct SystemMonitorServiceTests {
         #expect(retriedSnapshot.sampledAt > cancelledSnapshot.sampledAt)
         #expect(service.snapshot == retriedSnapshot)
         #expect(retriedSnapshot.sampledAt == Date(timeIntervalSince1970: 2))
+        #expect(retriedSnapshot.disk.freeBytes == 100_000_000_000)
         #expect(hardwareProvider.callCount == 1)
         #expect(!publishedSampleDates.isEmpty)
         #expect(publishedSampleDates.allSatisfy { $0 == retriedSnapshot.sampledAt })
@@ -2709,6 +2711,42 @@ struct SystemMonitorServiceTests {
         service.stop()
 
         #expect(service.snapshot?.disk.freeBytes == 700)
+    }
+
+    @Test(arguments: [true, false])
+    func cancelledSampleDoesNotThrottleDiskCapacityOnRestart(readSucceeds: Bool) async {
+        let mock = MockFileManager()
+        let volume = mock.homeDirectory
+        mock.volumeCapacities[volume.path] = (total: 1_000, available: 400)
+        let gate = GatedHardwareInfoProvider()
+        let clock = ControllableDateProvider(Date(timeIntervalSince1970: 1_700_000_000))
+        let service = SystemMonitorService(
+            samplingInterval: 60,
+            fileManager: mock,
+            dateProvider: { clock.now() },
+            publicIPProvider: StubPublicIPProvider(address: nil),
+            privateIPv4AddressProvider: { nil },
+            hardwareInfoProvider: { gate.read() }
+        )
+
+        service.start()
+        for await _ in gate.readStarted { break }
+        service.stop()
+        clock.advance(by: 1)
+        mock.volumeCapacities[volume.path] = readSucceeds ? (total: 1_000, available: 700) : nil
+        service.start()
+        defer { service.stop() }
+        gate.release()
+        await waitUntil(timeoutSeconds: 3) { service.snapshot?.sampledAt == clock.now() }
+
+        #expect(service.history.cpuUsage.count == 1, "Only the restarted sample should reach history")
+        let expectedFreeBytes: UInt64 = readSucceeds ? 700 : 0
+        #expect(service.snapshot?.disk.freeBytes == expectedFreeBytes)
+        mock.volumeCapacities[volume.path] = (total: 1_000, available: 900)
+        clock.advance(by: 19)
+        #expect(await service.sampleOnce().disk.freeBytes == expectedFreeBytes)
+        clock.advance(by: 1)
+        #expect(await service.sampleOnce().disk.freeBytes == 900)
     }
 
     @Test
