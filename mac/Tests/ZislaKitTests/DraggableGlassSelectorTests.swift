@@ -1,9 +1,92 @@
+import AppKit
 import CoreGraphics
 import SwiftUI
 import Testing
-import ZislaKit
+@testable import ZislaKit
 
 struct DraggableGlassSelectorTests {
+    @Test @MainActor
+    func draggingAppearanceCardKeepsSelectionUntilRelease() async throws {
+        let selection = DragSelection()
+        let host = NSHostingView(rootView: AppearanceCards(selection: selection))
+        host.sizingOptions = []
+        let panel = NSPanel(contentRect: CGRect(x: -100_000, y: -100_000, width: 620, height: 180),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        panel.orderFrontRegardless()
+        defer { panel.contentView = nil; panel.close() }
+        func settle() async {
+            for _ in 0..<8 {
+                host.layoutSubtreeIfNeeded()
+                host.displayIfNeeded()
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            }
+        }
+        func send(_ type: NSEvent.EventType, _ x: CGFloat) throws {
+            let point = host.convert(CGPoint(x: x, y: 90), to: nil)
+            panel.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                                                            timestamp: ProcessInfo.processInfo.systemUptime,
+                                                            windowNumber: panel.windowNumber, context: nil, eventNumber: 1,
+                                                            clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)))
+        }
+        await settle()
+        try send(.leftMouseDown, 310)
+        await settle()
+        try send(.leftMouseDragged, 480)
+        await settle()
+        #expect(selection.option == 1, "Dragging previews a theme without committing it")
+        try send(.leftMouseUp, 480)
+        await settle()
+        #expect(selection.option == 2)
+        #expect(!panel.isKeyWindow)
+    }
+
+    @MainActor
+    private final class DragSelection: ObservableObject {
+        @Published var option = 1
+    }
+
+    private struct AppearanceCards: View {
+        @ObservedObject var selection: DragSelection
+
+        var body: some View {
+            DraggableGlassSelector(
+                selection: $selection.option, options: [0, 1, 2], selectionID: "appearance-fixture",
+                trackStyle: .none, cornerRadius: 12, trackInset: 0, spacing: 10, fillsWidth: true,
+                keepsIntrinsicWidth: false, accessibilityLabel: { ["跟随系统", "浅色", "深色"][$0] }
+            ) { mode, _ in
+                VStack(spacing: 6) {
+                    ZStack(alignment: .topLeading) {
+                        Color(white: mode == 2 ? 0.18 : 1)
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 4) {
+                                Circle().fill(.red)
+                                Circle().fill(.yellow)
+                                Circle().fill(.green)
+                                Spacer()
+                            }.frame(height: 5)
+                            ForEach(0..<3) { _ in
+                                Color.gray.frame(width: 39, height: 3)
+                            }
+                        }.padding(8)
+                    }
+                    .frame(height: 80)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.16)))
+                    Text(["跟随系统", "浅色", "深色"][mode])
+                        .font(.system(size: 12, weight: .medium)).fitsLines(2)
+                }
+                .padding(6)
+                .frame(maxWidth: .infinity)
+                .foregroundStyle(Color.primary)
+            }
+            .padding(30)
+            .background(Color(white: 0.145))
+            .environment(\.colorScheme, .dark)
+        }
+    }
+
     @Test
     func targetIndexResolvesVariableWidthSegmentsInLTRAndRTL() {
         let ltrFrames = [
@@ -149,6 +232,25 @@ struct DraggableGlassSelectorTests {
         let capped = DraggableGlassSelectionGeometry.velocityStretch(deltaX: 200, reduceMotion: false, maxStretch: 0.06)
         #expect(abs(capped.width - 1.06) < 0.000_1)
         #expect(capped.height < 1)
+    }
+
+    @Test
+    func appearanceLensReservesItsFullShaderSamplingRange() {
+        let resting = DraggableGlassLensShader.maximumSampleOffset(
+            for: CGSize(width: 196, height: 136), cornerRadius: 15, lift: 0
+        )
+        #expect(resting == .zero)
+
+        let appearance = DraggableGlassLensShader.maximumSampleOffset(
+            for: CGSize(width: 196, height: 136), cornerRadius: 15, lift: 1
+        )
+        #expect(abs(appearance.width - 29.17) < 0.1)
+        #expect(abs(appearance.height - 28.3) < 0.1)
+
+        let compact = DraggableGlassLensShader.maximumSampleOffset(
+            for: CGSize(width: 110, height: 34), cornerRadius: nil, lift: 1
+        )
+        #expect(compact.width < 24 && compact.height < 24)
     }
 
     @Test

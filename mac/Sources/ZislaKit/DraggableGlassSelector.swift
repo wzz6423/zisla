@@ -159,6 +159,19 @@ public enum DraggableGlassLensShader {
         return OpticalParameters(radius: radius, depth: depth, bend: bend, split: split, zoom: zoom)
     }
 
+    static func maximumSampleOffset(
+        for size: CGSize,
+        cornerRadius: CGFloat?,
+        lift: CGFloat
+    ) -> CGSize {
+        let params = parameters(for: size, cornerRadius: cornerRadius, lift: lift)
+        let refractionOffset = params.bend * (1 + params.split)
+        return CGSize(
+            width: size.width * 0.5 * (1 - 1 / params.zoom) + refractionOffset,
+            height: size.height * 0.5 * (1 - 1 / params.zoom) + refractionOffset
+        )
+    }
+
     static func shader(
         lensRect: CGRect,
         cornerRadius: CGFloat?,
@@ -186,8 +199,6 @@ private struct ChromaticGlassLensEffect: AnimatableModifier {
     var height: CGFloat
     var lift: CGFloat
     let cornerRadius: CGFloat?
-    let bleedX: CGFloat
-    let bleedY: CGFloat
     let darkMode: Bool
     let isActive: Bool
 
@@ -209,9 +220,14 @@ private struct ChromaticGlassLensEffect: AnimatableModifier {
 
     func body(content: Content) -> some View {
         let enabled = isActive && lift > 0.005 && width > 1 && height > 1
+        let sampleOffset = DraggableGlassLensShader.maximumSampleOffset(
+            for: CGSize(width: width, height: height),
+            cornerRadius: cornerRadius,
+            lift: lift
+        )
         let paddedRect = CGRect(
-            x: centerX + bleedX - width / 2,
-            y: centerY + bleedY - height / 2,
+            x: centerX + sampleOffset.width - width / 2,
+            y: centerY + sampleOffset.height - height / 2,
             width: width,
             height: height
         )
@@ -222,11 +238,11 @@ private struct ChromaticGlassLensEffect: AnimatableModifier {
             darkMode: darkMode
         ) {
             content
-                .padding(.horizontal, bleedX)
-                .padding(.vertical, bleedY)
-                .layerEffect(shader, maxSampleOffset: CGSize(width: 24, height: 24), isEnabled: enabled)
-                .padding(.horizontal, -bleedX)
-                .padding(.vertical, -bleedY)
+                .padding(.horizontal, sampleOffset.width)
+                .padding(.vertical, sampleOffset.height)
+                .layerEffect(shader, maxSampleOffset: sampleOffset, isEnabled: enabled)
+                .padding(.horizontal, -sampleOffset.width)
+                .padding(.vertical, -sampleOffset.height)
         } else {
             content
         }
@@ -272,8 +288,6 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
 
     private static var lensHorizontalExpansion: CGFloat { 16 }
     private static var lensVerticalExpansion: CGFloat { 10 }
-    private static var lensBleedX: CGFloat { 18 }
-    private static var lensBleedY: CGFloat { 14 }
     private static var frostedDragHorizontalExpansion: CGFloat { 6 }
     private static var frostedDragVerticalExpansion: CGFloat { 4 }
 
@@ -421,8 +435,6 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
                 height: chromaticTarget.height,
                 lift: chromaticLensActive ? 1 : 0,
                 cornerRadius: cornerRadius.map { $0 + 3 },
-                bleedX: Self.lensBleedX,
-                bleedY: Self.lensBleedY,
                 darkMode: colorScheme == .dark,
                 isActive: usesChromaticLens
             )
