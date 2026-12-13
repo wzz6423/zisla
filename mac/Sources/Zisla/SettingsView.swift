@@ -2530,6 +2530,27 @@ struct SettingsView: View {
                     .disabled(!settings.petEnabled)
                 }
                 rowDivider
+                settingRow(
+                    symbol: "arrow.left.and.right",
+                    title: "在岛的哪一侧",
+                    detail: ""
+                ) {
+                    Picker(
+                        "",
+                        selection: Binding(
+                            get: { model.settingsStore.settings.petSide },
+                            set: { model.settingsStore.settings.petSide = $0 }
+                        )
+                    ) {
+                        Text(AppLocalization.text("左侧")).tag(PetSide.left)
+                        Text(AppLocalization.text("右侧")).tag(PetSide.right)
+                    }
+                    .labelsHidden()
+                    .settingsGlassMenuPicker()
+                    .keepsIntrinsicWidth()
+                    .disabled(!model.settingsStore.settings.petEnabled)
+                }
+                rowDivider
                 settingRow(symbol: "shippingbox.fill", title: "当前宠物", detail: "") {
                     if let current {
                         Text(petDisplayLabel(current)).lineLimit(1)
@@ -2574,27 +2595,6 @@ struct SettingsView: View {
                             .padding(.bottom, 8)
                             .help(AppLocalization.text("小时 0–99，分、秒 0–59，总时长至少 1 秒"))
                     }
-                }
-                rowDivider
-                settingRow(
-                    symbol: "arrow.left.and.right",
-                    title: "在岛的哪一侧",
-                    detail: ""
-                ) {
-                    Picker(
-                        "",
-                        selection: Binding(
-                            get: { model.settingsStore.settings.petSide },
-                            set: { model.settingsStore.settings.petSide = $0 }
-                        )
-                    ) {
-                        Text(AppLocalization.text("左侧")).tag(PetSide.left)
-                        Text(AppLocalization.text("右侧")).tag(PetSide.right)
-                    }
-                    .labelsHidden()
-                    .settingsGlassMenuPicker()
-                    .keepsIntrinsicWidth()
-                    .disabled(!model.settingsStore.settings.petEnabled)
                 }
             }
         }

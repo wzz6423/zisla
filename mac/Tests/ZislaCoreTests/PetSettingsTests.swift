@@ -48,6 +48,20 @@ struct PetSettingsTests {
     }
 
     @Test
+    func anExplicitEmptyPoolStaysEmptyAcrossPersistenceAndCatalogChanges() throws {
+        let original = FeatureSettings(petID: "bear", petSelectionMode: .randomRotation, petRandomPool: [])
+        var settings = try JSONDecoder().decode(FeatureSettings.self, from: JSONEncoder().encode(original))
+        for library in [[], ["bear"], ["chiikawa", "user-test"]] {
+            #expect(settings.petRotationCandidates(availableIDs: library).isEmpty)
+            #expect(settings.petRandomPool == [])
+            #expect(settings.petID == "bear")
+        }
+        let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
+        let previous = PetRotationSelection.resolve(previous: nil, candidates: ["bear"], interval: 1, at: now)
+        #expect(PetRotationSelection.resolve(previous: previous, candidates: [], interval: 1, at: now) == nil)
+    }
+
+    @Test
     func aLocalDayKeepsItsPetAcrossRestartsAndPoolEdits() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "Asia/Shanghai"))

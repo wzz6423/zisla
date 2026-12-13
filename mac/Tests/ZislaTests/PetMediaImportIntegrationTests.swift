@@ -127,7 +127,7 @@ struct PetMediaImportIntegrationTests {
         let keys = Set(expression.matches(in: sources, range: NSRange(sources.startIndex..., in: sources)).compactMap {
             Range($0.range(at: 1), in: sources).map { String(sources[$0]) }
         })
-        #expect(Set(["宠物模式", "固定宠物", "随机轮换", "切换间隔", "每天随机", "自定义", "随机范围", "选择宠物", "全选", "导入宠物", "移除"]).isSubset(of: keys))
+        #expect(Set(["宠物模式", "固定宠物", "随机轮换", "切换间隔", "每天随机", "自定义", "随机范围", "选择宠物", "全选", "全不选", "导入宠物", "移除"]).isSubset(of: keys))
         #expect(AppLanguage.allCases.count == 17)
         let placeholders = try NSRegularExpression(pattern: #"%(?:\d+\$)?(?:ld|@)"#)
         let localization = package.appendingPathComponent("Resources/Localization")
@@ -151,6 +151,8 @@ struct PetMediaImportIntegrationTests {
         #expect(AppLocalization.string("导入宠物", language: .english) == "Import Pet")
         #expect(AppLocalization.string("导入宠物", language: .arabic) == "استيراد حيوان أليف")
         #expect(AppLocalization.string("移除", language: .english) == "Remove")
+        #expect(AppLocalization.string("全不选", language: .english) == "Deselect All")
+        #expect(AppLocalization.string("全不选", language: .simplifiedChinese) == "全不选")
     }
 
     @Test
@@ -165,6 +167,11 @@ struct PetMediaImportIntegrationTests {
         #expect(!content.contains("Picker(AppLocalization.text(\"当前宠物\")"), "Pet selection must not be collapsed into a menu")
         #expect(content.contains("onImport: choosePetMedia"), "Import must be available inside the pet catalog")
         #expect(content.contains("onRemove:"), "Removal must be available inside the pet catalog")
+        let mode = try #require(content.range(of: "title: \"宠物模式\""))
+        let side = try #require(content.range(of: "title: \"在岛的哪一侧\""))
+        let current = try #require(content.range(of: "title: \"当前宠物\""))
+        #expect(mode.lowerBound < side.lowerBound && side.lowerBound < current.lowerBound,
+                "Pet side must appear immediately below the pet mode and above the catalog")
     }
 }
 

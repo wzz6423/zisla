@@ -10,11 +10,14 @@ struct PetSelectionView: View {
     let onImport: () -> Void
     let onRemove: (PetLibrary.Entry) -> Void
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var selectionNamespace
 
     var body: some View {
         let isFixed = settings.petSelectionMode == .fixed
         let availableIDs = Set(entries.map(\.id))
         let selectedIDs = settings.petRandomPool.map { $0.intersection(availableIDs) } ?? availableIDs
+        let allSelected = selectedIDs == availableIDs
         let orderedEntries = entries.filter { $0.origin == .imported } + entries.filter { $0.origin == .builtin }
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -27,8 +30,11 @@ struct PetSelectionView: View {
                 }
                 Spacer()
                 if !isFixed {
-                    Button { settings.petRandomPool = nil } label: { AppLocalizedText("全选") }
-                        .disabled(!settings.petEnabled || selectedIDs == availableIDs)
+                    Button { settings.petRandomPool = allSelected ? [] : nil } label: {
+                        AppLocalizedText(allSelected ? "全不选" : "全选")
+                    }
+                    .disabled(!settings.petEnabled || availableIDs.isEmpty)
+                    .accessibilityIdentifier("pet-toggle-all")
                 }
                 Button(action: onImport) {
                     Label { AppLocalizedText("导入宠物") } icon: { Image(systemName: "plus") }
@@ -61,8 +67,12 @@ struct PetSelectionView: View {
                             }
                             .frame(maxWidth: .infinity)
                             .padding(8)
-                            .background(Color.accentColor.opacity(selected ? 0.12 : 0.03),
-                                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .background {
+                                if selected {
+                                    SettingsSelectionGlass(shape: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                        .matchedGeometryEffect(id: isFixed ? "pet-selection" : entry.id, in: selectionNamespace)
+                                }
+                            }
                             .overlay(alignment: .topLeading) {
                                 GlassChoiceMark(kind: isFixed ? .radio : .checkbox, selected: selected)
                                     .controlSize(.mini)
@@ -70,8 +80,9 @@ struct PetSelectionView: View {
                             }
                             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
-                        .buttonStyle(.plain)
-                        .disabled(!settings.petEnabled || (!isFixed && selectedIDs == [entry.id]))
+                        .buttonStyle(PressableStyle(hoverScale: 1.015, pressedScale: 0.97))
+                        .foregroundStyle(Color.primary)
+                        .disabled(!settings.petEnabled)
                         .accessibilityLabel(displayLabel(entry))
                         .accessibilityAddTraits(selected ? .isSelected : [])
                         .accessibilityIdentifier("pet-select-\(entry.id)")
@@ -93,12 +104,16 @@ struct PetSelectionView: View {
                                 .help(AppLocalization.string("移除", locale: locale))
                             }
                         }
+                        .settingsScrollTopRecede()
                     }
                 }
                 .padding(4)
+                .animation(reduceMotion ? nil : ZislaMotion.selection, value: currentID)
+                .animation(reduceMotion ? nil : ZislaMotion.selection, value: selectedIDs)
             }
             .scrollIndicators(.visible)
-            .thinScrollChrome(scrollerStyle: .overlay)
+            .thinScrollChrome(scrollerStyle: .legacy, autohidesScrollers: false, softensEdges: true)
+            .environment(\.settingsScrollTopRecedeEnabled, true)
             .frame(height: 300)
         }
         .padding(.vertical, 10)

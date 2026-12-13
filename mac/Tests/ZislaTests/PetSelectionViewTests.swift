@@ -51,35 +51,76 @@ struct PetSelectionViewTests {
     }
 
     @Test
-    func randomPoolChangesImmediatelyAndKeepsAtLeastOnePet() async throws {
+    func randomPoolSupportsEmptySelectionAndTogglesSelectAll() async throws {
         let fixture = Fixture()
         defer { fixture.close() }
         fixture.state.settings.petSelectionMode = .randomRotation
         fixture.state.settings.petRandomPool = ["custom-b", "missing-pet"]
         await fixture.layout()
-        #expect(try !fixture.enabled("pet-select-custom-b"))
+        #expect(try fixture.enabled("pet-select-custom-b"))
         try fixture.press("pet-select-custom-b")
-        #expect(fixture.state.settings.petRandomPool == ["custom-b", "missing-pet"])
+        await fixture.layout()
+        #expect(fixture.state.settings.petRandomPool == [])
         try fixture.press("pet-select-custom-a")
         await fixture.layout()
-        #expect(fixture.state.settings.petRandomPool == ["custom-b", "custom-a"])
+        #expect(fixture.state.settings.petRandomPool == ["custom-a"])
         try fixture.press("pet-select-custom-b")
         await fixture.layout()
-        #expect(fixture.state.settings.petRandomPool == ["custom-a"])
-        #expect(try !fixture.enabled("pet-select-custom-a"))
+        #expect(fixture.state.settings.petRandomPool == ["custom-b", "custom-a"])
         #expect(fixture.state.settings.petID == "builtin-0")
 
-        let selectAll = try #require(fixture.objects().first {
-            fixture.value($0, "accessibilityLabel") as? String == AppLocalization.string("全选", language: .english)
-        })
-        fixture.press(selectAll)
+        #expect(try fixture.label("pet-toggle-all") == "Select All")
+        try fixture.press("pet-toggle-all")
         await fixture.layout()
         #expect(fixture.state.settings.petRandomPool == nil)
+        #expect(try fixture.label("pet-toggle-all") == "Deselect All")
+        #expect(try fixture.enabled("pet-toggle-all"))
+        try fixture.press("pet-toggle-all")
+        await fixture.layout()
+        #expect(fixture.state.settings.petRandomPool == [])
+        #expect(try fixture.label("pet-toggle-all") == "Select All")
+        try fixture.press("pet-toggle-all")
+        await fixture.layout()
         try fixture.press("pet-select-custom-b")
         #expect(fixture.state.settings.petRandomPool == Set(fixture.state.entries.map(\.id)).subtracting(["custom-b"]))
         await fixture.layout()
         try fixture.press("pet-select-custom-b")
         #expect(fixture.state.settings.petRandomPool == nil)
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func selectedCardsKeepANeutralSurface(colorScheme: ColorScheme) async throws {
+        let fixture = Fixture(colorScheme: colorScheme)
+        defer { fixture.close() }
+        await fixture.layout()
+        for identifier in ["pet-select-builtin-0", "pet-select-custom-a"] {
+            try fixture.press(identifier)
+            await fixture.layout()
+            let frame = try fixture.frame(identifier)
+            let bitmap = try #require(fixture.host.bitmapImageRepForCachingDisplay(in: frame))
+            fixture.host.cacheDisplay(in: frame, to: bitmap)
+            let color = try #require(bitmap.colorAt(x: 6, y: bitmap.pixelsHigh / 2)?.usingColorSpace(.sRGB))
+            #expect(color.alphaComponent > 0.9, "The selected card must have a visible glass surface")
+            #expect(abs(color.redComponent - color.blueComponent) < 0.02,
+                    "Selected pet cards must use the neutral settings surface instead of an accent-color fill")
+            #expect(abs(color.greenComponent - color.blueComponent) < 0.02)
+        }
+    }
+
+    @Test
+    func scrollingScalesCardsUnlessReduceMotionIsEnabled() async throws {
+        var topWidths: [CGFloat] = []
+        var middleWidths: [CGFloat] = []
+        for reduceMotion in [false, true] {
+            let fixture = Fixture(reduceMotion: reduceMotion)
+            defer { fixture.close() }
+            fixture.state.entries += (10..<50).map { Self.entry("builtin-\($0)", origin: .builtin) }
+            await fixture.layout()
+            topWidths.append(try fixture.frame("pet-select-custom-b").width)
+            middleWidths.append(try fixture.frame("pet-select-builtin-4").width)
+        }
+        #expect(topWidths[0] < topWidths[1] - 1, "Cards at the top edge must recede when motion is enabled")
+        #expect(abs(middleWidths[0] - middleWidths[1]) < 1, "Cards inside the viewport must retain their resting size")
     }
 
     @Test
@@ -95,11 +136,19 @@ struct PetSelectionViewTests {
         #expect(try fixture.enabled("pet-remove-custom-a"))
         try fixture.press("pet-remove-custom-a")
         #expect(fixture.state.removals == ["custom-a"])
-        fixture.state.entries = []
+        fixture.state.settings.petSelectionMode = .randomRotation
         await fixture.layout()
+        #expect(try !fixture.enabled("pet-toggle-all"))
+        try fixture.press("pet-toggle-all")
+        #expect(fixture.state.settings.petRandomPool == nil)
+        fixture.state.entries = []
+        fixture.state.settings.petEnabled = true
+        await fixture.layout()
+        #expect(try !fixture.enabled("pet-toggle-all"))
         try fixture.press("pet-import")
         #expect(fixture.state.imports == 1)
-        #expect(fixture.state.settings == before)
+        #expect(fixture.state.settings.petID == before.petID)
+        #expect(fixture.state.settings.petRandomPool == nil)
     }
 
     @Test
@@ -113,6 +162,11 @@ struct PetSelectionViewTests {
         #expect(abs(scroll.frame.height - 300) < 1)
         #expect(document.bounds.height > scroll.contentView.bounds.height)
         #expect(!scroll.hasHorizontalScroller)
+        #expect(scroll.hasVerticalScroller)
+        #expect(!scroll.autohidesScrollers)
+        #expect(scroll.scrollerStyle == .legacy)
+        #expect(scroll.verticalScroller is ThinScroller)
+        #expect(scroll.subviews.contains { $0 is ScrollEdgeBlur })
         let importFrame = try fixture.frame("pet-import")
         let viewport = scroll.convert(scroll.bounds, to: fixture.host)
         #expect(fixture.host.isFlipped ? importFrame.maxY <= viewport.minY : importFrame.minY >= viewport.maxY,
@@ -145,6 +199,8 @@ struct PetSelectionViewTests {
     private struct Page: View {
         @ObservedObject var state: State
         let language: AppLanguage
+        let colorScheme: ColorScheme
+        let reduceMotion: Bool
 
         var body: some View {
             PetSelectionView(entries: state.entries, settings: $state.settings, currentID: state.settings.petID,
@@ -153,7 +209,10 @@ struct PetSelectionViewTests {
                 .padding(16)
                 .environment(\.locale, language.locale)
                 .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
-                .environment(\._accessibilityReduceMotion, true)
+                .environment(\._accessibilityReduceMotion, reduceMotion)
+                .environment(\._accessibilityReduceTransparency, true)
+                .environment(\.colorScheme, colorScheme)
+                .tint(.blue)
         }
     }
 
@@ -164,9 +223,9 @@ struct PetSelectionViewTests {
         let window: NSWindow
         private let releaseAccessibility: @MainActor () -> Void
 
-        init(language: AppLanguage = .english) {
+        init(language: AppLanguage = .english, colorScheme: ColorScheme = .light, reduceMotion: Bool = true) {
             releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
-            host = NSHostingView(rootView: Page(state: state, language: language))
+            host = NSHostingView(rootView: Page(state: state, language: language, colorScheme: colorScheme, reduceMotion: reduceMotion))
             host.sizingOptions = []
             window = NSWindow(contentRect: NSRect(x: 20_000, y: 100, width: 620, height: 380),
                               styleMask: .borderless, backing: .buffered, defer: false)

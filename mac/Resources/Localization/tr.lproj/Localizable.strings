@@ -374,6 +374,7 @@
 /* System Cleanup */
 "取消全选" = "Tümünün Seçimini Kaldır";
 "全选" = "Tümünü Seç";
+"全不选" = "Tümünün Seçimini Kaldır";
 "选择全部候选项" = "Tüm adayları seç";
 "取消所有选择" = "Tümünün seçimini kaldır";
 "反选" = "Seçimi Tersine Çevir";

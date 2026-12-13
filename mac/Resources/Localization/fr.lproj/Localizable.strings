@@ -370,6 +370,7 @@
 /* System Cleanup */
 "取消全选" = "Tout désélectionner";
 "全选" = "Tout sélectionner";
+"全不选" = "Tout désélectionner";
 "选择全部候选项" = "Sélectionner tous les candidats";
 "取消所有选择" = "Tout désélectionner";
 "反选" = "Inverser la sélection";

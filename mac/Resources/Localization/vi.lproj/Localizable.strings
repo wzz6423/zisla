@@ -374,6 +374,7 @@
 /* System Cleanup */
 "取消全选" = "Bỏ chọn Tất cả";
 "全选" = "Chọn Tất cả";
+"全不选" = "Bỏ chọn Tất cả";
 "选择全部候选项" = "Chọn tất cả ứng viên";
 "取消所有选择" = "Bỏ chọn tất cả";
 "反选" = "Đảo Chọn";
