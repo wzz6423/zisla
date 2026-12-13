@@ -220,7 +220,10 @@ const setMenuOpen = (isOpen: boolean) => {
   const menuToggle = document.querySelector<HTMLButtonElement>('.menu-toggle');
   const content = getSiteContent(currentLocale);
 
-  nav?.classList.toggle('is-open', isOpen);
+  if (nav) {
+    nav.classList.toggle('is-open', isOpen);
+    nav.inert = !isOpen && !desktopQuery.matches;
+  }
   document.body.classList.toggle('is-locked', isOpen);
   menuToggle?.setAttribute('aria-expanded', String(isOpen));
   if (!menuToggle) return;
@@ -348,24 +351,27 @@ const bindReveals = () => {
   });
 };
 
+const sectionStart = () => (document.querySelector<HTMLElement>('.site-header')?.getBoundingClientRect().height ?? 80) + 24;
+
 const updateScrollProgress = () => {
   const scrollableHeight = document.documentElement.scrollHeight - window.innerHeight;
   const progress = scrollableHeight > 0 ? window.scrollY / scrollableHeight : 0;
-  const sectionThreshold =
-    (document.querySelector<HTMLElement>('.site-header')?.getBoundingClientRect().height ?? 80) + 24;
+  const sectionThreshold = sectionStart();
   const accentBounds = sectionAccentRegions.map((region) => region.getBoundingClientRect());
   const itemStates = sectionProgressItems.map(({ section, link }) => {
     const bounds = link.getBoundingClientRect();
     const markerCenter = bounds.top + bounds.height / 2;
     return {
       link,
-      sectionTop: section.getBoundingClientRect().top,
+      sectionTop: Math.round(section.getBoundingClientRect().top),
       overAccent: accentBounds.some(({ top, bottom }) => markerCenter >= top && markerCenter < bottom),
     };
   });
   let activeIndex = 0;
-  itemStates.forEach(({ sectionTop }, index) => {
-    if (sectionTop <= sectionThreshold) activeIndex = index;
+  itemStates.forEach(({ sectionTop, link }, index) => {
+    // Several guides can share a row. Prefer its explicit anchor, otherwise its first item.
+    if (sectionTop <= sectionThreshold &&
+      (sectionTop > itemStates[activeIndex].sectionTop || link.hash === window.location.hash)) activeIndex = index;
   });
   if (scrollableHeight > 0 && window.scrollY >= scrollableHeight - 2) {
     activeIndex = sectionProgressItems.length - 1;
@@ -394,7 +400,7 @@ const initIntroScene = async (generation: number) => {
   }
   if (generation === renderGeneration && !isHelpPage() && container.isConnected) {
     try {
-      introScene = module.createHeroScene(reducedMotionQuery);
+      introScene = module.createHeroScene(reducedMotionQuery, container);
     } catch {
       // The decorative scene must not reject page rendering when initialization fails.
     }
@@ -412,7 +418,17 @@ const persistLocale = (locale: SiteLocale) => {
   window.history.replaceState(null, '', address);
 };
 
+const currentGuideId = () => {
+  const guide = sectionProgressItems.find(({ link }) => link.getAttribute('aria-current') === 'location')?.section;
+  if (!guide) return undefined;
+  const bounds = guide.getBoundingClientRect();
+  const start = sectionStart();
+  // Outside the guide list the first or last marker remains active.
+  return Math.round(bounds.top) <= start && bounds.bottom > start ? guide.id : undefined;
+};
+
 const renderSite = (locale: SiteLocale, pageModules: PageModules, preserveScroll = false) => {
+  const guideId = preserveScroll && pageModules.kind === 'help' ? currentGuideId() : undefined;
   const content = getSiteContent(locale);
   const previousScroll = preserveScroll ? window.scrollY : 0;
   currentLocale = locale;
@@ -593,7 +609,14 @@ const renderSite = (locale: SiteLocale, pageModules: PageModules, preserveScroll
   themeModes.forEach((mode) => {
     document.querySelector<HTMLButtonElement>('[data-theme-mode="' + mode + '"]')?.addEventListener('click', () => {
       currentThemeMode = mode;
-      applyTheme();
+      if (!reducedMotionQuery.matches && typeof document.startViewTransition === 'function') {
+        // A newer transition may skip this one before its snapshots are ready.
+        void document.startViewTransition(applyTheme).ready.catch((error: unknown) => {
+          if (!(error instanceof DOMException && error.name === 'AbortError')) reportError(error);
+        });
+      } else {
+        applyTheme();
+      }
       try {
         window.localStorage.setItem(themeStorageKey, mode);
       } catch {
@@ -634,19 +657,19 @@ const renderSite = (locale: SiteLocale, pageModules: PageModules, preserveScroll
       window.history.pushState(null, '', href);
       window.scrollTo({
         top: y,
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        behavior: reducedMotionQuery.matches ? 'instant' : 'smooth',
       });
+      updateScrollProgress();
       setMenuOpen(false);
     });
   });
 
-  updateScrollProgress();
-  if (preserveScroll) {
+  if (preserveScroll && !guideId) {
     window.requestAnimationFrame(() => window.scrollTo({ top: previousScroll, behavior: 'auto' }));
-  } else if (window.location.hash) {
-    const target = document.getElementById(window.location.hash.substring(1));
-    target?.scrollIntoView();
+  } else if (guideId || window.location.hash) {
+    document.getElementById(guideId ?? window.location.hash.substring(1))?.scrollIntoView({ behavior: 'instant' });
   }
+  updateScrollProgress();
 };
 
 const renderPageLoadError = (locale: SiteLocale, content?: ReturnType<typeof getSiteContent>) => {

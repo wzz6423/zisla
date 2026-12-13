@@ -23,6 +23,9 @@ registerViteSourceResolver(new URL('../src/', import.meta.url));
 
 const site = await import('../src/content.ts');
 for (const locale of siteLocales) await site.loadSiteContent(locale);
+const stylesSource = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+const motionStyles = [...stylesSource.matchAll(/@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/g)]
+  .map((match) => match[1]).join('\n');
 
 const changedFeatureIds = [
   'floatingIsland', 'dailyBriefing', 'userCare', 'contextNotes', 'recording', 'permissions', 'pdf',
@@ -53,13 +56,14 @@ const renderInMemory = (locale, releases = site.changelogEntries, runtimeNodes =
   const app = { ...node(), innerHTML: '' };
   const metadata = [];
   const document = {
-    documentElement: { ...node(), dataset: { page: options.page }, scrollHeight: 800 },
+    documentElement: { ...node(), dataset: { page: options.page }, scrollHeight: options.scrollHeight ?? 800 },
     body: node(),
     head: { querySelector: () => null, append: (element) => metadata.push(element) },
     querySelector: (selector) => selector === '#app' ? app : runtimeNodes[selector] ?? null,
     querySelectorAll: (selector) => options.selectors?.[selector] ?? [],
     getElementById: (id) => options.targets?.[id] ?? null,
     createElement: node,
+    startViewTransition: options.startViewTransition,
   };
   const navigations = [];
   const location = new URL(options.url ?? `https://example.test/zisla/${options.page === 'help' ? 'help.html' : ''}`);
@@ -71,7 +75,10 @@ const renderInMemory = (locale, releases = site.changelogEntries, runtimeNodes =
       pushState(_state, _title, address) { window.location = new URL(address, window.location); },
     },
     localStorage: { getItem: () => options.storedLocale ?? null, setItem(key, value) { this[key] = value; } },
-    matchMedia: (query) => ({ matches: query.includes('reduced-motion'), addEventListener() {} }),
+    matchMedia: (query) => ({
+      matches: query.includes('reduced-motion') ? options.reducedMotion ?? true : query.includes('min-width') && !!options.desktop,
+      addEventListener() {},
+    }),
     addEventListener(event, listener) { options.windowHandlers?.set(event, listener); },
     dispatchEvent() {},
     innerHeight: 800,
@@ -87,7 +94,9 @@ const renderInMemory = (locale, releases = site.changelogEntries, runtimeNodes =
     changelogEntries: releases,
     getSiteContent: options.getSiteContent ?? site.getSiteContent,
     supportedAITools: options.supportedAITools ?? site.supportedAITools,
-    document, window, navigator: { languages: [] }, Event, URL, URLSearchParams,
+    document, window, navigator: { languages: [] }, Event, URL, URLSearchParams, DOMException,
+    reportError: options.reportError,
+    IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
     ...Object.fromEntries(iconNames.map((name) => [name, {}])),
     createIcons() {},
   });
@@ -113,6 +122,117 @@ const renderInMemory = (locale, releases = site.changelogEntries, runtimeNodes =
 const renderHelpInMemory = (locale, releases = site.changelogEntries, runtimeNodes = {}, options = {}) =>
   renderInMemory(locale, releases, runtimeNodes, { ...options, page: 'help' });
 
+const themePage = (options) => {
+  const buttons = Object.fromEntries(site.themeModes.map((mode) => [mode, {
+    dataset: { themeMode: mode },
+    addEventListener(event, listener) { this[event] = listener; },
+    setAttribute(name, value) { this[name] = value; },
+  }]));
+  const nodes = Object.fromEntries(site.themeModes.map((mode) => [`[data-theme-mode="${mode}"]`, buttons[mode]]));
+  const page = renderInMemory('en', site.changelogEntries, nodes, {
+    selectors: { '[data-theme-mode]': Object.values(buttons) }, reducedMotion: false, ...options,
+  });
+  return { ...page, buttons };
+};
+
+test('rapid theme changes handle a skipped transition and apply the last mode even on a late callback', async () => {
+  const updates = [];
+  const skipped = Promise.withResolvers();
+  const page = themePage({
+    startViewTransition(update) {
+      updates.push(update);
+      return { ready: updates.length === 1 ? skipped.promise : Promise.resolve(), finished: Promise.resolve() };
+    },
+  });
+  assert.equal(updates.length, 0, 'no transition during initialization');
+  page.buttons.light.click();
+  page.buttons.dark.click();
+  assert.equal(updates.length, 2);
+  skipped.reject(new DOMException('Transition was skipped', 'AbortError'));
+  for (const update of updates.reverse()) update();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(page.document.documentElement.dataset.theme, 'dark');
+  assert.equal(page.buttons.dark['aria-pressed'], 'true');
+  assert.equal(page.buttons.light['aria-pressed'], 'false');
+  assert.equal(page.window.localStorage['zisla.theme-mode'], 'dark');
+});
+
+test('theme updates are immediate without transitions and unrelated errors are not swallowed', async () => {
+  for (const options of [{}, { reducedMotion: true, startViewTransition: () => assert.fail('motion is disabled') }]) {
+    const page = themePage(options);
+    page.buttons.dark.click();
+    assert.equal(page.document.documentElement.dataset.theme, 'dark');
+    assert.equal(page.buttons.dark['aria-pressed'], 'true');
+  }
+  const error = new TypeError('unexpected failure');
+  const page = themePage({ startViewTransition() { throw error; } });
+  assert.throws(() => page.buttons.dark.click(), error);
+  const reported = [];
+  const failed = themePage({
+    startViewTransition: () => ({ ready: Promise.reject(error) }),
+    reportError: (reason) => reported.push(reason),
+  });
+  failed.buttons.dark.click();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(reported, [error], 'unexpected snapshot failures reach the browser error handler');
+});
+
+test('card colors respond independently of staggered reveals, with mirrored arrows and motion-only presses', () => {
+  const reveal = motionStyles.match(/\.reveal-ready \.reveal-step\s*\{([^}]+)\}/)[1];
+  assert.match(reveal, /transition:[^;]*opacity [^;]*transform [^;]*background-color [^;]*color /);
+  assert.doesNotMatch(motionStyles, /\.reveal-step\s*\{[^}]*transition-delay:/, 'hover colors should not wait for the reveal delay');
+  assert.match(motionStyles, /\.doc-link:is\(:hover, :focus-visible\) svg\s*\{[^}]*translate: var\(--arrow-shift, 3px\) -3px/);
+  assert.match(stylesSource, /html\[dir="rtl"\] \.doc-link svg\s*\{[^}]*scale: -1 1;[^}]*--arrow-shift: -3px;/);
+  assert.match(motionStyles, /:is\(\.button, \.header-cta, button:enabled\):active\s*\{[^}]*transform: scale\(0\.\d+\)/);
+  assert.doesNotMatch(stylesSource.replace(motionStyles, ''), /:active\s*\{[^}]*transform: scale/);
+});
+
+test('mobile navigation animates without removing closed links from rendering', () => {
+  const mobileNav = stylesSource.match(/@media \(max-width: 1199px\) \{([\s\S]*?)\.nav-link/)[1];
+  assert.match(motionStyles, /\.nav\s*\{\s*transition: opacity [^;]+transform [^;]+visibility [^;]+;/);
+  assert.match(mobileNav, /visibility:\s*hidden/);
+  assert.match(mobileNav, /opacity:\s*0/);
+  assert.match(mobileNav, /transform:\s*translateY\(-8px\)/);
+  assert.match(mobileNav, /pointer-events:\s*none/);
+  assert.doesNotMatch(mobileNav, /display:\s*none/);
+  assert.match(mobileNav, /\.nav\.is-open\s*\{[\s\S]*?visibility:\s*visible;[\s\S]*?pointer-events:\s*auto;/);
+});
+
+test('mobile navigation keeps aria state and restores focus on Escape', () => {
+  let open = false;
+  const nav = {
+    classList: {
+      contains: (name) => name === 'is-open' && open,
+      toggle(name, value) { if (name === 'is-open') open = value; },
+    },
+  };
+  const toggle = {
+    attributes: {}, listeners: new Map(),
+    classList: { toggle() {} },
+    setAttribute(name, value) { this.attributes[name] = value; },
+    addEventListener(event, listener) { this.listeners.set(event, listener); },
+    focusCount: 0,
+    focus() { this.focusCount++; },
+  };
+  const handlers = new Map();
+  renderInMemory('ar', site.changelogEntries, { '.nav': nav, '.nav.is-open': nav, '.menu-toggle': toggle }, {
+    windowHandlers: handlers,
+  });
+
+  assert.equal(nav.inert, true, 'closed menu links are outside the tab order');
+  toggle.listeners.get('click')();
+  assert.equal(open, true);
+  assert.equal(nav.inert, false);
+  assert.equal(toggle.attributes['aria-expanded'], 'true');
+  handlers.get('keydown')({ key: 'Escape' });
+  assert.equal(open, false);
+  assert.equal(nav.inert, true, 'links leave the tab order before the exit transition finishes');
+  assert.equal(toggle.attributes['aria-expanded'], 'false');
+  assert.equal(toggle.focusCount, 1, 'Escape returns keyboard focus to the menu button');
+  renderInMemory('en', site.changelogEntries, { '.nav': nav }, { desktop: true });
+  assert.equal(nav.inert, false, 'the desktop navigation remains keyboard accessible');
+});
+
 test('help rendering skips homepage-only content and changelog generation', () => {
   const homepageOnly = new Set([
     'hero', 'showcase', 'extensions', 'ai', 'flow', 'download', 'proof', 'faq', 'changelog',
@@ -136,7 +256,7 @@ test('help rendering skips homepage-only content and changelog generation', () =
 
   assert.match(rendered.html, /class="help-page"/);
   assert.match(rendered.html, /class="section help-section"/);
-  assert.doesNotMatch(rendered.html, /class="section-progress-nav"|class="workflow-module reveal-step"/);
+  assert.doesNotMatch(rendered.html, /class="workflow-module reveal-step"|class="section-progress-link" href="#showcase"/);
 });
 
 test('homepage rendering skips help-page content', () => {
@@ -1723,13 +1843,16 @@ test('the homepage stays concise while linked help retains translated guides and
       const guide = content.help.guides[id];
       assert.ok(guide.steps.length > 0, `${locale}: ${id} has actionable steps`);
       assert.ok(html.includes(`id="guide-${id}"`), `${locale}: ${id} has a stable destination`);
-      assert.ok(html.includes(`href="#guide-${id}"`), `${locale}: ${id} is reachable`);
+      const title = escapedText(guide.title);
+      assert.ok(html.includes(`class="section-progress-link" href="#guide-${id}" aria-label="${title}"`),
+        `${locale}: ${id} has a localized directory link`);
     }
     for (const id of site.workflowIds) {
       const { start, end, guide } = site.workflowExcerpts[id];
       assert.ok(start >= 0 && end > start && end <= 120, id);
       assert.ok(html.includes(`id="workflow-${id}"`), `${locale}: workflow destination`);
-      assert.ok(html.includes(`src="${site.launchFilmMedia.video}#t=${start},${end}"`), `${locale}: inline excerpt`);
+      assert.ok(html.includes(`src="${site.launchFilmMedia.video}#t=${start},${end}" poster="${site.launchFilmMedia.poster}"`),
+        `${locale}: inline excerpt ${id} has a poster`);
       assert.ok(html.includes(`href="#guide-${guide}"`), `${locale}: workflow has instructions`);
     }
     assert.equal((html.match(/class="workflow-video" controls playsinline preload="none"/g) ?? []).length, site.workflowIds.length);
@@ -1894,6 +2017,68 @@ test('help metadata and cross-page links retain locale and safely encode the que
   assert.equal(help.navigations.length, 0, 'the help page must not redirect itself');
 });
 
+test('guide links follow the inline start edge on desktop and remain readable in a scrollable mobile row', () => {
+  assert.match(stylesSource, /\.section-progress-nav\s*\{[^}]*inset-inline-start:/);
+  assert.match(stylesSource, /\.section-progress-label\s*\{[^}]*position: absolute;[^}]*inset-inline-start:/);
+  assert.match(stylesSource, /\.guide-nav\s*\{[^}]*flex-direction: row;[^}]*overflow-x: auto;/);
+  assert.match(stylesSource, /\.guide-nav \.section-progress-label\s*\{[^}]*position: static;[^}]*visibility: visible;/);
+  assert.match(stylesSource, /\.guide-nav \.section-progress-link\[aria-current="location"\]\s*\{[^}]*color: var\(--accent/);
+  assert.doesNotMatch(stylesSource, /\.user-guide,\s*\.workflow-example\s*\{[^}]*scroll-margin-top:/,
+    'guide targets must not double the document scroll padding');
+});
+
+test('help guide directory follows deep links and changes its active item while scrolling', () => {
+  for (const [locale, columns] of [['en', 1], ['ar', 3]]) {
+    const handlers = new Map();
+    let scroll = 0;
+    const row = (index) => Math.floor(index / columns) * 900 + 300.25;
+    const sections = Object.fromEntries(site.guideIds.map((id, index) => ['guide-' + id, {
+      getBoundingClientRect: () => ({ top: row(index) - scroll }),
+      scrollIntoView(options) {
+        assert.equal(options?.behavior, 'instant', 'the initial jump must not wait for smooth scroll');
+        scroll = Math.round(row(index) - 104);
+      },
+    }]));
+    const links = site.guideIds.map((id) => ({
+      hash: '#guide-' + id,
+      classList: { toggle() {} },
+      getBoundingClientRect: () => ({ top: 0, height: 24 }),
+      setAttribute(name, value) { this[name] = value; },
+      removeAttribute(name) { delete this[name]; },
+      getAttribute() { return this.hash; },
+      addEventListener(event, listener) { this[event] = listener; },
+    }));
+    const page = renderHelpInMemory(locale, site.changelogEntries, {}, {
+      url: `https://example.test/zisla/help.html?lang=${locale}#guide-playback`,
+      selectors: { '.section-progress-link': links, 'a[href^="#"]': links },
+      targets: sections, scrollHeight: 20000, windowHandlers: handlers,
+    });
+    const current = () => links.filter((link) => link['aria-current'] === 'location').map((link) => link.hash);
+    assert.deepEqual(current(), ['#guide-playback'], `${locale}: honor a deep link even when other guides share its row`);
+    if (columns > 1) {
+      links.find((link) => link.hash === '#guide-system-av').click({ preventDefault() {} });
+      assert.deepEqual(current(), ['#guide-system-av'], 'same-row clicks may not fire a scroll event');
+    }
+    scroll = page.window.scrollY = row(site.guideIds.indexOf('capture')) - 80;
+    handlers.get('scroll')();
+    assert.deepEqual(current(), ['#guide-capture'], `${locale}: scrolling activates the first guide of the new row`);
+    assert.match(page.html, /class="guide-nav section-progress-nav"/);
+  }
+});
+
+test('FAQ keeps native keyboard and repeated toggles, enhancing both directions only when supported', () => {
+  const list = { addEventListener(type) { assert.notEqual(type, 'click', 'do not intercept native summary activation'); } };
+  for (const reducedMotion of [true, false]) {
+    const page = renderInMemory('en', site.changelogEntries, { '.faq-list': list }, { reducedMotion });
+    const items = page.html.match(/<details class="faq-item reveal"><summary>[\s\S]*?<\/summary><div class="faq-answer">/g);
+    assert.equal(items.length, site.faqIds.length);
+  }
+  assert.match(motionStyles, /@supports [^{]*\(interpolate-size: allow-keywords\)[^{]*selector\(details::details-content\)/);
+  assert.match(motionStyles, /\.faq-item::details-content\s*\{[^}]*block-size: 0;[^}]*transition: block-size [^;]*content-visibility [^;]*allow-discrete/);
+  assert.match(motionStyles, /\.faq-item\[open\]::details-content\s*\{[^}]*block-size: auto;/);
+  assert.doesNotMatch(stylesSource, /\.faq-item\[open\] \.faq-answer\s*\{\s*animation:/);
+});
+
 test('initial guide deep links reach the selected section without interpreting arbitrary hash markup', () => {
   let visits = 0;
   const target = { scrollIntoView() { visits++; } };
@@ -1905,6 +2090,52 @@ test('initial guide deep links reach the selected section without interpreting a
   assert.doesNotThrow(() => renderInMemory('en', site.changelogEntries, {}, {
     url: 'https://example.test/zisla/#%3Cimg%20onerror=alert(1)%3E',
   }));
+});
+
+test('language changes keep the visible guide across translations with different heights', async () => {
+  const handlers = new Map();
+  const control = { addEventListener(event, handler) { handlers.set(event, handler); } };
+  const positions = { en: [300, 2100], 'zh-Hans': [300, 950], ar: [300, 1680] };
+  let language = 'en';
+  let y = 0;
+  const ids = ['guide-clipboard', 'guide-playback'];
+  const links = ids.map((id) => ({
+    hash: '#' + id, classList: { toggle() {} },
+    getBoundingClientRect: () => ({ top: 30, height: 24 }),
+    setAttribute(key, value) { this[key] = value; },
+    getAttribute(key) { return this[key]; },
+    removeAttribute(key) { delete this[key]; },
+  }));
+  const targets = Object.fromEntries(ids.map((id, index) => [id, {
+    id,
+    getBoundingClientRect() {
+      return { top: positions[language][index] - y, bottom: (positions[language][index + 1] ?? 3400) - y };
+    },
+    scrollIntoView() { y = positions[language][index] - 104; },
+  }]));
+  const page = renderHelpInMemory('en', site.changelogEntries, { '#languageSelect': control }, {
+    url: 'https://example.test/zisla/help.html?lang=en#guide-playback',
+    targets, selectors: { '.section-progress-link': links }, scrollHeight: 5000, windowHandlers: handlers,
+    getSiteContent(locale) { language = locale; return site.getSiteContent(locale); },
+  });
+  page.window.scrollTo = ({ top }) => { y = top; };
+  const changeLanguage = async (value) => {
+    page.window.scrollY = y;
+    handlers.get('change')({ currentTarget: { value } });
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  await changeLanguage('zh-Hans');
+  assert.equal(targets['guide-playback'].getBoundingClientRect().top, 104);
+  assert.equal(links[1]['aria-current'], 'location');
+  y = page.window.scrollY = 220;
+  handlers.get('scroll')();
+  await changeLanguage('ar');
+  assert.equal(links[0]['aria-current'], 'location', 'manual scrolling supersedes the old URL fragment');
+  assert.equal(targets['guide-clipboard'].getBoundingClientRect().top, 104);
+  y = page.window.scrollY = 3800;
+  handlers.get('scroll')();
+  await changeLanguage('en');
+  assert.equal(y, 3800, 'reading below the guide list must not jump to the last guide');
 });
 
 test('language switching preserves the guide and query, and help navigation retains the locale', async () => {
