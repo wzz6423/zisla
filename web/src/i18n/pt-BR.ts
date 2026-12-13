@@ -467,7 +467,7 @@ export const ptBR = createCatalog({
         "steps": [
           "Adicione uma imagem, escolha operação e opções, execute e exporte o resultado ou ZIP.",
           "Selecione imagens da prateleira e escolha redimensionar ou converter o formato; execute as ferramentas de imagem e os resultados concluídos voltam à prateleira.",
-          "Instale FFmpeg e ffprobe nos componentes, adicione áudio, escolha corte ou mixagem e selecione arquivo ou pasta de saída.",
+          "Instale FFmpeg e ffprobe nos componentes, adicione áudio, escolha corte ou mixagem e selecione arquivo ou pasta de saída. Ao rolar pela lista, os rótulos e ícones diminuem no topo e aumentam na parte inferior.",
           "Adicione PDF na ordem necessária, execute e salve. Conversão de Office exige LibreOffice ou OpenOffice."
         ],
         "shortcuts": "Botões das ferramentas; sem atalho global fixo.",

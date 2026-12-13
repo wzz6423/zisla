@@ -489,7 +489,7 @@ export const fr: SiteContent = {
         "steps": [
           "Ajoutez une image, choisissez opération et options, exécutez puis exportez le résultat ou ZIP.",
           "Sélectionnez les images de l’étagère et choisissez le redimensionnement ou la conversion de format ; lancez les outils d’image pour renvoyer les résultats réussis sur l’étagère.",
-          "Installez FFmpeg et ffprobe dans les composants, ajoutez un audio, choisissez découpage ou mixage et la destination d’export.",
+          "Installez FFmpeg et ffprobe dans les composants, ajoutez un audio, choisissez découpage ou mixage et la destination d’export. En faisant défiler la liste, les libellés et les icônes rétrécissent en haut et s’agrandissent en bas.",
           "Ajoutez les PDF dans l’ordre voulu, exécutez l’opération et sauvegardez. La conversion Office nécessite LibreOffice ou OpenOffice."
         ],
         "shortcuts": "Boutons des outils ; aucun raccourci global fixe.",

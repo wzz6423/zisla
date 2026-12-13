@@ -358,7 +358,7 @@ export const tr = createCatalog({
         "steps": [
           "Resim ekleyin, işlem ve seçenekleri seçin, çalıştırıp sonucu veya ZIP dışa aktarın.",
           "Raftan resim seçip boyutlandırma veya biçim dönüştürmeyi seçin; resim araçlarını çalıştırın ve başarılı çıktılar rafa dönsün.",
-          "Bileşenlerden FFmpeg ve ffprobe kurun, ses ekleyin, kesme veya karıştırma seçip çıktı dosyası ya da klasörü belirleyin.",
+          "Bileşenlerden FFmpeg ve ffprobe kurun, ses ekleyin, kesme veya karıştırma seçip çıktı dosyası ya da klasörü belirleyin. İşlem listesini kaydırırken etiketler ve simgeler üstte küçülür, altta büyür.",
           "PDF’leri sırayla ekleyin, çalıştırıp kaydedin. Office dönüşümü yerel LibreOffice veya OpenOffice ister."
         ],
         "shortcuts": "Araç düğmeleri; sabit genel kısayol yok.",

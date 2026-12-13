@@ -82,6 +82,7 @@ private struct SettingsScrollTopRecedeModifier: ViewModifier {
     let topZone: CGFloat
     let bottomZone: CGFloat
     let exitMargin: CGFloat
+    let scaleRange: ClosedRange<CGFloat>
     let anchor: UnitPoint
     @Environment(\.settingsScrollTopRecedeEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -93,6 +94,7 @@ private struct SettingsScrollTopRecedeModifier: ViewModifier {
             let zone = topZone
             let bottom = bottomZone
             let margin = exitMargin
+            let range = scaleRange
             let scaleAnchor = anchor
             content.visualEffect { effect, proxy in
                 let frame = proxy.frame(in: .scrollView(axis: .vertical))
@@ -103,7 +105,9 @@ private struct SettingsScrollTopRecedeModifier: ViewModifier {
                     viewportHeight: viewportHeight,
                     topZone: zone,
                     bottomZone: bottom,
-                    exitMargin: margin
+                    exitMargin: margin,
+                    minimumScale: range.lowerBound,
+                    maximumScale: range.upperBound
                 )
                 return effect.scaleEffect(factor, anchor: scaleAnchor)
             }
@@ -150,9 +154,11 @@ extension View {
         topZone: CGFloat = SettingsScrollTopRecede.defaultTopZone,
         bottomZone: CGFloat = SettingsScrollTopRecede.defaultBottomZone,
         exitMargin: CGFloat = SettingsScrollTopRecede.defaultExitMargin,
+        scaleRange: ClosedRange<CGFloat> = SettingsScrollTopRecede.defaultMinimumScale...SettingsScrollTopRecede.defaultMaximumScale,
         anchor: UnitPoint = .center
     ) -> some View {
-        modifier(SettingsScrollTopRecedeModifier(topZone: topZone, bottomZone: bottomZone, exitMargin: exitMargin, anchor: anchor))
+        modifier(SettingsScrollTopRecedeModifier(topZone: topZone, bottomZone: bottomZone, exitMargin: exitMargin,
+                                                scaleRange: scaleRange, anchor: anchor))
     }
 }
 

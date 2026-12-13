@@ -484,7 +484,7 @@ export const de: SiteContent = {
         "steps": [
           "Füge ein Bild hinzu, wähle Aktion und Optionen, führe sie aus und exportiere Ergebnis oder ZIP.",
           "Wähle Bilder in der Ablage und Größenänderung oder Formatkonvertierung; führe die Bildwerkzeuge aus, damit erfolgreiche Ergebnisse in die Ablage zurückkehren.",
-          "Installiere FFmpeg und ffprobe über Abhängigkeiten, lade Audio, wähle Schneiden oder Mischen und eine Ausgabedatei oder einen Ordner.",
+          "Installiere FFmpeg und ffprobe über Abhängigkeiten, lade Audio, wähle Schneiden oder Mischen und eine Ausgabedatei oder einen Ordner. Beim Scrollen durch die Audioliste werden Beschriftungen und Symbole oben kleiner und unten größer.",
           "Füge PDF in der gewünschten Reihenfolge hinzu, führe die Aktion aus und speichere. Office-Konvertierung benötigt LibreOffice oder OpenOffice."
         ],
         "shortcuts": "Werkzeugschaltflächen; kein festes globales Kürzel.",

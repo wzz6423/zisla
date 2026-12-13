@@ -357,7 +357,7 @@ export const vi = createCatalog({
         "steps": [
           "Thêm ảnh, chọn thao tác và tùy chọn, chạy rồi xuất kết quả hoặc ZIP.",
           "Chọn ảnh trên kệ rồi đổi kích thước hoặc định dạng; chạy công cụ ảnh và kết quả thành công trở lại kệ.",
-          "Cài FFmpeg và ffprobe trong thành phần, thêm âm thanh, chọn cắt hay trộn rồi chọn tệp hoặc thư mục xuất.",
+          "Cài FFmpeg và ffprobe trong thành phần, thêm âm thanh, chọn cắt hay trộn rồi chọn tệp hoặc thư mục xuất. Khi cuộn danh sách thao tác, nhãn và biểu tượng thu nhỏ ở gần đầu danh sách và phóng to ở gần cuối.",
           "Thêm PDF theo thứ tự, chạy và lưu. Chuyển Office cần LibreOffice hoặc OpenOffice cục bộ."
         ],
         "shortcuts": "Nút công cụ; không có phím toàn cục cố định.",

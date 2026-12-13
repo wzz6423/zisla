@@ -357,7 +357,7 @@ export const id = createCatalog({
         "steps": [
           "Tambahkan gambar, pilih operasi dan opsi, jalankan lalu ekspor hasil atau ZIP.",
           "Pilih gambar di rak lalu ubah ukuran atau format; jalankan alat gambar dan hasil yang berhasil kembali ke rak.",
-          "Pasang FFmpeg dan ffprobe di komponen, tambahkan audio, pilih potong atau campur lalu file atau folder keluaran.",
+          "Pasang FFmpeg dan ffprobe di komponen, tambahkan audio, pilih potong atau campur lalu file atau folder keluaran. Saat daftar operasi digulir, label dan ikon mengecil di bagian atas dan membesar di bagian bawah.",
           "Tambahkan PDF sesuai urutan, jalankan dan simpan. Konversi Office perlu LibreOffice atau OpenOffice lokal."
         ],
         "shortcuts": "Tombol alat; tanpa pintasan global tetap.",

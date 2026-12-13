@@ -467,7 +467,7 @@ export const es = createCatalog({
         "steps": [
           "Añade una imagen, elige operación y opciones, ejecuta y exporta resultado o ZIP.",
           "Selecciona imágenes de la bandeja y elige cambiar su tamaño o convertir su formato; ejecuta las herramientas de imagen y los resultados correctos vuelven a la bandeja.",
-          "Instala FFmpeg y ffprobe en Componentes, añade audio, elige recorte o mezcla y selecciona archivo o carpeta de salida.",
+          "Instala FFmpeg y ffprobe en Componentes, añade audio, elige recorte o mezcla y selecciona archivo o carpeta de salida. Al desplazarte por la lista, las etiquetas e iconos se reducen arriba y se amplían abajo.",
           "Añade PDF en el orden necesario, ejecuta la operación y guarda. Convertir Office requiere LibreOffice u OpenOffice."
         ],
         "shortcuts": "Botones de herramientas; sin atajo global fijo.",
