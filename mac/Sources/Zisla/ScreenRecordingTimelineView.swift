@@ -13,7 +13,7 @@ struct ScreenRecordingTimelineView: View {
                     ScreenRecordingMultitrackClipInspector(model: model)
                 } else if project.timeline == nil && showsClipInspector {
                     ViewThatFits(in: .horizontal) {
-                        HStack { splitButton; restoreButton }
+                        HStack { splitButton; restoreButton }.fixedSize()
                         VStack(alignment: .trailing, spacing: 6) { splitButton; restoreButton }
                     }.frame(maxWidth: .infinity, alignment: .trailing)
                     Text(AppLocalization.text("输出时长：%@", ScreenRecordingStudioView.clock(project.outputDuration)))
