@@ -479,6 +479,45 @@ struct QoderSessionActivityDetectorTests {
         ).activeTasks().isEmpty)
     }
 
+    @Test(arguments: [false, true])
+    func testTruncatedScanDiscardsPartialTaskAndRetriesWithUnchangedMetadata(text: Bool) throws {
+        let root = makeTempRoot("qoder-truncated")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent(text ? "qoder-retry.log" : "logs/sessions/retry/segments/1.jsonl")
+        let other = root.appendingPathComponent(text ? "qoder-other.log" : "logs/sessions/other/segments/1.jsonl")
+        let start = text ? "[QueryRunner] outbound session_message sent type=user" : #"{"type":"turn.started"}"#
+        let block = text
+            ? "inbound control_request received request_id=1 subtype=can_use_tool"
+            : #"{"type":"permission.requested"}"#
+        try writeTextLog(to: url, lines: [start, block])
+        try writeTextLog(to: other, lines: [start])
+        let files = JSONLScanFileManager()
+        let date = Date(timeIntervalSince1970: 1_920_000_100)
+        try files.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        files.afterFirstEnumeration = { try writeTextLog(to: url, lines: [start]) }
+        let detector = QoderSessionActivityDetector(
+            configRoots: text ? [] : [root], textLogRoots: text ? [root] : [], fileManager: files
+        )
+        let otherID: String
+        if text {
+            // Directory enumeration can expand /var to /private/var on macOS.
+            let enumeratedOther = try #require(FileManager.default.contentsOfDirectory(
+                at: root, includingPropertiesForKeys: nil
+            ).first { $0.lastPathComponent == other.lastPathComponent })
+            otherID = QoderSessionActivityDetector.taskID(forLogPath: enumeratedOther.path)
+        } else {
+            otherID = QoderSessionActivityDetector.taskID(forSessionID: "other")
+        }
+        #expect(try detector.activeTasks().map(\.id) == [otherID])
+        try #require(try Data(contentsOf: url) == Data((start + "\n").utf8))
+
+        try appendTextLine(block, to: url)
+        try files.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        let recovered = try detector.activeTasks()
+        #expect(recovered.count == 2)
+        #expect(recovered.first { $0.id != otherID }?.status == .blocked)
+    }
+
     @Test
     func testColdStartIgnoresStateOutsideBoundedStructuredAndTextTails() throws {
         let configRoot = makeTempRoot("qoder-bounded-structured")

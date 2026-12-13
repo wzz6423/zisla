@@ -155,6 +155,33 @@ struct GeminiSessionActivityDetectorTests {
         #expect(try GeminiSessionActivityDetector(sessionsRoot: missing).activeTasks().isEmpty)
     }
 
+    @Test(arguments: [false, true])
+    func truncatedFirstScanRetriesWithinTheCurrentTail(growsBeyondTail: Bool) throws {
+        let root = makeGeminiTempRoot("truncated")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let user = #"{"type":"user"}"#
+        let url = try writeGeminiJSONL(under: root, relativePath: "session-retry.jsonl", lines: [user])
+        try writeGeminiJSONL(under: root, relativePath: "session-other.jsonl", lines: [user])
+        let date = Date(timeIntervalSince1970: 1_920_000_100)
+        let files = JSONLScanFileManager()
+        try files.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        files.afterFirstEnumeration = { try Data().write(to: url) }
+        let detector = GeminiSessionActivityDetector(sessionsRoot: root, initialTailBytes: 16, fileManager: files)
+        let other = GeminiSessionActivityDetector.taskID(forSessionID: "session-other")
+        #expect(try detector.activeTasks().map(\.id) == [other])
+        try #require(try Data(contentsOf: url).isEmpty)
+
+        try appendGeminiJSONLLine(user, to: url)
+        if growsBeyondTail {
+            try appendGeminiJSONLLine(#"{"type":"metadata"}"#, to: url)
+            #expect(try detector.activeTasks().map(\.id) == [other])
+            try appendGeminiJSONLLine(user, to: url)
+        }
+        try files.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        let retry = GeminiSessionActivityDetector.taskID(forSessionID: "session-retry")
+        #expect(try detector.activeTasks().map(\.id).sorted() == [other, retry])
+    }
+
     @Test
     func coldStartIgnoresStateOutsideTheBoundedTail() throws {
         let root = makeGeminiTempRoot("bounded-tail")

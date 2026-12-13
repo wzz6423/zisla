@@ -184,7 +184,7 @@ public final class QoderSessionActivityDetector: AIActivityDetecting {
                 key: cacheKey,
                 candidates: sessionCandidates
             ) { [self] in
-                parseStructuredLogs(sessionCandidates, sessionKey: sessionKey)
+                try parseStructuredLogs(sessionCandidates, sessionKey: sessionKey)
             }
             merge(task, into: &tasksByKey)
         }
@@ -193,7 +193,7 @@ public final class QoderSessionActivityDetector: AIActivityDetecting {
             let cacheKey = "text:\(candidate.url.standardizedFileURL.path)"
             selectedCacheKeys.insert(cacheKey)
             let task = cachedTask(key: cacheKey, candidates: [candidate]) { [self] in
-                parseTextLog(candidate)
+                try parseTextLog(candidate)
             }
             mergeTextTask(task, into: &tasksByKey)
         }
@@ -263,7 +263,7 @@ public final class QoderSessionActivityDetector: AIActivityDetecting {
     private func cachedTask(
         key: String,
         candidates: [Candidate],
-        parse: () -> AIProgressTask?
+        parse: () throws -> AIProgressTask?
     ) -> AIProgressTask? {
         let signature = candidates
             .sorted { $0.url.path < $1.url.path }
@@ -274,9 +274,13 @@ public final class QoderSessionActivityDetector: AIActivityDetecting {
         if let cached = cache[key], cached.signature == signature {
             return cached.task
         }
-        let task = parse()
-        cache[key] = CachedTask(signature: signature, task: task)
-        return task
+        do {
+            let task = try parse()
+            cache[key] = CachedTask(signature: signature, task: task)
+            return task
+        } catch {
+            return nil
+        }
     }
 
     private static func structuredSessionKey(for url: URL) -> String {
@@ -451,12 +455,12 @@ public final class QoderSessionActivityDetector: AIActivityDetecting {
     private func parseStructuredLogs(
         _ candidates: [Candidate],
         sessionKey: String
-    ) -> AIProgressTask? {
+    ) throws -> AIProgressTask? {
         var records: [StructuredRecord] = []
         for candidate in candidates {
             var readerState = lineReader.initialState(fileSize: candidate.size)
             var lineNumber = 0
-            try? lineReader.readLines(
+            try lineReader.readLines(
                 from: candidate.url,
                 fileSize: candidate.size,
                 state: &readerState
@@ -614,10 +618,10 @@ public final class QoderSessionActivityDetector: AIActivityDetecting {
 
     // MARK: - Text SDK logs
 
-    private func parseTextLog(_ candidate: Candidate) -> AIProgressTask? {
+    private func parseTextLog(_ candidate: Candidate) throws -> AIProgressTask? {
         var state = TextState()
         var readerState = lineReader.initialState(fileSize: candidate.size)
-        try? lineReader.readLines(
+        try lineReader.readLines(
             from: candidate.url,
             fileSize: candidate.size,
             state: &readerState

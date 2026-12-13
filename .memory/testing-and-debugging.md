@@ -8,6 +8,29 @@
 
 核对[每日简报的屏幕使用时间](../mac/Sources/ZislaKit/DailyBriefingScreenTime.swift)时，用[合成整秒区间](../mac/Tests/ZislaKitTests/DailyBriefingScreenTimeTests.swift)逐设备、逐秒对照。对报告范围内的每一秒，从满足 `start <= t < end` 的原始记录中按 `(start, end, bundleID)` 取最大者，检查输出恰好归属该应用，空档无人占用。先裁日再比较会抹掉跨午夜记录的起点差异，只核对总秒数也会漏掉应用归属错误。
 
+## zisla-jsonl-truncation-retry
+
+文件枚举和打开之间可能发生截断。读取器按枚举时的文件大小读取；未读到该大小就遇到 EOF 时必须报错。回调可能已处理完整行，因此 Gemini 和 Qwen 只在整次读取成功后提交工作副本；Qoder 只缓存成功解析的会话。合成测试在枚举后同步截断文件、保留时间戳，并在重试前恢复日志，覆盖失败缓存、当前尾窗重试、Qoder 跳过受影响任务及保留其他任务。
+
+首次读取失败时，即使偏移为零，也不能缓存初始化状态；[Gemini](../mac/Tests/ZislaKitTests/GeminiSessionActivityDetectorTests.swift) 和 [Qwen](../mac/Tests/ZislaKitTests/QwenSessionActivityDetectorTests.swift) 重试必须按当前文件大小重建尾窗。读取前置边界字节失败时，保留待检查状态，恢复后仍能识别完整的首行。
+
+[Qoder 文本任务 ID](../mac/Sources/ZislaKit/QoderSessionActivityDetector.swift) 使用枚举路径的原始字符串。macOS 可能把临时目录 URL 的 `/var/...` 展开为 `/private/var/...`；文本 ID fixture 应从目录枚举结果计算，避免路径拼写差异造成误失败。
+
+在 `mac/` 目录运行四个对应套件：
+
+```zsh
+(
+  JSONL_SCRATCH="$(mktemp -d /tmp/zisla-jsonl-check.XXXXXX)"
+  trap 'find "$JSONL_SCRATCH" -depth -delete' EXIT
+  zsh Scripts/swift-test.sh --scratch-path "$JSONL_SCRATCH" \
+    --filter '(IncrementalJSONLReaderTests|GeminiSessionActivityDetectorTests|QoderSessionActivityDetectorTests|QwenSessionActivityDetectorTests)'
+)
+```
+
+其中 [reader 故障注入测试](../mac/Tests/ZislaKitTests/IncrementalJSONLReaderTests.swift) 验证截断追加会先回调已完成行，再因提前 EOF 失败。调用方保留的缓存仍可供完整重试，随后追加也不会混入旧的待完成行。
+
+消融验证了两个 EOF 检查的必要性：把读取循环的提前 EOF 错误改回成功结束后，4 个套件中的 5 个回归函数报出 10 条断言问题；移除前置边界字节检查后，文件截断为零字节的尾窗重试漏掉首行。恢复实现后，这 5 个函数在 4 个套件中通过。
+
 ## zisla-swiftui-layout-probe
 
 **测量：** 应用视图不便导入测试 target 时，可用独立 `swiftc` 探针，借 `NSHostingView`、`PreferenceKey` 和 run loop 实测 frame。默认居中的 `.frame` 可能将超高内容推到视区顶部之外；逐行宽度相同也不能证明控件没被挤压，应对比子控件自然宽、实测宽高和实际裁切范围。
