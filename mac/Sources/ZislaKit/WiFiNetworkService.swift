@@ -178,10 +178,8 @@ actor CoreWLANWiFiNetworkBackend: WiFiNetworkBackend {
             guard connected, !ssid.isEmpty else { return nil }
             return WiFiNetwork.ID(ssid: ssid, security: Self.security(interface.security()))
         }
-        let currentBSSID = interface.bssid()
         let currentHotspot = MenuBarSystemLevelReader.currentPersonalHotspot(
-            ssidData: currentID?.ssid, bssid: currentBSSID,
-            networks: Array(interface.cachedScanResults() ?? [])
+            ssidData: currentID?.ssid, bssid: interface.bssid(), networks: interface.cachedScanResults()
         )
         var networks = scanResults.compactMap { id, network -> WiFiNetwork? in
             guard let name = network.ssid else { return nil }
