@@ -37,7 +37,7 @@ Le plateau ouvre une écoute HTTP au démarrage du partage. Elle se lie à une a
 
 ## État et concurrence
 
-Sur la ligne Qoder, cochez séparément « International » et « Chine ». Le titre, le champ de saisie et les boutons de chaque site restent sur une seule ligne. Lors du défilement, les lignes dépliées rétrécissent légèrement en haut et en bas. L’option « Réduire les animations » désactive cet effet.
+Sur la ligne Qoder, cochez séparément « International » et « Chine ». Le titre, le champ de saisie et les boutons de chaque site restent sur une seule ligne. Lors du défilement, les lignes dépliées rétrécissent légèrement en haut et s’agrandissent en bas. L’option « Réduire les animations » désactive cet effet.
 
 - AppKit, l'état SwiftUI et le contrôle des fenêtres restent sur `MainActor`.
 - Le nettoyage exclut les éléments protégés contre la suppression, les fichiers de communication tels que les sockets et les dossiers inaccessibles d’autres comptes. L’accès complet au disque ne lève pas ces restrictions. Les dossiers protégés ne sont pas vidés récursivement ; les erreurs d’accès réelles restent visibles.

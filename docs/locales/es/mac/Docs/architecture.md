@@ -37,7 +37,7 @@ La bandeja abre la escucha HTTP al iniciar el uso compartido. Vincula una direcc
 
 ## Estado y concurrencia
 
-En la misma fila de Qoder puedes marcar «Internacional» y «China» por separado. El título, el campo de entrada y los botones de cada credencial web se mantienen en una sola línea. Al desplazarte, las filas desplegadas se reducen ligeramente cerca de los bordes superior e inferior. «Reducir movimiento» desactiva este efecto.
+En la misma fila de Qoder puedes marcar «Internacional» y «China» por separado. El título, el campo de entrada y los botones de cada credencial web se mantienen en una sola línea. Al desplazarte, las filas desplegadas se reducen ligeramente en el borde superior y se amplían en el inferior. «Reducir movimiento» desactiva este efecto.
 
 - AppKit, estado SwiftUI y control de ventanas permanecen en `MainActor`.
 - La limpieza excluye elementos protegidos contra el borrado, archivos de comunicación como sockets y directorios inaccesibles de otras cuentas. El acceso total al disco no elimina estas restricciones. Los directorios protegidos no se vacían recursivamente; los errores de acceso reales siguen visibles.

@@ -1243,7 +1243,7 @@ test('Qoder regions, single-line credentials and scroll effects are documented i
   const baseline = english.help.guides.ai.steps[2];
   assert.match(baseline, /title, input and actions on one line/);
   assert.match(baseline, /Global and China independently on the same Qoder row/);
-  assert.match(baseline, /shrink slightly.*Reduce Motion/);
+  assert.match(baseline, /shrink slightly at the top and grow at the bottom.*Reduce Motion/);
   for (const locale of siteLocales) {
     const step = authoredCatalogs.get(locale).help.guides.ai.steps[2];
     const directory = ['en', 'zh-Hans'].includes(locale) ? '' : `docs/locales/${locale}/`;

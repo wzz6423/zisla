@@ -18,7 +18,7 @@ Pilih Keluar di bagian bawah bilah samping Pengaturan. Statistik pengetikan dan 
 
 ### 12 modul pulau
 
-Centang “Internasional” dan “Tiongkok” secara terpisah pada baris Qoder yang sama. Judul, kolom input, dan tombol untuk setiap kredensial situs tetap dalam satu baris. Saat Anda menggulir, baris yang diperluas sedikit mengecil di dekat tepi atas dan bawah. “Kurangi Gerakan” menonaktifkan efek ini.
+Centang “Internasional” dan “Tiongkok” secara terpisah pada baris Qoder yang sama. Judul, kolom input, dan tombol untuk setiap kredensial situs tetap dalam satu baris. Saat Anda menggulir, baris yang diperluas sedikit mengecil di tepi atas dan membesar di tepi bawah. “Kurangi Gerakan” menonaktifkan efek ini.
 
 | Modul | Kemampuan yang diimplementasikan |
 | --- | --- |

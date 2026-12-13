@@ -18,7 +18,7 @@ Chọn Thoát ở cuối thanh bên Cài đặt. Số liệu gõ phím và hoạ
 
 ### 12 mô-đun đảo
 
-Bạn có thể chọn riêng “Quốc tế” và “Trung Quốc” trên cùng một hàng của Qoder. Tiêu đề, ô nhập và các nút thao tác cho thông tin đăng nhập của từng trang web nằm trên một hàng. Khi cuộn, các hàng đã mở rộng thu nhỏ một chút ở gần cạnh trên và cạnh dưới. Bật “Giảm chuyển động” để tắt hiệu ứng này.
+Bạn có thể chọn riêng “Quốc tế” và “Trung Quốc” trên cùng một hàng của Qoder. Tiêu đề, ô nhập và các nút thao tác cho thông tin đăng nhập của từng trang web nằm trên một hàng. Khi cuộn, các hàng đã mở rộng thu nhỏ một chút ở cạnh trên và phóng to một chút ở cạnh dưới. Bật “Giảm chuyển động” để tắt hiệu ứng này.
 
 | Mô-đun | Khả năng triển khai |
 | --- | --- |

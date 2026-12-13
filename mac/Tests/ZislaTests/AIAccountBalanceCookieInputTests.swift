@@ -66,6 +66,43 @@ struct AIAccountBalanceCookieInputTests {
         #expect(reduced == reducedReference, "Reduced motion must disable the credential scroll effect")
     }
 
+    @Test(arguments: [false, true])
+    func disclosurePreservesNativeLayout(isExpanded: Bool) {
+        let group = DisclosureGroup(isExpanded: .constant(isExpanded)) {
+            ForEach(0..<3) { _ in Color.clear.frame(height: 40) }
+        } label: {
+            Text("Qoder")
+        }
+        let size = CGSize(width: 680, height: 400)
+        let original = NSHostingController(rootView: group).sizeThatFits(in: size)
+        let styled = NSHostingController(rootView: group.disclosureGroupStyle(AISettingsDisclosureStyle())).sizeThatFits(in: size)
+        #expect(styled == original, "The disclosure header and the spacing between its rows must keep their original size")
+    }
+
+    @Test(arguments: [CGFloat(124), 160, 200, 224], [false, true])
+    func expandedRowsGrowPastBothEdgesWithoutClipping(bottom: CGFloat, reduceMotion: Bool) async throws {
+        let bitmap = try await renderScrollView(reduceMotion: reduceMotion) {
+            DisclosureGroup(isExpanded: .constant(true)) {
+                Color.black.frame(height: 40).settingsScrollTopRecede()
+            } label: {
+                Text("Qoder")
+            }
+            .disclosureGroupStyle(AISettingsDisclosureStyle())
+            .frame(height: bottom, alignment: .bottom)
+        }
+        let pixelsPerPoint = CGFloat(bitmap.pixelsWide) / 680
+        let y = Int(min(192, bottom - 20) * pixelsPerPoint)
+        let row = (0..<bitmap.pixelsWide).filter { x in
+            (bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB)?.redComponent ?? 1) < 0.5
+        }
+        let left = CGFloat(try #require(row.first)) / pixelsPerPoint
+        let right = CGFloat(bitmap.pixelsWide - 1 - (try #require(row.last))) / pixelsPerPoint
+        let scale = reduceMotion ? 1 : SettingsScrollTopRecede.scale(minY: bottom - 40, maxY: bottom, viewportHeight: 200)
+        let margin = (680 - 640 * scale) / 2
+        #expect(abs(left - margin) <= 1, "The leading edge must expand into the margin")
+        #expect(abs(right - margin) <= 1, "The trailing edge must expand into the margin")
+    }
+
     @Test func credentialTitlesArePlainAndDoNotConstrainTheGeminiAccount() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let source = try String(contentsOf: root.appendingPathComponent("Sources/Zisla/AIAccountBalanceCookieInput.swift"), encoding: .utf8)
@@ -187,13 +224,21 @@ struct AIAccountBalanceCookieInputTests {
 
     private func renderCookieRow(scrolling: Bool, reduceMotion: Bool) async throws -> Data {
         let input = AIAccountBalanceCookieInputModel(website: .qoder, importCookie: { _ in }, saveCookie: { _, _, _ in })
+        let bitmap = try await renderScrollView(reduceMotion: reduceMotion) {
+            AIAccountBalanceCookieInput(input: input, didChange: {})
+                .environment(\.settingsScrollTopRecedeEnabled, scrolling)
+        }
+        let image = try #require(bitmap.cgImage)
+        return try #require(image.dataProvider?.data) as Data
+    }
+
+    private func renderScrollView<Content: View>(reduceMotion: Bool, @ViewBuilder content: () -> Content) async throws -> NSBitmapImageRep {
         let host = NSHostingView(rootView: ScrollView {
             VStack(spacing: 0) {
-                AIAccountBalanceCookieInput(input: input, didChange: {})
+                content()
                 Color.clear.frame(height: 400)
             }
             .padding(.horizontal, 20)
-            .environment(\.settingsScrollTopRecede, scrolling ? .contained : nil)
         }
         .frame(width: 680, height: 200)
         .background(.white)
@@ -211,8 +256,7 @@ struct AIAccountBalanceCookieInputTests {
             host.cacheDisplay(in: host.bounds, to: bitmap)
             await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
         }
-        let image = try #require(bitmap.cgImage)
-        return try #require(image.dataProvider?.data) as Data
+        return bitmap
     }
 }
 

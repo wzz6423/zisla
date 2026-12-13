@@ -18,7 +18,7 @@ Choisissez Quitter en bas de la barre latérale des réglages. Les statistiques 
 
 ### 12 modules de l'îlot
 
-Sur la ligne Qoder, cochez séparément « International » et « Chine ». Le titre, le champ de saisie et les boutons de chaque site restent sur une seule ligne. Lors du défilement, les lignes dépliées rétrécissent légèrement en haut et en bas. L’option « Réduire les animations » désactive cet effet.
+Sur la ligne Qoder, cochez séparément « International » et « Chine ». Le titre, le champ de saisie et les boutons de chaque site restent sur une seule ligne. Lors du défilement, les lignes dépliées rétrécissent légèrement en haut et s’agrandissent en bas. L’option « Réduire les animations » désactive cet effet.
 
 | Module | Fonctionnalités implémentées |
 | --- | --- |

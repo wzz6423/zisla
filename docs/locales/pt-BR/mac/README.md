@@ -18,7 +18,7 @@ Escolha Sair na parte inferior da barra lateral dos Ajustes. As estatísticas de
 
 ### 12 módulos da ilha
 
-Na mesma linha do Qoder, marque “Internacional” e “China” separadamente. O título, o campo de entrada e as ações de cada credencial de site ficam na mesma linha. Durante a rolagem, as linhas expandidas encolhem um pouco perto das bordas superior e inferior. “Reduzir Movimento” desativa esse efeito.
+Na mesma linha do Qoder, marque “Internacional” e “China” separadamente. O título, o campo de entrada e as ações de cada credencial de site ficam na mesma linha. Durante a rolagem, as linhas expandidas diminuem um pouco na borda superior e aumentam na inferior. “Reduzir Movimento” desativa esse efeito.
 
 | Módulo | Recursos implementados |
 | --- | --- |

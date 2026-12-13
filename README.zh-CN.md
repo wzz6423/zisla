@@ -38,7 +38,7 @@
 
 ### 让 AI 工作状态可见
 
-Qoder 的「国际区」和「中国区」在同一行，可以分别勾选。每个网站的凭据标题、输入框和操作按钮保持单行。滚动时，展开的条目在靠近上下边缘时略微缩小。开启「减少动态效果」后，条目保持原大小。
+Qoder 的「国际区」和「中国区」在同一行，可以分别勾选。每个网站的凭据标题、输入框和操作按钮保持单行。滚动时，展开的条目在顶部略微缩小，在底部略微放大。开启「减少动态效果」后，条目保持原大小。
 
 zisla 可监控 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Grok、Kimi Code、Qwen Code、Qoder、ZCode、Zed Agent、Delta、Orca、TRAE、OpenCode、Harnext、WorkBuddy、WorkBuddy AI 等本地活动源，展示任务、状态、token 趋势、贡献热力图和侧边通知。 Provider 活动与用量开关只作用于已检测到的本机 agent。关闭某个 Provider 会停止该 Provider 的活动与用量采集；关闭 AI 监控会停止后台工作。Cursor 用量采用带 24 小时重叠的增量读取，有界缓存会释放临时数据。 没有可用登录凭据时，额度开关保持关闭。安装应用或 CLI 后才能开启监控。可先保存网站 Cookie，再开启对应额度开关。Antigravity 的 Gemini 与 Claude/GPT 分别监控和展示。Gemini App 可使用 gemini.google.com/usage 中任意待监控 Google 账号的 Cookie；Gemini CLI 独立设置。
 

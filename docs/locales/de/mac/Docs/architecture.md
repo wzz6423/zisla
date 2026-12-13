@@ -37,7 +37,7 @@ Die Übergabeablage öffnet den HTTP-Listener erst beim Start der Freigabe. Er b
 
 ## Status und Nebenläufigkeit
 
-In derselben Qoder-Zeile lassen sich „International“ und „China“ getrennt auswählen. Titel, Eingabefeld und Aktionen jeder Website-Anmeldung bleiben in einer Zeile. Beim Scrollen werden aufgeklappte Einträge am oberen und unteren Rand etwas kleiner. „Bewegung reduzieren“ deaktiviert diesen Effekt.
+In derselben Qoder-Zeile lassen sich „International“ und „China“ getrennt auswählen. Titel, Eingabefeld und Aktionen jeder Website-Anmeldung bleiben in einer Zeile. Beim Scrollen werden aufgeklappte Einträge am oberen Rand etwas kleiner und am unteren Rand etwas größer. „Bewegung reduzieren“ deaktiviert diesen Effekt.
 
 - AppKit, SwiftUI-Status und Fenstersteuerung bleiben auf `MainActor`.
 - Die Bereinigung schließt löschgeschützte Elemente, Kommunikationsdateien wie Sockets und unzugängliche Verzeichnisse anderer Konten aus. Festplattenvollzugriff hebt diese Einschränkungen nicht auf. Geschützte Verzeichnisse werden nicht rekursiv geleert; tatsächliche Zugriffsfehler bleiben sichtbar.

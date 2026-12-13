@@ -18,7 +18,7 @@ Ayarlar kenar çubuğunun altından Çık’ı seçin. Bekleyen yazma istatistik
 
 ### Adanın 12 modülü
 
-Aynı Qoder satırında “Uluslararası” ve “Çin” seçeneklerini ayrı ayrı işaretleyebilirsiniz. Her web sitesinin kimlik bilgileri için başlık, giriş alanı ve düğmeler tek satırda kalır. Kaydırırken genişletilen satırlar üst ve alt kenarlara yaklaştıkça biraz küçülür. “Hareketi Azalt” bu efekti kapatır.
+Aynı Qoder satırında “Uluslararası” ve “Çin” seçeneklerini ayrı ayrı işaretleyebilirsiniz. Her web sitesinin kimlik bilgileri için başlık, giriş alanı ve düğmeler tek satırda kalır. Kaydırırken genişletilen satırlar üst kenarda biraz küçülür ve alt kenarda biraz büyür. “Hareketi Azalt” bu efekti kapatır.
 
 | Modül | Uygulanan işlevler |
 | --- | --- |

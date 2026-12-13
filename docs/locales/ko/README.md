@@ -38,7 +38,7 @@
 
 ### AI 작업 보기
 
-Qoder의 ‘국제’와 ‘중국’을 같은 줄에서 따로 선택할 수 있습니다. 각 웹사이트의 자격 증명 제목, 입력란과 작업 버튼이 한 줄에 표시됩니다. 스크롤하면 펼친 항목이 위아래 가장자리에서 조금 작아집니다. ‘동작 줄이기’를 켜면 크기가 그대로 유지됩니다.
+Qoder의 ‘국제’와 ‘중국’을 같은 줄에서 따로 선택할 수 있습니다. 각 웹사이트의 자격 증명 제목, 입력란과 작업 버튼이 한 줄에 표시됩니다. 스크롤하면 펼친 항목이 위쪽 가장자리에서는 조금 작아지고 아래쪽 가장자리에서는 조금 커집니다. ‘동작 줄이기’를 켜면 크기가 그대로 유지됩니다.
 
 Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI와 지원 로컬 소스의 작업, 상태, token 추이, 활동 히트맵과 알림을 표시합니다. 제공업체별 활동 및 사용량 스위치는 감지된 로컬 에이전트에만 적용됩니다. 제공업체를 끄면 해당 활동과 사용량 수집을 중지하고 AI 모니터링을 끄면 백그라운드 작업을 중지합니다. Cursor 사용량은 24시간 겹침을 포함한 증분 읽기로 가져오며 제한된 캐시는 임시 데이터를 해제합니다. 사용 가능한 로그인 정보가 없으면 한도 스위치는 꺼진 상태를 유지합니다. 모니터링을 켜려면 앱 또는 CLI를 설치하세요. 웹사이트 Cookie를 먼저 저장한 후 해당 한도 스위치를 켤 수 있습니다. Antigravity의 Gemini와 Claude/GPT는 모니터링과 표시를 각각 설정합니다. Gemini App은 모니터링할 Google 계정의 gemini.google.com/usage Cookie를 사용할 수 있습니다. Gemini CLI는 독립적으로 설정합니다.
 

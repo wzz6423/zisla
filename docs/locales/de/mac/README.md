@@ -18,7 +18,7 @@ Wählen Sie unten in der Seitenleiste der Einstellungen „Beenden“. Ausstehen
 
 ### 12 Inselmodule
 
-In derselben Qoder-Zeile lassen sich „International“ und „China“ getrennt auswählen. Titel, Eingabefeld und Aktionen jeder Website-Anmeldung bleiben in einer Zeile. Beim Scrollen werden aufgeklappte Einträge am oberen und unteren Rand etwas kleiner. „Bewegung reduzieren“ deaktiviert diesen Effekt.
+In derselben Qoder-Zeile lassen sich „International“ und „China“ getrennt auswählen. Titel, Eingabefeld und Aktionen jeder Website-Anmeldung bleiben in einer Zeile. Beim Scrollen werden aufgeklappte Einträge am oberen Rand etwas kleiner und am unteren Rand etwas größer. „Bewegung reduzieren“ deaktiviert diesen Effekt.
 
 | Modul | Umgesetzte Funktionen |
 | --- | --- |

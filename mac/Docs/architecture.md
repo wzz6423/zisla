@@ -37,7 +37,7 @@ The shelf opens an incoming HTTP listener only when the user starts sharing. It 
 
 ## State and concurrency
 
-Select Global and China independently on the same Qoder row. Each website credential keeps its title, input and actions on one line. Expanded rows shrink slightly near the edges as you scroll. Reduce Motion turns off these scroll effects.
+Select Global and China independently on the same Qoder row. Each website credential keeps its title, input and actions on one line. As you scroll, expanded rows shrink slightly at the top and grow at the bottom. Reduce Motion turns off these scroll effects.
 
 - AppKit, SwiftUI state, and window control stay on `MainActor`.
 - Cleanup excludes deletion-protected items, communication files such as sockets, and inaccessible directories owned by another account. Full Disk Access does not remove these restrictions. Protected directories are not emptied recursively; actual access failures remain visible.

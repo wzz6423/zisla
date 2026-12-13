@@ -37,7 +37,7 @@ La vaschetta apre il listener HTTP all'avvio della condivisione. Il listener si 
 
 ## Stato e concorrenza
 
-Nella stessa riga di Qoder puoi selezionare separatamente “Internazionale” e “Cina”. Titolo, campo di inserimento e azioni di ogni credenziale web restano sulla stessa riga. Durante lo scorrimento, le righe espanse si riducono leggermente vicino ai bordi superiore e inferiore. “Riduci movimento” disattiva questo effetto.
+Nella stessa riga di Qoder puoi selezionare separatamente “Internazionale” e “Cina”. Titolo, campo di inserimento e azioni di ogni credenziale web restano sulla stessa riga. Durante lo scorrimento, le righe espanse si riducono leggermente sul bordo superiore e si ingrandiscono su quello inferiore. “Riduci movimento” disattiva questo effetto.
 
 - AppKit, stato SwiftUI e gestione delle finestre restano su `MainActor`.
 - La pulizia esclude elementi protetti dalla cancellazione, file di comunicazione come socket e cartelle inaccessibili di altri account. L’accesso completo al disco non elimina queste restrizioni. Le cartelle protette non vengono svuotate ricorsivamente; gli errori di accesso reali restano visibili.

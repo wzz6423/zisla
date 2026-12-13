@@ -37,7 +37,7 @@ Kệ mở trình lắng nghe HTTP khi người dùng bắt đầu chia sẻ. Tr�
 
 ## Trạng thái và đồng thời
 
-Bạn có thể chọn riêng “Quốc tế” và “Trung Quốc” trên cùng một hàng của Qoder. Tiêu đề, ô nhập và các nút thao tác cho thông tin đăng nhập của từng trang web nằm trên một hàng. Khi cuộn, các hàng đã mở rộng thu nhỏ một chút ở gần cạnh trên và cạnh dưới. Bật “Giảm chuyển động” để tắt hiệu ứng này.
+Bạn có thể chọn riêng “Quốc tế” và “Trung Quốc” trên cùng một hàng của Qoder. Tiêu đề, ô nhập và các nút thao tác cho thông tin đăng nhập của từng trang web nằm trên một hàng. Khi cuộn, các hàng đã mở rộng thu nhỏ một chút ở cạnh trên và phóng to một chút ở cạnh dưới. Bật “Giảm chuyển động” để tắt hiệu ứng này.
 
 - AppKit, trạng thái SwiftUI, điều khiển cửa sổ ở `MainActor`.
 - Dọn dẹp loại trừ mục được bảo vệ khỏi xóa, tệp liên lạc như socket và thư mục không thể truy cập của tài khoản khác. Quyền truy cập toàn bộ ổ đĩa không gỡ các hạn chế này. Không làm rỗng đệ quy thư mục được bảo vệ; lỗi truy cập thực tế vẫn hiển thị.

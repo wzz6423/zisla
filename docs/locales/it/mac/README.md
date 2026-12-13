@@ -18,7 +18,7 @@ Scegli Esci in fondo alla barra laterale delle impostazioni. Le statistiche di d
 
 ### 12 moduli dell'isola
 
-Nella stessa riga di Qoder puoi selezionare separatamente “Internazionale” e “Cina”. Titolo, campo di inserimento e azioni di ogni credenziale web restano sulla stessa riga. Durante lo scorrimento, le righe espanse si riducono leggermente vicino ai bordi superiore e inferiore. “Riduci movimento” disattiva questo effetto.
+Nella stessa riga di Qoder puoi selezionare separatamente “Internazionale” e “Cina”. Titolo, campo di inserimento e azioni di ogni credenziale web restano sulla stessa riga. Durante lo scorrimento, le righe espanse si riducono leggermente sul bordo superiore e si ingrandiscono su quello inferiore. “Riduci movimento” disattiva questo effetto.
 
 | Modulo | Funzioni implementate |
 | --- | --- |

@@ -67,6 +67,47 @@ struct SettingsSplitViewTests {
         }
     }
 
+    @Test(arguments: [false, true])
+    func sidebarFirstScrollScalesGraduallyFromFullWidth(reduceMotion: Bool) async throws {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        fixture.host.rootView = AnyView(ScrollView {
+            VStack(spacing: 0) {
+                Color.clear.frame(height: 25)
+                Color.black.frame(height: 38).settingsScrollTopRecede(topZone: 64, bottomZone: 68)
+                Color.clear.frame(height: 500)
+            }
+            .coordinateSpace(name: SettingsScrollTopRecede.sidebarContentSpace)
+        }
+        .frame(width: 400, height: 200)
+        .background(.white)
+        .environment(\.settingsScrollTopRecedeEnabled, true)
+        .environment(\._accessibilityReduceMotion, reduceMotion))
+        await fixture.layout()
+        let scroll = try #require(fixture.descendants(in: fixture.host.view).compactMap { $0 as? NSScrollView }.first)
+        let bitmap = try #require(scroll.bitmapImageRepForCachingDisplay(in: scroll.bounds))
+        let scale = CGFloat(bitmap.pixelsWide) / scroll.bounds.width
+        let top = -scroll.contentInsets.top
+        for offset: CGFloat in [0, 2, 24, 0] {
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: top + offset))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            await fixture.layout()
+            #expect(scroll.contentView.bounds.minY == top + offset)
+            scroll.cacheDisplay(in: scroll.bounds, to: bitmap)
+            let rowCenter = Int((44 - scroll.contentView.bounds.minY) * scale)
+            let edge = try #require((0..<bitmap.pixelsWide).first { column in
+                guard let color = bitmap.colorAt(x: column, y: rowCenter)?.usingColorSpace(.sRGB) else { return false }
+                return color.alphaComponent > 0.5 && color.redComponent < 0.5
+            })
+            let inset = CGFloat(edge) / scale
+            if offset == 24 && !reduceMotion {
+                #expect(inset > 3, "The first row must still recede as it approaches the top")
+            } else {
+                #expect(inset <= 1, "The first two points of scrolling must not cause a jump, including after returning to the top")
+            }
+        }
+    }
+
     @Test
     func removingSidebarReleasesItsDocumentWidthConstraintAndPendingUpdates() async throws {
         let fixture = Fixture()

@@ -38,7 +38,7 @@ The teleprompter closes with the × button in the top-right corner, like the mir
 
 ### Make AI work visible
 
-Select Global and China independently on the same Qoder row. Each website credential keeps its title, input and actions on one line. Expanded rows shrink slightly near the edges as you scroll. Reduce Motion turns off these scroll effects.
+Select Global and China independently on the same Qoder row. Each website credential keeps its title, input and actions on one line. As you scroll, expanded rows shrink slightly at the top and grow at the bottom. Reduce Motion turns off these scroll effects.
 
 zisla monitors local activity from Codex, Claude Code, Pi, Rakazo, GitHub Copilot, Gemini, Grok, Kimi Code, Qwen Code, Qoder, ZCode, Zed Agent, Delta, Orca, TRAE, OpenCode, Harnext, WorkBuddy, WorkBuddy AI, and other supported sources. It shows tasks, status, token trends, contribution heatmaps, and side notices. Provider activity and usage switches apply only to detected local agents. Turning off a provider stops its activity and usage collection; turning off AI monitoring stops its background work. Cursor usage uses an incremental 24-hour overlap, and bounded caches release temporary data. Quota switches stay off without usable login credentials. Install the app or CLI before enabling monitoring. Save website Cookies before enabling the corresponding quota switch. Antigravity Gemini and Claude/GPT monitoring and display remain separate. For Gemini App, save a Cookie from gemini.google.com/usage for any Google account you want to monitor; Gemini CLI is independent.
 

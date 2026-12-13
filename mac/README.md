@@ -16,7 +16,7 @@ Choose Quit at the bottom of the Settings sidebar. Pending typing statistics and
 
 ### 12 island modules
 
-Select Global and China independently on the same Qoder row. Each website credential keeps its title, input and actions on one line. Expanded rows shrink slightly near the edges as you scroll. Reduce Motion turns off these scroll effects.
+Select Global and China independently on the same Qoder row. Each website credential keeps its title, input and actions on one line. As you scroll, expanded rows shrink slightly at the top and grow at the bottom. Reduce Motion turns off these scroll effects.
 
 | Module | Implemented capabilities |
 | --- | --- |

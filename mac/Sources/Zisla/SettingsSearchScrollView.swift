@@ -6,8 +6,8 @@ private struct SettingsSearchTargetKey: EnvironmentKey {
     static let defaultValue: SettingsSearchAnchor? = nil
 }
 
-private struct SettingsScrollTopRecedeKey: EnvironmentKey {
-    static let defaultValue: SettingsScrollTopRecede? = nil
+private struct SettingsScrollTopRecedeEnabledKey: EnvironmentKey {
+    static let defaultValue = false
 }
 
 extension EnvironmentValues {
@@ -16,16 +16,14 @@ extension EnvironmentValues {
         set { self[SettingsSearchTargetKey.self] = newValue }
     }
 
-    var settingsScrollTopRecede: SettingsScrollTopRecede? {
-        get { self[SettingsScrollTopRecedeKey.self] }
-        set { self[SettingsScrollTopRecedeKey.self] = newValue }
+    var settingsScrollTopRecedeEnabled: Bool {
+        get { self[SettingsScrollTopRecedeEnabledKey.self] }
+        set { self[SettingsScrollTopRecedeEnabledKey.self] = newValue }
     }
 }
 
-enum SettingsScrollTopRecede: Sendable {
-    case standard, contained
-
-    static let coordinateSpaceName = "settings-scroll-viewport"
+enum SettingsScrollTopRecede {
+    static let sidebarContentSpace = "settings-sidebar-content"
     static let defaultTopZone: CGFloat = 76
     static let defaultBottomZone: CGFloat = 76
     static let headingTopZone: CGFloat = 24
@@ -46,7 +44,8 @@ enum SettingsScrollTopRecede: Sendable {
             topZone: topZone,
             bottomZone: 0,
             exitMargin: exitMargin,
-            minimumScale: minimumScale
+            minimumScale: minimumScale,
+            maximumScale: 1
         )
     }
 
@@ -55,11 +54,13 @@ enum SettingsScrollTopRecede: Sendable {
         maxY: CGFloat,
         viewportHeight: CGFloat?,
         topZone: CGFloat = defaultTopZone,
+        restingMinY: CGFloat? = nil,
         bottomZone: CGFloat = defaultBottomZone,
         exitMargin: CGFloat = defaultExitMargin,
         minimumScale: CGFloat = defaultMinimumScale,
-        style: Self = .standard
+        maximumScale: CGFloat = defaultMaximumScale
     ) -> CGFloat {
+        let topZone = min(topZone, restingMinY ?? topZone)
         if topZone > 0, minY < topZone {
             let span = max(1, topZone + exitMargin)
             let progress = min(1, max(0, (topZone - minY) / span))
@@ -72,9 +73,7 @@ enum SettingsScrollTopRecede: Sendable {
                 let span = max(1, bottomZone + exitMargin)
                 let progress = min(1, max(0, (maxY - bottomStart) / span))
                 let eased = progress * progress
-                // Disclosure groups clip their contents to the unscaled row width.
-                let delta = (defaultMaximumScale - 1) * eased
-                return style == .contained ? 1 - delta : 1 + delta
+                return 1 + (maximumScale - 1) * eased
             }
         }
         return 1
@@ -86,12 +85,13 @@ private struct SettingsScrollTopRecedeModifier: ViewModifier {
     let bottomZone: CGFloat
     let exitMargin: CGFloat
     let anchor: UnitPoint
-    @Environment(\.settingsScrollTopRecede) private var style
+    @Environment(\.settingsScrollTopRecedeEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if let style, !reduceMotion {
+        let active = isEnabled && !reduceMotion
+        if active {
             let zone = topZone
             let bottom = bottomZone
             let margin = exitMargin
@@ -99,14 +99,16 @@ private struct SettingsScrollTopRecedeModifier: ViewModifier {
             content.visualEffect { effect, proxy in
                 let frame = proxy.frame(in: .scrollView(axis: .vertical))
                 let viewportHeight = proxy.bounds(of: .scrollView(axis: .vertical))?.height
+                // Limit the top effect to the distance each row can travel from its resting position.
+                let sidebar = proxy.bounds(of: .named(SettingsScrollTopRecede.sidebarContentSpace))
                 let factor = SettingsScrollTopRecede.scale(
                     minY: frame.minY,
                     maxY: frame.maxY,
                     viewportHeight: viewportHeight,
                     topZone: zone,
+                    restingMinY: sidebar.map { -$0.minY },
                     bottomZone: bottom,
-                    exitMargin: margin,
-                    style: style
+                    exitMargin: margin
                 )
                 return effect.scaleEffect(factor, anchor: scaleAnchor)
             }

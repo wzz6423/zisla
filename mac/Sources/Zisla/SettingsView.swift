@@ -1885,7 +1885,7 @@ struct SettingsView: View {
             AppLocalizedText(title)
                 .settingsScrollTopRecede(anchor: .leading)
         }
-        .environment(\.settingsScrollTopRecede, .contained)
+        .disclosureGroupStyle(AISettingsDisclosureStyle())
         .padding(.leading, 30).padding(.trailing, 4).padding(.vertical, 10)
         .settingsSearchAnchor(SettingsSearchAnchor.group(AppLocalization.string(title, locale: locale)))
         .disabled(!settingsStore.settings.aiProgressEnabled)
@@ -5293,6 +5293,19 @@ private struct SettingsAppearancePreview: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+struct AISettingsDisclosureStyle: DisclosureGroupStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        // The native disclosure clips its content to the unscaled width. Keep only the header inside it.
+        VStack(alignment: .leading, spacing: 0) {
+            DisclosureGroup(isExpanded: configuration.$isExpanded) {} label: { configuration.label }
+            if configuration.isExpanded {
+                VStack(alignment: .leading) { configuration.content }
+            }
+        }
+        .environment(\.settingsScrollTopRecedeEnabled, true)
     }
 }
 

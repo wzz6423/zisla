@@ -37,7 +37,7 @@ De overdrachtsbak opent de HTTP-listener bij het starten van delen. De listener 
 
 ## Toestand en gelijktijdigheid
 
-Vink op dezelfde Qoder-regel ‘Internationaal’ en ‘China’ afzonderlijk aan. De titel, het invoerveld en de knoppen voor elke website blijven op één regel. Tijdens het scrollen worden uitgevouwen rijen aan de boven- en onderrand iets kleiner. ‘Verminder beweging’ schakelt dit effect uit.
+Vink op dezelfde Qoder-regel ‘Internationaal’ en ‘China’ afzonderlijk aan. De titel, het invoerveld en de knoppen voor elke website blijven op één regel. Tijdens het scrollen worden uitgevouwen rijen bovenaan iets kleiner en onderaan iets groter. ‘Verminder beweging’ schakelt dit effect uit.
 
 - AppKit, SwiftUI-toestand en vensterbediening blijven op `MainActor`.
 - Opschoning sluit tegen verwijderen beschermde items, communicatiebestanden zoals sockets en ontoegankelijke mappen van andere accounts uit. Volledige schijftoegang heft deze beperkingen niet op. Beschermde mappen worden niet recursief geleegd; echte toegangsfouten blijven zichtbaar.

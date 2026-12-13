@@ -18,7 +18,7 @@ Kies Stop onderaan de zijbalk van Instellingen. Openstaande typestatistieken en 
 
 ### 12 eilandmodules
 
-Vink op dezelfde Qoder-regel ‘Internationaal’ en ‘China’ afzonderlijk aan. De titel, het invoerveld en de knoppen voor elke website blijven op één regel. Tijdens het scrollen worden uitgevouwen rijen aan de boven- en onderrand iets kleiner. ‘Verminder beweging’ schakelt dit effect uit.
+Vink op dezelfde Qoder-regel ‘Internationaal’ en ‘China’ afzonderlijk aan. De titel, het invoerveld en de knoppen voor elke website blijven op één regel. Tijdens het scrollen worden uitgevouwen rijen bovenaan iets kleiner en onderaan iets groter. ‘Verminder beweging’ schakelt dit effect uit.
 
 | Module | Geïmplementeerde mogelijkheden |
 | --- | --- |

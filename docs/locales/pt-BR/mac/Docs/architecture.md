@@ -37,7 +37,7 @@ A bandeja abre a escuta HTTP quando o usuário inicia o compartilhamento. A escu
 
 ## Estado e concorrência
 
-Na mesma linha do Qoder, marque “Internacional” e “China” separadamente. O título, o campo de entrada e as ações de cada credencial de site ficam na mesma linha. Durante a rolagem, as linhas expandidas encolhem um pouco perto das bordas superior e inferior. “Reduzir Movimento” desativa esse efeito.
+Na mesma linha do Qoder, marque “Internacional” e “China” separadamente. O título, o campo de entrada e as ações de cada credencial de site ficam na mesma linha. Durante a rolagem, as linhas expandidas diminuem um pouco na borda superior e aumentam na inferior. “Reduzir Movimento” desativa esse efeito.
 
 - AppKit, o estado SwiftUI e o controle de janelas permanecem em `MainActor`.
 - A limpeza exclui itens protegidos contra exclusão, arquivos de comunicação como sockets e diretórios inacessíveis de outras contas. O Acesso Total ao Disco não remove essas restrições. Diretórios protegidos não são esvaziados recursivamente; falhas reais de acesso continuam visíveis.

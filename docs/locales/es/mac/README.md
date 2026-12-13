@@ -18,7 +18,7 @@ Elige Salir en la parte inferior de la barra lateral de Ajustes. Las estadístic
 
 ### 12 módulos de la isla
 
-En la misma fila de Qoder puedes marcar «Internacional» y «China» por separado. El título, el campo de entrada y los botones de cada credencial web se mantienen en una sola línea. Al desplazarte, las filas desplegadas se reducen ligeramente cerca de los bordes superior e inferior. «Reducir movimiento» desactiva este efecto.
+En la misma fila de Qoder puedes marcar «Internacional» y «China» por separado. El título, el campo de entrada y los botones de cada credencial web se mantienen en una sola línea. Al desplazarte, las filas desplegadas se reducen ligeramente en el borde superior y se amplían en el inferior. «Reducir movimiento» desactiva este efecto.
 
 | Módulo | Funciones implementadas |
 | --- | --- |
