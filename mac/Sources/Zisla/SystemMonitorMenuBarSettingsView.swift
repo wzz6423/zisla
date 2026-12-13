@@ -50,33 +50,46 @@ struct SystemMonitorMenuBarSettingsView: View {
                     AppLocalizedText("普通指标可选2或4项；网络或风扇可选2或3项；两者同时显示时仅可选2项")
                         .font(.system(size: 9))
                         .foregroundStyle(.secondary)
-                    ForEach(selection.indices, id: \.self) { rowIndex in
-                        HStack {
-                            AppLocalizedText(rowIndex == 0 ? "上行" : "下行")
-                            Spacer()
-                            ForEach(selection[rowIndex].indices, id: \.self) { metricIndex in
-                                Picker("\(AppLocalization.text(rowIndex == 0 ? "上行" : "下行")) \(metricIndex + 1)", selection: Binding(
-                                    get: { selection[rowIndex][metricIndex] },
-                                    set: { metric in
-                                        setRows(SystemMonitorMenuBarRows.selecting(
-                                            metric,
-                                            atRow: rowIndex,
-                                            slot: metricIndex,
-                                            in: selection
-                                        ))
-                                    }
-                                )) {
-                                    ForEach(SystemMonitorMenuBarMetric.allCases, id: \.self) { metric in
-                                        AppLocalizedText(metric.menuTitle).tag(metric)
-                                    }
-                                }
-                                .controlSize(.regular)
-                                .settingsGlassMenuPicker()
-                                .accessibilityIdentifier("system-monitor-row-\(rowIndex)-metric-\(metricIndex)")
+                    HStack(alignment: .center, spacing: 0) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(selection.indices, id: \.self) { rowIndex in
+                                AppLocalizedText(rowIndex == 0 ? "上行" : "下行")
+                                    .frame(maxHeight: .infinity, alignment: .leading)
                             }
                         }
-                        .labelsHidden()
+                        Spacer(minLength: 8)
+                        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 12) {
+                            ForEach(selection.indices, id: \.self) { rowIndex in
+                                GridRow {
+                                    ForEach(selection[rowIndex].indices, id: \.self) { metricIndex in
+                                        Picker("\(AppLocalization.text(rowIndex == 0 ? "上行" : "下行")) \(metricIndex + 1)", selection: Binding(
+                                            get: { selection[rowIndex][metricIndex] },
+                                            set: { metric in
+                                                setRows(SystemMonitorMenuBarRows.selecting(
+                                                    metric,
+                                                    atRow: rowIndex,
+                                                    slot: metricIndex,
+                                                    in: selection
+                                                ))
+                                            }
+                                        )) {
+                                            ForEach(SystemMonitorMenuBarMetric.allCases, id: \.self) { metric in
+                                                AppLocalizedText(metric.menuTitle).tag(metric)
+                                            }
+                                        }
+                                        .labelsHidden()
+                                        .controlSize(.regular)
+                                        .frame(maxWidth: .infinity)
+                                        .settingsGlassMenuPicker()
+                                        .accessibilityElement(children: .contain)
+                                        .accessibilityIdentifier("system-monitor-row-\(rowIndex)-metric-\(metricIndex)")
+                                    }
+                                }
+                            }
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.leading, 20)
             }

@@ -152,7 +152,7 @@ struct PetMediaImportIntegrationTests {
         let sources = try ["Zisla/PetImportView.swift", "Zisla/PetSelectionView.swift", "ZislaKit/PetMediaImporter.swift"].map {
             try String(contentsOf: package.appendingPathComponent("Sources/" + $0), encoding: .utf8)
         }.joined(separator: "\n") + String(settingsSource[petContent.lowerBound..<removePet.lowerBound])
-        let expression = try NSRegularExpression(pattern: #"(?:AppLocalization\.(?:text|format)\(|AppLocalized(?:Format)?Text\(|title: |detail: )"([^"]+)""#)
+        let expression = try NSRegularExpression(pattern: #"(?:AppLocalization\.(?:text|format)\(|AppLocalized(?:Format)?Text\(|title: |detail: |\? | : )"([^"]+)""#)
         let keys = Set(expression.matches(in: sources, range: NSRange(sources.startIndex..., in: sources)).compactMap {
             Range($0.range(at: 1), in: sources).map { String(sources[$0]) }
         })

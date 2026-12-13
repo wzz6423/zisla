@@ -601,7 +601,9 @@ struct ScreenshotHDRTests {
         #expect(hasHDR ? selectedHighlight == 4 : selectedHighlight <= 1.001)
         editor.model.beginLongCapturePreview()
         #expect(controller.longCaptureToolbarFrame(on: screen).width == ScreenshotToolbarLayout.viewportWidth(
-            availableWidth: screen.visibleFrame.width, controlCount: ScreenshotToolbarLayout.controlCount + (hasHDR ? 1 : 0)
+            availableWidth: screen.visibleFrame.width,
+            controlCount: ScreenshotToolbarLayout.controlCount + (hasHDR ? 1 : 0),
+            compactControlCount: hasHDR ? 1 : 0
         ),
         "The floating long-capture toolbar must reserve a slot for its HDR control")
         editor.model.replaceCapture(with: nextSDR, translatingAnnotationsBy: .zero)
@@ -695,7 +697,7 @@ struct ScreenshotHDRTests {
                 .lazy.compactMap { button(in: $0) }.first
         }
         let control = try #require(button(in: host))
-        #expect(host.fittingSize.width == ScreenshotToolbarLayout.controlWidth)
+        #expect(host.fittingSize.width == ScreenshotToolbarLayout.hdrButtonWidth)
         #expect(host.fittingSize.height == ScreenshotToolbarLayout.controlHeight)
         #expect(!model.preservesHDR)
         press(control)
