@@ -76,6 +76,8 @@ Trong Cài đặt → Chung → Kiểu Dynamic Island, “Phong cách Dynamic Is
 
 macOS 26 một lớp SwiftUI `glassEffect`, 14/15 một lớp `NSVisualEffectView`. Reduce Transparency đổi nền đục, không chồng nhiều blur/vật liệu.
 
+Trong Cài đặt → Cài đặt chung, bạn có thể cuộn khi thanh bên mở hoặc thu gọn. Ở chế độ Liquid Glass, các điều khiển trên trang cài đặt có thể cuộn dùng nền bán trong suốt nhẹ hơn để giữ chữ và bản xem trước giao diện rõ nét.
+
 ## Giới hạn an toàn tải
 
 Swift gọi `yt-dlp` qua `Process.executableURL` và mảng tham số; URL luôn là argv riêng sau `--`. Tắt cấu hình runtime/plugin/exec, rút ống đầu ra đồng thời, phân tích tiến độ qua dấu JSON.

@@ -76,6 +76,8 @@ Onder Instellingen → Algemeen → Dynamic Island-stijl biedt ‘Dynamic Island
 
 macOS 26 gebruikt één SwiftUI-`glassEffect`-laag; macOS 14/15 gebruiken één `NSVisualEffectView`-laag. Verminder transparantie schakelt een ondoorzichtige achtergrond in. Het eiland stapelt geen meerdere vervagings- of materiaallagen.
 
+In Instellingen → Algemeen kunt u scrollen met de zijbalk geopend of ingeklapt. In de modus Liquid Glass gebruiken bedieningselementen op scrollbare instellingenpagina’s lichtere doorschijnende achtergronden, zodat teksten en weergavevoorbeelden scherp blijven.
+
 ## Veiligheidsgrens voor downloads
 
 Swift start `yt-dlp` met `Process.executableURL` en een argumentenarray; de URL is altijd een afzonderlijke argv-waarde na `--`. Runtimeconfiguratie, plugins en exec zijn uitgeschakeld, uitvoerpijpen worden gelijktijdig geleegd en voortgang wordt met een JSON-markering gelezen.

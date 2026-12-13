@@ -1,4 +1,5 @@
 import AppKit
+import ScreenCaptureKit
 import SwiftUI
 import Testing
 import ZislaCore
@@ -188,7 +189,7 @@ struct SettingsSplitViewTests {
     }
 
     @Test(arguments: [false, true], [IslandVisualStyle.frosted, .transparent])
-    func scrollingNativeControlsSharesGlassAndReusesEdgeLayers(collapsed: Bool, style: IslandVisualStyle) async throws {
+    func scrollingNativeControlsPreservesLayoutAndReusesEdgeLayers(collapsed: Bool, style: IslandVisualStyle) async throws {
         let fixture = Fixture()
         defer { fixture.close() }
         fixture.state.scrollableDetail = true
@@ -200,17 +201,6 @@ struct SettingsSplitViewTests {
         let detail = split.splitViewItems[1].viewController.view
         let scroll = try #require(fixture.descendants(in: detail).compactMap { $0 as? NSScrollView }.first)
         let document = try #require(scroll.documentView)
-        func backdrops() throws -> [CALayer] {
-            func layers(_ layer: CALayer) -> [CALayer] {
-                [layer] + (layer.sublayers ?? []).flatMap(layers)
-            }
-            return layers(try #require(document.layer)).filter { String(describing: type(of: $0)) == "CABackdropLayer" }
-        }
-        if #available(macOS 26, *) {
-            let backdropCount = try backdrops().count
-            #expect(backdropCount == (style == .transparent ? 1 : 0),
-                    "Thirty settings controls must share one glass backdrop, with none needed for frosted controls")
-        }
         let documentSize = document.frame.size
         scroll.contentView.scroll(to: CGPoint(x: 0, y: 100))
         scroll.reflectScrolledClipView(scroll.contentView)
@@ -230,12 +220,116 @@ struct SettingsSplitViewTests {
                     "Continuous settings scrolling must reuse its edge blur layers")
             #expect(scroll.contentFilters.isEmpty)
         }
-        if #available(macOS 26, *) {
-            let backdropCount = try backdrops().count
-            #expect(backdropCount == (style == .transparent ? 1 : 0),
-                    "Scrolling must keep glass background sampling bounded independently of the number of rows")
-        }
         #expect(!fixture.window.isVisible)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["ZISLA_NATIVE_SETTINGS_SCROLL_TESTS"] == "1"),
+          arguments: [false, true], [ColorScheme.light, .dark])
+    func scrollingSettingsPreservesForegroundPixels(collapsed: Bool, colorScheme: ColorScheme) async throws {
+        try #require(CGPreflightScreenCaptureAccess(), "This opt-in test requires existing screen capture permission")
+        let fixture = Fixture()
+        defer { fixture.close() }
+        fixture.state.scrollableDetail = true
+        fixture.state.showsRenderingProbes = true
+        fixture.state.settings.islandVisualStyle = .transparent
+        fixture.state.colorScheme = colorScheme
+        fixture.state.isEnabled = true
+        fixture.input.isSidebarVisible = !collapsed
+        fixture.window.hasShadow = false
+        fixture.window.orderFront(nil)
+        await fixture.layout()
+        let split = try fixture.controller()
+        let detail = split.splitViewItems[1].viewController.view
+        let scroll = try #require(fixture.descendants(in: detail).compactMap { $0 as? NSScrollView }.first)
+        for offset: CGFloat in [100, 400] {
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: offset))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            await fixture.layout()
+            CATransaction.flush()
+            try await Task.sleep(for: .milliseconds(150))
+            let shareable = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+            let owned = try #require(shareable.windows.first { $0.windowID == CGWindowID(fixture.window.windowNumber) })
+            let configuration = SCStreamConfiguration()
+            configuration.width = Int(fixture.window.frame.width * fixture.window.backingScaleFactor)
+            configuration.height = Int(fixture.window.frame.height * fixture.window.backingScaleFactor)
+            configuration.showsCursor = false
+            configuration.ignoreShadowsSingleWindow = true
+            let image = try await SCScreenshotManager.captureImage(
+                contentFilter: SCContentFilter(desktopIndependentWindow: owned), configuration: configuration
+            )
+            let bitmap = NSBitmapImageRep(cgImage: image)
+            let scale = CGFloat(bitmap.pixelsWide) / fixture.window.frame.width
+            let viewport = scroll.contentView.convert(scroll.contentView.bounds, to: nil).insetBy(dx: 0, dy: 64)
+            let probes = fixture.descendants(in: detail).compactMap { $0 as? RenderingProbeMarker }.filter {
+                viewport.contains($0.convert($0.bounds, to: nil))
+            }
+            #expect(probes.count >= 2, "The center must contain both control and selection foreground samples")
+            for probe in probes {
+                let screen = fixture.window.convertToScreen(probe.convert(probe.bounds, to: nil))
+                let sample = CGRect(x: (screen.minX - fixture.window.frame.minX) * scale,
+                                    y: (fixture.window.frame.maxY - screen.maxY) * scale,
+                                    width: screen.width * scale, height: screen.height * scale).insetBy(dx: 4, dy: 4)
+                var values: [CGFloat] = []
+                for row in Int(sample.minY)..<Int(sample.maxY) {
+                    for column in Int(sample.minX)..<Int(sample.maxX) {
+                        let color = try #require(bitmap.colorAt(x: column, y: row)?.usingColorSpace(.deviceRGB))
+                        values.append(color.redComponent)
+                    }
+                }
+                let contrast = try #require(values.max()) - (try #require(values.min()))
+                print("Settings foreground: collapsed=\(collapsed) scheme=\(colorScheme) offset=\(offset) contrast=\(contrast)")
+                #expect(contrast > 0.9, "Control backgrounds must not blur or cover foreground pixels")
+            }
+        }
+        let start = ContinuousClock.now
+        for step in 0..<240 {
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: CGFloat(step % 120) * 6))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            fixture.host.view.layoutSubtreeIfNeeded()
+            fixture.host.view.displayIfNeeded()
+            CATransaction.flush()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+        print("Settings scroll: collapsed=\(collapsed) scheme=\(colorScheme) frames=240 duration=\(start.duration(to: .now))")
+        #expect(abs(scroll.contentView.bounds.minY - 714) < 1)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["ZISLA_NATIVE_SETTINGS_SCROLL_TESTS"] == "1"
+            && ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26))
+    func scrollingMaterialAvoidsRefractiveControlWork() async throws {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        fixture.state.scrollableDetail = true
+        fixture.state.showsRenderingProbes = true
+        fixture.state.settings.islandVisualStyle = .transparent
+        fixture.state.isEnabled = true
+        fixture.input.isSidebarVisible = false
+        fixture.window.orderFront(nil)
+        await fixture.layout()
+        let split = try fixture.controller()
+        let detail = split.splitViewItems[1].viewController.view
+        let scroll = try #require(fixture.descendants(in: detail)
+            .compactMap { $0 as? NSScrollView }.first)
+        var materialTime = Duration.zero
+        var refractiveTime = Duration.zero
+        for refractive in [true, false, false, true] {
+            fixture.state.usesRefractiveControls = refractive
+            await fixture.layout()
+            let start = ContinuousClock.now
+            for step in 0..<240 {
+                scroll.contentView.scroll(to: CGPoint(x: 0, y: CGFloat(step % 120) * 6))
+                scroll.reflectScrolledClipView(scroll.contentView)
+                fixture.host.view.layoutSubtreeIfNeeded()
+                fixture.host.view.displayIfNeeded()
+                CATransaction.flush()
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            }
+            let elapsed = start.duration(to: .now)
+            if refractive { refractiveTime += elapsed } else { materialTime += elapsed }
+        }
+        print("Settings material work: material=\(materialTime) refractive=\(refractiveTime) frames=480 per mode")
+        #expect(materialTime < refractiveTime * 0.85,
+                "The managed scrolling page must reduce rendering work compared with refractive controls")
     }
 
     @Test
@@ -498,6 +592,8 @@ struct SettingsSplitViewTests {
         @Published var colorScheme = ColorScheme.dark
         @Published var isEnabled = false
         @Published var scrollableDetail = false
+        @Published var showsRenderingProbes = false
+        @Published var usesRefractiveControls = false
 
         init() {
             settings.voiceInputEnabled = true
@@ -526,6 +622,14 @@ struct SettingsSplitViewTests {
                                 HStack {
                                     Text("Setting \(index)")
                                     Spacer()
+                                    if state.showsRenderingProbes {
+                                        RenderingProbe()
+                                            .padding(8)
+                                            .background { ControlGlassBackground(isCapsule: true) }
+                                        RenderingProbe()
+                                            .padding(8)
+                                            .background { SettingsSelectionGlass(shape: Capsule()) }
+                                    }
                                     IslandOutlinedPicker(selection: .constant(0), options: [0, 1],
                                                          title: { "Option \($0)" }, selectionID: "setting-\(index)")
                                 }
@@ -534,6 +638,7 @@ struct SettingsSplitViewTests {
                             }
                         }
                         .padding(26)
+                        .environment(\.settingsScrollContent, !state.usesRefractiveControls)
                     }
                 } else {
                     EnvironmentProbeView()
@@ -638,6 +743,26 @@ struct SettingsSplitViewTests {
             nsView.isEnabled = context.environment.isEnabled
             nsView.reduceMotion = context.environment.accessibilityReduceMotion
         }
+    }
+
+    private struct RenderingProbe: View {
+        var body: some View {
+            Canvas { context, size in
+                for column in 0..<16 {
+                    context.fill(Path(CGRect(x: CGFloat(column) * 4, y: 0, width: 4, height: size.height)),
+                                 with: .color(column.isMultiple(of: 2) ? .black : .white))
+                }
+            }
+            .frame(width: 64, height: 24)
+            .background(RenderingProbeLocation())
+        }
+    }
+
+    private final class RenderingProbeMarker: NSView {}
+
+    private struct RenderingProbeLocation: NSViewRepresentable {
+        func makeNSView(context: Context) -> RenderingProbeMarker { RenderingProbeMarker() }
+        func updateNSView(_ nsView: RenderingProbeMarker, context: Context) {}
     }
 
     private static var packageRoot: URL {

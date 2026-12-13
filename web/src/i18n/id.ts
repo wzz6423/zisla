@@ -488,7 +488,8 @@ export const id = createCatalog({
       "Pembersihan melewati item yang dipastikan tidak ada dan mencoba ulang pemindahan ke Sampah yang terinterupsi sekali setelah pemeriksaan keamanan. Kegagalan akses tetap terlihat.",
       "Pembersihan mengecualikan item terlindung dari penghapusan, berkas komunikasi seperti soket, dan direktori tidak dapat diakses milik akun lain. Akses Disk Penuh tidak menghapus batasan ini. Direktori terlindung tidak dikosongkan secara rekursif; kegagalan akses nyata tetap terlihat.",
       "Jika pembersihan menemui kesalahan akses, aplikasi memeriksa status Akses Disk Penuh saat ini sebelum menampilkan asisten izin. Izin yang sudah diberikan tidak memicu permintaan ulang; kesalahan berkas tetap terlihat dalam hasil pembersihan.",
-      "Saat keluar, statistik pengetikan dan aktivitas ringkasan harian disimpan tanpa menunggu penghentian perangkat keras mixer aplikasi yang macet. Menonaktifkan mixer saat zisla tetap terbuka masih memulihkan pemutaran sebelum operasi selesai."
+      "Saat keluar, statistik pengetikan dan aktivitas ringkasan harian disimpan tanpa menunggu penghentian perangkat keras mixer aplikasi yang macet. Menonaktifkan mixer saat zisla tetap terbuka masih memulihkan pemutaran sebelum operasi selesai.",
+      "Di Pengaturan → Umum, gulir dengan bilah samping terbuka atau diciutkan. Dalam mode Liquid Glass, kontrol pada halaman pengaturan yang dapat digulir menggunakan latar tembus cahaya yang lebih ringan agar teks dan pratinjau tampilan tetap tajam."
     ]
   },
   download: {

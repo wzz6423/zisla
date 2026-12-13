@@ -620,7 +620,8 @@ export const fr: SiteContent = {
       "Le nettoyage ignore les éléments dont l’absence est confirmée et retente une fois un déplacement interrompu vers la corbeille après vérification de sécurité. Les erreurs d’accès restent visibles.",
       "Le nettoyage exclut les éléments protégés contre la suppression, les fichiers de communication tels que les sockets et les dossiers inaccessibles d’autres comptes. L’accès complet au disque ne lève pas ces restrictions. Les dossiers protégés ne sont pas vidés récursivement ; les erreurs d’accès réelles restent visibles.",
       "Si le nettoyage rencontre une erreur d’accès, l’application vérifie l’accès complet au disque avant d’afficher l’assistant d’autorisation. Un accès déjà accordé ne déclenche pas de nouvelle demande ; les erreurs de fichiers restent visibles dans les résultats.",
-      "Quitter enregistre les statistiques de frappe et les activités du bilan quotidien sans attendre un arrêt matériel bloqué du mixeur d’applications. Désactiver le mixage pendant que zisla reste ouvert rétablit toujours la lecture avant la fin de l’opération."
+      "Quitter enregistre les statistiques de frappe et les activités du bilan quotidien sans attendre un arrêt matériel bloqué du mixeur d’applications. Désactiver le mixage pendant que zisla reste ouvert rétablit toujours la lecture avant la fin de l’opération.",
+      "Dans Réglages → Général, faites défiler la page avec la barre latérale ouverte ou repliée. En mode Liquid Glass, les commandes des pages de réglages défilantes utilisent des fonds translucides plus légers pour préserver la netteté des libellés et des aperçus d’apparence."
     ]
   },
   download: {

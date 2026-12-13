@@ -76,6 +76,8 @@ MediaRemote 提供曲名、封面、進度和控制；Core Audio 14.4+ 的程序
 
 macOS 26 使用單層 SwiftUI `glassEffect`；macOS 14/15 使用單層 `NSVisualEffectView`。系統開啓“降低透明度”後改用實體背景。島面不會疊加多層 blur/material。
 
+在「設定 → 一般」展開或收合側邊欄後均可捲動。選擇 Liquid Glass 時，可捲動設定頁的控制項使用較輕的半透明背景，讓文字和外觀預覽保持清晰。
+
 ## 下載安全邊界
 
 Swift 使用 `Process.executableURL` 和參數數組啓動 `yt-dlp`，URL 永遠位於 `--` 後的獨立 argv。運行時禁用配置、插件和 exec，併發排空輸出管道，通過 JSON sentinel 解析進度。

@@ -9,6 +9,10 @@ private struct SettingsScrollTopRecedeEnabledKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct SettingsScrollContentKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     var settingsSearchTarget: SettingsSearchAnchor? {
         get { self[SettingsSearchTargetKey.self] }
@@ -18,6 +22,11 @@ extension EnvironmentValues {
     var settingsScrollTopRecedeEnabled: Bool {
         get { self[SettingsScrollTopRecedeEnabledKey.self] }
         set { self[SettingsScrollTopRecedeEnabledKey.self] = newValue }
+    }
+
+    var settingsScrollContent: Bool {
+        get { self[SettingsScrollContentKey.self] }
+        set { self[SettingsScrollContentKey.self] = newValue }
     }
 }
 
@@ -168,27 +177,22 @@ struct SettingsSearchScrollView<Content: View>: View {
         } else {
             content()
                 .environment(\.settingsSearchTarget, target)
+                .environment(\.settingsScrollContent, false)
         }
     }
 
     private var scrollingContent: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                if #available(macOS 26, *) {
-                    GlassEffectContainer {
-                        content()
-                            .coordinateSpace(name: "settings-search-content")
-                    }
-                } else {
-                    content()
-                        .coordinateSpace(name: "settings-search-content")
-                }
+                content()
+                    .coordinateSpace(name: "settings-search-content")
             }
             .id(resetID)
             .coordinateSpace(name: SettingsScrollTopRecede.coordinateSpaceName)
             .thinScrollChrome(scrollerStyle: scrollerStyle, softensEdges: true)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .environment(\.settingsSearchTarget, target)
+            .environment(\.settingsScrollContent, true)
             .environment(\.settingsScrollTopRecedeEnabled, true)
             .onChange(of: target) { _, _ in
                 scrolledTarget = nil

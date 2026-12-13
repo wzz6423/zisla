@@ -488,7 +488,8 @@ export const vi = createCatalog({
       "Dọn dẹp bỏ qua mục đã xác nhận không còn và thử lại một lần thao tác chuyển vào Thùng rác bị ngắt sau kiểm tra an toàn. Lỗi truy cập vẫn được hiển thị.",
       "Dọn dẹp loại trừ mục được bảo vệ khỏi xóa, tệp liên lạc như socket và thư mục không thể truy cập của tài khoản khác. Quyền truy cập toàn bộ ổ đĩa không gỡ các hạn chế này. Không làm rỗng đệ quy thư mục được bảo vệ; lỗi truy cập thực tế vẫn hiển thị.",
       "Nếu quá trình dọn dẹp gặp lỗi truy cập, ứng dụng kiểm tra trạng thái Quyền truy cập toàn bộ ổ đĩa hiện tại trước khi hiển thị trợ lý cấp quyền. Quyền đã cấp sẽ không bị yêu cầu lại; lỗi tệp vẫn xuất hiện trong kết quả dọn dẹp.",
-      "Trước khi thoát, ứng dụng lưu số liệu gõ phím và hoạt động bản tin hằng ngày mà không chờ thao tác dừng phần cứng bộ trộn bị kẹt. Tắt bộ trộn khi zisla vẫn mở vẫn khôi phục phát âm thanh trước khi kết thúc thao tác."
+      "Trước khi thoát, ứng dụng lưu số liệu gõ phím và hoạt động bản tin hằng ngày mà không chờ thao tác dừng phần cứng bộ trộn bị kẹt. Tắt bộ trộn khi zisla vẫn mở vẫn khôi phục phát âm thanh trước khi kết thúc thao tác.",
+      "Trong Cài đặt → Cài đặt chung, bạn có thể cuộn khi thanh bên mở hoặc thu gọn. Ở chế độ Liquid Glass, các điều khiển trên trang cài đặt có thể cuộn dùng nền bán trong suốt nhẹ hơn để giữ chữ và bản xem trước giao diện rõ nét."
     ]
   },
   download: {

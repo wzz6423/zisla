@@ -615,7 +615,8 @@ export const de: SiteContent = {
       "Die Bereinigung überspringt nachweislich fehlende Elemente und wiederholt unterbrochene Papierkorbvorgänge einmal nach Sicherheitsprüfungen. Zugriffsfehler bleiben sichtbar.",
       "Die Bereinigung schließt löschgeschützte Elemente, Kommunikationsdateien wie Sockets und unzugängliche Verzeichnisse anderer Konten aus. Festplattenvollzugriff hebt diese Einschränkungen nicht auf. Geschützte Verzeichnisse werden nicht rekursiv geleert; tatsächliche Zugriffsfehler bleiben sichtbar.",
       "Bei einem Zugriffsfehler während der Bereinigung wird der aktuelle Festplattenvollzugriff geprüft, bevor der Berechtigungsassistent erscheint. Eine vorhandene Freigabe löst keine erneute Anfrage aus; Dateifehler bleiben im Bereinigungsergebnis sichtbar.",
-      "Beim Beenden werden Tippstatistiken und Aktivitäten des Tagesberichts gespeichert, ohne auf einen blockierten Hardware-Stopp des App-Mixers zu warten. Wird das Mixing bei laufendem zisla ausgeschaltet, wird die Wiedergabe weiterhin vor der Rückkehr wiederhergestellt."
+      "Beim Beenden werden Tippstatistiken und Aktivitäten des Tagesberichts gespeichert, ohne auf einen blockierten Hardware-Stopp des App-Mixers zu warten. Wird das Mixing bei laufendem zisla ausgeschaltet, wird die Wiedergabe weiterhin vor der Rückkehr wiederhergestellt.",
+      "Unter Einstellungen → Allgemein können Sie mit geöffneter oder eingeklappter Seitenleiste scrollen. Im Modus Liquid Glass verwenden Steuerelemente auf scrollbaren Einstellungsseiten leichtere durchscheinende Hintergründe, damit Beschriftungen und Darstellungsvorschauen scharf bleiben."
     ]
   },
   download: {

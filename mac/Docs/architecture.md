@@ -78,6 +78,8 @@ In Settings → General → Dynamic Island Style, zisla Style offers Skeuomorphi
 
 macOS 26 uses a single-layer SwiftUI `glassEffect`; macOS 14/15 use a single-layer `NSVisualEffectView`. Reduce Transparency switches to an opaque background. The island does not stack multiple blur or material layers.
 
+In Settings → General, scroll with the sidebar expanded or collapsed. Controls in scrolling settings pages use lighter translucent backgrounds in Liquid Glass mode so labels and appearance previews remain clear.
+
 ## Download safety boundary
 
 Swift starts `yt-dlp` with `Process.executableURL` and an argument array; the URL is always a separate argv value after `--`. Runtime configuration, plugins, and exec are disabled, output pipes are drained concurrently, and progress is parsed through a JSON sentinel.

@@ -113,6 +113,21 @@ const renderInMemory = (locale, releases = site.changelogEntries, runtimeNodes =
 const renderHelpInMemory = (locale, releases = site.changelogEntries, runtimeNodes = {}, options = {}) =>
   renderInMemory(locale, releases, runtimeNodes, { ...options, page: 'help' });
 
+test('settings scroll material guidance is authored and rendered in every locale', () => {
+  for (const locale of siteLocales) {
+    const guidance = authoredCatalogs.get(locale)?.help?.preferences?.[14];
+    assert.equal(typeof guidance, 'string', `${locale} must author the settings scroll guidance`);
+    assert.ok(guidance.includes('Liquid Glass'), `${locale} guidance must identify the material mode`);
+    assert.equal(site.getSiteContent(locale).help.preferences[14], guidance);
+    if (locale !== 'en') assert.notEqual(guidance, english.help.preferences[14]);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(guidance)));
+    const path = locale === 'en' ? '../../mac/Docs/architecture.md'
+      : locale === 'zh-Hans' ? '../../mac/Docs/architecture.zh-CN.md' : `../../docs/locales/${locale}/mac/Docs/architecture.md`;
+    assert.ok(readFileSync(new URL(path, import.meta.url), 'utf8').includes(guidance),
+      `${locale} architecture reference must match its user guidance`);
+  }
+});
+
 test('help rendering skips homepage-only content and changelog generation', () => {
   const homepageOnly = new Set([
     'hero', 'showcase', 'extensions', 'ai', 'flow', 'download', 'proof', 'faq', 'changelog',

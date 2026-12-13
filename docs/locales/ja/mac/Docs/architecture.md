@@ -76,6 +76,8 @@ MediaRemote はタイトル、画像、進行と操作を提供します。Core 
 
 macOS 26 は単層の SwiftUI `glassEffect`、macOS 14/15 は単層の `NSVisualEffectView` を使います。透明度を下げる設定では不透明背景になります。複数のぼかし・素材を重ねません。
 
+「設定 → 一般」はサイドバーを開いても閉じてもスクロールできます。Liquid Glass を選ぶと、スクロールする設定ページのコントロールには軽量な半透明の背景を使い、文字と外観プレビューを鮮明に保ちます。
+
 ## ダウンロードの安全境界
 
 Swift は `Process.executableURL` と引数配列で `yt-dlp` を起動し、URL は常に `--` の後の独立した argv です。設定ファイル、プラグインと exec は無効、出力パイプは並行して読み取り、JSON sentinel で進行を解析します。

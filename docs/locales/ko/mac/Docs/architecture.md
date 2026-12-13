@@ -76,6 +76,8 @@ MediaRemote로 제목·표지·진행·제어를 얻습니다. Core Audio 14.4+ 
 
 macOS 26은 한 층의 SwiftUI `glassEffect`를 사용하며 macOS 14/15는 한 층의 `NSVisualEffectView`를 사용합니다. 투명도 감소 설정을 켜면 불투명 배경으로 바뀝니다. 여러 흐림 효과나 재질을 겹치지 않습니다.
 
+설정 → 일반에서 사이드바를 펼치거나 접은 상태로 스크롤할 수 있습니다. Liquid Glass를 선택하면 스크롤되는 설정 페이지의 컨트롤에 가벼운 반투명 배경을 사용하여 글자와 외관 미리보기를 선명하게 유지합니다.
+
 ## 다운로드 안전 경계
 
 Swift는 `Process.executableURL`과 인수 배열로 `yt-dlp`를 실행합니다. URL은 항상 `--` 뒤의 별도 argv 값입니다. 런타임 설정, 플러그인과 exec를 끄고 출력 파이프를 동시에 비우며 JSON 표식으로 진행을 읽습니다.

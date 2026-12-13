@@ -47,6 +47,7 @@ struct SettingsSelectionGlass<ShapeType: Shape>: View {
     var glowColor: Color?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.islandVisualStyle) private var visualStyle
+    @Environment(\.settingsScrollContent) private var scrollContent
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -56,7 +57,11 @@ struct SettingsSelectionGlass<ShapeType: Shape>: View {
             if reduceTransparency {
                 shape.fill(Color(nsColor: .controlBackgroundColor))
             } else if visualStyle == .transparent, #available(macOS 26, *) {
-                Color.clear.glassEffect(.regular.interactive(!reduceMotion), in: shape)
+                if scrollContent {
+                    shape.fill(.regularMaterial)
+                } else {
+                    Color.clear.glassEffect(.regular.interactive(!reduceMotion), in: shape)
+                }
             } else {
                 shape.fill(Color.fillControl)
             }

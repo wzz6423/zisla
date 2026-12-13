@@ -76,6 +76,8 @@ MediaRemote ให้ชื่อ ปก progress และ controls Core Audio 
 
 macOS 26 SwiftUI `glassEffect` ชั้นเดียว; 14/15 `NSVisualEffectView` ชั้นเดียว Reduce Transparency เปลี่ยนทึบ ไม่ซ้อน blur/material หลายชั้น
 
+ที่ การตั้งค่า → ทั่วไป เลื่อนหน้าได้ทั้งเมื่อเปิดหรือพับแถบด้านข้าง ในโหมด Liquid Glass ตัวควบคุมในหน้าการตั้งค่าที่เลื่อนได้ใช้พื้นหลังโปร่งแสงที่เบาลง เพื่อให้ข้อความและภาพตัวอย่างรูปลักษณ์ยังคงคมชัด
+
 ## ขอบเขตความปลอดภัยดาวน์โหลด
 
 Swift เริ่ม `yt-dlp` ด้วย `Process.executableURL` กับ array URL argv แยกหลัง `--` เสมอ ปิด config/plugin/exec ระบาย output พร้อมกัน progress ใช้ JSON sentinel

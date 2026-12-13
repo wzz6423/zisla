@@ -76,6 +76,8 @@ Di Pengaturan → Umum → Gaya Dynamic Island, “Tampilan Dynamic Island” me
 
 macOS 26 memakai SwiftUI `glassEffect` satu lapis; macOS 14/15 memakai `NSVisualEffectView` satu lapis. Reduce Transparency mengubah latar menjadi buram. Pulau tidak menumpuk beberapa lapisan blur/material.
 
+Di Pengaturan → Umum, gulir dengan bilah samping terbuka atau diciutkan. Dalam mode Liquid Glass, kontrol pada halaman pengaturan yang dapat digulir menggunakan latar tembus cahaya yang lebih ringan agar teks dan pratinjau tampilan tetap tajam.
+
 ## Batas keamanan unduhan
 
 Swift memulai `yt-dlp` dengan `Process.executableURL` dan larik argumen; URL selalu merupakan nilai argv terpisah setelah `--`. Konfigurasi runtime, plugin, dan exec dinonaktifkan; pipa keluaran dikuras bersamaan, progres diuraikan dengan penanda JSON.

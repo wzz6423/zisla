@@ -76,6 +76,8 @@ Dans Réglages → Général → Style Dynamic Island, « Apparence de Dynamic I
 
 macOS 26 utilise une seule couche SwiftUI `glassEffect` ; macOS 14/15 utilisent une seule couche `NSVisualEffectView`. Réduire la transparence active un fond opaque. L'îlot n'empile pas plusieurs couches de flou ou de matériau.
 
+Dans Réglages → Général, faites défiler la page avec la barre latérale ouverte ou repliée. En mode Liquid Glass, les commandes des pages de réglages défilantes utilisent des fonds translucides plus légers pour préserver la netteté des libellés et des aperçus d’apparence.
+
 ## Limite de sécurité des téléchargements
 
 Swift démarre `yt-dlp` avec `Process.executableURL` et un tableau d'arguments ; l'URL est toujours une valeur argv distincte après `--`. La configuration d'exécution, les plugins et exec sont désactivés, les flux de sortie sont drainés simultanément et la progression est analysée via une sentinelle JSON.

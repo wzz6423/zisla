@@ -585,7 +585,8 @@ export const nl = createCatalog({
       "Opschoning slaat bevestigde ontbrekende items over en herhaalt een onderbroken prullenmandverplaatsing eenmaal na veiligheidscontroles. Toegangsfouten blijven zichtbaar.",
       "Opschoning sluit tegen verwijderen beschermde items, communicatiebestanden zoals sockets en ontoegankelijke mappen van andere accounts uit. Volledige schijftoegang heft deze beperkingen niet op. Beschermde mappen worden niet recursief geleegd; echte toegangsfouten blijven zichtbaar.",
       "Bij een toegangsfout tijdens het opschonen controleert de app de huidige volledige schijftoegang voordat de machtigingsassistent verschijnt. Bestaande toestemming leidt niet tot een nieuwe aanvraag; bestandsfouten blijven zichtbaar in de resultaten.",
-      "Bij afsluiten worden typestatistieken en activiteiten van het dagoverzicht opgeslagen zonder te wachten op een geblokkeerde hardwarestop van de app-mixer. Mixing uitschakelen terwijl zisla open blijft herstelt de weergave voordat de handeling terugkeert."
+      "Bij afsluiten worden typestatistieken en activiteiten van het dagoverzicht opgeslagen zonder te wachten op een geblokkeerde hardwarestop van de app-mixer. Mixing uitschakelen terwijl zisla open blijft herstelt de weergave voordat de handeling terugkeert.",
+      "In Instellingen → Algemeen kunt u scrollen met de zijbalk geopend of ingeklapt. In de modus Liquid Glass gebruiken bedieningselementen op scrollbare instellingenpagina’s lichtere doorschijnende achtergronden, zodat teksten en weergavevoorbeelden scherp blijven."
     ]
   },
   download: {

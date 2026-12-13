@@ -8,6 +8,24 @@ import Testing
 @Suite(.serialized)
 struct SettingsSearchScrollTests {
     @Test
+    func scrollSurfaceScopeEndsWhenThePageOwnsItsScrolling() async throws {
+        let fixture = Fixture()
+        defer { fixture.window.close() }
+        for enabled in [true, false, true] {
+            fixture.input.scrollsContent = enabled
+            await fixture.layout()
+            func probes(in view: NSView) -> [ScrollEnvironmentProbe] {
+                (view as? ScrollEnvironmentProbe).map { [$0] } ?? view.subviews.flatMap { probes(in: $0) }
+            }
+            let probe = try #require(probes(in: fixture.host).first)
+            #expect(probe.isScrollContent == enabled,
+                    "Only the managed scrolling page may replace control glass with system material")
+        }
+        #expect(!EnvironmentValues().settingsScrollContent)
+        #expect(!fixture.window.isVisible)
+    }
+
+    @Test
     func resultScrollsAfterDeferredPageLayoutAndTracksLateGeometry() async throws {
         let fixture = Fixture()
         defer { fixture.window.close() }
@@ -97,13 +115,15 @@ struct SettingsSearchScrollTests {
         @Published var searching = true
         @Published var leadingHeight: CGFloat = 0
         @Published var target: SettingsSearchAnchor?
+        @Published var scrollsContent = true
     }
 
     private struct Page: View {
         @ObservedObject var input: Input
 
         var body: some View {
-            SettingsSearchScrollView(target: input.target, resetID: input.searching ? "query" : "") {
+            SettingsSearchScrollView(target: input.target, resetID: input.searching ? "query" : "",
+                                     scrollsContent: input.scrollsContent) {
                 VStack(spacing: 0) {
                     if input.searching {
                         Text("Search results")
@@ -123,7 +143,19 @@ struct SettingsSearchScrollTests {
                     }
                 }
                 .frame(maxWidth: .infinity)
+                .background(ScrollEnvironmentReader())
             }
+        }
+    }
+
+    private final class ScrollEnvironmentProbe: NSView {
+        var isScrollContent = false
+    }
+
+    private struct ScrollEnvironmentReader: NSViewRepresentable {
+        func makeNSView(context: Context) -> ScrollEnvironmentProbe { ScrollEnvironmentProbe() }
+        func updateNSView(_ nsView: ScrollEnvironmentProbe, context: Context) {
+            nsView.isScrollContent = context.environment.settingsScrollContent
         }
     }
 

@@ -76,6 +76,8 @@ Ayarlar → Genel → Dynamic Island Stili bölümündeki “Dynamic Island Gör
 
 macOS 26 tek katmanlı SwiftUI `glassEffect`; macOS 14/15 tek katmanlı `NSVisualEffectView` kullanır. Saydamlığı Azalt, opak arka plana geçer. Ada birden fazla bulanıklık veya malzeme katmanını üst üste koymaz.
 
+Ayarlar → Genel bölümünde, kenar çubuğu açıkken veya daraltılmışken kaydırabilirsiniz. Liquid Glass modunda, kaydırılabilir ayar sayfalarındaki denetimler daha hafif yarı saydam arka planlar kullanarak metinleri ve görünüm önizlemelerini net tutar.
+
 ## İndirme güvenlik sınırı
 
 Swift, `yt-dlp` aracını `Process.executableURL` ve argüman dizisiyle başlatır. URL her zaman `--` sonrasında ayrı bir argv değeridir. Çalışma yapılandırması, eklentiler ve exec kapalıdır; çıktı kanalları eşzamanlı boşaltılır ve ilerleme bir JSON işaretçisi üzerinden ayrıştırılır.
