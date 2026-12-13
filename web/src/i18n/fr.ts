@@ -209,17 +209,17 @@ export const fr: SiteContent = {
       imageTools: {
         title: 'Outils d’image',
         description: 'Neuf outils locaux dans les réglages : compression ; conversion PNG, JPEG, WebP, AVIF et JPEG XL ; redimensionnement et recadrage ; comparaison du format le plus léger ; rotation et miroir ; filigranes ; mosaïque et flou ; reconnaissance de texte et de tableaux ; détourage. Exportez par lots ou en ZIP, avec un dossier dédié dans Réglages → Emplacement de sauvegarde. Placez un filigrane texte ou image une seule fois ou en répétition sur toute la page, avec réglage de la couleur (texte uniquement), de la position (placement unique), de la taille, de l’opacité, de la rotation et de l’espacement (répétition).',
-        detail: '9 outils locaux · Cinq formats · Export par lots et ZIP',
+        detail: '9 outils locaux · Cinq formats · Export par lots et ZIP · Animations propres à chaque opération',
       },
       audioTools: {
         title: 'Outils audio',
         description: 'Vingt-sept opérations locales dans les réglages : conversion, compression, découpe, segmentation, assemblage et mixage, extraction audio d’une vidéo, normalisation LUFS, fondus, vitesse et hauteur, réduction du bruit et suppression des silences, égaliseur, dynamique, canaux et tags. FFmpeg et ffprobe sont nécessaires ; choisissez un fichier ou un dossier pour l’export.',
-        detail: '27 opérations locales · Montage et mixage · FFmpeg et ffprobe',
+        detail: '27 opérations locales · Montage et mixage · FFmpeg et ffprobe · Animations propres à chaque opération',
       },
       pdf: {
         title: 'Outils PDF',
         description: "Accessible dans les réglages. 13 opérations entièrement locales : fusionner, diviser, faire pivoter, recadrer, convertir des images et fichiers Office, convertir en images, exporter le texte, ajouter un filigrane texte ou image, numéroter les pages, chiffrer, supprimer un mot de passe et modifier les métadonnées. Une seule page d’ajout de filigrane réunit texte et image. Choisissez une position unique ou une répétition sur toute la page et réglez la couleur (texte uniquement), la position (placement unique), la taille, l’opacité, la rotation et l’espacement (répétition). Le texte du document reste sélectionnable. L’export avec filigrane conserve la page cible, la position et le zoom des liens internes du PDF.",
-        detail: '13 outils locaux · Fusion dans votre ordre · Rien ne quitte votre Mac',
+        detail: '13 outils locaux · Fusion dans votre ordre · Rien ne quitte votre Mac · Animations propres à chaque opération',
       },
 
       windowPreviews: {

@@ -1,5 +1,7 @@
 # zisla pour macOS
 
+Les tâches d’image, de PDF et d’audio affichent des animations propres à chaque opération : cadenas pour le chiffrement, tampon pour le filigrane, contenu qui se resserre pour la compression et forme d’onde qui évolue pour le montage audio. Les compteurs restent visibles. Réduire les animations affiche une illustration fixe. Depuis la racine du dépôt, exécutez `ZISLA_DEBUG_MOTION=processing make update` pour ouvrir Réglages sur Outils d’image. Chaque page d’opération affiche son animation de traitement. Utilisez la barre latérale des réglages pour passer entre les outils d’image, PDF et audio et voir les 49 animations. Ce mode ne traite aucun fichier. Exécutez `make update` sans la variable pour revenir au fonctionnement normal.
+
 **Français** | [Langues de la documentation](../../README.md)
 
 Ce répertoire contient l'implémentation macOS de zisla. Déplacez le pointeur en haut, au centre de l'écran, pour déployer l'îlot ; éloignez-le pour le masquer. L'application utilise AppKit `NSPanel`, SwiftUI et des services pilotés par les événements, sans fenêtre transparente permanente de zone de déclenchement ni boucle de rendu lorsqu'elle est masquée.

@@ -191,17 +191,17 @@ export const ptBR = createCatalog({
       imageTools: {
         title: 'Ferramentas de imagem',
         description: 'Nove ferramentas locais nos Ajustes: comprimir; converter PNG, JPEG, WebP, AVIF e JPEG XL; redimensionar e recortar; comparar o menor formato; girar e espelhar; marcas d’água; mosaico e desfoque; reconhecer texto e tabelas; remover fundos. Exporte em lote ou em ZIP, com pasta própria em Ajustes → Local de salvamento. Posicione uma marca de texto ou imagem uma vez ou repetida em toda a página e ajuste cor (apenas texto), posição (marca única), tamanho, opacidade, rotação e espaçamento (repetição).',
-        detail: '9 ferramentas locais · Cinco formatos · Exportação em lote e ZIP',
+        detail: '9 ferramentas locais · Cinco formatos · Exportação em lote e ZIP · Animações por operação',
       },
       audioTools: {
         title: 'Ferramentas de áudio',
         description: 'Vinte e sete operações locais nos Ajustes, como converter, comprimir, recortar, dividir, unir e mixar, extrair áudio de vídeo, normalizar LUFS, fades, velocidade e tom, redução de ruído e remoção de silêncio, EQ, dinâmica, canais e tags. Requer FFmpeg e ffprobe; escolha um arquivo ou pasta ao exportar.',
-        detail: '27 operações locais · Edição e mixagem · FFmpeg e ffprobe',
+        detail: '27 operações locais · Edição e mixagem · FFmpeg e ffprobe · Animações por operação',
       },
       pdf: {
         title: 'Ferramentas de PDF',
         description: "Disponível nos Ajustes. 13 operações no próprio Mac: unir, dividir, girar, recortar, converter imagens e arquivos Office, renderizar imagens, extrair texto, adicionar marcas d’água e números de página, criptografar, remover senha e editar metadados. Uma única página de marcas d’água reúne texto e imagens, com posição única ou repetição em toda a página e ajustes de cor (apenas texto), posição (marca única), tamanho, opacidade, rotação e espaçamento (repetição). O texto do documento continua selecionável. A exportação com marca d’água preserva a página de destino, a posição e o zoom dos links internos do PDF.",
-        detail: '13 ferramentas no dispositivo · Una na ordem que quiser · Nada sai do seu Mac',
+        detail: '13 ferramentas no dispositivo · Una na ordem que quiser · Nada sai do seu Mac · Animações por operação',
       },
 
       windowPreviews: {

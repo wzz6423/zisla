@@ -32,6 +32,8 @@ struct PDFToolsModuleView: View {
 
     private let pdfService = PDFProcessingService()
 
+    private var isShowingProcessing: Bool { isProcessing || MediaProcessingDebugState.isActive }
+
     init(model: AppModel, initialOperation: PDFToolOperation = .merge) {
         self.model = model
         _operation = State(initialValue: initialOperation)
@@ -63,6 +65,7 @@ struct PDFToolsModuleView: View {
             symbol: \.symbol,
             detail: \.detail,
             anchor: { .pdfOperation($0) },
+            isDisabled: isProcessing,
             onSelect: { item in
                 if reduceMotion {
                     operation = item
@@ -109,7 +112,7 @@ struct PDFToolsModuleView: View {
                 chooseInputs()
             }
             .buttonStyle(SettingsTintedButtonStyle())
-            .disabled(isProcessing)
+            .disabled(isShowingProcessing)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
@@ -165,6 +168,7 @@ struct PDFToolsModuleView: View {
                 EmptyView()
             }
         }
+        .disabled(isShowingProcessing)
     }
 
     private var pageRangeField: some View {
@@ -174,25 +178,22 @@ struct PDFToolsModuleView: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if isProcessing {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    AppLocalizedText("正在处理…")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                }
+            if isShowingProcessing {
+                MediaProcessingProgressView(activity: .pdf(operation))
             } else if let statusMessage {
                 Text(statusMessage)
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Button(AppLocalization.text(operation.actionTitle)) {
-                startProcessing()
+            if !isShowingProcessing {
+                Button(AppLocalization.text(operation.actionTitle)) {
+                    startProcessing()
+                }
+                .buttonStyle(SettingsTintedButtonStyle())
+                .disabled(inputURLs.isEmpty || !configurationIsValid)
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .buttonStyle(SettingsTintedButtonStyle())
-            .disabled(inputURLs.isEmpty || isProcessing || !configurationIsValid)
-            .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 

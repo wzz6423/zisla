@@ -50,7 +50,7 @@ struct ImageToolsModuleView: View {
                 title: \.title,
                 symbol: \.symbol,
                 anchor: { .imageOperation($0) },
-                isDisabled: isProcessing,
+                isDisabled: store.isProcessing || recognition.isProcessing,
                 onSelect: { operation = $0 }
             )
             .frame(width: 176)
@@ -107,6 +107,8 @@ struct ImageToolsModuleView: View {
 
     private var isProcessing: Bool { store.isProcessing || recognition.isProcessing }
 
+    private var isShowingProcessing: Bool { isProcessing || MediaProcessingDebugState.isActive }
+
     private var usesEditor: Bool { operation == .obscure || (operation == .extract && pending.extractionMode == .lasso) }
 
     private var inputSection: some View {
@@ -131,14 +133,14 @@ struct ImageToolsModuleView: View {
                 }
             }
             .buttonStyle(SettingsTintedButtonStyle())
-            .disabled(isProcessing)
+            .disabled(isShowingProcessing)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025), in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(dropTargeted ? Color.accentColor : Color.clear))
         .onDrop(of: [UTType.fileURL.identifier], delegate: TransferDropDelegate(isTargeted: $dropTargeted) { items in
-            guard !isProcessing else { return }
+            guard !isShowingProcessing else { return }
             store.addInputs(items.compactMap { if case .file(let url) = $0 { url } else { nil } })
         })
     }
@@ -212,7 +214,7 @@ struct ImageToolsModuleView: View {
             }
         }
         .font(.system(size: 12))
-        .disabled(isProcessing)
+        .disabled(isShowingProcessing)
     }
 
     private var options: ImageProcessingOptions {
@@ -228,13 +230,10 @@ struct ImageToolsModuleView: View {
 
     private var actions: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if isProcessing {
-                let completed = recognition.isProcessing ? recognition.completed : store.completed
-                let total = recognition.isProcessing ? recognition.total : store.total
-                if total > 0 {
-                    ProgressView(value: Double(completed), total: Double(total))
-                    Text(AppLocalization.text("正在处理 %ld / %ld", completed, total)).font(.system(size: 12))
-                } else { ProgressView() }
+            if isShowingProcessing {
+                let completed = isProcessing ? (recognition.isProcessing ? recognition.completed : store.completed) : 0
+                let total = isProcessing ? (recognition.isProcessing ? recognition.total : store.total) : 0
+                MediaProcessingProgressView(activity: .image(operation), completed: completed, total: total)
             } else if let message = operation == .recognize ? recognition.message ?? store.message : store.message {
                 Text(message).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
@@ -242,7 +241,7 @@ struct ImageToolsModuleView: View {
                 Spacer()
                 if isProcessing {
                     Button(AppLocalization.text("取消")) { store.cancel(); recognition.cancel() }.buttonStyle(SettingsTintedButtonStyle())
-                } else {
+                } else if !isShowingProcessing {
                     Button(AppLocalization.text("开始处理")) {
                         startProcessing()
                     }

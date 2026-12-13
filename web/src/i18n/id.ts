@@ -133,17 +133,17 @@ export const id = createCatalog({
       imageTools: {
         title: 'Alat Gambar',
         description: 'Sembilan alat lokal di Pengaturan: kompresi; konversi PNG, JPEG, WebP, AVIF, dan JPEG XL; ubah ukuran dan potong; bandingkan format terkecil; putar dan cerminkan; tanda air; mosaik dan buram; kenali teks serta tabel; hapus latar belakang. Ekspor massal atau ZIP, dengan folder tersendiri di Pengaturan → Lokasi Penyimpanan. Tanda air teks atau gambar dapat ditempatkan sekali atau diulang di seluruh halaman, dengan pengaturan warna (hanya teks), posisi (penempatan tunggal), ukuran, opasitas, rotasi, dan jarak (pengulangan).',
-        detail: '9 alat lokal · Lima format · Ekspor massal dan ZIP',
+        detail: '9 alat lokal · Lima format · Ekspor massal dan ZIP · Animasi sesuai operasi',
       },
       audioTools: {
         title: 'Alat audio',
         description: '27 operasi lokal di Pengaturan, termasuk konversi, kompresi, potong, pisah, sambung dan campur, ekstraksi audio dari video, normalisasi LUFS, fade, kecepatan dan nada, pengurangan derau dan penghapusan hening, EQ, dinamika, kanal, serta tag. Memerlukan FFmpeg dan ffprobe; pilih berkas atau folder untuk ekspor.',
-        detail: '27 operasi lokal · Edit dan campur · FFmpeg dan ffprobe',
+        detail: '27 operasi lokal · Edit dan campur · FFmpeg dan ffprobe · Animasi sesuai operasi',
       },
       pdf: {
         title: 'Alat PDF',
         description: "Tersedia di Pengaturan. 13 operasi di perangkat: gabungkan, pisahkan, putar, pangkas, konversi gambar dan Office, render ke gambar, ekstrak teks, tambahkan tanda air dan nomor halaman, enkripsi, hapus kata sandi, dan edit metadata. Teks dan gambar berbagi satu halaman penambahan tanda air untuk penempatan tunggal atau pengulangan di seluruh halaman, dengan pengaturan warna (hanya teks), posisi (penempatan tunggal), ukuran, opasitas, rotasi, dan jarak (pengulangan). Teks dokumen tetap dapat dipilih. Ekspor dengan tanda air mempertahankan halaman tujuan, posisi, dan tingkat zoom tautan internal PDF.",
-        detail: '13 alat di perangkat · Gabungkan sesuai urutan Anda · Tidak ada yang meninggalkan Mac',
+        detail: '13 alat di perangkat · Gabungkan sesuai urutan Anda · Tidak ada yang meninggalkan Mac · Animasi sesuai operasi',
       },
 
       windowPreviews: {

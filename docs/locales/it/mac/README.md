@@ -1,5 +1,7 @@
 # zisla per macOS
 
+Le attività di immagini, PDF e audio mostrano animazioni specifiche: lucchetto che si chiude per la cifratura, timbro per la filigrana, contenuto che si restringe nella compressione e forme d’onda che cambiano nel montaggio audio. I conteggi restano visibili. Riduci movimento mantiene ferma l’illustrazione. Esegui `ZISLA_DEBUG_MOTION=processing make update` dalla radice del repository per aprire Impostazioni con Strumenti immagine selezionato. Ogni pagina dell’operazione mostra la propria animazione di elaborazione. Passa tra gli strumenti immagine, PDF e audio dalla barra laterale per vedere tutte le 49 animazioni. Questa modalità non elabora file. Esegui `make update` senza la variabile per ripristinare il funzionamento normale.
+
 **Italiano** | [English](../../../../mac/README.md) | [简体中文](../../../../mac/README.zh-CN.md) | [Altre lingue](../../README.md)
 
 Questa directory contiene l'implementazione macOS di zisla. Sposta il puntatore al centro della parte superiore dello schermo per espandere l'isola; allontanalo per nasconderla. L'app usa AppKit `NSPanel`, SwiftUI e servizi basati su eventi, senza una finestra trasparente permanente né un ciclo di rendering mentre è nascosta.

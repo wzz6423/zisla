@@ -1,5 +1,7 @@
 # zisla untuk macOS
 
+Tugas gambar, PDF, dan audio menampilkan animasi sesuai operasi: gembok menutup saat enkripsi, stempel untuk tanda air, isi menyusut saat kompresi, dan gelombang berubah saat penyuntingan audio. Jumlah kemajuan tetap terlihat. Kurangi Gerakan membuat ilustrasi diam. Jalankan `ZISLA_DEBUG_MOTION=processing make update` dari akar repositori untuk membuka Pengaturan dengan Alat Gambar dipilih. Setiap halaman operasi menampilkan animasi pemrosesannya. Beralihlah antara alat gambar, PDF, dan audio pada bar samping untuk melihat semua 49 animasi. Mode ini tidak memproses berkas. Jalankan `make update` tanpa variabel untuk kembali ke perilaku normal.
+
 [English](../../../../mac/README.md) | [简体中文](../../../../mac/README.zh-CN.md) | **Bahasa Indonesia** | [Bahasa lain](../../README.md)
 
 Direktori ini berisi implementasi macOS zisla. Arahkan penunjuk ke tengah atas layar untuk membuka pulau; geser menjauh untuk menyembunyikannya. Aplikasi memakai AppKit `NSPanel`, SwiftUI, dan layanan berbasis peristiwa, tanpa jendela transparan permanen untuk area pemicu atau loop frame saat tersembunyi.

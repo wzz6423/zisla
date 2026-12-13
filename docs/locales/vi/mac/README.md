@@ -1,5 +1,7 @@
 # zisla cho macOS
 
+Tác vụ ảnh, PDF và âm thanh hiển thị hoạt ảnh theo thao tác: ổ khóa đóng khi mã hóa, con dấu cho hình mờ, nội dung thu nhỏ khi nén và dạng sóng thay đổi khi chỉnh sửa âm thanh. Bộ đếm tiến độ vẫn hiển thị. Giảm chuyển động giữ hình minh họa đứng yên. Chạy `ZISLA_DEBUG_MOTION=processing make update` từ thư mục gốc kho mã để mở Cài đặt với Công cụ hình ảnh được chọn. Mỗi trang thao tác sẽ hiển thị hoạt ảnh xử lý. Chuyển giữa công cụ ảnh, PDF và âm thanh trên thanh bên để xem đủ 49 hoạt ảnh. Chế độ này không xử lý tệp. Chạy `make update` không kèm biến để trở lại trạng thái bình thường.
+
 [English](../../../../mac/README.md) | [简体中文](../../../../mac/README.zh-CN.md) | **Tiếng Việt** | [Ngôn ngữ khác](../../README.md)
 
 Thư mục này chứa bản macOS của zisla. Đưa con trỏ đến giữa mép trên để mở đảo, đưa ra để ẩn. Ứng dụng dùng AppKit `NSPanel`, SwiftUI và dịch vụ theo sự kiện, không có cửa sổ trong suốt thường trực bắt chuột hoặc vòng khung hình khi ẩn.
