@@ -12,7 +12,7 @@ Swift target, ID gói, thư mục dữ liệu và `zislactl` đều dùng tên z
 
 Hỗ trợ macOS 14 trở lên. macOS 26 dùng Liquid Glass; 14/15 dùng vật liệu hệ thống gốc.
 
-Chọn Thoát ở cuối thanh bên Cài đặt. Số liệu gõ phím và hoạt động bản tin hằng ngày đang chờ sẽ được lưu trước khi đóng. Nếu lưu thất bại, ứng dụng vẫn mở để bạn thử lại.
+Khi mở Cài đặt, một thanh cuộn mảnh xuất hiện nếu nội dung thanh bên vượt quá vùng hiển thị. Thanh cuộn sẽ ẩn khi toàn bộ nội dung vừa với vùng này. Chọn Thoát ở cuối thanh bên Cài đặt. Số liệu gõ phím và hoạt động bản tin hằng ngày đang chờ sẽ được lưu trước khi đóng. Nếu lưu thất bại, ứng dụng vẫn mở để bạn thử lại.
 
 ## Tính năng
 

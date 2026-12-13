@@ -12,7 +12,7 @@ Swift hedefleri, paket kimliği, yerel veri dizini ve `zislactl`, zisla adını 
 
 macOS 14 ve sonrası desteklenir. macOS 26 Liquid Glass kullanır; macOS 14/15 yerel sistem malzemesine döner.
 
-Ayarlar kenar çubuğunun altından Çık’ı seçin. Bekleyen yazma istatistikleri ve Günlük Özet etkinlikleri kapatmadan önce kaydedilir. Kaydetme başarısız olursa yeniden deneyebilmeniz için uygulama açık kalır.
+Ayarlar açıldığında, kenar çubuğunun içeriği görünür alanı aşıyorsa ince bir kaydırma çubuğu görünür. Tüm içerik alana sığıyorsa kaydırma çubuğu gizli kalır. Ayarlar kenar çubuğunun altından Çık’ı seçin. Bekleyen yazma istatistikleri ve Günlük Özet etkinlikleri kapatmadan önce kaydedilir. Kaydetme başarısız olursa yeniden deneyebilmeniz için uygulama açık kalır.
 
 ## Özellikler
 

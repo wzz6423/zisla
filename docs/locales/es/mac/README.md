@@ -12,7 +12,7 @@ Los destinos Swift, el identificador del paquete, el directorio local y `zislact
 
 Se admite macOS 14 y posteriores. macOS 26 usa Liquid Glass; macOS 14/15 recurren al material nativo del sistema.
 
-Elige Salir en la parte inferior de la barra lateral de Ajustes. Las estadísticas de escritura y la actividad del informe diario pendientes se guardan antes de cerrar. Si el guardado falla, la app permanece abierta para que puedas reintentarlo.
+Al abrir Ajustes, aparece una barra de desplazamiento fina si el contenido de la barra lateral supera el área visible. Permanece oculta cuando todo el contenido cabe en ella. Elige Salir en la parte inferior de la barra lateral de Ajustes. Las estadísticas de escritura y la actividad del informe diario pendientes se guardan antes de cerrar. Si el guardado falla, la app permanece abierta para que puedas reintentarlo.
 
 ## Funciones
 

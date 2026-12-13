@@ -473,8 +473,9 @@ test('studio editing shortcuts and mail scrolling guidance are translated, rende
   }
 });
 
-test('settings quit persistence guidance is authored, rendered and documented in every language', () => {
+test('settings sidebar and quit guidance is authored, rendered and documented in every language', () => {
   const englishQuit = english.help.preferences[8];
+  assert.match(englishQuit, /When Settings opens, a thin scrollbar appears.*content exceeds the visible area.*hidden when all sidebar content fits/);
   assert.match(englishQuit, /Choose Quit.*typing statistics and Daily Briefing.*If saving fails, the app stays open/);
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale)?.help?.preferences?.[8];

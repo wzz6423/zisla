@@ -284,15 +284,23 @@ struct SettingsSplitViewTests {
         let split = try fixture.controller()
         let sidebarHost = split.splitViewItems[0].viewController.view
         let scroll = try #require(fixture.descendants(in: sidebarHost).compactMap { $0 as? NSScrollView }.first)
+        let scroller = try #require(scroll.verticalScroller as? ThinScroller)
+        #expect(scroll.scrollerStyle == .legacy)
+        #expect(scroller.knobProportion > 0 && scroller.knobProportion < 1)
+        #expect(!scroller.isHidden && scroller.alphaValue > 0.99,
+                "An overflowing sidebar must show its scrollbar before pointer interaction")
+        let knob = scroller.rect(for: .knob)
+        let hitPoint = scroller.convert(NSPoint(x: knob.midX, y: knob.midY), to: nil)
+        #expect(scroller.testPart(hitPoint) == .knob,
+                "The visible scrollbar must be operable before clicking or scrolling")
         if selection == .keyboardSound {
             let document = try #require(scroll.documentView)
             scroll.contentView.scroll(to: CGPoint(x: 0, y: max(0, document.bounds.height - scroll.contentView.bounds.height)))
             scroll.reflectScrolledClipView(scroll.contentView)
             await fixture.layout()
+            #expect(!scroller.isHidden && scroller.alphaValue > 0.99,
+                    "Scrolling the sidebar must keep its scrollbar visible")
         }
-        let scroller = try #require(scroll.verticalScroller as? ThinScroller)
-        #expect(scroll.scrollerStyle == .overlay)
-        #expect(scroller.knobProportion > 0 && scroller.knobProportion < 1)
         let scrollFrame = scroll.convert(scroll.bounds, to: sidebarHost)
         #expect(abs(sidebarHost.bounds.maxX - scrollFrame.maxX) <= 1,
                 "The sidebar scroll view must flush to the trailing edge without extra gutter whitespace")

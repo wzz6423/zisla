@@ -12,7 +12,7 @@ Swift-Targets, Bundle-ID, lokaler Datenordner und `zislactl` verwenden alle den 
 
 macOS 14 und neuer werden unterstützt. macOS 26 nutzt Liquid Glass; macOS 14/15 greifen auf das native Systemmaterial zurück.
 
-Wählen Sie unten in der Seitenleiste der Einstellungen „Beenden“. Ausstehende Tippstatistiken und Aktivitäten des Tagesberichts werden vor dem Schließen gespeichert. Schlägt das Speichern fehl, bleibt die App für einen erneuten Versuch geöffnet.
+Beim Öffnen der Einstellungen erscheint eine schmale Bildlaufleiste, wenn der Inhalt der Seitenleiste den sichtbaren Bereich überschreitet. Ist der gesamte Inhalt sichtbar, bleibt sie ausgeblendet. Wählen Sie unten in der Seitenleiste der Einstellungen „Beenden“. Ausstehende Tippstatistiken und Aktivitäten des Tagesberichts werden vor dem Schließen gespeichert. Schlägt das Speichern fehl, bleibt die App für einen erneuten Versuch geöffnet.
 
 ## Funktionen
 

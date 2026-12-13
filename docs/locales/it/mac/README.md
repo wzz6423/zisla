@@ -12,7 +12,7 @@ Target Swift, ID del bundle, directory dei dati locali e `zislactl` usano tutti 
 
 Sono supportati macOS 14 e successivi. macOS 26 usa Liquid Glass; macOS 14/15 usano il materiale di sistema nativo.
 
-Scegli Esci in fondo alla barra laterale delle impostazioni. Le statistiche di digitazione e le attività del riepilogo giornaliero in attesa vengono salvate prima della chiusura. Se il salvataggio non riesce, l’app resta aperta per consentire un nuovo tentativo.
+Quando apri le impostazioni, compare una barra di scorrimento sottile se il contenuto della barra laterale supera l’area visibile. Rimane nascosta quando tutto il contenuto rientra nell’area. Scegli Esci in fondo alla barra laterale delle impostazioni. Le statistiche di digitazione e le attività del riepilogo giornaliero in attesa vengono salvate prima della chiusura. Se il salvataggio non riesce, l’app resta aperta per consentire un nuovo tentativo.
 
 ## Funzioni
 

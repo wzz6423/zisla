@@ -12,7 +12,7 @@ Os targets Swift, o identificador do pacote, o diretório de dados locais e `zis
 
 O macOS 14 e versões posteriores são compatíveis. O macOS 26 usa Liquid Glass; o macOS 14/15 usa o material nativo do sistema como alternativa.
 
-Escolha Sair na parte inferior da barra lateral dos Ajustes. As estatísticas de digitação e as atividades do resumo diário pendentes são salvas antes de fechar. Se não for possível salvar, o app permanece aberto para você tentar novamente.
+Ao abrir os ajustes, uma barra de rolagem fina aparece se o conteúdo da barra lateral ultrapassar a área visível. Ela fica oculta quando todo o conteúdo cabe nessa área. Escolha Sair na parte inferior da barra lateral dos Ajustes. As estatísticas de digitação e as atividades do resumo diário pendentes são salvas antes de fechar. Se não for possível salvar, o app permanece aberto para você tentar novamente.
 
 ## Recursos
 

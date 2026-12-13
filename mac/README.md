@@ -10,7 +10,7 @@ Swift targets, the bundle ID, local data directory, and `zislactl` all use the z
 
 macOS 14 and later are supported. macOS 26 uses Liquid Glass; macOS 14/15 fall back to the native system material.
 
-Choose Quit at the bottom of the Settings sidebar. Pending typing statistics and Daily Briefing activity are saved before closing. If saving fails, the app stays open so you can retry.
+When Settings opens, a thin scrollbar appears if the sidebar content exceeds the visible area. It stays hidden when all sidebar content fits. Choose Quit at the bottom of the Settings sidebar. Pending typing statistics and Daily Briefing activity are saved before closing. If saving fails, the app stays open so you can retry.
 
 ## Features
 

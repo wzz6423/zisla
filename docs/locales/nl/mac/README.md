@@ -12,7 +12,7 @@ Swift-targets, bundle-ID, lokale gegevensmap en `zislactl` gebruiken de zisla-id
 
 macOS 14 en later zijn ondersteund. macOS 26 gebruikt Liquid Glass; macOS 14/15 gebruiken het native systeemmateriaal.
 
-Kies Stop onderaan de zijbalk van Instellingen. Openstaande typestatistieken en activiteiten voor het dagoverzicht worden opgeslagen voordat de app sluit. Als het opslaan mislukt, blijft de app open zodat je het opnieuw kunt proberen.
+Bij het openen van Instellingen verschijnt een smalle schuifbalk als de inhoud van de zijbalk buiten het zichtbare gebied valt. De schuifbalk blijft verborgen als alle inhoud in het gebied past. Kies Stop onderaan de zijbalk van Instellingen. Openstaande typestatistieken en activiteiten voor het dagoverzicht worden opgeslagen voordat de app sluit. Als het opslaan mislukt, blijft de app open zodat je het opnieuw kunt proberen.
 
 ## Functies
 

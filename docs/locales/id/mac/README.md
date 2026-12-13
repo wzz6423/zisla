@@ -12,7 +12,7 @@ Target Swift, ID bundle, direktori data lokal, dan `zislactl` memakai pengenal z
 
 macOS 14 dan lebih baru didukung. macOS 26 memakai Liquid Glass; macOS 14/15 memakai material sistem native sebagai alternatif.
 
-Pilih Keluar di bagian bawah bilah samping Pengaturan. Statistik pengetikan dan aktivitas ringkasan harian yang tertunda disimpan sebelum aplikasi ditutup. Jika penyimpanan gagal, aplikasi tetap terbuka agar Anda dapat mencoba lagi.
+Saat Pengaturan dibuka, bilah gulir tipis muncul jika isi bilah samping melebihi area yang terlihat. Bilah gulir tetap tersembunyi jika seluruh isi muat di area tersebut. Pilih Keluar di bagian bawah bilah samping Pengaturan. Statistik pengetikan dan aktivitas ringkasan harian yang tertunda disimpan sebelum aplikasi ditutup. Jika penyimpanan gagal, aplikasi tetap terbuka agar Anda dapat mencoba lagi.
 
 ## Fitur
 

@@ -347,7 +347,7 @@ struct SettingsSidebar: View {
             }
             .coordinateSpace(name: "settings-sidebar-scroll")
             .scrollIndicators(.visible)
-            .thinScrollChrome(visibleWhenScrollable: true, scrollerStyle: .overlay, softensEdges: true)
+            .thinScrollChrome(softensEdges: true)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .environment(\.settingsScrollTopRecedeEnabled, true)
             .backgroundPreferenceValue(SelectionBounds.self) { anchor in

@@ -12,7 +12,7 @@ Les cibles Swift, l'identifiant du paquet, le dossier de données locales et `zi
 
 macOS 14 et versions ultérieures sont pris en charge. macOS 26 utilise Liquid Glass ; macOS 14/15 utilisent le matériau natif du système.
 
-Choisissez Quitter en bas de la barre latérale des réglages. Les statistiques de frappe et les activités du bilan quotidien en attente sont enregistrées avant la fermeture. Si l’enregistrement échoue, l’application reste ouverte pour vous permettre de réessayer.
+À l’ouverture des réglages, une fine barre de défilement apparaît si le contenu de la barre latérale dépasse la zone visible. Elle reste masquée lorsque tout le contenu tient dans cette zone. Choisissez Quitter en bas de la barre latérale des réglages. Les statistiques de frappe et les activités du bilan quotidien en attente sont enregistrées avant la fermeture. Si l’enregistrement échoue, l’application reste ouverte pour vous permettre de réessayer.
 
 ## Fonctionnalités
 
