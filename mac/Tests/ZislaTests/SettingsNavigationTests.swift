@@ -781,6 +781,17 @@ struct SettingsNavigationTests {
         #expect(abs(pastBottom - SettingsScrollTopRecede.defaultMaximumScale) < 0.0001)
     }
 
+    @Test
+    func expandedRowsRecedeWithinBothSidesOfTheDisclosureAtTheBottom() {
+        let scales = stride(from: CGFloat(424), through: 524, by: 1).map { bottom in
+            SettingsScrollTopRecede.scale(minY: bottom - 40, maxY: bottom, viewportHeight: 500, style: .contained)
+        }
+        #expect(scales.first == 1)
+        #expect(zip(scales, scales.dropFirst()).allSatisfy { $0 > $1 })
+        #expect(scales.allSatisfy { $0 > 0 && $0 <= 1 }, "Neither edge of a full-width row may extend beyond the disclosure")
+        #expect(SettingsScrollTopRecede.scale(minY: 0, maxY: 40, viewportHeight: 500, style: .contained) == SettingsScrollTopRecede.scale(minY: 0))
+    }
+
     @Test @MainActor
     func featureSettingsDestinationResolvesOnlyWhenEnabledAndVisible() {
         let cases: [(WritableKeyPath<FeatureSettings, Bool>, SettingsSection, SettingsSearchAnchor)] = [

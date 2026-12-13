@@ -277,7 +277,7 @@ struct AIAccountBalanceProviderStatus: View {
             Text(AppLocalization.string(status.title, language: language))
                 .font(.system(size: 10)).foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: qoderRegion == nil ? .infinity : nil, alignment: .leading)
     }
 }
 

@@ -1239,6 +1239,28 @@ test('independent Antigravity pools and Gemini App credentials are authored and 
   }
 });
 
+test('Qoder regions, single-line credentials and scroll effects are documented in every locale', () => {
+  const baseline = english.help.guides.ai.steps[2];
+  assert.match(baseline, /title, input and actions on one line/);
+  assert.match(baseline, /Global and China independently on the same Qoder row/);
+  assert.match(baseline, /shrink slightly.*Reduce Motion/);
+  for (const locale of siteLocales) {
+    const step = authoredCatalogs.get(locale).help.guides.ai.steps[2];
+    const directory = ['en', 'zh-Hans'].includes(locale) ? '' : `docs/locales/${locale}/`;
+    const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
+    const architecture = locale === 'zh-Hans' ? 'architecture.zh-CN.md' : 'architecture.md';
+    const description = readFileSync(new URL(`../../${directory}${readme}`, import.meta.url), 'utf8')
+      .split('\n\n').find(paragraph => paragraph.length > 50 && step.endsWith(paragraph));
+    assert.ok(description?.includes('Qoder'), `${locale}: explain Qoder selection, credential layout and scroll motion`);
+    if (locale !== 'en') assert.notEqual(step, baseline, `${locale}: authored translation`);
+    assert.equal(site.getSiteContent(locale).help.guides.ai.steps[2], step);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(description)), `${locale}: help rendering`);
+    for (const path of [directory + readme, directory + 'mac/' + readme, directory + 'mac/Docs/' + architecture]) {
+      assert.ok(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8').includes(description), `${path}: layout guidance`);
+    }
+  }
+});
+
 test('current feature descriptions keep meeting, power and application-repair conditions explicit', () => {
   const content = site.getSiteContent('en');
   assert.match(content.showcase.modules.dashboard.caption, /AI work is grouped by application on Home/);
@@ -1554,7 +1576,7 @@ const timedAwakeTerms = {
 test('timed keep awake instructions are authored, rendered and documented in all languages', () => {
   const baseline = english.help.guides['timed-idle-sleep'];
   assert.match(baseline.summary, /Keep the display on and prevent sleep while idle or with the lid closed/);
-  assert.match(baseline.steps[0], /“Timed Keep Awake” is on by default/);
+  assert.match(baseline.steps[0], /“Toolbox”.*“Timed Keep Awake”.*no separate switch/);
   for (const locale of siteLocales) {
     const guide = authoredCatalogs.get(locale)?.help?.guides?.['timed-idle-sleep'];
     assert.ok(guide, locale);
@@ -1568,8 +1590,8 @@ test('timed keep awake instructions are authored, rendered and documented in all
     const [enable, start, cancel] = guide.steps;
     const [lid, authorization] = timedAwakeTerms[locale];
     assert.equal(guide.title, timedKeepAwake, `${locale}: guide uses the app's timed keep-awake name`);
-    assert.ok(enable.includes(toolbox) && enable.indexOf(toolbox) < enable.indexOf(guide.title),
-      `${locale}: explain the Toolbox prerequisite before the timed switch`);
+    assert.ok(enable.includes(toolbox) && enable.includes(guide.title),
+      `${locale}: explain the Toolbox prerequisite without a separate timed switch`);
     assert.ok(start.includes(guide.title), `${locale}: the Toolbox button uses the same name`);
     assert.ok(cancel.includes(keepDisplayAwake) && cancel.includes('×'),
       `${locale}: explain how to end a timer that outlives Keep Display Awake`);
@@ -1610,7 +1632,7 @@ test('timed idle sleep guidance distinguishes expiry from app exit', () => {
 
 test('timed keep awake homepage intro is authored and rendered in all languages', () => {
   const englishCaption = english.showcase.modules.toolbox.caption;
-  assert.match(englishCaption, /Timed Keep Awake is on by default/);
+  assert.match(englishCaption, /Timed Keep Awake is included in Toolbox without a separate switch/);
   assert.match(englishCaption, /keep the display on and prevent sleep while idle or with the lid closed/);
   assert.match(englishCaption, /The default is 30 minutes/);
   assert.match(englishCaption, /time left or cancel early/);

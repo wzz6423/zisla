@@ -1,10 +1,78 @@
-import Foundation
+import AppKit
+import SwiftUI
 import Testing
+import ZislaCore
 import ZislaKit
 @testable import Zisla
 
 @MainActor
+@Suite(.serialized)
 struct AIAccountBalanceCookieInputTests {
+    @Test(arguments: AppLanguage.allCases)
+    func websiteTitleAndActionsFitOneLineWithoutClipping(language: AppLanguage) async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let previousLanguage = UserDefaults.standard.object(forKey: AppLocalization.defaultsKey)
+        UserDefaults.standard.set(language.rawValue, forKey: AppLocalization.defaultsKey)
+        defer { UserDefaults.standard.set(previousLanguage, forKey: AppLocalization.defaultsKey) }
+        for website in [AIAccountBalanceWebsite.qoder, .qoderChina, .geminiApp] {
+            let input = AIAccountBalanceCookieInputModel(website: website, importCookie: { _ in }, saveCookie: { _, _, _ in })
+            let row = AIAccountBalanceCookieInput(input: input, didChange: {})
+                .environment(\.locale, language.locale)
+                .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
+                .frame(width: 680)
+            let host = NSHostingView(rootView: row)
+            host.sizingOptions = []
+            let window = NSWindow(contentRect: CGRect(x: -100_000, y: -100_000, width: 680, height: 80),
+                                  styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            defer { window.contentView = nil; window.close() }
+            for _ in 0..<5 {
+                host.layoutSubtreeIfNeeded()
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            }
+            let objects = accessibilityObjects(host)
+            let labels = [website.title, "从默认浏览器导入", "保存", "清除"].map { AppLocalization.string($0, language: language) }
+            let frames = try labels.map { label in
+                let element = try #require(objects.first { object in
+                    ["accessibilityLabel", "accessibilityValue", "accessibilityTitle"].contains {
+                        value(object, $0) as? String == label
+                    }
+                } as? any NSAccessibilityElementProtocol, "Missing credential control: \(label)")
+                return element.accessibilityFrame()
+            }
+            let bounds = window.convertToScreen(host.convert(host.bounds, to: nil))
+            let field = try #require(objects.first { value($0, "accessibilityRole") as? String == NSAccessibility.Role.textField.rawValue }
+                as? any NSAccessibilityElementProtocol, "Missing secure cookie input")
+            let fieldFrame = field.accessibilityFrame()
+            #expect(fieldFrame.width >= 24, "The cookie input must retain usable width")
+            for frame in frames + [fieldFrame] {
+                #expect(frame.width > 0 && bounds.insetBy(dx: -1, dy: -1).contains(frame))
+                #expect(abs(frame.midY - frames[0].midY) < 3, "The website title and all actions must share one line")
+            }
+            let titleWidth = NSAttributedString(string: labels[0], attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium)]).size().width
+            #expect(frames[0].width >= titleWidth - 1, "The complete website title must remain visible")
+            #expect(!window.isVisible)
+        }
+    }
+
+    @Test func credentialScrollEffectChangesEdgeRenderingAndHonorsReducedMotion() async throws {
+        let active = try await renderCookieRow(scrolling: true, reduceMotion: false)
+        let inactive = try await renderCookieRow(scrolling: false, reduceMotion: false)
+        #expect(active != inactive, "Expanded credential rows must respond to the settings viewport edge")
+        let reduced = try await renderCookieRow(scrolling: true, reduceMotion: true)
+        let reducedReference = try await renderCookieRow(scrolling: false, reduceMotion: true)
+        #expect(reduced == reducedReference, "Reduced motion must disable the credential scroll effect")
+    }
+
+    @Test func credentialTitlesArePlainAndDoNotConstrainTheGeminiAccount() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let source = try String(contentsOf: root.appendingPathComponent("Sources/Zisla/AIAccountBalanceCookieInput.swift"), encoding: .utf8)
+        #expect(source.contains(".buttonStyle(.plain)"))
+        #expect(!source.contains(".frame(width: 100"))
+        #expect(!source.contains("请在默认浏览器登录 Gemini App 使用的同一 Google 账号"))
+    }
     @Test func failedImportRetainsManualInputAndDoesNotRefreshOrExposeDependencyDetails() async {
         let input = AIAccountBalanceCookieInputModel(website: .qoder, importCookie: { _ in
             throw AIAccountBalanceBrowserCookieError.accessFailed
@@ -107,6 +175,44 @@ struct AIAccountBalanceCookieInputTests {
         let reopenedAgain = AIAccountBalanceCookieInput(input: try #require(inputs[.qoder]), didChange: {})
         #expect(reopenedAgain.input === original)
         #expect(reopenedAgain.input.statusKey == reopened.input.statusKey)
+    }
+
+    private func value(_ object: NSObject, _ key: String) -> Any? {
+        object.responds(to: NSSelectorFromString(key)) ? object.value(forKey: key) : nil
+    }
+
+    private func accessibilityObjects(_ object: NSObject) -> [NSObject] {
+        [object] + (value(object, "accessibilityChildren") as? [NSObject] ?? []).flatMap(accessibilityObjects)
+    }
+
+    private func renderCookieRow(scrolling: Bool, reduceMotion: Bool) async throws -> Data {
+        let input = AIAccountBalanceCookieInputModel(website: .qoder, importCookie: { _ in }, saveCookie: { _, _, _ in })
+        let host = NSHostingView(rootView: ScrollView {
+            VStack(spacing: 0) {
+                AIAccountBalanceCookieInput(input: input, didChange: {})
+                Color.clear.frame(height: 400)
+            }
+            .padding(.horizontal, 20)
+            .environment(\.settingsScrollTopRecede, scrolling ? .contained : nil)
+        }
+        .frame(width: 680, height: 200)
+        .background(.white)
+        .environment(\.colorScheme, .light)
+        .environment(\._accessibilityReduceMotion, reduceMotion))
+        host.sizingOptions = []
+        let window = NSWindow(contentRect: CGRect(x: -100_000, y: -100_000, width: 680, height: 200),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        for _ in 0..<16 {
+            host.layoutSubtreeIfNeeded()
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+        let image = try #require(bitmap.cgImage)
+        return try #require(image.dataProvider?.data) as Data
     }
 }
 

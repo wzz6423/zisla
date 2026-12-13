@@ -354,7 +354,7 @@ struct SettingsSidebar: View {
             .scrollIndicators(.visible)
             .thinScrollChrome(visibleWhenScrollable: true, scrollerStyle: .overlay, softensEdges: true)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .environment(\.settingsScrollTopRecedeEnabled, true)
+            .environment(\.settingsScrollTopRecede, .standard)
             .backgroundPreferenceValue(SelectionBounds.self) { anchor in
                 if raised, let anchor {
                     GeometryReader { geometry in

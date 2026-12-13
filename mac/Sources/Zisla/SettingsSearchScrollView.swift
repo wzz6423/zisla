@@ -6,8 +6,8 @@ private struct SettingsSearchTargetKey: EnvironmentKey {
     static let defaultValue: SettingsSearchAnchor? = nil
 }
 
-private struct SettingsScrollTopRecedeEnabledKey: EnvironmentKey {
-    static let defaultValue = false
+private struct SettingsScrollTopRecedeKey: EnvironmentKey {
+    static let defaultValue: SettingsScrollTopRecede? = nil
 }
 
 extension EnvironmentValues {
@@ -16,13 +16,15 @@ extension EnvironmentValues {
         set { self[SettingsSearchTargetKey.self] = newValue }
     }
 
-    var settingsScrollTopRecedeEnabled: Bool {
-        get { self[SettingsScrollTopRecedeEnabledKey.self] }
-        set { self[SettingsScrollTopRecedeEnabledKey.self] = newValue }
+    var settingsScrollTopRecede: SettingsScrollTopRecede? {
+        get { self[SettingsScrollTopRecedeKey.self] }
+        set { self[SettingsScrollTopRecedeKey.self] = newValue }
     }
 }
 
-enum SettingsScrollTopRecede {
+enum SettingsScrollTopRecede: Sendable {
+    case standard, contained
+
     static let coordinateSpaceName = "settings-scroll-viewport"
     static let defaultTopZone: CGFloat = 76
     static let defaultBottomZone: CGFloat = 76
@@ -44,8 +46,7 @@ enum SettingsScrollTopRecede {
             topZone: topZone,
             bottomZone: 0,
             exitMargin: exitMargin,
-            minimumScale: minimumScale,
-            maximumScale: 1
+            minimumScale: minimumScale
         )
     }
 
@@ -57,7 +58,7 @@ enum SettingsScrollTopRecede {
         bottomZone: CGFloat = defaultBottomZone,
         exitMargin: CGFloat = defaultExitMargin,
         minimumScale: CGFloat = defaultMinimumScale,
-        maximumScale: CGFloat = defaultMaximumScale
+        style: Self = .standard
     ) -> CGFloat {
         if topZone > 0, minY < topZone {
             let span = max(1, topZone + exitMargin)
@@ -71,7 +72,9 @@ enum SettingsScrollTopRecede {
                 let span = max(1, bottomZone + exitMargin)
                 let progress = min(1, max(0, (maxY - bottomStart) / span))
                 let eased = progress * progress
-                return 1 + (maximumScale - 1) * eased
+                // Disclosure groups clip their contents to the unscaled row width.
+                let delta = (defaultMaximumScale - 1) * eased
+                return style == .contained ? 1 - delta : 1 + delta
             }
         }
         return 1
@@ -83,13 +86,12 @@ private struct SettingsScrollTopRecedeModifier: ViewModifier {
     let bottomZone: CGFloat
     let exitMargin: CGFloat
     let anchor: UnitPoint
-    @Environment(\.settingsScrollTopRecedeEnabled) private var isEnabled
+    @Environment(\.settingsScrollTopRecede) private var style
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        let active = isEnabled && !reduceMotion
-        if active {
+        if let style, !reduceMotion {
             let zone = topZone
             let bottom = bottomZone
             let margin = exitMargin
@@ -103,7 +105,8 @@ private struct SettingsScrollTopRecedeModifier: ViewModifier {
                     viewportHeight: viewportHeight,
                     topZone: zone,
                     bottomZone: bottom,
-                    exitMargin: margin
+                    exitMargin: margin,
+                    style: style
                 )
                 return effect.scaleEffect(factor, anchor: scaleAnchor)
             }

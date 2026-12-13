@@ -7,6 +7,33 @@ import Testing
 struct AIAccountBalanceServiceTests {
     private let now = Date(timeIntervalSince1970: 1_910_000_000)
 
+    @Test func credentialPreflightSeparatesRegionsAndSourcesWithoutSendingQuotaRequests() async {
+        BalanceURLProtocol.configure([:])
+        let service = makeService(credentials: { provider, _, region in
+            if provider == .coder { return region == .china ? .init(token: "fixture-cn") : nil }
+            if provider == .zed { throw AIAccountBalanceError.credentialsUnavailable }
+            return .init(token: "fixture-native")
+        })
+        let rows = await service.credentialStatuses(for: [.coder, .gemini, .zed, .delta])
+        #expect(rows.first { $0.qoderRegion == .china }?.status == .available)
+        #expect(rows.first { $0.qoderRegion == .global }?.status == .additionalCredentialsRequired)
+        #expect(rows.first { $0.providers.contains(.gemini) && $0.quotaGroup == "cli" }?.status == .available)
+        #expect(rows.first { $0.providers.contains(.gemini) && $0.quotaGroup == "app" }?.status != .available)
+        #expect(rows.first { $0.providers.contains(.zed) }?.status == .credentialsUnavailable)
+        #expect(rows.first { $0.providers.contains(.delta) }?.status == .queryUnsupported)
+        #expect(BalanceURLProtocol.requests.isEmpty)
+    }
+
+    @Test(arguments: ["SID=fixture", "unrelated=fixture", "SID=fixture\r\nHeader: injected"])
+    func geminiAppCredentialPreflightValidatesTheSelectedCookie(cookie: String) async {
+        BalanceURLProtocol.configure([:])
+        let service = makeService(credentials: { _, _, _ in nil }, geminiAppCookie: { cookie })
+        let rows = await service.credentialStatuses(for: [.gemini])
+        #expect(rows.first { $0.quotaGroup == "app" }?.status == (cookie == "SID=fixture" ? .available : .credentialsUnavailable))
+        #expect(rows.first { $0.quotaGroup == "cli" }?.status == .notSignedIn)
+        #expect(BalanceURLProtocol.requests.isEmpty)
+    }
+
     @Test(arguments: [AIProvider?.none, .codex, .gpt])
     func sharedAliasesUseInstalledBrandWithoutChangingQuotaOrExplicitSelections(installedProvider: AIProvider?) async throws {
         BalanceURLProtocol.configure(["/backend-api/wham/usage": (0..<3).map { _ in
