@@ -16,6 +16,8 @@
 
 デバッグビルドでは、`ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` が AI、利用枠、ダウンロードの模擬アクティビティを注入します。詳細な利用枠の数値には `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` を使用します。`make run` と `make update` はデバッグビルドにのみこの環境変数を渡します。 `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` を使用すると、同じ登場・退場アニメーションを各段階の間に一時停止を挟んで繰り返します。`ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` と併用すると、利用枠の数値も表示されます。このアニメーションは macOS の「視差効果を減らす」設定を変更しません。
 
+`ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` を実行すると、ノッチモードまたはカメラ位置でダウンロードの進捗を模擬表示できます。進捗線は左端から時計回りに 4 秒で一周し、満タンの状態を 1 秒間表示してから繰り返します。`make update` でプレビューを終了します。
+
 ## ウィンドウ
 
 メインアイランドは一つの `.borderless + .nonactivatingPanel` を使います。

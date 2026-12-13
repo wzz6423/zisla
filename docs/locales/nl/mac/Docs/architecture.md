@@ -16,6 +16,8 @@ Zet in Instellingen → Meldingen en welzijn ‘Toon eiland in rust’ aan om tu
 
 In debugbuilds voegt `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` gesimuleerde AI-activiteit, quota en downloads toe. Gebruik `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` voor gedetailleerde quotawaarden. `make run` en `make update` geven deze omgevingsvariabele alleen aan debugbuilds door. Gebruik `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` om dezelfde in- en uitbeweging te herhalen, met een pauze tussen de fasen. Combineer dit met `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` om quotawaarden te tonen. Deze animatie verandert de macOS-instelling voor minder beweging niet.
 
+Voer `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` uit om een download te simuleren in de notchmodus of op de camerapositie. De voortgangslijn begint links en volgt de omtrek in 4 seconden met de klok mee. De volledige omtrek blijft 1 seconde zichtbaar, waarna de cyclus opnieuw begint. Voer `make update` uit om het voorbeeld te sluiten.
+
 ## Venster
 
 Het hoofdeiland heeft één `.borderless + .nonactivatingPanel`:

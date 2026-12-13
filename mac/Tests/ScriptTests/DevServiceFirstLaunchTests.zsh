@@ -3,7 +3,7 @@ set -euo pipefail
 unset ZISLA_FRESH_START ZISLA_DEBUG_BUNDLE_ID CFFIXED_USER_HOME ZISLA_DEBUG_AI_MODEL_USAGE ZISLA_DEBUG_AI_ACCOUNT_BALANCE ZISLA_DEBUG_SHOW_CHARGE_TO_FULL ZISLA_DEBUG_IGNORE_KEYBOARD_STATS ZISLA_DEBUG_RECOMMENDED_TOOL_ERRORS
 unset ZISLA_DEBUG_PET_ROTATION_SECONDS
 unset ZISLA_DEBUG_USER_CARE_SECONDS
-unset ZISLA_DEBUG_COLLAPSED_BUBBLES ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP
+unset ZISLA_DEBUG_COLLAPSED_BUBBLES ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP ZISLA_DEBUG_DOWNLOAD_PROGRESS
 unset ZISLA_DEBUG_MOTION
 
 MAC_ROOT="${0:A:h:h:h}"
@@ -76,6 +76,9 @@ if "TEST_EXPECT_COLLAPSED_BUBBLES" in os.environ:
 if "TEST_EXPECT_BUBBLE_LOOP" in os.environ:
     expected_loop = os.environ["TEST_EXPECT_BUBBLE_LOOP"] or None
     assert agent["EnvironmentVariables"].get("ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP") == expected_loop, "Only an explicitly enabled debug bubble loop must reach launchd"
+if "TEST_EXPECT_DOWNLOAD_PROGRESS" in os.environ:
+    expected_progress = os.environ["TEST_EXPECT_DOWNLOAD_PROGRESS"] or None
+    assert agent["EnvironmentVariables"].get("ZISLA_DEBUG_DOWNLOAD_PROGRESS") == expected_progress, "Only the requested debug launch should preview download progress"
 if "TEST_EXPECT_PET_ROTATION" in os.environ:
     expected_interval = os.environ["TEST_EXPECT_PET_ROTATION"] or None
     assert agent["EnvironmentVariables"].get("ZISLA_DEBUG_PET_ROTATION_SECONDS") == expected_interval, "Pet rotation seconds must reach launchd and clear on the next normal launch"
@@ -216,6 +219,17 @@ expect_fixture_launch TEST_EXPECT_USER_CARE "update clears the care preview inte
 
 expect_fixture_launch TEST_EXPECT_BUBBLE_LOOP "release ignores the debug bubble loop" '' \
   env -u MAKEFLAGS -u MFLAGS ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make -C "$TEST_ROOT" release
+
+expect_fixture_launch TEST_EXPECT_DOWNLOAD_PROGRESS "run previews download progress" 1 \
+  env -u MAKEFLAGS -u MFLAGS ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make -C "$TEST_ROOT" run
+expect_fixture_launch TEST_EXPECT_DOWNLOAD_PROGRESS "update clears the download preview" '' \
+  env -u MAKEFLAGS -u MFLAGS make -C "$TEST_ROOT" update
+expect_fixture_launch TEST_EXPECT_DOWNLOAD_PROGRESS "update accepts the download preview from make" 1 \
+  env -u MAKEFLAGS -u MFLAGS make -C "$TEST_ROOT" update ZISLA_DEBUG_DOWNLOAD_PROGRESS=1
+expect_fixture_launch TEST_EXPECT_DOWNLOAD_PROGRESS "update ignores invalid download previews" '' \
+  env -u MAKEFLAGS -u MFLAGS ZISLA_DEBUG_DOWNLOAD_PROGRESS=true make -C "$TEST_ROOT" update
+expect_fixture_launch TEST_EXPECT_DOWNLOAD_PROGRESS "release ignores the download preview" '' \
+  env -u MAKEFLAGS -u MFLAGS ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make -C "$TEST_ROOT" release
 
 for target in run update; do
   expect_fixture_launch TEST_EXPECT_BUBBLE_LOOP "$target forwards the debug bubble loop" '1' \

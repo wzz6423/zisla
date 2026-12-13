@@ -16,6 +16,8 @@
 
 في إصدارات التصحيح، يضيف `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` نشاطًا محاكى للذكاء الاصطناعي والحصص والتنزيلات. استخدم `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` لعرض قيم الحصص المفصلة. يمرر `make run` و`make update` متغير البيئة هذا إلى إصدارات التصحيح فقط. استخدم `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` لتكرار مسار الظهور والاختفاء نفسه مع توقف مؤقت بين المرحلتين. يمكنك استخدامه مع `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` لعرض قيم الحصص. لا تغيّر هذه الحركة إعداد تقليل الحركة في macOS.
 
+شغّل `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` لمعاينة تنزيل تجريبي في وضع النتوء أو عند موضع الكاميرا. يبدأ خط التقدم من اليسار ويدور مع عقارب الساعة حول الإطار خلال 4 ثوانٍ. يبقى الإطار مكتملًا لمدة ثانية واحدة ثم تتكرر الدورة. شغّل `make update` لإنهاء المعاينة.
+
 ## النافذة
 
 تحتفظ الجزيرة الأساسية بلوحة واحدة `.borderless + .nonactivatingPanel`:

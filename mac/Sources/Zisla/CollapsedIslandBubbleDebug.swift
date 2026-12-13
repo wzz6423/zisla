@@ -3,6 +3,8 @@ import ZislaCore
 import ZislaKit
 
 enum CollapsedIslandBubbleDebug {
+    static let downloadMode = "download"
+
     static let mode: String? = {
         #if DEBUG
             enabledMode(environment: ProcessInfo.processInfo.environment, isDebugBuild: true)
@@ -21,19 +23,22 @@ enum CollapsedIslandBubbleDebug {
 
     static func loopEnabled(environment: [String: String], isDebugBuild: Bool) -> Bool {
         isDebugBuild && environment["ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP"] == "1"
+            && enabledMode(environment: environment, isDebugBuild: isDebugBuild) != downloadMode
     }
 
     static func enabledMode(environment: [String: String], isDebugBuild: Bool) -> String? {
-        guard isDebugBuild, let mode = environment["ZISLA_DEBUG_COLLAPSED_BUBBLES"],
+        guard isDebugBuild else { return nil }
+        if environment["ZISLA_DEBUG_DOWNLOAD_PROGRESS"] == "1" { return downloadMode }
+        guard let mode = environment["ZISLA_DEBUG_COLLAPSED_BUBBLES"],
               mode == "1" || mode == "detailed" else { return nil }
         return mode
     }
 
-    static func settings(_ original: FeatureSettings) -> FeatureSettings {
+    static func settings(_ original: FeatureSettings, mode: String? = Self.mode) -> FeatureSettings {
         guard mode != nil || loops else { return original }
         var settings = original
         settings.collapsedIslandBubblesEnabled = true
-        if loops { settings.sideNoticesEnabled = true }
+        if loops || mode == downloadMode { settings.sideNoticesEnabled = true }
         settings.aiAccountBalanceCompactStyle = mode == "detailed" ? .detailed : .compact
         return settings
     }
@@ -41,8 +46,15 @@ enum CollapsedIslandBubbleDebug {
     static func notices(_ original: [IslandNotice], settings: FeatureSettings, showBubbles: Bool = true,
                         mode: String? = Self.mode, loops: Bool = Self.loops) -> [IslandNotice] {
         guard (mode != nil || loops), CollapsedIslandBubbles.isEnabled(in: settings) else { return original }
-        let notices = loops ? CollapsedIslandBubbles.mainNotices(from: original, settings: settings) : original
+        let notices = loops || mode == downloadMode ? CollapsedIslandBubbles.mainNotices(from: original, settings: settings) : original
+        if mode == downloadMode { return showBubbles ? notices + [downloadPreview] : notices }
         return notices + [aiActivity] + (showBubbles ? samples : [])
+    }
+
+    static let downloadPreview = IslandNotice(id: "video-download-debug-progress", title: AppLocalization.text("下载"))
+
+    static func downloadProgress(elapsed: TimeInterval) -> Double {
+        min(1, max(0, elapsed).truncatingRemainder(dividingBy: 5) / 4)
     }
 
     static let quotaNotice = IslandNotice(

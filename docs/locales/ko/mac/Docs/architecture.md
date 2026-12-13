@@ -16,6 +16,8 @@
 
 디버그 빌드에서 `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run`은 AI, 할당량, 다운로드의 모의 활동을 주입합니다. 자세한 할당량 수치를 보려면 `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update`를 사용합니다. `make run`과 `make update`는 디버그 빌드에만 이 환경 변수를 전달합니다. `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update`를 사용하면 같은 진입 및 퇴장 동작을 단계 사이에 잠시 멈추며 반복합니다. `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed`와 함께 사용하면 할당량 수치도 표시됩니다. 이 애니메이션은 macOS ‘동작 줄이기’ 설정을 변경하지 않습니다.
 
+`ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update`를 실행하면 노치 모드 또는 카메라 위치에서 모의 다운로드를 미리 볼 수 있습니다. 진행 표시선이 왼쪽에서 시작해 시계 방향으로 4초 동안 한 바퀴를 돌고, 가득 찬 상태로 1초간 머문 뒤 반복됩니다. `make update`를 실행하면 미리보기가 종료됩니다.
+
 ## 창
 
 주 아일랜드는 하나의 `.borderless + .nonactivatingPanel`입니다.

@@ -16,6 +16,8 @@ En Ajustes → Notificaciones y bienestar, activa «Mostrar la isla cuando está
 
 En versiones de depuración, `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` inyecta actividad simulada de IA, cuotas y descargas. Usa `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` para ver los valores detallados de las cuotas. `make run` y `make update` pasan esta variable de entorno solo a las versiones de depuración. Usa `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` para repetir la misma secuencia de entrada y salida, con una pausa entre fases. Puedes combinarlo con `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` para mostrar los valores de las cuotas. Esta animación no cambia el ajuste Reducir movimiento de macOS.
 
+Ejecuta `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` para simular una descarga en el modo de muesca o en la posición de la cámara. La línea de progreso parte de la izquierda y recorre el contorno en sentido horario en 4 segundos. El contorno permanece completo durante 1 segundo y el ciclo se repite. Ejecuta `make update` para cerrar la vista previa.
+
 ## Ventana
 
 La isla principal mantiene un único `.borderless + .nonactivatingPanel`:

@@ -16,6 +16,8 @@ In Settings → Notifications and Wellbeing, turn on “Show Island When Idle”
 
 In debug builds, `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` injects synthetic AI, quota and download activity. Use `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` for detailed quota values. `make run` and `make update` forward this environment variable only for debug builds. Use `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` to repeat the same entrance and exit sequence with a pause between phases. Combine it with `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` to show quota values. The animation does not change the macOS Reduce Motion setting.
 
+Run `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` to preview a simulated download at the notch or camera position. The outline fills clockwise from the left in four seconds, stays full for one second, then repeats. Run `make update` to end the preview.
+
 ## Window
 
 The main island keeps one `.borderless + .nonactivatingPanel`:

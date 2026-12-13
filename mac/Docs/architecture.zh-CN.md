@@ -16,6 +16,8 @@
 
 调试版中，`ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` 注入模拟 AI、额度和下载活动。使用 `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` 查看详细额度数值。`make run` 和 `make update` 仅向调试版传递此环境变量。 使用 `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` 可循环播放相同的进场和退场动效，并在两个阶段之间暂停。可同时设置 `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` 来显示额度数值。此动效不会更改 macOS「减少动态效果」设置。
 
+运行 `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update`，在刘海模式或摄像头位置预览模拟下载。进度线从左侧起步，顺时针走完一圈用时 4 秒，满圈停留 1 秒后重复。运行 `make update` 退出预览。
+
 ## 窗口
 
 主岛只保留一个 `.borderless + .nonactivatingPanel`：
