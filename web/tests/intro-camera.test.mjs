@@ -26,6 +26,7 @@ const createScene = (height, t) => {
         domElement = {};
         setSize() {}
         setPixelRatio() {}
+        render() {}
       },
     },
     window,
