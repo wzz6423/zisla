@@ -62,7 +62,7 @@ struct ChinaWeatherAlertServiceTests {
         let alert = try #require(alerts.first)
         #expect(alert.severity == .extreme)
         #expect(alert.summary == "西安市暴雨红色预警")
-        #expect(alert.source == "中国天气网（中国气象局）")
+        #expect(alert.source == AppLocalization.text("中国天气网（中国气象局）"))
         #expect(alert.expiresAt == nil)
         #expect(alert.detailsURL.absoluteString.contains("20260724090000001.html"))
     }
