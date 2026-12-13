@@ -158,7 +158,7 @@ extension View {
         anchor: UnitPoint = .center
     ) -> some View {
         modifier(SettingsScrollTopRecedeModifier(topZone: topZone, bottomZone: bottomZone, exitMargin: exitMargin,
-                                                scaleRange: scaleRange, anchor: anchor))
+                                                 scaleRange: scaleRange, anchor: anchor))
     }
 }
 
