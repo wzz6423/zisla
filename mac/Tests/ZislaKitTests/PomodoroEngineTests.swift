@@ -338,6 +338,60 @@ struct PomodoroServiceTests {
     }
 
     @Test
+    func simultaneousCountdownChangesPublishOneConsistentSnapshotPerBatch() throws {
+        let suite = "PomodoroServiceTests.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var now = Date(timeIntervalSince1970: 10_000)
+        var completed: [String] = []
+        var sounds = 0
+        let service = PomodoroService(
+            notificationRequestHandler: { completed.append($0.content.title) }, defaults: defaults,
+            completionSoundHandler: { sounds += 1 }, language: { .english }, now: { now }
+        )
+        defer { service.stop() }
+        let expiring = service.addCountdown(name: "Toast", duration: 2)
+        let first = service.addCountdown(name: "Tea", duration: 3)
+        let later = service.addCountdown(name: "Meeting", duration: 20)
+        let second = service.addCountdown(name: "Coffee", duration: 3)
+        for id in [first, later, second] { service.toggleCountdown(id: id) }
+        let group = try #require(service.countdownNotices(for: .left).first?.metadata?["timerIDs"])
+            .components(separatedBy: ",")
+        service.toggleCountdown(id: expiring)
+        var snapshots: [[CountdownTimer]] = []
+        let observation = service.$countdowns.dropFirst().sink { snapshots.append($0) }
+        defer { observation.cancel() }
+
+        now += 0.25
+        service.tick()
+        #expect(snapshots.isEmpty)
+        now += 0.75
+        service.tick()
+        #expect(snapshots.count == 1)
+        #expect(snapshots.last?.map(\.displayClock) == ["00:01", "00:02", "00:19", "00:02"])
+
+        for phase in [PomodoroPhase.paused, .running] {
+            snapshots.removeAll()
+            now += 1
+            service.toggleCountdownGroup(group)
+            #expect(snapshots.count == 1)
+            #expect(snapshots.last?.map(\.engine.phase) == [phase, .running, phase])
+            #expect(snapshots.last?.map(\.displayClock) == ["00:01", phase == .paused ? "00:18" : "00:17", "00:01"])
+            #expect(completed == ["Toast"] && sounds == 1)
+        }
+
+        snapshots.removeAll()
+        now += 1
+        service.toggleCountdownGroup(group)
+        service.tick()
+        service.tick()
+        #expect(snapshots.count == 1)
+        #expect(snapshots.last?.map(\.id) == [later])
+        #expect(snapshots.last?.first?.displayClock == "00:16")
+        #expect(completed == ["Toast", "Tea", "Coffee"] && sounds == 3)
+    }
+
+    @Test
     func refreshDisplayPublishesOnlyWhenClockTextChanges() {
         let suiteName = "PomodoroServiceTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
