@@ -53,6 +53,10 @@
 
 **2026-09 取证。** `startsAndStopsInstalledBackgroundSoundIfAvailable()` 实际启动音频，历史上在并行全量测试中触发 `player did not see an IO cycle`、进程 signal 6，单跑则能过。精确隔离该用例能判断是音频集成路径造成的失败；跳过不是修复，也不算全量通过。全局 `--no-parallel` 当时会卡在 Codex rollout 用例中，不宜作为替代。
 
+## zisla-typing-stats-retry-backoff
+
+[打字统计模型](../mac/Sources/KeyboardKit/TypingStatsModel.swift) 在等待数据库写入时仍能接收新按键。检查重试间隔时，用 [可控等待和写入暂停点](../mac/Tests/ZislaTests/TypingStatsModelTests.swift) 在首批写入期间追加不同键码，再让写入失败。直接断言下次调度的延迟，能稳定区分普通保存的 750 毫秒与首次重试的 2 秒。主动保存会取消等待，恢复后用临时 SQLite 核对两次输入各计一次。
+
 ## zisla-visual-effect-candidate-grid
 
 观感迭代连续两次不对时，用隔离探针生成有标签的候选拼图；在同一底图上并排比较格子尺寸、缩放和混合参数，由开发者选择目标。历史反例：与原图混合 50% 后文字仍可读，而固定缩放在大格上几乎无效。接近预期观感不等于满足隐私遮挡要求。
