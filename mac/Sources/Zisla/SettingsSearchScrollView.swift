@@ -1,4 +1,5 @@
 import SwiftUI
+import ZislaCore
 import ZislaKit
 
 private struct SettingsSearchTargetKey: EnvironmentKey {
@@ -85,18 +86,18 @@ private struct SettingsScrollTopRecedeModifier: ViewModifier {
     @Environment(\.settingsScrollTopRecedeEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @ViewBuilder
     func body(content: Content) -> some View {
         let active = isEnabled && !reduceMotion
-        let zone = topZone
-        let bottom = bottomZone
-        let margin = exitMargin
-        let scaleAnchor = anchor
-        content.visualEffect { effect, proxy in
-            var factor: CGFloat = 1
-            if active {
+        if active {
+            let zone = topZone
+            let bottom = bottomZone
+            let margin = exitMargin
+            let scaleAnchor = anchor
+            content.visualEffect { effect, proxy in
                 let frame = proxy.frame(in: .scrollView(axis: .vertical))
                 let viewportHeight = proxy.bounds(of: .scrollView(axis: .vertical))?.height
-                factor = SettingsScrollTopRecede.scale(
+                let factor = SettingsScrollTopRecede.scale(
                     minY: frame.minY,
                     maxY: frame.maxY,
                     viewportHeight: viewportHeight,
@@ -104,8 +105,10 @@ private struct SettingsScrollTopRecedeModifier: ViewModifier {
                     bottomZone: bottom,
                     exitMargin: margin
                 )
+                return effect.scaleEffect(factor, anchor: scaleAnchor)
             }
-            return effect.scaleEffect(factor, anchor: scaleAnchor)
+        } else {
+            content
         }
     }
 }
@@ -159,7 +162,18 @@ struct SettingsSearchScrollView<Content: View>: View {
     var scrollsContent = true
     var scrollerStyle: NSScroller.Style = .overlay
     @ViewBuilder var content: () -> Content
+    @Environment(\.islandVisualStyle) private var visualStyle
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var scrolledTarget: SettingsSearchAnchor?
+
+    private var softensScrollEdges: Bool {
+        // Avoid applying NSScrollView.layer.mask and edge CIGaussianBlur layers when
+        // translucent Liquid Glass controls render inside the scroll view.
+        if #available(macOS 26, *), visualStyle == .transparent, !reduceTransparency {
+            return false
+        }
+        return true
+    }
 
     @ViewBuilder
     var body: some View {
@@ -178,11 +192,9 @@ struct SettingsSearchScrollView<Content: View>: View {
                     .coordinateSpace(name: "settings-search-content")
             }
             .id(resetID)
-            .coordinateSpace(name: SettingsScrollTopRecede.coordinateSpaceName)
-            .thinScrollChrome(scrollerStyle: scrollerStyle, softensEdges: true)
+            .thinScrollChrome(scrollerStyle: scrollerStyle, softensEdges: softensScrollEdges)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .environment(\.settingsSearchTarget, target)
-            .environment(\.settingsScrollTopRecedeEnabled, true)
             .onChange(of: target) { _, _ in
                 scrolledTarget = nil
             }
