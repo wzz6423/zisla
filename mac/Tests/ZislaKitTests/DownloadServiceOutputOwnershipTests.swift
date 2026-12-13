@@ -82,6 +82,38 @@ struct DownloadServiceOutputOwnershipTests {
         try fixture.expectTaskDirectoryIsEmpty()
     }
 
+    @Test(arguments: [false, true])
+    func retrySkipsDanglingOutputLinks(numbered: Bool) async throws {
+        let fixture = try OutputOwnershipFixture()
+        defer { try? FileManager.default.removeItem(at: fixture.directory) }
+        if numbered {
+            try Data("existing".utf8).write(to: fixture.destination)
+        }
+        let link = numbered ? fixture.output.appendingPathComponent("Ownership (1).mp4") : fixture.destination
+        let missing = fixture.directory.appendingPathComponent("missing.mp4")
+        let muxer = OutputOwnershipMuxer(conflict: (.symbolicLink, link, missing))
+        let service = fixture.service(muxer: muxer)
+        let taskID = UUID()
+
+        do {
+            _ = try await service.download(fixture.request, taskID: taskID)
+            Issue.record("A dangling link created during muxing must prevent installation")
+        } catch DownloadServiceError.cannotPrepareDirectory {
+            try fixture.expectTaskDirectoryIsEmpty()
+        }
+
+        let result = try await service.download(fixture.request, taskID: taskID)
+
+        #expect(result.fileURL.lastPathComponent == (numbered ? "Ownership (2).mp4" : "Ownership (1).mp4"))
+        #expect(try String(contentsOf: result.fileURL, encoding: .utf8) == "video|audio")
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link.path) == missing.path)
+        #expect(!FileManager.default.fileExists(atPath: missing.path))
+        if numbered {
+            #expect(try String(contentsOf: fixture.destination, encoding: .utf8) == "existing")
+        }
+        try fixture.expectTaskDirectoryIsEmpty()
+    }
+
     @Test(arguments: [false, true], [false, true])
     func failedMuxRemovesPartialOutputAndPreservesCompetingFiles(cancelled: Bool, competingOutput: Bool) async throws {
         let fixture = try OutputOwnershipFixture()

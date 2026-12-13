@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import ZislaCore
 
@@ -750,8 +751,9 @@ public actor DownloadService {
     }
 
     private func availableOutputURL(for desiredURL: URL) -> URL {
-        let fileManager = FileManager.default
-        guard !fileManager.fileExists(atPath: desiredURL.path),
+        // A dangling symlink still occupies its name when the completed file is moved into place.
+        var metadata = stat()
+        guard lstat(desiredURL.path, &metadata) != 0,
               !reservedOutputURLs.contains(desiredURL)
         else {
             let directory = desiredURL.deletingLastPathComponent()
@@ -762,7 +764,7 @@ public actor DownloadService {
                     .appendingPathComponent("\(stem) (\(index))")
                     .appendingPathExtension(fileExtension)
                     .standardizedFileURL
-                if !fileManager.fileExists(atPath: candidate.path),
+                if lstat(candidate.path, &metadata) != 0,
                    !reservedOutputURLs.contains(candidate) {
                     return candidate
                 }
