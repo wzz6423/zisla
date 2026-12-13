@@ -26,6 +26,14 @@
 
 **已修复：** [`AudioSpectrumService`](../mac/Sources/ZislaKit/AudioSpectrumService.swift) 先直接尝试创建 tap；仅在失败且符合重试条件时创建授权 host，再重试。tap 失败本身并不能证明系统一定会弹权限提示。
 
+## zisla-lyrics-unknown-duration
+
+**根因**　合成的 MediaRemote 字典及适配器 JSON 证实，旧版会将异常时长或进度直接发布给时间显示逻辑。`NaN` 与自身不相等，还会让歌词查询结果无法匹配当前曲目。即使秒数能转为 `Int`，酷狗查询换算毫秒、适配器跳转换算微秒时仍可能越界。
+
+**已修复**　[`NowPlayingService`](../mac/Sources/ZislaKit/NowPlayingService.swift) 在发布前用 `MediaDuration` 校验时长和进度。毫秒取整越界或非正的时长按 `nil` 处理，进度允许零。跳转拒绝非有限输入和超出 `Int64` 的微秒数。控制身份也按规范化时长比较，避免收藏和播放模式覆盖在刷新时被清除。[歌词服务](../mac/Sources/ZislaKit/LyricsService.swift) 复用相同规则，未知时长不参与排序，共用原有的 `nil` 缓存键，酷狗查询省略时长。既有按零或负时长生成的歌词缓存键不再命中；成功取到歌词后，服务按新键写入。
+
+**离线回归**　[快照测试](../mac/Tests/ZislaKitTests/NowPlayingMetadataStalenessTests.swift)断言实际发布的时间、歌词、完整歌手名和无效时长下的收藏覆盖。[播放时钟和跳转测试](../mac/Tests/ZislaKitTests/NowPlayingServiceTests.swift)覆盖时间推算、微秒舍入和越界。[歌词测试](../mac/Tests/ZislaKitTests/LyricsServiceTests.swift)用 `URLProtocol` 对每个异常值单独冷查，再验证跨实例缓存复用与酷狗参数。
+
 ## zisla-cursor-hide-exonerated-paths
 
 **2026-09 实测排除。** 退出 zisla 后，QQ 音乐切歌仍会隐藏鼠标指针。合成切歌触发 337 次岛体刷新，隐藏指针断点零命中；在满足空闲条件的 `favoriteState` AX 读取试验中，指针始终可见。结论只排除该案例中的 zisla 路径，没有确定是播放器还是 WindowServer 隐藏了指针，也没有为此修改产品代码。
