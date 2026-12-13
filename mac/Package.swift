@@ -90,7 +90,8 @@ let package = Package(
                 .linkedFramework("CoreBluetooth"),
                 .linkedFramework("Security"),
                 .linkedLibrary("sqlite3"),
-            ]
+            ],
+            plugins: [.plugin(name: "DraggableGlassShaders")]
         ),
         .target(
             name: "KeyboardKit",
@@ -141,6 +142,7 @@ let package = Package(
             plugins: [.plugin(name: "RecordingPortraitKernels")]
         ),
         .plugin(name: "RecordingPortraitKernels", capability: .buildTool()),
+        .plugin(name: "DraggableGlassShaders", capability: .buildTool()),
         .executableTarget(
             name: "zislactl",
             dependencies: ["ZislaCore"]

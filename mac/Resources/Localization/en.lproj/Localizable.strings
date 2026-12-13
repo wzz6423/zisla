@@ -383,6 +383,7 @@
 /* System Cleanup */
 "取消全选" = "Deselect All";
 "全选" = "Select All";
+"全不选" = "Deselect All";
 "选择全部候选项" = "Select all candidates";
 "取消所有选择" = "Deselect all";
 "反选" = "Invert Selection";

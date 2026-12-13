@@ -11,6 +11,17 @@ struct MenuBarIconBatteryStatus: Equatable, Sendable {
     let isLowPowerMode: Bool
     let isConnectedToPower: Bool
 
+    init(_ battery: BatterySnapshot?) {
+        rawPercentage = battery.flatMap { snapshot in
+            guard snapshot.level.isFinite else { return nil }
+            return Int((min(1, max(0, snapshot.level)) * 100).rounded())
+        }
+        isPresent = battery != nil
+        isCharging = battery?.isCharging == true
+        isLowPowerMode = battery?.isLowPowerMode == true
+        isConnectedToPower = battery?.isPluggedIn == true
+    }
+
     var percentage: Int {
         guard isPresent else { return 100 }
         return min(100, max(0, rawPercentage ?? 100))
@@ -80,16 +91,7 @@ struct MenuBarIconStatus: Equatable, Sendable {
     ) {
         self.headphones = headphones
         self.headphoneOptions = headphoneOptions.normalized
-        self.battery = MenuBarIconBatteryStatus(
-            rawPercentage: battery.flatMap { snapshot in
-                guard snapshot.level.isFinite else { return nil }
-                return Int((min(1, max(0, snapshot.level)) * 100).rounded())
-            },
-            isPresent: battery != nil,
-            isCharging: battery?.isCharging == true,
-            isLowPowerMode: battery?.isLowPowerMode == true,
-            isConnectedToPower: battery?.isPluggedIn == true
-        )
+        self.battery = MenuBarIconBatteryStatus(battery)
         switch wifi {
         case let .connected(strength) where strength.isFinite:
             self.wifi = MenuBarIconWiFiStatus(

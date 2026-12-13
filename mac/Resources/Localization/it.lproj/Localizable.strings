@@ -374,6 +374,7 @@
 /* System Cleanup */
 "取消全选" = "Deseleziona Tutto";
 "全选" = "Seleziona Tutto";
+"全不选" = "Deseleziona Tutto";
 "选择全部候选项" = "Seleziona tutti i candidati";
 "取消所有选择" = "Deseleziona tutto";
 "反选" = "Inverti Selezione";

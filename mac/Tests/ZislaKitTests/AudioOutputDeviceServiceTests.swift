@@ -197,6 +197,42 @@ struct AudioOutputDeviceServiceTests {
     }
 
     @Test
+    func onlyChangedOutputFieldsInvalidateSubscribers() {
+        let output = HeadphoneOutputStub(devices: [Self.speakers], selectedID: Self.speakers.id)
+        let service = Self.service(output: output, reader: HeadphoneReaderStub(profiles: [:]))
+        service.start()
+        var changes = 0
+        var selections: [AudioOutputDevice?] = []
+        let updates = service.objectWillChange.sink { changes += 1 }
+        let selected = service.$selectedDevice.dropFirst().sink { selections.append($0) }
+        defer { updates.cancel(); selected.cancel(); service.stop() }
+
+        for _ in 0..<32 { service.refresh() }
+        #expect(changes == 0)
+        let external = AudioOutputDevice(id: 11, name: "USB Speaker")
+        output.devices.append(external)
+        service.refresh()
+        #expect(service.devices == output.devices)
+        #expect(changes == 1)
+        #expect(selections.isEmpty)
+
+        output.selectedID = external.id
+        service.refresh()
+        #expect(service.selectedDeviceID == external.id)
+        #expect(changes == 3)
+        let renamed = AudioOutputDevice(id: external.id, name: "Desk Speaker")
+        output.devices[1] = renamed
+        service.refresh()
+        #expect(changes == 5)
+        output.devices = []
+        output.selectedID = nil
+        service.refresh()
+        service.refresh()
+        #expect(changes == 8)
+        #expect(selections == [external, renamed, nil])
+    }
+
+    @Test
     func readsAlreadyConnectedHeadphonesAtStartWithoutConnectionNotice() async throws {
         let output = HeadphoneOutputStub(devices: [Self.airPods], selectedID: Self.airPods.id)
         let reader = HeadphoneReaderStub(profiles: [Self.airPods.name: Self.profile(81)])
@@ -242,6 +278,34 @@ struct AudioOutputDeviceServiceTests {
         #expect(service.headphoneStatuses[3].battery == nil)
         #expect(service.headphoneStatuses[0].battery?.rightLevel == nil)
         #expect(await reader.requests == [[Self.airPods.name, Self.airPodsMax.name, unknown.name]])
+    }
+
+    @Test
+    func duplicateHardwareNotificationsDoNotQueueBluetoothReadsOrOutliveStop() async throws {
+        let output = HeadphoneOutputStub(devices: [Self.airPods], selectedID: Self.airPods.id)
+        let reader = HeadphoneReaderStub(profiles: [Self.airPods.name: Self.profile(80)])
+        let service = Self.service(output: output, reader: reader)
+        defer { service.stop() }
+        service.setHeadphoneBatteryMonitoringEnabled(true)
+        service.start()
+        try await Self.waitUntil { service.headphoneStatuses.first?.battery?.leftLevel == 80 }
+
+        await reader.setProfiles([Self.airPods.name: Self.profile(61)])
+        for _ in 0..<32 { service.refresh(onlyIfChanged: true) }
+        service.refresh()
+        try await Self.waitUntil { service.headphoneStatuses.first?.battery?.leftLevel == 61 }
+        output.selectedID = nil
+        output.devices = []
+        service.refresh(onlyIfChanged: true)
+        #expect(service.headphoneStatuses.isEmpty)
+        output.devices = [Self.airPods]
+        service.refresh(onlyIfChanged: true)
+        try await Self.waitUntil { service.headphoneConnection?.device == Self.airPods }
+        #expect(await reader.callCount == 3)
+        service.stop()
+        output.selectedID = Self.airPods.id
+        service.refresh(onlyIfChanged: true)
+        #expect(service.selectedDevice == nil)
     }
 
     @Test

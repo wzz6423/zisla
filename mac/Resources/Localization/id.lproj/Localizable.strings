@@ -374,6 +374,7 @@
 /* System Cleanup */
 "取消全选" = "Batalkan Pilih Semua";
 "全选" = "Pilih Semua";
+"全不选" = "Batalkan Pilih Semua";
 "选择全部候选项" = "Pilih semua kandidat";
 "取消所有选择" = "Batalkan semua";
 "反选" = "Balik Pilihan";

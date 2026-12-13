@@ -247,6 +247,7 @@ export const en: SiteContent = {
       pet: {
         title: 'Island pet',
         description:
+          'Pets stay visible in a 6-column grid, with imported pets first and vertical scrolling inside a 300-point-high area. Import pets from the top of this area and remove imported pets from their cards. Selected cards use the same neutral Liquid Glass surface as Appearance settings. The internal scrollbar stays visible, and the top and bottom edges use the settings page fade and scale effects. In Random Rotation, Rotation Interval sits directly below Pet Mode, followed by the side selector. In Random Rotation, Select All becomes Deselect All once every pet is selected. Clearing the pool hides the pet until you select one again. ' +
           'Choose from the expanded built-in animal and character catalogue, or import a supported image, animated image or video as a named pet. Preview pets and keep one, or let zisla draw from your selection at local midnight or at a custom interval. Place it on either side of the island and remove imported pets in Settings. Imports support animations up to 30 seconds and files up to 100 MB. When you expand the island on one display, pets on the other displays stay in place. Review a first-frame preview before importing a pet.',
         detail: 'Pet previews and random rotation · Image and video import · Remove custom pets',
       },
@@ -467,7 +468,7 @@ export const en: SiteContent = {
         "steps": [
           "Images: add a sample, choose an operation and options, run it, then export the result or ZIP.",
           "Select shelf images and choose Resize Images or Convert Image Format; run Image Tools and successful outputs return to the shelf.",
-          "Audio: install FFmpeg and ffprobe in Dependency Components, add sample audio, choose trimming or mixing, adjust options, and select an export file or folder.",
+          "Audio: install FFmpeg and ffprobe in Dependency Components, add sample audio, choose trimming or mixing, adjust options, and select an export file or folder. Scroll the operation list to see its labels and icons shrink near the top and grow near the bottom.",
           "PDF: add sample files in the required order, choose an operation, run it and save the result. Office conversion needs local LibreOffice or OpenOffice."
         ],
         "shortcuts": "Use the tool controls; no fixed global shortcut.",
@@ -586,7 +587,7 @@ export const en: SiteContent = {
     "preferencesTitle": "Useful preferences",
     "preferences": [
       "In Settings → Notifications and Wellbeing, turn on “Show Island When Idle” for an island using the selected collapsed material between activities in Notch Mode or at Camera Position. Turn it off to hide the idle island. Custom-position islands stay visible. In a mixed setup, the switch names the displays it affects.",
-      "In Settings → Pet, preview built-in or imported pets. Fixed Pet keeps one pet. Random Rotation draws from all pets unless you narrow the Random Pool. By default it picks at local midnight. Set Rotation Interval to Custom for a timer from 1 second to 99:59:59, initially set to 1 hour. Review a first-frame preview before importing a pet.",
+      "In Settings → Pet, preview built-in or imported pets. Fixed Pet keeps one pet. Random Rotation draws from all pets unless you narrow the Random Pool. By default it picks at local midnight. Set Rotation Interval to Custom for a timer from 1 second to 99:59:59, initially set to 1 hour. Review a first-frame preview before importing a pet. Pets stay visible in a 6-column grid, with imported pets first and vertical scrolling inside a 300-point-high area. Import pets from the top of this area and remove imported pets from their cards. Selected cards use the same neutral Liquid Glass surface as Appearance settings. The internal scrollbar stays visible, and the top and bottom edges use the settings page fade and scale effects. In Random Rotation, Rotation Interval sits directly below Pet Mode, followed by the side selector. In Random Rotation, Select All becomes Deselect All once every pet is selected. Clearing the pool hides the pet until you select one again.",
       "Enable Shake to Drop in Settings to reveal a shelf target while dragging files. Context-note shaking uses its own configured hold key.",
       "Choose an audio output device from the media area. In Settings, choose automatic media source or a preferred player; this does not route each app to a different device.",
       "Keyboard sounds and typing statistics have independent switches and use Input Monitoring. The application volume mixer needs macOS 14.4+ and System Audio Recording permission.",

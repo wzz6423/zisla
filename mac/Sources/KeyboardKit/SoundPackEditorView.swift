@@ -367,14 +367,13 @@ private struct SoundPackKeyboardWorkspace: View {
                 )
                 KeyboardSectionHeading("键盘映射", subtitle: instruction)
                 Spacer()
-                Picker(AppLocalization.text("映射方式"), selection: $editor.mappingMode) {
-                    ForEach(SoundPackEditorMappingMode.allCases) { mode in
-                        Text(mode.displayName).tag(mode)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .frame(width: 240)
+                DraggableGlassSegmentedPicker(
+                    selection: $editor.mappingMode,
+                    options: Array(SoundPackEditorMappingMode.allCases),
+                    title: { $0.displayName },
+                    selectionID: "sound-pack-mapping-mode-selection"
+                )
+                .accessibilityLabel(AppLocalization.text("映射方式"))
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
@@ -738,8 +737,7 @@ private struct SoundPackPerKeyEditor: View {
                 .disabled(choice == .silent)
             }
 
-            Picker(
-                AppLocalization.text("覆盖方式"),
+            DraggableGlassSegmentedPicker(
                 selection: Binding(
                     get: { editor.overrideChoice(for: key.id, phase: phase) },
                     set: { newChoice in
@@ -749,14 +747,13 @@ private struct SoundPackPerKeyEditor: View {
                             editor.setOverrideChoice(newChoice, for: key.id, phase: phase)
                         }
                     }
-                )
-            ) {
-                ForEach(SoundPackKeyOverrideChoice.allCases) { option in
-                    Text(option.displayName).tag(option)
-                }
-            }
-            .labelsHidden()
-            .pickerStyle(.segmented)
+                ),
+                options: Array(SoundPackKeyOverrideChoice.allCases),
+                title: { $0.displayName },
+                selectionID: "sound-pack-override-choice-\(key.id)-\(phase.rawValue)",
+                keepsIntrinsicWidth: false
+            )
+            .accessibilityLabel(AppLocalization.text("覆盖方式"))
 
             if choice == .asset {
                 Text(editor.assetLabel(editor.assignmentAsset(for: slot, phase: phase)))

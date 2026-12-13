@@ -332,10 +332,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let rows: [String]
         let style: SystemMonitorMenuBarDisplayStyle
     }
-    private struct CombinedMonitorRenderKey: Equatable {
-        let status: MenuBarIconStatus
+    struct CombinedMonitorRenderKey: Equatable {
+        let battery: MenuBarIconBatteryStatus
+        let wifi: MenuBarIconWiFiState
+        let bars: Int
+        let indicator: Double
+        let headphones: MenuBarIconHeadphoneStatus?
+        let headphoneOptions: SystemMonitorHeadphoneOptions
         let usesWhiteForeground: Bool
         let configuration: SystemMonitorCombinedIconAppearance
+
+        init(status: MenuBarIconStatus, usesWhiteForeground: Bool, configuration: SystemMonitorCombinedIconAppearance) {
+            battery = status.battery
+            wifi = status.wifi.state
+            bars = MenuBarIconMappings.wifiBars(rssi: status.wifi.rssi)
+            switch configuration.indicatorStyle {
+            case .dots:
+                indicator = Double(MenuBarIconMappings.volumeSteps(scalar: status.volume.scalar, isMuted: status.volume.isMuted) ?? 0)
+            case .arc:
+                indicator = status.volume.isMuted ? 0 : status.volume.scalar ?? 0
+            }
+            headphones = status.headphones
+            headphoneOptions = status.headphoneOptions
+            self.usesWhiteForeground = usesWhiteForeground
+            self.configuration = configuration
+        }
     }
     private var mergedMonitorStatusItem: NSStatusItem?
     private var lastMergedMonitorRenderKey: MergedMonitorRenderKey?
@@ -365,7 +386,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var cancellables: Set<AnyCancellable> = []
     private var effectiveAppearanceObservation: NSKeyValueObservation?
     private var textEditingMonitor: Any?
-    private var currentApplicationIconImage: NSImage?
+    private var currentApplicationIconTheme: ApplicationIconTheme?
     private var expandedSizeUpdateTask: Task<Void, Never>?
     private var islandClipboardHandoffTask: Task<Void, Never>?
     /// Last panel size actually applied to the coordinator; basis for the two-phase
@@ -838,6 +859,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             .store(in: &cancellables)
 
         model.battery.$snapshot
+            .map(MenuBarIconBatteryStatus.init)
+            .removeDuplicates()
             .sink { [weak self] _ in
                 Task { @MainActor [weak self] in self?.syncMonitorStatusItems(force: true) }
             }
@@ -1557,17 +1580,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func syncApplicationIcon(mode: AppearanceMode) {
         let systemIsDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let theme = ApplicationIconTheme.resolve(mode: mode, systemIsDark: systemIsDark)
+        guard currentApplicationIconTheme != theme else { return }
         let resourceName = theme == .night ? "AppIconNight" : "AppIcon"
         guard let url = Bundle.main.url(forResource: resourceName, withExtension: "icns"),
               let image = NSImage(contentsOf: url)
         else { return }
-        currentApplicationIconImage = image
+        currentApplicationIconTheme = theme
         NSApp.applicationIconImage = image
         syncStatusItemImage()
     }
 
     private func syncStatusItemImage() {
-        guard let image = currentApplicationIconImage?.copy() as? NSImage else { return }
+        guard let image = NSApp.applicationIconImage?.copy() as? NSImage else { return }
         image.size = NSSize(width: 18, height: 18)
         image.isTemplate = false
         statusItem?.button?.image = image

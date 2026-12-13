@@ -43,6 +43,7 @@ extension FeatureSettings {
         guard let firstID = availableIDs.first else { return [] }
         let available = Set(availableIDs)
         guard let pool = petRandomPool else { return available }
+        guard !pool.isEmpty else { return [] }
         var candidates = available.intersection(pool)
         if candidates.isEmpty {
             candidates.insert(available.contains(Self.default.petID) ? Self.default.petID : firstID)

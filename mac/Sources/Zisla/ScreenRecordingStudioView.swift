@@ -41,7 +41,8 @@ struct ScreenRecordingStudioView: View {
                             selectionID: "recording-inspector-tab",
                             symbol: { ["scissors", "slider.horizontal.3", "captions.bubble", "sparkles"][$0] },
                             fontSize: 10,
-                            width: 280
+                            horizontalPadding: 9,
+                            keepsIntrinsicWidth: false
                         ).padding(12)
                             .accessibilityIdentifier("screenRecording.inspectorTabs")
                         Divider()

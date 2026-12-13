@@ -295,6 +295,9 @@ public enum SystemMonitorPathSafety {
 // MARK: - Sampling core
 
 enum SystemSampler {
+    // Each mach_host_self() acquires a send right. Share one for the lifetime of the process.
+    fileprivate static let host = mach_host_self()
+
     static func sampleCPULoad() -> host_cpu_load_info? {
         var count = mach_msg_type_number_t(
             MemoryLayout<host_cpu_load_info_data_t>.size / MemoryLayout<integer_t>.size
@@ -302,7 +305,7 @@ enum SystemSampler {
         var info = host_cpu_load_info()
         let result = withUnsafeMutablePointer(to: &info) { pointer in
             pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { rebound in
-                host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, rebound, &count)
+                host_statistics(host, HOST_CPU_LOAD_INFO, rebound, &count)
             }
         }
         guard result == KERN_SUCCESS else { return nil }
@@ -316,13 +319,13 @@ enum SystemSampler {
         var stats = vm_statistics64()
         let kr = withUnsafeMutablePointer(to: &stats) { pointer in
             pointer.withMemoryRebound(to: integer_t.self, capacity: Int(size)) { rebound in
-                host_statistics64(mach_host_self(), HOST_VM_INFO64, rebound, &size)
+                host_statistics64(host, HOST_VM_INFO64, rebound, &size)
             }
         }
         guard kr == KERN_SUCCESS else { return nil }
 
         var pageSize: vm_size_t = 0
-        guard host_page_size(mach_host_self(), &pageSize) == KERN_SUCCESS else { return nil }
+        guard host_page_size(host, &pageSize) == KERN_SUCCESS else { return nil }
         let pageSizeBytes = UInt64(pageSize)
         let free = UInt64(stats.free_count) * pageSizeBytes
         let active = UInt64(stats.active_count) * pageSizeBytes
@@ -3520,7 +3523,7 @@ public final class SystemMonitorService: ObservableObject {
 
         await Task.detached(priority: .userInitiated) {
             var pageSize: vm_size_t = 0
-            guard host_page_size(mach_host_self(), &pageSize) == KERN_SUCCESS, pageSize > 0 else { return }
+            guard host_page_size(SystemSampler.host, &pageSize) == KERN_SUCCESS, pageSize > 0 else { return }
             let pageBytes = Int(pageSize)
             let chunkBytes = 128 * 1024 * 1024
             let chunkPages = chunkBytes / pageBytes

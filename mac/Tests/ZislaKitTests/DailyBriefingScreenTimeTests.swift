@@ -129,6 +129,24 @@ struct DailyBriefingScreenTimeTests {
     }
 
     @Test
+    func nestedUsageResumesOnlyUncoveredTimeOnTheSameDevice() {
+        func interval(_ bundle: String, _ from: TimeInterval, _ to: TimeInterval) -> ScreenTimeUsageInterval {
+            .init(deviceID: "mac", bundleID: bundle, start: start.addingTimeInterval(from), end: start.addingTimeInterval(to))
+        }
+        let range = DateInterval(start: start, duration: 100)
+        let rows = [
+            interval("C", 20, 30), interval("A", -10, 90), interval("B", 10, 60),
+            interval("D", 40, 50), interval("A", 45, 80), interval("A", 90, 120),
+        ]
+        let local = ScreenTimeUsageInterval.normalized(rows, within: range)
+        #expect(local == [
+            interval("A", 0, 10), interval("B", 10, 20), interval("C", 20, 30), interval("B", 30, 40),
+            interval("D", 40, 45), interval("A", 45, 90), interval("A", 90, 100),
+        ])
+        #expect(DailyBriefingScreenTimeResult(local: local, remote: []).allDeviceSeconds == 100)
+    }
+
+    @Test
     func localReaderIncludesLiveWALWithoutChangingAppleOwnedFiles() throws {
         let library = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: library) }
@@ -144,6 +162,7 @@ struct DailyBriefingScreenTimeTests {
         CREATE TABLE ZOBJECT (ZVALUESTRING TEXT, ZSTARTDATE REAL, ZENDDATE REAL, ZSTREAMNAME TEXT, ZSOURCE INTEGER);
         INSERT INTO ZSOURCE VALUES (1, NULL), (2, 'remote');
         INSERT INTO ZOBJECT VALUES ('com.example.editor', \(start.timeIntervalSinceReferenceDate - 30), \(start.timeIntervalSinceReferenceDate + 60), '/app/usage', 1);
+        INSERT INTO ZOBJECT VALUES ('com.example.browser', \(start.timeIntervalSinceReferenceDate + 20), \(start.timeIntervalSinceReferenceDate + 40), '/app/usage', 1);
         INSERT INTO ZOBJECT VALUES ('remote.app', \(start.timeIntervalSinceReferenceDate), \(start.timeIntervalSinceReferenceDate + 60), '/app/usage', 2);
         """
         #expect(sqlite3_exec(database, sql, nil, nil, nil) == SQLITE_OK)
@@ -151,7 +170,11 @@ struct DailyBriefingScreenTimeTests {
         let beforeDB = try Data(contentsOf: path)
         let beforeWAL = try Data(contentsOf: wal)
         let intervals = try DailyBriefingScreenTimeReader(library: library).readLocal(within: DateInterval(start: start, duration: 120))
-        #expect(intervals == [.init(deviceID: "local", bundleID: "com.example.editor", start: start, end: start.addingTimeInterval(60))])
+        #expect(intervals == [
+            .init(deviceID: "local", bundleID: "com.example.editor", start: start, end: start.addingTimeInterval(20)),
+            .init(deviceID: "local", bundleID: "com.example.browser", start: start.addingTimeInterval(20), end: start.addingTimeInterval(40)),
+            .init(deviceID: "local", bundleID: "com.example.editor", start: start.addingTimeInterval(40), end: start.addingTimeInterval(60)),
+        ])
         #expect(try Data(contentsOf: path) == beforeDB)
         #expect(try Data(contentsOf: wal) == beforeWAL)
     }

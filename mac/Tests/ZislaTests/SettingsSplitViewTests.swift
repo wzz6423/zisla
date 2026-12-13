@@ -635,8 +635,7 @@ struct SettingsSplitViewTests {
                             selection: $settingsStore.settings.islandControlStyle,
                             options: IslandControlStyle.allCases,
                             title: { $0.title },
-                            selectionID: "style",
-                            width: 220
+                            selectionID: "style"
                         )
 
                         IslandVisualStylePicker(selection: $settingsStore.settings.islandVisualStyle)

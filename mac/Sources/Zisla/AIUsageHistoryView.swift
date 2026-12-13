@@ -253,8 +253,7 @@ struct AIUsageHistoryContent: View {
                     options: [.week, .month, .all],
                     title: { AppLocalization.string($0.titleKey, locale: locale) },
                     selectionID: "ai-usage-history-range",
-                    fontSize: 10,
-                    width: 280
+                    fontSize: 10
                 )
                 Spacer()
                 IconButton(symbol: "arrow.clockwise", help: AppLocalization.string("刷新", locale: locale), size: .compact) {
