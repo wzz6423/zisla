@@ -417,6 +417,37 @@ struct CollapsedIslandBubbleIntegrationTests {
         let loopEnvironment = ["ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP": mode]
         #expect(!CollapsedIslandBubbleDebug.loopEnabled(environment: loopEnvironment, isDebugBuild: false))
         #expect(CollapsedIslandBubbleDebug.loopEnabled(environment: loopEnvironment, isDebugBuild: true) == (mode == "1"))
+        let downloadEnvironment = ["ZISLA_DEBUG_DOWNLOAD_PROGRESS": mode]
+        #expect(CollapsedIslandBubbleDebug.enabledMode(environment: downloadEnvironment, isDebugBuild: false) == nil)
+        #expect(CollapsedIslandBubbleDebug.enabledMode(environment: downloadEnvironment, isDebugBuild: true)
+            == (mode == "1" ? "download" : nil))
+    }
+
+    @Test func downloadPreviewRunsAloneWithoutMixingRealDownloads() throws {
+        let environment = ["ZISLA_DEBUG_DOWNLOAD_PROGRESS": "1", "ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP": "1",
+                           "ZISLA_DEBUG_COLLAPSED_BUBBLES": "detailed"]
+        let mode = try #require(CollapsedIslandBubbleDebug.enabledMode(environment: environment, isDebugBuild: true))
+        #expect(!CollapsedIslandBubbleDebug.loopEnabled(environment: environment, isDebugBuild: true))
+        let original = FeatureSettings(sideNoticesEnabled: false)
+        let settings = CollapsedIslandBubbleDebug.settings(original, mode: mode)
+        let media = IslandNotice(id: "media-active-preview", title: "Music")
+        let real = IslandNotice(id: "browser-download-real", title: "File", progress: 0.8)
+        let notices = CollapsedIslandBubbleDebug.notices([media, real], settings: settings, mode: mode)
+        let bubbles = CollapsedIslandBubbles(notices: notices, settings: settings, browserDownloadCount: 4)
+        #expect(bubbles.mainNotices == [media])
+        #expect(bubbles.items.count == 1)
+        let item = try #require(bubbles.items.first)
+        #expect(item.count == 1 && item.presentation.notice == CollapsedIslandBubbleDebug.downloadPreview)
+        #expect(CollapsedIslandBubbleDebug.notices([media, real], settings: settings, showBubbles: false, mode: mode) == [media])
+        #expect(CollapsedIslandBubbleDebug.notices([media, real], settings: original, mode: nil, loops: false) == [media, real])
+    }
+
+    @Test func downloadPreviewFillsInFourSecondsAndHoldsTheCompletedOutlineForOneSecond() {
+        let samples: [(TimeInterval, Double)] = [(-1, 0), (0, 0), (1, 0.25), (2, 0.5), (3, 0.75),
+                                                 (4, 1), (4.9, 1), (5, 0), (6, 0.25)]
+        for (elapsed, expected) in samples {
+            #expect(CollapsedIslandBubbleDebug.downloadProgress(elapsed: elapsed) == expected)
+        }
     }
 
     @Test func loopingPreviewWithdrawsOnlyTheBubblesAndKeepsItsMainAnchor() {

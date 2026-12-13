@@ -16,6 +16,8 @@ In Impostazioni → Notifiche e benessere, attiva «Mostra l’isola quando è i
 
 Nelle build di debug, `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` inserisce attività IA, quote e download simulati. Usa `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` per i valori dettagliati delle quote. `make run` e `make update` passano questa variabile di ambiente solo alle build di debug. Usa `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` per ripetere la stessa sequenza di entrata e uscita, con una pausa tra le fasi. Puoi abbinarlo a `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` per mostrare i valori delle quote. Questa animazione non modifica l’impostazione Riduci movimento di macOS.
 
+Esegui `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` per simulare un download in modalità tacca o nella posizione della fotocamera. La linea di avanzamento parte da sinistra e percorre il contorno in senso orario in 4 secondi. Il contorno resta completo per 1 secondo, poi il ciclo si ripete. Esegui `make update` per chiudere l’anteprima.
+
 ## Finestra
 
 L'isola principale mantiene un solo pannello `.borderless + .nonactivatingPanel`:

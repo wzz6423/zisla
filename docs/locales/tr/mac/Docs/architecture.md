@@ -16,6 +16,8 @@ Ayarlar → Bildirimler ve Sağlık bölümünde “Boştayken adayı göster”
 
 Hata ayıklama derlemelerinde `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` yapay AI, kota ve indirme etkinliği ekler. Ayrıntılı kota değerleri için `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` kullanın. `make run` ve `make update` bu ortam değişkenini yalnızca hata ayıklama derlemelerine iletir. Giriş ve çıkış yolunu aşamalar arasında duraklayarak tekrarlamak için `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` komutunu kullanın. Kota değerlerini göstermek için `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` ile birlikte çalıştırabilirsiniz. Bu animasyon macOS Hareketi Azalt ayarını değiştirmez.
 
+Çentik modunda veya kamera konumunda bir indirmeyi simüle etmek için `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` komutunu çalıştırın. İlerleme çizgisi soldan başlayıp saat yönünde 4 saniyede bir tur atar. Çizgi 1 saniye boyunca tam dolu kalır, ardından döngü tekrarlanır. Önizlemeyi kapatmak için `make update` komutunu çalıştırın.
+
 ## Pencere
 
 Ana ada tek bir `.borderless + .nonactivatingPanel` kullanır:

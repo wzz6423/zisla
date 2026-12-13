@@ -16,6 +16,8 @@ Dans Réglages → Notifications et bien-être, activez « Afficher l’îlot au
 
 Dans une version de débogage, `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` injecte une activité IA, des quotas et des téléchargements simulés. Utilisez `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` pour les valeurs détaillées des quotas. `make run` et `make update` transmettent cette variable d’environnement uniquement aux versions de débogage. Utilisez `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` pour répéter la même séquence d’apparition et de disparition, avec une pause entre les phases. Vous pouvez la combiner avec `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` pour afficher les valeurs des quotas. Cette animation ne modifie pas le réglage Réduire les animations de macOS.
 
+Exécutez `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` pour simuler un téléchargement en mode encoche ou à l’emplacement de la caméra. Le trait part de la gauche et fait le tour du contour dans le sens des aiguilles d’une montre en 4 secondes. Le contour reste complet pendant 1 seconde, puis le cycle reprend. Exécutez `make update` pour quitter l’aperçu.
+
 ## Fenêtre
 
 L'îlot principal conserve un seul `.borderless + .nonactivatingPanel` :

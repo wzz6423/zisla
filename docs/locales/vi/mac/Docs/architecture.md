@@ -16,6 +16,8 @@ Trong Cài đặt → Thông báo và chăm sóc, bật «Hiện đảo khi khô
 
 Trong bản dựng gỡ lỗi, `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` chèn hoạt động AI, hạn mức và tải xuống mô phỏng. Dùng `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` để xem số liệu hạn mức chi tiết. `make run` và `make update` chỉ truyền biến môi trường này cho bản dựng gỡ lỗi. Dùng `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` để lặp lại cùng đường chuyển động vào và ra, có tạm dừng giữa các giai đoạn. Có thể kết hợp với `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` để hiện số liệu hạn mức. Hiệu ứng này không thay đổi cài đặt Giảm chuyển động của macOS.
 
+Chạy `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` để xem trước quá trình tải xuống mô phỏng ở chế độ tai thỏ hoặc tại vị trí camera. Đường tiến trình bắt đầu từ bên trái và chạy một vòng theo chiều kim đồng hồ trong 4 giây. Đường viền khép kín trong 1 giây rồi chu kỳ lặp lại. Chạy `make update` để kết thúc chế độ xem trước.
+
 ## Cửa sổ
 
 Đảo chính giữ một `.borderless + .nonactivatingPanel`:

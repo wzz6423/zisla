@@ -22,11 +22,14 @@ struct CollapsedIslandBubbleView: View {
                 }
                 .font(.system(size: 11, weight: .semibold))
                 .overlay {
-                    if let progress = item.presentation.notice.progress, progress.isFinite {
-                        Capsule().inset(by: 1.5).trim(from: 0, to: min(1, max(0, progress)))
-                            .stroke(.green, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                            .frame(width: item.width, height: height)
-                            .rotationEffect(.degrees(180))
+                    if CollapsedIslandBubbleDebug.mode == CollapsedIslandBubbleDebug.downloadMode,
+                       item.presentation.notice.id == CollapsedIslandBubbleDebug.downloadPreview.id {
+                        TimelineView(.animation(minimumInterval: 1 / 30)) { context in
+                            let elapsed = context.date.timeIntervalSince(item.presentation.notice.createdAt)
+                            downloadOutline(CollapsedIslandBubbleDebug.downloadProgress(elapsed: elapsed))
+                        }
+                    } else if let progress = item.presentation.notice.progress, progress.isFinite {
+                        downloadOutline(progress)
                     }
                 }
             } else {
@@ -40,6 +43,13 @@ struct CollapsedIslandBubbleView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
         .help([title, item.presentation.text].filter { !$0.isEmpty }.joined(separator: " "))
+    }
+
+    private func downloadOutline(_ progress: Double) -> some View {
+        Capsule().inset(by: 1.5).trim(from: 0, to: min(1, max(0, progress)))
+            .stroke(.green, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            .frame(width: item.width, height: height)
+            .rotationEffect(.degrees(180))
     }
 
     @Environment(\.locale) private var locale

@@ -16,6 +16,8 @@ Aktiviere unter Einstellungen → Mitteilungen und Wohlbefinden die Option „In
 
 In Debug-Builds speist `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` simulierte KI-Aktivität, Kontingente und Downloads ein. `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` zeigt detaillierte Kontingentwerte. `make run` und `make update` geben diese Umgebungsvariable nur an Debug-Builds weiter. Mit `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` wird dieselbe Ein- und Ausblendbewegung mit einer Pause zwischen den Phasen wiederholt. Zusammen mit `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` werden Kontingentwerte angezeigt. Die Animation ändert die macOS-Einstellung „Bewegung reduzieren“ nicht.
 
+Mit `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` lässt sich ein Download im Notch-Modus oder an der Kameraposition simulieren. Die Fortschrittslinie beginnt links und verläuft in 4 Sekunden im Uhrzeigersinn einmal um die Kapsel. Nach 1 Sekunde mit vollständiger Kontur beginnt der Ablauf von vorn. `make update` beendet die Vorschau.
+
 ## Fenster
 
 Die Hauptinsel behält ein einziges `.borderless + .nonactivatingPanel`:

@@ -16,6 +16,8 @@ Em Ajustes → Notificações e bem-estar, ative “Mostrar ilha quando inativa�
 
 Em versões de depuração, `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` injeta atividade simulada de IA, cotas e downloads. Use `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` para ver valores detalhados das cotas. `make run` e `make update` repassam essa variável de ambiente apenas às versões de depuração. Use `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` para repetir a mesma sequência de entrada e saída, com uma pausa entre as fases. Combine com `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` para mostrar os valores das cotas. Essa animação não altera o ajuste Reduzir Movimento do macOS.
 
+Execute `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` para simular um download no modo de entalhe ou na posição da câmera. A linha de progresso parte da esquerda e percorre o contorno no sentido horário em 4 segundos. O contorno fica completo por 1 segundo e o ciclo se repete. Execute `make update` para encerrar a prévia.
+
 ## Janela
 
 A ilha principal mantém um `.borderless + .nonactivatingPanel`:

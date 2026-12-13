@@ -16,6 +16,8 @@ Di Pengaturan → Notifikasi dan Kesehatan, aktifkan “Tampilkan island saat ti
 
 Pada build debug, `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` menyisipkan aktivitas AI, kuota, dan unduhan simulasi. Gunakan `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` untuk angka kuota terperinci. `make run` dan `make update` meneruskan variabel lingkungan ini hanya ke build debug. Gunakan `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` untuk mengulang jalur masuk dan keluar yang sama dengan jeda di antara tahap. Gabungkan dengan `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` untuk menampilkan angka kuota. Animasi ini tidak mengubah pengaturan Kurangi Gerakan di macOS.
 
+Jalankan `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` untuk menyimulasikan unduhan dalam mode takik atau di posisi kamera. Garis progres bergerak dari kiri searah jarum jam mengelilingi kapsul dalam 4 detik. Garis tetap penuh selama 1 detik, lalu siklus berulang. Jalankan `make update` untuk mengakhiri pratinjau.
+
 ## Jendela
 
 Pulau utama mempertahankan satu `.borderless + .nonactivatingPanel`:
