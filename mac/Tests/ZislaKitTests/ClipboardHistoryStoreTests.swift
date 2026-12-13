@@ -63,6 +63,58 @@ struct ClipboardHistoryStoreTests {
         store.flushPendingChanges()
     }
 
+    @Test(arguments: ["é", "Å", "가", "prefix\u{0}é"], [false, true])
+    func canonicallyEquivalentCopiesKeepSeparateBytesAndPinsAcrossRestart(originalText: String, originalIsOnFirstPage: Bool) async throws {
+        let directory = try makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storageURL = directory.appendingPathComponent("clipboard-history.sqlite")
+        let incomingText = originalText.decomposedStringWithCanonicalMapping
+        #expect(originalText == incomingText)
+        #expect(!originalText.utf8.elementsEqual(incomingText.utf8))
+        let original = ClipboardHistoryItem(
+            content: .text(originalText), lastCopiedAt: Date(timeIntervalSinceReferenceDate: 1), isPinned: true
+        )
+        let filler = ClipboardHistoryItem(
+            content: .text("another favorite"), lastCopiedAt: Date(timeIntervalSinceReferenceDate: 2), isPinned: true
+        )
+        let seeded = originalIsOnFirstPage ? [original] : [original, filler]
+        let database = ClipboardHistoryDatabase(storageURL: storageURL)
+        try database.flush(seeded.map { .upsert($0, capacity: nil) })
+        let store = ClipboardHistoryStore(
+            storageURL: storageURL, pageSize: originalIsOnFirstPage ? 20 : 1,
+            persistenceDelay: .seconds(60), now: { Date(timeIntervalSinceReferenceDate: 3) }
+        )
+        await store.waitUntilLoaded()
+        defer { store.flushPendingChanges() }
+        #expect(store.items.contains { $0.id == original.id } == originalIsOnFirstPage)
+
+        #expect(store.record(.text(incomingText)))
+        let firstCopyID = store.historyItems.first?.id
+        #expect(store.record(.text(incomingText)))
+        if originalIsOnFirstPage {
+            #expect(store.items.count == 2, "Canonical equivalence must not overwrite a different UTF-8 payload")
+            #expect(store.items.first { $0.id == original.id }?.content.previewText.utf8.elementsEqual(originalText.utf8) == true)
+            #expect(store.historyItems.first?.id == firstCopyID, "An exact byte-for-byte repeat must reuse its existing identity")
+        }
+        store.flushPendingChanges()
+        #expect(store.errorDescription == nil)
+        let restored = ClipboardHistoryStore(storageURL: storageURL)
+        await restored.waitUntilLoaded()
+
+        #expect(restored.totalItemCount == seeded.count + 1)
+        let preserved = try #require(restored.items.first { $0.id == original.id })
+        #expect(preserved.content.previewText.utf8.elementsEqual(originalText.utf8), "The original text bytes must survive a canonically equivalent copy")
+        #expect(preserved.isPinned)
+        let incoming = try #require(restored.historyItems.first)
+        #expect(incoming.id != original.id)
+        #expect(incoming.content.previewText.utf8.elementsEqual(incomingText.utf8))
+        #expect(restored.historyItems.count == 1, "Exact repeats must deduplicate without inheriting another representation's pin")
+        if originalIsOnFirstPage { #expect(incoming.id == firstCopyID) }
+        #expect(restored.pinnedItems.count == seeded.count)
+        if !originalIsOnFirstPage { #expect(restored.items.contains(filler)) }
+        #expect(restored.errorDescription == nil)
+    }
+
     @Test
     func rejectsImagesOverConfiguredLimit() async throws {
         let directory = try makeDirectory()

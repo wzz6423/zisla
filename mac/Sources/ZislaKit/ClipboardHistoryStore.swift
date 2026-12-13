@@ -299,7 +299,12 @@ public final class ClipboardHistoryStore: ObservableObject {
         let now = persistenceCompatibleDate()
         let pageBoundary = items.last
         let item: ClipboardHistoryItem
-        let existingIndex = deduplicatingContent ? items.firstIndex(where: { $0.content == content }) : nil
+        let existingIndex = deduplicatingContent ? items.firstIndex(where: { existing in
+            if case .text(let previous) = existing.content, case .text(let incoming) = content {
+                return previous.utf8.elementsEqual(incoming.utf8)
+            }
+            return existing.content == content
+        }) : nil
         if let index = existingIndex {
             var existing = items.remove(at: index)
             existing.content = content
