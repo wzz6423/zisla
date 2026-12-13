@@ -6,6 +6,8 @@
 
 过滤跨 target 做正则匹配；相近 suite 名可能误中。要核对输出中的 suite 和用例数，不能只看退出码。
 
+核对[每日简报的屏幕使用时间](../mac/Sources/ZislaKit/DailyBriefingScreenTime.swift)时，用[合成整秒区间](../mac/Tests/ZislaKitTests/DailyBriefingScreenTimeTests.swift)逐设备、逐秒对照。对报告范围内的每一秒，从满足 `start <= t < end` 的原始记录中按 `(start, end, bundleID)` 取最大者，检查输出恰好归属该应用，空档无人占用。先裁日再比较会抹掉跨午夜记录的起点差异，只核对总秒数也会漏掉应用归属错误。
+
 ## zisla-swiftui-layout-probe
 
 **测量：** 应用视图不便导入测试 target 时，可用独立 `swiftc` 探针，借 `NSHostingView`、`PreferenceKey` 和 run loop 实测 frame。默认居中的 `.frame` 可能将超高内容推到视区顶部之外；逐行宽度相同也不能证明控件没被挤压，应对比子控件自然宽、实测宽高和实际裁切范围。
