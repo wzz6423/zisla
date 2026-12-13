@@ -28,7 +28,7 @@ enum ClipboardFilter: String, CaseIterable, Identifiable {
         switch self {
         case .all: "全部"
         case .pinned: "常用"
-        case .history: "非常用"
+        case .history: "临时"
         }
     }
 
@@ -236,7 +236,7 @@ struct ClipboardHistoryModuleView: View {
                                 }
                             }
                             if !visibleHistoryItems.isEmpty {
-                                sectionTitle("非常用")
+                                sectionTitle(AppLocalization.text(ClipboardFilter.history.title))
                                 ForEach(visibleHistoryItems) { item in
                                     itemRow(item)
                                 }
@@ -666,9 +666,9 @@ struct ClipboardHistoryModuleView: View {
     }
 }
 
-/// Top All / Favorites / Non-favorites segmented control.
+/// Top All / Favorites / Temporary segmented control.
 /// Selected segment: filled icon + white outline; unselected: outline icon + secondary color.
-/// The two states are visually distinct to avoid "Favorites" and "Non-favorites" looking the same.
+/// The two states are visually distinct to avoid "Favorites" and "Temporary" looking the same.
 private struct ClipboardFilterSegmentedControl: View {
     @Binding var selection: ClipboardFilter
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

@@ -300,7 +300,7 @@
 "剪贴板" = "Zwischenablage";
 "全部" = "Alle";
 "常用" = "Favoriten";
-"非常用" = "Nicht-Favoriten";
+"临时" = "Temporär";
 "添加常用信息" = "Favorit hinzufügen";
 "清空历史（保留常用）" = "Verlauf löschen (Favoriten behalten)";
 "还没有剪贴板历史" = "Noch kein Zwischenablageverlauf";

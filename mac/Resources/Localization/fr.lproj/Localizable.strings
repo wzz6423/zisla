@@ -296,7 +296,7 @@
 "剪贴板" = "Presse-papiers";
 "全部" = "Tout";
 "常用" = "Favoris";
-"非常用" = "Non favoris";
+"临时" = "Temporaire";
 "添加常用信息" = "Ajouter un favori";
 "清空历史（保留常用）" = "Effacer l'historique (conserver les favoris)";
 "还没有剪贴板历史" = "Pas encore d'historique du presse-papiers";
