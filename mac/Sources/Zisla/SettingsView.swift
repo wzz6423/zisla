@@ -18,7 +18,6 @@ struct SettingsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var appearanceSelection
     @FocusState private var searchFieldFocused: Bool
     @FocusState private var settingsSearchFieldFocused: Bool
     @State private var draggedWeatherLocationID: String?
@@ -665,7 +664,6 @@ struct SettingsView: View {
                             title: { $0.menuTitle },
                             selectionID: "status-icon-destination-selection",
                             fontSize: 9,
-                            width: 128,
                             height: SettingsControlMetrics.height(for: .regular)
                         )
                     }
@@ -705,7 +703,6 @@ struct SettingsView: View {
                                 title: { $0.menuTitle },
                                 selectionID: "system-monitor-menu-bar-display-style-selection",
                                 fontSize: 9,
-                                width: 128,
                                 height: SettingsControlMetrics.height(for: .regular)
                             )
                         }
@@ -2058,7 +2055,6 @@ struct SettingsView: View {
                 title: { $0.title },
                 selectionID: "voice-settings-page-selection",
                 fontSize: 11,
-                width: 240,
                 height: 28
             )
             .frame(maxWidth: .infinity)
@@ -2529,8 +2525,7 @@ struct SettingsView: View {
                         options: [.fixed, .randomRotation],
                         title: { $0 == .fixed ? "固定宠物" : "随机轮换" },
                         selectionID: "pet-selection-mode",
-                        fontSize: 11,
-                        width: 220
+                        fontSize: 11
                     )
                     .disabled(!settings.petEnabled)
                 }
@@ -3129,16 +3124,21 @@ struct SettingsView: View {
             }
 
             settingsGroup("外观") {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(spacing: 12) {
-                        ForEach(AppearanceMode.allCases, id: \.self) { mode in
-                            appearanceButton(mode)
-                        }
-                    }
-                    .animation(reduceMotion ? nil : ZislaMotion.selection, value: settingsStore.settings.appearanceMode)
-                    .settingsSearchAnchor(.row(AppLocalization.string("界面外观", locale: locale)))
+                DraggableGlassSelector(
+                    selection: $settingsStore.settings.appearanceMode,
+                    options: Array(AppearanceMode.allCases),
+                    selectionID: "appearance-mode-selection",
+                    trackStyle: .none,
+                    cornerRadius: 12,
+                    trackInset: 0,
+                    spacing: 10,
+                    fillsWidth: true,
+                    keepsIntrinsicWidth: false,
+                    accessibilityLabel: { AppLocalization.string($0.menuTitle, locale: locale) }
+                ) { mode, _ in
+                    appearanceButton(mode)
                 }
-                .padding(.vertical, 5)
+                .settingsSearchAnchor(.row(AppLocalization.string("界面外观", locale: locale)))
             }
 
             settingsGroup("灵动岛样式") {
@@ -3189,8 +3189,7 @@ struct SettingsView: View {
                         ),
                         options: IslandControlStyle.allCases,
                         title: { AppLocalization.string($0.title, locale: locale) },
-                        selectionID: "island-control-style",
-                        width: 220
+                        selectionID: "island-control-style"
                     )
                 }
                 rowDivider
@@ -3230,36 +3229,21 @@ struct SettingsView: View {
     }
 
     private func appearanceButton(_ mode: AppearanceMode) -> some View {
-        let isSelected = settingsStore.settings.appearanceMode == mode
-        return Button {
-            settingsStore.settings.appearanceMode = mode
-        } label: {
-            VStack(spacing: 9) {
-                SettingsAppearancePreview(mode: mode)
-                    .frame(height: 80)
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
-                    }
-                AppLocalizedText(mode.menuTitle)
-                    .font(.system(size: 12, weight: .medium))
-                    .fitsLines(2)
-            }
-            .padding(9)
-            .frame(maxWidth: .infinity)
-            .background {
-                if isSelected {
-                    SettingsSelectionGlass(shape: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .matchedGeometryEffect(id: "appearance", in: appearanceSelection)
+        VStack(spacing: 6) {
+            SettingsAppearancePreview(mode: mode)
+                .frame(height: 80)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
                 }
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            AppLocalizedText(mode.menuTitle)
+                .font(.system(size: 12, weight: .medium))
+                .fitsLines(2)
         }
-        .buttonStyle(PressableStyle(hoverScale: 1.015, pressedScale: 0.97))
+        .padding(6)
+        .frame(maxWidth: .infinity)
         .foregroundStyle(Color.primary)
-        .accessibilityLabel(AppLocalization.text(mode.menuTitle))
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var networkProxyStatusText: String {
@@ -3744,7 +3728,6 @@ struct SettingsView: View {
                         title: { $0.menuTitle },
                         selectionID: "update-channel-selection",
                         fontSize: 9,
-                        width: 150,
                         height: SettingsControlMetrics.height(for: .regular)
                     )
                 }
