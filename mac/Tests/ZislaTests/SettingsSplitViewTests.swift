@@ -187,6 +187,57 @@ struct SettingsSplitViewTests {
         #expect(fixture.input.weatherQuery == "上海")
     }
 
+    @Test(arguments: [false, true], [IslandVisualStyle.frosted, .transparent])
+    func scrollingNativeControlsSharesGlassAndReusesEdgeLayers(collapsed: Bool, style: IslandVisualStyle) async throws {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        fixture.state.scrollableDetail = true
+        fixture.state.settings.islandVisualStyle = style
+        fixture.state.isEnabled = true
+        fixture.input.isSidebarVisible = !collapsed
+        await fixture.layout()
+        let split = try fixture.controller()
+        let detail = split.splitViewItems[1].viewController.view
+        let scroll = try #require(fixture.descendants(in: detail).compactMap { $0 as? NSScrollView }.first)
+        let document = try #require(scroll.documentView)
+        func backdrops() throws -> [CALayer] {
+            func layers(_ layer: CALayer) -> [CALayer] {
+                [layer] + (layer.sublayers ?? []).flatMap(layers)
+            }
+            return layers(try #require(document.layer)).filter { String(describing: type(of: $0)) == "CABackdropLayer" }
+        }
+        if #available(macOS 26, *) {
+            let backdropCount = try backdrops().count
+            #expect(backdropCount == (style == .transparent ? 1 : 0),
+                    "Thirty settings controls must share one glass backdrop, with none needed for frosted controls")
+        }
+        let documentSize = document.frame.size
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: 100))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        await fixture.layout()
+        let mask = try #require(scroll.layer?.mask)
+        let edges = try #require(scroll.layer?.sublayers?.filter { $0.backgroundFilters != nil })
+        #expect(edges.count == 2)
+
+        for offset in stride(from: CGFloat(120), through: 600, by: 40) {
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: offset))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            await fixture.layout()
+            #expect(abs(scroll.contentView.bounds.minY - offset) < 1)
+            #expect(document.frame.size == documentSize)
+            #expect(scroll.layer?.mask === mask, "Continuous settings scrolling must reuse its viewport mask")
+            #expect(edges.allSatisfy { $0.superlayer === scroll.layer },
+                    "Continuous settings scrolling must reuse its edge blur layers")
+            #expect(scroll.contentFilters.isEmpty)
+        }
+        if #available(macOS 26, *) {
+            let backdropCount = try backdrops().count
+            #expect(backdropCount == (style == .transparent ? 1 : 0),
+                    "Scrolling must keep glass background sampling bounded independently of the number of rows")
+        }
+        #expect(!fixture.window.isVisible)
+    }
+
     @Test
     func toolbarAndBothHostingPanesRefreshAllLanguageAndAccessibilityEnvironments() async throws {
         let fixture = Fixture()
@@ -446,6 +497,7 @@ struct SettingsSplitViewTests {
         @Published var height: CGFloat = 400
         @Published var colorScheme = ColorScheme.dark
         @Published var isEnabled = false
+        @Published var scrollableDetail = false
 
         init() {
             settings.voiceInputEnabled = true
@@ -467,7 +519,25 @@ struct SettingsSplitViewTests {
                     onSelect: { input.select($0) }, onSubmitSearch: {}
                 )
             } detail: {
-                EnvironmentProbeView()
+                if state.scrollableDetail {
+                    SettingsSearchScrollView(target: nil, resetID: "") {
+                        VStack(spacing: 20) {
+                            ForEach(0..<30) { index in
+                                HStack {
+                                    Text("Setting \(index)")
+                                    Spacer()
+                                    IslandOutlinedPicker(selection: .constant(0), options: [0, 1],
+                                                         title: { "Option \($0)" }, selectionID: "setting-\(index)")
+                                }
+                                .frame(height: 56)
+                                .settingsScrollTopRecede()
+                            }
+                        }
+                        .padding(26)
+                    }
+                } else {
+                    EnvironmentProbeView()
+                }
             }
             .frame(width: 960, height: state.height)
             .environment(\.locale, state.language.locale)
@@ -475,6 +545,8 @@ struct SettingsSplitViewTests {
             .environment(\.colorScheme, state.colorScheme)
             .accentColor(.blue)
             .environment(\.isEnabled, state.isEnabled)
+            .environment(\.islandVisualStyle, state.settings.islandVisualStyle)
+            .environment(\._accessibilityReduceTransparency, false)
         }
     }
 

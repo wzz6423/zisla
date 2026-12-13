@@ -174,8 +174,15 @@ struct SettingsSearchScrollView<Content: View>: View {
     private var scrollingContent: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                content()
-                    .coordinateSpace(name: "settings-search-content")
+                if #available(macOS 26, *) {
+                    GlassEffectContainer {
+                        content()
+                            .coordinateSpace(name: "settings-search-content")
+                    }
+                } else {
+                    content()
+                        .coordinateSpace(name: "settings-search-content")
+                }
             }
             .id(resetID)
             .coordinateSpace(name: SettingsScrollTopRecede.coordinateSpaceName)
