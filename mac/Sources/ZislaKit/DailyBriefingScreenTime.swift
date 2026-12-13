@@ -18,21 +18,39 @@ public struct ScreenTimeUsageInterval: Equatable, Sendable {
         var result: [Self] = []
         for device in Dictionary(grouping: intervals, by: \.deviceID).values {
             var merged: [Self] = []
+            var interrupted: [Self] = []
+
+            // A later app wins only the overlap. Resume the most recent interval that still covers the gap.
+            func resumeInterrupted(before date: Date) {
+                while let last = merged.last, last.end < date, var previous = interrupted.popLast() {
+                    guard previous.end > last.end else { continue }
+                    if previous.bundleID == last.bundleID {
+                        merged[merged.count - 1].end = previous.end
+                    } else {
+                        previous.start = last.end
+                        merged.append(previous)
+                    }
+                }
+            }
+
             for var item in device.sorted(by: { ($0.start, $0.end, $0.bundleID) < ($1.start, $1.end, $1.bundleID) }) {
                 item.start = max(item.start, range.start)
                 item.end = min(item.end, range.end)
                 guard item.start < item.end else { continue }
+                resumeInterrupted(before: item.start)
                 if var previous = merged.last, item.start < previous.end {
                     if previous.bundleID == item.bundleID {
                         merged[merged.count - 1].end = max(previous.end, item.end)
                         continue
                     }
+                    if item.end < previous.end { interrupted.append(previous) }
                     previous.end = item.start
                     merged.removeLast()
                     if previous.end > previous.start { merged.append(previous) }
                 }
                 merged.append(item)
             }
+            resumeInterrupted(before: range.end)
             result += merged
         }
         return result.sorted { ($0.start, $0.deviceID) < ($1.start, $1.deviceID) }
