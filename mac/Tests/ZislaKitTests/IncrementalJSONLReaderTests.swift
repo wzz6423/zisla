@@ -308,6 +308,70 @@ struct IncrementalJSONLReaderTests {
         #expect(reader.hasUnchangedReadPrefix(at: url, state: state))
     }
 
+    @Test(arguments: [0, 4])
+    func anUnreadTailRetainsItsLineBoundaryOnRetry(truncatedSize: Int) throws {
+        let url = temporaryLogURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let reader = IncrementalJSONLReader(initialTailBytes: 16)
+        let snapshot = Data("old\n{\"type\":\"user\"}\n".utf8)
+        let size = UInt64(snapshot.count)
+        var state = reader.initialState(fileSize: size)
+        try snapshot.prefix(truncatedSize).write(to: url)
+        #expect(throws: CocoaError(.fileReadUnknown)) {
+            try reader.readLines(from: url, fileSize: size, state: &state) { _ in
+                Issue.record("Unexpected line from a truncated tail")
+            }
+        }
+
+        try append(snapshot.dropFirst(truncatedSize), to: url)
+        var lines: [String] = []
+        try reader.readLines(from: url, fileSize: size, state: &state) {
+            lines.append(String(decoding: $0, as: UTF8.self))
+        }
+        #expect(lines == [#"{"type":"user"}"#])
+        #expect(reader.hasUnchangedReadPrefix(at: url, state: state))
+    }
+
+    @Test
+    func aTruncatedAppendStreamsCompleteLinesButFailsBeforeCommittingTheSnapshot() throws {
+        let url = temporaryLogURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data("part".utf8).write(to: url)
+        let reader = IncrementalJSONLReader(chunkBytes: 4)
+        var cached = reader.initialState(fileSize: try fileSize(at: url))
+        try reader.readLines(from: url, fileSize: fileSize(at: url), state: &cached) { _ in }
+
+        try append(Data("ial\nx\ny\n".utf8), to: url)
+        let writer = try FileHandle(forWritingTo: url)
+        defer { try? writer.close() }
+        var attempt = cached
+        var streamed: [String] = []
+        #expect(throws: CocoaError(.fileReadUnknown)) {
+            try reader.readLines(from: url, fileSize: fileSize(at: url), state: &attempt) {
+                streamed.append(String(decoding: $0, as: UTF8.self))
+                if streamed.count == 1 {
+                    try writer.truncate(atOffset: 10) // Leave a short chunk containing "x\n".
+                }
+            }
+        }
+        #expect(streamed == ["partial", "x"])
+        #expect(reader.hasUnchangedReadPrefix(at: url, state: cached))
+
+        try append(Data("y\n".utf8), to: url)
+        var retried: [String] = []
+        try reader.readLines(from: url, fileSize: fileSize(at: url), state: &cached) {
+            retried.append(String(decoding: $0, as: UTF8.self))
+        }
+        #expect(retried == ["partial", "x", "y"])
+
+        try append(Data("z\n".utf8), to: url)
+        try reader.readLines(from: url, fileSize: fileSize(at: url), state: &cached) {
+            retried.append(String(decoding: $0, as: UTF8.self))
+        }
+        #expect(retried == ["partial", "x", "y", "z"])
+        #expect(cached.pendingBytes == 0)
+    }
+
     @Test
     func rejectsTruncationDuringPrefixVerification() throws {
         let url = temporaryLogURL()
@@ -448,6 +512,39 @@ struct IncrementalJSONLReaderTests {
                 steps += 1
                 try #require(steps <= 1_024, "seed 0xDA7E exceeded the append-step budget")
             }
+        }
+    }
+}
+
+// Change the file after detectors have captured its size, without racing the reader on another thread.
+final class JSONLScanFileManager: FileManager, @unchecked Sendable {
+    var afterFirstEnumeration: (() throws -> Void)?
+
+    override func __enumerator(
+        at url: URL,
+        includingPropertiesForKeys keys: [URLResourceKey]?,
+        options: FileManager.DirectoryEnumerationOptions,
+        errorHandler handler: ((URL, Error) -> Bool)?
+    ) -> FileManager.DirectoryEnumerator? {
+        let base = super.__enumerator(at: url, includingPropertiesForKeys: keys, options: options, errorHandler: handler)
+        guard let base, let afterFirstEnumeration else { return base }
+        self.afterFirstEnumeration = nil
+        return Scan(base: base, onEnd: afterFirstEnumeration)
+    }
+
+    private final class Scan: FileManager.DirectoryEnumerator {
+        let base: FileManager.DirectoryEnumerator
+        let onEnd: () throws -> Void
+
+        init(base: FileManager.DirectoryEnumerator, onEnd: @escaping () throws -> Void) {
+            self.base = base
+            self.onEnd = onEnd
+        }
+
+        override func nextObject() -> Any? {
+            if let next = base.nextObject() { return next }
+            #expect(throws: Never.self) { try onEnd() }
+            return nil
         }
     }
 }

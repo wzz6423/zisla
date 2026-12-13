@@ -82,6 +82,7 @@ struct IncrementalJSONLReader {
         }
     }
 
+    /// Callbacks can run before a later read fails. Use working copies when state and results must commit together.
     func readLines(
         from url: URL,
         fileSize: UInt64,
@@ -101,8 +102,10 @@ struct IncrementalJSONLReader {
         }
         if state.needsLeadingBoundaryCheck {
             try handle.seek(toOffset: state.offset - 1)
-            let previous = try handle.read(upToCount: 1)
-            state.discardingCurrentLine = previous?.first != 0x0A
+            guard let previous = try handle.read(upToCount: 1)?.first else {
+                throw CocoaError(.fileReadUnknown)
+            }
+            state.discardingCurrentLine = previous != 0x0A
             state.needsLeadingBoundaryCheck = false
         }
         try handle.seek(toOffset: state.offset)
@@ -111,7 +114,7 @@ struct IncrementalJSONLReader {
             let remaining = fileSize - state.offset
             let requested = requestedByteCount(for: remaining)
             guard let chunk = try handle.read(upToCount: requested), !chunk.isEmpty else {
-                break
+                throw CocoaError(.fileReadUnknown)
             }
             state.offset += UInt64(chunk.count)
             state.observedHead.append(contentsOf: chunk.prefix(
