@@ -28,6 +28,59 @@ struct FileShelfStoreTests {
     }
 
     @Test
+    func droppingTheSameFolderAfterReloadKeepsItsOriginalItemAndIndex() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storage = directory.appendingPathComponent("shelf.json")
+        let folder = directory.appendingPathComponent("folder", isDirectory: true)
+        let withoutSlash = directory.appendingPathComponent("folder", isDirectory: false)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let store = FileShelfStore(storageURL: storage)
+        try #require(store.add([withoutSlash]) == 1)
+        let originalID = try #require(store.items.first?.id)
+
+        let restored = FileShelfStore(storageURL: storage)
+        let saved = try Data(contentsOf: storage)
+        #expect(restored.add([withoutSlash]) == 0)
+        #expect(restored.items.map(\.id) == [originalID])
+        #expect(try Data(contentsOf: storage) == saved)
+    }
+
+    @Test(arguments: [false, true])
+    func folderBatchRetryKeepsOnlyTheFirstURLForEachPath(trailingSlashFirst: Bool) throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storage = directory.appendingPathComponent("shelf.json")
+        let store = FileShelfStore(storageURL: storage)
+        let first = directory.appendingPathComponent("folder", isDirectory: trailingSlashFirst)
+        let second = directory.appendingPathComponent("folder", isDirectory: !trailingSlashFirst)
+        try FileManager.default.createDirectory(at: first, withIntermediateDirectories: false)
+        try FileManager.default.createDirectory(at: storage, withIntermediateDirectories: false)
+        #expect(store.add([first, second]) == 0)
+        #expect(store.items.isEmpty && store.errorDescription != nil)
+
+        try FileManager.default.removeItem(at: storage)
+        #expect(store.add([first, second]) == 1)
+        #expect(store.items.map(\.url) == [first.standardizedFileURL])
+        #expect(store.errorDescription == nil)
+    }
+
+    @Test
+    func folderDeduplicationPreservesCaseLiteralPercentEscapesAndParentPaths() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = FileShelfStore(storageURL: directory.appendingPathComponent("shelf.json"))
+        let folders = ["one/Folder", "one/folder", "two/Folder", "one/a%20b", "one/a b"].map {
+            directory.appendingPathComponent($0, isDirectory: true)
+        }
+        for folder in folders {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        #expect(store.add(folders) == folders.count)
+        #expect(store.items.map(\.url) == folders.map(\.standardizedFileURL))
+    }
+
+    @Test
     func loadKeepsAnItemWhoseVolumeIsTemporarilyUnavailable() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("zisla-file-shelf-\(UUID().uuidString)", isDirectory: true)

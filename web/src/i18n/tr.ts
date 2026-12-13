@@ -134,17 +134,17 @@ export const tr = createCatalog({
       imageTools: {
         title: 'Görsel Araçları',
         description: 'Ayarlar’da dokuz yerel araç: sıkıştırma; PNG, JPEG, WebP, AVIF ve JPEG XL dönüştürme; boyutlandırma ve kırpma; en küçük biçimi karşılaştırma; döndürme ve yansıtma; filigran; mozaik ve bulanıklaştırma; metin ve tablo tanıma; arka plan kaldırma. Toplu veya ZIP dışa aktarın; Ayarlar → Kayıt Konumu’nda ayrı görsel klasörü seçebilirsiniz. Metin veya görsel filigranını tek konuma ya da tüm sayfaya tekrarlı yerleştirin; renk (yalnızca metin), konum (tek yerleştirme), boyut, opaklık, dönme açısı ve aralığı (tekrarlı yerleştirme) ayarlayın.',
-        detail: '9 yerel araç · Beş biçim · Toplu ve ZIP dışa aktarma',
+        detail: '9 yerel araç · Beş biçim · Toplu ve ZIP dışa aktarma · İşleme özgü animasyonlar',
       },
       audioTools: {
         title: 'Ses araçları',
         description: 'Ayarlar’da dönüştürme, sıkıştırma, kırpma, bölme, birleştirme ve miks, videodan ses çıkarma, LUFS normalleştirme, geçişler, hız ve perde, gürültü ve sessizlik giderme, EQ, dinamik, kanallar ve etiketler dahil 27 yerel işlem. FFmpeg ve ffprobe gerektirir; dışa aktarırken dosya veya klasör seçin.',
-        detail: '27 yerel işlem · Düzenleme ve miks · FFmpeg ve ffprobe',
+        detail: '27 yerel işlem · Düzenleme ve miks · FFmpeg ve ffprobe · İşleme özgü animasyonlar',
       },
       pdf: {
         title: 'PDF araçları',
         description: "Ayarlar’da kullanılabilir. Mac'inizde çalışan 13 işlem: birleştirme, bölme, döndürme, kırpma, görüntü ve Office dosyalarını dönüştürme, görüntü olarak oluşturma, metin çıkarma, metin veya görüntü filigranı ekleme, sayfa numarası ekleme, şifreleme, parolayı kaldırma ve meta verileri düzenleme. Metin ve görseller tek bir filigran ekleme sayfasını paylaşır; tek konuma ya da tüm sayfaya tekrarlı yerleştirme, renk (yalnızca metin), konum (tek yerleştirme), boyut, opaklık, dönme açısı ve aralık (tekrarlı yerleştirme) ayarları sunulur. Belge metni seçilebilir kalır. Filigranlı dışa aktarma, PDF iç bağlantılarının hedef sayfasını, konumunu ve yakınlaştırma düzeyini korur.",
-        detail: 'Cihazda çalışan 13 araç · Kendi sıranızla birleştirin · Hiçbir şey Mac\'inizden çıkmaz',
+        detail: 'Cihazda çalışan 13 araç · Kendi sıranızla birleştirin · Hiçbir şey Mac\'inizden çıkmaz · İşleme özgü animasyonlar',
       },
 
       windowPreviews: {
@@ -358,7 +358,7 @@ export const tr = createCatalog({
         "steps": [
           "Resim ekleyin, işlem ve seçenekleri seçin, çalıştırıp sonucu veya ZIP dışa aktarın.",
           "Raftan resim seçip boyutlandırma veya biçim dönüştürmeyi seçin; resim araçlarını çalıştırın ve başarılı çıktılar rafa dönsün.",
-          "Bileşenlerden FFmpeg ve ffprobe kurun, ses ekleyin, kesme veya karıştırma seçip çıktı dosyası ya da klasörü belirleyin.",
+          "Bileşenlerden FFmpeg ve ffprobe kurun, ses ekleyin, kesme veya karıştırma seçip çıktı dosyası ya da klasörü belirleyin. İşlem listesini kaydırırken etiketler ve simgeler üstte küçülür, altta büyür.",
           "PDF’leri sırayla ekleyin, çalıştırıp kaydedin. Office dönüşümü yerel LibreOffice veya OpenOffice ister."
         ],
         "shortcuts": "Araç düğmeleri; sabit genel kısayol yok.",

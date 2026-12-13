@@ -1074,6 +1074,37 @@ test('image and audio capabilities describe the native operation counts and expo
   }
 });
 
+test('media processing animation guidance is authored in every language', () => {
+  const animationTerms = {
+    en: 'Operation-specific animations', 'zh-Hans': '按操作显示独立动画', 'zh-Hant': '依操作顯示獨立動畫',
+    ja: '操作に応じたアニメーション', ko: '작업별 애니메이션', fr: 'Animations propres à chaque opération',
+    de: 'Animationen passend zum Vorgang', es: 'Animaciones por operación', 'pt-BR': 'Animações por operação',
+    it: 'Animazioni specifiche per operazione', nl: 'Animaties per bewerking', ru: 'Анимации по типу операции',
+    ar: 'رسوم متحركة بحسب العملية', th: 'ภาพเคลื่อนไหวตามการทำงาน', id: 'Animasi sesuai operasi',
+    vi: 'Hoạt ảnh theo thao tác', tr: 'İşleme özgü animasyonlar',
+  };
+  for (const locale of siteLocales) {
+    for (const id of ['imageTools', 'audioTools', 'pdf']) {
+      const authored = authoredCatalogs.get(locale)?.extensions?.features?.[id]?.detail;
+      assert.ok(authored?.includes(animationTerms[locale]), `${locale}: authored ${id} animation guidance`);
+      assert.equal(authored, site.getSiteContent(locale).extensions.features[id].detail, `${locale}: no fallback for ${id}`);
+    }
+    const guide = locale === 'en' ? '../../mac/README.md'
+      : locale === 'zh-Hans' ? '../../mac/README.zh-CN.md' : `../../docs/locales/${locale}/mac/README.md`;
+    const instructions = readFileSync(new URL(guide, import.meta.url), 'utf8');
+    assert.ok(instructions.includes('ZISLA_DEBUG_MOTION=processing make update'), `${locale}: documented preview command`);
+    assert.ok(instructions.includes('49'), `${locale}: all operations previewed`);
+    if (locale === 'en') {
+      assert.ok(instructions.includes('open Settings with Image Tools selected'));
+      assert.ok(!instructions.includes('standalone debug preview'));
+    }
+    if (locale === 'zh-Hans') {
+      assert.ok(instructions.includes('会打开已选中「图片工具」的设置页'));
+      assert.ok(!instructions.includes('单独预览全部 49 个操作'));
+    }
+  }
+});
+
 test('every authored catalog documents unified PDF watermarks, full-page tiling and preserved internal links', () => {
   const source = readFileSync(new URL('../../mac/Sources/Zisla/PDFToolsModuleView.swift', import.meta.url), 'utf8');
   const operations = source.match(/enum PDFToolOperation[^\{]*\{([\s\S]*?)var id/)[1];

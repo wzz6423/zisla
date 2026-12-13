@@ -23,13 +23,23 @@ struct ScreenshotExtractionControlsLayoutTests {
             model: model, selectionState: ScreenshotAnnotationSelectionState(), settingsStore: settings,
             onClose: {}, onCopy: {}, onPinToggle: { _ in }, onLongCapture: {}
         )
-        let reference = Fixture(editor.toolAttributesMenu(for: .arrow))
+        let existingToolRegion = Fixture(editor.toolAttributesMenu(for: .arrow))
+        let reference = Fixture(ScreenshotToolAttributesRow {
+            Picker("Style", selection: .constant(0)) {
+                Text("A").tag(0)
+                Text("B").tag(1)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        })
         let extraction = Fixture(model: model)
-        defer { reference.window.close(); extraction.window.close() }
+        defer { existingToolRegion.window.close(); reference.window.close(); extraction.window.close() }
+        await existingToolRegion.settle()
         await reference.settle()
         await extraction.settle()
 
-        #expect(reference.host.fittingSize.height == ScreenshotToolbarLayout.height)
+        #expect(existingToolRegion.host.fittingSize.height == ScreenshotToolbarLayout.height)
+        #expect(reference.host.fittingSize.height == existingToolRegion.host.fittingSize.height)
         #expect(extraction.host.fittingSize.height == reference.host.fittingSize.height)
         let referencePicker = try #require(reference.segmentedControl())
         let extractionPicker = try #require(extraction.segmentedControl())

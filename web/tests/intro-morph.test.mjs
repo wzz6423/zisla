@@ -19,6 +19,7 @@ function createIntroPage(reducedMotion = false) {
   const frames = [];
   const pendingFrames = new Map();
   const documentListeners = new Map();
+  const windowListeners = new Map();
   let nextFrameId = 0;
   const track = (resource, collection) => {
     collection.push(resource);
@@ -71,9 +72,17 @@ function createIntroPage(reducedMotion = false) {
       },
       WebGLRenderer: class {
         domElement = node();
-        setSize() {}
+        displayedFrame = null;
+        size = [];
+        setSize(width, height) {
+          this.size = [width, height];
+          this.displayedFrame = null;
+        }
         setPixelRatio() {}
-        render(scene, camera) { renders.push({ scene, camera }); }
+        render(scene, camera) {
+          this.displayedFrame = { scene, camera };
+          renders.push(this.displayedFrame);
+        }
       },
     },
     en,
@@ -81,7 +90,7 @@ function createIntroPage(reducedMotion = false) {
       innerWidth: 1280,
       innerHeight: 800,
       devicePixelRatio: 1,
-      addEventListener() {},
+      addEventListener(event, callback) { windowListeners.set(event, callback); },
       matchMedia: () => motionQuery,
     },
     document,
@@ -95,7 +104,7 @@ function createIntroPage(reducedMotion = false) {
     cancelAnimationFrame: (id) => pendingFrames.delete(id),
   });
   vm.runInContext(introSource, context);
-  const page = vm.runInContext('({ scene, camera, island, modules, state, animate, updateIslandMorph, playPauseBtn })', context);
+  const page = vm.runInContext('({ scene, camera, renderer, island, modules, state, animate, updateIslandMorph, playPauseBtn })', context);
   return {
     ...page,
     document,
@@ -107,6 +116,15 @@ function createIntroPage(reducedMotion = false) {
     frames,
     pendingFrames,
     motionQuery,
+    resize(width, height) {
+      context.window.innerWidth = width;
+      context.window.innerHeight = height;
+      windowListeners.get('resize')();
+    },
+    setHidden(value) {
+      document.hidden = value;
+      documentListeners.get('visibilitychange')();
+    },
     setReducedMotion(value) {
       motionQuery.matches = value;
       for (const listener of motionListeners) listener();
@@ -279,3 +297,108 @@ test('reduced-motion preference starts the introduction paused and stops active 
   assert.equal(playing.hasAnimationFrame(), false);
   assert.match(playing.playPauseBtn.innerHTML, />Play<\/span>/);
 });
+
+test('resizing a reduced-motion introduction redraws its first scene without starting playback', () => {
+  const page = createIntroPage(true);
+  assert.ok(page.renderer.displayedFrame.scene === page.scene);
+  const geometry = page.island.geometry;
+  const rotation = page.island.rotation.clone();
+  const projection = page.camera.projectionMatrix.clone();
+
+  page.resize(390, 844);
+
+  assert.ok(page.renderer.displayedFrame?.scene === page.scene, 'resizing the canvas must not leave a paused scene blank');
+  assert.ok(page.renderer.displayedFrame.camera === page.camera);
+  assert.deepEqual(page.renderer.size, [390, 844]);
+  assert.equal(page.camera.aspect, 390 / 844);
+  assert.ok(!page.camera.projectionMatrix.equals(projection));
+  assert.equal(page.renders.length, 2);
+  assert.equal(page.state.isPlaying, false);
+  assert.equal(page.state.progress, 0);
+  assert.equal(page.island.geometry, geometry);
+  assert.ok(page.island.rotation.equals(rotation));
+  assert.equal(page.pendingFrames.size, 0);
+});
+
+test('repeated resizes preserve a manually paused chapter and keep scene resources bounded', () => {
+  const page = createIntroPage();
+  page.state.phase = 2;
+  page.runFrame(900);
+  page.playPauseBtn.listeners.get('click')();
+  const geometry = page.island.geometry;
+  const rotation = page.island.rotation.clone();
+  const progress = page.state.progress;
+  const geometryCount = page.geometries.length;
+  const pendingFrames = page.pendingFrames.size;
+
+  for (const [width, height] of [[390, 844], [1440, 900], [390, 844], [390, 844]]) {
+    page.resize(width, height);
+    assert.ok(page.renderer.displayedFrame?.scene === page.scene, 'every resize must restore the paused frame');
+    assert.equal(page.state.isPlaying, false);
+    assert.equal(page.state.phase, 2);
+    assert.equal(page.state.progress, progress);
+    assert.equal(page.island.geometry, geometry);
+    assert.ok(page.island.rotation.equals(rotation));
+    assert.ok(page.modules.every((module) => module.visible));
+    assert.equal(page.pendingFrames.size, pendingFrames);
+    assert.equal(page.geometries.length, geometryCount);
+    assert.equal(page.materials.length, 5);
+    assert.equal(page.meshes.length, 5);
+  }
+});
+
+test('resizing during playback keeps the next frame and does not advance the timeline', () => {
+  const page = createIntroPage();
+  const progress = page.state.progress;
+  const pendingFrames = page.pendingFrames.size;
+
+  page.resize(2560, 1440);
+
+  assert.equal(page.state.isPlaying, true);
+  assert.equal(page.state.progress, progress);
+  assert.equal(page.pendingFrames.size, pendingFrames);
+  assert.equal(page.hasAnimationFrame(), true);
+  const rendersBeforeFrame = page.renders.length;
+  page.runFrame(150);
+  assert.ok(page.renderer.displayedFrame?.scene === page.scene, 'the next animation frame must draw the resized scene');
+  assert.deepEqual(page.renderer.size, [2560, 1440]);
+  assert.equal(page.state.progress, 0.05);
+  assert.equal(page.renders.length, rendersBeforeFrame + 1);
+  assert.equal(page.geometries.length, 5);
+  assert.equal(page.materials.length, 5);
+  assert.equal(page.meshes.length, 5);
+});
+
+for (const playing of [false, true]) {
+  test(`hidden resizes defer drawing and restore the latest size once when ${playing ? 'playing' : 'paused'}`, () => {
+    const page = createIntroPage(!playing);
+    page.setHidden(true);
+    const hiddenRenders = page.renders.length;
+    const progress = page.state.progress;
+    const geometryCount = page.geometries.length;
+
+    for (const [width, height] of [[390, 844], [1440, 900], [390, 844]]) {
+      page.resize(width, height);
+      assert.ok(page.renderer.displayedFrame === null, 'hidden resizes must leave drawing deferred');
+      assert.equal(page.renders.length, hiddenRenders, 'a hidden tab must not render resize frames');
+      assert.equal(page.hasAnimationFrame(), false);
+      assert.equal(page.geometries.length, geometryCount);
+    }
+
+    page.setHidden(false);
+
+    if (playing) page.runFrame(0);
+    assert.ok(page.renderer.displayedFrame?.scene === page.scene, 'returning to a resized tab must restore its scene');
+    assert.deepEqual(page.renderer.size, [390, 844]);
+    if (!playing) assert.equal(page.renders.length, hiddenRenders + 1);
+    assert.equal(page.state.isPlaying, playing);
+    assert.equal(page.state.progress, progress);
+    assert.equal(page.hasAnimationFrame(), playing);
+
+    const restoredRenders = page.renders.length;
+    page.setHidden(true);
+    page.setHidden(false);
+    assert.equal(page.renders.length, restoredRenders, 'visibility changes without a resize must not redraw a clean frame');
+    assert.equal(page.hasAnimationFrame(), playing);
+  });
+}

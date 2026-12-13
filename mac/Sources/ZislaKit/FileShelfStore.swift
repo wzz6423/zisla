@@ -340,8 +340,9 @@ public final class FileShelfStore: ObservableObject {
                 switch payload {
                 case .file(let url):
                     let normalized = url.standardizedFileURL
-                    guard url.isFileURL, FileManager.default.fileExists(atPath: normalized.path),
-                          !(items + additions).contains(where: { $0.text == nil && $0.url == normalized }) else { continue }
+                    let path = normalized.path
+                    guard url.isFileURL, FileManager.default.fileExists(atPath: path),
+                          !(items + additions).contains(where: { $0.text == nil && $0.url.path == path }) else { continue }
                     item = FileShelfItem(id: UUID(), url: normalized, addedAt: Date(), bookmarkData: try makeBookmark(for: normalized))
                 case .text(let text):
                     guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,

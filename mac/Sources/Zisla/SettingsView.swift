@@ -45,8 +45,12 @@ struct SettingsView: View {
     @State private var petImportSource: PetImportSource?
     @State private var petPendingRemoval: PetLibrary.Entry?
     @State private var petRemovalError: String?
-    @StateObject private var aiUsageHistory: AIUsageHistoryController
+    @StateObject private var aiUsageHistoryBox: SettingsAIUsageHistoryBox
     @StateObject private var aiUsageHistoryPresentation = SystemMetricsHistoryPanelPresentationState()
+
+    private var aiUsageHistory: AIUsageHistoryController {
+        aiUsageHistoryBox.controller
+    }
 
     init(model: AppModel, petController: IslandPetController, input: SettingsInput = SettingsInput()) {
         self.model = model
@@ -56,7 +60,7 @@ struct SettingsView: View {
         aiMonitor = model.aiMonitor
         clipboardAssistant = model.clipboardAssistant
         immediateCleanup = model.immediateCleanup
-        _aiUsageHistory = StateObject(wrappedValue: AIUsageHistoryController(monitor: model.aiMonitor))
+        _aiUsageHistoryBox = StateObject(wrappedValue: SettingsAIUsageHistoryBox(monitor: model.aiMonitor))
     }
 
     var body: some View {
@@ -5181,6 +5185,17 @@ private struct LiveObservedSection<Object: ObservableObject, Content: View>: Vie
 
     var body: some View {
         content()
+    }
+}
+
+/// Keeps `AIUsageHistoryController` alive for the settings window lifetime without forwarding its
+/// background `usageHistoryRevision` publications into `SettingsView.body`.
+@MainActor
+private final class SettingsAIUsageHistoryBox: ObservableObject {
+    let controller: AIUsageHistoryController
+
+    init(monitor: AIStateMonitor) {
+        controller = AIUsageHistoryController(monitor: monitor)
     }
 }
 

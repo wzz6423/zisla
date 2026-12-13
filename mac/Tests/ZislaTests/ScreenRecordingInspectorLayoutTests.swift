@@ -228,8 +228,14 @@ struct ScreenRecordingInspectorLayoutTests {
             view = AnyView(ScreenRecordingExportSettingsView(settings: .init(configuration: .init(), panel: NSSavePanel(), duration: 2)))
             expectedCount = 3
         }
-        let reference = Fixture(Picker("Reference", selection: Binding.constant(0)) { Text("Medium").tag(0) }
-            .pickerStyle(.menu).controlSize(.regular).labelsHidden(), language: language)
+        let referencePicker = Picker("Reference", selection: Binding.constant(0)) { Text("Medium").tag(0) }
+            .controlSize(.regular).labelsHidden()
+        let reference = Fixture(
+            panel == .media || panel == .export
+                ? AnyView(referencePicker.settingsGlassMenuPicker())
+                : AnyView(referencePicker.pickerStyle(.menu)),
+            language: language
+        )
         let fixture = Fixture(view.frame(width: 366), language: language)
         defer { fixture.window.close(); reference.window.close() }
         await reference.settle()

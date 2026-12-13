@@ -9,11 +9,13 @@ import ZislaKit
 @MainActor
 @Suite(.serialized)
 struct AudioToolsLayoutTests {
-    @Test(arguments: [(CGFloat(560), false), (CGFloat(708), false), (CGFloat(708), true)],
-          [AppLanguage.simplifiedChinese, .english, .arabic])
-    func operationListFillsThePageAndScrollsIndependently(scenario: (width: CGFloat, search: Bool),
+    @Test(arguments: [
+        (CGFloat(560), false, false), (CGFloat(708), false, false), (CGFloat(708), true, false),
+        (CGFloat(560), false, true), (CGFloat(708), false, true), (CGFloat(708), true, true),
+    ], [AppLanguage.simplifiedChinese, .english, .arabic])
+    func operationListFillsThePageAndScrollsIndependently(scenario: (width: CGFloat, search: Bool, reduceMotion: Bool),
                                                           language: AppLanguage) async throws {
-        let (width, search) = scenario
+        let (width, search, reduceMotion) = scenario
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }
         let previousArguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
@@ -36,6 +38,7 @@ struct AudioToolsLayoutTests {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .environment(\.locale, language.locale)
+        .environment(\._accessibilityReduceMotion, reduceMotion)
         .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight))
         host.sizingOptions = []
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 580),
@@ -83,13 +86,15 @@ struct AudioToolsLayoutTests {
                 "Both columns must fit the same page height")
         let frames = try operationFrames()
         let last = try #require(frames.last)
+        #expect(last.maxY <= document.bounds.maxY,
+                "The operation document must include its final button after visual scaling: button=\(String(describing: last)), document=\(String(describing: document.bounds))")
         #expect(last.maxY > scroll.contentView.bounds.height,
                 "The long operation list must scroll inside its viewport")
         #expect(zip(frames, frames.dropFirst()).allSatisfy { $0.maxY <= $1.minY },
                 "Every operation must remain ordered without overlapping")
         if search {
             #expect(last.minY >= scroll.contentView.bounds.minY && last.maxY <= scroll.contentView.bounds.maxY,
-                    "Searching for the last operation must reveal it inside the operation list")
+                    "Searching for the last operation must reveal it inside the operation list: button=\(String(describing: last)), viewport=\(String(describing: scroll.contentView.bounds))")
         }
 
         let configurationOffset = configuration.contentView.bounds.origin
@@ -98,7 +103,7 @@ struct AudioToolsLayoutTests {
         await settle()
         let bottom = try #require(try operationFrames().last)
         #expect(bottom.minY >= scroll.contentView.bounds.minY && bottom.maxY <= scroll.contentView.bounds.maxY,
-                "Scrolling the operation list must reveal its last button in full")
+                "Scrolling the operation list must reveal its last button in full: button=\(String(describing: bottom)), viewport=\(String(describing: scroll.contentView.bounds))")
         #expect(configuration.contentView.bounds.origin == configurationOffset,
                 "Scrolling the operation list must preserve the configuration scroll position")
         #expect(try frame("音频工具", in: host, role: .staticText) == title)
@@ -109,6 +114,12 @@ struct AudioToolsLayoutTests {
         await settle()
         #expect(abs(scroll.frame.height - (expectedHeight - 320)) < 1,
                 "The operation viewport must shrink with the page without keeping a fixed height")
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: document.frame.height - scroll.contentView.bounds.height))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        await settle()
+        let resizedBottom = try #require(try operationFrames().last)
+        #expect(resizedBottom.minY >= scroll.contentView.bounds.minY && resizedBottom.maxY <= scroll.contentView.bounds.maxY,
+                "The final operation must remain fully visible after shrinking the page")
         let configurationDocument = try #require(configuration.documentView)
         try #require(configurationDocument.frame.height > configuration.contentView.bounds.height,
                      "The smaller page must require scrolling configuration content")
@@ -127,6 +138,86 @@ struct AudioToolsLayoutTests {
                 "Scrolling configuration must preserve the operation list position")
         #expect(try frame("音频工具", in: host, role: .staticText) == title)
         #expect(!window.isVisible, "Layout tests must not display a window")
+    }
+
+    @Test
+    func operationLabelsScaleAtScrollEdgesUnlessMotionIsReduced() async throws {
+        struct Operation: Identifiable, Equatable { let id: Int }
+        let operations = (0..<25).map(Operation.init)
+        let label = "MMMMMMMMMM"
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let host = NSHostingView(rootView: ToolOperationSidebarList(
+            items: operations,
+            selection: operations[0],
+            title: { $0.id == 12 ? label : "" },
+            symbol: { _ in "circle.fill" },
+            scrollable: true,
+            onSelect: { _ in }
+        )
+        .background(.black)
+        .environment(\.colorScheme, .dark))
+        host.sizingOptions = []
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 184, height: 300),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+        await settle(host)
+
+        let scroll = try #require(descendants(in: host).compactMap { $0 as? NSScrollView }.first)
+        let document = try #require(scroll.documentView)
+        let object = try #require(accessibilityObjects(host).first {
+            value($0, "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue
+                && value($0, "accessibilityLabel") as? String == label
+        })
+        let element = try #require(object as? any NSAccessibilityElementProtocol)
+        let frame = document.convert(window.convertFromScreen(element.accessibilityFrame()), from: nil)
+        let height = scroll.contentView.bounds.height
+
+        func renderedLabelWidth(centerY: CGFloat) async throws -> CGFloat {
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: frame.midY - centerY))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            await settle(host)
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
+            // Between the symbols and the scroller, only the fixture label contributes bright pixels.
+            let columns = (Int(40 * scale)..<Int(165 * scale)).filter { x in
+                for y in 0..<bitmap.pixelsHigh {
+                    if let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), color.redComponent > 0.5 {
+                        return true
+                    }
+                }
+                return false
+            }
+            let first = try #require(columns.first, "The fixture label must be rendered")
+            let last = try #require(columns.last)
+            return CGFloat(last - first + 1) / scale
+        }
+
+        let middle = try await renderedLabelWidth(centerY: height / 2)
+        let top = try await renderedLabelWidth(centerY: 24)
+        let bottom = try await renderedLabelWidth(centerY: height - 24)
+        let backAtMiddle = try await renderedLabelWidth(centerY: height / 2)
+        #expect(abs(backAtMiddle - middle) <= 1, "Returning to the same scroll position must restore the label size")
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            #expect(abs(top - middle) <= 2 && abs(bottom - middle) <= 2,
+                    "Reduce Motion must keep the label at its resting size")
+        } else {
+            #expect(top < middle - 3, "The label must noticeably shrink near the top of the list")
+            #expect(bottom > middle + 3, "The label must noticeably grow near the bottom of the list")
+        }
+        #expect(!window.isVisible)
+    }
+
+    private func settle(_ host: NSView) async {
+        for _ in 0..<20 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+        }
     }
 
     private func descendants(in view: NSView) -> [NSView] {

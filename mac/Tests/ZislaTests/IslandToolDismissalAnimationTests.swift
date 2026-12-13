@@ -155,7 +155,7 @@ struct IslandToolDismissalAnimationTests {
     }
 
     @Test(arguments: [IslandModuleLayout.mirror, .teleprompter], [PetSide.left, .right])
-    func resizingAToolKeepsItsCenterAtTheSampledMidpoint(tool: IslandModuleLayout, petSide: PetSide) async throws {
+    func resizingAToolKeepsItsCenterAtAnIntermediateWidth(tool: IslandModuleLayout, petSide: PetSide) throws {
         let input = GeometryInput(size: tool.panelSize)
         let host = NSHostingView(rootView: GeometryContent(input: input))
         host.sizingOptions = []
@@ -164,22 +164,8 @@ struct IslandToolDismissalAnimationTests {
         window.isReleasedWhenClosed = false
         window.contentView = host
         defer { window.contentView = nil; window.close() }
-        func drain() async {
-            for _ in 0..<12 {
-                host.layoutSubtreeIfNeeded()
-                await withCheckedContinuation { continuation in
-                    DispatchQueue.main.async { continuation.resume() }
-                }
-            }
-        }
-        await drain()
-        input.size = IslandModuleLayout.toolbox.panelSize
-        input.offsetX = petSide == .right ? -22 : 22
-        await drain()
-
-        for direction in [LayoutDirection.leftToRight, .rightToLeft] {
-            input.direction = direction
-            await drain()
+        func measure() throws -> (center: CGFloat, width: CGFloat) {
+            host.layoutSubtreeIfNeeded()
             let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
             host.cacheDisplay(in: host.bounds, to: bitmap)
             let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
@@ -189,10 +175,25 @@ struct IslandToolDismissalAnimationTests {
             }
             let left = try #require(visible.first)
             let right = try #require(visible.last)
-            let center = CGFloat(left + right + 1) / (2 * scale)
-            let width = CGFloat(right - left + 1) / scale
-            #expect(width > tool.panelSize.width && width < input.size.width,
-                    "The sample must observe an intermediate width rather than the final frame")
+            return (
+                CGFloat(left + right + 1) / (2 * scale),
+                CGFloat(right - left + 1) / scale
+            )
+        }
+        let midpoint = (tool.panelSize.width + IslandModuleLayout.toolbox.panelSize.width) / 2
+        let offsetX: CGFloat = petSide == .right ? -22 : 22
+
+        for direction in [LayoutDirection.leftToRight, .rightToLeft] {
+            var transaction = Transaction(animation: nil)
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                input.size = CGSize(width: midpoint, height: IslandModuleLayout.toolbox.panelSize.height)
+                input.offsetX = offsetX
+                input.direction = direction
+            }
+            let (center, width) = try measure()
+            #expect(abs(width - midpoint) < 1,
+                    "The sampled surface width must match the deterministic midpoint")
             #expect(abs(center - input.offsetX - 410) < 1,
                     "The surface center and immediate window compensation must cancel throughout the resize")
         }

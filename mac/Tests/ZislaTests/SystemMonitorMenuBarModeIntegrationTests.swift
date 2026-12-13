@@ -53,9 +53,10 @@ struct SystemMonitorMenuBarModeIntegrationTests {
         let host = NSHostingView(rootView: VStack {
             HStack {
                 Picker("Reference", selection: Binding.constant(0)) { Text("Medium").tag(0) }
-                    .pickerStyle(.menu)
-                    .controlSize(.regular)
+                    .labelsHidden()
                     .accessibilityIdentifier("reference-menu")
+                    .settingsGlassMenuPicker()
+                    .controlSize(.regular)
                 Toggle("Reference", isOn: .constant(true))
                     .toggleStyle(.switch)
                     .controlSize(.regular)

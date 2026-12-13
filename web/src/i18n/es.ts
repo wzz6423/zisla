@@ -191,17 +191,17 @@ export const es = createCatalog({
       imageTools: {
         title: 'Herramientas de imagen',
         description: 'Nueve herramientas locales en Ajustes: comprimir; convertir PNG, JPEG, WebP, AVIF y JPEG XL; redimensionar y recortar; comparar el formato más pequeño; girar y reflejar; marcas de agua; mosaico y desenfoque; reconocer texto y tablas; quitar fondos. Exporta por lotes o en ZIP, con una carpeta propia en Ajustes → Ubicación de guardado. Coloca una marca de texto o imagen una sola vez o repetida en toda la página y ajusta color (solo texto), posición (colocación única), tamaño, opacidad, rotación y separación (repetición).',
-        detail: '9 herramientas locales · Cinco formatos · Exportación por lotes y ZIP',
+        detail: '9 herramientas locales · Cinco formatos · Exportación por lotes y ZIP · Animaciones por operación',
       },
       audioTools: {
         title: 'Herramientas de audio',
         description: 'Veintisiete operaciones locales en Ajustes, como convertir, comprimir, recortar, dividir, unir y mezclar, extraer audio de vídeo, normalizar LUFS, fundidos, velocidad y tono, reducción de ruido y eliminación de silencios, EQ, dinámica, canales y etiquetas. Requiere FFmpeg y ffprobe; elige un archivo o una carpeta al exportar.',
-        detail: '27 operaciones locales · Edición y mezcla · FFmpeg y ffprobe',
+        detail: '27 operaciones locales · Edición y mezcla · FFmpeg y ffprobe · Animaciones por operación',
       },
       pdf: {
         title: 'Herramientas PDF',
         description: "Disponible en Ajustes. 13 operaciones locales: unir, dividir, girar, recortar, convertir imágenes y Office, renderizar a imágenes, extraer texto, añadir marcas de agua y números de página, cifrar, quitar contraseñas y editar metadatos. Una sola página de marcas de agua reúne texto e imágenes, con colocación única o repetida en toda la página y ajustes de color (solo texto), posición (colocación única), tamaño, opacidad, rotación y separación (repetición). El texto del documento sigue siendo seleccionable. La exportación con marca de agua conserva la página de destino, la posición y el zoom de los enlaces internos del PDF.",
-        detail: '13 herramientas en el dispositivo · Une en el orden que quieras · Nada sale de tu Mac',
+        detail: '13 herramientas en el dispositivo · Une en el orden que quieras · Nada sale de tu Mac · Animaciones por operación',
       },
 
       windowPreviews: {
@@ -467,7 +467,7 @@ export const es = createCatalog({
         "steps": [
           "Añade una imagen, elige operación y opciones, ejecuta y exporta resultado o ZIP.",
           "Selecciona imágenes de la bandeja y elige cambiar su tamaño o convertir su formato; ejecuta las herramientas de imagen y los resultados correctos vuelven a la bandeja.",
-          "Instala FFmpeg y ffprobe en Componentes, añade audio, elige recorte o mezcla y selecciona archivo o carpeta de salida.",
+          "Instala FFmpeg y ffprobe en Componentes, añade audio, elige recorte o mezcla y selecciona archivo o carpeta de salida. Al desplazarte por la lista, las etiquetas e iconos se reducen arriba y se amplían abajo.",
           "Añade PDF en el orden necesario, ejecuta la operación y guarda. Convertir Office requiere LibreOffice u OpenOffice."
         ],
         "shortcuts": "Botones de herramientas; sin atajo global fijo.",

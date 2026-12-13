@@ -133,17 +133,17 @@ export const vi = createCatalog({
       imageTools: {
         title: 'Công cụ hình ảnh',
         description: 'Chín công cụ cục bộ trong Cài đặt: nén; chuyển PNG, JPEG, WebP, AVIF và JPEG XL; đổi kích thước và cắt; so sánh định dạng nhỏ nhất; xoay và lật; hình mờ; khảm và làm mờ; nhận dạng chữ và bảng; xóa nền. Xuất hàng loạt hoặc ZIP với thư mục riêng trong Cài đặt → Vị trí lưu. Hình mờ chữ hoặc ảnh có thể đặt một lần hoặc lặp trên toàn trang, với màu (chỉ chữ), vị trí (đặt một lần), kích thước, độ mờ, góc xoay và khoảng cách (lặp toàn trang) tùy chỉnh.',
-        detail: '9 công cụ cục bộ · Năm định dạng · Xuất hàng loạt và ZIP',
+        detail: '9 công cụ cục bộ · Năm định dạng · Xuất hàng loạt và ZIP · Hoạt ảnh theo thao tác',
       },
       audioTools: {
         title: 'Công cụ âm thanh',
         description: '27 thao tác cục bộ trong Cài đặt, gồm chuyển đổi, nén, cắt, chia đoạn, nối và trộn, lấy âm thanh từ video, chuẩn hóa LUFS, tăng giảm dần, tốc độ và cao độ, khử nhiễu và xóa khoảng lặng, EQ, dải động, kênh và thẻ. Cần FFmpeg và ffprobe; chọn tệp hoặc thư mục khi xuất.',
-        detail: '27 thao tác cục bộ · Chỉnh sửa và trộn · FFmpeg và ffprobe',
+        detail: '27 thao tác cục bộ · Chỉnh sửa và trộn · FFmpeg và ffprobe · Hoạt ảnh theo thao tác',
       },
       pdf: {
         title: 'Công cụ PDF',
         description: "Có trong Cài đặt. 13 thao tác ngay trên máy: hợp nhất, tách, xoay, cắt, chuyển đổi ảnh và tệp Office, kết xuất ảnh, trích xuất văn bản, thêm hình mờ và số trang, mã hóa, xóa mật khẩu và sửa siêu dữ liệu. Chữ và ảnh dùng chung một trang thêm hình mờ, đặt một lần hoặc lặp trên toàn trang, với màu (chỉ chữ), vị trí (đặt một lần), kích thước, độ mờ, góc xoay và khoảng cách (lặp toàn trang) tùy chỉnh. Văn bản tài liệu vẫn chọn được. Xuất có hình mờ giữ nguyên trang đích, vị trí và mức thu phóng của liên kết nội bộ PDF.",
-        detail: '13 công cụ trên máy · Hợp nhất theo thứ tự bạn muốn · Không có dữ liệu rời khỏi Mac',
+        detail: '13 công cụ trên máy · Hợp nhất theo thứ tự bạn muốn · Không có dữ liệu rời khỏi Mac · Hoạt ảnh theo thao tác',
       },
 
       windowPreviews: {
@@ -357,7 +357,7 @@ export const vi = createCatalog({
         "steps": [
           "Thêm ảnh, chọn thao tác và tùy chọn, chạy rồi xuất kết quả hoặc ZIP.",
           "Chọn ảnh trên kệ rồi đổi kích thước hoặc định dạng; chạy công cụ ảnh và kết quả thành công trở lại kệ.",
-          "Cài FFmpeg và ffprobe trong thành phần, thêm âm thanh, chọn cắt hay trộn rồi chọn tệp hoặc thư mục xuất.",
+          "Cài FFmpeg và ffprobe trong thành phần, thêm âm thanh, chọn cắt hay trộn rồi chọn tệp hoặc thư mục xuất. Khi cuộn danh sách thao tác, nhãn và biểu tượng thu nhỏ ở gần đầu danh sách và phóng to ở gần cuối.",
           "Thêm PDF theo thứ tự, chạy và lưu. Chuyển Office cần LibreOffice hoặc OpenOffice cục bộ."
         ],
         "shortcuts": "Nút công cụ; không có phím toàn cục cố định.",

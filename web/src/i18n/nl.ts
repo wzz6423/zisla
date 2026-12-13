@@ -191,17 +191,17 @@ export const nl = createCatalog({
       imageTools: {
         title: 'Afbeeldingstools',
         description: 'Negen lokale tools in Instellingen: comprimeren; PNG, JPEG, WebP, AVIF en JPEG XL omzetten; schalen en bijsnijden; het kleinste formaat vergelijken; draaien en spiegelen; watermerken; mozaïek en vervaging; tekst en tabellen herkennen; achtergronden verwijderen. Exporteer batches of ZIP-bestanden, met een eigen map in Instellingen → Opslaglocatie. Plaats een tekst- of afbeeldingswatermerk één keer of herhaald over de hele pagina, met instelbare kleur (alleen tekst), positie (eenmalige plaatsing), grootte, dekking, draaihoek en tussenruimte (herhaling).',
-        detail: '9 lokale tools · Vijf formaten · Batch- en ZIP-export',
+        detail: '9 lokale tools · Vijf formaten · Batch- en ZIP-export · Animaties per bewerking',
       },
       audioTools: {
         title: 'Audiogereedschap',
         description: '27 lokale bewerkingen in Instellingen, zoals omzetten, comprimeren, knippen, splitsen, samenvoegen en mixen, audio uit video halen, LUFS-normalisatie, fades, snelheid en toonhoogte, ruis en stilte verwijderen, EQ, dynamiek, kanalen en tags. Vereist FFmpeg en ffprobe; kies een bestand of map voor de export.',
-        detail: '27 lokale bewerkingen · Bewerken en mixen · FFmpeg en ffprobe',
+        detail: '27 lokale bewerkingen · Bewerken en mixen · FFmpeg en ffprobe · Animaties per bewerking',
       },
       pdf: {
         title: 'PDF-tools',
         description: "Beschikbaar in Instellingen. 13 bewerkingen op je Mac: samenvoegen, splitsen, draaien, bijsnijden, afbeeldingen en Office-bestanden converteren, renderen, tekst exporteren, watermerken en paginanummers toevoegen, versleutelen, wachtwoord verwijderen en metadata bewerken. Tekst en afbeeldingen delen één watermerkpagina voor enkele plaatsing of herhaling over de hele pagina, met instelbare kleur (alleen tekst), positie (eenmalige plaatsing), grootte, dekking, draaihoek en tussenruimte (herhaling). De documenttekst blijft selecteerbaar. Export met een watermerk behoudt de doelpagina, positie en zoom van interne PDF-links.",
-        detail: '13 lokale tools · Samenvoegen in eigen volgorde · Niets verlaat je Mac',
+        detail: '13 lokale tools · Samenvoegen in eigen volgorde · Niets verlaat je Mac · Animaties per bewerking',
       },
 
       windowPreviews: {
@@ -454,7 +454,7 @@ export const nl = createCatalog({
         "steps": [
           "Voeg een beeld toe, kies bewerking en opties, voer uit en exporteer resultaat of ZIP.",
           "Selecteer afbeeldingen op de plank en kies formaat wijzigen of omzetten; voer de afbeeldingstools uit en geslaagde resultaten keren terug naar de plank.",
-          "Installeer FFmpeg en ffprobe bij afhankelijkheden, voeg audio toe, kies knippen of mengen en een uitvoerbestand of map.",
+          "Installeer FFmpeg en ffprobe bij afhankelijkheden, voeg audio toe, kies knippen of mengen en een uitvoerbestand of map. Tijdens het scrollen krimpen de labels en pictogrammen bovenaan en vergroten ze onderaan.",
           "Voeg PDF in de juiste volgorde toe, voer de bewerking uit en bewaar. Office-conversie vereist LibreOffice of OpenOffice."
         ],
         "shortcuts": "Toolknoppen; geen vaste globale sneltoets.",
