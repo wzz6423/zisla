@@ -114,35 +114,6 @@ struct PetMediaImportIntegrationTests {
         #expect(FileManager.default.fileExists(atPath: source.path))
     }
 
-    @Test
-    func browsingPetsAndEditingThePoolOnlyTakeEffectOnConfirmation() {
-        var settings = FeatureSettings(petID: "bear", petSelectionMode: .randomRotation, petRandomPool: ["bear"])
-        let ids = ["bear", "kirby", "pikachu"]
-        var draft = PetSelectionDraft(settings: settings, availableIDs: ids, currentID: "bear")
-        draft.previewID = "kirby"
-        #expect(draft.selectedIDs == ["bear"])
-        draft.selectedIDs = []
-        #expect(!draft.canApply)
-        draft.apply(to: &settings)
-        #expect(settings.petRandomPool == ["bear"])
-        draft.selectedIDs = ["pikachu"]
-        #expect(settings.petRandomPool == ["bear"])
-        draft.apply(to: &settings)
-        #expect(settings.petRandomPool == ["pikachu"])
-        #expect(settings.petID == "bear")
-        draft.selectedIDs = Set(ids)
-        draft.apply(to: &settings)
-        #expect(settings.petRandomPool == nil)
-
-        settings.petSelectionMode = .fixed
-        var fixed = PetSelectionDraft(settings: settings, availableIDs: ids, currentID: "bear")
-        fixed.previewID = "kirby"
-        #expect(settings.petID == "bear")
-        fixed.apply(to: &settings)
-        #expect(settings.petID == "kirby")
-        #expect(settings.petRandomPool == nil)
-    }
-
     @Test(arguments: AppLanguage.allCases)
     func petSettingsStringsResolveInEveryLanguage(language: AppLanguage) throws {
         let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -152,11 +123,11 @@ struct PetMediaImportIntegrationTests {
         let sources = try ["Zisla/PetImportView.swift", "Zisla/PetSelectionView.swift", "ZislaKit/PetMediaImporter.swift"].map {
             try String(contentsOf: package.appendingPathComponent("Sources/" + $0), encoding: .utf8)
         }.joined(separator: "\n") + String(settingsSource[petContent.lowerBound..<removePet.lowerBound])
-        let expression = try NSRegularExpression(pattern: #"(?:AppLocalization\.(?:text|format)\(|AppLocalized(?:Format)?Text\(|title: |detail: |\? | : )"([^"]+)""#)
+        let expression = try NSRegularExpression(pattern: #"(?:AppLocalization\.(?:text|string|format)\(|AppLocalized(?:Format)?Text\(|title: |detail: |\? |: )"([^"]*[\p{Han}][^"]*)""#)
         let keys = Set(expression.matches(in: sources, range: NSRange(sources.startIndex..., in: sources)).compactMap {
             Range($0.range(at: 1), in: sources).map { String(sources[$0]) }
         })
-        #expect(Set(["宠物模式", "固定宠物", "随机轮换", "切换间隔", "每天随机", "自定义", "随机范围", "选择宠物", "预览", "导入宠物", "移除"]).isSubset(of: keys))
+        #expect(Set(["宠物模式", "固定宠物", "随机轮换", "切换间隔", "每天随机", "自定义", "随机范围", "选择宠物", "全选", "全不选", "导入宠物", "移除"]).isSubset(of: keys))
         #expect(AppLanguage.allCases.count == 17)
         let placeholders = try NSRegularExpression(pattern: #"%(?:\d+\$)?(?:ld|@)"#)
         let localization = package.appendingPathComponent("Resources/Localization")
@@ -180,6 +151,33 @@ struct PetMediaImportIntegrationTests {
         #expect(AppLocalization.string("导入宠物", language: .english) == "Import Pet")
         #expect(AppLocalization.string("导入宠物", language: .arabic) == "استيراد حيوان أليف")
         #expect(AppLocalization.string("移除", language: .english) == "Remove")
+        #expect(AppLocalization.string("全不选", language: .english) == "Deselect All")
+        #expect(AppLocalization.string("全不选", language: .simplifiedChinese) == "全不选")
+    }
+
+    @Test
+    func petCatalogAndManagementStayInlineInSettings() throws {
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/Zisla")
+        let settings = try String(contentsOf: sources.appendingPathComponent("SettingsView.swift"), encoding: .utf8)
+        let start = try #require(settings.range(of: "private var petContent:"))
+        let end = try #require(settings.range(of: "static func removePet("))
+        let content = String(settings[start.lowerBound..<end.lowerBound])
+        #expect(!content.contains("isPetSelectionPresented"), "The pet catalog must be visible without opening a sheet")
+        #expect(!content.contains("Picker(AppLocalization.text(\"当前宠物\")"), "Pet selection must not be collapsed into a menu")
+        #expect(content.contains("onImport: choosePetMedia"), "Import must be available inside the pet catalog")
+        #expect(content.contains("onRemove:"), "Removal must be available inside the pet catalog")
+        let mode = try #require(content.range(of: "title: \"宠物模式\""))
+        let randomMode = try #require(content.range(of: "if !isFixed {"))
+        let interval = try #require(content.range(of: "title: \"切换间隔\""))
+        let duration = try #require(content.range(of: "DurationIntervalControl(interval:"))
+        let side = try #require(content.range(of: "title: \"在岛的哪一侧\""))
+        let current = try #require(content.range(of: "title: \"当前宠物\""))
+        #expect(mode.lowerBound < randomMode.lowerBound && randomMode.lowerBound < interval.lowerBound,
+                "Rotation Interval must follow Pet Mode and remain restricted to random mode")
+        #expect(interval.lowerBound < duration.lowerBound && duration.lowerBound < side.lowerBound,
+                "The custom duration controls must stay with Rotation Interval above the side selector")
+        #expect(side.lowerBound < current.lowerBound, "The side selector must stay above the pet catalog")
     }
 }
 

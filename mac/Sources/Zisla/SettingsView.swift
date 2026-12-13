@@ -42,7 +42,6 @@ struct SettingsView: View {
     @State private var expandedClipboardAssistantKind: ClipboardAssistantKind?
     @State private var petEntries: [PetLibrary.Entry] = []
     @State private var currentPetID: String?
-    @State private var isPetSelectionPresented = false
     @State private var petImportSource: PetImportSource?
     @State private var petPendingRemoval: PetLibrary.Entry?
     @State private var petRemovalError: String?
@@ -2534,45 +2533,6 @@ struct SettingsView: View {
                     )
                     .disabled(!settings.petEnabled)
                 }
-                rowDivider
-                settingRow(symbol: "shippingbox.fill", title: "当前宠物", detail: "") {
-                    if let current {
-                        Button {
-                            isPetSelectionPresented = true
-                        } label: {
-                            PetPreviewView(petID: current.id, size: CGSize(width: 32, height: 32))
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(AppLocalization.text("预览"))
-                        .accessibilityValue(petDisplayLabel(current))
-                        .help(AppLocalization.text("预览"))
-                        if isFixed {
-                            Picker(AppLocalization.text("当前宠物"), selection: Binding(
-                                get: { current.id }, set: { settingsStore.settings.petID = $0 }
-                            )) {
-                                ForEach(petEntries) { entry in
-                                    Text(petDisplayLabel(entry))
-                                        .fitsMenuItem(maxWidth: 200)
-                                        .tag(entry.id)
-                                }
-                            }
-                            .labelsHidden()
-                            .settingsGlassMenuPicker()
-                            .keepsIntrinsicWidth()
-                            .disabled(!settings.petEnabled)
-                        } else {
-                            Text(petDisplayLabel(current)).lineLimit(1)
-                        }
-                        if current.origin == .imported {
-                            Button(AppLocalization.text("移除"), role: .destructive) {
-                                petRemovalError = nil
-                                petPendingRemoval = current
-                            }
-                            .keepsIntrinsicWidth()
-                        }
-                    }
-                }
                 if !isFixed {
                     rowDivider
                     settingRow(symbol: "timer", title: "切换间隔", detail: "") {
@@ -2597,33 +2557,6 @@ struct SettingsView: View {
                             .padding(.bottom, 8)
                             .help(AppLocalization.text("小时 0–99，分、秒 0–59，总时长至少 1 秒"))
                     }
-                    rowDivider
-                    settingRow(symbol: "checklist", title: "随机范围", detail: "") {
-                        if let pool = settings.petRandomPool {
-                            AppLocalizedFormatText("已选择 %ld 个项目", petEntries.filter { pool.contains($0.id) }.count)
-                                .foregroundStyle(.secondary)
-                        } else {
-                            AppLocalizedText("全部").foregroundStyle(.secondary)
-                        }
-                        Button(AppLocalization.text("选择宠物")) { isPetSelectionPresented = true }
-                            .keepsIntrinsicWidth()
-                            .disabled(petEntries.isEmpty)
-                    }
-                }
-                if let petRemovalError {
-                    Text(AppLocalization.text("操作失败：%@", petRemovalError))
-                        .font(.caption)
-                        .foregroundStyle(Color.zislaError)
-                        .textSelection(.enabled)
-                }
-                rowDivider
-                settingRow(
-                    symbol: "square.and.arrow.down",
-                    title: "导入宠物",
-                    detail: "支持图片和视频，动画最长 30 秒，文件最大 100 MB。"
-                ) {
-                    Button(AppLocalization.text("选择文件"), action: choosePetMedia)
-                        .keepsIntrinsicWidth()
                 }
                 rowDivider
                 settingRow(
@@ -2646,16 +2579,33 @@ struct SettingsView: View {
                     .keepsIntrinsicWidth()
                     .disabled(!model.settingsStore.settings.petEnabled)
                 }
+                rowDivider
+                settingRow(symbol: "shippingbox.fill", title: "当前宠物", detail: "") {
+                    if let current {
+                        Text(petDisplayLabel(current)).lineLimit(1)
+                    }
+                }
+                PetSelectionView(
+                    entries: petEntries, settings: $settingsStore.settings,
+                    currentID: current?.id, displayLabel: petDisplayLabel,
+                    onImport: choosePetMedia,
+                    onRemove: { entry in
+                        petRemovalError = nil
+                        petPendingRemoval = entry
+                    }
+                )
+                if let petRemovalError {
+                    Text(AppLocalization.text("操作失败：%@", petRemovalError))
+                        .font(.caption)
+                        .foregroundStyle(Color.zislaError)
+                        .textSelection(.enabled)
+                }
             }
         }
         .onAppear { petEntries = PetLibrary.entries() }
         .onReceive(petController.$currentPetID) { currentPetID = $0 }
         .onReceive(NotificationCenter.default.publisher(for: .petLibraryDidChange)) { _ in
             petEntries = PetLibrary.entries()
-        }
-        .sheet(isPresented: $isPetSelectionPresented) {
-            PetSelectionView(entries: petEntries, settings: $settingsStore.settings,
-                             currentID: current?.id, displayLabel: petDisplayLabel)
         }
         .alert(
             petPendingRemoval.map { AppLocalization.text("删除“%@”？", $0.manifest.displayName) } ?? "",

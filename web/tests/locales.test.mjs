@@ -1340,6 +1340,44 @@ test('feedback, update history and completion guidance match current behavior in
   }
 });
 
+test('the inline pet catalog and its management controls are documented in all 17 languages', () => {
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale);
+    const content = site.getSiteContent(locale);
+    const localization = readFileSync(new URL(
+      `../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url
+    ), 'utf8');
+    const deselectLabel = localization.match(/^"全不选" = "([^"]+)";/m)?.[1];
+    assert.ok(deselectLabel, `${locale}: has a Deselect All label`);
+    const intervalLabel = localization.match(/^"切换间隔" = "([^"]+)";/m)?.[1];
+    assert.ok(intervalLabel, `${locale}: has a Rotation Interval label`);
+    for (const [name, value, resolved, baseline, html] of [
+      ['pet catalog', authored.extensions.features.pet.description, content.extensions.features.pet.description,
+        english.extensions.features.pet.description, renderInMemory(locale).html],
+      ['pet catalog help', authored.help.preferences[1], content.help.preferences[1],
+        english.help.preferences[1], renderHelpInMemory(locale).html],
+    ]) {
+      assert.match(value, /6/, `${locale}: ${name} documents six columns`);
+      assert.match(value, /300/, `${locale}: ${name} documents the bounded scrolling area`);
+      assert.ok(value.includes(deselectLabel), `${locale}: ${name} documents the Deselect All action`);
+      assert.ok(value.includes(intervalLabel), `${locale}: ${name} documents the Rotation Interval setting`);
+      assert.equal(resolved, value, `${locale}: ${name} has no fallback`);
+      if (locale !== 'en') assert.notEqual(value, baseline, `${locale}: ${name} is translated`);
+      assert.ok(html.includes(escapedText(value)), `${locale}: renders ${name}`);
+    }
+    const root = ['en', 'zh-Hans'].includes(locale) ? '' : `docs/locales/${locale}/`;
+    const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
+    for (const path of [root + readme, root + 'mac/' + readme]) {
+      const markdown = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+      assert.ok(markdown.split('\n').some((line) => line.includes('300') && line.includes('6')),
+        `${locale}: ${path} documents the inline pet grid`);
+      assert.ok(markdown.includes(deselectLabel), `${locale}: ${path} documents the Deselect All action`);
+      assert.ok(markdown.includes(intervalLabel), `${locale}: ${path} documents the Rotation Interval setting`);
+    }
+  }
+});
+
 test('system app-open alerts are documented in all 17 languages', () => {
   assert.equal(siteLocales.length, 17);
   for (const locale of siteLocales) {
