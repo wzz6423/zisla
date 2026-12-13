@@ -18,6 +18,7 @@
 | 问题 | 根因与修复 | 回归重点 |
 | --- | --- | --- |
 | [番茄钟批量倒计时重复发布状态](testing-and-debugging.md#zisla-pomodoro-batched-countdown-updates) | 逐项修改已发布数组会为一次 tick 发出多个中间状态。先在局部数组应用到期移除和组操作，再发布一个完整快照。 | [批量更新回归](../mac/Tests/ZislaKitTests/PomodoroEngineTests.swift)核对一次一致快照；[四分之一秒进度回归](../mac/Tests/ZislaKitTests/PomodoroUserCareTests.swift)核对整秒间的进度仍刷新，未变化的 engine 不重复发布。 |
+| [异常时长导致歌词丢失、控制覆盖失效或崩溃](macos-runtime.md#zisla-lyrics-unknown-duration) | `NaN` 使同曲身份比较失败，时长取整还可能越界。[歌词服务](../mac/Sources/ZislaKit/LyricsService.swift) 将无效时长统一按未知处理；播放控制身份也使用规范化时长。 | [同曲刷新](../mac/Tests/ZislaKitTests/NowPlayingMetadataStalenessTests.swift)保留歌词和完整歌手名，且无效时长下的收藏覆盖能在同一解析流程中保留；[缓存与查询](../mac/Tests/ZislaKitTests/LyricsServiceTests.swift)复用未知时长的缓存，恢复有效时长后能区分版本。 |
 | [快速重启监控时磁盘容量为零](https://github.com/wzz6423/zisla/pull/470) | 首次采样取消时可能未发布结果却写了节流时间。在通过取消检查后才记录采样时间。 | 取消后立即重启可重新采样；正常完成的采样仍受原有节流约束。 |
 | [音频工具列表末项被裁切](https://github.com/wzz6423/zisla/pull/467) | 末项缩放后超出滚动底部。给操作列表留出底部空间，不改变设置列布局。 | 滚到底、搜索定位和窗口缩放后，末项均能完整显示。 |
 | [午夜收到系统通知时崩溃](https://github.com/wzz6423/zisla/pull/460) | `NSCalendarDayChanged` 可在后台队列投递，而订阅处理隔离在 `MainActor`。日报及打字统计的相关订阅先切回主队列。 | 从后台队列投递日历日变化，日报正确重排导出时间，不触发隔离断言。 |

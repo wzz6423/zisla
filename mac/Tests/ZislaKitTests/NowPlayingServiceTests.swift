@@ -1042,6 +1042,18 @@ struct NowPlayingServiceTests {
     }
 
     @Test
+    func seekRejectsNonfiniteInputsAndUnrepresentableMicroseconds() {
+        for invalid in [Double.nan, .infinity, -.infinity] {
+            let target: Double? = NowPlayingService.clampedSeekTime(invalid, duration: 180)
+            #expect(target == nil)
+        }
+        #expect(NowPlayingService.clampedSeekTime(12.345_678_9, duration: 180) == 12.345_678_9)
+        #expect(NowPlayingService.adapterSeekMicroseconds(12.345_678_9) == 12_345_679)
+        #expect(NowPlayingService.adapterSeekMicroseconds(0) == 0)
+        #expect(NowPlayingService.adapterSeekMicroseconds(Double(Int64.max) / 1_000_000) == nil)
+    }
+
+    @Test
     func sourceApplicationSelectionPrefersPIDThenFallsBackToBundleIdentifier() {
         let candidates: [(pid: pid_t, bundleIdentifier: String?)] = [
             (pid: 77, bundleIdentifier: "com.example.music"),
@@ -1370,6 +1382,17 @@ struct NowPlayingServiceTests {
         )
 
         #expect(selected.id == "video")
+    }
+
+    @Test
+    func playbackClockRejectsUnrepresentableAdvancesWithoutADuration() {
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        let snapshot = NowPlayingSnapshot(
+            title: "Track", artist: "Artist", album: nil, artworkData: nil,
+            duration: nil, elapsedTime: 0.125, timestamp: start, isPlaying: true
+        )
+        #expect(snapshot.elapsedTime(at: start.addingTimeInterval(0.25)) == 0.375)
+        #expect(snapshot.elapsedTime(at: start.addingTimeInterval(.greatestFiniteMagnitude)) == nil)
     }
 
     @Test

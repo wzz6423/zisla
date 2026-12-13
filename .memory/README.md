@@ -11,9 +11,9 @@ Zisla 每次功能开发、bug 修复、重构、配置、测试或代码评审�
 ## 导航
 
 - [功能索引](features.md)：按功能区定位正式文档与相关技术记忆。
-- [近期已修复的回归](recent-regressions.md)：12 组回归修复，包含 10 组基线记录和本次 JSONL、番茄钟修复。
-- [macOS 运行时与交互](macos-runtime.md)：9 条系统边界、窗口、通知、辅助功能和 Mail 记录。
-- [测试与故障诊断](testing-and-debugging.md)：9 条测试、统计、布局、编译、JSONL 和番茄钟诊断记录。
+- [近期已修复的回归](recent-regressions.md)：13 组回归修复，包含 10 组基线记录和本次 JSONL、番茄钟、媒体修复。
+- [macOS 运行时与交互](macos-runtime.md)：10 条系统边界、窗口、通知、辅助功能和 Mail 记录。
+- [测试与故障诊断](testing-and-debugging.md)：10 条测试、统计、布局、编译、JSONL、番茄钟和媒体诊断记录。
 - [发布与更新](release-and-distribution.md)：10 条 release、Sparkle、Homebrew 和 TCC 记录。
 - [GitHub 与自动化](github-and-automation.md)：5 条 workflow、PR、CI 和许可证记录。
 - [官网与 i18n](web-and-i18n.md)：4 条官网验证与本地化记录。
@@ -21,7 +21,7 @@ Zisla 每次功能开发、bug 修复、重构、配置、测试或代码评审�
 
 ## 计数与来源
 
-归档完整保留了用户可见记忆索引中的 **44 个原始 slug**，并新增 2 个主题 slug，共 **46 个**。此外，功能表只是导航，不另计记忆；`recent-regressions.md` 的 12 组回归包含 10 组基线记录和本次 JSONL、番茄钟修复。
+归档完整保留了用户可见记忆索引中的 **44 个原始 slug**，并新增 3 个主题 slug，共 **47 个**。此外，功能表只是导航，不另计记忆；`recent-regressions.md` 的 13 组回归包含 10 组基线记录和本次 JSONL、番茄钟、媒体修复。
 
 原始记忆索引和全部 44 条原文可读；在保留可复用技术结论的同时，未复制私有机器路径、签名密钥内容、账户凭据、令牌查询方式、用户数据库样本、session ID 或临时探针数据。来源于机器、账户或服务的结果标为历史观测。现行代码可从链接直接核对。
 
@@ -93,3 +93,4 @@ Zisla 每次功能开发、bug 修复、重构、配置、测试或代码评审�
 ## 新增 slug 索引
 
 - `zisla-pomodoro-batched-countdown-updates`
+- `zisla-lyrics-unknown-duration`
