@@ -168,10 +168,16 @@ struct PetMediaImportIntegrationTests {
         #expect(content.contains("onImport: choosePetMedia"), "Import must be available inside the pet catalog")
         #expect(content.contains("onRemove:"), "Removal must be available inside the pet catalog")
         let mode = try #require(content.range(of: "title: \"宠物模式\""))
+        let randomMode = try #require(content.range(of: "if !isFixed {"))
+        let interval = try #require(content.range(of: "title: \"切换间隔\""))
+        let duration = try #require(content.range(of: "DurationIntervalControl(interval:"))
         let side = try #require(content.range(of: "title: \"在岛的哪一侧\""))
         let current = try #require(content.range(of: "title: \"当前宠物\""))
-        #expect(mode.lowerBound < side.lowerBound && side.lowerBound < current.lowerBound,
-                "Pet side must appear immediately below the pet mode and above the catalog")
+        #expect(mode.lowerBound < randomMode.lowerBound && randomMode.lowerBound < interval.lowerBound,
+                "Rotation Interval must follow Pet Mode and remain restricted to random mode")
+        #expect(interval.lowerBound < duration.lowerBound && duration.lowerBound < side.lowerBound,
+                "The custom duration controls must stay with Rotation Interval above the side selector")
+        #expect(side.lowerBound < current.lowerBound, "The side selector must stay above the pet catalog")
     }
 }
 

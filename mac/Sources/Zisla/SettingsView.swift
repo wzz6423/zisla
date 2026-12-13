@@ -2529,6 +2529,31 @@ struct SettingsView: View {
                     )
                     .disabled(!settings.petEnabled)
                 }
+                if !isFixed {
+                    rowDivider
+                    settingRow(symbol: "timer", title: "切换间隔", detail: "") {
+                        Picker(AppLocalization.text("切换间隔"), selection: Binding(
+                            get: { settingsStore.settings.petRotationInterval != nil },
+                            set: { custom in settingsStore.settings.petRotationInterval = custom ? 3_600 : nil }
+                        )) {
+                            AppLocalizedText("每天随机").tag(false)
+                            AppLocalizedText("自定义").tag(true)
+                        }
+                        .labelsHidden()
+                        .settingsGlassMenuPicker()
+                        .keepsIntrinsicWidth()
+                    }
+                    if let interval = settings.petRotationInterval {
+                        DurationIntervalControl(interval: Binding(
+                            get: { settingsStore.settings.petRotationInterval ?? interval },
+                            set: { settingsStore.settings.petRotationInterval = $0 }
+                        ), identifierPrefix: "pet-rotation")
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .padding(.trailing, 4)
+                            .padding(.bottom, 8)
+                            .help(AppLocalization.text("小时 0–99，分、秒 0–59，总时长至少 1 秒"))
+                    }
+                }
                 rowDivider
                 settingRow(
                     symbol: "arrow.left.and.right",
@@ -2570,31 +2595,6 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(Color.zislaError)
                         .textSelection(.enabled)
-                }
-                if !isFixed {
-                    rowDivider
-                    settingRow(symbol: "timer", title: "切换间隔", detail: "") {
-                        Picker(AppLocalization.text("切换间隔"), selection: Binding(
-                            get: { settingsStore.settings.petRotationInterval != nil },
-                            set: { custom in settingsStore.settings.petRotationInterval = custom ? 3_600 : nil }
-                        )) {
-                            AppLocalizedText("每天随机").tag(false)
-                            AppLocalizedText("自定义").tag(true)
-                        }
-                        .labelsHidden()
-                        .settingsGlassMenuPicker()
-                        .keepsIntrinsicWidth()
-                    }
-                    if let interval = settings.petRotationInterval {
-                        DurationIntervalControl(interval: Binding(
-                            get: { settingsStore.settings.petRotationInterval ?? interval },
-                            set: { settingsStore.settings.petRotationInterval = $0 }
-                        ), identifierPrefix: "pet-rotation")
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                            .padding(.trailing, 4)
-                            .padding(.bottom, 8)
-                            .help(AppLocalization.text("小时 0–99，分、秒 0–59，总时长至少 1 秒"))
-                    }
                 }
             }
         }
