@@ -32,6 +32,29 @@ struct DailyBriefingLifecycleTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func backgroundCalendarDayChangeReschedulesExportOnMainActor() async throws {
+        let fixture = try BriefingLifecycleFixture(hour: 23, minute: 59)
+        defer { fixture.removeFiles() }
+        let controller = fixture.makeController()
+        controller.configure(settings: fixture.settings, directory: fixture.directory, language: .english)
+        let initialDue = DailyBriefingController.nextExportDate(after: fixture.date, settings: fixture.settings)
+        try await eventually { controller.scheduledExportDate == initialDue }
+
+        fixture.date = DailyBriefingDay.calendar.date(from: DateComponents(year: 2026, month: 11, day: 5, hour: 0, minute: 1))!
+        let clock = fixture.clock
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInteractive).async {
+                clock.post(name: .NSCalendarDayChanged, object: nil)
+                continuation.resume()
+            }
+        }
+
+        let nextDue = DailyBriefingController.nextExportDate(after: fixture.date, settings: fixture.settings)
+        try await eventually { controller.scheduledExportDate == nextDue }
+        #expect(await controller.prepareToTerminate())
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func launchingAfterTheDeadlineExportsPersistedDaysImmediately() async throws {
         let fixture = try BriefingLifecycleFixture(hour: 9)
         defer { fixture.removeFiles() }
@@ -177,6 +200,7 @@ private final class BriefingLifecycleFixture {
     var lastInput: Date
     let sleeper = BriefingLifecycleSleeper()
     let workspace = NotificationCenter()
+    let clock = NotificationCenter()
     let settings = DailyBriefingSettings(enabled: true, minuteOfDay: 22 * 60, readsSystemScreenTime: false)
     var inputHandlers: [() -> Void] = []
     var inputCancellations = 0
@@ -211,7 +235,7 @@ private final class BriefingLifecycleFixture {
                 return { self.inputCancellations += 1 }
             },
             idleSeconds: { self.date.timeIntervalSince(self.lastInput) },
-            workspaceCenter: workspace, clockCenter: NotificationCenter(),
+            workspaceCenter: workspace, clockCenter: clock,
             export: export ?? { report, _, _, directory in
                 self.reports.append(report)
                 return directory.appendingPathComponent("fixture.png")

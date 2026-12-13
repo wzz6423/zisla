@@ -156,7 +156,7 @@ struct TypingStatsHistoryView: View {
                 allApplicationsSheet(report)
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
             reportDay = Date()
         }
     }

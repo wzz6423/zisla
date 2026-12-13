@@ -87,28 +87,36 @@ final class DailyBriefingController: ObservableObject {
         }.store(in: &cancellables)
         let center = workspaceCenter
         for name in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
-            center.publisher(for: name).sink { [weak self] _ in
-                Task { @MainActor in await self?.suspend() }
-            }.store(in: &cancellables)
+            center.publisher(for: name)
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    Task { @MainActor in await self?.suspend() }
+                }.store(in: &cancellables)
         }
         for name in [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
-            center.publisher(for: name).sink { [weak self] _ in
-                Task { @MainActor in
-                    guard let self else { return }
-                    self.resume()
-                }
-            }.store(in: &cancellables)
+            center.publisher(for: name)
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    Task { @MainActor in
+                        guard let self else { return }
+                        self.resume()
+                    }
+                }.store(in: &cancellables)
         }
-        center.publisher(for: NSWorkspace.didActivateApplicationNotification).sink { [weak self] _ in
-            Task { @MainActor in self?.recordObservation(force: true) }
-        }.store(in: &cancellables)
-        for name in [NSNotification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange, .NSCalendarDayChanged] {
-            clockCenter.publisher(for: name).sink { [weak self] _ in
-                Task { @MainActor in
-                    guard let self, self.settings.enabled else { return }
-                    self.scheduleExport()
-                }
+        center.publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                Task { @MainActor in self?.recordObservation(force: true) }
             }.store(in: &cancellables)
+        for name in [NSNotification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange, .NSCalendarDayChanged] {
+            clockCenter.publisher(for: name)
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    Task { @MainActor in
+                        guard let self, self.settings.enabled else { return }
+                        self.scheduleExport()
+                    }
+                }.store(in: &cancellables)
         }
     }
 
