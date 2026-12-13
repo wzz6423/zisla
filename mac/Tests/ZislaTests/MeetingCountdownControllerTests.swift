@@ -9,6 +9,21 @@ import ZislaCore
 @MainActor
 struct MeetingCountdownControllerTests {
     @Test
+    func onlyTheSameMeetingEnteringItsLastMinutePulses() {
+        func notice(_ clock: String?, id: String = "meeting") -> IslandNotice {
+            IslandNotice(id: id, title: "Review", detail: clock, side: .left)
+        }
+        let enters = CompactMeetingCountdownBar.entersFinalMinute(from:to:)
+        #expect(enters(notice("01:01"), notice("01:00")))
+        #expect(enters(notice("02:00"), notice("00:57")))
+        #expect(!enters(notice("01:00"), notice("00:59")))
+        #expect(!enters(notice("00:01"), notice("会议进行中")))
+        #expect(!enters(notice("01:01"), notice("00:53", id: "other")))
+        #expect(!enters(notice(nil), notice("00:30")))
+        #expect(!enters(notice("01:01"), notice(nil)))
+    }
+
+    @Test
     func noMeetingCreatesNoTimerAndLeavesOtherNoticesAlone() throws {
         let fixture = try CountdownFixture()
         defer { fixture.close() }

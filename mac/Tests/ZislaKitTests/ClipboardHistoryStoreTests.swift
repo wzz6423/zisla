@@ -31,7 +31,9 @@ struct ClipboardHistoryStoreTests {
 
         #expect(store.record(.text("常用信息")))
         let pinnedID = try #require(store.items.first?.id)
-        store.setPinned(id: pinnedID, isPinned: true)
+        #expect(!store.setPinned(id: UUID(), isPinned: true))
+        #expect(store.setPinned(id: pinnedID, isPinned: true))
+        #expect(!store.setPinned(id: pinnedID, isPinned: true))
         #expect(store.record(.text("第一条历史")))
         #expect(store.record(.text("第二条历史")))
         #expect(store.record(.text("第三条历史")))

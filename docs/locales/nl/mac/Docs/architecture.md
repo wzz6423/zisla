@@ -76,6 +76,8 @@ Onder Instellingen → Algemeen → Dynamic Island-stijl biedt ‘Dynamic Island
 
 macOS 26 gebruikt één SwiftUI-`glassEffect`-laag; macOS 14/15 gebruiken één `NSVisualEffectView`-laag. Verminder transparantie schakelt een ondoorzichtige achtergrond in. Het eiland stapelt geen meerdere vervagings- of materiaallagen.
 
+Als je een onderdeel uit de klembordgeschiedenis kopieert, verschijnt er even een vinkje op die regel. Een Force Touch-trackpad kan ook lichte haptische feedback geven. Met ‘Verminder beweging’ blijft het diagram van de energiestroom van de batterij stilstaan en worden de meetwaarden nog steeds bijgewerkt.
+
 ## Veiligheidsgrens voor downloads
 
 Swift start `yt-dlp` met `Process.executableURL` en een argumentenarray; de URL is altijd een afzonderlijke argv-waarde na `--`. Runtimeconfiguratie, plugins en exec zijn uitgeschakeld, uitvoerpijpen worden gelijktijdig geleegd en voortgang wordt met een JSON-markering gelezen.

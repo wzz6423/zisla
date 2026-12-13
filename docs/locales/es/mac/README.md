@@ -166,6 +166,10 @@ Al actualizar, disposiciones antiguas intactas, incluida Fijar/Guardar en bandej
 
 Las baterías de accesorios, el catálogo de aplicaciones y los calendarios se actualizan cada 180 segundos en horarios escalonados. Los recordatorios siguen el intervalo elegido, 45 minutos por defecto, y responden a la activación y al bloqueo.
 
+### Movimiento y respuesta háptica
+
+Al copiar un elemento del historial del portapapeles, aparece brevemente una marca de verificación en su fila. El trackpad Force Touch también puede ofrecer una ligera respuesta háptica. Con «Reducir movimiento», el diagrama del flujo de energía de la batería permanece estático y las lecturas siguen actualizándose.
+
 ## Inicio rápido
 
 Salvo que se indique lo contrario, ejecuta los comandos de SwiftPM y `Scripts/` siguientes desde el directorio `mac/`.

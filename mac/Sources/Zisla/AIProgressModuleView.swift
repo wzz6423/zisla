@@ -14,6 +14,7 @@ struct AIProgressModuleView: View {
     var displayedGeminiSources: Set<AIAccountBalanceGeminiSource>
     var language: AppLanguage
     @State private var selectedUsageDate: Date?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Both columns push their content this far below the header. The trend chart's topmost
     /// Y-axis tick is drawn above its plot frame, so a tighter gap lets it collide with the title.
@@ -98,8 +99,10 @@ struct AIProgressModuleView: View {
                 DailyModelUsageList(day: AIUsageHistoryPresentation.selectedDay(in: AIUsageHistory(
                     usageSamples: monitor.state.usageSamples, modelUsageSamples: monitor.state.modelUsageSamples
                 ), date: selectedUsageDate))
+                    .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -4)))
             }
         }
+        .animation(reduceMotion ? nil : ZislaMotion.selection, value: selectedUsageDate != nil)
     }
 
     @ViewBuilder

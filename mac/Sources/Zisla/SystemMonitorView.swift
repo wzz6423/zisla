@@ -127,6 +127,7 @@ struct SystemMonitorView: View {
                                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                                 .foregroundStyle(temperatureTint(cpuCelsius))
                                 .monospacedDigit()
+                                .modifier(IslandReadingMotion(value: cpuCelsius))
                         }
                         Text(cpuCoreText)
                             .font(.system(size: 11, weight: .semibold, design: .rounded))
@@ -159,6 +160,7 @@ struct SystemMonitorView: View {
                                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                                 .foregroundStyle(temperatureTint(gpuCelsius))
                                 .monospacedDigit()
+                                .modifier(IslandReadingMotion(value: gpuCelsius))
                         }
                         Text(gpuCoreText)
                             .font(.system(size: 11, weight: .semibold, design: .rounded))
@@ -190,6 +192,7 @@ struct SystemMonitorView: View {
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
                         .foregroundStyle(capacityTint(memoryUsage))
                         .monospacedDigit()
+                        .modifier(IslandReadingMotion(value: memoryUsage))
                 }
                 usedAvailableRow(
                     used: service.snapshot?.memory.usedBytes,
@@ -227,12 +230,14 @@ struct SystemMonitorView: View {
                                 .font(.system(size: 10, weight: .semibold, design: .rounded))
                                 .foregroundStyle(temperatureTint(diskCelsius))
                                 .monospacedDigit()
+                                .modifier(IslandReadingMotion(value: diskCelsius))
                         }
                         if let usage = diskUsageText {
                             Text(AppLocalization.text("使用率 %@", usage))
                                 .font(.system(size: 10, weight: .semibold, design: .rounded))
                                 .foregroundStyle(capacityTint(diskUsage))
                                 .monospacedDigit()
+                                .modifier(IslandReadingMotion(value: diskUsage))
                         }
                     }
                 }
@@ -442,6 +447,7 @@ struct SystemMonitorView: View {
                         Text("\(Int(value.rounded()))")
                             .font(.system(size: 13, weight: .semibold, design: .rounded))
                             .monospacedDigit()
+                            .modifier(IslandReadingMotion(value: value.rounded()))
                         Text("RPM")
                             .font(.islandMicro())
                             .foregroundStyle(.secondary)
@@ -492,6 +498,7 @@ struct SystemMonitorView: View {
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                 .foregroundStyle(.primary)
                 .monospacedDigit()
+                .modifier(IslandReadingMotion(value: value))
         }
     }
 
@@ -520,6 +527,7 @@ struct SystemMonitorView: View {
                 .font(.system(size: 10, weight: .medium, design: .rounded))
                 .foregroundStyle(.primary)
                 .monospacedDigit()
+                .modifier(IslandReadingMotion(value: value))
                 .fitsSingleLine()
         }
     }
@@ -832,6 +840,7 @@ private struct CardHeader<Trailing: View>: View {
 
 /// Custom capacity bar replacing the system `ProgressView`, keeping consistent rounded corners and colors inside the island.
 private struct CapacityBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var ratio: Double
     var tint: Color
 
@@ -845,6 +854,7 @@ private struct CapacityBar: View {
                 RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                     .fill(tint)
                     .frame(width: fillWidth)
+                    .animation(reduceMotion ? nil : ZislaMotion.selection, value: clamped)
             }
         }
         .frame(height: 5)

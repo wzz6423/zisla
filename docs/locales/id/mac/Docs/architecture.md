@@ -76,6 +76,8 @@ Di Pengaturan → Umum → Gaya Dynamic Island, “Tampilan Dynamic Island” me
 
 macOS 26 memakai SwiftUI `glassEffect` satu lapis; macOS 14/15 memakai `NSVisualEffectView` satu lapis. Reduce Transparency mengubah latar menjadi buram. Pulau tidak menumpuk beberapa lapisan blur/material.
 
+Saat Anda menyalin item dari riwayat papan klip, tanda centang muncul sesaat pada barisnya. Trackpad Force Touch juga dapat memberikan umpan balik haptik ringan. Jika Kurangi Gerakan aktif, diagram aliran daya baterai tetap diam dan nilai pengukuran terus diperbarui.
+
 ## Batas keamanan unduhan
 
 Swift memulai `yt-dlp` dengan `Process.executableURL` dan larik argumen; URL selalu merupakan nilai argv terpisah setelah `--`. Konfigurasi runtime, plugin, dan exec dinonaktifkan; pipa keluaran dikuras bersamaan, progres diuraikan dengan penanda JSON.

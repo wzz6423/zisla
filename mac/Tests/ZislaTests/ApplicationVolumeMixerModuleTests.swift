@@ -8,8 +8,8 @@ import ZislaCore
 @testable import ZislaKit
 
 struct ApplicationVolumeMixerModuleTests {
-    @Test(arguments: [CGFloat(400), 752]) @MainActor
-    func applicationsKeepNameSliderAndMuteOnOneFullWidthRow(width: CGFloat) async throws {
+    @Test(arguments: [CGFloat(400), 752], IslandControlStyle.allCases) @MainActor
+    func applicationsKeepNameSliderAndMuteOnOneFullWidthRow(width: CGFloat, style: IslandControlStyle) async throws {
         let suite = "Zisla.SingleRowMixer.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -33,7 +33,7 @@ struct ApplicationVolumeMixerModuleTests {
         defer { releaseAccessibility() }
         let host = NSHostingView(rootView: ApplicationVolumeMixerModuleView(
             service: service, controls: SystemAVControls(pollInterval: nil), settingsStore: store
-        ))
+        ).environment(\.islandControlStyle, style))
         host.sizingOptions = []
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: 300),
                               styleMask: .borderless, backing: .buffered, defer: false)
@@ -56,6 +56,7 @@ struct ApplicationVolumeMixerModuleTests {
             #expect(abs(nameFrame.midY - slider.midY) < 3, "The app name and volume slider share a row")
             #expect(abs(mute.midY - slider.midY) < 3, "The mute button stays on the slider row")
             #expect(nameFrame.maxX <= slider.minX && slider.maxX <= mute.minX)
+            #expect(mute.minX - slider.maxX >= 36, "Both styles reserve room for the visible percentage")
             #expect(slider.width > width * 0.3, "Each app uses the full available row instead of a half-width card")
             #expect(window.frame.insetBy(dx: -1, dy: -1).contains(mute))
             sliderFrames.append(slider)

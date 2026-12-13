@@ -166,6 +166,10 @@ Lors d'une mise à niveau, les anciennes dispositions non modifiées, dont celle
 
 Les batteries d’accessoires, le catalogue d’applications et les calendriers s’actualisent toutes les 180 secondes à des moments décalés. Les rappels suivent l’intervalle choisi, 45 minutes par défaut, et réagissent au réveil et au verrouillage.
 
+### Mouvement et retour haptique
+
+Lorsque vous copiez un élément de l’historique du presse-papiers, une coche apparaît brièvement sur sa ligne. Un trackpad Force Touch peut aussi produire un léger retour haptique. Avec « Réduire les animations », le schéma des flux d’énergie de la batterie reste fixe et les valeurs continuent de s’actualiser.
+
 ## Démarrage rapide
 
 Sauf indication contraire, exécutez les commandes SwiftPM et `Scripts/` ci-dessous depuis le répertoire `mac/`.

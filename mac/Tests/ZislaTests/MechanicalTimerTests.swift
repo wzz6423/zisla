@@ -189,11 +189,11 @@ struct MechanicalTimerTests {
         }
 
         let switchOff = try render(
-            MechanicalPowerSwitch(title: "保持亮屏", isOn: false, isEnabled: true, height: 48) {},
+            MechanicalPowerSwitch(title: "保持亮屏", isOn: false, isEnabled: true, height: 48) { false },
             size: CGSize(width: 170, height: 48)
         )
         let switchOn = try render(
-            MechanicalPowerSwitch(title: "保持亮屏", isOn: true, isEnabled: true, height: 48) {},
+            MechanicalPowerSwitch(title: "保持亮屏", isOn: true, isEnabled: true, height: 48) { false },
             size: CGSize(width: 170, height: 48)
         )
         let offRight = try #require(switchOff.colorAt(x: 138, y: 24))
@@ -310,7 +310,7 @@ struct MechanicalTimerTests {
         if let output = ProcessInfo.processInfo.environment["ZISLA_VISUAL_OUTPUT"] {
             let toolboxPreview = VStack(spacing: 8) {
                 HStack(spacing: 8) {
-                    MechanicalPowerSwitch(title: "保持亮屏", isOn: true, isEnabled: true, height: 48) {}
+                    MechanicalPowerSwitch(title: "保持亮屏", isOn: true, isEnabled: true, height: 48) { false }
                     LuminousToggleCard(title: "防止空闲休眠", symbol: "moon.zzz.fill", isOn: true, isDisabled: false, accentColor: .indigo, height: 48) {}
                     LuminousToggleCard(title: "限时亮屏防休眠", symbol: "timer", isOn: false, isDisabled: false, accentColor: .cyan, height: 48) {}
                 }

@@ -76,6 +76,8 @@ Dans Réglages → Général → Style Dynamic Island, « Apparence de Dynamic I
 
 macOS 26 utilise une seule couche SwiftUI `glassEffect` ; macOS 14/15 utilisent une seule couche `NSVisualEffectView`. Réduire la transparence active un fond opaque. L'îlot n'empile pas plusieurs couches de flou ou de matériau.
 
+Lorsque vous copiez un élément de l’historique du presse-papiers, une coche apparaît brièvement sur sa ligne. Un trackpad Force Touch peut aussi produire un léger retour haptique. Avec « Réduire les animations », le schéma des flux d’énergie de la batterie reste fixe et les valeurs continuent de s’actualiser.
+
 ## Limite de sécurité des téléchargements
 
 Swift démarre `yt-dlp` avec `Process.executableURL` et un tableau d'arguments ; l'URL est toujours une valeur argv distincte après `--`. La configuration d'exécution, les plugins et exec sont désactivés, les flux de sortie sont drainés simultanément et la progression est analysée via une sentinelle JSON.

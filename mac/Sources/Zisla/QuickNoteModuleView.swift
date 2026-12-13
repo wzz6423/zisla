@@ -17,6 +17,9 @@ struct QuickNoteModuleView: View {
     @State private var draftLoadGeneration = 0
     @State private var editorCommand: RichNoteEditorCommand?
     @State private var isTransferTarget = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var noteSelection
+    @State private var hoveredNoteID: String?
 
     private var service: QuickNotesService { model.quickNotes }
 
@@ -85,6 +88,7 @@ struct QuickNoteModuleView: View {
                     EmptyState(symbol: "note.text", title: AppLocalization.text("备忘录暂无笔记"), detail: AppLocalization.text("点 + 新建一条"))
                 } else {
                     QuickNoteListView(service: service, row: noteRow)
+                        .animation(reduceMotion ? nil : ZislaMotion.selection, value: service.selectedID)
                 }
             }
         }
@@ -147,11 +151,18 @@ struct QuickNoteModuleView: View {
             .background {
                 if selected {
                     SelectionGlassBackground(cornerRadius: 7)
+                        .matchedGeometryEffect(id: "selected-note", in: noteSelection)
+                } else if hoveredNoteID == note.id {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.fillControl)
                 }
             }
             .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(.plain)
+        .onHover { hovering in
+            if hovering { hoveredNoteID = note.id }
+            else if hoveredNoteID == note.id { hoveredNoteID = nil }
+        }
         .contextMenu {
             if model.settingsStore.settings.desktopPinsEnabled, !service.isBuiltInWelcomeNote(id: note.id) {
                 Button(AppLocalization.text("固定到桌面")) { model.desktopPins.pin(.quickNote(note.id)) }

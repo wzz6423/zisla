@@ -76,6 +76,8 @@ In Impostazioni → Generale → Stile Dynamic Island, «Aspetto di Dynamic Isla
 
 macOS 26 usa un singolo livello SwiftUI `glassEffect`; macOS 14/15 usano un singolo livello `NSVisualEffectView`. Riduci trasparenza attiva uno sfondo opaco. L'isola non sovrappone più livelli di sfocatura o materiale.
 
+Quando copi un elemento dalla cronologia degli appunti, sulla riga appare brevemente un segno di spunta. Il trackpad Force Touch può anche offrire un leggero feedback aptico. Con «Riduci movimento» attivo, il diagramma del flusso di energia della batteria resta fermo e i valori continuano ad aggiornarsi.
+
 ## Limiti di sicurezza dei download
 
 Swift avvia `yt-dlp` con `Process.executableURL` e un array di argomenti; l'URL è sempre un valore argv separato dopo `--`. Configurazione a runtime, plugin ed exec sono disabilitati, le pipe di output vengono svuotate contemporaneamente e l'avanzamento viene analizzato tramite un marcatore JSON.

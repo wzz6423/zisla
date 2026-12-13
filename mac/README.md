@@ -163,6 +163,10 @@ Default editor shortcuts follow toolbar order: `Control+1` through `Control+9`, 
 
 On upgrade, untouched legacy layouts, including the previous Pin/Stash layout, move to the defaults above once. If any screenshot shortcut was customized, the existing layout is kept; new actions choose an unused Control combination in the same safe order when their default conflicts. These initial combinations can also be re-recorded.
 
+### Motion and interaction
+
+When you copy an item from clipboard history, a checkmark briefly appears on that row. A Force Touch trackpad may also provide haptic feedback. With Reduce Motion on, the battery power flow diagram stays still while the readings update.
+
 ## Quick start
 
 Unless a command says otherwise, run the SwiftPM and `Scripts/` commands below from the `mac/` directory.

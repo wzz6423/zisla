@@ -76,6 +76,8 @@ MediaRemote ให้ชื่อ ปก progress และ controls Core Audio 
 
 macOS 26 SwiftUI `glassEffect` ชั้นเดียว; 14/15 `NSVisualEffectView` ชั้นเดียว Reduce Transparency เปลี่ยนทึบ ไม่ซ้อน blur/material หลายชั้น
 
+เมื่อคัดลอกรายการจากประวัติคลิปบอร์ดสำเร็จ จะมีเครื่องหมายถูกปรากฏขึ้นชั่วครู่ในแถวนั้น แทร็คแพด Force Touch อาจให้การตอบสนองแบบสัมผัสเบา ๆ ด้วย เมื่อเปิด “ลดการเคลื่อนไหว” แผนภาพการไหลของพลังงานแบตเตอรี่จะอยู่นิ่ง แต่ค่าที่อ่านได้ยังคงอัปเดตตามปกติ
+
 ## ขอบเขตความปลอดภัยดาวน์โหลด
 
 Swift เริ่ม `yt-dlp` ด้วย `Process.executableURL` กับ array URL argv แยกหลัง `--` เสมอ ปิด config/plugin/exec ระบาย output พร้อมกัน progress ใช้ JSON sentinel

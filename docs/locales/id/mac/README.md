@@ -166,6 +166,10 @@ Saat peningkatan, tata letak lama yang belum diubah, termasuk Pin/Stash sebelumn
 
 Baterai aksesori, katalog aplikasi, dan kalender diperbarui setiap 180 detik dengan jadwal berselang. Pengingat mengikuti interval pilihan, 45 menit secara bawaan, dan merespons peristiwa bangun serta penguncian.
 
+### Gerakan dan umpan balik haptik
+
+Saat Anda menyalin item dari riwayat papan klip, tanda centang muncul sesaat pada barisnya. Trackpad Force Touch juga dapat memberikan umpan balik haptik ringan. Jika Kurangi Gerakan aktif, diagram aliran daya baterai tetap diam dan nilai pengukuran terus diperbarui.
+
 ## Mulai cepat
 
 Kecuali disebutkan lain, jalankan perintah SwiftPM dan `Scripts/` di bawah dari direktori `mac/`.

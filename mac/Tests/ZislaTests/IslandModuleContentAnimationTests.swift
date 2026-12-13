@@ -8,6 +8,29 @@ import Testing
 @MainActor
 struct IslandModuleContentAnimationTests {
     @Test
+    func entryUsesTheVisibleModuleOrderAndMirrorsInRightToLeftLayouts() {
+        let modules: [IslandModule] = [.shelf, .dashboard, .clipboard]
+        let offset = IslandRootView.entryOffset(from:to:in:direction:)
+        #expect(offset(.shelf, .dashboard, modules, .leftToRight) == 7)
+        #expect(offset(.shelf, .clipboard, modules, .rightToLeft) == -7)
+        #expect(offset(.dashboard, .shelf, modules, .leftToRight) == -7)
+        #expect(offset(.dashboard, .shelf, modules, .rightToLeft) == 7)
+        #expect(offset(.shelf, .shelf, modules, .leftToRight) == 0)
+        #expect(offset(nil, .shelf, modules, .leftToRight) == 0)
+        #expect(offset(.download, .shelf, modules, .leftToRight) == 0)
+        #expect(offset(.shelf, nil, modules, .rightToLeft) == 0)
+    }
+
+    @Test
+    func downloadUpdatesKeepTheSameViewUntilTheStatusChanges() {
+        let first = DownloadUIState.downloading(fraction: 0, speed: "", eta: "")
+        let last = DownloadUIState.downloading(fraction: 1, speed: "2 MB/s", eta: "00:00")
+        #expect(first.phase == last.phase)
+        let stages: [DownloadUIState] = [.idle, .preparing, first, .completed(URL(filePath: "/sample")), .failed("cancelled")]
+        #expect(Set(stages.map(\.phase)).count == stages.count)
+    }
+
+    @Test
     func newlyMountedPageFadesItsContentAfterTheDeferredPass() async throws {
         let fixture = Fixture(samplesAnimation: true)
         defer { fixture.close() }
@@ -40,6 +63,10 @@ struct IslandModuleContentAnimationTests {
         let outgoing = try fixture.color(x: 16, y: 60)
         #expect(incoming.greenComponent < 0.9,
                 "The new page's real content must fade in after mounting")
+        #expect(try fixture.color(x: 81, y: 60).greenComponent < 0.05,
+                "Halfway through the entrance the leading edge should still be offset")
+        #expect(try fixture.color(x: 122, y: 60).greenComponent > 0.1,
+                "The incoming page must move from the side of the next module")
         #expect(outgoing.redComponent > 0.1 && outgoing.redComponent < 0.9,
                 "The previously mounted page must fade out while the new content fades in")
         try fixture.expectHeader()
@@ -235,7 +262,7 @@ struct IslandModuleContentAnimationTests {
                                 DeferredMount { recorder.content(for: pageID) }
                                     .id(pageID)
                             } else {
-                                DeferredMount(animation: pageAnimation) { recorder.content(for: pageID) }
+                                DeferredMount(animation: pageAnimation, entryOffset: pageID == 0 ? 0 : 7) { recorder.content(for: pageID) }
                                     .id(pageID)
                                     .transition(input.reduceMotion ? .identity : .asymmetric(insertion: .identity, removal: .opacity))
                             }

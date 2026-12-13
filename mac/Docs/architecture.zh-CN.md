@@ -78,6 +78,8 @@ MediaRemote 提供曲名、封面、进度和控制；Core Audio 14.4+ 的进程
 
 macOS 26 使用单层 SwiftUI `glassEffect`；macOS 14/15 使用单层 `NSVisualEffectView`。系统开启“降低透明度”后改用实体背景。岛面不会叠加多层 blur/material。
 
+从剪贴板历史复制成功后，该行会短暂显示对勾。Force Touch 触控板还可提供轻微的触觉反馈。开启「减弱动态效果」后，电池能流图保持静止，读数照常更新。
+
 ## 下载安全边界
 
 Swift 使用 `Process.executableURL` 和参数数组启动 `yt-dlp`，URL 永远位于 `--` 后的独立 argv。运行时禁用配置、插件和 exec，并发排空输出管道，通过 JSON sentinel 解析进度。

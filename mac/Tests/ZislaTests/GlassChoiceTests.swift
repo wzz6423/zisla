@@ -42,6 +42,18 @@ struct GlassChoiceTests {
         ) == 0)
     }
 
+    @Test
+    func draggingAcrossSegmentsOnlyConfirmsAcceptedChanges() {
+        var current = 0
+        var feedback: [NSHapticFeedbackManager.FeedbackPattern] = []
+        let selection = Binding(get: { current }, set: { if $0 != 2 { current = $0 } })
+        for option in [0, 1, 1, 2, 1, 0, 0] {
+            IslandOutlinedPicker<Int>.selectDraggedOption(option, selection: selection) { feedback.append($0) }
+        }
+        #expect(current == 0)
+        #expect(feedback == [.alignment, .alignment])
+    }
+
     @Test(arguments: [false, true])
     func checkboxKeepsItsRoleValueAndDisabledState(iconOnly: Bool) async throws {
         let release = EnhancedAccessibilityTestScope.acquire()
@@ -96,6 +108,35 @@ struct GlassChoiceTests {
         await settle(host)
         #expect(state.disabledOption == 0)
         #expect(!panel.isVisible && !panel.isKeyWindow)
+    }
+
+    @Test(arguments: [false, true])
+    func powerSwitchOnlyConfirmsSuccessfulChanges(reduceMotion: Bool) async throws {
+        let release = EnhancedAccessibilityTestScope.acquire()
+        defer { release() }
+        var attempts = 0
+        var feedback: [NSHapticFeedbackManager.FeedbackPattern] = []
+        let host = NSHostingView(rootView: MechanicalPowerSwitch(title: "Power", isOn: false, isEnabled: true) {
+            attempts += 1
+            return attempts == 2
+        }
+        .environment(\.islandHaptic) { feedback.append($0) }
+        .environment(\._accessibilityReduceMotion, reduceMotion))
+        let panel = NSPanel(contentRect: CGRect(x: -100_000, y: -100_000, width: 240, height: 60),
+                            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        defer { panel.contentView = nil; panel.close() }
+        await settle(host)
+        let button = try #require(control("Power", in: host))
+        let action = NSSelectorFromString("accessibilityPerformPress")
+        press(button, action: action)
+        await settle(host)
+        #expect(attempts == 1 && feedback.isEmpty)
+        press(button, action: action)
+        await settle(host)
+        #expect(attempts == 2 && feedback == [.levelChange])
+        #expect(!panel.isVisible)
     }
 
     @Test

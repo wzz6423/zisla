@@ -23,6 +23,7 @@ struct IslandRootView: View {
     @StateObject private var cleanupPanelPresentation = SystemCleanupPanelPresentationState()
     @StateObject private var historyPanelPresentation = SystemMetricsHistoryPanelPresentationState()
     @State private var mailSelection = MailSelection()
+    @State private var pageEntryOffset: CGFloat = 0
     @State private var wasExpanded = false
     @State private var wasCompactSurface = false
     @State private var lastCompactSurfaceSize: CGSize?
@@ -249,7 +250,7 @@ struct IslandRootView: View {
                                         ZStack {
                                             Group {
                                                 if let activeModule {
-                                                    DeferredMount(animation: ZislaMotion.moduleSwitch) {
+                                                    DeferredMount(animation: ZislaMotion.moduleSwitch, entryOffset: pageEntryOffset) {
                                                         switch activeModule {
                                                         case .dashboard:
                                                             IslandDashboardView(model: model)
@@ -335,6 +336,9 @@ struct IslandRootView: View {
                                             )
                                         }
                                         .animation(reduceMotion ? nil : ZislaMotion.moduleSwitch, value: activeModule)
+                                        .onChange(of: activeModule, initial: true) { old, new in
+                                            pageEntryOffset = Self.entryOffset(from: old, to: new, in: enabledModules, direction: layoutDirection)
+                                        }
                                         // Lower modules sit on dark frosted glass, so force dark mode for legible light text.
                                         .environment(\.colorScheme, .dark)
                                     }
@@ -732,6 +736,14 @@ struct IslandRootView: View {
         enabledModules.first(where: { $0 == model.selectedModule.navigationTarget }) ?? enabledModules.first
     }
 
+    static func entryOffset(
+        from source: IslandModule?, to destination: IslandModule?, in modules: [IslandModule], direction: LayoutDirection
+    ) -> CGFloat {
+        guard let source, let destination, source != destination,
+              let from = modules.firstIndex(of: source), let to = modules.firstIndex(of: destination) else { return 0 }
+        return (to > from) == (direction == .leftToRight) ? 7 : -7
+    }
+
     private var layout: IslandModuleLayout {
         if model.isMirrorPresented {
             return .mirror
@@ -1103,6 +1115,7 @@ private struct BackgroundSoundControl: View {
     let selectedSound: SystemBackgroundSound
     let onToggle: () -> Void
     let onSelect: (SystemBackgroundSound) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.islandControlStyle) private var controlStyle
     @State private var isHovered = false
 
@@ -1196,7 +1209,7 @@ private struct BackgroundSoundControl: View {
         .onHover { hovering in
             isHovered = hovering
         }
-        .animation(ZislaMotion.selection, value: service.isPlaying)
+        .animation(reduceMotion ? nil : ZislaMotion.selection, value: service.isPlaying)
     }
 
     private var controlTitle: String {
@@ -1237,7 +1250,7 @@ private struct NavMonitorStrip: View {
             .background { ControlGlassBackground(isCapsule: true) }
             .clipShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle(hoverScale: 1.025, pressedScale: 0.97))
         .help(AppLocalization.text("系统监控实时读数 — 点按查看详情"))
     }
 
@@ -1247,6 +1260,7 @@ private struct NavMonitorStrip: View {
                 .font(.system(size: 9, weight: .semibold, design: .rounded))
                 .foregroundStyle(tint(ratio))
                 .monospacedDigit()
+                .modifier(IslandReadingMotion(value: ratio))
                 .lineLimit(1)
                 .fixedSize()
             Text(label)

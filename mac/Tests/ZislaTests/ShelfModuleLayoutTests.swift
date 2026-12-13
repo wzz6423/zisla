@@ -8,6 +8,35 @@ import ZislaCore
 @testable import Zisla
 
 struct ShelfModuleLayoutTests {
+    @Test @MainActor
+    func dropFeedbackOnlyFiresWhenEnteringAnAcceptedTarget() {
+        let state = FileDropState()
+        var feedback: [NSHapticFeedbackManager.FeedbackPattern] = []
+        let share = state.binding(\.shareTargeted) { feedback.append($0) }
+        let shelf = state.binding(\.shelfTargeted) { feedback.append($0) }
+        share.wrappedValue = false
+        shelf.wrappedValue = false
+        #expect(feedback.isEmpty)
+
+        share.wrappedValue = true
+        #expect(state.shareTargeted && !state.shelfTargeted)
+        #expect(feedback == [.alignment])
+        let rebuiltShare = state.binding(\.shareTargeted) { feedback.append($0) }
+        rebuiltShare.wrappedValue = true
+        #expect(feedback == [.alignment])
+
+        shelf.wrappedValue = true
+        share.wrappedValue = false
+        shelf.wrappedValue = true
+        #expect(!state.shareTargeted && state.shelfTargeted)
+        #expect(feedback == [.alignment, .alignment])
+        shelf.wrappedValue = false
+        shelf.wrappedValue = false
+        #expect(!state.shelfTargeted && feedback.count == 2)
+        shelf.wrappedValue = true
+        #expect(feedback == [.alignment, .alignment, .alignment])
+    }
+
     @Test
     func shelfContentHeightMatchesItsOuterLayout() {
         let outerLayout = IslandModuleLayout.resolved(for: .shelf, dashboardCardCount: 0)

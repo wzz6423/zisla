@@ -17,11 +17,14 @@ struct IslandPlainButtonStyle: PrimitiveButtonStyle {
         @GestureState private var isPressed = false
 
         var body: some View {
+            let pressed = isEnabled && isPressed
+            let depressed = pressed && addsSurface && style == .skeuomorphic && !reduceMotion
             Button(configuration)
                 .buttonStyle(.plain)
-                .scaleEffect(addsSurface && style == .skeuomorphic && isEnabled && isPressed && !reduceMotion ? 0.96 : 1)
-                .offset(y: addsSurface && style == .skeuomorphic && isEnabled && isPressed ? 0.8 : 0)
-                .environment(\.islandControlPressed, isEnabled && isPressed)
+                .opacity(pressed && style == .flat ? 0.72 : 1)
+                .scaleEffect(depressed ? 0.96 : 1)
+                .offset(y: depressed ? 0.8 : 0)
+                .environment(\.islandControlPressed, pressed)
                 .simultaneousGesture(DragGesture(minimumDistance: 0).updating($isPressed) { _, pressed, _ in
                     pressed = true
                 })

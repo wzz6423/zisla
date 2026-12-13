@@ -598,7 +598,8 @@ export const en: SiteContent = {
       "Cleanup skips confirmed missing items and retries an interrupted Trash move once after safety checks. Access failures remain visible.",
       "Cleanup excludes deletion-protected items, communication files such as sockets, and inaccessible directories owned by another account. Full Disk Access does not remove these restrictions. Protected directories are not emptied recursively; actual access failures remain visible.",
       "If cleanup encounters an access error, it checks the current Full Disk Access status before showing the authorization helper. An existing grant does not trigger another request; file errors remain visible in cleanup results.",
-      "Quit saves typing statistics and Daily Briefing activity before closing, without waiting for a blocked application-mixer hardware stop. Turning off mixing while zisla stays open still restores playback before returning."
+      "Quit saves typing statistics and Daily Briefing activity before closing, without waiting for a blocked application-mixer hardware stop. Turning off mixing while zisla stays open still restores playback before returning.",
+      "When you copy an item from clipboard history, a checkmark briefly appears on that row. A Force Touch trackpad may also provide haptic feedback. With Reduce Motion on, the battery power flow diagram stays still while the readings update."
     ]
   },
   download: {

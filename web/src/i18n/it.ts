@@ -598,7 +598,8 @@ export const it = createCatalog({
       "La pulizia ignora gli elementi di cui è confermata l’assenza e ritenta una volta gli spostamenti interrotti nel Cestino dopo i controlli di sicurezza. Gli errori di accesso restano visibili.",
       "La pulizia esclude elementi protetti dalla cancellazione, file di comunicazione come socket e cartelle inaccessibili di altri account. L’accesso completo al disco non elimina queste restrizioni. Le cartelle protette non vengono svuotate ricorsivamente; gli errori di accesso reali restano visibili.",
       "Se la pulizia incontra un errore di accesso, controlla lo stato attuale dell’accesso completo al disco prima di mostrare l’assistente di autorizzazione. Un’autorizzazione già concessa non genera un’altra richiesta; gli errori dei file restano visibili nei risultati.",
-      "All’uscita vengono salvate le statistiche di digitazione e le attività del riepilogo giornaliero senza attendere un arresto hardware bloccato del mixer. Disattivare il mixaggio mentre zisla resta aperto ripristina comunque la riproduzione prima del termine dell’operazione."
+      "All’uscita vengono salvate le statistiche di digitazione e le attività del riepilogo giornaliero senza attendere un arresto hardware bloccato del mixer. Disattivare il mixaggio mentre zisla resta aperto ripristina comunque la riproduzione prima del termine dell’operazione.",
+      "Quando copi un elemento dalla cronologia degli appunti, sulla riga appare brevemente un segno di spunta. Il trackpad Force Touch può anche offrire un leggero feedback aptico. Con «Riduci movimento» attivo, il diagramma del flusso di energia della batteria resta fermo e i valori continuano ad aggiornarsi."
     ]
   },
   download: {

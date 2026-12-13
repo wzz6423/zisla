@@ -166,6 +166,10 @@ Yükseltmede değiştirilmemiş eski düzenler, önceki Sabitle/Sakla dahil, bir
 
 Aksesuar pilleri, uygulama kataloğu ve takvimler farklı zamanlarda 180 saniyede bir yenilenir. Bakım hatırlatmaları seçilen aralığı, varsayılan 45 dakikayı kullanır ve uyanma ile kilit olaylarına yanıt verir.
 
+### Hareket ve dokunsal geri bildirim
+
+Pano geçmişinden bir öğeyi kopyaladığınızda ilgili satırda kısa süreliğine bir onay işareti görünür. Force Touch izleme dörtgeni de hafif dokunsal geri bildirim sağlayabilir. Hareketi Azalt açıkken pilin enerji akışı şeması sabit kalır ve ölçüm değerleri güncellenmeye devam eder.
+
 ## Hızlı başlangıç
 
 Aksi belirtilmedikçe aşağıdaki SwiftPM ve `Scripts/` komutlarını `mac/` dizininden çalıştırın.

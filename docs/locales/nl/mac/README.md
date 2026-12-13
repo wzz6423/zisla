@@ -166,6 +166,10 @@ Onaangepaste oude indelingen, ook Vastzetten/Bewaren, gaan eenmaal naar nieuwe s
 
 Accessoirebatterijen, de appcatalogus en agenda’s verversen elke 180 seconden op gespreide tijdstippen. Welzijnsherinneringen volgen het gekozen interval, standaard 45 minuten, en reageren op ontwaken en vergrendelen.
 
+### Beweging en haptische feedback
+
+Als je een onderdeel uit de klembordgeschiedenis kopieert, verschijnt er even een vinkje op die regel. Een Force Touch-trackpad kan ook lichte haptische feedback geven. Met ‘Verminder beweging’ blijft het diagram van de energiestroom van de batterij stilstaan en worden de meetwaarden nog steeds bijgewerkt.
+
 ## Snel starten
 
 Voer de onderstaande SwiftPM- en `Scripts/`-opdrachten uit vanuit de map `mac/`, tenzij anders aangegeven.

@@ -598,7 +598,8 @@ export const ptBR = createCatalog({
       "A limpeza ignora itens cuja ausência foi confirmada e repete uma vez os movimentos interrompidos para o Lixo após verificações de segurança. Falhas de acesso continuam visíveis.",
       "A limpeza exclui itens protegidos contra exclusão, arquivos de comunicação como sockets e diretórios inacessíveis de outras contas. O Acesso Total ao Disco não remove essas restrições. Diretórios protegidos não são esvaziados recursivamente; falhas reais de acesso continuam visíveis.",
       "Se a limpeza encontrar um erro de acesso, o app verifica o estado atual do Acesso Total ao Disco antes de mostrar o assistente de autorização. Uma permissão já concedida não gera outra solicitação; os erros de arquivos continuam visíveis nos resultados.",
-      "Ao sair, as estatísticas de digitação e as atividades do resumo diário são salvas sem esperar uma parada de hardware bloqueada do mixer. Desativar a mixagem enquanto zisla permanece aberto ainda restaura a reprodução antes de concluir a operação."
+      "Ao sair, as estatísticas de digitação e as atividades do resumo diário são salvas sem esperar uma parada de hardware bloqueada do mixer. Desativar a mixagem enquanto zisla permanece aberto ainda restaura a reprodução antes de concluir a operação.",
+      "Quando você copia um item do histórico da área de transferência, uma marca de seleção aparece por um instante na linha. O trackpad Force Touch também pode fornecer um leve retorno tátil. Com “Reduzir movimento” ativado, o diagrama do fluxo de energia da bateria fica estático e os valores continuam sendo atualizados."
     ]
   },
   download: {

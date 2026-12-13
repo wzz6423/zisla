@@ -166,6 +166,10 @@ Khi nâng cấp, bố cục cũ chưa chỉnh, gồm bố cục Pin/Stash trư�
 
 Pin phụ kiện, danh mục ứng dụng và lịch được làm mới mỗi 180 giây theo thời điểm so le. Lời nhắc theo khoảng đã chọn, mặc định 45 phút, và phản hồi sự kiện đánh thức cùng khóa màn hình.
 
+### Chuyển động và phản hồi xúc giác
+
+Khi bạn sao chép một mục trong lịch sử bảng nhớ tạm, dấu kiểm sẽ hiện nhanh trên dòng đó. Bàn di chuột Force Touch cũng có thể tạo phản hồi xúc giác nhẹ. Khi bật Giảm chuyển động, sơ đồ dòng năng lượng pin đứng yên và các chỉ số vẫn cập nhật.
+
 ## Bắt đầu nhanh
 
 Trừ khi có ghi chú khác, hãy chạy các lệnh SwiftPM và `Scripts/` bên dưới từ thư mục `mac/`.

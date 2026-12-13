@@ -620,7 +620,8 @@ export const fr: SiteContent = {
       "Le nettoyage ignore les éléments dont l’absence est confirmée et retente une fois un déplacement interrompu vers la corbeille après vérification de sécurité. Les erreurs d’accès restent visibles.",
       "Le nettoyage exclut les éléments protégés contre la suppression, les fichiers de communication tels que les sockets et les dossiers inaccessibles d’autres comptes. L’accès complet au disque ne lève pas ces restrictions. Les dossiers protégés ne sont pas vidés récursivement ; les erreurs d’accès réelles restent visibles.",
       "Si le nettoyage rencontre une erreur d’accès, l’application vérifie l’accès complet au disque avant d’afficher l’assistant d’autorisation. Un accès déjà accordé ne déclenche pas de nouvelle demande ; les erreurs de fichiers restent visibles dans les résultats.",
-      "Quitter enregistre les statistiques de frappe et les activités du bilan quotidien sans attendre un arrêt matériel bloqué du mixeur d’applications. Désactiver le mixage pendant que zisla reste ouvert rétablit toujours la lecture avant la fin de l’opération."
+      "Quitter enregistre les statistiques de frappe et les activités du bilan quotidien sans attendre un arrêt matériel bloqué du mixeur d’applications. Désactiver le mixage pendant que zisla reste ouvert rétablit toujours la lecture avant la fin de l’opération.",
+      "Lorsque vous copiez un élément de l’historique du presse-papiers, une coche apparaît brièvement sur sa ligne. Un trackpad Force Touch peut aussi produire un léger retour haptique. Avec « Réduire les animations », le schéma des flux d’énergie de la batterie reste fixe et les valeurs continuent de s’actualiser."
     ]
   },
   download: {

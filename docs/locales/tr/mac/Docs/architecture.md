@@ -76,6 +76,8 @@ Ayarlar → Genel → Dynamic Island Stili bölümündeki “Dynamic Island Gör
 
 macOS 26 tek katmanlı SwiftUI `glassEffect`; macOS 14/15 tek katmanlı `NSVisualEffectView` kullanır. Saydamlığı Azalt, opak arka plana geçer. Ada birden fazla bulanıklık veya malzeme katmanını üst üste koymaz.
 
+Pano geçmişinden bir öğeyi kopyaladığınızda ilgili satırda kısa süreliğine bir onay işareti görünür. Force Touch izleme dörtgeni de hafif dokunsal geri bildirim sağlayabilir. Hareketi Azalt açıkken pilin enerji akışı şeması sabit kalır ve ölçüm değerleri güncellenmeye devam eder.
+
 ## İndirme güvenlik sınırı
 
 Swift, `yt-dlp` aracını `Process.executableURL` ve argüman dizisiyle başlatır. URL her zaman `--` sonrasında ayrı bir argv değeridir. Çalışma yapılandırması, eklentiler ve exec kapalıdır; çıktı kanalları eşzamanlı boşaltılır ve ilerleme bir JSON işaretçisi üzerinden ayrıştırılır.

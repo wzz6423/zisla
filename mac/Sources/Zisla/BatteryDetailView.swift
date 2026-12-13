@@ -19,6 +19,13 @@ struct LocalPowerFlowPresentation: Equatable {
         case adapterSplit
         case adapterAndBatteryMerge
         case adapterToMac
+
+        var height: CGFloat {
+            switch self {
+            case .adapterSplit, .adapterAndBatteryMerge: 176
+            case .batteryToMac, .adapterToMac: 96
+            }
+        }
     }
 
     let mode: Mode
@@ -28,6 +35,21 @@ struct LocalPowerFlowPresentation: Equatable {
     let batteryWatts: Double?
     let systemWatts: Double?
     let batteryRoute: BatteryRoute
+
+    var branchWatts: (upper: Double?, lower: Double?) {
+        switch topology {
+        case .adapterSplit: (batteryWatts, systemWatts)
+        case .adapterAndBatteryMerge: (inputIsRated ? nil : inputWatts, batteryWatts)
+        case .batteryToMac, .adapterToMac: (nil, nil)
+        }
+    }
+
+    var upperFraction: Double {
+        guard let upper = branchWatts.upper, let lower = branchWatts.lower, upper + lower > 0 else {
+            return 0.5
+        }
+        return min(max(upper / (upper + lower), 0.35), 0.65)
+    }
 
     init(battery: BatterySnapshot) {
         if battery.isPluggedIn {
@@ -104,17 +126,47 @@ struct BatteryHistoryPresentation: Equatable {
     }
 }
 
+struct PowerFlowMotion {
+    let topology: LocalPowerFlowPresentation.Topology
+    let layoutDirection: LayoutDirection
+    let isInViewport: Bool
+    let reduceMotion: Bool
+
+    var isEnabled: Bool { isInViewport && !reduceMotion }
+    var branchScaleX: CGFloat { topology == .adapterAndBatteryMerge ? -1 : 1 }
+
+    func sweepDirection(watts: Double?) -> CGFloat? {
+        guard isEnabled, let watts, watts.isFinite, watts > 0 else { return nil }
+        // The merge lanes are flipped after clipping, so reverse the sweep in their local space.
+        return layoutDirection == .rightToLeft ? -branchScaleX : branchScaleX
+    }
+
+    static func isVisible(size: CGSize, in viewport: CGRect?) -> Bool {
+        guard let viewport else { return false }
+        return !CGRect(origin: .zero, size: size).intersection(viewport).isEmpty
+    }
+}
+
 private struct LocalPowerFlowView: View {
     let battery: BatterySnapshot
-
+    private let presentation: LocalPowerFlowPresentation
     @Environment(\.locale) private var locale
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isInViewport = false
 
-    private var presentation: LocalPowerFlowPresentation {
-        LocalPowerFlowPresentation(battery: battery)
+    init(battery: BatterySnapshot) {
+        self.battery = battery
+        presentation = LocalPowerFlowPresentation(battery: battery)
+    }
+
+    private var motion: PowerFlowMotion {
+        PowerFlowMotion(topology: presentation.topology, layoutDirection: layoutDirection,
+                        isInViewport: isInViewport, reduceMotion: reduceMotion)
     }
 
     var body: some View {
-        Group {
+        ZStack {
             switch presentation.topology {
             case .batteryToMac:
                 onBatteryFlow
@@ -126,12 +178,30 @@ private struct LocalPowerFlowView: View {
                 adapterPassThroughFlow
             }
         }
+        .frame(height: presentation.topology.height)
+        .animation(ZislaMotion.surfaceResize, value: presentation.topology)
+        .animation(ZislaMotion.surfaceResize, value: presentation.upperFraction)
+        .transaction { transaction in
+            if !motion.isEnabled {
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+        }
+        .background {
+            if !reduceMotion {
+                Color.clear.onGeometryChange(for: Bool.self) { proxy in
+                    PowerFlowMotion.isVisible(size: proxy.size, in: proxy.bounds(of: .scrollView(axis: .vertical)))
+                } action: { isInViewport = $0 }
+                    .onDisappear { isInViewport = false }
+            }
+        }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)
     }
 
     private var chargingSplitFlow: some View {
-        HStack(spacing: 8) {
+        let chargingBranchFraction = presentation.upperFraction
+        return HStack(spacing: 8) {
             endpointNode(
                 symbol: "powerplug.fill",
                 value: wattsText(presentation.inputWatts, wholeIfExact: true),
@@ -196,11 +266,11 @@ private struct LocalPowerFlowView: View {
             }
             .frame(width: 88)
         }
-        .frame(height: 176)
     }
 
     private var batteryAssistFlow: some View {
-        HStack(spacing: 8) {
+        let assistInputFraction = presentation.upperFraction
+        return HStack(spacing: 8) {
             GeometryReader { proxy in
                 let availableHeight = proxy.size.height - 8
                 let upperHeight = availableHeight * assistInputFraction
@@ -230,14 +300,12 @@ private struct LocalPowerFlowView: View {
                     endTint: .zislaWarning,
                     upperFraction: assistInputFraction
                 )
-                .scaleEffect(x: -1, y: 1)
                 branchLane(
                     .lower,
                     tint: .zislaInfo,
                     endTint: .zislaWarning,
                     upperFraction: assistInputFraction
                 )
-                .scaleEffect(x: -1, y: 1)
 
                 GeometryReader { proxy in
                     routeLabel(
@@ -267,7 +335,6 @@ private struct LocalPowerFlowView: View {
             )
             .frame(width: 84)
         }
-        .frame(height: 176)
     }
 
     private var adapterPassThroughFlow: some View {
@@ -295,7 +362,6 @@ private struct LocalPowerFlowView: View {
             )
             .frame(width: 84)
         }
-        .frame(height: 96)
     }
 
     private var onBatteryFlow: some View {
@@ -323,7 +389,6 @@ private struct LocalPowerFlowView: View {
             )
             .frame(width: 84)
         }
-        .frame(height: 96)
     }
 
     private func simpleRouteLane(
@@ -332,17 +397,17 @@ private struct LocalPowerFlowView: View {
         startTint: Color,
         endTint: Color
     ) -> some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [startTint.opacity(0.28), endTint.opacity(0.14)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        return ZStack {
+            shape.fill(
+                LinearGradient(
+                    colors: [startTint.opacity(0.28), endTint.opacity(0.14)],
+                    startPoint: .leading,
+                    endPoint: .trailing
                 )
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color.strokeCard, lineWidth: 0.5)
+            )
+            .overlay { sweep(watts: watts, in: shape) }
+            shape.strokeBorder(Color.strokeCard, lineWidth: 0.5)
             routeLabel(watts: watts, title: title)
         }
     }
@@ -362,6 +427,7 @@ private struct LocalPowerFlowView: View {
                 Text(value)
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .monospacedDigit()
+                    .modifier(IslandReadingMotion(value: value))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
             }
@@ -386,6 +452,7 @@ private struct LocalPowerFlowView: View {
             Text(wattsText(watts))
                 .font(.system(size: 15, weight: .bold, design: .rounded))
                 .monospacedDigit()
+                .modifier(IslandReadingMotion(value: watts))
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(title)
@@ -403,39 +470,29 @@ private struct LocalPowerFlowView: View {
         endTint: Color,
         upperFraction: Double
     ) -> some View {
-        PowerBranchLaneShape(lane: lane, upperFraction: upperFraction)
-            .fill(
-                LinearGradient(
-                    colors: [tint.opacity(0.30), endTint.opacity(0.16)],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
+        let shape = PowerBranchLaneShape(lane: lane, upperFraction: upperFraction)
+        let watts = lane == .upper ? presentation.branchWatts.upper : presentation.branchWatts.lower
+        return shape.fill(
+            LinearGradient(
+                colors: [tint.opacity(0.30), endTint.opacity(0.16)],
+                startPoint: .leading,
+                endPoint: .trailing
             )
-            .overlay {
-                PowerBranchLaneShape(lane: lane, upperFraction: upperFraction)
-                    .stroke(Color.strokeCard, lineWidth: 0.5)
-            }
+        )
+        .overlay { sweep(watts: watts, in: shape) }
+        .overlay { shape.stroke(Color.strokeCard, lineWidth: 0.5) }
+        .scaleEffect(x: motion.branchScaleX, y: 1)
     }
 
-    private var chargingBranchFraction: Double {
-        guard let batteryWatts = presentation.batteryWatts,
-              let systemWatts = presentation.systemWatts,
-              batteryWatts + systemWatts > 0
-        else {
-            return 0.5
+    @ViewBuilder
+    private func sweep(watts: Double?, in shape: some Shape) -> some View {
+        if let direction = motion.sweepDirection(watts: watts) {
+            PowerFlowSweep(direction: direction)
+                .clipShape(shape)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .transition(.identity)
         }
-        return min(max(batteryWatts / (batteryWatts + systemWatts), 0.35), 0.65)
-    }
-
-    private var assistInputFraction: Double {
-        guard !presentation.inputIsRated,
-              let inputWatts = presentation.inputWatts,
-              let batteryWatts = presentation.batteryWatts,
-              inputWatts + batteryWatts > 0
-        else {
-            return 0.5
-        }
-        return min(max(inputWatts / (inputWatts + batteryWatts), 0.35), 0.65)
     }
 
     private var batteryRouteTitle: String {
@@ -499,14 +556,39 @@ private struct LocalPowerFlowView: View {
     }
 }
 
-private struct PowerBranchLaneShape: Shape {
+private struct PowerFlowSweep: View {
+    let direction: CGFloat
+    @State private var atEnd = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            LinearGradient(
+                colors: [.clear, .white.opacity(0.15), .clear],
+                startPoint: UnitPoint(x: 0.28, y: 0.5),
+                endPoint: UnitPoint(x: 0.72, y: 0.5)
+            )
+            .offset(x: direction * proxy.size.width * (atEnd ? 0.72 : -0.72))
+            .animation(.linear(duration: 2.4).repeatForever(autoreverses: false), value: atEnd)
+            .onAppear { atEnd = true }
+        }
+    }
+}
+
+struct PowerBranchLaneShape: Shape {
     enum Lane {
         case upper
         case lower
     }
 
     let lane: Lane
-    let upperFraction: Double
+    var upperFraction: Double
+
+    var layoutDirectionBehavior: LayoutDirectionBehavior { .mirrors }
+
+    var animatableData: Double {
+        get { upperFraction }
+        set { upperFraction = newValue }
+    }
 
     func path(in rect: CGRect) -> Path {
         let radius = min(8, rect.width * 0.08)

@@ -166,6 +166,10 @@ Na atualização, os layouts antigos não modificados, incluindo o antigo layout
 
 Baterias de acessórios, catálogo de aplicativos e calendários são atualizados a cada 180 segundos em horários escalonados. Os lembretes seguem o intervalo escolhido, 45 minutos por padrão, e respondem ao despertar e ao bloqueio.
 
+### Movimento e feedback tátil
+
+Quando você copia um item do histórico da área de transferência, uma marca de seleção aparece por um instante na linha. O trackpad Force Touch também pode fornecer um leve retorno tátil. Com “Reduzir movimento” ativado, o diagrama do fluxo de energia da bateria fica estático e os valores continuam sendo atualizados.
+
 ## Início rápido
 
 Salvo indicação em contrário, execute os comandos SwiftPM e `Scripts/` abaixo no diretório `mac/`.

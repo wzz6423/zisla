@@ -488,7 +488,8 @@ export const id = createCatalog({
       "Pembersihan melewati item yang dipastikan tidak ada dan mencoba ulang pemindahan ke Sampah yang terinterupsi sekali setelah pemeriksaan keamanan. Kegagalan akses tetap terlihat.",
       "Pembersihan mengecualikan item terlindung dari penghapusan, berkas komunikasi seperti soket, dan direktori tidak dapat diakses milik akun lain. Akses Disk Penuh tidak menghapus batasan ini. Direktori terlindung tidak dikosongkan secara rekursif; kegagalan akses nyata tetap terlihat.",
       "Jika pembersihan menemui kesalahan akses, aplikasi memeriksa status Akses Disk Penuh saat ini sebelum menampilkan asisten izin. Izin yang sudah diberikan tidak memicu permintaan ulang; kesalahan berkas tetap terlihat dalam hasil pembersihan.",
-      "Saat keluar, statistik pengetikan dan aktivitas ringkasan harian disimpan tanpa menunggu penghentian perangkat keras mixer aplikasi yang macet. Menonaktifkan mixer saat zisla tetap terbuka masih memulihkan pemutaran sebelum operasi selesai."
+      "Saat keluar, statistik pengetikan dan aktivitas ringkasan harian disimpan tanpa menunggu penghentian perangkat keras mixer aplikasi yang macet. Menonaktifkan mixer saat zisla tetap terbuka masih memulihkan pemutaran sebelum operasi selesai.",
+      "Saat Anda menyalin item dari riwayat papan klip, tanda centang muncul sesaat pada barisnya. Trackpad Force Touch juga dapat memberikan umpan balik haptik ringan. Jika Kurangi Gerakan aktif, diagram aliran daya baterai tetap diam dan nilai pengukuran terus diperbarui."
     ]
   },
   download: {

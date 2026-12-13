@@ -166,6 +166,10 @@ Beim Update wechseln unveränderte ältere Belegungen, einschließlich der bishe
 
 Zubehörbatterien, Anwendungskatalog und Kalender werden zeitlich versetzt alle 180 Sekunden aktualisiert. Fürsorgehinweise folgen dem gewählten Intervall, standardmäßig 45 Minuten, und reagieren auf Aufwachen und Sperren.
 
+### Bewegung und haptisches Feedback
+
+Wenn du einen Eintrag aus dem Verlauf der Zwischenablage kopierst, erscheint in der Zeile kurz ein Häkchen. Ein Force Touch Trackpad kann zusätzlich ein leichtes haptisches Feedback geben. Bei aktivierter Option „Bewegung reduzieren“ bleibt die Anzeige des Energieflusses der Batterie unbewegt. Die Messwerte werden weiterhin aktualisiert.
+
 ## Schnellstart
 
 Sofern nicht anders angegeben, führe die folgenden SwiftPM- und `Scripts/`-Befehle im Verzeichnis `mac/` aus.

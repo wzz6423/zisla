@@ -18,7 +18,9 @@ struct ClipboardImageTextMenuTests {
         var copied: ClipboardHistoryItem?
         var recognized: UUID?
         var textCopied: UUID?
-        let host = fixture.host(copyItem: { copied = $0 }, recognizeImageText: { recognized = $0.id }, copyImageText: { textCopied = $0.id })
+        var feedback: [NSHapticFeedbackManager.FeedbackPattern] = []
+        let host = fixture.host(copyItem: { copied = $0; return true }, recognizeImageText: { recognized = $0.id },
+                                copyImageText: { textCopied = $0.id }, haptic: { feedback.append($0) })
         await settle(host)
         let menu = try fixture.contextMenu(in: host)
         let titles = menu.items.map(\.title)
@@ -29,10 +31,48 @@ struct ClipboardImageTextMenuTests {
         #expect(recognized == item.id && textCopied == nil && copied == nil)
         try activate("复制图片文字", in: menu, language: language)
         #expect(textCopied == item.id && copied == nil)
+        #expect(feedback.isEmpty)
         try activate("复制", in: menu, language: language)
+        #expect(feedback == [.generic])
         #expect(copied == item)
         #expect(copied?.content == .image(Data([1])))
         #expect(fixture.store.items == [item])
+    }
+
+    @Test(arguments: [false, true])
+    func copyFeedbackFollowsTheWriteResultEvenAfterRepeatedClicks(reduceMotion: Bool) async throws {
+        let fixture = try Fixture(language: .english, content: .text("sample"))
+        defer { fixture.close() }
+        await fixture.store.waitUntilLoaded()
+        var writes = 0
+        var feedback: [NSHapticFeedbackManager.FeedbackPattern] = []
+        let host = fixture.host(copyItem: { _ in
+            writes += 1
+            return writes == 2 || writes == 3
+        }, reduceMotion: reduceMotion, haptic: { feedback.append($0) })
+        await settle(host)
+        let menu = try fixture.contextMenu(in: host)
+        try activate("复制", in: menu, language: .english)
+        #expect(feedback.isEmpty)
+        let button = try #require(objects(in: host).first {
+            $0.responds(to: NSSelectorFromString("accessibilityHelp")) &&
+                $0.value(forKey: "accessibilityHelp") as? String == AppLocalization.string("复制到剪贴板", language: .english)
+        })
+        let press = NSSelectorFromString("accessibilityPerformPress")
+        try #require(button.responds(to: press))
+        for success in [true, true, false] {
+            _ = button.perform(press)
+            await settle(host)
+            let key = success ? "已复制到剪贴板" : "复制到剪贴板"
+            #expect(button.value(forKey: "accessibilityHelp") as? String == AppLocalization.string(key, language: .english))
+        }
+        #expect(writes == 4)
+        #expect(feedback == [.generic, .generic])
+        try activate("设为常用", in: menu, language: .english)
+        #expect(fixture.store.items.first?.isPinned == true)
+        #expect(feedback == [.generic, .generic, .generic])
+        try activate("设为常用", in: menu, language: .english)
+        #expect(feedback.count == 3, "A stale menu action must not confirm a no-op")
     }
 
     @Test
@@ -122,12 +162,16 @@ struct ClipboardImageTextMenuTests {
             window.isReleasedWhenClosed = false
         }
 
-        func host(copyItem: @escaping (ClipboardHistoryItem) -> Void = { _ in },
+        func host(copyItem: @escaping (ClipboardHistoryItem) -> Bool = { _ in false },
                   recognizeImageText: @escaping (ClipboardHistoryItem) -> Void = { _ in },
-                  copyImageText: @escaping (ClipboardHistoryItem) -> Void = { _ in }) -> NSView {
+                  copyImageText: @escaping (ClipboardHistoryItem) -> Void = { _ in },
+                  reduceMotion: Bool = false,
+                  haptic: @escaping @MainActor (NSHapticFeedbackManager.FeedbackPattern) -> Void = { _ in }) -> NSView {
             let host = NSHostingView(rootView: ClipboardHistoryModuleView(store: store, copyItem: copyItem,
                                                                           copyImageText: copyImageText, recognizeImageText: recognizeImageText, sendToQuickNote: { _ in })
                     .frame(width: 620, height: 440)
+                    .environment(\.islandHaptic, haptic)
+                    .environment(\._accessibilityReduceMotion, reduceMotion)
                     .environment(\.locale, language.locale)
                     .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight))
             host.sizingOptions = []

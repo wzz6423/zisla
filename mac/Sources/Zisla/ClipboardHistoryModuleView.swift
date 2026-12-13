@@ -59,6 +59,7 @@ private enum ClipboardAdditionPresentation: Equatable {
 struct ClipboardHistoryModuleView: View {
     @ObservedObject private var store: ClipboardHistoryStore
     @Environment(\.islandControlStyle) private var controlStyle
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var filter: ClipboardFilter = .all
     @State private var categoryFilter: FileShelfCategory = .all
     @State private var grouping: ClipboardHistoryGrouping = .none
@@ -68,7 +69,7 @@ struct ClipboardHistoryModuleView: View {
     @State private var pageInput = "1"
     @FocusState private var isDraftTextFocused: Bool
     @FocusState private var isSearchFocused: Bool
-    private let copyItem: (ClipboardHistoryItem) -> Void
+    private let copyItem: (ClipboardHistoryItem) -> Bool
     private let copyImageText: (ClipboardHistoryItem) -> Void
     private let recognizeImageText: (ClipboardHistoryItem) -> Void
     private let sendToQuickNote: (ClipboardHistoryItem) -> Void
@@ -84,7 +85,7 @@ struct ClipboardHistoryModuleView: View {
         }
         self.init(
             store: model.clipboardHistory,
-            copyItem: { model.copyClipboardHistoryItem($0) },
+            copyItem: model.copyClipboardHistoryItem,
             copyImageText: { model.recognizeClipboardHistoryImageText($0, copyText: true) },
             recognizeImageText: { model.recognizeClipboardHistoryImageText($0, copyText: false) },
             sendToQuickNote: { model.sendClipboardHistoryItemToQuickNote($0) },
@@ -94,7 +95,7 @@ struct ClipboardHistoryModuleView: View {
 
     init(
         store: ClipboardHistoryStore,
-        copyItem: @escaping (ClipboardHistoryItem) -> Void,
+        copyItem: @escaping (ClipboardHistoryItem) -> Bool,
         copyImageText: @escaping (ClipboardHistoryItem) -> Void = { _ in },
         recognizeImageText: @escaping (ClipboardHistoryItem) -> Void = { _ in },
         sendToQuickNote: @escaping (ClipboardHistoryItem) -> Void,
@@ -318,12 +319,15 @@ struct ClipboardHistoryModuleView: View {
                         .onTapGesture(perform: dismissAddition)
 
                     additionOverlay
+                        .id(additionPresentation)
+                        .transition(reduceMotion ? .identity : .scale(scale: 0.95, anchor: .topTrailing).combined(with: .opacity))
                         .padding(.top, 38)
                         .padding(.trailing, 10)
                 }
                 .zIndex(1)
             }
         }
+        .animation(reduceMotion ? nil : ZislaMotion.selection, value: additionPresentation)
         .task(id: queryID) {
             await Self.updateQuery(store: store, filter: $filter, categoryFilter: $categoryFilter,
                                    grouping: $grouping, searchText: $searchText)
@@ -727,7 +731,7 @@ private struct ClipboardFilterSegmentedControl: View {
 
 private struct ClipboardHistoryItemRow: View, Equatable {
     let item: ClipboardHistoryItem
-    let onCopy: (ClipboardHistoryItem) -> Void
+    let onCopy: (ClipboardHistoryItem) -> Bool
     let recognitionState: ClipboardImageRecognitionState?
     let recognitionError: String?
     let onCopyImageText: (ClipboardHistoryItem) -> Void
@@ -735,8 +739,12 @@ private struct ClipboardHistoryItemRow: View, Equatable {
     let onCancelRecognition: () -> Void
     let onSendToQuickNote: (ClipboardHistoryItem) -> Void
     let onPinToDesktop: (@MainActor @Sendable (ClipboardHistoryItem) -> Void)?
-    let onSetPinned: (Bool) -> Void
+    let onSetPinned: (Bool) -> Bool
     let onRemove: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandHaptic) private var haptic
+    @State private var isHovered = false
+    @State private var copyConfirmation: UUID?
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.item == rhs.item && lhs.recognitionState == rhs.recognitionState && lhs.recognitionError == rhs.recognitionError
@@ -746,13 +754,27 @@ private struct ClipboardHistoryItemRow: View, Equatable {
     var body: some View {
         HStack(spacing: 9) {
             Button {
-                onCopy(item)
+                copy()
             } label: {
                 HStack(spacing: 9) {
                     preview
                         .frame(width: 42, height: 42)
                         .background(Color.fillControl)
                         .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .overlay(alignment: .topTrailing) {
+                            if let confirmation = copyConfirmation {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(Color.zislaSuccess)
+                                    .padding(2)
+                                    .transition(reduceMotion ? .identity : .scale.combined(with: .opacity))
+                                    .accessibilityHidden(true)
+                                    .task(id: confirmation) {
+                                        try? await Task.sleep(for: .milliseconds(900))
+                                        if copyConfirmation == confirmation { copyConfirmation = nil }
+                                    }
+                            }
+                        }
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.recognizedImageText.flatMap { $0.isEmpty ? nil : $0 } ?? (item.content.isImage ? AppLocalization.text("图片") : item.content.previewText))
@@ -767,8 +789,8 @@ private struct ClipboardHistoryItemRow: View, Equatable {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .buttonStyle(.plain)
-            .help(AppLocalization.text("复制到剪贴板"))
+            .buttonStyle(PressableStyle(hoverScale: 1.008, pressedScale: 0.992))
+            .help(AppLocalization.text(copyConfirmation == nil ? "复制到剪贴板" : "已复制到剪贴板"))
 
             Button {
                 onSendToQuickNote(item)
@@ -789,13 +811,12 @@ private struct ClipboardHistoryItemRow: View, Equatable {
             .help(AppLocalization.text("发送到随记"))
 
             // Favorites toggle: filled star = already in favorites; tap to add/remove from favorites.
-            Button {
-                onSetPinned(!item.isPinned)
-            } label: {
+            Button(action: togglePinned) {
                 let starSymbol = item.isPinned ? "star.fill" : "star"
                 HStack(spacing: 3) {
                     Image(systemName: starSymbol)
                         .font(.system(size: 10))
+                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
                         .skeuomorphicSymbolMotion(starSymbol)
                     Text(AppLocalization.text("常用"))
                         .font(.system(size: 10, weight: .medium))
@@ -828,11 +849,16 @@ private struct ClipboardHistoryItemRow: View, Equatable {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
-        .background(Color.fillControl)
+        .background(isHovered ? Color.primary.opacity(0.16) : Color.fillControl)
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .animation(reduceMotion ? nil : ZislaMotion.hover, value: isHovered)
+        .animation(reduceMotion ? nil : ZislaMotion.selection, value: copyConfirmation != nil)
+        .animation(reduceMotion ? nil : ZislaMotion.selection, value: item.isPinned)
+        .onHover { isHovered = $0 }
+        .onDisappear { copyConfirmation = nil }
         .onDrag { dragProvider }
         .contextMenu {
-            Button(AppLocalization.text("复制")) { onCopy(item) }
+            Button(AppLocalization.text("复制")) { copy() }
             if item.content.isImage {
                 if recognitionState != nil {
                     Button(AppLocalization.text("取消图片文字识别"), action: onCancelRecognition)
@@ -845,14 +871,25 @@ private struct ClipboardHistoryItemRow: View, Equatable {
             if let onPinToDesktop {
                 Button(AppLocalization.text("固定到桌面")) { onPinToDesktop(item) }
             }
-            Button(item.isPinned ? AppLocalization.text("移出常用") : AppLocalization.text("设为常用")) {
-                onSetPinned(!item.isPinned)
-            }
+            Button(item.isPinned ? AppLocalization.text("移出常用") : AppLocalization.text("设为常用"), action: togglePinned)
             Divider()
             Button(AppLocalization.text("删除"), role: .destructive) {
                 onRemove()
             }
         }
+    }
+
+    private func copy() {
+        guard onCopy(item) else {
+            copyConfirmation = nil
+            return
+        }
+        copyConfirmation = UUID()
+        haptic(.generic)
+    }
+
+    private func togglePinned() {
+        if onSetPinned(!item.isPinned) { haptic(.generic) }
     }
 
     @ViewBuilder

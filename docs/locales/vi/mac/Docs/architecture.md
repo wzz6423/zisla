@@ -76,6 +76,8 @@ Trong Cài đặt → Chung → Kiểu Dynamic Island, “Phong cách Dynamic Is
 
 macOS 26 một lớp SwiftUI `glassEffect`, 14/15 một lớp `NSVisualEffectView`. Reduce Transparency đổi nền đục, không chồng nhiều blur/vật liệu.
 
+Khi bạn sao chép một mục trong lịch sử bảng nhớ tạm, dấu kiểm sẽ hiện nhanh trên dòng đó. Bàn di chuột Force Touch cũng có thể tạo phản hồi xúc giác nhẹ. Khi bật Giảm chuyển động, sơ đồ dòng năng lượng pin đứng yên và các chỉ số vẫn cập nhật.
+
 ## Giới hạn an toàn tải
 
 Swift gọi `yt-dlp` qua `Process.executableURL` và mảng tham số; URL luôn là argv riêng sau `--`. Tắt cấu hình runtime/plugin/exec, rút ống đầu ra đồng thời, phân tích tiến độ qua dấu JSON.

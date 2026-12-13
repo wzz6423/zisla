@@ -10,6 +10,7 @@ struct IslandDashboardView: View {
     @ObservedObject private var media: NowPlayingService
     @ObservedObject private var browserDownloads: BrowserDownloadMonitor
     @ObservedObject private var notices: SideNoticeQueue
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(model: AppModel) {
         _model = ObservedObject(wrappedValue: model)
@@ -64,11 +65,11 @@ struct IslandDashboardView: View {
         }
         .frame(maxWidth: .infinity, alignment: .center)
         // Matches the island's surface resize spring, since card changes also drive panel height.
-        .animation(ZislaMotion.surfaceResize, value: activeCardCount)
+        .animation(reduceMotion ? nil : ZislaMotion.surfaceResize, value: activeCardCount)
     }
 
     private var cardTransition: AnyTransition {
-        .scale(scale: 0.92).combined(with: .opacity)
+        reduceMotion ? .identity : .scale(scale: 0.92).combined(with: .opacity)
     }
 
     private var focusCard: some View {
@@ -81,7 +82,7 @@ struct IslandDashboardView: View {
                 Text(pomodoro.displayClock)
                     .font(.system(size: 22, weight: .bold, design: .rounded))
                     .monospacedDigit()
-                    .contentTransition(.numericText())
+                    .modifier(IslandReadingMotion(value: pomodoro.displayClock, countsDown: true))
 
                 Text(pomodoroPhaseText)
                     .font(.islandMicro(weight: .semibold))
@@ -135,6 +136,7 @@ struct IslandDashboardView: View {
                         Text("\(Int((fraction * 100).rounded()))%")
                             .font(.system(size: 14, weight: .bold, design: .rounded))
                             .monospacedDigit()
+                            .modifier(IslandReadingMotion(value: (fraction * 100).rounded()))
                         Spacer(minLength: 4)
                         Text([speed, eta.isEmpty ? nil : AppLocalization.text("剩余 %@", eta)].compactMap { $0 }.joined(separator: " · "))
                             .font(.islandMicro(design: .monospaced))
@@ -143,6 +145,7 @@ struct IslandDashboardView: View {
                     }
                     ProgressView(value: fraction)
                         .tint(Color.zislaInfo)
+                        .animation(reduceMotion ? nil : ZislaMotion.selection, value: fraction)
                 }
             case .idle, .completed, .failed:
                 EmptyView()
@@ -229,12 +232,14 @@ struct IslandDashboardView: View {
                     if let fraction = snapshot.fraction {
                         ProgressView(value: fraction)
                             .tint(snapshot.isFinished ? Color.zislaSuccess : Color.zislaInfo)
+                            .animation(reduceMotion ? nil : ZislaMotion.selection, value: fraction)
                     } else {
                         ProgressView()
                             .controlSize(.mini)
                     }
                     Text(snapshot.progressText)
                         .font(.islandMicro(weight: .semibold, design: .monospaced))
+                        .modifier(IslandReadingMotion(value: snapshot.progressText))
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }

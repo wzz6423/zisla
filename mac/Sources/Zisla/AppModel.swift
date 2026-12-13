@@ -2154,13 +2154,15 @@ final class AppModel: ObservableObject {
         registeredClipboardPasteQueueHotkeys.removeAll()
     }
 
-    func copyClipboardHistoryItem(_ item: ClipboardHistoryItem) {
+    @discardableResult
+    func copyClipboardHistoryItem(_ item: ClipboardHistoryItem) -> Bool {
         guard ClipboardHistoryPasteboard.write(item) else {
             transientMessage = AppLocalization.text("无法写入剪贴板")
-            return
+            return false
         }
         dailyBriefing.recordActivity(.clipboardReused)
         transientMessage = AppLocalization.text("已复制到剪贴板")
+        return true
     }
 
     func recognizeClipboardHistoryImageText(_ item: ClipboardHistoryItem, copyText: Bool) {

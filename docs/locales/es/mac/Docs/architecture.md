@@ -76,6 +76,8 @@ En Ajustes → General → Estilo de Dynamic Island, «Apariencia de Dynamic Isl
 
 macOS 26 usa una capa SwiftUI `glassEffect`; macOS 14/15 una `NSVisualEffectView`. Reducir transparencia cambia a fondo opaco. La isla no apila múltiples capas de desenfoque o material.
 
+Al copiar un elemento del historial del portapapeles, aparece brevemente una marca de verificación en su fila. El trackpad Force Touch también puede ofrecer una ligera respuesta háptica. Con «Reducir movimiento», el diagrama del flujo de energía de la batería permanece estático y las lecturas siguen actualizándose.
+
 ## Límite de seguridad de descargas
 
 Swift inicia `yt-dlp` mediante `Process.executableURL` y argumentos en array; la URL siempre es un argv independiente después de `--`. Configuración, plugins y exec están desactivados, las salidas se vacían en paralelo y el progreso se analiza mediante centinela JSON.

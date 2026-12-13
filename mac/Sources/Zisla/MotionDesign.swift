@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import ZislaCore
 import ZislaKit
@@ -45,6 +46,31 @@ enum ZislaMotion {
     static let islandRecycleSettleDelay: Duration = .milliseconds(340)
     static let islandBubble: Animation = .easeInOut(duration: 0.38)
     static let islandBubbleSettleDelay: Duration = .milliseconds(440)
+}
+
+private struct IslandHapticKey: EnvironmentKey {
+    static let defaultValue: @MainActor @Sendable (NSHapticFeedbackManager.FeedbackPattern) -> Void = { pattern in
+        NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .now)
+    }
+}
+
+extension EnvironmentValues {
+    var islandHaptic: @MainActor (NSHapticFeedbackManager.FeedbackPattern) -> Void {
+        get { self[IslandHapticKey.self] }
+        set { self[IslandHapticKey.self] = newValue }
+    }
+}
+
+struct IslandReadingMotion<Value: Equatable>: ViewModifier {
+    let value: Value
+    var countsDown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .contentTransition(reduceMotion ? .identity : .numericText(countsDown: countsDown))
+            .animation(reduceMotion ? nil : ZislaMotion.hover, value: value)
+    }
 }
 
 // MARK: - Pressable button style
@@ -132,10 +158,16 @@ struct DeferredMount<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isMounted = false
     private let animation: Animation?
+    private let entryOffset: CGFloat
     private let content: () -> Content
 
-    init(animation: Animation? = nil, @ViewBuilder content: @escaping () -> Content) {
+    init(
+        animation: Animation? = nil,
+        entryOffset: CGFloat = 0,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
         self.animation = animation
+        self.entryOffset = entryOffset
         self.content = content
     }
 
@@ -143,7 +175,7 @@ struct DeferredMount<Content: View>: View {
     var body: some View {
         Group {
             if isMounted {
-                content().transition(.opacity)
+                content().transition(contentTransition)
             } else {
                 Color.clear
                     .allowsHitTesting(false)
@@ -155,6 +187,11 @@ struct DeferredMount<Content: View>: View {
             await Task.yield()
             mountIfNeeded()
         }
+    }
+
+    private var contentTransition: AnyTransition {
+        guard !reduceMotion, entryOffset != 0 else { return .opacity }
+        return .asymmetric(insertion: .offset(x: entryOffset).combined(with: .opacity), removal: .opacity)
     }
 
     @MainActor
@@ -356,8 +393,9 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.islandHaptic) private var haptic
     @State private var dragThumbOffset: CGFloat?
-    @State private var isDragging = false
+    private var isDragging: Bool { dragThumbOffset != nil }
 
     init(
         selection: Binding<Option>,
@@ -421,7 +459,6 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
             DragGesture(minimumDistance: 4, coordinateSpace: .local)
                 .onChanged { value in
                     guard isEnabled, options.count > 1 else { return }
-                    isDragging = true
                     let localX = value.location.x - 3
                     dragThumbOffset = Self.dragOffset(
                         forLocationX: localX, totalWidth: innerWidth,
@@ -433,29 +470,28 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
                         optionCount: options.count,
                         layoutDirection: layoutDirection
                     ) {
-                        select(options[index])
+                        Self.selectDraggedOption(options[index], selection: $selection, haptic: haptic)
                     }
                 }
                 .onEnded { value in
                     let localX = value.location.x - 3
-                    if let index = Self.segmentIndex(
+                    if isEnabled, let index = Self.segmentIndex(
                         forLocationX: localX,
                         totalWidth: innerWidth,
                         optionCount: options.count,
                         layoutDirection: layoutDirection
                     ) {
-                        select(options[index])
+                        Self.selectDraggedOption(options[index], selection: $selection, haptic: haptic)
                     }
-                    isDragging = false
                     dragThumbOffset = nil
                 }
         )
         .animation(reduceMotion || isDragging ? nil : ZislaMotion.selection, value: selection)
         .accessibilityIdentifier(selectionID)
         .onChange(of: isEnabled) { _, enabled in
-            if !enabled { isDragging = false; dragThumbOffset = nil }
+            if !enabled { dragThumbOffset = nil }
         }
-        .onDisappear { isDragging = false; dragThumbOffset = nil }
+        .onDisappear { dragThumbOffset = nil }
     }
 
     static func dragOffset(
@@ -478,6 +514,16 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
         let normalized = min(max(x / totalWidth, 0), 0.999_999)
         let directed = layoutDirection == .rightToLeft ? 1 - normalized : normalized
         return min(max(Int(directed * CGFloat(optionCount)), 0), optionCount - 1)
+    }
+
+    static func selectDraggedOption(
+        _ option: Option,
+        selection: Binding<Option>,
+        haptic: (NSHapticFeedbackManager.FeedbackPattern) -> Void
+    ) {
+        guard selection.wrappedValue != option else { return }
+        selection.wrappedValue = option
+        if selection.wrappedValue == option { haptic(.alignment) }
     }
 
     private func select(_ option: Option) {
