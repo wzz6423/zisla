@@ -3756,9 +3756,6 @@ public final class SystemMonitorService: ObservableObject {
             lastPublicIPRefresh = nil
         }
         networkIdentity.privateIPv4Address = payload.privateIP
-        if shouldSampleDiskCapacity {
-            lastDiskCapacitySample = now
-        }
         if shouldSampleSlowMetrics {
             lastSlowMetricsSample = now
             if let gpu = payload.gpu {
@@ -3834,6 +3831,9 @@ public final class SystemMonitorService: ObservableObject {
             battery: battery
         )
         guard !Task.isCancelled else { return snap }
+        if shouldSampleDiskCapacity {
+            lastDiskCapacitySample = now
+        }
         snapshot = snap
         history.append(cpu: cpu, gpu: gpu, network: payload.network)
         if recordingGeneration == historyGeneration {
