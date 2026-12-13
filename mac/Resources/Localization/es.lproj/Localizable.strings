@@ -299,7 +299,7 @@
 "剪贴板" = "Portapapeles";
 "全部" = "Todo";
 "常用" = "Favoritos";
-"非常用" = "No Favoritos";
+"临时" = "Temporal";
 "添加常用信息" = "Añadir Favorito";
 "清空历史（保留常用）" = "Limpiar Historial (Mantener Favoritos)";
 "还没有剪贴板历史" = "Aún no hay historial del portapapeles";

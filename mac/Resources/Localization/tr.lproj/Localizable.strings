@@ -299,7 +299,7 @@
 "剪贴板" = "Pano";
 "全部" = "Tümü";
 "常用" = "Favoriler";
-"非常用" = "Favori olmayanlar";
+"临时" = "Geçici";
 "添加常用信息" = "Favori Ekle";
 "清空历史（保留常用）" = "Geçmişi Temizle (Favorileri Tut)";
 "还没有剪贴板历史" = "Henüz pano geçmişi yok";
