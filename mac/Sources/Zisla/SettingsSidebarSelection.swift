@@ -192,6 +192,7 @@ struct ToolOperationSidebarList<Item: Identifiable & Equatable>: View {
             if scrollable {
                 SettingsSearchScrollView(target: searchTarget, resetID: "", scrollerStyle: .overlay) {
                     rows(raised: raised)
+                        .padding(.bottom, 4)
                         .padding(.trailing, 6)
                         .background(
                             SidebarDocumentWidth(scrollersHidden: raised) { offset in

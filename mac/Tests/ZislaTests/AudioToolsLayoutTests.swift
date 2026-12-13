@@ -9,11 +9,13 @@ import ZislaKit
 @MainActor
 @Suite(.serialized)
 struct AudioToolsLayoutTests {
-    @Test(arguments: [(CGFloat(560), false), (CGFloat(708), false), (CGFloat(708), true)],
-          [AppLanguage.simplifiedChinese, .english, .arabic])
-    func operationListFillsThePageAndScrollsIndependently(scenario: (width: CGFloat, search: Bool),
+    @Test(arguments: [
+        (CGFloat(560), false, false), (CGFloat(708), false, false), (CGFloat(708), true, false),
+        (CGFloat(560), false, true), (CGFloat(708), false, true), (CGFloat(708), true, true),
+    ], [AppLanguage.simplifiedChinese, .english, .arabic])
+    func operationListFillsThePageAndScrollsIndependently(scenario: (width: CGFloat, search: Bool, reduceMotion: Bool),
                                                           language: AppLanguage) async throws {
-        let (width, search) = scenario
+        let (width, search, reduceMotion) = scenario
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }
         let previousArguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
@@ -36,6 +38,7 @@ struct AudioToolsLayoutTests {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .environment(\.locale, language.locale)
+        .environment(\._accessibilityReduceMotion, reduceMotion)
         .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight))
         host.sizingOptions = []
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 580),
@@ -83,13 +86,15 @@ struct AudioToolsLayoutTests {
                 "Both columns must fit the same page height")
         let frames = try operationFrames()
         let last = try #require(frames.last)
+        #expect(last.maxY <= document.bounds.maxY,
+                "The operation document must include its final button after visual scaling: button=\(String(describing: last)), document=\(String(describing: document.bounds))")
         #expect(last.maxY > scroll.contentView.bounds.height,
                 "The long operation list must scroll inside its viewport")
         #expect(zip(frames, frames.dropFirst()).allSatisfy { $0.maxY <= $1.minY },
                 "Every operation must remain ordered without overlapping")
         if search {
             #expect(last.minY >= scroll.contentView.bounds.minY && last.maxY <= scroll.contentView.bounds.maxY,
-                    "Searching for the last operation must reveal it inside the operation list")
+                    "Searching for the last operation must reveal it inside the operation list: button=\(String(describing: last)), viewport=\(String(describing: scroll.contentView.bounds))")
         }
 
         let configurationOffset = configuration.contentView.bounds.origin
@@ -98,7 +103,7 @@ struct AudioToolsLayoutTests {
         await settle()
         let bottom = try #require(try operationFrames().last)
         #expect(bottom.minY >= scroll.contentView.bounds.minY && bottom.maxY <= scroll.contentView.bounds.maxY,
-                "Scrolling the operation list must reveal its last button in full")
+                "Scrolling the operation list must reveal its last button in full: button=\(String(describing: bottom)), viewport=\(String(describing: scroll.contentView.bounds))")
         #expect(configuration.contentView.bounds.origin == configurationOffset,
                 "Scrolling the operation list must preserve the configuration scroll position")
         #expect(try frame("音频工具", in: host, role: .staticText) == title)
@@ -109,6 +114,12 @@ struct AudioToolsLayoutTests {
         await settle()
         #expect(abs(scroll.frame.height - (expectedHeight - 320)) < 1,
                 "The operation viewport must shrink with the page without keeping a fixed height")
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: document.frame.height - scroll.contentView.bounds.height))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        await settle()
+        let resizedBottom = try #require(try operationFrames().last)
+        #expect(resizedBottom.minY >= scroll.contentView.bounds.minY && resizedBottom.maxY <= scroll.contentView.bounds.maxY,
+                "The final operation must remain fully visible after shrinking the page")
         let configurationDocument = try #require(configuration.documentView)
         try #require(configurationDocument.frame.height > configuration.contentView.bounds.height,
                      "The smaller page must require scrolling configuration content")
