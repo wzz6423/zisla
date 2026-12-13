@@ -12,6 +12,7 @@
 | [日志截断后漏读或误报会话](../mac/Sources/ZislaKit/IncrementalJSONLReader.swift) | 枚举后文件缩短，提前 EOF 被当作成功。读取器现在会报错，Qwen、Gemini 和 Qoder 只缓存完整读取的结果。 | [Qwen](../mac/Tests/ZislaKitTests/QwenSessionActivityDetectorTests.swift) 和 [Gemini](../mac/Tests/ZislaKitTests/GeminiSessionActivityDetectorTests.swift) 首次读取失败后按当前尾窗重试。[Qoder](../mac/Tests/ZislaKitTests/QoderSessionActivityDetectorTests.swift) 跳过受影响的会话，其他日志仍能正常解析。 |
 | [规范等价的 Unicode 复制可能混用历史记录](https://github.com/wzz6423/zisla/pull/465) | Swift 字符串相等不等于 UTF-8 字节相等。用相同长度的 UTF-8 缓冲区比较，使界面与 SQLite 去重口径一致。 | 组合字符、内嵌 NUL、长公共前缀及数据库重开后，保留原字节和置顶状态。 |
 | [剪贴板「临时」标签与分区标题](https://github.com/wzz6423/zisla/pull/461) | 将原「非常用」改为「临时」，筛选器与全量视图中的分区标题用同一翻译。 | 17 种语言查表一致；筛选、常用项、持久化和清理行为不变。 |
+| [打字统计写入失败后过早重试](../mac/Sources/KeyboardKit/TypingStatsModel.swift) | 写入期间的新按键会预先安排 750 毫秒定时任务，挤掉失败后的退避任务。现在由正在执行的写入循环处理增量和重试。 | [暂停首批写入再追加按键](../mac/Tests/ZislaTests/TypingStatsModelTests.swift)，成功时两批均落盘，首次失败时等待 2 秒，主动保存恢复后每键各计一次。 |
 
 ## macOS 交互与生命周期
 
