@@ -1,0 +1,156 @@
+import AppKit
+import SwiftUI
+import Testing
+import ZislaCore
+import ZislaKit
+
+@testable import Zisla
+
+@MainActor
+@Suite(.serialized)
+struct MediaProcessingAnimationTests {
+    @Test
+    func previewIncludesEveryOperationExactlyOnce() {
+        let activities = MediaProcessingActivity.allCases
+        #expect(activities.count == 49)
+        #expect(Set(activities.map(\.id)).count == activities.count)
+        #expect(activities.filter { if case .image = $0 { true } else { false } }.count == ImageToolOperation.allCases.count)
+        #expect(activities.filter { if case .pdf = $0 { true } else { false } }.count == PDFToolOperation.allCases.count)
+        #expect(activities.filter { if case .audio = $0 { true } else { false } }.count == AudioToolOperation.allCases.count)
+    }
+
+    @Test
+    func securityWatermarkAndFileCompressionHaveSeparateEffects() {
+        #expect(MediaProcessingActivity.pdf(.protect).effect == .encrypt)
+        #expect(MediaProcessingActivity.pdf(.unlock).effect == .decrypt)
+        #expect(MediaProcessingActivity.pdf(.watermark).effect == .watermark)
+        #expect(MediaProcessingActivity.image(.watermark).effect == .watermark)
+        #expect(MediaProcessingActivity.image(.compress).effect == .compress)
+        #expect(MediaProcessingActivity.audio(.compress).effect == .compress)
+        #expect(MediaProcessingActivity.audio(.dynamics).effect != .compress,
+                "Audio dynamics must not use the file-size compression animation")
+    }
+
+    @Test(arguments: MediaProcessingActivity.allCases)
+    func artworkChangesOverTimeAndRepeatsWithoutAccumulatingState(activity: MediaProcessingActivity) throws {
+        let first = try pixels(activity, elapsed: 0.4)
+        let next = try pixels(activity, elapsed: 1.6)
+        let repeated = try pixels(activity, elapsed: 3.6)
+        #expect(maximumPixelDifference(first, next) > 8, "\(activity.id) must have visible motion beyond raster rounding")
+        #expect(MediaProcessingArtwork(activity: activity, elapsed: 0.4).phase
+            == MediaProcessingArtwork(activity: activity, elapsed: 3.6).phase)
+        #expect(maximumPixelDifference(first, repeated) <= 1,
+                "\(activity.id) must repeat within one 8-bit raster rounding step")
+    }
+
+    @Test(arguments: MediaProcessingActivity.allCases)
+    func reducedMotionKeepsAStaticOperationSpecificIllustration(activity: MediaProcessingActivity) throws {
+        let first = try pixels(activity, elapsed: 0.4, reduceMotion: true)
+        let next = try pixels(activity, elapsed: 1.6, reduceMotion: true)
+        #expect(MediaProcessingArtwork(activity: activity, elapsed: 0.4, reduceMotion: true).phase
+            == MediaProcessingArtwork(activity: activity, elapsed: 1.6, reduceMotion: true).phase)
+        #expect(maximumPixelDifference(first, next) <= 1, "Reduce Motion must freeze \(activity.id)")
+    }
+
+    @Test
+    func semanticOperationsProduceDifferentArtwork() throws {
+        let encryption = try pixels(.pdf(.protect), elapsed: 1.6)
+        for activity in [MediaProcessingActivity.pdf(.unlock), .pdf(.watermark), .image(.compress), .audio(.dynamics)] {
+            #expect(maximumPixelDifference(encryption, try pixels(activity, elapsed: 1.6)) > 8)
+        }
+    }
+
+    @Test(arguments: [0, 5])
+    func progressCardKeepsTheOperationAndHonestProgressAccessible(total: Int) async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let host = NSHostingView(rootView: MediaProcessingProgressView(activity: .pdf(.protect), completed: 2, total: total))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 360, height: 110),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+        for _ in 0..<10 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+        let labels = accessibilityLabels(host).joined(separator: " ")
+        let localizedTitles = AppLanguage.allCases.map { AppLocalization.string("加密 PDF", language: $0) }
+        #expect(localizedTitles.contains { labels.contains($0) })
+        let localizedStatuses = AppLanguage.allCases.map { language in
+            total > 0
+                ? AppLocalization.format("正在处理 %ld / %ld", locale: language.locale, [2, total])
+                : AppLocalization.string("正在处理…", language: language)
+        }
+        #expect(localizedStatuses.contains { labels.contains($0) })
+    }
+
+    @Test
+    func progressAnimationHasNoTintedBackgroundBox() throws {
+        let renderer = ImageRenderer(content: MediaProcessingProgressView(activity: .audio(.compress))
+            .frame(width: 360, height: 110)
+            .background(.white)
+            .environment(\.colorScheme, .light))
+        renderer.scale = 1
+        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        let corner = try #require(bitmap.colorAt(x: 8, y: 8)?.usingColorSpace(.deviceRGB))
+        #expect(corner.redComponent > 0.98 && corner.greenComponent > 0.98 && corner.blueComponent > 0.98)
+    }
+
+    @Test(arguments: AppLanguage.allCases)
+    func operationAndStatusLabelsHaveAuthoredTranslations(language: AppLanguage) throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let table = try #require(NSDictionary(contentsOf: root.appendingPathComponent(
+            "Resources/Localization/\(language.rawValue).lproj/Localizable.strings"
+        )) as? [String: String])
+        let keys = Set(MediaProcessingActivity.allCases.flatMap { [$0.title, $0.toolTitle] }
+            + ["正在处理…", "正在处理 %ld / %ld"])
+        for key in keys {
+            let value = try #require(table[key], "Missing \(key) for \(language.rawValue)")
+            #expect(!value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            #expect(AppLocalization.string(key, language: language) == value)
+        }
+    }
+
+    #if DEBUG
+        @Test
+        func processingPreviewIsAnExplicitDebugMode() {
+            #expect(MotionPreview(rawValue: "processing") == .processing)
+            #expect(MotionPreview(rawValue: "") == nil)
+            #expect(MotionPreview(rawValue: "invalid") == nil)
+            #expect(MediaProcessingDebugState.isActive(environment: ["ZISLA_DEBUG_MOTION": "processing"]))
+            #expect(!MediaProcessingDebugState.isActive(environment: [:]))
+            #expect(!MediaProcessingDebugState.isActive(environment: ["ZISLA_DEBUG_MOTION": "updates"]))
+        }
+
+        @Test
+        func processingDebugOpensTheExistingImageToolsSettingsPage() {
+            let input = SettingsInput()
+            input.select(MediaProcessingDebugState.settingSection, searchTarget: .imageOperation(.compress))
+            #expect(input.selection == .imageTools)
+            #expect(input.selectedImageOperation == .compress)
+            #expect(input.searchTarget == .imageOperation(.compress))
+        }
+    #endif
+
+    private func pixels(_ activity: MediaProcessingActivity, elapsed: Double, reduceMotion: Bool = false) throws -> Data {
+        let renderer = ImageRenderer(content: MediaProcessingArtwork(activity: activity, elapsed: elapsed, reduceMotion: reduceMotion)
+            .frame(width: 260, height: 120).background(.black).environment(\.colorScheme, .dark))
+        renderer.scale = 1
+        let image = try #require(renderer.cgImage)
+        return try #require(image.dataProvider?.data) as Data
+    }
+
+    private func maximumPixelDifference(_ first: Data, _ second: Data) -> Int {
+        zip(first, second).map { abs(Int($0) - Int($1)) }.max() ?? 0
+    }
+
+    private func accessibilityLabels(_ object: NSObject) -> [String] {
+        let labels = ["accessibilityLabel", "accessibilityValue"].compactMap { key -> String? in
+            object.responds(to: NSSelectorFromString(key)) ? object.value(forKey: key) as? String : nil
+        }
+        let children = object.responds(to: NSSelectorFromString("accessibilityChildren"))
+            ? object.value(forKey: "accessibilityChildren") as? [NSObject] ?? [] : []
+        return labels + children.flatMap(accessibilityLabels)
+    }
+}

@@ -1,5 +1,7 @@
 # zisla voor macOS
 
+Afbeeldings-, PDF- en audiotaken tonen passende animaties: een sluitend slot voor versleuteling, een stempel voor watermerken, krimpende inhoud voor compressie en veranderende golfvormen voor audiobewerking. Voortgangstellers blijven zichtbaar. Verminder beweging toont een stilstaande illustratie. Voer in de hoofdmap van de repository `ZISLA_DEBUG_MOTION=processing make update` uit om Instellingen te openen met Afbeeldingstools geselecteerd. Elke bewerkingspagina toont de eigen verwerkingsanimatie. Wissel in de zijbalk tussen afbeeldings-, PDF- en audiotools om alle 49 animaties te bekijken. Deze modus verwerkt geen bestanden. Voer `make update` zonder variabele uit om normaal gedrag te herstellen.
+
 **Nederlands** | [English](../../../../mac/README.md) | [简体中文](../../../../mac/README.zh-CN.md) | [Andere talen](../../README.md)
 
 Deze map bevat de macOS-implementatie van zisla. Beweeg naar het midden van de bovenrand om het eiland te openen en weg om het te verbergen. AppKit `NSPanel`, SwiftUI en gebeurtenisgestuurde diensten vermijden een permanent transparant raakvenster en een renderlus in verborgen toestand.

@@ -1,5 +1,7 @@
 # macOS için zisla
 
+Görsel, PDF ve ses görevleri işleme özgü animasyonlar gösterir: şifrelemede kapanan kilit, filigranda damga, sıkıştırmada daralan içerik ve ses düzenlemede değişen dalga biçimleri. İlerleme sayıları görünür kalır. Hareketi Azalt açıkken çizim sabit kalır. Depo kökünde `ZISLA_DEBUG_MOTION=processing make update` komutunu çalıştırarak Görsel Araçları seçili Ayarlar sayfasını açın. Her işlem sayfası kendi işleme animasyonunu gösterir. 49 animasyonu görmek için kenar çubuğunda görsel, PDF ve ses araçları arasında geçiş yapın. Bu mod dosyaları işlemez. Normal duruma dönmek için değişkensiz `make update` çalıştırın.
+
 **Türkçe** | [Belge dilleri](../../README.md)
 
 Bu dizin zisla'nın macOS uygulamasını içerir. Adayı genişletmek için işaretçiyi ekranın üst ortasına götürün; gizlemek için uzaklaştırın. AppKit `NSPanel`, SwiftUI ve olay güdümlü hizmetler kullanılır. Gizliyken kalıcı saydam tetikleme penceresi veya kare döngüsü bulunmaz.

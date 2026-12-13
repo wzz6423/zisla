@@ -204,17 +204,17 @@ export const de: SiteContent = {
       imageTools: {
         title: 'Bildwerkzeuge',
         description: 'Neun lokale Werkzeuge in den Einstellungen: Komprimieren; PNG, JPEG, WebP, AVIF und JPEG XL umwandeln; Skalieren und Zuschneiden; das kleinste Format vergleichen; Drehen und Spiegeln; Wasserzeichen; Mosaik und Weichzeichnen; Text- und Tabellenerkennung; Freistellen. Exportieren Sie Stapel oder ZIP-Dateien mit eigenem Bildordner unter Einstellungen → Speicherort. Text- und Bildwasserzeichen lassen sich einzeln oder wiederholt auf der ganzen Seite platzieren; Farbe (nur Text), Position (Einzelplatzierung), Größe, Deckkraft, Drehwinkel und Abstand (Kacheln) sind einstellbar.',
-        detail: '9 lokale Werkzeuge · Fünf Formate · Stapel- und ZIP-Export',
+        detail: '9 lokale Werkzeuge · Fünf Formate · Stapel- und ZIP-Export · Animationen passend zum Vorgang',
       },
       audioTools: {
         title: 'Audiowerkzeuge',
         description: '27 lokale Vorgänge in den Einstellungen, etwa Umwandeln, Komprimieren, Schneiden, Aufteilen, Verbinden und Mischen, Audio aus Videos extrahieren, LUFS-Normalisierung, Blenden, Tempo und Tonhöhe, Rausch- und Stilleentfernung, EQ, Dynamik, Kanäle und Tags. FFmpeg und ffprobe sind erforderlich; wählen Sie eine Datei oder einen Ordner für den Export.',
-        detail: '27 lokale Vorgänge · Bearbeiten und Mischen · FFmpeg und ffprobe',
+        detail: '27 lokale Vorgänge · Bearbeiten und Mischen · FFmpeg und ffprobe · Animationen passend zum Vorgang',
       },
       pdf: {
         title: 'PDF-Werkzeuge',
         description: "In den Einstellungen verfügbar. 13 Vorgänge, die vollständig auf deinem Mac laufen: zusammenführen, aufteilen, drehen, beschneiden, Bilder und Office-Dateien umwandeln, in Bilder umwandeln, Text exportieren, Text- oder Bildwasserzeichen setzen, Seitenzahlen ergänzen, verschlüsseln, Passwort entfernen und Metadaten bearbeiten. Eine gemeinsame Seite zum Hinzufügen von Wasserzeichen bietet Text und Bild, einzeln oder wiederholt auf der ganzen Seite. Farbe (nur Text), Position (Einzelplatzierung), Größe, Deckkraft, Drehwinkel und Abstand (Kacheln) sind einstellbar. Der Dokumenttext bleibt auswählbar. Beim Wasserzeichenexport bleiben Zielseite, Position und Zoom interner PDF-Links erhalten.",
-        detail: '13 lokale Werkzeuge · Reihenfolge selbst bestimmen · Nichts verlässt den Mac',
+        detail: '13 lokale Werkzeuge · Reihenfolge selbst bestimmen · Nichts verlässt den Mac · Animationen passend zum Vorgang',
       },
 
       windowPreviews: {

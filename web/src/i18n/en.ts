@@ -189,17 +189,17 @@ export const en: SiteContent = {
       imageTools: {
         title: 'Image tools',
         description: 'Nine local tools in Settings: compress; convert PNG, JPEG, WebP, AVIF and JPEG XL; resize and crop; compare the smallest format; rotate and mirror; add watermarks; mosaic and blur; recognise text and tables; and remove backgrounds. Export batches or ZIP files, with a separate image-tools folder in Settings → Save Location. Text and image watermarks support single placement or full-page tiling, with colour (text only), position (single placement), size, opacity, rotation and spacing (tiling) controls.',
-        detail: '9 local tools · Five formats · Batch and ZIP export',
+        detail: '9 local tools · Five formats · Batch and ZIP export · Operation-specific animations',
       },
       audioTools: {
         title: 'Audio tools',
         description: 'Twenty-seven local operations in Settings, including conversion, compression, trimming, splitting, joining and mixing, extracting audio from video, LUFS normalisation, fades, speed and pitch, noise and silence removal, EQ, dynamics, channels and tags. Requires FFmpeg and ffprobe; choose a file or folder for export.',
-        detail: '27 local operations · Editing and mixing · FFmpeg and ffprobe',
+        detail: '27 local operations · Editing and mixing · FFmpeg and ffprobe · Operation-specific animations',
       },
       pdf: {
         title: 'PDF tools',
         description: "Available in Settings. 13 operations that all run on your Mac: merge, split, rotate, crop, convert images and Office files, render to images, extract text, add text or image watermarks, add page numbers, encrypt, remove a password and edit metadata. Use one Add watermark page for text or images, with single placement or full-page tiling and colour (text only), position (single placement), size, opacity, rotation and spacing (tiling) controls. The document text remains selectable. Watermark export preserves links within the PDF, including their target page, position and zoom.",
-        detail: '13 on-device tools · Merge in your own order · Nothing leaves your Mac',
+        detail: '13 on-device tools · Merge in your own order · Nothing leaves your Mac · Operation-specific animations',
       },
 
       windowPreviews: {

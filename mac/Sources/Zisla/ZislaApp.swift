@@ -393,7 +393,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             "download-directory-bookmark",
         ].contains { defaults.object(forKey: $0) != nil }
         self.hasExistingInstallation = hasExistingInstallation
-        let state = FirstLaunchOnboardingState(hasExistingInstallation: hasExistingInstallation)
+        var onboardingEnvironment = ProcessInfo.processInfo.environment
+        #if DEBUG
+            if MediaProcessingDebugState.isActive { onboardingEnvironment["ZISLA_FIRST"] = "0" }
+        #endif
+        let state = FirstLaunchOnboardingState(environment: onboardingEnvironment, hasExistingInstallation: hasExistingInstallation)
         let lifecycle = FirstLaunchOnboardingLifecycle(state: state) { [weak self] in
             self?.startNormalApplication()
         }
@@ -1121,6 +1125,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                 }
             }
             .store(in: &cancellables)
+
+        #if DEBUG
+            if MediaProcessingDebugState.isActive {
+                let input = SettingsInput()
+                input.select(MediaProcessingDebugState.settingSection, searchTarget: .imageOperation(.compress))
+                settingsInput = input
+                showSettings()
+            }
+        #endif
     }
 
     /// Typing statistics buffer in memory for up to 750ms, so the last keystrokes only survive

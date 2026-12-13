@@ -1,5 +1,7 @@
 # zisla für macOS
 
+Bild-, PDF- und Audiovorgänge zeigen passende Animationen: ein schließendes Schloss beim Verschlüsseln, einen Stempel für Wasserzeichen, schrumpfende Inhalte bei der Dateikomprimierung und veränderte Wellenformen bei der Audiobearbeitung. Die Fortschrittszähler bleiben sichtbar. „Bewegung reduzieren“ hält die Illustration still. Starten Sie im Repository-Stamm `ZISLA_DEBUG_MOTION=processing make update`, um die Einstellungen mit ausgewählten Bildwerkzeugen zu öffnen. Jede Vorgangsseite zeigt ihre Verarbeitungsanimation. Wechseln Sie in der Seitenleiste zwischen Bild-, PDF- und Audiowerkzeugen, um alle 49 Animationen zu sehen. Dieser Modus verarbeitet keine Dateien. `make update` ohne Variable stellt das normale Verhalten wieder her.
+
 **Deutsch** | [Dokumentationssprachen](../../README.md)
 
 Dieses Verzeichnis enthält die macOS-Implementierung von zisla. Bewegen Sie den Zeiger zur oberen Bildschirmmitte, um die Insel aufzuklappen, und weg, um sie zu verbergen. Die App nutzt AppKit `NSPanel`, SwiftUI und ereignisgesteuerte Dienste ohne dauerhaftes transparentes Auslösefenster und ohne Bildschleife im verborgenen Zustand.

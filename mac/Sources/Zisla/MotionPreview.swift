@@ -4,7 +4,7 @@
     import ZislaKit
 
     enum MotionPreview: String {
-        case updates, onboarding
+        case updates, onboarding, processing
 
         static let selected = ProcessInfo.processInfo.environment["ZISLA_DEBUG_MOTION"].flatMap(Self.init(rawValue:))
 

@@ -168,7 +168,7 @@ function start_service() {
 
   [[ "${ZISLA_FIRST:-}" == "1" ]] && first_launch=1
   case "${CONFIGURATION:-debug}:$motion_preview" in
-    debug:updates) ;;
+    debug:updates|debug:processing) ;;
     debug:onboarding) first_launch=1 ;;
     *) motion_preview="" ;;
   esac

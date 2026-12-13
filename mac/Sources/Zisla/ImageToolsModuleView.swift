@@ -50,7 +50,7 @@ struct ImageToolsModuleView: View {
                 title: \.title,
                 symbol: \.symbol,
                 anchor: { .imageOperation($0) },
-                isDisabled: isProcessing,
+                isDisabled: store.isProcessing || recognition.isProcessing,
                 onSelect: { operation = $0 }
             )
             .frame(width: 176)
@@ -107,6 +107,8 @@ struct ImageToolsModuleView: View {
 
     private var isProcessing: Bool { store.isProcessing || recognition.isProcessing }
 
+    private var isShowingProcessing: Bool { isProcessing || MediaProcessingDebugState.isActive }
+
     private var usesEditor: Bool { operation == .obscure || (operation == .extract && pending.extractionMode == .lasso) }
 
     private var inputSection: some View {
@@ -131,14 +133,14 @@ struct ImageToolsModuleView: View {
                 }
             }
             .buttonStyle(SettingsTintedButtonStyle())
-            .disabled(isProcessing)
+            .disabled(isShowingProcessing)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.025), in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(dropTargeted ? Color.accentColor : Color.clear))
         .onDrop(of: [UTType.fileURL.identifier], delegate: TransferDropDelegate(isTargeted: $dropTargeted) { items in
-            guard !isProcessing else { return }
+            guard !isShowingProcessing else { return }
             store.addInputs(items.compactMap { if case .file(let url) = $0 { url } else { nil } })
         })
     }
@@ -212,7 +214,7 @@ struct ImageToolsModuleView: View {
             }
         }
         .font(.system(size: 12))
-        .disabled(isProcessing)
+        .disabled(isShowingProcessing)
     }
 
     private var options: ImageProcessingOptions {
@@ -228,13 +230,10 @@ struct ImageToolsModuleView: View {
 
     private var actions: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if isProcessing {
-                let completed = recognition.isProcessing ? recognition.completed : store.completed
-                let total = recognition.isProcessing ? recognition.total : store.total
-                if total > 0 {
-                    ProgressView(value: Double(completed), total: Double(total))
-                    Text(AppLocalization.text("正在处理 %ld / %ld", completed, total)).font(.system(size: 12))
-                } else { ProgressView() }
+            if isShowingProcessing {
+                let completed = isProcessing ? (recognition.isProcessing ? recognition.completed : store.completed) : 0
+                let total = isProcessing ? (recognition.isProcessing ? recognition.total : store.total) : 0
+                MediaProcessingProgressView(activity: .image(operation), completed: completed, total: total)
             } else if let message = operation == .recognize ? recognition.message ?? store.message : store.message {
                 Text(message).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
@@ -242,7 +241,7 @@ struct ImageToolsModuleView: View {
                 Spacer()
                 if isProcessing {
                     Button(AppLocalization.text("取消")) { store.cancel(); recognition.cancel() }.buttonStyle(SettingsTintedButtonStyle())
-                } else {
+                } else if !isShowingProcessing {
                     Button(AppLocalization.text("开始处理")) {
                         startProcessing()
                     }
@@ -385,12 +384,31 @@ struct ImageToolsModuleView: View {
     private func bytes(_ size: Int64) -> String { ByteCountFormatter.string(fromByteCount: size, countStyle: .file) }
 }
 
+struct ImageComparisonZoom: Equatable {
+    static let range = 0.5...4.0
+    private(set) var scale = 1.0
+
+    mutating func setScale(_ value: Double) {
+        scale = min(max(value, Self.range.lowerBound), Self.range.upperBound)
+    }
+
+    mutating func zoomIn() { setScale(scale + 0.25) }
+    mutating func zoomOut() { setScale(scale - 0.25) }
+    mutating func reset() { scale = 1 }
+
+    func imageSize(in viewport: CGSize) -> CGSize {
+        CGSize(width: viewport.width * scale, height: viewport.height * scale)
+    }
+}
+
 private struct ImageComparisonView: View {
     let item: ImageProcessedItem
     let service: ImageProcessingService
     @State private var original: NSImage?
     @State private var processed: NSImage?
     @State private var fraction = 0.5
+    @State private var zoom = ImageComparisonZoom()
+    @State private var gestureZoom = 1.0
     @State private var error: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.layoutDirection) private var layoutDirection
@@ -400,18 +418,54 @@ private struct ImageComparisonView: View {
             Text(item.inputURL.lastPathComponent).font(.headline).lineLimit(2)
             if let original, let processed {
                 GeometryReader { geometry in
-                    ZStack(alignment: .leading) {
-                        image(original)
-                        image(processed).mask(alignment: .leading) {
-                            Rectangle().frame(width: geometry.size.width * fraction)
+                    let imageSize = zoom.imageSize(in: geometry.size)
+                    let canvasSize = CGSize(width: max(geometry.size.width, imageSize.width),
+                                            height: max(geometry.size.height, imageSize.height))
+                    ScrollView([.horizontal, .vertical]) {
+                        ZStack {
+                            ZStack(alignment: .leading) {
+                                image(original, size: imageSize)
+                                image(processed, size: imageSize).mask(alignment: .leading) {
+                                    Rectangle().frame(width: imageSize.width * fraction)
+                                }
+                                Rectangle().fill(Color.accentColor).frame(width: 2, height: imageSize.height)
+                                    .offset(x: imageSize.width * fraction * (layoutDirection == .rightToLeft ? -1 : 1))
+                            }
+                            .frame(width: imageSize.width, height: imageSize.height)
                         }
-                        Rectangle().fill(Color.accentColor).frame(width: 2)
-                            .offset(x: geometry.size.width * fraction * (layoutDirection == .rightToLeft ? -1 : 1))
+                        .frame(width: canvasSize.width, height: canvasSize.height)
                     }
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .gesture(MagnificationGesture()
+                        .onChanged { value in zoom.setScale(gestureZoom * value) }
+                        .onEnded { _ in gestureZoom = zoom.scale })
                 }
                 .frame(height: 320)
                 HStack { AppLocalizedText("处理后"); Spacer(); AppLocalizedText("原图") }
                 Slider(value: $fraction, in: 0...1).accessibilityLabel(AppLocalization.text("图片对比"))
+                HStack(spacing: 8) {
+                    IconButton(symbol: "minus.magnifyingglass", help: AppLocalization.text("缩小"), size: .compact) {
+                        zoom.zoomOut()
+                        gestureZoom = zoom.scale
+                    }
+                    .disabled(zoom.scale <= ImageComparisonZoom.range.lowerBound)
+                    Slider(value: Binding(get: { zoom.scale }, set: { zoom.setScale($0) }),
+                           in: ImageComparisonZoom.range, step: 0.05)
+                        .accessibilityLabel(AppLocalization.text("缩放倍率"))
+                        .onChange(of: zoom.scale) { _, value in gestureZoom = value }
+                    Text("\(Int(zoom.scale * 100))%")
+                        .monospacedDigit().frame(width: 42, alignment: .trailing)
+                    IconButton(symbol: "plus.magnifyingglass", help: AppLocalization.text("放大"), size: .compact) {
+                        zoom.zoomIn()
+                        gestureZoom = zoom.scale
+                    }
+                    .disabled(zoom.scale >= ImageComparisonZoom.range.upperBound)
+                    Button(AppLocalization.text("重置")) {
+                        zoom.reset()
+                        gestureZoom = 1
+                    }
+                    .buttonStyle(SettingsTintedButtonStyle())
+                }
             } else if let error {
                 Text(error).foregroundStyle(.secondary)
             } else { ProgressView() }
@@ -431,7 +485,7 @@ private struct ImageComparisonView: View {
         }
     }
 
-    private func image(_ image: NSImage) -> some View {
-        Image(nsImage: image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: .infinity)
+    private func image(_ image: NSImage, size: CGSize) -> some View {
+        Image(nsImage: image).resizable().scaledToFit().frame(width: size.width, height: size.height)
     }
 }

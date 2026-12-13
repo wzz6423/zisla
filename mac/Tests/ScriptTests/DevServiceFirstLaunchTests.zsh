@@ -171,6 +171,12 @@ TEST_EXPECT_DEBUG_MOTION=updates expect_launch "run forwards the update motion p
   env -u MAKEFLAGS -u MFLAGS -u ZISLA_FIRST ZISLA_DEBUG_MOTION=updates make -C "$TEST_ROOT" run
 TEST_EXPECT_DEBUG_MOTION=onboarding expect_launch "update opens the onboarding motion preview" 0 1 \
   env -u MAKEFLAGS -u MFLAGS -u ZISLA_FIRST make -C "$TEST_ROOT" update ZISLA_DEBUG_MOTION=onboarding
+for target in run update; do
+  TEST_EXPECT_DEBUG_MOTION=processing expect_launch "$target forwards the processing animation preview" 0 0 \
+    env -u MAKEFLAGS -u MFLAGS -u ZISLA_FIRST ZISLA_DEBUG_MOTION=processing make -C "$TEST_ROOT" "$target"
+done
+TEST_EXPECT_DEBUG_MOTION='' TEST_EXPECT_CONFIGURATION=release expect_launch "release ignores processing previews" 0 0 \
+  env -u MAKEFLAGS -u MFLAGS -u ZISLA_FIRST ZISLA_DEBUG_MOTION=processing make -C "$TEST_ROOT" release
 TEST_EXPECT_DEBUG_MOTION='' expect_launch "update clears the previous motion preview" 0 0 \
   env -u MAKEFLAGS -u MFLAGS -u ZISLA_FIRST make -C "$TEST_ROOT" update
 TEST_EXPECT_DEBUG_MOTION='' expect_launch "update ignores an unknown motion preview" 0 0 \

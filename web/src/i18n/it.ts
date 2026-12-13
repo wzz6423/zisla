@@ -191,17 +191,17 @@ export const it = createCatalog({
       imageTools: {
         title: 'Strumenti immagine',
         description: 'Nove strumenti locali nelle impostazioni: compressione; conversione PNG, JPEG, WebP, AVIF e JPEG XL; ridimensionamento e ritaglio; confronto del formato più piccolo; rotazione e specchio; filigrane; mosaico e sfocatura; riconoscimento di testo e tabelle; rimozione dello sfondo. Esporta in gruppo o in ZIP, con una cartella dedicata in Impostazioni → Posizione di salvataggio. Le filigrane di testo o immagine possono essere singole o ripetute su tutta la pagina, regolando colore (solo testo), posizione (filigrana singola), dimensione, opacità, rotazione e spaziatura (ripetizione).',
-        detail: '9 strumenti locali · Cinque formati · Export in gruppo e ZIP',
+        detail: '9 strumenti locali · Cinque formati · Export in gruppo e ZIP · Animazioni specifiche per operazione',
       },
       audioTools: {
         title: 'Strumenti audio',
         description: 'Ventisette operazioni locali nelle impostazioni: conversione, compressione, taglio, divisione, unione e mixaggio, estrazione audio dai video, normalizzazione LUFS, dissolvenze, velocità e tono, riduzione del rumore e rimozione dei silenzi, EQ, dinamica, canali e tag. Richiede FFmpeg e ffprobe; scegli un file o una cartella per l’esportazione.',
-        detail: '27 operazioni locali · Modifica e mixaggio · FFmpeg e ffprobe',
+        detail: '27 operazioni locali · Modifica e mixaggio · FFmpeg e ffprobe · Animazioni specifiche per operazione',
       },
       pdf: {
         title: 'Strumenti PDF',
         description: "Disponibile nelle Impostazioni. 13 operazioni sul Mac: unisci, dividi, ruota, ritaglia, converti immagini e file Office, renderizza immagini, estrai testo, aggiungi filigrane e numeri di pagina, cifra, rimuovi password e modifica metadati. Testo e immagini condividono una pagina per le filigrane, singole o ripetute su tutta la pagina, con colore (solo testo), posizione (filigrana singola), dimensione, opacità, rotazione e spaziatura (ripetizione) regolabili. Il testo del documento resta selezionabile. L’esportazione con filigrana conserva pagina di destinazione, posizione e zoom dei collegamenti interni del PDF.",
-        detail: '13 strumenti sul dispositivo · Unisci nell’ordine che vuoi · Nulla lascia il Mac',
+        detail: '13 strumenti sul dispositivo · Unisci nell’ordine che vuoi · Nulla lascia il Mac · Animazioni specifiche per operazione',
       },
 
       windowPreviews: {

@@ -13,6 +13,8 @@ struct AudioToolsModuleView: View {
     @Environment(\.settingsSearchTarget) private var searchTarget
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var isShowingProcessing: Bool { controller.isProcessing || MediaProcessingDebugState.isActive }
+
     init(initialOperation: AudioToolOperation = .convert) {
         _operation = State(initialValue: initialOperation)
     }
@@ -101,18 +103,18 @@ struct AudioToolsModuleView: View {
                             IconButton(symbol: "chevron.up", help: AppLocalization.text("上移"), size: .compact) {
                                 controller.moveInput(at: index, offset: -1)
                             }
-                            .disabled(index == 0 || controller.isProcessing || controller.isInspecting)
+                            .disabled(index == 0 || isShowingProcessing || controller.isInspecting)
                             IconButton(symbol: "chevron.down", help: AppLocalization.text("下移"), size: .compact) {
                                 controller.moveInput(at: index, offset: 1)
                             }
-                            .disabled(index == controller.inputURLs.count - 1 || controller.isProcessing || controller.isInspecting)
+                            .disabled(index == controller.inputURLs.count - 1 || isShowingProcessing || controller.isInspecting)
                         }
                     }
                 }
             }
             HStack(spacing: 8) {
                 Button(AppLocalization.text(controller.inputURLs.isEmpty ? "选择文件" : "重新选择")) { chooseInputs() }
-                    .buttonStyle(SettingsTintedButtonStyle()).disabled(controller.isProcessing || !toolsAvailable)
+                    .buttonStyle(SettingsTintedButtonStyle()).disabled(isShowingProcessing || !toolsAvailable)
                 if controller.isInspecting { ProgressView().controlSize(.small) }
             }
         }
@@ -169,7 +171,7 @@ struct AudioToolsModuleView: View {
             default: EmptyView()
             }
         }
-        .disabled(controller.isProcessing)
+        .disabled(isShowingProcessing)
     }
 
     private var exportOptions: some View {
@@ -215,18 +217,16 @@ struct AudioToolsModuleView: View {
                 .settingsGlassMenuPicker()
             }
         }
-        .disabled(controller.isProcessing)
+        .disabled(isShowingProcessing)
     }
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if controller.isProcessing {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text(controller.total > 1 ? AppLocalization.text("已处理 %ld / %ld", controller.completed, controller.total)
-                        : AppLocalization.text("正在处理…"))
-                        .font(.system(size: 12)).monospacedDigit()
-                    Spacer(minLength: 0)
+            if isShowingProcessing {
+                MediaProcessingProgressView(activity: .audio(operation),
+                                            completed: controller.isProcessing ? controller.completed : 0,
+                                            total: controller.isProcessing ? controller.total : 0)
+                if controller.isProcessing {
                     Button(AppLocalization.text("取消")) { controller.cancel() }.buttonStyle(SettingsTintedButtonStyle())
                 }
             } else if let message = controller.message {
@@ -245,17 +245,19 @@ struct AudioToolsModuleView: View {
                     .buttonStyle(SettingsTintedButtonStyle())
                 }
             }
-            Button(AppLocalization.text("导出音频")) { startProcessing() }
-                .buttonStyle(SettingsTintedButtonStyle())
-                .disabled(!canProcess)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+            if !isShowingProcessing {
+                Button(AppLocalization.text("导出音频")) { startProcessing() }
+                    .buttonStyle(SettingsTintedButtonStyle())
+                    .disabled(!canProcess)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
     }
 
     private var toolsAvailable: Bool { (try? AudioProcessingService.resolveTools()) != nil }
 
     private var canProcess: Bool {
-        guard toolsAvailable, !controller.isInspecting, !controller.isProcessing else { return false }
+        guard toolsAvailable, !controller.isInspecting, !isShowingProcessing else { return false }
         if operation.generatesAudio { return true }
         guard controller.summaries.count == controller.inputURLs.count else { return false }
         let count = controller.inputURLs.count
