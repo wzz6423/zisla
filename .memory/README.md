@@ -1,0 +1,84 @@
+# Zisla 项目记忆库
+
+集中记录可复用的根因、验证方法、工程限制、已确认修复和现行功能入口。遇到相似问题时先检索对应条目；标为历史或带日期的状态使用前先核对当前源码、外部服务和版本。
+
+## 导航
+
+- [功能索引](features.md)：按功能区定位正式文档与相关技术记忆。
+- [近期已修复的回归](recent-regressions.md)：归档时最新 `main` 中可复用的 9 组回归修复。
+- [macOS 运行时与交互](macos-runtime.md)：9 条系统边界、窗口、通知、辅助功能和 Mail 记录。
+- [测试与故障诊断](testing-and-debugging.md)：7 条测试、统计、布局和编译诊断记录。
+- [发布与更新](release-and-distribution.md)：10 条 release、Sparkle、Homebrew 和 TCC 记录。
+- [GitHub 与自动化](github-and-automation.md)：5 条 workflow、PR、CI 和许可证记录。
+- [官网与 i18n](web-and-i18n.md)：4 条官网验证与本地化记录。
+- [Agent、Git 与 worktree](agents-git-and-worktrees.md)：9 条代理、字段口径、Git 和 worktree 记录。
+
+## 计数与来源
+
+归档完整保留了用户可见记忆索引中的 **44 个 slug**。此外，功能表只是导航，不另计记忆；`recent-regressions.md` 按该索引时间点的 `main` 历史补记近期 9 组 PR 回归。
+
+原始记忆索引和全部 44 条原文可读；在保留可复用技术结论的同时，未复制私有机器路径、签名密钥内容、账户凭据、令牌查询方式、用户数据库样本、session ID 或临时探针数据。来源于机器、账户或服务的结果标为历史观测。现行代码可从链接直接核对。
+
+## 原始 slug 索引
+
+### macOS 运行时与交互
+
+- `macos-system-alarm-and-dnd-blocked`
+- `zisla-activespace-wrong-notification-center`
+- `zisla-nonactivating-panel-focus-glass`
+- `zisla-authorization-prompt-host-activates-app`
+- `zisla-cursor-hide-exonerated-paths`
+- `zisla-debug-app-ax-trust-needs-open`
+- `zisla-cursor-visibility-oracle`
+- `zisla-debug-service-single-slot`
+- `zisla-mail-applescript-probe-constraints`
+
+### 测试与故障诊断
+
+- `zisla-mac-swift-test-full-graph`
+- `zisla-swiftui-layout-probe`
+- `zisla-token-daily-undercount-root-cause`
+- `zisla-background-sound-test-flaky`
+- `zisla-visual-effect-candidate-grid`
+- `zisla-pixel-assertion-metric-choice`
+- `zisla-settingsview-release-silgen-crash`
+
+### 发布与更新
+
+- `zisla-sparkle-feeds-all-404`
+- `zisla-release-tag-naming`
+- `gitee-release-tag-ops`
+- `zisla-sparkle-local-e2e-update-test`
+- `zisla-sparkle-live-feed-e2e-test`
+- `zisla-sparkle-update-clears-quarantine`
+- `zisla-sparkle-ed25519-key-locations`
+- `zisla-homebrew-tap-cask-withdrawn`
+- `zisla-duplicate-sparkle-updater`
+- `macos-tcc-selfsigned-cert-survives-update`
+
+### GitHub 与自动化
+
+- `gh-actions-workflow-registry-default-branch`
+- `zisla-coauthor-trailer-convention`
+- `zisla-skip-all-sticky-across-pushes`
+- `zisla-pr-body-contract-silent-label-skip`
+- `github-license-detection-13-only`
+
+### 官网与 i18n
+
+- `zisla-web-i18n-verification-toolchain`
+- `zisla-web-i18n-bundle-size`
+- `zisla-i18n-tests-can-load-lproj`
+- `zisla-i18n-gap-detection-method`
+
+### Agent、Git 与 worktree
+
+- `local-proxy-curl-ok-git-500`
+- `zisla-concurrent-background-agents`
+- `zisla-codex-cached-input-tokens-subset`
+- `codex-cli-broken-npm-native-binary`
+- `macos-case-rename-blocks-checkout`
+- `zisla-worktree-cleanup-checklist`
+- `zisla-worktree-bash-must-use-script-files`
+- `git-rewrite-middle-commit-message-no-interactive`
+- `zisla-push-needs-https-proxy`
