@@ -2019,9 +2019,10 @@ struct DownloadCoreTests {
             urlString: "https://www.bilibili.com/video/BV1d2N16KEh6"
         )
 
-        #expect(message.contains("B站"))
+        #expect(message == AppLocalization.text(
+            "B站返回 HTTP 412 风控拦截。请先在浏览器登录 B站并完成验证，稍后或更换网络重试；若仍被拦截，需要 Cookies 导入支持后再下载。"
+        ))
         #expect(message.contains("HTTP 412"))
-        #expect(message.contains("Cookies"))
         #expect(
             DownloadFailureDiagnostics.shouldUseBilibiliNativeFallback(
                 rawDiagnostic: "ERROR: Requested format is not available",
@@ -2060,8 +2061,9 @@ struct DownloadCoreTests {
             ),
             urlString: url
         ))
-        #expect(message.contains("抖音"))
-        #expect(message.contains("Cookies"))
+        #expect(message == AppLocalization.text(
+            "抖音返回 HTTP 403，需要近期浏览器 Cookies。请选择可用的浏览器 Cookies 后重试；无需登录。"
+        ))
         #expect(DownloadURLClassifier.isLikelyDownloadable(url))
     }
 
