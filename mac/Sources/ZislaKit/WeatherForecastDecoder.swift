@@ -98,11 +98,15 @@ enum WeatherForecastDecoder {
     ) throws -> WeatherSnapshot {
         let response = try JSONDecoder().decode(METForecast.self, from: data)
         let formatter = ISO8601DateFormatter()
-        let candidates = response.properties.timeseries.compactMap { entry in
-            formatter.date(from: entry.time).map { (entry: entry, date: $0) }
+        var match: (entry: METForecast.Entry, date: Date)?
+        for entry in response.properties.timeseries {
+            guard let date = formatter.date(from: entry.time) else { continue }
+            // MET guarantees increasing timestamps, so later entries can only be future forecasts.
+            if date > now { break }
+            match = (entry, date)
         }
         guard response.properties.meta.units["air_temperature"] == "celsius",
-              let match = candidates.last(where: { $0.date <= now }),
+              let match,
               now.timeIntervalSince(match.date) < 3600,
               (-100...100).contains(match.entry.data.instant.details.airTemperature),
               let symbol = (match.entry.data.nextOneHour ?? match.entry.data.nextSixHours ?? match.entry.data.nextTwelveHours)?.summary.symbolCode,
