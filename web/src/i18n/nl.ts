@@ -454,7 +454,7 @@ export const nl = createCatalog({
         "steps": [
           "Voeg een beeld toe, kies bewerking en opties, voer uit en exporteer resultaat of ZIP.",
           "Selecteer afbeeldingen op de plank en kies formaat wijzigen of omzetten; voer de afbeeldingstools uit en geslaagde resultaten keren terug naar de plank.",
-          "Installeer FFmpeg en ffprobe bij afhankelijkheden, voeg audio toe, kies knippen of mengen en een uitvoerbestand of map.",
+          "Installeer FFmpeg en ffprobe bij afhankelijkheden, voeg audio toe, kies knippen of mengen en een uitvoerbestand of map. Tijdens het scrollen krimpen de labels en pictogrammen bovenaan en vergroten ze onderaan.",
           "Voeg PDF in de juiste volgorde toe, voer de bewerking uit en bewaar. Office-conversie vereist LibreOffice of OpenOffice."
         ],
         "shortcuts": "Toolknoppen; geen vaste globale sneltoets.",

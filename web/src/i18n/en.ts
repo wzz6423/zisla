@@ -467,7 +467,7 @@ export const en: SiteContent = {
         "steps": [
           "Images: add a sample, choose an operation and options, run it, then export the result or ZIP.",
           "Select shelf images and choose Resize Images or Convert Image Format; run Image Tools and successful outputs return to the shelf.",
-          "Audio: install FFmpeg and ffprobe in Dependency Components, add sample audio, choose trimming or mixing, adjust options, and select an export file or folder.",
+          "Audio: install FFmpeg and ffprobe in Dependency Components, add sample audio, choose trimming or mixing, adjust options, and select an export file or folder. Scroll the operation list to see its labels and icons shrink near the top and grow near the bottom.",
           "PDF: add sample files in the required order, choose an operation, run it and save the result. Office conversion needs local LibreOffice or OpenOffice."
         ],
         "shortcuts": "Use the tool controls; no fixed global shortcut.",

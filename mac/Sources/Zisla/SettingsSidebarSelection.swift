@@ -193,6 +193,7 @@ struct ToolOperationSidebarList<Item: Identifiable & Equatable>: View {
                 SettingsSearchScrollView(target: searchTarget, resetID: "", scrollerStyle: .overlay) {
                     rows(raised: raised)
                         .padding(.bottom, 4)
+                        .environment(\.settingsScrollTopRecedeEnabled, true)
                         .padding(.trailing, 6)
                         .background(
                             SidebarDocumentWidth(scrollersHidden: raised) { offset in
@@ -244,17 +245,25 @@ struct ToolOperationSidebarList<Item: Identifiable & Equatable>: View {
 
     @ViewBuilder
     private func rowButton(item: Item, selected: Bool, raised: Bool, depth: CGFloat) -> some View {
-        let base = Button {
+        let button = Button {
             focusPulse.select(reduceMotion: reduceMotion)
             onSelect(item)
         } label: {
-            HStack(spacing: 6) {
+            let label = HStack(spacing: 6) {
                 Image(systemName: symbol(item))
                     .skeuomorphicSymbolMotion(symbol(item))
                 Text(AppLocalization.text(title(item)))
             }
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(selected ? Color.accentColor : Color.primary)
+
+            Group {
+                if scrollable {
+                    label.settingsScrollTopRecede(topZone: 56, bottomZone: 64, scaleRange: 0.78...1.16, anchor: .leading)
+                } else {
+                    label
+                }
+            }
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(minHeight: 36)
             .padding(.horizontal, 10)
@@ -271,7 +280,14 @@ struct ToolOperationSidebarList<Item: Identifiable & Equatable>: View {
         .disabled(isDisabled)
         .blur(radius: depth * 2.9)
         .opacity(1 - depth * 0.46)
-        .settingsScrollTopRecede(topZone: 56, bottomZone: 64, anchor: .center)
+
+        let base = Group {
+            if scrollable {
+                button
+            } else {
+                button.settingsScrollTopRecede(topZone: 56, bottomZone: 64)
+            }
+        }
         .anchorPreference(key: SelectionBounds.self, value: .bounds) { selected ? $0 : nil }
         .accessibilityAddTraits(selected ? .isSelected : [])
 
