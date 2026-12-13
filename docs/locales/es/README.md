@@ -121,6 +121,8 @@ El descargador requiere `yt-dlp`; `ffmpeg` es opcional. La conversión Office a 
 
 ## Diseñado para no interrumpir
 
+Los selectores segmentados y los deslizadores de reproducción, volumen y brillo usan controles nativos de macOS. El sistema proporciona su aspecto y la respuesta al arrastrar, incluido Liquid Glass en las versiones compatibles.
+
 Las baterías de accesorios, el catálogo de aplicaciones y los calendarios se actualizan cada 180 segundos con horarios escalonados. Los recordatorios siguen el intervalo elegido, 45 minutos por defecto, y eventos de activación y bloqueo en lugar de sondeos cada 30 segundos.
 
 - En Ajustes → General → Estilo de Dynamic Island, «Apariencia de Dynamic Island» ofrece «Esqueumórfico» o «Plano» (predeterminado); el modo esqueumórfico incluye un temporizador mecánico con tambor metálico graduado e indicador fijo, ajustable al arrastrar o desplazar con el scroll, manteniendo las formas limpias de los botones con sombreado vítreo sutil, acentos luminosos al pasar el cursor o activar y efecto de hundimiento al pulsar; los reflejos son discretos. El tambor no permite cambiar la duración mientras el temporizador está en marcha o en pausa. «Limpiar Pantalla» extiende el negro desde el clic hasta cubrir toda la pantalla (al instante con Reducir movimiento); «Mantener Pantalla Activa» esqueumórfico conserva el sol y el texto a la izquierda y un flujo luminoso dorado difuso a la derecha, con movimiento suave continuo solo mientras está activado y estático con Reducir movimiento.

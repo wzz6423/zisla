@@ -1,4 +1,5 @@
 /* Localizable.strings - French localization for Zisla macOS */
+"媒体播放进度" = "Progression de la lecture multimédia";
 
 /* AI account balances */
 "收起态浮岛" = "Îlots flottants en mode replié";

@@ -811,6 +811,25 @@ test('idle island preference is authored and rendered in every locale', () => {
   }
 });
 
+test('native glass drag feedback is authored, documented and rendered in every locale', () => {
+  const englishCopy = english.help.preferences[14];
+  assert.match(englishCopy, /Segmented controls and sliders.*playback progress, volume, and brightness.*native macOS controls/);
+  assert.match(englishCopy, /macOS supplies.*drag feedback, including Liquid Glass where supported/);
+  for (const locale of siteLocales) {
+    const copy = authoredCatalogs.get(locale)?.help?.preferences?.[14];
+    assert.equal(typeof copy, 'string', `${locale}: authors drag feedback`);
+    assert.equal(copy, site.getSiteContent(locale).help.preferences[14], `${locale}: no fallback`);
+    if (locale !== 'en') assert.notEqual(copy, englishCopy, `${locale}: translated drag feedback`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(copy)), `${locale}: renders drag feedback`);
+    const root = locale === 'en' || locale === 'zh-Hans' ? '' : `docs/locales/${locale}/`;
+    const suffix = locale === 'zh-Hans' ? '.zh-CN.md' : '.md';
+    for (const path of [`${root}README${suffix}`, `${root}mac/README${suffix}`, `${root}mac/Docs/architecture${suffix}`]) {
+      assert.ok(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8').includes(copy),
+        `${locale}: documents drag feedback in ${path}`);
+    }
+  }
+});
+
 test('clipboard image text search is authored and rendered in every locale', () => {
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale)?.showcase?.modules?.clipboard?.caption;

@@ -39,6 +39,47 @@ struct NowPlayingHeaderTests {
 
         #expect(MediaScrubTrack(first) != MediaScrubTrack(second))
     }
+
+    @MainActor
+    @Test
+    func mediaScrubStateCommitsTheSelectedTimeForTheCurrentTrack() {
+        let state = MediaScrubState()
+        let track = makeTrack(title: "第一首")
+        state.trackDidChange(to: track)
+        state.begin(for: track)
+        state.update(time: 90, for: track)
+
+        #expect(state.finish(for: track) == 90)
+        #expect(state.time == nil)
+    }
+
+    @MainActor
+    @Test
+    func mediaScrubStateDropsASelectionWhenTheTrackChanges() {
+        let state = MediaScrubState()
+        let first = makeTrack(title: "第一首")
+        let second = makeTrack(title: "第二首")
+        state.trackDidChange(to: first)
+        state.begin(for: first)
+        state.update(time: 90, for: first)
+        state.trackDidChange(to: second)
+
+        #expect(state.finish(for: first) == nil)
+        #expect(state.time == nil)
+    }
+
+    private func makeTrack(title: String) -> MediaScrubTrack {
+        MediaScrubTrack(NowPlayingSnapshot(
+            title: title,
+            artist: "艺人",
+            album: nil,
+            artworkData: nil,
+            duration: 180,
+            elapsedTime: 30,
+            isPlaying: true,
+            sourceBundleIdentifier: "com.apple.Music"
+        ))
+    }
 }
 
 @MainActor

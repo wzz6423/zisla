@@ -1,4 +1,5 @@
 /* Localizable.strings - Russian localization for Zisla macOS */
+"媒体播放进度" = "Ход воспроизведения медиа";
 
 /* AI account balances */
 "收起态浮岛" = "Плавающие островки в свёрнутом виде";

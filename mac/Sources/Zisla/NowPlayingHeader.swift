@@ -164,7 +164,6 @@ struct NowPlayingHeader: View {
             let elapsed = scrubState.time
                 ?? item.elapsedTime(at: context.date)
                 ?? item.elapsedTime ?? 0
-            let fraction = duration > 0 ? min(1, max(0, CGFloat(elapsed / duration))) : 0
             HStack(spacing: 8) {
                 Text(timeText(elapsed))
                     .font(.system(size: 9, weight: .medium, design: .monospaced))
@@ -172,55 +171,10 @@ struct NowPlayingHeader: View {
                     .monospacedDigit()
                     .fixedSize()
 
-                GeometryReader { geo in
-                    // Track fixed at 2pt; container height accommodates the thumb (9pt) and drag gesture, avoiding Capsule being stretched.
-                    let trackHeight: CGFloat = 2
-                    let thumbDiameter = min(CGFloat(9), geo.size.width)
-                    let thumbCenter = min(
-                        max(thumbDiameter / 2, geo.size.width * fraction),
-                        geo.size.width - thumbDiameter / 2
-                    )
-                    ZStack(alignment: .leading) {
-                        Capsule()
-                            .fill(Color.secondary.opacity(0.25))
-                            .frame(height: trackHeight)
-                        Capsule()
-                            .fill(Color.accentColor)
-                            .frame(width: max(0, geo.size.width * fraction), height: trackHeight)
-                        if duration > 0, thumbDiameter > 0 {
-                            Circle()
-                                .fill(.white.opacity(0.96))
-                                .overlay(
-                                    Circle()
-                                        .stroke(.black.opacity(0.34), lineWidth: 1)
-                                )
-                                .shadow(color: .black.opacity(0.5), radius: 1, y: 0.5)
-                                .frame(width: thumbDiameter, height: thumbDiameter)
-                                .offset(x: thumbCenter - thumbDiameter / 2)
-                        }
-                    }
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .contentShape(Rectangle())
-                    .gesture(
-                        DragGesture(minimumDistance: 0, coordinateSpace: .local)
-                            .onChanged { value in
-                                guard duration > 0, geo.size.width > 0 else { return }
-                                scrubState.scrubIfNeeded(for: track)
-                                let ratio = max(0, min(1, Double(value.location.x / geo.size.width)))
-                                scrubState.update(time: ratio * duration, for: track)
-                            }
-                            .onEnded { value in
-                                guard duration > 0, geo.size.width > 0 else { return }
-                                scrubState.scrubIfNeeded(for: track)
-                                let ratio = max(0, min(1, Double(value.location.x / geo.size.width)))
-                                scrubState.update(time: ratio * duration, for: track)
-                                if let final = scrubState.finish(for: track) {
-                                    _ = media.seek(to: final)
-                                }
-                            }
-                    )
+                MediaScrubSlider(state: scrubState, elapsed: elapsed, duration: duration, track: track) {
+                    _ = media.seek(to: $0)
                 }
-                .frame(height: 9)
+                .tint(.accentColor)
 
                 Text(timeText(duration))
                     .font(.system(size: 9, weight: .medium, design: .monospaced))
@@ -508,6 +462,45 @@ struct NowPlayingHeader: View {
 
 }
 
+struct MediaScrubSlider: View {
+    @ObservedObject var state: MediaScrubState
+    let elapsed: Double
+    let duration: Double
+    let track: MediaScrubTrack
+    let seek: (Double) -> Void
+
+    var body: some View {
+        Slider(
+            value: Binding(
+                get: { sliderValue },
+                set: { state.update(time: $0, for: track) }
+            ),
+            in: 0...sliderDuration,
+            onEditingChanged: { isEditing in
+                if isEditing {
+                    state.begin(for: track)
+                } else if let final = state.finish(for: track) {
+                    seek(final)
+                }
+            }
+        )
+        .disabled(!duration.isFinite || duration <= 0)
+        .controlSize(.mini)
+        .accessibilityLabel(AppLocalization.text("媒体播放进度"))
+        .onDisappear { _ = state.finish(for: track) }
+    }
+
+    private var sliderDuration: Double {
+        duration.isFinite && duration > 0 ? duration : 1
+    }
+
+    private var sliderValue: Double {
+        guard duration.isFinite, duration > 0 else { return 0 }
+        let value = state.time ?? elapsed
+        return min(max(value, 0), duration)
+    }
+}
+
 @MainActor
 final class MediaScrubState: ObservableObject {
     @Published var time: Double?
@@ -526,13 +519,6 @@ final class MediaScrubState: ObservableObject {
         editingTrack = track
         invalidated = currentTrack != track
         time = nil
-    }
-
-    func scrubIfNeeded(for track: MediaScrubTrack) {
-        guard editingTrack == track, !invalidated else {
-            begin(for: track)
-            return
-        }
     }
 
     func update(time: Double, for track: MediaScrubTrack) {

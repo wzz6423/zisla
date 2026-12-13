@@ -598,7 +598,8 @@ export const es = createCatalog({
       "La limpieza omite elementos cuya ausencia está confirmada y reintenta un traslado interrumpido a la papelera una vez tras las comprobaciones de seguridad. Los errores de acceso siguen visibles.",
       "La limpieza excluye elementos protegidos contra el borrado, archivos de comunicación como sockets y directorios inaccesibles de otras cuentas. El acceso total al disco no elimina estas restricciones. Los directorios protegidos no se vacían recursivamente; los errores de acceso reales siguen visibles.",
       "Si la limpieza encuentra un error de acceso, comprueba el estado actual del acceso total al disco antes de mostrar el asistente de autorización. Un permiso ya concedido no genera otra solicitud; los errores de archivos siguen visibles en los resultados.",
-      "Al salir se guardan las estadísticas de escritura y las actividades del informe diario sin esperar una detención bloqueada del hardware del mezclador. Si se desactiva la mezcla mientras zisla sigue abierto, la reproducción se restaura antes de finalizar la operación."
+      "Al salir se guardan las estadísticas de escritura y las actividades del informe diario sin esperar una detención bloqueada del hardware del mezclador. Si se desactiva la mezcla mientras zisla sigue abierto, la reproducción se restaura antes de finalizar la operación.",
+      "Los selectores segmentados y los deslizadores de reproducción, volumen y brillo usan controles nativos de macOS. El sistema proporciona su aspecto y la respuesta al arrastrar, incluido Liquid Glass en las versiones compatibles."
     ]
   },
   download: {

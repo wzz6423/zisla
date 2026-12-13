@@ -341,8 +341,16 @@ struct MotionFocusLens: View {
     }
 }
 
-/// A compact, draggable text switch used by settings and media tool pages.
-struct IslandOutlinedPicker<Option: Hashable>: View {
+@MainActor
+final class IslandPickerCoordinator: NSObject {
+    var onSelect: ((Int) -> Void)?
+
+    @objc func selectOption(_ control: NSSegmentedControl) {
+        onSelect?(control.selectedSegment)
+    }
+}
+
+struct IslandOutlinedPicker<Option: Hashable>: NSViewRepresentable {
     @Binding var selection: Option
     let options: [Option]
     let title: (Option) -> String
@@ -351,13 +359,10 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
     var fontSize: CGFloat = 9
     var width: CGFloat = 168
     var height: CGFloat = 34
-    var usesGlassSelection = true
-    var optionAccessibilityIdentifier: ((Option) -> String)? = nil
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var optionHelp: ((Option) -> String)? = nil
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.isEnabled) private var isEnabled
-    @State private var dragThumbOffset: CGFloat?
-    @State private var isDragging = false
+    @Environment(\.locale) private var locale
 
     init(
         selection: Binding<Option>,
@@ -368,8 +373,7 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
         fontSize: CGFloat = 9,
         width: CGFloat = 168,
         height: CGFloat = 34,
-        usesGlassSelection: Bool = true,
-        optionAccessibilityIdentifier: ((Option) -> String)? = nil
+        optionHelp: ((Option) -> String)? = nil
     ) {
         _selection = selection
         self.options = options
@@ -379,160 +383,47 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
         self.fontSize = fontSize
         self.width = width
         self.height = height
-        self.usesGlassSelection = usesGlassSelection
-        self.optionAccessibilityIdentifier = optionAccessibilityIdentifier
+        self.optionHelp = optionHelp
     }
 
-    var body: some View {
-        let spacing: CGFloat = 3
-        let innerWidth = max(1, width - 6)
-        let count = max(1, options.count)
-        let segmentWidth = max(1, (innerWidth - spacing * CGFloat(count - 1)) / CGFloat(count))
-        let selectedIndex = options.firstIndex(of: selection) ?? 0
-        let restingOffset = CGFloat(selectedIndex) * (segmentWidth + spacing)
-        let maxOffset = max(0, innerWidth - segmentWidth)
-        let activeOffset = min(max(dragThumbOffset ?? restingOffset, 0), maxOffset)
+    func makeCoordinator() -> IslandPickerCoordinator { IslandPickerCoordinator() }
 
-        ZStack(alignment: .leading) {
-            if !options.isEmpty {
-                selectionBackground
-                    .frame(width: segmentWidth, height: max(1, height - 6))
-                    .scaleEffect(!reduceMotion && isDragging ? 1.03 : 1)
-                    .offset(x: layoutDirection == .rightToLeft ? -activeOffset : activeOffset)
-                    .animation(reduceMotion || isDragging ? nil : ZislaMotion.selection, value: activeOffset)
-                    .animation(reduceMotion ? nil : ZislaMotion.press, value: isDragging)
-            }
-            HStack(spacing: spacing) {
-                ForEach(options, id: \.self) { option in
-                    optionButton(option)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .padding(3)
-        .frame(width: width, height: height)
-        .background {
-            if usesGlassSelection {
-                Capsule().fill(Color.primary.opacity(0.055))
-            }
-        }
-        .contentShape(Capsule())
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 4, coordinateSpace: .local)
-                .onChanged { value in
-                    guard isEnabled, options.count > 1 else { return }
-                    isDragging = true
-                    let localX = value.location.x - 3
-                    dragThumbOffset = Self.dragOffset(
-                        forLocationX: localX, totalWidth: innerWidth,
-                        segmentWidth: segmentWidth, layoutDirection: layoutDirection
-                    )
-                    if let index = Self.segmentIndex(
-                        forLocationX: localX,
-                        totalWidth: innerWidth,
-                        optionCount: options.count,
-                        layoutDirection: layoutDirection
-                    ) {
-                        select(options[index])
-                    }
-                }
-                .onEnded { value in
-                    let localX = value.location.x - 3
-                    if let index = Self.segmentIndex(
-                        forLocationX: localX,
-                        totalWidth: innerWidth,
-                        optionCount: options.count,
-                        layoutDirection: layoutDirection
-                    ) {
-                        select(options[index])
-                    }
-                    isDragging = false
-                    dragThumbOffset = nil
-                }
-        )
-        .animation(reduceMotion || isDragging ? nil : ZislaMotion.selection, value: selection)
-        .accessibilityIdentifier(selectionID)
-        .onChange(of: isEnabled) { _, enabled in
-            if !enabled { isDragging = false; dragThumbOffset = nil }
-        }
-        .onDisappear { isDragging = false; dragThumbOffset = nil }
+    func makeNSView(context: Context) -> NSSegmentedControl {
+        let control = NSSegmentedControl()
+        control.trackingMode = .selectOne
+        control.segmentDistribution = .fillEqually
+        control.target = context.coordinator
+        control.action = #selector(IslandPickerCoordinator.selectOption(_:))
+        if #available(macOS 26, *) { control.borderShape = .capsule }
+        #if compiler(>=6.4)
+            if #available(macOS 27, *) { control.role = .valueSelection }
+        #endif
+        return control
     }
 
-    static func dragOffset(
-        forLocationX x: CGFloat,
-        totalWidth: CGFloat,
-        segmentWidth: CGFloat,
-        layoutDirection: LayoutDirection
-    ) -> CGFloat {
-        let directedX = layoutDirection == .rightToLeft ? totalWidth - x : x
-        return min(max(directedX - segmentWidth / 2, 0), max(0, totalWidth - segmentWidth))
-    }
-
-    static func segmentIndex(
-        forLocationX x: CGFloat,
-        totalWidth: CGFloat,
-        optionCount: Int,
-        layoutDirection: LayoutDirection = .leftToRight
-    ) -> Int? {
-        guard optionCount > 0, totalWidth > 0 else { return nil }
-        let normalized = min(max(x / totalWidth, 0), 0.999_999)
-        let directed = layoutDirection == .rightToLeft ? 1 - normalized : normalized
-        return min(max(Int(directed * CGFloat(optionCount)), 0), optionCount - 1)
-    }
-
-    private func select(_ option: Option) {
-        guard isEnabled, selection != option else { return }
-        if reduceMotion || isDragging {
-            selection = option
-        } else {
-            withAnimation(ZislaMotion.selection) {
-                selection = option
-            }
+    func updateNSView(_ control: NSSegmentedControl, context: Context) {
+        context.coordinator.onSelect = { [options, isEnabled] index in
+            guard isEnabled, options.indices.contains(index), selection != options[index] else { return }
+            selection = options[index]
         }
+        control.segmentCount = options.count
+        control.isEnabled = isEnabled
+        control.userInterfaceLayoutDirection = layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight
+        control.font = .systemFont(ofSize: fontSize, weight: .medium)
+        control.setAccessibilityIdentifier(selectionID)
+        for (index, option) in options.enumerated() {
+            let label = AppLocalization.string(title(option), locale: locale)
+            control.setLabel(label, forSegment: index)
+            let name = symbol?(option)
+            let image = name.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: label) }
+            control.setImage(image, forSegment: index)
+            control.setToolTip(optionHelp?(option), forSegment: index)
+        }
+        control.selectedSegment = options.firstIndex(of: selection) ?? -1
     }
 
-    private func optionButton(_ option: Option) -> some View {
-        let isSelected = selection == option
-        return Button {
-            select(option)
-        } label: {
-            optionLabel(option, isSelected: isSelected)
-        }
-        .buttonStyle(PressableStyle(hoverScale: 1.025, pressedScale: 0.95))
-        .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-        .accessibilityLabel(title(option))
-        .accessibilityIdentifier(optionAccessibilityIdentifier?(option) ?? "")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    @ViewBuilder
-    private var selectionBackground: some View {
-        if usesGlassSelection {
-            SettingsSelectionGlass(shape: RoundedRectangle(
-                cornerRadius: (height - 6) / 2,
-                style: .continuous
-            ))
-        } else {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(Color.white.opacity(0.16))
-        }
-    }
-
-    @ViewBuilder
-    private func optionLabel(_ option: Option, isSelected: Bool) -> some View {
-        HStack(spacing: 4) {
-            if let symbol {
-                let name = symbol(option)
-                Image(systemName: name)
-                    .skeuomorphicSymbolMotion(name)
-            }
-            AppLocalizedText(title(option))
-                .fitsSingleLine()
-        }
-        .font(.system(size: fontSize, weight: isSelected ? .semibold : .medium))
-        .frame(maxWidth: .infinity, minHeight: height - 6)
-        .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-        .skeuomorphicHoverGroup()
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSSegmentedControl, context: Context) -> CGSize? {
+        CGSize(width: width, height: height)
     }
 }
 

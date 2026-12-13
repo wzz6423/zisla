@@ -489,7 +489,8 @@ export const tr = createCatalog({
       "Temizlik, yokluğu doğrulanan öğeleri atlar ve kesintiye uğrayan Çöp Kutusu taşımasını güvenlik denetimlerinden sonra bir kez yineler. Erişim hataları görünür kalır.",
       "Temizlik, silmeye karşı korunan öğeleri, soket gibi iletişim dosyalarını ve başka hesapların erişilemeyen dizinlerini dışlar. Tam Disk Erişimi bu kısıtlamaları kaldırmaz. Korunan dizinler özyinelemeli olarak boşaltılmaz; gerçek erişim hataları görünür kalır.",
       "Temizlik sırasında erişim hatası oluşursa yetkilendirme yardımcısını göstermeden önce mevcut Tam Disk Erişimi durumunu kontrol eder. Verilmiş bir izin yeniden istenmez; dosya hataları temizlik sonuçlarında görünür kalır.",
-      "Çıkışta yazma istatistikleri ve Günlük Özet etkinlikleri kaydedilir; uygulama mikserinin takılan donanım durdurması beklenmez. zisla açıkken miksajı kapatmak, işlem dönmeden önce oynatmayı geri yüklemeye devam eder."
+      "Çıkışta yazma istatistikleri ve Günlük Özet etkinlikleri kaydedilir; uygulama mikserinin takılan donanım durdurması beklenmez. zisla açıkken miksajı kapatmak, işlem dönmeden önce oynatmayı geri yüklemeye devam eder.",
+      "Bölümlü seçimler ile oynatma konumu, ses düzeyi ve parlaklık sürgüleri macOS’un yerleşik denetimlerini kullanır. Görünümü ve sürükleme tepkisini macOS sağlar. Desteklenen sürümlerde Liquid Glass kullanılır."
     ]
   },
   download: {

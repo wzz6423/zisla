@@ -261,7 +261,6 @@ struct LockScreenOverlayView: View {
                 ?? item.elapsedTime ?? 0,
             0
         ), duration)
-        let fraction = duration > 0 ? min(1, max(0, CGFloat(elapsed / duration))) : 0
         return HStack(spacing: 8) {
             Text(timeText(elapsed))
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
@@ -269,56 +268,10 @@ struct LockScreenOverlayView: View {
                 .monospacedDigit()
                 .fixedSize()
 
-            GeometryReader { geo in
-                let trackHeight: CGFloat = 3
-                let thumbDiameter = min(CGFloat(9), geo.size.width)
-                let thumbCenter = min(
-                    max(thumbDiameter / 2, geo.size.width * fraction),
-                    geo.size.width - thumbDiameter / 2
-                )
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(.white.opacity(0.18))
-                        .frame(height: trackHeight)
-                    Capsule()
-                        .fill(.white.opacity(0.88))
-                        .frame(width: max(0, geo.size.width * fraction), height: trackHeight)
-                    if duration > 0, thumbDiameter > 0 {
-                        Circle()
-                            .fill(.white.opacity(0.96))
-                            .overlay(
-                                Circle()
-                                    .stroke(.black.opacity(0.34), lineWidth: 1)
-                            )
-                            .shadow(color: .black.opacity(0.5), radius: 1, y: 0.5)
-                            .frame(width: thumbDiameter, height: thumbDiameter)
-                            .offset(x: thumbCenter - thumbDiameter / 2)
-                    }
-                }
-                .frame(width: geo.size.width, height: geo.size.height)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0, coordinateSpace: .local)
-                        .onChanged { value in
-                            guard duration > 0, geo.size.width > 0 else { return }
-                            let track = MediaScrubTrack(item)
-                            scrubState.scrubIfNeeded(for: track)
-                            let ratio = max(0, min(1, Double(value.location.x / geo.size.width)))
-                            scrubState.update(time: ratio * duration, for: track)
-                        }
-                        .onEnded { value in
-                            guard duration > 0, geo.size.width > 0 else { return }
-                            let track = MediaScrubTrack(item)
-                            scrubState.scrubIfNeeded(for: track)
-                            let ratio = max(0, min(1, Double(value.location.x / geo.size.width)))
-                            scrubState.update(time: ratio * duration, for: track)
-                            if let final = scrubState.finish(for: track) {
-                                _ = media.seek(to: final)
-                            }
-                        }
-                )
+            MediaScrubSlider(state: scrubState, elapsed: elapsed, duration: duration, track: MediaScrubTrack(item)) {
+                _ = media.seek(to: $0)
             }
-            .frame(height: 9)
+            .tint(.white)
 
             Text(timeText(duration))
                 .font(.system(size: 10, weight: .medium, design: .monospaced))

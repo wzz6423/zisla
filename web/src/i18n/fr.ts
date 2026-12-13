@@ -620,7 +620,8 @@ export const fr: SiteContent = {
       "Le nettoyage ignore les éléments dont l’absence est confirmée et retente une fois un déplacement interrompu vers la corbeille après vérification de sécurité. Les erreurs d’accès restent visibles.",
       "Le nettoyage exclut les éléments protégés contre la suppression, les fichiers de communication tels que les sockets et les dossiers inaccessibles d’autres comptes. L’accès complet au disque ne lève pas ces restrictions. Les dossiers protégés ne sont pas vidés récursivement ; les erreurs d’accès réelles restent visibles.",
       "Si le nettoyage rencontre une erreur d’accès, l’application vérifie l’accès complet au disque avant d’afficher l’assistant d’autorisation. Un accès déjà accordé ne déclenche pas de nouvelle demande ; les erreurs de fichiers restent visibles dans les résultats.",
-      "Quitter enregistre les statistiques de frappe et les activités du bilan quotidien sans attendre un arrêt matériel bloqué du mixeur d’applications. Désactiver le mixage pendant que zisla reste ouvert rétablit toujours la lecture avant la fin de l’opération."
+      "Quitter enregistre les statistiques de frappe et les activités du bilan quotidien sans attendre un arrêt matériel bloqué du mixeur d’applications. Désactiver le mixage pendant que zisla reste ouvert rétablit toujours la lecture avant la fin de l’opération.",
+      "Les sélecteurs segmentés et les curseurs de lecture, de volume et de luminosité utilisent les commandes natives de macOS. Le système gère leur apparence et leur réaction au glissement, avec Liquid Glass sur les versions compatibles."
     ]
   },
   download: {

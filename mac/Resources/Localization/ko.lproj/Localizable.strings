@@ -1,4 +1,5 @@
 /* Localizable.strings - Korean localization for Zisla macOS */
+"媒体播放进度" = "미디어 재생 진행 상황";
 
 /* AI account balances */
 "收起态浮岛" = "접힌 상태의 플로팅 아일랜드";

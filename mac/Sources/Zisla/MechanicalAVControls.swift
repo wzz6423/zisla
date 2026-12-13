@@ -340,7 +340,6 @@ final class MechanicalRotaryKnobView: NSView {
     }
 }
 
-/// Recessed milled hardware fader slider with machined aluminum cap and engraved scale ticks.
 struct MechanicalFaderSlider: View {
     let title: String
     let value: Double
@@ -348,9 +347,6 @@ struct MechanicalFaderSlider: View {
     var isMuted: Bool = false
     let accentColor: Color
     let onChange: (Double) -> Void
-
-    @State private var isHovering = false
-    @State private var isDragging = false
 
     private var clampedValue: Double {
         MechanicalRotaryKnobView.clamped(value)
@@ -361,138 +357,17 @@ struct MechanicalFaderSlider: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            let width = max(1, proxy.size.width)
-            let thumbWidth: CGFloat = 14
-            let thumbHeight: CGFloat = 15
-            let travel = max(1, width - thumbWidth)
-            let thumbCenterX = thumbWidth / 2 + CGFloat(clampedValue) * travel
-
-            ZStack(alignment: .leading) {
-                // Engraved micro scale ticks below the slot.
-                Canvas { context, size in
-                    let tickCount = 17
-                    let yTop = size.height / 2 + 5.5
-                    for index in 0..<tickCount {
-                        let fraction = CGFloat(index) / CGFloat(tickCount - 1)
-                        let x = thumbWidth / 2 + fraction * travel
-                        let isMajor = index == 0 || index == 8 || index == 16
-                        let h: CGFloat = isMajor ? 3.5 : 2.2
-                        let rect = CGRect(x: x - 0.35, y: yTop, width: 0.7, height: h)
-                        context.fill(
-                            Path(rect),
-                            with: .color(.white.opacity(isMajor ? 0.24 : 0.12))
-                        )
-                    }
-                }
-                .allowsHitTesting(false)
-
-                // Milled dark channel slot.
-                Capsule()
-                    .fill(Color.black.opacity(0.42))
-                    .overlay {
-                        Capsule()
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: [.black.opacity(0.48), .white.opacity(0.14)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                ),
-                                lineWidth: 0.6
-                            )
-                    }
-                    .frame(height: 5)
-
-                // Illuminated progress fill inside the slot.
-                if clampedValue > 0.004 {
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [activeAccent.opacity(0.78), activeAccent],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .frame(width: max(5, thumbCenterX), height: 4)
-                        .shadow(
-                            color: (isEnabled && !isMuted) ? accentColor.opacity(0.42) : .clear,
-                            radius: 3.5,
-                            y: 0
-                        )
-                }
-
-                // Machined metallic fader cap with three tactile grip ridges.
-                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color(white: isDragging ? 0.94 : (isHovering ? 0.88 : 0.82)),
-                                Color(white: isDragging ? 0.66 : 0.54),
-                                Color(white: isDragging ? 0.78 : 0.66),
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: [.white.opacity(0.55), .black.opacity(0.32)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                ),
-                                lineWidth: 0.6
-                            )
-                    }
-                    .overlay {
-                        HStack(spacing: 2) {
-                            ForEach(0..<3, id: \.self) { _ in
-                                Capsule()
-                                    .fill(Color.black.opacity(0.35))
-                                    .frame(width: 0.9, height: 7)
-                            }
-                        }
-                    }
-                    .frame(width: thumbWidth, height: thumbHeight)
-                    .shadow(color: .black.opacity(0.45), radius: 2, y: 1.2)
-                    .position(x: thumbCenterX, y: proxy.size.height / 2)
-            }
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { gesture in
-                        guard isEnabled else { return }
-                        isDragging = true
-                        let raw = Double((gesture.location.x - thumbWidth / 2) / travel)
-                        let next = MechanicalRotaryKnobView.snapped(raw)
-                        if abs(next - clampedValue) > 0.0001 {
-                            onChange(next)
-                        }
-                    }
-                    .onEnded { _ in
-                        isDragging = false
-                    }
-            )
-            .onHover { hovering in
-                isHovering = hovering && isEnabled
-            }
-        }
-        .frame(height: 22)
-        .opacity(isEnabled ? 1 : 0.45)
-        .accessibilityRepresentation {
-            Slider(
-                value: Binding(
-                    get: { clampedValue },
-                    set: { onChange(MechanicalRotaryKnobView.snapped($0)) }
-                ),
-                in: 0...1,
-                step: 0.01
-            )
+        Slider(value: Binding(
+            get: { clampedValue },
+            set: { onChange(MechanicalRotaryKnobView.snapped($0)) }
+        ), in: 0...1, step: 0.01)
+            .controlSize(.small)
+            .tint(activeAccent)
+            .disabled(!isEnabled)
+            .frame(height: 22)
+            .opacity(isEnabled ? 1 : 0.45)
             .accessibilityLabel(title)
             .accessibilityValue(clampedValue.formatted(.percent.precision(.fractionLength(0))))
-            .disabled(!isEnabled)
-        }
     }
 }
 

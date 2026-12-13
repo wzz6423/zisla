@@ -121,6 +121,8 @@ Der Downloader benötigt `yt-dlp`; `ffmpeg` ist optional. Office-zu-PDF-Konverti
 
 ## Für ungestörtes Arbeiten gestaltet
 
+Segmentierte Auswahlfelder und Regler für Wiedergabefortschritt, Lautstärke und Helligkeit verwenden native macOS-Steuerelemente. macOS bestimmt ihr Erscheinungsbild und die Rückmeldung beim Ziehen, einschließlich Liquid Glass auf unterstützten Versionen.
+
 Zubehörbatterien, Anwendungskatalog und Kalender werden zeitlich versetzt alle 180 Sekunden aktualisiert. Fürsorgehinweise folgen dem gewählten Intervall, standardmäßig 45 Minuten, sowie Aufwach- und Sperrereignissen statt 30-Sekunden-Abfragen.
 
 - Unter Einstellungen → Allgemein → Dynamic Island-Stil bietet „Dynamic Island-Optik“ die Optionen „Skeuomorph“ und „Flach“ (Standard); „Skeuomorph“ bietet einen mechanischen Timer mit skalierter Metallwalze und festem Zeiger, einstellbar durch Ziehen oder Scrollen, bewahrt dabei die klaren Button-Formen der Insel und ergänzt feine Glas-Schattierung, dezente Leuchtakzente beim Zeigen oder Aktivieren sowie eine Vertiefung beim Drücken; Glanzlichter bleiben dezent. Bei laufendem oder pausiertem Timer lässt sich die Dauer nicht mit der Walze ändern. „Bildschirm reinigen“ breitet Schwarz vom Klickpunkt über den gesamten Bildschirm aus (sofort bei „Bewegung reduzieren“); „Display aktiv halten“ behält im skeuomorphen Stil Sonne und Text links sowie einen weichen goldenen Lichtfluss rechts, mit dezenter Dauerbewegung nur im aktiven Zustand und Stillstand bei „Bewegung reduzieren“.
