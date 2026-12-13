@@ -46,6 +46,55 @@ struct ScreenRecordingExportTests {
         }
     }
 
+    @Test(arguments: [1.0, 3_600.0, 10_800.0], [30, 60])
+    func frameScheduleStopsBeforeTheMediaEndOfATrimmedClip(start: Double, rate: Int) throws {
+        var project = Self.project(duration: start + 1)
+        project.edits.segments = [.init(start: start, end: start + 0.1)]
+        let timeline = try RecordingExportTimeline(project: project)
+        let schedule = try RecordingExportFrameSchedule(duration: timeline.duration, configuration: .init(frameRate: rate))
+        #expect(schedule.frameCount == rate / 10)
+        #expect(schedule.time(at: schedule.frameCount - 1) < CMTime(seconds: timeline.duration, preferredTimescale: 60_000))
+    }
+
+    @Test
+    func frameScheduleKeepsOnlyRepresentableTailsAndTheFirstFrame() throws {
+        let tick = 1.0 / 60_000
+        let config = RecordingExportConfiguration(frameRate: 30)
+        #expect(try RecordingExportFrameSchedule(duration: tick / 4, configuration: config).frameCount == 1)
+        #expect(try RecordingExportFrameSchedule(duration: 0.1 + tick / 4, configuration: config).frameCount == 3)
+        #expect(try RecordingExportFrameSchedule(duration: 0.1 + tick, configuration: config).frameCount == 4)
+        let oddRate = RecordingExportConfiguration(frameRate: 29)
+        #expect(try RecordingExportFrameSchedule(duration: 1.0 / 29, configuration: oddRate).frameCount == 1)
+        #expect(try RecordingExportFrameSchedule(duration: 2_069 * tick, configuration: oddRate).frameCount == 2)
+        for duration in [0, -1, Double.nan, .infinity, .greatestFiniteMagnitude] {
+            #expect(throws: ScreenRecordingExportError.invalidConfiguration) {
+                try RecordingExportFrameSchedule(duration: duration, configuration: config)
+            }
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func trimmedGIFStopsAtTheLastReadableFrame(multitrack: Bool) async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try await fixture.createVideo()
+        var project = Self.project()
+        project.edits.segments = [.init(start: 1, end: 1.1)]
+        if multitrack { project.timeline = .migrating(project) }
+        let output = fixture.root.appendingPathComponent("trimmed.gif")
+        try await ScreenRecordingExporter().export(project: project, directory: fixture.directory, to: output,
+                                                   configuration: .init(format: .gif, resolution: .source, frameRate: 30))
+        let source = try #require(CGImageSourceCreateWithURL(output as CFURL, nil))
+        #expect(CGImageSourceGetCount(source) == 3)
+        let delays = try (0..<CGImageSourceGetCount(source)).map { index in
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
+            let gif = properties?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
+            return try #require(gif?[kCGImagePropertyGIFUnclampedDelayTime] as? Double)
+        }
+        #expect(abs(delays.reduce(0, +) - 0.1) < 0.005)
+        #expect(try fixture.stagingFiles().isEmpty)
+    }
+
     @Test
     func resolutionsMaintainCroppedAspectAndEvenPixels() throws {
         var edits = RecordingEdits()

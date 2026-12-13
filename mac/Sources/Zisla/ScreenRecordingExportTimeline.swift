@@ -82,11 +82,10 @@ struct RecordingExportFrameSchedule: Equatable, Sendable {
         }
         let count = duration * Double(configuration.frameRate)
         guard count < Double(Int.max) else { throw ScreenRecordingExportError.invalidConfiguration }
-        // Snap representation noise at an integer boundary without losing a real partial frame.
-        let integer = count.rounded()
-        let stable = abs(count - integer) <= max(count.ulp, integer.ulp) * 4 ? integer : count
         frameRate = configuration.frameRate
-        frameCount = Int(stable.rounded(.up))
+        // Match the composition's exclusive end before counting frames on the output grid.
+        let end = CMTime(seconds: duration, preferredTimescale: 60_000)
+        frameCount = max(1, Int(end.convertScale(Int32(frameRate), method: .roundTowardPositiveInfinity).value))
     }
 
     func time(at index: Int) -> CMTime {
