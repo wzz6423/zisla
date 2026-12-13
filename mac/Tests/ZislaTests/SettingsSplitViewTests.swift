@@ -439,6 +439,183 @@ struct SettingsSplitViewTests {
         #expect(!firstWindow.isVisible && !nextWindow.isVisible)
     }
 
+    @Test
+    func collapsedSettingsScrollPreservesLiquidGlassControlsAndScrolling() async throws {
+        let suiteName = "SettingsSplitViewTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settingsStore = FeatureSettingsStore(defaults: defaults, persistenceDelay: .seconds(60))
+        settingsStore.settings.islandVisualStyle = .transparent
+        settingsStore.settings.islandControlStyle = .skeuomorphic
+        let input = SettingsInput()
+        let window = Fixture.makeWindow()
+        window.setContentSize(NSSize(width: 960, height: 520))
+        let host = NSHostingController(rootView: AnyView(
+            GlassScrollTestPage(input: input, settingsStore: settingsStore)
+        ))
+        window.contentViewController = host
+        defer {
+            window.contentViewController = nil
+            window.close()
+        }
+
+        func drain() async {
+            for _ in 0..<20 {
+                host.view.layoutSubtreeIfNeeded()
+                host.view.displayIfNeeded()
+                for scroll in descendants(in: host.view).compactMap({ $0 as? NSScrollView }) {
+                    scroll.tile()
+                    scroll.reflectScrolledClipView(scroll.contentView)
+                }
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.main.async { continuation.resume() }
+                }
+            }
+        }
+        func descendants(in root: NSView) -> [NSView] {
+            var result = [root]
+            var index = 0
+            while index < result.count {
+                result.append(contentsOf: result[index].subviews)
+                index += 1
+            }
+            return result
+        }
+        func hasLayerClass(_ substring: String, in root: NSView) -> Bool {
+            var stack: [CALayer] = root.layer.map { [$0] } ?? []
+            while let layer = stack.popLast() {
+                if String(describing: type(of: layer)).contains(substring) {
+                    return true
+                }
+                if let sublayers = layer.sublayers {
+                    stack.append(contentsOf: sublayers)
+                }
+            }
+            return root.subviews.contains { hasLayerClass(substring, in: $0) }
+        }
+
+        await drain()
+        let splitControllers = descendants(in: host.view).compactMap {
+            ($0 as? NSSplitView)?.delegate as? SettingsSplitViewController
+        }
+        let split = try #require(splitControllers.first)
+        let originalDetailWidth = split.splitViewItems[1].viewController.view.frame.width
+        let toggle = try #require(window.toolbar?.items.first {
+            $0.itemIdentifier == SettingsSplitViewController.sidebarIdentifier
+        })
+        let action = try #require(toggle.action)
+        await withCheckedContinuation { continuation in
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0
+                #expect(NSApp.sendAction(action, to: toggle.target, from: toggle))
+            } completionHandler: {
+                continuation.resume()
+            }
+        }
+        await drain()
+
+        #expect(split.splitViewItems[0].isCollapsed)
+        #expect(!input.isSidebarVisible)
+        let detailView = split.splitViewItems[1].viewController.view
+        #expect(detailView.frame.width > originalDetailWidth + 200)
+
+        let detailScrolls = descendants(in: detailView).compactMap { $0 as? NSScrollView }
+        let scroll = try #require(detailScrolls.first)
+        let document = try #require(scroll.documentView)
+        let scroller = try #require(scroll.verticalScroller as? ThinScroller)
+        #expect(document.frame.height > scroll.contentView.bounds.height)
+        #expect(scroller.knobProportion > 0 && scroller.knobProportion < 1)
+
+        if #available(macOS 26, *) {
+            #expect(hasLayerClass("CABackdropLayer", in: detailView),
+                    "Liquid Glass controls must keep native backdrop layers when visual style is transparent")
+            #expect(hasLayerClass("CASDFLayer", in: detailView),
+                    "Liquid Glass controls must keep native SDF glass layers when visual style is transparent")
+            #expect(!scroll.subviews.contains { $0 is ScrollEdgeBlur })
+            #expect(scroll.layer?.mask == nil)
+            #expect(scroll.layer?.sublayers?.contains(where: { $0.backgroundFilters != nil }) != true)
+        }
+
+        let startY = scroll.contentView.bounds.minY
+        let maxOffset = max(0, document.frame.height - scroll.contentView.bounds.height)
+        let targetY = min(60, max(10, maxOffset / 2))
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: targetY))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        #expect(scroll.contentView.bounds.minY > startY)
+
+        let wheel = try #require(CGEvent(
+            scrollWheelEvent2Source: nil,
+            units: .line,
+            wheelCount: 1,
+            wheel1: -8,
+            wheel2: 0,
+            wheel3: 0
+        ))
+        let scrollEvent = try #require(NSEvent(cgEvent: wheel))
+        let beforeWheelY = scroll.contentView.bounds.minY
+        scroll.scrollWheel(with: scrollEvent)
+        for _ in 0..<20 where scroll.contentView.bounds.minY <= beforeWheelY {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(scroll.contentView.bounds.minY > beforeWheelY,
+                "Wheel scrolling must advance the collapsed detail scroll view")
+        #expect(!window.isVisible)
+    }
+
+    private struct GlassScrollTestPage: View {
+        @ObservedObject var input: SettingsInput
+        @ObservedObject var settingsStore: FeatureSettingsStore
+        @FocusState private var searchFocused: Bool
+
+        var body: some View {
+            SettingsSplitView(input: input, settings: settingsStore.settings, onNavigate: {
+                input.navigate(backward: $0, settings: settingsStore.settings)
+            }) {
+                SettingsSidebar(
+                    input: input,
+                    settings: settingsStore.settings,
+                    appVersion: "1.0",
+                    settingsSearchFieldFocused: $searchFocused,
+                    onSelect: { input.select($0) },
+                    onSubmitSearch: {}
+                )
+            } detail: {
+                SettingsSearchScrollView(target: nil, resetID: "glass-scroll") {
+                    VStack(alignment: .leading, spacing: 20) {
+                        Picker("界面语言", selection: .constant(AppLanguage.simplifiedChinese)) {
+                            ForEach(AppLanguage.allCases, id: \.self) { language in
+                                Text(language.nativeDisplayName).tag(language)
+                            }
+                        }
+                        .labelsHidden()
+                        .settingsGlassMenuPicker()
+
+                        IslandOutlinedPicker(
+                            selection: $settingsStore.settings.islandControlStyle,
+                            options: IslandControlStyle.allCases,
+                            title: { $0.title },
+                            selectionID: "style",
+                            width: 220
+                        )
+
+                        IslandVisualStylePicker(selection: $settingsStore.settings.islandVisualStyle)
+
+                        Color.clear
+                            .frame(height: 520)
+                            .background {
+                                SettingsSelectionGlass(shape: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            }
+                    }
+                    .padding(24)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .environment(\.islandControlStyle, settingsStore.settings.islandControlStyle)
+            .environment(\.islandVisualStyle, settingsStore.settings.islandVisualStyle)
+            .frame(width: 960, height: 520)
+        }
+    }
+
     @MainActor
     private final class State: ObservableObject {
         @Published var settings = FeatureSettings.default
