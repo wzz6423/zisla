@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import ZislaCore
 
@@ -664,12 +665,13 @@ public actor DownloadService {
         defer { reservedOutputURLs.remove(destinationURL) }
 
         try throwIfCancelled(taskID: taskID)
+        let muxOutputURL = taskTemporaryDirectory.appendingPathComponent("\(UUID().uuidString).mp4")
         let muxer = mediaMuxer
         let nativeMuxTask: Task<Void, Error> = Task {
             try await muxer.mux(
                 videoURL: video.fileURL,
                 audioURL: audio.fileURL,
-                outputURL: destinationURL
+                outputURL: muxOutputURL
             )
         }
         activeNativeMuxTasks[taskID] = nativeMuxTask
@@ -686,7 +688,6 @@ public actor DownloadService {
             }
             try throwIfCancelled(taskID: taskID)
         } catch {
-            try? FileManager.default.removeItem(at: destinationURL)
             if isCancelled(taskID: taskID) || error is CancellationError {
                 throw CancellationError()
             }
@@ -694,6 +695,11 @@ public actor DownloadService {
                 exitCode: 0,
                 diagnostic: AppLocalization.text("系统原生媒体封装失败：%@", error.localizedDescription)
             )
+        }
+        do {
+            try FileManager.default.moveItem(at: muxOutputURL, to: destinationURL)
+        } catch {
+            throw DownloadServiceError.cannotPrepareDirectory(error.localizedDescription)
         }
         return try validatedResult(
             taskID: taskID,
@@ -745,8 +751,9 @@ public actor DownloadService {
     }
 
     private func availableOutputURL(for desiredURL: URL) -> URL {
-        let fileManager = FileManager.default
-        guard !fileManager.fileExists(atPath: desiredURL.path),
+        // A dangling symlink still occupies its name when the completed file is moved into place.
+        var metadata = stat()
+        guard lstat(desiredURL.path, &metadata) != 0,
               !reservedOutputURLs.contains(desiredURL)
         else {
             let directory = desiredURL.deletingLastPathComponent()
@@ -757,7 +764,7 @@ public actor DownloadService {
                     .appendingPathComponent("\(stem) (\(index))")
                     .appendingPathExtension(fileExtension)
                     .standardizedFileURL
-                if !fileManager.fileExists(atPath: candidate.path),
+                if lstat(candidate.path, &metadata) != 0,
                    !reservedOutputURLs.contains(candidate) {
                     return candidate
                 }
