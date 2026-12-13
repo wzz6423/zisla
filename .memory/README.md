@@ -13,7 +13,7 @@ Zisla 每次功能开发、bug 修复、重构、配置、测试或代码评审�
 - [功能索引](features.md)：按功能区定位正式文档与相关技术记忆。
 - [近期已修复的回归](recent-regressions.md)：14 组回归修复，包含 10 组基线记录和本次 JSONL、番茄钟、媒体、打字统计修复。
 - [macOS 运行时与交互](macos-runtime.md)：10 条系统边界、窗口、通知、辅助功能和 Mail 记录。
-- [测试与故障诊断](testing-and-debugging.md)：11 条测试、统计、布局、编译、JSONL、番茄钟、媒体和打字统计诊断记录。
+- [测试与故障诊断](testing-and-debugging.md)：10 条测试、统计、布局、编译、JSONL、番茄钟和打字统计诊断记录。
 - [发布与更新](release-and-distribution.md)：10 条 release、Sparkle、Homebrew 和 TCC 记录。
 - [GitHub 与自动化](github-and-automation.md)：5 条 workflow、PR、CI 和许可证记录。
 - [官网与 i18n](web-and-i18n.md)：4 条官网验证与本地化记录。
