@@ -155,7 +155,7 @@ struct IslandToolDismissalAnimationTests {
     }
 
     @Test(arguments: [IslandModuleLayout.mirror, .teleprompter], [PetSide.left, .right])
-    func resizingAToolKeepsItsCenterAtTheSampledMidpoint(tool: IslandModuleLayout, petSide: PetSide) async throws {
+    func resizingAToolKeepsItsCenterAtTheSampledMidpoint(tool: IslandModuleLayout, petSide: PetSide) throws {
         let input = GeometryInput(size: tool.panelSize)
         let host = NSHostingView(rootView: GeometryContent(input: input))
         host.sizingOptions = []
@@ -164,33 +164,38 @@ struct IslandToolDismissalAnimationTests {
         window.isReleasedWhenClosed = false
         window.contentView = host
         defer { window.contentView = nil; window.close() }
-        func drain() async {
-            for _ in 0..<12 {
+        func sample(until predicate: (CGFloat) -> Bool) throws -> (center: CGFloat, width: CGFloat) {
+            let deadline = Date().addingTimeInterval(1)
+            var center: CGFloat = 0
+            var width: CGFloat = 0
+            repeat {
+                RunLoop.main.run(mode: .default, before: min(deadline, Date().addingTimeInterval(1.0 / 120)))
                 host.layoutSubtreeIfNeeded()
-                await withCheckedContinuation { continuation in
-                    DispatchQueue.main.async { continuation.resume() }
+                let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
+                let visible = try (0..<bitmap.pixelsWide).filter { x in
+                    let color = try #require(bitmap.colorAt(x: x, y: Int(20 * scale))?.usingColorSpace(.sRGB))
+                    return color.redComponent > 0.9 && color.greenComponent > 0.9 && color.blueComponent > 0.9
                 }
-            }
+                let left = try #require(visible.first)
+                let right = try #require(visible.last)
+                center = CGFloat(left + right + 1) / (2 * scale)
+                width = CGFloat(right - left + 1) / scale
+            } while !predicate(width) && Date() < deadline
+            return (center, width)
         }
-        await drain()
+        let initial = try sample { abs($0 - tool.panelSize.width) < 1 }
+        try #require(abs(initial.width - tool.panelSize.width) < 1,
+                     "The hidden renderer must draw the tool before its size changes")
         input.size = IslandModuleLayout.toolbox.panelSize
         input.offsetX = petSide == .right ? -22 : 22
-        await drain()
 
         for direction in [LayoutDirection.leftToRight, .rightToLeft] {
             input.direction = direction
-            await drain()
-            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: bitmap)
-            let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
-            let visible = try (0..<bitmap.pixelsWide).filter { x in
-                let color = try #require(bitmap.colorAt(x: x, y: Int(20 * scale))?.usingColorSpace(.sRGB))
-                return color.redComponent > 0.9 && color.greenComponent > 0.9 && color.blueComponent > 0.9
+            let (center, width) = try sample {
+                $0 > tool.panelSize.width && $0 < input.size.width
             }
-            let left = try #require(visible.first)
-            let right = try #require(visible.last)
-            let center = CGFloat(left + right + 1) / (2 * scale)
-            let width = CGFloat(right - left + 1) / scale
             #expect(width > tool.panelSize.width && width < input.size.width,
                     "The sample must observe an intermediate width rather than the final frame")
             #expect(abs(center - input.offsetX - 410) < 1,
