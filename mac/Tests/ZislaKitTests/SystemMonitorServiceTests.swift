@@ -1101,6 +1101,26 @@ struct SystemMonitorServiceTests {
     }
 
     @Test
+    func repeatedSamplingDoesNotAccumulateHostSendRights() throws {
+        let host = mach_host_self()
+        defer { mach_port_deallocate(mach_task_self_, host) }
+        func references() throws -> mach_port_urefs_t {
+            var count: mach_port_urefs_t = 0
+            let result = mach_port_get_refs(mach_task_self_, host, mach_port_right_t(MACH_PORT_RIGHT_SEND), &count)
+            try #require(result == KERN_SUCCESS)
+            return count
+        }
+
+        let before = try references()
+        for _ in 0..<64 {
+            _ = SystemSampler.sampleCPULoad()
+            _ = SystemSampler.sampleMemory()
+        }
+        // Other tests can also acquire the process-wide host port, but growth must stay below one right per sample.
+        #expect(try references() < before + 64)
+    }
+
+    @Test
     func privateIPv4RecognizesOnlyRFC1918Addresses() {
         #expect(SystemSampler.isPrivateIPv4Address("10.0.0.2"))
         #expect(SystemSampler.isPrivateIPv4Address("172.20.1.2"))

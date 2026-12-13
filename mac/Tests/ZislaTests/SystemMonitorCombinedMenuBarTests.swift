@@ -66,6 +66,44 @@ struct SystemMonitorCombinedMenuBarTests {
         #expect(SystemMonitorCombinedMenuBarPresentation.level(metric: .volume, snapshot: nil, levels: MenuBarSystemLevels(volume: .nan)) == nil)
     }
 
+    @Test
+    func combinedIconReusesOnlyEquivalentSignalBarsAndIndicatorPixels() {
+        func key(_ signal: Double, _ level: Double?, style: SystemMonitorMenuBarIndicatorStyle = .dots) -> AppDelegate.CombinedMonitorRenderKey {
+            AppDelegate.CombinedMonitorRenderKey(
+                status: MenuBarIconStatus(battery: Self.battery(), wifi: .connected(strength: signal), level: level),
+                usesWhiteForeground: false, configuration: SystemMonitorCombinedIconAppearance(indicatorStyle: style)
+            )
+        }
+        #expect(key(0.44, 0.26) == key(0.78, 0.5))
+        #expect(key(0.44, nil) == key(0.44, 0))
+        #expect(key(0.42, 0.5) != key(0.44, 0.5))
+        #expect(key(0.44, 0.5) != key(0.44, 0.501))
+        #expect(key(0.44, 0.26, style: .arc) != key(0.44, 0.5, style: .arc))
+        #expect(key(0.44, 0.5) != key(0.44, 0.5, style: .arc))
+    }
+
+    @Test
+    func batteryIconTracksPowerTransitionsButNotTelemetryNoise() {
+        var battery = Self.battery()
+        let initial = MenuBarIconBatteryStatus(battery)
+        battery.systemLoadWatts = 12
+        battery.temperatureCelsius = 34
+        battery.level = 0.999
+        #expect(MenuBarIconBatteryStatus(battery) == initial)
+        battery.level = 0.99
+        #expect(MenuBarIconBatteryStatus(battery) != initial)
+        battery.level = 1
+        battery.isCharging = true
+        #expect(MenuBarIconBatteryStatus(battery) != initial)
+        battery.isCharging = false
+        battery.isPluggedIn = false
+        #expect(MenuBarIconBatteryStatus(battery) != initial)
+        battery.isPluggedIn = true
+        battery.isLowPowerMode = true
+        #expect(MenuBarIconBatteryStatus(battery) != initial)
+        #expect(MenuBarIconBatteryStatus(nil) != initial)
+    }
+
     @Test @MainActor
     func lowPowerRingIsYellowEvenWhenChargedOrLow() {
         var battery = Self.battery()
