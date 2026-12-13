@@ -113,6 +113,126 @@ public enum DraggableGlassSelectionGeometry {
     }
 }
 
+/// Compiled Metal shader loader and optical bevel parameters for the chromatic Liquid Glass lens.
+public enum DraggableGlassLensShader {
+    public struct OpticalParameters: Equatable, Sendable {
+        public let radius: CGFloat
+        public let depth: CGFloat
+        public let bend: CGFloat
+        public let split: CGFloat
+        public let zoom: CGFloat
+
+        public init(radius: CGFloat, depth: CGFloat, bend: CGFloat, split: CGFloat, zoom: CGFloat) {
+            self.radius = radius
+            self.depth = depth
+            self.bend = bend
+            self.split = split
+            self.zoom = zoom
+        }
+    }
+
+    static let library: ShaderLibrary? = {
+        guard let url = Bundle.module.url(forResource: "DraggableGlassLens", withExtension: "metallib") else {
+            return nil
+        }
+        return ShaderLibrary(url: url)
+    }()
+
+    public static var isAvailable: Bool {
+        library != nil
+    }
+
+    /// Computes optical refraction parameters scaled to the lens geometry and animated lift progress.
+    public static func parameters(
+        for size: CGSize,
+        cornerRadius: CGFloat?,
+        lift: CGFloat
+    ) -> OpticalParameters {
+        let clampedLift = min(max(lift, 0), 1)
+        let minor = max(1, min(size.width, size.height))
+        let radius = min(cornerRadius ?? (minor * 0.5), minor * 0.5)
+        let depth = min(minor * 0.30, 18)
+        let bend = depth * 0.85 * clampedLift
+        // Split matches Glisse's optical dispersion strength (0.2 * dispersion) scaled cleanly to the bevel.
+        let split: CGFloat = 0.72 * clampedLift
+        let zoom: CGFloat = 1 + (minor > 64 ? 0.03 : 0.06) * clampedLift
+        return OpticalParameters(radius: radius, depth: depth, bend: bend, split: split, zoom: zoom)
+    }
+
+    static func shader(
+        lensRect: CGRect,
+        cornerRadius: CGFloat?,
+        lift: CGFloat,
+        darkMode: Bool
+    ) -> Shader? {
+        guard let library else { return nil }
+        let params = parameters(for: lensRect.size, cornerRadius: cornerRadius, lift: lift)
+        return library.draggableGlassLens(
+            .float4(Float(lensRect.midX), Float(lensRect.midY), Float(lensRect.width), Float(lensRect.height)),
+            .float(Float(params.radius)),
+            .float(Float(params.depth)),
+            .float(Float(params.bend)),
+            .float(Float(params.split)),
+            .float(Float(params.zoom)),
+            .float(darkMode ? 1 : 0)
+        )
+    }
+}
+
+private struct ChromaticGlassLensEffect: AnimatableModifier {
+    var centerX: CGFloat
+    var centerY: CGFloat
+    var width: CGFloat
+    var height: CGFloat
+    var lift: CGFloat
+    let cornerRadius: CGFloat?
+    let bleedX: CGFloat
+    let bleedY: CGFloat
+    let darkMode: Bool
+    let isActive: Bool
+
+    nonisolated var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>>> {
+        get {
+            AnimatablePair(
+                AnimatablePair(centerX, centerY),
+                AnimatablePair(width, AnimatablePair(height, lift))
+            )
+        }
+        set {
+            centerX = newValue.first.first
+            centerY = newValue.first.second
+            width = newValue.second.first
+            height = newValue.second.second.first
+            lift = newValue.second.second.second
+        }
+    }
+
+    func body(content: Content) -> some View {
+        let enabled = isActive && lift > 0.005 && width > 1 && height > 1
+        let paddedRect = CGRect(
+            x: centerX + bleedX - width / 2,
+            y: centerY + bleedY - height / 2,
+            width: width,
+            height: height
+        )
+        if let shader = DraggableGlassLensShader.shader(
+            lensRect: paddedRect,
+            cornerRadius: cornerRadius,
+            lift: lift,
+            darkMode: darkMode
+        ) {
+            content
+                .padding(.horizontal, bleedX)
+                .padding(.vertical, bleedY)
+                .layerEffect(shader, maxSampleOffset: CGSize(width: 24, height: 24), isEnabled: enabled)
+                .padding(.horizontal, -bleedX)
+                .padding(.vertical, -bleedY)
+        } else {
+            content
+        }
+    }
+}
+
 public enum DraggableGlassTrackStyle: Equatable, Sendable {
     /// Soft neutral capsule track for settings, toolbars, and standalone windows.
     case capsule
@@ -152,6 +272,8 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
 
     private static var lensHorizontalExpansion: CGFloat { 16 }
     private static var lensVerticalExpansion: CGFloat { 10 }
+    private static var lensBleedX: CGFloat { 18 }
+    private static var lensBleedY: CGFloat { 14 }
     private static var frostedDragHorizontalExpansion: CGFloat { 6 }
     private static var frostedDragVerticalExpansion: CGFloat { 4 }
 
@@ -239,12 +361,8 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         return frames[activeIndex]
     }
 
-    private var rendersRefractiveLensOverlay: Bool {
-        guard usesGlassSelection, usesLiquidGlass, !reduceTransparency else { return false }
-        if #available(macOS 26.0, *) {
-            return true
-        }
-        return false
+    private var usesChromaticLens: Bool {
+        usesGlassSelection && usesLiquidGlass && !reduceTransparency && DraggableGlassLensShader.isAvailable
     }
 
     private func draggedThumbFrame(horizontalExpansion: CGFloat, verticalExpansion: CGFloat) -> CGRect? {
@@ -258,17 +376,24 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         ) else {
             return nil
         }
+        let width = (interpolated.width + horizontalExpansion) * stretch.width
+        let height = (baseFrame.height + verticalExpansion) * stretch.height
         return CGRect(
-            x: interpolated.centerX - (interpolated.width + horizontalExpansion) / 2,
-            y: baseFrame.midY - (baseFrame.height + verticalExpansion) / 2,
-            width: interpolated.width + horizontalExpansion,
-            height: baseFrame.height + verticalExpansion
+            x: interpolated.centerX - width / 2,
+            y: baseFrame.midY - height / 2,
+            width: width,
+            height: height
         )
     }
 
     public var body: some View {
-        let overlayLensActive = isPressing && rendersRefractiveLensOverlay
-        let backgroundThumbFrame: CGRect? = if isPressing && !rendersRefractiveLensOverlay {
+        let chromaticLensActive = isPressing && usesChromaticLens
+        let chromaticTarget = draggedThumbFrame(
+            horizontalExpansion: Self.lensHorizontalExpansion,
+            verticalExpansion: Self.lensVerticalExpansion
+        ) ?? activeFrame ?? .zero
+        let isFrostedDrag = isPressing && !usesChromaticLens
+        let backgroundThumbFrame: CGRect? = if isFrostedDrag {
             draggedThumbFrame(
                 horizontalExpansion: Self.frostedDragHorizontalExpansion,
                 verticalExpansion: Self.frostedDragVerticalExpansion
@@ -283,26 +408,39 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         }
         .padding(trackInset)
         .background {
+            // Mirror the track inside the lens shader layer only while the chromatic lens is active,
+            // so the curved bevel refracts track borders without isolating resting native Liquid Glass.
             trackBackground
+                .opacity(chromaticLensActive ? 1 : 0)
         }
-        .background {
-            GeometryReader { proxy in
-                Color.clear
-                    .onAppear { containerWidth = proxy.size.width }
-                    .onChange(of: proxy.size.width) { _, width in containerWidth = width }
-            }
-        }
+        .modifier(
+            ChromaticGlassLensEffect(
+                centerX: chromaticTarget.midX,
+                centerY: chromaticTarget.midY,
+                width: chromaticTarget.width,
+                height: chromaticTarget.height,
+                lift: chromaticLensActive ? 1 : 0,
+                cornerRadius: cornerRadius.map { $0 + 3 },
+                bleedX: Self.lensBleedX,
+                bleedY: Self.lensBleedY,
+                darkMode: colorScheme == .dark,
+                isActive: usesChromaticLens
+            )
+        )
+        .animation(
+            reduceMotion ? nil : .interactiveSpring(response: 0.18, dampingFraction: 0.84),
+            value: chromaticTarget
+        )
+        .animation(
+            reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.76),
+            value: chromaticLensActive
+        )
         .background {
             if let thumb = backgroundThumbFrame {
-                let isFrostedDrag = isPressing && !rendersRefractiveLensOverlay
                 restingThumb(height: thumb.height, isRaised: isFrostedDrag)
                     .frame(width: thumb.width, height: thumb.height)
-                    .scaleEffect(
-                        x: isFrostedDrag ? stretch.width : 1,
-                        y: isFrostedDrag ? stretch.height : 1
-                    )
                     .position(x: thumb.midX, y: thumb.midY)
-                    .opacity(overlayLensActive ? 0 : 1)
+                    .opacity(chromaticLensActive ? 0 : 1)
                     .animation(
                         reduceMotion
                             ? nil
@@ -311,37 +449,20 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
                                 : (isPressing ? nil : .snappy(duration: 0.26, extraBounce: 0.08))),
                         value: thumb
                     )
-                    .animation(
-                        reduceMotion ? nil : .interactiveSpring(response: 0.20, dampingFraction: 0.72),
-                        value: stretch
-                    )
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: overlayLensActive)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: chromaticLensActive)
             }
         }
-        .overlay {
-            if #available(macOS 26.0, *),
-               overlayLensActive,
-               let lens = draggedThumbFrame(
-                   horizontalExpansion: Self.lensHorizontalExpansion,
-                   verticalExpansion: Self.lensVerticalExpansion
-               )
-            {
-                liftedLens(height: lens.height, centerX: lens.midX)
-                    .frame(width: lens.width, height: lens.height)
-                    .scaleEffect(x: stretch.width, y: stretch.height)
-                    .position(x: lens.midX, y: lens.midY)
-                    .transition(.scale(scale: reduceMotion ? 1 : 0.92).combined(with: .opacity))
-                    .animation(
-                        reduceMotion ? nil : .interactiveSpring(response: 0.18, dampingFraction: 0.84),
-                        value: lens
-                    )
-                    .animation(
-                        reduceMotion ? nil : .interactiveSpring(response: 0.20, dampingFraction: 0.72),
-                        value: stretch
-                    )
+        .background {
+            trackBackground
+                .opacity(chromaticLensActive ? 0 : 1)
+        }
+        .background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { containerWidth = proxy.size.width }
+                    .onChange(of: proxy.size.width) { _, width in containerWidth = width }
             }
         }
-        .coordinateSpace(name: coordinateSpaceName)
         .onPreferenceChange(DraggableGlassSegmentFramesKey.self) { updated in
             if segmentFrames != updated {
                 segmentFrames = updated
@@ -354,6 +475,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
                 .onEnded(handleDragEnded),
             including: isEnabled ? .all : .subviews
         )
+        .coordinateSpace(name: coordinateSpaceName)
         .zIndex(isPressing ? 10 : 0)
         .accessibilityIdentifier(selectionID)
         .onChange(of: isEnabled) { _, enabled in
@@ -375,13 +497,13 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
     private func optionButton(_ option: Option, index: Int) -> some View {
         let isSelected = selection == option
         let isActive = activeIndex == index
-        let isUnderLens = isPressing && isActive
+        let isFrostedPress = isPressing && !usesChromaticLens && isActive
         let button = Button {
             select(option)
         } label: {
             optionContent(option, isActive)
-                .scaleEffect(!reduceMotion && isUnderLens ? 1.035 : 1)
-                .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: isUnderLens)
+                .scaleEffect(!reduceMotion && isFrostedPress ? 1.02 : 1)
+                .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: isFrostedPress)
                 .frame(maxWidth: fillsWidth ? .infinity : nil)
                 .contentShape(Rectangle())
                 .background {
@@ -501,102 +623,6 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
-    }
-
-    /// Elevated refractive Liquid Glass lens shown over options while pressed or dragged.
-    /// Layers Apple's native clear refraction lens with subtle prismatic chromatic dispersion along
-    /// the curved rim so optical color refraction remains visible even over neutral light surfaces.
-    @available(macOS 26.0, *)
-    @ViewBuilder
-    private func liftedLens(height: CGFloat, centerX: CGFloat) -> some View {
-        let shape = thumbShape(height: height)
-        let dark = colorScheme == .dark
-        let phaseAngle = Angle.degrees(Double(centerX) * 0.8)
-        let prismaticColors: [Color] = [
-            Color(red: 0.22, green: 0.78, blue: 1.00), // cyan
-            Color(red: 0.36, green: 0.56, blue: 1.00), // azure
-            Color(red: 0.70, green: 0.44, blue: 1.00), // iris violet
-            Color(red: 0.98, green: 0.42, blue: 0.76), // rose magenta
-            Color(red: 1.00, green: 0.74, blue: 0.28), // warm amber
-            Color(red: 0.24, green: 0.88, blue: 0.74), // aqua mint
-            Color(red: 0.22, green: 0.78, blue: 1.00), // wrap seamlessly
-        ]
-        ZStack {
-            Color.clear.glassEffect(.clear.interactive(!reduceMotion), in: shape)
-
-            // Soft interior convex glass sheen for optical depth.
-            shape.fill(
-                LinearGradient(
-                    stops: [
-                        .init(color: .white.opacity(dark ? 0.16 : 0.22), location: 0),
-                        .init(color: .clear, location: 0.42),
-                        .init(color: .white.opacity(dark ? 0.06 : 0.10), location: 1),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            )
-
-            // Chromatic RGB dispersion fringe along the curved bevel (cyan/violet/magenta/amber).
-            shape
-                .inset(by: 0.6)
-                .stroke(
-                    AngularGradient(
-                        colors: prismaticColors,
-                        center: .center,
-                        angle: phaseAngle
-                    ),
-                    lineWidth: 2.2
-                )
-                .blur(radius: 1.3)
-                .opacity(dark ? 0.58 : 0.48)
-                .clipShape(shape)
-
-            // Crisp prismatic rim caustic offset slightly opposite the soft dispersion halo.
-            shape
-                .strokeBorder(
-                    AngularGradient(
-                        colors: prismaticColors,
-                        center: .center,
-                        angle: phaseAngle + .degrees(145)
-                    ),
-                    lineWidth: 1.0
-                )
-                .opacity(dark ? 0.52 : 0.40)
-
-            // Horizontal chromatic edge separation (cool cyan leading arc, warm rose/amber trailing arc).
-            shape
-                .strokeBorder(
-                    LinearGradient(
-                        stops: [
-                            .init(color: Color(red: 0.18, green: 0.80, blue: 1.00).opacity(dark ? 0.55 : 0.44), location: 0),
-                            .init(color: .clear, location: 0.28),
-                            .init(color: .clear, location: 0.72),
-                            .init(color: Color(red: 1.00, green: 0.50, blue: 0.72).opacity(dark ? 0.50 : 0.38), location: 1),
-                        ],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    ),
-                    lineWidth: 1.15
-                )
-
-            // Top-lit white Fresnel specular highlight.
-            shape.strokeBorder(
-                LinearGradient(
-                    stops: [
-                        .init(color: .white.opacity(dark ? 0.62 : 0.92), location: 0),
-                        .init(color: .white.opacity(dark ? 0.10 : 0.18), location: 0.5),
-                        .init(color: .white.opacity(dark ? 0.32 : 0.68), location: 1),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ),
-                lineWidth: 0.85
-            )
-        }
-        .shadow(color: .black.opacity(dark ? 0.28 : 0.10), radius: 9, y: 3.5)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     private func handleDragChanged(_ value: DragGesture.Value) {

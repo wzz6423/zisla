@@ -150,4 +150,26 @@ struct DraggableGlassSelectorTests {
         #expect(abs(capped.width - 1.06) < 0.000_1)
         #expect(capped.height < 1)
     }
+
+    @Test
+    func chromaticLensShaderBundlesMetallibAndScalesOpticalParameters() {
+        #expect(DraggableGlassLensShader.isAvailable, "Compiled DraggableGlassLens.metallib must be present in ZislaKit bundle")
+
+        let resting = DraggableGlassLensShader.parameters(for: CGSize(width: 90, height: 38), cornerRadius: nil, lift: 0)
+        #expect(resting.bend == 0)
+        #expect(resting.split == 0)
+        #expect(resting.zoom == 1)
+        #expect(resting.radius == 19)
+
+        let liftedPill = DraggableGlassLensShader.parameters(for: CGSize(width: 90, height: 38), cornerRadius: nil, lift: 1)
+        #expect(liftedPill.depth > 10 && liftedPill.depth <= 18)
+        #expect(liftedPill.bend > 8)
+        #expect(liftedPill.split > 0.5)
+        #expect(abs(liftedPill.zoom - 1.06) < 0.000_1)
+
+        let liftedCard = DraggableGlassLensShader.parameters(for: CGSize(width: 180, height: 110), cornerRadius: 15, lift: 1)
+        #expect(liftedCard.radius == 15)
+        #expect(liftedCard.depth == 18)
+        #expect(abs(liftedCard.zoom - 1.03) < 0.000_1)
+    }
 }
