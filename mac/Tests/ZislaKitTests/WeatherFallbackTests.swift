@@ -880,20 +880,72 @@ struct WeatherFallbackTests {
         #expect(ForecastURLProtocol.requests.count == 2)
     }
 
+    private func metForecast(times: [String]) throws -> Data {
+        let payload = try JSONSerialization.jsonObject(with: Self.met) as! [String: Any]
+        var properties = payload["properties"] as! [String: Any]
+        let template = (properties["timeseries"] as! [[String: Any]])[0]
+        var data = template["data"] as! [String: Any]
+        properties["timeseries"] = times.enumerated().map { index, time in
+            data["instant"] = ["details": ["air_temperature": index]]
+            return ["time": time, "data": data]
+        }
+        return try JSONSerialization.data(withJSONObject: ["properties": properties])
+    }
+
+    @Test
+    func cachedMETForecastAdvancesAtTheHourAndSkipsInvalidTimes() async throws {
+        let firstHour = Date(timeIntervalSince1970: 1_793_872_800)
+        let secondHour = firstHour.addingTimeInterval(3600)
+        let clock = ForecastClock(secondHour.addingTimeInterval(-1))
+        let service = makeService(now: { clock.date })
+        let data = try metForecast(times: [
+            firstHour.ISO8601Format(), firstHour.ISO8601Format(), "invalid", secondHour.ISO8601Format(),
+        ])
+        ForecastURLProtocol.reset([.http(503, Data(), [:]), .http(200, data, ["Expires": "Thu, 05 Nov 2026 13:00:00 GMT"])])
+        let first = try await service.fetch(latitude: 51, longitude: 0, isoCountryCode: "GB")
+        #expect(first.fetchedAt == firstHour && first.temperature == 1)
+
+        clock.date = secondHour
+        ForecastURLProtocol.reset([.http(503, Data(), [:])])
+        let second = try await service.fetch(latitude: 51, longitude: 0, isoCountryCode: "GB")
+        #expect(second.fetchedAt == secondHour && second.temperature == 3)
+        #expect(ForecastURLProtocol.requests.count == 1)
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["ZISLA_WEATHER_PERFORMANCE"] == "1"))
+    func METCurrentHourAvoidsParsingTheWholeFutureForecast() throws {
+        let start = Date(timeIntervalSince1970: 1_793_872_800)
+        let hours = (0..<90).map { $0 < 60 ? $0 : 60 + ($0 - 60) * 6 }
+        let dates = hours.map { start.addingTimeInterval(TimeInterval($0 * 3600)) }
+        let data = try metForecast(times: dates.map { $0.ISO8601Format() })
+        func measure(_ date: Date) throws -> UInt64 {
+            let before = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+            for _ in 0..<8 {
+                let snapshot = try WeatherForecastDecoder.metNorway(data, coordinate: coordinate, locationName: nil, now: date)
+                #expect(snapshot.fetchedAt == date)
+            }
+            return (clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - before) / 8
+        }
+        let end = try #require(dates.last)
+        _ = try measure(start)
+        let samples = try (0..<5).map { _ in (try measure(start), try measure(end)) }
+        let firstCost = samples.map(\.0).sorted()[2]
+        let lastCost = samples.map(\.1).sorted()[2]
+        print("MET median CPU ns per decode: \(dates.count) entries, \(data.count) bytes, first hour \(firstCost), last hour \(lastCost)")
+        #expect(firstCost * 5 < lastCost * 4, "Reading the first hour should avoid parsing the remaining forecast times")
+    }
+
     @Test
     func METCurrentEntryTracksClockInsteadOfCachedFirstHour() throws {
         let now = Date(timeIntervalSince1970: 1793874600)
-        let old = String(decoding: Self.met, as: UTF8.self)
-        let object = try JSONSerialization.jsonObject(with: Data(old.utf8)) as! [String: Any]
-        var properties = object["properties"] as! [String: Any]
-        let first = (properties["timeseries"] as! [[String: Any]])[0]
-        var previous = first
-        previous["time"] = "2026-11-05T09:00:00Z"
-        properties["timeseries"] = [previous, first]
-        let data = try JSONSerialization.data(withJSONObject: ["properties": properties])
+        let data = try metForecast(times: ["2026-11-05T09:00:00Z", "2026-11-05T10:00:00Z"])
         let snapshot = try WeatherForecastDecoder.metNorway(data, coordinate: coordinate, locationName: "上海", now: now)
         #expect(snapshot.fetchedAt == now.addingTimeInterval(-1800))
-        for date in [now.addingTimeInterval(-3600), now.addingTimeInterval(3600)] {
+        let empty = try metForecast(times: [])
+        #expect(throws: WeatherServiceError.invalidResponse) {
+            _ = try WeatherForecastDecoder.metNorway(empty, coordinate: coordinate, locationName: nil, now: now)
+        }
+        for date in [now.addingTimeInterval(-3600), snapshot.expiresAt, now.addingTimeInterval(3600)] {
             do {
                 _ = try WeatherForecastDecoder.metNorway(Self.met, coordinate: coordinate, locationName: "上海", now: date)
                 Issue.record("Future or stale instant must fail")
