@@ -75,8 +75,14 @@ struct MediaProcessingAnimationTests {
             await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
         }
         let labels = accessibilityLabels(host).joined(separator: " ")
-        #expect(labels.contains(AppLocalization.text("加密 PDF")))
-        #expect(labels.contains(total > 0 ? AppLocalization.text("正在处理 %ld / %ld", 2, total) : AppLocalization.text("正在处理…")))
+        let localizedTitles = AppLanguage.allCases.map { AppLocalization.string("加密 PDF", language: $0) }
+        #expect(localizedTitles.contains { labels.contains($0) })
+        let localizedStatuses = AppLanguage.allCases.map { language in
+            total > 0
+                ? AppLocalization.format("正在处理 %ld / %ld", locale: language.locale, [2, total])
+                : AppLocalization.string("正在处理…", language: language)
+        }
+        #expect(localizedStatuses.contains { labels.contains($0) })
     }
 
     @Test
