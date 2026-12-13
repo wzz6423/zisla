@@ -149,6 +149,7 @@ const state: AnimationState = {
 
 let lastTime = performance.now();
 let animationFrame: number | null = null;
+let resizePending = false;
 const phaseTimings: Record<Phase, number> = {
   intro: PHASE_DURATION,
   1: PHASE_DURATION,
@@ -345,9 +346,15 @@ function stopAnimation() {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     stopAnimation();
-  } else if (state.isPlaying) {
-    lastTime = performance.now();
-    scheduleAnimation();
+  } else {
+    if (resizePending) {
+      renderer.render(scene, camera);
+      resizePending = false;
+    }
+    if (state.isPlaying) {
+      lastTime = performance.now();
+      scheduleAnimation();
+    }
   }
 });
 
@@ -363,6 +370,8 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  if (document.hidden) resizePending = true;
+  else renderer.render(scene, camera);
 });
 
 // Start
