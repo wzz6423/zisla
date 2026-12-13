@@ -1,6 +1,8 @@
 import AppKit
 import SwiftUI
 import Testing
+import ZislaCore
+import ZislaKit
 
 @testable import Zisla
 
@@ -8,38 +10,53 @@ import Testing
 @MainActor
 struct GlassChoiceTests {
     @Test
-    func islandPickerMapsDragLocationsInBothDirections() {
-        #expect(IslandOutlinedPicker<Int>.segmentIndex(forLocationX: 0, totalWidth: 240, optionCount: 3) == 0)
-        #expect(IslandOutlinedPicker<Int>.segmentIndex(forLocationX: 119, totalWidth: 240, optionCount: 3) == 1)
-        #expect(IslandOutlinedPicker<Int>.segmentIndex(forLocationX: 240, totalWidth: 240, optionCount: 3) == 2)
-        #expect(IslandOutlinedPicker<Int>.segmentIndex(forLocationX: -20, totalWidth: 240, optionCount: 3) == 0)
-        #expect(IslandOutlinedPicker<Int>.segmentIndex(forLocationX: 260, totalWidth: 240, optionCount: 3) == 2)
-        #expect(IslandOutlinedPicker<Int>.segmentIndex(
-            forLocationX: 0,
-            totalWidth: 240,
-            optionCount: 3,
-            layoutDirection: .rightToLeft
-        ) == 2)
-        #expect(IslandOutlinedPicker<Int>.segmentIndex(
-            forLocationX: 240,
-            totalWidth: 240,
-            optionCount: 3,
-            layoutDirection: .rightToLeft
-        ) == 0)
-        #expect(IslandOutlinedPicker<Int>.segmentIndex(forLocationX: 10, totalWidth: 0, optionCount: 3) == nil)
-        #expect(IslandOutlinedPicker<Int>.segmentIndex(forLocationX: 10, totalWidth: 240, optionCount: 0) == nil)
-        #expect(IslandOutlinedPicker<Int>.dragOffset(
-            forLocationX: 0, totalWidth: 234, segmentWidth: 76, layoutDirection: .leftToRight
-        ) == 0)
-        #expect(IslandOutlinedPicker<Int>.dragOffset(
-            forLocationX: 234, totalWidth: 234, segmentWidth: 76, layoutDirection: .leftToRight
-        ) == 158)
-        #expect(IslandOutlinedPicker<Int>.dragOffset(
-            forLocationX: 0, totalWidth: 234, segmentWidth: 76, layoutDirection: .rightToLeft
-        ) == 158)
-        #expect(IslandOutlinedPicker<Int>.dragOffset(
-            forLocationX: 234, totalWidth: 234, segmentWidth: 76, layoutDirection: .rightToLeft
-        ) == 0)
+    func islandPickerSizesCompactlyWithoutExcessWhitespace() {
+        let shortPicker = NSHostingView(rootView: IslandOutlinedPicker(
+            selection: .constant(0),
+            options: [0, 1],
+            title: { $0 == 0 ? "拟物" : "扁平" },
+            selectionID: "compact-short"
+        ).environment(\.locale, Locale(identifier: "zh-Hans")))
+        let longPicker = NSHostingView(rootView: IslandOutlinedPicker(
+            selection: .constant(0),
+            options: [0, 1],
+            title: { $0 == 0 ? "磨砂玻璃" : "Liquid Glass" },
+            selectionID: "compact-long"
+        ).environment(\.locale, Locale(identifier: "zh-Hans")))
+
+        // Short two-character options should stay snug rather than stretching to the old 220pt width.
+        #expect(shortPicker.fittingSize.width > 70)
+        #expect(shortPicker.fittingSize.width < 130)
+        // Longer labels naturally claim more width than short ones without hardcoded widths.
+        #expect(longPicker.fittingSize.width > shortPicker.fittingSize.width + 25)
+        #expect(longPicker.fittingSize.width < 190)
+
+        let keyboardPicker = NSHostingView(rootView: DraggableGlassSegmentedPicker(
+            selection: .constant(0),
+            options: [0, 1],
+            title: { $0 == 0 ? "今日" : "累计" },
+            selectionID: "compact-keyboard"
+        ))
+        #expect(keyboardPicker.fittingSize.width > 70)
+        #expect(keyboardPicker.fittingSize.width < 135)
+
+        // Inside a settings row whose description has `.layoutPriority(1)`, the intrinsic picker
+        // must keep its full natural width instead of collapsing.
+        let rowHost = NSHostingView(rootView: HStack(spacing: 10) {
+            Text("A long settings description that competes with the trailing selector for horizontal space")
+                .layoutPriority(1)
+            Spacer(minLength: 8)
+            IslandOutlinedPicker(
+                selection: .constant(0),
+                options: [0, 1],
+                title: { $0 == 0 ? "磨砂玻璃" : "Liquid Glass" },
+                selectionID: "row-intrinsic"
+            )
+        }
+        .frame(width: 380)
+        .environment(\.locale, Locale(identifier: "zh-Hans")))
+        rowHost.layoutSubtreeIfNeeded()
+        #expect(rowHost.fittingSize.width <= 380.5)
     }
 
     @Test(arguments: [false, true])
@@ -95,6 +112,44 @@ struct GlassChoiceTests {
         press(try #require(control("Disabled second", in: host)), action: action)
         await settle(host)
         #expect(state.disabledOption == 0)
+        #expect(!panel.isVisible && !panel.isKeyWindow)
+    }
+
+    @Test(arguments: [IslandVisualStyle.transparent, .frosted])
+    func islandPickerFollowsVisualStyleBetweenLiquidGlassAndFrosted(style: IslandVisualStyle) async {
+        let host = NSHostingView(rootView: IslandOutlinedPicker(
+            selection: .constant(0),
+            options: [0, 1],
+            title: { $0 == 0 ? "磨砂玻璃" : "Liquid Glass" },
+            selectionID: "visual-style-regression"
+        )
+        .environment(\.islandVisualStyle, style)
+        .environment(\._accessibilityReduceTransparency, false))
+        let panel = NSPanel(
+            contentRect: CGRect(x: -100_000, y: -100_000, width: 260, height: 80),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        defer { panel.contentView = nil; panel.close() }
+
+        await settle(host)
+        host.displayIfNeeded()
+        if #available(macOS 26.0, *) {
+            func hasLayerClass(_ substring: String, in view: NSView) -> Bool {
+                var stack = view.layer.map { [$0] } ?? []
+                while let layer = stack.popLast() {
+                    if NSStringFromClass(type(of: layer)).contains(substring) { return true }
+                    if let sublayers = layer.sublayers { stack.append(contentsOf: sublayers) }
+                }
+                return view.subviews.contains { hasLayerClass(substring, in: $0) }
+            }
+            let hasNativeGlass = hasLayerClass("CASDFLayer", in: host)
+            #expect(hasNativeGlass == (style == .transparent),
+                    "Frosted mode must not keep native Liquid Glass layers on selectors")
+        }
         #expect(!panel.isVisible && !panel.isKeyWindow)
     }
 
@@ -177,11 +232,11 @@ struct GlassChoiceTests {
             VStack {
                 IslandOutlinedPicker(
                     selection: $selection.option, options: [0, 1],
-                    title: { $0 == 0 ? "First" : "Second" }, selectionID: "enabled-picker", width: 240
+                    title: { $0 == 0 ? "First" : "Second" }, selectionID: "enabled-picker"
                 )
                 IslandOutlinedPicker(
                     selection: $selection.disabledOption, options: [0, 1],
-                    title: { $0 == 0 ? "Disabled first" : "Disabled second" }, selectionID: "disabled-picker", width: 240
+                    title: { $0 == 0 ? "Disabled first" : "Disabled second" }, selectionID: "disabled-picker"
                 )
                 .disabled(true)
             }

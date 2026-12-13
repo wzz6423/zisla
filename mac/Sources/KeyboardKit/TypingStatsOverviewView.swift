@@ -256,20 +256,15 @@ private struct TypingRecentTrendCard: View {
                     symbol: "waveform.path.ecg"
                 )
                 Spacer(minLength: 8)
-                Picker(
-                    AppLocalization.text("时间范围"),
+                DraggableGlassSegmentedPicker(
                     selection: Binding(
                         get: { selectedRange },
                         set: { onSelectRange($0) }
-                    )
-                ) {
-                    ForEach(TypingTimelineRange.allCases) { timelineRange in
-                        Text(timelineRange.rawValue).tag(timelineRange)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .frame(width: 196)
+                    ),
+                    options: Array(TypingTimelineRange.allCases),
+                    title: { $0.rawValue },
+                    selectionID: "typing-timeline-range-selection"
+                )
                 .help(AppLocalization.text("调整输入趋势与应用时间线的统计范围"))
                 .accessibilityLabel(L10n.tr("统计时间范围"))
             }

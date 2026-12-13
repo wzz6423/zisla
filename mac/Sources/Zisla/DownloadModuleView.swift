@@ -49,7 +49,6 @@ struct DownloadModuleView: View {
                         selectionID: "download-mode-selection",
                         symbol: { $0 == .video ? "film.fill" : "waveform" },
                         fontSize: 11,
-                        width: 140,
                         height: 28,
                         usesGlassSelection: false
                     )

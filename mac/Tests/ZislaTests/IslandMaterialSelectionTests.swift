@@ -18,22 +18,29 @@ struct IslandMaterialSelectionTests {
             .environment(\.locale, language.locale))
         let collapsed = NSHostingView(rootView: IslandNotchBackgroundPicker(selection: .constant(.liquidGlass))
             .environment(\.locale, language.locale))
-        let collapsedOptionWidth = (collapsed.fittingSize.width - 6 - 6) / 3
-        let expandedOptionWidth = (expanded.fittingSize.width - 6 - 3) / 2
-        for option in IslandNotchBackground.allCases {
-            let width = (AppLocalization.string(option.title, language: language) as NSString).size(withAttributes: [
+
+        let collapsedLabelSum = IslandNotchBackground.allCases.reduce(CGFloat(0)) { total, option in
+            total + (AppLocalization.string(option.title, language: language) as NSString).size(withAttributes: [
                 .font: NSFont.systemFont(ofSize: 9, weight: .semibold)
             ]).width
-            #expect(collapsedOptionWidth - width >= 20,
-                    "Collapsed material labels must have at least ten points on either side")
         }
-        for option in IslandVisualStyle.allCases {
-            let width = (AppLocalization.string(option.title, language: language) as NSString).size(withAttributes: [
+        let expandedLabelSum = IslandVisualStyle.allCases.reduce(CGFloat(0)) { total, option in
+            total + (AppLocalization.string(option.title, language: language) as NSString).size(withAttributes: [
                 .font: NSFont.systemFont(ofSize: 9, weight: .semibold)
             ]).width
-            #expect(expandedOptionWidth - width >= 20,
-                    "Expanded material labels must have at least ten points on either side")
         }
+
+        // Variable-width options must keep at least 10pt padding per side without adding bloated whitespace.
+        let collapsedPaddingPerOption = (collapsed.fittingSize.width - 6 - 4 - collapsedLabelSum) / 3
+        let expandedPaddingPerOption = (expanded.fittingSize.width - 6 - 2 - expandedLabelSum) / 2
+        #expect(collapsedPaddingPerOption >= 19,
+                "Collapsed material labels must keep comfortable horizontal padding in \(language.rawValue)")
+        #expect(collapsedPaddingPerOption <= 34,
+                "Collapsed material labels must not carry excessive blank whitespace in \(language.rawValue)")
+        #expect(expandedPaddingPerOption >= 19,
+                "Expanded material labels must keep comfortable horizontal padding in \(language.rawValue)")
+        #expect(expandedPaddingPerOption <= 34,
+                "Expanded material labels must not carry excessive blank whitespace in \(language.rawValue)")
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: Surface.allCases, [false, true])

@@ -671,57 +671,33 @@ struct ClipboardHistoryModuleView: View {
 /// The two states are visually distinct to avoid "Favorites" and "Temporary" looking the same.
 private struct ClipboardFilterSegmentedControl: View {
     @Binding var selection: ClipboardFilter
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.islandControlStyle) private var controlStyle
-    @Namespace private var selectionNamespace
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(ClipboardFilter.allCases) { filter in
-                let isActive = selection == filter
-                Button {
-                    guard selection != filter else { return }
-                    if reduceMotion {
-                        selection = filter
-                    } else {
-                        withAnimation(ZislaMotion.selection) {
-                            selection = filter
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        let icon = isActive ? filter.activeIcon : filter.icon
-                        Image(systemName: icon)
-                            .font(.system(size: 11, weight: .semibold))
-                            .skeuomorphicSymbolMotion(icon)
-                        Text(AppLocalization.text(filter.title))
-                    }
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(isActive ? .primary : .secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-                    .contentShape(Rectangle())
-                    .skeuomorphicHoverGroup()
-                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    .background {
-                        if isActive {
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(Color.fillCard)
-                                .shadow(color: Color.black.opacity(0.15), radius: 2, x: 0, y: 1)
-                                .matchedGeometryEffect(
-                                    id: "clipboard-filter-selection",
-                                    in: selectionNamespace
-                                )
-                        }
-                    }
-                }
-                .buttonStyle(PressableStyle(hoverScale: 1.025, pressedScale: 0.95))
-                .help(AppLocalization.text("只看%@", AppLocalization.text(filter.title)))
+        DraggableGlassSelector(
+            selection: $selection,
+            options: Array(ClipboardFilter.allCases),
+            selectionID: "clipboard-filter-selection",
+            trackStyle: .island,
+            keepsIntrinsicWidth: false,
+            usesGlassSelection: false,
+            accessibilityLabel: { AppLocalization.text($0.title) },
+            optionHelp: { AppLocalization.text("只看%@", AppLocalization.text($0.title)) }
+        ) { filter, isActive in
+            HStack(spacing: 4) {
+                let icon = isActive ? filter.activeIcon : filter.icon
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .semibold))
+                    .skeuomorphicSymbolMotion(icon)
+                Text(AppLocalization.text(filter.title))
+                    .fitsSingleLine()
             }
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(isActive ? .primary : .secondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .skeuomorphicHoverGroup()
         }
-        .padding(2)
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-        .animation(reduceMotion ? nil : ZislaMotion.selection, value: selection)
+        .frame(maxWidth: .infinity)
     }
 }
 

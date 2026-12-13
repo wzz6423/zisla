@@ -143,14 +143,13 @@ struct TypingStatsView: View {
             }
 
             HStack(spacing: 16) {
-                Picker(AppLocalization.text("统计页面"), selection: $selectedSection) {
-                    ForEach(TypingStatsSection.allCases) { section in
-                        Text(L10n.tr(section.rawValue)).tag(section)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .frame(width: 300)
+                DraggableGlassSegmentedPicker(
+                    selection: $selectedSection,
+                    options: Array(TypingStatsSection.allCases),
+                    title: { L10n.tr($0.rawValue) },
+                    selectionID: "typing-stats-section-selection"
+                )
+                .accessibilityLabel(AppLocalization.text("统计页面"))
 
                 Spacer()
 
