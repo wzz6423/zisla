@@ -664,12 +664,13 @@ public actor DownloadService {
         defer { reservedOutputURLs.remove(destinationURL) }
 
         try throwIfCancelled(taskID: taskID)
+        let muxOutputURL = taskTemporaryDirectory.appendingPathComponent("\(UUID().uuidString).mp4")
         let muxer = mediaMuxer
         let nativeMuxTask: Task<Void, Error> = Task {
             try await muxer.mux(
                 videoURL: video.fileURL,
                 audioURL: audio.fileURL,
-                outputURL: destinationURL
+                outputURL: muxOutputURL
             )
         }
         activeNativeMuxTasks[taskID] = nativeMuxTask
@@ -686,7 +687,6 @@ public actor DownloadService {
             }
             try throwIfCancelled(taskID: taskID)
         } catch {
-            try? FileManager.default.removeItem(at: destinationURL)
             if isCancelled(taskID: taskID) || error is CancellationError {
                 throw CancellationError()
             }
@@ -694,6 +694,11 @@ public actor DownloadService {
                 exitCode: 0,
                 diagnostic: AppLocalization.text("系统原生媒体封装失败：%@", error.localizedDescription)
             )
+        }
+        do {
+            try FileManager.default.moveItem(at: muxOutputURL, to: destinationURL)
+        } catch {
+            throw DownloadServiceError.cannotPrepareDirectory(error.localizedDescription)
         }
         return try validatedResult(
             taskID: taskID,
