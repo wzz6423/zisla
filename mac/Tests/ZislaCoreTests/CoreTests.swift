@@ -1637,14 +1637,14 @@ struct WeatherTests {
 
         #expect(response.current.temperature == 31.5)
         #expect(response.current.weatherCode == 2)
-        #expect(WeatherCondition(code: 2, isDay: true).summary == "多云")
+        #expect(WeatherCondition(code: 2, isDay: true).summary == AppLocalization.text("多云"))
         #expect(WeatherCondition(code: 2, isDay: true).symbolName == "cloud.sun.fill")
     }
 
     @Test
     func unknownWeatherCodeHasStableFallback() {
         let condition = WeatherCondition(code: 999, isDay: false)
-        #expect(condition.summary == "天气未知")
+        #expect(condition.summary == AppLocalization.text("天气未知"))
         #expect(condition.symbolName == "questionmark.circle")
     }
 }
