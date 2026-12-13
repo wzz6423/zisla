@@ -11,7 +11,6 @@ struct FirstLaunchOnboardingView: View {
     @State private var pageTransitionDirection: CGFloat = 1
     @State private var transitionAccentProgress: CGFloat = 1
     @State private var selectedFeatureCategory: OnboardingFeatureCategory = .all
-    @Namespace private var categorySelectionNamespace
 
     static let introductionWidth: CGFloat = 920
 
@@ -248,50 +247,29 @@ struct FirstLaunchOnboardingView: View {
 
     private var introductionCategoryBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(OnboardingFeatureCategory.allCases) { category in
-                    let isSelected = selectedFeatureCategory == category
-                    Button {
-                        if reduceMotion {
-                            selectedFeatureCategory = category
-                        } else {
-                            withAnimation(ZislaMotion.selection) {
-                                selectedFeatureCategory = category
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: category.symbol)
-                                .font(.system(size: 11, weight: .medium))
-                                .accessibilityHidden(true)
-                            AppLocalizedText(category.titleKey)
-                                .font(.subheadline.weight(isSelected ? .semibold : .medium))
-                        }
-                        .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 7)
-                        .background {
-                            if isSelected {
-                                SettingsSelectionGlass(
-                                    shape: Capsule(),
-                                    showsShadow: true,
-                                    selected: true,
-                                    glowColor: .accentColor
-                                )
-                                .matchedGeometryEffect(
-                                    id: "onboarding-feature-category-selection",
-                                    in: categorySelectionNamespace
-                                )
-                            }
-                        }
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(PressableStyle(hoverScale: 1.02, pressedScale: 0.97))
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                    .accessibilityIdentifier("onboarding-category-\(category.rawValue)")
+            DraggableGlassSelector(
+                selection: $selectedFeatureCategory,
+                options: Array(OnboardingFeatureCategory.allCases),
+                selectionID: "onboarding-feature-category-selection",
+                trackStyle: .none,
+                trackInset: 4,
+                spacing: 4,
+                glowColor: .accentColor,
+                accessibilityLabel: { AppLocalization.string($0.titleKey, locale: locale) },
+                optionAccessibilityIdentifier: { "onboarding-category-\($0.rawValue)" }
+            ) { category, isActive in
+                HStack(spacing: 6) {
+                    Image(systemName: category.symbol)
+                        .font(.system(size: 11, weight: .medium))
+                        .accessibilityHidden(true)
+                    AppLocalizedText(category.titleKey)
+                        .font(.subheadline.weight(isActive ? .semibold : .medium))
+                        .fitsSingleLine()
                 }
+                .foregroundStyle(isActive ? Color.primary : Color.secondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
             }
-            .padding(4)
             .background {
                 OnboardingLiquidGlassSurface(
                     shape: Capsule(),
@@ -299,6 +277,7 @@ struct FirstLaunchOnboardingView: View {
                     prominence: .track
                 )
             }
+            .padding(.vertical, 6)
         }
     }
 

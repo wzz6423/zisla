@@ -42,7 +42,8 @@ struct ImageWatermarkControls: View {
             IslandOutlinedPicker(
                 selection: $draft.type, options: [.text, .image],
                 title: { $0 == .text ? "文字水印" : "图片水印" },
-                selectionID: "watermark-content-type", fontSize: 12, width: 240
+                selectionID: "watermark-content-type", fontSize: 12,
+                keepsIntrinsicWidth: false
             )
             if draft.type == .text {
                 TextField(AppLocalization.text("水印文字"), text: Binding(get: { draft.text }, set: {
@@ -67,7 +68,8 @@ struct ImageWatermarkControls: View {
             IslandOutlinedPicker(
                 selection: $options.layout, options: ImageWatermarkLayout.allCases,
                 title: { $0.title },
-                selectionID: "watermark-layout", fontSize: 12, width: 240
+                selectionID: "watermark-layout", fontSize: 12,
+                keepsIntrinsicWidth: false
             )
             if options.layout == .single {
                 Picker(AppLocalization.text("水印位置"), selection: $options.position) {

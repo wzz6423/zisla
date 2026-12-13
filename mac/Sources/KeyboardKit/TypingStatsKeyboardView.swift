@@ -80,14 +80,13 @@ struct TypingStatsKeyboardView: View {
                         Spacer()
 
                         VStack(alignment: .trailing, spacing: 10) {
-                            Picker(AppLocalization.text("统计范围"), selection: $scope) {
-                                ForEach(TypingKeyCountScope.allCases) { scope in
-                                    Text(L10n.tr(scope.rawValue)).tag(scope)
-                                }
-                            }
-                            .labelsHidden()
-                            .pickerStyle(.segmented)
-                            .frame(width: 150)
+                            DraggableGlassSegmentedPicker(
+                                selection: $scope,
+                                options: Array(TypingKeyCountScope.allCases),
+                                title: { L10n.tr($0.rawValue) },
+                                selectionID: "typing-key-count-scope-selection"
+                            )
+                            .accessibilityLabel(AppLocalization.text("统计范围"))
 
                             heatLegend(scale: presentation.heatScale)
                         }
