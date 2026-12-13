@@ -360,22 +360,21 @@ public final class PomodoroService: ObservableObject {
 
     public func toggleCountdownGroup(_ members: [String]) {
         let date = now()
-        tick(at: date)
-        let includesPomodoro = members.contains("pomodoro") && engine.phase != .idle
-        let indices = countdowns.indices.filter { members.contains(countdowns[$0].id.uuidString) }
-        let pauses = includesPomodoro ? engine.phase == .running
-            : indices.first.map { countdowns[$0].engine.phase == .running } ?? false
-        if !pauses { requestNotificationAuthorizationIfNeeded() }
-        if includesPomodoro {
-            if pauses { engine.pause(at: date) }
-            else { engine.start(at: date) }
+        tick(at: date) { active in
+            let includesPomodoro = members.contains("pomodoro") && engine.phase != .idle
+            let indices = active.indices.filter { members.contains(active[$0].id.uuidString) }
+            let pauses = includesPomodoro ? engine.phase == .running
+                : indices.first.map { active[$0].engine.phase == .running } ?? false
+            if !pauses { requestNotificationAuthorizationIfNeeded() }
+            if includesPomodoro {
+                if pauses { engine.pause(at: date) }
+                else { engine.start(at: date) }
+            }
+            for index in indices {
+                if pauses { active[index].engine.pause(at: date) }
+                else { active[index].engine.start(at: date) }
+            }
         }
-        for index in indices {
-            if pauses { countdowns[index].engine.pause(at: date) }
-            else { countdowns[index].engine.start(at: date) }
-        }
-        synchronizeTimer()
-        refreshDisplay(at: date)
     }
 
     public func cancelCountdownGroup(_ members: [String]) {
@@ -557,34 +556,47 @@ public final class PomodoroService: ObservableObject {
         return center
     }
 
-    func tick(at date: Date? = nil) {
-        let completedMode = engine.mode
-        let completedDuration = engine.duration(for: completedMode)
+    func tick(at date: Date? = nil, updateCountdowns: (inout [CountdownTimer]) -> Void = { _ in }) {
         let date = date ?? now()
-        if engine.completeIfNeeded(at: date) {
+        let previous = engine
+        var next = previous
+        if next.completeIfNeeded(at: date) {
+            engine = next
             name = ""
-            if completedMode == .focus {
-                onDailyBriefingActivity?(.pomodoroCompleted, 1, completedDuration, date)
+            if previous.mode == .focus {
+                onDailyBriefingActivity?(.pomodoroCompleted, 1, previous.duration(for: .focus), date)
             }
-            notifyCompletion(of: completedMode)
+            notifyCompletion(of: previous.mode)
         }
-        let completed = countdowns.filter { $0.engine.phase == .running && $0.engine.remaining(at: date) <= 0 }
-        for countdown in completed {
-            countdowns.removeAll { $0.id == countdown.id }
-            notifyCountdownCompletion(countdown)
+        var completed: [CountdownTimer] = []
+        var active = countdowns
+        active.removeAll { countdown in
+            guard countdown.engine.phase == .running, countdown.engine.remaining(at: date) <= 0 else { return false }
+            completed.append(countdown)
+            return true
         }
+        updateCountdowns(&active)
+        let displayChanged = refreshDisplay(at: date, timers: active)
+        for countdown in completed { notifyCountdownCompletion(countdown) }
         synchronizeTimer()
-        refreshDisplay(at: date)
+        // Notice progress advances between whole seconds, even when the clocks stay unchanged.
+        if timer != nil && !displayChanged && engine == previous { objectWillChange.send() }
     }
 
-    func refreshDisplay(at date: Date? = nil) {
+    @discardableResult
+    func refreshDisplay(at date: Date? = nil, timers: [CountdownTimer]? = nil) -> Bool {
         let date = date ?? now()
         let clock = PomodoroEngine.formatMMSS(at: date, engine: engine)
-        if displayClock != clock { displayClock = clock }
-        for index in countdowns.indices {
-            let clock = PomodoroEngine.formatMMSS(at: date, engine: countdowns[index].engine)
-            if countdowns[index].displayClock != clock { countdowns[index].displayClock = clock }
+        let clockChanged = displayClock != clock
+        if clockChanged { displayClock = clock }
+        var updated = timers ?? countdowns
+        for index in updated.indices {
+            let clock = PomodoroEngine.formatMMSS(at: date, engine: updated[index].engine)
+            if updated[index].displayClock != clock { updated[index].displayClock = clock }
         }
+        guard updated != countdowns else { return clockChanged }
+        countdowns = updated
+        return true
     }
 
     private func requestNotificationAuthorizationIfNeeded() {

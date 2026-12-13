@@ -43,6 +43,12 @@
 
 **已修复：** 当前 [数据库裁剪](../mac/Sources/ZislaCore/AIStateDatabase.swift) 按 `timestamp DESC, position DESC` 排序；[回归测试](../mac/Tests/ZislaCoreTests/CoreTests.swift) 覆盖旧样本重扫后保留新用量。排查类似问题时先在隔离样本上确认是否触顶，再核对按本地日分组的行数；Apple 参考日期时间戳转换为 Unix 秒需要加 `978307200`。
 
+## zisla-pomodoro-batched-countdown-updates
+
+`PomodoroService.tick` 在局部数组中完成到期移除、组切换和显示文本更新，再发布完整的倒计时数组。活动计时器保留 250 毫秒周期；显示文本和 engine 未变时，服务发送 `objectWillChange` 以刷新进度，不写回未变化的 engine。
+
+[服务回归](../mac/Tests/ZislaKitTests/PomodoroEngineTests.swift)覆盖到期移除、组切换和一次一致数组发布。[用户行为回归](../mac/Tests/ZislaKitTests/PomodoroUserCareTests.swift)覆盖闲置、暂停、运行和独立计时器组合，并断言四分之一秒进度刷新和 engine 不重复发布。
+
 ## zisla-background-sound-test-flaky
 
 **2026-09 取证。** `startsAndStopsInstalledBackgroundSoundIfAvailable()` 实际启动音频，历史上在并行全量测试中触发 `player did not see an IO cycle`、进程 signal 6，单跑则能过。精确隔离该用例能判断是音频集成路径造成的失败；跳过不是修复，也不算全量通过。全局 `--no-parallel` 当时会卡在 Codex rollout 用例中，不宜作为替代。
