@@ -63,8 +63,13 @@ struct ClipboardHistoryStoreTests {
         store.flushPendingChanges()
     }
 
-    @Test(arguments: ["é", "Å", "가", "prefix\u{0}é"], [false, true])
+    @Test(arguments: ["é", "Å", "가", "prefix\u{0}é", " a\u{301}\u{323}\n"], [false, true])
     func canonicallyEquivalentCopiesKeepSeparateBytesAndPinsAcrossRestart(originalText: String, originalIsOnFirstPage: Bool) async throws {
+        func textBytes(_ item: ClipboardHistoryItem?) -> Data? {
+            guard case .text(let text) = item?.content else { return nil }
+            return Data(text.utf8)
+        }
+
         let directory = try makeDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let storageURL = directory.appendingPathComponent("clipboard-history.sqlite")
@@ -93,7 +98,7 @@ struct ClipboardHistoryStoreTests {
         #expect(store.record(.text(incomingText)))
         if originalIsOnFirstPage {
             #expect(store.items.count == 2, "Canonical equivalence must not overwrite a different UTF-8 payload")
-            #expect(store.items.first { $0.id == original.id }?.content.previewText.utf8.elementsEqual(originalText.utf8) == true)
+            #expect(textBytes(store.items.first { $0.id == original.id }) == Data(originalText.utf8))
             #expect(store.historyItems.first?.id == firstCopyID, "An exact byte-for-byte repeat must reuse its existing identity")
         }
         store.flushPendingChanges()
@@ -103,16 +108,46 @@ struct ClipboardHistoryStoreTests {
 
         #expect(restored.totalItemCount == seeded.count + 1)
         let preserved = try #require(restored.items.first { $0.id == original.id })
-        #expect(preserved.content.previewText.utf8.elementsEqual(originalText.utf8), "The original text bytes must survive a canonically equivalent copy")
+        #expect(textBytes(preserved) == Data(originalText.utf8), "The original text bytes must survive a canonically equivalent copy")
         #expect(preserved.isPinned)
         let incoming = try #require(restored.historyItems.first)
         #expect(incoming.id != original.id)
-        #expect(incoming.content.previewText.utf8.elementsEqual(incomingText.utf8))
+        #expect(textBytes(incoming) == Data(incomingText.utf8))
         #expect(restored.historyItems.count == 1, "Exact repeats must deduplicate without inheriting another representation's pin")
         if originalIsOnFirstPage { #expect(incoming.id == firstCopyID) }
         #expect(restored.pinnedItems.count == seeded.count)
         if !originalIsOnFirstPage { #expect(restored.items.contains(filler)) }
         #expect(restored.errorDescription == nil)
+    }
+
+    @Test
+    func longTextCopiesMatchThePersistedUTF8AfterAnEmbeddedNull() async throws {
+        let directory = try makeDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let storageURL = directory.appendingPathComponent("clipboard-history.sqlite")
+        let store = ClipboardHistoryStore(storageURL: storageURL, persistenceDelay: .seconds(60))
+        await store.waitUntilLoaded()
+        let prefix = String(repeating: "🙂", count: 16_384) + "\u{0}"
+        let text = prefix + "\u{fffd}"
+        // Swift repairs unpaired UTF-16 surrogates when producing the bytes stored in SQLite.
+        let units = Array(prefix.utf16) + [0xd800]
+        let bridged = NSString(characters: units, length: units.count) as String
+        #expect(bridged.utf8.elementsEqual(text.utf8))
+
+        #expect(!store.record(.text("")))
+        #expect(store.recordPinned(.text(prefix)))
+        #expect(store.record(.text(text)))
+        let id = try #require(store.historyItems.first?.id, "A matching prefix must not inherit the shorter entry's pin")
+        #expect(store.record(.text(bridged)))
+        #expect(store.historyItems.map(\.id) == [id], "Identical persisted bytes must reuse the existing entry")
+        store.flushPendingChanges()
+        #expect(store.errorDescription == nil)
+
+        let restored = ClipboardHistoryStore(storageURL: storageURL)
+        await restored.waitUntilLoaded()
+        #expect(restored.pinnedItems.map(\.content) == [.text(prefix)])
+        #expect(restored.historyItems.map(\.id) == [id])
+        #expect(restored.historyItems.first?.content == .text(text))
     }
 
     @Test

@@ -299,12 +299,7 @@ public final class ClipboardHistoryStore: ObservableObject {
         let now = persistenceCompatibleDate()
         let pageBoundary = items.last
         let item: ClipboardHistoryItem
-        let existingIndex = deduplicatingContent ? items.firstIndex(where: { existing in
-            if case .text(let previous) = existing.content, case .text(let incoming) = content {
-                return previous.utf8.elementsEqual(incoming.utf8)
-            }
-            return existing.content == content
-        }) : nil
+        let existingIndex = deduplicatingContent ? indexOfDuplicate(content) : nil
         if let index = existingIndex {
             var existing = items.remove(at: index)
             existing.content = content
@@ -337,6 +332,19 @@ public final class ClipboardHistoryStore: ObservableObject {
             schedulePendingPersistence(immediately: true)
         }
         return true
+    }
+
+    private func indexOfDuplicate(_ content: ClipboardHistoryContent) -> Int? {
+        guard case .text(var incoming) = content else {
+            return items.firstIndex { $0.content == content }
+        }
+        // Match SQLite's UTF-8 identity without iterating long shared prefixes byte by byte on the main actor.
+        return incoming.withUTF8 { bytes in
+            items.firstIndex { item in
+                guard case .text(var previous) = item.content else { return false }
+                return previous.withUTF8 { $0.count == bytes.count && memcmp($0.baseAddress, bytes.baseAddress, bytes.count) == 0 }
+            }
+        }
     }
 
     public func setPinned(id: UUID, isPinned: Bool) {
