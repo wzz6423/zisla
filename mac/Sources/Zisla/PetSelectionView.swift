@@ -30,7 +30,11 @@ struct PetSelectionView: View {
                 }
                 Spacer()
                 if !isFixed {
-                    Button { settings.petRandomPool = allSelected ? [] : nil } label: {
+                    Button {
+                        withAnimation(reduceMotion ? nil : ZislaMotion.selection) {
+                            settings.petRandomPool = allSelected ? [] : nil
+                        }
+                    } label: {
                         AppLocalizedText(allSelected ? "全不选" : "全选")
                     }
                     .disabled(!settings.petEnabled || availableIDs.isEmpty)
@@ -48,13 +52,15 @@ struct PetSelectionView: View {
                     ForEach(orderedEntries) { entry in
                         let selected = isFixed ? currentID == entry.id : selectedIDs.contains(entry.id)
                         Button {
-                            if isFixed {
-                                settings.petID = entry.id
-                            } else {
-                                var pool = selectedIDs
-                                if selected { pool.remove(entry.id) }
-                                else { pool.insert(entry.id) }
-                                settings.petRandomPool = pool == availableIDs ? nil : pool
+                            withAnimation(reduceMotion ? nil : ZislaMotion.selection) {
+                                if isFixed {
+                                    settings.petID = entry.id
+                                } else {
+                                    var pool = selectedIDs
+                                    if selected { pool.remove(entry.id) }
+                                    else { pool.insert(entry.id) }
+                                    settings.petRandomPool = pool == availableIDs ? nil : pool
+                                }
                             }
                         } label: {
                             VStack(spacing: 4) {
@@ -108,8 +114,6 @@ struct PetSelectionView: View {
                     }
                 }
                 .padding(4)
-                .animation(reduceMotion ? nil : ZislaMotion.selection, value: currentID)
-                .animation(reduceMotion ? nil : ZislaMotion.selection, value: selectedIDs)
             }
             .scrollIndicators(.visible)
             .thinScrollChrome(scrollerStyle: .legacy, autohidesScrollers: false, softensEdges: true)

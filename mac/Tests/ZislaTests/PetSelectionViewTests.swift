@@ -123,6 +123,79 @@ struct PetSelectionViewTests {
         #expect(abs(middleWidths[0] - middleWidths[1]) < 1, "Cards inside the viewport must retain their resting size")
     }
 
+    @Test(arguments: [PetSelectionMode.fixed, .randomRotation])
+    func catalogMutationsUpdateGridOrderWithoutAnimatingCardPositions(mode: PetSelectionMode) async throws {
+        let fixture = Fixture(reduceMotion: false)
+        defer { fixture.close() }
+        fixture.state.entries += (10..<22).map { Self.entry("builtin-\($0)", origin: .builtin) }
+        fixture.state.settings.petSelectionMode = mode
+        await fixture.layout()
+        let scroll = try #require(fixture.views().compactMap { $0 as? NSScrollView }.first)
+        scroll.tile()
+        await fixture.layout()
+        let previous = try fixture.frame("pet-select-builtin-9")
+
+        fixture.state.entries.append(Self.entry("custom-c", origin: .imported))
+        if mode == .fixed { fixture.state.settings.petID = "custom-c" }
+        await fixture.step()
+        let actual = try fixture.frame("pet-select-builtin-9")
+        let immediateImage = try fixture.snapshot()
+        await fixture.layout()
+        let expected = try fixture.frame("pet-select-builtin-9")
+        let settledImage = try fixture.snapshot()
+        let rowOneColOne = try fixture.frame("pet-select-custom-b")
+        let rowThreeColTwo = try fixture.frame("pet-select-builtin-10")
+
+        #expect(previous.midY < expected.midY && previous.midX > expected.midX,
+                "Adding an imported pet must wrap the last card of row 2 onto row 3 column 1")
+        #expect(abs(actual.midX - rowOneColOne.midX) < 1 && abs(actual.midY - rowThreeColTwo.midY) < 1,
+                "The wrapped row-2 card must land in row 3 column 1 immediately without drifting")
+        #expect(abs(actual.midX - expected.midX) < 1 && abs(actual.midY - expected.midY) < 1,
+                "The wrapped row-2 card must settle immediately at its new grid cell (actual=\(actual) expected=\(expected))")
+        #expect(try fixture.pixelDifferenceCount(immediateImage, settledImage, in: expected) < 20,
+                "The wrapped row-2 card must render at its final cell immediately without drifting")
+
+        fixture.state.entries.removeAll { $0.id == "custom-c" }
+        if mode == .fixed { fixture.state.settings.petID = "builtin-0" }
+        await fixture.step()
+        let restored = try fixture.frame("pet-select-builtin-9")
+        let restoredImage = try fixture.snapshot()
+        await fixture.layout()
+        let settledRestored = try fixture.frame("pet-select-builtin-9")
+        let settledRestoredImage = try fixture.snapshot()
+        let rowOneColSix = try fixture.frame("pet-select-builtin-3")
+        let rowTwoColFive = try fixture.frame("pet-select-builtin-8")
+        #expect(abs(restored.midX - rowOneColSix.midX) < 1 && abs(restored.midY - rowTwoColFive.midY) < 1,
+                "Removing an imported pet must return the card to row 2 column 6 immediately")
+        #expect(abs(restored.midX - settledRestored.midX) < 1 && abs(restored.midY - settledRestored.midY) < 1,
+                "Removing an imported pet must settle immediately without drifting")
+        #expect(try fixture.pixelDifferenceCount(restoredImage, settledRestoredImage, in: settledRestored) < 20,
+                "Removing an imported pet must render at row 2 column 6 immediately without drifting")
+    }
+
+    @Test(arguments: [false, true])
+    func cardSelectionAnimatesOnlyWhenReduceMotionIsOff(reduceMotion: Bool) async throws {
+        let fixture = Fixture(reduceMotion: reduceMotion)
+        defer { fixture.close() }
+        await fixture.layout()
+        fixture.state.observedAnimations.removeAll()
+
+        try fixture.press("pet-select-custom-a")
+        await fixture.layout()
+        #expect(fixture.state.settings.petID == "custom-a")
+        #expect(fixture.state.observedAnimations.contains(true) == !reduceMotion,
+                "Direct card selection must animate the glass highlight unless Reduce Motion is enabled")
+
+        fixture.state.settings.petSelectionMode = .randomRotation
+        await fixture.layout()
+        fixture.state.observedAnimations.removeAll()
+        try fixture.press("pet-toggle-all")
+        await fixture.layout()
+        #expect(fixture.state.settings.petRandomPool == [])
+        #expect(fixture.state.observedAnimations.contains(true) == !reduceMotion,
+                "Select All / Deselect All must respect Reduce Motion")
+    }
+
     @Test
     func emptyAndDisabledCatalogsKeepImportAndRemovalAvailable() async throws {
         let fixture = Fixture()
@@ -194,6 +267,7 @@ struct PetSelectionViewTests {
             + [PetSelectionViewTests.entry("custom-b", origin: .imported), PetSelectionViewTests.entry("custom-a", origin: .imported)]
         var imports = 0
         var removals: [String] = []
+        var observedAnimations: [Bool] = []
     }
 
     private struct Page: View {
@@ -213,6 +287,9 @@ struct PetSelectionViewTests {
                 .environment(\._accessibilityReduceTransparency, true)
                 .environment(\.colorScheme, colorScheme)
                 .tint(.blue)
+                .transaction { transaction in
+                    state.observedAnimations.append(transaction.animation != nil)
+                }
         }
     }
 
@@ -241,12 +318,18 @@ struct PetSelectionViewTests {
 
         func layout() async {
             for _ in 0..<8 {
-                host.layoutSubtreeIfNeeded()
-                host.displayIfNeeded()
-                await withCheckedContinuation { continuation in
-                    DispatchQueue.main.async { continuation.resume() }
-                }
+                await step()
             }
+        }
+
+        func step() async {
+            host.layoutSubtreeIfNeeded()
+            host.displayIfNeeded()
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+            host.layoutSubtreeIfNeeded()
+            host.displayIfNeeded()
         }
 
         func views() -> [NSView] {
@@ -272,6 +355,33 @@ struct PetSelectionViewTests {
         func frame(_ identifier: String) throws -> CGRect {
             let element = try #require(control(identifier) as? any NSAccessibilityElementProtocol)
             return host.convert(window.convertFromScreen(element.accessibilityFrame()), from: nil)
+        }
+
+        func snapshot() throws -> NSBitmapImageRep {
+            host.layoutSubtreeIfNeeded()
+            host.displayIfNeeded()
+            let image = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: image)
+            return image
+        }
+
+        func pixelDifferenceCount(_ lhs: NSBitmapImageRep, _ rhs: NSBitmapImageRep, in rect: CGRect) throws -> Int {
+            let scale = CGFloat(lhs.pixelsWide) / host.bounds.width
+            let xRange = max(0, Int(rect.minX * scale))..<min(lhs.pixelsWide, Int(rect.maxX * scale))
+            let yRange = max(0, Int(rect.minY * scale))..<min(lhs.pixelsHigh, Int(rect.maxY * scale))
+            var differences = 0
+            for y in yRange {
+                for x in xRange {
+                    let left = try #require(lhs.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+                    let right = try #require(rhs.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+                    let distance = abs(left.redComponent - right.redComponent)
+                        + abs(left.greenComponent - right.greenComponent)
+                        + abs(left.blueComponent - right.blueComponent)
+                        + abs(left.alphaComponent - right.alphaComponent)
+                    if distance > 0.04 { differences += 1 }
+                }
+            }
+            return differences
         }
 
         func label(_ identifier: String) throws -> String {
