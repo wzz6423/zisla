@@ -3134,6 +3134,7 @@ struct SettingsView: View {
                     spacing: 10,
                     fillsWidth: true,
                     keepsIntrinsicWidth: false,
+                    usesLiquidGlass: settingsStore.settings.islandVisualStyle == .transparent,
                     accessibilityLabel: { AppLocalization.string($0.menuTitle, locale: locale) }
                 ) { mode, _ in
                     appearanceButton(mode)

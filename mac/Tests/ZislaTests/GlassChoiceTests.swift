@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Testing
+import ZislaCore
 import ZislaKit
 
 @testable import Zisla
@@ -111,6 +112,44 @@ struct GlassChoiceTests {
         press(try #require(control("Disabled second", in: host)), action: action)
         await settle(host)
         #expect(state.disabledOption == 0)
+        #expect(!panel.isVisible && !panel.isKeyWindow)
+    }
+
+    @Test(arguments: [IslandVisualStyle.transparent, .frosted])
+    func islandPickerFollowsVisualStyleBetweenLiquidGlassAndFrosted(style: IslandVisualStyle) async {
+        let host = NSHostingView(rootView: IslandOutlinedPicker(
+            selection: .constant(0),
+            options: [0, 1],
+            title: { $0 == 0 ? "磨砂玻璃" : "Liquid Glass" },
+            selectionID: "visual-style-regression"
+        )
+        .environment(\.islandVisualStyle, style)
+        .environment(\._accessibilityReduceTransparency, false))
+        let panel = NSPanel(
+            contentRect: CGRect(x: -100_000, y: -100_000, width: 260, height: 80),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        defer { panel.contentView = nil; panel.close() }
+
+        await settle(host)
+        host.displayIfNeeded()
+        if #available(macOS 26.0, *) {
+            func hasLayerClass(_ substring: String, in view: NSView) -> Bool {
+                var stack = view.layer.map { [$0] } ?? []
+                while let layer = stack.popLast() {
+                    if NSStringFromClass(type(of: layer)).contains(substring) { return true }
+                    if let sublayers = layer.sublayers { stack.append(contentsOf: sublayers) }
+                }
+                return view.subviews.contains { hasLayerClass(substring, in: $0) }
+            }
+            let hasNativeGlass = hasLayerClass("CASDFLayer", in: host)
+            #expect(hasNativeGlass == (style == .transparent),
+                    "Frosted mode must not keep native Liquid Glass layers on selectors")
+        }
         #expect(!panel.isVisible && !panel.isKeyWindow)
     }
 

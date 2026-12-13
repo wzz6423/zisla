@@ -355,6 +355,7 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
     var keepsIntrinsicWidth = true
     var usesGlassSelection = true
     var optionAccessibilityIdentifier: ((Option) -> String)? = nil
+    @Environment(\.islandVisualStyle) private var visualStyle
 
     init(
         selection: Binding<Option>,
@@ -390,6 +391,7 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
             trackStyle: usesGlassSelection ? .capsule : .island,
             keepsIntrinsicWidth: keepsIntrinsicWidth,
             usesGlassSelection: usesGlassSelection,
+            usesLiquidGlass: visualStyle == .transparent,
             accessibilityLabel: title,
             optionAccessibilityIdentifier: optionAccessibilityIdentifier
         ) { option, isActive in
