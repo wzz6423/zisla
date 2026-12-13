@@ -2,109 +2,106 @@ import SwiftUI
 import ZislaCore
 import ZislaKit
 
-struct PetSelectionDraft {
-    let mode: PetSelectionMode
-    let availableIDs: Set<String>
-    var selectedIDs: Set<String>
-    var previewID: String?
-
-    init(settings: FeatureSettings, availableIDs: [String], currentID: String?) {
-        mode = settings.petSelectionMode
-        self.availableIDs = Set(availableIDs)
-        selectedIDs = settings.petRandomPool.map { $0.intersection(availableIDs) } ?? self.availableIDs
-        previewID = currentID ?? availableIDs.first
-    }
-
-    var canApply: Bool {
-        switch mode {
-        case .fixed: previewID != nil
-        case .randomRotation: !selectedIDs.isEmpty
-        }
-    }
-
-    func apply(to settings: inout FeatureSettings) {
-        switch mode {
-        case .fixed:
-            if let previewID { settings.petID = previewID }
-        case .randomRotation:
-            guard !selectedIDs.isEmpty else { return }
-            settings.petRandomPool = selectedIDs == availableIDs ? nil : selectedIDs
-        }
-    }
-}
-
 struct PetSelectionView: View {
     let entries: [PetLibrary.Entry]
+    @Binding var settings: FeatureSettings
+    let currentID: String?
     let displayLabel: (PetLibrary.Entry) -> String
-    @Binding private var settings: FeatureSettings
-    @State private var draft: PetSelectionDraft
-    @Environment(\.dismiss) private var dismiss
-
-    init(entries: [PetLibrary.Entry], settings: Binding<FeatureSettings>, currentID: String?,
-         displayLabel: @escaping (PetLibrary.Entry) -> String) {
-        self.entries = entries
-        self.displayLabel = displayLabel
-        _settings = settings
-        _draft = State(initialValue: PetSelectionDraft(settings: settings.wrappedValue,
-                                                       availableIDs: entries.map(\.id), currentID: currentID))
-    }
+    let onImport: () -> Void
+    let onRemove: (PetLibrary.Entry) -> Void
+    @Environment(\.locale) private var locale
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            AppLocalizedText(draft.mode == .randomRotation ? "随机范围" : "选择宠物")
-                .font(.headline)
-            HStack(spacing: 16) {
-                List(entries, selection: $draft.previewID) { entry in
-                    HStack {
-                        if draft.mode == .randomRotation {
-                            Toggle(displayLabel(entry), isOn: Binding(
-                                get: { draft.selectedIDs.contains(entry.id) },
-                                set: { included in
-                                    if included { draft.selectedIDs.insert(entry.id) }
-                                    else { draft.selectedIDs.remove(entry.id) }
-                                }
-                            ))
-                            .toggleStyle(GlassCheckboxStyle(iconOnly: true))
-                            .labelsHidden()
-                        } else {
-                            GlassChoiceMark(kind: .radio, selected: draft.previewID == entry.id)
-                        }
-                        Text(displayLabel(entry))
-                        Spacer()
-                    }
-                    .contentShape(Rectangle())
-                    .tag(entry.id)
-                }
-                .listStyle(.inset)
-                if let entry = entries.first(where: { $0.id == draft.previewID }) {
-                    VStack(spacing: 10) {
-                        PetPreviewView(petID: entry.id, size: CGSize(width: 112, height: 112))
-                        Text(displayLabel(entry))
-                            .multilineTextAlignment(.center)
-                    }
-                    .frame(width: 140)
-                }
-            }
-            .frame(height: 248)
+        let isFixed = settings.petSelectionMode == .fixed
+        let availableIDs = Set(entries.map(\.id))
+        let selectedIDs = settings.petRandomPool.map { $0.intersection(availableIDs) } ?? availableIDs
+        let orderedEntries = entries.filter { $0.origin == .imported } + entries.filter { $0.origin == .builtin }
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
-                if draft.mode == .randomRotation {
-                    Button(AppLocalization.text("全选")) { draft.selectedIDs = draft.availableIDs }
-                        .disabled(draft.selectedIDs == draft.availableIDs)
-                    Button(AppLocalization.text("取消全选")) { draft.selectedIDs.removeAll() }
-                        .disabled(draft.selectedIDs.isEmpty)
+                AppLocalizedText(isFixed ? "选择宠物" : "随机范围")
+                    .font(.system(size: 12, weight: .medium))
+                if !isFixed {
+                    AppLocalizedFormatText("已选择 %ld 个项目", selectedIDs.count)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(AppLocalization.text("取消")) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button(AppLocalization.text("完成")) {
-                    draft.apply(to: &settings)
-                    dismiss()
+                if !isFixed {
+                    Button { settings.petRandomPool = nil } label: { AppLocalizedText("全选") }
+                        .disabled(!settings.petEnabled || selectedIDs == availableIDs)
                 }
-                .keyboardShortcut(.defaultAction)
-                .disabled(!draft.canApply)
+                Button(action: onImport) {
+                    Label { AppLocalizedText("导入宠物") } icon: { Image(systemName: "plus") }
+                }
+                .accessibilityIdentifier("pet-import")
+                .help(AppLocalization.string("支持图片和视频，动画最长 30 秒，文件最大 100 MB。", locale: locale))
+                .settingsSearchAnchor(SettingsSearchAnchor.row(AppLocalization.string("导入宠物", locale: locale)))
             }
+            ScrollView(.vertical) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
+                    ForEach(orderedEntries) { entry in
+                        let selected = isFixed ? currentID == entry.id : selectedIDs.contains(entry.id)
+                        Button {
+                            if isFixed {
+                                settings.petID = entry.id
+                            } else {
+                                var pool = selectedIDs
+                                if selected { pool.remove(entry.id) }
+                                else { pool.insert(entry.id) }
+                                settings.petRandomPool = pool == availableIDs ? nil : pool
+                            }
+                        } label: {
+                            VStack(spacing: 4) {
+                                PetPreviewView(petID: entry.id, size: CGSize(width: 44, height: 44))
+                                Text(displayLabel(entry))
+                                    .font(.system(size: 10))
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.center)
+                                    .frame(height: 26, alignment: .top)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(8)
+                            .background(Color.accentColor.opacity(selected ? 0.12 : 0.03),
+                                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(alignment: .topLeading) {
+                                GlassChoiceMark(kind: isFixed ? .radio : .checkbox, selected: selected)
+                                    .controlSize(.mini)
+                                    .padding(5)
+                            }
+                            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!settings.petEnabled || (!isFixed && selectedIDs == [entry.id]))
+                        .accessibilityLabel(displayLabel(entry))
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        .accessibilityIdentifier("pet-select-\(entry.id)")
+                        .help(displayLabel(entry))
+                        .overlay(alignment: .topTrailing) {
+                            if entry.origin == .imported {
+                                Button(role: .destructive) { onRemove(entry) } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .symbolRenderingMode(.palette)
+                                        .foregroundStyle(.secondary, .background)
+                                        .font(.system(size: 14))
+                                        .padding(5)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(AppLocalization.string("移除", locale: locale))
+                                .accessibilityValue(displayLabel(entry))
+                                .accessibilityIdentifier("pet-remove-\(entry.id)")
+                                .help(AppLocalization.string("移除", locale: locale))
+                            }
+                        }
+                    }
+                }
+                .padding(4)
+            }
+            .scrollIndicators(.visible)
+            .thinScrollChrome(scrollerStyle: .overlay)
+            .frame(height: 300)
         }
-        .padding(20)
-        .frame(width: 500)
+        .padding(.vertical, 10)
+        .settingsSearchAnchor(SettingsSearchAnchor.row(AppLocalization.string("随机范围", locale: locale)))
     }
 }
