@@ -41,11 +41,26 @@ struct AIStateMonitorActivityDetectorTests {
     @Test @MainActor
     func availableProvidersUseOnlyConfiguredFilesystemRootsAndAppPaths() {
         let home = URL(fileURLWithPath: "/fixtures/home")
-        let existing = Set([home.appendingPathComponent(".codex").path, "/Applications/Claude.app"])
-        let providers = AIStateMonitor.locallyAvailableProviders(home: home, environment: [:]) {
+        let existing = Set([home.appendingPathComponent(".codex").path, "/Applications/Claude.app",
+                            home.appendingPathComponent("Library/Application Support/Zed").path])
+        let providers = AIStateMonitor.locallyAvailableProviders(home: home, environment: [:], fileExists: {
             existing.contains($0)
-        }
+        }, executableExists: { $0.lastPathComponent == "codex" })
         #expect(providers == [.codex, .claude])
+    }
+
+    @Test @MainActor
+    func installedProviderDetectionIgnoresStaleHomesAndFindsUserApplicationsAndCLIs() {
+        let home = URL(fileURLWithPath: "/fixtures/home")
+        let applications = Set([home.appendingPathComponent("Applications/WorkBuddy AI.app").path,
+                                "/Applications/QoderWork CN.app", "/Applications/Code.app",
+                                home.appendingPathComponent("Library/Application Support/Code/User/globalStorage/github.copilot-chat").path])
+        let providers = AIStateMonitor.locallyAvailableProviders(home: home, environment: ["PATH": "/fixtures/bin", "CODEX_HOME": "/fixtures/old-codex"],
+                                                                 fileExists: { applications.contains($0) || $0 == "/fixtures/old-codex" },
+                                                                 executableExists: { $0.path == "/fixtures/bin/kimi" })
+        #expect(providers == [.workbuddyAI, .coder, .copilot, .kimi])
+        #expect(AIStateMonitor.locallyAvailableProviders(home: home, environment: [:], fileExists: { _ in false },
+                                                         executableExists: { _ in false }).isEmpty)
     }
 
     @Test @MainActor

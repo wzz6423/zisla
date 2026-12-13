@@ -6,15 +6,15 @@ import ZislaCore
 
 struct AutomaticPowerModeSettingsTests {
     @Test
-    func automaticPowerToggleIsNestedUnderTheSystemMonitorFeature() throws {
+    func automaticPowerToggleLivesOnTheSystemMonitorSettingsPage() throws {
         let source = try Self.settingsSource()
         let start = try #require(source.range(of: #"featureToggle("系统状态与清理""#))
         let end = try #require(source.range(of: #"featureToggle("键盘音效""#, range: start.upperBound..<source.endIndex))
         let rows = String(source[start.lowerBound..<end.lowerBound])
-        let expression = try NSRegularExpression(
-            pattern: #"featureToggle\(\s*"自动切换电源模式",\s*detail: "",\s*symbol: "[^"]+",\s*keyPath: \\.automaticPowerModeEnabled,\s*isNested: true\s*\)\s*\.disabled\(!model.settingsStore.settings.systemMonitorEnabled\)"#
-        )
-        #expect(expression.numberOfMatches(in: rows, range: NSRange(rows.startIndex..., in: rows)) == 1)
+        #expect(!rows.contains("automaticPowerModeEnabled"))
+        let pageStart = try #require(source.range(of: "private var scheduledCleanupContent:"))
+        let pageEnd = try #require(source.range(of: #"settingsGroup("清理")"#, range: pageStart.upperBound..<source.endIndex))
+        #expect(source[pageStart.lowerBound..<pageEnd.lowerBound].contains("keyPath: \\.automaticPowerModeEnabled"))
         #expect(!rows.contains("插电默认模式"))
         #expect(!rows.contains("脱电默认模式"))
     }
@@ -26,9 +26,10 @@ struct AutomaticPowerModeSettingsTests {
         let end = try #require(source.range(of: #"settingsGroup("清理")"#, range: start.upperBound..<source.endIndex))
         let rows = String(source[start.lowerBound..<end.lowerBound])
         let visibility = try NSRegularExpression(
-            pattern: #"if settingsStore.settings.systemMonitorEnabled && settingsStore.settings.automaticPowerModeEnabled \{\s*settingsGroup\("电源模式"\)"#
+            pattern: #"if settingsStore.settings.systemMonitorEnabled \{\s*settingsGroup\("电源模式"\)"#
         )
         #expect(visibility.numberOfMatches(in: rows, range: NSRange(rows.startIndex..., in: rows)) == 1)
+        #expect(rows.contains("if settingsStore.settings.automaticPowerModeEnabled"))
         #expect(rows.contains("settingsStore.settings.powerAdapterDefaultMode = $0"))
         #expect(rows.contains("settingsStore.settings.batteryDefaultMode = $0"))
         #expect(rows.components(separatedBy: "ForEach(BatteryPowerMode.allCases").count == 3)
@@ -45,12 +46,12 @@ struct AutomaticPowerModeSettingsTests {
         let settings = FeatureSettings(systemMonitorEnabled: enabled.0, automaticPowerModeEnabled: enabled.1)
         let controlsVisible = enabled.0 && enabled.1
         #expect(SettingsSection.scheduledCleanup.isVisible(settings: settings))
-        for (key, section) in [("自动切换电源模式", SettingsSection.features),
+        for (key, section) in [("自动切换电源模式", SettingsSection.scheduledCleanup),
                                ("插电默认模式", .scheduledCleanup), ("脱电默认模式", .scheduledCleanup),
                                ("20%及以下固定省电", .scheduledCleanup)] {
             let query = AppLocalization.string(key, locale: language.locale)
             let matches = SettingsSearchIndex.results(for: query, settings: settings, locale: language.locale)
-            if section == .features || controlsVisible {
+            if key == "自动切换电源模式" ? enabled.0 : controlsVisible {
                 #expect(matches.first?.section == section)
                 #expect(matches.first?.anchor == .row(key))
             } else {
