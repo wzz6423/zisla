@@ -4184,5 +4184,4 @@
 "打码类别" = "Categories";
 "正在查找敏感内容" = "Finding sensitive content";
 "未找到匹配内容" = "No matching content found";
-"已遮盖 %ld 项内容" = "Redacted %ld matches";
 "智能打码失败：%@" = "Smart redaction failed: %@";

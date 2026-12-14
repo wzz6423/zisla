@@ -169,10 +169,8 @@ struct ScreenshotEditorTests {
         #expect(ScreenshotToolbarLayout.viewportWidth(availableWidth: 2_000) == expectedWidth)
         #expect(ScreenshotToolbarLayout.viewportWidth(availableWidth: 1_200) == 1176)
         #expect(ScreenshotToolbarLayout.controlWidth <= 60)
-        #expect(ScreenshotToolbarLayout.hdrButtonWidth < ScreenshotToolbarLayout.controlWidth)
-        #expect(ScreenshotToolbarLayout.contentWidth(forControlCount: 3, compactControlCount: 1)
-            == ScreenshotToolbarLayout.contentWidth(forControlCount: 3)
-            - ScreenshotToolbarLayout.controlWidth + ScreenshotToolbarLayout.hdrButtonWidth)
+        #expect(ScreenshotToolbarLayout.contentWidth(forControlCount: ScreenshotToolbarLayout.controlCount + 1)
+            == expectedWidth + ScreenshotToolbarLayout.controlWidth + ScreenshotToolbarLayout.spacing)
         #expect(ScreenshotToolbarLayout.height <= 38)
 
         let clamped = ScreenshotToolbarLayout.clampedCenter(
@@ -234,7 +232,7 @@ struct ScreenshotEditorTests {
         #expect(Set(marks.map(\.id)).count == 2)
         #expect(marks.allSatisfy { $0.kind == .mosaic && $0.obscureEffect == .pixelate && $0.obscureStrength == 9 })
         #expect(marks.allSatisfy { $0.relativeOutlineRows == nil && $0.obscureBlurStrength == 0 })
-        #expect(model.statusMessage == AppLocalization.text("已遮盖 %ld 项内容", regions.count))
+        #expect(model.statusMessage == nil)
         #expect(model.canUndo && !model.canRedo)
         model.undo()
         #expect(model.annotations.isEmpty && model.canRedo)
@@ -242,11 +240,13 @@ struct ScreenshotEditorTests {
         model.redo()
         #expect(model.annotations == marks)
         #expect(model.isSmartRedactionEnabled)
+        #expect(model.statusMessage == nil)
         var moved = try #require(marks.first)
         moved.rect.origin.x += 10
         model.update(moved)
         model.setRedactionCategory(.email, enabled: false)
         #expect(model.annotations == [marks[1]])
+        #expect(model.statusMessage == nil)
         model.undo()
         #expect(model.smartRedactionCategories.contains(.email))
         #expect(model.annotations == [moved, marks[1]])
@@ -260,6 +260,7 @@ struct ScreenshotEditorTests {
         model.setRedactionCategory(.email, enabled: true)
         #expect(model.annotations.last?.obscureStrength == 10)
         model.remove(id: moved.id)
+        #expect(model.statusMessage == nil)
         model.selectObscureShape(.brush)
         var remainingMark = marks[1]
         remainingMark.obscureStrength = 10
@@ -269,7 +270,7 @@ struct ScreenshotEditorTests {
         model.selectObscureShape(nil)
         #expect(model.isSmartRedactionEnabled && !model.isRecognizing)
         #expect(model.annotations == [remainingMark])
-        #expect(model.statusMessage == AppLocalization.text("已遮盖 %ld 项内容", 1))
+        #expect(model.statusMessage == nil)
     }
 
     @Test
@@ -437,6 +438,7 @@ struct ScreenshotEditorTests {
         let task = try #require(model.redactSensitiveContent { _, _, _, _ in await gate.detect().map { .init(category: .email, rect: $0) } })
         await gate.waitUntilStarted()
 
+        #expect(model.statusMessage == AppLocalization.text("正在查找敏感内容"))
         #expect(model.redactSensitiveContent { _, _, _, _ in [] } == nil)
         if action == "brush" {
             model.selectObscureShape(.brush)

@@ -1674,13 +1674,6 @@ final class ScreenshotEditorModel: ObservableObject {
             annotations.removeAll { $0.redactionCategory == category }
         }
         if annotations.count != previousCount { refreshMosaicPreview() }
-        updateRedactionStatus()
-    }
-
-    private func updateRedactionStatus() {
-        let count = annotations.count { $0.redactionCategory != nil }
-        statusMessage = count == 0 && redaction.hidden.isEmpty
-            ? AppLocalization.text("未找到匹配内容") : AppLocalization.text("已遮盖 %ld 项内容", count)
     }
 
     func applySmartRedactionStyle() {
@@ -1710,7 +1703,6 @@ final class ScreenshotEditorModel: ObservableObject {
         guard !isRecognizing else { return nil }
         if annotations.contains(where: { $0.redactionCategory != nil }) || !redaction.hidden.isEmpty {
             redaction.isEnabled = true
-            updateRedactionStatus()
             return nil
         }
         guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
@@ -1752,7 +1744,7 @@ final class ScreenshotEditorModel: ObservableObject {
                 }
                 annotations.append(contentsOf: marks)
                 refreshMosaicPreview()
-                updateRedactionStatus()
+                statusMessage = nil
             } catch is CancellationError {
                 if isCurrentRecognition(operation) { statusMessage = nil }
                 return
@@ -1954,7 +1946,6 @@ final class ScreenshotEditorModel: ObservableObject {
         if saveUndo { saveUndoPoint() }
         annotations.removeAll { $0.id == id }
         if removed.kind == .mosaic { refreshMosaicPreview() }
-        if removed.redactionCategory != nil { updateRedactionStatus() }
     }
 
     func numberAnnotation(at point: CGPoint) -> ScreenshotAnnotation {
@@ -2552,13 +2543,10 @@ final class ScreenshotEditorModel: ObservableObject {
     }
 
     private func restore(_ snapshot: Snapshot) {
-        let wasRedacting = redaction.isEnabled
         if image !== snapshot.image { image = snapshot.image }
         sdrImage = snapshot.sdrImage
         annotations = snapshot.annotations
         redaction = snapshot.redaction
-        if redaction.isEnabled { updateRedactionStatus() }
-        else if wasRedacting { statusMessage = nil }
         nextNumber = snapshot.nextNumber
         hasExtractedImage = snapshot.hasExtractedImage
         cornerRadius = snapshot.cornerRadius
@@ -3328,7 +3316,6 @@ enum ScreenshotToolbarLayout {
     /// the viewport and clip tools away. Those languages drop to icons only —
     /// every button already carries the full wording in `.help`.
     static var controlWidth: CGFloat { showsControlTitles ? 60 : 34 }
-    static let hdrButtonWidth: CGFloat = 32
     static let controlHeight: CGFloat = 28
     static let dragHandleWidth: CGFloat = 28
     static let dragHandleColumns = 2
@@ -3349,15 +3336,12 @@ enum ScreenshotToolbarLayout {
     static func contentWidth(
         forControlCount count: Int,
         statusMessage: String? = nil,
-        includesDragHandle: Bool = true,
-        compactControlCount: Int = 0
+        includesDragHandle: Bool = true
     ) -> CGFloat {
-        let compactCount = min(max(0, compactControlCount), count)
         let itemCount = (includesDragHandle ? 1 : 0) + count + (statusMessage == nil ? 0 : 1)
         return horizontalPadding * 2
             + (includesDragHandle ? dragHandleWidth : 0)
-            + CGFloat(count - compactCount) * controlWidth
-            + CGFloat(compactCount) * hdrButtonWidth
+            + CGFloat(count) * controlWidth
             + (statusMessage.map(statusWidth(for:)) ?? 0)
             + CGFloat(max(0, itemCount - 1)) * spacing
     }
@@ -3371,13 +3355,11 @@ enum ScreenshotToolbarLayout {
     static func viewportWidth(
         availableWidth: CGFloat,
         controlCount: Int = controlCount,
-        statusMessage: String? = nil,
-        compactControlCount: Int = 0
+        statusMessage: String? = nil
     ) -> CGFloat {
         min(contentWidth(
             forControlCount: controlCount,
-            statusMessage: statusMessage,
-            compactControlCount: compactControlCount
+            statusMessage: statusMessage
         ), max(0, availableWidth - 24))
     }
 
@@ -4070,8 +4052,7 @@ struct ScreenshotEditorView: View {
                 width: ScreenshotToolbarLayout.viewportWidth(
                     availableWidth: proxy.size.width,
                     controlCount: toolbarControlCount,
-                    statusMessage: model.statusMessage,
-                    compactControlCount: model.canPreserveHDR ? 1 : 0
+                    statusMessage: model.statusMessage
                 ),
                 height: ScreenshotToolbarLayout.height
             )
@@ -5195,8 +5176,7 @@ struct ScreenshotEditorView: View {
         let contentWidth = ScreenshotToolbarLayout.contentWidth(
             forControlCount: toolbarControlCount,
             statusMessage: model.statusMessage,
-            includesDragHandle: showsDragHandle,
-            compactControlCount: model.canPreserveHDR ? 1 : 0
+            includesDragHandle: showsDragHandle
         )
         // Separate trailing actions only when the docked bar has enough slack for Spacer plus one HStack gap.
         let splitsTrailingActions = !isFloating
@@ -5678,98 +5658,102 @@ struct ScreenshotEditorView: View {
             get: { activeToolMenuID == .mosaic },
             set: { if !$0 { activeToolMenuID = nil } }
         ), arrowEdge: popoverEdge) {
-            HStack(spacing: 10) {
-                IslandOutlinedPicker(
-                    selection: Binding<ScreenshotObscureShape?>(
-                        get: { model.isSmartRedactionEnabled ? nil : model.obscureShape },
-                        set: { shape in
-                            selectTool(.mosaic)
-                            selectionState.deselect()
-                            model.selectObscureShape(shape)
-                        }
-                    ),
-                    options: [.rectangle, .brush, nil],
-                    title: { AppLocalization.text($0?.title ?? "智能打码") },
-                    selectionID: "screenshot-obscure-shape",
-                    symbol: { $0?.symbol ?? "wand.and.stars" },
-                    fontSize: 10,
-                    height: 32
-                )
+            obscurePopoverContent
+        }
+    }
 
-                Divider().frame(height: 24)
-
-                Picker(AppLocalization.text("处理效果"), selection: $model.obscureEffect) {
-                    ForEach(ScreenshotObscureEffect.allCases) { effect in
-                        Text(AppLocalization.text(effect.title)).tag(effect)
+    var obscurePopoverContent: some View {
+        HStack(spacing: 10) {
+            IslandOutlinedPicker(
+                selection: Binding<ScreenshotObscureShape?>(
+                    get: { model.isSmartRedactionEnabled ? nil : model.obscureShape },
+                    set: { shape in
+                        selectTool(.mosaic)
+                        selectionState.deselect()
+                        model.selectObscureShape(shape)
                     }
-                }
-                .settingsGlassMenuPicker()
-                .labelsHidden()
-                .frame(width: 92)
+                ),
+                options: [.rectangle, .brush, nil],
+                title: { AppLocalization.text($0?.title ?? "智能打码") },
+                selectionID: "screenshot-obscure-shape",
+                symbol: { $0?.symbol ?? "wand.and.stars" },
+                fontSize: 10,
+                height: 32
+            )
 
-                Divider().frame(height: 24)
+            Divider().frame(height: 24)
 
-                if !model.isSmartRedactionEnabled && model.obscureShape == .brush {
-                    Text(AppLocalization.text("粗细"))
-                        .font(.system(size: 11, weight: .medium))
-                        .frame(width: ScreenshotToolbarLayout.obscureStrengthLabelWidth, alignment: .leading)
-                    Slider(value: $model.lineWidth, in: 1...12, step: 1)
-                        .frame(width: 90)
-                        .help(AppLocalization.text("画笔粗细"))
-                    Text("\(Int(model.lineWidth.rounded()))")
-                        .font(.system(size: 11, design: .monospaced))
-                        .frame(width: 18, alignment: .trailing)
-
-                    Divider().frame(height: 24)
-                }
-
-                if model.obscureEffect == .pixelate {
-                    obscureStrengthControl(
-                        title: ScreenshotObscureEffect.pixelate.strengthTitle,
-                        value: $model.pixelateStrength,
-                        range: 1...12
-                    )
-
-                    Divider().frame(height: 24)
-                }
-
-                obscureStrengthControl(
-                    title: ScreenshotObscureEffect.blur.strengthTitle,
-                    value: model.obscureEffect == .pixelate
-                        ? $model.mosaicBlurStrength
-                        : $model.blurStrength,
-                    // A mosaic may skip the blur entirely; the blur effect has to blur something.
-                    range: model.obscureEffect == .pixelate
-                        ? 0...ScreenshotAnnotation.obscureStrengthUpperBound
-                        : 1...ScreenshotAnnotation.obscureStrengthUpperBound
-                )
-
-                if model.isSmartRedactionEnabled {
-                    Divider().frame(height: 24)
-                    Menu {
-                        ForEach(ScreenshotRedactionCategory.allCases) { category in
-                            Toggle(AppLocalization.text(category.title), isOn: Binding(
-                                get: { model.smartRedactionCategories.contains(category) },
-                                set: { model.setRedactionCategory(category, enabled: $0) }
-                            ))
-                        }
-                    } label: {
-                        Text(AppLocalization.text("打码类别"))
-                            .font(.system(size: 11, weight: .medium))
-                    }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 3)
-                    .background { ControlGlassBackground(isCapsule: true) }
-                    .disabled(model.isRecognizing)
+            Picker(AppLocalization.text("处理效果"), selection: $model.obscureEffect) {
+                ForEach(ScreenshotObscureEffect.allCases) { effect in
+                    Text(AppLocalization.text(effect.title)).tag(effect)
                 }
             }
-            .padding(.horizontal, 10)
-            .frame(height: ScreenshotToolbarLayout.height)
-            .environment(\.islandVisualStyle, shortcutSettings.settings.islandVisualStyle)
-            .onChange(of: model.obscureEffect) { _, _ in selectTool(.mosaic) }
+            .settingsGlassMenuPicker()
+            .labelsHidden()
+            .frame(width: 92)
+
+            Divider().frame(height: 24)
+
+            if !model.isSmartRedactionEnabled && model.obscureShape == .brush {
+                Text(AppLocalization.text("粗细"))
+                    .font(.system(size: 11, weight: .medium))
+                    .frame(width: ScreenshotToolbarLayout.obscureStrengthLabelWidth, alignment: .leading)
+                Slider(value: $model.lineWidth, in: 1...12, step: 1)
+                    .frame(width: 90)
+                    .help(AppLocalization.text("画笔粗细"))
+                Text("\(Int(model.lineWidth.rounded()))")
+                    .font(.system(size: 11, design: .monospaced))
+                    .frame(width: 18, alignment: .trailing)
+
+                Divider().frame(height: 24)
+            }
+
+            if model.obscureEffect == .pixelate {
+                obscureStrengthControl(
+                    title: ScreenshotObscureEffect.pixelate.strengthTitle,
+                    value: $model.pixelateStrength,
+                    range: 1...12
+                )
+
+                Divider().frame(height: 24)
+            }
+
+            obscureStrengthControl(
+                title: ScreenshotObscureEffect.blur.strengthTitle,
+                value: model.obscureEffect == .pixelate
+                    ? $model.mosaicBlurStrength
+                    : $model.blurStrength,
+                // A mosaic may skip the blur entirely; the blur effect has to blur something.
+                range: model.obscureEffect == .pixelate
+                    ? 0...ScreenshotAnnotation.obscureStrengthUpperBound
+                    : 1...ScreenshotAnnotation.obscureStrengthUpperBound
+            )
+
+            if model.isSmartRedactionEnabled {
+                Divider().frame(height: 24)
+                Menu {
+                    ForEach(ScreenshotRedactionCategory.allCases) { category in
+                        Toggle(AppLocalization.text(category.title), isOn: Binding(
+                            get: { model.smartRedactionCategories.contains(category) },
+                            set: { model.setRedactionCategory(category, enabled: $0) }
+                        ))
+                    }
+                } label: {
+                    Text(AppLocalization.text("打码类别"))
+                        .font(.system(size: 11, weight: .medium))
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
+                .background { ControlGlassBackground(isCapsule: true) }
+                .disabled(model.isRecognizing)
+            }
         }
+        .frame(height: ScreenshotToolbarLayout.height)
+        .padding(10)
+        .environment(\.islandVisualStyle, shortcutSettings.settings.islandVisualStyle)
+        .onChange(of: model.obscureEffect) { _, _ in selectTool(.mosaic) }
     }
 
     private func obscureStrengthControl(
@@ -5864,7 +5848,7 @@ struct ScreenshotEditorView: View {
         } label: {
             Text("HDR")
                 .font(.system(size: 11, weight: .semibold))
-                .frame(width: ScreenshotToolbarLayout.hdrButtonWidth, height: ScreenshotToolbarLayout.controlHeight)
+                .frame(width: ScreenshotToolbarLayout.controlWidth, height: ScreenshotToolbarLayout.controlHeight)
                 .background { toolbarSelectionBackground(isSelected: model.preservesHDR, cornerRadius: 6) }
                 .contentShape(Rectangle())
         }
@@ -7836,8 +7820,7 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
         let width = ScreenshotToolbarLayout.viewportWidth(
             availableWidth: screen.visibleFrame.width,
             controlCount: controlCount,
-            statusMessage: model.statusMessage,
-            compactControlCount: model.canPreserveHDR ? 1 : 0
+            statusMessage: model.statusMessage
         )
         let selectionFrame = ScreenshotLongCaptureRangeGeometry.windowFrame(
             selection: captureRect,

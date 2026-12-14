@@ -7,7 +7,7 @@ import ZislaCore
 struct ScreenshotSmartRedactionLocalizationTests {
     private static let keys = [
         "智能打码", "电子邮箱", "电话号码", "IP 地址", "网址", "银行卡号", "访问密钥",
-        "打码类别", "正在查找敏感内容", "未找到匹配内容", "已遮盖 %ld 项内容", "智能打码失败：%@",
+        "打码类别", "正在查找敏感内容", "未找到匹配内容", "智能打码失败：%@",
     ]
 
     @Test(arguments: AppLanguage.allCases)
@@ -31,7 +31,6 @@ struct ScreenshotSmartRedactionLocalizationTests {
         if language != .simplifiedChinese && language != .english {
             #expect(table["智能打码"] != english["智能打码"], "\(language.rawValue) must translate the redaction title")
         }
-        #expect(AppLocalization.format("已遮盖 %ld 项内容", locale: AppLanguage.english.locale, [2]) == "Redacted 2 matches")
         #expect(AppLanguage.allCases.count == 17)
         #expect(language.isRightToLeft == (language == .arabic))
     }

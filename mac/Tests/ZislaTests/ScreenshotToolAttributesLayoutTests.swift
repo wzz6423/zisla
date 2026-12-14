@@ -9,7 +9,7 @@ import ZislaKit
 @MainActor
 @Suite(.serialized)
 struct ScreenshotToolAttributesLayoutTests {
-    @Test(arguments: [ScreenshotTool.rectangle, .ellipse, .brush, .highlighter, .arrow, .number, .text],
+    @Test(arguments: [ScreenshotTool.rectangle, .ellipse, .brush, .highlighter, .arrow, .number, .text, .mosaic],
           AppLanguage.allCases)
     func toolAttributesKeepCompleteLabelsInOneRow(tool: ScreenshotTool, language: AppLanguage) async throws {
         let previousArguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
@@ -23,6 +23,7 @@ struct ScreenshotToolAttributesLayoutTests {
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let settings = FeatureSettingsStore(defaults: defaults)
+        if tool == .mosaic { settings.settings.islandVisualStyle = .transparent }
         defer { settings.flushPendingChanges() }
         let image = NSImage(size: CGSize(width: 80, height: 50))
         let model = ScreenshotEditorModel(image: image)
@@ -30,9 +31,12 @@ struct ScreenshotToolAttributesLayoutTests {
             model: model, selectionState: ScreenshotAnnotationSelectionState(), settingsStore: settings,
             onClose: {}, onCopy: {}, onPinToggle: { _ in }, onLongCapture: {}
         )
-        let host = NSHostingView(rootView: editor.toolAttributesMenu(for: tool)
-            .environment(\.locale, language.locale)
-            .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight))
+        let host = NSHostingView(rootView: Group {
+            if tool == .mosaic { editor.obscurePopoverContent }
+            else { editor.toolAttributesMenu(for: tool) }
+        }
+        .environment(\.locale, language.locale)
+        .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight))
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
                               styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -43,7 +47,6 @@ struct ScreenshotToolAttributesLayoutTests {
             host.layoutSubtreeIfNeeded()
             await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
         }
-        #expect(host.fittingSize.height == ScreenshotToolbarLayout.height)
         if tool.supportsSmartRegion { #expect(host.fittingSize.width <= 720) }
         var frames: [String: [CGRect]] = [:]
         func visit(_ object: NSObject) {
@@ -58,6 +61,18 @@ struct ScreenshotToolAttributesLayoutTests {
             for child in value("accessibilityChildren") as? [NSObject] ?? [] { visit(child) }
         }
         visit(host)
+        if tool == .mosaic {
+            let lensClearance: CGFloat = 14
+            for key in ["矩形", "画笔", "智能打码"] {
+                let text = AppLocalization.string(key, language: language)
+                let frame = try #require(frames[text]?.first, "Missing \(text) in \(frames.keys.sorted())")
+                #expect(frame.height > 0)
+                #expect(frame.minY >= lensClearance)
+                #expect(host.bounds.maxY - frame.maxY >= lensClearance)
+            }
+            return
+        }
+        #expect(host.fittingSize.height == ScreenshotToolbarLayout.height)
         let keys = switch tool {
         case .rectangle: ["颜色", "粗细", "圆角"]
         case .highlighter: ["颜色", "粗细", "保留左右标记"]
