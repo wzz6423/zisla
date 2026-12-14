@@ -278,6 +278,7 @@ if [[ -d "$ROOT/Vendor/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
     echo "error: Sparkle.framework is missing Updater.app; updates would fail to install" >&2
     exit 1
   fi
+  codesign --remove-signature "$CONTENTS/MacOS/zisla"
   install_name_tool -add_rpath '@executable_path/../Frameworks' "$CONTENTS/MacOS/zisla"
 fi
 
