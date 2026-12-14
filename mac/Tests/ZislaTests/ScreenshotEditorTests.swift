@@ -266,6 +266,10 @@ struct ScreenshotEditorTests {
         #expect(!model.isRecognizing)
         #expect(!model.isSmartRedactionEnabled)
         #expect(model.annotations == [remainingMark])
+        model.selectObscureShape(nil)
+        #expect(model.isSmartRedactionEnabled && !model.isRecognizing)
+        #expect(model.annotations == [remainingMark])
+        #expect(model.statusMessage == AppLocalization.text("已遮盖 %ld 项内容", 1))
     }
 
     @Test
@@ -425,8 +429,8 @@ struct ScreenshotEditorTests {
         #expect(model.annotations.map(\.redactionCategory) == [.email])
     }
 
-    @Test
-    func smartRedactionCancellationIgnoresLateResultsAndRejectsAnotherScan() async throws {
+    @Test(arguments: ["replacement", "brush"])
+    func smartRedactionCancellationIgnoresLateResultsAndRejectsAnotherScan(action: String) async throws {
         let image = try #require(makeGradientImage(width: 100, height: 80))
         let model = ScreenshotEditorModel(image: image)
         let gate = ScreenshotSmartRedactionGate()
@@ -434,7 +438,12 @@ struct ScreenshotEditorTests {
         await gate.waitUntilStarted()
 
         #expect(model.redactSensitiveContent { _, _, _, _ in [] } == nil)
-        model.image = NSImage(size: CGSize(width: 120, height: 80))
+        if action == "brush" {
+            model.selectObscureShape(.brush)
+            #expect(model.obscureShape == .brush)
+        } else {
+            model.image = NSImage(size: CGSize(width: 120, height: 80))
+        }
         #expect(!model.isRecognizing)
         #expect(!model.isSmartRedactionEnabled)
         await gate.resume(with: [CGRect(x: 5, y: 5, width: 40, height: 12)])
