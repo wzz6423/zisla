@@ -328,6 +328,8 @@ actor LyricsService {
             return localResult
         }
 
+        let trackDuration = MediaDuration(duration)
+        let duration = trackDuration?.seconds
         var components = URLComponents(string: "https://lrclib.net/api/search")
         components?.queryItems = [
             URLQueryItem(name: "track_name", value: title),
@@ -363,7 +365,7 @@ actor LyricsService {
 
         async let kuwoResult = kuwoLyrics(title: title, artist: artist, duration: duration)
         async let netEaseResult = netEaseLyrics(title: title, artist: artist, duration: duration)
-        async let kugouResult = kugouLyrics(title: title, artist: artist, duration: duration)
+        async let kugouResult = kugouLyrics(title: title, artist: artist, duration: trackDuration)
         async let qqMusicResult = qqMusicLyrics(title: title, artist: artist, duration: duration)
         let (kuwo, netEase, kugou, qqMusic) = await (kuwoResult, netEaseResult, kugouResult, qqMusicResult)
 
@@ -460,7 +462,7 @@ actor LyricsService {
     }
 
     nonisolated static func cacheKey(title: String, artist: String, duration: Double?) -> String {
-        let roundedDuration = duration.map { String(Int($0.rounded())) } ?? "nil"
+        let roundedDuration = MediaDuration(duration).map { String(Int($0.seconds.rounded())) } ?? "nil"
         let raw = "\(normalized(title))|\(normalized(artist))|\(roundedDuration)"
         return SHA256.hash(data: Data(raw.utf8))
             .map { String(format: "%02x", $0) }
@@ -656,7 +658,7 @@ actor LyricsService {
     private func kugouLyrics(
         title: String,
         artist: String,
-        duration: Double?
+        duration: MediaDuration?
     ) async -> LyricsSearchResult? {
         var components = URLComponents(string: "https://lyrics.kugou.com/search")
         var queryItems = [
@@ -665,8 +667,8 @@ actor LyricsService {
             URLQueryItem(name: "client", value: "mobi"),
             URLQueryItem(name: "keyword", value: "\(artist) - \(title)"),
         ]
-        if let duration, duration > 0 {
-            queryItems.append(URLQueryItem(name: "duration", value: "\(Int((duration * 1_000).rounded()))"))
+        if let duration {
+            queryItems.append(URLQueryItem(name: "duration", value: String(duration.milliseconds)))
         }
         components?.queryItems = queryItems
         guard let url = components?.url else { return nil }
@@ -680,7 +682,7 @@ actor LyricsService {
                       from: data,
                       title: title,
                       artist: artist,
-                      duration: duration
+                      duration: duration?.seconds
                   ) else { return nil }
             selection = selected
         } catch {
@@ -909,27 +911,22 @@ actor LyricsService {
         from data: Data,
         title: String,
         artist: String,
-        duration: Double?
+        duration: Double?,
+        parseLyrics: @escaping (String?) -> SyncedLyrics? = SyncedLyrics.parse
     ) throws -> LyricsSearchResult {
         let candidates = try JSONDecoder().decode([LRCLIBTrack].self, from: data)
         let normalizedTitle = normalized(title)
         let normalizedArtist = normalized(artist)
-        let matches = candidates.filter { candidate in
+        let selected = candidates.lazy.filter { candidate in
             normalized(candidate.trackName) == normalizedTitle
                 && artistMatches(candidate.artistName, query: normalizedArtist)
                 && durationMatches(candidate.duration, expected: duration)
-        }
-        let selected = matches.min { lhs, rhs in
-            let lhsHasLyrics = SyncedLyrics.parse(lhs.syncedLyrics) != nil
-            let rhsHasLyrics = SyncedLyrics.parse(rhs.syncedLyrics) != nil
-            if lhsHasLyrics != rhsHasLyrics { return lhsHasLyrics }
-            return durationDistance(lhs.duration, expected: duration)
-                < durationDistance(rhs.duration, expected: duration)
-        }
-        return LyricsSearchResult(
-            lyrics: SyncedLyrics.parse(selected?.syncedLyrics),
-            artistName: selected?.artistName
-        )
+        }.map { candidate in
+            let lyrics = parseLyrics(candidate.syncedLyrics)
+            let rank = (lyrics == nil ? 1 : 0, durationDistance(candidate.duration, expected: duration))
+            return (lyrics: lyrics, artistName: candidate.artistName, rank: rank)
+        }.min { $0.rank < $1.rank }
+        return LyricsSearchResult(lyrics: selected?.lyrics, artistName: selected?.artistName)
     }
 
     /// MediaRemote usually returns only the first artist, while LRCLIB may return "Artist1, Artist2".

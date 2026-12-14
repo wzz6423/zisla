@@ -38,6 +38,19 @@ struct LyricsServiceTests {
     }
 
     @Test
+    func cacheKeysPreserveRoundedSecondsAndTheMissingDurationFormat() {
+        func key(_ duration: Double?) -> String {
+            LyricsService.cacheKey(title: "Track", artist: "Artist", duration: duration)
+        }
+        #expect(key(193.5) == "29db149a3fea4bec0ddb9f3a42a1ac2b2016a948a5a8eafdf9b3eb1cdc9a133b")
+        #expect(key(193.499) == key(193))
+        #expect(key(nil) == "39658e6a53fe2a34e1fda1913dd97984c31f7c560df39ad589bdfeba40886782")
+        for duration in [Double(Int.max) / 1_000, .greatestFiniteMagnitude, .nan, .infinity, -.infinity, 0, -1] {
+            #expect(key(duration) == key(nil))
+        }
+    }
+
+    @Test
     func lrclibSelectionRequiresNormalizedExactMetadata() throws {
         let data = Data(
             """
@@ -92,6 +105,29 @@ struct LyricsServiceTests {
         )
 
         #expect(lyrics == nil)
+    }
+
+    @Test
+    func lrclibParsesEachMatchAtMostOnceAndKeepsTheFirstClosestSyncedTrack() throws {
+        let data = Data("""
+        [
+          {"trackName":"Track","artistName":"Artist","duration":184,"syncedLyrics":"[00:01]Far"},
+          {"trackName":"Track","artistName":"Artist, Guest","duration":181,"syncedLyrics":"[00:01]First"},
+          {"trackName":"Track","artistName":"Artist","duration":179,"syncedLyrics":"[00:01]Tied"},
+          {"trackName":"Track","artistName":"Artist","duration":180,"syncedLyrics":"Plain text"},
+          {"trackName":"Track","artistName":"Artist","duration":320,"syncedLyrics":"[00:01]Rejected"}
+        ]
+        """.utf8)
+        var parsed: [String] = []
+        let result = try LyricsService.selectLyricsTrack(from: data, title: "Track", artist: "Artist", duration: 180) {
+            parsed.append($0 ?? "")
+            return SyncedLyrics.parse($0)
+        }
+        #expect(result.lyrics?.currentLine(at: 1) == "First")
+        #expect(result.artistName == "Artist, Guest")
+        #expect(parsed.filter { $0 == "[00:01]First" }.count == 1)
+        #expect(!parsed.contains("[00:01]Rejected"))
+        #expect(parsed.count == Set(parsed).count)
     }
 
     @Test
@@ -463,6 +499,35 @@ struct LyricsServiceArtistMetadataTests {
         #expect(LyricsServiceStubURLProtocol.requestedPaths().isEmpty)
     }
 
+    @Test(arguments: [Double.nan, .infinity, -.infinity, .greatestFiniteMagnitude, Double(Int.max) / 1_000, 0, -1])
+    func invalidDurationUsesUnrankedMatchesAndReusesTheMissingDurationCache(duration: Double) async {
+        LyricsServiceStubURLProtocol.reset()
+        defer { LyricsServiceStubURLProtocol.reset() }
+        LyricsServiceStubURLProtocol.responsesByPath = [
+            "/api/search": (200, Data("""
+            [{"trackName":"Track","artistName":"Artist","duration":240,"syncedLyrics":"[00:01]First"},
+             {"trackName":"Track","artistName":"Artist","duration":120,"syncedLyrics":"[00:01]Shorter"}]
+            """.utf8)),
+        ]
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("lyrics-unknown-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let session = makeStubSession()
+        defer { session.invalidateAndCancel() }
+        let service = makeService(session: session, cacheDirectory: directory)
+        let result = await service.lyrics(title: "Track", artist: "Artist", duration: duration)
+        #expect(result.lyrics?.currentLine(at: 1) == "First")
+        #expect(LyricsServiceStubURLProtocol.requestedPaths() == ["/api/search"])
+        let repeated = await service.lyrics(title: "Track", artist: "Artist", duration: nil)
+        #expect(repeated.lyrics == result.lyrics)
+        let cached = await makeService(session: session, cacheDirectory: directory)
+            .lyrics(title: "Track", artist: "Artist", duration: nil)
+        #expect(cached.lyrics?.currentLine(at: 1) == "First")
+        #expect(LyricsServiceStubURLProtocol.requestedPaths() == ["/api/search"])
+
+        let known = await service.lyrics(title: "Track", artist: "Artist", duration: 120)
+        #expect(known.lyrics?.currentLine(at: 1) == "Shorter")
+    }
+
     @Test
     func corruptedDiskCacheFallsThroughToNetworkAndRecovers() async throws {
         LyricsServiceStubURLProtocol.reset()
@@ -670,8 +735,10 @@ struct LyricsServiceArtistMetadataTests {
         #expect(result.lyrics?.currentLine(at: 25) == "平常不过的夜晚")
     }
 
-    @Test
-    func fallsBackToKugouBase64LyricsWhenLRCLIBKuwoAndNetEaseMiss() async {
+    @Test(arguments: [(193.5006, "193501" as String?), (Double(Int.max) / 1_000, nil), (.nan, nil)])
+    func fallsBackToKugouBase64LyricsWhenLRCLIBKuwoAndNetEaseMiss(
+        duration: Double, expectedMilliseconds: String?
+    ) async throws {
         LyricsServiceStubURLProtocol.reset()
         let encodedLRC = Data("[00:07.06]喜欢孤独\n".utf8).base64EncodedString()
         LyricsServiceStubURLProtocol.responsesByPath = [
@@ -692,9 +759,12 @@ struct LyricsServiceArtistMetadataTests {
         defer { session.invalidateAndCancel() }
 
         let result = await makeService(session: session).lyrics(
-            title: "国际孤独等级", artist: "Gareth.T", duration: 193
+            title: "国际孤独等级", artist: "Gareth.T", duration: duration
         )
-
+        let url = try #require(LyricsServiceStubURLProtocol.lastRequest(path: "/search")?.url)
+        let query = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+        let expected = expectedMilliseconds.map { [URLQueryItem(name: "duration", value: $0)] } ?? []
+        #expect(query.filter { $0.name == "duration" } == expected)
         #expect(result.artistName == "Gareth.T")
         #expect(result.lyrics?.currentLine(at: 8) == "喜欢孤独")
     }
