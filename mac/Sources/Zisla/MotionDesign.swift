@@ -354,6 +354,7 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
     var horizontalPadding: CGFloat = 11
     var keepsIntrinsicWidth = true
     var usesGlassSelection = true
+    var trackStyle: DraggableGlassTrackStyle
     var optionAccessibilityIdentifier: ((Option) -> String)? = nil
     @Environment(\.islandVisualStyle) private var visualStyle
 
@@ -368,6 +369,7 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
         horizontalPadding: CGFloat = 11,
         keepsIntrinsicWidth: Bool = true,
         usesGlassSelection: Bool = true,
+        trackStyle: DraggableGlassTrackStyle = .capsule,
         optionAccessibilityIdentifier: ((Option) -> String)? = nil
     ) {
         _selection = selection
@@ -380,6 +382,7 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
         self.horizontalPadding = horizontalPadding
         self.keepsIntrinsicWidth = keepsIntrinsicWidth
         self.usesGlassSelection = usesGlassSelection
+        self.trackStyle = trackStyle
         self.optionAccessibilityIdentifier = optionAccessibilityIdentifier
     }
 
@@ -388,7 +391,7 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
             selection: $selection,
             options: options,
             selectionID: selectionID,
-            trackStyle: usesGlassSelection ? .capsule : .island,
+            trackStyle: usesGlassSelection ? trackStyle : .island,
             keepsIntrinsicWidth: keepsIntrinsicWidth,
             usesGlassSelection: usesGlassSelection,
             usesLiquidGlass: visualStyle == .transparent,

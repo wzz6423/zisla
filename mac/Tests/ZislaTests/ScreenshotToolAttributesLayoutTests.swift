@@ -36,12 +36,19 @@ struct ScreenshotToolAttributesLayoutTests {
             else { editor.toolAttributesMenu(for: tool) }
         }
         .environment(\.locale, language.locale)
-        .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight))
+        .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
+        .background(Color(red: 0.18, green: 0.58, blue: 0.86)))
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
                               styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
         defer { window.contentView = nil; window.close() }
+        let checksDrag = tool == .mosaic && (language == .english || language == .simplifiedChinese)
+        if checksDrag {
+            window.appearance = NSAppearance(named: language == .english ? .darkAqua : .aqua)
+            window.setFrameOrigin(CGPoint(x: -100_000, y: -100_000))
+            window.orderFrontRegardless()
+        }
         for _ in 0..<3 {
             window.setContentSize(host.fittingSize)
             host.layoutSubtreeIfNeeded()
@@ -61,18 +68,55 @@ struct ScreenshotToolAttributesLayoutTests {
             for child in value("accessibilityChildren") as? [NSObject] ?? [] { visit(child) }
         }
         visit(host)
+        #expect(host.fittingSize.height == ScreenshotToolbarLayout.height)
         if tool == .mosaic {
-            let lensClearance: CGFloat = 14
             for key in ["矩形", "画笔", "智能打码"] {
                 let text = AppLocalization.string(key, language: language)
                 let frame = try #require(frames[text]?.first, "Missing \(text) in \(frames.keys.sorted())")
-                #expect(frame.height > 0)
-                #expect(frame.minY >= lensClearance)
-                #expect(host.bounds.maxY - frame.maxY >= lensClearance)
+                #expect(frame.height >= 22)
+                #expect(frame.minY >= 7)
+                #expect(host.bounds.maxY - frame.maxY >= 7)
+            }
+            if checksDrag {
+                let first = try #require(frames[AppLocalization.text("矩形")]?.first)
+                let second = try #require(frames[AppLocalization.text("画笔")]?.first)
+                func send(_ type: NSEvent.EventType, at position: CGFloat) throws {
+                    let point = host.convert(CGPoint(x: position, y: first.midY), to: nil)
+                    let event = try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                                                                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                                context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
+                    window.sendEvent(event)
+                }
+                let boundary = (first.maxX + second.minX) / 2
+                func checkTrack() throws {
+                    let image = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: image)
+                    let scale = CGFloat(image.pixelsWide) / host.bounds.width
+                    func color(at position: CGFloat) throws -> NSColor {
+                        try #require(image.colorAt(x: Int(position * scale), y: image.pixelsHigh / 2)?.usingColorSpace(.sRGB))
+                    }
+                    let background = try color(at: 3)
+                    let track = try color(at: second.maxX - 5)
+                    #expect(abs(track.redComponent - background.redComponent) < 0.02)
+                    #expect(abs(track.blueComponent - background.blueComponent) < 0.02)
+                    let midpoint = try color(at: boundary)
+                    #expect(midpoint.blueComponent > midpoint.redComponent + 0.25)
+                    #expect(midpoint.greenComponent > midpoint.redComponent + 0.15)
+                }
+                try checkTrack()
+                try send(.leftMouseDown, at: first.midX)
+                try send(.leftMouseDragged, at: boundary)
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+                host.layoutSubtreeIfNeeded()
+                try checkTrack()
+                #expect(model.obscureShape == .rectangle)
+                try send(.leftMouseDragged, at: second.midX)
+                try send(.leftMouseUp, at: second.midX)
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+                #expect(model.obscureShape == .brush)
             }
             return
         }
-        #expect(host.fittingSize.height == ScreenshotToolbarLayout.height)
         let keys = switch tool {
         case .rectangle: ["颜色", "粗细", "圆角"]
         case .highlighter: ["颜色", "粗细", "保留左右标记"]

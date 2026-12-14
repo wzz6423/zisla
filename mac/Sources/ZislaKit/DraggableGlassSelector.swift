@@ -236,6 +236,7 @@ private struct ChromaticGlassLensEffect: AnimatableModifier {
 public enum DraggableGlassTrackStyle: Equatable, Sendable {
     /// Soft neutral capsule track for settings, toolbars, and standalone windows.
     case capsule
+    case toolbar
     /// Subtle translucent capsule track for controls rendered on the dark Dynamic Island.
     case island
     /// No outer track; used when options already sit inside a framed card group.
@@ -362,7 +363,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
     }
 
     private var usesChromaticLens: Bool {
-        usesGlassSelection && usesLiquidGlass && !reduceTransparency && DraggableGlassLensShader.isAvailable
+        trackStyle != .toolbar && usesGlassSelection && usesLiquidGlass && !reduceTransparency && DraggableGlassLensShader.isAvailable
     }
 
     private func draggedThumbFrame(horizontalExpansion: CGFloat, verticalExpansion: CGFloat) -> CGRect? {
@@ -437,7 +438,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         )
         .background {
             if let thumb = backgroundThumbFrame {
-                restingThumb(height: thumb.height, isRaised: isFrostedDrag)
+                restingThumb(height: thumb.height, isRaised: isFrostedDrag && trackStyle != .toolbar)
                     .frame(width: thumb.width, height: thumb.height)
                     .position(x: thumb.midX, y: thumb.midY)
                     .opacity(chromaticLensActive ? 0 : 1)
@@ -533,6 +534,10 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
     private var trackBackground: some View {
         let dark = colorScheme == .dark
         switch trackStyle {
+        case .toolbar:
+            Capsule().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         case .capsule:
             ZStack {
                 Capsule().fill(Color.primary.opacity(dark ? 0.09 : 0.055))
@@ -567,7 +572,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
                         shape.strokeBorder(Color.accentColor.opacity(0.65), lineWidth: 1.25)
                     }
                 } else if usesLiquidGlass, #available(macOS 26.0, *) {
-                    Color.clear.glassEffect(.regular.interactive(!reduceMotion), in: shape)
+                    Color.clear.glassEffect((trackStyle == .toolbar ? Glass.clear : .regular).interactive(!reduceMotion), in: shape)
                 } else {
                     // Frosted mode matches `SettingsSelectionGlass` / `ControlGlassBackground` matte fill.
                     shape.fill(
@@ -605,7 +610,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
             }
             .clipShape(shape)
             .shadow(
-                color: .black.opacity(dark ? (isRaised ? 0.26 : 0.16) : (isRaised ? 0.10 : 0.05)),
+                color: trackStyle == .toolbar ? .clear : .black.opacity(dark ? (isRaised ? 0.26 : 0.16) : (isRaised ? 0.10 : 0.05)),
                 radius: isRaised ? 7 : 3.5,
                 y: isRaised ? 3 : 1.5
             )

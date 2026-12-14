@@ -1100,6 +1100,13 @@ final class ScreenshotEditorModel: ObservableObject {
         image.cgImage(forProposedRect: nil, context: nil, hints: nil)
             .map(ScreenshotImageRendering.isHDR) ?? false
     }
+
+    var hdrSlotWidth: CGFloat? {
+        guard canPreserveHDR else { return nil }
+        let precedesRecognitionMenu = !canUndo && !canRedo
+        return ScreenshotToolbarLayout.hdrButtonWidth + (precedesRecognitionMenu && ScreenshotToolbarLayout.showsControlTitles ? 12 : 0)
+    }
+
     var displayImage: NSImage {
         sourceImage(preservingHDR: hdrEnabled)
     }
@@ -3316,6 +3323,7 @@ enum ScreenshotToolbarLayout {
     /// the viewport and clip tools away. Those languages drop to icons only —
     /// every button already carries the full wording in `.help`.
     static var controlWidth: CGFloat { showsControlTitles ? 60 : 34 }
+    static var hdrButtonWidth: CGFloat { showsControlTitles ? 32 : controlWidth }
     static let controlHeight: CGFloat = 28
     static let dragHandleWidth: CGFloat = 28
     static let dragHandleColumns = 2
@@ -3336,12 +3344,14 @@ enum ScreenshotToolbarLayout {
     static func contentWidth(
         forControlCount count: Int,
         statusMessage: String? = nil,
-        includesDragHandle: Bool = true
+        includesDragHandle: Bool = true,
+        hdrSlotWidth: CGFloat? = nil
     ) -> CGFloat {
         let itemCount = (includesDragHandle ? 1 : 0) + count + (statusMessage == nil ? 0 : 1)
         return horizontalPadding * 2
             + (includesDragHandle ? dragHandleWidth : 0)
             + CGFloat(count) * controlWidth
+            + (hdrSlotWidth.map { $0 - controlWidth } ?? 0)
             + (statusMessage.map(statusWidth(for:)) ?? 0)
             + CGFloat(max(0, itemCount - 1)) * spacing
     }
@@ -3355,11 +3365,13 @@ enum ScreenshotToolbarLayout {
     static func viewportWidth(
         availableWidth: CGFloat,
         controlCount: Int = controlCount,
-        statusMessage: String? = nil
+        statusMessage: String? = nil,
+        hdrSlotWidth: CGFloat? = nil
     ) -> CGFloat {
         min(contentWidth(
             forControlCount: controlCount,
-            statusMessage: statusMessage
+            statusMessage: statusMessage,
+            hdrSlotWidth: hdrSlotWidth
         ), max(0, availableWidth - 24))
     }
 
@@ -4052,7 +4064,8 @@ struct ScreenshotEditorView: View {
                 width: ScreenshotToolbarLayout.viewportWidth(
                     availableWidth: proxy.size.width,
                     controlCount: toolbarControlCount,
-                    statusMessage: model.statusMessage
+                    statusMessage: model.statusMessage,
+                    hdrSlotWidth: model.hdrSlotWidth
                 ),
                 height: ScreenshotToolbarLayout.height
             )
@@ -5173,10 +5186,12 @@ struct ScreenshotEditorView: View {
         isFloating: Bool = true
     ) -> some View {
         let clampedViewportWidth = max(0, viewportWidth)
+        let hdrSlotWidth = model.hdrSlotWidth
         let contentWidth = ScreenshotToolbarLayout.contentWidth(
             forControlCount: toolbarControlCount,
             statusMessage: model.statusMessage,
-            includesDragHandle: showsDragHandle
+            includesDragHandle: showsDragHandle,
+            hdrSlotWidth: hdrSlotWidth
         )
         // Separate trailing actions only when the docked bar has enough slack for Spacer plus one HStack gap.
         let splitsTrailingActions = !isFloating
@@ -5198,7 +5213,7 @@ struct ScreenshotEditorView: View {
                 extractionButton(popoverEdge: popoverEdge)
                 cornerRadiusButton(popoverEdge: popoverEdge)
                 stashedScreenshotColorSampler
-                if model.canPreserveHDR { hdrButton }
+                if let hdrSlotWidth { hdrButton.frame(width: hdrSlotWidth, alignment: .leading) }
                 if model.canUndo {
                     iconButton("arrow.uturn.backward", title: AppLocalization.text("撤销")) { model.undo() }
                 }
@@ -5678,7 +5693,8 @@ struct ScreenshotEditorView: View {
                 selectionID: "screenshot-obscure-shape",
                 symbol: { $0?.symbol ?? "wand.and.stars" },
                 fontSize: 10,
-                height: 32
+                height: 28,
+                trackStyle: .toolbar
             )
 
             Divider().frame(height: 24)
@@ -5751,7 +5767,7 @@ struct ScreenshotEditorView: View {
             }
         }
         .frame(height: ScreenshotToolbarLayout.height)
-        .padding(10)
+        .padding(.horizontal, 10)
         .environment(\.islandVisualStyle, shortcutSettings.settings.islandVisualStyle)
         .onChange(of: model.obscureEffect) { _, _ in selectTool(.mosaic) }
     }
@@ -5848,7 +5864,7 @@ struct ScreenshotEditorView: View {
         } label: {
             Text("HDR")
                 .font(.system(size: 11, weight: .semibold))
-                .frame(width: ScreenshotToolbarLayout.controlWidth, height: ScreenshotToolbarLayout.controlHeight)
+                .frame(width: ScreenshotToolbarLayout.hdrButtonWidth, height: ScreenshotToolbarLayout.controlHeight)
                 .background { toolbarSelectionBackground(isSelected: model.preservesHDR, cornerRadius: 6) }
                 .contentShape(Rectangle())
         }
@@ -7820,7 +7836,8 @@ final class ScreenshotEditorWindowController: NSWindowController, NSWindowDelega
         let width = ScreenshotToolbarLayout.viewportWidth(
             availableWidth: screen.visibleFrame.width,
             controlCount: controlCount,
-            statusMessage: model.statusMessage
+            statusMessage: model.statusMessage,
+            hdrSlotWidth: model.hdrSlotWidth
         )
         let selectionFrame = ScreenshotLongCaptureRangeGeometry.windowFrame(
             selection: captureRect,

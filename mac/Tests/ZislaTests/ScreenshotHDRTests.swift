@@ -602,7 +602,8 @@ struct ScreenshotHDRTests {
         editor.model.beginLongCapturePreview()
         #expect(controller.longCaptureToolbarFrame(on: screen).width == ScreenshotToolbarLayout.viewportWidth(
             availableWidth: screen.visibleFrame.width,
-            controlCount: ScreenshotToolbarLayout.controlCount + (hasHDR ? 1 : 0)
+            controlCount: ScreenshotToolbarLayout.controlCount + (hasHDR ? 1 : 0),
+            hdrSlotWidth: hasHDR ? (ScreenshotToolbarLayout.showsControlTitles ? 44 : 34) : nil
         ),
         "The floating long-capture toolbar must reserve a slot for its HDR control")
         editor.model.replaceCapture(with: nextSDR, translatingAnnotationsBy: .zero)
@@ -696,7 +697,7 @@ struct ScreenshotHDRTests {
                 .lazy.compactMap { button(in: $0) }.first
         }
         let control = try #require(button(in: host))
-        #expect(host.fittingSize.width == ScreenshotToolbarLayout.controlWidth)
+        #expect(host.fittingSize.width == (ScreenshotToolbarLayout.showsControlTitles ? 32 : 34))
         #expect(host.fittingSize.height == ScreenshotToolbarLayout.controlHeight)
         #expect(!model.preservesHDR)
         press(control)
@@ -704,6 +705,22 @@ struct ScreenshotHDRTests {
         press(control)
         #expect(!model.preservesHDR && model.image === source && !model.canUndo)
         #expect(!window.isVisible && !window.isKeyWindow)
+    }
+
+    @Test
+    func hdrOnlyReservesTrailingMenuSpaceWhenAdjacentToRecognition() throws {
+        let source = NSImage(cgImage: try Self.hdrImage(), size: CGSize(width: 32, height: 24))
+        let model = ScreenshotEditorModel(image: source)
+        let expectedWidth: CGFloat = ScreenshotToolbarLayout.showsControlTitles ? 44 : 34
+        #expect(model.hdrSlotWidth == expectedWidth)
+        #expect(ScreenshotToolbarLayout.contentWidth(
+            forControlCount: ScreenshotToolbarLayout.controlCount + 1,
+            hdrSlotWidth: model.hdrSlotWidth
+        ) == ScreenshotToolbarLayout.contentWidth + expectedWidth + ScreenshotToolbarLayout.spacing)
+        model.add(ScreenshotAnnotation(kind: .rectangle, rect: CGRect(x: 0, y: 0, width: 10, height: 10)))
+        #expect(model.canUndo && model.hdrSlotWidth == ScreenshotToolbarLayout.hdrButtonWidth)
+        model.undo()
+        #expect(model.canRedo && !model.canUndo && model.hdrSlotWidth == ScreenshotToolbarLayout.hdrButtonWidth)
     }
 
     private func press(_ control: NSObject) {
