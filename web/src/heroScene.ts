@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 
-export const createHeroScene = (reducedMotionQuery: MediaQueryList) => {
+export const createHeroScene = (reducedMotionQuery: MediaQueryList, hero: HTMLElement) => {
+  const bounds = hero.getBoundingClientRect();
+  let heroVisible = bounds.bottom > 0 && bounds.top < window.innerHeight;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 2000);
   camera.position.set(0, 0, 800);
@@ -19,6 +21,7 @@ export const createHeroScene = (reducedMotionQuery: MediaQueryList) => {
   let animationId: number | undefined;
   let img: HTMLImageElement | undefined;
   let disposed = false;
+  const canRender = () => heroVisible && !document.hidden && !disposed;
   const cleanupTasks: Array<() => void> = [];
   const releaseRenderer = () => {
     try {
@@ -135,7 +138,7 @@ export const createHeroScene = (reducedMotionQuery: MediaQueryList) => {
       updateLogoPosition();
       initParticles();
       updateScroll(window.scrollY, window.innerHeight);
-      if (!document.hidden) renderFrame();
+      if (canRender()) renderFrame();
     };
 
     const geometry = new THREE.BufferGeometry();
@@ -154,6 +157,15 @@ export const createHeroScene = (reducedMotionQuery: MediaQueryList) => {
     let particles: THREE.Points | null = null;
     const originals: THREE.Vector3[] = [];
     let progress = 0;
+    let pointerX = 0;
+    let pointerY = 0;
+    const pointerQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const resetPointer = () => {
+      pointerX = 0;
+      pointerY = 0;
+      camera.position.x = 0;
+      camera.position.y = 0;
+    };
     const ambientCount = 520;
     const ambientGeometry = new THREE.BufferGeometry();
     cleanupTasks.push(() => ambientGeometry.dispose());
@@ -193,8 +205,15 @@ export const createHeroScene = (reducedMotionQuery: MediaQueryList) => {
     const updateScroll = (scrollY: number, windowHeight: number) => {
       const scrollProgress = Math.min(scrollY / windowHeight, 1);
       material.opacity = 0.9 * (1 - scrollProgress);
-      if (particles) particles.position.y = scrollY * viewHeight / windowHeight;
-      if (reducedMotionQuery.matches && !document.hidden) renderer.render(scene, camera);
+      const wasVisible = particles?.visible;
+      if (particles) {
+        particles.visible = material.opacity > 0;
+        if (particles.visible) particles.position.y = scrollY * viewHeight / windowHeight;
+      }
+      if (reducedMotionQuery.matches && canRender()) {
+        if (particles?.visible && !wasVisible) renderFrame();
+        else renderer.render(scene, camera);
+      }
     };
 
     const timer = new THREE.Timer();
@@ -205,7 +224,9 @@ export const createHeroScene = (reducedMotionQuery: MediaQueryList) => {
       timer.update();
       const delta = reducedMotion ? 0 : Math.min(timer.getDelta(), 0.05);
       elapsed += delta;
-      if (particles) {
+      camera.position.x += (pointerX - camera.position.x) * 0.08;
+      camera.position.y += (pointerY - camera.position.y) * 0.08;
+      if (particles?.visible) {
         progress = reducedMotion ? 1 : Math.min(progress + delta * 0.72, 1);
         const eased = 1 - Math.pow(1 - progress, 3);
         const positions = geometry.attributes.position.array as Float32Array;
@@ -242,16 +263,25 @@ export const createHeroScene = (reducedMotionQuery: MediaQueryList) => {
 
     const animate = () => {
       animationId = undefined;
+      if (!canRender()) return;
       renderFrame();
-      if (!document.hidden && !reducedMotionQuery.matches) animationId = requestAnimationFrame(animate);
+      if (!reducedMotionQuery.matches) animationId = requestAnimationFrame(animate);
     };
     const updateMotion = () => {
       if (animationId !== undefined) cancelAnimationFrame(animationId);
-      animationId = undefined;
       timer.reset();
-      if (document.hidden) return;
+      resetPointer();
       animate();
     };
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType === 'touch' || !pointerQuery.matches || reducedMotionQuery.matches) return;
+      pointerX = (event.clientX / window.innerWidth - 0.5) * 24;
+      pointerY = (0.5 - event.clientY / window.innerHeight) * 16;
+    };
+    const visibilityObserver = new IntersectionObserver((entries) => {
+      heroVisible = entries[entries.length - 1].isIntersecting;
+      updateMotion();
+    });
     const updateTheme = () => {
       const styles = getComputedStyle(document.documentElement);
       const color = styles.getPropertyValue('--particle-color').trim();
@@ -262,7 +292,7 @@ export const createHeroScene = (reducedMotionQuery: MediaQueryList) => {
         pointsMaterial.blending = blending;
       });
       ambientMaterial.opacity = Number(styles.getPropertyValue('--particle-opacity'));
-      if (!document.hidden) renderer.render(scene, camera);
+      if (canRender()) renderer.render(scene, camera);
     };
 
     const handleResize = () => {
@@ -274,10 +304,18 @@ export const createHeroScene = (reducedMotionQuery: MediaQueryList) => {
       viewWidth = viewHeight * camera.aspect;
       updateLogoPosition();
       updateScroll(window.scrollY, window.innerHeight);
-      if (!document.hidden) renderFrame();
+      if (canRender()) renderFrame();
     };
     window.addEventListener('resize', handleResize);
     cleanupTasks.push(() => window.removeEventListener('resize', handleResize));
+    hero.addEventListener('pointermove', handlePointerMove, { passive: true });
+    cleanupTasks.push(() => hero.removeEventListener('pointermove', handlePointerMove));
+    hero.addEventListener('pointerleave', resetPointer);
+    cleanupTasks.push(() => hero.removeEventListener('pointerleave', resetPointer));
+    pointerQuery.addEventListener('change', resetPointer);
+    cleanupTasks.push(() => pointerQuery.removeEventListener('change', resetPointer));
+    visibilityObserver.observe(hero);
+    cleanupTasks.push(() => visibilityObserver.disconnect());
     window.addEventListener('site-theme-change', updateTheme);
     cleanupTasks.push(() => window.removeEventListener('site-theme-change', updateTheme));
     document.addEventListener('visibilitychange', updateMotion);
