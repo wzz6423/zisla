@@ -4174,3 +4174,16 @@
 "录制 Zisla 灵动岛" = "Record Zisla Dynamic Island";
 "给项目点 Star" = "Star on GitHub";
 "觉得好用？在 GitHub 为 zisla 点个 Star 支持一下" = "Enjoying zisla? Star the project on GitHub to show your support";
+
+/* Screenshot smart redaction */
+"智能打码" = "Smart Redaction";
+"电子邮箱" = "Email";
+"网址" = "Web address";
+"银行卡号" = "Payment card";
+"访问密钥" = "Access key";
+"开始智能打码" = "Redact selected content";
+"请至少选择一种识别内容" = "Select at least one type";
+"正在查找敏感内容" = "Finding sensitive content";
+"未找到匹配内容" = "No matching content found";
+"已遮盖 %ld 项内容" = "Redacted %ld matches";
+"智能打码失败：%@" = "Smart redaction failed: %@";

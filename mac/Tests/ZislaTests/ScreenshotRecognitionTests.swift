@@ -158,6 +158,34 @@ struct ScreenshotRecognitionTests {
         #expect(fragments == Self.fragments("normal result"))
     }
 
+    @Test(arguments: ["failure", "empty"])
+    func fastRecognitionDoesNotRetryOnCPU(outcome: String) throws {
+        let request = CancellationProbeRequest()
+        request.onSupportedDevices = { Issue.record("Fast OCR must not query devices to retry") }
+        let operation = ScreenshotRecognitionOperation(request: request)
+        let image = try #require(makeImage().cgImage(forProposedRect: nil, context: nil, hints: nil))
+        var attempts = 0
+
+        if outcome == "failure" {
+            #expect(throws: RecognitionFailure.self) {
+                try operation.recognize(image, recognitionLevel: .fast, usesLanguageCorrection: false) { _, request in
+                    attempts += 1
+                    #expect(request.recognitionLevel == .fast && !request.usesLanguageCorrection)
+                    throw RecognitionFailure()
+                }
+            }
+        } else {
+            let fragments = try operation.recognize(image, recognitionLevel: .fast, usesLanguageCorrection: false) { _, request in
+                attempts += 1
+                #expect(request.recognitionLevel == .fast && !request.usesLanguageCorrection)
+                return []
+            }
+            #expect(fragments.isEmpty)
+        }
+
+        #expect(attempts == 1, "Fast OCR must run once even when it fails or finds no text")
+    }
+
     @Test(arguments: ["failure", "empty"], [false, true])
     func deviceDiscoveryFailurePreservesTheOCROutcomeUnlessCancelled(outcome: String, cancel: Bool) throws {
         let request = CancellationProbeRequest()

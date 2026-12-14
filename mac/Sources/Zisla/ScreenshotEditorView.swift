@@ -1063,6 +1063,7 @@ final class ScreenshotEditorModel: ObservableObject {
         didSet {
             let refreshSmartRegion = isSmartRegionEnabled
             cancelRecognition()
+            smartRedactionAnnotationID = nil
             cancelExtraction()
             extractionMode = nil
             extractionSource = nil
@@ -1111,11 +1112,13 @@ final class ScreenshotEditorModel: ObservableObject {
     @Published var obscureShape: ScreenshotObscureShape = .rectangle
     @Published var obscureEffect: ScreenshotObscureEffect = .blur
     @Published var pixelateStrength: CGFloat = 3
-    @Published var blurStrength: CGFloat = 3
+    @Published var blurStrength: CGFloat = ScreenshotSmartRedaction.defaultBlurStrength
     /// How far a mosaic block refracts what sits under it; 0 by default, the plain mosaic.
     @Published var mosaicBlurStrength: CGFloat = 0
+    @Published var smartRedactionCategories = Set(ScreenshotRedactionCategory.allCases)
     @Published var statusMessage: String?
     @Published private(set) var isRecognizing = false
+    @Published private(set) var smartRedactionAnnotationID: UUID?
     @Published private(set) var isSmartRegionEnabled = false
     @Published private(set) var detectedRegions: [ScreenshotDetectedRegion] = []
     let systemTranslation = ClipboardSystemTranslationBridge()
@@ -1629,6 +1632,65 @@ final class ScreenshotEditorModel: ObservableObject {
         return recognitionTask
     }
 
+    @discardableResult
+    func redactSensitiveContent(
+        detect: @escaping @Sendable (CGImage, CGSize, Set<ScreenshotRedactionCategory>, ScreenshotRecognitionOperation) async throws -> [CGRect] = {
+            try await ScreenshotSmartRedaction.detect($0, imageSize: $1, categories: $2, operation: $3)
+        }
+    ) -> Task<Void, Never>? {
+        guard !isRecognizing else { return nil }
+        guard !smartRedactionCategories.isEmpty else {
+            statusMessage = AppLocalization.text("请至少选择一种识别内容")
+            return nil
+        }
+        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            statusMessage = AppLocalization.text("无法读取图片")
+            return nil
+        }
+
+        let categories = smartRedactionCategories
+        let effect = obscureEffect
+        let strength = obscureStrength
+        let blurStrength = obscureBlurStrength
+        let operation = ScreenshotRecognitionOperation()
+        recognitionOperation = operation
+        isRecognizing = true
+        statusMessage = AppLocalization.text("正在查找敏感内容")
+        recognitionTask = Task {
+            defer {
+                if isCurrentRecognition(operation) {
+                    isRecognizing = false
+                }
+            }
+            do {
+                let regions = try await detect(cgImage, image.size, categories, operation)
+                try operation.checkCancellation()
+                guard isCurrentRecognition(operation) else { return }
+                guard !regions.isEmpty else {
+                    statusMessage = AppLocalization.text("未找到匹配内容")
+                    return
+                }
+                var annotation = ScreenshotAnnotation(
+                    kind: .mosaic,
+                    obscureEffect: effect,
+                    obscureStrength: strength,
+                    obscureBlurStrength: blurStrength
+                )
+                annotation.setOutlineRows(regions)
+                add(annotation)
+                smartRedactionAnnotationID = annotation.id
+                statusMessage = AppLocalization.text("已遮盖 %ld 项内容", regions.count)
+            } catch is CancellationError {
+                if isCurrentRecognition(operation) { statusMessage = nil }
+                return
+            } catch {
+                guard isCurrentRecognition(operation) else { return }
+                statusMessage = AppLocalization.text("智能打码失败：%@", error.localizedDescription)
+            }
+        }
+        return recognitionTask
+    }
+
     func outlineAnnotation(in rows: [CGRect] = [], padding: CGFloat = 0, textSelection: ScreenshotTextSelection? = nil) -> ScreenshotAnnotation? {
         guard tool.supportsSmartRegion else { return nil }
         let imageBounds = CGRect(origin: .zero, size: image.size)
@@ -1743,6 +1805,7 @@ final class ScreenshotEditorModel: ObservableObject {
         highlighterShowsMarkers: Bool? = nil,
         arrowStyle: ScreenshotArrowStyle? = nil,
         fontSize: CGFloat? = nil,
+        obscureEffect: ScreenshotObscureEffect? = nil,
         obscureStrength: CGFloat? = nil,
         obscureBlurStrength: CGFloat? = nil
     ) {
@@ -1783,11 +1846,15 @@ final class ScreenshotEditorModel: ObservableObject {
                 changed = true
             }
         case .mosaic:
+            if let obscureEffect, annotation.obscureEffect != obscureEffect {
+                updated.obscureEffect = obscureEffect
+                changed = true
+            }
             if let lineWidth, annotation.lineWidth != lineWidth {
                 updated.lineWidth = lineWidth
                 changed = true
             }
-            if let obscureStrength, annotation.obscureStrength != obscureStrength {
+            if let obscureStrength, updated.obscureStrength != obscureStrength {
                 updated.obscureStrength = obscureStrength
                 changed = true
             }
@@ -2339,14 +2406,16 @@ final class ScreenshotEditorModel: ObservableObject {
         switch annotation.obscureShape {
         case .rectangle:
             let bounds = CGRect(origin: .zero, size: imageSize)
-            let rect = annotation.rect.standardized.intersection(bounds)
-            guard rect.width > 0, rect.height > 0 else { return nil }
-            context.fill(CGRect(
-                x: rect.minX * scaleX,
-                y: (imageSize.height - rect.maxY) * scaleY,
-                width: rect.width * scaleX,
-                height: rect.height * scaleY
-            ))
+            for rect in annotation.outlineRows {
+                let rect = rect.standardized.intersection(bounds)
+                guard rect.width > 0, rect.height > 0 else { continue }
+                context.fill(CGRect(
+                    x: rect.minX * scaleX,
+                    y: (imageSize.height - rect.maxY) * scaleY,
+                    width: rect.width * scaleX,
+                    height: rect.height * scaleY
+                ))
+            }
         case .brush:
             guard let first = annotation.points.first else { return nil }
             context.setLineWidth(max(12, annotation.lineWidth * 5) * max(scaleX, scaleY))
@@ -3736,6 +3805,17 @@ struct ScreenshotEditorView: View {
             .onChange(of: model.pixelateStrength) { _, newValue in
                 applyObscureStrength(newValue, ifSelectedRegionUses: .pixelate)
             }
+            .onChange(of: model.obscureEffect) { _, newValue in
+                guard let annotationID = selectionState.selectedAnnotationID,
+                      let annotation = model.annotations.first(where: { $0.id == annotationID }),
+                      annotation.relativeOutlineRows != nil,
+                      annotation.obscureEffect != newValue
+                else { return }
+                model.applySelectedStyle(to: annotationID, obscureEffect: newValue, obscureStrength: model.obscureStrength)
+            }
+            .onChange(of: model.smartRedactionAnnotationID) { _, newValue in
+                selectionState.selectedAnnotationID = newValue
+            }
             .onChange(of: model.blurStrength) { _, newValue in
                 applyObscureStrength(newValue, ifSelectedRegionUses: .blur)
             }
@@ -3807,6 +3887,9 @@ struct ScreenshotEditorView: View {
                 model.fontSize = annotation.fontSize
             case .mosaic:
                 model.lineWidth = annotation.lineWidth
+                if annotation.relativeOutlineRows != nil {
+                    model.obscureEffect = annotation.obscureEffect
+                }
                 switch annotation.obscureEffect {
                 case .pixelate:
                     model.pixelateStrength = annotation.obscurePixelateStrength
@@ -5499,68 +5582,114 @@ struct ScreenshotEditorView: View {
             get: { activeToolMenuID == .mosaic },
             set: { if !$0 { activeToolMenuID = nil } }
         ), arrowEdge: popoverEdge) {
-            HStack(spacing: 10) {
-                IslandOutlinedPicker(
-                    selection: $model.obscureShape,
-                    options: ScreenshotObscureShape.allCases,
-                    title: { AppLocalization.text($0.title) },
-                    selectionID: "screenshot-obscure-shape",
-                    symbol: \.symbol,
-                    fontSize: 10,
-                    height: 32
-                )
-                .help(AppLocalization.text(model.obscureShape.title))
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    IslandOutlinedPicker(
+                        selection: $model.obscureShape,
+                        options: ScreenshotObscureShape.allCases,
+                        title: { AppLocalization.text($0.title) },
+                        selectionID: "screenshot-obscure-shape",
+                        symbol: \.symbol,
+                        fontSize: 10,
+                        height: 32
+                    )
+                    .help(AppLocalization.text(model.obscureShape.title))
 
-                Divider().frame(height: 24)
+                    Divider().frame(height: 24)
 
-                Picker(AppLocalization.text("处理效果"), selection: $model.obscureEffect) {
-                    ForEach(ScreenshotObscureEffect.allCases) { effect in
-                        Text(AppLocalization.text(effect.title)).tag(effect)
+                    Picker(AppLocalization.text("处理效果"), selection: $model.obscureEffect) {
+                        ForEach(ScreenshotObscureEffect.allCases) { effect in
+                            Text(AppLocalization.text(effect.title)).tag(effect)
+                        }
+                    }
+                    .settingsGlassMenuPicker()
+                    .labelsHidden()
+                    .frame(width: 92)
+
+                    Divider().frame(height: 24)
+
+                    if model.obscureShape == .brush {
+                        Text(AppLocalization.text("粗细"))
+                            .font(.system(size: 11, weight: .medium))
+                            .frame(width: ScreenshotToolbarLayout.obscureStrengthLabelWidth, alignment: .leading)
+                        Slider(value: $model.lineWidth, in: 1...12, step: 1)
+                            .frame(width: 90)
+                            .help(AppLocalization.text("画笔粗细"))
+                        Text("\(Int(model.lineWidth.rounded()))")
+                            .font(.system(size: 11, design: .monospaced))
+                            .frame(width: 18, alignment: .trailing)
+
+                        Divider().frame(height: 24)
+                    }
+
+                    if model.obscureEffect == .pixelate {
+                        obscureStrengthControl(
+                            title: ScreenshotObscureEffect.pixelate.strengthTitle,
+                            value: $model.pixelateStrength,
+                            range: 1...12
+                        )
+
+                        Divider().frame(height: 24)
+                    }
+
+                    obscureStrengthControl(
+                        title: ScreenshotObscureEffect.blur.strengthTitle,
+                        value: model.obscureEffect == .pixelate
+                            ? $model.mosaicBlurStrength
+                            : $model.blurStrength,
+                        // A mosaic may skip the blur entirely; the blur effect has to blur something.
+                        range: model.obscureEffect == .pixelate
+                            ? 0...ScreenshotAnnotation.obscureStrengthUpperBound
+                            : 1...ScreenshotAnnotation.obscureStrengthUpperBound
+                    )
+                }
+                .frame(height: ScreenshotToolbarLayout.height)
+
+                Divider()
+
+                Text(AppLocalization.text("智能打码"))
+                    .font(.system(size: 12, weight: .semibold))
+                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
+                          alignment: .leading, spacing: 8) {
+                    ForEach(ScreenshotRedactionCategory.allCases) { category in
+                        Toggle(isOn: Binding(
+                            get: { model.smartRedactionCategories.contains(category) },
+                            set: { isSelected in
+                                if isSelected { model.smartRedactionCategories.insert(category) }
+                                else { model.smartRedactionCategories.remove(category) }
+                            }
+                        )) {
+                            Text(AppLocalization.text(category.title))
+                                .font(.system(size: 11))
+                        }
+                        .toggleStyle(.checkbox)
                     }
                 }
-                .settingsGlassMenuPicker()
-                .labelsHidden()
-                .frame(width: 92)
 
-                Divider().frame(height: 24)
-
-                if model.obscureShape == .brush {
-                    Text(AppLocalization.text("粗细"))
-                        .font(.system(size: 11, weight: .medium))
-                        .frame(width: ScreenshotToolbarLayout.obscureStrengthLabelWidth, alignment: .leading)
-                    Slider(value: $model.lineWidth, in: 1...12, step: 1)
-                        .frame(width: 90)
-                        .help(AppLocalization.text("画笔粗细"))
-                    Text("\(Int(model.lineWidth.rounded()))")
-                        .font(.system(size: 11, design: .monospaced))
-                        .frame(width: 18, alignment: .trailing)
-
-                    Divider().frame(height: 24)
+                Button {
+                    selectTool(.mosaic)
+                    model.redactSensitiveContent()
+                } label: {
+                    if model.isRecognizing {
+                        ProgressView()
+                            .controlSize(.small)
+                            .frame(maxWidth: .infinity)
+                    } else {
+                        Text(AppLocalization.text("开始智能打码"))
+                            .frame(maxWidth: .infinity)
+                    }
                 }
+                .buttonStyle(.borderedProminent)
+                .disabled(model.isRecognizing || model.smartRedactionCategories.isEmpty)
 
-                if model.obscureEffect == .pixelate {
-                    obscureStrengthControl(
-                        title: ScreenshotObscureEffect.pixelate.strengthTitle,
-                        value: $model.pixelateStrength,
-                        range: 1...12
-                    )
-
-                    Divider().frame(height: 24)
+                if let statusMessage = model.statusMessage {
+                    Text(statusMessage)
+                        .font(.system(size: 11))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
                 }
-
-                obscureStrengthControl(
-                    title: ScreenshotObscureEffect.blur.strengthTitle,
-                    value: model.obscureEffect == .pixelate
-                        ? $model.mosaicBlurStrength
-                        : $model.blurStrength,
-                    // A mosaic may skip the blur entirely; the blur effect has to blur something.
-                    range: model.obscureEffect == .pixelate
-                        ? 0...ScreenshotAnnotation.obscureStrengthUpperBound
-                        : 1...ScreenshotAnnotation.obscureStrengthUpperBound
-                )
             }
-            .padding(.horizontal, 10)
-            .frame(height: ScreenshotToolbarLayout.height)
+            .padding(12)
             .onChange(of: model.obscureShape) { _, _ in selectTool(.mosaic) }
             .onChange(of: model.obscureEffect) { _, _ in selectTool(.mosaic) }
         }

@@ -24,7 +24,7 @@ Bạn có thể chọn riêng “Quốc tế” và “Trung Quốc” trên cù
 | --- | --- |
 | Trang chủ | Tổng hợp khi cần bộ hẹn giờ Pomodoro hiện tại, tác vụ AI đang chạy đầu tiên, các lượt tải gốc và tiến độ nhiều lượt tải trình duyệt. |
 | Âm và thống kê bàn phím | 20 âm có sẵn; bật thống kê tại máy độc lập, xem xu hướng, dòng thời gian ứng dụng và bản đồ nhiệt từng phím. |
-| Chuyển tệp | Kéo tệp, nội dung hoặc liên kết lên vùng trên để giữ khay, hiện Finder hoặc chia sẻ. Ảnh lưu có thẻ xanh rộng gấp đôi và nhóm riêng, sao chép ảnh/xuất PNG/xóa. Nén tệp và thư mục thành ZIP, đổi kích thước/định dạng ảnh và trả kết quả thành công về khay, hoặc nhập ảnh, video, âm thanh vào thư viện ghi hình, giữ dự án/dòng thời gian hiện tại. |
+| Chuyển tệp | Kéo tệp, nội dung hoặc liên kết lên vùng trên để giữ khay, hiện Finder hoặc chia sẻ. Ảnh lưu có thẻ xanh rộng gấp đôi và nhóm riêng, sao chép ảnh/xuất PNG/xóa. Nén tệp và thư mục thành ZIP, đổi kích thước/định dạng ảnh và trả kết quả thành công về khay, hoặc nhập ảnh, video, âm thanh vào thư viện ghi hình, giữ dự án/dòng thời gian hiện tại. Che thông tin thông minh tìm văn bản nhạy cảm đã chọn ngay trên máy Mac này rồi che bằng làm mờ hoặc khảm. Có thể chỉnh cường độ; mức làm mờ mặc định là trung bình. |
 | Bảng nhớ tạm | Lịch sử tại máy có tìm kiếm, lọc ảnh/URL/tệp và yêu thích; lịch sử và Thao tác nhanh (gồm phát hiện liên kết tại máy) có công tắc độc lập. Ảnh mới xếp hàng nhận chữ tại máy, tìm chữ tìm ảnh gốc hoặc nhấp phải nhận/sao chép. Có thể hủy nhận diện đang chạy; nền không tự sao chép chữ. |
 | Theo dõi AI | Tổng hợp tác vụ, trạng thái, xu hướng token, bản đồ đóng góp và thông báo từ CLI, ứng dụng, IDE hỗ trợ. |
 | Tải xuống | `yt-dlp` cho video/âm thanh; thiếu `ffmpeg` dùng AVFoundation đóng gói rãnh tương thích và Bilibili chỉ đọc dự phòng. Tải xuống hiển thị tiến trình theo phần trăm và hiệu ứng gợn nước khi hoàn tất. |
@@ -136,6 +136,8 @@ Tùy chọn “Cho phép chỉnh sửa lại ảnh chụp đã lưu tạm” đ�
 Khi chọn vùng chụp màn hình, trỏ vào một màu và nhấn `C` để sao chép giá trị HEX; bảng màu hiển thị phím tắt này. Sau khi sao chép, “Đã sao chép” tạm thay gợi ý, sau đó gợi ý xuất hiện trở lại.
 
 Trong trình sửa ảnh chụp màn hình hoặc hình ảnh, chọn Hình chữ nhật hoặc Bút tô sáng. Nhấn `Control+C` để bật hoặc tắt Chọn vùng thông minh. Di chuột để xem trước văn bản, liên kết hoặc vùng chữ nhật được nhận diện trên máy Mac này. Nhấp vào kết quả. Kéo từ dòng này sang dòng khác để vùng chọn bám theo chỗ xuống dòng. Khi không chọn một đoạn văn bản, bạn vẫn có thể tự kéo khung chữ nhật. Trong tùy chọn Hình chữ nhật, Bán kính góc nằm cùng hàng với màu và độ dày nét. Góc mặc định là góc vuông. Hình dạng được giữ khi xuất PNG và khi lưu để sửa tiếp. Sau khi chọn văn bản bằng Chọn vùng thông minh, kéo hai tay nắm ở đầu và cuối để điều chỉnh phạm vi; các tay nắm sẽ tự căn theo ranh giới văn bản.
+
+Mở Làm mờ trên thanh công cụ của trình sửa ảnh chụp màn hình, rồi chọn Che thông tin thông minh. Chọn email, số điện thoại, địa chỉ IP, địa chỉ web, thẻ thanh toán hoặc khóa truy cập. Chọn Làm mờ hoặc Khảm, chỉnh cường độ rồi bắt đầu quét. Quét văn bản nhanh chỉ chạy trên máy Mac này khi bạn khởi động. Nhận diện văn bản có thể bỏ sót nội dung; hãy kiểm tra từng vùng trước khi chia sẻ. Sao chép và xuất dùng ảnh đã áp dụng hiệu ứng. Khi bật lưu ảnh để chỉnh sửa lại, ảnh gốc và chú thích vẫn nằm trên máy Mac này.
 
 | Ngữ cảnh | Thao tác | Phím mặc định |
 | --- | --- | --- |

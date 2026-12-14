@@ -4174,3 +4174,16 @@
 "录制 Zisla 灵动岛" = "Zisla Dinamik Ada’yı kaydet";
 "给项目点 Star" = "GitHub’da Yıldızla";
 "觉得好用？在 GitHub 为 zisla 点个 Star 支持一下" = "zisla’yı beğendiniz mi? GitHub’da yıldız vererek projeyi destekleyin";
+
+/* Screenshot smart redaction */
+"智能打码" = "Akıllı gizleme";
+"电子邮箱" = "E-posta";
+"网址" = "Web adresi";
+"银行卡号" = "Ödeme kartı";
+"访问密钥" = "Erişim anahtarı";
+"开始智能打码" = "Akıllı gizlemeyi başlat";
+"请至少选择一种识别内容" = "En az bir tür seçin";
+"正在查找敏感内容" = "Hassas içerik aranıyor";
+"未找到匹配内容" = "Eşleşen içerik bulunamadı";
+"已遮盖 %ld 项内容" = "%ld eşleşme gizlendi";
+"智能打码失败：%@" = "Akıllı gizleme başarısız: %@";

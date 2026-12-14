@@ -230,6 +230,8 @@ final class ScreenshotRecognitionOperation: @unchecked Sendable {
 
     func recognize(
         _ image: CGImage,
+        recognitionLevel: VNRequestTextRecognitionLevel = .accurate,
+        usesLanguageCorrection: Bool = true,
         perform: (CGImage, VNRecognizeTextRequest) throws -> [ScreenshotRecognizedFragment] = { image, request in
             try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
             return (request.results ?? []).compactMap { observation in
@@ -238,8 +240,8 @@ final class ScreenshotRecognitionOperation: @unchecked Sendable {
             }
         }
     ) throws -> [ScreenshotRecognizedFragment] {
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = true
+        request.recognitionLevel = recognitionLevel
+        request.usesLanguageCorrection = usesLanguageCorrection
         if let supportedLanguages = try? request.supportedRecognitionLanguages() {
             let preferredLanguages = ["zh-Hans", "zh-Hant", "en-US", "en"]
             let validLanguages = preferredLanguages.filter { supportedLanguages.contains($0) }
@@ -248,6 +250,7 @@ final class ScreenshotRecognitionOperation: @unchecked Sendable {
         try checkCancellation()
         let result = Result { try perform(image, request) }
         try checkCancellation()
+        if recognitionLevel == .fast { return try result.get() }
         switch result {
         case let .success(fragments) where !fragments.isEmpty:
             return fragments
