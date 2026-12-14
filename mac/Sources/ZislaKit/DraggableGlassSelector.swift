@@ -240,6 +240,8 @@ private struct ChromaticGlassLensEffect: AnimatableModifier {
             content
                 .padding(.horizontal, sampleOffset.width)
                 .padding(.vertical, sampleOffset.height)
+                // Keep preview fills and details in the same source layer for the shader.
+                .compositingGroup()
                 .layerEffect(shader, maxSampleOffset: sampleOffset, isEnabled: enabled)
                 .padding(.horizontal, -sampleOffset.width)
                 .padding(.vertical, -sampleOffset.height)
@@ -284,6 +286,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
     private let accessibilityLabel: (Option) -> String
     private let optionAccessibilityIdentifier: ((Option) -> String)?
     private let optionHelp: ((Option) -> String)?
+    private let chromaticLensBounds: ((CGRect) -> CGRect)?
     private let optionContent: (Option, Bool) -> OptionContent
 
     private static var lensHorizontalExpansion: CGFloat { 16 }
@@ -320,6 +323,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         usesGlassSelection: Bool = true,
         usesLiquidGlass: Bool = true,
         glowColor: Color? = nil,
+        chromaticLensBounds: ((CGRect) -> CGRect)? = nil,
         accessibilityLabel: @escaping (Option) -> String,
         optionAccessibilityIdentifier: ((Option) -> String)? = nil,
         optionHelp: ((Option) -> String)? = nil,
@@ -337,6 +341,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         self.usesGlassSelection = usesGlassSelection
         self.usesLiquidGlass = usesLiquidGlass
         self.glowColor = glowColor
+        self.chromaticLensBounds = chromaticLensBounds
         self.accessibilityLabel = accessibilityLabel
         self.optionAccessibilityIdentifier = optionAccessibilityIdentifier
         self.optionHelp = optionHelp
@@ -379,10 +384,15 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         usesGlassSelection && usesLiquidGlass && !reduceTransparency && DraggableGlassLensShader.isAvailable
     }
 
-    private func draggedThumbFrame(horizontalExpansion: CGFloat, verticalExpansion: CGFloat) -> CGRect? {
+    private func draggedThumbFrame(
+        horizontalExpansion: CGFloat,
+        verticalExpansion: CGFloat,
+        boundsTransform: ((CGRect) -> CGRect)? = nil
+    ) -> CGRect? {
         let frames = orderedFrames
         guard !frames.isEmpty else { return nil }
         let baseFrame = frames.indices.contains(activeIndex) ? frames[activeIndex] : frames[0]
+        let bounds = boundsTransform?(baseFrame) ?? baseFrame
         let desiredCenter = dragCenterX ?? baseFrame.midX
         guard let interpolated = DraggableGlassSelectionGeometry.interpolatedLens(
             forCenterX: desiredCenter,
@@ -390,11 +400,12 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         ) else {
             return nil
         }
-        let width = (interpolated.width + horizontalExpansion) * stretch.width
-        let height = (baseFrame.height + verticalExpansion) * stretch.height
+        let widthScale = baseFrame.width > 0 ? bounds.width / baseFrame.width : 1
+        let width = (interpolated.width * widthScale + horizontalExpansion) * stretch.width
+        let height = (bounds.height + verticalExpansion) * stretch.height
         return CGRect(
-            x: interpolated.centerX - width / 2,
-            y: baseFrame.midY - height / 2,
+            x: interpolated.centerX + bounds.midX - baseFrame.midX - width / 2,
+            y: bounds.midY - height / 2,
             width: width,
             height: height
         )
@@ -404,7 +415,8 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         let chromaticLensActive = isPressing && usesChromaticLens
         let chromaticTarget = draggedThumbFrame(
             horizontalExpansion: Self.lensHorizontalExpansion,
-            verticalExpansion: Self.lensVerticalExpansion
+            verticalExpansion: Self.lensVerticalExpansion,
+            boundsTransform: chromaticLensBounds
         ) ?? activeFrame ?? .zero
         let isFrostedDrag = isPressing && !usesChromaticLens
         let backgroundThumbFrame: CGRect? = if isFrostedDrag {

@@ -42,23 +42,130 @@ struct DraggableGlassSelectorTests {
         #expect(!panel.isKeyWindow)
     }
 
+    @Test(.serialized, .enabled(if: ProcessInfo.processInfo.environment["ZISLA_NATIVE_GLASS_TESTS"] == "1"),
+          arguments: [ColorScheme.light, .dark]) @MainActor
+    func appearanceLensPreservesCompositedPreview(colorScheme: ColorScheme) async throws {
+        try #require(CGPreflightScreenCaptureAccess(), "Requires existing screen-capture permission; never requests it")
+        let selection = DragSelection()
+        selection.option = 0
+        let host = NSHostingView(rootView: AppearanceCards(selection: selection, colorScheme: colorScheme))
+        host.sizingOptions = []
+        let window = NSPanel(contentRect: CGRect(x: 40, y: 100, width: 620, height: 180),
+                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.hasShadow = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        defer { window.contentView = nil; window.close() }
+
+        @MainActor func capture() async throws -> NSBitmapImageRep {
+            host.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            CATransaction.flush()
+            try await Task.sleep(for: .milliseconds(150))
+            let image = try #require(CGWindowListCreateImage(
+                .null, .optionIncludingWindow, CGWindowID(window.windowNumber), [.bestResolution, .nominalResolution]
+            ))
+            return NSBitmapImageRep(cgImage: image)
+        }
+        @MainActor func send(_ type: NSEvent.EventType, _ x: CGFloat) throws {
+            let point = host.convert(CGPoint(x: x, y: 90), to: nil)
+            window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                                                             timestamp: ProcessInfo.processInfo.systemUptime,
+                                                             windowNumber: window.windowNumber, context: nil, eventNumber: 1,
+                                                             clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)))
+        }
+        func luminances(_ bitmap: NSBitmapImageRep, in rect: CGRect) throws -> [CGFloat] {
+            let scale = CGFloat(bitmap.pixelsWide) / 620
+            return try stride(from: rect.minY, to: rect.maxY, by: 1).flatMap { y in
+                try stride(from: rect.minX, to: rect.maxX, by: 1).map { x in
+                    let pixelY = bitmap.pixelsHigh - 1 - Int(y * scale)
+                    let color = try #require(bitmap.colorAt(x: Int(x * scale), y: pixelY)?.usingColorSpace(.deviceRGB))
+                    return (color.redComponent + color.greenComponent + color.blueComponent) / 3
+                }
+            }
+        }
+        func meanLuminance(_ bitmap: NSBitmapImageRep, in rect: CGRect) throws -> CGFloat {
+            let values = try luminances(bitmap, in: rect)
+            return values.reduce(0, +) / CGFloat(values.count)
+        }
+        func meanChromaDifference(_ lhs: NSBitmapImageRep, _ rhs: NSBitmapImageRep, in rect: CGRect) throws -> CGFloat {
+            let leftScale = CGFloat(lhs.pixelsWide) / 620
+            let rightScale = CGFloat(rhs.pixelsWide) / 620
+            var difference: CGFloat = 0
+            var count = 0
+            for y in stride(from: rect.minY, to: rect.maxY, by: 1) {
+                for x in stride(from: rect.minX, to: rect.maxX, by: 1) {
+                    let leftX = Int(x * leftScale)
+                    let rightX = Int(x * rightScale)
+                    let leftY = lhs.pixelsHigh - 1 - Int(y * leftScale)
+                    let rightY = rhs.pixelsHigh - 1 - Int(y * rightScale)
+                    let left = try #require(lhs.colorAt(x: leftX, y: leftY)?.usingColorSpace(.deviceRGB))
+                    let right = try #require(rhs.colorAt(x: rightX, y: rightY)?.usingColorSpace(.deviceRGB))
+                    let leftChannels = [left.redComponent, left.greenComponent, left.blueComponent]
+                    let rightChannels = [right.redComponent, right.greenComponent, right.blueComponent]
+                    let leftChroma = (leftChannels.max() ?? 0) - (leftChannels.min() ?? 0)
+                    let rightChroma = (rightChannels.max() ?? 0) - (rightChannels.min() ?? 0)
+                    difference += abs(leftChroma - rightChroma)
+                    count += 1
+                }
+            }
+            return difference / CGFloat(count)
+        }
+
+        let baseline = try await capture()
+        for (type, x) in [(NSEvent.EventType.leftMouseDown, CGFloat(120)), (.leftMouseDragged, 310)] {
+            try send(type, x)
+            let bitmap = try await capture()
+            let preview = try luminances(bitmap, in: CGRect(x: 290, y: 70, width: 25, height: 30))
+            let whiteFraction = CGFloat(preview.filter { $0 > 0.9 }.count) / CGFloat(preview.count)
+            #expect(whiteFraction > 0.98, "The lens must preserve the light preview's opaque fill")
+            let detail = try luminances(bitmap, in: CGRect(x: 245, y: 94, width: 15, height: 30))
+            let contrast = try #require(detail.max()) - #require(detail.min())
+            #expect(contrast > 0.2, "The lens must preserve the preview's gray lines against its white fill")
+            let unaffected = CGRect(x: 455, y: 70, width: 25, height: 30)
+            #expect(abs(try meanLuminance(bitmap, in: unaffected)
+                        - meanLuminance(baseline, in: unaffected)) < 0.01,
+            "The unselected dark preview must retain its original pixels")
+            for labelX in [90, 280, 470] {
+                let label = CGRect(x: labelX, y: 39, width: 60, height: 15)
+                let labelDifference = try meanChromaDifference(baseline, bitmap, in: label)
+                #expect(labelDifference < 0.01, "Dragging the lens must not add color fringing to option titles")
+            }
+            #expect(selection.option == 0, "Rendering the drag must not commit the selection")
+        }
+        try send(.leftMouseUp, 310)
+        #expect(selection.option == 1)
+    }
+
     @MainActor
     private final class DragSelection: ObservableObject {
         @Published var option = 1
     }
 
     private struct AppearanceCards: View {
+        static let previewHeight: CGFloat = 80
+
         @ObservedObject var selection: DragSelection
+        var colorScheme: ColorScheme = .dark
 
         var body: some View {
             DraggableGlassSelector(
                 selection: $selection.option, options: [0, 1, 2], selectionID: "appearance-fixture",
                 trackStyle: .none, cornerRadius: 12, trackInset: 0, spacing: 10, fillsWidth: true,
-                keepsIntrinsicWidth: false, accessibilityLabel: { ["跟随系统", "浅色", "深色"][$0] }
+                keepsIntrinsicWidth: false,
+                chromaticLensBounds: { frame in
+                    CGRect(x: frame.minX, y: frame.minY + 6, width: frame.width,
+                           height: Self.previewHeight)
+                },
+                accessibilityLabel: { ["跟随系统", "浅色", "深色"][$0] }
             ) { mode, _ in
                 VStack(spacing: 6) {
                     ZStack(alignment: .topLeading) {
                         Color(white: mode == 2 ? 0.18 : 1)
+                        if mode == 0 {
+                            DiagonalPreviewMask().fill(Color(white: 0.18))
+                        }
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(spacing: 4) {
                                 Circle().fill(.red)
@@ -71,7 +178,7 @@ struct DraggableGlassSelectorTests {
                             }
                         }.padding(8)
                     }
-                    .frame(height: 80)
+                    .frame(height: Self.previewHeight)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.16)))
                     Text(["跟随系统", "浅色", "深色"][mode])
@@ -82,8 +189,19 @@ struct DraggableGlassSelectorTests {
                 .foregroundStyle(Color.primary)
             }
             .padding(30)
-            .background(Color(white: 0.145))
-            .environment(\.colorScheme, .dark)
+            .background(Color(white: colorScheme == .dark ? 0.145 : 0.968))
+            .environment(\.colorScheme, colorScheme)
+        }
+    }
+
+    private struct DiagonalPreviewMask: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { path in
+                path.move(to: CGPoint(x: rect.maxX, y: rect.minY))
+                path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+                path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+                path.closeSubpath()
+            }
         }
     }
 
@@ -235,25 +353,6 @@ struct DraggableGlassSelectorTests {
     }
 
     @Test
-    func appearanceLensReservesItsFullShaderSamplingRange() {
-        let resting = DraggableGlassLensShader.maximumSampleOffset(
-            for: CGSize(width: 196, height: 136), cornerRadius: 15, lift: 0
-        )
-        #expect(resting == .zero)
-
-        let appearance = DraggableGlassLensShader.maximumSampleOffset(
-            for: CGSize(width: 196, height: 136), cornerRadius: 15, lift: 1
-        )
-        #expect(abs(appearance.width - 29.17) < 0.1)
-        #expect(abs(appearance.height - 28.3) < 0.1)
-
-        let compact = DraggableGlassLensShader.maximumSampleOffset(
-            for: CGSize(width: 110, height: 34), cornerRadius: nil, lift: 1
-        )
-        #expect(compact.width < 24 && compact.height < 24)
-    }
-
-    @Test
     func chromaticLensShaderBundlesMetallibAndScalesOpticalParameters() {
         #expect(DraggableGlassLensShader.isAvailable, "Compiled DraggableGlassLens.metallib must be present in ZislaKit bundle")
 
@@ -273,5 +372,24 @@ struct DraggableGlassSelectorTests {
         #expect(liftedCard.radius == 15)
         #expect(liftedCard.depth == 18)
         #expect(abs(liftedCard.zoom - 1.03) < 0.000_1)
+    }
+
+    @Test
+    func appearanceLensReservesItsFullShaderSamplingRange() {
+        let resting = DraggableGlassLensShader.maximumSampleOffset(
+            for: CGSize(width: 196, height: 136), cornerRadius: 15, lift: 0
+        )
+        #expect(resting == .zero)
+
+        let appearance = DraggableGlassLensShader.maximumSampleOffset(
+            for: CGSize(width: 196, height: 136), cornerRadius: 15, lift: 1
+        )
+        #expect(abs(appearance.width - 29.17) < 0.1)
+        #expect(abs(appearance.height - 28.3) < 0.1)
+
+        let compact = DraggableGlassLensShader.maximumSampleOffset(
+            for: CGSize(width: 110, height: 34), cornerRadius: nil, lift: 1
+        )
+        #expect(compact.width < 24 && compact.height < 24)
     }
 }

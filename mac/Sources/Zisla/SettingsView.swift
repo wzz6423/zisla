@@ -3100,6 +3100,11 @@ struct SettingsView: View {
                     fillsWidth: true,
                     keepsIntrinsicWidth: false,
                     usesLiquidGlass: settingsStore.settings.islandVisualStyle == .transparent,
+                    // The option also contains a title, which should stay clear while the preview lifts.
+                    chromaticLensBounds: { frame in
+                        CGRect(x: frame.minX, y: frame.minY + 6, width: frame.width,
+                               height: SettingsAppearancePreview.previewHeight)
+                    },
                     accessibilityLabel: { AppLocalization.string($0.menuTitle, locale: locale) }
                 ) { mode, _ in
                     appearanceButton(mode)
@@ -3197,7 +3202,7 @@ struct SettingsView: View {
     private func appearanceButton(_ mode: AppearanceMode) -> some View {
         VStack(spacing: 6) {
             SettingsAppearancePreview(mode: mode)
-                .frame(height: 80)
+                .frame(height: SettingsAppearancePreview.previewHeight)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -5216,6 +5221,8 @@ private enum ClipboardAssistantMouseTriggerOption: Int, CaseIterable, Identifiab
 }
 
 private struct SettingsAppearancePreview: View {
+    static let previewHeight: CGFloat = 80
+
     let mode: AppearanceMode
 
     var body: some View {
