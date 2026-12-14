@@ -87,6 +87,7 @@ public final class AIStateMonitor: ObservableObject {
     @Published public private(set) var usageHistoryState: AIUsageHistoryState = .idle
     @Published public private(set) var failedUsageProviders: Set<AIProvider> = []
     @Published public private(set) var accountBalances: [AIAccountBalance] = []
+    @Published public private(set) var accountBalanceCredentialStatuses: [AIAccountBalance] = []
     @Published public private(set) var isRefreshingAccountBalances = false
     @Published public private(set) var usageHistoryRevision: UInt64 = 0
     @Published public private(set) var isClearingUsageHistory = false
@@ -109,6 +110,7 @@ public final class AIStateMonitor: ObservableObject {
     private var accountBalanceGeminiSources = Set(AIAccountBalanceGeminiSource.allCases)
     private var accountBalanceTask: Task<Void, Never>?
     private var accountBalanceGeneration: UInt64 = 0
+    private var accountBalanceCredentialGeneration: UInt64 = 0
     private var lastAccountBalanceRefreshAt = Date.distantPast
     private var accountBalanceSuspended = false
     private var subscriptionUsageTask: Task<Void, Never>?
@@ -355,38 +357,29 @@ public final class AIStateMonitor: ObservableObject {
     static func locallyAvailableProviders(
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
         environment: [String: String] = ProcessInfo.processInfo.environment,
-        fileExists: (String) -> Bool = FileManager.default.fileExists(atPath:)
+        fileExists: (String) -> Bool = FileManager.default.fileExists(atPath:),
+        executableExists: (URL) -> Bool = { FileManager.default.isExecutableFile(atPath: $0.path) }
     ) -> Set<AIProvider> {
-        let roots: [AIProvider: [String]] = [
-            .codex: [".codex"], .claude: [".claude"], .gemini: [".gemini", "Library/Caches/com.google.GeminiMacOS"],
-            .antigravity: [".gemini/antigravity", ".gemini/antigravity-ide", ".gemini/antigravity-cli"],
-            .grok: [".grok"], .gpt: ["Library/Application Support/com.openai.chat"],
-            .copilot: [".copilot"] + ["Code", "Code - Insiders", "VSCodium", "Cursor", "Windsurf"].map {
-                "Library/Application Support/\($0)/User/globalStorage/github.copilot-chat"
-            },
-            .kimi: [".kimi-code"], .qwen: [".qwen"],
-            .coder: [".qoder", ".qoderwork", ".qoderwake", "Library/Application Support/Qoder"],
-            .zcode: [".zcode"], .zed: ["Library/Application Support/Zed"],
-            .trae: ["Library/Application Support/TRAE SOLO CN", "Library/Application Support/TRAE"],
-            .opencode: [".local/share/opencode"], .harness: [".harnext", ".dsh"],
-            .pi: [".pi", "Library/Application Support/Rakazo"],
-            .delta: ["Library/Application Support/Delta"],
-            .orca: ["Library/Application Support/orca", "Library/Application Support/Orca", "Library/Application Support/orca-dev"],
-            .workbuddy: [".workbuddy"], .workbuddyAI: [".workbuddy-ai"],
-            .cursor: ["Library/Application Support/Cursor"], .muse: [".local/share/muse"],
+        let commands: [AIProvider: [String]] = [
+            .codex: ["codex"], .claude: ["claude"], .gemini: ["gemini"], .grok: ["grok"],
+            .copilot: ["copilot"], .kimi: ["kimi"], .qwen: ["qwen"], .coder: ["qodercli"],
+            .zcode: ["zcode"], .zed: ["zed"], .opencode: ["opencode"], .harness: ["harnext", "dsh"],
+            .pi: ["pi"], .muse: ["muse"], .antigravity: ["antigravity"],
         ]
-        var providers = Set(roots.compactMap { provider, paths in
-            paths.contains { fileExists(home.appendingPathComponent($0).path) } ? provider : nil
+        let directories = AIAgentCLIService.executableSearchDirectories(environment: environment, homeDirectory: home)
+        var providers = Set(commands.compactMap { provider, names in
+            names.contains { name in directories.contains { executableExists($0.appendingPathComponent(name)) } } ? provider : nil
         })
-        for (provider, key) in [(AIProvider.codex, "CODEX_HOME"), (.claude, "CLAUDE_CONFIG_DIR"),
-                                (.kimi, "KIMI_CODE_HOME"), (.gemini, "GEMINI_CLI_HOME"), (.qwen, "QWEN_HOME"),
-                                (.muse, "MUSE_SESSIONS_DIR")] {
-            if let path = environment[key], path.hasPrefix("/"), fileExists(path) { providers.insert(provider) }
+        for editor in ["Code", "Code - Insiders", "VSCodium", "Cursor", "Windsurf"] {
+            if fileExists("/Applications/\(editor).app"),
+               fileExists(home.appendingPathComponent("Library/Application Support/\(editor)/User/globalStorage/github.copilot-chat").path) {
+                providers.insert(.copilot)
+            }
         }
         let applications: [AIProvider: [String]] = [
             .codex: ["Codex"], .claude: ["Claude"], .gemini: ["Gemini"], .gpt: ["ChatGPT"],
             .antigravity: ["Antigravity"], .cursor: ["Cursor"], .zed: ["Zed"], .zcode: ["ZCode"],
-            .delta: ["Delta"], .orca: ["Orca"], .coder: ["Qoder", "QoderWork"], .pi: ["Rakazo"],
+            .delta: ["Delta"], .orca: ["Orca"], .coder: ["Qoder", "QoderWork", "QoderWork CN"], .pi: ["Rakazo"],
             .trae: ["TRAE", "TRAE SOLO CN"], .workbuddy: ["WorkBuddy"], .workbuddyAI: ["WorkBuddy AI"],
         ]
         for (provider, names) in applications where names.contains(where: { name in
@@ -734,6 +727,25 @@ public final class AIStateMonitor: ObservableObject {
         cancelAccountBalanceRefresh()
         lastAccountBalanceRefreshAt = .distantPast
         scheduleAccountBalanceRefresh()
+    }
+
+    public func refreshAccountBalanceCredentials() async {
+        guard let detector = accountBalanceDetector else { return }
+        accountBalanceCredentialGeneration &+= 1
+        let generation = accountBalanceCredentialGeneration
+        let providers = availableProviders
+        let rows = await Task.detached(priority: .utility) { await detector.credentialStatuses(for: providers) }.value
+        guard !Task.isCancelled, availableProviders == providers, accountBalanceCredentialGeneration == generation else { return }
+        accountBalanceCredentialStatuses = rows
+    }
+
+    public func canQueryAccountBalance(_ provider: AIProvider, qoderRegion: AIAccountBalanceQoderRegion? = nil,
+                                       geminiSource: AIAccountBalanceGeminiSource? = nil) -> Bool {
+        availableProviders.contains(provider) && accountBalanceCredentialStatuses.contains {
+            $0.providers.contains(provider) && $0.status == .available
+                && (qoderRegion == nil || $0.qoderRegion == qoderRegion)
+                && (geminiSource == nil || $0.quotaGroup == geminiSource?.rawValue)
+        }
     }
 
     /// Advances the publication generation as cancellation alone cannot prevent a late detector completion.

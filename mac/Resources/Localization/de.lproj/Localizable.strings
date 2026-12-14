@@ -375,6 +375,7 @@
 /* System Cleanup */
 "取消全选" = "Alle abwählen";
 "全选" = "Alle auswählen";
+"全不选" = "Alle abwählen";
 "选择全部候选项" = "Alle Kandidaten auswählen";
 "取消所有选择" = "Alle abwählen";
 "反选" = "Auswahl umkehren";

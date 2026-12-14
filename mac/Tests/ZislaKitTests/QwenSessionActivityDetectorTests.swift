@@ -331,6 +331,53 @@ struct QwenSessionActivityDetectorTests {
         #expect(tasks.map(\.id) == [QwenSessionActivityDetector.taskID(forSessionID: "qw-live")])
     }
 
+    @Test(arguments: [
+        (#"{"type":"metadata"}"#, false),
+        (#"{"type":"user"}"#, false),
+        (#"{"type":"user"}"#, true),
+    ])
+    func testTruncatedFirstScanRetriesWithinTheCurrentTail(initialLine: String, growsBeyondTail: Bool) throws {
+        let root = makeTempRoot("qwen-truncated-tail")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try writeRuntimeAndTranscript(
+            under: root, baseName: "chat", pid: 42, sessionID: "retry",
+            transcriptLines: [initialLine]
+        )
+        let url = root.appendingPathComponent("proj/chat.jsonl")
+        let date = Date(timeIntervalSince1970: 1_920_000_100)
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        let writer = try FileHandle(forWritingTo: url)
+        defer { try? writer.close() }
+        var firstScan = true
+        let detector = QwenSessionActivityDetector(
+            projectsDirectory: root,
+            initialTailBytes: 16,
+            isProcessAlive: { _ in
+                // This check runs after file enumeration but before the transcript is opened.
+                if firstScan {
+                    firstScan = false
+                    #expect(throws: Never.self) { try writer.truncate(atOffset: 0) }
+                }
+                return true
+            }
+        )
+        #expect(try detector.activeTasks().isEmpty)
+        try #require(try writer.seekToEnd() == 0)
+
+        try appendJSONLLine(#"{"type":"user"}"#, to: url)
+        if growsBeyondTail {
+            try appendJSONLLine(#"{"type":"metadata"}"#, to: url)
+            #expect(try detector.activeTasks().isEmpty)
+            try appendJSONLLine(#"{"type":"user"}"#, to: url)
+        }
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        #expect(try detector.activeTasks().map(\.status) == [.running])
+        try appendJSONLLine(#"{"type":"metadata","model":"updated"}"#, to: url)
+        #expect(try detector.activeTasks().map(\.detail) == ["updated"])
+        try appendJSONLLine(#"{"type":"assistant"}"#, to: url)
+        #expect(try detector.activeTasks().isEmpty)
+    }
+
     @Test
     func testColdStartIgnoresStateOutsideTheBoundedTail() throws {
         let root = makeTempRoot("qwen-bounded-tail")

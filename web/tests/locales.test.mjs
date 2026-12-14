@@ -593,8 +593,9 @@ test('studio editing shortcuts and mail scrolling guidance are translated, rende
   }
 });
 
-test('settings quit persistence guidance is authored, rendered and documented in every language', () => {
+test('settings sidebar and quit guidance is authored, rendered and documented in every language', () => {
   const englishQuit = english.help.preferences[8];
+  assert.match(englishQuit, /When Settings opens, a thin scrollbar appears.*content exceeds the visible area.*hidden when all sidebar content fits/);
   assert.match(englishQuit, /Choose Quit.*typing statistics and Daily Briefing.*If saving fails, the app stays open/);
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale)?.help?.preferences?.[8];
@@ -1359,6 +1360,28 @@ test('independent Antigravity pools and Gemini App credentials are authored and 
   }
 });
 
+test('Qoder regions, single-line credentials and scroll effects are documented in every locale', () => {
+  const baseline = english.help.guides.ai.steps[2];
+  assert.match(baseline, /title, input and actions on one line/);
+  assert.match(baseline, /Global and China independently on the same Qoder row/);
+  assert.match(baseline, /shrink slightly at the top and grow at the bottom.*Reduce Motion/);
+  for (const locale of siteLocales) {
+    const step = authoredCatalogs.get(locale).help.guides.ai.steps[2];
+    const directory = ['en', 'zh-Hans'].includes(locale) ? '' : `docs/locales/${locale}/`;
+    const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
+    const architecture = locale === 'zh-Hans' ? 'architecture.zh-CN.md' : 'architecture.md';
+    const description = readFileSync(new URL(`../../${directory}${readme}`, import.meta.url), 'utf8')
+      .split('\n\n').find(paragraph => paragraph.length > 50 && step.endsWith(paragraph));
+    assert.ok(description?.includes('Qoder'), `${locale}: explain Qoder selection, credential layout and scroll motion`);
+    if (locale !== 'en') assert.notEqual(step, baseline, `${locale}: authored translation`);
+    assert.equal(site.getSiteContent(locale).help.guides.ai.steps[2], step);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(description)), `${locale}: help rendering`);
+    for (const path of [directory + readme, directory + 'mac/' + readme, directory + 'mac/Docs/' + architecture]) {
+      assert.ok(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8').includes(description), `${path}: layout guidance`);
+    }
+  }
+});
+
 test('current feature descriptions keep meeting, power and application-repair conditions explicit', () => {
   const content = site.getSiteContent('en');
   assert.match(content.showcase.modules.dashboard.caption, /AI work is grouped by application on Home/);
@@ -1456,6 +1479,44 @@ test('feedback, update history and completion guidance match current behavior in
     for (const path of [root + readme, root + 'mac/' + readme]) {
       const markdown = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
       assert.ok(markdown.includes(guidance), `${locale}: ${path} matches current update guidance`);
+    }
+  }
+});
+
+test('the inline pet catalog and its management controls are documented in all 17 languages', () => {
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale);
+    const content = site.getSiteContent(locale);
+    const localization = readFileSync(new URL(
+      `../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url
+    ), 'utf8');
+    const deselectLabel = localization.match(/^"全不选" = "([^"]+)";/m)?.[1];
+    assert.ok(deselectLabel, `${locale}: has a Deselect All label`);
+    const intervalLabel = localization.match(/^"切换间隔" = "([^"]+)";/m)?.[1];
+    assert.ok(intervalLabel, `${locale}: has a Rotation Interval label`);
+    for (const [name, value, resolved, baseline, html] of [
+      ['pet catalog', authored.extensions.features.pet.description, content.extensions.features.pet.description,
+        english.extensions.features.pet.description, renderInMemory(locale).html],
+      ['pet catalog help', authored.help.preferences[1], content.help.preferences[1],
+        english.help.preferences[1], renderHelpInMemory(locale).html],
+    ]) {
+      assert.match(value, /6/, `${locale}: ${name} documents six columns`);
+      assert.match(value, /300/, `${locale}: ${name} documents the bounded scrolling area`);
+      assert.ok(value.includes(deselectLabel), `${locale}: ${name} documents the Deselect All action`);
+      assert.ok(value.includes(intervalLabel), `${locale}: ${name} documents the Rotation Interval setting`);
+      assert.equal(resolved, value, `${locale}: ${name} has no fallback`);
+      if (locale !== 'en') assert.notEqual(value, baseline, `${locale}: ${name} is translated`);
+      assert.ok(html.includes(escapedText(value)), `${locale}: renders ${name}`);
+    }
+    const root = ['en', 'zh-Hans'].includes(locale) ? '' : `docs/locales/${locale}/`;
+    const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';
+    for (const path of [root + readme, root + 'mac/' + readme]) {
+      const markdown = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+      assert.ok(markdown.split('\n').some((line) => line.includes('300') && line.includes('6')),
+        `${locale}: ${path} documents the inline pet grid`);
+      assert.ok(markdown.includes(deselectLabel), `${locale}: ${path} documents the Deselect All action`);
+      assert.ok(markdown.includes(intervalLabel), `${locale}: ${path} documents the Rotation Interval setting`);
     }
   }
 });
@@ -1674,7 +1735,7 @@ const timedAwakeTerms = {
 test('timed keep awake instructions are authored, rendered and documented in all languages', () => {
   const baseline = english.help.guides['timed-idle-sleep'];
   assert.match(baseline.summary, /Keep the display on and prevent sleep while idle or with the lid closed/);
-  assert.match(baseline.steps[0], /“Timed Keep Awake” is on by default/);
+  assert.match(baseline.steps[0], /“Toolbox”.*“Timed Keep Awake”.*no separate switch/);
   for (const locale of siteLocales) {
     const guide = authoredCatalogs.get(locale)?.help?.guides?.['timed-idle-sleep'];
     assert.ok(guide, locale);
@@ -1688,8 +1749,8 @@ test('timed keep awake instructions are authored, rendered and documented in all
     const [enable, start, cancel] = guide.steps;
     const [lid, authorization] = timedAwakeTerms[locale];
     assert.equal(guide.title, timedKeepAwake, `${locale}: guide uses the app's timed keep-awake name`);
-    assert.ok(enable.includes(toolbox) && enable.indexOf(toolbox) < enable.indexOf(guide.title),
-      `${locale}: explain the Toolbox prerequisite before the timed switch`);
+    assert.ok(enable.includes(toolbox) && enable.includes(guide.title),
+      `${locale}: explain the Toolbox prerequisite without a separate timed switch`);
     assert.ok(start.includes(guide.title), `${locale}: the Toolbox button uses the same name`);
     assert.ok(cancel.includes(keepDisplayAwake) && cancel.includes('×'),
       `${locale}: explain how to end a timer that outlives Keep Display Awake`);
@@ -1730,7 +1791,7 @@ test('timed idle sleep guidance distinguishes expiry from app exit', () => {
 
 test('timed keep awake homepage intro is authored and rendered in all languages', () => {
   const englishCaption = english.showcase.modules.toolbox.caption;
-  assert.match(englishCaption, /Timed Keep Awake is on by default/);
+  assert.match(englishCaption, /Timed Keep Awake is included in Toolbox without a separate switch/);
   assert.match(englishCaption, /keep the display on and prevent sleep while idle or with the lid closed/);
   assert.match(englishCaption, /The default is 30 minutes/);
   assert.match(englishCaption, /time left or cancel early/);

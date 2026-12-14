@@ -25,7 +25,6 @@ struct SettingsSplitView<Sidebar: View, Detail: View>: NSViewControllerRepresent
             reduceTransparency: env.accessibilityReduceTransparency,
             selection: input.selection,
             settingsQuery: input.settingsQuery,
-            isSidebarVisible: input.isSidebarVisible,
             visualStyle: env.islandVisualStyle,
             controlStyle: env.islandControlStyle
         )
@@ -59,6 +58,8 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
     private var onNavigate: (Bool) -> Void
     private var lastSidebarKey: SidebarRenderKey?
     private var lastToolbarKey: ToolbarRenderKey?
+    private var lastObservedInputSidebarVisible: Bool?
+    private var pendingSidebarVisibilitySync = false
 
     struct SidebarRenderKey: Equatable {
         let settings: FeatureSettings
@@ -70,7 +71,6 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
         let reduceTransparency: Bool
         let selection: SettingsSection
         let settingsQuery: String
-        let isSidebarVisible: Bool
         let visualStyle: IslandVisualStyle
         let controlStyle: IslandControlStyle
     }
@@ -130,8 +130,13 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
             sidebarHost.rootView = sidebar()
         }
         detailHost.rootView = detail
+        let inputChanged = lastObservedInputSidebarVisible != input.isSidebarVisible
+        lastObservedInputSidebarVisible = input.isSidebarVisible
         let shouldCollapse = !input.isSidebarVisible
-        if splitViewItems[0].isCollapsed != shouldCollapse {
+        if inputChanged {
+            pendingSidebarVisibilitySync = false
+        }
+        if inputChanged || !pendingSidebarVisibilitySync, splitViewItems[0].isCollapsed != shouldCollapse {
             splitViewItems[0].isCollapsed = shouldCollapse
         }
         updateToolbar()
@@ -156,8 +161,19 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
     override func splitViewDidResizeSubviews(_ notification: Notification) {
         super.splitViewDidResizeSubviews(notification)
         let isVisible = !splitViewItems[0].isCollapsed
-        if input.isSidebarVisible != isVisible {
-            input.isSidebarVisible = isVisible
+        if input.isSidebarVisible != isVisible, !pendingSidebarVisibilitySync {
+            pendingSidebarVisibilitySync = true
+            // Defer SwiftUI state publication out of AppKit's split-resize pass to avoid re-entrant hosting updates.
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.pendingSidebarVisibilitySync = false
+                let currentVisible = !self.splitViewItems[0].isCollapsed
+                self.lastObservedInputSidebarVisible = currentVisible
+                if self.input.isSidebarVisible != currentVisible {
+                    self.input.isSidebarVisible = currentVisible
+                }
+                self.updateToolbar()
+            }
         }
         updateToolbar()
     }
@@ -212,9 +228,10 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
     private func updateToolbar() {
         let canGoBack = input.canNavigate(backward: true, settings: settings)
         let canGoForward = input.canNavigate(backward: false, settings: settings)
+        let isSidebarVisible = !splitViewItems[0].isCollapsed
         let key = ToolbarRenderKey(
             locale: locale,
-            isSidebarVisible: input.isSidebarVisible,
+            isSidebarVisible: isSidebarVisible,
             canGoBack: canGoBack,
             canGoForward: canGoForward
         )
@@ -230,7 +247,7 @@ final class SettingsSplitViewController: NSSplitViewController, NSToolbarDelegat
         }
         for item in settingsToolbar.items {
             if item.itemIdentifier == Self.sidebarIdentifier {
-                item.label = AppLocalization.string(input.isSidebarVisible ? "隐藏侧边栏" : "显示侧边栏", locale: locale)
+                item.label = AppLocalization.string(isSidebarVisible ? "隐藏侧边栏" : "显示侧边栏", locale: locale)
                 item.toolTip = item.label
                 item.view?.setAccessibilityIdentifier("settings-sidebar-toggle")
             } else if let group = item as? NSToolbarItemGroup {

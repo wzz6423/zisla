@@ -14,6 +14,50 @@ struct TypingStatsModelTests {
         bundleIdentifier: "com.example.editor"
     )
 
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func inputDuringWriteFollowsTheActiveFlushAndItsRetryBackoff(writeFails: Bool) async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("TypingStatsModelTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let now = now
+        let store = TypingStatsStore(databaseURL: directory.appendingPathComponent("typing.sqlite"), nowProvider: { now })
+        let started = AsyncStream<Void>.makeStream()
+        let resume = AsyncStream<Void>.makeStream()
+        let delays = AsyncStream<Duration>.makeStream()
+        defer {
+            started.continuation.finish()
+            resume.continuation.finish()
+            delays.continuation.finish()
+        }
+        let persistence = FailingTypingStatsPersistence(store: store, beforeFirstRecord: {
+            started.continuation.yield()
+            for await _ in resume.stream { break }
+        })
+        await persistence.setFailures(record: writeFails)
+        let model = TypingStatsModel(persistence: persistence, sleep: { delay in
+            delays.continuation.yield(delay)
+            try await Task.sleep(for: .seconds(3600))
+        })
+        var scheduled = delays.stream.makeAsyncIterator()
+        recordKey(in: model)
+        #expect(await scheduled.next() == .milliseconds(750))
+        let flush = Task { await model.flushPending() }
+        for await _ in started.stream { break }
+        model.recordKeyDown(keyCode: 1, isRepeat: false, isShortcutModified: false, application: application, at: now)
+        resume.continuation.yield()
+        #expect(await flush.value == !writeFails)
+        if writeFails {
+            let retryDelay = await scheduled.next()
+            #expect(retryDelay == .seconds(2))
+            await persistence.setFailures()
+            #expect(await model.flushPending())
+        }
+
+        let snapshot = try await store.loadSnapshot()
+        #expect(snapshot.today.characterCount == 2)
+        #expect(snapshot.todayKeyCounts == [0: 1, 1: 1])
+    }
+
     @Test(arguments: [false, true])
     func failedClearPreservesBufferedInput(hasCommittedInput: Bool) async throws {
         let directory = FileManager.default.temporaryDirectory

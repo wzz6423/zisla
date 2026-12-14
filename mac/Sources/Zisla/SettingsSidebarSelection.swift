@@ -20,23 +20,23 @@ enum SettingsSidebarSelectionStyle {
     }
 }
 
-struct SettingsSidebarFocusPulse {
-    private(set) var isRaised = false
-    private var lastScrollOffset: CGFloat?
+@MainActor
+final class SettingsSidebarFocusPulse: ObservableObject {
+    @Published private(set) var isRaised = false
+    private var lastScrollOffset: CGFloat = 0
 
-    mutating func select(reduceMotion: Bool) {
-        isRaised = !reduceMotion
+    func select(reduceMotion: Bool) {
+        let raised = !reduceMotion
+        if isRaised != raised { isRaised = raised }
     }
 
-    mutating func observeScrollOffset(_ offset: CGFloat) {
-        if let lastScrollOffset, abs(offset - lastScrollOffset) > 0.5 {
-            isRaised = false
-        }
+    func observeScrollOffset(_ offset: CGFloat) {
+        if abs(offset - lastScrollOffset) > 0.5 { dismiss() }
         lastScrollOffset = offset
     }
 
-    mutating func dismiss() {
-        isRaised = false
+    func dismiss() {
+        if isRaised { isRaised = false }
     }
 }
 
@@ -176,7 +176,7 @@ struct ToolOperationSidebarList<Item: Identifiable & Equatable>: View {
     let onSelect: (Item) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var focusPulse = SettingsSidebarFocusPulse()
+    @StateObject private var focusPulse = SettingsSidebarFocusPulse()
     @Namespace private var selectionNamespace
 
     private struct SelectionBounds: PreferenceKey {
@@ -193,6 +193,7 @@ struct ToolOperationSidebarList<Item: Identifiable & Equatable>: View {
                 SettingsSearchScrollView(target: searchTarget, resetID: "", scrollerStyle: .overlay) {
                     rows(raised: raised)
                         .padding(.bottom, 4)
+                        .environment(\.settingsScrollTopRecedeEnabled, true)
                         .padding(.trailing, 6)
                         .background(
                             SidebarDocumentWidth(scrollersHidden: raised) { offset in
@@ -244,17 +245,25 @@ struct ToolOperationSidebarList<Item: Identifiable & Equatable>: View {
 
     @ViewBuilder
     private func rowButton(item: Item, selected: Bool, raised: Bool, depth: CGFloat) -> some View {
-        let base = Button {
+        let button = Button {
             focusPulse.select(reduceMotion: reduceMotion)
             onSelect(item)
         } label: {
-            HStack(spacing: 6) {
+            let label = HStack(spacing: 6) {
                 Image(systemName: symbol(item))
                     .skeuomorphicSymbolMotion(symbol(item))
                 Text(AppLocalization.text(title(item)))
             }
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(selected ? Color.accentColor : Color.primary)
+
+            Group {
+                if scrollable {
+                    label.settingsScrollTopRecede(topZone: 56, bottomZone: 64, scaleRange: 0.78...1.16, anchor: .leading)
+                } else {
+                    label
+                }
+            }
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(minHeight: 36)
             .padding(.horizontal, 10)
@@ -271,7 +280,14 @@ struct ToolOperationSidebarList<Item: Identifiable & Equatable>: View {
         .disabled(isDisabled)
         .blur(radius: depth * 2.9)
         .opacity(1 - depth * 0.46)
-        .settingsScrollTopRecede(topZone: 56, bottomZone: 64, anchor: .center)
+
+        let base = Group {
+            if scrollable {
+                button
+            } else {
+                button.settingsScrollTopRecede(topZone: 56, bottomZone: 64)
+            }
+        }
         .anchorPreference(key: SelectionBounds.self, value: .bounds) { selected ? $0 : nil }
         .accessibilityAddTraits(selected ? .isSelected : [])
 

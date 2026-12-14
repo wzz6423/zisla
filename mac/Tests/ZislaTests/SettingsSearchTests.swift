@@ -180,7 +180,7 @@ struct SettingsSearchTests {
     }
 
     @Test(arguments: AppLanguage.allCases, [Set<AIAccountBalanceQoderRegion>(), [.global], [.china], [.global, .china]])
-    func qoderRegionSearchStaysWithItsProviderAndCookieSearchRequiresSelectedWebsite(
+    func qoderRegionSearchStaysWithItsProviderAndCookieSearchRequiresInstalledWebsite(
         language: AppLanguage, regions: Set<AIAccountBalanceQoderRegion>
     ) throws {
         for providers in [Set<AIProvider>(), [.coder], [.trae], [.zed]] {
@@ -188,9 +188,10 @@ struct SettingsSearchTests {
             let regionMatches = results(AppLocalization.string("Qoder 监控地区", language: language),
                                         settings: settings, locale: language.locale)
             #expect(regionMatches.count == 1 && regionMatches.first?.anchor == .group("各供应商额度"))
-            let websites = AIAccountBalanceWebsite.selected(for: providers, qoderRegions: regions)
+            let websites = AIAccountBalanceWebsite.selected(for: providers, qoderRegions: Set(AIAccountBalanceQoderRegion.allCases))
             for key in ["网站额度凭据", "粘贴网站 Cookie", "从默认浏览器导入"] {
-                let matches = results(AppLocalization.string(key, language: language), settings: settings, locale: language.locale)
+                let matches = SettingsSearchIndex.results(for: AppLocalization.string(key, language: language), settings: settings,
+                                                          locale: language.locale, availableProviders: providers)
                 #expect(matches.count == (websites.isEmpty ? 0 : 1),
                         "Hidden credential inputs must not remain search destinations: \(language.rawValue)/\(key)")
                 #expect(matches.allSatisfy { $0.section == .ai && $0.anchor == .group("网站额度凭据") })

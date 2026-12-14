@@ -238,12 +238,12 @@ public final class AudioOutputDeviceService: ObservableObject {
     }
 
     public func refresh() {
-        updateCurrentOutput(publishConnection: isMonitoring)
+        refresh(onlyIfChanged: false)
     }
 
     public func start() {
         guard !isMonitoring else { return }
-        updateCurrentOutput(publishConnection: false)
+        refresh()
         if outputSnapshot != nil {
             isMonitoring = true
             if headphoneBatteryMonitoringEnabled { startHeadphoneBatteryMonitoring() }
@@ -251,7 +251,7 @@ public final class AudioOutputDeviceService: ObservableObject {
         }
         var address = Self.systemAddress(kAudioHardwarePropertyDefaultOutputDevice)
         let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-            Task { @MainActor in self?.refresh() }
+            Task { @MainActor in self?.refresh(onlyIfChanged: true) }
         }
         defaultOutputListenerInstalled = AudioObjectAddPropertyListenerBlock(
             AudioObjectID(kAudioObjectSystemObject),
@@ -264,7 +264,7 @@ public final class AudioOutputDeviceService: ObservableObject {
         }
         var devicesAddress = Self.systemAddress(kAudioHardwarePropertyDevices)
         let devicesListener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-            Task { @MainActor in self?.refresh() }
+            Task { @MainActor in self?.refresh(onlyIfChanged: true) }
         }
         devicesListenerInstalled = AudioObjectAddPropertyListenerBlock(
             AudioObjectID(kAudioObjectSystemObject),
@@ -329,21 +329,26 @@ public final class AudioOutputDeviceService: ObservableObject {
         return true
     }
 
-    private func updateCurrentOutput(publishConnection: Bool) {
+    func refresh(onlyIfChanged: Bool) {
+        if onlyIfChanged, !isMonitoring { return }
         let previousDevice = selectedDevice
         let previousHeadphoneDeviceIDs = knownHeadphoneDeviceIDs
         let snapshot = outputSnapshot?() ?? Self.currentOutputSnapshot()
         let deviceID = snapshot.selectedID
         let updatedDevices = snapshot.devices
+        let selectionChanged = selectedDeviceID != deviceID
+        let devicesChanged = devices != updatedDevices
+        // Input-only Core Audio changes must not queue another Bluetooth profile query.
+        if onlyIfChanged, !selectionChanged, !devicesChanged { return }
         let currentDevice = updatedDevices.first { $0.id == deviceID }
-        selectedDeviceID = deviceID
-        devices = updatedDevices
-        selectedDevice = currentDevice
+        if selectionChanged { selectedDeviceID = deviceID }
+        if devicesChanged { devices = updatedDevices }
+        if selectedDevice != currentDevice { selectedDevice = currentDevice }
         knownHeadphoneDeviceIDs = Set(
             updatedDevices.lazy.filter(\.isHeadphones).map(\.id)
         )
 
-        if publishConnection,
+        if isMonitoring,
            let connectionDevice = Self.connectionCandidate(
                previousDevice: previousDevice,
                currentDevice: currentDevice,

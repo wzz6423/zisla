@@ -140,6 +140,86 @@ struct AudioToolsLayoutTests {
         #expect(!window.isVisible, "Layout tests must not display a window")
     }
 
+    @Test
+    func operationLabelsScaleAtScrollEdgesUnlessMotionIsReduced() async throws {
+        struct Operation: Identifiable, Equatable { let id: Int }
+        let operations = (0..<25).map(Operation.init)
+        let label = "MMMMMMMMMM"
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let host = NSHostingView(rootView: ToolOperationSidebarList(
+            items: operations,
+            selection: operations[0],
+            title: { $0.id == 12 ? label : "" },
+            symbol: { _ in "circle.fill" },
+            scrollable: true,
+            onSelect: { _ in }
+        )
+        .background(.black)
+        .environment(\.colorScheme, .dark))
+        host.sizingOptions = []
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 184, height: 300),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+        await settle(host)
+
+        let scroll = try #require(descendants(in: host).compactMap { $0 as? NSScrollView }.first)
+        let document = try #require(scroll.documentView)
+        let object = try #require(accessibilityObjects(host).first {
+            value($0, "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue
+                && value($0, "accessibilityLabel") as? String == label
+        })
+        let element = try #require(object as? any NSAccessibilityElementProtocol)
+        let frame = document.convert(window.convertFromScreen(element.accessibilityFrame()), from: nil)
+        let height = scroll.contentView.bounds.height
+
+        func renderedLabelWidth(centerY: CGFloat) async throws -> CGFloat {
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: frame.midY - centerY))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            await settle(host)
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
+            // Between the symbols and the scroller, only the fixture label contributes bright pixels.
+            let columns = (Int(40 * scale)..<Int(165 * scale)).filter { x in
+                for y in 0..<bitmap.pixelsHigh {
+                    if let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), color.redComponent > 0.5 {
+                        return true
+                    }
+                }
+                return false
+            }
+            let first = try #require(columns.first, "The fixture label must be rendered")
+            let last = try #require(columns.last)
+            return CGFloat(last - first + 1) / scale
+        }
+
+        let middle = try await renderedLabelWidth(centerY: height / 2)
+        let top = try await renderedLabelWidth(centerY: 24)
+        let bottom = try await renderedLabelWidth(centerY: height - 24)
+        let backAtMiddle = try await renderedLabelWidth(centerY: height / 2)
+        #expect(abs(backAtMiddle - middle) <= 1, "Returning to the same scroll position must restore the label size")
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            #expect(abs(top - middle) <= 2 && abs(bottom - middle) <= 2,
+                    "Reduce Motion must keep the label at its resting size")
+        } else {
+            #expect(top < middle - 3, "The label must noticeably shrink near the top of the list")
+            #expect(bottom > middle + 3, "The label must noticeably grow near the bottom of the list")
+        }
+        #expect(!window.isVisible)
+    }
+
+    private func settle(_ host: NSView) async {
+        for _ in 0..<20 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+        }
+    }
+
     private func descendants(in view: NSView) -> [NSView] {
         view.subviews.flatMap { [$0] + descendants(in: $0) }
     }

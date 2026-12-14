@@ -30,12 +30,14 @@ struct SettingsSearchItem: Identifiable, Equatable {
 
 enum SettingsSearchIndex {
     static func results(for query: String, settings: FeatureSettings, locale: Locale,
-                        displayCount: Int = NSScreen.screens.count, displayIDs: [String]? = nil) -> [SettingsSearchItem] {
+                        displayCount: Int = NSScreen.screens.count, displayIDs: [String]? = nil,
+                        availableProviders: Set<AIProvider> = Set(AIProvider.allCases)) -> [SettingsSearchItem] {
         let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
         guard !terms.isEmpty else { return [] }
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
 
-        let matches = items(settings: settings, displayCount: displayCount, displayIDs: displayIDs).filter { item in
+        let matches = items(settings: settings, displayCount: displayCount, displayIDs: displayIDs,
+                            availableProviders: availableProviders).filter { item in
             let keys = [item.title, item.section.title] + item.keywords
             let text = keys.flatMap {
                 [$0, AppLocalization.string($0, locale: locale)]
@@ -60,7 +62,7 @@ enum SettingsSearchIndex {
 
     /// Aliases stay attached to typed destinations so localized searches retain row targets and feature visibility.
     static func items(settings: FeatureSettings, displayCount: Int = NSScreen.screens.count,
-                      displayIDs: [String]? = nil) -> [SettingsSearchItem] {
+                      displayIDs: [String]? = nil, availableProviders: Set<AIProvider> = Set(AIProvider.allCases)) -> [SettingsSearchItem] {
         var items: [SettingsSearchItem] = []
         let supportsCustomIsland = displayIDs.map { settings.supportsStatusIconsInIsland(on: $0) }
             ?? settings.supportsStatusIconsInIsland
@@ -117,7 +119,7 @@ enum SettingsSearchIndex {
               keywords: ["搜索命令", "Apple 快捷指令", "command palette"])
         rows(.informationOthers, ["命令面板快捷键", "Apple 快捷指令"])
 
-        entry(.features, "限时亮屏防休眠", anchor: .row("限时亮屏防休眠"),
+        entry(.features, "限时亮屏防休眠", anchor: .row("小工具"),
               keywords: ["保持亮屏", "防止空闲休眠"])
         entry(.informationOthers, "剪贴板顺序粘贴", anchor: .group("剪贴板顺序粘贴"), keywords: ["快捷键"])
         for action in ClipboardPasteQueueShortcutAction.allCases {
@@ -126,8 +128,10 @@ enum SettingsSearchIndex {
         }
         entry(.features, "系统状态与清理", anchor: .row("系统状态与清理"),
               keywords: ["电池监控"])
-        entry(.features, "自动切换电源模式", anchor: .row("自动切换电源模式"),
-              keywords: ["电源模式"])
+        if settings.systemMonitorEnabled {
+            entry(.scheduledCleanup, "自动切换电源模式", anchor: .row("自动切换电源模式"),
+                  keywords: ["电源模式"])
+        }
         if settings.systemMonitorEnabled && settings.automaticPowerModeEnabled {
             entry(.scheduledCleanup, "插电默认模式", anchor: .row("插电默认模式"),
                   keywords: ["电源模式"] + BatteryPowerMode.allCases.map(\.menuTitle))
@@ -251,9 +255,8 @@ enum SettingsSearchIndex {
               keywords: ["监控额度", "展示额度", "Qoder 监控地区"] + AIAccountBalanceQoderRegion.allCases.map(\.title)
                   + AIProvider.allCases.map(AIAccountBalanceCatalog.providerName)
                   + AIAccountBalanceAntigravityGroup.allCases.map(\.title) + AIAccountBalanceGeminiSource.allCases.map(\.title))
-        let websites = AIAccountBalanceWebsite.selected(for: settings.aiAccountBalanceMonitoredProviders,
-                                                        qoderRegions: settings.aiAccountBalanceQoderRegions,
-                                                        geminiSources: settings.aiAccountBalanceMonitoredGeminiSources)
+        let websites = AIAccountBalanceWebsite.selected(for: availableProviders,
+                                                        qoderRegions: Set(AIAccountBalanceQoderRegion.allCases))
         if !websites.isEmpty {
             entry(.ai, "网站额度凭据", anchor: .group("网站额度凭据"),
                   keywords: ["粘贴网站 Cookie", "从默认浏览器导入"] + websites.map(\.title))

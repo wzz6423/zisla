@@ -16,6 +16,8 @@
 
 调试版中，`ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` 注入模拟 AI、额度和下载活动。使用 `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed make update` 查看详细额度数值。`make run` 和 `make update` 仅向调试版传递此环境变量。 使用 `ZISLA_DEBUG_COLLAPSED_BUBBLES_LOOP=1 make update` 可循环播放相同的进场和退场动效，并在两个阶段之间暂停。可同时设置 `ZISLA_DEBUG_COLLAPSED_BUBBLES=detailed` 来显示额度数值。此动效不会更改 macOS「减少动态效果」设置。
 
+运行 `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update`，在刘海模式或摄像头位置预览模拟下载。进度线从左侧起步，顺时针走完一圈用时 4 秒，满圈停留 1 秒后重复。运行 `make update` 退出预览。
+
 ## 窗口
 
 主岛只保留一个 `.borderless + .nonactivatingPanel`：
@@ -37,6 +39,8 @@
 
 ## 状态与并发
 
+Qoder 的「国际区」和「中国区」在同一行，可以分别勾选。每个网站的凭据标题、输入框和操作按钮保持单行。滚动时，展开的条目在顶部略微缩小，在底部略微放大。开启「减少动态效果」后，条目保持原大小。
+
 - AppKit、SwiftUI 状态和窗口控制限制在 `MainActor`。
 - 清理排除禁止删除的项目、套接字等通信文件，以及其他账号拥有且无法访问的目录。完全磁盘访问权限不会解除这些限制。不会递归清空受保护目录；实际访问失败仍保留在结果中。
 - 退出前保存打字统计和日报活动，不等待阻塞的应用混音硬件停止操作。在 zisla 运行中关闭混音时，仍先恢复播放再返回。
@@ -51,7 +55,7 @@
 - `FocusModeStatusStore.Reader` 在文件标识、大小、修改时间和状态变更时间不变时复用已解析的 JSON。每次轮询仍按当前时间判断失效。 轮询期间，仅在可用状态改变时发布通知，状态不变的轮询不会触发应用界面刷新。
 - hook 写入的 AI 状态使用目录文件系统事件监听；各 AI 会话源定期比较最近本地会话或活动文件的 mtime/size，未变化时复用解析缓存。
 - 自动检测只读取判断任务状态所需的结构化事件、固定状态 marker 或活动元数据，不读取 prompt/answer 正文；任一 Provider 解析失败不会阻断其他 Provider。
-- AI 账户额度来自供应商独立采样。Antigravity 的 Gemini 与 Claude/GPT 额度保留各自的重置窗口和低额度提醒。Gemini App 普通对话额度使用同一 Google 账号保存的网站 Cookie 查询；Gemini CLI 保留本地 OAuth 来源。缺失额度不得估算。 「低额度提醒」是临时提示，到期自动收回。在「设置 → AI」主动开启「常驻额度信息」后，额度才会持续显示。此选项支持自定义位置的灵动岛，也支持开启「收起态浮岛」的刘海模式和摄像头位置。AI 任务结束后，常驻额度仍然启用。
+- AI 账户额度来自供应商独立采样。Antigravity 的 Gemini 与 Claude/GPT 额度保留各自的重置窗口和低额度提醒。Gemini App 普通对话额度使用所选 Google 账号保存的网站 Cookie 查询；Gemini CLI 保留本地 OAuth 来源。缺失额度不得估算。 「低额度提醒」是临时提示，到期自动收回。在「设置 → AI」主动开启「常驻额度信息」后，额度才会持续显示。此选项支持自定义位置的灵动岛，也支持开启「收起态浮岛」的刘海模式和摄像头位置。AI 任务结束后，常驻额度仍然启用。 没有可用登录凭据时，额度开关保持关闭。安装应用或 CLI 后才能开启监控。可先保存网站 Cookie，再开启对应额度开关。Antigravity 的 Gemini 与 Claude/GPT 分别监控和展示。Gemini App 可使用 gemini.google.com/usage 中任意待监控 Google 账号的 Cookie；Gemini CLI 独立设置。 在「设置 → 系统状态与清理 → 电源模式」配置自动切换电源模式。
 - 折叠延迟使用可取消 `Task` 和 generation token，旧任务不能隐藏重新展开的岛。
 - 隐藏态没有 `TimelineView`、60 Hz Timer 或持续动画提交。
 - 快捷操作的随记与剪贴板匹配（`ClipboardAssistantSavedContentMatcher`）仅在没有更高优先级识别类型命中时延迟执行，按设定优先级检索随记与 SQLite 剪贴板历史并排除完全相同的自匹配条目；后台静默访问系统「备忘录」前先校验已有自动化权限，避免后台复制触发授权弹窗或拉起备忘录，复制匹配结果时通过剪贴板 `changeCount` 抑制循环触发。

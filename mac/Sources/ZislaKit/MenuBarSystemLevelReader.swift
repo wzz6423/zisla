@@ -64,9 +64,12 @@ public enum MenuBarSystemLevelReader {
         return .connected(strength: min(max((Double(rssi) + 100) / 50, 0), 1))
     }
 
-    static func currentPersonalHotspot(ssidData: Data?, bssid: String?, networks: [CWNetwork]) -> Bool? {
-        guard let ssidData, !ssidData.isEmpty, let bssid, !bssid.isEmpty,
-              let network = networks.first(where: {
+    static func currentPersonalHotspot(
+        ssidData: Data?, bssid: @autoclosure () -> String?, networks: @autoclosure () -> Set<CWNetwork>?
+    ) -> Bool? {
+        // CoreWLAN may redact either identifier. Avoid fetching the scan cache across XPC in that case.
+        guard let ssidData, !ssidData.isEmpty, let bssid = bssid(), !bssid.isEmpty,
+              let network = networks()?.first(where: {
                   $0.ssidData == ssidData && $0.bssid?.caseInsensitiveCompare(bssid) == .orderedSame
               }) else { return nil }
         return isPersonalHotspot(network)
@@ -182,7 +185,7 @@ public enum MenuBarSystemLevelReader {
         return wifiState(powerOn: powerOn, rssi: powerOn ? interface.rssiValue() : 0, personalHotspot: {
             currentPersonalHotspot(
                 ssidData: interface.ssidData(), bssid: interface.bssid(),
-                networks: Array(interface.cachedScanResults() ?? [])
+                networks: interface.cachedScanResults()
             )
         })
     }

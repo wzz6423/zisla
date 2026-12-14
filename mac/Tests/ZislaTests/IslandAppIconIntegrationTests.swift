@@ -3,11 +3,31 @@ import Foundation
 import SwiftUI
 import Testing
 import ZislaCore
-import ZislaKit
+@testable import ZislaKit
 
 @testable import Zisla
 
 struct IslandAppIconIntegrationTests {
+    @Test(arguments: ["AppIcon", "AppIconNight"]) @MainActor
+    func applicationIconBoundsTheAppKitRasterWithoutDiscardingRepresentations(name: String) throws {
+        let url = Self.packageRoot.appendingPathComponent("Resources/\(name).icns")
+        let original = try #require(NSImage(contentsOf: url))
+        let icon = try #require(NSImage(contentsOf: url))
+        let systemIcon = try #require(ZislaApplication.systemIcon(from: icon))
+        #expect(systemIcon.size == NSSize(width: 128, height: 128))
+        #expect(systemIcon.representations.map(\.pixelsWide) == original.representations.map(\.pixelsWide))
+        #expect(icon.size == original.size)
+        for size in [18.0, 19.0, 40.0, 48.0] {
+            func rendered(_ image: NSImage) throws -> [UInt8] {
+                try pixels(Image(nsImage: image).resizable().frame(width: size, height: size))
+            }
+            let reference = try rendered(original)
+            #expect(reference.contains { $0 != 0 })
+            #expect(try rendered(icon) == reference)
+        }
+        #expect(ZislaApplication.systemIcon(from: nil) == nil)
+    }
+
     @Test
     func informationPageLogoControlUsesTheSavedSettingAndAllLanguages() throws {
         let source = try String(contentsOf: Self.packageRoot.appendingPathComponent("Sources/Zisla/SettingsView.swift"),

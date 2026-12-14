@@ -292,8 +292,7 @@ struct SettingsSidebar: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var focusPulse = SettingsSidebarFocusPulse()
-    @State private var hasScrolledSidebar = false
+    @StateObject private var focusPulse = SettingsSidebarFocusPulse()
 
     private struct SelectionBounds: PreferenceKey {
         static var defaultValue: Anchor<CGRect>? { nil }
@@ -324,7 +323,7 @@ struct SettingsSidebar: View {
                                     .blur(radius: raised ? 1.6 : 0)
                                     .opacity(raised ? 0.56 : 1)
                                     .settingsScrollTopRecede(
-                                        topZone: hasScrolledSidebar ? 64 : 0,
+                                        topZone: 64,
                                         bottomZone: 68,
                                         anchor: .leading
                                     )
@@ -337,22 +336,18 @@ struct SettingsSidebar: View {
                 }
                 .padding(.vertical, 4)
                 .padding(.trailing, 6)
+                .coordinateSpace(name: SettingsScrollTopRecede.sidebarContentSpace)
                 .background(
                     SidebarDocumentWidth(scrollersHidden: raised) { offset in
                         focusPulse.observeScrollOffset(offset)
-                        let scrolled = offset > 0.5
-                        if hasScrolledSidebar != scrolled {
-                            hasScrolledSidebar = scrolled
-                        }
                     }
                     .frame(width: 0, height: 0)
                 )
                 .animation(reduceMotion ? nil : .smooth(duration: raised ? 0.18 : 0.36), value: raised)
             }
             .coordinateSpace(name: "settings-sidebar-scroll")
-            .coordinateSpace(name: SettingsScrollTopRecede.coordinateSpaceName)
             .scrollIndicators(.visible)
-            .thinScrollChrome(visibleWhenScrollable: true, scrollerStyle: .overlay, softensEdges: true)
+            .thinScrollChrome(softensEdges: true)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .environment(\.settingsScrollTopRecedeEnabled, true)
             .backgroundPreferenceValue(SelectionBounds.self) { anchor in
@@ -451,7 +446,7 @@ struct SettingsSidebar: View {
         .blur(radius: depth * 2.9)
         .opacity(1 - depth * 0.46)
         .settingsScrollTopRecede(
-            topZone: hasScrolledSidebar ? 64 : 0,
+            topZone: 64,
             bottomZone: 68,
             anchor: .center
         )

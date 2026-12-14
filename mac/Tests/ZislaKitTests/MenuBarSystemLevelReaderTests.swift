@@ -130,6 +130,28 @@ struct MenuBarSystemLevelReaderTests {
     }
 
     @Test
+    func unavailableWiFiIdentitySkipsScanCacheAndRecoversWithoutStaleResults() {
+        let network = HotspotNetworkFixture()
+        let interface = WiFiInterfaceFixture()
+        interface.networks = [network]
+        for (ssid, bssid): (Data?, String?) in [
+            (nil, network.bssid), (Data(), network.bssid),
+            (network.ssidData, nil), (network.ssidData, "")
+        ] {
+            interface.currentSSID = ssid
+            interface.currentBSSID = bssid
+            #expect(MenuBarSystemLevelReader.readWiFi(interface) == .connected(strength: 0.5))
+        }
+        #expect(interface.scanReads == 0)
+        #expect(interface.bssidReads == 2)
+        interface.currentBSSID = network.bssid
+        #expect(MenuBarSystemLevelReader.readWiFi(interface) == .personalHotspot)
+        interface.networks = nil
+        #expect(MenuBarSystemLevelReader.readWiFi(interface) == .connected(strength: 0.5))
+        #expect(interface.scanReads == 2)
+    }
+
+    @Test
     func wifiReaderClearsHotspotWhenTheCurrentIdentityOrMetadataIsUnavailable() {
         let network = HotspotNetworkFixture()
         let interface = WiFiInterfaceFixture()
@@ -429,10 +451,19 @@ private final class WiFiInterfaceFixture: CWInterface {
     var currentSSID: Data? = Data("Example network".utf8)
     var currentBSSID: String? = "aa:bb:cc:dd:ee:ff"
     var networks: Set<CWNetwork>?
+    private(set) var bssidReads = 0
+    private(set) var scanReads = 0
 
     override func powerOn() -> Bool { poweredOn }
     override func rssiValue() -> Int { -75 }
     override func ssidData() -> Data? { currentSSID }
-    override func bssid() -> String? { currentBSSID }
-    override func cachedScanResults() -> Set<CWNetwork>? { networks }
+    override func bssid() -> String? {
+        bssidReads += 1
+        return currentBSSID
+    }
+
+    override func cachedScanResults() -> Set<CWNetwork>? {
+        scanReads += 1
+        return networks
+    }
 }

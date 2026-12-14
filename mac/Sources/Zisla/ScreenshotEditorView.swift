@@ -5263,7 +5263,6 @@ struct ScreenshotEditorView: View {
                     selectionID: "screenshot-arrow-style",
                     symbol: \.symbol,
                     fontSize: 10,
-                    width: 142,
                     height: 32
                 )
                 .help(AppLocalization.text("箭头样式：%@", AppLocalization.text(model.arrowStyle.title)))
@@ -5508,7 +5507,6 @@ struct ScreenshotEditorView: View {
                     selectionID: "screenshot-obscure-shape",
                     symbol: \.symbol,
                     fontSize: 10,
-                    width: 150,
                     height: 32
                 )
                 .help(AppLocalization.text(model.obscureShape.title))

@@ -2,6 +2,23 @@ import AppKit
 import Foundation
 
 public final class ZislaApplication: NSApplication {
+    private var originalIcon: NSImage?
+
+    public override var applicationIconImage: NSImage! {
+        get { originalIcon ?? super.applicationIconImage }
+        set {
+            originalIcon = newValue
+            super.applicationIconImage = Self.systemIcon(from: newValue)
+        }
+    }
+
+    // AppKit retains a flattened Retina raster. Keep the multi-resolution source for in-app views.
+    static func systemIcon(from image: NSImage?) -> NSImage? {
+        let copy = image?.copy() as? NSImage
+        copy?.size = NSSize(width: 128, height: 128)
+        return copy
+    }
+
     public override func terminate(_ sender: Any?) {
         ApplicationTermination.request { super.terminate(nil) }
     }

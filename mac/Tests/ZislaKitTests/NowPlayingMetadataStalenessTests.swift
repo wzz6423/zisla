@@ -824,6 +824,123 @@ struct NowPlayingMetadataStalenessTests {
         #expect(service.resolvedLyrics == lyrics)
     }
 
+    @Test(arguments: [Double.nan, .infinity, -.infinity, .greatestFiniteMagnitude, Double(Int.max) / 1_000, 0, -1])
+    func invalidMediaDurationKeepsResolvedLyricsOnRefresh(duration: Double) async throws {
+        let current = try #require(NowPlayingService.parse([
+            "kMRMediaRemoteNowPlayingInfoTitle": "Track",
+            "kMRMediaRemoteNowPlayingInfoArtist": "Artist",
+            "kMRMediaRemoteNowPlayingInfoDuration": NSNumber(value: duration),
+            "kMRMediaRemoteNowPlayingInfoPlaybackRate": NSNumber(value: 1),
+        ]))
+        let lyrics = SyncedLyrics(lines: [.init(time: 1, text: "Line")])
+        let service = NowPlayingService(loadLyrics: { _, _, _ in
+            LyricsSearchResult(lyrics: lyrics, artistName: "Artist, Guest")
+        }, initialRemoteSnapshot: current, iconCache: emptyIconCache())
+        defer { service.stop() }
+
+        service.resolveSnapshot(from: [])
+        let published = try #require(service.snapshot)
+        #expect(published.duration == nil)
+        let request = try #require(service.lyricsTask)
+        await request.value
+        #expect(service.snapshot?.duration == nil)
+        #expect(service.snapshot?.lyrics == lyrics)
+        #expect(service.snapshot?.artist == "Artist, Guest")
+
+        var refresh = current
+        refresh.duration = nil
+        service.publishSnapshot(refresh)
+        #expect(service.lyricsTask == nil)
+        #expect(service.snapshot?.lyrics == lyrics)
+
+        refresh.duration = 180.375
+        service.publishSnapshot(refresh)
+        #expect(service.snapshot?.duration == 180.375)
+        #expect(service.lyricsTask != nil)
+        #expect(service.snapshot?.lyrics == nil)
+    }
+
+    @Test(arguments: [Double.nan, .infinity, -.infinity, .greatestFiniteMagnitude, Double(Int.max) / 1_000, 0, -1])
+    func favoriteOverrideSurvivesRefreshWithInvalidRemoteDuration(duration: Double) {
+        let remote = NowPlayingSnapshot(
+            title: "Track",
+            artist: "Artist",
+            album: nil,
+            artworkData: nil,
+            duration: duration,
+            elapsedTime: nil,
+            isPlaying: true,
+            isFavorite: false,
+            favoriteControl: .wishList
+        )
+        let service = NowPlayingService(
+            loadLyrics: { _, _, _ in LyricsSearchResult(lyrics: nil, artistName: nil) },
+            initialRemoteSnapshot: remote,
+            iconCache: emptyIconCache(),
+            sendCommand: { _, _ in true }
+        )
+        defer { service.stop() }
+
+        service.resolveSnapshot()
+        #expect(service.snapshot?.duration == nil)
+        #expect(service.snapshot?.isFavorite == false)
+        #expect(service.toggleFavorite())
+        #expect(service.snapshot?.isFavorite == true)
+        service.resolveSnapshot()
+        #expect(service.snapshot?.isFavorite == true)
+        #expect(service.toggleFavorite())
+        #expect(service.snapshot?.isFavorite == false)
+    }
+
+    @Test(arguments: [Double.nan, .infinity, -.infinity, .greatestFiniteMagnitude, Double(Int.max) / 1_000, -1])
+    func publishedPlaybackProgressRejectsInvalidSeconds(elapsedTime: Double) throws {
+        let service = NowPlayingService(loadLyrics: { _, _, _ in
+            Issue.record("Embedded lyrics should not trigger a lookup")
+            return LyricsSearchResult(lyrics: nil, artistName: nil)
+        }, iconCache: emptyIconCache())
+        defer { service.stop() }
+        var current = try #require(NowPlayingService.parse([
+            "kMRMediaRemoteNowPlayingInfoTitle": "Track",
+            "kMRMediaRemoteNowPlayingInfoArtist": "Artist",
+            "kMRMediaRemoteNowPlayingInfoElapsedTime": NSNumber(value: elapsedTime),
+            "kMRMediaRemoteNowPlayingInfoPlaybackRate": NSNumber(value: 1),
+            "kMRMediaRemoteNowPlayingInfoLyrics": "[00:01]Line",
+        ]))
+        service.publishSnapshot(current)
+        let published = try #require(service.snapshot)
+        #expect(published.elapsedTime == nil)
+        #expect(published.elapsedTime(at: .distantPast) == nil)
+        #expect(published.lyrics?.currentLine(at: 1) == "Line")
+
+        for valid in [0, 12.345_678_9] {
+            current.elapsedTime = valid
+            service.publishSnapshot(current)
+            #expect(service.snapshot?.elapsedTime == valid)
+        }
+    }
+
+    @Test
+    func adapterPublishesSafeTimesWithoutLosingValidSubseconds() throws {
+        let service = NowPlayingService(loadLyrics: { _, _, _ in
+            LyricsSearchResult(lyrics: nil, artistName: nil)
+        }, iconCache: emptyIconCache())
+        defer { service.stop() }
+        var payload = try #require(MediaRemoteAdapterClient.decodeNowPlayingInfo(Data(
+            #"{"title":"Track","playing":true,"duration":1e100,"elapsedTime":1e100}"#.utf8
+        )))
+        service.consumeAdapterPayload(payload, from: [])
+        let published = try #require(service.snapshot)
+        #expect(published.duration == nil)
+        #expect(published.elapsedTime == nil)
+        #expect(!service.seek(to: 12))
+
+        payload.duration = 123.456_789
+        payload.elapsedTime = 0.000_001
+        service.consumeAdapterPayload(payload, from: [])
+        #expect(service.snapshot?.duration == 123.456_789)
+        #expect(service.snapshot?.elapsedTime == 0.000_001)
+    }
+
     @Test
     func publishesResolvedFullArtistEvenWhenLyricsAreUnavailable() async throws {
         var current = snapshot(
