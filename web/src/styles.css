@@ -2219,6 +2219,7 @@ html[dir="rtl"] :is(.hero-word, .footer-word) {
     min-height: 44px;
     padding: 8px 12px;
     border: 1px solid var(--border);
+    border-radius: var(--radius);
     outline-offset: -3px;
   }
 
