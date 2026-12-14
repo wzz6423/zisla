@@ -2082,6 +2082,7 @@ test('guide links follow the inline start edge on desktop and remain readable in
   assert.match(stylesSource, /\.section-progress-nav\s*\{[^}]*inset-inline-start:/);
   assert.match(stylesSource, /\.section-progress-label\s*\{[^}]*position: absolute;[^}]*inset-inline-start:/);
   assert.match(stylesSource, /\.guide-nav\s*\{[^}]*flex-direction: row;[^}]*overflow-x: auto;/);
+  assert.match(stylesSource, /\.guide-nav \.section-progress-link\s*\{[^}]*border-radius: var\(--radius\);/);
   assert.match(stylesSource, /\.guide-nav \.section-progress-label\s*\{[^}]*position: static;[^}]*visibility: visible;/);
   assert.match(stylesSource, /\.guide-nav \.section-progress-link\[aria-current="location"\]\s*\{[^}]*color: var\(--accent/);
   assert.doesNotMatch(stylesSource, /\.user-guide,\s*\.workflow-example\s*\{[^}]*scroll-margin-top:/,
