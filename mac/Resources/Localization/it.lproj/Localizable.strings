@@ -4181,8 +4181,7 @@
 "网址" = "Indirizzo web";
 "银行卡号" = "Carta di pagamento";
 "访问密钥" = "Chiave di accesso";
-"开始智能打码" = "Avvia oscuramento intelligente";
-"请至少选择一种识别内容" = "Seleziona almeno un tipo";
+"打码类别" = "Categorie";
 "正在查找敏感内容" = "Ricerca di contenuti sensibili";
 "未找到匹配内容" = "Nessun contenuto corrispondente";
 "已遮盖 %ld 项内容" = "%ld corrispondenze oscurate";

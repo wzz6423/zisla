@@ -7,7 +7,7 @@ import ZislaCore
 struct ScreenshotSmartRedactionLocalizationTests {
     private static let keys = [
         "智能打码", "电子邮箱", "电话号码", "IP 地址", "网址", "银行卡号", "访问密钥",
-        "开始智能打码", "请至少选择一种识别内容", "正在查找敏感内容", "未找到匹配内容", "已遮盖 %ld 项内容", "智能打码失败：%@",
+        "打码类别", "正在查找敏感内容", "未找到匹配内容", "已遮盖 %ld 项内容", "智能打码失败：%@",
     ]
 
     @Test(arguments: AppLanguage.allCases)

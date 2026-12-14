@@ -4182,8 +4182,7 @@
 "网址" = "Webadresse";
 "银行卡号" = "Kartennummer";
 "访问密钥" = "Zugriffsschlüssel";
-"开始智能打码" = "Intelligentes Schwärzen starten";
-"请至少选择一种识别内容" = "Mindestens einen Typ auswählen";
+"打码类别" = "Kategorien";
 "正在查找敏感内容" = "Suche nach vertraulichen Inhalten";
 "未找到匹配内容" = "Keine passenden Inhalte gefunden";
 "已遮盖 %ld 项内容" = "%ld Treffer geschwärzt";

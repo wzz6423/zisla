@@ -32,6 +32,25 @@ struct ScreenshotSmartRedactionTests {
     }
 
     @Test
+    func recognizesOCRSpacingAndPunctuationWithoutDroppingPrefixesOrSuffixes() {
+        let lines: [(String, String, ScreenshotRedactionCategory)] = [
+            ("Email: ", "redaction. test@example. com", .email),
+            ("Phone: ", "+l (202) 555_0147", .phone),
+            ("Phone: ", "+1 1202) 555_0147", .phone),
+            ("Phone: ", "+1 (202) 555–0147", .phone),
+            ("Website: ", "https: //example. org/debug", .webAddress),
+            ("Fake ", "API key: api key-DEBUG_ONLY_1234567890", .accessKey),
+            ("", "api_key=DEBUG_ONLY_1234567890", .accessKey),
+        ]
+        for (prefix, value, category) in lines {
+            let line = prefix + value
+            let matches = ScreenshotSmartRedaction.matches(in: line, categories: Set(ScreenshotRedactionCategory.allCases))
+            #expect(matches.map(\.category) == [category])
+            #expect(matches.map { (line as NSString).substring(with: $0.range) } == [value])
+        }
+    }
+
+    @Test
     func categorySelectionNeverReturnsAnUnselectedSensitivePattern() {
         let matches = ScreenshotSmartRedaction.matches(
             in: "Email user@example.com and https://example.org/docs",
@@ -56,9 +75,50 @@ struct ScreenshotSmartRedactionTests {
         #expect(request.recognitionLevel == .fast)
         #expect(!request.usesLanguageCorrection)
         #expect(regions.count == 2)
-        #expect(regions.allSatisfy { CGRect(origin: .zero, size: CGSize(width: image.width, height: image.height)).contains($0) })
-        #expect(regions.contains { $0.intersects(emailRect) })
-        #expect(regions.contains { $0.intersects(keyRect) })
+        #expect(regions.allSatisfy { CGRect(origin: .zero, size: CGSize(width: image.width, height: image.height)).contains($0.rect) })
+        #expect(regions.contains { $0.rect.intersects(emailRect) })
+        #expect(regions.contains { $0.rect.intersects(keyRect) })
+    }
+
+    @Test
+    func debugScreenshotCoversAllSevenValuesAndLeavesInvalidCardVisible() async throws {
+        let rows: [(String, String, ScreenshotRedactionCategory)] = [
+            ("Email: ", "redaction.test@example.com", .email),
+            ("Phone: ", "+1 (202) 555-0147", .phone),
+            ("IP: ", "192.0.2.10", .ipAddress),
+            ("Website: ", "https://example.org/debug", .webAddress),
+            ("Test card: ", "4111 1111 1111 1111", .paymentCard),
+            ("Fake access key: ", "ghp_abcdefghijklmnopqrstuvwxyz1234", .accessKey),
+            ("Fake API key: ", "api_key=DEBUG_ONLY_1234567890", .accessKey),
+        ]
+        let context = try #require(CGContext(data: nil, width: 958, height: 434, bitsPerComponent: 8, bytesPerRow: 0,
+                                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        NSColor(white: 0.95, alpha: 1).setFill()
+        CGRect(x: 0, y: 0, width: 958, height: 434).fill()
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: try #require(NSFont(name: "Menlo", size: 24)), .foregroundColor: NSColor.black,
+        ]
+        for (index, row) in rows.enumerated() {
+            (row.0 + row.1).draw(at: CGPoint(x: 22, y: 335 - index * 40), withAttributes: attributes)
+        }
+        "Invalid card: 4111 1111 1111 1112".draw(at: CGPoint(x: 22, y: 15), withAttributes: attributes)
+        NSGraphicsContext.restoreGraphicsState()
+        let regions = try await ScreenshotSmartRedaction.detect(
+            #require(context.makeImage()), imageSize: CGSize(width: 958, height: 434),
+            categories: Set(ScreenshotRedactionCategory.allCases), operation: ScreenshotRecognitionOperation()
+        )
+        #expect(regions.count == rows.count)
+        for (index, row) in rows.enumerated() {
+            let start = 22 + (row.0 as NSString).size(withAttributes: attributes).width
+            let end = start + (row.1 as NSString).size(withAttributes: attributes).width
+            let y = CGFloat(85 + index * 40)
+            #expect(regions.contains {
+                $0.category == row.2 && $0.rect.contains(CGPoint(x: start + 2, y: y))
+                    && $0.rect.contains(CGPoint(x: end - 2, y: y)) && $0.rect.height < 40
+            }, "Missing coverage for row \(index): \(regions)")
+        }
     }
 
     @Test

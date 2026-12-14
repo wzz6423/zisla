@@ -4181,8 +4181,7 @@
 "网址" = "Alamat web";
 "银行卡号" = "Kartu pembayaran";
 "访问密钥" = "Kunci akses";
-"开始智能打码" = "Mulai penyamaran cerdas";
-"请至少选择一种识别内容" = "Pilih setidaknya satu jenis";
+"打码类别" = "Kategori";
 "正在查找敏感内容" = "Mencari konten sensitif";
 "未找到匹配内容" = "Tidak ada konten yang cocok";
 "已遮盖 %ld 项内容" = "%ld kecocokan disamarkan";

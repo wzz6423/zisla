@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import Vision
 
-enum ScreenshotRedactionCategory: String, CaseIterable, Identifiable, Sendable {
+enum ScreenshotRedactionCategory: String, Codable, CaseIterable, Identifiable, Sendable {
     case email
     case phone
     case ipAddress
@@ -29,16 +29,21 @@ struct ScreenshotSmartRedactionMatch: Equatable, Sendable {
     let range: NSRange
 }
 
+struct ScreenshotRedactionRegion: Sendable {
+    let category: ScreenshotRedactionCategory
+    let rect: CGRect
+}
+
 enum ScreenshotSmartRedaction {
     static let maximumImageDimension = 1600
     static let defaultBlurStrength: CGFloat = 6
     private static let patterns: [(ScreenshotRedactionCategory, NSRegularExpression)] = [
-        (.accessKey, #"(?i)(?:\b(?:sk-[ \t]*(?:[A-Z0-9_-][ \t]*){15,127}[A-Z0-9_-]|gh[pousr]_[ \t]*(?:[A-Z0-9][ \t]*){19,127}[A-Z0-9]|github_pat_[ \t]*(?:[A-Z0-9_][ \t]*){19,127}[A-Z0-9_]|AKIA(?:[ \t]*[A-Z0-9]){16}|xox[baprs]-[ \t]*(?:[A-Z0-9-][ \t]*){9,127}[A-Z0-9-]|eyJ(?:[A-Z0-9_-][ \t]*){19,127}[A-Z0-9_-])\b|(?:api[_-]?key|access[_-]?token|secret|password|密钥|密码)[ \t]*[:=：][ \t]*[^\s,;]+)"#),
-        (.email, #"(?i)\b[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+\s*@\s*[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\s*\.\s*[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+\b"#),
-        (.webAddress, #"(?i)\b(?:https?://|www\.)[A-Z0-9](?:[A-Z0-9.-]*[A-Z0-9])?(?::\d{1,5})?(?:/[^\s<>\"']*)?"#),
+        (.accessKey, #"(?i)(?:\b(?:sk-[ \t]*(?:[A-Z0-9_-][ \t]*){15,127}[A-Z0-9_-]|gh[pousr]_[ \t]*(?:[A-Z0-9][ \t]*){19,127}[A-Z0-9]|github_pat_[ \t]*(?:[A-Z0-9_][ \t]*){19,127}[A-Z0-9_]|AKIA(?:[ \t]*[A-Z0-9]){16}|xox[baprs]-[ \t]*(?:[A-Z0-9-][ \t]*){9,127}[A-Z0-9-]|eyJ(?:[A-Z0-9_-][ \t]*){19,127}[A-Z0-9_-])\b|(?:api[ \t_-]*key|access[ \t_-]*token|secret|password|密钥|密码)[ \t]*[:=：-][ \t]*(?:api[ \t_-]*key[ \t]*[=:-][ \t]*)?[^\s,;]+)"#),
+        (.email, #"(?i)\b[A-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:[ \t]*\.[ \t]*[A-Z0-9!#$%&'*+/=?^_`{|}~-]+)*[ \t]*@[ \t]*[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:[ \t]*\.[ \t]*[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+\b"#),
+        (.webAddress, #"(?i)\b(?:https?:[ \t]*//[ \t]*|www\.[ \t]*)[A-Z0-9-]+(?:[ \t]*\.[ \t]*[A-Z0-9-]+)*(?::\d{1,5})?(?:/[^\s<>\"']*)?"#),
         (.ipAddress, #"(?<![\d.])(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?![\d.])"#),
         (.paymentCard, #"(?<!\d)(?:\d[ -]?){11,18}\d(?!\d)"#),
-        (.phone, #"(?<!\w)\+?\d[\d .()\-]{5,}\d(?!\w)"#),
+        (.phone, #"(?<!\w)(?:\+[ \t]*[1Il]|\+?\d|\(\d)[\d\h.()_\p{Pd}−]{5,}\d(?!\w)"#),
     ].map { category, pattern in
         (category, try! NSRegularExpression(pattern: pattern))
     }
@@ -71,7 +76,7 @@ enum ScreenshotSmartRedaction {
         imageSize: CGSize,
         categories: Set<ScreenshotRedactionCategory>,
         operation: ScreenshotRecognitionOperation
-    ) async throws -> [CGRect] {
+    ) async throws -> [ScreenshotRedactionRegion] {
         try await Task.detached(priority: .utility) {
             try operation.checkCancellation()
             guard !categories.isEmpty,
@@ -80,32 +85,29 @@ enum ScreenshotSmartRedaction {
                   let thumbnail = thumbnail(of: image) else {
                 throw CocoaError(.fileReadUnknown)
             }
-            var imageRects: [CGRect] = []
+            var imageRects: [ScreenshotRedactionRegion] = []
             _ = try operation.recognize(thumbnail, recognitionLevel: .fast, usesLanguageCorrection: false) { pixels, request in
                 try VNImageRequestHandler(cgImage: pixels, options: [:]).perform([request])
-                imageRects = (request.results ?? []).flatMap { observation -> [CGRect] in
+                imageRects = (request.results ?? []).flatMap { observation -> [ScreenshotRedactionRegion] in
                     guard let candidate = observation.topCandidates(1).first else { return [] }
                     return matches(in: candidate.string, categories: categories).compactMap { match in
-                        let range = Range(match.range, in: candidate.string)!
-                        guard let box = try? candidate.boundingBox(for: range) else { return nil }
-                        return box.boundingBox
+                        guard let range = Range(match.range, in: candidate.string),
+                              let box = try? candidate.boundingBox(for: range) else { return nil }
+                        return ScreenshotRedactionRegion(category: match.category, rect: box.boundingBox)
                     }
                 }
-                return (request.results ?? []).compactMap { observation in
-                    observation.topCandidates(1).first.map {
-                        ScreenshotRecognizedFragment(text: $0.string, boundingBox: observation.boundingBox)
-                    }
-                }
+                return []
             }
             try operation.checkCancellation()
             let bounds = CGRect(origin: .zero, size: imageSize)
             return imageRects.compactMap { imageRect in
-                guard let rect = ScreenshotDetectedRegionGeometry.imageRect(from: imageRect, imageSize: imageSize) else {
+                guard let rect = ScreenshotDetectedRegionGeometry.imageRect(from: imageRect.rect, imageSize: imageSize) else {
                     return nil
                 }
-                let padded = rect.insetBy(dx: -max(2, rect.width * 0.08), dy: -max(2, rect.height * 0.15))
+                let padded = rect.insetBy(dx: -max(2, rect.height * 0.3), dy: -max(2, rect.height * 0.15))
                     .intersection(bounds)
-                return padded.width >= 2 && padded.height >= 2 ? padded : nil
+                guard padded.width >= 2, padded.height >= 2 else { return nil }
+                return ScreenshotRedactionRegion(category: imageRect.category, rect: padded)
             }
         }.value
     }

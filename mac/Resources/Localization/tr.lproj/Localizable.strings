@@ -4181,8 +4181,7 @@
 "网址" = "Web adresi";
 "银行卡号" = "Ödeme kartı";
 "访问密钥" = "Erişim anahtarı";
-"开始智能打码" = "Akıllı gizlemeyi başlat";
-"请至少选择一种识别内容" = "En az bir tür seçin";
+"打码类别" = "Kategoriler";
 "正在查找敏感内容" = "Hassas içerik aranıyor";
 "未找到匹配内容" = "Eşleşen içerik bulunamadı";
 "已遮盖 %ld 项内容" = "%ld eşleşme gizlendi";

@@ -4181,8 +4181,7 @@
 "网址" = "Web address";
 "银行卡号" = "Payment card";
 "访问密钥" = "Access key";
-"开始智能打码" = "Redact selected content";
-"请至少选择一种识别内容" = "Select at least one type";
+"打码类别" = "Categories";
 "正在查找敏感内容" = "Finding sensitive content";
 "未找到匹配内容" = "No matching content found";
 "已遮盖 %ld 项内容" = "Redacted %ld matches";

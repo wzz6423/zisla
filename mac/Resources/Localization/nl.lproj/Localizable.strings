@@ -4181,8 +4181,7 @@
 "网址" = "Webadres";
 "银行卡号" = "Betaalpas";
 "访问密钥" = "Toegangssleutel";
-"开始智能打码" = "Slim afschermen starten";
-"请至少选择一种识别内容" = "Selecteer minstens één type";
+"打码类别" = "Categorieën";
 "正在查找敏感内容" = "Gevoelige inhoud zoeken";
 "未找到匹配内容" = "Geen overeenkomende inhoud gevonden";
 "已遮盖 %ld 项内容" = "%ld resultaten afgeschermd";

@@ -4177,8 +4177,7 @@
 "网址" = "Adresse web";
 "银行卡号" = "Carte bancaire";
 "访问密钥" = "Clé d’accès";
-"开始智能打码" = "Lancer le masquage intelligent";
-"请至少选择一种识别内容" = "Sélectionnez au moins un type";
+"打码类别" = "Catégories";
 "正在查找敏感内容" = "Recherche de données sensibles";
 "未找到匹配内容" = "Aucun contenu correspondant";
 "已遮盖 %ld 项内容" = "%ld éléments masqués";
