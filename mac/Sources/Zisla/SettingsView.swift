@@ -3100,11 +3100,7 @@ struct SettingsView: View {
                     fillsWidth: true,
                     keepsIntrinsicWidth: false,
                     usesLiquidGlass: settingsStore.settings.islandVisualStyle == .transparent,
-                    // The option also contains a title, which should stay clear while the preview lifts.
-                    chromaticLensBounds: { frame in
-                        CGRect(x: frame.minX, y: frame.minY + 6, width: frame.width,
-                               height: SettingsAppearancePreview.previewHeight)
-                    },
+                    chromaticLensBounds: { $0 },
                     accessibilityLabel: { AppLocalization.string($0.menuTitle, locale: locale) }
                 ) { mode, _ in
                     appearanceButton(mode)

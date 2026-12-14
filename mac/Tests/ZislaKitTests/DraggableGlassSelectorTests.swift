@@ -89,28 +89,23 @@ struct DraggableGlassSelectorTests {
             let values = try luminances(bitmap, in: rect)
             return values.reduce(0, +) / CGFloat(values.count)
         }
-        func meanChromaDifference(_ lhs: NSBitmapImageRep, _ rhs: NSBitmapImageRep, in rect: CGRect) throws -> CGFloat {
-            let leftScale = CGFloat(lhs.pixelsWide) / 620
-            let rightScale = CGFloat(rhs.pixelsWide) / 620
+        func meanColorDifference(_ lhs: NSBitmapImageRep, _ rhs: NSBitmapImageRep, in rect: CGRect) throws -> CGFloat {
+            let scale = CGFloat(lhs.pixelsWide) / 620
             var difference: CGFloat = 0
             var count = 0
             for y in stride(from: rect.minY, to: rect.maxY, by: 1) {
                 for x in stride(from: rect.minX, to: rect.maxX, by: 1) {
-                    let leftX = Int(x * leftScale)
-                    let rightX = Int(x * rightScale)
-                    let leftY = lhs.pixelsHigh - 1 - Int(y * leftScale)
-                    let rightY = rhs.pixelsHigh - 1 - Int(y * rightScale)
-                    let left = try #require(lhs.colorAt(x: leftX, y: leftY)?.usingColorSpace(.deviceRGB))
-                    let right = try #require(rhs.colorAt(x: rightX, y: rightY)?.usingColorSpace(.deviceRGB))
-                    let leftChannels = [left.redComponent, left.greenComponent, left.blueComponent]
-                    let rightChannels = [right.redComponent, right.greenComponent, right.blueComponent]
-                    let leftChroma = (leftChannels.max() ?? 0) - (leftChannels.min() ?? 0)
-                    let rightChroma = (rightChannels.max() ?? 0) - (rightChannels.min() ?? 0)
-                    difference += abs(leftChroma - rightChroma)
+                    let pixelX = Int(x * scale)
+                    let pixelY = lhs.pixelsHigh - 1 - Int(y * scale)
+                    let left = try #require(lhs.colorAt(x: pixelX, y: pixelY)?.usingColorSpace(.deviceRGB))
+                    let right = try #require(rhs.colorAt(x: pixelX, y: pixelY)?.usingColorSpace(.deviceRGB))
+                    difference += abs(left.redComponent - right.redComponent)
+                        + abs(left.greenComponent - right.greenComponent)
+                        + abs(left.blueComponent - right.blueComponent)
                     count += 1
                 }
             }
-            return difference / CGFloat(count)
+            return difference / CGFloat(count * 3)
         }
 
         let baseline = try await capture()
@@ -127,11 +122,13 @@ struct DraggableGlassSelectorTests {
             #expect(abs(try meanLuminance(bitmap, in: unaffected)
                         - meanLuminance(baseline, in: unaffected)) < 0.01,
             "The unselected dark preview must retain its original pixels")
-            for labelX in [90, 280, 470] {
-                let label = CGRect(x: labelX, y: 39, width: 60, height: 15)
-                let labelDifference = try meanChromaDifference(baseline, bitmap, in: label)
-                #expect(labelDifference < 0.01, "Dragging the lens must not add color fringing to option titles")
-            }
+            let labelX = x == 120 ? CGFloat(90) : 280
+            let label = CGRect(x: labelX, y: 39, width: 60, height: 15)
+            let titleDifference = try meanColorDifference(bitmap, baseline, in: label)
+            #expect(titleDifference > 0.002, "Dragging must refract the option title")
+            let titleBottom = CGRect(x: labelX, y: 30, width: 60, height: 8)
+            #expect(try meanColorDifference(bitmap, baseline, in: titleBottom) > 0.01,
+                    "The raised lens must extend below the option title")
             #expect(selection.option == 0, "Rendering the drag must not commit the selection")
         }
         try send(.leftMouseUp, 310)
@@ -154,10 +151,7 @@ struct DraggableGlassSelectorTests {
                 selection: $selection.option, options: [0, 1, 2], selectionID: "appearance-fixture",
                 trackStyle: .none, cornerRadius: 12, trackInset: 0, spacing: 10, fillsWidth: true,
                 keepsIntrinsicWidth: false,
-                chromaticLensBounds: { frame in
-                    CGRect(x: frame.minX, y: frame.minY + 6, width: frame.width,
-                           height: Self.previewHeight)
-                },
+                chromaticLensBounds: { $0 },
                 accessibilityLabel: { ["跟随系统", "浅色", "深色"][$0] }
             ) { mode, _ in
                 VStack(spacing: 6) {

@@ -11,8 +11,26 @@ enum SettingsSidebarSelectionStyle {
         radius + opening * 32
     }
 
-    static func restingWidth(viewportWidth: CGFloat, rowWidth: CGFloat) -> CGFloat {
-        max(rowWidth, viewportWidth - 6)
+    static func restingWidth(viewportWidth: CGFloat, rowWidth: CGFloat, scrollerWidth: CGFloat = 0) -> CGFloat {
+        min(max(rowWidth, viewportWidth - 6), viewportWidth - scrollerWidth - 6)
+    }
+
+    static func selectionFrame(
+        viewportWidth: CGFloat,
+        row: CGRect,
+        raised: Bool,
+        scrollerWidth: CGFloat = 0
+    ) -> CGRect {
+        CGRect(
+            x: 0,
+            y: row.minY,
+            width: raised ? viewportWidth : restingWidth(
+                viewportWidth: viewportWidth,
+                rowWidth: row.width,
+                scrollerWidth: scrollerWidth
+            ),
+            height: row.height
+        )
     }
 
     static func neutralTint(colorScheme: ColorScheme) -> Color {

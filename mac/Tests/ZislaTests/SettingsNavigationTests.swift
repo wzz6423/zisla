@@ -59,8 +59,29 @@ struct SettingsNavigationTests {
         #expect(SettingsSidebarSelectionStyle.trailingCornerOffset(radius: radius, opening: 1) < -20)
 
         let restingWidth = SettingsSidebarSelectionStyle.restingWidth(viewportWidth: 220, rowWidth: 180)
-        #expect(restingWidth > 180)
-        #expect(220 - restingWidth == 6)
+        #expect(restingWidth == 214)
+        let scrollerWidth = SettingsSidebarSelectionStyle.restingWidth(
+            viewportWidth: 238, rowWidth: 232, scrollerWidth: 13
+        )
+        #expect(scrollerWidth == 219, "The initial selection must leave a six-point gutter before the scroller")
+
+        let scrollerFrame = SettingsSidebarSelectionStyle.selectionFrame(
+            viewportWidth: 238,
+            row: CGRect(x: 0, y: 40, width: 232, height: 38),
+            raised: false,
+            scrollerWidth: 13
+        )
+        #expect(scrollerFrame == CGRect(x: 0, y: 40, width: 219, height: 38))
+
+        let row = CGRect(x: 12, y: 40, width: 180, height: 38)
+        let restingFrame = SettingsSidebarSelectionStyle.selectionFrame(
+            viewportWidth: 220, row: row, raised: false
+        )
+        #expect(restingFrame == CGRect(x: 0, y: 40, width: 214, height: 38))
+        let raisedFrame = SettingsSidebarSelectionStyle.selectionFrame(
+            viewportWidth: 220, row: row, raised: true
+        )
+        #expect(raisedFrame == CGRect(x: 0, y: 40, width: 220, height: 38))
     }
 
     @Test(arguments: [ColorScheme.light, .dark])
