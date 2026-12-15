@@ -822,6 +822,21 @@ struct AIAccountBalanceViewTests {
                 "The complete long window identity must wrap without a line limit or ellipsis")
     }
 
+    @Test(arguments: [false, true])
+    func deltaSettingsFollowWebsiteCredentialsBeforeMonitoring(saved: Bool) async {
+        let service = AIAccountBalanceService(credentials: { provider, _, _ in
+            #expect(provider == .delta)
+            return saved ? .init(token: "zed.session=fixture", isWebsiteCookie: true) : nil
+        })
+        let monitor = AIStateMonitor(activityDetectors: [], accountBalanceDetector: service, availableProviders: [.delta])
+        let row = AIAccountBalanceProviderStatus(monitor: monitor, provider: .delta, language: .simplifiedChinese)
+        #expect(row.status == .additionalCredentialsRequired)
+        await monitor.refreshAccountBalanceCredentials()
+        #expect(monitor.canQueryAccountBalance(.delta) == saved)
+        #expect(row.status == (saved ? .available : .additionalCredentialsRequired))
+        #expect(monitor.accountBalances.isEmpty)
+    }
+
     @Test(arguments: [AIAccountBalanceStatus.notSignedIn, .credentialsExpired, .invalidResponse, .available])
     func settingsProviderStatusFollowsPublishedBalanceWithoutStartingRealDetectors(status: AIAccountBalanceStatus) async throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("zisla-balance-status-\(UUID().uuidString)")

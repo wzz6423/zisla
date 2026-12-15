@@ -263,12 +263,17 @@ struct AIAccountBalanceProviderStatus: View {
     }
 
     var status: AIAccountBalanceStatus {
-        monitor.accountBalances.first {
+        let live = monitor.accountBalances.first {
             $0.providers.contains(provider) && (qoderRegion == nil || $0.qoderRegion == qoderRegion)
                 && (antigravityGroup == nil || $0.quotaGroup == antigravityGroup?.rawValue)
                 && (geminiSource == nil || $0.quotaGroup == geminiSource?.rawValue)
-        }?.status ?? (geminiSource == .app ? .additionalCredentialsRequired
-            : AIAccountBalanceCatalog.placeholder(for: [provider], qoderRegion: qoderRegion).status)
+        }
+        if let live { return live.status }
+        if provider == .delta, let credential = monitor.accountBalanceCredentialStatuses.first(where: { $0.providers.contains(.delta) }) {
+            return credential.status
+        }
+        return geminiSource == .app ? .additionalCredentialsRequired
+            : AIAccountBalanceCatalog.placeholder(for: [provider], qoderRegion: qoderRegion).status
     }
 
     var body: some View {

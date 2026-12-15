@@ -230,12 +230,13 @@ struct AIAccountBalanceCredentials: Sendable {
             return try Self.credential(token: key)
         case .zcode:
             return try zcodeCredential()
-        case .zed:
+        case .zed, .delta:
             if let cookie = try websiteCookie(.zed) {
                 var credential = try Self.credential(token: cookie)
                 credential.isWebsiteCookie = true
                 return credential
             }
+            guard provider == .zed else { return nil }
             let settings = try fileRead(home.appendingPathComponent(".config/zed/settings.json")
                 .resolvingSymlinksInPath()).map(Self.zedSettings)
             if let server = settings?["server_url"] as? String, server != "https://zed.dev" {

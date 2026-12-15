@@ -12,6 +12,7 @@ struct AIAccountBalanceServiceTests {
         let service = makeService(credentials: { provider, _, region in
             if provider == .coder { return region == .china ? .init(token: "fixture-cn") : nil }
             if provider == .zed { throw AIAccountBalanceError.credentialsUnavailable }
+            if provider == .delta { return nil }
             return .init(token: "fixture-native")
         })
         let rows = await service.credentialStatuses(for: [.coder, .gemini, .zed, .delta])
@@ -20,8 +21,109 @@ struct AIAccountBalanceServiceTests {
         #expect(rows.first { $0.providers.contains(.gemini) && $0.quotaGroup == "cli" }?.status == .available)
         #expect(rows.first { $0.providers.contains(.gemini) && $0.quotaGroup == "app" }?.status != .available)
         #expect(rows.first { $0.providers.contains(.zed) }?.status == .credentialsUnavailable)
-        #expect(rows.first { $0.providers.contains(.delta) }?.status == .queryUnsupported)
+        #expect(rows.first { $0.providers.contains(.delta) }?.status == .additionalCredentialsRequired)
         #expect(BalanceURLProtocol.requests.isEmpty)
+    }
+
+    @Test(arguments: [Set<AIProvider>([.delta]), [.zed, .delta]])
+    func deltaUsesTheSharedHostedBudgetOnceAndKeepsPredictionsWithZed(providers: Set<AIProvider>) async throws {
+        BalanceURLProtocol.configure([
+            "/frontend/billing/usage": [.json(#"{"current_usage":{"token_spend":{"limit_in_cents":2000,"spend_in_cents":1800},"edit_predictions":{"limit":100,"used":100}}}"#)],
+            "/frontend/billing/subscriptions/current": [.json(#"{"subscription":{"period":{"end_at":2000000000}}}"#)],
+        ])
+        let service = makeService(credentials: { provider, _, _ in
+            #expect(providers.contains(provider))
+            return .init(token: "zed.session=fixture", isWebsiteCookie: true)
+        })
+        let ready = await service.credentialStatuses(for: providers)
+        #expect(ready.first { $0.providers.contains(.delta) }?.status == .available)
+        #expect(BalanceURLProtocol.requests.isEmpty)
+        let rows = try await service.accountBalances(for: providers)
+        let delta = AIAccountBalanceCatalog.displayedBalances(rows, monitoredProviders: providers, displayedProviders: [.delta])
+        let reading = try #require(delta.first)
+        #expect(delta.count == 1 && reading.providers == [.delta] && reading.updatedAt == now)
+        #expect(reading.status == .available && reading.severity == .critical)
+        #expect(reading.windows == [.init(id: "token_spend", kind: .budget, remainingPercent: 10, remaining: 2,
+                                          limit: 20, unit: .usd, resetsAt: Date(timeIntervalSince1970: 2_000_000_000))])
+        #expect(rows.flatMap(\.windows).filter { $0.kind == .budget }.count == 1)
+        let zed = AIAccountBalanceCatalog.displayedBalances(rows, monitoredProviders: providers, displayedProviders: [.zed])
+        #expect(zed.flatMap(\.windows).map(\.kind) == (providers.contains(.zed) ? [.budget, .predictions] : []))
+        #expect(Set(rows.map(\.id)).count == rows.count)
+        #expect(!String(describing: rows).contains("zed.session=fixture"))
+        #expect(BalanceURLProtocol.requests.map(\.url?.path) == ["/frontend/billing/usage", "/frontend/billing/subscriptions/current"])
+        #expect(BalanceURLProtocol.requests.allSatisfy {
+            $0.url?.host == "cloud.zed.dev" && $0.value(forHTTPHeaderField: "Cookie") == "zed.session=fixture"
+        })
+    }
+
+    @Test func deltaRequiresWebsiteBillingAndNeverInfersACapFromPredictions() async throws {
+        BalanceURLProtocol.configure([:])
+        let missing = try await makeService(credentials: { _, _, _ in nil }).accountBalances(for: [.delta])
+        #expect(missing.first?.status == .additionalCredentialsRequired && missing.first?.detailKey == "需要网站登录凭据，桌面登录暂不能用于额度查询")
+        #expect(BalanceURLProtocol.requests.isEmpty)
+        BalanceURLProtocol.configure(["/frontend/billing/usage": [
+            .init(status: 401),
+            .json(#"{"current_usage":{"edit_predictions":{"limit":null},"token_spend":{"limit_in_cents":0}}}"#),
+            .json(#"{"current_usage":{"token_spend":{"limit_in_cents":500,"spend_in_cents":-1}}}"#),
+            .json(#"{"current_usage":{"token_spend":{"limit_in_cents":500},"token_spend_in_cents":500}}"#),
+        ]])
+        let service = makeService(credentials: { _, _, _ in .init(token: "zed.session=fixture", isWebsiteCookie: true) })
+        for status in [AIAccountBalanceStatus.credentialsExpired, .unavailable, .invalidResponse] {
+            let row = try #require(try await service.accountBalances(for: [.delta]).first)
+            #expect(row.status == status && row.windows.isEmpty && row.severity == nil)
+        }
+        let recovered = try #require(try await service.accountBalances(for: [.delta]).first)
+        #expect(recovered.severity == .exhausted && recovered.windows.first?.resetsAt == nil)
+    }
+
+    @Test func sharingZedBillingKeepsTheBudgetIdentityAndPropagatesFailures() async throws {
+        let budget = BalanceURLProtocol.Response.json(#"{"current_usage":{"token_spend":{"limit_in_cents":100,"spend_in_cents":50}}}"#)
+        BalanceURLProtocol.configure(["/frontend/billing/usage": [budget, budget, .init(status: 429),
+                                                                  .json(#"{"current_usage":{"edit_predictions":{"limit":null}}}"#),
+                                                                  .json(#"{"plan":{"usage":{"edit_predictions":{"limit":"unlimited","used":1}}}}"#)]])
+        let service = makeService(credentials: { _, _, _ in .init(token: "zed.session=fixture", isWebsiteCookie: true) })
+        let delta = try #require(try await service.accountBalances(for: [.delta]).first)
+        let shared = try await service.accountBalances(for: [.zed, .delta])
+        #expect(shared.count == 1 && shared.first?.providers == [.zed, .delta])
+        #expect(shared.first?.noticeID == delta.noticeID, "Enabling Zed must not rearm the same budget alert")
+        let limited = try await service.accountBalances(for: [.zed, .delta])
+        #expect(limited.first { $0.providers.contains(.delta) }?.status == .rateLimited)
+        let predictions = try await service.accountBalances(for: [.zed, .delta])
+        #expect(predictions.first { $0.providers == [.zed] }?.windows.first?.unlimited == true)
+        let unavailable = try #require(predictions.first { $0.providers == [.delta] })
+        #expect(unavailable.status == .unavailable && unavailable.severity == nil)
+        #expect(unavailable.detailKey == nil && unavailable.updatedAt == nil)
+        #expect(try await service.accountBalances(for: [.delta]).first?.status == .invalidResponse)
+    }
+
+    @Test func invalidZedPredictionsDoNotHideAValidDeltaBudget() async throws {
+        let malformed = BalanceURLProtocol.Response.json(#"{"current_usage":{"token_spend":{"limit_in_cents":100,"spend_in_cents":90},"edit_predictions":{"limit":"invalid"}}}"#)
+        BalanceURLProtocol.configure(["/frontend/billing/usage": [
+            malformed, malformed, .json(#"{"current_usage":{"edit_predictions":{"limit":"invalid"}}}"#),
+        ]])
+        let service = makeService(credentials: { _, _, _ in .init(token: "zed.session=fixture", isWebsiteCookie: true) })
+        let rows = try await service.accountBalances(for: [.zed, .delta])
+        let delta = try #require(rows.first { $0.providers.contains(.delta) })
+        #expect(delta.status == .available && delta.severity == .critical && delta.updatedAt == now)
+        #expect(delta.windows.map(\.kind) == [.budget] && delta.windows.first?.remainingPercent == 10)
+        #expect(rows.flatMap(\.windows).count == 1)
+        #expect(BalanceURLProtocol.requests.filter { $0.url?.path == "/frontend/billing/usage" }.count == 1)
+        #expect(try await service.accountBalances(for: [.zed]).first?.status == .invalidResponse)
+        #expect(try await service.accountBalances(for: [.zed, .delta]).first?.status == .invalidResponse)
+    }
+
+    @Test func nativeZedLoginCannotEnableDeltaOrProvideItsQuota() async throws {
+        BalanceURLProtocol.configure(["/client/users/me": [.json(#"{"plan":{"usage":{"edit_predictions":{"limit":"unlimited","used":1}}}}"#)]])
+        let service = makeService(credentials: { provider, _, _ in
+            provider == .zed ? .init(token: "fixture", accountID: "zed-account") : nil
+        })
+        let ready = await service.credentialStatuses(for: [.zed, .delta])
+        #expect(ready.first { $0.providers == [.zed] }?.status == .available)
+        #expect(ready.first { $0.providers == [.delta] }?.status == .additionalCredentialsRequired)
+        let rows = try await service.accountBalances(for: [.zed, .delta])
+        #expect(rows.first { $0.providers == [.zed] }?.windows.first?.kind == .predictions)
+        #expect(rows.first { $0.providers == [.delta] }?.status == .additionalCredentialsRequired)
+        #expect(BalanceURLProtocol.requests.count == 1)
     }
 
     @Test(arguments: ["SID=fixture", "unrelated=fixture", "SID=fixture\r\nHeader: injected"])
@@ -152,8 +254,8 @@ struct AIAccountBalanceServiceTests {
         BalanceURLProtocol.configure([:])
         let service = makeService(credentials: { _, _, _ in Issue.record("Disabled providers must not read credentials"); return nil })
         #expect(try await service.accountBalances(for: []).isEmpty)
-        let unsupported = try await service.accountBalances(for: [.qwen, .pi, .doubao, .delta, .harness, .orca])
-        #expect(unsupported.count == 6 && unsupported.allSatisfy { $0.status == .queryUnsupported || $0.status == .connectedAccount })
+        let unsupported = try await service.accountBalances(for: [.qwen, .pi, .doubao, .harness, .orca])
+        #expect(unsupported.count == 5 && unsupported.allSatisfy { $0.status == .queryUnsupported || $0.status == .connectedAccount })
         #expect(BalanceURLProtocol.requests.isEmpty)
         #if DEBUG
             for raw in ["claude:0:70,gpt:10", "claude:nan", "codex:101", "claude:10,claude:20", "codex:10,gpt:20"] {

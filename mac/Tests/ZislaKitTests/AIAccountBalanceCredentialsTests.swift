@@ -96,8 +96,8 @@ struct AIAccountBalanceCredentialsTests {
         #expect(throws: AIAccountBalanceError.invalidCredentials) { try source.load(for: .zed, at: now) }
     }
 
-    @Test(arguments: AIAccountBalanceQoderRegion.allCases, [AIProvider.trae, .zed])
-    func qoderRegionChoiceDoesNotChangeTRAEOrZedCredentialSource(region: AIAccountBalanceQoderRegion, provider: AIProvider) throws {
+    @Test(arguments: AIAccountBalanceQoderRegion.allCases, [AIProvider.trae, .zed, .delta])
+    func qoderRegionChoiceDoesNotChangeOtherWebsiteCredentials(region: AIAccountBalanceQoderRegion, provider: AIProvider) throws {
         var source = makeSource()
         source.websiteCookie = { website in
             #expect(website == (provider == .trae ? .trae : .zed),
@@ -109,6 +109,13 @@ struct AIAccountBalanceCredentialsTests {
         let credential = try #require(try source.load(for: provider, at: now, qoderRegion: region))
         #expect(credential.isWebsiteCookie)
         #expect(credential.region == (provider == .trae ? "cn" : nil))
+    }
+
+    @Test func deltaWithoutWebsiteCredentialsSkipsNativeZedLogin() throws {
+        var source = makeSource()
+        source.fileRead = { _ in Issue.record("Delta has no native edit predictions"); return nil }
+        source.keychainRead = { _, _ in Issue.record("Delta must not fall back to Zed native login"); return nil }
+        #expect(try source.load(for: .delta, at: now) == nil)
     }
 
     /// Commented settings remain readable while host overrides and invalid inline auth cannot escape their source boundary.

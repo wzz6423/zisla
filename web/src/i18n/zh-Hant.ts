@@ -442,7 +442,7 @@ export const zhHant: SiteContent = {
         "entry": "設定 → AI；動態島 → AI 監控。",
         "steps": [
           "「設定 → AI → 活動與用量監控」只列出已偵測的 agent，僅讀取其現有本機路徑。供應商開關控制對應的活動與 token 用量收集，帳戶額度監控獨立設定。關閉 AI 監控後停止背景工作。",
-          "沒有可用登入憑證時，額度開關保持關閉。安裝應用程式或 CLI 後才能開啟監控。可先儲存網站 Cookie，再開啟對應額度開關。Antigravity 的 Gemini 與 Claude/GPT 分別監控和展示。Gemini App 可使用 gemini.google.com/usage 中任何待監控 Google 帳號的 Cookie；Gemini CLI 獨立設定。",
+          "沒有可用登入憑證時，額度開關保持關閉。安裝應用程式或 CLI 後才能開啟監控。可先儲存網站 Cookie，再開啟對應額度開關。Antigravity 的 Gemini 與 Claude/GPT 分別監控和展示。Gemini App 可使用 gemini.google.com/usage 中任何待監控 Google 帳號的 Cookie；Gemini CLI 獨立設定。 Delta 與 Zed 共用託管模型預算。請在「Zed / Delta」中儲存同一帳號在 dashboard.zed.dev 的 Cookie。",
           "查看取樣/重設時間和低額度提醒，瀏覽用量歷史或匯出 .xlsx。 Qoder 的「國際區」和「中國區」在同一列，可以分別勾選。每個網站的憑證標題、輸入欄位和操作按鈕維持單列。捲動時，展開的項目在頂端稍微縮小，在底端稍微放大。開啟「減少動態效果」後，項目維持原來大小。",
           "AI 監控顯示執行中的 Rakazo 桌面版機器人。即使桌面應用程式已關閉，Zisla 也會從本機原生安裝匯入已記錄的 token 用量，歸入 Pi。Grok Build 從 ~/.grok/sessions 匯入已完成輪次。兩者保留原日期和模型，重複掃描不重複計數。",
           "透過 zislactl 推送的狀態卡片會直接顯示在動態島的「首頁」，並可附帶快捷動作。使用 card-update 更新相同 ID 的卡片、card-list 列出有效卡片，或使用 card-remove 移除卡片。卡片會持續顯示，直到到期或移除。",

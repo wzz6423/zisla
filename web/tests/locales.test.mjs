@@ -1374,7 +1374,7 @@ test('pushed status cards are documented and rendered on Home and Help in every 
   }
 });
 
-test('independent Antigravity pools and Gemini App credentials are authored and rendered in every locale', () => {
+test('AI quota sources and shared Zed and Delta billing are documented in every locale', () => {
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale);
     const content = site.getSiteContent(locale);
@@ -1383,8 +1383,14 @@ test('independent Antigravity pools and Gemini App credentials are authored and 
     for (const term of ['Antigravity', 'Gemini', 'Claude/GPT', 'Gemini App', 'Gemini CLI', 'Cookie']) {
       assert.ok(caption.includes(term), `${locale}: AI quota description ${term}`);
     }
-    for (const term of ['Antigravity', 'Claude/GPT', 'Gemini App', 'Gemini CLI', 'gemini.google.com/usage', 'Cookie']) {
+    for (const term of ['Antigravity', 'Claude/GPT', 'Gemini App', 'Gemini CLI', 'gemini.google.com/usage', 'Cookie', 'Zed / Delta', 'dashboard.zed.dev']) {
       assert.ok(step.includes(term), `${locale}: AI credential guide ${term}`);
+    }
+    const root = ['en', 'zh-Hans'].includes(locale) ? '' : 'docs/locales/' + locale + '/';
+    const suffix = locale === 'zh-Hans' ? '.zh-CN.md' : '.md';
+    for (const path of ['README', 'mac/README', 'mac/Docs/architecture']) {
+      const doc = readFileSync(new URL('../../' + root + path + suffix, import.meta.url), 'utf8');
+      assert.ok(doc.includes(step), locale + ': ' + path + ' matches the AI credential guide');
     }
     assert.equal(content.showcase.modules.aiMonitor.caption, caption);
     assert.equal(content.help.guides.ai.steps[1], step);

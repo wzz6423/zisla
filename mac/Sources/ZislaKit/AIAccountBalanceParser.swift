@@ -20,7 +20,7 @@ enum AIAccountBalanceParser {
         case .kimi: windows = try kimi(root)
         case .cursor, .grokBot: windows = try cursor(root, now: now)
         case .zcode: windows = try zcode(root)
-        case .zed: windows = try zed(root)
+        case .zed, .delta: windows = try zed(root, providers: [provider])
         case .workbuddy, .workbuddyAI: windows = try workbuddy(root)
         case .opencode: windows = try opencode(root)
         case .muse: windows = try muse(root)
@@ -626,7 +626,7 @@ enum AIAccountBalanceParser {
 
     /// Website spend limits are USD budgets; zero or null budgets do not imply exhausted model allowance.
     /// Native login exposes only edit predictions, whose unlimited state remains separate from a percentage.
-    static func zed(_ root: [String: Any], subscription: [String: Any]? = nil) throws -> [AIAccountQuotaWindow] {
+    static func zed(_ root: [String: Any], subscription: [String: Any]? = nil, providers: Set<AIProvider>) throws -> [AIAccountQuotaWindow] {
         if let current = root["current_usage"] as? [String: Any] {
             var windows: [AIAccountQuotaWindow] = []
             let subscriptionReset = ((subscription?["subscription"] as? [String: Any])?["period"] as? [String: Any])?["end_at"]
@@ -638,19 +638,25 @@ enum AIAccountBalanceParser {
                                           cap: cap, unit: .usd, scale: 100, reset: reset))
                 }
             }
-            if let predictions = current["edit_predictions"] as? [String: Any], predictions["limit"] != nil {
-                if predictions["limit"] is NSNull {
-                    windows.append(.init(id: "edit_predictions", kind: .predictions, unit: .requests, unlimited: true))
-                } else {
-                    let cap = try number(predictions["limit"])
-                    if cap > 0 {
-                        windows.append(amount(id: "edit_predictions", kind: .predictions, used: try number(predictions["used"]),
-                                              cap: cap, unit: .requests))
-                    }
+            guard providers.contains(.zed), let predictions = current["edit_predictions"] as? [String: Any],
+                  let limit = predictions["limit"] else { return windows }
+            if limit is NSNull {
+                windows.append(.init(id: "edit_predictions", kind: .predictions, unit: .requests, unlimited: true))
+                return windows
+            }
+            do {
+                let cap = try number(limit)
+                if cap > 0 {
+                    windows.append(amount(id: "edit_predictions", kind: .predictions, used: try number(predictions["used"]),
+                                          cap: cap, unit: .requests))
                 }
+            } catch AIAccountBalanceError.invalidResponse where providers.contains(.delta) && !windows.isEmpty {
+                // A malformed Zed-only field cannot invalidate Delta's hosted budget.
+                return windows
             }
             return windows
         }
+        guard providers.contains(.zed) else { throw AIAccountBalanceError.invalidResponse }
         let plan = try object(root["plan"])
         let usage = try object(plan["usage"])
         let predictions = try object(usage["edit_predictions"])

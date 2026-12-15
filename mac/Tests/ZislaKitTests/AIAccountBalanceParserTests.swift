@@ -106,6 +106,16 @@ struct AIAccountBalanceParserTests {
         }
     }
 
+    @Test func deltaShowsOnlyTheHostedBudgetAcrossSpendBoundaries() throws {
+        for cents in [0, 1, 79, 80, 90, 99, 100, 101, 1_000] {
+            let windows = try parse(#"{"current_usage":{"token_spend":{"limit_in_cents":100,"spend_in_cents":\#(cents)},"edit_predictions":{"limit":"unrelated"}}}"#, .delta)
+            let budget = try #require(windows.first)
+            #expect(windows.count == 1 && budget.kind == .budget && budget.unit == .usd)
+            #expect(budget.remaining == Double(max(0, 100 - cents)) / 100)
+            #expect(budget.remainingFraction == budget.remaining)
+        }
+    }
+
     /// Malformed or absent provider fields must fail instead of publishing a plausible zero-valued quota.
     @Test func malformedUnknownPartialAndMissingQuotasNeverBecomeZero() throws {
         let fixtures: [(AIProvider, String)] = [(.claude, #"{"five_hour":{"utilization":true}}"#),
@@ -116,7 +126,7 @@ struct AIAccountBalanceParserTests {
                                                 (.workbuddy, #"{"data":{"Accounts":[{"Status":0,"CycleCapacitySizePrecise":100,"CycleCapacityRemainPrecise":20},{"Status":0,"CycleCapacitySizePrecise":100}]}}"#),
                                                 (.opencode, #"{"usage":{"rolling":{"percent":0}}}"#), (.muse, #"{"schemaVersion":1,"allowance":null}"#)]
         for (provider, response) in fixtures { #expect(throws: (any Error).self) { try parse(response, provider) } }
-        for provider in [AIProvider.claude, .codex, .gemini, .kimi, .cursor, .zcode, .zed, .workbuddy, .opencode, .muse] {
+        for provider in [AIProvider.claude, .codex, .gemini, .kimi, .cursor, .zcode, .zed, .delta, .workbuddy, .opencode, .muse] {
             for response in ["{}", "[]", "{", #"{"quota":0,"private":"fixture-secret"}"#] {
                 #expect(throws: (any Error).self) { try parse(response, provider) }
             }
@@ -157,6 +167,7 @@ struct AIAccountBalanceParserTests {
             let data = Data(bytes)
             #expect(throws: (any Error).self) { try AIAccountBalanceParser.parse(data, provider: .grok, now: now) }
             #expect(throws: (any Error).self) { try AIAccountBalanceParser.parse(data, provider: .claude, now: now) }
+            #expect(throws: (any Error).self) { try AIAccountBalanceParser.parse(data, provider: .delta, now: now) }
         }
         #expect(throws: AIAccountBalanceError.invalidResponse) {
             try AIAccountBalanceParser.parse(Data(repeating: 0, count: 1_024 * 1_024 + 1), provider: .codex, now: now)
@@ -285,7 +296,7 @@ struct AIAccountBalanceParserTests {
         // Zed website omits edit_predictions with missing limit and uses subscription reset date.
         let zedRoot = try AIAccountBalanceCredentials.object(Data(#"{"current_usage":{"token_spend_in_cents":200,"token_spend":{"limit_in_cents":1000},"edit_predictions":{"used":5}}}"#.utf8))
         let zedSub = try AIAccountBalanceCredentials.object(Data(#"{"subscription":{"period":{"end_at":"2030-09-01T00:00:00Z"}}}"#.utf8))
-        let zedWindows = try AIAccountBalanceParser.zed(zedRoot, subscription: zedSub)
+        let zedWindows = try AIAccountBalanceParser.zed(zedRoot, subscription: zedSub, providers: [.zed])
         #expect(zedWindows.count == 1 && zedWindows[0].remainingPercent == 80 && zedWindows[0].resetsAt != nil)
     }
 
