@@ -2,13 +2,6 @@
 #include <SwiftUI/SwiftUI_Metal.h>
 using namespace metal;
 
-/// Composites a premultiplied SwiftUI layer sample over the host surface backdrop so dark text
-/// and translucent track edges carry real luminance contrast during RGB chromatic dispersion.
-static inline float3 sampleComposited(SwiftUI::Layer layer, float2 coord, float3 backdrop) {
-    half4 sample = layer.sample(coord);
-    return float3(sample.rgb) + backdrop * (1.0 - float(sample.a));
-}
-
 /// Real optical Liquid Glass lens with 7-tap continuous RGB chromatic dispersion and Fresnel rim
 /// lighting (modeled after Glisse's optical dispersion lens). Pure neutral regions stay clear
 /// white without painted color borders; text strokes and track borders passing through the curved
@@ -22,7 +15,8 @@ static inline float3 sampleComposited(SwiftUI::Layer layer, float2 coord, float3
     float bend,
     float split,
     float zoom,
-    float darkMode
+    float darkMode,
+    float preservesTransparency
 ) {
     float2 center = lensRect.xy;
     float2 size = max(lensRect.zw, float2(1.0));
@@ -34,6 +28,10 @@ static inline float3 sampleComposited(SwiftUI::Layer layer, float2 coord, float3
     float edge = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 
     half4 outside = layer.sample(position);
+
+    if (preservesTransparency > 0.5 && edge >= 0.5) {
+        return outside;
+    }
 
     // Soft floating drop shadow around the lifted capsule.
     float2 shadowFrom = position - (center + float2(0.0, 3.0));
@@ -66,31 +64,36 @@ static inline float3 sampleComposited(SwiftUI::Layer layer, float2 coord, float3
     float pull = bend * (1.0 - sqrt((2.0 - x) * x));
     float2 base = center + from / max(zoom, 0.001) - outDir * pull;
     float2 spread = outDir * pull * split;
-
-    float3 backdrop = darkMode > 0.5 ? float3(0.145) : float3(0.968);
-    float3 shown;
+    float3 color, channelAlpha;
     if (dot(spread, spread) < 0.04) {
-        shown = sampleComposited(layer, base, backdrop);
+        float4 sample = float4(layer.sample(base));
+        color = sample.rgb;
+        channelAlpha = sample.aaa;
     } else {
-        // 7-tap continuous spectral dispersion: red bends less (+spread), blue bends more (-spread).
-        float3 a = sampleComposited(layer, base + spread, backdrop);
-        float3 b = sampleComposited(layer, base + spread * 0.6667, backdrop);
-        float3 c = sampleComposited(layer, base + spread * 0.3333, backdrop);
-        float3 d = sampleComposited(layer, base, backdrop);
-        float3 e = sampleComposited(layer, base - spread * 0.3333, backdrop);
-        float3 f = sampleComposited(layer, base - spread * 0.6667, backdrop);
-        float3 g = sampleComposited(layer, base - spread, backdrop);
-        shown = float3(
-            (a.r + b.r * 0.6667 + c.r * 0.3333) * 0.5,
-            (b.g * 0.3333 + c.g * 0.6667 + d.g + e.g * 0.6667 + f.g * 0.3333) / 3.0,
-            (e.b * 0.3333 + f.b * 0.6667 + g.b) * 0.5
-        );
+        // Filter alpha with each color channel: black glyphs carry their shape in alpha alone.
+        float4 a = float4(layer.sample(base + spread));
+        float4 b = float4(layer.sample(base + spread * 0.6667));
+        float4 c = float4(layer.sample(base + spread * 0.3333));
+        float4 d = float4(layer.sample(base));
+        float4 e = float4(layer.sample(base - spread * 0.3333));
+        float4 f = float4(layer.sample(base - spread * 0.6667));
+        float4 g = float4(layer.sample(base - spread));
+        float2 red = (a.ra + b.ra * 0.6667 + c.ra * 0.3333) * 0.5;
+        float2 green = (b.ga * 0.3333 + c.ga * 0.6667 + d.ga + e.ga * 0.6667 + f.ga * 0.3333) / 3.0;
+        float2 blue = (e.ba * 0.3333 + f.ba * 0.6667 + g.ba) * 0.5;
+        color = float3(red.x, green.x, blue.x);
+        channelAlpha = float3(red.y, green.y, blue.y);
     }
 
+    // A single output alpha must cover all three channels while leaving empty glass transparent.
+    float alpha = preservesTransparency > 0.5 ? max(channelAlpha.r, max(channelAlpha.g, channelAlpha.b)) : 1.0;
+    float3 backdrop = darkMode > 0.5 ? float3(0.145) : float3(0.968);
+    float3 shown = color + backdrop * (alpha - channelAlpha);
+
     // Optical glass clarity and chromatic saturation boost (Rec.709 luma).
-    shown = clamp(shown * (darkMode > 0.5 ? 1.10 : 1.03), 0.0, 1.0);
+    shown = clamp(shown * (darkMode > 0.5 ? 1.10 : 1.03), 0.0, alpha);
     float grey = dot(shown, float3(0.2126, 0.7152, 0.0722));
-    shown = clamp(mix(float3(grey), shown, 1.65), 0.0, 1.0);
+    shown = clamp(mix(float3(grey), shown, 1.65), 0.0, alpha);
 
     // Pure-white Fresnel key light (upper-left) and echo fill light (lower-right).
     float rimLine = clamp(1.0 + edge / 1.4, 0.0, 1.0);
@@ -100,13 +103,17 @@ static inline float3 sampleComposited(SwiftUI::Layer layer, float2 coord, float3
     float rimStrength = darkMode > 0.5 ? 0.52 : 0.70;
     float lit = rimStrength * (0.30 + 0.70 * max(keyLight, 0.60 * fillLight))
         * max(rimLine * rimLine, 0.42 * rimGlow * rimGlow);
-    shown = mix(shown, float3(1.0), lit);
+
+    float cover = clamp(0.5 - edge, 0.0, 1.0);
+    float4 glass = mix(float4(shown, alpha), float4(1.0), lit);
+    if (preservesTransparency > 0.5) {
+        return mix(outside, half4(glass), half(cover));
+    }
 
     // Subtle hairline contour keeps clear glass edges legible on bright backgrounds.
     float contour = clamp(1.0 - abs(edge + 0.45) / 0.65, 0.0, 1.0) * (darkMode > 0.5 ? 0.18 : 0.11);
-    shown = mix(shown, darkMode > 0.5 ? float3(1.0) : float3(0.0), contour);
+    shown = mix(glass.rgb, darkMode > 0.5 ? float3(1.0) : float3(0.0), contour);
 
-    float cover = clamp(0.5 - edge, 0.0, 1.0);
     half4 insideColor = half4(half3(shown), 1.0h);
     return mix(outsideWithShadow, insideColor, half(cover));
 }

@@ -176,7 +176,8 @@ public enum DraggableGlassLensShader {
         lensRect: CGRect,
         cornerRadius: CGFloat?,
         lift: CGFloat,
-        darkMode: Bool
+        darkMode: Bool,
+        preservesTransparency: Bool
     ) -> Shader? {
         guard let library else { return nil }
         let params = parameters(for: lensRect.size, cornerRadius: cornerRadius, lift: lift)
@@ -187,7 +188,8 @@ public enum DraggableGlassLensShader {
             .float(Float(params.bend)),
             .float(Float(params.split)),
             .float(Float(params.zoom)),
-            .float(darkMode ? 1 : 0)
+            .float(darkMode ? 1 : 0),
+            .float(preservesTransparency ? 1 : 0)
         )
     }
 }
@@ -200,6 +202,7 @@ private struct ChromaticGlassLensEffect: AnimatableModifier {
     var lift: CGFloat
     let cornerRadius: CGFloat?
     let darkMode: Bool
+    let preservesTransparency: Bool
     let isActive: Bool
 
     nonisolated var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>>> {
@@ -235,7 +238,8 @@ private struct ChromaticGlassLensEffect: AnimatableModifier {
             lensRect: paddedRect,
             cornerRadius: cornerRadius,
             lift: lift,
-            darkMode: darkMode
+            darkMode: darkMode,
+            preservesTransparency: preservesTransparency
         ) {
             content
                 .padding(.horizontal, sampleOffset.width)
@@ -382,7 +386,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
     }
 
     private var usesChromaticLens: Bool {
-        trackStyle != .toolbar && usesGlassSelection && usesLiquidGlass && !reduceTransparency && DraggableGlassLensShader.isAvailable
+        usesGlassSelection && usesLiquidGlass && !reduceTransparency && DraggableGlassLensShader.isAvailable
     }
 
     private func draggedThumbFrame(
@@ -420,7 +424,10 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
             boundsTransform: chromaticLensBounds
         ) ?? activeFrame ?? .zero
         let isFrostedDrag = isPressing && !usesChromaticLens
-        let backgroundThumbFrame: CGRect? = if isFrostedDrag {
+        let isToolbarLens = chromaticLensActive && trackStyle == .toolbar
+        let backgroundThumbFrame: CGRect? = if isToolbarLens {
+            chromaticTarget
+        } else if isFrostedDrag {
             draggedThumbFrame(
                 horizontalExpansion: Self.frostedDragHorizontalExpansion,
                 verticalExpansion: Self.frostedDragVerticalExpansion
@@ -449,6 +456,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
                 lift: chromaticLensActive ? 1 : 0,
                 cornerRadius: cornerRadius.map { $0 + 3 },
                 darkMode: colorScheme == .dark,
+                preservesTransparency: trackStyle == .toolbar,
                 isActive: usesChromaticLens
             )
         )
@@ -465,11 +473,11 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
                 restingThumb(height: thumb.height, isRaised: isFrostedDrag && trackStyle != .toolbar)
                     .frame(width: thumb.width, height: thumb.height)
                     .position(x: thumb.midX, y: thumb.midY)
-                    .opacity(chromaticLensActive ? 0 : 1)
+                    .opacity(chromaticLensActive && !isToolbarLens ? 0 : 1)
                     .animation(
                         reduceMotion
                             ? nil
-                            : (isFrostedDrag
+                            : (isFrostedDrag || isToolbarLens
                                 ? .interactiveSpring(response: 0.18, dampingFraction: 0.84)
                                 : (isPressing ? nil : .snappy(duration: 0.26, extraBounce: 0.08))),
                         value: thumb
