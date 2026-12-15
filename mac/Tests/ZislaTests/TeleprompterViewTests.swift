@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Testing
 import ZislaCore
+import ZislaKit
 
 @testable import Zisla
 
@@ -89,6 +90,53 @@ struct TeleprompterViewTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(defaults.string(forKey: key) == "原文 新增")
+    }
+
+    @Test
+    func recordingPrompterKeepsItsScriptAndFormattingSeparate() async throws {
+        let suite = "dev.wzz.zisla.test.prompter.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("Toolbox", forKey: "toolbox.teleprompterScript")
+        defaults.set("Private", forKey: "screenRecording.teleprompterScript")
+        defaults.set(48, forKey: "screenRecording.teleprompterFontSize")
+        defaults.set(true, forKey: "screenRecording.teleprompterCentered")
+        let model = ScreenRecordingStudioModel()
+        defer { model.shutdown() }
+        let header = ScreenRecordingTeleprompterHeader(model: model, windowID: 17)
+        let host = NSHostingView(rootView: TeleprompterView(recordingHeader: header, onClose: {})
+            .defaultAppStorage(defaults).frame(width: 400, height: 180))
+        let editor = try await waitForTextView(in: host)
+        #expect(editor.string == "Private")
+        #expect(editor.font?.pointSize == 48 && editor.alignment == .center)
+        editor.insertText("!", replacementRange: NSRange(location: editor.string.utf16.count, length: 0))
+        #expect(defaults.string(forKey: "screenRecording.teleprompterScript") == "Private!")
+        let toolboxHost = NSHostingView(rootView: TeleprompterView(onClose: {})
+            .defaultAppStorage(defaults).frame(width: 480, height: 360))
+        let toolbox = try await waitForTextView(in: toolboxHost)
+        #expect(toolbox.string == "Toolbox" && toolbox.font?.pointSize == 34)
+    }
+
+    @Test
+    func changingStylePreservesTheScriptAndSelection() throws {
+        let scroll = TeleprompterScrollContainer()
+        let editor = try #require(scroll.documentView as? NSTextView)
+        let script = "提词 🎙️\nمرحبا\nLast line"
+        #expect(scroll.setScript("", style: .init()))
+        #expect((editor.typingAttributes[.font] as? NSFont)?.pointSize == 34)
+        #expect(scroll.setScript(script, style: .init()))
+        let selection = NSRange(location: 0, length: 2)
+        editor.setSelectedRange(selection)
+        for style in [TeleprompterTextStyle(fontSize: 96, lineSpacing: 40, centered: true),
+                      .init(fontSize: 16, lineSpacing: 0)] {
+            #expect(!scroll.setScript(script, style: style), "A style adjustment must not rewind playback")
+            #expect(editor.string == script && editor.selectedRange() == selection)
+            let attributes = try #require(editor.textStorage?.attributes(at: script.utf16.count - 1, effectiveRange: nil))
+            #expect((attributes[.font] as? NSFont)?.pointSize == style.fontSize)
+            let paragraph = try #require(attributes[.paragraphStyle] as? NSParagraphStyle)
+            #expect(paragraph.lineSpacing == style.lineSpacing)
+            #expect(paragraph.alignment == (style.centered ? .center : .natural))
+        }
     }
 
     @Test

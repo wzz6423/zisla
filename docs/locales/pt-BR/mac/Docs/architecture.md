@@ -68,6 +68,8 @@ MediaRemote fornece título, capa, progresso e controles. As propriedades de obj
 
 A gravação de tela e o mixer de volume de aplicações são separados da detecção de metadados. A gravação pede Gravação de Tela e permissões das fontes de microfone/câmera habilitadas, salva a mídia escolhida localmente e gerencia os projetos na pasta de gravação selecionada. O mixer usa taps Core Audio no macOS 14.4+ e exige Gravação de Áudio do Sistema.
 
+O teleprompter de gravação salva um roteiro próprio no Mac. O filtro do ScreenCaptureKit inclui o ID da janela do painel somente com autorização explícita para essa gravação. A captura de janela inclui apenas a janela selecionada.
+
 As exportações GIF de uma ou várias faixas usam `RecordingExportFrameProviding` para ler e compor quadros. `RecordingExportGIFWriter` compartilha o ciclo, o progresso e a finalização; as regras de saída e salvamento permanecem iguais. A compressão GIF usa uma tabela de consulta fixa de 32 KiB para os códigos limitados a 12 bits e mantém a paleta, a duração e as verificações de cancelamento existentes.
 
 A exportação MP4 é concluída mesmo quando o áudio termina antes do vídeo, mantendo toda a duração editada e os intervalos de silêncio.

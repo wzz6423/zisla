@@ -79,6 +79,7 @@ public struct RecordingCaptureConfiguration: Equatable, Sendable {
     public var monitorMicrophone: Bool
     public var preservesHDR: Bool
     public var includesIsland: Bool
+    public var teleprompterWindowID: UInt32?
 
     public init(mode: RecordingCaptureMode = .display, sourceID: UInt32 = 0,
                 region: RecordingRect? = nil, systemAudio: Bool = true,

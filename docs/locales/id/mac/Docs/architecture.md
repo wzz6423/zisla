@@ -68,6 +68,8 @@ MediaRemote memberi judul, sampul, progres, dan kontrol. Properti objek proses C
 
 Perekaman layar dan mixer volume terpisah dari deteksi metadata. Rekaman meminta Screen Recording serta izin mikrofon/kamera yang aktif, menyimpan media pilihan lokal, dan mengelola proyek di folder rekaman terpilih. Mixer menggunakan tap Core Audio pada macOS 14.4+ dan memerlukan System Audio Recording.
 
+Teleprompter perekaman menyimpan naskah terpisah di Mac. Filter ScreenCaptureKit hanya menyertakan ID jendela panel jika pengguna mengizinkannya untuk rekaman ini. Perekaman jendela hanya mencakup jendela yang dipilih.
+
 Ekspor GIF satu dan banyak trek memakai `RecordingExportFrameProviding` untuk membaca dan menyusun bingkai. `RecordingExportGIFWriter` berbagi perulangan bingkai, pelaporan progres, dan finalisasi; aturan keluaran dan penyimpanan tetap sama. Kompresi GIF menggunakan tabel pencarian tetap sebesar 32 KiB untuk kode yang dibatasi hingga 12 bit, sambil mempertahankan palet, waktu, dan pemeriksaan pembatalan yang ada.
 
 Ekspor MP4 tetap selesai saat audio berakhir sebelum video, dengan mempertahankan seluruh durasi hasil edit dan bagian hening.

@@ -4172,6 +4172,9 @@
 "第 %ld 页，共 %ld 页" = "Page %ld of %ld";
 "重启以完成升级" = "Restart to finish updating";
 "录制 Zisla 灵动岛" = "Record Zisla Dynamic Island";
+"录制提词器" = "Record Teleprompter";
+"行距" = "Line spacing";
+"背景透明度" = "Background opacity";
 "给项目点 Star" = "Star on GitHub";
 "觉得好用？在 GitHub 为 zisla 点个 Star 支持一下" = "Enjoying zisla? Star the project on GitHub to show your support";
 

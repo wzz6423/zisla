@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import Combine
 import CoreMedia
 import CoreVideo
 import CoreImage
@@ -29,8 +30,8 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
     private var onMonitoringFailure: @Sendable (Error) -> Void = { _ in }
     private var displayStream: SCStream?
     private var captureDisplayID: CGDirectDisplayID?
-    private var exceptedIslandWindowIDs: Set<CGWindowID> = []
-    private nonisolated(unsafe) var islandWindowObserver: NSObjectProtocol?
+    private var exceptedWindowIDs: Set<CGWindowID> = []
+    private var islandWindowObserver: AnyCancellable?
     private var filterUpdateTask: Task<Void, Never>?
     private var filterUpdatePending = false
 
@@ -38,12 +39,6 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
         self.configuration = configuration
         self.directory = directory
         self.onFailure = onFailure
-    }
-
-    deinit {
-        if let observer = islandWindowObserver {
-            NotificationCenter.default.removeObserver(observer)
-        }
     }
 
     static func sources() async throws -> [RecordingCaptureSource] {
@@ -195,7 +190,7 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
     private func prepareAndStart() async throws -> Double {
         let content = try await SCShareableContent.excludingDesktopWindows(
             false,
-            onScreenWindowsOnly: configuration.mode != .window && !configuration.includesIsland
+            onScreenWindowsOnly: configuration.mode != .window && !configuration.includesIsland && configuration.teleprompterWindowID == nil
         )
         try requireActive()
         let filter: SCContentFilter
@@ -207,14 +202,9 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
             guard let display = content.displays.first(where: { $0.displayID == configuration.sourceID }) else {
                 throw ScreenRecordingCaptureError.invalidSource
             }
-            let built = Self.displayFilter(
-                for: display,
-                content: content,
-                includesIsland: configuration.includesIsland,
-                windows: NSApp?.windows ?? []
-            )
+            let built = try displayFilter(for: display, content: content)
             filter = built.filter
-            exceptedIslandWindowIDs = built.exceptedWindowIDs
+            exceptedWindowIDs = built.exceptedWindowIDs
             captureDisplayID = display.displayID
             if configuration.mode == .region {
                 guard let region = configuration.region else { throw ScreenRecordingCaptureError.invalidRegion }
@@ -229,7 +219,7 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
             filter = SCContentFilter(desktopIndependentWindow: window)
             captureFrame = window.frame
             sourceRect = nil
-            exceptedIslandWindowIDs = []
+            exceptedWindowIDs = []
             captureDisplayID = nil
             systemAudioDisplay = configuration.systemAudio ? content.displays.max(by: {
                 $0.frame.intersection(window.frame).size.area < $1.frame.intersection(window.frame).size.area
@@ -282,7 +272,7 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
         }
         if configuration.mode != .window && configuration.includesIsland {
             startObservingDynamicIslandWindows()
-            if !Self.dynamicIslandWindowIDs(in: NSApp?.windows ?? []).isSubset(of: exceptedIslandWindowIDs) {
+            if !Self.exceptedWindowIDs(configuration: configuration, windows: NSApp.windows).isSubset(of: exceptedWindowIDs) {
                 scheduleIslandFilterUpdate()
             }
         }
@@ -301,16 +291,13 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
     }
 
     private func stopInputs() async -> Error? {
-        if let observer = islandWindowObserver {
-            NotificationCenter.default.removeObserver(observer)
-            islandWindowObserver = nil
-        }
+        islandWindowObserver = nil
         filterUpdatePending = false
         filterUpdateTask?.cancel()
         filterUpdateTask = nil
         displayStream = nil
         captureDisplayID = nil
-        exceptedIslandWindowIDs.removeAll()
+        exceptedWindowIDs.removeAll()
         bridge?.deactivate()
         let inputs = runningStreams
         runningStreams.removeAll()
@@ -324,53 +311,56 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
         return error
     }
 
-    static func dynamicIslandWindowIDs(in windows: [NSWindow]) -> Set<CGWindowID> {
-        Set(windows.compactMap { window in
-            guard let panel = window as? IslandPanel, panel.isDynamicIsland, window.windowNumber > 0 else {
-                return nil
-            }
-            return CGWindowID(window.windowNumber)
+    static func exceptedWindowIDs(configuration: RecordingCaptureConfiguration, windows: [NSWindow]) -> Set<CGWindowID> {
+        guard configuration.mode != .window else { return [] }
+        return Set(windows.compactMap { window in
+            guard window.windowNumber > 0 else { return nil }
+            let identifier = CGWindowID(window.windowNumber)
+            if configuration.includesIsland, (window as? IslandPanel)?.isDynamicIsland == true { return identifier }
+            if window is ScreenRecordingTeleprompterPanel, identifier == configuration.teleprompterWindowID { return identifier }
+            return nil
         })
     }
 
-    static func exceptedWindowIDs(includesIsland: Bool, windows: [NSWindow]) -> Set<CGWindowID> {
-        includesIsland ? dynamicIslandWindowIDs(in: windows) : []
+    static func validateDisplayFilter(hasHostApplication: Bool, teleprompterWindowID: CGWindowID?,
+                                      exceptedWindowIDs: Set<CGWindowID>) throws {
+        guard hasHostApplication else { throw ScreenRecordingCaptureError.invalidSource }
+        if let teleprompterWindowID, !exceptedWindowIDs.contains(teleprompterWindowID) {
+            throw ScreenRecordingCaptureError.invalidSource
+        }
     }
 
-    private static func displayFilter(
+    private func displayFilter(
         for display: SCDisplay,
-        content: SCShareableContent,
-        includesIsland: Bool,
-        windows: [NSWindow]
-    ) -> (filter: SCContentFilter, exceptedWindowIDs: Set<CGWindowID>) {
+        content: SCShareableContent
+    ) throws -> (filter: SCContentFilter, exceptedWindowIDs: Set<CGWindowID>) {
         let excludedApplications = content.applications.filter { $0.processID == getpid() }
-        let targetIDs = exceptedWindowIDs(includesIsland: includesIsland, windows: windows)
+        let targetIDs = Self.exceptedWindowIDs(configuration: configuration, windows: NSApp.windows)
         let exceptingWindows = targetIDs.isEmpty
             ? []
             : content.windows.filter { targetIDs.contains($0.windowID) }
+        let identifiers = Set(exceptingWindows.map(\.windowID))
+        try Self.validateDisplayFilter(hasHostApplication: !excludedApplications.isEmpty,
+                                       teleprompterWindowID: configuration.teleprompterWindowID,
+                                       exceptedWindowIDs: identifiers)
         let filter = SCContentFilter(
             display: display,
             excludingApplications: excludedApplications,
             exceptingWindows: exceptingWindows
         )
-        return (filter, Set(exceptingWindows.map(\.windowID)))
+        return (filter, identifiers)
     }
 
     private func startObservingDynamicIslandWindows() {
-        guard islandWindowObserver == nil else { return }
-        islandWindowObserver = NotificationCenter.default.addObserver(
-            forName: IslandPanel.didOrderFrontNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            let panel = notification.object as? IslandPanel
-            Task { @MainActor [weak self, weak panel] in
-                guard let self, let panel, panel.isDynamicIsland, panel.windowNumber > 0 else { return }
+        islandWindowObserver = NotificationCenter.default.publisher(for: IslandPanel.didOrderFrontNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] notification in
+                guard let self, let panel = notification.object as? IslandPanel,
+                      panel.isDynamicIsland, panel.windowNumber > 0 else { return }
                 let windowID = CGWindowID(panel.windowNumber)
-                guard !self.exceptedIslandWindowIDs.contains(windowID) else { return }
+                guard !self.exceptedWindowIDs.contains(windowID) else { return }
                 self.scheduleIslandFilterUpdate()
             }
-        }
     }
 
     private func scheduleIslandFilterUpdate() {
@@ -391,16 +381,11 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
                     let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
                     guard !self.cancelled, !Task.isCancelled, self.displayStream === stream,
                           let display = content.displays.first(where: { $0.displayID == displayID }) else { return }
-                    let built = Self.displayFilter(
-                        for: display,
-                        content: content,
-                        includesIsland: true,
-                        windows: NSApp?.windows ?? []
-                    )
-                    guard built.exceptedWindowIDs != self.exceptedIslandWindowIDs else { continue }
+                    let built = try self.displayFilter(for: display, content: content)
+                    guard built.exceptedWindowIDs != self.exceptedWindowIDs else { continue }
                     try await stream.updateContentFilter(built.filter)
                     guard !self.cancelled, !Task.isCancelled, self.displayStream === stream else { return }
-                    self.exceptedIslandWindowIDs = built.exceptedWindowIDs
+                    self.exceptedWindowIDs = built.exceptedWindowIDs
                 } catch {
                     if Task.isCancelled || self.cancelled { return }
                 }

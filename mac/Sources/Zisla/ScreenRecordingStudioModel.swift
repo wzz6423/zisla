@@ -15,6 +15,11 @@ final class ScreenRecordingStudioModel: ObservableObject {
     var projectStore: ScreenRecordingProjectStore { ScreenRecordingProjectStore(root: recordingOutputDirectory) }
     @Published private(set) var recordingOutputDirectory: URL
     @Published var configuration = RecordingCaptureConfiguration()
+    @Published var showsTeleprompter = false {
+        didSet {
+            if !showsTeleprompter, !isRecording { configuration.teleprompterWindowID = nil }
+        }
+    }
     @Published var recordingCameraRound = false
     @Published var recordingCameraAspectRatio: RecordingCameraAspectRatio = .square
     @Published var recordingCameraCornerRadius = 0.5
@@ -285,6 +290,7 @@ final class ScreenRecordingStudioModel: ObservableObject {
 
     func selectMode(_ mode: RecordingCaptureMode) {
         guard !isRecording else { return }
+        if mode == .window { configuration.teleprompterWindowID = nil }
         configuration.mode = mode
         configuration.sourceID = availableSources.first?.id ?? 0
         configuration.region = nil

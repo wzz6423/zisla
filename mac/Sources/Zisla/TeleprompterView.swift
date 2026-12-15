@@ -4,30 +4,48 @@ import ZislaCore
 import ZislaKit
 
 struct TeleprompterView: View {
+    let recordingHeader: ScreenRecordingTeleprompterHeader?
     var onClose: () -> Void
     @Environment(\.layoutDirection) private var layoutDirection
 
-    @AppStorage("toolbox.teleprompterScript") private var script = ""
-    @AppStorage("toolbox.teleprompterScrollSpeed") private var scrollSpeed = 45.0
+    @AppStorage private var script: String
+    @AppStorage private var scrollSpeed: Double
+    @AppStorage("screenRecording.teleprompterFontSize") private var fontSize = 34.0
+    @AppStorage("screenRecording.teleprompterLineSpacing") private var lineSpacing = 12.0
+    @AppStorage("screenRecording.teleprompterOpacity") private var opacity = 1.0
+    @AppStorage("screenRecording.teleprompterBackgroundOpacity") private var backgroundOpacity = 0.75
+    @AppStorage("screenRecording.teleprompterCentered") private var centered = false
+    @AppStorage("screenRecording.teleprompterMirrored") private var mirrored = false
+    @State private var showsSettings = false
     @State private var isAutoScrolling = false
     @State private var isHovering = false
     @State private var isDropTargeted = false
     @State private var scrollResetID = UUID()
 
-    init(onClose: @escaping () -> Void) {
+    init(recordingHeader: ScreenRecordingTeleprompterHeader? = nil, onClose: @escaping () -> Void) {
+        self.recordingHeader = recordingHeader
         self.onClose = onClose
+        let scope = recordingHeader == nil ? "toolbox" : "screenRecording"
+        _script = AppStorage(wrappedValue: "", "\(scope).teleprompterScript")
+        _scrollSpeed = AppStorage(wrappedValue: 45, "\(scope).teleprompterScrollSpeed")
     }
 
     var body: some View {
+        let recording = recordingHeader != nil
+        let showsControls = isHovering || script.isEmpty || showsSettings
         ZStack {
             Color.black
+                .opacity(recording ? max(1.0 / 255, backgroundOpacity) : 1)
 
             TeleprompterScrollView(
                 script: $script,
                 isAutoScrolling: $isAutoScrolling,
                 speed: scrollSpeed,
+                style: recording ? .init(fontSize: fontSize, lineSpacing: lineSpacing, centered: centered) : .init(),
                 resetID: scrollResetID
             )
+            .scaleEffect(x: recording && mirrored ? -1 : 1, y: 1)
+            .opacity(recording ? opacity : 1)
 
             if script.isEmpty {
                 Image(systemName: "text.viewfinder")
@@ -36,16 +54,20 @@ struct TeleprompterView: View {
                     .allowsHitTesting(false)
             }
         }
+        .clipShape(RoundedRectangle(cornerRadius: recording ? 14 : 0, style: .continuous))
+        .overlay(alignment: .top) {
+            if showsControls { recordingHeader }
+        }
         .overlay(alignment: .bottom) {
             controls
-                .opacity(isHovering || script.isEmpty ? 1 : 0)
-                .allowsHitTesting(isHovering || script.isEmpty)
+                .opacity(showsControls ? 1 : 0)
+                .allowsHitTesting(showsControls)
                 .animation(.easeInOut(duration: 0.15), value: isHovering)
         }
         .overlay(alignment: layoutDirection == .rightToLeft ? .topLeading : .topTrailing) {
             closeButton
-                .opacity(isHovering || script.isEmpty ? 1 : 0)
-                .allowsHitTesting(isHovering || script.isEmpty)
+                .opacity(showsControls ? 1 : 0)
+                .allowsHitTesting(showsControls)
                 .animation(.easeInOut(duration: 0.15), value: isHovering)
         }
         .contentShape(Rectangle())
@@ -106,7 +128,7 @@ struct TeleprompterView: View {
             .help(AppLocalization.text("回到开头"))
 
             Slider(value: $scrollSpeed, in: 15...150, step: 5)
-                .frame(width: 132)
+                .frame(width: recordingHeader == nil ? 132 : 96)
                 .help(AppLocalization.text("自动滚动速度"))
 
             Text(AppLocalization.text("%ld 点/秒", Int(scrollSpeed)))
@@ -124,12 +146,50 @@ struct TeleprompterView: View {
             }
             .buttonStyle(.plain)
             .help(AppLocalization.text("从剪贴板粘贴"))
+
+            if recordingHeader != nil {
+                Button { showsSettings.toggle() } label: {
+                    Image(systemName: "slider.horizontal.3").frame(width: 28, height: 28)
+                }
+                .buttonStyle(.plain)
+                .help(AppLocalization.text("设置"))
+                .accessibilityLabel(AppLocalization.text("设置"))
+                .popover(isPresented: $showsSettings) { recordingSettings }
+            }
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(.black.opacity(0.7), in: Capsule())
         .padding(18)
+    }
+
+    private var recordingSettings: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            adjustment(AppLocalization.text("字号"), value: $fontSize, range: 16...96)
+            adjustment(AppLocalization.text("行距"), value: $lineSpacing, range: 0...40)
+            adjustment(AppLocalization.text("透明度"), value: $opacity, range: 0.2...1, percent: true)
+            adjustment(AppLocalization.text("背景透明度"), value: $backgroundOpacity, range: 0...1, percent: true)
+            Divider()
+            Toggle(AppLocalization.text("居中"), isOn: $centered)
+            Toggle(AppLocalization.text("水平镜像"), isOn: $mirrored)
+        }
+        .frame(width: 256)
+        .padding(16)
+    }
+
+    private func adjustment(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, percent: Bool = false) -> some View {
+        VStack(spacing: 2) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text(percent ? value.wrappedValue.formatted(.percent.precision(.fractionLength(0)))
+                    : value.wrappedValue.formatted(.number.precision(.fractionLength(0))))
+                    .monospacedDigit().foregroundStyle(.secondary)
+            }
+            Slider(value: value, in: range, step: percent ? 0.05 : 1)
+                .accessibilityLabel(title)
+        }
     }
 
     private var closeButton: some View {
@@ -151,11 +211,18 @@ struct TeleprompterView: View {
     }
 }
 
+struct TeleprompterTextStyle: Equatable {
+    var fontSize: CGFloat = 34
+    var lineSpacing: CGFloat = 12
+    var centered = false
+}
+
 @MainActor
 private struct TeleprompterScrollView: NSViewRepresentable {
     @Binding var script: String
     @Binding var isAutoScrolling: Bool
     let speed: Double
+    let style: TeleprompterTextStyle
     let resetID: UUID
 
     func makeCoordinator() -> Coordinator {
@@ -165,13 +232,7 @@ private struct TeleprompterScrollView: NSViewRepresentable {
     func makeNSView(context: Context) -> TeleprompterScrollContainer {
         let scrollView = TeleprompterScrollContainer()
         scrollView.setTextDelegate(context.coordinator)
-        context.coordinator.update(
-            scrollView: scrollView,
-            script: $script,
-            isAutoScrolling: $isAutoScrolling,
-            speed: speed,
-            resetID: resetID
-        )
+        updateNSView(scrollView, context: context)
         return scrollView
     }
 
@@ -181,6 +242,7 @@ private struct TeleprompterScrollView: NSViewRepresentable {
             script: $script,
             isAutoScrolling: $isAutoScrolling,
             speed: speed,
+            style: style,
             resetID: resetID
         )
     }
@@ -209,13 +271,14 @@ private struct TeleprompterScrollView: NSViewRepresentable {
             script: Binding<String>,
             isAutoScrolling: Binding<Bool>,
             speed: Double,
+            style: TeleprompterTextStyle,
             resetID: UUID
         ) {
             self.scrollView = scrollView
             self.script = script
             self.isAutoScrolling = isAutoScrolling
             scrollSpeed = CGFloat(speed)
-            if scrollView.setScript(script.wrappedValue) {
+            if scrollView.setScript(script.wrappedValue, style: style) {
                 isAutoScrolling.wrappedValue = false
                 scrollView.scrollToTop()
             }
@@ -279,9 +342,10 @@ private struct TeleprompterScrollView: NSViewRepresentable {
 }
 
 @MainActor
-private final class TeleprompterScrollContainer: NSScrollView {
+final class TeleprompterScrollContainer: NSScrollView {
     private let textView: NSTextView
     private var renderedScript: String?
+    private var renderedStyle: TeleprompterTextStyle?
 
     init() {
         let storage = NSTextStorage()
@@ -328,23 +392,29 @@ private final class TeleprompterScrollContainer: NSScrollView {
     }
 
     @discardableResult
-    func setScript(_ value: String) -> Bool {
-        guard renderedScript != value else { return false }
+    func setScript(_ value: String, style: TeleprompterTextStyle) -> Bool {
+        let scriptChanged = renderedScript != value
+        guard scriptChanged || renderedStyle != style else { return false }
         renderedScript = value
+        renderedStyle = style
 
         let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.alignment = .left
-        paragraphStyle.lineSpacing = 12
-        paragraphStyle.paragraphSpacing = 22
+        paragraphStyle.alignment = style.centered ? .center : .natural
+        paragraphStyle.lineSpacing = style.lineSpacing
+        paragraphStyle.paragraphSpacing = style.lineSpacing + 10
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 34, weight: .medium),
+            .font: NSFont.systemFont(ofSize: style.fontSize, weight: .medium),
             .foregroundColor: NSColor.white,
             .paragraphStyle: paragraphStyle,
         ]
-        textView.textStorage?.setAttributedString(NSAttributedString(string: value, attributes: attributes))
+        if scriptChanged {
+            textView.textStorage?.setAttributedString(NSAttributedString(string: value, attributes: attributes))
+        } else if let storage = textView.textStorage {
+            storage.setAttributes(attributes, range: NSRange(location: 0, length: storage.length))
+        }
         textView.typingAttributes = attributes
         textView.invalidateIntrinsicContentSize()
-        return true
+        return scriptChanged
     }
 
     func recordUserScriptChange(_ value: String) -> Bool {
