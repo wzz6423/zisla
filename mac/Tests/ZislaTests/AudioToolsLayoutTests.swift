@@ -156,6 +156,9 @@ struct AudioToolsLayoutTests {
             onSelect: { _ in }
         )
         .background(.black)
+        // Keep the edge fade from changing which label pixels pass the brightness threshold.
+        .environment(\.islandVisualStyle, .transparent)
+        .environment(\._accessibilityReduceTransparency, false)
         .environment(\._accessibilityReduceMotion, reduceMotion)
         .environment(\.colorScheme, .dark))
         host.sizingOptions = []
