@@ -263,7 +263,7 @@ struct IslandToolContentTransition<ToolContent: View, IslandContent: View>: View
                     .transition(.asymmetric(insertion: .opacity, removal: .identity))
             }
         }
-        .animation(reduceMotion ? nil : animation, value: isToolPresented)
+        .animation(reduceMotion || isToolPresented ? nil : animation, value: isToolPresented)
     }
 }
 

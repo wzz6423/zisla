@@ -77,12 +77,14 @@ struct IslandToolDismissalAnimationTests {
 
     @Test
     func reopeningDuringDismissalShowsOnlyTheLatestTool() async throws {
-        let fixture = Fixture()
+        let fixture = Fixture(animation: Animation(FrozenProgress(progress: 0.5)))
         defer { fixture.close() }
         await fixture.drain()
 
         fixture.input.isToolPresented = false
         await fixture.drain()
+        let fading = try fixture.color(x: 20)
+        try #require(fading.redComponent > 0.1 && fading.redComponent < 0.9)
         fixture.input.isToolPresented = true
         try await fixture.waitUntil { fixture.visibleLayers == [true] }
         #expect(try fixture.color(x: 20).redComponent > 0.95)
