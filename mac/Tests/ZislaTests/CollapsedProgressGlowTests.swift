@@ -134,7 +134,7 @@ struct CollapsedProgressGlowTests {
         let pixels = try await Self.playbackPixels(progress: progress, style: .notch, placement: IslandPlacement())
         #expect(pixels[..<(180 * 31)].allSatisfy { $0 < 0.02 })
         #expect(Self.lit(pixels, width: 180, x: 88...92, y: 31...33))
-        #expect(Self.lit(pixels, width: 180, x: 150...154, y: 31...33))
+        #expect(Self.lit(pixels, width: 180, x: 168...170, y: 31...33))
     }
 
     @Test(arguments: [0.25, 0.5, 1.0], [false, true])

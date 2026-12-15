@@ -501,6 +501,7 @@ struct SettingsSplitViewTests {
         window.setContentSize(NSSize(width: 960, height: 520))
         let host = NSHostingController(rootView: AnyView(
             GlassScrollTestPage(input: input, settingsStore: settingsStore)
+                .environment(\._accessibilityReduceTransparency, false)
         ))
         window.contentViewController = host
         defer {

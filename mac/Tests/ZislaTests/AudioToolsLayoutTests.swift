@@ -140,8 +140,8 @@ struct AudioToolsLayoutTests {
         #expect(!window.isVisible, "Layout tests must not display a window")
     }
 
-    @Test
-    func operationLabelsScaleAtScrollEdgesUnlessMotionIsReduced() async throws {
+    @Test(arguments: [false, true])
+    func operationLabelsScaleAtScrollEdgesUnlessMotionIsReduced(reduceMotion: Bool) async throws {
         struct Operation: Identifiable, Equatable { let id: Int }
         let operations = (0..<25).map(Operation.init)
         let label = "MMMMMMMMMM"
@@ -156,6 +156,7 @@ struct AudioToolsLayoutTests {
             onSelect: { _ in }
         )
         .background(.black)
+        .environment(\._accessibilityReduceMotion, reduceMotion)
         .environment(\.colorScheme, .dark))
         host.sizingOptions = []
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 184, height: 300),
@@ -201,7 +202,7 @@ struct AudioToolsLayoutTests {
         let bottom = try await renderedLabelWidth(centerY: height - 24)
         let backAtMiddle = try await renderedLabelWidth(centerY: height / 2)
         #expect(abs(backAtMiddle - middle) <= 1, "Returning to the same scroll position must restore the label size")
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if reduceMotion {
             #expect(abs(top - middle) <= 2 && abs(bottom - middle) <= 2,
                     "Reduce Motion must keep the label at its resting size")
         } else {
