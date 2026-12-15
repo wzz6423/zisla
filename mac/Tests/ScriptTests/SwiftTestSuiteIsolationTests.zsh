@@ -178,7 +178,8 @@ else:
     assert os.environ["HOME"] == os.environ["CFFIXED_USER_HOME"]
     assert Path(os.environ["HOME"]).parent == Path(os.environ["TMPDIR"]).parent
     assert str(root / "results") in os.environ["HOME"]
-record = dict(selected=selected, pid=os.getpid(), group=os.getpgrp(), home=os.environ["HOME"], tmp=os.environ["TMPDIR"])
+record = dict(selected=selected, pid=os.getpid(), group=os.getpgrp(), home=os.environ["HOME"], tmp=os.environ["TMPDIR"],
+    host=Path(sys.argv[0]).name)
 with open(os.environ["SWIFT_TEST_CAPTURE"], "a") as capture:
     capture.write(json.dumps(record) + "\n")
 if mode in ("timeout", "timeout-orphan"):
@@ -310,8 +311,10 @@ def run_case(mode, status, selected, workers=None, arguments=(), target="Fixture
     checks += 1
     return records
 
-run_case("success", 0, expected)
-run_case("success", 0, expected[:3], suite_filter=r"^FixtureTests\.First$")
+first_run = run_case("success", 0, expected)
+next_run = run_case("success", 0, expected[:3], suite_filter=r"^FixtureTests\.First$")
+hosts = [record["host"] for record in first_run + next_run]
+assert len(set(hosts)) == len(hosts), "Suites shared a macOS preferences domain across workers or runs"
 run_case("success", 0, expected[3:], suite_filter=r"^(?!FixtureTests\.First$)")
 run_case("success", 1, [], suite_filter=r"^MissingSuite$")
 run_case("invalid-suite-filter", 1, [], suite_filter="[")
