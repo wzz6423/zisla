@@ -45,7 +45,9 @@ struct AIAccountBalanceServiceTests {
         #expect(reading.status == .available && reading.severity == .critical)
         #expect(reading.windows == [.init(id: "token_spend", kind: .budget, remainingPercent: 10, remaining: 2,
                                           limit: 20, unit: .usd, resetsAt: Date(timeIntervalSince1970: 2_000_000_000))])
-        #expect(rows.flatMap(\.windows).filter { $0.kind == .budget }.count == 1)
+        let windows = rows.flatMap(\.windows)
+        let budgets = windows.filter { $0.kind == .budget }
+        #expect(budgets.count == 1)
         let zed = AIAccountBalanceCatalog.displayedBalances(rows, monitoredProviders: providers, displayedProviders: [.zed])
         #expect(zed.flatMap(\.windows).map(\.kind) == (providers.contains(.zed) ? [.budget, .predictions] : []))
         #expect(Set(rows.map(\.id)).count == rows.count)
