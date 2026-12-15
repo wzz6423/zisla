@@ -1449,13 +1449,14 @@ struct ScreenshotRecognitionTests {
                 if outcome == "failed" { throw RecognitionFailure() }
             }
         }
-        let model = ScreenshotEditorModel(image: try makeImage())
+        let expected = "Screenshot OCR 2468"
+        let model = ScreenshotEditorModel(image: try makeImage(text: expected))
         var result: String?
         let task = try #require(model.recognize(.text, recognizeImage: { image, operation in
             try await warmUp.recognize(image, operation: operation)
         }) { text, _ in result = text })
         await task.value
-        #expect(result?.contains("Synthetic") == true)
+        #expect(result?.contains(expected) == true)
         #expect(model.statusMessage == nil)
         #expect(!model.isRecognizing)
     }

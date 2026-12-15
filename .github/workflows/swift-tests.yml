@@ -61,10 +61,11 @@ jobs:
             shard_count: "1"
     env:
       DEVELOPER_DIR: ${{ matrix.developer_dir }}
-      SWIFT_TEST_WORKERS: "3"
+      # Avoid overlapping Vision OCR suites on the same runner.
+      SWIFT_TEST_WORKERS: ${{ matrix.shard == 'compatibility' && '1' || '3' }}
       SWIFT_TEST_SHARD_COUNT: ${{ matrix.shard_count }}
       SWIFT_TEST_SHARD_INDEX: ${{ matrix.shard == 'compatibility' && '0' || matrix.shard }}
-      SWIFT_TEST_COMPATIBILITY_SUITES: 'ZislaTests\.(AIProgressModuleViewTests|AIProgressTaskListRegressionTests|ImageToolsRecognitionTests|ScreenRecordingAudioDetachmentTests|ScreenshotRecognitionTests|WeatherFallbackPresentationTests)'
+      SWIFT_TEST_COMPATIBILITY_SUITES: 'ZislaTests\.(AIProgressModuleViewTests|AIProgressTaskListRegressionTests|ImageToolsRecognitionTests|ScreenRecordingAudioDetachmentTests|ScreenshotRecognitionTests|ScreenshotRegionDetectionTests|WeatherFallbackPresentationTests)'
     defaults:
       run:
         working-directory: mac

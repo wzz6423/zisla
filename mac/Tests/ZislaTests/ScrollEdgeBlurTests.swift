@@ -537,6 +537,7 @@ struct ScrollEdgeBlurTests {
             SettingsSearchScrollView(target: nil, resetID: "visual-style") {
                 Text(String(repeating: "Settings detail row\n", count: 80))
             }
+            .environment(\._accessibilityReduceTransparency, false)
             .environment(\.islandVisualStyle, state.visualStyle)
         }
     }

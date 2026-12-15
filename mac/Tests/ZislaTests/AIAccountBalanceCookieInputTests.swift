@@ -240,6 +240,7 @@ struct AIAccountBalanceCookieInputTests {
             }
             .padding(.horizontal, 20)
         }
+        .scrollIndicators(.never)
         .frame(width: 680, height: 200)
         .background(.white)
         .environment(\.colorScheme, .light)
