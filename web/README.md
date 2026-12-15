@@ -6,9 +6,11 @@ This directory contains the repository's TypeScript website, built with Vite. Th
 
 ## User help
 
-The header and footer Help links open `help.html`. Its eleven guides cover clipboard, capture, shelf, weather, meetings, AI, media tools, daily briefings, desktop notes and window previews, desktop pins, and playback and mixing. Each includes steps, shortcuts, permissions and save locations. Three video excerpts reuse the existing tour with demonstration data and English captions.
+Open Help from the header or footer to visit `help.html`. The table of contents highlights the current guide as you scroll. On narrow screens, swipe across it to browse other guides. Each guide includes steps, shortcuts, permissions and save locations. Three video excerpts show a poster before playback and use demonstration data and English captions.
 
 Links use `help.html?lang=<siteLocale>#guide-<id>`. Language switching retains the selected guide; old homepage `#help`, `#guide-*` and `#workflow-*` links forward to the help page. Developer links select complete documents in the chosen language. English and Simplified Chinese keep their original paths; the other 15 locales share `docs/locales/<siteLocale>/`. The [language index](../docs/locales/README.md) lists all six documents.
+
+The homepage pauses the particle animation when it leaves the viewport and resumes it on return. With Reduce Motion enabled, the particles stay still and menus, FAQ answers and theme changes appear immediately.
 
 ## Run locally
 

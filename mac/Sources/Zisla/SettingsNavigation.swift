@@ -351,15 +351,31 @@ struct SettingsSidebar: View {
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .environment(\.settingsScrollTopRecedeEnabled, true)
             .backgroundPreferenceValue(SelectionBounds.self) { anchor in
-                if raised, let anchor {
+                if let anchor {
                     GeometryReader { geometry in
                         let row = geometry[anchor]
-                        SettingsSidebarSelection(raised: raised, glowColor: selection.iconColor)
-                            .frame(width: geometry.size.width, height: row.height)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .position(x: geometry.size.width / 2, y: row.midY)
-                            .animation(raised ? ZislaMotion.selection : nil, value: selection)
-                            .animation(reduceMotion ? nil : .smooth(duration: raised ? 0.32 : 0.56), value: raised)
+                        let frame = SettingsSidebarSelectionStyle.selectionFrame(
+                            viewportWidth: geometry.size.width,
+                            row: row,
+                            raised: raised,
+                            scrollerWidth: NSScroller.scrollerWidth(for: .mini, scrollerStyle: .legacy)
+                        )
+                        Group {
+                            if raised {
+                                SettingsSidebarSelection(raised: true, glowColor: selection.iconColor)
+                            } else {
+                                SettingsSelectionGlass(
+                                    shape: RoundedRectangle(cornerRadius: 8, style: .continuous),
+                                    showsShadow: false,
+                                    selected: true,
+                                    glowColor: selection.iconColor
+                                )
+                            }
+                        }
+                        .frame(width: frame.width, height: frame.height)
+                        .position(x: frame.midX, y: frame.midY)
+                        .animation(raised ? ZislaMotion.selection : nil, value: selection)
+                        .animation(reduceMotion ? nil : .smooth(duration: raised ? 0.32 : 0.56), value: raised)
                     }
                     .clipped()
                     .allowsHitTesting(false)
@@ -433,16 +449,6 @@ struct SettingsSidebar: View {
         }
         .buttonStyle(PressableStyle(hoverScale: 1.018, pressedScale: 0.965))
         .foregroundStyle(selected ? Color.accentColor : Color.primary)
-        .background {
-            if selected && !focusPulse.isRaised {
-                SettingsSelectionGlass(
-                    shape: RoundedRectangle(cornerRadius: 8, style: .continuous),
-                    showsShadow: false,
-                    selected: true,
-                    glowColor: section.iconColor
-                )
-            }
-        }
         .blur(radius: depth * 2.9)
         .opacity(1 - depth * 0.46)
         .settingsScrollTopRecede(

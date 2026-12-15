@@ -90,7 +90,7 @@ else
   print -r -- "$DEVELOPER_DIR" > "$FAKE_CAPTURE_FILE"
   rm -rf "$bin_directory/zisla_Zisla.bundle"
   mkdir -p "$bin_directory"
-  touch "$bin_directory/zisla"
+  print -r -- swift-signed > "$bin_directory/zisla"
   mkdir -p "$bin_directory/zisla_KeyboardKit.bundle" \
     "$bin_directory/zisla_ZislaKit.bundle/Contents/Resources/Pomodoro" \
     "$bin_directory/zisla_Zisla.bundle/Contents/Resources"
@@ -125,9 +125,23 @@ print -u2 -r -- "missing lipo output"
 exit 1
 SCRIPT
 
+cat > "$FAKE_BIN/install_name_tool" <<'SCRIPT'
+#!/bin/zsh
+set -euo pipefail
+[[ "$(<"$3")" == unsigned ]] || {
+  print -u2 -r -- "install_name_tool ran before the executable signature was removed"
+  exit 1
+}
+print -r -- "$1 $2" > "$3"
+SCRIPT
+
 cat > "$FAKE_BIN/codesign" <<'SCRIPT'
 #!/bin/zsh
 set -euo pipefail
+if [[ "$1" == --remove-signature ]]; then
+  print -r -- unsigned > "$2"
+  exit 0
+fi
 if [[ "$*" == *"--sign"* ]]; then
   print -r -- "$*" > "$FAKE_CODESIGN_CAPTURE_FILE"
   if [[ "$*" == *"--sign -"* ]]; then
@@ -259,6 +273,9 @@ fi
   exit 1
 }
 
+SPARKLE_FIXTURE="$TEST_ROOT/Vendor/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
+mkdir -p "$SPARKLE_FIXTURE/Updater.app/Contents/MacOS"
+install -m 0755 /dev/null "$SPARKLE_FIXTURE/Updater.app/Contents/MacOS/Updater"
 (
   PATH="$FAKE_BIN:$PATH" \
     FAKE_CAPTURE_FILE="$CAPTURE_FILE" \
@@ -275,6 +292,12 @@ fi
 
 DEBUG_APP="$TEMPORARY_ROOT/output/zisla-debug.app"
 DEBUG_PLIST="$DEBUG_APP/Contents/Info.plist"
+[[ "$(<"$DEBUG_APP/Contents/MacOS/zisla")" == '-add_rpath @executable_path/../Frameworks' && \
+  "$(<"$TEST_ROOT/.build/arm64/out/Products/Release/zisla")" == swift-signed ]] || {
+  print -u2 -r -- "FAIL: only the packaged executable should receive the Sparkle rpath"
+  exit 1
+}
+rm -rf "$SPARKLE_FIXTURE"
 [[ -x "$DEBUG_APP/Contents/MacOS/zisla" ]] || {
   print -u2 -r -- "FAIL: debug build did not produce the app binary"
   exit 1

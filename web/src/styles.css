@@ -401,10 +401,6 @@ svg {
   border-color: var(--foreground);
 }
 
-.button:active {
-  transform: scale(0.97);
-}
-
 .page-load-error {
   display: grid;
   min-height: 100vh;
@@ -1300,7 +1296,6 @@ svg {
   letter-spacing: 0.045em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 
 .changelog-pager-btn:hover:not(:disabled),
@@ -1638,7 +1633,7 @@ svg {
 .section-progress-nav {
   position: fixed;
   top: 50%;
-  left: 8px;
+  inset-inline-start: 8px;
   z-index: 90;
   display: none;
   flex-direction: column;
@@ -1688,7 +1683,7 @@ svg {
 
 .section-progress-label {
   position: absolute;
-  left: calc(100% + 8px);
+  inset-inline-start: calc(100% + 8px);
   width: max-content;
   max-width: 22rem;
   padding: 6px 10px;
@@ -1699,7 +1694,7 @@ svg {
   line-height: 1.5;
   opacity: 0;
   visibility: hidden;
-  transform: translateX(-4px);
+  transform: translateX(var(--label-shift, -4px));
   pointer-events: none;
 }
 
@@ -1720,13 +1715,13 @@ svg {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  :is(.workflow-module, .extension-item, .ai-detail, .flow-step, .doc-link):hover {
+  :is(.workflow-module, .extension-item, .ai-detail, .flow-step, .doc-link):is(:hover, :focus-visible) {
     background: var(--accent);
     color: var(--accent-ink);
   }
 
-  :is(.workflow-module, .extension-item, .ai-detail, .flow-step, .doc-link):hover :is(p, h3, h4, span, li, svg),
-  .workflow-module:hover .workflow-points li::before {
+  :is(.workflow-module, .extension-item, .ai-detail, .flow-step, .doc-link):is(:hover, :focus-visible) :is(p, h3, h4, span, li, svg),
+  .workflow-module:is(:hover, :focus-visible) .workflow-points li::before {
     color: var(--accent-ink);
   }
 
@@ -1762,19 +1757,26 @@ svg {
   .nav {
     position: fixed;
     inset: var(--header-height) 0 auto;
-    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: start;
+    gap: 8px;
     max-height: calc(100dvh - var(--header-height));
     overflow-y: auto;
     padding: 20px var(--gutter) 32px;
     border-bottom: 2px solid var(--border);
     background: var(--background);
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-8px);
+    pointer-events: none;
   }
 
   .nav.is-open {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
   }
 
   .nav-link {
@@ -1986,6 +1988,19 @@ svg {
   }
 }
 
+html[dir="rtl"] .scroll-progress {
+  transform-origin: right;
+}
+
+html[dir="rtl"] .section-progress-label {
+  --label-shift: 4px;
+}
+
+html[dir="rtl"] .doc-link svg {
+  scale: -1 1;
+  --arrow-shift: -3px;
+}
+
 html[dir="rtl"] .toast {
   transform: translate(50%, 12px);
 }
@@ -2026,8 +2041,18 @@ html[dir="rtl"] :is(.hero-word, .footer-word) {
     animation-delay: 180ms;
   }
 
-  .button {
-    transition: transform 220ms var(--ease-out);
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 180ms;
+    animation-timing-function: var(--ease-out);
+  }
+
+  .nav {
+    transition: opacity 180ms ease, transform 180ms var(--ease-out), visibility 180ms;
+  }
+
+  :is(.button, .header-cta, button) {
+    transition: transform 140ms var(--ease-out), background-color 170ms ease, color 170ms ease, border-color 170ms ease;
   }
 
   .hero-hints li {
@@ -2061,15 +2086,34 @@ html[dir="rtl"] :is(.hero-word, .footer-word) {
     transform: translateY(-3px);
   }
 
+  :is(.button, .header-cta, button:enabled):active {
+    transform: scale(0.97);
+  }
+
   .reveal-ready .reveal,
   .reveal-ready .reveal-step {
     opacity: 0;
     transform: translateY(24px);
-    transition: opacity 520ms var(--ease-out), transform 520ms var(--ease-out);
+    transition: opacity 520ms var(--ease-out) var(--reveal-delay, 0s), transform 520ms var(--ease-out) var(--reveal-delay, 0s),
+      background-color 170ms ease, color 170ms ease;
   }
 
   .reveal-ready .reveal-step {
-    transition-delay: calc(var(--reveal-index, 0) * 45ms);
+    --reveal-delay: calc(var(--reveal-index, 0) * 45ms);
+  }
+
+  :is(.workflow-module, .extension-item, .ai-detail, .flow-step, .doc-link) :where(p, h3, h4, span, li, svg, .command-box),
+  .workflow-points li::before,
+  .faq-item summary {
+    transition: color 170ms ease, background-color 170ms ease, border-color 170ms ease;
+  }
+
+  .doc-link svg {
+    transition: color 170ms ease, translate 170ms var(--ease-out);
+  }
+
+  .doc-link:is(:hover, :focus-visible) svg {
+    translate: var(--arrow-shift, 3px) -3px;
   }
 
   .reveal-ready .reveal.visible,
@@ -2082,8 +2126,17 @@ html[dir="rtl"] :is(.hero-word, .footer-word) {
     transition: opacity 180ms ease, transform 180ms var(--ease-out);
   }
 
-  .faq-item[open] .faq-answer {
-    animation: appear 240ms var(--ease-out);
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    .faq-item::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      overflow: clip;
+      transition: block-size 180ms var(--ease-out), content-visibility 180ms allow-discrete;
+    }
+
+    .faq-item[open]::details-content {
+      block-size: auto;
+    }
   }
 
   .faq-item summary svg {
@@ -2116,8 +2169,9 @@ html[dir="rtl"] :is(.hero-word, .footer-word) {
     white-space: normal;
   }
 
-  .button:active {
-    transform: none;
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
   }
 }
 
@@ -2144,10 +2198,50 @@ html[dir="rtl"] :is(.hero-word, .footer-word) {
 }
 
 .guide-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 24px;
-  margin-bottom: 32px;
+  top: calc((100% + var(--header-height)) / 2);
+}
+
+@media (max-width: 1199px), (max-height: 479px) {
+  .guide-nav {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    margin-bottom: 32px;
+    overflow-x: auto;
+    transform: none;
+  }
+
+  .guide-nav .section-progress-link {
+    flex: none;
+    width: auto;
+    height: auto;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    outline-offset: -3px;
+  }
+
+  .guide-nav .section-progress-link::before {
+    display: none;
+  }
+
+  .guide-nav .section-progress-link[aria-current="location"] {
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+
+  .guide-nav .section-progress-label {
+    position: static;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    font-size: 13px;
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
 }
 
 .guide-nav a,
@@ -2170,7 +2264,6 @@ html[dir="rtl"] :is(.hero-word, .footer-word) {
   padding-top: 24px;
   min-width: 0;
   overflow-wrap: anywhere;
-  scroll-margin-top: calc(var(--header-height) + 24px);
 }
 
 .user-guide h2,
