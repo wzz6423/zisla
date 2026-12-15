@@ -28,7 +28,7 @@ const motionStyles = [...stylesSource.matchAll(/@media \(prefers-reduced-motion:
   .map((match) => match[1]).join('\n');
 
 const changedFeatureIds = [
-  'floatingIsland', 'dailyBriefing', 'userCare', 'contextNotes', 'recording', 'permissions', 'pdf',
+  'floatingIsland', 'dailyBriefing', 'userCare', 'contextNotes', 'recording', 'permissions', 'capture', 'pdf',
   'imageTools', 'audioTools', 'lockScreen', 'localPlugins', 'commandPalette',
 ];
 const english = site.getSiteContent('en');
@@ -397,6 +397,30 @@ test('source coverage and advanced settings are authored across all 17 locales',
   }
 });
 
+test('smart screenshot redaction guidance is authored and rendered in all 17 locales', () => {
+  const englishFeature = english.extensions.features.capture.description;
+  const englishGuide = english.help.guides.capture.steps.at(-1);
+  for (const locale of siteLocales) {
+    const authored = authoredCatalogs.get(locale);
+    const feature = authored.extensions?.features?.capture?.description;
+    const guide = authored.help?.guides?.capture?.steps?.at(-1);
+    assert.equal(typeof feature, 'string', `${locale}: authored smart redaction feature copy`);
+    assert.equal(typeof guide, 'string', `${locale}: authored smart redaction steps`);
+    assert.ok(feature.trim() && guide.trim(), `${locale}: nonempty screenshot guidance`);
+    if (locale !== 'en') {
+      assert.notEqual(site.getSiteContent(locale).extensions.features.capture.description, englishFeature,
+        `${locale}: capture feature avoids English fallback`);
+      assert.notEqual(site.getSiteContent(locale).help.guides.capture.steps.at(-1), englishGuide,
+        `${locale}: capture guide avoids English fallback`);
+    }
+    assert.ok(renderInMemory(locale).html.includes(escapedText(feature)), `${locale}: renders smart redaction feature copy`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(guide)), `${locale}: renders smart redaction help`);
+    const path = locale === 'en' ? '../../mac/README.md' : locale === 'zh-Hans'
+      ? '../../mac/README.zh-CN.md' : `../../docs/locales/${locale}/mac/README.md`;
+    assert.ok(readFileSync(new URL(path, import.meta.url), 'utf8').includes(guide), `${locale}: documents smart redaction`);
+  }
+});
+
 test('performance recorder guidance is authored and rendered in all 17 languages', () => {
   for (const locale of siteLocales) {
     const description = authoredCatalogs.get(locale)?.developers?.docs?.macos?.description;
@@ -486,14 +510,14 @@ test('color copy guidance is authored and rendered in all 17 languages', () => {
 });
 
 test('smart region annotations are authored, rendered and documented in all 17 languages', () => {
-  const englishStep = english.help.guides.capture.steps.at(-1);
+  const englishStep = english.help.guides.capture.steps.at(-2);
   assert.match(englishStep, /Rectangle or Highlighter.*Control\+C.*toggle Smart region selection.*Click a candidate.*follow the line breaks.*same row.*default is square corners.*PNG.*two endpoint handles.*adjust the range.*snap to text boundaries/);
   assert.match(english.extensions.features.capture.description, /Smart region selection.*Rectangle and Highlighter.*line breaks.*corner radius/);
   assert.equal(siteLocales.length, 17);
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale);
     const content = site.getSiteContent(locale);
-    const step = authored?.help?.guides?.capture?.steps?.at(-1);
+    const step = authored?.help?.guides?.capture?.steps?.at(-2);
     const description = authored?.extensions?.features?.capture?.description;
     assert.equal(typeof step, 'string', `${locale}: authors smart region instructions`);
     assert.equal(typeof description, 'string', `${locale}: authors smart region feature text`);
@@ -509,7 +533,7 @@ test('smart region annotations are authored, rendered and documented in all 17 l
     }
     assert.equal(label('批注（可选）'), undefined, `${locale}: removes the retired comment field`);
     assert.equal(label('识别候选'), undefined, `${locale}: removes the retired region menu`);
-    assert.equal(step, content.help.guides.capture.steps.at(-1), `${locale}: no help fallback`);
+    assert.equal(step, content.help.guides.capture.steps.at(-2), `${locale}: no help fallback`);
     assert.equal(description, content.extensions.features.capture.description, `${locale}: no feature fallback`);
     assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)), `${locale}: renders smart region guidance`);
     assert.ok(renderInMemory(locale).html.includes(escapedText(description)), `${locale}: renders feature guidance`);
@@ -528,14 +552,14 @@ test('smart region annotations are authored, rendered and documented in all 17 l
 test('pinned screenshot snapping is authored, rendered and documented in all 17 languages', () => {
   const englishStep = 'After pinning an image, start another screenshot and hover over the pin to snap the selection to its window.';
   assert.equal(siteLocales.length, 17);
-  assert.equal(english.help.guides.capture.steps.at(-2), englishStep);
+  assert.equal(english.help.guides.capture.steps.at(-3), englishStep);
   for (const locale of siteLocales) {
     const authored = authoredCatalogs.get(locale);
     const content = site.getSiteContent(locale);
-    const step = authored?.help?.guides?.capture?.steps.at(-2);
+    const step = authored?.help?.guides?.capture?.steps.at(-3);
     const description = authored?.extensions?.features?.capture?.description;
     assert.ok(step && description?.includes(step), `${locale}: authors pinned screenshot guidance`);
-    assert.equal(step, content.help.guides.capture.steps.at(-2), `${locale}: no help fallback`);
+    assert.equal(step, content.help.guides.capture.steps.at(-3), `${locale}: no help fallback`);
     assert.equal(description, content.extensions.features.capture.description, `${locale}: no feature fallback`);
     assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)), `${locale}: renders capture instructions`);
     assert.ok(renderInMemory(locale).html.includes(escapedText(description)), `${locale}: renders feature instructions`);

@@ -51,6 +51,29 @@ private struct ScreenshotTestPopover: View {
     }
 }
 
+private actor ScreenshotSmartRedactionGate {
+    private var didStart = false
+    private var startContinuation: CheckedContinuation<Void, Never>?
+    private var resultContinuation: CheckedContinuation<[CGRect], Never>?
+
+    func detect() async -> [CGRect] {
+        didStart = true
+        startContinuation?.resume()
+        startContinuation = nil
+        return await withCheckedContinuation { resultContinuation = $0 }
+    }
+
+    func waitUntilStarted() async {
+        guard !didStart else { return }
+        await withCheckedContinuation { startContinuation = $0 }
+    }
+
+    func resume(with regions: [CGRect]) {
+        resultContinuation?.resume(returning: regions)
+        resultContinuation = nil
+    }
+}
+
 @MainActor
 struct ScreenshotEditorTests {
     @Test
@@ -146,10 +169,8 @@ struct ScreenshotEditorTests {
         #expect(ScreenshotToolbarLayout.viewportWidth(availableWidth: 2_000) == expectedWidth)
         #expect(ScreenshotToolbarLayout.viewportWidth(availableWidth: 1_200) == 1176)
         #expect(ScreenshotToolbarLayout.controlWidth <= 60)
-        #expect(ScreenshotToolbarLayout.hdrButtonWidth < ScreenshotToolbarLayout.controlWidth)
-        #expect(ScreenshotToolbarLayout.contentWidth(forControlCount: 3, compactControlCount: 1)
-            == ScreenshotToolbarLayout.contentWidth(forControlCount: 3)
-            - ScreenshotToolbarLayout.controlWidth + ScreenshotToolbarLayout.hdrButtonWidth)
+        #expect(ScreenshotToolbarLayout.contentWidth(forControlCount: ScreenshotToolbarLayout.controlCount + 1)
+            == expectedWidth + ScreenshotToolbarLayout.controlWidth + ScreenshotToolbarLayout.spacing)
         #expect(ScreenshotToolbarLayout.height <= 38)
 
         let clamped = ScreenshotToolbarLayout.clampedCenter(
@@ -189,6 +210,378 @@ struct ScreenshotEditorTests {
 
         #expect(thin.fontSize == thick.fontSize)
         #expect(thin.lineWidth != thick.lineWidth)
+    }
+
+    @Test
+    func smartRedactionUsesSelectedEffectAndOneUndoStepForEveryRegion() async throws {
+        let image = try #require(makeGradientImage(width: 300, height: 200))
+        let model = ScreenshotEditorModel(image: image)
+        model.obscureEffect = .pixelate
+        model.obscureStrength = 9
+        let regions = [CGRect(x: 20, y: 30, width: 80, height: 18), CGRect(x: 140, y: 70, width: 60, height: 18)]
+        let task = try #require(model.redactSensitiveContent { _, size, categories, _ in
+            #expect(size == CGSize(width: 300, height: 200))
+            #expect(categories == Set(ScreenshotRedactionCategory.allCases))
+            return [.init(category: .email, rect: regions[0]), .init(category: .accessKey, rect: regions[1])]
+        })
+
+        await task.value
+
+        let marks = model.annotations
+        #expect(marks.map(\.rect) == regions)
+        #expect(Set(marks.map(\.id)).count == 2)
+        #expect(marks.allSatisfy { $0.kind == .mosaic && $0.obscureEffect == .pixelate && $0.obscureStrength == 9 })
+        #expect(marks.allSatisfy { $0.relativeOutlineRows == nil && $0.obscureBlurStrength == 0 })
+        #expect(model.statusMessage == nil)
+        #expect(model.canUndo && !model.canRedo)
+        model.undo()
+        #expect(model.annotations.isEmpty && model.canRedo)
+        #expect(model.isSmartRedactionEnabled)
+        model.redo()
+        #expect(model.annotations == marks)
+        #expect(model.isSmartRedactionEnabled)
+        #expect(model.statusMessage == nil)
+        var moved = try #require(marks.first)
+        moved.rect.origin.x += 10
+        model.update(moved)
+        model.setRedactionCategory(.email, enabled: false)
+        #expect(model.annotations == [marks[1]])
+        #expect(model.statusMessage == nil)
+        model.undo()
+        #expect(model.smartRedactionCategories.contains(.email))
+        #expect(model.annotations == [moved, marks[1]])
+        model.redo()
+        #expect(!model.smartRedactionCategories.contains(.email))
+        model.setRedactionCategory(.email, enabled: true)
+        #expect(model.annotations == [marks[1], moved])
+        model.setRedactionCategory(.email, enabled: false)
+        model.pixelateStrength = 10
+        model.applySmartRedactionStyle()
+        model.setRedactionCategory(.email, enabled: true)
+        #expect(model.annotations.last?.obscureStrength == 10)
+        model.remove(id: moved.id)
+        #expect(model.statusMessage == nil)
+        model.selectObscureShape(.brush)
+        var remainingMark = marks[1]
+        remainingMark.obscureStrength = 10
+        #expect(!model.isRecognizing)
+        #expect(!model.isSmartRedactionEnabled)
+        #expect(model.annotations == [remainingMark])
+        model.selectObscureShape(nil)
+        #expect(model.isSmartRedactionEnabled && !model.isRecognizing)
+        #expect(model.annotations == [remainingMark])
+        #expect(model.statusMessage == nil)
+    }
+
+    @Test
+    func smartRedactionRestoresFilteredMarksAfterRecroppingAndStashing() async throws {
+        let image = try #require(makeGradientImage(width: 300, height: 200))
+        let model = ScreenshotEditorModel(image: image)
+        let task = try #require(model.redactSensitiveContent { _, _, _, _ in
+            [.init(category: .phone, rect: CGRect(x: 20, y: 30, width: 50, height: 18)),
+             .init(category: .email, rect: CGRect(x: 120, y: 80, width: 70, height: 18))]
+        })
+        await task.value
+        var phone = try #require(model.annotations.first)
+        phone.rect.size.width += 10
+        model.update(phone)
+        model.setRedactionCategory(.phone, enabled: false)
+        model.replaceCapture(with: try #require(makeGradientImage(width: 290, height: 190)),
+                             translatingAnnotationsBy: CGSize(width: -10, height: -10))
+        phone.rect = phone.rect.offsetBy(dx: -10, dy: -10)
+        let restored = try ScreenshotEditorModel(editData: model.editableStashData(), isLongScreenshot: false)
+        #expect(restored.isSmartRedactionEnabled)
+        restored.selectObscureShape(nil)
+        #expect(!restored.isRecognizing)
+        #expect(restored.annotations.map(\.redactionCategory) == [.email])
+        #expect(!restored.smartRedactionCategories.contains(.phone))
+        restored.setRedactionCategory(.phone, enabled: true)
+        #expect(restored.annotations == model.annotations + [phone])
+        restored.undo()
+        #expect(restored.annotations == model.annotations)
+        #expect(!restored.smartRedactionCategories.contains(.phone))
+    }
+
+    @Test(arguments: ["undo", "deselect"])
+    func smartRedactionRetainsHiddenMarksWhenReturningFromExtraction(action: String) async throws {
+        let model = ScreenshotEditorModel(image: try #require(makeGradientImage(width: 100, height: 80)))
+        let scan = try #require(model.redactSensitiveContent { _, _, _, _ in
+            [.init(category: .email, rect: CGRect(x: 10, y: 10, width: 60, height: 20))]
+        })
+        await scan.value
+        let marks = model.annotations
+        model.setRedactionCategory(.email, enabled: false)
+        let extraction = try #require(model.selectExtractionMode(.foreground) { source, _ in source })
+        await extraction.value
+        #expect(model.hasExtractedImage)
+        #expect(!model.isSmartRedactionEnabled)
+        if action == "undo" { model.undo() }
+        else { model.selectExtractionMode(.foreground) }
+        #expect(model.isSmartRedactionEnabled)
+        #expect(!model.smartRedactionCategories.contains(.email))
+        model.setRedactionCategory(.email, enabled: true)
+        #expect(model.annotations == marks)
+    }
+
+    @Test(arguments: ["copy", "save", "stash", "pin"])
+    func smartRedactionPreventsExportUntilDetectionFinishes(action: String) async throws {
+        let image = try #require(makeGradientImage(width: 320, height: 200))
+        let pixels = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        var outputs: [String] = []
+        let controller = ScreenshotEditorWindowController(
+            image: image, screenImage: image, screenCGImage: pixels, screen: nil,
+            captureRect: CGRect(origin: .zero, size: image.size), capturedApplication: nil,
+            onStash: { _, _, _ in outputs.append("stash") },
+            writeImageToPasteboard: { _ in outputs.append("copy"); return true },
+            presentSavePanel: { _, _ in outputs.append("save") }, onClose: {}
+        )
+        defer { controller.close() }
+        let window = try #require(controller.window as? ScreenshotEditorWindow)
+        window.alphaValue = 0
+        let host = try #require(window.contentView as? NSHostingView<AppLanguageEnvironment<ScreenshotEditorView>>)
+        let model = host.rootView.content.model
+        let gate = ScreenshotSmartRedactionGate()
+        let scan = try #require(model.redactSensitiveContent { _, _, _, _ in
+            await gate.detect().map { .init(category: .phone, rect: $0) }
+        })
+        await gate.waitUntilStarted()
+        func export() {
+            switch action {
+            case "copy": window.onConfirm?()
+            case "save": window.onSave?()
+            case "stash": controller.stashImage()
+            default: controller.setPinned(true)
+            }
+        }
+        export()
+        #expect(outputs.isEmpty && !controller.isPinnedPresentation)
+        await gate.resume(with: [CGRect(x: 10, y: 10, width: 60, height: 20)])
+        await scan.value
+        #expect(model.annotations.count == 1)
+        export()
+        if action == "pin" { #expect(controller.isPinnedPresentation) }
+        else { #expect(outputs == [action]) }
+    }
+
+    @Test
+    func smartRedactionRetunesAllUntilOneRegionIsSelected() async throws {
+        let image = try #require(makeGradientImage(width: 400, height: 300))
+        let model = ScreenshotEditorModel(image: image)
+        let selectionState = ScreenshotAnnotationSelectionState()
+        model.obscureEffect = .pixelate
+        model.pixelateStrength = 8
+        model.mosaicBlurStrength = 5
+        let hostingView = NSHostingView(rootView:
+            ScreenshotEditorView(
+                model: model,
+                selectionState: selectionState,
+                onClose: {},
+                onCopy: {},
+                onPinToggle: { _ in },
+                onLongCapture: {}
+            )
+            .frame(width: 400, height: 300))
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 400, height: 300),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.alphaValue = 0
+        window.contentView = hostingView
+        func settle() async {
+            for _ in 0..<3 {
+                hostingView.layoutSubtreeIfNeeded()
+                await Task.yield()
+            }
+        }
+        await settle()
+
+        let task = try #require(model.redactSensitiveContent { _, _, _, _ in
+            [.init(category: .phone, rect: CGRect(x: 20, y: 30, width: 50, height: 18)),
+             .init(category: .email, rect: CGRect(x: 120, y: 80, width: 70, height: 18))]
+        })
+        await task.value
+        await settle()
+
+        let annotation = try #require(model.annotations.first)
+        #expect(selectionState.selectedAnnotationID == nil)
+        #expect(annotation.obscureEffect == .pixelate)
+        #expect(annotation.obscureStrength == 8)
+        #expect(annotation.obscureBlurStrength == 5)
+
+        model.pixelateStrength = 10
+        await settle()
+        #expect(model.annotations.map(\.obscureStrength) == [10, 10])
+        selectionState.selectedAnnotationID = annotation.id
+        await settle()
+        model.obscureEffect = .blur
+        await settle()
+        #expect(model.annotations.first?.obscureEffect == .blur)
+        model.blurStrength = 4
+        await settle()
+        #expect(model.annotations.first?.obscureStrength == 4)
+
+        model.undo()
+        #expect(model.annotations.first?.obscureStrength == ScreenshotSmartRedaction.defaultBlurStrength)
+        #expect(model.annotations.last?.obscureStrength == 10)
+        #expect(model.annotations.last?.obscureEffect == .pixelate)
+        #expect(selectionState.deleteSelectedAnnotation(from: model))
+        #expect(model.annotations.map(\.redactionCategory) == [.email])
+    }
+
+    @Test(arguments: [ScreenshotObscureShape.rectangle, .brush, nil])
+    func smartRedactionCancellationIgnoresLateResultsAndRejectsAnotherScan(shape: ScreenshotObscureShape?) async throws {
+        let image = try #require(makeGradientImage(width: 100, height: 80))
+        let model = ScreenshotEditorModel(image: image)
+        let gate = ScreenshotSmartRedactionGate()
+        let task = try #require(model.redactSensitiveContent { _, _, _, _ in await gate.detect().map { .init(category: .email, rect: $0) } })
+        await gate.waitUntilStarted()
+
+        #expect(model.statusMessage == AppLocalization.text("正在查找敏感内容"))
+        #expect(model.isSmartRedactionEnabled && model.isRedacting)
+        #expect(model.redactSensitiveContent { _, _, _, _ in [] } == nil)
+        if let shape {
+            model.selectObscureShape(shape)
+        } else {
+            model.image = NSImage(size: CGSize(width: 120, height: 80))
+        }
+        #expect(!model.isRecognizing)
+        #expect(!model.isSmartRedactionEnabled)
+        await gate.resume(with: [CGRect(x: 5, y: 5, width: 40, height: 12)])
+        await task.value
+
+        #expect(!model.isSmartRedactionEnabled)
+        if let shape { #expect(model.obscureShape == shape) }
+        #expect(model.annotations.isEmpty)
+        #expect(model.statusMessage == nil)
+    }
+
+    @Test
+    func smartRedactionDefaultsToMediumBlur() async throws {
+        let model = ScreenshotEditorModel(image: try #require(makeGradientImage(width: 100, height: 80)))
+
+        #expect(model.smartRedactionCategories == Set(ScreenshotRedactionCategory.allCases))
+        #expect(model.obscureEffect == .blur)
+        #expect(ScreenshotSmartRedaction.defaultBlurStrength == 6)
+        #expect(model.obscureStrength == 6)
+
+        let task = try #require(model.redactSensitiveContent { _, _, _, _ in
+            [.init(category: .phone, rect: CGRect(x: 10, y: 10, width: 20, height: 12))]
+        })
+        await task.value
+        #expect(model.annotations.first?.obscureEffect == .blur)
+        #expect(model.annotations.first?.obscureStrength == 6)
+    }
+
+    @Test
+    func smartRedactionRejectsAnImageWithoutPixels() {
+        let model = ScreenshotEditorModel(image: NSImage(size: CGSize(width: 100, height: 80)))
+
+        #expect(model.redactSensitiveContent() == nil)
+        #expect(!model.isRecognizing && model.annotations.isEmpty && !model.canUndo)
+        #expect(model.isSmartRedactionEnabled)
+        #expect(model.statusMessage == AppLocalization.text("无法读取图片"))
+    }
+
+    @Test(arguments: ["empty", "cancelled", "failed"])
+    func smartRedactionLeavesAnnotationsUnchangedWhenDetectionCannotProduceRegions(outcome: String) async throws {
+        let image = try #require(makeGradientImage(width: 100, height: 80))
+        let model = ScreenshotEditorModel(image: image)
+        let original = ScreenshotAnnotation(kind: .rectangle, rect: CGRect(x: 5, y: 5, width: 30, height: 30))
+        model.add(original)
+        model.selectObscureShape(.brush)
+        let originalAnnotations = model.annotations
+        let preview = model.mosaicPreviewImage
+        let task = try #require(model.redactSensitiveContent { _, _, _, _ in
+            switch outcome {
+            case "cancelled": throw CancellationError()
+            case "failed": throw CocoaError(.fileReadUnknown)
+            default: return []
+            }
+        })
+
+        await task.value
+
+        #expect(model.annotations == originalAnnotations)
+        #expect(model.mosaicPreviewImage === preview)
+        #expect(model.canUndo && !model.canRedo)
+        #expect(!model.isRecognizing)
+        #expect(!model.isRedacting && model.isSmartRedactionEnabled)
+        switch outcome {
+        case "empty": #expect(model.statusMessage == AppLocalization.text("未找到匹配内容"))
+        case "cancelled": #expect(model.statusMessage == nil)
+        default: #expect(model.statusMessage?.hasPrefix(AppLocalization.text("智能打码失败：%@", "")) == true)
+        }
+        model.undo()
+        #expect(model.annotations.isEmpty && !model.canUndo)
+        #expect(model.isSmartRedactionEnabled)
+    }
+
+    @Test(arguments: ScreenshotObscureShape.allCases)
+    func undoAndRedoKeepTheLastManualObscureShape(shape: ScreenshotObscureShape) async throws {
+        let model = ScreenshotEditorModel(image: try #require(makeGradientImage(width: 100, height: 80)))
+        let scan = try #require(model.redactSensitiveContent { _, _, _, _ in
+            [.init(category: .phone, rect: CGRect(x: 10, y: 10, width: 30, height: 12))]
+        })
+        await scan.value
+        model.setRedactionCategory(.phone, enabled: false)
+        model.selectObscureShape(shape)
+
+        model.undo()
+        #expect(model.annotations.map(\.redactionCategory) == [.phone])
+        #expect(!model.isSmartRedactionEnabled && model.obscureShape == shape)
+        model.redo()
+        #expect(model.annotations.isEmpty)
+        #expect(!model.isSmartRedactionEnabled && model.obscureShape == shape)
+    }
+
+    @Test(arguments: ScreenshotObscureEffect.allCases)
+    func redactionMaskKeepsSeparateTextMatchesAndLeavesTheGapUntouched(effect: ScreenshotObscureEffect) async throws {
+        let sourceImage = try #require(makeCheckerboardImage(width: 200, height: 100))
+        let model = ScreenshotEditorModel(image: sourceImage)
+        model.obscureEffect = effect
+        model.obscureStrength = 8
+        var maskCount = 0
+        let makeMask = model.renderingDependencies.makeMaskContext
+        model.renderingDependencies.makeMaskContext = { width, height in
+            maskCount += 1
+            return makeMask(width, height)
+        }
+        let regions = [CGRect(x: 20, y: 28, width: 50, height: 28), CGRect(x: 130, y: 28, width: 50, height: 28)]
+        let task = try #require(model.redactSensitiveContent { _, _, _, _ in
+            regions.map { .init(category: .phone, rect: $0) }
+        })
+        await task.value
+        #expect(maskCount == 1)
+        let restored = try ScreenshotEditorModel(editData: model.editableStashData(), isLongScreenshot: false)
+        #expect(restored.annotations == model.annotations)
+
+        let source = try #require(sourceImage.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let pngData = try #require(model.pngData(requireCompleteRendering: true))
+        let resultRepresentation = try #require(NSBitmapImageRep(data: pngData))
+        let result = try #require(resultRepresentation.cgImage)
+        for point in [CGPoint(x: 10, y: 10), CGPoint(x: 90, y: 42), CGPoint(x: 190, y: 90)] {
+            #expect(colorDistance(try #require(pixelColor(in: source, at: point)),
+                                  try #require(pixelColor(in: result, at: point))) <= 2)
+        }
+        let changed = regions.map { CGPoint(x: $0.midX, y: $0.midY) }.allSatisfy { point in
+            guard let before = pixelColor(in: source, at: point), let after = pixelColor(in: result, at: point) else {
+                return false
+            }
+            return colorDistance(before, after) > 12
+        }
+        #expect(changed)
+        let restoredPNGData = try #require(restored.pngData(requireCompleteRendering: true))
+        let restoredResultRepresentation = try #require(NSBitmapImageRep(data: restoredPNGData))
+        let restoredResult = try #require(restoredResultRepresentation.cgImage)
+        let restoredChanged = regions.map { CGPoint(x: $0.midX, y: $0.midY) }.allSatisfy { point in
+            guard let before = pixelColor(in: source, at: point), let after = pixelColor(in: restoredResult, at: point) else {
+                return false
+            }
+            return colorDistance(before, after) > 12
+        }
+        #expect(restoredChanged)
     }
 
     @Test
@@ -2487,6 +2880,26 @@ struct ScreenshotEditorTests {
         #expect(didPrepend)
         #expect(combined.height == expected.height)
         #expect(combinedPixels == expectedPixels)
+    }
+
+    @Test
+    func longCapturePrependingRetainsSmartRedactionRegionsAndCategories() async throws {
+        let source = try #require(makeGradientImage(width: 64, height: 96))
+        let page = try #require(source.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let firstFrame = try #require(page.cropping(to: CGRect(x: 0, y: 32, width: 64, height: 64)))
+        let nextFrame = try #require(page.cropping(to: CGRect(x: 0, y: 0, width: 64, height: 64)))
+        let model = ScreenshotEditorModel(image: NSImage(cgImage: firstFrame, size: CGSize(width: 64, height: 64)))
+        let scan = try #require(model.redactSensitiveContent { _, _, _, _ in
+            [.init(category: .phone, rect: CGRect(x: 10, y: 4, width: 40, height: 12))]
+        })
+        await scan.value
+        model.setRedactionCategory(.phone, enabled: false)
+        model.beginLongCapturePreview()
+        #expect(model.append(image: NSImage(cgImage: nextFrame, size: CGSize(width: 64, height: 64)), direction: .vertical))
+        #expect(model.isSmartRedactionEnabled)
+        model.setRedactionCategory(.phone, enabled: true)
+        #expect(model.annotations.count == 1)
+        #expect(model.annotations.first?.rect.origin.y == 36)
     }
 
     @Test

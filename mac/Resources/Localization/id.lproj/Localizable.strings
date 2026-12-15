@@ -4174,3 +4174,14 @@
 "录制 Zisla 灵动岛" = "Rekam Pulau Dinamis Zisla";
 "给项目点 Star" = "Beri Bintang di GitHub";
 "觉得好用？在 GitHub 为 zisla 点个 Star 支持一下" = "Suka dengan zisla? Dukung proyek ini dengan memberi bintang di GitHub";
+
+/* Screenshot smart redaction */
+"智能打码" = "Penyamaran cerdas";
+"电子邮箱" = "Email";
+"网址" = "Alamat web";
+"银行卡号" = "Kartu pembayaran";
+"访问密钥" = "Kunci akses";
+"打码类别" = "Kategori";
+"正在查找敏感内容" = "Mencari konten sensitif";
+"未找到匹配内容" = "Tidak ada konten yang cocok";
+"智能打码失败：%@" = "Penyamaran cerdas gagal: %@";

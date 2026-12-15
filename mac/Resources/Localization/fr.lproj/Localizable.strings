@@ -4170,3 +4170,14 @@
 "录制 Zisla 灵动岛" = "Enregistrer la Dynamic Island Zisla";
 "给项目点 Star" = "Mettre une étoile";
 "觉得好用？在 GitHub 为 zisla 点个 Star 支持一下" = "Vous aimez zisla ? Soutenez le projet avec une étoile sur GitHub";
+
+/* Screenshot smart redaction */
+"智能打码" = "Masquage intelligent";
+"电子邮箱" = "Adresse e-mail";
+"网址" = "Adresse web";
+"银行卡号" = "Carte bancaire";
+"访问密钥" = "Clé d’accès";
+"打码类别" = "Catégories";
+"正在查找敏感内容" = "Recherche de données sensibles";
+"未找到匹配内容" = "Aucun contenu correspondant";
+"智能打码失败：%@" = "Échec du masquage intelligent : %@";

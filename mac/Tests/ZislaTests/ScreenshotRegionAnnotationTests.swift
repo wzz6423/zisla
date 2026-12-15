@@ -43,7 +43,7 @@ struct ScreenshotRegionAnnotationTests {
     }
 
     @Test
-    func editableStashReadsAnnotationsWithoutTheOptionalCornerRadiusField() throws {
+    func editableStashReadsLegacyAnnotationsAndMissingRedactionFields() throws {
         let model = ScreenshotEditorModel(image: try solidImage(width: 80, height: 60))
         model.add(ScreenshotAnnotation(
             kind: .rectangle,
@@ -55,8 +55,12 @@ struct ScreenshotRegionAnnotationTests {
             PropertyListSerialization.propertyList(from: stashData, format: nil) as? [String: Any]
         )
         var annotations = try #require(propertyList["annotations"] as? [[String: Any]])
-        for index in annotations.indices { annotations[index].removeValue(forKey: "cornerRadius") }
+        for index in annotations.indices {
+            annotations[index].removeValue(forKey: "cornerRadius")
+            annotations[index].removeValue(forKey: "redactionCategory")
+        }
         propertyList["annotations"] = annotations
+        propertyList.removeValue(forKey: "redaction")
         let legacyData = try PropertyListSerialization.data(fromPropertyList: propertyList, format: .binary, options: 0)
 
         let restored = try ScreenshotEditorModel(editData: legacyData, isLongScreenshot: false)

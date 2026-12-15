@@ -4174,3 +4174,14 @@
 "录制 Zisla 灵动岛" = "Ghi Đảo động Zisla";
 "给项目点 Star" = "Tặng sao trên GitHub";
 "觉得好用？在 GitHub 为 zisla 点个 Star 支持一下" = "Thích zisla? Hãy ủng hộ dự án bằng cách tặng sao trên GitHub";
+
+/* Screenshot smart redaction */
+"智能打码" = "Che thông tin thông minh";
+"电子邮箱" = "Email";
+"网址" = "Địa chỉ web";
+"银行卡号" = "Thẻ thanh toán";
+"访问密钥" = "Khóa truy cập";
+"打码类别" = "Danh mục";
+"正在查找敏感内容" = "Đang tìm thông tin nhạy cảm";
+"未找到匹配内容" = "Không tìm thấy nội dung phù hợp";
+"智能打码失败：%@" = "Không thể che thông tin: %@";
