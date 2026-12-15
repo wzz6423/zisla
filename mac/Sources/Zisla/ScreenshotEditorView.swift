@@ -1140,7 +1140,7 @@ final class ScreenshotEditorModel: ObservableObject {
     @Published private var redaction = RedactionState()
     @Published private(set) var isRedacting = false
     var smartRedactionCategories: Set<ScreenshotRedactionCategory> { redaction.categories }
-    var isSmartRedactionEnabled: Bool { redaction.isEnabled || isRedacting }
+    var isSmartRedactionEnabled: Bool { redaction.isEnabled }
     @Published var statusMessage: String?
     @Published private(set) var isRecognizing = false
     @Published private(set) var isSmartRegionEnabled = false
@@ -1707,11 +1707,9 @@ final class ScreenshotEditorModel: ObservableObject {
             try await ScreenshotSmartRedaction.detect($0, imageSize: $1, categories: $2, operation: $3)
         }
     ) -> Task<Void, Never>? {
+        redaction.isEnabled = true
         guard !isRecognizing else { return nil }
-        if annotations.contains(where: { $0.redactionCategory != nil }) || !redaction.hidden.isEmpty {
-            redaction.isEnabled = true
-            return nil
-        }
+        if annotations.contains(where: { $0.redactionCategory != nil }) || !redaction.hidden.isEmpty { return nil }
         guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
             statusMessage = AppLocalization.text("无法读取图片")
             return nil
@@ -1738,7 +1736,6 @@ final class ScreenshotEditorModel: ObservableObject {
                     return
                 }
                 saveUndoPoint()
-                redaction.isEnabled = true
                 var marks: [ScreenshotAnnotation] = []
                 for region in regions {
                     var mark = ScreenshotAnnotation(
@@ -2550,10 +2547,16 @@ final class ScreenshotEditorModel: ObservableObject {
     }
 
     private func restore(_ snapshot: Snapshot) {
-        if image !== snapshot.image { image = snapshot.image }
+        var restoredRedaction = snapshot.redaction
+        if image === snapshot.image {
+            // Undo edits on the current image without changing the selected tool.
+            restoredRedaction.isEnabled = redaction.isEnabled
+        } else {
+            image = snapshot.image
+        }
         sdrImage = snapshot.sdrImage
         annotations = snapshot.annotations
-        redaction = snapshot.redaction
+        redaction = restoredRedaction
         nextNumber = snapshot.nextNumber
         hasExtractedImage = snapshot.hasExtractedImage
         cornerRadius = snapshot.cornerRadius

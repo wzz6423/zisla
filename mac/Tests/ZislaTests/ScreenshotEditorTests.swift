@@ -236,7 +236,7 @@ struct ScreenshotEditorTests {
         #expect(model.canUndo && !model.canRedo)
         model.undo()
         #expect(model.annotations.isEmpty && model.canRedo)
-        #expect(!model.isSmartRedactionEnabled)
+        #expect(model.isSmartRedactionEnabled)
         model.redo()
         #expect(model.annotations == marks)
         #expect(model.isSmartRedactionEnabled)
@@ -430,8 +430,8 @@ struct ScreenshotEditorTests {
         #expect(model.annotations.map(\.redactionCategory) == [.email])
     }
 
-    @Test(arguments: ["replacement", "brush"])
-    func smartRedactionCancellationIgnoresLateResultsAndRejectsAnotherScan(action: String) async throws {
+    @Test(arguments: [ScreenshotObscureShape.rectangle, .brush, nil])
+    func smartRedactionCancellationIgnoresLateResultsAndRejectsAnotherScan(shape: ScreenshotObscureShape?) async throws {
         let image = try #require(makeGradientImage(width: 100, height: 80))
         let model = ScreenshotEditorModel(image: image)
         let gate = ScreenshotSmartRedactionGate()
@@ -439,10 +439,10 @@ struct ScreenshotEditorTests {
         await gate.waitUntilStarted()
 
         #expect(model.statusMessage == AppLocalization.text("正在查找敏感内容"))
+        #expect(model.isSmartRedactionEnabled && model.isRedacting)
         #expect(model.redactSensitiveContent { _, _, _, _ in [] } == nil)
-        if action == "brush" {
-            model.selectObscureShape(.brush)
-            #expect(model.obscureShape == .brush)
+        if let shape {
+            model.selectObscureShape(shape)
         } else {
             model.image = NSImage(size: CGSize(width: 120, height: 80))
         }
@@ -451,6 +451,8 @@ struct ScreenshotEditorTests {
         await gate.resume(with: [CGRect(x: 5, y: 5, width: 40, height: 12)])
         await task.value
 
+        #expect(!model.isSmartRedactionEnabled)
+        if let shape { #expect(model.obscureShape == shape) }
         #expect(model.annotations.isEmpty)
         #expect(model.statusMessage == nil)
     }
@@ -478,6 +480,7 @@ struct ScreenshotEditorTests {
 
         #expect(model.redactSensitiveContent() == nil)
         #expect(!model.isRecognizing && model.annotations.isEmpty && !model.canUndo)
+        #expect(model.isSmartRedactionEnabled)
         #expect(model.statusMessage == AppLocalization.text("无法读取图片"))
     }
 
@@ -487,7 +490,9 @@ struct ScreenshotEditorTests {
         let model = ScreenshotEditorModel(image: image)
         let original = ScreenshotAnnotation(kind: .rectangle, rect: CGRect(x: 5, y: 5, width: 30, height: 30))
         model.add(original)
+        model.selectObscureShape(.brush)
         let originalAnnotations = model.annotations
+        let preview = model.mosaicPreviewImage
         let task = try #require(model.redactSensitiveContent { _, _, _, _ in
             switch outcome {
             case "cancelled": throw CancellationError()
@@ -499,14 +504,36 @@ struct ScreenshotEditorTests {
         await task.value
 
         #expect(model.annotations == originalAnnotations)
+        #expect(model.mosaicPreviewImage === preview)
         #expect(model.canUndo && !model.canRedo)
         #expect(!model.isRecognizing)
-        #expect(!model.isRedacting && !model.isSmartRedactionEnabled)
+        #expect(!model.isRedacting && model.isSmartRedactionEnabled)
         switch outcome {
         case "empty": #expect(model.statusMessage == AppLocalization.text("未找到匹配内容"))
         case "cancelled": #expect(model.statusMessage == nil)
         default: #expect(model.statusMessage?.hasPrefix(AppLocalization.text("智能打码失败：%@", "")) == true)
         }
+        model.undo()
+        #expect(model.annotations.isEmpty && !model.canUndo)
+        #expect(model.isSmartRedactionEnabled)
+    }
+
+    @Test(arguments: ScreenshotObscureShape.allCases)
+    func undoAndRedoKeepTheLastManualObscureShape(shape: ScreenshotObscureShape) async throws {
+        let model = ScreenshotEditorModel(image: try #require(makeGradientImage(width: 100, height: 80)))
+        let scan = try #require(model.redactSensitiveContent { _, _, _, _ in
+            [.init(category: .phone, rect: CGRect(x: 10, y: 10, width: 30, height: 12))]
+        })
+        await scan.value
+        model.setRedactionCategory(.phone, enabled: false)
+        model.selectObscureShape(shape)
+
+        model.undo()
+        #expect(model.annotations.map(\.redactionCategory) == [.phone])
+        #expect(!model.isSmartRedactionEnabled && model.obscureShape == shape)
+        model.redo()
+        #expect(model.annotations.isEmpty)
+        #expect(!model.isSmartRedactionEnabled && model.obscureShape == shape)
     }
 
     @Test(arguments: ScreenshotObscureEffect.allCases)

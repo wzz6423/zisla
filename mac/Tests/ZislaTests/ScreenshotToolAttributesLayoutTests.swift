@@ -91,6 +91,10 @@ struct ScreenshotToolAttributesLayoutTests {
                                                                 context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
                     window.sendEvent(event)
                 }
+                func release(at position: CGFloat) async throws {
+                    try send(.leftMouseUp, at: position)
+                    await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+                }
                 let boundary = (first.maxX + second.minX) / 2
                 let third = try #require(frames[AppLocalization.text("智能打码")]?.first)
                 let smartBoundary = (second.maxX + third.minX) / 2
@@ -180,9 +184,16 @@ struct ScreenshotToolAttributesLayoutTests {
                 #expect(model.obscureShape == .rectangle)
                 #expect(!model.isSmartRedactionEnabled && !model.isRecognizing)
                 try send(.leftMouseDragged, at: second.midX)
-                try send(.leftMouseUp, at: second.midX)
-                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
-                #expect(model.obscureShape == .brush)
+                try await release(at: second.midX)
+                #expect(!model.isSmartRedactionEnabled && model.obscureShape == .brush)
+                try send(.leftMouseDown, at: second.midX)
+                try send(.leftMouseDragged, at: third.midX)
+                try await release(at: third.midX)
+                #expect(model.isSmartRedactionEnabled && !model.isRecognizing)
+                #expect(model.annotations.isEmpty && !model.canUndo)
+                try send(.leftMouseDown, at: first.midX)
+                try await release(at: first.midX)
+                #expect(!model.isSmartRedactionEnabled && model.obscureShape == .rectangle)
             }
             return
         }
