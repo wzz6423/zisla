@@ -23,7 +23,7 @@ extension EnvironmentValues {
 }
 
 enum SettingsScrollTopRecede {
-    static let coordinateSpaceName = "settings-scroll-viewport"
+    static let sidebarContentSpace = "settings-sidebar-content"
     static let defaultTopZone: CGFloat = 76
     static let defaultBottomZone: CGFloat = 76
     static let headingTopZone: CGFloat = 24
@@ -54,11 +54,13 @@ enum SettingsScrollTopRecede {
         maxY: CGFloat,
         viewportHeight: CGFloat?,
         topZone: CGFloat = defaultTopZone,
+        restingMinY: CGFloat? = nil,
         bottomZone: CGFloat = defaultBottomZone,
         exitMargin: CGFloat = defaultExitMargin,
         minimumScale: CGFloat = defaultMinimumScale,
         maximumScale: CGFloat = defaultMaximumScale
     ) -> CGFloat {
+        let topZone = min(topZone, restingMinY ?? topZone)
         if topZone > 0, minY < topZone {
             let span = max(1, topZone + exitMargin)
             let progress = min(1, max(0, (topZone - minY) / span))
@@ -99,11 +101,14 @@ private struct SettingsScrollTopRecedeModifier: ViewModifier {
             content.visualEffect { effect, proxy in
                 let frame = proxy.frame(in: .scrollView(axis: .vertical))
                 let viewportHeight = proxy.bounds(of: .scrollView(axis: .vertical))?.height
+                // Limit the top effect to the distance each row can travel from its resting position.
+                let sidebar = proxy.bounds(of: .named(SettingsScrollTopRecede.sidebarContentSpace))
                 let factor = SettingsScrollTopRecede.scale(
                     minY: frame.minY,
                     maxY: frame.maxY,
                     viewportHeight: viewportHeight,
                     topZone: zone,
+                    restingMinY: sidebar.map { -$0.minY },
                     bottomZone: bottom,
                     exitMargin: margin,
                     minimumScale: range.lowerBound,

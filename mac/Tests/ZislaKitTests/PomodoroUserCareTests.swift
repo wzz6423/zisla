@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Testing
 import UserNotifications
@@ -211,6 +212,43 @@ struct PomodoroUserCareTests {
         #expect(service.phase == .idle && service.mode == .rest)
         #expect(fixture.sounds == 1 && fixture.reminders == [.focusCompleted])
         #expect(fixture.activity.count(for: .pomodoroCompleted) == 1)
+    }
+
+    @Test(arguments: [PomodoroPhase.idle, .paused, .running], [false, true])
+    func ticksKeepQuarterSecondProgressWithoutRepublishingAnUnchangedEngine(
+        phase: PomodoroPhase, independent: Bool
+    ) throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let service = fixture.service
+        service.setFocusDuration(4)
+        if phase != .idle { service.start() }
+        if phase == .paused { service.pause() }
+        if independent { service.toggleCountdown(id: service.addCountdown(duration: 8)) }
+        var changes = 0
+        var engines: [PomodoroEngine] = []
+        let updates = service.objectWillChange.sink { changes += 1 }
+        let states = service.$engine.dropFirst().sink { engines.append($0) }
+        defer { updates.cancel(); states.cancel() }
+
+        for step in 1...4 {
+            changes = 0
+            fixture.now += 0.25
+            service.tick()
+            if phase == .running || independent {
+                let maxChanges = step == 4 && phase == .running && independent ? 2 : 1
+                #expect((1...maxChanges).contains(changes))
+                let expected = Double(step) / (phase == .running ? 16 : 32)
+                #expect(service.countdownNotices(for: .left).first?.progress == expected)
+            } else {
+                #expect(changes == 0)
+            }
+        }
+        #expect(engines.isEmpty)
+        fixture.now += 3
+        service.tick()
+        #expect(engines == (phase == .running ? [service.engine] : []))
+        #expect(fixture.sounds == (phase == .running ? 1 : 0))
     }
 
     @Test

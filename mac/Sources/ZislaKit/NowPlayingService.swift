@@ -24,6 +24,22 @@ public enum NowPlayingFavoriteControl: Equatable, Sendable {
     case wishList
 }
 
+struct MediaDuration {
+    let seconds: Double
+    let milliseconds: Int
+
+    init?(_ seconds: Double?) {
+        guard let seconds, seconds > 0,
+              let milliseconds = Int(exactly: (seconds * 1_000).rounded()) else { return nil }
+        self.seconds = seconds
+        self.milliseconds = milliseconds
+    }
+
+    static func elapsedSeconds(_ seconds: Double?) -> Double? {
+        seconds == 0 ? 0 : MediaDuration(seconds)?.seconds
+    }
+}
+
 public struct NowPlayingSnapshot: Equatable, Sendable {
     public var title: String
     public var artist: String
@@ -100,7 +116,8 @@ public struct NowPlayingSnapshot: Equatable, Sendable {
     public func elapsedTime(at date: Date) -> Double? {
         guard let elapsedTime else { return nil }
         guard isPlaying, let timestamp else { return elapsedTime }
-        let advanced = elapsedTime + max(0, date.timeIntervalSince(timestamp))
+        let delta = max(0, date.timeIntervalSince(timestamp))
+        guard let advanced = MediaDuration.elapsedSeconds(elapsedTime + delta) else { return nil }
         if let duration, duration > 0 {
             if playbackMode == .repeatOne, advanced >= duration {
                 return advanced.truncatingRemainder(dividingBy: duration)
@@ -136,7 +153,7 @@ public final class NowPlayingService: ObservableObject {
         init(_ snapshot: NowPlayingSnapshot) {
             title = snapshot.title
             artist = snapshot.artist
-            duration = snapshot.duration
+            duration = MediaDuration(snapshot.duration)?.seconds
             source =
                 snapshot.sourceBundleIdentifier.map { "bundle:\($0)" }
                     ?? snapshot.sourcePID.map { "pid:\($0)" }
@@ -793,13 +810,12 @@ public final class NowPlayingService: ObservableObject {
         guard let current = snapshot,
               current.supportsControls,
               let duration = current.duration,
-              duration > 0
+              let elapsedTime = Self.clampedSeekTime(seconds, duration: duration)
         else { return false }
 
-        let elapsedTime = Self.clampedSeekTime(seconds, duration: duration)
         if usesAdapter {
-            let microseconds = Int64((elapsedTime * 1_000_000).rounded())
-            guard adapterClient.run(["seek", "\(microseconds)"]) else { return false }
+            guard let microseconds = Self.adapterSeekMicroseconds(elapsedTime),
+                  adapterClient.run(["seek", "\(microseconds)"]) else { return false }
         } else {
             guard let setElapsedTimeFunction else { return false }
             setElapsedTimeFunction(elapsedTime)
@@ -1054,8 +1070,13 @@ public final class NowPlayingService: ObservableObject {
         }
     }
 
-    nonisolated static func clampedSeekTime(_ seconds: Double, duration: Double) -> Double {
-        min(max(seconds, 0), max(duration, 0))
+    nonisolated static func adapterSeekMicroseconds(_ elapsedTime: Double) -> Int64? {
+        Int64(exactly: (elapsedTime * 1_000_000).rounded())
+    }
+
+    nonisolated static func clampedSeekTime(_ seconds: Double, duration: Double) -> Double? {
+        guard seconds.isFinite else { return nil }
+        return min(max(seconds, 0), duration)
     }
 
     nonisolated static func nextPlaybackMode(
@@ -1615,6 +1636,8 @@ public final class NowPlayingService: ObservableObject {
             iconCache.cancelPendingRetries()
             return
         }
+        current.duration = MediaDuration(current.duration)?.seconds
+        current.elapsedTime = MediaDuration.elapsedSeconds(current.elapsedTime)
         applyLyrics(to: &current)
         snapshot = current
     }

@@ -1277,7 +1277,7 @@ final class AppModel: ObservableObject {
         powerAssertions: PowerAssertionController
     ) -> AnyCancellable {
         settingsStore.$settings
-            .map { $0.toolboxEnabled && $0.timedIdleSleepPreventionEnabled }
+            .map { $0.toolboxEnabled }
             .removeDuplicates()
             .sink { [weak powerAssertions] enabled in
                 powerAssertions?.setTimedIdleSleepPreventionEnabled(enabled)

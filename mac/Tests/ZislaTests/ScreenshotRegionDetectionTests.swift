@@ -5,6 +5,7 @@ import Testing
 @testable import Zisla
 
 @MainActor
+@Suite(.serialized)
 struct ScreenshotRegionDetectionTests {
     @Test
     func normalizedBoxesBecomeTopOriginImageCoordinatesAndClipAtEdges() throws {

@@ -121,20 +121,20 @@ struct CollapsedProgressGlowTests {
         #expect(!Self.lit(half, width: width, x: 0...4, y: middleY - 2...middleY + 2))
     }
 
-    @Test(arguments: [0.0, -1, Double.nan, -Double.infinity])
+    @Test(arguments: [0.0, -1, Double.nan, Double.infinity, -Double.infinity])
     @MainActor
     func invalidNotchPlaybackPaintsNoProgress(progress: Double) async throws {
         #expect(try await Self.playbackPixels(progress: progress, style: .notch, placement: IslandPlacement())
             .allSatisfy { $0 < 0.02 })
     }
 
-    @Test(arguments: [2.0, Double.infinity])
+    @Test(arguments: [1.01, 2.0])
     @MainActor
     func elapsedTimeBeyondTheTrackEndKeepsTheCompleteBottomBar(progress: Double) async throws {
         let pixels = try await Self.playbackPixels(progress: progress, style: .notch, placement: IslandPlacement())
         #expect(pixels[..<(180 * 31)].allSatisfy { $0 < 0.02 })
         #expect(Self.lit(pixels, width: 180, x: 88...92, y: 31...33))
-        #expect(Self.lit(pixels, width: 180, x: 150...154, y: 31...33))
+        #expect(Self.lit(pixels, width: 180, x: 168...170, y: 31...33))
     }
 
     @Test(arguments: [0.25, 0.5, 1.0], [false, true])

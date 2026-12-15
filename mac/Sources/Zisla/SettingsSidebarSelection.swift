@@ -11,8 +11,26 @@ enum SettingsSidebarSelectionStyle {
         radius + opening * 32
     }
 
-    static func restingWidth(viewportWidth: CGFloat, rowWidth: CGFloat) -> CGFloat {
-        max(rowWidth, viewportWidth - 6)
+    static func restingWidth(viewportWidth: CGFloat, rowWidth: CGFloat, scrollerWidth: CGFloat = 0) -> CGFloat {
+        min(max(rowWidth, viewportWidth - 6), viewportWidth - scrollerWidth - 6)
+    }
+
+    static func selectionFrame(
+        viewportWidth: CGFloat,
+        row: CGRect,
+        raised: Bool,
+        scrollerWidth: CGFloat = 0
+    ) -> CGRect {
+        CGRect(
+            x: 0,
+            y: row.minY,
+            width: raised ? viewportWidth : restingWidth(
+                viewportWidth: viewportWidth,
+                rowWidth: row.width,
+                scrollerWidth: scrollerWidth
+            ),
+            height: row.height
+        )
     }
 
     static func neutralTint(colorScheme: ColorScheme) -> Color {
@@ -20,23 +38,23 @@ enum SettingsSidebarSelectionStyle {
     }
 }
 
-struct SettingsSidebarFocusPulse {
-    private(set) var isRaised = false
-    private var lastScrollOffset: CGFloat?
+@MainActor
+final class SettingsSidebarFocusPulse: ObservableObject {
+    @Published private(set) var isRaised = false
+    private var lastScrollOffset: CGFloat = 0
 
-    mutating func select(reduceMotion: Bool) {
-        isRaised = !reduceMotion
+    func select(reduceMotion: Bool) {
+        let raised = !reduceMotion
+        if isRaised != raised { isRaised = raised }
     }
 
-    mutating func observeScrollOffset(_ offset: CGFloat) {
-        if let lastScrollOffset, abs(offset - lastScrollOffset) > 0.5 {
-            isRaised = false
-        }
+    func observeScrollOffset(_ offset: CGFloat) {
+        if abs(offset - lastScrollOffset) > 0.5 { dismiss() }
         lastScrollOffset = offset
     }
 
-    mutating func dismiss() {
-        isRaised = false
+    func dismiss() {
+        if isRaised { isRaised = false }
     }
 }
 
@@ -176,7 +194,7 @@ struct ToolOperationSidebarList<Item: Identifiable & Equatable>: View {
     let onSelect: (Item) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var focusPulse = SettingsSidebarFocusPulse()
+    @StateObject private var focusPulse = SettingsSidebarFocusPulse()
     @Namespace private var selectionNamespace
 
     private struct SelectionBounds: PreferenceKey {

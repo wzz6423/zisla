@@ -4,8 +4,12 @@ import { escapeHtml } from './markup';
 export const renderHelp = (content: SiteContent) =>
   '<section class="section help-section" id="help"><div class="section-wrap"><div class="section-heading reveal"><div><h1 class="section-title">' +
     escapeHtml(content.help.title) + '</h1></div><p class="section-lede">' + escapeHtml(content.help.lede) +
-    '</p></div><nav class="guide-nav" aria-label="' + escapeHtml(content.help.title) + '">' +
-    guideIds.map((id) => '<a href="#guide-' + id + '">' + escapeHtml(content.help.guides[id].title) + '</a>').join('') +
+    '</p></div><nav class="guide-nav section-progress-nav" aria-label="' + escapeHtml(content.help.title) + '">' +
+    guideIds.map((id) => {
+      const title = escapeHtml(content.help.guides[id].title);
+      return '<a class="section-progress-link" href="#guide-' + id + '" aria-label="' + title +
+        '"><span class="section-progress-label" aria-hidden="true">' + title + '</span></a>';
+    }).join('') +
     '</nav><div class="guide-list">' + guideIds.map((id) => {
       const guide = content.help.guides[id];
       return '<article class="user-guide reveal" id="guide-' + id + '"><h2><a href="#guide-' + id + '">' +
@@ -23,7 +27,8 @@ export const renderHelp = (content: SiteContent) =>
       return '<article class="workflow-example reveal" id="workflow-' + id + '"><h3>' +
         escapeHtml(workflow.title) + '</h3><ol>' + workflow.steps.map((step) => '<li>' + escapeHtml(step) + '</li>').join('') +
         '</ol><video class="workflow-video" controls playsinline preload="none" width="1920" height="1080" aria-label="' +
-        escapeHtml(workflow.title) + '" src="' + launchFilmMedia.video + '#t=' + excerpt.start + ',' + excerpt.end + '"></video><p><a href="' + launchFilmMedia.video + '#t=' + excerpt.start + ',' + excerpt.end + '">' +
+        escapeHtml(workflow.title) + '" src="' + launchFilmMedia.video + '#t=' + excerpt.start + ',' + excerpt.end + '" poster="' +
+        launchFilmMedia.poster + '"></video><p><a href="' + launchFilmMedia.video + '#t=' + excerpt.start + ',' + excerpt.end + '">' +
         escapeHtml(content.help.excerptLabel) + ' <bdi>' + excerpt.start + '–' + excerpt.end + '</bdi></a> · <a href="#guide-' +
         excerpt.guide + '">' + escapeHtml(content.help.guideLinkLabel) + '</a></p></article>';
     }).join('') + '</div><h2 class="help-subtitle">' + escapeHtml(content.help.preferencesTitle) +

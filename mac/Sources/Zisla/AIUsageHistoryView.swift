@@ -357,6 +357,7 @@ enum AIUsageHistoryExporter {
 
     /// Both workbook generation and atomic writing run away from AppKit, with scoped folder access always released.
     static func write(history: AIUsageHistory, to destination: URL) async throws {
+        try Task.checkCancellation()
         let work = Task.detached(priority: .utility) {
             let data = try AIUsageHistoryExport.workbookData(history: history)
             try Task.checkCancellation()

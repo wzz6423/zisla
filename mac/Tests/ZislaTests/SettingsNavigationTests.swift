@@ -8,9 +8,12 @@ import ZislaKit
 @testable import Zisla
 
 struct SettingsNavigationTests {
-    @Test
+    @Test @MainActor
     func sidebarFocusPersistsUntilTheUserScrolls() {
-        var pulse = SettingsSidebarFocusPulse()
+        let pulse = SettingsSidebarFocusPulse()
+        pulse.select(reduceMotion: false)
+        pulse.observeScrollOffset(12)
+        #expect(!pulse.isRaised, "The first movement from the top must dismiss focus even without a prior layout notification")
         pulse.observeScrollOffset(0)
         pulse.select(reduceMotion: false)
         #expect(pulse.isRaised)
@@ -25,6 +28,29 @@ struct SettingsNavigationTests {
         #expect(!pulse.isRaised)
     }
 
+    @Test @MainActor
+    func sidebarScrollingOnlyPublishesFocusChanges() {
+        let pulse = SettingsSidebarFocusPulse()
+        var changes = 0
+        let subscription = pulse.objectWillChange.sink { changes += 1 }
+        defer { subscription.cancel() }
+
+        for offset in 0...120 { pulse.observeScrollOffset(CGFloat(offset)) }
+        #expect(changes == 0, "Scrolling from the top must not refresh an unfocused sidebar")
+
+        pulse.select(reduceMotion: false)
+        pulse.select(reduceMotion: false)
+        pulse.observeScrollOffset(120)
+        pulse.observeScrollOffset(120.5)
+        #expect(changes == 1 && pulse.isRaised, "A layout notification or half-point jitter must keep the highlight raised")
+        for offset in (0...119).reversed() { pulse.observeScrollOffset(CGFloat(offset)) }
+        #expect(changes == 2 && !pulse.isRaised, "The first scroll after selection must dismiss the highlight only once")
+
+        pulse.select(reduceMotion: true)
+        pulse.dismiss()
+        #expect(changes == 2, "A resting highlight must stay idle with Reduce Motion")
+    }
+
     @Test
     func selectedSidebarShapeOpensEarlyAndReturnsNearTheScroller() {
         let radius: CGFloat = 9
@@ -33,8 +59,29 @@ struct SettingsNavigationTests {
         #expect(SettingsSidebarSelectionStyle.trailingCornerOffset(radius: radius, opening: 1) < -20)
 
         let restingWidth = SettingsSidebarSelectionStyle.restingWidth(viewportWidth: 220, rowWidth: 180)
-        #expect(restingWidth > 180)
-        #expect(220 - restingWidth == 6)
+        #expect(restingWidth == 214)
+        let scrollerWidth = SettingsSidebarSelectionStyle.restingWidth(
+            viewportWidth: 238, rowWidth: 232, scrollerWidth: 13
+        )
+        #expect(scrollerWidth == 219, "The initial selection must leave a six-point gutter before the scroller")
+
+        let scrollerFrame = SettingsSidebarSelectionStyle.selectionFrame(
+            viewportWidth: 238,
+            row: CGRect(x: 0, y: 40, width: 232, height: 38),
+            raised: false,
+            scrollerWidth: 13
+        )
+        #expect(scrollerFrame == CGRect(x: 0, y: 40, width: 219, height: 38))
+
+        let row = CGRect(x: 12, y: 40, width: 180, height: 38)
+        let restingFrame = SettingsSidebarSelectionStyle.selectionFrame(
+            viewportWidth: 220, row: row, raised: false
+        )
+        #expect(restingFrame == CGRect(x: 0, y: 40, width: 214, height: 38))
+        let raisedFrame = SettingsSidebarSelectionStyle.selectionFrame(
+            viewportWidth: 220, row: row, raised: true
+        )
+        #expect(raisedFrame == CGRect(x: 0, y: 40, width: 220, height: 38))
     }
 
     @Test(arguments: [ColorScheme.light, .dark])
@@ -779,6 +826,20 @@ struct SettingsNavigationTests {
         #expect(nearBottom > 1 && nearBottom < atBottomEdge)
         #expect(atBottomEdge < pastBottom)
         #expect(abs(pastBottom - SettingsScrollTopRecede.defaultMaximumScale) < 0.0001)
+    }
+
+    @Test(arguments: [CGFloat(4), 25, 68])
+    func sidebarRowsStartAtFullSizeAndRecedeContinuously(restingMinY: CGFloat) {
+        func scale(at minY: CGFloat) -> CGFloat {
+            SettingsScrollTopRecede.scale(minY: minY, maxY: minY + 38, viewportHeight: 500, topZone: 64, restingMinY: restingMinY)
+        }
+        #expect(scale(at: restingMinY) == 1)
+        #expect(scale(at: restingMinY - 2) > 0.999, "The first scroll must not make the row jump")
+        let start = min(restingMinY, 64)
+        #expect(scale(at: start) == 1)
+        let scales = stride(from: start, through: -SettingsScrollTopRecede.defaultExitMargin, by: -1).map(scale)
+        #expect(zip(scales, scales.dropFirst()).allSatisfy { $0 > $1 })
+        #expect(scales.last == SettingsScrollTopRecede.defaultMinimumScale)
     }
 
     @Test @MainActor

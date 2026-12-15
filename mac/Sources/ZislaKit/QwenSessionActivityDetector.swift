@@ -92,11 +92,11 @@ public final class QwenSessionActivityDetector: AIActivityDetecting {
                cached.transcriptSize == candidate.transcriptSize {
                 task = cached.task
             } else {
-                let next = parseTranscript(
+                guard let next = parseTranscript(
                     candidate: candidate,
                     sidecar: sidecar,
                     cached: cache[candidate.runtimeURL]
-                )
+                ) else { continue }
                 cache[candidate.runtimeURL] = next
                 task = next.task
             }
@@ -228,7 +228,7 @@ public final class QwenSessionActivityDetector: AIActivityDetecting {
         candidate: Candidate,
         sidecar: RuntimeSidecar,
         cached: CachedTask?
-    ) -> CachedTask {
+    ) -> CachedTask? {
         var next: CachedTask
         if let cached,
            cached.runtimeModificationDate == candidate.runtimeModificationDate,
@@ -275,8 +275,7 @@ public final class QwenSessionActivityDetector: AIActivityDetecting {
                 )
             }
         } catch {
-            next.task = nil
-            return next
+            return nil
         }
 
         next.runtimeModificationDate = candidate.runtimeModificationDate

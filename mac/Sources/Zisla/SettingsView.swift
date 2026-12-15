@@ -166,7 +166,8 @@ struct SettingsView: View {
     private var settingsSearchResults: [SettingsSearchItem] {
         SettingsSearchIndex.results(for: input.settingsQuery, settings: settingsStore.settings, locale: locale,
                                     displayCount: activityNoticeDisplays.count,
-                                    displayIDs: activityNoticeDisplays.map(\.persistentID))
+                                    displayIDs: activityNoticeDisplays.map(\.persistentID),
+                                    availableProviders: aiMonitor.availableProviders)
     }
 
     private var searchResultsContent: some View {
@@ -412,50 +413,54 @@ struct SettingsView: View {
 
     private var scheduledCleanupContent: some View {
         VStack(alignment: .leading, spacing: 20) {
-            if settingsStore.settings.systemMonitorEnabled && settingsStore.settings.automaticPowerModeEnabled {
+            if settingsStore.settings.systemMonitorEnabled {
                 settingsGroup("电源模式") {
-                    settingRow(
-                        symbol: "powerplug.fill",
-                        title: "插电默认模式",
-                        detail: ""
-                    ) {
-                        Picker(AppLocalization.string("插电默认模式", locale: locale), selection: Binding(
-                            get: { settingsStore.settings.powerAdapterDefaultMode },
-                            set: { settingsStore.settings.powerAdapterDefaultMode = $0 }
-                        )) {
-                            ForEach(BatteryPowerMode.allCases, id: \.rawValue) { mode in
-                                AppLocalizedText(mode.menuTitle).tag(mode)
+                    featureToggle("自动切换电源模式", detail: "", symbol: "bolt.fill", keyPath: \.automaticPowerModeEnabled)
+                    if settingsStore.settings.automaticPowerModeEnabled {
+                        rowDivider
+                        settingRow(
+                            symbol: "powerplug.fill",
+                            title: "插电默认模式",
+                            detail: ""
+                        ) {
+                            Picker(AppLocalization.string("插电默认模式", locale: locale), selection: Binding(
+                                get: { settingsStore.settings.powerAdapterDefaultMode },
+                                set: { settingsStore.settings.powerAdapterDefaultMode = $0 }
+                            )) {
+                                ForEach(BatteryPowerMode.allCases, id: \.rawValue) { mode in
+                                    AppLocalizedText(mode.menuTitle).tag(mode)
+                                }
                             }
+                            .labelsHidden()
+                            .settingsGlassMenuPicker()
+                            .keepsIntrinsicWidth()
                         }
-                        .labelsHidden()
-                        .settingsGlassMenuPicker()
-                        .keepsIntrinsicWidth()
-                    }
-                    rowDivider
-                    settingRow(
-                        symbol: "battery.100percent",
-                        title: "脱电默认模式",
-                        detail: ""
-                    ) {
-                        Picker(AppLocalization.string("脱电默认模式", locale: locale), selection: Binding(
-                            get: { settingsStore.settings.batteryDefaultMode },
-                            set: { settingsStore.settings.batteryDefaultMode = $0 }
-                        )) {
-                            ForEach(BatteryPowerMode.allCases, id: \.rawValue) { mode in
-                                AppLocalizedText(mode.menuTitle).tag(mode)
+                        rowDivider
+                        settingRow(
+                            symbol: "battery.100percent",
+                            title: "脱电默认模式",
+                            detail: ""
+                        ) {
+                            Picker(AppLocalization.string("脱电默认模式", locale: locale), selection: Binding(
+                                get: { settingsStore.settings.batteryDefaultMode },
+                                set: { settingsStore.settings.batteryDefaultMode = $0 }
+                            )) {
+                                ForEach(BatteryPowerMode.allCases, id: \.rawValue) { mode in
+                                    AppLocalizedText(mode.menuTitle).tag(mode)
+                                }
                             }
+                            .labelsHidden()
+                            .settingsGlassMenuPicker()
+                            .keepsIntrinsicWidth()
                         }
-                        .labelsHidden()
-                        .settingsGlassMenuPicker()
-                        .keepsIntrinsicWidth()
+                        rowDivider
+                        featureToggle(
+                            "20%及以下固定省电",
+                            detail: "电量不高于20%时保持省电，插电也不切换；超过20%后恢复对应默认模式",
+                            symbol: "battery.25percent",
+                            keyPath: \.lowBatteryPowerModeEnabled
+                        )
                     }
-                    rowDivider
-                    featureToggle(
-                        "20%及以下固定省电",
-                        detail: "电量不高于20%时保持省电，插电也不切换；超过20%后恢复对应默认模式",
-                        symbol: "battery.25percent",
-                        keyPath: \.lowBatteryPowerModeEnabled
-                    )
                 }
             }
             settingsGroup("清理") {
@@ -1314,11 +1319,8 @@ struct SettingsView: View {
                             }
                             .disabled(powerAssertions.isChangingDisplayAwake)
                         }
-                    } else {
-                        featureToggle("限时亮屏防休眠", detail: "", symbol: "timer", keyPath: \.timedIdleSleepPreventionEnabled, isNested: true)
-                            .disabled(!settingsStore.settings.toolboxEnabled)
+                        rowDivider
                     }
-                    rowDivider
                     featureToggle("随记", detail: "Markdown 随手记，可发送到系统备忘录", symbol: "note.text", keyPath: \.quickNotesEnabled)
                     rowDivider
                     featureToggle("PDF 工具", detail: "", symbol: "doc.text.fill", keyPath: \.pdfToolsEnabled)
@@ -1328,15 +1330,6 @@ struct SettingsView: View {
                     featureToggle("音频工具", detail: "", symbol: "waveform.circle.fill", keyPath: \.audioToolsEnabled)
                     rowDivider
                     featureToggle("系统状态与清理", detail: "监控系统资源与电池，并安全清理缓存和日志", symbol: "gauge.with.dots.needle.67percent", keyPath: \.systemMonitorEnabled)
-                    rowDivider
-                    featureToggle(
-                        "自动切换电源模式",
-                        detail: "",
-                        symbol: "bolt.fill",
-                        keyPath: \.automaticPowerModeEnabled,
-                        isNested: true
-                    )
-                    .disabled(!model.settingsStore.settings.systemMonitorEnabled)
                     rowDivider
                     featureToggle("键盘音效", detail: "全局播放键盘音效并记录输入统计", symbol: "keyboard.badge.ellipsis", keyPath: \.keyboardEnabled)
                     rowDivider
@@ -1883,29 +1876,45 @@ struct SettingsView: View {
         }
     }
 
+    private func aiSettingsDisclosure<Content: View>(_ title: String, @ViewBuilder content: @escaping () -> Content) -> some View {
+        DisclosureGroup(content: content) {
+            AppLocalizedText(title)
+                .settingsScrollTopRecede(anchor: .leading)
+        }
+        .disclosureGroupStyle(AISettingsDisclosureStyle())
+        .padding(.leading, 30).padding(.trailing, 4).padding(.vertical, 10)
+        .settingsSearchAnchor(SettingsSearchAnchor.group(AppLocalization.string(title, locale: locale)))
+        .disabled(!settingsStore.settings.aiProgressEnabled)
+    }
+
     private var aiAccountBalanceSettings: some View {
-        let websites = AIAccountBalanceWebsite.selected(for: settingsStore.settings.aiAccountBalanceMonitoredProviders.intersection(aiMonitor.availableProviders),
-                                                        qoderRegions: settingsStore.settings.aiAccountBalanceQoderRegions,
-                                                        geminiSources: settingsStore.settings.aiAccountBalanceMonitoredGeminiSources)
+        let websites = AIAccountBalanceWebsite.selected(for: aiMonitor.availableProviders,
+                                                        qoderRegions: Set(AIAccountBalanceQoderRegion.allCases))
         return settingsGroup("AI 进度与用量") {
-            DisclosureGroup(AppLocalization.text("活动与用量监控")) {
-                ForEach(AIProvider.allCases.filter { aiMonitor.availableProviders.contains($0) }, id: \.self) { provider in
-                    Toggle(AIAccountBalanceCatalog.providerName(provider), isOn: Binding(
-                        get: { settingsStore.settings.aiMonitoredProviders.contains(provider) },
-                        set: { enabled in
-                            if enabled {
-                                settingsStore.settings.aiMonitoredProviders.insert(provider)
-                            } else {
-                                settingsStore.settings.aiMonitoredProviders.remove(provider)
-                            }
+            aiSettingsDisclosure("活动与用量监控") {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 20)], alignment: .leading, spacing: 0) {
+                    ForEach(AIProvider.allCases.filter { aiMonitor.availableProviders.contains($0) }, id: \.self) { provider in
+                        HStack {
+                            Text(AIAccountBalanceCatalog.providerName(provider))
+                            Spacer(minLength: 12)
+                            Toggle(AIAccountBalanceCatalog.providerName(provider), isOn: Binding(
+                                get: { settingsStore.settings.aiMonitoredProviders.contains(provider) },
+                                set: { enabled in
+                                    if enabled {
+                                        settingsStore.settings.aiMonitoredProviders.insert(provider)
+                                    } else {
+                                        settingsStore.settings.aiMonitoredProviders.remove(provider)
+                                    }
+                                }
+                            ))
+                            .labelsHidden()
+                            .toggleStyle(.switch)
                         }
-                    ))
-                    .toggleStyle(.switch)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .settingsScrollTopRecede()
+                    }
                 }
             }
-            .padding(.leading, 30).padding(.trailing, 4).padding(.vertical, 10)
-            .settingsSearchAnchor(SettingsSearchAnchor.group(AppLocalization.string("活动与用量监控", locale: locale)))
-            .disabled(!settingsStore.settings.aiProgressEnabled)
             rowDivider
             featureToggle("低额度提醒", detail: "", symbol: "gauge.with.dots.needle.67percent", keyPath: \.aiAccountBalanceNoticeEnabled)
                 .disabled(!model.settingsStore.settings.aiProgressEnabled
@@ -1927,7 +1936,7 @@ struct SettingsView: View {
                         || !model.settingsStore.settings.sideNoticesEnabled)
             }
             rowDivider
-            DisclosureGroup(AppLocalization.text("各供应商额度")) {
+            aiSettingsDisclosure("各供应商额度") {
                 ForEach(AIProvider.allCases.filter { aiMonitor.availableProviders.contains($0) }, id: \.self) { provider in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 14) {
@@ -1940,26 +1949,14 @@ struct SettingsView: View {
                             }
                             Toggle(AppLocalization.text("监控额度"), isOn: balanceProviderBinding(provider, monitored: true))
                                 .toggleStyle(.switch).fixedSize()
-                                .disabled(!AIAccountBalanceCatalog.supportsBalanceQuery(provider))
+                                .disabled(!aiMonitor.canQueryAccountBalance(provider))
                             Toggle(AppLocalization.text("展示额度"), isOn: balanceProviderBinding(provider, monitored: false))
                                 .toggleStyle(.switch).fixedSize()
-                                .disabled(!AIAccountBalanceCatalog.supportsBalanceQuery(provider))
+                                .disabled(!aiMonitor.canQueryAccountBalance(provider))
                         }
+                        .settingsScrollTopRecede()
                         if provider == .coder {
-                            ForEach(AIAccountBalanceQoderRegion.allCases, id: \.self) { region in
-                                Toggle(isOn: Self.qoderRegionBinding(region, settings: $settingsStore.settings)) {
-                                    if settingsStore.settings.aiAccountBalanceMonitoredProviders.contains(.coder)
-                                        && settingsStore.settings.aiAccountBalanceQoderRegions.contains(region) {
-                                        AIAccountBalanceProviderStatus(monitor: model.aiMonitor, provider: .coder,
-                                                                       language: model.languageStore.language, qoderRegion: region)
-                                    } else {
-                                        AppLocalizedText(region.title)
-                                    }
-                                }
-                                .toggleStyle(GlassCheckboxStyle())
-                                .disabled(!settingsStore.settings.aiAccountBalanceMonitoredProviders.contains(.coder))
-                                .padding(.leading, 16)
-                            }
+                            Self.qoderRegionRow(settings: $settingsStore.settings, monitor: aiMonitor, language: model.languageStore.language)
                         }
                         if provider == .antigravity {
                             ForEach(AIAccountBalanceAntigravityGroup.allCases, id: \.self) { group in
@@ -1967,14 +1964,18 @@ struct SettingsView: View {
                                     AIAccountBalanceProviderStatus(monitor: model.aiMonitor, provider: .antigravity,
                                                                    language: model.languageStore.language, antigravityGroup: group)
                                     Toggle(AppLocalization.text("监控额度"), isOn: Self.antigravityGroupBinding(group, monitored: true,
-                                                                                                            settings: $settingsStore.settings))
+                                                                                                            settings: $settingsStore.settings,
+                                                                                                            isAvailable: aiMonitor.canQueryAccountBalance(.antigravity)))
                                         .toggleStyle(.switch).fixedSize()
                                     Toggle(AppLocalization.text("展示额度"), isOn: Self.antigravityGroupBinding(group, monitored: false,
-                                                                                                            settings: $settingsStore.settings))
+                                                                                                            settings: $settingsStore.settings,
+                                                                                                            isAvailable: aiMonitor.canQueryAccountBalance(.antigravity)))
                                         .toggleStyle(.switch).fixedSize()
                                 }
                                 .disabled(!settingsStore.settings.aiAccountBalanceMonitoredProviders.contains(.antigravity))
+                                .disabled(!aiMonitor.canQueryAccountBalance(.antigravity))
                                 .padding(.leading, 16)
+                                .settingsScrollTopRecede()
                             }
                         }
                         if provider == .gemini {
@@ -1983,39 +1984,39 @@ struct SettingsView: View {
                                     AIAccountBalanceProviderStatus(monitor: model.aiMonitor, provider: .gemini,
                                                                    language: model.languageStore.language, geminiSource: source)
                                     Toggle(AppLocalization.text("监控额度"), isOn: Self.geminiSourceBinding(source, monitored: true,
-                                                                                                        settings: $settingsStore.settings))
+                                                                                                        settings: $settingsStore.settings,
+                                                                                                        isAvailable: aiMonitor.canQueryAccountBalance(.gemini, geminiSource: source)))
                                         .toggleStyle(.switch).fixedSize()
                                     Toggle(AppLocalization.text("展示额度"), isOn: Self.geminiSourceBinding(source, monitored: false,
-                                                                                                        settings: $settingsStore.settings))
+                                                                                                        settings: $settingsStore.settings,
+                                                                                                        isAvailable: aiMonitor.canQueryAccountBalance(.gemini, geminiSource: source)))
                                         .toggleStyle(.switch).fixedSize()
                                 }
                                 .disabled(!settingsStore.settings.aiAccountBalanceMonitoredProviders.contains(.gemini))
+                                .disabled(!aiMonitor.canQueryAccountBalance(.gemini, geminiSource: source))
                                 .padding(.leading, 16)
+                                .settingsScrollTopRecede()
                             }
                         }
                     }
                     .font(.system(size: 11)).padding(.vertical, 4)
                 }
             }
-            .padding(.leading, 30).padding(.trailing, 4).padding(.vertical, 10)
-            .settingsSearchAnchor(SettingsSearchAnchor.group(AppLocalization.string("各供应商额度", locale: locale)))
-            .disabled(!model.settingsStore.settings.aiProgressEnabled)
             if !websites.isEmpty {
                 rowDivider
-                DisclosureGroup(AppLocalization.text("网站额度凭据")) {
+                aiSettingsDisclosure("网站额度凭据") {
                     AppLocalizedText("打开账户页，在开发者工具的 Network 中复制额度请求的 Cookie 请求头")
                         .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .topLeading)
+                        .settingsScrollTopRecede(anchor: .leading)
                     ForEach(websites) { website in
                         AIAccountBalanceCookieInput(input: model.aiAccountBalanceCookieInputs[website]!, didChange: {
                             model.aiMonitor.refreshAccountBalancesAfterCredentialChange()
+                            Task { await aiMonitor.refreshAccountBalanceCredentials() }
                         })
                     }
                 }
-                .padding(.leading, 30).padding(.trailing, 4).padding(.vertical, 10)
-                .settingsSearchAnchor(SettingsSearchAnchor.group(AppLocalization.string("网站额度凭据", locale: locale)))
-                .disabled(!model.settingsStore.settings.aiProgressEnabled)
             }
             rowDivider
             featureToggle("AI 任务结果扫光", detail: "任务成功时绿色、失败时红色渐变光带从左向右扫过一次", symbol: "arrow.right", keyPath: \.aiTaskResultSweepEnabled)
@@ -2030,6 +2031,20 @@ struct SettingsView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .settingsSearchAnchor(SettingsSearchAnchor.group(AppLocalization.string("用量历史", locale: locale)))
+        }
+        .task(id: settingsStore.settings.aiProgressEnabled) {
+            if settingsStore.settings.aiProgressEnabled { await aiMonitor.refreshAccountBalanceCredentials() }
+        }
+        .onChange(of: aiMonitor.accountBalanceCredentialStatuses) { _, credentials in
+            Self.reconcileBalanceProviders(
+                settings: $settingsStore.settings,
+                installedProviders: aiMonitor.availableProviders,
+                credentials: credentials
+            )
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            aiMonitor.refreshAvailableProviders()
+            if settingsStore.settings.aiProgressEnabled { Task { await aiMonitor.refreshAccountBalanceCredentials() } }
         }
     }
 
@@ -3085,6 +3100,7 @@ struct SettingsView: View {
                     fillsWidth: true,
                     keepsIntrinsicWidth: false,
                     usesLiquidGlass: settingsStore.settings.islandVisualStyle == .transparent,
+                    chromaticLensBounds: { $0 },
                     accessibilityLabel: { AppLocalization.string($0.menuTitle, locale: locale) }
                 ) { mode, _ in
                     appearanceButton(mode)
@@ -3182,7 +3198,7 @@ struct SettingsView: View {
     private func appearanceButton(_ mode: AppearanceMode) -> some View {
         VStack(spacing: 6) {
             SettingsAppearancePreview(mode: mode)
-                .frame(height: 80)
+                .frame(height: SettingsAppearancePreview.previewHeight)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -4045,39 +4061,98 @@ struct SettingsView: View {
 
     /// Keeps monitoring independent of display selection so hiding a row does not silently disable its alerts.
     private func balanceProviderBinding(_ provider: AIProvider, monitored: Bool) -> Binding<Bool> {
+        Self.balanceProviderBinding(provider, monitored: monitored, settings: $settingsStore.settings,
+                                    isAvailable: aiMonitor.canQueryAccountBalance(provider))
+    }
+
+    static func reconcileBalanceProviders(
+        settings: Binding<FeatureSettings>, installedProviders: Set<AIProvider>, credentials: [AIAccountBalance]
+    ) {
+        let blockedStatuses: Set<AIAccountBalanceStatus> = [
+            .notSignedIn, .credentialsUnavailable, .credentialsExpired, .additionalCredentialsRequired, .queryUnsupported,
+        ]
+        let blocked = credentials.filter { blockedStatuses.contains($0.status) }
+        // A single unavailable region or source must not switch off its siblings.
+        let blockedProviders = Set(blocked.flatMap(\.providers)).subtracting(
+            credentials.filter { !blockedStatuses.contains($0.status) }.flatMap(\.providers)
+        )
+        let eligible = installedProviders.subtracting(blockedProviders)
+        var next = settings.wrappedValue
+        next.aiAccountBalanceMonitoredProviders.formIntersection(eligible)
+        next.aiAccountBalanceDisplayedProviders.formIntersection(eligible)
+        next.aiAccountBalanceQoderRegions.subtract(blocked.compactMap(\.qoderRegion))
+        let groups = blocked.filter { $0.providers.contains(.antigravity) }
+            .compactMap { $0.quotaGroup.flatMap(AIAccountBalanceAntigravityGroup.init(rawValue:)) }
+        next.aiAccountBalanceMonitoredAntigravityGroups.subtract(groups)
+        next.aiAccountBalanceDisplayedAntigravityGroups.subtract(groups)
+        let sources = blocked.filter { $0.providers.contains(.gemini) }
+            .compactMap { $0.quotaGroup.flatMap(AIAccountBalanceGeminiSource.init(rawValue:)) }
+        next.aiAccountBalanceMonitoredGeminiSources.subtract(sources)
+        next.aiAccountBalanceDisplayedGeminiSources.subtract(sources)
+        if next != settings.wrappedValue { settings.wrappedValue = next }
+    }
+
+    static func balanceProviderBinding(_ provider: AIProvider, monitored: Bool, settings: Binding<FeatureSettings>,
+                                       isAvailable: Bool) -> Binding<Bool> {
         Binding(get: {
-            let settings = model.settingsStore.settings
-            return (monitored ? settings.aiAccountBalanceMonitoredProviders : settings.aiAccountBalanceDisplayedProviders).contains(provider)
+            let settings = settings.wrappedValue
+            return isAvailable && (monitored ? settings.aiAccountBalanceMonitoredProviders : settings.aiAccountBalanceDisplayedProviders).contains(provider)
         }, set: { enabled in
+            guard !enabled || isAvailable else { return }
             let path: WritableKeyPath<FeatureSettings, Set<AIProvider>> = monitored
                 ? \.aiAccountBalanceMonitoredProviders : \.aiAccountBalanceDisplayedProviders
-            if enabled { model.settingsStore.settings[keyPath: path].insert(provider) }
-            else { model.settingsStore.settings[keyPath: path].remove(provider) }
+            if enabled { settings.wrappedValue[keyPath: path].insert(provider) }
+            else { settings.wrappedValue[keyPath: path].remove(provider) }
         })
     }
 
-    static func qoderRegionBinding(_ region: AIAccountBalanceQoderRegion, settings: Binding<FeatureSettings>) -> Binding<Bool> {
-        Binding(get: { settings.wrappedValue.aiAccountBalanceQoderRegions.contains(region) }, set: { selected in
+    static func qoderRegionRow(settings: Binding<FeatureSettings>, monitor: AIStateMonitor, language: AppLanguage) -> some View {
+        let monitored = settings.wrappedValue.aiAccountBalanceMonitoredProviders.contains(.coder)
+        return HStack(spacing: 16) {
+            ForEach(AIAccountBalanceQoderRegion.allCases, id: \.self) { region in
+                let available = monitor.canQueryAccountBalance(.coder, qoderRegion: region)
+                Toggle(isOn: qoderRegionBinding(region, settings: settings, isAvailable: available)) {
+                    if monitored && settings.wrappedValue.aiAccountBalanceQoderRegions.contains(region) {
+                        AIAccountBalanceProviderStatus(monitor: monitor, provider: .coder, language: language, qoderRegion: region)
+                    } else {
+                        AppLocalizedText(region.title)
+                    }
+                }
+                .toggleStyle(GlassCheckboxStyle())
+                .disabled(!monitored || !available)
+            }
+        }
+        .fitsSingleLine()
+        .padding(.leading, 16)
+        .settingsScrollTopRecede(anchor: .leading)
+    }
+
+    static func qoderRegionBinding(_ region: AIAccountBalanceQoderRegion, settings: Binding<FeatureSettings>,
+                                   isAvailable: Bool = true) -> Binding<Bool> {
+        Binding(get: { isAvailable && settings.wrappedValue.aiAccountBalanceQoderRegions.contains(region) }, set: { selected in
+            guard !selected || isAvailable else { return }
             if selected { settings.wrappedValue.aiAccountBalanceQoderRegions.insert(region) }
             else { settings.wrappedValue.aiAccountBalanceQoderRegions.remove(region) }
         })
     }
 
     static func antigravityGroupBinding(_ group: AIAccountBalanceAntigravityGroup, monitored: Bool,
-                                        settings: Binding<FeatureSettings>) -> Binding<Bool> {
+                                        settings: Binding<FeatureSettings>, isAvailable: Bool = true) -> Binding<Bool> {
         let path: WritableKeyPath<FeatureSettings, Set<AIAccountBalanceAntigravityGroup>> = monitored
             ? \.aiAccountBalanceMonitoredAntigravityGroups : \.aiAccountBalanceDisplayedAntigravityGroups
-        return Binding(get: { settings.wrappedValue[keyPath: path].contains(group) }, set: { selected in
+        return Binding(get: { isAvailable && settings.wrappedValue[keyPath: path].contains(group) }, set: { selected in
+            guard !selected || isAvailable else { return }
             if selected { settings.wrappedValue[keyPath: path].insert(group) }
             else { settings.wrappedValue[keyPath: path].remove(group) }
         })
     }
 
     static func geminiSourceBinding(_ source: AIAccountBalanceGeminiSource, monitored: Bool,
-                                    settings: Binding<FeatureSettings>) -> Binding<Bool> {
+                                    settings: Binding<FeatureSettings>, isAvailable: Bool = true) -> Binding<Bool> {
         let path: WritableKeyPath<FeatureSettings, Set<AIAccountBalanceGeminiSource>> = monitored
             ? \.aiAccountBalanceMonitoredGeminiSources : \.aiAccountBalanceDisplayedGeminiSources
-        return Binding(get: { settings.wrappedValue[keyPath: path].contains(source) }, set: { selected in
+        return Binding(get: { isAvailable && settings.wrappedValue[keyPath: path].contains(source) }, set: { selected in
+            guard !selected || isAvailable else { return }
             if selected { settings.wrappedValue[keyPath: path].insert(source) }
             else { settings.wrappedValue[keyPath: path].remove(source) }
         })
@@ -5142,6 +5217,8 @@ private enum ClipboardAssistantMouseTriggerOption: Int, CaseIterable, Identifiab
 }
 
 private struct SettingsAppearancePreview: View {
+    static let previewHeight: CGFloat = 80
+
     let mode: AppearanceMode
 
     var body: some View {
@@ -5153,6 +5230,19 @@ private struct SettingsAppearancePreview: View {
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+struct AISettingsDisclosureStyle: DisclosureGroupStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        // The native disclosure clips its content to the unscaled width. Keep only the header inside it.
+        VStack(alignment: .leading, spacing: 0) {
+            DisclosureGroup(isExpanded: configuration.$isExpanded) {} label: { configuration.label }
+            if configuration.isExpanded {
+                VStack(alignment: .leading) { configuration.content }
+            }
+        }
+        .environment(\.settingsScrollTopRecedeEnabled, true)
     }
 }
 

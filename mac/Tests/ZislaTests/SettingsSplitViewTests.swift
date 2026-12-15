@@ -67,6 +67,47 @@ struct SettingsSplitViewTests {
         }
     }
 
+    @Test(arguments: [false, true])
+    func sidebarFirstScrollScalesGraduallyFromFullWidth(reduceMotion: Bool) async throws {
+        let fixture = Fixture()
+        defer { fixture.close() }
+        fixture.host.rootView = AnyView(ScrollView {
+            VStack(spacing: 0) {
+                Color.clear.frame(height: 25)
+                Color.black.frame(height: 38).settingsScrollTopRecede(topZone: 64, bottomZone: 68)
+                Color.clear.frame(height: 500)
+            }
+            .coordinateSpace(name: SettingsScrollTopRecede.sidebarContentSpace)
+        }
+        .frame(width: 400, height: 200)
+        .background(.white)
+        .environment(\.settingsScrollTopRecedeEnabled, true)
+        .environment(\._accessibilityReduceMotion, reduceMotion))
+        await fixture.layout()
+        let scroll = try #require(fixture.descendants(in: fixture.host.view).compactMap { $0 as? NSScrollView }.first)
+        let bitmap = try #require(scroll.bitmapImageRepForCachingDisplay(in: scroll.bounds))
+        let scale = CGFloat(bitmap.pixelsWide) / scroll.bounds.width
+        let top = -scroll.contentInsets.top
+        for offset: CGFloat in [0, 2, 24, 0] {
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: top + offset))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            await fixture.layout()
+            #expect(scroll.contentView.bounds.minY == top + offset)
+            scroll.cacheDisplay(in: scroll.bounds, to: bitmap)
+            let rowCenter = Int((44 - scroll.contentView.bounds.minY) * scale)
+            let edge = try #require((0..<bitmap.pixelsWide).first { column in
+                guard let color = bitmap.colorAt(x: column, y: rowCenter)?.usingColorSpace(.sRGB) else { return false }
+                return color.alphaComponent > 0.5 && color.redComponent < 0.5
+            })
+            let inset = CGFloat(edge) / scale
+            if offset == 24 && !reduceMotion {
+                #expect(inset > 3, "The first row must still recede as it approaches the top")
+            } else {
+                #expect(inset <= 1, "The first two points of scrolling must not cause a jump, including after returning to the top")
+            }
+        }
+    }
+
     @Test
     func removingSidebarReleasesItsDocumentWidthConstraintAndPendingUpdates() async throws {
         let fixture = Fixture()
@@ -243,15 +284,23 @@ struct SettingsSplitViewTests {
         let split = try fixture.controller()
         let sidebarHost = split.splitViewItems[0].viewController.view
         let scroll = try #require(fixture.descendants(in: sidebarHost).compactMap { $0 as? NSScrollView }.first)
+        let scroller = try #require(scroll.verticalScroller as? ThinScroller)
+        #expect(scroll.scrollerStyle == .legacy)
+        #expect(scroller.knobProportion > 0 && scroller.knobProportion < 1)
+        #expect(!scroller.isHidden && scroller.alphaValue > 0.99,
+                "An overflowing sidebar must show its scrollbar before pointer interaction")
+        let knob = scroller.rect(for: .knob)
+        let hitPoint = scroller.convert(NSPoint(x: knob.midX, y: knob.midY), to: nil)
+        #expect(scroller.testPart(hitPoint) == .knob,
+                "The visible scrollbar must be operable before clicking or scrolling")
         if selection == .keyboardSound {
             let document = try #require(scroll.documentView)
             scroll.contentView.scroll(to: CGPoint(x: 0, y: max(0, document.bounds.height - scroll.contentView.bounds.height)))
             scroll.reflectScrolledClipView(scroll.contentView)
             await fixture.layout()
+            #expect(!scroller.isHidden && scroller.alphaValue > 0.99,
+                    "Scrolling the sidebar must keep its scrollbar visible")
         }
-        let scroller = try #require(scroll.verticalScroller as? ThinScroller)
-        #expect(scroll.scrollerStyle == .overlay)
-        #expect(scroller.knobProportion > 0 && scroller.knobProportion < 1)
         let scrollFrame = scroll.convert(scroll.bounds, to: sidebarHost)
         #expect(abs(sidebarHost.bounds.maxX - scrollFrame.maxX) <= 1,
                 "The sidebar scroll view must flush to the trailing edge without extra gutter whitespace")
@@ -452,6 +501,7 @@ struct SettingsSplitViewTests {
         window.setContentSize(NSSize(width: 960, height: 520))
         let host = NSHostingController(rootView: AnyView(
             GlassScrollTestPage(input: input, settingsStore: settingsStore)
+                .environment(\._accessibilityReduceTransparency, false)
         ))
         window.contentViewController = host
         defer {

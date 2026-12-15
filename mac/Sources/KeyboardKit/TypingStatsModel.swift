@@ -71,6 +71,7 @@ final class TypingStatsModel: ObservableObject {
     let readStatus = TypingStatsReadStatus()
 
     private let persistence: any TypingStatsPersistence
+    private let sleep: @Sendable (Duration) async throws -> Void
     private var pendingCharacters: [PendingCharacterKey: Int64] = [:]
     private var pendingKeyPresses: [PendingKeyPressKey: Int64] = [:]
     private var isRefreshInFlight = false
@@ -89,8 +90,14 @@ final class TypingStatsModel: ObservableObject {
     private var reportRequestID = 0
     private var readGeneration: UInt64 = 0
 
-    init(persistence: any TypingStatsPersistence = TypingStatsStore()) {
+    init(
+        persistence: any TypingStatsPersistence = TypingStatsStore(),
+        sleep: @escaping @Sendable (Duration) async throws -> Void = {
+            try await Task.sleep(for: $0, tolerance: .milliseconds(100))
+        }
+    ) {
         self.persistence = persistence
+        self.sleep = sleep
     }
 
     var onPhysicalKeyDown: (@MainActor (Date) -> Void)?
@@ -155,7 +162,8 @@ final class TypingStatsModel: ObservableObject {
             didRecord = true
         }
 
-        if didRecord { scheduleFlush() }
+        // The active flush drains new input on success and owns the retry delay on failure.
+        if didRecord, !isFlushing { scheduleFlush() }
     }
 
     @discardableResult
@@ -398,9 +406,9 @@ final class TypingStatsModel: ObservableObject {
 
     private func scheduleFlush(after delay: Duration = .milliseconds(750)) {
         guard scheduledFlushTask == nil else { return }
-        scheduledFlushTask = Task { [weak self] in
+        scheduledFlushTask = Task { [weak self, sleep] in
             do {
-                try await Task.sleep(for: delay, tolerance: .milliseconds(100))
+                try await sleep(delay)
             } catch {
                 return
             }

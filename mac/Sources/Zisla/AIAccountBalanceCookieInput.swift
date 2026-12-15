@@ -8,13 +8,11 @@ struct AIAccountBalanceCookieInput: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if input.website == .geminiApp {
-                AppLocalizedText("请在默认浏览器登录 Gemini App 使用的同一 Google 账号")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
             HStack(spacing: 8) {
                 Link(AppLocalization.text(input.website.title), destination: input.website.dashboard)
-                    .frame(width: 100, alignment: .leading)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .medium))
+                    .keepsIntrinsicWidth()
                 SecureField(AppLocalization.text("粘贴网站 Cookie"), text: $input.cookie).textFieldStyle(.roundedBorder)
                     .disabled(input.isSaving)
                 Button(AppLocalization.text("从默认浏览器导入")) { perform(.importBrowser) }.disabled(input.isSaving)
@@ -27,6 +25,7 @@ struct AIAccountBalanceCookieInput: View {
             if let statusKey = input.statusKey { AppLocalizedText(statusKey).foregroundStyle(.secondary) }
         }
         .font(.system(size: 11)).padding(.vertical, 6)
+        .settingsScrollTopRecede()
     }
 
     private func perform(_ action: AIAccountBalanceCookieInputModel.Action) {

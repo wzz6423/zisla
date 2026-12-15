@@ -2,12 +2,14 @@ import Foundation
 import ZislaCore
 
 public protocol AIAccountBalanceDetecting: Sendable {
+    func credentialStatuses(for providers: Set<AIProvider>) async -> [AIAccountBalance]
     func accountBalances(for providers: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>) async throws -> [AIAccountBalance]
     func accountBalances(for providers: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>,
                          geminiSources: Set<AIAccountBalanceGeminiSource>) async throws -> [AIAccountBalance]
 }
 
 public extension AIAccountBalanceDetecting {
+    func credentialStatuses(for providers: Set<AIProvider>) async -> [AIAccountBalance] { [] }
     func accountBalances(for providers: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>,
                          geminiSources: Set<AIAccountBalanceGeminiSource>) async throws -> [AIAccountBalance] {
         try await accountBalances(for: providers, qoderRegions: qoderRegions).filter { $0.matchesGeminiSources(geminiSources) }
@@ -86,6 +88,39 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
 
     deinit { session.invalidateAndCancel() }
 
+    public func credentialStatuses(for providers: Set<AIProvider>) async -> [AIAccountBalance] {
+        var rows: [AIAccountBalance] = []
+        for group in AIAccountBalanceCatalog.queryGroups(for: providers, qoderRegions: Set(AIAccountBalanceQoderRegion.allCases)) {
+            let provider = group.providers[0]
+            let sources: [AIAccountBalanceGeminiSource?] = provider == .gemini ? [.cli, .app] : [nil]
+            for source in sources {
+                var row = AIAccountBalanceCatalog.placeholder(for: group.providers, qoderRegion: group.qoderRegion)
+                row.quotaGroup = source?.rawValue
+                if source == .app { row.status = .additionalCredentialsRequired }
+                guard AIAccountBalanceCatalog.supportsBalanceQuery(provider) else { rows.append(row); continue }
+                do {
+                    let ready: Bool
+                    if source == .app {
+                        ready = try geminiAppCookie().map {
+                            try AIAccountBalanceCookieStore.normalizedCookie($0, website: .geminiApp)
+                        } != nil
+                    } else if provider == .antigravity {
+                        ready = try await antigravityProbe() != nil
+                    } else if provider == .muse {
+                        ready = try await museUsage() != nil
+                    } else {
+                        ready = try credentials(provider, now(), group.qoderRegion ?? .global) != nil
+                    }
+                    if ready { row.status = .available }
+                } catch {
+                    row.status = Self.status(error)
+                }
+                rows.append(row)
+            }
+        }
+        return rows
+    }
+
     /// Queries each selected shared account once with at most three groups in flight and stable result ordering.
     /// Unselected groups never read credentials; provider failures become rows while cancellation propagates.
     public func accountBalances(for providers: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion> = [.global]) async throws -> [AIAccountBalance] {
@@ -137,10 +172,7 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
         if let geminiSource {
             row.quotaGroup = geminiSource.rawValue
             row.id += ":" + geminiSource.rawValue
-            if geminiSource == .app {
-                row.status = .additionalCredentialsRequired
-                row.detailKey = "Gemini App 使用同一账号的网页版额度，请添加网站额度凭据"
-            }
+            if geminiSource == .app { row.status = .additionalCredentialsRequired }
         }
         if provider == .codex, row.providers.count > 1, preferredOpenAIProvider() == .gpt {
             row.providers = [.gpt, .codex]

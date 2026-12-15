@@ -292,8 +292,7 @@ struct SettingsSidebar: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var focusPulse = SettingsSidebarFocusPulse()
-    @State private var hasScrolledSidebar = false
+    @StateObject private var focusPulse = SettingsSidebarFocusPulse()
 
     private struct SelectionBounds: PreferenceKey {
         static var defaultValue: Anchor<CGRect>? { nil }
@@ -324,7 +323,7 @@ struct SettingsSidebar: View {
                                     .blur(radius: raised ? 1.6 : 0)
                                     .opacity(raised ? 0.56 : 1)
                                     .settingsScrollTopRecede(
-                                        topZone: hasScrolledSidebar ? 64 : 0,
+                                        topZone: 64,
                                         bottomZone: 68,
                                         anchor: .leading
                                     )
@@ -337,34 +336,46 @@ struct SettingsSidebar: View {
                 }
                 .padding(.vertical, 4)
                 .padding(.trailing, 6)
+                .coordinateSpace(name: SettingsScrollTopRecede.sidebarContentSpace)
                 .background(
                     SidebarDocumentWidth(scrollersHidden: raised) { offset in
                         focusPulse.observeScrollOffset(offset)
-                        let scrolled = offset > 0.5
-                        if hasScrolledSidebar != scrolled {
-                            hasScrolledSidebar = scrolled
-                        }
                     }
                     .frame(width: 0, height: 0)
                 )
                 .animation(reduceMotion ? nil : .smooth(duration: raised ? 0.18 : 0.36), value: raised)
             }
             .coordinateSpace(name: "settings-sidebar-scroll")
-            .coordinateSpace(name: SettingsScrollTopRecede.coordinateSpaceName)
             .scrollIndicators(.visible)
-            .thinScrollChrome(visibleWhenScrollable: true, scrollerStyle: .overlay, softensEdges: true)
+            .thinScrollChrome(softensEdges: true)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .environment(\.settingsScrollTopRecedeEnabled, true)
             .backgroundPreferenceValue(SelectionBounds.self) { anchor in
-                if raised, let anchor {
+                if let anchor {
                     GeometryReader { geometry in
                         let row = geometry[anchor]
-                        SettingsSidebarSelection(raised: raised, glowColor: selection.iconColor)
-                            .frame(width: geometry.size.width, height: row.height)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .position(x: geometry.size.width / 2, y: row.midY)
-                            .animation(raised ? ZislaMotion.selection : nil, value: selection)
-                            .animation(reduceMotion ? nil : .smooth(duration: raised ? 0.32 : 0.56), value: raised)
+                        let frame = SettingsSidebarSelectionStyle.selectionFrame(
+                            viewportWidth: geometry.size.width,
+                            row: row,
+                            raised: raised,
+                            scrollerWidth: NSScroller.scrollerWidth(for: .mini, scrollerStyle: .legacy)
+                        )
+                        Group {
+                            if raised {
+                                SettingsSidebarSelection(raised: true, glowColor: selection.iconColor)
+                            } else {
+                                SettingsSelectionGlass(
+                                    shape: RoundedRectangle(cornerRadius: 8, style: .continuous),
+                                    showsShadow: false,
+                                    selected: true,
+                                    glowColor: selection.iconColor
+                                )
+                            }
+                        }
+                        .frame(width: frame.width, height: frame.height)
+                        .position(x: frame.midX, y: frame.midY)
+                        .animation(raised ? ZislaMotion.selection : nil, value: selection)
+                        .animation(reduceMotion ? nil : .smooth(duration: raised ? 0.32 : 0.56), value: raised)
                     }
                     .clipped()
                     .allowsHitTesting(false)
@@ -438,20 +449,10 @@ struct SettingsSidebar: View {
         }
         .buttonStyle(PressableStyle(hoverScale: 1.018, pressedScale: 0.965))
         .foregroundStyle(selected ? Color.accentColor : Color.primary)
-        .background {
-            if selected && !focusPulse.isRaised {
-                SettingsSelectionGlass(
-                    shape: RoundedRectangle(cornerRadius: 8, style: .continuous),
-                    showsShadow: false,
-                    selected: true,
-                    glowColor: section.iconColor
-                )
-            }
-        }
         .blur(radius: depth * 2.9)
         .opacity(1 - depth * 0.46)
         .settingsScrollTopRecede(
-            topZone: hasScrolledSidebar ? 64 : 0,
+            topZone: 64,
             bottomZone: 68,
             anchor: .center
         )

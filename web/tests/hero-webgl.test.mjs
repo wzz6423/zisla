@@ -34,6 +34,8 @@ function createPage(t, {
   failedCatalogs = [],
   pageKind = 'home',
   storedLocale,
+  initialScroll = 0,
+  heroHeight = 800,
 } = {}) {
   class Events extends EventTarget {
     listeners = new Map();
@@ -83,16 +85,21 @@ function createPage(t, {
       languageSelect = selectedLocale ? Object.assign(node(), { value: selectedLocale }) : undefined;
     },
   });
-  const hero = Object.assign(node(), { isConnected: true });
+  const hero = Object.assign(node(), {
+    isConnected: true,
+    getBoundingClientRect: () => ({ top: -window.scrollY, bottom: heroHeight - window.scrollY }),
+  });
+  const heroObservers = new Set();
   const header = { getBoundingClientRect: () => ({ height: 82 }) };
   const media = Object.assign(new Events(), { matches: reducedMotion });
+  const pointerMedia = Object.assign(new Events(), { matches: true });
   const frames = new Map();
   let nextFrame = 0;
   let now = 0;
   let reloadCount = 0;
   const localePreferences = new Map(storedLocale ? [[locales.localeStorageKey, storedLocale]] : []);
   const window = Object.assign(new Events(), {
-    innerWidth: 1280, innerHeight: 800, devicePixelRatio: 1, scrollY: 0,
+    innerWidth: 1280, innerHeight: 800, devicePixelRatio: 1, scrollY: initialScroll,
     location: new URL(`https://example.test/zisla/${pageKind === 'help' ? 'help.html' : ''}`),
     localStorage: {
       getItem: (key) => localePreferences.get(key) ?? null,
@@ -101,7 +108,8 @@ function createPage(t, {
     history: {
       replaceState(_state, _title, address) { window.location = new URL(address); },
     },
-    matchMedia: (query) => query.includes('reduced-motion') ? media : Object.assign(new Events(), { matches: false }),
+    matchMedia: (query) => query.includes('reduced-motion') ? media
+      : query.includes('(hover: hover)') ? pointerMedia : Object.assign(new Events(), { matches: false }),
     requestAnimationFrame(callback) { frames.set(++nextFrame, callback); return nextFrame; },
     cancelAnimationFrame: (id) => frames.delete(id),
     scrollTo: ({ top }) => { window.scrollY = top; },
@@ -127,7 +135,11 @@ function createPage(t, {
         element.getContext = () => ({
           createRadialGradient: () => ({ addColorStop() {} }),
           beginPath() {}, arc() {}, fill() {}, drawImage() {},
-          getImageData: () => ({ data: new Uint8ClampedArray(1024 * 1024 * 4) }),
+          getImageData: () => {
+            const data = new Uint8ClampedArray(1024 * 1024 * 4);
+            data[3] = 255;
+            return { data };
+          },
         });
       }
       if (tag === 'img') images.push(element);
@@ -247,7 +259,12 @@ function createPage(t, {
     Math: Object.assign(Object.create(Math), { random: () => 0.5 }),
     requestAnimationFrame: window.requestAnimationFrame,
     cancelAnimationFrame: window.cancelAnimationFrame,
-    IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
+    IntersectionObserver: class {
+      constructor(callback) { this.callback = callback; }
+      observe(target) { if (target === hero) heroObservers.add(this.callback); }
+      unobserve() {}
+      disconnect() { heroObservers.delete(this.callback); }
+    },
     getComputedStyle: () => ({ getPropertyValue: (name) => name === '--particle-color' ? '#fafafa' : '0.5' }),
     console: { error: (...args) => warnings.push(args), warn() {} },
   });
@@ -258,6 +275,7 @@ function createPage(t, {
   t.after(dispose);
   return {
     app, document, window, media, renderers, timers, resources, images, frames, warnings, capability,
+    hero, heroObservers, pointerMedia,
     attempts: () => attempts,
     reloadCount: () => reloadCount,
     selectedLocale: () => languageSelect?.value,
@@ -296,6 +314,14 @@ function createPage(t, {
       for (const [, callback] of pending) callback(now);
     },
     setHidden(value) { document.hidden = value; document.dispatchEvent(new Event('visibilitychange')); },
+    setHeroVisible(...values) {
+      const entries = values.map((isIntersecting) => ({ target: hero, isIntersecting }));
+      for (const callback of heroObservers) callback(entries);
+    },
+    setScroll(value) {
+      window.scrollY = value;
+      window.dispatchEvent(new Event('scroll'));
+    },
     setReducedMotion(value) { media.matches = value; media.dispatchEvent(new Event('change')); },
   };
 }
@@ -723,6 +749,135 @@ test('normal scenes keep a single animation task across hidden and reduced-motio
   page.flushFrame();
   assert.equal(page.frames.size, 1);
   assert.equal(liveResources(page), 5);
+});
+
+test('a fully faded hero skips logo particle updates and buffer uploads', async (t) => {
+  const page = createPage(t, { reducedMotion: false, initialScroll: 800, heroHeight: 1000 });
+  await page.show('en');
+  page.images[0].onload();
+  page.flushFrame();
+
+  const logoParticles = page.renderers[0].renders.at(-1).scene.children
+    .find((child) => child.isPoints && child.geometry.attributes.position.array.length === 3);
+  assert.ok(logoParticles, 'the fixture contains a sampled logo particle');
+  assert.equal(logoParticles.material.opacity, 0);
+  assert.equal(logoParticles.visible, false, 'the renderer skips drawing a transparent logo');
+  assert.equal(logoParticles.position.y, 0, 'a faded logo skips scroll displacement');
+  const initialVersion = logoParticles.geometry.attributes.position.version;
+  page.flushFrame();
+  assert.equal(logoParticles.geometry.attributes.position.version, initialVersion,
+    'an invisible logo does not upload its position buffer');
+
+  page.setScroll(100);
+  page.flushFrame();
+  assert.equal(logoParticles.visible, true);
+  assert.ok(logoParticles.position.y > 0);
+  assert.ok(logoParticles.geometry.attributes.position.version > initialVersion,
+    'visible logo particles resume position updates');
+});
+
+test('a reduced-motion logo loaded while faded is complete when scrolled back into view', async (t) => {
+  const page = createPage(t, { initialScroll: 800, heroHeight: 1000 });
+  await page.show('en');
+  page.images[0].onload();
+  const logo = page.renderers[0].renders.at(-1).scene.children.find((child) => child.geometry.attributes.position.count === 1);
+  const positions = logo.geometry.attributes.position;
+  assert.equal(positions.version, 0);
+  page.setScroll(0);
+  assert.ok(positions.getX(0) > 0 && positions.getY(0) > 0, 'static positions reach the sampled logo without an animation');
+  const version = positions.version;
+  page.setScroll(20);
+  assert.equal(positions.version, version, 'scrolling does not rebuild static geometry');
+  assert.equal(page.frames.size, 0);
+});
+
+test('an offscreen hero cancels rendering and restores its first frame when visible', async (t) => {
+  const page = createPage(t, { reducedMotion: false });
+  await page.show('en');
+  page.images[0].onload();
+  page.flushFrame();
+  const renderer = page.renderers[0];
+  page.setHeroVisible(true);
+  assert.equal(page.frames.size, 1, 'initial observer delivery must not start a second loop');
+  const visibleRenders = renderer.renders.length;
+
+  page.setHeroVisible(true, false);
+  assert.equal(page.frames.size, 0, 'an offscreen hero owns no animation frame');
+  page.flushFrame();
+  page.window.dispatchEvent(new Event('site-theme-change'));
+  page.window.innerWidth = 640;
+  page.window.dispatchEvent(new Event('resize'));
+  page.setHidden(true);
+  page.setHidden(false);
+  assert.equal(renderer.renders.length, visibleRenders, 'offscreen events do not draw the hero');
+  assert.equal(page.frames.size, 0);
+
+  page.setHeroVisible(true);
+  assert.equal(renderer.renders.length, visibleRenders + 1, 're-entry draws immediately without a blank frame');
+  assert.equal(page.frames.size, 1, 'visible motion resumes with one scheduled frame');
+  assert.equal(page.timers[0].delta, 0);
+  const [lateObserver] = page.heroObservers;
+  page.dispose();
+  assert.equal(page.heroObservers.size, 0);
+  lateObserver([{ isIntersecting: true }]);
+  assert.equal(page.frames.size, 0);
+  assert.equal(page.hero.count('pointermove'), 0);
+  assert.equal(page.hero.count('pointerleave'), 0);
+  assert.equal(page.pointerMedia.count('change'), 0);
+});
+
+test('a page opened below the hero waits for both viewport and tab visibility', async (t) => {
+  const page = createPage(t, { reducedMotion: false, initialScroll: 1200 });
+  await page.show('en');
+  page.images[0].onload();
+  page.flushFrame();
+  assert.equal(page.frames.size, 0);
+  const renderer = page.renderers[0];
+  assert.equal(renderer.renders.length, 0);
+  page.setHidden(true);
+  page.setScroll(0);
+  page.setHeroVisible(true);
+  assert.equal(renderer.renders.length, 0);
+  page.setHidden(false);
+  assert.equal(renderer.renders.length, 1);
+  assert.equal(page.frames.size, 1);
+});
+
+test('hero pointer parallax ignores reduced motion and coarse pointers', async (t) => {
+  const page = createPage(t, { reducedMotion: false });
+  await page.show('en');
+  const camera = page.renderers[0].renders.at(-1).camera;
+  const move = (pointerType = 'mouse') => {
+    page.hero.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 1280, clientY: 0, pointerType }));
+    page.flushFrame();
+  };
+  move('touch');
+  assert.equal(camera.position.x, 0, 'touch input on a hybrid device does not tilt the scene');
+  move();
+  assert.ok(camera.position.x > 0 && camera.position.x < 12 && camera.position.y > 0 && camera.position.y < 8,
+    'a fine pointer eases towards a small offset');
+  page.hero.dispatchEvent(new Event('pointerleave'));
+  page.flushFrame();
+  assert.equal(camera.position.x, 0);
+  move();
+  page.setReducedMotion(true);
+  assert.equal(camera.position.x, 0);
+  assert.equal(camera.position.y, 0);
+  move();
+  page.window.dispatchEvent(new Event('resize'));
+  assert.equal(camera.position.x, 0, 'static redraws ignore pointer input during reduced motion');
+  page.setReducedMotion(false);
+  page.flushFrame();
+  assert.equal(camera.position.x, 0, 'pointer input during reduced motion is not replayed');
+  move();
+  page.pointerMedia.matches = false;
+  page.pointerMedia.dispatchEvent(new Event('change'));
+  move();
+  assert.equal(camera.position.x, 0, 'switching to a coarse pointer resets parallax');
+  page.pointerMedia.matches = true;
+  page.pointerMedia.dispatchEvent(new Event('change'));
+  move();
+  assert.ok(camera.position.x > 0, 'a fine pointer can be reconnected');
 });
 
 test('seeded capability failures and browser event churn keep scene resources and tasks bounded', async (t) => {

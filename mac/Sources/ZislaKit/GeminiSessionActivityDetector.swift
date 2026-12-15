@@ -63,7 +63,7 @@ public final class GeminiSessionActivityDetector: AIActivityDetecting {
                cached.size == candidate.size {
                 task = cached.task
             } else {
-                let next = parseSession(candidate, cached: cache[candidate.url])
+                guard let next = parseSession(candidate, cached: cache[candidate.url]) else { continue }
                 cache[candidate.url] = next
                 task = next.task
             }
@@ -125,7 +125,7 @@ public final class GeminiSessionActivityDetector: AIActivityDetecting {
         }.prefix(maxSessionFiles))
     }
 
-    private func parseSession(_ candidate: Candidate, cached: CachedTask?) -> CachedTask {
+    private func parseSession(_ candidate: Candidate, cached: CachedTask?) -> CachedTask? {
         if candidate.url.pathExtension == "jsonl" {
             return parseJSONLSession(candidate, cached: cached)
         }
@@ -145,7 +145,7 @@ public final class GeminiSessionActivityDetector: AIActivityDetecting {
         )
     }
 
-    private func parseJSONLSession(_ candidate: Candidate, cached: CachedTask?) -> CachedTask {
+    private func parseJSONLSession(_ candidate: Candidate, cached: CachedTask?) -> CachedTask? {
         var next: CachedTask
         if let cached,
            let readerState = cached.readerState,
@@ -177,8 +177,7 @@ public final class GeminiSessionActivityDetector: AIActivityDetecting {
                 applyRecord(root, to: &state, fallbackDate: candidate.modificationDate)
             }
         } catch {
-            next.task = nil
-            return next
+            return nil
         }
 
         next.modificationDate = candidate.modificationDate
