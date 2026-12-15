@@ -376,7 +376,7 @@ export const fr: SiteContent = {
         "entry": "Îlot → Presse-papiers ; Réglages → Actions rapides.",
         "steps": [
           "Activez l’historique ou les actions rapides et copiez un texte ou lien d’exemple.",
-          "Ouvrez le presse-papiers, filtrez ou cherchez, puis copiez un élément.",
+          "Ouvrez le presse-papiers, filtrez ou cherchez, puis double-cliquez sur le contenu d’un élément pour le copier.",
           "Copiez une image d’exemple avec du texte lisible, attendez la reconnaissance locale en arrière-plan, puis cherchez un mot de l’image pour retrouver l’original.",
           "Faites un clic droit sur l’image pour reconnaître ou copier son texte ; annulez si nécessaire pendant la reconnaissance. Celle en arrière-plan ne copie pas le texte automatiquement.",
           "Collez dans l’application cible ; pour une nouvelle copie, choisissez une action dans la fenêtre rapide.",
@@ -621,7 +621,8 @@ export const fr: SiteContent = {
       "Le nettoyage ignore les éléments dont l’absence est confirmée et retente une fois un déplacement interrompu vers la corbeille après vérification de sécurité. Les erreurs d’accès restent visibles.",
       "Le nettoyage exclut les éléments protégés contre la suppression, les fichiers de communication tels que les sockets et les dossiers inaccessibles d’autres comptes. L’accès complet au disque ne lève pas ces restrictions. Les dossiers protégés ne sont pas vidés récursivement ; les erreurs d’accès réelles restent visibles.",
       "Si le nettoyage rencontre une erreur d’accès, l’application vérifie l’accès complet au disque avant d’afficher l’assistant d’autorisation. Un accès déjà accordé ne déclenche pas de nouvelle demande ; les erreurs de fichiers restent visibles dans les résultats.",
-      "Quitter enregistre les statistiques de frappe et les activités du bilan quotidien sans attendre un arrêt matériel bloqué du mixeur d’applications. Désactiver le mixage pendant que zisla reste ouvert rétablit toujours la lecture avant la fin de l’opération."
+      "Quitter enregistre les statistiques de frappe et les activités du bilan quotidien sans attendre un arrêt matériel bloqué du mixeur d’applications. Désactiver le mixage pendant que zisla reste ouvert rétablit toujours la lecture avant la fin de l’opération.",
+      "Double-cliquez sur le contenu d’un élément de l’historique du presse-papiers pour le copier ; une coche apparaît brièvement sur sa ligne. Un trackpad Force Touch peut aussi produire un léger retour haptique. Ajouter ou retirer un favori affiche une brève confirmation en haut, même lorsque le dernier favori disparaît. Les notes rapides utilisent la même sélection vitrée mobile que la barre latérale des réglages. Les boutons d’action plats affichent un fond et rétrécissent à l’appui ; les pourcentages non muets du mixeur ont un texte plus contrasté. Les filtres du presse-papiers sont centrés dans la barre de titre. En mode Liquid Glass, leur glissement produit la même réfraction colorée que dans les réglages. La page apparaît lorsque l’îlot se déploie et les changements de module conservent leur glissement et leur fondu. Dans le panneau de la batterie, une douce vague de couleur indique le sens du flux d’énergie. Avec « Réduire les animations », le flux reste fixe, les valeurs continuent de s’actualiser et les boutons conservent leur fond d’appui sans changer de taille. Si la recherche du nom du lieu échoue après la localisation, la météo conserve les coordonnées ; l’annulation arrête toujours la requête."
     ]
   },
   download: {

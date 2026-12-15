@@ -347,9 +347,10 @@ public final class ClipboardHistoryStore: ObservableObject {
         }
     }
 
-    public func setPinned(id: UUID, isPinned: Bool) {
+    @discardableResult
+    public func setPinned(id: UUID, isPinned: Bool) -> Bool {
         guard let index = items.firstIndex(where: { $0.id == id }),
-              items[index].isPinned != isPinned else { return }
+              items[index].isPinned != isPinned else { return false }
         items[index].isPinned = isPinned
         if imageRecognitionStates[id] != nil {
             imageRecognitionPinnedStates[id] = isPinned
@@ -363,6 +364,7 @@ public final class ClipboardHistoryStore: ObservableObject {
             items.remove(at: index)
         }
         schedulePersistence(.upsert(item, capacity: capacity, deduplicatingContent: false))
+        return true
     }
 
     public func remove(id: UUID) {

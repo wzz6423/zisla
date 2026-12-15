@@ -168,6 +168,10 @@ Yükseltmede değiştirilmemiş eski düzenler, önceki Sabitle/Sakla dahil, bir
 
 Aksesuar pilleri, uygulama kataloğu ve takvimler farklı zamanlarda 180 saniyede bir yenilenir. Bakım hatırlatmaları seçilen aralığı, varsayılan 45 dakikayı kullanır ve uyanma ile kilit olaylarına yanıt verir.
 
+### Hareket ve dokunsal geri bildirim
+
+Kopyalamak için pano geçmişindeki öğenin içeriğine çift tıklayın; satırda kısa süreli bir onay işareti görünür. Force Touch izleme dörtgeni de hafif dokunsal geri bildirim verebilir. Favori eklemek veya kaldırmak, son favori kaybolsa bile üstte kısa bir onay gösterir. Hızlı Notlar, Ayarlar kenar çubuğuyla aynı hareketli cam seçimini kullanır. Düz işlem düğmeleri basıldığında arka plan gösterip küçülür; sessize alınmamış mikser yüzdeleri daha belirgin metinle gösterilir. Pano filtreleri başlık çubuğunun ortasındadır. Liquid Glass modunda sürükleme, Ayarlar ile aynı renkli kırılmayı gösterir. Ada genişlerken sayfa doğrudan görünür ve modül değişikliklerinde kayma ile solma efektleri korunur. Pil panelinde yumuşak bir renk dalgası enerji akışının yönünü gösterir. Hareketi Azalt açıkken akış sabit kalır, değerler güncellenir ve düğmeler boyut değiştirmeden basılı arka planını korur. Konum alındıktan sonra yer adı sorgusu başarısız olursa hava durumu koordinatları korur; iptal etmek isteği durdurmaya devam eder.
+
 ## Hızlı başlangıç
 
 Aksi belirtilmedikçe aşağıdaki SwiftPM ve `Scripts/` komutlarını `mac/` dizininden çalıştırın.

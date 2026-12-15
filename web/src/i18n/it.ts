@@ -353,7 +353,7 @@ export const it = createCatalog({
         "entry": "Isola → Appunti; Impostazioni → Azioni rapide.",
         "steps": [
           "Attiva cronologia o azioni rapide e copia un testo o link di esempio.",
-          "Apri gli appunti, filtra o cerca e copia un elemento.",
+          "Apri gli appunti, filtra o cerca, poi fai doppio clic sul contenuto di un elemento per copiarlo.",
           "Copia un’immagine di esempio con testo leggibile, attendi il riconoscimento locale in background e cerca una parola dell’immagine per ritrovare l’originale.",
           "Fai clic destro sull’immagine per riconoscere o copiare il testo; puoi annullare durante il riconoscimento. Il riconoscimento in background non copia automaticamente il testo.",
           "Incolla nell’app di destinazione; per una nuova copia, scegli l’azione successiva nella finestra rapida.",
@@ -598,7 +598,8 @@ export const it = createCatalog({
       "La pulizia ignora gli elementi di cui è confermata l’assenza e ritenta una volta gli spostamenti interrotti nel Cestino dopo i controlli di sicurezza. Gli errori di accesso restano visibili.",
       "La pulizia esclude elementi protetti dalla cancellazione, file di comunicazione come socket e cartelle inaccessibili di altri account. L’accesso completo al disco non elimina queste restrizioni. Le cartelle protette non vengono svuotate ricorsivamente; gli errori di accesso reali restano visibili.",
       "Se la pulizia incontra un errore di accesso, controlla lo stato attuale dell’accesso completo al disco prima di mostrare l’assistente di autorizzazione. Un’autorizzazione già concessa non genera un’altra richiesta; gli errori dei file restano visibili nei risultati.",
-      "All’uscita vengono salvate le statistiche di digitazione e le attività del riepilogo giornaliero senza attendere un arresto hardware bloccato del mixer. Disattivare il mixaggio mentre zisla resta aperto ripristina comunque la riproduzione prima del termine dell’operazione."
+      "All’uscita vengono salvate le statistiche di digitazione e le attività del riepilogo giornaliero senza attendere un arresto hardware bloccato del mixer. Disattivare il mixaggio mentre zisla resta aperto ripristina comunque la riproduzione prima del termine dell’operazione.",
+      "Fai doppio clic sul contenuto di un elemento della cronologia degli appunti per copiarlo; sulla riga appare brevemente un segno di spunta. Un trackpad Force Touch può anche offrire un leggero feedback aptico. Aggiungere o rimuovere un preferito mostra una breve conferma in alto, anche quando scompare l’ultimo preferito. Le note rapide usano la stessa selezione in vetro mobile della barra laterale delle impostazioni. I pulsanti di azione piatti mostrano uno sfondo e si riducono alla pressione; le percentuali del mixer non silenziate hanno un testo più contrastato. I filtri degli appunti sono centrati nella barra del titolo. In modalità Liquid Glass, il trascinamento mostra la stessa rifrazione cromatica delle impostazioni. La pagina appare quando l’isola si espande e i cambi di modulo mantengono lo scorrimento e la dissolvenza. Nel pannello della batteria, una lieve onda di colore indica la direzione del flusso di energia. Con «Riduci movimento», il flusso resta fermo mentre i valori si aggiornano e i pulsanti mantengono lo sfondo di pressione senza cambiare dimensione. Se la ricerca del nome del luogo non riesce dopo la localizzazione, il meteo conserva le coordinate; annullare interrompe comunque la richiesta."
     ]
   },
   download: {

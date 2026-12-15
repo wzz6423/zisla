@@ -919,6 +919,42 @@ test('per-display modes are authored and rendered in every locale', () => {
   assert.match(english.faq.items.multiDisplay.answer, /With one screen.*hidden.*reconnecting restores/);
 });
 
+test('island feedback guidance is translated and matches the native guides', () => {
+  for (const locale of siteLocales) {
+    const note = authoredCatalogs.get(locale).help.preferences.find((text) => text.includes('Force Touch'));
+    assert.ok(note, `${locale}: missing trackpad feedback guidance`);
+    assert.ok(note.includes('Liquid Glass'), `${locale}: missing clipboard glass guidance`);
+    if (locale === 'en') assert.match(note, /checkmark.*Reduce Motion.*power flow/i);
+    else assert.ok(!english.help.preferences.includes(note), `${locale}: untranslated feedback guidance`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(note)), `${locale}: missing help text`);
+    for (const file of ['README.md', 'mac/README.md', 'mac/Docs/architecture.md']) {
+      const path = locale === 'en' ? file : locale === 'zh-Hans' ? file.replace(/\.md$/, '.zh-CN.md') : `docs/locales/${locale}/${file}`;
+      assert.ok(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8').includes(note), `${locale}: ${path}`);
+    }
+  }
+});
+
+test('clipboard copying has an authored double-click instruction in every locale', () => {
+  const doubleClick = new Map([
+    ['en', /double-click/i], ['zh-Hans', /双击/], ['zh-Hant', /按兩下/],
+    ['ar', /انقر مرتين/], ['de', /doppelklicke/i], ['es', /doble clic/i],
+    ['fr', /double-cliquez/i], ['id', /klik dua kali/i], ['it', /doppio clic/i],
+    ['ja', /ダブルクリック/], ['ko', /두 번 클릭/], ['nl', /dubbelklik/i],
+    ['pt-BR', /clique duas vezes/i], ['ru', /дважды щёлкните/i], ['th', /ดับเบิลคลิก/],
+    ['tr', /çift tıklayın/i], ['vi', /nhấp đúp/i],
+  ]);
+  assert.equal(doubleClick.size, siteLocales.length);
+  for (const locale of siteLocales) {
+    const step = authoredCatalogs.get(locale)?.help?.guides?.clipboard?.steps?.[1];
+    assert.equal(step, site.getSiteContent(locale).help.guides.clipboard.steps[1], `${locale}: copy guidance fallback`);
+    assert.match(step, doubleClick.get(locale), `${locale}: missing double-click instruction`);
+    const feedback = authoredCatalogs.get(locale)?.help?.preferences?.find((text) => text.includes('Force Touch'));
+    assert.match(feedback, doubleClick.get(locale), `${locale}: feedback must retain double-click copying`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)), `${locale}: copy guidance is rendered`);
+    if (locale !== 'en') assert.notEqual(step, english.help.guides.clipboard.steps[1], locale);
+  }
+});
+
 test('idle island preference is authored and rendered in every locale', () => {
   const englishPreference = english.help.preferences[0];
   assert.match(englishPreference, /Notifications and Wellbeing.*Show Island When Idle/);

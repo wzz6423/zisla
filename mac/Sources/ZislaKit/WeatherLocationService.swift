@@ -138,10 +138,20 @@ public struct WeatherLocationService: Sendable {
     /// Fetches the current location once and reverse-geocodes it to a region name.
     public func currentLocation() async throws -> GeoLocation {
         let coordinate = try await locationProvider.requestOnce()
-        let places = try await geocoder.reverseGeocode(
-            latitude: coordinate.latitude,
-            longitude: coordinate.longitude
-        )
+        let places: [GeocodedPlace]
+        do {
+            places = try await geocoder.reverseGeocode(
+                latitude: coordinate.latitude,
+                longitude: coordinate.longitude
+            )
+        } catch {
+            if error is CancellationError ||
+                (error as? URLError)?.code == .cancelled {
+                throw CancellationError()
+            }
+            places = []
+        }
+        try Task.checkCancellation()
         let place = places.first
         return GeoLocation(
             latitude: coordinate.latitude,
@@ -199,14 +209,17 @@ final class CLGeocoderPlaceGeocoder: PlaceGeocoding {
         }
     }
 
-    nonisolated private static func resume(
+    nonisolated static func resume(
         _ continuation: CheckedContinuation<[GeocodedPlace], Error>,
         placemarks: [CLPlacemark]?,
         error: Error?
     ) {
         if let error {
             let code = (error as? CLError)?.code
-            if code == .geocodeFoundNoResult || code == .geocodeFoundPartialResult {
+            let nsError = error as NSError
+            if nsError.domain == kCLErrorDomain && nsError.code == CLError.Code.geocodeCanceled.rawValue {
+                continuation.resume(throwing: CancellationError())
+            } else if code == .geocodeFoundNoResult || code == .geocodeFoundPartialResult {
                 continuation.resume(returning: [])
             } else {
                 continuation.resume(

@@ -3,8 +3,23 @@ import ZislaCore
 import ZislaKit
 import SwiftUI
 
+extension DownloadUIState {
+    enum Phase { case idle, preparing, downloading, completed, failed }
+
+    var phase: Phase {
+        switch self {
+        case .idle: .idle
+        case .preparing: .preparing
+        case .downloading: .downloading
+        case .completed: .completed
+        case .failed: .failed
+        }
+    }
+}
+
 struct DownloadModuleView: View {
     @ObservedObject var model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var completionEffectID = UUID()
 
     var body: some View {
@@ -118,8 +133,12 @@ struct DownloadModuleView: View {
                 }
             }
 
+            let phase = model.activeDownloads.isEmpty ? model.downloadState.phase : nil
             downloadStatus
+                .id(phase)
+                .transition(statusTransition)
                 .frame(maxWidth: .infinity, minHeight: 52, maxHeight: 52)
+                .animation(reduceMotion ? nil : ZislaMotion.moduleSwitch, value: phase)
         }
         .frame(height: 170)
         .onAppear { model.refreshDownloadBrowserCookieSources() }
@@ -241,6 +260,10 @@ struct DownloadModuleView: View {
         return parts.joined(separator: " · ")
     }
 
+    private var statusTransition: AnyTransition {
+        reduceMotion ? .identity : .scale(scale: 0.98).combined(with: .opacity)
+    }
+
     @ViewBuilder
     private var downloadStatus: some View {
         if !model.activeDownloads.isEmpty {
@@ -248,9 +271,11 @@ struct DownloadModuleView: View {
                 LazyVStack(alignment: .leading, spacing: 5) {
                     ForEach(model.activeDownloads) { task in
                         downloadTaskRow(task)
+                            .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -3)))
                     }
                 }
                 .padding(.vertical, 1)
+                .animation(reduceMotion ? nil : ZislaMotion.selection, value: model.activeDownloads.map(\.id))
             }
             .thinScrollChrome(softensEdges: true)
         } else if model.isLoadingDownloadFormats {
@@ -284,6 +309,7 @@ struct DownloadModuleView: View {
                     HStack {
                         Text("\(fraction * 100, specifier: "%.1f")%")
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .modifier(IslandReadingMotion(value: fraction))
                         Spacer()
                         Text([speed, eta.isEmpty ? "" : "ETA \(eta)"].filter { !$0.isEmpty }.joined(separator: "  "))
                             .font(.system(size: 9, design: .monospaced))
@@ -291,6 +317,7 @@ struct DownloadModuleView: View {
                     }
                     ProgressView(value: fraction)
                         .tint(Color(red: 0.36, green: 0.82, blue: 0.98))
+                        .animation(reduceMotion ? nil : ZislaMotion.selection, value: fraction)
                 }
             case let .completed(url):
                 HStack {
@@ -353,6 +380,9 @@ struct DownloadModuleView: View {
                     .truncationMode(.middle)
                 Spacer(minLength: 4)
                 downloadTaskSummary(task.state)
+                    .id(task.state.phase)
+                    .transition(statusTransition)
+                    .animation(reduceMotion ? nil : ZislaMotion.moduleSwitch, value: task.state.phase)
                 IconButton(symbol: "xmark", help: AppLocalization.text("取消此下载"), size: .compact) {
                     model.cancelDownload(taskID: task.id)
                 }
@@ -362,6 +392,7 @@ struct DownloadModuleView: View {
             if case let .downloading(fraction, _, _) = task.state {
                 ProgressView(value: fraction)
                     .tint(Color(red: 0.36, green: 0.82, blue: 0.98))
+                    .animation(reduceMotion ? nil : ZislaMotion.selection, value: fraction)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -380,6 +411,7 @@ struct DownloadModuleView: View {
             case let .downloading(fraction, speed, eta):
                 HStack(spacing: 5) {
                     Text("\(fraction * 100, specifier: "%.1f")%")
+                        .modifier(IslandReadingMotion(value: fraction))
                     if !speed.isEmpty { Text(speed) }
                     if !eta.isEmpty { Text("ETA \(eta)") }
                 }

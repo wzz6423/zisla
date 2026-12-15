@@ -353,7 +353,7 @@ export const es = createCatalog({
         "entry": "Isla → Portapapeles; Ajustes → Acciones rápidas.",
         "steps": [
           "Activa el historial o las acciones rápidas y copia un texto o enlace de ejemplo.",
-          "Abre el portapapeles, filtra o busca y pulsa Copiar en un elemento.",
+          "Abre el portapapeles, filtra o busca y haz doble clic en el contenido de un elemento para copiarlo.",
           "Copia una imagen de ejemplo con texto legible, espera el reconocimiento local en segundo plano y busca una palabra de la imagen para encontrar el original.",
           "Haz clic derecho en la imagen para reconocer o copiar su texto; puedes cancelar mientras se reconoce. El reconocimiento en segundo plano no copia el texto automáticamente.",
           "Pega en la aplicación de destino; con una copia nueva, elige la siguiente acción en la ventana rápida.",
@@ -598,7 +598,8 @@ export const es = createCatalog({
       "La limpieza omite elementos cuya ausencia está confirmada y reintenta un traslado interrumpido a la papelera una vez tras las comprobaciones de seguridad. Los errores de acceso siguen visibles.",
       "La limpieza excluye elementos protegidos contra el borrado, archivos de comunicación como sockets y directorios inaccesibles de otras cuentas. El acceso total al disco no elimina estas restricciones. Los directorios protegidos no se vacían recursivamente; los errores de acceso reales siguen visibles.",
       "Si la limpieza encuentra un error de acceso, comprueba el estado actual del acceso total al disco antes de mostrar el asistente de autorización. Un permiso ya concedido no genera otra solicitud; los errores de archivos siguen visibles en los resultados.",
-      "Al salir se guardan las estadísticas de escritura y las actividades del informe diario sin esperar una detención bloqueada del hardware del mezclador. Si se desactiva la mezcla mientras zisla sigue abierto, la reproducción se restaura antes de finalizar la operación."
+      "Al salir se guardan las estadísticas de escritura y las actividades del informe diario sin esperar una detención bloqueada del hardware del mezclador. Si se desactiva la mezcla mientras zisla sigue abierto, la reproducción se restaura antes de finalizar la operación.",
+      "Haz doble clic en el contenido de un elemento del historial del portapapeles para copiarlo; aparece brevemente una marca de verificación en su fila. Un trackpad Force Touch también puede dar una respuesta háptica suave. Añadir o quitar un favorito muestra una breve confirmación arriba, incluso cuando desaparece el último favorito. Notas rápidas usa la misma selección de cristal móvil que la barra lateral de Ajustes. Los botones de acción planos muestran un fondo y se reducen al pulsarlos; los porcentajes de volumen no silenciados del mezclador tienen más contraste. Los filtros del portapapeles están centrados en la barra de título. En el modo Liquid Glass, al arrastrarlos se ve la misma refracción de colores que en Ajustes. La página aparece al expandir la isla y los cambios de módulo conservan el deslizamiento y el fundido. Una suave onda de color indica la dirección del flujo de energía en el panel de la batería. Con «Reducir movimiento», el flujo queda estático mientras se actualizan las lecturas y los botones conservan el fondo de pulsación sin cambiar de tamaño. Si falla la búsqueda del nombre del lugar después de localizarlo, el tiempo conserva las coordenadas; cancelar sigue deteniendo la solicitud."
     ]
   },
   download: {

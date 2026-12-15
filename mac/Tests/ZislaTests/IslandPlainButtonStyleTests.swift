@@ -42,16 +42,25 @@ struct IslandPlainButtonStyleTests {
         #expect(disabled != resting, "Disabled controls must retain their native feedback")
     }
 
-    @Test(arguments: [IslandControlStyle.flat, .skeuomorphic], [false, true])
-    func realPressReachesTheLabelWithoutChangingItsIdentity(style: IslandControlStyle, enabled: Bool) async throws {
+    @Test(arguments: [
+        (IslandControlStyle.flat, true, false), (.flat, true, true), (.flat, false, false), (.flat, false, true),
+        (.skeuomorphic, true, false),
+        (.skeuomorphic, false, false), (.skeuomorphic, true, true),
+    ], [false, true])
+    func realPressReachesTheLabelWithoutChangingItsIdentity(
+        scenario: (style: IslandControlStyle, addsSurface: Bool, reduceMotion: Bool), enabled: Bool
+    ) async throws {
+        let (style, addsSurface, reduceMotion) = scenario
         _ = NSApplication.shared
         let observation = PressObservation()
         let host = NSHostingView(rootView: Button { observation.actions += 1 } label: {
             PressProbe(observation: observation)
                 .frame(width: 80, height: 30)
         }
-        .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
+        .buttonStyle(IslandPlainButtonStyle(addsSurface: addsSurface))
         .environment(\.islandControlStyle, style)
+        .environment(\.colorScheme, .dark)
+        .environment(\._accessibilityReduceMotion, reduceMotion)
         .disabled(!enabled)
         .padding(20)
         .background(.black))
@@ -64,15 +73,94 @@ struct IslandPlainButtonStyleTests {
         defer { window.contentView = nil; window.close() }
         await settle(host)
         let identity = try #require(observation.identity)
+
+        func labelWidth() throws -> CGFloat {
+            host.layoutSubtreeIfNeeded()
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
+            var visiblePixels = 0
+            for x in 0..<bitmap.pixelsWide {
+                let color = try #require(bitmap.colorAt(x: x, y: bitmap.pixelsHigh / 2)?.usingColorSpace(.sRGB))
+                if color.redComponent > 0.35 { visiblePixels += 1 }
+            }
+            return CGFloat(visiblePixels) / scale
+        }
+
+        func sampleWidths(for duration: TimeInterval) throws -> [CGFloat] {
+            let deadline = Date().addingTimeInterval(duration)
+            var widths: [CGFloat] = []
+            while Date() < deadline {
+                widths.append(try labelWidth())
+                RunLoop.main.run(mode: .default, before: min(deadline, Date().addingTimeInterval(1.0 / 120)))
+            }
+            widths.append(try labelWidth())
+            return widths
+        }
+
+        func highlights() throws -> [Bool] {
+            // Both samples are clear of the centered label; the outer sample detects scale.
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            return try [CGFloat(24), 21].map { x in
+                let pixel = Int(x * CGFloat(bitmap.pixelsWide) / host.bounds.width)
+                let color = try #require(bitmap.colorAt(x: pixel, y: bitmap.pixelsHigh / 2)?.usingColorSpace(.sRGB))
+                return color.redComponent > 0.1
+            }
+        }
+
+        if style == .flat { #expect(try highlights() == [false, false]) }
+        let restingWidth = try labelWidth()
         try send(.leftMouseDown, to: window)
+        let pressedWidths = style == .flat ? try sampleWidths(for: 0.28) : []
         await settle(host)
         #expect(observation.pressed == enabled, "ButtonStyle must forward the real pressed state into its label")
         #expect(observation.identity == identity, "Press feedback must not replace stateful labels")
+        if style == .flat {
+            let expected = [enabled, enabled && reduceMotion]
+            let deadline = ContinuousClock.now + .seconds(1)
+            var pixels = try highlights()
+            while pixels != expected, ContinuousClock.now < deadline {
+                await settle(host)
+                pixels = try highlights()
+            }
+            #expect(pixels[0] == enabled, "A press must light the area around the label even with Reduce Motion")
+            #expect(pixels[1] == (enabled && reduceMotion), "Only animated presses should inset the lit edge")
+            let pressedWidth = try #require(pressedWidths.last)
+            if enabled, !reduceMotion {
+                #expect(pressedWidth < restingWidth - 2, "A flat press must visibly scale its label inward")
+                #expect(pressedWidths.contains { $0 < restingWidth - 0.8 && $0 > pressedWidth + 0.8 },
+                        "The flat press must render an intermediate scale frame")
+            } else {
+                #expect(pressedWidths.allSatisfy { abs($0 - restingWidth) <= 1 },
+                        "Disabled and reduced-motion presses must not scale the label")
+            }
+        }
         try send(.leftMouseUp, to: window)
+        let releasedWidths = style == .flat ? try sampleWidths(for: 0.36) : []
         await settle(host)
         #expect(!observation.pressed)
         #expect(observation.actions == (enabled ? 1 : 0), "Disabled buttons must never run their action")
         #expect(observation.identity == identity)
+        if style == .flat {
+            let deadline = ContinuousClock.now + .seconds(1)
+            var pixels = try highlights()
+            while pixels != [false, false], ContinuousClock.now < deadline {
+                await settle(host)
+                pixels = try highlights()
+            }
+            #expect(pixels == [false, false], "Releasing a button must remove the pressed surface")
+            let releasedWidth = try #require(releasedWidths.last)
+            #expect(abs(releasedWidth - restingWidth) <= 1, "Releasing must restore the resting label scale")
+            if enabled, !reduceMotion {
+                let pressedWidth = try #require(pressedWidths.last)
+                #expect(releasedWidths.contains { $0 > pressedWidth + 0.8 && $0 < restingWidth - 0.8 },
+                        "The release must render an intermediate recovery frame")
+            } else {
+                #expect(releasedWidths.allSatisfy { abs($0 - restingWidth) <= 1 },
+                        "Disabled and reduced-motion releases must not scale the label")
+            }
+        }
     }
 
     private var button: some View {
@@ -91,12 +179,6 @@ struct IslandPlainButtonStyleTests {
         let image = try #require(renderer.cgImage)
         return try #require(NSBitmapImageRep(cgImage: image)
             .representation(using: .png, properties: [:]))
-    }
-
-    private func snapshot(_ view: NSView) throws -> Data {
-        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: bitmap)
-        return try #require(bitmap.representation(using: .png, properties: [:]))
     }
 
     private func send(_ type: NSEvent.EventType, to window: NSWindow) throws {
@@ -129,7 +211,7 @@ private struct PressProbe: View {
     @State private var identity = UUID()
 
     var body: some View {
-        Text("Action")
+        Color.white.frame(width: 64, height: 4)
             .onAppear { observation.identity = identity; observation.pressed = pressed }
             .onChange(of: pressed) { _, value in
                 observation.identity = identity

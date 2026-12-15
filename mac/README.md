@@ -165,6 +165,10 @@ Default editor shortcuts follow toolbar order: `Control+1` through `Control+9`, 
 
 On upgrade, untouched legacy layouts, including the previous Pin/Stash layout, move to the defaults above once. If any screenshot shortcut was customized, the existing layout is kept; new actions choose an unused Control combination in the same safe order when their default conflicts. These initial combinations can also be re-recorded.
 
+### Motion and interaction
+
+Double-click the content of a clipboard-history item to copy it; a checkmark briefly appears on that row. A Force Touch trackpad may also provide haptic feedback. Adding or removing a favourite shows a brief confirmation at the top, even when the last favourite disappears. Quick Notes uses the Settings sidebar’s moving glass selection. Flat action buttons show a pressed background and shrink; unmuted mixer percentages use higher-contrast text. Clipboard filters sit in its title bar. In Liquid Glass mode, dragging uses the same chromatic refraction as Settings. Pages appear as the island expands, while module changes keep their slide and fade. A soft wave of color shows the direction of power flow. With Reduce Motion on, the battery power flow stays still while readings update, and flat buttons retain their pressed background without scaling. If a place-name lookup fails after positioning, weather keeps the coordinates; cancelling still stops the request.
+
 ## Quick start
 
 Unless a command says otherwise, run the SwiftPM and `Scripts/` commands below from the `mac/` directory.

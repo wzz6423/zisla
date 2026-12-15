@@ -243,7 +243,7 @@ export const id = createCatalog({
         "entry": "Pulau → Papan klip; Pengaturan → Tindakan cepat.",
         "steps": [
           "Aktifkan riwayat atau tindakan cepat lalu salin teks atau tautan contoh.",
-          "Buka papan klip, saring atau cari, lalu salin item.",
+          "Buka papan klip, saring atau cari, lalu klik dua kali isi item untuk menyalinnya.",
           "Salin gambar contoh dengan teks yang jelas, tunggu pengenalan lokal di latar belakang, lalu cari kata dari gambar untuk menemukan gambar asli.",
           "Klik kanan gambar untuk mengenali atau menyalin teksnya; batalkan saat pengenalan berlangsung jika perlu. Pengenalan di latar belakang tidak menyalin teks otomatis.",
           "Tempel di aplikasi tujuan; untuk salinan baru, pilih langkah berikutnya di jendela tindakan cepat.",
@@ -488,7 +488,8 @@ export const id = createCatalog({
       "Pembersihan melewati item yang dipastikan tidak ada dan mencoba ulang pemindahan ke Sampah yang terinterupsi sekali setelah pemeriksaan keamanan. Kegagalan akses tetap terlihat.",
       "Pembersihan mengecualikan item terlindung dari penghapusan, berkas komunikasi seperti soket, dan direktori tidak dapat diakses milik akun lain. Akses Disk Penuh tidak menghapus batasan ini. Direktori terlindung tidak dikosongkan secara rekursif; kegagalan akses nyata tetap terlihat.",
       "Jika pembersihan menemui kesalahan akses, aplikasi memeriksa status Akses Disk Penuh saat ini sebelum menampilkan asisten izin. Izin yang sudah diberikan tidak memicu permintaan ulang; kesalahan berkas tetap terlihat dalam hasil pembersihan.",
-      "Saat keluar, statistik pengetikan dan aktivitas ringkasan harian disimpan tanpa menunggu penghentian perangkat keras mixer aplikasi yang macet. Menonaktifkan mixer saat zisla tetap terbuka masih memulihkan pemutaran sebelum operasi selesai."
+      "Saat keluar, statistik pengetikan dan aktivitas ringkasan harian disimpan tanpa menunggu penghentian perangkat keras mixer aplikasi yang macet. Menonaktifkan mixer saat zisla tetap terbuka masih memulihkan pemutaran sebelum operasi selesai.",
+      "Klik dua kali isi item riwayat papan klip untuk menyalinnya; tanda centang muncul sesaat pada barisnya. Trackpad Force Touch juga dapat memberi umpan balik haptik ringan. Menambah atau menghapus favorit menampilkan konfirmasi singkat di bagian atas, termasuk saat favorit terakhir menghilang. Catatan Cepat memakai pilihan kaca bergerak yang sama dengan bilah samping Pengaturan. Tombol aksi datar menampilkan latar dan mengecil saat ditekan; persentase volume mixer yang tidak dibisukan memakai teks lebih kontras. Filter papan klip berada di tengah bilah judul. Dalam mode Liquid Glass, menyeretnya menampilkan pembiasan warna yang sama seperti di Pengaturan. Halaman langsung muncul saat pulau diperluas, sedangkan pergantian modul tetap memakai efek geser dan pudar. Gelombang warna lembut pada panel baterai menunjukkan arah aliran daya. Saat Kurangi Gerakan aktif, aliran tetap diam sementara nilai diperbarui, dan tombol tetap menampilkan latar tekan tanpa berubah ukuran. Jika pencarian nama tempat gagal setelah lokasi diperoleh, cuaca mempertahankan koordinat; pembatalan tetap menghentikan permintaan."
     ]
   },
   download: {

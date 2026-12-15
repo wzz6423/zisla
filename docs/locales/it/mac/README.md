@@ -168,6 +168,10 @@ Gli schemi precedenti non modificati, compreso il vecchio Fissa/Conserva, passan
 
 Le batterie degli accessori, il catalogo delle app e i calendari si aggiornano ogni 180 secondi con orari sfalsati. I promemoria seguono l’intervallo scelto, 45 minuti per impostazione predefinita, e reagiscono a riattivazione e blocco.
 
+### Movimento e feedback aptico
+
+Fai doppio clic sul contenuto di un elemento della cronologia degli appunti per copiarlo; sulla riga appare brevemente un segno di spunta. Un trackpad Force Touch può anche offrire un leggero feedback aptico. Aggiungere o rimuovere un preferito mostra una breve conferma in alto, anche quando scompare l’ultimo preferito. Le note rapide usano la stessa selezione in vetro mobile della barra laterale delle impostazioni. I pulsanti di azione piatti mostrano uno sfondo e si riducono alla pressione; le percentuali del mixer non silenziate hanno un testo più contrastato. I filtri degli appunti sono centrati nella barra del titolo. In modalità Liquid Glass, il trascinamento mostra la stessa rifrazione cromatica delle impostazioni. La pagina appare quando l’isola si espande e i cambi di modulo mantengono lo scorrimento e la dissolvenza. Nel pannello della batteria, una lieve onda di colore indica la direzione del flusso di energia. Con «Riduci movimento», il flusso resta fermo mentre i valori si aggiornano e i pulsanti mantengono lo sfondo di pressione senza cambiare dimensione. Se la ricerca del nome del luogo non riesce dopo la localizzazione, il meteo conserva le coordinate; annullare interrompe comunque la richiesta.
+
 ## Avvio rapido
 
 Salvo diversa indicazione, esegui i comandi SwiftPM e `Scripts/` riportati di seguito dalla directory `mac/`.

@@ -487,6 +487,40 @@ struct ShelfDropPresetTests {
         }
     }
 
+    @Test(arguments: [AppLanguage.russian, .arabic], [false, true])
+    func shelfToolbarKeepsNamedActionsInOneRow(language: AppLanguage, compact: Bool) async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let frame = CGRect(x: 0, y: 0, width: compact ? 132 : 420, height: 30)
+        let actions = ShelfBatchActions(canReveal: !compact, onQuickNote: {}, onCopy: {}, onShare: {}, onReveal: {})
+            .frame(width: frame.width, height: frame.height)
+            .environment(\.locale, language.locale)
+            .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight)
+        let host = NSHostingView(rootView: actions)
+        host.sizingOptions = []
+        let panel = FileShelfShakeController.makeWindow(contentView: host, frame: frame)
+        defer { panel.close() }
+        let titles = ["随记", "复制", "分享", "显示"].map { AppLocalization.string($0, language: language) }
+        await settleHost(host) {
+            accessibilityElement(in: accessibilityObjects(host), title: titles[0], role: .button) != nil
+        }
+        let objects = accessibilityObjects(host)
+        var frames: [CGRect] = []
+        for title in titles {
+            let button = try #require(accessibilityElement(in: objects, title: title, role: .button))
+            let object = try #require(button as? NSObject)
+            try #require(object.responds(to: NSSelectorFromString("isAccessibilityEnabled")))
+            #expect(object.value(forKey: "isAccessibilityEnabled") as? Bool == (!compact || title != titles.last))
+            let bounds = host.convert(panel.convertFromScreen(button.accessibilityFrame()), from: nil)
+            #expect(host.bounds.contains(bounds))
+            #expect(bounds.width >= 24 && bounds.height >= 24)
+            #expect(!frames.contains { $0.intersects(bounds) })
+            frames.append(bounds)
+        }
+        #expect(compact ? frames.allSatisfy { $0.width <= 25 } : frames.allSatisfy { $0.width > 25 })
+        #expect(language.isRightToLeft ? frames[0].minX > frames[3].minX : frames[0].minX < frames[3].minX)
+    }
+
     @Test(arguments: [false, true])
     func addButtonAlignsWithThePresetTitleAndPrecedesTheList(hasPreset: Bool) async throws {
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()

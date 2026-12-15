@@ -12,6 +12,8 @@ struct ShelfModuleView: View {
     @State private var searchText = ""
     @State private var selection = FileShelfSelection()
     @Environment(\.islandControlStyle) private var controlStyle
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandHaptic) private var haptic
 
     nonisolated static let categorySelectionCornerRadius: CGFloat = IslandSurfaceGeometry.moduleInnerCornerRadius
 
@@ -35,7 +37,7 @@ struct ShelfModuleView: View {
                 .frame(width: IslandModuleLayout.shelfShareWidth)
                 .onDrop(
                     of: TransferDropDelegate.supportedTypes,
-                    delegate: TransferDropDelegate(isTargeted: $dropState.shareTargeted) {
+                    delegate: TransferDropDelegate(isTargeted: dropState.binding(\.shareTargeted, haptic: haptic)) {
                         model.share($0)
                     }
                 )
@@ -98,66 +100,13 @@ struct ShelfModuleView: View {
                     }
 
                     if !model.shelf.items.isEmpty && !selection.isSelecting {
-                        Button {
-                            model.receiveQuickNoteTransferItems(model.shelfTransferItems(model.shelf.items))
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "note.text")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .skeuomorphicSymbolMotion("note.text")
-                                Text(AppLocalization.text("随记"))
-                                    .font(.system(size: 10, weight: .medium))
-                            }
-                            .skeuomorphicHoverGroup()
-                        }
-                        .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
-                        .help(AppLocalization.text("全部发送到随记"))
-
-                        Button {
-                            model.copyShelfItems(model.shelf.items)
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "doc.on.doc")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .skeuomorphicSymbolMotion("doc.on.doc")
-                                Text(AppLocalization.text("复制"))
-                                    .font(.system(size: 10, weight: .medium))
-                            }
-                            .skeuomorphicHoverGroup()
-                        }
-                        .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
-                        .help(AppLocalization.text("复制全部内容"))
-
-                        Button {
-                            model.share(model.shelfTransferItems(model.shelf.items))
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "square.and.arrow.up")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .skeuomorphicSymbolMotion("square.and.arrow.up")
-                                Text(AppLocalization.text("分享"))
-                                    .font(.system(size: 10, weight: .medium))
-                            }
-                            .skeuomorphicHoverGroup()
-                        }
-                        .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
-                        .help(AppLocalization.text("系统分享"))
-
-                        Button {
-                            revealItems(model.shelf.items)
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "folder")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .skeuomorphicSymbolMotion("folder")
-                                Text(AppLocalization.text("显示"))
-                                    .font(.system(size: 10, weight: .medium))
-                            }
-                            .skeuomorphicHoverGroup()
-                        }
-                        .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
-                        .help(AppLocalization.text("在 Finder 中显示"))
-                        .disabled(!model.shelf.items.contains { $0.text == nil })
+                        ShelfBatchActions(
+                            canReveal: model.shelf.items.contains { $0.text == nil },
+                            onQuickNote: { model.receiveQuickNoteTransferItems(model.shelfTransferItems(model.shelf.items)) },
+                            onCopy: { model.copyShelfItems(model.shelf.items) },
+                            onShare: { model.share(model.shelfTransferItems(model.shelf.items)) },
+                            onReveal: { revealItems(model.shelf.items) }
+                        )
 
                         MechanicalCircularActionButton(
                             flatSymbol: "trash",
@@ -187,9 +136,13 @@ struct ShelfModuleView: View {
 
                 searchBar
 
-                if selection.isSelecting {
-                    selectionBar
+                VStack(spacing: 0) {
+                    if selection.isSelecting {
+                        selectionBar
+                            .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -4)))
+                    }
                 }
+                .animation(reduceMotion ? nil : ZislaMotion.selection, value: selection.isSelecting)
                 if contextActions.isProcessing {
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.mini)
@@ -285,7 +238,7 @@ struct ShelfModuleView: View {
                         .thinScrollChrome(softensEdges: true)
                     }
                 }
-                .shelfDropTarget(isTargeted: $dropState.shelfTargeted) {
+                .shelfDropTarget(isTargeted: dropState.binding(\.shelfTargeted, haptic: haptic)) {
                     model.receiveShelfDropItems($0)
                 }
             }
@@ -294,11 +247,7 @@ struct ShelfModuleView: View {
             }
             .clipShape(Self.shelfShape)
             .overlay {
-                Self.shelfShape
-                    .strokeBorder(
-                        moduleStroke(targeted: dropState.shelfTargeted),
-                        lineWidth: 1
-                    )
+                moduleStroke(shape: Self.shelfShape, targeted: dropState.shelfTargeted)
             }
         }
         .frame(height: IslandModuleLayout.shelfContentHeight)
@@ -592,11 +541,7 @@ struct ShelfModuleView: View {
         }
         .clipShape(Self.shareShoulderShape)
         .overlay {
-            Self.shareShoulderShape
-                .strokeBorder(
-                    moduleStroke(targeted: dropState.shareTargeted),
-                    lineWidth: 1
-                )
+            moduleStroke(shape: Self.shareShoulderShape, targeted: dropState.shareTargeted)
         }
         .help(AppLocalization.text("拖入或粘贴后系统共享"))
     }
@@ -610,16 +555,62 @@ struct ShelfModuleView: View {
     ) -> some View {
         ZStack {
             shape.fill(Color.fillCard)
-
-            if targeted {
-                shape.fill(Color.accentColor.opacity(0.12))
-            }
+            shape.fill(Color.accentColor.opacity(targeted ? 0.12 : 0))
         }
+        .animation(reduceMotion ? nil : ZislaMotion.hover, value: targeted)
         .allowsHitTesting(false)
     }
 
-    private func moduleStroke(targeted: Bool) -> Color {
-        targeted ? .accentColor : .strokeCard
+    private func moduleStroke(shape: UnevenRoundedRectangle, targeted: Bool) -> some View {
+        shape.strokeBorder(targeted ? Color.accentColor : .strokeCard, lineWidth: 1)
+            .animation(reduceMotion ? nil : ZislaMotion.hover, value: targeted)
+    }
+}
+
+struct ShelfBatchActions: View {
+    let canReveal: Bool
+    let onQuickNote: () -> Void
+    let onCopy: () -> Void
+    let onShare: () -> Void
+    let onReveal: () -> Void
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            buttons(compact: false)
+            buttons(compact: true)
+        }
+        .buttonStyle(IslandPlainButtonStyle(addsSurface: true))
+    }
+
+    private func buttons(compact: Bool) -> some View {
+        HStack(spacing: 8) {
+            button("随记", symbol: "note.text", help: "全部发送到随记", compact: compact, action: onQuickNote)
+            button("复制", symbol: "doc.on.doc", help: "复制全部内容", compact: compact, action: onCopy)
+            button("分享", symbol: "square.and.arrow.up", help: "系统分享", compact: compact, action: onShare)
+            button("显示", symbol: "folder", help: "在 Finder 中显示", compact: compact, action: onReveal)
+                .disabled(!canReveal)
+        }
+        .fixedSize()
+    }
+
+    private func button(_ title: String, symbol: String, help: String, compact: Bool, action: @escaping () -> Void) -> some View {
+        let label = AppLocalization.string(title, locale: locale)
+        return Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 11, weight: .medium))
+                    .skeuomorphicSymbolMotion(symbol)
+                if !compact {
+                    Text(label).font(.system(size: 10, weight: .medium))
+                }
+            }
+            .frame(minWidth: 24, minHeight: 24)
+            .contentShape(Rectangle())
+            .skeuomorphicHoverGroup()
+        }
+        .accessibilityLabel(label)
+        .help(AppLocalization.string(help, locale: locale))
     }
 }
 
@@ -956,9 +947,20 @@ struct ShelfItemView: View {
 }
 
 @MainActor
-private final class FileDropState: ObservableObject {
+final class FileDropState: ObservableObject {
     @Published var shareTargeted = false
     @Published var shelfTargeted = false
+
+    func binding(
+        _ target: ReferenceWritableKeyPath<FileDropState, Bool>,
+        haptic: @escaping @MainActor (NSHapticFeedbackManager.FeedbackPattern) -> Void
+    ) -> Binding<Bool> {
+        Binding(get: { self[keyPath: target] }, set: { entered in
+            guard self[keyPath: target] != entered else { return }
+            self[keyPath: target] = entered
+            if entered { haptic(.alignment) }
+        })
+    }
 }
 
 @MainActor

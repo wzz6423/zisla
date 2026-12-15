@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import ZislaCore
 import ZislaKit
@@ -45,6 +46,31 @@ enum ZislaMotion {
     static let islandRecycleSettleDelay: Duration = .milliseconds(340)
     static let islandBubble: Animation = .easeInOut(duration: 0.38)
     static let islandBubbleSettleDelay: Duration = .milliseconds(440)
+}
+
+private struct IslandHapticKey: EnvironmentKey {
+    static let defaultValue: @MainActor @Sendable (NSHapticFeedbackManager.FeedbackPattern) -> Void = { pattern in
+        NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .now)
+    }
+}
+
+extension EnvironmentValues {
+    var islandHaptic: @MainActor (NSHapticFeedbackManager.FeedbackPattern) -> Void {
+        get { self[IslandHapticKey.self] }
+        set { self[IslandHapticKey.self] = newValue }
+    }
+}
+
+struct IslandReadingMotion<Value: Equatable>: ViewModifier {
+    let value: Value
+    var countsDown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .contentTransition(reduceMotion ? .identity : .numericText(countsDown: countsDown))
+            .animation(reduceMotion ? nil : ZislaMotion.hover, value: value)
+    }
 }
 
 // MARK: - Pressable button style
@@ -132,10 +158,16 @@ struct DeferredMount<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isMounted = false
     private let animation: Animation?
+    private let entryOffset: CGFloat
     private let content: () -> Content
 
-    init(animation: Animation? = nil, @ViewBuilder content: @escaping () -> Content) {
+    init(
+        animation: Animation? = nil,
+        entryOffset: CGFloat = 0,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
         self.animation = animation
+        self.entryOffset = entryOffset
         self.content = content
     }
 
@@ -143,7 +175,7 @@ struct DeferredMount<Content: View>: View {
     var body: some View {
         Group {
             if isMounted {
-                content().transition(.opacity)
+                content().transition(contentTransition)
             } else {
                 Color.clear
                     .allowsHitTesting(false)
@@ -157,10 +189,15 @@ struct DeferredMount<Content: View>: View {
         }
     }
 
+    private var contentTransition: AnyTransition {
+        guard !reduceMotion, entryOffset != 0 else { return .opacity }
+        return .asymmetric(insertion: .offset(x: entryOffset).combined(with: .opacity), removal: .opacity)
+    }
+
     @MainActor
     private func mountIfNeeded() {
         guard !Task.isCancelled, !isMounted else { return }
-        let mountAnimation = reduceMotion ? nil : animation
+        let mountAnimation = reduceMotion || entryOffset == 0 ? nil : animation
         var transaction = Transaction(animation: mountAnimation)
         transaction.disablesAnimations = mountAnimation == nil
         withTransaction(transaction) {
@@ -356,6 +393,7 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
     var usesGlassSelection = true
     var optionAccessibilityIdentifier: ((Option) -> String)? = nil
     @Environment(\.islandVisualStyle) private var visualStyle
+    @Environment(\.islandHaptic) private var haptic
 
     init(
         selection: Binding<Option>,
@@ -393,7 +431,8 @@ struct IslandOutlinedPicker<Option: Hashable>: View {
             usesGlassSelection: usesGlassSelection,
             usesLiquidGlass: visualStyle == .transparent,
             accessibilityLabel: title,
-            optionAccessibilityIdentifier: optionAccessibilityIdentifier
+            optionAccessibilityIdentifier: optionAccessibilityIdentifier,
+            onDragSelectionChange: { haptic(.alignment) }
         ) { option, isActive in
             HStack(spacing: 4) {
                 if let symbol {

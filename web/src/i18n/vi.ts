@@ -243,7 +243,7 @@ export const vi = createCatalog({
         "entry": "Đảo → Bảng nhớ tạm; Cài đặt → Thao tác nhanh.",
         "steps": [
           "Bật lịch sử hoặc thao tác nhanh rồi sao chép văn bản hay liên kết mẫu.",
-          "Mở bảng nhớ tạm, lọc hoặc tìm kiếm rồi sao chép mục.",
+          "Mở bảng nhớ tạm, lọc hoặc tìm kiếm rồi nhấp đúp vào nội dung của mục để sao chép.",
           "Sao chép ảnh mẫu có chữ rõ, chờ nhận dạng cục bộ trong nền rồi tìm một từ trong ảnh để tìm lại ảnh gốc.",
           "Nhấp chuột phải vào ảnh để nhận dạng hoặc sao chép chữ; có thể hủy khi đang nhận dạng. Nhận dạng trong nền không tự sao chép chữ.",
           "Dán vào ứng dụng đích; với nội dung mới sao chép, chọn bước tiếp theo trong cửa sổ nhanh.",
@@ -488,7 +488,8 @@ export const vi = createCatalog({
       "Dọn dẹp bỏ qua mục đã xác nhận không còn và thử lại một lần thao tác chuyển vào Thùng rác bị ngắt sau kiểm tra an toàn. Lỗi truy cập vẫn được hiển thị.",
       "Dọn dẹp loại trừ mục được bảo vệ khỏi xóa, tệp liên lạc như socket và thư mục không thể truy cập của tài khoản khác. Quyền truy cập toàn bộ ổ đĩa không gỡ các hạn chế này. Không làm rỗng đệ quy thư mục được bảo vệ; lỗi truy cập thực tế vẫn hiển thị.",
       "Nếu quá trình dọn dẹp gặp lỗi truy cập, ứng dụng kiểm tra trạng thái Quyền truy cập toàn bộ ổ đĩa hiện tại trước khi hiển thị trợ lý cấp quyền. Quyền đã cấp sẽ không bị yêu cầu lại; lỗi tệp vẫn xuất hiện trong kết quả dọn dẹp.",
-      "Trước khi thoát, ứng dụng lưu số liệu gõ phím và hoạt động bản tin hằng ngày mà không chờ thao tác dừng phần cứng bộ trộn bị kẹt. Tắt bộ trộn khi zisla vẫn mở vẫn khôi phục phát âm thanh trước khi kết thúc thao tác."
+      "Trước khi thoát, ứng dụng lưu số liệu gõ phím và hoạt động bản tin hằng ngày mà không chờ thao tác dừng phần cứng bộ trộn bị kẹt. Tắt bộ trộn khi zisla vẫn mở vẫn khôi phục phát âm thanh trước khi kết thúc thao tác.",
+      "Nhấp đúp vào nội dung của một mục trong lịch sử bảng nhớ tạm để sao chép; dấu kiểm hiện nhanh trên dòng đó. Bàn di chuột Force Touch cũng có thể tạo phản hồi xúc giác nhẹ. Thêm hoặc bỏ yêu thích sẽ hiện xác nhận ngắn ở phía trên, kể cả khi mục yêu thích cuối cùng biến mất. Ghi chú nhanh dùng hiệu ứng chọn kính di chuyển giống thanh bên Cài đặt. Nút thao tác phẳng hiện nền và thu nhỏ khi nhấn; phần trăm âm lượng không tắt tiếng trong bộ trộn dùng chữ có độ tương phản cao hơn. Bộ lọc bảng nhớ tạm nằm giữa thanh tiêu đề. Trong chế độ Liquid Glass, thao tác kéo có hiệu ứng khúc xạ màu giống Cài đặt. Trang hiện ngay khi đảo mở rộng, còn chuyển mô-đun vẫn giữ hiệu ứng trượt và mờ dần. Trên bảng pin, dải màu chuyển động nhẹ nhàng theo hướng truyền điện. Khi bật Giảm chuyển động, dòng đứng yên nhưng số liệu vẫn cập nhật và nút giữ nền nhấn mà không đổi kích thước. Nếu tra tên địa điểm thất bại sau khi lấy vị trí, thời tiết giữ tọa độ; hủy vẫn dừng yêu cầu."
     ]
   },
   download: {

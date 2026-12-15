@@ -44,6 +44,7 @@ private struct ThinScrollChromeConfigurator: NSViewRepresentable {
 final class ThinScrollChromeHost: NSView {
     private weak var configuredScrollView: NSScrollView?
     private var styleObservation: NSKeyValueObservation?
+    private var scrollerObservations: [NSKeyValueObservation] = []
     private var pendingApply = false
     private var visibleWhenScrollable: Bool
     private var scrollerStyle: NSScroller.Style
@@ -85,6 +86,7 @@ final class ThinScrollChromeHost: NSView {
     private func invalidateCachedScrollView() {
         configuredScrollView = nil
         styleObservation = nil
+        scrollerObservations.removeAll()
     }
 
     func updateConfiguration(
@@ -137,11 +139,17 @@ final class ThinScrollChromeHost: NSView {
         styleObservation = scrollView.observe(\.scrollerStyle) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.scheduleApply() }
         }
+        scrollerObservations = [\NSScrollView.verticalScroller?.controlSize, \.horizontalScroller?.controlSize].map { keyPath in
+            scrollView.observe(keyPath) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.scheduleApply() }
+            }
+        }
         configuredScrollView = scrollView
     }
 
     private func isThinScroller(_ scroller: NSScroller?) -> Bool {
-        scroller == nil || scroller is ThinScroller
+        guard let scroller else { return true }
+        return scroller is ThinScroller && scroller.controlSize == .mini
     }
 
     private func hasMatchingEdgeBlur(on scrollView: NSScrollView) -> Bool {
@@ -263,19 +271,21 @@ public enum ThinScrollChrome {
         }
         scrollView.scrollerKnobStyle = .default
 
-        if scrollView.verticalScroller != nil, !(scrollView.verticalScroller is ThinScroller) {
-            let scroller = ThinScroller()
-            scroller.controlSize = .mini
-            scrollView.verticalScroller = scroller
+        var replacedScroller = false
+        for keyPath in [\NSScrollView.verticalScroller, \.horizontalScroller] {
+            guard let current = scrollView[keyPath: keyPath] else { continue }
+            if current is ThinScroller {
+                current.controlSize = .mini
+            } else {
+                let scroller = ThinScroller()
+                scroller.controlSize = .mini
+                scrollView[keyPath: keyPath] = scroller
+                replacedScroller = true
+            }
         }
-        if scrollView.horizontalScroller != nil, !(scrollView.horizontalScroller is ThinScroller) {
-            let scroller = ThinScroller()
-            scroller.controlSize = .mini
-            scrollView.horizontalScroller = scroller
+        if replacedScroller {
+            scrollView.reflectScrolledClipView(scrollView.contentView)
         }
-
-        scrollView.verticalScroller?.controlSize = .mini
-        scrollView.horizontalScroller?.controlSize = .mini
         if softensEdges {
             ScrollEdgeBlur.install(on: scrollView)
         } else {

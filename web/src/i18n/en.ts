@@ -354,7 +354,7 @@ export const en: SiteContent = {
         "entry": "Island → Clipboard; Settings → Quick Actions.",
         "steps": [
           "Enable clipboard history or Quick Actions in Settings, then copy a sample link or text.",
-          "Open Clipboard, filter or search, and click Copy on an item.",
+          "Open Clipboard, filter or search, then double-click the content of an item to copy it.",
           "Copy a sample image with visible text, wait for background on-device recognition, then search a word from it to find the original image.",
           "Right-click the image to recognize or copy its text; cancel while recognition is running if needed. Background recognition does not copy text automatically.",
           "Paste into the destination app; for a new copy, choose an action in the Quick Actions popup.",
@@ -599,7 +599,8 @@ export const en: SiteContent = {
       "Cleanup skips confirmed missing items and retries an interrupted Trash move once after safety checks. Access failures remain visible.",
       "Cleanup excludes deletion-protected items, communication files such as sockets, and inaccessible directories owned by another account. Full Disk Access does not remove these restrictions. Protected directories are not emptied recursively; actual access failures remain visible.",
       "If cleanup encounters an access error, it checks the current Full Disk Access status before showing the authorization helper. An existing grant does not trigger another request; file errors remain visible in cleanup results.",
-      "Quit saves typing statistics and Daily Briefing activity before closing, without waiting for a blocked application-mixer hardware stop. Turning off mixing while zisla stays open still restores playback before returning."
+      "Quit saves typing statistics and Daily Briefing activity before closing, without waiting for a blocked application-mixer hardware stop. Turning off mixing while zisla stays open still restores playback before returning.",
+      "Double-click the content of a clipboard-history item to copy it; a checkmark briefly appears on that row. A Force Touch trackpad may also provide haptic feedback. Adding or removing a favourite shows a brief confirmation at the top, even when the last favourite disappears. Quick Notes uses the Settings sidebar’s moving glass selection. Flat action buttons show a pressed background and shrink; unmuted mixer percentages use higher-contrast text. Clipboard filters sit in its title bar. In Liquid Glass mode, dragging uses the same chromatic refraction as Settings. Pages appear as the island expands, while module changes keep their slide and fade. A soft wave of color shows the direction of power flow. With Reduce Motion on, the battery power flow stays still while readings update, and flat buttons retain their pressed background without scaling. If a place-name lookup fails after positioning, weather keeps the coordinates; cancelling still stops the request."
     ]
   },
   download: {

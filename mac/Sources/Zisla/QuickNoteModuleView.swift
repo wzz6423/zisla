@@ -17,6 +17,7 @@ struct QuickNoteModuleView: View {
     @State private var draftLoadGeneration = 0
     @State private var editorCommand: RichNoteEditorCommand?
     @State private var isTransferTarget = false
+    @State private var hoveredNoteID: String?
 
     private var service: QuickNotesService { model.quickNotes }
 
@@ -122,7 +123,7 @@ struct QuickNoteModuleView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(note.title.isEmpty ? AppLocalization.text("无标题") : note.title)
                         .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(selected ? Color.primary : Color.primary.opacity(0.86))
+                        .foregroundStyle(selected ? Color.accentColor : Color.primary.opacity(0.86))
                         .lineLimit(2)
                     HStack(spacing: 3) {
                         if note.isPasswordProtected {
@@ -145,13 +146,17 @@ struct QuickNoteModuleView: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
             .background {
-                if selected {
-                    SelectionGlassBackground(cornerRadius: 7)
+                if !selected && hoveredNoteID == note.id {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.fillControl)
                 }
             }
             .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(.plain)
+        .onHover { hovering in
+            if hovering { hoveredNoteID = note.id }
+            else if hoveredNoteID == note.id { hoveredNoteID = nil }
+        }
         .contextMenu {
             if model.settingsStore.settings.desktopPinsEnabled, !service.isBuiltInWelcomeNote(id: note.id) {
                 Button(AppLocalization.text("固定到桌面")) { model.desktopPins.pin(.quickNote(note.id)) }
@@ -338,14 +343,33 @@ struct QuickNoteModuleView: View {
 
 struct QuickNoteListView<Row: View>: View {
     @ObservedObject var service: QuickNotesService
+    var selectionAnimation = ZislaMotion.selection
     let row: (NotesAppBridge.NoteSummary, Int?) -> Row
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var focusPulse = SettingsSidebarFocusPulse()
+
+    private struct SelectionBounds: PreferenceKey {
+        static var defaultValue: Anchor<CGRect>? { nil }
+        static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+            value = nextValue() ?? value
+        }
+    }
 
     var body: some View {
+        let selection = service.selectedID
+        let raised = focusPulse.isRaised && !reduceMotion
+        let focusedIndex: Int? = if !raised {
+            nil
+        } else if service.isBuiltInWelcomeNoteSelected {
+            -1
+        } else {
+            service.regularNotes.firstIndex { $0.id == selection }
+        }
         ScrollViewReader { proxy in
             ScrollView(.vertical) {
                 LazyVStack(spacing: 0) {
                     if let welcomeNote = service.welcomeNote {
-                        row(welcomeNote, nil)
+                        listRow(welcomeNote, index: -1, focusedIndex: focusedIndex)
                             .id(welcomeNote.id)
                     }
                     if service.welcomeNote != nil && !service.regularNotes.isEmpty {
@@ -354,31 +378,68 @@ struct QuickNoteListView<Row: View>: View {
                             .padding(.vertical, 3)
                     }
                     ForEach(Array(service.regularNotes.enumerated()), id: \.element.id) { index, note in
-                        Group {
-                            if index < 9 {
-                                row(note, index + 1)
-                                    .keyboardShortcut(
-                                        KeyEquivalent(Character(String(index + 1))),
-                                        modifiers: .command
-                                    )
-                            } else {
-                                row(note, nil)
-                            }
-                        }
+                        listRow(note, index: index, focusedIndex: focusedIndex)
                     }
                 }
+                .padding(.trailing, 6)
+                .background(
+                    SidebarDocumentWidth(scrollersHidden: raised) { offset in
+                        focusPulse.observeScrollOffset(offset)
+                    }
+                    .frame(width: 0, height: 0)
+                )
+                .animation(reduceMotion ? nil : .smooth(duration: raised ? 0.18 : 0.36), value: raised)
             }
             .scrollIndicators(.visible)
-            .thinScrollChrome(softensEdges: true)
-            .onChange(of: service.selectedID) { _, selectedID in
-                if let selectedID {
-                    proxy.scrollTo(selectedID)
+            .thinScrollChrome(scrollerStyle: .overlay, softensEdges: true)
+            .backgroundPreferenceValue(SelectionBounds.self) { anchor in
+                // Keep the same glass mounted through the first lift and subsequent row changes.
+                if let anchor {
+                    GeometryReader { geometry in
+                        let bounds = geometry[anchor]
+                        SettingsSidebarSelection(raised: raised, glowColor: .accentColor)
+                            .frame(width: raised ? geometry.size.width : bounds.width, height: bounds.height)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .animation(reduceMotion ? nil : .smooth(duration: raised ? 0.32 : 0.56), value: raised)
+                            .position(x: geometry.size.width / 2, y: bounds.midY)
+                            .animation(reduceMotion ? nil : selectionAnimation, value: selection)
+                    }
+                    .clipped()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 }
+            }
+            .onAppear { focusPulse.observeScrollOffset(0) }
+            .onChange(of: selection) { previousID, selectedID in
+                if previousID != nil, selectedID != nil {
+                    focusPulse.select(reduceMotion: reduceMotion)
+                } else {
+                    focusPulse.dismiss()
+                }
+                if let selectedID { proxy.scrollTo(selectedID) }
             }
         }
         .background {
             QuickNoteNavigationShortcuts(service: service)
         }
+    }
+
+    private func listRow(_ note: NotesAppBridge.NoteSummary, index: Int, focusedIndex: Int?) -> some View {
+        let selected = note.id == service.selectedID
+        let depth = focusedIndex.map { min(1, CGFloat(abs(index - $0)) / 4) } ?? 0
+        return Group {
+            if (0..<9).contains(index) {
+                row(note, index + 1)
+                    .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+            } else {
+                row(note, nil)
+            }
+        }
+        .blur(radius: depth * 2.9)
+        .opacity(1 - depth * 0.46)
+        .animation(selected || reduceMotion ? nil : ZislaMotion.selection, value: selected)
+        .anchorPreference(key: SelectionBounds.self, value: .bounds) { selected ? $0 : nil }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

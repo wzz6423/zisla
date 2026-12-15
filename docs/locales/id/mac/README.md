@@ -168,6 +168,10 @@ Saat peningkatan, tata letak lama yang belum diubah, termasuk Pin/Stash sebelumn
 
 Baterai aksesori, katalog aplikasi, dan kalender diperbarui setiap 180 detik dengan jadwal berselang. Pengingat mengikuti interval pilihan, 45 menit secara bawaan, dan merespons peristiwa bangun serta penguncian.
 
+### Gerakan dan umpan balik haptik
+
+Klik dua kali isi item riwayat papan klip untuk menyalinnya; tanda centang muncul sesaat pada barisnya. Trackpad Force Touch juga dapat memberi umpan balik haptik ringan. Menambah atau menghapus favorit menampilkan konfirmasi singkat di bagian atas, termasuk saat favorit terakhir menghilang. Catatan Cepat memakai pilihan kaca bergerak yang sama dengan bilah samping Pengaturan. Tombol aksi datar menampilkan latar dan mengecil saat ditekan; persentase volume mixer yang tidak dibisukan memakai teks lebih kontras. Filter papan klip berada di tengah bilah judul. Dalam mode Liquid Glass, menyeretnya menampilkan pembiasan warna yang sama seperti di Pengaturan. Halaman langsung muncul saat pulau diperluas, sedangkan pergantian modul tetap memakai efek geser dan pudar. Gelombang warna lembut pada panel baterai menunjukkan arah aliran daya. Saat Kurangi Gerakan aktif, aliran tetap diam sementara nilai diperbarui, dan tombol tetap menampilkan latar tekan tanpa berubah ukuran. Jika pencarian nama tempat gagal setelah lokasi diperoleh, cuaca mempertahankan koordinat; pembatalan tetap menghentikan permintaan.
+
 ## Mulai cepat
 
 Kecuali disebutkan lain, jalankan perintah SwiftPM dan `Scripts/` di bawah dari direktori `mac/`.

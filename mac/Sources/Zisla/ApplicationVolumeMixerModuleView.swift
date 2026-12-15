@@ -8,6 +8,7 @@ struct ApplicationVolumeMixerModuleView: View {
     var controls: SystemAVControls
     @ObservedObject var settingsStore: FeatureSettingsStore
     @Environment(\.islandControlStyle) private var controlStyle
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollView {
@@ -17,6 +18,7 @@ struct ApplicationVolumeMixerModuleView: View {
                     AppLocalizedText("应用音量")
                         .font(.system(size: 12, weight: .semibold))
                     applicationControls
+                        .animation(reduceMotion ? nil : ZislaMotion.selection, value: service.applications.map(\.id))
                 }
             }
             .padding(12)
@@ -59,6 +61,7 @@ struct ApplicationVolumeMixerModuleView: View {
             } else {
                 ForEach(service.applications) { application in
                     applicationRow(application)
+                        .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -4)))
                 }
             }
         }
@@ -84,7 +87,7 @@ struct ApplicationVolumeMixerModuleView: View {
             Text(application.name)
                 .font(.system(size: 12, weight: .medium))
                 .lineLimit(1)
-                .frame(width: 100, alignment: .leading)
+                .frame(width: 88, alignment: .leading)
                 .help(application.name)
             if let statusKey = Self.controlStatus(for: application, errorMessage: service.errorMessage) {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -104,13 +107,28 @@ struct ApplicationVolumeMixerModuleView: View {
                     service.setVolume($0, for: application.id)
                 }
                 .frame(minWidth: 50)
+            } else {
+                Slider(
+                    value: Binding(
+                        get: { application.volume },
+                        set: { service.setVolume($0, for: application.id) }
+                    ),
+                    in: 0...1,
+                    step: 0.01
+                )
+                .accessibilityLabel(AppLocalization.text("%@ 的音量", application.name))
+                .accessibilityValue(application.volume.formatted(.percent.precision(.fractionLength(0))))
+                .frame(minWidth: 50)
+            }
 
-                Text(application.volume, format: .percent.precision(.fractionLength(0)))
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(application.isMuted ? .tertiary : .secondary)
-                    .frame(width: 36, alignment: .trailing)
-                    .accessibilityHidden(true)
+            Text(application.volume, format: .percent.precision(.fractionLength(0)))
+                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .foregroundStyle(application.isMuted ? .secondary : .primary)
+                .frame(width: 36, alignment: .trailing)
+                .modifier(IslandReadingMotion(value: (application.volume * 100).rounded()))
+                .accessibilityHidden(true)
 
+            if controlStyle == .skeuomorphic {
                 MechanicalMuteButton(
                     isMuted: application.isMuted,
                     mutedSymbol: "speaker.slash.fill",
@@ -126,18 +144,6 @@ struct ApplicationVolumeMixerModuleView: View {
                     service.toggleMute(for: application.id)
                 }
             } else {
-                Slider(
-                    value: Binding(
-                        get: { application.volume },
-                        set: { service.setVolume($0, for: application.id) }
-                    ),
-                    in: 0...1,
-                    step: 0.01
-                )
-                .accessibilityLabel(AppLocalization.text("%@ 的音量", application.name))
-                .accessibilityValue(application.volume.formatted(.percent.precision(.fractionLength(0))))
-                .frame(minWidth: 50)
-
                 Button {
                     service.toggleMute(for: application.id)
                 } label: {

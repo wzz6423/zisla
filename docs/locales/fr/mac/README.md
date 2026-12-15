@@ -168,6 +168,10 @@ Lors d'une mise à niveau, les anciennes dispositions non modifiées, dont celle
 
 Les batteries d’accessoires, le catalogue d’applications et les calendriers s’actualisent toutes les 180 secondes à des moments décalés. Les rappels suivent l’intervalle choisi, 45 minutes par défaut, et réagissent au réveil et au verrouillage.
 
+### Mouvement et retour haptique
+
+Double-cliquez sur le contenu d’un élément de l’historique du presse-papiers pour le copier ; une coche apparaît brièvement sur sa ligne. Un trackpad Force Touch peut aussi produire un léger retour haptique. Ajouter ou retirer un favori affiche une brève confirmation en haut, même lorsque le dernier favori disparaît. Les notes rapides utilisent la même sélection vitrée mobile que la barre latérale des réglages. Les boutons d’action plats affichent un fond et rétrécissent à l’appui ; les pourcentages non muets du mixeur ont un texte plus contrasté. Les filtres du presse-papiers sont centrés dans la barre de titre. En mode Liquid Glass, leur glissement produit la même réfraction colorée que dans les réglages. La page apparaît lorsque l’îlot se déploie et les changements de module conservent leur glissement et leur fondu. Dans le panneau de la batterie, une douce vague de couleur indique le sens du flux d’énergie. Avec « Réduire les animations », le flux reste fixe, les valeurs continuent de s’actualiser et les boutons conservent leur fond d’appui sans changer de taille. Si la recherche du nom du lieu échoue après la localisation, la météo conserve les coordonnées ; l’annulation arrête toujours la requête.
+
 ## Démarrage rapide
 
 Sauf indication contraire, exécutez les commandes SwiftPM et `Scripts/` ci-dessous depuis le répertoire `mac/`.

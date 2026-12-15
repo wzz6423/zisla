@@ -244,7 +244,7 @@ export const tr = createCatalog({
         "entry": "Ada → Pano; Ayarlar → Hızlı işlemler.",
         "steps": [
           "Geçmişi veya hızlı işlemleri açıp örnek metin ya da bağlantı kopyalayın.",
-          "Panoyu açın, süzün veya arayın ve bir öğeyi kopyalayın.",
+          "Panoyu açın, süzün veya arayın, ardından kopyalamak için öğenin içeriğine çift tıklayın.",
           "Okunaklı metin içeren örnek bir resmi kopyalayın, cihazda arka plan tanımasını bekleyin ve asıl resmi bulmak için içindeki bir sözcüğü arayın.",
           "Metni tanımak veya kopyalamak için resme sağ tıklayın; tanıma sürerken iptal edebilirsiniz. Arka plan tanıması metni otomatik kopyalamaz.",
           "Hedef uygulamaya yapıştırın; yeni kopyada hızlı işlem penceresinden sonraki adımı seçin.",
@@ -489,7 +489,8 @@ export const tr = createCatalog({
       "Temizlik, yokluğu doğrulanan öğeleri atlar ve kesintiye uğrayan Çöp Kutusu taşımasını güvenlik denetimlerinden sonra bir kez yineler. Erişim hataları görünür kalır.",
       "Temizlik, silmeye karşı korunan öğeleri, soket gibi iletişim dosyalarını ve başka hesapların erişilemeyen dizinlerini dışlar. Tam Disk Erişimi bu kısıtlamaları kaldırmaz. Korunan dizinler özyinelemeli olarak boşaltılmaz; gerçek erişim hataları görünür kalır.",
       "Temizlik sırasında erişim hatası oluşursa yetkilendirme yardımcısını göstermeden önce mevcut Tam Disk Erişimi durumunu kontrol eder. Verilmiş bir izin yeniden istenmez; dosya hataları temizlik sonuçlarında görünür kalır.",
-      "Çıkışta yazma istatistikleri ve Günlük Özet etkinlikleri kaydedilir; uygulama mikserinin takılan donanım durdurması beklenmez. zisla açıkken miksajı kapatmak, işlem dönmeden önce oynatmayı geri yüklemeye devam eder."
+      "Çıkışta yazma istatistikleri ve Günlük Özet etkinlikleri kaydedilir; uygulama mikserinin takılan donanım durdurması beklenmez. zisla açıkken miksajı kapatmak, işlem dönmeden önce oynatmayı geri yüklemeye devam eder.",
+      "Kopyalamak için pano geçmişindeki öğenin içeriğine çift tıklayın; satırda kısa süreli bir onay işareti görünür. Force Touch izleme dörtgeni de hafif dokunsal geri bildirim verebilir. Favori eklemek veya kaldırmak, son favori kaybolsa bile üstte kısa bir onay gösterir. Hızlı Notlar, Ayarlar kenar çubuğuyla aynı hareketli cam seçimini kullanır. Düz işlem düğmeleri basıldığında arka plan gösterip küçülür; sessize alınmamış mikser yüzdeleri daha belirgin metinle gösterilir. Pano filtreleri başlık çubuğunun ortasındadır. Liquid Glass modunda sürükleme, Ayarlar ile aynı renkli kırılmayı gösterir. Ada genişlerken sayfa doğrudan görünür ve modül değişikliklerinde kayma ile solma efektleri korunur. Pil panelinde yumuşak bir renk dalgası enerji akışının yönünü gösterir. Hareketi Azalt açıkken akış sabit kalır, değerler güncellenir ve düğmeler boyut değiştirmeden basılı arka planını korur. Konum alındıktan sonra yer adı sorgusu başarısız olursa hava durumu koordinatları korur; iptal etmek isteği durdurmaya devam eder."
     ]
   },
   download: {

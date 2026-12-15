@@ -371,7 +371,7 @@ export const de: SiteContent = {
         "entry": "Insel → Zwischenablage; Einstellungen → Schnellaktionen.",
         "steps": [
           "Aktiviere Verlauf oder Schnellaktionen und kopiere einen Beispieltext oder Link.",
-          "Öffne die Zwischenablage, filtere oder suche und kopiere einen Eintrag.",
+          "Öffne die Zwischenablage, filtere oder suche und doppelklicke auf den Inhalt eines Eintrags, um ihn zu kopieren.",
           "Kopiere ein Beispielbild mit lesbarem Text, warte auf die lokale Erkennung im Hintergrund und suche dann nach einem Wort, um das Originalbild zu finden.",
           "Klicke mit der rechten Maustaste auf das Bild, um Text zu erkennen oder zu kopieren; laufende Erkennung kannst du abbrechen. Die Hintergrund-Erkennung kopiert den Text nicht automatisch.",
           "Füge ihn in der Ziel-App ein. Bei einer neuen Kopie kannst du im Aktionsfenster den nächsten Schritt wählen.",
@@ -616,7 +616,8 @@ export const de: SiteContent = {
       "Die Bereinigung überspringt nachweislich fehlende Elemente und wiederholt unterbrochene Papierkorbvorgänge einmal nach Sicherheitsprüfungen. Zugriffsfehler bleiben sichtbar.",
       "Die Bereinigung schließt löschgeschützte Elemente, Kommunikationsdateien wie Sockets und unzugängliche Verzeichnisse anderer Konten aus. Festplattenvollzugriff hebt diese Einschränkungen nicht auf. Geschützte Verzeichnisse werden nicht rekursiv geleert; tatsächliche Zugriffsfehler bleiben sichtbar.",
       "Bei einem Zugriffsfehler während der Bereinigung wird der aktuelle Festplattenvollzugriff geprüft, bevor der Berechtigungsassistent erscheint. Eine vorhandene Freigabe löst keine erneute Anfrage aus; Dateifehler bleiben im Bereinigungsergebnis sichtbar.",
-      "Beim Beenden werden Tippstatistiken und Aktivitäten des Tagesberichts gespeichert, ohne auf einen blockierten Hardware-Stopp des App-Mixers zu warten. Wird das Mixing bei laufendem zisla ausgeschaltet, wird die Wiedergabe weiterhin vor der Rückkehr wiederhergestellt."
+      "Beim Beenden werden Tippstatistiken und Aktivitäten des Tagesberichts gespeichert, ohne auf einen blockierten Hardware-Stopp des App-Mixers zu warten. Wird das Mixing bei laufendem zisla ausgeschaltet, wird die Wiedergabe weiterhin vor der Rückkehr wiederhergestellt.",
+      "Doppelklicke auf den Inhalt eines Eintrags im Zwischenablageverlauf, um ihn zu kopieren; in der Zeile erscheint kurz ein Häkchen. Ein Force Touch Trackpad kann zusätzlich leichtes haptisches Feedback geben. Beim Hinzufügen oder Entfernen eines Favoriten erscheint oben eine kurze Bestätigung, auch wenn der letzte Favorit verschwindet. Schnellnotizen nutzt dieselbe bewegliche Glasauswahl wie die Seitenleiste der Einstellungen. Flache Aktionsschaltflächen zeigen beim Drücken einen Hintergrund und werden kleiner; nicht stummgeschaltete Mixer-Prozentwerte haben mehr Textkontrast. Die Zwischenablagefilter stehen mittig in der Titelleiste. Im Modus Liquid Glass zeigt das Ziehen dieselbe farbige Lichtbrechung wie in den Einstellungen. Beim Erweitern der Insel erscheint die Seite direkt, während Modulwechsel ihre Gleit- und Überblendungseffekte behalten. Eine sanfte Farbwelle zeigt die Richtung des Energieflusses in der Batterieansicht. Bei „Bewegung reduzieren“ bleibt der Energiefluss still, die Messwerte werden aktualisiert und flache Schaltflächen behalten den Druckhintergrund ohne Größenänderung. Schlägt nach der Ortung die Suche nach dem Ortsnamen fehl, behält das Wetter die Koordinaten; Abbrechen beendet die Anfrage weiterhin."
     ]
   },
   download: {

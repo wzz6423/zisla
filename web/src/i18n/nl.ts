@@ -340,7 +340,7 @@ export const nl = createCatalog({
         "entry": "Eiland → Klembord; Instellingen → Snelle acties.",
         "steps": [
           "Schakel geschiedenis of snelle acties in en kopieer een voorbeeldtekst of link.",
-          "Open het klembord, filter of zoek en kopieer een item.",
+          "Open het klembord, filter of zoek en dubbelklik op de inhoud van een item om deze te kopiëren.",
           "Kopieer een voorbeeldafbeelding met leesbare tekst, wacht op lokale herkenning op de achtergrond en zoek een woord uit de afbeelding om het origineel terug te vinden.",
           "Klik met rechts op de afbeelding om tekst te herkennen of te kopiëren; je kunt lopende herkenning annuleren. Herkenning op de achtergrond kopieert tekst niet automatisch.",
           "Plak in de doelapp; kies bij een nieuwe kopie de volgende actie in het actievenster.",
@@ -585,7 +585,8 @@ export const nl = createCatalog({
       "Opschoning slaat bevestigde ontbrekende items over en herhaalt een onderbroken prullenmandverplaatsing eenmaal na veiligheidscontroles. Toegangsfouten blijven zichtbaar.",
       "Opschoning sluit tegen verwijderen beschermde items, communicatiebestanden zoals sockets en ontoegankelijke mappen van andere accounts uit. Volledige schijftoegang heft deze beperkingen niet op. Beschermde mappen worden niet recursief geleegd; echte toegangsfouten blijven zichtbaar.",
       "Bij een toegangsfout tijdens het opschonen controleert de app de huidige volledige schijftoegang voordat de machtigingsassistent verschijnt. Bestaande toestemming leidt niet tot een nieuwe aanvraag; bestandsfouten blijven zichtbaar in de resultaten.",
-      "Bij afsluiten worden typestatistieken en activiteiten van het dagoverzicht opgeslagen zonder te wachten op een geblokkeerde hardwarestop van de app-mixer. Mixing uitschakelen terwijl zisla open blijft herstelt de weergave voordat de handeling terugkeert."
+      "Bij afsluiten worden typestatistieken en activiteiten van het dagoverzicht opgeslagen zonder te wachten op een geblokkeerde hardwarestop van de app-mixer. Mixing uitschakelen terwijl zisla open blijft herstelt de weergave voordat de handeling terugkeert.",
+      "Dubbelklik op de inhoud van een item in de klembordgeschiedenis om deze te kopiëren; er verschijnt kort een vinkje op de rij. Een Force Touch-trackpad kan ook lichte haptische feedback geven. Een favoriet toevoegen of verwijderen toont bovenaan kort een bevestiging, ook als de laatste favoriet verdwijnt. Snelle notities gebruikt dezelfde bewegende glazen selectie als de zijbalk van Instellingen. Platte actieknoppen tonen een achtergrond en worden kleiner bij indrukken; niet-gedempte mixerpercentages hebben meer tekstcontrast. De klembordfilters staan midden in de titelbalk. In de modus Liquid Glass toont slepen dezelfde gekleurde lichtbreking als Instellingen. De pagina verschijnt direct wanneer het eiland uitklapt en modulewisselingen behouden hun schuif- en vervaageffecten. Een zachte kleurgolf in het batterijpaneel geeft de richting van de energiestroom aan. Met Verminder beweging blijft de stroom stil terwijl meetwaarden worden bijgewerkt en behouden knoppen hun drukachtergrond zonder te schalen. Als de plaatsnaam niet kan worden opgezocht nadat de locatie is bepaald, behoudt het weer de coördinaten; annuleren stopt de aanvraag nog steeds."
     ]
   },
   download: {

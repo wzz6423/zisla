@@ -287,6 +287,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
     private let optionAccessibilityIdentifier: ((Option) -> String)?
     private let optionHelp: ((Option) -> String)?
     private let chromaticLensBounds: ((CGRect) -> CGRect)?
+    private let onDragSelectionChange: (() -> Void)?
     private let optionContent: (Option, Bool) -> OptionContent
 
     private static var lensHorizontalExpansion: CGFloat { 16 }
@@ -327,6 +328,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         accessibilityLabel: @escaping (Option) -> String,
         optionAccessibilityIdentifier: ((Option) -> String)? = nil,
         optionHelp: ((Option) -> String)? = nil,
+        onDragSelectionChange: (() -> Void)? = nil,
         @ViewBuilder content: @escaping (_ option: Option, _ isActive: Bool) -> OptionContent
     ) {
         _selection = selection
@@ -345,6 +347,7 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         self.accessibilityLabel = accessibilityLabel
         self.optionAccessibilityIdentifier = optionAccessibilityIdentifier
         self.optionHelp = optionHelp
+        self.onDragSelectionChange = onDragSelectionChange
         optionContent = content
     }
 
@@ -710,9 +713,10 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         let frames = orderedFrames
         let targetX = hasDragged ? value.location.x - (grabOffset ?? 0) : value.location.x
         let target = resolvedOptionIndex(forLocationX: targetX, frames: frames)
+        let feedback = hasDragged ? onDragSelectionChange : nil
         resetDragState()
         if let target, options.indices.contains(target) {
-            select(options[target])
+            select(options[target], feedback: feedback)
         }
     }
 
@@ -748,15 +752,17 @@ public struct DraggableGlassSelector<Option: Hashable, OptionContent: View>: Vie
         }
     }
 
-    private func select(_ option: Option) {
-        guard isEnabled, selection != option else { return }
-        if reduceMotion {
-            selection = option
-        } else {
-            withAnimation(.snappy(duration: 0.26, extraBounce: 0.08)) {
-                selection = option
-            }
+    private func select(_ option: Option, feedback: (() -> Void)? = nil) {
+        guard isEnabled else { return }
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.26, extraBounce: 0.08)) {
+            Self.commit(option, to: $selection, feedback: feedback)
         }
+    }
+
+    static func commit(_ option: Option, to selection: Binding<Option>, feedback: (() -> Void)?) {
+        guard selection.wrappedValue != option else { return }
+        selection.wrappedValue = option
+        if selection.wrappedValue == option { feedback?() }
     }
 }
 

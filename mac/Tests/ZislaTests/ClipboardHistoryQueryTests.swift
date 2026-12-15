@@ -68,7 +68,7 @@ struct ClipboardHistoryQueryTests {
         defer { releaseAccessibility() }
         let host = NSHostingView(rootView: ClipboardHistoryModuleView(
             store: fixture.store,
-            copyItem: { _ in },
+            copyItem: { _ in false },
             sendToQuickNote: { _ in }
         ).frame(width: 360, height: 440))
         host.sizingOptions = []
@@ -273,7 +273,7 @@ struct ClipboardHistoryQueryTests {
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }
         let host = NSHostingView(rootView: ClipboardHistoryModuleView(
-            store: fixture.store, copyItem: { _ in }, sendToQuickNote: { _ in }
+            store: fixture.store, copyItem: { _ in false }, sendToQuickNote: { _ in }
         ).frame(width: 620, height: 900)
             .environment(\.locale, language.locale)
             .environment(\.layoutDirection, language.isRightToLeft ? .rightToLeft : .leftToRight))
@@ -330,7 +330,7 @@ struct ClipboardHistoryQueryTests {
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }
         let host = NSHostingView(rootView: ClipboardHistoryModuleView(
-            store: fixture.store, copyItem: { _ in }, sendToQuickNote: { _ in }
+            store: fixture.store, copyItem: { _ in false }, sendToQuickNote: { _ in }
         ).frame(width: 360, height: 440))
         host.sizingOptions = []
         host.frame = NSRect(x: 0, y: 0, width: 360, height: 440)
@@ -374,7 +374,7 @@ struct ClipboardHistoryQueryTests {
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
         defer { releaseAccessibility() }
         let host = NSHostingView(rootView: ClipboardHistoryModuleView(
-            store: fixture.store, copyItem: { _ in }, sendToQuickNote: { _ in }
+            store: fixture.store, copyItem: { _ in false }, sendToQuickNote: { _ in }
         ).frame(width: 360, height: 440))
         host.sizingOptions = []
         host.frame = NSRect(x: 0, y: 0, width: 360, height: 440)

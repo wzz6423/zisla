@@ -168,6 +168,10 @@ Khi nâng cấp, bố cục cũ chưa chỉnh, gồm bố cục Pin/Stash trư�
 
 Pin phụ kiện, danh mục ứng dụng và lịch được làm mới mỗi 180 giây theo thời điểm so le. Lời nhắc theo khoảng đã chọn, mặc định 45 phút, và phản hồi sự kiện đánh thức cùng khóa màn hình.
 
+### Chuyển động và phản hồi xúc giác
+
+Nhấp đúp vào nội dung của một mục trong lịch sử bảng nhớ tạm để sao chép; dấu kiểm hiện nhanh trên dòng đó. Bàn di chuột Force Touch cũng có thể tạo phản hồi xúc giác nhẹ. Thêm hoặc bỏ yêu thích sẽ hiện xác nhận ngắn ở phía trên, kể cả khi mục yêu thích cuối cùng biến mất. Ghi chú nhanh dùng hiệu ứng chọn kính di chuyển giống thanh bên Cài đặt. Nút thao tác phẳng hiện nền và thu nhỏ khi nhấn; phần trăm âm lượng không tắt tiếng trong bộ trộn dùng chữ có độ tương phản cao hơn. Bộ lọc bảng nhớ tạm nằm giữa thanh tiêu đề. Trong chế độ Liquid Glass, thao tác kéo có hiệu ứng khúc xạ màu giống Cài đặt. Trang hiện ngay khi đảo mở rộng, còn chuyển mô-đun vẫn giữ hiệu ứng trượt và mờ dần. Trên bảng pin, dải màu chuyển động nhẹ nhàng theo hướng truyền điện. Khi bật Giảm chuyển động, dòng đứng yên nhưng số liệu vẫn cập nhật và nút giữ nền nhấn mà không đổi kích thước. Nếu tra tên địa điểm thất bại sau khi lấy vị trí, thời tiết giữ tọa độ; hủy vẫn dừng yêu cầu.
+
 ## Bắt đầu nhanh
 
 Trừ khi có ghi chú khác, hãy chạy các lệnh SwiftPM và `Scripts/` bên dưới từ thư mục `mac/`.

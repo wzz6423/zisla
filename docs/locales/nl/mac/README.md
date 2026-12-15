@@ -168,6 +168,10 @@ Onaangepaste oude indelingen, ook Vastzetten/Bewaren, gaan eenmaal naar nieuwe s
 
 Accessoirebatterijen, de appcatalogus en agenda’s verversen elke 180 seconden op gespreide tijdstippen. Welzijnsherinneringen volgen het gekozen interval, standaard 45 minuten, en reageren op ontwaken en vergrendelen.
 
+### Beweging en haptische feedback
+
+Dubbelklik op de inhoud van een item in de klembordgeschiedenis om deze te kopiëren; er verschijnt kort een vinkje op de rij. Een Force Touch-trackpad kan ook lichte haptische feedback geven. Een favoriet toevoegen of verwijderen toont bovenaan kort een bevestiging, ook als de laatste favoriet verdwijnt. Snelle notities gebruikt dezelfde bewegende glazen selectie als de zijbalk van Instellingen. Platte actieknoppen tonen een achtergrond en worden kleiner bij indrukken; niet-gedempte mixerpercentages hebben meer tekstcontrast. De klembordfilters staan midden in de titelbalk. In de modus Liquid Glass toont slepen dezelfde gekleurde lichtbreking als Instellingen. De pagina verschijnt direct wanneer het eiland uitklapt en modulewisselingen behouden hun schuif- en vervaageffecten. Een zachte kleurgolf in het batterijpaneel geeft de richting van de energiestroom aan. Met Verminder beweging blijft de stroom stil terwijl meetwaarden worden bijgewerkt en behouden knoppen hun drukachtergrond zonder te schalen. Als de plaatsnaam niet kan worden opgezocht nadat de locatie is bepaald, behoudt het weer de coördinaten; annuleren stopt de aanvraag nog steeds.
+
 ## Snel starten
 
 Voer de onderstaande SwiftPM- en `Scripts/`-opdrachten uit vanuit de map `mac/`, tenzij anders aangegeven.

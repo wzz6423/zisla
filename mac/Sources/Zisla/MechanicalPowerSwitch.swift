@@ -117,11 +117,16 @@ struct MechanicalPowerSwitch: View {
     let isOn: Bool
     let isEnabled: Bool
     var height: CGFloat = 48
-    let action: () -> Void
+    let action: @MainActor () async -> Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.islandHaptic) private var haptic
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            Task {
+                if await action() { haptic(.levelChange) }
+            }
+        } label: {
             MechanicalPowerSwitchBody(
                 title: title,
                 isOn: isOn,

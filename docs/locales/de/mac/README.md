@@ -168,6 +168,10 @@ Beim Update wechseln unveränderte ältere Belegungen, einschließlich der bishe
 
 Zubehörbatterien, Anwendungskatalog und Kalender werden zeitlich versetzt alle 180 Sekunden aktualisiert. Fürsorgehinweise folgen dem gewählten Intervall, standardmäßig 45 Minuten, und reagieren auf Aufwachen und Sperren.
 
+### Bewegung und haptisches Feedback
+
+Doppelklicke auf den Inhalt eines Eintrags im Zwischenablageverlauf, um ihn zu kopieren; in der Zeile erscheint kurz ein Häkchen. Ein Force Touch Trackpad kann zusätzlich leichtes haptisches Feedback geben. Beim Hinzufügen oder Entfernen eines Favoriten erscheint oben eine kurze Bestätigung, auch wenn der letzte Favorit verschwindet. Schnellnotizen nutzt dieselbe bewegliche Glasauswahl wie die Seitenleiste der Einstellungen. Flache Aktionsschaltflächen zeigen beim Drücken einen Hintergrund und werden kleiner; nicht stummgeschaltete Mixer-Prozentwerte haben mehr Textkontrast. Die Zwischenablagefilter stehen mittig in der Titelleiste. Im Modus Liquid Glass zeigt das Ziehen dieselbe farbige Lichtbrechung wie in den Einstellungen. Beim Erweitern der Insel erscheint die Seite direkt, während Modulwechsel ihre Gleit- und Überblendungseffekte behalten. Eine sanfte Farbwelle zeigt die Richtung des Energieflusses in der Batterieansicht. Bei „Bewegung reduzieren“ bleibt der Energiefluss still, die Messwerte werden aktualisiert und flache Schaltflächen behalten den Druckhintergrund ohne Größenänderung. Schlägt nach der Ortung die Suche nach dem Ortsnamen fehl, behält das Wetter die Koordinaten; Abbrechen beendet die Anfrage weiterhin.
+
 ## Schnellstart
 
 Sofern nicht anders angegeben, führe die folgenden SwiftPM- und `Scripts/`-Befehle im Verzeichnis `mac/` aus.
