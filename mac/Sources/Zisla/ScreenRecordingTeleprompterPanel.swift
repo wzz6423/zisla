@@ -11,7 +11,7 @@ final class ScreenRecordingTeleprompterPanel: NSPanel {
         let size = CGSize(width: 640, height: 300)
         let bounds = (screen ?? NSScreen.main)?.visibleFrame ?? CGRect(origin: .zero, size: size)
         let frame = ScreenRecordingCaptureBarGeometry.panelFrame(size: size, in: bounds,
-            center: CGPoint(x: bounds.midX, y: bounds.maxY - size.height / 2 - 24))
+                                                                 center: CGPoint(x: bounds.midX, y: bounds.maxY - size.height / 2 - 24))
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel, .resizable],
                    backing: .buffered, defer: false)
         minSize = NSSize(width: 400, height: 180)

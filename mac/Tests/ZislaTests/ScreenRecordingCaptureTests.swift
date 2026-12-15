@@ -1381,11 +1381,11 @@ struct ScreenRecordingCaptureTests {
     func displayCaptureRejectsMissingHostOrUnavailableOptedInPanel() throws {
         #expect(throws: ScreenRecordingCaptureError.invalidSource) {
             try ScreenRecordingNativeCapture.validateDisplayFilter(hasHostApplication: false, teleprompterWindowID: nil,
-                                                                    exceptedWindowIDs: [])
+                                                                   exceptedWindowIDs: [])
         }
         #expect(throws: ScreenRecordingCaptureError.invalidSource) {
             try ScreenRecordingNativeCapture.validateDisplayFilter(hasHostApplication: true, teleprompterWindowID: 17,
-                                                                    exceptedWindowIDs: [12])
+                                                                   exceptedWindowIDs: [12])
         }
         try ScreenRecordingNativeCapture.validateDisplayFilter(hasHostApplication: true, teleprompterWindowID: nil,
                                                                exceptedWindowIDs: [])
@@ -1402,7 +1402,7 @@ struct ScreenRecordingCaptureTests {
         let model = ScreenRecordingStudioModel(capture: capture)
         var presented: [NSPanel] = []
         let controller = ScreenRecordingCaptureBarController(model: model, languageStore: AppLanguageStore(),
-            selectRegion: {}, start: {}, openStudio: {}, cancel: {}, presentPanel: { presented.append($0) })
+                                                             selectRegion: {}, start: {}, openStudio: {}, cancel: {}, presentPanel: { presented.append($0) })
         defer { controller.shutdown(); model.shutdown() }
         controller.present()
         model.showsTeleprompter = true
@@ -1487,7 +1487,7 @@ struct ScreenRecordingCaptureTests {
     func selectingARegionPreservesThePrompterButLeavingSetupRevokesConsent() throws {
         let model = ScreenRecordingStudioModel(capture: .init(dependencies: CaptureTestSystem().dependencies()))
         let controller = ScreenRecordingCaptureBarController(model: model, languageStore: AppLanguageStore(),
-            selectRegion: {}, start: {}, openStudio: {}, cancel: {}, presentPanel: { _ in })
+                                                             selectRegion: {}, start: {}, openStudio: {}, cancel: {}, presentPanel: { _ in })
         defer { controller.shutdown(); model.shutdown() }
         controller.present()
         model.showsTeleprompter = true
