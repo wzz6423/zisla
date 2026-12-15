@@ -56,7 +56,7 @@ Tautan dapat digunakan kembali hingga kedaluwarsa. Jika salah satu perangkat ter
 
 ### Tempel Berurutan
 
-Kumpulkan teks, gambar, dan berkas, termasuk salinan berulang, lalu tempel satu per satu sesuai urutan penyalinan. Tempel Berurutan nonaktif secara bawaan.
+Kumpulkan teks, gambar, dan berkas, termasuk salinan berulang, lalu tempel satu per satu sesuai urutan penyalinan. Tempel Berurutan nonaktif secara bawaan. Saat pengumpulan berhenti dan setelah setiap penempelan, Pulau Dinamis menampilkan pratinjau item berikutnya dan jumlah item yang tersisa.
 
 Aktifkan Tempel Berurutan di Pengaturan → Fitur → Media dan file. Sesuaikan pintasannya di Pengaturan → Info → Lainnya.
 

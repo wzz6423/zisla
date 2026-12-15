@@ -257,7 +257,7 @@ export const id = createCatalog({
       },
       "clipboard-paste-queue": {
         "title": "Tempel Berurutan",
-        "summary": "Kumpulkan teks, gambar, dan berkas, termasuk salinan berulang, lalu tempel satu per satu sesuai urutan penyalinan. Tempel Berurutan nonaktif secara bawaan.",
+        "summary": "Kumpulkan teks, gambar, dan berkas, termasuk salinan berulang, lalu tempel satu per satu sesuai urutan penyalinan. Tempel Berurutan nonaktif secara bawaan. Saat pengumpulan berhenti dan setelah setiap penempelan, Pulau Dinamis menampilkan pratinjau item berikutnya dan jumlah item yang tersisa.",
         "entry": "Aktifkan Tempel Berurutan di Pengaturan → Fitur → Media dan file. Sesuaikan pintasannya di Pengaturan → Info → Lainnya.",
         "steps": [
           "Tekan pintasan “Mulai atau hentikan pengumpulan” sekali atau pilih “Mulai Mengumpulkan” dari ikon zisla di bar menu.",

@@ -390,7 +390,7 @@ export const fr: SiteContent = {
       },
       "clipboard-paste-queue": {
         "title": "Collage dans l’ordre",
-        "summary": "Collectez dans l’ordre textes, images et fichiers, doublons compris, puis collez-les un par un. Le collage dans l’ordre est désactivé par défaut.",
+        "summary": "Collectez dans l’ordre textes, images et fichiers, doublons compris, puis collez-les un par un. Le collage dans l’ordre est désactivé par défaut. À la fin de la collecte et après chaque collage, la Dynamic Island affiche un aperçu du prochain élément et le nombre d’éléments restants.",
         "entry": "Activez le Collage dans l’ordre dans Réglages → Fonctions → Médias et fichiers. Personnalisez ses raccourcis dans Réglages → Infos → Autre.",
         "steps": [
           "Utilisez une fois le raccourci « Démarrer ou arrêter la collecte », ou choisissez « Démarrer la collecte » depuis l’icône de zisla dans la barre des menus.",

@@ -56,7 +56,7 @@ Du kannst den Link bis zum Ablauf mehrfach verwenden. Wird eines der Geräte vom
 
 ### Einfügen in Kopierreihenfolge
 
-Sammle Text, Bilder und Dateien samt Duplikaten. Füge dann jedes Element in der Kopierreihenfolge ein. Die Funktion ist standardmäßig aus.
+Sammle Text, Bilder und Dateien samt Duplikaten. Füge dann jedes Element in der Kopierreihenfolge ein. Die Funktion ist standardmäßig aus. Nach dem Sammeln und nach jedem Einfügen zeigt die Dynamic Island eine Vorschau des nächsten Elements und die Anzahl der verbleibenden Elemente.
 
 Aktiviere Einfügen in Kopierreihenfolge unter Einstellungen → Funktionen → Medien und Dateien. Die Tastenkürzel änderst du unter Einstellungen → Info → Sonstige.
 

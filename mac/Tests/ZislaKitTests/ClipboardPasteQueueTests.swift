@@ -33,6 +33,14 @@ struct ClipboardPasteQueueTests {
         try Data("fixture".utf8).write(to: file)
         let contents: [ClipboardHistoryContent] = [.text("same"), .text("same"), .image(png), try .file(at: file)]
 
+        var previews: [ClipboardHistoryContent] = []
+        var counts: [Int] = []
+        let feedback = fixture.queue.$feedback.sink { result in
+            guard result == .submitted, let next = fixture.queue.nextItem else { return }
+            previews.append(next.content)
+            counts.append(next.remaining)
+        }
+        defer { feedback.cancel() }
         fixture.queue.setEnabled(true)
         fixture.copy(.text("before start"))
         fixture.queue.start()
@@ -59,6 +67,9 @@ struct ClipboardPasteQueueTests {
         #expect(fixture.queue.state == .idle)
         #expect(fixture.queue.feedback == .submitted)
         #expect(fixture.queue.pasteNext() == nil)
+        #expect(previews == Array(contents.dropFirst()))
+        #expect(counts == [3, 2, 1])
+        #expect(fixture.queue.nextItem == nil)
     }
 
     @Test
@@ -95,7 +106,11 @@ struct ClipboardPasteQueueTests {
         let fixture = Fixture()
         defer { fixture.close() }
         var events: [ClipboardPasteQueue.CollectionEvent] = []
-        fixture.queue.onCollectionEvent = { events.append($0) }
+        var firstItems: [ClipboardHistoryContent?] = []
+        fixture.queue.onCollectionEvent = { [weak queue = fixture.queue] event in
+            events.append(event)
+            if case .stopped = event { firstItems.append(queue?.nextItem?.content) }
+        }
 
         fixture.queue.start()
         fixture.queue.finish()
@@ -112,6 +127,7 @@ struct ClipboardPasteQueueTests {
         fixture.copy(.text("last"))
         fixture.queue.toggleCollection()
         #expect(events == [.started, .stopped(0), .started, .added(1), .added(2), .stopped(2)])
+        #expect(firstItems == [nil, .text("first")])
     }
 
     enum CollectionExit: CaseIterable {
@@ -196,6 +212,7 @@ struct ClipboardPasteQueueTests {
         #expect(fixture.probe.history == [.text("pending history"), .text("excluded"), .text("included")])
         #expect(fixture.monitor.isEnabled)
         #expect(events == [.started, .added(1), .stopped(1)])
+        #expect(fixture.queue.nextItem?.content == .text("included"))
     }
 
     @Test
@@ -297,6 +314,7 @@ struct ClipboardPasteQueueTests {
         #expect(fixture.probe.submissions.isEmpty)
         #expect(fixture.queue.feedback == error)
         #expect(fixture.queue.state == .ready(1))
+        #expect(fixture.queue.nextItem?.content == .text("queued"))
         let expected = error == .clipboardChanged ? "new clipboard from outside" : "current"
         #expect(fixture.board.string(forType: .string) == expected)
 
@@ -343,6 +361,7 @@ struct ClipboardPasteQueueTests {
         }
         await task.value
         #expect(fixture.queue.state == .idle)
+        #expect(fixture.queue.nextItem == nil)
         #expect(fixture.probe.submissions.isEmpty)
         #expect(fixture.board.string(forType: .string) == (disable ? "newer" : "current"))
         fixture.queue.start()

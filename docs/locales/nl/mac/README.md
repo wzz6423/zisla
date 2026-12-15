@@ -56,7 +56,7 @@ Je kunt de link tot de vervaltijd opnieuw gebruiken. Als een van de apparaten de
 
 ### Op volgorde plakken
 
-Verzamel tekst, afbeeldingen en bestanden, inclusief duplicaten, en plak ze één voor één in kopieervolgorde. Op volgorde plakken staat standaard uit.
+Verzamel tekst, afbeeldingen en bestanden, inclusief duplicaten, en plak ze één voor één in kopieervolgorde. Op volgorde plakken staat standaard uit. Na het verzamelen en telkens als je iets plakt, toont het Dynamic Island een voorvertoning van het volgende item en het aantal resterende items.
 
 Schakel Op volgorde plakken in via Instellingen → Functies → Media en bestanden. Pas de sneltoetsen aan via Instellingen → Info → Overig.
 

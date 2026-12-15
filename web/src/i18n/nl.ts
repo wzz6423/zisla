@@ -354,7 +354,7 @@ export const nl = createCatalog({
       },
       "clipboard-paste-queue": {
         "title": "Op volgorde plakken",
-        "summary": "Verzamel tekst, afbeeldingen en bestanden, inclusief duplicaten, en plak ze één voor één in kopieervolgorde. Op volgorde plakken staat standaard uit.",
+        "summary": "Verzamel tekst, afbeeldingen en bestanden, inclusief duplicaten, en plak ze één voor één in kopieervolgorde. Op volgorde plakken staat standaard uit. Na het verzamelen en telkens als je iets plakt, toont het Dynamic Island een voorvertoning van het volgende item en het aantal resterende items.",
         "entry": "Schakel Op volgorde plakken in via Instellingen → Functies → Media en bestanden. Pas de sneltoetsen aan via Instellingen → Info → Overig.",
         "steps": [
           "Druk één keer op de sneltoets ‘Verzamelen starten of stoppen’ of kies ‘Verzamelen starten’ via het zisla-symbool in de menubalk.",

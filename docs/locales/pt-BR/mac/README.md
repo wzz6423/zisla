@@ -56,7 +56,7 @@ Você pode reutilizar o link até ele expirar. Se um dos dispositivos perder a c
 
 ### Colagem em sequência
 
-Reúna textos, imagens e arquivos, inclusive cópias repetidas, e cole um item por vez na ordem em que os copiou. A colagem em sequência vem desativada.
+Reúna textos, imagens e arquivos, inclusive cópias repetidas, e cole um item por vez na ordem em que os copiou. A colagem em sequência vem desativada. Ao encerrar a coleta e após cada colagem, a Ilha Dinâmica mostra uma prévia do próximo item e quantos ainda restam.
 
 Ative a Colagem em sequência em Ajustes → Recursos → Mídia e arquivos. Personalize os atalhos em Ajustes → Informações → Outros.
 

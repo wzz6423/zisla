@@ -4032,6 +4032,7 @@
 "已开始收集" = "Verzamelen gestart";
 "已加入队列，共 %ld 项" = "Toegevoegd aan de wachtrij (%ld in totaal)";
 "已停止收集，共 %ld 项" = "Verzamelen gestopt (%ld items)";
+"下次粘贴（剩余 %ld 项）：%@" = "Hierna plakken (nog %ld): %@";
 "正在收集（%ld 项）" = "Bezig met verzamelen (%ld items)";
 "待粘贴（%ld 项）" = "Klaar om te plakken (%ld items)";
 "正在提交粘贴" = "Plakverzoek versturen";

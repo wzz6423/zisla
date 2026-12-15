@@ -36,6 +36,10 @@ public final class ClipboardPasteQueue: ObservableObject {
     @Published public private(set) var feedback: Feedback?
     public var onCollectionEvent: (@MainActor (CollectionEvent) -> Void)?
 
+    package var nextItem: (content: ClipboardHistoryContent, remaining: Int)? {
+        entries.first.map { ($0, entries.count) }
+    }
+
     public var isCollecting: Bool {
         if case .collecting = state { return true }
         return false

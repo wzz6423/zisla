@@ -385,7 +385,7 @@ export const de: SiteContent = {
       },
       "clipboard-paste-queue": {
         "title": "Einfügen in Kopierreihenfolge",
-        "summary": "Sammle Text, Bilder und Dateien samt Duplikaten. Füge dann jedes Element in der Kopierreihenfolge ein. Die Funktion ist standardmäßig aus.",
+        "summary": "Sammle Text, Bilder und Dateien samt Duplikaten. Füge dann jedes Element in der Kopierreihenfolge ein. Die Funktion ist standardmäßig aus. Nach dem Sammeln und nach jedem Einfügen zeigt die Dynamic Island eine Vorschau des nächsten Elements und die Anzahl der verbleibenden Elemente.",
         "entry": "Aktiviere Einfügen in Kopierreihenfolge unter Einstellungen → Funktionen → Medien und Dateien. Die Tastenkürzel änderst du unter Einstellungen → Info → Sonstige.",
         "steps": [
           "Drücke einmal „Sammeln starten oder stoppen“ oder wähle „Sammeln starten“ über das zisla-Menüleistensymbol.",

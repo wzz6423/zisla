@@ -56,7 +56,7 @@ Vous pouvez réutiliser le lien jusqu’à son expiration. Si l’un des apparei
 
 ### Collage dans l’ordre
 
-Collectez dans l’ordre textes, images et fichiers, doublons compris, puis collez-les un par un. Le collage dans l’ordre est désactivé par défaut.
+Collectez dans l’ordre textes, images et fichiers, doublons compris, puis collez-les un par un. Le collage dans l’ordre est désactivé par défaut. À la fin de la collecte et après chaque collage, la Dynamic Island affiche un aperçu du prochain élément et le nombre d’éléments restants.
 
 Activez le Collage dans l’ordre dans Réglages → Fonctions → Médias et fichiers. Personnalisez ses raccourcis dans Réglages → Infos → Autre.
 

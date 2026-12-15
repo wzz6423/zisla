@@ -235,12 +235,14 @@ final class AppModel: ObservableObject {
     }
     @Published var transientMessage: String? {
         didSet {
+            showsPasteQueuePreview = false
             userCareFeedback.messageDidChange()
             scheduleTransientMessageDismissal(sweep: aiResultSweep.current)
         }
     }
 
     private var userCareFeedback = UserCareFeedback()
+    private var showsPasteQueuePreview = false
     private var transientMessageDismissTask: Task<Void, Never>?
     var hasActiveDownloads: Bool { !activeDownloadIDs.isEmpty }
     @Published private(set) var mailComposeRequest: MailComposeRequest?
@@ -627,11 +629,20 @@ final class AppModel: ObservableObject {
                 self.clipboardAssistantDetectionTask?.cancel()
                 self.islandClipboardHandoff.cancel()
             }
+            if case .stopped = event, self.showNextPastePreview() { return }
             self.transientMessage = ClipboardPasteQueuePresentation.collectionMessage(event, locale: self.languageStore.language.locale)
         }
         clipboardPasteQueue.$feedback.compactMap { $0 }
             .sink { [weak self] feedback in
-                self?.transientMessage = AppLocalization.text(ClipboardPasteQueuePresentation.feedbackKey(feedback))
+                guard let self else { return }
+                if feedback == .submitted, self.showNextPastePreview() { return }
+                self.transientMessage = AppLocalization.text(ClipboardPasteQueuePresentation.feedbackKey(feedback))
+            }
+            .store(in: &cancellables)
+        clipboardPasteQueue.$state
+            .sink { [weak self] state in
+                guard state == .idle, let self, self.showsPasteQueuePreview else { return }
+                self.transientMessage = nil
             }
             .store(in: &cancellables)
         let recordActivity: DailyBriefingActivityHandler = { [weak self] activity, count, seconds, date in
@@ -1970,6 +1981,15 @@ final class AppModel: ObservableObject {
         if !shelf.setMeeting(identity, associated: associated, withNote: note.id) {
             transientMessage = shelf.errorDescription ?? AppLocalization.text("无法关联会议便签")
         }
+    }
+
+    private func showNextPastePreview() -> Bool {
+        guard let next = clipboardPasteQueue.nextItem else { return false }
+        transientMessage = ClipboardPasteQueuePresentation.nextPasteMessage(
+            content: next.content, remaining: next.remaining, locale: languageStore.language.locale
+        )
+        showsPasteQueuePreview = true
+        return true
     }
 
     func pasteNextClipboardQueueItem() {

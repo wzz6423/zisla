@@ -56,7 +56,7 @@ Puedes volver a usar el enlace hasta que caduque. Si un dispositivo se desconect
 
 ### Pegado secuencial
 
-Recopila texto, imágenes y archivos, incluidos los duplicados, y pégalos uno a uno en el orden de copia. El pegado secuencial está desactivado de forma predeterminada.
+Recopila texto, imágenes y archivos, incluidos los duplicados, y pégalos uno a uno en el orden de copia. El pegado secuencial está desactivado de forma predeterminada. Al terminar la recopilación y después de cada pegado, la Isla dinámica muestra una vista previa del siguiente elemento y cuántos quedan.
 
 Activa Pegado secuencial en Ajustes → Funciones → Medios y archivos. Personaliza los atajos en Ajustes → Información → Otros.
 

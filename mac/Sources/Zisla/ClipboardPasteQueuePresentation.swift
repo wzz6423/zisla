@@ -27,6 +27,14 @@ enum ClipboardPasteQueuePresentation {
         }
     }
 
+    static func nextPasteMessage(content: ClipboardHistoryContent, remaining: Int, locale: Locale) -> String {
+        let text = content.isImage ? AppLocalization.string("剪贴板图片", locale: locale) : content.previewText
+        let prefix = text.prefix(32)
+        let preview = prefix.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            + (prefix.endIndex == text.endIndex ? "" : "…")
+        return AppLocalization.format("下次粘贴（剩余 %ld 项）：%@", locale: locale, [remaining, preview])
+    }
+
     static func feedbackKey(_ feedback: ClipboardPasteQueue.Feedback) -> String {
         switch feedback {
         case .permissionRequired: "顺序粘贴需要辅助功能权限"

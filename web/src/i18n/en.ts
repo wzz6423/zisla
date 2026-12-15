@@ -368,7 +368,7 @@ export const en: SiteContent = {
       },
       "clipboard-paste-queue": {
         "title": "Sequential Paste",
-        "summary": "Collect text, images, and files with duplicates, then paste them one at a time in copy order. Sequential Paste is off by default.",
+        "summary": "Collect text, images, and files with duplicates, then paste them one at a time in copy order. Sequential Paste is off by default. When collection stops and after each paste, the Dynamic Island previews the next item and shows the remaining count.",
         "entry": "Enable Sequential Paste in Settings → Features → Media and files. Customize its shortcuts in Settings → Info → Other.",
         "steps": [
           "Press the Start or Stop Collecting shortcut once, or choose Start Collecting from the zisla menu bar icon.",
