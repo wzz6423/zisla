@@ -117,6 +117,26 @@ struct TeleprompterViewTests {
         #expect(toolbox.string == "Toolbox" && toolbox.font?.pointSize == 34)
     }
 
+    @Test(arguments: [ColorScheme.light, .dark])
+    func recordingSettingsKeepLabelsAndValuesReadable(scheme: ColorScheme) throws {
+        let renderer = ImageRenderer(content: TeleprompterView(onClose: {}).recordingSettings
+            .foregroundStyle(.white)
+            .background(scheme == .light ? Color.white : Color.black)
+            .environment(\.colorScheme, scheme))
+        let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        let middle = bitmap.pixelsWide / 2
+        // Sample the first label and value above the slider so the track cannot satisfy the check.
+        for (part, columns) in [("label", 0..<middle), ("value", middle..<bitmap.pixelsWide)] {
+            let hasText = (16..<32).contains { y in
+                columns.contains { x in
+                    guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
+                    return scheme == .light ? color.brightnessComponent < 0.65 : color.brightnessComponent > 0.35
+                }
+            }
+            #expect(hasText, "The font size \(part) must contrast with the popover in \(scheme) mode")
+        }
+    }
+
     @Test
     func changingStylePreservesTheScriptAndSelection() throws {
         let scroll = TeleprompterScrollContainer()

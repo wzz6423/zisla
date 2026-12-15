@@ -164,7 +164,7 @@ struct TeleprompterView: View {
         .padding(18)
     }
 
-    private var recordingSettings: some View {
+    var recordingSettings: some View {
         VStack(alignment: .leading, spacing: 12) {
             adjustment(AppLocalization.text("字号"), value: $fontSize, range: 16...96)
             adjustment(AppLocalization.text("行距"), value: $lineSpacing, range: 0...40)
@@ -174,6 +174,7 @@ struct TeleprompterView: View {
             Toggle(AppLocalization.text("居中"), isOn: $centered)
             Toggle(AppLocalization.text("水平镜像"), isOn: $mirrored)
         }
+        .foregroundStyle(Color.primary)
         .frame(width: 256)
         .padding(16)
     }
