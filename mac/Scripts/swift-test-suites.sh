@@ -172,6 +172,7 @@ with tempfile.TemporaryDirectory(prefix="zisla-swift-test-suites.") as temporary
     pending = iter(enumerate(shards[shard_index]))
     running = {}
     deadlines = {}
+    preferences = []
     exhausted = False
     try:
         while running or not exhausted:
@@ -187,6 +188,7 @@ with tempfile.TemporaryDirectory(prefix="zisla-swift-test-suites.") as temporary
                 # macOS can reuse preferences by executable name even with isolated homes.
                 suite_host = work / f"{scratch.name}-{index}"
                 os.link(host, suite_host)
+                preferences.append(Path.home() / "Library/Preferences" / f"{suite_host.name}.plist")
                 suite_environment = dict(environment, HOME=str(work / "home"),
                     CFFIXED_USER_HOME=str(work / "home"), TMPDIR=str(work / "tmp") + "/")
                 output = (work / "output.log").open("w")
@@ -231,4 +233,6 @@ with tempfile.TemporaryDirectory(prefix="zisla-swift-test-suites.") as temporary
                 del deadlines[pid]
     finally:
         stop_workers(running.values())
+        for preference in preferences:
+            preference.unlink(missing_ok=True)
 PYTHON
