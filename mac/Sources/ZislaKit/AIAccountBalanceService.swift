@@ -163,27 +163,15 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
             }
             try Task.checkCancellation()
             return groups.indices.compactMap { results[$0] }.flatMap { balance in
-                if shareZedBudget, balance.providers.first == .zed { return Self.sharedZedBalances(balance) }
+                if shareZedBudget, balance.providers.first == .zed {
+                    guard balance.providers.contains(.delta) else {
+                        return [balance, AIAccountBalanceCatalog.placeholder(for: [.delta])]
+                    }
+                    return balance.separatingZedPredictions()
+                }
                 return AIAccountBalanceCatalog.antigravityBalances(balance)
             }
         }
-    }
-
-    private static func sharedZedBalances(_ balance: AIAccountBalance) -> [AIAccountBalance] {
-        guard balance.providers.contains(.delta) else {
-            return [balance, AIAccountBalanceCatalog.placeholder(for: [.delta])]
-        }
-        guard balance.status == .available else { return [balance] }
-        var budget = balance
-        budget.windows.removeAll { $0.kind == .predictions }
-        if budget.windows.isEmpty {
-            budget = .init(id: balance.id, providers: [.delta], status: .unavailable)
-        }
-        var predictions = balance
-        predictions.providers = [.zed]
-        predictions.windows.removeAll { $0.kind != .predictions }
-        predictions.id += ":predictions"
-        return predictions.windows.isEmpty ? [budget] : [budget, predictions]
     }
 
     /// Publishes a complete validated reading or a sanitized status, never partial windows or raw error text.
@@ -235,8 +223,10 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
             row.status = .available
             row.updatedAt = time
             if provider == .codex { row.detailKey = "Codex 账户额度" }
-            else if provider == .zed, row.windows.allSatisfy({ $0.kind == .predictions }) { row.detailKey = "仅编辑预测额度，模型余额需要网站登录凭据" }
-            else { row.detailKey = nil }
+            else if provider == .zed, row.windows.allSatisfy({ $0.kind == .predictions }) {
+                if !row.providers.contains(.delta) { row.id += ":predictions" }
+                row.detailKey = "仅编辑预测额度，模型余额需要网站登录凭据"
+            } else { row.detailKey = nil }
             return row
         } catch {
             try Task.checkCancellation()
@@ -539,5 +529,21 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
         case AIAccountBalanceError.invalidResponse: .invalidResponse
         default: .unavailable
         }
+    }
+}
+
+extension AIAccountBalance {
+    func separatingZedPredictions() -> [AIAccountBalance] {
+        var predictions = self
+        predictions.windows.removeAll { $0.kind != .predictions }
+        guard !predictions.windows.isEmpty else { return [self] }
+        predictions.providers = [.zed]
+        predictions.id += ":predictions"
+        var budget = self
+        budget.windows.removeAll { $0.kind == .predictions }
+        if budget.windows.isEmpty {
+            budget = .init(id: id, providers: [.delta], status: .unavailable)
+        }
+        return [budget, predictions]
     }
 }

@@ -446,7 +446,7 @@ export const ko: SiteContent = {
         "entry": "설정 → AI, 아일랜드 → AI 모니터.",
         "steps": [
           "설정 → AI → 활동 및 사용량 모니터링에는 감지된 에이전트만 표시되며 기존 로컬 경로만 읽습니다. 제공업체 스위치는 활동과 토큰 사용량 수집을 제어하고 계정 한도 모니터링은 별도로 설정합니다. AI 모니터링을 끄면 백그라운드 작업을 중지합니다.",
-          "사용 가능한 로그인 정보가 없으면 한도 스위치는 꺼진 상태를 유지합니다. 모니터링을 켜려면 앱 또는 CLI를 설치하세요. 웹사이트 Cookie를 먼저 저장한 후 해당 한도 스위치를 켤 수 있습니다. Antigravity의 Gemini와 Claude/GPT는 모니터링과 표시를 각각 설정합니다. Gemini App은 모니터링할 Google 계정의 gemini.google.com/usage Cookie를 사용할 수 있습니다. Gemini CLI는 독립적으로 설정합니다. Delta와 Zed는 호스팅 모델 예산을 공유합니다. “Zed / Delta”에서 Delta와 같은 계정으로 dashboard.zed.dev에 로그인할 때 받은 Cookie를 저장하세요.",
+          "사용 가능한 로그인 정보가 없으면 한도 스위치는 꺼진 상태를 유지합니다. 모니터링을 켜려면 앱 또는 CLI를 설치하세요. 웹사이트 Cookie를 먼저 저장한 후 해당 한도 스위치를 켤 수 있습니다. Antigravity의 Gemini와 Claude/GPT는 모니터링과 표시를 각각 설정합니다. Gemini App은 모니터링할 Google 계정의 gemini.google.com/usage Cookie를 사용할 수 있습니다. Gemini CLI는 독립적으로 설정합니다. Delta와 Zed는 호스팅 모델 예산을 공유합니다. “Zed / Delta”에서 Delta와 같은 계정으로 dashboard.zed.dev에 로그인할 때 받은 Cookie를 저장하세요. 새 Cookie를 저장하면 기존 Cookie가 대체되고 Zed와 Delta 모두 해당 계정의 한도를 모니터링합니다.",
           "샘플링/재설정 시간과 부족 알림을 확인하고 사용 기록을 보거나 .xlsx로 내보냅니다. Qoder의 ‘국제’와 ‘중국’을 같은 줄에서 따로 선택할 수 있습니다. 각 웹사이트의 자격 증명 제목, 입력란과 작업 버튼이 한 줄에 표시됩니다. 스크롤하면 펼친 항목이 위쪽 가장자리에서는 조금 작아지고 아래쪽 가장자리에서는 조금 커집니다. ‘동작 줄이기’를 켜면 크기가 그대로 유지됩니다.",
           "AI 모니터는 실행 중인 Rakazo Desktop 봇을 표시합니다. 데스크톱 앱을 닫아도 로컬 네이티브 설치에 저장된 토큰 사용량을 Pi로 가져옵니다. Grok Build는 ~/.grok/sessions에서 완료된 턴을 가져옵니다. 원래 날짜와 모델을 유지하며 반복 스캔으로 중복 집계하지 않습니다.",
           "zislactl로 보낸 상태 카드는 아일랜드의 홈에 바로 표시되며, 선택적 빠른 동작을 함께 붙일 수 있습니다. 같은 ID의 카드를 갱신하려면 card-update를, 활성 카드를 확인하려면 card-list를, 카드를 제거하려면 card-remove를 사용합니다. 카드는 만료되거나 제거될 때까지 표시됩니다.",

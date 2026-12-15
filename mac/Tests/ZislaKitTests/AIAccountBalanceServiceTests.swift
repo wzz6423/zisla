@@ -96,6 +96,46 @@ struct AIAccountBalanceServiceTests {
         #expect(try await service.accountBalances(for: [.delta]).first?.status == .invalidResponse)
     }
 
+    @Test func zedPredictionOnlyBillingKeepsTheSameAlertWhenDeltaIsToggled() async throws {
+        let usage = BalanceURLProtocol.Response.json(#"{"current_usage":{"edit_predictions":{"limit":100,"used":100}}}"#)
+        BalanceURLProtocol.configure(["/frontend/billing/usage": [usage, usage]])
+        let service = makeService(credentials: { _, _, _ in .init(token: "zed.session=fixture", isWebsiteCookie: true) })
+        let zed = try #require(try await service.accountBalances(for: [.zed]).first)
+        let shared = try await service.accountBalances(for: [.zed, .delta])
+        #expect(zed.severity == .exhausted && zed.windows.map(\.kind) == [.predictions])
+        #expect(shared.first { $0.providers == [.zed] }?.noticeID == zed.noticeID)
+        #expect(shared.first { $0.providers == [.delta] }?.noticeID != zed.noticeID)
+    }
+
+    @MainActor @Test(arguments: [false, true])
+    func togglingDeltaKeepsPredictionAlertsDismissedAndAllowsBudgetEscalation(startShared: Bool) async throws {
+        let warning = BalanceURLProtocol.Response.json(#"{"current_usage":{"token_spend":{"limit_in_cents":100,"spend_in_cents":80},"edit_predictions":{"limit":5,"used":5}}}"#)
+        let critical = BalanceURLProtocol.Response.json(#"{"current_usage":{"token_spend":{"limit_in_cents":100,"spend_in_cents":90},"edit_predictions":{"limit":5,"used":5}}}"#)
+        BalanceURLProtocol.configure(["/frontend/billing/usage": [warning, warning, critical, critical]])
+        let service = makeService(credentials: { _, _, _ in .init(token: "zed.session=fixture", isWebsiteCookie: true) })
+        let queue = SideNoticeQueue(), notices = AIAccountBalanceNoticeController(queue: queue)
+        defer { queue.removeAll() }
+        for (index, shared) in [startShared, !startShared, !startShared, startShared].enumerated() {
+            let providers: Set<AIProvider> = shared ? [.zed, .delta] : [.zed]
+            let rows = try await service.accountBalances(for: providers)
+            if !shared { #expect(rows.count == 1 && rows.first?.windows.count == 2) }
+            if index == 0 {
+                notices.update(balances: rows, settings: FeatureSettings(aiAccountBalanceMonitoredProviders: []), language: .english)
+                #expect(queue.left.isEmpty, "Disabled providers must not publish pending balance readings")
+            }
+            notices.update(balances: rows, settings: FeatureSettings(aiAccountBalanceMonitoredProviders: providers), language: .english)
+            switch index {
+            case 0:
+                #expect(Set(queue.left.compactMap { $0.metadata?["quotaSeverity"] }) == [String(AIAccountQuotaSeverity.warning.rawValue), String(AIAccountQuotaSeverity.exhausted.rawValue)])
+            case 2:
+                #expect(queue.left.count == 1 && queue.left.first?.metadata?["quotaSeverity"] == String(AIAccountQuotaSeverity.critical.rawValue))
+            default:
+                #expect(queue.left.isEmpty, "Changing Delta must not repeat a dismissed quota notice")
+            }
+            queue.removeAll()
+        }
+    }
+
     @Test func invalidZedPredictionsDoNotHideAValidDeltaBudget() async throws {
         let malformed = BalanceURLProtocol.Response.json(#"{"current_usage":{"token_spend":{"limit_in_cents":100,"spend_in_cents":90},"edit_predictions":{"limit":"invalid"}}}"#)
         BalanceURLProtocol.configure(["/frontend/billing/usage": [

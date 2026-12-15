@@ -1386,6 +1386,8 @@ test('AI quota sources and shared Zed and Delta billing are documented in every 
     for (const term of ['Antigravity', 'Claude/GPT', 'Gemini App', 'Gemini CLI', 'gemini.google.com/usage', 'Cookie', 'Zed / Delta', 'dashboard.zed.dev']) {
       assert.ok(step.includes(term), `${locale}: AI credential guide ${term}`);
     }
+    const sharedAccount = step.slice(step.indexOf('dashboard.zed.dev') + 'dashboard.zed.dev'.length);
+    assert.ok(sharedAccount.includes('Zed') && sharedAccount.includes('Delta'), locale + ': the saved account applies to both providers');
     const root = ['en', 'zh-Hans'].includes(locale) ? '' : 'docs/locales/' + locale + '/';
     const suffix = locale === 'zh-Hans' ? '.zh-CN.md' : '.md';
     for (const path of ['README', 'mac/README', 'mac/Docs/architecture']) {
