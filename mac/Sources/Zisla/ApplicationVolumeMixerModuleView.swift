@@ -122,8 +122,8 @@ struct ApplicationVolumeMixerModuleView: View {
             }
 
             Text(application.volume, format: .percent.precision(.fractionLength(0)))
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
-                .foregroundStyle(application.isMuted ? .tertiary : .secondary)
+                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .foregroundStyle(application.isMuted ? .secondary : .primary)
                 .frame(width: 36, alignment: .trailing)
                 .modifier(IslandReadingMotion(value: (application.volume * 100).rounded()))
                 .accessibilityHidden(true)

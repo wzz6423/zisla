@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SwiftUI
 import Testing
@@ -289,6 +290,38 @@ struct BatteryModuleTests {
         for watts: Double? in [nil, 0, -1, .nan, .infinity] {
             #expect(motion.sweepDirection(watts: watts) == nil)
         }
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark]) @MainActor
+    func powerFlowFillMovesSmoothlyAndKeepsItsColorWhenPaused(scheme: ColorScheme) throws {
+        func colors(at time: TimeInterval, direction: CGFloat?) throws -> [NSColor] {
+            let fill = PowerFlowFill(startTint: .orange, endTint: .cyan, direction: direction, time: time)
+            let renderer = ImageRenderer(content: fill.frame(width: 160, height: 32).environment(\.colorScheme, scheme))
+            let bitmap = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+            return try (0..<160).map { column in
+                try #require(bitmap.colorAt(x: column, y: 16)?.usingColorSpace(.sRGB))
+            }
+        }
+
+        let start = try colors(at: 0, direction: 1)
+        let forward = try colors(at: 0.8, direction: 1)
+        let reverse = try colors(at: 0.8, direction: -1)
+        for frame in [start, forward, reverse] {
+            #expect(frame.allSatisfy { abs($0.alphaComponent - start[0].alphaComponent) < 0.01 },
+                    "A moving opacity peak looks like a separate beam of light")
+            let visibleRed = frame.map { $0.redComponent * $0.alphaComponent }
+            #expect(zip(visibleRed, visibleRed.dropFirst()).allSatisfy { abs($0 - $1) < 0.04 })
+            #expect(frame[0].redComponent > frame[159].redComponent, "Keep the source and destination colors anchored")
+        }
+        #expect(forward[120].redComponent > start[120].redComponent + 0.12)
+        #expect(reverse[40].redComponent > start[40].redComponent + 0.12)
+        #expect(forward[120].redComponent > reverse[120].redComponent + 0.25)
+        let wrap = try colors(at: 3.199, direction: 1)
+        #expect(zip(start, wrap).allSatisfy { abs($0.redComponent - $1.redComponent) < 0.02 })
+
+        let paused = try colors(at: 0, direction: nil)
+        #expect(paused.allSatisfy { (0.30...0.34).contains($0.alphaComponent) })
+        #expect(try colors(at: 0.8, direction: nil) == paused)
     }
 
     @Test

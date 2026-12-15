@@ -337,7 +337,10 @@ struct IslandRootView: View {
                                         }
                                         .animation(reduceMotion ? nil : ZislaMotion.moduleSwitch, value: activeModule)
                                         .onChange(of: activeModule, initial: true) { old, new in
-                                            pageEntryOffset = Self.entryOffset(from: old, to: new, in: enabledModules, direction: layoutDirection)
+                                            pageEntryOffset = Self.entryOffset(
+                                                from: old, to: new, in: enabledModules,
+                                                direction: layoutDirection, isExpanded: !isIslandCollapsed
+                                            )
                                         }
                                         // Lower modules sit on dark frosted glass, so force dark mode for legible light text.
                                         .environment(\.colorScheme, .dark)
@@ -478,6 +481,7 @@ struct IslandRootView: View {
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: showsTransferHints)
         .onChange(of: isIslandCollapsed) { _, collapsed in
             wasExpanded = !collapsed
+            if collapsed { pageEntryOffset = 0 }
             if !collapsed {
                 compactRecycleTask?.cancel()
                 compactRecycleTask = nil
@@ -737,9 +741,10 @@ struct IslandRootView: View {
     }
 
     static func entryOffset(
-        from source: IslandModule?, to destination: IslandModule?, in modules: [IslandModule], direction: LayoutDirection
+        from source: IslandModule?, to destination: IslandModule?, in modules: [IslandModule],
+        direction: LayoutDirection, isExpanded: Bool = true
     ) -> CGFloat {
-        guard let source, let destination, source != destination,
+        guard isExpanded, let source, let destination, source != destination,
               let from = modules.firstIndex(of: source), let to = modules.firstIndex(of: destination) else { return 0 }
         return (to > from) == (direction == .leftToRight) ? 7 : -7
     }

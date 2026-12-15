@@ -61,6 +61,57 @@ struct ThinScrollChromeTests {
         #expect(scroll.verticalScroller is ThinScroller)
     }
 
+    @Test(arguments: [false, true]) @MainActor
+    func replacingOverlayScrollerRestoresThinKnobWithoutAStyleOrLayoutChange(horizontal: Bool) async throws {
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: 160, height: 80),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.contentView = nil; window.close() }
+        let scroll = NSScrollView(frame: CGRect(x: 0, y: 0, width: 160, height: 80))
+        let document = NSView(frame: CGRect(x: 0, y: 0, width: horizontal ? 800 : 160, height: horizontal ? 80 : 400))
+        scroll.scrollerStyle = .overlay
+        scroll.hasHorizontalScroller = horizontal
+        scroll.documentView = document
+        window.contentView = scroll
+        let host = ThinScrollChromeHost(visibleWhenScrollable: !horizontal, scrollerStyle: .overlay, softensEdges: true)
+        let axis = horizontal ? \NSScrollView.horizontalScroller : \NSScrollView.verticalScroller
+        func drainMainQueue() async {
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+        }
+        document.addSubview(host)
+        await drainMainQueue()
+        scroll.tile()
+        scroll.contentView.scroll(to: CGPoint(x: horizontal ? 120 : 0, y: horizontal ? 0 : 120))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        let original = try #require(scroll[keyPath: axis] as? ThinScroller)
+        let offset = scroll.contentView.bounds.origin
+        let knob = original.thinKnobRect
+        let position = original.doubleValue
+        try #require((horizontal ? knob.height : knob.width) == 3)
+
+        let replacement = NSScroller(frame: original.frame)
+        replacement.controlSize = .mini
+        scroll[keyPath: axis] = replacement
+        await drainMainQueue()
+
+        let restored = try #require(scroll[keyPath: axis] as? ThinScroller)
+        #expect(restored.thinKnobRect == knob)
+        #expect(restored.knobProportion == 0.2)
+        #expect(restored.doubleValue == position)
+
+        await drainMainQueue()
+        restored.controlSize = .regular
+        await drainMainQueue()
+        #expect(restored.controlSize == .mini)
+        #expect(restored.thinKnobRect == knob)
+        #expect(scroll.contentView.bounds.origin == offset)
+        #expect(scroll.contentSize == CGSize(width: 160, height: 80))
+        #expect(scroll.scrollerStyle == .overlay)
+    }
+
     @Test(arguments: [
         (false, NSScroller.Style.legacy), (true, .legacy),
         (false, .overlay), (true, .overlay),

@@ -248,7 +248,7 @@ export const ptBR = createCatalog({
       },
       pet: {
         title: 'Mascote da ilha',
-        description: 'Escolha no catálogo ampliado de animais e personagens ou importe uma imagem, animação ou vídeo compatível com um nome próprio. Veja uma prévia dos mascotes e mantenha um fixo ou deixe o zisla sortear um da sua lista à meia-noite no horário local ou em um intervalo personalizado. Posicione o mascote em um lado da ilha e remova os importados nos Ajustes. Animações de até 30 segundos e arquivos de até 100 MB. Ao expandir a ilha em uma tela, os mascotes das outras telas permanecem no lugar. Veja a prévia do primeiro quadro antes de importar um mascote.',
+        description: 'Os mascotes ficam visíveis em uma grade de 6 colunas, com os importados primeiro e rolagem vertical dentro de uma área de 300 pontos de altura. Importe mascotes pelo topo dessa área e remova os importados nos próprios cartões. Escolha no catálogo ampliado de animais e personagens ou importe uma imagem, animação ou vídeo compatível com um nome próprio. Veja uma prévia dos mascotes e mantenha um fixo ou deixe o zisla sortear um da sua lista à meia-noite no horário local ou em um intervalo personalizado. Posicione o mascote em um lado da ilha e remova os importados nos Ajustes. Animações de até 30 segundos e arquivos de até 100 MB. Ao expandir a ilha em uma tela, os mascotes das outras telas permanecem no lugar. Veja a prévia do primeiro quadro antes de importar um mascote. Os cartões selecionados usam a mesma superfície neutra Liquid Glass dos ajustes de aparência. A barra de rolagem interna fica visível, e as bordas superior e inferior usam os mesmos efeitos de esmaecimento e escala da página de ajustes. Na rotação aleatória, Intervalo de troca fica logo abaixo de Modo do mascote, seguido da escolha do lado. Na rotação aleatória, Selecionar Todos muda para Desmarcar Todos quando todos os pets estão selecionados. Esvaziar a seleção oculta o pet até você selecionar um novamente.',
         detail: 'Prévia e rotação aleatória · Importar imagens e vídeos · Remover mascotes personalizados',
       },
       lockScreen: {
@@ -353,7 +353,7 @@ export const ptBR = createCatalog({
         "entry": "Ilha → Área de transferência; Ajustes → Ações rápidas.",
         "steps": [
           "Ative o histórico ou as ações rápidas e copie um texto ou link de exemplo.",
-          "Abra a área de transferência, filtre ou pesquise e copie um item.",
+          "Abra a área de transferência, filtre ou pesquise e clique duas vezes no conteúdo de um item para copiá-lo.",
           "Copie uma imagem de exemplo com texto legível, aguarde o reconhecimento local em segundo plano e pesquise uma palavra da imagem para encontrar o original.",
           "Clique com o botão direito na imagem para reconhecer ou copiar seu texto; cancele durante o reconhecimento se necessário. O reconhecimento em segundo plano não copia o texto automaticamente.",
           "Cole no aplicativo de destino; para uma nova cópia, escolha a próxima ação na janela rápida.",
@@ -467,7 +467,7 @@ export const ptBR = createCatalog({
         "steps": [
           "Adicione uma imagem, escolha operação e opções, execute e exporte o resultado ou ZIP.",
           "Selecione imagens da prateleira e escolha redimensionar ou converter o formato; execute as ferramentas de imagem e os resultados concluídos voltam à prateleira.",
-          "Instale FFmpeg e ffprobe nos componentes, adicione áudio, escolha corte ou mixagem e selecione arquivo ou pasta de saída.",
+          "Instale FFmpeg e ffprobe nos componentes, adicione áudio, escolha corte ou mixagem e selecione arquivo ou pasta de saída. Ao rolar pela lista, os rótulos e ícones diminuem no topo e aumentam na parte inferior.",
           "Adicione PDF na ordem necessária, execute e salve. Conversão de Office exige LibreOffice ou OpenOffice."
         ],
         "shortcuts": "Botões das ferramentas; sem atalho global fixo.",
@@ -586,7 +586,7 @@ export const ptBR = createCatalog({
     "preferencesTitle": "Preferências úteis",
     "preferences": [
       "Em Ajustes → Notificações e bem-estar, ative “Mostrar ilha quando inativa” para exibir uma ilha com o material escolhido para o estado recolhido no modo de recorte ou na posição da câmera quando não houver atividades. Desative a opção para ocultar a ilha inativa. Ilhas em posições personalizadas continuam visíveis. Se as telas usarem modos diferentes, o ajuste indica onde se aplica.",
-      "Em Ajustes → Pet, veja uma prévia dos mascotes integrados e importados. “Mascote fixo” mantém o mesmo mascote. A rotação aleatória inclui todos por padrão. Escolha quem participa em “Mascotes para o sorteio”. O sorteio ocorre à meia-noite no horário local. Em “Intervalo de troca”, escolha “Personalizado” para definir uma duração de 1 segundo a 99:59:59. O valor inicial é de 1 hora. Veja a prévia do primeiro quadro antes de importar um mascote.",
+      "Em Ajustes → Pet, veja uma prévia dos mascotes integrados e importados. “Mascote fixo” mantém o mesmo mascote. A rotação aleatória inclui todos por padrão. Escolha quem participa em “Mascotes para o sorteio”. O sorteio ocorre à meia-noite no horário local. Em “Intervalo de troca”, escolha “Personalizado” para definir uma duração de 1 segundo a 99:59:59. O valor inicial é de 1 hora. Veja a prévia do primeiro quadro antes de importar um mascote. Os mascotes ficam visíveis em uma grade de 6 colunas, com os importados primeiro e rolagem vertical dentro de uma área de 300 pontos de altura. Importe mascotes pelo topo dessa área e remova os importados nos próprios cartões. Os cartões selecionados usam a mesma superfície neutra Liquid Glass dos ajustes de aparência. A barra de rolagem interna fica visível, e as bordas superior e inferior usam os mesmos efeitos de esmaecimento e escala da página de ajustes. Na rotação aleatória, Intervalo de troca fica logo abaixo de Modo do mascote, seguido da escolha do lado. Na rotação aleatória, Selecionar Todos muda para Desmarcar Todos quando todos os pets estão selecionados. Esvaziar a seleção oculta o pet até você selecionar um novamente.",
       "Ative agitar ao arrastar para revelar a prateleira. Notas de contexto usam sua própria tecla mantida.",
       "Escolha a saída de áudio na área de mídia e fonte automática ou player preferido nos Ajustes. Isso não atribui um dispositivo diferente a cada app.",
       "Sons e estatísticas do teclado são independentes e usam Monitoramento de Entrada. O mixer exige macOS 14.4+ e Gravação de Áudio do Sistema.",
@@ -599,7 +599,7 @@ export const ptBR = createCatalog({
       "A limpeza exclui itens protegidos contra exclusão, arquivos de comunicação como sockets e diretórios inacessíveis de outras contas. O Acesso Total ao Disco não remove essas restrições. Diretórios protegidos não são esvaziados recursivamente; falhas reais de acesso continuam visíveis.",
       "Se a limpeza encontrar um erro de acesso, o app verifica o estado atual do Acesso Total ao Disco antes de mostrar o assistente de autorização. Uma permissão já concedida não gera outra solicitação; os erros de arquivos continuam visíveis nos resultados.",
       "Ao sair, as estatísticas de digitação e as atividades do resumo diário são salvas sem esperar uma parada de hardware bloqueada do mixer. Desativar a mixagem enquanto zisla permanece aberto ainda restaura a reprodução antes de concluir a operação.",
-      "Quando você copia um item do histórico da área de transferência, uma marca de seleção aparece por um instante na linha. O trackpad Force Touch também pode fornecer um leve retorno tátil. Com “Reduzir movimento” ativado, o diagrama do fluxo de energia da bateria fica estático e os valores continuam sendo atualizados."
+      "Clique duas vezes no conteúdo de um item do histórico da área de transferência para copiá-lo; uma marca de seleção aparece brevemente na linha. Um trackpad Force Touch também pode dar uma resposta tátil suave. Adicionar ou remover um favorito exibe uma breve confirmação no topo, mesmo quando o último favorito desaparece. Notas rápidas usa a mesma seleção de vidro móvel da barra lateral dos Ajustes. Botões de ação planos mostram um fundo e encolhem ao serem pressionados; as porcentagens do mixer sem mudo têm texto com mais contraste. Os filtros da área de transferência ficam no centro da barra de título. No modo Liquid Glass, arrastá-los mostra a mesma refração de cores dos Ajustes. A página aparece ao expandir a ilha e as trocas de módulo mantêm os efeitos de deslizamento e transição gradual. Uma onda suave de cor indica a direção do fluxo de energia no painel da bateria. Com Reduzir Movimento, o fluxo fica parado enquanto as leituras se atualizam e os botões mantêm o fundo de pressão sem mudar de tamanho. Se a busca pelo nome do lugar falhar após obter a localização, o clima mantém as coordenadas; cancelar continua interrompendo a solicitação."
     ]
   },
   download: {

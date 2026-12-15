@@ -64,6 +64,7 @@ struct ClipboardHistoryModuleView: View {
     @State private var categoryFilter: FileShelfCategory = .all
     @State private var grouping: ClipboardHistoryGrouping = .none
     @State private var additionPresentation: ClipboardAdditionPresentation?
+    @State private var pinConfirmation: (id: UUID, isPinned: Bool)?
     @State private var draftText = ""
     @State private var searchText = ""
     @State private var pageInput = "1"
@@ -131,41 +132,16 @@ struct ClipboardHistoryModuleView: View {
             HStack(spacing: 8) {
                 Label(AppLocalization.text("剪贴板"), systemImage: "clipboard")
                     .font(.system(size: 12, weight: .semibold))
-                Spacer()
-                if store.isLoading && !visibleItems.isEmpty {
-                    ProgressView()
-                        .controlSize(.mini)
-                        .accessibilityIdentifier("clipboardHistory.refreshing")
-                }
-                Text("\(store.totalItemCount)")
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                if filter == .pinned {
-                    IconButton(
-                        symbol: "plus",
-                        help: AppLocalization.text("添加常用信息"),
-                        isActive: additionPresentation != nil,
-                        size: .compact
-                    ) {
-                        additionPresentation = .picker
-                    }
-                }
-                IconButton(
-                    symbol: "trash",
-                    help: AppLocalization.text("清空历史（保留常用）"),
-                    size: .compact
-                ) {
-                    store.removeAllHistory()
-                }
+                    .fitsSingleLine()
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                ClipboardFilterSegmentedControl(selection: $filter)
+                headerActions
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
             }
-            .frame(height: 30)
+            .frame(height: 32)
             .padding(.horizontal, 10)
 
             Hairline()
-
-            ClipboardFilterSegmentedControl(selection: $filter)
-                .padding(.horizontal, 10)
-                .padding(.top, 8)
 
             categoryFilterBar
                 .padding(.horizontal, 10)
@@ -215,8 +191,8 @@ struct ClipboardHistoryModuleView: View {
             } else if visibleItems.isEmpty {
                 EmptyState(
                     symbol: store.displayedQuery.scope == .pinned ? "star" : "clipboard",
-                    title: emptyStateTitle,
-                    detail: emptyStateDetail
+                    title: AppLocalization.text(emptyStateTitle),
+                    detail: emptyStateDetail.map { AppLocalization.text($0) }
                 )
             } else {
                 ScrollView {
@@ -333,6 +309,7 @@ struct ClipboardHistoryModuleView: View {
                                    grouping: $grouping, searchText: $searchText)
         }
         .onAppear { pageInput = displayedPageNumber }
+        .onDisappear { pinConfirmation = nil }
         .onChange(of: store.currentPage) { _, _ in
             pageInput = displayedPageNumber
         }
@@ -555,6 +532,65 @@ struct ClipboardHistoryModuleView: View {
             .padding(.top, 2)
     }
 
+    private var headerActions: some View {
+        HStack(spacing: 8) {
+            pinConfirmationBadge
+            if store.isLoading && !visibleItems.isEmpty {
+                ProgressView()
+                    .controlSize(.mini)
+                    .accessibilityIdentifier("clipboardHistory.refreshing")
+            }
+            Text("\(store.totalItemCount)")
+                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .foregroundStyle(.secondary)
+            if filter == .pinned {
+                IconButton(
+                    symbol: "plus",
+                    help: AppLocalization.text("添加常用信息"),
+                    isActive: additionPresentation != nil,
+                    size: .compact
+                ) {
+                    additionPresentation = .picker
+                }
+            }
+            IconButton(
+                symbol: "trash",
+                help: AppLocalization.text("清空历史（保留常用）"),
+                size: .compact
+            ) {
+                store.removeAllHistory()
+            }
+        }
+        .animation(reduceMotion ? nil : ZislaMotion.selection, value: pinConfirmation != nil)
+    }
+
+    @ViewBuilder
+    private var pinConfirmationBadge: some View {
+        if let confirmation = pinConfirmation {
+            let title = AppLocalization.text(confirmation.isPinned ? "设为常用" : "移出常用")
+            HStack(spacing: 5) {
+                Image(systemName: confirmation.isPinned ? "star.fill" : "star")
+                Text(title).fitsSingleLine()
+                Image(systemName: "checkmark")
+                    .foregroundStyle(Color.zislaSuccess)
+            }
+            .font(.system(size: 11, weight: .semibold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Color.zislaSuccess.opacity(0.16), in: Capsule())
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title)
+            .accessibilityIdentifier("clipboardHistory.pinConfirmation")
+            .transition(reduceMotion ? .identity : .scale.combined(with: .opacity))
+            .task(id: confirmation.id) {
+                try? await Task.sleep(for: .milliseconds(1600))
+                guard !Task.isCancelled, pinConfirmation?.id == confirmation.id else { return }
+                pinConfirmation = nil
+            }
+        }
+    }
+
     private func itemRow(_ item: ClipboardHistoryItem) -> some View {
         ClipboardHistoryItemRow(
             item: item,
@@ -566,10 +602,15 @@ struct ClipboardHistoryModuleView: View {
             onCancelRecognition: { store.cancelImageRecognition(id: item.id) },
             onSendToQuickNote: sendToQuickNote,
             onPinToDesktop: pinToDesktop,
-            onSetPinned: { store.setPinned(id: item.id, isPinned: $0) },
+            onSetPinned: { isPinned in
+                guard store.setPinned(id: item.id, isPinned: isPinned) else { return false }
+                pinConfirmation = (UUID(), isPinned)
+                return true
+            },
             onRemove: { store.remove(id: item.id) }
         )
         .equatable()
+        .id(item.id.uuidString + (item.isPinned ? ".pinned" : ".history"))
     }
 
     private func chooseImage() {
@@ -670,62 +711,45 @@ struct ClipboardHistoryModuleView: View {
     }
 }
 
-/// Top All / Favorites / Temporary segmented control.
-/// Selected segment: filled icon + white outline; unselected: outline icon + secondary color.
-/// The two states are visually distinct to avoid "Favorites" and "Temporary" looking the same.
 private struct ClipboardFilterSegmentedControl: View {
     @Binding var selection: ClipboardFilter
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.islandControlStyle) private var controlStyle
-    @Namespace private var selectionNamespace
+    @Environment(\.islandVisualStyle) private var visualStyle
+    @Environment(\.islandHaptic) private var haptic
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(ClipboardFilter.allCases) { filter in
-                let isActive = selection == filter
-                Button {
-                    guard selection != filter else { return }
-                    if reduceMotion {
-                        selection = filter
-                    } else {
-                        withAnimation(ZislaMotion.selection) {
-                            selection = filter
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        let icon = isActive ? filter.activeIcon : filter.icon
-                        Image(systemName: icon)
-                            .font(.system(size: 11, weight: .semibold))
-                            .skeuomorphicSymbolMotion(icon)
-                        Text(AppLocalization.text(filter.title))
-                    }
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(isActive ? .primary : .secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-                    .contentShape(Rectangle())
-                    .skeuomorphicHoverGroup()
-                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    .background {
-                        if isActive {
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(Color.fillCard)
-                                .shadow(color: Color.black.opacity(0.15), radius: 2, x: 0, y: 1)
-                                .matchedGeometryEffect(
-                                    id: "clipboard-filter-selection",
-                                    in: selectionNamespace
-                                )
-                        }
-                    }
-                }
-                .buttonStyle(PressableStyle(hoverScale: 1.025, pressedScale: 0.95))
-                .help(AppLocalization.text("只看%@", AppLocalization.text(filter.title)))
+        DraggableGlassSelector(
+            selection: $selection,
+            options: Array(ClipboardFilter.allCases),
+            selectionID: "clipboard-filter-selection",
+            usesLiquidGlass: visualStyle == .transparent,
+            accessibilityLabel: { AppLocalization.text($0.title) },
+            optionHelp: { AppLocalization.text("只看%@", AppLocalization.text($0.title)) },
+            onDragSelectionChange: { haptic(.alignment) }
+        ) { filter, isActive in
+            HStack(spacing: 4) {
+                let icon = isActive ? filter.activeIcon : filter.icon
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .semibold))
+                    .skeuomorphicSymbolMotion(icon)
+                Text(AppLocalization.text(filter.title))
+                    .fitsSingleLine()
             }
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(isActive ? .primary : .secondary)
+            .padding(.horizontal, 11)
+            .frame(minHeight: 20)
+            .skeuomorphicHoverGroup()
         }
-        .padding(2)
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-        .animation(reduceMotion ? nil : ZislaMotion.selection, value: selection)
+    }
+}
+
+private struct ClipboardCopyButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button(configuration)
+            .buttonStyle(.plain)
+            .contentShape(Rectangle())
+            .highPriorityGesture(TapGesture(count: 2).exclusively(before: TapGesture())
+                .onEnded { if case .first = $0 { configuration.trigger() } })
     }
 }
 
@@ -771,7 +795,8 @@ private struct ClipboardHistoryItemRow: View, Equatable {
                                     .accessibilityHidden(true)
                                     .task(id: confirmation) {
                                         try? await Task.sleep(for: .milliseconds(900))
-                                        if copyConfirmation == confirmation { copyConfirmation = nil }
+                                        guard !Task.isCancelled, copyConfirmation == confirmation else { return }
+                                        copyConfirmation = nil
                                     }
                             }
                         }
@@ -789,7 +814,7 @@ private struct ClipboardHistoryItemRow: View, Equatable {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .buttonStyle(PressableStyle(hoverScale: 1.008, pressedScale: 0.992))
+            .buttonStyle(ClipboardCopyButtonStyle())
             .help(AppLocalization.text(copyConfirmation == nil ? "复制到剪贴板" : "已复制到剪贴板"))
 
             Button {

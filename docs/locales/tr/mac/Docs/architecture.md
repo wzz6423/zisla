@@ -76,7 +76,7 @@ Ayarlar → Genel → Dynamic Island Stili bölümündeki “Dynamic Island Gör
 
 macOS 26 tek katmanlı SwiftUI `glassEffect`; macOS 14/15 tek katmanlı `NSVisualEffectView` kullanır. Saydamlığı Azalt, opak arka plana geçer. Ada birden fazla bulanıklık veya malzeme katmanını üst üste koymaz.
 
-Pano geçmişinden bir öğeyi kopyaladığınızda ilgili satırda kısa süreliğine bir onay işareti görünür. Force Touch izleme dörtgeni de hafif dokunsal geri bildirim sağlayabilir. Hareketi Azalt açıkken pilin enerji akışı şeması sabit kalır ve ölçüm değerleri güncellenmeye devam eder.
+Kopyalamak için pano geçmişindeki öğenin içeriğine çift tıklayın; satırda kısa süreli bir onay işareti görünür. Force Touch izleme dörtgeni de hafif dokunsal geri bildirim verebilir. Favori eklemek veya kaldırmak, son favori kaybolsa bile üstte kısa bir onay gösterir. Hızlı Notlar, Ayarlar kenar çubuğuyla aynı hareketli cam seçimini kullanır. Düz işlem düğmeleri basıldığında arka plan gösterip küçülür; sessize alınmamış mikser yüzdeleri daha belirgin metinle gösterilir. Pano filtreleri başlık çubuğunun ortasındadır. Liquid Glass modunda sürükleme, Ayarlar ile aynı renkli kırılmayı gösterir. Ada genişlerken sayfa doğrudan görünür ve modül değişikliklerinde kayma ile solma efektleri korunur. Pil panelinde yumuşak bir renk dalgası enerji akışının yönünü gösterir. Hareketi Azalt açıkken akış sabit kalır, değerler güncellenir ve düğmeler boyut değiştirmeden basılı arka planını korur. Konum alındıktan sonra yer adı sorgusu başarısız olursa hava durumu koordinatları korur; iptal etmek isteği durdurmaya devam eder.
 
 ## İndirme güvenlik sınırı
 

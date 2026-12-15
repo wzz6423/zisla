@@ -423,6 +423,94 @@ struct ScrollEdgeBlurTests {
     }
 
     @Test
+    func disablingSoftEdgesRemovesInstalledScrollEdgeBlurAndPreservesScrollState() throws {
+        let scroll = makeScroll(height: 500)
+        let document = try #require(scroll.documentView)
+        ThinScrollChrome.apply(to: scroll, scrollerStyle: .overlay, softensEdges: true)
+        scroll.tile()
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: 120))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        #expect(scroll.subviews.contains { $0 is ScrollEdgeBlur })
+        #expect(scroll.layer?.mask != nil)
+        #expect(scroll.layer?.sublayers?.contains(where: { $0.backgroundFilters != nil }) == true)
+
+        ThinScrollChrome.apply(to: scroll, scrollerStyle: .overlay, softensEdges: false)
+        #expect(!scroll.subviews.contains { $0 is ScrollEdgeBlur })
+        #expect(scroll.layer?.mask == nil)
+        #expect(scroll.layer?.sublayers?.contains(where: { $0.backgroundFilters != nil }) != true)
+        #expect(scroll.contentFilters.isEmpty)
+        #expect(scroll.documentView === document)
+        #expect(scroll.verticalScroller is ThinScroller)
+        #expect(abs(scroll.contentView.bounds.minY - 120) < 0.5)
+    }
+
+    @Test
+    func settingsSearchScrollViewTogglesEdgeBlurWithLiquidGlassStyleWithoutLosingScrollPosition() async throws {
+        _ = NSApplication.shared
+        let window = NSWindow(
+            contentRect: CGRect(x: 0, y: 0, width: 420, height: 240),
+            styleMask: .borderless,
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        let state = VisualStyleState()
+        let host = NSHostingView(rootView: VisualStyleScrollPage(state: state))
+        host.sizingOptions = []
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+
+        func drain() async {
+            for _ in 0..<12 {
+                host.layoutSubtreeIfNeeded()
+                host.displayIfNeeded()
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.main.async { continuation.resume() }
+                }
+            }
+        }
+        func scrollView() throws -> NSScrollView {
+            var pending: [NSView] = [host]
+            var found: NSScrollView?
+            while let view = pending.popLast() {
+                if let candidate = view as? NSScrollView {
+                    found = candidate
+                    break
+                }
+                pending.append(contentsOf: view.subviews)
+            }
+            return try #require(found)
+        }
+
+        await drain()
+        let scroll = try scrollView()
+        let document = try #require(scroll.documentView)
+        let middle = max(0, document.bounds.midY - scroll.contentView.bounds.height / 2)
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: middle))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        await drain()
+        #expect(scroll.subviews.contains { $0 is ScrollEdgeBlur })
+        #expect(scroll.layer?.mask != nil)
+
+        state.visualStyle = .transparent
+        await drain()
+        if #available(macOS 26, *) {
+            #expect(!scroll.subviews.contains { $0 is ScrollEdgeBlur })
+            #expect(scroll.layer?.mask == nil)
+            #expect(scroll.layer?.sublayers?.contains(where: { $0.backgroundFilters != nil }) != true)
+        }
+        #expect(scroll.verticalScroller is ThinScroller)
+        #expect(abs(scroll.contentView.bounds.minY - middle) < 1)
+
+        state.visualStyle = .frosted
+        await drain()
+        #expect(scroll.subviews.contains { $0 is ScrollEdgeBlur })
+        #expect(scroll.layer?.mask != nil)
+        #expect(abs(scroll.contentView.bounds.minY - middle) < 1)
+        #expect(!window.isVisible)
+    }
+
+    @Test
     func detachingDoesNotRetainTheObserverOrNativeScrollView() {
         weak var releasedScroll: NSScrollView?
         weak var releasedEffect: ScrollEdgeBlur?
@@ -435,6 +523,22 @@ struct ScrollEdgeBlurTests {
             effect?.removeFromSuperview()
         }
         #expect(releasedEffect == nil && releasedScroll == nil)
+    }
+
+    @MainActor
+    private final class VisualStyleState: ObservableObject {
+        @Published var visualStyle: IslandVisualStyle = .frosted
+    }
+
+    private struct VisualStyleScrollPage: View {
+        @ObservedObject var state: VisualStyleState
+
+        var body: some View {
+            SettingsSearchScrollView(target: nil, resetID: "visual-style") {
+                Text(String(repeating: "Settings detail row\n", count: 80))
+            }
+            .environment(\.islandVisualStyle, state.visualStyle)
+        }
     }
 
     private struct Sidebar: View {

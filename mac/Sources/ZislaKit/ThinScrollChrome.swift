@@ -31,7 +31,12 @@ private struct ThinScrollChromeConfigurator: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: ThinScrollChromeHost, context: Context) {
-        nsView.scheduleApply()
+        nsView.updateConfiguration(
+            visibleWhenScrollable: visibleWhenScrollable,
+            scrollerStyle: scrollerStyle,
+            autohidesScrollers: autohidesScrollers,
+            softensEdges: softensEdges
+        )
     }
 }
 
@@ -39,11 +44,12 @@ private struct ThinScrollChromeConfigurator: NSViewRepresentable {
 final class ThinScrollChromeHost: NSView {
     private weak var configuredScrollView: NSScrollView?
     private var styleObservation: NSKeyValueObservation?
+    private var scrollerObservations: [NSKeyValueObservation] = []
     private var pendingApply = false
-    private let visibleWhenScrollable: Bool
-    private let scrollerStyle: NSScroller.Style
-    private let autohidesScrollers: Bool
-    private let softensEdges: Bool
+    private var visibleWhenScrollable: Bool
+    private var scrollerStyle: NSScroller.Style
+    private var autohidesScrollers: Bool
+    private var softensEdges: Bool
 
     init(visibleWhenScrollable: Bool, scrollerStyle: NSScroller.Style = .legacy, autohidesScrollers: Bool = true,
          softensEdges: Bool = false) {
@@ -80,6 +86,20 @@ final class ThinScrollChromeHost: NSView {
     private func invalidateCachedScrollView() {
         configuredScrollView = nil
         styleObservation = nil
+        scrollerObservations.removeAll()
+    }
+
+    func updateConfiguration(
+        visibleWhenScrollable: Bool,
+        scrollerStyle: NSScroller.Style,
+        autohidesScrollers: Bool,
+        softensEdges: Bool
+    ) {
+        self.visibleWhenScrollable = visibleWhenScrollable
+        self.scrollerStyle = scrollerStyle
+        self.autohidesScrollers = autohidesScrollers
+        self.softensEdges = softensEdges
+        scheduleApply()
     }
 
     func scheduleApply() {
@@ -95,6 +115,7 @@ final class ThinScrollChromeHost: NSView {
         if let scrollView = configuredScrollView, scrollView.window != nil,
            isThinScroller(scrollView.verticalScroller),
            isThinScroller(scrollView.horizontalScroller),
+           hasMatchingEdgeBlur(on: scrollView),
            !visibleWhenScrollable || (scrollView.scrollerStyle == scrollerStyle
                && scrollView.autohidesScrollers == autohidesScrollers && scrollView.hasVerticalScroller) {
             return
@@ -103,6 +124,7 @@ final class ThinScrollChromeHost: NSView {
         if configuredScrollView === scrollView,
            isThinScroller(scrollView.verticalScroller),
            isThinScroller(scrollView.horizontalScroller),
+           hasMatchingEdgeBlur(on: scrollView),
            !visibleWhenScrollable || (scrollView.scrollerStyle == scrollerStyle
                && scrollView.autohidesScrollers == autohidesScrollers && scrollView.hasVerticalScroller) {
             return
@@ -117,11 +139,21 @@ final class ThinScrollChromeHost: NSView {
         styleObservation = scrollView.observe(\.scrollerStyle) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.scheduleApply() }
         }
+        scrollerObservations = [\NSScrollView.verticalScroller?.controlSize, \.horizontalScroller?.controlSize].map { keyPath in
+            scrollView.observe(keyPath) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.scheduleApply() }
+            }
+        }
         configuredScrollView = scrollView
     }
 
     private func isThinScroller(_ scroller: NSScroller?) -> Bool {
-        scroller == nil || scroller is ThinScroller
+        guard let scroller else { return true }
+        return scroller is ThinScroller && scroller.controlSize == .mini
+    }
+
+    private func hasMatchingEdgeBlur(on scrollView: NSScrollView) -> Bool {
+        scrollView.subviews.contains { $0 is ScrollEdgeBlur } == softensEdges
     }
 
     private func nearestScrollView() -> NSScrollView? {
@@ -239,20 +271,26 @@ public enum ThinScrollChrome {
         }
         scrollView.scrollerKnobStyle = .default
 
-        if scrollView.verticalScroller != nil, !(scrollView.verticalScroller is ThinScroller) {
-            let scroller = ThinScroller()
-            scroller.controlSize = .mini
-            scrollView.verticalScroller = scroller
+        var replacedScroller = false
+        for keyPath in [\NSScrollView.verticalScroller, \.horizontalScroller] {
+            guard let current = scrollView[keyPath: keyPath] else { continue }
+            if current is ThinScroller {
+                current.controlSize = .mini
+            } else {
+                let scroller = ThinScroller()
+                scroller.controlSize = .mini
+                scrollView[keyPath: keyPath] = scroller
+                replacedScroller = true
+            }
         }
-        if scrollView.horizontalScroller != nil, !(scrollView.horizontalScroller is ThinScroller) {
-            let scroller = ThinScroller()
-            scroller.controlSize = .mini
-            scrollView.horizontalScroller = scroller
+        if replacedScroller {
+            scrollView.reflectScrolledClipView(scrollView.contentView)
         }
-
-        scrollView.verticalScroller?.controlSize = .mini
-        scrollView.horizontalScroller?.controlSize = .mini
-        if softensEdges { ScrollEdgeBlur.install(on: scrollView) }
+        if softensEdges {
+            ScrollEdgeBlur.install(on: scrollView)
+        } else {
+            ScrollEdgeBlur.remove(from: scrollView)
+        }
     }
 }
 
@@ -378,6 +416,12 @@ final class ScrollEdgeBlur: NSView {
             installed.update()
         } else {
             scrollView.addSubview(ScrollEdgeBlur(scrollView: scrollView))
+        }
+    }
+
+    static func remove(from scrollView: NSScrollView) {
+        for subview in scrollView.subviews where subview is ScrollEdgeBlur {
+            subview.removeFromSuperview()
         }
     }
 

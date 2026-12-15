@@ -399,14 +399,8 @@ private struct LocalPowerFlowView: View {
     ) -> some View {
         let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         return ZStack {
-            shape.fill(
-                LinearGradient(
-                    colors: [startTint.opacity(0.28), endTint.opacity(0.14)],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            )
-            .overlay { sweep(watts: watts, in: shape) }
+            routeFill(watts: watts, startTint: startTint, endTint: endTint)
+                .clipShape(shape)
             shape.strokeBorder(Color.strokeCard, lineWidth: 0.5)
             routeLabel(watts: watts, title: title)
         }
@@ -472,27 +466,20 @@ private struct LocalPowerFlowView: View {
     ) -> some View {
         let shape = PowerBranchLaneShape(lane: lane, upperFraction: upperFraction)
         let watts = lane == .upper ? presentation.branchWatts.upper : presentation.branchWatts.lower
-        return shape.fill(
-            LinearGradient(
-                colors: [tint.opacity(0.30), endTint.opacity(0.16)],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        )
-        .overlay { sweep(watts: watts, in: shape) }
-        .overlay { shape.stroke(Color.strokeCard, lineWidth: 0.5) }
-        .scaleEffect(x: motion.branchScaleX, y: 1)
+        return routeFill(watts: watts, startTint: tint, endTint: endTint)
+            .clipShape(shape)
+            .overlay { shape.stroke(Color.strokeCard, lineWidth: 0.5) }
+            .scaleEffect(x: motion.branchScaleX, y: 1)
     }
 
-    @ViewBuilder
-    private func sweep(watts: Double?, in shape: some Shape) -> some View {
-        if let direction = motion.sweepDirection(watts: watts) {
-            PowerFlowSweep(direction: direction)
-                .clipShape(shape)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-                .transition(.identity)
+    private func routeFill(watts: Double?, startTint: Color, endTint: Color) -> some View {
+        let direction = motion.sweepDirection(watts: watts)
+        return TimelineView(.animation(minimumInterval: 1.0 / 24, paused: direction == nil)) { timeline in
+            PowerFlowFill(startTint: startTint, endTint: endTint, direction: direction,
+                          time: timeline.date.timeIntervalSinceReferenceDate)
         }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     private var batteryRouteTitle: String {
@@ -556,21 +543,29 @@ private struct LocalPowerFlowView: View {
     }
 }
 
-private struct PowerFlowSweep: View {
-    let direction: CGFloat
-    @State private var atEnd = false
+struct PowerFlowFill: View {
+    let startTint: Color
+    let endTint: Color
+    let direction: CGFloat?
+    let time: TimeInterval
 
     var body: some View {
-        GeometryReader { proxy in
-            LinearGradient(
-                colors: [.clear, .white.opacity(0.15), .clear],
-                startPoint: UnitPoint(x: 0.28, y: 0.5),
-                endPoint: UnitPoint(x: 0.72, y: 0.5)
-            )
-            .offset(x: direction * proxy.size.width * (atEnd ? 0.72 : -0.72))
-            .animation(.linear(duration: 2.4).repeatForever(autoreverses: false), value: atEnd)
-            .onAppear { atEnd = true }
-        }
+        LinearGradient(colors: [startTint, endTint], startPoint: .leading, endPoint: .trailing)
+            .opacity(0.32)
+            .overlay {
+                if let direction {
+                    Canvas { context, size in
+                        let phase = (time / 3.2).truncatingRemainder(dividingBy: 1)
+                        let offset = direction * phase * size.width
+                        context.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
+                            Gradient(colors: [endTint, startTint, endTint]),
+                            startPoint: CGPoint(x: offset, y: 0),
+                            endPoint: CGPoint(x: offset + size.width, y: 0), options: .repeat
+                        ))
+                    }
+                    .opacity(0.21)
+                }
+            }
     }
 }
 

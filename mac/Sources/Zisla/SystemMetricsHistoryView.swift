@@ -328,8 +328,7 @@ struct SystemMetricsHistoryContent: View {
                     options: SystemMetricsHistoryRange.allCases,
                     title: { AppLocalization.text($0.titleKey) },
                     selectionID: "system-metrics-history-range",
-                    fontSize: 10,
-                    width: 280
+                    fontSize: 10
                 )
                 Spacer()
                 IconButton(

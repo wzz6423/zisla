@@ -9,6 +9,66 @@ import WebKit
 @Suite(.serialized)
 @MainActor
 struct QuickNoteNavigationShortcutTests {
+    private struct Halfway: CustomAnimation {
+        func animate<V: VectorArithmetic>(value: V, time: TimeInterval, context: inout AnimationContext<V>) -> V? {
+            value.scaled(by: 0.5)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func selectionGlassTravelsFromTheWelcomeRowUnlessMotionIsReduced(reduceMotion: Bool) async throws {
+        let suiteName = "Zisla.QuickNoteNavigationShortcutTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let service = QuickNotesService(welcomeDismissalDefaults: defaults)
+        service.applyFetchedNotes([
+            .init(id: "middle", title: "Middle", modifiedAt: Date(timeIntervalSince1970: 2)),
+            .init(id: "last", title: "Last", modifiedAt: Date(timeIntervalSince1970: 1))
+        ])
+        service.select(id: try #require(service.welcomeNote).id)
+        let host = NSHostingView(rootView: QuickNoteListView(service: service, selectionAnimation: Animation(Halfway())) { _, _ in
+            Color.clear.frame(height: 40)
+        }
+        .background(.white)
+        .environment(\.colorScheme, .dark)
+        .environment(\._accessibilityReduceTransparency, true)
+        .environment(\._accessibilityReduceMotion, reduceMotion))
+        host.sizingOptions = []
+        let panel = IslandPanel(contentView: host, frame: CGRect(x: 0, y: 0, width: 152, height: 160))
+        defer { panel.contentView = nil; panel.close() }
+
+        func highlightedRows() throws -> [Bool] {
+            host.layoutSubtreeIfNeeded()
+            let image = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: image)
+            let scale = CGFloat(image.pixelsHigh) / host.bounds.height
+            return try [CGFloat(20), 60, 100].map { y in
+                let pixelY = Int((host.isFlipped ? y : host.bounds.height - y) * scale)
+                let color = try #require(image.colorAt(x: image.pixelsWide / 3, y: pixelY)?.usingColorSpace(.sRGB))
+                return color.greenComponent < 0.5
+            }
+        }
+
+        await layout(host)
+        #expect(try highlightedRows() == [true, false, false])
+        service.select(id: "middle")
+        service.select(id: "last")
+        await layout(host)
+        #expect(service.selectedID == "last")
+        let deadline = ContinuousClock.now + .seconds(1)
+        var rows = try highlightedRows()
+        while !reduceMotion, rows == [true, false, false], ContinuousClock.now < deadline {
+            await layout(host)
+            rows = try highlightedRows()
+        }
+        #expect(rows == (reduceMotion ? [false, false, true] : [false, true, false]),
+                "Only the travelling glass should be visible between the old and newest selections")
+        service.selectedID = nil
+        await layout(host)
+        #expect(try highlightedRows() == [false, false, false])
+        #expect(!panel.isVisible)
+    }
+
     @Test
     func commandArrowsWrapWhileAnEditorHasFocus() async throws {
         let suiteName = "Zisla.QuickNoteNavigationShortcutTests.\(UUID().uuidString)"
@@ -48,6 +108,8 @@ struct QuickNoteNavigationShortcutTests {
                                                       charactersIgnoringModifiers: key, isARepeat: false, keyCode: keyCode))
             #expect(panel.performKeyEquivalent(with: event))
             #expect(service.selectedID == expectedID)
+            await layout(host)
+            #expect(panel.firstResponder === editor)
             #expect(editor.string == "Fixture note body")
         }
         let repeated = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero,

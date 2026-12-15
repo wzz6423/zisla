@@ -10,15 +10,18 @@ struct IslandModuleContentAnimationTests {
     @Test
     func entryUsesTheVisibleModuleOrderAndMirrorsInRightToLeftLayouts() {
         let modules: [IslandModule] = [.shelf, .dashboard, .clipboard]
-        let offset = IslandRootView.entryOffset(from:to:in:direction:)
-        #expect(offset(.shelf, .dashboard, modules, .leftToRight) == 7)
-        #expect(offset(.shelf, .clipboard, modules, .rightToLeft) == -7)
-        #expect(offset(.dashboard, .shelf, modules, .leftToRight) == -7)
-        #expect(offset(.dashboard, .shelf, modules, .rightToLeft) == 7)
-        #expect(offset(.shelf, .shelf, modules, .leftToRight) == 0)
-        #expect(offset(nil, .shelf, modules, .leftToRight) == 0)
-        #expect(offset(.download, .shelf, modules, .leftToRight) == 0)
-        #expect(offset(.shelf, nil, modules, .rightToLeft) == 0)
+        let offset: (IslandModule?, IslandModule?, [IslandModule], LayoutDirection, Bool) -> CGFloat = {
+            IslandRootView.entryOffset(from: $0, to: $1, in: $2, direction: $3, isExpanded: $4)
+        }
+        #expect(offset(.shelf, .dashboard, modules, .leftToRight, true) == 7)
+        #expect(offset(.shelf, .clipboard, modules, .rightToLeft, true) == -7)
+        #expect(offset(.dashboard, .shelf, modules, .leftToRight, true) == -7)
+        #expect(offset(.dashboard, .shelf, modules, .rightToLeft, true) == 7)
+        #expect(offset(.shelf, .shelf, modules, .leftToRight, true) == 0)
+        #expect(offset(nil, .shelf, modules, .leftToRight, true) == 0)
+        #expect(offset(.download, .shelf, modules, .leftToRight, true) == 0)
+        #expect(offset(.shelf, nil, modules, .rightToLeft, true) == 0)
+        #expect(offset(.shelf, .dashboard, modules, .leftToRight, false) == 0)
     }
 
     @Test
@@ -31,7 +34,7 @@ struct IslandModuleContentAnimationTests {
     }
 
     @Test
-    func newlyMountedPageFadesItsContentAfterTheDeferredPass() async throws {
+    func newlyMountedPageIsOpaqueAfterTheDeferredPass() async throws {
         let fixture = Fixture(samplesAnimation: true)
         defer { fixture.close() }
         fixture.host.layoutSubtreeIfNeeded()
@@ -42,8 +45,8 @@ struct IslandModuleContentAnimationTests {
 
         await fixture.drain()
         let incoming = try fixture.sampleUntil(x: 28, y: 60) { $0.redComponent > 0.1 }
-        #expect(incoming.redComponent < 0.9,
-                "The mounted content must pass through an intermediate opacity instead of appearing fully opaque")
+        #expect(incoming.redComponent > 0.95,
+                "The first expanded page must not add a fade to the island reveal")
         try fixture.expectHeader()
         #expect(fixture.recorder.constructedIDs == [0])
         #expect(!fixture.window.isVisible)
@@ -258,11 +261,12 @@ struct IslandModuleContentAnimationTests {
                     if input.showsPages {
                         ZStack {
                             let pageID = input.pageID
+                            let entryOffset: CGFloat = pageID == 0 ? 0 : 7
                             if defaultMount {
                                 DeferredMount { recorder.content(for: pageID) }
                                     .id(pageID)
                             } else {
-                                DeferredMount(animation: pageAnimation, entryOffset: pageID == 0 ? 0 : 7) { recorder.content(for: pageID) }
+                                DeferredMount(animation: pageAnimation, entryOffset: entryOffset) { recorder.content(for: pageID) }
                                     .id(pageID)
                                     .transition(input.reduceMotion ? .identity : .asymmetric(insertion: .identity, removal: .opacity))
                             }

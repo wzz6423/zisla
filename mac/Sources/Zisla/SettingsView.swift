@@ -18,7 +18,6 @@ struct SettingsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var appearanceSelection
     @FocusState private var searchFieldFocused: Bool
     @FocusState private var settingsSearchFieldFocused: Bool
     @State private var draggedWeatherLocationID: String?
@@ -42,12 +41,15 @@ struct SettingsView: View {
     @State private var expandedClipboardAssistantKind: ClipboardAssistantKind?
     @State private var petEntries: [PetLibrary.Entry] = []
     @State private var currentPetID: String?
-    @State private var isPetSelectionPresented = false
     @State private var petImportSource: PetImportSource?
     @State private var petPendingRemoval: PetLibrary.Entry?
     @State private var petRemovalError: String?
-    @StateObject private var aiUsageHistory: AIUsageHistoryController
+    @StateObject private var aiUsageHistoryBox: SettingsAIUsageHistoryBox
     @StateObject private var aiUsageHistoryPresentation = SystemMetricsHistoryPanelPresentationState()
+
+    private var aiUsageHistory: AIUsageHistoryController {
+        aiUsageHistoryBox.controller
+    }
 
     init(model: AppModel, petController: IslandPetController, input: SettingsInput = SettingsInput()) {
         self.model = model
@@ -57,7 +59,7 @@ struct SettingsView: View {
         aiMonitor = model.aiMonitor
         clipboardAssistant = model.clipboardAssistant
         immediateCleanup = model.immediateCleanup
-        _aiUsageHistory = StateObject(wrappedValue: AIUsageHistoryController(monitor: model.aiMonitor))
+        _aiUsageHistoryBox = StateObject(wrappedValue: SettingsAIUsageHistoryBox(monitor: model.aiMonitor))
     }
 
     var body: some View {
@@ -661,7 +663,6 @@ struct SettingsView: View {
                             title: { $0.menuTitle },
                             selectionID: "status-icon-destination-selection",
                             fontSize: 9,
-                            width: 128,
                             height: SettingsControlMetrics.height(for: .regular)
                         )
                     }
@@ -701,7 +702,6 @@ struct SettingsView: View {
                                 title: { $0.menuTitle },
                                 selectionID: "system-monitor-menu-bar-display-style-selection",
                                 fontSize: 9,
-                                width: 128,
                                 height: SettingsControlMetrics.height(for: .regular)
                             )
                         }
@@ -2054,7 +2054,6 @@ struct SettingsView: View {
                 title: { $0.title },
                 selectionID: "voice-settings-page-selection",
                 fontSize: 11,
-                width: 240,
                 height: 28
             )
             .frame(maxWidth: .infinity)
@@ -2525,49 +2524,9 @@ struct SettingsView: View {
                         options: [.fixed, .randomRotation],
                         title: { $0 == .fixed ? "固定宠物" : "随机轮换" },
                         selectionID: "pet-selection-mode",
-                        fontSize: 11,
-                        width: 220
+                        fontSize: 11
                     )
                     .disabled(!settings.petEnabled)
-                }
-                rowDivider
-                settingRow(symbol: "shippingbox.fill", title: "当前宠物", detail: "") {
-                    if let current {
-                        Button {
-                            isPetSelectionPresented = true
-                        } label: {
-                            PetPreviewView(petID: current.id, size: CGSize(width: 32, height: 32))
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(AppLocalization.text("预览"))
-                        .accessibilityValue(petDisplayLabel(current))
-                        .help(AppLocalization.text("预览"))
-                        if isFixed {
-                            Picker(AppLocalization.text("当前宠物"), selection: Binding(
-                                get: { current.id }, set: { settingsStore.settings.petID = $0 }
-                            )) {
-                                ForEach(petEntries) { entry in
-                                    Text(petDisplayLabel(entry))
-                                        .fitsMenuItem(maxWidth: 200)
-                                        .tag(entry.id)
-                                }
-                            }
-                            .labelsHidden()
-                            .settingsGlassMenuPicker()
-                            .keepsIntrinsicWidth()
-                            .disabled(!settings.petEnabled)
-                        } else {
-                            Text(petDisplayLabel(current)).lineLimit(1)
-                        }
-                        if current.origin == .imported {
-                            Button(AppLocalization.text("移除"), role: .destructive) {
-                                petRemovalError = nil
-                                petPendingRemoval = current
-                            }
-                            .keepsIntrinsicWidth()
-                        }
-                    }
                 }
                 if !isFixed {
                     rowDivider
@@ -2593,33 +2552,6 @@ struct SettingsView: View {
                             .padding(.bottom, 8)
                             .help(AppLocalization.text("小时 0–99，分、秒 0–59，总时长至少 1 秒"))
                     }
-                    rowDivider
-                    settingRow(symbol: "checklist", title: "随机范围", detail: "") {
-                        if let pool = settings.petRandomPool {
-                            AppLocalizedFormatText("已选择 %ld 个项目", petEntries.filter { pool.contains($0.id) }.count)
-                                .foregroundStyle(.secondary)
-                        } else {
-                            AppLocalizedText("全部").foregroundStyle(.secondary)
-                        }
-                        Button(AppLocalization.text("选择宠物")) { isPetSelectionPresented = true }
-                            .keepsIntrinsicWidth()
-                            .disabled(petEntries.isEmpty)
-                    }
-                }
-                if let petRemovalError {
-                    Text(AppLocalization.text("操作失败：%@", petRemovalError))
-                        .font(.caption)
-                        .foregroundStyle(Color.zislaError)
-                        .textSelection(.enabled)
-                }
-                rowDivider
-                settingRow(
-                    symbol: "square.and.arrow.down",
-                    title: "导入宠物",
-                    detail: "支持图片和视频，动画最长 30 秒，文件最大 100 MB。"
-                ) {
-                    Button(AppLocalization.text("选择文件"), action: choosePetMedia)
-                        .keepsIntrinsicWidth()
                 }
                 rowDivider
                 settingRow(
@@ -2642,16 +2574,33 @@ struct SettingsView: View {
                     .keepsIntrinsicWidth()
                     .disabled(!model.settingsStore.settings.petEnabled)
                 }
+                rowDivider
+                settingRow(symbol: "shippingbox.fill", title: "当前宠物", detail: "") {
+                    if let current {
+                        Text(petDisplayLabel(current)).lineLimit(1)
+                    }
+                }
+                PetSelectionView(
+                    entries: petEntries, settings: $settingsStore.settings,
+                    currentID: current?.id, displayLabel: petDisplayLabel,
+                    onImport: choosePetMedia,
+                    onRemove: { entry in
+                        petRemovalError = nil
+                        petPendingRemoval = entry
+                    }
+                )
+                if let petRemovalError {
+                    Text(AppLocalization.text("操作失败：%@", petRemovalError))
+                        .font(.caption)
+                        .foregroundStyle(Color.zislaError)
+                        .textSelection(.enabled)
+                }
             }
         }
         .onAppear { petEntries = PetLibrary.entries() }
         .onReceive(petController.$currentPetID) { currentPetID = $0 }
         .onReceive(NotificationCenter.default.publisher(for: .petLibraryDidChange)) { _ in
             petEntries = PetLibrary.entries()
-        }
-        .sheet(isPresented: $isPetSelectionPresented) {
-            PetSelectionView(entries: petEntries, settings: $settingsStore.settings,
-                             currentID: current?.id, displayLabel: petDisplayLabel)
         }
         .alert(
             petPendingRemoval.map { AppLocalization.text("删除“%@”？", $0.manifest.displayName) } ?? "",
@@ -3125,16 +3074,22 @@ struct SettingsView: View {
             }
 
             settingsGroup("外观") {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(spacing: 12) {
-                        ForEach(AppearanceMode.allCases, id: \.self) { mode in
-                            appearanceButton(mode)
-                        }
-                    }
-                    .animation(reduceMotion ? nil : ZislaMotion.selection, value: settingsStore.settings.appearanceMode)
-                    .settingsSearchAnchor(.row(AppLocalization.string("界面外观", locale: locale)))
+                DraggableGlassSelector(
+                    selection: $settingsStore.settings.appearanceMode,
+                    options: Array(AppearanceMode.allCases),
+                    selectionID: "appearance-mode-selection",
+                    trackStyle: .none,
+                    cornerRadius: 12,
+                    trackInset: 0,
+                    spacing: 10,
+                    fillsWidth: true,
+                    keepsIntrinsicWidth: false,
+                    usesLiquidGlass: settingsStore.settings.islandVisualStyle == .transparent,
+                    accessibilityLabel: { AppLocalization.string($0.menuTitle, locale: locale) }
+                ) { mode, _ in
+                    appearanceButton(mode)
                 }
-                .padding(.vertical, 5)
+                .settingsSearchAnchor(.row(AppLocalization.string("界面外观", locale: locale)))
             }
 
             settingsGroup("灵动岛样式") {
@@ -3185,8 +3140,7 @@ struct SettingsView: View {
                         ),
                         options: IslandControlStyle.allCases,
                         title: { AppLocalization.string($0.title, locale: locale) },
-                        selectionID: "island-control-style",
-                        width: 220
+                        selectionID: "island-control-style"
                     )
                 }
                 rowDivider
@@ -3226,36 +3180,21 @@ struct SettingsView: View {
     }
 
     private func appearanceButton(_ mode: AppearanceMode) -> some View {
-        let isSelected = settingsStore.settings.appearanceMode == mode
-        return Button {
-            settingsStore.settings.appearanceMode = mode
-        } label: {
-            VStack(spacing: 9) {
-                SettingsAppearancePreview(mode: mode)
-                    .frame(height: 80)
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
-                    }
-                AppLocalizedText(mode.menuTitle)
-                    .font(.system(size: 12, weight: .medium))
-                    .fitsLines(2)
-            }
-            .padding(9)
-            .frame(maxWidth: .infinity)
-            .background {
-                if isSelected {
-                    SettingsSelectionGlass(shape: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .matchedGeometryEffect(id: "appearance", in: appearanceSelection)
+        VStack(spacing: 6) {
+            SettingsAppearancePreview(mode: mode)
+                .frame(height: 80)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
                 }
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            AppLocalizedText(mode.menuTitle)
+                .font(.system(size: 12, weight: .medium))
+                .fitsLines(2)
         }
-        .buttonStyle(PressableStyle(hoverScale: 1.015, pressedScale: 0.97))
+        .padding(6)
+        .frame(maxWidth: .infinity)
         .foregroundStyle(Color.primary)
-        .accessibilityLabel(AppLocalization.text(mode.menuTitle))
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var networkProxyStatusText: String {
@@ -3740,7 +3679,6 @@ struct SettingsView: View {
                         title: { $0.menuTitle },
                         selectionID: "update-channel-selection",
                         fontSize: 9,
-                        width: 150,
                         height: SettingsControlMetrics.height(for: .regular)
                     )
                 }
@@ -5231,6 +5169,17 @@ private struct LiveObservedSection<Object: ObservableObject, Content: View>: Vie
 
     var body: some View {
         content()
+    }
+}
+
+/// Keeps `AIUsageHistoryController` alive for the settings window lifetime without forwarding its
+/// background `usageHistoryRevision` publications into `SettingsView.body`.
+@MainActor
+private final class SettingsAIUsageHistoryBox: ObservableObject {
+    let controller: AIUsageHistoryController
+
+    init(monitor: AIStateMonitor) {
+        controller = AIUsageHistoryController(monitor: monitor)
     }
 }
 

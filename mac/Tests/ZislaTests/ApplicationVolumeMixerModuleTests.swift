@@ -65,6 +65,96 @@ struct ApplicationVolumeMixerModuleTests {
         #expect(!window.isVisible)
     }
 
+    @Test(arguments: [CGFloat(400), 752], IslandControlStyle.allCases) @MainActor
+    func volumePercentageRemainsReadableAndUpdatesInBothAppearances(width: CGFloat, style: IslandControlStyle) async throws {
+        let suite = "Zisla.MixerPercentage.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let monitor = VolumeLayoutMonitor()
+        let name = "Fixture Player"
+        let identifier = "fixture.percentage"
+        monitor.sources = [AudioPlaybackSource(
+            id: identifier, processIdentifiers: [101], bundleIdentifier: identifier,
+            applicationName: name, iconData: nil, isFrontmost: false
+        )]
+        let service = ApplicationVolumeMixerService(
+            monitor: monitor, backend: VolumeLayoutBackend(isSupported: true),
+            ownProcessIdentifier: -1, ownBundleIdentifier: "fixture.zisla", defaults: defaults
+        )
+        service.start()
+        defer { service.stop() }
+        let store = FeatureSettingsStore(defaults: defaults)
+        store.settings.systemAVControls = .init(enabled: false)
+        store.settings.applicationVolumeMixingEnabled = true
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+
+        for scheme in [ColorScheme.dark, .light] {
+            service.setVolume(1, for: identifier)
+            let host = NSHostingView(rootView: ApplicationVolumeMixerModuleView(
+                service: service, controls: SystemAVControls(pollInterval: nil), settingsStore: store
+            )
+            .environment(\.islandControlStyle, style)
+            .environment(\.colorScheme, scheme)
+            .environment(\._accessibilityReduceMotion, true)
+            .background(scheme == .dark ? Color.black : Color.white))
+            host.sizingOptions = []
+            let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: 180),
+                                  styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            defer { window.contentView = nil; window.close() }
+
+            func settle() async {
+                for _ in 0..<3 {
+                    host.layoutSubtreeIfNeeded()
+                    await withCheckedContinuation { continuation in
+                        DispatchQueue.main.async { continuation.resume() }
+                    }
+                }
+            }
+            func percentagePixels(muted: Bool = false) throws -> [CGFloat] {
+                let mute = try #require(accessibleElement(in: host) {
+                    $0 == AppLocalization.text(muted ? "取消 %@ 的静音" : "将 %@ 静音", name)
+                })
+                let element = try #require(mute as? any NSAccessibilityElementProtocol)
+                let muteFrame = host.convert(window.convertFromScreen(element.accessibilityFrame()), from: nil)
+                // Only the percentage occupies the gap before the mute button.
+                let region = CGRect(x: muteFrame.minX - 44, y: muteFrame.midY - 9, width: 36, height: 18)
+                let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
+                let top = host.isFlipped ? region.minY : host.bounds.height - region.maxY
+                var pixels: [CGFloat] = []
+                for y in Int(top * scale)..<Int((top + region.height) * scale) {
+                    for x in Int(region.minX * scale)..<Int(region.maxX * scale) {
+                        let color = try #require(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+                        pixels.append(color.redComponent)
+                    }
+                }
+                return pixels
+            }
+            func hasReadableDigits(_ pixels: [CGFloat], muted: Bool = false) -> Bool {
+                pixels.filter { scheme == .dark ? $0 > (muted ? 0.4 : 0.8) : $0 < (muted ? 0.6 : 0.2) }.count > 6
+            }
+
+            await settle()
+            let fullVolume = try percentagePixels()
+            #expect(hasReadableDigits(fullVolume), "The 100% reading must have strong foreground contrast")
+            service.setVolume(0.4, for: identifier)
+            await settle()
+            let lowerVolume = try percentagePixels()
+            #expect(hasReadableDigits(lowerVolume), "The updated reading must stay readable")
+            #expect(fullVolume != lowerVolume, "Changing volume must change the visible percentage digits")
+            service.toggleMute(for: identifier)
+            await settle()
+            let mutedVolume = try percentagePixels(muted: true)
+            #expect(hasReadableDigits(mutedVolume, muted: true), "Muted readings must remain legible")
+            #expect(mutedVolume != lowerVolume, "Muting must visibly soften the percentage without hiding it")
+            #expect(!window.isVisible)
+        }
+    }
+
     @Test(arguments: [CGFloat(400), 752]) @MainActor
     func externalDisplayVolumeAndBrightnessShareOneRow(width: CGFloat) async throws {
         let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()

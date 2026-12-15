@@ -522,7 +522,6 @@ struct SystemAVSettingsView: View {
                         title: { AppLocalization.text($0.titleKey) },
                         selectionID: "system-av-hud-style",
                         fontSize: 9,
-                        width: 180,
                         height: SettingsControlMetrics.height(for: .regular)
                     )
                 }

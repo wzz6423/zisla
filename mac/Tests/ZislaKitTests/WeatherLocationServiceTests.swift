@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import Testing
 
@@ -21,6 +22,72 @@ private struct StubLocationProvider: CurrentLocationProviding {
 
     func requestOnce() async throws -> GeoCoordinate {
         try result.get()
+    }
+}
+
+private enum ReverseGeocodingFailure: CaseIterable, Sendable {
+    case coreLocationNetwork
+    case wrappedNetwork
+
+    var error: any Error {
+        switch self {
+        case .coreLocationNetwork:
+            NSError(domain: kCLErrorDomain, code: 2)
+        case .wrappedNetwork:
+            WeatherLocationError.geocodingFailed("network unavailable")
+        }
+    }
+}
+
+private enum ReverseGeocodingCancellation: CaseIterable, Sendable {
+    case task
+    case url
+
+    var error: any Error {
+        switch self {
+        case .task: CancellationError()
+        case .url: URLError(.cancelled)
+        }
+    }
+}
+
+private actor SequencedReverseGeocoder: PlaceGeocoding {
+    private var outcomes: [Result<[GeocodedPlace], Error>]
+
+    init(outcomes: [Result<[GeocodedPlace], Error>]) {
+        self.outcomes = outcomes
+    }
+
+    func geocode(_ query: String) async throws -> [GeocodedPlace] { [] }
+
+    func reverseGeocode(latitude: Double, longitude: Double) async throws -> [GeocodedPlace] {
+        try outcomes.removeFirst().get()
+    }
+}
+
+private actor SuspendedReverseGeocoder: PlaceGeocoding {
+    private var reverseContinuation: CheckedContinuation<[GeocodedPlace], Error>?
+    private var startContinuation: CheckedContinuation<Void, Never>?
+    private var hasStarted = false
+
+    func geocode(_ query: String) async throws -> [GeocodedPlace] { [] }
+
+    func reverseGeocode(latitude: Double, longitude: Double) async throws -> [GeocodedPlace] {
+        hasStarted = true
+        startContinuation?.resume()
+        startContinuation = nil
+        return try await withCheckedThrowingContinuation { reverseContinuation = $0 }
+    }
+
+    func waitUntilReverseStarts() async {
+        guard !hasStarted else { return }
+        await withCheckedContinuation { startContinuation = $0 }
+    }
+
+    func finishReverseGeocoding(with outcome: Result<[GeocodedPlace], Error>) {
+        let continuation = reverseContinuation
+        reverseContinuation = nil
+        continuation?.resume(with: outcome)
     }
 }
 
@@ -98,6 +165,106 @@ struct WeatherLocationServiceTests {
         #expect(result.latitude == 39.9)
         #expect(result.longitude == 116.3)
         #expect(result.isoCountryCode == "CN")
+    }
+
+    @Test(arguments: ReverseGeocodingFailure.allCases)
+    private func reverseGeocodingNetworkFailureKeepsTheCurrentCoordinate(failure: ReverseGeocodingFailure) async throws {
+        let service = makeService(
+            geocoder: StubGeocoder(reverseResult: .failure(failure.error)),
+            provider: StubLocationProvider(result: .success(GeoCoordinate(latitude: 12.3456, longitude: 65.4321)))
+        )
+        let result = try await service.currentLocation()
+        #expect(result.latitude == 12.3456 && result.longitude == 65.4321)
+        #expect(result.displayName == "12.3456, 65.4321")
+        #expect(result.isoCountryCode == nil)
+    }
+
+    @Test
+    func currentLocationPropagatesLocationFailure() async {
+        let service = makeService(
+            provider: StubLocationProvider(result: .failure(WeatherLocationError.locationUnavailable))
+        )
+        do {
+            _ = try await service.currentLocation()
+            Issue.record("定位失败应继续上抛")
+        } catch {
+            #expect((error as? WeatherLocationError) == .locationUnavailable)
+        }
+    }
+
+    @Test(arguments: ReverseGeocodingCancellation.allCases)
+    private func reverseGeocodingCancellationPropagates(cancellation: ReverseGeocodingCancellation) async {
+        let service = makeService(
+            geocoder: StubGeocoder(reverseResult: .failure(cancellation.error))
+        )
+        do {
+            _ = try await service.currentLocation()
+            Issue.record("地名查询取消应继续上抛")
+        } catch {
+            #expect(error is CancellationError)
+        }
+    }
+
+    @Test
+    func coreLocationGeocodingCancellationKeepsItsCancellationType() async {
+        do {
+            let _: [GeocodedPlace] = try await withCheckedThrowingContinuation { continuation in
+                CLGeocoderPlaceGeocoder.resume(
+                    continuation,
+                    placemarks: nil,
+                    error: NSError(domain: kCLErrorDomain, code: CLError.Code.geocodeCanceled.rawValue)
+                )
+            }
+            Issue.record("系统取消错误必须继续表示取消")
+        } catch {
+            #expect(error is CancellationError)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func cancellationWhileReverseGeocodingIsPendingDoesNotReturnTheLateCoordinate(reverseFails: Bool) async {
+        let geocoder = SuspendedReverseGeocoder()
+        let service = WeatherLocationService(
+            geocoder: geocoder,
+            locationProvider: StubLocationProvider(
+                result: .success(GeoCoordinate(latitude: 12.3456, longitude: 65.4321))
+            )
+        )
+        let task = Task { try await service.currentLocation() }
+        await geocoder.waitUntilReverseStarts()
+        task.cancel()
+        await geocoder.finishReverseGeocoding(with: reverseFails
+            ? .failure(WeatherLocationError.geocodingFailed("network unavailable")) : .success([]))
+        do {
+            _ = try await task.value
+            Issue.record("已取消的定位请求不得返回坐标")
+        } catch {
+            #expect(error is CancellationError)
+        }
+    }
+
+    @Test
+    func currentLocationRecoversAfterReverseGeocodingFailure() async throws {
+        let place = GeocodedPlace(
+            latitude: 12.3456,
+            longitude: 65.4321,
+            locality: "兰州市",
+            isoCountryCode: "CN"
+        )
+        let service = WeatherLocationService(
+            geocoder: SequencedReverseGeocoder(outcomes: [
+                .failure(WeatherLocationError.geocodingFailed("network unavailable")),
+                .success([place]),
+            ]),
+            locationProvider: StubLocationProvider(
+                result: .success(GeoCoordinate(latitude: 12.3456, longitude: 65.4321))
+            )
+        )
+        let fallback = try await service.currentLocation()
+        let recovered = try await service.currentLocation()
+        #expect(fallback.displayName == "12.3456, 65.4321")
+        #expect(recovered.displayName == "兰州市")
+        #expect(recovered.isoCountryCode == "CN")
     }
 
     @Test

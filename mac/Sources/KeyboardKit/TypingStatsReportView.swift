@@ -340,20 +340,16 @@ struct TypingStatsHistoryView: View {
 
                 Spacer(minLength: 8)
 
-                Picker(
-                    AppLocalization.text("节律显示方式"),
+                DraggableGlassSegmentedPicker(
                     selection: Binding(
                         get: { report.rhythmComparisonRange == nil ? .current : rhythmMode },
                         set: { rhythmMode = $0 }
-                    )
-                ) {
-                    ForEach(TypingRhythmMode.allCases) { mode in
-                        Text(L10n.tr(mode.rawValue)).tag(mode)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .frame(width: 126)
+                    ),
+                    options: Array(TypingRhythmMode.allCases),
+                    title: { L10n.tr($0.rawValue) },
+                    selectionID: "typing-rhythm-mode-selection"
+                )
+                .accessibilityLabel(AppLocalization.text("节律显示方式"))
                 .disabled(report.rhythmComparisonRange == nil)
             }
 

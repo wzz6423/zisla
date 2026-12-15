@@ -104,6 +104,53 @@ struct IslandPetControllerTests {
         #expect(IslandPetController.debugRotationInterval(environment: [:], isDebugBuild: true) == nil)
     }
 
+    @Test
+    func emptyPoolClearsThePetAndRecoversAfterReselectionOrRestart() async throws {
+        let suite = "IslandPetEmptyPoolTests.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = FeatureSettingsStore(defaults: defaults)
+        store.settings = FeatureSettings(petID: "bear", petSelectionMode: .randomRotation,
+                                         petRandomPool: ["kirby"])
+        let controller = IslandPetController(settingsStore: store,
+                                             aiMonitor: AIStateMonitor(directoryURL: root, activityDetectors: []),
+                                             userPetsDirectory: root)
+        let notifications = NotificationCenter()
+        let workspace = NotificationCenter()
+        controller.start(notificationCenter: notifications, workspaceNotificationCenter: workspace)
+        defer { controller.stop() }
+        #expect(controller.currentPetID == "kirby")
+        #expect(controller.sprite != nil)
+
+        store.settings.petRandomPool = []
+        await deliverNotifications()
+        #expect(controller.currentPetID == nil)
+        #expect(controller.sprite == nil)
+        #expect(store.petRotationSelection == nil)
+        #expect(store.settings.petRandomPool == [])
+        notifications.post(name: .petLibraryDidChange, object: nil)
+        await deliverNotifications()
+        #expect(controller.currentPetID == nil)
+        #expect(store.settings.petRandomPool == [])
+        store.flushPendingChanges()
+        #expect(FeatureSettingsStore(defaults: defaults).settings.petRandomPool == [])
+        controller.stop()
+        controller.start(notificationCenter: notifications, workspaceNotificationCenter: workspace)
+        #expect(controller.currentPetID == nil)
+
+        store.settings.petRandomPool = ["kirby"]
+        await deliverNotifications()
+        #expect(controller.currentPetID == "kirby")
+        #expect(controller.sprite != nil)
+        store.settings.petRandomPool = []
+        store.settings.petSelectionMode = .fixed
+        await deliverNotifications()
+        #expect(controller.currentPetID == "bear")
+        #expect(controller.sprite != nil)
+    }
+
     @Test(arguments: [false, true])
     func timerRotatesWithoutNotificationsAndCancelsForFixedModeOrOnePet(debug: Bool) async throws {
         let suite = "IslandPetTimerTests.\(UUID())"

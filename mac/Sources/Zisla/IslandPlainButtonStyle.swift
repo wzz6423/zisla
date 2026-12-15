@@ -18,16 +18,24 @@ struct IslandPlainButtonStyle: PrimitiveButtonStyle {
 
         var body: some View {
             let pressed = isEnabled && isPressed
-            let depressed = pressed && addsSurface && style == .skeuomorphic && !reduceMotion
+            let depressed = pressed && !reduceMotion && (style == .flat || addsSurface)
             Button(configuration)
                 .buttonStyle(.plain)
                 .opacity(pressed && style == .flat ? 0.72 : 1)
-                .scaleEffect(depressed ? 0.96 : 1)
-                .offset(y: depressed ? 0.8 : 0)
+                .background(
+                    Color.primary.opacity(pressed && style == .flat ? 0.18 : 0),
+                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                )
+                .scaleEffect(depressed ? (style == .flat ? 0.94 : 0.96) : 1)
+                .offset(y: depressed && style == .skeuomorphic ? 0.8 : 0)
                 .environment(\.islandControlPressed, pressed)
                 .simultaneousGesture(DragGesture(minimumDistance: 0).updating($isPressed) { _, pressed, _ in
                     pressed = true
                 })
+                .animation(
+                    style != .flat || reduceMotion ? nil : (pressed ? ZislaMotion.press : ZislaMotion.hover),
+                    value: style == .flat && pressed
+                )
         }
     }
 }
