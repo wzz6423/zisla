@@ -363,13 +363,13 @@ public enum AIAccountBalanceCatalog {
         let region = provider == .coder ? qoderRegion : nil
         let status: AIAccountBalanceStatus = switch provider {
         case .pi, .harness, .orca: .connectedAccount
-        case .qwen, .doubao, .delta: .queryUnsupported
-        case .coder, .trae: .additionalCredentialsRequired
+        case .qwen, .doubao: .queryUnsupported
+        case .coder, .trae, .delta: .additionalCredentialsRequired
         default: .notSignedIn
         }
         let detail: String? = switch provider {
-        case .coder, .trae: "需要网站登录凭据，桌面登录暂不能用于额度查询"
-        case .qwen, .doubao, .delta: "供应商未提供已验证的本地额度查询接口"
+        case .coder, .trae, .delta: "需要网站登录凭据，桌面登录暂不能用于额度查询"
+        case .qwen, .doubao: "供应商未提供已验证的本地额度查询接口"
         default: nil
         }
         let id = provider.rawValue + (region.map { ":" + $0.rawValue } ?? "")

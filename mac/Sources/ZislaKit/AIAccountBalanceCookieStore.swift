@@ -5,7 +5,7 @@ public enum AIAccountBalanceWebsite: String, CaseIterable, Identifiable, Sendabl
     case qoder, qoderChina, trae, zed, geminiApp
     public var id: String { rawValue }
     public var provider: AIProvider { switch self { case .qoder, .qoderChina: .coder; case .trae: .trae; case .zed: .zed; case .geminiApp: .gemini } }
-    public var title: String { switch self { case .qoder: "Qoder"; case .qoderChina: "Qoder 中国"; case .trae: "TRAE 中国"; case .zed: "Zed"; case .geminiApp: "Gemini App 网站额度" } }
+    public var title: String { switch self { case .qoder: "Qoder"; case .qoderChina: "Qoder 中国"; case .trae: "TRAE 中国"; case .zed: "Zed / Delta"; case .geminiApp: "Gemini App 网站额度" } }
     public var dashboard: URL {
         switch self {
         case .qoder: URL(string: "https://qoder.com/account/usage")!
@@ -34,6 +34,7 @@ public enum AIAccountBalanceWebsite: String, CaseIterable, Identifiable, Sendabl
     public static func selected(for monitoredProviders: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>,
                                 geminiSources: Set<AIAccountBalanceGeminiSource> = Set(AIAccountBalanceGeminiSource.allCases)) -> [Self] {
         allCases.filter { website in
+            if website == .zed, monitoredProviders.contains(.delta) { return true }
             guard monitoredProviders.contains(website.provider) else { return false }
             return switch website {
             case .qoder: qoderRegions.contains(.global)

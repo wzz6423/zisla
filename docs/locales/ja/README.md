@@ -40,7 +40,7 @@
 
 Qoder の「グローバル」と「中国」は同じ行で個別に選択できます。各サイトの認証情報のタイトル、入力欄、操作ボタンは1行に表示されます。スクロールすると、展開した項目は上端で少し縮小し、下端で少し拡大します。「視差効果を減らす」をオンにするとサイズは変わりません。
 
-Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Grok、Kimi Code、Qwen Code、Qoder、ZCode、Zed Agent、Delta、Orca、TRAE、OpenCode、Harnext、WorkBuddy、WorkBuddy AI などのローカル活動源を監視します。タスク、状態、token 推移、貢献ヒートマップと側面通知を表示します。 プロバイダーごとのアクティビティと使用量のスイッチは、検出されたローカルエージェントだけに適用されます。プロバイダーをオフにすると、そのアクティビティと使用量の収集を停止し、AI モニタリングをオフにするとバックグラウンド処理を停止します。Cursor の使用量は 24 時間の重複を含む差分読み取りで取得し、上限付きキャッシュは一時データを解放します。 有効なログイン情報がない場合、利用枠のスイッチはオフのままです。監視を有効にするにはアプリまたは CLI をインストールします。先にウェブサイトの Cookie を保存し、対応する利用枠のスイッチをオンにできます。Antigravity の Gemini と Claude/GPT は監視と表示を個別に設定します。Gemini App では監視したい任意の Google アカウントの gemini.google.com/usage の Cookie を保存します。Gemini CLI は独立しています。
+Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Grok、Kimi Code、Qwen Code、Qoder、ZCode、Zed Agent、Delta、Orca、TRAE、OpenCode、Harnext、WorkBuddy、WorkBuddy AI などのローカル活動源を監視します。タスク、状態、token 推移、貢献ヒートマップと側面通知を表示します。 プロバイダーごとのアクティビティと使用量のスイッチは、検出されたローカルエージェントだけに適用されます。プロバイダーをオフにすると、そのアクティビティと使用量の収集を停止し、AI モニタリングをオフにするとバックグラウンド処理を停止します。Cursor の使用量は 24 時間の重複を含む差分読み取りで取得し、上限付きキャッシュは一時データを解放します。 有効なログイン情報がない場合、利用枠のスイッチはオフのままです。監視を有効にするにはアプリまたは CLI をインストールします。先にウェブサイトの Cookie を保存し、対応する利用枠のスイッチをオンにできます。Antigravity の Gemini と Claude/GPT は監視と表示を個別に設定します。Gemini App では監視したい任意の Google アカウントの gemini.google.com/usage の Cookie を保存します。Gemini CLI は独立しています。 Delta と Zed はホスト型モデルの予算を共有します。「Zed / Delta」で、Delta と同じアカウントの dashboard.zed.dev の Cookie を保存します。新しい Cookie を保存すると以前の Cookie が置き換わり、Zed と Delta の両方で監視するアカウントが切り替わります。
 
 安定したローカル活動源がないツールは、`zislactl` でスクリプト、CI、hook から進行、使用量、通知を報告できます。状態はこの Mac に保存します。設定で一般的な AI CLI の検出、導入、更新、削除とローカル Skills 管理も行えます。Provider とコマンドは [CLI リファレンス](mac/Docs/cli-reference.md) にあります。
 

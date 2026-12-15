@@ -40,7 +40,7 @@
 
 Qoder 的「国际区」和「中国区」在同一行，可以分别勾选。每个网站的凭据标题、输入框和操作按钮保持单行。滚动时，展开的条目在顶部略微缩小，在底部略微放大。开启「减少动态效果」后，条目保持原大小。
 
-zisla 可监控 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Grok、Kimi Code、Qwen Code、Qoder、ZCode、Zed Agent、Delta、Orca、TRAE、OpenCode、Harnext、WorkBuddy、WorkBuddy AI 等本地活动源，展示任务、状态、token 趋势、贡献热力图和侧边通知。 Provider 活动与用量开关只作用于已检测到的本机 agent。关闭某个 Provider 会停止该 Provider 的活动与用量采集；关闭 AI 监控会停止后台工作。Cursor 用量采用带 24 小时重叠的增量读取，有界缓存会释放临时数据。 没有可用登录凭据时，额度开关保持关闭。安装应用或 CLI 后才能开启监控。可先保存网站 Cookie，再开启对应额度开关。Antigravity 的 Gemini 与 Claude/GPT 分别监控和展示。Gemini App 可使用 gemini.google.com/usage 中任意待监控 Google 账号的 Cookie；Gemini CLI 独立设置。
+zisla 可监控 Codex、Claude Code、Pi、Rakazo、GitHub Copilot、Gemini、Grok、Kimi Code、Qwen Code、Qoder、ZCode、Zed Agent、Delta、Orca、TRAE、OpenCode、Harnext、WorkBuddy、WorkBuddy AI 等本地活动源，展示任务、状态、token 趋势、贡献热力图和侧边通知。 Provider 活动与用量开关只作用于已检测到的本机 agent。关闭某个 Provider 会停止该 Provider 的活动与用量采集；关闭 AI 监控会停止后台工作。Cursor 用量采用带 24 小时重叠的增量读取，有界缓存会释放临时数据。 没有可用登录凭据时，额度开关保持关闭。安装应用或 CLI 后才能开启监控。可先保存网站 Cookie，再开启对应额度开关。Antigravity 的 Gemini 与 Claude/GPT 分别监控和展示。Gemini App 可使用 gemini.google.com/usage 中任意待监控 Google 账号的 Cookie；Gemini CLI 独立设置。 Delta 与 Zed 共用托管模型预算。在「Zed / Delta」中保存同一账号在 dashboard.zed.dev 的 Cookie。保存新 Cookie 会替换原有 Cookie，Zed 和 Delta 都会监控新账号。
 
 对于没有稳定本地活动源的工具，可通过 `zislactl` 让脚本、CI 和工具 hook 上报进度、用量与通知，协议状态始终保存在这台 Mac 上。设置中还可检测、安装、更新和卸载常用 AI CLI，并管理本机 Skills。Provider 与命令见 [CLI 接入设计](mac/Docs/cli-reference.zh-CN.md)。
 

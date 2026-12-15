@@ -15,7 +15,7 @@ struct AIAccountBalanceCookieInputTests {
         let previousLanguage = UserDefaults.standard.object(forKey: AppLocalization.defaultsKey)
         UserDefaults.standard.set(language.rawValue, forKey: AppLocalization.defaultsKey)
         defer { UserDefaults.standard.set(previousLanguage, forKey: AppLocalization.defaultsKey) }
-        for website in [AIAccountBalanceWebsite.qoder, .qoderChina, .geminiApp] {
+        for website in [AIAccountBalanceWebsite.qoder, .qoderChina, .zed, .geminiApp] {
             let input = AIAccountBalanceCookieInputModel(website: website, importCookie: { _ in }, saveCookie: { _, _, _ in })
             let row = AIAccountBalanceCookieInput(input: input, didChange: {})
                 .environment(\.locale, language.locale)

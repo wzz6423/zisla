@@ -34,8 +34,8 @@ struct ClipboardImageTextMenuTests {
                               (.leftMouseDragged, frames[2]), (.leftMouseUp, frames[2])] {
             let point = fixture.window.convertPoint(fromScreen: CGPoint(x: frame.midX, y: frame.midY))
             let event = try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: fixture.window.windowNumber,
-                context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
+                                                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: fixture.window.windowNumber,
+                                                        context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
             fixture.window.sendEvent(event)
             await settle(host)
             if type != .leftMouseUp {

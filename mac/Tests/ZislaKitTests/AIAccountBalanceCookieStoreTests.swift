@@ -30,6 +30,9 @@ struct AIAccountBalanceCookieStoreTests {
         }
         #expect(qoder == expected)
         #expect(AIAccountBalanceWebsite.selected(for: [.trae], qoderRegions: regions) == [.trae])
+        #expect(AIAccountBalanceWebsite.selected(for: [.delta], qoderRegions: regions) == [.zed])
+        #expect(AIAccountBalanceWebsite.selected(for: [.zed, .delta], qoderRegions: regions) == [.zed])
+        #expect(AIAccountBalanceWebsite.zed.title == "Zed / Delta")
         #expect(AIAccountBalanceWebsite.selected(for: [.zed], qoderRegions: regions) == [.zed])
         #expect(AIAccountBalanceWebsite.selected(for: [.coder, .trae, .zed], qoderRegions: regions) == expected + [.trae, .zed])
     }

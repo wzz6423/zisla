@@ -40,15 +40,17 @@ public final class AIAccountBalanceNoticeController {
         self.balances = balances
         self.settings = settings
         self.language = language
-        let monitored = balances.compactMap { balance -> AIAccountBalance? in
+        let monitored = balances.flatMap { balance -> [AIAccountBalance] in
             guard balance.matchesAntigravityGroups(settings.aiAccountBalanceMonitoredAntigravityGroups),
-                  balance.matchesGeminiSources(settings.aiAccountBalanceMonitoredGeminiSources) else { return nil }
+                  balance.matchesGeminiSources(settings.aiAccountBalanceMonitoredGeminiSources) else { return [] }
             var row = balance
             row.providers = row.providers.filter {
                 balance.isDebug || (AIAccountBalanceCatalog.supportsBalanceQuery($0)
                     && settings.aiAccountBalanceMonitoredProviders.contains($0))
             }
-            return row.providers.isEmpty ? nil : row
+            // The Zed-only card combines both windows, but their alerts must survive toggling Delta.
+            if row.providers == [.zed], row.windows.count > 1 { return row.separatingZedPredictions() }
+            return row.providers.isEmpty ? [] : [row]
         }
         let ids = Set(monitored.map(\.noticeID))
         notified = notified.filter { ids.contains($0.key) }

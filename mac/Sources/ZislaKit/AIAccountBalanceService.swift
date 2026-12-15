@@ -133,7 +133,10 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
         if let fixtures = debugBalances() {
             return fixtures
         }
-        let groups = AIAccountBalanceCatalog.queryGroups(for: providers, qoderRegions: qoderRegions).flatMap { group in
+        // Zed and Delta share hosted billing, but only Zed has native login and edit predictions.
+        let shareZedBudget = providers.contains(.zed) && providers.contains(.delta)
+        let queried = shareZedBudget ? providers.subtracting([.delta]) : providers
+        let groups = AIAccountBalanceCatalog.queryGroups(for: queried, qoderRegions: qoderRegions).flatMap { group in
             if group.providers == [.gemini] {
                 return AIAccountBalanceGeminiSource.allCases.filter(geminiSources.contains).map {
                     (providers: group.providers, qoderRegion: group.qoderRegion, geminiSource: Optional($0))
@@ -159,7 +162,15 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                 }
             }
             try Task.checkCancellation()
-            return groups.indices.compactMap { results[$0] }.flatMap(AIAccountBalanceCatalog.antigravityBalances)
+            return groups.indices.compactMap { results[$0] }.flatMap { balance in
+                if shareZedBudget, balance.providers.first == .zed {
+                    guard balance.providers.contains(.delta) else {
+                        return [balance, AIAccountBalanceCatalog.placeholder(for: [.delta])]
+                    }
+                    return balance.separatingZedPredictions()
+                }
+                return AIAccountBalanceCatalog.antigravityBalances(balance)
+            }
         }
     }
 
@@ -199,9 +210,11 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                 row.windows = snapshot.windows
             } else {
                 if let credential = try credentials(provider, time, qoderRegion ?? .global) {
-                    row.id = provider.rawValue + (geminiSource.map { ":" + $0.rawValue } ?? "") + ":" + credential.identity(provider: provider)
+                    let account: AIProvider = provider == .delta ? .zed : provider
+                    row.id = account.rawValue + (geminiSource.map { ":" + $0.rawValue } ?? "") + ":" + credential.identity(provider: account)
+                    if provider == .zed, selected.contains(.delta), credential.isWebsiteCookie { row.providers.append(.delta) }
                     row.accountName = credential.accountName
-                    row.windows = try await fetch(provider, credential: credential, now: time)
+                    row.windows = try await fetch(provider, selected: selected, credential: credential, now: time)
                 } else {
                     return row
                 }
@@ -210,8 +223,10 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
             row.status = .available
             row.updatedAt = time
             if provider == .codex { row.detailKey = "Codex 账户额度" }
-            else if provider == .zed, row.windows.allSatisfy({ $0.kind == .predictions }) { row.detailKey = "仅编辑预测额度，模型余额需要网站登录凭据" }
-            else { row.detailKey = nil }
+            else if provider == .zed, row.windows.allSatisfy({ $0.kind == .predictions }) {
+                if !row.providers.contains(.delta) { row.id += ":predictions" }
+                row.detailKey = "仅编辑预测额度，模型余额需要网站登录凭据"
+            } else { row.detailKey = nil }
             return row
         } catch {
             try Task.checkCancellation()
@@ -236,7 +251,7 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
 
     /// Uses fixed provider endpoints and the chosen realm; website authentication never falls back to native login.
     /// WorkBuddy AI retries the same host's versioned endpoint only for its known 404 compatibility response.
-    private func fetch(_ provider: AIProvider, credential: AIAccountBalanceCredential, now: Date) async throws -> [AIAccountQuotaWindow] {
+    private func fetch(_ provider: AIProvider, selected: Set<AIProvider>, credential: AIAccountBalanceCredential, now: Date) async throws -> [AIAccountQuotaWindow] {
         let data: Data
         switch provider {
         case .copilot:
@@ -326,7 +341,7 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                 let base = credential.region == "bigmodel" ? "https://open.bigmodel.cn" : "https://api.z.ai"
                 data = try await request(base + "/api/monitor/usage/quota/limit", credential: credential)
             }
-        case .zed:
+        case .zed, .delta:
             if credential.isWebsiteCookie {
                 let headers = ["Accept": "application/json, text/plain, */*",
                                "Accept-Language": "en-US,en;q=0.9",
@@ -339,7 +354,7 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
                 let subscription = (try? await request("https://cloud.zed.dev/frontend/billing/subscriptions/current",
                                                        credential: credential, cookie: true, headers: headers))
                     .flatMap { try? AIAccountBalanceCredentials.object($0) }
-                let windows = try AIAccountBalanceParser.zed(root, subscription: subscription)
+                let windows = try AIAccountBalanceParser.zed(root, subscription: subscription, providers: selected)
                 guard !windows.isEmpty, windows.allSatisfy(\.isValid) else { throw AIAccountBalanceError.noQuota }
                 return windows
             }
@@ -514,5 +529,21 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
         case AIAccountBalanceError.invalidResponse: .invalidResponse
         default: .unavailable
         }
+    }
+}
+
+extension AIAccountBalance {
+    func separatingZedPredictions() -> [AIAccountBalance] {
+        var predictions = self
+        predictions.windows.removeAll { $0.kind != .predictions }
+        guard !predictions.windows.isEmpty else { return [self] }
+        predictions.providers = [.zed]
+        predictions.id += ":predictions"
+        var budget = self
+        budget.windows.removeAll { $0.kind == .predictions }
+        if budget.windows.isEmpty {
+            budget = .init(id: id, providers: [.delta], status: .unavailable)
+        }
+        return [budget, predictions]
     }
 }
