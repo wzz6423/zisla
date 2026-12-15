@@ -56,7 +56,7 @@ Puoi riutilizzare il link fino alla scadenza. Se uno dei dispositivi perde la co
 
 ### Incolla in sequenza
 
-Raccogli testo, immagini e file, anche duplicati, e incollali uno alla volta nell’ordine di copia. Incolla in sequenza è disattivato per impostazione predefinita.
+Raccogli testo, immagini e file, anche duplicati, e incollali uno alla volta nell’ordine di copia. Incolla in sequenza è disattivato per impostazione predefinita. Al termine della raccolta e ogni volta che incolli un elemento, l’Isola dinamica mostra un’anteprima del prossimo elemento e il numero di elementi rimasti.
 
 Attiva Incolla in sequenza in Impostazioni → Funzioni → Media e file. Personalizza le scorciatoie in Impostazioni → Info → Altri.
 

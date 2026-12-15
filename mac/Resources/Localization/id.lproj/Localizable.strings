@@ -4032,6 +4032,7 @@
 "已开始收集" = "Pengumpulan dimulai";
 "已加入队列，共 %ld 项" = "Ditambahkan ke antrean (total %ld)";
 "已停止收集，共 %ld 项" = "Pengumpulan dihentikan (%ld item)";
+"下次粘贴（剩余 %ld 项）：%@" = "Tempelan berikutnya (tersisa %ld): %@";
 "正在收集（%ld 项）" = "Sedang mengumpulkan (%ld item)";
 "待粘贴（%ld 项）" = "Siap ditempel (%ld item)";
 "正在提交粘贴" = "Mengirim permintaan tempel";

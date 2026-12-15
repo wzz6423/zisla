@@ -56,7 +56,7 @@ Bağlantıyı süresi dolana kadar yeniden kullanabilirsiniz. Cihazlardan biri y
 
 ### Sırayla Yapıştır
 
-Metinleri, görselleri ve dosyaları tekrarlarıyla birlikte toplayıp kopyalandıkları sırada tek tek yapıştırın. Sırayla Yapıştır varsayılan olarak kapalıdır.
+Metinleri, görselleri ve dosyaları tekrarlarıyla birlikte toplayıp kopyalandıkları sırada tek tek yapıştırın. Sırayla Yapıştır varsayılan olarak kapalıdır. Toplama sona erdiğinde ve her yapıştırmadan sonra Dinamik Ada sıradaki öğenin önizlemesini ve kalan öğe sayısını gösterir.
 
 Ayarlar → Özellikler → Ortam ve dosyalar bölümünden Sırayla Yapıştır’ı etkinleştirin. Kısayolları Ayarlar → Bilgi → Diğer bölümünden özelleştirin.
 

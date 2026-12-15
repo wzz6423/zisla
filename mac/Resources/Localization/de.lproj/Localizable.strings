@@ -4033,6 +4033,7 @@
 "已开始收集" = "Sammeln gestartet";
 "已加入队列，共 %ld 项" = "Zur Warteschlange hinzugefügt (insgesamt %ld)";
 "已停止收集，共 %ld 项" = "Sammeln beendet (%ld Elemente)";
+"下次粘贴（剩余 %ld 项）：%@" = "Als Nächstes einfügen (noch %ld): %@";
 "正在收集（%ld 项）" = "Wird gesammelt (%ld Elemente)";
 "待粘贴（%ld 项）" = "Bereit zum Einfügen (%ld Elemente)";
 "正在提交粘贴" = "Einfügeanfrage wird gesendet";

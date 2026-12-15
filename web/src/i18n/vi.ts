@@ -257,7 +257,7 @@ export const vi = createCatalog({
       },
       "clipboard-paste-queue": {
         "title": "Dán theo thứ tự",
-        "summary": "Thu thập văn bản, ảnh và tệp, kể cả nội dung sao chép lặp lại, rồi dán từng mục theo thứ tự đã sao chép. Tính năng này mặc định tắt.",
+        "summary": "Thu thập văn bản, ảnh và tệp, kể cả nội dung sao chép lặp lại, rồi dán từng mục theo thứ tự đã sao chép. Tính năng này mặc định tắt. Khi dừng thu thập và sau mỗi lần dán, Đảo động hiển thị bản xem trước của mục tiếp theo và số mục còn lại.",
         "entry": "Bật Dán theo thứ tự trong Cài đặt → Tính năng → Đa phương tiện và tệp. Tùy chỉnh phím tắt trong Cài đặt → Thông tin → Khác.",
         "steps": [
           "Nhấn phím tắt “Bắt đầu hoặc dừng thu thập” một lần hoặc chọn “Bắt đầu thu thập” từ biểu tượng zisla trên thanh menu.",

@@ -303,6 +303,28 @@ struct ClipboardPasteQueuePresentationTests {
         #expect(!settings.contains("pasteQueueHotkeyValidationMessage"))
     }
 
+    @Test
+    func nextPastePreviewShowsOneLineOrOnlyTheFileName() {
+        let locale = Locale(identifier: "zh-Hans")
+        let text = ClipboardPasteQueuePresentation.nextPasteMessage(
+            content: .text("  项目\r\n\t100% %@  "), remaining: 2, locale: locale
+        )
+        #expect(text == "下次粘贴（剩余 2 项）：项目 100% %@")
+        let file = ClipboardFileReference(url: URL(fileURLWithPath: "/private/fixture/notes.txt"),
+                                          displayName: "notes.txt", bookmark: Data())
+        let name = ClipboardPasteQueuePresentation.nextPasteMessage(content: .file(file), remaining: 1, locale: locale)
+        #expect(name == "下次粘贴（剩余 1 项）：notes.txt")
+    }
+
+    @Test(arguments: ["", String(repeating: "长文", count: 10_000)])
+    func nextPastePreviewTruncatesOnlyBeyondTheCharacterLimit(suffix: String) {
+        let prefix = String(repeating: "字", count: 31) + "👩🏽‍💻"
+        let message = ClipboardPasteQueuePresentation.nextPasteMessage(
+            content: .text(prefix + suffix), remaining: 1, locale: AppLanguage.english.locale
+        )
+        #expect(message == "Next paste (1 left): " + prefix + (suffix.isEmpty ? "" : "…"))
+    }
+
     @Test(arguments: AppLanguage.allCases)
     func localizesQueueControlsStatesAndErrors(language: AppLanguage) throws {
         let settings = try Self.source("SettingsView.swift")
@@ -331,6 +353,7 @@ struct ClipboardPasteQueuePresentationTests {
         #expect(keys.contains("已开始收集"))
         #expect(keys.contains("已加入队列，共 %ld 项"))
         #expect(keys.contains("已停止收集，共 %ld 项"))
+        #expect(keys.contains("下次粘贴（剩余 %ld 项）：%@"))
         #expect(ClipboardPasteQueuePresentation.feedbackKey(.targetUnavailable) == "请先选择要粘贴的应用")
 
         let table = try Self.table(language)
@@ -350,6 +373,12 @@ struct ClipboardPasteQueuePresentationTests {
             if language != .english { #expect(value != english[key], "\(language.rawValue) repeats English for \(key)") }
         }
         let count = String(format: "%ld", locale: language.locale, arguments: [17])
+        let image = try #require(table["剪贴板图片"])
+        let format = try #require(table["下次粘贴（剩余 %ld 项）：%@"])
+        let preview = ClipboardPasteQueuePresentation.nextPasteMessage(
+            content: .image(Data([1])), remaining: 17, locale: language.locale
+        )
+        #expect(preview == String(format: format, locale: language.locale, arguments: [17, image]))
         #expect(ClipboardPasteQueuePresentation.stateText(.ready(17), locale: language.locale).contains(count))
         #expect(ClipboardPasteQueuePresentation.collectionMessage(.started, locale: language.locale) == table["已开始收集"])
         #expect(ClipboardPasteQueuePresentation.collectionMessage(.added(17), locale: language.locale).contains(count))

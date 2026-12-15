@@ -54,7 +54,7 @@ You can reuse the link until it expires. Disconnecting either device from the lo
 
 ### Sequential Paste
 
-Collect text, images, and files with duplicates, then paste them one at a time in copy order. Sequential Paste is off by default.
+Collect text, images, and files with duplicates, then paste them one at a time in copy order. Sequential Paste is off by default. When collection stops and after each paste, the Dynamic Island previews the next item and shows the remaining count.
 
 Enable Sequential Paste in Settings → Features → Media and files. Customize its shortcuts in Settings → Info → Other.
 

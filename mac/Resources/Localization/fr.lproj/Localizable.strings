@@ -4028,6 +4028,7 @@
 "已开始收集" = "Collecte démarrée";
 "已加入队列，共 %ld 项" = "Ajouté à la file (%ld au total)";
 "已停止收集，共 %ld 项" = "Collecte arrêtée (%ld éléments)";
+"下次粘贴（剩余 %ld 项）：%@" = "Prochain collage (%ld en attente) : %@";
 "正在收集（%ld 项）" = "Collecte en cours (%ld éléments)";
 "待粘贴（%ld 项）" = "Prêt à coller (%ld éléments)";
 "正在提交粘贴" = "Envoi de la demande de collage";

@@ -367,7 +367,7 @@ export const it = createCatalog({
       },
       "clipboard-paste-queue": {
         "title": "Incolla in sequenza",
-        "summary": "Raccogli testo, immagini e file, anche duplicati, e incollali uno alla volta nell’ordine di copia. Incolla in sequenza è disattivato per impostazione predefinita.",
+        "summary": "Raccogli testo, immagini e file, anche duplicati, e incollali uno alla volta nell’ordine di copia. Incolla in sequenza è disattivato per impostazione predefinita. Al termine della raccolta e ogni volta che incolli un elemento, l’Isola dinamica mostra un’anteprima del prossimo elemento e il numero di elementi rimasti.",
         "entry": "Attiva Incolla in sequenza in Impostazioni → Funzioni → Media e file. Personalizza le scorciatoie in Impostazioni → Info → Altri.",
         "steps": [
           "Premi una volta la scorciatoia «Avvia o interrompi la raccolta» oppure scegli «Avvia raccolta» dall’icona di zisla nella barra dei menu.",

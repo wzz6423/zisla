@@ -1897,6 +1897,7 @@ test('sequential paste uses authored homepage copy, guides, and matching READMEs
   assert.match(englishClipboard.points[2], /Sequential Paste/);
   assert.match(englishGuide.shortcuts, /Start or Stop Collecting.*⌃⇧⌘D.*Paste Next.*⌃⇧⌘P.*Clear Queue.*⌃⇧⌘R.*cleared automatically.*Dynamic Island/);
   assert.match(englishGuide.steps[1], /Dynamic Island.*starts.*item joins.*stops/);
+  assert.match(englishGuide.summary, /Dynamic Island previews the next item.*remaining/);
   assert.match(englishGuide.output, /Quick Actions.*pause during collection.*resume with the next copy/);
   assert.match(englishGuide.permissions, /Command\+V.*current input.*password fields.*custom editors/);
 
@@ -1928,6 +1929,7 @@ test('sequential paste uses authored homepage copy, guides, and matching READMEs
     assert.ok(guide.entry.includes(shortcutPath), locale + ': app shortcut settings path');
     assert.ok(guide.steps[0].includes(appLabel('开始或停止收集')), locale + ': shared shortcut label');
     assert.ok(guide.steps[1].includes(appLabel('灵动岛')), locale + ': collection feedback');
+    assert.ok(guide.summary.includes(appLabel('灵动岛')), locale + ': next paste preview');
     assert.ok(guide.output.includes(appLabel('快捷操作')), locale + ': copied content routing');
     const html = renderHelpInMemory(locale).html;
     assert.ok(html.includes(`id="guide-${id}"`), locale);
@@ -1944,6 +1946,7 @@ test('sequential paste uses authored homepage copy, guides, and matching READMEs
     const doc = (path) => readFileSync(new URL('../../' + root + path, import.meta.url), 'utf8');
     const macDoc = doc('mac/' + readme);
     assert.ok(doc(readme).includes(guide.summary), locale);
+    assert.ok(macDoc.includes(guide.summary), `${locale}: mac README preview`);
     assert.ok(macDoc.includes(guide.entry), `${locale}: mac README entry`);
     for (const step of guide.steps) {
       assert.ok(macDoc.includes(step), `${locale}: mac README step`);

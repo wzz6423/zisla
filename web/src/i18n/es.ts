@@ -367,7 +367,7 @@ export const es = createCatalog({
       },
       "clipboard-paste-queue": {
         "title": "Pegado secuencial",
-        "summary": "Recopila texto, imágenes y archivos, incluidos los duplicados, y pégalos uno a uno en el orden de copia. El pegado secuencial está desactivado de forma predeterminada.",
+        "summary": "Recopila texto, imágenes y archivos, incluidos los duplicados, y pégalos uno a uno en el orden de copia. El pegado secuencial está desactivado de forma predeterminada. Al terminar la recopilación y después de cada pegado, la Isla dinámica muestra una vista previa del siguiente elemento y cuántos quedan.",
         "entry": "Activa Pegado secuencial en Ajustes → Funciones → Medios y archivos. Personaliza los atajos en Ajustes → Información → Otros.",
         "steps": [
           "Pulsa una vez el atajo «Iniciar o detener la recopilación» o elige «Empezar a recopilar» desde el icono de zisla en la barra de menús.",

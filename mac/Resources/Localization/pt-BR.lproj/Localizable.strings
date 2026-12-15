@@ -4032,6 +4032,7 @@
 "已开始收集" = "Coleta iniciada";
 "已加入队列，共 %ld 项" = "Adicionado à fila (%ld no total)";
 "已停止收集，共 %ld 项" = "Coleta encerrada (%ld itens)";
+"下次粘贴（剩余 %ld 项）：%@" = "Próximo item (%ld na fila): %@";
 "正在收集（%ld 项）" = "Coletando (%ld itens)";
 "待粘贴（%ld 项）" = "Pronto para colar (%ld itens)";
 "正在提交粘贴" = "Enviando solicitação de colagem";

@@ -367,7 +367,7 @@ export const ptBR = createCatalog({
       },
       "clipboard-paste-queue": {
         "title": "Colagem em sequência",
-        "summary": "Reúna textos, imagens e arquivos, inclusive cópias repetidas, e cole um item por vez na ordem em que os copiou. A colagem em sequência vem desativada.",
+        "summary": "Reúna textos, imagens e arquivos, inclusive cópias repetidas, e cole um item por vez na ordem em que os copiou. A colagem em sequência vem desativada. Ao encerrar a coleta e após cada colagem, a Ilha Dinâmica mostra uma prévia do próximo item e quantos ainda restam.",
         "entry": "Ative a Colagem em sequência em Ajustes → Recursos → Mídia e arquivos. Personalize os atalhos em Ajustes → Informações → Outros.",
         "steps": [
           "Pressione uma vez o atalho “Iniciar ou parar a coleta” ou escolha “Iniciar Coleta” no ícone do zisla na barra de menus.",

@@ -258,7 +258,7 @@ export const tr = createCatalog({
       },
       "clipboard-paste-queue": {
         "title": "Sırayla Yapıştır",
-        "summary": "Metinleri, görselleri ve dosyaları tekrarlarıyla birlikte toplayıp kopyalandıkları sırada tek tek yapıştırın. Sırayla Yapıştır varsayılan olarak kapalıdır.",
+        "summary": "Metinleri, görselleri ve dosyaları tekrarlarıyla birlikte toplayıp kopyalandıkları sırada tek tek yapıştırın. Sırayla Yapıştır varsayılan olarak kapalıdır. Toplama sona erdiğinde ve her yapıştırmadan sonra Dinamik Ada sıradaki öğenin önizlemesini ve kalan öğe sayısını gösterir.",
         "entry": "Ayarlar → Özellikler → Ortam ve dosyalar bölümünden Sırayla Yapıştır’ı etkinleştirin. Kısayolları Ayarlar → Bilgi → Diğer bölümünden özelleştirin.",
         "steps": [
           "“Toplamayı başlat veya durdur” kısayoluna bir kez basın ya da menü çubuğundaki zisla simgesinden “Toplamayı Başlat”ı seçin.",

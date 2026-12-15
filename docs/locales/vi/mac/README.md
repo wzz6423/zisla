@@ -56,7 +56,7 @@ Bạn có thể dùng lại liên kết đến khi hết hạn. Nếu một tron
 
 ### Dán theo thứ tự
 
-Thu thập văn bản, ảnh và tệp, kể cả nội dung sao chép lặp lại, rồi dán từng mục theo thứ tự đã sao chép. Tính năng này mặc định tắt.
+Thu thập văn bản, ảnh và tệp, kể cả nội dung sao chép lặp lại, rồi dán từng mục theo thứ tự đã sao chép. Tính năng này mặc định tắt. Khi dừng thu thập và sau mỗi lần dán, Đảo động hiển thị bản xem trước của mục tiếp theo và số mục còn lại.
 
 Bật Dán theo thứ tự trong Cài đặt → Tính năng → Đa phương tiện và tệp. Tùy chỉnh phím tắt trong Cài đặt → Thông tin → Khác.
 
