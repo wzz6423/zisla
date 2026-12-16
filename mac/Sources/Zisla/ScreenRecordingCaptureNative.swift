@@ -314,8 +314,7 @@ final class ScreenRecordingNativeCapture: ScreenRecordingCaptureSession {
     static func exceptedWindowIDs(configuration: RecordingCaptureConfiguration, windows: [NSWindow]) -> Set<CGWindowID> {
         guard configuration.mode != .window else { return [] }
         return Set(windows.compactMap { window in
-            guard window.windowNumber > 0 else { return nil }
-            let identifier = CGWindowID(window.windowNumber)
+            guard let identifier = CGWindowID(exactly: window.windowNumber), identifier > 0 else { return nil }
             if configuration.includesIsland, (window as? IslandPanel)?.isDynamicIsland == true { return identifier }
             if window is ScreenRecordingTeleprompterPanel, identifier == configuration.teleprompterWindowID { return identifier }
             return nil

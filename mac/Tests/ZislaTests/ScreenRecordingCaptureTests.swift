@@ -1378,6 +1378,32 @@ struct ScreenRecordingCaptureTests {
     }
 
     @Test
+    func exceptedWindowIDsIgnoreOutOfRangeWindowNumbers() {
+        final class StubNumberWindow: NSWindow {
+            let stubNumber: Int
+            override var windowNumber: Int { stubNumber }
+            init(number: Int) {
+                stubNumber = number
+                super.init(contentRect: CGRect(x: 0, y: 0, width: 100, height: 100),
+                           styleMask: .borderless, backing: .buffered, defer: true)
+                isReleasedWhenClosed = false
+            }
+        }
+        let overflow = StubNumberWindow(number: .max)
+        let boundary = StubNumberWindow(number: Int(UInt32.max) + 1)
+        let zero = StubNumberWindow(number: 0)
+        let negative = StubNumberWindow(number: -1)
+        let panel = ScreenRecordingTeleprompterPanel(screen: nil)
+        defer { overflow.close(); boundary.close(); zero.close(); negative.close(); panel.close() }
+        let identifier = CGWindowID(panel.windowNumber)
+        let windows: [NSWindow] = [overflow, boundary, zero, negative, panel]
+        var configuration = RecordingCaptureConfiguration()
+        #expect(ScreenRecordingNativeCapture.exceptedWindowIDs(configuration: configuration, windows: windows).isEmpty)
+        configuration.teleprompterWindowID = identifier
+        #expect(ScreenRecordingNativeCapture.exceptedWindowIDs(configuration: configuration, windows: windows) == [identifier])
+    }
+
+    @Test
     func displayCaptureRejectsMissingHostOrUnavailableOptedInPanel() throws {
         #expect(throws: ScreenRecordingCaptureError.invalidSource) {
             try ScreenRecordingNativeCapture.validateDisplayFilter(hasHostApplication: false, teleprompterWindowID: nil,

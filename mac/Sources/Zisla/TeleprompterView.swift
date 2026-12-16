@@ -10,10 +10,10 @@ struct TeleprompterView: View {
 
     @AppStorage private var script: String
     @AppStorage private var scrollSpeed: Double
-    @AppStorage("screenRecording.teleprompterFontSize") private var fontSize = 34.0
-    @AppStorage("screenRecording.teleprompterLineSpacing") private var lineSpacing = 12.0
+    @AppStorage("screenRecording.teleprompterFontSize") private var fontSize = 18.0
+    @AppStorage("screenRecording.teleprompterLineSpacing") private var lineSpacing = 3.0
     @AppStorage("screenRecording.teleprompterOpacity") private var opacity = 1.0
-    @AppStorage("screenRecording.teleprompterBackgroundOpacity") private var backgroundOpacity = 0.75
+    @AppStorage("screenRecording.teleprompterBackgroundOpacity") private var backgroundOpacity = 0.5
     @AppStorage("screenRecording.teleprompterCentered") private var centered = false
     @AppStorage("screenRecording.teleprompterMirrored") private var mirrored = false
     @State private var showsSettings = false

@@ -117,6 +117,58 @@ struct TeleprompterViewTests {
         #expect(toolbox.string == "Toolbox" && toolbox.font?.pointSize == 34)
     }
 
+    @Test
+    func recordingPrompterDefaultsMatchReadableCompactPreset() async throws {
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let suite = "dev.wzz.zisla.test.prompter.defaults.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let model = ScreenRecordingStudioModel()
+        defer { model.shutdown() }
+        let header = ScreenRecordingTeleprompterHeader(model: model, windowID: 17)
+        let host = NSHostingView(rootView: TeleprompterView(recordingHeader: header, onClose: {})
+            .defaultAppStorage(defaults).frame(width: 400, height: 180))
+        let editor = try await waitForTextView(in: host)
+        #expect((editor.typingAttributes[.font] as? NSFont)?.pointSize == 18)
+        let paragraph = try #require(editor.typingAttributes[.paragraphStyle] as? NSParagraphStyle)
+        #expect(paragraph.lineSpacing == 3)
+        #expect(paragraph.alignment == .natural)
+
+        let settingsHost = NSHostingView(rootView: TeleprompterView(recordingHeader: header, onClose: {}).recordingSettings
+            .defaultAppStorage(defaults))
+        let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -100_000, y: -100_000), size: CGSize(width: 300, height: 320)),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = settingsHost
+        defer { window.contentView = nil; window.close() }
+        for _ in 0..<3 {
+            settingsHost.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+        func controlValue(named name: String, in object: NSObject) -> Double? {
+            let label = object.responds(to: NSSelectorFromString("accessibilityLabel"))
+                ? object.value(forKey: "accessibilityLabel") as? String : nil
+            let title = object.responds(to: NSSelectorFromString("accessibilityTitle"))
+                ? object.value(forKey: "accessibilityTitle") as? String : nil
+            if (label == name || title == name),
+               object.responds(to: NSSelectorFromString("accessibilityValue")),
+               let number = object.value(forKey: "accessibilityValue") as? NSNumber {
+                return number.doubleValue
+            }
+            guard object.responds(to: NSSelectorFromString("accessibilityChildren")) else { return nil }
+            return (object.value(forKey: "accessibilityChildren") as? [NSObject] ?? [])
+                .lazy.compactMap { controlValue(named: name, in: $0) }.first
+        }
+        #expect(controlValue(named: AppLocalization.text("字号"), in: settingsHost) == 18)
+        #expect(controlValue(named: AppLocalization.text("行距"), in: settingsHost) == 3)
+        #expect(controlValue(named: AppLocalization.text("透明度"), in: settingsHost) == 1)
+        #expect(controlValue(named: AppLocalization.text("背景透明度"), in: settingsHost) == 0.5)
+        #expect(controlValue(named: AppLocalization.text("居中"), in: settingsHost) == 0)
+        #expect(controlValue(named: AppLocalization.text("水平镜像"), in: settingsHost) == 0)
+    }
+
     @Test(arguments: [ColorScheme.light, .dark])
     func recordingSettingsKeepLabelsAndValuesReadable(scheme: ColorScheme) throws {
         let renderer = ImageRenderer(content: TeleprompterView(onClose: {}).recordingSettings
