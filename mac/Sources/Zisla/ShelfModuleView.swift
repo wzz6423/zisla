@@ -696,6 +696,7 @@ struct ShelfGridLayout: Layout {
 
     static func frames(columnSpans: [Int], width: CGFloat, layoutDirection: LayoutDirection = .leftToRight) -> [CGRect] {
         let columns = max(columnSpans.max() ?? 1, Int((width + 8) / 74))
+        let spacing = columns > 1 ? (width - CGFloat(columns * 66)) / CGFloat(columns - 1) : 8
         var column = 0
         var row = 0
         return columnSpans.map { span in
@@ -704,7 +705,7 @@ struct ShelfGridLayout: Layout {
                 row += 1
             }
             let itemWidth = CGFloat(span * 74 - 8)
-            let leading = CGFloat(column * 74)
+            let leading = CGFloat(column) * (66 + spacing) + CGFloat(span - 1) * (spacing - 8) / 2
             let frame = CGRect(
                 x: layoutDirection == .rightToLeft ? width - leading - itemWidth : leading,
                 y: CGFloat(row * 92), width: itemWidth, height: 84

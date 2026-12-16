@@ -175,6 +175,43 @@ struct ShelfContextNoteTests {
         #expect(ShelfGridLayout.frames(columnSpans: [], width: 140).isEmpty)
     }
 
+    @Test(arguments: [CGFloat(650), 657.5], [LayoutDirection.leftToRight, .rightToLeft])
+    func mixedCardsDistributeUnusedColumnWidthWithoutResizing(width: CGFloat, direction: LayoutDirection) {
+        for spans in [[1, 2, 2, 1, 1, 1], [1, 1, 1, 1, 2, 2]] {
+            let frames = ShelfGridLayout.frames(columnSpans: spans, width: width, layoutDirection: direction)
+            let trailing = direction == .leftToRight ? width - frames.last!.maxX : frames.last!.minX
+            #expect(trailing >= 0 && trailing < 6, "A full shelf row must not leave an unused column; trailing inset: \(trailing)")
+            #expect(frames.map(\.width) == spans.map { CGFloat($0 * 74 - 8) })
+            for (index, frame) in frames.enumerated() {
+                #expect(frame.minX >= 0 && frame.maxX <= width)
+                #expect(frame.minY == 0 && frame.height == 84)
+                for other in frames.dropFirst(index + 1) { #expect(!frame.intersects(other)) }
+            }
+        }
+    }
+
+    @Test(arguments: [CGFloat(66), 73.5])
+    func singleColumnShelfKeepsFiniteUnshiftedFrames(width: CGFloat) {
+        let frames = ShelfGridLayout.frames(columnSpans: [1, 1], width: width)
+        #expect(frames == [CGRect(x: 0, y: 0, width: 66, height: 84), CGRect(x: 0, y: 92, width: 66, height: 84)])
+    }
+
+    @Test(arguments: [CGFloat(536), 752, 776], [LayoutDirection.leftToRight, .rightToLeft])
+    func mixedShelfRowsReachTheScrollViewportTrailingEdge(width: CGFloat, direction: LayoutDirection) throws {
+        let files = (0..<10).map { index in
+            FileShelfItem(id: UUID(), url: URL(fileURLWithPath: "/synthetic-shelf-spacing/\(index).pdf"),
+                          addedAt: Date(timeIntervalSince1970: Double(index)), bookmarkData: Data())
+        }
+        let items = [files[0], Self.groupingItems[0], Self.groupingItems[1]] + files.dropFirst()
+        let frames = try Self.renderedFrames(items: items, category: .all, width: width, direction: direction, scrolls: true)
+        let firstRow = frames.values.filter { abs($0.minY - 37) < 0.01 }
+        let trailing = direction == .leftToRight
+            ? width - 8 - (firstRow.map(\.maxX).max() ?? 0)
+            : (firstRow.map(\.minX).min() ?? width) - 8
+        #expect(trailing >= 0 && trailing < 10, "The scroll viewport must not reserve an empty file column; trailing inset: \(trailing)")
+        #expect(frames.values.contains { $0.minY > 37 })
+    }
+
     @Test
     func mixedShelfGridUsesFiniteWidthsForUnboundedProposals() {
         let proposals: [(CGFloat?, CGFloat)] = [
@@ -188,14 +225,14 @@ struct ShelfContextNoteTests {
         }
     }
 
-    @Test(arguments: [CGFloat(536), 776], [LayoutDirection.leftToRight, .rightToLeft])
-    func mixedShelfGridFillsItsScrollViewport(width: CGFloat, direction: LayoutDirection) throws {
+    @Test(arguments: [(CGFloat(536), [CGFloat(94), 195, 379]), (CGFloat(776), [CGFloat(94), 171, 323])], [LayoutDirection.leftToRight, .rightToLeft])
+    func mixedShelfGridFillsItsScrollViewport(viewport: (CGFloat, [CGFloat]), direction: LayoutDirection) throws {
+        let (width, expectedLeading) = viewport
         let items = [Self.groupingItems[4], Self.groupingItems[0], Self.groupingItems[1]]
         let frames = try Self.renderedFrames(items: items, category: .all, width: width, direction: direction, scrolls: true)
-        let leading = IslandModuleLayout.shelfShareWidth + IslandModuleLayout.shelfColumnSpacing + 4
         for (index, item) in items.enumerated() {
             let frame = try #require(frames[item.id])
-            let itemLeading = leading + CGFloat(index == 0 ? 0 : (index * 2 - 1) * 74)
+            let itemLeading = expectedLeading[index]
             #expect(abs(frame.minX - (direction == .leftToRight ? itemLeading : width - itemLeading - frame.width)) < 0.01)
             #expect(abs(frame.minY - 37) < 0.01, "Mixed cards must share the first row when the shelf viewport has room")
             #expect(frame.width == (index == 0 ? 66 : 140) && frame.height == 84)
