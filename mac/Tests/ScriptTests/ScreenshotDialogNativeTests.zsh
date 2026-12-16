@@ -77,6 +77,14 @@ func require(_ condition: Bool, _ message: String) {
         .flatMap { ($0[kCGWindowLayer as String] as? NSNumber)?.intValue }
 }
 
+@MainActor func wakeModalLoop() {
+    let wake = NSEvent.otherEvent(
+        with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0,
+        windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0
+    )!
+    NSApp.postEvent(wake, atStart: true)
+}
+
 @MainActor func checkCenteredResult(text: String) {
     let screenFrame = WindowPlacement.screenUnderMouse()!.visibleFrame
     let panel = ScreenshotRecognitionResultPanel(
@@ -93,17 +101,23 @@ func require(_ condition: Bool, _ message: String) {
                 "The visible OCR result must remain centered after its first native layout: panel=\(panel.frame), screen=\(screenFrame)")
             require(screenFrame.contains(panel.frame), "The centered OCR panel must fit its screen")
             panel.close()
+            wakeModalLoop()
             return true
         }
         if observed { timer.invalidate() }
     }
     let watchdog = Timer(timeInterval: 2, repeats: false) { _ in
-        MainActor.assumeIsolated { NSApp.stopModal(withCode: .abort) }
+        MainActor.assumeIsolated {
+            NSApp.stopModal(withCode: .abort)
+            wakeModalLoop()
+        }
     }
     defer { probe.invalidate(); watchdog.invalidate(); panel.close() }
-    RunLoop.main.add(probe, forMode: .modalPanel)
-    RunLoop.main.add(watchdog, forMode: .modalPanel)
-    ScreenshotDialogPresentation.present(panel, completionHandler: { progress.response = $0 })
+    DispatchQueue.main.async {
+        RunLoop.main.add(probe, forMode: .modalPanel)
+        RunLoop.main.add(watchdog, forMode: .modalPanel)
+        ScreenshotDialogPresentation.present(panel, completionHandler: { progress.response = $0 })
+    }
     let deadline = Date(timeIntervalSinceNow: 3)
     while progress.response == nil, Date() < deadline {
         RunLoop.main.run(mode: .default, before: deadline)
@@ -323,7 +337,10 @@ func require(_ condition: Bool, _ message: String) {
         if observed { timer.invalidate() }
     }
     let watchdog = Timer(timeInterval: 2, repeats: false) { _ in
-        MainActor.assumeIsolated { NSApp.stopModal(withCode: .abort) }
+        MainActor.assumeIsolated {
+            NSApp.stopModal(withCode: .abort)
+            wakeModalLoop()
+        }
     }
     defer {
         probe.invalidate()
