@@ -188,6 +188,40 @@ struct ShelfContextNoteTests {
         }
     }
 
+    @Test(arguments: [CGFloat(536), 776], [LayoutDirection.leftToRight, .rightToLeft])
+    func mixedShelfGridFillsItsScrollViewport(width: CGFloat, direction: LayoutDirection) throws {
+        let items = [Self.groupingItems[4], Self.groupingItems[0], Self.groupingItems[1]]
+        let frames = try Self.renderedFrames(items: items, category: .all, width: width, direction: direction, scrolls: true)
+        let leading = IslandModuleLayout.shelfShareWidth + IslandModuleLayout.shelfColumnSpacing + 4
+        for (index, item) in items.enumerated() {
+            let frame = try #require(frames[item.id])
+            let itemLeading = leading + CGFloat(index == 0 ? 0 : (index * 2 - 1) * 74)
+            #expect(abs(frame.minX - (direction == .leftToRight ? itemLeading : width - itemLeading - frame.width)) < 0.01)
+            #expect(abs(frame.minY - 37) < 0.01, "Mixed cards must share the first row when the shelf viewport has room")
+            #expect(frame.width == (index == 0 ? 66 : 140) && frame.height == 84)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func mixedShelfGridDoesNotCapTheMaximumScrollWidth(usesNativeDropTarget: Bool) {
+        let items = [Self.groupingItems[4], Self.groupingItems[0], Self.groupingItems[1]]
+        let content = ScrollView(.vertical) {
+            ShelfItemCollection(items: items, category: .all) { item in
+                ShelfItemView(item: item, onOpen: {}, onCopy: {}, onSendToQuickNote: {}, onRemove: { _ in })
+            }
+        }
+        let host = NSHostingController(rootView: Group {
+            if usesNativeDropTarget {
+                content.shelfDropTarget(isTargeted: .constant(false), onItems: { _ in })
+            } else {
+                content
+            }
+        })
+        let maximum = host.sizeThatFits(in: CGSize(width: CGFloat.infinity, height: 300))
+        let available = host.sizeThatFits(in: CGSize(width: 600, height: 300))
+        #expect(maximum.width >= available.width, "The maximum width probe must not cap the shelf below its viewport width")
+    }
+
     @Test
     func creatingAndClosingAnEmptyDraftDoesNotAddAShelfItem() throws {
         try withStore { store, _ in
@@ -431,17 +465,41 @@ struct ShelfContextNoteTests {
     }
 
     private static func renderedFrames(items: [FileShelfItem], category: FileShelfCategory, width: CGFloat,
-                                       direction: LayoutDirection) throws -> [UUID: CGRect] {
+                                       direction: LayoutDirection, scrolls: Bool = false) throws -> [UUID: CGRect] {
         _ = NSApplication.shared
         let panel = NSPanel(contentRect: CGRect(x: -100_000, y: -100_000, width: width, height: 1_000),
                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
         defer { panel.close() }
-        let host = NSHostingView(rootView: ShelfItemCollection(items: items, category: category) { item in
+        let collection = ShelfItemCollection(items: items, category: category) { item in
             ShelfItemView(item: item, onOpen: {}, onCopy: {}, onSendToQuickNote: {}, onRemove: { _ in })
                 .background(ShelfFrameProbe(id: item.id))
+        }
+        let host = NSHostingView(rootView: Group {
+            if scrolls {
+                HStack(spacing: IslandModuleLayout.shelfColumnSpacing) {
+                    Color.clear.frame(width: IslandModuleLayout.shelfShareWidth)
+                    VStack(spacing: 0) {
+                        HStack {
+                            Text("Shelf")
+                            Spacer()
+                        }.frame(height: 30)
+                        ScrollView(.vertical) {
+                            collection
+                                .padding(.leading, 4)
+                                .padding(.trailing, 8)
+                                .padding(.vertical, 7)
+                        }
+                        .scrollIndicators(.visible)
+                        .thinScrollChrome(softensEdges: true)
+                        .shelfDropTarget(isTargeted: .constant(false), onItems: { _ in })
+                    }
+                }
+            } else {
+                collection
+            }
         }.environment(\.layoutDirection, direction)
-            .frame(width: width, alignment: .topLeading)
+            .frame(width: scrolls ? nil : width, alignment: .topLeading)
             .frame(maxHeight: .infinity, alignment: .topLeading))
         host.sizingOptions = []
         panel.contentView = host

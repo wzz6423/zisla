@@ -679,6 +679,7 @@ struct ShelfItemCollection<Content: View>: View {
                     .layoutValue(key: ShelfColumnSpan.self, value: item.noteLocation == nil && item.screenshotMetadata == nil ? 1 : 2)
             }
         }
+        .frame(maxWidth: .infinity)
     }
 }
 
