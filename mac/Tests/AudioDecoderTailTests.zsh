@@ -34,6 +34,7 @@ static const void *readerKey = &readerKey;
 static const void *positionKey = &positionKey;
 static BOOL (*originalStart)(id, SEL);
 static CMSampleBufferRef (*originalRead)(id, SEL);
+static CMSampleBufferRef (*originalTrackRead)(id, SEL);
 
 static double lastAudibleFrame(AVAssetReader *reader) {
     double end = 0;
@@ -52,7 +53,9 @@ static double lastAudibleFrame(AVAssetReader *reader) {
 
 static BOOL startReading(id reader, SEL command) {
     for (AVAssetReaderOutput *output in [reader outputs]) {
-        if ([output isKindOfClass:[AVAssetReaderAudioMixOutput class]]) {
+        if ([output isKindOfClass:[AVAssetReaderAudioMixOutput class]] ||
+            ([output isKindOfClass:[AVAssetReaderTrackOutput class]] &&
+             [[(AVAssetReaderTrackOutput *)output track].mediaType isEqualToString:AVMediaTypeAudio])) {
             objc_setAssociatedObject(output, readerKey, reader, OBJC_ASSOCIATION_ASSIGN);
             objc_setAssociatedObject(output, positionKey, @0, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
@@ -60,7 +63,7 @@ static BOOL startReading(id reader, SEL command) {
     return originalStart(reader, command);
 }
 
-static CMSampleBufferRef nextSample(id output, SEL command) {
+static CMSampleBufferRef nextSample(id output, SEL command, CMSampleBufferRef (*read)(id, SEL)) {
     AVAssetReader *reader = objc_getAssociatedObject(output, readerKey);
     NSNumber *position = objc_getAssociatedObject(output, positionKey);
     // Keep the main run loop responsive while a synchronous audio read waits for a callback.
@@ -72,23 +75,32 @@ static CMSampleBufferRef nextSample(id output, SEL command) {
         dispatch_semaphore_wait(callback, DISPATCH_TIME_FOREVER);
     }
     // An unbounded reader can stall before returning its final PCM packet.
-    if (reader && ([position longLongValue] >= llround(lastAudibleFrame(reader)) ||
+    BOOL mixed = [output isKindOfClass:[AVAssetReaderAudioMixOutput class]];
+    if (mixed && reader && ([position longLongValue] >= llround(lastAudibleFrame(reader)) ||
         (!CMTIME_IS_NUMERIC(reader.timeRange.duration) && [position longLongValue] > 0 &&
          [position longLongValue] + 2048 >= llround(lastAudibleFrame(reader))))) {
         fputs("Zisla regression: stalled decoder EOF\n", stderr);
         fflush(stderr);
         dispatch_semaphore_wait(dispatch_semaphore_create(0), DISPATCH_TIME_FOREVER);
     }
-    CMSampleBufferRef sample = originalRead(output, command);
+    CMSampleBufferRef sample = read(output, command);
     if (reader && sample) {
         int64_t end = llround(CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sample)) * 48000)
             + CMSampleBufferGetNumSamples(sample);
         objc_setAssociatedObject(output, positionKey, @(end), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        if (end >= llround(lastAudibleFrame(reader))) {
+        if (mixed && end >= llround(lastAudibleFrame(reader))) {
             fputs("Zisla regression: decoder EOF stall armed\n", stderr);
         }
     }
     return sample;
+}
+
+static CMSampleBufferRef nextMixedSample(id output, SEL command) {
+    return nextSample(output, command, originalRead);
+}
+
+static CMSampleBufferRef nextTrackSample(id output, SEL command) {
+    return nextSample(output, command, originalTrackRead);
 }
 
 __attribute__((constructor)) static void installTailDelay(void) {
@@ -98,8 +110,14 @@ __attribute__((constructor)) static void installTailDelay(void) {
         Method read = class_getInstanceMethod([AVAssetReaderAudioMixOutput class], @selector(copyNextSampleBuffer));
         originalRead = (void *)method_getImplementation(read);
         if (!class_addMethod([AVAssetReaderAudioMixOutput class], @selector(copyNextSampleBuffer),
-                            (IMP)nextSample, method_getTypeEncoding(read))) {
-            method_setImplementation(read, (IMP)nextSample);
+                            (IMP)nextMixedSample, method_getTypeEncoding(read))) {
+            method_setImplementation(read, (IMP)nextMixedSample);
+        }
+        Method trackRead = class_getInstanceMethod([AVAssetReaderTrackOutput class], @selector(copyNextSampleBuffer));
+        originalTrackRead = (void *)method_getImplementation(trackRead);
+        if (!class_addMethod([AVAssetReaderTrackOutput class], @selector(copyNextSampleBuffer),
+                            (IMP)nextTrackSample, method_getTypeEncoding(trackRead))) {
+            method_setImplementation(trackRead, (IMP)nextTrackSample);
         }
     }
 }
@@ -129,7 +147,7 @@ with log.open("w") as output:
         str(host), "--test-bundle-path", str(bundle), "--filter",
         r"^ZislaTests\.(?:ScreenRecordingAudioOnlyExportTests/(?:nativeAudioFormatsPreserveTheEditedMixedTimelineWithoutVideo|resamplingKeepsFractionalCutsAndTimelineDuration)"
         r"|ScreenRecordingAudioDetachmentTests/(?:audioSampleProbeStopsAfterAudibleContentAndPreservesTrailingSilence|realPreviewAndMP4PreserveBothGainsWithoutDoublePlayingDetachedSources|realPreviewAndMP4UseTheMovedTrimmedAudioClipAndItsOwnGain|realPreviewAndMP4KeepAdjacentAudioGainsConstantAndLeaveGapsSilent)"
-        r"|ScreenRecordingExportTests/realMP4PreservesReorderedCutsSpeedCropAndAudioMix)"],
+        r"|ScreenRecordingExportTests/(?:realMP4PreservesReorderedCutsSpeedCropAndAudioMix|playbackItemPreservesTheCutSequenceSpeedAndMixedAudio))"],
         env={key: value for key, value in environment.items() if not key.startswith("DYLD_")},
         stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
     try:

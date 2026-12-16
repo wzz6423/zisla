@@ -439,7 +439,7 @@ struct ScreenRecordingExportTests {
                                    x: 40, y: 60)
         #expect(first.blue > 0.7 && first.red < 0.2)
         #expect(later.red > 0.7 && later.blue < 0.2)
-        let samples = try await Self.audioSamples(asset)
+        let samples = try await ScreenRecordingAudioDetachmentTests.audioSamples(asset)
         #expect(Self.toneEnergy(samples, frequency: 440) > 0.000_05,
                 "Export must preserve the system audio tone")
         #expect(Self.toneEnergy(samples, frequency: 880) > 0.000_03,
@@ -885,7 +885,7 @@ struct ScreenRecordingExportTests {
         #expect(try Self.pixel(try await generator.image(at: .init(seconds: 0.8, preferredTimescale: 600)).image,
                                x: 80, y: 60).red > 0.7)
         let mix = try #require(item.audioMix)
-        let samples = try await Self.audioSamples(item.asset, mix: mix)
+        let samples = try await ScreenRecordingAudioDetachmentTests.audioSamples(item.asset, mix: mix)
         #expect(Self.toneEnergy(samples, frequency: 440) > 0.000_05)
         #expect(Self.toneEnergy(samples, frequency: 880) > 0.000_03)
         #expect(try fixture.stagingFiles().isEmpty)
@@ -1088,41 +1088,6 @@ struct ScreenRecordingExportTests {
             context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         }
         return bytes
-    }
-
-    private static func audioSamples(_ asset: AVAsset, mix: AVAudioMix? = nil) async throws -> [Float] {
-        let tracks = try await asset.loadTracks(withMediaType: .audio)
-        let track = try #require(tracks.first)
-        let reader = try AVAssetReader(asset: asset)
-        let settings: [String: Any] = [
-            AVFormatIDKey: kAudioFormatLinearPCM,
-            AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false,
-        ]
-        let output: AVAssetReaderOutput
-        if let mix {
-            let mixed = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: settings)
-            mixed.audioMix = mix
-            mixed.audioTimePitchAlgorithm = .spectral
-            output = mixed
-        } else { output = AVAssetReaderTrackOutput(track: track, outputSettings: settings) }
-        reader.add(output)
-        #expect(reader.startReading())
-        defer { reader.cancelReading() }
-        var samples: [Float] = []
-        while let sample = output.copyNextSampleBuffer(), let block = sample.dataBuffer {
-            let count = CMBlockBufferGetDataLength(block) / MemoryLayout<Float>.size
-            var values = [Float](repeating: 0, count: count)
-            let status = values.withUnsafeMutableBytes {
-                CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: count * 4, destination: $0.baseAddress!)
-            }
-            #expect(status == kCMBlockBufferNoErr)
-            let channels = Int(sample.formatDescription.flatMap(CMAudioFormatDescriptionGetStreamBasicDescription)?.pointee.mChannelsPerFrame ?? 1)
-            for offset in stride(from: 0, to: values.count, by: channels) {
-                samples.append(values[offset..<min(offset + channels, values.count)].reduce(0, +) / Float(channels))
-            }
-        }
-        #expect(reader.status == .completed)
-        return samples
     }
 
     private static func toneEnergy(_ samples: [Float], frequency: Double) -> Double {

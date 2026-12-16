@@ -631,9 +631,10 @@ struct ScreenRecordingAudioDetachmentTests {
         #expect(samples.suffix(4_800).allSatisfy { $0 == 0 })
     }
 
-    private static func audioSamples(_ asset: AVAsset, mix: AVAudioMix? = nil) async throws -> [Float] {
+    static func audioSamples(_ asset: AVAsset, mix: AVAudioMix? = nil) async throws -> [Float] {
         let duration = try await asset.load(.duration).seconds
         let tracks = try await asset.loadTracks(withMediaType: .audio)
+        try #require(!tracks.isEmpty)
         return try await withCheckedThrowingContinuation { continuation in
             Self.readAudioSamples(asset, mix: mix, duration: duration, tracks: tracks, continuation: continuation)
         }
