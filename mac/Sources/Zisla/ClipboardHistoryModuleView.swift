@@ -233,7 +233,8 @@ struct ClipboardHistoryModuleView: View {
                     .padding(8)
                 }
                 .scrollIndicators(.visible)
-                .thinScrollChrome(softensEdges: true)
+                .thinScrollChrome(scrollerStyle: .overlay, softensEdges: true)
+                .id(store.displayedQuery.page)
             }
 
             if !store.isShowingHistoryPreview, store.pageCount > 1 {
@@ -607,7 +608,11 @@ struct ClipboardHistoryModuleView: View {
                 pinConfirmation = (UUID(), isPinned)
                 return true
             },
-            onRemove: { store.remove(id: item.id) }
+            onRemove: {
+                withAnimation(reduceMotion ? nil : ZislaMotion.selection) {
+                    store.remove(id: item.id)
+                }
+            }
         )
         .equatable()
         .id(item.id.uuidString + (item.isPinned ? ".pinned" : ".history"))

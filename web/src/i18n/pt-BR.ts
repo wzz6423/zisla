@@ -353,7 +353,7 @@ export const ptBR = createCatalog({
         "entry": "Ilha → Área de transferência; Ajustes → Ações rápidas.",
         "steps": [
           "Ative o histórico ou as ações rápidas e copie um texto ou link de exemplo.",
-          "Abra a área de transferência, filtre ou pesquise e clique duas vezes no conteúdo de um item para copiá-lo.",
+          "Abra a área de transferência, filtre ou pesquise e clique duas vezes no conteúdo de um item para copiá-lo. Ao carregar mais entradas, a barra de rolagem fica sobre a lista sem reservar uma coluna vazia. Ao mudar de página, a lista volta ao topo. Excluir uma entrada faz com que ela desapareça gradualmente; com Reduzir Movimento, ela some imediatamente.",
           "Copie uma imagem de exemplo com texto legível, aguarde o reconhecimento local em segundo plano e pesquise uma palavra da imagem para encontrar o original.",
           "Clique com o botão direito na imagem para reconhecer ou copiar seu texto; cancele durante o reconhecimento se necessário. O reconhecimento em segundo plano não copia o texto automaticamente.",
           "Cole no aplicativo de destino; para uma nova cópia, escolha a próxima ação na janela rápida.",

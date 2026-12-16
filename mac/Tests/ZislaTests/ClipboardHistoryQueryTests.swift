@@ -11,6 +11,163 @@ import ZislaCore
 @Suite(.serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct ClipboardHistoryQueryTests {
+    @Test
+    func expandingScrolledHistoryDoesNotReserveAScrollbarGutter() async throws {
+        let records = historyRecords(count: 61)
+        let fixture = try ClipboardQueryFixture(items: records)
+        defer { fixture.cleanup() }
+        await fixture.store.waitUntilLoaded()
+        let scene = ClipboardListScene(store: fixture.store)
+        defer { scene.close() }
+        await scene.layout()
+        try #require(fixture.store.isShowingHistoryPreview)
+        let scroll = try scene.list()
+        #expect(abs(scroll.contentView.frame.width - scroll.bounds.width) < 0.5,
+                "The clipboard scrollbar must overlay the list instead of reserving a blank column")
+        scene.scrollToBottom(scroll)
+        await scene.layout()
+        await fixture.store.waitUntilLoaded()
+        await scene.layout()
+
+        #expect(!fixture.store.isShowingHistoryPreview && fixture.store.items == Array(records.prefix(20)))
+        #expect(fixture.store.totalItemCount == records.count)
+        #expect(abs(scroll.contentView.frame.width - scroll.bounds.width) < 0.5,
+                "Loading more history must retain the full list width")
+        #expect(scroll.scrollerStyle == .overlay && scroll.verticalScroller is ThinScroller)
+        #expect(!scene.window.isVisible)
+    }
+
+    @Test
+    func committedPageChangesReturnToTheTopButInvalidPagesKeepTheOffset() async throws {
+        let records = historyRecords(count: 61)
+        let fixture = try ClipboardQueryFixture(items: records)
+        defer { fixture.cleanup() }
+        await fixture.store.waitUntilLoaded()
+        fixture.store.loadFullHistory()
+        await fixture.store.waitUntilLoaded()
+        let scene = ClipboardListScene(store: fixture.store)
+        defer { scene.close() }
+        await scene.layout()
+
+        for page in [1, 0, 2] {
+            let scroll = try scene.list()
+            scene.scrollToBottom(scroll)
+            await scene.layout()
+            try #require(scroll.contentView.bounds.minY > 20)
+            if page == 1 { fixture.store.loadNextPage() }
+            else if page == 0 { fixture.store.loadPreviousPage() }
+            else { fixture.store.loadPage(number: page + 1) }
+            await fixture.store.waitUntilLoaded()
+            await scene.layout()
+
+            #expect(fixture.store.displayedQuery.page == page)
+            #expect(fixture.store.items == Array(records[(page * 20)..<(page * 20 + 20)]))
+            #expect(abs(try scene.list().contentView.bounds.minY) < 0.5,
+                    "Next, previous and direct page navigation must show the new page from the top")
+        }
+
+        let scroll = try scene.list()
+        scene.scrollToBottom(scroll)
+        await scene.layout()
+        let offset = scroll.contentView.bounds.origin
+        for page in [0, 3, 5] {
+            fixture.store.loadPage(number: page)
+            await scene.layout()
+            #expect(try scene.list() === scroll)
+            #expect(scroll.contentView.bounds.origin == offset,
+                    "Invalid and unchanged pages must preserve the current scroll position")
+        }
+        fixture.store.loadNextPage()
+        await fixture.store.waitUntilLoaded()
+        await scene.layout()
+        #expect(fixture.store.items == [records[60]])
+        #expect(abs(try scene.list().contentView.bounds.minY) < 0.5,
+                "A partially filled last page must also start at the top")
+    }
+
+    @Test
+    func failedPageLoadKeepsItsScrollPositionUntilRetryCommits() async throws {
+        let fixture = try ClipboardQueryFixture(items: historyRecords(count: 61))
+        defer { fixture.cleanup() }
+        await fixture.store.waitUntilLoaded()
+        fixture.store.loadFullHistory()
+        await fixture.store.waitUntilLoaded()
+        let scene = ClipboardListScene(store: fixture.store)
+        defer { scene.close() }
+        await scene.layout()
+        try fixture.rejectRemovals()
+        fixture.store.remove(id: try #require(fixture.store.items.first?.id))
+        await scene.layout()
+        let scroll = try scene.list()
+        scene.scrollToBottom(scroll)
+        await scene.layout()
+        let offset = scroll.contentView.bounds.origin
+        try #require(offset.y > 20)
+
+        fixture.store.loadNextPage()
+        await fixture.store.waitUntilLoaded()
+        await scene.layout()
+        #expect(fixture.store.errorDescription?.contains("injected query control failure") == true)
+        #expect(fixture.store.displayedQuery.page == 0)
+        #expect(try scene.list() === scroll && scroll.contentView.bounds.origin == offset,
+                "A rejected page request must keep the displayed page and its scroll position")
+
+        try fixture.allowRemovals()
+        fixture.store.loadNextPage()
+        await fixture.store.waitUntilLoaded()
+        await scene.layout()
+        #expect(fixture.store.errorDescription == nil && fixture.store.displayedQuery.page == 1)
+        #expect(abs(try scene.list().contentView.bounds.minY) < 0.5)
+    }
+
+    @Test(arguments: [false, true], [1, 2])
+    func deletingOneHistoryRowFadesItOutUnlessMotionIsReduced(reduceMotion: Bool, entryCount: Int) async throws {
+        let fixture = try ClipboardQueryFixture(items: entryCount == 1 ? [ClipboardHistoryItem(content: .text("kept target"))] : nil)
+        defer { fixture.cleanup() }
+        await fixture.store.waitUntilLoaded()
+        let originalItems = fixture.store.items
+        let releaseAccessibility = EnhancedAccessibilityTestScope.acquire()
+        defer { releaseAccessibility() }
+        let scene = ClipboardListScene(store: fixture.store, reduceMotion: reduceMotion, samplesAnimation: true)
+        defer { scene.close() }
+        await scene.layout()
+        let text = try #require(accessibilityObjects(in: scene.host).first {
+            object in ["accessibilityValue", "accessibilityLabel"].contains { key in
+                object.responds(to: NSSelectorFromString(key))
+                    && (object.value(forKey: key) as? String)?.contains("kept target") == true
+            }
+        } as? any NSAccessibilityElementProtocol)
+        let frame = scene.host.convert(scene.window.convertFromScreen(text.accessibilityFrame()), from: nil)
+        let point = CGPoint(x: 10, y: frame.midY)
+        let before = try scene.brightness(at: point)
+        let background = try scene.brightness(at: CGPoint(x: point.x, y: frame.maxY + 20))
+        try #require(before - background > 0.02, "The sample must start inside the last history row")
+        let button = try #require(accessibilityObjects(in: scene.host).last {
+            $0.responds(to: NSSelectorFromString("accessibilityRole"))
+                && $0.value(forKey: "accessibilityRole") as? String == NSAccessibility.Role.button.rawValue
+                && $0.value(forKey: "accessibilityLabel") as? String == AppLocalization.text("删除")
+        })
+        _ = button.perform(NSSelectorFromString("accessibilityPerformPress"))
+        await scene.layout()
+
+        #expect(fixture.store.items == Array(originalItems.dropLast()), "Deletion must remove only the selected history entry")
+        let remainingOpacity = (try scene.brightness(at: point) - background) / (before - background)
+        if reduceMotion {
+            #expect(remainingOpacity < 0.05, "Reduce Motion must remove the row without an intermediate fade")
+        } else {
+            #expect(remainingOpacity > 0.15 && remainingOpacity < 0.85,
+                    "The removed row must remain partially visible at the sampled animation midpoint")
+        }
+        #expect(!scene.window.isVisible)
+    }
+
+    private func historyRecords(count: Int) -> [ClipboardHistoryItem] {
+        (0..<count).map { index in
+            ClipboardHistoryItem(content: .text("History row \(index)"),
+                                 lastCopiedAt: Date(timeIntervalSince1970: Double(count - index)))
+        }
+    }
+
     @Test(arguments: ["filter", "search", "category", "grouping"])
     func failedQueriesRestoreControlsWithoutRetryingTheirRollback(dimension: String) async throws {
         let fixture = try ClipboardQueryFixture()
@@ -428,6 +585,72 @@ struct ClipboardHistoryQueryTests {
                 object.responds(to: NSSelectorFromString(key)) ? object.value(forKey: key) as? String : nil
             }.first
         }
+    }
+}
+
+@MainActor
+private final class ClipboardListScene {
+    let host: NSHostingView<AnyView>
+    let window: NSWindow
+
+    init(store: ClipboardHistoryStore, reduceMotion: Bool = false, samplesAnimation: Bool = false) {
+        _ = NSApplication.shared
+        host = NSHostingView(rootView: AnyView(ClipboardHistoryModuleView(
+            store: store, copyItem: { _ in false }, sendToQuickNote: { _ in }
+        )
+        .environment(\._accessibilityReduceMotion, reduceMotion)
+        .environment(\.colorScheme, .dark)
+        .transaction { transaction in
+            if samplesAnimation, transaction.animation != nil {
+                transaction.animation = Animation(ClipboardFrozenProgress())
+            }
+        }
+        .background(.black)))
+        host.sizingOptions = []
+        window = NSWindow(contentRect: .init(x: 0, y: 0, width: 752, height: 360),
+                          styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+    }
+
+    func list() throws -> NSScrollView {
+        func descendants(_ view: NSView) -> [NSView] {
+            view.subviews.flatMap { [$0] + descendants($0) }
+        }
+        return try #require(descendants(host).compactMap { $0 as? NSScrollView }.max {
+            $0.frame.height < $1.frame.height
+        })
+    }
+
+    func scrollToBottom(_ scroll: NSScrollView) {
+        let offset = max(0, (scroll.documentView?.frame.height ?? 0) - scroll.contentView.bounds.height)
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: offset))
+        scroll.reflectScrolledClipView(scroll.contentView)
+    }
+
+    func layout() async {
+        for _ in 0..<12 {
+            host.layoutSubtreeIfNeeded()
+            host.displayIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+    }
+
+    func brightness(at point: CGPoint) throws -> CGFloat {
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let scale = CGFloat(bitmap.pixelsWide) / host.bounds.width
+        let y = host.isFlipped ? point.y : host.bounds.height - point.y
+        let color = try #require(bitmap.colorAt(x: Int(point.x * scale), y: Int(y * scale))?.usingColorSpace(.sRGB))
+        return color.redComponent + color.greenComponent + color.blueComponent
+    }
+
+    func close() { window.contentView = nil; window.close() }
+}
+
+private struct ClipboardFrozenProgress: CustomAnimation {
+    func animate<V: VectorArithmetic>(value: V, time: TimeInterval, context: inout AnimationContext<V>) -> V? {
+        value.scaled(by: 0.5)
     }
 }
 

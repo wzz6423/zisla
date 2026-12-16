@@ -243,7 +243,7 @@ export const vi = createCatalog({
         "entry": "Đảo → Bảng nhớ tạm; Cài đặt → Thao tác nhanh.",
         "steps": [
           "Bật lịch sử hoặc thao tác nhanh rồi sao chép văn bản hay liên kết mẫu.",
-          "Mở bảng nhớ tạm, lọc hoặc tìm kiếm rồi nhấp đúp vào nội dung của mục để sao chép.",
+          "Mở bảng nhớ tạm, lọc hoặc tìm kiếm rồi nhấp đúp vào nội dung của mục để sao chép. Khi tải thêm lịch sử, thanh cuộn nằm trên danh sách mà không chừa cột trống. Khi chuyển trang, danh sách trở về đầu. Khi xóa một mục, mục đó mờ dần; khi bật Giảm chuyển động, mục đó biến mất ngay.",
           "Sao chép ảnh mẫu có chữ rõ, chờ nhận dạng cục bộ trong nền rồi tìm một từ trong ảnh để tìm lại ảnh gốc.",
           "Nhấp chuột phải vào ảnh để nhận dạng hoặc sao chép chữ; có thể hủy khi đang nhận dạng. Nhận dạng trong nền không tự sao chép chữ.",
           "Dán vào ứng dụng đích; với nội dung mới sao chép, chọn bước tiếp theo trong cửa sổ nhanh.",

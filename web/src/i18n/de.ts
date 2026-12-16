@@ -371,7 +371,7 @@ export const de: SiteContent = {
         "entry": "Insel → Zwischenablage; Einstellungen → Schnellaktionen.",
         "steps": [
           "Aktiviere Verlauf oder Schnellaktionen und kopiere einen Beispieltext oder Link.",
-          "Öffne die Zwischenablage, filtere oder suche und doppelklicke auf den Inhalt eines Eintrags, um ihn zu kopieren.",
+          "Öffne die Zwischenablage, filtere oder suche und doppelklicke auf den Inhalt eines Eintrags, um ihn zu kopieren. Beim Nachladen von Verlaufseinträgen liegt die Bildlaufleiste über der Liste und lässt keine leere Spalte frei. Beim Seitenwechsel springt die Liste nach oben. Einzelne gelöschte Einträge werden ausgeblendet; mit „Bewegung reduzieren“ verschwinden sie sofort.",
           "Kopiere ein Beispielbild mit lesbarem Text, warte auf die lokale Erkennung im Hintergrund und suche dann nach einem Wort, um das Originalbild zu finden.",
           "Klicke mit der rechten Maustaste auf das Bild, um Text zu erkennen oder zu kopieren; laufende Erkennung kannst du abbrechen. Die Hintergrund-Erkennung kopiert den Text nicht automatisch.",
           "Füge ihn in der Ziel-App ein. Bei einer neuen Kopie kannst du im Aktionsfenster den nächsten Schritt wählen.",

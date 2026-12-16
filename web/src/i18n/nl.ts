@@ -340,7 +340,7 @@ export const nl = createCatalog({
         "entry": "Eiland → Klembord; Instellingen → Snelle acties.",
         "steps": [
           "Schakel geschiedenis of snelle acties in en kopieer een voorbeeldtekst of link.",
-          "Open het klembord, filter of zoek en dubbelklik op de inhoud van een item om deze te kopiëren.",
+          "Open het klembord, filter of zoek en dubbelklik op de inhoud van een item om deze te kopiëren. Bij het laden van meer geschiedenis ligt de schuifbalk over de lijst zonder een lege kolom te reserveren. Bij een paginawisseling gaat de lijst terug naar boven. Een verwijderde vermelding vervaagt; met Verminder beweging verdwijnt deze direct.",
           "Kopieer een voorbeeldafbeelding met leesbare tekst, wacht op lokale herkenning op de achtergrond en zoek een woord uit de afbeelding om het origineel terug te vinden.",
           "Klik met rechts op de afbeelding om tekst te herkennen of te kopiëren; je kunt lopende herkenning annuleren. Herkenning op de achtergrond kopieert tekst niet automatisch.",
           "Plak in de doelapp; kies bij een nieuwe kopie de volgende actie in het actievenster.",
