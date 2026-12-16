@@ -66,8 +66,7 @@ struct ScreenRecordingOutputDirectoryStoreTests {
         let legacy = ScreenRecordingOutputDirectoryStore(defaults: defaults)
         try legacy.setDirectory(recordings)
         let legacyBookmark = try #require(defaults.data(forKey: "screen-recording-directory-bookmark"))
-        let existingDownloadBookmark = try downloads.bookmarkData(options: .withSecurityScope,
-                                                                  includingResourceValuesForKeys: nil, relativeTo: nil)
+        let existingDownloadBookmark = try ScreenRecordingOutputDirectoryStore.makeBookmark(for: downloads)
         defaults.set(existingDownloadBookmark, forKey: "download-directory-bookmark")
         let shared = ScreenRecordingOutputDirectoryStore(defaults: defaults,
                                                          bookmarkKey: "download-directory-bookmark", pathKey: nil)
@@ -113,5 +112,30 @@ struct ScreenRecordingOutputDirectoryStoreTests {
         #expect(restored.directory.path == root.path)
         #expect(!FileManager.default.fileExists(atPath: root.path))
         #expect(defaults.string(forKey: "screen-recording-directory-path") == root.path)
+    }
+
+    @Test func fallsBackToMinimalBookmarkWhenSecurityScopeIsUnavailable() throws {
+        let suite = "zisla-recording-directory-test-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ScreenRecordingOutputDirectoryStore(
+            defaults: defaults,
+            bookmarkKey: "download-directory-bookmark",
+            pathKey: nil,
+            bookmarkBuilder: { url in
+                try ScreenRecordingOutputDirectoryStore.makeBookmark(for: url) { _ in
+                    throw CocoaError(.fileReadUnknown)
+                }
+            }
+        )
+
+        try store.setDirectory(root)
+
+        let restored = ScreenRecordingOutputDirectoryStore(defaults: defaults,
+                                                           bookmarkKey: "download-directory-bookmark", pathKey: nil)
+        #expect(restored.directory.path == root.path)
     }
 }

@@ -116,8 +116,7 @@ final class ThinScrollChromeHost: NSView {
            isThinScroller(scrollView.verticalScroller),
            isThinScroller(scrollView.horizontalScroller),
            hasMatchingEdgeBlur(on: scrollView),
-           !visibleWhenScrollable || (scrollView.scrollerStyle == scrollerStyle
-               && scrollView.autohidesScrollers == autohidesScrollers && scrollView.hasVerticalScroller) {
+           matchesScrollerConfiguration(on: scrollView) {
             return
         }
         guard let scrollView = nearestScrollView() else { return }
@@ -125,8 +124,7 @@ final class ThinScrollChromeHost: NSView {
            isThinScroller(scrollView.verticalScroller),
            isThinScroller(scrollView.horizontalScroller),
            hasMatchingEdgeBlur(on: scrollView),
-           !visibleWhenScrollable || (scrollView.scrollerStyle == scrollerStyle
-               && scrollView.autohidesScrollers == autohidesScrollers && scrollView.hasVerticalScroller) {
+           matchesScrollerConfiguration(on: scrollView) {
             return
         }
         ThinScrollChrome.apply(
@@ -145,6 +143,15 @@ final class ThinScrollChromeHost: NSView {
             }
         }
         configuredScrollView = scrollView
+    }
+
+    private func matchesScrollerConfiguration(on scrollView: NSScrollView) -> Bool {
+        if visibleWhenScrollable {
+            return scrollView.scrollerStyle == scrollerStyle
+                && scrollView.autohidesScrollers == autohidesScrollers
+                && scrollView.hasVerticalScroller
+        }
+        return scrollerStyle != .overlay || scrollView.scrollerStyle == .overlay
     }
 
     private func isThinScroller(_ scroller: NSScroller?) -> Bool {
@@ -268,6 +275,8 @@ public enum ThinScrollChrome {
             scrollView.scrollerStyle = scrollerStyle
             scrollView.autohidesScrollers = autohidesScrollers
             scrollView.hasVerticalScroller = true
+        } else if scrollerStyle == .overlay {
+            scrollView.scrollerStyle = .overlay
         }
         scrollView.scrollerKnobStyle = .default
 

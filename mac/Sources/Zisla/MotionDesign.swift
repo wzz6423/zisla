@@ -153,6 +153,22 @@ extension AnyTransition {
 
 // MARK: - Deferred mounting
 
+private struct DeferredMountEntryModifier: ViewModifier, Animatable {
+    var progress: CGFloat
+    let entryOffset: CGFloat
+
+    nonisolated var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: entryOffset * (1 - progress))
+            .opacity(progress)
+    }
+}
+
 /// Defers expensive content construction until SwiftUI has completed the current update pass.
 struct DeferredMount<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -191,7 +207,14 @@ struct DeferredMount<Content: View>: View {
 
     private var contentTransition: AnyTransition {
         guard !reduceMotion, entryOffset != 0 else { return .opacity }
-        return .asymmetric(insertion: .offset(x: entryOffset).combined(with: .opacity), removal: .opacity)
+        // Drive offset and opacity from one animatable progress value so both interpolate consistently across macOS releases.
+        return .asymmetric(
+            insertion: .modifier(
+                active: DeferredMountEntryModifier(progress: 0, entryOffset: entryOffset),
+                identity: DeferredMountEntryModifier(progress: 1, entryOffset: entryOffset)
+            ),
+            removal: .opacity
+        )
     }
 
     @MainActor

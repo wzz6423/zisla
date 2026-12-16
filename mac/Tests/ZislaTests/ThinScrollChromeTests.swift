@@ -112,6 +112,35 @@ struct ThinScrollChromeTests {
         #expect(scroll.scrollerStyle == .overlay)
     }
 
+    @Test @MainActor
+    func horizontalOverlayChromeRestoresOverlayStyleWithoutEnablingVerticalScroller() async throws {
+        let scroll = NSScrollView(frame: CGRect(x: 0, y: 0, width: 160, height: 80))
+        let document = NSView(frame: CGRect(x: 0, y: 0, width: 800, height: 80))
+        scroll.scrollerStyle = .overlay
+        scroll.hasHorizontalScroller = true
+        scroll.hasVerticalScroller = false
+        scroll.documentView = document
+        let host = ThinScrollChromeHost(visibleWhenScrollable: false, scrollerStyle: .overlay)
+        document.addSubview(host)
+        host.applyIfNeeded()
+        scroll.tile()
+        try #require(scroll.scrollerStyle == .overlay)
+
+        scroll.scrollerStyle = .legacy
+        scroll.tile()
+        try #require(scroll.scrollerStyle == .legacy)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while scroll.scrollerStyle != .overlay, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        scroll.tile()
+
+        #expect(scroll.scrollerStyle == .overlay)
+        #expect(scroll.contentSize == CGSize(width: 160, height: 80))
+        #expect(!scroll.hasVerticalScroller)
+        #expect(scroll.horizontalScroller is ThinScroller)
+    }
+
     @Test(arguments: [
         (false, NSScroller.Style.legacy), (true, .legacy),
         (false, .overlay), (true, .overlay),

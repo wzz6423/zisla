@@ -53,7 +53,7 @@ jobs:
           - runner: xcode-27
             developer_dir: /Applications/Xcode_27.2.app/Contents/Developer
             shard_count: "3"
-          # The macOS 27.0.1 hosted image fails accurate Vision OCR, AppKit layout and page offset checks.
+          # The macOS 27.0.1 hosted image fails accurate Vision OCR and AppKit layout checks.
           # Keep the audio-detachment suite on macOS 26 after its hosted Xcode 27 timeout.
           - shard: compatibility
             runner: macos-26
@@ -65,7 +65,7 @@ jobs:
       SWIFT_TEST_WORKERS: ${{ matrix.shard == 'compatibility' && '1' || '3' }}
       SWIFT_TEST_SHARD_COUNT: ${{ matrix.shard_count }}
       SWIFT_TEST_SHARD_INDEX: ${{ matrix.shard == 'compatibility' && '0' || matrix.shard }}
-      SWIFT_TEST_COMPATIBILITY_SUITES: 'ZislaTests\.(AIProgressModuleViewTests|AIProgressTaskListRegressionTests|ImageToolsRecognitionTests|IslandModuleContentAnimationTests|ScreenRecordingAudioDetachmentTests|ScreenshotRecognitionTests|ScreenshotRegionDetectionTests|WeatherFallbackPresentationTests)'
+      SWIFT_TEST_COMPATIBILITY_SUITES: 'ZislaTests\.(AIProgressModuleViewTests|AIProgressTaskListRegressionTests|ImageToolsRecognitionTests|ScreenRecordingAudioDetachmentTests|ScreenshotRecognitionTests|ScreenshotRegionDetectionTests|WeatherFallbackPresentationTests)'
     defaults:
       run:
         working-directory: mac
