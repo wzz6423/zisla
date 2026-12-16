@@ -353,7 +353,7 @@ export const it = createCatalog({
         "entry": "Isola → Appunti; Impostazioni → Azioni rapide.",
         "steps": [
           "Attiva cronologia o azioni rapide e copia un testo o link di esempio.",
-          "Apri gli appunti, filtra o cerca, poi fai doppio clic sul contenuto di un elemento per copiarlo.",
+          "Apri gli appunti, filtra o cerca, poi fai doppio clic sul contenuto di un elemento per copiarlo. Quando vengono caricate altre voci, la barra di scorrimento si sovrappone all’elenco senza lasciare una colonna vuota. Cambiando pagina, l’elenco torna in alto. Una voce eliminata scompare in dissolvenza; con «Riduci movimento», scompare subito.",
           "Copia un’immagine di esempio con testo leggibile, attendi il riconoscimento locale in background e cerca una parola dell’immagine per ritrovare l’originale.",
           "Fai clic destro sull’immagine per riconoscere o copiare il testo; puoi annullare durante il riconoscimento. Il riconoscimento in background non copia automaticamente il testo.",
           "Incolla nell’app di destinazione; per una nuova copia, scegli l’azione successiva nella finestra rapida.",

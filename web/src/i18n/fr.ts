@@ -376,7 +376,7 @@ export const fr: SiteContent = {
         "entry": "Îlot → Presse-papiers ; Réglages → Actions rapides.",
         "steps": [
           "Activez l’historique ou les actions rapides et copiez un texte ou lien d’exemple.",
-          "Ouvrez le presse-papiers, filtrez ou cherchez, puis double-cliquez sur le contenu d’un élément pour le copier.",
+          "Ouvrez le presse-papiers, filtrez ou cherchez, puis double-cliquez sur le contenu d’un élément pour le copier. Lors du chargement de nouvelles entrées, la barre de défilement se superpose à la liste sans réserver de colonne vide. Changer de page ramène la liste en haut. La suppression d’une entrée la fait disparaître en fondu ; avec « Réduire les animations », elle disparaît immédiatement.",
           "Copiez une image d’exemple avec du texte lisible, attendez la reconnaissance locale en arrière-plan, puis cherchez un mot de l’image pour retrouver l’original.",
           "Faites un clic droit sur l’image pour reconnaître ou copier son texte ; annulez si nécessaire pendant la reconnaissance. Celle en arrière-plan ne copie pas le texte automatiquement.",
           "Collez dans l’application cible ; pour une nouvelle copie, choisissez une action dans la fenêtre rapide.",

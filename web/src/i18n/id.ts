@@ -243,7 +243,7 @@ export const id = createCatalog({
         "entry": "Pulau → Papan klip; Pengaturan → Tindakan cepat.",
         "steps": [
           "Aktifkan riwayat atau tindakan cepat lalu salin teks atau tautan contoh.",
-          "Buka papan klip, saring atau cari, lalu klik dua kali isi item untuk menyalinnya.",
+          "Buka papan klip, saring atau cari, lalu klik dua kali isi item untuk menyalinnya. Saat memuat lebih banyak riwayat, bilah gulir tampil di atas daftar tanpa menyisakan kolom kosong. Saat berganti halaman, daftar kembali ke atas. Entri yang dihapus memudar; saat Kurangi Gerakan aktif, entri langsung hilang.",
           "Salin gambar contoh dengan teks yang jelas, tunggu pengenalan lokal di latar belakang, lalu cari kata dari gambar untuk menemukan gambar asli.",
           "Klik kanan gambar untuk mengenali atau menyalin teksnya; batalkan saat pengenalan berlangsung jika perlu. Pengenalan di latar belakang tidak menyalin teks otomatis.",
           "Tempel di aplikasi tujuan; untuk salinan baru, pilih langkah berikutnya di jendela tindakan cepat.",

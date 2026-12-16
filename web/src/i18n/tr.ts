@@ -244,7 +244,7 @@ export const tr = createCatalog({
         "entry": "Ada → Pano; Ayarlar → Hızlı işlemler.",
         "steps": [
           "Geçmişi veya hızlı işlemleri açıp örnek metin ya da bağlantı kopyalayın.",
-          "Panoyu açın, süzün veya arayın, ardından kopyalamak için öğenin içeriğine çift tıklayın.",
+          "Panoyu açın, süzün veya arayın, ardından kopyalamak için öğenin içeriğine çift tıklayın. Daha fazla geçmiş yüklendiğinde kaydırma çubuğu boş bir sütun ayırmadan listenin üzerinde görünür. Sayfa değiştirildiğinde liste en üste döner. Silinen tek bir kayıt solarak kaybolur; Hareketi Azalt açıkken hemen kaldırılır.",
           "Okunaklı metin içeren örnek bir resmi kopyalayın, cihazda arka plan tanımasını bekleyin ve asıl resmi bulmak için içindeki bir sözcüğü arayın.",
           "Metni tanımak veya kopyalamak için resme sağ tıklayın; tanıma sürerken iptal edebilirsiniz. Arka plan tanıması metni otomatik kopyalamaz.",
           "Hedef uygulamaya yapıştırın; yeni kopyada hızlı işlem penceresinden sonraki adımı seçin.",

@@ -354,7 +354,7 @@ export const en: SiteContent = {
         "entry": "Island → Clipboard; Settings → Quick Actions.",
         "steps": [
           "Enable clipboard history or Quick Actions in Settings, then copy a sample link or text.",
-          "Open Clipboard, filter or search, then double-click the content of an item to copy it.",
+          "Open Clipboard, filter or search, then double-click the content of an item to copy it. The scrollbar overlays the history without reserving a blank column when more items load. Changing pages returns the list to the top. Deleting one entry fades it out; Reduce Motion removes it immediately.",
           "Copy a sample image with visible text, wait for background on-device recognition, then search a word from it to find the original image.",
           "Right-click the image to recognize or copy its text; cancel while recognition is running if needed. Background recognition does not copy text automatically.",
           "Paste into the destination app; for a new copy, choose an action in the Quick Actions popup.",

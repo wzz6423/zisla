@@ -353,7 +353,7 @@ export const es = createCatalog({
         "entry": "Isla → Portapapeles; Ajustes → Acciones rápidas.",
         "steps": [
           "Activa el historial o las acciones rápidas y copia un texto o enlace de ejemplo.",
-          "Abre el portapapeles, filtra o busca y haz doble clic en el contenido de un elemento para copiarlo.",
+          "Abre el portapapeles, filtra o busca y haz doble clic en el contenido de un elemento para copiarlo. Al cargar más entradas, la barra de desplazamiento se superpone a la lista sin reservar una columna vacía. Al cambiar de página, la lista vuelve al principio. Al eliminar una entrada, esta se desvanece; con «Reducir movimiento», desaparece de inmediato.",
           "Copia una imagen de ejemplo con texto legible, espera el reconocimiento local en segundo plano y busca una palabra de la imagen para encontrar el original.",
           "Haz clic derecho en la imagen para reconocer o copiar su texto; puedes cancelar mientras se reconoce. El reconocimiento en segundo plano no copia el texto automáticamente.",
           "Pega en la aplicación de destino; con una copia nueva, elige la siguiente acción en la ventana rápida.",
