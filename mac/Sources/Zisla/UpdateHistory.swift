@@ -13,6 +13,7 @@ final class UpdateHistoryStore: ObservableObject {
     @Published private(set) var installedVersion: String?
     @Published private(set) var downloadFraction: Double?
     @Published private(set) var downloadPhase: DownloadPhase = .idle
+    private(set) var downloadUpdate: (() -> Void)?
     private(set) var cancelDownload: (() -> Void)?
     private(set) var restartToUpdate: (() -> Void)?
 
@@ -39,6 +40,11 @@ final class UpdateHistoryStore: ObservableObject {
 
     func setAvailableNotes(_ notes: UpdateReleaseNotes, for release: UpdateRelease) {
         merge(release, parsedNotes: Self.notes(from: notes.markdown))
+    }
+
+    func offerDownload(start: @escaping () -> Void) {
+        resetDownload()
+        downloadUpdate = start
     }
 
     func beginDownload(cancel: (() -> Void)? = nil) {
@@ -79,6 +85,7 @@ final class UpdateHistoryStore: ObservableObject {
     }
 
     func resetDownload() {
+        downloadUpdate = nil
         cancelDownload = nil
         restartToUpdate = nil
         expectedBytes = 0

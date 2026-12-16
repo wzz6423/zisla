@@ -5,19 +5,31 @@ ROOT="${0:A:h:h:h}"
 TEST_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/zisla-release-notes-lifecycle.XXXXXX")"
 trap 'find "$TEST_ROOT" -depth -delete' EXIT
 
-# Exercise the production driver with window doubles without activating the user's app.
+# Exercise the production driver with isolated Sparkle types without activating the user's app.
 ruby - "$ROOT" "$TEST_ROOT" <<'RUBY'
 root, temporary_root = ARGV
 source = File.read(File.join(root, 'Sources/Zisla/SparkleUpdateController.swift'))
+abort 'Updates must use a windowless Sparkle user driver' unless source.include?('class SparkleUserDriver: NSObject, SPUUserDriver')
+%w[Sources/Zisla/UpdateReleaseNotesWindow.swift Sources/ZislaKit/ReleaseNotesHTML.swift].each do |path|
+  abort "Legacy update UI must be deleted: #{path}" if File.exist?(File.join(root, path))
+end
+abort 'Updater errors must reach the inline check failure handler' unless source.include?('userDriver.onUpdaterErrorPresented = updaterDelegate.onCheckFailed')
 feeds = source[/^struct SparkleFeedPair:.*?(?=^struct SparkleUpdateConfiguration)/m]
-delegate = source[/^@MainActor\nfinal class SparkleFeedDelegate:.*?(?=^@MainActor\nclass SparkleStandardUserDriver)/m]
-driver = source[/^@MainActor\nclass SparkleStandardUserDriver:.*?(?=^@MainActor\nfinal class SparkleUpdateController)/m]
+delegate = source[/^@MainActor\nfinal class SparkleFeedDelegate:.*?(?=^@MainActor\nclass SparkleUserDriver)/m]
+driver = source[/^@MainActor\nclass SparkleUserDriver:.*?(?=^@MainActor\nfinal class SparkleUpdateController)/m]
 abort 'Missing production release-notes driver' unless feeds && delegate && driver
 capsule = File.read(File.join(root, 'Sources/Zisla/UpdateProgressCapsule.swift'))
 phase = capsule[/^    enum Phase:.*?(?=^    let title: String)/m]
 presentation = capsule[/^    struct Presentation:.*?(?=^    private struct Ripple)/m]
 abort 'Missing production update capsule presentation' unless phase && presentation
 capsule_model = "enum UpdateProgressCapsule {\n#{phase}#{presentation}}\n"
+history = File.read(File.join(root, 'Sources/Zisla/UpdateHistory.swift'))[/^@MainActor\nfinal class UpdateHistoryStore:.*?(?=^struct UpdateHistorySection)/m]
+release = File.read(File.join(root, 'Sources/ZislaKit/UpdateHistoryCatalog.swift'))[/^public struct UpdateHistoryRelease:.*?(?=^public enum UpdateHistoryCatalog)/m]
+settings = File.read(File.join(root, 'Sources/Zisla/SettingsView.swift'))
+status = settings[/^    private var updateStatusText:.*?(?=^    private var appVersion)/m]&.sub('private var', 'var')
+abort 'Missing production inline update state' unless history && release && status
+abort 'The capsule must use its pending download action' unless settings.include?('history.downloadUpdate ??')
+status_model = "@MainActor struct UpdateStatusProbe { let model: AppModel;\n#{status}}\n"
 app_model = File.read(File.join(root, 'Sources/Zisla/AppModel.swift'))
 abort 'Completed updates must not open a release-notes window' if app_model.include?('showInstalledReleaseNotes')
 abort 'Completed updates must enter the local update history' unless app_model.include?('updateHistory.markInstalled')
@@ -31,7 +43,8 @@ import Combine
 enum SPUUserUpdateChoice { case skip, install, dismiss }
 enum SPUUserUpdateStage { case notDownloaded, downloaded, installing }
 enum SPUUpdateCheck { case updates }
-struct SPUUserUpdateState { let stage: SPUUserUpdateStage }
+struct SPUUserUpdateState { let stage: SPUUserUpdateStage; var userInitiated = false }
+struct SPUDownloadData {}
 struct SUAppcast {}
 class SPUUpdater {}
 protocol SPUUpdaterDelegate {}
@@ -39,10 +52,7 @@ struct SUAppcastItem {
     let displayVersionString: String
     let versionString: String
     let fileURL: URL?
-    var isCriticalUpdate = false
-    var isMajorUpgrade = false
     var isInformationOnlyUpdate = false
-    var infoURL: URL?
 }
 @MainActor final class SUStandardVersionComparator {
     static let `default` = SUStandardVersionComparator()
@@ -50,76 +60,25 @@ struct SUAppcastItem {
         left.compare(right, options: .numeric)
     }
 }
-@MainActor final class AppLanguageStore {}
-@MainActor final class UpdateHistoryStore {
-    enum Phase { case idle, downloading, extracting, ready }
-    var availableVersion: String?
-    var downloadFraction: Double?
-    var cancelDownload: (() -> Void)?
-    var restartToUpdate: (() -> Void)?
-    var phase: Phase = .idle
-    var expectedLength: UInt64 = 0
-    var receivedLength: UInt64 = 0
-    func markAvailable(_ release: UpdateRelease, notes: UpdateReleaseNotes?) { availableVersion = release.version }
-    func setAvailableNotes(_ notes: UpdateReleaseNotes, for release: UpdateRelease) {}
-    func beginDownload(cancel: (() -> Void)? = nil) { resetDownload(); cancelDownload = cancel; phase = .downloading }
-    func setExpectedLength(_ length: UInt64) { expectedLength = length; phase = .downloading }
-    func receiveDownloaded(bytes: UInt64) {
-        receivedLength += bytes
-        if expectedLength > 0 { downloadFraction = min(1, Double(receivedLength) / Double(expectedLength)) }
-    }
-    func beginExtracting() { cancelDownload = nil; phase = .extracting }
-    func markDownloadReady(restart: (() -> Void)? = nil) { cancelDownload = nil; restartToUpdate = restart; phase = .ready }
-    func resetDownload() {
-        cancelDownload = nil; restartToUpdate = nil
-        expectedLength = 0; receivedLength = 0; downloadFraction = nil; phase = .idle
-    }
-    func clearAvailable() { availableVersion = nil; resetDownload() }
+public enum AppLanguage: String { case english = "en" }
+enum UpdateHistoryCatalog { static func load() -> [UpdateHistoryRelease] { [] } }
+enum UpdateState { case idle, checking, current, available, failed(String) }
+enum AppLocalization {
+    static func text(_ key: String, _ values: CVarArg...) -> String { String(format: key, arguments: values) }
 }
-@MainActor class SPUStandardUserDriver {
-    var dismissals = 0
-    var focusRequests = 0
-    init(hostBundle: Bundle, delegate: AnyObject?) {}
-    func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {}
-    func showUpdateNotFoundWithError(_ error: Error, acknowledgement: @escaping () -> Void) { acknowledgement() }
-    func showUpdateFound(with item: SUAppcastItem, state: SPUUserUpdateState, reply: @escaping (SPUUserUpdateChoice) -> Void) {}
-    func showUpdateInFocus() { focusRequests += 1 }
-    var standardCancel: (() -> Void)?
-    var standardReady: ((SPUUserUpdateChoice) -> Void)?
-    func showDownloadInitiated(cancellation: @escaping () -> Void) { standardCancel = cancellation }
-    func showDownloadDidReceiveExpectedContentLength(_ length: UInt64) {}
-    func showDownloadDidReceiveData(ofLength length: UInt64) {}
-    func showDownloadDidStartExtractingUpdate() {}
-    func showExtractionReceivedProgress(_ progress: Double) {}
-    func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) { standardReady = reply }
-    func dismissUpdateInstallation() { dismissals += 1 }
-    func showUpdaterError(_ error: Error, acknowledgement: @escaping () -> Void) { acknowledgement() }
+@MainActor final class AppModel {
+    var updateState = UpdateState.idle
+    var productUpdateAvailable = false
+    let updateHistory: UpdateHistoryStore
+    init(history: UpdateHistoryStore) { updateHistory = history }
 }
-enum UpdateReleaseNotesPresentation: Equatable {
-    case available(stage: SPUUserUpdateStage, critical: Bool, informationURL: URL?)
-    case installed
+protocol SPUUserDriver {}
+struct SPUUpdatePermissionRequest {}
+struct SUUpdatePermissionResponse {
+    let automaticUpdateChecks: Bool
+    let sendSystemProfile: Bool
 }
-@MainActor final class UpdateReleaseNotesWindowController {
-    static var created: [UpdateReleaseNotesWindowController] = []
-    let model: UpdateReleaseNotesModel
-    let presentation: UpdateReleaseNotesPresentation
-    var shows = 0
-    var dismissals = 0
-    private var reply: ((SPUUserUpdateChoice) -> Void)?
-    init(model: UpdateReleaseNotesModel, presentation: UpdateReleaseNotesPresentation, languageStore: AppLanguageStore, reply: @escaping (SPUUserUpdateChoice) -> Void) {
-        self.model = model
-        self.presentation = presentation
-        self.reply = reply
-        Self.created.append(self)
-    }
-    func show() { shows += 1 }
-    func dismiss() { dismissals += 1; reply = nil }
-    func choose(_ choice: SPUUserUpdateChoice) {
-        let reply = reply
-        self.reply = nil
-        reply?(choice)
-    }
-}
+
 SWIFT
 
 probe = <<'SWIFT'
@@ -130,19 +89,23 @@ probe = <<'SWIFT'
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = UpdateReleaseNotesStore(defaults: defaults)
         let history = UpdateHistoryStore()
-        let driver = SparkleStandardUserDriver(
-            hostBundle: .main,
+        let driver = SparkleUserDriver(
             shouldSuppressUpdaterError: { false },
             releaseNotesStore: store,
             historyStore: history
         )
         driver.feedPreference = .githubFirst
+        var permissionReplies = 0
+        driver.show(SPUUpdatePermissionRequest()) { response in
+            permissionReplies += 1
+            require(!response.automaticUpdateChecks && !response.sendSystemProfile, "automatic checks and system profiling must remain controlled by app settings")
+        }
+        require(permissionReplies == 1, "permission requests must acknowledge without a window")
         let release = UpdateRelease(version: "1.2.3", build: "23", tagName: "v1.2.3")
         let notes = UpdateReleaseNotes(markdown: "# Installed changes", releaseURL: URL(string: "https://github.com/wzz6423/zisla/releases/tag/v1.2.3")!)
         store.record(release, preference: .githubFirst, notes: notes)
         let installed = store.takeInstalledRelease(version: "1.2.3", build: "23")!
         require(installed.notes == notes && installed.preference == .githubFirst, "completed updates must retain cached notes")
-        require(UpdateReleaseNotesWindowController.created.isEmpty, "completed updates must not open a notes window at startup")
 
         var choices: [SPUUserUpdateChoice] = []
         let item = SUAppcastItem(displayVersionString: "1.2.4", versionString: "24", fileURL: URL(string: "https://gitee.com/wzz6423/zisla/releases/download/v1.2.4/zisla.zip"))
@@ -150,20 +113,23 @@ probe = <<'SWIFT'
         let delegate = SparkleFeedDelegate(feeds: SparkleFeedPair(gitee: feed, github: feed))
         delegate.onUpdateDiscovered = driver.recordAvailableUpdate
         delegate.updater(SPUUpdater(), didFindValidUpdate: item)
-        require(history.availableVersion == "1.2.4" && UpdateReleaseNotesWindowController.created.isEmpty,
-                "a background discovery must add history without presenting a window")
+        require(history.availableVersion == "1.2.4", "a background discovery must add the available version to inline history")
+        driver.showUserInitiatedUpdateCheck {}
+        var currentAcknowledgements = 0
+        driver.showUpdateNotFoundWithError(NSError(domain: "test", code: 0)) { currentAcknowledgements += 1 }
+        require(currentAcknowledgements == 1, "a current version must acknowledge without a dialog")
+        history.markDownloadReady {}
         driver.showUpdateFound(with: item, state: .init(stage: .notDownloaded)) { choices.append($0) }
-        let available = UpdateReleaseNotesWindowController.created.last!
-        require(available.presentation == .available(stage: .notDownloaded, critical: false, informationURL: nil), "new updates must show the available presentation")
-        require(available.model.preference == .githubFirst, "notes must use the update package's mirror preference")
-        require(driver.dismissals == 1, "finding an update must close Sparkle's checking progress")
-        driver.showUpdateInFocus()
-        require(available.shows == 2 && driver.focusRequests == 0, "manual checks must focus the active notes")
+        require(history.downloadPhase == .idle && history.restartToUpdate == nil, "offering a download must clear prior progress and restart actions")
+        require(choices.isEmpty && history.downloadUpdate != nil, "finding an update must wait for the inline download action")
+        let startDownload = history.downloadUpdate
+        startDownload?()
+        startDownload?()
+        require(choices == [.install] && history.downloadUpdate == nil, "the inline download action must reply exactly once")
 
         driver.recordPendingUpdate(item)
-        available.model.onNotesLoaded?(notes)
         let pending = store.takeInstalledRelease(version: "1.2.4", build: "24")!
-        require(pending.notes == notes && pending.preference == .githubFirst, "late notes must reach the matching pending installation")
+        require(pending.release.version == "1.2.4" && pending.preference == .githubFirst, "the compact flow must preserve the pending installation")
         require(store.takeInstalledRelease(version: "1.2.4", build: "24") == nil, "installed notes must only be consumed once")
 
         let checking = UpdateProgressCapsule.Presentation(stage: .working, rippleID: nil, title: "Checking")
@@ -178,65 +144,114 @@ probe = <<'SWIFT'
 
         var cancellations = 0
         driver.showDownloadInitiated { cancellations += 1 }
-        history.cancelDownload?()
-        require(history.phase == .idle && cancellations == 1, "settings must cancel the active download")
-        driver.standardCancel?()
-        require(history.phase == .idle && cancellations == 1, "both cancel controls must share one Sparkle reply")
+        let cancel = history.cancelDownload
+        cancel?()
+        cancel?()
+        require(history.downloadPhase == .idle && cancellations == 1, "the inline cancel action must reply exactly once")
         driver.showDownloadInitiated { cancellations += 1 }
         let lateCancel = history.cancelDownload
+        driver.showDownloadDidReceiveExpectedContentLength(0)
+        driver.showDownloadDidReceiveData(ofLength: 4)
+        require(history.downloadFraction == nil, "unknown download length must keep indeterminate progress")
         driver.showDownloadDidReceiveExpectedContentLength(10)
-        driver.showDownloadDidReceiveData(ofLength: 10)
+        driver.showDownloadDidReceiveData(ofLength: 6)
         require(history.availableVersion == "1.2.4" && history.downloadFraction == 1, "download callbacks must update release history")
         driver.showDownloadDidStartExtractingUpdate()
-        require(history.phase == .extracting, "extraction must switch to indeterminate progress")
+        require(history.downloadPhase == .extracting && history.cancelDownload == nil, "extraction must remove the cancel action")
         driver.showExtractionReceivedProgress(1)
-        require(history.phase == .extracting, "extraction progress alone must not mark an update ready")
+        require(history.downloadPhase == .extracting, "extraction progress alone must not mark an update ready")
         lateCancel?()
-        require(cancellations == 1 && history.phase == .extracting, "the cancel button must expire before extraction")
+        require(cancellations == 1 && history.downloadPhase == .extracting, "the cancel button must expire before extraction")
         var readyChoices: [SPUUserUpdateChoice] = []
         driver.showReady(toInstallAndRelaunch: { readyChoices.append($0) })
-        require(history.phase == .ready && readyChoices.isEmpty, "readiness must wait for a choice")
-        history.restartToUpdate?()
-        driver.standardReady?(.dismiss)
-        require(readyChoices == [.install], "the settings restart action must send exactly one install choice")
+        require(history.downloadPhase == .ready && readyChoices.isEmpty, "readiness must wait for an inline restart choice")
+        let restart = history.restartToUpdate
+        restart?()
+        restart?()
+        require(readyChoices == [.install], "the inline restart action must reply exactly once")
         driver.showReady(toInstallAndRelaunch: { readyChoices.append($0) })
         let oldRestart = history.restartToUpdate
-        driver.standardReady?(.dismiss)
+        driver.dismissUpdateInstallation()
         oldRestart?()
-        require(readyChoices == [.install, .dismiss], "a deferred update must disable the old restart control")
+        require(readyChoices == [.install] && history.downloadPhase == .idle, "dismissal must invalidate the old restart action")
         driver.showReady(toInstallAndRelaunch: { readyChoices.append($0) })
         let failedRestart = history.restartToUpdate
-        driver.showUpdaterError(NSError(domain: "test", code: 1)) {}
+        var failures: [Int] = []
+        var errorAcknowledgements = 0
+        let model = AppModel(history: history)
+        let status = UpdateStatusProbe(model: model)
+        driver.onUpdaterErrorPresented = {
+            failures.append(($0 as NSError).code)
+            model.updateState = .failed($0.localizedDescription)
+        }
+        driver.showUpdaterError(NSError(domain: "test", code: 1)) { errorAcknowledgements += 1 }
         failedRestart?()
-        require(history.phase == .idle && readyChoices == [.install, .dismiss], "update failures must clear stale progress and actions")
+        require(history.downloadPhase == .idle && readyChoices == [.install], "update failures must clear stale progress and actions")
+        require(failures == [1] && errorAcknowledgements == 1, "update failures must reach inline status and acknowledge Sparkle")
+        require(status.updateStatusText == NSError(domain: "test", code: 1).localizedDescription, "a download failure must remain visible while its version is available")
+        driver.showUpdateReleaseNotes(with: SPUDownloadData())
+        driver.showUpdateReleaseNotesFailedToDownloadWithError(NSError(domain: "test", code: 2))
 
-        driver.showUpdateFound(with: item, state: .init(stage: .installing)) { choices.append($0) }
-        let resumed = UpdateReleaseNotesWindowController.created.last!
-        require(resumed.model === available.model, "resumed updates must reuse the same release-notes model")
-        require(available.dismissals == 1, "resumed updates must dismiss the previous prompt")
-        require(resumed.presentation == .available(stage: .installing, critical: false, informationURL: nil), "resumed updates must preserve the installing stage")
-        resumed.choose(.dismiss)
-        require(choices == [.dismiss], "deferral must be returned to Sparkle")
-        driver.showUpdateInFocus()
-        require(driver.focusRequests == 1, "after choosing, Sparkle must regain progress focus")
-
-        driver.feedPreference = .giteeFirst
+        for stage in [SPUUserUpdateStage.notDownloaded, .downloaded, .installing] {
+            for userInitiated in [false, true] {
+                var replies: [SPUUserUpdateChoice] = []
+                driver.showUpdateFound(with: item, state: .init(stage: stage, userInitiated: userInitiated)) { replies.append($0) }
+                let action = stage == .installing ? history.restartToUpdate : history.downloadUpdate
+                require(action != nil && replies.isEmpty, "every background and manual update stage must wait for the inline action")
+                action?()
+                action?()
+                require(replies == [.install], "every update stage must send one install choice")
+            }
+        }
+        driver.showUpdateFound(with: item, state: .init(stage: .notDownloaded)) { choices.append($0) }
+        let staleDownload = history.downloadUpdate
         driver.showUpdateFound(with: item, state: .init(stage: .downloaded)) { choices.append($0) }
-        let reordered = UpdateReleaseNotesWindowController.created.last!
-        require(reordered.model !== resumed.model && reordered.model.preference == .giteeFirst, "mirror changes must replace the cached model")
-        reordered.choose(.install)
-        require(choices == [.dismiss, .install], "installation must be returned to Sparkle")
+        staleDownload?()
+        require(choices == [.install], "a replaced download action must not answer a later prompt")
+        let skippedDownload = history.downloadUpdate
+        driver.clearAvailableUpdate()
+        skippedDownload?()
+        require(history.availableVersion == nil && history.downloadUpdate == nil && choices == [.install], "clearing an update must invalidate its download action")
+        driver.showUpdateFound(with: item, state: .init(stage: .notDownloaded)) { choices.append($0) }
+        let replacedDownload = history.downloadUpdate
+        driver.showUpdateFound(with: item, state: .init(stage: .installing)) { choices.append($0) }
+        replacedDownload?()
+        require(history.downloadUpdate == nil && history.restartToUpdate != nil && choices == [.install], "resuming installation must replace the previous download action")
 
         var informational = item
         informational.isInformationOnlyUpdate = true
-        informational.infoURL = URL(string: "https://github.com/wzz6423/zisla/releases")
-        informational.isCriticalUpdate = true
         driver.showUpdateFound(with: informational, state: .init(stage: .notDownloaded)) { choices.append($0) }
-        let information = UpdateReleaseNotesWindowController.created.last!
-        require(information.presentation == .available(stage: .notDownloaded, critical: true, informationURL: informational.infoURL), "informational and critical flags must reach the prompt")
-        driver.dismissUpdateInstallation()
-        require(information.dismissals == 1 && choices == [.dismiss, .install], "programmatic dismissal must not choose an update action")
-        print("PASS: release-notes lifecycle, cached notes, progress, Sparkle replies and silent completed updates")
+        require(choices == [.install, .dismiss] && history.downloadUpdate == nil, "informational releases must never install or open a dialog")
+        let noHistory = SparkleUserDriver(shouldSuppressUpdaterError: { true }, releaseNotesStore: store)
+        noHistory.showUpdateFound(with: item, state: .init(stage: .notDownloaded)) { choices.append($0) }
+        require(choices == [.install, .dismiss, .dismiss], "a missing inline host must defer without hanging the update cycle")
+        noHistory.showUpdaterError(NSError(domain: "test", code: 3)) { errorAcknowledgements += 1 }
+        require(errorAcknowledgements == 2, "fallback errors must acknowledge silently")
+
+        var terminationRetries = 0
+        driver.showInstallingUpdate(withApplicationTerminated: false) { terminationRetries += 1 }
+        require(history.downloadPhase == .ready && terminationRetries == 0, "delayed termination must expose an inline retry")
+        let retryTermination = history.restartToUpdate
+        retryTermination?()
+        retryTermination?()
+        require(terminationRetries == 1, "the inline retry must request application termination exactly once")
+        driver.showInstallingUpdate(withApplicationTerminated: false) { terminationRetries += 1 }
+        let pendingRetry = history.restartToUpdate
+        driver.showInstallingUpdate(withApplicationTerminated: true) { terminationRetries += 1 }
+        pendingRetry?()
+        require(history.downloadPhase == .extracting && history.restartToUpdate == nil && terminationRetries == 1, "a terminated app must not offer another termination action")
+        retryTermination?()
+        require(terminationRetries == 1, "a stale retry must not terminate an already terminated application")
+        var installedAcknowledgements = 0
+        driver.showReady(toInstallAndRelaunch: { readyChoices.append($0) })
+        let completedRestart = history.restartToUpdate
+        for relaunched in [false, true] {
+            driver.showUpdateInstalledAndRelaunched(relaunched) { installedAcknowledgements += 1 }
+        }
+        completedRestart?()
+        require(readyChoices == [.install], "completed installations must invalidate pending restart actions")
+        require(installedAcknowledgements == 2 && history.downloadPhase == .idle, "finished installations must clear progress and acknowledge silently")
+        print("PASS: compact update lifecycle, 6 manual/background stages, cancellation, restart, failures and silent completion")
     }
     static func require(_ condition: Bool, _ message: String) {
         if !condition { print("FAIL: \(message)"); exit(1) }
@@ -244,7 +259,7 @@ probe = <<'SWIFT'
 }
 SWIFT
 
-File.write(File.join(temporary_root, 'Lifecycle.swift'), support + capsule_model + feeds + notes + delegate + driver + probe)
+File.write(File.join(temporary_root, 'Lifecycle.swift'), support + release + history + status_model + capsule_model + feeds + notes + delegate + driver + probe)
 RUBY
 
 xcrun swiftc -swift-version 6 -parse-as-library \

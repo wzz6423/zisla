@@ -189,7 +189,7 @@ private final class SparkleLocalInstallHarness {
         let delegate = SparkleFeedDelegate(feeds: SparkleFeedPair(gitee: feedURL, github: feedURL))
         feedDelegate = delegate
         delegate.onUpdatePrepared = { item in store.record(UpdateRelease(item: item), preference: .githubFirst, notes: nil) }
-        userDriver = SparkleLocalInstallUserDriver(hostBundle: bundle)
+        userDriver = SparkleLocalInstallUserDriver()
         updater = SPUUpdater(
             hostBundle: bundle,
             applicationBundle: bundle,
@@ -435,13 +435,13 @@ private final class SparkleLocalInstallHarness {
 }
 
 @MainActor
-private final class SparkleLocalInstallUserDriver: SparkleStandardUserDriver {
+private final class SparkleLocalInstallUserDriver: SparkleUserDriver {
     var foundVersion: String?
     var updaterErrors: [Error] = []
     private(set) var stages: [String] = []
 
-    init(hostBundle: Bundle) {
-        super.init(hostBundle: hostBundle, shouldSuppressUpdaterError: { false })
+    init() {
+        super.init(shouldSuppressUpdaterError: { false })
         onUpdaterErrorPresented = { [weak self] error in
             self?.updaterErrors.append(error)
         }

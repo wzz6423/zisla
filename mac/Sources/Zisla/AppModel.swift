@@ -453,7 +453,7 @@ final class AppModel: ObservableObject {
         #if DEBUG
             guard MotionPreview.selected != .updates else { return nil }
         #endif
-        let controller = SparkleUpdateController(languageStore: languageStore, historyStore: updateHistory)
+        let controller = SparkleUpdateController(historyStore: updateHistory)
         controller?.onUpdateFound = { [weak self] in
             guard let self else { return }
             self.updateState = .available

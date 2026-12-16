@@ -5054,13 +5054,14 @@ struct SettingsView: View {
             symbol: model.productUpdateAvailable ? "arrow.down" : "arrow.clockwise",
             phase: phase,
             rippleID: history.availableVersion,
-            action: history.downloadPhase == .ready ? history.restartToUpdate : { model.checkForUpdates(manual: true) },
+            action: history.downloadPhase == .ready ? history.restartToUpdate : (history.downloadUpdate ?? { model.checkForUpdates(manual: true) }),
             cancel: history.cancelDownload
         )
         .fixedSize()
     }
 
     private var updateStatusText: String {
+        if case let .failed(message) = model.updateState { return message }
         if let version = model.updateHistory.availableVersion {
             return AppLocalization.text("发现新版本 %@", version)
         }
