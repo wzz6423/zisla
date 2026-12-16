@@ -613,6 +613,18 @@ export const nl = createCatalog({
   },
   changelog: {
     releaseNotes: {
+      'v0.1.28': [
+        "Open via de opnamebalk een teleprompter die altijd op de voorgrond blijft. Verplaats of vergroot het venster, pas snelheid, tekstgrootte, regelafstand en dekking aan of spiegel de tekst. Het opnemen van de teleprompter staat standaard uit.",
+        "Slim afschermen vindt geselecteerde soorten gevoelige tekst op deze Mac en bedekt ze met instelbare vervaging of mozaïek. Controleer de markeringen voordat je een schermafbeelding deelt.",
+        "De Dynamic Island toont het volgende item in de plakrij en hoeveel items overblijven. De klembordgeschiedenis gebruikt overlappende schuifbalken, springt na een paginawissel naar boven en animeert het verwijderen van één item.",
+        "Volg Delta-quota via het gedeelde Zed-budget. Sla de account-Cookie van dashboard.zed.dev op onder Zed / Delta; bij vervanging verandert het gevolgde account voor beide apps.",
+        "Keuzes gebruiken compacte, versleepbare Liquid Glass-regelaars. Kopiëren toont een vinkje en voelbare feedback op ondersteunde trackpads; favorieten tonen een bevestiging. De glasselectie beweegt met notities mee, en knoppen en energiestromen volgen Verminder beweging.",
+        "Beeld- en audiotools tonen animaties voor de gekozen bewerking. Zoom in op beeldvergelijkingen om details te bekijken en blader door audiobewerkingen zonder het laatste item af te snijden.",
+        "Tijdelijke klemborditems hebben een duidelijkere naam en Unicode-kopieën met verschillende bytes blijven behouden. Titels van geselecteerde snelle notities blijven wit. Shelf verhelpt crashes en dubbele mappen na het herladen van bladwijzers.",
+        "Opname-exports stoppen aan het einde van de media en respecteren annuleren. Downloads behouden uitvoerbestanden tijdens het samenvoegen. Mediatijden, de terugval bij de weerlocatie en vertaalde diagnostiek worden betrouwbaarder verwerkt.",
+        "Bewaking bij inactiviteit, de pictogramcache en aftelupdates verminderen achtergrondwerk. Dagoverzichten behouden geneste schermtijd; typestatistieken en onvolledige AI-sessiebestanden behouden hun herhaalgedrag.",
+        "De website pauzeert deeltjes buiten beeld en volgt Verminder beweging. De hulpnavigatie volgt de zichtbare gids, en de gepauzeerde introductie wordt na een formaatwijziging opnieuw getekend.",
+      ],
       'v0.1.27': [
         'Zoek met ⇧⌘S naar modules, instellingen en hulpmiddelen. Het commandopalet kan ook Apple-opdrachten uitvoeren en vragen naar een ingestelde AI-CLI sturen.',
         'Deel bestanden van de plank op hetzelfde netwerk met een QR-code of een link die 1–60 minuten geldig is. Sleep bestanden naar een voorinstelling om ze te verplaatsen, comprimeren of converteren.',

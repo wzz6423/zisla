@@ -626,6 +626,18 @@ export const it = createCatalog({
   },
   changelog: {
     releaseNotes: {
+      'v0.1.28': [
+        "Apri dalla barra di acquisizione un teleprompter sempre in primo piano. Spostalo o ridimensionalo, regola velocità, dimensione del testo, interlinea e opacità, oppure specchia il testo. La registrazione del teleprompter è disattivata per impostazione predefinita.",
+        "L’oscuramento intelligente rileva su questo Mac i tipi di testo sensibile selezionati e li copre con sfocatura o mosaico regolabile. Controlla i segni prima di condividere la schermata.",
+        "La Dynamic Island mostra il prossimo elemento da incollare e quanti ne restano. La cronologia degli appunti usa barre sovrapposte, torna all’inizio dopo un cambio di pagina e anima l’eliminazione di una voce.",
+        "Monitora le quote Delta tramite il budget condiviso con Zed. Salva il Cookie dell’account dashboard.zed.dev in Zed / Delta; sostituirlo cambia l’account monitorato per entrambe le app.",
+        "I selettori usano controlli Liquid Glass compatti e trascinabili. La copia mostra una spunta e un feedback aptico sui trackpad compatibili; i preferiti mostrano una conferma. La selezione delle note sposta l’effetto vetro, mentre pulsanti e flusso di energia rispettano Riduci movimento.",
+        "Gli strumenti immagine e audio animano l’operazione selezionata. Ingrandisci i confronti tra immagini per esaminare i dettagli e scorri le operazioni audio senza tagliare l’ultima voce.",
+        "Le voci temporanee degli appunti hanno un nome più chiaro e vengono conservate le copie Unicode con byte diversi. I titoli delle note rapide selezionate restano bianchi. Shelf corregge arresti anomali e cartelle duplicate dopo il ricaricamento dei segnalibri.",
+        "Le esportazioni delle registrazioni terminano alla fine del contenuto e rispettano l’annullamento. I download conservano i file durante il multiplexing. Migliora la gestione dei tempi multimediali, del ripiego della posizione meteo e della diagnostica tradotta.",
+        "Il monitoraggio inattivo, la cache delle icone e gli aggiornamenti dei conto alla rovescia riducono il lavoro in background. I riepiloghi giornalieri mantengono il tempo di utilizzo annidato; le statistiche di digitazione e i file parziali delle sessioni IA mantengono i tentativi successivi.",
+        "Il sito sospende le particelle fuori schermo e rispetta Riduci movimento. La navigazione della guida segue la sezione visibile e l’introduzione in pausa viene ridisegnata dopo il ridimensionamento.",
+      ],
       'v0.1.27': [
         'Premi ⇧⌘S per cercare moduli, impostazioni e strumenti. La palette dei comandi può anche avviare le azioni di Comandi Rapidi e inviare domande a una CLI di IA configurata.',
         'Condividi i file del ripiano sulla stessa rete con un codice QR o un link valido da 1 a 60 minuti. Trascinali su un preset per spostarli, comprimerli o convertirli.',

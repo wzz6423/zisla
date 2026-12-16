@@ -651,6 +651,18 @@ export const fr: SiteContent = {
   },
   changelog: {
     releaseNotes: {
+      'v0.1.28': [
+        "Ouvrez un prompteur toujours au premier plan depuis la barre de capture. Déplacez-le, redimensionnez-le, réglez le défilement, la taille du texte, l’interligne et l’opacité, ou inversez le texte horizontalement. Son enregistrement est désactivé par défaut.",
+        "Le masquage intelligent détecte sur ce Mac les types de texte sensible sélectionnés et les recouvre d’un flou ou d’une mosaïque réglable. Vérifiez les marques avant de partager la capture.",
+        "La Dynamic Island affiche un aperçu du prochain élément à coller et le nombre d’éléments restants. L’historique du presse-papiers utilise des barres de défilement superposées, revient en haut après un changement de page et anime la suppression d’un élément.",
+        "Suivez les quotas de Delta via le budget partagé avec Zed. Enregistrez le Cookie du compte dashboard.zed.dev dans Zed / Delta ; son remplacement change le compte suivi pour les deux applications.",
+        "Les sélecteurs adoptent des commandes Liquid Glass compactes et déplaçables. La copie affiche une coche et fournit un retour haptique sur les trackpads compatibles ; les favoris affichent une confirmation. La sélection des notes déplace son effet de verre, et les boutons et le flux d’énergie respectent Réduire les animations.",
+        "Les outils d’image et d’audio animent l’opération sélectionnée. Zoomez dans les comparaisons d’images pour examiner les détails et faites défiler les opérations audio sans couper le dernier élément.",
+        "Les éléments temporaires du presse-papiers portent un nom plus clair et les copies Unicode dont les octets diffèrent restent distinctes. Les titres des notes rapides sélectionnées restent blancs. Le Shelf corrige des plantages et les dossiers en double après rechargement des signets.",
+        "L’export des enregistrements s’arrête à la fin du média et respecte l’annulation. Les téléchargements conservent leurs fichiers pendant le multiplexage. La gestion des durées, du repli de localisation météo et des diagnostics traduits est plus fiable.",
+        "La surveillance au repos, le cache des icônes et les comptes à rebours réduisent le travail en arrière-plan. Le briefing quotidien conserve le temps d’écran imbriqué ; les statistiques de frappe et les fichiers de session IA partiels conservent leur comportement de nouvelle tentative.",
+        "Le site suspend les particules hors écran et respecte Réduire les animations. La navigation de l’aide suit le guide visible et l’introduction en pause se redessine après redimensionnement.",
+      ],
       'v0.1.27': [
         'Avec ⇧⌘S, cherchez un module, un réglage ou un outil. La palette de commandes peut aussi lancer un raccourci Apple ou interroger une CLI d’IA configurée.',
         'Partagez les fichiers de l’étagère sur le réseau local par code QR ou par lien valable de 1 à 60 minutes. Déposez les fichiers sur un préréglage pour les déplacer, les compresser ou les convertir.',

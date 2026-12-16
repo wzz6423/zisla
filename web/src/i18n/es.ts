@@ -626,6 +626,18 @@ export const es = createCatalog({
   },
   changelog: {
     releaseNotes: {
+      'v0.1.28': [
+        "Abre un teleprónter siempre visible desde la barra de captura. Muévelo, cambia su tamaño y ajusta la velocidad, el tamaño del texto, el interlineado y la opacidad, o refleja el texto. Su grabación está desactivada de forma predeterminada.",
+        "El ocultamiento inteligente detecta en este Mac los tipos de texto confidencial seleccionados y los cubre con desenfoque o mosaico de intensidad ajustable. Revisa las marcas antes de compartir la captura.",
+        "La Dynamic Island muestra el siguiente elemento de la cola de pegado y cuántos quedan. El historial del portapapeles usa barras superpuestas, vuelve arriba al cambiar de página y anima la eliminación de una entrada.",
+        "Supervisa las cuotas de Delta mediante el presupuesto compartido con Zed. Guarda la Cookie de la cuenta de dashboard.zed.dev en Zed / Delta; al sustituirla cambia la cuenta supervisada para ambas aplicaciones.",
+        "Los selectores usan controles Liquid Glass compactos y arrastrables. Copiar muestra una marca y respuesta háptica en trackpads compatibles; los favoritos muestran confirmación. La selección de notas desplaza su efecto de cristal, y los botones y el flujo de energía respetan Reducir movimiento.",
+        "Las herramientas de imagen y audio animan la operación seleccionada. Amplía las comparaciones de imágenes para ver detalles y recorre las operaciones de audio sin recortar la última.",
+        "Los elementos temporales del portapapeles tienen un nombre más claro y se conservan las copias Unicode cuyos bytes difieren. Los títulos de notas rápidas seleccionadas permanecen blancos. Shelf corrige cierres inesperados y carpetas duplicadas al recargar marcadores.",
+        "Las exportaciones de grabaciones terminan al final del medio y respetan la cancelación. Las descargas conservan sus archivos durante la multiplexación. Mejora la gestión de tiempos multimedia, la alternativa de ubicación meteorológica y los diagnósticos traducidos.",
+        "La supervisión en reposo, la caché de iconos y las cuentas atrás reducen el trabajo en segundo plano. Los resúmenes diarios conservan el tiempo de pantalla anidado; las estadísticas de escritura y los archivos parciales de sesiones de IA mantienen sus reintentos.",
+        "La web pausa las partículas fuera de pantalla y respeta Reducir movimiento. La navegación de ayuda sigue la guía visible y la introducción en pausa se redibuja al cambiar el tamaño.",
+      ],
       'v0.1.27': [
         'Pulsa ⇧⌘S para buscar módulos, ajustes y herramientas. La paleta de comandos también ejecuta atajos de Apple y envía preguntas a una CLI de IA configurada.',
         'Comparte archivos de la bandeja en la misma red con un código QR o un enlace válido de 1 a 60 minutos. Arrastra archivos a un preajuste para moverlos, comprimirlos o convertirlos.',

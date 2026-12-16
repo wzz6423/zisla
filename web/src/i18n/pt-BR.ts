@@ -626,6 +626,18 @@ export const ptBR = createCatalog({
   },
   changelog: {
     releaseNotes: {
+      'v0.1.28': [
+        "Abra um teleprompter sempre visível pela barra de captura. Mova ou redimensione a janela, ajuste a velocidade, o tamanho do texto, o espaçamento e a opacidade, ou espelhe o texto. A gravação do teleprompter fica desativada por padrão.",
+        "A ocultação inteligente identifica neste Mac os tipos de texto sensível selecionados e os cobre com desfoque ou mosaico de intensidade ajustável. Confira as marcações antes de compartilhar a captura.",
+        "A Dynamic Island mostra o próximo item da fila de colagem e quantos restam. O histórico da área de transferência usa barras sobrepostas, volta ao topo ao mudar de página e anima a exclusão de uma entrada.",
+        "Monitore as cotas do Delta pelo orçamento compartilhado com o Zed. Salve o Cookie da conta de dashboard.zed.dev em Zed / Delta; substituí-lo troca a conta monitorada nos dois aplicativos.",
+        "Os seletores usam controles Liquid Glass compactos e arrastáveis. Copiar mostra uma marca e resposta tátil em trackpads compatíveis; os favoritos mostram confirmação. A seleção de notas move seu efeito de vidro, e botões e fluxo de energia respeitam Reduzir Movimento.",
+        "As ferramentas de imagem e áudio animam a operação selecionada. Amplie comparações de imagens para ver detalhes e percorra as operações de áudio sem cortar o último item.",
+        "Os itens temporários da área de transferência têm um nome mais claro e cópias Unicode com bytes diferentes são preservadas. Os títulos de notas rápidas selecionadas ficam brancos. O Shelf corrige falhas e pastas duplicadas após recarregar marcadores.",
+        "A exportação de gravações termina no fim da mídia e respeita o cancelamento. Downloads preservam os arquivos durante a multiplexação. O tratamento de tempos de mídia, da alternativa de localização do clima e de diagnósticos traduzidos está mais confiável.",
+        "O monitoramento ocioso, o cache de ícones e as atualizações de contagem regressiva reduzem o trabalho em segundo plano. Os resumos diários preservam o tempo de tela aninhado; as estatísticas de digitação e os arquivos parciais de sessões de IA mantêm as novas tentativas.",
+        "O site pausa partículas fora da tela e respeita Reduzir Movimento. A navegação da ajuda acompanha o guia visível e a introdução pausada é redesenhada após redimensionar.",
+      ],
       'v0.1.27': [
         'Pressione ⇧⌘S para buscar módulos, ajustes e ferramentas. A paleta de comandos também executa atalhos da Apple e envia perguntas a uma CLI de IA configurada.',
         'Compartilhe arquivos da bandeja na mesma rede por código QR ou link válido por 1 a 60 minutos. Arraste arquivos para uma predefinição para mover, compactar ou converter.',

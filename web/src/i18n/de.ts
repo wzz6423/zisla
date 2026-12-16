@@ -646,6 +646,18 @@ export const de: SiteContent = {
   },
   changelog: {
     releaseNotes: {
+      'v0.1.28': [
+        "Öffne über die Aufnahmeleiste einen Teleprompter, der immer im Vordergrund bleibt. Verschiebe ihn, ändere seine Größe, passe Scrolltempo, Schriftgröße, Zeilenabstand und Deckkraft an oder spiegele den Text. Die Aufnahme des Teleprompters ist standardmäßig ausgeschaltet.",
+        "Die intelligente Schwärzung erkennt ausgewählte Arten vertraulicher Texte lokal auf diesem Mac und verdeckt sie mit einstellbarer Unschärfe oder Mosaik. Prüfe die Markierungen, bevor du einen Screenshot teilst.",
+        "Die Dynamic Island zeigt das nächste Element der Einfügewarteschlange und die verbleibende Anzahl. Der Zwischenablageverlauf verwendet überlagerte Scrollleisten, springt nach Seitenwechseln nach oben und animiert das Löschen einzelner Einträge.",
+        "Überwache Delta-Kontingente über das gemeinsame Zed-Budget. Speichere das Konto-Cookie von dashboard.zed.dev unter Zed / Delta. Ein neues Cookie wechselt das überwachte Konto für beide Apps.",
+        "Auswahlelemente verwenden kompakte, ziehbare Liquid-Glass-Steuerelemente. Beim Kopieren erscheinen ein Häkchen und auf unterstützten Trackpads haptische Rückmeldungen; Favoritenaktionen zeigen eine Bestätigung. Die Glasauswahl folgt den Notizen, und Tasten sowie Stromfluss beachten Bewegung reduzieren.",
+        "Bild- und Audiowerkzeuge zeigen Animationen zur gewählten Aktion. Vergrößere Bildvergleiche für Details und scrolle durch Audioaktionen, ohne den letzten Eintrag abzuschneiden.",
+        "Temporäre Zwischenablageeinträge sind klarer benannt; Unicode-Kopien mit unterschiedlichen Bytes bleiben getrennt. Ausgewählte Schnellnotiztitel bleiben weiß. Shelf-Korrekturen verhindern Abstürze und doppelte Ordner nach dem Neuladen von Lesezeichen.",
+        "Aufnahmeexporte enden am Medienende und beachten Abbrüche. Downloads behalten Ausgabedateien beim Multiplexen. Medienzeiten, die Ausweichbehandlung beim Wetterstandort und übersetzte Diagnosen werden zuverlässiger verarbeitet.",
+        "Leerlaufüberwachung, Symbolcache und Countdown-Aktualisierungen verringern Hintergrundarbeit. Tagesübersichten behalten verschachtelte Bildschirmzeit; Tippstatistiken und unvollständige KI-Sitzungsdateien behalten ihr Wiederholungsverhalten.",
+        "Die Website pausiert Partikel außerhalb des sichtbaren Bereichs und beachtet Bewegung reduzieren. Die Hilfenavigation folgt dem sichtbaren Leitfaden, und die pausierte Einführung wird nach Größenänderungen neu gezeichnet.",
+      ],
       'v0.1.27': [
         'Mit ⇧⌘S findest du Module, Einstellungen und Werkzeuge. Die Befehlspalette führt auch Apple-Kurzbefehle aus und sendet Fragen an eine eingerichtete KI-CLI.',
         'Teile Dateien aus der Ablage im selben Netzwerk per QR-Code oder Link mit 1–60 Minuten Gültigkeit. Ziehe Dateien auf eine Vorlage, um sie zu verschieben, zu komprimieren oder umzuwandeln.',

@@ -516,6 +516,18 @@ export const tr = createCatalog({
   },
   changelog: {
     releaseNotes: {
+      'v0.1.28': [
+        "Kayıt çubuğundan her zaman üstte kalan bir teleprompter açın. Taşıyın veya boyutlandırın; kaydırma hızını, metin boyutunu, satır aralığını ve opaklığı ayarlayın ya da metni aynalayın. Teleprompter kaydı varsayılan olarak kapalıdır.",
+        "Akıllı gizleme, seçilen hassas metin türlerini bu Mac üzerinde bulur ve ayarlanabilir bulanıklık ya da mozaikle örter. Ekran görüntüsünü paylaşmadan önce işaretleri inceleyin.",
+        "Dynamic Island, yapıştırma kuyruğundaki sonraki öğeyi ve kalan öğe sayısını gösterir. Pano geçmişi üst üste binen kaydırma çubukları kullanır, sayfa değişince başa döner ve tek öğe silmeyi canlandırır.",
+        "Delta kotalarını Zed ile paylaşılan bütçe üzerinden izleyin. dashboard.zed.dev hesap Cookie bilgisini Zed / Delta altında kaydedin. Cookie değişikliği iki uygulama için izlenen hesabı birlikte değiştirir.",
+        "Seçiciler kompakt, sürüklenebilir Liquid Glass denetimleri kullanır. Kopyalama bir onay işareti ve desteklenen izleme dörtgenlerinde dokunsal geri bildirim sunar; favori işlemleri onay gösterir. Not seçimi cam etkisini taşır; düğmeler ve güç akışı Hareketi Azalt ayarına uyar.",
+        "Görüntü ve ses araçları seçilen işleme uygun animasyonlar gösterir. Ayrıntıları incelemek için görüntü karşılaştırmalarını yakınlaştırın ve son öğeyi kesmeden ses işlemlerini kaydırın.",
+        "Geçici pano öğeleri daha açık adlandırılır ve farklı baytlara sahip Unicode kopyaları ayrı korunur. Seçili Hızlı Not başlıkları beyaz kalır. Shelf düzeltmeleri çökmeleri ve yer imleri yeniden yüklendikten sonra yinelenen klasörleri giderir.",
+        "Kayıt dışa aktarımları medya sonunda durur ve iptale uyar. İndirmeler birleştirme sırasında çıktı dosyalarını korur. Medya zamanları, hava durumu konumunun yedek işlemi ve çevrilmiş tanılama daha güvenilir işlenir.",
+        "Boştaki izleme, simge önbelleği ve geri sayım güncellemeleri arka plan işini azaltır. Günlük özetler iç içe ekran süresini korur; yazma istatistikleri ve kısmi AI oturum dosyaları yeniden deneme davranışını korur.",
+        "Web sitesi ekran dışındaki parçacıkları duraklatır ve Hareketi Azalt ayarına uyar. Yardım gezintisi görünür kılavuzu izler; duraklatılan tanıtım boyut değişince yeniden çizilir.",
+      ],
       'v0.1.27': [
         'Modül, ayar ve araç aramak için ⇧⌘S tuşlarına basın. Komut paleti Apple kestirmelerini çalıştırabilir ve yapılandırılmış bir yapay zekâ CLI aracına soru gönderebilir.',
         'Raftaki dosyaları aynı ağda QR koduyla veya 1–60 dakika geçerli bir bağlantıyla paylaşın. Dosyaları taşımak, sıkıştırmak veya dönüştürmek için bir ön ayara sürükleyin.',

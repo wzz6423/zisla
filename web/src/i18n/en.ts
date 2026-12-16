@@ -629,6 +629,18 @@ export const en: SiteContent = {
   },
   changelog: {
     releaseNotes: {
+      'v0.1.28': [
+        "Open an always-on-top teleprompter from the capture bar. Move or resize it, adjust scrolling speed, text size, line spacing and opacity, or mirror the text. Record Teleprompter is off by default.",
+        "Smart Redaction finds selected sensitive text on this Mac and covers it with adjustable blur or mosaic. Review the marks before sharing a screenshot.",
+        "The Dynamic Island previews the next item in the paste queue and shows how many items remain. Clipboard history uses overlay scrollbars, returns to the top after page changes and animates single-entry deletion.",
+        "Monitor Delta allowances through the shared Zed budget. Save the account Cookie from dashboard.zed.dev under Zed / Delta; replacing it selects the account monitored for both apps.",
+        "Selectors use compact, draggable Liquid Glass controls. Clipboard copying adds a checkmark and supported trackpad haptics; favourites show confirmation. Notes use a moving glass selection, and buttons and power-flow indicators respect Reduce Motion.",
+        "Image and audio tools show animations for the selected operation. Zoom image comparisons to inspect details, and scroll through audio operations without clipping the last item.",
+        "Clipboard temporary items have a clearer name and preserve distinct Unicode copies. Selected Quick Notes titles stay white. Shelf fixes prevent crashes and duplicate folders after bookmark reloads.",
+        "Recording exports stop at the media end and honour cancellation. Downloads preserve outputs during muxing. Media times, weather location fallback and localised diagnostics have more reliable handling.",
+        "Idle monitoring, icon caching and countdown updates do less background work. Daily briefings retain nested screen time, and typing statistics and partial AI session files retain their retry behaviour.",
+        "The website pauses offscreen particles and honours Reduce Motion. Help navigation follows the visible guide, and a paused introduction redraws after resizing.",
+      ],
       'v0.1.27': [
         'Press ⇧⌘S to find modules, settings and tools. The Command Palette can also run Apple Shortcuts and send a question to a configured AI CLI.',
         'Share files from the Shelf on the same network with a QR code or a link that expires in 1–60 minutes. Drop presets can move, compress or convert files.',

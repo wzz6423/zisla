@@ -515,6 +515,18 @@ export const id = createCatalog({
   },
   changelog: {
     releaseNotes: {
+      'v0.1.28': [
+        "Buka teleprompter yang selalu di depan dari bilah perekaman. Pindahkan atau ubah ukurannya, atur kecepatan gulir, ukuran teks, jarak baris dan opasitas, atau cerminkan teks. Perekaman teleprompter nonaktif secara bawaan.",
+        "Penyamaran cerdas menemukan jenis teks sensitif yang dipilih di Mac ini dan menutupinya dengan buram atau mosaik yang dapat diatur. Periksa tanda sebelum membagikan tangkapan layar.",
+        "Dynamic Island menampilkan item antrean tempel berikutnya dan jumlah yang tersisa. Riwayat papan klip memakai bilah gulir bertumpuk, kembali ke atas saat berganti halaman dan menganimasikan penghapusan satu entri.",
+        "Pantau kuota Delta melalui anggaran bersama Zed. Simpan Cookie akun dari dashboard.zed.dev pada Zed / Delta; menggantinya mengubah akun yang dipantau untuk kedua aplikasi.",
+        "Pemilih memakai kontrol Liquid Glass ringkas yang dapat diseret. Penyalinan menampilkan centang dan umpan balik haptik pada trackpad yang mendukung; favorit menampilkan konfirmasi. Pilihan catatan memakai kaca yang bergerak, sedangkan tombol dan aliran daya mengikuti Kurangi Gerakan.",
+        "Alat gambar dan audio menampilkan animasi sesuai operasi yang dipilih. Perbesar perbandingan gambar untuk memeriksa detail dan gulir operasi audio tanpa memotong item terakhir.",
+        "Item sementara papan klip memakai nama yang lebih jelas dan salinan Unicode dengan byte berbeda tetap disimpan terpisah. Judul Catatan Cepat yang dipilih tetap putih. Shelf memperbaiki crash dan folder ganda setelah memuat ulang penanda.",
+        "Ekspor rekaman berhenti di akhir media dan mengikuti pembatalan. Unduhan mempertahankan berkas hasil saat penggabungan aliran. Penanganan waktu media, cadangan lokasi cuaca dan diagnostik terjemahan lebih andal.",
+        "Pemantauan saat diam, cache ikon dan pembaruan hitung mundur mengurangi pekerjaan latar belakang. Ringkasan harian mempertahankan waktu layar bertingkat; statistik pengetikan dan berkas sesi AI parsial mempertahankan perilaku percobaan ulang.",
+        "Situs menjeda partikel di luar layar dan mengikuti Kurangi Gerakan. Navigasi bantuan mengikuti panduan yang terlihat, dan pengantar yang dijeda digambar ulang setelah ukuran berubah.",
+      ],
       'v0.1.27': [
         'Tekan ⇧⌘S untuk mencari modul, pengaturan, dan alat. Palet perintah juga dapat menjalankan Pintasan Apple dan mengirim pertanyaan ke CLI AI yang telah diatur.',
         'Bagikan berkas dari rak di jaringan yang sama lewat kode QR atau tautan yang berlaku 1–60 menit. Seret berkas ke preset untuk memindahkan, mengompresi, atau mengonversinya.',

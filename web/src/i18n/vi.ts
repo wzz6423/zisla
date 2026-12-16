@@ -515,6 +515,18 @@ export const vi = createCatalog({
   },
   changelog: {
     releaseNotes: {
+      'v0.1.28': [
+        "Mở máy nhắc chữ luôn nổi từ thanh ghi hình. Di chuyển hoặc đổi kích thước, chỉnh tốc độ cuộn, cỡ chữ, giãn dòng và độ mờ, hoặc lật ngang văn bản. Ghi máy nhắc chữ mặc định tắt.",
+        "Che thông tin thông minh tìm loại văn bản nhạy cảm đã chọn ngay trên Mac này rồi phủ bằng hiệu ứng mờ hoặc khảm với cường độ tùy chỉnh. Kiểm tra dấu che trước khi chia sẻ ảnh chụp.",
+        "Dynamic Island xem trước mục tiếp theo trong hàng đợi dán và hiển thị số mục còn lại. Lịch sử bảng nhớ tạm dùng thanh cuộn phủ, trở về đầu khi đổi trang và tạo chuyển động khi xóa một mục.",
+        "Theo dõi hạn mức Delta qua ngân sách dùng chung với Zed. Lưu Cookie tài khoản từ dashboard.zed.dev tại Zed / Delta; thay Cookie sẽ đổi tài khoản theo dõi cho cả hai ứng dụng.",
+        "Bộ chọn dùng điều khiển Liquid Glass gọn và kéo được. Sao chép hiển thị dấu kiểm và phản hồi xúc giác trên bàn di chuột hỗ trợ; thao tác yêu thích hiển thị xác nhận. Vùng kính chọn di chuyển giữa ghi chú, còn nút và luồng điện tuân theo Giảm chuyển động.",
+        "Công cụ ảnh và âm thanh hiển thị chuyển động theo thao tác đã chọn. Phóng to ảnh so sánh để xem chi tiết và cuộn danh sách thao tác âm thanh mà không cắt mục cuối.",
+        "Mục tạm của bảng nhớ tạm có tên rõ hơn và giữ riêng các bản sao Unicode khác byte. Tiêu đề Ghi chú nhanh được chọn luôn trắng. Shelf sửa lỗi văng ứng dụng và thư mục trùng sau khi tải lại dấu trang.",
+        "Xuất bản ghi dừng ở cuối nội dung và đáp ứng hủy. Tải xuống giữ tệp đầu ra khi ghép luồng. Cải thiện xử lý thời gian nội dung, phương án vị trí thời tiết dự phòng và chẩn đoán đã dịch.",
+        "Theo dõi khi nhàn rỗi, bộ nhớ đệm biểu tượng và cập nhật đếm ngược giảm việc chạy nền. Bản tin hằng ngày giữ thời gian màn hình lồng nhau; thống kê gõ và tệp phiên AI ghi dở giữ hành vi thử lại.",
+        "Trang web tạm dừng hạt ngoài màn hình và tuân theo Giảm chuyển động. Điều hướng trợ giúp theo hướng dẫn đang hiển thị, còn phần giới thiệu tạm dừng được vẽ lại sau khi đổi kích thước.",
+      ],
       'v0.1.27': [
         'Nhấn ⇧⌘S để tìm mô-đun, cài đặt và công cụ. Bảng lệnh cũng có thể chạy Phím tắt của Apple và gửi câu hỏi đến CLI AI đã thiết lập.',
         'Chia sẻ tệp trên kệ trong cùng mạng qua mã QR hoặc liên kết có hiệu lực từ 1 đến 60 phút. Kéo tệp vào mẫu thao tác để di chuyển, nén hoặc chuyển đổi.',
