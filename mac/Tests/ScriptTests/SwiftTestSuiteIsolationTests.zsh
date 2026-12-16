@@ -21,6 +21,9 @@ import time
 root, test_root = map(Path, sys.argv[1:])
 results = test_root / "results"
 results.mkdir()
+preferences = test_root / "Library/Preferences"
+preferences.mkdir(parents=True)
+(preferences / "swift-testing-host.plist").touch()
 tools = test_root / "bin"
 tools.mkdir()
 compiler = test_root / "toolchain/usr/bin/swiftc"
@@ -178,7 +181,9 @@ else:
     assert os.environ["HOME"] == os.environ["CFFIXED_USER_HOME"]
     assert Path(os.environ["HOME"]).parent == Path(os.environ["TMPDIR"]).parent
     assert str(root / "results") in os.environ["HOME"]
-record = dict(selected=selected, pid=os.getpid(), group=os.getpgrp(), home=os.environ["HOME"], tmp=os.environ["TMPDIR"])
+    (root / "Library/Preferences" / (Path(sys.argv[0]).name + ".plist")).touch()
+record = dict(selected=selected, pid=os.getpid(), group=os.getpgrp(), home=os.environ["HOME"], tmp=os.environ["TMPDIR"],
+    host=Path(sys.argv[0]).name)
 with open(os.environ["SWIFT_TEST_CAPTURE"], "a") as capture:
     capture.write(json.dumps(record) + "\n")
 if mode in ("timeout", "timeout-orphan"):
@@ -253,7 +258,7 @@ expected = [
     "FixtureTests.Third/test()",
     "FixtureTests.topLevel()/FixtureTests.swift:1:1",
 ]
-environment = dict(os.environ, PATH=str(tools) + ":" + os.environ["PATH"],
+environment = dict(os.environ, HOME=str(test_root), PATH=str(tools) + ":" + os.environ["PATH"],
     TMPDIR=str(results), SWIFT_TEST_FIXTURE_ROOT=str(test_root))
 environment.pop("SWIFT_TEST_SHARD_COUNT", None)
 environment.pop("SWIFT_TEST_SHARD_INDEX", None)
@@ -268,6 +273,7 @@ def read_records(path):
 
 def check_cleanup(records):
     assert not list(results.iterdir()), "Leaked suite results or isolated homes"
+    assert list(preferences.iterdir()) == [preferences / "swift-testing-host.plist"], "Unexpected preference files after cleanup"
     for record in records:
         try:
             os.kill(record["pid"], 0)
@@ -310,8 +316,10 @@ def run_case(mode, status, selected, workers=None, arguments=(), target="Fixture
     checks += 1
     return records
 
-run_case("success", 0, expected)
-run_case("success", 0, expected[:3], suite_filter=r"^FixtureTests\.First$")
+first_run = run_case("success", 0, expected)
+next_run = run_case("success", 0, expected[:3], suite_filter=r"^FixtureTests\.First$")
+hosts = [record["host"] for record in first_run + next_run]
+assert len(set(hosts)) == len(hosts), "Suites shared a macOS preferences domain across workers or runs"
 run_case("success", 0, expected[3:], suite_filter=r"^(?!FixtureTests\.First$)")
 run_case("success", 1, [], suite_filter=r"^MissingSuite$")
 run_case("invalid-suite-filter", 1, [], suite_filter="[")

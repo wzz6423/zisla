@@ -116,8 +116,8 @@ with tempfile.TemporaryDirectory(prefix="zisla-swift-test-suites.") as temporary
     discovered = set()
     for bundle in sorted(binary_directory.glob("*.xctest")):
         binary = bundle / "Contents/MacOS" / bundle.stem
-        command = [str(host), "--test-bundle-path", str(binary), "--testing-library", "swift-testing"]
-        tests = selected_tests(capture(command + ["--list-tests"], environment))
+        command = ["--test-bundle-path", str(binary), "--testing-library", "swift-testing"]
+        tests = selected_tests(capture([str(host), *command, "--list-tests"], environment))
         for suite in {test.split("/")[0] for test in tests}:
             if suite in suites:
                 sys.exit(f"Swift suite appears in multiple test bundles: {suite}")
@@ -172,6 +172,7 @@ with tempfile.TemporaryDirectory(prefix="zisla-swift-test-suites.") as temporary
     pending = iter(enumerate(shards[shard_index]))
     running = {}
     deadlines = {}
+    preferences = []
     exhausted = False
     try:
         while running or not exhausted:
@@ -184,6 +185,10 @@ with tempfile.TemporaryDirectory(prefix="zisla-swift-test-suites.") as temporary
                 work = scratch / str(index)
                 (work / "home").mkdir(parents=True)
                 (work / "tmp").mkdir()
+                # macOS can reuse preferences by executable name even with isolated homes.
+                suite_host = work / f"{scratch.name}-{index}"
+                os.link(host, suite_host)
+                preferences.append(Path.home() / "Library/Preferences" / f"{suite_host.name}.plist")
                 suite_environment = dict(environment, HOME=str(work / "home"),
                     CFFIXED_USER_HOME=str(work / "home"), TMPDIR=str(work / "tmp") + "/")
                 output = (work / "output.log").open("w")
@@ -192,7 +197,7 @@ with tempfile.TemporaryDirectory(prefix="zisla-swift-test-suites.") as temporary
                 process = subprocess.Popen(
                     ["zsh", str(Path(root) / "Scripts/swift-test.sh"), "--runner", "/usr/bin/env",
                      "DYLD_FRAMEWORK_PATH=" + environment["DYLD_FRAMEWORK_PATH"],
-                     "DYLD_LIBRARY_PATH=" + environment["DYLD_LIBRARY_PATH"], *tasks[suite][0],
+                     "DYLD_LIBRARY_PATH=" + environment["DYLD_LIBRARY_PATH"], str(suite_host), *tasks[suite][0],
                      "--filter", "^" + re.escape(suite) + r"(?:/|$)"],
                     env=suite_environment, stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
                 running[process.pid] = (process, suite, output)
@@ -228,4 +233,6 @@ with tempfile.TemporaryDirectory(prefix="zisla-swift-test-suites.") as temporary
                 del deadlines[pid]
     finally:
         stop_workers(running.values())
+        for preference in preferences:
+            preference.unlink(missing_ok=True)
 PYTHON

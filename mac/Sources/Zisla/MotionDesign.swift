@@ -153,10 +153,27 @@ extension AnyTransition {
 
 // MARK: - Deferred mounting
 
+private struct DeferredMountEntryModifier: ViewModifier, Animatable {
+    var progress: CGFloat
+    let entryOffset: CGFloat
+
+    nonisolated var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: entryOffset * (1 - progress))
+            .opacity(progress)
+    }
+}
+
 /// Defers expensive content construction until SwiftUI has completed the current update pass.
 struct DeferredMount<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isMounted = false
+    @State private var isRevealed = false
     private let animation: Animation?
     private let entryOffset: CGFloat
     private let content: () -> Content
@@ -171,11 +188,24 @@ struct DeferredMount<Content: View>: View {
         self.content = content
     }
 
+    private var animatesEntry: Bool {
+        !reduceMotion && entryOffset != 0 && animation != nil
+    }
+
     @ViewBuilder
     var body: some View {
         Group {
             if isMounted {
-                content().transition(contentTransition)
+                // Animate the mounted view via state instead of an insertion transition so both offset
+                // and opacity interpolate consistently across macOS 26 and 27.
+                content()
+                    .modifier(DeferredMountEntryModifier(
+                        progress: isRevealed || !animatesEntry ? 1 : 0,
+                        entryOffset: animatesEntry ? entryOffset : 0
+                    ))
+                    .task {
+                        await revealIfNeeded()
+                    }
             } else {
                 Color.clear
                     .allowsHitTesting(false)
@@ -189,19 +219,27 @@ struct DeferredMount<Content: View>: View {
         }
     }
 
-    private var contentTransition: AnyTransition {
-        guard !reduceMotion, entryOffset != 0 else { return .opacity }
-        return .asymmetric(insertion: .offset(x: entryOffset).combined(with: .opacity), removal: .opacity)
-    }
-
     @MainActor
     private func mountIfNeeded() {
         guard !Task.isCancelled, !isMounted else { return }
-        let mountAnimation = reduceMotion || entryOffset == 0 ? nil : animation
-        var transaction = Transaction(animation: mountAnimation)
-        transaction.disablesAnimations = mountAnimation == nil
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
         withTransaction(transaction) {
             isMounted = true
+            isRevealed = !animatesEntry
+        }
+    }
+
+    @MainActor
+    private func revealIfNeeded() async {
+        guard animatesEntry, !isRevealed else { return }
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        guard !Task.isCancelled, !isRevealed, animatesEntry else { return }
+        let transaction = Transaction(animation: animation)
+        withTransaction(transaction) {
+            isRevealed = true
         }
     }
 }
@@ -263,7 +301,7 @@ struct IslandToolContentTransition<ToolContent: View, IslandContent: View>: View
                     .transition(.asymmetric(insertion: .opacity, removal: .identity))
             }
         }
-        .animation(reduceMotion ? nil : animation, value: isToolPresented)
+        .animation(reduceMotion || isToolPresented ? nil : animation, value: isToolPresented)
     }
 }
 

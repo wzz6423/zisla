@@ -81,9 +81,21 @@ struct ThinScrollChromeTests {
                 DispatchQueue.main.async { continuation.resume() }
             }
         }
+        func settleOverlayScroller() async {
+            let deadline = ContinuousClock.now + .seconds(2)
+            while ContinuousClock.now < deadline {
+                await drainMainQueue()
+                if scroll.scrollerStyle == .overlay,
+                   let scroller = scroll[keyPath: axis] as? ThinScroller,
+                   scroller.controlSize == .mini {
+                    return
+                }
+            }
+        }
         document.addSubview(host)
-        await drainMainQueue()
+        await settleOverlayScroller()
         scroll.tile()
+        try #require(scroll.scrollerStyle == .overlay)
         scroll.contentView.scroll(to: CGPoint(x: horizontal ? 120 : 0, y: horizontal ? 0 : 120))
         scroll.reflectScrolledClipView(scroll.contentView)
         let original = try #require(scroll[keyPath: axis] as? ThinScroller)
@@ -95,7 +107,7 @@ struct ThinScrollChromeTests {
         let replacement = NSScroller(frame: original.frame)
         replacement.controlSize = .mini
         scroll[keyPath: axis] = replacement
-        await drainMainQueue()
+        await settleOverlayScroller()
 
         let restored = try #require(scroll[keyPath: axis] as? ThinScroller)
         #expect(restored.thinKnobRect == knob)
@@ -104,12 +116,41 @@ struct ThinScrollChromeTests {
 
         await drainMainQueue()
         restored.controlSize = .regular
-        await drainMainQueue()
+        await settleOverlayScroller()
         #expect(restored.controlSize == .mini)
         #expect(restored.thinKnobRect == knob)
         #expect(scroll.contentView.bounds.origin == offset)
         #expect(scroll.contentSize == CGSize(width: 160, height: 80))
         #expect(scroll.scrollerStyle == .overlay)
+    }
+
+    @Test @MainActor
+    func horizontalOverlayChromeRestoresOverlayStyleWithoutEnablingVerticalScroller() async throws {
+        let scroll = NSScrollView(frame: CGRect(x: 0, y: 0, width: 160, height: 80))
+        let document = NSView(frame: CGRect(x: 0, y: 0, width: 800, height: 80))
+        scroll.scrollerStyle = .overlay
+        scroll.hasHorizontalScroller = true
+        scroll.hasVerticalScroller = false
+        scroll.documentView = document
+        let host = ThinScrollChromeHost(visibleWhenScrollable: false, scrollerStyle: .overlay)
+        document.addSubview(host)
+        host.applyIfNeeded()
+        scroll.tile()
+        try #require(scroll.scrollerStyle == .overlay)
+
+        scroll.scrollerStyle = .legacy
+        scroll.tile()
+        try #require(scroll.scrollerStyle == .legacy)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while scroll.scrollerStyle != .overlay, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        scroll.tile()
+
+        #expect(scroll.scrollerStyle == .overlay)
+        #expect(scroll.contentSize == CGSize(width: 160, height: 80))
+        #expect(!scroll.hasVerticalScroller)
+        #expect(scroll.horizontalScroller is ThinScroller)
     }
 
     @Test(arguments: [

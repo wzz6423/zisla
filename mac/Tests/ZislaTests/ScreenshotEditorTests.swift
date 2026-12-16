@@ -2103,7 +2103,7 @@ struct ScreenshotEditorTests {
 
     @Test
     func pinPresentationPlacesACompactToolbarBelowTheImage() throws {
-        let image = try #require(makeGradientImage(width: 320, height: 200))
+        let image = try #require(makeGradientImage(width: 384, height: 240))
         let cgImage = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
         let controller = ScreenshotEditorWindowController(
             image: image,
@@ -2282,7 +2282,7 @@ struct ScreenshotEditorTests {
 
     @Test
     func pinnedImageSupportsScaleOpacityAndExplicitMovement() throws {
-        let image = try #require(makeGradientImage(width: 320, height: 200))
+        let image = try #require(makeGradientImage(width: 384, height: 240))
         let cgImage = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
         let controller = ScreenshotEditorWindowController(
             image: image,
@@ -2301,8 +2301,8 @@ struct ScreenshotEditorTests {
         controller.setPinnedScale(1.5)
         #expect(controller.pinnedScale == 1.5)
         #expect(window.frame.size == CGSize(
-            width: 480,
-            height: 300 + ScreenshotPinnedLayout.footerHeight
+            width: 576,
+            height: 360 + ScreenshotPinnedLayout.footerHeight
         ))
         #expect(pinnedImageCenter(in: window.frame) == initialImageCenter)
 

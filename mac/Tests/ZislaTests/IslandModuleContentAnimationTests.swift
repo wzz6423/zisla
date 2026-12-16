@@ -66,9 +66,11 @@ struct IslandModuleContentAnimationTests {
         let outgoing = try fixture.color(x: 16, y: 60)
         #expect(incoming.greenComponent < 0.9,
                 "The new page's real content must fade in after mounting")
-        #expect(try fixture.color(x: 81, y: 60).greenComponent < 0.05,
+        let leadingEdge = try fixture.color(x: 81, y: 60).greenComponent
+        let trailingEdge = try fixture.color(x: 122, y: 60).greenComponent
+        #expect(leadingEdge < 0.05,
                 "Halfway through the entrance the leading edge should still be offset")
-        #expect(try fixture.color(x: 122, y: 60).greenComponent > 0.1,
+        #expect(trailingEdge > 0.1,
                 "The incoming page must move from the side of the next module")
         #expect(outgoing.redComponent > 0.1 && outgoing.redComponent < 0.9,
                 "The previously mounted page must fade out while the new content fades in")

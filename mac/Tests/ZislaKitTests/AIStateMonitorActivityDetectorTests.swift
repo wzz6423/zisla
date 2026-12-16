@@ -660,7 +660,9 @@ struct AIStateMonitorActivityDetectorTests {
         monitor.stop()
         detector.replaceTasks(with: [])
         monitor.start()
-        #expect(await waitForMonitorState { monitor.state.tasks.isEmpty })
+        // Wait for the restarted detector pass itself; applyPersisted clears stale tasks before refreshQueue runs.
+        #expect(await waitForMonitorState { detector.callCount == initialCalls + 1 && monitor.state.tasks.isEmpty })
+        #expect(monitor.state.tasks.isEmpty)
         #expect(detector.callCount == initialCalls + 1)
     }
 
