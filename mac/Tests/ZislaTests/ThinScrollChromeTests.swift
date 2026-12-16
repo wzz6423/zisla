@@ -81,9 +81,21 @@ struct ThinScrollChromeTests {
                 DispatchQueue.main.async { continuation.resume() }
             }
         }
+        func settleOverlayScroller() async {
+            let deadline = ContinuousClock.now + .seconds(2)
+            while ContinuousClock.now < deadline {
+                await drainMainQueue()
+                if scroll.scrollerStyle == .overlay,
+                   let scroller = scroll[keyPath: axis] as? ThinScroller,
+                   scroller.controlSize == .mini {
+                    return
+                }
+            }
+        }
         document.addSubview(host)
-        await drainMainQueue()
+        await settleOverlayScroller()
         scroll.tile()
+        try #require(scroll.scrollerStyle == .overlay)
         scroll.contentView.scroll(to: CGPoint(x: horizontal ? 120 : 0, y: horizontal ? 0 : 120))
         scroll.reflectScrolledClipView(scroll.contentView)
         let original = try #require(scroll[keyPath: axis] as? ThinScroller)
@@ -95,7 +107,7 @@ struct ThinScrollChromeTests {
         let replacement = NSScroller(frame: original.frame)
         replacement.controlSize = .mini
         scroll[keyPath: axis] = replacement
-        await drainMainQueue()
+        await settleOverlayScroller()
 
         let restored = try #require(scroll[keyPath: axis] as? ThinScroller)
         #expect(restored.thinKnobRect == knob)
@@ -104,7 +116,7 @@ struct ThinScrollChromeTests {
 
         await drainMainQueue()
         restored.controlSize = .regular
-        await drainMainQueue()
+        await settleOverlayScroller()
         #expect(restored.controlSize == .mini)
         #expect(restored.thinKnobRect == knob)
         #expect(scroll.contentView.bounds.origin == offset)
