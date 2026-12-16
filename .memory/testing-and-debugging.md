@@ -70,3 +70,9 @@
 **根因：** `SettingsView.body` 类型树接近编译器上限，多处叠加 modifier 后 Debug 仍通过，但 Release 的 SILGen 报 `Possible non-terminating type substitution detected`。
 
 **修复：** 把复合 modifier 封进单个 `ViewModifier`，如历史修复中的 `TextFit`，以减少调用点的嵌套。回归必须覆盖 Release 编译；只验证编译时无需启动或替换全机调试服务。
+
+## zisla-shelf-layout-and-bookmark-fallback
+
+`ShelfGridLayout.sizeThatFits` 接到无穷宽度提案时，不能直接将其转成列数；把有限宽度归到网格最小宽度后再算列。[`ShelfContextNoteTests`](../mac/Tests/ZislaTests/ShelfContextNoteTests.swift) 以无穷、NaN、缺省、零和常规宽度验证有限尺寸。
+
+[`FileShelfStore.makeBookmark`](../mac/Sources/ZislaKit/FileShelfStore.swift) 无法创建安全范围书签时会写入最小书签。`beginAccessing` 必须先尝试安全范围解析，失败后用 `.withoutUI` 解析最小书签；[`FileShelfGeneratedFileTests`](../mac/Tests/ZislaKitTests/FileShelfGeneratedFileTests.swift) 验证重命名后仍可读取文件。

@@ -679,6 +679,7 @@ struct ShelfItemCollection<Content: View>: View {
                     .layoutValue(key: ShelfColumnSpan.self, value: item.noteLocation == nil && item.screenshotMetadata == nil ? 1 : 2)
             }
         }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -689,8 +690,13 @@ private struct ShelfColumnSpan: LayoutValueKey {
 struct ShelfGridLayout: Layout {
     var layoutDirection: LayoutDirection = .leftToRight
 
+    static func resolvedWidth(proposal: CGFloat?, minimum: CGFloat) -> CGFloat {
+        max(proposal.flatMap { $0.isFinite ? $0 : nil } ?? 140, minimum)
+    }
+
     static func frames(columnSpans: [Int], width: CGFloat, layoutDirection: LayoutDirection = .leftToRight) -> [CGRect] {
         let columns = max(columnSpans.max() ?? 1, Int((width + 8) / 74))
+        let spacing = columns > 1 ? (width - CGFloat(columns * 66)) / CGFloat(columns - 1) : 8
         var column = 0
         var row = 0
         return columnSpans.map { span in
@@ -699,7 +705,7 @@ struct ShelfGridLayout: Layout {
                 row += 1
             }
             let itemWidth = CGFloat(span * 74 - 8)
-            let leading = CGFloat(column * 74)
+            let leading = CGFloat(column) * (66 + spacing) + CGFloat(span - 1) * (spacing - 8) / 2
             let frame = CGRect(
                 x: layoutDirection == .rightToLeft ? width - leading - itemWidth : leading,
                 y: CGFloat(row * 92), width: itemWidth, height: 84
@@ -711,7 +717,10 @@ struct ShelfGridLayout: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let spans = subviews.map { $0[ShelfColumnSpan.self] }
-        let width = max(proposal.width ?? 140, CGFloat((spans.max() ?? 1) * 74 - 8))
+        let width = Self.resolvedWidth(
+            proposal: proposal.width,
+            minimum: CGFloat((spans.max() ?? 1) * 74 - 8)
+        )
         let frames = Self.frames(columnSpans: spans, width: width)
         return CGSize(width: width, height: frames.last?.maxY ?? 0)
     }

@@ -143,6 +143,25 @@ struct FileShelfGeneratedFileTests {
         #expect(store.items == [item])
     }
 
+    @Test func accessingMinimalBookmarksResolvesRenamedFilesWithoutSecurityScope() throws {
+        let root = try directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original = root.appendingPathComponent("original.png")
+        try Data([7]).write(to: original)
+        let item = FileShelfItem(id: UUID(), url: original, addedAt: Date(),
+                                 bookmarkData: try original.bookmarkData(options: .minimalBookmark,
+                                                                         includingResourceValuesForKeys: nil,
+                                                                         relativeTo: nil))
+        let store = FileShelfStore(storageURL: root.appendingPathComponent("shelf.json"))
+        let renamed = root.appendingPathComponent("renamed.png")
+        try FileManager.default.moveItem(at: original, to: renamed)
+
+        let accessed = store.beginAccessing(item)
+        defer { store.endAccessing(accessed) }
+        #expect(accessed.standardizedFileURL == renamed.standardizedFileURL)
+        #expect(try Data(contentsOf: accessed) == Data([7]))
+    }
+
     private func directory() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("shelf-generated-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
