@@ -68,6 +68,8 @@ MediaRemote levert titel, hoes, voortgang en bediening. Procesobjecteigenschappe
 
 Schermopname en de applicatievolumemixer staan los van metadatadetectie. Opnemen vraagt Schermopname en de rechten van ingeschakelde microfoon/camera, bewaart gekozen media lokaal en beheert projecten in de gekozen opnamemap. De mixer gebruikt Core Audio-taps op macOS 14.4+ en vereist Systeemaudio-opname.
 
+De teleprompter voor opnamen bewaart een eigen tekst lokaal. Het ScreenCaptureKit-filter neemt de venster-ID alleen op na uitdrukkelijke toestemming voor deze opname. Een vensteropname bevat alleen het gekozen venster.
+
 GIF-exports met één of meerdere sporen gebruiken `RecordingExportFrameProviding` voor het lezen en samenstellen van frames. `RecordingExportGIFWriter` deelt de framelus, voortgang en afronding; uitvoer- en opslagregels blijven gelijk. GIF-compressie gebruikt een vaste opzoektabel van 32 KiB voor codes van maximaal 12 bits, met behoud van het bestaande palet, de tijdsinstellingen en annuleringscontroles.
 
 De MP4-export wordt ook voltooid wanneer de audio eerder eindigt dan de video, met behoud van de volledige bewerkte duur en stille gedeelten.

@@ -68,6 +68,8 @@ MediaRemote cho tiêu đề, bìa, tiến độ và điều khiển. Thuộc tí
 
 Ghi màn hình/trộn âm tách khỏi phát hiện metadata. Ghi xin Screen Recording và micrô/camera bật, lưu nguồn tại máy, quản lý dự án trong thư mục ghi chọn. Trộn dùng Core Audio tap macOS 14.4+ và cần System Audio Recording.
 
+Máy nhắc chữ khi ghi hình lưu kịch bản riêng trên máy. Bộ lọc ScreenCaptureKit chỉ thêm ID cửa sổ của bảng khi người dùng bật tùy chọn cho lần ghi này. Chế độ ghi cửa sổ chỉ ghi cửa sổ đã chọn.
+
 Xuất GIF một rãnh và nhiều rãnh dùng `RecordingExportFrameProviding` để đọc và tổng hợp khung hình. `RecordingExportGIFWriter` dùng chung vòng lặp khung hình, báo tiến độ và kết thúc ghi; quy tắc đầu ra và lưu giữ nguyên. Nén GIF dùng bảng tra cứu cố định 32 KiB cho các mã giới hạn ở 12 bit, đồng thời giữ nguyên bảng màu, thời gian và các bước kiểm tra hủy.
 
 Xuất MP4 vẫn hoàn tất khi âm thanh kết thúc trước video, giữ nguyên toàn bộ thời lượng đã chỉnh sửa và các khoảng im lặng.

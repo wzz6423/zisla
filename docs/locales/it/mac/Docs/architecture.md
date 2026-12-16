@@ -68,6 +68,8 @@ MediaRemote fornisce titolo, copertina, avanzamento e controlli. Le proprietà d
 
 Registrazione schermo e mixer del volume sono percorsi separati dal rilevamento dei metadati. La registrazione richiede Registrazione schermo e le autorizzazioni dei microfoni/fotocamere abilitati, salva localmente i media selezionati e gestisce i progetti nella cartella di registrazione scelta. Il mixer usa tap Core Audio su macOS 14.4+ e richiede Registrazione audio di sistema.
 
+Il teleprompter di registrazione salva un testo separato in locale. Il filtro ScreenCaptureKit include l’ID della sua finestra solo su richiesta esplicita per questa registrazione. La registrazione di una finestra acquisisce solo quella selezionata.
+
 Le esportazioni GIF a una o più tracce usano `RecordingExportFrameProviding` per leggere e comporre i fotogrammi. `RecordingExportGIFWriter` condivide il ciclo, l’avanzamento e la finalizzazione; le regole di output e salvataggio restano invariate. La compressione GIF usa una tabella di ricerca fissa da 32 KiB per i codici limitati a 12 bit, mantenendo la tavolozza, le durate e i controlli di annullamento esistenti.
 
 L’esportazione MP4 si completa anche se l’audio termina prima del video, mantenendo l’intera durata del montaggio e gli intervalli di silenzio.

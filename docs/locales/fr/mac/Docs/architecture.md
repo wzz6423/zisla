@@ -68,6 +68,8 @@ MediaRemote fournit le titre, la pochette, la progression et les commandes. Les 
 
 L'enregistrement d'écran et le mixeur de volume des applications sont distincts de la détection des métadonnées. L'enregistrement demande l'autorisation d'enregistrement d'écran et celles des microphone/caméra activés, conserve les médias sélectionnés localement et gère les projets dans le dossier d'enregistrement choisi. Le mixeur utilise des taps Core Audio sur macOS 14.4+ et nécessite l'autorisation d'enregistrement du son système.
 
+Le télésouffleur conserve son propre texte en local. Le filtre ScreenCaptureKit inclut l’identifiant de sa fenêtre uniquement sur demande pour cet enregistrement. La capture d’une fenêtre se limite à la fenêtre choisie.
+
 Les exports GIF à une ou plusieurs pistes utilisent `RecordingExportFrameProviding` pour lire et composer les images. `RecordingExportGIFWriter` partage la boucle, la progression et la finalisation ; les règles de sortie et d’enregistrement restent inchangées. La compression GIF utilise une table de recherche fixe de 32 KiB pour ses codes limités à 12 bits, tout en conservant la palette, la durée et les contrôles d’annulation existants.
 
 L’export MP4 se termine même si le son s’arrête avant la vidéo, en conservant toute la durée du montage et les passages silencieux.

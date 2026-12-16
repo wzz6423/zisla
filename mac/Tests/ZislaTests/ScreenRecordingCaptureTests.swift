@@ -4,6 +4,7 @@ import CoreMedia
 import CoreVideo
 import Combine
 import Foundation
+import SwiftUI
 import Testing
 import ZislaCore
 import ZislaKit
@@ -1342,10 +1343,329 @@ struct ScreenRecordingCaptureTests {
             regularWindow.close()
         }
         let windows: [NSWindow] = [islandPanel, nonIslandPanel, regularWindow]
-        #expect(ScreenRecordingNativeCapture.exceptedWindowIDs(includesIsland: false, windows: windows).isEmpty)
-        #expect(ScreenRecordingNativeCapture.exceptedWindowIDs(includesIsland: true, windows: windows) == [
+        #expect(ScreenRecordingNativeCapture.exceptedWindowIDs(configuration: .init(), windows: windows).isEmpty)
+        #expect(ScreenRecordingNativeCapture.exceptedWindowIDs(configuration: .init(includesIsland: true), windows: windows) == [
             CGWindowID(islandPanel.windowNumber),
         ])
+    }
+
+    @Test
+    func teleprompterRequiresItsOwnWindowAndExplicitConsent() {
+        let panel = ScreenRecordingTeleprompterPanel(screen: nil)
+        let other = ScreenRecordingTeleprompterPanel(screen: nil)
+        let island = IslandPanel(contentView: NSView(), frame: CGRect(x: 0, y: 0, width: 120, height: 32))
+        island.isDynamicIsland = true
+        defer { panel.close(); other.close(); island.close() }
+        let windows: [NSWindow] = [panel, other, island]
+        let identifier = CGWindowID(panel.windowNumber)
+        let islandID = CGWindowID(island.windowNumber)
+        for mode in [RecordingCaptureMode.display, .region] {
+            var configuration = RecordingCaptureConfiguration(mode: mode)
+            #expect(ScreenRecordingNativeCapture.exceptedWindowIDs(configuration: configuration, windows: windows).isEmpty)
+            configuration.includesIsland = true
+            #expect(ScreenRecordingNativeCapture.exceptedWindowIDs(configuration: configuration, windows: windows) == [islandID])
+            configuration.teleprompterWindowID = identifier
+            #expect(ScreenRecordingNativeCapture.exceptedWindowIDs(configuration: configuration, windows: windows) == [identifier, islandID])
+            configuration.includesIsland = false
+            #expect(ScreenRecordingNativeCapture.exceptedWindowIDs(configuration: configuration, windows: windows) == [identifier])
+            #expect(ScreenRecordingNativeCapture.exceptedWindowIDs(configuration: configuration, windows: [other]).isEmpty)
+            configuration.mode = .window
+            #expect(ScreenRecordingNativeCapture.exceptedWindowIDs(configuration: configuration, windows: windows).isEmpty)
+            configuration.mode = mode
+            configuration.teleprompterWindowID = islandID
+            #expect(ScreenRecordingNativeCapture.exceptedWindowIDs(configuration: configuration, windows: windows).isEmpty)
+        }
+    }
+
+    @Test
+    func exceptedWindowIDsIgnoreOutOfRangeWindowNumbers() {
+        final class StubNumberWindow: NSWindow {
+            let stubNumber: Int
+            override var windowNumber: Int { stubNumber }
+            init(number: Int) {
+                stubNumber = number
+                super.init(contentRect: CGRect(x: 0, y: 0, width: 100, height: 100),
+                           styleMask: .borderless, backing: .buffered, defer: true)
+                isReleasedWhenClosed = false
+            }
+        }
+        let overflow = StubNumberWindow(number: .max)
+        let boundary = StubNumberWindow(number: Int(UInt32.max) + 1)
+        let zero = StubNumberWindow(number: 0)
+        let negative = StubNumberWindow(number: -1)
+        let panel = ScreenRecordingTeleprompterPanel(screen: nil)
+        defer { overflow.close(); boundary.close(); zero.close(); negative.close(); panel.close() }
+        let identifier = CGWindowID(panel.windowNumber)
+        let windows: [NSWindow] = [overflow, boundary, zero, negative, panel]
+        var configuration = RecordingCaptureConfiguration()
+        #expect(ScreenRecordingNativeCapture.exceptedWindowIDs(configuration: configuration, windows: windows).isEmpty)
+        configuration.teleprompterWindowID = identifier
+        #expect(ScreenRecordingNativeCapture.exceptedWindowIDs(configuration: configuration, windows: windows) == [identifier])
+    }
+
+    @Test
+    func teleprompterResizesFromAllFourEdgesAndAllFourCorners() throws {
+        let size = CGSize(width: 640, height: 300)
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 2, y: 150), in: size) == .left)
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 638, y: 150), in: size) == .right)
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 320, y: 298), in: size) == .top)
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 320, y: 2), in: size) == .bottom)
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 10, y: 290), in: size) == [.top, .left])
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 630, y: 290), in: size) == [.top, .right])
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 10, y: 10), in: size) == [.bottom, .left])
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 630, y: 10), in: size) == [.bottom, .right])
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 14, y: 2), in: size) == [.bottom, .left])
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 626, y: 298), in: size) == [.top, .right])
+        // Keep the close button, top header, body and exterior clear of resize hit zones.
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 620, y: 280), in: size).isEmpty)
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 320, y: 278), in: size).isEmpty)
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 320, y: 150), in: size).isEmpty)
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: -1, y: 150), in: size).isEmpty)
+        #expect(ScreenRecordingTeleprompterPanel.resizeCursor(for: []) == nil)
+
+        let panel = ScreenRecordingTeleprompterPanel(screen: nil)
+        defer { panel.close() }
+        let start = CGRect(x: 200, y: 200, width: 640, height: 300)
+
+        let cases: [(CGPoint, ScreenRecordingTeleprompterPanel.ResizeEdges, CGSize, CGRect)] = [
+            (CGPoint(x: 2, y: 150), .left, CGSize(width: -40, height: 25), CGRect(x: 160, y: 200, width: 680, height: 300)),
+            (CGPoint(x: 638, y: 150), .right, CGSize(width: 50, height: -20), CGRect(x: 200, y: 200, width: 690, height: 300)),
+            (CGPoint(x: 320, y: 298), .top, CGSize(width: 30, height: 45), CGRect(x: 200, y: 200, width: 640, height: 345)),
+            (CGPoint(x: 320, y: 2), .bottom, CGSize(width: -30, height: -35), CGRect(x: 200, y: 165, width: 640, height: 335)),
+            (CGPoint(x: 10, y: 290), [.top, .left], CGSize(width: -40, height: 50), CGRect(x: 160, y: 200, width: 680, height: 350)),
+            (CGPoint(x: 630, y: 290), [.top, .right], CGSize(width: 60, height: 40), CGRect(x: 200, y: 200, width: 700, height: 340)),
+            (CGPoint(x: 10, y: 10), [.bottom, .left], CGSize(width: -30, height: -40), CGRect(x: 170, y: 160, width: 670, height: 340)),
+            (CGPoint(x: 630, y: 10), [.bottom, .right], CGSize(width: 45, height: -30), CGRect(x: 200, y: 170, width: 685, height: 330)),
+            // Shrinking past minSize (400x180) must clamp without shifting the anchored opposite corner.
+            (CGPoint(x: 10, y: 10), [.bottom, .left], CGSize(width: 500, height: 500), CGRect(x: 440, y: 320, width: 400, height: 180)),
+        ]
+        for (location, edges, delta, expected) in cases {
+            #expect(ScreenRecordingTeleprompterPanel.resizeCursor(for: edges) != nil)
+            panel.setFrame(start, display: false)
+            var pointer = CGPoint(x: start.minX + location.x, y: start.minY + location.y)
+            let down = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: location, modifierFlags: [],
+                                                       timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+                                                       eventNumber: 1, clickCount: 1, pressure: 1))
+            var draggedWindow = 0
+            #expect(panel.handlePointerEvent(down, pointerOnScreen: { pointer }, performDrag: { _ in draggedWindow += 1 }))
+            #expect(draggedWindow == 0)
+            pointer = CGPoint(x: pointer.x + delta.width, y: pointer.y + delta.height)
+            let drag = try #require(NSEvent.mouseEvent(with: .leftMouseDragged, location: location, modifierFlags: [],
+                                                       timestamp: 1, windowNumber: panel.windowNumber, context: nil,
+                                                       eventNumber: 2, clickCount: 1, pressure: 1))
+            #expect(panel.handlePointerEvent(drag, pointerOnScreen: { pointer }, performDrag: { _ in draggedWindow += 1 }))
+            #expect(panel.frame == expected)
+            let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: location, modifierFlags: [],
+                                                     timestamp: 2, windowNumber: panel.windowNumber, context: nil,
+                                                     eventNumber: 3, clickCount: 1, pressure: 1))
+            #expect(panel.handlePointerEvent(up, pointerOnScreen: { pointer }, performDrag: { _ in draggedWindow += 1 }))
+            #expect(!panel.handlePointerEvent(drag, pointerOnScreen: { pointer }))
+        }
+    }
+
+    @Test(arguments: [AppLanguage.simplifiedChinese, .arabic])
+    func teleprompterTopAreaDragsWindowWithoutBlockingCloseOrToggle(language: AppLanguage) async throws {
+        let scriptKey = "screenRecording.teleprompterScript"
+        let standard = UserDefaults.standard
+        let previousScript = standard.object(forKey: scriptKey)
+        standard.set("", forKey: scriptKey)
+        defer {
+            if let previousScript { standard.set(previousScript, forKey: scriptKey) }
+            else { standard.removeObject(forKey: scriptKey) }
+        }
+        let suite = "dev.wzz.zisla.test.prompter.drag.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(language.rawValue, forKey: "app.language")
+        let languageStore = AppLanguageStore(defaults: defaults)
+        let model = ScreenRecordingStudioModel()
+        defer { model.shutdown() }
+        let panel = ScreenRecordingTeleprompterPanel(screen: nil)
+        defer { panel.close() }
+        panel.installContent(model: model, languageStore: languageStore)
+        let host = try #require(panel.contentView)
+        for _ in 0..<4 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+
+        let closeRegion = try #require(panel.closeButtonRegion)
+        let toggleRegion = try #require(panel.toggleRegion)
+        let closeCenter = closeRegion.convert(CGPoint(x: closeRegion.bounds.midX, y: closeRegion.bounds.midY), to: nil)
+        let toggleCenter = toggleRegion.convert(CGPoint(x: toggleRegion.bounds.midX, y: toggleRegion.bounds.midY), to: nil)
+        var dragCalls = 0
+        var dragCursors: [NSCursor?] = []
+        func click(at point: CGPoint) throws -> Bool {
+            let screenPoint = panel.convertPoint(toScreen: point)
+            let event = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
+                                                        timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+                                                        eventNumber: 1, clickCount: 1, pressure: 1))
+            return panel.handlePointerEvent(event, pointerOnScreen: { screenPoint }, performDrag: { _ in
+                dragCalls += 1
+                dragCursors.append(panel.activeCursor)
+            })
+        }
+
+        let leftTop = CGPoint(x: 80, y: panel.frame.height - 22)
+        let rightTop = CGPoint(x: panel.frame.width - 80, y: panel.frame.height - 22)
+        let bodyCenter = CGPoint(x: panel.frame.width / 2, y: panel.frame.height / 2)
+        let topEdge = CGPoint(x: panel.frame.width / 2, y: panel.frame.height - 2)
+        #expect(panel.pointerCursor(at: leftTop) == .openHand)
+        #expect(panel.pointerCursor(at: rightTop) == .openHand)
+        #expect(panel.pointerCursor(at: closeCenter) == nil)
+        #expect(panel.pointerCursor(at: toggleCenter) == nil)
+        #expect(panel.pointerCursor(at: bodyCenter) == nil)
+        #expect(panel.pointerCursor(at: topEdge) == ScreenRecordingTeleprompterPanel.resizeCursor(for: .top))
+
+        #expect(try click(at: leftTop))
+        #expect(panel.activeCursor == .openHand)
+        #expect(try click(at: rightTop))
+        #expect(dragCalls == 2)
+        #expect(dragCursors == [.closedHand, .closedHand])
+
+        #expect(try !click(at: closeCenter))
+        #expect(try !click(at: toggleCenter))
+        #expect(try !click(at: bodyCenter))
+        #expect(dragCalls == 2)
+
+        // The top 8pt edge starts a resize rather than a window move.
+        #expect(try click(at: topEdge))
+        #expect(dragCalls == 2)
+        let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: topEdge,
+                                                 modifierFlags: [], timestamp: 1, windowNumber: panel.windowNumber, context: nil,
+                                                 eventNumber: 2, clickCount: 1, pressure: 1))
+        #expect(panel.handlePointerEvent(up))
+    }
+
+    @Test
+    func displayCaptureRejectsMissingHostOrUnavailableOptedInPanel() throws {
+        #expect(throws: ScreenRecordingCaptureError.invalidSource) {
+            try ScreenRecordingNativeCapture.validateDisplayFilter(hasHostApplication: false, teleprompterWindowID: nil,
+                                                                   exceptedWindowIDs: [])
+        }
+        #expect(throws: ScreenRecordingCaptureError.invalidSource) {
+            try ScreenRecordingNativeCapture.validateDisplayFilter(hasHostApplication: true, teleprompterWindowID: 17,
+                                                                   exceptedWindowIDs: [12])
+        }
+        try ScreenRecordingNativeCapture.validateDisplayFilter(hasHostApplication: true, teleprompterWindowID: nil,
+                                                               exceptedWindowIDs: [])
+        try ScreenRecordingNativeCapture.validateDisplayFilter(hasHostApplication: true, teleprompterWindowID: 17,
+                                                               exceptedWindowIDs: [12, 17])
+    }
+
+    @Test(arguments: ["stop", "cancel", "denied"])
+    func teleprompterConsentEndsWithCapture(outcome: String) async throws {
+        let system = CaptureTestSystem()
+        system.session.firstFrame.resolve(.success(100))
+        if outcome == "denied" { system.denied = .screen }
+        let capture = ScreenRecordingService(dependencies: system.dependencies())
+        let model = ScreenRecordingStudioModel(capture: capture)
+        var presented: [NSPanel] = []
+        let controller = ScreenRecordingCaptureBarController(model: model, languageStore: AppLanguageStore(),
+                                                             selectRegion: {}, start: {}, openStudio: {}, cancel: {}, presentPanel: { presented.append($0) })
+        defer { controller.shutdown(); model.shutdown() }
+        controller.present()
+        model.showsTeleprompter = true
+        let panel = try #require(controller.teleprompter)
+        #expect(presented.last === panel)
+        #expect(!panel.isVisible && panel.canBecomeKey && !panel.hidesOnDeactivate)
+        #expect(panel.level == .screenSaver && panel.styleMask.contains([.nonactivatingPanel, .resizable]))
+        #expect(panel.collectionBehavior.contains([.canJoinAllSpaces, .fullScreenAuxiliary]))
+        #expect(!panel.isOpaque && panel.backgroundColor == .clear)
+        #expect(model.configuration.teleprompterWindowID == nil)
+        let identifier = CGWindowID(panel.windowNumber)
+        model.configuration.teleprompterWindowID = identifier
+        if outcome == "denied" {
+            await #expect(throws: ScreenRecordingCaptureError.permission(.screen)) {
+                try await capture.start(configuration: model.configuration, directory: system.directory)
+            }
+        } else {
+            try await capture.start(configuration: model.configuration, directory: system.directory)
+            await capture.togglePause()
+            model.showsTeleprompter = false
+            #expect(panel.contentView == nil)
+            model.showsTeleprompter = true
+            #expect(controller.teleprompter === panel && panel.contentView != nil)
+            #expect(model.configuration.teleprompterWindowID == identifier)
+            if outcome == "stop" { _ = try await capture.stop() }
+            else { await capture.cancel() }
+        }
+        #expect(capture.phase == .idle && !model.showsTeleprompter)
+        #expect(model.configuration.teleprompterWindowID == nil)
+        #expect(panel.contentView == nil)
+        #expect(system.permissions == [.screen])
+    }
+
+    @Test
+    func recordingHeaderOffersConsentOnlyBeforeDisplayOrRegionRecording() async throws {
+        let release = EnhancedAccessibilityTestScope.acquire()
+        defer { release() }
+        let system = CaptureTestSystem()
+        let model = ScreenRecordingStudioModel(capture: .init(dependencies: system.dependencies()))
+        defer { model.shutdown() }
+        let header = ScreenRecordingTeleprompterHeader(model: model, windowID: 17)
+        let host = NSHostingView(rootView: header.frame(width: 400, height: 44))
+        let window = NSPanel(contentRect: CGRect(x: -10_000, y: -10_000, width: 400, height: 44),
+                             styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+        func toggle() async -> NSObject? {
+            for _ in 0..<3 {
+                host.layoutSubtreeIfNeeded()
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            }
+            func find(in object: NSObject) -> NSObject? {
+                if (object as? any NSAccessibilityElementProtocol)?.accessibilityIdentifier?() == "screenRecording.includesTeleprompter" {
+                    return object
+                }
+                guard object.responds(to: NSSelectorFromString("accessibilityChildren")) else { return nil }
+                return (object.value(forKey: "accessibilityChildren") as? [NSObject] ?? []).lazy.compactMap(find).first
+            }
+            return find(in: host)
+        }
+        let control = try #require(await toggle())
+        #expect(model.configuration.teleprompterWindowID == nil)
+        func press() {
+            control.performSelector(onMainThread: NSSelectorFromString("accessibilityPerformPress"), with: nil, waitUntilDone: true)
+        }
+        press()
+        #expect(model.configuration.teleprompterWindowID == 17)
+        model.selectMode(.window)
+        #expect(await toggle() == nil)
+        model.selectMode(.region)
+        let regionControl = try #require(await toggle())
+        #expect(regionControl.value(forKey: "accessibilityEnabled") as? Bool == true)
+        model.configuration.region = .init(x: 0, y: 0, width: 640, height: 320)
+        system.session.firstFrame.resolve(.success(100))
+        try await model.capture.start(configuration: model.configuration, directory: system.directory)
+        let recordingControl = try #require(await toggle())
+        #expect(recordingControl.value(forKey: "accessibilityEnabled") as? Bool == false)
+        await model.capture.cancel()
+    }
+
+    @Test
+    func selectingARegionPreservesThePrompterButLeavingSetupRevokesConsent() throws {
+        let model = ScreenRecordingStudioModel(capture: .init(dependencies: CaptureTestSystem().dependencies()))
+        let controller = ScreenRecordingCaptureBarController(model: model, languageStore: AppLanguageStore(),
+                                                             selectRegion: {}, start: {}, openStudio: {}, cancel: {}, presentPanel: { _ in })
+        defer { controller.shutdown(); model.shutdown() }
+        controller.present()
+        model.showsTeleprompter = true
+        let panel = try #require(controller.teleprompter)
+        let content = try #require(panel.contentView)
+        let identifier = CGWindowID(panel.windowNumber)
+        model.configuration.teleprompterWindowID = identifier
+        controller.hide(forRegionSelection: true)
+        controller.present()
+        #expect(panel.contentView === content && model.showsTeleprompter)
+        #expect(model.configuration.teleprompterWindowID == identifier)
+        model.selectMode(.window)
+        #expect(model.configuration.teleprompterWindowID == nil)
+        model.selectMode(.display)
+        model.configuration.teleprompterWindowID = identifier
+        controller.hide()
+        #expect(!model.showsTeleprompter && panel.contentView == nil)
+        #expect(model.configuration.teleprompterWindowID == nil)
     }
 
     @Test

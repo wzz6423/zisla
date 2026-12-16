@@ -70,6 +70,8 @@ MediaRemote provides the title, artwork, progress, and controls. Process-object 
 
 Screen recording and the application volume mixer are separate from metadata detection. Recording requests Screen Recording and the enabled microphone/camera permissions, stores selected media locally, and manages projects in its selected recording folder. The application mixer uses Core Audio taps on macOS 14.4+ and requires System Audio Recording permission.
 
+The recording teleprompter stores its own script locally. The ScreenCaptureKit filter includes its window ID only for a recording that explicitly opts in. Single-window capture includes only the selected window.
+
 Single-track and multitrack GIF exports use `RecordingExportFrameProviding` for frame reading and composition. `RecordingExportGIFWriter` shares the frame loop, progress reporting and finalization; output and save rules remain unchanged. GIF compression uses a fixed 32 KiB lookup table for its bounded 12-bit codes, while retaining the existing palette, timing and cancellation checks.
 
 MP4 export completes when audio ends before the video, preserving the full edited duration and silent gaps.

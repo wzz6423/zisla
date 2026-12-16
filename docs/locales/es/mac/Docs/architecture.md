@@ -68,6 +68,8 @@ MediaRemote aporta título, carátula, progreso y controles. Las propiedades de 
 
 Grabación y mezclador son independientes de la detección de metadatos. Grabar solicita pantalla y permisos de micrófono/cámara habilitados, conserva medios localmente y gestiona proyectos en la carpeta elegida. El mezclador usa taps Core Audio en macOS 14.4+ y requiere grabación de audio del sistema.
 
+El teleprompter de grabación guarda su propio guion en el Mac. El filtro de ScreenCaptureKit solo incluye el ID de su ventana con autorización expresa para esa grabación. La captura de una ventana solo incluye la seleccionada.
+
 Las exportaciones GIF de una o varias pistas usan `RecordingExportFrameProviding` para leer y componer fotogramas. `RecordingExportGIFWriter` comparte el bucle, el progreso y la finalización; las reglas de salida y guardado no cambian. La compresión GIF usa una tabla de consulta fija de 32 KiB para sus códigos limitados a 12 bits y conserva la paleta, los tiempos y las comprobaciones de cancelación existentes.
 
 La exportación MP4 se completa aunque el audio termine antes que el vídeo, conservando toda la duración editada y los intervalos de silencio.

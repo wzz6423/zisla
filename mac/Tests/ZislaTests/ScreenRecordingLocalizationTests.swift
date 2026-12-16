@@ -14,7 +14,7 @@ struct ScreenRecordingLocalizationTests {
             "片段 %d · 缩放 %d · 字幕 %d", "录屏项目数据无效", "录屏文件写入超时",
             "AI 未返回有效的剪辑计划，未应用任何修改",
             "预览与导出使用相同的画面效果",
-            "录屏控制条",
+            "录屏控制条", "打开提词器", "关闭提词器", "录制提词器", "行距", "背景透明度", "水平镜像",
             "圆角",
             "系统声音音量", "麦克风音量", "显示摄像头", "摄像头比例", "画布比例", "原始比例", "16:9", "9:16", "4:3", "1:1",
             "背景颜色", "标注", "摄像头边框", "鼠标轨迹", "轨迹颜色",
@@ -48,7 +48,7 @@ struct ScreenRecordingLocalizationTests {
                         "画布比例", "原始比例",
                         "分组", "时间粒度", "不分组", "按类型", "按导入时间", "按拍摄时间",
                         "按小时", "按日", "按月", "按年", "未知导入时间", "未知拍摄时间", "已跳过 %d 个重复素材",
-                        "录制 Zisla 灵动岛"] {
+                        "录制 Zisla 灵动岛", "录制提词器", "行距", "背景透明度"] {
                 #expect(table[key] != english[key], "\(language.rawValue) copied the English text for \(key)")
             }
         }
@@ -140,7 +140,8 @@ struct ScreenRecordingLocalizationTests {
         let directory = packageURL.appendingPathComponent("Sources/Zisla")
         var paths = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("ScreenRecording") && $0.pathExtension == "swift" }
-        paths += [packageURL.appendingPathComponent("Sources/ZislaCore/ScreenRecordingModels.swift"),
+        paths += [directory.appendingPathComponent("TeleprompterView.swift"),
+                  packageURL.appendingPathComponent("Sources/ZislaCore/ScreenRecordingModels.swift"),
                   packageURL.appendingPathComponent("Sources/ZislaCore/ScreenRecordingMultitrackModels.swift"),
                   packageURL.appendingPathComponent("Sources/ZislaKit/ScreenRecordingProjectStore.swift")]
         var keys = Set(RecordingCaptureMode.allCases.map(\.title))

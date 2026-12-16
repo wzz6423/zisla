@@ -68,6 +68,8 @@ MediaRemote başlık, kapak, ilerleme ve oynatma denetimlerini sağlar. Core Aud
 
 Ekran kaydı ve uygulama ses düzeyi karıştırıcısı, meta veri algılamadan ayrıdır. Kayıt, Ekran Kaydı ve açık mikrofon/kamera kaynaklarının izinlerini ister, seçilen medyayı yerel olarak saklar ve projeleri seçilen kayıt klasöründe yönetir. Uygulama karıştırıcısı macOS 14.4+ üzerinde Core Audio taps kullanır ve Sistem Sesi Kaydı izni gerektirir.
 
+Kayıt teleprompteri metnini yerel olarak ayrı tutar. ScreenCaptureKit filtresi panelin pencere kimliğini yalnızca o kayıt için açıkça izin verildiğinde ekler. Pencere kaydı yalnızca seçili pencereyi içerir.
+
 Tek ve çok izli GIF dışa aktarımları, kareleri okumak ve birleştirmek için `RecordingExportFrameProviding` kullanır. `RecordingExportGIFWriter` kare döngüsünü, ilerlemeyi ve sonlandırmayı ortaklaştırır; çıktı ve kayıt kuralları değişmez. GIF sıkıştırması, 12 bit ile sınırlı kodlar için sabit 32 KiB arama tablosu kullanır; mevcut palet, zamanlama ve iptal kontrollerini korur.
 
 Ses videodan önce bitse de MP4 dışa aktarımı tamamlanır; düzenlenen sürenin tamamı ve sessiz aralıklar korunur.

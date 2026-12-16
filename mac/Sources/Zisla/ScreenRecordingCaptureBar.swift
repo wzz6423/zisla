@@ -6,11 +6,11 @@ import ZislaKit
 
 enum ScreenRecordingCaptureBarGeometry {
     static let setupWidth: CGFloat = 604
-    static let recordingWidth: CGFloat = 256
+    static let recordingWidth: CGFloat = 296
     static let dragHandleWidth: CGFloat = 24
     static let closeButtonWidth: CGFloat = 24
     static let separatorHorizontalPadding: CGFloat = 1
-    static let fixedSetupWidth: CGFloat = 440
+    static let fixedSetupWidth: CGFloat = 474
 
     static func sourceWidth(availableWidth: CGFloat) -> CGFloat {
         min(152, max(32, availableWidth - fixedSetupWidth))
@@ -59,6 +59,7 @@ enum ScreenRecordingCaptureBarGeometry {
 final class ScreenRecordingCaptureBarController {
     private let model: ScreenRecordingStudioModel
     private let panel: ScreenRecordingCapturePanel
+    private(set) var teleprompter: ScreenRecordingTeleprompterPanel?
     private let outline: NSPanel
     private let presentPanel: @MainActor (NSPanel) -> Void
     private let outlineView = ScreenRecordingTargetOutlineView()
@@ -110,6 +111,21 @@ final class ScreenRecordingCaptureBarController {
             self?.panel.title = AppLocalization.text("录屏控制条")
         }.store(in: &subscriptions)
         panel.title = AppLocalization.text("录屏控制条")
+        model.$showsTeleprompter.removeDuplicates().sink { [weak self] shown in
+            guard let self else { return }
+            if shown {
+                if teleprompter == nil { teleprompter = ScreenRecordingTeleprompterPanel(screen: panel.screen) }
+                teleprompter?.installContent(model: model, languageStore: languageStore)
+                if isPresented, let teleprompter { presentPanel(teleprompter) }
+            } else {
+                teleprompter?.orderOut(nil)
+                teleprompter?.contentView = nil
+            }
+        }.store(in: &subscriptions)
+        model.capture.$phase.dropFirst().filter { $0 == .idle }.sink { [weak model] _ in
+            model?.configuration.teleprompterWindowID = nil
+            model?.showsTeleprompter = false
+        }.store(in: &subscriptions)
     }
 
     func present(on screen: NSScreen? = nil) {
@@ -120,13 +136,16 @@ final class ScreenRecordingCaptureBarController {
                                                                         in: target.visibleFrame.insetBy(dx: 12, dy: 12)), display: false)
         }
         refreshTargetOutline()
+        if model.showsTeleprompter, let teleprompter { presentPanel(teleprompter) }
         presentPanel(panel)
     }
 
-    func hide() {
+    func hide(forRegionSelection: Bool = false) {
         isPresented = false
         panel.orderOut(nil)
         outline.orderOut(nil)
+        if forRegionSelection { teleprompter?.orderOut(nil) }
+        else { model.showsTeleprompter = false }
     }
 
     func shutdown() {
@@ -134,6 +153,7 @@ final class ScreenRecordingCaptureBarController {
         subscriptions.removeAll()
         panel.close()
         outline.close()
+        teleprompter?.close()
     }
 
     func refreshTargetOutline() {
@@ -273,6 +293,7 @@ struct ScreenRecordingCaptureBar: View {
                         .padding(16).frame(width: 280)
                     }
                 }
+                teleprompterButton
                 optionsMenu
                 Button(action: start) {
                     Image(systemName: "record.circle.fill")
@@ -381,6 +402,21 @@ struct ScreenRecordingCaptureBar: View {
         .accessibilityIdentifier("screenRecording.cameraAspectRatio")
     }
 
+    private var teleprompterButton: some View {
+        Button { model.showsTeleprompter.toggle() } label: {
+            Image(systemName: "text.viewfinder")
+                .frame(width: 32, height: ScreenshotToolbarLayout.controlHeight)
+                .foregroundStyle(model.showsTeleprompter ? Color.accentColor : Color.primary)
+                .background(model.showsTeleprompter ? Color.accentColor.opacity(0.12) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 5))
+        }
+        .buttonStyle(.plain)
+        .help(AppLocalization.text(model.showsTeleprompter ? "关闭提词器" : "打开提词器"))
+        .accessibilityLabel(AppLocalization.text("提词器"))
+        .accessibilityAddTraits(model.showsTeleprompter ? [.isSelected] : [])
+        .accessibilityIdentifier("screenRecording.teleprompter")
+    }
+
     private var recordingCameraOptionsMenu: some View {
         Menu {
             cameraAspectRatioPicker
@@ -441,6 +477,7 @@ struct ScreenRecordingCaptureBar: View {
                     .font(.system(size: 13, weight: .medium, design: .monospaced)).monospacedDigit()
                     .accessibilityIdentifier("screenRecording.captureElapsed")
                 Spacer(minLength: 0)
+                teleprompterButton
                 if model.configuration.camera || model.configuration.microphone {
                     recordingCameraOptionsMenu
                 }
@@ -514,7 +551,7 @@ struct ScreenRecordingCaptureBar: View {
     }
 }
 
-private struct ScreenRecordingCaptureBarDragHandle: NSViewRepresentable {
+struct ScreenRecordingCaptureBarDragHandle: NSViewRepresentable {
     func makeNSView(context: Context) -> ScreenshotToolbarDragHandleView {
         let view = ScreenshotToolbarDragHandleView()
         let dots = ScreenRecordingDragDotsHostingView(rootView: ScreenshotToolbarDragDots())

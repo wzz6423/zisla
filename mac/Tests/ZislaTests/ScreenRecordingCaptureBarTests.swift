@@ -98,8 +98,8 @@ struct ScreenRecordingCaptureBarTests {
         #expect(identifiers.allSatisfy { !$0.hasPrefix("screenRecording.cameraShape.") })
         let expectedOrder = phase == .idle
             ? ["screenRecording.input.systemAudio", "screenRecording.input.microphone", "screenRecording.input.camera",
-               "screenRecording.captureOptions", "screenRecording.startCapture"]
-            : (cameraEnabled ? ["screenRecording.captureOptions"] : [])
+               "screenRecording.teleprompter", "screenRecording.captureOptions", "screenRecording.startCapture"]
+            : ["screenRecording.teleprompter"] + (cameraEnabled ? ["screenRecording.captureOptions"] : [])
             + ["screenRecording.pauseCapture", "screenRecording.stopCapture"]
         let controlIndices = expectedOrder.compactMap { identifiers.firstIndex(of: $0) }
         #expect(controlIndices.count == expectedOrder.count, "The remaining capture controls must stay accessible")
@@ -260,7 +260,7 @@ struct ScreenRecordingCaptureBarTests {
         #expect(ScreenRecordingCaptureBarGeometry.dragHandleWidth < ScreenshotToolbarLayout.dragHandleWidth)
         #expect(ScreenRecordingCaptureBarGeometry.closeButtonWidth == 24)
         #expect(ScreenRecordingCaptureBarGeometry.separatorHorizontalPadding == 1)
-        #expect(ScreenRecordingCaptureBarGeometry.fixedSetupWidth == 440)
+        #expect(ScreenRecordingCaptureBarGeometry.fixedSetupWidth == 474)
     }
 
     @Test

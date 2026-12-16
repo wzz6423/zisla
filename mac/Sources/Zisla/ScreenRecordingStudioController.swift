@@ -261,7 +261,7 @@ final class ScreenRecordingStudioController: NSWindowController, NSWindowDelegat
         model.configuration.sourceID = displayID
         model.configuration.region = nil
         window?.orderOut(nil)
-        captureBar.hide()
+        captureBar.hide(forRegionSelection: true)
         cameraPreview.hide()
         let returnsToCaptureControls = captureControlsPresented
         let selector = ScreenRecordingRegionSelector(screen: screen)

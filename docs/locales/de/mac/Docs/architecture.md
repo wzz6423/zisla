@@ -68,6 +68,8 @@ MediaRemote liefert Titel, Cover, Fortschritt und Steuerung. Prozessobjekteigens
 
 Bildschirmaufnahme und Anwendungslautstärkemixer sind von der Metadatenerkennung getrennt. Aufnahmen verlangen Bildschirmaufnahmefreigabe und die Berechtigungen aktivierter Mikrofon-/Kameraquellen, speichern ausgewählte Medien lokal und verwalten Projekte im gewählten Aufnahmeordner. Der App-Mixer nutzt Core-Audio-Taps unter macOS 14.4+ und benötigt Systemaudioaufnahmeberechtigung.
 
+Der Aufnahme-Teleprompter speichert seinen Text separat auf dem Mac. Der ScreenCaptureKit-Filter berücksichtigt seine Fenster-ID nur bei ausdrücklicher Freigabe für diese Aufnahme. Eine Fensteraufnahme erfasst nur das ausgewählte Fenster.
+
 GIF-Exporte mit einer oder mehreren Spuren lesen und komponieren Frames über `RecordingExportFrameProviding`. `RecordingExportGIFWriter` vereinheitlicht Frame-Schleife, Fortschritt und Abschluss; Ausgabe- und Speicherregeln bleiben unverändert. Die GIF-Komprimierung nutzt eine feste Nachschlagetabelle von 32 KiB für die begrenzten 12-Bit-Codes; Palette, Zeitsteuerung und Abbruchprüfungen bleiben erhalten.
 
 Der MP4-Export wird auch dann abgeschlossen, wenn der Ton vor dem Video endet; die gesamte bearbeitete Dauer und stille Abschnitte bleiben erhalten.

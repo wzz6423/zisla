@@ -397,6 +397,17 @@ test('source coverage and advanced settings are authored across all 17 locales',
   }
 });
 
+test('the recording guide uses the local teleprompter opt-in label in every language', () => {
+  for (const locale of siteLocales) {
+    const table = readFileSync(new URL(`../../mac/Resources/Localization/${locale}.lproj/Localizable.strings`, import.meta.url), 'utf8');
+    const label = table.match(/^"录制提词器" = "([^"]+)";/m)?.[1];
+    const step = authoredCatalogs.get(locale).help.guides.capture.steps[3];
+    assert.ok(label && step.includes(label), `${locale}: explain the recording opt-in using its actual label`);
+    assert.ok(renderHelpInMemory(locale).html.includes(escapedText(step)), `${locale}: render the teleprompter instructions`);
+    if (locale !== 'en') assert.notEqual(step, english.help.guides.capture.steps[3]);
+  }
+});
+
 test('smart screenshot redaction guidance is authored and rendered in all 17 locales', () => {
   const englishFeature = english.extensions.features.capture.description;
   const englishGuide = english.help.guides.capture.steps.at(-1);
