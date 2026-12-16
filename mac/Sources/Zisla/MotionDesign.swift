@@ -173,6 +173,7 @@ private struct DeferredMountEntryModifier: ViewModifier, Animatable {
 struct DeferredMount<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isMounted = false
+    @State private var isRevealed = false
     private let animation: Animation?
     private let entryOffset: CGFloat
     private let content: () -> Content
@@ -187,11 +188,24 @@ struct DeferredMount<Content: View>: View {
         self.content = content
     }
 
+    private var animatesEntry: Bool {
+        !reduceMotion && entryOffset != 0 && animation != nil
+    }
+
     @ViewBuilder
     var body: some View {
         Group {
             if isMounted {
-                content().transition(contentTransition)
+                // Animate the mounted view via state instead of an insertion transition so both offset
+                // and opacity interpolate consistently across macOS 26 and 27.
+                content()
+                    .modifier(DeferredMountEntryModifier(
+                        progress: isRevealed || !animatesEntry ? 1 : 0,
+                        entryOffset: animatesEntry ? entryOffset : 0
+                    ))
+                    .task {
+                        await revealIfNeeded()
+                    }
             } else {
                 Color.clear
                     .allowsHitTesting(false)
@@ -205,26 +219,27 @@ struct DeferredMount<Content: View>: View {
         }
     }
 
-    private var contentTransition: AnyTransition {
-        guard !reduceMotion, entryOffset != 0 else { return .opacity }
-        // Drive offset and opacity from one animatable progress value so both interpolate consistently across macOS releases.
-        return .asymmetric(
-            insertion: .modifier(
-                active: DeferredMountEntryModifier(progress: 0, entryOffset: entryOffset),
-                identity: DeferredMountEntryModifier(progress: 1, entryOffset: entryOffset)
-            ),
-            removal: .opacity
-        )
-    }
-
     @MainActor
     private func mountIfNeeded() {
         guard !Task.isCancelled, !isMounted else { return }
-        let mountAnimation = reduceMotion || entryOffset == 0 ? nil : animation
-        var transaction = Transaction(animation: mountAnimation)
-        transaction.disablesAnimations = mountAnimation == nil
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
         withTransaction(transaction) {
             isMounted = true
+            isRevealed = !animatesEntry
+        }
+    }
+
+    @MainActor
+    private func revealIfNeeded() async {
+        guard animatesEntry, !isRevealed else { return }
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        guard !Task.isCancelled, !isRevealed, animatesEntry else { return }
+        let transaction = Transaction(animation: animation)
+        withTransaction(transaction) {
+            isRevealed = true
         }
     }
 }
