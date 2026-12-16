@@ -21,7 +21,7 @@ final class ScreenRecordingTeleprompterPanel: NSPanel {
     weak var closeButtonRegion: NSView?
     weak var toggleRegion: NSView?
     private var activeResize: (edges: ResizeEdges, pointer: CGPoint, frame: CGRect)?
-    private var activeResizeCursor: NSCursor?
+    private(set) var activeCursor: NSCursor?
     private var trackingArea: NSTrackingArea?
 
     override var canBecomeKey: Bool { true }
@@ -61,29 +61,33 @@ final class ScreenRecordingTeleprompterPanel: NSPanel {
 
     override func orderOut(_ sender: Any?) {
         activeResize = nil
-        clearResizeCursor()
+        clearPointerCursor()
         super.orderOut(sender)
     }
 
     override func sendEvent(_ event: NSEvent) {
         if handlePointerEvent(event) { return }
-        if event.type == .cursorUpdate,
-           let cursor = activeResizeCursor ?? Self.resizeCursor(for: Self.resizeEdges(at: event.locationInWindow, in: frame.size)) {
+        if event.type == .cursorUpdate, let cursor = pointerCursor(at: event.locationInWindow) {
+            activeCursor = cursor
             cursor.set()
             return
         }
         super.sendEvent(event)
         if event.type == .mouseMoved {
-            updateResizeCursor(at: event.locationInWindow)
+            updatePointerCursor(at: event.locationInWindow)
         }
     }
 
+    override func mouseEntered(with event: NSEvent) {
+        updatePointerCursor(at: event.locationInWindow)
+    }
+
     override func mouseMoved(with event: NSEvent) {
-        updateResizeCursor(at: event.locationInWindow)
+        updatePointerCursor(at: event.locationInWindow)
     }
 
     override func mouseExited(with event: NSEvent) {
-        if activeResize == nil { clearResizeCursor() }
+        if activeResize == nil { clearPointerCursor() }
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
@@ -102,12 +106,18 @@ final class ScreenRecordingTeleprompterPanel: NSPanel {
             if !edges.isEmpty {
                 activeResize = (edges: edges, pointer: pointerOnScreen(), frame: frame)
                 if let cursor = Self.resizeCursor(for: edges) {
-                    activeResizeCursor = cursor
+                    activeCursor = cursor
                     cursor.set()
                 }
                 return true
             }
             if shouldDragWindow(at: point) {
+                activeCursor = .closedHand
+                NSCursor.closedHand.push()
+                defer {
+                    NSCursor.pop()
+                    updatePointerCursor(at: convertPoint(fromScreen: pointerOnScreen()))
+                }
                 (performDrag ?? { self.performDrag(with: $0) })(event)
                 return true
             }
@@ -118,16 +128,23 @@ final class ScreenRecordingTeleprompterPanel: NSPanel {
             let delta = CGSize(width: pointer.x - activeResize.pointer.x, height: pointer.y - activeResize.pointer.y)
             let next = Self.resizedFrame(from: activeResize.frame, edges: activeResize.edges, delta: delta, minSize: minSize)
             if next != frame { setFrame(next, display: isVisible) }
-            activeResizeCursor?.set()
+            activeCursor?.set()
             return true
         case .leftMouseUp:
             guard activeResize != nil else { return false }
             activeResize = nil
-            updateResizeCursor(at: event.locationInWindow)
+            updatePointerCursor(at: event.locationInWindow)
             return true
         default:
             return false
         }
+    }
+
+    func pointerCursor(at point: CGPoint) -> NSCursor? {
+        if let activeResize { return Self.resizeCursor(for: activeResize.edges) }
+        if let resize = Self.resizeCursor(for: Self.resizeEdges(at: point, in: frame.size)) { return resize }
+        if shouldDragWindow(at: point) { return .openHand }
+        return nil
     }
 
     func shouldDragWindow(at point: CGPoint) -> Bool {
@@ -196,23 +213,20 @@ final class ScreenRecordingTeleprompterPanel: NSPanel {
         return .crosshair
     }
 
-    private func updateResizeCursor(at point: CGPoint) {
-        if let activeResize {
-            Self.resizeCursor(for: activeResize.edges)?.set()
-            return
-        }
-        if let cursor = Self.resizeCursor(for: Self.resizeEdges(at: point, in: frame.size)) {
-            activeResizeCursor = cursor
+    private func updatePointerCursor(at point: CGPoint) {
+        if let cursor = pointerCursor(at: point) {
+            activeCursor = cursor
             cursor.set()
         } else {
-            clearResizeCursor()
+            clearPointerCursor()
         }
     }
 
-    private func clearResizeCursor() {
-        guard let cursor = activeResizeCursor else { return }
-        activeResizeCursor = nil
+    private func clearPointerCursor() {
+        guard let cursor = activeCursor else { return }
+        activeCursor = nil
         if NSCursor.current == cursor { NSCursor.arrow.set() }
+        if let contentView { invalidateCursorRects(for: contentView) }
     }
 
     private func contains(_ region: NSView?, at point: CGPoint) -> Bool {

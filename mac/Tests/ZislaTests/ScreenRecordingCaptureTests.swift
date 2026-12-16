@@ -1494,26 +1494,44 @@ struct ScreenRecordingCaptureTests {
         let closeCenter = closeRegion.convert(CGPoint(x: closeRegion.bounds.midX, y: closeRegion.bounds.midY), to: nil)
         let toggleCenter = toggleRegion.convert(CGPoint(x: toggleRegion.bounds.midX, y: toggleRegion.bounds.midY), to: nil)
         var dragCalls = 0
+        var dragCursors: [NSCursor?] = []
         func click(at point: CGPoint) throws -> Bool {
+            let screenPoint = panel.convertPoint(toScreen: point)
             let event = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
                                                         timestamp: 0, windowNumber: panel.windowNumber, context: nil,
                                                         eventNumber: 1, clickCount: 1, pressure: 1))
-            return panel.handlePointerEvent(event, performDrag: { _ in dragCalls += 1 })
+            return panel.handlePointerEvent(event, pointerOnScreen: { screenPoint }, performDrag: { _ in
+                dragCalls += 1
+                dragCursors.append(panel.activeCursor)
+            })
         }
 
-        #expect(try click(at: CGPoint(x: 80, y: panel.frame.height - 22)))
-        #expect(try click(at: CGPoint(x: panel.frame.width - 80, y: panel.frame.height - 22)))
+        let leftTop = CGPoint(x: 80, y: panel.frame.height - 22)
+        let rightTop = CGPoint(x: panel.frame.width - 80, y: panel.frame.height - 22)
+        let bodyCenter = CGPoint(x: panel.frame.width / 2, y: panel.frame.height / 2)
+        let topEdge = CGPoint(x: panel.frame.width / 2, y: panel.frame.height - 2)
+        #expect(panel.pointerCursor(at: leftTop) == .openHand)
+        #expect(panel.pointerCursor(at: rightTop) == .openHand)
+        #expect(panel.pointerCursor(at: closeCenter) == nil)
+        #expect(panel.pointerCursor(at: toggleCenter) == nil)
+        #expect(panel.pointerCursor(at: bodyCenter) == nil)
+        #expect(panel.pointerCursor(at: topEdge) == ScreenRecordingTeleprompterPanel.resizeCursor(for: .top))
+
+        #expect(try click(at: leftTop))
+        #expect(panel.activeCursor == .openHand)
+        #expect(try click(at: rightTop))
         #expect(dragCalls == 2)
+        #expect(dragCursors == [.closedHand, .closedHand])
 
         #expect(try !click(at: closeCenter))
         #expect(try !click(at: toggleCenter))
-        #expect(try !click(at: CGPoint(x: panel.frame.width / 2, y: panel.frame.height / 2)))
+        #expect(try !click(at: bodyCenter))
         #expect(dragCalls == 2)
 
         // The top 8pt edge starts a resize rather than a window move.
-        #expect(try click(at: CGPoint(x: panel.frame.width / 2, y: panel.frame.height - 2)))
+        #expect(try click(at: topEdge))
         #expect(dragCalls == 2)
-        let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: CGPoint(x: panel.frame.width / 2, y: panel.frame.height - 2),
+        let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: topEdge,
                                                  modifierFlags: [], timestamp: 1, windowNumber: panel.windowNumber, context: nil,
                                                  eventNumber: 2, clickCount: 1, pressure: 1))
         #expect(panel.handlePointerEvent(up))
