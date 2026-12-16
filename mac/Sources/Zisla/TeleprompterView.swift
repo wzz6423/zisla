@@ -202,6 +202,7 @@ struct TeleprompterView: View {
                 .background(.black.opacity(0.55), in: Circle())
         }
         .buttonStyle(.plain)
+        .background { TeleprompterPanelRegionTracker(kind: .closeButton) }
         .help(AppLocalization.text("关闭提词器"))
         .padding(8)
     }

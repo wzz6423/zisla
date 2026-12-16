@@ -1404,6 +1404,122 @@ struct ScreenRecordingCaptureTests {
     }
 
     @Test
+    func teleprompterResizesFromAllFourEdgesAndAllFourCorners() throws {
+        let size = CGSize(width: 640, height: 300)
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 2, y: 150), in: size) == .left)
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 638, y: 150), in: size) == .right)
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 320, y: 298), in: size) == .top)
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 320, y: 2), in: size) == .bottom)
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 10, y: 290), in: size) == [.top, .left])
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 630, y: 290), in: size) == [.top, .right])
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 10, y: 10), in: size) == [.bottom, .left])
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 630, y: 10), in: size) == [.bottom, .right])
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 14, y: 2), in: size) == [.bottom, .left])
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 626, y: 298), in: size) == [.top, .right])
+        // Keep the close button, top header, body and exterior clear of resize hit zones.
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 620, y: 280), in: size).isEmpty)
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 320, y: 278), in: size).isEmpty)
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: 320, y: 150), in: size).isEmpty)
+        #expect(ScreenRecordingTeleprompterPanel.resizeEdges(at: CGPoint(x: -1, y: 150), in: size).isEmpty)
+        #expect(ScreenRecordingTeleprompterPanel.resizeCursor(for: []) == nil)
+
+        let panel = ScreenRecordingTeleprompterPanel(screen: nil)
+        defer { panel.close() }
+        let start = CGRect(x: 200, y: 200, width: 640, height: 300)
+
+        let cases: [(CGPoint, ScreenRecordingTeleprompterPanel.ResizeEdges, CGSize, CGRect)] = [
+            (CGPoint(x: 2, y: 150), .left, CGSize(width: -40, height: 25), CGRect(x: 160, y: 200, width: 680, height: 300)),
+            (CGPoint(x: 638, y: 150), .right, CGSize(width: 50, height: -20), CGRect(x: 200, y: 200, width: 690, height: 300)),
+            (CGPoint(x: 320, y: 298), .top, CGSize(width: 30, height: 45), CGRect(x: 200, y: 200, width: 640, height: 345)),
+            (CGPoint(x: 320, y: 2), .bottom, CGSize(width: -30, height: -35), CGRect(x: 200, y: 165, width: 640, height: 335)),
+            (CGPoint(x: 10, y: 290), [.top, .left], CGSize(width: -40, height: 50), CGRect(x: 160, y: 200, width: 680, height: 350)),
+            (CGPoint(x: 630, y: 290), [.top, .right], CGSize(width: 60, height: 40), CGRect(x: 200, y: 200, width: 700, height: 340)),
+            (CGPoint(x: 10, y: 10), [.bottom, .left], CGSize(width: -30, height: -40), CGRect(x: 170, y: 160, width: 670, height: 340)),
+            (CGPoint(x: 630, y: 10), [.bottom, .right], CGSize(width: 45, height: -30), CGRect(x: 200, y: 170, width: 685, height: 330)),
+            // Shrinking past minSize (400x180) must clamp without shifting the anchored opposite corner.
+            (CGPoint(x: 10, y: 10), [.bottom, .left], CGSize(width: 500, height: 500), CGRect(x: 440, y: 320, width: 400, height: 180)),
+        ]
+        for (location, edges, delta, expected) in cases {
+            #expect(ScreenRecordingTeleprompterPanel.resizeCursor(for: edges) != nil)
+            panel.setFrame(start, display: false)
+            var pointer = CGPoint(x: start.minX + location.x, y: start.minY + location.y)
+            let down = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: location, modifierFlags: [],
+                                                       timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+                                                       eventNumber: 1, clickCount: 1, pressure: 1))
+            var draggedWindow = 0
+            #expect(panel.handlePointerEvent(down, pointerOnScreen: { pointer }, performDrag: { _ in draggedWindow += 1 }))
+            #expect(draggedWindow == 0)
+            pointer = CGPoint(x: pointer.x + delta.width, y: pointer.y + delta.height)
+            let drag = try #require(NSEvent.mouseEvent(with: .leftMouseDragged, location: location, modifierFlags: [],
+                                                       timestamp: 1, windowNumber: panel.windowNumber, context: nil,
+                                                       eventNumber: 2, clickCount: 1, pressure: 1))
+            #expect(panel.handlePointerEvent(drag, pointerOnScreen: { pointer }, performDrag: { _ in draggedWindow += 1 }))
+            #expect(panel.frame == expected)
+            let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: location, modifierFlags: [],
+                                                     timestamp: 2, windowNumber: panel.windowNumber, context: nil,
+                                                     eventNumber: 3, clickCount: 1, pressure: 1))
+            #expect(panel.handlePointerEvent(up, pointerOnScreen: { pointer }, performDrag: { _ in draggedWindow += 1 }))
+            #expect(!panel.handlePointerEvent(drag, pointerOnScreen: { pointer }))
+        }
+    }
+
+    @Test(arguments: [AppLanguage.simplifiedChinese, .arabic])
+    func teleprompterTopAreaDragsWindowWithoutBlockingCloseOrToggle(language: AppLanguage) async throws {
+        let scriptKey = "screenRecording.teleprompterScript"
+        let standard = UserDefaults.standard
+        let previousScript = standard.object(forKey: scriptKey)
+        standard.set("", forKey: scriptKey)
+        defer {
+            if let previousScript { standard.set(previousScript, forKey: scriptKey) }
+            else { standard.removeObject(forKey: scriptKey) }
+        }
+        let suite = "dev.wzz.zisla.test.prompter.drag.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(language.rawValue, forKey: "app.language")
+        let languageStore = AppLanguageStore(defaults: defaults)
+        let model = ScreenRecordingStudioModel()
+        defer { model.shutdown() }
+        let panel = ScreenRecordingTeleprompterPanel(screen: nil)
+        defer { panel.close() }
+        panel.installContent(model: model, languageStore: languageStore)
+        let host = try #require(panel.contentView)
+        for _ in 0..<4 {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        }
+
+        let closeRegion = try #require(panel.closeButtonRegion)
+        let toggleRegion = try #require(panel.toggleRegion)
+        let closeCenter = closeRegion.convert(CGPoint(x: closeRegion.bounds.midX, y: closeRegion.bounds.midY), to: nil)
+        let toggleCenter = toggleRegion.convert(CGPoint(x: toggleRegion.bounds.midX, y: toggleRegion.bounds.midY), to: nil)
+        var dragCalls = 0
+        func click(at point: CGPoint) throws -> Bool {
+            let event = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
+                                                        timestamp: 0, windowNumber: panel.windowNumber, context: nil,
+                                                        eventNumber: 1, clickCount: 1, pressure: 1))
+            return panel.handlePointerEvent(event, performDrag: { _ in dragCalls += 1 })
+        }
+
+        #expect(try click(at: CGPoint(x: 80, y: panel.frame.height - 22)))
+        #expect(try click(at: CGPoint(x: panel.frame.width - 80, y: panel.frame.height - 22)))
+        #expect(dragCalls == 2)
+
+        #expect(try !click(at: closeCenter))
+        #expect(try !click(at: toggleCenter))
+        #expect(try !click(at: CGPoint(x: panel.frame.width / 2, y: panel.frame.height / 2)))
+        #expect(dragCalls == 2)
+
+        // The top 8pt edge starts a resize rather than a window move.
+        #expect(try click(at: CGPoint(x: panel.frame.width / 2, y: panel.frame.height - 2)))
+        #expect(dragCalls == 2)
+        let up = try #require(NSEvent.mouseEvent(with: .leftMouseUp, location: CGPoint(x: panel.frame.width / 2, y: panel.frame.height - 2),
+                                                 modifierFlags: [], timestamp: 1, windowNumber: panel.windowNumber, context: nil,
+                                                 eventNumber: 2, clickCount: 1, pressure: 1))
+        #expect(panel.handlePointerEvent(up))
+    }
+
+    @Test
     func displayCaptureRejectsMissingHostOrUnavailableOptedInPanel() throws {
         #expect(throws: ScreenRecordingCaptureError.invalidSource) {
             try ScreenRecordingNativeCapture.validateDisplayFilter(hasHostApplication: false, teleprompterWindowID: nil,
