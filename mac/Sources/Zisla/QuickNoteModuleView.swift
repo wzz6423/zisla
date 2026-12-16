@@ -123,7 +123,7 @@ struct QuickNoteModuleView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(note.title.isEmpty ? AppLocalization.text("无标题") : note.title)
                         .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(selected ? Color.accentColor : Color.primary.opacity(0.86))
+                        .foregroundStyle(selected ? Color.white : Color.primary.opacity(0.86))
                         .lineLimit(2)
                     HStack(spacing: 3) {
                         if note.isPasswordProtected {
