@@ -15,7 +15,7 @@ struct IslandRecycleAnimationTests {
         let large = CGRect(x: 0, y: 0, width: 380, height: 424)
         let short = IslandTransitionTiming(from: pill, to: small)
         let long = IslandTransitionTiming(from: pill, to: large)
-        #expect(abs(short.duration - 250.0 / 1_500) < 0.000_001)
+        #expect(abs(short.duration - 1.0 / 12) < 0.000_001)
         #expect(long.duration == 2 * short.duration)
         #expect(IslandTransitionTiming(from: large, to: pill).duration == long.duration)
         #expect(IslandTransitionTiming(from: pill, to: pill).duration == 0)
@@ -29,7 +29,7 @@ struct IslandRecycleAnimationTests {
         let centered = IslandTransitionTiming(from: pill.offsetBy(dx: 390, dy: 0), to: surface)
         #expect(offCenter.duration > centered.duration)
         #expect(offCenter.settleDelay > .seconds(offCenter.duration))
-        #expect(centered.settleDelay > .milliseconds(340))
+        #expect(centered.settleDelay > .seconds(centered.duration))
     }
 
     @Test(arguments: [IslandLayoutStyle.notch, .pill])

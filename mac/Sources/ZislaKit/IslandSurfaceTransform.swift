@@ -7,7 +7,7 @@ public struct IslandTransitionTiming {
         let horizontal = max(abs(end.minX - start.minX), abs(end.maxX - start.maxX))
         let vertical = max(abs(end.minY - start.minY), abs(end.maxY - start.maxY))
         // The farthest corner sets the pace so tall or offset surfaces don't outrun smaller ones.
-        duration = hypot(horizontal, vertical) / 1_500
+        duration = hypot(horizontal, vertical) / 3_000
     }
 
     public init(collapsedSize: CGSize, expandedSize: CGSize, collapsedFrame: CGRect?, centerOffsetX: CGFloat = 0) {
