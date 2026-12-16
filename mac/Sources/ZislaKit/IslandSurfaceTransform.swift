@@ -1,5 +1,26 @@
 import CoreGraphics
 
+public struct IslandTransitionTiming {
+    public let duration: Double
+
+    public init(from start: CGRect, to end: CGRect) {
+        let horizontal = max(abs(end.minX - start.minX), abs(end.maxX - start.maxX))
+        let vertical = max(abs(end.minY - start.minY), abs(end.maxY - start.maxY))
+        // The farthest corner sets the pace so tall or offset surfaces don't outrun smaller ones.
+        duration = hypot(horizontal, vertical) / 1_500
+    }
+
+    public init(collapsedSize: CGSize, expandedSize: CGSize, collapsedFrame: CGRect?, centerOffsetX: CGFloat = 0) {
+        let start = collapsedFrame ?? CGRect(
+            x: (expandedSize.width - collapsedSize.width) / 2 + centerOffsetX,
+            y: 0, width: collapsedSize.width, height: collapsedSize.height
+        )
+        self.init(from: start, to: CGRect(origin: .zero, size: expandedSize))
+    }
+
+    public var settleDelay: Duration { .seconds(duration) + .milliseconds(60) }
+}
+
 /// Keeps the top center of the expanded surface stationary during scaling, preventing it from flying in from the top-left corner.
 public struct IslandSurfaceTransform: Equatable, Sendable {
     public let scaleX: CGFloat

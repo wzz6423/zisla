@@ -3,27 +3,33 @@ import Foundation
 import SwiftUI
 import Testing
 import ZislaCore
+import ZislaKit
 @testable import Zisla
 
-/// The island used to blink out of existence: the reveal mask animated back into the pill while the
-/// surface's opacity snapped to zero in the same frame, so nobody ever saw the fold. These tests pin
-/// the two halves of the recycle to the same clock.
 @Suite(.serialized)
 struct IslandRecycleAnimationTests {
     @Test
-    func theFoldAndTheDissolveShareOneClock() {
-        // Equal durations are the whole point: a dissolve that outruns the fold reads as a blink,
-        // one that lags leaves a ghost pill sitting on the notch. The expand reveal shares the
-        // same duration as the fold so growing and shrinking feel symmetric; only the fold keeps
-        // its bounce-free ease.
-        #expect(ZislaMotion.islandRecycle == .smooth(duration: 0.28))
-        #expect(ZislaMotion.islandRecycleFade == .easeIn(duration: 0.28))
-        #expect(ZislaMotion.islandReveal == .snappy(duration: 0.28, extraBounce: 0.05))
+    func twiceTheCornerTravelTakesTwiceAsLongInBothDirections() {
+        let pill = CGRect(x: 0, y: 0, width: 80, height: 24)
+        let small = CGRect(x: 0, y: 0, width: 230, height: 224)
+        let large = CGRect(x: 0, y: 0, width: 380, height: 424)
+        let short = IslandTransitionTiming(from: pill, to: small)
+        let long = IslandTransitionTiming(from: pill, to: large)
+        #expect(abs(short.duration - 250.0 / 1_500) < 0.000_001)
+        #expect(long.duration == 2 * short.duration)
+        #expect(IslandTransitionTiming(from: large, to: pill).duration == long.duration)
+        #expect(IslandTransitionTiming(from: pill, to: pill).duration == 0)
     }
 
     @Test
-    func quickNoteClipboardAssistantWaitsUntilTheFoldSettles() {
-        #expect(ZislaMotion.islandRecycleSettleDelay == .milliseconds(340))
+    func anOffCenterPillAllowsTimeForTheLongerEdgeToTravel() {
+        let surface = CGRect(x: 0, y: 0, width: 900, height: 700)
+        let pill = CGRect(x: 0, y: 0, width: 120, height: 32)
+        let offCenter = IslandTransitionTiming(from: pill, to: surface)
+        let centered = IslandTransitionTiming(from: pill.offsetBy(dx: 390, dy: 0), to: surface)
+        #expect(offCenter.duration > centered.duration)
+        #expect(offCenter.settleDelay > .seconds(offCenter.duration))
+        #expect(centered.settleDelay > .milliseconds(340))
     }
 
     @Test(arguments: [IslandLayoutStyle.notch, .pill])
@@ -120,8 +126,8 @@ struct IslandRecycleAnimationTests {
                     notchBackground: .black,
                     layoutStyle: layoutStyle,
                     collapsedFrame: CGRect(x: 80, y: 0, width: 80, height: 24),
-                    revealAnimation: Animation(FrozenProgress(progress: 0.5)),
-                    recycleAnimation: Animation(FrozenProgress(progress: 0.5)),
+                    usesDistanceBasedTiming: true,
+                    transitionAnimation: Animation(FrozenProgress(progress: 0.5)),
                     materialReleaseWait: { await releaseGate.wait() }
                 ) {
                     if !input.isCollapsed {

@@ -1060,9 +1060,11 @@ public final class OverlayCoordinator: NSObject {
     private func schedulePanelDismiss() {
         panelCollapseTask?.cancel()
         let token = panelCollapseGeneration.advance()
+        let delay = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            ? .zero : activeLayout?.islandTransitionTiming.settleDelay ?? .zero
         panelCollapseTask = Task { @MainActor [weak self] in
             do {
-                try await Task.sleep(for: .milliseconds(340))
+                try await Task.sleep(for: delay)
             } catch {
                 return
             }

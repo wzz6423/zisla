@@ -100,8 +100,9 @@ struct IslandSurface<Content: View>: View {
     private let collapsedFrame: CGRect?
     private let edge: IslandEdge
     private let contentTopInset: CGFloat
-    private let revealAnimation: Animation
-    private let recycleAnimation: Animation
+    private let hidesSurface: Bool
+    private let usesDistanceBasedTiming: Bool
+    private let transitionAnimation: Animation?
     private let materialReleaseWait: (@Sendable () async -> Void)?
     @State private var holdsExpandedMaterial: Bool
     @State private var heldCrownMode: HeldCrownMode
@@ -129,8 +130,9 @@ struct IslandSurface<Content: View>: View {
         collapsedFrame: CGRect? = nil,
         edge: IslandEdge = .top,
         contentTopInset: CGFloat = IslandDashboardLayout.contentTopInset,
-        revealAnimation: Animation = ZislaMotion.islandReveal,
-        recycleAnimation: Animation = ZislaMotion.islandRecycle,
+        hidesSurface: Bool = false,
+        usesDistanceBasedTiming: Bool = false,
+        transitionAnimation: Animation? = nil,
         materialReleaseWait: (@Sendable () async -> Void)? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) {
@@ -148,8 +150,9 @@ struct IslandSurface<Content: View>: View {
         self.collapsedFrame = collapsedFrame
         self.edge = edge
         self.contentTopInset = contentTopInset
-        self.revealAnimation = revealAnimation
-        self.recycleAnimation = recycleAnimation
+        self.hidesSurface = hidesSurface
+        self.usesDistanceBasedTiming = usesDistanceBasedTiming
+        self.transitionAnimation = transitionAnimation
         self.materialReleaseWait = materialReleaseWait
         self.content = content
         let policy = IslandSurfaceRenderingPolicy(
@@ -157,6 +160,7 @@ struct IslandSurface<Content: View>: View {
             usesCompactGlassSurface: usesCompactGlassSurface
         )
         _holdsExpandedMaterial = State(initialValue: policy.usesExpandedMaterial)
+        _collapseExpandedSize = State(initialValue: policy.usesExpandedMaterial ? expandedSize : nil)
         let initialCrown: HeldCrownMode = if policy.showsCrown {
             .full
         } else if usesCompactGlassSurface {
@@ -219,6 +223,14 @@ struct IslandSurface<Content: View>: View {
     }
 
     var body: some View {
+        let size = effectiveExpandedSize
+        let timing = IslandTransitionTiming(
+            collapsedSize: collapsedSize, expandedSize: size, collapsedFrame: collapsedFrame,
+            centerOffsetX: collapsedCenterOffsetX
+        )
+        let maskAnimation = transitionAnimation ?? (usesDistanceBasedTiming
+            ? .linear(duration: timing.duration)
+            : (maskIsCollapsed ? ZislaMotion.islandRecycle : ZislaMotion.islandReveal))
         // Lay out the surface from the animated parent frame and place module content in an overlay
         // so a taller destination page never expands the mask before the height spring runs.
         // Keep `unifiedSurface` inside a concrete container so switching between collapsed and
@@ -253,7 +265,7 @@ struct IslandSurface<Content: View>: View {
         .mask {
             IslandRevealMask(
                 collapsedSize: collapsedSize,
-                expandedSize: effectiveExpandedSize,
+                expandedSize: size,
                 isCollapsed: maskIsCollapsed,
                 collapsedTopCornerRadius: collapsedTopCornerRadius,
                 expandedBottomCornerRadius: rimBottomCornerRadius,
@@ -262,16 +274,13 @@ struct IslandSurface<Content: View>: View {
                 collapsedFrame: collapsedFrame
             )
             .animation(
-                reduceMotion
-                    ? nil
-                    // Collapse folds straight back into the pill; expand gets a spring with a hint
-                    // of bounce, matching the iOS Dynamic Island reveal feel.
-                    : maskIsCollapsed
-                    ? recycleAnimation
-                    : revealAnimation,
+                reduceMotion ? nil : maskAnimation,
                 value: maskIsCollapsed
             )
         }
+        .opacity(hidesSurface ? 0 : 1)
+        // Keep the fold visible while the surface fades, including on larger panels.
+        .animation(reduceMotion || !hidesSurface ? nil : .easeIn(duration: timing.duration), value: hidesSurface)
         .onChange(of: renderingPolicy.usesExpandedMaterial) { _, usesExpanded in
             collapseMaterialReleaseTask?.cancel()
             collapseMaterialReleaseTask = nil
@@ -289,7 +298,7 @@ struct IslandSurface<Content: View>: View {
                     if let wait {
                         await wait()
                     } else {
-                        try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
+                        try? await Task.sleep(for: usesDistanceBasedTiming ? timing.settleDelay : ZislaMotion.islandRecycleSettleDelay)
                     }
                     guard !Task.isCancelled else { return }
                     holdsExpandedMaterial = false

@@ -575,8 +575,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             } else if wasVisible {
                 model.islandDidBeginRecycling()
                 self?.islandClipboardHandoffTask?.cancel()
+                let delay = self?.islandRecycleDelay ?? .zero
                 self?.islandClipboardHandoffTask = Task { @MainActor [weak self] in
-                    try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
+                    try? await Task.sleep(for: delay)
                     guard !Task.isCancelled else { return }
                     model.islandDidFinishRecycling()
                     self?.noticePresenter?.setExpandedIslandDisplayID(nil)
@@ -1318,19 +1319,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
     }
 
-    /// Holds the island panel at its recording size until the recycle fold has folded the pill back
-    /// into the notch.
-    ///
-    /// The module panel is wider than the recording surface and reserves a pet slot on one side, so
-    /// restoring it re-offsets the surface from the panel center. That offset is compensated by the
-    /// reveal mask's collapsed center offset — but the two run on different clocks (`surfaceResize`
-    /// for the layout, `islandRecycle` for the fold), so applying it while the fold is on screen
-    /// drags the pill sideways before it reaches the notch.
+    private var islandRecycleDelay: Duration {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return .zero }
+        return overlayCoordinator?.activeLayout?.islandTransitionTiming.settleDelay ?? .zero
+    }
+
+    /// Restoring the wider panel too early shifts the still-visible fold sideways.
     private func scheduleVoiceRecordingPanelRestore(_ geometry: ExpandedPanelGeometry) {
         pendingVoiceRecordingPanelRestore = geometry
         expandedSizeUpdateTask?.cancel()
+        let delay = islandRecycleDelay
         expandedSizeUpdateTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
+            try? await Task.sleep(for: delay)
             guard !Task.isCancelled, let self else { return }
             self.expandedSizeUpdateTask = nil
             self.flushVoiceRecordingPanelRestore()

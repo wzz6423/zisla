@@ -119,8 +119,14 @@ struct VoiceRecordingIslandLayoutTests {
     }
 
     @Test
-    func panelRestoreDelayOutlastsTheFold() {
-        #expect(ZislaMotion.islandRecycleSettleDelay > .milliseconds(220))
+    func panelRestoreDelayFollowsTheRecordingFold() {
+        let notch = CGRect(x: 0, y: 0, width: 240, height: 34)
+        let voicePanel = CGRect(x: -40, y: -24, width: 320, height: 58)
+        let modulePanel = CGRect(x: -268, y: -310, width: 776, height: 344)
+        let recordingFold = IslandTransitionTiming(from: voicePanel, to: notch)
+        let moduleFold = IslandTransitionTiming(from: modulePanel, to: notch)
+        #expect(recordingFold.settleDelay > .seconds(recordingFold.duration))
+        #expect(recordingFold.settleDelay < moduleFold.settleDelay)
     }
 
     @Test(arguments: [IslandEdge.top, .bottom])

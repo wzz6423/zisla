@@ -26,6 +26,7 @@ struct IslandRootView: View {
     @State private var pageEntryOffset: CGFloat = 0
     @State private var wasExpanded = false
     @State private var wasCompactSurface = false
+    @State private var lastExpandedSurfaceSize: CGSize?
     @State private var lastCompactSurfaceSize: CGSize?
     @State private var recyclingCompactSurfaceSize: CGSize?
     @State private var compactRecycleTask: Task<Void, Never>?
@@ -109,12 +110,13 @@ struct IslandRootView: View {
             } else {
                 surfaceSize
             }
+            let compactSize = lastCompactSurfaceSize ?? voiceRecordingGeometry.surfaceSize
             let surfacePlacementAnimation: Animation? = if !isIslandCollapsed {
                 wasCompactSurface
-                    ? ZislaMotion.islandReveal
+                    ? compactPlacementAnimation(from: compactSize, to: surfaceSize)
                     : (wasExpanded ? ZislaMotion.surfaceResize : nil)
-            } else if usesCompactSurface && wasExpanded {
-                ZislaMotion.islandRecycle
+            } else if usesCompactSurface && wasExpanded, let lastExpandedSurfaceSize {
+                compactPlacementAnimation(from: lastExpandedSurfaceSize, to: renderedSurfaceSize)
             } else {
                 nil
             }
@@ -181,7 +183,9 @@ struct IslandRootView: View {
                     layoutStyle: islandLayoutStyle,
                     collapsedFrame: pillCollapsedFrame(in: renderedSurfaceSize, panelSize: proxy.size, direction: .leftToRight),
                     edge: model.islandEdge,
-                    contentTopInset: contentTopInset
+                    contentTopInset: contentTopInset,
+                    hidesSurface: hidesIslandSurface,
+                    usesDistanceBasedTiming: true
                 ) {
                     IslandToolContentTransition(
                         isToolPresented: isIslandToolPresented,
@@ -393,13 +397,6 @@ struct IslandRootView: View {
                 .onHover { hovering in
                     if hovering { onPointerEntered() } else { onPointerExited() }
                 }
-                .opacity(hidesIslandSurface ? 0 : 1)
-                // Keep the dissolve on the surface so sibling overlays do not participate in the
-                // recycle fade. The parent transaction below only suppresses structural layout motion.
-                .animation(
-                    reduceMotion || !hidesIslandSurface ? nil : ZislaMotion.islandRecycleFade,
-                    value: hidesIslandSurface
-                )
                 .zIndex(1)
 
                 if petSlotWidth == ExpandedPetLayout.sideSlotWidth, !isIslandCollapsed {
@@ -428,6 +425,9 @@ struct IslandRootView: View {
                 alignment: islandSurfaceAlignment
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: islandContainerAlignment)
+            .onChange(of: isIslandCollapsed ? nil : surfaceSize, initial: true) { _, size in
+                if let size { lastExpandedSurfaceSize = size }
+            }
             .onChange(of: usesCompactSurface) { oldCompact, newCompact in
                 wasCompactSurface = newCompact
                 compactRecycleTask?.cancel()
@@ -436,9 +436,13 @@ struct IslandRootView: View {
                     lastCompactSurfaceSize = voiceRecordingGeometry.surfaceSize
                     recyclingCompactSurfaceSize = nil
                 } else if oldCompact, isIslandCollapsed, !reduceMotion {
-                    recyclingCompactSurfaceSize = lastCompactSurfaceSize ?? voiceRecordingGeometry.surfaceSize
+                    recyclingCompactSurfaceSize = compactSize
+                    let compactFrame = pillCollapsedFrame(in: compactSize, panelSize: proxy.size, direction: .leftToRight)
+                    let delay = IslandTransitionTiming(
+                        collapsedSize: model.collapsedIslandSize, expandedSize: compactSize, collapsedFrame: compactFrame
+                    ).settleDelay
                     compactRecycleTask = Task { @MainActor in
-                        try? await Task.sleep(for: ZislaMotion.islandRecycleSettleDelay)
+                        try? await Task.sleep(for: delay)
                         guard !Task.isCancelled else { return }
                         recyclingCompactSurfaceSize = nil
                         compactRecycleTask = nil
@@ -488,6 +492,14 @@ struct IslandRootView: View {
                 recyclingCompactSurfaceSize = nil
             }
         }
+    }
+
+    private func compactPlacementAnimation(from start: CGSize, to end: CGSize) -> Animation {
+        let timing = IslandTransitionTiming(
+            from: CGRect(x: -start.width / 2, y: 0, width: start.width, height: start.height),
+            to: CGRect(x: -end.width / 2, y: 0, width: end.width, height: end.height)
+        )
+        return .linear(duration: timing.duration)
     }
 
     private var isIslandToolPresented: Bool {

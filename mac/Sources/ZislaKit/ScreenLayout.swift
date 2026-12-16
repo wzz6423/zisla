@@ -200,6 +200,9 @@ public struct ScreenOverlayLayout: Equatable, Identifiable, Sendable {
 
     public var id: CGDirectDisplayID { displayID }
     public var collapsedFrame: CGRect { topology.anchorFrame }
+    public var islandTransitionTiming: IslandTransitionTiming {
+        IslandTransitionTiming(from: collapsedFrame, to: expandedFrame)
+    }
 
     public var centerOcclusionWidth: CGFloat {
         guard let physicalOcclusionFrame else { return 0 }
