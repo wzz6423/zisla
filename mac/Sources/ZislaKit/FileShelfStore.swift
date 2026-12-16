@@ -556,8 +556,14 @@ public final class FileShelfStore: ObservableObject {
 
     public func beginAccessing(_ item: FileShelfItem) -> URL {
         var stale = false
-        let url = (try? URL(resolvingBookmarkData: item.bookmarkData, options: [.withSecurityScope, .withoutUI],
-                            relativeTo: nil, bookmarkDataIsStale: &stale)) ?? item.url
+        let resolvedURL = try? URL(resolvingBookmarkData: item.bookmarkData, options: [.withSecurityScope, .withoutUI],
+                                   relativeTo: nil, bookmarkDataIsStale: &stale)
+        var fallbackStale = false
+        let fallbackURL = resolvedURL == nil
+            ? try? URL(resolvingBookmarkData: item.bookmarkData, options: .withoutUI,
+                       relativeTo: nil, bookmarkDataIsStale: &fallbackStale)
+            : nil
+        let url = resolvedURL ?? fallbackURL ?? item.url
         _ = url.startAccessingSecurityScopedResource()
         return url
     }

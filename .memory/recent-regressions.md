@@ -13,6 +13,8 @@
 | [规范等价的 Unicode 复制可能混用历史记录](https://github.com/wzz6423/zisla/pull/465) | Swift 字符串相等不等于 UTF-8 字节相等。用相同长度的 UTF-8 缓冲区比较，使界面与 SQLite 去重口径一致。 | 组合字符、内嵌 NUL、长公共前缀及数据库重开后，保留原字节和置顶状态。 |
 | [剪贴板「临时」标签与分区标题](https://github.com/wzz6423/zisla/pull/461) | 将原「非常用」改为「临时」，筛选器与全量视图中的分区标题用同一翻译。 | 17 种语言查表一致；筛选、常用项、持久化和清理行为不变。 |
 | [打字统计写入失败后过早重试](../mac/Sources/KeyboardKit/TypingStatsModel.swift) | 写入期间的新按键会预先安排 750 毫秒定时任务，挤掉失败后的退避任务。现在由正在执行的写入循环处理增量和重试。 | [暂停首批写入再追加按键](../mac/Tests/ZislaTests/TypingStatsModelTests.swift)，成功时两批均落盘，首次失败时等待 2 秒，主动保存恢复后每键各计一次。 |
+| [无限布局宽度导致中转站闪退](../mac/Sources/Zisla/ShelfModuleView.swift) | SwiftUI 可向自定义网格传入无限宽度；直接把该值转成列数会触发 Double 到 Int 的转换崩溃。布局现在用最小宽度处理非有限提案。 | [网格回归](../mac/Tests/ZislaTests/ShelfContextNoteTests.swift)覆盖无穷、NaN、缺省、零宽和正常宽度。 |
+| [最小书签不能跟踪移动后的中转站文件](../mac/Sources/ZislaKit/FileShelfStore.swift) | `FileShelfStore` 在不能创建安全范围书签时使用最小书签；解析时一直带安全范围选项。解析回退会移除该选项，保留安全范围解析优先级。 | [书签回归](../mac/Tests/ZislaKitTests/FileShelfGeneratedFileTests.swift)覆盖安全范围和最小书签跨目录条目重命名。 |
 
 ## macOS 交互与生命周期
 

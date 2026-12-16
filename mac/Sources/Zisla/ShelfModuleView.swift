@@ -689,6 +689,10 @@ private struct ShelfColumnSpan: LayoutValueKey {
 struct ShelfGridLayout: Layout {
     var layoutDirection: LayoutDirection = .leftToRight
 
+    static func resolvedWidth(proposal: CGFloat?, minimum: CGFloat) -> CGFloat {
+        max(proposal.flatMap { $0.isFinite ? $0 : nil } ?? 140, minimum)
+    }
+
     static func frames(columnSpans: [Int], width: CGFloat, layoutDirection: LayoutDirection = .leftToRight) -> [CGRect] {
         let columns = max(columnSpans.max() ?? 1, Int((width + 8) / 74))
         var column = 0
@@ -711,7 +715,10 @@ struct ShelfGridLayout: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let spans = subviews.map { $0[ShelfColumnSpan.self] }
-        let width = max(proposal.width ?? 140, CGFloat((spans.max() ?? 1) * 74 - 8))
+        let width = Self.resolvedWidth(
+            proposal: proposal.width,
+            minimum: CGFloat((spans.max() ?? 1) * 74 - 8)
+        )
         let frames = Self.frames(columnSpans: spans, width: width)
         return CGSize(width: width, height: frames.last?.maxY ?? 0)
     }

@@ -176,6 +176,19 @@ struct ShelfContextNoteTests {
     }
 
     @Test
+    func mixedShelfGridUsesFiniteWidthsForUnboundedProposals() {
+        let proposals: [(CGFloat?, CGFloat)] = [
+            (.infinity, 140), (.nan, 140), (nil, 140), (0, 140), (362, 362),
+        ]
+        for (proposal, expectedWidth) in proposals {
+            let width = ShelfGridLayout.resolvedWidth(proposal: proposal, minimum: 140)
+            let frames = ShelfGridLayout.frames(columnSpans: [1, 2, 2], width: width)
+            #expect(width == expectedWidth)
+            #expect(frames.allSatisfy { $0.minX.isFinite && $0.maxX.isFinite })
+        }
+    }
+
+    @Test
     func creatingAndClosingAnEmptyDraftDoesNotAddAShelfItem() throws {
         try withStore { store, _ in
             let editor = ContextNoteShelfEditor()
