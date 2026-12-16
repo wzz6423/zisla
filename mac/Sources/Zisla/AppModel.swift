@@ -1627,6 +1627,7 @@ final class AppModel: ObservableObject {
     }
 
     func checkForUpdates(manual: Bool) {
+        if manual, updateHistory.downloadUpdate != nil || updateHistory.downloadPhase != .idle { return }
         #if DEBUG
             if MotionPreview.selected == .updates {
                 if manual { runUpdateMotionPreview() }

@@ -2538,7 +2538,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     @objc private func checkUpdates() {
-        AppModel.shared.checkForUpdates(manual: true)
+        let model = AppModel.shared
+        performCommandPaletteAction(.section(.updates, nil), model: model)
+        model.checkForUpdates(manual: true)
     }
 
     func openQuickNotesEditor(pinnedNoteID: String? = nil) {

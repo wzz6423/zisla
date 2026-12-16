@@ -1557,6 +1557,10 @@ test('feedback, update history and completion guidance match current behavior in
     assert.ok(restartLabel && authored.download.copy.includes(restartLabel), `${locale}: uses the app's restart action`);
     const downloadLabel = localization.match(/^"下载更新" = "([^"]+)";/m)?.[1];
     assert.ok(downloadLabel && authored.download.copy.includes(downloadLabel), `${locale}: uses the app's inline download action`);
+    const checkLabel = localization.match(/^"检查更新" = "([^"]+)";/m)?.[1];
+    assert.ok(checkLabel && authored.download.copy.includes(checkLabel), `${locale}: documents the initial manual check`);
+    assert.ok(authored.download.copy.indexOf(checkLabel) < authored.download.copy.indexOf(downloadLabel),
+      `${locale}: checks before offering a download`);
     const guidance = authored.download.copy.slice(authored.download.copy.indexOf(label));
     const root = ['en', 'zh-Hans'].includes(locale) ? '' : `docs/locales/${locale}/`;
     const readme = locale === 'zh-Hans' ? 'README.zh-CN.md' : 'README.md';

@@ -300,7 +300,11 @@ class SparkleUserDriver: NSObject, SPUUserDriver {
         reply: @escaping (SPUUserUpdateChoice) -> Void
     ) {
         let release = UpdateRelease(item: appcastItem)
-        historyStore?.markAvailable(release, notes: nil)
+        historyStore?.markAvailable(
+            release,
+            notes: nil,
+            informationURL: appcastItem.isInformationOnlyUpdate ? appcastItem.infoURL : nil
+        )
         guard let historyStore, !appcastItem.isInformationOnlyUpdate else {
             activeReplyID = nil
             historyStore?.resetDownload()
@@ -385,8 +389,13 @@ class SparkleUserDriver: NSObject, SPUUserDriver {
         historyStore?.resetDownload()
         historyStore?.beginExtracting()
         if !applicationTerminated {
-            let retry = sharedReply { (_: Void) in retryTerminatingApplication() }
-            historyStore?.markDownloadReady { retry(()) }
+            let id = UUID()
+            activeReplyID = id
+            // Termination can be cancelled repeatedly while the same installation is pending.
+            historyStore?.markDownloadReady { [weak self] in
+                guard let self, activeReplyID == id else { return }
+                retryTerminatingApplication()
+            }
         }
     }
 

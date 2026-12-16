@@ -115,6 +115,26 @@ struct UpdateHistoryTests {
     }
 
     @Test
+    func informationalReleaseLinksSurviveDismissalAndExpireWithTheirRelease() {
+        let store = UpdateHistoryStore(releases: [])
+        let release = UpdateRelease(version: "1.2.3", build: "23", tagName: "v1.2.3")
+        let url = URL(string: "https://example.com/update-advisory")!
+        store.markAvailable(release, notes: nil, informationURL: url)
+        store.resetDownload()
+        #expect(store.informationURL == url)
+        store.markAvailable(release, notes: nil)
+        #expect(store.informationURL == nil)
+        store.markAvailable(release, notes: nil, informationURL: url)
+        store.clearAvailable()
+        #expect(store.informationURL == nil)
+        store.markAvailable(release, notes: nil, informationURL: url)
+        store.markInstalled(release, notes: nil)
+        #expect(store.informationURL == nil)
+        store.markAvailable(release, notes: nil, informationURL: url)
+        #expect(store.availableVersion == nil && store.informationURL == nil)
+    }
+
+    @Test
     func everyLanguageLocalizesUpdateHistoryControls() throws {
         let keys = [
             "正在下载更新", "下载更新", "新", "查看发布页面", "正在安装…", "重启以完成升级",

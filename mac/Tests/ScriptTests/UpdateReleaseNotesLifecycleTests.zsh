@@ -27,9 +27,12 @@ history = File.read(File.join(root, 'Sources/Zisla/UpdateHistory.swift'))[/^@Mai
 release = File.read(File.join(root, 'Sources/ZislaKit/UpdateHistoryCatalog.swift'))[/^public struct UpdateHistoryRelease:.*?(?=^public enum UpdateHistoryCatalog)/m]
 settings = File.read(File.join(root, 'Sources/Zisla/SettingsView.swift'))
 status = settings[/^    private var updateStatusText:.*?(?=^    private var appVersion)/m]&.sub('private var', 'var')
-abort 'Missing production inline update state' unless history && release && status
+action = settings[/^    private var updateStatusAction:.*?(?=^    private var updateStatusText)/m]&.sub('private var', 'var')
+accessory = settings[/^    private var updateStatusAccessory:.*?(?=^    private var updateStatusAction)/m]
+title = accessory&.match(/        let checking.*?(?=        return UpdateProgressCapsule)/m)&.[](0)
+abort 'Missing production inline update state' unless history && release && status && action && title
 abort 'The capsule must use its pending download action' unless settings.include?('history.downloadUpdate ??')
-status_model = "@MainActor struct UpdateStatusProbe { let model: AppModel;\n#{status}}\n"
+status_model = "@MainActor struct UpdateStatusProbe { let model: AppModel;\n#{status}#{action}var title: String { let history = model.updateHistory;\n#{title}return (title, phase).0 }\n}\n"
 app_model = File.read(File.join(root, 'Sources/Zisla/AppModel.swift'))
 abort 'Completed updates must not open a release-notes window' if app_model.include?('showInstalledReleaseNotes')
 abort 'Completed updates must enter the local update history' unless app_model.include?('updateHistory.markInstalled')
@@ -53,6 +56,7 @@ struct SUAppcastItem {
     let versionString: String
     let fileURL: URL?
     var isInformationOnlyUpdate = false
+    var infoURL: URL?
 }
 @MainActor final class SUStandardVersionComparator {
     static let `default` = SUStandardVersionComparator()
@@ -62,7 +66,7 @@ struct SUAppcastItem {
 }
 public enum AppLanguage: String { case english = "en" }
 enum UpdateHistoryCatalog { static func load() -> [UpdateHistoryRelease] { [] } }
-enum UpdateState { case idle, checking, current, available, failed(String) }
+enum UpdateState: Equatable { case idle, checking, current, available, failed(String) }
 enum AppLocalization {
     static func text(_ key: String, _ values: CVarArg...) -> String { String(format: key, arguments: values) }
 }
@@ -70,7 +74,15 @@ enum AppLocalization {
     var updateState = UpdateState.idle
     var productUpdateAvailable = false
     let updateHistory: UpdateHistoryStore
+    var manualChecks = 0
     init(history: UpdateHistoryStore) { updateHistory = history }
+    func checkForUpdates(manual: Bool) { if manual { manualChecks += 1 } }
+}
+@MainActor final class NSWorkspace {
+    static let shared = NSWorkspace()
+    var openedURLs: [URL] = []
+    @discardableResult
+    func open(_ url: URL) -> Bool { openedURLs.append(url); return true }
 }
 protocol SPUUserDriver {}
 struct SPUUpdatePermissionRequest {}
@@ -94,6 +106,10 @@ probe = <<'SWIFT'
             releaseNotesStore: store,
             historyStore: history
         )
+        let model = AppModel(history: history)
+        let status = UpdateStatusProbe(model: model)
+        status.updateStatusAction?()
+        require(model.manualChecks == 1, "idle controls must start a fresh check")
         driver.feedPreference = .githubFirst
         var permissionReplies = 0
         driver.show(SPUUpdatePermissionRequest()) { response in
@@ -122,7 +138,7 @@ probe = <<'SWIFT'
         driver.showUpdateFound(with: item, state: .init(stage: .notDownloaded)) { choices.append($0) }
         require(history.downloadPhase == .idle && history.restartToUpdate == nil, "offering a download must clear prior progress and restart actions")
         require(choices.isEmpty && history.downloadUpdate != nil, "finding an update must wait for the inline download action")
-        let startDownload = history.downloadUpdate
+        let startDownload = status.updateStatusAction
         startDownload?()
         startDownload?()
         require(choices == [.install] && history.downloadUpdate == nil, "the inline download action must reply exactly once")
@@ -165,7 +181,7 @@ probe = <<'SWIFT'
         var readyChoices: [SPUUserUpdateChoice] = []
         driver.showReady(toInstallAndRelaunch: { readyChoices.append($0) })
         require(history.downloadPhase == .ready && readyChoices.isEmpty, "readiness must wait for an inline restart choice")
-        let restart = history.restartToUpdate
+        let restart = status.updateStatusAction
         restart?()
         restart?()
         require(readyChoices == [.install], "the inline restart action must reply exactly once")
@@ -178,8 +194,6 @@ probe = <<'SWIFT'
         let failedRestart = history.restartToUpdate
         var failures: [Int] = []
         var errorAcknowledgements = 0
-        let model = AppModel(history: history)
-        let status = UpdateStatusProbe(model: model)
         driver.onUpdaterErrorPresented = {
             failures.append(($0 as NSError).code)
             model.updateState = .failed($0.localizedDescription)
@@ -220,8 +234,19 @@ probe = <<'SWIFT'
 
         var informational = item
         informational.isInformationOnlyUpdate = true
+        informational.infoURL = URL(string: "https://example.com/update-advisory")!
         driver.showUpdateFound(with: informational, state: .init(stage: .notDownloaded)) { choices.append($0) }
         require(choices == [.install, .dismiss] && history.downloadUpdate == nil, "informational releases must never install or open a dialog")
+        driver.dismissUpdateInstallation()
+        model.productUpdateAvailable = true
+        require(status.title == "查看发布页面", "information-only releases must label their browser action")
+        status.updateStatusAction?()
+        require(NSWorkspace.shared.openedURLs == [informational.infoURL!], "informational releases must keep their inline browser action after dismissal")
+        require(choices == [.install, .dismiss] && model.manualChecks == 1, "informational actions must not install or start another check")
+        driver.showUpdateFound(with: item, state: .init(stage: .notDownloaded)) { _ in }
+        require(history.informationURL == nil, "a normal release must clear the previous information-only link")
+        require(status.title == "下载更新", "normal releases must restore the download label")
+        driver.dismissUpdateInstallation()
         let noHistory = SparkleUserDriver(shouldSuppressUpdaterError: { true }, releaseNotesStore: store)
         noHistory.showUpdateFound(with: item, state: .init(stage: .notDownloaded)) { choices.append($0) }
         require(choices == [.install, .dismiss, .dismiss], "a missing inline host must defer without hanging the update cycle")
@@ -233,15 +258,23 @@ probe = <<'SWIFT'
         require(history.downloadPhase == .ready && terminationRetries == 0, "delayed termination must expose an inline retry")
         let retryTermination = history.restartToUpdate
         retryTermination?()
-        retryTermination?()
-        require(terminationRetries == 1, "the inline retry must request application termination exactly once")
+        require(terminationRetries == 1 && history.downloadPhase == .ready && history.restartToUpdate != nil, "a cancelled termination must keep the inline retry available")
+        history.restartToUpdate?()
+        require(terminationRetries == 2, "termination retries must remain callable for the same pending installation")
         driver.showInstallingUpdate(withApplicationTerminated: false) { terminationRetries += 1 }
+        retryTermination?()
+        require(terminationRetries == 2, "a newer installation must invalidate the previous termination retry")
         let pendingRetry = history.restartToUpdate
         driver.showInstallingUpdate(withApplicationTerminated: true) { terminationRetries += 1 }
         pendingRetry?()
-        require(history.downloadPhase == .extracting && history.restartToUpdate == nil && terminationRetries == 1, "a terminated app must not offer another termination action")
+        require(history.downloadPhase == .extracting && history.restartToUpdate == nil && terminationRetries == 2, "a terminated app must not offer another termination action")
         retryTermination?()
-        require(terminationRetries == 1, "a stale retry must not terminate an already terminated application")
+        require(terminationRetries == 2, "a stale retry must not terminate an already terminated application")
+        driver.showInstallingUpdate(withApplicationTerminated: false) { terminationRetries += 1 }
+        let dismissedRetry = history.restartToUpdate
+        driver.dismissUpdateInstallation()
+        dismissedRetry?()
+        require(terminationRetries == 2 && history.restartToUpdate == nil, "dismissing installation must invalidate its termination retry")
         var installedAcknowledgements = 0
         driver.showReady(toInstallAndRelaunch: { readyChoices.append($0) })
         let completedRestart = history.restartToUpdate

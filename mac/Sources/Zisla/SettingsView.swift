@@ -5036,7 +5036,8 @@ struct SettingsView: View {
         let phase: UpdateProgressCapsule.Phase
         switch history.downloadPhase {
         case .idle:
-            title = checking ? "正在检查更新" : (model.productUpdateAvailable ? "下载更新" : "检查更新")
+            let availableTitle = history.informationURL == nil ? "下载更新" : "查看发布页面"
+            title = checking ? "正在检查更新" : (model.productUpdateAvailable ? availableTitle : "检查更新")
             let hasError: Bool = if case .failed = model.updateState { true } else { false }
             phase = checking ? .working(nil) : (!model.productUpdateAvailable && !hasError ? .completed : .idle)
         case .downloading:
@@ -5054,10 +5055,19 @@ struct SettingsView: View {
             symbol: model.productUpdateAvailable ? "arrow.down" : "arrow.clockwise",
             phase: phase,
             rippleID: history.availableVersion,
-            action: history.downloadPhase == .ready ? history.restartToUpdate : (history.downloadUpdate ?? { model.checkForUpdates(manual: true) }),
+            action: updateStatusAction,
             cancel: history.cancelDownload
         )
         .fixedSize()
+    }
+
+    private var updateStatusAction: (() -> Void)? {
+        let history = model.updateHistory
+        if history.downloadPhase == .ready { return history.restartToUpdate }
+        if let url = history.informationURL {
+            return { NSWorkspace.shared.open(url) }
+        }
+        return history.downloadUpdate ?? { model.checkForUpdates(manual: true) }
     }
 
     private var updateStatusText: String {
