@@ -20,6 +20,8 @@ Ejecuta `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` para simular una descarga 
 
 ## Ventana
 
+Una nueva conexión de auriculares sustituye cualquier aviso de conexión pendiente. El mismo aviso no ocupa las dos cápsulas laterales.
+
 La isla principal mantiene un único `.borderless + .nonactivatingPanel`:
 
 - Usa nivel `.statusBar` y no cubre pantalla bloqueada ni menú del sistema.

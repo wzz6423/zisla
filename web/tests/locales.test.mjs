@@ -955,6 +955,63 @@ test('per-display modes are authored and rendered in every locale', () => {
   assert.match(english.faq.items.multiDisplay.answer, /With one screen.*hidden.*reconnecting restores/);
 });
 
+test('a new headphone connection replaces the pending alert in every locale', () => {
+  const featureCopy = new Map([
+    ['en', 'New headphone connections replace old alerts'],
+    ['zh-Hans', '耳机重连替换旧提醒'],
+    ['zh-Hant', '耳機重新連線時取代舊提醒'],
+    ['ja', '再接続時は古い通知を置き換え'],
+    ['ko', '새 연결 알림이 이전 알림을 대체'],
+    ['fr', 'Une nouvelle connexion remplace l’ancien avis'],
+    ['de', 'Neue Verbindung ersetzt den alten Hinweis'],
+    ['es', 'La nueva conexión sustituye el aviso anterior'],
+    ['pt-BR', 'Nova conexão substitui o aviso anterior'],
+    ['it', 'La nuova connessione sostituisce il vecchio avviso'],
+    ['nl', 'Nieuwe verbinding vervangt de vorige melding'],
+    ['ru', 'Новое подключение заменяет старое уведомление'],
+    ['ar', 'يستبدل الاتصال الجديد الإشعار السابق'],
+    ['th', 'การเชื่อมต่อใหม่แทนที่การแจ้งเตือนก่อนหน้า'],
+    ['id', 'Koneksi baru menggantikan pemberitahuan lama'],
+    ['vi', 'Kết nối mới thay thế thông báo cũ'],
+    ['tr', 'Yeni bağlantı önceki bildirimi değiştirir'],
+  ]);
+  const architectureCopy = new Map([
+    ['en', 'A new headphone connection replaces any pending connection notice'],
+    ['zh-Hans', '新耳机连接会替换尚未收回的耳机提醒'],
+    ['zh-Hant', '新的耳機連線會取代尚未收回的耳機提醒'],
+    ['ja', '新しいヘッドホン接続は、表示中の接続通知を置き換えます'],
+    ['ko', '새 헤드폰 연결 알림은 대기 중인 이전 알림을 대체합니다'],
+    ['fr', 'Une nouvelle connexion de casque remplace toute notification de connexion en attente'],
+    ['de', 'Eine neue Kopfhörerverbindung ersetzt eine noch angezeigte Verbindungsmeldung'],
+    ['es', 'Una nueva conexión de auriculares sustituye cualquier aviso de conexión pendiente'],
+    ['pt-BR', 'Uma nova conexão de fones substitui qualquer aviso de conexão ainda visível'],
+    ['it', 'Una nuova connessione delle cuffie sostituisce ogni avviso di connessione ancora in attesa'],
+    ['nl', 'Een nieuwe koptelefoonverbinding vervangt een nog zichtbare verbindingsmelding'],
+    ['ru', 'Новое подключение наушников заменяет ожидающее уведомление о подключении'],
+    ['ar', 'يستبدل إشعار اتصال سماعة الرأس الجديد أي إشعار اتصال معلّق'],
+    ['th', 'การเชื่อมต่อหูฟังครั้งใหม่จะแทนที่ข้อความแจ้งการเชื่อมต่อที่ยังแสดงอยู่'],
+    ['id', 'Koneksi headphone baru menggantikan pemberitahuan koneksi yang masih menunggu'],
+    ['vi', 'Kết nối tai nghe mới thay thế thông báo kết nối đang chờ'],
+    ['tr', 'Yeni bir kulaklık bağlantısı bekleyen önceki bağlantı bildirimini değiştirir'],
+  ]);
+
+  assert.equal(siteLocales.length, 17);
+  for (const locale of siteLocales) {
+    const content = site.getSiteContent(locale);
+    const detail = authoredCatalogs.get(locale)?.extensions?.features?.floatingIsland?.detail;
+    assert.equal(typeof detail, 'string', `${locale}: authors the headphone notice behavior`);
+    assert.ok(detail.includes(featureCopy.get(locale)), `${locale}: translates the replacement behavior`);
+    assert.equal(detail, content.extensions.features.floatingIsland.detail, `${locale}: has no English fallback`);
+    assert.ok(renderInMemory(locale).html.includes(escapedText(detail)), `${locale}: renders the feature detail`);
+
+    const architecturePath = locale === 'en' ? '../../mac/Docs/architecture.md'
+      : locale === 'zh-Hans' ? '../../mac/Docs/architecture.zh-CN.md'
+        : `../../docs/locales/${locale}/mac/Docs/architecture.md`;
+    const architecture = readFileSync(new URL(architecturePath, import.meta.url), 'utf8');
+    assert.ok(architecture.includes(architectureCopy.get(locale)), `${locale}: documents the replacement behavior`);
+  }
+});
+
 test('island feedback guidance is translated and matches the native guides', () => {
   for (const locale of siteLocales) {
     const note = authoredCatalogs.get(locale).help.preferences.find((text) => text.includes('Force Touch'));

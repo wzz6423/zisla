@@ -20,6 +20,8 @@ Jalankan `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` untuk menyimulasikan undu
 
 ## Jendela
 
+Koneksi headphone baru menggantikan pemberitahuan koneksi yang masih menunggu. Pemberitahuan yang sama tidak menempati kedua kapsul samping.
+
 Pulau utama mempertahankan satu `.borderless + .nonactivatingPanel`:
 
 - Memakai level `.statusBar` tanpa menutupi layar terkunci atau menu sistem.

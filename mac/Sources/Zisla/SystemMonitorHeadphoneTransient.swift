@@ -36,6 +36,7 @@ struct SystemMonitorHeadphoneTransient: Equatable {
             return
         }
         guard settings.sideNoticesEnabled, let connection else { return }
+        queue.removeAll(withIDPrefix: "headphone-connection-")
         queue.enqueue(
             IslandNotice(
                 id: "headphone-connection-\(connection.id.uuidString)",

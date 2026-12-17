@@ -20,6 +20,8 @@ Chạy `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` để xem trước quá tr�
 
 ## Cửa sổ
 
+Kết nối tai nghe mới thay thế thông báo kết nối đang chờ. Một thông báo không chiếm cả hai viên nang hai bên.
+
 Đảo chính giữ một `.borderless + .nonactivatingPanel`:
 
 - Dùng mức `.statusBar` không che màn khóa hoặc menu hệ thống.

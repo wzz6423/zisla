@@ -20,6 +20,8 @@ Hata ayıklama derlemelerinde `ZISLA_DEBUG_COLLAPSED_BUBBLES=1 make run` yapay A
 
 ## Pencere
 
+Yeni bir kulaklık bağlantısı bekleyen önceki bağlantı bildirimini değiştirir. Aynı bildirim iki yan kapsülü birden kullanmaz.
+
 Ana ada tek bir `.borderless + .nonactivatingPanel` kullanır:
 
 - `.statusBar` düzeyindedir ve sistem kilit ekranını ya da sistem menüsünü örtmez.

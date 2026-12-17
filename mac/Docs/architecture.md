@@ -20,6 +20,8 @@ Run `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` to preview a simulated downloa
 
 ## Window
 
+A new headphone connection replaces any pending connection notice, so it cannot occupy both side capsules.
+
 The main island keeps one `.borderless + .nonactivatingPanel`:
 
 - It uses the `.statusBar` level and does not cover the system lock screen or system menu.

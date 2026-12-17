@@ -20,6 +20,8 @@
 
 ## 視窗
 
+新的耳機連線會取代尚未收回的耳機提醒，不會同時佔用兩側膠囊。
+
 主島只保留一個 `.borderless + .nonactivatingPanel`：
 
 - `.statusBar` 層級，不覆蓋系統鎖屏和系統菜單。
