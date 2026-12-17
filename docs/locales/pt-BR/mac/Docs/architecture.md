@@ -20,6 +20,8 @@ Execute `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` para simular um download n
 
 ## Janela
 
+Uma nova conexão de fones substitui qualquer aviso de conexão ainda visível. O mesmo aviso não ocupa as duas cápsulas laterais.
+
 A ilha principal mantém um `.borderless + .nonactivatingPanel`:
 
 - Usa o nível `.statusBar` e não cobre a tela bloqueada nem o menu do sistema.

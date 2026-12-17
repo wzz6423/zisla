@@ -20,6 +20,8 @@ Exécutez `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` pour simuler un téléch
 
 ## Fenêtre
 
+Une nouvelle connexion de casque remplace toute notification de connexion en attente. Une même notification n’occupe pas les deux capsules latérales.
+
 L'îlot principal conserve un seul `.borderless + .nonactivatingPanel` :
 
 - Il utilise le niveau `.statusBar` et ne recouvre ni l'écran verrouillé ni le menu système.

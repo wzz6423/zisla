@@ -20,6 +20,8 @@ Mit `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` lässt sich ein Download im No
 
 ## Fenster
 
+Eine neue Kopfhörerverbindung ersetzt eine noch angezeigte Verbindungsmeldung. Dieselbe Meldung belegt nicht beide Seitenkapseln.
+
 Die Hauptinsel behält ein einziges `.borderless + .nonactivatingPanel`:
 
 - Es nutzt die Ebene `.statusBar` und überdeckt weder Systemsperrbildschirm noch Systemmenü.

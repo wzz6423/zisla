@@ -60,6 +60,30 @@ struct SystemMonitorHeadphoneTransientTests {
         #expect(queue.left.isEmpty && queue.right.isEmpty)
     }
 
+    @Test @MainActor
+    func aNewHeadphoneConnectionReplacesThePreviousNoticeInsteadOfFillingBothBubbles() throws {
+        let queue = SideNoticeQueue()
+        defer { queue.removeAll() }
+        var settings = FeatureSettings.default
+        settings.collapsedIslandBubblesEnabled = true
+        settings.islandLayoutStyle = .notch
+        let unrelated = IslandNotice(id: "media-active-fixture", title: "Music", side: .left)
+        queue.enqueue(unrelated, expiresAfter: nil)
+        let firstID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
+        let latestID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000002"))
+        let first = Self.connection(id: firstID)
+        let latest = Self.connection(id: latestID)
+
+        SystemMonitorHeadphoneTransient.updateConnectionNotices(settings: settings, queue: queue, connection: first)
+        SystemMonitorHeadphoneTransient.updateConnectionNotices(settings: settings, queue: queue, connection: latest)
+
+        let headphoneNotices = (queue.left + queue.right).filter { $0.style == .headphone }
+        let bubbles = CollapsedIslandBubbles(notices: queue.left + queue.right, settings: settings)
+        #expect(headphoneNotices.map(\.id) == ["headphone-connection-\(latest.id.uuidString)"])
+        #expect(queue.left.contains(where: { $0.id == unrelated.id }))
+        #expect(bubbles.items.map(\.side) == [.right])
+    }
+
     @Test
     func startsEmptyAndOnlyNewBluetoothHeadphoneEventsAreShown() {
         var state = SystemMonitorHeadphoneTransient()
@@ -107,7 +131,9 @@ struct SystemMonitorHeadphoneTransientTests {
         }
     }
 
-    private static func connection(name: String = "AirPods Pro", bluetooth: Bool = true) -> HeadphoneConnection {
-        HeadphoneConnection(device: AudioOutputDevice(id: 1, name: name, isBluetoothAudio: bluetooth), battery: nil, productID: 0x200E)
+    private static func connection(
+        id: UUID = UUID(), name: String = "AirPods Pro", bluetooth: Bool = true
+    ) -> HeadphoneConnection {
+        HeadphoneConnection(id: id, device: AudioOutputDevice(id: 1, name: name, isBluetoothAudio: bluetooth), battery: nil, productID: 0x200E)
     }
 }

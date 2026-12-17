@@ -20,6 +20,8 @@ Voer `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` uit om een download te simule
 
 ## Venster
 
+Een nieuwe koptelefoonverbinding vervangt een nog zichtbare verbindingsmelding. Dezelfde melding bezet niet beide zijcapsules.
+
 Het hoofdeiland heeft één `.borderless + .nonactivatingPanel`:
 
 - Gebruikt het niveau `.statusBar` en bedekt geen toegangsscherm of systeemmenu.

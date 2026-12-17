@@ -14,6 +14,12 @@
 
 **已修复：** `OverlayCoordinator` 与 [`SideNoticePresenter`](../mac/Sources/Zisla/SideNoticePresenter.swift) 使用 workspace 的通知中心；[`IslandPanel`](../mac/Sources/ZislaKit/IslandPanel.swift) 的 `PresentationPlan.refront` 区分尺寸不变但需要重新前置的情形。排查时分别验证事件送达和窗口是否前置，不要先改 `collectionBehavior`。
 
+## zisla-headphone-connection-notice-deduplication
+
+**根因：** 每个耳机连接事件生成新 UUID；旧提醒在队列中的有效期为 3 秒。开启双胶囊浮岛时，两条连接提醒会按左右侧分别显示。
+
+**已修复：** [`SystemMonitorHeadphoneTransient`](../mac/Sources/Zisla/SystemMonitorHeadphoneTransient.swift) 在加入新提醒前清除 `headphone-connection-` 项，再保留最新连接提醒。清理只匹配此类 ID，因此不会移除媒体等无关提醒。离线回归覆盖重复事件和无关项保留。
+
 ## zisla-nonactivating-panel-focus-glass
 
 **2026-09 实测。** 在应用自有 `NSPanel` 子类用 `_hasActiveAppearance` 可使非 key 窗口保留完整 Liquid Glass 外观，而不必激活应用。该 selector 不是稳定公开 API，换 SDK 或系统版本后需复核。

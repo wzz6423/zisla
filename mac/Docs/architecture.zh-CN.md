@@ -20,6 +20,8 @@
 
 ## 窗口
 
+新耳机连接会替换尚未收回的耳机提醒，不会同时占用两侧胶囊。
+
 主岛只保留一个 `.borderless + .nonactivatingPanel`：
 
 - `.statusBar` 层级，不覆盖系统锁屏和系统菜单。

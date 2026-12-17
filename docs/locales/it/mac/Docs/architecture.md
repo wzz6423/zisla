@@ -20,6 +20,8 @@ Esegui `ZISLA_DEBUG_DOWNLOAD_PROGRESS=1 make update` per simulare un download in
 
 ## Finestra
 
+Una nuova connessione delle cuffie sostituisce ogni avviso di connessione ancora in attesa. Lo stesso avviso non occupa entrambe le capsule laterali.
+
 L'isola principale mantiene un solo pannello `.borderless + .nonactivatingPanel`:
 
 - Usa il livello `.statusBar` e non copre il blocco schermo o i menu di sistema.
