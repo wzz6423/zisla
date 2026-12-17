@@ -132,13 +132,15 @@ struct AIAccountBalanceCredentials: Sendable {
             }
             guard let root = try json(directory("GROK_HOME", fallback: ".grok").appendingPathComponent("auth.json")) else { return nil }
             let entries = root.sorted { $0.key < $1.key }.compactMap { key, value -> (String, [String: Any])? in
-                guard let value = value as? [String: Any], let token = value["key"] as? String, !token.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+                guard let value = value as? [String: Any], value["key"] != nil else { return nil }
                 return (key, value)
             }
             guard let entry = (entries.first { $0.0.hasPrefix("https://auth.x.ai::") }
                 ?? entries.first { $0.0 == "https://accounts.x.ai/sign-in" || $0.0.contains("/sign-in") }
-                ?? entries.first)?.1,
-                let rawToken = entry["key"] as? String else { throw AIAccountBalanceError.invalidCredentials }
+                ?? entries.first)?.1 else { return nil }
+            guard let rawToken = entry["key"] as? String, !rawToken.trimmingCharacters(in: .whitespaces).isEmpty else {
+                throw AIAccountBalanceError.invalidCredentials
+            }
             return try grokCredential(
                 token: rawToken.trimmingCharacters(in: .whitespaces),
                 accountID: entry["user_id"] as? String,

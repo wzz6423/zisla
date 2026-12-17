@@ -444,7 +444,7 @@ export const zhHans: SiteContent = {
         "entry": "设置 → AI；灵动岛 → AI 监控。",
         "steps": [
           "「设置 → AI → 活动与用量监控」只列出已检测的 agent，仅读取其已有本机路径。供应商开关控制对应的活动与 token 用量采集，账户额度监控独立设置。关闭 AI 监控后停止后台工作。",
-          "没有可用登录凭据时，额度开关保持关闭。安装应用或 CLI 后才能开启监控。可先保存网站 Cookie，再开启对应额度开关。Antigravity 的 Gemini 与 Claude/GPT 分别监控和展示。Gemini App 可使用 gemini.google.com/usage 中任意待监控 Google 账号的 Cookie；Gemini CLI 独立设置。 Delta 与 Zed 共用托管模型预算。在「Zed / Delta」中保存同一账号在 dashboard.zed.dev 的 Cookie。保存新 Cookie 会替换原有 Cookie，Zed 和 Delta 都会监控新账号。 关闭额度监控后，设置仍显示检测到的登录状态。启用「设置 → 网络」中的代理后，GPT 和 Codex 使用该代理查询额度。Cursor 显示为 Grok Build，原有设置继续生效。",
+          "即使没有额度查询凭据，额度开关仍可设置；供应商状态会说明登录或计费要求。安装应用或 CLI 后才能开启监控。可先保存网站 Cookie，再开启对应额度开关。Antigravity 的 Gemini 与 Claude/GPT 分别监控和展示。Gemini App 可使用 gemini.google.com/usage 中任意待监控 Google 账号的 Cookie；Gemini CLI 独立设置。 Delta 与 Zed 共用托管模型预算。在「Zed / Delta」中保存同一账号在 dashboard.zed.dev 的 Cookie。保存新 Cookie 会替换原有 Cookie，Zed 和 Delta 都会监控新账号。 关闭额度监控后，设置仍显示检测到的登录状态。启用「设置 → 网络」中的代理后，GPT 和 Codex 使用该代理查询额度。Cursor 显示为 Grok Build，原有设置继续生效。",
           "查看采样/重置时间和低额度提醒，浏览用量历史或导出 .xlsx。 Qoder 的「国际区」和「中国区」在同一行，可以分别勾选。每个网站的凭据标题、输入框和操作按钮保持单行。滚动时，展开的条目在顶部略微缩小，在底部略微放大。开启「减少动态效果」后，条目保持原大小。",
           "AI 监控显示运行中的 Rakazo 桌面版机器人。即使桌面应用已关闭，Zisla 也会从本机原生安装导入已记录的 token 用量，归入 Pi。Grok Build 从 ~/.grok/sessions 导入已完成轮次。两者保留原日期和模型，重复扫描不重复计数。",
           "通过 zislactl 推送的状态卡片会直接显示在灵动岛的「首页」，并可附带快捷操作。使用 card-update 更新同一 ID 的卡片，使用 card-list 列出有效卡片，使用 card-remove 移除卡片。卡片会持续显示，到期或移除时消失。",

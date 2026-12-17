@@ -1947,12 +1947,12 @@ struct SettingsView: View {
                                 AIAccountBalanceProviderStatus(monitor: model.aiMonitor, provider: provider,
                                                                language: model.languageStore.language)
                             }
-                            Toggle(AppLocalization.text("监控额度"), isOn: balanceProviderBinding(provider, monitored: true))
-                                .toggleStyle(.switch).fixedSize()
-                                .disabled(!aiMonitor.canQueryAccountBalance(provider))
-                            Toggle(AppLocalization.text("展示额度"), isOn: balanceProviderBinding(provider, monitored: false))
-                                .toggleStyle(.switch).fixedSize()
-                                .disabled(!aiMonitor.canQueryAccountBalance(provider))
+                            if AIAccountBalanceCatalog.supportsBalanceQuery(provider) {
+                                Toggle(AppLocalization.text("监控额度"), isOn: Self.balanceProviderBinding(provider, monitored: true, settings: $settingsStore.settings))
+                                    .toggleStyle(.switch).fixedSize()
+                                Toggle(AppLocalization.text("展示额度"), isOn: Self.balanceProviderBinding(provider, monitored: false, settings: $settingsStore.settings))
+                                    .toggleStyle(.switch).fixedSize()
+                            }
                         }
                         .settingsScrollTopRecede()
                         if provider == .coder {
@@ -1964,16 +1964,12 @@ struct SettingsView: View {
                                     AIAccountBalanceProviderStatus(monitor: model.aiMonitor, provider: .antigravity,
                                                                    language: model.languageStore.language, antigravityGroup: group)
                                     Toggle(AppLocalization.text("监控额度"), isOn: Self.antigravityGroupBinding(group, monitored: true,
-                                                                                                            settings: $settingsStore.settings,
-                                                                                                            isAvailable: aiMonitor.canQueryAccountBalance(.antigravity)))
+                                                                                                            settings: $settingsStore.settings))
                                         .toggleStyle(.switch).fixedSize()
                                     Toggle(AppLocalization.text("展示额度"), isOn: Self.antigravityGroupBinding(group, monitored: false,
-                                                                                                            settings: $settingsStore.settings,
-                                                                                                            isAvailable: aiMonitor.canQueryAccountBalance(.antigravity)))
+                                                                                                            settings: $settingsStore.settings))
                                         .toggleStyle(.switch).fixedSize()
                                 }
-                                .disabled(!settingsStore.settings.aiAccountBalanceMonitoredProviders.contains(.antigravity))
-                                .disabled(!aiMonitor.canQueryAccountBalance(.antigravity))
                                 .padding(.leading, 16)
                                 .settingsScrollTopRecede()
                             }
@@ -1984,16 +1980,12 @@ struct SettingsView: View {
                                     AIAccountBalanceProviderStatus(monitor: model.aiMonitor, provider: .gemini,
                                                                    language: model.languageStore.language, geminiSource: source)
                                     Toggle(AppLocalization.text("监控额度"), isOn: Self.geminiSourceBinding(source, monitored: true,
-                                                                                                        settings: $settingsStore.settings,
-                                                                                                        isAvailable: aiMonitor.canQueryAccountBalance(.gemini, geminiSource: source)))
+                                                                                                        settings: $settingsStore.settings))
                                         .toggleStyle(.switch).fixedSize()
                                     Toggle(AppLocalization.text("展示额度"), isOn: Self.geminiSourceBinding(source, monitored: false,
-                                                                                                        settings: $settingsStore.settings,
-                                                                                                        isAvailable: aiMonitor.canQueryAccountBalance(.gemini, geminiSource: source)))
+                                                                                                        settings: $settingsStore.settings))
                                         .toggleStyle(.switch).fixedSize()
                                 }
-                                .disabled(!settingsStore.settings.aiAccountBalanceMonitoredProviders.contains(.gemini))
-                                .disabled(!aiMonitor.canQueryAccountBalance(.gemini, geminiSource: source))
                                 .padding(.leading, 16)
                                 .settingsScrollTopRecede()
                             }
@@ -2034,13 +2026,6 @@ struct SettingsView: View {
         }
         .task(id: settingsStore.settings.aiProgressEnabled) {
             if settingsStore.settings.aiProgressEnabled { await aiMonitor.refreshAccountBalanceCredentials() }
-        }
-        .onChange(of: aiMonitor.accountBalanceCredentialStatuses) { _, credentials in
-            Self.reconcileBalanceProviders(
-                settings: $settingsStore.settings,
-                installedProviders: aiMonitor.availableProviders,
-                credentials: credentials
-            )
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             aiMonitor.refreshAvailableProviders()
@@ -4059,67 +4044,27 @@ struct SettingsView: View {
         .help(featureSettingsJumpHelp(for: destination))
     }
 
-    /// Keeps monitoring independent of display selection so hiding a row does not silently disable its alerts.
-    private func balanceProviderBinding(_ provider: AIProvider, monitored: Bool) -> Binding<Bool> {
-        Self.balanceProviderBinding(provider, monitored: monitored, settings: $settingsStore.settings,
-                                    isAvailable: aiMonitor.canQueryAccountBalance(provider))
-    }
-
-    static func reconcileBalanceProviders(
-        settings: Binding<FeatureSettings>, installedProviders: Set<AIProvider>, credentials: [AIAccountBalance]
-    ) {
-        let blockedStatuses: Set<AIAccountBalanceStatus> = [
-            .notSignedIn, .credentialsUnavailable, .credentialsExpired, .additionalCredentialsRequired, .queryUnsupported,
-        ]
-        let blocked = credentials.filter { blockedStatuses.contains($0.status) }
-        // A single unavailable region or source must not switch off its siblings.
-        let blockedProviders = Set(blocked.flatMap(\.providers)).subtracting(
-            credentials.filter { !blockedStatuses.contains($0.status) }.flatMap(\.providers)
-        )
-        let eligible = installedProviders.subtracting(blockedProviders)
-        var next = settings.wrappedValue
-        next.aiAccountBalanceMonitoredProviders.formIntersection(eligible)
-        next.aiAccountBalanceDisplayedProviders.formIntersection(eligible)
-        next.aiAccountBalanceQoderRegions.subtract(blocked.compactMap(\.qoderRegion))
-        let groups = blocked.filter { $0.providers.contains(.antigravity) }
-            .compactMap { $0.quotaGroup.flatMap(AIAccountBalanceAntigravityGroup.init(rawValue:)) }
-        next.aiAccountBalanceMonitoredAntigravityGroups.subtract(groups)
-        next.aiAccountBalanceDisplayedAntigravityGroups.subtract(groups)
-        let sources = blocked.filter { $0.providers.contains(.gemini) }
-            .compactMap { $0.quotaGroup.flatMap(AIAccountBalanceGeminiSource.init(rawValue:)) }
-        next.aiAccountBalanceMonitoredGeminiSources.subtract(sources)
-        next.aiAccountBalanceDisplayedGeminiSources.subtract(sources)
-        if next != settings.wrappedValue { settings.wrappedValue = next }
-    }
-
-    static func balanceProviderBinding(_ provider: AIProvider, monitored: Bool, settings: Binding<FeatureSettings>,
-                                       isAvailable: Bool) -> Binding<Bool> {
-        Binding(get: {
-            let settings = settings.wrappedValue
-            return isAvailable && (monitored ? settings.aiAccountBalanceMonitoredProviders : settings.aiAccountBalanceDisplayedProviders).contains(provider)
-        }, set: { enabled in
-            guard !enabled || isAvailable else { return }
-            let path: WritableKeyPath<FeatureSettings, Set<AIProvider>> = monitored
-                ? \.aiAccountBalanceMonitoredProviders : \.aiAccountBalanceDisplayedProviders
+    /// Monitoring and displaying quota are independent user choices.
+    static func balanceProviderBinding(_ provider: AIProvider, monitored: Bool, settings: Binding<FeatureSettings>) -> Binding<Bool> {
+        let path: WritableKeyPath<FeatureSettings, Set<AIProvider>> = monitored
+            ? \.aiAccountBalanceMonitoredProviders : \.aiAccountBalanceDisplayedProviders
+        return Binding(get: { settings.wrappedValue[keyPath: path].contains(provider) }, set: { enabled in
             if enabled { settings.wrappedValue[keyPath: path].insert(provider) }
             else { settings.wrappedValue[keyPath: path].remove(provider) }
         })
     }
 
     static func qoderRegionRow(settings: Binding<FeatureSettings>, monitor: AIStateMonitor, language: AppLanguage) -> some View {
-        let monitored = settings.wrappedValue.aiAccountBalanceMonitoredProviders.contains(.coder)
-        return HStack(spacing: 16) {
+        HStack(spacing: 16) {
             ForEach(AIAccountBalanceQoderRegion.allCases, id: \.self) { region in
-                let available = monitor.canQueryAccountBalance(.coder, qoderRegion: region)
-                Toggle(isOn: qoderRegionBinding(region, settings: settings, isAvailable: available)) {
-                    if monitored && settings.wrappedValue.aiAccountBalanceQoderRegions.contains(region) {
+                Toggle(isOn: qoderRegionBinding(region, settings: settings)) {
+                    if settings.wrappedValue.aiAccountBalanceQoderRegions.contains(region) {
                         AIAccountBalanceProviderStatus(monitor: monitor, provider: .coder, language: language, qoderRegion: region)
                     } else {
                         AppLocalizedText(region.title)
                     }
                 }
                 .toggleStyle(GlassCheckboxStyle())
-                .disabled(!monitored || !available)
             }
         }
         .fitsSingleLine()
@@ -4127,32 +4072,28 @@ struct SettingsView: View {
         .settingsScrollTopRecede(anchor: .leading)
     }
 
-    static func qoderRegionBinding(_ region: AIAccountBalanceQoderRegion, settings: Binding<FeatureSettings>,
-                                   isAvailable: Bool = true) -> Binding<Bool> {
-        Binding(get: { isAvailable && settings.wrappedValue.aiAccountBalanceQoderRegions.contains(region) }, set: { selected in
-            guard !selected || isAvailable else { return }
+    static func qoderRegionBinding(_ region: AIAccountBalanceQoderRegion, settings: Binding<FeatureSettings>) -> Binding<Bool> {
+        Binding(get: { settings.wrappedValue.aiAccountBalanceQoderRegions.contains(region) }, set: { selected in
             if selected { settings.wrappedValue.aiAccountBalanceQoderRegions.insert(region) }
             else { settings.wrappedValue.aiAccountBalanceQoderRegions.remove(region) }
         })
     }
 
     static func antigravityGroupBinding(_ group: AIAccountBalanceAntigravityGroup, monitored: Bool,
-                                        settings: Binding<FeatureSettings>, isAvailable: Bool = true) -> Binding<Bool> {
+                                        settings: Binding<FeatureSettings>) -> Binding<Bool> {
         let path: WritableKeyPath<FeatureSettings, Set<AIAccountBalanceAntigravityGroup>> = monitored
             ? \.aiAccountBalanceMonitoredAntigravityGroups : \.aiAccountBalanceDisplayedAntigravityGroups
-        return Binding(get: { isAvailable && settings.wrappedValue[keyPath: path].contains(group) }, set: { selected in
-            guard !selected || isAvailable else { return }
+        return Binding(get: { settings.wrappedValue[keyPath: path].contains(group) }, set: { selected in
             if selected { settings.wrappedValue[keyPath: path].insert(group) }
             else { settings.wrappedValue[keyPath: path].remove(group) }
         })
     }
 
     static func geminiSourceBinding(_ source: AIAccountBalanceGeminiSource, monitored: Bool,
-                                    settings: Binding<FeatureSettings>, isAvailable: Bool = true) -> Binding<Bool> {
+                                    settings: Binding<FeatureSettings>) -> Binding<Bool> {
         let path: WritableKeyPath<FeatureSettings, Set<AIAccountBalanceGeminiSource>> = monitored
             ? \.aiAccountBalanceMonitoredGeminiSources : \.aiAccountBalanceDisplayedGeminiSources
-        return Binding(get: { isAvailable && settings.wrappedValue[keyPath: path].contains(source) }, set: { selected in
-            guard !selected || isAvailable else { return }
+        return Binding(get: { settings.wrappedValue[keyPath: path].contains(source) }, set: { selected in
             if selected { settings.wrappedValue[keyPath: path].insert(source) }
             else { settings.wrappedValue[keyPath: path].remove(source) }
         })

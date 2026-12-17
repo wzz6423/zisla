@@ -342,6 +342,8 @@ struct AIAccountBalanceServiceTests {
         #expect(try await service.accountBalances(for: []).isEmpty)
         let unsupported = try await service.accountBalances(for: [.qwen, .pi, .doubao, .harness, .orca])
         #expect(unsupported.count == 5 && unsupported.allSatisfy { $0.status == .queryUnsupported || $0.status == .connectedAccount })
+        #expect(!AIAccountBalanceCatalog.supportsBalanceQuery(.pi) && !AIAccountBalanceCatalog.supportsBalanceQuery(.harness))
+        #expect(AIAccountBalanceCatalog.supportsBalanceQuery(.delta) && AIAccountBalanceCatalog.supportsBalanceQuery(.cursor))
         #expect(BalanceURLProtocol.requests.isEmpty)
         #if DEBUG
             for raw in ["claude:0:70,gpt:10", "claude:nan", "codex:101", "claude:10,claude:20", "codex:10,gpt:20"] {
@@ -354,6 +356,27 @@ struct AIAccountBalanceServiceTests {
         #endif
         let missing = try await makeService(credentials: { _, _, _ in nil }).accountBalances(for: [.claude, .coder])
         #expect(missing.map(\.status) == [.notSignedIn, .additionalCredentialsRequired])
+        #expect(BalanceURLProtocol.requests.isEmpty)
+    }
+
+    @Test func recoveredCredentialsCanBeQueriedWithoutChangingTheirSavedMonitoringSelection() async throws {
+        BalanceURLProtocol.configure(["/backend-api/wham/usage": [
+            .json(#"{"rate_limit":{"primary_window":{"used_percent":61,"limit_window_seconds":18000}}}"#),
+        ]])
+        let monitored: Set<AIProvider> = [.gpt, .cursor, .delta]
+        let displayed: Set<AIProvider> = [.gpt, .cursor, .delta]
+        let recovered = try await makeService().accountBalances(for: monitored)
+        let visible = AIAccountBalanceCatalog.displayedBalances(recovered, monitoredProviders: monitored, displayedProviders: displayed)
+        #expect(recovered.first { $0.providers == [.gpt] }?.windows.first?.remainingPercent == 39)
+        #expect(visible.count == 1 && visible.first?.providers == [.gpt])
+        #expect(monitored == [.gpt, .cursor, .delta] && displayed == [.gpt, .cursor, .delta])
+    }
+
+    @Test(arguments: [AIProvider.pi, .harness, .orca])
+    func connectedBillingProvidersKeepTheirBillingStatusAfterAQuotaRequest(provider: AIProvider) async throws {
+        BalanceURLProtocol.configure([:])
+        let row = try #require(try await makeService().accountBalances(for: [provider]).first)
+        #expect(row.status == .connectedAccount && row.detailKey == nil && row.windows.isEmpty)
         #expect(BalanceURLProtocol.requests.isEmpty)
     }
 

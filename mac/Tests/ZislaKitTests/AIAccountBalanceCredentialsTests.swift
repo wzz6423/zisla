@@ -10,6 +10,14 @@ import Testing
 struct AIAccountBalanceCredentialsTests {
     let now = Date(timeIntervalSince1970: 1_910_000_000)
 
+    @Test func emptyGrokLoginStoreRepresentsAnAbsentSession() throws {
+        var source = makeSource()
+        source.fileRead = { $0.path == "/fixture/.grok/auth.json" ? Data("{}".utf8) : nil }
+        #expect(try source.load(for: .grok, at: now) == nil)
+        source.fileRead = { _ in Data(#"{"https://auth.x.ai::fixture":{"key":false}}"#.utf8) }
+        #expect(throws: AIAccountBalanceError.invalidCredentials) { try source.load(for: .grok, at: now) }
+    }
+
     @Test(arguments: [AIProvider.codex, .gpt], ["explicit", "id-nested", "id-flat", "access-nested", "access-flat", "absent"])
     func openAIAccountIdentitySurvivesMissingStoredAccountID(provider: AIProvider, location: String) throws {
         var access: [String: Any] = ["exp": 2_000_000_000]

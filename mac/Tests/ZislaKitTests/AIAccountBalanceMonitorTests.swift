@@ -7,6 +7,49 @@ import Testing
 
 @MainActor
 struct AIAccountBalanceMonitorTests {
+    @Test func availableCredentialsRetrySelectedQuotaBeforeItsNextPoll() async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let detector = BalanceDetectorGate()
+        let monitor = AIStateMonitor(directoryURL: root, activityDetectors: [], accountBalanceDetector: detector,
+                                     accountBalanceNotificationCenter: NotificationCenter(), detectorRefreshInterval: 3_600,
+                                     usageRefreshInterval: 3_600, availableProviders: [.gpt, .gemini])
+        defer { monitor.stop() }
+        let expired = AIAccountBalance(id: "gpt", providers: [.gpt], status: .credentialsExpired)
+        let alternate = AIAccountBalance(id: "gemini-app", providers: [.gemini], status: .available, quotaGroup: "app")
+        let missing = AIAccountBalance(id: "gemini-cli", providers: [.gemini], status: .notSignedIn, quotaGroup: "cli")
+        await detector.setCredentialRows([expired, missing, alternate])
+        await monitor.refreshAccountBalanceCredentials()
+        monitor.configureAccountBalanceProviders([.gpt, .gemini], geminiSources: [.cli])
+        monitor.start()
+        try #require(await waitFor { await detector.calls.count == 1 })
+        await detector.release(0, result: .success([expired, missing]))
+        try #require(await waitFor { monitor.accountBalances == [expired, missing] })
+
+        await detector.setCredentialRows([expired, missing, alternate])
+        await monitor.refreshAccountBalanceCredentials()
+        #expect(!monitor.isRefreshingAccountBalances)
+        #expect(await detector.calls.count == 1)
+
+        let recovered = balance(.gpt, percent: 74)
+        await detector.setCredentialRows([recovered, missing, alternate])
+        await monitor.refreshAccountBalanceCredentials()
+        try #require(await waitFor { await detector.calls.count == 2 })
+        await monitor.refreshAccountBalanceCredentials()
+        #expect(await detector.calls.count == 2)
+        await detector.release(1, result: .success([recovered]))
+        try #require(await waitFor {
+            monitor.accountBalances.first?.providers == [.gpt]
+                && monitor.accountBalances.first?.windows.first?.remainingPercent == 74
+                && monitor.accountBalances.count == 1
+        })
+
+        monitor.configureAccountBalanceProviders([])
+        await monitor.refreshAccountBalanceCredentials()
+        #expect(monitor.accountBalances.isEmpty && !monitor.isRefreshingAccountBalances)
+        #expect(await detector.calls.count == 2)
+    }
+
     @Test func unavailableProvidersSkipQuotaAndInstallationChangesCancelOldQueries() async throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -503,9 +546,12 @@ private actor ImmediateBalanceDetector: AIAccountBalanceDetecting {
 private actor BalanceDetectorGate: AIAccountBalanceDetecting {
     struct Call: Sendable { var providers: Set<AIProvider>; var regions: Set<AIAccountBalanceQoderRegion> }
     private var continuations: [Int: CheckedContinuation<[AIAccountBalance], Error>] = [:]
+    private var credentialRows: [AIAccountBalance] = []
     private(set) var calls: [Call] = []
     private(set) var cancelled: Set<Int> = []
     private(set) var completed: Set<Int> = []
+    func setCredentialRows(_ rows: [AIAccountBalance]) { credentialRows = rows }
+    func credentialStatuses(for providers: Set<AIProvider>) async -> [AIAccountBalance] { credentialRows }
     /// Holds completion even after cancellation so tests can prove late results are discarded by the monitor.
     func accountBalances(for providers: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>) async throws -> [AIAccountBalance] {
         let index = calls.count

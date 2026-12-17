@@ -743,7 +743,22 @@ public final class AIStateMonitor: ObservableObject {
         let providers = availableProviders
         let rows = await Task.detached(priority: .utility) { await detector.credentialStatuses(for: providers) }.value
         guard !Task.isCancelled, availableProviders == providers, accountBalanceCredentialGeneration == generation else { return }
+        let shouldRetrySelectedQueries = rows.contains { credentialDidBecomeAvailable($0) }
         accountBalanceCredentialStatuses = rows
+        if shouldRetrySelectedQueries { refreshAccountBalancesAfterCredentialChange() }
+    }
+
+    private func credentialDidBecomeAvailable(_ row: AIAccountBalance) -> Bool {
+        guard row.status == .available,
+              !accountBalanceProviders.isDisjoint(with: row.providers),
+              let previous = accountBalanceCredentialStatuses.first(where: { $0.id == row.id }),
+              previous.status != .available else { return false }
+        if let region = row.qoderRegion, !accountBalanceQoderRegions.contains(region) { return false }
+        if let group = row.quotaGroup.flatMap(AIAccountBalanceAntigravityGroup.init(rawValue:)),
+           !accountBalanceAntigravityGroups.contains(group) { return false }
+        if let source = row.quotaGroup.flatMap(AIAccountBalanceGeminiSource.init(rawValue:)),
+           !accountBalanceGeminiSources.contains(source) { return false }
+        return true
     }
 
     public func canQueryAccountBalance(_ provider: AIProvider, qoderRegion: AIAccountBalanceQoderRegion? = nil,

@@ -251,6 +251,9 @@ public final class AIAccountBalanceService: AIAccountBalanceDetecting, @unchecke
             else if provider == .zed, row.windows.allSatisfy({ $0.kind == .predictions }) {
                 if !row.providers.contains(.delta) { row.id += ":predictions" }
                 row.detailKey = "仅编辑预测额度，模型余额需要网站登录凭据"
+            } else if provider == .pi || provider == .harness || provider == .orca {
+                row.status = .connectedAccount
+                row.detailKey = nil
             } else { row.detailKey = nil }
             return row
         } catch {

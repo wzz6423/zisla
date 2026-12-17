@@ -7,107 +7,34 @@ import ZislaKit
 
 @MainActor
 struct AIAccountBalanceRegionSettingsTests {
-    @Test func unavailableCredentialsDisableSavedProvidersWithoutEnablingNewOnes() {
-        var settings = FeatureSettings(aiAccountBalanceMonitoredProviders: [.claude, .zed, .coder],
-                                       aiAccountBalanceDisplayedProviders: [.claude, .zed, .coder],
-                                       aiAccountBalanceQoderRegions: [.global, .china])
-        let binding = Binding(get: { settings }, set: { settings = $0 })
-        SettingsView.reconcileBalanceProviders(
-            settings: binding,
-            installedProviders: [.claude, .zed, .coder],
-            credentials: [
-                .init(id: "claude", providers: [.claude], status: .available),
-                .init(id: "zed", providers: [.zed], status: .credentialsUnavailable),
-                .init(id: "qoder-cn", providers: [.coder], status: .available, qoderRegion: .china),
-                .init(id: "qoder-global", providers: [.coder], status: .additionalCredentialsRequired, qoderRegion: .global),
-            ]
-        )
-        #expect(settings.aiAccountBalanceMonitoredProviders == [.claude, .coder])
-        #expect(settings.aiAccountBalanceDisplayedProviders == [.claude, .coder])
-        #expect(settings.aiAccountBalanceQoderRegions == [.china])
-        SettingsView.reconcileBalanceProviders(settings: binding, installedProviders: [], credentials: [])
-        #expect(settings.aiAccountBalanceMonitoredProviders.isEmpty && settings.aiAccountBalanceDisplayedProviders.isEmpty)
-    }
-
-    @Test func unavailableQuotaSourcesCloseTheirOwnSwitchesWithoutCouplingIndependentDisplay() {
-        var settings = FeatureSettings(
-            aiAccountBalanceMonitoredProviders: [.gemini, .antigravity],
-            aiAccountBalanceDisplayedProviders: [.gemini, .antigravity],
-            aiAccountBalanceMonitoredAntigravityGroups: [.claudeGPT, .gemini],
-            aiAccountBalanceDisplayedAntigravityGroups: [.claudeGPT, .gemini],
-            aiAccountBalanceMonitoredGeminiSources: [.cli, .app],
-            aiAccountBalanceDisplayedGeminiSources: [.cli, .app]
-        )
-        SettingsView.reconcileBalanceProviders(
-            settings: Binding(get: { settings }, set: { settings = $0 }),
-            installedProviders: [.gemini, .antigravity],
-            credentials: [
-                .init(id: "gemini-cli", providers: [.gemini], status: .available, quotaGroup: "cli"),
-                .init(id: "gemini-app", providers: [.gemini], status: .additionalCredentialsRequired, quotaGroup: "app"),
-                .init(id: "antigravity-gemini", providers: [.antigravity], status: .credentialsExpired, quotaGroup: "gemini"),
-                .init(id: "antigravity-claude", providers: [.antigravity], status: .available, quotaGroup: "claudeGPT"),
-            ]
-        )
-        #expect(settings.aiAccountBalanceMonitoredProviders == [.gemini, .antigravity])
-        #expect(settings.aiAccountBalanceDisplayedProviders == [.gemini, .antigravity])
-        #expect(settings.aiAccountBalanceMonitoredGeminiSources == [.cli])
-        #expect(settings.aiAccountBalanceDisplayedGeminiSources == [.cli])
-        #expect(settings.aiAccountBalanceMonitoredAntigravityGroups == [.claudeGPT])
-        #expect(settings.aiAccountBalanceDisplayedAntigravityGroups == [.claudeGPT])
-    }
-
-    @Test func transientRegionFailurePreservesSelectionsAndSkipsUnchangedWrites() {
-        let settings = FeatureSettings(aiAccountBalanceMonitoredProviders: [.coder], aiAccountBalanceQoderRegions: [.china])
-        SettingsView.reconcileBalanceProviders(
-            settings: Binding(get: { settings }, set: { _ in Issue.record("No saved selection changed") }),
-            installedProviders: [.coder],
-            credentials: [
-                .init(id: "global", providers: [.coder], status: .notSignedIn, qoderRegion: .global),
-                .init(id: "china", providers: [.coder], status: .rateLimited, qoderRegion: .china),
-            ]
-        )
-    }
-
-    @Test func transientQuotaErrorsDoNotEraseSavedAccountSelections() {
-        var settings = FeatureSettings(aiAccountBalanceMonitoredProviders: [.cursor], aiAccountBalanceDisplayedProviders: [.cursor])
-        SettingsView.reconcileBalanceProviders(
-            settings: Binding(get: { settings }, set: { settings = $0 }),
-            installedProviders: [.cursor],
-            credentials: [.init(id: "cursor", providers: [.cursor], status: .rateLimited)]
-        )
-        #expect(settings.aiAccountBalanceMonitoredProviders == [.cursor])
-        #expect(settings.aiAccountBalanceDisplayedProviders == [.cursor])
-    }
-    @Test(arguments: [false, true], [false, true])
-    func unavailableProviderSwitchesStayOffAndCannotEnableSavedSelections(monitored: Bool, available: Bool) {
+    @Test(arguments: [false, true])
+    func providerSwitchesRemainEditableWithoutCredentials(monitored: Bool) {
         var settings = FeatureSettings(aiAccountBalanceMonitoredProviders: [.zed], aiAccountBalanceDisplayedProviders: [.zed])
         let binding = Binding(get: { settings }, set: { settings = $0 })
-        let toggle = SettingsView.balanceProviderBinding(.zed, monitored: monitored, settings: binding, isAvailable: available)
-        #expect(toggle.wrappedValue == available)
+        let toggle = SettingsView.balanceProviderBinding(.zed, monitored: monitored, settings: binding)
+        #expect(toggle.wrappedValue)
         toggle.wrappedValue = false
         toggle.wrappedValue = true
-        #expect(toggle.wrappedValue == available)
-        #expect((monitored ? settings.aiAccountBalanceMonitoredProviders : settings.aiAccountBalanceDisplayedProviders).contains(.zed) == available)
-        #expect((monitored ? settings.aiAccountBalanceDisplayedProviders : settings.aiAccountBalanceMonitoredProviders) == [.zed])
+        #expect(toggle.wrappedValue)
+        #expect((monitored ? settings.aiAccountBalanceMonitoredProviders : settings.aiAccountBalanceDisplayedProviders).contains(.zed))
     }
 
-    @Test func unavailableRegionsAndGeminiSourcesCannotEnableOrBorrowOtherCredentials() {
+    @Test func regionAndSourceSwitchesRemainEditableWithoutCredentials() {
         var settings = FeatureSettings(aiAccountBalanceQoderRegions: [.global, .china])
         let binding = Binding(get: { settings }, set: { settings = $0 })
-        let china = SettingsView.qoderRegionBinding(.china, settings: binding, isAvailable: false)
-        let app = SettingsView.geminiSourceBinding(.app, monitored: true, settings: binding, isAvailable: false)
-        let antigravity = SettingsView.antigravityGroupBinding(.gemini, monitored: true, settings: binding, isAvailable: false)
-        #expect(!china.wrappedValue && !app.wrappedValue)
-        #expect(!antigravity.wrappedValue)
+        let china = SettingsView.qoderRegionBinding(.china, settings: binding)
+        let app = SettingsView.geminiSourceBinding(.app, monitored: true, settings: binding)
+        let antigravity = SettingsView.antigravityGroupBinding(.gemini, monitored: true, settings: binding)
+        #expect(china.wrappedValue && app.wrappedValue && antigravity.wrappedValue)
         china.wrappedValue = false
         app.wrappedValue = false
         antigravity.wrappedValue = false
         china.wrappedValue = true
         app.wrappedValue = true
         antigravity.wrappedValue = true
-        #expect(settings.aiAccountBalanceQoderRegions == [.global])
-        #expect(settings.aiAccountBalanceMonitoredGeminiSources == [.cli])
-        #expect(settings.aiAccountBalanceMonitoredAntigravityGroups == [.claudeGPT])
+        #expect(settings.aiAccountBalanceQoderRegions == [.global, .china])
+        #expect(settings.aiAccountBalanceMonitoredGeminiSources == [.cli, .app])
+        #expect(settings.aiAccountBalanceMonitoredAntigravityGroups == [.claudeGPT, .gemini])
     }
     @Test func geminiSourceBindingsSeparateMonitoringFromDisplayWithoutChangingProviderSelection() {
         var settings = FeatureSettings(aiAccountBalanceMonitoredProviders: [.gemini, .claude],
@@ -167,6 +94,17 @@ struct AIAccountBalanceRegionSettingsTests {
         #expect(settings.aiAccountBalanceDisplayedAntigravityGroups == [.gemini, .claudeGPT])
         #expect(settings.aiAccountBalanceMonitoredProviders == [.antigravity, .claude])
         #expect(settings.aiAccountBalanceDisplayedProviders == [.antigravity])
+    }
+
+    @Test func antigravityWithoutQuotaSnapshotShowsCredentialFailureInsteadOfExpiredQuota() async {
+        let monitor = AIStateMonitor(activityDetectors: [], accountBalanceDetector: EmptyAntigravityCredentialDetector(),
+                                     availableProviders: [.antigravity])
+        defer { monitor.stop() }
+        let gemini = AIAccountBalanceProviderStatus(monitor: monitor, provider: .antigravity, language: .english, antigravityGroup: .gemini)
+        let claude = AIAccountBalanceProviderStatus(monitor: monitor, provider: .antigravity, language: .english, antigravityGroup: .claudeGPT)
+        await monitor.refreshAccountBalanceCredentials()
+        #expect(gemini.status == .credentialsUnavailable && claude.status == .credentialsUnavailable)
+        #expect(!monitor.canQueryAccountBalance(.antigravity))
     }
 
     @Test(arguments: AppLanguage.allCases)
@@ -264,6 +202,14 @@ struct AIAccountBalanceRegionSettingsTests {
         }
         return condition()
     }
+}
+
+private struct EmptyAntigravityCredentialDetector: AIAccountBalanceDetecting {
+    func credentialStatuses(for providers: Set<AIProvider>) async -> [AIAccountBalance] {
+        [.init(id: "antigravity", providers: [.antigravity], status: .credentialsUnavailable)]
+    }
+
+    func accountBalances(for providers: Set<AIProvider>, qoderRegions: Set<AIAccountBalanceQoderRegion>) async throws -> [AIAccountBalance] { [] }
 }
 
 private struct AntigravityStatusDetector: AIAccountBalanceDetecting {

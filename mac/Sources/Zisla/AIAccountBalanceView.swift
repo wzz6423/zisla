@@ -275,8 +275,8 @@ struct AIAccountBalanceProviderStatus: View {
         }) {
             return credential.status == .available ? .signedIn : credential.status
         }
-        return geminiSource == .app ? .additionalCredentialsRequired
-            : AIAccountBalanceCatalog.placeholder(for: [provider], qoderRegion: qoderRegion).status
+        let fallback = AIAccountBalanceCatalog.placeholder(for: [provider], qoderRegion: qoderRegion)
+        return antigravityGroup == .gemini || geminiSource == .app ? .additionalCredentialsRequired : fallback.status
     }
 
     var body: some View {
