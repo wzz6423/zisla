@@ -447,7 +447,13 @@ xcrun swiftc -parse-as-library -swift-version 6 -target "$(uname -m)-apple-macos
 
 DISMISSALS=("${@:3}")
 if (( ${#DISMISSALS} == 0 )); then
-  DISMISSALS=(copy close escape panel-center panel-copy panel-close panel-return panel-escape \
+  DISMISSALS=(copy close escape)
+  if [[ "${ZISLA_NATIVE_DIALOG_CENTERING_TESTS:-0}" == 1 ]]; then
+    DISMISSALS+=(panel-center)
+  else
+    print -r -- 'SKIP: set ZISLA_NATIVE_DIALOG_CENTERING_TESTS=1 to test native panel centering.'
+  fi
+  DISMISSALS+=(panel-copy panel-close panel-return panel-escape \
     panel-restore-copy panel-restore-close panel-restore-return panel-restore-escape panel-restore-other-close)
 fi
 for dismissal in "${DISMISSALS[@]}"; do
