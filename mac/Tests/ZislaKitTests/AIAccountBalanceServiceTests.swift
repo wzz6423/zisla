@@ -343,6 +343,8 @@ struct AIAccountBalanceServiceTests {
         let unsupported = try await service.accountBalances(for: [.qwen, .pi, .doubao, .harness, .orca])
         #expect(unsupported.count == 5 && unsupported.allSatisfy { $0.status == .queryUnsupported || $0.status == .connectedAccount })
         #expect(!AIAccountBalanceCatalog.supportsBalanceQuery(.pi) && !AIAccountBalanceCatalog.supportsBalanceQuery(.harness))
+        #expect(AIAccountBalanceCatalog.supportsBalanceSelection(.pi) && AIAccountBalanceCatalog.supportsBalanceSelection(.harness))
+        #expect(!AIAccountBalanceCatalog.supportsBalanceSelection(.qwen) && !AIAccountBalanceCatalog.supportsBalanceSelection(.doubao))
         #expect(AIAccountBalanceCatalog.supportsBalanceQuery(.delta) && AIAccountBalanceCatalog.supportsBalanceQuery(.cursor))
         #expect(BalanceURLProtocol.requests.isEmpty)
         #if DEBUG

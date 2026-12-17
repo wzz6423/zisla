@@ -282,6 +282,10 @@ public enum AIAccountBalanceCatalog {
         return status == .notSignedIn || status == .additionalCredentialsRequired
     }
 
+    public static func supportsBalanceSelection(_ provider: AIProvider) -> Bool {
+        supportsBalanceQuery(provider) || placeholder(for: [provider]).status == .connectedAccount
+    }
+
     /// Live aliases require both monitoring and display; explicit debug aliases override those selections.
     public static func displayedBalances(_ balances: [AIAccountBalance], monitoredProviders: Set<AIProvider>,
                                          displayedProviders: Set<AIProvider>,

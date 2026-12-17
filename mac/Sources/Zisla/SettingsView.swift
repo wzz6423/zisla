@@ -1947,10 +1947,12 @@ struct SettingsView: View {
                                 AIAccountBalanceProviderStatus(monitor: model.aiMonitor, provider: provider,
                                                                language: model.languageStore.language)
                             }
-                            Toggle(AppLocalization.text("监控额度"), isOn: Self.balanceProviderBinding(provider, monitored: true, settings: $settingsStore.settings))
-                                .toggleStyle(.switch).fixedSize()
-                            Toggle(AppLocalization.text("展示额度"), isOn: Self.balanceProviderBinding(provider, monitored: false, settings: $settingsStore.settings))
-                                .toggleStyle(.switch).fixedSize()
+                            if AIAccountBalanceCatalog.supportsBalanceSelection(provider) {
+                                Toggle(AppLocalization.text("监控额度"), isOn: Self.balanceProviderBinding(provider, monitored: true, settings: $settingsStore.settings))
+                                    .toggleStyle(.switch).fixedSize()
+                                Toggle(AppLocalization.text("展示额度"), isOn: Self.balanceProviderBinding(provider, monitored: false, settings: $settingsStore.settings))
+                                    .toggleStyle(.switch).fixedSize()
+                            }
                         }
                         .settingsScrollTopRecede()
                         if provider == .coder {

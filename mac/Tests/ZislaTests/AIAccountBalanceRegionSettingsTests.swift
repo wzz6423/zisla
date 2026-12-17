@@ -31,7 +31,9 @@ struct AIAccountBalanceRegionSettingsTests {
         #expect(settings.aiAccountBalanceMonitoredProviders.contains(.pi))
         #expect(settings.aiAccountBalanceDisplayedProviders.contains(.pi))
         #expect(!AIAccountBalanceCatalog.supportsBalanceQuery(.pi))
+        #expect(AIAccountBalanceCatalog.supportsBalanceSelection(.pi))
         #expect(AIAccountBalanceCatalog.placeholder(for: [.pi]).status == .connectedAccount)
+        #expect(!AIAccountBalanceCatalog.supportsBalanceSelection(.qwen))
     }
 
     @Test func regionAndSourceSwitchesRemainEditableWithoutCredentials() {
